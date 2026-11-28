@@ -1,6 +1,7 @@
 """Task 5: memory selection for the continuity check (`selection.check_input`), as the product selects scene memory."""
 import json
 import logging
+import re
 
 import pytest
 
@@ -82,6 +83,14 @@ def k2u_book(core_text=None):
     return scenes, BuiltSeries(series(scenes, per_scene), cards, None, None)
 
 
+ANNOTATION = re.compile(r' \[claim=[^\n]*\]$', re.M)
+
+
+def product_section(text):
+    """The memory section as the product renders it: the record lines without the stand's annotations."""
+    return ANNOTATION.sub('', text)
+
+
 def check(*args, **kwargs):
     from continuity_bench.selection import check_input
     return check_input(*args, **kwargs)
@@ -142,10 +151,24 @@ def test_k1_budget_2000(k1_book):
     scenes, built = k1_book
     full_text, full_ids = check(scenes[3], built, 'K1', None)
     assert len(full_text) > 2000
+    assert len(product_section(full_text)) > 2000
     text, ids = check(scenes[3], built, 'K1', 2000)
-    assert len(text) <= 2000
+    assert len(product_section(text)) <= 2000  # the budget is in product-section units (strategies.product)
     assert ids and set(ids) < set(full_ids)
     assert all(claim in text for claim in ids)
+
+
+def test_budget_measured_on_product_section_not_annotations(k1_book):
+    """The annotated text may exceed the budget; the records kept are those of the product section that fits."""
+    scenes, built = k1_book
+    full_text, full_ids = check(scenes[3], built, 'K1', None)
+    budget = len(product_section(full_text))
+    text, ids = check(scenes[3], built, 'K1', budget)
+    assert len(text) > budget
+    assert ids == full_ids and text == full_text
+    flags = []
+    _, ids = check(scenes[3], built, 'K1', budget - 1, flags=flags)
+    assert ids and set(ids) < set(full_ids) and flags == []
 
 
 def test_k1_budget_drops_facts_without_cast_or_plan(k1_book):

@@ -5,10 +5,10 @@ for the writing stages of that scene (MEMORY-SELECT): `generation.context.build_
 `memory_items` + MEMORY-ENTITIES overlay → `SelectionInput` → `select_memory` under the largest char budget found by the
 product's binary search (`_select_memory_section`, as `scripts/memory_bench/strategies.py::product` mirrors it).
 
-The stand's measure is the length of the memory text the checker gets, not the token estimate of a whole request: the
-full projection when it fits, otherwise the selection whose rendering fits `char_budget`. Every record line is the
-product line plus `[claim=…; scene=…; quote="…"]` so the checker can cite the fact place (scene id + verbatim quote);
-the selection itself runs on the product lines. `CoreOverflow` (the core alone does not fit) returns the core without
+The budget is in product-section characters (not the token estimate of a whole request): the full projection when it
+fits, otherwise the selection whose product rendering fits `char_budget`. Only then is every chosen record line
+annotated as the product line plus `[claim=…; scene=…; quote="…"]`, so the checker can cite the fact place (scene id +
+verbatim quote); the annotated text is longer than the budget, the records kept are the product's. `CoreOverflow` (the core alone does not fit) returns the core without
 the atmosphere, a warning in the log and `'core_overflow'` in `flags`.
 
 - K1, K2, K2u, K3: selection under `char_budget` (None = the full projection).
@@ -30,6 +30,7 @@ from storygen.characters.names import scene_match_names, scene_names
 from storygen.characters.projection import project_characters
 from storygen.domain import Scene as ProductScene
 from storygen.domain import Story as ProductStory
+from storygen.generation.context import SELECTION_STEPS
 from storygen.generation.context_labels import label
 from storygen.memory.entities import EntityResolver
 from storygen.memory.journal import MemoryJournal
@@ -43,7 +44,6 @@ from .corpus import Scene
 from .inputs import CARD_CONFIGS, CONFIGS, BuiltSeries
 
 log = logging.getLogger(__name__)
-PRODUCT_STEPS = 12  # `generation.context.SELECTION_STEPS`
 CORE_OVERFLOW = 'core_overflow'
 PLAN_LABEL = 'Scene plan: '
 BIBLE_LABEL = 'Series bible:'
@@ -130,39 +130,40 @@ def _render(annotated, chosen, inp: SelectionInput, note=None) -> str:
 
 
 def _select(inp: SelectionInput, annotated, char_budget: int | None, scene_id: str, flags: list | None) -> tuple[str, list[str]]:
-    """`_select_memory_section` with the stand measure: the full section while it fits, otherwise the largest product
-    char budget (binary search, at most PRODUCT_STEPS steps) whose selected section, as the checker sees it, fits."""
+    """`strategies.product` / `_select_memory_section` with a char measure: the full product section while it fits,
+    otherwise the largest product char budget (binary search, at most SELECTION_STEPS steps) whose product section
+    (`select_memory(...).text`) fits `char_budget`. Only the chosen records are then rendered with annotations, so the
+    returned text may be longer than `char_budget`; the records kept are exactly the product's."""
     every = [item.claim_id for item in inp.items]
-    full = _render(annotated, set(every), inp)
+    full = render_memory(list(inp.items), list(inp.tracked), dict(inp.names), language=inp.language)
     if char_budget is None or len(full) <= char_budget:
-        return full, every
-    rendered = lambda sel: _render(annotated, set(sel.selected_claim_ids), inp, sel.timeline_note)  # noqa: E731
-    low = minimal_chars(inp)
-    high = len(render_memory(list(inp.items), list(inp.tracked), dict(inp.names), language=inp.language)) - 1
+        return _render(annotated, set(every), inp), every
+    low, high = minimal_chars(inp), len(full) - 1
     try:
         best = select_memory(inp, low) if low <= high else None
     except CoreOverflow:
         best = None
-    if best is None or len(rendered(best)) > char_budget:
+    if best is None or len(best.text) > char_budget:
         layers = classify(inp)
         core = {item.claim_id for item in layers['core']}
-        text = _render(annotated, core, inp, timeline_note(layers['timeline'] + layers['past'], inp.language))
+        note = timeline_note(layers['timeline'] + layers['past'], inp.language)
+        needed = len(render_memory(layers['core'], list(inp.tracked), dict(inp.names), timeline_note=note, language=inp.language))
         log.warning('memory core overflow in scene %s: the core needs %d characters, budget %d; core only, no atmosphere',
-                    scene_id, len(text), char_budget)
+                    scene_id, needed, char_budget)
         if flags is not None:
             flags.append(CORE_OVERFLOW)
-        return text, [claim for claim in every if claim in core]
-    best_text = rendered(best)
+        return _render(annotated, core, inp, note), [claim for claim in every if claim in core]
     steps = 0
-    while low < high and steps < PRODUCT_STEPS:
+    while low < high and steps < SELECTION_STEPS:
         middle, steps = (low + high + 1) // 2, steps + 1
         sel = select_memory(inp, middle)
-        text = rendered(sel)
-        if len(text) <= char_budget:
-            low, best, best_text = middle, sel, text
+        if len(sel.text) <= char_budget:
+            low, best = middle, sel
         else:
             high = middle - 1
-    return best_text, list(best.selected_claim_ids)
+    text = _render(annotated, set(best.selected_claim_ids), inp, best.timeline_note)
+    log.debug('scene %s: product section %d characters, annotated %d (budget %d)', scene_id, len(best.text), len(text), char_budget)
+    return text, list(best.selected_claim_ids)
 
 
 def check_input(scene: Scene, built: BuiltSeries, config: str, char_budget: int | None, *,
@@ -192,6 +193,7 @@ def check_input(scene: Scene, built: BuiltSeries, config: str, char_budget: int 
     plan = (built.plans or {}).get(scene.id) if config == 'K3' else None
     inp = SelectionInput(tuple(items), item.id, item.position + 1, tuple(item.character_ids), tuple(tracked), names,
                          plan or '', {}, day_key(item), {s.position + 1: day_key(s) for s in previous}, language, (), (),
+                         # product `story_match_names` = `scene_match_names` over the story cards: same result without a repo
                          lineage_numbers(story, scenes, item), scene_match_names(book.cards, scenes, item), place)
     annotated = _annotate(items, past, built, scene)
     text, ids = _select(inp, annotated, None if config == 'K4' else char_budget, scene.id, flags)
