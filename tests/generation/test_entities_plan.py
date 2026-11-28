@@ -1,6 +1,5 @@
 """MEMORY-ENTITIES-S08: the preview of entity marking — groups, calls bound, cost, fingerprint and the context of a group."""
 import re
-from types import SimpleNamespace
 
 import pytest
 from fastapi.testclient import TestClient
@@ -14,6 +13,7 @@ from storygen.generation.entities_plan import NO_CATALOGUE, NO_TARGETS, entities
 from storygen.characters.extract_plan import NO_BUDGET_LIMIT
 from storygen.memory.journal import load_memory
 from storygen.providers.models import ProviderSettings, RoleSettings
+from storygen.run_models import RunRequest
 from storygen.storage import locations as store
 from storygen.storage.memory_entities import entity_catalogue, entity_targets
 from storygen.web.app import create_app
@@ -69,7 +69,7 @@ def test_preview_lists_groups_bound_and_cost(tmp_path):
     groups, catalogue, memory_ids = plan_records(repo, story.id)
     assert [[r.claim_id for r in g] for g in groups] == plan['groups'] and memory_ids == plan['memory_ids']
     assert len(catalogue.cards) == 2
-    shape = readiness(repo, SimpleNamespace(story_id=story.id))  # the run mode itself arrives with Task 3
+    shape = readiness(repo, RunRequest(story_id=story.id, mode='memory_entities'))
     assert shape['calls'] == plan['calls_bound'] and shape['roles'] == {'memory': {'provider': 'local', 'model': 'memory'}}
     assert shape['evaluator'] is None and shape['warnings'] == [] and shape['plan_fingerprint'] == plan['plan_fingerprint']
 

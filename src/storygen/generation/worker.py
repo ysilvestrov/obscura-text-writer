@@ -103,6 +103,8 @@ class RunCoordinator:
             tasks=[{'scene_id':request.scene_id,'stage':'audit'}]  # audit_run picks the link (and the scene) on every step
         elif request.mode=='character_extract':
             tasks=[]  # the run is a loop of its own over groups of scenes (extract_run), not a list of scene stages
+        elif request.mode=='memory_entities':
+            tasks=[]  # the run is a loop of its own over groups of records (entities_run), not a list of scene stages
         elif request.mode=='memory_carry':
             start=next(s for s in scenes if s.id==request.scene_id)
             tasks=[{'scene_id':s.id,'stage':'memory_carry'} for s in scenes if s.position>=start.position]
@@ -176,6 +178,11 @@ class RunCoordinator:
             ):
                 from ..characters.extract_plan import EXTRACT_RUNNING
                 raise RevisionConflict(EXTRACT_RUNNING)  # a paused run is not active: it does not block a new one
+            if request.mode == 'memory_entities' and any(
+                r.request.mode == 'memory_entities' and r.state in MEMORY_BUILD_ACTIVE for r in self.list_runs(request.story_id)
+            ):
+                from .entities_plan import ENTITIES_RUNNING
+                raise RevisionConflict(ENTITIES_RUNNING)  # a paused run is not active: it does not block a new one
             readiness=None
             if request.mode == 'evaluate':
                 from ..evaluation.story_adapter import get_evaluation_settings
@@ -201,6 +208,10 @@ class RunCoordinator:
                         request.extract_plan_fingerprint!=readiness.get('plan_fingerprint'):
                     from ..characters.extract_plan import EXTRACT_PLAN_CHANGED
                     raise RevisionConflict(EXTRACT_PLAN_CHANGED)
+                if request.mode=='memory_entities' and request.entities_plan_fingerprint is not None and \
+                        request.entities_plan_fingerprint!=readiness.get('plan_fingerprint'):
+                    from .entities_plan import ENTITIES_PLAN_CHANGED
+                    raise RevisionConflict(ENTITIES_PLAN_CHANGED)
             telemetry={'roles':readiness.get('roles',{}),'calls':readiness.get('calls')} if readiness is not None else None
             if telemetry is not None and readiness.get('evaluator'):
                 telemetry['evaluator']=readiness['evaluator']
@@ -302,12 +313,18 @@ class RunCoordinator:
             extracting = run.request.mode == 'character_extract' and (run.checkpoint or {}).get('phase') == 'reading'
             if extracting and run.state == 'failed':
                 target = 'cancelled'  # CHARACTER-EXTRACT: a failed run is resumable; cancelling it publishes what was read
+            marking = run.request.mode == 'memory_entities' and (run.checkpoint or {}).get('phase') == 'marking'
+            if marking and run.state == 'failed':
+                target = 'cancelled'  # MEMORY-ENTITIES: a failed run is resumable; cancelling it publishes the summary
             if target is None:
                 return run
             if extracting and target == 'cancelled':
                 # CHARACTER-EXTRACT spec 3.7: a cancelled run publishes the partial proposal of the groups read so far.
                 from .extract_run import publish
                 run.checkpoint = publish(self.repo, run, partial=True)
+            if marking and target == 'cancelled':
+                from .entities_run import publish
+                run.checkpoint = publish(run, partial=True)
             run.state = target
             if target == 'cancellation_requested':
                 self.cancel_event.set()
@@ -358,6 +375,15 @@ class RunCoordinator:
                     raise RevisionConflict(EXTRACT_RUNNING)
                 if unread_prose_changed(self.repo, run):
                     raise RevisionConflict(EXTRACT_PROSE_CHANGED)
+            if run.request.mode == 'memory_entities':
+                # MEMORY-ENTITIES-S08: one active run per book; a published summary ends the run. The groups come from the
+                # checkpoint, so neither the prose nor the memory is checked; the interrupted group is read again within the bound.
+                from .entities_plan import ENTITIES_RUNNING
+                if (run.checkpoint or {}).get('phase') == 'done':
+                    raise ValueError('Розмітку сутностей завершено; запустіть нову')
+                if any(r.id != run.id and r.request.mode == 'memory_entities' and r.state in MEMORY_BUILD_ACTIVE
+                       for r in self.list_runs(run.story_id)):
+                    raise RevisionConflict(ENTITIES_RUNNING)
             attempts=self.repo.list_attempts(run.story_id,run.id)
             task=run.tasks[run.cursor] if run.cursor<len(run.tasks) else None
             latest={}
@@ -596,6 +622,9 @@ class RunCoordinator:
             return execute(self,id)
         if self.get_run(id).request.mode=='character_extract':
             from .extract_run import execute
+            return execute(self,id)
+        if self.get_run(id).request.mode=='memory_entities':
+            from .entities_run import execute
             return execute(self,id)
         while True:
             with self.condition:

@@ -3,7 +3,7 @@ import {t} from './i18n.js';
 import {dollars,dollarsUpper} from './run-summary.js';
 
 // Every task stage of RunCoordinator.enqueue has a label; an unknown id keeps its raw name.
-const STAGES=new Set(['brief','draft','edit','memory','evaluate','prepare','rewrite','classify','publication_suggest','timeline_summary']);
+const STAGES=new Set(['brief','draft','edit','memory','evaluate','prepare','rewrite','classify','publication_suggest','timeline_summary','memory_entities']);
 const LINKS=new Set(['brief','prose','memory']);
 const stageLabel=stage=>STAGES.has(stage)?t(`run_progress.stage_${stage}`):String(stage??'');
 

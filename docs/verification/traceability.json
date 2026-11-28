@@ -6315,7 +6315,7 @@
     {
       "id": "MEMORY-ENTITIES-S08",
       "requirement": "MEMORY-ENTITIES",
-      "scope": "Перша редакція (Task 1 PR 2b): цілі розмітки — кандидати голів пам’яті кожного родоводу без записів автора, ланцюжок, запис без сцени походження, ключі всіх кандидатів, потрібні поля за картками, каталог і контракт відповіді з короткими ID, групи; пакет не стирає розмітку моделі порожньою відповіддю, пропускає запис, якого немає, і видалені ID. Перегляд (Task 2 PR 2b): контекст групи з рейтингом за сценами походження, межі входу й контексту, групи, `calls_bound`, вартість, причини неготовності, відбиток плану та його зміна від карток, локацій, голів пам’яті, моделі й ліміту, маршрут перегляду. Запуск, чат і 409 додають наступні задачі. Перевірка зазначеного сценарію; не є доказом усієї вимоги.",
+      "scope": "Перша редакція (Task 1 PR 2b): цілі розмітки — кандидати голів пам’яті кожного родоводу без записів автора, ланцюжок, запис без сцени походження, ключі всіх кандидатів, потрібні поля за картками, каталог і контракт відповіді з короткими ID, групи; пакет не стирає розмітку моделі порожньою відповіддю, пропускає запис, якого немає, і видалені ID. Перегляд (Task 2 PR 2b): контекст групи з рейтингом за сценами походження, межі входу й контексту, групи, `calls_bound`, вартість, причини неготовності, відбиток плану та його зміна від карток, локацій, голів пам’яті, моделі й ліміту, маршрут перегляду. Запуск (Task 3 PR 2b): групи за контрольною точкою, підсумок {marked, nothing_found, skipped, partial, calls, cost_usd}, журнали й claim_id без змін, запис автора вцілілий (також правка під час виклику), повторний запуск з порожньою відповіддю не стирає розмітку моделі, повтор-поділ-пропуск, межа викликів і часткове завершення, перерваний виклик і відновлення в межі, запис і картка, що зникли між групами, конфлікт ревізії (перечитання один раз, далі SKIP_CONFLICT) і відхилення транзакції, давній відбиток (409 і збій на старті), один активний запуск, скасування й відновлення, відмова моделі, режими написання, валідація запиту, підпис етапу. Чат і 409 чату додають наступні задачі. Перевірка зазначеного сценарію; не є доказом усієї вимоги.",
       "tests": [
         "tests/memory/test_entity_marking.py::test_catalogue_text_uses_short_ids_and_other_names",
         "tests/memory/test_entity_marking.py::test_catalogue_numbers_follow_the_order",
@@ -6357,7 +6357,33 @@
         "tests/generation/test_entities_plan.py::test_not_ready_names_the_limit_when_no_record_fits",
         "tests/generation/test_entities_plan.py::test_context_carries_source_prose_for_the_rating",
         "tests/generation/test_entities_plan.py::test_context_without_a_source_scene_leaves_the_version_out_of_the_refs",
-        "tests/generation/test_entities_plan.py::test_preview_route"
+        "tests/generation/test_entities_plan.py::test_preview_route",
+        "tests/generation/test_entities_run.py::test_run_marks_groups_and_reports_summary",
+        "tests/generation/test_entities_run.py::test_groups_are_asked_in_order_from_the_checkpoint",
+        "tests/generation/test_entities_run.py::test_journals_and_claim_ids_are_untouched",
+        "tests/generation/test_entities_run.py::test_author_mark_survives_the_run",
+        "tests/generation/test_entities_run.py::test_rerun_with_empty_answers_keeps_model_marks",
+        "tests/generation/test_entities_run.py::test_retry_then_split_then_skip",
+        "tests/generation/test_entities_run.py::test_calls_never_exceed_the_bound_and_exhaustion_is_partial",
+        "tests/generation/test_entities_run.py::test_provider_errors_resume_within_the_bound",
+        "tests/generation/test_entities_run.py::test_interrupted_call_counts_and_resume_stays_within_the_bound",
+        "tests/generation/test_entities_run.py::test_record_gone_mid_run_is_skipped_rest_applied",
+        "tests/generation/test_entities_run.py::test_deleted_card_mid_run_drops_the_id",
+        "tests/generation/test_entities_run.py::test_revision_conflict_is_reread_once_then_skipped",
+        "tests/generation/test_entities_run.py::test_a_rejected_batch_is_skipped_with_the_error_text",
+        "tests/generation/test_entities_run.py::test_stale_fingerprint_is_refused_on_enqueue_and_start",
+        "tests/generation/test_entities_run.py::test_one_active_run_per_book",
+        "tests/generation/test_entities_run.py::test_cancel_keeps_applied_groups_and_publishes_partial",
+        "tests/generation/test_entities_run.py::test_cancel_of_a_paused_run_publishes_partial",
+        "tests/generation/test_entities_run.py::test_failed_run_resumes_and_done_run_refuses_resume",
+        "tests/generation/test_entities_run.py::test_cancel_of_a_failed_run_publishes_the_summary",
+        "tests/generation/test_entities_run.py::test_a_refusal_fails_the_run_resumable",
+        "tests/generation/test_entities_run.py::test_fenced_answer_is_applied_and_protocol_error_is_retried",
+        "tests/generation/test_entities_run.py::test_unfit_group_splits_then_skips_without_a_call",
+        "tests/generation/test_entities_run.py::test_cloud_run_counts_its_cost_at_the_per_call_bound",
+        "tests/generation/test_entities_run.py::test_allowed_in_every_writing_mode",
+        "tests/generation/test_entities_run.py::test_run_request_validation",
+        "tests/generation/test_entities_run.py::test_run_label_exists_in_both_languages"
       ]
     },
     {
