@@ -438,7 +438,9 @@ def build_context(repo,scene_id: str,stage: str,settings: RoleSettings,*,editor_
         from ..storage.locations import scene_cards, view_locations
         # MEMORY-LOCATIONS-S04: the scene's places and their ancestors; nothing at all for a scene without locations.
         location_cards=view_locations(repo);places=scene_cards(location_cards,scene.location_ids)
-        place_section=[label('allowed_location_ids',language)+'\n'+dump({id:location_cards[id].path for id in places})] if places else []
+        # LOCATION-DETAILS: the setting instruction rides on the header line, not for flashbacks and bible scenes.
+        place_head=label('allowed_location_ids',language)+('' if flashback else ' '+label('place_setting_rule',language))
+        place_section=[place_head+'\n'+dump({id:location_cards[id].path for id in places})] if places else []
         # MEMORY-ENTITIES: every card of the story may take part in a record; nothing at all for a story without cards.
         participants={card.id:names.get(card.id,card.name) for card in cards}
         participant_section=[label('allowed_participant_ids',language)+'\n'+dump(participants)] if participants else []

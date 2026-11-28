@@ -7,7 +7,7 @@ from storygen.generation.context import SELECTED_PROJECTION, build_context, memo
 from storygen.memory.journal import MemoryJournal, _add_event
 from storygen.storage.location_details import set_detail_mark
 from tests.generation.test_context_selection import settings
-from tests.generation.test_location_context import HEAD, lid, role, section, setup, with_brief
+from tests.generation.test_location_context import HEAD, lid, memory_scene, role, section, setup, with_brief
 from tests.link_helpers import approve_links
 
 MEMORY_HEAD = 'ЗДІЙСНЕНІ ПОДІЇ — ПЕРЕВІРЕНА ПАМ’ЯТЬ\n'
@@ -158,3 +158,46 @@ def test_writing_context_lists_details_and_keeps_them_out_of_memory(tmp_path):
 def test_english_story_uses_the_english_line(tmp_path):
     repo, story, second, *_ = prepared(tmp_path, language='en')
     assert '  · in memory: One monitor' in build_context(repo, second.id, 'brief', role()).user_text
+
+
+RULE_UK = 'записуй станом без персонажів (character_ids []) з location_ids; зміну обстановки — update цього стану, а не новий запис.'
+
+
+def memory_ready(tmp_path, **kwargs):
+    repo, story, second, *_ = prepared(tmp_path, **kwargs)
+    return repo, story, with_stages(repo, story, second)
+
+
+def location_head(text, head):
+    return next(p for p in text.split('\n\n') if p.startswith(head)).split('\n')[0]
+
+
+@pytest.mark.req('LOCATION-DETAILS')
+def test_memory_stage_of_a_scene_with_places_asks_for_setting_states(tmp_path):   # S03
+    repo, story, second = memory_ready(tmp_path)
+    head = location_head(build_context(repo, second.id, 'memory', role()).user_text, 'ДОЗВОЛЕНІ LOCATION_IDS')
+    assert head.endswith(RULE_UK)
+
+
+@pytest.mark.req('LOCATION-DETAILS')
+def test_flashback_bible_and_placeless_memory_requests_are_unchanged(tmp_path):   # Р4
+    from storygen.generation.context_labels import label
+    plain = label('allowed_location_ids', 'uk')
+    repo, story, second = memory_ready(tmp_path)
+    repo.update_scene_metadata(second.id, {'flashback': True}, repo.get_scene(second.id).revision)
+    approve_links(repo, story.id)
+    assert location_head(build_context(repo, second.id, 'memory', role()).user_text, 'ДОЗВОЛЕНІ LOCATION_IDS') == plain
+    repo, story, second = memory_ready(tmp_path / 'bible')
+    with repo.db.connection() as db:
+        db.execute('BEGIN IMMEDIATE')
+        repo._save_story(db, repo._active_story(db, story.id).model_copy(update={'series_id': story.id, 'series_bible': True}))
+    assert location_head(build_context(repo, second.id, 'memory', role()).user_text, 'ДОЗВОЛЕНІ LOCATION_IDS') == plain
+    repo, story, scene = memory_scene(tmp_path / 'none', 'Вдома')
+    assert 'LOCATION_IDS' not in build_context(repo, scene.id, 'memory', role()).user_text
+
+
+@pytest.mark.req('LOCATION-DETAILS')
+def test_english_memory_stage_gets_the_english_sentence(tmp_path):
+    repo, story, second = memory_ready(tmp_path, language='en')
+    head = location_head(build_context(repo, second.id, 'memory', role()).user_text, 'ALLOWED LOCATION_IDS')
+    assert head.endswith('a change of the setting is an update of that state, not a new record.')

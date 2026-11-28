@@ -10078,6 +10078,20 @@
         "tests/generation/test_location_details_staleness.py::test_old_snapshot_without_the_selector_is_not_compared",
         "tests/generation/test_location_details_staleness.py::test_mcp_fingerprint_changes_once_for_a_scene_with_locations_and_follows_details"
       ]
+    },
+    {
+      "id": "LOCATION-DETAILS-S03",
+      "requirement": "LOCATION-DETAILS",
+      "scope": "Ядро (Task 5): речення про обстановку місця на заголовку «ДОЗВОЛЕНІ LOCATION_IDS» етапу memory (uk і en), без нього для спогаду, світової біблії й сцени без локацій. Автоматична частина перевіряє лише запит; запис станом і update моделлю — ручна процедура. Перевірка зазначеного сценарію; не є доказом усієї вимоги.",
+      "tests": [
+        "tests/generation/test_location_details_context.py::test_memory_stage_of_a_scene_with_places_asks_for_setting_states",
+        "tests/generation/test_location_details_context.py::test_flashback_bible_and_placeless_memory_requests_are_unchanged",
+        "tests/generation/test_location_details_context.py::test_english_memory_stage_gets_the_english_sentence"
+      ],
+      "manual": {
+        "procedure": "docs/verification/manual.md#location-details-update",
+        "reason": "Що модель справді записує обстановку станом і оновлює його, перевіряє лише платний виклик моделі ролі «Пам'ять» на тестовому тексті."
+      }
     }
   ]
 }
