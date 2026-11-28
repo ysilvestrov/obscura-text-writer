@@ -26,6 +26,12 @@ def v4_response(core=None,threads=None,**groups) -> str:
     return json.dumps(data,ensure_ascii=False)
 
 
+def v5_response(core=(),threads=(),add=(),change=()) -> str:
+    """Build a v5 answer: decision arrays, one mixed `add` list and one `change` list, all default empty."""
+    return json.dumps({'schema_version':5,'core':list(core),'threads':list(threads),'add':list(add),'change':list(change)},
+        ensure_ascii=False)
+
+
 def core_unchanged(*character_ids) -> dict:
     """Core decisions answering `unchanged` for every registry slot of each tracked character."""
     from storygen.memory.core import SLOTS

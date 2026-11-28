@@ -30,10 +30,17 @@ CODES={
 }
 
 
+V5_PATHS={'add':'Додавання','change':'Зміна','core':'Рішення ядра','threads':'Рішення лінії'}
+
+
 def _label(operation):
     if operation=='$':return 'Відповідь'
     if operation.startswith('operations[') and operation.endswith(']') and operation[11:-1].isdigit():
         return f'Операція {int(operation[11:-1])+1}'
+    # Wire v5 paths: an element of the `add`, `change`, `core` or `threads` array of the answer.
+    head,bracket,index=operation.partition('[')
+    if head in V5_PATHS and bracket and index.endswith(']') and index[:-1].isdigit():
+        return f'{V5_PATHS[head]} {int(index[:-1])+1}'
     head,dot,tail=operation.partition('.')
     if dot and head in {'facts','character_states','open_threads','timeline'}:
         action,bracket,index=tail.partition('[')
