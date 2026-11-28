@@ -52,7 +52,8 @@ ALLOWED = {
     ('DELETE', '/api/manuscript-import/{import_id}'): 'книги ще немає: прибирає лише тимчасовий файл рукопису',
     ('POST', '/api/manuscript-import/{import_id}'): 'створює нову книгу, наявних не змінює; частини й серію перевіряє сам (require_long_prose, проба LONG-PROSE-TRIAL)',
 }
-GENERATIVE_GET = {'/api/scenes/{scene_id}/writing-context', '/api/scenes/{scene_id}/chat-task/{stage}'}
+GENERATIVE_GET = {'/api/scenes/{scene_id}/writing-context', '/api/scenes/{scene_id}/chat-task/{stage}',
+                  '/api/stories/{story_id}/memory-entities/chat-task'}
 
 
 def routes(app):

@@ -6315,7 +6315,7 @@
     {
       "id": "MEMORY-ENTITIES-S08",
       "requirement": "MEMORY-ENTITIES",
-      "scope": "Перша редакція (Task 1 PR 2b): цілі розмітки — кандидати голів пам’яті кожного родоводу без записів автора, ланцюжок, запис без сцени походження, ключі всіх кандидатів, потрібні поля за картками, каталог і контракт відповіді з короткими ID, групи; пакет не стирає розмітку моделі порожньою відповіддю, пропускає запис, якого немає, і видалені ID. Перегляд (Task 2 PR 2b): контекст групи з рейтингом за сценами походження, межі входу й контексту, групи, `calls_bound`, вартість, причини неготовності, відбиток плану та його зміна від карток, локацій, голів пам’яті, моделі й ліміту, маршрут перегляду. Запуск (Task 3 PR 2b): групи за контрольною точкою, підсумок {marked, nothing_found, skipped, partial, calls, cost_usd}, журнали й claim_id без змін, запис автора вцілілий (також правка під час виклику), повторний запуск з порожньою відповіддю не стирає розмітку моделі, повтор-поділ-пропуск, межа викликів і часткове завершення, перерваний виклик і відновлення в межі, запис і картка, що зникли між групами, конфлікт ревізії (перечитання один раз, далі SKIP_CONFLICT) і відхилення транзакції, давній відбиток (409 і збій на старті), один активний запуск, скасування й відновлення, відмова моделі, режими написання, валідація запиту, підпис етапу. Чат і 409 чату додають наступні задачі. Перевірка зазначеного сценарію; не є доказом усієї вимоги.",
+      "scope": "Перша редакція (Task 1 PR 2b): цілі розмітки — кандидати голів пам’яті кожного родоводу без записів автора, ланцюжок, запис без сцени походження, ключі всіх кандидатів, потрібні поля за картками, каталог і контракт відповіді з короткими ID, групи; пакет не стирає розмітку моделі порожньою відповіддю, пропускає запис, якого немає, і видалені ID. Перегляд (Task 2 PR 2b): контекст групи з рейтингом за сценами походження, межі входу й контексту, групи, `calls_bound`, вартість, причини неготовності, відбиток плану та його зміна від карток, локацій, голів пам’яті, моделі й ліміту, маршрут перегляду. Запуск (Task 3 PR 2b): групи за контрольною точкою, підсумок {marked, nothing_found, skipped, partial, calls, cost_usd}, журнали й claim_id без змін, запис автора вцілілий (також правка під час виклику), повторний запуск з порожньою відповіддю не стирає розмітку моделі, повтор-поділ-пропуск, межа викликів і часткове завершення, перерваний виклик і відновлення в межі, запис і картка, що зникли між групами, конфлікт ревізії (перечитання один раз, далі SKIP_CONFLICT) і відхилення транзакції, давній відбиток (409 і збій на старті), один активний запуск, скасування й відновлення, відмова моделі, режими написання, валідація запиту, підпис етапу. Чат (Task 4 PR 2b): завдання й результат групи з курсором `after`/`next_after` (також курсор повністю розміченого запису, Р33), записи без знахідок не повторюються курсором (Р21), завдання, що застаріло (нова картка), і курсор, якого немає, дають 409 без застосування, порушення контракту — 422 з переліком, порожня відповідь не стирає розмітку моделі, маршрути чату в усіх режимах і охоронець довгої прози, `start_run(action='memory_entities')` з переглядом, згодою й відбитком (давній і відсутній відбиток, `scene_id`, серверна вимога відбитка від моста), етап `memory_entities` у `get_stage_task`/`save_stage_result` із збереженим позиційним порядком, блок `memory_entities` у `get_run`. Перевірка зазначеного сценарію; не є доказом усієї вимоги.",
       "tests": [
         "tests/memory/test_entity_marking.py::test_catalogue_text_uses_short_ids_and_other_names",
         "tests/memory/test_entity_marking.py::test_catalogue_numbers_follow_the_order",
@@ -6385,7 +6385,28 @@
         "tests/generation/test_entities_run.py::test_run_request_validation",
         "tests/generation/test_entities_run.py::test_run_label_exists_in_both_languages",
         "tests/generation/test_entities_run.py::test_author_edit_during_the_apply_is_a_real_conflict_reread_once",
-        "tests/generation/test_entities_run.py::test_unsent_attempt_category_gives_the_call_back_and_fails_resumable"
+        "tests/generation/test_entities_run.py::test_unsent_attempt_category_gives_the_call_back_and_fails_resumable",
+        "tests/application/test_chat_entities.py::test_task_and_result_apply_one_group_and_move_the_cursor",
+        "tests/application/test_chat_entities.py::test_nothing_found_records_are_not_repeated_by_the_cursor",
+        "tests/application/test_chat_entities.py::test_stale_task_is_refused_and_nothing_applied",
+        "tests/application/test_chat_entities.py::test_task_is_stale_when_a_memory_head_changes_before_the_answer",
+        "tests/application/test_chat_entities.py::test_task_taken_for_another_cursor_is_stale",
+        "tests/application/test_chat_entities.py::test_unknown_cursor_is_stale",
+        "tests/application/test_chat_entities.py::test_material_comes_in_parts",
+        "tests/application/test_chat_entities.py::test_empty_answer_keeps_existing_model_marks",
+        "tests/application/test_chat_entities.py::test_contract_violation_is_422_with_violations",
+        "tests/application/test_chat_entities.py::test_stale_results_are_409_over_http",
+        "tests/application/test_chat_entities.py::test_chat_routes_work_in_every_mode_from_the_bridge",
+        "tests/application/test_chat_entities.py::test_chat_task_route_is_guarded_for_long_prose",
+        "tests/mcp/test_bridge_memory_entities.py::test_start_run_preview_then_confirm",
+        "tests/mcp/test_bridge_memory_entities.py::test_confirm_without_or_with_stale_fingerprint_refused",
+        "tests/mcp/test_bridge_memory_entities.py::test_scene_id_is_refused",
+        "tests/mcp/test_bridge_memory_entities.py::test_server_guard_requires_the_fingerprint_from_the_bridge",
+        "tests/mcp/test_bridge_memory_entities.py::test_get_stage_task_memory_entities_needs_story_id_not_scene_id",
+        "tests/mcp/test_bridge_memory_entities.py::test_chat_walks_the_book_with_the_cursor",
+        "tests/mcp/test_bridge_memory_entities.py::test_chat_violation_reaches_the_chat",
+        "tests/mcp/test_bridge_memory_entities.py::test_existing_positional_stage_calls_still_work",
+        "tests/mcp/test_bridge_memory_entities.py::test_get_run_has_the_summary_block"
       ]
     },
     {
