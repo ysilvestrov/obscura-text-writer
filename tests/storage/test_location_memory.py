@@ -1,10 +1,11 @@
 """LOCATION-DETAILS-S04: memory rows of the cards in `GET …/locations` (Р18–Р22); read-only."""
 import pytest
 
+from storygen.memory.forwarding import memory_view
 from storygen.memory.journal import MemoryJournal, _add_event, _change_event
 from storygen.memory.series_start import SERIES_MARKER, series_start_payload
 from storygen.storage import locations as store
-from storygen.storage.location_details import move_detail_to_description, set_detail_mark
+from storygen.storage.location_details import DETAIL_CORE, DETAIL_UNKNOWN, move_detail_to_description, set_detail_mark
 from storygen.storage.location_memory import LOCATION_MEMORY_LIMIT
 from storygen.storage.memory_entities import book_claims
 from tests.generation.test_location_context import lid, write
@@ -143,3 +144,49 @@ def test_series_start_record_has_scene_zero_and_no_link(tmp_path):
     put_memory(repo, story, first, [*head_events(repo, first), state(start.id, 'Старий лист', 0, kitchen)])
     row = by_text(rows_of(repo, story, kitchen), 'Старий лист')
     assert row['source_scene'] == 0 and row['source_scene_id'] is None
+
+
+def view_rows(repo, scene):
+    return {r['text']: r for r in memory_view(repo, scene.id)['rows']}
+
+
+@pytest.mark.req('LOCATION-DETAILS')
+def test_memory_view_rows_carry_place_detail(tmp_path):
+    repo, story, first, kitchen, ids = prepared(tmp_path)
+    rows = view_rows(repo, first)
+    assert (rows['Один монітор']['place_detail'], rows['Один монітор']['place_detail_rule']) == ('auto', True)
+    assert (rows['Маяк видно']['place_detail'], rows['Маяк видно']['place_detail_rule']) == ('auto', False)
+    assert rows['Настав вечір']['place_detail'] is None and rows['Юлія в синьому']['place_detail'] is None
+    assert rows['Без місця']['place_detail'] is None and rows['Один монітор']['place_detail_markable'] is True
+    assert rows['Один монітор']['place_detail_hidden_at'] == []
+    set_detail_mark(repo, story.id, ids['Один монітор'], None, revision(repo, story), location_id=kitchen, hidden=True)
+    assert view_rows(repo, first)['Один монітор']['place_detail_hidden_at'] == ['Дім / кухня']
+    set_detail_mark(repo, story.id, ids['Маяк видно'], 'hidden', revision(repo, story))
+    assert view_rows(repo, first)['Маяк видно']['place_detail'] == 'hidden'
+
+
+@pytest.mark.req('LOCATION-DETAILS')
+def test_slot_of_a_character_tracked_in_another_scene_has_no_place_detail(tmp_path, monkeypatch):
+    # The slot flag of the row uses the tracked characters of this scene; place_detail uses those of any scene (as _check_record).
+    repo, story, first, kitchen, ids = prepared(tmp_path)
+    monkeypatch.setattr('storygen.memory.kinds.tracked_ids', lambda *a, **k: set())
+    row = view_rows(repo, first)['Юлія в синьому']
+    assert row['slot'] is False and row['place_detail'] is None
+    with pytest.raises(ValueError, match=DETAIL_CORE):
+        set_detail_mark(repo, story.id, ids['Юлія в синьому'], 'shown', revision(repo, story))
+
+
+@pytest.mark.req('LOCATION-DETAILS')
+def test_record_closed_later_is_not_markable_from_an_earlier_scene(tmp_path):
+    repo, story, first, kitchen, ids = prepared(tmp_path)
+    second = repo.list_scenes(story.id)[1]
+    prose = repo.get_scene(first.id).heads['prose']
+    add = _add_event('open_threads', 'Лампа гасне', prose, 'Текст', 20, location_ids=[kitchen])
+    fact = _add_event('facts', 'Лампу вимкнено', prose, 'Текст', 21, resolves_claim_id=add.claim_id)
+    close = _change_event('retire', add.claim_id, 'Лампа гасне', 'open_threads', [], prose, 'Текст', location_ids=[kitchen])
+    put_memory(repo, story, second, [add, fact, close])   # a v4 closure: shown only through its fact, so out of book_claims
+    row = view_rows(repo, second)['Лампа гасне']
+    assert row['closed'] and row['place_detail'] == 'auto' and row['place_detail_markable'] is False
+    with pytest.raises(ValueError, match=DETAIL_UNKNOWN):
+        set_detail_mark(repo, story.id, add.claim_id, 'hidden', revision(repo, story))
+    assert set_detail_mark(repo, story.id, add.claim_id, None, revision(repo, story)).revision == revision(repo, story)

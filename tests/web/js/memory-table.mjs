@@ -25,12 +25,15 @@ const response={scene:state.scene,expected_revision:0,fingerprint:'hash',memory_
   {claim_id:'NO_SUPPORT',text:'Другий',quote:'Без додаткових',locations:['Дім / кухня','Двір'],participants:['Оля','Іван'],category:'facts',category_label:'Факт',forward:true,source_scene:1,source_title:'Початок'},
   {claim_id:'OTHER',text:'Інша сцена',quote:'Цитата',category:'timeline',category_label:'Хронологія',forward:true,source_scene:2,source_title:'Друга'},
   {claim_id:'UNKNOWN',text:'Невідоме джерело',quote:'Цитата',category:'facts',category_label:'Факт',forward:true,source_scene:null,source_title:'Попереднє джерело'}]};
+const puts=[];
 const api=async(url,options)=>{
+  if(options&&url.includes('/location-details/')){puts.push({url,body:options.body});return {story_revision:options.body.expected_revision+1,claim_id:'DET',mark:{mode:options.body.mode,hidden_at:[]}};}
   if(options){sent=options.body;if(hold)await new Promise(resolve=>release=resolve);if(fail)throw Error('Конфлікт');return {...response,rows:[{...response.rows[0],forward:false}]};}
   return {...response,scene:state.scene};
 };
-const {installMemoryTable}=await import(pathToFileURL(process.argv[2]+'/src/storygen/web/static/memory-table.js'));
-const memory=installMemoryTable({state,api,json:(method,body)=>({method,body}),notice:()=>{},refresh:async()=>{},loadBuffer:()=>{}});
+const {installMemoryTable,placeDetailAction}=await import(pathToFileURL(process.argv[2]+'/src/storygen/web/static/memory-table.js'));
+let refreshed=0;
+const memory=installMemoryTable({state,api,json:(method,body)=>({method,body}),notice:()=>{},refresh:async()=>{refreshed++;},loadBuffer:()=>{}});
 document.dispatchEvent(new CustomEvent('editor-state-changed'));await tick();
 const panel=nodes['#memory-view'],body=panel.children[6].children[0].children[2];
 assert.equal(nodes['#editor'].hidden,true);assert.equal(memory.active(),true);
@@ -79,6 +82,36 @@ assert.equal(memory.active(),false,'Typing JSON must not reload the table');
 assert.equal(nodes['#editor'].hidden,false);assert.equal(nodes['#editor'].value,'{"author_edit":true}');
 assert.equal(state.dirty,true);
 state.dirty=false;state.mode='memory';state.bufferOrigin='current';state.scene={id:'s2',position:1,heads:{memory:'m'},revision:0};state.bufferEpoch++;document.dispatchEvent(new CustomEvent('editor-state-changed'));await tick();assert.equal(sceneFilter.value,'s2','Changing scene resets the filter to the current scene');
+// LOCATION-DETAILS-S04: place-detail mark of a row (Р24); two clicks in a row use the revision of the first answer.
+assert.deepEqual(placeDetailAction({place_detail:'auto',place_detail_rule:true,place_detail_markable:true}),{label:'location_details.hide',mode:'hidden',disabled:false,detail:true});
+assert.deepEqual(placeDetailAction({place_detail:'shown',place_detail_rule:false,place_detail_markable:true}),{label:'location_details.hide',mode:'auto',disabled:false,detail:true});
+assert.deepEqual(placeDetailAction({place_detail:'hidden',place_detail_rule:false,place_detail_markable:true}),{label:'location_details.restore',mode:'shown',disabled:false,detail:false});
+assert.deepEqual(placeDetailAction({place_detail:'hidden',place_detail_rule:true,place_detail_markable:true}),{label:'location_details.restore',mode:'auto',disabled:false,detail:false});
+assert.deepEqual(placeDetailAction({place_detail:'auto',place_detail_rule:false,place_detail_markable:false}),{label:'location_details.mark',mode:'shown',disabled:true,detail:false});
+assert.equal(placeDetailAction({place_detail:'hidden',place_detail_rule:true,place_detail_markable:false}).disabled,false,'Back to auto needs no markable record (Р10)');
+assert.equal(placeDetailAction({place_detail:null}),null);
+response.story_revision=7;
+response.rows=[{claim_id:'DET',text:'Напис <img> на дверях',quote:'Цитата',category:'facts',category_label:'Факт',forward:true,source_scene:2,source_title:'Друга',
+  place_detail:'auto',place_detail_rule:true,place_detail_markable:true,place_detail_hidden_at:['Дім / кухня']},
+ {claim_id:'CLOSED',text:'Закритий',quote:'Цитата',category:'open_threads',category_label:'Лінія',forward:true,source_scene:2,source_title:'Друга',
+  place_detail:'auto',place_detail_rule:false,place_detail_markable:false,place_detail_hidden_at:[]},
+ {claim_id:'PLAIN',text:'Без місця',quote:'Цитата',category:'facts',category_label:'Факт',forward:true,source_scene:2,source_title:'Друга',place_detail:null}];
+state.bufferEpoch++;document.dispatchEvent(new CustomEvent('editor-state-changed'));await tick();
+const detailRows=body.children;assert.equal(detailRows.length,3);
+const buttonsOf=row=>row.children[1].children.filter(c=>c.tag==='button');
+const marks=row=>row.children[1].children.filter(c=>/memory-place-detail/.test(c.className||''));
+assert.equal(buttonsOf(detailRows[2]).length,0,'A record without a place has no mark button');
+assert.equal(buttonsOf(detailRows[1])[0].disabled,true,'A record closed later has a disabled button');
+assert.equal(JSON.stringify(panel).includes('CLOSED'),false);
+assert.equal(String(detailRows[0].children[1].children[0].textContent),'Напис <img> на дверях','Record text stays text');
+assert.deepEqual(marks(detailRows[0]).map(c=>String(c.textContent)),['Деталь місця','Прибрано на сторінці «Локації»: Дім / кухня']);
+assert.equal(String(buttonsOf(detailRows[0])[0].textContent),'Прибрати з вказівок');
+const before=refreshed;
+await buttonsOf(body.children[0])[0].onclick();await tick();
+assert.equal(String(buttonsOf(body.children[0])[0].textContent),'Повернути у вказівки');
+await buttonsOf(body.children[0])[0].onclick();await tick();
+assert.deepEqual(puts.map(p=>[p.url,p.body]),[['/api/stories/undefined/location-details/DET',{mode:'hidden',expected_revision:7}],['/api/stories/undefined/location-details/DET',{mode:'auto',expected_revision:8}]]);
+assert.equal(refreshed-before,2,'Each saved mark refreshes the story');
 state.mode='plan';document.dispatchEvent(new CustomEvent('editor-state-changed'));
 assert.equal(panel.hidden,true);assert.equal(nodes['#editor'].hidden,false);
 console.log('memory table selection, dirty switch, async save, conflict and hidden IDs passed');

@@ -10115,6 +10115,10 @@
         "tests/storage/test_location_memory.py::test_moved_record_is_in_description_and_updated_text_is_not",
         "tests/storage/test_location_memory.py::test_memory_capped_at_100_with_more_count",
         "tests/storage/test_location_memory.py::test_series_start_record_has_scene_zero_and_no_link",
+        "tests/storage/test_location_memory.py::test_memory_view_rows_carry_place_detail",
+        "tests/storage/test_location_memory.py::test_slot_of_a_character_tracked_in_another_scene_has_no_place_detail",
+        "tests/storage/test_location_memory.py::test_record_closed_later_is_not_markable_from_an_earlier_scene",
+        "tests/web/test_memory_table_ui.py::test_memory_table_selection_conflict_and_async_save",
         "tests/web/test_locations_ui.py::test_panel_rows"
       ],
       "manual": {

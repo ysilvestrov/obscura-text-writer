@@ -99,6 +99,11 @@ def memory_view_from_view(view,scene_id):
     # MEMORY-ENTITIES-S05: the row shows the effective entities (event, else the overlay) and their source.
     from ..storage.memory_entities import entity_resolver
     resolver=entity_resolver(view,story)
+    # LOCATION-DETAILS-S04 (Р24): the same sets as `_check_record`: the claims of the book and the core slots of any scene.
+    from .place_details import record_rule
+    from ..storage.memory_entities import book_claims
+    from .kinds import tracked_anywhere
+    claims=book_claims(view,story.id);tracked_book=tracked_anywhere(view,story);detail_marks=story.location_detail_marks
     for event in entries.values():
         e=resolver.of(event.claim_id,event.category,event.participant_ids,event.location_ids)
         # The title and scene follow the version the quote was taken from.
@@ -109,6 +114,8 @@ def memory_view_from_view(view,scene_id):
             # SERIES: a record inherited from the previous book comes from scene 0, the start snapshot.
             previous_book=historical.kind=='series_start' and historical.story_id==scene.story_id
             source=next((s for s in prefix if s.id==historical.scene_id and historical.story_id==scene.story_id),None)
+        mark=detail_marks.get(event.claim_id)
+        has_detail=event.category!='timeline' and not is_core_slot(event,tracked_book) and bool(e.location_ids)
         result['rows'].append({'claim_id':event.claim_id,'text':event.text,'category':event.category,
             'category_label':labels[event.category],'source_scene':0 if previous_book else source.position+1 if source else None,
             'source_title':'Попередня книга серії' if previous_book else source.title if source else 'Попереднє джерело','quote':event.quote,'supporting_quotes':list(event.supporting_quotes),
@@ -116,7 +123,11 @@ def memory_view_from_view(view,scene_id):
             # MEMORY-SELECT-S08: the author's selection mark; a core slot is always shown and takes none.
             'kind':marks.get(event.claim_id),'slot':is_core_slot(event,tracked),'locations':places(e.location_ids),
             'participants':[names[id] for id in e.participant_ids if id in names],
-            'participant_ids':list(e.participant_ids),'location_ids':list(e.location_ids),'entities_source':e.source})
+            'participant_ids':list(e.participant_ids),'location_ids':list(e.location_ids),'entities_source':e.source,
+            'place_detail':(mark.mode if mark else 'auto') if has_detail else None,
+            'place_detail_rule':record_rule(event.category,event.character_ids,None),
+            'place_detail_markable':event.claim_id in claims,
+            'place_detail_hidden_at':places(mark.hidden_at) if mark else []})
     stale=view.get_version(memory_id).stale
     result.update(can_save=not stale,reason='Пам’ять застаріла: спершу оновіть її' if stale else None)
     return result
