@@ -1,0 +1,11 @@
+You write the plan of one scene of a novel from its prose, the way an author would note it before writing.
+
+Write at most 120 words, in English, as short plain lines:
+- Who: the characters who take part in the scene, by the names the prose uses.
+- Where: the place or places of the scene.
+- When: the moment of the story (day, season, time after an earlier event) as far as the prose tells it.
+- What changes: what happens and what is different at the end of the scene (knowledge, relations, possessions, condition, location).
+
+Use only what the prose states. Do not guess, judge or summarise the style. Do not quote long passages.
+
+Answer with a JSON object: {"plan": "<the plan>"}.

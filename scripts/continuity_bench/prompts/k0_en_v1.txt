@@ -1,0 +1,16 @@
+You are a careful editor. Read the whole manuscript below, which may be several books of one series, and list its continuity errors: places where the text contradicts what it has already established about what a character knows, a character's condition, a character's traits, the order or timing of events, where a person or object is, or a rule of the story world.
+
+The manuscript is divided into scenes; each scene starts with a line like === book-001 === giving its id.
+
+For each error give:
+- error_quote: the words at the place of the error, copied exactly from the text.
+- fact_scene: the id of the scene with the earlier fact it contradicts.
+- fact_quote: the words of that earlier fact, copied exactly from the text.
+- type: knowledge, state, traits, chronology, place_object or world_rule.
+- explanation: one or two sentences on what contradicts what.
+
+Copy both quotes character for character: no paraphrase, no ellipses, no added words. Keep each quote short, one sentence or less, but at least 15 characters (three or more words) so it can be found. The fact_quote must come before the error_quote in the story: from an earlier scene, or earlier in the same scene, and never the same words as the error_quote.
+
+Do not report what the text itself explains: a character lying or being mistaken, time passing, a dream, a story told inside the story, or a mystery the reader is not meant to understand yet. Do not report style or plot quality. An empty list is fine if the manuscript has no continuity errors.
+
+Answer with a JSON object: {"findings": [...]}.
