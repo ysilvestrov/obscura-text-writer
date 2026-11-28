@@ -121,10 +121,16 @@ def core_review(repo, scene_id: str, locale: str = 'uk') -> dict:
         closing=retired.get(claim_id)
         resolution=(decision.get('resolution') if decision else None) or (closing.text if closing else None)
         result['threads'].append({'claim_id':claim_id,'text':(current or claim).text,'status':status,
-            'resolution':resolution if status=='closed' else None})
+            'resolution':resolution if status=='closed' else None,'foreign_participants':[]})
     for claim_id,claim in new_active.items():
         if claim.category=='open_threads' and claim_id not in old_active:
-            result['threads'].append({'claim_id':claim_id,'text':claim.text,'status':'open','resolution':None})
+            result['threads'].append({'claim_id':claim_id,'text':claim.text,'status':'open','resolution':None,'foreign_participants':[]})
+    # MEMORY-ENTITIES-S09: computed on every read from the current cards and overlay; nothing is stored.
+    from .thread_guard import closure_names, foreign_closures
+    story=view.get_story(scene.story_id)
+    found=foreign_closures(view,story,scene,before,[t['claim_id'] for t in result['threads'] if t['status']=='closed'])
+    for row in result['threads']:
+        if row['claim_id'] in found:row['foreign_participants']=closure_names(view,story,scene,found[row['claim_id']])
     return result
 
 
