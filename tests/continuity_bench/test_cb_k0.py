@@ -61,8 +61,12 @@ def test_small_context_goes_book_by_book():
     stages = [c['stage'] for c in t.calls]
     assert info['mode'] == 'books' and stages == ['k0_check', 'k0_summary', 'k0_check']
     assert 'SUMMARY' in t.calls[2]['user'] and 'b2-001' in t.calls[2]['user'] and 'b1-001' not in t.calls[2]['user']
-    summary = t.calls[2]['user'].split('SUMMARY', 1)[1].split('===', 1)[0]
-    assert len(('SUMMARY' + summary).split()) <= 2000
+    summary = t.calls[2]['user'].split('PREVIOUS BOOKS
+
+', 1)[1].split('
+
+THE BOOK TO CHECK', 1)[0]
+    assert 1000 < len(summary.split()) <= 2000
     assert out == []
 
 
