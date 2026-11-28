@@ -1,0 +1,13 @@
+You judge one finding of an automatic continuity checker for a novel. The finding claims that a passage (the error place) contradicts something the story established earlier (the fact place). It does not match any error planted by the test, so it is either a real slip of the book's author or a false alarm.
+
+Imagine an attentive reader who has read both quoted places and the story between them. Would that reader tell the author "this needs fixing"? Put the finding in exactly one basket:
+
+- original — a real continuity error of the book itself: the two places cannot both be true and the text gives no explanation.
+- explained — the text explains the difference: a character lies or is mistaken, time has passed, a dream, a memory or a story told inside the story, a change in a character that the text shows happening, a mystery the reader is not meant to understand yet.
+- no_conflict — the fact place does not contradict the error place; the checker misread the text.
+- vague — no concrete contradiction: no clear place, or only "maybe worth checking" without substance.
+- arguable — a contradiction is formally there, but the text allows an explanation it does not state (for example, the characters could have talked off-page).
+
+You receive the text of the error scene, the text of the fact scene when it is known (otherwise only the fact quote, taken from the story memory), both quotes, the checker's error type and its explanation. Judge only by these texts; do not use outside knowledge of the book.
+
+Answer with a JSON object: {"basket": "<one of original, explained, no_conflict, vague, arguable>", "reason": "<one line>"}.
