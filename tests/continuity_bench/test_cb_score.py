@@ -269,6 +269,34 @@ def test_diagnose_steps(scenes):
     assert s.diagnose(P2, with_fact, {}, [good], scenes) == s.FOUND
 
 
+def test_diagnose_fact_only_inside_a_record_quote_is_memory_not_checker(scenes):
+    """Pilot 29.11.2026: a record about something else whose quote holds the fact is not the fact in memory (BURIED),
+    even when the record reached the checker; a short name in the claim text is enough for 'text'."""
+    s = score()
+    item = next(x for x in scenes if x.id == 'b1-002')
+    buried = event(item, 'Mary waited by the door of her blue house on the hill.').model_copy(
+        update={'text': 'Mary waited for Tom in the evening.'})
+    built = built_series(scenes, {'b1-002': [buried]})
+    assert s.diagnose(P2, built, {'b2-002': {'claim_ids': [buried.claim_id]}}, [], scenes) == s.BURIED == '1q'
+    stated = buried.model_copy(update={'text': 'Mary still lives in her blue house on the hill.'})
+    built = built_series(scenes, {'b1-002': [stated]})
+    assert s.diagnose(P2, built, {'b2-002': {'claim_ids': [stated.claim_id]}}, [], scenes) == 3
+    assert s.matched_records(P2, built, scenes) == [['text', 'Mary still lives in her blue house on the hill.']]
+
+
+def test_record_text_must_keep_every_name_of_the_fact():
+    """d23 of the pilot: «a Nova Scotia orphan asylum» shares a phrase with «the asylum over in Hopeton» but lost the
+    name, so the fact is only in the quote."""
+    s = score()
+    assert s._names('get a little girl from the asylum over in Hopeton in the spring') == {'hopeton'}
+    assert s._names('My mother’s name was Bertha Shirley. Then Barry’s pond') == {'bertha', 'shirley', 'barry'}
+    fact = 'get a little girl from the asylum over in Hopeton in the spring'
+    record = MemoryEvent(event_id='me_1', claim_id='mc_1', operation='add', category='facts', source_version_id='v',
+                         text='Mrs. Spencer will get a little girl from the asylum in the spring.', quote=fact)
+    assert s._in_record(record, fact) == 'quote'
+    assert s._in_record(record.model_copy(update={'text': record.text + ' It is in Hopeton.'}), fact) == 'text'
+
+
 def test_diagnose_same_scene_fact_skips_memory(scenes):
     s = score()
     within = Patch('p4', 'b1', 'x', 'smiling at Mary. SECRET-PROSE-LINE', 'traits', 'within', 'b1',
