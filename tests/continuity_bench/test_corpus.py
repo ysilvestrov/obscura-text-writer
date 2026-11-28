@@ -177,3 +177,47 @@ def test_download_mirror_rewrite_only_for_exact_gutenberg_hosts(monkeypatch):
     with pytest.raises(urllib.error.URLError):
         corpus.download('https://evilgutenberg.org/cache/epub/1/pg1.txt')
     assert calls == ['https://evilgutenberg.org/cache/epub/1/pg1.txt']
+
+
+def _prose(word, n=60):
+    return (word + ' ') * n
+
+
+def test_prepare_drops_trailers_toc_and_dedents_headings():
+    from continuity_bench.corpus import prepare_gutenberg
+    raw = ('Produced by Someone and the Proofreading Team\r\n\r\n'
+           'Title Page\r\n\r\nContents\r\n\r\n CHAPTER I. One\r\n CHAPTER II. Two\r\n CHAPTER III. Three\r\n\r\n'
+           ' CHAPTER I. One\r\n\r\n' + _prose('Alpha') + '\r\n\r\n CHAPTER II. Two\r\n\r\n' + _prose('Beta') +
+           '\r\n\r\n CHAPTER III. Three\r\n\r\n' + _prose('Gamma') + '\r\n\r\nEnd of Project Gutenberg\'s Book\r\n')
+    out = prepare_gutenberg(raw)
+    assert out.startswith('CHAPTER I. One')
+    assert 'Produced by' not in out and 'End of Project Gutenberg' not in out and 'Contents' not in out
+    assert '\nCHAPTER II. Two\n' in out and ' CHAPTER' not in out
+    scenes = split_scenes('b', out)
+    assert [s.title for s in scenes] == ['One', 'Two', 'Three']
+
+
+def test_prepare_handles_roman_numeral_over_title_and_numbered_headings():
+    from continuity_bench.corpus import prepare_gutenberg
+    roman = ''.join(f' {n}\nTitle {n}\n\n{_prose("W" + n)}\n\n\n\n' for n in ('I', 'II', 'III'))
+    out = prepare_gutenberg('Dedication to my teacher.\n\n\n\n' + roman)
+    assert out.startswith('Chapter 1. I. Title I') or out.startswith('Chapter 1. Title I') or 'Title I' in out.split('\n')[0]
+    assert 'Dedication' not in out
+    numbered = ''.join(f'{n}.  Name {n}\n\n{_prose("X" + str(n))}\n\n' for n in (1, 2, 3))
+    out = prepare_gutenberg('Intro words.\n\n' + numbered)
+    assert 'Intro words' not in out and out.startswith('Chapter 1. 1.  Name 1')
+
+
+def test_prepare_leaves_text_without_headings_unchanged():
+    from continuity_bench.corpus import prepare_gutenberg
+    text = 'Just prose.\n\nMore prose here.'
+    assert prepare_gutenberg(text) == text
+
+
+def test_prepare_title_only_headings_confirmed_by_toc():
+    from continuity_bench.corpus import prepare_gutenberg
+    toc = '\n'.join(f'Story number {w}' for w in 'abcdefghij')
+    body = ''.join(f'\n\n\n\nStory number {w}\n\n{_prose(w)}' for w in 'abc')
+    out = prepare_gutenberg('Author Note\n\n\n\nLIST\n\n' + toc + body)
+    assert out.startswith('Chapter 1. Story number a')
+    assert 'Author Note' not in out

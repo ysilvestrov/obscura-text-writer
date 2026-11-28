@@ -1,6 +1,8 @@
 """Corpus of the continuity research stand: Project Gutenberg books, fetched once, split into scenes by the product."""
+import difflib
 import hashlib
 import json
+import re
 import urllib.parse
 import urllib.request
 from dataclasses import dataclass
@@ -11,6 +13,15 @@ from storygen.publication.manuscript_structure import ParseSettings, detect, wor
 
 ROOT = Path(r'C:\tmp\continuity-bench')
 MIRRORS = ('https://gutenberg.pglaf.org', 'https://aleph.pglaf.org')
+_HEADING = re.compile(r'^(CHAPTER|Chapter)\s+[IVXLC\d]+\.?(\s.*)?$')
+_TRAILERS = ('End of Project Gutenberg', 'End of the Project Gutenberg', 'Produced by')
+_NUMBERED = re.compile(r'^\d+\.\s+\S.*$')
+_ROMAN = re.compile(r'^[IVXLC]+\.?$')
+_MIN_HEADINGS = 3
+_TOC_LINES = 8
+_EDGE_PARAGRAPHS = 30
+_PROSE_WORDS = 40
+_HEADING_MAX_WORDS = 12
 _START = '*** START OF'
 _END = '*** END OF'
 
@@ -57,6 +68,74 @@ def strip_gutenberg(text: str) -> str:
     return text[:end]
 
 
+def _is_prose(paragraph: str) -> bool:
+    return len(paragraph.split()) > _PROSE_WORDS and not _HEADING.match(paragraph.strip())
+
+
+def _plain_heading(paragraph: str) -> str | None:
+    """Heading without the word 'Chapter': '1.  Title' on one line, or a lone Roman numeral over a title line."""
+    lines = [line.strip() for line in paragraph.split('\n') if line.strip()]
+    if not lines or len(lines) > 2 or len(' '.join(lines).split()) > _HEADING_MAX_WORDS:
+        return None
+    if len(lines) == 1 and _NUMBERED.match(lines[0]):
+        return lines[0]
+    if len(lines) == 2 and _ROMAN.match(lines[0]) and not lines[1].endswith(('.', ',')):
+        return f'{lines[0].rstrip(".")}. {lines[1]}'
+    return None
+
+
+def prepare_gutenberg(text: str) -> str:
+    """Cleans plain-text artifacts that an author's manuscript would not have; the product split stays untouched.
+
+    Drops old-style trailers/credits at the edges, turns the book's chapter headings into 'Chapter N. Title' lines
+    that the product detects, and drops the front matter before the first heading that is followed by prose (a table
+    of contents is skipped). Without any recognised heading the text is returned unchanged (apart from the trailers).
+    """
+    text = text.replace('\r\n', '\n')
+    paragraphs = re.split(r'\n[ \t]*\n', text)
+    last = len(paragraphs) - 1
+    cleaned = [p for i, p in enumerate(paragraphs)
+               if not ((i < _EDGE_PARAGRAPHS or i > last - _EDGE_PARAGRAPHS) and p.strip().startswith(_TRAILERS))]
+    for i, paragraph in enumerate(cleaned):
+        cleaned[i] = '\n'.join(line.strip() if _HEADING.match(line.strip()) else line for line in paragraph.split('\n'))
+    toc_lines = [line.strip() for p in cleaned if len([x for x in p.split('\n') if x.strip()]) >= _TOC_LINES
+                 for line in p.split('\n') if line.strip()]
+
+    def titled(i: int, paragraph: str) -> str | None:
+        """Title-only heading after a gap of blank lines, confirmed by a close match in the table of contents."""
+        title = paragraph.strip()
+        gap = i >= 1 and not cleaned[i - 1].strip()  # 4+ newlines in a row
+        if not (gap and title and '\n' not in title and len(title.split()) <= _HEADING_MAX_WORDS
+                and not title.endswith(('.', ',', ';', ':'))):
+            return None
+        return title if difflib.get_close_matches(title, toc_lines, n=1, cutoff=0.8) else None
+
+    strategies = (
+        lambda i, p: p.strip() if _HEADING.match(p.strip()) and len(p.split()) <= _HEADING_MAX_WORDS else None,
+        lambda i, p: _plain_heading(p),
+        titled,
+    )
+    for strategy in strategies:
+        headings = {i: h for i, p in enumerate(cleaned) if (h := strategy(i, p))}
+        if len(headings) >= _MIN_HEADINGS:
+            break
+    else:
+        return '\n\n'.join(cleaned)
+    first = next((i for i in sorted(headings)
+                  if any(_is_prose(q) for q in [q for q in cleaned[i + 1:i + 4] if q.strip()][:2])), None)
+    if first is None:
+        return '\n\n'.join(cleaned)
+    out, number = [], 0
+    for i in range(first, len(cleaned)):
+        if i in headings:
+            number += 1
+            heading = headings[i]
+            out.append(heading if _HEADING.match(heading) else f'Chapter {number}. {heading}')
+        else:
+            out.append(cleaned[i])
+    return '\n\n'.join(out)
+
+
 def download(url: str, sha256: str | None = None) -> bytes:
     """Manifest URL first; on an error or wrong bytes the same path on each PGLAF mirror.
 
@@ -94,7 +173,7 @@ def fetch(book: Book, root: Path = ROOT) -> str:
     raw = path.read_bytes()
     if hashlib.sha256(raw).hexdigest() != book.sha256:
         raise ValueError(f'sha256 mismatch for {book.key}: expected {book.sha256}')
-    return strip_gutenberg(raw.decode('utf-8-sig'))
+    return prepare_gutenberg(strip_gutenberg(raw.decode('utf-8-sig')))
 
 
 def split_scenes(book_key: str, text: str) -> list[Scene]:
