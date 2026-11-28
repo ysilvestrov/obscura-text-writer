@@ -12,7 +12,8 @@ from storygen.domain import RevisionConflict
 from storygen.generation import entities_run
 from storygen.generation.audit_cost import usd
 from storygen.generation.entities_plan import ENTITIES_PLAN_CHANGED, ENTITIES_RUNNING, entities_plan
-from storygen.generation.entities_run import ENTITIES_REFUSED, SKIP_BOUND
+from storygen.generation.entities_context import ENTITIES_REFUSED
+from storygen.generation.entities_run import SKIP_BOUND
 from storygen.generation.worker import RunCoordinator
 from storygen.providers.streaming import GenerationEvent
 from storygen.run_models import RunRequest
@@ -24,6 +25,7 @@ from tests.generation.test_extract_run import BAD, FILTERED, PROVIDER_DOWN, REFU
 from tests.generation.test_memory_build import tariff
 from tests.series.helpers import card, publish_cards
 
+UNSENT = ('unsent', 'Ліміт бюджету вичерпано')  # the gateway reports a budget failure before sending the completion
 AUTO = object()  # the default reply: every record gets what it asks for
 PAIRS = local_role(max_input_chars=1500)  # four records fit as two groups of two
 
@@ -55,6 +57,9 @@ class Marker:
             raise reply
         if reply == PROVIDER_DOWN:
             yield GenerationEvent(type='error', message=reply[1], failure={'category': 'technical', 'message': reply[1]})
+            return
+        if reply == UNSENT:
+            yield GenerationEvent(type='error', message=reply[1], failure={'category': 'budget', 'message': reply[1]})
             return
         if reply == FILTERED:
             yield GenerationEvent(type='delta', text='{')
@@ -476,3 +481,39 @@ def test_run_label_exists_in_both_languages():
     assert catalogs['uk']['run_progress.stage_memory_entities'] == 'розмітка сутностей пам’яті'
     assert catalogs['en']['run_progress.stage_memory_entities'] == 'memory entity marking'
     assert "'memory_entities'" in (root / 'run-progress.js').read_text(encoding='utf-8').split('const STAGES=')[1].split('\n')[0]
+
+
+@pytest.mark.req('MEMORY-ENTITIES')
+def test_author_edit_during_the_apply_is_a_real_conflict_reread_once(tmp_path, monkeypatch):  # Review Focus 3
+    repo, story, _, _ = book(tmp_path, local_role())
+    first = targets(repo, story)[0].claim_id
+    real, revisions = repo.apply_entity_marks, []
+
+    def author_edits_then_apply(story_id, batch, expected_revision):
+        revisions.append(expected_revision)
+        if len(revisions) == 1:  # the author saves a mark after the batch was prepared: the revision is now stale
+            repo.update_memory_entities(story.id, first, ['c-petro'], [], repo.get_story(story.id).revision)
+        return real(story_id, batch, expected_revision)
+    monkeypatch.setattr(repo, 'apply_entity_marks', author_edits_then_apply)
+    worker, run = start(repo, story, gateway := Marker())
+    run = drive(worker, run.id)
+    assert run.state == 'completed', run.error
+    assert len(revisions) == 2 and revisions[1] > revisions[0] and len(gateway.contexts) == 1  # re-read once, no new call
+    assert marks(repo, story)[first] == (['c-petro'], [], 'author')
+    assert (summary(run)['marked'], skipped_pairs(run)) == (3, []) and len(marks(repo, story)) == 4
+
+
+@pytest.mark.req('MEMORY-ENTITIES')
+def test_unsent_attempt_category_gives_the_call_back_and_fails_resumable(tmp_path):
+    repo, story, _, _ = book(tmp_path, local_role())
+    claims = [r.claim_id for r in targets(repo, story)]
+    worker, run = start(repo, story, gateway := Marker(UNSENT, UNSENT, UNSENT))
+    for _ in range(3):  # never spends the bound, however often it is resumed
+        run = drive(worker, run.id)
+        assert (run.state, run.error) == ('failed', 'Ліміт бюджету вичерпано')
+        assert run.checkpoint['calls'] == 0 and run.checkpoint['pending'] == [claims] and run.checkpoint['skipped'] == []
+        worker.resume(run.id)
+    gateway.replies = [AUTO]
+    gateway.contexts.clear()
+    run = drive(worker, run.id)
+    assert run.state == 'completed' and (summary(run)['calls'], summary(run)['marked']) == (1, 4)

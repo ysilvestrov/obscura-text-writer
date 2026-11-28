@@ -6383,7 +6383,9 @@
         "tests/generation/test_entities_run.py::test_cloud_run_counts_its_cost_at_the_per_call_bound",
         "tests/generation/test_entities_run.py::test_allowed_in_every_writing_mode",
         "tests/generation/test_entities_run.py::test_run_request_validation",
-        "tests/generation/test_entities_run.py::test_run_label_exists_in_both_languages"
+        "tests/generation/test_entities_run.py::test_run_label_exists_in_both_languages",
+        "tests/generation/test_entities_run.py::test_author_edit_during_the_apply_is_a_real_conflict_reread_once",
+        "tests/generation/test_entities_run.py::test_unsent_attempt_category_gives_the_call_back_and_fails_resumable"
       ]
     },
     {

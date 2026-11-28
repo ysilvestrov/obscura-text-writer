@@ -27,8 +27,6 @@ from .extract_run import (
 
 STAGE = 'memory_entities'
 SKIP_BOUND = 'вичерпано ліміт викликів'
-ENTITIES_REFUSED = ("Модель ролі «Пам'ять» відмовилася відповідати через зміст. Виберіть іншу модель і продовжте "
-                    'розмітку сутностей')
 
 
 def _start(repo, run) -> dict | str:

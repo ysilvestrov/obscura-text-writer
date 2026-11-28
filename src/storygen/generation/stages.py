@@ -214,7 +214,7 @@ def execute_stage(
                 'refusal_unknown' if terminal and terminal.refusal else
                 'empty_output' if terminal and terminal.finish_reason=='stop' and not text.strip() else
                 (terminal.failure.get('category','technical') if terminal else 'incomplete'))
-            from .entities_run import ENTITIES_REFUSED
+            from .entities_context import ENTITIES_REFUSED
             attempt.error=attempt.error or {'empty_output':'Модель не дала відповіді','output_limit':'Вичерпано ліміт відповіді',
                 'refusal_content':ENTITIES_REFUSED,'refusal_unknown':ENTITIES_REFUSED}.get(category,'Розмітку сутностей не завершено')
             attempt.context['entities_failure']={**(terminal.failure if terminal else {}),'category':category,'message':attempt.error}
@@ -466,7 +466,7 @@ def execute_stage(
                 attempt.context['extract_failure']={'category':'protocol','message':attempt.error}
         elif stage=='memory_entities':
             if terminal and terminal.refusal:  # a refusal in words is not a malformed answer: the run stops on it
-                from .entities_run import ENTITIES_REFUSED
+                from .entities_context import ENTITIES_REFUSED
                 attempt.error=ENTITIES_REFUSED
                 attempt.context['entities_failure']={'category':'refusal_unknown','message':attempt.error}
             else:
