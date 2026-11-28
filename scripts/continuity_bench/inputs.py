@@ -109,7 +109,7 @@ def build_series(scenes: list[Scene], books: list[Book], config: str, transport,
         raise ValueError(f'{config} needs the cast file of the series')
     books = sorted(books, key=lambda b: b.order)
     role = mirror.memory_role(transport.settings.provider)
-    if role.provider != transport.settings.provider:  # checked once here, never inside a retried call
+    if not mirror.same_endpoint(role.provider, transport.settings.provider):  # checked once, never in a retried call
         raise ValueError('the memory role must use the transport provider')
     digest = prompt_hash(scenes, books, config, transport, role, cast=cast, bible=bible, patches=patches)
     path = Path(ROOT) / 'built' / f'{books[0].series}-{config}-{digest}.pkl'

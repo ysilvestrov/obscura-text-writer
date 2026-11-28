@@ -69,10 +69,23 @@ def start_version_id(book_key: str) -> str:
     return _hash('series_start', book_key)
 
 
+# The memory role answers in the product mode «JSON за промптом»: Anthropic refuses the strict wire v4 schema
+# ("compiled grammar is too large") from 6 open threads or any tracked character (issue #365). The prompt and the
+# product parser are the same in both modes; only `response_format` is left out of the body.
+MEMORY_RESPONSE_MODE = 'prompt_json'
+
+
 def memory_role(provider):
-    """The product's default memory role (`manuscript_import.default_memory_role`) with the stand's provider."""
+    """The product's default memory role (`manuscript_import.default_memory_role`) with the stand's provider in
+    MEMORY_RESPONSE_MODE (a mode the author can pick for the memory role in the product)."""
     from storygen.application.manuscript_import import default_memory_role
-    return default_memory_role().model_copy(update={'provider': provider})
+    return default_memory_role().model_copy(
+        update={'provider': provider.model_copy(update={'response_mode': MEMORY_RESPONSE_MODE})})
+
+
+def same_endpoint(a, b) -> bool:
+    """Two provider settings that differ at most in `response_mode`: the same model, key and endpoint."""
+    return a.model_copy(update={'response_mode': b.response_mode}) == b
 
 
 @dataclass
