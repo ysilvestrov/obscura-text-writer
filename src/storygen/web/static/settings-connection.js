@@ -30,7 +30,8 @@ export function mountConnection(host,{value,kind='role',prefix='',onChange=()=>{
   const keyBlock=mountProviderKey(keyHost,{nameField:field('key_env'),providerField:field('provider'),i18n:{t,uiText,diagnostic},request:async(url,options)=>(await import('./api.js')).api(url,options)});
   discover.type='button';discover.className='secondary';uiText(discover,"textContent",()=>(t("m_bb570a85efbc")));field('model').parentElement.append(discover);field('model').parentElement.after(pickerHost);status.className='settings-hint';status.setAttribute('role','status');group.append(status);
   const catalog=mountModelPicker({host:pickerHost,modelInput:field('model'),providerInput:field('provider'),baseUrlInput:field('base_url'),responseModeInput:field('response_mode')});
-  const direct=kind==='role'?mountDirectProviders(group,{prefix,providerField:field('provider')}):null;if(direct)group.append(status);
+  const direct=kind==='role'?mountDirectProviders(group,{prefix,providerField:field('provider'),modelInput:field('model')}):null;if(direct)group.append(status);
+  direct?.attach(catalog);
   const reasoning=kind==='role'?mountOpenrouterReasoning({select:field('openrouter_reasoning_effort'),picker:catalog,modelInput:field('model')}):null;
   discover.onclick=async()=>{
     const captured=catalog.capture();discover.disabled=true;uiText(status,"textContent",()=>(t("m_85de19471741")));

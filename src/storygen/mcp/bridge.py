@@ -1148,7 +1148,7 @@ def build_server(http: httpx.Client | None, client_name: str | None = None, *, c
         if response.status_code == 422:
             edition_check(response)
             raise ToolError(f'Obscura відповіла 422: {_detail(response)}. Перевірте значення полів: числа в межах форми '
-                            '(max_output_tokens менше за context_tokens, temperature 0–2), provider — local, openrouter чи venice')
+                            '(max_output_tokens менше за context_tokens, temperature 0–2), provider — local, openrouter, venice, anthropic чи openai')
         if response.status_code >= 400:
             edition_check(response)
             raise ToolError(f'Obscura відповіла {response.status_code}: {_detail(response)}')

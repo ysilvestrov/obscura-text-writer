@@ -14,10 +14,29 @@ export function directEffort(provider,values){
     openai_reasoning_effort:provider==='openai'&&values.openai_reasoning_effort?values.openai_reasoning_effort:null};
 }
 
+// Temperature does not apply to Anthropic and OpenAI: the field is inactive with a hint. Returns the updater.
+export function bindTemperature(temperatureField,providerField){
+  const hint=document.createElement('small');hint.className='settings-hint direct-temperature-hint';uiText(hint,'textContent',()=>t('direct.temperature.hint'));
+  temperatureField.after(hint);
+  const update=()=>{const direct=isDirect(providerField.value);temperatureField.disabled=direct;hint.hidden=!direct};
+  providerField.addEventListener('change',update);update();
+  return update;
+}
+
+// Anthropic levels the selected model does not accept (catalog capabilities.effort) stay visible but inactive.
+export function markEfforts(select,capability){
+  for(const option of select.options){
+    if(!option.value)continue;
+    const unsupported=capability===null||(capability!==undefined&&Array.isArray(capability.efforts)&&!capability.efforts.includes(option.value));
+    option.disabled=unsupported&&option.value!==select.value;option.dataset.unsupported=unsupported?'true':'';
+    option.textContent=unsupported?t('openrouter.reasoning.unsupported',{p0:option.value}):option.value;
+  }
+}
+
 export const providerOptions='<option value="anthropic">Anthropic</option><option value="openai">OpenAI</option>';
 
 // host: where the fieldsets go; providerField / temperatureField: the form's inputs (temperature may be absent).
-export function mountDirectProviders(host,{prefix='',providerField,temperatureField=null}){
+export function mountDirectProviders(host,{prefix='',providerField,temperatureField=null,picker=null,modelInput=null}){
   const sets={};
   for(const provider of ['anthropic','openai']){
     const set=document.createElement('fieldset'),legend=document.createElement('legend'),label=document.createElement('label'),caption=document.createElement('span'),select=document.createElement('select'),hint=document.createElement('p');
@@ -27,16 +46,22 @@ export function mountDirectProviders(host,{prefix='',providerField,temperatureFi
     hint.className='settings-hint';uiText(hint,'textContent',()=>t(provider==='anthropic'?'direct.anthropic.hint':'direct.openai.hint'));
     label.append(caption,select);set.append(legend,label,hint);host.append(set);sets[provider]=set;
   }
-  const temperatureHint=document.createElement('small');temperatureHint.className='settings-hint direct-temperature-hint';uiText(temperatureHint,'textContent',()=>t('direct.temperature.hint'));
-  if(temperatureField)temperatureField.after(temperatureHint);
+  const temperature=temperatureField?bindTemperature(temperatureField,providerField):null;
+  const anthropicSelect=sets.anthropic.querySelector('select');
+  const capability=()=>{if(!picker?.loaded())return undefined;const model=picker.selected();return model?model.reasoning??null:undefined};
   function update(){
     const provider=providerField.value;
     for(const [name,set] of Object.entries(sets))set.hidden=provider!==name;
-    if(temperatureField){temperatureField.disabled=isDirect(provider);temperatureHint.hidden=!isDirect(provider)}
+    temperature?.();
+    markEfforts(anthropicSelect,provider==='anthropic'?capability():undefined);
   }
+  if(modelInput)for(const type of ['input','change','model-catalog-changed'])modelInput.addEventListener(type,update);
+  document.addEventListener('ui-locale-changed',()=>{if(anthropicSelect.isConnected)update()});
   function write(value={}){for(const provider of ['anthropic','openai'])sets[provider].querySelector('select').value=value[FIELD[provider]]||'';update()}
   function read(){return directEffort(providerField.value,{anthropic_effort:sets.anthropic.querySelector('select').value,openai_reasoning_effort:sets.openai.querySelector('select').value})}
   providerField.addEventListener('change',update);
   update();
-  return {update,write,read,names:[prefix+'anthropic_effort',prefix+'openai_reasoning_effort']};
+  // The model picker may be mounted after this block: attach it then.
+  function attach(next){picker=next;update()}
+  return {update,write,read,attach,names:[prefix+'anthropic_effort',prefix+'openai_reasoning_effort']};
 }

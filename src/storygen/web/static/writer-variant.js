@@ -4,6 +4,7 @@ import {api,json,notice} from './api.js';
 import {mountModelPicker,pickerMessage} from './model-picker.js';
 import {mountModelPolicy} from './model-policy.js';
 import {providerEndpoints} from './settings-connection.js';
+import {bindTemperature} from './direct-providers.js';
 
 const NUMBERS=['context_tokens','max_output_tokens','max_input_chars','temperature'];
 
@@ -54,6 +55,8 @@ export function mountWriterVariant(form,config){
   pickerHost.append(policyHost);
   mountModelPolicy({host:policyHost,role:'writer',modelInput:model,providerInput:provider,baseUrlInput:baseUrl,picker});
   provider.addEventListener('change',()=>{baseUrl.value=providerEndpoints[provider.value];inputs.timeout.value=provider.value==='local'?3600:180});
+  // DIRECT-PROVIDERS: no temperature for Anthropic and OpenAI.
+  const temperature=bindTemperature(inputs.temperature,provider);for(const type of ['settings-reset','settings-unlocked'])form.addEventListener(type,temperature);
   discover.onclick=async()=>{
     const captured=picker.capture();discover.disabled=true;
     try{

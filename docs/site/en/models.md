@@ -76,7 +76,7 @@ A saved value the chosen model does not accept is marked "not supported by the m
 
 Neither provider accepts a temperature for its current models, so for them the **Temperature** field is inactive and the value is not sent. The form has an **Effort** field instead:
 
-- for **Anthropic**, `low` … `max`: how deeply the model reasons before answering;
+- for **Anthropic**, `low` … `max`: how deeply the model reasons before answering; after **Get model list** the levels the model does not accept become inactive and marked "not supported by the model";
 - for **OpenAI**, `none` … `max`: the reasoning level; not every model accepts every value, and then the provider returns an error.
 
 **Model default** sends nothing. Reasoning counts against the response reserve and is billed: at a high Effort leave a larger reserve, or the stage stops with the "Output limit exhausted" error.
