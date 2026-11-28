@@ -242,7 +242,7 @@ def test_gate_needs_a_dev_run_with_the_same_code(root, capsys):
     client = FakeClient()
     gate = ['--gate', '--set', 'heldout', '--configs', 'K1', '--repeats', '3', '--label', 'g2']
     assert _paid(gate, client) == 2
-    assert 'on dev with the same code first' in capsys.readouterr().err
+    assert 'on dev with the same code and prompts first' in capsys.readouterr().err
     assert client.calls == 0 and not run.gate_marker().exists()
 
 
@@ -341,3 +341,93 @@ def test_char_budget_defaults_to_the_product_auditor_limit(root, capsys):
                  FakeClient()) == 0
     results = json.loads((root / 'runs' / 'cb2' / 'results.json').read_text(encoding='utf-8'))
     assert results['meta']['char_budget'] == 5000
+
+
+def _args(**kw):
+    from types import SimpleNamespace
+    base = dict(model='claude-haiku-5-5', effort=None, char_budget=80000, configs=['K1'], repeats=3)
+    return SimpleNamespace(**{**base, **kw})
+
+
+def test_build_prompt_text_is_in_the_gate_hash(root, monkeypatch):
+    corpus = run.load_corpus('heldout', None)
+    before = run.identity(_args(), corpus)
+    original = run.role_prompt
+    monkeypatch.setattr(run, 'role_prompt', lambda *a, **k: original(*a, **k) + ' edited in place')
+    after = run.identity(_args(), corpus)
+    assert after['hash'] != before['hash'] and after['build_hash'] != before['build_hash']
+    assert after['items']['build_prompts'] != before['items']['build_prompts']
+
+
+def test_marker_exists_at_the_first_paid_call(root):
+    # the dev run on another model: the gate's calls then miss the cache and are paid
+    assert run.main(['--paid', '--set', 'dev', '--configs', 'K1', '--label', 'devm'], client=FakeClient()) == 0
+
+    class Watch(FakeClient):
+        def complete(self, settings, body, accounting, stage):
+            assert run.gate_marker().exists(), 'paid call before the gate marker'
+            return super().complete(settings, body, accounting, stage)
+
+    client = Watch()
+    assert _paid(['--gate', '--set', 'heldout', '--configs', 'K1', '--repeats', '3', '--label', 'gm'], client) == 0
+    assert client.calls > 0
+    assert json.loads(run.gate_marker().read_text(encoding='utf-8'))['label'] == 'gm'
+    assert not run.gate_marker().with_name('GATE_USED.tmp').exists()
+
+
+def test_corrupt_marker_refuses(root, capsys):
+    run.gate_marker().write_text('{broken', encoding='utf-8')
+    client = FakeClient()
+    assert _paid(['--gate', '--set', 'heldout', '--configs', 'K1', '--repeats', '3', '--label', 'gc'], client) == 2
+    assert 'corrupt' in capsys.readouterr().err and client.calls == 0
+
+
+def test_budget_stop_mid_run_is_a_clean_refusal(root, capsys):
+    class Expensive(FakeClient):
+        def complete(self, settings, body, accounting, stage):
+            text, finish, usage, error = super().complete(settings, body, accounting, stage)
+            if self.calls == 3:
+                usage = {'prompt_tokens': 10**9, 'completion_tokens': 0}  # $100 at the Haiku input price
+            return text, finish, usage, error
+
+    client = Expensive()
+    assert _paid(['--paid', '--set', 'dev', '--configs', 'K1', '--label', 'stop'], client) == 3
+    err = capsys.readouterr().err
+    assert 'partial run stopped by the budget guard' in err and 'resume with --label stop' in err
+    assert 'Traceback' not in err and client.calls == 3
+    partial = json.loads((root / 'runs' / 'stop' / 'partial.json').read_text(encoding='utf-8'))
+    assert partial['complete'] is False and partial['stopped_in']
+    assert not (root / 'runs' / 'stop' / 'results.json').exists()
+
+
+def test_cache_hit_without_recorded_cost_is_unknown_not_free(root, capsys):
+    assert _paid(['--paid', '--set', 'dev', '--configs', 'K0,K1', '--label', 'first'], FakeClient()) == 0
+    (root / 'call-costs.jsonl').unlink()  # answers cached before costs were recorded
+    (root / 'phase-costs.json').unlink(missing_ok=True)
+    client = FakeClient()
+    assert _paid(['--paid', '--set', 'dev', '--configs', 'K0,K1', '--label', 'second'], client) == 0
+    assert client.calls == 0
+    results = json.loads((root / 'runs' / 'second' / 'results.json').read_text(encoding='utf-8'))
+    patched = [r for r in results['runs'] if r['arm'] == 'patched']
+    assert patched and all(r['usd'] is None for r in patched)
+    assert results['costs']['check:K1:patched:r1']['source'] == 'unknown'
+    capsys.readouterr()
+    assert run.main(['--report', 'second']) == 0
+    out = capsys.readouterr().out
+    assert 'Cost unknown' in out and _row(out, 'usd_per_10k').split()[1] == '-'
+
+
+def test_heldout_plan_prints_only_the_patch_count(root, capsys):
+    assert run.main(['--plan', '--set', 'heldout', '--configs', 'K1', '--repeats', '3']) == 0
+    out = capsys.readouterr().out
+    line = next(x for x in out.splitlines() if x.startswith('Patches in scope'))
+    assert line == 'Patches in scope: 2'
+
+
+def test_measured_means_from_a_subset_run_are_labelled(root, capsys):
+    assert _paid(['--paid', '--set', 'dev', '--configs', 'K1', '--subset', 'head-1k-each', '--label', 'sub'],
+                 FakeClient()) == 0
+    capsys.readouterr()
+    assert run.main(['--plan', '--set', 'dev', '--configs', 'K1', '--model', 'claude-haiku-5-5']) == 0
+    out = capsys.readouterr().out
+    assert 'from subset head-1k-each: may underestimate' in out and 'upper bound only with assumptions' in out

@@ -18,6 +18,7 @@ import csv
 import hashlib
 import json
 import math
+import os
 import re
 import subprocess
 import sys
@@ -46,6 +47,8 @@ from continuity_bench.patches import Patch, apply_patches, load_patches, locate,
 from continuity_bench.score import (Classified, aggregate, classify, diagnose, final_baskets, means, metrics,  # noqa: E402
                                     passes, THRESHOLDS)
 from continuity_bench.transport import SCOPE, Transport  # noqa: E402
+from storygen.generation.prompts import role_prompt  # noqa: E402
+from storygen.language import load_prompt  # noqa: E402
 
 DEV_DIR = _HERE.parents[1] / 'docs' / 'research' / 'data' / 'continuity'
 DEFAULT_MODEL = 'claude-sonnet-5-5'
@@ -57,6 +60,27 @@ def subset_arg(value: str) -> str:
     if value in SUBSETS or HEAD_EACH.match(value):
         return value
     raise argparse.ArgumentTypeError(f'subset must be one of {", ".join(SUBSETS)} or head-<N>k-each')
+
+
+ORDER = ('K1', 'K4', 'K2u', 'K2', 'K3')  # build order: K4 reuses the K1 memory requests, K3 the K2 ones
+ALL_CONFIGS = ('K0',) + CONFIGS
+MEMORY_GROUP = {'K1': 'plain', 'K4': 'plain', 'K2u': 'raw', 'K2': 'cast', 'K3': 'cast'}
+PARTNER = {'K4': 'K1', 'K3': 'K2'}  # same memory requests (plan dedup; paid costs come from the cache-key record)
+GATE_REPEATS = 3
+TOKENS_PER_WORD = 1.3
+CHARS_PER_TOKEN = 3
+EXTRACT_GROUP_WORDS = 5000  # storygen.characters.extract_plan.DEFAULT_GROUP_WORDS
+
+# Labelled assumptions for the plan when no measured calls of the model/effort exist (tokens per call).
+ASSUMPTIONS = {
+    'memory': {'prompt': 5000, 'per_earlier_scene': 250, 'out': 2500, 'thinking': 2000},
+    'character_extract': {'prompt': 4000, 'out': 4000, 'thinking': 2000},
+    'scene_plan': {'out': 500, 'thinking': 500},
+    'continuity_check': {'memory_per_earlier_scene': 250, 'cards': 1500, 'out': 600, 'thinking': 2000},
+    'k0_check': {'out': 6000, 'thinking': 10000},
+    'k0_summary': {'out': 2700, 'thinking': 1000},
+    'continuity_judge': {'findings_per_10k_words': 3, 'out': 150, 'thinking': 800},
+}
 
 
 def product_auditor_role(model: str, effort: str | None):
@@ -80,25 +104,6 @@ def product_char_budget(model: str, effort: str | None) -> int:
     whole request exceeds `max_input_chars` or `context_tokens - max_output_tokens`. The stand keeps MEMORY-SELECT and
     uses that character limit as its budget (ruling 28.11.2026)."""
     return product_auditor_role(model, effort).max_input_chars
-ORDER = ('K1', 'K4', 'K2u', 'K2', 'K3')  # build order: K4 reuses the K1 memory requests, K3 the K2 ones
-ALL_CONFIGS = ('K0',) + CONFIGS
-MEMORY_GROUP = {'K1': 'plain', 'K4': 'plain', 'K2u': 'raw', 'K2': 'cast', 'K3': 'cast'}
-PARTNER = {'K4': 'K1', 'K3': 'K2'}  # same memory requests (plan dedup; paid costs come from the cache-key record)
-GATE_REPEATS = 3
-TOKENS_PER_WORD = 1.3
-CHARS_PER_TOKEN = 3
-EXTRACT_GROUP_WORDS = 5000  # storygen.characters.extract_plan.DEFAULT_GROUP_WORDS
-
-# Labelled assumptions for the plan when no measured calls of the model/effort exist (tokens per call).
-ASSUMPTIONS = {
-    'memory': {'prompt': 5000, 'per_earlier_scene': 250, 'out': 2500, 'thinking': 2000},
-    'character_extract': {'prompt': 4000, 'out': 4000, 'thinking': 2000},
-    'scene_plan': {'out': 500, 'thinking': 500},
-    'continuity_check': {'memory_per_earlier_scene': 250, 'cards': 1500, 'out': 600, 'thinking': 2000},
-    'k0_check': {'out': 6000, 'thinking': 10000},
-    'k0_summary': {'out': 2700, 'thinking': 1000},
-    'continuity_judge': {'findings_per_10k_words': 3, 'out': 150, 'thinking': 800},
-}
 
 
 class Refused(RuntimeError):
@@ -202,11 +207,23 @@ def _hash(payload) -> str:
     return hashlib.sha256(json.dumps(payload, sort_keys=True).encode('utf-8')).hexdigest()
 
 
+def build_prompts_digest(model: str, effort: str | None) -> str:
+    """SHA-256 of the product resource prompts the builds send (memory role prompt, `character_extract_v2`) and the
+    stand plan prompt: they are edited in place under the same version name, and neither inputs.code_hash nor
+    code_version reads them."""
+    from storygen.providers.models import ProviderSettings
+    provider = ProviderSettings(provider='anthropic', model=model, response_mode='json_schema', anthropic_effort=effort)
+    memory = role_prompt('memory', mirror.memory_role(provider), mirror.LANGUAGE)
+    extract = load_prompt('character_extract_v2', mirror.LANGUAGE)
+    return _lf_sha(memory + '\0' + extract + '\0' + plan_prompt())
+
+
 def identity(args, corpus: Corpus) -> dict:
     """`basis`: what a phase's answers depend on; `hash`: basis + configs + repeats (the gate hash)."""
     basis = {
         'set': corpus.name, 'subset': corpus.subset, 'model': args.model, 'effort': args.effort,
-        'char_budget': args.char_budget, 'code': code_version(), 'check_prompt': check_mod.prompt_id(),
+        'char_budget': args.char_budget, 'code': code_version(),
+        'build_prompts': build_prompts_digest(args.model, args.effort), 'check_prompt': check_mod.prompt_id(),
         'judge_prompt': judge_mod.prompt_id(), 'k0_prompt': k0_prompt_id(),
         'patches_sha256': _sha_file(corpus.files['patches']), 'manifest_sha256': _sha_file(corpus.files['manifest']),
         'cast_sha256': _sha_file(corpus.files['cast']), 'bible_sha256': _sha_file(corpus.files['bible']),
@@ -242,7 +259,10 @@ def check_gate(args, ident: dict) -> dict | None:
         raise Refused('--gate runs on the full held-out set; drop --subset')
     marker = gate_marker()
     if marker.exists():
-        used = json.loads(marker.read_text(encoding='utf-8'))
+        try:
+            used = json.loads(marker.read_text(encoding='utf-8'))
+        except ValueError as exc:
+            raise Refused(f'{marker} is corrupt; the held-out set counts as used — inspect it by hand') from exc
         if used.get('hash') != ident['hash']:
             raise Refused(f'held-out set already used by run {used.get("label")!r} (hash {str(used.get("hash"))[:16]}); '
                           f'a new attempt needs a new held-out set (brief 7)')
@@ -251,18 +271,21 @@ def check_gate(args, ident: dict) -> dict | None:
         return used
     dev = [p for p in (Path(ROOT) / 'runs').glob('*/results.json')
            if (meta := json.loads(p.read_text(encoding='utf-8')).get('meta', {})).get('set') == 'dev'
-           and meta.get('identity', {}).get('code') == ident['items']['code'] and meta.get('complete')]
+           and meta.get('identity', {}).get('code') == ident['items']['code']
+           and meta.get('identity', {}).get('build_prompts') == ident['items']['build_prompts'] and meta.get('complete')]
     if not dev:
-        raise Refused('run the full gate path (judge, CSV, report) on dev with the same code first')
+        raise Refused('run the full gate path (judge, CSV, report) on dev with the same code and prompts first')
     return None
 
 
 def write_gate(args, ident: dict) -> None:
     marker = gate_marker()
     marker.parent.mkdir(parents=True, exist_ok=True)
-    marker.write_text(json.dumps({'label': args.label, 'hash': ident['hash'], 'identity': ident['items'],
-                                  'commit': _commit(), 'at': datetime.now(timezone.utc).isoformat()},
-                                 ensure_ascii=False, indent=1), encoding='utf-8')
+    tmp = marker.with_name(marker.name + '.tmp')
+    tmp.write_text(json.dumps({'label': args.label, 'hash': ident['hash'], 'identity': ident['items'],
+                               'commit': _commit(), 'at': datetime.now(timezone.utc).isoformat()},
+                              ensure_ascii=False, indent=1), encoding='utf-8')
+    os.replace(tmp, marker)
 
 
 # ---------------------------------------------------------------- phases and the plan
@@ -296,8 +319,11 @@ def phases(configs, repeats: int) -> list[Phase]:
 
 
 def measured_stats(model: str, effort: str | None) -> dict:
-    """Per stage: (calls, mean prompt, mean completion, mean reasoning) over the paid calls of earlier runs."""
+    """Per stage: (calls, mean prompt, mean completion, mean reasoning, subsets the calls came from) over the paid
+    calls of earlier runs. A per-call mean ignores scene position, so a mean from a subset run (early scenes, short
+    memory) may underestimate a full run."""
     sums: dict[str, list] = {}
+    subsets: dict[str, set] = {}
     for log in (Path(ROOT) / 'runs').glob('*/calls.jsonl'):
         for line in log.read_text(encoding='utf-8').splitlines():
             row = json.loads(line)
@@ -308,7 +334,8 @@ def measured_stats(model: str, effort: str | None) -> dict:
             item[1] += row['prompt']
             item[2] += row['completion']
             item[3] += row['reasoning']
-    return {stage: (n, p / n, c / n, r / n) for stage, (n, p, c, r) in sums.items()}
+            subsets.setdefault(row['stage'], set()).add(row.get('subset'))
+    return {stage: (n, p / n, c / n, r / n, subsets[stage]) for stage, (n, p, c, r) in sums.items()}
 
 
 @dataclass
@@ -342,8 +369,10 @@ def plan(args, corpus: Corpus) -> list[Line]:
             return
         n_stats = stats.get(stage)
         if n_stats:
-            n, p, c, r = n_stats
-            line = Line(component, stage, calls, calls * p, calls * c, calls * r, f'measured n={n}')
+            n, p, c, r, subsets = n_stats
+            partial = sorted(str(x) for x in subsets if x is not None and x != corpus.subset)
+            source = f'measured n={n}' + (f' (from subset {",".join(partial)}: may underestimate)' if partial else '')
+            line = Line(component, stage, calls, calls * p, calls * c, calls * r, source)
         else:
             line = Line(component, stage, calls, prompt_total, calls * (out_each + thinking_each),
                         calls * thinking_each, 'assumption')
@@ -458,11 +487,14 @@ def print_plan(args, corpus: Corpus, lines: list[Line], already: Decimal = Decim
           f'these; the stand selects with MEMORY-SELECT under the char budget)')
     print(f'Corpus: {len({s.book for s in corpus.patched})} of {len(corpus.books)} books, {len(corpus.patched)} scenes, {pw} patched words, {cw} control words'
           + (f', subset {corpus.subset}' if corpus.subset else ''))
-    types = {}
-    for patch in corpus.patches:
-        types[patch.type] = types.get(patch.type, 0) + 1
-    print(f'Patches in scope: {len(corpus.patches)} (within {within}, between {len(corpus.patches) - within}; '
-          + ', '.join(f'{t} {n}' for t, n in sorted(types.items())) + ')'
+    if corpus.name == 'heldout':  # the controller stays blind to the held-out composition
+        print(f'Patches in scope: {len(corpus.patches)}')
+    else:
+        types = {}
+        for patch in corpus.patches:
+            types[patch.type] = types.get(patch.type, 0) + 1
+        print(f'Patches in scope: {len(corpus.patches)} (within {within}, between {len(corpus.patches) - within}; '
+              + ', '.join(f'{t} {n}' for t, n in sorted(types.items())) + ')'
           + (f'; {corpus.dropped_patches} outside the subset dropped' if corpus.dropped_patches else ''))
     head = f'{"component":<28} {"stage":<18} {"calls":>6} {"in tok":>11} {"out tok":>10} {"thinking":>10} {"USD":>9}  source'
     print(head)
@@ -475,8 +507,9 @@ def print_plan(args, corpus: Corpus, lines: list[Line], already: Decimal = Decim
     print(f'{"total":<28} {"":<18} {sum(x.calls for x in lines):>6} {int(sum(x.prompt for x in lines)):>11} '
           f'{int(sum(x.out for x in lines)):>10} {int(sum(x.thinking for x in lines)):>10} {total:>9.4f}')
     print('Out tokens include thinking (billed as output). "assumption" rows use ASSUMPTIONS in run.py; '
-          '"measured" rows use paid calls of earlier runs of this model/effort. Check/K0/judge cache hits are not '
-          'predicted (upper bound).')
+          '"measured" rows use per-call means of paid calls of earlier runs of this model/effort (a mean from a subset '
+          'run may underestimate a full run). Check/K0/judge cache hits are not predicted. The estimate is an upper '
+          'bound only with assumptions or full-run measurements; the per-call ledger guard caps spend either way.')
     spent = ledger.spent()
     remaining = CAP_USD - spent
     print(f'Ledger: spent {spent} / cap {CAP_USD} USD, remaining {remaining}')
@@ -501,6 +534,7 @@ class Metered(Transport):
         super().__init__(*a, **kw)
         self.log_path = Path(log_path)
         self.phase = ''
+        self.subset = None
         self.costs_path = Path(ROOT) / 'call-costs.jsonl'
         self.known: dict[str, dict] = {}
         if self.costs_path.exists():
@@ -525,7 +559,7 @@ class Metered(Transport):
                     with self.costs_path.open('a', encoding='utf-8') as handle:
                         handle.write(json.dumps(self.known[key]) + '\n')
                 orig = self.known.get(key, {}) if last.cached else {}
-                row = {'phase': self.phase, 'stage': stage, 'label': label, 'key': key, 'model': self.model,
+                row = {'phase': self.phase, 'subset': self.subset, 'stage': stage, 'label': label, 'key': key, 'model': self.model,
                        'effort': self.effort, 'cached': last.cached, 'prompt': last.prompt_tokens,
                        'completion': last.completion_tokens, 'reasoning': last.reasoning_tokens, 'usd': str(last.usd),
                        'seconds': seconds, 'orig_usd': orig.get('usd'), 'orig_seconds': orig.get('seconds')}
@@ -545,25 +579,38 @@ def _phase_cost(out_dir: Path, basis_hash: str, phase: Phase, wall: float = 0.0)
     """Original cost and time of a phase over every attempt of this label: each answer counted once by its cache key,
     a cache hit at the cost recorded when it was paid. A build served whole from the built-series pickle makes no call;
     it takes the cost memoized when it was paid (ROOT/phase-costs.json)."""
-    per_key: dict[str, tuple[Decimal, float]] = {}
+    paid: dict[str, list] = {}    # key -> [usd sum, seconds sum] of the paid attempts (a failed one is paid too)
+    cached: dict[str, tuple] = {}  # key -> (orig usd or None, orig seconds) of cache hits
     log = out_dir / 'calls.jsonl'
     if log.exists():
         for line in log.read_text(encoding='utf-8').splitlines():
             row = json.loads(line)
             if row['phase'] != phase.key:
                 continue
-            usd = Decimal(row['orig_usd'] or '0') if row['cached'] else Decimal(row['usd'])
-            seconds = (row['orig_seconds'] or 0.0) if row['cached'] else row['seconds']
-            old = per_key.get(row['key'], (Decimal('0'), 0.0))
-            per_key[row['key']] = (max(old[0], usd), max(old[1], seconds))
-    usd = sum((v[0] for v in per_key.values()), Decimal('0'))
-    seconds = max(sum(v[1] for v in per_key.values()), wall)
-    source = 'calls' if per_key else 'no calls'
+            if row['cached']:
+                cached[row['key']] = (row['orig_usd'], row['orig_seconds'] or 0.0)
+            else:
+                item = paid.setdefault(row['key'], [Decimal('0'), 0.0])
+                item[0] += Decimal(row['usd'])
+                item[1] += row['seconds']
+    usd = sum((v[0] for v in paid.values()), Decimal('0'))
+    seconds = sum(v[1] for v in paid.values())
+    unknown = False
+    for key, (orig, orig_seconds) in cached.items():
+        if key in paid:
+            continue
+        if orig is None:  # an answer cached before the cost record existed
+            unknown = True
+            continue
+        usd += Decimal(orig)
+        seconds += orig_seconds
+    seconds = max(seconds, wall)
+    source = 'unknown' if unknown else ('calls' if paid or cached else 'no calls')
     if phase.kind == 'build':
         memo_path = Path(ROOT) / 'phase-costs.json'
         memo = json.loads(memo_path.read_text(encoding='utf-8')) if memo_path.exists() else {}
         key = f'{basis_hash}:{phase.key}'
-        if usd > 0:
+        if usd > 0 and not unknown:
             memo[key] = {'usd': str(usd), 'seconds': seconds}
             memo_path.parent.mkdir(parents=True, exist_ok=True)
             memo_path.write_text(json.dumps(memo, indent=1), encoding='utf-8')
@@ -618,6 +665,8 @@ def execute(args, corpus: Corpus, ident: dict, out_dir: Path, client=None) -> di
                         effort=args.effort, billing_dir=Path(ROOT) / 'billing', log_path=out_dir / 'calls.jsonl')
     costs: dict[str, dict] = {}
 
+    transport.subset = corpus.subset
+
     def run_phase(ph: Phase, fn):
         transport.phase = ph.key
         print(f'[{ph.key}] ...', flush=True)
@@ -629,6 +678,18 @@ def execute(args, corpus: Corpus, ident: dict, out_dir: Path, client=None) -> di
 
     built, control_built, runs = {}, {}, []
     budget = args.char_budget
+    try:
+        _run_phases(args, corpus, transport, run_phase, built, control_built, runs, budget)
+    except (BudgetExceeded, RuntimeError):
+        partial = {'label': args.label, 'complete': False, 'stopped_in': transport.phase, 'costs': costs,
+                   'finished_runs': [{'key': r['key'], 'findings': len(r['findings'])} for r in runs],
+                   'label_spent_usd': str(_label_spent(out_dir)), 'at': datetime.now(timezone.utc).isoformat()}
+        (out_dir / 'partial.json').write_text(json.dumps(partial, indent=1), encoding='utf-8')
+        raise
+    return _finish(args, corpus, ident, out_dir, costs, built, control_built, runs)
+
+
+def _run_phases(args, corpus, transport, run_phase, built, control_built, runs, budget) -> None:
     for ph in phases(args.configs, args.repeats):
         c = ph.config
         if ph.kind == 'build' and ph.arm == 'patched':
@@ -665,11 +726,15 @@ def execute(args, corpus: Corpus, ident: dict, out_dir: Path, client=None) -> di
                                                     transport, tag=tag)
             run_phase(ph, judge_all)
 
+
+def _finish(args, corpus, ident, out_dir, costs, built, control_built, runs) -> dict:
     def build_usd(config: str) -> Decimal | None:
         """The build's own phase cost: its cache hits (e.g. K4 on the K1 requests) already count at their original
         cost. A build served whole from the pickle with no memoized cost is unknown (None), never $0."""
         cost = costs[f'build:{config}:patched:r0']
-        return None if cost['source'] == 'no calls' and Decimal(cost['usd']) == 0 else Decimal(cost['usd'])
+        if cost['source'] == 'unknown' or (cost['source'] == 'no calls' and Decimal(cost['usd']) == 0):
+            return None
+        return Decimal(cost['usd'])
 
     control_runs = {run['config']: run for run in runs if run['arm'] == 'control'}
     p_words, c_words = sum(s.words for s in corpus.patched), sum(s.words for s in corpus.control)
@@ -686,7 +751,8 @@ def execute(args, corpus: Corpus, ident: dict, out_dir: Path, client=None) -> di
         if run['arm'] == 'patched':
             phase_cost = costs[run['phase']]
             build = build_usd(run['config']) if run['config'] != 'K0' else Decimal('0')
-            usd = None if build is None else Decimal(phase_cost['usd']) + build
+            known = build is not None and phase_cost['source'] != 'unknown'  # never $0 for an unknown cost
+            usd = Decimal(phase_cost['usd']) + build if known else None
             seconds = phase_cost['seconds'] + (costs[f'build:{run["config"]}:patched:r0']['seconds']
                                                if run['config'] != 'K0' else 0.0)
             entry['usd'], entry['seconds'] = (None if usd is None else float(usd)), seconds
@@ -813,9 +879,9 @@ def report(label: str) -> str:
     if provisional:
         lines.append('GATE RESULT NOT VALID: metrics PROVISIONAL until review.csv is complete')
     per_config = score_runs(results, human)
-    unknown = [r['key'] for r in results['runs'] if r['arm'] == 'patched' and r['config'] != 'K0' and r.get('usd') is None]
+    unknown = [r['key'] for r in results['runs'] if r['arm'] == 'patched' and r.get('usd') is None]
     if unknown:
-        lines.append(f'Build cost unknown (built-series cache without a recorded cost) for {", ".join(unknown)}: '
+        lines.append(f'Cost unknown (cache without a recorded original cost) for {", ".join(unknown)}: '
                      f'usd metrics and the K0 cost comparison are not measured there')
     k0_means = means(aggregate(per_config['K0'])) if 'K0' in per_config else None
     for config, runs in per_config.items():
@@ -957,7 +1023,14 @@ def main(argv=None, *, client=None) -> int:
         out_dir.mkdir(parents=True, exist_ok=True)
         run_file.write_text(json.dumps({'label': args.label, 'hash': ident['hash'], 'identity': ident['items']},
                                        ensure_ascii=False, indent=1), encoding='utf-8')
-        execute(args, corpus, ident, out_dir, client)
+        try:
+            execute(args, corpus, ident, out_dir, client)
+        except BudgetExceeded as exc:
+            raise Refused(f'partial run stopped by the budget guard ({exc}); paid answers are cached, partial.json '
+                          f'saved; resume with --label {args.label}', code=3) from exc
+        except RuntimeError as exc:
+            raise Refused(f'partial run stopped: {exc}; paid answers are cached, partial.json saved; resume with '
+                          f'--label {args.label}', code=4) from exc
         print(report(args.label))
         return 0
     except Refused as exc:
