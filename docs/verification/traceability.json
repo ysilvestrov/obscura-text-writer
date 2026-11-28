@@ -10120,7 +10120,7 @@
       "requirement": "LOCATION-DETAILS",
       "scope": "Периферія (дані сторінки; блок «Що знає пам’ять» на сторінці: `memoryRows`, стани й дії рядків, вимкнене перенесення при незбереженому описі; позначка деталі в таблиці пам’яті, швидкий вигляд без обходу книги): записи пам’яті картки в `GET …/locations` (множина за `_check_record`, без хронології й слотів ядра, новіші першими, ліміт 100 із `memory_more`, ознака деталі за правилом і позначками, `hidden_here` на картку, злита картка, `in_description` і оновлений текст, знімок серії як сцена 0), паритет `record_rule` з `is_candidate`, багаторядковий опис. Перевірка зазначеного сценарію; не є доказом усієї вимоги.",
       "tests": [
-        "tests/memory/test_place_details.py::test_record_rule_matches_is_candidate",
+        "tests/memory/test_place_details.py::test_record_rule_table_and_is_candidate_delegates",
         "tests/memory/test_place_details.py::test_multiline_description_keeps_details_after_its_last_line",
         "tests/storage/test_location_memory.py::test_card_lists_book_records_with_its_place_newest_first_without_timeline_and_core",
         "tests/storage/test_location_memory.py::test_detail_flag_follows_rule_marks_and_hidden_here",

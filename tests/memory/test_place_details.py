@@ -56,7 +56,7 @@ def test_merged_card_detail_goes_under_the_target_and_old_hidden_at_still_hides(
 def test_newest_first_twelve_per_location_and_more_count():
     recs = [item(f's{i}', 'character_states', f'Річ {i}', locs=('L',), scene=i) for i in range(14)]
     d = scene_details(recs, ['L'], {}, {})
-    assert [p.claim_id for p in d.shown['L']][:2] == ['s13', 's12'] and len(d.shown['L']) == 12
+    assert [p.claim_id for p in d.shown['L']] == [f's{i}' for i in range(13, 1, -1)]   # newest first: s13 … s2
     assert d.omitted == {'L': 2} and d.metrics() == {'shown': 12, 'omitted': 2}
 
 
@@ -115,12 +115,20 @@ def test_story_without_marks_keeps_its_payload_and_mark_rejects_duplicates():
 
 
 @pytest.mark.req('LOCATION-DETAILS')
-def test_record_rule_matches_is_candidate():
+def test_record_rule_table_and_is_candidate_delegates():
     from storygen.memory.place_details import record_rule
+    marks = {None: None, 'empty': Mark(), 'auto': Mark(mode='auto'), 'shown': Mark(mode='shown'), 'hidden': Mark(mode='hidden')}
     for section in ('facts', 'character_states', 'open_threads', 'timeline', 'core'):
         for chars in ((), ('o',)):
-            for mark in (None, Mark(), Mark(mode='shown'), Mark(mode='hidden')):
-                assert record_rule(section, chars, mark) == is_candidate(item('x', section, 'Т', chars=chars, locs=('L',)), mark)
+            for name, mark in marks.items():
+                if section in ('core', 'timeline') or name == 'hidden':
+                    expected = False
+                elif name == 'shown':
+                    expected = True
+                else:
+                    expected = section == 'character_states' and not chars
+                assert record_rule(section, chars, mark) is expected, (section, chars, name)
+                assert is_candidate(item('x', section, 'Т', chars=chars, locs=('L',)), mark) is expected, (section, chars, name)
 
 
 @pytest.mark.req('LOCATION-DETAILS')

@@ -80,6 +80,9 @@ export function memoryRows(storyId,card,hasDraft){
     // «Return»: a record the author removed in the table comes back through its mode, one removed here through this card.
     const restore=r.mark?.mode==='hidden'?mark('restore',r.rule?'auto':'shown')
       :{kind:'restore',method:'PUT',path:`/locations/${card.id}/details/${r.claim_id}`,body:{hidden:false},disabled:false};
+    // Clearing hidden_at leaves a fact the auto rule does not take (a record removed in the table as «auto») as no guidance
+    // at all: a second step marks it shown (sent after the first, with the revision it moved).
+    if(!r.rule&&r.hidden_here&&r.mark?.mode!=='hidden'&&r.mark?.mode!=='shown')restore.then=mark('restore','shown');
     const actions=state==='detail'?[hide,move]:state==='moved'?[restore]:state==='hidden'?[restore,move]:[mark('mark','shown')];
     out[state==='detail'?'details':state==='other'?'others':'hidden'].push({claimId:r.claim_id,text:r.text,
       source:r.source_scene>0?String(r.source_scene):null,

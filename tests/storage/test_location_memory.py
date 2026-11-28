@@ -252,9 +252,16 @@ def test_every_enabled_table_button_passes_the_core_check(tmp_path):
     monitor = next(e for e in head_events(repo, first) if e.text == 'Один монітор')
     update = _change_event('update', monitor.claim_id, 'Два монітори', 'character_states', [], prose, 'Текст', location_ids=[kitchen])
     put_memory(repo, story, second, [monitor, update])
+    # the fixture's exact eligibility: text -> (place_detail, place_detail_markable); a change here is a decision, not noise
+    expected = {first.id: {'Один монітор': ('auto', True), 'Маяк видно': ('auto', True), 'Настав вечір': (None, True),
+                           'Юлія в синьому': (None, True), 'Без місця': (None, True)},
+                second.id: {'Два монітори': ('auto', True)}}
+    seen = {scene.id: memory_view(repo, scene.id)['rows'] for scene in (first, second)}   # before any mark below changes them
     for scene in (first, second):
-        for row in memory_view(repo, scene.id)['rows']:
-            if row['place_detail'] is not None and row['place_detail_markable']:
+        assert {r['text']: (r['place_detail'], r['place_detail_markable']) for r in seen[scene.id]} == expected[scene.id]
+    for scene in (first, second):
+        for row in seen[scene.id]:
+            if row['place_detail'] is not None:
                 set_detail_mark(repo, story.id, row['claim_id'], 'shown', revision(repo, story))
             elif row['place_detail'] is None:
                 with pytest.raises(ValueError):   # no button: timeline, no place or a core slot, as _check_record

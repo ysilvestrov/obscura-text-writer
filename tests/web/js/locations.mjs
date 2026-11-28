@@ -95,5 +95,14 @@ assert.equal(blocks.details[0].href,'/stories/st?scene=s2&material=memory');asse
 assert.equal(m.memoryRows('st',kitchen,true).details[0].actions[1].disabled,true,'Р23: unsaved description');
 // a record the auto rule does not take (a fact, a character's state) comes back as shown
 assert.deepEqual(m.memoryRows('st',card('k','К',{memory:[mem('x',{rule:false,mark:{mode:'hidden',hidden_at:[]}})]}),false).hidden[0].actions[0].body,{mode:'shown'});
+// F2: removed in the table as «auto» (no rule), then hidden here: clearing hidden_at alone would leave no guidance, so
+// the restore carries a second step marking it shown; with a rule, a shown mark, or a table removal it does not.
+const restoreOf=extra=>m.memoryRows('st',card('k','К',{memory:[mem('x',extra)]}),false).hidden[0].actions[0];
+const two=restoreOf({rule:false,hidden_here:true,mark:{mode:'auto',hidden_at:['k']}});
+assert.deepEqual([two.path,two.body,two.then],['/locations/k/details/x',{hidden:false},{kind:'restore',method:'PUT',path:'/location-details/x',body:{mode:'shown'},disabled:false}]);
+assert.deepEqual(restoreOf({rule:false,hidden_here:true,mark:null}).then?.body,{mode:'shown'},'no mark at all is auto too');
+assert.equal(restoreOf({rule:true,hidden_here:true,mark:{mode:'auto',hidden_at:['k']}}).then,undefined,'a rule keeps it a detail');
+assert.equal(restoreOf({rule:false,hidden_here:true,mark:{mode:'shown',hidden_at:['k']}}).then,undefined,'already shown');
+assert.equal(restoreOf({rule:false,hidden_here:true,mark:{mode:'hidden',hidden_at:['k']}}).then,undefined,'Р21: the table removal wins');
 assert.deepEqual(m.memoryRows('st',card('k','К'),false),{details:[],hidden:[],others:[],more:0});
 console.log('memory rows ok');

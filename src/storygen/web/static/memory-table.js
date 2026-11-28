@@ -91,10 +91,10 @@ export function installMemoryTable({state,api,json,notice,refresh,loadBuffer}){
     if(action.detail){const flag=node('p',live(()=>t('location_details.detail')));flag.className='hint memory-place-detail';content.append(flag);}
     if(row.place_detail_hidden_at?.length){const gone=node('p',live(()=>t('memory.place_detail_hidden_at',{p0:row.place_detail_hidden_at.join('; ')})));gone.className='hint memory-place-detail-hidden';content.append(gone);}
     const button=node('button',live(()=>t(action.label)));button.type='button';button.className='secondary';
-    button.disabled=action.disabled||state.saving||detailBusy||data?.story_revision==null;
+    button.disabled=action.disabled||state.saving||detailBusy||kindBusy||data?.story_revision==null;
     if(action.disabled)uiAttr(button,'title',()=>t('memory.place_detail_closed'));
     button.onclick=async()=>{
-      if(detailBusy||state.saving||action.disabled)return;
+      if(detailBusy||kindBusy||state.saving||action.disabled)return;
       const snapshot=data,captured=currentKey();detailBusy=true;draw();
       try{
         const res=await api(`/api/stories/${snapshot.scene.story_id}/location-details/${row.claim_id}`,json('PUT',{mode:action.mode,expected_revision:snapshot.story_revision}));
@@ -110,8 +110,8 @@ export function installMemoryTable({state,api,json,notice,refresh,loadBuffer}){
     // MEMORY-SELECT-S08: the author's selection mark, saved at once with CAS on the story revision (not via Save).
     const cell=node('td');
     if(row.slot){cell.append(node('span',msg('memory.kind_slot')));return cell;}
-    const control=kindMenu({value:row.kind||'',text:row.text,disabled:state.saving||kindBusy||data?.story_revision==null,onPick:async picked=>{
-      if(kindBusy||state.saving)return;
+    const control=kindMenu({value:row.kind||'',text:row.text,disabled:state.saving||kindBusy||detailBusy||data?.story_revision==null,onPick:async picked=>{
+      if(kindBusy||detailBusy||state.saving)return;
       const snapshot=data,captured=currentKey(),kind=picked||null;kindBusy=true;refocusClaim=row.claim_id;draw();
       try{
         const story=await api(`/api/stories/${snapshot.scene.story_id}/memory-kind`,json('PUT',{claim_id:row.claim_id,kind,expected_revision:snapshot.story_revision,scene_id:snapshot.scene.id}));

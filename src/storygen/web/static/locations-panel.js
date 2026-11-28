@@ -187,11 +187,14 @@ async function change(path,method,body,done,subject=null){
 
 // LOCATION-DETAILS-S04: a mark answers {story_revision, claim_id, mark}, not the list, so the page reloads it and the next
 // action reads the new revision from the reloaded list (never from this answer).
-async function markDetail(path,method,body,done){
+async function markDetail(path,method,body,done,then=null){
   if(busy||!data)return false;
   const story=storyId;busy=true;epoch++;draw();
   try{
-    await api(`/api/stories/${story}${path}`,json(method,{...body,expected_revision:data.story_revision}));
+    let revision=data.story_revision;
+    const first=await api(`/api/stories/${story}${path}`,json(method,{...body,expected_revision:revision}));
+    // A second step (restore of a fact the auto rule does not take) reads the revision the first one moved.
+    if(then)await api(`/api/stories/${story}${then.path}`,json(then.method,{...then.body,expected_revision:first.story_revision}));
     notice(msg(done));
   }catch(e){notice(diagnostic(e.message),'error');busy=false;await load();return false}
   busy=false;await load();return true;
@@ -200,7 +203,7 @@ async function markDetail(path,method,body,done){
 function act(row,action){
   memoryOpen.set(row.id,true);
   if(action.kind==='move')return change(action.path.slice('/locations'.length),'POST',{},'location_details.moved',{ids:[row.id],names:[row.path]});
-  return markDetail(action.path,action.method,action.body,'location_details.saved');
+  return markDetail(action.path,action.method,action.body,'location_details.saved',action.then||null);
 }
 
 async function merge(id,path,into,intoPath){
