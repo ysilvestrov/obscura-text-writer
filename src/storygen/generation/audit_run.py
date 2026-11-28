@@ -9,6 +9,7 @@ an auditor `unavailable` that is not an overflow is measured again without a cal
 cause holds, or is checked like an `unchecked` link once it has cleared; a stale verdict reads the link again (at most
 STALE_STEPS times in a row for one scene and link). Pause and cancel act between calls. It is a model run: a restart
 leaves it `interrupted`, and a failed call is repeated only on the author's explicit decision (RunCoordinator.resume)."""
+from ..providers.cloud import CLOUD_PROVIDERS
 import hashlib
 import json
 
@@ -163,7 +164,7 @@ def readiness(repo, request, view=None, resume=False) -> dict:
             for scene_id in called_scenes:
                 enforce_edition_limit(rated, view.get_scene(scene_id))
             _check_model_policy(repo, 'auditor', settings.provider, request_rating(view, rated, called_scenes))
-            if settings.provider.provider in {'venice', 'openrouter'} and \
+            if settings.provider.provider in CLOUD_PROVIDERS and \
                     repo.billing('summary', scope='story:' + story.id)['limit_nanos'] is None:
                 raise ValueError('Спершу задайте явний ліміт бюджету в налаштуваннях')
         entries = [[scene_id, link, states[scene_id][link].status, states[scene_id][link].fingerprint]

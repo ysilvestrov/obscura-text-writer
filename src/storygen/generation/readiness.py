@@ -1,5 +1,6 @@
 """Read-only run preflight shared by the queue and workspace controls."""
 
+from ..providers.cloud import CLOUD_PROVIDERS
 import re
 
 from ..authoring.blueprints import get_role_settings
@@ -205,7 +206,7 @@ def preview(repo, request, view=None):
                 result['warnings']=list(dict.fromkeys(result['warnings']))
         providers=[item.get('provider') for item in result.get('roles',{}).values()]
         if result.get('evaluator'):providers.append(result['evaluator'].get('provider'))
-        if any(provider in {'venice','openrouter'} for provider in providers):
+        if any(provider in CLOUD_PROVIDERS for provider in providers):
             if repo.billing('summary',scope='story:'+story.id)['limit_nanos'] is None:
                 raise ValueError('Спершу задайте явний ліміт бюджету в налаштуваннях')
         result['ready']=True
@@ -317,7 +318,7 @@ def pending_preview(repo,run):
             else:result['calls']+=1
         providers=[role.get('provider') for role in result['roles'].values()]
         if result.get('evaluator'):providers.append(result['evaluator'].get('provider'))
-        if any(p in {'venice','openrouter'} for p in providers) and repo.billing('summary',scope='story:'+run.story_id)['limit_nanos'] is None:
+        if any(p in CLOUD_PROVIDERS for p in providers) and repo.billing('summary',scope='story:'+run.story_id)['limit_nanos'] is None:
             raise ValueError('Спершу задайте явний ліміт бюджету в налаштуваннях')
         result['ready']=True
     except (ValueError,KeyError) as exc:

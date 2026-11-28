@@ -3,9 +3,10 @@
 A read-only preview never fetches a catalog: a cloud model without a current stored tariff shows its calls without USD.
 Local models have no USD at all. Any failure here leaves the price unknown and never refuses the run.
 """
+from ..providers.cloud import CLOUD_PROVIDERS
 from decimal import ROUND_CEILING, Decimal
 
-CLOUD = frozenset({'venice', 'openrouter'})
+CLOUD = CLOUD_PROVIDERS
 STALE_PRICE = 'Ціна моделі застаріла; оновіть ціни в налаштуваннях'
 NO_PRICE = 'Ціни моделі немає; оновіть ціни в налаштуваннях'
 # Tokens of the request around the input: the formula the plan fixes for the bound.

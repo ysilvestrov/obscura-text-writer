@@ -3,6 +3,7 @@ from decimal import Decimal, InvalidOperation, ROUND_CEILING
 from typing import Literal
 from pydantic import Field, field_validator, model_validator
 from ..domain import DomainModel
+from ..providers.cloud import ENDPOINTS
 
 
 class BudgetError(ValueError):
@@ -42,8 +43,7 @@ class Tariff(DomainModel):
 
     @model_validator(mode='after')
     def provider_endpoint(self):
-        expected = {'venice': 'https://api.venice.ai/api/v1', 'openrouter': 'https://openrouter.ai/api/v1'}
-        if self.base_url != expected[self.provider]: raise ValueError('Endpoint не відповідає провайдеру')
+        if self.base_url != ENDPOINTS[self.provider]: raise ValueError('Endpoint не відповідає провайдеру')
         if datetime.fromisoformat(self.expires_at.replace('Z', '+00:00')) <= datetime.fromisoformat(self.fetched_at.replace('Z', '+00:00')):
             raise ValueError('Строк тарифу має завершуватися після його отримання')
         return self
@@ -57,7 +57,7 @@ class Tariff(DomainModel):
     @field_validator('base_url')
     @classmethod
     def endpoint(cls, value):
-        if value.rstrip('/') not in {'https://api.venice.ai/api/v1', 'https://openrouter.ai/api/v1'}:
+        if value.rstrip('/') not in ENDPOINTS.values():
             raise ValueError('Потрібен офіційний endpoint')
         return value.rstrip('/')
 

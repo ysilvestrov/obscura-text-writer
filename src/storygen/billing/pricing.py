@@ -3,7 +3,7 @@ from datetime import timedelta
 from decimal import Decimal
 from .models import Tariff, utcnow, BudgetError
 
-ENDPOINTS = {'venice': 'https://api.venice.ai/api/v1', 'openrouter': 'https://openrouter.ai/api/v1'}
+from ..providers.cloud import ENDPOINTS  # noqa: F401  (re-exported for catalog and routes)
 
 
 def from_catalog(provider, model, row):

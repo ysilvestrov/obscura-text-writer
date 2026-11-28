@@ -1,4 +1,5 @@
 """Bounded editor passes on immutable working copies, with one final review."""
+from ..providers.cloud import CLOUD_PROVIDERS
 from ..providers.requests import streams
 from ..authoring.blueprints import get_role_settings
 from ..domain import StageAttempt,new_id
@@ -130,7 +131,7 @@ def readiness(repo,request,run=None,view=None):
             result['editor_source_version_id']=ref.id
             result['warnings'].append('Джерело: чернетка.' if ref.id==scene.heads.get('draft') else 'Джерело: поточна проза.')
         context(reader,scene_id(run) if run else request.scene_id,settings,version_id)
-        if settings.provider.provider in {'venice','openrouter'} and repo.billing('summary',scope='story:'+request.story_id)['limit_nanos'] is None:
+        if settings.provider.provider in CLOUD_PROVIDERS and repo.billing('summary',scope='story:'+request.story_id)['limit_nanos'] is None:
             raise ValueError('Спершу задайте явний ліміт бюджету в налаштуваннях')
         result['ready']=True
     except (ValueError,KeyError) as exc:
