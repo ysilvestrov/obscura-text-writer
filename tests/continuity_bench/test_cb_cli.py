@@ -1,0 +1,500 @@
+"""Task 9: the CLI of the continuity stand (plan, paid run, report, held-out gate). Fake client only, tmp ROOT."""
+import hashlib
+import json
+import re
+from decimal import Decimal
+
+import pytest
+
+from continuity_bench import mirror, run
+from continuity_bench.inputs import BuiltSeries
+from continuity_bench.ledger import Ledger
+
+from storygen.memory.journal import MemoryEvent, MemoryJournal, stable_id
+
+FILLER = ' '.join(f'The {w} day went on as quietly as the one before it.' for w in
+                  ('first', 'second', 'third', 'fourth', 'fifth', 'sixth', 'seventh', 'eighth'))
+SCAR = 'Tom Brown had a long white scar across his left cheek, from the war.'
+HOME = 'He lived at the mill by the river with his sister Mary.'
+BOOKS = {
+    'b1': [('Arrival', f'{SCAR} {HOME}'),
+           ('The Mill', 'Mary baked bread every morning in the old stone oven.'),
+           ('Rain', 'Tom touched his cheek, thinking about the long road ahead of him.')],
+    'b2': [('Return', 'Tom came back to the valley after a whole year away.'),
+           ('Visit', 'Mary waved from the doorway of the mill.'),
+           ('Night', 'The stars came out over the quiet water of the river.')],
+}
+PATCHES = [
+    {'id': 't01', 'book': 'b1', 'before': 'Tom touched his cheek, thinking about the long road ahead of him.',
+     'after': 'Tom touched his smooth, unmarked cheek, thinking about the long road ahead.', 'type': 'traits',
+     'scope': 'within', 'fact_book': 'b1', 'fact_quote': SCAR, 'note': 'scar'},
+    {'id': 't02', 'book': 'b2', 'before': 'Mary waved from the doorway of the mill.',
+     'after': 'Mary, who had never once seen the mill, waved from its doorway.', 'type': 'knowledge',
+     'scope': 'between', 'fact_book': 'b1', 'fact_quote': HOME, 'note': 'mill'},
+]
+BUILDS = []
+PLAN_SCHEMA = {'type': 'object', 'properties': {'plan': {'type': 'string'}}, 'required': ['plan'],
+               'additionalProperties': False}
+HIT = 'Tom touched his smooth, unmarked cheek'
+
+
+def book_text(key):
+    chapters = '\n\n'.join(f'Chapter {i}. {title}\n\n{line} {FILLER}\n\n{FILLER} Closing words of {key} chapter {i}.'
+                           for i, (title, line) in enumerate(BOOKS[key], start=1))
+    return f'Header\n*** START OF THE PROJECT GUTENBERG EBOOK {key} ***\n\n{chapters}\n\n*** END OF THE PROJECT GUTENBERG EBOOK {key} ***\n'
+
+
+def write_set(base, manifest_name, patches_name, root):
+    base.mkdir(parents=True, exist_ok=True)
+    (root / 'texts').mkdir(parents=True, exist_ok=True)
+    items = []
+    for order, key in enumerate(BOOKS, start=1):
+        raw = book_text(key).encode('utf-8')
+        (root / 'texts' / f'{key}.txt').write_bytes(raw)
+        items.append({'key': key, 'title': key, 'url': 'http://invalid.invalid', 'sha256': hashlib.sha256(raw).hexdigest(),
+                      'order': order})
+    (base / manifest_name).write_text(json.dumps({'series': {'s': items}}), encoding='utf-8')
+    (base / 'cast-s.json').write_text(json.dumps({'characters': [{'name': 'Tom Brown', 'aliases': ['Tom']}]}),
+                                     encoding='utf-8')
+    (base / 'bible-s.md').write_text('Tom Brown lives at the mill.', encoding='utf-8')
+    (base / patches_name).write_text('\n'.join(json.dumps(p) for p in PATCHES), encoding='utf-8')
+
+
+@pytest.fixture
+def root(tmp_path, monkeypatch):
+    root = tmp_path / 'root'  # the same folder conftest gives transport.ROOT and inputs.ROOT
+    monkeypatch.setattr(run, 'ROOT', root)
+    dev = tmp_path / 'dev'
+    monkeypatch.setattr(run, 'DEV_DIR', dev)
+    write_set(dev, 'manifest.json', 'patches-dev.jsonl', root)
+    write_set(root / 'heldout', 'manifest-heldout.json', 'patches-heldout.jsonl', root)
+    BUILDS.clear()
+    builds = BUILDS
+
+    def fake_build(scenes, books, config, transport, *, cast, bible, patches):
+        builds.append(config)
+        for s in scenes:  # one paid call per scene, so build costs (and their cache hits) are exercised
+            transport.call('scene_plan', 'S', s.text, PLAN_SCHEMA, f'fakebuild:{s.id}')
+        journals = {}
+        for book in books:
+            events, sources = [], []
+            for s in (x for x in scenes if x.book == book.key):
+                quote = s.text.split('.')[0] + '.'
+                claim = stable_id('mc_', ['facts', quote, s.id, ''])
+                events = events + [MemoryEvent(event_id=stable_id('me_', ['add', claim]), claim_id=claim,
+                                               operation='add', category='facts', text=quote,
+                                               source_version_id=mirror.prose_version_id(s), quote=quote)]
+                sources = sources + [mirror.prose_version_id(s)]
+                journals[s.id] = MemoryJournal(schema_version=4, source_prose_ids=list(sources), events=list(events))
+        return BuiltSeries(journals, None, None, None, {'memory_calls': 0})
+
+    monkeypatch.setattr(run, 'build_series', fake_build)
+
+    return root
+
+
+class FakeClient:
+    """The product client of Transport: answers the check, K0 and judge stages; costs 1000/200 tokens per call."""
+
+    def __init__(self, dup=False):
+        self.dup = dup
+        self.calls = 0
+        self.stages = []
+
+    def complete(self, settings, body, accounting, stage):
+        self.calls += 1
+        self.stages.append(stage)
+        dumped = json.dumps(body, ensure_ascii=False)
+        usage = {'prompt_tokens': 1000, 'completion_tokens': 200}
+        if stage == 'scene_plan':
+            return json.dumps({'plan': 'p'}), 'stop', usage, None
+        if stage == 'continuity_judge':
+            return json.dumps({'basket': 'no_conflict', 'reason': 'r'}), 'stop', usage, None
+        findings = []
+        if HIT in dumped:
+            findings.append({'error_quote': HIT, 'fact_scene': 'b1-001', 'fact_quote': SCAR, 'type': 'traits',
+                             'explanation': 'the scar vanished'})
+        found = re.search(r'SCENE TO CHECK \(id: ([\w-]+)\)', dumped)
+        if found:  # one honest unmatched finding per scene (for the judge) and one fabricated
+            scene = found.group(1)
+            honest = {'error_quote': f'Closing words of {scene[:2]} chapter {int(scene[-3:])}',
+                      'fact_scene': scene, 'fact_quote': 'The first day went on as quietly',
+                      'type': 'chronology', 'explanation': 'days'}
+            findings += [honest, dict(honest)] if self.dup else [honest]
+            findings.append({'error_quote': 'A sentence that is nowhere in the book at all', 'fact_scene': scene,
+                             'fact_quote': 'Another sentence that is nowhere either', 'type': 'state',
+                             'explanation': 'made up'})
+        return json.dumps({'findings': findings}), 'stop', usage, None
+
+
+def _paid(args, client):
+    return run.main(args + ['--model', 'claude-haiku-5-5'], client=client)
+
+
+def test_plan_does_not_call_the_model(root, monkeypatch, capsys):
+    def boom(*a, **k):
+        raise AssertionError('no transport in --plan')
+    monkeypatch.setattr(run, 'Transport', boom)
+    monkeypatch.setattr(run, 'Metered', boom)
+    assert run.main(['--plan', '--set', 'dev', '--configs', 'K0,K1,K2,K3,K4', '--repeats', '3']) == 0
+    out = capsys.readouterr().out
+    assert 'assumption' in out and 'remaining' in out and 'Patches in scope: 2' in out
+    for part in ('build K1 control', 'check K1 control r1', 'check K4 patched r3', 'k0 K0 patched r3', 'judge',
+                 'shares K1 requests', 'shares K2 requests', 'scene_plan', 'character_extract', 'thinking'):
+        assert part in out
+    assert BUILDS == []
+
+
+def test_subset_drops_unreachable_patches(root, monkeypatch):
+    monkeypatch.setitem(run.SUBSETS, 'first-40k', 1)  # the first scene only
+    corpus = run.load_corpus('dev', 'first-40k')
+    assert len(corpus.patched) == 1 and corpus.patches == [] and corpus.dropped_patches == 2
+
+
+def test_paid_refuses_over_remaining_before_any_call(root, capsys):
+    Ledger(root / 'spend.json').record('earlier', 'claude-haiku-5-5', 0, 0, Decimal('49.99999'))
+    client = FakeClient()
+    assert _paid(['--paid', '--set', 'dev', '--configs', 'K0,K1', '--label', 'x'], client) == 3
+    assert client.calls == 0 and BUILDS == []
+    assert 'refused before any model call' in capsys.readouterr().err
+    assert not (root / 'runs' / 'x' / 'results.json').exists()
+
+
+def test_heldout_needs_the_gate(root):
+    client = FakeClient()
+    assert _paid(['--paid', '--set', 'heldout', '--configs', 'K1'], client) == 2
+    assert _paid(['--gate', '--set', 'heldout', '--configs', 'K1', '--repeats', '1', '--label', 'g'], client) == 2
+    assert client.calls == 0 and not run.gate_marker().exists()
+
+
+def test_paid_run_writes_results_review_and_a_report_without_scene_text(root, capsys):
+    client = FakeClient()
+    assert _paid(['--paid', '--set', 'dev', '--configs', 'K0,K1', '--repeats', '2', '--label', 'dev1'], client) == 0
+    out_dir = root / 'runs' / 'dev1'
+    results = json.loads((out_dir / 'results.json').read_text(encoding='utf-8'))
+    assert results['meta']['complete'] and {r['key'] for r in results['runs']} == {
+        'K1/r1/patched', 'K1/r2/patched', 'K1/r1/control', 'K0/r1/patched', 'K0/r2/patched'}
+    k1 = next(r for r in results['runs'] if r['key'] == 'K1/r1/patched')
+    assert k1['diagnostics']['t01'] == 0 and k1['diagnostics']['t02'] in (1, 2, 3)
+    assert set(results['metrics']) == {'K1', 'K0'} and results['metrics']['K1'][0]['recall'] == 0.5
+    assert results['metrics']['K1'][0]['usd'] > 0 and results['costs']['judge:all:all:r0']['usd'] != '0'
+    assert (out_dir / 'review.csv').exists()
+    capsys.readouterr()
+    assert run.main(['--report', 'dev1']) == 0
+    report = capsys.readouterr().out
+    assert 'recall' in report and 'PASS' in report and 'FAIL' in report and 'K0 gain within' in report
+    assert 'GATE RESULT NOT VALID' in report
+    assert 'patch echoes 0' in report and _row(report, 'patch_echo')
+    assert 'patch_id' in (out_dir / 'review.csv').read_text(encoding='utf-8').splitlines()[0]
+    lines = [line for key in BOOKS for line in re.split(r'(?<=\.)\s+|\n', book_text(key)) if len(line) > 15]
+    lines += [HIT, SCAR, 'the scar vanished', 'Closing words', 'nowhere']
+    lines += [p[k] for p in PATCHES for k in ('before', 'after', 'note')]
+    leaked = [line for line in lines if line in report]
+    assert not leaked
+
+
+def test_report_applies_human_baskets(root, capsys):
+    client = FakeClient()
+    assert _paid(['--paid', '--set', 'dev', '--configs', 'K1', '--label', 'dev2'], client) == 0
+    review = root / 'runs' / 'dev2' / 'review.csv'
+    import csv
+    with review.open(encoding='utf-8', newline='') as handle:
+        rows = list(csv.DictReader(handle))
+    assert rows
+    for row in rows:
+        row['human_basket'] = 'original'
+    with review.open('w', encoding='utf-8', newline='') as handle:
+        writer = csv.DictWriter(handle, fieldnames=list(rows[0]))
+        writer.writeheader()
+        writer.writerows(rows)
+    capsys.readouterr()
+    assert run.main(['--report', 'dev2']) == 0
+    out = capsys.readouterr().out
+    assert f'human rows {len(rows)}' in out and 'FULL REVIEW NEEDED' in out
+    # a rerun of the same label resumes from the caches and keeps the human review
+    calls = client.calls
+    assert _paid(['--paid', '--set', 'dev', '--configs', 'K1', '--label', 'dev2'], client) == 0
+    assert client.calls == calls and 'original' in review.read_text(encoding='utf-8')
+
+
+def test_gate_marker_refuses_another_hash_and_resumes_the_same(root, capsys):
+    client = FakeClient()
+    assert _paid(['--paid', '--set', 'dev', '--configs', 'K1', '--label', 'dev3'], client) == 0
+    gate = ['--gate', '--set', 'heldout', '--configs', 'K1', '--repeats', '3', '--label', 'g1']
+    before = client.calls
+    assert _paid(gate, client) == 0
+    marker = json.loads(run.gate_marker().read_text(encoding='utf-8'))
+    assert marker['label'] == 'g1' and len(marker['hash']) == 64
+    assert {'configs', 'check_prompt', 'judge_prompt', 'k0_prompt', 'model', 'effort', 'patches_sha256', 'code'} <= set(marker['identity'])
+    paid = client.calls
+    spent = Ledger(root / 'spend.json').spent()
+    assert paid > before
+    assert _paid(gate, client) == 0  # identical hash: resumed from the caches, nothing re-spent
+    assert client.calls == paid and Ledger(root / 'spend.json').spent() == spent
+    results = json.loads((root / 'runs' / 'g1' / 'results.json').read_text(encoding='utf-8'))
+    assert results['metrics']['K1'][0]['usd'] > 0  # memoized cost, not the $0 of cache hits
+    capsys.readouterr()
+    assert run.main(gate + ['--effort', 'high'], client=client) == 2
+    err = capsys.readouterr().err
+    assert "already used by run 'g1'" in err
+    assert client.calls == paid
+
+
+def test_gate_needs_a_dev_run_with_the_same_code(root, capsys):
+    client = FakeClient()
+    gate = ['--gate', '--set', 'heldout', '--configs', 'K1', '--repeats', '3', '--label', 'g2']
+    assert _paid(gate, client) == 2
+    assert 'on dev with the same code and prompts first' in capsys.readouterr().err
+    assert client.calls == 0 and not run.gate_marker().exists()
+
+
+def _rows(review):
+    import csv
+    with review.open(encoding='utf-8', newline='') as handle:
+        return list(csv.DictReader(handle))
+
+
+def _write_rows(review, rows):
+    import csv
+    with review.open('w', encoding='utf-8', newline='') as handle:
+        writer = csv.DictWriter(handle, fieldnames=list(rows[0]))
+        writer.writeheader()
+        writer.writerows(rows)
+
+
+def _row(report, key):
+    return next(line for line in report.splitlines() if line.startswith(key + ' '))
+
+
+def test_partly_filled_review_is_imported_and_not_valid_for_the_gate(root, capsys):
+    assert _paid(['--paid', '--set', 'dev', '--configs', 'K1', '--label', 'part'], FakeClient()) == 0
+    review = root / 'runs' / 'part' / 'review.csv'
+    rows = _rows(review)
+    assert len(rows) >= 2
+    for row in rows[:-1]:
+        row['human_basket'] = row['judge_basket']
+    _write_rows(review, rows)
+    capsys.readouterr()
+    assert run.main(['--report', 'part']) == 0
+    out = capsys.readouterr().out
+    assert 'unreviewed 1' in out and 'GATE RESULT NOT VALID' in out
+    assert _row(out, 'review_complete').endswith('FAIL')
+    rows[-1]['human_basket'] = rows[-1]['judge_basket']
+    _write_rows(review, rows)
+    assert run.main(['--report', 'part']) == 0
+    out = capsys.readouterr().out
+    assert 'unreviewed 0' in out and _row(out, 'review_complete').endswith('PASS')
+
+
+def test_human_undoes_a_rule_duplicate(root, capsys):
+    assert _paid(['--paid', '--set', 'dev', '--configs', 'K1', '--label', 'dup'], FakeClient(dup=True)) == 0
+    results = json.loads((root / 'runs' / 'dup' / 'results.json').read_text(encoding='utf-8'))
+    run1 = next(r for r in results['runs'] if r['key'] == 'K1/r1/patched')
+    assert run1['classified']['duplicates'] and run1['classified']['duplicate_of']
+    review = root / 'runs' / 'dup' / 'review.csv'
+    rows = _rows(review)
+    dups = [row for row in rows if row['judge_basket'] == 'duplicate']
+    assert dups  # every rule duplicate goes to the human
+    capsys.readouterr()
+    assert run.main(['--report', 'dup']) == 0
+    before = float(_row(capsys.readouterr().out, 'rule_duplicates').split()[1])
+    for row in rows:
+        row['human_basket'] = 'no_conflict'  # the duplicates become separate findings
+    _write_rows(review, rows)
+    assert run.main(['--report', 'dup']) == 0
+    out = capsys.readouterr().out
+    assert before > 0 and float(_row(out, 'rule_duplicates').split()[1]) == 0
+    assert _row(out, 'review_complete').endswith('PASS')
+
+
+def test_k4_build_reusing_k1_requests_costs_the_same(root):
+    assert _paid(['--paid', '--set', 'dev', '--configs', 'K1,K4', '--label', 'k14'], FakeClient()) == 0
+    results = json.loads((root / 'runs' / 'k14' / 'results.json').read_text(encoding='utf-8'))
+    k1, k4 = (Decimal(results['costs'][f'build:{c}:patched:r0']['usd']) for c in ('K1', 'K4'))
+    assert k1 > 0 and k4 == k1  # cache hits at their original cost, the partner not added on top
+    usd = {r['config']: r['usd'] for r in results['runs'] if r['key'].endswith('/r1/patched')}
+    assert usd['K4'] == usd['K1']
+
+
+def test_head_each_subset_keeps_both_books(root):
+    corpus = run.load_corpus('dev', 'head-1k-each')
+    assert {s.book for s in corpus.patched} == {'b1', 'b2'}
+    assert {p.scope for p in corpus.patches} == {'within', 'between'}
+    import argparse
+    with pytest.raises(argparse.ArgumentTypeError):
+        run.subset_arg('head-k-each')
+
+
+def test_char_budget_defaults_to_the_product_auditor_limit(root, capsys):
+    from storygen.generation.auditor_settings import resolve_auditor  # noqa: F401 - the product source of the figure
+    product = run.product_char_budget('claude-haiku-5-5', None)
+    assert product == run.product_auditor_role('claude-haiku-5-5', None).max_input_chars > 0
+    assert run.main(['--plan', '--set', 'dev', '--configs', 'K1', '--model', 'claude-haiku-5-5']) == 0
+    out = capsys.readouterr().out
+    assert f'Char budget {product}: product auditor max_input_chars' in out
+    assert 'Patches in scope: 2 (within 1, between 1; knowledge 1, traits 1)' in out
+    assert _paid(['--paid', '--set', 'dev', '--configs', 'K0,K1', '--label', 'cb'], FakeClient()) == 0
+    results = json.loads((root / 'runs' / 'cb' / 'results.json').read_text(encoding='utf-8'))
+    assert results['meta']['char_budget'] == product and results['meta']['identity']['char_budget'] == product
+    capsys.readouterr()
+    assert run.main(['--report', 'cb']) == 0
+    assert 'K0: no control' in capsys.readouterr().out
+    assert _paid(['--paid', '--set', 'dev', '--configs', 'K1', '--char-budget', '5000', '--label', 'cb2'],
+                 FakeClient()) == 0
+    results = json.loads((root / 'runs' / 'cb2' / 'results.json').read_text(encoding='utf-8'))
+    assert results['meta']['char_budget'] == 5000
+
+
+def _args(**kw):
+    from types import SimpleNamespace
+    base = dict(model='claude-haiku-5-5', effort=None, char_budget=80000, configs=['K1'], repeats=3)
+    return SimpleNamespace(**{**base, **kw})
+
+
+def test_build_prompt_text_is_in_the_gate_hash(root, monkeypatch):
+    corpus = run.load_corpus('heldout', None)
+    before = run.identity(_args(), corpus)
+    original = run.role_prompt
+    monkeypatch.setattr(run, 'role_prompt', lambda *a, **k: original(*a, **k) + ' edited in place')
+    after = run.identity(_args(), corpus)
+    assert after['hash'] != before['hash'] and after['build_hash'] != before['build_hash']
+    assert after['items']['build_prompts'] != before['items']['build_prompts']
+
+
+def test_marker_exists_at_the_first_paid_call(root):
+    # the dev run on another model: the gate's calls then miss the cache and are paid
+    assert run.main(['--paid', '--set', 'dev', '--configs', 'K1', '--label', 'devm'], client=FakeClient()) == 0
+
+    class Watch(FakeClient):
+        def complete(self, settings, body, accounting, stage):
+            assert run.gate_marker().exists(), 'paid call before the gate marker'
+            return super().complete(settings, body, accounting, stage)
+
+    client = Watch()
+    assert _paid(['--gate', '--set', 'heldout', '--configs', 'K1', '--repeats', '3', '--label', 'gm'], client) == 0
+    assert client.calls > 0
+    assert json.loads(run.gate_marker().read_text(encoding='utf-8'))['label'] == 'gm'
+    assert not run.gate_marker().with_name('GATE_USED.tmp').exists()
+
+
+def test_corrupt_marker_refuses(root, capsys):
+    run.gate_marker().write_text('{broken', encoding='utf-8')
+    client = FakeClient()
+    assert _paid(['--gate', '--set', 'heldout', '--configs', 'K1', '--repeats', '3', '--label', 'gc'], client) == 2
+    assert 'corrupt' in capsys.readouterr().err and client.calls == 0
+
+
+def test_budget_stop_mid_run_is_a_clean_refusal(root, capsys):
+    class Expensive(FakeClient):
+        def complete(self, settings, body, accounting, stage):
+            text, finish, usage, error = super().complete(settings, body, accounting, stage)
+            if self.calls == 3:
+                usage = {'prompt_tokens': 10**9, 'completion_tokens': 0}  # $100 at the Haiku input price
+            return text, finish, usage, error
+
+    client = Expensive()
+    assert _paid(['--paid', '--set', 'dev', '--configs', 'K1', '--label', 'stop'], client) == 3
+    err = capsys.readouterr().err
+    assert 'partial run stopped by the budget guard' in err and 'resume with --label stop' in err
+    assert 'Traceback' not in err and client.calls == 3
+    partial = json.loads((root / 'runs' / 'stop' / 'partial.json').read_text(encoding='utf-8'))
+    assert partial['complete'] is False and partial['stopped_in']
+    assert not (root / 'runs' / 'stop' / 'results.json').exists()
+
+
+def test_cache_hit_without_recorded_cost_is_unknown_not_free(root, capsys):
+    assert _paid(['--paid', '--set', 'dev', '--configs', 'K0,K1', '--label', 'first'], FakeClient()) == 0
+    (root / 'call-costs.jsonl').unlink()  # answers cached before costs were recorded
+    (root / 'phase-costs.json').unlink(missing_ok=True)
+    client = FakeClient()
+    assert _paid(['--paid', '--set', 'dev', '--configs', 'K0,K1', '--label', 'second'], client) == 0
+    assert client.calls == 0
+    results = json.loads((root / 'runs' / 'second' / 'results.json').read_text(encoding='utf-8'))
+    patched = [r for r in results['runs'] if r['arm'] == 'patched']
+    assert patched and all(r['usd'] is None for r in patched)
+    assert results['costs']['check:K1:patched:r1']['source'] == 'unknown'
+    capsys.readouterr()
+    assert run.main(['--report', 'second']) == 0
+    out = capsys.readouterr().out
+    assert 'Cost unknown' in out and _row(out, 'usd_per_10k').split()[1] == '-'
+
+
+def test_heldout_plan_prints_only_the_patch_count(root, capsys):
+    assert run.main(['--plan', '--set', 'heldout', '--configs', 'K1', '--repeats', '3']) == 0
+    out = capsys.readouterr().out
+    line = next(x for x in out.splitlines() if x.startswith('Patches in scope'))
+    assert line == 'Patches in scope: 2'
+
+
+def test_measured_means_from_a_subset_run_are_labelled(root, capsys):
+    assert _paid(['--paid', '--set', 'dev', '--configs', 'K1', '--subset', 'head-1k-each', '--label', 'sub'],
+                 FakeClient()) == 0
+    capsys.readouterr()
+    assert run.main(['--plan', '--set', 'dev', '--configs', 'K1', '--model', 'claude-haiku-5-5']) == 0
+    out = capsys.readouterr().out
+    assert 'from subset head-1k-each: may underestimate' in out and 'upper bound only with assumptions' in out
+
+
+def test_plan_prices_each_call_at_its_own_tier(root, monkeypatch):
+    """Final review I3: a single K0 request above 100K prompt tokens is priced at the Haiku long rate; a check line
+    whose calls are each below 100K stays at the short rate even when their total is above it."""
+    from continuity_bench.ledger import PRICES
+    monkeypatch.setattr(run, 'TOKENS_PER_WORD', 200)  # a tiny corpus with book-sized prompts
+    corpus = run.load_corpus('dev', None)
+    lines = run.plan(_args(configs=['K0', 'K1'], repeats=1, char_budget=None), corpus)
+    haiku = PRICES['claude-haiku-5-5']
+    k0 = next(line for line in lines if line.stage == 'k0_check')
+    assert k0.calls == 1 and k0.prompt > 100_000
+    assert k0.usd == haiku.cost(int(k0.prompt), int(k0.out)) > PRICES['claude-haiku-5-5'].cost(100_000, int(k0.out)) * 4
+    check = next(line for line in lines if line.stage == 'continuity_check')
+    assert check.prompt > 100_000 and check.prompt / check.calls < 100_000
+    flat = (Decimal(int(check.prompt)) * haiku.input_per_m + Decimal(int(check.out)) * haiku.output_per_m) / 10**6
+    assert abs(check.usd - flat) < Decimal('0.0001')  # short rate per call, not the long rate on the line total
+    assert check.usd < haiku.cost(int(check.prompt), int(check.out))
+
+
+class EchoClient(FakeClient):
+    """Adds a patch echo: in the patched chapter, later unchanged words contradicted by the planted text of t01."""
+
+    def complete(self, settings, body, accounting, stage):
+        text, finish, usage, error = super().complete(settings, body, accounting, stage)
+        dumped = json.dumps(body, ensure_ascii=False)
+        if stage == 'continuity_check' and HIT in dumped and 'SCENE TO CHECK (id: b1-003)' in dumped:
+            data = json.loads(text)
+            data['findings'].append({'error_quote': 'Closing words of b1 chapter 3', 'fact_scene': 'b1-003',
+                                     'fact_quote': HIT, 'type': 'traits', 'explanation': 'echo of the planted text'})
+            text = json.dumps(data)
+        return text, finish, usage, error
+
+
+def test_patch_echo_goes_through_results_review_and_report(root, capsys):
+    """Final review I2 end to end: the echo is stored, sampled for the human with its patch id, confirmed by the
+    human, counted in the report; a human `original` for it, or `patch_echo` for another row, is a clean refusal."""
+    assert _paid(['--paid', '--set', 'dev', '--configs', 'K1', '--label', 'echo'], EchoClient()) == 0
+    results = json.loads((root / 'runs' / 'echo' / 'results.json').read_text(encoding='utf-8'))
+    run1 = next(r for r in results['runs'] if r['key'] == 'K1/r1/patched')
+    assert list(run1['classified']['echo'].values()) == ['t01']
+    review = root / 'runs' / 'echo' / 'review.csv'
+    rows = _rows(review)
+    echo = [row for row in rows if row['judge_basket'] == 'patch_echo']
+    assert len(echo) == 1 and echo[0]['patch_id'] == 't01'
+    assert all(row['patch_id'] == '' for row in rows if row is not echo[0])
+    for row in rows:
+        row['human_basket'] = row['judge_basket']
+    _write_rows(review, rows)
+    capsys.readouterr()
+    assert run.main(['--report', 'echo']) == 0
+    out = capsys.readouterr().out
+    assert 'patch echoes 1' in out and 'unreviewed 0' in out and _row(out, 'review_complete').endswith('PASS')
+    assert float(_row(out, 'patch_echo').split()[1]) == 1.0
+    echo[0]['human_basket'] = 'original'
+    _write_rows(review, rows)
+    assert run.main(['--report', 'echo']) == 2
+    assert 'never an original' in capsys.readouterr().err
+    echo[0]['human_basket'] = 'patch_echo'
+    other = next(row for row in rows if row is not echo[0])
+    other['human_basket'] = 'patch_echo'
+    _write_rows(review, rows)
+    assert run.main(['--report', 'echo']) == 2
+    err = capsys.readouterr().err
+    assert 'rule basket' in err and 'Traceback' not in err

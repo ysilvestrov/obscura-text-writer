@@ -157,4 +157,17 @@ assert.equal(confirmLabel(),catalog.uk.m_6842aa7e5803,'Discard clears the draft'
   assert.equal(gets,2);assert.ok(text(localized).includes('Clothing'),'Slot headings follow the new language');
   globalThis.document=savedDoc;
 }
+// MEMORY-ENTITIES-S09: a closed thread outside its people gets a warning line with their names; open rows and empty lists do not.
+{
+  const {foreignNames}=await import(new URL('core-review.js',root));
+  const foreign=[{id:'R',name:'Борис'},{id:'BOT',name:'Айя-бот'}];
+  assert.equal(foreignNames({status:'closed',foreign_participants:foreign}),'Борис, Айя-бот');
+  assert.equal(foreignNames({status:'closed',foreign_participants:[]}),null);
+  assert.equal(foreignNames({status:'open',foreign_participants:foreign}),null);
+  const box=new Element('section');
+  const warned={...review(true),threads:[{claim_id:'T1',text:'Чи напише Айя Борису?',status:'closed',resolution:'Aia написала Boris',foreign_participants:foreign}]};
+  const warnPanel=installCoreReview({container:box,api:async url=>url.endsWith('/core-review')?warned:prefix,json:()=>({}),notice(){},refresh:async()=>{}});
+  await warnPanel.load('s2');
+  assert.ok(text(box).includes(catalog.uk.m_a189dd22496d.replace('{p0}','Борис, Айя-бот')),'The warning names the absent participants');
+}
 console.log('core review grouping, keep availability, draft entry, labels and confirm passed');

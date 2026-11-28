@@ -42,7 +42,9 @@ def memory_catalog_v4(journal: MemoryJournal, tracked: list[str], names: dict[st
         if event is None:return {'value':None,'source':None,'reader_unknown':False}
         return {'value':event.text,'source':event.source_kind,'reader_unknown':event.source_kind=='author' and event.quote is None}
     core={cid:{s.name:value(slots.get((cid,s.name))) for s in SLOTS} for cid in tracked}
-    threads=[{'claim_id':e.claim_id,'text':e.text} for e in active if e.category=='open_threads']
+    # MEMORY-ENTITIES-S09: a thread names its own participants (never the overlay), so the model sees whom it concerns.
+    threads=[{'claim_id':e.claim_id,'text':e.text,**({'participant_ids':list(e.participant_ids)} if e.participant_ids else {})}
+        for e in active if e.category=='open_threads']
     mutable=[{'claim_id':e.claim_id,'category':e.category,'text':e.text,'character_ids':e.character_ids}
         for e in active if e.category=='character_states' and (not e.slot or e.character_ids[0] not in every)
         and (keep is None or e.claim_id in keep)]

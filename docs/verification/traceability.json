@@ -6417,6 +6417,21 @@
       ]
     },
     {
+      "id": "MEMORY-ENTITIES-S09",
+      "requirement": "MEMORY-ENTITIES",
+      "scope": "Учасники ліній у каталозі етапу memory (лише з події) і правило промпту uk/en; перевірка закриття поза учасниками: запасне правило за складом сцени відкриття, рішення за учасниками й перетин без попередження, накладка замість запасного правила, видалені картки, порожній склад; попередження етапу memory й `foreign_participants` у core-review; рядок попередження в панелі «Зміни». Перевірка зазначеного сценарію; не є доказом усієї вимоги.",
+      "tests": [
+        "tests/memory/test_thread_guard.py::test_catalog_shows_thread_participants_only_when_present",
+        "tests/memory/test_thread_guard.py::test_prompt_requires_evidence_about_thread_participants",
+        "tests/memory/test_thread_guard.py::test_thread_without_participants_falls_back_to_opening_scene_cast",
+        "tests/memory/test_thread_guard.py::test_participants_decide_and_overlap_is_silent",
+        "tests/memory/test_thread_guard.py::test_overlay_participants_and_deleted_cards",
+        "tests/memory/test_thread_guard.py::test_no_cast_means_no_judgement",
+        "tests/memory/test_thread_guard.py::test_memory_stage_and_core_review_warn_about_foreign_closure",
+        "tests/web/test_memory_table_ui.py::test_core_review_panel_model_and_draft"
+      ]
+    },
+    {
       "id": "MEMORY-SUMMARY-S01",
       "requirement": "MEMORY-SUMMARY",
       "scope": "Блоки пласкої книги й книги з частинами, кошик, пороги рекомендації й заміни, старий payload.",

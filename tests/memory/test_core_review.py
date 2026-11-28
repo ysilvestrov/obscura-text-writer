@@ -87,7 +87,7 @@ def test_core_review_changed_unknown_closed(tmp_path):
     carried = rows[('A', 'carried')]
     assert (carried['before'], carried['after'], carried['status'], carried['reason']) == ('Ключ', None, 'unknown', 'Ключ більше не згадано')
     assert rows[('A', 'location')]['status'] == 'unchanged' and rows[('A', 'location')]['before'] is None
-    assert review['threads'] == [{'claim_id': claims['thread'].claim_id, 'text': 'Хто стукав?', 'status': 'closed', 'resolution': 'Стукав сусід'}]
+    assert review['threads'] == [{'claim_id': claims['thread'].claim_id, 'text': 'Хто стукав?', 'status': 'closed', 'resolution': 'Стукав сусід', 'foreign_participants': []}]
     wire, bounds = captured_wire(repo, head)
     assert wire['schema_version'] == 4 and bounds['tracked'] == {'A': [s.name for s in SLOTS]}
     # Confirmation is reported once set; English labels on request.
