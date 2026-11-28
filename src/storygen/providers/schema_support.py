@@ -12,7 +12,7 @@ CATALOG_TIMEOUT = 10.0
 def catalog_check(settings: ProviderSettings, limits=(), http_client=None) -> tuple[str | None, str | None]:
     """(error, warning): the error when the catalog says the model lacks JSON Schema or a (context, output) pair exceeds
     its caps; the warning when the provider retires the model (MODEL-RETIREMENT-S04, never blocks). Both None if unsure."""
-    if settings.provider not in {'venice', 'openrouter'}:
+    if settings.provider not in {'venice', 'openrouter', 'anthropic', 'openai'}:
         return None, None
     limits = [pair for pair in limits if pair is not None]
     if settings.response_mode != 'json_schema' and not limits:

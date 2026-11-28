@@ -15,7 +15,7 @@ def role(provider, **fields):
     return RoleSettings(provider=ProviderSettings(provider=provider, model=model, **fields), temperature=0.7, max_output_tokens=900)
 
 
-@pytest.mark.req('DIRECT-PROVIDERS-S01')
+@pytest.mark.req('DIRECT-PROVIDERS')
 @pytest.mark.parametrize('provider,url,key', [('anthropic', 'https://api.anthropic.com', 'ANTHROPIC_API_KEY'),
                                               ('openai', 'https://api.openai.com/v1', 'OPENAI_API_KEY')])
 def test_official_endpoint_and_key_name(provider, url, key):
@@ -25,7 +25,7 @@ def test_official_endpoint_and_key_name(provider, url, key):
         ProviderSettings(provider=provider, model='m', base_url='https://openrouter.ai/api/v1')
 
 
-@pytest.mark.req('DIRECT-PROVIDERS-S01')
+@pytest.mark.req('DIRECT-PROVIDERS')
 def test_effort_fields_belong_to_their_provider_and_stay_out_of_empty_dumps():
     with pytest.raises(ValueError):
         ProviderSettings(provider='openai', model='m', anthropic_effort='low')
@@ -38,14 +38,14 @@ def test_effort_fields_belong_to_their_provider_and_stay_out_of_empty_dumps():
     assert set(ProviderSettings(provider='openrouter', model='m').model_dump()) & {'anthropic_effort', 'openai_reasoning_effort'} == set()
 
 
-@pytest.mark.req('DIRECT-PROVIDERS-S02')
+@pytest.mark.req('DIRECT-PROVIDERS')
 def test_anthropic_body_has_no_temperature():
     body = generation_request('draft', role('anthropic'), 'Система', 'Текст', {})
     assert body['max_tokens'] == 900
     assert 'temperature' not in body and 'stream_options' not in body
 
 
-@pytest.mark.req('DIRECT-PROVIDERS-S06')
+@pytest.mark.req('DIRECT-PROVIDERS')
 def test_openai_body_uses_completion_cap_usage_and_no_temperature():
     body = generation_request('draft', role('openai'), 'Система', 'Текст', {})
     assert body['max_completion_tokens'] == 900
@@ -55,7 +55,7 @@ def test_openai_body_uses_completion_cap_usage_and_no_temperature():
     assert effort['reasoning_effort'] == 'low'
 
 
-@pytest.mark.req('DIRECT-PROVIDERS-S04')
+@pytest.mark.req('DIRECT-PROVIDERS')
 @pytest.mark.parametrize('provider', ['anthropic', 'openai'])
 def test_paid_provider_needs_budget_and_a_manual_tariff(provider):
     settings = role(provider).provider

@@ -2,7 +2,7 @@
 
 import re
 
-from openai import APIConnectionError, APITimeoutError
+from openai import APIConnectionError, APIError, APITimeoutError
 
 from .models import FailureDetail
 
@@ -44,6 +44,19 @@ def safe_id(value, secret=None):
     return value if re.fullmatch(r'[\w.:/\-]{1,120}', value, flags=re.ASCII) else None
 
 
+def _anthropic_errors():
+    """DIRECT-PROVIDERS: the same classes from the Anthropic SDK, when it is installed."""
+    try:
+        import anthropic
+    except ImportError:
+        return (), (), ()
+    return (anthropic.APIError,), (anthropic.APITimeoutError,), (anthropic.APIConnectionError,)
+
+
+def is_api_error(exc) -> bool:
+    return isinstance(exc, (APIError, *_anthropic_errors()[0]))
+
+
 def api_failure(exc, secret=None, documents=()) -> FailureDetail:
     body = getattr(exc, 'body', None)
     error = body.get('error', body) if isinstance(body, dict) else {}
@@ -55,9 +68,9 @@ def api_failure(exc, secret=None, documents=()) -> FailureDetail:
     identities = {code, kind}
     if identities & {'content_filter', 'content_policy_violation', 'moderation_blocked'}:
         category, message = 'refusal_content', 'Провайдер відмовив через контент.'
-    elif isinstance(exc, APITimeoutError):
+    elif isinstance(exc, (APITimeoutError, *_anthropic_errors()[1])):
         category, message = 'timeout', 'Перевищено час очікування відповіді оцінювача.'
-    elif isinstance(exc, APIConnectionError):
+    elif isinstance(exc, (APIConnectionError, *_anthropic_errors()[2])):
         category, message = 'connection', 'Не вдалося встановити з’єднання з оцінювачем.'
     elif identities & {'insufficient_quota', 'quota_exceeded', 'insufficient_balance', 'billing_hard_limit_reached'} or status == 402:
         category, message = 'quota', 'Вичерпано квоту або баланс провайдера.'
