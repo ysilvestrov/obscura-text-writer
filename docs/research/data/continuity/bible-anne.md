@@ -8,17 +8,16 @@ Avonlea is a small farming settlement on the north shore of Prince Edward Island
 
 ## Places in Avonlea
 
-- **Green Gables**: the Cuthbert farm, a house with green-painted gables set back from the main road among orchards. Anne sleeps in the east gable room.
+- **Green Gables**: the Cuthbert farm, set back from the main road among orchards. Anne sleeps in the east gable room.
 - **Lynde's Hollow**: the house of Rachel and Thomas Lynde, where the main road dips into a little hollow near Green Gables; from her window Mrs. Lynde watches everyone who passes.
 - **Orchard Slope**: the Barry farm, across the brook and the spruce wood from Green Gables.
 - Anne gives local spots romantic names: the **Lake of Shining Waters** (the Barrys' pond), the **White Way of Delight**, **Lover's Lane**, the **Haunted Wood**, the **Dryad's Bubble** (a spring), **Willowmere** and **Violet Vale**.
-- The Avonlea school, the church and the graveyard lie along the main road.
 
 ## Main characters
 
-- **Anne Shirley**: an orphan girl, thin, freckled, with long red hair she dislikes; talkative, imaginative, quick-tempered and very bright at school. Born in Bolingbroke, Nova Scotia; her parents, both teachers, died of fever when she was a baby. She was raised by poor families who used her to look after their children, then spent some months in an orphan asylum.
+- **Anne Shirley**: an orphan girl, thin, freckled, with red hair she dislikes; talkative, imaginative, quick-tempered and very bright at school. Born in Bolingbroke, Nova Scotia; her parents, both teachers, died of fever when she was a baby. She was raised by poor families who used her to look after their children, then spent some months in an orphan asylum.
 - **Marilla Cuthbert**: Matthew's sister, a tall, thin, strict, practical woman with greying dark hair; reserved, with a dry humour.
-- **Matthew Cuthbert**: Marilla's older brother, about sixty when Anne arrives; very shy, especially with women, gentle and indulgent towards Anne. He has heart trouble.
+- **Matthew Cuthbert**: Marilla's brother, about sixty when Anne arrives; very shy, especially with women, gentle and indulgent towards Anne. He has heart trouble.
 - **Rachel Lynde**: the Cuthberts' neighbour and Marilla's friend; stout, busy, outspoken and fond of giving advice; a mother of a large family. Her husband **Thomas Lynde** is a meek, quiet man.
 - **Diana Barry**: Anne's bosom friend, a pretty dark-haired girl of Anne's age, good-natured and less imaginative than Anne. Her parents are **Mr. and Mrs. Barry**; her little sister is **Minnie May**; her father's aunt **Josephine Barry** is a wealthy, sharp-tongued old lady in Charlottetown who becomes fond of Anne.
 - **Gilbert Blythe**: a clever, handsome schoolmate and Anne's rival at school. Anne holds a grudge against him for years after he teases her about her hair.
