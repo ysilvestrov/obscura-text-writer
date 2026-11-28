@@ -1,8 +1,8 @@
 # Прямі провайдери Anthropic та OpenAI (R-53, #357)
 
 Дата: 2026-11-28
-Статус: чернетка
-Spec-review: —
+Статус: чекає на затвердження
+Spec-review: codex/gpt-6.1-sol @ 87b60ff (author: claude) — 5 findings: 5 fixed, 0 rejected
 
 ## Для власника
 
@@ -16,7 +16,10 @@ Spec-review: —
 - Згода на модель для дорослого змісту діє, як для OpenRouter: позначки Uncensored ці каталоги не мають, тож для сцен із рейтингом вище 0 потрібна твоя явна згода для пари «роль + модель».
 - Відмова Claude (`stop_reason: refusal`) завершує спробу помилкою «Відповідь відхилено моделлю» і ставить позначку блокування (MODEL-004). На іншу модель Claude автоматично не перемикається.
 - Оцінювач і калібрування цих провайдерів не отримують: оцінювач вимагає `uncensored=true`, а ці каталоги такої позначки не мають.
-- Незворотне: у пакет додається нова залежність `anthropic` (разом із `httpx2`, `jiter`, `docstring-parser` та іншими), її треба тримати в lock і в збірці Store.
+- Незворотне:
+  - у пакет додається нова залежність `anthropic` (разом із `httpx2`, `jiter`, `docstring-parser` та іншими), її треба тримати в lock і в збірці Store;
+  - щойно ти збережеш роль чи підключення з провайдером `anthropic` або `openai`, попередня версія застосунку цих налаштувань уже не прочитає. Відкат версії тоді вимагає спершу повернути такі ролі на інший провайдер.
+- Стенд доказу узгодженості, як і продукт, проходить бюджетний захист: виклик без ліміту бюджету й тарифу не надсилається.
 
 **На чому стоїть рішення.**
 - Провайдери `anthropic` і `openai` з прямими ключами; MCP-етапи й режим «chat» не змінюються; інші прямі провайдери (Google тощо) поза обсягом. `[вимога власника]` (#357)
@@ -30,12 +33,13 @@ Spec-review: —
 - Каталог OpenAI (`GET /v1/models`) не дає ні цін, ні лімітів, ні можливостей: тип `openai.types.Model` у встановленому `openai` 2.54.0 має лише `id`, `created`, `object`, `owned_by`. `[проба]` (П6)
 - JSON Schema Anthropic не підтримує `minLength`/`maxLength`, `minimum`/`maximum` і складні обмеження масивів. Наші схеми їх використовують (`edit`, `audit`, `extract`, `classify`, `prepare`, `publication_suggest`, пам'ять v4). Публічна `anthropic.transform_schema` прибирає такі обмеження з усіх восьми схем етапів, переносить їх у `description` і не падає; рекурсивних схем немає. `[проба]` (П4; обмежену схему пам'яті v4 з даними сцени офлайн не зібрано, її перевіряє тест плану)
 - Усі структуровані відповіді застосунок і так перевіряє локально (pydantic, `check_v4`, MODEL-JSON), тож послаблена схема на боці провайдера не пропускає неправильних даних. `[виведення]`
-- Поточні моделі OpenAI родини GPT-5 — reasoning-моделі: вони приймають `max_completion_tokens`, а не `max_tokens`, і відхиляють `temperature`, відмінну від типової. `[виведення]` (живою пробою не перевірено)
+- У довіднику OpenAI Chat Completions `max_tokens` позначено як застаріле на користь `max_completion_tokens` і несумісне з o-series. `max_completion_tokens` охоплює й видимий вихід, і reasoning-токени. Повну usage в потоці дає лише `stream_options.include_usage`. `reasoning_effort` приймає `none|minimal|low|medium|high|xhigh|max`, але не кожна модель підтримує кожне значення. `[проба]` (П8)
+- Пропущена `temperature` завжди дає типову вибірку і помилки не викликає. Чи відхиляють reasoning-моделі OpenAI нетипову температуру, довідник прямо не каже: це в посібнику з reasoning, який не перевірявся. `[виведення]`
 - Ключ `ANTHROPIC_API_KEY` у `.env` основної теки API відхиляє (HTTP 401 `invalid x-api-key`). Застосунок завантажує `.env` у середовище, а середовище має перевагу над сховищем ключів. `[проба]` (П1)
 
 **Ключові рішення.**
 1. **Окремий шлюз Anthropic на офіційному SDK.** `AnthropicGenerationGateway` переводить наш запит (`generation_request`) у виклик `messages.stream(...)` і повертає ті самі `GenerationEvent`, що й шлюз OpenAI. Провайдер `openai` іде чинним шлюзом OpenAI SDK з власним endpoint. Розглянуто стандартне: сумісний з OpenAI endpoint Anthropic через чинний клієнт — відкинуто, бо власник вибрав SDK, а сумісний вхід не дає `stop_details` відмови, явного кешування й Batch API.
-2. **Температуру для `anthropic` і `openai` не надсилаємо; натомість є поля `anthropic_effort` / `openai_reasoning_effort`** (порожнє значення нічого не надсилає). Відкинуто: надсилати температуру ролі. Для Claude це 400 на чинній версії API, для reasoning-моделей OpenAI теж. Відкинуто й визначення «чи приймає модель температуру» з каталогу: OpenAI цього не повідомляє.
+2. **Температуру для `anthropic` і `openai` не надсилаємо; натомість є поля `anthropic_effort` / `openai_reasoning_effort`** (порожнє значення нічого не надсилає). Відкинуто: надсилати температуру ролі. Для Claude це 400 на чинній версії API. Для OpenAI пропуск температури ніколи не дає помилки, а надсилання нетипового значення reasoning-моделі ризиковане. Відкинуто й визначення «чи приймає модель температуру» з каталогу: OpenAI цього не повідомляє.
 3. **Тарифи — лише ручні знімки** (чинний механізм `kind='manual'` з джерелом і строком). Бюджетний захист такий самий, як для OpenRouter і Venice. Відкинуто: вбудована таблиця цін у коді. Вона застаріває без сигналу й порушує правило «невідоме не вигадуємо» (BUDGET-001, MODEL-METADATA).
 4. **Кешування промптів і Batch API в продукт зараз не входять.** Продукт не надсилає `cache_control`, тож лічильники кешу Anthropic лишаються нулями. Автоматичне кешування OpenAI, якщо воно спрацює, рахуємо за повною ставкою входу, тобто з запасом. Відкинуто автоматичний `cache_control`: запис у кеш коштує 1,25× входу, тож потрібні окремі ставки в `Tariff`, у резерві й у звірці, а виграш на наших промптах не виміряно (стабільність префікса системного промпту + контексту сцени невідома). Batch API відкинуто: відповідь приходить через хвилини чи години, що несумісно з потоковою чергою, скасуванням і живим текстом. Стенд може виміряти кешування чи Batch окремо й прийти з даними.
 5. **Відмова Claude — звичайна відмова MODEL-004, без серверних `fallbacks`.** Будь-яка категорія `stop_details` (`cyber`, `bio`, `frontier_llm`, `reasoning_extraction`, `general_harms`, `null`) ставить позначку `refusal_unknown` за рейтингом запиту, як чинна `terminal.refusal`. Категорію записуємо в спробу для діагностики. Відкинуто: опція API `fallbacks: "default"`, бо вона тихо перемикає модель і прямо суперечить MODEL-002. Відкинуто й позначку лише для «змістових» категорій: категорія не каже, чи повторний запит із тим самим рейтингом пройде, а позначку автор знімає одним кліком.
@@ -69,7 +73,7 @@ Spec-review: —
 | `billing/models.py`, `billing/pricing.py`, `web/routes_budget.py` | `Tariff.provider` і перевірка endpoint беруть `ENDPOINTS` з `cloud.py`. Для `anthropic`/`openai` `refresh` не звертається до каталогу й одразу дає чинну помилку «задайте ручний тариф…». Маршрут ручного тарифу приймає нові провайдери. |
 | `providers/anthropic_gateway.py` (новий) | `build_anthropic_client(settings, http_client: httpx2.Client \| None)` (`max_retries=0`, timeout із налаштувань); `messages_arguments(body, settings) -> dict`; `anthropic_usage(usage) -> dict`; `AnthropicGenerationGateway` з тим самим протоколом `GenerationGateway`. |
 | `providers/streaming.py` | `build_generation_gateway` вибирає шлюз за `settings.provider`. Це єдина точка: усі продуктові виклики моделі йдуть через `gateway_factory` = `build_generation_gateway` (`worker.py`, `pipeline.py`, `editor_loop.py`, `audit_run.py`, `extract_run.py`). Інші шляхи до провайдера: discovery (`providers/discovery.py`), оновлення тарифу з каталогу (`routes_budget.py`) і оцінювач (`evaluation/gateway.py`, поза обсягом). Шлюз Anthropic має `bind_accounting`, `accounting` і `retirement`, як шлюз OpenAI: їх читають `stages.py`, `run_warnings.py`, `extract_run._Announced`. |
-| `providers/requests.py` | `generation_request` для `openai` пише `max_completion_tokens` замість `max_tokens`, не пише `temperature`, а за `openai_reasoning_effort` додає верхньорівневе `reasoning_effort`. Для `anthropic` тіло лишається OpenAI-подібним (воно є ідентичністю для бюджету, `measure` і `api_request` у контексті), а переклад робить `messages_arguments`. Температуру для `anthropic` не пишемо вже на рівні `generation_request`, щоб збережений `api_request` відповідав надісланому. |
+| `providers/requests.py` | `generation_request` для `openai` пише `max_completion_tokens` замість `max_tokens`, не пише `temperature`, за `openai_reasoning_effort` додає верхньорівневе `reasoning_effort` і завжди пише `stream_options: {include_usage: true}`, незалежно від `ProviderSettings.include_usage`. Без цього завершений потоковий виклик не має usage, і резерв лишається unresolved (`billing_store.py:152`). Для `anthropic` тіло лишається OpenAI-подібним (воно є ідентичністю для бюджету, `measure` і `api_request` у контексті), а переклад робить `messages_arguments`. Температуру для `anthropic` не пишемо вже на рівні `generation_request`, щоб збережений `api_request` відповідав надісланому. |
 | `providers/catalog.py`, `discovery.py`, `retirement.py`, `schema_support.py` | Discovery для `anthropic` іде через `client.models.list()` SDK: `context_tokens=max_input_tokens`, `max_output_tokens=max_tokens`, `supports_schema=capabilities.structured_outputs.supported`, `reasoning.efforts` з `capabilities.effort`, `retirement` з `retires_at`. Моделі з `lifecycle='retired'` не показуємо. Для `openai`: усі моделі каталогу, ліміти й схема `None`. `catalog_check` працює для `anthropic` (ліміти, схема, виведення) і пропускає `openai` (нічого не відомо). |
 | `mcp/bridge.py` | `DEFAULT_KEYS` додає `ANTHROPIC_API_KEY`, `OPENAI_API_KEY`. |
 | `web/static/settings-connection.js`, `settings.js`, `provider-key.js`, `model-picker.js`, `i18n.json` | Варіанти провайдера, блок ключа (SECURITY-002-S06/S07), поле Effort для кожного провайдера, підказка «температура не діє», неактивне поле температури, підказка про міркування й ліміт відповіді для `anthropic`. Тексти uk/en. |
@@ -106,15 +110,15 @@ Spec-review: —
 | `stop_reason` `refusal` | `error(refusal=True, message='Відповідь відхилено моделлю', failure={'category':'refusal_unknown','provider_category': stop_details.category})` → `stages.py` пише позначку MODEL-004 (`refusal_unknown`) |
 | інший `stop_reason` | чинна помилка «Немає повної відповіді…» |
 | скасування | закрити потік, `cancelled`; облік закривається з наявною usage і `complete=False` (BUDGET-002: резерв лишається counted) |
-| `anthropic.APIStatusError` / `APIConnectionError` / `APITimeoutError` | безпечна `FailureDetail` через спільний адаптер `api_failure`. Тіло й заголовки не серіалізуються, ключ вичищається (SECURITY-002) |
+| `anthropic.APIStatusError` / `APIConnectionError` / `APITimeoutError` | безпечна `FailureDetail` через `api_failure`. Адаптер (`evaluation/failures.py`) розширюємо: зараз гілки timeout і connection розпізнають лише класи `openai`, тож він має розпізнавати й класи `anthropic` (тайм-аут → `timeout`, з'єднання → їхня чинна категорія). Тіло й заголовки не серіалізуються, ключ вичищається (SECURITY-002) |
 
 Шлюз Anthropic не має безпотокового режиму: проблема Venice з розірваними літерами (BROKEN-TEXT) його не стосується, і `requests.streams()` для `anthropic` повертає `True`.
 
 ### Інтерфейс для стенду (задача 3 плану PR #355)
 
-Стенд викликає Claude продуктовим шляхом одним із двох способів:
+Стенд викликає Claude продуктовим шляхом одним із двох способів, і обидва проходять бюджетний захист:
 - повний шлях: `build_generation_gateway(ProviderSettings(provider='anthropic', model=…), accounting=CallAccounting(…)).stream(context, cancel)`;
-- без контексту сцени: `body = generation_request(stage, settings, system, user, fragments)`, потім `build_anthropic_client(settings)` і `client.messages.stream(**messages_arguments(body, settings))` з usage через `anthropic_usage(...)`.
+- без контексту сцени: `body = generation_request(stage, settings, system, user, fragments)`, потім `anthropic_complete(settings, body, accounting: CallAccounting, cancel) -> (text, stop_reason, usage)` з `anthropic_gateway.py`. Функція сама викликає `require_accounting`, `accounting.before` (ліміт, тариф, резерв) і `accounting.finish`. Сирий `client.messages.stream` без обліку стенд не викликає.
 
 Функції `prices(models)` з каталогу для `anthropic` не буде: цін каталог не віддає. Стенд бере ручний тариф (`repo.billing('tariff_get', …)`) або власну таблицю з джерелом. Це треба виправити в задачі 3 плану стенду.
 
@@ -146,7 +150,7 @@ Spec-review: —
 - **DIRECT-PROVIDERS-S03 — Структурована відповідь Claude.** У режимі `json_schema` схема йде через `transform_schema`; відповідь проходить чинну локальну перевірку й обгортку MODEL-JSON; порушення меж відхиляється без повтору.
 - **DIRECT-PROVIDERS-S04 — Usage і бюджет.** Без ручного тарифу виклик блокується до POST; з тарифом резерв закривається розрахунком за `prompt_tokens`/`completion_tokens`, кешовані токени входять у `prompt_tokens`.
 - **DIRECT-PROVIDERS-S05 — Відмова Claude.** `stop_reason: refusal` дає помилку з `refusal=True`, позначку MODEL-004 і жодного виклику іншої моделі.
-- **DIRECT-PROVIDERS-S06 — Запит OpenAI.** `max_completion_tokens` замість `max_tokens`, без `temperature`, `reasoning_effort` лише за налаштуванням; каталог без лімітів не блокує збереження.
+- **DIRECT-PROVIDERS-S06 — Запит OpenAI.** `max_completion_tokens` замість `max_tokens`, без `temperature`, `reasoning_effort` лише за налаштуванням, `stream_options.include_usage` завжди; завершений виклик закриває резерв за usage; каталог без лімітів не блокує збереження.
 
 ## Проби
 
@@ -196,6 +200,13 @@ extract before ['maxItems', 'maxLength', 'maximum', 'minLength', 'minimum'] afte
 
 **П7 — шляхи виклику й політика.** `grep build_generation_gateway|gateway_factory|chat.completions|build_openai_client` по `src`. Генерація йде лише через `gateway_factory` воркера. Згоду перевіряє `stages.execute_stage` для не-Venice з `uncensored=None` (`stages.py:33`, офлайн `readiness.py:20`). Позначку відмови пише `stages.py:149` за `terminal.refusal`. Ручний тариф: `POST /api/stories/{id}/budget/prices` (`PriceChange.provider: Literal['venice','openrouter']`), форма `budget.js`.
 
+**П8 — довідник OpenAI Chat Completions** (`developers.openai.com/api/reference/resources/chat`, дослівна частина сторінки):
+- про `max_tokens`: «deprecated in favor of `max_completion_tokens`, and is not compatible with o-series models»;
+- про `include_usage`: без опції поле `usage` в усіх фрагментах потоку дорівнює null;
+- значення `reasoning_effort`: `none`…`max`.
+
+Про температуру reasoning-моделей сторінка відсилає до посібника з reasoning, який не перевірявся.
+
 ## Заявка → доказ
 
 | Заявка | Де записано | Що доводить | Сила |
@@ -210,4 +221,10 @@ extract before ['maxItems', 'maxLength', 'maximum', 'minLength', 'minimum'] afte
 
 ## Рев'ю спеки
 
-(заповнюється після крос-рев'ю)
+| # | Перевірка | Рішення | Причина / що змінилося |
+|---|---|---|---|
+| 1 | Обхідний шлях стенду без бюджетного захисту | виправлено | Замість сирого `client.messages.stream` стенд отримує `anthropic_complete(settings, body, accounting, cancel)` з `require_accounting`/`before`/`finish`; у розділі для власника сказано, що стенд проходить бюджетний захист |
+| 2 | OpenAI без `include_usage` не закриває резерв | виправлено | Для `openai` `stream_options.include_usage` надсилається завжди; сценарій S06 це перевіряє |
+| 3 | Обмеження відкату збережених налаштувань не в розділі для власника | виправлено | Додано до «Незворотне» для обох провайдерів |
+| 4 | `api_failure` не розпізнає тайм-аут і з'єднання Anthropic | виправлено | Адаптер розширюється класами `anthropic` |
+| 5 | Параметри OpenAI позначено виведенням без джерела | виправлено | Довідник OpenAI (П8) для `max_tokens`/`max_completion_tokens`/`include_usage`/`reasoning_effort`; температура лишається `[виведення]` з обґрунтуванням «пропуск завжди безпечний» |
