@@ -286,3 +286,49 @@ test('a name the parse cut is glued into one card and unglued back',async({page,
   await expect(row(panel,'Бар')).toContainText('Сцени: 3. Кава');
   await expect(panel.locator('.location-glues')).toHaveCount(0);
 });
+
+// LOCATION-DETAILS-S04: the «What memory knows» block of a card (fixture ?detail=true).
+test('place details: remove, return, mark a fact and move to the description',async({page,request})=>{
+  const fixture=await(await request.post('/test-locations?detail=true')).json();
+  await page.goto(`/stories/${fixture.story_id}/locations`);
+  const panel=page.locator('#locations-page #story-locations');
+  const room=row(panel,'Квартира Джорджа / вітальня');
+  const kettle=room.locator('.location-memory-row').filter({hasText:'Чайник на плиті'});
+  await expect(kettle.getByRole('button',{name:'Прибрати з вказівок'})).toBeVisible();
+  await expect(kettle.getByRole('button',{name:'Перенести в опис'})).toBeVisible();
+  const fact=room.locator('.location-memory-row').filter({hasText:'Чайник закипів'});
+  await expect(fact.getByRole('button',{name:'Позначити як деталь місця'})).toBeVisible();
+  // The text of a record is text, never markup.
+  const sign=room.locator('.location-memory-row').filter({hasText:'Напис'});
+  await expect(sign).toContainText('Напис <img> на дверях');
+  await expect(room.locator('.location-memory img')).toHaveCount(0);
+  // Remove, then return at once: the second action reads the new revision, no conflict.
+  await kettle.getByRole('button',{name:'Прибрати з вказівок'}).click();
+  await expect(page.locator('#notice')).toContainText('застарілими');
+  const removed=row(panel,'Квартира Джорджа / вітальня').locator('.location-memory-row').filter({hasText:'Чайник на плиті'});
+  await expect(removed).toContainText('Прибрано з вказівок');
+  await removed.getByRole('button',{name:'Повернути у вказівки'}).click();
+  await expect(page.locator('#notice')).not.toContainText('Твір уже змінено');
+  await expect(row(panel,'Квартира Джорджа / вітальня').locator('.location-memory-row').filter({hasText:'Чайник на плиті'}))
+    .toContainText('Деталь місця');
+  // An unsaved description disables the move.
+  const area=row(panel,'Квартира Джорджа / вітальня');
+  await area.locator('details.location-description summary').click();
+  await area.locator('textarea').fill('Незбережений текст.');
+  await expect(area.locator('.location-memory-row').filter({hasText:'Чайник на плиті'}).getByRole('button',{name:'Перенести в опис'})).toBeDisabled();
+  await area.locator('textarea').fill('');
+  // Move: the dependent scenes are offered, the description ends with the line, the record is not offered a second time.
+  await area.locator('.location-memory-row').filter({hasText:'Чайник на плиті'}).getByRole('button',{name:'Перенести в опис'}).click();
+  await expect(page.locator('#notice')).toContainText('Перенесено в опис.');
+  // The fixture has no scene that depends on the card, so offerInvalidation shows no dialog (a dependent scene is covered by the card-change cases).
+  await expect(page.locator('.app-dialog')).toHaveCount(0);
+  const after=row(panel,'Квартира Джорджа / вітальня');
+  await expect(after.locator('summary').first()).toContainText('Чайник на плиті');
+  const moved=after.locator('.location-memory-row').filter({hasText:'Чайник на плиті'});
+  await expect(moved).toContainText('Перенесено в опис');
+  await expect(moved.getByRole('button',{name:'Перенести в опис'})).toHaveCount(0);
+  // Mark the fact as a place detail.
+  await after.locator('.location-memory-row').filter({hasText:'Чайник закипів'}).getByRole('button',{name:'Позначити як деталь місця'}).click();
+  await expect(page.locator('#notice')).toContainText('Позначку збережено');
+  await expect(row(panel,'Квартира Джорджа / вітальня').locator('.location-memory-row').filter({hasText:'Чайник закипів'})).toContainText('Деталь місця');
+});

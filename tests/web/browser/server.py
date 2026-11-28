@@ -331,21 +331,27 @@ def main():
             return {'story_id': story.id, 'scene_id': scenes[21].id}
 
         @app.post('/test-locations')
-        def locations_fixture(model: bool = False, glue: bool = False):
+        def locations_fixture(model: bool = False, glue: bool = False, detail: bool = False):
             # MEMORY-LOCATIONS-S07: two scenes with a typo look-alike («Квартира Джорджа» / «Квартира Джоржа») and a nested
             # room; scene 1 has prose and a memory fact, so the memory table can change an entry type (neutral text).
             # `model` (MEMORY-LOCATIONS-S08): a third scene «Ніч» without a plan place holds «двір», a place a prose
             # search gave it (`location_source='model'`).
+            # `detail` (LOCATION-DETAILS-S04): scene 1 also holds a state without characters «Чайник на плиті» and a fact
+            # whose text carries markup («Напис <img> на дверях»), both with the places of the scene.
             from storygen.domain import SceneCreate, StoryCreate
             from storygen.memory.journal import MemoryJournal, _add_event
             story = repo.create_story(StoryCreate(title='Пристань'))
             first = repo.create_scene(story.id, SceneCreate(title='Ранок', beats='Локація: Квартира Джорджа / вітальня', character_ids=[]))
             repo.create_scene(story.id, SceneCreate(title='Вечір', beats='Локація: Квартира Джоржа, двір', character_ids=[]))
-            prose = repo.save_version(story.id, first.id, 'manual', 'Чайник закипів на плиті.', [])
+            text = 'Чайник закипів на плиті.' + (' Чайник на плиті. Напис <img> на дверях.' if detail else '')
+            prose = repo.save_version(story.id, first.id, 'manual', text, [])
             repo.set_head(first.id, 'prose', prose.id, repo.get_scene(first.id).revision)
-            journal = MemoryJournal(schema_version=3, source_prose_ids=[prose.id],
-                                    events=[_add_event('facts', 'Чайник закипів', prose.id, 'Чайник закипів на плиті.', 0,
-                                                       location_ids=repo.get_scene(first.id).location_ids)])
+            places = repo.get_scene(first.id).location_ids
+            events = [_add_event('facts', 'Чайник закипів', prose.id, 'Чайник закипів на плиті.', 0, location_ids=places)]
+            if detail:
+                events += [_add_event('character_states', 'Чайник на плиті', prose.id, 'Чайник на плиті.', 0, location_ids=places),
+                           _add_event('facts', 'Напис <img> на дверях', prose.id, 'Напис <img> на дверях.', 0, location_ids=places)]
+            journal = MemoryJournal(schema_version=3, source_prose_ids=[prose.id], events=events)
             memory = repo.save_version(story.id, first.id, 'memory', journal.model_dump_json(), [prose.id])
             repo.set_head(first.id, 'memory', memory.id, repo.get_scene(first.id).revision)
             if model:

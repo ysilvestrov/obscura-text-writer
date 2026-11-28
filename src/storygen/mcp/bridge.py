@@ -477,7 +477,7 @@ def build_server(http: httpx.Client | None, client_name: str | None = None, *, c
     @server.tool()
     def get_scene_context(scene_id: str) -> dict[str, Any]:
         """Усе потрібне для чернетки сцени: план, бриф, картки персонажів, пам’ять попередніх сцен, рейтинг, мова,
-        цільова довжина, локації сцени з описами (locations, якщо є), revision і context_fingerprint (обидва передайте
+        цільова довжина, локації сцени з описами й деталями з пам’яті (locations[].details, якщо є), revision і context_fingerprint (обидва передайте
         в save_draft)."""
         return request('GET', f'/api/scenes/{identifier(scene_id)}/writing-context')
 

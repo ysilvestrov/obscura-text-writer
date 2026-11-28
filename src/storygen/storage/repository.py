@@ -87,6 +87,14 @@ class Repository:
         from .memory_entities import update_memory_entities
         return update_memory_entities(self, story_id, claim_id, participant_ids, location_ids, expected_revision)
 
+    def set_location_detail_mark(self, story_id, claim_id, mode, expected_revision, *, location_id=None, hidden=None):
+        from .location_details import set_detail_mark
+        return set_detail_mark(self, story_id, claim_id, mode, expected_revision, location_id=location_id, hidden=hidden)
+
+    def move_location_detail(self, story_id, location_id, claim_id, text, expected_revision):
+        from .location_details import move_detail_to_description
+        return move_detail_to_description(self, story_id, location_id, claim_id, text, expected_revision)
+
     def apply_entity_marks(self, story_id, marks, expected_revision):
         from .memory_entities import apply_entity_marks
         return apply_entity_marks(self, story_id, marks, expected_revision)

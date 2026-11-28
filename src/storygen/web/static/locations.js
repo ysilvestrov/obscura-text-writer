@@ -66,3 +66,27 @@ export function liveDrafts(drafts,data){
   const cards=new Map(data.locations.map(card=>[card.id,card]));
   return new Map([...drafts].filter(([id,text])=>{const card=cards.get(id);return card&&!card.merged_into&&text!==card.description}));
 }
+
+// LOCATION-DETAILS-S04: what memory knows about a card, in three groups (place details, removed from guidance, other
+// records). Paths are relative to /api/stories/{id}; bodies carry no revision (the page adds the one it just read).
+export function memoryRows(storyId,card,hasDraft){
+  const out={details:[],hidden:[],others:[],more:card?.memory_more||0};
+  for(const r of card?.memory||[]){
+    const moved=r.hidden_here&&r.in_description,removed=r.mark?.mode==='hidden'||r.hidden_here;
+    const state=moved?'moved':removed?'hidden':r.detail?'detail':'other';
+    const mark=(kind,mode)=>({kind,method:'PUT',path:`/location-details/${r.claim_id}`,body:{mode},disabled:false});
+    const hide={kind:'hide',method:'PUT',path:`/locations/${card.id}/details/${r.claim_id}`,body:{hidden:true},disabled:false};
+    const move={kind:'move',method:'POST',path:`/locations/${card.id}/details/${r.claim_id}/to-description`,body:{},disabled:!!hasDraft};
+    // «Return»: a record the author removed in the table comes back through its mode, one removed here through this card.
+    const restore=r.mark?.mode==='hidden'?mark('restore',r.rule?'auto':'shown')
+      :{kind:'restore',method:'PUT',path:`/locations/${card.id}/details/${r.claim_id}`,body:{hidden:false},disabled:false};
+    // Clearing hidden_at leaves a fact the auto rule does not take (a record removed in the table as «auto») as no guidance
+    // at all: a second step marks it shown (sent after the first, with the revision it moved).
+    if(!r.rule&&r.hidden_here&&r.mark?.mode!=='hidden'&&r.mark?.mode!=='shown')restore.then=mark('restore','shown');
+    const actions=state==='detail'?[hide,move]:state==='moved'?[restore]:state==='hidden'?[restore,move]:[mark('mark','shown')];
+    out[state==='detail'?'details':state==='other'?'others':'hidden'].push({claimId:r.claim_id,text:r.text,
+      source:r.source_scene>0?String(r.source_scene):null,
+      href:r.source_scene_id?`/stories/${encodeURIComponent(storyId)}?`+new URLSearchParams({scene:r.source_scene_id,material:'memory'}):null,state,actions});
+  }
+  return out;
+}

@@ -25,8 +25,13 @@ LABELS: dict[str, dict[str, str]] = {
                            'en': 'DAY CHANGED: {before} → {after} ({name})\n'
                                  'Clothing, items carried and bodily state in "CORE STATE" are from the previous day and may no longer hold.'},
     'scene_locations': {'uk': 'ЛОКАЦІЇ СЦЕНИ', 'en': 'SCENE LOCATIONS'},
+    # LOCATION-DETAILS: what memory says about a place, under its line in the scene locations section.
+    'place_detail': {'uk': '  · у пам’яті: {text}', 'en': '  · in memory: {text}'},
+    'place_details_more': {'uk': '  · …ще {count} (сторінка «Локації»)', 'en': '  · …{count} more (Locations page)'},
     'allowed_location_ids': {'uk': 'ДОЗВОЛЕНІ LOCATION_IDS: додайте до нового запису location_ids місць цієї сцени, яких він стосується (порожній список — запис не про місце)',
                              'en': 'ALLOWED LOCATION_IDS: give a new record the location_ids of the places of this scene it is about (an empty list — not about a place)'},
+    'place_setting_rule': {'uk': 'Обстановку місця, що може змінитися (речі, меблі, освітлення, стан дверей), записуй станом без персонажів (character_ids []) з location_ids; зміну обстановки — update цього стану, а не новий запис.',
+                           'en': 'Record the setting of a place that may change (objects, furniture, lighting, the state of doors) as a state without characters (character_ids []) with location_ids; a change of the setting is an update of that state, not a new record.'},
     'allowed_participant_ids': {'uk': 'ДОЗВОЛЕНІ PARTICIPANT_IDS: додайте до нового факту, лінії чи події хронології participant_ids усіх персонажів, які діють у записі чи про яких у ньому йдеться (порожній список — якщо таких немає). Словник ID → ім’я:',
                                 'en': 'ALLOWED PARTICIPANT_IDS: give a new fact, thread or timeline event the participant_ids of every character who acts in it or whom it is about (an empty list if there are none). ID → name:'},
     'allowed_ids': {'uk': 'ДОЗВОЛЕНІ CHARACTER_IDS ДЛЯ НОВИХ СТАНІВ', 'en': 'ALLOWED CHARACTER_IDS FOR NEW STATES'},

@@ -122,7 +122,9 @@ def memory_request(role, book: BookState, scene: ProductScene, past: MemoryJourn
     dump = lambda value: json.dumps(value, ensure_ascii=False, separators=(',', ':'))  # noqa: E731
     location_cards = book.locations
     places = scene_cards(location_cards, scene.location_ids)
-    place_section = [label('allowed_location_ids', language) + '\n' + dump({id: location_cards[id].path for id in places})] if places else []
+    # LOCATION-DETAILS: the setting instruction rides on the header line, not for flashbacks and bible scenes.
+    place_head = label('allowed_location_ids', language) + ('' if flashback else ' ' + label('place_setting_rule', language))
+    place_section = [place_head + '\n' + dump({id: location_cards[id].path for id in places})] if places else []
     participants = {card.id: names.get(card.id, card.name) for card in cards}
     participant_section = [label('allowed_participant_ids', language) + '\n' + dump(participants)] if participants else []
 

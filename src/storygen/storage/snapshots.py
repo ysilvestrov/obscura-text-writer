@@ -13,6 +13,7 @@ PROSE_LANGUAGE_SCOPES = frozenset({'draft', 'prose_edit', 'patches', 'author_rew
 # stay byte for byte the same; a missing selector is never compared.
 LOCATION_SCOPES = frozenset({'memory', 'brief', 'draft', 'prose_edit', 'author_text', 'author_rewrite'})
 LOCATION_CONTEXT_SCOPES = frozenset({'brief', 'draft', 'prose_edit', 'author_rewrite'})
+# LOCATION-DETAILS: the same scopes also carry scene/location_details (the «у пам’яті» lines under the places), written also as {} for a scene with shown locations but no details yet (§4).
 
 
 def location_selectors(view, scene, scope, select):
@@ -21,7 +22,12 @@ def location_selectors(view, scene, scope, select):
     near=scene_neighbourhood(cards,scene.location_ids)
     if near:select('scene',scene.id,'location_neighbourhood',near)
     shown=shown_locations(cards,scene.location_ids) if scope in LOCATION_CONTEXT_SCOPES else []
-    if shown:select('scene',scene.id,'location_context',dict(shown))  # path -> description
+    if shown:
+        select('scene',scene.id,'location_context',dict(shown))  # path -> description
+        # LOCATION-DETAILS: the details shown under those places; {} too (a detail may appear later). Compared only for
+        # non-current versions (a draft follows location_context), a snapshot without it is never compared.
+        from .location_details import location_details_value
+        select('scene',scene.id,'location_details',location_details_value(view,scene.id))
 
 
 def location_value(view, owner, field):
@@ -339,6 +345,9 @@ def selector_value(view, selector: DependencySelector):
         return narrator_value(effective_narrator(view.peek_scene(owner), core_cards(view, view.peek_story(view.story.id)))[0])
     if kind=='scene' and field in {'location_ids','location_neighbourhood','location_context'}:
         return location_value(view, owner, field)
+    if kind=='scene' and field=='location_details':
+        from .location_details import location_details_value
+        return location_details_value(view, owner)
     if kind=='scene' and field=='prose_language':
         from ..language import prose_language
         return prose_language(view.peek_story(view.story.id), view.peek_scene(owner))
