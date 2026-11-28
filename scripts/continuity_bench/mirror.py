@@ -277,13 +277,15 @@ def extract_book(transport, role, book: BookState, prose: dict[str, str], stats:
         try:
             text = transport.call('character_extract', system, user, None, f'extract:{book.story.id}:{ids[0]}',
                                   fragments={}, salt='retry1' if retried else '', settings=narrowed)
-            response = parse_extract(text)
         except TransportError as exc:
             if exc.category not in CALL_FAILURES:
                 raise
             failure = exc.category
-        except ValueError:
-            failure = 'protocol'
+        else:
+            try:
+                response = parse_extract(text)
+            except ValueError:  # `stages.py`: a malformed answer is a 'protocol' failure
+                failure = 'protocol'
         if failure is None:
             state = apply_group(state, response, group, scene_numbers=scene_numbers, card_numbers=card_numbers)
             pending.pop(0)
@@ -410,7 +412,8 @@ def correct_cards(book: BookState, cast: dict) -> int:
         known = list(card_names(records[target['id']]))
         for other in matches[1:]:
             known += [n for n in card_names(records[other['id']]) if name_key(n) not in {name_key(k) for k in known}]
-            target['entries'] += [e for e in other['entries'] if not _protagonist_entry(e)]
+            marked = any(_protagonist_entry(e) for e in target['entries'])  # one protagonist marker per card
+            target['entries'] += [e for e in other['entries'] if not (marked and _protagonist_entry(e))]
             cards.remove(other)
             for scene in book.scenes:
                 scene.character_ids = list(dict.fromkeys(target['id'] if id == other['id'] else id for id in scene.character_ids))

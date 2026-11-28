@@ -227,6 +227,45 @@ def test_k2_corrects_cards_by_cast(fake_transport, two_book_scenes):
     assert built.cards['casts']['b1-001'].count(marilla['id']) == 1  # the merged duplicate's place in the cast is remapped
 
 
+def test_k2_merge_keeps_protagonist_marker_of_duplicate(two_book_scenes):
+    class MarillaHero(FakeTransport):
+        def call(self, stage, system, user, schema, label, *, fragments=None, salt='', settings=None):
+            reply = super().call(stage, system, user, schema, label, fragments=fragments, salt=salt, settings=settings)
+            if stage == 'character_extract' and 'c1: Anne Shirley' not in user:
+                data = json.loads(reply)
+                data['protagonist_candidates'] = [{'id': 'k3', 'score': 1.0}]  # the duplicate «Miss Cuthbert» is the hero
+                reply = json.dumps(data)
+            return reply
+    transport = MarillaHero()
+    cast = {'characters': [{'name': 'Marilla Cuthbert', 'aliases': ['Marilla', 'Miss Cuthbert']}]}
+    built = build(two_book_scenes, BOOKS, 'K2', transport, cast=cast, bible=None, patches=[])
+    marilla = next(card for card in built.cards['cards'] if card['name'] == 'Marilla Cuthbert')
+    first_memory = next(r for r in transport.requests if r['stage'] == 'memory')
+    assert json.loads(first_memory['fragments']['memory_tracked']) == [marilla['id']]
+
+
+def test_extract_request_parity_with_build_extract_context(tmp_path):
+    """The character_extract body the stand sends equals `build_extract_context(...).api_request` of the product."""
+    from continuity_bench import mirror
+    from storygen.authoring.blueprints import get_role_settings
+    from storygen.characters.extract import ExtractState, SceneProse, short_ids
+    from storygen.generation.extract_context import build_extract_context, resolve_extractor
+    texts = [B1_TEXT, B2_TEXT]
+    provider = ProviderSettings(provider='anthropic', model='claude-haiku-5-5', response_mode='json_schema')
+    role = mirror.memory_role(provider)
+    repo, story, product_scenes = product_book(tmp_path, texts, role)
+    group = [SceneProse(s.id, s.heads['prose'], text) for s, text in zip(product_scenes, texts)]
+    state = ExtractState(scene_order=[s.id for s in product_scenes])
+    card_numbers, scene_numbers = short_ids(state, [s.id for s in product_scenes])
+    extractor = resolve_extractor(get_role_settings(repo, story.id))
+    bundle = build_extract_context(repo, story.id, extractor, state, group, scene_numbers, card_numbers)
+    client = CapturingClient([json.dumps({'new_cards': [], 'card_updates': [], 'scenes': [], 'protagonist_candidates': []})])
+    transport = stand_transport(tmp_path, client)
+    system, user, narrowed = mirror._extract_request(role, resolve_extractor({'memory': role}), 'en', state, group, scene_numbers)
+    transport.call('character_extract', system, user, None, 'extract', fragments={}, settings=narrowed)
+    assert client.bodies[0] == bundle.api_request
+
+
 def test_k3_adds_scene_plans_and_bible(fake_transport, two_book_scenes):
     cast = {'characters': []}
     built = build(two_book_scenes, BOOKS, 'K3', fake_transport, cast=cast, bible='World: Avonlea.', patches=[])
