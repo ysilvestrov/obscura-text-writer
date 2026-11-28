@@ -1,0 +1,208 @@
+"""Memory text the continuity check receives for one scene (task 5 of the continuity stand).
+
+The check reads the prose of a scene against the memory accumulated BEFORE it, selected as the product selects memory
+for the writing stages of that scene (MEMORY-SELECT): `generation.context.build_context` → `selection_input()` →
+`memory_items` + MEMORY-ENTITIES overlay → `SelectionInput` → `select_memory` under the largest char budget found by the
+product's binary search (`_select_memory_section`, as `scripts/memory_bench/strategies.py::product` mirrors it).
+
+The stand's measure is the length of the memory text the checker gets, not the token estimate of a whole request: the
+full projection when it fits, otherwise the selection whose rendering fits `char_budget`. Every record line is the
+product line plus `[claim=…; scene=…; quote="…"]` so the checker can cite the fact place (scene id + verbatim quote);
+the selection itself runs on the product lines. `CoreOverflow` (the core alone does not fit) returns the core without
+the atmosphere, a warning in the log and `'core_overflow'` in `flags`.
+
+- K1, K2, K2u, K3: selection under `char_budget` (None = the full projection).
+- K4: all memory, no budget.
+- K2/K2u/K3 append the scene's card text (`characters.projection.project_characters`); K3 also the scene plan and the
+  series bible. These additions are outside the budget.
+
+Known simplifications (no repository): no hidden/forwarded claims, no memory summaries, no author kind overrides, no
+memory-entities marks; the FTS query is the stand's scene plan for K3 and empty otherwise (the stand scenes have no beats).
+"""
+import json
+import logging
+from dataclasses import replace
+
+from storygen.book.lineage import lineage_numbers, previous_scenes
+from storygen.book.protagonists import scene_tracked
+from storygen.characters.models import load_characters
+from storygen.characters.names import scene_match_names, scene_names
+from storygen.characters.projection import project_characters
+from storygen.domain import Scene as ProductScene
+from storygen.domain import Story as ProductStory
+from storygen.generation.context_labels import label
+from storygen.memory.entities import EntityResolver
+from storygen.memory.journal import MemoryJournal
+from storygen.memory.projection import candidate_events, memory_items, render_memory
+from storygen.memory.selection import CoreOverflow, SelectionInput, classify, minimal_chars, select_memory, timeline_note
+from storygen.memory.story_time import day_key
+from storygen.storage.locations import scene_neighbourhood
+
+from . import mirror
+from .corpus import Scene
+from .inputs import CARD_CONFIGS, CONFIGS, BuiltSeries
+
+log = logging.getLogger(__name__)
+PRODUCT_STEPS = 12  # `generation.context.SELECTION_STEPS`
+CORE_OVERFLOW = 'core_overflow'
+PLAN_LABEL = 'Scene plan: '
+BIBLE_LABEL = 'Series bible:'
+
+
+class _Book:
+    """One book of the built series as `build_context` reads it for a scene: product story, scenes with casts and
+    places, cards, location cards; plus the stand's maps from prose versions back to stand scene ids."""
+
+    def __init__(self, built: BuiltSeries, scene: Scene):
+        self.start_ids = {start[2] for start in built.starts.values()}
+        keys = list(built.journals)
+        if scene.id not in built.journals:
+            raise KeyError(f'scene {scene.id} is not in the built series')
+        number = lambda key: sum(1 for id in built.journals[key].source_prose_ids if id not in self.start_ids)  # noqa: E731
+        at = keys.index(scene.id)
+        first = at - number(scene.id) + 1
+        last = at + 1
+        while last < len(keys) and number(keys[last]) == number(keys[last - 1]) + 1:
+            last += 1
+        self.keys = keys[first:last]
+        self.story = ProductStory(id=scene.book, title=scene.book[:300], language=mirror.LANGUAGE)
+        cards = built.cards or {}
+        self.cards = load_characters(json.dumps(cards['by_book'][scene.book], ensure_ascii=False)) if cards else []
+        self.scenes = [ProductScene(id=key, story_id=scene.book, position=i, title=f'Scene {i + 1}',
+                                    heads={'prose': built.journals[key].source_prose_ids[-1]},
+                                    character_ids=list(cards.get('casts', {}).get(key, [])))
+                       for i, key in enumerate(self.keys)]
+        state = mirror.BookState(self.story, self.scenes, self.cards)
+        for item in self.scenes:
+            paths = cards.get('locations', {}).get(item.id, [])
+            if paths:
+                item.location_ids = mirror._ensure_locations(state, [path.split(' / ') for path in paths])
+        self.locations = state.locations
+        self.scene = self.scenes[self.keys.index(scene.id)]
+
+
+def _past(built: BuiltSeries, scene: Scene, book: _Book) -> MemoryJournal:
+    """Memory before the scene: the journal of the previous scene of the book, the book start snapshot for the first
+    scene of book 2+, empty for the very first scene."""
+    before = built.journals[scene.id].source_prose_ids[:-1]
+    if not before:
+        return MemoryJournal()
+    start = built.starts.get(scene.book)
+    if start is not None and before == [start[2]]:
+        return start[0]
+    previous = built.journals[book.keys[book.keys.index(scene.id) - 1]]
+    if previous.source_prose_ids != before:
+        raise ValueError(f'memory before scene {scene.id} does not match the previous journal')
+    return previous
+
+
+def _origins(built: BuiltSeries) -> tuple[dict[str, str], dict[str, str], dict[str, str]]:
+    """prose version id -> stand scene id; event id -> stand scene whose prose holds its quote; quote -> first such scene.
+    Inherited records keep their event ids across the series start snapshot, so they map back to the original scene."""
+    prose, by_event, by_quote = {}, {}, {}
+    for key, journal in built.journals.items():
+        own = journal.source_prose_ids[-1]
+        prose[own] = key
+        for event in journal.events:
+            if (event.evidence_version_id or event.source_version_id) == own:
+                by_event.setdefault(event.event_id, key)
+                if event.quote is not None:
+                    by_quote.setdefault(event.quote, key)
+    return prose, by_event, by_quote
+
+
+def _annotate(items, past: MemoryJournal, built: BuiltSeries, scene: Scene) -> list:
+    events = candidate_events(past)
+    prose, by_event, by_quote = _origins(built)
+    annotated = []
+    for item in items:
+        event = events[item.claim_id]
+        source = event.evidence_version_id or event.source_version_id
+        where = prose.get(source) or by_event.get(event.event_id) or by_quote.get(event.quote) or f'{scene.book}:start'
+        quote = json.dumps(event.quote, ensure_ascii=False) if event.quote is not None else 'none (author record)'
+        annotated.append(replace(item, line=f'{item.line} [claim={item.claim_id}; scene={where}; quote={quote}]'))
+    return annotated
+
+
+def _render(annotated, chosen, inp: SelectionInput, note=None) -> str:
+    return render_memory([item for item in annotated if item.claim_id in chosen], list(inp.tracked), dict(inp.names),
+                         timeline_note=note, language=inp.language)
+
+
+def _select(inp: SelectionInput, annotated, char_budget: int | None, scene_id: str, flags: list | None) -> tuple[str, list[str]]:
+    """`_select_memory_section` with the stand measure: the full section while it fits, otherwise the largest product
+    char budget (binary search, at most PRODUCT_STEPS steps) whose selected section, as the checker sees it, fits."""
+    every = [item.claim_id for item in inp.items]
+    full = _render(annotated, set(every), inp)
+    if char_budget is None or len(full) <= char_budget:
+        return full, every
+    rendered = lambda sel: _render(annotated, set(sel.selected_claim_ids), inp, sel.timeline_note)  # noqa: E731
+    low = minimal_chars(inp)
+    high = len(render_memory(list(inp.items), list(inp.tracked), dict(inp.names), language=inp.language)) - 1
+    try:
+        best = select_memory(inp, low) if low <= high else None
+    except CoreOverflow:
+        best = None
+    if best is None or len(rendered(best)) > char_budget:
+        layers = classify(inp)
+        core = {item.claim_id for item in layers['core']}
+        text = _render(annotated, core, inp, timeline_note(layers['timeline'] + layers['past'], inp.language))
+        log.warning('memory core overflow in scene %s: the core needs %d characters, budget %d; core only, no atmosphere',
+                    scene_id, len(text), char_budget)
+        if flags is not None:
+            flags.append(CORE_OVERFLOW)
+        return text, [claim for claim in every if claim in core]
+    best_text = rendered(best)
+    steps = 0
+    while low < high and steps < PRODUCT_STEPS:
+        middle, steps = (low + high + 1) // 2, steps + 1
+        sel = select_memory(inp, middle)
+        text = rendered(sel)
+        if len(text) <= char_budget:
+            low, best, best_text = middle, sel, text
+        else:
+            high = middle - 1
+    return best_text, list(best.selected_claim_ids)
+
+
+def check_input(scene: Scene, built: BuiltSeries, config: str, char_budget: int | None, *,
+                flags: list | None = None) -> tuple[str, list[str]]:
+    """Memory text for checking `scene` and the claim ids it includes (see the module docstring)."""
+    if config not in CONFIGS:
+        raise ValueError(f'unknown config {config}')
+    book = _Book(built, scene)
+    past = _past(built, scene, book)
+    item, story, scenes = book.scene, book.story, book.scenes
+    language = mirror.LANGUAGE
+    previous = previous_scenes(story, scenes, item)
+    numbers, n = {}, 0
+    for id in past.source_prose_ids:  # `series_start.source_number`: 0 for the start snapshot, else scene number
+        if id in book.start_ids:
+            numbers[id] = 0
+        else:
+            n += 1
+            numbers[id] = n
+    tracked = scene_tracked(story, book.cards, scenes, item)
+    names = scene_names(book.cards, scenes, item)
+    place = frozenset(scene_neighbourhood(book.locations, item.location_ids)) if item.location_ids else frozenset()
+    items, _ = memory_items(past, item.character_ids, numbers, tracked=tracked, names=names, language=language,
+                            scene_day=day_key(item), source_days={s.position + 1: day_key(s) for s in previous}, place=place)
+    items = EntityResolver(story.memory_entities, frozenset(card.id for card in book.cards),
+                           {c.id: c.merged_into for c in book.locations.values()}).items(items)
+    plan = (built.plans or {}).get(scene.id) if config == 'K3' else None
+    inp = SelectionInput(tuple(items), item.id, item.position + 1, tuple(item.character_ids), tuple(tracked), names,
+                         plan or '', {}, day_key(item), {s.position + 1: day_key(s) for s in previous}, language, (), (),
+                         lineage_numbers(story, scenes, item), scene_match_names(book.cards, scenes, item), place)
+    annotated = _annotate(items, past, built, scene)
+    text, ids = _select(inp, annotated, None if config == 'K4' else char_budget, scene.id, flags)
+    parts = [text]
+    if config in CARD_CONFIGS and book.cards:
+        projection = project_characters(book.cards, scenes, item.id, language)
+        if projection.text:
+            parts.append(label('characters', language) + '\n' + projection.text)
+    if config == 'K3':
+        if plan:
+            parts.append(PLAN_LABEL + plan)
+        if built.bible:
+            parts.append(BIBLE_LABEL + '\n' + built.bible)
+    return '\n\n'.join(parts), ids
