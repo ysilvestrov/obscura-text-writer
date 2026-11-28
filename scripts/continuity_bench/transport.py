@@ -2,11 +2,21 @@
 
 Guards: the product's own budget (CallAccounting over an isolated billing repo with a $50 scope limit and a manual
 tariff from the stand's PRICES table) and the stand's Ledger (the $50 cap of the stage, checked before each call).
+
+Long-context tier (final review I3): the product Tariff takes one rate pair, the stand Price may have two (Haiku 5.5:
+$0.10/$0.50 up to 100K prompt tokens, $0.50/$2.50 above). Before each paid call the transport saves the manual tariff
+of the tier the ESTIMATED prompt falls in (chars / 3, which over-estimates English prose at ~4 chars per token), so the
+product's reserve and settlement for that call use the long rate whenever the estimate is above the threshold; a call
+whose estimate is above the threshold while the saved tariff is not the long rate is refused (TransportError
+'configuration') before any spend. Because the estimate over-counts, a real prompt above the threshold with an
+estimate below it is not expected; if it happens the stand ledger (priced on the real prompt) stays right and a
+warning names the product's undercount.
 """
 import argparse
 import hashlib
 import json
 import os
+import sys
 from dataclasses import dataclass
 from datetime import timedelta
 from decimal import Decimal
@@ -103,16 +113,32 @@ class Transport:
             client = _ProductClient()
         self.client = client
         self.repo = Repository(Path(billing_dir) if billing_dir else ROOT / 'billing')
+        self.tariff_rates: tuple[Decimal, Decimal] | None = None  # the rates of the manual tariff saved last
         self._prepare_billing()
 
     def _prepare_billing(self) -> None:
         policy = summary(self.repo, SCOPE)['policy']
         if policy is None or policy['limit_nanos'] != money(CAP_USD):
             set_limit(self.repo, SCOPE, str(CAP_USD), policy['revision'] if policy else 0)
+        self._save_tariff((self.price.input_per_m, self.price.output_per_m))
+
+    def _save_tariff(self, rates: tuple[Decimal, Decimal]) -> None:
         save_tariff(self.repo, Tariff(
             provider='anthropic', model=self.model, base_url=self.settings.provider.base_url,
-            input_per_million=self.price.input_per_m, output_per_million=self.price.output_per_m,
+            input_per_million=rates[0], output_per_million=rates[1],
             source=PRICES_SOURCE, kind='manual', expires_at=(utcnow() + timedelta(days=1)).isoformat()))
+        self.tariff_rates = rates
+
+    def _tariff_for(self, prompt_estimate: int) -> None:
+        """Save the manual tariff of the tier the estimated prompt falls in (only when it changes); refuse the call if
+        the estimate is in the long tier and the saved tariff is still not the long rate."""
+        rates = self.price.rates(prompt_estimate)
+        if rates != self.tariff_rates:
+            self._save_tariff(rates)
+        if self.price.is_long(prompt_estimate) and self.tariff_rates != rates:
+            raise TransportError('configuration', f'estimated prompt {prompt_estimate} tokens is above the '
+                                                  f'{self.price.long_threshold}-token tier and the product tariff is '
+                                                  f'not the long rate')
 
     def _body(self, stage, system, user, schema, fragments, settings=None):
         body = generation_request(stage, settings or self.settings, system, user, fragments or {})
@@ -127,9 +153,13 @@ class Transport:
             identity['effort'] = self.effort
         return hashlib.sha256(json.dumps(identity, sort_keys=True).encode('utf-8')).hexdigest()
 
+    @staticmethod
+    def _prompt_estimate(body) -> int:
+        return len(json.dumps(body, ensure_ascii=False)) // CHARS_PER_TOKEN
+
     def _estimate(self, body) -> Decimal:
-        prompt = len(json.dumps(body, ensure_ascii=False)) // CHARS_PER_TOKEN
-        return self.price.cost(prompt, body.get('max_tokens') or self.settings.max_output_tokens)
+        """The cost of the call at its estimated prompt and the full output allowance, at the tier of that prompt."""
+        return self.price.cost(self._prompt_estimate(body), body.get('max_tokens') or self.settings.max_output_tokens)
 
     def call(self, stage: str, system: str, user: str, schema: dict | None, label: str, *,
              fragments: dict | None = None, salt: str = '', settings: RoleSettings | None = None) -> str:
@@ -144,6 +174,7 @@ class Transport:
             self.last = CallResult(label, self.model, cached.get('finish', 'stop'), 0, 0, 0, Decimal('0'), True)
             return cached['text']
         self.ledger.ensure(self._estimate(body))
+        self._tariff_for(self._prompt_estimate(body))
         accounting = CallAccounting(self.repo, SCOPE, self.run_id, uuid4().hex)
         self.calls += 1
         text, finish, usage, error = self.client.complete(self.settings.provider, body, accounting, stage)
@@ -151,6 +182,10 @@ class Transport:
             usage = usage or getattr(error, 'usage', None) or {}
         prompt, completion, reasoning = _tokens(usage)
         usd = self.price.cost(prompt, completion)
+        if self.price.is_long(prompt) and self.tariff_rates != self.price.rates(prompt):
+            print(f'warning: {label}: real prompt {prompt} tokens is in the long tier but the product tariff of this '
+                  f'call was the short rate; the product budget undercounts it, the stand ledger does not',
+                  file=sys.stderr)
         self.last = CallResult(label, self.model, finish, prompt, completion, reasoning, usd, False)
         if prompt or completion:
             self.ledger.record(label, self.model, prompt, completion, usd)

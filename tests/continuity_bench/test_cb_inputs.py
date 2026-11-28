@@ -508,3 +508,53 @@ def test_memory_request_parity_with_cards_and_cast(tmp_path, monkeypatch):
     numbers = {prose_ids[product_scenes[0].id]: 1}
     request2 = mirror.memory_request(role, book, book.scenes[1], journal1, texts_by_id[product_scenes[1].id], numbers)
     assert (request2.system, request2.user, request2.fragments) == (bundle2.system_text, bundle2.user_text, bundle2.fragments)
+
+
+# ---------------------------------------------------------------- final review M5: a between-book hit end to end
+
+def test_between_book_fact_reaches_the_book_2_check_and_scores_planted():
+    """Book 1 fact -> product memory -> series start -> book 2 `check_input` -> `run_check` -> `classify`: the fact
+    record inherited across the book boundary is cited by the checker and the finding is `planted` (offline)."""
+    import re
+
+    from continuity_bench import check as check_mod
+    from continuity_bench import score
+
+    patch = Patch('p1', 'b2', 'had turned auburn', 'had turned black', 'traits', 'between', 'b1', 'Anne had red hair', '')
+    scenes = [scene('b1', 1, B1_TEXT), scene('b2', 1, B2_TEXT.replace('had turned auburn', 'had turned black'))]
+
+    class Transport(FakeTransport):
+        def call(self, stage, system, user, schema, label, *, fragments=None, salt='', settings=None):
+            if stage == 'memory' and 'Anne had red hair' in user:
+                reply = json.loads(memory_reply(fragments))
+                fid = re.search(r'\[(f\d+)\]\nMarilla Cuthbert wanted a boy, and Anne had red hair\.', user).group(1)
+                reply['facts']['add'] = [{'text': 'Anne has red hair.', 'evidence_ids': [fid]}]
+                self.requests.append({'stage': stage, 'user': user})
+                return json.dumps(reply)
+            if stage == check_mod.STAGE:
+                self.requests.append({'stage': stage, 'user': user})
+                found = re.search(r'; scene=([^;\]]+); quote="([^"]*red hair[^"]*)"\]', user)
+                if 'had turned black' not in user or found is None:
+                    return json.dumps({'findings': []})
+                return json.dumps({'findings': [{
+                    'error_quote': 'The red hair had turned black', 'fact_scene': found.group(1),
+                    'fact_quote': found.group(2), 'type': 'traits', 'explanation': 'red hair, now black'}]})
+            return super().call(stage, system, user, schema, label, fragments=fragments, salt=salt, settings=settings)
+
+    transport = Transport()
+    built = build(scenes, BOOKS, 'K1', transport, cast=None, bible=None, patches=[])
+    log = {}
+    findings = check_mod.run_check(scenes, built, 'K1', transport, repeat=1, inputs_log=log)
+    assert len(findings) == 1
+    f = findings[0]
+    assert f.scene == 'b2-001' and f.fact_scene == 'b1-001' and 'Anne had red hair' in f.fact_quote
+    assert f.quotes_ok is True
+    # the cited record reached the book 2 checker through the series start (it is in book 2's own journal)
+    b2_check = next(r['user'] for r in transport.requests if r['stage'] == check_mod.STAGE and 'had turned black' in r['user'])
+    assert 'Anne had red hair' in b2_check and log['b2-001']['claim_ids']
+    assert set(log['b2-001']['claim_ids']) <= {e.claim_id for e in built.starts['b2'][0].events} | {
+        e.claim_id for e in built.journals['b2-001'].events}
+    assert any('red hair' in (e.quote or '') for e in built.starts['b2'][0].events)
+    c = score.classify(findings, [patch], scenes)
+    assert c.hits == {'p1': 0} and c.baskets == {0: 'planted'}
+    assert score.diagnose(patch, built, log, findings, scenes) == score.FOUND

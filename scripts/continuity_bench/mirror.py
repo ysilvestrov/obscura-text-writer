@@ -2,7 +2,7 @@
 
 Each function mirrors one product function line by line and names it; where the product reads the repository, the
 stand passes the same values in memory (domain `Story`/`Scene`, `CharacterRecord`, `StoryLocation`). The memory request
-is proven byte-identical to `generation.context.build_context` by tests/continuity_bench/test_inputs.py (parity tests).
+is proven byte-identical to `generation.context.build_context` by tests/continuity_bench/test_cb_inputs.py (parity tests).
 
 Known simplifications (no repository): a scene's prose version id is a stable hash of its text (`prose_version_id`);
 book-level ids (card, entry, series start) are stable hashes too, where the product uses `new_id()`; the story has no

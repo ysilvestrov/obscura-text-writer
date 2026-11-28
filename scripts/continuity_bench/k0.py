@@ -79,7 +79,8 @@ def run_k0(scenes: list[Scene], books: list[Book], transport, *, context_tokens:
         batches = [ask(_manuscript(scenes), f'k0:{PROMPT_VERSION}:series:r{repeat}')]
     else:
         for book in books:
-            need = int(TOKENS_PER_WORD * (sum(s.words for s in scenes if s.book == book.key) + SUMMARY_WORDS))                 + len(system) // CHARS_PER_TOKEN
+            need = (int(TOKENS_PER_WORD * (sum(s.words for s in scenes if s.book == book.key) + SUMMARY_WORDS))
+                    + len(system) // CHARS_PER_TOKEN)
             if need > context_tokens:
                 raise ValueError(f'book {book.key} (~{need} tokens with summary and prompt) exceeds context_tokens={context_tokens}')
         batches, summary = [], ''

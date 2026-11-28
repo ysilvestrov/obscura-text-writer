@@ -184,6 +184,8 @@ def test_paid_run_writes_results_review_and_a_report_without_scene_text(root, ca
     report = capsys.readouterr().out
     assert 'recall' in report and 'PASS' in report and 'FAIL' in report and 'K0 gain within' in report
     assert 'GATE RESULT NOT VALID' in report
+    assert 'patch echoes 0' in report and _row(report, 'patch_echo')
+    assert 'patch_id' in (out_dir / 'review.csv').read_text(encoding='utf-8').splitlines()[0]
     lines = [line for key in BOOKS for line in re.split(r'(?<=\.)\s+|\n', book_text(key)) if len(line) > 15]
     lines += [HIT, SCAR, 'the scar vanished', 'Closing words', 'nowhere']
     lines += [p[k] for p in PATCHES for k in ('before', 'after', 'note')]
@@ -431,3 +433,21 @@ def test_measured_means_from_a_subset_run_are_labelled(root, capsys):
     assert run.main(['--plan', '--set', 'dev', '--configs', 'K1', '--model', 'claude-haiku-5-5']) == 0
     out = capsys.readouterr().out
     assert 'from subset head-1k-each: may underestimate' in out and 'upper bound only with assumptions' in out
+
+
+def test_plan_prices_each_call_at_its_own_tier(root, monkeypatch):
+    """Final review I3: a single K0 request above 100K prompt tokens is priced at the Haiku long rate; a check line
+    whose calls are each below 100K stays at the short rate even when their total is above it."""
+    from continuity_bench.ledger import PRICES
+    monkeypatch.setattr(run, 'TOKENS_PER_WORD', 200)  # a tiny corpus with book-sized prompts
+    corpus = run.load_corpus('dev', None)
+    lines = run.plan(_args(configs=['K0', 'K1'], repeats=1, char_budget=None), corpus)
+    haiku = PRICES['claude-haiku-5-5']
+    k0 = next(line for line in lines if line.stage == 'k0_check')
+    assert k0.calls == 1 and k0.prompt > 100_000
+    assert k0.usd == haiku.cost(int(k0.prompt), int(k0.out)) > PRICES['claude-haiku-5-5'].cost(100_000, int(k0.out)) * 4
+    check = next(line for line in lines if line.stage == 'continuity_check')
+    assert check.prompt > 100_000 and check.prompt / check.calls < 100_000
+    flat = (Decimal(int(check.prompt)) * haiku.input_per_m + Decimal(int(check.out)) * haiku.output_per_m) / 10**6
+    assert abs(check.usd - flat) < Decimal('0.0001')  # short rate per call, not the long rate on the line total
+    assert check.usd < haiku.cost(int(check.prompt), int(check.out))

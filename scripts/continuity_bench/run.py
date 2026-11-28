@@ -319,9 +319,11 @@ def phases(configs, repeats: int) -> list[Phase]:
 
 
 def measured_stats(model: str, effort: str | None) -> dict:
-    """Per stage: (calls, mean prompt, mean completion, mean reasoning, subsets the calls came from) over the paid
-    calls of earlier runs. A per-call mean ignores scene position, so a mean from a subset run (early scenes, short
-    memory) may underestimate a full run."""
+    """Per stage: (calls, mean prompt, mean completion, mean reasoning, subsets the calls came from, mean cost per call)
+    over the paid calls of earlier runs. The cost is priced call by call (`Price.cost` on each logged call), so a
+    long-context tier applies only to the calls that crossed it. A per-call mean ignores scene position, so a mean
+    from a subset run (early scenes, short memory) may underestimate a full run."""
+    price = prices([model])[model]
     sums: dict[str, list] = {}
     subsets: dict[str, set] = {}
     for log in (Path(ROOT) / 'runs').glob('*/calls.jsonl'):
@@ -329,13 +331,14 @@ def measured_stats(model: str, effort: str | None) -> dict:
             row = json.loads(line)
             if row['cached'] or row['model'] != model or row.get('effort') != effort:
                 continue
-            item = sums.setdefault(row['stage'], [0, 0, 0, 0])
+            item = sums.setdefault(row['stage'], [0, 0, 0, 0, Decimal('0')])
             item[0] += 1
             item[1] += row['prompt']
             item[2] += row['completion']
             item[3] += row['reasoning']
+            item[4] += price.cost(int(row['prompt']), int(row['completion']))
             subsets.setdefault(row['stage'], set()).add(row.get('subset'))
-    return {stage: (n, p / n, c / n, r / n, subsets[stage]) for stage, (n, p, c, r) in sums.items()}
+    return {stage: (n, p / n, c / n, r / n, subsets[stage], usd / n) for stage, (n, p, c, r, usd) in sums.items()}
 
 
 @dataclass
@@ -364,32 +367,38 @@ def plan(args, corpus: Corpus) -> list[Line]:
     stats = measured_stats(args.model, args.effort)
     lines: list[Line] = []
 
-    def add(component, stage, calls, prompt_total, *, out_each, thinking_each):
+    def add(component, stage, calls, prompts, *, out_each, thinking_each):
+        """`prompts`: the prompt tokens of each call (a list), or their total when the calls are alike. Every call is
+        priced on its own prompt (`Price.cost`), so a long-context tier applies only to the calls that cross it."""
         if not calls:
             return
+        per_call = list(prompts) if isinstance(prompts, (list, tuple)) else [prompts / calls] * calls
         n_stats = stats.get(stage)
         if n_stats:
-            n, p, c, r, subsets = n_stats
+            n, p, c, r, subsets, usd_each = n_stats
             partial = sorted(str(x) for x in subsets if x is not None and x != corpus.subset)
             source = f'measured n={n}' + (f' (from subset {",".join(partial)}: may underestimate)' if partial else '')
             line = Line(component, stage, calls, calls * p, calls * c, calls * r, source)
+            line.usd = usd_each * calls
         else:
-            line = Line(component, stage, calls, prompt_total, calls * (out_each + thinking_each),
-                        calls * thinking_each, 'assumption')
-        line.usd = price.cost(int(line.prompt), int(line.out))
+            out = out_each + thinking_each
+            line = Line(component, stage, calls, sum(per_call), calls * out, calls * thinking_each, 'assumption')
+            line.usd = sum((price.cost(int(x), int(out)) for x in per_call), Decimal('0'))
         lines.append(line)
 
-    def memory_tokens(scenes, with_cards, config):
+    def memory_tokens(scenes, with_cards, config) -> list[float]:
+        """The memory part of each check call's prompt, scene by scene (memory grows with the position)."""
         a = ASSUMPTIONS['continuity_check']
-        total = 0.0
+        out = []
         for pos, s in enumerate(scenes):
             memory = a['memory_per_earlier_scene'] * pos
             if args.char_budget and config != 'K4':
                 memory = min(memory, args.char_budget / CHARS_PER_TOKEN)
-            total += memory + (a['cards'] if with_cards else 0)
+            memory += a['cards'] if with_cards else 0
             if config == 'K3':
-                total += ASSUMPTIONS['scene_plan']['out'] + len(corpus.bible or '') / CHARS_PER_TOKEN
-        return total
+                memory += ASSUMPTIONS['scene_plan']['out'] + len(corpus.bible or '') / CHARS_PER_TOKEN
+            out.append(memory)
+        return out
 
     check_prompt = len(check_mod.check_prompt()) / CHARS_PER_TOKEN
     counted: set = set()
@@ -407,7 +416,7 @@ def plan(args, corpus: Corpus) -> list[Line]:
             if group not in counted:
                 counted.add(group)
                 a = ASSUMPTIONS['memory']
-                prompt = sum(TOKENS_PER_WORD * w + a['prompt'] + a['per_earlier_scene'] * i for i, w in enumerate(words))
+                prompt = [TOKENS_PER_WORD * w + a['prompt'] + a['per_earlier_scene'] * i for i, w in enumerate(words)]
                 add(name, 'memory', len(scenes), prompt, out_each=a['out'], thinking_each=a['thinking'])
                 if ph.config in CARD_CONFIGS:
                     a = ASSUMPTIONS['character_extract']
@@ -420,24 +429,27 @@ def plan(args, corpus: Corpus) -> list[Line]:
                 lines.append(Line(name, 'memory', source=f'shares {PARTNER.get(ph.config, ph.config)} requests'))
             if ph.config == 'K3':
                 a = ASSUMPTIONS['scene_plan']
-                prompt = sum(TOKENS_PER_WORD * w + len(plan_prompt()) / CHARS_PER_TOKEN for w in words)
+                prompt = [TOKENS_PER_WORD * w + len(plan_prompt()) / CHARS_PER_TOKEN for w in words]
                 add(name, 'scene_plan', len(scenes), prompt, out_each=a['out'], thinking_each=a['thinking'])
         elif ph.kind == 'check':
             a = ASSUMPTIONS['continuity_check']
-            prompt = (sum(TOKENS_PER_WORD * w + check_prompt for w in words)
-                      + memory_tokens(scenes, ph.config in CARD_CONFIGS, ph.config))
+            prompt = [TOKENS_PER_WORD * w + check_prompt + m
+                      for w, m in zip(words, memory_tokens(scenes, ph.config in CARD_CONFIGS, ph.config))]
             add(name, 'continuity_check', len(scenes), prompt, out_each=a['out'], thinking_each=a['thinking'])
         elif ph.kind == 'k0':
             system = len(k0_mod.PROMPT_PATH.read_text(encoding='utf-8')) / CHARS_PER_TOKEN
             total = TOKENS_PER_WORD * sum(words)
             a, s = ASSUMPTIONS['k0_check'], ASSUMPTIONS['k0_summary']
             if total + system <= 1_000_000:
-                add(name, 'k0_check', 1, total + system, out_each=a['out'], thinking_each=a['thinking'])
+                add(name, 'k0_check', 1, [total + system], out_each=a['out'], thinking_each=a['thinking'])
             else:
                 n = len(corpus.books)
-                add(name, 'k0_check', n, total + n * (system + TOKENS_PER_WORD * k0_mod.SUMMARY_WORDS),
+                per_book = [TOKENS_PER_WORD * sum(x.words for x in scenes if x.book == b.key) for b in corpus.books]
+                summary = TOKENS_PER_WORD * k0_mod.SUMMARY_WORDS
+                add(name, 'k0_check', n, [t + system + summary for t in per_book],
                     out_each=a['out'], thinking_each=a['thinking'])
-                add(name, 'k0_summary', n - 1, total, out_each=s['out'], thinking_each=s['thinking'])
+                add(name, 'k0_summary', n - 1, [t + summary for t in per_book[:-1]],
+                    out_each=s['out'], thinking_each=s['thinking'])
         else:
             a = ASSUMPTIONS['continuity_judge']
             kc = k_configs(args.configs)
@@ -634,23 +646,38 @@ def _patch_meta(patches):
 def _cls_dict(c: Classified) -> dict:
     return {'baskets': {str(k): v for k, v in c.baskets.items()}, 'hits': c.hits, 'pending': c.pending,
             'at_patch': sorted(c.at_patch), 'duplicates': list(c.duplicates),
-            'duplicate_of': {str(k): v for k, v in c.duplicate_of.items()}}
+            'duplicate_of': {str(k): v for k, v in c.duplicate_of.items()},
+            'echo': {str(k): v for k, v in c.echo.items()}, 'patch_of': {str(k): v for k, v in c.patch_of.items()}}
 
 
 def _cls_load(d: dict) -> Classified:
     return Classified({int(k): v for k, v in d['baskets'].items()}, dict(d['hits']), list(d['pending']),
                       set(d['at_patch']), list(d.get('duplicates', [])),
-                      {int(k): v for k, v in d.get('duplicate_of', {}).items()})
+                      {int(k): v for k, v in d.get('duplicate_of', {}).items()},
+                      {int(k): v for k, v in d.get('echo', {}).items()},
+                      {int(k): v for k, v in d.get('patch_of', {}).items()})
 
 
 def _review(results: dict) -> tuple[dict[int, str], list[int], list[int]]:
-    """Global (offset) ids over all runs: judge baskets, rule duplicates and the human review sample."""
+    """Global (offset) ids over all runs: judge baskets, rule duplicates and the human review sample (which also holds
+    every patch echo, `_rule_baskets`)."""
     judged, duplicates = {}, []
     for run in results['runs']:
         start, _ = results['review_index'][run['key']]
         judged.update({start + int(k): v for k, v in run['judged'].items()})
         duplicates += [start + i for i in run['classified'].get('duplicates', [])]
-    return judged, duplicates, judge_mod.review_sample(judged, duplicates=duplicates)
+    echoes = list(_rule_baskets(results)[1])
+    return judged, duplicates, judge_mod.review_sample(judged, duplicates=duplicates, echoes=echoes)
+
+
+def _rule_baskets(results: dict) -> tuple[dict[int, str], dict[int, str]]:
+    """Global (offset) ids: the linked patch of every finding (`patch_of`) and the patch echoes (id -> patch id)."""
+    patch_of, echoes = {}, {}
+    for run in results['runs']:
+        start, _ = results['review_index'][run['key']]
+        patch_of.update({start + int(k): v for k, v in run['classified'].get('patch_of', {}).items()})
+        echoes.update({start + int(k): v for k, v in run['classified'].get('echo', {}).items()})
+    return patch_of, echoes
 
 
 def _review_has_human(path: Path) -> bool:
@@ -785,8 +812,9 @@ def _finish(args, corpus, ident, out_dir, costs, built, control_built, runs) -> 
         print(f'{review} already holds human baskets; not overwritten')
     else:
         judged, duplicates, ids = _review(results)
-        baskets = {**judged, **{i: 'duplicate' for i in duplicates}}
-        judge_mod.export_review(review, judge_mod.review_items(global_findings, baskets, ids))
+        patch_of, echoes = _rule_baskets(results)
+        baskets = {**judged, **{i: 'duplicate' for i in duplicates}, **{i: 'patch_echo' for i in echoes}}
+        judge_mod.export_review(review, judge_mod.review_items(global_findings, baskets, ids, patch_of))
     results['metrics'] = score_runs(results, {})
     tmp = out_dir / 'results.json.tmp'
     tmp.write_text(json.dumps(results, ensure_ascii=False, indent=1), encoding='utf-8')
@@ -868,12 +896,15 @@ def report(label: str) -> str:
              f'patches {len(results["patches"])}; cost {results["cost_total_usd"]} USD (label spent '
              f'{results["label_spent_usd"]})']
     left = judge_mod.unreviewed(sample, human)
-    share = judge_mod.disagreement({**global_judged, **{i: 'duplicate' for i in duplicates}}, human)
+    _, echoes = _rule_baskets(results)
+    share = judge_mod.disagreement({**global_judged, **{i: 'duplicate' for i in duplicates},
+                                    **{i: 'patch_echo' for i in echoes}}, human)
     random_share = judge_mod.random_disagreement(global_judged, human)
     full = judge_mod.needs_full_review(share)
-    reviewable = set(global_judged) | set(duplicates)
+    reviewable = set(global_judged) | set(duplicates) | set(echoes)
     provisional = bool(left) or (full and any(i not in human for i in reviewable))
-    lines.append(f'Baskets: judge {len(global_judged)} findings, rule duplicates {len(duplicates)}; human rows '
+    lines.append(f'Baskets: judge {len(global_judged)} findings, rule duplicates {len(duplicates)}, patch echoes '
+                 f'{len(echoes)}; human rows '
                  f'{len(human)}; sample {len(sample)}, unreviewed {len(left)}; disagreement {share:.3f} '
                  f'(random part {random_share:.3f})' + ('; FULL REVIEW NEEDED' if full else ''))
     if provisional:
@@ -895,7 +926,8 @@ def report(label: str) -> str:
                   f'{"metric":<30} {"mean":>7} {"min":>7} {"max":>7} {"sd":>7}  {"threshold":<10} result']
         for key in ('recall', 'recall_within', 'recall_between', 'precision', 'localization', 'quote_honesty',
                     'control_false_alarms_per_10k', 'arguable_per_10k', 'usd_per_10k', 'seconds_per_10k',
-                    'duplicates', 'rule_duplicates', 'patch_duplicates', 'control_false_alarms', 'fabricated',
+                    'duplicates', 'rule_duplicates', 'patch_duplicates', 'patch_echo', 'control_false_alarms',
+                    'fabricated',
                     'unreviewed'):
             a = agg.get(key, {})
             limit = THRESHOLDS.get(key)

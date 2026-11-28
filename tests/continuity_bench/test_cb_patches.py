@@ -103,12 +103,12 @@ def test_validate_ok_between_books_and_within_scene():
 def test_validate_fact_not_earlier():
     with pytest.raises(ValueError, match='earlier'):
         V([S('b1', 1, 'The error. Then the fact.')], [P(after='The error', fact_quote='the fact')])
-    with pytest.raises(ValueError, match='earlier'):
+    with pytest.raises(ValueError, match='scope'):  # M1: 'between' needs another book, checked first
         V([S('b1', 1, 'the fact and the error')], [P(after='the error', fact_quote='the fact', scope='between')])
     with pytest.raises(ValueError, match='earlier'):
         V([S('b1', 1, 'err'), S('b1', 2, 'fact')], [P(after='err', fact_quote='fact')])
     with pytest.raises(ValueError, match='earlier'):
-        V([S('b2', 1, 'fact'), S('b1', 1, 'err')], [P(after='err', fact_quote='fact', fact_book='b2')])
+        V([S('b2', 1, 'fact'), S('b1', 1, 'err')], [P(after='err', fact_quote='fact', fact_book='b2', scope='between')])
 
 
 def test_validate_counts():
@@ -130,7 +130,7 @@ def test_validate_shared_edge_char_is_not_overlap():
     # fact_quote ends with "t" and the other before starts with "t": adjacent, not intersecting
     original = {'b1': 'the fact. text here. new'}
     scenes = [S('b1', 1, 'the fact. new here. new'), S('b1', 2, 'err one'), S('b1', 3, 'err two')]
-    patches = [P('p1', before='text here.', after='err two', fact_quote='the fact', scope='between'),
+    patches = [P('p1', before='text here.', after='err two', fact_quote='the fact'),
                P('p2', before='. new', after='err one', fact_quote='the fact')]
     validate_patches(scenes, ORDER, patches, original)
 
@@ -161,3 +161,12 @@ def test_validate_typographic_variants():
     scenes = [S('b1', 1, 'She said, “I never saw him.”'), S('b2', 1, 'He said — “I saw him.”')]
     V(scenes, [P(book='b2', after='He said - "I saw him."', scope='between',
                  fact_book='b1', fact_quote='She said, "I never saw him."')])
+
+
+def test_validate_scope_matches_the_books():
+    """Final review M1: scope == 'between' if and only if fact_book != book."""
+    scenes = [S('b1', 1, 'The fact is here.'), S('b2', 1, 'Later the error appears.')]
+    with pytest.raises(ValueError, match="scope 'within'"):
+        V(scenes, [P(book='b2', before='old', after='the error appears', fact_book='b1', fact_quote='The fact')])
+    with pytest.raises(ValueError, match="scope 'between'"):
+        V([S('b1', 1, 'The fact. Then the error.')], [P(after='the error', fact_quote='The fact', scope='between')])

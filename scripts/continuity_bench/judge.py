@@ -17,7 +17,7 @@ import random
 from pathlib import Path
 
 from .check import Finding
-from .score import HUMAN_BASKETS, JUDGE_BASKETS, _norm, _verbatim_in
+from .score import HUMAN_BASKETS, JUDGE_BASKETS, _norm, _present_in
 
 STAGE = 'continuity_judge'
 PROMPT_VERSION = 'judge_en_v1'
@@ -27,8 +27,10 @@ ALWAYS_REVIEWED = ('arguable', 'original')
 REVIEW_SEED = 288
 REVIEW_SHARE = 0.2
 DISAGREEMENT_LIMIT = 0.10
+# patch_id: the patch the finding is linked to (`Classified.patch_of`: a hit, a patch echo, or a quote touching the
+# planted `after`), so the reviewer knows one side may be planted text (final review I2)
 REVIEW_FIELDS = ('id', 'judge_basket', 'scene', 'fact_scene', 'error_quote', 'fact_quote', 'type', 'explanation',
-                 'human_basket')
+                 'patch_id', 'human_basket')
 JUDGE_SCHEMA = {
     'type': 'object',
     'properties': {
@@ -73,9 +75,10 @@ def _parse(reply: str) -> str | None:
 
 
 def _honest(f: Finding, scene_text: dict[str, str]) -> bool:
-    """The words are in the prose (as `score.classify`): error quote in its scene, fact quote in some scene."""
-    return (_verbatim_in(_norm(scene_text.get(f.scene, '')), f.error_quote)
-            and any(_verbatim_in(_norm(text), f.fact_quote) for text in scene_text.values()))
+    """The words are in the prose (as `score.classify`): error quote in its scene, fact quote in some scene, any length
+    (final review I1: the 15-character minimum belongs to `check.quotes_ok`, not to honesty)."""
+    return (_present_in(_norm(scene_text.get(f.scene, '')), f.error_quote)
+            and any(_present_in(_norm(text), f.fact_quote) for text in scene_text.values()))
 
 
 def judge(unmatched: list[Finding] | dict[int, Finding], scene_text: dict[str, str], transport, *,
@@ -103,14 +106,15 @@ def judge(unmatched: list[Finding] | dict[int, Finding], scene_text: dict[str, s
     return out
 
 
-def review_sample(judged: dict[int, str], seed: int = REVIEW_SEED, *, duplicates=()) -> list[int]:
+def review_sample(judged: dict[int, str], seed: int = REVIEW_SEED, *, duplicates=(), echoes=()) -> list[int]:
     """Ids the human checks: every `arguable` and `original`, plus ceil(REVIEW_SHARE x rest) of the judge's other
     baskets drawn with `random.Random(seed)`, plus every rule duplicate (`Classified.duplicates`: the merge is decided
-    before the judge, so the human confirms it or undoes it with a judge basket); sorted."""
+    before the judge, so the human confirms it or undoes it with a judge basket) and every patch echo
+    (`Classified.echo`, the same way: `patch_echo` confirms it); sorted."""
     always = [i for i, b in judged.items() if b in ALWAYS_REVIEWED]
     rest = sorted(i for i, b in judged.items() if b not in ALWAYS_REVIEWED)
     drawn = random.Random(seed).sample(rest, math.ceil(REVIEW_SHARE * len(rest))) if rest else []
-    return sorted(set(always + drawn + list(duplicates)))
+    return sorted(set(always + drawn + list(duplicates) + list(echoes)))
 
 
 def unreviewed(sample: list[int], human: dict[int, str]) -> list[int]:
@@ -119,15 +123,18 @@ def unreviewed(sample: list[int], human: dict[int, str]) -> list[int]:
     return sorted(i for i in sample if i not in human)
 
 
-def review_items(findings: list[Finding], baskets: dict[int, str], ids: list[int]) -> list[dict]:
+def review_items(findings: list[Finding], baskets: dict[int, str], ids: list[int],
+                 patch_ids: dict[int, str] | None = None) -> list[dict]:
     """Rows for `export_review`: the two quotes and the explanation of each finding, no other scene text. `baskets` is
-    the judge's basket per id, or `duplicate` for a rule duplicate (`final_baskets` or judged + duplicates)."""
+    the judge's basket per id, `duplicate` for a rule duplicate or `patch_echo` for a patch echo (`final_baskets` or
+    judged + rule baskets). `patch_ids`: the linked patch per id (`Classified.patch_of`), '' when none."""
+    patch_ids = patch_ids or {}
     rows = []
     for i in ids:
         f = findings[i]
         rows.append({'id': i, 'judge_basket': baskets.get(i, ''), 'scene': f.scene, 'fact_scene': f.fact_scene,
                      'error_quote': f.error_quote, 'fact_quote': f.fact_quote, 'type': f.type,
-                     'explanation': f.explanation, 'human_basket': ''})
+                     'explanation': f.explanation, 'patch_id': patch_ids.get(i, ''), 'human_basket': ''})
     return rows
 
 

@@ -201,7 +201,7 @@ def test_thresholds_are_the_approved_values():
         'precision': ('>=', 0.70), 'control_false_alarms_per_10k': ('<=', 1.0), 'arguable_per_10k': ('<=', 1.0),
         'quote_honesty': ('>=', 1.00), 'k0_recall_gain': ('>=', 0.15)}
     assert s.BASKETS == ('planted', 'original', 'explained', 'no_conflict', 'vague', 'fabricated', 'duplicate',
-                         'wrong_fact_place', 'arguable')
+                         'wrong_fact_place', 'arguable', 'patch_echo')
 
 
 def test_passes_marks_each_metric_and_the_k0_advantage():
@@ -550,5 +550,104 @@ def test_scene_texts_are_normalized_once_per_scoring(scenes, monkeypatch):
     for p in patches:
         s.diagnose(p, None, {}, findings, scenes)
     assert all(calls.count(x.text) == 1 for x in scenes)
-    assert len(calls) <= len(scenes) + 4 + 2  # scene texts, patch fragments, the two quotes
+    assert len(calls) <= len(scenes) + 6 + 2  # scene texts, patch fragments (after, fact_quote, before), two quotes
     s._norm.cache_clear()
+
+
+# ---------------------------------------------------------------- final review: I1(b), I2, I4
+
+def test_short_verbatim_fact_quote_is_honest_and_a_hit_not_fabricated(scenes):
+    """I1(b): honesty is presence in the prose at any length; the 15-character rule stays in quotes_ok."""
+    s, j = score(), judge_mod()
+    f = real(scenes, 'b1-003', ERR1, 'b1-001', 'long scar')  # 9 characters, verbatim in b1-001
+    assert f.quotes_ok is False  # too short to be attribution evidence
+    c = s.classify([f], [P1], scenes)
+    assert c.baskets == {0: 'wrong_fact_place'} and c.hits == {'p1': 0}
+    m = s.metrics([f], [P1], scenes, s.final_baskets(c, {}), hits=c.hits)
+    assert m['recall'] == 1.0 and m['quote_honesty'] == 1.0 and m['fabricated'] == 0
+    # elsewhere the short honest quote goes to the judge instead of being skipped as fabricated
+    other = F('b2-001', 'new priest', 'b1-002', 'old mill', 'state', ok=False)
+    assert s.classify([other], [P1], scenes).pending == [0]
+    transport = JudgeTransport([json.dumps({'basket': 'vague', 'reason': 'short'})])
+    assert j.judge([other], {x.id: x.text for x in scenes}, transport) == {0: 'vague'}
+    assert j.judge([F('b2-001', '', 'b1-002', 'old mill')], {x.id: x.text for x in scenes},
+                   JudgeTransport([])) == {}  # an empty quote is not in the prose
+
+
+EYES = {
+    ('b3', 1): 'Ann had green eyes like her mother. She sang every day by the well.',
+    ('b3', 2): 'In the morning Ann looked into the old mirror and saw her bright blue eyes shining back at her. '
+               'Later she went out to feed the geese.',
+    ('b3', 3): 'Everyone in the village said Ann had grey eyes, and nobody ever argued about it.',
+}
+EYES_PATCH = Patch('e1', 'b3', 'In the morning Ann looked into the old mirror and saw her bright green eyes',
+                   'In the morning Ann looked into the old mirror and saw her bright blue eyes', 'traits', 'within',
+                   'b3', 'Ann had green eyes like her mother', '')
+
+
+@pytest.fixture
+def eyes():
+    return [scene(book, index, text) for (book, index), text in EYES.items()]
+
+
+def test_changed_span_is_the_changed_words():
+    s = score()
+    after = s._needle(EYES_PATCH.after)
+    assert [after[a:b] for a, b in s.changed_spans(EYES_PATCH.before, EYES_PATCH.after)] == ['blue']
+    assert [s._needle(P1.after)[a:b] for a, b in s.changed_spans(P1.before, P1.after)] == ['smooth and unmarked']
+    # a pure deletion marks the neighbouring words
+    assert [x[a:b] for x in ['she was happy'] for a, b in s.changed_spans('she was not happy', x)] == ['was happy']
+
+
+def test_quote_of_the_unchanged_context_of_after_is_not_planted(eyes):
+    """I4, the reviewer's probe: the error quote overlaps only the unchanged prefix of `after`, with an honest but
+    unrelated fact quote from the patch's fact scene; it is not a hit and takes the normal unmatched path."""
+    s = score()
+    prefix = F('b3-002', 'In the morning Ann looked into the old mirror', 'b3-001', 'She sang every day by the well')
+    hit = F('b3-002', 'saw her bright blue eyes shining', 'b3-001', 'Ann had green eyes like her mother')
+    c = s.classify([prefix, hit], [EYES_PATCH], eyes)
+    assert c.hits == {'e1': 1} and c.baskets == {1: 'planted'}
+    assert c.pending == [0] and c.patch_of == {0: 'e1', 1: 'e1'}  # linked for the review CSV
+    assert s.diagnose(EYES_PATCH, None, {}, [prefix], eyes) is None  # no finding at the place for K0
+    # reversed roles need the changed span too
+    rev_ok = F('b3-001', 'Ann had green eyes like her mother', 'b3-002', 'saw her bright blue eyes shining', ok=False)
+    rev_prefix = F('b3-001', 'Ann had green eyes like her mother', 'b3-002', 'Ann looked into the old mirror', ok=False)
+    assert s.classify([rev_ok], [EYES_PATCH], eyes).baskets == {0: 'wrong_fact_place'}
+    assert s.classify([rev_prefix], [EYES_PATCH], eyes).hits == {}
+
+
+def test_planted_text_cited_as_the_fact_is_a_patch_echo(eyes, tmp_path):
+    """I2: the fact quote is the planted text, the error is later unchanged text: deterministic `patch_echo`, correct
+    for precision, never recall, never judged, reviewable like a rule duplicate, linked in the review CSV."""
+    s, j = score(), judge_mod()
+    planted_fact = 'saw her bright blue eyes shining back at her'
+    findings = [
+        F('b3-003', 'Ann had grey eyes', 'b3-002', planted_fact),                      # later scene: echo
+        F('b3-002', 'Later she went out to feed the geese', 'b3-002', planted_fact),   # same scene, after: echo
+        F('b3-001', 'She sang every day by the well', 'b3-002', planted_fact, ok=False),  # earlier: judge
+        F('b3-003', 'said Ann had grey eyes', 'b3-002', planted_fact),                 # repeat of 0: rule duplicate
+        F('b3-003', 'Ann had grey eyes', 'b3-002', 'Ann looked into the old mirror'),  # unchanged context: judge
+    ]
+    c = s.classify(findings, [EYES_PATCH], eyes)
+    assert c.echo == {0: 'e1', 1: 'e1'} and c.hits == {}
+    assert c.baskets == {0: 'patch_echo', 1: 'patch_echo', 3: 'duplicate'}
+    assert c.pending == [2, 4] and c.duplicate_of == {3: 0}
+    assert c.reviewable == [0, 1, 2, 3, 4]
+    assert c.patch_of == {0: 'e1', 1: 'e1', 2: 'e1', 3: 'e1', 4: 'e1'}
+    judged = {2: 'no_conflict', 4: 'original'}
+    m = s.metrics(findings, [EYES_PATCH], eyes, s.final_baskets(c, judged), hits=c.hits)
+    assert m['recall'] == 0.0 and m['patch_echo'] == 2
+    assert m['precision'] == pytest.approx(3 / 4)  # 2 echoes + 1 original over 5 - 1 duplicate
+    assert s.final_baskets(c, judged, {0: 'no_conflict'})[0] == 'no_conflict'  # the human may undo an echo
+    assert s.final_baskets(c, judged, {0: 'patch_echo'})[0] == 'patch_echo'    # or confirm it
+    with pytest.raises(ValueError):
+        s.final_baskets(c, judged, {2: 'patch_echo'})  # only a rule echo can be confirmed
+    sample = j.review_sample(judged, duplicates=c.duplicates, echoes=list(c.echo))
+    assert {0, 1, 3, 4} <= set(sample)
+    path = tmp_path / 'review.csv'
+    baskets = {**judged, 3: 'duplicate', 0: 'patch_echo', 1: 'patch_echo'}
+    j.export_review(path, j.review_items(findings, baskets, sample, c.patch_of))
+    with path.open(encoding='utf-8', newline='') as handle:
+        rows = {row['id']: row for row in csv.DictReader(handle)}
+    assert rows['0']['judge_basket'] == 'patch_echo' and rows['0']['patch_id'] == 'e1'
+    assert rows['4']['patch_id'] == 'e1'

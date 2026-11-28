@@ -15,19 +15,37 @@ class BudgetExceeded(RuntimeError):
 
 @dataclass(frozen=True)
 class Price:
+    """Per-million rates. An optional long-context tier: a request whose prompt exceeds `long_threshold` tokens is
+    priced whole (input and output) at the long rates, as the pricing note reads ("up to 100K ... beyond")."""
     input_per_m: Decimal
     output_per_m: Decimal
+    long_threshold: int | None = None
+    long_input_per_m: Decimal | None = None
+    long_output_per_m: Decimal | None = None
+
+    def is_long(self, prompt_tokens: int) -> bool:
+        return self.long_threshold is not None and prompt_tokens > self.long_threshold
+
+    def rates(self, prompt_tokens: int) -> tuple[Decimal, Decimal]:
+        """(input, output) per million for a request with this many prompt tokens."""
+        if self.is_long(prompt_tokens):
+            return self.long_input_per_m, self.long_output_per_m
+        return self.input_per_m, self.output_per_m
 
     def cost(self, prompt_tokens: int, completion_tokens: int) -> Decimal:
-        return (Decimal(prompt_tokens) * self.input_per_m + Decimal(completion_tokens) * self.output_per_m) / Decimal(1_000_000)
+        rate_in, rate_out = self.rates(prompt_tokens)
+        return (Decimal(prompt_tokens) * rate_in + Decimal(completion_tokens) * rate_out) / Decimal(1_000_000)
 
 
-# Source: Anthropic pricing page, 03.11.2026. The product catalog gives no Anthropic prices (MANUAL_TARIFF_ONLY, R-53),
-# so this table is the stand's only price source; it also becomes the manual product tariff (transport.py).
+# Source: Anthropic pricing page, 03.11.2026 (claude-api pricing reference: Haiku 5.5 "Prices above are for prompts up
+# to 100K tokens ($0.50 / $2.50 beyond)"; Sonnet and Opus 5.5 are flat). The product catalog gives no Anthropic prices
+# (MANUAL_TARIFF_ONLY, R-53), so this table is the stand's only price source; it also becomes the manual product tariff
+# (transport.py, per call: the long rate when the estimated prompt exceeds the threshold).
 PRICES_SOURCE = 'Anthropic pricing page, 03.11.2026 (continuity stand table)'
+HAIKU_LONG_THRESHOLD = 100_000
 PRICES: dict[str, Price] = {
     'claude-sonnet-5-5': Price(Decimal('2'), Decimal('10')),
-    'claude-haiku-5-5': Price(Decimal('0.10'), Decimal('0.50')),
+    'claude-haiku-5-5': Price(Decimal('0.10'), Decimal('0.50'), HAIKU_LONG_THRESHOLD, Decimal('0.50'), Decimal('2.50')),
     'claude-opus-5-5': Price(Decimal('4'), Decimal('20')),
 }
 

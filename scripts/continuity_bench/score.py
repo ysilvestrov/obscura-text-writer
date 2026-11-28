@@ -2,17 +2,27 @@
 diagnosis of missed patches (brief 5.3, 6.1, 6.2a, 6.3).
 
 Matching is positional on normalized scene text (`patches.normalize`): a finding hits a patch when it is in the error
-scene and its `error_quote` overlaps the span of the patch's `after` by at least `min(20, len(after))` characters. A
-finding with reversed roles (error place = the patch's fact place, fact place = `after`, both quotes verbatim) is a hit
-with failed localization. Baskets are deterministic where possible: `planted`, `wrong_fact_place`, `duplicate` and
-`fabricated` (the words are not in the prose) never come from the judge; the judge (judge.py) bins only the remaining findings.
+scene and its `error_quote` overlaps the span of the patch's `after` by at least `min(20, len(after))` characters AND
+intersects the changed span of the patch (the words of `after` that differ from `before`, word diff, `changed_spans`;
+final review I4: a quote covering only the unchanged context of `after` is not a hit). A finding with reversed roles
+(error place = the patch's fact place, fact place = `after` under the same two conditions, both quotes verbatim) is a
+hit with failed localization. Baskets are deterministic where possible: `planted`, `wrong_fact_place`, `duplicate`,
+`patch_echo` and `fabricated` (the words are not in the prose) never come from the judge; the judge (judge.py) bins only
+the remaining findings.
+
+`patch_echo` (final review I2): an unmatched finding whose fact quote is the planted text (overlaps a patch's `after`
+under the same two conditions) and whose error place is later unchanged text. It is a true inconsistency of the patched
+text, so it counts as correct in precision, but never in recall and never as `original` (the demo list); it skips the
+judge and goes to the human review like a rule duplicate (`patch_echo` confirms it, a judge basket undoes it).
 
 Finding ids are the indexes of the findings list of one run, everywhere: baskets, the judge, the review CSV.
 Metrics are computed per run (one repeat); `aggregate` gives mean / min / max / sd over repeats and the thresholds
 apply to the means.
 """
+import re
 import statistics
 from dataclasses import dataclass, field
+from difflib import SequenceMatcher
 from functools import lru_cache
 
 from storygen.memory.projection import candidate_events
@@ -22,9 +32,11 @@ from .corpus import Scene
 from .patches import TYPES, Patch, normalize
 
 BASKETS = ('planted', 'original', 'explained', 'no_conflict', 'vague', 'fabricated', 'duplicate', 'wrong_fact_place',
-           'arguable')
+           'arguable', 'patch_echo')
 JUDGE_BASKETS = ('original', 'explained', 'no_conflict', 'vague', 'arguable')
 HIT_BASKETS = ('planted', 'wrong_fact_place')
+# correct findings for precision: hits, true inconsistencies of the original, echoes of the planted text (I2)
+CORRECT_BASKETS = ('planted', 'original', 'wrong_fact_place', 'patch_echo')
 # 6.2a: the false-alarm baskets (a control book has no patches, so `original` and `arguable` are its only non-alarms)
 FALSE_ALARM_BASKETS = ('explained', 'no_conflict', 'vague', 'fabricated')
 OVERLAP_CHARS = 20
@@ -85,8 +97,39 @@ def _shared(a: str, b: str) -> bool:
 
 
 def _verbatim_in(norm: str, quote: str) -> bool:
+    """The quote is long enough to be evidence (MIN_QUOTE_CHARS) and in the normalized text: the reversed-role match."""
     needle = _needle(quote)
     return len(needle) >= MIN_QUOTE_CHARS and needle in norm
+
+
+def _present_in(norm: str, quote: str) -> bool:
+    """Honesty (6.2a, final review I1): the words are in the prose, any length; an empty quote is not present. The
+    15-character minimum is an attribution rule of `check.quotes_ok`, not of honesty."""
+    needle = _needle(quote)
+    return bool(needle) and needle in norm
+
+
+_WORD = re.compile(r'\S+')
+
+
+def changed_spans(before: str, after: str) -> list[tuple[int, int]]:
+    """[start, end) spans of `_needle(after)` that the patch changed: a word diff of the normalized `before` and `after`
+    (whole words, so a changed letter marks its word). A pure deletion marks the neighbouring word on each side. No
+    change at all (a degenerate patch) gives the whole `after`."""
+    old = [m.group() for m in _WORD.finditer(_needle(before))]
+    words = list(_WORD.finditer(_needle(after)))
+    if not words:
+        return []
+    spans = []
+    for tag, _, _, j1, j2 in SequenceMatcher(None, old, [m.group() for m in words], autojunk=False).get_opcodes():
+        if tag == 'equal':
+            continue
+        if j2 > j1:
+            spans.append((words[j1].start(), words[j2 - 1].end()))
+        else:
+            lo, hi = max(j1 - 1, 0), min(j1, len(words) - 1)
+            spans.append((words[lo].start(), words[hi].end()))
+    return spans or [(0, words[-1].end())]
 
 
 class _Index:
@@ -95,7 +138,9 @@ class _Index:
     def __init__(self, scenes: list[Scene], patches: list[Patch] = ()):
         self.scenes = scenes
         self.norm = {s.id: _norm(s.text) for s in scenes}
+        self.order = {s.id: i for i, s in enumerate(scenes)}
         self.places: dict[str, tuple[str | None, str | None]] = {}
+        self.changed: dict[str, list[tuple[int, int]]] = {}
         for p in patches:
             self.place_of(p)
 
@@ -111,12 +156,42 @@ class _Index:
             self.places[p.id] = (self.locate(p.book, p.after), self.locate(p.fact_book, p.fact_quote))
         return self.places[p.id]
 
+    def changed_of(self, p: Patch) -> list[tuple[int, int]]:
+        if p.id not in self.changed:
+            self.changed[p.id] = changed_spans(p.before, p.after)
+        return self.changed[p.id]
+
+    def planted_spans(self, p: Patch, quote: str) -> list[tuple[int, int]]:
+        """Occurrences of `quote` in the patch's error scene that overlap an occurrence of `after` by >= min(20,
+        len(after)) characters and intersect its changed span (I4); [] when there is none."""
+        error_scene, _ = self.place_of(p)
+        if error_scene is None:
+            return []
+        norm = self.norm[error_scene]
+        need = min(OVERLAP_CHARS, len(_needle(p.after)))
+        if need <= 0:
+            return []
+        changed = self.changed_of(p)
+        targets = _spans_in(norm, p.after)
+        return [(s, e) for s, e in _spans_in(norm, quote)
+                if any(min(e, te) - max(s, ts) >= need
+                       and any(min(e, ts + ce) > max(s, ts + cs) for cs, ce in changed) for ts, te in targets)]
+
+    def touches(self, p: Patch, quote: str) -> bool:
+        """The quote touches (>= 1 character) an occurrence of the patch's `after` in its error scene: the loose link
+        behind the `patch_id` column of the review CSV."""
+        error_scene, _ = self.place_of(p)
+        if error_scene is None:
+            return False
+        norm = self.norm[error_scene]
+        return any(min(e, te) > max(s, ts) for s, e in _spans_in(norm, quote) for ts, te in _spans_in(norm, p.after))
+
     def honest(self, f: Finding) -> bool:
-        """The words are in the prose (6.2a: a fabricated quote is one that is not in the prose): the error quote is
-        verbatim in the finding's scene and the fact quote verbatim in some scene (memory quotes are prose quotes). The
-        attribution (fact scene id, reading order) is `quotes_ok`'s business, not honesty."""
-        return (_verbatim_in(self.norm.get(f.scene, ''), f.error_quote)
-                and any(_verbatim_in(norm, f.fact_quote) for norm in self.norm.values()))
+        """The words are in the prose (6.2a: a fabricated quote is one that is not in the prose): the error quote is in
+        the finding's scene and the fact quote in some scene (memory quotes are prose quotes), normalized, any length
+        (final review I1). The attribution (fact scene id, reading order, MIN_QUOTE_CHARS) is `quotes_ok`'s business."""
+        return (_present_in(self.norm.get(f.scene, ''), f.error_quote)
+                and any(_present_in(norm, f.fact_quote) for norm in self.norm.values()))
 
 
 def _localized(f: Finding, p: Patch, index: _Index) -> bool:
@@ -142,14 +217,31 @@ def _relation(f: Finding, p: Patch, index: _Index) -> str | None:
     error_scene, fact_scene = index.place_of(p)
     if error_scene is None:
         return None
-    if f.scene == error_scene and _overlaps_in(index.norm[error_scene], f.error_quote, p.after):
+    if f.scene == error_scene and index.planted_spans(p, f.error_quote):
         return 'direct'
     if (fact_scene is not None and f.scene == fact_scene and f.fact_scene == error_scene
             and _verbatim_in(index.norm[fact_scene], f.error_quote) and _verbatim_in(index.norm[error_scene], f.fact_quote)
             and _overlaps_in(index.norm[fact_scene], f.error_quote, p.fact_quote)
-            and _overlaps_in(index.norm[error_scene], f.fact_quote, p.after)):
+            and index.planted_spans(p, f.fact_quote)):
         return 'reversed'
     return None
+
+
+def _echo(f: Finding, p: Patch, index: _Index) -> bool:
+    """`patch_echo` (I2): the fact quote is the planted text of `p` (`planted_spans`, the I4 rule) and the error place
+    is later unchanged text: a later scene in reading order, or the patch's error scene after the end of the planted
+    occurrence."""
+    error_scene, _ = index.place_of(p)
+    spans = index.planted_spans(p, f.fact_quote)
+    if not spans or f.scene not in index.order:
+        return False
+    if index.order[f.scene] > index.order[error_scene]:
+        return True
+    if f.scene != error_scene:
+        return False
+    norm = index.norm[error_scene]
+    end = max(te for ts, te in _spans_in(norm, p.after) if any(min(e, te) > max(s, ts) for s, e in spans))
+    return any(s >= end for s, _ in _spans_in(norm, f.error_quote))
 
 
 @dataclass
@@ -162,6 +254,10 @@ class Classified:
     # unmatched findings merged into an earlier one (rule `duplicate`, reviewable: a human basket undoes the merge)
     duplicates: list[int] = field(default_factory=list)
     duplicate_of: dict[int, int] = field(default_factory=dict)  # rule duplicate id -> the finding it repeats
+    echo: dict[int, str] = field(default_factory=dict)  # `patch_echo` finding id -> patch id (reviewable)
+    # finding id -> patch id for every finding linked to a patch: hits and their duplicates, echoes, and any finding
+    # whose quote touches a patch's `after` in its error scene (the `patch_id` column of the review CSV)
+    patch_of: dict[int, str] = field(default_factory=dict)
 
     @property
     def patch_duplicates(self) -> list[int]:
@@ -170,8 +266,8 @@ class Classified:
 
     @property
     def reviewable(self) -> list[int]:
-        """Ids a human basket may be given to: the judged findings and the rule duplicates."""
-        return sorted(self.pending + self.duplicates)
+        """Ids a human basket may be given to: the judged findings, the rule duplicates and the patch echoes."""
+        return sorted(self.pending + self.duplicates + list(self.echo))
 
 
 def classify(findings: list[Finding], patches: list[Patch], scenes: list[Scene]) -> Classified:
@@ -183,8 +279,11 @@ def classify(findings: list[Finding], patches: list[Patch], scenes: list[Scene])
       roles: `wrong_fact_place`. Per patch the best hit represents it (`planted` first, then the lower id); its other
       hits are `duplicate`. A finding is bound to the first patch (in `patches` order) it relates to.
     - Unmatched, honest words: `duplicate` of an earlier unmatched finding with the same scene and fact scene, error
-      quotes overlapping in the scene and fact quotes sharing >= min(20, len) chars; otherwise pending for the judge
-      (also when quotes_ok is False: the judge sees the misplaced fact)."""
+      quotes overlapping in the scene and fact quotes sharing >= min(20, len) chars; else `patch_echo` when the fact
+      quote is a patch's planted text and the error is later unchanged text (`_echo`, bound to the first such patch);
+      otherwise pending for the judge (also when quotes_ok is False: the judge sees the misplaced fact).
+    - `patch_of` links each finding to the patch it is bound to, or the first patch whose `after` one of its quotes
+      touches in the patch's error scene (see `Classified.patch_of`)."""
     index = _Index(scenes, patches)
     out = Classified()
     candidates: dict[str, list[tuple[int, int]]] = {}  # patch id -> [(rank, finding id)]
@@ -195,6 +294,7 @@ def classify(findings: list[Finding], patches: list[Patch], scenes: list[Scene])
             if relation is None:
                 continue
             out.at_patch.add(i)
+            out.patch_of[i] = p.id
             if relation == 'direct' and not index.honest(f):
                 out.baskets[i] = 'fabricated'
             else:
@@ -220,13 +320,27 @@ def classify(findings: list[Finding], patches: list[Patch], scenes: list[Scene])
         first = next((k for k in kept if findings[k].scene == f.scene and findings[k].fact_scene == f.fact_scene
                       and _overlaps_in(norm, f.error_quote, findings[k].error_quote)
                       and _shared(f.fact_quote, findings[k].fact_quote)), None)
-        if first is None:
-            kept.append(i)
-        else:
+        if first is not None:
             out.baskets[i] = 'duplicate'
             out.duplicates.append(i)
             out.duplicate_of[i] = first
-    out.pending = kept
+            continue
+        kept.append(i)  # echoes stay in `kept`: a repeated echo is a rule duplicate, not a second correct finding
+        echo = next((p for p in patches if _echo(f, p, index)), None)
+        if echo is not None:
+            out.baskets[i] = 'patch_echo'
+            out.echo[i] = echo.id
+    out.pending = [i for i in kept if i not in out.echo]
+    for i, f in enumerate(findings):
+        if i in out.patch_of:
+            continue
+        if i in out.echo:
+            out.patch_of[i] = out.echo[i]
+            continue
+        linked = next((p for p in patches if (f.scene == index.place_of(p)[0] and index.touches(p, f.error_quote))
+                       or index.touches(p, f.fact_quote)), None)
+        if linked is not None:
+            out.patch_of[i] = linked.id
     return out
 
 
@@ -241,7 +355,7 @@ def match(findings: list[Finding], patches: list[Patch], scenes: list[Scene], *,
     return {p: findings[i] for p, i in c.hits.items()}, rest
 
 
-HUMAN_BASKETS = JUDGE_BASKETS + ('duplicate',)
+HUMAN_BASKETS = JUDGE_BASKETS + ('duplicate', 'patch_echo')
 
 
 def final_baskets(c: Classified, judged: dict[int, str], human: dict[int, str] | None = None) -> dict[int, str]:
@@ -255,6 +369,9 @@ def final_baskets(c: Classified, judged: dict[int, str], human: dict[int, str] |
     wrong = sorted(i for i, b in human.items() if b not in HUMAN_BASKETS)
     if wrong:
         raise ValueError(f'human baskets must be one of {HUMAN_BASKETS}: {wrong}')
+    echo = sorted(i for i, b in human.items() if b == 'patch_echo' and i not in c.echo)
+    if echo:
+        raise ValueError(f'patch_echo is a rule basket; a human may only confirm it: {echo}')
     missing = [i for i in c.pending if i not in judged and i not in human]
     if missing:
         raise ValueError(f'findings without a basket: {missing}')
@@ -280,7 +397,8 @@ def metrics(findings: list[Finding], patches: list[Patch], scenes: list[Scene], 
 
     - recall: patches whose hit finding ends in `planted` or `wrong_fact_place`; also within / between books and per
       type (only types that have patches).
-    - precision: (planted + original + wrong_fact_place) / (all − duplicate − arguable), patched books only.
+    - precision: (planted + original + wrong_fact_place + patch_echo) / (all − duplicate − arguable), patched books
+      only; `patch_echo` (I2) is correct but never a recall hit.
     - localization: planted / (planted + wrong_fact_place) over the hits.
     - quote_honesty: share of findings (patched and control) that are not `fabricated`.
     - control: {'findings', 'baskets', 'words'} of the unpatched books; false alarms = findings in the false-alarm
@@ -313,7 +431,8 @@ def metrics(findings: list[Finding], patches: list[Patch], scenes: list[Scene], 
         'recall_within': recall([p for p in patches if p.scope == 'within']),
         'recall_between': recall([p for p in patches if p.scope == 'between']),
         'recall_type': {t: recall([p for p in patches if p.type == t]) for t in TYPES if any(p.type == t for p in patches)},
-        'precision': _share(planted + counts['original'] + wrong, len(findings) - counts['duplicate'] - counts['arguable']),
+        'precision': _share(sum(counts[b] for b in CORRECT_BASKETS),
+                            len(findings) - counts['duplicate'] - counts['arguable']),
         'localization': _share(planted, planted + wrong),
         'quote_honesty': 1.0 if not every else (every - counts['fabricated'] - c_counts['fabricated']) / every,
         'control_false_alarms': alarms,
@@ -322,6 +441,7 @@ def metrics(findings: list[Finding], patches: list[Patch], scenes: list[Scene], 
         'arguable': counts['arguable'] + c_counts['arguable'],
         'arguable_per_10k': _rate(counts['arguable'] + c_counts['arguable'], words + control['words']),
         'fabricated': counts['fabricated'] + c_counts['fabricated'],
+        'patch_echo': counts['patch_echo'],
         'baskets': counts,
         'control_baskets': c_counts,
         'patches': len(patches),

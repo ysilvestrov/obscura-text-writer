@@ -9,7 +9,7 @@ For each error give:
 - type: knowledge, state, traits, chronology, place_object or world_rule.
 - explanation: one or two sentences on what contradicts what.
 
-Copy both quotes character for character, one sentence or less each.
+Copy both quotes character for character: no paraphrase, no ellipses, no added words. Keep each quote short, one sentence or less, but at least 15 characters (three or more words) so it can be found. The fact_quote must come before the error_quote in the story: from an earlier scene, or earlier in the same scene, and never the same words as the error_quote.
 
 Do not report what the text itself explains: a character lying or being mistaken, time passing, a dream, a story told inside the story, or a mystery the reader is not meant to understand yet. Do not report style or plot quality. An empty list is fine if the manuscript has no continuity errors.
 

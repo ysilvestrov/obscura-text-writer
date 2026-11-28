@@ -117,3 +117,17 @@ def test_empty_summary_retried_once_then_error():
     with pytest.raises(RuntimeError):
         run(t, context_tokens=8000, scenes=BIG)
     assert [c['stage'] for c in t.calls].count('k0_summary') == 2
+
+
+def test_k0_prompt_states_the_same_quote_rules_as_the_check_prompt():
+    """Final review I1(a): K0 is told the quote rules K1-K4 are told (length, fact earlier, not the error's words),
+    so the 15-character attribution rule of quotes_ok does not handicap K0 alone."""
+    from continuity_bench import check, k0
+    from continuity_bench import run
+    k0_prompt, check_prompt = k0.PROMPT_PATH.read_text(encoding='utf-8'), check.check_prompt()
+    for rule in ('no paraphrase, no ellipses, no added words',
+                 'at least 15 characters (three or more words)',
+                 'The fact_quote must come before the error_quote in the story',
+                 'never the same words as the error_quote'):
+        assert rule in k0_prompt and rule in check_prompt
+    assert run.k0_prompt_id().startswith('k0_en_v1@')

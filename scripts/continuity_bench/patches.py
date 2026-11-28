@@ -140,8 +140,13 @@ def _unique_span(text: str, needle: str, what: str, patch_id: str) -> tuple[int,
 
 def validate_patches(scenes_after: list[Scene], books_order: dict[str, int], patches: list[Patch],
                      originals: dict[str, str]) -> None:
-    """`originals` are the pre-patch book texts; the overlap guard compares spans on their normalized form."""
+    """`originals` are the pre-patch book texts; the overlap guard compares spans on their normalized form. The scope
+    must match the books: 'between' if and only if the fact is in another book than the error (`recall_between` is a
+    gate threshold, so a mislabelled patch would move it)."""
     for patch in patches:
+        if (patch.scope == 'between') != (patch.fact_book != patch.book):
+            raise ValueError(f'patch {patch.id}: scope {patch.scope!r} does not match fact_book {patch.fact_book} and '
+                             f'book {patch.book}')
         fact = normalize(patch.fact_quote)
         facts = _occurrences(scenes_after, patch.fact_book, fact) if fact else []
         if len(facts) != 1:
