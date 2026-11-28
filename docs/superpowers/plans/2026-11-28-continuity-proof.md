@@ -27,7 +27,7 @@
 ## Рішення плану (виконавець плану, на перевірку власнику)
 
 - **Провайдер — прямий Anthropic через продукт (рішення власника 28.11.2026).** Стенд і прогін A йдуть тим самим продуктовим провайдером `anthropic`, який додає R-53. Якщо специфікація R-53 дасть кешування промптів чи Batch API, задача 3 їх використовує; кошторис нижче рахує без них, з дисковим кешем відповідей.
-- **Модель — Sonnet 5.5** ($2 / $10 за 1 млн токенів; `--plan` бере тариф із каталогу моделей продукту, MODEL-METADATA). Opus 5.5 удвічі дорожчий ($4 / $20) і з'їв би ліміт на воротах. Якщо власник хоче Opus для воріт, потрібно ~ +$15.
+- **Модель — Sonnet 5.5** ($2 / $10 за 1 млн токенів; каталог Anthropic цін не дає (`MANUAL_TARIFF_ONLY`), тому `--plan` бере тариф із таблиці стенду `PRICES` з джерелом — сторінка цін Anthropic станом на 03.11.2026; Haiku 5.5 — $0,10 / $0,50 для перевірки ключа й наскрізних проб). Opus 5.5 удвічі дорожчий ($4 / $20) і з'їв би ліміт на воротах. Якщо власник хоче Opus для воріт, потрібно ~ +$15.
 - **K4 без повної ручної розмітки.** K4 = пам'ять K1 плюс «факти-місця» з латок, додані як записи пам'яті з дослівною цитатою. Цього досить, щоб відокремити помилки Ревізора від помилок побудови, і не треба розмічати всі факти книжки.
 - **K3: план сцени з прози — промпт стенду.** Продуктової ролі «план з прози» немає. Промпт пише коротко: хто, де, коли (момент історії), що змінилося.
 
@@ -109,6 +109,7 @@ def test_split_scenes_ids_and_no_licence():
   - `normalize(text: str) -> str` — лапки “”„«» → `"`, ‘’ → `'`, — – → `-`, послідовності пробілів → один пробіл
   - `load_patches(path: Path) -> list[Patch]` (JSONL), перевіряє `type ∈ TYPES`, `scope ∈ {within, between}`
   - `apply_patches(texts: dict[str, str], patches: list[Patch]) -> dict[str, str]` — `ValueError`, якщо нормалізований `before` трапляється в книжці не рівно один раз або `fact_quote` не знайдено в `fact_book`
+  - `validate_patches(scenes_after: list[Scene], books_order: dict[str, int], patches: list[Patch]) -> None` — `ValueError`, якщо: `fact_quote` не рівно один раз у `fact_book`; `fact_quote` перетинається з `before` іншої латки; `after` не рівно один раз у книжці після застосування; місце-факт не раніше за місце-помилку в порядку читання (книжка за `order`, потім індекс сцени; та сама сцена допустима лише для `within`, якщо `fact_quote` стоїть раніше в тексті). Перевірка працює сцена за сценою проти пам'яті, накопиченої раніше, тож пізніший факт вона не може знайти
   - `locate(scenes: list[Scene], book: str, fragment: str) -> str` — id сцени, що містить нормалізований фрагмент
 
 - [ ] **Step 1: Write the failing tests**
@@ -143,17 +144,23 @@ def test_locate_after_resplit():
   - `class BudgetExceeded(RuntimeError)`
   - `class Ledger: __init__(self, path: Path, cap: Decimal = CAP_USD)`; `spent() -> Decimal`; `ensure(estimate: Decimal) -> None` (кидає `BudgetExceeded`, якщо `spent + estimate > cap`); `record(label: str, model: str, prompt_tokens: int, completion_tokens: int, usd: Decimal) -> None`
   - `@dataclass(frozen=True) class Price: input_per_m: Decimal; output_per_m: Decimal`
-  - `prices(models: list[str]) -> dict[str, Price]` — з каталогу моделей продукту для провайдера `anthropic` (MODEL-METADATA, R-53)
-  - `class Transport: __init__(self, model: str, ledger: Ledger, cache_dir: Path, client=None, price: Price | None = None)`; `calls: int` (лічильник реальних викликів); `call(stage: str, system: str, user: str, schema: dict | None, label: str) -> str`
-    - ключ кешу — SHA-256 від `json.dumps({model, stage, system, user, schema}, sort_keys=True)`; влучання в кеш нічого не записує в облік
-    - промах: `generation_request(stage, settings, system, user, fragments=())` і продуктовий виклик провайдера `anthropic` для `ProviderSettings(provider='anthropic', model=model)` (точна функція — зі специфікації R-53); використання — `normalize_usage`
+  - `PRICES: dict[str, Price]` — таблиця стенду з джерелом (сторінка цін Anthropic, 03.11.2026): `claude-sonnet-5-5` $2/$10, `claude-haiku-5-5` $0,10/$0,50, `claude-opus-5-5` $4/$20. Каталог Anthropic цін не повертає (`MANUAL_TARIFF_ONLY`, R-53), тому функції «ціни з каталогу продукту» немає.
+  - `prices(models: list[str]) -> dict[str, Price]` — з `PRICES`; невідома модель — `KeyError`
+  - `class Transport: __init__(self, model: str, ledger: Ledger, cache_dir: Path, client=None, price: Price | None = None, *, effort: str | None = None, max_output_tokens: int = 16000, billing_dir: Path | None = None)`; `calls: int` (лічильник реальних викликів); `call(stage: str, system: str, user: str, schema: dict | None, label: str, *, fragments: dict | None = None, salt: str = '') -> str`
+    - налаштування ролі: `RoleSettings(provider=ProviderSettings(provider='anthropic', model=model, response_mode='json_schema', anthropic_effort=effort), context_tokens=1_000_000, max_output_tokens=max_output_tokens, max_input_chars=4_000_000)`; `max_output_tokens` має запас на thinking (Sonnet/Haiku 5.5 думають адаптивно, thinking оплачується як вихід)
+    - тіло: `generation_request(stage, settings, system, user, fragments or {})` — для етапу `memory` `fragments` несуть `memory_wire_version` і `memory_schema_bounds`; для власних етапів стенду (`continuity_check`, `scene_plan`, `judge`, `k0`), яких продукт не знає, `schema` записується в `body['response_format'] = {'type': 'json_schema', 'json_schema': {'name': stage, 'strict': True, 'schema': schema}}` після `generation_request`
+    - ключ кешу — SHA-256 від `json.dumps({'body': body, 'salt': salt}, sort_keys=True)` (остаточне тіло запиту плюс сіль повтору); влучання в кеш нічого не записує в облік
+    - промах: `anthropic_complete(settings.provider, body, accounting, stage=stage, http_client=None)` з `providers/anthropic_gateway.py` → `(text, finish_reason, usage, error_event)`; usage уже нормалізовано (`prompt_tokens`, `completion_tokens`, `completion_tokens_details.reasoning_tokens`)
+    - бюджетний захист продукту: `accounting = CallAccounting(Repository(billing_dir or ROOT/'billing'), 'bench:continuity', run_id, uuid4().hex)`; на старті `Transport` ставить ліміт scope (`billing.service.set_limit`, $50) і зберігає ручний `Tariff` (kind `manual`, джерело — `PRICES`, `expires_at` — через добу, `billing.service.save_tariff`) для моделі; тариф перезаписується на кожному старті. Облік стенду (`Ledger`) лишається записом ліміту $50 етапу
+    - помилка з непорожнім usage (`length`, `refusal` тощо) — оплачена: записується в облік, не кешується, `call` кидає `TransportError` з категорією; `budget`/`configuration` без usage — `TransportError` без запису
+    - `client` у тестах — фейк з інтерфейсом `complete(settings, body, accounting, stage) -> (text, finish, usage, error)`; без нього викликається `anthropic_complete`
 
 - [ ] **Step 1: Write the failing tests** (фейковий клієнт повертає фіксований `usage`).
 
 ```python
 def test_cache_hit_does_not_charge(tmp_path):
     led = Ledger(tmp_path / 'spend.json'); fake = FakeClient(text='{"findings": []}', prompt=1000, completion=100)
-    t = Transport('anthropic/claude-sonnet-5.5', led, tmp_path / 'cache', client=fake, price=Price(Decimal(2), Decimal(10)))
+    t = Transport('claude-sonnet-5-5', led, tmp_path / 'cache', client=fake, price=Price(Decimal(2), Decimal(10)))
     t.call('memory', 'S', 'U', None, 'x'); spent = led.spent(); t.call('memory', 'S', 'U', None, 'x')
     assert fake.calls == 1 and led.spent() == spent == Decimal('0.003')
 
@@ -163,7 +170,7 @@ def test_ensure_refuses_over_cap(tmp_path):
         led.ensure(Decimal('0.2'))
 ```
 
-- [ ] **Step 2:** FAIL. **Step 3:** реалізувати; `Transport` приймає необов'язковий `price` для тестів, інакше бере з `prices()`. Облік — JSON-файл, запис атомарний (тимчасовий файл + `replace`). **Step 4:** PASS. **Step 5:** commit `feat(continuity-bench): транспорт через провайдер anthropic, кеш відповідей, облік витрат`.
+- [ ] **Step 2:** FAIL. **Step 3:** реалізувати; `Transport` приймає необов'язковий `price` для тестів, інакше бере з `prices()`. Додати тести: оплачена помилка записується й не кешується; різна `salt` — різні ключі. Після коміту — дешевий живий тест ключа на Haiku цим самим шляхом (кілька токенів, без 401) до задач 4–9. Облік — JSON-файл, запис атомарний (тимчасовий файл + `replace`). **Step 4:** PASS. **Step 5:** commit `feat(continuity-bench): транспорт через провайдер anthropic, кеш відповідей, облік витрат`.
 
 ### Task 4: Вхід K1–K4 — пам'ять, картки, план, еталонні факти
 
@@ -204,6 +211,7 @@ def test_built_series_cached(fake_transport, two_book_scenes, tmp_path):
     assert fake_transport.calls == calls
 ```
 
+- [ ] **Step 1a:** тест паритету: дві сцени через продукт (`Repository` + `build_context(repo, scene_id, 'memory', settings)`) і через стенд; тіло запиту memory другої сцени (system, user, `response_format`) збігається. Це єдиний доказ «K1–K3 як продукт» (бріф 5.2). Перевірку `test_k1_inherits_memory_across_books` робити змістовною: у журналі першої сцени b2 є `claim_id` із запису сцени b1.
 - [ ] **Step 2:** FAIL. **Step 3:** реалізувати; у разі розбіжності з `build_context` перевага в продукту — віддзеркалювати його, не спрощувати (бріф 5.2: K1–K3 беруть пам'ять так само, як продукт). **Step 4:** PASS. **Step 5:** commit `feat(continuity-bench): вхід K1–K4 на продуктовій пам'яті й витягу карток`.
 
 ### Task 5: Відбір пам'яті для перевірки
@@ -219,7 +227,7 @@ def test_built_series_cached(fake_transport, two_book_scenes, tmp_path):
   - K4: уся пам'ять без бюджету
   - K2/K3 додають текст карток; K3 — план сцени й біблію
 
-- [ ] **Step 1:** тести: (а) K4 включає всі `claim_id`; (б) K1 з бюджетом 2 000 символів повертає ≤ 2 000 символів і не губить записи ядра сцени; (в) K3 містить рядок плану сцени.
+- [ ] **Step 1:** тести: (а) K4 включає всі `claim_id`; (б) K1 з бюджетом 2 000 символів повертає ≤ 2 000 символів і не губить записи ядра сцени (фікстура з ядром менше бюджету; окремий тест — `CoreOverflow` дає ядро без атмосфери й позначку); (в) K3 містить рядок плану сцени.
 - [ ] **Step 2:** FAIL. **Step 3:** реалізувати. **Step 4:** PASS. **Step 5:** commit `feat(continuity-bench): відбір пам'яті як у продукті`.
 
 ### Task 6: Нова перевірка узгодженості й чесність цитат
@@ -234,7 +242,7 @@ def test_built_series_cached(fake_transport, two_book_scenes, tmp_path):
   - `FINDING_SCHEMA` — strict JSON schema: `{"findings": [{"error_quote": str, "fact_scene": str, "fact_quote": str, "type": enum(TYPES), "explanation": str}]}`
   - `@dataclass(frozen=True) class Finding: scene: str; error_quote: str; fact_scene: str; fact_quote: str; type: str; explanation: str; quotes_ok: bool`
   - `run_check(scenes: list[Scene], built: BuiltSeries, config: str, transport: Transport, *, repeat: int) -> list[Finding]` — сцена за сценою; `repeat` входить у мітку й у ключ кешу, щоб повтори не бралися з кешу
-  - `quotes_ok(f, scene_text: dict[str, str]) -> bool` — нормалізований `error_quote` є в тексті `f.scene`, а `fact_quote` — у `f.fact_scene` (або в пам'яті з цією цитатою для K4)
+  - `quotes_ok(f, scene_text: dict[str, str], memory_quotes: frozenset[str] = frozenset()) -> bool` — нормалізований `error_quote` є в тексті `f.scene`, а `fact_quote` — у `f.fact_scene` (або серед `memory_quotes` — цитат записів пам'яті, переданих на вхід, для K4)
 
 Промпт перевірки: проза поточної сцени + пам'ять твору до неї (із `check_input`); знайти лише суперечності поточної сцени з пам'яттю; кожна знахідка — дві дослівні цитати; не повідомляти про те, що текст пояснює (брехня, минулий час, сон, таємниця, яку читач ще не знає); порожній список — нормальна відповідь.
 
@@ -282,8 +290,8 @@ def test_repeats_are_not_served_from_cache(fake_transport, scenes, built):
 - Consumes: `Finding`, `Patch`, `locate`, `normalize`, `BuiltSeries`.
 - Produces:
   - `BASKETS = ('planted', 'original', 'explained', 'no_conflict', 'vague', 'fabricated', 'duplicate', 'wrong_fact_place', 'arguable')`
-  - `match(findings, patches, scenes) -> tuple[dict[str, Finding], list[Finding]]` — влучання латки: та сама сцена й нормалізований `error_quote` перетинає `after` щонайменше 20 символами; друга знахідка на ту саму латку — `duplicate`; інші — «не збіглися»
-  - `localized(f: Finding, p: Patch, scenes) -> bool` — `fact_scene == locate(scenes, p.fact_book, p.fact_quote)` або цитати перетинаються ≥ 20 символів; інакше кошик `wrong_fact_place` (влучання, провал локалізації)
+  - `match(findings, patches, scenes) -> tuple[dict[str, Finding], list[Finding]]` — влучання латки: та сама сцена й нормалізований `error_quote` перетинає `after` щонайменше `min(20, len(after))` символами; знахідка з оберненими ролями (місце-помилка — сцена й фрагмент `fact_quote`, місце-факт — `after`) — теж влучання цієї латки з провалом локалізації (`wrong_fact_place`), а не хибна тривога; друга знахідка на ту саму латку — `duplicate`; інші — «не збіглися»
+  - `localized(f: Finding, p: Patch, scenes) -> bool` — `fact_scene == locate(scenes, p.fact_book, p.fact_quote)` або цитати перетинаються ≥ `min(20, len(fact_quote))` символів; інакше кошик `wrong_fact_place` (влучання, провал локалізації)
   - `judge(unmatched: list[Finding], scene_text, transport) -> dict[int, str]` — кошик для кожної незбіглої знахідки за рубрикою бріфу 6.2a; `fabricated` ставить детермінована перевірка, а не суддя
   - `export_review(path, items)` / `import_review(path) -> dict[int, str]` — CSV для людини: усі `arguable` і `original` + 20% решти (seed 288); `disagreement(judge, human) -> float`; якщо > 0,10 — звіт вимагає ручної перевірки решти
   - `metrics(...) -> dict` — повнота загалом / між книжками / за типами; точність `(planted + original + wrong_fact_place) / (усі − duplicate − arguable)`; хибні й дискусійні на 10 тис. слів; локалізація; чесність цитат; вартість і час з обліку
@@ -301,12 +309,12 @@ def test_repeats_are_not_served_from_cache(fake_transport, scenes, built):
 **Interfaces:**
 - Consumes: усе вище.
 - Produces: команди
-  - `python scripts/continuity_bench/run.py --plan --set dev|heldout --configs K0,K1,... [--subset first-40k] [--repeats N]` — оцінка токенів і доларів за цінами `prices()`, залишок ліміту; модель не викликається
+  - `python scripts/continuity_bench/run.py --plan --set dev|heldout --configs K0,K1,... [--subset first-40k] [--repeats N]` — оцінка токенів і доларів за цінами `prices()`, залишок ліміту; модель не викликається. Оцінка включає побудову пам'яті й для латок, і для контролю (книжки без латок), перевірку контролю, повтори K0, суддю й thinking-токени (з виміряних прогонів у кеші, якщо є; інакше — припущення, позначене у виводі)
   - `--paid` (ті самі аргументи) — `Ledger.ensure(оцінка)` перед стартом, далі побудова, перевірка, K0, суддя; результати в `ROOT/'runs'/<мітка>/results.json`
   - `--report <мітка>` — таблиця метрик і порогів (позначка пройдено/ні), діагностика пропусків, без текстів книжок
-  - `--set heldout --gate` — відмова, якщо є `ROOT/'heldout'/'GATE_USED'`; перед стартом створює маркер; `--repeats 3` обов'язково
+  - `--set heldout --gate` — перед стартом створює маркер `ROOT/'heldout'/'GATE_USED'` з міткою прогону й хешем конфігурації (конфігурації, версії промптів, модель, латки); наступний `--gate` відмовляє, крім продовження перерваного прогону з ідентичним хешем (відповіді беруться з кешу, витрата не повторюється); `--repeats 3` обов'язково. Повний шлях воріт (суддя, CSV, звіт) спершу прогнати на dev на тому самому коміті
 
-- [ ] **Step 1:** тести: `--plan` не викликає транспорт; `--gate` удруге відмовляє з повідомленням про використаний набір; `--paid` з оцінкою понад залишок відмовляє до першого виклику; `--report` не містить жодного рядка зі сцени.
+- [ ] **Step 1:** тести: `--plan` не викликає транспорт; `--gate` удруге з іншим хешем відмовляє з повідомленням про використаний набір, з тим самим — продовжує; `--paid` з оцінкою понад залишок відмовляє до першого виклику; `--report` не містить жодного рядка зі сцени.
 - [ ] **Step 2:** FAIL. **Step 3:** реалізувати. **Step 4:** PASS. **Step 5:** commit `feat(continuity-bench): CLI з кошторисом і воротами`.
 
 ### Task 10: Дані — серії, касти, латки dev і відкладені латки
@@ -319,7 +327,7 @@ def test_repeats_are_not_served_from_cache(fake_transport, scenes, built):
 - [ ] **Step 1:** обрати серію dev і серію відкладеного набору за умовами бріфу 4.2 (суспільне надбання в США та ЄС, ≥ 2 книжки зі спільними персонажами, 150–400 тис. слів); вписати книжки з URL Project Gutenberg і SHA-256 у маніфест; `fetch` і `split_scenes` проходять для кожної книжки.
 - [ ] **Step 2:** латки dev: 24–30, щонайменше 4 кожного типу (`world_rule` — лише якщо в серії є біблія), половина `between`; частина «природних» (переписане речення, а не заміна слова, бріф 9). `load_patches` + `apply_patches` проходять без помилок.
 - [ ] **Step 3:** каст dev (імена, аліаси, злиття) і коротка нейтральна біблія з першої книжки.
-- [ ] **Step 4:** **відкладений набір пише окремий субагент**, якому не показують промптів стенду й латок dev; він отримує лише бріф 4.3, формат `Patch` і серію. Файли — тільки в `C:\tmp\continuity-bench\heldout\`. У репозиторій вони потрапляють разом зі звітом воріт.
+- [ ] **Step 4:** **відкладений набір пише окремий субагент**, якому не показують промптів стенду й латок dev; він отримує лише бріф 4.3, формат `Patch`, правила `validate_patches` і серію. Він сам проганяє `load_patches` + `apply_patches` + `validate_patches` і повертає лише «пройдено/ні» й лічильники за типами та `scope`; виконавець плану цей файл не відкриває до воріт. Файли — тільки в `C:\tmp\continuity-bench\heldout\`. У репозиторій вони потрапляють разом зі звітом воріт.
 - [ ] **Step 5:** commit `data(continuity-bench): корпус dev, касти, латки` (без відкладених файлів).
 
 ### Task 11: Ітерації на dev

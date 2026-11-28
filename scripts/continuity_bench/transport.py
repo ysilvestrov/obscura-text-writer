@@ -1,0 +1,191 @@
+"""Model calls of the continuity stand: the product `anthropic` provider (R-53), a response cache, two spend guards.
+
+Guards: the product's own budget (CallAccounting over an isolated billing repo with a $50 scope limit and a manual
+tariff from the stand's PRICES table) and the stand's Ledger (the $50 cap of the stage, checked before each call).
+"""
+import argparse
+import hashlib
+import json
+import os
+from dataclasses import dataclass
+from datetime import timedelta
+from decimal import Decimal
+from pathlib import Path
+from uuid import uuid4
+
+from storygen.billing.models import Tariff, money, utcnow
+from storygen.billing.service import save_tariff, set_limit, summary
+from storygen.providers.accounting import CallAccounting
+from storygen.providers.models import ProviderSettings, RoleSettings
+from storygen.providers.requests import generation_request
+from storygen.providers.secrets import resolve_key
+from storygen.storage.repository import Repository
+
+from .corpus import ROOT
+from .ledger import CAP_USD, PRICES_SOURCE, Ledger, Price, prices
+
+SCOPE = 'cli:continuity-bench'  # billing_store accepts only story:/cli: scopes
+ENV_FILE = Path(r'C:\Projects\text-generator\.env')
+CHARS_PER_TOKEN = 3  # conservative input estimate for the stand's pre-call budget check
+
+
+class TransportError(RuntimeError):
+    def __init__(self, category: str, message: str = ''):
+        super().__init__(f'{category}: {message}' if message else category)
+        self.category = category
+
+
+def load_env_key(name: str = 'ANTHROPIC_API_KEY', path: Path = ENV_FILE) -> bool:
+    """Put one variable from a .env file into the environment if it is not set yet. Never prints the value."""
+    if (os.environ.get(name) or '').strip():
+        return True
+    path = Path(path)
+    if not path.exists():
+        return False
+    for line in path.read_text(encoding='utf-8-sig').splitlines():
+        line = line.strip()
+        if line.startswith('export '):
+            line = line[7:].lstrip()
+        key, sep, value = line.partition('=')
+        if not sep or key.strip() != name:
+            continue
+        value = value.strip()
+        if len(value) >= 2 and value[0] == value[-1] and value[0] in '"\'':
+            value = value[1:-1]
+        if value:
+            os.environ[name] = value
+            return True
+    return False
+
+
+class _ProductClient:
+    def complete(self, settings, body, accounting, stage):
+        from storygen.providers.anthropic_gateway import anthropic_complete
+        return anthropic_complete(settings, body, accounting, stage=stage, http_client=None)
+
+
+@dataclass(frozen=True)
+class CallResult:
+    label: str
+    model: str
+    finish: str | None
+    prompt_tokens: int
+    completion_tokens: int
+    reasoning_tokens: int
+    usd: Decimal
+    cached: bool
+
+
+def _tokens(usage: dict) -> tuple[int, int, int]:
+    usage = usage or {}
+    details = usage.get('completion_tokens_details') or {}
+    return (int(usage.get('prompt_tokens') or 0), int(usage.get('completion_tokens') or 0),
+            int(details.get('reasoning_tokens') or 0))
+
+
+class Transport:
+    def __init__(self, model: str, ledger: Ledger, cache_dir: Path, client=None, price: Price | None = None, *,
+                 effort: str | None = None, max_output_tokens: int = 16000, billing_dir: Path | None = None):
+        self.model = model
+        self.ledger = ledger
+        self.cache_dir = Path(cache_dir)
+        self.price = price or prices([model])[model]
+        self.effort = effort
+        self.calls = 0
+        self.last: CallResult | None = None
+        self.run_id = uuid4().hex
+        self.settings = RoleSettings(
+            provider=ProviderSettings(provider='anthropic', model=model, response_mode='json_schema', anthropic_effort=effort),
+            context_tokens=1_000_000, max_output_tokens=max_output_tokens, max_input_chars=4_000_000)
+        if client is None:
+            if not resolve_key(self.settings.provider.key_env):
+                load_env_key(self.settings.provider.key_env)
+            client = _ProductClient()
+        self.client = client
+        self.repo = Repository(Path(billing_dir) if billing_dir else ROOT / 'billing')
+        self._prepare_billing()
+
+    def _prepare_billing(self) -> None:
+        policy = summary(self.repo, SCOPE)['policy']
+        if policy is None or policy['limit_nanos'] != money(CAP_USD):
+            set_limit(self.repo, SCOPE, str(CAP_USD), policy['revision'] if policy else 0)
+        save_tariff(self.repo, Tariff(
+            provider='anthropic', model=self.model, base_url=self.settings.provider.base_url,
+            input_per_million=self.price.input_per_m, output_per_million=self.price.output_per_m,
+            source=PRICES_SOURCE, kind='manual', expires_at=(utcnow() + timedelta(days=1)).isoformat()))
+
+    def _body(self, stage, system, user, schema, fragments):
+        body = generation_request(stage, self.settings, system, user, fragments or {})
+        if schema is not None:
+            body['response_format'] = {'type': 'json_schema', 'json_schema': {'name': stage, 'strict': True, 'schema': schema}}
+        return body
+
+    def _key(self, body, salt) -> str:
+        identity = {'body': body, 'salt': salt}
+        if self.effort is not None:
+            # Effort travels in settings, not in the body (messages_arguments): without it two efforts would share answers.
+            identity['effort'] = self.effort
+        return hashlib.sha256(json.dumps(identity, sort_keys=True).encode('utf-8')).hexdigest()
+
+    def _estimate(self, body) -> Decimal:
+        prompt = len(json.dumps(body, ensure_ascii=False)) // CHARS_PER_TOKEN
+        return self.price.cost(prompt, body.get('max_tokens') or self.settings.max_output_tokens)
+
+    def call(self, stage: str, system: str, user: str, schema: dict | None, label: str, *,
+             fragments: dict | None = None, salt: str = '') -> str:
+        body = self._body(stage, system, user, schema, fragments)
+        path = self.cache_dir / f'{self._key(body, salt)}.json'
+        if path.exists():
+            text = json.loads(path.read_text(encoding='utf-8'))['text']
+            self.last = CallResult(label, self.model, 'stop', 0, 0, 0, Decimal('0'), True)
+            return text
+        self.ledger.ensure(self._estimate(body))
+        accounting = CallAccounting(self.repo, SCOPE, self.run_id, uuid4().hex)
+        self.calls += 1
+        text, finish, usage, error = self.client.complete(self.settings.provider, body, accounting, stage)
+        if error is not None:
+            usage = usage or getattr(error, 'usage', None) or {}
+        prompt, completion, reasoning = _tokens(usage)
+        usd = self.price.cost(prompt, completion)
+        self.last = CallResult(label, self.model, finish, prompt, completion, reasoning, usd, False)
+        if prompt or completion:
+            self.ledger.record(label, self.model, prompt, completion, usd)
+        if error is not None:
+            failure = getattr(error, 'failure', None) or {}
+            category = failure.get('category') or getattr(error, 'finish_reason', None) or finish or 'technical'
+            raise TransportError(category, getattr(error, 'message', '') or '')
+        self.cache_dir.mkdir(parents=True, exist_ok=True)
+        tmp = path.with_name(path.name + '.tmp')
+        tmp.write_text(json.dumps({'label': label, 'model': self.model, 'stage': stage, 'text': text}, ensure_ascii=False), encoding='utf-8')
+        os.replace(tmp, path)
+        return text
+
+
+def probe(model: str, max_output_tokens: int = 2000) -> CallResult:
+    """One minimal live request through the same Transport path; recorded in ROOT/'spend.json'."""
+    transport = Transport(model, Ledger(ROOT / 'spend.json'), ROOT / 'cache', max_output_tokens=max_output_tokens)
+    try:
+        transport.call('probe', 'Answer with one word.', 'Say OK.', None, f'probe:{model}', salt=uuid4().hex)
+    finally:
+        last = transport.last
+        if last is not None:
+            print(f'model={last.model} finish={last.finish} prompt_tokens={last.prompt_tokens} '
+                  f'completion_tokens={last.completion_tokens} reasoning_tokens={last.reasoning_tokens} usd={last.usd}')
+    return last
+
+
+def main(argv=None) -> int:
+    parser = argparse.ArgumentParser(description='Continuity stand transport')
+    parser.add_argument('--probe', metavar='MODEL', required=True, help='send one minimal paid request to MODEL')
+    parser.add_argument('--max-output-tokens', type=int, default=2000)
+    args = parser.parse_args(argv)
+    try:
+        probe(args.probe, args.max_output_tokens)
+    except TransportError as exc:
+        print(f'error category={exc.category}')
+        return 1
+    return 0
+
+
+if __name__ == '__main__':
+    raise SystemExit(main())
