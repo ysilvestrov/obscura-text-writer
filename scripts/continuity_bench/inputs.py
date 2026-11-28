@@ -52,24 +52,26 @@ class BuiltSeries:
 PRODUCT_MODULES = (
     'application/manuscript_import.py', 'book/lineage.py', 'book/protagonists.py', 'characters/acquaintance.py',
     'characters/extract.py', 'characters/extract_accept.py', 'characters/extract_plan.py', 'characters/models.py',
-    'characters/names.py', 'evidence.py', 'generation/context.py', 'generation/context_labels.py',
+    'characters/names.py', 'domain.py', 'evidence.py', 'generation/context.py', 'generation/context_labels.py',
     'generation/evidence.py', 'generation/extract_context.py', 'generation/extract_run.py',
     'generation/memory_build.py', 'generation/prompts.py', 'generation/stages.py', 'language.py', 'locations.py',
     'memory/core.py', 'memory/entities.py', 'memory/journal.py', 'memory/projection.py', 'memory/selection.py',
     'memory/series_start.py', 'memory/story_time.py', 'memory/violations.py', 'memory/wire_v3.py', 'memory/wire_v4.py',
     'prompt_contracts.py', 'providers/models.py', 'providers/requests.py', 'scene_description.py',
     'storage/locations.py', 'storage/series.py', 'token_budget/service.py')
-STAND_MODULES = ('inputs.py', 'mirror.py', 'patches.py')
+STAND_MODULES = ('inputs.py', 'mirror.py', 'patches.py', 'transport.py')
 
 
 def code_hash() -> str:
-    """SHA-256 over the source of the mirrored product modules and of the stand modules that build the inputs."""
+    """SHA-256 over the source of the mirrored product modules and of the stand modules that build the inputs (text
+    with LF line ends, so a checkout's line-ending change keeps the caches)."""
     import storygen
     product = Path(storygen.__file__).parent
     digest = hashlib.sha256()
     for root, names in ((product, PRODUCT_MODULES), (Path(__file__).parent, STAND_MODULES)):
         for name in names:
-            digest.update(name.encode('utf-8') + b'\0' + (root / name).read_bytes() + b'\0')
+            source = (root / name).read_bytes().replace(b'\r\n', b'\n')
+            digest.update(name.encode('utf-8') + b'\0' + source + b'\0')
     return digest.hexdigest()
 
 
@@ -154,7 +156,7 @@ def _memory(transport, role, book, scene, past, sources, numbers, text, stats) -
                                fragments=request.fragments, salt=f'retry{attempt}' if attempt else '', settings=role)
         stats['memory_calls'] += 1
         last = getattr(transport, 'last', None)
-        if last is not None and not last.cached and last.finish == 'length':
+        if last is not None and last.finish == 'length':  # cached entries keep their finish too
             # A cut answer: the same body would be cut again, so no salted retry (a provider 'length' error already
             # raises TransportError from the transport itself).
             raise RuntimeError(f'memory of scene {scene.id}: the answer hit max_output_tokens ({role.max_output_tokens})')

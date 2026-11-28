@@ -140,9 +140,9 @@ class Transport:
         body = self._body(stage, system, user, schema, fragments, settings)
         path = self.cache_dir / f'{self._key(body, salt)}.json'
         if path.exists():
-            text = json.loads(path.read_text(encoding='utf-8'))['text']
-            self.last = CallResult(label, self.model, 'stop', 0, 0, 0, Decimal('0'), True)
-            return text
+            cached = json.loads(path.read_text(encoding='utf-8'))
+            self.last = CallResult(label, self.model, cached.get('finish', 'stop'), 0, 0, 0, Decimal('0'), True)
+            return cached['text']
         self.ledger.ensure(self._estimate(body))
         accounting = CallAccounting(self.repo, SCOPE, self.run_id, uuid4().hex)
         self.calls += 1
@@ -158,9 +158,14 @@ class Transport:
             failure = getattr(error, 'failure', None) or {}
             category = failure.get('category') or getattr(error, 'finish_reason', None) or finish or 'technical'
             raise TransportError(category, getattr(error, 'message', '') or '')
+        if finish != 'stop':
+            # Only a complete answer is cached: a cut one ('length') would come back on every rerun, never evicted.
+            raise TransportError('output_limit' if finish == 'length' else (finish or 'incomplete'),
+                                 f'finish {finish!r}; the answer is not cached')
         self.cache_dir.mkdir(parents=True, exist_ok=True)
         tmp = path.with_name(path.name + '.tmp')
-        tmp.write_text(json.dumps({'label': label, 'model': self.model, 'stage': stage, 'text': text}, ensure_ascii=False), encoding='utf-8')
+        tmp.write_text(json.dumps({'label': label, 'model': self.model, 'stage': stage, 'finish': finish, 'text': text},
+                                  ensure_ascii=False), encoding='utf-8')
         os.replace(tmp, path)
         return text
 

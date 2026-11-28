@@ -187,6 +187,46 @@ def test_cache_key_covers_product_code(fake_transport, two_book_scenes, monkeypa
     assert fake_transport.calls == 4
 
 
+def test_transport_never_caches_a_cut_answer(tmp_path):
+    from continuity_bench.transport import TransportError
+
+    class Client:
+        def __init__(self, finish):
+            self.finish, self.calls = finish, 0
+
+        def complete(self, settings, body, accounting, stage):
+            self.calls += 1
+            return '{"cut', self.finish, {'prompt_tokens': 10, 'completion_tokens': 5}, None
+    client = Client('length')
+    transport = stand_transport(tmp_path, client)
+    for _ in range(2):
+        with pytest.raises(TransportError) as raised:
+            transport.call('probe', 'sys', 'user', None, 'x')
+        assert raised.value.category == 'output_limit'
+    assert client.calls == 2 and not list((tmp_path / 'cache').glob('*.json'))
+
+
+def test_transport_cache_restores_finish(tmp_path):
+    client = CapturingClient(['{"ok": 1}'])
+    transport = stand_transport(tmp_path, client)
+    assert transport.call('probe', 'sys', 'user', None, 'x') == '{"ok": 1}'
+    (cached,) = (tmp_path / 'cache').glob('*.json')
+    assert json.loads(cached.read_text(encoding='utf-8'))['finish'] == 'stop'
+    data = json.loads(cached.read_text(encoding='utf-8'))
+    cached.write_text(json.dumps({**data, 'finish': 'length'}), encoding='utf-8')  # an entry from an older stand
+    assert transport.call('probe', 'sys', 'user', None, 'x') == '{"ok": 1}'
+    assert transport.last.cached and transport.last.finish == 'length'
+
+
+def test_code_hash_covers_domain_and_transport_and_ignores_line_ends(tmp_path, monkeypatch):
+    from continuity_bench import inputs
+    assert 'domain.py' in inputs.PRODUCT_MODULES and 'transport.py' in inputs.STAND_MODULES
+    before = inputs.code_hash()
+    real = inputs.Path.read_bytes
+    monkeypatch.setattr(inputs.Path, 'read_bytes', lambda self: real(self).replace(b'\r\n', b'\n').replace(b'\n', b'\r\n'))
+    assert inputs.code_hash() == before
+
+
 def test_built_series_cached(fake_transport, two_book_scenes, tmp_path):
     build(two_book_scenes, BOOKS, 'K1', fake_transport, cast=None, bible=None, patches=[])
     calls = fake_transport.calls
