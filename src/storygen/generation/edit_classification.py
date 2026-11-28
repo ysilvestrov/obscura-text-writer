@@ -1,4 +1,5 @@
 """Optional queued advice bound to an immutable editor proposal."""
+from ..providers.cloud import CLOUD_PROVIDERS
 from ..model_json import unwrap_model_json
 import hashlib
 import json
@@ -102,7 +103,7 @@ def readiness(repo,request):
     try:
         ctx=build_classification_context(repo,request)
         result['roles']={'classifier':ctx.settings.provider.model_dump(include={'provider','model'})}
-        if ctx.settings.provider.provider in {'venice','openrouter'} and repo.billing('summary',scope='story:'+request.story_id)['limit_nanos'] is None:
+        if ctx.settings.provider.provider in CLOUD_PROVIDERS and repo.billing('summary',scope='story:'+request.story_id)['limit_nanos'] is None:
             raise ValueError('Спершу задайте явний ліміт бюджету в налаштуваннях')
         result['ready']=True
     except (ValueError,KeyError) as exc:

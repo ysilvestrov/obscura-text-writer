@@ -1,4 +1,5 @@
 """One call envelope across streaming, evaluation and calibration."""
+from .cloud import CLOUD_PROVIDERS
 from dataclasses import dataclass
 from ..billing.models import BudgetError, money
 from ..billing.pricing import resolve
@@ -71,7 +72,7 @@ class CallAccounting:
             raise
 
     def _before(self, settings, body, client=None, cancelled=None):
-        if settings.provider in {'venice', 'openrouter'}:
+        if settings.provider in CLOUD_PROVIDERS:
             if self.repo.billing('summary', scope=self.scope)['limit_nanos'] is None:
                 raise BudgetError('Спершу задайте явний ліміт бюджету')
             resolve(self.repo, settings, client)
@@ -109,5 +110,5 @@ class CallAccounting:
 
 
 def require_accounting(settings, accounting):
-    if settings.provider in {'venice', 'openrouter'} and accounting is None:
+    if settings.provider in CLOUD_PROVIDERS and accounting is None:
         raise BudgetError('Cloud-виклик потребує явного бюджетного scope; completion не надіслано')

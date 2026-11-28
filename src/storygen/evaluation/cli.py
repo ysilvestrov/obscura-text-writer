@@ -1,3 +1,4 @@
+from ..providers.cloud import CLOUD_PROVIDERS
 import argparse
 import json
 import sys
@@ -70,7 +71,7 @@ def main(argv: list[str] | None = None) -> int:
         def bind_budget(gateway):
             nonlocal budget_lock
             if args.dry_run or not hasattr(gateway,'bind_accounting'):return
-            if config.provider in {'venice','openrouter'} and not args.budget_scope:
+            if config.provider in CLOUD_PROVIDERS and not args.budget_scope:
                 raise BudgetError('A cloud CLI requires --budget-scope')
             if not args.budget_scope: args.budget_scope = 'cli:evaluator'
             if budget_lock is None:

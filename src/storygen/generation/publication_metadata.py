@@ -1,4 +1,5 @@
 """One queued writer call for the publication source snapshot: the idea and the prose that fits (R16-SUGGEST, R-38)."""
+from ..providers.cloud import CLOUD_PROVIDERS
 import hashlib
 import json
 from importlib.resources import files
@@ -119,7 +120,7 @@ def readiness(repo,request,enforce_selection=True):
         warning=selection_warning(result['selection'])
         if warning:result['warnings'].append(warning)
         result['roles']={'writer':context.settings.provider.model_dump(include={'provider','model'})}
-        if context.settings.provider.provider in {'venice','openrouter'} and repo.billing('summary',scope='story:'+request.story_id)['limit_nanos'] is None:
+        if context.settings.provider.provider in CLOUD_PROVIDERS and repo.billing('summary',scope='story:'+request.story_id)['limit_nanos'] is None:
             raise ValueError('Спершу задайте явний ліміт бюджету оповідання')
         result.update(ready=True,calls=1,eligible_fields=json.loads(context.fragments['publication_eligible']),
             estimated_tokens=context.estimated_tokens,input_budget=context.settings.context_tokens-context.settings.max_output_tokens)

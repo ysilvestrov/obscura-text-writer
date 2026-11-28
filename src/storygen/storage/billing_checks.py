@@ -1,4 +1,5 @@
 """Read-only ledger validation; expired historical tariffs are not corruption."""
+from ..providers.cloud import CLOUD_PROVIDERS
 import json
 from ..billing.models import Tariff
 
@@ -15,7 +16,7 @@ def check_billing(report, db, stories):
                 for field in ('reserved_nanos','counted_nanos'):
                     assert type(item[field]) is int and item[field]>=0
                 assert item['events'] and all('type' in e and 'at' in e for e in item['events'])
-                if item['provider'] in {'venice','openrouter'}:
+                if item['provider'] in CLOUD_PROVIDERS:
                     tariff=Tariff.model_validate(item['tariff'])
                     assert tariff.provider==item['provider'] and tariff.model==item['model']
                 else:assert item['cost_source']=='unpriced'

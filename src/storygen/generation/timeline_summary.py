@@ -2,6 +2,7 @@
 
 The input is the timeline entries of the block's scenes in the selected memory of its last scene, never prose. The call
 runs only on the author's request; the result is a `timeline_summary` version published with CAS on the story revision."""
+from ..providers.cloud import CLOUD_PROVIDERS
 import hashlib
 import json
 import re
@@ -155,7 +156,7 @@ def readiness(repo, request) -> dict:
     try:
         context = build_summary_context(repo, request.story_id, request.summary_block_key)
         result['roles'] = {'memory': context.settings.provider.model_dump(include={'provider', 'model'})}
-        if context.settings.provider.provider in {'venice', 'openrouter'} and repo.billing('summary', scope='story:' + request.story_id)['limit_nanos'] is None:
+        if context.settings.provider.provider in CLOUD_PROVIDERS and repo.billing('summary', scope='story:' + request.story_id)['limit_nanos'] is None:
             raise ValueError('Спершу задайте явний ліміт бюджету оповідання')
         result.update(ready=True, calls=1, estimated_tokens=context.estimated_tokens,
                       input_budget=context.settings.context_tokens - context.settings.max_output_tokens)

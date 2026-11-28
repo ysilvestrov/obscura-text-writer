@@ -1,4 +1,5 @@
 """One saved source plus one immutable instruction set, using the writer role."""
+from ..providers.cloud import CLOUD_PROVIDERS
 import json
 from ..authoring.comments import comment_fingerprint,validate_comment_set
 from ..authoring.blueprints import get_role_settings
@@ -43,7 +44,7 @@ def readiness(repo,request):
         ctx=build_rewrite_context(repo,request)
         result['roles']={'writer':ctx.settings.provider.model_dump(include={'provider','model'})}
         result['warnings']=ctx.context_warnings
-        if ctx.settings.provider.provider in {'venice','openrouter'} and repo.billing('summary',scope='story:'+request.story_id)['limit_nanos'] is None:
+        if ctx.settings.provider.provider in CLOUD_PROVIDERS and repo.billing('summary',scope='story:'+request.story_id)['limit_nanos'] is None:
             raise ValueError('Спершу задайте явний ліміт бюджету в налаштуваннях')
         result['ready']=True
     except (ValueError,KeyError) as exc:result['reason']=str(exc) if isinstance(exc,ValueError) else 'Матеріал не знайдено'

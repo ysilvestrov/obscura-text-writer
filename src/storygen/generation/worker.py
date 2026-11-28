@@ -1,3 +1,4 @@
+from ..providers.cloud import CLOUD_PROVIDERS
 import logging
 import threading
 
@@ -556,7 +557,7 @@ class RunCoordinator:
         try:
             from ..evaluation.story_adapter import get_evaluation_settings
             config=get_evaluation_settings(self.repo,run.story_id).config
-            if config.provider in {'openrouter','venice'}:
+            if config.provider in CLOUD_PROVIDERS:
                 secret=resolve_key(config.api_key_env)
         except Exception:
             pass
