@@ -197,21 +197,55 @@ def test_prepare_drops_trailers_toc_and_dedents_headings():
     assert [s.title for s in scenes] == ['One', 'Two', 'Three']
 
 
-def test_prepare_handles_roman_numeral_over_title_and_numbered_headings():
+def test_prepare_handles_roman_numeral_over_title():
     from continuity_bench.corpus import prepare_gutenberg
     roman = ''.join(f' {n}\nTitle {n}\n\n{_prose("W" + n)}\n\n\n\n' for n in ('I', 'II', 'III'))
     out = prepare_gutenberg('Dedication to my teacher.\n\n\n\n' + roman)
-    assert out.startswith('Chapter 1. I. Title I') or out.startswith('Chapter 1. Title I') or 'Title I' in out.split('\n')[0]
+    assert out.startswith('Chapter 1. I. Title I\n')
     assert 'Dedication' not in out
+    assert [s.title for s in split_scenes('b', out)] == ['I. Title I', 'II. Title II', 'III. Title III']
+
+
+def test_prepare_handles_numbered_headings():
+    from continuity_bench.corpus import prepare_gutenberg
     numbered = ''.join(f'{n}.  Name {n}\n\n{_prose("X" + str(n))}\n\n' for n in (1, 2, 3))
     out = prepare_gutenberg('Intro words.\n\n' + numbered)
     assert 'Intro words' not in out and out.startswith('Chapter 1. 1.  Name 1')
+    scenes = split_scenes('b', out)
+    assert [s.id for s in scenes] == ['b-001', 'b-002', 'b-003']
+    assert [s.title for s in scenes] == ['1.  Name 1', '2.  Name 2', '3.  Name 3']
 
 
-def test_prepare_leaves_text_without_headings_unchanged():
+def test_prepare_without_headings_only_normalises():
     from continuity_bench.corpus import prepare_gutenberg
-    text = 'Just prose.\n\nMore prose here.'
-    assert prepare_gutenberg(text) == text
+    assert prepare_gutenberg('Just prose.\r\n\r\nMore prose here.') == 'Just prose.\n\nMore prose here.'
+    assert prepare_gutenberg('Produced by X\n\nJust prose.') == 'Just prose.'
+
+
+def test_prepare_keeps_chapter_one_that_opens_with_short_paragraphs():
+    from continuity_bench.corpus import prepare_gutenberg
+    chapters = ''.join(f'CHAPTER {n}. Name\n\nShort line.\n\nAnother short one.\n\n{_prose("Z" + str(n))}\n\n'
+                       for n in ('I', 'II', 'III'))
+    out = prepare_gutenberg('Title Page\n\n' + chapters)
+    assert out.startswith('CHAPTER I. Name\n\nShort line.')
+    assert 'Title Page' not in out
+
+
+def test_prepare_toc_entries_as_separate_paragraphs_are_skipped():
+    from continuity_bench.corpus import prepare_gutenberg
+    toc = ''.join(f'CHAPTER {n}. Name {n}\n\n' for n in ('I', 'II', 'III'))
+    chapters = ''.join(f'CHAPTER {n}. Name {n}\n\n{_prose("Q" + n)}\n\n' for n in ('I', 'II', 'III'))
+    out = prepare_gutenberg('Contents\n\n' + toc + chapters)
+    assert out.count('CHAPTER I. Name I') == 1
+    assert out.startswith('CHAPTER I. Name I\n\nQ')
+    assert [s.title for s in split_scenes('b', out)] == ['Name I', 'Name II', 'Name III']
+
+
+def test_prepare_refuses_to_drop_large_front_matter():
+    from continuity_bench.corpus import prepare_gutenberg
+    chapters = ''.join(f'CHAPTER {n}. Name\n\n{_prose("Z" + n)}\n\n' for n in ('I', 'II', 'III'))
+    with pytest.raises(ValueError, match='front matter'):
+        prepare_gutenberg(_prose('Preface', 1600) + '\n\n' + chapters)
 
 
 def test_prepare_title_only_headings_confirmed_by_toc():

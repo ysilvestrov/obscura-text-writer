@@ -19,8 +19,8 @@ _NUMBERED = re.compile(r'^\d+\.\s+\S.*$')
 _ROMAN = re.compile(r'^[IVXLC]+\.?$')
 _MIN_HEADINGS = 3
 _TOC_LINES = 8
+_MAX_FRONT_MATTER_WORDS = 1500
 _EDGE_PARAGRAPHS = 30
-_PROSE_WORDS = 40
 _HEADING_MAX_WORDS = 12
 _START = '*** START OF'
 _END = '*** END OF'
@@ -68,10 +68,6 @@ def strip_gutenberg(text: str) -> str:
     return text[:end]
 
 
-def _is_prose(paragraph: str) -> bool:
-    return len(paragraph.split()) > _PROSE_WORDS and not _HEADING.match(paragraph.strip())
-
-
 def _plain_heading(paragraph: str) -> str | None:
     """Heading without the word 'Chapter': '1.  Title' on one line, or a lone Roman numeral over a title line."""
     lines = [line.strip() for line in paragraph.split('\n') if line.strip()]
@@ -89,7 +85,9 @@ def prepare_gutenberg(text: str) -> str:
 
     Drops old-style trailers/credits at the edges, turns the book's chapter headings into 'Chapter N. Title' lines
     that the product detects, and drops the front matter before the first heading that is followed by prose (a table
-    of contents is skipped). Without any recognised heading the text is returned unchanged (apart from the trailers).
+    of contents entry is a heading followed by another heading, so it is skipped). Without any recognised heading
+    the text is only normalised (CRLF, trailers, dedented 'Chapter' lines) and the front matter stays.
+    Raises ValueError when more than 1500 words would be dropped as front matter.
     """
     text = text.replace('\r\n', '\n')
     paragraphs = re.split(r'\n[ \t]*\n', text)
@@ -121,10 +119,17 @@ def prepare_gutenberg(text: str) -> str:
             break
     else:
         return '\n\n'.join(cleaned)
-    first = next((i for i in sorted(headings)
-                  if any(_is_prose(q) for q in [q for q in cleaned[i + 1:i + 4] if q.strip()][:2])), None)
+    def opens_chapter(i: int) -> bool:
+        """A heading followed by another heading is a table-of-contents entry, not the first chapter."""
+        following = next((q for q in cleaned[i + 1:] if q.strip()), None)
+        return following is not None and (i + 1 + cleaned[i + 1:].index(following)) not in headings
+
+    first = next((i for i in sorted(headings) if opens_chapter(i)), None)
     if first is None:
         return '\n\n'.join(cleaned)
+    dropped = sum(len(p.split()) for p in cleaned[:first])
+    if dropped > _MAX_FRONT_MATTER_WORDS:
+        raise ValueError(f'front matter of {dropped} words before the first chapter heading looks like lost prose')
     out, number = [], 0
     for i in range(first, len(cleaned)):
         if i in headings:
