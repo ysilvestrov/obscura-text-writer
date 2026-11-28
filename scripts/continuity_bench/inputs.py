@@ -21,7 +21,7 @@ from pathlib import Path
 
 from storygen.generation.prompts import role_prompt
 from storygen.language import load_prompt
-from storygen.memory.journal import MemoryEvent, MemoryJournal, stable_id
+from storygen.memory.journal import MemoryEvent, MemoryJournal, stable_id, validate_memory_journal
 
 from . import mirror
 from .corpus import ROOT, Book, Scene
@@ -43,6 +43,34 @@ class BuiltSeries:
     plans: dict[str, str] | None
     bible: str | None
     stats: dict = field(default_factory=dict)
+    # book key -> (memory before its first scene, snapshot text, start version id), from book 2 on (K4: the overlay one)
+    starts: dict[str, tuple[MemoryJournal, str, str]] = field(default_factory=dict)
+
+
+# Product modules the stand mirrors or calls while building inputs; their source is part of the cache key, so a product
+# change cannot return a stale «K1 = product» build.
+PRODUCT_MODULES = (
+    'application/manuscript_import.py', 'book/lineage.py', 'book/protagonists.py', 'characters/acquaintance.py',
+    'characters/extract.py', 'characters/extract_accept.py', 'characters/extract_plan.py', 'characters/models.py',
+    'characters/names.py', 'evidence.py', 'generation/context.py', 'generation/context_labels.py',
+    'generation/evidence.py', 'generation/extract_context.py', 'generation/extract_run.py',
+    'generation/memory_build.py', 'generation/prompts.py', 'generation/stages.py', 'language.py', 'locations.py',
+    'memory/core.py', 'memory/entities.py', 'memory/journal.py', 'memory/projection.py', 'memory/selection.py',
+    'memory/series_start.py', 'memory/story_time.py', 'memory/violations.py', 'memory/wire_v3.py', 'memory/wire_v4.py',
+    'prompt_contracts.py', 'providers/models.py', 'providers/requests.py', 'scene_description.py',
+    'storage/locations.py', 'storage/series.py', 'token_budget/service.py')
+STAND_MODULES = ('inputs.py', 'mirror.py', 'patches.py')
+
+
+def code_hash() -> str:
+    """SHA-256 over the source of the mirrored product modules and of the stand modules that build the inputs."""
+    import storygen
+    product = Path(storygen.__file__).parent
+    digest = hashlib.sha256()
+    for root, names in ((product, PRODUCT_MODULES), (Path(__file__).parent, STAND_MODULES)):
+        for name in names:
+            digest.update(name.encode('utf-8') + b'\0' + (root / name).read_bytes() + b'\0')
+    return digest.hexdigest()
 
 
 def plan_prompt() -> str:
@@ -57,7 +85,7 @@ def prompt_hash(scenes: list[Scene], books: list[Book], config: str, transport, 
     """Everything the built series depends on: config, model and effort, the memory role, every prompt used, the books
     and the exact scene texts, and the cast / bible / patches where the config reads them."""
     payload = {
-        'version': CACHE_VERSION, 'config': config, 'model': getattr(transport, 'model', None),
+        'version': CACHE_VERSION, 'code': code_hash(), 'config': config, 'model': getattr(transport, 'model', None),
         'effort': getattr(transport, 'effort', None), 'role': role.model_dump(mode='json'),
         'memory_prompt': role_prompt('memory', role, mirror.LANGUAGE),
         'extract_prompt': load_prompt('character_extract_v2', mirror.LANGUAGE) if config in CARD_CONFIGS else None,
@@ -79,6 +107,8 @@ def build_series(scenes: list[Scene], books: list[Book], config: str, transport,
         raise ValueError(f'{config} needs the cast file of the series')
     books = sorted(books, key=lambda b: b.order)
     role = mirror.memory_role(transport.settings.provider)
+    if role.provider != transport.settings.provider:  # checked once here, never inside a retried call
+        raise ValueError('the memory role must use the transport provider')
     digest = prompt_hash(scenes, books, config, transport, role, cast=cast, bible=bible, patches=patches)
     path = Path(ROOT) / 'built' / f'{books[0].series}-{config}-{digest}.pkl'
     if path.exists():
@@ -123,6 +153,11 @@ def _memory(transport, role, book, scene, past, sources, numbers, text, stats) -
         reply = transport.call('memory', request.system, request.user, None, f'memory:{scene.id}',
                                fragments=request.fragments, salt=f'retry{attempt}' if attempt else '', settings=role)
         stats['memory_calls'] += 1
+        last = getattr(transport, 'last', None)
+        if last is not None and not last.cached and last.finish == 'length':
+            # A cut answer: the same body would be cut again, so no salted retry (a provider 'length' error already
+            # raises TransportError from the transport itself).
+            raise RuntimeError(f'memory of scene {scene.id}: the answer hit max_output_tokens ({role.max_output_tokens})')
         try:
             return mirror.parse_answer(role, request, past, sources, reply, scene.id, text, prose_id)
         except ValueError as exc:  # MemoryViolations, a broken JSON or a journal the product refuses
@@ -151,6 +186,7 @@ def _build(scenes, books, config, transport, role, *, cast, bible, patches) -> B
     facts = _fact_events(scenes, patches) if config == 'K4' else {}
     with_cards = config in CARD_CONFIGS
     journals: dict[str, MemoryJournal] = {}
+    starts: dict[str, tuple[MemoryJournal, str, str]] = {}
     carried, corrections, casts, places, by_book = [], 0, {}, {}, {}
     previous = overlay_previous = None  # (journal, source texts) of the previous book's last scene
     for book in books:
@@ -176,9 +212,11 @@ def _build(scenes, books, config, transport, role, *, cast, bible, patches) -> B
             start_id = mirror.start_version_id(book.key)
             past, start_text = mirror.series_start(*previous, start_id)
             sources, numbers = {start_id: start_text}, {start_id: 0}
+            starts[book.key] = (past, start_text, start_id)
             if config == 'K4':
                 overlay, overlay_text = mirror.series_start(*overlay_previous, start_id)
                 overlay_sources = {start_id: overlay_text}
+                starts[book.key] = (overlay, overlay_text, start_id)
         for item in state.scenes:
             text = prose[item.id]
             journal = _memory(transport, role, state, item, past, sources, numbers, text, stats)
@@ -186,9 +224,11 @@ def _build(scenes, books, config, transport, role, *, cast, bible, patches) -> B
             if config == 'K4':
                 new = journal.events[len(past.events):]
                 added = [_fact_event(patch_id, fact, quote, prose_id) for patch_id, fact, quote in facts.get(item.id, [])]
+                before = overlay
                 overlay = MemoryJournal(schema_version=max(journal.schema_version, overlay.schema_version),
-                                        source_prose_ids=journal.source_prose_ids, events=overlay.events + new + added)
+                                        source_prose_ids=journal.source_prose_ids, events=before.events + new + added)
                 overlay_sources[prose_id] = text
+                validate_memory_journal(overlay, overlay_sources, before)  # quotes verbatim, earlier records unchanged
             sources[prose_id] = text
             numbers[prose_id] = item.position + 1
             past = journal
@@ -201,4 +241,4 @@ def _build(scenes, books, config, transport, role, *, cast, bible, patches) -> B
         cards = {'cards': [json.loads(card.model_dump_json()) for card in carried], 'by_book': by_book,
                  'casts': casts, 'locations': places, 'corrections': corrections}
     plans = {s.id: _plan(transport, s) for s in scenes} if config == 'K3' else None
-    return BuiltSeries(journals, cards, plans, bible if config == 'K3' else None, stats)
+    return BuiltSeries(journals, cards, plans, bible if config == 'K3' else None, stats, starts)

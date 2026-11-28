@@ -144,6 +144,49 @@ def test_k4_adds_fact_quote_as_record(fake_transport, two_book_scenes, patch_bet
     assert [r['user'] for r in k1.requests] == [r['user'] for r in fake_transport.requests]
 
 
+def test_k4_fact_quote_with_other_typography(fake_transport):
+    """The patch writes ' and single spaces, the scene has \u2019 and a double space: the record keeps `fact_quote` as
+    text and the verbatim scene span as quote, so the overlay journal passes the product's quote check across books."""
+    scenes = [scene('b1', 1, 'Anne Shirley came in June.\n\nAnne\u2019s hair  was red, said Marilla.'), scene('b2', 1, B2_TEXT)]
+    patch = Patch('p2', 'b2', 'had turned auburn', 'had turned black', 'traits', 'between', 'b1', "Anne's hair was red", '')
+    built = build(scenes, BOOKS, 'K4', fake_transport, cast=None, bible=None, patches=[patch])
+    fact = next(e for e in built.journals['b1-001'].events if e.text == patch.fact_quote)
+    assert fact.quote == 'Anne\u2019s hair  was red'
+    start, text, start_id = built.starts['b2']
+    assert fact.quote in text and fact.claim_id in {e.claim_id for e in start.events}
+    assert start.source_prose_ids == [start_id]
+
+
+def test_starts_hold_book_start_memory(fake_transport, two_book_scenes):
+    built = build(two_book_scenes, BOOKS, 'K1', fake_transport, cast=None, bible=None, patches=[])
+    assert set(built.starts) == {'b2'}
+    start, text, start_id = built.starts['b2']
+    assert built.journals['b2-001'].events[:len(start.events)] == start.events
+    assert built.journals['b2-001'].source_prose_ids[0] == start_id and 'Anne Shirley' in text
+
+
+def test_cut_memory_answer_not_retried(two_book_scenes):
+    from types import SimpleNamespace
+
+    class Cut(FakeTransport):
+        def call(self, *args, **kwargs):
+            reply = super().call(*args, **kwargs)
+            self.last = SimpleNamespace(cached=False, finish='length')
+            return reply[:20]
+    cut = Cut()
+    with pytest.raises(RuntimeError, match='max_output_tokens'):
+        build(two_book_scenes, BOOKS, 'K1', cut, cast=None, bible=None, patches=[])
+    assert cut.calls == 1
+
+
+def test_cache_key_covers_product_code(fake_transport, two_book_scenes, monkeypatch):
+    from continuity_bench import inputs
+    build(two_book_scenes, BOOKS, 'K1', fake_transport, cast=None, bible=None, patches=[])
+    monkeypatch.setattr(inputs, 'code_hash', lambda: 'changed product code')
+    build(two_book_scenes, BOOKS, 'K1', fake_transport, cast=None, bible=None, patches=[])
+    assert fake_transport.calls == 4
+
+
 def test_built_series_cached(fake_transport, two_book_scenes, tmp_path):
     build(two_book_scenes, BOOKS, 'K1', fake_transport, cast=None, bible=None, patches=[])
     calls = fake_transport.calls
