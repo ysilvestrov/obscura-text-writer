@@ -12,6 +12,7 @@ import json
 
 from ..domain import RevisionConflict
 from ..memory.entity_marking import MAX_GROUP_RECORDS, EntityRecord, parse_entity_response, plan_entity_groups, resolve_answers
+from ..generation.entities_plan import NO_CATALOGUE
 from .chat_stages import STALE_TASK, ChatStageRejected, chat_role_settings
 
 STALE_CURSOR = 'Курсор розмітки застарів: почніть з початку (без after)'
@@ -100,7 +101,10 @@ def entities_task(repo, story_id: str, after: str | None = None, offset: int = 0
     base = {'story_id': story_id, 'stage': STAGE, 'after': after, 'next_after': None, 'records_count': 0,
             'result_format': 'json', 'warnings': warnings}
     if not group:
-        return {**base, 'message': DONE}
+        from ..storage.memory_entities import entity_catalogue
+        catalogue = entity_catalogue(view, story)
+        empty = not (catalogue.cards or catalogue.locations)
+        return {**base, 'message': NO_CATALOGUE if empty else DONE}
     catalogue, built, memory_ids = bundle
     material = built.user_text
     if offset < 0 or offset > len(material):

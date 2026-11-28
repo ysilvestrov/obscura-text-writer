@@ -6395,6 +6395,8 @@
         "tests/application/test_chat_entities.py::test_trailing_records_that_do_not_fit_are_warned_and_end_the_cursor",
         "tests/application/test_chat_entities.py::test_skipped_head_records_are_warned",
         "tests/application/test_chat_entities.py::test_vanished_cursor_claim_is_stale",
+        "tests/application/test_chat_entities.py::test_book_without_any_cards_says_no_catalogue_not_done",
+        "tests/generation/test_entities_plan.py::test_unreadable_cards_are_not_an_empty_catalogue",
         "tests/application/test_chat_entities.py::test_task_taken_for_another_cursor_is_stale",
         "tests/application/test_chat_entities.py::test_unknown_cursor_is_stale",
         "tests/application/test_chat_entities.py::test_material_comes_in_parts",

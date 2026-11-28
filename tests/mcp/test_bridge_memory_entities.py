@@ -107,11 +107,13 @@ def test_get_stage_task_memory_entities_needs_story_id_not_scene_id(tmp_path):
     app, http, server, story, scenes = setup(tmp_path)
     for arguments, word in (({'stage': 'memory_entities', 'scene_id': scenes[0].id}, 'scene_id'),
                             ({'stage': 'memory_entities'}, 'story_id'),
-                            ({'stage': 'memory', 'story_id': story.id, 'scene_id': scenes[0].id}, 'story_id'),
                             ({'stage': 'memory', 'scene_id': scenes[0].id, 'after': 'x'}, 'after'),
                             ({'stage': 'memory'}, 'scene_id')):
         refused = call(server, 'get_stage_task', arguments)
         assert refused.is_error and word in text(refused), arguments
+    plain = call(server, 'get_stage_task', {'stage': 'memory', 'scene_id': scenes[0].id})
+    stray = call(server, 'get_stage_task', {'stage': 'memory', 'scene_id': scenes[0].id, 'story_id': story.id})
+    assert text(stray) == text(plain) and stray.is_error == plain.is_error  # a stray story_id is ignored for scene stages
     saved = call(server, 'save_stage_result', {'stage': 'memory_entities', 'scene_id': scenes[0].id,
                                                'task_fingerprint': 'a' * 64, 'result': '{}'})
     assert saved.is_error and 'scene_id' in text(saved)

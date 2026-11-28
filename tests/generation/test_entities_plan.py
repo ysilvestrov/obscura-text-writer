@@ -228,3 +228,17 @@ def test_preview_route(tmp_path):
     client = TestClient(app, base_url='http://127.0.0.1')
     body = client.post(f'/api/stories/{story.id}/memory-entities/preview').json()
     assert body['plan_fingerprint'] and body['ready'] is True and body['calls_bound'] == 2 * len(body['groups']) + 2
+
+
+@pytest.mark.req('MEMORY-ENTITIES')
+def test_unreadable_cards_are_not_an_empty_catalogue(tmp_path, monkeypatch):
+    from storygen.generation.entities_plan import CARDS_UNREADABLE
+    from storygen.storage import memory_entities
+    repo, story, _, _ = book(tmp_path, local_role())
+
+    def broken(view, current):
+        raise ValueError('пошкоджений файл')
+    monkeypatch.setattr(memory_entities, 'entity_catalogue', broken)
+    plan = entities_plan(repo, story.id)
+    assert plan['ready'] is False and plan['plan_fingerprint'] is None
+    assert plan['reason'] == f'{CARDS_UNREADABLE}: пошкоджений файл' and plan['reason'] != NO_CATALOGUE

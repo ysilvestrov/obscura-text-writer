@@ -1215,8 +1215,8 @@ def build_server(http: httpx.Client | None, client_name: str | None = None, *, c
         else:
             if scene_id is None:
                 raise ToolError('Для етапу сцени потрібен scene_id')
-            if story_id is not None or after is not None:
-                raise ToolError('story_id і after стосуються лише етапу memory_entities')
+            if after is not None:  # a stray story_id is ignored, as before: FastMCP dropped unknown arguments
+                raise ToolError('after стосується лише етапу memory_entities')
         return stage
 
     @server.tool()

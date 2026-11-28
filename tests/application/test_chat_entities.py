@@ -308,3 +308,12 @@ def test_vanished_cursor_claim_is_stale(tmp_path):
     with pytest.raises(RevisionConflict, match=re.escape(STALE_TASK)):
         entities_result(repo, story.id, ids[2], task['task_fingerprint'], answer_for(task), ORIGIN)
     assert repo.get_story(story.id).memory_entities == {}
+
+
+@pytest.mark.req('MEMORY-ENTITIES')
+def test_book_without_any_cards_says_no_catalogue_not_done(tmp_path):
+    from storygen.generation.entities_plan import NO_CATALOGUE
+    repo, story, _, _ = book(tmp_path, PAIRS, cards=False, place=False)
+    task = entities_task(repo, story.id)
+    assert task['records_count'] == 0 and task['message'] == NO_CATALOGUE and task['message'] != DONE
+    assert 'task_fingerprint' not in task and task['next_after'] is None

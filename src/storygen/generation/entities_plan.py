@@ -10,6 +10,7 @@ from ..memory.entity_marking import Catalogue, EntityRecord, plan_entity_groups
 NO_TARGETS = 'Немає записів пам’яті без учасників чи локацій: розмічати нічого'
 NO_CATALOGUE = 'У творі немає карток персонажів і локацій: розмічати нічим'
 ENTITIES_PLAN_CHANGED = 'План розмітки змінився; перегляньте знову'
+CARDS_UNREADABLE = 'Не вдалося прочитати картки персонажів'
 ENTITIES_RUNNING = 'Розмітка сутностей пам’яті вже виконується'
 
 
@@ -20,7 +21,7 @@ def _plan(repo, story_id: str, view, marker):
     story = view.get_story(story_id)
     try:
         catalogue = entity_catalogue(view, story)
-    except (ValueError, KeyError, OSError):  # unreadable cards: no catalogue, the run itself names the problem
+    except (ValueError, KeyError, OSError):  # unreadable cards: `entities_plan` reports them before this point (`CARDS_UNREADABLE`)
         catalogue = Catalogue((), ())
     if marker is None or not (catalogue.cards or catalogue.locations):
         return [], [], catalogue, [], []
@@ -58,6 +59,12 @@ def entities_plan(repo, story_id: str, view=None) -> dict:
               'memory_ids': [], 'plan_fingerprint': None}
     if marker is None:
         result['reason'] = NO_MEMORY_ROLE
+        return result
+    from ..storage.memory_entities import entity_catalogue
+    try:
+        entity_catalogue(view, story)
+    except (ValueError, KeyError, OSError) as error:  # not an empty catalogue: the cards exist but cannot be read
+        result['reason'] = f'{CARDS_UNREADABLE}: {error}'
         return result
     groups, unfit, catalogue, memory_ids, records = _plan(repo, story_id, view, marker)
     result.update(records_count=sum(len(g) for g in groups), groups=[[r.claim_id for r in g] for g in groups],
