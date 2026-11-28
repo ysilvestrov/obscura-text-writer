@@ -26,6 +26,13 @@ def retirement_from(provider: str, row: dict) -> ModelRetirement | None:
     if provider == 'openrouter':
         day = _day(row.get('expiration_date'))
         return ModelRetirement(date=day, replacement=None) if day else None
+    if provider in ('anthropic', 'openai'):
+        # DIRECT-PROVIDERS: Anthropic `retires_at` (RFC 3339), OpenAI `shutdown_date`; neither names a replacement.
+        value = row.get('retires_at' if provider == 'anthropic' else 'shutdown_date')
+        if hasattr(value, 'date'):
+            value = value.isoformat()
+        day = _day(value)
+        return ModelRetirement(date=day, replacement=None) if day else None
     return None
 
 

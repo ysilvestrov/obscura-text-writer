@@ -4,7 +4,7 @@
 
 - Windows 10 або 11 — єдина офіційно підтримувана система. На Linux і macOS застосунок можна запустити з вихідного коду, але неофіційно й без гарантій: ці системи не перевіряються, а частина функцій (зокрема «Підключити до Claude») працює лише у Windows.
 - [Python](https://www.python.org/downloads/) 3.10 або новіший — лише для встановлення з вихідного коду.
-- Модельний API: локальний OpenAI-сумісний сервер (наприклад, LM Studio) або обліковий запис OpenRouter чи Venice.
+- Модельний API: локальний OpenAI-сумісний сервер (наприклад, LM Studio) або обліковий запис OpenRouter, Venice, Anthropic чи OpenAI.
 
 ## Microsoft Store
 
@@ -30,7 +30,9 @@ if (-not (Test-Path .env)) { Copy-Item .env.example .env }
 Відкрийте `.env` у текстовому редакторі й заповніть ключ лише того провайдера, яким користуватиметеся:
 
 - `OPENROUTER_API_KEY` — для OpenRouter;
-- `VENICE_API_KEY` — для Venice (лише моделі з `uncensored=true`).
+- `VENICE_API_KEY` — для Venice (лише моделі з `uncensored=true`);
+- `ANTHROPIC_API_KEY` — для Anthropic;
+- `OPENAI_API_KEY` — для OpenAI.
 
 Локальному провайдеру ключ не потрібен. Ключі лишаються на вашому комп’ютері; не публікуйте файл `.env`.
 

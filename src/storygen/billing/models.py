@@ -24,7 +24,7 @@ def money(value):
 
 
 class Tariff(DomainModel):
-    provider: Literal['venice', 'openrouter']
+    provider: Literal['venice', 'openrouter', 'anthropic', 'openai']
     model: str = Field(min_length=1, max_length=300)
     base_url: str
     input_per_million: Decimal = Field(ge=0, allow_inf_nan=False)

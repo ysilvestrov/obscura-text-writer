@@ -6,10 +6,11 @@ from pydantic import Field, field_validator, model_serializer, model_validator
 
 from ..domain import DomainModel
 from ..billing.models import Tariff
+from .cloud import ENDPOINTS, KEY_ENVS
 
 
 class ProviderSettings(DomainModel):
-    provider: Literal['local','openrouter','venice'] = 'local'
+    provider: Literal['local','openrouter','venice','anthropic','openai'] = 'local'
     model: str = Field(min_length=1, max_length=300)
     base_url: str | None = None
     timeout: float | int | None = None
@@ -22,14 +23,19 @@ class ProviderSettings(DomainModel):
     venice_reasoning_effort: Literal['none','low','medium','high','xhigh','max'] | None = None
     # OPENROUTER-REASONING: None sends nothing; 'none' disables reasoning (models with mandatory reasoning reject it).
     openrouter_reasoning_effort: Literal['none','minimal','low','medium','high','xhigh','max'] | None = None
+    # DIRECT-PROVIDERS: None sends nothing and the model's own default applies.
+    anthropic_effort: Literal['low','medium','high','xhigh','max'] | None = None
+    openai_reasoning_effort: Literal['none','minimal','low','medium','high','xhigh','max'] | None = None
 
     @model_serializer(mode='wrap')
     def without_unset_openrouter_reasoning(self, handler):
         # OPENROUTER-REASONING-S03: an unset field stays out of every dump, so stored roles, scene-context
         # fingerprints and impact manifest stamps made before the field existed keep matching.
         data = handler(self)
-        if isinstance(data, dict) and data.get('openrouter_reasoning_effort') is None:
-            data.pop('openrouter_reasoning_effort', None)
+        if isinstance(data, dict):
+            for name in ('openrouter_reasoning_effort', 'anthropic_effort', 'openai_reasoning_effort'):
+                if data.get(name) is None:
+                    data.pop(name, None)
         return data
 
     @model_validator(mode='after')
@@ -38,9 +44,13 @@ class ProviderSettings(DomainModel):
             raise ValueError('Оберіть або вимкнення thinking, або reasoning effort')
         if self.openrouter_reasoning_effort is not None and self.provider!='openrouter':
             raise ValueError('Reasoning OpenRouter задається лише для провайдера OpenRouter')
-        endpoints={'local':'http://localhost:1235/v1','openrouter':'https://openrouter.ai/api/v1','venice':'https://api.venice.ai/api/v1'}
+        if self.anthropic_effort is not None and self.provider!='anthropic':
+            raise ValueError('Effort Anthropic задається лише для провайдера Anthropic')
+        if self.openai_reasoning_effort is not None and self.provider!='openai':
+            raise ValueError('Reasoning OpenAI задається лише для провайдера OpenAI')
+        endpoints={'local':'http://localhost:1235/v1',**ENDPOINTS}
         self.base_url=self.base_url or endpoints[self.provider]
-        self.key_env=self.key_env or ('VENICE_API_KEY' if self.provider=='venice' else 'OPENROUTER_API_KEY')
+        self.key_env=self.key_env or KEY_ENVS.get(self.provider,'OPENROUTER_API_KEY')
         parsed=urlparse(self.base_url)
         if parsed.username or parsed.password or parsed.query or parsed.fragment:
             raise ValueError('URL не може містити облікових даних або параметрів')

@@ -111,6 +111,26 @@ def empty_output_message(context,usage):
     return message+'Автоматичного повтору немає.'
 
 
+def provider_failure_event(exc,context,settings,used_key,cancel,finish,usage) -> GenerationEvent:
+    """A safe error event for an SDK failure (OpenAI or Anthropic). SDK errors may contain request bodies, headers or
+    server echoes: never serialize them; the credential is redacted (SECURITY-002)."""
+    if cancel.is_set():
+        return GenerationEvent(type='cancelled',finish_reason=finish,usage=usage,message='Запит перервано або провайдер недоступний. Автоматичного повтору немає.')
+    from ..evaluation.failures import api_failure, is_api_error
+    from .secrets import resolve_key
+    if is_api_error(exc):
+        detail=api_failure(exc,secret=used_key or resolve_key(settings.key_env),documents=(getattr(context,'system_text',''),getattr(context,'user_text',''))).model_dump(mode='json')
+    else:
+        detail={'category':'technical','http_status':None,'message':'Не вдалося завершити запит; точну причину не встановлено.'}
+    stage=getattr(context,'stage',None)
+    role={'classify':'класифікатора','publication_suggest':'письменника'}.get(stage,'провайдера')
+    detail['message']=detail['message'].replace('оцінювача',role).replace('оцінювачем',{'classify':'класифікатором','publication_suggest':'письменником'}.get(stage,'провайдером')).replace('Оцінювач',{'publication_suggest':'Письменник','classify':'Класифікатор'}.get(stage,'Провайдер'))
+    status=detail.get('http_status')
+    if status is not None:detail['message']=f"HTTP {status}: {detail['message']}"
+    detail['message']+=' Автоматичного повтору немає.'
+    return GenerationEvent(type='error',finish_reason=finish,usage=usage,message=detail['message'],failure=detail,refusal=detail['category'].startswith('refusal_'))
+
+
 class OpenAIGenerationGateway:
     def __init__(self,settings: ProviderSettings,http_client=None,accounting=None):
         self.settings=settings
@@ -152,6 +172,11 @@ class OpenAIGenerationGateway:
                     self.retirement=retirement_from('venice',{'model_spec':spec})
                     if context.policy_role and self.accounting is not None:
                         check_consent(self.accounting.repo,context.policy_role,self.settings,context.policy_rating,spec.get('uncensored') is True)
+                elif self.settings.provider=='openai':
+                    # DIRECT-PROVIDERS: the catalog has no caps; only a removal notice (shutdown_date).
+                    row=next((m.model_dump(mode='json') for m in client.models.list() if m.id==self.settings.model),None)
+                    if row:
+                        self.retirement=retirement_from('openai',row)
                 elif self.settings.provider=='openrouter':
                     row=next((m.model_dump() for m in client.models.list() if m.id==self.settings.model),None)
                     if row:
@@ -250,21 +275,7 @@ class OpenAIGenerationGateway:
         except (VeniceModelUnavailable,ModelLimitsError,ProviderConfigurationError) as exc:
             yield GenerationEvent(type='error',usage=usage,message=str(exc),failure={'category':'configuration','message':str(exc)})
         except Exception as exc:
-            # SDK errors may contain request bodies, headers or server echoes. Never serialize them.
-            if not cancel.is_set():
-                from ..evaluation.failures import api_failure
-                from .secrets import resolve_key
-                from openai import APIError
-                detail=(api_failure(exc,secret=used_key or resolve_key(self.settings.key_env),documents=(context.system_text,context.user_text)).model_dump(mode='json')
-                    if isinstance(exc,APIError) else {'category':'technical','http_status':None,'message':'Не вдалося завершити запит; точну причину не встановлено.'})
-                role={'classify':'класифікатора','publication_suggest':'письменника'}.get(context.stage,'провайдера')
-                detail['message']=detail['message'].replace('оцінювача',role).replace('оцінювачем',{'classify':'класифікатором','publication_suggest':'письменником'}.get(context.stage,'провайдером')).replace('Оцінювач',{'publication_suggest':'Письменник','classify':'Класифікатор'}.get(context.stage,'Провайдер'))
-                status=detail.get('http_status')
-                if status is not None:detail['message']=f"HTTP {status}: {detail['message']}"
-                detail['message']+=' Автоматичного повтору немає.'
-                yield GenerationEvent(type='error',finish_reason=finish,usage=usage,message=detail['message'],failure=detail,refusal=detail['category'].startswith('refusal_'))
-            else:
-                yield GenerationEvent(type='cancelled' if cancel.is_set() else 'error',finish_reason=finish,usage=usage,message='Запит перервано або провайдер недоступний. Автоматичного повтору немає.')
+            yield provider_failure_event(exc,context,self.settings,used_key,cancel,finish,usage)
         finally:
             if self.accounting and not deferred:
                 self.accounting.finish(self.settings,usage,complete=complete,cost=cost,response_id=response_id)
@@ -307,5 +318,9 @@ class OpenAIGenerationGateway:
             pass  # A late reconciliation must never raise in a background thread; the record stays unresolved.
 
 
-def build_generation_gateway(settings: ProviderSettings,http_client: httpx.Client | None = None,accounting=None) -> GenerationGateway:
+def build_generation_gateway(settings: ProviderSettings,http_client=None,accounting=None) -> GenerationGateway:
+    if settings.provider=='anthropic':
+        # DIRECT-PROVIDERS: the official SDK; `http_client` is then an httpx2.Client.
+        from .anthropic_gateway import AnthropicGenerationGateway
+        return AnthropicGenerationGateway(settings,http_client,accounting)
     return OpenAIGenerationGateway(settings,http_client,accounting)

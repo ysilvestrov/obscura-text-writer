@@ -53,13 +53,21 @@ def generation_request(stage, settings, system, user, fragments):
     provider = settings.provider
     body = {'model': provider.model, 'messages': [{'role': 'system', 'content': system}, {'role': 'user', 'content': user}],
         'max_tokens': settings.max_output_tokens, 'temperature': settings.temperature, 'stream': True}
+    if provider.provider in ('anthropic', 'openai'):
+        # DIRECT-PROVIDERS-S02/S06: Claude (API 2026-10-21) and OpenAI reasoning models reject a sampling temperature;
+        # OpenAI takes the output cap as max_completion_tokens and streams usage only on request.
+        del body['temperature']
+        if provider.provider == 'openai':
+            body['max_completion_tokens'] = body.pop('max_tokens')
+            body['stream_options'] = {'include_usage': True}
+            if provider.openai_reasoning_effort: body['reasoning_effort'] = provider.openai_reasoning_effort
     if settings.stop_sequences: body['stop'] = settings.stop_sequences
     from ..generation.broken_text import stage_category
     if provider.provider == 'venice' and stage_category(stage, settings.edit_mode) in (1, 2):
         # Spec 2026-11-17-broken-letters-guard: Venice's streaming detokenizer can split a Cyrillic letter into two
         # U+FFFD; stages whose reply the author cannot edit or accepts by units wait for the whole answer instead.
         body['stream'] = False
-    elif provider.include_usage: body['stream_options'] = {'include_usage': True}
+    elif provider.include_usage and provider.provider != 'anthropic': body['stream_options'] = {'include_usage': True}
     if provider.provider == 'local' and provider.local_disable_thinking:
         body['reasoning_effort'] = 'none'
     if provider.provider == 'venice':

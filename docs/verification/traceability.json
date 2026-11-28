@@ -8673,6 +8673,82 @@
       ]
     },
     {
+      "id": "DIRECT-PROVIDERS-S01",
+      "requirement": "DIRECT-PROVIDERS",
+      "scope": "Офіційні endpoint і назви ключів, Effort лише свого провайдера, порожні поля поза дампом; форми ролі й класифікатора; MCP update_settings ставить Effort і скидає його зі зміною провайдера.",
+      "tests": [
+        "tests/providers/test_direct_providers.py::test_official_endpoint_and_key_name",
+        "tests/providers/test_direct_providers.py::test_effort_fields_belong_to_their_provider_and_stay_out_of_empty_dumps",
+        "tests/web/test_model_picker.py::test_direct_provider_forms_send_own_endpoint_key_and_effort",
+        "tests/mcp/test_bridge_openrouter_reasoning.py::test_direct_effort_is_set_and_dropped_on_provider_switch"
+      ]
+    },
+    {
+      "id": "DIRECT-PROVIDERS-S02",
+      "requirement": "DIRECT-PROVIDERS",
+      "scope": "Переклад тіла для Messages API без temperature, max_retries=0, один POST на помилку й тайм-аут, чинні повідомлення length/empty.",
+      "tests": [
+        "tests/providers/test_direct_providers.py::test_anthropic_body_has_no_temperature",
+        "tests/providers/test_anthropic_gateway.py::test_translation_and_no_sdk_retries",
+        "tests/providers/test_anthropic_gateway.py::test_stream_terminal_usage_and_settled_budget",
+        "tests/providers/test_anthropic_gateway.py::test_length_and_empty_answers_use_the_existing_messages",
+        "tests/providers/test_anthropic_gateway.py::test_http_error_is_safe_and_single",
+        "tests/providers/test_anthropic_gateway.py::test_timeout_is_classified_as_timeout"
+      ]
+    },
+    {
+      "id": "DIRECT-PROVIDERS-S03",
+      "requirement": "DIRECT-PROVIDERS",
+      "scope": "Схема етапу йде через anthropic.transform_schema без непідтримуваних ключових слів.",
+      "tests": [
+        "tests/providers/test_anthropic_gateway.py::test_schema_goes_through_transform_without_unsupported_keywords"
+      ]
+    },
+    {
+      "id": "DIRECT-PROVIDERS-S04",
+      "requirement": "DIRECT-PROVIDERS",
+      "scope": "Без бюджету, тарифу чи з завеликим виводом POST не відбувається; usage з кешем закриває резерв; скасування — complete=False. Продуктовий шлях execute_stage зі справжнім CallAccounting і ручним тарифом для обох провайдерів.",
+      "tests": [
+        "tests/providers/test_direct_providers.py::test_paid_provider_needs_budget_and_a_manual_tariff",
+        "tests/providers/test_anthropic_gateway.py::test_stream_terminal_usage_and_settled_budget",
+        "tests/providers/test_anthropic_gateway.py::test_known_output_cap_blocks_before_post_and_budget",
+        "tests/providers/test_anthropic_gateway.py::test_no_budget_means_no_post_on_both_paths",
+        "tests/providers/test_anthropic_gateway.py::test_cancel_mid_stream_closes_budget_as_incomplete",
+        "tests/providers/test_anthropic_gateway.py::test_usage_merge_keeps_latest_values",
+        "tests/providers/test_anthropic_gateway.py::test_claude_stage_reserves_and_settles_with_a_real_ledger",
+        "tests/providers/test_anthropic_gateway.py::test_config_error_before_reserve_closes_nothing",
+        "tests/providers/test_direct_providers.py::test_openai_stage_reserves_for_the_completion_cap_and_settles"
+      ]
+    },
+    {
+      "id": "DIRECT-PROVIDERS-S05",
+      "requirement": "DIRECT-PROVIDERS",
+      "scope": "stop_reason refusal дає refusal_unknown з provider_category без другого виклику й без fallbacks. execute_stage записує позначку MODEL-004.",
+      "tests": [
+        "tests/providers/test_anthropic_gateway.py::test_refusal_is_a_marked_refusal_without_another_call",
+        "tests/providers/test_anthropic_gateway.py::test_refusal_through_execute_stage_records_the_model_004_mark"
+      ]
+    },
+    {
+      "id": "DIRECT-PROVIDERS-S06",
+      "requirement": "DIRECT-PROVIDERS",
+      "scope": "Тіло OpenAI: max_completion_tokens, include_usage, без temperature, reasoning_effort за налаштуванням.",
+      "tests": [
+        "tests/providers/test_direct_providers.py::test_openai_body_uses_completion_cap_usage_and_no_temperature"
+      ]
+    },
+    {
+      "id": "DIRECT-PROVIDERS-S07",
+      "requirement": "DIRECT-PROVIDERS",
+      "scope": "Рядки каталогу Anthropic і OpenAI: межі, схема, Effort, дата прибирання, лише ручний тариф.",
+      "tests": [
+        "tests/providers/test_direct_catalog.py::test_anthropic_row_gives_limits_schema_effort_and_no_price",
+        "tests/providers/test_direct_catalog.py::test_anthropic_unknown_fields_stay_unknown",
+        "tests/providers/test_direct_catalog.py::test_openai_row_has_only_id_and_shutdown_date",
+        "tests/providers/test_direct_catalog.py::test_manual_tariff_from_store_is_shown"
+      ]
+    },
+    {
       "id": "VALID-LINKS-S01",
       "requirement": "VALID-LINKS",
       "scope": "Згенерована сцена валідна за побудовою, зокрема з точковими правками.",

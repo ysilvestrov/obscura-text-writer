@@ -4,7 +4,7 @@
 
 - Windows 10 or 11, the only officially supported system. On Linux and macOS the application can run from source, but unofficially and without guarantees: these systems are not tested, and some features (such as “Connect to Claude”) work only on Windows.
 - [Python](https://www.python.org/downloads/) 3.10 or newer, only for installing from source.
-- A model API: a local OpenAI-compatible server (for example LM Studio) or an OpenRouter or Venice account.
+- A model API: a local OpenAI-compatible server (for example LM Studio) or an OpenRouter, Venice, Anthropic or OpenAI account.
 
 ## Microsoft Store
 
@@ -30,7 +30,9 @@ The last command creates `.env` only when the file does not exist yet, so runnin
 Open `.env` in a text editor and fill in the key only for the provider you will use:
 
 - `OPENROUTER_API_KEY` for OpenRouter;
-- `VENICE_API_KEY` for Venice (only models with `uncensored=true`).
+- `VENICE_API_KEY` for Venice (only models with `uncensored=true`);
+- `ANTHROPIC_API_KEY` for Anthropic;
+- `OPENAI_API_KEY` for OpenAI.
 
 A local provider needs no key. Keys stay on your computer; do not publish the `.env` file.
 

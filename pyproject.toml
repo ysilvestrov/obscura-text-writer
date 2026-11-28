@@ -9,7 +9,7 @@ description = "Українська проза: генерація та авто
 readme = "README.md"
 license = {file = "LICENSE"}
 requires-python = ">=3.10"
-dependencies = ["openai>=2,<3", "pydantic>=2,<3", "python-dotenv>=1,<2", "httpx>=0.28,<1", "markdown-it-py>=4.2,<5"]
+dependencies = ["openai>=2,<3", "anthropic>=2.14,<3", "httpx2>=2,<3", "pydantic>=2,<3", "python-dotenv>=1,<2", "httpx>=0.28,<1", "markdown-it-py>=4.2,<5"]
 
 [project.optional-dependencies]
 local-tokens = ["tokenizers==0.23.3", "jinja2>=3,<4"]

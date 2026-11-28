@@ -1,0 +1,30 @@
+// DIRECT-PROVIDERS-S01: Anthropic / OpenAI in the settings forms: own endpoint, own key name, effort only with its provider.
+import assert from 'node:assert/strict';
+import {pathToFileURL} from 'node:url';
+globalThis.document={querySelector:()=>null,addEventListener:()=>{}};
+const static_=process.argv[2]+'/src/storygen/web/static/';
+const {directEffort,defaultKey,isDirect,DIRECT_ENDPOINTS,markEfforts}=await import(pathToFileURL(static_+'direct-providers.js'));
+const {readConnection,providerEndpoints}=await import(pathToFileURL(static_+'settings-connection.js'));
+const {needsKey}=await import(pathToFileURL(static_+'provider-key.js'));
+assert.deepEqual(directEffort('anthropic',{anthropic_effort:'high',openai_reasoning_effort:'low'}),{anthropic_effort:'high',openai_reasoning_effort:null});
+assert.deepEqual(directEffort('openai',{anthropic_effort:'high',openai_reasoning_effort:'minimal'}),{anthropic_effort:null,openai_reasoning_effort:'minimal'});
+assert.deepEqual(directEffort('openrouter',{anthropic_effort:'high',openai_reasoning_effort:'low'}),{anthropic_effort:null,openai_reasoning_effort:null});
+assert.deepEqual(directEffort('anthropic',{anthropic_effort:''}),{anthropic_effort:null,openai_reasoning_effort:null});
+assert.equal(defaultKey('anthropic'),'ANTHROPIC_API_KEY');assert.equal(defaultKey('openai'),'OPENAI_API_KEY');assert.equal(defaultKey('venice'),'VENICE_API_KEY');assert.equal(defaultKey('local'),'OPENROUTER_API_KEY');
+assert.ok(isDirect('anthropic')&&isDirect('openai')&&!isDirect('openrouter'));
+assert.ok(needsKey('anthropic')&&needsKey('openai'));
+assert.equal(providerEndpoints.anthropic,DIRECT_ENDPOINTS.anthropic);assert.equal(providerEndpoints.openai,'https://api.openai.com/v1');
+const role=readConnection({provider:'openrouter',openrouter_reasoning_effort:'low'},{provider:'anthropic',model:'claude-sonnet-5-5',base_url:'',response_mode:'json_schema',key_env:'',timeout:'180',anthropic_effort:'max',openai_reasoning_effort:'low',openrouter_reasoning_effort:'low'});
+assert.equal(role.base_url,'https://api.anthropic.com');assert.equal(role.key_env,'ANTHROPIC_API_KEY');
+assert.equal(role.anthropic_effort,'max');assert.equal(role.openai_reasoning_effort,null);assert.equal(role.openrouter_reasoning_effort,null);
+const evaluator=readConnection({provider:'venice'},{provider:'venice',model:'m',base_url:'',response_mode:'json_schema',key_env:'',timeout:''},'evaluator');
+assert.ok(!('anthropic_effort' in evaluator));
+// Catalog levels: what the model does not accept is inactive and marked; the saved value stays selectable.
+const select={value:'xhigh',options:['','low','high','xhigh','max'].map(value=>({value,textContent:value,disabled:false,dataset:{}}))};
+markEfforts(select,{efforts:['max','high','low']});
+assert.deepEqual(select.options.map(o=>[o.value,o.disabled,o.dataset.unsupported||'']),[['',false,''],['low',false,''],['high',false,''],['xhigh',false,'true'],['max',false,'']]);
+select.value='';markEfforts(select,null);
+assert.ok(select.options.slice(1).every(o=>o.disabled));
+markEfforts(select,undefined);
+assert.ok(select.options.every(o=>!o.disabled));
+console.log('direct providers check passed');

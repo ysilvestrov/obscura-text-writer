@@ -3,6 +3,7 @@ from datetime import timedelta
 from decimal import Decimal
 from .models import Tariff, utcnow, BudgetError
 
+from ..providers.cloud import MANUAL_TARIFF_ONLY
 from ..providers.cloud import ENDPOINTS  # noqa: F401  (re-exported for catalog and routes)
 
 
@@ -21,6 +22,8 @@ def from_catalog(provider, model, row):
 
 
 def refresh(repo, settings, client):
+    if settings.provider in MANUAL_TARIFF_ONLY:
+        raise BudgetError('Каталог провайдера не містить цін; задайте ручний тариф із джерелом і строком')
     try:
         query = {'extra_query': {'type': 'text'}} if settings.provider == 'venice' else {}
         row = next((m.model_dump() for m in client.models.list(**query) if m.id == settings.model), None)

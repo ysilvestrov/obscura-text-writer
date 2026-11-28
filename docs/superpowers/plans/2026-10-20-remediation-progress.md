@@ -2815,3 +2815,18 @@ Inherited whitespace у ліцензійному тексті tokenizers із ma
   - `claim()` не має власної перевірки видання;
   - фікстура браузерних тестів має `/test-reset-trial`, а кожен store-тест починає з вільною пробою.
 - Перевірка: див. опис PR 3; цей PR закриває #287.
+
+## 28.11.2026 — R-53: прямі провайдери Anthropic і OpenAI (#357)
+
+- Специфікація [2026-11-28-direct-anthropic-openai-providers-design.md](../specs/2026-11/2026-11-28-direct-anthropic-openai-providers-design.md); власник обрав «M, офіційна бібліотека + сайт» і затвердив спеку. Жива проба з новими ключами — у розділі «Поправки» спеки.
+- PR 1: рефакторинг `providers/cloud.py` (`CLOUD_PROVIDERS`, `ENDPOINTS`), поведінка без змін.
+- PR 2 ([план ядра](2026-11/2026-11-28-direct-providers-core.md)):
+  - налаштування й запити: `anthropic_effort`, `openai_reasoning_effort`, без температури, `max_completion_tokens` і завжди `include_usage` для OpenAI, лише ручні тарифи;
+  - `AnthropicGenerationGateway` на SDK `anthropic` 2.14 (клієнт `httpx2`), `anthropic_complete` для стенду;
+  - каталог Anthropic (межі, схема, Effort, `retires_at`) і OpenAI (`shutdown_date`);
+  - обв'язка: модуль `direct-providers.js` у формах ролі й класифікатора, варіанти тарифу в бюджеті, MCP `update_settings`, сайт uk/en (`models`, `install`, `privacy`, `troubleshooting`), SPEC DIRECT-PROVIDERS-S01…S07.
+- Рішення:
+  - шлюз не закриває переданий ззовні HTTP-клієнт (його власник — стенд чи тест);
+  - MCP скидає всі поля «лише для свого провайдера» (`PROVIDER_ONLY_FIELDS`) зі зміною провайдера, інакше роль з Effort не пройшла б валідацію;
+  - оцінювач поза обсягом: його форма Anthropic і OpenAI не пропонує.
+- Перевірка: див. опис PR 2; він закриває #357.
