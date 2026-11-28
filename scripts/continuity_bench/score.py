@@ -40,7 +40,8 @@ CORRECT_BASKETS = ('planted', 'original', 'wrong_fact_place', 'patch_echo')
 # 6.2a: the false-alarm baskets (a control book has no patches, so `original` and `arguable` are its only non-alarms)
 FALSE_ALARM_BASKETS = ('explained', 'no_conflict', 'vague', 'fabricated')
 OVERLAP_CHARS = 20
-TEXT_OVERLAP_CHARS = 12  # a record's own claim text states the fact (diagnose step 1): a name like «Bertha Shirley»
+TEXT_OVERLAP_CHARS = 16  # a record's own claim text states the fact (diagnose step 1), with every name of the fact
+_TOKEN = re.compile(r"[A-Za-z][A-Za-z'’]*|[.!?]")
 BURIED = '1q'  # diagnose: the fact is only inside the quote of a memory record about something else
 PER_WORDS = 10_000
 # Brief 6.3, approved by the owner 28.11.2026; never change. `recall_type` applies to each type with patches;
@@ -542,19 +543,35 @@ def _memory_before(built, scenes: list[Scene], scene_id: str):
     return start[0] if start is not None else None
 
 
+def _names(fact_quote: str) -> set[str]:
+    """Capitalized words of the quote that do not start a sentence (names: «Hopeton», «Bertha»), without a possessive."""
+    names, start = set(), True
+    for token in _TOKEN.findall(fact_quote):
+        if token in '.!?':
+            start = True
+            continue
+        if not start and token[0].isupper() and len(token) > 2:
+            names.add(re.sub(r"['’]s$", '', token).casefold())
+        start = False
+    return names
+
+
 def _in_record(event, fact_quote: str) -> str | None:
     """Where a memory record carries the patch fact: 'text' when its own claim text shares TEXT_OVERLAP_CHARS
-    consecutive normalized characters with `fact_quote` (the record states the fact), 'quote' when only its quote or a
-    supporting quote shares OVERLAP_CHARS (the fact is buried in the evidence of a record about something else), else
-    None. The pilot of 29.11.2026 showed the second case is common: the product memory summarizes an event and keeps an
-    incidental fact (a relation, a place name) only inside the long quote, so the checker barely sees it."""
+    consecutive normalized characters with `fact_quote` and holds every name of it (a capitalized word inside the
+    quote: «Hopeton», «Bertha»), 'quote' when only its quote or a supporting quote shares OVERLAP_CHARS (the fact is
+    buried in the evidence of a record about something else), else None. The pilot of 29.11.2026 showed the second case
+    is common: the product memory summarizes an event and keeps an incidental fact (a relation, a place name) only inside
+    the long quote, so the checker barely sees it. A text sharing a phrase but losing an uncapitalized detail («with his
+    grandmother» without «near the shore») still reads as 'text': the report lists the matched records for a hand check."""
     fact = _needle(fact_quote).casefold()
     if not fact:
         return None
     if event.text:
         need = min(TEXT_OVERLAP_CHARS, len(fact))
         norm = _needle(event.text).casefold()
-        if any(fact[i:i + need] in norm for i in range(len(fact) - need + 1)):
+        if (any(fact[i:i + need] in norm for i in range(len(fact) - need + 1))
+                and all(name in norm for name in _names(fact_quote))):
             return 'text'
     need = min(OVERLAP_CHARS, len(fact))
     for text in (event.quote, *event.supporting_quotes):
@@ -564,6 +581,22 @@ def _in_record(event, fact_quote: str) -> str | None:
         if any(fact[i:i + need] in norm for i in range(len(fact) - need + 1)):
             return 'quote'
     return None
+
+
+def matched_records(patch: Patch, built, scenes: list[Scene], limit: int = 3) -> list[list[str]]:
+    """[(where, claim text)] of the memory records before the error scene that carry the patch fact (`_in_record`),
+    text matches first: the evidence behind a 1q or 3 diagnosis, for the report's hand check. Empty for K0, a
+    same-scene fact or an unplaced patch."""
+    if built is None:
+        return []
+    index = _Index(scenes, [patch])
+    error_scene, fact_scene = index.place_of(patch)
+    if error_scene is None or fact_scene is None or error_scene == fact_scene:
+        return []
+    past = _memory_before(built, scenes, error_scene)
+    found = [[place, event.text or ''] for event in (candidate_events(past).values() if past is not None else ())
+             if (place := _in_record(event, patch.fact_quote))]
+    return sorted(found, key=lambda item: item[0] != 'text')[:limit]
 
 
 def diagnose(patch: Patch, built, check_inputs: dict, findings: list[Finding], scenes: list[Scene]) -> int | str | None:
