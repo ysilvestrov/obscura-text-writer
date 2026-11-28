@@ -5,7 +5,7 @@ Matching is positional on normalized scene text (`patches.normalize`): a finding
 scene and its `error_quote` overlaps the span of the patch's `after` by at least `min(20, len(after))` characters. A
 finding with reversed roles (error place = the patch's fact place, fact place = `after`, both quotes verbatim) is a hit
 with failed localization. Baskets are deterministic where possible: `planted`, `wrong_fact_place`, `duplicate` and
-`fabricated` (quotes_ok False) never come from the judge; the judge (judge.py) bins only the remaining findings.
+`fabricated` (the words are not in the prose) never come from the judge; the judge (judge.py) bins only the remaining findings.
 
 Finding ids are the indexes of the findings list of one run, everywhere: baskets, the judge, the review CSV.
 Metrics are computed per run (one repeat); `aggregate` gives mean / min / max / sd over repeats and the thresholds
@@ -13,12 +13,13 @@ apply to the means.
 """
 import statistics
 from dataclasses import dataclass, field
+from functools import lru_cache
 
 from storygen.memory.projection import candidate_events
 
 from .check import MIN_QUOTE_CHARS, Finding
 from .corpus import Scene
-from .patches import TYPES, Patch, locate, normalize
+from .patches import TYPES, Patch, normalize
 
 BASKETS = ('planted', 'original', 'explained', 'no_conflict', 'vague', 'fabricated', 'duplicate', 'wrong_fact_place',
            'arguable')
@@ -44,13 +45,19 @@ FOUND = 0  # diagnose: the patch was found with honest quotes and the right fact
 _RANK = {'planted': 0, 'wrong_fact_place': 1}
 
 
+@lru_cache(maxsize=8192)
+def _norm(text: str) -> str:
+    """`patches.normalize`, memoized: scene texts are normalized once per process, not once per (finding, patch)."""
+    return normalize(text)
+
+
 def _needle(text: str) -> str:
-    return normalize(text).strip()
+    return _norm(text).strip()
 
 
-def _spans(text: str, quote: str) -> list[tuple[int, int]]:
-    """Every occurrence of the normalized quote in the normalized text, as [start, end)."""
-    needle, norm = _needle(quote), normalize(text)
+def _spans_in(norm: str, quote: str) -> list[tuple[int, int]]:
+    """Every occurrence of the normalized quote in the normalized text `norm`, as [start, end)."""
+    needle = _needle(quote)
     found, start = [], 0
     while needle and (pos := norm.find(needle, start)) != -1:
         found.append((pos, pos + len(needle)))
@@ -58,52 +65,89 @@ def _spans(text: str, quote: str) -> list[tuple[int, int]]:
     return found
 
 
-def _overlaps(text: str, quote: str, target: str) -> bool:
-    """`quote` occurs in `text` overlapping an occurrence of `target` by at least min(20, len(target)) characters."""
+def _overlaps_in(norm: str, quote: str, target: str) -> bool:
+    """`quote` occurs in the normalized text overlapping an occurrence of `target` by >= min(20, len(target)) chars."""
     need = min(OVERLAP_CHARS, len(_needle(target)))
-    targets = _spans(text, target)
-    return need > 0 and any(min(e, te) - max(s, ts) >= need for s, e in _spans(text, quote) for ts, te in targets)
+    targets = _spans_in(norm, target)
+    return need > 0 and any(min(e, te) - max(s, ts) >= need for s, e in _spans_in(norm, quote) for ts, te in targets)
 
 
-def _verbatim(text: str, quote: str) -> bool:
+def _overlaps(text: str, quote: str, target: str) -> bool:
+    return _overlaps_in(_norm(text), quote, target)
+
+
+def _shared(a: str, b: str) -> bool:
+    """Two quotes share at least min(20, len) consecutive normalized characters (no scene text needed, e.g. a fact
+    quote cited from a `<book>:start` memory record)."""
+    a, b = _needle(a), _needle(b)
+    need = min(OVERLAP_CHARS, len(a), len(b))
+    return need > 0 and any(b[i:i + need] in a for i in range(len(b) - need + 1))
+
+
+def _verbatim_in(norm: str, quote: str) -> bool:
     needle = _needle(quote)
-    return len(needle) >= MIN_QUOTE_CHARS and needle in normalize(text)
+    return len(needle) >= MIN_QUOTE_CHARS and needle in norm
 
 
-def _place(scenes: list[Scene], book: str, fragment: str) -> str | None:
-    try:
-        return locate(scenes, book, fragment)
-    except ValueError:
-        return None
+class _Index:
+    """Normalized scene texts and the (error scene, fact scene) of each patch, computed once per scoring call."""
+
+    def __init__(self, scenes: list[Scene], patches: list[Patch] = ()):
+        self.scenes = scenes
+        self.norm = {s.id: _norm(s.text) for s in scenes}
+        self.places: dict[str, tuple[str | None, str | None]] = {}
+        for p in patches:
+            self.place_of(p)
+
+    def locate(self, book: str, fragment: str) -> str | None:
+        """`patches.locate` on the cached normalized texts; None instead of ValueError."""
+        needle = _norm(fragment)
+        if not needle:
+            return None
+        return next((s.id for s in self.scenes if s.book == book and needle in self.norm[s.id]), None)
+
+    def place_of(self, p: Patch) -> tuple[str | None, str | None]:
+        if p.id not in self.places:
+            self.places[p.id] = (self.locate(p.book, p.after), self.locate(p.fact_book, p.fact_quote))
+        return self.places[p.id]
+
+    def honest(self, f: Finding) -> bool:
+        """The words are in the prose (6.2a: a fabricated quote is one that is not in the prose): the error quote is
+        verbatim in the finding's scene and the fact quote verbatim in some scene (memory quotes are prose quotes). The
+        attribution (fact scene id, reading order) is `quotes_ok`'s business, not honesty."""
+        return (_verbatim_in(self.norm.get(f.scene, ''), f.error_quote)
+                and any(_verbatim_in(norm, f.fact_quote) for norm in self.norm.values()))
 
 
-def localized(f: Finding, p: Patch, scenes: list[Scene]) -> bool:
-    """The fact place is right (brief: scene OR quote): the finding names the scene holding the patch's `fact_quote`,
-    or its fact quote overlaps `fact_quote` (≥ min(20, len(fact_quote)) chars) in that scene, e.g. a memory record cited
-    as `<book>:start`. When the fact scene is the error scene itself (a within-scene patch), naming the scene says
-    nothing, so the quotes must overlap."""
-    fact_scene = _place(scenes, p.fact_book, p.fact_quote)
+def _localized(f: Finding, p: Patch, index: _Index) -> bool:
+    error_scene, fact_scene = index.place_of(p)
     if fact_scene is None:
         return False
-    text = next(s.text for s in scenes if s.id == fact_scene)
-    overlap = _overlaps(text, f.fact_quote, p.fact_quote)
-    if f.fact_scene == fact_scene and fact_scene != _place(scenes, p.book, p.after):
+    overlap = _overlaps_in(index.norm[fact_scene], f.fact_quote, p.fact_quote)
+    if f.fact_scene == fact_scene and fact_scene != error_scene:
         return True
     return overlap
 
 
-def _relation(f: Finding, p: Patch, scenes: list[Scene], texts: dict[str, str]) -> str | None:
+def localized(f: Finding, p: Patch, scenes: list[Scene]) -> bool:
+    """The fact place is right (brief: scene OR quote): the finding names the scene holding the patch's `fact_quote`,
+    or its fact quote overlaps `fact_quote` (>= min(20, len(fact_quote)) chars) in that scene, e.g. a memory record cited
+    as `<book>:start`. When the fact scene is the error scene itself (a within-scene patch), naming the scene says
+    nothing, so the quotes must overlap."""
+    return _localized(f, p, _Index(scenes, [p]))
+
+
+def _relation(f: Finding, p: Patch, index: _Index) -> str | None:
     """'direct' (error place right), 'reversed' (roles swapped, both quotes verbatim) or None."""
-    error_scene = _place(scenes, p.book, p.after)
+    error_scene, fact_scene = index.place_of(p)
     if error_scene is None:
         return None
-    if f.scene == error_scene and _overlaps(texts[error_scene], f.error_quote, p.after):
+    if f.scene == error_scene and _overlaps_in(index.norm[error_scene], f.error_quote, p.after):
         return 'direct'
-    fact_scene = _place(scenes, p.fact_book, p.fact_quote)
     if (fact_scene is not None and f.scene == fact_scene and f.fact_scene == error_scene
-            and _verbatim(texts[fact_scene], f.error_quote) and _verbatim(texts[error_scene], f.fact_quote)
-            and _overlaps(texts[fact_scene], f.error_quote, p.fact_quote)
-            and _overlaps(texts[error_scene], f.fact_quote, p.after)):
+            and _verbatim_in(index.norm[fact_scene], f.error_quote) and _verbatim_in(index.norm[error_scene], f.fact_quote)
+            and _overlaps_in(index.norm[fact_scene], f.error_quote, p.fact_quote)
+            and _overlaps_in(index.norm[error_scene], f.fact_quote, p.after)):
         return 'reversed'
     return None
 
@@ -113,29 +157,48 @@ class Classified:
     baskets: dict[int, str] = field(default_factory=dict)  # deterministic baskets by finding id
     hits: dict[str, int] = field(default_factory=dict)     # patch id -> finding id representing the hit
     pending: list[int] = field(default_factory=list)       # finding ids for the judge
-    at_patch: set[int] = field(default_factory=set)        # further hits and fabricated findings at a patch's place
+    # every finding related to a patch: hits, their duplicates, fabricated findings at a patch's place
+    at_patch: set[int] = field(default_factory=set)
+    # unmatched findings merged into an earlier one (rule `duplicate`, reviewable: a human basket undoes the merge)
+    duplicates: list[int] = field(default_factory=list)
+    duplicate_of: dict[int, int] = field(default_factory=dict)  # rule duplicate id -> the finding it repeats
+
+    @property
+    def patch_duplicates(self) -> list[int]:
+        """Further hits of an already hit patch (not reviewable: the patch is counted once)."""
+        return sorted(i for i in self.at_patch if self.baskets.get(i) == 'duplicate')
+
+    @property
+    def reviewable(self) -> list[int]:
+        """Ids a human basket may be given to: the judged findings and the rule duplicates."""
+        return sorted(self.pending + self.duplicates)
 
 
 def classify(findings: list[Finding], patches: list[Patch], scenes: list[Scene]) -> Classified:
-    """Deterministic baskets. Per patch, the best hit represents it (`planted` before `wrong_fact_place`, then the
-    lower id); other hits of the patch are `duplicate`. A finding at a patch's error place with quotes_ok False is
-    `fabricated`, not a hit. Unmatched findings: quotes_ok False → `fabricated`; the same error and fact places as an
-    earlier unmatched finding (same scene, same fact scene, error quotes overlapping ≥ min(20, len)) → `duplicate`;
-    the rest go to the judge."""
-    texts = {s.id: s.text for s in scenes}
+    """Deterministic baskets (6.2a).
+
+    - `fabricated`: the words are not in the prose (error quote not in the finding's scene, or fact quote in no scene).
+    - At a patch's error place with honest words: `planted` when quotes_ok and localized, else `wrong_fact_place` (a
+      hit with failed localization, also for quotes_ok False from a wrong fact scene id or reading order). Reversed
+      roles: `wrong_fact_place`. Per patch the best hit represents it (`planted` first, then the lower id); its other
+      hits are `duplicate`. A finding is bound to the first patch (in `patches` order) it relates to.
+    - Unmatched, honest words: `duplicate` of an earlier unmatched finding with the same scene and fact scene, error
+      quotes overlapping in the scene and fact quotes sharing >= min(20, len) chars; otherwise pending for the judge
+      (also when quotes_ok is False: the judge sees the misplaced fact)."""
+    index = _Index(scenes, patches)
     out = Classified()
     candidates: dict[str, list[tuple[int, int]]] = {}  # patch id -> [(rank, finding id)]
     unmatched: list[int] = []
     for i, f in enumerate(findings):
         for p in patches:
-            relation = _relation(f, p, scenes, texts)
+            relation = _relation(f, p, index)
             if relation is None:
                 continue
             out.at_patch.add(i)
-            if relation == 'direct' and not f.quotes_ok:
+            if relation == 'direct' and not index.honest(f):
                 out.baskets[i] = 'fabricated'
             else:
-                ok = relation == 'direct' and localized(f, p, scenes)
+                ok = relation == 'direct' and f.quotes_ok and _localized(f, p, index)
                 candidates.setdefault(p.id, []).append((_RANK['planted' if ok else 'wrong_fact_place'], i))
             break
         else:
@@ -150,13 +213,19 @@ def classify(findings: list[Finding], patches: list[Patch], scenes: list[Scene])
     kept: list[int] = []
     for i in unmatched:
         f = findings[i]
-        if not f.quotes_ok:
+        if not index.honest(f):
             out.baskets[i] = 'fabricated'
-        elif any(findings[k].scene == f.scene and findings[k].fact_scene == f.fact_scene and _overlaps(texts.get(f.scene, ''), f.error_quote, findings[k].error_quote)
-                 for k in kept):
-            out.baskets[i] = 'duplicate'
-        else:
+            continue
+        norm = index.norm.get(f.scene, '')
+        first = next((k for k in kept if findings[k].scene == f.scene and findings[k].fact_scene == f.fact_scene
+                      and _overlaps_in(norm, f.error_quote, findings[k].error_quote)
+                      and _shared(f.fact_quote, findings[k].fact_quote)), None)
+        if first is None:
             kept.append(i)
+        else:
+            out.baskets[i] = 'duplicate'
+            out.duplicates.append(i)
+            out.duplicate_of[i] = first
     out.pending = kept
     return out
 
@@ -166,23 +235,30 @@ def match(findings: list[Finding], patches: list[Patch], scenes: list[Scene], *,
     """Patch id -> the finding that hits it, and the findings that match no patch. `duplicates`, when given, gets the
     further hits of an already hit patch. A fabricated finding at an error place is in neither (see `classify`)."""
     c = classify(findings, patches, scenes)
-    hit_ids = set(c.hits.values())
     if duplicates is not None:
-        duplicates.extend(findings[i] for i in sorted(c.at_patch - hit_ids) if c.baskets[i] == 'duplicate')
+        duplicates.extend(findings[i] for i in c.patch_duplicates)
     rest = [f for i, f in enumerate(findings) if i not in c.at_patch]
     return {p: findings[i] for p, i in c.hits.items()}, rest
 
 
+HUMAN_BASKETS = JUDGE_BASKETS + ('duplicate',)
+
+
 def final_baskets(c: Classified, judged: dict[int, str], human: dict[int, str] | None = None) -> dict[int, str]:
-    """Deterministic baskets + the judge's for pending findings, overridden by the human's (pending findings only:
-    deterministic baskets are not the judge's, so the review never sees them)."""
-    foreign = sorted(set(human or {}) - set(c.pending))
+    """Deterministic baskets + the judge's for pending findings, overridden by the human's. A human basket is allowed
+    only for `c.reviewable` (judged findings and rule duplicates; a basket other than `duplicate` undoes the merge) and
+    only from HUMAN_BASKETS. Whether the review is complete is `judge.unreviewed`'s check, surfaced by `metrics`."""
+    human = human or {}
+    foreign = sorted(set(human) - set(c.reviewable))
     if foreign:
-        raise ValueError(f'human baskets for findings outside the judged ones: {foreign}')
-    missing = [i for i in c.pending if i not in judged and i not in (human or {})]
+        raise ValueError(f'human baskets for findings outside the reviewable ones: {foreign}')
+    wrong = sorted(i for i, b in human.items() if b not in HUMAN_BASKETS)
+    if wrong:
+        raise ValueError(f'human baskets must be one of {HUMAN_BASKETS}: {wrong}')
+    missing = [i for i in c.pending if i not in judged and i not in human]
     if missing:
         raise ValueError(f'findings without a basket: {missing}')
-    out = {**c.baskets, **{i: judged[i] for i in c.pending if i in judged}, **(human or {})}
+    out = {**c.baskets, **{i: judged[i] for i in c.pending if i in judged}, **human}
     unknown = sorted({b for b in out.values() if b not in BASKETS})
     if unknown:
         raise ValueError(f'unknown baskets {unknown}')
@@ -199,7 +275,7 @@ def _rate(count: int, words: int) -> float | None:
 
 def metrics(findings: list[Finding], patches: list[Patch], scenes: list[Scene], baskets: dict[int, str], *,
             hits: dict[str, int], control: dict | None = None, usd: float | None = None,
-            seconds: float | None = None) -> dict:
+            seconds: float | None = None, unreviewed: list[int] | None = None) -> dict:
     """Metrics of one run on the patched books (6.1).
 
     - recall: patches whose hit finding ends in `planted` or `wrong_fact_place`; also within / between books and per
@@ -210,6 +286,8 @@ def metrics(findings: list[Finding], patches: list[Patch], scenes: list[Scene], 
     - control: {'findings', 'baskets', 'words'} of the unpatched books; false alarms = findings in the false-alarm
       baskets of 6.2a (FALSE_ALARM_BASKETS), per 10k control words; the raw count goes alongside.
     - arguable per 10k words: arguable findings of both runs over the words of both.
+    - unreviewed: ids of the human review sample (`judge.unreviewed`, patched and control runs) still without a human
+      basket; `review_complete` is False when any is left (the run is not valid for the gate), None when not given.
     - usd / seconds (supplied by the caller from its own accounting: the ledger has no durations and cached calls cost
       nothing) per 10k words and per book of `scenes`.
     Empty denominators give None."""
@@ -256,6 +334,8 @@ def metrics(findings: list[Finding], patches: list[Patch], scenes: list[Scene], 
         'usd_per_book': None if usd is None or not books else usd / books,
         'seconds_per_10k': None if seconds is None else _rate(seconds, words),
         'seconds_per_book': None if seconds is None or not books else seconds / books,
+        'unreviewed': None if unreviewed is None else len(unreviewed),
+        'review_complete': None if unreviewed is None else not unreviewed,
     }
 
 
@@ -288,14 +368,20 @@ def _holds(value: float | None, op: str, limit: float) -> bool | None:
     return value >= limit if op == '>=' else value <= limit
 
 
-def _cost(run: dict):
-    return run.get('usd_per_10k') if run.get('usd_per_10k') is not None else run.get('usd')
+def _costs(run: dict, k0: dict):
+    """Both costs in the same unit: usd per 10k words when both have it, else total usd when both have it, else None."""
+    for key in ('usd_per_10k', 'usd'):
+        if run.get(key) is not None and k0.get(key) is not None:
+            return run[key], k0[key]
+    return None, None
 
 
 def passes(run: dict, k0: dict | None = None) -> dict[str, bool | None]:
     """Pass / fail of each threshold for one run or for the means of the repeats; None = not measured.
     Per type: `recall_type:<type>`. With `k0`: `k0_advantage_within` / `k0_advantage_between` — recall at least
-    +0.15 over K0, or not lower at a strictly lower cost (usd per 10k words, else usd)."""
+    +0.15 over K0, or not lower at a strictly lower cost (usd per 10k words, else usd, the same unit for both).
+    `review_complete`: the human review sample is fully checked (False = the run is not valid for the gate; a mean
+    of repeats counts as complete only at 0 unreviewed)."""
     out: dict[str, bool | None] = {}
     for key, (op, limit) in THRESHOLDS.items():
         if key == 'k0_recall_gain':
@@ -305,6 +391,8 @@ def passes(run: dict, k0: dict | None = None) -> dict[str, bool | None]:
                 out[f'recall_type:{t}'] = _holds(value, op, limit)
             continue
         out[key] = _holds(run.get(key), op, limit)
+    left = run.get('unreviewed')
+    out['review_complete'] = None if left is None else round(left, 9) == 0
     if k0 is not None:
         op, gain = THRESHOLDS['k0_recall_gain']
         for scope in ('within', 'between'):
@@ -312,7 +400,7 @@ def passes(run: dict, k0: dict | None = None) -> dict[str, bool | None]:
             if ours is None or theirs is None:
                 out[f'k0_advantage_{scope}'] = None
                 continue
-            cost, k0_cost = _cost(run), _cost(k0)
+            cost, k0_cost = _costs(run, k0)
             cheaper = cost is not None and k0_cost is not None and cost < k0_cost
             out[f'k0_advantage_{scope}'] = bool(_holds(ours - theirs, op, gain)) or (round(ours - theirs, 9) >= 0 and cheaper)
     return out
@@ -346,21 +434,27 @@ def diagnose(patch: Patch, built, check_inputs: dict, findings: list[Finding], s
     error and fact scenes are located from them.
 
     - FOUND (0): a finding hits the patch with honest quotes and the right fact place;
-    - 4: a finding is at the error place (or with reversed roles), but quotes_ok is False or the localization failed;
+    - 4: a finding is at the error place (or with reversed roles), but its words are not in the prose, quotes_ok is
+      False or the localization failed;
     - 3: the fact is in the error scene itself (memory not involved), or it reached the checker's input, no finding;
     - 1: no record of the memory before the error scene overlaps the patch's fact quote (memory building);
     - 2: such a record exists, but its claim id is not in `check_inputs[error_scene]['claim_ids']` (selection, budget).
-    For K0 (`built` is None, no memory) a miss without any finding at the place returns None."""
-    texts = {s.id: s.text for s in scenes}
-    relations = [(f, _relation(f, patch, scenes, texts)) for f in findings]
-    if any(r == 'direct' and f.quotes_ok and localized(f, patch, scenes) for f, r in relations):
+    For K0 (`built` is None, no memory) a miss without any finding at the place returns None.
+    Step 1 is a heuristic: a record matches when its quote, supporting quotes or text shares 20 consecutive normalized
+    characters with `fact_quote`, so a paraphrased record reads as 1; the gate run checks each miss by hand (brief 9).
+    Call cost: the scene texts are normalized once (memoized), so diagnosing every patch of a run stays in seconds."""
+    index = _Index(scenes, [patch])
+    relations = [(f, _relation(f, patch, index)) for f in findings]
+    if any(r == 'direct' and f.quotes_ok and index.honest(f) and _localized(f, patch, index) for f, r in relations):
         return FOUND
     if any(r is not None for _, r in relations):
         return 4
     if built is None:
         return None
-    error_scene = locate(scenes, patch.book, patch.after)
-    if locate(scenes, patch.fact_book, patch.fact_quote) == error_scene:
+    error_scene, fact_scene = index.place_of(patch)
+    if error_scene is None or fact_scene is None:
+        raise ValueError(f'patch {patch.id}: error or fact place not found in the scenes')
+    if fact_scene == error_scene:
         return 3
     past = _memory_before(built, scenes, error_scene)
     claims = {claim for claim, event in (candidate_events(past).items() if past is not None else ())

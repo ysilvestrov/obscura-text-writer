@@ -1,6 +1,6 @@
 You judge one finding of an automatic continuity checker for a novel. The finding claims that a passage (the error place) contradicts something the story established earlier (the fact place). It does not match any error planted by the test, so it is either a real slip of the book's author or a false alarm.
 
-Imagine an attentive reader who has read both quoted places and the story between them. Would that reader tell the author "this needs fixing"? Put the finding in exactly one basket:
+Imagine an attentive reader who has read both quoted places and the story between them. Would that reader tell the author "this needs fixing"? You see only the two scenes, not the story between them: when the difference could be explained by events you cannot see (time passing, something said or done off-page), choose arguable, not original. Put the finding in exactly one basket:
 
 - original — a real continuity error of the book itself: the two places cannot both be true and the text gives no explanation.
 - explained — the text explains the difference: a character lies or is mistaken, time has passed, a dream, a memory or a story told inside the story, a change in a character that the text shows happening, a mystery the reader is not meant to understand yet.

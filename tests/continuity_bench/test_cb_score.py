@@ -382,20 +382,23 @@ def test_review_csv_round_trip_without_scene_text(scenes, tmp_path):
         rows = list(csv.DictReader(handle))
     assert rows[0]['id'] == '1' and rows[0]['judge_basket'] == 'arguable' and rows[0]['human_basket'] == ''
     assert rows[0]['error_quote'] == 'a new priest who sang badly' and rows[0]['fact_scene'] == 'b1-002'
-    assert j.import_review(path) == {}
+    with pytest.raises(ValueError, match=r'\[1\]'):
+        j.import_review(path)  # a sampled id with an empty cell is never skipped silently
+    assert j.import_review(path, allow_missing=True) == {}
     rows[0]['human_basket'] = 'original'
     with path.open('w', encoding='utf-8', newline='') as handle:
         writer = csv.DictWriter(handle, fieldnames=list(rows[0]))
         writer.writeheader()
         writer.writerows(rows)
     assert j.import_review(path) == {1: 'original'}
-    rows[0]['human_basket'] = 'maybe'
-    with path.open('w', encoding='utf-8', newline='') as handle:
-        writer = csv.DictWriter(handle, fieldnames=list(rows[0]))
-        writer.writeheader()
-        writer.writerows(rows)
-    with pytest.raises(ValueError):
-        j.import_review(path)
+    for wrong in ('maybe', 'planted', 'fabricated', 'wrong_fact_place'):
+        rows[0]['human_basket'] = wrong
+        with path.open('w', encoding='utf-8', newline='') as handle:
+            writer = csv.DictWriter(handle, fieldnames=list(rows[0]))
+            writer.writeheader()
+            writer.writerows(rows)
+        with pytest.raises(ValueError):
+            j.import_review(path)
 
 
 def test_disagreement_and_full_review():
@@ -419,3 +422,133 @@ def test_diagnose_finds_a_fact_inherited_through_the_product_series_start(scenes
     first = Patch('p6', 'b2', 'x', 'a new priest who sang badly', 'place_object', 'between', 'b1',
                   'her blue house on the hill', '')
     assert s.diagnose(first, built, {'b2-001': {'claim_ids': []}}, [], scenes) == 2
+
+
+# ---------------------------------------------------------------- fix round 1: honesty through the real quotes_ok
+
+def real(scenes, scene_id, error, fact_scene, fact, type_='traits', memory=frozenset()):
+    """A finding with quotes_ok from the real `check.quotes_ok` in reading order, as `run_check` sets it."""
+    from dataclasses import replace
+
+    from continuity_bench.check import quotes_ok
+    texts = {x.id: x.text for x in scenes}
+    order = {x.id: i for i, x in enumerate(scenes)}
+    f = F(scene_id, error, fact_scene, fact, type_, ok=False)
+    return replace(f, quotes_ok=quotes_ok(f, texts, memory, order))
+
+
+def test_verbatim_but_misattributed_fact_is_wrong_fact_place_not_fabricated(scenes):
+    s = score()
+    # reviewer's probe: the fact quote is verbatim in b1-002, the finding names b1-001
+    f = real(scenes, 'b2-002', ERR2, 'b1-001', FACT2, 'place_object')
+    assert f.quotes_ok is False
+    c = s.classify([f], [P2], scenes)
+    assert c.baskets == {0: 'wrong_fact_place'} and c.hits == {'p2': 0}
+    m = s.metrics([f], [P2], scenes, s.final_baskets(c, {}), hits=c.hits)
+    assert m['recall'] == 1.0 and m['localization'] == 0.0 and m['quote_honesty'] == 1.0 and m['fabricated'] == 0
+    assert s.diagnose(P2, None, {}, [f], scenes) == 4
+
+
+def test_localized_quote_branch_is_reachable_through_a_memory_record(scenes):
+    s = score()
+    memory = frozenset({('b2:start', 'Mary waited by the door of her blue house on the hill.')})
+    f = real(scenes, 'b2-002', ERR2, 'b2:start', FACT2, 'place_object', memory)
+    assert f.quotes_ok is True
+    assert s.classify([f], [P2], scenes).baskets == {0: 'planted'}
+    assert s.diagnose(P2, None, {}, [f], scenes) == s.FOUND
+
+
+def test_fact_from_a_later_scene_with_honest_words_goes_to_the_judge(scenes):
+    s = score()
+    f = real(scenes, 'b1-002', 'Tom walked to the old mill in the rain', 'b2-001', 'a new priest who sang badly',
+             'state')
+    assert f.quotes_ok is False
+    c = s.classify([f], [P1, P2], scenes)
+    assert c.pending == [0] and c.baskets == {}
+    j = judge_mod()
+    transport = JudgeTransport([json.dumps({'basket': 'no_conflict', 'reason': 'later scene'})])
+    assert j.judge({0: f}, {x.id: x.text for x in scenes}, transport, tag='K1:r0') == {0: 'no_conflict'}
+    assert transport.requests[0]['label'].startswith('judge:K1:r0:')
+
+
+def test_words_not_in_the_prose_are_fabricated(scenes):
+    s = score()
+    invented_fact = real(scenes, 'b2-002', ERR2, 'b1-002', 'her green house in the valley', 'place_object')
+    invented_error = real(scenes, 'b2-001', 'a new priest who danced well', 'b1-002', FACT2, 'state')
+    c = s.classify([invented_fact, invented_error], [P2], scenes)
+    assert c.baskets == {0: 'fabricated', 1: 'fabricated'} and c.hits == {}
+    assert s.diagnose(P2, None, {}, [invented_fact], scenes) == 4
+
+
+# ---------------------------------------------------------------- fix round 1: duplicates, review completeness
+
+def test_rule_duplicate_needs_overlapping_fact_quotes_and_is_reviewable(scenes):
+    s = score()
+    findings = [
+        F('b2-001', 'a new priest who sang badly', 'b1-002', 'Tom walked to the old mill', 'state'),
+        F('b2-001', 'new priest who sang badly on Sundays', 'b1-002', 'Tom walked to the old mill in the rain', 'state'),
+        F('b2-001', 'new priest who sang badly on Sundays', 'b1-002', 'Mary waited by the door of her blue house',
+          'state'),
+        F('b1-003', ERR1, 'b1-001', FACT1),
+        F('b1-003', 'his smooth and unmarked cheek, smiling', 'b1-001', FACT1),
+    ]
+    c = s.classify(findings, [P1], scenes)
+    assert c.pending == [0, 2]                 # another fact in the same scene is not the same error
+    assert c.duplicates == [1] and c.duplicate_of == {1: 0}
+    assert c.patch_duplicates == [4] and c.reviewable == [0, 1, 2]
+    final = s.final_baskets(c, {0: 'vague', 2: 'vague'}, {1: 'no_conflict'})  # the human undoes the merge
+    assert final[1] == 'no_conflict'
+    with pytest.raises(ValueError):
+        s.final_baskets(c, {0: 'vague', 2: 'vague'}, {4: 'original'})  # a further hit of a patch is not reviewable
+    with pytest.raises(ValueError):
+        s.final_baskets(c, {0: 'vague', 2: 'vague'}, {0: 'planted'})   # a human never plants
+    j = judge_mod()
+    sample = j.review_sample({0: 'vague', 2: 'arguable'}, duplicates=c.duplicates)
+    assert 1 in sample and 2 in sample
+
+
+def test_unreviewed_sample_makes_the_run_invalid_for_the_gate(scenes):
+    s, j = score(), judge_mod()
+    assert j.unreviewed([1, 4, 7], {1: 'vague', 4: 'original'}) == [7]
+    m = s.metrics([], [], scenes, {}, hits={}, unreviewed=[7])
+    assert m['unreviewed'] == 1 and m['review_complete'] is False
+    assert s.passes(m)['review_complete'] is False
+    done = s.metrics([], [], scenes, {}, hits={}, unreviewed=[])
+    assert done['review_complete'] is True and s.passes(done)['review_complete'] is True
+    assert s.passes(s.metrics([], [], scenes, {}, hits={}))['review_complete'] is None
+    assert s.passes(s.means(s.aggregate([done, m])))['review_complete'] is False
+
+
+def test_random_disagreement_leaves_out_the_always_reviewed():
+    j = judge_mod()
+    judged = {1: 'vague', 2: 'arguable', 3: 'original', 4: 'no_conflict'}
+    human = {1: 'vague', 2: 'original', 3: 'arguable', 4: 'no_conflict'}
+    assert j.disagreement(judged, human) == 0.5
+    assert j.random_disagreement(judged, human) == 0.0
+
+
+def test_k0_cost_is_compared_in_one_unit():
+    s = score()
+    run = {'recall_within': 0.7, 'recall_between': 0.7, 'usd': 1.0}
+    k0 = {'recall_within': 0.7, 'recall_between': 0.7, 'usd_per_10k': 2.0, 'usd': 0.5}
+    assert s.passes(run, k0)['k0_advantage_within'] is False  # total vs total: 1.0 > 0.5
+    no_cost = {'recall_within': 0.7, 'recall_between': 0.7}
+    assert s.passes(no_cost, {**no_cost, 'usd': 3.0})['k0_advantage_within'] is False
+
+
+# ---------------------------------------------------------------- fix round 1: scoring cost
+
+def test_scene_texts_are_normalized_once_per_scoring(scenes, monkeypatch):
+    s = score()
+    calls = []
+    real_normalize = s.normalize
+    monkeypatch.setattr(s, 'normalize', lambda text: calls.append(text) or real_normalize(text))
+    s._norm.cache_clear()
+    findings = [F('b2-001', 'a new priest who sang badly', 'b1-002', 'Tom walked to the old mill', 'state')] * 40
+    patches = [P1, P2] * 10
+    s.classify(findings, patches, scenes)
+    for p in patches:
+        s.diagnose(p, None, {}, findings, scenes)
+    assert all(calls.count(x.text) == 1 for x in scenes)
+    assert len(calls) <= len(scenes) + 4 + 2  # scene texts, patch fragments, the two quotes
+    s._norm.cache_clear()
