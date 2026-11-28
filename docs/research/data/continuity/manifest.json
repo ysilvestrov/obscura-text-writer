@@ -1,1 +1,20 @@
-{"series": {}}
+{
+  "series": {
+    "anne": [
+      {
+        "key": "anne1",
+        "title": "Anne of Green Gables",
+        "url": "https://www.gutenberg.org/cache/epub/45/pg45.txt",
+        "sha256": "89a5e9fb2e0bb44562a969785385366f94e1da736aebee7d9cdf459eb0b5f9f6",
+        "order": 1
+      },
+      {
+        "key": "anne2",
+        "title": "Anne of Avonlea",
+        "url": "https://www.gutenberg.org/cache/epub/47/pg47.txt",
+        "sha256": "e9a12333e4e6e047d5de8fca150ff66e45ab5e4f2bc85de3c9cdccd125512e81",
+        "order": 2
+      }
+    ]
+  }
+}
