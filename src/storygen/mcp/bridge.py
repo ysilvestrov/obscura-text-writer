@@ -90,7 +90,7 @@ PROVIDER_FIELDS = ('provider', 'model', 'base_url', 'timeout', 'response_mode', 
                    'venice_include_system_prompt', 'venice_disable_thinking', 'venice_reasoning_effort', 'openrouter_reasoning_effort')
 ROLE_FIELDS = ('context_tokens', 'max_output_tokens', 'max_input_chars', 'temperature', 'future_plan_mode', 'future_plan_count', 'stop_sequences')
 EDITOR_FIELDS = ('edit_mode', 'edit_review', 'edit_pass_limit')
-DEFAULT_KEYS = ('OPENROUTER_API_KEY', 'VENICE_API_KEY')
+DEFAULT_KEYS = ('OPENROUTER_API_KEY', 'VENICE_API_KEY', 'ANTHROPIC_API_KEY', 'OPENAI_API_KEY')
 MODELS_LIMIT = 200
 # update_scene: null is a real plan_version_id (the scene has no plan version yet), so "not given" needs its own value.
 NOT_GIVEN = ''

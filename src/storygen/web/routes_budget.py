@@ -15,7 +15,7 @@ class BudgetChange(DomainModel):
 
 
 class PriceChange(DomainModel):
-    provider:Literal['venice','openrouter']
+    provider:Literal['venice','openrouter','anthropic','openai']
     model:str
     refresh:bool=False
     input_per_million:str|None=None
