@@ -40,23 +40,33 @@ def load_manifest(path: Path) -> dict[str, list[Book]]:
 
 
 def strip_gutenberg(text: str) -> str:
-    """Drops the Gutenberg header (through the START line) and the licence (from the END line)."""
+    """Drops the Gutenberg header (through the START line) and the licence (from the END line).
+
+    Both markers are mandatory: without them licence text could reach the first or last scene.
+    """
     start = text.find(_START)
-    if start != -1:
-        newline = text.find('\n', start)
-        text = text[newline + 1:] if newline != -1 else ''
+    if start == -1:
+        raise ValueError(f'Gutenberg marker {_START!r} not found')
+    newline = text.find('
+', start)
+    text = text[newline + 1:] if newline != -1 else ''
     end = text.find(_END)
-    if end != -1:
-        text = text[:end]
-    return text
+    if end == -1:
+        raise ValueError(f'Gutenberg marker {_END!r} not found')
+    return text[:end]
 
 
 def fetch(book: Book, root: Path = ROOT) -> str:
     path = Path(root) / 'texts' / f'{book.key}.txt'
     if not path.exists():
         path.parent.mkdir(parents=True, exist_ok=True)
-        with urllib.request.urlopen(book.url, timeout=60) as response:  # noqa: S310 - fixed manifest URLs
-            path.write_bytes(response.read())
+        part = path.with_name(path.name + '.part')
+        try:
+            with urllib.request.urlopen(book.url, timeout=60) as response:  # noqa: S310 - fixed manifest URLs
+                part.write_bytes(response.read())
+            part.replace(path)
+        finally:
+            part.unlink(missing_ok=True)
     raw = path.read_bytes()
     if hashlib.sha256(raw).hexdigest() != book.sha256:
         raise ValueError(f'sha256 mismatch for {book.key}: expected {book.sha256}')
