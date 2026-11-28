@@ -1,0 +1,73 @@
+"""Task 7: K0, the whole series (or book by book) in one Claude request, no Obscura memory."""
+import json
+
+from continuity_bench.corpus import Book, Scene
+
+ERR = 'Tom touched his smooth, unmarked cheek.'
+FACT = 'Tom had a long scar on his left cheek.'
+
+
+def scene(book, index, text):
+    return Scene(book, index, f'{book}-{index:03d}', f'Chapter {index}', text, len(text.split()))
+
+
+def book(key, order):
+    return Book('s', key, key, 'u', 'h', order)
+
+
+class Fake:
+    def __init__(self, findings=None):
+        from storygen.providers.models import ProviderSettings, RoleSettings
+        self.settings = RoleSettings(provider=ProviderSettings(provider='anthropic', model='claude-sonnet-5-5',
+                                                               response_mode='json_schema'))
+        self.calls = []
+        self.findings = findings if findings is not None else [
+            {'error_quote': ERR, 'fact_scene': '', 'fact_quote': FACT, 'type': 'state', 'explanation': 'x'}]
+
+    def call(self, stage, system, user, schema, label, *, fragments=None, salt='', settings=None):
+        self.calls.append({'stage': stage, 'system': system, 'user': user, 'schema': schema, 'label': label,
+                           'salt': salt, 'settings': settings})
+        if stage == 'k0_summary':
+            return 'SUMMARY ' + 'word ' * 3000
+        return json.dumps({'findings': self.findings})
+
+
+SCENES = [scene('b1', 1, FACT), scene('b1', 2, 'Tom walked to the mill in the rain.'), scene('b2', 1, ERR)]
+BOOKS = [book('b1', 1), book('b2', 2)]
+
+
+def run(transport, **kw):
+    from continuity_bench.k0 import run_k0
+    info = {}
+    out = run_k0(SCENES, BOOKS, transport, context_tokens=kw.pop('context_tokens', 1_000_000), repeat=1,
+                 info=info, **kw)
+    return out, info
+
+
+def test_small_corpus_single_request():
+    t = Fake()
+    out, info = run(t)
+    assert len(t.calls) == 1 and info['mode'] == 'series'
+    user = t.calls[0]['user']
+    assert '=== b1-001 ===' in user and '=== b2-001 ===' in user and FACT in user
+    assert t.calls[0]['settings'].max_output_tokens == 32000
+    assert 'r1' in t.calls[0]['label'] and 'repeat1' in t.calls[0]['salt']
+    assert len(out) == 1 and out[0].scene == 'b2-001' and out[0].fact_scene == 'b1-001' and out[0].quotes_ok
+
+
+def test_small_context_goes_book_by_book():
+    t = Fake(findings=[])
+    out, info = run(t, context_tokens=100)
+    stages = [c['stage'] for c in t.calls]
+    assert info['mode'] == 'books' and stages == ['k0_check', 'k0_summary', 'k0_check']
+    assert 'SUMMARY' in t.calls[2]['user'] and 'b2-001' in t.calls[2]['user'] and 'b1-001' not in t.calls[2]['user']
+    summary = t.calls[2]['user'].split('SUMMARY', 1)[1].split('===', 1)[0]
+    assert len(('SUMMARY' + summary).split()) <= 2000
+    assert out == []
+
+
+def test_unmatched_quote_not_ok():
+    bad = [{'error_quote': 'a sentence nowhere in the book', 'fact_scene': 'b1-001', 'fact_quote': FACT,
+            'type': 'state', 'explanation': 'x'}]
+    out, _ = run(Fake(findings=bad))
+    assert out[0].scene == '' and out[0].quotes_ok is False
