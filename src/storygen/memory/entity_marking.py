@@ -93,16 +93,34 @@ class EntityResponse(BaseModel, extra='forbid'):
     records: list[EntityAnswer] = Field(max_length=500)
 
 
+def _pairs(items):
+    result = {}
+    for key, value in items:
+        if key in result:
+            raise ValueError('повторний ключ JSON')
+        result[key] = value
+    return result
+
+
+def _invalid_constant(value):
+    raise ValueError('нечислова константа JSON')
+
+
 def parse_entity_response(text: str) -> EntityResponse:
-    """The JSON object of the contract; anything else is a protocol failure with a short reason."""
+    """The JSON object of the contract (one model-only code fence is unwrapped, duplicate keys and NaN/Infinity are
+    refused, as in the sibling stages); anything else is a protocol failure with a short reason."""
+    from ..model_json import unwrap_model_json
     try:
-        return EntityResponse.model_validate(json.loads(text))
-    except json.JSONDecodeError as error:
-        raise ValueError(f'{MARK_PROTOCOL}: не JSON ({error.msg})') from None
+        return EntityResponse.model_validate(
+            json.loads(unwrap_model_json(text), object_pairs_hook=_pairs, parse_constant=_invalid_constant))
     except ValidationError as error:
         first = error.errors()[0]
         place = '.'.join(str(part) for part in first['loc'])
         raise ValueError(f'{MARK_PROTOCOL}: {place or "корінь"} — {first["msg"]}') from None
+    except json.JSONDecodeError as error:
+        raise ValueError(f'{MARK_PROTOCOL}: не JSON ({error.msg})') from None
+    except (ValueError, TypeError, RecursionError) as error:
+        raise ValueError(f'{MARK_PROTOCOL}: {error}') from None
 
 
 def resolve_answers(response: EntityResponse, records: list[EntityRecord], catalogue: Catalogue) -> dict[str, tuple[list[str], list[str]]]:

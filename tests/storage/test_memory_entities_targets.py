@@ -215,3 +215,16 @@ def test_author_mark_is_left_untouched(tmp_path):
     repo, story, loc, x, a, y = marked(tmp_path)
     prepared = prepare_entity_marks(*look(repo, story.id), {a: (['c-ola'], [loc])}, asked=[a])
     assert a not in prepared.marks and prepared.nothing_found == [] and prepared.skipped == []
+
+
+@pytest.mark.req('MEMORY-ENTITIES')
+def test_only_asked_records_are_prepared_and_state_participants_are_dropped(tmp_path):
+    from storygen.memory.journal import _add_event
+    state = lambda n, p, prev: [_add_event('character_states', f'Халат {n}', p, 'Анна йде містом', 0, ['c-ola'])]
+    repo, story, scenes, loc = interleaved(tmp_path, events=state)
+    s1, s2 = claims_of(repo, scenes[2])[:2]
+    view, current = look(repo, story.id)
+    only_participants = prepare_entity_marks(view, current, {s1: (['c-ola'], [])}, asked=[s1])
+    assert only_participants.marks == {} and only_participants.nothing_found == [s1] and only_participants.skipped == []
+    mixed = prepare_entity_marks(view, current, {s1: (['c-ola'], [loc]), s2: ([], [loc])}, asked=[s1])
+    assert mixed.marks == {s1: ([], [loc])}  # s2 не просили: у пакет не йде

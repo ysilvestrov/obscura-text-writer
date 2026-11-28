@@ -6325,6 +6325,8 @@
         "tests/memory/test_entity_marking.py::test_resolve_keeps_order_and_leaves_unanswered_records_out",
         "tests/memory/test_entity_marking.py::test_state_never_gets_participants",
         "tests/memory/test_entity_marking.py::test_structural_error_is_a_protocol_failure",
+        "tests/memory/test_entity_marking.py::test_fenced_reply_is_unwrapped_like_sibling_stages",
+        "tests/memory/test_entity_marking.py::test_envelope_duplicates_and_constants_are_protocol_failures",
         "tests/memory/test_entity_marking.py::test_groups_are_greedy_capped_and_unfit_alone_is_reported",
         "tests/storage/test_memory_entities_targets.py::test_targets_are_heads_of_every_lineage",
         "tests/storage/test_memory_entities_targets.py::test_keys_cover_every_candidate_not_only_targets",
@@ -6339,7 +6341,8 @@
         "tests/storage/test_memory_entities_targets.py::test_empty_answer_keeps_existing_model_fields",
         "tests/storage/test_memory_entities_targets.py::test_nothing_found_for_a_record_without_a_mark",
         "tests/storage/test_memory_entities_targets.py::test_gone_record_and_deleted_ids_are_skipped_with_reasons",
-        "tests/storage/test_memory_entities_targets.py::test_author_mark_is_left_untouched"
+        "tests/storage/test_memory_entities_targets.py::test_author_mark_is_left_untouched",
+        "tests/storage/test_memory_entities_targets.py::test_only_asked_records_are_prepared_and_state_participants_are_dropped"
       ]
     },
     {

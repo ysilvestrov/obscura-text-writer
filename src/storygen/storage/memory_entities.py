@@ -237,7 +237,7 @@ def prepare_entity_marks(view,story,resolved: Mapping[str,tuple[list[str],list[s
     Р19: one book_claims pass, IDs outside the cards and locations are dropped."""
     claims=book_claims(view,story.id);cards=_known_cards(view,story)
     prepared=PreparedMarks({},[],[])
-    for claim_id in dict.fromkeys([*asked,*resolved]):
+    for claim_id in dict.fromkeys(asked):
         if claim_id not in claims:
             prepared.skipped.append((claim_id,SKIP_GONE));continue
         current=story.memory_entities.get(claim_id)

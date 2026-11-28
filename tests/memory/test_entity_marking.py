@@ -76,6 +76,23 @@ def test_structural_error_is_a_protocol_failure(text):
 
 
 @pytest.mark.req('MEMORY-ENTITIES')
+def test_fenced_reply_is_unwrapped_like_sibling_stages():
+    body = '{"records":[{"record":"r1","participants":["c1"]}]}'
+    response = parse_entity_response('```json\n' + body + '\n```')
+    assert resolve_answers(response, [R('a')], CAT) == {'a': (['card-ola'], [])}
+
+
+@pytest.mark.req('MEMORY-ENTITIES')
+@pytest.mark.parametrize('text', [
+    'Ось розмітка:\n```json\n{"records":[]}\n```', '```json\n{"records":[]}\n``` Готово.',
+    '{"records":[],"records":[]}', '{"records":[{"record":"r1","record":"r2"}]}',
+    '{"records":[{"record":"r1","participants":[NaN]}]}'])
+def test_envelope_duplicates_and_constants_are_protocol_failures(text):
+    with pytest.raises(ValueError, match=MARK_PROTOCOL):
+        parse_entity_response(text)
+
+
+@pytest.mark.req('MEMORY-ENTITIES')
 def test_groups_are_greedy_capped_and_unfit_alone_is_reported():
     records = [R(str(i)) for i in range(5)]
     groups, unfit = plan_entity_groups(records, lambda g: len(g) <= 2 and g[0].claim_id != '4', max_records=60)
