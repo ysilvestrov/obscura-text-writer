@@ -78,14 +78,18 @@ def _place(scenes: list[Scene], book: str, fragment: str) -> str | None:
 
 
 def localized(f: Finding, p: Patch, scenes: list[Scene]) -> bool:
-    """The fact place is right: the fact quote overlaps the patch's `fact_quote` (≥ min(20, len(fact_quote)) chars) in
-    the scene holding it, and the finding names that scene, or `<book>:start` of the error book (a record inherited by
-    the series start snapshot without a known origin; its words still have to overlap)."""
+    """The fact place is right (brief: scene OR quote): the finding names the scene holding the patch's `fact_quote`,
+    or its fact quote overlaps `fact_quote` (≥ min(20, len(fact_quote)) chars) in that scene, e.g. a memory record cited
+    as `<book>:start`. When the fact scene is the error scene itself (a within-scene patch), naming the scene says
+    nothing, so the quotes must overlap."""
     fact_scene = _place(scenes, p.fact_book, p.fact_quote)
-    if fact_scene is None or f.fact_scene not in (fact_scene, f'{p.book}:start'):
+    if fact_scene is None:
         return False
     text = next(s.text for s in scenes if s.id == fact_scene)
-    return _overlaps(text, f.fact_quote, p.fact_quote)
+    overlap = _overlaps(text, f.fact_quote, p.fact_quote)
+    if f.fact_scene == fact_scene and fact_scene != _place(scenes, p.book, p.after):
+        return True
+    return overlap
 
 
 def _relation(f: Finding, p: Patch, scenes: list[Scene], texts: dict[str, str]) -> str | None:
@@ -115,8 +119,9 @@ class Classified:
 def classify(findings: list[Finding], patches: list[Patch], scenes: list[Scene]) -> Classified:
     """Deterministic baskets. Per patch, the best hit represents it (`planted` before `wrong_fact_place`, then the
     lower id); other hits of the patch are `duplicate`. A finding at a patch's error place with quotes_ok False is
-    `fabricated`, not a hit. Unmatched findings: quotes_ok False → `fabricated`; the same error place as an earlier
-    unmatched finding (same scene, error quotes overlapping ≥ min(20, len)) → `duplicate`; the rest go to the judge."""
+    `fabricated`, not a hit. Unmatched findings: quotes_ok False → `fabricated`; the same error and fact places as an
+    earlier unmatched finding (same scene, same fact scene, error quotes overlapping ≥ min(20, len)) → `duplicate`;
+    the rest go to the judge."""
     texts = {s.id: s.text for s in scenes}
     out = Classified()
     candidates: dict[str, list[tuple[int, int]]] = {}  # patch id -> [(rank, finding id)]
@@ -147,7 +152,7 @@ def classify(findings: list[Finding], patches: list[Patch], scenes: list[Scene])
         f = findings[i]
         if not f.quotes_ok:
             out.baskets[i] = 'fabricated'
-        elif any(findings[k].scene == f.scene and _overlaps(texts.get(f.scene, ''), f.error_quote, findings[k].error_quote)
+        elif any(findings[k].scene == f.scene and findings[k].fact_scene == f.fact_scene and _overlaps(texts.get(f.scene, ''), f.error_quote, findings[k].error_quote)
                  for k in kept):
             out.baskets[i] = 'duplicate'
         else:
@@ -169,7 +174,11 @@ def match(findings: list[Finding], patches: list[Patch], scenes: list[Scene], *,
 
 
 def final_baskets(c: Classified, judged: dict[int, str], human: dict[int, str] | None = None) -> dict[int, str]:
-    """Deterministic baskets + the judge's for pending findings, overridden by every human basket."""
+    """Deterministic baskets + the judge's for pending findings, overridden by the human's (pending findings only:
+    deterministic baskets are not the judge's, so the review never sees them)."""
+    foreign = sorted(set(human or {}) - set(c.pending))
+    if foreign:
+        raise ValueError(f'human baskets for findings outside the judged ones: {foreign}')
     missing = [i for i in c.pending if i not in judged and i not in (human or {})]
     if missing:
         raise ValueError(f'findings without a basket: {missing}')

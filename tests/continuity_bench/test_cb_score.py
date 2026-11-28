@@ -94,10 +94,21 @@ def test_wrong_fact_place_is_a_hit_with_failed_localization(scenes):
     assert s.localized(F('b2-002', ERR2, 'b1-002', FACT2, 'place_object'), P2, scenes) is True
     # the fact quote of a record inherited at the book start (scene=<book>:start) is localized by its words
     assert s.localized(F('b2-002', ERR2, 'b2:start', FACT2, 'place_object'), P2, scenes) is True
-    # the right scene with another sentence of it is not the fact place
+    # brief: the right scene OR overlapping quotes
     assert s.localized(F('b2-002', ERR2, 'b1-002', 'Tom walked to the old mill in the rain', 'place_object'),
+                       P2, scenes) is True
+    assert s.localized(F('b2-002', ERR2, 'b9-001', FACT2, 'place_object'), P2, scenes) is True
+    assert s.localized(F('b2-002', ERR2, 'b9-001', 'Tom walked to the old mill in the rain', 'place_object'),
                        P2, scenes) is False
-    assert s.localized(F('b2-002', ERR2, 'b9-001', FACT2, 'place_object'), P2, scenes) is False
+
+
+def test_within_scene_localization_needs_the_quotes(scenes):
+    s = score()
+    within = Patch('p4', 'b1', 'x', 'smiling at Mary. SECRET-PROSE-LINE', 'traits', 'within', 'b1',
+                   'Tom touched his smooth and unmarked cheek', '')
+    err = 'smiling at Mary. SECRET-PROSE-LINE'
+    assert s.localized(F('b1-003', err, 'b1-003', 'Tom touched his smooth and unmarked cheek'), within, scenes) is True
+    assert s.localized(F('b1-003', err, 'b1-003', 'never leaves the stand'), within, scenes) is False
 
 
 def test_reversed_roles_are_a_hit_not_a_false_alarm(scenes):
@@ -130,8 +141,12 @@ def test_classify_baskets_and_pending(scenes):
     assert c.baskets == {0: 'planted', 1: 'duplicate', 2: 'wrong_fact_place', 4: 'duplicate', 5: 'fabricated'}
     assert c.hits == {'p1': 0, 'p2': 2}
     assert c.pending == [3]
+    other_fact = findings[:4] + [F('b2-001', 'new priest who sang badly on Sundays', 'b1-001', FACT1, 'state')]
+    assert s.classify(other_fact, [P1, P2], scenes).pending == [3, 4]  # another fact place: not a duplicate
     final = s.final_baskets(c, {3: 'arguable'}, {3: 'original'})
     assert final[3] == 'original' and set(final) == set(range(6))
+    with pytest.raises(ValueError):
+        s.final_baskets(c, {3: 'arguable'}, {0: 'original'})  # a hit is not the reviewer's to rebin
     with pytest.raises(ValueError):
         s.final_baskets(c, {}, {})  # every pending finding needs a basket
 
@@ -389,3 +404,18 @@ def test_disagreement_and_full_review():
     assert j.disagreement(judged, {1: 'vague', 2: 'original'}) == 0.5
     assert j.disagreement(judged, {}) == 0.0
     assert j.needs_full_review(0.11) is True and j.needs_full_review(0.10) is False
+
+
+def test_diagnose_finds_a_fact_inherited_through_the_product_series_start(scenes):
+    s = score()
+    b1 = [x for x in scenes if x.book == 'b1']
+    fact = event(b1[1], 'Mary waited by the door of her blue house on the hill.')
+    journal = MemoryJournal(schema_version=4, source_prose_ids=[mirror.prose_version_id(x) for x in b1], events=[fact])
+    sources = {mirror.prose_version_id(x): x.text for x in b1}
+    start_id = mirror.start_version_id('b2')
+    inherited, text = mirror.series_start(journal, sources, start_id)
+    built = built_series(scenes, {})
+    built.starts['b2'] = (inherited, text, start_id)
+    first = Patch('p6', 'b2', 'x', 'a new priest who sang badly', 'place_object', 'between', 'b1',
+                  'her blue house on the hill', '')
+    assert s.diagnose(first, built, {'b2-001': {'claim_ids': []}}, [], scenes) == 2
