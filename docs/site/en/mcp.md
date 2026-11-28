@@ -266,7 +266,7 @@ Each story has a mode: **The chat writes**, **Obscura writes** or **I write myse
 - **The chat writes**: the chat writes drafts and goes through the scene stages itself, as described below.
 - **Obscura writes**: Obscura models write the texts. The chat still reads the story, imports the plan and characters, changes the settings and the publication, but Obscura refuses a draft or a stage result from it with the message: The story is in the "Obscura writes" mode: start the stage with start_run. Instead, the chat can start the stage with an Obscura model (see below).
 - In the **The chat writes** mode it is the other way round: the chat does not start stages with Obscura models, it writes itself. The exception is the auditor check (see below): it writes no text, so it is available in both modes.
-- **I write myself**: you write the prose ([the "I write myself" mode](workspace.md#the-i-write-myself-mode)). The chat can produce the scene brief and memory (stages from the chat) and start an auditor check, but Obscura refuses a draft, an edit or an Obscura model run that writes prose with the message: The story is in the "I write myself" mode: the author writes the prose. The next steps the chat suggests contain no draft or edit either.
+- **I write myself**: you write the prose ([the "I write myself" mode](workspace.md#the-i-write-myself-mode)). The chat can produce the scene brief and memory (stages from the chat), start an auditor check and mark memory entities (the `memory_entities` run and the stage from the chat), but Obscura refuses a draft, an edit or an Obscura model run that writes prose with the message: The story is in the "I write myself" mode: the author writes the prose. The next steps the chat suggests contain no draft or edit either.
 - Only you change the mode: in the story settings, **Writing** section, the **Who writes the texts** field. The chat cannot change it. Changing the mode does not touch texts already written or stages already started.
 
 ## Obscura runs from the chat
@@ -304,6 +304,13 @@ In either mode the chat can also start a **character search in the prose**: the 
 - Places are proposed only for scenes with your prose whose plan has no “Location:” line with a value: up to three places a scene, nested as “Village / Hut”. A place whose name is not in the scene's prose is proposed unselected. Accepted places create location cards (you see them in the “Locations” panel) and are written into the scene; a “Location:” line in the plan, if you add one later, always wins.
 - The search is allowed in either story mode, because it writes no text of the book until you accept the proposal.
 
+In either mode the chat can also start the **marking of participants and locations of old memory records** (`start_run` with the action `memory_entities`). The model of the “Memory” role gets the texts and quotes of memory records, the names of the character cards and the names of the locations, and gives the records that lack them participants and places.
+
+- The preview (without `confirm`) shows how many records and groups will be marked, the records that do not fit the limits of the “Memory” role, the maximum number of calls, the number of cards and locations and the upper bound on the cost (for a cloud model with a current price). A cloud model needs a story budget limit.
+- The chat starts the run only after your consent in the chat and only with the plan you were shown: if the cards, the locations, the memory or the model changed in the meantime, Obscura refuses the old plan (“The marking plan has changed; review it again”), and the chat has to show you the new preview. **The run costs money** at the price of the “Memory” role's model.
+- Marking does not erase earlier marking: a field the model did not give stays as it was. The result is a summary in the run status (how many records were marked, in how many nothing was found, which were skipped and why). A record where the model found nothing stays a candidate, so a new run pays for it again.
+- Marking is allowed in any of the three modes, because it writes no text of the book.
+
 ## Scene stages from the chat
 
 The chat can go through every stage of a scene itself: write the scene brief, write the draft, edit it and update the memory. For each stage it gets the same instructions as an Obscura model: the standard prompts or your own, the role settings, the story language, the rating and the memory of earlier scenes. For the draft, the writer's instructions come with the scene context.
@@ -314,6 +321,7 @@ The chat can go through every stage of a scene itself: write the scene brief, wr
 - If the previous prose changed after its memory, the chat does not get the memory task: you confirm the use of the previous memory in Obscura.
 - In the version history such versions are marked "External client: <name>". Prose edited by the chat is an editing version with this mark.
 - These tools cost no money and are not counted in the budget. If a role is not configured, Obscura uses the chat's typical context limits; it does not know the chat's own window.
+- A separate stage, `memory_entities`, marks participants and locations of old memory records by the chat itself, without paying an Obscura model and in any story mode. It goes through the book in groups: the task (`get_stage_task` with `story_id` and the cursor `after`) describes a group of records, and the answer (`save_stage_result` with the same `story_id` and `after`) is applied to the book; `next_after` is the cursor for the next group, and `null` means this group is the last. If the cards, the locations or the memory changed between the task and the answer, the answer is refused and the chat takes the task again. Such an answer does not erase existing marking.
 
 ## Importing a manuscript from the chat
 

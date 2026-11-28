@@ -30,7 +30,7 @@ IMPACT_REMOVED = 'Перевірку впливу вилучено; скорис
 class RunRequest(DomainModel):
     story_id: str
     scene_id: str | None = None
-    mode: Literal['stage','scene','remaining','prepare','rebuild_memory','evaluate','classify','edit_loop','publication_suggest','rewrite','impact','timeline_summary','memory_carry','audit','character_extract'] = 'scene'
+    mode: Literal['stage','scene','remaining','prepare','rebuild_memory','evaluate','classify','edit_loop','publication_suggest','rewrite','impact','timeline_summary','memory_carry','audit','character_extract','memory_entities'] = 'scene'
     # 'audit' (VALID-LINKS): the auditor checks the links of scene_id ('scene', R-44 PR 3) or of the whole book in
     # reading order ('story', R-44 PR 4, scene_id None). The plan fingerprint is that of the preview the author saw:
     # required for 'story', optional for 'scene' (the scene button of PR 3); Worker.enqueue compares a given one.
@@ -42,6 +42,9 @@ class RunRequest(DomainModel):
     # reading group budget (None: 5000), `extract_plan_fingerprint` the plan the author saw (Worker.enqueue compares a given one).
     group_words: int | None = Field(default=None,ge=1000,le=20000,strict=True)
     extract_plan_fingerprint: str | None = Field(default=None,pattern=r'^[a-f0-9]{64}$')
+    # 'memory_entities' (MEMORY-ENTITIES-S08): the model marks participants and locations of old memory records; scene_id None.
+    # `entities_plan_fingerprint` is the plan the author saw (Worker.enqueue compares a given one).
+    entities_plan_fingerprint: str | None = Field(default=None,pattern=r'^[a-f0-9]{64}$')
     # 'memory_carry': the model-free carry of a new memory into later journals; scene_id is the first scene to carry.
     # 'impact' (R-28) stays readable for saved runs; Worker.enqueue refuses it (IMPACT_REMOVED, R-44 PR 1).
     impact_plan_fingerprint: str | None = Field(default=None,pattern=r'^[a-f0-9]{64}$')
@@ -100,6 +103,10 @@ class RunRequest(DomainModel):
             raise ValueError('Бюджет групи й відбиток плану дозволені лише для пошуку персонажів')
         if self.mode=='character_extract' and self.scene_id is not None:
             raise ValueError('Пошук персонажів належить усьому твору, не окремій сцені')
+        if self.entities_plan_fingerprint is not None and self.mode!='memory_entities':
+            raise ValueError('Відбиток плану розмітки дозволений лише для розмітки сутностей')
+        if self.mode=='memory_entities' and self.scene_id is not None:
+            raise ValueError('Розмітка сутностей належить усьому твору, не окремій сцені')
         if self.audit_scope=='story':
             if self.scene_id is not None:
                 raise ValueError('Валідація книги належить усьому твору, не окремій сцені')

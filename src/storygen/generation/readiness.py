@@ -55,6 +55,9 @@ def preview(repo, request, view=None):
     if request.mode=='character_extract':  # R-51: a book-wide model reading, no scene
         from ..characters.extract_plan import readiness
         return readiness(repo,request,view=view)
+    if request.mode=='memory_entities':  # MEMORY-ENTITIES-S08: a book-wide model marking, no scene
+        from .entities_plan import readiness
+        return readiness(repo,request,view=view)
     if request.mode=='audit':  # VALID-LINKS: carry-pending links count (no call), never refuse the run
         from .audit_run import readiness
         return readiness(repo,request,view=view)
@@ -241,6 +244,19 @@ def pending_preview(repo,run):
             per_call=checkpoint.get('per_call_usd')
             # The price the run counts unsettled calls at, not today's fresh plan; local or no price at start: no USD,
             # and the price reason of the fresh plan stays.
+            total=usd(money(per_call)*left) if per_call is not None else None
+            result.update(calls=left,cost={'per_call_usd':per_call,'total_usd':total,
+                                           'reason':None if total is not None else result['cost']['reason']})
+        return result
+    if run.request.mode=='memory_entities':
+        from .entities_plan import readiness
+        result=readiness(repo,run.request)
+        checkpoint=run.checkpoint or {}
+        if checkpoint.get('phase')=='marking':  # a resume calls at most what is left of the bound priced at start
+            from .audit_cost import usd
+            from ..billing.models import money
+            left=max(checkpoint['calls_bound']-checkpoint['calls'],0)
+            per_call=checkpoint.get('per_call_usd')
             total=usd(money(per_call)*left) if per_call is not None else None
             result.update(calls=left,cost={'per_call_usd':per_call,'total_usd':total,
                                            'reason':None if total is not None else result['cost']['reason']})

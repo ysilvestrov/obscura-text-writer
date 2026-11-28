@@ -1,11 +1,16 @@
 """CAS for the memory-entities overlay (MEMORY-ENTITIES-S06): author edits and model batches; no journal, prose or scene writes."""
 import json
-from typing import Literal, Mapping
+from dataclasses import dataclass
+from typing import Iterable, Literal, Mapping
 
 from ..domain import MemoryEntityMark, RevisionConflict, Story
+from ..memory.entity_marking import Catalogue, EntityRecord
 from .context_view import ContextView
 
 MAX_ENTITY_MARKS=20000
+SKIP_GONE='запису вже немає в пам’яті твору'
+SKIP_IDS_GONE='картки чи локації запису видалено під час розмітки'
+SKIP_CONFLICT='твір змінювався під час застосування; запустіть розмітку знову'
 CONFLICT='Твір уже змінено. Оновіть таблицю; розмітку сутностей не збережено.'
 
 
@@ -135,3 +140,121 @@ def clear_entity_marks(repo,story_id: str,expected_revision: int,source: Literal
     def change(view,story,marks):
         for claim_id in [c for c,m in marks.items() if m.source==source]:del marks[claim_id]
     return _transaction(repo,story_id,expected_revision,change)[0]
+
+
+def _heads_of(view,story_id: str) -> list:
+    """(scene, memory_version_id) of the nearest scene with a memory head for every lineage leaf (Р17), leaves by position."""
+    from ..book.lineage import lineage_map
+    scenes=sorted(view.peek_scenes(story_id),key=lambda s:s.position)
+    items=lineage_map(view.peek_story(story_id),scenes)
+    covered={a for item in items.values() for a in item.ancestors}
+    by_id={s.id:s for s in scenes}
+    found,seen=[],set()
+    for leaf in (s for s in scenes if s.id not in covered):
+        for scene_id in (leaf.id,*reversed(items[leaf.id].ancestors)):
+            scene=by_id[scene_id];memory_id=scene.heads.get('memory')
+            if not memory_id:continue
+            if memory_id not in seen:seen.add(memory_id);found.append((scene,memory_id))
+            break
+    return found
+
+
+def lineage_memory_heads(view,story_id: str) -> list[tuple[str,str]]:
+    """Р17: (scene_id of the head, memory_version_id) for the leaf of every lineage, without repeats, leaves by position."""
+    return [(scene.id,memory_id) for scene,memory_id in _heads_of(view,story_id)]
+
+
+@dataclass(frozen=True)
+class TargetSet:
+    records: list[EntityRecord]
+    memory_ids: list[str]
+    keys: dict[str,tuple[int,str]]
+
+
+def entity_targets(view,story) -> TargetSet:
+    """Records worth marking (Р17): candidates of the lineage heads without an author record that lack effective
+    participants (facts, threads, timeline; only with character cards) or locations (only with location cards)."""
+    from ..memory.projection import candidate_events
+    from .locations import catalogue_cards
+    heads=_heads_of(view,story.id)
+    numbers={s.id:s.position+1 for s in view.peek_scenes(story.id)}
+    cards=_known_cards(view,story);places=bool(catalogue_cards(view.locations))
+    resolver=entity_resolver(view,story)
+    chosen={}  # claim_id -> (event, head scene); the newer head wins
+    for scene,memory_id in sorted(heads,key=lambda h:h[0].position,reverse=True):
+        journal=_journal_of(view,memory_id)
+        if journal is None:continue
+        try:events=candidate_events(journal)
+        except ValueError:continue
+        for claim_id,event in events.items():chosen.setdefault(claim_id,(event,scene))
+    keys,records={},[]
+    for claim_id,(event,head) in chosen.items():
+        number,scene_id=_origin(view,event,numbers,head)
+        keys[claim_id]=(number,claim_id)
+        mark=story.memory_entities.get(claim_id)
+        if mark is not None and mark.source=='author':continue
+        now=resolver.of(claim_id,event.category,event.participant_ids,event.location_ids)
+        people=bool(cards) and event.category!='character_states' and not now.participant_ids
+        where=places and not now.location_ids
+        if people or where:
+            records.append(EntityRecord(claim_id,event.category,event.text,event.quote,scene_id,number,event.source_version_id,people,where))
+    records.sort(key=lambda r:(r.scene_number,r.claim_id))
+    return TargetSet(records,[memory_id for _,memory_id in heads],keys)
+
+
+def _journal_of(view,memory_id):
+    from ..memory.kinds import _journal
+    return _journal(view,memory_id)
+
+
+def _origin(view,event,numbers,head) -> tuple[int,str]:
+    """(scene number, scene id) of the source of a record; Р32: without an active source scene, 0 and the head scene."""
+    ref=view.versions.get(event.source_version_id)
+    scene_id=ref.scene_id if ref is not None and ref.kind!='series_start' else None
+    if scene_id in numbers:return numbers[scene_id],scene_id
+    return 0,head.id
+
+
+def entity_catalogue(view,story) -> Catalogue:
+    """Cards of the current characters version in its order (other names without the main one) and canonical locations."""
+    from ..characters.names import card_names
+    from .locations import catalogue_cards
+    from .scene_cast import view_cards
+    cards=tuple((c.id,c.name,tuple(card_names(c)[1:])) for c in view_cards(view))
+    return Catalogue(cards,tuple((c.id,c.path) for c in catalogue_cards(view.locations)))
+
+
+@dataclass
+class PreparedMarks:
+    marks: dict[str,tuple[list[str],list[str]]]
+    skipped: list[tuple[str,str]]
+    nothing_found: list[str]
+
+
+def prepare_entity_marks(view,story,resolved: Mapping[str,tuple[list[str],list[str]]],asked: Iterable[str]) -> PreparedMarks:
+    """A model batch ready for apply_entity_marks. Р18: an empty field of the answer keeps the field of an existing model mark;
+    an author record is skipped silently (І4); a record the model gave nothing for and that has no mark is nothing_found.
+    Р19: one book_claims pass, IDs outside the cards and locations are dropped."""
+    claims=book_claims(view,story.id);cards=_known_cards(view,story)
+    prepared=PreparedMarks({},[],[])
+    for claim_id in dict.fromkeys(asked):
+        if claim_id not in claims:
+            prepared.skipped.append((claim_id,SKIP_GONE));continue
+        current=story.memory_entities.get(claim_id)
+        if current is not None and current.source=='author':continue
+        state=claims[claim_id].category=='character_states'
+        asked_people,asked_places=resolved.get(claim_id,([],[]))
+        if state:asked_people=[]
+        people=[i for i in dict.fromkeys(asked_people) if i in cards]
+        places=[i for i in dict.fromkeys(asked_places) if i in view.locations]
+        if (asked_people or asked_places) and not (people or places):
+            prepared.skipped.append((claim_id,SKIP_IDS_GONE));continue
+        if not (people or places):
+            if current is None:prepared.nothing_found.append(claim_id)
+            continue
+        if current is not None:
+            people=people or [i for i in current.participant_ids if i in cards]
+            places=places or [i for i in current.location_ids if i in view.locations]
+            if (people,places)==(current.participant_ids,current.location_ids):continue
+        prepared.marks[claim_id]=(people,places)
+    return prepared
