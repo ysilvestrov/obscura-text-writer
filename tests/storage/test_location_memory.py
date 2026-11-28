@@ -177,7 +177,7 @@ def test_slot_of_a_character_tracked_in_another_scene_has_no_place_detail(tmp_pa
 
 
 @pytest.mark.req('LOCATION-DETAILS')
-def test_record_closed_later_is_not_markable_from_an_earlier_scene(tmp_path):
+def test_thread_closed_by_a_fact_is_not_markable_when_viewing_the_closing_scene(tmp_path):
     repo, story, first, kitchen, ids = prepared(tmp_path)
     second = repo.list_scenes(story.id)[1]
     prose = repo.get_scene(first.id).heads['prose']
@@ -190,3 +190,34 @@ def test_record_closed_later_is_not_markable_from_an_earlier_scene(tmp_path):
     with pytest.raises(ValueError, match=DETAIL_UNKNOWN):
         set_detail_mark(repo, story.id, add.claim_id, 'hidden', revision(repo, story))
     assert set_detail_mark(repo, story.id, add.claim_id, None, revision(repo, story)).revision == revision(repo, story)
+
+
+@pytest.mark.req('LOCATION-DETAILS')
+def test_state_retired_later_stays_listed_and_markable(tmp_path):
+    # Known limitation (SPEC): `book_claims` is a setdefault over active scenes, so the earlier journal keeps a retired state.
+    repo, story, first, kitchen, ids = prepared(tmp_path)
+    second = repo.list_scenes(story.id)[1]
+    prose = repo.get_scene(first.id).heads['prose']
+    monitor = next(e for e in head_events(repo, first) if e.text == 'Один монітор')
+    retire = _change_event('retire', monitor.claim_id, 'Один монітор', 'character_states', [], prose, 'Текст', location_ids=[kitchen])
+    put_memory(repo, story, second, [monitor, retire])
+    assert 'Один монітор' in {r['text'] for r in rows_of(repo, story, kitchen)}
+    row = view_rows(repo, first)['Один монітор']
+    assert row['place_detail_markable'] is True
+    assert set_detail_mark(repo, story.id, monitor.claim_id, 'shown', revision(repo, story)).location_detail_marks[monitor.claim_id].mode == 'shown'
+
+
+@pytest.mark.req('LOCATION-DETAILS')
+def test_every_enabled_table_button_passes_the_core_check(tmp_path):
+    repo, story, first, kitchen, ids = prepared(tmp_path)
+    second = repo.list_scenes(story.id)[1]
+    prose = repo.get_scene(first.id).heads['prose']
+    monitor = next(e for e in head_events(repo, first) if e.text == 'Один монітор')
+    update = _change_event('update', monitor.claim_id, 'Два монітори', 'character_states', [], prose, 'Текст', location_ids=[kitchen])
+    put_memory(repo, story, second, [monitor, update])
+    for scene in (first, second):
+        for row in memory_view(repo, scene.id)['rows']:
+            if row['place_detail'] is not None and row['place_detail_markable']:
+                set_detail_mark(repo, story.id, row['claim_id'], 'shown', revision(repo, story))
+            elif row['place_detail'] is None:
+                assert row['category'] == 'timeline' or not row['location_ids'] or row['slot'] is not None

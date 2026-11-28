@@ -18,7 +18,7 @@ const events={};
 globalThis.CustomEvent=class{constructor(type){this.type=type;}};
 globalThis.document={body:new Element('body'),querySelector:id=>nodes[id],createElement:tag=>new Element(tag),createElementNS:(_,tag)=>new Element(tag),addEventListener:(type,fn)=>(events[type]??=[]).push(fn),dispatchEvent:event=>{for(const fn of events[event.type]||[])fn();}};
 globalThis.confirm=()=>false;
-const state={scene:{id:'s',position:0,heads:{memory:'m'},revision:0},view:{scenes:[{id:'s',position:0,title:'Початок'},{id:'s2',position:1,title:'Друга'}]},mode:'memory',bufferOrigin:'current',bufferEpoch:1,dirty:false,saving:false};
+const state={scene:{id:'s',story_id:'st',position:0,heads:{memory:'m'},revision:0},view:{scenes:[{id:'s',position:0,title:'Початок'},{id:'s2',position:1,title:'Друга'}]},mode:'memory',bufferOrigin:'current',bufferEpoch:1,dirty:false,saving:false};
 let release,hold=false,fail=false,sent;
 const response={scene:state.scene,expected_revision:0,fingerprint:'hash',memory_id:'m',can_save:true,
   rows:[{claim_id:'HIDDEN_ID',text:'Факт <img>',quote:'Доказ',supporting_quotes:['Ще один','Третій'],category:'facts',category_label:'Факт',forward:true,source_scene:1,source_title:'Початок'},
@@ -81,7 +81,7 @@ document.dispatchEvent(new CustomEvent('editor-state-changed'));await tick();
 assert.equal(memory.active(),false,'Typing JSON must not reload the table');
 assert.equal(nodes['#editor'].hidden,false);assert.equal(nodes['#editor'].value,'{"author_edit":true}');
 assert.equal(state.dirty,true);
-state.dirty=false;state.mode='memory';state.bufferOrigin='current';state.scene={id:'s2',position:1,heads:{memory:'m'},revision:0};state.bufferEpoch++;document.dispatchEvent(new CustomEvent('editor-state-changed'));await tick();assert.equal(sceneFilter.value,'s2','Changing scene resets the filter to the current scene');
+state.dirty=false;state.mode='memory';state.bufferOrigin='current';state.scene={id:'s2',story_id:'st',position:1,heads:{memory:'m'},revision:0};state.bufferEpoch++;document.dispatchEvent(new CustomEvent('editor-state-changed'));await tick();assert.equal(sceneFilter.value,'s2','Changing scene resets the filter to the current scene');
 // LOCATION-DETAILS-S04: place-detail mark of a row (Р24); two clicks in a row use the revision of the first answer.
 assert.deepEqual(placeDetailAction({place_detail:'auto',place_detail_rule:true,place_detail_markable:true}),{label:'location_details.hide',mode:'hidden',disabled:false,detail:true});
 assert.deepEqual(placeDetailAction({place_detail:'shown',place_detail_rule:false,place_detail_markable:true}),{label:'location_details.hide',mode:'auto',disabled:false,detail:true});
@@ -110,7 +110,7 @@ const before=refreshed;
 await buttonsOf(body.children[0])[0].onclick();await tick();
 assert.equal(String(buttonsOf(body.children[0])[0].textContent),'Повернути у вказівки');
 await buttonsOf(body.children[0])[0].onclick();await tick();
-assert.deepEqual(puts.map(p=>[p.url,p.body]),[['/api/stories/undefined/location-details/DET',{mode:'hidden',expected_revision:7}],['/api/stories/undefined/location-details/DET',{mode:'auto',expected_revision:8}]]);
+assert.deepEqual(puts.map(p=>[p.url,p.body]),[['/api/stories/st/location-details/DET',{mode:'hidden',expected_revision:7}],['/api/stories/st/location-details/DET',{mode:'auto',expected_revision:8}]]);
 assert.equal(refreshed-before,2,'Each saved mark refreshes the story');
 state.mode='plan';document.dispatchEvent(new CustomEvent('editor-state-changed'));
 assert.equal(panel.hidden,true);assert.equal(nodes['#editor'].hidden,false);

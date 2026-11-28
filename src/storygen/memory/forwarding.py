@@ -115,7 +115,10 @@ def memory_view_from_view(view,scene_id):
             previous_book=historical.kind=='series_start' and historical.story_id==scene.story_id
             source=next((s for s in prefix if s.id==historical.scene_id and historical.story_id==scene.story_id),None)
         mark=detail_marks.get(event.claim_id)
-        has_detail=event.category!='timeline' and not is_core_slot(event,tracked_book) and bool(e.location_ids)
+        # The button must pass `_check_record`, which judges the event of `book_claims` (a later `update` may have dropped the locations).
+        booked=claims.get(event.claim_id,event)
+        be=e if booked is event else resolver.of(booked.claim_id,booked.category,booked.participant_ids,booked.location_ids)
+        has_detail=booked.category!='timeline' and not is_core_slot(booked,tracked_book) and bool(be.location_ids)
         result['rows'].append({'claim_id':event.claim_id,'text':event.text,'category':event.category,
             'category_label':labels[event.category],'source_scene':0 if previous_book else source.position+1 if source else None,
             'source_title':'Попередня книга серії' if previous_book else source.title if source else 'Попереднє джерело','quote':event.quote,'supporting_quotes':list(event.supporting_quotes),
@@ -125,7 +128,7 @@ def memory_view_from_view(view,scene_id):
             'participants':[names[id] for id in e.participant_ids if id in names],
             'participant_ids':list(e.participant_ids),'location_ids':list(e.location_ids),'entities_source':e.source,
             'place_detail':(mark.mode if mark else 'auto') if has_detail else None,
-            'place_detail_rule':record_rule(event.category,event.character_ids,None),
+            'place_detail_rule':record_rule(booked.category,booked.character_ids,None),
             'place_detail_markable':event.claim_id in claims,
             'place_detail_hidden_at':places(mark.hidden_at) if mark else []})
     stale=view.get_version(memory_id).stale

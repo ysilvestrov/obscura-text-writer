@@ -10117,7 +10117,9 @@
         "tests/storage/test_location_memory.py::test_series_start_record_has_scene_zero_and_no_link",
         "tests/storage/test_location_memory.py::test_memory_view_rows_carry_place_detail",
         "tests/storage/test_location_memory.py::test_slot_of_a_character_tracked_in_another_scene_has_no_place_detail",
-        "tests/storage/test_location_memory.py::test_record_closed_later_is_not_markable_from_an_earlier_scene",
+        "tests/storage/test_location_memory.py::test_thread_closed_by_a_fact_is_not_markable_when_viewing_the_closing_scene",
+        "tests/storage/test_location_memory.py::test_state_retired_later_stays_listed_and_markable",
+        "tests/storage/test_location_memory.py::test_every_enabled_table_button_passes_the_core_check",
         "tests/web/test_memory_table_ui.py::test_memory_table_selection_conflict_and_async_save",
         "tests/web/test_locations_ui.py::test_panel_rows"
       ],
