@@ -222,7 +222,7 @@ def identity(args, corpus: Corpus) -> dict:
     """`basis`: what a phase's answers depend on; `hash`: basis + configs + repeats (the gate hash)."""
     basis = {
         'set': corpus.name, 'subset': corpus.subset, 'model': args.model, 'effort': args.effort,
-        'char_budget': args.char_budget, 'code': code_version(),
+        'char_budget': args.char_budget, 'code': code_version(), 'memory_response_mode': mirror.MEMORY_RESPONSE_MODE,
         'build_prompts': build_prompts_digest(args.model, args.effort), 'check_prompt': check_mod.prompt_id(),
         'judge_prompt': judge_mod.prompt_id(), 'k0_prompt': k0_prompt_id(),
         'patches_sha256': _sha_file(corpus.files['patches']), 'manifest_sha256': _sha_file(corpus.files['manifest']),
