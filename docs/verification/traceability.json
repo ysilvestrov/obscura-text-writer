@@ -6313,6 +6313,36 @@
       ]
     },
     {
+      "id": "MEMORY-ENTITIES-S08",
+      "requirement": "MEMORY-ENTITIES",
+      "scope": "Перша редакція (Task 1 PR 2b): цілі розмітки — кандидати голів пам’яті кожного родоводу без записів автора, ланцюжок, запис без сцени походження, ключі всіх кандидатів, потрібні поля за картками, каталог і контракт відповіді з короткими ID, групи; пакет не стирає розмітку моделі порожньою відповіддю, пропускає запис, якого немає, і видалені ID. Запуск, перегляд, чат і 409 додають наступні задачі. Перевірка зазначеного сценарію; не є доказом усієї вимоги.",
+      "tests": [
+        "tests/memory/test_entity_marking.py::test_catalogue_text_uses_short_ids_and_other_names",
+        "tests/memory/test_entity_marking.py::test_catalogue_numbers_follow_the_order",
+        "tests/memory/test_entity_marking.py::test_records_text_names_what_is_needed",
+        "tests/memory/test_entity_marking.py::test_record_json_round_trip",
+        "tests/memory/test_entity_marking.py::test_resolve_maps_short_ids_and_drops_unknown_and_unasked",
+        "tests/memory/test_entity_marking.py::test_resolve_keeps_order_and_leaves_unanswered_records_out",
+        "tests/memory/test_entity_marking.py::test_state_never_gets_participants",
+        "tests/memory/test_entity_marking.py::test_structural_error_is_a_protocol_failure",
+        "tests/memory/test_entity_marking.py::test_groups_are_greedy_capped_and_unfit_alone_is_reported",
+        "tests/storage/test_memory_entities_targets.py::test_targets_are_heads_of_every_lineage",
+        "tests/storage/test_memory_entities_targets.py::test_keys_cover_every_candidate_not_only_targets",
+        "tests/storage/test_memory_entities_targets.py::test_record_without_a_source_scene_takes_the_head_scene",
+        "tests/storage/test_memory_entities_targets.py::test_chain_book_uses_the_last_memory_head_only",
+        "tests/storage/test_memory_entities_targets.py::test_author_mark_and_complete_records_are_not_targets",
+        "tests/storage/test_memory_entities_targets.py::test_no_location_cards_means_participants_only",
+        "tests/storage/test_memory_entities_targets.py::test_no_character_cards_means_locations_only",
+        "tests/storage/test_memory_entities_targets.py::test_book_without_any_cards_has_no_targets",
+        "tests/storage/test_memory_entities_targets.py::test_state_needs_only_locations",
+        "tests/storage/test_memory_entities_targets.py::test_catalogue_lists_cards_with_other_names_and_canonical_locations",
+        "tests/storage/test_memory_entities_targets.py::test_empty_answer_keeps_existing_model_fields",
+        "tests/storage/test_memory_entities_targets.py::test_nothing_found_for_a_record_without_a_mark",
+        "tests/storage/test_memory_entities_targets.py::test_gone_record_and_deleted_ids_are_skipped_with_reasons",
+        "tests/storage/test_memory_entities_targets.py::test_author_mark_is_left_untouched"
+      ]
+    },
+    {
       "id": "MEMORY-SUMMARY-S01",
       "requirement": "MEMORY-SUMMARY",
       "scope": "Блоки пласкої книги й книги з частинами, кошик, пороги рекомендації й заміни, старий payload.",

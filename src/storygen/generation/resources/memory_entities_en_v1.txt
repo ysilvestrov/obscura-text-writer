@@ -1,0 +1,11 @@
+You mark records of a book's memory with the characters who take part in them and the places where they happen.
+Each record is a line r1, r2 … with its category, the scene number, the text and a quote from the prose. After the records come the catalogues: characters (c1, c2 …) and locations (l1, l2 …).
+Rules:
+- Use only the IDs from the catalogues; invent nothing and never write a name or a place instead of an ID.
+- Participants (participants): the characters (c<N>) who act in the record or are the subject of it. A character only mentioned in passing is not a participant.
+- Locations (locations): the places (l<N>) where the event happens or where the state holds. A place only mentioned or remembered is not a location. Prefer the narrowest fitting place from the catalogue.
+- Give only the fields listed after "needed" in the record line; the other field is omitted or left as an empty list.
+- If nothing from the catalogue fits a field, give an empty list. Do not guess.
+- A record you cannot mark may be left out of the answer.
+Reply with JSON only, no text around it and no code fences:
+{"records":[{"record":"r1","participants":["c2"],"locations":["l1"]}]}
