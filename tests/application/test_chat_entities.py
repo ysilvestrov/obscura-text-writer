@@ -196,3 +196,111 @@ def test_chat_routes_work_in_every_mode_from_the_bridge(tmp_path, mode):  # Р26
 @pytest.mark.req('MEMORY-ENTITIES')
 def test_chat_task_route_is_guarded_for_long_prose():
     assert '/api/stories/{story_id}/memory-entities/chat-task' in GENERATIVE_GET
+
+
+def refuse(monkeypatch, repo, story, *indexes):
+    """Make the records at `indexes` of the targets not fit the role alone (SKIP_INPUT_LIMIT), the others fit as before."""
+    from storygen.characters.extract import SKIP_INPUT_LIMIT
+    from storygen.generation import entities_context
+    refused = {targets(repo, story)[i].claim_id for i in indexes}
+    real = entities_context.build_entities_context
+
+    def build(repo_, story_id, settings, catalogue, group, memory_ids):
+        if any(r.claim_id in refused for r in group):
+            return SKIP_INPUT_LIMIT
+        return real(repo_, story_id, settings, catalogue, group, memory_ids)
+    monkeypatch.setattr(entities_context, 'build_entities_context', build)
+    return refused
+
+
+def plan_first(repo, story, after=None, maximum=60):
+    """The first group of `plan_entity_groups` over all the targets after the cursor, with the real fits of the preview."""
+    from storygen.generation.entities_context import build_entities_context, resolve_marker
+    from storygen.memory.entity_marking import plan_entity_groups
+    from storygen.storage.memory_entities import entity_catalogue
+    view, current = repo.context_view(story.id), repo.get_story(story.id)
+    found = entity_targets(view, current)
+    records = [r for r in found.records if after is None or (r.scene_number, r.claim_id) > found.keys[after]]
+    marker = resolve_marker({'memory': PAIRS})
+    catalogue = entity_catalogue(view, current)
+    groups, unfit = plan_entity_groups(records, lambda g: not isinstance(
+        build_entities_context(repo, story.id, marker, catalogue, g, found.memory_ids), str), maximum)
+    return [r.claim_id for r in groups[0]] if groups else [], [r.claim_id for r in unfit]
+
+
+@pytest.mark.req('MEMORY-ENTITIES')
+def test_window_doubles_until_the_first_group_is_certain(tmp_path, monkeypatch):
+    from storygen.application import chat_entities
+    monkeypatch.setattr(chat_entities, 'MAX_GROUP_RECORDS', 1)  # the first window holds two records
+    repo, story, _, _ = book(tmp_path, local_role())
+    all_ids = [r.claim_id for r in targets(repo, story)]
+    refused = refuse(monkeypatch, repo, story, 0, 1, 2)  # the whole first window is unfit, so the window has to double
+    task = entities_task(repo, story.id)
+    assert task['records_count'] == 1 and task['next_after'] is None
+    assert {w['claim_id'] for w in task['warnings']} == refused and all(w['reason'] for w in task['warnings'])
+    assert 'Подія сцени 4' in task['material'] and 'Подія сцени 3' not in task['material']
+    monkeypatch.undo()
+    monkeypatch.setattr(chat_entities, 'MAX_GROUP_RECORDS', 1)
+    assert all_ids and plan_first(repo, story, maximum=1)[0] == [all_ids[0]]  # the reference planner with the same maximum
+    seen, after = [], None
+    while True:  # the cursor walk asks every target exactly once and ends in DONE
+        task = entities_task(repo, story.id, after=after)
+        if not task['records_count']:
+            assert task['message'] == DONE
+            break
+        assert task['records_count'] == 1
+        seen.append(task['material'])
+        out = entities_result(repo, story.id, after, task['task_fingerprint'], '{"records":[]}', ORIGIN)
+        assert out['nothing_found'] == 1
+        after = task['next_after']
+        if after is None:
+            break
+    assert len(seen) == 4 and len(set(seen)) == 4
+
+
+@pytest.mark.req('MEMORY-ENTITIES')
+def test_first_group_equals_the_planner_over_all_targets(tmp_path):
+    repo, story, _, _ = book(tmp_path, PAIRS)
+    ids = [r.claim_id for r in targets(repo, story)]
+    task = entities_task(repo, story.id)
+    assert plan_first(repo, story)[0] == ids[:2] and task['next_after'] == ids[1]
+    second = entities_task(repo, story.id, after=ids[1])
+    assert plan_first(repo, story, ids[1])[0] == ids[2:] and second['next_after'] is None
+
+
+@pytest.mark.req('MEMORY-ENTITIES')
+def test_trailing_records_that_do_not_fit_are_warned_and_end_the_cursor(tmp_path, monkeypatch):
+    repo, story, _, _ = book(tmp_path, PAIRS)
+    ids = [r.claim_id for r in targets(repo, story)]
+    refuse(monkeypatch, repo, story, 2, 3)
+    task = entities_task(repo, story.id)
+    assert task['records_count'] == 2 and task['next_after'] is None
+    assert [w['claim_id'] for w in task['warnings']] == ids[2:] and all(w['reason'] for w in task['warnings'])
+    assert entities_result(repo, story.id, None, task['task_fingerprint'], answer_for(task), ORIGIN)['next_after'] is None
+    done = entities_task(repo, story.id, after=ids[1])
+    assert done['records_count'] == 0 and done['message'] == DONE and [w['claim_id'] for w in done['warnings']] == ids[2:]
+
+
+@pytest.mark.req('MEMORY-ENTITIES')
+def test_skipped_head_records_are_warned(tmp_path, monkeypatch):
+    repo, story, _, _ = book(tmp_path, PAIRS)
+    ids = [r.claim_id for r in targets(repo, story)]
+    refuse(monkeypatch, repo, story, 0)
+    task = entities_task(repo, story.id)
+    assert [w['claim_id'] for w in task['warnings']] == ids[:1] and task['records_count'] == 2
+    assert 'Подія сцени 1' not in task['material'] and task['next_after'] == ids[2]
+
+
+@pytest.mark.req('MEMORY-ENTITIES')
+def test_vanished_cursor_claim_is_stale(tmp_path):
+    repo, story, scenes, _ = book(tmp_path, PAIRS)
+    ids = [r.claim_id for r in targets(repo, story)]
+    task = entities_task(repo, story.id, after=ids[2])  # the group of the last record
+    assert task['records_count'] == 1 and 'Подія сцени 4' in task['material']
+    remove_memory(repo, scenes[3])  # the memory head with the last claim is gone
+    assert ids[3] not in entity_targets(repo.context_view(story.id), repo.get_story(story.id)).keys
+    with pytest.raises(RevisionConflict, match=re.escape(STALE_CURSOR)):
+        entities_task(repo, story.id, after=ids[3])
+    with pytest.raises(RevisionConflict, match=re.escape(STALE_TASK)):
+        entities_result(repo, story.id, ids[2], task['task_fingerprint'], answer_for(task), ORIGIN)
+    assert repo.get_story(story.id).memory_entities == {}

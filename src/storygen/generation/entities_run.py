@@ -74,7 +74,7 @@ def _close(coordinator, run, state, partial, exhausted=False):
     _finish(coordinator, run, state)
 
 
-def _apply(repo, story_id: str, resolved, asked: list[str]) -> tuple[int, int, list[tuple[str, str]]]:
+def apply_group(repo, story_id: str, resolved, asked: list[str]) -> tuple[int, int, list[tuple[str, str]]]:
     """(marked, nothing_found, skipped) of one answered group. Р19: the sieve runs over the book as it is now; the first
     `RevisionConflict` is re-read once, the second skips the batch; a `ValueError` of the transaction (a race between the
     sieve and the write) skips it with its text."""
@@ -169,7 +169,7 @@ def execute(coordinator, run_id: str) -> None:
         applied = None
         if attempt.state == 'completed':  # the answer is paid: it is applied even while a cancel is pending
             response = EntityResponse.model_validate(attempt.context['entities_response'])
-            applied = _apply(repo, run.story_id, resolve_answers(response, records, catalogue), ids)
+            applied = apply_group(repo, run.story_id, resolve_answers(response, records, catalogue), ids)
         with coordinator.condition:
             current = coordinator.get_run(run_id)
             coordinator.event(run_id, 'stage_finished', {'attempt_id': attempt.id, 'state': attempt.state,
