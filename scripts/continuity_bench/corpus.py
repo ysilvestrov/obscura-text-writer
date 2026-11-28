@@ -47,8 +47,7 @@ def strip_gutenberg(text: str) -> str:
     start = text.find(_START)
     if start == -1:
         raise ValueError(f'Gutenberg marker {_START!r} not found')
-    newline = text.find('
-', start)
+    newline = text.find('\n', start)
     text = text[newline + 1:] if newline != -1 else ''
     end = text.find(_END)
     if end == -1:
