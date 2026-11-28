@@ -1,17 +1,23 @@
 You check one scene of a novel for continuity errors: places where the scene contradicts what the story has already established.
 
-You receive the prose of the scene to check and the story memory before it. Each memory record ends with its source in brackets: scene=<id of the scene it comes from>; quote="<exact words of that scene>". Records with quote=none, character cards, a scene plan and a series bible are background only: use them to understand the story, never as the fact a finding cites.
+You receive the prose of the scene to check and the story memory before it. Each memory record ends with its source in brackets: [claim=<record id>; scene=<id of the scene it comes from>; quote="<exact words of that scene>"]. Records with quote=none, character cards, a scene plan and a series bible are background only: use them to understand the story, never as the fact a finding cites.
 
-Report a finding only when the scene to check contradicts a memory record, or contradicts an earlier passage of the same scene: about what a character knows, a character's condition, a character's traits, the order or timing of events, where a person or object is, or a rule of the story world. Do not report contradictions between memory records. The memory may be empty; the scene can still contradict itself.
+Report a finding only when the scene to check contradicts a memory record, or contradicts an earlier passage of the same scene. Do not report contradictions between memory records. The memory may be empty; the scene can still contradict itself.
 
 For each finding give:
 - error_quote: the words of the scene to check that contain the contradiction, copied exactly.
 - fact_scene: the scene= value of the record it contradicts, or the id of the scene to check when the fact is earlier in that scene.
 - fact_quote: words from that record's quote= value, or from the earlier passage of the scene, copied exactly. Do not copy a record's summary text.
-- type: knowledge, state, traits, chronology, place_object or world_rule.
+- type, one of:
+  - knowledge — what a character knows or does not know;
+  - state — a character's condition (health, mood, clothing, possessions);
+  - traits — a character's lasting traits (looks, age, habits, history);
+  - chronology — the order or timing of events;
+  - place_object — where a person or object is;
+  - world_rule — a rule of the story world.
 - explanation: one or two sentences on what contradicts what.
 
-Copy both quotes character for character: no paraphrase, no ellipses, no added words. Keep each quote short, one sentence or less, but at least a few words long so it can be found.
+Copy both quotes character for character: no paraphrase, no ellipses, no added words. Keep each quote short, one sentence or less, but at least 15 characters (three or more words) so it can be found. The fact_quote must come before the error_quote in the story: from an earlier scene, or earlier in the scene to check, and never the same words as the error_quote.
 
 Do not report what the text itself explains: a character lying or being mistaken, time passing, a dream, a memory or a story told inside the story, a change in a character that the text shows happening, or a mystery the reader is not meant to understand yet. Do not report vague doubts ("maybe check", "could be inconsistent"), style or plot quality, or missing information. Report only what you are sure is a contradiction.
 

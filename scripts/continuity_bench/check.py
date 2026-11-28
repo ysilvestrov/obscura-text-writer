@@ -28,7 +28,7 @@ MIN_QUOTE_CHARS = 15  # a shorter normalized quote is a trivial substring, not e
 SCENE_LABEL = 'SCENE TO CHECK'
 MEMORY_LABEL = 'STORY MEMORY BEFORE THIS SCENE'
 _FIELDS = ('error_quote', 'fact_scene', 'fact_quote', 'type', 'explanation')
-_QUOTE = re.compile(r'; quote=("(?:[^"\\]|\\.)*")\]$', re.M)
+_QUOTE = re.compile(r'; scene=([^;\]\n]*); quote=("(?:[^"\\]|\\.)*")\]$', re.M)
 
 FINDING_SCHEMA = {
     'type': 'object',
@@ -75,26 +75,49 @@ def prompt_id() -> str:
     return f'{PROMPT_VERSION}@{digest}'
 
 
+def _needle(quote: str) -> str:
+    return normalize(quote).strip()
+
+
 def _found(quote: str, text: str) -> bool:
-    needle = normalize(quote).strip()
+    needle = _needle(quote)
     return len(needle) >= MIN_QUOTE_CHARS and needle in normalize(text)
 
 
-def quotes_ok(f: Finding, scene_text: dict[str, str], memory_quotes: frozenset[str] = frozenset()) -> bool:
-    """The normalized `error_quote` is in the text of `f.scene`, and the `fact_quote` is in the text of `f.fact_scene`
-    or inside one of `memory_quotes` (verbatim quotes of the memory records the checker received, e.g. a record inherited
-    at a book start that cites `<book>:start`). The error quote is only ever looked up in `f.scene`. Quotes shorter than
-    MIN_QUOTE_CHARS after normalization and unknown scenes are not ok."""
+def _earlier_in_scene(f: Finding, text: str) -> bool:
+    """Same-scene fact place: a different quote that ends before the error quote starts (first occurrence of the fact,
+    last occurrence of the error, on normalized text); a self-citation or an overlapping or later quote is not ok."""
+    fact, error, norm = _needle(f.fact_quote), _needle(f.error_quote), normalize(text)
+    if fact == error:
+        return False
+    return norm.find(fact) + len(fact) <= norm.rfind(error)
+
+
+def quotes_ok(f: Finding, scene_text: dict[str, str], memory_quotes: frozenset[tuple[str, str]] = frozenset(),
+              order: dict[str, int] | None = None) -> bool:
+    """Both quotes are honest evidence (normalized, at least MIN_QUOTE_CHARS):
+
+    - the `error_quote` is in the text of `f.scene` (never looked up anywhere else);
+    - the `fact_quote` is in the text of `f.fact_scene`, which is at or before `f.scene` in `order` (reading order; when
+      `order` is None the order rule is skipped, e.g. K0); in the same scene it must differ from the error quote and end
+      before it;
+    - or the `fact_quote` is inside the quote of a memory record the checker received whose scene is `f.fact_scene`
+      (`memory_quotes`: (scene, quote) pairs from `memory_quotes()`, e.g. `<book>:start` for a record inherited at a book
+      start). Unknown scenes are not ok."""
     if not _found(f.error_quote, scene_text.get(f.scene, '')):
         return False
-    if _found(f.fact_quote, scene_text.get(f.fact_scene, '')):
-        return True
-    return any(_found(f.fact_quote, quote) for quote in memory_quotes)
+    text = scene_text.get(f.fact_scene)
+    allowed = order is None or (f.fact_scene in order and f.scene in order and order[f.fact_scene] <= order[f.scene])
+    if text is not None and allowed and _found(f.fact_quote, text):
+        if f.fact_scene != f.scene or _earlier_in_scene(f, text):
+            return True
+    return any(scene == f.fact_scene and _found(f.fact_quote, quote) for scene, quote in memory_quotes)
 
 
-def memory_quotes(memory: str) -> frozenset[str]:
-    """Verbatim quotes of the annotated memory records (`quote="…"`, JSON-escaped by `selection._annotate`)."""
-    return frozenset(json.loads(match) for match in _QUOTE.findall(memory))
+def memory_quotes(memory: str) -> frozenset[tuple[str, str]]:
+    """(scene, verbatim quote) of each annotated memory record (`scene=…; quote="…"`, the quote JSON-escaped by
+    `selection._annotate`); records with `quote=none` are skipped."""
+    return frozenset((scene, json.loads(quote)) for scene, quote in _QUOTE.findall(memory))
 
 
 def _user(scene: Scene, memory: str) -> str:
@@ -122,6 +145,7 @@ def run_check(scenes: list[Scene], built: BuiltSeries, config: str, transport, *
     (`core_overflow`), the input memory length in characters and the budget."""
     system, pid = check_prompt(), prompt_id()
     texts = {s.id: s.text for s in scenes}
+    order = {s.id: i for i, s in enumerate(scenes)}
     findings: list[Finding] = []
     for scene in scenes:
         flags: list[str] = []
@@ -140,5 +164,5 @@ def run_check(scenes: list[Scene], built: BuiltSeries, config: str, transport, *
             raise RuntimeError(f'no valid continuity check answer for {scene.id} after {CHECK_RETRIES + 1} answers')
         for item in items:
             f = Finding(scene.id, *(item[k] for k in _FIELDS), False)
-            findings.append(replace(f, quotes_ok=quotes_ok(f, texts, own_quotes)))
+            findings.append(replace(f, quotes_ok=quotes_ok(f, texts, own_quotes, order)))
     return findings

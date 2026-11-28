@@ -118,7 +118,7 @@ def test_fact_place_may_be_earlier_in_the_same_scene():
 @pytest.mark.parametrize('error, fact', [('', SCAR), ('  ', SCAR), (SMOOTH, ''), (SMOOTH, ' \t ')])
 def test_empty_quotes_are_not_ok(error, fact):
     texts = {'b1-001': SCAR, 'b1-002': SMOOTH}
-    assert quotes_ok(Finding('b1-002', error, 'b1-001', fact, 'traits', '', False), texts, frozenset({SCAR})) is False
+    assert quotes_ok(Finding('b1-002', error, 'b1-001', fact, 'traits', '', False), texts, frozenset({('b1-001', SCAR)})) is False
 
 
 @pytest.mark.parametrize('error, fact, ok', [
@@ -129,21 +129,65 @@ def test_empty_quotes_are_not_ok(error, fact):
 ])
 def test_short_quotes_are_not_ok(error, fact, ok):
     texts = {'b1-001': SCAR, 'b1-002': SMOOTH}
-    assert quotes_ok(Finding('b1-002', error, 'b1-001', fact, 'traits', '', False), texts, frozenset({SCAR})) is ok
+    assert quotes_ok(Finding('b1-002', error, 'b1-001', fact, 'traits', '', False), texts, frozenset({('b1-001', SCAR)})) is ok
 
 
 def test_unknown_fact_scene_is_not_ok_without_error():
     texts = {'b1-002': SMOOTH}
     assert quotes_ok(Finding('b1-002', SMOOTH, 'b1:start', SCAR, 'traits', '', False), texts) is False
-    assert quotes_ok(Finding('b9-001', SMOOTH, 'b1-001', SCAR, 'traits', '', False), texts, frozenset({SCAR})) is False
+    assert quotes_ok(Finding('b9-001', SMOOTH, 'b1-001', SCAR, 'traits', '', False), texts,
+                     frozenset({('b1-001', SCAR)})) is False
 
 
 def test_fact_quote_may_come_from_a_memory_record():
     texts = {'b1-002': SMOOTH}
     f = Finding('b1-002', SMOOTH, 'b1:start', 'a  scar on the “cheek”', 'traits', '', False)
     assert quotes_ok(f, texts) is False
-    assert quotes_ok(f, texts, frozenset({'He had a mole.'})) is False
-    assert quotes_ok(f, texts, frozenset({'He had a scar on the "cheek".'}))
+    assert quotes_ok(f, texts, frozenset({('b1:start', 'He had a mole.')})) is False
+    assert quotes_ok(f, texts, frozenset({('b1:start', 'He had a scar on the "cheek".')}))
+
+
+def test_memory_fact_with_a_wrong_fact_scene_is_not_ok():
+    texts = {'b1-002': SMOOTH}
+    record = frozenset({('b1-001', SCAR)})
+    assert quotes_ok(Finding('b1-002', SMOOTH, 'b9-999', SCAR, 'traits', '', False), texts, record) is False
+    assert quotes_ok(Finding('b1-002', SMOOTH, 'b1:start', SCAR, 'traits', '', False), texts, record) is False
+    assert quotes_ok(Finding('b1-002', SMOOTH, 'b1-001', SCAR, 'traits', '', False), texts, record) is True
+
+
+def test_fact_from_a_later_scene_is_not_ok():
+    texts = {'b1-001': SMOOTH, 'b1-002': SCAR}
+    order = {'b1-001': 0, 'b1-002': 1}
+    f = Finding('b1-001', SMOOTH, 'b1-002', SCAR, 'traits', '', False)
+    assert quotes_ok(f, texts, order=order) is False
+    assert quotes_ok(f, texts) is True  # no order given (K0): the order rule is skipped
+    assert quotes_ok(Finding('b1-002', SCAR, 'b1-001', SMOOTH, 'traits', '', False), texts, order=order) is True
+    # a scene missing from the order map is not an allowed fact place
+    assert quotes_ok(Finding('b1-002', SCAR, 'b1-001', SMOOTH, 'traits', '', False), texts,
+                     order={'b1-002': 1}) is False
+
+
+def test_same_scene_self_citation_is_not_ok():
+    texts = {'b1-002': SCAR + ' Later: ' + SMOOTH}
+    assert quotes_ok(Finding('b1-002', SMOOTH, 'b1-002', SMOOTH, 'traits', '', False), texts) is False
+    assert quotes_ok(Finding('b1-002', SMOOTH, 'b1-002', ' His  cheek was smooth and clean. ', 'traits', '', False),
+                     texts) is False
+
+
+def test_same_scene_fact_after_the_error_is_not_ok():
+    texts = {'b1-002': SCAR + ' Later: ' + SMOOTH}
+    assert quotes_ok(Finding('b1-002', SCAR, 'b1-002', SMOOTH, 'traits', '', False), texts) is False
+    # overlapping quotes are not a fact place before the error either
+    assert quotes_ok(Finding('b1-002', 'his cheek. Later: His', 'b1-002', 'a scar on his cheek', 'traits', '', False),
+                     texts) is False
+
+
+def test_memory_quotes_are_scene_quote_pairs():
+    from continuity_bench.check import memory_quotes
+    memory = ('- Tom has a scar. [claim=mc_1; scene=b1-001; quote=' + json.dumps('He said "no"; then left.') + ']\n'
+              '- Tom is tall. [claim=mc_2; scene=b1:start; quote="Tom was tall."]\n'
+              '- Author note. [claim=mc_3; scene=b1-002; quote=none (author record)]')
+    assert memory_quotes(memory) == frozenset({('b1-001', 'He said "no"; then left.'), ('b1:start', 'Tom was tall.')})
 
 
 def test_error_quote_is_never_taken_from_memory():
@@ -234,15 +278,36 @@ def test_invalid_answer_is_retried_with_a_new_salt(scenes, built):
 
 
 @pytest.mark.parametrize('config', ['K1', 'K4'])
-def test_a_fact_quote_of_a_memory_record_given_as_input_is_accepted(scenes, built, config):
+def test_a_fact_quote_of_a_memory_record_given_as_input_is_accepted(scenes, built, config, monkeypatch):
     def findings(user):
         if TEXTS[2] not in user:
             return []
         return [{'error_quote': 'his smooth, unmarked cheek', 'fact_scene': 'b1:start',
+                 'fact_quote': 'a long scar on his left cheek', 'type': 'traits', 'explanation': ''},
+                {'error_quote': 'his smooth, unmarked cheek', 'fact_scene': 'b9-999',
                  'fact_quote': 'a long scar on his left cheek', 'type': 'traits', 'explanation': ''}]
 
+    import continuity_bench.check as check
+    real = check.check_input
+
+    def inherited(scene, built, config, char_budget, *, flags=None):
+        text, ids = real(scene, built, config, char_budget, flags=flags)
+        return text.replace('scene=b1-001;', 'scene=b1:start;'), ids  # a record inherited at the book start
+
+    monkeypatch.setattr(check, 'check_input', inherited)
     out = run_check(scenes, built, config, FakeTransport(findings), repeat=1)
-    assert [f.quotes_ok for f in out] == [True]
+    assert [f.quotes_ok for f in out] == [True, False]
+
+
+def test_run_check_rejects_a_fact_from_a_later_scene(scenes, built):
+    def findings(user):
+        if 'id: b1-001' not in user:
+            return []
+        return [{'error_quote': 'a long scar on his left cheek', 'fact_scene': 'b1-003',
+                 'fact_quote': 'his smooth, unmarked cheek', 'type': 'traits', 'explanation': ''}]
+
+    out = run_check(scenes, built, 'K1', FakeTransport(findings), repeat=1)
+    assert [f.quotes_ok for f in out] == [False]
 
 
 def test_a_scene_with_empty_memory_is_still_checked(fake_transport, scenes, built):
