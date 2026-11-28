@@ -11,6 +11,7 @@ Open the story settings → **Models** and choose a role. Enter the provider, AP
 Providers:
 
 - **Venice** and **OpenRouter** are cloud providers: they need a key, either in `.env` or in the "Provider key" block under the model field (see [Installation](install.md#provider-keys)), and a call budget. Models without the Uncensored mark need [consent](#consent-for-a-model-without-uncensored).
+- **Anthropic** and **OpenAI** are cloud providers called directly with your key (`ANTHROPIC_API_KEY` or `OPENAI_API_KEY`) at the official address the form fills in. They need a budget and a [manual tariff](#call-budget): these providers publish no prices in their model lists. See [Anthropic and OpenAI](#anthropic-and-openai).
 - **Local** is a server on your computer, such as LM Studio or Bionic; the default address is `http://localhost:1235/v1`. No key or budget is needed.
 - **Codex CLI** uses your existing Codex sign-in; the text is sent to the Codex service.
 
@@ -71,9 +72,20 @@ A role with the OpenRouter provider has a **Reasoning** field in its form. The c
 
 A saved value the chosen model does not accept is marked "not supported by the model": pick another one. Reasoning that is off or lower leaves more of the limit for text, but it can affect the role's quality. The `setup-models` skill sets reasoning on its own only for the editor, and says so. The separate writer model for scenes 0-1 has no such field and runs with its model's default reasoning.
 
+### Anthropic and OpenAI
+
+Neither provider accepts a temperature for its current models, so for them the **Temperature** field is inactive and the value is not sent. The form has an **Effort** field instead:
+
+- for **Anthropic**, `low` … `max`: how deeply the model reasons before answering;
+- for **OpenAI**, `none` … `max`: the reasoning level; not every model accepts every value, and then the provider returns an error.
+
+**Model default** sends nothing. Reasoning counts against the response reserve and is billed: at a high Effort leave a larger reserve, or the stage stops with the "Output limit exhausted" error.
+
+The Anthropic model list reports the context, the maximum response, JSON Schema support and the model's removal date; the form checks these limits as it does for Venice. The OpenAI list reports only the ID and the removal date, so the limits and schema support show as "unknown" there. If Anthropic refuses to answer because of the content, the application sets a [refusal mark](#refusal-mark) and calls no other model. For these providers [consent](#consent-for-a-model-without-uncensored) is asked for any model: their lists carry no Uncensored mark.
+
 ## Consent for a model without Uncensored
 
-A cloud model (Venice, OpenRouter) that the provider has not marked as Uncensored may refuse explicit text. So when the request rating is above 0 on at least one axis, the application does not call such a model until you agree. The request rating is the highest level on each axis among the story rating and the scene of the stage; material of earlier scenes (memory, the end of the previous prose) does not raise it. Publication-suggestion and timeline-summary stages read several scenes, so their rating also counts those scenes. For a 0/0/0 story with one 2/0/0 scene, consent is needed only for that scene.
+A cloud model (Venice, OpenRouter, Anthropic, OpenAI) that the provider has not marked as Uncensored may refuse explicit text. So when the request rating is above 0 on at least one axis, the application does not call such a model until you agree. The request rating is the highest level on each axis among the story rating and the scene of the stage; material of earlier scenes (memory, the end of the previous prose) does not raise it. Publication-suggestion and timeline-summary stages read several scenes, so their rating also counts those scenes. For a 0/0/0 story with one 2/0/0 scene, consent is needed only for that scene.
 
 Under the chosen model in the role settings (and in the evaluation classification settings for the Editor role) a warning with an "I agree…" checkbox appears. The checkbox acts at once, without the **Save:** button. Consent belongs to the "role + model + API address" pair and applies in all stories; another role, model or address needs its own consent. Clearing the checkbox blocks calls again. Local models need no consent.
 
@@ -87,11 +99,11 @@ The application never switches the model by itself: you clear the mark yourself 
 
 ## Call budget
 
-For Venice and OpenRouter open the story settings → **Call budget**:
+For Venice, OpenRouter, Anthropic and OpenAI open the story settings → **Call budget**:
 
 1. Set **Total story limit, USD** and press **Save limits**. Without it no cloud model receives a request.
 2. Optionally set a default per-run limit; on the workspace page you can change it for the next run.
-3. For pricing choose the provider and the exact model ID and press **Update from catalog**. This request carries none of your text; the tariff is valid for 24 hours. You can also save manual pricing with a source and an end date.
+3. For pricing choose the provider and the exact model ID and press **Update from catalog**. This request carries none of your text; the tariff is valid for 24 hours. You can also save manual pricing with a source and an end date. Anthropic and OpenAI have no **Update from catalog** button: enter the input and output prices from the provider's official pricing page, a link to it as the source and the date the tariff is valid until. A manual tariff does not count caching discounts, so the estimate comes out slightly above the bill.
 
 The limit is cumulative: restarts, the bin and new attempts do not reset it. To allow more spending, raise the total.
 

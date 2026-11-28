@@ -87,7 +87,10 @@ DRIVE_REMOTE = 4
 SETTINGS_SECTIONS = ('writing',) + ROLES
 WRITING_FIELDS = ('target_words', 'ending_goal', 'genre', 'tone', 'point_of_view', 'tense', 'rules', 'previous_tail_chars', 'tone_sample')
 PROVIDER_FIELDS = ('provider', 'model', 'base_url', 'timeout', 'response_mode', 'include_usage', 'local_disable_thinking',
-                   'venice_include_system_prompt', 'venice_disable_thinking', 'venice_reasoning_effort', 'openrouter_reasoning_effort')
+                   'venice_include_system_prompt', 'venice_disable_thinking', 'venice_reasoning_effort', 'openrouter_reasoning_effort',
+                   'anthropic_effort', 'openai_reasoning_effort')
+# Fields that only one provider accepts: a provider switch that does not pass them drops them.
+PROVIDER_ONLY_FIELDS = ('openrouter_reasoning_effort', 'anthropic_effort', 'openai_reasoning_effort')
 ROLE_FIELDS = ('context_tokens', 'max_output_tokens', 'max_input_chars', 'temperature', 'future_plan_mode', 'future_plan_count', 'stop_sequences')
 EDITOR_FIELDS = ('edit_mode', 'edit_review', 'edit_pass_limit')
 DEFAULT_KEYS = ('OPENROUTER_API_KEY', 'VENICE_API_KEY', 'ANTHROPIC_API_KEY', 'OPENAI_API_KEY')
@@ -1095,6 +1098,7 @@ def build_server(http: httpx.Client | None, client_name: str | None = None, *, c
         local_disable_thinking, venice_include_system_prompt, venice_disable_thinking, venice_reasoning_effort,
         openrouter_reasoning_effort (лише OpenRouter: none вимикає reasoning, рівні minimal…max; дозволене моделлю — у полі reasoning
         списку моделей: mandatory=true забороняє none, efforts=[] — рівень вибрати не можна, null — будь-який),
+        anthropic_effort (лише Anthropic: low…max), openai_reasoning_effort (лише OpenAI: none…max),
         context_tokens, max_output_tokens, max_input_chars, temperature, future_plan_mode, future_plan_count,
         stop_sequences; для editor ще edit_mode, edit_review, edit_pass_limit — максимум проходів редактури 1–10). Нова роль потребує provider і model. Назву ключа, промпти,
         оцінювача й бюджет змінює лише автор. Моделі не викликає, але від моделі залежить вартість наступних запусків."""
@@ -1131,9 +1135,10 @@ def build_server(http: httpx.Client | None, client_name: str | None = None, *, c
             if provider.get('provider') != previous:
                 # The new provider's own key and address: the stored ones belong to the old provider (SECURITY-002).
                 provider.pop('key_env', None)
-                if 'openrouter_reasoning_effort' not in fields:
-                    # OPENROUTER-REASONING: the field belongs to OpenRouter; another provider rejects it.
-                    provider.pop('openrouter_reasoning_effort', None)
+                # OPENROUTER-REASONING / DIRECT-PROVIDERS: each field belongs to one provider; another provider rejects it.
+                for name in PROVIDER_ONLY_FIELDS:
+                    if name not in fields:
+                        provider.pop(name, None)
                 if 'base_url' not in fields:
                     provider.pop('base_url', None)
             if 'base_url' in fields and provider.get('provider') != 'local':

@@ -60,3 +60,19 @@ def test_setup_models_sets_the_editor_reasoning_by_the_owner_rule():
         assert rule in step, rule
     # A model change drops the old model's level, so a "change nothing" branch never leaves a stale one.
     assert 'add `openrouter_reasoning_effort: null`' in skill[:skill.index('**Editor reasoning (OpenRouter only).**')]
+
+
+@pytest.mark.req('DIRECT-PROVIDERS')
+def test_direct_effort_is_set_and_dropped_on_provider_switch(tmp_path, monkeypatch):
+    monkeypatch.setenv('ANTHROPIC_API_KEY', 'sk-test-not-a-real-key')
+    app, http = obscura(tmp_path)
+    created = story(app)
+    put_role(http, created.id, 'editor', provider='local', model='m1')
+    server = build_server(http)
+    ok(call(server, 'update_settings', {'story_id': created.id, 'section': 'editor', 'expected_fingerprint': editor_fingerprint(server, created.id),
+                                        'fields': {'provider': 'anthropic', 'model': 'claude-sonnet-5-5', 'anthropic_effort': 'low'}}))
+    saved = app.state.repo.read_role_settings(created.id)['editor']['provider']
+    assert (saved['anthropic_effort'], saved['base_url'], saved['key_env']) == ('low', 'https://api.anthropic.com', 'ANTHROPIC_API_KEY')
+    ok(call(server, 'update_settings', {'story_id': created.id, 'section': 'editor', 'expected_fingerprint': editor_fingerprint(server, created.id),
+                                        'fields': {'provider': 'local', 'model': 'm1'}}))
+    assert 'anthropic_effort' not in app.state.repo.read_role_settings(created.id)['editor']['provider']

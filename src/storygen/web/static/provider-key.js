@@ -1,6 +1,6 @@
 // SECURITY-002: the key goes to the server and never comes back; this block only shows where a key comes from.
 const NAME=/^[A-Z][A-Z0-9_]{2,63}$/;
-const CLOUD=new Set(['openrouter','venice']);
+const CLOUD=new Set(['openrouter','venice','anthropic','openai']);
 export const validKeyName=name=>NAME.test(name);
 // SECURITY-002: the variable name as it is saved — trimmed and in capitals; an empty field stays empty (the default applies).
 export const keyName=value=>String(value??'').trim().toUpperCase();
