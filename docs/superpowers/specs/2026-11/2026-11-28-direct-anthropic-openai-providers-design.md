@@ -1,7 +1,7 @@
 # Прямі провайдери Anthropic та OpenAI (R-53, #357)
 
 Дата: 2026-11-28
-Статус: чекає на затвердження
+Статус: затверджено 2026-11-28
 Spec-review: codex/gpt-6.1-sol @ 87b60ff (author: claude) — 5 findings: 5 fixed, 0 rejected
 
 ## Для власника
@@ -218,6 +218,15 @@ extract before ['maxItems', 'maxLength', 'maximum', 'minLength', 'minimum'] afte
 | Відмова моделі | `model_refusal:<role>:anthropic:…` (MODEL-004) | `stop_reason == 'refusal'` у фінальному повідомленні (П2) | сильна |
 | Виведення моделі | `ModelOption.retirement` | `retires_at` / `lifecycle` каталогу (П3) | сильна для полів |
 | Температура не надсилається | тіло `api_request`, тест S02 | тест на тіло запиту | сильна |
+
+## Поправки
+
+**2026-11-28, після затвердження (жива проба з оновленими ключами).** Рішень і оцінки поправка не змінює; передумови з позначкою `[виведення]` тепер підтверджено пробою.
+- Anthropic (`claude-haiku-5-5`, `claude-sonnet-5-5`): `temperature` через `extra_body` дає 400 `temperature: Extra inputs are not permitted`; SDK 2.14 узагалі не має аргументу `temperature`. Каталог: усі три моделі 5.5 мають `max_input_tokens=1000000`, `max_tokens=128000`, `structured_outputs.supported=true`.
+- Сирі схеми етапів Claude відхиляє (наприклад, `For 'integer' type, property 'minimum' is not supported`, `For 'array' type, property 'maxItems' is not supported`, `'additionalProperties: object' is not supported`). Після `anthropic.transform_schema` усі вісім схем приймаються.
+- `message_delta.usage` повторює накопичені `input_tokens`/`cache_*`, тож `anthropic_usage` бере останнє ненульове значення кожного поля.
+- OpenAI (`gpt-5-mini`): `max_tokens` → 400 «Use 'max_completion_tokens' instead»; `temperature=0.7` → 400 «Only the default (1) value is supported»; `reasoning_effort='low'` працює; без `stream_options.include_usage` потік usage не віддає. Сирі строгі схеми `prepare`/`audit`/`edit` OpenAI приймає; необмежену схему пам'яті v4 відхиляє, як і через OpenRouter (продукт надсилає обмежену).
+- Каталог OpenAI має ще поле `shutdown_date`: `ModelOption.retirement` для `openai` береться з нього (MODEL-RETIREMENT), без заміни.
 
 ## Рев'ю спеки
 
