@@ -10112,6 +10112,7 @@
         "tests/storage/test_location_memory.py::test_hidden_here_is_per_card",
         "tests/storage/test_location_memory.py::test_merged_card_records_stand_under_the_target",
         "tests/storage/test_location_memory.py::test_every_listed_row_accepts_its_action",
+        "tests/storage/test_location_memory.py::test_listed_rows_are_exactly_the_records_check_record_accepts",
         "tests/storage/test_location_memory.py::test_moved_record_is_in_description_and_updated_text_is_not",
         "tests/storage/test_location_memory.py::test_memory_capped_at_100_with_more_count",
         "tests/storage/test_location_memory.py::test_series_start_record_has_scene_zero_and_no_link",
