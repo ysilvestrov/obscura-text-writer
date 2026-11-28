@@ -33,6 +33,8 @@ PATCHES = [
      'scope': 'between', 'fact_book': 'b1', 'fact_quote': HOME, 'note': 'mill'},
 ]
 BUILDS = []
+PLAN_SCHEMA = {'type': 'object', 'properties': {'plan': {'type': 'string'}}, 'required': ['plan'],
+               'additionalProperties': False}
 HIT = 'Tom touched his smooth, unmarked cheek'
 
 
@@ -71,6 +73,8 @@ def root(tmp_path, monkeypatch):
 
     def fake_build(scenes, books, config, transport, *, cast, bible, patches):
         builds.append(config)
+        for s in scenes:  # one paid call per scene, so build costs (and their cache hits) are exercised
+            transport.call('scene_plan', 'S', s.text, PLAN_SCHEMA, f'fakebuild:{s.id}')
         journals = {}
         for book in books:
             events, sources = [], []
@@ -92,7 +96,8 @@ def root(tmp_path, monkeypatch):
 class FakeClient:
     """The product client of Transport: answers the check, K0 and judge stages; costs 1000/200 tokens per call."""
 
-    def __init__(self):
+    def __init__(self, dup=False):
+        self.dup = dup
         self.calls = 0
         self.stages = []
 
@@ -101,6 +106,8 @@ class FakeClient:
         self.stages.append(stage)
         dumped = json.dumps(body, ensure_ascii=False)
         usage = {'prompt_tokens': 1000, 'completion_tokens': 200}
+        if stage == 'scene_plan':
+            return json.dumps({'plan': 'p'}), 'stop', usage, None
         if stage == 'continuity_judge':
             return json.dumps({'basket': 'no_conflict', 'reason': 'r'}), 'stop', usage, None
         findings = []
@@ -110,9 +117,10 @@ class FakeClient:
         found = re.search(r'SCENE TO CHECK \(id: ([\w-]+)\)', dumped)
         if found:  # one honest unmatched finding per scene (for the judge) and one fabricated
             scene = found.group(1)
-            findings.append({'error_quote': f'Closing words of {scene[:2]} chapter {int(scene[-3:])}',
-                             'fact_scene': scene, 'fact_quote': 'The first day went on as quietly',
-                             'type': 'chronology', 'explanation': 'days'})
+            honest = {'error_quote': f'Closing words of {scene[:2]} chapter {int(scene[-3:])}',
+                      'fact_scene': scene, 'fact_quote': 'The first day went on as quietly',
+                      'type': 'chronology', 'explanation': 'days'}
+            findings += [honest, dict(honest)] if self.dup else [honest]
             findings.append({'error_quote': 'A sentence that is nowhere in the book at all', 'fact_scene': scene,
                              'fact_quote': 'Another sentence that is nowhere either', 'type': 'state',
                              'explanation': 'made up'})
@@ -175,7 +183,7 @@ def test_paid_run_writes_results_review_and_a_report_without_scene_text(root, ca
     assert run.main(['--report', 'dev1']) == 0
     report = capsys.readouterr().out
     assert 'recall' in report and 'PASS' in report and 'FAIL' in report and 'K0 gain within' in report
-    assert 'not valid until review.csv is complete' in report
+    assert 'GATE RESULT NOT VALID' in report
     lines = [line for key in BOOKS for line in re.split(r'(?<=\.)\s+|\n', book_text(key)) if len(line) > 15]
     lines += [HIT, SCAR, 'the scar vanished', 'Closing words', 'nowhere']
     lines += [p[k] for p in PATCHES for k in ('before', 'after', 'note')]
@@ -236,3 +244,71 @@ def test_gate_needs_a_dev_run_with_the_same_code(root, capsys):
     assert _paid(gate, client) == 2
     assert 'on dev with the same code first' in capsys.readouterr().err
     assert client.calls == 0 and not run.gate_marker().exists()
+
+
+def _rows(review):
+    import csv
+    with review.open(encoding='utf-8', newline='') as handle:
+        return list(csv.DictReader(handle))
+
+
+def _write_rows(review, rows):
+    import csv
+    with review.open('w', encoding='utf-8', newline='') as handle:
+        writer = csv.DictWriter(handle, fieldnames=list(rows[0]))
+        writer.writeheader()
+        writer.writerows(rows)
+
+
+def _row(report, key):
+    return next(line for line in report.splitlines() if line.startswith(key + ' '))
+
+
+def test_partly_filled_review_is_imported_and_not_valid_for_the_gate(root, capsys):
+    assert _paid(['--paid', '--set', 'dev', '--configs', 'K1', '--label', 'part'], FakeClient()) == 0
+    review = root / 'runs' / 'part' / 'review.csv'
+    rows = _rows(review)
+    assert len(rows) >= 2
+    for row in rows[:-1]:
+        row['human_basket'] = row['judge_basket']
+    _write_rows(review, rows)
+    capsys.readouterr()
+    assert run.main(['--report', 'part']) == 0
+    out = capsys.readouterr().out
+    assert 'unreviewed 1' in out and 'GATE RESULT NOT VALID' in out
+    assert _row(out, 'review_complete').endswith('FAIL')
+    rows[-1]['human_basket'] = rows[-1]['judge_basket']
+    _write_rows(review, rows)
+    assert run.main(['--report', 'part']) == 0
+    out = capsys.readouterr().out
+    assert 'unreviewed 0' in out and _row(out, 'review_complete').endswith('PASS')
+
+
+def test_human_undoes_a_rule_duplicate(root, capsys):
+    assert _paid(['--paid', '--set', 'dev', '--configs', 'K1', '--label', 'dup'], FakeClient(dup=True)) == 0
+    results = json.loads((root / 'runs' / 'dup' / 'results.json').read_text(encoding='utf-8'))
+    run1 = next(r for r in results['runs'] if r['key'] == 'K1/r1/patched')
+    assert run1['classified']['duplicates'] and run1['classified']['duplicate_of']
+    review = root / 'runs' / 'dup' / 'review.csv'
+    rows = _rows(review)
+    dups = [row for row in rows if row['judge_basket'] == 'duplicate']
+    assert dups  # every rule duplicate goes to the human
+    capsys.readouterr()
+    assert run.main(['--report', 'dup']) == 0
+    before = float(_row(capsys.readouterr().out, 'rule_duplicates').split()[1])
+    for row in rows:
+        row['human_basket'] = 'no_conflict'  # the duplicates become separate findings
+    _write_rows(review, rows)
+    assert run.main(['--report', 'dup']) == 0
+    out = capsys.readouterr().out
+    assert before > 0 and float(_row(out, 'rule_duplicates').split()[1]) == 0
+    assert _row(out, 'review_complete').endswith('PASS')
+
+
+def test_k4_build_reusing_k1_requests_costs_the_same(root):
+    assert _paid(['--paid', '--set', 'dev', '--configs', 'K1,K4', '--label', 'k14'], FakeClient()) == 0
+    results = json.loads((root / 'runs' / 'k14' / 'results.json').read_text(encoding='utf-8'))
+    k1, k4 = (Decimal(results['costs'][f'build:{c}:patched:r0']['usd']) for c in ('K1', 'K4'))
+    assert k1 > 0 and k4 == k1  # cache hits at their original cost, the partner not added on top
+    usd = {r['config']: r['usd'] for r in results['runs'] if r['key'].endswith('/r1/patched')}
+    assert usd['K4'] == usd['K1']

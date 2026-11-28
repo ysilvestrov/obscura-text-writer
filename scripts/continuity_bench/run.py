@@ -52,7 +52,7 @@ SUBSETS = {'first-40k': 40_000}
 ORDER = ('K1', 'K4', 'K2u', 'K2', 'K3')  # build order: K4 reuses the K1 memory requests, K3 the K2 ones
 ALL_CONFIGS = ('K0',) + CONFIGS
 MEMORY_GROUP = {'K1': 'plain', 'K4': 'plain', 'K2u': 'raw', 'K2': 'cast', 'K3': 'cast'}
-PARTNER = {'K4': 'K1', 'K3': 'K2'}  # same memory requests: a later build pays only what is new
+PARTNER = {'K4': 'K1', 'K3': 'K2'}  # same memory requests (plan dedup; paid costs come from the cache-key record)
 GATE_REPEATS = 3
 TOKENS_PER_WORD = 1.3
 CHARS_PER_TOKEN = 3
@@ -178,8 +178,10 @@ def identity(args, corpus: Corpus) -> dict:
         'cast_sha256': _sha_file(corpus.files['cast']), 'bible_sha256': _sha_file(corpus.files['bible']),
     }
     full = {**basis, 'configs': list(args.configs), 'repeats': args.repeats}
-    # Builds do not read the check/judge/K0 prompts nor the check budget: their cost memo survives prompt iterations.
+    # Builds do not read the check/judge/K0 prompts, the check budget nor the scoring code: the build cost memo is keyed
+    # like the built-series pickle (inputs.code_hash), so it survives check-prompt and scoring iterations.
     build = {k: v for k, v in basis.items() if k not in ('check_prompt', 'judge_prompt', 'k0_prompt', 'char_budget')}
+    build['code'] = code_hash()
     return {'basis': basis, 'basis_hash': _hash(basis)[:16], 'build_hash': _hash(build)[:16], 'items': full,
             'hash': _hash(full)}
 
@@ -541,12 +543,24 @@ def _patch_meta(patches):
 
 def _cls_dict(c: Classified) -> dict:
     return {'baskets': {str(k): v for k, v in c.baskets.items()}, 'hits': c.hits, 'pending': c.pending,
-            'at_patch': sorted(c.at_patch)}
+            'at_patch': sorted(c.at_patch), 'duplicates': list(c.duplicates),
+            'duplicate_of': {str(k): v for k, v in c.duplicate_of.items()}}
 
 
 def _cls_load(d: dict) -> Classified:
     return Classified({int(k): v for k, v in d['baskets'].items()}, dict(d['hits']), list(d['pending']),
-                      set(d['at_patch']))
+                      set(d['at_patch']), list(d.get('duplicates', [])),
+                      {int(k): v for k, v in d.get('duplicate_of', {}).items()})
+
+
+def _review(results: dict) -> tuple[dict[int, str], list[int], list[int]]:
+    """Global (offset) ids over all runs: judge baskets, rule duplicates and the human review sample."""
+    judged, duplicates = {}, []
+    for run in results['runs']:
+        start, _ = results['review_index'][run['key']]
+        judged.update({start + int(k): v for k, v in run['judged'].items()})
+        duplicates += [start + i for i in run['classified'].get('duplicates', [])]
+    return judged, duplicates, judge_mod.review_sample(judged, duplicates=duplicates)
 
 
 def _review_has_human(path: Path) -> bool:
@@ -602,35 +616,37 @@ def execute(args, corpus: Corpus, ident: dict, out_dir: Path, client=None) -> di
                     patches = corpus.patches if run['arm'] == 'patched' else []
                     cls = classify(run['findings'], patches, scenes)
                     run['classified'] = cls
-                    run['judged'] = judge_mod.judge({i: run['findings'][i] for i in cls.pending}, _texts(scenes), transport)
+                    tag = (f'{run["config"]}:r{run["repeat"]}' if run['arm'] == 'patched'
+                           else f'control:{run["config"]}:r{run["repeat"]}')
+                    run['judged'] = judge_mod.judge({i: run['findings'][i] for i in cls.pending}, _texts(scenes),
+                                                    transport, tag=tag)
             run_phase(ph, judge_all)
 
-    def build_usd(config: str) -> Decimal:
-        own = Decimal(costs[f'build:{config}:patched:r0']['usd'])
-        partner = PARTNER.get(config)
-        if partner in built:  # built earlier in this run: its memory requests were the paid ones
-            own += Decimal(costs[f'build:{partner}:patched:r0']['usd'])
-        return own
+    def build_usd(config: str) -> Decimal | None:
+        """The build's own phase cost: its cache hits (e.g. K4 on the K1 requests) already count at their original
+        cost. A build served whole from the pickle with no memoized cost is unknown (None), never $0."""
+        cost = costs[f'build:{config}:patched:r0']
+        return None if cost['source'] == 'no calls' and Decimal(cost['usd']) == 0 else Decimal(cost['usd'])
 
     control_runs = {run['config']: run for run in runs if run['arm'] == 'control'}
     p_words, c_words = sum(s.words for s in corpus.patched), sum(s.words for s in corpus.control)
     results_runs, offset, review_index = [], 0, {}
-    global_findings, global_judged = [], {}
+    global_findings = []
     for run in runs:
         cls, judged = run['classified'], run['judged']
         review_index[run['key']] = [offset, len(run['findings'])]
         global_findings += run['findings']
-        global_judged.update({offset + i: b for i, b in judged.items()})
         offset += len(run['findings'])
         entry = {'key': run['key'], 'config': run['config'], 'repeat': run['repeat'], 'arm': run['arm'],
                  'findings': [asdict(f) for f in run['findings']], 'classified': _cls_dict(cls),
                  'judged': {str(k): v for k, v in judged.items()}, 'phase': run['phase']}
         if run['arm'] == 'patched':
             phase_cost = costs[run['phase']]
-            usd = Decimal(phase_cost['usd']) + (build_usd(run['config']) if run['config'] != 'K0' else Decimal('0'))
+            build = build_usd(run['config']) if run['config'] != 'K0' else Decimal('0')
+            usd = None if build is None else Decimal(phase_cost['usd']) + build
             seconds = phase_cost['seconds'] + (costs[f'build:{run["config"]}:patched:r0']['seconds']
                                                if run['config'] != 'K0' else 0.0)
-            entry['usd'], entry['seconds'] = float(usd), seconds
+            entry['usd'], entry['seconds'] = (None if usd is None else float(usd)), seconds
             k_built = built.get(run['config'])
             entry['diagnostics'] = {p.id: diagnose(p, k_built, run['inputs_log'], run['findings'], corpus.patched)
                                     for p in corpus.patches}
@@ -659,8 +675,9 @@ def execute(args, corpus: Corpus, ident: dict, out_dir: Path, client=None) -> di
     if _review_has_human(review):
         print(f'{review} already holds human baskets; not overwritten')
     else:
-        ids = judge_mod.review_sample(global_judged)
-        judge_mod.export_review(review, judge_mod.review_items(global_findings, global_judged, ids))
+        judged, duplicates, ids = _review(results)
+        baskets = {**judged, **{i: 'duplicate' for i in duplicates}}
+        judge_mod.export_review(review, judge_mod.review_items(global_findings, baskets, ids))
     results['metrics'] = score_runs(results, {})
     tmp = out_dir / 'results.json.tmp'
     tmp.write_text(json.dumps(results, ensure_ascii=False, indent=1), encoding='utf-8')
@@ -682,6 +699,8 @@ def score_runs(results: dict, human: dict[int, str]) -> dict:
     """Per run metrics from the stored findings and baskets (judge, overridden by the human's)."""
     patched, control = _stub_scenes(results['scenes']['patched']), _stub_scenes(results['scenes']['control'])
     patches = _stub_patches(results['patches'])
+    _, _, sample = _review(results)
+    left = judge_mod.unreviewed(sample, human)
     finals = {}
     for run in results['runs']:
         start, count = results['review_index'][run['key']]
@@ -695,13 +714,17 @@ def score_runs(results: dict, human: dict[int, str]) -> dict:
         findings = [Finding(**f) for f in run['findings']]
         cls = _cls_load(run['classified'])
         ctl = next((r for r in results['runs'] if r['arm'] == 'control' and r['config'] == run['config']), None)
+        ranges = [results['review_index'][r['key']] for r in (run, ctl) if r is not None]
+        mine = [g for g in left if any(start <= g < start + count for start, count in ranges)]
         control_in = None
         if ctl is not None:
             control_in = {'findings': [Finding(**f) for f in ctl['findings']], 'baskets': finals[ctl['key']],
                           'words': results['words']['control']}
         m = metrics(findings, patches, patched, finals[run['key']], hits=cls.hits, control=control_in,
-                    usd=run.get('usd'), seconds=run.get('seconds'))
+                    usd=run.get('usd'), seconds=run.get('seconds'), unreviewed=mine)
         m['duplicates'] = sum(1 for b in finals[run['key']].values() if b == 'duplicate')
+        m['patch_duplicates'] = len(cls.patch_duplicates)
+        m['rule_duplicates'] = sum(1 for i in cls.duplicates if finals[run['key']].get(i) == 'duplicate')
         out.setdefault(run['config'], []).append(m)
     return out
 
@@ -724,27 +747,33 @@ def report(label: str) -> str:
     results = json.loads(path.read_text(encoding='utf-8'))
     meta = results['meta']
     review = out_dir / 'review.csv'
-    human = judge_mod.import_review(review) if _review_has_human(review) else {}
-    global_judged = {}
-    for run in results['runs']:
-        start, _ = results['review_index'][run['key']]
-        global_judged.update({start + int(k): v for k, v in run['judged'].items()})
+    try:
+        human = judge_mod.import_review(review, allow_missing=True) if _review_has_human(review) else {}
+    except ValueError as exc:
+        raise Refused(f'{review}: {exc}') from exc
+    global_judged, duplicates, sample = _review(results)
     lines = [f'Run {label}: set {meta["set"]} ({meta["series"]}), model {meta["model"]}, effort {meta["effort"]}, '
              f'repeats {meta["repeats"]}, subset {meta["subset"]}, char budget {meta["char_budget"]}, gate {meta["gate"]}',
              f'Identity hash {meta["hash"][:16]}, code {meta["identity"]["code"][:12]}, commit {meta.get("commit")}',
              f'Words: patched {results["words"]["patched"]}, control {results["words"]["control"]}; '
              f'patches {len(results["patches"])}; cost {results["cost_total_usd"]} USD (label spent '
              f'{results["label_spent_usd"]})']
-    sample = judge_mod.review_sample(global_judged)
-    must = [i for i in sample if global_judged[i] in judge_mod.ALWAYS_REVIEWED]
-    share = judge_mod.disagreement(global_judged, human)
+    left = judge_mod.unreviewed(sample, human)
+    share = judge_mod.disagreement({**global_judged, **{i: 'duplicate' for i in duplicates}}, human)
+    random_share = judge_mod.random_disagreement(global_judged, human)
     full = judge_mod.needs_full_review(share)
-    provisional = (not human or any(i not in human for i in must)
-                   or (full and any(i not in human for i in global_judged)))
-    lines.append(f'Baskets: judge {len(global_judged)} findings; human rows {len(human)} of {len(sample)} sampled; '
-                 f'disagreement {share:.3f}' + ('; FULL REVIEW NEEDED' if full else '')
-                 + ('; metrics PROVISIONAL: gate result not valid until review.csv is complete' if provisional else ''))
+    reviewable = set(global_judged) | set(duplicates)
+    provisional = bool(left) or (full and any(i not in human for i in reviewable))
+    lines.append(f'Baskets: judge {len(global_judged)} findings, rule duplicates {len(duplicates)}; human rows '
+                 f'{len(human)}; sample {len(sample)}, unreviewed {len(left)}; disagreement {share:.3f} '
+                 f'(random part {random_share:.3f})' + ('; FULL REVIEW NEEDED' if full else ''))
+    if provisional:
+        lines.append('GATE RESULT NOT VALID: metrics PROVISIONAL until review.csv is complete')
     per_config = score_runs(results, human)
+    unknown = [r['key'] for r in results['runs'] if r['arm'] == 'patched' and r['config'] != 'K0' and r.get('usd') is None]
+    if unknown:
+        lines.append(f'Build cost unknown (built-series cache without a recorded cost) for {", ".join(unknown)}: '
+                     f'usd metrics and the K0 cost comparison are not measured there')
     k0_means = means(aggregate(per_config['K0'])) if 'K0' in per_config else None
     for config, runs in per_config.items():
         agg = aggregate(runs)
@@ -754,7 +783,8 @@ def report(label: str) -> str:
                   f'{"metric":<30} {"mean":>7} {"min":>7} {"max":>7} {"sd":>7}  {"threshold":<10} result']
         for key in ('recall', 'recall_within', 'recall_between', 'precision', 'localization', 'quote_honesty',
                     'control_false_alarms_per_10k', 'arguable_per_10k', 'usd_per_10k', 'seconds_per_10k',
-                    'duplicates', 'control_false_alarms', 'fabricated'):
+                    'duplicates', 'rule_duplicates', 'patch_duplicates', 'control_false_alarms', 'fabricated',
+                    'unreviewed'):
             a = agg.get(key, {})
             limit = THRESHOLDS.get(key)
             lines.append(f'{key:<30} {_fmt(a.get("mean")):>7} {_fmt(a.get("min")):>7} {_fmt(a.get("max")):>7} '
@@ -765,6 +795,8 @@ def report(label: str) -> str:
             lines.append(f'{"recall_type:" + t:<30} {_fmt(a.get("mean")):>7} {_fmt(a.get("min")):>7} '
                          f'{_fmt(a.get("max")):>7} {_fmt(a.get("sd")):>7}  {f"{op} {limit}":<10} '
                          f'{_mark(verdict.get("recall_type:" + t))}')
+        lines.append(f'{"review_complete":<30} {"":>7} {"":>7} {"":>7} {"":>7}  {"all rows":<10} '
+                     f'{_mark(verdict.get("review_complete"))}')
         if k0_means is not None and config != 'K0':
             for scope in ('within', 'between'):
                 ours, theirs = avg.get(f'recall_{scope}'), k0_means.get(f'recall_{scope}')
