@@ -10025,6 +10025,24 @@
         "procedure": "docs/verification/manual.md#memory-sends-browser",
         "reason": "check_docs.py індексує лише pytest; Playwright cases tests/web/browser/memory-build.spec.mjs і workspace-telemetry.spec.mjs виконуються окремим runner, цей зв’язок не є доказом виконання."
       }
+    },
+    {
+      "id": "LOCATION-DETAILS-S01",
+      "requirement": "LOCATION-DETAILS",
+      "scope": "Ядро (Task 1): правило `is_candidate` (авто, `shown`, `hidden`, хронологія, ядро), запис без показаної локації, один показ під найконкретнішою локацією й перенесення після `hidden_at`, злита картка й старий ID у `hidden_at`, межі 12 і 2000 символів із рядком «…ще N», порядок новіших, значення селектора й метрики, рядки розділу двома мовами, payload без позначок і валідатор позначки. Перевірка зазначеного сценарію; не є доказом усієї вимоги.",
+      "tests": [
+        "tests/memory/test_place_details.py::test_auto_rule_takes_only_states_without_characters",
+        "tests/memory/test_place_details.py::test_shown_mark_admits_facts_and_hidden_or_timeline_or_core_never",
+        "tests/memory/test_place_details.py::test_record_without_a_shown_location_is_not_a_detail",
+        "tests/memory/test_place_details.py::test_multi_location_record_shows_once_under_the_most_specific",
+        "tests/memory/test_place_details.py::test_merged_card_detail_goes_under_the_target_and_old_hidden_at_still_hides",
+        "tests/memory/test_place_details.py::test_newest_first_twelve_per_location_and_more_count",
+        "tests/memory/test_place_details.py::test_char_budget_walks_from_the_most_specific_location",
+        "tests/memory/test_place_details.py::test_over_budget_first_detail_ends_its_location_and_walk_continues",
+        "tests/memory/test_place_details.py::test_shown_mark_text_selector_and_none_scene_is_oldest",
+        "tests/memory/test_place_details.py::test_lines_render_under_the_path_in_both_languages",
+        "tests/memory/test_place_details.py::test_story_without_marks_keeps_its_payload_and_mark_rejects_duplicates"
+      ]
     }
   ]
 }
