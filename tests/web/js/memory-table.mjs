@@ -89,6 +89,7 @@ assert.deepEqual(placeDetailAction({place_detail:'hidden',place_detail_rule:fals
 assert.deepEqual(placeDetailAction({place_detail:'hidden',place_detail_rule:true,place_detail_markable:true}),{label:'location_details.restore',mode:'auto',disabled:false,detail:false});
 assert.deepEqual(placeDetailAction({place_detail:'auto',place_detail_rule:false,place_detail_markable:false}),{label:'location_details.mark',mode:'shown',disabled:true,detail:false});
 assert.equal(placeDetailAction({place_detail:'hidden',place_detail_rule:true,place_detail_markable:false}).disabled,false,'Back to auto needs no markable record (Р10)');
+assert.deepEqual(placeDetailAction({place_detail:'hidden',place_detail_rule:false,place_detail_markable:false}),{label:'location_details.restore',mode:'auto',disabled:false,detail:false},'Restore of a non-markable hidden record sends auto, not shown');
 assert.equal(placeDetailAction({place_detail:null}),null);
 response.story_revision=7;
 response.rows=[{claim_id:'DET',text:'Напис <img> на дверях',quote:'Цитата',category:'facts',category_label:'Факт',forward:true,source_scene:2,source_title:'Друга',

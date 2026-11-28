@@ -10103,7 +10103,7 @@
     {
       "id": "LOCATION-DETAILS-S04",
       "requirement": "LOCATION-DETAILS",
-      "scope": "Периферія (задача 1, дані сторінки; задача 2, блок «Що знає пам’ять» на сторінці: `memoryRows`, стани й дії рядків, вимкнене перенесення при незбереженому описі; таблиця пам’яті — задача 3): записи пам’яті картки в `GET …/locations` (множина за `_check_record`, без хронології й слотів ядра, новіші першими, ліміт 100 із `memory_more`, ознака деталі за правилом і позначками, `hidden_here` на картку, злита картка, `in_description` і оновлений текст, знімок серії як сцена 0), паритет `record_rule` з `is_candidate`, багаторядковий опис. Перевірка зазначеного сценарію; не є доказом усієї вимоги.",
+      "scope": "Периферія (дані сторінки; блок «Що знає пам’ять» на сторінці: `memoryRows`, стани й дії рядків, вимкнене перенесення при незбереженому описі; позначка деталі в таблиці пам’яті, швидкий вигляд без обходу книги): записи пам’яті картки в `GET …/locations` (множина за `_check_record`, без хронології й слотів ядра, новіші першими, ліміт 100 із `memory_more`, ознака деталі за правилом і позначками, `hidden_here` на картку, злита картка, `in_description` і оновлений текст, знімок серії як сцена 0), паритет `record_rule` з `is_candidate`, багаторядковий опис. Перевірка зазначеного сценарію; не є доказом усієї вимоги.",
       "tests": [
         "tests/memory/test_place_details.py::test_record_rule_matches_is_candidate",
         "tests/memory/test_place_details.py::test_multiline_description_keeps_details_after_its_last_line",
@@ -10118,7 +10118,11 @@
         "tests/storage/test_location_memory.py::test_series_start_record_has_scene_zero_and_no_link",
         "tests/storage/test_location_memory.py::test_memory_view_rows_carry_place_detail",
         "tests/storage/test_location_memory.py::test_slot_of_a_character_tracked_in_another_scene_has_no_place_detail",
-        "tests/storage/test_location_memory.py::test_thread_closed_by_a_fact_is_not_markable_when_viewing_the_closing_scene",
+        "tests/storage/test_location_memory.py::test_thread_opened_and_closed_in_the_same_scene_is_not_markable",
+        "tests/storage/test_location_memory.py::test_thread_closed_in_a_later_scene_stays_listed_and_markable",
+        "tests/storage/test_location_memory.py::test_memory_view_without_place_details_skips_the_book_walk",
+        "tests/storage/test_location_memory.py::test_scene_text_memory_is_unchanged_and_skips_the_book_walk",
+        "tests/storage/test_location_memory.py::test_multiline_record_is_in_description_when_every_line_is",
         "tests/storage/test_location_memory.py::test_state_retired_later_stays_listed_and_markable",
         "tests/storage/test_location_memory.py::test_every_enabled_table_button_passes_the_core_check",
         "tests/web/test_memory_table_ui.py::test_memory_table_selection_conflict_and_async_save",

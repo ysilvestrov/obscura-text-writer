@@ -8,7 +8,7 @@ export function placeDetailAction(row){
   if(row.place_detail==null)return null;
   const mode=row.place_detail,rule=!!row.place_detail_rule;
   let label,next,detail;
-  if(mode==='hidden'){label='location_details.restore';next=rule?'auto':'shown';detail=false;}
+  if(mode==='hidden'){label='location_details.restore';next=rule||!row.place_detail_markable?'auto':'shown';detail=false;}
   else if(mode==='shown'||rule){label='location_details.hide';next=rule?'hidden':'auto';detail=true;}
   else{label='location_details.mark';next='shown';detail=false;}
   return {label,mode:next,disabled:!row.place_detail_markable&&next!=='auto',detail};

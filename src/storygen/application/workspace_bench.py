@@ -126,7 +126,7 @@ def _build_story(repo, scenes, cast=False):
 def _hide_first_record(repo, scene_id):
     """The author hides the first memory record of the scene, so later scenes have a non-empty projection policy."""
     from ..memory.forwarding import memory_view, save_forwarding
-    table = memory_view(repo, scene_id)
+    table = memory_view(repo, scene_id, place_details=False)
     save_forwarding(repo, scene_id, {table['rows'][0]['claim_id']: False}, table['expected_revision'], table['fingerprint'])
 
 

@@ -43,6 +43,7 @@ def location_memory(view, story, cards: dict) -> dict[str, tuple[list[dict], int
         mark = marks.get(claim_id)
         hidden = {canonical(merged, h) for h in mark.hidden_at} if mark else set()
         rule = record_rule(event.category, event.character_ids, None)
+        text_lines = [line.strip() for line in event.text.split('\n') if line.strip()]
         for lid in dict.fromkeys(canonical(merged, p) for p in places):
             hidden_here = lid in hidden
             found[lid].append((number, {
@@ -52,7 +53,7 @@ def location_memory(view, story, cards: dict) -> dict[str, tuple[list[dict], int
                 'rule': rule,
                 'mark': {'mode': mark.mode, 'hidden_at': list(mark.hidden_at)} if mark else None,
                 'hidden_here': hidden_here,
-                'in_description': event.text.strip() in lines[lid]}))
+                'in_description': bool(text_lines) and all(line in lines[lid] for line in text_lines)}))
     out = {id: ([], 0) for id in cards}
     for lid, rows in found.items():
         rows.sort(key=lambda r: -1 if r[0] is None else r[0], reverse=True)

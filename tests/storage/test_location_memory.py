@@ -196,7 +196,7 @@ def test_slot_of_a_character_tracked_in_another_scene_has_no_place_detail(tmp_pa
 
 
 @pytest.mark.req('LOCATION-DETAILS')
-def test_thread_closed_by_a_fact_is_not_markable_when_viewing_the_closing_scene(tmp_path):
+def test_thread_opened_and_closed_in_the_same_scene_is_not_markable(tmp_path):
     repo, story, first, kitchen, ids = prepared(tmp_path)
     second = repo.list_scenes(story.id)[1]
     prose = repo.get_scene(first.id).heads['prose']
@@ -209,6 +209,24 @@ def test_thread_closed_by_a_fact_is_not_markable_when_viewing_the_closing_scene(
     with pytest.raises(ValueError, match=DETAIL_UNKNOWN):
         set_detail_mark(repo, story.id, add.claim_id, 'hidden', revision(repo, story))
     assert set_detail_mark(repo, story.id, add.claim_id, None, revision(repo, story)).revision == revision(repo, story)
+
+
+@pytest.mark.req('LOCATION-DETAILS')
+def test_thread_closed_in_a_later_scene_stays_listed_and_markable(tmp_path):
+    # Known limitation (SPEC): book_claims takes the newest active scene whose memory still holds the record active,
+    # so a thread opened in scene 1 and closed in scene 2 is still the record of scene 1.
+    repo, story, first, kitchen, ids = prepared(tmp_path)
+    second = repo.list_scenes(story.id)[1]
+    prose = repo.get_scene(first.id).heads['prose']
+    add = _add_event('open_threads', 'Лампа гасне', prose, 'Текст', 20, location_ids=[kitchen])
+    put_memory(repo, story, first, [*head_events(repo, first), add])
+    fact = _add_event('facts', 'Лампу вимкнено', prose, 'Текст', 21, resolves_claim_id=add.claim_id)
+    close = _change_event('retire', add.claim_id, 'Лампа гасне', 'open_threads', [], prose, 'Текст', location_ids=[kitchen])
+    put_memory(repo, story, second, [add, fact, close])
+    row = view_rows(repo, second)['Лампа гасне']
+    assert row['closed'] and row['place_detail'] == 'auto' and row['place_detail_markable'] is True
+    assert 'Лампа гасне' in {r['text'] for r in rows_of(repo, story, kitchen)}
+    assert set_detail_mark(repo, story.id, add.claim_id, 'shown', revision(repo, story)).location_detail_marks[add.claim_id].mode == 'shown'
 
 
 @pytest.mark.req('LOCATION-DETAILS')
@@ -239,4 +257,47 @@ def test_every_enabled_table_button_passes_the_core_check(tmp_path):
             if row['place_detail'] is not None and row['place_detail_markable']:
                 set_detail_mark(repo, story.id, row['claim_id'], 'shown', revision(repo, story))
             elif row['place_detail'] is None:
-                assert row['category'] == 'timeline' or not row['location_ids'] or row['slot'] is not None
+                with pytest.raises(ValueError):   # no button: timeline, no place or a core slot, as _check_record
+                    _check_record(repo.context_view(story.id), story, row['claim_id'])
+
+
+@pytest.mark.req('LOCATION-DETAILS')
+def test_memory_view_without_place_details_skips_the_book_walk(tmp_path, monkeypatch):
+    repo, story, first, kitchen, ids = prepared(tmp_path)
+    full = memory_view(repo, first.id)['rows']
+
+    def boom(*a, **k):
+        raise AssertionError('the book walk must be skipped')
+    monkeypatch.setattr('storygen.storage.memory_entities.book_claims', boom)
+    monkeypatch.setattr('storygen.memory.kinds.tracked_anywhere', boom)
+    rows = memory_view(repo, first.id, place_details=False)['rows']
+    assert len(rows) == len(full)
+    for row, base in zip(rows, full):
+        assert row['place_detail'] is None and row['place_detail_markable'] is False and row['place_detail_hidden_at'] == []
+        assert {k: v for k, v in row.items() if not k.startswith('place_detail')} == {k: v for k, v in base.items() if not k.startswith('place_detail')}
+
+
+@pytest.mark.req('LOCATION-DETAILS')
+def test_scene_text_memory_is_unchanged_and_skips_the_book_walk(tmp_path, monkeypatch):
+    import json
+    from storygen.application.writing_context import MEMORY_FIELDS, scene_text
+    repo, story, first, kitchen, ids = prepared(tmp_path)
+    expected = json.dumps([{k: r[k] for k in MEMORY_FIELDS} for r in memory_view(repo, first.id)['rows']], ensure_ascii=False, sort_keys=True)
+
+    def boom(*a, **k):
+        raise AssertionError('the book walk must be skipped')
+    monkeypatch.setattr('storygen.storage.memory_entities.book_claims', boom)
+    monkeypatch.setattr('storygen.memory.kinds.tracked_anywhere', boom)
+    assert scene_text(repo, first.id, 'memory')['text'] == expected
+
+
+@pytest.mark.req('LOCATION-DETAILS')
+def test_multiline_record_is_in_description_when_every_line_is(tmp_path):
+    repo, story, first, kitchen, ids = prepared(tmp_path)
+    prose = repo.get_scene(first.id).heads['prose']
+    put_memory(repo, story, first, [*head_events(repo, first), state(prose, 'Вікно навпроти\n  Двері зліва  \n', 30, kitchen)])
+    text = by_text(rows_of(repo, story, kitchen), 'Вікно навпроти\n  Двері зліва  \n')['text']
+    write(repo, lambda db: store.set_description(db, story.id, kitchen, 'Тісна.\nДвері зліва\nВікно навпроти'))
+    assert by_text(rows_of(repo, story, kitchen), text)['in_description'] is True
+    write(repo, lambda db: store.set_description(db, story.id, kitchen, 'Тісна.\nВікно навпроти'))
+    assert by_text(rows_of(repo, story, kitchen), text)['in_description'] is False
