@@ -15,7 +15,7 @@ const storyId=page?.dataset.storyId||null;
 let data=null,choosing=null,gluing=null,busy=false;
 let epoch=0;  // bumped by every change: a list read before it is stale and dropped
 const drafts=new Map();  // card id -> typed description not saved yet
-const memoryOpen=new Set();  // cards whose memory block the author acted in: it stays open when its last detail leaves
+const memoryOpen=new Map();  // card id -> the author's own choice for its memory block (acting in it opens it); otherwise open while it has details
 
 const node=(tag,render,className)=>{const n=document.createElement(tag);if(className)n.className=className;if(render)uiText(n,'textContent',render);return n};
 function button(render,onclick,primary=false){const b=node('button',render,primary?'':'secondary');b.type='button';b.disabled=busy;b.onclick=onclick;return b}
@@ -48,7 +48,11 @@ function memoryBlock(row){
   const blocks=memoryRows(storyId,card,drafts.has(row.id));
   const rows=[...blocks.details,...blocks.hidden,...blocks.others];
   if(!rows.length)return null;
-  const wrap=node('details',null,'location-memory');wrap.open=blocks.details.length>0||memoryOpen.has(row.id);
+  const wrap=node('details',null,'location-memory');const byDefault=blocks.details.length>0;
+  wrap.open=memoryOpen.has(row.id)?memoryOpen.get(row.id):byDefault;
+  // The toggle event also follows our own `open` above: only a change from the state it was drawn in is the author's.
+  let known=wrap.open;
+  wrap.addEventListener('toggle',()=>{if(wrap.open!==known){known=wrap.open;memoryOpen.set(row.id,known)}});
   wrap.append(node('summary',()=>t('locations.memory',{p0:rows.length})));
   const labels={detail:'location_details.detail',moved:'location_details.moved_label',hidden:'location_details.hidden'};
   for(const record of rows){
@@ -194,7 +198,7 @@ async function markDetail(path,method,body,done){
 }
 
 function act(row,action){
-  memoryOpen.add(row.id);
+  memoryOpen.set(row.id,true);
   if(action.kind==='move')return change(action.path.slice('/locations'.length),'POST',{},'location_details.moved',{ids:[row.id],names:[row.path]});
   return markDetail(action.path,action.method,action.body,'location_details.saved');
 }

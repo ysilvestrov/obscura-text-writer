@@ -320,6 +320,8 @@ test('place details: remove, return, mark a fact and move to the description',as
   // Move: the dependent scenes are offered, the description ends with the line, the record is not offered a second time.
   await area.locator('.location-memory-row').filter({hasText:'Чайник на плиті'}).getByRole('button',{name:'Перенести в опис'}).click();
   await expect(page.locator('#notice')).toContainText('Перенесено в опис.');
+  // The fixture has no scene that depends on the card, so offerInvalidation shows no dialog (a dependent scene is covered by the card-change cases).
+  await expect(page.locator('.app-dialog')).toHaveCount(0);
   const after=row(panel,'Квартира Джорджа / вітальня');
   await expect(after.locator('summary').first()).toContainText('Чайник на плиті');
   const moved=after.locator('.location-memory-row').filter({hasText:'Чайник на плиті'});
@@ -328,4 +330,5 @@ test('place details: remove, return, mark a fact and move to the description',as
   // Mark the fact as a place detail.
   await after.locator('.location-memory-row').filter({hasText:'Чайник закипів'}).getByRole('button',{name:'Позначити як деталь місця'}).click();
   await expect(page.locator('#notice')).toContainText('Позначку збережено');
+  await expect(row(panel,'Квартира Джорджа / вітальня').locator('.location-memory-row').filter({hasText:'Чайник закипів'})).toContainText('Деталь місця');
 });

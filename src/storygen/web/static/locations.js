@@ -83,7 +83,7 @@ export function memoryRows(storyId,card,hasDraft){
     const actions=state==='detail'?[hide,move]:state==='moved'?[restore]:state==='hidden'?[restore,move]:[mark('mark','shown')];
     out[state==='detail'?'details':state==='other'?'others':'hidden'].push({claimId:r.claim_id,text:r.text,
       source:r.source_scene>0?String(r.source_scene):null,
-      href:r.source_scene_id?`/stories/${storyId}?scene=${r.source_scene_id}&material=memory`:null,state,actions});
+      href:r.source_scene_id?`/stories/${encodeURIComponent(storyId)}?`+new URLSearchParams({scene:r.source_scene_id,material:'memory'}):null,state,actions});
   }
   return out;
 }
