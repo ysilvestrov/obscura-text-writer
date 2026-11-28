@@ -1,11 +1,12 @@
 """The new continuity check of the stand (task 6) and the honesty of its quotes.
 
 Scene by scene in book order, the prose of the current scene is checked against the memory accumulated BEFORE it
-(`selection.check_input`). Each finding cites two verbatim quotes: the error place in the current scene and the fact
-place (scene id + quote, taken from a memory record's `scene=`/`quote=` annotation). `quotes_ok` verifies both on
-normalized text (`patches.normalize`); the model's own word is not trusted.
+(`selection.check_input`) and against its own earlier text. Each finding cites two verbatim quotes: the error place in
+the current scene and the fact place (scene id + quote, taken from a memory record's `scene=`/`quote=` annotation, or an
+earlier sentence of the current scene). `quotes_ok` verifies both on normalized text (`patches.normalize`); the model's
+own word is not trusted.
 
-A scene whose memory input holds no records is not sent: with nothing citable before it, no finding could be honest.
+Every scene is sent, the first one too: a scene with empty memory can still contradict itself.
 `repeat` goes into the label and the cache salt, so repeats are fresh answers, not cached copies.
 """
 import hashlib
@@ -23,6 +24,7 @@ STAGE = 'continuity_check'
 PROMPT_VERSION = 'continuity_check_en_v1'
 PROMPT_PATH = Path(__file__).with_name('prompts') / f'{PROMPT_VERSION}.txt'
 CHECK_RETRIES = 2
+MIN_QUOTE_CHARS = 15  # a shorter normalized quote is a trivial substring, not evidence
 SCENE_LABEL = 'SCENE TO CHECK'
 MEMORY_LABEL = 'STORY MEMORY BEFORE THIS SCENE'
 _FIELDS = ('error_quote', 'fact_scene', 'fact_quote', 'type', 'explanation')
@@ -75,13 +77,14 @@ def prompt_id() -> str:
 
 def _found(quote: str, text: str) -> bool:
     needle = normalize(quote).strip()
-    return bool(needle) and needle in normalize(text)
+    return len(needle) >= MIN_QUOTE_CHARS and needle in normalize(text)
 
 
 def quotes_ok(f: Finding, scene_text: dict[str, str], memory_quotes: frozenset[str] = frozenset()) -> bool:
     """The normalized `error_quote` is in the text of `f.scene`, and the `fact_quote` is in the text of `f.fact_scene`
-    or inside one of `memory_quotes` (verbatim quotes of the memory records the checker received; K4). Empty quotes and
-    unknown scenes are not ok."""
+    or inside one of `memory_quotes` (verbatim quotes of the memory records the checker received, e.g. a record inherited
+    at a book start that cites `<book>:start`). The error quote is only ever looked up in `f.scene`. Quotes shorter than
+    MIN_QUOTE_CHARS after normalization and unknown scenes are not ok."""
     if not _found(f.error_quote, scene_text.get(f.scene, '')):
         return False
     if _found(f.fact_quote, scene_text.get(f.fact_scene, '')):
@@ -113,16 +116,20 @@ def _parse(reply: str) -> list[dict] | None:
 
 
 def run_check(scenes: list[Scene], built: BuiltSeries, config: str, transport, *, repeat: int,
-              char_budget: int | None = None) -> list[Finding]:
-    """Findings of every scene in `scenes` order. `char_budget` is the memory budget of K1–K3 (K4 ignores it)."""
+              char_budget: int | None = None, inputs_log: dict | None = None) -> list[Finding]:
+    """Findings of every scene in `scenes` order. `char_budget` is the memory budget of K1–K3 (K4 ignores it).
+    `inputs_log`, when given, gets per scene id: the claim ids of the checker's memory input, the selection flags
+    (`core_overflow`), the input memory length in characters and the budget."""
     system, pid = check_prompt(), prompt_id()
     texts = {s.id: s.text for s in scenes}
     findings: list[Finding] = []
     for scene in scenes:
-        memory, ids = check_input(scene, built, config, char_budget)
-        if not ids:
-            continue
-        own_quotes = memory_quotes(memory) if config == 'K4' else frozenset()
+        flags: list[str] = []
+        memory, ids = check_input(scene, built, config, char_budget, flags=flags)
+        if inputs_log is not None:
+            inputs_log[scene.id] = {'claim_ids': list(ids), 'flags': flags, 'memory_chars': len(memory),
+                                    'char_budget': char_budget}
+        own_quotes = memory_quotes(memory)
         label = f'check:{config}:{pid}:{scene.id}:r{repeat}'
         for attempt in range(CHECK_RETRIES + 1):
             salt = f'repeat{repeat}' + (f':retry{attempt}' if attempt else '')

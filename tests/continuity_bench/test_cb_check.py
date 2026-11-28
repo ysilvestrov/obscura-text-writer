@@ -86,44 +86,70 @@ def run_check(*args, **kwargs):
 
 # ---------------------------------------------------------------- quotes_ok
 
+SCAR = 'He had a scar on his cheek.'
+SMOOTH = 'His cheek was smooth and clean.'
+
+
 def test_quote_from_neighbour_scene_is_not_ok():
-    texts = {'b1-001': 'He had a scar.', 'b1-002': 'She smiled.'}
-    f = Finding('b1-002', 'He had a scar.', 'b1-001', 'He had a scar.', 'traits', '', False)
+    # brief test, quotes lengthened past MIN_QUOTE_CHARS so it fails for the neighbour scene, not for length
+    texts = {'b1-001': SCAR, 'b1-002': 'She smiled at the window.'}
+    f = Finding('b1-002', SCAR, 'b1-001', SCAR, 'traits', '', False)
     assert quotes_ok(f, texts) is False
 
 
 def test_quote_with_straight_quotes_matches_curly():
-    texts = {'b1-002': 'He said “never”.', 'b1-001': 'Yes.'}
-    assert quotes_ok(Finding('b1-002', 'He said "never".', 'b1-001', 'Yes.', 'knowledge', '', False), texts)
+    # brief test; the fact quote 'Yes.' of the brief is shorter than MIN_QUOTE_CHARS (controller ruling 2)
+    texts = {'b1-002': 'He said “never”.', 'b1-001': 'Yes, he answered at once.'}
+    assert quotes_ok(Finding('b1-002', 'He said "never".', 'b1-001', 'Yes, he answered at once.', 'knowledge', '',
+                             False), texts)
 
 
 def test_fact_quote_must_be_in_the_fact_scene():
-    texts = {'b1-001': 'He had a scar.', 'b1-002': 'His cheek was smooth.'}
-    assert quotes_ok(Finding('b1-002', 'His cheek was smooth.', 'b1-001', 'He had a scar.', 'traits', '', False), texts)
-    assert not quotes_ok(Finding('b1-002', 'His cheek was smooth.', 'b1-002', 'He had a scar.', 'traits', '', False), texts)
+    texts = {'b1-001': SCAR, 'b1-002': SMOOTH}
+    assert quotes_ok(Finding('b1-002', SMOOTH, 'b1-001', SCAR, 'traits', '', False), texts)
+    assert not quotes_ok(Finding('b1-002', SMOOTH, 'b1-002', SCAR, 'traits', '', False), texts)
 
 
-@pytest.mark.parametrize('error, fact', [('', 'He had a scar.'), ('  ', 'He had a scar.'),
-                                         ('His cheek was smooth.', ''), ('His cheek was smooth.', ' \n')])
+def test_fact_place_may_be_earlier_in_the_same_scene():
+    texts = {'b1-002': SCAR + ' Later: ' + SMOOTH}
+    assert quotes_ok(Finding('b1-002', SMOOTH, 'b1-002', SCAR, 'traits', '', False), texts)
+
+
+@pytest.mark.parametrize('error, fact', [('', SCAR), ('  ', SCAR), (SMOOTH, ''), (SMOOTH, ' \t ')])
 def test_empty_quotes_are_not_ok(error, fact):
-    texts = {'b1-001': 'He had a scar.', 'b1-002': 'His cheek was smooth.'}
-    assert quotes_ok(Finding('b1-002', error, 'b1-001', fact, 'traits', '', False), texts,
-                     frozenset({'He had a scar.'})) is False
+    texts = {'b1-001': SCAR, 'b1-002': SMOOTH}
+    assert quotes_ok(Finding('b1-002', error, 'b1-001', fact, 'traits', '', False), texts, frozenset({SCAR})) is False
+
+
+@pytest.mark.parametrize('error, fact, ok', [
+    ('smooth and clea', SCAR, True),           # 15 characters: enough
+    ('smooth and cle', SCAR, False),           # 14: trivial substring
+    (SMOOTH, 'a scar on his c', True),
+    (SMOOTH, 'scar on   his c', False),         # 14 after whitespace normalization
+])
+def test_short_quotes_are_not_ok(error, fact, ok):
+    texts = {'b1-001': SCAR, 'b1-002': SMOOTH}
+    assert quotes_ok(Finding('b1-002', error, 'b1-001', fact, 'traits', '', False), texts, frozenset({SCAR})) is ok
 
 
 def test_unknown_fact_scene_is_not_ok_without_error():
-    texts = {'b1-002': 'His cheek was smooth.'}
-    assert quotes_ok(Finding('b1-002', 'His cheek was smooth.', 'b1:start', 'He had a scar.', 'traits', '', False),
-                     texts) is False
-    assert quotes_ok(Finding('b9-001', 'His cheek was smooth.', 'b1-001', 'x', 'traits', '', False), texts) is False
+    texts = {'b1-002': SMOOTH}
+    assert quotes_ok(Finding('b1-002', SMOOTH, 'b1:start', SCAR, 'traits', '', False), texts) is False
+    assert quotes_ok(Finding('b9-001', SMOOTH, 'b1-001', SCAR, 'traits', '', False), texts, frozenset({SCAR})) is False
 
 
 def test_fact_quote_may_come_from_a_memory_record():
-    texts = {'b1-002': 'His cheek was smooth.'}
-    f = Finding('b1-002', 'His cheek was smooth.', 'b1:start', 'a  scar on the “cheek”', 'traits', '', False)
+    texts = {'b1-002': SMOOTH}
+    f = Finding('b1-002', SMOOTH, 'b1:start', 'a  scar on the “cheek”', 'traits', '', False)
     assert quotes_ok(f, texts) is False
     assert quotes_ok(f, texts, frozenset({'He had a mole.'})) is False
     assert quotes_ok(f, texts, frozenset({'He had a scar on the "cheek".'}))
+
+
+def test_error_quote_is_never_taken_from_memory():
+    texts = {'b1-002': SMOOTH}
+    f = Finding('b1-002', SCAR, 'b1-001', SCAR, 'traits', '', False)
+    assert quotes_ok(f, texts, frozenset({SCAR})) is False
 
 
 # ---------------------------------------------------------------- run_check
@@ -159,8 +185,9 @@ def test_repeat_is_in_the_cache_key_of_the_real_transport(tmp_path, scenes, buil
 def test_each_scene_is_checked_against_the_memory_before_it(fake_transport, scenes, built):
     from continuity_bench.check import FINDING_SCHEMA, prompt_id
     run_check(scenes, built, 'K4', fake_transport, repeat=1)
-    # the first scene has no memory before it: no call
-    assert [r['label'] for r in fake_transport.requests] == [f'check:K4:{prompt_id()}:{s.id}:r1' for s in scenes[1:]]
+    # the first scene has no memory before it, but may contradict itself: it is checked too
+    assert [r['label'] for r in fake_transport.requests] == [f'check:K4:{prompt_id()}:{s.id}:r1' for s in scenes]
+    assert TEXTS[0] in fake_transport.requests[0]['user']
     last = fake_transport.requests[-1]
     assert TEXTS[2] in last['user'] and TEXTS[0] in last['user'] and TEXTS[1] in last['user']
     assert 'scene=b1-001' in last['user']
@@ -193,7 +220,7 @@ def test_schema_is_strict():
 
 
 def test_invalid_answer_is_retried_with_a_new_salt(scenes, built):
-    answers = iter(['not json', json.dumps({'findings': []}), json.dumps({'findings': []})])
+    answers = iter(['not json'] + [json.dumps({'findings': []})] * 3)
 
     class Flaky(FakeTransport):
         def call(self, stage, system, user, schema, label, *, fragments=None, salt='', settings=None):
@@ -203,11 +230,11 @@ def test_invalid_answer_is_retried_with_a_new_salt(scenes, built):
     transport = Flaky()
     run_check(scenes, built, 'K1', transport, repeat=3)
     salts = [r['salt'] for r in transport.requests]
-    assert len(salts) == 3 and salts[0] != salts[1] and all(s.startswith('repeat3') for s in salts)
+    assert len(salts) == 4 and salts[0] != salts[1] and all(s.startswith('repeat3') for s in salts)
 
 
-@pytest.mark.parametrize('config, ok', [('K4', True), ('K1', False)])
-def test_k4_accepts_a_fact_quote_of_a_memory_record_given_as_input(scenes, built, config, ok):
+@pytest.mark.parametrize('config', ['K1', 'K4'])
+def test_a_fact_quote_of_a_memory_record_given_as_input_is_accepted(scenes, built, config):
     def findings(user):
         if TEXTS[2] not in user:
             return []
@@ -215,4 +242,33 @@ def test_k4_accepts_a_fact_quote_of_a_memory_record_given_as_input(scenes, built
                  'fact_quote': 'a long scar on his left cheek', 'type': 'traits', 'explanation': ''}]
 
     out = run_check(scenes, built, config, FakeTransport(findings), repeat=1)
-    assert [f.quotes_ok for f in out] == [ok]
+    assert [f.quotes_ok for f in out] == [True]
+
+
+def test_a_scene_with_empty_memory_is_still_checked(fake_transport, scenes, built):
+    run_check(scenes[:1], built, 'K1', fake_transport, repeat=1)
+    assert fake_transport.calls == 1
+
+
+def test_inputs_log_records_claim_ids_flags_and_lengths(fake_transport, scenes, built):
+    from continuity_bench.selection import check_input
+    log = {}
+    run_check(scenes, built, 'K4', fake_transport, repeat=1, inputs_log=log)
+    assert list(log) == [s.id for s in scenes]
+    for item in scenes:
+        text, ids = check_input(item, built, 'K4', None)
+        assert log[item.id] == {'claim_ids': ids, 'flags': [], 'memory_chars': len(text), 'char_budget': None}
+    assert log['b1-001']['claim_ids'] == [] and len(log['b1-003']['claim_ids']) == 2
+
+
+def test_inputs_log_carries_core_overflow(fake_transport, scenes, built, monkeypatch):
+    import continuity_bench.check as check
+
+    def overflowing(scene, built, config, char_budget, *, flags=None):
+        flags.append('core_overflow')
+        return 'memory', ['mc_x']
+
+    monkeypatch.setattr(check, 'check_input', overflowing)
+    log = {}
+    run_check(scenes[1:2], built, 'K1', fake_transport, repeat=1, char_budget=10, inputs_log=log)
+    assert log == {'b1-002': {'claim_ids': ['mc_x'], 'flags': ['core_overflow'], 'memory_chars': 6, 'char_budget': 10}}
