@@ -10,7 +10,7 @@ from storygen.memory.journal import MemoryJournal, _add_event, _change_event, _e
 from storygen.memory.service import save_scene_memory
 from storygen.providers.models import ProviderSettings, RoleSettings
 from storygen.storage.repository import Repository
-from tests.memory.wire_helpers import core_unchanged, threads_open, v4_response
+from tests.memory.wire_helpers import core_unchanged, custom_v4, threads_open, v4_response
 from tests.storage.test_memory_core_selectors import cards
 from tests.link_helpers import approve_links
 
@@ -51,7 +51,9 @@ def run_memory(repo, scene, raw):
         def stream(self, *_):
             yield GenerationEvent(type='delta', text=raw)
             yield GenerationEvent(type='terminal', finish_reason='stop')
-    context = build_context(repo, scene.id, 'memory', role())
+    # A v4 answer runs under a custom /4 prompt, a v5 one under the built-in prompt (#365).
+    settings = custom_v4(repo, scene.story_id, role()) if json.loads(raw).get('schema_version') == 4 else role()
+    context = build_context(repo, scene.id, 'memory', settings)
     attempt = execute_stage(repo, scene.id, 'memory', context, Gateway(), threading.Event(), lambda _: None)
     assert attempt.state == 'completed', attempt.error
     return attempt

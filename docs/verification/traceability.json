@@ -819,7 +819,7 @@
       "scope": "Динамічна схема. Перевірка зазначеного сценарію; не є доказом усієї вимоги або літературного допуску.",
       "tests": [
         "tests/memory/test_wire_v3_schema.py::test_schema_limits_and_enums",
-        "tests/generation/test_prompt_contracts.py::test_json_schema_mode_uses_dynamic_v4_schema",
+        "tests/generation/test_prompt_contracts.py::test_json_schema_mode_uses_dynamic_v5_schema",
         "tests/generation/test_prompt_contracts.py::test_request_without_bounds_uses_static_v3_schema",
         "tests/memory/test_wire_v4_schema.py::test_schema_size_does_not_grow_fragment_enums_with_threads"
       ]
@@ -866,7 +866,8 @@
         "tests/generation/test_memory_v4_pipeline.py::test_memory_catalog_v4_shape",
         "tests/generation/test_memory_v4_pipeline.py::test_request_uses_v4_schema",
         "tests/generation/test_memory_v4_pipeline.py::test_stage_publishes_v4_journal",
-        "tests/generation/test_memory_v4_pipeline.py::test_default_memory_prompt_is_v4",
+        "tests/generation/test_prompt_contracts.py::test_builtin_prompt_v5",
+        "tests/generation/test_memory_v5_pipeline.py::test_context_wire_v5",
         "tests/generation/test_prompt_contracts.py::test_context_records_wire_version_and_catalog_metrics"
       ]
     },
@@ -1096,7 +1097,8 @@
       "scope": "Старий власний промпт пам’яті. Перевірка зазначеного сценарію; не є доказом усієї вимоги або літературного допуску.",
       "tests": [
         "tests/generation/test_memory_v4_pipeline.py::test_custom_v2_and_v3_memory_prompts_are_incompatible",
-        "tests/generation/test_memory_v4_pipeline.py::test_expected_memory_contract_is_v4",
+        "tests/generation/test_prompt_contracts.py::test_expected_memory_contract_v5",
+        "tests/generation/test_prompt_contracts.py::test_custom_v4_compatible",
         "tests/generation/test_prompt_contracts.py::test_custom_v1_or_other_mode_still_rejected"
       ]
     },

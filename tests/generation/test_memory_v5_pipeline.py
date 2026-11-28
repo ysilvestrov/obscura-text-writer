@@ -112,3 +112,27 @@ def test_replay_v5():
     assert bad['as_is'] == 'fail' and bad['as_is_codes']
     # A stored v4 attempt is still replayed as v4.
     assert replay_response(raw5(changed4()), {**fragments, 'memory_wire_version': '4'}, 'p2', PROSE)['as_is'] == 'pass'
+
+
+@pytest.mark.req('MEMORY-002')
+def test_context_wire_v5(tmp_path):
+    from tests.generation.test_memory_v4_pipeline import custom
+    repo, story, scene = prepared(tmp_path)
+    builtin = build_context(repo, scene.id, 'memory', role())
+    assert builtin.fragments['memory_wire_version'] == '5'
+    assert builtin.memory_metrics['projection_version'] == 'memory-catalog-v4'
+    prompt = custom(repo, story, 4)
+    own = build_context(repo, scene.id, 'memory', role(prompt_version_id=prompt.id))
+    assert own.fragments['memory_wire_version'] == '4'
+    # Both wires carry the same v4 bounds and tracked list; only the wire version differs.
+    assert own.fragments['memory_schema_bounds'] == builtin.fragments['memory_schema_bounds']
+    assert own.fragments['memory_tracked'] == builtin.fragments['memory_tracked'] == '["A"]'
+    bounds = json.loads(builtin.fragments['memory_schema_bounds'])
+    assert bounds['tracked'] == {'A': [s.name for s in SLOTS]} and bounds['fragment_ids'] == ['f000001']
+
+
+def test_request_v5_without_bounds():
+    from storygen.providers.requests import generation_request
+    settings = role(provider=ProviderSettings(model='fake', response_mode='json_schema'))
+    with pytest.raises(ValueError, match='Для пам’яті v5 потрібні зафіксовані межі схеми'):
+        generation_request('memory', settings, 's', 'u', {'memory_wire_version': '5'})

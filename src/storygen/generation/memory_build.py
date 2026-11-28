@@ -92,7 +92,7 @@ def prose_memory_request(settings, prose: str, *, language: str = 'uk', system: 
                 label('prose_fragments', language, id=PROSE_ID_PLACEHOLDER) + '\n' + render_fragments(prose)]
     bounds = schema_bounds_v4(past, prose, [], [], {}, flashback=False)
     fragments = {'previous_memory': past.model_dump_json(), 'expected_source_prose_ids': json.dumps([PROSE_ID_PLACEHOLDER]),
-                 'memory_allowed_character_ids': json.dumps([]), 'memory_wire_version': '4',
+                 'memory_allowed_character_ids': json.dumps([]), 'memory_wire_version': '5',
                  'memory_schema_bounds': json.dumps(bounds, ensure_ascii=False), 'memory_tracked': json.dumps([], ensure_ascii=False)}
     return system, '\n\n'.join(sections), fragments
 

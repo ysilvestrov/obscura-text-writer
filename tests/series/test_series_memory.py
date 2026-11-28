@@ -16,7 +16,7 @@ from storygen.providers.streaming import GenerationEvent
 from storygen.storage import series as store
 from storygen.storage.repository import Repository
 from tests.memory.test_core_review import role, run_memory
-from tests.memory.wire_helpers import v4_answer
+from tests.memory.wire_helpers import memory_answer
 from tests.series.helpers import book, finished_book, into_series, prose
 from tests.link_helpers import approve_links
 
@@ -40,7 +40,7 @@ def second_book(tmp_path):
 
 def write_scene_memory(repo, scene):
     context = build_context(repo, scene.id, 'memory', role())
-    return run_memory(repo, scene, v4_answer(context)).result_version_id
+    return run_memory(repo, scene, memory_answer(context)).result_version_id
 
 
 def write_brief(repo, scene):

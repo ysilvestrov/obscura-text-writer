@@ -114,8 +114,8 @@ def test_memory_changed_during_call_is_validated_against_captured_prose(tmp_path
             scene = repo.get_scene(scenes[1].id)
             new = repo.save_version(story.id, scene.id, 'manual', 'Замінена проза', [])
             repo.set_head(scene.id, 'prose', new.id, scene.revision)
-            from tests.memory.wire_helpers import v4_answer
-            yield GenerationEvent(type='delta', text=v4_answer(context))
+            from tests.memory.wire_helpers import memory_answer
+            yield GenerationEvent(type='delta', text=memory_answer(context))
             yield GenerationEvent(type='terminal', finish_reason='stop')
     attempt = execute_stage(repo, scenes[1].id, 'memory', context, Gateway(), threading.Event(), lambda text: None)
     assert attempt.state == 'alternative'

@@ -97,6 +97,10 @@ def generation_request(stage, settings, system, user, fragments):
             from ..memory.wire_v4 import MemoryWireV4
             model = MemoryWireV4
             wire4_bounds = fragments.get('memory_schema_bounds')
+            if fragments['memory_wire_version'] == '5' and not wire4_bounds:
+                # v5 has no static schema: falling back to the v4 one would ask the model for an answer v5 parsing rejects.
+                from ..memory.wire_v5 import V5_BOUNDS_REQUIRED
+                raise ValueError(V5_BOUNDS_REQUIRED)
         elif stage == 'memory' and settings.memory_mode == 'evidence_delta' and fragments.get('memory_wire_version') == '3':
             from ..memory.wire_v3 import MemoryWireV3, memory_wire_v3_schema
             model = MemoryWireV3

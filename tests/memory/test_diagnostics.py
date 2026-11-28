@@ -79,7 +79,7 @@ def test_scope_normalization_never_bypasses_evidence_or_character_validation():
 
 def test_normalization_warning_survives_run_reload(tmp_path):
     # New runs are wire v4, where only the outer-wrapper normalization warns (v2 scope normalization: replay tests above).
-    from tests.memory.wire_helpers import v4_answer
+    from tests.memory.wire_helpers import memory_answer
     opening,closing,expected_warnings='```json\n','\n```',['Пам’ять: прибрано зовнішню обгортку JSON; вміст і докази не змінено.']
     from storygen.domain import StoryCreate,SceneCreate
     from storygen.storage.repository import Repository
@@ -98,7 +98,7 @@ def test_normalization_warning_survives_run_reload(tmp_path):
     sent=[]
     class Gateway:
         def stream(self,context,_):
-            raw=opening+v4_answer(context,open_threads_add=[dict(text='Question',evidence_ids=['f000001'])])+closing
+            raw=opening+memory_answer(context,open_threads_add=[dict(text='Question',evidence_ids=['f000001'])])+closing
             sent.append(raw)
             yield GenerationEvent(type='delta',text=raw)
             yield GenerationEvent(type='terminal',finish_reason='stop')
@@ -127,11 +127,11 @@ def test_stage_records_all_three_violations_with_labels_and_no_texts(tmp_path):
     scene=repo.create_scene(story.id,SceneCreate(title='Scene',character_ids=['A']))
     prose=repo.save_version(story.id,scene.id,'manual','Synthetic prose.',[])
     repo.set_head(scene.id,'prose',prose.id,scene.revision)
-    # Built-in prompt: wire v4.
-    from tests.memory.wire_helpers import v4_answer
+    # A custom /4 prompt: wire v4 labels (v5 labels: tests/generation/test_memory_v5_pipeline.py).
+    from tests.memory.wire_helpers import custom_v4,memory_answer
     role=RoleSettings(provider=ProviderSettings(model='fake'),memory_mode='evidence_delta',context_tokens=32768)
-    context=build_context(repo,scene.id,'memory',role)
-    raw=v4_answer(context,facts_add=[{'text':'private fact','evidence_ids':['f999999']}],
+    context=build_context(repo,scene.id,'memory',custom_v4(repo,story.id,role))
+    raw=memory_answer(context,facts_add=[{'text':'private fact','evidence_ids':['f999999']}],
         character_states_add=[{'text':'private state','evidence_ids':['f000001'],'character_ids':['private-id']}],
         character_states_retire=[{'claim_id':'mc_private','text':'private retire','evidence_ids':['f000001']}])
     class Gateway:

@@ -65,7 +65,7 @@ CORE_PROSE2='Анна вдягла пальто.\nСтукав сусід.'
 
 
 def core_review_fixture(repo,story):
-    """Two scenes; scene 2 memory comes from a captured v4 answer: clothing changed, carried unknown, thread closed."""
+    """Two scenes; scene 2 memory comes from a captured v5 answer: clothing changed, carried unknown, thread closed."""
     import threading
     from storygen.domain import SceneCreate
     from storygen.generation.context import build_context
@@ -73,7 +73,7 @@ def core_review_fixture(repo,story):
     from storygen.memory.journal import MemoryJournal,_add_event
     from storygen.providers.models import ProviderSettings,RoleSettings
     from storygen.providers.streaming import GenerationEvent
-    from tests.memory.wire_helpers import core_unchanged,v4_response
+    from tests.memory.wire_helpers import core_unchanged,v4_response,v4_to_v5
     from tests.storage.test_memory_core_selectors import cards
     repo.publish_story_material(story.id,'characters_version_id',cards(repo,story.id,'A'),repo.get_story(story.id).revision)
     s1,s2=(repo.create_scene(story.id,SceneCreate(title=title,beats='Анна.',character_ids=['A'])) for title in ('Ранок','Гість'))
@@ -92,7 +92,7 @@ def core_review_fixture(repo,story):
     core=core_unchanged('A')
     core['A']['clothing']={'status':'changed','text':'Пальто','evidence_ids':['f000001'],'reason':''}
     core['A']['carried']={'status':'unknown','text':'','evidence_ids':[],'reason':'Ключ більше не згадано'}
-    raw=v4_response(core,{thread.claim_id:{'status':'closed','resolution':'Стукав сусід','evidence_ids':['f000002']}})
+    raw=v4_to_v5(v4_response(core,{thread.claim_id:{'status':'closed','resolution':'Стукав сусід','evidence_ids':['f000002']}}))
     class Gateway:
         def stream(self,*_):
             yield GenerationEvent(type='delta',text=raw)

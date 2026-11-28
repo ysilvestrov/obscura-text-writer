@@ -46,12 +46,9 @@ def custom(repo, story, version):
         prompt_contract=PromptContract(stage='memory', mode='evidence_delta', schema_version=version))
 
 
-def test_expected_memory_contract_is_v4():
-    from storygen.prompt_contracts import compatible_contract, expected_contract, memory_wire_version
-    expected = expected_contract('memory', role())
-    assert expected == PromptContract(stage='memory', mode='evidence_delta', schema_version=4)
-    assert memory_wire_version(None) == 4
-    assert not any(compatible_contract(expected, PromptContract(stage='memory', mode='evidence_delta', schema_version=v)) for v in (1, 2, 3))
+def v4_role(repo, story, **update):
+    """A memory role with a custom /4 prompt: the v4 wire stays in use for it next to the built-in v5 (#365)."""
+    return role(prompt_version_id=custom(repo, story, 4).id, **update)
 
 
 @pytest.mark.req('PROMPT-CONTRACT')
@@ -60,9 +57,9 @@ def test_custom_v2_and_v3_memory_prompts_are_incompatible(tmp_path):
     repo, story, scene = prepared(tmp_path)
     for version in (2, 3):
         prompt = custom(repo, story, version)
-        with pytest.raises(ValueError, match='Несумісний промпт: потрібно memory/evidence_delta/4'):
+        with pytest.raises(ValueError, match='Несумісний промпт: потрібно memory/evidence_delta/5'):
             validate_role_prompt(repo, story.id, 'memory', role(prompt_version_id=prompt.id))
-        with pytest.raises(ValueError, match='memory/evidence_delta/4'):
+        with pytest.raises(ValueError, match='memory/evidence_delta/5'):
             build_context(repo, scene.id, 'memory', role(prompt_version_id=prompt.id))
     prompt = custom(repo, story, 4)
     ref = validate_role_prompt(repo, story.id, 'memory', role(prompt_version_id=prompt.id))
@@ -97,7 +94,8 @@ def test_snapshot_mode_reads_as_evidence_delta():
 def test_memory_context_has_v4_bounds_and_core_catalog(tmp_path):
     repo, _, scene = prepared(tmp_path)
     context = build_context(repo, scene.id, 'memory', role())
-    assert context.fragments['memory_wire_version'] == '4'
+    # The built-in prompt answers in v5 over the same v4 bounds and catalog.
+    assert context.fragments['memory_wire_version'] == '5'
     assert json.loads(context.fragments['memory_tracked']) == ['A']
     bounds = json.loads(context.fragments['memory_schema_bounds'])
     assert bounds['tracked'] == {'A': SLOT_NAMES} and bounds['day_change'] == {'A': False}
@@ -143,8 +141,8 @@ def test_day_change_notice_in_memory_context(tmp_path):
 
 def test_request_uses_v4_schema(tmp_path):
     from storygen.memory.wire_v4 import memory_wire_v4_schema
-    repo, _, scene = prepared(tmp_path)
-    context = build_context(repo, scene.id, 'memory', role(provider=ProviderSettings(model='fake', response_mode='json_schema')))
+    repo, story, scene = prepared(tmp_path)
+    context = build_context(repo, scene.id, 'memory', v4_role(repo, story, provider=ProviderSettings(model='fake', response_mode='json_schema')))
     schema = context.api_request['response_format']['json_schema']['schema']
     assert schema == memory_wire_v4_schema(json.loads(context.fragments['memory_schema_bounds']))
     assert schema['properties']['schema_version']['enum'] == [4]
@@ -162,8 +160,10 @@ def _run(repo, scene, context, raw):
 
 
 def test_stage_publishes_v4_journal(tmp_path):
-    repo, _, scene = prepared(tmp_path)
-    context = build_context(repo, scene.id, 'memory', role())
+    repo, story, scene = prepared(tmp_path)
+    settings = v4_role(repo, story)
+    context = build_context(repo, scene.id, 'memory', settings)
+    assert context.fragments['memory_wire_version'] == '4'
     core = core_unchanged('A')
     core['A']['location'] = {'status': 'changed', 'text': 'Біля дверей', 'evidence_ids': ['f000001'], 'reason': ''}
     attempt = _run(repo, scene, context, v4_response(core))
@@ -172,13 +172,5 @@ def test_stage_publishes_v4_journal(tmp_path):
     assert journal.schema_version == 3
     assert [(e.slot, e.text, e.character_ids) for e in journal.events] == [('location', 'Біля дверей', ['A'])]
     # A v4 answer without the mandatory core fails the attempt instead of publishing.
-    attempt = _run(repo, scene, build_context(repo, repo.get_scene(scene.id).id, 'memory', role()), v4_response())
+    attempt = _run(repo, scene, build_context(repo, repo.get_scene(scene.id).id, 'memory', settings), v4_response())
     assert attempt.state == 'failed' and 'core' in json.dumps(attempt.context.get('memory_violations'))
-
-
-def test_default_memory_prompt_is_v4():
-    from importlib.resources import files
-    from storygen.generation.prompts import role_prompt
-    text = role_prompt('memory', role())
-    assert text == files('storygen.generation').joinpath('resources', 'memory_delta_uk_v4.txt').read_text(encoding='utf-8')
-    assert '"schema_version":4' in text and '"core"' in text and '"threads"' in text

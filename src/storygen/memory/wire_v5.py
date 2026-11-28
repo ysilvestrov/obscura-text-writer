@@ -8,6 +8,8 @@ from .wire_v4 import (FLASHBACK_FACT_LIMIT, GROUP_ACTIONS, USED, MemoryWireV4, c
     wire_v4_events)
 
 SECTIONS=('core','threads','add','change')
+# v5 has no static schema and no reading without the captured bounds: request and parsing refuse instead of guessing.
+V5_BOUNDS_REQUIRED='Для пам’яті v5 потрібні зафіксовані межі схеми'
 CHANGE_ACTIONS=('update','retire')
 
 
