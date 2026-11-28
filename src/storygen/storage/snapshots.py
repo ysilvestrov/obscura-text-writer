@@ -13,7 +13,7 @@ PROSE_LANGUAGE_SCOPES = frozenset({'draft', 'prose_edit', 'patches', 'author_rew
 # stay byte for byte the same; a missing selector is never compared.
 LOCATION_SCOPES = frozenset({'memory', 'brief', 'draft', 'prose_edit', 'author_text', 'author_rewrite'})
 LOCATION_CONTEXT_SCOPES = frozenset({'brief', 'draft', 'prose_edit', 'author_rewrite'})
-# LOCATION-DETAILS: the same scopes also carry scene/location_details (the «у пам’яті» lines under the places).
+# LOCATION-DETAILS: the same scopes also carry scene/location_details (the «у пам’яті» lines under the places), written also as {} for a scene with shown locations but no details yet (§4).
 
 
 def location_selectors(view, scene, scope, select):

@@ -95,3 +95,13 @@ def test_mcp_fingerprint_changes_once_for_a_scene_with_locations_and_follows_det
     before = writing_context(repo, second.id)['context_fingerprint']
     set_detail_mark(repo, story.id, ids['Один монітор'], 'hidden', revision(repo, story))
     assert writing_context(repo, second.id)['context_fingerprint'] != before
+
+
+@pytest.mark.req('LOCATION-DETAILS')
+def test_hidden_mark_gives_empty_value_and_the_selector_stays_in_the_snapshot(tmp_path):   # Р1
+    repo, story, second, journal, ids, kitchen = prepared(tmp_path)
+    set_detail_mark(repo, story.id, ids['Один монітор'], 'hidden', revision(repo, story))
+    assert location_details_value(repo.context_view(story.id), second.id) == {}
+    snapshot = _manual_snapshot(repo, repo.get_scene(second.id), 'draft', day_selectors=True)
+    assert next(s for s in snapshot.selectors if s.field == 'location_details').expected == {}
+    assert selectors(build_context(repo, second.id, 'brief', role()))['location_details'].expected == {}

@@ -10051,6 +10051,8 @@
         "tests/storage/test_location_details_store.py::test_move_to_description_appends_and_hides_in_one_transaction",
         "tests/storage/test_location_details_store.py::test_move_over_the_description_limit_changes_nothing",
         "tests/storage/test_location_details_store.py::test_marks_change_no_journal_text_or_claim_id",
+        "tests/storage/test_location_details_store.py::test_hiding_where_already_hidden_is_a_no_op",
+        "tests/storage/test_location_details_store.py::test_hidden_at_over_500_is_refused_with_the_mark_message",
         "tests/web/test_location_details_api.py::test_routes_answer_with_the_shapes_of_r11",
         "tests/web/test_location_details_api.py::test_refusal_conflict_and_validation_codes"
       ]
@@ -10076,7 +10078,12 @@
         "tests/generation/test_location_details_staleness.py::test_mark_change_stales_a_non_current_brief_but_not_the_current_head",
         "tests/generation/test_location_details_staleness.py::test_current_draft_follows_location_context",
         "tests/generation/test_location_details_staleness.py::test_old_snapshot_without_the_selector_is_not_compared",
-        "tests/generation/test_location_details_staleness.py::test_mcp_fingerprint_changes_once_for_a_scene_with_locations_and_follows_details"
+        "tests/generation/test_location_details_staleness.py::test_mcp_fingerprint_changes_once_for_a_scene_with_locations_and_follows_details",
+        "tests/generation/test_location_details_staleness.py::test_hidden_mark_gives_empty_value_and_the_selector_stays_in_the_snapshot",
+        "tests/generation/test_location_details_parity.py::test_parity_plain_state_and_shown_fact",
+        "tests/generation/test_location_details_parity.py::test_parity_record_with_forwarding_off_is_no_detail",
+        "tests/generation/test_location_details_parity.py::test_parity_state_of_an_absent_character_stays_only_with_a_shown_mark",
+        "tests/generation/test_location_details_parity.py::test_parity_full_flashback_uses_the_present_only_journal"
       ]
     },
     {

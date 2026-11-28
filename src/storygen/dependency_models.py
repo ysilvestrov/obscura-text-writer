@@ -11,7 +11,7 @@ class DependencySelector(DependencyModel):
     kind: Literal['story', 'scene', 'head', 'source', 'order']
     owner_id: str
     field: str
-    expected: str | int | bool | list[str] | dict[str,str] | None  # dict: scene/memory_kind_overrides, scene/memory_entities, scene/character_names, story/timeline_summary_heads, story/memory_merge_heads
+    expected: str | int | bool | list[str] | dict[str,str] | None  # dict: scene/memory_kind_overrides, scene/memory_entities, scene/character_names, scene/location_details, story/timeline_summary_heads, story/memory_merge_heads
     future_count: int | None = Field(default=None,ge=0,le=1000)
 
     @model_validator(mode='after')

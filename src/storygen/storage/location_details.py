@@ -10,10 +10,19 @@ DETAIL_NO_PLACE = 'Запис не має локації'
 DETAIL_TIMELINE = 'Подію хронології не можна зробити деталлю місця'
 DETAIL_CORE = 'Слот ядра належить персонажу; деталлю місця він не буває'
 DETAIL_OTHER_PLACE = 'Запис не стосується цієї локації'
+BAD_MARK = 'Некоректна позначка деталі місця'
 
 
 def _merged(view) -> dict:
     return {c.id: c.merged_into for c in view.locations.values()}
+
+
+def _updated(mark: LocationDetailMark, **update) -> LocationDetailMark:
+    """`mark` with the fields replaced, validated again: `model_copy` skips the 500 limit of `hidden_at`."""
+    try:
+        return LocationDetailMark.model_validate({**mark.model_dump(), **update})
+    except ValueError:
+        raise ValueError(BAD_MARK) from None
 
 
 def _check_record(view, story, claim_id: str, location_id: str | None = None):
@@ -56,14 +65,16 @@ def set_detail_mark(repo, story_id: str, claim_id: str, mode: str | None, expect
             mode = mode or 'auto'
             if mode != 'auto':
                 _check_record(view, story, claim_id)
-            mark = mark.model_copy(update={'mode': mode})
+            mark = _updated(mark, mode=mode)
         else:
             merged = _merged(view)
             target = canonical(merged, location_id)
             if hidden:
                 _check_record(view, story, claim_id, location_id)
-            kept = [h for h in mark.hidden_at if canonical(merged, h) != target]
-            mark = mark.model_copy(update={'hidden_at': [*kept, target] if hidden else kept})
+            present = any(canonical(merged, h) == target for h in mark.hidden_at)
+            if hidden != present:   # already hidden (or not hidden) there: no reorder, no revision bump
+                kept = [h for h in mark.hidden_at if canonical(merged, h) != target]
+                mark = _updated(mark, hidden_at=[*kept, target] if hidden else kept)
         if mark.mode == 'auto' and not mark.hidden_at:
             marks.pop(claim_id, None)
         else:
@@ -91,7 +102,7 @@ def move_detail_action(repo, db, story_id: str, location_id: str, claim_id: str,
     set_description(db, story_id, target, old + '\n' + text if old else text)
     mark = story.location_detail_marks.get(claim_id) or LocationDetailMark()
     if all(canonical(merged, h) != target for h in mark.hidden_at):
-        marks = {**story.location_detail_marks, claim_id: mark.model_copy(update={'hidden_at': [*mark.hidden_at, target]})}
+        marks = {**story.location_detail_marks, claim_id: _updated(mark, hidden_at=[*mark.hidden_at, target])}
         if len(marks) > MAX_MARKS:
             raise ValueError('Забагато позначок деталей місця')
         repo._save_story(db, story.model_copy(update={'location_detail_marks': marks}))
@@ -156,8 +167,5 @@ def location_details_value(view, scene_id: str) -> dict[str, str]:
             journal = None
         if journal is None:
             return {}
-        try:
-            return scene_place_details(view, story, scene, view.peek_scenes(story.id), journal, story.language).selector_value()
-        except (ValueError, KeyError, OSError):
-            return {}
+        return scene_place_details(view, story, scene, view.peek_scenes(story.id), journal, story.language).selector_value()
     return dict(memo(view, ('location_details', scene_id), build))

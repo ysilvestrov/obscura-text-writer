@@ -152,3 +152,41 @@ def test_marks_change_no_journal_text_or_claim_id(tmp_path):
     assert hashlib.sha256(blob).hexdigest() == head[1]
     claims = {e.claim_id for e in MemoryJournal.model_validate_json(blob.decode('utf-8')).events}
     assert claims == set(ids.values())
+
+
+@pytest.mark.req('LOCATION-DETAILS')
+def test_hiding_where_already_hidden_is_a_no_op(tmp_path):
+    repo, story, _, kitchen, ids = prepared(tmp_path)
+    fact = ids['Маяк видно']
+    from storygen.domain import LocationDetailMark
+    with repo.db.connection() as db:
+        db.execute('BEGIN IMMEDIATE')
+        current = repo._active_story(db, story.id)
+        marks = {fact: LocationDetailMark(hidden_at=[kitchen, 'gone'])}
+        repo._save_story(db, current.model_copy(update={'location_detail_marks': marks, 'revision': current.revision + 1}))
+    s = repo.get_story(story.id)
+    hidden_at = list(s.location_detail_marks[fact].hidden_at)
+    again = set_detail_mark(repo, story.id, fact, None, s.revision, location_id=kitchen, hidden=True)
+    assert again.revision == s.revision and revision(repo, story) == s.revision
+    assert repo.get_story(story.id).location_detail_marks[fact].hidden_at == hidden_at   # no reorder
+
+
+@pytest.mark.req('LOCATION-DETAILS')
+def test_hidden_at_over_500_is_refused_with_the_mark_message(tmp_path):
+    from storygen.domain import LocationDetailMark
+    from storygen.storage.location_details import BAD_MARK
+    repo, story, _, kitchen, ids = prepared(tmp_path)
+    fact = ids['Маяк видно']
+    full = LocationDetailMark(hidden_at=[f'x{n}' for n in range(500)])
+    with repo.db.connection() as db:
+        db.execute('BEGIN IMMEDIATE')
+        current = repo._active_story(db, story.id)
+        repo._save_story(db, current.model_copy(update={'location_detail_marks': {fact: full}, 'revision': current.revision + 1}))
+    rev = revision(repo, story)
+    with pytest.raises(ValueError, match=BAD_MARK):
+        set_detail_mark(repo, story.id, fact, None, rev, location_id=kitchen, hidden=True)
+    with pytest.raises(ValueError, match=BAD_MARK):
+        move_detail_to_description(repo, story.id, kitchen, fact, None, rev)
+    assert revision(repo, story) == rev and len(repo.get_story(story.id).location_detail_marks[fact].hidden_at) == 500
+    with repo.db.connection() as db:
+        assert store.load_locations(db, story.id)[kitchen].description == 'Тісна.'   # the move rolled back as a whole

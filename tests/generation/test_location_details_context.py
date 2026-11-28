@@ -15,7 +15,7 @@ PLAIN = '— Дім\n— Дім / кухня'
 DETAIL = PLAIN + '\n  · у пам’яті: Один монітор'
 
 
-def prepared(tmp_path, language='uk', long_state=None, with_details=True, filler=0):
+def prepared(tmp_path, language='uk', long_state=None, with_details=True, filler=0, extra=None):
     beats = 'Characters: Юлія\nLocation: House / kitchen' if language == 'en' else None
     kwargs = {'language': language, 'other': 'Location: House / kitchen' if language == 'en' else 'Локація: Дім / кухня'}
     if beats:
@@ -33,6 +33,8 @@ def prepared(tmp_path, language='uk', long_state=None, with_details=True, filler
     else:
         events += [_add_event('facts', 'Маяк видно', prose.id, 'Юлія чекала у кухні.', 1)]
     events += [_add_event('facts', f'Подія номер {n}: ' + 'довгий опис ' * 8, prose.id, 'Юлія чекала у кухні.', 10 + n) for n in range(filler)]
+    if extra:   # extra(prose_id, kitchen_id) -> more events of the previous memory
+        events += extra(prose.id, kitchen)
     journal = MemoryJournal(schema_version=3, source_prose_ids=[prose.id], events=events)
     memory = repo.save_version(story.id, first.id, 'memory', journal.model_dump_json(), [prose.id])
     repo.set_head(first.id, 'memory', memory.id, repo.get_scene(first.id).revision)
