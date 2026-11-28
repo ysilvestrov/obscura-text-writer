@@ -131,20 +131,29 @@ def _occurrences(scenes: list[Scene], book: str, needle: str) -> list[tuple[int,
     return found
 
 
-def _text_overlap(a: str, b: str) -> bool:
-    if a in b or b in a:
-        return True
-    return any(a.endswith(b[:n]) or b.endswith(a[:n]) for n in range(1, min(len(a), len(b)) + 1))
+def _span(text: str, needle: str) -> tuple[int, int] | None:
+    hits = _find_all(normalize(text), needle)
+    return (hits[0], hits[0] + len(needle)) if len(hits) == 1 else None
 
 
-def validate_patches(scenes_after: list[Scene], books_order: dict[str, int], patches: list[Patch]) -> None:
+def _overlaps(fact: str, before: str, original: str | None) -> bool:
+    """Span intersection on the pre-patch normalized book text; without it, only whole containment is detected."""
+    if original is None:
+        return fact in before or before in fact
+    f, b = _span(original, fact), _span(original, before)
+    return f is not None and b is not None and f[0] < b[1] and b[0] < f[1]
+
+
+def validate_patches(scenes_after: list[Scene], books_order: dict[str, int], patches: list[Patch],
+                     originals: dict[str, str] | None = None) -> None:
     for patch in patches:
         fact = normalize(patch.fact_quote)
         facts = _occurrences(scenes_after, patch.fact_book, fact) if fact else []
         if len(facts) != 1:
             raise ValueError(f'patch {patch.id}: fact_quote must occur exactly once in {patch.fact_book}, found {len(facts)}')
+        original = (originals or {}).get(patch.fact_book)
         for other in patches:
-            if other is not patch and other.book == patch.fact_book and _text_overlap(fact, normalize(other.before)):
+            if other is not patch and other.book == patch.fact_book                     and _overlaps(fact, normalize(other.before), original):
                 raise ValueError(f'patch {patch.id}: fact_quote overlaps before of patch {other.id}')
         after = normalize(patch.after)
         errors = _occurrences(scenes_after, patch.book, after) if after else []

@@ -120,3 +120,26 @@ def test_validate_fact_overlaps_other_before():
                P('p2', before='fact', after='err two', fact_quote='fact here')]
     with pytest.raises(ValueError, match='overlap'):
         validate_patches(scenes, ORDER, patches)
+
+
+def test_validate_shared_edge_char_is_not_overlap():
+    original = {'b1': 'the fact. text here.', 'b2': 'x'}
+    scenes = [S('b1', 1, 'the fact. new here.'), S('b1', 2, 'err one'), S('b1', 3, 'err two')]
+    patches = [P('p1', before='text here.', after='err two', fact_quote='the fact', scope='between'),
+               P('p2', before='zz', after='err one', fact_quote='the fact')]
+    validate_patches(scenes, ORDER, patches, original)
+
+
+def test_validate_partial_span_overlap_rejected():
+    original = {'b1': 'aaa the fact bbb ccc'}
+    scenes = [S('b1', 1, 'aaa the fact bbb'), S('b1', 2, 'err one')]
+    patches = [P('p1', before='fact bbb', after='err one', fact_quote='the fact')]
+    other = P('p0', book='b1', before='fact bbb', after='q', fact_quote='aaa')
+    with pytest.raises(ValueError, match='overlap'):
+        validate_patches(scenes, ORDER, [patches[0], other], original)
+
+
+def test_validate_typographic_variants():
+    scenes = [S('b1', 1, 'She said, “I never saw him.”'), S('b2', 1, 'He said — “I saw him.”')]
+    validate_patches(scenes, ORDER, [P(book='b2', after='He said - "I saw him."', scope='between',
+                                       fact_book='b1', fact_quote='She said, "I never saw him."')])
