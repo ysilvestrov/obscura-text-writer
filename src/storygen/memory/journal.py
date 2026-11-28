@@ -354,6 +354,16 @@ def _parse_memory_data(data,previous,prose_id,prose,mode,allowed_character_ids,w
         if violations:raise MemoryViolations(violations)
         if split and warnings is not None:warnings.append(JOINED_EVIDENCE_WARNING)
         return wire_v4_events(MemoryWireV4.model_validate(data),previous,prose_id,prose,bounds,scene_id=scene_id)
+    if wire_version==5:
+        # v5 is translated into the v4 form on the server; bounds are the captured ones, as for v4.
+        from .violations import MemoryViolations
+        from .wire_v4 import JOINED_EVIDENCE_WARNING
+        from .wire_v5 import check_v5,wire_v5_events
+        if bounds is None:raise ValueError('Для пам’яті v5 потрібні зафіксовані межі схеми')
+        violations,split=check_v5(data,previous,bounds)
+        if violations:raise MemoryViolations(violations)
+        if split and warnings is not None:warnings.append(JOINED_EVIDENCE_WARNING)
+        return wire_v5_events(data,previous,prose_id,prose,bounds,scene_id=scene_id)
     if wire_version==3:
         from .violations import MemoryViolations
         from .wire_v3 import MemoryWireV3,check_v3,wire_v3_events

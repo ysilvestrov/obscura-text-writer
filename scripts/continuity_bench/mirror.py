@@ -202,7 +202,7 @@ def parse_answer(role, request: MemoryRequest, past: MemoryJournal, sources: dic
     journal = parse_memory_result(text, past, prose_id, prose_text, role.memory_mode,
                                   json.loads(fragments.get('memory_allowed_character_ids', '[]')), warnings=[],
                                   wire_version=int(fragments.get('memory_wire_version', '2')),
-                                  bounds=json.loads(fragments['memory_schema_bounds']) if fragments.get('memory_wire_version') == '4' else None,
+                                  bounds=json.loads(fragments['memory_schema_bounds']) if fragments.get('memory_wire_version') in ('4', '5') else None,
                                   scene_id=scene_id)
     validate_memory_journal(journal, {**sources, prose_id: prose_text}, past)
     return journal
