@@ -149,9 +149,9 @@ def test_locate_after_resplit():
   - `class Transport: __init__(self, model: str, ledger: Ledger, cache_dir: Path, client=None, price: Price | None = None, *, effort: str | None = None, max_output_tokens: int = 16000, billing_dir: Path | None = None)`; `calls: int` (лічильник реальних викликів); `call(stage: str, system: str, user: str, schema: dict | None, label: str, *, fragments: dict | None = None, salt: str = '') -> str`
     - налаштування ролі: `RoleSettings(provider=ProviderSettings(provider='anthropic', model=model, response_mode='json_schema', anthropic_effort=effort), context_tokens=1_000_000, max_output_tokens=max_output_tokens, max_input_chars=4_000_000)`; `max_output_tokens` має запас на thinking (Sonnet/Haiku 5.5 думають адаптивно, thinking оплачується як вихід)
     - тіло: `generation_request(stage, settings, system, user, fragments or {})` — для етапу `memory` `fragments` несуть `memory_wire_version` і `memory_schema_bounds`; для власних етапів стенду (`continuity_check`, `scene_plan`, `judge`, `k0`), яких продукт не знає, `schema` записується в `body['response_format'] = {'type': 'json_schema', 'json_schema': {'name': stage, 'strict': True, 'schema': schema}}` після `generation_request`
-    - ключ кешу — SHA-256 від `json.dumps({'body': body, 'salt': salt}, sort_keys=True)` (остаточне тіло запиту плюс сіль повтору); влучання в кеш нічого не записує в облік
+    - ключ кешу — SHA-256 від `json.dumps({'body': body, 'salt': salt, 'effort': effort}, sort_keys=True)`: остаточне тіло запиту, сіль повтору й `effort` (effort їде в налаштуваннях, а не в тілі, тож без нього два рівні effort ділили б відповіді; без effort ключ — лише тіло й сіль); влучання в кеш нічого не записує в облік
     - промах: `anthropic_complete(settings.provider, body, accounting, stage=stage, http_client=None)` з `providers/anthropic_gateway.py` → `(text, finish_reason, usage, error_event)`; usage уже нормалізовано (`prompt_tokens`, `completion_tokens`, `completion_tokens_details.reasoning_tokens`)
-    - бюджетний захист продукту: `accounting = CallAccounting(Repository(billing_dir or ROOT/'billing'), 'bench:continuity', run_id, uuid4().hex)`; на старті `Transport` ставить ліміт scope (`billing.service.set_limit`, $50) і зберігає ручний `Tariff` (kind `manual`, джерело — `PRICES`, `expires_at` — через добу, `billing.service.save_tariff`) для моделі; тариф перезаписується на кожному старті. Облік стенду (`Ledger`) лишається записом ліміту $50 етапу
+    - бюджетний захист продукту: `accounting = CallAccounting(Repository(billing_dir or ROOT/'billing'), 'cli:continuity-bench', run_id, uuid4().hex)` (облік продукту приймає лише scope з префіксом `story:` або `cli:`); на старті `Transport` ставить ліміт scope (`billing.service.set_limit`, $50) і зберігає ручний `Tariff` (kind `manual`, джерело — `PRICES`, `expires_at` — через добу, `billing.service.save_tariff`) для моделі; тариф перезаписується на кожному старті. Облік стенду (`Ledger`) лишається записом ліміту $50 етапу
     - помилка з непорожнім usage (`length`, `refusal` тощо) — оплачена: записується в облік, не кешується, `call` кидає `TransportError` з категорією; `budget`/`configuration` без usage — `TransportError` без запису
     - `client` у тестах — фейк з інтерфейсом `complete(settings, body, accounting, stage) -> (text, finish, usage, error)`; без нього викликається `anthropic_complete`
 
@@ -304,7 +304,7 @@ def test_repeats_are_not_served_from_cache(fake_transport, scenes, built):
 
 **Files:**
 - Create: `scripts/continuity_bench/run.py`
-- Test: `tests/continuity_bench/test_cli.py`
+- Test: `tests/continuity_bench/test_cb_cli.py`
 
 **Interfaces:**
 - Consumes: усе вище.
