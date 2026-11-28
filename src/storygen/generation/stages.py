@@ -334,6 +334,13 @@ def execute_stage(
                 bounds=json.loads(context.fragments['memory_schema_bounds']) if context.fragments.get('memory_wire_version')=='4' else None,
                 scene_id=scene_id)
             validate_memory_journal(snapshot,sources,previous)
+            try:
+                # MEMORY-ENTITIES-S09: a thread closed outside its people is a warning for the author, never a rejection.
+                from ..memory.thread_guard import closure_warnings
+                view=repo.context_view(context.story_id) if hasattr(repo,'context_view') else repo
+                memory_warnings+=closure_warnings(view,view.get_story(context.story_id),scene,previous,snapshot)
+            except Exception:
+                pass  # the warning is auxiliary: a failure must not fail a paid memory stage
             text=snapshot.model_dump_json()
         elif stage=='edit' and context.settings.edit_mode=='prose' and context.fragments.get('edit_loop_run_id'):
             from ..rewrite_diff import build_rewrite_diff

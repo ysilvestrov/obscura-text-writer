@@ -3,6 +3,12 @@ import {t,msg,uiText,uiAttr,formatDate,diagnostic} from './i18n.js';
 const editKey=item=>item.kind==='slot'?`slot:${item.character_id}:${item.slot}`:`thread:${item.claim_id}`;
 const STATUS={changed:"m_c36221796c0b",unknown:"m_5f3c207c48c1",introduced:"m_64ca270e7933",author:"m_977e9d0f23a1",unchanged:"m_945c711369db",open:"m_bf02883817ec",closed:"m_2e4c6dc14e41"};
 
+// MEMORY-ENTITIES-S09: a closed thread whose people are all absent from the scene gets a warning line, never a block.
+export function foreignNames(row){
+  const people=row?.status==='closed'?row.foreign_participants||[]:[];
+  return people.length?people.map(p=>p.name).join(', '):null;
+}
+
 export function coreReviewModel(review,edits=[]){
   const drafts=new Map(edits.map(edit=>[editKey(edit),edit])),canKeep=!!review?.has_wire,changed=[],quiet=[];
   const place=(row,isQuiet)=>{
@@ -56,6 +62,7 @@ export function installCoreReview({container,api,json,notice,refresh}){
     }else{
       item.append(plain('p',row.text));
       if(row.resolution)item.append(node('p',()=>t("m_3383cf04c303",{p0:row.resolution})));
+      const foreign=foreignNames(row);if(foreign)item.append(node('p',()=>t("m_a189dd22496d",{p0:foreign}),'core-review-reason core-review-foreign'));
     }
     const draft=draftLine(row);if(draft)item.append(draft);
     const actions=node('div',null,'actions core-review-actions');

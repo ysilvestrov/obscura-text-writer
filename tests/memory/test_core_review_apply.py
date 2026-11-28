@@ -122,7 +122,7 @@ def test_close_thread_by_author(tmp_path):
     assert [(e.text, e.source_kind, e.quote) for e in retire] == [('Стукав сусід', 'author', 'Стукав сусід.')]
     assert [(e.category, e.text, e.source_kind, e.quote) for e in fact] == [('facts', 'Стукав сусід', 'author', 'Стукав сусід.')]
     closed = [t for t in review['threads'] if t['claim_id'] == thread]
-    assert closed == [{'claim_id': thread, 'text': 'Хто стукав?', 'status': 'closed', 'resolution': 'Стукав сусід'}]
+    assert closed == [{'claim_id': thread, 'text': 'Хто стукав?', 'status': 'closed', 'resolution': 'Стукав сусід', 'foreign_participants': []}]
 
 
 def test_close_thread_without_quote(tmp_path):
