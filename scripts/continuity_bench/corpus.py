@@ -57,20 +57,28 @@ def strip_gutenberg(text: str) -> str:
     return text[:end]
 
 
-def download(url: str) -> bytes:
-    """Manifest URL first; on a network error the same path on each PGLAF mirror. Identity is the SHA-256 check."""
+def download(url: str, sha256: str | None = None) -> bytes:
+    """Manifest URL first; on an error or wrong bytes the same path on each PGLAF mirror.
+
+    With `sha256`, bytes that do not match (captive portal, HTML error page) count as a failed candidate.
+    """
     parsed = urllib.parse.urlsplit(url)
     candidates = [url]
-    if parsed.hostname and parsed.hostname.endswith('gutenberg.org'):
+    if parsed.hostname in ('gutenberg.org', 'www.gutenberg.org'):
         candidates += [mirror + parsed.path for mirror in MIRRORS]
-    last: OSError | None = None
+    errors: list[Exception] = []
     for candidate in candidates:
         try:
             with urllib.request.urlopen(candidate, timeout=60) as response:  # noqa: S310 - fixed manifest/mirror URLs
-                return response.read()
-        except OSError as error:  # URLError/HTTPError/timeouts
-            last = error
-    raise last  # type: ignore[misc]
+                data = response.read()
+            if sha256 is not None and hashlib.sha256(data).hexdigest() != sha256:
+                raise ValueError(f'sha256 mismatch ({len(data)} bytes)')
+            return data
+        except (OSError, ValueError) as error:  # URLError/HTTPError/timeouts, wrong bytes
+            errors.append(error)
+    summary = '; '.join(f'{c}: {e}' for c, e in zip(candidates, errors))
+    errors[0].add_note(f'all {len(candidates)} candidates failed: {summary}')
+    raise errors[0]
 
 
 def fetch(book: Book, root: Path = ROOT) -> str:
@@ -79,7 +87,7 @@ def fetch(book: Book, root: Path = ROOT) -> str:
         path.parent.mkdir(parents=True, exist_ok=True)
         part = path.with_name(path.name + '.part')
         try:
-            part.write_bytes(download(book.url))
+            part.write_bytes(download(book.url, book.sha256))  # verified before the rename
             part.replace(path)
         finally:
             part.unlink(missing_ok=True)

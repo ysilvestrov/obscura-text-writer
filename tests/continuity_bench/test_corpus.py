@@ -62,12 +62,13 @@ def test_fetch_downloads_via_part_file_and_renames(tmp_path, monkeypatch):
     seen = {}
 
     def fake_urlopen(url, timeout=0):
-        seen['part_exists_during'] = None
+        seen['part_exists_during'] = (tmp_path / 'texts' / 'b1.txt').exists()
         return io.BytesIO(raw)
     monkeypatch.setattr(corpus.urllib.request, 'urlopen', fake_urlopen)
     book = Book('s', 'b1', 'T', 'http://x', hashlib.sha256(raw).hexdigest(), 1)
     assert fetch(book, root=tmp_path).strip() == 'Body'
     assert (tmp_path / 'texts' / 'b1.txt').read_bytes() == raw
+    assert seen['part_exists_during'] is False  # final path appears only after the download
     assert not (tmp_path / 'texts' / 'b1.txt.part').exists()
 
 
@@ -133,3 +134,46 @@ def test_download_raises_when_all_hosts_fail_and_skips_mirrors_for_foreign_urls(
     with pytest.raises(urllib.error.URLError):
         corpus.download('https://example.com/a.txt')
     assert calls == ['https://example.com/a.txt']
+
+
+def test_fetch_wrong_bytes_from_primary_falls_back_to_mirror_and_caches_only_good(tmp_path, monkeypatch):
+    import hashlib
+    import io
+    from continuity_bench import corpus
+    good = b'H\n*** START OF X ***\nBody\n*** END OF X ***\nL'
+    calls = []
+
+    def fake(url, timeout=0):
+        calls.append(url)
+        return io.BytesIO(b'<html>captive portal</html>' if 'www.gutenberg.org' in url else good)
+    monkeypatch.setattr(corpus.urllib.request, 'urlopen', fake)
+    book = Book('s', 'b1', 'T', 'https://www.gutenberg.org/cache/epub/1/pg1.txt', hashlib.sha256(good).hexdigest(), 1)
+    assert fetch(book, root=tmp_path).strip() == 'Body'
+    assert (tmp_path / 'texts' / 'b1.txt').read_bytes() == good
+    assert len(calls) == 2
+
+
+def test_fetch_all_candidates_wrong_bytes_raises_with_summary_and_caches_nothing(tmp_path, monkeypatch):
+    import io
+    from continuity_bench import corpus
+    monkeypatch.setattr(corpus.urllib.request, 'urlopen', lambda url, timeout=0: io.BytesIO(b'junk'))
+    book = Book('s', 'b1', 'T', 'https://www.gutenberg.org/cache/epub/1/pg1.txt', '0' * 64, 1)
+    with pytest.raises(ValueError, match='sha256') as info:
+        fetch(book, root=tmp_path)
+    assert any('aleph.pglaf.org' in note for note in info.value.__notes__)
+    assert not (tmp_path / 'texts' / 'b1.txt').exists()
+    assert not (tmp_path / 'texts' / 'b1.txt.part').exists()
+
+
+def test_download_mirror_rewrite_only_for_exact_gutenberg_hosts(monkeypatch):
+    import urllib.error
+    from continuity_bench import corpus
+    calls = []
+
+    def fake(url, timeout=0):
+        calls.append(url)
+        raise urllib.error.URLError('down')
+    monkeypatch.setattr(corpus.urllib.request, 'urlopen', fake)
+    with pytest.raises(urllib.error.URLError):
+        corpus.download('https://evilgutenberg.org/cache/epub/1/pg1.txt')
+    assert calls == ['https://evilgutenberg.org/cache/epub/1/pg1.txt']
