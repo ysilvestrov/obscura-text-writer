@@ -9,7 +9,7 @@ from the model's ids; no match gives '' and `quotes_ok=False`. `repeat` goes int
 from dataclasses import replace
 from pathlib import Path
 
-from .check import FINDING_SCHEMA, Finding, _FIELDS, _parse, quotes_ok
+from .check import FINDING_SCHEMA, Finding, _parse, quotes_ok
 from .corpus import Book, Scene
 from .patches import locate
 
@@ -55,6 +55,7 @@ def run_k0(scenes: list[Scene], books: list[Book], transport, *, context_tokens:
     """Findings of K0. `info`, when given, gets `mode` ('series' or 'books'), `calls` and the token estimate."""
     system = PROMPT_PATH.read_text(encoding='utf-8')
     texts = {s.id: s.text for s in scenes}
+    order = {s.id: i for i, s in enumerate(scenes)}
     settings = _settings(transport)
     estimate = int(TOKENS_PER_WORD * sum(s.words for s in scenes)) + len(system) // CHARS_PER_TOKEN
     single = estimate <= context_tokens
@@ -77,6 +78,10 @@ def run_k0(scenes: list[Scene], books: list[Book], transport, *, context_tokens:
     if single:
         batches = [ask(_manuscript(scenes), f'k0:{PROMPT_VERSION}:series:r{repeat}')]
     else:
+        for book in books:
+            need = int(TOKENS_PER_WORD * (sum(s.words for s in scenes if s.book == book.key) + SUMMARY_WORDS))                 + len(system) // CHARS_PER_TOKEN
+            if need > context_tokens:
+                raise ValueError(f'book {book.key} (~{need} tokens with summary and prompt) exceeds context_tokens={context_tokens}')
         batches, summary = [], ''
         for n, book in enumerate(books):
             part = [s for s in scenes if s.book == book.key]
@@ -85,10 +90,17 @@ def run_k0(scenes: list[Scene], books: list[Book], transport, *, context_tokens:
                 user = f'SUMMARY OF THE PREVIOUS BOOKS\n\n{summary}\n\nTHE BOOK TO CHECK\n\n{user}'
             batches.append(ask(user, f'k0:{PROMPT_VERSION}:{book.key}:r{repeat}'))
             if n < len(books) - 1:
-                reply = transport.call(SUMMARY_STAGE, SUMMARY_SYSTEM, f'{summary}\n\n{_manuscript(part)}'.strip(), None,
-                                       f'k0:summary:{book.key}:r{repeat}', salt=salt, settings=settings)
-                if info is not None:
-                    info['calls'] += 1
+                summary_user = f'{summary}\n\n{_manuscript(part)}'.strip()
+                for attempt in range(2):
+                    reply = transport.call(SUMMARY_STAGE, SUMMARY_SYSTEM, summary_user, None,
+                                           f'k0:summary:{book.key}:r{repeat}',
+                                           salt=salt + (f':retry{attempt}' if attempt else ''), settings=settings)
+                    if info is not None:
+                        info['calls'] += 1
+                    if reply.strip():
+                        break
+                else:
+                    raise RuntimeError(f'empty K0 summary after {book.key}')
                 summary = _cap(reply, SUMMARY_WORDS)
     findings: list[Finding] = []
     for items in batches:
@@ -96,5 +108,5 @@ def run_k0(scenes: list[Scene], books: list[Book], transport, *, context_tokens:
             f = Finding(_locate(scenes, books, item['error_quote']), item['error_quote'],
                         _locate(scenes, books, item['fact_quote']), item['fact_quote'], item['type'],
                         item['explanation'], False)
-            findings.append(replace(f, quotes_ok=quotes_ok(f, texts)))
+            findings.append(replace(f, quotes_ok=quotes_ok(f, texts, order=order)))
     return findings

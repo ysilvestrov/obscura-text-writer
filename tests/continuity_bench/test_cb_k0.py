@@ -36,10 +36,15 @@ SCENES = [scene('b1', 1, FACT), scene('b1', 2, 'Tom walked to the mill in the ra
 BOOKS = [book('b1', 1), book('b2', 2)]
 
 
+FILLER = 'The wind was cold and the road was long. ' * 375  # about 3000 words
+BIG = [scene('b1', 1, FACT + ' ' + FILLER), scene('b1', 2, 'Tom walked to the mill in the rain.'),
+       scene('b2', 1, ERR + ' ' + FILLER)]
+
+
 def run(transport, **kw):
     from continuity_bench.k0 import run_k0
     info = {}
-    out = run_k0(SCENES, BOOKS, transport, context_tokens=kw.pop('context_tokens', 1_000_000), repeat=1,
+    out = run_k0(kw.pop('scenes', SCENES), BOOKS, transport, context_tokens=kw.pop('context_tokens', 1_000_000), repeat=1,
                  info=info, **kw)
     return out, info
 
@@ -57,7 +62,7 @@ def test_small_corpus_single_request():
 
 def test_small_context_goes_book_by_book():
     t = Fake(findings=[])
-    out, info = run(t, context_tokens=100)
+    out, info = run(t, context_tokens=8000, scenes=BIG)
     stages = [c['stage'] for c in t.calls]
     assert info['mode'] == 'books' and stages == ['k0_check', 'k0_summary', 'k0_check']
     assert 'SUMMARY' in t.calls[2]['user'] and 'b2-001' in t.calls[2]['user'] and 'b1-001' not in t.calls[2]['user']
@@ -71,3 +76,44 @@ def test_unmatched_quote_not_ok():
             'type': 'state', 'explanation': 'x'}]
     out, _ = run(Fake(findings=bad))
     assert out[0].scene == '' and out[0].quotes_ok is False
+
+
+def finding(err, fact):
+    return {'error_quote': err, 'fact_scene': '', 'fact_quote': fact, 'type': 'state', 'explanation': 'x'}
+
+
+def test_fact_after_error_not_ok():
+    out, _ = run(Fake(findings=[finding(FACT, ERR)]))
+    assert out[0].scene == 'b1-001' and out[0].fact_scene == 'b2-001' and out[0].quotes_ok is False
+
+
+def test_same_scene_fact_must_precede_and_differ():
+    from continuity_bench.k0 import run_k0
+    one = [scene('b1', 1, f'{FACT} {ERR}')]
+    for err, fact, ok in ((ERR, FACT, True), (FACT, ERR, False), (ERR, ERR, False)):
+        out = run_k0(one, BOOKS[:1], Fake(findings=[finding(err, fact)]), context_tokens=10**6, repeat=1)
+        assert out[0].quotes_ok is ok
+
+
+def test_book_larger_than_context_raises():
+    import pytest
+    t = Fake()
+    with pytest.raises(ValueError):
+        run(t, context_tokens=100)  # the summary reserve alone exceeds 100
+    assert t.calls == []
+
+
+def test_empty_summary_retried_once_then_error():
+    import pytest
+
+    class EmptySummary(Fake):
+        def call(self, stage, *a, **kw):
+            if stage == 'k0_summary':
+                self.calls.append({'stage': stage, 'salt': kw.get('salt')})
+                return '  '
+            return super().call(stage, *a, **kw)
+
+    t = EmptySummary(findings=[])
+    with pytest.raises(RuntimeError):
+        run(t, context_tokens=8000, scenes=BIG)
+    assert [c['stage'] for c in t.calls].count('k0_summary') == 2
