@@ -78,3 +78,22 @@ console.log('page ok');
   assert.deepEqual([...m.liveDrafts(drafts,null)],[...drafts]);
   console.log('drafts ok');
 }
+
+// LOCATION-DETAILS-S04: the «What memory knows» block of a card (pure rows).
+const mem=(id,extra={})=>({claim_id:id,text:'Т '+id,category:'character_states',source_scene:2,source_scene_id:'s2',detail:false,rule:true,mark:null,hidden_here:false,in_description:false,...extra});
+const kitchen=card('kitchen','Дім / кухня',{description:'Тісна.\nОдин монітор',memory:[
+  mem('d',{detail:true}), mem('m',{hidden_here:true,in_description:true,mark:{mode:'auto',hidden_at:['kitchen']}}),
+  mem('h',{mark:{mode:'hidden',hidden_at:[]}}), mem('f',{category:'facts',rule:false})],memory_more:3});
+const blocks=m.memoryRows('st',kitchen,false);
+assert.deepEqual([blocks.details,blocks.hidden,blocks.others].map(rs=>rs.map(r=>[r.claimId,r.state])),[[['d','detail']],[['m','moved'],['h','hidden']],[['f','other']]]);
+assert.deepEqual(blocks.details[0].actions.map(a=>[a.kind,a.method,a.path,a.body]),[
+  ['hide','PUT','/locations/kitchen/details/d',{hidden:true}],['move','POST','/locations/kitchen/details/d/to-description',{}]]);
+assert.deepEqual(blocks.hidden[0].actions.map(a=>a.kind),['restore'],'moved: no second move');
+assert.deepEqual(blocks.hidden[1].actions[0],{kind:'restore',method:'PUT',path:'/location-details/h',body:{mode:'auto'},disabled:false});
+assert.deepEqual(blocks.others[0].actions[0].body,{mode:'shown'});
+assert.equal(blocks.details[0].href,'/stories/st?scene=s2&material=memory');assert.equal(blocks.more,3);
+assert.equal(m.memoryRows('st',kitchen,true).details[0].actions[1].disabled,true,'Р23: unsaved description');
+// a record the auto rule does not take (a fact, a character's state) comes back as shown
+assert.deepEqual(m.memoryRows('st',card('k','К',{memory:[mem('x',{rule:false,mark:{mode:'hidden',hidden_at:[]}})]}),false).hidden[0].actions[0].body,{mode:'shown'});
+assert.deepEqual(m.memoryRows('st',card('k','К'),false),{details:[],hidden:[],others:[],more:0});
+console.log('memory rows ok');

@@ -10103,7 +10103,7 @@
     {
       "id": "LOCATION-DETAILS-S04",
       "requirement": "LOCATION-DETAILS",
-      "scope": "Периферія (Task 1, дані сторінки; інтерфейс і таблиця пам’яті — задачі 2–3): записи пам’яті картки в `GET …/locations` (множина за `_check_record`, без хронології й слотів ядра, новіші першими, ліміт 100 із `memory_more`, ознака деталі за правилом і позначками, `hidden_here` на картку, злита картка, `in_description` і оновлений текст, знімок серії як сцена 0), паритет `record_rule` з `is_candidate`, багаторядковий опис. Перевірка зазначеного сценарію; не є доказом усієї вимоги.",
+      "scope": "Периферія (задача 1, дані сторінки; задача 2, блок «Що знає пам’ять» на сторінці: `memoryRows`, стани й дії рядків, вимкнене перенесення при незбереженому описі; таблиця пам’яті — задача 3): записи пам’яті картки в `GET …/locations` (множина за `_check_record`, без хронології й слотів ядра, новіші першими, ліміт 100 із `memory_more`, ознака деталі за правилом і позначками, `hidden_here` на картку, злита картка, `in_description` і оновлений текст, знімок серії як сцена 0), паритет `record_rule` з `is_candidate`, багаторядковий опис. Перевірка зазначеного сценарію; не є доказом усієї вимоги.",
       "tests": [
         "tests/memory/test_place_details.py::test_record_rule_matches_is_candidate",
         "tests/memory/test_place_details.py::test_multiline_description_keeps_details_after_its_last_line",
@@ -10114,8 +10114,13 @@
         "tests/storage/test_location_memory.py::test_every_listed_row_accepts_its_action",
         "tests/storage/test_location_memory.py::test_moved_record_is_in_description_and_updated_text_is_not",
         "tests/storage/test_location_memory.py::test_memory_capped_at_100_with_more_count",
-        "tests/storage/test_location_memory.py::test_series_start_record_has_scene_zero_and_no_link"
-      ]
+        "tests/storage/test_location_memory.py::test_series_start_record_has_scene_zero_and_no_link",
+        "tests/web/test_locations_ui.py::test_panel_rows"
+      ],
+      "manual": {
+        "procedure": "docs/verification/manual.md#locations-panel",
+        "reason": "Дії блоку в браузері перевіряє Playwright locations.spec.mjs, якого verify.py не запускає."
+      }
     }
   ]
 }

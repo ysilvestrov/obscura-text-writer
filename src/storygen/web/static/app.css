@@ -719,6 +719,9 @@ body.ghost-open #notice { z-index: 70; }
 .location-row>p{margin:.25rem 0}
 .location-description textarea{width:100%;box-sizing:border-box;min-height:4.5rem;height:auto}
 .location-description[open]>summary .location-preview{display:none}
+.location-memory{margin-top:.5rem}
+.location-memory-row{margin:.35rem 0;overflow-wrap:anywhere}
+.location-memory-row p{margin:0}
 .location-suggestion{margin:.5rem 0}
 
 /* SERIES-S07: series screen (variant B) */
