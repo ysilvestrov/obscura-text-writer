@@ -252,3 +252,16 @@ def test_v5_joined_evidence_split_flag():
     assert check_v5(data,PREV,BOUNDS)==([],True)
     (event,)=wire_v5_events(data,PREV,'p2',PROSE,BOUNDS).events[len(PREV.events):]
     assert event.supporting_quotes==[PROSE.split('\n')[1]]
+
+
+def test_v5_scene_character_outside_cast_is_dropped_from_records():
+    # Card-less story: no participant_ids in bounds, yet entity_ids offers scene characters.
+    assert 'participant_ids' not in BOUNDS
+    data=v5(add=[vadd('facts','Ф',['f000005'],['h'])])
+    assert wire_v5_to_v4(data,BOUNDS)[0]['facts']['add']==[{'text':'Ф','evidence_ids':['f000005'],'participant_ids':[],'location_ids':[]}]
+    (event,)=same_journal(data,answer(facts_add=[padd('Ф',['f000005'])])).events[len(PREV.events):]
+    assert event.participant_ids==[]
+    assert bad5(v5(add=[vadd('facts','Ф',['f000005'],['y'])]))==[('add[0]','participant_unknown')]
+    # With a cast, a scene character outside it is dropped too; a state keeps its character.
+    assert wire_v5_to_v4(v5(add=[vadd('timeline','Т',['f000003'],['h','x'])]),{**ENTITY_BOUNDS,'participant_ids':['x']})[0]['timeline']['add'][0]['participant_ids']==['x']
+    assert bad5(v5(add=[vadd('character_states','С',['f000004'],['h'])]))==[]

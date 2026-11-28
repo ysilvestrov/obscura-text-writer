@@ -93,6 +93,9 @@ def wire_v5_to_v4(data,bounds) -> tuple[dict,list[Violation],dict[str,str]]:
         # neither set stays in the field where check_v4 reports it (scope_unknown / participant_unknown).
         people,field=(characters,'character_ids') if category=='character_states' else (cast,'participant_ids')
         item={k:v for k,v in raw.items() if k not in ('category','entity_ids')}
+        # A scene character outside the cast (e.g. a story without cards) on a fact, thread or timeline record is
+        # dropped silently: v4 could not express that tag, and rejecting the answer would regress card-less stories.
+        if category!='character_states':entities=[i for i in entities if i in cast or i in places or i not in characters]
         item[field]=[i for i in entities if i in people or i not in places]
         item['location_ids']=[i for i in entities if i not in people and i in places]
         group=v4[category]['add'];labels[f'{category}.add[{len(group)}]']=f'add[{index}]';group.append(item)
