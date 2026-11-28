@@ -44,8 +44,8 @@ from continuity_bench.inputs import CARD_CONFIGS, CAST_CONFIGS, CONFIGS, build_s
 from continuity_bench.k0 import run_k0  # noqa: E402
 from continuity_bench.ledger import CAP_USD, BudgetExceeded, Ledger, prices  # noqa: E402
 from continuity_bench.patches import Patch, apply_patches, load_patches, locate, validate_patches  # noqa: E402
-from continuity_bench.score import (Classified, aggregate, classify, diagnose, final_baskets, means, metrics,  # noqa: E402
-                                    passes, THRESHOLDS)
+from continuity_bench.score import (BURIED, Classified, aggregate, classify, diagnose, final_baskets,  # noqa: E402
+                                    matched_records, means, metrics, passes, THRESHOLDS)
 from continuity_bench.transport import SCOPE, Transport  # noqa: E402
 from storygen.generation.prompts import role_prompt  # noqa: E402
 from storygen.language import load_prompt  # noqa: E402
@@ -788,6 +788,8 @@ def _finish(args, corpus, ident, out_dir, costs, built, control_built, runs) -> 
             k_built = built.get(run['config'])
             entry['diagnostics'] = {p.id: diagnose(p, k_built, run['inputs_log'], run['findings'], corpus.patched)
                                     for p in corpus.patches}
+            entry['memory_records'] = {p.id: matched_records(p, k_built, corpus.patched) for p in corpus.patches
+                                       if entry['diagnostics'][p.id] in (3, BURIED)}
             if 'k0_info' in run:
                 entry['k0_info'] = run['k0_info']
         results_runs.append(entry)
@@ -953,7 +955,7 @@ def report(label: str) -> str:
                 lines.append(f'{"K0 gain " + scope:<30} {_fmt(gain):>7} (K0 {_fmt(theirs)}, cost/10k {_fmt(avg.get("usd_per_10k"))} '
                              f'vs K0 {_fmt(k0_means.get("usd_per_10k"))})  {">= 0.15":<10} '
                              f'{_mark(verdict.get(f"k0_advantage_{scope}"))}')
-    lines += ['', 'Diagnostics (brief 5.3): 0 found, 1 memory, 2 selection/budget, 3 checker missed, '
+    lines += ['', 'Diagnostics (brief 5.3): 0 found, 1 memory, 1q fact only inside a record quote (memory), 2 selection/budget, 3 checker missed, '
               '4 wrong quote/place, - K0 no finding']
     patched_runs = [r for r in results['runs'] if r['arm'] == 'patched']
     keys = [r['key'].rsplit('/', 1)[0] for r in patched_runs]
@@ -969,6 +971,13 @@ def report(label: str) -> str:
             counts['-' if s is None else s] = counts.get('-' if s is None else s, 0) + 1
         totals.append(f'{r["key"].rsplit("/", 1)[0]}: ' + ', '.join(f'{k}={v}' for k, v in sorted(counts.items(), key=str)))
     lines += ['Totals: ' + '; '.join(totals)]
+    records = [(r['key'].rsplit('/', 1)[0], pid, found) for r in patched_runs
+               for pid, found in sorted((r.get('memory_records') or {}).items())]
+    if records:
+        lines.append('Memory records behind 1q/3 (text = the claim states the fact, quote = only inside its quote; '
+                     'a 3 whose text lost the contradicted detail is a memory miss): check by hand')
+        for key, pid, found in records:
+            lines.append(f'  {pid} {key}: ' + (' | '.join(f'[{where}] {text[:140]}' for where, text in found) or '-'))
     lines.append('Timings (s) / cost (USD) per phase: ' + '; '.join(
         f'{k} {v["seconds"]:.1f}s {Decimal(v["usd"]):.4f} ({v["source"]})' for k, v in results['costs'].items()))
     return '\n'.join(lines)

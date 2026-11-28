@@ -40,6 +40,9 @@ CORRECT_BASKETS = ('planted', 'original', 'wrong_fact_place', 'patch_echo')
 # 6.2a: the false-alarm baskets (a control book has no patches, so `original` and `arguable` are its only non-alarms)
 FALSE_ALARM_BASKETS = ('explained', 'no_conflict', 'vague', 'fabricated')
 OVERLAP_CHARS = 20
+TEXT_OVERLAP_CHARS = 16  # a record's own claim text states the fact (diagnose step 1), with every name of the fact
+_TOKEN = re.compile(r"[A-Za-z][A-Za-z'’]*|[.!?]")
+BURIED = '1q'  # diagnose: the fact is only inside the quote of a memory record about something else
 PER_WORDS = 10_000
 # Brief 6.3, approved by the owner 28.11.2026; never change. `recall_type` applies to each type with patches;
 # `k0_recall_gain` is checked separately within and between books, and also passes with the same recall at lower cost.
@@ -540,19 +543,63 @@ def _memory_before(built, scenes: list[Scene], scene_id: str):
     return start[0] if start is not None else None
 
 
-def _in_record(event, fact_quote: str) -> bool:
+def _names(fact_quote: str) -> set[str]:
+    """Capitalized words of the quote that do not start a sentence (names: «Hopeton», «Bertha»), without a possessive."""
+    names, start = set(), True
+    for token in _TOKEN.findall(fact_quote):
+        if token in '.!?':
+            start = True
+            continue
+        if not start and token[0].isupper() and len(token) > 2:
+            names.add(re.sub(r"['’]s$", '', token).casefold())
+        start = False
+    return names
+
+
+def _in_record(event, fact_quote: str) -> str | None:
+    """Where a memory record carries the patch fact: 'text' when its own claim text shares TEXT_OVERLAP_CHARS
+    consecutive normalized characters with `fact_quote` and holds every name of it (a capitalized word inside the
+    quote: «Hopeton», «Bertha»), 'quote' when only its quote or a supporting quote shares OVERLAP_CHARS (the fact is
+    buried in the evidence of a record about something else), else None. The pilot of 29.11.2026 showed the second case
+    is common: the product memory summarizes an event and keeps an incidental fact (a relation, a place name) only inside
+    the long quote, so the checker barely sees it. A text sharing a phrase but losing an uncapitalized detail («with his
+    grandmother» without «near the shore») still reads as 'text': the report lists the matched records for a hand check."""
     fact = _needle(fact_quote).casefold()
+    if not fact:
+        return None
+    if event.text:
+        need = min(TEXT_OVERLAP_CHARS, len(fact))
+        norm = _needle(event.text).casefold()
+        if (any(fact[i:i + need] in norm for i in range(len(fact) - need + 1))
+                and all(name in norm for name in _names(fact_quote))):
+            return 'text'
     need = min(OVERLAP_CHARS, len(fact))
-    for text in (event.quote, *event.supporting_quotes, event.text):
-        if not text or not need:
+    for text in (event.quote, *event.supporting_quotes):
+        if not text:
             continue
         norm = _needle(text).casefold()
         if any(fact[i:i + need] in norm for i in range(len(fact) - need + 1)):
-            return True
-    return False
+            return 'quote'
+    return None
 
 
-def diagnose(patch: Patch, built, check_inputs: dict, findings: list[Finding], scenes: list[Scene]) -> int | None:
+def matched_records(patch: Patch, built, scenes: list[Scene], limit: int = 3) -> list[list[str]]:
+    """[(where, claim text)] of the memory records before the error scene that carry the patch fact (`_in_record`),
+    text matches first: the evidence behind a 1q or 3 diagnosis, for the report's hand check. Empty for K0, a
+    same-scene fact or an unplaced patch."""
+    if built is None:
+        return []
+    index = _Index(scenes, [patch])
+    error_scene, fact_scene = index.place_of(patch)
+    if error_scene is None or fact_scene is None or error_scene == fact_scene:
+        return []
+    past = _memory_before(built, scenes, error_scene)
+    found = [[place, event.text or ''] for event in (candidate_events(past).values() if past is not None else ())
+             if (place := _in_record(event, patch.fact_quote))]
+    return sorted(found, key=lambda item: item[0] != 'text')[:limit]
+
+
+def diagnose(patch: Patch, built, check_inputs: dict, findings: list[Finding], scenes: list[Scene]) -> int | str | None:
     """Where a patch was lost (brief 5.3). `scenes` (the patched scenes) is an addition to the plan's signature: the
     error and fact scenes are located from them.
 
@@ -560,11 +607,16 @@ def diagnose(patch: Patch, built, check_inputs: dict, findings: list[Finding], s
     - 4: a finding is at the error place (or with reversed roles), but its words are not in the prose, quotes_ok is
       False or the localization failed;
     - 3: the fact is in the error scene itself (memory not involved), or it reached the checker's input, no finding;
-    - 1: no record of the memory before the error scene overlaps the patch's fact quote (memory building);
+    - 1: no record of the memory before the error scene carries the patch's fact (memory building);
+    - BURIED ('1q', memory building too): no record states the fact in its claim text, but the fact sits inside the
+      quote of a record about something else (`_in_record`); counted apart from 3 so a fact the memory did not record
+      as its own claim is not read as a checker miss;
     - 2: such a record exists, but its claim id is not in `check_inputs[error_scene]['claim_ids']` (selection, budget).
     For K0 (`built` is None, no memory) a miss without any finding at the place returns None.
-    Step 1 is a heuristic: a record matches when its quote, supporting quotes or text shares 20 consecutive normalized
-    characters with `fact_quote`, so a paraphrased record reads as 1; the gate run checks each miss by hand (brief 9).
+    Step 1 is a heuristic: a record states the fact when its claim text shares TEXT_OVERLAP_CHARS consecutive
+    normalized characters with `fact_quote` (a name or a short phrase); a paraphrase reads as 1 or BURIED, and a text
+    sharing a phrase but losing the detail (e.g. «with his grandmother» without «near the shore») still reads as 3. The
+    gate run checks each miss by hand (brief 9).
     Call cost: the scene texts are normalized once (memoized), so diagnosing every patch of a run stays in seconds."""
     index = _Index(scenes, [patch])
     relations = [(f, _relation(f, patch, index)) for f in findings]
@@ -580,10 +632,11 @@ def diagnose(patch: Patch, built, check_inputs: dict, findings: list[Finding], s
     if fact_scene == error_scene:
         return 3
     past = _memory_before(built, scenes, error_scene)
-    claims = {claim for claim, event in (candidate_events(past).items() if past is not None else ())
-              if _in_record(event, patch.fact_quote)}
+    where = {claim: _in_record(event, patch.fact_quote)
+             for claim, event in (candidate_events(past).items() if past is not None else ())}
+    claims = {claim for claim, place in where.items() if place == 'text'}
     if not claims:
-        return 1
+        return BURIED if any(place == 'quote' for place in where.values()) else 1
     if not claims & set((check_inputs.get(error_scene) or {}).get('claim_ids', ())):
         return 2
     return 3
