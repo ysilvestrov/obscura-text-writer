@@ -239,7 +239,9 @@ def test_window_doubles_until_the_first_group_is_certain(tmp_path, monkeypatch):
     assert task['records_count'] == 1 and task['next_after'] is None
     assert {w['claim_id'] for w in task['warnings']} == refused and all(w['reason'] for w in task['warnings'])
     assert 'Подія сцени 4' in task['material'] and 'Подія сцени 3' not in task['material']
-    monkeypatch.undo()
+    # the reference planner, with the same refusals and maximum, picks the group the doubled window found
+    assert plan_first(repo, story, maximum=1) == ([all_ids[3]], all_ids[:3]) and task['task_fingerprint']
+    monkeypatch.undo()  # removes both patches (the refusals and the maximum); the maximum is set again for the walk
     monkeypatch.setattr(chat_entities, 'MAX_GROUP_RECORDS', 1)
     assert all_ids and plan_first(repo, story, maximum=1)[0] == [all_ids[0]]  # the reference planner with the same maximum
     seen, after = [], None
@@ -256,6 +258,8 @@ def test_window_doubles_until_the_first_group_is_certain(tmp_path, monkeypatch):
         if after is None:
             break
     assert len(seen) == 4 and len(set(seen)) == 4
+    done = entities_task(repo, story.id, after=all_ids[-1])  # after the last group's last claim
+    assert done['records_count'] == 0 and done['message'] == DONE and done['next_after'] is None
 
 
 @pytest.mark.req('MEMORY-ENTITIES')
