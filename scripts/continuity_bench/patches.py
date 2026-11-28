@@ -131,29 +131,30 @@ def _occurrences(scenes: list[Scene], book: str, needle: str) -> list[tuple[int,
     return found
 
 
-def _span(text: str, needle: str) -> tuple[int, int] | None:
-    hits = _find_all(normalize(text), needle)
-    return (hits[0], hits[0] + len(needle)) if len(hits) == 1 else None
-
-
-def _overlaps(fact: str, before: str, original: str | None) -> bool:
-    """Span intersection on the pre-patch normalized book text; without it, only whole containment is detected."""
-    if original is None:
-        return fact in before or before in fact
-    f, b = _span(original, fact), _span(original, before)
-    return f is not None and b is not None and f[0] < b[1] and b[0] < f[1]
+def _unique_span(text: str, needle: str, what: str, patch_id: str) -> tuple[int, int]:
+    hits = _find_all(text, needle)
+    if len(hits) != 1:
+        raise ValueError(f'patch {patch_id}: {what} must occur exactly once in the original book, found {len(hits)}')
+    return hits[0], hits[0] + len(needle)
 
 
 def validate_patches(scenes_after: list[Scene], books_order: dict[str, int], patches: list[Patch],
-                     originals: dict[str, str] | None = None) -> None:
+                     originals: dict[str, str]) -> None:
+    """`originals` are the pre-patch book texts; the overlap guard compares spans on their normalized form."""
     for patch in patches:
         fact = normalize(patch.fact_quote)
         facts = _occurrences(scenes_after, patch.fact_book, fact) if fact else []
         if len(facts) != 1:
             raise ValueError(f'patch {patch.id}: fact_quote must occur exactly once in {patch.fact_book}, found {len(facts)}')
-        original = (originals or {}).get(patch.fact_book)
+        if patch.fact_book not in originals:
+            raise ValueError(f'patch {patch.id}: original text of {patch.fact_book} is missing')
+        original = normalize(originals[patch.fact_book])
+        f_start, f_end = _unique_span(original, fact, 'fact_quote', patch.id)
         for other in patches:
-            if other is not patch and other.book == patch.fact_book                     and _overlaps(fact, normalize(other.before), original):
+            if other is patch or other.book != patch.fact_book:
+                continue
+            b_start, b_end = _unique_span(original, normalize(other.before), f'before of patch {other.id}', patch.id)
+            if f_start < b_end and b_start < f_end:
                 raise ValueError(f'patch {patch.id}: fact_quote overlaps before of patch {other.id}')
         after = normalize(patch.after)
         errors = _occurrences(scenes_after, patch.book, after) if after else []

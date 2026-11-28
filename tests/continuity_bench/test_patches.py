@@ -82,36 +82,40 @@ def test_load_patches(tmp_path):
 ORDER = {'b1': 1, 'b2': 2}
 
 
+def V(scenes, patches):
+    """validate_patches with originals derived from the scenes plus each patch's before text."""
+    originals = {}
+    for scene in scenes:
+        originals[scene.book] = originals.get(scene.book, '') + scene.text + '\n\n'
+    for p in patches:
+        if p.before not in originals.get(p.book, ''):
+            originals[p.book] = originals.get(p.book, '') + p.before + '\n\n'
+    validate_patches(scenes, ORDER, patches, originals)
+
+
 def test_validate_ok_between_books_and_within_scene():
     scenes = [S('b1', 1, 'The fact is here.'), S('b2', 1, 'Later the error appears.')]
-    validate_patches(scenes, ORDER, [P(book='b2', before='old', after='the error appears', scope='between',
-                                       fact_book='b1', fact_quote='The fact')])
-    same = [S('b1', 1, 'The fact. Then the error.')]
-    validate_patches(same, ORDER, [P(after='the error', fact_quote='The fact')])
+    V(scenes, [P(book='b2', before='old', after='the error appears', scope='between',
+                 fact_book='b1', fact_quote='The fact')])
+    V([S('b1', 1, 'The fact. Then the error.')], [P(after='the error', fact_quote='The fact')])
 
 
 def test_validate_fact_not_earlier():
-    scenes = [S('b1', 1, 'The error. Then the fact.')]
     with pytest.raises(ValueError, match='earlier'):
-        validate_patches(scenes, ORDER, [P(after='The error', fact_quote='the fact')])
-    scenes = [S('b1', 1, 'the fact and the error')]
+        V([S('b1', 1, 'The error. Then the fact.')], [P(after='The error', fact_quote='the fact')])
     with pytest.raises(ValueError, match='earlier'):
-        validate_patches(scenes, ORDER, [P(after='the error', fact_quote='the fact', scope='between')])
-    scenes = [S('b1', 1, 'err'), S('b1', 2, 'fact')]
+        V([S('b1', 1, 'the fact and the error')], [P(after='the error', fact_quote='the fact', scope='between')])
     with pytest.raises(ValueError, match='earlier'):
-        validate_patches(scenes, ORDER, [P(after='err', fact_quote='fact')])
-    scenes = [S('b2', 1, 'fact'), S('b1', 1, 'err')]
+        V([S('b1', 1, 'err'), S('b1', 2, 'fact')], [P(after='err', fact_quote='fact')])
     with pytest.raises(ValueError, match='earlier'):
-        validate_patches(scenes, ORDER, [P(after='err', fact_quote='fact', fact_book='b2')])
+        V([S('b2', 1, 'fact'), S('b1', 1, 'err')], [P(after='err', fact_quote='fact', fact_book='b2')])
 
 
 def test_validate_counts():
-    scenes = [S('b1', 1, 'fact fact'), S('b1', 2, 'err')]
     with pytest.raises(ValueError, match='fact_quote'):
-        validate_patches(scenes, ORDER, [P(after='err', fact_quote='fact')])
-    scenes = [S('b1', 1, 'fact'), S('b1', 2, 'err'), S('b1', 3, 'err')]
+        V([S('b1', 1, 'fact fact'), S('b1', 2, 'err')], [P(after='err', fact_quote='fact')])
     with pytest.raises(ValueError, match='after'):
-        validate_patches(scenes, ORDER, [P(after='err', fact_quote='fact')])
+        V([S('b1', 1, 'fact'), S('b1', 2, 'err'), S('b1', 3, 'err')], [P(after='err', fact_quote='fact')])
 
 
 def test_validate_fact_overlaps_other_before():
@@ -119,27 +123,41 @@ def test_validate_fact_overlaps_other_before():
     patches = [P('p1', before='fact here', after='err one', fact_quote='fact'),
                P('p2', before='fact', after='err two', fact_quote='fact here')]
     with pytest.raises(ValueError, match='overlap'):
-        validate_patches(scenes, ORDER, patches)
+        validate_patches(scenes, ORDER, patches, {'b1': 'fact here'})
 
 
 def test_validate_shared_edge_char_is_not_overlap():
-    original = {'b1': 'the fact. text here.', 'b2': 'x'}
-    scenes = [S('b1', 1, 'the fact. new here.'), S('b1', 2, 'err one'), S('b1', 3, 'err two')]
+    # fact_quote ends with "t" and the other before starts with "t": adjacent, not intersecting
+    original = {'b1': 'the fact. text here. new'}
+    scenes = [S('b1', 1, 'the fact. new here. new'), S('b1', 2, 'err one'), S('b1', 3, 'err two')]
     patches = [P('p1', before='text here.', after='err two', fact_quote='the fact', scope='between'),
-               P('p2', before='zz', after='err one', fact_quote='the fact')]
+               P('p2', before='. new', after='err one', fact_quote='the fact')]
     validate_patches(scenes, ORDER, patches, original)
 
 
 def test_validate_partial_span_overlap_rejected():
     original = {'b1': 'aaa the fact bbb ccc'}
     scenes = [S('b1', 1, 'aaa the fact bbb'), S('b1', 2, 'err one')]
-    patches = [P('p1', before='fact bbb', after='err one', fact_quote='the fact')]
-    other = P('p0', book='b1', before='fact bbb', after='q', fact_quote='aaa')
+    patches = [P('p1', before='fact bbb', after='err one', fact_quote='the fact'),
+               P('p0', before='fact bbb', after='q', fact_quote='aaa')]
     with pytest.raises(ValueError, match='overlap'):
-        validate_patches(scenes, ORDER, [patches[0], other], original)
+        validate_patches(scenes, ORDER, patches, original)
+
+
+def test_validate_requires_original_of_fact_book():
+    scenes = [S('b1', 1, 'fact'), S('b1', 2, 'err')]
+    with pytest.raises(ValueError, match='missing'):
+        validate_patches(scenes, ORDER, [P(after='err', fact_quote='fact')], {})
+
+
+def test_validate_fact_twice_in_original_rejected():
+    scenes = [S('b1', 1, 'fact'), S('b1', 2, 'err')]
+    with pytest.raises(ValueError, match='original book'):
+        validate_patches(scenes, ORDER, [P(before='fact', after='err', fact_quote='fact')],
+                         {'b1': 'fact and fact'})
 
 
 def test_validate_typographic_variants():
     scenes = [S('b1', 1, 'She said, “I never saw him.”'), S('b2', 1, 'He said — “I saw him.”')]
-    validate_patches(scenes, ORDER, [P(book='b2', after='He said - "I saw him."', scope='between',
-                                       fact_book='b1', fact_quote='She said, "I never saw him."')])
+    V(scenes, [P(book='b2', after='He said - "I saw him."', scope='between',
+                 fact_book='b1', fact_quote='She said, "I never saw him."')])
