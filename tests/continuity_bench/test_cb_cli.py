@@ -312,3 +312,32 @@ def test_k4_build_reusing_k1_requests_costs_the_same(root):
     assert k1 > 0 and k4 == k1  # cache hits at their original cost, the partner not added on top
     usd = {r['config']: r['usd'] for r in results['runs'] if r['key'].endswith('/r1/patched')}
     assert usd['K4'] == usd['K1']
+
+
+def test_head_each_subset_keeps_both_books(root):
+    corpus = run.load_corpus('dev', 'head-1k-each')
+    assert {s.book for s in corpus.patched} == {'b1', 'b2'}
+    assert {p.scope for p in corpus.patches} == {'within', 'between'}
+    import argparse
+    with pytest.raises(argparse.ArgumentTypeError):
+        run.subset_arg('head-k-each')
+
+
+def test_char_budget_defaults_to_the_product_auditor_limit(root, capsys):
+    from storygen.generation.auditor_settings import resolve_auditor  # noqa: F401 - the product source of the figure
+    product = run.product_char_budget('claude-haiku-5-5', None)
+    assert product == run.product_auditor_role('claude-haiku-5-5', None).max_input_chars > 0
+    assert run.main(['--plan', '--set', 'dev', '--configs', 'K1', '--model', 'claude-haiku-5-5']) == 0
+    out = capsys.readouterr().out
+    assert f'Char budget {product}: product auditor max_input_chars' in out
+    assert 'Patches in scope: 2 (within 1, between 1; knowledge 1, traits 1)' in out
+    assert _paid(['--paid', '--set', 'dev', '--configs', 'K0,K1', '--label', 'cb'], FakeClient()) == 0
+    results = json.loads((root / 'runs' / 'cb' / 'results.json').read_text(encoding='utf-8'))
+    assert results['meta']['char_budget'] == product and results['meta']['identity']['char_budget'] == product
+    capsys.readouterr()
+    assert run.main(['--report', 'cb']) == 0
+    assert 'K0: no control' in capsys.readouterr().out
+    assert _paid(['--paid', '--set', 'dev', '--configs', 'K1', '--char-budget', '5000', '--label', 'cb2'],
+                 FakeClient()) == 0
+    results = json.loads((root / 'runs' / 'cb2' / 'results.json').read_text(encoding='utf-8'))
+    assert results['meta']['char_budget'] == 5000

@@ -18,6 +18,7 @@ import csv
 import hashlib
 import json
 import math
+import re
 import subprocess
 import sys
 import time
@@ -49,6 +50,36 @@ from continuity_bench.transport import SCOPE, Transport  # noqa: E402
 DEV_DIR = _HERE.parents[1] / 'docs' / 'research' / 'data' / 'continuity'
 DEFAULT_MODEL = 'claude-sonnet-5-5'
 SUBSETS = {'first-40k': 40_000}
+HEAD_EACH = re.compile(r'^head-(\d+)k-each$')  # the first N thousand words of every book, in series order
+
+
+def subset_arg(value: str) -> str:
+    if value in SUBSETS or HEAD_EACH.match(value):
+        return value
+    raise argparse.ArgumentTypeError(f'subset must be one of {", ".join(SUBSETS)} or head-<N>k-each')
+
+
+def product_auditor_role(model: str, effort: str | None):
+    """The product auditor (Ревізор) of a story with no saved auditor: `auditor_settings.resolve_auditor` borrows the
+    editor's provider and the planner's limits. Editor and planner are unconfigured here, so they take the product's
+    default for an unconfigured role (`chat_stages.chat_role_settings`, the path `default_memory_role` mirrors:
+    CHAT_CONTEXT_TOKENS / CHAT_MAX_OUTPUT_TOKENS, default max_input_chars) with the stand's anthropic provider."""
+    from storygen.application.chat_stages import CHAT_CONTEXT_TOKENS, CHAT_MAX_OUTPUT_TOKENS
+    from storygen.generation.auditor_settings import resolve_auditor
+    from storygen.providers.models import ProviderSettings, RoleSettings
+    provider = ProviderSettings(provider='anthropic', model=model, response_mode='json_schema', anthropic_effort=effort)
+    role = RoleSettings(provider=provider, context_tokens=CHAT_CONTEXT_TOKENS, max_output_tokens=CHAT_MAX_OUTPUT_TOKENS)
+    return resolve_auditor({'editor': role, 'planner': role})
+
+
+def product_char_budget(model: str, effort: str | None) -> int:
+    """Default memory budget of K1-K3: the product auditor's input limit in characters (`max_input_chars`).
+
+    The product audit (`generation/audit_context.py`) does not run MEMORY-SELECT: the prose link carries the full memory
+    projection (`context.memory_projection` -> `project_memory`) and the audit is refused (AuditUnavailable) when the
+    whole request exceeds `max_input_chars` or `context_tokens - max_output_tokens`. The stand keeps MEMORY-SELECT and
+    uses that character limit as its budget (ruling 28.11.2026)."""
+    return product_auditor_role(model, effort).max_input_chars
 ORDER = ('K1', 'K4', 'K2u', 'K2', 'K3')  # build order: K4 reuses the K1 memory requests, K3 the K2 ones
 ALL_CONFIGS = ('K0',) + CONFIGS
 MEMORY_GROUP = {'K1': 'plain', 'K4': 'plain', 'K2u': 'raw', 'K2': 'cast', 'K3': 'cast'}
@@ -125,12 +156,15 @@ def load_corpus(name: str, subset: str | None) -> Corpus:
     validate_patches(patched, {b.key: b.order for b in books}, patches, originals)
     dropped = 0
     if subset:
-        limit, kept, total = SUBSETS[subset], [], 0
-        for s in patched:
-            if total >= limit:
-                break
-            kept.append(s)
-            total += s.words
+        head = HEAD_EACH.match(subset)
+        kept = []
+        for group in ([[s for s in patched if s.book == b.key] for b in books] if head else [patched]):
+            limit, total = (int(head.group(1)) * 1000 if head else SUBSETS[subset]), 0
+            for s in group:
+                if total >= limit:
+                    break
+                kept.append(s)
+                total += s.words
         ids = {s.id for s in kept}
         patched, control = kept, [s for s in control if s.id in ids]
         reachable = []
@@ -417,9 +451,18 @@ def print_plan(args, corpus: Corpus, lines: list[Line], already: Decimal = Decim
     print(f'Plan: set {corpus.name} ({corpus.series}), configs {",".join(args.configs)}, repeats {args.repeats}, '
           f'model {args.model} (in ${price.input_per_m}/M, out ${price.output_per_m}/M), effort {args.effort}, '
           f'char budget {args.char_budget}')
+    auditor = product_auditor_role(args.model, args.effort)
+    print(f'Char budget {args.char_budget}: {getattr(args, "char_budget_source", "")}; product auditor limits: '
+          f'max_input_chars {auditor.max_input_chars}, context {auditor.context_tokens} - output '
+          f'{auditor.max_output_tokens} tokens (the product audit sends the full memory projection and refuses above '
+          f'these; the stand selects with MEMORY-SELECT under the char budget)')
     print(f'Corpus: {len({s.book for s in corpus.patched})} of {len(corpus.books)} books, {len(corpus.patched)} scenes, {pw} patched words, {cw} control words'
           + (f', subset {corpus.subset}' if corpus.subset else ''))
-    print(f'Patches in scope: {len(corpus.patches)} (within {within}, between {len(corpus.patches) - within})'
+    types = {}
+    for patch in corpus.patches:
+        types[patch.type] = types.get(patch.type, 0) + 1
+    print(f'Patches in scope: {len(corpus.patches)} (within {within}, between {len(corpus.patches) - within}; '
+          + ', '.join(f'{t} {n}' for t, n in sorted(types.items())) + ')'
           + (f'; {corpus.dropped_patches} outside the subset dropped' if corpus.dropped_patches else ''))
     head = f'{"component":<28} {"stage":<18} {"calls":>6} {"in tok":>11} {"out tok":>10} {"thinking":>10} {"USD":>9}  source'
     print(head)
@@ -779,7 +822,10 @@ def report(label: str) -> str:
         agg = aggregate(runs)
         avg = means(agg)
         verdict = passes(avg, k0=k0_means if config != 'K0' else None)
-        lines += ['', f'== {config} ({len(runs)} repeats) ==',
+        lines += ['', f'== {config} ({len(runs)} repeats) ==']
+        if config == 'K0':
+            lines.append('K0: no control (ruling 28.11.2026: false-alarm thresholds apply to K1-K4)')
+        lines += [
                   f'{"metric":<30} {"mean":>7} {"min":>7} {"max":>7} {"sd":>7}  {"threshold":<10} result']
         for key in ('recall', 'recall_within', 'recall_between', 'precision', 'localization', 'quote_honesty',
                     'control_false_alarms_per_10k', 'arguable_per_10k', 'usd_per_10k', 'seconds_per_10k',
@@ -842,10 +888,12 @@ def parser() -> argparse.ArgumentParser:
     p.add_argument('--model', default=DEFAULT_MODEL, help='claude-sonnet-5-5 (default) or claude-haiku-5-5 for a pilot')
     p.add_argument('--effort', choices=('low', 'medium', 'high', 'xhigh', 'max'), default=None,
                    help='Anthropic effort; part of the cache key and the gate hash')
-    p.add_argument('--subset', choices=tuple(SUBSETS), default=None, help='first ~40k words of the series (dev)')
+    p.add_argument('--subset', type=subset_arg, default=None,
+                   help='first-40k: first ~40k words of the series; head-<N>k-each: first ~N thousand words of each book')
     p.add_argument('--repeats', type=int, default=1)
     p.add_argument('--char-budget', type=int, default=None,
-                   help='memory budget of K1-K3 in product-section characters (default: the full projection)')
+                   help='memory budget of K1-K3 in product-section characters (default: the product auditor input '
+                        'limit, max_input_chars of the derived auditor role)')
     p.add_argument('--label', default=None, help='run label (default: <set>-<UTC time>)')
     return p
 
@@ -879,6 +927,10 @@ def main(argv=None, *, client=None) -> int:
                 raise Refused(f'--gate needs --repeats {GATE_REPEATS}')
             if args.subset:
                 raise Refused('--gate runs on the full held-out set; drop --subset')
+        args.char_budget_source = 'explicit --char-budget'
+        if args.char_budget is None:
+            args.char_budget = product_char_budget(args.model, args.effort)
+            args.char_budget_source = 'product auditor max_input_chars (resolve_auditor over default role limits)'
         corpus = load_corpus(args.set, args.subset)
         if any(c in CAST_CONFIGS for c in args.configs) and corpus.cast is None:
             raise Refused(f'K2/K3 need {corpus.files["cast"].name}')
