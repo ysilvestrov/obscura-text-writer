@@ -1,0 +1,145 @@
+"""LOCATION-DETAILS-S04: memory rows of the cards in `GET …/locations` (Р18–Р22); read-only."""
+import pytest
+
+from storygen.memory.journal import MemoryJournal, _add_event, _change_event
+from storygen.memory.series_start import SERIES_MARKER, series_start_payload
+from storygen.storage import locations as store
+from storygen.storage.location_details import move_detail_to_description, set_detail_mark
+from storygen.storage.location_memory import LOCATION_MEMORY_LIMIT
+from storygen.storage.memory_entities import book_claims
+from tests.generation.test_location_context import lid, write
+from tests.storage.test_location_details_store import prepared, revision
+
+
+def cards(repo, story):
+    return {c['id']: c for c in store.locations_view(repo, story.id)['locations']}
+
+
+def rows_of(repo, story, card_id):
+    return cards(repo, story)[card_id]['memory']
+
+
+def by_text(rows, text):
+    return next(r for r in rows if r['text'] == text)
+
+
+def head_events(repo, scene):
+    head = repo.get_version(repo.get_scene(scene.id).heads['memory'])
+    return MemoryJournal.model_validate_json(repo.read_text(head.id)).events
+
+
+def put_memory(repo, story, scene, events):
+    """A new memory head of the scene whose sources are those of its events."""
+    sources = list(dict.fromkeys(e.source_version_id for e in events))
+    memory = repo.save_version(story.id, scene.id, 'memory',
+                               MemoryJournal(schema_version=3, source_prose_ids=sources, events=events).model_dump_json(), sources)
+    repo.set_head(scene.id, 'memory', memory.id, repo.get_scene(scene.id).revision)
+
+
+def state(prose_id, text, n, *places):
+    return _add_event('character_states', text, prose_id, 'Текст', n, location_ids=list(places))
+
+
+def claim_of(repo, story, text):
+    return next(c for c, e in book_claims(repo.context_view(story.id), story.id).items() if e.text == text)
+
+
+@pytest.mark.req('LOCATION-DETAILS')
+def test_card_lists_book_records_with_its_place_newest_first_without_timeline_and_core(tmp_path):
+    repo, story, first, kitchen, ids = prepared(tmp_path)
+    out = cards(repo, story)
+    rows = out[kitchen]['memory']
+    assert [r['text'] for r in rows] == ['Один монітор', 'Маяк видно']   # same scene: the order of book_claims (Р19)
+    assert {r['category'] for r in rows} == {'facts', 'character_states'}
+    assert rows[0].keys() == {'claim_id', 'text', 'category', 'source_scene', 'source_scene_id', 'detail', 'rule', 'mark',
+                              'hidden_here', 'in_description'}
+    assert rows[0]['source_scene'] == 1 and rows[0]['source_scene_id'] == first.id
+    assert (rows[0]['rule'], rows[1]['rule']) == (True, False)
+    assert out[kitchen]['memory_more'] == 0
+    assert all(c['memory'] == [] and c['memory_more'] == 0 for i, c in out.items() if i != kitchen)
+
+
+@pytest.mark.req('LOCATION-DETAILS')
+def test_detail_flag_follows_rule_marks_and_hidden_here(tmp_path):
+    repo, story, _, kitchen, ids = prepared(tmp_path)
+    rows = rows_of(repo, story, kitchen)
+    assert by_text(rows, 'Один монітор')['detail'] and not by_text(rows, 'Маяк видно')['detail']
+    rev = revision(repo, story)
+    set_detail_mark(repo, story.id, ids['Маяк видно'], 'shown', rev)
+    set_detail_mark(repo, story.id, ids['Один монітор'], None, rev + 1, location_id=kitchen, hidden=True)
+    rows = rows_of(repo, story, kitchen)
+    assert by_text(rows, 'Маяк видно')['detail'] and by_text(rows, 'Маяк видно')['mark'] == {'mode': 'shown', 'hidden_at': []}
+    assert not by_text(rows, 'Один монітор')['detail'] and by_text(rows, 'Один монітор')['hidden_here']
+
+
+@pytest.mark.req('LOCATION-DETAILS')
+def test_hidden_here_is_per_card(tmp_path):
+    repo, story, first, kitchen, ids = prepared(tmp_path)
+    yard = lid(story, 'Двір')
+    write(repo, lambda db: store.ensure_locations(db, story.id, [('Двір',)]))
+    prose = repo.get_scene(first.id).heads['prose']
+    put_memory(repo, story, first, [*head_events(repo, first), state(prose, 'Хвіртка скрипить', 7, kitchen, yard)])
+    set_detail_mark(repo, story.id, claim_of(repo, story, 'Хвіртка скрипить'), None, revision(repo, story), location_id=kitchen, hidden=True)
+    assert not by_text(rows_of(repo, story, kitchen), 'Хвіртка скрипить')['detail']
+    assert by_text(rows_of(repo, story, yard), 'Хвіртка скрипить')['detail']
+
+
+@pytest.mark.req('LOCATION-DETAILS')
+def test_merged_card_records_stand_under_the_target(tmp_path):
+    repo, story, _, kitchen, ids = prepared(tmp_path)
+    house = lid(story, 'Дім')
+    write(repo, lambda db: store.merge_location(db, story.id, kitchen, house))
+    out = cards(repo, story)
+    assert [r['text'] for r in out[house]['memory']] == ['Один монітор', 'Маяк видно']
+    assert out[kitchen]['memory'] == [] and out[kitchen]['memory_more'] == 0
+
+
+@pytest.mark.req('LOCATION-DETAILS')
+def test_every_listed_row_accepts_its_action(tmp_path):   # Р18: the set equals the set of _check_record
+    repo, story, _, kitchen, ids = prepared(tmp_path)
+    rows = rows_of(repo, story, kitchen)
+    assert rows
+    for row in rows:
+        rev = revision(repo, story)
+        if row['detail']:
+            set_detail_mark(repo, story.id, row['claim_id'], None, rev, location_id=kitchen, hidden=True)
+        else:
+            set_detail_mark(repo, story.id, row['claim_id'], 'shown', rev)
+    assert {r['text'] for r in rows}.isdisjoint({'Настав вечір', 'Юлія в синьому', 'Без місця'})
+
+
+@pytest.mark.req('LOCATION-DETAILS')
+def test_moved_record_is_in_description_and_updated_text_is_not(tmp_path):   # Р22
+    repo, story, first, kitchen, ids = prepared(tmp_path)
+    move_detail_to_description(repo, story.id, kitchen, ids['Один монітор'], None, revision(repo, story))
+    row = by_text(rows_of(repo, story, kitchen), 'Один монітор')
+    assert row['hidden_here'] and row['in_description'] and not row['detail']
+    prose = repo.get_scene(first.id).heads['prose']
+    update = _change_event('update', ids['Один монітор'], 'Два монітори', 'character_states', [], prose, 'Текст', location_ids=[kitchen])
+    put_memory(repo, story, first, [*head_events(repo, first), update])
+    row = by_text(rows_of(repo, story, kitchen), 'Два монітори')
+    assert row['hidden_here'] and not row['in_description'] and not row['detail']
+
+
+@pytest.mark.req('LOCATION-DETAILS')
+def test_memory_capped_at_100_with_more_count(tmp_path):
+    repo, story, first, kitchen, ids = prepared(tmp_path)
+    prose = repo.get_scene(first.id).heads['prose']
+    put_memory(repo, story, first, [*head_events(repo, first), *[state(prose, f'Річ {n}', 10 + n, kitchen) for n in range(100)]])
+    second = repo.list_scenes(story.id)[1]
+    second_prose = repo.save_version(story.id, second.id, 'manual', 'Інша сцена', [])
+    repo.set_head(second.id, 'prose', second_prose.id, repo.get_scene(second.id).revision)
+    put_memory(repo, story, second, [state(second_prose.id, 'Нова річ', 0, kitchen)])
+    card = cards(repo, story)[kitchen]
+    assert len(card['memory']) == LOCATION_MEMORY_LIMIT == 100 and card['memory_more'] == 3
+    assert card['memory'][0]['text'] == 'Нова річ' and card['memory'][0]['source_scene'] == 2
+
+
+@pytest.mark.req('LOCATION-DETAILS')
+def test_series_start_record_has_scene_zero_and_no_link(tmp_path):
+    repo, story, first, kitchen, ids = prepared(tmp_path)
+    journal = MemoryJournal(schema_version=3, source_prose_ids=[SERIES_MARKER], events=[])
+    start = repo.save_version(story.id, None, 'series_start', series_start_payload('Попередня книга', journal, {}), [])
+    put_memory(repo, story, first, [*head_events(repo, first), state(start.id, 'Старий лист', 0, kitchen)])
+    row = by_text(rows_of(repo, story, kitchen), 'Старий лист')
+    assert row['source_scene'] == 0 and row['source_scene_id'] is None

@@ -112,3 +112,18 @@ def test_story_without_marks_keeps_its_payload_and_mark_rejects_duplicates():
     with pytest.raises(ValidationError):
         Mark(hidden_at=['x' * 65])
     assert 'location_detail_marks' in Story(id='x', title='T', location_detail_marks={'c': Mark(mode='shown')}).model_dump_json()
+
+
+@pytest.mark.req('LOCATION-DETAILS')
+def test_record_rule_matches_is_candidate():
+    from storygen.memory.place_details import record_rule
+    for section in ('facts', 'character_states', 'open_threads', 'timeline', 'core'):
+        for chars in ((), ('o',)):
+            for mark in (None, Mark(), Mark(mode='shown'), Mark(mode='hidden')):
+                assert record_rule(section, chars, mark) == is_candidate(item('x', section, 'Т', chars=chars, locs=('L',)), mark)
+
+
+@pytest.mark.req('LOCATION-DETAILS')
+def test_multiline_description_keeps_details_after_its_last_line():   # Р27
+    d = scene_details([item('s', 'character_states', 'Монітор', locs=('L',))], ['L'], {}, {})
+    assert location_lines([('L', 'Дім', 'Тісна.\nОдин монітор')], d, 'uk') == ['— Дім: Тісна.\nОдин монітор', '  · у пам’яті: Монітор']

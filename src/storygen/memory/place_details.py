@@ -41,13 +41,19 @@ class SceneDetails:
 SceneDetails.EMPTY = SceneDetails({}, {})
 
 
-def is_candidate(item: MemoryItem, mark: LocationDetailMark | None) -> bool:
-    if item.section in {'core', 'timeline'}:
+def record_rule(category: str, character_ids: Sequence[str], mark: LocationDetailMark | None) -> bool:
+    """The rule of a place detail by the record alone: no core or timeline, `hidden` never, `shown` always, and `auto` for a
+    state without characters. The page of locations uses it without a scene (LOCATION-DETAILS-S04)."""
+    if category in {'core', 'timeline'}:
         return False
     mode = mark.mode if mark else 'auto'
     if mode == 'hidden':
         return False
-    return mode == 'shown' or (item.section == 'character_states' and not item.character_ids)
+    return mode == 'shown' or (category == 'character_states' and not character_ids)
+
+
+def is_candidate(item: MemoryItem, mark: LocationDetailMark | None) -> bool:
+    return record_rule(item.section, item.character_ids, mark)
 
 
 def scene_details(items: Sequence[MemoryItem], shown_ids: Sequence[str],
