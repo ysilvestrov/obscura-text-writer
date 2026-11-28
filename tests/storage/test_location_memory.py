@@ -5,7 +5,7 @@ from storygen.memory.forwarding import memory_view
 from storygen.memory.journal import MemoryJournal, _add_event, _change_event
 from storygen.memory.series_start import SERIES_MARKER, series_start_payload
 from storygen.storage import locations as store
-from storygen.storage.location_details import DETAIL_CORE, DETAIL_UNKNOWN, move_detail_to_description, set_detail_mark
+from storygen.storage.location_details import DETAIL_CORE, DETAIL_UNKNOWN, _check_record, move_detail_to_description, set_detail_mark
 from storygen.storage.location_memory import LOCATION_MEMORY_LIMIT
 from storygen.storage.memory_entities import book_claims
 from tests.generation.test_location_context import lid, write
@@ -107,6 +107,25 @@ def test_every_listed_row_accepts_its_action(tmp_path):   # Р18: the set equals
         else:
             set_detail_mark(repo, story.id, row['claim_id'], 'shown', rev)
     assert {r['text'] for r in rows}.isdisjoint({'Настав вечір', 'Юлія в синьому', 'Без місця'})
+
+
+@pytest.mark.req('LOCATION-DETAILS')
+def test_listed_rows_are_exactly_the_records_check_record_accepts(tmp_path):   # Р18: the converse of the test above
+    repo, story, _, kitchen, ids = prepared(tmp_path)
+    view = repo.context_view(story.id)
+    accepted = set()
+    for cid in book_claims(view, story.id):
+        try:
+            _check_record(view, story, cid, kitchen)
+        except ValueError:
+            continue
+        accepted.add(cid)
+    rows = rows_of(repo, story, kitchen)
+    assert {r['claim_id'] for r in rows} == accepted and accepted
+    for text in ('Настав вечір', 'Юлія в синьому', 'Без місця'):   # timeline, core slot, no place
+        cid = claim_of(repo, story, text)
+        with pytest.raises(ValueError):
+            _check_record(view, story, cid, kitchen)
 
 
 @pytest.mark.req('LOCATION-DETAILS')

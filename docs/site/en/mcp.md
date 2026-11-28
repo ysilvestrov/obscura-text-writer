@@ -347,7 +347,7 @@ The free version does not write long prose (books, parts, arcs), series or scene
 - Obscura must be running. Otherwise the chat gets the error "Obscura не запущено за адресою …" (Obscura is not running at …).
 - The next scene's context can be read only after the previous scene's memory is updated, just as for generation in Obscura.
 - If the scene was changed after the context was read, the save is refused with "Сцену вже змінено" (the scene has already been changed). If the cards, a location description, the rating, the story language or the memory of earlier scenes changed, it is refused with "Контекст сцени змінився — прочитайте його знову" (the scene context changed, read it again). Either way, ask the chat to read the context again.
-- After updating Obscura, the first draft save for a scene with locations may get "Контекст сцени змінився — прочитайте його знову" once: read the context again. Changing place-detail marks also changes the context.
+- After updating Obscura, the first draft save for a scene with locations may get "Контекст сцени змінився — прочитайте його знову" (the scene context changed, read it again) once: read the context again. Changing place-detail marks also changes the context.
 - If the draft was changed after the chat read it (by you in Obscura or by another conversation), the save is refused with "Чернетку змінено після того, як її прочитали" (the draft was changed after it was read). Ask the chat to read the draft again and repeat its change over it.
 - The chat sees only saved texts. It does not see unsaved edits in an open editor: save them before asking the chat to change anything.
 - The chat sees Obscura's errors with the prefix "Error executing tool …", followed by Obscura's code and explanation.
