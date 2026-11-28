@@ -10029,7 +10029,7 @@
     {
       "id": "LOCATION-DETAILS-S01",
       "requirement": "LOCATION-DETAILS",
-      "scope": "Ядро (Task 1): правило `is_candidate` (авто, `shown`, `hidden`, хронологія, ядро), запис без показаної локації, один показ під найконкретнішою локацією й перенесення після `hidden_at`, злита картка й старий ID у `hidden_at`, межі 12 і 2000 символів із рядком «…ще N», порядок новіших, значення селектора й метрики, рядки розділу двома мовами, payload без позначок і валідатор позначки. Перевірка зазначеного сценарію; не є доказом усієї вимоги.",
+      "scope": "Ядро (Task 1–2): CAS позначок і перенесення в опис (повторний стан, зняття, `hidden_at` за локацією й злиттям, відмови, застаріла ревізія, зниклий запис, ліміт опису, незмінність журналу) і три маршрути (форми Р11, 400, 409, 422); правило `is_candidate` (авто, `shown`, `hidden`, хронологія, ядро), запис без показаної локації, один показ під найконкретнішою локацією й перенесення після `hidden_at`, злита картка й старий ID у `hidden_at`, межі 12 і 2000 символів із рядком «…ще N», порядок новіших, значення селектора й метрики, рядки розділу двома мовами, payload без позначок і валідатор позначки. Перевірка зазначеного сценарію; не є доказом усієї вимоги.",
       "tests": [
         "tests/memory/test_place_details.py::test_auto_rule_takes_only_states_without_characters",
         "tests/memory/test_place_details.py::test_shown_mark_admits_facts_and_hidden_or_timeline_or_core_never",
@@ -10041,7 +10041,18 @@
         "tests/memory/test_place_details.py::test_over_budget_first_detail_ends_its_location_and_walk_continues",
         "tests/memory/test_place_details.py::test_shown_mark_text_selector_and_none_scene_is_oldest",
         "tests/memory/test_place_details.py::test_lines_render_under_the_path_in_both_languages",
-        "tests/memory/test_place_details.py::test_story_without_marks_keeps_its_payload_and_mark_rejects_duplicates"
+        "tests/memory/test_place_details.py::test_story_without_marks_keeps_its_payload_and_mark_rejects_duplicates",
+        "tests/storage/test_location_details_store.py::test_shown_mark_on_a_fact_bumps_the_revision_and_same_state_does_not",
+        "tests/storage/test_location_details_store.py::test_back_to_auto_with_empty_hidden_at_removes_the_mark_from_the_payload",
+        "tests/storage/test_location_details_store.py::test_hidden_at_is_per_location_and_canonical",
+        "tests/storage/test_location_details_store.py::test_refusals_are_400_without_changes",
+        "tests/storage/test_location_details_store.py::test_stale_revision_is_a_conflict",
+        "tests/storage/test_location_details_store.py::test_mark_of_a_vanished_record_is_inert_and_can_be_removed",
+        "tests/storage/test_location_details_store.py::test_move_to_description_appends_and_hides_in_one_transaction",
+        "tests/storage/test_location_details_store.py::test_move_over_the_description_limit_changes_nothing",
+        "tests/storage/test_location_details_store.py::test_marks_change_no_journal_text_or_claim_id",
+        "tests/web/test_location_details_api.py::test_routes_answer_with_the_shapes_of_r11",
+        "tests/web/test_location_details_api.py::test_refusal_conflict_and_validation_codes"
       ]
     }
   ]
