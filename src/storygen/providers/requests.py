@@ -75,7 +75,7 @@ def generation_request(stage, settings, system, user, fragments):
         body.update(venice_reasoning(provider))
     if provider.provider == 'openrouter':
         body.update(openrouter_reasoning(provider))
-    structured = stage in {'prepare', 'brief', 'memory','classify','publication_suggest','audit_brief','audit_prose','audit_memory','character_extract'} or (stage == 'edit' and settings.edit_mode == 'patches')
+    structured = stage in {'prepare', 'brief', 'memory','classify','publication_suggest','audit_brief','audit_prose','audit_memory','character_extract','memory_entities'} or (stage == 'edit' and settings.edit_mode == 'patches')
     if provider.response_mode == 'json_schema' and structured:
         wire3_bounds = wire4_bounds = None
         if stage.startswith('audit_'):
@@ -84,6 +84,9 @@ def generation_request(stage, settings, system, user, fragments):
         elif stage=='character_extract':
             from ..characters.extract import ExtractResponse
             model=ExtractResponse
+        elif stage=='memory_entities':
+            from ..memory.entity_marking import EntityResponse
+            model=EntityResponse
         elif stage=='publication_suggest':
             from ..publication_suggestions import PublicationSuggestions
             model=PublicationSuggestions

@@ -6315,7 +6315,7 @@
     {
       "id": "MEMORY-ENTITIES-S08",
       "requirement": "MEMORY-ENTITIES",
-      "scope": "Перша редакція (Task 1 PR 2b): цілі розмітки — кандидати голів пам’яті кожного родоводу без записів автора, ланцюжок, запис без сцени походження, ключі всіх кандидатів, потрібні поля за картками, каталог і контракт відповіді з короткими ID, групи; пакет не стирає розмітку моделі порожньою відповіддю, пропускає запис, якого немає, і видалені ID. Запуск, перегляд, чат і 409 додають наступні задачі. Перевірка зазначеного сценарію; не є доказом усієї вимоги.",
+      "scope": "Перша редакція (Task 1 PR 2b): цілі розмітки — кандидати голів пам’яті кожного родоводу без записів автора, ланцюжок, запис без сцени походження, ключі всіх кандидатів, потрібні поля за картками, каталог і контракт відповіді з короткими ID, групи; пакет не стирає розмітку моделі порожньою відповіддю, пропускає запис, якого немає, і видалені ID. Перегляд (Task 2 PR 2b): контекст групи з рейтингом за сценами походження, межі входу й контексту, групи, `calls_bound`, вартість, причини неготовності, відбиток плану та його зміна від карток, локацій, голів пам’яті, моделі й ліміту, маршрут перегляду. Запуск, чат і 409 додають наступні задачі. Перевірка зазначеного сценарію; не є доказом усієї вимоги.",
       "tests": [
         "tests/memory/test_entity_marking.py::test_catalogue_text_uses_short_ids_and_other_names",
         "tests/memory/test_entity_marking.py::test_catalogue_numbers_follow_the_order",
@@ -6342,7 +6342,22 @@
         "tests/storage/test_memory_entities_targets.py::test_nothing_found_for_a_record_without_a_mark",
         "tests/storage/test_memory_entities_targets.py::test_gone_record_and_deleted_ids_are_skipped_with_reasons",
         "tests/storage/test_memory_entities_targets.py::test_author_mark_is_left_untouched",
-        "tests/storage/test_memory_entities_targets.py::test_only_asked_records_are_prepared_and_state_participants_are_dropped"
+        "tests/storage/test_memory_entities_targets.py::test_only_asked_records_are_prepared_and_state_participants_are_dropped",
+        "tests/generation/test_entities_plan.py::test_preview_lists_groups_bound_and_cost",
+        "tests/generation/test_entities_plan.py::test_cloud_preview_has_cost_when_limit_and_tariff_are_set",
+        "tests/generation/test_entities_plan.py::test_preview_writes_nothing",
+        "tests/generation/test_entities_plan.py::test_fingerprint_changes_with_its_inputs",
+        "tests/generation/test_entities_plan.py::test_fingerprint_is_stable_without_changes",
+        "tests/generation/test_entities_plan.py::test_not_ready_without_a_memory_role",
+        "tests/generation/test_entities_plan.py::test_not_ready_without_cards_and_locations",
+        "tests/generation/test_entities_plan.py::test_not_ready_when_everything_is_marked",
+        "tests/generation/test_entities_plan.py::test_not_ready_for_a_cloud_role_without_a_limit",
+        "tests/generation/test_entities_plan.py::test_book_with_only_participant_cards_asks_only_for_participants",
+        "tests/generation/test_entities_plan.py::test_record_too_long_alone_is_skipped_with_the_limit_reason",
+        "tests/generation/test_entities_plan.py::test_not_ready_names_the_limit_when_no_record_fits",
+        "tests/generation/test_entities_plan.py::test_context_carries_source_prose_for_the_rating",
+        "tests/generation/test_entities_plan.py::test_context_without_a_source_scene_leaves_the_version_out_of_the_refs",
+        "tests/generation/test_entities_plan.py::test_preview_route"
       ]
     },
     {

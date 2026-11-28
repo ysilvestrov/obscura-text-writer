@@ -26,3 +26,9 @@ def put_memory_entities(story_id: str,change: MemoryEntitiesChange,request: Requ
 @router.post('/api/stories/{story_id}/memory-entities/clear')
 def clear_memory_entities(story_id: str,change: MemoryEntitiesClear,request: Request):
     return request.app.state.repo.clear_entity_marks(story_id,change.expected_revision)
+
+
+@router.post('/api/stories/{story_id}/memory-entities/preview')
+def preview_memory_entities(story_id: str,request: Request):
+    from ..generation.entities_plan import entities_plan
+    return entities_plan(request.app.state.repo,story_id)
