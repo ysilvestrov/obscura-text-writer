@@ -1,6 +1,7 @@
 """Corpus of the continuity research stand: Project Gutenberg books, fetched once, split into scenes by the product."""
 import hashlib
 import json
+import urllib.parse
 import urllib.request
 from dataclasses import dataclass
 from pathlib import Path
@@ -9,6 +10,7 @@ from storygen.publication.manuscript_read import read_manuscript
 from storygen.publication.manuscript_structure import ParseSettings, detect, words
 
 ROOT = Path(r'C:\tmp\continuity-bench')
+MIRRORS = ('https://gutenberg.pglaf.org', 'https://aleph.pglaf.org')
 _START = '*** START OF'
 _END = '*** END OF'
 
@@ -55,14 +57,29 @@ def strip_gutenberg(text: str) -> str:
     return text[:end]
 
 
+def download(url: str) -> bytes:
+    """Manifest URL first; on a network error the same path on each PGLAF mirror. Identity is the SHA-256 check."""
+    parsed = urllib.parse.urlsplit(url)
+    candidates = [url]
+    if parsed.hostname and parsed.hostname.endswith('gutenberg.org'):
+        candidates += [mirror + parsed.path for mirror in MIRRORS]
+    last: OSError | None = None
+    for candidate in candidates:
+        try:
+            with urllib.request.urlopen(candidate, timeout=60) as response:  # noqa: S310 - fixed manifest/mirror URLs
+                return response.read()
+        except OSError as error:  # URLError/HTTPError/timeouts
+            last = error
+    raise last  # type: ignore[misc]
+
+
 def fetch(book: Book, root: Path = ROOT) -> str:
     path = Path(root) / 'texts' / f'{book.key}.txt'
     if not path.exists():
         path.parent.mkdir(parents=True, exist_ok=True)
         part = path.with_name(path.name + '.part')
         try:
-            with urllib.request.urlopen(book.url, timeout=60) as response:  # noqa: S310 - fixed manifest URLs
-                part.write_bytes(response.read())
+            part.write_bytes(download(book.url))
             part.replace(path)
         finally:
             part.unlink(missing_ok=True)

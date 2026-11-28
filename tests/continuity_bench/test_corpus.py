@@ -98,3 +98,38 @@ def test_gutenberg_wrapped_text_end_to_end_has_no_licence():
     assert [s.id for s in scenes] == ['b1-001', 'b1-002']
     assert scenes[0].title == 'CHAPTER I'
     assert all('gutenberg' not in s.text.lower() and 'licen' not in s.text.lower() for s in scenes)
+
+
+def test_download_falls_back_to_pglaf_mirrors(monkeypatch):
+    import io
+    import urllib.error
+    from continuity_bench import corpus
+    calls = []
+
+    def fake(url, timeout=0):
+        calls.append(url)
+        if 'pglaf.org' not in url or 'aleph' in url:
+            raise urllib.error.URLError('down')
+        return io.BytesIO(b'data')
+    monkeypatch.setattr(corpus.urllib.request, 'urlopen', fake)
+    assert corpus.download('https://www.gutenberg.org/cache/epub/45/pg45.txt') == b'data'
+    assert calls == ['https://www.gutenberg.org/cache/epub/45/pg45.txt',
+                     'https://gutenberg.pglaf.org/cache/epub/45/pg45.txt']
+
+
+def test_download_raises_when_all_hosts_fail_and_skips_mirrors_for_foreign_urls(monkeypatch):
+    import urllib.error
+    from continuity_bench import corpus
+    calls = []
+
+    def fake(url, timeout=0):
+        calls.append(url)
+        raise urllib.error.URLError('down')
+    monkeypatch.setattr(corpus.urllib.request, 'urlopen', fake)
+    with pytest.raises(urllib.error.URLError):
+        corpus.download('https://www.gutenberg.org/cache/epub/45/pg45.txt')
+    assert len(calls) == 3
+    calls.clear()
+    with pytest.raises(urllib.error.URLError):
+        corpus.download('https://example.com/a.txt')
+    assert calls == ['https://example.com/a.txt']
