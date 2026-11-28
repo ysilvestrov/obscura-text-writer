@@ -2,7 +2,7 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** Стара пам'ять отримує учасників і локації дією «Розмітити сутності пам'яті». Дія йде або оплачуваним запуском моделлю ролі «Пам'ять» (перегляд вартості, відбиток плану, `calls_bound`), або з чату через MCP без оплати моделей Obscura. Результат застосовується через накладку PR 2a. Вимірювання `product_entities` вирішує, чи робити PR 3.
+**Goal:** Стара пам'ять отримує учасників і локації дією «Розмітити сутності пам'яті». Дія йде або оплачуваним запуском моделлю ролі «Пам'ять» (перегляд вартості, відбиток плану, `calls_bound`), або з чату через MCP без оплати моделей Obscura. Результат застосовується через накладку PR 2a. PR 2b (на `main`) — Task 1–4. Вимірювання `product_entities` (Task 5) іде окремо, на локальній гілці, яку ніколи не зливають. Воно вирішує, чи робити PR 3.
 
 **Architecture:** Обв'язка стоїть на ядрі PR 2a в тому вигляді, в якому воно злите в `main` 6124e584: `book_claims`, `entity_resolver`, `apply_entity_marks`, `clear_entity_marks` і `EntityResolver`. Частини діляться так:
 - **Чисте ядро розмітки** (`memory/entity_marking.py`, без IO): записи-цілі, каталог із короткими ID, текст запиту, контракт відповіді, розбір і групування. Його спільно використовують запуск, чат і обв'язка бенчмарку.
@@ -12,7 +12,7 @@
   - підготовку пакета з правилом P2 і відсівом Р10.
 - **Запуск** (`generation/entities_run.py`) повторює механіку `generation/extract_run.py`: контрольна точка, виклик зараховується до надсилання, далі повтор, поділ навпіл і пропуск. Після кожної групи результат застосовується через `apply_entity_marks`.
 - **Чат** (`application/chat_entities.py`) іде тим самим контрактом за курсором `after`.
-- **Вимірювання** — скрипт поза runtime (`scripts/`), який не змінює копію бази.
+- **Вимірювання** — не в PR 2b. Воно йде на локальній гілці `claude/memory-entities-measure`, яку ніколи не зливають і не відправляють (Р-О1), і не змінює копії бази. У `main` згодом іде лише docs-PR з агрегатами.
 
 **Tech Stack:** Python 3.12, pydantic, FastAPI, SQLite (без міграції), FastMCP (міст), vanilla JS (лише підпис рядка запуску), pytest.
 
@@ -20,7 +20,15 @@
 
 ## Поділ (pr-slicing)
 
-PR 2b — це обв'язка над ядром PR 2a. Ядро злите й пройшло наскрізне рев'ю: фінальне рев'ю PR 2a, виправлення до 3ed760cb, verify 5617 passed. План має п'ять задач, трохи більше за поріг «близько чотирьох». Пізні задачі не спираються на механізм, якого ще немає: Task 3–5 будують на чистому ядрі Task 1–2 цього ж плану. Тому план один. Ділити його на дві частини немає сенсу: без запуску чи чату ядро розмітки ніде не використовується. Рефакторингу немає. Помічники `extract_run` імпортуються, а не переносяться (Р23), тож правило «рефакторинг окремим PR» не зачеплене.
+PR 2b — це обв'язка над ядром PR 2a. Ядро злите й пройшло наскрізне рев'ю: фінальне рев'ю PR 2a, виправлення до 3ed760cb, verify 5617 passed. Ділиться так (рішення контролера Р-О1):
+
+| Що | Гілка | Куди | Задачі |
+|---|---|---|---|
+| PR 2b: розмітка, запуск, чат, SPEC, сайт | `claude/memory-entities-pr2b` | PR на `main` | Task 1–4 |
+| Обв'язка вимірювання з хмарними викликами | `claude/memory-entities-measure`, локальна, від голови `main` після злиття PR 2b, ніколи не зливається й не відправляється | — | Task 5, кроки 1–7 |
+| Звіт вимірювання: лише агрегати | `claude/memory-entities-measure-report` від `main` | docs-PR на `main` | Task 5, крок 8 |
+
+У PR 2b чотири задачі, тож поріг «близько чотирьох» не перевищено. Task 3–4 будують на чистому ядрі Task 1–2 цього ж плану, тож план один. Рефакторингу немає. Помічники `extract_run` імпортуються, а не переносяться (Р23), тож правило «рефакторинг окремим PR» не зачеплене.
 
 ## Рішення, ухвалені в плані (без питань власнику)
 
@@ -32,7 +40,7 @@ PR 2b — це обв'язка над ядром PR 2a. Ядро злите й �
 | Р18 | **Правило повторного запуску (P2).** Запуск і чат ніколи не стирають розмітки моделі. Для кожного поля порожня відповідь лишає наявне поле запису `model`. Запис, для якого модель нічого не дала, а запису накладки немає, не потрапляє в пакет і рахується як `nothing_found`. Стирають лише `clear_entity_marks` або правка автора. | P2: порожній пакетний запис видаляє наявну позначку моделі. Повторний запуск на записі з учасниками, але без локацій (він знову ціль), стер би учасників. |
 | Р19 | **Відсів (Р10).** Перед кожним `apply_entity_marks` пакет перевіряється за свіжим `book_claims`, картками й локаціями. Запис поза книгою пропускається з причиною `SKIP_GONE`. ID видаленої картки чи локації відкидається. Якщо після цього не лишилося нічого, запис пропускається з причиною `SKIP_IDS_GONE`. Якщо `apply_entity_marks` усе ж дає `ValueError` (гонка між відсівом і транзакцією), записи групи пропускаються з текстом помилки. Друге поспіль `RevisionConflict` пропускає записи групи з причиною `SKIP_CONFLICT`. | Сховище суворе (Р10), а запуск має давати підсумок. Відсів не робить нових викликів. |
 | Р20 | **Підсумок** — `{marked: int, nothing_found: int, skipped: [{claim_id, reason}], partial: bool, calls: int, cost_usd}`. Поле `marked` — кількість записів, які змінив `apply_entity_marks`. | §4 дає `{marked, skipped}`. Без `nothing_found` автор не відрізнить «модель нічого не знайшла» від «нічого не робили». |
-| Р21 | **Курсор чату `after`** замість номера групи. Група — перші цілі з ключем `(scene_number, claim_id)` більшим за ключ запису `after`, до межі групи. Відповідь задачі несе `next_after`, а для останньої групи — `null`. | Після застосування групи цілі зменшуються, і номери груп зсуваються. Запис, де модель нічого не знайшла, лишається ціллю, тож номер 0 крутився б нескінченно. Відхилення від сигнатури §4 — див. О4. |
+| Р21 | **Курсор чату `after`** замість номера групи. Група — перші цілі з ключем `(scene_number, claim_id)` більшим за ключ запису `after`, до межі групи. Відповідь задачі несе `next_after`, а для останньої групи — `null`. | Після застосування групи цілі зменшуються, і номери груп зсуваються. Запис, де модель нічого не знайшла, лишається ціллю, тож номер 0 крутився б нескінченно. Відхилення від сигнатури §4 — див. Р-О4. |
 | Р22 | `MAX_GROUP_RECORDS = 60` записів у групі. Групи жадібні за порядком цілей, поки запит вміщається в `max_input_chars` і контекст ролі. Запис, що не вміщається сам, пропускається в перегляді з причиною `SKIP_INPUT_LIMIT`/`SKIP_CONTEXT_LIMIT` (з `characters/extract.py`). Текст пропуску за вичерпаним лімітом — `SKIP_BOUND = 'вичерпано ліміт викликів'`, як у §4. | Каталог за час запуску не росте (на відміну від CHARACTER-EXTRACT), тож межа групи — реальний запит. Обмеження кількості тримає розмір відповіді. |
 | Р23 | `entities_run` імпортує з `generation/extract_run.py` помічники `_Announced`, `_cost_nanos`, `_unsent`, `_save_checkpoint`, `_finish`, `_cancelling`, `CALL_FAILURES` і `UNSENT_FAILURES` без перенесення. | Та сама механіка §4. Перенесення в спільний модуль — це рефакторинг, і він ішов би окремим PR (pr-slicing). |
 | Р24 | Із UI у 2b лише підпис етапу в рядку запуску: `run-progress.js::STAGES` + `run_progress.stage_memory_entities` (uk/en). Діалог, пункти меню й кнопка «Сутності…» — у PR 3. | Запуск із чату видно в рядку запуску застосунку. Без підпису там стоїть сирий ID етапу. |
@@ -65,6 +73,7 @@ PR 2b — це обв'язка над ядром PR 2a. Ядро злите й �
   - сукупні межі: Voyage $1, Anthropic $5;
   - код і виклики вимірювання ніколи не потрапляють у runtime застосунку чи збірку Store;
   - жодних API-ключів у чаті; `.env` лишається поза git.
+- Код вимірювання з хмарними викликами не потрапляє ні в `main`, ні в збірку Store: ні в PR 2b, ні в docs-PR звіту (Р-О1).
 - Сукупні витрати ведуться в журналі `C:\tmp\rag-bench\spend.json` (станом на 28.11: Anthropic $0,169, Voyage $0,011). Кожен хмарний виклик Task 5 спершу проходить `SpendLedger.check`, потім `SpendLedger.record`. Межа одного прогону розмітки — `--anthropic-max-usd 0.50`.
 - Накладка не змінює журналів, текстів, `claim_id` і доказів (І3). Пакет моделі ніколи не перезаписує запису `author` (І4). Запуск і чат ніколи не стирають розмітки моделі (Р18).
 - Запуск не робить більше `calls_bound = 2 × груп + 2` викликів, зокрема після відновлення й перезапуску (І5). Один активний запуск `memory_entities` на книгу. Перегляд нічого не записує.
@@ -447,7 +456,7 @@ Expected: FAIL (`test_every_run_mode_has_a_prose_decision` і нові тест�
 - [ ] **Step 3: Implement the run, the worker, readiness, stage branches and the run label.** Окремо оновити `SPEC.MD`:
   - Requirement MEMORY-ENTITIES, пункт «Запуск розмітки (PR 2b)»: цілі (Р17), групи (Р22), перегляд і відбиток, контрольна точка, застосування (Р18, Р19), підсумок (Р20), режими;
   - рядок S08 [Task 3] (блок у Task 1);
-  - «Відомі обмеження»: старі записи отримують сутності розміткою; запис, для якого модель нічого не знайшла, лишається ціллю й оплачується в кожному наступному запуску (Р18, О3); `book_claims` двічі на групу; у 2b розмітку скасовує й виправляє лише API (О5);
+  - «Відомі обмеження»: старі записи отримують сутності розміткою; запис, для якого модель нічого не знайшла, лишається ціллю й оплачується в кожному наступному запуску (Р18, Р-О3); `book_claims` двічі на групу; у 2b розмітку скасовує й виправляє лише API (Р-О5);
   - traceability S08 з тестами цієї задачі.
 
 - [ ] **Step 4: Run tests to verify they pass**
@@ -564,8 +573,9 @@ Expected: FAIL (`ModuleNotFoundError: storygen.application.chat_entities`).
 
   Документацію оновити так:
   - **сайт `mcp.md`, uk і en:** у «Запуски Obscura з чату» — блок про розмітку (що отримує модель: тексти й цитати записів пам'яті, імена карток, назви локацій; перегляд, згода, відбиток; не стирає попередньої розмітки; скасування — лише в застосунку, коли з'явиться PR 3, тому про скасування тут не обіцяти). У «Етапи сцени з чату» — етап `memory_entities` без оплати;
-  - **сайт `memory.md`, uk і en:** речення про старі записи — «старі записи можуть отримати учасників і локації розміткою з чату (MCP); результат видно в таблиці пам'яті рядками «Учасники» і «Локації»». Не обіцяти поштучного виправлення чи скасування в застосунку: у 2b їх немає (О5). Якщо власник у О5 обере інструмент MCP, тут описати його;
+  - **сайт `memory.md`, uk і en:** речення про старі записи — «старі записи можуть отримати учасників і локації розміткою з чату (MCP); результат видно в таблиці пам'яті рядками «Учасники» і «Локації»». Не обіцяти поштучного виправлення чи скасування в застосунку: у 2b їх немає (Р-О5);
   - **SPEC:** рядок S08 [Task 4]. Traceability — тести цієї задачі.
+  - **Дизайн-специфікація** `docs/superpowers/specs/2026-11/2026-11-27-memory-entities-design.md`: коротка «Поправка 2026-11-28 (PR 2b)» у §4 «Чат (MCP)». Етап чату — `get_stage_task(stage='memory_entities', story_id, after?)` з курсором `after`/`next_after` замість `group?` (Р21, Р-О4), бо номери груп зсуваються після кожної застосованої групи. У §9 два обмеження: повторний запуск знову оплачує записи, де нічого не знайдено (Р-О3), а до PR 3 скасування й правка розмітки є лише в HTTP API (Р-О5).
 
 - [ ] **Step 4: Run tests to verify they pass**
 
@@ -575,29 +585,39 @@ Expected: PASS; обидва `check_site` підтверджують пари; `
 - [ ] **Step 5: Commit**
 
 ```bash
-git add src/storygen/application/chat_entities.py src/storygen/web/routes_memory_entities.py src/storygen/web/long_prose_guard.py src/storygen/web/bridge_marker.py src/storygen/mcp/bridge.py docs/site SPEC.MD docs/verification/traceability.json tests/application/test_chat_entities.py tests/mcp/test_bridge_memory_entities.py
+git add src/storygen/application/chat_entities.py src/storygen/web/routes_memory_entities.py src/storygen/web/long_prose_guard.py src/storygen/web/bridge_marker.py src/storygen/mcp/bridge.py docs/site docs/superpowers/specs/2026-11/2026-11-27-memory-entities-design.md SPEC.MD docs/verification/traceability.json tests/application/test_chat_entities.py tests/mcp/test_bridge_memory_entities.py
 git commit -m "feat(mcp): розмітка сутностей пам'яті з чату й start_run (MEMORY-ENTITIES-S08)"
 ```
 
 ---
 
-### Task 5: Вимірювання `product_entities` і критерій для PR 3
+### Task 5: Вимірювання `product_entities` і критерій для PR 3 (поза PR 2b)
 
-Рішення щодо місця коду — О1, варіант за замовчуванням. Якщо власник обере інший варіант, змінюються лише файли, а кроки лишаються.
+**Де виконується (Р-О1).** Ця задача не входить у PR 2b і не потрапляє в `main`.
+- Гілка — `claude/memory-entities-measure`. Вона локальна, створюється від голови `main` після злиття PR 2b і ніколи не зливається й не відправляється.
+- Інструменти журналу витрат і Haiku беруться з гілки PR #309 `claude/rag-vector-bench` @ 31a26f50: `scripts/memory_bench/cloud_spend.py` і `AnthropicClient` з `scripts/memory_bench/paraphrase_gen.py`, з тим, що вони тягнуть. Їх копіюють або вибирають cherry-pick лише в гілку вимірювання.
+- PR #309 лишається чернеткою й не змінюється.
+- У `main` іде лише крок 8: окремий docs-PR з агрегатами (ID, коди, числа).
 
-**Files:**
-- Create: `scripts/memory_bench/cloud_spend.py` — байт у байт копія `scripts/memory_bench/cloud_spend.py` з `claude/rag-vector-bench` @ 31a26f50 (PR #309). Злиття #309 тоді не дасть конфлікту.
+Worktree вимірювання — короткий шлях `C:/tmp/meb` (junction `.venv`).
+
+**Files** (усі, крім кроку 8, — лише в `claude/memory-entities-measure`):
+- Add (з #309): `scripts/memory_bench/cloud_spend.py`; `AnthropicClient`, `HAIKU`, `PRICE_IN`, `PRICE_OUT`, `PROVIDER` з `scripts/memory_bench/paraphrase_gen.py`. `paraphrase_gen.py` імпортує `memory_bench.paraphrase` і `memory_bench.model`, тому береться або гілковий набір цілком, або лише клас клієнта з константами в новий файл `scripts/memory_bench/haiku_client.py`. Вибір — на місці, за найменшим обсягом копії.
 - Create: `scripts/memory_bench/entities.py` (стратегія, сцена «у плані», знаковий тест, вердикт)
 - Create: `scripts/memory_entities_bench.py` (CLI `precheck` / `mark` / `measure`)
-- Create: `docs/research/data/2026-11-28-memory-entities-overlay-manifest.json` (лише `claim_id`, sha256 розмітки кожного запису, модель, дата)
-- Modify: `docs/research/2026-11-08-memory-scaling-retrieval.md` (розділ «Учасники записів: вимірювання product_entities 28.11.2026», лише агрегати й вердикт)
 - Test: `tests/retrieval_bench/test_entities_bench.py`
+- Крок 8, гілка `claude/memory-entities-measure-report` від `main` → docs-PR:
+  - Modify: `docs/research/2026-11-08-memory-scaling-retrieval.md` (розділ «Учасники записів: вимірювання product_entities», лише агрегати й вердикт);
+  - Create: `docs/research/data/2026-11-28-memory-entities-overlay-manifest.json` (лише `claim_id`, sha256 розмітки кожного запису, модель, дата).
 
 **Interfaces:**
-- Consumes: `scripts/memory_bench/strategies.py::product`, `Params`, `Selection`; `scripts/memory_bench/extract.py::extract_story`; `scripts/memory_retrieval_bench.py::other_context`, `budget`; `scripts/memory_bench/metrics.py::scene_metrics`, `aggregate`; `storygen.application.workspace_bench._check_data_dir`; `storygen.memory.entities.EntityResolver`; Task 1–2: `entity_targets`, `entity_catalogue`, `plan_entity_groups`, `catalogue_text`, `records_text`, `parse_entity_response`, `resolve_answers`, `load_prompt('memory_entities_v1', language)`.
+- Consumes:
+  - бенчмарк із `main`: `scripts/memory_bench/strategies.py::product`, `Params`, `Selection`; `scripts/memory_bench/extract.py::extract_story`; `scripts/memory_retrieval_bench.py::other_context`, `budget`; `scripts/memory_bench/metrics.py::scene_metrics`, `aggregate`;
+  - `storygen.application.workspace_bench._check_data_dir`, `storygen.memory.entities.EntityResolver`;
+  - PR 2b (злитий): `entity_targets`, `entity_catalogue`, `plan_entity_groups`, `catalogue_text`, `records_text`, `parse_entity_response`, `resolve_answers`, `load_prompt('memory_entities_v1', language)`;
+  - з #309: `SpendLedger`, `read_env_key`, `AnthropicClient`.
 - Produces (`scripts/memory_bench/entities.py`):
   - `APPROVED = ('039b7438', '858693d4')`;
-  - `HAIKU = 'claude-haiku-5-5'`, `PRICE_IN = 0.10`, `PRICE_OUT = 0.50` (USD за млн токенів, ціни 27.11.2026, як у #309), `PROVIDER = 'anthropic'`;
   - `CONTEXT = 32768`, `MEASURE = 'realistic'`;
   - `MIN_DISCORDANT = 6` (найменше n, за якого точний двобічний знаковий тест може дати p < 0,05);
   - `BENCH_GROUP_CHARS = 60000` — `fits` для груп бенчмарку: довжина system + user тексту групи ≤ `BENCH_GROUP_CHARS` (і ≤ `MAX_GROUP_RECORDS` записів). Ролі «Пам'ять» копії бенчмарк не бере;
@@ -606,7 +626,7 @@ git commit -m "feat(mcp): розмітка сутностей пам'яті з �
   - `in_plan_scene(claim_id: str, source_scene: int, scenes: list[SceneInput]) -> SceneInput | None` (Р29);
   - `sign_test(wins: int, losses: int) -> float` (точний двобічний, `math.comb`);
   - `paired_hits(a: list[bool], b: list[bool]) -> dict` → `{n, a_hits, b_hits, b_better, a_better, p}`;
-  - `verdict(report: dict) -> dict` → `{'verdict': 'go' | 'no_go' | 'inconclusive', 'reasons': [codes]}` за правилом О2;
+  - `verdict(report: dict) -> dict` → `{'verdict': 'go' | 'no_go' | 'inconclusive', 'reasons': [codes]}` за правилом Р-О2;
   - `overlay_resolver(path, known_cards, merged) -> EntityResolver` — розмітка з окремого файлу як `MemoryEntityMark(source='model')`.
 - Produces (CLI `scripts/memory_entities_bench.py`):
   - `--data` (обов'язковий, `_check_data_dir(..., True)` відмовляє для живої теки);
@@ -615,23 +635,36 @@ git commit -m "feat(mcp): розмітка сутностей пам'яті з �
   - `--spend-ledger` (за замовчуванням `C:\tmp\rag-bench\spend.json`; без файлу — `spend_ledger_missing`);
   - `--anthropic-max-usd` (за замовчуванням `0.50`);
   - `--paraphrases` (за замовчуванням `C:\tmp\rag-bench\para-main\set.json`);
-  - `--env` (за замовчуванням `C:\Projects\text-generator\.env`; ключ `ANTHROPIC_API_KEY` читає `cloud_spend.read_env_key` і не виводить).
+  - `--env` (за замовчуванням `C:\Projects\text-generator\.env`; ключ `ANTHROPIC_API_KEY` читає `read_env_key` і не виводить).
   - Підкоманди:
-    - `precheck` — безкоштовно, без мережі: кількість запитів `syn`/`desc` зі сценою «у плані», скільки з цих сцен переповнені на 32 768 реалістичної міри (без переповнення `product` і `product_entities` збігаються, І1), частка застарілих запитів (sha256 тексту запису не збігся), кількість цілей розмітки й груп, час одного `book_claims`;
-    - `mark` — групи з тими самими функціями, що в Task 1–2, промпт `memory_entities_v1`, один неструменевий виклик Messages API на групу (повтор один раз, далі група пропускається з кодом). Перед викликом `SpendLedger.check(PROVIDER, оцінка)`, після нього `record`. Результат пишеться в `overlay-<story8>.json` поза репозиторієм. Копія бази не змінюється (Р28);
-    - `measure` — `report-<story8>.json`: `target_recall` і змінні цілі для `product` і `product_entities` на 32 768 реалістичної міри; для основного твору ще влучання `same`/`syn`/`desc` у плані з `paired_hits`; `verdict`. Лише агрегати й коди.
+    - `precheck` — безкоштовно, без мережі. Рахує:
+      - кількість запитів `syn`/`desc` зі сценою «у плані»;
+      - скільки з цих сцен переповнені на 32 768 реалістичної міри (без переповнення `product` і `product_entities` збігаються, І1);
+      - частку застарілих запитів (sha256 тексту запису не збігся);
+      - кількість цілей розмітки й груп;
+      - час одного `book_claims`;
+    - `mark` — групи будуються тими самими функціями PR 2b, промпт `memory_entities_v1`. На групу один неструменевий виклик `AnthropicClient`: повтор один раз, далі група пропускається з кодом. Перед викликом `SpendLedger.check('anthropic', оцінка)`, після нього `record`. Результат пишеться в `overlay-<story8>.json` поза репозиторієм, копія бази не змінюється (Р28);
+    - `measure` — пише `report-<story8>.json`:
+      - `target_recall` і змінні цілі для `product` і `product_entities` на 32 768 реалістичної міри;
+      - для основного твору ще влучання `same`/`syn`/`desc` у плані з `paired_hits`;
+      - `verdict`.
 
-**Критерій go/no-go (О2, пропозиція; рішення про PR 3 — за власником, питання 1 специфікації).** Метрика — влучання цілі запиту в пам'ять сцени «у плані», основний твір, контекст 32 768, реалістична міра:
+      Лише агрегати й коди.
+
+**Критерій go/no-go — рішення контролера Р-О2, зафіксоване до будь-якого прогону вимірювання й не змінюване після нього.** Метрика — влучання цілі запиту в пам'ять сцени «у плані», основний твір, контекст 32 768, реалістична міра:
 - **GO**, якщо виконано всі три умови:
   1. на об'єднанні `syn ∪ desc` `product_entities` виграє більше пар, ніж програє, і точний знаковий тест дає p < 0,05;
   2. змінних цілей, узятих `product_entities`, на кожному творі (основний і тест A) не менше, ніж у `product`;
   3. на `same` немає значущого програшу (не виконується «програшів більше й p < 0,05»).
-- **INCONCLUSIVE («виграш не доведено»)**: на `syn ∪ desc` менше `MIN_DISCORDANT = 6` незбіжних пар, або застарілих запитів понад 10 %. Сюди ж — `precheck` основного твору показав менше 6 переповнених сцен «у плані»; тоді `mark` не запускається. Ця зупинка стосується лише основного твору, бо в тесті A перефразувань немає, і він дає лише `target_recall` і змінні цілі.
+- **INCONCLUSIVE («виграш не доведено»)**:
+  - на `syn ∪ desc` менше `MIN_DISCORDANT = 6` незбіжних пар;
+  - або застарілих запитів понад 10 %;
+  - або `precheck` основного твору показав менше 6 переповнених сцен «у плані»; тоді `mark` не запускається. Ця зупинка стосується лише основного твору, бо в тесті A перефразувань немає: він дає лише `target_recall` і змінні цілі.
 - **NO-GO** — інакше.
 
-За рішенням власника 27.11 PR 3 робиться лише за наявності виграшу. INCONCLUSIVE і NO-GO звітуються як «виграш не доведено», а остаточне рішення лишається за власником.
+**Наслідок:** PR 3 починається автоматично лише за GO. За INCONCLUSIVE чи NO-GO PR 3 пропускається, а результат повідомляється власнику (Р-О2).
 
-- [ ] **Step 1: Write the failing tests** (офлайн, без мережі; фальшивий клієнт моделі)
+- [ ] **Step 1: Write the failing tests** (у гілці вимірювання; офлайн, без мережі; фальшивий клієнт моделі)
 
 ```python
 def test_product_entities_equals_product_when_the_section_fits(): ...  # І1 у бенчмарку
@@ -650,19 +683,14 @@ def test_mark_stops_at_the_cap_and_records_spend(tmp_path):  # фальшиви�
     ...
 def test_reports_hold_no_texts(tmp_path):
     assert all(text not in report_json for text in record_texts)
-def test_cloud_spend_is_byte_identical_to_the_research_branch():
-    data = Path('scripts/memory_bench/cloud_spend.py').read_bytes().replace(b'\r\n', b'\n')  # autocrlf не впливає
-    assert hashlib.sha256(data).hexdigest() == CLOUD_SPEND_SHA256  # sha256 блоба з 31a26f50 (LF); файл не імпортує нічого з гілки #309
-def test_store_build_packages_only_src():
-    assert "SOURCE = ROOT / 'src'" in Path('scripts/build_store.py').read_text(encoding='utf-8')
 ```
 
 - [ ] **Step 2: Run tests to verify they fail**
 
-Run: `.venv/Scripts/python -m pytest tests/retrieval_bench/test_entities_bench.py -q`
+Run (з `C:/tmp/meb`): `.venv/Scripts/python -m pytest tests/retrieval_bench/test_entities_bench.py -q`
 Expected: FAIL (`ModuleNotFoundError: memory_bench.entities`).
 
-- [ ] **Step 3: Implement `entities.py`, the CLI and the byte-identical `cloud_spend.py`**
+- [ ] **Step 3: Implement `entities.py`, the CLI and bring in the #309 tooling.** Закомітити в `claude/memory-entities-measure` (`research(memory): обв'язка вимірювання product_entities`). Гілку не відправляти.
 
 - [ ] **Step 4: Run tests to verify they pass**
 
@@ -672,58 +700,69 @@ Expected: PASS.
 - [ ] **Step 5: Free precheck on the copy** (без мережі)
 
 Run: `.venv/Scripts/python scripts/memory_entities_bench.py precheck --data C:\tmp\rag-bench\data --story 039b7438` і те саме з `--story 858693d4`.
-Expected: JSON з кодами й числами. Якщо переповнених сцен «у плані» для `syn ∪ desc` менше 6, `mark` не запускається, у звіт іде INCONCLUSIVE, і крок 6 пропускається.
+Expected: JSON з кодами й числами. Якщо в основному творі переповнених сцен «у плані» для `syn ∪ desc` менше 6, вердикт — INCONCLUSIVE, і кроки 6–7 пропускаються.
 
-- [ ] **Step 6: Mark both approved works** (хмара; витрати — лише через журнал)
+- [ ] **Step 6: Mark both approved works** (хмара; витрати лише через журнал)
 
 Run: `.venv/Scripts/python scripts/memory_entities_bench.py mark --data C:\tmp\rag-bench\data --story 039b7438 --anthropic-max-usd 0.50`, потім `--story 858693d4`.
 Expected: `overlay-039b7438.json` і `overlay-858693d4.json` у `C:\tmp\rag-bench\me`. Журнал `spend.json` показує Anthropic нижче $5 сукупно, Voyage без змін.
 
-- [ ] **Step 7: Measure and record**
+- [ ] **Step 7: Measure**
 
 Run: `.venv/Scripts/python scripts/memory_entities_bench.py measure --data C:\tmp\rag-bench\data --story 039b7438` і `--story 858693d4`.
-Expected: звіти з вердиктом. Перенести в розділ дослідження лише агрегати:
-- таблицю `same`/`syn`/`desc` (влучання, `a:b`, p);
+Expected: звіти з вердиктом за Р-О2.
+
+- [ ] **Step 8: Docs-only PR to `main` with aggregates**
+
+Гілка `claude/memory-entities-measure-report` від `main`. У розділ дослідження переносяться лише агрегати:
+- таблиця `same`/`syn`/`desc` (влучання, `a:b`, p);
 - змінні цілі обох творів;
 - `target_recall`;
 - `precheck`;
 - витрати;
-- вердикт за О2 і час `book_claims`.
+- вердикт за Р-О2 і час `book_claims`.
 
-Маніфест — лише ID і хеші. Перевірити, що в диффі немає текстів записів чи запитів: `git diff --cached | grep -c "«"` має дорівнювати кількості лапок, які стоять в українському тексті самого розділу. Переглянути вручну.
-
-- [ ] **Step 8: Commit**
+Маніфест містить лише ID і хеші. Ні коду, ні скриптів у цьому PR немає: `git diff --stat main` показує лише `docs/research/...`. Вручну переглянути дифф і переконатися, що в ньому немає текстів записів чи запитів.
 
 ```bash
-git add scripts/memory_bench/cloud_spend.py scripts/memory_bench/entities.py scripts/memory_entities_bench.py tests/retrieval_bench/test_entities_bench.py docs/research/2026-11-08-memory-scaling-retrieval.md docs/research/data/2026-11-28-memory-entities-overlay-manifest.json
-git commit -m "research(memory): вимірювання product_entities і вердикт для PR 3 (MEMORY-ENTITIES)"
+git add docs/research/2026-11-08-memory-scaling-retrieval.md docs/research/data/2026-11-28-memory-entities-overlay-manifest.json
+git commit -m "docs(research): вимірювання product_entities і вердикт для PR 3 (MEMORY-ENTITIES)"
 ```
+
+PR на `main`; в описі — вердикт і наслідок для PR 3 за Р-О2.
 
 ---
 
-## Завершення гілки
+## Завершення гілки PR 2b
 
 - [ ] **Повна перевірка з короткого шляху.** Створити `C:/tmp/me2b` як detached worktree на голову гілки й додати junction `.venv` і `frontend/node_modules`. Запустити `python scripts/verify.py` і `python scripts/check_docs.py`. Очікування: 0 failed і 0 errors. Коміт і числа passed/failed/errors/skipped навести в описі PR, `docs/STATUS.md` не комітити. Перед `git worktree remove` прибрати junction через `cmd /c rmdir`.
-- [ ] **Документація користувача.** У описі PR перелічити оновлені `docs/site/{uk,en}/mcp.md` і `memory.md` (Р25) та рядок запуску (Р24). Діалог і меню чекають PR 3, і про це сказати явно.
-- [ ] **PR на `main`.** У ньому вердикт вимірювання й питання власнику про PR 3. Це не останній PR серії, тож `Closes #N` не ставити. Злиття — за правилом повноважень серії (memory: «Memory-entities merge authority»: PR серії зливати самому, останній лишити власнику). Якщо вердикт не GO і власник вирішить не робити PR 3, цей PR стає останнім: тоді лишити його власнику й додати `Closes #N`.
+- [ ] **Документація користувача.** В описі PR перелічити:
+  - оновлені `docs/site/{uk,en}/mcp.md` і `memory.md` (Р25);
+  - рядок запуску (Р24);
+  - поправку дизайн-специфікації (Р-О4).
+
+  Діалог і меню чекають PR 3, і про це сказати явно.
+- [ ] **Чистота PR 2b.** У диффі немає `scripts/memory_bench/cloud_spend.py`, клієнта Haiku чи інших скриптів вимірювання (Р-О1).
+- [ ] **PR на `main`.** Це не останній PR серії, тож `Closes #N` не ставити. Злиття — за правилом повноважень серії: PR серії зливати самому, останній лишити власнику. Якщо Р-О2 дасть INCONCLUSIVE чи NO-GO і PR 3 пропуститься, останнім PR серії стане docs-PR звіту: його лишити власнику з `Closes #N`.
 
 ## Self-review (виконано під час написання)
 
 - **Покриття специфікації:**
   - §4 — цілі (Т1), групи й перегляд (Т2), відбиток (Т2), запуск, контрольна точка, повтор/поділ/пропуск, ліміт і підсумок (Т3), чат (Т4);
   - §5 — MCP `start_run` (Т4), діалог і меню — PR 3;
-  - §6 — вимірювання (Т5);
+  - §6 — вимірювання (Т5, поза PR 2b);
   - І4 і І5 — Т3, І3 — Т3, І6 — не зачеплено;
   - Р9/Р10 — Р19 (Т1, Т3), P2 — Р18, Р11 — Р25.
 - **Узгодженість імен:** `entity_targets`, `entity_catalogue`, `prepare_entity_marks`, `plan_records`, `build_entities_context`, `resolve_marker`, `entities_plan`, `entities_run.execute`, `entities_task`/`entities_result` однакові в Interfaces і кроках.
-- **Відкриті рішення** винесено в розділ нижче, вони не вважаються погодженими.
 
-## Відкриті рішення власника
+## Рішення щодо О1–О5 (контролер, 28.11.2026; власник недоступний)
 
-| # | Питання | Варіант за замовчуванням у плані | Альтернатива |
-|---|---|---|---|
-| О1 | Де живе код вимірювання. Набір перефразувань, журнал витрат і клієнт Haiku є лише в PR #309 (`claude/rag-vector-bench`, відкритий, не злитий). | Самодостатній скрипт у `scripts/` гілки 2b: байт-у-байт копія `cloud_spend.py`, власний мінімальний виклик Messages API; дані набору читаються з `C:\tmp\rag-bench`. У Store не потрапляє (`build_store.py` пакує лише `src`). | Виконати Task 5 на гілці #309 (після злиття в неї `main` з 2b) і нести в 2b лише звіт. Або спершу злити #309 у `main`. |
-| О2 | Числовий поріг go/no-go. Специфікація §6 дає лише якісний критерій. | GO / INCONCLUSIVE / NO-GO за правилом Task 5 (p < 0,05 на `syn ∪ desc`, змінні цілі не нижче на обох творах, без значущого програшу на `same`; менше 6 незбіжних пар — «не доведено»). | Інший поріг: окремо `syn` і `desc`, однобічний тест або інший розмір контексту. |
-| О3 | Запис, для якого модель нічого не знайшла, стає ціллю знову, і кожен новий запуск оплачує його ще раз. Порожню позначку моделі зберегти не можна (P2). | Прийняти як відоме обмеження (SPEC «Відомі обмеження»), без зміни сховища. | Зберігати позначку «перевірено, нічого» (нове поле чи значення `MemoryEntityMark`, тобто зміна моделі накладки й SPEC). |
-| О4 | Сигнатура етапу чату. Специфікація §4 називає `get_stage_task(stage='memory_entities', group?)`. | Курсор `after`/`next_after` замість номера групи (Р21), `story_id` замість `scene_id`. | Номер групи за закріпленим планом (відбиток плану в завданні). Тоді результат кожної групи після першої завжди 409, поки чат не візьме план знову. |
-| О5 | Як скасувати чи виправити розмітку до PR 3. Кнопка «Сутності…» і «Скасувати розмітку моделі» — у PR 3. У 2b `clear` і `PUT` є лише в HTTP API, а MCP-інструменту немає. Якщо вимірювання не дасть GO і PR 3 не буде, так лишиться назавжди. | Не додавати обсягу понад специфікацію: скасування й правка лише через API; сайт про них не обіцяє; обмеження записано в SPEC. | Додати в 2b інструмент MCP (наприклад, `clear_memory_entities` з переглядом і `confirm`, а може й поштучну правку), щоб автор міг скасувати розмітку з чату. Це зміна §5 специфікації. |
+Рішення ухвалив контролер серії на час відсутності власника. Остаточне рішення про PR 3 за INCONCLUSIVE чи NO-GO лишається звітом власнику.
+
+| # | Питання | Рішення |
+|---|---|---|
+| Р-О1 | Де живе код вимірювання (набір перефразувань, журнал витрат і клієнт Haiku є лише в PR #309). | Обов'язкове обмеження: код вимірювання з хмарними викликами ніколи не потрапляє в `main` чи збірку Store. PR 2b містить лише Task 1–4. Task 5 іде на локальній гілці `claude/memory-entities-measure`, яку ніколи не зливають: її створюють від голови `main` після злиття PR 2b, а інструменти журналу й Haiku копіюють або вибирають cherry-pick з `claude/rag-vector-bench`. #309 лишається чернеткою й не змінюється. У `main` агрегати йдуть окремим docs-PR. |
+| Р-О2 | Числовий поріг go/no-go. | Прийнято критерій Task 5 (GO / INCONCLUSIVE / NO-GO), зафіксований до будь-якого прогону. PR 3 починається автоматично лише за GO. За INCONCLUSIVE чи NO-GO PR 3 пропускається, а результат повідомляється власнику. |
+| Р-О3 | Запис, для якого модель нічого не знайшла, стає ціллю знову й оплачується повторно. | Відоме обмеження в SPEC («Відомі обмеження», Task 3) і в дизайн-специфікації §9 (Task 4). Сховище не змінюється. |
+| Р-О4 | Сигнатура етапу чату (у специфікації `group?`). | Курсор `after`/`next_after` і `story_id` (Р21). Це відхилення від §4, тож Task 4 вносить поправку в дизайн-специфікацію. |
+| Р-О5 | Скасування й правка розмітки до PR 3. | Обсяг не розширюється: лише HTTP API. Обмеження записане в SPEC і дизайн-специфікації §9, а сайт не обіцяє скасування в застосунку. |
