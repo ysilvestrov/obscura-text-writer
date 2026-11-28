@@ -10058,7 +10058,7 @@
     {
       "id": "LOCATION-DETAILS-S02",
       "requirement": "LOCATION-DETAILS",
-      "scope": "Ядро (Task 3): рядок «у пам’яті» під описом місця в brief, draft, повному edit і rewrite без дубля в пам’яті; edit латками й етап memory; позначки hidden/shown повертають і переносять запис; запит сцени без деталей байт у байт як раніше; простий flashback; відбір під бюджет не витрачає місця на показані деталі; деталь понад ліміт лишається в пам’яті з рядком «…ще 1»; Ревізор бачить деталь; MCP writing-context (`locations[].details`); англійська мітка. Перевірка зазначеного сценарію; не є доказом усієї вимоги.",
+      "scope": "Ядро (Task 3): рядок «у пам’яті» під описом місця в brief, draft, повному edit і rewrite без дубля в пам’яті; edit латками й етап memory; позначки hidden/shown повертають і переносять запис; запит сцени без деталей байт у байт як раніше; простий flashback; відбір під бюджет не витрачає місця на показані деталі; деталь понад ліміт лишається в пам’яті з рядком «…ще 1»; Ревізор бачить деталь; MCP writing-context (`locations[].details`); англійська мітка; селектор `scene/location_details` застарює не-поточні версії й поточну чернетку, не чіпає голову завдання, старий знімок і сцену без локацій; відбиток MCP. Перевірка зазначеного сценарію; не є доказом усієї вимоги.",
       "tests": [
         "tests/generation/test_location_details_context.py::test_brief_shows_the_detail_under_the_place_and_not_in_memory",
         "tests/generation/test_location_details_context.py::test_draft_full_edit_and_rewrite_get_it_and_patches_and_memory_do_not",
@@ -10069,7 +10069,14 @@
         "tests/generation/test_location_details_context.py::test_over_budget_detail_stays_in_memory_and_counts_as_more",
         "tests/generation/test_location_details_context.py::test_auditor_still_sees_the_detail_in_previous_memory",
         "tests/generation/test_location_details_context.py::test_writing_context_lists_details_and_keeps_them_out_of_memory",
-        "tests/generation/test_location_details_context.py::test_english_story_uses_the_english_line"
+        "tests/generation/test_location_details_context.py::test_english_story_uses_the_english_line",
+        "tests/generation/test_location_details_staleness.py::test_selector_equals_what_the_request_showed",
+        "tests/generation/test_location_details_staleness.py::test_first_scene_and_unreadable_memory_give_empty_details",
+        "tests/generation/test_location_details_staleness.py::test_scene_without_locations_has_no_details_selector",
+        "tests/generation/test_location_details_staleness.py::test_mark_change_stales_a_non_current_brief_but_not_the_current_head",
+        "tests/generation/test_location_details_staleness.py::test_current_draft_follows_location_context",
+        "tests/generation/test_location_details_staleness.py::test_old_snapshot_without_the_selector_is_not_compared",
+        "tests/generation/test_location_details_staleness.py::test_mcp_fingerprint_changes_once_for_a_scene_with_locations_and_follows_details"
       ]
     }
   ]

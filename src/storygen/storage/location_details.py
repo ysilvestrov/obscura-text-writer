@@ -137,3 +137,27 @@ def scene_place_details(view, story, scene, scenes, past, language: str | None =
         place=frozenset(scene_neighbourhood(view_locations(view), scene.location_ids)))
     items = entity_resolver(view, story, peek=True).items(items)
     return scene_details(items, shown_ids, story.location_detail_marks, _merged(view))
+
+
+def location_details_value(view, scene_id: str) -> dict[str, str]:
+    """Selector value scene/location_details (§4, Р7): the details the request shows under the places of the scene, over the
+    peek journal of the previous memory. No previous memory or an unreadable journal give {}, like entities_value (Р1).
+    Computed once per view and handed out as a new dict (PERF-001-S05)."""
+    from ..memory.previous import previous_memory, read_previous_journal
+    from .context_view import memo
+
+    def build():
+        scene = view.peek_scene(scene_id)
+        story = view.peek_story(scene.story_id)
+        before = previous_memory(view, scene, peek=True, require=False)
+        try:
+            journal = read_previous_journal(view, before, peek=True) if before.memory_id else None
+        except (ValueError, KeyError, OSError):
+            journal = None
+        if journal is None:
+            return {}
+        try:
+            return scene_place_details(view, story, scene, view.peek_scenes(story.id), journal, story.language).selector_value()
+        except (ValueError, KeyError, OSError):
+            return {}
+    return dict(memo(view, ('location_details', scene_id), build))
