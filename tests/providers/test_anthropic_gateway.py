@@ -200,3 +200,61 @@ def test_usage_merge_keeps_latest_values():
     assert anthropic_usage({'input_tokens': 4, 'output_tokens': 1}, {'output_tokens': 6}) == {
         'prompt_tokens': 4, 'prompt_tokens_details': {'cached_tokens': 0}, 'completion_tokens': 6, 'total_tokens': 10}
     assert anthropic_usage(None, {}) == {}
+
+
+
+def budgeted(repo, story_id, provider, model, base_url):
+    from datetime import datetime, timedelta, timezone
+    from storygen.billing.models import Tariff
+    from storygen.billing.service import save_tariff, set_limit
+    set_limit(repo, 'story:' + story_id, '1', 0)
+    save_tariff(repo, Tariff(provider=provider, model=model, base_url=base_url, input_per_million='3', output_per_million='15',
+        source='https://example.test/pricing', kind='manual', expires_at=(datetime.now(timezone.utc) + timedelta(days=1)).isoformat()))
+
+
+def stage(repo, scene, role, gateway):
+    from storygen.generation.context import build_context
+    from storygen.generation.stages import execute_stage
+    return execute_stage(repo, scene.id, 'draft', build_context(repo, scene.id, 'draft', role), gateway, threading.Event(), lambda _: None)
+
+
+@pytest.mark.req('DIRECT-PROVIDERS')
+def test_refusal_through_execute_stage_records_the_model_004_mark(tmp_path):
+    from storygen.providers.policy import endpoint
+    from tests.generation.test_model_policy_stages import R, setup
+    repo, [scene] = setup(tmp_path, R(1, 0, 0))
+    budgeted(repo, scene.story_id, 'anthropic', 'claude-sonnet-5-5', 'https://api.anthropic.com')
+    repo.model_policy('set_consent', role='writer', provider='anthropic', base_url=endpoint(settings()), model='claude-sonnet-5-5')
+    recorder = Recorder(message(['Не'], stop='refusal', stop_details={'type': 'refusal', 'category': 'cyber'}))
+    with httpx2.Client(transport=httpx2.MockTransport(recorder)) as http:
+        attempt = stage(repo, scene, RoleSettings(provider=settings(), max_output_tokens=900), build_generation_gateway(settings(), http_client=http))
+    assert attempt.state == 'failed' and len(recorder.posts) == 1, attempt.error
+    [entry] = repo.model_policy('get_refusal', role='writer', provider='anthropic', base_url=endpoint(settings()), model='claude-sonnet-5-5')['refusals']
+    assert entry['category'] == 'refusal_unknown' and entry['rating'] == [1, 0, 0]
+
+
+@pytest.mark.req('DIRECT-PROVIDERS')
+def test_claude_stage_reserves_and_settles_with_a_real_ledger(tmp_path):
+    from tests.generation.test_model_policy_stages import setup
+    repo, [scene] = setup(tmp_path)
+    budgeted(repo, scene.story_id, 'anthropic', 'claude-sonnet-5-5', 'https://api.anthropic.com')
+    recorder = Recorder(message(['Олена увійшла.'], usage_delta={'input_tokens': 10, 'cache_creation_input_tokens': 0, 'cache_read_input_tokens': 0, 'output_tokens': 7}))
+    with httpx2.Client(transport=httpx2.MockTransport(recorder)) as http:
+        attempt = stage(repo, scene, RoleSettings(provider=settings(), max_output_tokens=900), build_generation_gateway(settings(), http_client=http))
+    assert attempt.state == 'completed', attempt.error
+    [call] = repo.billing('calls', scope='story:' + scene.story_id)
+    assert call['reserved_nanos'] > 0 and call['state'] != 'unresolved' and call['cost_source'] == 'priced_usage_estimate'
+    # 10 input tokens at $3/M + 7 output tokens at $15/M.
+    assert call['counted_nanos'] == 10 * 3000 + 7 * 15000
+
+
+@pytest.mark.req('DIRECT-PROVIDERS')
+def test_config_error_before_reserve_closes_nothing(tmp_path, monkeypatch):
+    from tests.generation.test_model_policy_stages import setup
+    repo, [scene] = setup(tmp_path)
+    budgeted(repo, scene.story_id, 'anthropic', 'claude-sonnet-5-5', 'https://api.anthropic.com')
+    monkeypatch.delenv('ANTHROPIC_API_KEY')
+    recorder = Recorder(message(['x']))
+    with httpx2.Client(transport=httpx2.MockTransport(recorder)) as http:
+        attempt = stage(repo, scene, RoleSettings(provider=settings(), max_output_tokens=900), build_generation_gateway(settings(), http_client=http))
+    assert attempt.state == 'failed' and recorder.posts == [] and repo.billing('calls', scope='story:' + scene.story_id) == []

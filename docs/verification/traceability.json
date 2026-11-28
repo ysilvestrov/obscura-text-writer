@@ -8707,22 +8707,26 @@
     {
       "id": "DIRECT-PROVIDERS-S04",
       "requirement": "DIRECT-PROVIDERS",
-      "scope": "Без бюджету, тарифу чи з завеликим виводом POST не відбувається; usage з кешем закриває резерв; скасування — complete=False.",
+      "scope": "Без бюджету, тарифу чи з завеликим виводом POST не відбувається; usage з кешем закриває резерв; скасування — complete=False. Продуктовий шлях execute_stage зі справжнім CallAccounting і ручним тарифом для обох провайдерів.",
       "tests": [
         "tests/providers/test_direct_providers.py::test_paid_provider_needs_budget_and_a_manual_tariff",
         "tests/providers/test_anthropic_gateway.py::test_stream_terminal_usage_and_settled_budget",
         "tests/providers/test_anthropic_gateway.py::test_known_output_cap_blocks_before_post_and_budget",
         "tests/providers/test_anthropic_gateway.py::test_no_budget_means_no_post_on_both_paths",
         "tests/providers/test_anthropic_gateway.py::test_cancel_mid_stream_closes_budget_as_incomplete",
-        "tests/providers/test_anthropic_gateway.py::test_usage_merge_keeps_latest_values"
+        "tests/providers/test_anthropic_gateway.py::test_usage_merge_keeps_latest_values",
+        "tests/providers/test_anthropic_gateway.py::test_claude_stage_reserves_and_settles_with_a_real_ledger",
+        "tests/providers/test_anthropic_gateway.py::test_config_error_before_reserve_closes_nothing",
+        "tests/providers/test_direct_providers.py::test_openai_stage_reserves_for_the_completion_cap_and_settles"
       ]
     },
     {
       "id": "DIRECT-PROVIDERS-S05",
       "requirement": "DIRECT-PROVIDERS",
-      "scope": "stop_reason refusal дає refusal_unknown з provider_category без другого виклику й без fallbacks.",
+      "scope": "stop_reason refusal дає refusal_unknown з provider_category без другого виклику й без fallbacks. execute_stage записує позначку MODEL-004.",
       "tests": [
-        "tests/providers/test_anthropic_gateway.py::test_refusal_is_a_marked_refusal_without_another_call"
+        "tests/providers/test_anthropic_gateway.py::test_refusal_is_a_marked_refusal_without_another_call",
+        "tests/providers/test_anthropic_gateway.py::test_refusal_through_execute_stage_records_the_model_004_mark"
       ]
     },
     {

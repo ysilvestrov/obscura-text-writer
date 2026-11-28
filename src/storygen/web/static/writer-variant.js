@@ -15,7 +15,8 @@ export function variantPayload(form){
   const base=form.writerVariantBase?.provider?.provider===provider?form.writerVariantBase.provider:{key_env:null,include_usage:false};
   const result={provider:{...base,provider,model:f.variant_model.value.trim(),base_url:f.variant_base_url.value,timeout,response_mode:f.response_mode.value}};
   // OPENROUTER-REASONING: the variant's own model has no Reasoning control here, so it uses the model default.
-  delete result.provider.openrouter_reasoning_effort;
+  // DIRECT-PROVIDERS: the same for the Anthropic / OpenAI effort.
+  for(const name of ['openrouter_reasoning_effort','anthropic_effort','openai_reasoning_effort'])delete result.provider[name];
   for(const name of NUMBERS)result[name]=Number(f[`variant_${name}`].value);
   result.timeout=timeout;
   return result;
@@ -33,7 +34,7 @@ export function mountWriterVariant(form,config){
   const start=stored||{provider:{...config.provider,model:''},context_tokens:config.context_tokens,max_output_tokens:config.max_output_tokens,max_input_chars:config.max_input_chars,temperature:config.temperature,timeout:null};
   const toggle=el('input',{type:'checkbox',name:'variant_enabled'}),strong=el('b',{},text('writer.variant.toggle'));
   const hint=el('p',{className:'settings-hint'},text('writer.variant.hint'));
-  const provider=el('select',{name:'variant_provider'},el('option',{value:'local'},text('m_63156f17fb93')),el('option',{value:'openrouter'},'OpenRouter'),el('option',{value:'venice'},'Venice · uncensored=true'));
+  const provider=el('select',{name:'variant_provider'},el('option',{value:'local'},text('m_63156f17fb93')),el('option',{value:'openrouter'},'OpenRouter'),el('option',{value:'venice'},'Venice · uncensored=true'),el('option',{value:'anthropic'},'Anthropic'),el('option',{value:'openai'},'OpenAI'));
   const baseUrl=el('input',{name:'variant_base_url',required:true}),model=el('input',{name:'variant_model',required:true,maxLength:300});
   const discover=el('button',{type:'button',className:'secondary'},text('m_bb570a85efbc'));
   const pickerHost=el('div'),policyHost=el('div');

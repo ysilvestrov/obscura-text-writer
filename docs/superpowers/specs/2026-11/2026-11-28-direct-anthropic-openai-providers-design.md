@@ -228,6 +228,13 @@ extract before ['maxItems', 'maxLength', 'maximum', 'minLength', 'minimum'] afte
 - OpenAI (`gpt-5-mini`): `max_tokens` → 400 «Use 'max_completion_tokens' instead»; `temperature=0.7` → 400 «Only the default (1) value is supported»; `reasoning_effort='low'` працює; без `stream_options.include_usage` потік usage не віддає. Сирі строгі схеми `prepare`/`audit`/`edit` OpenAI приймає; необмежену схему пам'яті v4 відхиляє, як і через OpenRouter (продукт надсилає обмежену).
 - Каталог OpenAI має ще поле `shutdown_date`: `ModelOption.retirement` для `openai` береться з нього (MODEL-RETIREMENT), без заміни.
 
+**2026-11-28, під час реалізації.** Рішень і оцінки поправка не змінює; уточнює інтерфейси за кодом.
+- `openai_reasoning_effort` приймає й `max`: так визначено `ReasoningEffort` у SDK `openai` 2.54 (П8); таблиця «Межі зміни» вище його пропускала.
+- `anthropic_complete(settings, body, accounting, cancel=None, *, stage, http_client)` повертає чотири значення: `(text, finish_reason, usage, error_event_or_None)`. Переданий ззовні `http_client` шлюз не закриває.
+- Каталог описує окремий Scenario DIRECT-PROVIDERS-S07; форма тарифу для Anthropic і OpenAI замість неактивної кнопки «Оновити з каталогу» показує пояснення про ручний тариф.
+- MCP `update_settings` приймає обидва поля Effort і скидає їх зі зміною провайдера; окрема модель письменника пропонує Anthropic і OpenAI без поля Effort.
+- Жива проба продуктовим шляхом (`execute_stage`, справжній `CallAccounting`, тимчасова тека даних): `claude-haiku-5-5` і `gpt-5-mini` завершили чернетку, облік закрито за usage. Haiku витратив 732 thinking-токени без запиту на міркування, тож підказка про резерв відповіді потрібна й без Effort.
+
 ## Рев'ю спеки
 
 | # | Перевірка | Рішення | Причина / що змінилося |

@@ -39,3 +39,7 @@ assert.equal(t('writer.variant.main_hint'),'The main model writes every scene, i
 const routed={provider:'openrouter',model:'qwen/qwen3.8-flash',base_url:'https://openrouter.ai/api/v1',key_env:null,timeout:180,response_mode:'prompt_json',openrouter_reasoning_effort:'none'};
 const variantRouted=variantPayload(form(true,{variant_provider:'openrouter',variant_base_url:'https://openrouter.ai/api/v1',variant_model:'z-ai/glm-5.3-flash'},variantBase({provider:routed}))).provider;
 assert.equal(variantRouted.model,'z-ai/glm-5.3-flash');assert.equal('openrouter_reasoning_effort' in variantRouted,false);
+// DIRECT-PROVIDERS: the same for the Anthropic effort: the variant runs its own model with the default effort.
+const claude={provider:'anthropic',model:'claude-opus-5-5',base_url:'https://api.anthropic.com',key_env:null,timeout:180,response_mode:'prompt_json',anthropic_effort:'max'};
+const variantClaude=variantPayload(form(true,{variant_provider:'anthropic',variant_base_url:'https://api.anthropic.com',variant_model:'claude-haiku-5-5'},variantBase({provider:claude}))).provider;
+assert.equal(variantClaude.model,'claude-haiku-5-5');assert.equal('anthropic_effort' in variantClaude,false);
