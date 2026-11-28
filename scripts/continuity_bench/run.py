@@ -953,7 +953,7 @@ def report(label: str) -> str:
                 lines.append(f'{"K0 gain " + scope:<30} {_fmt(gain):>7} (K0 {_fmt(theirs)}, cost/10k {_fmt(avg.get("usd_per_10k"))} '
                              f'vs K0 {_fmt(k0_means.get("usd_per_10k"))})  {">= 0.15":<10} '
                              f'{_mark(verdict.get(f"k0_advantage_{scope}"))}')
-    lines += ['', 'Diagnostics (brief 5.3): 0 found, 1 memory, 2 selection/budget, 3 checker missed, '
+    lines += ['', 'Diagnostics (brief 5.3): 0 found, 1 memory, 1q fact only inside a record quote (memory), 2 selection/budget, 3 checker missed, '
               '4 wrong quote/place, - K0 no finding']
     patched_runs = [r for r in results['runs'] if r['arm'] == 'patched']
     keys = [r['key'].rsplit('/', 1)[0] for r in patched_runs]

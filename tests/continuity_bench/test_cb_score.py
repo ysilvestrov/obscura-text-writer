@@ -269,6 +269,20 @@ def test_diagnose_steps(scenes):
     assert s.diagnose(P2, with_fact, {}, [good], scenes) == s.FOUND
 
 
+def test_diagnose_fact_only_inside_a_record_quote_is_memory_not_checker(scenes):
+    """Pilot 29.11.2026: a record about something else whose quote holds the fact is not the fact in memory (BURIED),
+    even when the record reached the checker; a short name in the claim text is enough for 'text'."""
+    s = score()
+    item = next(x for x in scenes if x.id == 'b1-002')
+    buried = event(item, 'Mary waited by the door of her blue house on the hill.').model_copy(
+        update={'text': 'Mary waited for Tom in the evening.'})
+    built = built_series(scenes, {'b1-002': [buried]})
+    assert s.diagnose(P2, built, {'b2-002': {'claim_ids': [buried.claim_id]}}, [], scenes) == s.BURIED == '1q'
+    named = buried.model_copy(update={'text': 'Mary lives in her blue house.'})  # 'her blue house' (14 chars) states it
+    built = built_series(scenes, {'b1-002': [named]})
+    assert s.diagnose(P2, built, {'b2-002': {'claim_ids': [named.claim_id]}}, [], scenes) == 3
+
+
 def test_diagnose_same_scene_fact_skips_memory(scenes):
     s = score()
     within = Patch('p4', 'b1', 'x', 'smiling at Mary. SECRET-PROSE-LINE', 'traits', 'within', 'b1',
