@@ -207,3 +207,15 @@ def test_estimate_uses_the_tier_of_the_estimated_prompt(tmp_path):
     assert prompt > 100_000
     assert t._estimate(body) == PRICES['claude-haiku-5-5'].cost(prompt, 16000)
     assert t._estimate(body) == (Decimal(prompt) * Decimal('0.50') + 16000 * Decimal('2.50')) / Decimal(10**6)
+
+
+def test_role_settings_may_differ_from_the_transport_only_in_response_mode(tmp_path):
+    from storygen.providers.models import RoleSettings
+    fake = FakeClient(text='{}', prompt=1, completion=1)
+    t = Transport('claude-sonnet-5-5', Ledger(tmp_path / 's.json'), tmp_path / 'cache', client=fake)
+    prompt_json = RoleSettings(provider=t.settings.provider.model_copy(update={'response_mode': 'prompt_json'}))
+    t.call('memory', 'S', 'U', None, 'm', settings=prompt_json)
+    assert 'response_format' not in fake.bodies[0]
+    other_model = RoleSettings(provider=t.settings.provider.model_copy(update={'model': 'claude-haiku-5-5'}))
+    with pytest.raises(ValueError):
+        t.call('memory', 'S', 'U', None, 'm2', settings=other_model)

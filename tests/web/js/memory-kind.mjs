@@ -20,9 +20,16 @@ globalThis.document={body:new Element('body'),activeElement:null,querySelector:i
 const state={scene:{id:'s',story_id:'st',position:1,heads:{memory:'m'},revision:0},view:{scenes:[{id:'s',position:1,title:'Друга'}]},mode:'memory',bufferOrigin:'current',bufferEpoch:1,dirty:false,saving:false};
 const rows=()=>[
   {claim_id:'SLOT',text:'Синій халат',quote:'q',category:'character_states',category_label:'Стан персонажа',forward:true,source_scene:2,source_title:'Друга',kind:null,slot:true},
-  {claim_id:'FACT',text:'Маяк на карті',quote:'q',category:'facts',category_label:'Факт',forward:true,source_scene:2,source_title:'Друга',kind:'atmosphere',slot:false}];
-let revision=3,loads=0,sent=null,fail=false,gate=null;const notices=[];
+  {claim_id:'FACT',text:'Маяк на карті',quote:'q',category:'facts',category_label:'Факт',forward:true,source_scene:2,source_title:'Друга',kind:'atmosphere',slot:false},
+  {claim_id:'DET',text:'Напис на дверях',quote:'q',category:'facts',category_label:'Факт',forward:true,source_scene:2,source_title:'Друга',kind:null,slot:false,
+    place_detail:'auto',place_detail_rule:true,place_detail_markable:true,place_detail_hidden_at:[]}];
+let revision=3,loads=0,sent=null,fail=false,gate=null,detailGate=null;const notices=[],detailPuts=[];
 const api=async(url,options)=>{
+  if(url.includes('/location-details/')){
+    detailPuts.push({url,expected_revision:options.body.expected_revision});
+    if(detailGate)await detailGate;
+    return {story_revision:++revision,claim_id:'DET',mark:{mode:options.body.mode,hidden_at:[]}};
+  }
   if(url.endsWith('/memory-kind')){
     sent={url,...JSON.parse(JSON.stringify(options.body))};
     if(gate)await gate;
@@ -67,4 +74,28 @@ assert.equal(document.activeElement,search,'A save in flight does not steal focu
 fail=true;const before=loads;({button,menu}=control());button.onclick();await menu.children[2].onclick({stopPropagation(){}});await tick();
 assert.equal(notices.at(-1)[1],'error');assert.equal(loads,before+1,'A failed change reloads the table');
 assert.equal(JSON.stringify(panel).includes('"FACT"'),false,'Claim IDs are not visible DOM text');
+// LOCATION-DETAILS-S04: a detail PUT and a type PUT never run together (both would carry the same story revision → 409).
+fail=false;
+const detailButton=()=>body.children[2].children[1].children.find(c=>c.tag==='button');
+const detailKind=()=>kindCell(2).children[0].children[0];
+let releaseDetail;detailGate=new Promise(resolve=>{releaseDetail=resolve;});
+assert.equal(detailButton().disabled,false);assert.equal(detailKind().disabled,false);
+const pendingDetail=detailButton().onclick();await tick();
+assert.equal(detailKind().disabled,true,'The type control waits for the detail save');
+assert.equal(detailButton().disabled,true,'The detail button waits for its own save');
+const sentBefore=sent;
+const menuOf=()=>kindCell(2).children[0].children[1];
+await menuOf().children[1].onclick({stopPropagation(){}});
+assert.equal(sent,sentBefore,'A type pick during a detail save sends nothing');
+releaseDetail();await pendingDetail;await tick();detailGate=null;
+assert.equal(detailPuts.length,1);assert.equal(detailKind().disabled,false);assert.equal(detailButton().disabled,false);
+// and the other way round: a type save holds the detail button
+let releaseKind;gate=new Promise(resolve=>{releaseKind=resolve;});
+detailKind().onclick();const kindSaving=menuOf().children[1].onclick({stopPropagation(){}});await tick();
+assert.equal(detailButton().disabled,true,'The detail button waits for the type save');
+await detailButton().onclick();assert.equal(detailPuts.length,1,'A detail click during a type save sends nothing');
+releaseKind();await kindSaving;await tick();gate=null;
+assert.equal(detailButton().disabled,false);
+await detailButton().onclick();await tick();
+assert.equal(detailPuts.length,2);assert.equal(detailPuts[1].expected_revision,revision-1,'The detail save after a type save reads the moved revision');
 console.log('memory kind column passed');

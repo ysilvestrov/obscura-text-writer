@@ -262,7 +262,8 @@ def test_memory_role_is_product_default_with_stand_provider(fake_transport):
     from storygen.application.manuscript_import import default_memory_role
     role = memory_role(fake_transport.settings.provider)
     default = default_memory_role()
-    assert role.provider == fake_transport.settings.provider
+    assert role.provider.response_mode == 'prompt_json'  # issue #365: the strict v4 schema is refused by Anthropic
+    assert role.provider == fake_transport.settings.provider.model_copy(update={'response_mode': 'prompt_json'})
     assert role.model_dump(exclude={'provider'}) == default.model_dump(exclude={'provider'})
 
 
@@ -452,6 +453,7 @@ def test_memory_request_parity_with_build_context(tmp_path, monkeypatch, narrowe
     built = build(stand_scenes, BOOKS[:1], 'K1', transport, cast=None, bible=None, patches=[])
     assert client.bodies[0] == bundle1.api_request
     assert client.bodies[1] == bundle2.api_request
+    assert all('response_format' not in body for body in client.bodies)  # «JSON за промптом», as the product sends it
     assert built.stats['narrowed'] == int(narrowed)
 
 

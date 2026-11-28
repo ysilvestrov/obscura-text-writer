@@ -9,7 +9,7 @@ def save_forwarding(repo,scene_id,body):
         db.execute('BEGIN IMMEDIATE')
         scene=repo._active_scene(db,scene_id)
         view=ContextView(repo,db,scene.story_id)
-        current=memory_view_from_view(view,scene_id)
+        current=memory_view_from_view(view,scene_id,place_details=False)
         if scene.revision!=body.expected_revision or current['fingerprint']!=body.fingerprint:
             raise RevisionConflict('Пам’ять або вибір попередніх сцен змінилися. Оновіть таблицю; ваш вибір не збережено.')
         if not current['can_save']:raise ValueError(current['reason'])

@@ -46,6 +46,18 @@ class MemoryEntityMark(DomainModel):
         return self
 
 
+class LocationDetailMark(DomainModel):
+    """LOCATION-DETAILS: the author's mark of one memory record as a place detail (by claim_id)."""
+    mode: Literal['auto','shown','hidden'] = 'auto'
+    hidden_at: list[str] = Field(default_factory=list, max_length=500)
+
+    @model_validator(mode='after')
+    def _check_ids(self):
+        if len(self.hidden_at)!=len(set(self.hidden_at)) or any(not i.strip() or len(i)>64 for i in self.hidden_at):
+            raise ValueError('Некоректна позначка деталі місця')
+        return self
+
+
 class StoryCreate(DomainModel):
     title: str = Field(min_length=1,max_length=300)
     target_words: int = Field(default=7000,ge=5000)
@@ -94,6 +106,8 @@ class Story(StoryCreate):
     memory_kind_overrides: dict[str,Literal['core','atmosphere']] = Field(default_factory=dict,max_length=10000)
     # MEMORY-ENTITIES: overlay of participants and locations by claim_id; empty is not serialised (old payloads unchanged).
     memory_entities: dict[str,MemoryEntityMark] = Field(default_factory=dict,max_length=20000,exclude_if=lambda value: not value)
+    # LOCATION-DETAILS: marks of memory records as place details by claim_id; empty is not serialised (old payloads unchanged).
+    location_detail_marks: dict[str,LocationDetailMark] = Field(default_factory=dict,max_length=10000,exclude_if=lambda value: not value)
     # BOOK-STRUCTURE: parts and arcs, and the arc of each scene; None is one implicit part and arc.
     book_structure: BookStructure | None = None
     # A string is one arc; a list of two or more arcs of one part is a meeting scene (read via book.structure.scene_arc_list).

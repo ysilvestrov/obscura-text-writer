@@ -331,6 +331,8 @@ def locations_view(repo, story_id: str) -> dict:
             if id in scenes:scenes[id].append({'id':scene.id,'position':scene.position,'title':scene.title,
                                                'source':scene.location_source})
     from ..locations import glue_key
+    from .location_memory import location_memory
+    memory=location_memory(view,story,cards)
     with repo.db.connection() as db:
         pairs=suggestions(db,story_id);candidates=glue_candidates(db,story_id)
     return {'story_revision':story.revision,
@@ -338,7 +340,8 @@ def locations_view(repo, story_id: str) -> dict:
             'glue_candidates':candidates,
             'locations':[{'id':c.id,'path':c.path,'parent_id':c.parent_id,'merged_into':c.merged_into,
                           'target_path':cards[canonical(merged,c.id)].path if c.merged_into else None,
-                          'description':c.description,'scenes':scenes[c.id]} for c in cards.values()],
+                          'description':c.description,'scenes':scenes[c.id],
+                          'memory':memory[c.id][0],'memory_more':memory[c.id][1]} for c in cards.values()],
             'suggestions':[{'a':a,'b':b,'a_path':cards[a].path,'b_path':cards[b].path} for a,b in pairs]}
 
 

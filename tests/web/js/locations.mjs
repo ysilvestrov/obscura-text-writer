@@ -78,3 +78,31 @@ console.log('page ok');
   assert.deepEqual([...m.liveDrafts(drafts,null)],[...drafts]);
   console.log('drafts ok');
 }
+
+// LOCATION-DETAILS-S04: the «What memory knows» block of a card (pure rows).
+const mem=(id,extra={})=>({claim_id:id,text:'Т '+id,category:'character_states',source_scene:2,source_scene_id:'s2',detail:false,rule:true,mark:null,hidden_here:false,in_description:false,...extra});
+const kitchen=card('kitchen','Дім / кухня',{description:'Тісна.\nОдин монітор',memory:[
+  mem('d',{detail:true}), mem('m',{hidden_here:true,in_description:true,mark:{mode:'auto',hidden_at:['kitchen']}}),
+  mem('h',{mark:{mode:'hidden',hidden_at:[]}}), mem('f',{category:'facts',rule:false})],memory_more:3});
+const blocks=m.memoryRows('st',kitchen,false);
+assert.deepEqual([blocks.details,blocks.hidden,blocks.others].map(rs=>rs.map(r=>[r.claimId,r.state])),[[['d','detail']],[['m','moved'],['h','hidden']],[['f','other']]]);
+assert.deepEqual(blocks.details[0].actions.map(a=>[a.kind,a.method,a.path,a.body]),[
+  ['hide','PUT','/locations/kitchen/details/d',{hidden:true}],['move','POST','/locations/kitchen/details/d/to-description',{}]]);
+assert.deepEqual(blocks.hidden[0].actions.map(a=>a.kind),['restore'],'moved: no second move');
+assert.deepEqual(blocks.hidden[1].actions[0],{kind:'restore',method:'PUT',path:'/location-details/h',body:{mode:'auto'},disabled:false});
+assert.deepEqual(blocks.others[0].actions[0].body,{mode:'shown'});
+assert.equal(blocks.details[0].href,'/stories/st?scene=s2&material=memory');assert.equal(blocks.more,3);
+assert.equal(m.memoryRows('st',kitchen,true).details[0].actions[1].disabled,true,'Р23: unsaved description');
+// a record the auto rule does not take (a fact, a character's state) comes back as shown
+assert.deepEqual(m.memoryRows('st',card('k','К',{memory:[mem('x',{rule:false,mark:{mode:'hidden',hidden_at:[]}})]}),false).hidden[0].actions[0].body,{mode:'shown'});
+// F2: removed in the table as «auto» (no rule), then hidden here: clearing hidden_at alone would leave no guidance, so
+// the restore carries a second step marking it shown; with a rule, a shown mark, or a table removal it does not.
+const restoreOf=extra=>m.memoryRows('st',card('k','К',{memory:[mem('x',extra)]}),false).hidden[0].actions[0];
+const two=restoreOf({rule:false,hidden_here:true,mark:{mode:'auto',hidden_at:['k']}});
+assert.deepEqual([two.path,two.body,two.then],['/locations/k/details/x',{hidden:false},{kind:'restore',method:'PUT',path:'/location-details/x',body:{mode:'shown'},disabled:false}]);
+assert.deepEqual(restoreOf({rule:false,hidden_here:true,mark:null}).then?.body,{mode:'shown'},'no mark at all is auto too');
+assert.equal(restoreOf({rule:true,hidden_here:true,mark:{mode:'auto',hidden_at:['k']}}).then,undefined,'a rule keeps it a detail');
+assert.equal(restoreOf({rule:false,hidden_here:true,mark:{mode:'shown',hidden_at:['k']}}).then,undefined,'already shown');
+assert.equal(restoreOf({rule:false,hidden_here:true,mark:{mode:'hidden',hidden_at:['k']}}).then,undefined,'Р21: the table removal wins');
+assert.deepEqual(m.memoryRows('st',card('k','К'),false),{details:[],hidden:[],others:[],more:0});
+console.log('memory rows ok');

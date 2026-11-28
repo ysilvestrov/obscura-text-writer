@@ -164,8 +164,10 @@ class Transport:
     def call(self, stage: str, system: str, user: str, schema: dict | None, label: str, *,
              fragments: dict | None = None, salt: str = '', settings: RoleSettings | None = None) -> str:
         """`settings`: the role the body is built from (a product role, e.g. the memory role of inputs.py); its provider
-        must be this transport's, the call itself always goes through `self.settings.provider`."""
-        if settings is not None and settings.provider != self.settings.provider:
+        must be this transport's except for `response_mode` (the body carries the mode), the call itself always goes
+        through `self.settings.provider`."""
+        if settings is not None and settings.provider.model_copy(
+                update={'response_mode': self.settings.provider.response_mode}) != self.settings.provider:
             raise ValueError('settings.provider must be the transport provider')
         body = self._body(stage, system, user, schema, fragments, settings)
         path = self.cache_dir / f'{self._key(body, salt)}.json'

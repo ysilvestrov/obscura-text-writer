@@ -1,5 +1,8 @@
 """MEMORY-LOCATIONS API (#67): location cards of a story, merge, split, dismissed suggestions, the author's description
-and removing a model's place from a scene (R-51), glued place names."""
+removing a model's place from a scene (R-51), glued place names and LOCATION-DETAILS marks of memory records as place
+details (mode, hidden at a place, move to the description)."""
+from typing import Literal
+
 from fastapi import APIRouter, Request
 from pydantic import Field
 
@@ -90,3 +93,38 @@ def remove_from_scene(story_id: str, location_id: str, body: SceneChange, reques
 @router.put('/api/stories/{story_id}/locations/{location_id}')
 def describe(story_id: str, location_id: str, body: Description, request: Request):
     return change(request, story_id, body, lambda db: store.set_description(db, story_id, location_id, body.description))
+
+
+class DetailMode(Change):
+    mode: Literal['auto', 'shown', 'hidden']
+
+
+class DetailHidden(Change):
+    hidden: bool
+
+
+class DetailMove(Change):
+    text: str | None = Field(None, max_length=DESCRIPTION_LIMIT)
+
+
+def mark_response(story, claim_id):
+    mark = story.location_detail_marks.get(claim_id)
+    return {'story_revision': story.revision, 'claim_id': claim_id, 'mark': mark.model_dump() if mark else None}
+
+
+@router.put('/api/stories/{story_id}/location-details/{claim_id}')
+def put_detail_mode(story_id: str, claim_id: str, body: DetailMode, request: Request):
+    story = request.app.state.repo.set_location_detail_mark(story_id, claim_id, body.mode, body.expected_revision)
+    return mark_response(story, claim_id)
+
+
+@router.put('/api/stories/{story_id}/locations/{location_id}/details/{claim_id}')
+def put_detail_hidden(story_id: str, location_id: str, claim_id: str, body: DetailHidden, request: Request):
+    story = request.app.state.repo.set_location_detail_mark(story_id, claim_id, None, body.expected_revision,
+                                                            location_id=location_id, hidden=body.hidden)
+    return mark_response(story, claim_id)
+
+
+@router.post('/api/stories/{story_id}/locations/{location_id}/details/{claim_id}/to-description')
+def detail_to_description(story_id: str, location_id: str, claim_id: str, body: DetailMove, request: Request):
+    return request.app.state.repo.move_location_detail(story_id, location_id, claim_id, body.text, body.expected_revision)

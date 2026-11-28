@@ -9,6 +9,7 @@ from ..generation.context_labels import label
 class MemoryProjection:
     text: str
     metrics: dict
+    place_details: object | None = None  # LOCATION-DETAILS: SceneDetails shown under the places; None means SceneDetails.EMPTY
 
 
 def memory_catalog(journal: MemoryJournal) -> str:
@@ -128,7 +129,7 @@ def same_day_source_ids(journal: MemoryJournal, tracked) -> list[str]:
 
 def memory_items(journal: MemoryJournal, character_ids: list[str], source_scene_numbers: dict[str,int], *, hidden_claim_ids=(),
         forwarded_claim_ids=(), tracked=(), names=None, language='uk', scene_day: str | None = None,
-        source_days: dict[int,str | None] | None = None, place=()) -> tuple[list[MemoryItem],dict]:
+        source_days: dict[int,str | None] | None = None, place=(), exclude_claim_ids=frozenset()) -> tuple[list[MemoryItem],dict]:
     """place: the scene's location neighbourhood (MEMORY-LOCATIONS); a state of an absent character there stays."""
     from .core import SLOTS
     from .forwarding import effective_hidden
@@ -155,7 +156,7 @@ def memory_items(journal: MemoryJournal, character_ids: list[str], source_scene_
             entries=[e for e in active.values() if e.category==category
                 and not (e.slot and e.character_ids[0] in tracked)]
         for event in entries:
-            if event.claim_id in hidden:continue
+            if event.claim_id in hidden or event.claim_id in exclude_claim_ids:continue
             if (category=='character_states' and character_ids and event.character_ids and not set(character_ids).intersection(event.character_ids)
                     and not place.intersection(event.location_ids)):
                 omitted+=1;continue
@@ -186,10 +187,10 @@ def render_memory(items, tracked, names=None, *, timeline_note: str | None = Non
 
 def project_memory(journal: MemoryJournal, character_ids: list[str], source_scene_numbers: dict[str,int], *, hidden_claim_ids=(),
         forwarded_claim_ids=(), tracked=(), names=None, language='uk', scene_day: str | None = None,
-        source_days: dict[int,str | None] | None = None, place=()) -> MemoryProjection:
+        source_days: dict[int,str | None] | None = None, place=(), exclude_claim_ids=frozenset()) -> MemoryProjection:
     items,metrics=memory_items(journal,character_ids,source_scene_numbers,hidden_claim_ids=hidden_claim_ids,
         forwarded_claim_ids=forwarded_claim_ids,tracked=tracked,names=names,language=language,scene_day=scene_day,source_days=source_days,
-        place=place)
+        place=place,exclude_claim_ids=exclude_claim_ids)
     text=render_memory(items,tracked,names,language=language)
     return MemoryProjection(text,{'projection_version':'memory-uk-v3','journal_chars':metrics['journal_chars'],
         'event_count':metrics['event_count'],'active_claim_count':metrics['active_claim_count'],

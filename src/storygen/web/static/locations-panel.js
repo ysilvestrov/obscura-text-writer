@@ -8,13 +8,14 @@ import {api,json,notice} from './api.js';
 import {confirmDialog} from './dialogs.js';
 import {offerInvalidation} from './link-invalidation.js';
 import {returnLink} from './workspace-links.js';
-import {glueOptions,glueRows,hasDrafts,liveDrafts,locationRows,mergeTargets,suggestionRows} from './locations.js';
+import {glueOptions,glueRows,hasDrafts,liveDrafts,locationRows,memoryRows,mergeTargets,suggestionRows} from './locations.js';
 
 const page=document.querySelector('#locations-page');
 const storyId=page?.dataset.storyId||null;
 let data=null,choosing=null,gluing=null,busy=false;
 let epoch=0;  // bumped by every change: a list read before it is stale and dropped
 const drafts=new Map();  // card id -> typed description not saved yet
+const memoryOpen=new Map();  // card id -> the author's own choice for its memory block (acting in it opens it); otherwise open while it has details
 
 const node=(tag,render,className)=>{const n=document.createElement(tag);if(className)n.className=className;if(render)uiText(n,'textContent',render);return n};
 function button(render,onclick,primary=false){const b=node('button',render,primary?'':'secondary');b.type='button';b.disabled=busy;b.onclick=onclick;return b}
@@ -31,9 +32,47 @@ function description(row){
   const area=document.createElement('textarea');area.rows=3;area.maxLength=2000;area.value=drafts.get(row.id)??row.description;
   uiAttr(area,'aria-label',()=>t('locations.description')+' — '+row.path);
   const counter=node('p',()=>t('locations.counter',{p0:area.value.length}),'hint');
-  area.oninput=()=>{if(area.value===row.description)drafts.delete(row.id);else drafts.set(row.id,area.value);counter.textContent=t('locations.counter',{p0:area.value.length})};
+  area.oninput=()=>{
+    if(area.value===row.description)drafts.delete(row.id);else drafts.set(row.id,area.value);counter.textContent=t('locations.counter',{p0:area.value.length});
+    // Р23: moving a detail while a description is unsaved would lose one of the two texts.
+    for(const b of area.closest('.location-row')?.querySelectorAll('.location-memory button[data-kind="move"]')||[]){b.disabled=busy||drafts.has(row.id);uiAttr(b,'title',()=>drafts.has(row.id)?t('location_details.move_draft'):'')}
+  };
   const actions=node('div',null,'actions');actions.append(button(()=>t('locations.save'),()=>save(row,area.value),true));
   wrap.append(area,counter,actions);
+  return wrap;
+}
+
+// LOCATION-DETAILS-S04: what memory knows about the card. Record text and the source come as text, never as HTML.
+function memoryBlock(row){
+  const card=data?.locations?.find(c=>c.id===row.id);
+  const blocks=memoryRows(storyId,card,drafts.has(row.id));
+  const rows=[...blocks.details,...blocks.hidden,...blocks.others];
+  if(!rows.length)return null;
+  const wrap=node('details',null,'location-memory');const byDefault=blocks.details.length>0;
+  wrap.open=memoryOpen.has(row.id)?memoryOpen.get(row.id):byDefault;
+  // The toggle event also follows our own `open` above: only a change from the state it was drawn in is the author's.
+  let known=wrap.open;
+  wrap.addEventListener('toggle',()=>{if(wrap.open!==known){known=wrap.open;memoryOpen.set(row.id,known)}});
+  wrap.append(node('summary',()=>t('locations.memory',{p0:rows.length})));
+  const labels={detail:'location_details.detail',moved:'location_details.moved_label',hidden:'location_details.hidden'};
+  for(const record of rows){
+    const entry=node('div',null,'location-memory-row');entry.dataset.claim=record.claimId;entry.dataset.state=record.state;
+    const line=node('p');line.append(node('span',()=>record.text,'location-memory-text'));
+    if(labels[record.state])line.append(document.createTextNode(' '),node('span',()=>t(labels[record.state]),'hint location-memory-state'));
+    if(record.source){
+      line.append(document.createTextNode(' '));
+      const link=node('a',()=>t('locations.memory_source',{p0:record.source}),'hint');if(record.href)link.href=record.href;line.append(link);
+    }
+    entry.append(line);
+    const actions=node('div',null,'actions');
+    for(const action of record.actions){
+      const b=button(()=>t('location_details.'+action.kind),()=>act(row,action));
+      if(action.kind==='move'){b.dataset.kind='move';b.disabled=busy||action.disabled;uiAttr(b,'title',()=>drafts.has(row.id)?t('location_details.move_draft'):'')}
+      actions.append(b);
+    }
+    entry.append(actions);wrap.append(entry);
+  }
+  if(blocks.more>0)wrap.append(node('p',()=>t('locations.memory_more',{p0:blocks.more}),'hint'));
   return wrap;
 }
 
@@ -100,7 +139,7 @@ function draw(){
       for(const scene of row.modelScenes)places.append(button(()=>t('locations.remove_from_scene',{p0:scene.label}),()=>removeFromScene(row,scene)));
       item.append(places);
     }
-    if(row.editable)item.append(description(row));
+    if(row.editable){item.append(description(row));const memory=memoryBlock(row);if(memory)item.append(memory)}
     if(choosing===row.id)item.append(chooser(row));
     else if(gluing===row.id)item.append(glueChooser(row));
     else{
@@ -144,6 +183,27 @@ async function change(path,method,body,done,subject=null){
   // The workspace notices the moved story revision when the author returns to it (MCP-BRIDGE).
   if(subject)await offerInvalidation(story,'location',subject.ids,subject.names,dependent);
   return true;
+}
+
+// LOCATION-DETAILS-S04: a mark answers {story_revision, claim_id, mark}, not the list, so the page reloads it and the next
+// action reads the new revision from the reloaded list (never from this answer).
+async function markDetail(path,method,body,done,then=null){
+  if(busy||!data)return false;
+  const story=storyId;busy=true;epoch++;draw();
+  try{
+    let revision=data.story_revision;
+    const first=await api(`/api/stories/${story}${path}`,json(method,{...body,expected_revision:revision}));
+    // A second step (restore of a fact the auto rule does not take) reads the revision the first one moved.
+    if(then)await api(`/api/stories/${story}${then.path}`,json(then.method,{...then.body,expected_revision:first.story_revision}));
+    notice(msg(done));
+  }catch(e){notice(diagnostic(e.message),'error');busy=false;await load();return false}
+  busy=false;await load();return true;
+}
+
+function act(row,action){
+  memoryOpen.set(row.id,true);
+  if(action.kind==='move')return change(action.path.slice('/locations'.length),'POST',{},'location_details.moved',{ids:[row.id],names:[row.path]});
+  return markDetail(action.path,action.method,action.body,'location_details.saved',action.then||null);
 }
 
 async function merge(id,path,into,intoPath){
