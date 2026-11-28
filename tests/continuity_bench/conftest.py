@@ -16,3 +16,8 @@ def _isolated_bench_root(tmp_path, monkeypatch):
     except ImportError:
         return
     monkeypatch.setattr(transport, 'ROOT', tmp_path / 'root')
+    try:
+        import continuity_bench.inputs as inputs
+    except ImportError:
+        return
+    monkeypatch.setattr(inputs, 'ROOT', tmp_path / 'root')

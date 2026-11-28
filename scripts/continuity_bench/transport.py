@@ -114,8 +114,8 @@ class Transport:
             input_per_million=self.price.input_per_m, output_per_million=self.price.output_per_m,
             source=PRICES_SOURCE, kind='manual', expires_at=(utcnow() + timedelta(days=1)).isoformat()))
 
-    def _body(self, stage, system, user, schema, fragments):
-        body = generation_request(stage, self.settings, system, user, fragments or {})
+    def _body(self, stage, system, user, schema, fragments, settings=None):
+        body = generation_request(stage, settings or self.settings, system, user, fragments or {})
         if schema is not None:
             body['response_format'] = {'type': 'json_schema', 'json_schema': {'name': stage, 'strict': True, 'schema': schema}}
         return body
@@ -132,8 +132,12 @@ class Transport:
         return self.price.cost(prompt, body.get('max_tokens') or self.settings.max_output_tokens)
 
     def call(self, stage: str, system: str, user: str, schema: dict | None, label: str, *,
-             fragments: dict | None = None, salt: str = '') -> str:
-        body = self._body(stage, system, user, schema, fragments)
+             fragments: dict | None = None, salt: str = '', settings: RoleSettings | None = None) -> str:
+        """`settings`: the role the body is built from (a product role, e.g. the memory role of inputs.py); its provider
+        must be this transport's, the call itself always goes through `self.settings.provider`."""
+        if settings is not None and settings.provider != self.settings.provider:
+            raise ValueError('settings.provider must be the transport provider')
+        body = self._body(stage, system, user, schema, fragments, settings)
         path = self.cache_dir / f'{self._key(body, salt)}.json'
         if path.exists():
             text = json.loads(path.read_text(encoding='utf-8'))['text']

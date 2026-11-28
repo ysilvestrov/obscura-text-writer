@@ -1,0 +1,204 @@
+"""Inputs K1–K4 of the continuity stand (brief 5.2): per-scene memory built by the product memory stage, cards by the
+product character extraction, scene plans and the series bible, reference facts of the patches.
+
+- K1: memory scene by scene (`mirror.memory_request` = `build_context` stage 'memory'); between books the start snapshot
+  (`series_start.inherit_journal`, SERIES-001).
+- K2u: cards first (`character_extract` run per book, accepted with the dialog defaults), then memory as K1 with the
+  cast, protagonist and places the cards give.
+- K2: as K2u with the cards corrected by `cast-<series>.json` before the memory of each book.
+- K3: K2 + a plan of every scene (stand prompt `prompts/scene_plan_en_v1.txt`) + the series bible.
+- K4: K1 + one `facts` record per patch (text and quote = `fact_quote`) in the memory of the scene holding it and every
+  later one. K4 sends exactly the K1 requests: the records are an overlay kept in step with the K1 journal.
+
+The result is pickled to ROOT/built/<series>-<config>-<hash>.pkl; a repeat with the same inputs calls no model.
+"""
+import hashlib
+import json
+import os
+import pickle
+from dataclasses import asdict, dataclass, field
+from pathlib import Path
+
+from storygen.generation.prompts import role_prompt
+from storygen.language import load_prompt
+from storygen.memory.journal import MemoryEvent, MemoryJournal, stable_id
+
+from . import mirror
+from .corpus import ROOT, Book, Scene
+from .patches import Patch, _normalize_map, locate, normalize
+
+CONFIGS = ('K1', 'K2', 'K2u', 'K3', 'K4')
+CARD_CONFIGS = ('K2', 'K2u', 'K3')
+CAST_CONFIGS = ('K2', 'K3')
+CACHE_VERSION = 1
+PLAN_PROMPT_PATH = Path(__file__).with_name('prompts') / 'scene_plan_en_v1.txt'
+PLAN_SCHEMA = {'type': 'object', 'properties': {'plan': {'type': 'string'}}, 'required': ['plan'], 'additionalProperties': False}
+PLAN_RETRIES = 2
+
+
+@dataclass
+class BuiltSeries:
+    journals: dict[str, MemoryJournal]  # scene id -> memory after that scene (the product's memory head of the scene)
+    cards: dict | None
+    plans: dict[str, str] | None
+    bible: str | None
+    stats: dict = field(default_factory=dict)
+
+
+def plan_prompt() -> str:
+    return PLAN_PROMPT_PATH.read_text(encoding='utf-8')
+
+
+def _sha(text: str) -> str:
+    return hashlib.sha256(text.encode('utf-8')).hexdigest()
+
+
+def prompt_hash(scenes: list[Scene], books: list[Book], config: str, transport, role, *, cast, bible, patches) -> str:
+    """Everything the built series depends on: config, model and effort, the memory role, every prompt used, the books
+    and the exact scene texts, and the cast / bible / patches where the config reads them."""
+    payload = {
+        'version': CACHE_VERSION, 'config': config, 'model': getattr(transport, 'model', None),
+        'effort': getattr(transport, 'effort', None), 'role': role.model_dump(mode='json'),
+        'memory_prompt': role_prompt('memory', role, mirror.LANGUAGE),
+        'extract_prompt': load_prompt('character_extract_v2', mirror.LANGUAGE) if config in CARD_CONFIGS else None,
+        'plan_prompt': plan_prompt() if config == 'K3' else None,
+        'books': [[book.key, book.order] for book in books],
+        'scenes': [[s.book, s.index, s.id, s.title, _sha(s.text)] for s in scenes],
+        'cast': cast if config in CAST_CONFIGS else None,
+        'bible': bible if config == 'K3' else None,
+        'patches': [asdict(p) for p in patches] if config == 'K4' else None,
+    }
+    return _sha(json.dumps(payload, sort_keys=True, ensure_ascii=False, default=str))[:16]
+
+
+def build_series(scenes: list[Scene], books: list[Book], config: str, transport, *, cast: dict | None,
+                 bible: str | None, patches: list[Patch]) -> BuiltSeries:
+    if config not in CONFIGS:
+        raise ValueError(f'unknown config {config}')
+    if config in CAST_CONFIGS and cast is None:
+        raise ValueError(f'{config} needs the cast file of the series')
+    books = sorted(books, key=lambda b: b.order)
+    role = mirror.memory_role(transport.settings.provider)
+    digest = prompt_hash(scenes, books, config, transport, role, cast=cast, bible=bible, patches=patches)
+    path = Path(ROOT) / 'built' / f'{books[0].series}-{config}-{digest}.pkl'
+    if path.exists():
+        with path.open('rb') as handle:
+            return pickle.load(handle)
+    built = _build(scenes, books, config, transport, role, cast=cast, bible=bible, patches=patches)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = path.with_name(path.name + '.tmp')
+    with tmp.open('wb') as handle:
+        pickle.dump(built, handle)
+    os.replace(tmp, path)
+    return built
+
+
+def _fact_events(scenes: list[Scene], patches: list[Patch]) -> dict[str, list[tuple[str, str, str]]]:
+    """scene id -> [(patch id, fact_quote, verbatim quote)] for K4: the scene holding each `fact_quote` (`patches.locate`) and the
+    exact span of the scene text it matches (a normalized match may differ in quotes or spacing)."""
+    by_id = {s.id: s for s in scenes}
+    found: dict[str, list[tuple[str, str, str]]] = {}
+    for patch in patches:
+        scene_id = locate(scenes, patch.fact_book, patch.fact_quote)
+        text = by_id[scene_id].text
+        norm, spans = _normalize_map(text)
+        needle = normalize(patch.fact_quote)
+        at = norm.find(needle)
+        quote = text[spans[at][0]:spans[at + len(needle) - 1][1]]
+        found.setdefault(scene_id, []).append((patch.id, patch.fact_quote, quote))
+    return found
+
+
+def _fact_event(patch_id: str, text: str, quote: str, prose_id: str) -> MemoryEvent:
+    claim = stable_id('mc_', ['facts', text, f'k4:{patch_id}'])
+    return MemoryEvent(event_id=stable_id('me_', ['add', claim]), claim_id=claim, operation='add', category='facts',
+                       text=text, source_version_id=prose_id, quote=quote)
+
+
+def _memory(transport, role, book, scene, past, sources, numbers, text, stats) -> MemoryJournal:
+    request = mirror.memory_request(role, book, scene, past, text, numbers)
+    stats['narrowed'] += int(request.narrowed)
+    prose_id = scene.heads['prose']
+    for attempt in range(mirror.MEMORY_RETRIES + 1):
+        reply = transport.call('memory', request.system, request.user, None, f'memory:{scene.id}',
+                               fragments=request.fragments, salt=f'retry{attempt}' if attempt else '', settings=role)
+        stats['memory_calls'] += 1
+        try:
+            return mirror.parse_answer(role, request, past, sources, reply, scene.id, text, prose_id)
+        except ValueError as exc:  # MemoryViolations, a broken JSON or a journal the product refuses
+            if attempt == mirror.MEMORY_RETRIES:
+                raise RuntimeError(f'memory of scene {scene.id} rejected after {attempt + 1} answers: {exc}') from exc
+            stats['memory_retries'] += 1
+    raise AssertionError('unreachable')
+
+
+def _plan(transport, scene: Scene) -> str:
+    user = f'Scene: {scene.title}\n\n{scene.text}'
+    for attempt in range(PLAN_RETRIES + 1):
+        reply = transport.call('scene_plan', plan_prompt(), user, PLAN_SCHEMA, f'plan:{scene.id}',
+                               salt=f'retry{attempt}' if attempt else '')
+        try:
+            plan = json.loads(reply)['plan']
+            if isinstance(plan, str) and plan.strip():
+                return plan.strip()
+        except (ValueError, KeyError, TypeError):
+            pass
+    raise RuntimeError(f'no scene plan for {scene.id}')
+
+
+def _build(scenes, books, config, transport, role, *, cast, bible, patches) -> BuiltSeries:
+    stats = {'memory_calls': 0, 'memory_retries': 0, 'narrowed': 0}
+    facts = _fact_events(scenes, patches) if config == 'K4' else {}
+    with_cards = config in CARD_CONFIGS
+    journals: dict[str, MemoryJournal] = {}
+    carried, corrections, casts, places, by_book = [], 0, {}, {}, {}
+    previous = overlay_previous = None  # (journal, source texts) of the previous book's last scene
+    for book in books:
+        book_scenes = sorted((s for s in scenes if s.book == book.key), key=lambda s: s.index)
+        if not book_scenes:
+            continue
+        state = mirror.product_book(book, book_scenes)
+        prose = {s.id: s.text for s in book_scenes}
+        if with_cards:
+            state.cards = mirror.carry_cards(carried)
+            proposal = mirror.extract_book(transport, role, state, prose, stats)
+            mirror.accept_all(state, proposal)
+            if config in CAST_CONFIGS:
+                corrections += mirror.correct_cards(state, cast)
+            carried = state.cards
+            by_book[book.key] = [json.loads(card.model_dump_json()) for card in state.cards]
+            for item in state.scenes:
+                casts[item.id] = list(item.character_ids)
+                places[item.id] = [state.locations[id].path for id in item.location_ids]
+        past, sources, numbers = MemoryJournal(), {}, {}
+        overlay, overlay_sources = MemoryJournal(), {}
+        if previous is not None:
+            start_id = mirror.start_version_id(book.key)
+            past, start_text = mirror.series_start(*previous, start_id)
+            sources, numbers = {start_id: start_text}, {start_id: 0}
+            if config == 'K4':
+                overlay, overlay_text = mirror.series_start(*overlay_previous, start_id)
+                overlay_sources = {start_id: overlay_text}
+        for item in state.scenes:
+            text = prose[item.id]
+            journal = _memory(transport, role, state, item, past, sources, numbers, text, stats)
+            prose_id = item.heads['prose']
+            if config == 'K4':
+                new = journal.events[len(past.events):]
+                added = [_fact_event(patch_id, fact, quote, prose_id) for patch_id, fact, quote in facts.get(item.id, [])]
+                overlay = MemoryJournal(schema_version=max(journal.schema_version, overlay.schema_version),
+                                        source_prose_ids=journal.source_prose_ids, events=overlay.events + new + added)
+                overlay_sources[prose_id] = text
+            sources[prose_id] = text
+            numbers[prose_id] = item.position + 1
+            past = journal
+            journals[item.id] = overlay if config == 'K4' else journal
+        previous = (past, dict(sources))
+        if config == 'K4':
+            overlay_previous = (overlay, dict(overlay_sources))
+    cards = None
+    if with_cards:
+        cards = {'cards': [json.loads(card.model_dump_json()) for card in carried], 'by_book': by_book,
+                 'casts': casts, 'locations': places, 'corrections': corrections}
+    plans = {s.id: _plan(transport, s) for s in scenes} if config == 'K3' else None
+    return BuiltSeries(journals, cards, plans, bible if config == 'K3' else None, stats)
