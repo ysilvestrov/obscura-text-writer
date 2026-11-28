@@ -451,3 +451,50 @@ def test_plan_prices_each_call_at_its_own_tier(root, monkeypatch):
     flat = (Decimal(int(check.prompt)) * haiku.input_per_m + Decimal(int(check.out)) * haiku.output_per_m) / 10**6
     assert abs(check.usd - flat) < Decimal('0.0001')  # short rate per call, not the long rate on the line total
     assert check.usd < haiku.cost(int(check.prompt), int(check.out))
+
+
+class EchoClient(FakeClient):
+    """Adds a patch echo: in the patched chapter, later unchanged words contradicted by the planted text of t01."""
+
+    def complete(self, settings, body, accounting, stage):
+        text, finish, usage, error = super().complete(settings, body, accounting, stage)
+        dumped = json.dumps(body, ensure_ascii=False)
+        if stage == 'continuity_check' and HIT in dumped and 'SCENE TO CHECK (id: b1-003)' in dumped:
+            data = json.loads(text)
+            data['findings'].append({'error_quote': 'Closing words of b1 chapter 3', 'fact_scene': 'b1-003',
+                                     'fact_quote': HIT, 'type': 'traits', 'explanation': 'echo of the planted text'})
+            text = json.dumps(data)
+        return text, finish, usage, error
+
+
+def test_patch_echo_goes_through_results_review_and_report(root, capsys):
+    """Final review I2 end to end: the echo is stored, sampled for the human with its patch id, confirmed by the
+    human, counted in the report; a human `original` for it, or `patch_echo` for another row, is a clean refusal."""
+    assert _paid(['--paid', '--set', 'dev', '--configs', 'K1', '--label', 'echo'], EchoClient()) == 0
+    results = json.loads((root / 'runs' / 'echo' / 'results.json').read_text(encoding='utf-8'))
+    run1 = next(r for r in results['runs'] if r['key'] == 'K1/r1/patched')
+    assert list(run1['classified']['echo'].values()) == ['t01']
+    review = root / 'runs' / 'echo' / 'review.csv'
+    rows = _rows(review)
+    echo = [row for row in rows if row['judge_basket'] == 'patch_echo']
+    assert len(echo) == 1 and echo[0]['patch_id'] == 't01'
+    assert all(row['patch_id'] == '' for row in rows if row is not echo[0])
+    for row in rows:
+        row['human_basket'] = row['judge_basket']
+    _write_rows(review, rows)
+    capsys.readouterr()
+    assert run.main(['--report', 'echo']) == 0
+    out = capsys.readouterr().out
+    assert 'patch echoes 1' in out and 'unreviewed 0' in out and _row(out, 'review_complete').endswith('PASS')
+    assert float(_row(out, 'patch_echo').split()[1]) == 1.0
+    echo[0]['human_basket'] = 'original'
+    _write_rows(review, rows)
+    assert run.main(['--report', 'echo']) == 2
+    assert 'never an original' in capsys.readouterr().err
+    echo[0]['human_basket'] = 'patch_echo'
+    other = next(row for row in rows if row is not echo[0])
+    other['human_basket'] = 'patch_echo'
+    _write_rows(review, rows)
+    assert run.main(['--report', 'echo']) == 2
+    err = capsys.readouterr().err
+    assert 'rule basket' in err and 'Traceback' not in err

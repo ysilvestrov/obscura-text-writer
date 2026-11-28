@@ -372,6 +372,9 @@ def final_baskets(c: Classified, judged: dict[int, str], human: dict[int, str] |
     echo = sorted(i for i, b in human.items() if b == 'patch_echo' and i not in c.echo)
     if echo:
         raise ValueError(f'patch_echo is a rule basket; a human may only confirm it: {echo}')
+    planted_original = sorted(i for i, b in human.items() if b == 'original' and i in c.echo)
+    if planted_original:
+        raise ValueError(f'a patch echo cites planted text, it is never an original inconsistency: {planted_original}')
     missing = [i for i in c.pending if i not in judged and i not in human]
     if missing:
         raise ValueError(f'findings without a basket: {missing}')

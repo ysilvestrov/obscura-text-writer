@@ -490,7 +490,9 @@ def print_plan(args, corpus: Corpus, lines: list[Line], already: Decimal = Decim
     pw, cw = sum(s.words for s in corpus.patched), sum(s.words for s in corpus.control)
     within = sum(p.scope == 'within' for p in corpus.patches)
     print(f'Plan: set {corpus.name} ({corpus.series}), configs {",".join(args.configs)}, repeats {args.repeats}, '
-          f'model {args.model} (in ${price.input_per_m}/M, out ${price.output_per_m}/M), effort {args.effort}, '
+          f'model {args.model} (in ${price.input_per_m}/M, out ${price.output_per_m}/M'
+          + (f'; above {price.long_threshold} prompt tokens in ${price.long_input_per_m}/M, out '
+             f'${price.long_output_per_m}/M' if price.long_threshold else '') + f'), effort {args.effort}, '
           f'char budget {args.char_budget}')
     auditor = product_auditor_role(args.model, args.effort)
     print(f'Char budget {args.char_budget}: {getattr(args, "char_budget_source", "")}; product auditor limits: '
@@ -909,7 +911,10 @@ def report(label: str) -> str:
                  f'(random part {random_share:.3f})' + ('; FULL REVIEW NEEDED' if full else ''))
     if provisional:
         lines.append('GATE RESULT NOT VALID: metrics PROVISIONAL until review.csv is complete')
-    per_config = score_runs(results, human)
+    try:
+        per_config = score_runs(results, human)
+    except ValueError as exc:  # e.g. a human basket the rules do not allow for that row
+        raise Refused(f'{review}: {exc}') from exc
     unknown = [r['key'] for r in results['runs'] if r['arm'] == 'patched' and r.get('usd') is None]
     if unknown:
         lines.append(f'Cost unknown (cache without a recorded original cost) for {", ".join(unknown)}: '

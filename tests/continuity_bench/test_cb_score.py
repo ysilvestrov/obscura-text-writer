@@ -642,6 +642,8 @@ def test_planted_text_cited_as_the_fact_is_a_patch_echo(eyes, tmp_path):
     assert s.final_baskets(c, judged, {0: 'patch_echo'})[0] == 'patch_echo'    # or confirm it
     with pytest.raises(ValueError):
         s.final_baskets(c, judged, {2: 'patch_echo'})  # only a rule echo can be confirmed
+    with pytest.raises(ValueError, match='never an original'):
+        s.final_baskets(c, judged, {0: 'original'})  # planted text never enters the demo list
     sample = j.review_sample(judged, duplicates=c.duplicates, echoes=list(c.echo))
     assert {0, 1, 3, 4} <= set(sample)
     path = tmp_path / 'review.csv'
