@@ -101,3 +101,39 @@ def move_detail_to_description(repo, story_id: str, location_id: str, claim_id: 
         expected_revision: int) -> dict:
     return change_locations(repo, story_id, expected_revision,
                             lambda db: move_detail_action(repo, db, story_id, location_id, claim_id, text))
+
+
+def scene_place_details(view, story, scene, scenes, past, language: str | None = None):
+    """The details shown under the places of the scene (§4): the records `memory_items` makes available to it, over the
+    raw previous journal and with peek reads only. Without shown places, and for a simple flashback, nothing (Р16)."""
+    from ..book.lineage import previous_scenes
+    from ..book.protagonists import scene_tracked
+    from ..characters.names import scene_names
+    from ..memory.place_details import SceneDetails, scene_details
+    from ..memory.projection import memory_items
+    from ..memory.forwarding import forwarded_before, hidden_before
+    from ..memory.series_start import source_number
+    from ..memory.story_time import day_key, flashback_mode, is_flashback
+    from .locations import scene_cards, scene_neighbourhood, view_locations
+    from .memory_entities import entity_resolver
+    from .snapshots import core_cards
+    shown_ids = scene_cards(view_locations(view), scene.location_ids)
+    if not shown_ids:
+        return SceneDetails.EMPTY
+    flashback = is_flashback(scene)
+    if flashback:
+        if flashback_mode(story, scenes) == 'simple':
+            return SceneDetails.EMPTY
+        from ..memory.flashbacks import present_only_journal
+        past = present_only_journal(past)
+    before = previous_scenes(story, scenes, scene)
+    numbers = {s.id: s.position + 1 for s in before}
+    source_numbers = {id: source_number(view.peek_version(id), numbers) for id in past.source_prose_ids}
+    cards = core_cards(view, story)
+    tracked = [] if flashback else scene_tracked(story, cards, scenes, scene)
+    items, _ = memory_items(past, scene.character_ids, source_numbers, hidden_claim_ids=hidden_before(view, scene.id),
+        forwarded_claim_ids=forwarded_before(view, scene.id), tracked=tracked, names=scene_names(cards, scenes, scene),
+        language=language or story.language, scene_day=day_key(scene), source_days={s.position + 1: day_key(s) for s in before},
+        place=frozenset(scene_neighbourhood(view_locations(view), scene.location_ids)))
+    items = entity_resolver(view, story, peek=True).items(items)
+    return scene_details(items, shown_ids, story.location_detail_marks, _merged(view))

@@ -10054,6 +10054,23 @@
         "tests/web/test_location_details_api.py::test_routes_answer_with_the_shapes_of_r11",
         "tests/web/test_location_details_api.py::test_refusal_conflict_and_validation_codes"
       ]
+    },
+    {
+      "id": "LOCATION-DETAILS-S02",
+      "requirement": "LOCATION-DETAILS",
+      "scope": "Ядро (Task 3): рядок «у пам’яті» під описом місця в brief, draft, повному edit і rewrite без дубля в пам’яті; edit латками й етап memory; позначки hidden/shown повертають і переносять запис; запит сцени без деталей байт у байт як раніше; простий flashback; відбір під бюджет не витрачає місця на показані деталі; деталь понад ліміт лишається в пам’яті з рядком «…ще 1»; Ревізор бачить деталь; MCP writing-context (`locations[].details`); англійська мітка. Перевірка зазначеного сценарію; не є доказом усієї вимоги.",
+      "tests": [
+        "tests/generation/test_location_details_context.py::test_brief_shows_the_detail_under_the_place_and_not_in_memory",
+        "tests/generation/test_location_details_context.py::test_draft_full_edit_and_rewrite_get_it_and_patches_and_memory_do_not",
+        "tests/generation/test_location_details_context.py::test_hidden_mark_returns_the_record_to_memory_and_shown_moves_a_fact",
+        "tests/generation/test_location_details_context.py::test_scene_without_details_has_a_byte_identical_request",
+        "tests/generation/test_location_details_context.py::test_simple_flashback_with_locations_keeps_the_plain_section",
+        "tests/generation/test_location_details_context.py::test_selection_does_not_spend_budget_on_shown_details",
+        "tests/generation/test_location_details_context.py::test_over_budget_detail_stays_in_memory_and_counts_as_more",
+        "tests/generation/test_location_details_context.py::test_auditor_still_sees_the_detail_in_previous_memory",
+        "tests/generation/test_location_details_context.py::test_writing_context_lists_details_and_keeps_them_out_of_memory",
+        "tests/generation/test_location_details_context.py::test_english_story_uses_the_english_line"
+      ]
     }
   ]
 }

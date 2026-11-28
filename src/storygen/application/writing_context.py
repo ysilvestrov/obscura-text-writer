@@ -10,7 +10,7 @@ from ..rating.levels import effective_rating
 def _content(view,story,scene,writer) -> dict:
     scenes=view.list_scenes(story.id)
     characters,character_warnings,_=character_material(view,story,scene)
-    *_,tracked,names,projection=memory_projection(view,story,scene,scenes,story.language)
+    *_,tracked,names,projection=memory_projection(view,story,scene,scenes,story.language,place_details=True)
     from ..generation.context import writer_day_change
     plan=view.read_text(scene.heads['plan']) if scene.heads.get('plan') else scene.beats
     brief=view.read_text(scene.heads['brief']) if scene.heads.get('brief') else None
@@ -23,8 +23,14 @@ def _content(view,story,scene,writer) -> dict:
     from ..narration import narrator_section
     from ..characters.models import load_characters
     narrator,narrator_warnings=narrator_section(scene,load_characters(view.read_text(story.characters_version_id)) if story.characters_version_id else [],story.language,scenes)
-    from ..storage.locations import shown_locations, view_locations
-    places=[{'path':path,'description':text} for path,text in shown_locations(view_locations(view),scene.location_ids)]
+    from ..memory.place_details import SceneDetails
+    from ..storage.locations import scene_cards, view_locations
+    # LOCATION-DETAILS (Р14): the shown details under their places; the omitted ones stay in `memory`.
+    details=projection.place_details or SceneDetails.EMPTY
+    cards=view_locations(view)
+    places=[{'path':cards[id].path,'description':cards[id].description,
+             **({'details':[d.text for d in details.shown[id]]} if details.shown.get(id) else {})}
+            for id in scene_cards(cards,scene.location_ids)]
     return {'instructions':instructions,'instructions_error':instructions_error,'story_id':story.id,'scene_id':scene.id,'title':scene.title,'position':scene.position,'scene_count':len(scenes),
             'plan':plan,'brief':brief,'characters':characters,'character_warnings':list(character_warnings),'memory':projection.text,
             'day_change':writer_day_change(scene,scenes,tracked,names,story.language,story),

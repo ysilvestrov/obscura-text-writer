@@ -12,6 +12,7 @@ from ..storage.snapshots import build_dependency_snapshot
 from ..domain import DomainModel
 from ..memory.service import journal_before
 from ..memory.projection import MemoryProjection, project_memory, memory_catalog_v4, memory_items
+from ..memory.place_details import SceneDetails, location_lines
 from ..memory.selection import SelectionInput, minimal_chars, select_memory
 from ..providers.models import RoleSettings
 from .models import StyleProfile, default_style_profile
@@ -260,10 +261,13 @@ def _finish_context(repo,story,scene,stage,settings,sections,refs,fragments,syst
     return ContextBundle(context_breakdown=breakdown,api_request=api_request,token_estimate=prediction,estimate_method=prediction['method'],dependency_snapshot=snapshot,target_cas=target,story_id=story.id,scene_id=scene.id if scene else None,stage=stage,scene_revision=scene.revision if scene else None,story_revision=story.revision,settings=settings,system_text=system,user_text=user,input_refs=list(dict.fromkeys(refs)),accepted_stale_prose_ids=accepted_stale,fingerprint=fingerprint,estimated_tokens=estimate,fragments=fragments or {},memory_metrics=memory_metrics,context_warnings=list(dict.fromkeys(warnings)))
 
 
-def memory_projection(repo,story,scene,scenes,language,past=None):
+def memory_projection(repo,story,scene,scenes,language,past=None,place_details=False):
     """Memory of the preceding scenes as the writing stages see it (shared by build_context and MCP-BRIDGE writing-context).
-    `past` is an already read previous journal (the auditor reads it without the freshness checks of journal_before)."""
+    `past` is an already read previous journal (the auditor reads it without the freshness checks of journal_before).
+    `place_details` (LOCATION-DETAILS; only the request and MCP pass it, never the auditor): the details shown under the scene's
+    places leave the projection and come back as projection.place_details."""
     if past is None:past=journal_before(repo,scene.id)
+    raw_past=past
     from ..memory.story_time import flashback_mode, is_flashback
     flashback=is_flashback(scene)
     if flashback and flashback_mode(story,scenes)=='simple':
@@ -286,8 +290,18 @@ def memory_projection(repo,story,scene,scenes,language,past=None):
     tracked=[] if flashback else scene_tracked(story,cards,scenes,scene);names=scene_names(cards,scenes,scene)  # CHARACTER-NAMES
     from ..memory.story_time import day_key
     # CONTEXT-002-S07: days of the source scenes date the clothing worn earlier the same day.
+    details=None
+    if place_details:
+        from ..storage.locations import scene_cards,view_locations
+        if scene_cards(view_locations(repo),scene.location_ids):
+            from ..storage.location_details import scene_place_details
+            details=scene_place_details(repo if hasattr(repo,'peek_scene') else repo.context_view(story.id),story,scene,scenes,raw_past,language)
     projection=project_memory(past,scene.character_ids,source_numbers,hidden_claim_ids=hidden,forwarded_claim_ids=forwarded,tracked=tracked,names=names,language=language,
-        scene_day=day_key(scene),source_days=source_days(story,scenes,scene),place=scene_place(repo,scene))
+        scene_day=day_key(scene),source_days=source_days(story,scenes,scene),place=scene_place(repo,scene),
+        exclude_claim_ids=details.claim_ids if details else frozenset())
+    if details:
+        metrics=details.metrics()
+        projection=MemoryProjection(projection.text,{**projection.metrics,'place_details':metrics} if metrics else projection.metrics,details)
     return past,source_numbers,hidden,forwarded,tracked,names,projection
 
 
@@ -503,7 +517,8 @@ def build_context(repo,scene_id: str,stage: str,settings: RoleSettings,*,editor_
     from ..storage.locations import shown_locations, view_locations
     # MEMORY-LOCATIONS-S06: author descriptions of the scene's places for the planner and the writer (never memory).
     shown=shown_locations(view_locations(repo),scene.location_ids)
-    if shown:sections.append(label('scene_locations',language)+'\n'+'\n'.join('— '+path+(': '+text if text else '') for path,text in shown))
+    locations_index=len(sections)
+    if shown:sections.append('')  # LOCATION-DETAILS: written after the projection, which decides which details stand here
     warnings.extend(character_warnings);refs.extend(character_refs)
     from ..characters.acquaintance import acquaintance_material
     acquaintance_text,acquaintance_warnings=acquaintance_material(repo,story,scene,stage)
@@ -545,7 +560,13 @@ def build_context(repo,scene_id: str,stage: str,settings: RoleSettings,*,editor_
     from ..memory.reuse import provenance_before, provenance_warnings
     inherited_provenance=provenance_before(repo,scene.id)
     warnings.extend(provenance_warnings(inherited_provenance))
-    past,source_numbers,hidden,forwarded,tracked,names,projection=memory_projection(repo,story,scene,scenes,language)
+    past,source_numbers,hidden,forwarded,tracked,names,projection=memory_projection(repo,story,scene,scenes,language,place_details=True)
+    place_details=projection.place_details or SceneDetails.EMPTY
+    if shown:
+        from ..storage.locations import scene_cards
+        cards=view_locations(repo)
+        rows=[(id,cards[id].path,cards[id].description) for id in scene_cards(cards,scene.location_ids)]
+        sections[locations_index]=label('scene_locations',language)+'\n'+'\n'.join(location_lines(rows,place_details,language))
     memory_header=label('memory_header',language)+'\n'
     memory_index=len(sections)
     no_memory=projection.metrics.get('projection_version')=='flashback-none'
@@ -563,7 +584,8 @@ def build_context(repo,scene_id: str,stage: str,settings: RoleSettings,*,editor_
     def selection_input():
         from ..memory.story_time import day_key
         items,_=memory_items(past,scene.character_ids,source_numbers,hidden_claim_ids=hidden,forwarded_claim_ids=forwarded,tracked=tracked,names=names,language=language,
-            scene_day=day_key(scene),source_days=source_days(story,scenes,scene),place=scene_place(repo,scene))
+            scene_day=day_key(scene),source_days=source_days(story,scenes,scene),place=scene_place(repo,scene),
+            exclude_claim_ids=place_details.claim_ids)
         # MEMORY-ENTITIES: the overlay only on overflow (this closure runs only then); the projection filter above stays as it is.
         from ..storage.memory_entities import entity_resolver
         items=entity_resolver(repo if hasattr(repo,'peek_scene') else repo.context_view(story.id),story).items(items)
