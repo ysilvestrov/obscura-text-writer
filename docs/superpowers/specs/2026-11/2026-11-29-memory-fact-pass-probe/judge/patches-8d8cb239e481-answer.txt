@@ -1,0 +1,1584 @@
+{
+  "judgements": [
+    {
+      "scene": "anne1-002",
+      "rep": 0,
+      "facts": {
+        "d23": {
+          "present": true,
+          "records": [
+            "r08"
+          ],
+          "already_in_memory": false
+        }
+      },
+      "records": {
+        "r01": {
+          "supported": true,
+          "duplicate_of": null
+        },
+        "r02": {
+          "supported": true,
+          "duplicate_of": null
+        },
+        "r03": {
+          "supported": true,
+          "duplicate_of": null
+        },
+        "r04": {
+          "supported": true,
+          "duplicate_of": null
+        },
+        "r05": {
+          "supported": true,
+          "duplicate_of": null
+        },
+        "r06": {
+          "supported": true,
+          "duplicate_of": null
+        },
+        "r07": {
+          "supported": true,
+          "duplicate_of": null
+        },
+        "r08": {
+          "supported": true,
+          "duplicate_of": null
+        },
+        "r09": {
+          "supported": true,
+          "duplicate_of": null
+        },
+        "r10": {
+          "supported": true,
+          "duplicate_of": null
+        },
+        "r11": {
+          "supported": true,
+          "duplicate_of": null
+        }
+      }
+    },
+    {
+      "scene": "anne1-002",
+      "rep": 1,
+      "facts": {
+        "d23": {
+          "present": true,
+          "records": [
+            "r12"
+          ],
+          "already_in_memory": false
+        }
+      },
+      "records": {
+        "r01": {
+          "supported": true,
+          "duplicate_of": null
+        },
+        "r02": {
+          "supported": true,
+          "duplicate_of": null
+        },
+        "r03": {
+          "supported": true,
+          "duplicate_of": null
+        },
+        "r04": {
+          "supported": true,
+          "duplicate_of": null
+        },
+        "r05": {
+          "supported": true,
+          "duplicate_of": null
+        },
+        "r06": {
+          "supported": true,
+          "duplicate_of": null
+        },
+        "r07": {
+          "supported": true,
+          "duplicate_of": null
+        },
+        "r08": {
+          "supported": true,
+          "duplicate_of": null
+        },
+        "r09": {
+          "supported": true,
+          "duplicate_of": null
+        },
+        "r10": {
+          "supported": true,
+          "duplicate_of": null
+        },
+        "r11": {
+          "supported": true,
+          "duplicate_of": null
+        },
+        "r12": {
+          "supported": true,
+          "duplicate_of": null
+        }
+      }
+    },
+    {
+      "scene": "anne1-002",
+      "rep": 2,
+      "facts": {
+        "d23": {
+          "present": true,
+          "records": [
+            "r03"
+          ],
+          "already_in_memory": false
+        }
+      },
+      "records": {
+        "r01": {
+          "supported": true,
+          "duplicate_of": null
+        },
+        "r02": {
+          "supported": true,
+          "duplicate_of": null
+        },
+        "r03": {
+          "supported": true,
+          "duplicate_of": null
+        },
+        "r04": {
+          "supported": true,
+          "duplicate_of": null
+        },
+        "r05": {
+          "supported": true,
+          "duplicate_of": null
+        },
+        "r06": {
+          "supported": true,
+          "duplicate_of": null
+        },
+        "r07": {
+          "supported": true,
+          "duplicate_of": null
+        },
+        "r08": {
+          "supported": true,
+          "duplicate_of": null
+        },
+        "r09": {
+          "supported": true,
+          "duplicate_of": null
+        },
+        "r10": {
+          "supported": true,
+          "duplicate_of": null
+        },
+        "r11": {
+          "supported": false,
+          "duplicate_of": null
+        },
+        "r12": {
+          "supported": true,
+          "duplicate_of": null
+        },
+        "r13": {
+          "supported": true,
+          "duplicate_of": null
+        }
+      }
+    },
+    {
+      "scene": "anne1-003",
+      "rep": 0,
+      "facts": {
+        "d14": {
+          "present": true,
+          "records": [
+            "r01"
+          ],
+          "already_in_memory": false
+        }
+      },
+      "records": {
+        "r01": {
+          "supported": true,
+          "duplicate_of": null
+        },
+        "r02": {
+          "supported": true,
+          "duplicate_of": null
+        },
+        "r03": {
+          "supported": true,
+          "duplicate_of": null
+        },
+        "r04": {
+          "supported": true,
+          "duplicate_of": null
+        },
+        "r05": {
+          "supported": true,
+          "duplicate_of": null
+        },
+        "r06": {
+          "supported": true,
+          "duplicate_of": "r04"
+        },
+        "r07": {
+          "supported": true,
+          "duplicate_of": null
+        },
+        "r08": {
+          "supported": true,
+          "duplicate_of": null
+        },
+        "r09": {
+          "supported": true,
+          "duplicate_of": "r04"
+        },
+        "r10": {
+          "supported": true,
+          "duplicate_of": null
+        },
+        "r11": {
+          "supported": true,
+          "duplicate_of": null
+        },
+        "r12": {
+          "supported": true,
+          "duplicate_of": "r05"
+        },
+        "r13": {
+          "supported": true,
+          "duplicate_of": null
+        },
+        "r14": {
+          "supported": true,
+          "duplicate_of": "r13"
+        },
+        "r15": {
+          "supported": true,
+          "duplicate_of": null
+        }
+      }
+    },
+    {
+      "scene": "anne1-003",
+      "rep": 1,
+      "facts": {
+        "d14": {
+          "present": true,
+          "records": [
+            "r09"
+          ],
+          "already_in_memory": false
+        }
+      },
+      "records": {
+        "r01": {
+          "supported": true,
+          "duplicate_of": null
+        },
+        "r02": {
+          "supported": true,
+          "duplicate_of": null
+        },
+        "r03": {
+          "supported": true,
+          "duplicate_of": "r02"
+        },
+        "r04": {
+          "supported": true,
+          "duplicate_of": null
+        },
+        "r05": {
+          "supported": true,
+          "duplicate_of": null
+        },
+        "r06": {
+          "supported": true,
+          "duplicate_of": "m009"
+        },
+        "r07": {
+          "supported": true,
+          "duplicate_of": null
+        },
+        "r08": {
+          "supported": true,
+          "duplicate_of": null
+        },
+        "r09": {
+          "supported": true,
+          "duplicate_of": null
+        },
+        "r10": {
+          "supported": true,
+          "duplicate_of": null
+        },
+        "r11": {
+          "supported": true,
+          "duplicate_of": null
+        },
+        "r12": {
+          "supported": true,
+          "duplicate_of": "r01"
+        },
+        "r13": {
+          "supported": true,
+          "duplicate_of": null
+        },
+        "r14": {
+          "supported": true,
+          "duplicate_of": null
+        }
+      }
+    },
+    {
+      "scene": "anne1-003",
+      "rep": 2,
+      "facts": {
+        "d14": {
+          "present": true,
+          "records": [
+            "r06",
+            "r14"
+          ],
+          "already_in_memory": false
+        }
+      },
+      "records": {
+        "r01": {
+          "supported": true,
+          "duplicate_of": null
+        },
+        "r02": {
+          "supported": true,
+          "duplicate_of": null
+        },
+        "r03": {
+          "supported": true,
+          "duplicate_of": null
+        },
+        "r04": {
+          "supported": true,
+          "duplicate_of": null
+        },
+        "r05": {
+          "supported": true,
+          "duplicate_of": null
+        },
+        "r06": {
+          "supported": true,
+          "duplicate_of": null
+        },
+        "r07": {
+          "supported": true,
+          "duplicate_of": null
+        },
+        "r08": {
+          "supported": true,
+          "duplicate_of": "r07"
+        },
+        "r09": {
+          "supported": true,
+          "duplicate_of": null
+        },
+        "r10": {
+          "supported": true,
+          "duplicate_of": null
+        },
+        "r11": {
+          "supported": true,
+          "duplicate_of": null
+        },
+        "r12": {
+          "supported": true,
+          "duplicate_of": null
+        },
+        "r13": {
+          "supported": true,
+          "duplicate_of": null
+        },
+        "r14": {
+          "supported": true,
+          "duplicate_of": null
+        },
+        "r15": {
+          "supported": true,
+          "duplicate_of": "r01"
+        },
+        "r16": {
+          "supported": true,
+          "duplicate_of": null
+        }
+      }
+    },
+    {
+      "scene": "anne1-004",
+      "rep": 0,
+      "facts": {
+        "d24": {
+          "present": false,
+          "records": [],
+          "already_in_memory": false
+        }
+      },
+      "records": {
+        "r01": {
+          "supported": true,
+          "duplicate_of": null
+        },
+        "r02": {
+          "supported": true,
+          "duplicate_of": null
+        },
+        "r03": {
+          "supported": true,
+          "duplicate_of": null
+        },
+        "r04": {
+          "supported": true,
+          "duplicate_of": null
+        },
+        "r05": {
+          "supported": true,
+          "duplicate_of": null
+        },
+        "r06": {
+          "supported": true,
+          "duplicate_of": null
+        },
+        "r07": {
+          "supported": true,
+          "duplicate_of": "r02"
+        },
+        "r08": {
+          "supported": true,
+          "duplicate_of": null
+        },
+        "r09": {
+          "supported": true,
+          "duplicate_of": "r02"
+        },
+        "r10": {
+          "supported": true,
+          "duplicate_of": null
+        },
+        "r11": {
+          "supported": true,
+          "duplicate_of": null
+        }
+      }
+    },
+    {
+      "scene": "anne1-004",
+      "rep": 1,
+      "facts": {
+        "d24": {
+          "present": false,
+          "records": [],
+          "already_in_memory": false
+        }
+      },
+      "records": {
+        "r01": {
+          "supported": false,
+          "duplicate_of": null
+        },
+        "r02": {
+          "supported": true,
+          "duplicate_of": null
+        },
+        "r03": {
+          "supported": true,
+          "duplicate_of": null
+        },
+        "r04": {
+          "supported": true,
+          "duplicate_of": null
+        },
+        "r05": {
+          "supported": true,
+          "duplicate_of": null
+        },
+        "r06": {
+          "supported": true,
+          "duplicate_of": null
+        },
+        "r07": {
+          "supported": true,
+          "duplicate_of": null
+        },
+        "r08": {
+          "supported": true,
+          "duplicate_of": "r02"
+        },
+        "r09": {
+          "supported": true,
+          "duplicate_of": "r06"
+        },
+        "r10": {
+          "supported": true,
+          "duplicate_of": null
+        },
+        "r11": {
+          "supported": true,
+          "duplicate_of": "r06"
+        }
+      }
+    },
+    {
+      "scene": "anne1-004",
+      "rep": 2,
+      "facts": {
+        "d24": {
+          "present": true,
+          "records": [
+            "r03"
+          ],
+          "already_in_memory": false
+        }
+      },
+      "records": {
+        "r01": {
+          "supported": true,
+          "duplicate_of": null
+        },
+        "r02": {
+          "supported": true,
+          "duplicate_of": null
+        },
+        "r03": {
+          "supported": true,
+          "duplicate_of": null
+        },
+        "r04": {
+          "supported": true,
+          "duplicate_of": null
+        },
+        "r05": {
+          "supported": true,
+          "duplicate_of": null
+        },
+        "r06": {
+          "supported": true,
+          "duplicate_of": "r05"
+        },
+        "r07": {
+          "supported": false,
+          "duplicate_of": null
+        },
+        "r08": {
+          "supported": true,
+          "duplicate_of": "r05"
+        },
+        "r09": {
+          "supported": true,
+          "duplicate_of": null
+        },
+        "r10": {
+          "supported": true,
+          "duplicate_of": "r04"
+        },
+        "r11": {
+          "supported": true,
+          "duplicate_of": null
+        }
+      }
+    },
+    {
+      "scene": "anne1-007",
+      "rep": 0,
+      "facts": {
+        "d01": {
+          "present": false,
+          "records": [],
+          "already_in_memory": false
+        },
+        "d05": {
+          "present": true,
+          "records": [
+            "r06",
+            "r09"
+          ],
+          "already_in_memory": false
+        }
+      },
+      "records": {
+        "r01": {
+          "supported": true,
+          "duplicate_of": null
+        },
+        "r02": {
+          "supported": false,
+          "duplicate_of": null
+        },
+        "r03": {
+          "supported": true,
+          "duplicate_of": null
+        },
+        "r04": {
+          "supported": true,
+          "duplicate_of": null
+        },
+        "r05": {
+          "supported": true,
+          "duplicate_of": null
+        },
+        "r06": {
+          "supported": true,
+          "duplicate_of": null
+        },
+        "r07": {
+          "supported": true,
+          "duplicate_of": null
+        },
+        "r08": {
+          "supported": true,
+          "duplicate_of": null
+        },
+        "r09": {
+          "supported": true,
+          "duplicate_of": null
+        },
+        "r10": {
+          "supported": true,
+          "duplicate_of": null
+        },
+        "r11": {
+          "supported": true,
+          "duplicate_of": null
+        }
+      }
+    },
+    {
+      "scene": "anne1-007",
+      "rep": 1,
+      "facts": {
+        "d01": {
+          "present": false,
+          "records": [],
+          "already_in_memory": false
+        },
+        "d05": {
+          "present": true,
+          "records": [
+            "r05",
+            "r12"
+          ],
+          "already_in_memory": false
+        }
+      },
+      "records": {
+        "r01": {
+          "supported": true,
+          "duplicate_of": null
+        },
+        "r02": {
+          "supported": true,
+          "duplicate_of": null
+        },
+        "r03": {
+          "supported": true,
+          "duplicate_of": null
+        },
+        "r04": {
+          "supported": false,
+          "duplicate_of": null
+        },
+        "r05": {
+          "supported": true,
+          "duplicate_of": null
+        },
+        "r06": {
+          "supported": true,
+          "duplicate_of": null
+        },
+        "r07": {
+          "supported": true,
+          "duplicate_of": null
+        },
+        "r08": {
+          "supported": true,
+          "duplicate_of": null
+        },
+        "r09": {
+          "supported": true,
+          "duplicate_of": null
+        },
+        "r10": {
+          "supported": true,
+          "duplicate_of": null
+        },
+        "r11": {
+          "supported": true,
+          "duplicate_of": null
+        },
+        "r12": {
+          "supported": true,
+          "duplicate_of": null
+        },
+        "r13": {
+          "supported": true,
+          "duplicate_of": "r11"
+        },
+        "r14": {
+          "supported": true,
+          "duplicate_of": "r09"
+        }
+      }
+    },
+    {
+      "scene": "anne1-007",
+      "rep": 2,
+      "facts": {
+        "d01": {
+          "present": false,
+          "records": [],
+          "already_in_memory": false
+        },
+        "d05": {
+          "present": true,
+          "records": [
+            "r06",
+            "r07"
+          ],
+          "already_in_memory": false
+        }
+      },
+      "records": {
+        "r01": {
+          "supported": true,
+          "duplicate_of": null
+        },
+        "r02": {
+          "supported": true,
+          "duplicate_of": null
+        },
+        "r03": {
+          "supported": true,
+          "duplicate_of": null
+        },
+        "r04": {
+          "supported": false,
+          "duplicate_of": null
+        },
+        "r05": {
+          "supported": true,
+          "duplicate_of": null
+        },
+        "r06": {
+          "supported": true,
+          "duplicate_of": null
+        },
+        "r07": {
+          "supported": true,
+          "duplicate_of": null
+        },
+        "r08": {
+          "supported": true,
+          "duplicate_of": null
+        },
+        "r09": {
+          "supported": true,
+          "duplicate_of": "r01"
+        },
+        "r10": {
+          "supported": true,
+          "duplicate_of": null
+        },
+        "r11": {
+          "supported": true,
+          "duplicate_of": null
+        },
+        "r12": {
+          "supported": true,
+          "duplicate_of": null
+        },
+        "r13": {
+          "supported": true,
+          "duplicate_of": null
+        },
+        "r14": {
+          "supported": true,
+          "duplicate_of": null
+        }
+      }
+    },
+    {
+      "scene": "anne1-012",
+      "rep": 0,
+      "facts": {
+        "d13": {
+          "present": true,
+          "records": [
+            "r17"
+          ],
+          "already_in_memory": false
+        }
+      },
+      "records": {
+        "r01": {
+          "supported": true,
+          "duplicate_of": null
+        },
+        "r02": {
+          "supported": true,
+          "duplicate_of": null
+        },
+        "r03": {
+          "supported": true,
+          "duplicate_of": null
+        },
+        "r04": {
+          "supported": true,
+          "duplicate_of": null
+        },
+        "r05": {
+          "supported": true,
+          "duplicate_of": null
+        },
+        "r06": {
+          "supported": true,
+          "duplicate_of": null
+        },
+        "r07": {
+          "supported": true,
+          "duplicate_of": null
+        },
+        "r08": {
+          "supported": true,
+          "duplicate_of": "r06"
+        },
+        "r09": {
+          "supported": true,
+          "duplicate_of": null
+        },
+        "r10": {
+          "supported": true,
+          "duplicate_of": null
+        },
+        "r11": {
+          "supported": true,
+          "duplicate_of": null
+        },
+        "r12": {
+          "supported": true,
+          "duplicate_of": null
+        },
+        "r13": {
+          "supported": true,
+          "duplicate_of": null
+        },
+        "r14": {
+          "supported": true,
+          "duplicate_of": null
+        },
+        "r15": {
+          "supported": true,
+          "duplicate_of": null
+        },
+        "r16": {
+          "supported": true,
+          "duplicate_of": "r01"
+        },
+        "r17": {
+          "supported": true,
+          "duplicate_of": null
+        },
+        "r18": {
+          "supported": true,
+          "duplicate_of": "r16"
+        },
+        "r19": {
+          "supported": true,
+          "duplicate_of": null
+        }
+      }
+    },
+    {
+      "scene": "anne1-012",
+      "rep": 1,
+      "facts": {
+        "d13": {
+          "present": true,
+          "records": [
+            "r11"
+          ],
+          "already_in_memory": false
+        }
+      },
+      "records": {
+        "r01": {
+          "supported": true,
+          "duplicate_of": null
+        },
+        "r02": {
+          "supported": true,
+          "duplicate_of": "r01"
+        },
+        "r03": {
+          "supported": true,
+          "duplicate_of": null
+        },
+        "r04": {
+          "supported": true,
+          "duplicate_of": "r01"
+        },
+        "r05": {
+          "supported": true,
+          "duplicate_of": null
+        },
+        "r06": {
+          "supported": true,
+          "duplicate_of": null
+        },
+        "r07": {
+          "supported": true,
+          "duplicate_of": null
+        },
+        "r08": {
+          "supported": true,
+          "duplicate_of": null
+        },
+        "r09": {
+          "supported": true,
+          "duplicate_of": null
+        },
+        "r10": {
+          "supported": true,
+          "duplicate_of": null
+        },
+        "r11": {
+          "supported": true,
+          "duplicate_of": null
+        },
+        "r12": {
+          "supported": true,
+          "duplicate_of": "r06"
+        },
+        "r13": {
+          "supported": true,
+          "duplicate_of": null
+        }
+      }
+    },
+    {
+      "scene": "anne1-012",
+      "rep": 2,
+      "facts": {
+        "d13": {
+          "present": true,
+          "records": [
+            "r01"
+          ],
+          "already_in_memory": false
+        }
+      },
+      "records": {
+        "r01": {
+          "supported": true,
+          "duplicate_of": null
+        },
+        "r02": {
+          "supported": true,
+          "duplicate_of": null
+        },
+        "r03": {
+          "supported": true,
+          "duplicate_of": null
+        },
+        "r04": {
+          "supported": true,
+          "duplicate_of": null
+        },
+        "r05": {
+          "supported": true,
+          "duplicate_of": "r02"
+        },
+        "r06": {
+          "supported": true,
+          "duplicate_of": "r04"
+        },
+        "r07": {
+          "supported": true,
+          "duplicate_of": "r05"
+        },
+        "r08": {
+          "supported": true,
+          "duplicate_of": null
+        },
+        "r09": {
+          "supported": true,
+          "duplicate_of": null
+        },
+        "r10": {
+          "supported": true,
+          "duplicate_of": null
+        }
+      }
+    },
+    {
+      "scene": "anne1-025",
+      "rep": 0,
+      "facts": {
+        "d27": {
+          "present": true,
+          "records": [
+            "r06",
+            "r08"
+          ],
+          "already_in_memory": false
+        }
+      },
+      "records": {
+        "r01": {
+          "supported": true,
+          "duplicate_of": null
+        },
+        "r02": {
+          "supported": false,
+          "duplicate_of": null
+        },
+        "r03": {
+          "supported": true,
+          "duplicate_of": null
+        },
+        "r04": {
+          "supported": true,
+          "duplicate_of": null
+        },
+        "r05": {
+          "supported": true,
+          "duplicate_of": null
+        },
+        "r06": {
+          "supported": true,
+          "duplicate_of": null
+        },
+        "r07": {
+          "supported": true,
+          "duplicate_of": null
+        },
+        "r08": {
+          "supported": true,
+          "duplicate_of": null
+        },
+        "r09": {
+          "supported": true,
+          "duplicate_of": null
+        },
+        "r10": {
+          "supported": true,
+          "duplicate_of": null
+        },
+        "r11": {
+          "supported": false,
+          "duplicate_of": null
+        },
+        "r12": {
+          "supported": true,
+          "duplicate_of": null
+        },
+        "r13": {
+          "supported": true,
+          "duplicate_of": null
+        },
+        "r14": {
+          "supported": true,
+          "duplicate_of": null
+        },
+        "r15": {
+          "supported": true,
+          "duplicate_of": null
+        }
+      }
+    },
+    {
+      "scene": "anne1-025",
+      "rep": 1,
+      "facts": {
+        "d27": {
+          "present": true,
+          "records": [
+            "r12",
+            "r13"
+          ],
+          "already_in_memory": false
+        }
+      },
+      "records": {
+        "r01": {
+          "supported": false,
+          "duplicate_of": null
+        },
+        "r02": {
+          "supported": true,
+          "duplicate_of": null
+        },
+        "r03": {
+          "supported": true,
+          "duplicate_of": null
+        },
+        "r04": {
+          "supported": true,
+          "duplicate_of": null
+        },
+        "r05": {
+          "supported": true,
+          "duplicate_of": null
+        },
+        "r06": {
+          "supported": true,
+          "duplicate_of": null
+        },
+        "r07": {
+          "supported": true,
+          "duplicate_of": null
+        },
+        "r08": {
+          "supported": true,
+          "duplicate_of": null
+        },
+        "r09": {
+          "supported": true,
+          "duplicate_of": null
+        },
+        "r10": {
+          "supported": true,
+          "duplicate_of": null
+        },
+        "r11": {
+          "supported": true,
+          "duplicate_of": null
+        },
+        "r12": {
+          "supported": true,
+          "duplicate_of": null
+        },
+        "r13": {
+          "supported": true,
+          "duplicate_of": null
+        },
+        "r14": {
+          "supported": true,
+          "duplicate_of": null
+        }
+      }
+    },
+    {
+      "scene": "anne1-025",
+      "rep": 2,
+      "facts": {
+        "d27": {
+          "present": true,
+          "records": [
+            "r05"
+          ],
+          "already_in_memory": false
+        }
+      },
+      "records": {
+        "r01": {
+          "supported": true,
+          "duplicate_of": null
+        },
+        "r02": {
+          "supported": true,
+          "duplicate_of": null
+        },
+        "r03": {
+          "supported": true,
+          "duplicate_of": null
+        },
+        "r04": {
+          "supported": true,
+          "duplicate_of": null
+        },
+        "r05": {
+          "supported": true,
+          "duplicate_of": null
+        },
+        "r06": {
+          "supported": true,
+          "duplicate_of": null
+        },
+        "r07": {
+          "supported": true,
+          "duplicate_of": null
+        },
+        "r08": {
+          "supported": true,
+          "duplicate_of": null
+        },
+        "r09": {
+          "supported": true,
+          "duplicate_of": null
+        },
+        "r10": {
+          "supported": true,
+          "duplicate_of": null
+        },
+        "r11": {
+          "supported": true,
+          "duplicate_of": null
+        },
+        "r12": {
+          "supported": true,
+          "duplicate_of": null
+        },
+        "r13": {
+          "supported": true,
+          "duplicate_of": "r02"
+        },
+        "r14": {
+          "supported": true,
+          "duplicate_of": null
+        }
+      }
+    },
+    {
+      "scene": "anne2-004",
+      "rep": 0,
+      "facts": {
+        "d19": {
+          "present": true,
+          "records": [
+            "r05"
+          ],
+          "already_in_memory": false
+        }
+      },
+      "records": {
+        "r01": {
+          "supported": true,
+          "duplicate_of": null
+        },
+        "r02": {
+          "supported": true,
+          "duplicate_of": null
+        },
+        "r03": {
+          "supported": false,
+          "duplicate_of": null
+        },
+        "r04": {
+          "supported": true,
+          "duplicate_of": null
+        },
+        "r05": {
+          "supported": true,
+          "duplicate_of": null
+        },
+        "r06": {
+          "supported": true,
+          "duplicate_of": null
+        },
+        "r07": {
+          "supported": true,
+          "duplicate_of": null
+        },
+        "r08": {
+          "supported": true,
+          "duplicate_of": "r07"
+        },
+        "r09": {
+          "supported": true,
+          "duplicate_of": null
+        },
+        "r10": {
+          "supported": true,
+          "duplicate_of": null
+        },
+        "r11": {
+          "supported": true,
+          "duplicate_of": null
+        },
+        "r12": {
+          "supported": true,
+          "duplicate_of": "r11"
+        }
+      }
+    },
+    {
+      "scene": "anne2-004",
+      "rep": 1,
+      "facts": {
+        "d19": {
+          "present": true,
+          "records": [
+            "r14"
+          ],
+          "already_in_memory": false
+        }
+      },
+      "records": {
+        "r01": {
+          "supported": true,
+          "duplicate_of": null
+        },
+        "r02": {
+          "supported": true,
+          "duplicate_of": null
+        },
+        "r03": {
+          "supported": true,
+          "duplicate_of": null
+        },
+        "r04": {
+          "supported": true,
+          "duplicate_of": null
+        },
+        "r05": {
+          "supported": true,
+          "duplicate_of": null
+        },
+        "r06": {
+          "supported": true,
+          "duplicate_of": null
+        },
+        "r07": {
+          "supported": true,
+          "duplicate_of": null
+        },
+        "r08": {
+          "supported": true,
+          "duplicate_of": null
+        },
+        "r09": {
+          "supported": true,
+          "duplicate_of": null
+        },
+        "r10": {
+          "supported": true,
+          "duplicate_of": null
+        },
+        "r11": {
+          "supported": true,
+          "duplicate_of": "r10"
+        },
+        "r12": {
+          "supported": true,
+          "duplicate_of": "r04"
+        },
+        "r13": {
+          "supported": true,
+          "duplicate_of": null
+        },
+        "r14": {
+          "supported": true,
+          "duplicate_of": null
+        }
+      }
+    },
+    {
+      "scene": "anne2-004",
+      "rep": 2,
+      "facts": {
+        "d19": {
+          "present": false,
+          "records": [],
+          "already_in_memory": false
+        }
+      },
+      "records": {
+        "r01": {
+          "supported": true,
+          "duplicate_of": null
+        },
+        "r02": {
+          "supported": true,
+          "duplicate_of": null
+        },
+        "r03": {
+          "supported": true,
+          "duplicate_of": null
+        },
+        "r04": {
+          "supported": true,
+          "duplicate_of": null
+        },
+        "r05": {
+          "supported": true,
+          "duplicate_of": null
+        },
+        "r06": {
+          "supported": true,
+          "duplicate_of": "r04"
+        },
+        "r07": {
+          "supported": true,
+          "duplicate_of": null
+        },
+        "r08": {
+          "supported": true,
+          "duplicate_of": null
+        },
+        "r09": {
+          "supported": true,
+          "duplicate_of": null
+        },
+        "r10": {
+          "supported": true,
+          "duplicate_of": "r09"
+        },
+        "r11": {
+          "supported": true,
+          "duplicate_of": "r05"
+        },
+        "r12": {
+          "supported": true,
+          "duplicate_of": "r10"
+        }
+      }
+    },
+    {
+      "scene": "anne2-016",
+      "rep": 0,
+      "facts": {
+        "d26": {
+          "present": true,
+          "records": [
+            "r07"
+          ],
+          "already_in_memory": false
+        }
+      },
+      "records": {
+        "r01": {
+          "supported": true,
+          "duplicate_of": null
+        },
+        "r02": {
+          "supported": false,
+          "duplicate_of": null
+        },
+        "r03": {
+          "supported": false,
+          "duplicate_of": null
+        },
+        "r04": {
+          "supported": false,
+          "duplicate_of": null
+        },
+        "r05": {
+          "supported": true,
+          "duplicate_of": null
+        },
+        "r06": {
+          "supported": true,
+          "duplicate_of": null
+        },
+        "r07": {
+          "supported": true,
+          "duplicate_of": null
+        },
+        "r08": {
+          "supported": false,
+          "duplicate_of": "r03"
+        }
+      }
+    },
+    {
+      "scene": "anne2-016",
+      "rep": 1,
+      "facts": {
+        "d26": {
+          "present": true,
+          "records": [
+            "r03"
+          ],
+          "already_in_memory": false
+        }
+      },
+      "records": {
+        "r01": {
+          "supported": true,
+          "duplicate_of": null
+        },
+        "r02": {
+          "supported": false,
+          "duplicate_of": null
+        },
+        "r03": {
+          "supported": true,
+          "duplicate_of": null
+        },
+        "r04": {
+          "supported": false,
+          "duplicate_of": null
+        },
+        "r05": {
+          "supported": true,
+          "duplicate_of": null
+        },
+        "r06": {
+          "supported": true,
+          "duplicate_of": null
+        },
+        "r07": {
+          "supported": true,
+          "duplicate_of": null
+        },
+        "r08": {
+          "supported": true,
+          "duplicate_of": null
+        },
+        "r09": {
+          "supported": true,
+          "duplicate_of": null
+        },
+        "r10": {
+          "supported": true,
+          "duplicate_of": null
+        }
+      }
+    },
+    {
+      "scene": "anne2-016",
+      "rep": 2,
+      "facts": {
+        "d26": {
+          "present": true,
+          "records": [
+            "r04"
+          ],
+          "already_in_memory": false
+        }
+      },
+      "records": {
+        "r01": {
+          "supported": true,
+          "duplicate_of": null
+        },
+        "r02": {
+          "supported": true,
+          "duplicate_of": null
+        },
+        "r03": {
+          "supported": true,
+          "duplicate_of": null
+        },
+        "r04": {
+          "supported": true,
+          "duplicate_of": null
+        },
+        "r05": {
+          "supported": true,
+          "duplicate_of": null
+        },
+        "r06": {
+          "supported": false,
+          "duplicate_of": null
+        },
+        "r07": {
+          "supported": false,
+          "duplicate_of": "r06"
+        }
+      }
+    }
+  ],
+  "notes": "In anne1-004 rep 0, r03 mentions renaming 'the pond' to the Lake of Shining Waters and r10 mentions 'Barry's pond', so neither single record establishes the identity between Barry's pond and the Lake of Shining Waters. In anne2-016, records calling Annetta 'Annetta Bell' are marked unsupported because her surname is neither in the scene text nor in the provided character list."
+}
