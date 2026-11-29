@@ -120,7 +120,7 @@ def capture_profile(repo,story_id,name,expected_revision,include_evaluator=False
         role=RoleSettings.model_validate(settings[name_role])
         def portable(stage,id):
             ref=validate_role_prompt(repo,story_id,stage,role.model_copy(update={'prompt_version_id':id}) if stage in STAGE_PROMPT_KEYS else role)
-            # A custom memory prompt keeps its stored v2/v3 wire contract when exported.
+            # A custom memory prompt keeps its stored v2-v4 wire contract when exported.
             return {'text':repo.read_text(id) if id else None,'contract':(ref.prompt_contract if ref else expected_contract(stage,role)).model_dump()}
         prompt=portable(STAGES[name_role],role.prompt_version_id)
         prepare=portable('prepare',role.prepare_prompt_version_id) if name_role=='planner' else None

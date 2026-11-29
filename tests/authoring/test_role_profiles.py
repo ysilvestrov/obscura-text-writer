@@ -72,6 +72,25 @@ def test_import_rejects_unsafe_or_incompatible_document(tmp_path,change):
     assert 'private-secret' not in str(exc.value) and 'malicious.exe' not in str(exc.value)
 
 
+def test_profile_import_v4(tmp_path):
+    from storygen.domain import PromptContract
+    repo,source,_=seeded(tmp_path)
+    v4=PromptContract(stage='memory',mode='evidence_delta',schema_version=4)
+    prompt=repo.save_version(source.id,None,'prompt','Власний промпт пам’яті v4.',[],prompt_contract=v4)
+    roles=repo.read_role_settings(source.id)
+    roles['memory']={**roles['memory'],'memory_mode':'evidence_delta','prompt_version_id':prompt.id}
+    repo.write_role_settings(source.id,roles,repo.get_story(source.id).revision)
+    source=repo.get_story(source.id)
+    saved=capture_profile(repo,source.id,'З v4',source.revision)
+    raw=export_profile(repo,saved['id'],1)
+    assert json.loads(raw)['roles']['memory']['prompt']['contract']['schema_version']==4
+    assert parse_profile(raw).roles['memory'].prompt.contract==v4
+    target=repo.create_story(StoryCreate(title='Ціль'))
+    apply_profile(repo,target.id,saved['id'],1,target.revision)
+    ref=repo.get_version(repo.read_role_settings(target.id)['memory']['prompt_version_id'])
+    assert ref.prompt_contract==v4 and repo.read_text(ref.id)=='Власний промпт пам’яті v4.'
+
+
 def test_evaluator_is_optional_and_import_does_not_transfer_calibration(tmp_path):
     from storygen.evaluation.story_adapter import EvaluationSettings, save_evaluation_settings, get_evaluation_settings
     from storygen.evaluation.models import EvaluatorConfig

@@ -66,17 +66,17 @@ def test_custom_v2_and_v3_memory_prompts_are_incompatible(tmp_path):
     assert memory_wire_version(ref) == 4
 
 
-def test_upgrade_flag_assigns_v4(tmp_path):
+def test_upgrade_flag_assigns_v5(tmp_path):
     from storygen.web.routes_settings import SettingsChange, configure_prompts
     repo, story, _ = prepared(tmp_path)
-    for version in (2, 3):
+    for version in (2, 3, 4):
         old = custom(repo, story, version)
         settings = role(prompt_version_id=old.id)
         change = SettingsChange(expected_revision=repo.get_story(story.id).revision, role='memory', settings=settings,
             prompt_text='Оновлений промпт пам’яті.', upgrade_memory_wire=True)
         upgraded = configure_prompts(repo, story.id, change, settings)
         assert upgraded.prompt_version_id != old.id
-        assert repo.get_version(upgraded.prompt_version_id).prompt_contract.schema_version == 4
+        assert repo.get_version(upgraded.prompt_version_id).prompt_contract.schema_version == 5
         assert repo.get_version(old.id).prompt_contract.schema_version == version
         # Without the explicit flag the stored old contract stays and preflight keeps rejecting it.
         kept = configure_prompts(repo, story.id, change.model_copy(update={'upgrade_memory_wire': False}), settings)

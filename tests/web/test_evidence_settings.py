@@ -54,22 +54,22 @@ def test_old_custom_memory_prompt_save_requires_upgrade(tmp_path, change, versio
     client, story_id, settings = _v2_memory_story(tmp_path, version)
     try:
         response = _put(client, story_id, role='memory', settings=settings, **change)
-        assert response.status_code == 400 and 'memory/evidence_delta/4' in response.text
+        assert response.status_code == 400 and 'memory/evidence_delta/5' in response.text
         assert _saved_contract(client, story_id)['schema_version'] == version
     finally:
         client.__exit__(None, None, None)
 
 
-def test_new_custom_memory_prompt_and_standard_reset_get_v4(tmp_path):
+def test_new_custom_memory_prompt_and_standard_reset_get_v5(tmp_path):
     client, story_id, settings = _v2_memory_story(tmp_path)
     try:
         response = _put(client, story_id, role='memory', settings=settings, prompt_text='')
         assert response.status_code == 200, response.text
-        assert _saved_contract(client, story_id)['schema_version'] == 4
+        assert _saved_contract(client, story_id)['schema_version'] == 5
         response = _put(client, story_id, role='memory', settings={**settings, 'prompt_version_id': None},
                         prompt_text='Новий власний промпт.')
         assert response.status_code == 200, response.text
-        assert _saved_contract(client, story_id) == {'stage': 'memory', 'mode': 'evidence_delta', 'schema_version': 4}
+        assert _saved_contract(client, story_id) == {'stage': 'memory', 'mode': 'evidence_delta', 'schema_version': 5}
     finally:
         client.__exit__(None, None, None)
 
@@ -92,19 +92,43 @@ def _put(client, story_id, **body):
     return client.put(f'/api/stories/{story_id}/settings', json={'expected_revision': revision, **body})
 
 
-@pytest.mark.parametrize('version', [2, 3])
+@pytest.mark.parametrize('version', [2, 3, 4])
 @pytest.mark.parametrize('change', [
-    {'prompt_text': 'Новий текст для v4.'},
+    {'prompt_text': 'Новий текст для v5.'},
     {'confirm_prompt_contract': True},
 ])
-def test_upgrade_memory_wire_saves_v4_contract(tmp_path, change, version):
+def test_upgrade_to_v5(tmp_path, change, version):
     client, story_id, settings = _v2_memory_story(tmp_path, version)
     try:
         response = _put(client, story_id, role='memory', settings=settings, upgrade_memory_wire=True, **change)
         assert response.status_code == 200, response.text
         contract = _saved_contract(client, story_id)
-        assert contract == {'stage': 'memory', 'mode': 'evidence_delta', 'schema_version': 4}
+        assert contract == {'stage': 'memory', 'mode': 'evidence_delta', 'schema_version': 5}
         assert client.get(f'/api/stories/{story_id}/settings').json()['roles']['memory']['prompt_version_id']
+    finally:
+        client.__exit__(None, None, None)
+
+
+def test_upgrade_error_for_other_role_has_no_version(tmp_path):
+    client, story_id, _ = _v2_memory_story(tmp_path)
+    try:
+        r = _put(client, story_id, role='writer', settings={'provider': {'model': 'fake'}},
+                 prompt_text='Власний writer.', upgrade_memory_wire=True)
+        assert r.status_code == 400 and 'v4' not in r.text and 'v5' not in r.text
+    finally:
+        client.__exit__(None, None, None)
+
+
+@pytest.mark.parametrize('change', [
+    {'prompt_text': 'Змінений власний промпт пам’яті v4.'},
+    {'confirm_prompt_contract': True},
+])
+def test_edit_custom_v4_keeps_v4(tmp_path, change):
+    client, story_id, settings = _v2_memory_story(tmp_path, 4)
+    try:
+        response = _put(client, story_id, role='memory', settings=settings, **change)
+        assert response.status_code == 200, response.text
+        assert _saved_contract(client, story_id) == {'stage': 'memory', 'mode': 'evidence_delta', 'schema_version': 4}
     finally:
         client.__exit__(None, None, None)
 
@@ -119,7 +143,7 @@ def test_upgrade_with_standard_or_blank_text_returns_builtin(tmp_path, standard)
         response = _put(client, story_id, role='memory', settings=settings, upgrade_memory_wire=True, prompt_text=text)
         assert response.status_code == 200, response.text
         assert client.get(f'/api/stories/{story_id}/settings').json()['roles']['memory']['prompt_version_id'] is None
-        assert _saved_contract(client, story_id)['schema_version'] == 4
+        assert _saved_contract(client, story_id)['schema_version'] == 5
     finally:
         client.__exit__(None, None, None)
 
@@ -135,7 +159,7 @@ def test_upgrade_rejected_for_non_memory_role(tmp_path):
         r = _put(client, story_id, role='memory', settings={**settings, 'memory_mode': 'snapshot'},
                  prompt_text='Власний.', upgrade_memory_wire=True)
         assert r.status_code == 200, r.text
-        assert _saved_contract(client, story_id)['schema_version'] == 4
+        assert _saved_contract(client, story_id)['schema_version'] == 5
     finally:
         client.__exit__(None, None, None)
 
