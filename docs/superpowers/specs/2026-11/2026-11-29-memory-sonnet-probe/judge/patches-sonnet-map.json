@@ -1,0 +1,289 @@
+{
+ "scenes": {
+  "anne1-002": {
+   "facts": [
+    "d23"
+   ],
+   "reps": {
+    "0": {
+     "r01": "haiku_v0",
+     "r02": "haiku_v0",
+     "r03": "haiku_v0",
+     "r04": "sonnet_v0",
+     "r05": "sonnet_v0",
+     "r06": "sonnet_v0",
+     "r07": "sonnet_v0",
+     "r08": "sonnet_v0",
+     "r09": "sonnet_v0",
+     "r10": "sonnet_v0",
+     "r11": "haiku_v0",
+     "r12": "sonnet_v0"
+    },
+    "1": {
+     "r01": "haiku_v0",
+     "r02": "sonnet_v0",
+     "r03": "sonnet_v0",
+     "r04": "haiku_v0",
+     "r05": "haiku_v0",
+     "r06": "haiku_v0",
+     "r07": "sonnet_v0",
+     "r08": "sonnet_v0",
+     "r09": "sonnet_v0",
+     "r10": "haiku_v0",
+     "r11": "sonnet_v0",
+     "r12": "sonnet_v0"
+    },
+    "2": {
+     "r01": "sonnet_v0",
+     "r02": "sonnet_v0",
+     "r03": "sonnet_v0",
+     "r04": "sonnet_v0",
+     "r05": "haiku_v0",
+     "r06": "sonnet_v0",
+     "r07": "sonnet_v0",
+     "r08": "haiku_v0",
+     "r09": "haiku_v0",
+     "r10": "haiku_v0",
+     "r11": "haiku_v0",
+     "r12": "haiku_v0",
+     "r13": "haiku_v0"
+    }
+   }
+  },
+  "anne1-004": {
+   "facts": [
+    "d24"
+   ],
+   "reps": {
+    "0": {
+     "r01": "haiku_v0",
+     "r02": "haiku_v0",
+     "r03": "sonnet_v0",
+     "r04": "haiku_v0",
+     "r05": "sonnet_v0",
+     "r06": "sonnet_v0",
+     "r07": "sonnet_v0",
+     "r08": "haiku_v0",
+     "r09": "sonnet_v0",
+     "r10": "haiku_v0",
+     "r11": "sonnet_v0",
+     "r12": "sonnet_v0"
+    },
+    "1": {
+     "r01": "sonnet_v0",
+     "r02": "sonnet_v0",
+     "r03": "sonnet_v0",
+     "r04": "haiku_v0",
+     "r05": "sonnet_v0",
+     "r06": "sonnet_v0",
+     "r07": "haiku_v0",
+     "r08": "sonnet_v0",
+     "r09": "haiku_v0",
+     "r10": "haiku_v0",
+     "r11": "sonnet_v0",
+     "r12": "sonnet_v0",
+     "r13": "haiku_v0"
+    },
+    "2": {
+     "r01": "sonnet_v0",
+     "r02": "sonnet_v0",
+     "r03": "sonnet_v0",
+     "r04": "sonnet_v0",
+     "r05": "haiku_v0",
+     "r06": "sonnet_v0",
+     "r07": "sonnet_v0",
+     "r08": "haiku_v0",
+     "r09": "haiku_v0",
+     "r10": "haiku_v0",
+     "r11": "sonnet_v0",
+     "r12": "haiku_v0",
+     "r13": "sonnet_v0",
+     "r14": "haiku_v0"
+    }
+   }
+  },
+  "anne1-007": {
+   "facts": [
+    "d01",
+    "d05"
+   ],
+   "reps": {
+    "0": {
+     "r01": "sonnet_v0",
+     "r02": "sonnet_v0",
+     "r03": "sonnet_v0",
+     "r04": "sonnet_v0",
+     "r05": "sonnet_v0",
+     "r06": "sonnet_v0",
+     "r07": "sonnet_v0",
+     "r08": "sonnet_v0",
+     "r09": "haiku_v0",
+     "r10": "haiku_v0",
+     "r11": "haiku_v0",
+     "r12": "haiku_v0",
+     "r13": "haiku_v0"
+    },
+    "1": {
+     "r01": "haiku_v0",
+     "r02": "haiku_v0",
+     "r03": "sonnet_v0",
+     "r04": "sonnet_v0",
+     "r05": "sonnet_v0",
+     "r06": "haiku_v0",
+     "r07": "sonnet_v0",
+     "r08": "sonnet_v0",
+     "r09": "haiku_v0",
+     "r10": "haiku_v0",
+     "r11": "sonnet_v0",
+     "r12": "haiku_v0"
+    },
+    "2": {
+     "r01": "haiku_v0",
+     "r02": "haiku_v0",
+     "r03": "sonnet_v0",
+     "r04": "haiku_v0",
+     "r05": "sonnet_v0",
+     "r06": "haiku_v0",
+     "r07": "sonnet_v0",
+     "r08": "haiku_v0",
+     "r09": "haiku_v0",
+     "r10": "haiku_v0",
+     "r11": "sonnet_v0",
+     "r12": "sonnet_v0",
+     "r13": "sonnet_v0",
+     "r14": "sonnet_v0"
+    }
+   }
+  },
+  "anne1-012": {
+   "facts": [
+    "d13"
+   ],
+   "reps": {
+    "0": {
+     "r01": "haiku_v0",
+     "r02": "sonnet_v0_raw",
+     "r03": "haiku_v0",
+     "r04": "sonnet_v0_raw",
+     "r05": "haiku_v0",
+     "r06": "haiku_v0",
+     "r07": "sonnet_v0_raw",
+     "r08": "haiku_v0",
+     "r09": "haiku_v0",
+     "r10": "sonnet_v0_raw",
+     "r11": "haiku_v0",
+     "r12": "haiku_v0",
+     "r13": "haiku_v0",
+     "r14": "sonnet_v0_raw",
+     "r15": "haiku_v0",
+     "r16": "haiku_v0",
+     "r17": "sonnet_v0_raw",
+     "r18": "haiku_v0",
+     "r19": "haiku_v0"
+    },
+    "1": {
+     "r01": "haiku_v0",
+     "r02": "sonnet_v0_raw",
+     "r03": "haiku_v0",
+     "r04": "sonnet_v0_raw",
+     "r05": "sonnet_v0_raw",
+     "r06": "haiku_v0",
+     "r07": "haiku_v0",
+     "r08": "haiku_v0",
+     "r09": "sonnet_v0_raw",
+     "r10": "haiku_v0",
+     "r11": "haiku_v0",
+     "r12": "sonnet_v0_raw",
+     "r13": "haiku_v0",
+     "r14": "sonnet_v0_raw",
+     "r15": "sonnet_v0_raw"
+    },
+    "2": {
+     "r01": "haiku_v0",
+     "r02": "sonnet_v0_raw",
+     "r03": "sonnet_v0_raw",
+     "r04": "haiku_v0",
+     "r05": "haiku_v0",
+     "r06": "sonnet_v0_raw",
+     "r07": "sonnet_v0_raw",
+     "r08": "haiku_v0",
+     "r09": "haiku_v0",
+     "r10": "sonnet_v0_raw",
+     "r11": "haiku_v0",
+     "r12": "haiku_v0",
+     "r13": "sonnet_v0_raw",
+     "r14": "haiku_v0",
+     "r15": "sonnet_v0_raw",
+     "r16": "sonnet_v0_raw"
+    }
+   }
+  },
+  "anne1-025": {
+   "facts": [
+    "d27"
+   ],
+   "reps": {
+    "0": {
+     "r01": "sonnet_v0",
+     "r02": "sonnet_v0",
+     "r03": "sonnet_v0",
+     "r04": "sonnet_v0",
+     "r05": "sonnet_v0",
+     "r06": "sonnet_v0",
+     "r07": "sonnet_v0",
+     "r08": "haiku_v0",
+     "r09": "haiku_v0",
+     "r10": "sonnet_v0",
+     "r11": "haiku_v0",
+     "r12": "haiku_v0",
+     "r13": "haiku_v0",
+     "r14": "haiku_v0",
+     "r15": "sonnet_v0",
+     "r16": "sonnet_v0",
+     "r17": "haiku_v0",
+     "r18": "sonnet_v0",
+     "r19": "sonnet_v0",
+     "r20": "sonnet_v0",
+     "r21": "haiku_v0"
+    },
+    "1": {
+     "r01": "haiku_v0",
+     "r02": "sonnet_v0",
+     "r03": "haiku_v0",
+     "r04": "sonnet_v0",
+     "r05": "sonnet_v0",
+     "r06": "haiku_v0",
+     "r07": "sonnet_v0",
+     "r08": "haiku_v0",
+     "r09": "haiku_v0",
+     "r10": "sonnet_v0",
+     "r11": "haiku_v0",
+     "r12": "haiku_v0",
+     "r13": "sonnet_v0",
+     "r14": "sonnet_v0",
+     "r15": "haiku_v0",
+     "r16": "sonnet_v0",
+     "r17": "sonnet_v0",
+     "r18": "sonnet_v0",
+     "r19": "sonnet_v0"
+    },
+    "2": {
+     "r01": "haiku_v0",
+     "r02": "haiku_v0",
+     "r03": "haiku_v0",
+     "r04": "sonnet_v0_raw",
+     "r05": "sonnet_v0_raw",
+     "r06": "sonnet_v0_raw",
+     "r07": "sonnet_v0_raw",
+     "r08": "sonnet_v0_raw",
+     "r09": "haiku_v0",
+     "r10": "sonnet_v0_raw",
+     "r11": "haiku_v0",
+     "r12": "sonnet_v0_raw",
+     "r13": "haiku_v0",
+     "r14": "haiku_v0"
+    }
+   }
+  }
+ }
+}
