@@ -19,6 +19,6 @@ def test_review_bulk_select_labels_in_both_locales():
     import json
     root=Path(__file__).resolve().parents[2]/'src/storygen/web/static'
     catalog=json.loads((root/'i18n.json').read_text(encoding='utf-8'))
-    for key in ('rewrite.select_all','review.clear_all','review.select_typography','review.select_typography_hint'):
+    for key in ('rewrite.select_all','change_review.clear_all','change_review.select_typography','change_review.select_typography_hint'):
         for locale in ('uk','en'):
             assert catalog[locale][key].strip(),(locale,key)
