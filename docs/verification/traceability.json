@@ -1290,6 +1290,8 @@
         "tests/authoring/test_docx_text.py::test_offsets_with_marks_and_second_paragraph",
         "tests/authoring/test_docx_text.py::test_plain_keeps_lines",
         "tests/authoring/test_docx_text.py::test_emphasis_across_runs_roundtrips",
+        "tests/authoring/test_docx_text.py::test_formatted_paragraph_with_line_break_roundtrips",
+        "tests/authoring/test_docx_text.py::test_formatted_word_paragraph_with_break_keeps_marks",
         "tests/authoring/test_docx_text.py::test_adjacent_runs_with_shared_flags",
         "tests/authoring/test_docx_text.py::test_formatted_edge_space_moves_outside_the_mark",
         "tests/authoring/test_docx_text.py::test_single_line_blocks_do_not_roundtrip",
