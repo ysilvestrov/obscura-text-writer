@@ -71,7 +71,7 @@ def test_extractor_borrows_memory_role():
 def test_no_memory_role_is_none():
     assert resolve_extractor({'writer': memory_role()}) is None
     assert resolve_extractor({'memory': RoleSettings(provider=ProviderSettings(model=' '))}) is None
-    assert 'Пам\'ять' in NO_MEMORY_ROLE and 'читає прозу' in NO_MEMORY_ROLE
+    assert 'Архіваріуса' in NO_MEMORY_ROLE and 'читає прозу' in NO_MEMORY_ROLE
 
 
 @pytest.mark.req('CHARACTER-EXTRACT')

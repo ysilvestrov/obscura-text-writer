@@ -46,7 +46,7 @@ export function diagnostic(text){
   if(text.length<=6000)for(const entry of diagnosticPatterns){const match=entry.pattern.exec(text);if(match){const params=Object.fromEntries(entry.names.map((name,index)=>[name,match[index+1]]));for(const name of nestedParams(entry.key))params[name]=diagnostic(params[name]);return t(entry.key,params)}}
   const suffix=text.length<=6000?suffixed(text):null;
   if(suffix!==null)return suffix;
-  for(const[uk,en]of [['Некоректні дані: ','Invalid data: '],['Помилка редактора: ','Editor error: '],['Помилка планувальника: ','Planner error: ']])for(const prefix of [uk,en])if(text.startsWith(prefix))return (getLocale()==='en'?en:uk)+diagnostic(text.slice(prefix.length));
+  for(const[uk,en]of [['Некоректні дані: ','Invalid data: '],['Помилка Стиліста: ','Redactor error: '],['Помилка Драматурга: ','Dramaturg error: ']])for(const prefix of [uk,en])if(text.startsWith(prefix))return (getLocale()==='en'?en:uk)+diagnostic(text.slice(prefix.length));
   return text;
 }
 // A run warning holds one warning per line (merge_warnings): translate each line alone, so two warnings never match one pattern.

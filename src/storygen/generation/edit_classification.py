@@ -57,7 +57,7 @@ def classification_state(repo,attempt,fingerprint):
     valid=next((a for a in reversed(history) if a.state=='completed' and a.context.get('classification_result')),None)
     editor=get_role_settings(repo,attempt.story_id).get('editor')
     config=editor.classification if editor else None
-    reason=None if config else 'Налаштуйте окремий профіль класифікатора в ролі редактора'
+    reason=None if config else 'Налаштуйте окремий профіль класифікатора в ролі Стиліста'
     if config and any(a.stage=='classify' and a.context.get('classification_refusal') and a.context.get('classification_identity')==identity(config.provider) for a in repo.list_attempts(attempt.story_id,context_key='classification_refusal')):
         reason='Цей класифікатор уже відмовився для цього оповідання; оберіть іншу модель'
     active=any(r.request.mode=='classify' and r.request.proposal_attempt_id==attempt.id and r.state in {'queued','running','pause_requested','cancellation_requested'} for r in repo.list_runs(attempt.story_id))

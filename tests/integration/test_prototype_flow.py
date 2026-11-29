@@ -176,7 +176,7 @@ def test_refusal_mid_run_blocks_next_scene_with_explanation(tmp_path):
         failed=wait(worker,run.id,{'completed','failed'})
     finally:worker.stop()
     assert failed.state=='failed'
-    assert 'уже відмовила ролі «Письменник»' in failed.error and '0/0/0' in failed.error
+    assert 'уже відмовила ролі «Белетрист»' in failed.error and '0/0/0' in failed.error
     assert gateway.calls[-1]==(scenes[1].id,'brief')  # the writer is never called for the next scene
     assert ('draft' not in {stage for scene_id,stage in gateway.calls if scene_id==scenes[1].id})
     assert repo.list_attempts(story.id,run.id)[-1].stage=='brief'

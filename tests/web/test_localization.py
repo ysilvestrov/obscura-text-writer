@@ -74,7 +74,7 @@ def test_model_policy_block_texts_are_translated_with_role_and_parameters():
         assert diagnostic('Некоректні дані: ' + refusal, 'en') == 'Invalid data: ' + translate(
             f'policy.block.refusal.{role}', 'en', p0='vendor/m-1', p1='1/0/0', p2='2/0/0')
     assert diagnostic(CONSENT_REQUIRED.format(model='x/y', rating='1/0/0', role=ROLE_LABELS['memory']), 'en') == (
-        'Model “x/y” has no Uncensored mark, and this request is rated 1/0/0. Confirm in the “Memory” role settings '
+        'Model “x/y” has no Uncensored mark, and this request is rated 1/0/0. Confirm in the “Archivist” role settings '
         'that you agree to calls of this model for adult content, or choose another model.')
 
 
