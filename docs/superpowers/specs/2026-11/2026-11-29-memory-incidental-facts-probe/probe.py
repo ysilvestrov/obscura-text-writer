@@ -227,10 +227,15 @@ def cmd_check(work: Path) -> None:
                 req, system = request_for(rec, variant, role)
                 assert req.user == base.user and req.fragments == base.fragments, (scene_id, variant)
                 assert system != base.system, (scene_id, variant)
+                # Зміна — рівно вставка V1 і/або заміна рядка ліміту: відкат її дає побайтово базовий текст.
+                undone = system
                 if variant in ('V1', 'V3'):
-                    assert variant_text('V1') in system
+                    assert undone.count(variant_text('V1') + '\n') == 1, (scene_id, variant)
+                    undone = undone.replace(variant_text('V1') + '\n', '', 1)
                 if variant in ('V2', 'V3'):
-                    assert V2_ANCHOR not in system and variant_text('V2') in system
+                    assert V2_ANCHOR not in undone and undone.count(variant_text('V2')) == 1, (scene_id, variant)
+                    undone = undone.replace(variant_text('V2'), V2_ANCHOR, 1)
+                assert undone == base.system, (scene_id, variant, 'зміна не лише інструкцій')
     pool = candidates(work, corp, set(facts.values()))
     print(json.dumps({'check': 'ok', 'fact_scenes': facts, 'candidates': len(pool)}, ensure_ascii=False))
 
@@ -442,8 +447,9 @@ def cmd_report(round_no: int | None) -> None:
                  'avg_completion_tokens': round(sum(r.get('completion_tokens', 0) for r in items) / len(items), 1),
                  'usd': str(sum((Decimal(r.get('usd', '0')) for r in items if not r.get('cached')), Decimal('0')))}
         if scope == 'patches':
-            entry['measure_passed'] = sorted(k for k in MEASURE if sum(hits.get(k, [])) >= 2)
-            entry['regress_kept'] = sorted(k for k in REGRESS if sum(hits.get(k, [])) >= 2)
+            # Факт, уже записаний у попередній пам'яті, — «відомо»: ні пропуском, ні утриманням не рахується.
+            entry['measure_passed'] = sorted(k for k in MEASURE if not known.get(k) and sum(hits.get(k, [])) >= 2)
+            entry['regress_kept'] = sorted(k for k in REGRESS if not known.get(k) and sum(hits.get(k, [])) >= 2)
         else:
             # Факт, уже записаний у попередній пам'яті, — «відомо», не пропуск: поза знаменником (специфікація §5).
             flat = [h for k, v in hits.items() if not known.get(k) for h in v]
