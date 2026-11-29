@@ -443,10 +443,19 @@ def shot(page,path,shots):
 def main(argv=None):
     if hasattr(sys.stdout,'reconfigure'):sys.stdout.reconfigure(encoding='utf-8')
     parser=argparse.ArgumentParser(description='Зняти знімки сайту інструкцій з нейтральних творів.')
-    parser.add_argument('--work-dir',help='порожній каталог для тимчасових даних (типово новий у C:/tmp)')
+    parser.add_argument('--work-dir',help='порожній каталог для тимчасових даних (типово новий у C:\\tmp\\shots)')
     parser.add_argument('--port',type=int)
     args=parser.parse_args(argv)
-    work=resolve_work_dir(args.work_dir) if args.work_dir else Path(tempfile.mkdtemp(prefix='obscura-shots-',dir='C:/tmp' if Path('C:/tmp').is_dir() else None))
+    if args.work_dir:
+        work=resolve_work_dir(args.work_dir)
+    else:
+        base=Path(r'C:\tmp\shots')
+        try:
+            base.mkdir(parents=True,exist_ok=True)
+            container=str(base)
+        except OSError:
+            container=None
+        work=Path(tempfile.mkdtemp(prefix='obscura-shots-',dir=container))
     shots=[]
     for lang in STORIES:  # one data folder and server per language: each library shows only its own story
         data=work/lang/'data'
