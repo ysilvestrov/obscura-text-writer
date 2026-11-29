@@ -34,6 +34,7 @@ for _path in (_HERE.parent, _HERE.parents[1] / 'src'):  # `python scripts/contin
     if str(_path) not in sys.path:
         sys.path.insert(0, str(_path))
 
+from bench_paths import legacy_guard  # noqa: E402
 from continuity_bench import check as check_mod  # noqa: E402
 from continuity_bench import judge as judge_mod  # noqa: E402
 from continuity_bench import k0 as k0_mod  # noqa: E402
@@ -1018,6 +1019,7 @@ def main(argv=None, *, client=None) -> int:
             pass
     args = parser().parse_args(argv)
     try:
+        legacy_guard('continuity-bench', ROOT)  # before any read or write of the ledger under ROOT
         if args.report:
             print(report(args.report))
             return 0

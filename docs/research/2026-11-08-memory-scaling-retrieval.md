@@ -533,7 +533,7 @@ python scripts/memory_retrieval_bench.py --data <копія теки даних>
 
 ```bash
 python scripts/memory_retrieval_bench.py --data <копія> --story <префікс> --synthetic "" \
-  --vector-models e5-base,bge-m3 --cache-dir C:/tmp/rag-bench/cache --repro \
+  --vector-models e5-base,bge-m3 --cache-dir C:/work/bench/rag-bench/cache --repro \
   --pairs docs/superpowers/notes/2026-11-24-rag-test-pairs.json \
   --pairs-annotation docs/research/data/2026-11-24-rag-pairs-annotation.json \
   --budget-steps 1.0,0.75,0.5,0.35,0.25
@@ -546,17 +546,17 @@ python scripts/memory_retrieval_bench.py --data <копія> --story <префі
 **Вимірювання 27.11.2026.**
 - Хмарна модель `voyage-4` вмикається лише прапорцем `--cloud` для творів з `--cloud-stories`.
 - Ключ — `ATLAS_EMBEDDING_API_KEY` з `.env`.
-- Витрати рахує сукупний журнал `C:\tmp\rag-bench\spend.json` (межі: Voyage $1, Anthropic $5; межа з аргументу не може перевищити записану в журналі).
+- Витрати рахує сукупний журнал `C:\work\bench\rag-bench\spend.json` (межі: Voyage $1, Anthropic $5; межа з аргументу не може перевищити записану в журналі).
 - Набір перефразувань і контексти пишуть `scripts/rag_paraphrases.py` і `scripts/rag_contexts.py` у теки поза репозиторієм.
 - Вердикти власника ставляться на локальній сторінці `scripts/rag_owner_review.py`.
 
 ```bash
-python scripts/rag_paraphrases.py --data <копія> --story <префікс> --out C:/tmp/rag-bench/para-main --cloud-stories <префікси>
-python scripts/rag_owner_review.py --dir C:/tmp/rag-bench/para-main
-python scripts/rag_contexts.py --data <копія> --story <префікс> --out C:/tmp/rag-bench/ctx-main --cloud-stories <префікси>
+python scripts/rag_paraphrases.py --data <копія> --story <префікс> --out C:/work/bench/rag-bench/para-main --cloud-stories <префікси>
+python scripts/rag_owner_review.py --dir C:/work/bench/rag-bench/para-main
+python scripts/rag_contexts.py --data <копія> --story <префікс> --out C:/work/bench/rag-bench/ctx-main --cloud-stories <префікси>
 python scripts/memory_retrieval_bench.py --data <копія> --story <префікс> \
   --vector-models e5-base,bge-m3,nano-2048,nano-512,voyage-4 \
-  --paraphrases C:/tmp/rag-bench/para-main --contexts C:/tmp/rag-bench/ctx-main \
+  --paraphrases C:/work/bench/rag-bench/para-main --contexts C:/work/bench/rag-bench/ctx-main \
   --budget-steps 1.0,0.75,0.5,0.35 --cloud --cloud-stories <префікси> --repro
 ```
 

@@ -101,7 +101,7 @@ def run_verification(root,args,*,runner=subprocess.run,identity=None):
     artifacts=root/'artifacts';artifacts.mkdir(exist_ok=True)
     output=Path(tempfile.mkdtemp(prefix='verification-',dir=artifacts))
     xml=output/'junit.xml'
-    command=[sys.executable,'-m','pytest',*(args or ['-q']),f'--junitxml={xml}',f'--basetemp={output / "test-tmp"}']
+    command=[sys.executable,'-m','pytest',*(args or ['-q']),f'--junitxml={xml}']
     started=datetime.now(timezone.utc).isoformat();clock=time.monotonic()
     env=os.environ.copy();env['PYTHONUTF8']='1';env.pop('PYTEST_ADDOPTS',None)
     with (output/'pytest.log').open('w',encoding='utf-8') as log:

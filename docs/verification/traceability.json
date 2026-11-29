@@ -2525,7 +2525,9 @@
       "id": "PUB-001-S02",
       "requirement": "PUB-001",
       "scope": "Перевірки у свіжій копії. Перевірка зазначеного сценарію; не є доказом усієї вимоги або літературного допуску.",
-      "tests": [],
+      "tests": [
+        "tests/test_tmp_root.py::test_pyproject_does_not_pin_basetemp"
+      ],
       "manual": {
         "procedure": "docs/verification/manual.md#publication",
         "reason": "Приватність історії та чисте встановлення потребують перевірки окремого пакета, а не поточного checkout."
@@ -2687,6 +2689,116 @@
       "scope": "Підпроцеси перевіряють свій checkout. Перевірка зазначеного сценарію; не є доказом усієї вимоги або літературного допуску.",
       "tests": [
         "tests/test_subprocess_isolation.py::test_child_python_imports_this_checkout_src"
+      ]
+    },
+    {
+      "id": "DOCS-STATUS-S04",
+      "requirement": "DOCS-STATUS",
+      "scope": "Перевірка з довгого шляху worktree. Перевірка зазначеного сценарію; не є доказом усієї вимоги або літературного допуску.",
+      "tests": [
+        "tests/test_tmp_root.py::test_basetemp_is_short_and_outside_checkout",
+        "tests/test_tmp_root.py::test_explicit_temproot_is_not_overridden",
+        "tests/test_tmp_root.py::test_unwritable_short_root_falls_back",
+        "tests/test_tmp_root.py::test_short_root_on_windows",
+        "tests/test_verification_report.py::test_verify_does_not_pass_basetemp"
+      ]
+    },
+    {
+      "id": "DEV-TMP-S01",
+      "requirement": "DEV-TMP",
+      "scope": "Стара одноразова одиниця. Перевірка зазначеного сценарію; не є доказом усієї вимоги.",
+      "tests": [
+        "tests/test_sweep_tmp.py::test_old_unit_is_planned_and_fresh_is_skipped",
+        "tests/test_sweep_tmp.py::test_deep_fresh_file_keeps_unit",
+        "tests/test_sweep_tmp.py::test_containers_are_swept_one_level_down",
+        "tests/test_sweep_tmp.py::test_apply_deletes_and_log_matches_filesystem",
+        "tests/test_sweep_tmp.py::test_readonly_file_is_removed",
+        "tests/test_sweep_tmp.py::test_readonly_directory_is_removed",
+        "tests/test_sweep_tmp.py::test_delete_unit_does_not_chmod_writable_files",
+        "tests/test_sweep_tmp.py::test_failed_delete_returns_1_and_logs_error",
+        "tests/test_sweep_tmp.py::test_locked_file_reports_error_and_keeps_unit",
+        "tests/test_sweep_tmp.py::test_service_dir_is_never_planned",
+        "tests/test_sweep_tmp.py::test_unit_that_became_fresh_is_not_deleted"
+      ]
+    },
+    {
+      "id": "DEV-TMP-S02",
+      "requirement": "DEV-TMP",
+      "scope": "Junction не обходиться. Перевірка зазначеного сценарію; не є доказом усієї вимоги.",
+      "tests": [
+        "tests/test_sweep_tmp.py::test_junction_is_unlinked_not_followed",
+        "tests/test_sweep_tmp.py::test_junction_unit_itself_is_unlinked"
+      ]
+    },
+    {
+      "id": "DEV-TMP-S03",
+      "requirement": "DEV-TMP",
+      "scope": "Worktree і стенди не видаляються. Перевірка зазначеного сценарію; не є доказом усієї вимоги.",
+      "tests": [
+        "tests/test_sweep_tmp.py::test_worktree_is_skipped",
+        "tests/test_sweep_tmp.py::test_bench_names_and_spend_json_block",
+        "tests/test_sweep_tmp.py::test_blocker_stops_apply",
+        "tests/test_sweep_tmp.py::test_blocker_dry_run_still_reports",
+        "tests/test_sweep_tmp.py::test_skip_worktree_is_logged",
+        "tests/test_sweep_tmp.py::test_unreadable_directory_is_skipped_not_deleted",
+        "tests/test_sweep_tmp.py::test_nested_registered_worktree_marks_unit",
+        "tests/test_sweep_tmp.py::test_fresh_junction_target_does_not_keep_old_unit",
+        "tests/test_sweep_tmp.py::test_junction_to_git_dir_is_not_a_worktree",
+        "tests/test_sweep_tmp.py::test_registered_worktree_named_like_container_is_not_split",
+        "tests/test_sweep_tmp.py::test_container_with_git_file_is_not_split",
+        "tests/test_sweep_tmp.py::test_pytest_of_dir_with_git_is_one_unit",
+        "tests/test_sweep_tmp.py::test_unreadable_container_is_skipped_with_error",
+        "tests/test_sweep_tmp.py::test_failed_git_discovery_blocks_apply"
+      ]
+    },
+    {
+      "id": "DEV-TMP-S04",
+      "requirement": "DEV-TMP",
+      "scope": "Відмова поза коренем. Перевірка зазначеного сценарію; не є доказом усієї вимоги.",
+      "tests": [
+        "tests/test_sweep_tmp.py::test_check_root_refuses_drive_root_and_reparse",
+        "tests/test_sweep_tmp.py::test_path_outside_root_is_refused",
+        "tests/test_sweep_tmp.py::test_main_refuses_drive_root",
+        "tests/test_sweep_tmp.py::test_main_rejects_bad_days",
+        "tests/test_sweep_tmp.py::test_apply_refuses_foreign_root",
+        "tests/test_sweep_tmp.py::test_delete_unit_refuses_root_container_and_service"
+      ]
+    },
+    {
+      "id": "DEV-TMP-S05",
+      "requirement": "DEV-TMP",
+      "scope": "Сухий прогін і журнал. Перевірка зазначеного сценарію; не є доказом усієї вимоги.",
+      "tests": [
+        "tests/test_sweep_tmp.py::test_dry_run_changes_nothing_and_logs_would_delete",
+        "tests/test_sweep_tmp.py::test_unwritable_log_deletes_nothing",
+        "tests/test_sweep_tmp.py::test_log_write_failure_after_init_does_not_crash",
+        "tests/test_sweep_tmp.py::test_install_task_prints_command_only",
+        "tests/test_sweep_tmp.py::test_worktree_report_lists_orphans_and_missing",
+        "tests/test_sweep_tmp.py::test_failed_git_discovery_gives_no_orphan_rows",
+        "tests/test_sweep_tmp.py::test_registered_worktrees_returns_none_on_git_failure"
+      ]
+    },
+    {
+      "id": "DEV-TMP-S06",
+      "requirement": "DEV-TMP",
+      "scope": "Корінь стендів поза C:\\tmp. Перевірка зазначеного сценарію; не є доказом усієї вимоги.",
+      "tests": [
+        "tests/test_bench_paths.py::test_root_inside_tmp_is_refused",
+        "tests/test_bench_paths.py::test_default_root_is_work_bench",
+        "tests/test_bench_paths.py::test_env_overrides_root",
+        "tests/test_bench_paths.py::test_stands_use_bench_root",
+        "tests/test_bench_paths.py::test_default_root_is_absolute"
+      ]
+    },
+    {
+      "id": "DEV-TMP-S07",
+      "requirement": "DEV-TMP",
+      "scope": "Відмова до перенесення старої теки стенду. Перевірка зазначеного сценарію; не є доказом усієї вимоги.",
+      "tests": [
+        "tests/test_bench_paths.py::test_legacy_guard_refuses_when_old_exists_and_new_missing",
+        "tests/test_bench_paths.py::test_legacy_guard_passes_when_new_exists_or_no_legacy",
+        "tests/test_bench_paths.py::test_legacy_guard_ignores_patched_root",
+        "tests/test_bench_paths.py::test_stand_entry_points_call_the_guard"
       ]
     },
     {

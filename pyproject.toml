@@ -46,5 +46,4 @@ where = ["src"]
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 pythonpath = ["src"]
-addopts = "--basetemp=.pytest-tmp"
 markers = ["req(*ids): точковий зв’язок тесту з Requirement ID; звіряється з docs/verification/traceability.json"]
