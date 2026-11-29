@@ -819,7 +819,6 @@
       "scope": "Динамічна схема. Перевірка зазначеного сценарію; не є доказом усієї вимоги або літературного допуску.",
       "tests": [
         "tests/memory/test_wire_v3_schema.py::test_schema_limits_and_enums",
-        "tests/generation/test_prompt_contracts.py::test_json_schema_mode_uses_dynamic_v5_schema",
         "tests/generation/test_prompt_contracts.py::test_request_without_bounds_uses_static_v3_schema",
         "tests/memory/test_wire_v4_schema.py::test_schema_size_does_not_grow_fragment_enums_with_threads"
       ]
@@ -860,15 +859,18 @@
     {
       "id": "MEMORY-002-S09",
       "requirement": "MEMORY-002",
-      "scope": "Етап пам’яті на wire v4. Перевірка зазначеного сценарію; не є доказом усієї вимоги або літературного допуску.",
+      "scope": "Етап пам’яті на wire v5: контекст зі стандартним промптом пише memory_wire_version=5 і межі v4, запит json_schema — memory_wire_v5_schema, етап публікує журнал v3 і провалює відповідь без рішень core; власний /4 іде тим самим конвеєром на wire v4. Перевірка зазначеного сценарію; не є доказом усієї вимоги або літературного допуску.",
       "tests": [
+        "tests/generation/test_memory_v5_pipeline.py::test_context_wire_v5",
+        "tests/generation/test_memory_v5_pipeline.py::test_request_v5_schema",
+        "tests/generation/test_memory_v5_pipeline.py::test_stage_passes_bounds_v5",
+        "tests/generation/test_prompt_contracts.py::test_json_schema_mode_uses_dynamic_v5_schema",
+        "tests/generation/test_prompt_contracts.py::test_builtin_prompt_v5",
+        "tests/generation/test_prompt_contracts.py::test_context_records_wire_version_and_catalog_metrics",
         "tests/generation/test_memory_v4_pipeline.py::test_memory_context_has_v4_bounds_and_core_catalog",
         "tests/generation/test_memory_v4_pipeline.py::test_memory_catalog_v4_shape",
         "tests/generation/test_memory_v4_pipeline.py::test_request_uses_v4_schema",
-        "tests/generation/test_memory_v4_pipeline.py::test_stage_publishes_v4_journal",
-        "tests/generation/test_prompt_contracts.py::test_builtin_prompt_v5",
-        "tests/generation/test_memory_v5_pipeline.py::test_context_wire_v5",
-        "tests/generation/test_prompt_contracts.py::test_context_records_wire_version_and_catalog_metrics"
+        "tests/generation/test_memory_v4_pipeline.py::test_stage_publishes_v4_journal"
       ]
     },
     {
@@ -907,7 +909,7 @@
     {
       "id": "MEMORY-002-S13",
       "requirement": "MEMORY-002",
-      "scope": "Правило про знятий одяг у вбудованому промпті пам’яті uk/en і незмінний контракт. Перевіряє наявність інструкції, а не виконання моделлю.",
+      "scope": "Правило про знятий одяг у вбудованому промпті пам’яті uk/en і контракт стандартного промпту memory/evidence_delta/5. Перевіряє наявність інструкції, а не виконання моделлю.",
       "tests": [
         "tests/generation/test_clothing_same_day.py::test_builtin_memory_prompt_keeps_where_removed_clothing_is"
       ]
@@ -921,6 +923,73 @@
         "tests/memory/test_wire_v4_empty_sections.py::test_non_empty_list_and_missing_thread_decisions_stay_violations",
         "tests/memory/test_wire_v4_empty_sections.py::test_empty_sections_does_not_mutate_and_keeps_other_values",
         "tests/memory/test_wire_v4_empty_sections.py::test_stage_publishes_memory_and_captured_wire_reads_it"
+      ]
+    },
+    {
+      "id": "MEMORY-002-S15",
+      "requirement": "MEMORY-002",
+      "scope": "Схема v5 не росте з книжкою: однакова структура для (0 ліній, 0 персонажів) і (20, 5), переліки з меж, дозволені ключові слова без порожніх enum, maxItems 0 без кандидатів, спогад лише з facts. Структуру перевіряє тест; прийняття схеми Anthropic — лише синтетичні зонди додатка специфікації, не цей тест.",
+      "tests": [
+        "tests/memory/test_wire_v5.py::test_schema_structure_constant",
+        "tests/memory/test_wire_v5.py::test_schema_shape",
+        "tests/memory/test_wire_v5.py::test_schema_introduced_only_with_unestablished",
+        "tests/memory/test_wire_v5.py::test_schema_without_candidates",
+        "tests/memory/test_wire_v5.py::test_schema_flashback",
+        "tests/memory/test_wire_v5.py::test_schema_keywords"
+      ]
+    },
+    {
+      "id": "MEMORY-002-S16",
+      "requirement": "MEMORY-002",
+      "scope": "Відповідь v5 дає побайтово той самий журнал, що й еквівалентна v4, зокрема з перемішаними категоріями add; вхід не мутується; розбір v5 збігається з розбором v4; офлайн-повтор читає v5. Перевірка зазначеного сценарію; не є доказом усієї вимоги або літературного допуску.",
+      "tests": [
+        "tests/memory/test_wire_v5.py::test_v5_journal_equals_v4",
+        "tests/generation/test_memory_v5_pipeline.py::test_parse_v5_publishes",
+        "tests/generation/test_memory_v5_pipeline.py::test_replay_v5"
+      ]
+    },
+    {
+      "id": "MEMORY-002-S17",
+      "requirement": "MEMORY-002",
+      "scope": "Повтор і невідоме чи нетипове значення рішення, категорії чи дії — schema з міткою v5 без винятку; пропущене рішення — мітка v4; порушення check_v4 зі шляхами v5 і текстом «Додавання N»; v5 без меж і чужа версія відхиляються. Перевірка зазначеного сценарію; не є доказом усієї вимоги або літературного допуску.",
+      "tests": [
+        "tests/memory/test_wire_v5.py::test_v5_duplicate_decision",
+        "tests/memory/test_wire_v5.py::test_v5_missing_decision",
+        "tests/memory/test_wire_v5.py::test_v5_unknown_ids",
+        "tests/memory/test_wire_v5.py::test_v5_labels_mapped",
+        "tests/memory/test_wire_v5.py::test_v5_label_text",
+        "tests/memory/test_wire_v5.py::test_v5_flashback_only_facts",
+        "tests/memory/test_wire_v5.py::test_v5_wrong_version",
+        "tests/memory/test_wire_v5.py::test_v5_joined_evidence_split_flag",
+        "tests/generation/test_memory_v5_pipeline.py::test_parse_v5_violations_payload",
+        "tests/generation/test_memory_v5_pipeline.py::test_parse_v5_without_bounds",
+        "tests/generation/test_memory_v5_pipeline.py::test_request_v5_without_bounds",
+        "tests/generation/test_memory_v5_pipeline.py::test_parse_v5_joined_evidence",
+        "tests/generation/test_memory_v5_pipeline.py::test_stage_v5_joined_evidence_warns"
+      ]
+    },
+    {
+      "id": "MEMORY-002-S18",
+      "requirement": "MEMORY-002",
+      "scope": "Розкладання entity_ids: персонажі стану в character_ids, учасники фактів, ліній і хронології в participant_ids, локації в location_ids; персонаж сцени поза учасниками й локаціями в записі не-стану відкидається; невідомий ID — participant_unknown або scope_unknown. Перевірка зазначеного сценарію; не є доказом усієї вимоги або літературного допуску.",
+      "tests": [
+        "tests/memory/test_wire_v5.py::test_v5_entity_split",
+        "tests/memory/test_wire_v5.py::test_v5_scene_character_outside_cast_is_dropped_from_records"
+      ]
+    },
+    {
+      "id": "MEMORY-002-S19",
+      "requirement": "MEMORY-002",
+      "scope": "Власний промпт /4 сумісний і йде wire v4; правка й підтвердження без прапорця зберігають /4 на сервері й у підписі клієнта (node-тест через test_settings_label_agrees_with_stored_contract); імпорт профілю зберігає /4; перехід веде /2, /3 і /4 на /5. Видимість прапорця переходу в settings.js тестом не покрита. Перевірка зазначеного сценарію; не є доказом усієї вимоги або літературного допуску.",
+      "tests": [
+        "tests/generation/test_memory_v5_pipeline.py::test_context_wire_v5",
+        "tests/generation/test_prompt_contracts.py::test_custom_v4_compatible",
+        "tests/generation/test_prompt_contracts.py::test_custom_v4_memory_prompt_is_used_verbatim",
+        "tests/web/test_evidence_settings.py::test_edit_custom_v4_keeps_v4",
+        "tests/web/test_evidence_settings.py::test_settings_label_agrees_with_stored_contract",
+        "tests/web/test_evidence_settings.py::test_upgrade_to_v5",
+        "tests/authoring/test_role_profiles.py::test_profile_import_v4",
+        "tests/generation/test_memory_v4_pipeline.py::test_upgrade_flag_assigns_v5"
       ]
     },
     {
@@ -1080,7 +1149,7 @@
     {
       "id": "PROMPT-CONTRACT-S03",
       "requirement": "PROMPT-CONTRACT",
-      "scope": "Явний перехід власного промпту пам’яті на v4. Перевірка зазначеного сценарію; не є доказом усієї вимоги або літературного допуску.",
+      "scope": "Явний перехід власного промпту пам’яті /2, /3 чи /4 на /5; без прапорця /4 лишається /4, а /2 і /3 відхиляються. Перевірка зазначеного сценарію; не є доказом усієї вимоги або літературного допуску.",
       "tests": [
         "tests/generation/test_memory_v4_pipeline.py::test_upgrade_flag_assigns_v5",
         "tests/web/test_evidence_settings.py::test_upgrade_to_v5",
@@ -3578,11 +3647,13 @@
     {
       "id": "MEMORY-CONFIRM-S03",
       "requirement": "MEMORY-CONFIRM",
-      "scope": "Diff ядра й ліній голови memory з рішеннями wire v4 і без них.",
+      "scope": "Diff ядра й ліній голови memory з рішеннями wire v4 чи v5 і без них; збережена спроба v4 читається як раніше, неперекладна v5 — як відсутня.",
       "tests": [
         "tests/memory/test_core_review.py::test_core_review_changed_unknown_closed",
         "tests/memory/test_core_review.py::test_core_review_without_wire",
-        "tests/memory/test_core_review.py::test_changed_to_the_same_value_shows_as_unchanged"
+        "tests/memory/test_core_review.py::test_changed_to_the_same_value_shows_as_unchanged",
+        "tests/memory/test_core_review.py::test_core_review_v5",
+        "tests/memory/test_core_review.py::test_captured_wire_v5_unreadable_and_v4_unchanged"
       ]
     },
     {
