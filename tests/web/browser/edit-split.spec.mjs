@@ -95,3 +95,26 @@ test.describe('english interface',()=>{
     await expect(panel.locator('[data-split-result]')).toHaveText('Result: '+ORIGINAL);
   });
 });
+
+// REVIEW-BULK-SELECT-S01/S02: the copyedit panel toggles every box locally; no part of this sentence is punctuation-only.
+test('select all toggles the copyedit boxes locally and punctuation selection skips letter edits',async({page,request})=>{
+  const f=await(await request.post('/test-edit-split')).json();
+  const panel=await openReview(page,f);
+  let mutations=0;page.on('request',r=>{if(['POST','PUT','PATCH','DELETE'].includes(r.method()))mutations++});
+  const all=panel.locator('[data-review-select-all]'),typo=panel.locator('[data-review-select-typography]');
+  await expect(all).toBeVisible();await expect(typo).toBeVisible();
+  await expect(typo).toHaveText('Обрати правки розділових знаків');
+  await panel.getByRole('button',{name:'Прийняти окремо (2)',exact:true}).click();
+  const boxes=panel.locator('.copyedit-split input[type=checkbox]');
+  await boxes.nth(0).uncheck();await boxes.nth(1).uncheck();
+  await expect(typo).toBeDisabled();
+  await expect(all).toHaveText('Обрати всі зміни');
+  await all.click();
+  for(const index of [0,1])await expect(boxes.nth(index)).toBeChecked();
+  await expect(all).toHaveText('Зняти всі позначки');
+  await expect(panel.locator('[data-review-accept]')).toBeDisabled();
+  await all.click();
+  for(const index of [0,1])await expect(boxes.nth(index)).not.toBeChecked();
+  expect(mutations).toBe(0);
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBeTruthy();
+});

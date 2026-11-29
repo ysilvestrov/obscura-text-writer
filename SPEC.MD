@@ -127,6 +127,7 @@ Storygen автоматизує створення українського оп
 - [WRITING-MODE — Режим твору: пише чат, Obscura чи автор](#writing-mode)
 - [EDIT-SENTENCE-CONTEXT — Речення в контексті редакторської правки](#edit-sentence-context)
 - [EDIT-SENTENCE-GROUPS — Одна група прийняття на речення](#edit-sentence-groups)
+- [REVIEW-BULK-SELECT — Пакетні позначки в перегляді правок](#review-bulk-select)
 - [BUDGET-LAST-CALL — Вартість останнього виклику в бюджеті](#budget-last-call)
 - [EDIT-NO-CHANGES — Відсутність модельних правок не є прийнятною пропозицією](#edit-no-changes)
 - [EDIT-LOOP — Багатопрохідна редактура з одним прийняттям](#edit-loop)
@@ -7122,6 +7123,30 @@ GET copyedits preview SHALL додавати `groups` і `grouping_version=1`, �
 
 Усунене відхилення: евристика близькості первинних diff змін могла розділити взаємозалежну перестановку слів одного речення на незалежні прапорці. Нова авторська група не змінює збереженого алгоритму diff або сирих модельних даних.
 
+<a id="review-bulk-select"></a>
+### Requirement: REVIEW-BULK-SELECT — Пакетні позначки в перегляді правок
+
+Спільна панель `static/change-review.js` (і «Правки редактора», і перегляд переписування) SHALL мати над списком змін дві кнопки пакетного вибору в рядку `.copyedit-bulk`, прихованому, коли змін немає. Обидві кнопки лише змінюють прапорці в браузері, як ручні кліки: без запиту до сервера, з невизначеним станом, знятим з усіх зачеплених прапорців, оновленням рядка «Вийде так» у розділених реченнях і скиданням зібраного preview (прийняття знову вимагає «Переглянути виправлений текст» для протоколу v2 і rewrite). Їх вимикають ті самі guards, що й прапорці (busy, завантаження preview, немає сцени, saving, dirty, characterDirty, `can_apply=false`), а програмний клік під guard нічого не змінює.
+
+- «Обрати всі зміни» / «Зняти всі позначки» (`data-review-select-all`): якщо хоч один прапорець не позначено або невизначений, позначає всі; якщо позначено все — знімає всі. Напис показує дію наступного натискання.
+- «Обрати правки розділових знаків» (`data-review-select-typography`, підказка в `title`): позначає кожен прапорець, усі правки якого (`editIndices`) не змінюють жодної літери чи цифри; інших позначок не знімає. Предикат — чиста `typographicEdit(edit)`: слова `[\p{L}\p{M}\p{N}]+` з `context_before + original + context_after` і з `context_before + replacement + context_after` збігаються послідовно й з урахуванням регістру. Отже, тире, лапки, коми, крапки, три крапки, пробіли й апостроф усередині слова вважаються такими правками, а зміна регістру, цифри, злиття чи розділення слів — ні. Кнопка вимкнена, коли непозначених прапорців лише з такими правками немає. Неподільна група речення з такою та літерною правкою не позначається; щоб узяти лише пунктуацію, автор розділяє речення (EDIT-SENTENCE-GROUPS-S04).
+
+Відоме обмеження: дефіс між словами і пробіл на його місці («будь-що» → «будь що») дають однакові слова, тож така правка вважається пунктуаційною, хоча може бути орфографічною.
+
+<a id="review-bulk-select-s01"></a>
+#### Scenario: REVIEW-BULK-SELECT-S01 — Позначити все й зняти все
+- GIVEN перегляд правок редактора або переписування з порожнім чи частковим вибором
+- WHEN автор натискає «Обрати всі зміни», а потім «Зняти всі позначки»
+- THEN спершу всі прапорці (і частини розділених речень) позначено, а кнопка стає «Зняти всі позначки»; друге натискання знімає всі позначки
+- AND жодного POST/PUT немає, прийняття чекає нового зібраного preview, а при незбереженому буфері кнопка вимкнена.
+
+<a id="review-bulk-select-s02"></a>
+#### Scenario: REVIEW-BULK-SELECT-S02 — Позначити правки без літер
+- GIVEN пропозиція з правкою дефіса на тире, реченням з літерною правкою та двома правками лапок і вже позначеною частиною
+- WHEN автор натискає «Обрати правки розділових знаків»
+- THEN позначено прапорець тире й розділені частини з лапками, неподільне речення з літерною правкою лишається непозначеним, раніше позначене не знято
+- AND `typographicEdit` визнає тире, лапки, коми, пробіли, «…» й апостроф та відхиляє зміну регістру, цифри, злиття слів і латинську «a» на кириличну «а».
+
 
 <a id="role-profiles"></a>
 ### Requirement: ROLE-PROFILES — Переносимі комплекти ролей
@@ -8119,7 +8144,7 @@ THEN head сам по собі не змінює ongoing snapshot, але зов
 <a id="r23-review"></a>
 ### Requirement: R23-REVIEW — Спільний diff і чернетка як ціль прийняття
 
-GET /api/scenes/{scene}/rewrites та /{attempt} SHALL повертати список пропозицій і grouped diff з immutable notes цієї спроби. POST /rewrites/preflight приймає exact source/comment-set/fingerprint, не викликає модель; POST /{attempt}/selection-preview та /{attempt}/apply (також сумісний alias /{attempt}) вимагають selected_indices, expected_revision, expected_comments_revision і proposal_fingerprint. Власник scene/attempt/source перевіряється. RewriteReview SHALL використовувати pure RewriteDiff/sentence_groups/format-group validation; hardcoded copyedit prose publisher не використовується. Початковий вибір порожній, assembled preview підтверджує поточний вибір перед apply. У rewrite review кнопка «Обрати всі зміни» SHALL локально позначати всі цілі sentence/format groups без запиту/публікації, скидаючи старий assembled preview. Вона підкоряється dirty/saving/busy/preview-loading/can_apply guards, прихована без змін і disabled коли все позначено; copyediting adapter незмінний. Історія рішень доступна при reopen.
+GET /api/scenes/{scene}/rewrites та /{attempt} SHALL повертати список пропозицій і grouped diff з immutable notes цієї спроби. POST /rewrites/preflight приймає exact source/comment-set/fingerprint, не викликає модель; POST /{attempt}/selection-preview та /{attempt}/apply (також сумісний alias /{attempt}) вимагають selected_indices, expected_revision, expected_comments_revision і proposal_fingerprint. Власник scene/attempt/source перевіряється. RewriteReview SHALL використовувати pure RewriteDiff/sentence_groups/format-group validation; hardcoded copyedit prose publisher не використовується. Початковий вибір порожній, assembled preview підтверджує поточний вибір перед apply. У rewrite review кнопка «Обрати всі зміни» SHALL локально позначати всі цілі sentence/format groups без запиту/публікації, скидаючи старий assembled preview. Вона підкоряється dirty/saving/busy/preview-loading/can_apply guards і прихована без змін; коли все позначено, вона стає «Зняти всі позначки» (REVIEW-BULK-SELECT, спільна для copyediting і rewrite adapters). Історія рішень доступна при reopen.
 
 Кожна source-coordinate зміна SHALL мати inside/outside/cross_boundary й comment_ids. Insertion точно на boundary — cross_boundary; group із різними locations або кількома окремими commented ranges — cross_boundary. Це геометрична позначка, не доказ виконання вказівок. Shared static/change-review.js працює через adapter; copyedits.js зберігає чинний editor API/поведінку, rewrite adapter додає notes revision/location/instruction history. Немає автоматичного classifier/evaluator.
 
@@ -8138,7 +8163,7 @@ THEN успішне збереження і preflight без діалогу ст
 #### Scenario: R23-REVIEW-S03 — Обрати всі зміни
 GIVEN поточна пропозиція переписування з порожнім або частковим вибором
 WHEN автор натискає «Обрати всі зміни» і перемикає UA/EN
-THEN усі групи SHALL бути позначені локально без POST/збереження, початковий вибір і тексти незмінні; apply потребує нового assembled preview, зміна subset не обходить fingerprint/CAS; завершена пропозиція не застосовується повторно.
+THEN усі групи SHALL бути позначені локально без POST/збереження, початковий вибір і тексти незмінні, а кнопка стає «Зняти всі позначки»; apply потребує нового assembled preview, зміна subset не обходить fingerprint/CAS; завершена пропозиція не застосовується повторно.
 
 <a id="r23-apply"></a>
 ### Requirement: R23-APPLY — Атомарне рішення автора

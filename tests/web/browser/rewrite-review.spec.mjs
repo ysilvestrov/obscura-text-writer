@@ -124,12 +124,12 @@ test('select all rewrite changes is local and still requires matching assembled 
   await expect(all).toHaveText('Select all changes');
   await all.click();
   await expect(review.locator('input:checked')).toHaveCount(2);
-  await expect(all).toBeDisabled();await expect(review.locator('[data-review-accept]')).toBeDisabled();
+  await expect(all).toHaveText('Clear all changes');await expect(all).toBeEnabled();await expect(review.locator('[data-review-accept]')).toBeDisabled();
   expect(mutations).toBe(0);
   const after=(await(await request.get(`/api/scenes/${f.scene_id}/comments`)).json());
   expect(after).toEqual(before);
   await page.locator('[data-ui-locale="uk"]').click();
-  await expect(review.getByRole('button',{name:'Обрати всі зміни',exact:true})).toBeDisabled();
+  await expect(review.getByRole('button',{name:'Зняти всі позначки',exact:true})).toBeEnabled();
   await expect(review.locator('input:checked')).toHaveCount(2);
   await review.getByRole('button',{name:'Переглянути виправлений текст',exact:true}).click();
   await expect(review.locator('[data-review-accept]')).toBeEnabled();
