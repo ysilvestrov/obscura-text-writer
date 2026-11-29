@@ -20,7 +20,12 @@ from pathlib import Path
 REPO = Path(__file__).resolve().parents[5]
 sys.path[:0] = [str(REPO / 'scripts'), str(REPO / 'src')]
 APP = Path(__file__).resolve().parent
-BACKUP = Path(r'C:\backup\tmp-2026-11-29\continuity-bench')
+# Джерело стенда, лише читання. Раунди 1–3 читали бекап C:\backup\tmp-2026-11-29\continuity-bench; власник
+# переніс його назад у C:\tmp\continuity-bench, звідки читав контроль.
+BACKUP = Path(r'C:\tmp\continuity-bench')
+for _need in ('built', 'texts', 'cache'):
+    if not (BACKUP / _need).is_dir():  # без цього fetch стенда піде в мережу й писатиме в джерело
+        raise SystemExit(f'у джерелі стенда {BACKUP} немає {_need}/')
 
 import continuity_bench.corpus as corpus_mod  # noqa: E402
 
@@ -440,8 +445,10 @@ def cmd_report(round_no: int | None) -> None:
             entry['measure_passed'] = sorted(k for k in MEASURE if sum(hits.get(k, [])) >= 2)
             entry['regress_kept'] = sorted(k for k in REGRESS if sum(hits.get(k, [])) >= 2)
         else:
-            flat = [h for v in hits.values() for h in v]
+            # Факт, уже записаний у попередній пам'яті, — «відомо», не пропуск: поза знаменником (специфікація §5).
+            flat = [h for k, v in hits.items() if not known.get(k) for h in v]
             entry['control_share'] = round(sum(flat) / len(flat), 3) if flat else None
+            entry['control_facts_counted'] = sum(1 for k in hits if not known.get(k))
         summary.append(entry)
     print(json.dumps(summary, ensure_ascii=False, indent=1))
 
