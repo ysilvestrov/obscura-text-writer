@@ -12,6 +12,13 @@ from storygen.evaluation.models import EvaluationCase, JudgeReport, ScoringProfi
 _SRC=str(Path(__file__).resolve().parents[1]/'src')
 os.environ['PYTHONPATH']=os.pathsep.join([_SRC,*[p for p in os.environ.get('PYTHONPATH','').split(os.pathsep) if p and p!=_SRC]])
 
+# Short temp root for pytest's own basetemp rotation: nested test paths stay under Windows MAX_PATH even from
+# deep worktrees. Set before the first tmp_path; an explicit PYTEST_DEBUG_TEMPROOT wins.
+SHORT_TEMPROOT=Path(r'C:\tmp\pt')
+if os.name=='nt' and 'PYTEST_DEBUG_TEMPROOT' not in os.environ:
+    os.environ['PYTEST_DEBUG_TEMPROOT']=str(SHORT_TEMPROOT)
+    SHORT_TEMPROOT.mkdir(parents=True,exist_ok=True)
+
 
 @pytest.fixture(autouse=True)
 def no_network(request,monkeypatch):

@@ -2525,7 +2525,9 @@
       "id": "PUB-001-S02",
       "requirement": "PUB-001",
       "scope": "Перевірки у свіжій копії. Перевірка зазначеного сценарію; не є доказом усієї вимоги або літературного допуску.",
-      "tests": [],
+      "tests": [
+        "tests/test_tmp_root.py::test_pyproject_does_not_pin_basetemp"
+      ],
       "manual": {
         "procedure": "docs/verification/manual.md#publication",
         "reason": "Приватність історії та чисте встановлення потребують перевірки окремого пакета, а не поточного checkout."
@@ -2687,6 +2689,15 @@
       "scope": "Підпроцеси перевіряють свій checkout. Перевірка зазначеного сценарію; не є доказом усієї вимоги або літературного допуску.",
       "tests": [
         "tests/test_subprocess_isolation.py::test_child_python_imports_this_checkout_src"
+      ]
+    },
+    {
+      "id": "DOCS-STATUS-S04",
+      "requirement": "DOCS-STATUS",
+      "scope": "Перевірка з довгого шляху worktree. Перевірка зазначеного сценарію; не є доказом усієї вимоги або літературного допуску.",
+      "tests": [
+        "tests/test_tmp_root.py::test_basetemp_is_short_and_outside_checkout",
+        "tests/test_verification_report.py::test_verify_does_not_pass_basetemp"
       ]
     },
     {
