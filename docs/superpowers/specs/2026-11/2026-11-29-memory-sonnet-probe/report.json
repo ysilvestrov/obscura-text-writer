@@ -1,0 +1,122 @@
+{
+ "complete_reps": 3,
+ "incomplete_rep_rows": 0,
+ "q1": {
+  "delta": 0.124,
+  "verdict": "частково"
+ },
+ "q2": {
+  "delta": 0.396,
+  "verdict": "частково"
+ },
+ "union_v0_pass": {
+  "haiku": 0.444,
+  "sonnet": 0.877
+ },
+ "sonnet_v0_raw_selection": {
+  "control_share": 0.333,
+  "patches_passed": [
+   "d23",
+   "d24",
+   "d27"
+  ],
+  "facts_add_per_answer_raw": 1.88,
+  "unsupported": 0,
+  "violations": {
+   "timeline.add": 13,
+   "facts.add": 0,
+   "character_states.add": 0,
+   "open_threads.add": 0,
+   "Рішення ядра": 4,
+   "Кількість доказів": 4
+  }
+ },
+ "haiku_pr373": {
+  "haiku_v0": {
+   "patches": "1 з 5",
+   "control_new": 0.099
+  },
+  "haiku_pass": {
+   "control_new": 0.469
+  }
+ },
+ "sources": {
+  "haiku_v0": {
+   "control_share": 0.074,
+   "control_keyword_share": 0.272,
+   "patches_passed": [
+    "d27"
+   ],
+   "d05": [
+    "d05"
+   ],
+   "facts_add_per_answer": 0.91,
+   "records_per_answer": 7.3,
+   "unsupported": 28,
+   "memory_duplicates": 12,
+   "errors": 2,
+   "output_limit": 0,
+   "calls_paid": 0,
+   "usd": "0",
+   "prompt_tokens_avg": 0,
+   "completion_tokens_avg": 0,
+   "reasoning_tokens_avg": 0
+  },
+  "haiku_pass": {
+   "control_share": 0.444,
+   "control_keyword_share": 0.531,
+   "patches_passed": null,
+   "d05": null,
+   "facts_add_per_answer": 4.33,
+   "records_per_answer": 4.33,
+   "unsupported": 4,
+   "memory_duplicates": 0,
+   "errors": 0,
+   "output_limit": 0,
+   "calls_paid": 0,
+   "usd": "0",
+   "prompt_tokens_avg": 0,
+   "completion_tokens_avg": 0,
+   "reasoning_tokens_avg": 0
+  },
+  "sonnet_v0": {
+   "control_share": 0.198,
+   "control_keyword_share": 0.259,
+   "patches_passed": [
+    "d23",
+    "d24"
+   ],
+   "d05": [
+    "d05"
+   ],
+   "facts_add_per_answer": 1.24,
+   "records_per_answer": 5.06,
+   "unsupported": 9,
+   "memory_duplicates": 6,
+   "errors": 15,
+   "output_limit": 0,
+   "calls_paid": 33,
+   "usd": "1.509950",
+   "prompt_tokens_avg": 16162,
+   "completion_tokens_avg": 1343,
+   "reasoning_tokens_avg": 0
+  },
+  "sonnet_pass": {
+   "control_share": 0.84,
+   "control_keyword_share": 0.852,
+   "patches_passed": null,
+   "d05": null,
+   "facts_add_per_answer": 7.39,
+   "records_per_answer": 7.39,
+   "unsupported": 4,
+   "memory_duplicates": 1,
+   "errors": 0,
+   "output_limit": 0,
+   "calls_paid": 18,
+   "usd": "0.937776",
+   "prompt_tokens_avg": 20471,
+   "completion_tokens_avg": 1116,
+   "reasoning_tokens_avg": 0
+  }
+ }
+}

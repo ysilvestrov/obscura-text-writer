@@ -267,6 +267,14 @@ def patches_passed(verdicts, source: str, n: int, keys=None) -> list[str]:
     return sorted(k for k in keys if n and count.get(k, 0) >= need)
 
 
+def raw_adds(s: 'Setup', scene: str, source: str, rep: int, category: str | None = None) -> list[str]:
+    """Тексти add з кешованої відповіді, яку відхилила перевірка продукту (вторинна мірка «вибір без дисципліни
+    формату», рішення в журналі виконання)."""
+    reply = json.loads(s.call(scene, source, rep))
+    return [a['text'] for a in reply.get('add') or []
+            if isinstance(a, dict) and a.get('text') and (category is None or a.get('category') == category)]
+
+
 def stem(scope: str) -> str:
     return f'{scope}-sonnet'
 
@@ -288,6 +296,8 @@ def cmd_pack_judge(work: Path, scope: str, out: Path) -> None:
                 if row is None:
                     raise SystemExit(f'немає рядка {source} {scene} повтор {rep}')
                 pool += [(source, r['text']) for r in row['records']]
+                if source == 'sonnet_v0' and row.get('error', '').startswith('MemoryViolations'):
+                    pool += [('sonnet_v0_raw', t) for t in raw_adds(s, scene, source, rep)]
             random.Random(f'{scene}:{rep}').shuffle(pool)
             ids = [f'r{i + 1:02d}' for i in range(len(pool))]
             rep_map[str(rep)] = dict(zip(ids, (src for src, _ in pool)))
@@ -388,6 +398,21 @@ def cmd_report(work: Path) -> None:
     d1 = round(b['sonnet_v0']['control_share'] - b['haiku_v0']['control_share'], 3)
     d2 = round(b['sonnet_pass']['control_share'] - b['haiku_pass']['control_share'], 3)
     incomplete = [k for k in rows if k[3] >= n and k[1].startswith('sonnet')]
+    raw_facts = [len(raw_adds(s, scene, 'sonnet_v0', rep, 'facts'))
+                 for scope in SCOPE_SCENES for scene in SCOPE_SCENES[scope] for rep in range(n)]
+    violations: dict[str, int] = {}
+    for (sc, so, _, rep), r in rows.items():
+        if so == 'sonnet_v0' and rep < n and r.get('error', '').startswith('MemoryViolations'):
+            for kind in ('timeline.add', 'facts.add', 'character_states.add', 'open_threads.add', 'Рішення ядра',
+                         'Кількість доказів'):
+                violations[kind] = violations.get(kind, 0) + (kind in r['error'])
+    raw = {'control_share': union_share(control, 'sonnet_v0', 'sonnet_v0_raw', n),
+           'patches_passed': patches_passed([{**v, 'facts': {k: {**f, 'sources': ['sonnet_v0'] if {'sonnet_v0', 'sonnet_v0_raw'} & set(f['sources']) else []}
+                                                              for k, f in v['facts'].items()}} for v in patches], 'sonnet_v0', n),
+           'facts_add_per_answer_raw': round(sum(raw_facts) / max(len(raw_facts), 1), 2),
+           'unsupported': sum(1 for scope in SCOPE_SCENES for v in verdicts[scope] if v['rep'] < n
+                              for rec in v['records'] if rec['source'] == 'sonnet_v0_raw' and not rec['supported']),
+           'violations': violations}
     report = {
         'complete_reps': n, 'incomplete_rep_rows': len(incomplete),
         'q1': {'delta': d1, 'verdict': verdict_q1(d1, len(b['sonnet_v0']['patches_passed']),
@@ -396,6 +421,7 @@ def cmd_report(work: Path) -> None:
                                                    b['sonnet_pass']['unsupported'])},
         'union_v0_pass': {'haiku': union_share(control, 'haiku_v0', 'haiku_pass', n),
                           'sonnet': union_share(control, 'sonnet_v0', 'sonnet_pass', n)},
+        'sonnet_v0_raw_selection': raw,
         'haiku_pr373': HAIKU_PR373, 'sources': by_source,
     }
     (APP / 'report.json').write_text(json.dumps(report, ensure_ascii=False, indent=1), encoding='utf-8')
