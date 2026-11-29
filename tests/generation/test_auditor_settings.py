@@ -95,7 +95,7 @@ def test_auditor_policy_texts_are_in_both_catalogs():  # MODEL-003-S03
     assert translate('policy.block.consent.auditor', 'uk', p0='m', p1='2/0/0') == CONSENT_REQUIRED.format(model='m', rating='2/0/0', role='Ревізор')
     assert translate('policy.block.refusal.auditor', 'uk', p0='m', p1='1/0/0', p2='2/0/0') == REFUSAL_BLOCKED.format(model='m', seen='1/0/0', rating='2/0/0', role='Ревізор')
     for kind in ('consent', 'refusal'):
-        assert 'Auditor' in translate(f'policy.block.{kind}.auditor', 'en', p0='m', p1='1', p2='2')
+        assert 'Inspector' in translate(f'policy.block.{kind}.auditor', 'en', p0='m', p1='1', p2='2')
 
 
 @pytest.mark.req('MODEL-001')

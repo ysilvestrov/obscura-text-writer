@@ -22,9 +22,9 @@ The card can also be filled in from a [chat client](mcp.md#publishing-from-the-c
 
 ## Synopsis and genre suggestions
 
-**Suggest** asks the writer model to fill in an empty synopsis, genres and keywords from the story idea (the plan preamble) and the prose. Accepted prose for every scene is required, and a cloud model also needs a budget. Review the suggestion, press **Fill empty fields**, edit and **Save card**. Fields you have already filled in are not replaced. If the prose or the plan preamble changed, an outdated suggestion is not saved, and the form stays.
+**Suggest** asks the Belletrist model to fill in an empty synopsis, genres and keywords from the story idea (the plan preamble) and the prose. Accepted prose for every scene is required, and a cloud model also needs a budget. Review the suggestion, press **Fill empty fields**, edit and **Save card**. Fields you have already filled in are not replaced. If the prose or the plan preamble changed, an outdated suggestion is not saved, and the form stays.
 
-If a long book does not fit the model window whole, the model reads the idea and the beginning of the book in whole scenes. The line under the button shows which scenes: “the model will read the story idea and scenes 1–14 of 31”. The suggestion then shows “Read: …”, and the history shows “Selected: …”. If the writer's character limit is what stops it, you can raise it in the model settings (the “Input limit, characters” field), and the model will read more. Check a synopsis written from the beginning of the book before you save it.
+If a long book does not fit the model window whole, the model reads the idea and the beginning of the book in whole scenes. The line under the button shows which scenes: “the model will read the story idea and scenes 1–14 of 31”. The suggestion then shows “Read: …”, and the history shows “Selected: …”. If the Belletrist's character limit is what stops it, you can raise it in the model settings (the “Input limit, characters” field), and the model will read more. Check a synopsis written from the beginning of the book before you save it.
 
 ## Export
 
@@ -78,7 +78,7 @@ If every scene can be imported without a choice, press **Import scenes: N**. If 
 
 If the story changed while the summary was open, the import writes nothing and asks you to choose the file again.
 
-After the import, the result shows how many scenes were imported and skipped, with links to the scenes. The edits are on the scene’s **Editing** tab: expand **Editor changes**; the proposal is marked “· from editor (DOCX)” with a note that no model was called. Accept the edits as after [editing](revision.md#editing-a-scene). The editor’s comments become [draft comments](writing-tools.md#draft-comments): a comment on an unchanged phrase is attached to it, the others go into the general comment with a quote. The earlier draft comments stay in the previous draft version.
+After the import, the result shows how many scenes were imported and skipped, with links to the scenes. The edits are on the scene’s **Editing** tab: expand **Redactor changes**; the proposal is marked “· from editor (DOCX)” with a note that no model was called. Accept the edits as after [editing](revision.md#editing-a-scene). The editor’s comments become [draft comments](writing-tools.md#draft-comments): a comment on an unchanged phrase is attached to it, the others go into the general comment with a quote. The earlier draft comments stay in the previous draft version.
 
 Limitations:
 

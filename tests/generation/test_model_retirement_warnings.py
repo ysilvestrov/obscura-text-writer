@@ -31,7 +31,7 @@ def test_edit_loop_warns_about_the_editor_model(tmp_path):
     worker._execute(run.id)
     warning = worker.get_run(run.id).warning
     assert 'Провайдер прибирає модель «synthetic» 01.12.2026; заміна: «glm-test». Змініть модель у налаштуваннях ролі.' in lines(warning)
-    assert any(line.startswith('Редактор не запропонував нових змін') for line in lines(warning))
+    assert any(line.startswith('Стиліст не запропонував нових змін') for line in lines(warning))
 
 
 @pytest.mark.req('MODEL-RETIREMENT')
@@ -58,7 +58,7 @@ def test_the_next_scene_replaces_the_stop_line_and_keeps_the_retirement_warning(
         result = select_copyedits(repo, scene.id, checkpoint['proposal_attempt_id'], list(range(len(preview['edits']))), preview['expected_revision'], preview['proposal_fingerprint'])
         worker.continue_after_acceptance(run.id, result['version'].id, current.cursor, result['scene'].revision)
     warning = worker.get_run(run.id).warning
-    assert sum(line.startswith(('Підсумкові правки прийнято.', 'Редактор', 'Досягнуто', 'Виявлено')) for line in lines(warning)) == 1
+    assert sum(line.startswith(('Підсумкові правки прийнято.', 'Стиліст', 'Досягнуто', 'Виявлено')) for line in lines(warning)) == 1
     assert sum(line.startswith('Провайдер прибирає модель «writer»') for line in lines(warning)) == 1
 
 

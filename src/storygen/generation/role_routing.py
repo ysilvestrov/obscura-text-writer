@@ -3,7 +3,7 @@ from ..providers.models import RoleSettings
 from ..rating.levels import AXES, effective_rating
 
 WRITER_STAGES = frozenset({'draft', 'rewrite'})
-VARIANT_WRITER_ONLY = 'Окрема модель для сцен 0–1 доступна лише письменнику.'
+VARIANT_WRITER_ONLY = 'Окрема модель для сцен 0–1 доступна лише Белетристу.'
 
 
 def uses_low_rating_variant(settings: RoleSettings, story, scene) -> bool:

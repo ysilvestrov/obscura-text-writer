@@ -259,7 +259,7 @@ def test_suggestion_uses_the_writer_role_not_a_small_planner(tmp_path):
 def test_suggestion_without_a_writer_model_explains_it(tmp_path):
     repo=Repository(tmp_path);story=repo.create_story(StoryCreate(title='Назва'))
     scene=repo.create_scene(story.id,SceneCreate(title='Сцена',beats='План'));save_manual_prose(repo,scene.id,'Проза.',0)
-    with pytest.raises(ValueError,match='Налаштуйте модель письменника'):build_publication_context(repo,story.id)
+    with pytest.raises(ValueError,match='Налаштуйте модель Белетриста'):build_publication_context(repo,story.id)
 
 
 @pytest.mark.req('R16-SUGGEST')
@@ -279,7 +279,7 @@ def test_suggestion_consent_and_refusal_belong_to_the_writer(tmp_path):
     repo.model_policy('set_consent',role='planner',provider='openrouter',base_url=cloud.base_url,model='x/writer')
     with pytest.raises(ModelPolicyBlocked) as blocked:
         execute_stage(repo,None,'publication_suggest',context,Gateway('{}'),threading.Event(),lambda _:None)
-    assert blocked.value.kind=='consent' and 'Письменник' in str(blocked.value)
+    assert blocked.value.kind=='consent' and 'Белетрист' in str(blocked.value)
     repo.model_policy('set_consent',role='writer',provider='openrouter',base_url=cloud.base_url,model='x/writer')
     class Refusing:
         def stream(self,*args):

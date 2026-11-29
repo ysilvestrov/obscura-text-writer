@@ -20,7 +20,7 @@ WINDOW = 0.2
 PARTS_NOT_ALLOWED = 'частини доступні у виданні з довгою прозою'
 LONG_PARAGRAPH = 'довгий абзац без меж'
 NO_HEADINGS = 'У рукописі немає заголовків і маркерів глав: увесь текст стане однією главою'
-DOES_NOT_FIT = "Частина сцени не вміститься в ліміти пам'яті навіть після поділу"
+DOES_NOT_FIT = 'Частина сцени не вміститься в ліміти Архіваріуса навіть після поділу'
 SINGLE_CHAPTER_TITLE = 'Рукопис'
 # A paragraph that is only one of these words (any case, optional trailing punctuation) is a chapter boundary in marker
 # mode; the title is the word as the author typed it. Not part of `chapter_markers`: these chapters carry no number.

@@ -1,6 +1,6 @@
 # Models, roles and budget
 
-Four roles prepare a scene: the **Planner** writes the outline and brief, the **Writer** writes the draft and suggests the book synopsis, the **Editor** suggests changes, and **Memory** records what happened. A fifth role, the **Auditor**, writes nothing: on your request it checks that the scene’s brief, prose and memory match each other ([Auditor](#auditor)). Each role can have its own model. The [evaluator](evaluator.md) is configured separately.
+Four roles prepare a scene: the **Dramaturg** writes the outline and brief, the **Belletrist** writes the draft and suggests the book synopsis, the **Redactor** suggests changes, and the **Archivist** records what happened. A fifth role, the **Inspector**, writes nothing: on your request it checks that the scene’s brief, prose and memory match each other ([Inspector](#inspector)). Each role can have its own model. The [evaluator](evaluator.md) is configured separately.
 
 ![Model settings](../../images/site/en/settings-models-desktop.png)
 
@@ -17,23 +17,23 @@ Providers:
 
 The input limit in characters is a safeguard, not a token count. Before sending, the application estimates the tokens of the whole request and adds the response reserve; the sum must fit the context. Raising the numbers in the form does not increase the model's real context. Text is never silently cut: a request that does not fit is not sent.
 
-When the Venice or OpenRouter model list reports the chosen model's maximum context or maximum response, the form does not let you save larger values: an explanation appears under the model and the field shows the allowed maximum. The server checks the same on save, including for the separate writer model, the classifier and the shared provider. If the list is unavailable or the model reports no bounds, saving is not blocked.
+When the Venice or OpenRouter model list reports the chosen model's maximum context or maximum response, the form does not let you save larger values: an explanation appears under the model and the field shows the allowed maximum. The server checks the same on save, including for the separate Belletrist model, the classifier and the shared provider. If the list is unavailable or the model reports no bounds, saving is not blocked.
 
-## Auditor
+## Inspector
 
-The auditor checks the links of a scene when you press **Check with the Auditor** in the “Scene consistency” panel ([checking a scene](workspace.md#checking-a-scene-with-the-auditor)) or start [book validation](workspace.md#validating-the-book) from the story menu. It does not change any text. Until you save its form, it uses the **Editor**’s provider and model, the **Planner**’s limits and temperature 0.2; the auditor form reminds you with the note “Until the auditor is saved, it uses the editor’s model.” Once saved, the settings are its own, and changing the editor’s model no longer affects the auditor.
+The Inspector checks the links of a scene when you press **Check with the Inspector** in the “Scene consistency” panel ([checking a scene](workspace.md#checking-a-scene-with-the-inspector)) or start [book validation](workspace.md#validating-the-book) from the story menu. It does not change any text. Until you save its form, it uses the **Redactor**’s provider and model, the **Dramaturg**’s limits and temperature 0.2; the Inspector form reminds you with the note “Until the Inspector is saved, it uses the Redactor’s model.” Once saved, the settings are its own, and changing the Redactor’s model no longer affects the Inspector.
 
-The auditor has three prompts. The role prompt checks the prose against the brief, and the prompts block also holds the **Brief check prompt** (the brief against the plan and the previous scene’s memory) and the **Memory check prompt** (the scene memory against its prose). An empty text brings back the standard prompt.
+The Inspector has three prompts. The role prompt checks the prose against the brief, and the prompts block also holds the **Brief check prompt** (the brief against the plan and the previous scene’s memory) and the **Memory check prompt** (the scene memory against its prose). An empty text brings back the standard prompt.
 
-Consent for a model without Uncensored and the refusal mark are separate for the auditor: the editor’s consent for the same model does not carry over. The shared provider button changes the auditor’s model only once the auditor is saved; an unsaved auditor follows the editor’s model anyway. The auditor goes into a saved preset only when it is saved (such a preset has format version 3).
+Consent for a model without Uncensored and the refusal mark are separate for the Inspector: the Redactor’s consent for the same model does not carry over. The shared provider button changes the Inspector’s model only once the Inspector is saved; an unsaved Inspector follows the Redactor’s model anyway. The Inspector goes into a saved preset only when it is saved (such a preset has format version 3).
 
-The auditor’s input limit has to fit the plan or brief, the previous scene’s memory, the prose, the character cards and the canon. If the input does not fit, that link is not checked and nothing is charged ([troubleshooting](troubleshooting.md#while-working)).
+The Inspector’s input limit has to fit the plan or brief, the previous scene’s memory, the prose, the character cards and the canon. If the input does not fit, that link is not checked and nothing is charged ([troubleshooting](troubleshooting.md#while-working)).
 
-## A separate writer model for scenes 0-1
+## A separate Belletrist model for scenes 0-1
 
-In the **Writer** settings, the **Separate model for scenes rated 0-1** checkbox opens its own provider, API address, model, limits, temperature and timeout. The prompt and response mode stay shared with the main model. The variant is used when no axis of the scene's [rating](content-rating.md) (its own, or the story's when the scene has none) is 2; for level 2 scenes the main model writes. Generation cannot start until the story has a rating, so a scene without its own rating is always judged by the story's. The variant applies to the Draft and Rewrite stages.
+In the **Belletrist** settings, the **Separate model for scenes rated 0-1** checkbox opens its own provider, API address, model, limits, temperature and timeout. The prompt and response mode stay shared with the main model. The variant is used when no axis of the scene's [rating](content-rating.md) (its own, or the story's when the scene has none) is 2; for level 2 scenes the main model writes. Generation cannot start until the story has a rating, so a scene without its own rating is always judged by the story's. The variant applies to the Draft and Rewrite stages.
 
-The variant model has its own [consent](#consent-for-a-model-without-uncensored) and its own [refusal mark](#refusal-mark), like any other writer model. The pre-run check lists the variant model among the roles and counts its provider in the budget limit. Unchecking the box and saving returns every scene to the main model. The variant is part of [saved presets](#saved-presets) (such a preset uses format version 2), while the shared provider button changes only the main model. Limitations: the variant form does not check in advance that the reply reserve is smaller than the context (the server rejects the save), and the variant has no separate key field: on the same provider it uses the main model's key, on another provider that provider's default key name.
+The variant model has its own [consent](#consent-for-a-model-without-uncensored) and its own [refusal mark](#refusal-mark), like any other Belletrist model. The pre-run check lists the variant model among the roles and counts its provider in the budget limit. Unchecking the box and saving returns every scene to the main model. The variant is part of [saved presets](#saved-presets) (such a preset uses format version 2), while the shared provider button changes only the main model. Limitations: the variant form does not check in advance that the reply reserve is smaller than the context (the server rejects the save), and the variant has no separate key field: on the same provider it uses the main model's key, on another provider that provider's default key name.
 
 ## Model list
 
@@ -70,7 +70,7 @@ A role with the OpenRouter provider has a **Reasoning** field in its form. The c
 - **Off** — reasoning is turned off. This choice is missing when the model's reasoning is mandatory.
 - **minimal … max** — the reasoning level; only the levels the model accepts are shown.
 
-A saved value the chosen model does not accept is marked "not supported by the model": pick another one. Reasoning that is off or lower leaves more of the limit for text, but it can affect the role's quality. The `setup-models` skill sets reasoning on its own only for the editor, and says so. The separate writer model for scenes 0-1 has no such field and runs with its model's default reasoning.
+A saved value the chosen model does not accept is marked "not supported by the model": pick another one. Reasoning that is off or lower leaves more of the limit for text, but it can affect the role's quality. The `setup-models` skill sets reasoning on its own only for the Redactor, and says so. The separate Belletrist model for scenes 0-1 has no such field and runs with its model's default reasoning.
 
 ### Anthropic and OpenAI
 
@@ -87,7 +87,7 @@ The Anthropic model list reports the context, the maximum response, JSON Schema 
 
 A cloud model (Venice, OpenRouter, Anthropic, OpenAI) that the provider has not marked as Uncensored may refuse explicit text. So when the request rating is above 0 on at least one axis, the application does not call such a model until you agree. The request rating is the highest level on each axis among the story rating and the scene of the stage; material of earlier scenes (memory, the end of the previous prose) does not raise it. Publication-suggestion and timeline-summary stages read several scenes, so their rating also counts those scenes. For a 0/0/0 story with one 2/0/0 scene, consent is needed only for that scene.
 
-Under the chosen model in the role settings (and in the evaluation classification settings for the Editor role) a warning with an "I agree…" checkbox appears. The checkbox acts at once, without the **Save:** button. Consent belongs to the "role + model + API address" pair and applies in all stories; another role, model or address needs its own consent. Clearing the checkbox blocks calls again. Local models need no consent.
+Under the chosen model in the role settings (and in the evaluation classification settings for the Redactor role) a warning with an "I agree…" checkbox appears. The checkbox acts at once, without the **Save:** button. Consent belongs to the "role + model + API address" pair and applies in all stories; another role, model or address needs its own consent. Clearing the checkbox blocks calls again. Local models need no consent.
 
 Without consent the stage stops with an explanation of which model, role and rating are involved, and no request is sent to the provider. For Venice the Uncensored state comes from the catalog, so the warning appears only after the model list is loaded.
 
@@ -118,7 +118,7 @@ The reserve before a call is conservative: it counts the whole request and the f
 
 ## Saved presets
 
-The **Saved model presets** block stores the settings of the roles together with their prompts (the auditor’s only when it is saved), so you can apply them to another story.
+The **Saved model presets** block stores the settings of the roles together with their prompts (the Inspector’s only when it is saved), so you can apply them to another story.
 
 1. Save all roles with the usual forms.
 2. Expand **Save current settings or import a preset**, enter a name and press **Save preset**.
@@ -130,6 +130,6 @@ Role settings and the writing profile can also be changed from a [chat client](m
 
 ## Local models
 
-A local model costs nothing, but large books need many calls and time. Tested profile for an 8 GB GPU: **Huihui-Qwen3.5-9B-abliterated Q4_K_M** with a 131072 context in Bionic, the **Planner** role, address `http://localhost:1235/v1`, response reserve 12288, temperature 0.1, JSON Schema and **Disable thinking (reasoning_effort=none)** enabled. Other roles can keep using cloud models.
+A local model costs nothing, but large books need many calls and time. Tested profile for an 8 GB GPU: **Huihui-Qwen3.5-9B-abliterated Q4_K_M** with a 131072 context in Bionic, the **Dramaturg** role, address `http://localhost:1235/v1`, response reserve 12288, temperature 0.1, JSON Schema and **Disable thinking (reasoning_effort=none)** enabled. Other roles can keep using cloud models.
 
 The context estimate is conservative. If an answer does not fit its reserve or a quotation is not found in the text, the stage stops and keeps the finished parts; there are no automatic retries.

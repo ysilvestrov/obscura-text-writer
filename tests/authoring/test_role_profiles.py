@@ -228,7 +228,7 @@ def test_profile_v1_with_variant_is_rejected(tmp_path):
     saved=capture_profile(repo,source.id,'З варіантом',source.revision)
     data=json.loads(export_profile(repo,saved['id'],1))
     data['schema_version']=1
-    with pytest.raises(ValueError,match='Комплект версії 1 не може містити окрему модель письменника.'):
+    with pytest.raises(ValueError,match='Комплект версії 1 не може містити окрему модель Белетриста.'):
         ProfileDocument.model_validate(data)
     with pytest.raises(ValueError):parse_profile(json.dumps(data))
 

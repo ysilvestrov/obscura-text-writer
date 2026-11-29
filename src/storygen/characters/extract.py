@@ -18,11 +18,11 @@ from ..memory.selection import _WORD, _norm, MentionIndex, name_stems
 from ..model_json import unwrap_model_json
 from ..scene_description import name_key
 
-SKIP_INPUT_LIMIT = "не вміщується в ліміт входу ролі «Пам'ять»"
-SKIP_CONTEXT_LIMIT = "не вміщується в контекст ролі «Пам'ять»"
+SKIP_INPUT_LIMIT = 'не вміщується в ліміт входу Архіваріуса'
+SKIP_CONTEXT_LIMIT = 'не вміщується в контекст Архіваріуса'
 SKIP_NO_ANSWER = 'модель не дала відповіді'
 SKIP_CALLS_EXHAUSTED = 'вичерпано запас викликів'
-EXTRACT_REFUSED = ("Модель ролі «Пам'ять» відмовилася відповідати через зміст. Виберіть іншу модель і продовжте "
+EXTRACT_REFUSED = ('Модель Архіваріуса відмовилася відповідати через зміст. Виберіть іншу модель і продовжте '
                    'пошук персонажів')
 PROTAGONIST_THRESHOLD = 1.0
 PROTAGONIST_CANDIDATES = 3

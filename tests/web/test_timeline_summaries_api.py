@@ -51,7 +51,7 @@ def test_not_ready_block_names_the_scene(tmp_path):
 def test_readiness_route(tmp_path):
     client, repo, story = setup(tmp_path, publish=False)
     result = client.get(f'/api/stories/{story.id}/timeline-summaries/readiness', params={'block_key': 'range:1-10'}).json()
-    assert not result['ready'] and 'Пам’ять' in result['reason']  # no memory role configured
+    assert not result['ready'] and 'Архіваріус' in result['reason']  # no memory role configured
 
 
 def test_author_correction_with_cas(tmp_path):

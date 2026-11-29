@@ -122,7 +122,7 @@ def test_readiness_reports_missing_consent_before_run(tmp_path):
         save_role_settings(repo,story.id,role,RoleSettings(provider=ProviderSettings(provider='openrouter',model='x/y')),repo.get_story(story.id).revision)
     prepare=worker.readiness(story.id,scene.id,operation='prepare')['operations']['prepare']
     brief=worker.readiness(story.id,scene.id,operation='brief')['operations']['brief']
-    for result,label in [(prepare,'Планувальник'),(brief,'Планувальник')]:
+    for result,label in [(prepare,'Драматург'),(brief,'Драматург')]:
         assert not result['ready'] and 'не має позначки Uncensored' in result['reason'] and '0/1/0' in result['reason']
         assert label in result['reason']
     with pytest.raises(ValueError,match='не має позначки Uncensored'):
@@ -133,7 +133,7 @@ def test_readiness_reports_missing_consent_before_run(tmp_path):
     brief=worker.readiness(story.id,scene.id,operation='brief')['operations']['brief']
     assert 'Uncensored' not in (brief['reason'] or '')
     whole=worker.readiness(story.id,scene.id,operation='scene')['operations']['scene']
-    assert 'Письменник' in whole['reason']  # writer still needs its own consent
+    assert 'Белетрист' in whole['reason']  # writer still needs its own consent
 
 
 def _variant_writer(model='venice/free'):
@@ -208,4 +208,4 @@ def test_resume_preview_rejects_empty_variant_model_for_a_later_draft_task(tmp_p
     assert run.tasks[run.cursor]['stage']=='brief' and any(t['stage']=='draft' for t in run.tasks[run.cursor+1:])
     save_role_settings(repo,story.id,'writer',_variant_writer('   '),repo.get_story(story.id).revision)
     result=pending_preview(repo,worker.get_run(run.id))
-    assert not result['ready'] and result['reason']=='Не задано модель письменника для сцен 0–1'
+    assert not result['ready'] and result['reason']=='Не задано модель Белетриста для сцен 0–1'

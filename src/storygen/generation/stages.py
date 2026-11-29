@@ -157,8 +157,8 @@ def execute_stage(
         attempt.state='failed'
         if (stage=='edit' and terminal and terminal.finish_reason=='stop' and not text.strip()
                 and (terminal.type=='terminal' or terminal.failure.get('category')=='empty_output')):
-            attempt.context['editor_failure']={'category':'empty_output','message':'Редактор повернув порожню відповідь'}
-            attempt.error=(terminal.message or 'Редактор повернув порожню відповідь. Автоматичного повтору немає.')+' Прийняття недоступне; поточний текст не змінено.'
+            attempt.context['editor_failure']={'category':'empty_output','message':'Стиліст повернув порожню відповідь'}
+            attempt.error=(terminal.message or 'Стиліст повернув порожню відповідь. Автоматичного повтору немає.')+' Прийняття недоступне; поточний текст не змінено.'
         else:
             attempt.error=terminal.message if terminal else 'Потік не має підтвердженого завершення'
     elif broken:
@@ -182,7 +182,7 @@ def execute_stage(
                 from ..providers.streaming import empty_output_message
                 attempt.error=empty_output_message(context,attempt.usage)
             elif category.startswith('refusal_'):
-                attempt.error=attempt.error or 'Письменник відмовився; автоматичного повтору немає'
+                attempt.error=attempt.error or 'Белетрист відмовився; автоматичного повтору немає'
             attempt.error=attempt.error or 'Переписування не завершено; автоматичного повтору немає'
             attempt.context['rewrite_failure']={'category':category,'message':attempt.error}
         if stage=='edit' and attempt.state=='failed' and context.fragments.get('edit_loop_run_id'):
@@ -194,7 +194,7 @@ def execute_stage(
                 'refusal_unknown' if terminal and terminal.refusal else
                 'empty_output' if terminal and terminal.finish_reason=='stop' and not text.strip() else
                 (terminal.failure.get('category','technical') if terminal else 'incomplete'))
-            attempt.error=attempt.error or {'empty_output':'Планувальник повернув порожню відповідь','output_limit':'Вичерпано ліміт відповіді'}.get(category,'Пропозицію не завершено')
+            attempt.error=attempt.error or {'empty_output':'Драматург повернув порожню відповідь','output_limit':'Вичерпано ліміт відповіді'}.get(category,'Пропозицію не завершено')
             attempt.context['publication_failure']={**(terminal.failure if terminal else {}),'category':category,'message':attempt.error}
         if stage=='character_extract':
             category=('cancelled' if attempt.state=='cancelled' else
@@ -219,7 +219,7 @@ def execute_stage(
                 'refusal_content':ENTITIES_REFUSED,'refusal_unknown':ENTITIES_REFUSED}.get(category,'Розмітку сутностей не завершено')
             attempt.context['entities_failure']={**(terminal.failure if terminal else {}),'category':category,'message':attempt.error}
         if stage=='timeline_summary':
-            attempt.error=attempt.error or ('Модель пам’яті повернула порожній підсумок' if attempt.state=='failed' and not text.strip() else 'Підсумок не завершено; автоматичного повтору немає')
+            attempt.error=attempt.error or ('Модель Архіваріуса повернула порожній підсумок' if attempt.state=='failed' and not text.strip() else 'Підсумок не завершено; автоматичного повтору немає')
             attempt.context['summary_failure']={'category':attempt.state,'message':attempt.error}
         if stage=='classify' and attempt.state=='failed' and not attempt.context.get('classification_failure'):
             attempt.context['classification_failure']={'category':'output_limit' if attempt.finish_reason=='length' else 'incomplete','message':attempt.error}
@@ -297,7 +297,7 @@ def execute_stage(
                     cards=load_characters(view.read_text(story.characters_version_id)) if story.characters_version_id else []
                     hero=scene_hero(story,cards,view.list_scenes(story.id),scene)
                     if unexpected_introduced(scene,hero,brief.introduced):
-                        attempt.context['planner_warnings'].append('Планувальник: introduced містить ID поза складом сцени або головного героя; їх не враховано.')
+                        attempt.context['planner_warnings'].append('Драматург: introduced містить ID поза складом сцени або головного героя; їх не враховано.')
                 except Exception:
                     pass  # попередження допоміжне: збій не має провалювати оплачений brief
         elif stage=='prepare':
@@ -364,7 +364,7 @@ def execute_stage(
                 if context.fragments.get('edit_loop_run_id'):
                     attempt.context['broken_text_warnings']=[broken_text.dropped_warning(len(bad))]
                 elif proposal is None:
-                    raise ValueError('Редактор не запропонував змін')
+                    raise ValueError('Стиліст не запропонував змін')
                 text=proposal.candidate_text if proposal else original
             if context.fragments.get('edit_loop_run_id'):
                 from .editor_loop import save_pass_result
@@ -378,7 +378,7 @@ def execute_stage(
             if bad:
                 attempt.context['editor_warnings'].append(broken_text.dropped_warning(len(bad)))
             attempt.state='needs_review'
-            attempt.error='Перегляньте зміни редактора та явно прийміть вибір. Поточну прозу не змінено.'
+            attempt.error='Перегляньте зміни Стиліста та явно прийміть вибір. Поточну прозу не змінено.'
             return repo.save_attempt(attempt)
         elif stage=='edit' and context.settings.edit_mode=='patches':
             from .copyediting import apply_copyedits
@@ -397,7 +397,7 @@ def execute_stage(
                         from .editor_loop import save_pass_result
                         return save_pass_result(repo,attempt,context,original,original)
                 elif not kept:
-                    raise ValueError('Редактор не запропонував змін')
+                    raise ValueError('Стиліст не запропонував змін')
                 editor_warnings.append(warning)
                 proposal=proposal.model_copy(update={'edits':kept})
             text=apply_copyedits(original,proposal)
@@ -411,7 +411,7 @@ def execute_stage(
             attempt.context['language_warnings']=language_warnings(text,scene_prose_language(repo,scene_id))
             if context.settings.edit_review=='review':
                 attempt.state='needs_review'
-                attempt.error='Оберіть точкові правки в панелі «Правки редактора» та застосуйте вибір. Поточну прозу не змінено.'
+                attempt.error='Оберіть точкові правки в панелі «Правки Стиліста» та застосуйте вибір. Поточну прозу не змінено.'
                 return repo.save_attempt(attempt)
         if stage=='edit' and 'language_warnings' not in attempt.context:
             from .language import language_warnings, scene_prose_language
@@ -462,7 +462,7 @@ def execute_stage(
             attempt.context['editor_failure']=failure
             if context.fragments.get('edit_loop_run_id') and failure['category']!='publication':
                 attempt.context['edit_loop_failure_origin']='model_response'
-            attempt.error='Помилка редактора: '+failure['message']+'. Оригінальну відповідь збережено; автоматичного повтору немає.'
+            attempt.error='Помилка Стиліста: '+failure['message']+'. Оригінальну відповідь збережено; автоматичного повтору немає.'
         elif stage=='character_extract':
             if terminal and terminal.refusal:  # a refusal in words is not a malformed answer: the run stops on it
                 from ..characters.extract import EXTRACT_REFUSED
@@ -486,7 +486,7 @@ def execute_stage(
             from .planner_output import planner_failure
             failure=planner_failure(exc)
             attempt.context['planner_failure']=failure
-            attempt.error='Помилка планувальника: '+failure['message']+'. Оригінальну відповідь збережено; автоматичного повтору немає.'
+            attempt.error='Помилка Драматурга: '+failure['message']+'. Оригінальну відповідь збережено; автоматичного повтору немає.'
         else:
             attempt.error='Результат не відповідає схемі або правилам збереження. Перегляньте частковий текст.'
         return repo.save_attempt(attempt)

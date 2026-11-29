@@ -137,8 +137,8 @@ def test_scene_warnings_and_new_messages_have_english_text():
     from storygen.publication.manuscript_read import COMMENTS
     from storygen.web.localization import diagnostic
     assert diagnostic('Розділ 3 (2): довгий абзац без меж', 'en') == 'Розділ 3 (2): a long paragraph with no breaks'
-    assert diagnostic("Глава: вступ: Частина сцени не вміститься в ліміти пам'яті навіть після поділу", 'en') == \
-        'Глава: вступ: A part of the scene will not fit the memory limits even after splitting'
+    assert diagnostic("Глава: вступ: Частина сцени не вміститься в ліміти Архіваріуса навіть після поділу", 'en') == \
+        "Глава: вступ: A part of the scene will not fit the Archivist's limits even after splitting"
     assert diagnostic('Розділ 3: щось інше', 'en') == 'Розділ 3: щось інше'  # only the known scene warnings
     for text in (COMMENTS.format(count=3), manuscript_import.TOO_MANY_PROPOSED.format(count=600, limit=500)):
         assert not any('А' <= char <= 'я' for char in diagnostic(text, 'en')), text

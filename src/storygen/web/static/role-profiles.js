@@ -12,7 +12,7 @@ const exportButton=panel.querySelector('#role-profile-export');
 const summary=panel.querySelector('#role-profile-summary');
 const form=panel.querySelector('form');
 const file=panel.querySelector('input[type=file]');
-const labels={get planner(){return t("m_38c94c25c4af")},get writer(){return t("m_75515c07207a")},get editor(){return t("m_65d42cf1679c")},get memory(){return t("m_aa1cfb48cc30")},get auditor(){return t("m_2a1a4e4b0a6f")}};
+const labels={get planner(){return t("m_38c94c25c4af")},get writer(){return t("m_75515c07207a")},get editor(){return t("m_65d42cf1679c")},get memory(){return t("role.memory")},get auditor(){return t("m_2a1a4e4b0a6f")}};
 let items=[],preview=null,busy=false,dirty=false,selectionEpoch=0;
 
 function selected(){return items.find(item=>`${item.id}:${item.version}`===select.value)}

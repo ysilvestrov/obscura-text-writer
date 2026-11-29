@@ -7,7 +7,7 @@ const PARTIAL='Boris скинув важкий робочий жилет на с
 
 async function openReview(page,f){
   await page.goto(`/stories/${f.story_id}?scene=${f.scene_id}&material=review`);
-  const panel=page.locator('.copyedit-review').filter({has:page.locator('summary',{hasText:'Правки редактора'})});
+  const panel=page.locator('.copyedit-review').filter({has:page.locator('summary',{hasText:'Правки Стиліста'})});
   await expect(panel.locator('select option')).toHaveCount(1);
   if(!await panel.evaluate(e=>e.open))await panel.locator('summary').click();
   return panel;
@@ -87,7 +87,7 @@ test.describe('english interface',()=>{
   test('english labels for the split view',async({page,request})=>{
     const f=await(await request.post('/test-edit-split')).json();
     await page.goto(`/stories/${f.story_id}?scene=${f.scene_id}&material=review`);
-    const panel=page.locator('.copyedit-review').filter({has:page.locator('summary',{hasText:'Editor changes'})});
+    const panel=page.locator('.copyedit-review').filter({has:page.locator('summary',{hasText:'Redactor changes'})});
     await expect(panel.locator('select option')).toHaveCount(1);
     if(!await panel.evaluate(e=>e.open))await panel.locator('summary').click();
     await panel.getByRole('button',{name:'Accept separately (2)',exact:true}).click();

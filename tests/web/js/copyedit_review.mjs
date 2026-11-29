@@ -112,7 +112,7 @@ for(const protocol_version of [1,2]){
   const emptyApi=async(url,options)=>{
     if(options){emptyPosts++;throw new Error('Must not publish empty model response')}
     if(url.endsWith('/copyedits'))return {attempts:[{id:'empty',created_at:'2026-10-21',state:'needs_review'}]};
-    return {...preview,attempt_id:'empty',protocol_version,edits:[],has_changes:false,can_apply:false,reason:'Редактор не запропонував змін',decisions:[]};
+    return {...preview,attempt_id:'empty',protocol_version,edits:[],has_changes:false,can_apply:false,reason:'Стиліст не запропонував змін',decisions:[]};
   };
   const emptyPanel=mountCopyeditReview({host:emptyHost,state:{scene:{id:'s'}},api:emptyApi,json:()=>({}),notice:()=>{},onApplied:async()=>{}});
   await emptyPanel.reload();

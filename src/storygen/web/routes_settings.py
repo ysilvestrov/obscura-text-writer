@@ -139,7 +139,7 @@ def configure_prompts(repo,story_id,change,settings):
         if ref.story_id!=story_id or ref.kind!='prompt':raise ValueError('Чужий промпт')
         change=change.model_copy(update={'prepare_prompt_text':repo.read_text(ref.id)})
     if change.prepare_prompt_text is not None:
-        if change.role!='planner':raise ValueError('Промпт підготовки належить планувальнику')
+        if change.role!='planner':raise ValueError('Промпт підготовки належить Драматургу')
         id=None
         if change.prepare_prompt_text.strip() and change.prepare_prompt_text!=default_prompt('prepare',repo.get_story(story_id).language):
             id=repo.save_version(story_id,None,'prompt',change.prepare_prompt_text,[],prompt_contract=expected_contract('prepare',settings)).id

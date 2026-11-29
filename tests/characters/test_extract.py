@@ -78,7 +78,7 @@ def test_unfit_group_splits_then_skips():
     groups, skipped = plan_groups(scenes, 1000, fits)
     assert groups == [['a', 'b'], ['c']] and skipped == [('d', SKIP_INPUT_LIMIT)]
     assert seen[0] == ['a', 'b', 'c', 'd']
-    assert SKIP_INPUT_LIMIT == "не вміщується в ліміт входу ролі «Пам'ять»"
+    assert SKIP_INPUT_LIMIT == 'не вміщується в ліміт входу Архіваріуса'
 
 
 @pytest.mark.req('CHARACTER-EXTRACT')

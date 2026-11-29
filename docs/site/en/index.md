@@ -1,6 +1,6 @@
 # Obscura Text Writer
 
-Obscura is a local application for writing prose from your own outline. You work through the story scene by scene, and four model roles (planner, writer, editor and memory) help you draft a brief, write a draft, edit it and remember what happened, and a fifth, the auditor, checks on request that these texts still match.
+Obscura is a local application for writing prose from your own outline. You work through the story scene by scene, and four model roles (Dramaturg, Belletrist, Redactor and Archivist) help you draft a brief, write a draft, edit it and remember what happened, and a fifth, the Inspector, checks on request that these texts still match.
 
 There are three ways to work. **I write myself**: you write the prose, and models keep the book memory and check consistency without touching the text ([the "I write myself" mode](workspace.md#the-i-write-myself-mode)). **Obscura writes**: the models of your roles write the draft and the edit, and you revise and accept. **The chat writes**: Claude or Codex writes the texts over [MCP](mcp.md). You can change the mode at any time in the story settings.
 
@@ -18,8 +18,8 @@ The application runs on your computer. Stories are stored locally; a cloud provi
 - [Importing materials](imports.md): outline and characters from files.
 - [Rewriting from memory](ghost-mode.md): your own text based on an AI draft.
 - [Memory](memory.md): what the model remembers between scenes.
-- [Comments, prompts and horizon](writing-tools.md): draft comments, editor modes, custom prompts, horizon and statistics.
-- [Editing](revision.md): editor changes and accepting all prose as the author's.
+- [Comments, prompts and horizon](writing-tools.md): draft comments, Redactor modes, custom prompts, horizon and statistics.
+- [Editing](revision.md): Redactor changes and accepting all prose as the author's.
 - [Age rating](content-rating.md): explicitness levels and character age.
 - [Models and budget](models.md): roles, providers, costs and local models.
 - [Evaluator](evaluator.md): automatic scene checks.

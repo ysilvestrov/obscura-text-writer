@@ -18,7 +18,7 @@ def classify_location(start,end,ranges):
 def proposal_data(view,attempt):
     raw=attempt.context.get('rewrite_proposal')
     if attempt.stage!='rewrite' or not raw or raw.get('protocol_version')!=2 or attempt.state not in {'needs_review','alternative','completed'}:
-        raise ValueError('Спроба не має пропозиції письменника')
+        raise ValueError('Спроба не має пропозиції Белетриста')
     scene=view.get_scene(attempt.scene_id)
     source=view.get_version(raw['source_id'])
     if source.kind!='draft' or source.scene_id!=scene.id or scene.story_id!=attempt.story_id or not source.complete:

@@ -68,7 +68,7 @@ test('the summary, the choice and the result lead to the proposal of scene 1',as
   await link.click();
   await expect(dialog).toBeHidden();
   await expect(page.locator('#mode-tabs [data-mode="review"]')).toHaveAttribute('aria-selected','true');
-  const panel=page.locator('.copyedit-review').filter({has:page.locator('summary',{hasText:'Правки редактора'})});
+  const panel=page.locator('.copyedit-review').filter({has:page.locator('summary',{hasText:'Правки Стиліста'})});
   // Following the result link opens the review panel by itself (workspace-route.js): assert it, never repair it.
   await expect(panel).toHaveJSProperty('open',true);
   await expect(panel.locator('select option')).toHaveCount(1);

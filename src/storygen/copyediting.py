@@ -20,7 +20,7 @@ class CopyEdits(DomainModel):
 
 class CopyEditAnchorError(ValueError):
     def __init__(self,index,count,fragment_id,reason):
-        super().__init__('Редакторська правка не має однозначного дослівного оригіналу')
+        super().__init__('Правка Стиліста не має однозначного дослівного оригіналу')
         self.edit_index=index
         self.edit_count=count
         self.fragment_id=fragment_id if re.fullmatch(r'f\d{6}',fragment_id) else None
@@ -62,10 +62,10 @@ def apply_copyedits(text: str, proposal: CopyEdits) -> str:
         patches.append((start, start + len(edit.original), edit.replacement))
     patches.sort()
     if any(right[0] < left[1] for left, right in zip(patches, patches[1:])):
-        raise ValueError('Редакторські правки перетинаються')
+        raise ValueError('Правки Стиліста перетинаються')
     changed = sum(max(end - start, len(replacement)) for start, end, replacement in patches)
     if changed > len(text) * .35:
-        raise ValueError('Правки охоплюють понад 35% тексту; потрібна окрема редакторська версія')
+        raise ValueError('Правки охоплюють понад 35% тексту; потрібна окрема версія Стиліста')
     result = text
     for start, end, replacement in reversed(patches):
         result = result[:start] + replacement + result[end:]
@@ -115,7 +115,7 @@ def ensure_selectable(view, attempt, changes):
     require_editor_changes(original, full_text)
     snapshot = DependencySnapshot.model_validate(attempt.context['dependency_snapshot'])
     if changes:
-        raise ValueError('Джерела пропозиції змінилися; створіть нову редакторську пропозицію')
+        raise ValueError('Джерела пропозиції змінилися; створіть нову пропозицію Стиліста')
     decisions = attempt.context.get('copyedit_decisions', [])
     if decisions:
         expected_id = decisions[-1]['result_version_id']
@@ -132,7 +132,7 @@ def ensure_selectable(view, attempt, changes):
 
 def require_editor_changes(original, candidate):
     if original == candidate:
-        raise ValueError('Редактор не запропонував змін')
+        raise ValueError('Стиліст не запропонував змін')
 
 
 def validate_indices(indices, count):

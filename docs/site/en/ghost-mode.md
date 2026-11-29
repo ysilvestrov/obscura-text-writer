@@ -1,6 +1,6 @@
 # Rewriting from memory
 
-This mode helps you rewrite a scene's AI draft in your own words instead of editing it mechanically. At any moment you either read the original or write, never both at once. The result becomes your manual draft, which you can proofread with the regular editor or accept as prose right away.
+This mode helps you rewrite a scene's AI draft in your own words instead of editing it mechanically. At any moment you either read the original or write, never both at once. The result becomes your manual draft, which you can proofread with the Redactor as usual or accept as prose right away.
 
 ## Getting started
 
@@ -23,7 +23,7 @@ The draft is split into blocks of about two lines: a paragraph, with short parag
 
 ## Saving
 
-**Save as draft** becomes available once every block is written or explicitly skipped; skipped blocks need a confirmation. Saving creates a new manual draft; the AI draft stays in history unchanged. Then follow the usual path: run the editor, which fixes spelling and punctuation without rewriting, or accept the draft as prose.
+**Save as draft** becomes available once every block is written or explicitly skipped; skipped blocks need a confirmation. Saving creates a new manual draft; the AI draft stays in history unchanged. Then follow the usual path: run the Redactor, which fixes spelling and punctuation without rewriting, or accept the draft as prose.
 
 Under such a version in the history you see statistics: blocks rewritten and skipped, the share of your text that matches the draft verbatim (by four-word fragments), the number of peeks and of blocked pastes. Nothing is sent to models or anywhere else.
 

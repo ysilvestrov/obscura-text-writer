@@ -15,6 +15,6 @@ ROLE_STAGES = {'planner': ('prepare', 'brief'), 'writer': ('draft',), 'editor': 
 STAGE_ROLE = {'prepare': 'planner', 'brief': 'planner', 'draft': 'writer', 'edit': 'editor', 'memory': 'memory',
               'audit_brief': 'auditor', 'audit_prose': 'auditor', 'audit_memory': 'auditor'}
 # UI catalog keys (i18n.json) for the role name on the settings role buttons.
-ROLE_LABEL_KEYS = {'planner': 'm_38c94c25c4af', 'writer': 'm_75515c07207a', 'editor': 'm_65d42cf1679c', 'memory': 'm_aa1cfb48cc30',
+ROLE_LABEL_KEYS = {'planner': 'm_38c94c25c4af', 'writer': 'm_75515c07207a', 'editor': 'm_65d42cf1679c', 'memory': 'role.memory',
                    'auditor': 'm_2a1a4e4b0a6f'}
-ROLE_LABELS = {'planner': 'Планувальник', 'writer': 'Письменник', 'editor': 'Редактор', 'memory': 'Пам’ять', 'auditor': 'Ревізор'}
+ROLE_LABELS = {'planner': 'Драматург', 'writer': 'Белетрист', 'editor': 'Стиліст', 'memory': 'Архіваріус', 'auditor': 'Ревізор'}

@@ -100,7 +100,7 @@ def whitespace_runaway_message():
 
 
 def empty_output_message(context,usage):
-    subject='Редактор повернув' if context.stage=='edit' else 'Модель повернула'
+    subject='Стиліст повернув' if context.stage=='edit' else 'Модель повернула'
     message=f'{subject} порожню відповідь із finish_reason=stop: фінального тексту немає. '
     details=usage.get('completion_tokens_details',{})
     reasoning=details.get('reasoning_tokens') if isinstance(details,dict) else None
@@ -123,8 +123,8 @@ def provider_failure_event(exc,context,settings,used_key,cancel,finish,usage) ->
     else:
         detail={'category':'technical','http_status':None,'message':'Не вдалося завершити запит; точну причину не встановлено.'}
     stage=getattr(context,'stage',None)
-    role={'classify':'класифікатора','publication_suggest':'письменника'}.get(stage,'провайдера')
-    detail['message']=detail['message'].replace('оцінювача',role).replace('оцінювачем',{'classify':'класифікатором','publication_suggest':'письменником'}.get(stage,'провайдером')).replace('Оцінювач',{'publication_suggest':'Письменник','classify':'Класифікатор'}.get(stage,'Провайдер'))
+    role={'classify':'класифікатора','publication_suggest':'Белетриста'}.get(stage,'провайдера')
+    detail['message']=detail['message'].replace('оцінювача',role).replace('оцінювачем',{'classify':'класифікатором','publication_suggest':'Белетристом'}.get(stage,'провайдером')).replace('Оцінювач',{'publication_suggest':'Белетрист','classify':'Класифікатор'}.get(stage,'Провайдер'))
     status=detail.get('http_status')
     if status is not None:detail['message']=f"HTTP {status}: {detail['message']}"
     detail['message']+=' Автоматичного повтору немає.'

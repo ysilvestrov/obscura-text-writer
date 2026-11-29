@@ -10,7 +10,7 @@ test('a long book shows the scene selection and gets a card proposal',async({pag
   const line=page.locator('#publication-suggestion-selection');
   await expect(line).toBeVisible();
   await expect(line).toHaveText('Книжка не вміщається у вікно моделі повністю: модель прочитає ідею твору й сцени 1–2 із 3 (до «Шторм»). '
-    +'Межа — ліміт символів письменника; його можна підняти в налаштуваннях моделей.');
+    +'Межа — ліміт символів Белетриста; його можна підняти в налаштуваннях моделей.');
   const suggest=page.locator('#publication-suggest');
   await expect(suggest).toBeEnabled();
   await suggest.click();

@@ -57,7 +57,7 @@ class ProfileDocument(DomainModel):
             settings=role.settings
             if settings.low_rating_variant is not None:
                 if name!='writer':raise ValueError(VARIANT_WRITER_ONLY)
-                if self.schema_version<2:raise ValueError('Комплект версії 1 не може містити окрему модель письменника.')
+                if self.schema_version<2:raise ValueError('Комплект версії 1 не може містити окрему модель Белетриста.')
                 providers.append(settings.low_rating_variant.provider.key_env)
             if settings.prompt_version_id is not None or settings.prepare_prompt_version_id is not None or settings.stage_prompt_version_ids:
                 raise ValueError('UUID промптів не переноситься між творами')
@@ -70,9 +70,9 @@ class ProfileDocument(DomainModel):
                     raise ValueError('Несумісний контракт промпту етапу профілю')
             if name=='planner':
                 if role.prepare_prompt is None or role.prepare_prompt.contract!=expected_contract('prepare',settings):
-                    raise ValueError('Потрібен контракт підготовки планувальника')
+                    raise ValueError('Потрібен контракт підготовки Драматурга')
             elif role.prepare_prompt is not None:
-                raise ValueError('Промпт підготовки дозволений лише планувальнику')
+                raise ValueError('Промпт підготовки дозволений лише Драматургу')
             providers.append(settings.provider.key_env)
             if settings.classification:providers.append(settings.classification.provider.key_env)
         if self.evaluator:

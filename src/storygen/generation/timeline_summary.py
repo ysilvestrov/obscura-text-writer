@@ -98,7 +98,7 @@ def build_summary_context(repo, story_id: str, block_key: str) -> ContextBundle:
     memory_ids = block_inputs(view, story, scenes, block)
     role = get_role_settings(repo, story_id).get('memory')
     if not role or not role.provider.model.strip():
-        raise ValueError('Налаштуйте модель ролі «Пам’ять»')
+        raise ValueError('Налаштуйте модель Архіваріуса')
     language = story.language
     system = load_prompt('timeline_summary_v1', language)
     user = json.dumps({'story_title': story.title, 'part_title': block.title if block.part else None,

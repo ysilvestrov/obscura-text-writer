@@ -12,14 +12,15 @@ def merge_warnings(existing: str | None,messages: list[str]) -> str | None:
 
 
 # The editor loop's status lines: why it stopped, or that the final edits were accepted (storage writes the latter).
-EDITOR_STOP_NAMES={'no_changes':'Редактор не запропонував нових змін','limit':'Досягнуто ліміту проходів','cycle':'Виявлено повтор попереднього тексту',
+EDITOR_STOP_NAMES={'no_changes':'Стиліст не запропонував нових змін','limit':'Досягнуто ліміту проходів','cycle':'Виявлено повтор попереднього тексту',
     'pass_failed':'Цикл зупинено після невдалого проходу; показано результати успішних'}
 EDITS_ACCEPTED='Підсумкові правки прийнято.'
 
 
 def loop_status(warning: str | None,status: str) -> str | None:
     """MODEL-RETIREMENT-S02: the editor loop's status line replaces the previous one; other warnings stay."""
-    statuses=tuple(EDITOR_STOP_NAMES.values())+(EDITS_ACCEPTED,)
+    # «Редактор не запропонував нових змін»: the status line before the role rename, still stored in older runs.
+    statuses=tuple(EDITOR_STOP_NAMES.values())+('Редактор не запропонував нових змін',EDITS_ACCEPTED)
     kept=[line for line in (warning or '').splitlines() if not line.startswith(statuses)]
     return merge_warnings('\n'.join(kept),[status])
 
@@ -121,7 +122,7 @@ class RunRequest(DomainModel):
         if self.mode=='stage' and not self.stage:
             raise ValueError('Оберіть етап')
         if self.mode=='classify' and (not self.proposal_attempt_id or not self.proposal_fingerprint):
-            raise ValueError('Оберіть точну редакторську пропозицію')
+            raise ValueError('Оберіть точну пропозицію Стиліста')
         return self
 
 

@@ -8,8 +8,8 @@ from storygen.generation.planner_output import parse_planner_output,PlannerProto
 from tests.generation.test_planner_output import run_output
 
 
-WRAPPER_WARNING = 'Знято одну зовнішню обгортку JSON планувальника; оригінальну відповідь збережено без змін.'
-WARNING = 'Планувальник: структуровані proposed_changes перетворено на текст із номерами сцен; пропозиції потребують явного прийняття.'
+WRAPPER_WARNING = 'Знято одну зовнішню обгортку JSON Драматурга; оригінальну відповідь збережено без змін.'
+WARNING = 'Драматург: структуровані proposed_changes перетворено на текст із номерами сцен; пропозиції потребують явного прийняття.'
 
 
 @pytest.mark.parametrize('opening,closing,expected_warnings', [('', '', [WARNING]), ('```json\n', '\n```', [WRAPPER_WARNING, WARNING]), ("'", "'", [WRAPPER_WARNING, WARNING])])
@@ -92,7 +92,7 @@ def test_structured_proposal_warning_survives_worker_reload(tmp_path,opening,clo
     assert attempts[0].state=='needs_review' and attempts[0].context['planner_warnings']==expected_warnings
     assert reopened.files.read_partial(attempts[0].partial_path)==raw
     assert [e.data for e in reopened.list_run_events(run.id) if e.type == 'context_warning'] == [{'warnings': expected_warnings, 'stage': 'brief', 'scene_id': scene.id}]
-    assert diagnostic(WARNING, 'en') == 'Planner: structured proposed_changes were converted to text with scene numbers; proposals require explicit acceptance.'
+    assert diagnostic(WARNING, 'en') == 'Dramaturg: structured proposed_changes were converted to text with scene numbers; proposals require explicit acceptance.'
 
 
 def test_mixed_invalid_proposals_do_not_partially_normalize_or_warn():

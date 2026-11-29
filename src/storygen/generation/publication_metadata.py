@@ -46,7 +46,7 @@ def selection_warning(selection):
     span=f"сцени 1–{selection['included']} із {selection['total']} (до «{selection['last_scene_title']}»)"
     text=(f'Книжка не вміщається у вікно моделі повністю: модель прочитає ідею твору й {span}.' if selection['idea']
           else f'Книжка не вміщається у вікно моделі повністю: модель прочитає {span}, без ідеї твору.')
-    if selection.get('bound_by')=='chars':text+=' Межа — ліміт символів письменника; його можна підняти в налаштуваннях моделей.'
+    if selection.get('bound_by')=='chars':text+=' Межа — ліміт символів Белетриста; його можна підняти в налаштуваннях моделей.'
     return text
 
 
@@ -61,7 +61,7 @@ def build_publication_context(repo,story_id,expected_selection=None,enforce_sele
     stamp=source_stamp(captured)
     # R-38: the writer gets the long-prose model and window; a cheap planner may not fit the whole book.
     writer=get_role_settings(repo,story_id).get('writer')
-    if not writer or not writer.provider.model.strip():raise ValueError('Налаштуйте модель письменника')
+    if not writer or not writer.provider.model.strip():raise ValueError('Налаштуйте модель Белетриста')
     from ..language import load_prompt
     system=load_prompt('publication_metadata_v2',captured.story.language)
     sections=[{'title':scene.title,'text':repo.files.read(ref.relative_path,ref.sha256).decode('utf-8')} for scene,ref in captured.scenes]

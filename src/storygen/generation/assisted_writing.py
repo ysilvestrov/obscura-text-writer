@@ -56,7 +56,7 @@ def save_rewrite_result(repo,attempt,context,text,known=frozenset()):
     from ..storage.snapshots import compare_snapshot
     from ..authoring.comments import CommentSet,comment_fingerprint
     from .edit_classification import text_refusal
-    if text_refusal(text):raise ValueError('Письменник відмовився переписувати текст; автоматичного повтору немає')
+    if text_refusal(text):raise ValueError('Белетрист відмовився переписувати текст; автоматичного повтору немає')
     source_id=context.fragments['rewrite_source_id']
     original=repo.read_text(source_id)
     proposal=build_rewrite_diff(original,text)
@@ -78,5 +78,5 @@ def save_rewrite_result(repo,attempt,context,text,known=frozenset()):
         changed=latest.source_version_id!=source_id or comment_fingerprint(latest,repo.get_version(source_id))!=context.fragments['rewrite_comment_fingerprint']
     changed=changed or bool(compare_snapshot(repo.context_view(attempt.story_id),context.dependency_snapshot))
     attempt.state='alternative' if changed else 'needs_review'
-    attempt.error='Джерела змінено; результат збережено як альтернативу' if changed else 'Перегляньте зміни письменника; поточну чернетку не змінено'
+    attempt.error='Джерела змінено; результат збережено як альтернативу' if changed else 'Перегляньте зміни Белетриста; поточну чернетку не змінено'
     return repo.save_attempt(attempt)
