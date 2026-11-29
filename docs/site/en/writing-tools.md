@@ -6,7 +6,7 @@ On the **Draft** tab, below the editor, there is a field for a general instructi
 
 **Rewrite from comments** saves your edits, checks readiness and starts one writer call. The result opens as a change review in which nothing is selected at first:
 
-1. Choose groups of changes and review the assembled text. **Select all changes** ticks every group at once. Labels such as **Inside a commented range** describe where a change is, not whether the instruction was followed.
+1. Choose groups of changes and review the assembled text. **Select all changes** ticks every group at once; once everything is ticked it becomes **Clear all changes**. **Select punctuation changes** adds the changes that alter no letter or digit. Labels such as **Inside a commented range** describe where a change is, not whether the instruction was followed.
 2. Accepting all or some changes creates a new draft and clears the working instructions; the history keeps them. An empty selection rejects everything and keeps the notes.
 3. Then edit by hand, add new comments or run the usual [editing](revision.md).
 

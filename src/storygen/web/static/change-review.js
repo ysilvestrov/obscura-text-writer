@@ -1,5 +1,14 @@
 import {t,msg,labelEntries,getLocale,uiText,uiAttr,uiHTML,diagnostic} from './i18n.js';
 // A reusable panel. Content is always text; publication is performed by the API.
+// REVIEW-BULK-SELECT-S02: an edit "without letters" keeps every word (letters, marks, digits; case-sensitive)
+// of its sentence: dashes, quotes, punctuation, spaces and apostrophes inside words may change, joining or splitting words may not.
+const WORDS=/[\p{L}\p{M}\p{N}]+/gu;
+export function typographicEdit(edit){
+  if(!edit||edit.original===edit.replacement)return false;
+  const words=text=>((edit.context_before||'')+text+(edit.context_after||'')).match(WORDS)||[];
+  const before=words(edit.original),after=words(edit.replacement);
+  return before.length===after.length&&before.every((word,i)=>word===after[i]);
+}
 export function mountChangeReview({host,state,api,json,notice,onApplied,onQueued=()=>{},onAvailability=()=>{},adapter={}}){
   const rewrite=adapter.kind==='rewrite';
   const url=(scene,attempt='',suffix='')=>`/api/scenes/${scene}/${rewrite?'rewrites':'copyedits'}${attempt?'/'+attempt:''}${suffix}`;
@@ -11,7 +20,9 @@ export function mountChangeReview({host,state,api,json,notice,onApplied,onQueued
   const open=document.createElement('button');open.type='button';open.className='secondary';uiText(open,"textContent",()=>(t("m_36054168b4b9")));
   const info=document.createElement('p');info.setAttribute('role','status');
   const edits=document.createElement('div');edits.className='copyedit-items';
-  const selectAll=document.createElement('button');selectAll.type='button';selectAll.className='secondary';selectAll.setAttribute('data-review-select-all','');uiText(selectAll,'textContent',()=>t('rewrite.select_all'));
+  const selectAll=document.createElement('button');selectAll.type='button';selectAll.className='secondary';selectAll.setAttribute('data-review-select-all','');
+  const selectTypography=document.createElement('button');selectTypography.type='button';selectTypography.className='secondary';selectTypography.setAttribute('data-review-select-typography','');uiText(selectTypography,'textContent',()=>t('review.select_typography'));uiAttr(selectTypography,'title',()=>t('review.select_typography_hint'));
+  const bulk=document.createElement('div');bulk.className='copyedit-bulk';bulk.append(selectAll,selectTypography);
   const apply=document.createElement('button');apply.type='button';uiText(apply,"textContent",()=>(t(rewrite?'rewrite.apply':'m_fe2b5dd6eb18')));
   apply.setAttribute('data-review-accept','');
   const showSelection=document.createElement('button');showSelection.type='button';showSelection.className='secondary';uiText(showSelection,"textContent",()=>(t("m_2a4b06799113")));
@@ -21,7 +32,7 @@ export function mountChangeReview({host,state,api,json,notice,onApplied,onQueued
   const proposalNote=document.createElement('p');proposalNote.className='muted';proposalNote.setAttribute('data-editor-import-note','');proposalNote.hidden=true;
   const classify=document.createElement('button');classify.type='button';classify.className='secondary';uiText(classify,"textContent",()=>(t("m_ea091064bccc")));
   const classificationInfo=document.createElement('p');classificationInfo.className='muted';
-  panel.append(help,label,open,info,proposalNote,warnings,selectAll,edits,showSelection,selectedText,apply,classify,classificationInfo);
+  panel.append(help,label,open,info,proposalNote,warnings,bulk,edits,showSelection,selectedText,apply,classify,classificationInfo);
   let current=null,choices=[],busy=false,previewLoading=false,sceneId=null,latestId=null,listEpoch=0,previewEpoch=0;
   let assembled=null,selectionLoading=false,selectionEpoch=0;
   // EDIT-SENTENCE-GROUPS-S04: groups the author split (smallest index); restored only from the last decision.
@@ -39,13 +50,17 @@ export function mountChangeReview({host,state,api,json,notice,onApplied,onQueued
   const selectionReady=()=>!unresolved()&&(current?.protocol_version!==2||(assembled?.fingerprint===current.proposal_fingerprint&&assembled?.key===selectionKey()));
   const hasChanges=()=>!!current&&(current.has_changes??current.edits.some(e=>e.original!==e.replacement));
   function reason(){return busy?t("m_08ee1e43995d"):previewLoading?t("m_e1dafad3f121"):!state.scene?t("m_f0f1417db6de"):state.saving?t("m_1322882bbef7"):state.dirty?t("m_a4c2e86ecc1a"):state.characterDirty?t("m_c2fa0cfd122f"):!current?t("m_7e42688654c2"):!hasChanges()?t("m_c0b819b5b279"):!current.can_apply?(current.reason||t("m_1f54fb7a81a9")):''}
-  function updateAvailability(){onAvailability({ready:!reason().trim()&&selectionReady(),reason:reason().trim()||(!selectionReady()?t("m_0cd4e9e1948c"):''),hasChanges:hasChanges(),pending:hasChanges()&&!current?.decisions?.length&&!!current?.can_apply});help.hidden=!!current&&!hasChanges();classificationInfo.hidden=!hasChanges();apply.hidden=!!current&&!hasChanges();showSelection.hidden=!!current&&!hasChanges();selectedText.hidden=!hasChanges();const message=reason().trim();selectAll.hidden=!rewrite||!hasChanges();selectAll.disabled=!!message||!choices.length||choices.every(c=>c.checked&&!c.indeterminate);apply.disabled=!!message||!selectionReady();uiText(apply,"title",()=>(diagnostic(message)||(unresolved()?t("m_f5ad568e5569"):!selectionReady()?t("m_7c6afe03778e"):'')));for(const input of choices)input.disabled=!!message;for(const toggle of toggles)toggle.disabled=!!message;open.disabled=busy||!state.scene;select.disabled=busy||!state.scene;showSelection.disabled=!!message||selectionLoading||unresolved();showSelection.className=hasChanges()&&!showSelection.disabled&&!selectionReady()?'':'secondary';classify.hidden=rewrite||current?.protocol_version!==2||!hasChanges();classify.disabled=!!message||!current?.can_classify;uiText(classify,"title",()=>(diagnostic(current?.classification_reason)||diagnostic(message)));uiText(info,"textContent",()=>(diagnostic(message)||t("m_9ac04dc56df6",{p0:(choices.filter(c=>c.checked).length),p1:(choices.length),p2:(current.decisions.length)})+(unresolved()?t("m_521285129056"):!selectionReady()?t("m_f821edf97ae7"):'')))}
-  selectAll.onclick=()=>{
-    if(!rewrite||reason().trim()||!choices.length)return;
-    for(const input of choices){input.checked=true;input.indeterminate=false;}
-    for(const refresh of new Set(choices.map(c=>c.refreshSplit).filter(Boolean)))refresh();
-    clearSelection();uiText(selectedText,'textContent',()=>t('m_94bbf9a6cf09'));updateAvailability();
-  };
+  function updateAvailability(){onAvailability({ready:!reason().trim()&&selectionReady(),reason:reason().trim()||(!selectionReady()?t("m_0cd4e9e1948c"):''),hasChanges:hasChanges(),pending:hasChanges()&&!current?.decisions?.length&&!!current?.can_apply});help.hidden=!!current&&!hasChanges();classificationInfo.hidden=!hasChanges();apply.hidden=!!current&&!hasChanges();showSelection.hidden=!!current&&!hasChanges();selectedText.hidden=!hasChanges();const message=reason().trim();const allChecked=allSelected();bulk.hidden=!hasChanges();selectAll.disabled=!!message||!choices.length;uiText(selectAll,'textContent',()=>t(allChecked?'review.clear_all':'rewrite.select_all'));selectTypography.disabled=!!message||!typographyPending().length;apply.disabled=!!message||!selectionReady();uiText(apply,"title",()=>(diagnostic(message)||(unresolved()?t("m_f5ad568e5569"):!selectionReady()?t("m_7c6afe03778e"):'')));for(const input of choices)input.disabled=!!message;for(const toggle of toggles)toggle.disabled=!!message;open.disabled=busy||!state.scene;select.disabled=busy||!state.scene;showSelection.disabled=!!message||selectionLoading||unresolved();showSelection.className=hasChanges()&&!showSelection.disabled&&!selectionReady()?'':'secondary';classify.hidden=rewrite||current?.protocol_version!==2||!hasChanges();classify.disabled=!!message||!current?.can_classify;uiText(classify,"title",()=>(diagnostic(current?.classification_reason)||diagnostic(message)));uiText(info,"textContent",()=>(diagnostic(message)||t("m_9ac04dc56df6",{p0:(choices.filter(c=>c.checked).length),p1:(choices.length),p2:(current.decisions.length)})+(unresolved()?t("m_521285129056"):!selectionReady()?t("m_f821edf97ae7"):'')))}
+  // REVIEW-BULK-SELECT: local selection only, like clicking the boxes by hand; the assembled preview must be requested again.
+  const allSelected=()=>choices.length>0&&choices.every(c=>c.checked&&!c.indeterminate);
+  const typographyPending=()=>choices.filter(c=>!(c.checked&&!c.indeterminate)&&c.editIndices.every(index=>typographicEdit(current?.edits?.[index])));
+  function setChecked(inputs,on){
+    for(const input of inputs){input.checked=on;input.indeterminate=false;}
+    for(const refresh of new Set(inputs.map(c=>c.refreshSplit).filter(Boolean)))refresh();
+    assembled=null;selectionChanged();
+  }
+  selectAll.onclick=()=>{if(reason().trim()||!choices.length)return;setChecked(choices,!allSelected())};
+  selectTypography.onclick=()=>{if(reason().trim())return;const pending=typographyPending();if(pending.length)setChecked(pending,true)};
   function render(data,preserved=null){
     if(!preserved){clearSelection();split=new Set(data.decisions?.at(-1)?.split_groups||[])}
     adapter.onReview?.(data);
