@@ -893,7 +893,7 @@
     {
       "id": "MEMORY-002-S12",
       "requirement": "MEMORY-002",
-      "scope": "Склеєні ID доказів у рішеннях core/threads розділяються, повтори прибираються, лишаються три перші, додається попередження; невідомий ID, сторонній текст і склеєний рядок у групах дають evidence_unknown; окремі ID не змінюються; captured_wire читає так само.",
+      "scope": "Склеєні ID доказів у рішеннях core/threads (v4 і v5) розділяються, повтори прибираються, лишаються три перші, додається попередження; невідомий ID, сторонній текст і склеєний рядок у групах дають evidence_unknown; окремі ID не змінюються; captured_wire читає так само.",
       "tests": [
         "tests/memory/test_wire_v4.py::test_joined_evidence_ids_in_decisions_are_split",
         "tests/memory/test_wire_v4.py::test_joined_evidence_repeats_collapse_before_the_cut",
@@ -903,7 +903,11 @@
         "tests/memory/test_wire_v4.py::test_shortened_number_outside_fragments_or_alone_is_rejected",
         "tests/memory/test_wire_v4.py::test_separate_evidence_ids_are_not_rewritten",
         "tests/memory/test_wire_v4.py::test_joined_evidence_in_groups_is_still_unknown",
-        "tests/memory/test_core_review.py::test_captured_wire_splits_joined_evidence"
+        "tests/memory/test_core_review.py::test_captured_wire_splits_joined_evidence",
+        "tests/memory/test_wire_v5.py::test_v5_joined_evidence_split_flag",
+        "tests/generation/test_memory_v5_pipeline.py::test_parse_v5_joined_evidence",
+        "tests/generation/test_memory_v5_pipeline.py::test_stage_v5_joined_evidence_warns",
+        "tests/memory/test_core_review.py::test_core_review_v5"
       ]
     },
     {
@@ -960,12 +964,9 @@
         "tests/memory/test_wire_v5.py::test_v5_label_text",
         "tests/memory/test_wire_v5.py::test_v5_flashback_only_facts",
         "tests/memory/test_wire_v5.py::test_v5_wrong_version",
-        "tests/memory/test_wire_v5.py::test_v5_joined_evidence_split_flag",
         "tests/generation/test_memory_v5_pipeline.py::test_parse_v5_violations_payload",
         "tests/generation/test_memory_v5_pipeline.py::test_parse_v5_without_bounds",
-        "tests/generation/test_memory_v5_pipeline.py::test_request_v5_without_bounds",
-        "tests/generation/test_memory_v5_pipeline.py::test_parse_v5_joined_evidence",
-        "tests/generation/test_memory_v5_pipeline.py::test_stage_v5_joined_evidence_warns"
+        "tests/generation/test_memory_v5_pipeline.py::test_request_v5_without_bounds"
       ]
     },
     {
