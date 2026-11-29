@@ -40,7 +40,7 @@ def test_message_names_counts_and_reference_without_text():
     with pytest.raises(EditorShrinkError) as caught:shrink_check(EXCERPT,SOURCE,SOURCE)
     failure=editor_failure(caught.value)
     assert failure['category']=='guard' and (failure['words_kept'],failure['words_total'])==(20,50)
-    assert 'редактора: 20 із 50 (40%)' in failure['message'] and 'на вході проходу' in failure['message']
+    assert 'Стиліста: 20 із 50 (40%)' in failure['message'] and 'на вході проходу' in failure['message']
     assert 'Речення' not in failure['message'] and not failure['message'].endswith('.')
     shrink_check(' '.join(SOURCE.split()[:30]),SOURCE,SOURCE)  # exactly 60% is kept
 
@@ -52,7 +52,7 @@ def test_excerpt_after_success_offers_last_good_candidate(tmp_path):
     worker._execute(run.id);current=worker.get_run(run.id)
     assert current.state=='needs_review' and len(calls)==2
     assert current.editor_loop['stop_reason']=='pass_failed' and current.editor_loop['attempt_count']==2
-    assert 'редактора: 20 із 50' in current.warning and 'Успішних проходів: 1' in current.warning
+    assert 'Стиліста: 20 із 50' in current.warning and 'Успішних проходів: 1' in current.warning
     assert copyedit_preview(repo,scene.id,current.editor_loop['proposal_attempt_id'])['preview']==FIRST
     failed=repo.list_attempts(scene.story_id,run.id)[1]
     assert failed.state=='failed' and failed.context['edit_loop_failure_origin']=='model_response'
@@ -65,7 +65,7 @@ def test_excerpt_after_success_offers_last_good_candidate(tmp_path):
 def test_excerpt_on_first_pass_fails_without_proposal_or_prose(tmp_path):
     repo,scene,draft,worker,run,calls=seeded(tmp_path,[EXCERPT,'ДОДАТКОВИЙ ВИКЛИК'])
     worker._execute(run.id);current=worker.get_run(run.id)
-    assert current.state=='failed' and len(calls)==1 and 'редактора: 20 із 50' in current.error
+    assert current.state=='failed' and len(calls)==1 and 'Стиліста: 20 із 50' in current.error
     assert not current.editor_loop.get('proposal_attempt_id')
     assert repo.get_scene(scene.id).heads=={'draft':draft.id}
 
@@ -77,7 +77,7 @@ def test_gradual_erosion_is_checked_against_the_initial_copy(tmp_path):
     repo,scene,_,worker,run,calls=seeded(tmp_path,[second,third])
     worker._execute(run.id);current=worker.get_run(run.id)
     assert current.state=='needs_review' and len(calls)==2
-    assert 'редактора: 25 із 50' in current.warning and 'початкового тексту циклу' in current.warning
+    assert 'Стиліста: 25 із 50' in current.warning and 'початкового тексту циклу' in current.warning
     assert copyedit_preview(repo,scene.id,current.editor_loop['proposal_attempt_id'])['preview']==second
 
 
@@ -123,7 +123,7 @@ def test_remaining_workflow_stops_on_excerpt_before_memory(tmp_path,mode):
     worker._execute(run.id);current=worker.get_run(run.id)
     assert current.state=='needs_review',current.error
     checkpoint=current.editor_loops[str(current.cursor)]
-    assert checkpoint['stop_reason']=='pass_failed' and 'редактора: 1 із 7' in current.warning
+    assert checkpoint['stop_reason']=='pass_failed' and 'Стиліста: 1 із 7' in current.warning
     assert copyedit_preview(repo,scenes[0].id,checkpoint['proposal_attempt_id'])['preview']==edits[0]
     assert [c.stage for c in calls]==['brief','draft','edit','edit'] and 'prose' not in repo.get_scene(scenes[0].id).heads
 
@@ -157,7 +157,7 @@ def single_edit(tmp_path,mode,response):
 def test_single_edit_rejects_excerpt_without_prose_or_proposal(tmp_path,mode):
     repo,scene,run,attempt=single_edit(tmp_path,mode,EXCERPT)
     assert attempt.state=='failed' and attempt.context['editor_failure']['category']=='guard'
-    assert 'редактора: 20 із 50' in attempt.error and 'copyedit_proposal' not in attempt.context
+    assert 'Стиліста: 20 із 50' in attempt.error and 'copyedit_proposal' not in attempt.context
     assert not attempt.result_version_id and 'prose' not in repo.get_scene(scene.id).heads
     assert run.state=='failed'
 
@@ -175,5 +175,5 @@ def test_chat_edit_result_rejects_excerpt(tmp_path):
     repo,scene=single_edit_scene(tmp_path,'prose')
     fingerprint=task_fingerprint(_context(repo,scene.id,'edit'))
     with pytest.raises(ChatStageRejected) as caught:stage_result(repo,scene.id,'edit',fingerprint,EXCERPT,None)
-    assert 'редактора: 20 із 50' in str(caught.value) and caught.value.details['editor_failure']['category']=='guard'
+    assert 'Стиліста: 20 із 50' in str(caught.value) and caught.value.details['editor_failure']['category']=='guard'
     assert 'prose' not in repo.get_scene(scene.id).heads

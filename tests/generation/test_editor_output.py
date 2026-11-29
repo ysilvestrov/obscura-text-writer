@@ -79,7 +79,7 @@ def test_untrusted_wrappers_and_duplicate_keys_are_not_repaired(tmp_path,raw):
     repo,_,attempt=run_output(tmp_path,raw)
     assert attempt.state=='failed'
     assert attempt.context['editor_failure']['category']=='json'
-    assert 'Помилка редактора' in attempt.error
+    assert 'Помилка Стиліста' in attempt.error
     assert repo.files.read_partial(attempt.partial_path)==raw
 
 

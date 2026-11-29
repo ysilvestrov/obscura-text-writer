@@ -34,7 +34,7 @@ Changing the markers or the chapter source parses the file again, and your scene
 
 - A line of only `***`, `* * *`, `#`, `—`, `~`, `⁂` or similar signs splits a chapter into scenes and does not go into the prose. In Markdown `---` and `# # #` work the same way. A blank line is not a boundary.
 - A scene of more than 2,500 words gets proposed boundaries, marked "proposed". A boundary lies between paragraphs: preferably where the file had a blank line, before a paragraph that does not open with dialogue, and after the end of a sentence.
-- Boundaries are also proposed for a scene that does not fit the memory model's limits.
+- Boundaries are also proposed for a scene that does not fit the Archivist model's limits.
 - Expand **Paragraphs and boundaries** under a scene to see its paragraphs. **Boundary here** puts a new boundary before a paragraph, **Remove boundary** joins the scene with the previous one. A new scene gets a title such as "The storm (2)"; you can change it.
 - A boundary cannot be placed on a heading or a separator.
 

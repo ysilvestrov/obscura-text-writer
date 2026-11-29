@@ -76,7 +76,7 @@ def test_unfit_scene_is_skipped_with_the_reason(tmp_path):
     save_manual_prose(repo, scenes[0].id, ' '.join(['слово'] * 2000), repo.get_scene(scenes[0].id).revision)
     plan = extract_plan(repo, story.id)
     assert plan['groups'] == [[scenes[1].id]]
-    assert plan['skipped'] == [{'scene_id': scenes[0].id, 'reason': "не вміщується в ліміт входу ролі «Пам'ять»"}]
+    assert plan['skipped'] == [{'scene_id': scenes[0].id, 'reason': 'не вміщується в ліміт входу Архіваріуса'}]
 
 
 @pytest.mark.req('CHARACTER-EXTRACT')
@@ -88,7 +88,7 @@ def test_realistic_context_fits_one_ukrainian_scene(tmp_path):
     repo, story, scenes = written_book(tmp_path / 'small', [WORDS], memory_role=role(8192))
     small = extract_plan(repo, story.id)
     assert small['ready'] is False and small['groups'] == []
-    context_reason = "не вміщується в контекст ролі «Пам'ять»"
+    context_reason = 'не вміщується в контекст Архіваріуса'
     assert small['skipped'] == [{'scene_id': scenes[0].id, 'reason': context_reason}] and small['reason'] == context_reason
 
 

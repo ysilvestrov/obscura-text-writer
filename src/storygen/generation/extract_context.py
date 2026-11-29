@@ -14,7 +14,7 @@ from .context import ContextBundle
 
 EXTRACT_TEMPERATURE = 0.2
 EXTRACT_MIN_OUTPUT_TOKENS = 24000  # spec 2, 3.2: probe 3 spent up to 14 231 of 16 000 with places
-NO_MEMORY_ROLE = "Налаштуйте роль «Пам'ять»: пошук персонажів читає прозу її моделлю"
+NO_MEMORY_ROLE = 'Налаштуйте Архіваріуса: пошук персонажів читає прозу його моделлю'
 RESERVE_FILLERS = {'uk': 'а', 'en': 'a'}  # the catalogue is in the language of the book: the estimator counts bytes
 LABELS = {'uk': ('Каталог персонажів:', 'Каталог локацій:', 'Сцени:'),
           'en': ('Character catalogue:', 'Location catalogue:', 'Scenes:')}

@@ -12,8 +12,8 @@ from ..providers.models import RoleSettings
 from .context import ContextBundle
 
 MARK_TEMPERATURE = 0.2
-NO_MEMORY_ROLE = "Налаштуйте роль «Пам'ять»: розмітка сутностей пам'яті йде її моделлю"
-ENTITIES_REFUSED = ("Модель ролі «Пам'ять» відмовилася відповідати через зміст. Виберіть іншу модель і продовжте "
+NO_MEMORY_ROLE = "Налаштуйте Архіваріуса: розмітка сутностей пам'яті йде його моделлю"
+ENTITIES_REFUSED = ('Модель Архіваріуса відмовилася відповідати через зміст. Виберіть іншу модель і продовжте '
                     'розмітку сутностей')
 RECORDS_LABEL = {'uk': 'Записи:', 'en': 'Records:'}
 

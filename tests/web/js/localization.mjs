@@ -33,7 +33,7 @@ setLocale('en');
 assert.equal(streamed.textContent,'Авторський потік <b>буквально</b>');
 setLocale('uk');
 assert.equal(diagnostic('Некоректні дані: unknown cause'),'Некоректні дані: unknown cause');
-assert.equal(diagnostic('Editor error: unknown cause'),'Помилка редактора: unknown cause');
+assert.equal(diagnostic('Redactor error: unknown cause'),'Помилка Стиліста: unknown cause');
 setLocale('en');
 assert.equal(diagnostic('Некоректні дані: unknown cause'),'Invalid data: unknown cause');
 
@@ -54,10 +54,10 @@ assert.ok(budget.textContent.includes('$0.125'));
 
 // MODEL-003/MODEL-004: server block texts reach English UI users in English, role name included.
 setLocale('en');
-assert.equal(diagnostic('Модель «x/y» не має позначки Uncensored, а рейтинг цього запиту 2/0/0. Підтвердьте в налаштуваннях ролі «Письменник», що погоджуєтеся на виклики цієї моделі для дорослого змісту, або виберіть іншу модель.'),
-  'Model “x/y” has no Uncensored mark, and this request is rated 2/0/0. Confirm in the “Writer” role settings that you agree to calls of this model for adult content, or choose another model.');
-assert.equal(diagnostic('Некоректні дані: Модель «a/b» уже відмовила ролі «Пам’ять» через зміст на запиті з рейтингом 1/0/0. Виклики з рейтингом 2/0/0 заблоковано: зніміть позначку в налаштуваннях ролі або виберіть іншу модель.'),
-  'Invalid data: Model “a/b” already refused the “Memory” role on content for a request rated 1/0/0. Calls rated 2/0/0 are blocked: clear the mark in the role settings or choose another model.');
+assert.equal(diagnostic('Модель «x/y» не має позначки Uncensored, а рейтинг цього запиту 2/0/0. Підтвердьте в налаштуваннях ролі «Белетрист», що погоджуєтеся на виклики цієї моделі для дорослого змісту, або виберіть іншу модель.'),
+  'Model “x/y” has no Uncensored mark, and this request is rated 2/0/0. Confirm in the “Belletrist” role settings that you agree to calls of this model for adult content, or choose another model.');
+assert.equal(diagnostic('Некоректні дані: Модель «a/b» уже відмовила ролі «Архіваріус» через зміст на запиті з рейтингом 1/0/0. Виклики з рейтингом 2/0/0 заблоковано: зніміть позначку в налаштуваннях ролі або виберіть іншу модель.'),
+  'Invalid data: Model “a/b” already refused the “Archivist” role on content for a request rated 1/0/0. Calls rated 2/0/0 are blocked: clear the mark in the role settings or choose another model.');
 setLocale('uk');
 console.log('Model policy block diagnostics passed');
 

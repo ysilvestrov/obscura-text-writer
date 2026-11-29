@@ -11,7 +11,7 @@ class PlannerProtocolError(ValueError):pass
 def parse_planner_output(text,stage,warnings):
     content=unwrap_model_json(text.strip())
     if content!=text.strip():
-        warnings.append('Знято одну зовнішню обгортку JSON планувальника; оригінальну відповідь збережено без змін.')
+        warnings.append('Знято одну зовнішню обгортку JSON Драматурга; оригінальну відповідь збережено без змін.')
     def pairs(items):
         result={}
         for key,value in items:
@@ -37,7 +37,7 @@ def parse_planner_output(text,stage,warnings):
     model={'brief':WritersBrief,'prepare':StoryBlueprint}[stage]
     result=model.model_validate_json(content)
     if normalized:
-        warnings.append('Планувальник: структуровані proposed_changes перетворено на текст із номерами сцен; пропозиції потребують явного прийняття.')
+        warnings.append('Драматург: структуровані proposed_changes перетворено на текст із номерами сцен; пропозиції потребують явного прийняття.')
     return result,content
 
 
@@ -65,6 +65,6 @@ def planner_failure(exc):
                 if isinstance(part,str) and part in FIELDS:parts.append(part)
                 elif type(part) is int and parts:parts[-1]+=f'[{part+1}]'
             prefix='.'.join(parts)
-            messages.append((prefix+': ' if prefix else '')+TYPES.get(error['type'],'Порушено схему планувальника'))
-        return {'category':'schema','message':'; '.join(messages) or 'Порушено схему планувальника'}
-    return {'category':'publication','message':'Не вдалося перевірити або зберегти результат планувальника; перевірте актуальність джерел і збережену спробу'}
+            messages.append((prefix+': ' if prefix else '')+TYPES.get(error['type'],'Порушено схему Драматурга'))
+        return {'category':'schema','message':'; '.join(messages) or 'Порушено схему Драматурга'}
+    return {'category':'publication','message':'Не вдалося перевірити або зберегти результат Драматурга; перевірте актуальність джерел і збережену спробу'}

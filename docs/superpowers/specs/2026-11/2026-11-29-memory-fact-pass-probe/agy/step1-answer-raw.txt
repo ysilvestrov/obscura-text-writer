@@ -1,0 +1,11 @@
+{
+  "control_scenes": [
+    "anne1-011",
+    "anne1-018",
+    "anne1-027",
+    "anne2-003",
+    "anne2-012",
+    "anne2-030"
+  ],
+  "notes": "Three scenes per book spread across early, middle, and late positions; each contains at least three passing incidental facts covering character relations, residences/origins, physical traits, ages, or local institutions."
+}

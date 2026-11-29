@@ -114,7 +114,7 @@ def test_long_book_reads_the_idea_and_the_longest_prefix_of_whole_scenes(tmp_pat
     ready = readiness(repo, RunRequest(story_id=story.id, mode='publication_suggest'), enforce_selection=False)
     assert ready['ready'] and ready['selection'] == picked
     assert ready['warnings'] == [f'Книжка не вміщається у вікно моделі повністю: модель прочитає ідею твору й сцени '
-                                 f'1–{total - 2} із {total} (до «Частина {total - 2}»). Межа — ліміт символів письменника; '
+                                 f'1–{total - 2} із {total} (до «Частина {total - 2}»). Межа — ліміт символів Белетриста; '
                                  f'його можна підняти в налаштуваннях моделей.']
 
 

@@ -7,7 +7,7 @@ globalThis.confirm=()=>false;
 const {registerSettingsForm,settingsChanged,withSettingsSave,settingsSaved,settingsDrafts,confirmSettingsReplacement,settingsRebaseFields,resetSettingsForm}=await import('../../../src/storygen/web/static/settings-workspace.js');
 function form(values){return {dataset:{},elements:Object.entries(values).map(([name,value])=>({name,value,type:'text',disabled:false,dataset:{},isConnected:true})),addEventListener(){},dispatchEvent(){}}}
 const writer=form({model:'old',prompt:'saved'}),editor=form({model:'old',prompt:'editor'});
-registerSettingsForm('writer',{form:writer,label:'Письменник',section:'models'});registerSettingsForm('editor',{form:editor,label:'Редактор',section:'models'});
+registerSettingsForm('writer',{form:writer,label:'Белетрист',section:'models'});registerSettingsForm('editor',{form:editor,label:'Стиліст',section:'models'});
 writer.elements[1].value='pending';settingsChanged('writer');assert.equal(settingsDrafts.dirty('writer'),true);
 let release;const gate=new Promise(resolve=>release=resolve);
 const save=withSettingsSave('editor',async()=>{await gate;settingsSaved('editor')});

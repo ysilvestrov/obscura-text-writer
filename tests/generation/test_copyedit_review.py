@@ -112,7 +112,7 @@ def test_no_changes_cannot_be_accepted_or_auto_published(tmp_path,mode,edits):
     repo, scene, _, attempt = generate(tmp_path,mode,proposal={'edits':edits})
     assert attempt.state == 'failed'
     assert attempt.context['editor_failure']['category']=='no_changes'
-    assert 'Редактор не запропонував змін' in attempt.error
+    assert 'Стиліст не запропонував змін' in attempt.error
     assert not attempt.result_version_id and not repo.get_scene(scene.id).heads.get('prose')
     assert not any(v.kind=='edited' for v in repo.list_versions(scene.story_id,scene.id))
 
