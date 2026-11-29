@@ -6,7 +6,7 @@
   --suite reasoning   the #260 re-run of three OpenRouter editors with a reasoning effort (OPENROUTER-REASONING):
                       its own key file, data folder, results file and cap
 
-Texts live in C:\\tmp\\editor-bench\\texts\\{N,V,T,S}.txt and never enter the repository. Without --paid no model is called.
+Texts live in <корінь стендів>\\editor-bench\\texts\\{N,V,T,S}.txt (типово C:\\work\\bench\\editor-bench) and never enter the repository. Without --paid no model is called.
 """
 import argparse
 import json

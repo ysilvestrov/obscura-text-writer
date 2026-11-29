@@ -10,14 +10,16 @@ import time
 from dataclasses import dataclass, field
 from pathlib import Path
 
-ROOT = Path(r'C:\tmp\editor-bench')
+from bench_paths import bench_dir
+
+ROOT = bench_dir('editor-bench')
 KEY_NAMES = ('VENICE_API_KEY', 'OPENROUTER_API_KEY')
 PASS_LIMIT = 5
 PASS_TIMEOUT = 300
 
 
 def isolated(path) -> Path:
-    """The data folder, refused unless it lies under C:\\tmp\\editor-bench."""
+    """The data folder, refused unless it lies under <корінь стендів>\\editor-bench (типово C:\\work\\bench\\editor-bench)."""
     resolved = Path(path).resolve()
     if resolved != ROOT and ROOT not in resolved.parents:
         raise ValueError(f'Тека стенду має бути всередині {ROOT}')
