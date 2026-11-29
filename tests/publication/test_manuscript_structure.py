@@ -248,7 +248,7 @@ def test_fits_never_true_on_long_chapter_does_not_shred():
     paras = doc(*[prose(100, f'п{i}х') for i in range(100)])
     structure = detect(paras, ParseSettings(), fits=lambda text: False)
     assert len(structure.scenes) == 4  # base split for 10 000 words
-    assert any('пам' in w for w in structure.warnings)
+    assert any('Архіваріуса' in w for w in structure.warnings)
 
 
 def test_split_large_chapter_is_fast():

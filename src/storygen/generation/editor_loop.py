@@ -241,13 +241,13 @@ def finish(worker,run,reason):
             current.state='running' if usable else 'failed'
             if usable and pause:current.state='paused'
             advance=bool(usable)
-            if not usable:current.error='Редактор не запропонував змін. Немає актуальної прийнятої прози з цим текстом; пам’ять не запускалася.'
+            if not usable:current.error='Стиліст не запропонував змін. Немає актуальної прийнятої прози з цим текстом; пам’ять не запускалася.'
         stop=STOP_NAMES[reason]+f". Спроб: {data['attempt_count']} із {current.request.edit_pass_limit}."+(' Перегляньте спільні правки.' if summary else ' Сумарних змін немає; прийняття недоступне.')
         if data.get('no_change_prose_version_id') and current.state!='cancelled':
             stop=STOP_NAMES['no_changes']+f". Спроб: {data['attempt_count']} із {current.request.edit_pass_limit}. Прозу збережено автоматично без змін."
         if reason=='pass_failed':
             count=sum(a.state=='completed' for a in model_attempts(repo,current))
-            stop+=f" Успішних проходів: {count}. Причина зупинки: {data.get('failure_message') or 'Невдалий прохід редактора'}."
+            stop+=f" Успішних проходів: {count}. Причина зупинки: {data.get('failure_message') or 'Невдалий прохід Стиліста'}."
         if broken and not summary:
             stop+=' '+' '.join(broken)
         # The stop line of this loop replaces the previous loop's (one scene of «remaining» at a time); warnings of other

@@ -176,7 +176,7 @@ test('the auditor settings borrow the editor until saved',async({page,request})=
   await page.goto(`/stories/${fixture.story_id}/settings`);
   await page.locator('[data-settings-role="auditor"]').click();
   const form=page.locator('form[data-role="auditor"]');
-  await expect(form.locator('[data-auditor-derived]')).toHaveText('Поки Ревізора не збережено, він бере модель редактора.');
+  await expect(form.locator('[data-auditor-derived]')).toHaveText('Поки Ревізора не збережено, він бере модель Стиліста.');
   await expect(form.locator('[name="model"]')).toHaveValue('synthetic-editor');
   await expect(form.locator('[name="stage_audit_brief"]')).toHaveCount(1);
   await expect(form.locator('[name="stage_audit_memory"]')).toHaveCount(1);

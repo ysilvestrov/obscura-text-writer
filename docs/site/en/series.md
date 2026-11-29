@@ -80,7 +80,7 @@ The anchor is a book of the series with a smaller number that is already on the 
 
 A prequel is a book that stands on the axis earlier than some book with a smaller number, for example book 2 with `Start: Year -10, anchor 1`. It is marked “Prequel”.
 
-A prequel does not get the memory of earlier books as events that have already happened: its characters have not yet lived through what will happen to them later. These records go to the writer's requests as a separate section, “The future you must not contradict”, so the prequel's text does not contradict later books. A prequel snapshot taken before this version keeps the earlier memory as the past and shows the warning “review the facts of later books”.
+A prequel does not get the memory of earlier books as events that have already happened: its characters have not yet lived through what will happen to them later. These records go to the Belletrist's requests as a separate section, “The future you must not contradict”, so the prequel's text does not contradict later books. A prequel snapshot taken before this version keeps the earlier memory as the past and shows the warning “review the facts of later books”.
 
 You decide which facts of later books have already happened before the prequel. In the prequel's settings, on the series panel, press “Review the facts of later books”. The records are grouped by kind (facts, character states, open threads, timeline), each with the book it comes from. Mark a record “Past” if it has already happened: it then becomes the prequel's memory. “Future” keeps it in the section that must not be contradicted. “Save marks” asks for confirmation, because the memory and briefs of the prequel's first scenes become stale.
 

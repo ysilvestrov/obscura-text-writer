@@ -67,7 +67,7 @@ By default every arc follows one book hero: the card marked as the protagonist, 
 The arc protagonist affects two things in the scenes of that arc:
 
 - **core state** — memory always shows the model the clothing, location and other state of the scene’s arc protagonist. The state of another arc’s protagonist is an ordinary entry here, and its type can be changed in the memory table;
-- **acquaintances** — the acquaintance block for the planner and the brief confirmation count whom the arc protagonist knows.
+- **acquaintances** — the acquaintance block for the Dramaturg and the brief confirmation count whom the arc protagonist knows.
 
 If you set a protagonist for an arc whose scenes are already written, only the drafts of the written scenes of that arc become stale; their briefs, prose and memory, scenes of other arcs and earlier scenes stay fresh. Until the book has an explicit protagonist, everything works as without arcs.
 

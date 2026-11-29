@@ -14,11 +14,11 @@ The **Find a character** field next to the buttons keeps only the cards whose ti
 
 ## Character and place search in the prose
 
-If the book is already written, for example [imported from a manuscript](manuscript-import.md), you do not have to write the cards by hand: the Memory role model reads the prose and proposes them, together with the places of scenes whose plan has no `Location:` line. The **Character and place search in the prose** section is shown once some scene has prose.
+If the book is already written, for example [imported from a manuscript](manuscript-import.md), you do not have to write the cards by hand: the Archivist role model reads the prose and proposes them, together with the places of scenes whose plan has no `Location:` line. The **Character and place search in the prose** section is shown once some scene has prose.
 
 **Find characters and places in the prose…** opens a preview, and nothing starts until you press **Start**. The model reads the book in groups of whole scenes and sees the characters found so far, so it understands better who the main character is. **Group size, words** is from 1,000 to 20,000, 5,000 by default. The preview shows how many scenes and groups will be read, the largest number of model calls, the upper bound on cost (for a local model, "Cost unknown") and the scenes the search will not read, with reasons. The real price is usually cents per book. If the previous proposal is not accepted yet, the preview warns that after a new search it can no longer be accepted.
 
-While the search runs, the row under the button shows how many groups are left and how many calls were made; **Pause**, **Resume** and **Cancel the search** are there too. You can close the page: the search goes on, and the row comes back when you open the page again. A cancelled search proposes what it managed to read and names the scenes it did not read. If the model refused to answer because of the content, the search stops: choose another Memory role model and press **Resume**.
+While the search runs, the row under the button shows how many groups are left and how many calls were made; **Pause**, **Resume** and **Cancel the search** are there too. You can close the page: the search goes on, and the row comes back when you open the page again. A cancelled search proposes what it managed to read and names the scenes it did not read. If the model refused to answer because of the content, the search stops: choose another Archivist role model and press **Resume**.
 
 ![Character and place search proposal with checkboxes](../../images/site/en/character-proposal-desktop.png)
 
@@ -42,7 +42,7 @@ For each entry choose:
 - **Starting from a scene**: only from the chosen scene;
 - **Timing unverified**: the entry is visible with a warning.
 
-**What the writer will see** shows which entries reach the context of the chosen scene, with no model call and without saving. After you reorder scenes, availability follows the new order.
+**What the Belletrist will see** shows which entries reach the context of the chosen scene, with no model call and without saving. After you reorder scenes, availability follows the new order.
 
 **Save details** creates a new version of the cards. If the cards changed in another tab meanwhile, your edits stay in the form, and reloading asks for confirmation.
 
@@ -63,9 +63,9 @@ To keep the model from naming people the protagonist has not met yet, the brief,
 
 - Mark the protagonist with a line of its own in a card description: `Protagonist`, `Main character` or `Lead character` (or the Ukrainian «протагоніст», «протагоністка», «головний герой», «головна героїня»). A template line such as `Role in the story: Protagonist` also works. Without a mark, the protagonist is the first participant of the earliest scene.
 - Acquaintances from before the story use the line `Knows: Name, Name` or `Acquainted with: Name, Name` (or the Ukrainian «Знайомий з:», «Знайома з:», «Знайомі з:»). A dash, `Knows: —`, means the protagonist knows nobody. An unknown name produces a warning but does not block generation.
-- The planner records in the brief whom the protagonist meets in this scene. If you write the brief by hand, you can change this field.
+- The Dramaturg records in the brief whom the protagonist meets in this scene. If you write the brief by hand, you can change this field.
 
-An acquaintance is the planner's intent, not a check of the prose: if the writer skipped the introduction, the next scene still treats the character as acquainted.
+An acquaintance is the Dramaturg's intent, not a check of the prose: if the Belletrist skipped the introduction, the next scene still treats the character as acquainted.
 
 If prose was saved by hand and its link to the brief was lost, the prose tab shows the **Brief and introductions** panel. Tick who was introduced to the protagonist in this scene and press **The prose rests on this brief**. If the brief does not match the prose, press **Open the brief**, fix and save it. **Next unconfirmed scene** moves to the next scene waiting for confirmation. Confirmation does not change the prose.
 

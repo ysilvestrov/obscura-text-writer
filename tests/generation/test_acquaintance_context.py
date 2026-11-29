@@ -137,7 +137,7 @@ def test_brief_stage_records_planner_warning(tmp_path,introduced,warned):
             yield GenerationEvent(type='terminal',finish_reason='stop')
     attempt=execute_stage(repo,scene.id,'brief',ctx,Gateway(),threading.Event(),lambda _:None)
     warnings=attempt.context['planner_warnings']
-    assert warnings==(['Планувальник: introduced містить ID поза складом сцени або головного героя; їх не враховано.'] if warned else [])
+    assert warnings==(['Драматург: introduced містить ID поза складом сцени або головного героя; їх не враховано.'] if warned else [])
 
 
 def broken_anchor_story(tmp_path,casts):
@@ -176,4 +176,4 @@ def test_planner_warning_survives_broken_anchor(tmp_path):
             yield GenerationEvent(type='terminal',finish_reason='stop')
     attempt=execute_stage(repo,scene.id,'brief',ctx,Gateway(),threading.Event(),lambda _:None)
     assert attempt.state=='completed'
-    assert attempt.context['planner_warnings']==['Планувальник: introduced містить ID поза складом сцени або головного героя; їх не враховано.']
+    assert attempt.context['planner_warnings']==['Драматург: introduced містить ID поза складом сцени або головного героя; їх не враховано.']

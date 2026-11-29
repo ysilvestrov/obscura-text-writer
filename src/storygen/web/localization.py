@@ -112,7 +112,7 @@ def diagnostic(text,locale='uk'):
                 return translate(key,locale,**params)
     suffixed=_suffixed(text,locale) if len(text)<=6000 else None
     if suffixed is not None:return suffixed
-    for prefix,translated in [('Некоректні дані: ','Invalid data: '),('Помилка редактора: ','Editor error: '),('Помилка планувальника: ','Planner error: ')]:
+    for prefix,translated in [('Некоректні дані: ','Invalid data: '),('Помилка Стиліста: ','Redactor error: '),('Помилка Драматурга: ','Dramaturg error: ')]:
         if text.startswith(prefix):
             return translated+diagnostic(text[len(prefix):],locale)
     return text

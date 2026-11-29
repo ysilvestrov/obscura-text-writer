@@ -124,7 +124,7 @@ def preview(repo, request, view=None):
                 raise ValueError('Роль не налаштовано: '+name)
             role=settings[name]
             if name=='writer' and role.low_rating_variant is not None and stage in WRITER_STAGES and not role.low_rating_variant.provider.model.strip():
-                raise ValueError('Не задано модель письменника для сцен 0–1')
+                raise ValueError('Не задано модель Белетриста для сцен 0–1')
             validate_role_prompt(repo,story.id,stage,role)
             prompt_id=role.prepare_prompt_version_id if stage=='prepare' else role.prompt_version_id
             if prompt_id:
@@ -266,7 +266,7 @@ def pending_preview(repo,run):
         return readiness(repo,run.request,resume=True)
     if run.request.mode=='rewrite':
         if any(a.stage=='rewrite' and a.context.get('rewrite_proposal') for a in repo.list_attempts(run.story_id,run.id)):
-            return dict(ready=False,reason='Спершу перегляньте пропозицію письменника; новий виклик запускається окремо',roles={},calls=0,evaluator=None)
+            return dict(ready=False,reason='Спершу перегляньте пропозицію Белетриста; новий виклик запускається окремо',roles={},calls=0,evaluator=None)
         from .assisted_writing import readiness
         return readiness(repo,run.request)
     if run.request.mode=='publication_suggest':
@@ -289,7 +289,7 @@ def pending_preview(repo,run):
         if run.state=='needs_review' and first['stage']=='edit' and any(
                 a.stage=='edit' and a.scene_id==first.get('scene_id') and a.context.get('run_cursor')==run.cursor and a.context.get('copyedit_proposal')
                 for a in repo.list_attempts(run.story_id,run.id)):
-            raise ValueError('Спершу прийміть вибрані правки; далі використайте «Продовжити після прийнятого етапу», без повтору редактора')
+            raise ValueError('Спершу прийміть вибрані правки; далі використайте «Продовжити після прийнятого етапу», без повтору Стиліста')
         if first.get('editor_loop'):
             from .editor_loop import readiness
             result=readiness(repo,run.request,run)
@@ -319,7 +319,7 @@ def pending_preview(repo,run):
                 if name not in settings or not settings[name].provider.model.strip():raise ValueError('Роль не налаштовано: '+name)
                 role=settings[name]
                 if name=='writer' and task['stage'] in WRITER_STAGES and role.low_rating_variant is not None and not role.low_rating_variant.provider.model.strip():
-                    raise ValueError('Не задано модель письменника для сцен 0–1')
+                    raise ValueError('Не задано модель Белетриста для сцен 0–1')
                 validate_role_prompt(repo,run.story_id,task['stage'],role)
                 prompt_id=role.prepare_prompt_version_id if task['stage']=='prepare' else role.prompt_version_id
                 if prompt_id:
