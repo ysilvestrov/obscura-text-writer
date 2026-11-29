@@ -122,12 +122,21 @@ def pass_limit():
         wire_v5.check_v5 = original
 
 
-def split_records(new_events, kind: str) -> tuple[list[dict], int]:
-    """Нові записи сцени; для проходу лишаються тільки facts.add, решта — порушення дисципліни."""
+def split_records(new_events, kind: str, reply: str) -> tuple[list[dict], int]:
+    """Нові записи сцени; для проходу лишаються тільки facts.add із самого add відповіді, решта — порушення.
+
+    Закриття лінії wire перекладає ще й у facts.add з текстом розв'язки, тож фільтр за категорією недостатній:
+    факт зараховується, лише якщо його текст є серед add з category facts у відповіді моделі."""
     records = [{'category': e.category, 'operation': e.operation, 'text': e.text} for e in new_events]
     if kind == 'v0':
         return records, 0
-    kept = [r for r in records if r['category'] == 'facts' and r['operation'] == 'add']
+    allowed = [a.get('text') for a in (json.loads(reply).get('add') or [])
+               if isinstance(a, dict) and a.get('category') == 'facts']
+    kept = []
+    for r in records:
+        if r['category'] == 'facts' and r['operation'] == 'add' and r['text'] in allowed:
+            allowed.remove(r['text'])
+            kept.append(r)
     return kept, len(records) - len(kept)
 
 
@@ -204,7 +213,7 @@ def cmd_paid(work: Path, scope: str, round_no: int, paid: bool) -> None:
                 with pass_limit() if kind == 'pass' else contextlib.nullcontext():
                     journal = mirror.parse_answer(role, request, rec.past, rec.sources, reply, scene_id, rec.text,
                                                   rec.item.heads['prose'])
-                row['records'], row['dropped'] = split_records(journal.events[len(rec.past.events):], kind)
+                row['records'], row['dropped'] = split_records(journal.events[len(rec.past.events):], kind, reply)
             except Exception as exc:  # відмова перевірки відповіді: повтор без записів
                 row.update(records=[], dropped=0, error=f'{type(exc).__name__}: {str(exc)[:300]}')
             last = transport.last
@@ -285,6 +294,9 @@ def ingest(scope: str, vid: str, answer: dict) -> list[dict]:
                 raise SystemExit(f'суддя пропустив: {where}')
             if set(j['facts']) != set(info['facts']) or set(j['records']) != set(sources):
                 raise SystemExit(f'суддя дав не ті ключі фактів чи записів: {where}')
+            for value in [f[k] for f in j['facts'].values() for k in ('present', 'already_in_memory')] +                     [r['supported'] for r in j['records'].values()]:
+                if not isinstance(value, bool):
+                    raise SystemExit(f'суддя дав не булеве значення {value!r}: {where}')
             facts = {}
             for key, f in j['facts'].items():
                 unknown = [r for r in f['records'] if r not in sources]
@@ -297,11 +309,23 @@ def ingest(scope: str, vid: str, answer: dict) -> list[dict]:
             for rid in sorted(sources):
                 d = j['records'][rid]['duplicate_of']
                 kind = None if not d else 'memory' if d.startswith('m') else f'record-{sources.get(d, "?")}'
-                records.append({'id': rid, 'source': sources[rid], 'supported': bool(j['records'][rid]['supported']),
-                                'duplicate': kind})
+                records.append({'id': rid, 'source': sources[rid], 'supported': j['records'][rid]['supported'],
+                                'duplicate': kind, 'duplicate_of': d or None})
             rows.append({'scope': scope, 'variant_id': vid, 'scene': scene_id, 'rep': int(rep_key),
                          'facts': facts, 'records': records})
     return rows
+
+
+def cross_duplicates(verdicts: list[dict]) -> int:
+    """Пари «запис V0 — запис проходу», які суддя назвав дублікатами, незалежно від напряму посилання."""
+    pairs = set()
+    for v in verdicts:
+        source = {r['id']: r['source'] for r in v['records']}
+        for r in v['records']:
+            other = r.get('duplicate_of')
+            if other in source and {r['source'], source[other]} == {'v0', 'pass'}:
+                pairs.add((v['scene'], v['rep'], frozenset((r['id'], other))))
+    return len(pairs)
 
 
 def extract_json(text: str) -> dict:
@@ -351,8 +375,8 @@ def cmd_report(work: Path, scope: str, vid: str) -> None:
              'pass_calls': len(pass_rows), 'pass_errors': sum(1 for r in pass_rows if 'error' in r),
              'pass_records_per_call': round(len(pass_recs) / max(len(pass_rows), 1), 2),
              'pass_dropped': sum(r.get('dropped', 0) for r in pass_rows),
-             'pass_duplicates': {d: sum(1 for rec in pass_recs if rec['duplicate'] == d)
-                                 for d in ('memory', 'record-v0', 'record-pass')},
+             'pass_duplicates': {'memory': sum(1 for rec in pass_recs if rec['duplicate'] == 'memory'),
+                                 'v0_pass_pairs': cross_duplicates(verdicts)},
              'pass_unsupported': unsupported,
              'v0_unsupported': sum(1 for v in verdicts for rec in v['records'] if rec['source'] == 'v0' and not rec['supported']),
              'pass_prompt_tokens_avg': round(sum(r.get('prompt_tokens', 0) for r in pass_rows) / max(len(pass_rows), 1)),
