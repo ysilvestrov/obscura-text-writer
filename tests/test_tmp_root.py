@@ -3,7 +3,12 @@ from pathlib import Path
 
 import pytest
 
-from conftest import _short_temproot
+import importlib.util
+
+_spec = importlib.util.spec_from_file_location('obscura_root_conftest', Path(__file__).with_name('conftest.py'))
+_root_conftest = importlib.util.module_from_spec(_spec)
+_spec.loader.exec_module(_root_conftest)
+_short_temproot = _root_conftest._short_temproot
 
 
 @pytest.mark.req('DOCS-STATUS')
