@@ -202,7 +202,7 @@ def test_v5_unknown_ids():
     assert bad5(v5(add=[{**vadd('facts','Х',['f000001']),'entity_ids':'h'}]))==[('add[0]','schema')]
     assert bad5(v5(add=[vadd('facts','Х',['f000001'],[['h']])]))==[('add[0]','schema')]
     assert bad5(v5(change=[{'claim_id':MOOD.claim_id,'text':'Х','evidence_ids':['f000001']},7]))==[('change[0]','schema'),('change[1]','schema')]
-    # A field the element model rejects goes on to check_v4 and comes back under the v5 label.
+    # An unknown key in add[i] is refused by the closed-key check (see test_v5_v4_keys_rejected).
     assert bad5(v5(add=[{**vadd('facts','Х',['f000001']),'extra':1}]))==[('add[0]','schema')]
     assert bad5(v5(vcore()[:4]+[{**vcore()[4],'status':'mystery'}]))==[('core[4]','schema')]
 
@@ -222,7 +222,7 @@ def test_v5_labels_mapped():
     changes=[vchg('update',MOOD.claim_id,'Ніч',['f000004']),vchg('retire',MOOD.claim_id,'Ранок',['f000099'])]
     assert bad5(v5(add=adds,change=changes))==[('add[2]','evidence_unknown'),('change[1]','evidence_unknown'),('$','target_twice')]
     four=[vadd('timeline','Т',['f000001'])]+[vadd('facts',f'Ф{i}',['f000001']) for i in range(4)]
-    assert bad5(v5(add=four))==[('add','add_limit')]
+    assert bad5(v5(add=four))==[('facts.add','add_limit')]
 
 
 def test_v5_label_text():
@@ -265,3 +265,15 @@ def test_v5_scene_character_outside_cast_is_dropped_from_records():
     # With a cast, a scene character outside it is dropped too; a state keeps its character.
     assert wire_v5_to_v4(v5(add=[vadd('timeline','Т',['f000003'],['h','x'])]),{**ENTITY_BOUNDS,'participant_ids':['x']})[0]['timeline']['add'][0]['participant_ids']==['x']
     assert bad5(v5(add=[vadd('character_states','С',['f000004'],['h'])]))==[]
+
+
+def test_v5_v4_keys_rejected():
+    # Closed objects: a v4 tag key beside entity_ids is a schema violation, never silently overwritten.
+    for key,value in (('location_ids',['loc1']),('participant_ids',['x']),('character_ids',['h']),('location_ids',['zzz'])):
+        for category in ('facts','character_states'):
+            data=v5(add=[{**vadd(category,'Х',['f000004']),key:value}])
+            assert bad5(data,ENTITY_BOUNDS)==[('add[0]','schema')],(category,key)
+    one=vcore()[0]
+    assert bad5(v5(vcore()[1:]+[{**one,'location_ids':['loc1']}]))==[('core[4]','schema')]
+    assert bad5(v5(threads_=[{**vthreads()[0],'location_ids':[]},vthreads()[1]]))==[('threads[0]','schema')]
+    assert bad5(v5(change=[{**vchg('update',MOOD.claim_id,'Ніч',['f000004']),'character_ids':['h']}]))==[('change[0]','schema')]

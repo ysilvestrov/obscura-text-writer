@@ -2053,7 +2053,12 @@ fragments `memory_schema_bounds` і `memory_tracked` ті самі) і тих с
   в ліміт контексту;
 - у режимі «JSON за промптом» заголовки розділів контексту (`location_ids`, `participant_ids`,
   `character_ids`, `update`) і далі називають поля v4, бо спільні з власними промптами `/4`; вбудований
-  промпт v5 зіставляє їх з `entity_ids` і `change`. Ключ v4 у відповіді v5 відхиляється як `schema`;
+  промпт v5 зіставляє їх з `entity_ids` і `change`. Мітки контексту (`generation/context_labels.py`:
+  `allowed_location_ids`, `place_setting_rule`, `allowed_participant_ids`) прямо радять ключі v4
+  (`location_ids`, `participant_ids`, `character_ids`), а такий ключ поруч з `entity_ids` у `add[i]` відповіді v5
+  відхиляється як `add[i]`/`schema` (елемент закритий: ключі рівно `category`, `text`, `evidence_ids`,
+  `entity_ids`), тож модель, що послухалась мітки, дістає порушення й повторює відповідь. Перейменування міток
+  не виконано;
 - оцінка вартості імпорту рукопису (`prose_memory_request`) рахує запит v5 і для книги з власним
   промптом `/4`;
 - панель статусу невдалого запуску (`memory-violations.js::operationLabel`) показує шляхи v5 тими самими

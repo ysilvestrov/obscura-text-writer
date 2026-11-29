@@ -11,6 +11,8 @@ SECTIONS=('core','threads','add','change')
 # v5 has no static schema and no reading without the captured bounds: request and parsing refuse instead of guessing.
 V5_BOUNDS_REQUIRED='Для пам’яті v5 потрібні зафіксовані межі схеми'
 CHANGE_ACTIONS=('update','retire')
+# add[i] is a closed object: v4 tag keys (location_ids, participant_ids, character_ids) are not v5 keys and are refused, not overwritten.
+ADD_KEYS={'category','text','evidence_ids','entity_ids'}
 
 
 def _entities(bounds):
@@ -66,14 +68,14 @@ def wire_v5_to_v4(data,bounds) -> tuple[dict,list[Violation],dict[str,str]]:
     """Translate a v5 answer into the v4 form: (v4 data, translation violations, v4 label -> v5 path).
 
     Never raises and never mutates the input. An element that cannot be placed (not an object, unknown or repeated
-    character/slot/thread, unknown category or action, malformed entity_ids) is a `schema` violation at its v5 label;
+    character/slot/thread, unknown category or action, malformed entity_ids, any key of add[i] outside ADD_KEYS) is a `schema` violation at its v5 label;
     everything else goes on unchanged for check_v4. A broken envelope returns an empty dict."""
     found=_envelope(data)
     if found:return {},found,{}
     tracked=bounds['tracked'];threads=bounds['threads']
     v4={'schema_version':4,'core':{cid:{} for cid in tracked},'threads':{},
         **{category:{action:[] for action in GROUP_ACTIONS[category]} for category in CATEGORIES}}
-    labels={f'{category}.add':'add' for category in CATEGORIES}
+    labels={}
     for index,raw in enumerate(data['core']):
         cid=raw.get('character_id') if isinstance(raw,dict) else None;slot=raw.get('slot') if isinstance(raw,dict) else None
         if not (isinstance(cid,str) and isinstance(slot,str) and slot in tracked.get(cid,()) and slot not in v4['core'][cid]):
@@ -89,7 +91,7 @@ def wire_v5_to_v4(data,bounds) -> tuple[dict,list[Violation],dict[str,str]]:
     characters=set(bounds['character_ids']);cast=set(bounds.get('participant_ids',()));places=set(bounds.get('location_ids',()))
     for index,raw in enumerate(data['add']):
         category=raw.get('category') if isinstance(raw,dict) else None;entities=raw.get('entity_ids') if isinstance(raw,dict) else None
-        if not (isinstance(category,str) and category in CATEGORIES and _ids(entities)):
+        if not (isinstance(category,str) and category in CATEGORIES and _ids(entities) and set(raw)==ADD_KEYS):
             found.append(Violation(f'add[{index}]','schema'));continue
         # An ID both among characters and cast is a character of a state and a participant elsewhere; an ID in
         # neither set stays in the field where check_v4 reports it (scope_unknown / participant_unknown).

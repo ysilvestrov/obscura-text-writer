@@ -69,7 +69,7 @@ def start_version_id(book_key: str) -> str:
     return _hash('series_start', book_key)
 
 
-# The memory role answers in the product mode «JSON за промптом»: Anthropic refuses the strict wire v4 schema
+# The memory role answers in the product mode «JSON за промптом»: Anthropic refuses the strict wire v5 schema
 # ("compiled grammar is too large") from 6 open threads or any tracked character (issue #365). The prompt and the
 # product parser are the same in both modes; only `response_format` is left out of the body.
 MEMORY_RESPONSE_MODE = 'prompt_json'

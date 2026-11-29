@@ -59,7 +59,7 @@
   - `test_v5_missing_decision` — пропущений слот → `('core.h.clothing','schema')`; пропущена лінія → `(f'threads.{T1.claim_id}','schema')`;
   - `test_v5_unknown_ids` — невідомий `character_id`, `slot`, `claim_id`, `category`, `action` → `schema` з міткою елемента v5, без винятку;
   - `test_v5_entity_split` — межі з `participant_ids=['h','x']` і `location_ids=['loc1']`: `add` стану з `entity_ids=['h','loc1']` → `character_ids=['h']`, `location_ids=['loc1']`; факт з `['h','loc1']` → `participant_ids=['h']`, `location_ids=['loc1']`; факт з ID поза учасниками → `('add[0]','participant_unknown')`; стан з ID поза персонажами → `('add[0]','scope_unknown')`;
-  - `test_v5_labels_mapped` — `add_limit` → `add`, `evidence_unknown` у третьому додаванні → `add[2]`, у другій зміні → `change[1]`, `target_twice` лишається `$`;
+  - `test_v5_labels_mapped` — `add_limit` лишає мітку v4 `<категорія>.add` (наприклад `facts.add`), `evidence_unknown` у третьому додаванні → `add[2]`, у другій зміні → `change[1]`, `target_twice` лишається `$`;
   - `test_v5_flashback_only_facts` — у межах flashback елемент `add` іншої категорії → `('$','flashback_only_facts')`;
   - `test_v5_wrong_version` — `schema_version: 4` → `('$','wire_version')`.
 
