@@ -109,7 +109,8 @@ def test_replay_v5():
     ok = replay_response(raw5(changed5()), fragments, 'p2', PROSE)
     assert ok['wire'] == 5 and ok['as_is'] == 'pass'
     bad = replay_response(raw5({**changed5(), 'core': []}), fragments, 'p2', PROSE)
-    assert bad['as_is'] == 'fail' and bad['as_is_codes']
+    # Exactly the five missing core decisions (cross-review P3: a crash would come back as ['other'] and must not pass).
+    assert bad['as_is'] == 'fail' and bad['as_is_codes'] == ['schema'] * 5
     # A stored v4 attempt is still replayed as v4.
     assert replay_response(raw5(changed4()), {**fragments, 'memory_wire_version': '4'}, 'p2', PROSE)['as_is'] == 'pass'
 

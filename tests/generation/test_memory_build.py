@@ -231,6 +231,26 @@ def test_unfit_scenes_listed_for_small_role(tmp_path):
     assert result['ready'] is True, result['reason']  # listed in advance; the run stops on that scene itself
 
 
+def test_fit_request_follows_the_prompt_wire(tmp_path, monkeypatch):
+    # Cross-review P2: a custom /4 prompt answers in wire v4, so the fit check measures the v4 request, not the v5 one.
+    from storygen import prompt_contracts
+    from storygen.application import manuscript_import
+    from storygen.generation.memory_build import prose_memory_request
+    from storygen.providers.requests import generation_request
+    role = RoleSettings(provider=ProviderSettings(model='memory', response_mode='json_schema'), context_tokens=131072)
+    for wire, keys in ((5, {'schema_version', 'core', 'threads', 'add', 'change'}), (4, {'facts', 'timeline'})):
+        system, user, fragments = prose_memory_request(role, 'Коротка сцена.', wire=wire)
+        assert fragments['memory_wire_version'] == str(wire)
+        body = generation_request('memory', role, system, user, fragments)
+        assert keys <= set(body['response_format']['json_schema']['schema']['properties'])
+    repo, story, scenes = written_book(tmp_path, ['Коротка.'], memory_role=role)
+    seen = []
+    monkeypatch.setattr(prompt_contracts, 'memory_wire_version', lambda ref: 4)
+    monkeypatch.setattr(manuscript_import, 'memory_fits', lambda *a, **k: seen.append(k.get('wire')) or (lambda text: True))
+    assert unfit_scenes(repo, repo.context_view(story.id), role, [scenes[0].id]) == []
+    assert seen == [4]
+
+
 def test_chapter_sized_scene_fits_the_wide_role(tmp_path):
     # A 40 000-character chapter: the stage request carries the prose once, so a 131k-token, 80 000-character role holds it.
     role = RoleSettings(provider=ProviderSettings(model='memory'), context_tokens=131072)

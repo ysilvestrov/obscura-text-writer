@@ -70,10 +70,11 @@ def _memory_valid(view, memory_id, scene) -> bool:
 PROSE_ID_PLACEHOLDER = '0' * 32
 
 
-def prose_memory_request(settings, prose: str, *, language: str = 'uk', system: str | None = None):
+def prose_memory_request(settings, prose: str, *, language: str = 'uk', system: str | None = None, wire: int = 5):
     """(system, user, fragments) of the memory request of a first scene with this prose and no tracked characters or places,
     composed from the pieces `context.build_context` uses for the memory stage (a test compares the two). `system`: the
-    book's memory prompt (`stage_system_text`); the default prompt of the role otherwise."""
+    book's memory prompt (`stage_system_text`); the default prompt of the role otherwise. `wire`: the answer wire of that
+    prompt (`memory_wire_version`: 5 for the built-in prompt, 4 for a custom `/4` one)."""
     from ..evidence import render_fragments
     from ..memory.journal import MemoryJournal
     from ..memory.projection import memory_catalog_v4
@@ -92,7 +93,7 @@ def prose_memory_request(settings, prose: str, *, language: str = 'uk', system: 
                 label('prose_fragments', language, id=PROSE_ID_PLACEHOLDER) + '\n' + render_fragments(prose)]
     bounds = schema_bounds_v4(past, prose, [], [], {}, flashback=False)
     fragments = {'previous_memory': past.model_dump_json(), 'expected_source_prose_ids': json.dumps([PROSE_ID_PLACEHOLDER]),
-                 'memory_allowed_character_ids': json.dumps([]), 'memory_wire_version': '5',
+                 'memory_allowed_character_ids': json.dumps([]), 'memory_wire_version': str(wire),
                  'memory_schema_bounds': json.dumps(bounds, ensure_ascii=False), 'memory_tracked': json.dumps([], ensure_ascii=False)}
     return system, '\n\n'.join(sections), fragments
 
@@ -146,16 +147,19 @@ def unfit_scenes(repo, view, settings, scene_ids) -> list[str]:
     """The scenes whose memory request would exceed the memory role's limits (`memory_fits`: characters and tokens, the
     book's own memory prompt); the run stops on them with the existing «Текст не обрізається» refusal. Scenes without
     prose are not listed."""
-    from ..application.manuscript_import import memory_fits
+    from ..application import manuscript_import
+    from .. import prompt_contracts
     from .context import stage_system_text
     story = view.get_story(view.story.id)
     system = stage_system_text(repo, story, None, 'memory', settings, {}, [])
+    # A custom /4 prompt answers in wire v4: the fit check measures that request, as the memory stage sends it.
+    wire = prompt_contracts.memory_wire_version(prompt_contracts.validate_role_prompt(repo, story.id, 'memory', settings))
     try:
         profiles = json.dumps(repo.token_records('profile'), sort_keys=True, default=str)
     except Exception:  # no stored profiles to key on: measure without the cache
         profiles = None
     common = None if profiles is None else hashlib.sha256(
-        json.dumps([settings.model_dump_json(), system, story.language, profiles]).encode('utf-8')).hexdigest()
+        json.dumps([settings.model_dump_json(), system, story.language, profiles, wire]).encode('utf-8')).hexdigest()
     fits = None
     unfit = []
     for scene_id in scene_ids:
@@ -165,7 +169,7 @@ def unfit_scenes(repo, view, settings, scene_ids) -> list[str]:
         key = None if common is None else (view.peek_version(prose_id).sha256, common)
         fit = _FITS_CACHE.get(key) if key is not None else None
         if fit is None:
-            fits = fits or memory_fits(repo, settings, language=story.language, system=system)
+            fits = fits or manuscript_import.memory_fits(repo, settings, language=story.language, system=system, wire=wire)
             fit = fits(view.read_text(prose_id))
             if key is not None:
                 _remember(key, fit)
@@ -217,6 +221,7 @@ SECTION_CATEGORIES = {
     'memory_core': 'memory_catalog', 'memory_threads': 'memory_catalog', 'memory_claims': 'memory_catalog',
     'day_changed': 'memory_catalog', 'allowed_ids': 'memory_catalog', 'allowed_participant_ids': 'memory_catalog',
     'allowed_location_ids': 'places', 'bible_facts': 'series_facts',
+    'allowed_participant_ids_v5': 'memory_catalog', 'allowed_location_ids_v5': 'places',
 }
 _SEND_ORDER = ('memory_catalog', 'places', 'series_facts')
 

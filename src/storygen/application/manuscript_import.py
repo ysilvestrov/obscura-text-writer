@@ -57,7 +57,7 @@ def default_memory_role() -> RoleSettings:
                         context_tokens=CHAT_CONTEXT_TOKENS, max_output_tokens=CHAT_MAX_OUTPUT_TOKENS)
 
 
-def memory_fits(repo, role: RoleSettings | None = None, *, language: str = 'uk', system: str | None = None):
+def memory_fits(repo, role: RoleSettings | None = None, *, language: str = 'uk', system: str | None = None, wire: int = 5):
     """`fits(text)` for `detect` and the memory-build preview: does the memory request of a scene with this prose stay within
     the memory role's limits.
 
@@ -73,7 +73,7 @@ def memory_fits(repo, role: RoleSettings | None = None, *, language: str = 'uk',
     filler = 'а' * (role.max_input_chars // RESERVE_SHARE)
 
     def fits(text: str) -> bool:
-        prompt, user, fragments = prose_memory_request(role, text, language=language, system=system)
+        prompt, user, fragments = prose_memory_request(role, text, language=language, system=system, wire=wire)
         user = user + '\n\n' + filler
         if len(prompt) + len(user) > role.max_input_chars:
             return False
