@@ -1082,8 +1082,11 @@
       "requirement": "PROMPT-CONTRACT",
       "scope": "Явний перехід власного промпту пам’яті на v4. Перевірка зазначеного сценарію; не є доказом усієї вимоги або літературного допуску.",
       "tests": [
-        "tests/generation/test_memory_v4_pipeline.py::test_upgrade_flag_assigns_v4",
-        "tests/web/test_evidence_settings.py::test_upgrade_memory_wire_saves_v4_contract",
+        "tests/generation/test_memory_v4_pipeline.py::test_upgrade_flag_assigns_v5",
+        "tests/web/test_evidence_settings.py::test_upgrade_to_v5",
+        "tests/web/test_evidence_settings.py::test_edit_custom_v4_keeps_v4",
+        "tests/web/test_evidence_settings.py::test_upgrade_error_for_other_role_has_no_version",
+        "tests/authoring/test_role_profiles.py::test_profile_import_v4",
         "tests/web/test_evidence_settings.py::test_upgrade_with_standard_or_blank_text_returns_builtin",
         "tests/web/test_evidence_settings.py::test_upgrade_rejected_for_non_memory_role",
         "tests/web/test_evidence_settings.py::test_old_custom_memory_prompt_save_requires_upgrade",
