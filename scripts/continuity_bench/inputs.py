@@ -115,8 +115,11 @@ def build_series(scenes: list[Scene], books: list[Book], config: str, transport,
     path = Path(ROOT) / 'built' / f'{books[0].series}-{config}-{digest}.pkl'
     if path.exists():
         with path.open('rb') as handle:
-            return pickle.load(handle)
+            built = pickle.load(handle)
+        built.stats['built'] = path.stem  # the run names the build it read (older pickles lack the key)
+        return built
     built = _build(scenes, books, config, transport, role, cast=cast, bible=bible, patches=patches)
+    built.stats['built'] = path.stem
     path.parent.mkdir(parents=True, exist_ok=True)
     tmp = path.with_name(path.name + '.tmp')
     with tmp.open('wb') as handle:

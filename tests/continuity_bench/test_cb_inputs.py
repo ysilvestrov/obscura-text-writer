@@ -229,12 +229,15 @@ def test_code_hash_covers_domain_and_transport_and_ignores_line_ends(tmp_path, m
 
 
 def test_built_series_cached(fake_transport, two_book_scenes, tmp_path):
-    build(two_book_scenes, BOOKS, 'K1', fake_transport, cast=None, bible=None, patches=[])
+    first = build(two_book_scenes, BOOKS, 'K1', fake_transport, cast=None, bible=None, patches=[])
     calls = fake_transport.calls
     assert calls == 2
     again = build(two_book_scenes, BOOKS, 'K1', fake_transport, cast=None, bible=None, patches=[])
     assert fake_transport.calls == calls
     assert set(again.journals) == {s.id for s in two_book_scenes}
+    # The run names the build it read: the pickle's stem, the same for a fresh build and a cached one.
+    (pickled,) = (tmp_path / 'root' / 'built').glob('*-K1-*.pkl')
+    assert first.stats['built'] == again.stats['built'] == pickled.stem
 
 
 def test_cache_key_covers_scene_text(fake_transport, two_book_scenes):
@@ -263,8 +266,8 @@ def test_memory_role_is_product_default_with_stand_provider(fake_transport):
     from storygen.application.manuscript_import import default_memory_role
     role = memory_role(fake_transport.settings.provider)
     default = default_memory_role()
-    assert role.provider.response_mode == 'prompt_json'  # issue #365: the strict v4 schema is refused by Anthropic
-    assert role.provider == fake_transport.settings.provider.model_copy(update={'response_mode': 'prompt_json'})
+    assert role.provider.response_mode == 'json_schema'  # wire v5: Anthropic accepts the strict schema (issue #365)
+    assert role.provider == fake_transport.settings.provider.model_copy(update={'response_mode': 'json_schema'})
     assert role.model_dump(exclude={'provider'}) == default.model_dump(exclude={'provider'})
 
 
@@ -455,7 +458,9 @@ def test_memory_request_parity_with_build_context(tmp_path, monkeypatch, narrowe
     built = build(stand_scenes, BOOKS[:1], 'K1', transport, cast=None, bible=None, patches=[])
     assert client.bodies[0] == bundle1.api_request
     assert client.bodies[1] == bundle2.api_request
-    assert all('response_format' not in body for body in client.bodies)  # «JSON за промптом», as the product sends it
+    # The strict wire v5 schema, as the product sends it by default (issue #365).
+    assert all(set(body['response_format']['json_schema']['schema']['properties'])
+               == {'schema_version', 'core', 'threads', 'add', 'change'} for body in client.bodies)
     assert built.stats['narrowed'] == int(narrowed)
 
 
