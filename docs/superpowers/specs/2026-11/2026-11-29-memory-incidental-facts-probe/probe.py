@@ -366,10 +366,18 @@ def cmd_paid(work: Path, scope: str, variants: list[str], round_no: int, paid: b
     if not paid:
         return
     start = start_spent(work, ledger)
+    done = set()
+    if RESULTS.exists():
+        for line in RESULTS.read_text(encoding='utf-8').splitlines():
+            if line.strip():
+                r = json.loads(line)
+                done.add((r['round'], r['scope'], r['variant_id'], r['scene'], r['rep']))
     with RESULTS.open('a', encoding='utf-8') as out:
         for scene_id, variant, request, system, estimate in plan:
             rec = recs[scene_id]
             for rep in range(REPEATS):
+                if (round_no, scope, variant_id(variant), scene_id, rep) in done:
+                    continue  # уже записано: продовження перерваного раунду
                 spent = ledger.spent() - start
                 if spent + estimate > LIMIT:
                     raise SystemExit(f'BUDGET STOP: витрачено {spent}, оцінка виклику {estimate}, межа {LIMIT}')
