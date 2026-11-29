@@ -423,3 +423,32 @@ def test_apply_refuses_foreign_root(tmp_path):
     age(tmp_path / 'old', 10)
     assert sweep.main(['--apply', '--root', str(tmp_path)]) == 3
     assert (tmp_path / 'old').exists()
+
+
+@pytest.mark.req('DEV-TMP')
+def test_log_write_failure_after_init_does_not_crash(root, tmp_path, monkeypatch, capsys):
+    make(root / 'a' / 'f.txt')
+    make(root / 'b' / 'f.txt')
+    age(root / 'a', 10)
+    age(root / 'b', 10)
+    real_open = open
+    log_dir = tmp_path / 'logs'
+
+    def fake_open(file, mode='r', *args, **kwargs):
+        if str(file).startswith(str(log_dir)) and 'a' in mode and fake_open.armed:
+            raise OSError('disk full')
+        return real_open(file, mode, *args, **kwargs)
+
+    fake_open.armed = False
+    monkeypatch.setattr('builtins.open', fake_open)
+    orig_init = sweep._Log.__init__
+
+    def init(self, *a, **k):
+        orig_init(self, *a, **k)
+        fake_open.armed = True
+
+    monkeypatch.setattr(sweep._Log, '__init__', init)
+    code = sweep.run(root, apply=True, days=7, now=NOW, registered=set(), log_dir=log_dir, report=[])
+    assert code == 1
+    assert not (root / 'a').exists() and not (root / 'b').exists()
+    assert capsys.readouterr().err.count('disk full') == 1

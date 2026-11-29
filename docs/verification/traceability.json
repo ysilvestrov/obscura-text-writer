@@ -2761,6 +2761,7 @@
       "tests": [
         "tests/test_sweep_tmp.py::test_dry_run_changes_nothing_and_logs_would_delete",
         "tests/test_sweep_tmp.py::test_unwritable_log_deletes_nothing",
+        "tests/test_sweep_tmp.py::test_log_write_failure_after_init_does_not_crash",
         "tests/test_sweep_tmp.py::test_install_task_prints_command_only",
         "tests/test_sweep_tmp.py::test_worktree_report_lists_orphans_and_missing"
       ]

@@ -264,8 +264,13 @@ class _Log:
     def write(self, action: str, subject, age: str, size, result: str) -> None:
         row = '\t'.join([self.stamp, self.mode, action, str(subject), age, str(size),
                          result.replace('\t', ' ').replace('\n', ' ')])
-        with open(self.path, 'a', encoding='utf-8') as fh:
-            fh.write(row + '\n')
+        try:
+            with open(self.path, 'a', encoding='utf-8') as fh:
+                fh.write(row + '\n')
+        except OSError as exc:
+            if not self.failed:
+                print(f'Помилка запису журналу {self.path}: {exc}', file=sys.stderr)
+            self.failed = True
         if self.echo:
             print('  '.join([action, str(subject), age, str(size), result]))
 
