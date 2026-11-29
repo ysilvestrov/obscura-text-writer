@@ -139,6 +139,11 @@ def load_rows() -> dict[tuple, dict]:
     return rows
 
 
+def same_row(a: dict, b: dict) -> bool:
+    """Записи, кількість відкинутих і наявність помилки збігаються."""
+    return a['records'] == b['records'] and a.get('dropped', 0) == b.get('dropped', 0) and ('error' in a) == ('error' in b)
+
+
 def cmd_check(work: Path) -> None:
     s = Setup(work, paid=False)
     for scope, scene, source in pairs():
@@ -161,7 +166,10 @@ def cmd_check(work: Path) -> None:
                 row.update(records=[], dropped=0, error=f'{type(exc).__name__}: {str(exc)[:300]}')
             if row['records'] != ref['records'] or ('error' in row) != ('error' in ref):
                 raise SystemExit(f'записи з кешу ≠ PR #373: {where}')
-            if (scope, source, scene, rep) not in done:
+            stored = done.get((scope, source, scene, rep))
+            if stored is not None and not same_row(stored, row):
+                raise SystemExit(f'збережений рядок ≠ відтворений з кешу: {where}')
+            if stored is None:
                 out.write(json.dumps(row, ensure_ascii=False) + '\n')
     print(json.dumps({'check': 'ok', 'haiku_rows': sum(1 for p in pairs() if p[2].startswith('haiku')) * REPEATS}))
 
@@ -338,7 +346,12 @@ def cmd_pack_judge(work: Path, scope: str, out: Path) -> None:
 
 def ingest_rows(scope: str, mapping: dict, answer: dict) -> list[dict]:
     """Відповідь судді → вердикти з джерелами; неповна чи чужа відповідь зупиняє скрипт (як pass_probe.ingest)."""
-    given = {(j['scene'], int(j['rep'])): j for j in answer['judgements']}
+    given = {}
+    for j in answer['judgements']:
+        key = (j['scene'], int(j['rep']))
+        if key in given:
+            raise SystemExit(f'суддя дав два судження: сцена {key[0]} повтор {key[1]}')
+        given[key] = j
     rows = []
     for scene, info in sorted(mapping.items()):
         for rep_key, sources in sorted(info['reps'].items()):
@@ -380,6 +393,22 @@ def union_share(verdicts, a: str, b: str, n: int) -> float:
     return share(merged, 'u', n)
 
 
+def check_verdict_coverage(verdicts: dict, n: int) -> None:
+    """Кожна сцена кожного набору має вердикт для кожного повного повтору; без повних повторів звіту немає."""
+    if n < 1:
+        raise SystemExit('немає жодного повного повтору — звіту немає')
+    for scope, scenes in SCOPE_SCENES.items():
+        have = {(v['scene'], v['rep']) for v in verdicts[scope]}
+        missing = [(sc, r) for sc in scenes for r in range(n) if (sc, r) not in have]
+        if missing:
+            raise SystemExit(f'{scope}: немає вердиктів судді для {missing}')
+
+
+def paid_rows(rows: dict, source: str) -> list[dict]:
+    """Усі оплачені рядки джерела, зокрема з неповного повтору (витрати — повний приріст обліку, §5)."""
+    return [r for (_, so, _, _), r in rows.items() if so == source and not r.get('cached')]
+
+
 def cmd_report(work: Path) -> None:
     s = Setup(work, paid=False)
     rows = load_rows()
@@ -387,6 +416,7 @@ def cmd_report(work: Path) -> None:
     verdicts = {scope: [json.loads(line) for line in
                         (JUDGE / f'{stem(scope)}-verdicts.jsonl').read_text(encoding='utf-8').splitlines() if line]
                 for scope in SCOPE_SCENES}
+    check_verdict_coverage(verdicts, n)
     control, patches = verdicts['control_new'], verdicts['patches']
     by_source = {}
     for source in SOURCES:
@@ -396,7 +426,7 @@ def cmd_report(work: Path) -> None:
         keyword = sum(1 for scene in CONTROL_SCENES for f in s.facts['control_new'][scene] for rep in range(n)
                       if any(probe.has_rule(t['text'], f['rule'])
                              for t in rows[('control_new', source, scene, rep)]['records']))
-        paid = [r for r in src_rows if not r.get('cached')]
+        paid = paid_rows(rows, source)
         by_source[source] = {
             'control_share': share(control, source, n),
             'control_keyword_share': round(keyword / (len(pp.new_control_facts()) * n), 3) if n else None,

@@ -96,3 +96,50 @@ def test_known_keys_ignores_dropped_repeats():
           _v('x', 2, {'a': {'present': False, 'sources': [], 'already_in_memory': True}})]
     assert sp.known_keys(vs, 2) == set()
     assert sp.known_keys(vs, 3) == {'a'}
+
+
+# --- правки за крос-рев'ю PR ---
+import pytest
+
+
+def test_pairs_exact_scene_source_combinations():
+    expected = {('patches', sc, so) for sc in sp.PATCH_SCENES for so in ('haiku_v0', 'sonnet_v0')} | \
+               {('control_new', sc, so) for sc in sp.CONTROL_SCENES for so in sp.SOURCES}
+    assert len(sp.pairs()) == len(set(sp.pairs())) == len(expected)
+    assert set(sp.pairs()) == expected
+    assert set(sp.PATCH_SCENES) == {'anne1-002', 'anne1-004', 'anne1-007', 'anne1-012', 'anne1-025'}
+
+
+def test_ingest_rejects_duplicate_judgements():
+    mapping = {'s1': {'facts': {'f1': {}}, 'reps': {'0': {'r1': 'sonnet_pass'}}}}
+    j = {'scene': 's1', 'rep': 0, 'facts': {'f1': {'present': True, 'already_in_memory': False, 'records': ['r1']}},
+         'records': {'r1': {'supported': True, 'duplicate_of': None}}}
+    j2 = {**j, 'facts': {'f1': {'present': False, 'already_in_memory': False, 'records': []}}}
+    with pytest.raises(SystemExit, match='s1'):
+        sp.ingest_rows('control_new', mapping, {'judgements': [j, j2]})
+
+
+def test_verdict_coverage_rejects_missing_repeat_and_zero_reps():
+    verdicts = {'patches': [{'scene': sc, 'rep': r} for sc in sp.PATCH_SCENES for r in range(3)],
+                'control_new': [{'scene': sc, 'rep': r} for sc in sp.CONTROL_SCENES for r in range(2)]}
+    sp.check_verdict_coverage(verdicts, 2)
+    with pytest.raises(SystemExit, match='control_new'):
+        sp.check_verdict_coverage(verdicts, 3)
+    with pytest.raises(SystemExit):
+        sp.check_verdict_coverage(verdicts, 0)
+
+
+def test_persisted_row_must_match_reconstruction():
+    a = {'records': [{'category': 'facts', 'operation': 'add', 'text': 'x'}], 'dropped': 0}
+    assert sp.same_row(a, dict(a))
+    assert not sp.same_row(a, {**a, 'records': []})
+    assert not sp.same_row(a, {**a, 'error': 'E'})
+    assert not sp.same_row(a, {**a, 'dropped': 1})
+
+
+def test_paid_rows_include_incomplete_repeats():
+    rows = {('control_new', 'sonnet_v0', 'x', 0): {'usd': '1', 'cached': False},
+            ('control_new', 'sonnet_v0', 'x', 2): {'usd': '0.5', 'cached': False},
+            ('control_new', 'haiku_v0', 'x', 0): {'usd': '0', 'cached': True}}
+    assert [r['usd'] for r in sp.paid_rows(rows, 'sonnet_v0')] == ['1', '0.5']
+    assert sp.paid_rows(rows, 'haiku_v0') == []
