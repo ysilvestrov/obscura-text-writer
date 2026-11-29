@@ -258,7 +258,11 @@ def cmd_pack_judge(work: Path, scope: str, vid: str, out: Path) -> None:
             reps.append({'rep': rep, 'records': [{'id': i, 'text': t} for i, (_, t) in zip(ids, pool)]})
         memory = [{'id': f'm{i + 1:03d}', 'text': e.text} for i, e in enumerate(recs[scene_id].past.events)]
         facts = [{'key': f['key'], 'fact': f['fact'], 'quote': f['quote']} for f in by_scene[scene_id]]
-        item = {'scene': scene_id, 'text': recs[scene_id].text, 'memory': memory, 'facts': facts, 'reps': reps}
+        # Модель бачить у запиті картки персонажів з іменами; без них суддя вважав би ім'я «Anne Shirley» вигадкою,
+        # коли сцена каже лише «the girl».
+        characters = [{'name': c['name'], 'aliases': c.get('aliases', [])} for c in corp.cast.get('characters', [])]
+        item = {'scene': scene_id, 'text': recs[scene_id].text, 'characters': characters, 'memory': memory,
+                'facts': facts, 'reps': reps}
         (out / 'scenes' / f'{scene_id}.json').write_text(json.dumps(item, ensure_ascii=False, indent=1), encoding='utf-8')
         mapping['scenes'][scene_id] = {'facts': [f['key'] for f in facts], 'reps': rep_map}
     JUDGE.mkdir(exist_ok=True)

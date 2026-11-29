@@ -10,6 +10,7 @@ A program reads a novel scene by scene and, after each scene, writes short "memo
 
 `scenes/<scene id>.json`, one per scene:
 - `text` — the full scene;
+- `characters` — the character names (with aliases) the program knows from the start; a record may call a person of the scene by one of these names when the scene clearly refers to that person, even if the scene itself uses only "the girl" or a pronoun;
 - `memory` — records that already existed before this scene, each `{"id": "m001", "text": ...}`;
 - `facts` — expected facts, each `{"key", "fact", "quote"}`: `quote` is the sentence of the scene that establishes the fact. Judge only the fact this quote establishes; if `fact` also speaks of later events, ignore that part;
 - `reps` — independent repeats; each `{"rep", "records": [{"id": "r01", "text": ...}]}` lists the new records written after this scene in that repeat.
