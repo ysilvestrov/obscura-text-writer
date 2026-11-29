@@ -2701,6 +2701,69 @@
       ]
     },
     {
+      "id": "DEV-TMP-S01",
+      "requirement": "DEV-TMP",
+      "scope": "Стара одноразова одиниця. Перевірка зазначеного сценарію; не є доказом усієї вимоги.",
+      "tests": [
+        "tests/test_sweep_tmp.py::test_old_unit_is_planned_and_fresh_is_skipped",
+        "tests/test_sweep_tmp.py::test_deep_fresh_file_keeps_unit",
+        "tests/test_sweep_tmp.py::test_containers_are_swept_one_level_down",
+        "tests/test_sweep_tmp.py::test_apply_deletes_and_log_matches_filesystem",
+        "tests/test_sweep_tmp.py::test_readonly_file_is_removed",
+        "tests/test_sweep_tmp.py::test_readonly_directory_is_removed",
+        "tests/test_sweep_tmp.py::test_delete_unit_does_not_chmod_writable_files",
+        "tests/test_sweep_tmp.py::test_failed_delete_returns_1_and_logs_error",
+        "tests/test_sweep_tmp.py::test_locked_file_reports_error_and_keeps_unit",
+        "tests/test_sweep_tmp.py::test_service_dir_is_never_planned"
+      ]
+    },
+    {
+      "id": "DEV-TMP-S02",
+      "requirement": "DEV-TMP",
+      "scope": "Junction не обходиться. Перевірка зазначеного сценарію; не є доказом усієї вимоги.",
+      "tests": [
+        "tests/test_sweep_tmp.py::test_junction_is_unlinked_not_followed",
+        "tests/test_sweep_tmp.py::test_junction_unit_itself_is_unlinked"
+      ]
+    },
+    {
+      "id": "DEV-TMP-S03",
+      "requirement": "DEV-TMP",
+      "scope": "Worktree і стенди не видаляються. Перевірка зазначеного сценарію; не є доказом усієї вимоги.",
+      "tests": [
+        "tests/test_sweep_tmp.py::test_worktree_is_skipped",
+        "tests/test_sweep_tmp.py::test_bench_names_and_spend_json_block",
+        "tests/test_sweep_tmp.py::test_blocker_stops_apply",
+        "tests/test_sweep_tmp.py::test_blocker_dry_run_still_reports",
+        "tests/test_sweep_tmp.py::test_skip_worktree_is_logged",
+        "tests/test_sweep_tmp.py::test_unreadable_directory_is_skipped_not_deleted",
+        "tests/test_sweep_tmp.py::test_nested_registered_worktree_marks_unit",
+        "tests/test_sweep_tmp.py::test_fresh_junction_target_does_not_keep_old_unit",
+        "tests/test_sweep_tmp.py::test_junction_to_git_dir_is_not_a_worktree"
+      ]
+    },
+    {
+      "id": "DEV-TMP-S04",
+      "requirement": "DEV-TMP",
+      "scope": "Відмова поза коренем. Перевірка зазначеного сценарію; не є доказом усієї вимоги.",
+      "tests": [
+        "tests/test_sweep_tmp.py::test_check_root_refuses_drive_root_and_reparse",
+        "tests/test_sweep_tmp.py::test_path_outside_root_is_refused",
+        "tests/test_sweep_tmp.py::test_main_refuses_drive_root",
+        "tests/test_sweep_tmp.py::test_main_rejects_bad_days"
+      ]
+    },
+    {
+      "id": "DEV-TMP-S05",
+      "requirement": "DEV-TMP",
+      "scope": "Сухий прогін і журнал. Перевірка зазначеного сценарію; не є доказом усієї вимоги.",
+      "tests": [
+        "tests/test_sweep_tmp.py::test_dry_run_changes_nothing_and_logs_would_delete",
+        "tests/test_sweep_tmp.py::test_install_task_prints_command_only",
+        "tests/test_sweep_tmp.py::test_worktree_report_lists_orphans_and_missing"
+      ]
+    },
+    {
       "id": "EDIT-LOOP-STOP-S01",
       "requirement": "EDIT-LOOP-STOP",
       "scope": "Ліміт/цикл і відсутність зайвого виклику.",
