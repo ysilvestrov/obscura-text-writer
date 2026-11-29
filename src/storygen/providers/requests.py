@@ -93,10 +93,14 @@ def generation_request(stage, settings, system, user, fragments):
         elif stage=='classify':
             from ..generation.edit_classification import Classification
             model=Classification
-        elif stage == 'memory' and settings.memory_mode == 'evidence_delta' and fragments.get('memory_wire_version') == '4':
+        elif stage == 'memory' and settings.memory_mode == 'evidence_delta' and fragments.get('memory_wire_version') in ('4', '5'):
             from ..memory.wire_v4 import MemoryWireV4
             model = MemoryWireV4
             wire4_bounds = fragments.get('memory_schema_bounds')
+            if fragments['memory_wire_version'] == '5' and not wire4_bounds:
+                # v5 has no static schema: falling back to the v4 one would ask the model for an answer v5 parsing rejects.
+                from ..memory.wire_v5 import V5_BOUNDS_REQUIRED
+                raise ValueError(V5_BOUNDS_REQUIRED)
         elif stage == 'memory' and settings.memory_mode == 'evidence_delta' and fragments.get('memory_wire_version') == '3':
             from ..memory.wire_v3 import MemoryWireV3, memory_wire_v3_schema
             model = MemoryWireV3
@@ -108,7 +112,8 @@ def generation_request(stage, settings, system, user, fragments):
             schema = memory_wire_v3_schema(json.loads(wire3_bounds))
         if wire4_bounds:
             from ..memory.wire_v4 import memory_wire_v4_schema
-            schema = memory_wire_v4_schema(json.loads(wire4_bounds))
+            from ..memory.wire_v5 import memory_wire_v5_schema
+            schema = (memory_wire_v5_schema if fragments['memory_wire_version'] == '5' else memory_wire_v4_schema)(json.loads(wire4_bounds))
         schema = schema if schema is not None else strict_schema(model)
         if stage == 'memory' and settings.memory_mode == 'snapshot' and fragments.get('expected_source_prose_ids'):
             allowed = json.loads(fragments['expected_source_prose_ids'])

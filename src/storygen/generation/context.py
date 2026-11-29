@@ -91,6 +91,8 @@ class MemorySelector:
 SELECTION_STEPS=12
 SELECTED_PROJECTION='memory-uk-v4-selected'
 SUMMARY_PROJECTION='memory-uk-v4-selected-summary'
+# The memory stage's catalog: the same v4 catalog for wire 4 and wire 5 answers (#365), so it does not follow the wire.
+CATALOG_PROJECTION='memory-catalog-v4'
 
 
 def _select_memory_section(selector,sections,measured,measure,fits,settings):
@@ -418,7 +420,7 @@ def build_context(repo,scene_id: str,stage: str,settings: RoleSettings,*,editor_
         from ..memory.story_time import comparison_scene, day_change, day_key, day_label
         from ..memory.wire_v4 import schema_bounds_v4
         add(label('current_prose',language),prose_id)
-        # Only v4 prompts pass preflight; /2 and /3 contracts are rejected before any request.
+        # The built-in prompt answers in wire v5, a custom /4 prompt in v4; /2 and /3 contracts are rejected before any request.
         wire=memory_wire_version(validate_role_prompt(repo,story.id,'memory',settings))
         cards=load_characters(repo.read_text(story.characters_version_id)) if story.characters_version_id else []
         everyone=scene_tracked(story,cards,scenes,scene)
@@ -439,11 +441,12 @@ def build_context(repo,scene_id: str,stage: str,settings: RoleSettings,*,editor_
         # MEMORY-LOCATIONS-S04: the scene's places and their ancestors; nothing at all for a scene without locations.
         location_cards=view_locations(repo);places=scene_cards(location_cards,scene.location_ids)
         # LOCATION-DETAILS: the setting instruction rides on the header line, not for flashbacks and bible scenes.
-        place_head=label('allowed_location_ids',language)+('' if flashback else ' '+label('place_setting_rule',language))
+        v5='_v5' if wire==5 else ''  # wire v5 names entity_ids; a custom /4 prompt keeps the v4 field names
+        place_head=label('allowed_location_ids'+v5,language)+('' if flashback else ' '+label('place_setting_rule'+v5,language))
         place_section=[place_head+'\n'+dump({id:location_cards[id].path for id in places})] if places else []
         # MEMORY-ENTITIES: every card of the story may take part in a record; nothing at all for a story without cards.
         participants={card.id:names.get(card.id,card.name) for card in cards}
-        participant_section=[label('allowed_participant_ids',language)+'\n'+dump(participants)] if participants else []
+        participant_section=[label('allowed_participant_ids'+v5,language)+'\n'+dump(participants)] if participants else []
         def catalog_sections(keep=None):
             catalog=memory_catalog_v4(past,tracked,names,all_tracked=everyone,keep=keep)
             parts=json.loads(catalog)
@@ -479,13 +482,13 @@ def build_context(repo,scene_id: str,stage: str,settings: RoleSettings,*,editor_
                 place=scene_place(repo,scene),entities=entity_resolver(repo if hasattr(repo,'peek_scene') else repo.context_view(story.id),story))
             small,_,small_bounds,small_sections=catalog_sections(set(narrow.keep))
             return (small_sections,{'memory_schema_bounds':json.dumps(small_bounds,ensure_ascii=False)},
-                {'projection_version':f'memory-catalog-v{wire}-narrow','catalog_chars':len(small),
+                {'projection_version':f'{CATALOG_PROJECTION}-narrow','catalog_chars':len(small),
                  'narrow':{'hidden':narrow.hidden,'mutable_shown':narrow.mutable_shown,'immutable_shown':narrow.immutable_shown}},
                 CATALOG_NARROWED_WARNING.format(hidden=narrow.hidden))
         return make_context(repo,story,scene,stage,settings,sections,refs,{'previous_memory':past.model_dump_json(),'expected_source_prose_ids':json.dumps(expected),
             'memory_allowed_character_ids':json.dumps(scene.character_ids),'memory_wire_version':str(wire),
             'memory_schema_bounds':json.dumps(bounds,ensure_ascii=False),'memory_tracked':json.dumps(tracked,ensure_ascii=False)},accepted_prose_ids=expected,**reuse,
-            memory_metrics={'projection_version':f'memory-catalog-v{wire}','journal_chars':len(past.model_dump_json()),'catalog_chars':len(catalog),'event_count':len(past.events)},
+            memory_metrics={'projection_version':CATALOG_PROJECTION,'journal_chars':len(past.model_dump_json()),'catalog_chars':len(catalog),'event_count':len(past.events)},
             memory_narrower=None if simple else narrower)
     if stage=='edit' and settings.edit_mode in {'patches','diff'}:
         from .evidence import render_fragments

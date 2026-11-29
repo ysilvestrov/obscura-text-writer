@@ -21,7 +21,7 @@ def test_catalog_shows_thread_participants_only_when_present():
 @pytest.mark.parametrize('language', ['uk', 'en'])
 def test_prompt_requires_evidence_about_thread_participants(language):
     from storygen.generation.prompts import load_prompt
-    text = load_prompt('memory_delta_v4', language)
+    text = load_prompt('memory_delta_v5', language)
     assert 'participant_ids' in text.split('threads:', 1)[1].split('\n\n', 1)[0]
 
 

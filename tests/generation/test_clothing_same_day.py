@@ -97,7 +97,7 @@ def test_builtin_memory_prompt_keeps_where_removed_clothing_is():
     assert ('clothing: when a character takes clothes off or changes, and the prose shows where the removed clothes are, '
             'add that to the value: "naked; the dress and sandals are left on the shore".') in en
     contract = expected_contract('memory', role())
-    assert (contract.stage, contract.mode, contract.schema_version) == ('memory', 'evidence_delta', 4)
+    assert (contract.stage, contract.mode, contract.schema_version) == ('memory', 'evidence_delta', 5)
 
 
 @pytest.mark.req('CONTEXT-002')

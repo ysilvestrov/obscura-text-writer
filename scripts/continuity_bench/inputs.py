@@ -56,7 +56,7 @@ PRODUCT_MODULES = (
     'generation/evidence.py', 'generation/extract_context.py', 'generation/extract_run.py',
     'generation/memory_build.py', 'generation/prompts.py', 'generation/stages.py', 'language.py', 'locations.py',
     'memory/core.py', 'memory/entities.py', 'memory/journal.py', 'memory/projection.py', 'memory/selection.py',
-    'memory/series_start.py', 'memory/story_time.py', 'memory/violations.py', 'memory/wire_v3.py', 'memory/wire_v4.py',
+    'memory/series_start.py', 'memory/story_time.py', 'memory/violations.py', 'memory/wire_v3.py', 'memory/wire_v4.py', 'memory/wire_v5.py',
     'prompt_contracts.py', 'providers/models.py', 'providers/requests.py', 'scene_description.py',
     'storage/locations.py', 'storage/series.py', 'token_budget/service.py')
 STAND_MODULES = ('inputs.py', 'mirror.py', 'patches.py', 'transport.py')
@@ -115,8 +115,11 @@ def build_series(scenes: list[Scene], books: list[Book], config: str, transport,
     path = Path(ROOT) / 'built' / f'{books[0].series}-{config}-{digest}.pkl'
     if path.exists():
         with path.open('rb') as handle:
-            return pickle.load(handle)
+            built = pickle.load(handle)
+        built.stats['built'] = path.stem  # the run names the build it read (older pickles lack the key)
+        return built
     built = _build(scenes, books, config, transport, role, cast=cast, bible=bible, patches=patches)
+    built.stats['built'] = path.stem
     path.parent.mkdir(parents=True, exist_ok=True)
     tmp = path.with_name(path.name + '.tmp')
     with tmp.open('wb') as handle:

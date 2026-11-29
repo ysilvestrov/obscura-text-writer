@@ -38,8 +38,8 @@ def patch_between():
 # ---------------------------------------------------------------- fake model answers
 
 def memory_reply(fragments, rich=False):
-    """A valid wire v4 answer for the captured bounds: one fact (a richer set with `rich`), every core slot unchanged,
-    every thread left open."""
+    """A valid answer in the captured wire (v5 for the built-in prompt) for the captured bounds: one fact (a richer set
+    with `rich`), every core slot unchanged, every thread left open."""
     bounds = json.loads(fragments['memory_schema_bounds'])
     first = bounds['fragment_ids'][0]
     core = {cid: {name: {'status': 'unchanged', 'text': '', 'evidence_ids': [], 'reason': ''} for name in names}
@@ -55,7 +55,8 @@ def memory_reply(fragments, rich=False):
         reply['character_states']['add'].append({'text': 'Someone is uneasy.', 'evidence_ids': [first], 'character_ids': []})
         reply['open_threads']['add'].append({'text': 'Will the brooch be found?', 'evidence_ids': [bounds['fragment_ids'][-1]]})
         reply['timeline']['add'].append({'text': 'A day in June.', 'evidence_ids': [first]})
-    return json.dumps(reply)
+    from tests.memory.wire_helpers import v4_to_v5
+    return v4_to_v5(json.dumps(reply)) if fragments.get('memory_wire_version') == '5' else json.dumps(reply)
 
 
 def extract_reply(user):
@@ -228,12 +229,15 @@ def test_code_hash_covers_domain_and_transport_and_ignores_line_ends(tmp_path, m
 
 
 def test_built_series_cached(fake_transport, two_book_scenes, tmp_path):
-    build(two_book_scenes, BOOKS, 'K1', fake_transport, cast=None, bible=None, patches=[])
+    first = build(two_book_scenes, BOOKS, 'K1', fake_transport, cast=None, bible=None, patches=[])
     calls = fake_transport.calls
     assert calls == 2
     again = build(two_book_scenes, BOOKS, 'K1', fake_transport, cast=None, bible=None, patches=[])
     assert fake_transport.calls == calls
     assert set(again.journals) == {s.id for s in two_book_scenes}
+    # The run names the build it read: the pickle's stem, the same for a fresh build and a cached one.
+    (pickled,) = (tmp_path / 'root' / 'built').glob('*-K1-*.pkl')
+    assert first.stats['built'] == again.stats['built'] == pickled.stem
 
 
 def test_cache_key_covers_scene_text(fake_transport, two_book_scenes):
@@ -262,8 +266,8 @@ def test_memory_role_is_product_default_with_stand_provider(fake_transport):
     from storygen.application.manuscript_import import default_memory_role
     role = memory_role(fake_transport.settings.provider)
     default = default_memory_role()
-    assert role.provider.response_mode == 'prompt_json'  # issue #365: the strict v4 schema is refused by Anthropic
-    assert role.provider == fake_transport.settings.provider.model_copy(update={'response_mode': 'prompt_json'})
+    assert role.provider.response_mode == 'json_schema'  # wire v5: Anthropic accepts the strict schema (issue #365)
+    assert role.provider == fake_transport.settings.provider.model_copy(update={'response_mode': 'json_schema'})
     assert role.model_dump(exclude={'provider'}) == default.model_dump(exclude={'provider'})
 
 
@@ -403,7 +407,7 @@ def save_product_memory(repo, story, scene_id, bundle, reply):
     prose = repo.read_text(prose_id)
     previous = load_memory(bundle.fragments['previous_memory'])
     journal = parse_memory_result(reply, previous, prose_id, prose, 'evidence_delta',
-                                  json.loads(bundle.fragments['memory_allowed_character_ids']), wire_version=4,
+                                  json.loads(bundle.fragments['memory_allowed_character_ids']), wire_version=int(bundle.fragments['memory_wire_version']),
                                   bounds=json.loads(bundle.fragments['memory_schema_bounds']), scene_id=scene_id)
     sources = {id: repo.read_text(id) for id in previous.source_prose_ids} | {prose_id: prose}
     validate_memory_journal(journal, sources, previous)
@@ -447,13 +451,16 @@ def test_memory_request_parity_with_build_context(tmp_path, monkeypatch, narrowe
     monkeypatch.setattr(mirror, 'prose_version_id', lambda item: prose_ids[item.id])
     stand_scenes = [Scene('b1', i + 1, s.id, s.title, text, len(text.split()))
                     for i, (s, text) in enumerate(zip(product_scenes, texts))]
-    client = CapturingClient([reply1, lambda body: memory_reply({'memory_schema_bounds': json.dumps({
-        'fragment_ids': ['f000001'], 'tracked': {}, 'threads': json.loads(bundle2.fragments['memory_schema_bounds'])['threads']})})])
+    client = CapturingClient([reply1, lambda body: memory_reply({'memory_wire_version': bundle2.fragments['memory_wire_version'],
+        'memory_schema_bounds': json.dumps({'fragment_ids': ['f000001'], 'tracked': {},
+                                            'threads': json.loads(bundle2.fragments['memory_schema_bounds'])['threads']})})])
     transport = stand_transport(tmp_path, client)
     built = build(stand_scenes, BOOKS[:1], 'K1', transport, cast=None, bible=None, patches=[])
     assert client.bodies[0] == bundle1.api_request
     assert client.bodies[1] == bundle2.api_request
-    assert all('response_format' not in body for body in client.bodies)  # «JSON за промптом», as the product sends it
+    # The strict wire v5 schema, as the product sends it by default (issue #365).
+    assert all(set(body['response_format']['json_schema']['schema']['properties'])
+               == {'schema_version', 'core', 'threads', 'add', 'change'} for body in client.bodies)
     assert built.stats['narrowed'] == int(narrowed)
 
 
@@ -528,11 +535,12 @@ def test_between_book_fact_reaches_the_book_2_check_and_scores_planted():
     class Transport(FakeTransport):
         def call(self, stage, system, user, schema, label, *, fragments=None, salt='', settings=None):
             if stage == 'memory' and 'Anne had red hair' in user:
-                reply = json.loads(memory_reply(fragments))
+                from tests.memory.wire_helpers import v4_to_v5
+                reply = json.loads(memory_reply({**fragments, 'memory_wire_version': '4'}))
                 fid = re.search(r'\[(f\d+)\]\nMarilla Cuthbert wanted a boy, and Anne had red hair\.', user).group(1)
                 reply['facts']['add'] = [{'text': 'Anne has red hair.', 'evidence_ids': [fid]}]
                 self.requests.append({'stage': stage, 'user': user})
-                return json.dumps(reply)
+                return v4_to_v5(json.dumps(reply)) if fragments['memory_wire_version'] == '5' else json.dumps(reply)
             if stage == check_mod.STAGE:
                 self.requests.append({'stage': stage, 'user': user})
                 found = re.search(r'; scene=([^;\]]+); quote="([^"]*red hair[^"]*)"\]', user)

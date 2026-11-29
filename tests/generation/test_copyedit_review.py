@@ -147,7 +147,8 @@ def test_review_run_waits_for_selection_and_continues_without_editor_repeat(tmp_
     from storygen.generation.worker import RunCoordinator
     from storygen.run_models import Run, RunRequest
     repo, scene, _, attempt = generate(tmp_path,run_id='review-run')
-    settings=RoleSettings(provider=ProviderSettings(model='fake'),edit_mode='patches',edit_review='review')
+    # The memory request with the v5 prompt (#365) no longer fits the default 8192-token budget in the byte estimate.
+    settings=RoleSettings(provider=ProviderSettings(model='fake'),edit_mode='patches',edit_review='review',context_tokens=32768)
     for role in ['editor','memory']:
         save_role_settings(repo,scene.story_id,role,settings,repo.get_story(scene.story_id).revision)
     run=repo.get_run('review-run');run.state='needs_review';repo.save_run(run)

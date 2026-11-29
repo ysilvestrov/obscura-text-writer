@@ -231,6 +231,26 @@ def test_unfit_scenes_listed_for_small_role(tmp_path):
     assert result['ready'] is True, result['reason']  # listed in advance; the run stops on that scene itself
 
 
+def test_fit_request_follows_the_prompt_wire(tmp_path, monkeypatch):
+    # Cross-review P2: a custom /4 prompt answers in wire v4, so the fit check measures the v4 request, not the v5 one.
+    from storygen import prompt_contracts
+    from storygen.application import manuscript_import
+    from storygen.generation.memory_build import prose_memory_request
+    from storygen.providers.requests import generation_request
+    role = RoleSettings(provider=ProviderSettings(model='memory', response_mode='json_schema'), context_tokens=131072)
+    for wire, keys in ((5, {'schema_version', 'core', 'threads', 'add', 'change'}), (4, {'facts', 'timeline'})):
+        system, user, fragments = prose_memory_request(role, 'Коротка сцена.', wire=wire)
+        assert fragments['memory_wire_version'] == str(wire)
+        body = generation_request('memory', role, system, user, fragments)
+        assert keys <= set(body['response_format']['json_schema']['schema']['properties'])
+    repo, story, scenes = written_book(tmp_path, ['Коротка.'], memory_role=role)
+    seen = []
+    monkeypatch.setattr(prompt_contracts, 'memory_wire_version', lambda ref: 4)
+    monkeypatch.setattr(manuscript_import, 'memory_fits', lambda *a, **k: seen.append(k.get('wire')) or (lambda text: True))
+    assert unfit_scenes(repo, repo.context_view(story.id), role, [scenes[0].id]) == []
+    assert seen == [4]
+
+
 def test_chapter_sized_scene_fits_the_wide_role(tmp_path):
     # A 40 000-character chapter: the stage request carries the prose once, so a 131k-token, 80 000-character role holds it.
     role = RoleSettings(provider=ProviderSettings(model='memory'), context_tokens=131072)
@@ -558,11 +578,11 @@ def test_memory_the_memory_stage_writes_is_valid(tmp_path):
     # Review M-3, no loop on the run's own path: the memory stage (as `rebuild_memory` executes it) publishes memory whose
     # link holds by construction, with no verdicts — the target moves past the scene.
     from tests.generation.test_memory_v4_pipeline import _run, prepared, role
-    from tests.memory.wire_helpers import core_unchanged, v4_response
+    from tests.memory.wire_helpers import core_unchanged, v4_response, v4_to_v5
     from storygen.generation.context import build_context
     repo, story, scene = prepared(tmp_path)
     assert memory_build_target(repo.context_view(story.id)) == (scene.id, 1)
-    attempt = _run(repo, scene, build_context(repo, scene.id, 'memory', role()), v4_response(core_unchanged('A')))
+    attempt = _run(repo, scene, build_context(repo, scene.id, 'memory', role()), v4_to_v5(v4_response(core_unchanged('A'))))
     assert attempt.state == 'completed', attempt.error
     view = repo.context_view(story.id)
     assert not view.is_stale(view.peek_scene(scene.id).heads['memory'])

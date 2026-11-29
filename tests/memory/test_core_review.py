@@ -10,7 +10,7 @@ from storygen.memory.journal import MemoryJournal, _add_event, _change_event, _e
 from storygen.memory.service import save_scene_memory
 from storygen.providers.models import ProviderSettings, RoleSettings
 from storygen.storage.repository import Repository
-from tests.memory.wire_helpers import core_unchanged, threads_open, v4_response
+from tests.memory.wire_helpers import core_unchanged, custom_v4, threads_open, v4_response
 from tests.storage.test_memory_core_selectors import cards
 from tests.link_helpers import approve_links
 
@@ -51,7 +51,9 @@ def run_memory(repo, scene, raw):
         def stream(self, *_):
             yield GenerationEvent(type='delta', text=raw)
             yield GenerationEvent(type='terminal', finish_reason='stop')
-    context = build_context(repo, scene.id, 'memory', role())
+    # A v4 answer runs under a custom /4 prompt, a v5 one under the built-in prompt (#365).
+    settings = custom_v4(repo, scene.story_id, role()) if json.loads(raw).get('schema_version') == 4 else role()
+    context = build_context(repo, scene.id, 'memory', settings)
     attempt = execute_stage(repo, scene.id, 'memory', context, Gateway(), threading.Event(), lambda _: None)
     assert attempt.state == 'completed', attempt.error
     return attempt
@@ -200,3 +202,54 @@ def test_captured_wire_splits_joined_evidence(tmp_path):
     run_memory(repo, s2, v4_response(core, threads_open(claims['thread'].claim_id)))
     wire, _ = captured_wire(repo, repo.get_scene(s2.id).heads['memory'])
     assert wire['core']['A']['clothing']['evidence_ids'] == ['f000001', 'f000002']
+
+
+def v5_scene(tmp_path):
+    import threading
+    from storygen.generation.stages import execute_stage
+    from storygen.providers.streaming import GenerationEvent
+    from tests.memory.wire_helpers import v5_response
+    repo, story, s1, s2, journal, claims = two_scenes(tmp_path)
+    core = [{'character_id': 'A', 'slot': s.name, 'status': 'unchanged', 'text': '', 'evidence_ids': [], 'reason': ''} for s in SLOTS]
+    for row in core:
+        if row['slot'] == 'clothing':
+            row.update(status='changed', text='Пальто', evidence_ids=['f000001_f000002'])
+        if row['slot'] == 'carried':
+            row.update(status='unknown', reason='Ключ більше не згадано')
+    threads = [{'claim_id': claims['thread'].claim_id, 'status': 'closed', 'resolution': 'Стукав сусід', 'evidence_ids': ['f000002']}]
+
+    class Gateway:
+        def stream(self, *_):
+            yield GenerationEvent(type='delta', text=v5_response(core, threads))
+            yield GenerationEvent(type='terminal', finish_reason='stop')
+    context = build_context(repo, s2.id, 'memory', role())
+    context.fragments['memory_wire_version'] = '5'
+    attempt = execute_stage(repo, s2.id, 'memory', context, Gateway(), threading.Event(), lambda _: None)
+    assert attempt.state == 'completed', attempt.error
+    return repo, repo.get_scene(s2.id), claims
+
+
+@pytest.mark.req('MEMORY-CONFIRM')
+def test_core_review_v5(tmp_path):
+    repo, scene, claims = v5_scene(tmp_path)
+    review = core_review(repo, scene.id)
+    assert review['has_wire'] is True
+    rows = by_slot(review)
+    assert (rows[('A', 'clothing')]['before'], rows[('A', 'clothing')]['after'], rows[('A', 'clothing')]['status']) == ('Халат', 'Пальто', 'changed')
+    assert (rows[('A', 'carried')]['status'], rows[('A', 'carried')]['reason']) == ('unknown', 'Ключ більше не згадано')
+    assert [(t['status'], t['resolution']) for t in review['threads']] == [('closed', 'Стукав сусід')]
+    # The captured answer is read in the v4 form; joined evidence is split as by the parser.
+    wire, bounds = captured_wire(repo, scene.heads['memory'])
+    assert wire['schema_version'] == 4 and wire['core']['A']['clothing']['evidence_ids'] == ['f000001', 'f000002']
+    assert bounds['tracked'] == {'A': [s.name for s in SLOTS]}
+
+
+def test_captured_wire_v5_unreadable_and_v4_unchanged(tmp_path):
+    repo, scene, claims = v5_scene(tmp_path)
+    attempt = [a for a in repo.list_attempts(scene.story_id, scene_id=scene.id) if a.stage == 'memory'][-1]
+    repo.files.resolve(attempt.partial_path).write_text('{"schema_version":5,"core":{}}', encoding='utf-8')
+    assert captured_wire(repo, scene.heads['memory']) is None
+    # A stored v4 attempt still reads as v4 after v5 support.
+    repo4, story, scene4, claims4, _ = v4_scene(tmp_path / 'v4')
+    wire, _ = captured_wire(repo4, scene4.heads['memory'])
+    assert wire['schema_version'] == 4 and wire['core']['A']['clothing']['status'] == 'changed'
