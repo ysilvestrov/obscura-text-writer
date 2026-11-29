@@ -136,10 +136,11 @@ def memory_request(role, book: BookState, scene: ProductScene, past: MemoryJourn
     location_cards = book.locations
     places = scene_cards(location_cards, scene.location_ids)
     # LOCATION-DETAILS: the setting instruction rides on the header line, not for flashbacks and bible scenes.
-    place_head = label('allowed_location_ids', language) + ('' if flashback else ' ' + label('place_setting_rule', language))
+    v5 = '_v5' if wire == 5 else ''  # as build_context: wire v5 instructions name entity_ids
+    place_head = label('allowed_location_ids' + v5, language) + ('' if flashback else ' ' + label('place_setting_rule' + v5, language))
     place_section = [place_head + '\n' + dump({id: location_cards[id].path for id in places})] if places else []
     participants = {card.id: names.get(card.id, card.name) for card in cards}
-    participant_section = [label('allowed_participant_ids', language) + '\n' + dump(participants)] if participants else []
+    participant_section = [label('allowed_participant_ids' + v5, language) + '\n' + dump(participants)] if participants else []
 
     def catalog_sections(keep=None):
         catalog = memory_catalog_v4(past, tracked, names, all_tracked=everyone, keep=keep)
