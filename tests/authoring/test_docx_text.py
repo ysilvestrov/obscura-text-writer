@@ -54,6 +54,26 @@ def test_hard_break_is_kept_not_split():
     assert scene.text == 'a\nb' and scene.position(0, 3) == 3
 
 
+@pytest.mark.parametrize('prose', ['_пташка.\n— Ну що, залізний?_', 'Він сказав: *так*\nі пішов.', '**а\nб** в',
+                                   'Перший абзац.\n\n_Другий,\nз розривом._\n\nТретій.'])
+def test_formatted_paragraph_with_line_break_roundtrips(prose):
+    # A line break inside an italic or bold paragraph is an ordinary paragraph, not an opaque block.
+    once = normalized(prose, 'markdown').text
+    assert roundtrip_ok(prose, 'markdown')
+    assert normalized(once, 'markdown').text == once
+    assert visible(_paragraphs(once, 'markdown')) == visible(_paragraphs(prose, 'markdown'))
+
+
+def test_formatted_word_paragraph_with_break_keeps_marks():
+    scene = serialize([[Run('пташка.', italic=True), Run('\n— Ну що', italic=True)], [Run('далі')]], 'markdown')
+    assert scene.text == '*пташка.\n— Ну що*\n\nдалі'
+    assert [scene.text[scene.position(0, i)] for i in range(len('пташка.\n— Ну що'))] == list('пташка.\n— Ну що')
+    # A line that starts like a block after the break stays text, and its edge spaces stay visible.
+    runs = [Run('a', italic=True), Run('\n- b\n# c\n1. d\n> e\n  f ')]
+    text = serialize([runs], 'markdown').text
+    assert visible(_paragraphs(text, 'markdown')) == visible([runs])
+
+
 @pytest.mark.parametrize('prose', ['Текст\n\n- a *b*\n- c\n\n> цитата\n> два', '- a *b*\n- c', '> цитата\n> два'])
 def test_opaque_blocks_roundtrip(prose):
     once = normalized(prose, 'markdown').text
