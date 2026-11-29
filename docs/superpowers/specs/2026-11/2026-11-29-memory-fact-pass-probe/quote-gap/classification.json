@@ -1,0 +1,19 @@
+{
+ "method": "Ручне читання автора: для кожного пропущеного (за суддею) факту, чиє речення процитовано в доказах нового запису, — чи є запис про той самий факт без потрібної деталі (same-fact), чи процитовано лише абзац для запису про інше (other). Ключі, не названі тут, — other. Розбір за всіма повторами збігся: кожен ключ має один клас у всіх своїх повторах.",
+ "classes": {
+  "patches|d01": "same-fact",
+  "control_new|n25": "same-fact",
+  "control_new|n24": "same-fact",
+  "control_new|n16": "same-fact",
+  "control_old|c03": "same-fact",
+  "control_old|c20": "same-fact"
+ },
+ "notes": {
+  "patches|d01": "записи про родину Геммондів і «eight children», без близнюків",
+  "control_new|n25": "«Thomas Lynde is the husband of Rachel Lynde», без нападів хвороби",
+  "control_new|n24": "«Ruby Gillis has the Carmody school», без того, що Прісцилла взяла свою школу (складений факт)",
+  "control_new|n16": "запис про продаж корови Гаррісона, без «купив у Белла» (запис до того ж хибний)",
+  "control_old|c03": "«sixteen cotton warp quilts», без Швейного гуртка й товариств (складений факт)",
+  "control_old|c20": "«Louisa Spencer's father is Isaac Spencer, an elder», без залицяння Джадсона Паркера (складений факт)"
+ }
+}
