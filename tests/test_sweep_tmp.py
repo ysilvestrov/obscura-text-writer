@@ -382,6 +382,7 @@ def test_install_task_prints_command_only(monkeypatch, capsys):
     out = capsys.readouterr().out
     assert 'schtasks /Create /SC DAILY /TN ObscuraSweepTmp' in out
     assert '/ST 12:00' in out and '--apply' in out
+    assert 'cmd.exe' in out
 
 
 @pytest.mark.req('DEV-TMP')
@@ -452,3 +453,53 @@ def test_log_write_failure_after_init_does_not_crash(root, tmp_path, monkeypatch
     assert code == 1
     assert not (root / 'a').exists() and not (root / 'b').exists()
     assert capsys.readouterr().err.count('disk full') == 1
+
+
+@pytest.mark.req('DEV-TMP')
+def test_registered_worktree_named_like_container_is_not_split(root):
+    make(root / 'scratch' / 'src' / 'a.py')
+    age(root / 'scratch', 10)
+    p = plan(root, registered={(root / 'scratch').resolve()})
+    assert p.delete == []
+    assert p.skipped == [(root / 'scratch', 'worktree')]
+
+
+@pytest.mark.req('DEV-TMP')
+def test_container_with_git_file_is_not_split(root):
+    make(root / 'shots' / '.git')
+    make(root / 'shots' / 'src' / 'a.py')
+    age(root / 'shots', 10)
+    p = plan(root)
+    assert p.delete == []
+    assert p.skipped == [(root / 'shots', 'worktree')]
+
+
+@pytest.mark.req('DEV-TMP')
+def test_delete_unit_refuses_root_container_and_service(root):
+    for name in ('scratch', 'pt', '_sweep'):
+        make(root / name / 'f.txt')
+    assert sweep.delete_unit(root, root)
+    assert sweep.delete_unit(root / 'scratch', root)
+    assert sweep.delete_unit(root / 'pt', root)
+    assert sweep.delete_unit(root / '_sweep', root)
+    assert (root / 'scratch' / 'f.txt').exists() and (root / '_sweep' / 'f.txt').exists()
+
+
+@pytest.mark.req('DEV-TMP')
+def test_unit_that_became_fresh_is_not_deleted(root, tmp_path, monkeypatch):
+    make(root / 'old' / 'f.txt')
+    age(root / 'old', 10)
+    real = sweep.newest_mtime
+    calls = []
+
+    def fake(path):
+        if path != root / 'old':
+            return real(path)  # рекурсія по вмісту
+        calls.append(path)
+        return real(path) if len(calls) == 1 else NOW
+
+    monkeypatch.setattr(sweep, 'newest_mtime', fake)
+    code, log = run_sweep(root, tmp_path, apply=True)
+    assert code == 0
+    assert (root / 'old').exists()
+    assert any(r[2] == 'skip-fresh' for r in log) and not any(r[2] == 'delete' for r in log)

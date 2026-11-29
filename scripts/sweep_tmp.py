@@ -68,7 +68,7 @@ def _is_real_dir(path: Path) -> bool:
     return not is_reparse(path) and path.is_dir()
 
 
-def units(root: Path) -> list[Path]:
+def units(root: Path, registered: set[Path] | frozenset[Path] = frozenset()) -> list[Path]:
     result: list[Path] = []
     for entry in _children_or_empty(root):
         name = entry.name
@@ -78,6 +78,9 @@ def units(root: Path) -> list[Path]:
             result.append(entry)
             continue
         if not _is_real_dir(entry):
+            continue
+        if _is_registered(entry, registered) or any(c.name == '.git' for c in _children_or_empty(entry)):
+            result.append(entry)  # контейнер сам є worktree: не розбирати на частини
             continue
         for child in _children_or_empty(entry):
             if name == 'pt' and child.name.startswith('pytest-of-') and _is_real_dir(child):
@@ -132,13 +135,13 @@ class Plan:
 
 def _is_registered(unit: Path, registered: set[Path]) -> bool:
     u = unit.resolve()
-    return any(r == u or u in r.parents for r in registered)
+    return any(r == u or u in r.parents or r in u.parents for r in registered)
 
 
 def plan_sweep(root: Path, *, now: float, days: int, registered: set[Path]) -> Plan:
     plan = Plan(blockers=bench_blockers(root))
     limit = days * 86400
-    for unit in units(root):
+    for unit in units(root, registered):
         try:
             if has_git(unit) or _is_registered(unit, registered):
                 plan.skipped.append((unit, 'worktree'))
@@ -176,6 +179,13 @@ def _retry_writable(op, p: Path) -> None:
 def delete_unit(path: Path, root: Path) -> list[str]:
     """Видаляє одиницю; повертає помилки (порожній список = успіх)."""
     errors: list[str] = []
+    try:
+        base = root.resolve()
+        real = Path(path).parent.resolve() / Path(path).name
+        if real == base or (real.parent == base and real.name in CONTAINERS + (SERVICE,)):
+            return [f'{path}: корінь, контейнер чи службова тека не видаляються']
+    except OSError as exc:
+        return [f'{path}: {exc}']
 
     def remove(p: Path) -> None:
         if not _under(p, root):
@@ -296,6 +306,18 @@ def run(root: Path, *, apply: bool, days: int, now: float, registered: set[Path]
         return 2
     failed = False
     for unit in plan.delete:
+        if apply:
+            try:
+                if has_git(unit) or _is_registered(unit, registered):
+                    log.write('skip-worktree', unit, '-', '-', 'ok')
+                    continue
+                if now - newest_mtime(unit) <= days * 86400:
+                    log.write('skip-fresh', unit, '-', '-', 'ok')
+                    continue
+            except OSError as exc:
+                failed = True
+                log.write('report', unit, '-', '-', f'error: {exc}')
+                continue
         age, size = _age_days(unit, now), tree_size(unit)
         if not apply:
             log.write('would-delete', unit, age, size, 'ok')
@@ -335,6 +357,7 @@ def main(argv: list[str] | None = None) -> int:
             stream.reconfigure(encoding='utf-8', errors='replace')
     if args.install_task:
         print(install_task_command())
+        print('Команда для cmd.exe (не для PowerShell); реєстрацію виконує власник.')
         return 0
     try:
         root = check_root(args.root)
