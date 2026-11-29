@@ -23,13 +23,26 @@ APP = Path(__file__).resolve().parent
 # Джерело стенда, лише читання. Раунди 1–3 читали бекап C:\backup\tmp-2026-11-29\continuity-bench; власник
 # переніс його назад у C:\tmp\continuity-bench, звідки читав контроль.
 BACKUP = Path(r'C:\tmp\continuity-bench')
-for _need in ('built', 'texts', 'cache'):
-    if not (BACKUP / _need).is_dir():  # без цього fetch стенда піде в мережу й писатиме в джерело
+for _need in ('built', 'cache'):
+    if not (BACKUP / _need).is_dir():
         raise SystemExit(f'у джерелі стенда {BACKUP} немає {_need}/')
+for _book in ('anne1', 'anne2'):
+    if not (BACKUP / 'texts' / f'{_book}.txt').is_file():
+        raise SystemExit(f'у джерелі стенда {BACKUP} немає texts/{_book}.txt')
+for _build in ('anne-K2-7919b7c1a6f0e371', 'anne-K2-89027e0d2c0b9fff'):
+    if not (BACKUP / 'built' / f'{_build}.pkl').is_file():
+        raise SystemExit(f'у джерелі стенда {BACKUP} немає built/{_build}.pkl')
 
 import continuity_bench.corpus as corpus_mod  # noqa: E402
 
 corpus_mod.ROOT = BACKUP
+
+
+def _no_download(url, sha256=None):
+    raise SystemExit(f'завантаження {url} заборонене: проба читає джерело стенда лише офлайн')
+
+
+corpus_mod.download = _no_download  # fetch стенда ніколи не піде в мережу й не писатиме в джерело
 from continuity_bench import inputs, mirror, run, transport as transport_mod  # noqa: E402
 from continuity_bench.ledger import Ledger  # noqa: E402
 from continuity_bench.patches import normalize  # noqa: E402
@@ -381,18 +394,19 @@ def cmd_paid(work: Path, scope: str, variants: list[str], round_no: int, paid: b
         for line in RESULTS.read_text(encoding='utf-8').splitlines():
             if line.strip():
                 r = json.loads(line)
-                done.add((r['round'], r['scope'], r['variant_id'], r['scene'], r['rep']))
+                done.add((r['scope'], r['variant_id'], r['scene'], r['rep']))
     with RESULTS.open('a', encoding='utf-8') as out:
         for scene_id, variant, request, system, estimate in plan:
             rec = recs[scene_id]
             for rep in range(REPEATS):
-                if (round_no, scope, variant_id(variant), scene_id, rep) in done:
-                    continue  # уже записано: продовження перерваного раунду
+                if (scope, variant_id(variant), scene_id, rep) in done:
+                    continue  # уже виміряно (цей чи попередній раунд): той самий текст варіанта не міряється вдруге
                 spent = ledger.spent() - start
                 if spent + estimate > LIMIT:
                     raise SystemExit(f'BUDGET STOP: витрачено {spent}, оцінка виклику {estimate}, межа {LIMIT}')
                 row = {'round': round_no, 'scope': scope, 'variant': variant, 'variant_id': variant_id(variant),
                        'scene': scene_id, 'rep': rep}
+                real.last = None  # інакше відмова до виклику успадкує ціну й токени попереднього
                 try:
                     reply = real.call('memory', system, request.user, None, f'probe-facts:{variant}:{scene_id}',
                                       fragments=request.fragments, salt=f'probe:{variant}:rep{rep}', settings=role)
@@ -426,9 +440,9 @@ def cmd_report(round_no: int | None) -> None:
         rows = [r for r in rows if r['round'] == round_no or (r['variant'] == 'V0' and r['scope'] == 'patches')]
     groups: dict[tuple, list] = {}
     for r in rows:
-        groups.setdefault((r['scope'], r['variant'], r['variant_id']), []).append(r)
+        groups.setdefault((r['scope'], r['round'], r['variant'], r['variant_id']), []).append(r)
     summary = []
-    for (scope, variant, vid), items in sorted(groups.items()):
+    for (scope, round_no_, variant, vid), items in sorted(groups.items()):
         hits: dict[str, list[bool]] = {}
         quote: dict[str, int] = {}
         known: dict[str, bool] = {}
@@ -437,7 +451,7 @@ def cmd_report(round_no: int | None) -> None:
                 hits.setdefault(key, []).append(s['hit'])
                 quote[key] = quote.get(key, 0) + int(s['quote_only'])
                 known[key] = known.get(key, False) or s['known']
-        entry = {'scope': scope, 'variant': variant, 'variant_id': vid, 'calls': len(items),
+        entry = {'scope': scope, 'round': round_no_, 'variant': variant, 'variant_id': vid, 'calls': len(items),
                  'errors': sum(1 for r in items if 'error' in r),
                  'hits': {k: f'{sum(v)}/{len(v)}' for k, v in sorted(hits.items())},
                  'quote_only': {k: v for k, v in sorted(quote.items()) if v},
