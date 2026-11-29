@@ -79,12 +79,25 @@ def units(root: Path, registered: set[Path] | frozenset[Path] = frozenset()) -> 
             continue
         if not _is_real_dir(entry):
             continue
-        if _is_registered(entry, registered) or any(c.name == '.git' for c in _children_or_empty(entry)):
+        try:
+            children = _children(entry)
+        except OSError:
+            result.append(entry)  # нечитабельний контейнер: пропуск з error, а не мовчазне зникнення
+            continue
+        if _is_registered(entry, registered) or any(c.name == '.git' for c in children):
             result.append(entry)  # контейнер сам є worktree: не розбирати на частини
             continue
-        for child in _children_or_empty(entry):
+        for child in children:
             if name == 'pt' and child.name.startswith('pytest-of-') and _is_real_dir(child):
-                result.extend(_children_or_empty(child))
+                try:
+                    grand = _children(child)
+                except OSError:
+                    result.append(child)
+                    continue
+                if _is_registered(child, registered) or any(g.name == '.git' for g in grand):
+                    result.append(child)  # pytest-of-* сам є worktree: ціла одиниця
+                else:
+                    result.extend(grand)
             else:
                 result.append(child)
     return result
@@ -207,8 +220,8 @@ def delete_unit(path: Path, root: Path) -> list[str]:
     return errors
 
 
-def registered_worktrees(repo: Path, report: list[str] | None = None) -> set[Path]:
-    """Шляхи worktree, зареєстровані в git; помилка git → порожня множина і рядок звіту."""
+def registered_worktrees(repo: Path, report: list[str] | None = None) -> set[Path] | None:
+    """Шляхи worktree, зареєстровані в git; помилка git → None і рядок звіту."""
     try:
         proc = subprocess.run(['git', '-C', str(repo), 'worktree', 'list', '--porcelain'],
                               capture_output=True, text=True, encoding='utf-8')
@@ -217,7 +230,7 @@ def registered_worktrees(repo: Path, report: list[str] | None = None) -> set[Pat
     except (OSError, RuntimeError) as exc:
         if report is not None:
             report.append(f'git worktree list не вдався: {exc}')
-        return set()
+        return None
     found: set[Path] = set()
     for line in proc.stdout.splitlines():
         if line.startswith('worktree '):
@@ -225,8 +238,10 @@ def registered_worktrees(repo: Path, report: list[str] | None = None) -> set[Pat
     return found
 
 
-def worktree_report(repo: Path, registered: set[Path]) -> list[str]:
+def worktree_report(repo: Path, registered: set[Path] | None) -> list[str]:
     """Теки worktree без реєстрації в git і зареєстровані шляхи, яких немає на диску."""
+    if registered is None:
+        return ['перевірку orphan-тек пропущено: git worktree list не вдався']
     base = repo / '.claude' / 'worktrees'
     known = {r.resolve() for r in registered}
     rows: list[tuple[str, str]] = []
@@ -285,13 +300,15 @@ class _Log:
             print('  '.join([action, str(subject), age, str(size), result]))
 
 
-def run(root: Path, *, apply: bool, days: int, now: float, registered: set[Path],
+def run(root: Path, *, apply: bool, days: int, now: float, registered: set[Path] | None,
         log_dir: Path, report: list[str], echo: bool = False) -> int:
     try:
         log = _Log(log_dir, 'apply' if apply else 'dry-run', now, echo)
     except OSError as exc:
         print(f'Журнал недоступний, нічого не зроблено: {exc}', file=sys.stderr)
         return 1
+    discovery_failed = registered is None
+    registered = set() if registered is None else registered
     plan = plan_sweep(root, now=now, days=days, registered=registered)
     for line in report:
         log.write('report', line, '-', '-', 'ok')
@@ -302,6 +319,9 @@ def run(root: Path, *, apply: bool, days: int, now: float, registered: set[Path]
             log.write('skip-worktree', unit, _age_days(unit, now), tree_size(unit), 'ok')
         elif reason.startswith('error'):
             log.write('report', unit, '-', '-', reason)
+    if discovery_failed:
+        log.write('blocked', 'git worktree list не вдався: зареєстровані worktree невідомі', '-', '-', 'ok')
+        return 2
     if plan.blockers and apply:
         return 2
     failed = False
@@ -368,7 +388,7 @@ def main(argv: list[str] | None = None) -> int:
         print(f'Відмова: --apply лише для {ROOT}, не для {root}', file=sys.stderr)
         return 3
     report: list[str] = []
-    registered: set[Path] = set()
+    registered: set[Path] | None = set()
     if REPO.exists():
         registered = registered_worktrees(REPO, report)
         report += worktree_report(REPO, registered)

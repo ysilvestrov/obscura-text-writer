@@ -449,12 +449,14 @@ def main(argv=None):
     if args.work_dir:
         work=resolve_work_dir(args.work_dir)
     else:
-        base=Path(r'C:\tmp\shots')
-        try:
-            base.mkdir(parents=True,exist_ok=True)
-            container=str(base)
-        except OSError:
-            container=None
+        container=None
+        if sys.platform=='win32':
+            base=Path(r'C:\tmp\shots')
+            try:
+                base.mkdir(parents=True,exist_ok=True)
+                container=str(base)
+            except OSError:
+                container=None
         work=Path(tempfile.mkdtemp(prefix='obscura-shots-',dir=container))
     shots=[]
     for lang in STORIES:  # one data folder and server per language: each library shows only its own story

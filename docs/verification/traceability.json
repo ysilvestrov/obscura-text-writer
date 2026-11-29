@@ -2745,7 +2745,10 @@
         "tests/test_sweep_tmp.py::test_fresh_junction_target_does_not_keep_old_unit",
         "tests/test_sweep_tmp.py::test_junction_to_git_dir_is_not_a_worktree",
         "tests/test_sweep_tmp.py::test_registered_worktree_named_like_container_is_not_split",
-        "tests/test_sweep_tmp.py::test_container_with_git_file_is_not_split"
+        "tests/test_sweep_tmp.py::test_container_with_git_file_is_not_split",
+        "tests/test_sweep_tmp.py::test_pytest_of_dir_with_git_is_one_unit",
+        "tests/test_sweep_tmp.py::test_unreadable_container_is_skipped_with_error",
+        "tests/test_sweep_tmp.py::test_failed_git_discovery_blocks_apply"
       ]
     },
     {
@@ -2770,7 +2773,9 @@
         "tests/test_sweep_tmp.py::test_unwritable_log_deletes_nothing",
         "tests/test_sweep_tmp.py::test_log_write_failure_after_init_does_not_crash",
         "tests/test_sweep_tmp.py::test_install_task_prints_command_only",
-        "tests/test_sweep_tmp.py::test_worktree_report_lists_orphans_and_missing"
+        "tests/test_sweep_tmp.py::test_worktree_report_lists_orphans_and_missing",
+        "tests/test_sweep_tmp.py::test_failed_git_discovery_gives_no_orphan_rows",
+        "tests/test_sweep_tmp.py::test_registered_worktrees_returns_none_on_git_failure"
       ]
     },
     {

@@ -191,6 +191,7 @@ def test_path_outside_root_is_refused(root, tmp_path):
 
 
 @pytest.mark.req('DEV-TMP')
+@windows_only
 def test_readonly_directory_is_removed(root):
     make(root / 'rod' / 'sub' / 'f.txt')
     subprocess.run(['attrib', '+r', str(root / 'rod' / 'sub')], check=True)
@@ -503,3 +504,61 @@ def test_unit_that_became_fresh_is_not_deleted(root, tmp_path, monkeypatch):
     assert code == 0
     assert (root / 'old').exists()
     assert any(r[2] == 'skip-fresh' for r in log) and not any(r[2] == 'delete' for r in log)
+
+
+@pytest.mark.req('DEV-TMP')
+def test_pytest_of_dir_with_git_is_one_unit(root):
+    base = root / 'pt' / 'pytest-of-x'
+    make(base / '.git')
+    make(base / 'src' / 'a.py')
+    age(root / 'pt', 10)
+    p = plan(root)
+    assert p.delete == []
+    assert p.skipped == [(base, 'worktree')]
+
+
+@pytest.mark.req('DEV-TMP')
+def test_failed_git_discovery_gives_no_orphan_rows(tmp_path):
+    repo = tmp_path / 'repo'
+    (repo / '.claude' / 'worktrees' / 'a').mkdir(parents=True)
+    out = sweep.worktree_report(repo, None)
+    assert len(out) == 1 and 'orphan dir' not in out[0]
+    assert 'git' in out[0]
+
+
+@pytest.mark.req('DEV-TMP')
+def test_registered_worktrees_returns_none_on_git_failure(tmp_path, monkeypatch):
+    def boom(*a, **k):
+        raise OSError('no git')
+    monkeypatch.setattr(sweep.subprocess, 'run', boom)
+    report = []
+    assert sweep.registered_worktrees(tmp_path, report) is None
+    assert report and 'git worktree list' in report[0]
+
+
+@pytest.mark.req('DEV-TMP')
+def test_failed_git_discovery_blocks_apply(root, tmp_path):
+    make(root / 'old' / 'f.txt')
+    age(root / 'old', 10)
+    log_dir = tmp_path / 'log'
+    code = sweep.run(root, apply=True, days=7, now=NOW, registered=None, log_dir=log_dir, report=[])
+    assert code == 2
+    assert (root / 'old').exists()
+    assert any(r[2] == 'blocked' for r in read_log(log_dir))
+
+
+@pytest.mark.req('DEV-TMP')
+def test_unreadable_container_is_skipped_with_error(root, monkeypatch):
+    make(root / 'scratch' / 'f.txt')
+    age(root / 'scratch', 10)
+    real = sweep._children
+
+    def picky(path):
+        if Path(path).name == 'scratch':
+            raise PermissionError('denied')
+        return real(path)
+    monkeypatch.setattr(sweep, '_children', picky)
+    p = plan(root)
+    assert p.delete == []
+    assert len(p.skipped) == 1 and p.skipped[0][0] == root / 'scratch'
+    assert p.skipped[0][1].startswith('error')
