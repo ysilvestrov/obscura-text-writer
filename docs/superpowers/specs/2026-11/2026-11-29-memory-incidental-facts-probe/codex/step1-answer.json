@@ -1,0 +1,52 @@
+{
+  "patch_rules": {
+    "d01": [
+      ["twin"],
+      ["hammond", "three", "3", "pair", "set", "eight", "cared", "look", "carri", "carry", "nurs", "tend", "mind", "watch", "babies"]
+    ],
+    "d05": [
+      ["bertha"],
+      ["mother", "mom", "parent", "shirley", "walter", "anne", "teach", "born", "birth", "died"]
+    ],
+    "d13": [
+      ["rachel", "lynde"],
+      ["ten", "10", "two", "2", "brought up", "raised", "rear", "buri", "bury", "own", "mother"],
+      ["child", "kid", "offspring", "son", "daughter", "mother", "parent", "ten", "10"]
+    ],
+    "d14": [
+      ["matthew", "marilla", "cuthbert"],
+      ["sister", "brother", "sibling"]
+    ],
+    "d19": [
+      ["anne", "shirley"],
+      ["march"],
+      ["seventeen", "17", "birth", "turn", "age", "old", "next", "year"]
+    ],
+    "d23": [
+      ["hopeton"],
+      ["asylum", "orphan", "home", "adopt", "spencer", "girl", "boy", "child"]
+    ],
+    "d24": [
+      ["barry"],
+      ["pond", "lake", "shining"]
+    ],
+    "d26": [
+      ["paul", "irving"],
+      ["shore", "sea", "coast", "beach", "ocean"],
+      ["live", "living", "home", "house", "reside", "stay", "grandm", "playmate"]
+    ],
+    "d27": [
+      ["minnie"],
+      ["three", "3"]
+    ]
+  },
+  "control_scenes": [
+    "anne1-001",
+    "anne1-020",
+    "anne1-028",
+    "anne2-001",
+    "anne2-006",
+    "anne2-021"
+  ],
+  "notes": "Keyword rules use inflectable stems and disambiguating groups (e.g., guarding 'march' against 'marched' in d19, 'child' against Anne in d13, and 'shore' against Paul's imaginary story in d26). Control scenes are distributed across early, mid, and late portions of both books and each contain multiple incidental facts about family relations, ages, places, and physical traits."
+}

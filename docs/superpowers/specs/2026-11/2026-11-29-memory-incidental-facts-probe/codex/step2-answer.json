@@ -1,0 +1,219 @@
+{
+  "facts": [
+    {
+      "scene": "anne1-001",
+      "fact": "Thomas Lynde is Rachel Lynde's meek husband.",
+      "quote": "Thomas Lynde--a meek little man whom Avonlea people called “Rachel Lynde’s husband”--was sowing his late turnip seed on the hill field beyond the barn",
+      "rule": [
+        ["thomas"],
+        ["lynde"],
+        ["husband", "married", "wife", "rachel"]
+      ]
+    },
+    {
+      "scene": "anne1-001",
+      "fact": "Avonlea occupies a small triangular peninsula jutting out into the Gulf of St. Lawrence.",
+      "quote": "Since Avonlea occupied a little triangular peninsula jutting out into the Gulf of St. Lawrence, with water on two sides of it, anybody who went out of it or into it had to pass over that hill road and so run the unseen gauntlet of Mrs. Rachel’s all-seeing eye.",
+      "rule": [
+        ["avonlea"],
+        ["peninsula", "gulf", "st. lawrence", "saint lawrence"]
+      ]
+    },
+    {
+      "scene": "anne1-001",
+      "fact": "William J. Blair owns a store in Carmody.",
+      "quote": "Mrs. Rachel knew that he ought because she had heard him tell Peter Morrison the evening before in William J. Blair’s store over at Carmody that he meant to sow his turnip seed the next afternoon.",
+      "rule": [
+        ["blair"],
+        ["store", "shop"],
+        ["carmody"]
+      ]
+    },
+    {
+      "scene": "anne1-001",
+      "fact": "Rachel Lynde has knitted sixteen cotton warp quilts and runs the Sewing Circle, helps with Sunday-school, and supports the Church Aid Society and Foreign Missions Auxiliary.",
+      "quote": "she “ran” the Sewing Circle, helped run the Sunday-school, and was the strongest prop of the Church Aid Society and Foreign Missions Auxiliary. Yet with all this Mrs. Rachel found abundant time to sit for hours at her kitchen window, knitting “cotton warp” quilts--she had knitted sixteen of them",
+      "rule": [
+        ["rachel", "lynde"],
+        ["sewing circle", "foreign mission", "sixteen", "16", "cotton warp", "quilt"]
+      ]
+    },
+    {
+      "scene": "anne1-020",
+      "fact": "Gilbert Blythe went to Alberta for three years with his sick father and is now nearly fourteen and in the fourth book.",
+      "quote": "He’s only in the fourth book although he’s nearly fourteen. Four years ago his father was sick and had to go out to Alberta for his health and Gilbert went with him. They were there three years and Gil didn’t go to school hardly any until they came back.",
+      "rule": [
+        ["gilbert", "blythe"],
+        ["alberta", "fourteen", "14", "fourth book"]
+      ]
+    },
+    {
+      "scene": "anne1-020",
+      "fact": "Mr. Phillips boards at Eben Wright's house.",
+      "quote": "From there they could keep an eye on Eben Wright’s house, where the master boarded.",
+      "rule": [
+        ["phillips", "master", "teacher"],
+        ["board", "live", "lodg", "stay"],
+        ["wright"]
+      ]
+    },
+    {
+      "scene": "anne1-020",
+      "fact": "Ruby Gillis has a long yellow braid and is inclined to be hysterical.",
+      "quote": "for the said Gilbert Blythe was absorbed in stealthily pinning the long yellow braid of Ruby Gillis, who sat in front of him, to the back of her seat.",
+      "rule": [
+        ["ruby", "gillis"],
+        ["yellow", "blond", "fair", "braid", "hair", "hysteric"]
+      ]
+    },
+    {
+      "scene": "anne1-020",
+      "fact": "Charlie Sloane has goggle eyes.",
+      "quote": "And I hate Charlie Sloane, I can’t bear a boy with goggle eyes.",
+      "rule": [
+        ["charlie", "sloane"],
+        ["goggle", "eye"]
+      ]
+    },
+    {
+      "scene": "anne1-028",
+      "fact": "Miss Josephine Barry is Diana's father's rich aunt from Charlottetown who is about seventy years old.",
+      "quote": "She’s father’s aunt and she lives in Charlottetown. She’s awfully old--seventy anyhow--and I don’t believe she was _ever_ a little girl.",
+      "rule": [
+        ["josephine", "miss barry", "aunt"],
+        ["charlottetown", "seventy", "70", "father's aunt", "great-aunt", "rich"]
+      ]
+    },
+    {
+      "scene": "anne1-028",
+      "fact": "Miss Josephine Barry is thin, prim, and wears gold-rimmed glasses.",
+      "quote": "Miss Josephine Barry, thin, prim, and rigid, was knitting fiercely by the fire, her wrath quite unappeased and her eyes snapping through her gold-rimmed glasses.",
+      "rule": [
+        ["josephine", "miss barry"],
+        ["gold-rimmed", "glasses", "spectacles", "thin", "prim"]
+      ]
+    },
+    {
+      "scene": "anne1-028",
+      "fact": "Miss Josephine Barry had promised to pay for a quarter's music lessons for Diana.",
+      "quote": "She had promised to pay for a quarter’s music lessons for Diana, but now she is determined to do nothing at all for such a tomboy.",
+      "rule": [
+        ["josephine", "miss barry", "aunt"],
+        ["music lesson"],
+        ["diana"]
+      ]
+    },
+    {
+      "scene": "anne2-001",
+      "fact": "Mr. J. A. Harrison is a short, fat, bald man from New Brunswick who bought Robert Bell's farm when Bell moved to Charlottetown.",
+      "quote": "In early April, before Anne had come home from Queen’s, Mr. Robert Bell, whose farm adjoined the Cuthbert place on the west, had sold out and moved to Charlottetown. His farm had been bought by a certain Mr. J. A. Harrison, whose name, and the fact that he was a New Brunswick man, were all that was known about him.",
+      "rule": [
+        ["harrison"],
+        ["bell", "new brunswick", "bald", "short", "fat"]
+      ]
+    },
+    {
+      "scene": "anne2-001",
+      "fact": "Mr. Harrison employs little John Henry Carter of White Sands and keeps a swearing parrot named Ginger.",
+      "quote": "He had hired little John Henry Carter of White Sands and John Henry started the stories.",
+      "rule": [
+        ["harrison"],
+        ["john henry", "carter", "ginger", "parrot"]
+      ]
+    },
+    {
+      "scene": "anne2-001",
+      "fact": "Anne's Jersey cow Dolly was bought from Mr. Bell and given to her as a calf by Matthew three years earlier.",
+      "quote": "she is my cow and not Miss Cuthbert’s . . . Matthew gave her to me three years ago when she was a little calf and he bought her from Mr. Bell.",
+      "rule": [
+        ["dolly", "jersey", "cow", "calf"],
+        ["matthew"],
+        ["anne", "bell", "three years"]
+      ]
+    },
+    {
+      "scene": "anne2-001",
+      "fact": "Anne is now sixteen and a half years old, tall and slim, with gray eyes and auburn hair.",
+      "quote": "A tall, slim girl, “half-past sixteen,” with serious gray eyes and hair which her friends called auburn, had sat down on the broad red sandstone doorstep of a Prince Edward Island farmhouse one ripe afternoon in August, firmly resolved to construe so many lines of Virgil.",
+      "rule": [
+        ["anne"],
+        ["sixteen", "16", "gray eye", "grey eye", "auburn"]
+      ]
+    },
+    {
+      "scene": "anne2-006",
+      "fact": "Annetta Bell's parents moved from the Newbridge school district into Avonlea by hauling their house fifty yards north.",
+      "quote": "A pale little thing, with smooth ripples of fine, silky, fawn-colored hair flowing over her shoulders, must, Anne thought, be Annetta Bell, whose parents had formerly lived in the Newbridge school district, but, by reason of hauling their house fifty yards north of its old site were now in Avonlea.",
+      "rule": [
+        ["annetta", "bell"],
+        ["newbridge", "haul", "moved", "fifty yards", "50 yards", "fawn"]
+      ]
+    },
+    {
+      "scene": "anne2-006",
+      "fact": "Prillie Rogerson is a girl with long brown curls and hazel eyes whose father recently married a second wife and brought her home from her grandmother's in Grafton.",
+      "quote": "there was no doubt that the small beauty with the long brown curls and hazel eyes, who was casting coquettish looks at Jack Gills over the edge of her Testament, was Prillie Rogerson, whose father had recently married a second wife and brought Prillie home from her grandmother’s in Grafton.",
+      "rule": [
+        ["prillie", "rogerson"],
+        ["second wife", "remarried", "grandmother", "grafton", "brown curl", "hazel"]
+      ]
+    },
+    {
+      "scene": "anne2-006",
+      "fact": "Barbara Shaw is a tall, extraordinarily awkward girl who has come to live with an Avonlea aunt.",
+      "quote": "A tall, awkward girl in a back seat, who seemed to have too many feet and hands, Anne could not place at all, but later on discovered that her name was Barbara Shaw and that she had come to live with an Avonlea aunt.",
+      "rule": [
+        ["barbara", "shaw"],
+        ["awkward", "clumsy", "fall", "aunt", "tall"]
+      ]
+    },
+    {
+      "scene": "anne2-006",
+      "fact": "Mrs. H. B. Donnell has a daughter named Clarice Almira, a pug dog named Queenie that eats at the family table, and a son named Jacob after his bachelor uncle whom she insists on calling St. Clair.",
+      "quote": "She has a pug dog she calls Queenie and it has its meals at the table along with the family, eating off a china plate.",
+      "rule": [
+        ["donnell"],
+        ["clarice", "almira", "queenie", "pug", "uncle jacob", "st. clair"]
+      ]
+    },
+    {
+      "scene": "anne2-021",
+      "fact": "Judson Parker and his older sister Martha Parker are the only Parkers in Avonlea.",
+      "quote": "Judson Parker and his sister were the only Parkers in Avonlea, so that no leverage could be exerted by family connections. Martha Parker was a lady of all too certain age who disapproved of young people in general and the Improvers in particular.",
+      "rule": [
+        ["martha"],
+        ["parker"],
+        ["sister", "judson"]
+      ]
+    },
+    {
+      "scene": "anne2-021",
+      "fact": "Judson Parker courts Louisa Jane Spencer of White Sands, who is the heiress of a well-to-do farmer and church elder named Isaac Spencer.",
+      "quote": "and if it ever reached Isaac Spencer’s ears farewell forever to all hope of winning Louisa Jane with her comfortable prospects as the heiress of a well-to-do farmer.",
+      "rule": [
+        ["louisa", "isaac"],
+        ["spencer"],
+        ["judson", "parker", "white sands", "elder", "father", "heiress"]
+      ]
+    },
+    {
+      "scene": "anne2-021",
+      "fact": "Jerry Corcoran is a Newbridge agricultural implements agent and political canvasser for the candidate Amesbury.",
+      "quote": "One was Judson Parker; the other was Jerry Corcoran, a Newbridge man against whom, as Mrs. Lynde would have told you in eloquent italics, nothing shady had ever been _proved_. He was an agent for agricultural implements and a prominent personage in matters political.",
+      "rule": [
+        ["corcoran"],
+        ["newbridge", "implement", "harrow", "agent", "politic", "election", "amesbury"]
+      ]
+    },
+    {
+      "scene": "anne2-021",
+      "fact": "The Lake of Shining Waters is commonly known as Barry's pond.",
+      "quote": "by a little footpath that ran out to the main road just above the Lake of Shining Waters . . . known to unimaginative people as Barry’s pond.",
+      "rule": [
+        ["lake of shining waters", "shining waters"],
+        ["barry's pond", "barrys pond", "barry pond"]
+      ]
+    }
+  ],
+  "notes": "Each scene has 3 to 4 stable world-building facts that are not yet present in the corresponding memory file before that scene."
+}
