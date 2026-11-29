@@ -28,24 +28,30 @@ class SceneText:
 
 
 def _escapes(chars):
-    """Per visible character: the text that stands for it in Markdown."""
-    result = []
-    for index, char in enumerate(chars):
-        result.append('\\' + char if char in _SPECIAL else char)
+    """Per visible character: the text that stands for it in Markdown. Every line of a paragraph (a line break inside
+    it is a Markdown soft break) gets its own edge-whitespace and block-marker escapes."""
+    result = ['\\' + char if char in _SPECIAL else char for char in chars]
     text = ''.join(chars)
     for match in _ENTITY.finditer(text):
         result[match.start()] = '\\&'
-    lead = len(text) - len(text.lstrip(' \t'))
-    trail = len(text) - len(text.rstrip(' 	'))
-    for index in [*range(lead), *range(len(text) - trail, len(text))]:
-        result[index] = '&#x20;' if chars[index] == ' ' else '&#x9;'
-    if lead < len(text) and text[lead] in '#+-=':
-        result[lead] = '\\' + text[lead]
-    number = re.match(r'(\d{1,9})([.)])(?=\s)', text[lead:]) if lead == 0 else None
+    start = 0
+    for line in text.split('\n'):
+        _escape_line_edges(result, line, start)
+        start += len(line) + 1
+    return result
+
+
+def _escape_line_edges(result, line, start):
+    lead = len(line) - len(line.lstrip(' \t'))
+    trail = len(line) - len(line.rstrip(' \t'))
+    for index in [*range(lead), *range(len(line) - trail, len(line))]:
+        result[start + index] = '&#x20;' if line[index] == ' ' else '&#x9;'
+    if lead < len(line) and line[lead] in '#+-=':
+        result[start + lead] = '\\' + line[lead]
+    number = re.match(r'(\d{1,9})([.)])(?=\s|$)', line) if lead == 0 else None
     if number:
         position = len(number[1])
-        result[position] = '\\' + text[position]
-    return result
+        result[start + position] = '\\' + line[position]
 
 
 def _flags(runs):
@@ -119,17 +125,24 @@ def _marked(segments, pieces, base):
     return line, row
 
 
+def _raw_block(runs, chars):
+    """An opaque block (list, quote) from the export: unformatted text with a line break, its raw Markdown source.
+    A paragraph with a line break and bold or italic is an ordinary paragraph with a soft break; it gets marks."""
+    return '\n' in chars and not any(run.bold or run.italic for run in runs)
+
+
 def serialize(paragraphs: Sequence[Sequence], content_format: Literal['plain', 'markdown']) -> SceneText:
-    lines, offsets, base, prior = [], [], 0, ''
+    lines, offsets, base, prior, prior_raw = [], [], 0, '', False
     for runs in paragraphs:
         chars = ''.join(run.text for run in runs)
+        raw = _raw_block(runs, chars)
         row, line = [], ''
-        if content_format == 'markdown' and prior and chars and chr(10) not in prior + chars:
-            # Two single-line Word paragraphs in a row: a blank line keeps them two Markdown paragraphs; a single line
-            # break would join them into one. A raw block (with a line break) keeps its own line endings as is.
+        if content_format == 'markdown' and prior and chars and not prior_raw and not raw:
+            # Two Word paragraphs in a row: a blank line keeps them two Markdown paragraphs; a single line break would
+            # join them into one. A raw block keeps its own line endings as is, with no blank line added next to it.
             lines.append('')
             base += 1
-        if content_format == 'markdown' and (chr(10) in chars or _scene_break(runs, chars)):
+        if content_format == 'markdown' and (raw or _scene_break(runs, chars)):
             # An opaque block (list, quote) from the export: its single run is raw source, so it is emitted verbatim.
             # So is a scene-break line (`***`, `---`): the export writes it as literal text, it comes back as a break.
             for char in chars:
@@ -145,7 +158,7 @@ def serialize(paragraphs: Sequence[Sequence], content_format: Literal['plain', '
         lines.append(line)
         offsets.append(tuple(row))
         base += len(line) + 1
-        prior = chars
+        prior, prior_raw = chars, raw
     return SceneText('\n'.join(lines), tuple(offsets))
 
 
