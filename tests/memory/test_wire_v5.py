@@ -214,7 +214,12 @@ def test_v5_entity_split():
     assert v4['character_states']['add']==[{'text':'С','evidence_ids':['f000004'],'character_ids':['h'],'location_ids':['loc1']}]
     assert v4['facts']['add']==[{'text':'Ф','evidence_ids':['f000005'],'participant_ids':['h'],'location_ids':['loc1']}]
     assert bad5(v5(add=[vadd('facts','Ф',['f000005'],['y'])]),ENTITY_BOUNDS)==[('add[0]','participant_unknown')]
-    assert bad5(v5(add=[vadd('character_states','С',['f000004'],['x'])]),ENTITY_BOUNDS)==[('add[0]','scope_unknown')]
+    # A card outside the scene on a state is dropped silently (the v4 grammar could not express it; the quality run
+    # of 29.11.2026 lost a scene to scope_unknown on it); an ID in no set is still scope_unknown.
+    v4,found,_=wire_v5_to_v4(v5(add=[vadd('character_states','С',['f000004'],['x','h'])]),ENTITY_BOUNDS)
+    assert found==[] and v4['character_states']['add'][0]['character_ids']==['h']
+    assert bad5(v5(add=[vadd('character_states','С',['f000004'],['x'])]),ENTITY_BOUNDS)==[]
+    assert bad5(v5(add=[vadd('character_states','С',['f000004'],['y'])]),ENTITY_BOUNDS)==[('add[0]','scope_unknown')]
 
 
 def test_v5_labels_mapped():
