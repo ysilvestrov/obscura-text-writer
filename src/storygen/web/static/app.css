@@ -236,6 +236,9 @@ pre { white-space: pre-wrap; overflow-wrap: anywhere; font: 14px/1.7 var(--font-
 .copyedit-review summary { cursor: pointer; font-weight: 600; }
 .copyedit-review select { max-width: 100%; }
 .copyedit-review button { white-space: normal; margin-block: 12px; }
+.copyedit-review .copyedit-bulk { display: flex; flex-wrap: wrap; gap: 8px; margin-block: 12px; }
+.copyedit-review .copyedit-bulk button { margin-block: 0; }
+.copyedit-review .copyedit-bulk[hidden] { display: none; }
 .copyedit-item { display: flex; align-items: flex-start; gap: 12px; padding-block: 16px; border-bottom: 1px solid var(--border-color); }
 .copyedit-item input[type="checkbox"] { width: 1rem; height: 1rem; flex: 0 0 1rem; margin: 6px 0 0; padding: 0; }
 .copyedit-item span { min-width: 0; }

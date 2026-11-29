@@ -170,7 +170,12 @@ R-22 прокрутка: Playwright `long draft scrolls internally while formatt
 <a id="r23-select-all"></a>
 ## Пакетний вибір переписування
 
-Запустити `node frontend/node_modules/@playwright/test/cli.js test --config frontend/playwright.config.mjs rewrite-review --reporter=line`. Новий сценарій select all rewrite changes перевіряє desktop/mobile: початково0, click→усі групи без mutations, UA/EN, preview обов’язковий навіть після повернення до all, apply двох змін/очищення notes. Нейтральні screenshots docs/images/rewrite-select-all-desktop.png і mobile.png оглянути на читабельність/overflow. Наявність процедури не означає виконання.
+Запустити `node frontend/node_modules/@playwright/test/cli.js test --config frontend/playwright.config.mjs rewrite-review --reporter=line`. Новий сценарій select all rewrite changes перевіряє desktop/mobile: початково0, click→усі групи без mutations, UA/EN, preview обов’язковий навіть після повернення до all, apply двох змін/очищення notes. Нейтральні screenshots docs/images/rewrite-select-all-desktop.png і mobile.png оглянути на читабельність/overflow. Після REVIEW-BULK-SELECT кнопка, коли все позначено, стає «Clear all changes» / «Зняти всі позначки» й лишається активною. Наявність процедури не означає виконання.
+
+<a id="review-bulk-select-browser"></a>
+## Пакетні позначки в «Правках редактора»
+
+REVIEW-BULK-SELECT-S01/S02. Логіку перевіряє `tests/web/js/review_bulk_select.mjs` (через pytest). Відображення в справжньому браузері — Playwright `tests/web/browser/edit-split.spec.mjs`, case «select all toggles the copyedit boxes locally…» (desktop і mobile), фікстура `/test-edit-split`: обидві кнопки видимі, після розділення й зняття позначок «Обрати правки розділових знаків» вимкнена (обидві частини змінюють літери), «Обрати всі зміни» позначає обидві частини й стає «Зняти всі позначки», друге натискання знімає їх, POST/PUT немає, горизонтального прокручування немає. Наявність процедури не означає виконання.
 
 
 <a id="collapsible-scenes"></a>
