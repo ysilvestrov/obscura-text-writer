@@ -58,7 +58,7 @@ def test_violations_reach_the_chat(tmp_path):
     server = build_server(http)
     task = ok(call(server, 'get_stage_task', {'scene_id': scene.id, 'stage': 'memory'}))
     broken = json.loads(json.dumps(MEMORY))
-    del broken['core']['marta']['body']
+    broken['core'] = [row for row in broken['core'] if row['slot'] != 'body']
     result = call(server, 'save_stage_result', {'scene_id': scene.id, 'stage': 'memory', 'task_fingerprint': task['task_fingerprint'],
                                                 'result': json.dumps(broken, ensure_ascii=False)})
     assert result.is_error and '422' in text(result) and 'core.marta.body' in text(result)

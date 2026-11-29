@@ -39,7 +39,7 @@ The order is required. An error such as "Спершу завершіть поп�
 - Answer as JSON in the version and format the instructions give:
   - fill every core slot;
   - add at most 3 new items per category;
-  - use `update` and `retire` only with a `claim_id` from the material.
+  - to update or retire a state, put it in `change` with `action` (`update` or `retire`), a `claim_id` from the material, a text and evidence; every `add` item carries `category`, `text`, `evidence_ids` and `entity_ids` (the participants and places the task allows).
 - `save_stage_result(scene_id, 'memory', task_fingerprint, result, model=…)`.
 - **If the server asks the author to confirm the previous memory:** stop and ask the author to confirm it in Obscura.
 
@@ -49,7 +49,7 @@ The order is required. An error such as "Спершу завершіть поп�
 - **After three refusals in a row,** stop and show the violations to the author.
 - **409:** the task is stale or needs the author. Take the task again with `get_stage_task`.
 - **Limits:** `max_chars` takes 1000–20000. Larger values give 422.
-- **Memory shape:** every group of the memory answer keeps all its keys, even when they are empty. For example, `character_states` needs `add`, `update` and `retire`, so send `"update": [], "retire": []` when there is nothing to change. A group with only `add` is refused as a schema violation.
+- **Memory shape:** when the instructions ask for `schema_version` 5, the memory answer is `{"schema_version": 5, "core": [...], "threads": [...], "add": [...], "change": [...]}`. All four arrays are always present, even when empty (`"change": []`). Items are closed objects: a key the format does not list (for example `location_ids` or `participant_ids` in an `add` item) is refused as a schema violation; put those IDs in `entity_ids`.
 
 ## Model routing
 

@@ -331,7 +331,7 @@ def execute_stage(
                 json.loads(context.fragments.get('memory_allowed_character_ids','[]')),warnings=memory_warnings,
                 # Attempts captured before wire v3 have no key and keep the v2 parser; v4 checks against captured bounds.
                 wire_version=int(context.fragments.get('memory_wire_version','2')),
-                bounds=json.loads(context.fragments['memory_schema_bounds']) if context.fragments.get('memory_wire_version')=='4' else None,
+                bounds=json.loads(context.fragments['memory_schema_bounds']) if context.fragments.get('memory_wire_version') in ('4','5') else None,
                 scene_id=scene_id)
             validate_memory_journal(snapshot,sources,previous)
             try:

@@ -11,7 +11,7 @@ from storygen.providers.models import ProviderSettings, RoleSettings
 from storygen.providers.streaming import GenerationEvent
 from storygen.storage.repository import Repository
 from tests.generation.test_editor_output import run_output
-from tests.memory.wire_helpers import v4_answer
+from tests.memory.wire_helpers import memory_answer
 from tests.link_helpers import approve_links
 
 R = '�'
@@ -38,7 +38,7 @@ def memory_case(tmp_path, prose):
 
 def run_memory(repo, scene, context, text):
     item = {'text': text, 'evidence_ids': ['f000001'], 'character_ids': ['A']}
-    raw = v4_answer(context, character_states_add=[item])
+    raw = memory_answer(context, character_states_add=[item])
     return execute_stage(repo, scene.id, 'memory', context, Gateway(raw), threading.Event(), lambda _: None)
 
 

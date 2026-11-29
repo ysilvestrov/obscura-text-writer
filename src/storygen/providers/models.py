@@ -125,7 +125,7 @@ class RoleSettings(DomainModel):
     @field_validator('memory_mode',mode='before')
     @classmethod
     def legacy_memory_mode(cls,value):
-        # Snapshot is gone for new calls: a stored role reads as evidence_delta and its next call uses wire v4.
+        # Snapshot is gone for new calls: a stored role reads as evidence_delta and its next call uses the current wire (v5).
         return 'evidence_delta' if value=='snapshot' else value
 
     @model_validator(mode='after')

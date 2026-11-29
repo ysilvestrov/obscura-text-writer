@@ -4,6 +4,9 @@ export function operationLabel(path,t){
   if(raw==='$')return t('memory.violation.path.response');
   let m=/^operations\[(\d+)\]$/.exec(raw);
   if(m)return t('memory.violation.path.operation',{p0:Number(m[1])+1});
+  // Wire v5: an element of the `add`, `change`, `core` or `threads` array of the answer (same labels as the server).
+  m=/^(add|change|core|threads)\[(\d+)\]$/.exec(raw);
+  if(m)return t(`memory.violation.path.${m[1]}`,{p0:Number(m[2])+1});
   m=/^([a-z_]+\.[a-z_]+)\[(\d+)\]$/.exec(raw);
   if(m)return t('memory.violation.path.element',{p0:m[1],p1:Number(m[2])+1});
   return raw;

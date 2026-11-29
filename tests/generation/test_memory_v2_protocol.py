@@ -23,7 +23,7 @@ def test_old_stored_missing_mode_reads_as_evidence_delta(tmp_path):
 
 def test_stage_sends_catalog_and_publishes_history(tmp_path):
     # Custom /2 prompts no longer pass preflight (PROMPT-CONTRACT-S04); the history flow runs on the standard v4 wire.
-    from tests.memory.wire_helpers import v4_answer
+    from tests.memory.wire_helpers import memory_answer
     repo=Repository(tmp_path);story=repo.create_story(StoryCreate(title='Журнал'))
     scenes=[repo.create_scene(story.id,SceneCreate(title=str(i),character_ids=['A'])) for i in range(2)]
     texts=['A сидів у бібліотеки, готуючи знімки.','A вийшов зі бібліотеки, закривши двері.']
@@ -40,7 +40,7 @@ def test_stage_sends_catalog_and_publishes_history(tmp_path):
     def run(index,action,text,claim=None):
         context=build_context(repo,scenes[index].id,'memory',role)
         item={'text':text,'evidence_ids':['f000001'],**({'claim_id':claim} if claim else {'character_ids':['A']})}
-        raw=v4_answer(context,**{f'character_states_{action}':[item]})
+        raw=memory_answer(context,**{f'character_states_{action}':[item]})
         attempt=execute_stage(repo,scenes[index].id,'memory',context,Gateway(raw),threading.Event(),lambda _:None)
         assert attempt.state=='completed',attempt.error
         return context,load_memory(repo.read_text(attempt.result_version_id))
@@ -50,4 +50,4 @@ def test_stage_sends_catalog_and_publishes_history(tmp_path):
     assert first.events[0].claim_id in context.user_text
     assert len(second.events)==2 and list(replay_memory(second).values())[0].text=='A за межами бібліотеки'
     assert context.memory_metrics['catalog_chars']>0
-    assert context.fragments['memory_wire_version']=='4' and context.memory_metrics['projection_version']=='memory-catalog-v4'
+    assert context.fragments['memory_wire_version']=='5' and context.memory_metrics['projection_version']=='memory-catalog-v4'

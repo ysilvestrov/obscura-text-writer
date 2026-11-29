@@ -6,7 +6,7 @@ from storygen.memory.journal import load_memory, replay_memory
 from storygen.memory.projection import READER_UNKNOWN, project_memory
 from storygen.memory.service import save_scene_memory
 from storygen.storage.snapshots import resolve_freshness
-from tests.memory.test_core_review import PROSE1, PROSE2, by_slot, manual_scene, v4_scene
+from tests.memory.test_core_review import PROSE1, PROSE2, by_slot, manual_scene, v4_scene, v5_scene
 
 
 def body(scene, *edits, memory_version_id=None, expected_revision=None):
@@ -61,6 +61,25 @@ def test_keep_unknown_restores_slot(tmp_path):
     own = [e for e in journal.events if e.source_version_id == p2]
     assert not any(e.claim_id == claims['key'].claim_id or e.resolves_claim_id == claims['key'].claim_id for e in own)
     # The rebuilt journal still closes the thread from the model answer, with its resolution fact (I3).
+    assert any(e.category == 'facts' and e.resolves_claim_id == claims['thread'].claim_id for e in own)
+    assert repo.get_version(fresh.heads['memory']).memory_confirmation is not None
+    assert review['confirmation'] is not None and review['revision'] == fresh.revision
+    assert by_slot(review)[('A', 'carried')]['after'] == 'Ключ'
+
+
+@pytest.mark.req('MEMORY-CONFIRM')
+def test_keep_unknown_restores_slot_v5(tmp_path):
+    # The same confirmation over a memory head rebuilt from a wire v5 answer.
+    repo, scene, claims = v5_scene(tmp_path)
+    old_head = scene.heads['memory']
+    review = apply_core_review(repo, scene.id, body(scene, slot_edit('carried', 'keep')))
+    fresh, journal = head_journal(repo, scene.id)
+    assert fresh.heads['memory'] != old_head and review['memory_version_id'] == fresh.heads['memory']
+    slots = slots_of(journal)
+    assert slots[('A', 'carried')].claim_id == claims['key'].claim_id and slots[('A', 'carried')].text == 'Ключ'
+    assert slots[('A', 'clothing')].text == 'Пальто'
+    own = [e for e in journal.events if e.source_version_id == fresh.heads['prose']]
+    assert not any(e.claim_id == claims['key'].claim_id or e.resolves_claim_id == claims['key'].claim_id for e in own)
     assert any(e.category == 'facts' and e.resolves_claim_id == claims['thread'].claim_id for e in own)
     assert repo.get_version(fresh.heads['memory']).memory_confirmation is not None
     assert review['confirmation'] is not None and review['revision'] == fresh.revision

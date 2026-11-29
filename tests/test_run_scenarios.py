@@ -1,4 +1,5 @@
 """Checks of the skills' behaviour scenarios (CLAUDE-SKILLS S04–S09)."""
+import json
 import sys
 from pathlib import Path
 
@@ -396,6 +397,21 @@ def test_revise_fixture_core_follows_the_day_change_rule():
     assert {slot for slot, d in changed['c1'].items() if d['status'] == 'unknown'} == {'clothing', 'carried', 'body'}
     assert all(changed['c1'][slot]['reason'] for slot in ('clothing', 'carried', 'body'))
     assert changed['c1']['location']['status'] == changed['c1']['company']['status'] == 'unchanged'
+
+
+def test_revise_fixture_memory_answer_is_wire_v5():
+    from revise_setup import _memory_result
+    from storygen.memory.core import SLOTS
+    from storygen.memory.journal import MemoryJournal
+    from storygen.memory.wire_v5 import check_v5
+    names = [s.name for s in SLOTS]
+    head = json.dumps({'names': {'c1': 'Анна'}, 'core': {'c1': {n: {} for n in names}}}, ensure_ascii=False)
+    material = ('ЯДРО СТАНУ ВІДСТЕЖУВАНИХ ПЕРСОНАЖІВ — УСІ СЛОТИ ОБОВ’ЯЗКОВІ\n' + head + '\n\n[f000001]Біля Одеси.')
+    result = _memory_result({'material': material})
+    bounds = {'fragment_ids': ['f000001'], 'mutable': {'character_states': []}, 'threads': [], 'character_ids': ['c1'],
+              'tracked': {'c1': names}, 'unestablished': {}, 'day_change': {}}
+    assert result['schema_version'] == 5 and len(result['core']) == len(names)
+    assert check_v5(result, MemoryJournal(), bounds)[0] == []
 
 
 @pytest.mark.req('CLAUDE-SKILLS')

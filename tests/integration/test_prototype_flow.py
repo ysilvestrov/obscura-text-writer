@@ -13,7 +13,7 @@ from storygen.providers.models import ProviderSettings, RoleSettings
 from storygen.providers.streaming import GenerationEvent
 from storygen.memory.journal import load_memory
 from storygen.generation.worker import RunCoordinator, RunRequest
-from tests.memory.wire_helpers import v4_answer
+from tests.memory.wire_helpers import memory_answer
 
 
 class StoryGateway:
@@ -28,7 +28,7 @@ class StoryGateway:
         if context.stage=='brief':text=json.dumps({'objective':scene.title,'beats':[scene.beats]})
         elif context.stage in {'draft','edit'}:text=f'Олена уважно оглянула кімнату. Це сцена номер {scene.position+1}.'
         else:
-            text=v4_answer(context,facts_add=[{'text':f'Подія {scene.position+1}','evidence_ids':['f000001']}])
+            text=memory_answer(context,facts_add=[{'text':f'Подія {scene.position+1}','evidence_ids':['f000001']}])
         yield GenerationEvent(type='delta',text=text)
         yield GenerationEvent(type='terminal',finish_reason='stop')
 

@@ -162,7 +162,8 @@ def test_english_story_uses_the_english_line(tmp_path):
     assert '  · in memory: One monitor' in build_context(repo, second.id, 'brief', role()).user_text
 
 
-RULE_UK = 'записуй станом без персонажів (character_ids []) з location_ids; зміну обстановки — update цього стану, а не новий запис.'
+# The built-in prompt answers in wire v5, so the instruction names entity_ids (cross-review P2: a v4 key in add[i] is refused).
+RULE_UK = 'записуй станом (category character_states), у якого в entity_ids лише ID місць; зміну обстановки — change з action update цього стану, а не новий запис.'
 
 
 def memory_ready(tmp_path, **kwargs):
@@ -184,7 +185,7 @@ def test_memory_stage_of_a_scene_with_places_asks_for_setting_states(tmp_path): 
 @pytest.mark.req('LOCATION-DETAILS')
 def test_flashback_bible_and_placeless_memory_requests_are_unchanged(tmp_path):   # Р4
     from storygen.generation.context_labels import label
-    plain = label('allowed_location_ids', 'uk')
+    plain = label('allowed_location_ids_v5', 'uk')
     repo, story, second = memory_ready(tmp_path)
     repo.update_scene_metadata(second.id, {'flashback': True}, repo.get_scene(second.id).revision)
     approve_links(repo, story.id)
@@ -202,4 +203,4 @@ def test_flashback_bible_and_placeless_memory_requests_are_unchanged(tmp_path): 
 def test_english_memory_stage_gets_the_english_sentence(tmp_path):
     repo, story, second = memory_ready(tmp_path, language='en')
     head = location_head(build_context(repo, second.id, 'memory', role()).user_text, 'ALLOWED LOCATION_IDS')
-    assert head.endswith('a change of the setting is an update of that state, not a new record.')
+    assert head.endswith('a change of the setting is a change with action update of that state, not a new record.')

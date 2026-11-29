@@ -17,7 +17,7 @@ REQUIRED_FILES = [
     ('storygen.web', 'static/app.css'),
     ('storygen.web', 'templates/base.html'),
     ('storygen.storage', 'migrations/001_initial.sql'),
-    ('storygen.generation', 'resources/memory_delta_uk_v4.txt'),
+    ('storygen.generation', 'resources/memory_delta_uk_v5.txt'),
     ('storygen.evaluation', 'resources/evaluator_uk_v1.txt'),
     ('storygen.publication', 'resources/fonts/NotoSerif-Bold.ttf'),
 ]

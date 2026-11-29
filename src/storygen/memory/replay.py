@@ -72,7 +72,7 @@ def replay_response(raw: str, fragments: dict, prose_id: str, prose: str) -> dic
         out['as_is']='json'
         if wire==2:out['as_v3']='json'
         return out
-    bounds=json.loads(fragments['memory_schema_bounds']) if wire==4 and 'memory_schema_bounds' in fragments else None
+    bounds=json.loads(fragments['memory_schema_bounds']) if wire in (4,5) and 'memory_schema_bounds' in fragments else None
     out['as_is'],out['as_is_codes']=_attempt(raw,previous,prose_id,prose,allowed,wire,bounds)
     if wire==2:
         try:translated=json.dumps(v2_as_v3(data,{id:event.category for id,event in replay_memory(previous).items()}))

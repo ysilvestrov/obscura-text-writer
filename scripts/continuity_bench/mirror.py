@@ -69,10 +69,10 @@ def start_version_id(book_key: str) -> str:
     return _hash('series_start', book_key)
 
 
-# The memory role answers in the product mode «JSON за промптом»: Anthropic refuses the strict wire v4 schema
-# ("compiled grammar is too large") from 6 open threads or any tracked character (issue #365). The prompt and the
-# product parser are the same in both modes; only `response_format` is left out of the body.
-MEMORY_RESPONSE_MODE = 'prompt_json'
+# The memory role answers with the strict wire v5 schema, as the product does by default. Wire v4 used keys per thread
+# and character, and Anthropic refused that schema ("compiled grammar is too large", issue #365); the stand then ran
+# the memory role in «JSON за промптом». Wire v5 keeps the schema shape fixed, so the stand is back on `json_schema`.
+MEMORY_RESPONSE_MODE = 'json_schema'
 
 
 def memory_role(provider):
@@ -136,10 +136,11 @@ def memory_request(role, book: BookState, scene: ProductScene, past: MemoryJourn
     location_cards = book.locations
     places = scene_cards(location_cards, scene.location_ids)
     # LOCATION-DETAILS: the setting instruction rides on the header line, not for flashbacks and bible scenes.
-    place_head = label('allowed_location_ids', language) + ('' if flashback else ' ' + label('place_setting_rule', language))
+    v5 = '_v5' if wire == 5 else ''  # as build_context: wire v5 instructions name entity_ids
+    place_head = label('allowed_location_ids' + v5, language) + ('' if flashback else ' ' + label('place_setting_rule' + v5, language))
     place_section = [place_head + '\n' + dump({id: location_cards[id].path for id in places})] if places else []
     participants = {card.id: names.get(card.id, card.name) for card in cards}
-    participant_section = [label('allowed_participant_ids', language) + '\n' + dump(participants)] if participants else []
+    participant_section = [label('allowed_participant_ids' + v5, language) + '\n' + dump(participants)] if participants else []
 
     def catalog_sections(keep=None):
         catalog = memory_catalog_v4(past, tracked, names, all_tracked=everyone, keep=keep)
@@ -202,7 +203,7 @@ def parse_answer(role, request: MemoryRequest, past: MemoryJournal, sources: dic
     journal = parse_memory_result(text, past, prose_id, prose_text, role.memory_mode,
                                   json.loads(fragments.get('memory_allowed_character_ids', '[]')), warnings=[],
                                   wire_version=int(fragments.get('memory_wire_version', '2')),
-                                  bounds=json.loads(fragments['memory_schema_bounds']) if fragments.get('memory_wire_version') == '4' else None,
+                                  bounds=json.loads(fragments['memory_schema_bounds']) if fragments.get('memory_wire_version') in ('4', '5') else None,
                                   scene_id=scene_id)
     validate_memory_journal(journal, {**sources, prose_id: prose_text}, past)
     return journal

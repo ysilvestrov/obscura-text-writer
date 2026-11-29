@@ -46,17 +46,22 @@ def expected_contract(stage, settings) -> PromptContract:
             'audit_brief': 'json', 'audit_prose': 'json', 'audit_memory': 'json'}.get(stage)
     if mode is None:
         raise ValueError('Невідомий етап промпту')
-    return PromptContract(stage=stage, mode=mode, schema_version=4 if mode == 'evidence_delta' else 1)
+    return PromptContract(stage=stage, mode=mode, schema_version=5 if mode == 'evidence_delta' else 1)
+
+
+# A custom memory prompt /4 gives a complete answer in wire v4 and keeps running that wire next to the built-in /5 (#365).
+MEMORY_V4 = PromptContract(stage='memory', mode='evidence_delta', schema_version=4)
+MEMORY_V5 = PromptContract(stage='memory', mode='evidence_delta', schema_version=5)
 
 
 def compatible_contract(expected: PromptContract, actual: PromptContract | None) -> bool:
-    # Memory /2 and /3 prompts cannot fill the mandatory core and thread decisions of wire v4: no older contract is compatible.
-    return actual == expected
+    # Memory /2 and /3 prompts cannot fill the mandatory core and thread decisions: only /4 stays compatible with /5.
+    return actual == expected or (expected == MEMORY_V5 and actual == MEMORY_V4)
 
 
 def memory_wire_version(ref) -> int:
-    """Wire of the memory answer: the built-in prompt is v4, a custom prompt follows its stored (validated) contract."""
-    return 4 if ref is None else ref.prompt_contract.schema_version
+    """Wire of the memory answer: the built-in prompt is v5, a custom prompt follows its stored (validated) contract."""
+    return 5 if ref is None else ref.prompt_contract.schema_version
 
 
 def validate_role_prompt(repo, story_id, stage, settings):

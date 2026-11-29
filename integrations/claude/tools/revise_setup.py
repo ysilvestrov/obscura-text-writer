@@ -64,11 +64,13 @@ def _memory_result(task):
     evidence = next((fid for fid, text in fragments if OLD_STEM in text), None)
     if evidence is None:
         raise SystemExit('у матеріалі пам’яті немає фрагмента з містом')
-    return {'schema_version': 4, 'core': _core_decisions(task), 'threads': {},
-            'facts': {'add': [{'text': MEMORY_FACT_2 if MEMORY_FACT in task['material'] else MEMORY_FACT,
-                               'evidence_ids': [evidence]}]},
-            'timeline': {'add': []}, 'character_states': {'add': [], 'update': [], 'retire': []},
-            'open_threads': {'add': []}}
+    # Wire v5: one core row per character x slot, mixed `add` list with a category, no thread rows (the fixture has none).
+    core = [{'character_id': cid, 'slot': slot, **decision}
+            for cid, slots in _core_decisions(task).items() for slot, decision in slots.items()]
+    return {'schema_version': 5, 'core': core, 'threads': [],
+            'add': [{'category': 'facts', 'text': MEMORY_FACT_2 if MEMORY_FACT in task['material'] else MEMORY_FACT,
+                     'evidence_ids': [evidence], 'entity_ids': []}],
+            'change': []}
 
 
 def _stage(base, scene, stage, result):

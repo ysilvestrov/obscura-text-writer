@@ -11,6 +11,7 @@ from storygen.generation.context import build_context
 from storygen.providers.models import ProviderSettings, RoleSettings
 from storygen.web.app import create_app
 from tests.link_helpers import approve_links
+from tests.memory.wire_helpers import v4_to_v5
 
 ORIGIN = {'client': 'claude-ai', 'model': 'test-model'}
 PROSE = ('Марта піднялася на маяк о шостій вечора, коли туман уже ліг на затоку. На ній був вовняний светр, у руці — ліхтар.\n\n'
@@ -18,7 +19,7 @@ PROSE = ('Марта піднялася на маяк о шостій вечор
          'Внизу чекав Остап. Він сказав, що його човен не повернувся з моря, і попросив запалити сигнальний вогонь.\n\n'
          'Марта пообіцяла полагодити механізм до ранку й лишилася на маяку сама.')
 SLOT = lambda status, text='', ev=(), reason='': {'status': status, 'text': text, 'evidence_ids': list(ev), 'reason': reason}
-MEMORY = {'schema_version': 4,
+MEMORY_V4 = {'schema_version': 4,
           'core': {'marta': {'clothing': SLOT('changed', 'вовняний светр', ['f000001']), 'carried': SLOT('changed', 'ліхтар', ['f000001']),
                              'location': SLOT('changed', 'на маяку', ['f000001', 'f000004']), 'body': SLOT('unchanged'),
                              'company': SLOT('changed', 'сама', ['f000004'])}},
@@ -26,6 +27,8 @@ MEMORY = {'schema_version': 4,
           'timeline': {'add': [{'text': 'Марта виявила тріснуту лінзу й зупинений механізм маяка.', 'evidence_ids': ['f000002']}]},
           'character_states': {'add': [{'text': 'Маяк не світить.', 'character_ids': [], 'evidence_ids': ['f000002']}], 'update': [], 'retire': []},
           'open_threads': {'add': [{'text': 'Марта пообіцяла полагодити механізм до ранку.', 'evidence_ids': ['f000004']}]}}
+# The chat answers in the wire of the built-in prompt (v5, #365).
+MEMORY = json.loads(v4_to_v5(json.dumps(MEMORY_V4, ensure_ascii=False)))
 BRIEF = {'objective': 'Марта лагодить маяк', 'beats': ['Марта шукає шестерню'], 'constraints': [], 'proposed_changes': [], 'introduced': []}
 
 
@@ -98,14 +101,15 @@ def test_memory_result_with_violations_saves_nothing(tmp_path):
     app, repo, story, scene, client = app_with_scene(tmp_path)
     data = task(client, scene.id, 'memory')
     broken = json.loads(dump(MEMORY))
-    del broken['core']['marta']['body']
-    broken['open_threads']['add'][0]['evidence_ids'] = ['f000009']
+    broken['core'] = [row for row in broken['core'] if row['slot'] != 'body']
+    (thread,) = [index for index, item in enumerate(broken['add']) if item['category'] == 'open_threads']
+    broken['add'][thread]['evidence_ids'] = ['f000009']
     before = [v.id for v in repo.list_versions(story.id) if v.kind == 'memory']
     response = save(client, scene.id, 'memory', data['task_fingerprint'], dump(broken))
     assert response.status_code == 422, response.text
     body = response.json()
     items = {(item['operation'], item['code']) for item in body['memory_violations']['items']}
-    assert body['memory_violations']['total'] == 2 and items == {('core.marta.body', 'schema'), ('open_threads.add[0]', 'evidence_unknown')}
+    assert body['memory_violations']['total'] == 2 and items == {('core.marta.body', 'schema'), (f'add[{thread}]', 'evidence_unknown')}
     assert 'memory' not in repo.get_scene(scene.id).heads
     assert [v.id for v in repo.list_versions(story.id) if v.kind == 'memory'] == before
 

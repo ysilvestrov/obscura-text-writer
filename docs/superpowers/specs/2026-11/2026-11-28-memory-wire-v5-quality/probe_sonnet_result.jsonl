@@ -1,0 +1,1 @@
+{"model": "claude-sonnet-5-5", "scene": "anne2-017", "accepted": true, "finish": "stop", "parsed": false, "error": "MemoryViolations: 1 порушення: timeline.add: Перевищено ліміт: до трьох add на категорію", "prompt_tokens": 19147, "completion_tokens": 1661, "usd": "0.054904", "spent_since_start": "0.0549040"}

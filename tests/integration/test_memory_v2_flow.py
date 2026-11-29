@@ -10,7 +10,7 @@ from storygen.generation.worker import RunCoordinator,RunRequest
 from storygen.generation.context import build_context
 from storygen.generation.stages import execute_stage
 from storygen.memory.journal import load_memory,legacy_view,replay_memory
-from tests.memory.wire_helpers import v4_answer
+from tests.memory.wire_helpers import memory_answer
 
 
 @pytest.mark.parametrize('count',[7,15])
@@ -44,7 +44,7 @@ def test_forward_memory_scale_and_cold_restore(tmp_path,count):
                 if i==3:
                     target=next(e for e in active if e.category=='open_threads')
                     threads[target.claim_id]={'status':'closed','resolution':'Пошук ключа завершено','evidence_ids':ev}
-                raw=json.loads(v4_answer(context,**groups));raw['threads'].update(threads);raw=json.dumps(raw,ensure_ascii=False)
+                raw=memory_answer(context,threads=threads,**groups)
             yield GenerationEvent(type='delta',text=raw)
             yield GenerationEvent(type='terminal',finish_reason='stop')
     worker=RunCoordinator(repo,lambda _:Gateway())
@@ -83,7 +83,8 @@ def test_v2_publication_uses_frozen_evidence_and_scope(tmp_path,change,expected)
     first=repo.create_scene(story.id,SceneCreate(title='Перша',character_ids=['A']))
     future=repo.create_scene(story.id,SceneCreate(title='Майбутня'))
     prose=repo.save_version(story.id,first.id,'manual','A у бібліотеки.',[]);repo.set_head(first.id,'prose',prose.id,0)
-    context=build_context(repo,first.id,'memory',RoleSettings(provider=ProviderSettings(model='fake')))
+    # The v5 memory prompt is longer than the default 8192-token role's input budget allows for this request (#365).
+    context=build_context(repo,first.id,'memory',RoleSettings(provider=ProviderSettings(model='fake'),context_tokens=32768))
     class Gateway:
         def stream(self,*_):
             scene=repo.get_scene(first.id)
@@ -91,7 +92,7 @@ def test_v2_publication_uses_frozen_evidence_and_scope(tmp_path,change,expected)
             elif change=='prose':
                 new=repo.save_version(story.id,first.id,'manual','Інша проза',[]);repo.set_head(first.id,'prose',new.id,scene.revision)
             else:repo.update_scene_plan(future.id,'Новий майбутній план',0)
-            yield GenerationEvent(type='delta',text=v4_answer(context,character_states_add=[
+            yield GenerationEvent(type='delta',text=memory_answer(context,character_states_add=[
                 {'text':'A у бібліотеки','character_ids':['A'],'evidence_ids':['f000001']}]))
             yield GenerationEvent(type='terminal',finish_reason='stop')
     attempt=execute_stage(repo,first.id,'memory',context,Gateway(),threading.Event(),lambda _:None)

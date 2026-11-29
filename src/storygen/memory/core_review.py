@@ -16,6 +16,7 @@ from .journal import MemoryJournal, _add_event, _change_event, decode_memory, lo
 from .replay import strip_wrapper
 from .story_time import day_change
 from .wire_v4 import MemoryWireV4, empty_sections, split_joined_evidence, wire_v4_events
+from .wire_v5 import wire_v5_to_v4
 
 
 def captured_wire(repo, memory_version_id: str) -> tuple[dict, dict] | None:
@@ -27,11 +28,15 @@ def captured_wire(repo, memory_version_id: str) -> tuple[dict, dict] | None:
         if not attempts:return None
         attempt=attempts[-1]
         fragments=attempt.context['fragments']
-        if fragments.get('memory_wire_version')!='4':return None
+        version=fragments.get('memory_wire_version')
+        if version not in ('4','5'):return None
         bounds=json.loads(fragments['memory_schema_bounds'])
         raw,_=strip_wrapper(repo.files.read_partial(attempt.partial_path))
+        if version=='5':
+            # A v5 answer is reviewed in its v4 form; an untranslatable one falls back to the journal diff.
+            data=wire_v5_to_v4(decode_memory(raw),bounds)[0]
         # Same reading of an empty decisions list as the parser (MEMORY-002-S14).
-        data=empty_sections(decode_memory(raw))
+        else:data=empty_sections(decode_memory(raw))
         MemoryWireV4.model_validate(data)
         if not isinstance(bounds,dict) or not isinstance(bounds.get('tracked'),dict):return None
         # Same reading of joined evidence strings as the parser that published this head.

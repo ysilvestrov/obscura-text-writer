@@ -6,9 +6,9 @@ class Element{
   set innerHTML(_){throw Error('Untrusted text may not become HTML');}
 }
 globalThis.document={createElement:tag=>new Element(tag)};
-const {violationDetails}=await import(pathToFileURL(process.argv[2]+'/src/storygen/web/static/memory-violations.js'));
-const uk={'memory.violation.path.response':'Відповідь','memory.violation.path.operation':'Операція {p0}','memory.violation.path.element':'{p0}, елемент {p1}'};
-const en={'memory.violation.path.response':'Response','memory.violation.path.operation':'Operation {p0}','memory.violation.path.element':'{p0}, element {p1}'};
+const {violationDetails,operationLabel}=await import(pathToFileURL(process.argv[2]+'/src/storygen/web/static/memory-violations.js'));
+const uk={'memory.violation.path.response':'Відповідь','memory.violation.path.operation':'Операція {p0}','memory.violation.path.element':'{p0}, елемент {p1}','memory.violation.path.add':'Додавання {p0}','memory.violation.path.change':'Зміна {p0}','memory.violation.path.core':'Рішення ядра {p0}','memory.violation.path.threads':'Рішення лінії {p0}'};
+const en={'memory.violation.path.response':'Response','memory.violation.path.operation':'Operation {p0}','memory.violation.path.element':'{p0}, element {p1}','memory.violation.path.add':'Addition {p0}','memory.violation.path.change':'Change {p0}','memory.violation.path.core':'Core decision {p0}','memory.violation.path.threads':'Thread decision {p0}'};
 const dict={...uk,'memory.violations.title':'Порушення ({p0})','memory.violations.more':'ще {p0}','memory.violation.evidence_unknown':'невідомий доказ','memory.violation.add_limit':'забагато додавань'};
 const t=(key,params={})=>(dict[key]??key).replace(/{(p\d+)}/g,(w,n)=>params[n]??w);
 assert.equal(violationDetails(undefined,{t}),null);
@@ -29,6 +29,14 @@ const big=violationDetails({items:many,total:57},{t}),rows=big.children.find(c=>
 assert.equal(rows.length,51);assert.equal(rows.at(-1).textContent,'ще 7');
 assert.equal(violationDetails({items:many,total:50},{t}).children.find(c=>c.tag==='ul').children.length,50);
 console.log('memory violations details passed');
+// Wire v5 paths get the same human labels as the server; v4 dotted paths and malformed ones stay raw.
+{
+  const tUk=(key,params={})=>(uk[key]??key).replace(/{(p\d+)}/g,(w,n)=>params[n]??w);
+  const tEn2=(key,params={})=>(en[key]??key).replace(/{(p\d+)}/g,(w,n)=>params[n]??w);
+  assert.deepEqual(['add[3]','change[0]','core[2]','threads[0]'].map(p=>operationLabel(p,tUk)),['Додавання 4','Зміна 1','Рішення ядра 3','Рішення лінії 1']);
+  assert.deepEqual(['add[3]','change[0]','core[2]','threads[0]'].map(p=>operationLabel(p,tEn2)),['Addition 4','Change 1','Core decision 3','Thread decision 1']);
+  for(const raw of ['core.marta.body','threads.c12','add[x]','adds[1]','add[1]x','add[]'])assert.equal(operationLabel(raw,tUk),raw);
+}
 // A UA/EN switch re-renders bound labels (runs.js binds them through uiText).
 {
   let locale='uk';const renders=[];
