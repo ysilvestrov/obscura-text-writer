@@ -1,0 +1,167 @@
+{
+  "facts": [
+    {
+      "scene": "anne1-011",
+      "fact": "Diana Barry lives at Orchard Slope and is about Anne's age.",
+      "quote": "Diana Barry lives over at Orchard Slope and she’s about your age.",
+      "rule": [["diana"], ["orchard slope"]]
+    },
+    {
+      "scene": "anne1-011",
+      "fact": "Diana Barry has black hair, black eyes, and rosy cheeks.",
+      "quote": "She has black eyes and hair and rosy cheeks.",
+      "rule": [["diana"], ["black"], ["eye", "hair", "cheek", "rosy"]]
+    },
+    {
+      "scene": "anne1-011",
+      "fact": "AnneShirley has gray eyes and a pointed, freckled face.",
+      "quote": "Her pointed freckled face and solemn gray eyes peered back at her.",
+      "rule": [["anne", "her"], ["gray", "grey"], ["eye"]]
+    },
+    {
+      "scene": "anne1-011",
+      "fact": "While living with Mrs. Thomas, Anne had an imaginary friend named Katie Maurice, who was her reflection in the glass door of a sitting-room bookcase.",
+      "quote": "But the other was whole and I used to pretend that my reflection in it was another little girl who lived in it. I called her Katie Maurice, and we were very intimate.",
+      "rule": [["katie", "maurice"], ["bookcase", "glass", "reflection", "thomas"]]
+    },
+    {
+      "scene": "anne1-011",
+      "fact": "While living with Mrs. Hammond, Anne imagined that an echo in a little green valley up the river was a girl named Violetta.",
+      "quote": "So I imagined that it was a little girl called Violetta and we were great friends and I loved her almost as well as I loved Katie Maurice--not quite, but almost, you know.",
+      "rule": [["violetta"], ["echo", "valley", "hammond"]]
+    },
+    {
+      "scene": "anne1-018",
+      "fact": "Jerry Buote is the hired boy at Green Gables.",
+      "quote": "The only cheerful thing about it was Jerry Buote, the hired boy, and Marilla resented his cheerfulness as a personal insult.",
+      "rule": [["jerry"], ["hired", "drive", "sorrel"]]
+    },
+    {
+      "scene": "anne1-018",
+      "fact": "Marilla owns a best black lace shawl that she keeps in a box in her trunk and wears to the Ladies' Aid.",
+      "quote": "When her dishes were washed and her bread sponge set and her hens fed Marilla remembered that she had noticed a small rent in her best black lace shawl when she had taken it off on Monday afternoon on returning from the Ladies’ Aid.",
+      "rule": [["marilla", "her"], ["black", "lace"], ["shawl"]]
+    },
+    {
+      "scene": "anne1-018",
+      "fact": "The Lake of Shining Waters is also called Barry's pond.",
+      "quote": "Here’s my brooch safe and sound that I thought was at the bottom of Barry’s pond.",
+      "rule": [["barry"], ["pond"]]
+    },
+    {
+      "scene": "anne1-018",
+      "fact": "Jane Andrews and Mary Alice Bell are girls in Avonlea who attended the Sunday-school picnic.",
+      "quote": "Scrumptious is a new word I learned today. I heard Mary Alice Bell use it.",
+      "rule": [["mary alice", "jane andrews"], ["picnic", "scrumptious", "overboard", "water lil", "drown", "row"]]
+    },
+    {
+      "scene": "anne1-027",
+      "fact": "Anne and Diana signal each other between their bedroom windows using candle flashes and cardboard, where two flashes mean 'Are you there?', three mean 'yes', four mean 'no', and five mean 'Come over as soon as possible'.",
+      "quote": "We have arranged a way to signal with our candles and cardboard.",
+      "rule": [["signal", "flash"], ["candle", "cardboard", "window"]]
+    },
+    {
+      "scene": "anne1-027",
+      "fact": "Diana Barry's birthday is in February.",
+      "quote": "You know tomorrow is Diana’s birthday.",
+      "rule": [["diana"], ["birthday"]]
+    },
+    {
+      "scene": "anne1-027",
+      "fact": "Diana Barry has cousins named the Murrays, including Rhoda Murray, who live in Newbridge.",
+      "quote": "Then Diana’s cousins, the Murrays from Newbridge, came; they all crowded into the big pung sleigh, among straw and furry robes.",
+      "rule": [["diana", "murray", "rhoda"], ["cousin", "newbridge"]]
+    },
+    {
+      "scene": "anne1-027",
+      "fact": "The Avonlea Debating Club meets fortnightly all winter and holds concerts at the hall.",
+      "quote": "The Avonlea Debating Club, which met fortnightly all winter, had had several smaller free entertainments; but this was to be a big affair, admission ten cents, in aid of the library.",
+      "rule": [["debating club"], ["winter", "fortnight", "hall", "concert", "library"]]
+    },
+    {
+      "scene": "anne1-027",
+      "fact": "Carrie Sloane is an Avonlea schoolgirl whose father does not allow small girls to go out to night concerts.",
+      "quote": "Everybody in school over nine years of age expected to go, except Carrie Sloane, whose father shared Marilla’s opinions about small girls going out to night concerts.",
+      "rule": [["carrie sloane"], ["concert", "father", "grammar", "school"]]
+    },
+    {
+      "scene": "anne2-003",
+      "fact": "The Avonlea hall is a shabby building situated in a wooded hollow surrounded by spruce trees.",
+      "quote": "“The very first thing we ought to do when we get started is to have that hall painted,” said Diana, as they drove past the Avonlea hall, a rather shabby building set down in a wooded hollow, with spruce trees hooding it about on all sides.",
+      "rule": [["hall"], ["hollow", "spruce", "shabby", "paint"]]
+    },
+    {
+      "scene": "anne2-003",
+      "fact": "Mr. Levi Boulter owns a deserted old house with broken windows perched close to the road, where a large family was raised long ago.",
+      "quote": "There’s the old Boulter house now. Did you ever see such a rookery? And perched right close to the road too.",
+      "rule": [["boulter", "boulder"], ["house", "rookery", "deserted", "pull"]]
+    },
+    {
+      "scene": "anne2-003",
+      "fact": "Mr. Harrison owns a Jersey cow that he bought from Mr. Bell and cooks for himself.",
+      "quote": "Sold Mr. Harrison’s Jersey cow . . . the one he bought from Mr. Bell . . . to Mr. Shearer!",
+      "rule": [["harrison"], ["cow", "jersey"]]
+    },
+    {
+      "scene": "anne2-003",
+      "fact": "Mr. Shearer of Carmody and his son Jim buy cattle for shipment to town.",
+      "quote": "Nor did it soothe her in the least to behold a buggy halted just outside the lane, wherein sat Mr. Shearer of Carmody and his son, both of whom wore a broad smile.",
+      "rule": [["shearer"], ["carmody", "cow", "jersey", "twenty", "jim"]]
+    },
+    {
+      "scene": "anne2-003",
+      "fact": "The Cuthberts' hired man Martin is French.",
+      "quote": "“Martin’s just like all the rest of those French,” said Marilla in disgust.",
+      "rule": [["martin"], ["french"]]
+    },
+    {
+      "scene": "anne2-012",
+      "fact": "Timothy Cotton once stole a crock of butter from Mrs. Rachel Lynde's dairy and told his wife he had bought it from her.",
+      "quote": "But did you tell her she had a very kind heart and always helped the poor, and never said a word when Timothy Cotton stole a crock of butter out of her dairy and told his wife he’d bought it from her?",
+      "rule": [["timothy", "cotton"], ["butter", "stole", "dairy"]]
+    },
+    {
+      "scene": "anne2-012",
+      "fact": "Joshua Pye of Carmody is a surly, taciturn carpenter and painter who hardly ever talks, and there are four Pye families in Avonlea, including Roger Pye and his son John Andrew.",
+      "quote": "Mr. Roger Pye brought the hall paint home that night and Mr. Joshua Pye, a surly, taciturn man, began painting the next day.",
+      "rule": [["joshua pye", "roger pye"], ["paint", "shingl", "carmody", "hall", "four famil"]]
+    },
+    {
+      "scene": "anne2-012",
+      "fact": "Anne Shirley is almost seventeen years old in the November when the Avonlea hall is painted blue.",
+      "quote": "“I _must_ cry, even if I am almost seventeen, Marilla,” she sobbed.",
+      "rule": [["anne"], ["seventeen"]]
+    },
+    {
+      "scene": "anne2-012",
+      "fact": "Mr. Peter Sloane is a magistrate in Avonlea.",
+      "quote": "The Improvers paid him his money in bitterness of spirit, after consulting Mr. Peter Sloane, who was a magistrate.",
+      "rule": [["peter sloane"], ["magistrate"]]
+    },
+    {
+      "scene": "anne2-030",
+      "fact": "Mr. Major Spencer and Mr. William Bell are Avonlea farmers who plan to plant white birches and a spruce hedge along their road fronts.",
+      "quote": "Then you’ll be glad to hear that Mr. Major Spencer has decided to set out a row of white birches all along the road front of his farm, by way of encouraging the A.V.I.S.",
+      "rule": [["major spencer", "william bell"], ["birch", "spruce", "hedge", "road"]]
+    },
+    {
+      "scene": "anne2-030",
+      "fact": "Priscilla Grant took her own home school instead of returning to Carmody, and the Carmody trustees gave the Carmody school to Ruby Gillis.",
+      "quote": "Yes; Priscilla wrote that she had taken her own home school, so the Carmody trustees gave it to Ruby.",
+      "rule": [["ruby", "priscilla"], ["carmody", "home school"]]
+    },
+    {
+      "scene": "anne2-030",
+      "fact": "Mrs. Rachel Lynde's husband, Mr. Lynde, is subject to sick spells.",
+      "quote": "Mr. Lynde is feeling better this week and Rachel wants to go before he has another sick spell.",
+      "rule": [["mr. lynde", "thomas lynde", "husband"], ["sick", "better", "ill"]]
+    },
+    {
+      "scene": "anne2-030",
+      "fact": "Gilbert Blythe loves Anne, views her as his ideal woman, and hopes one day to win her love.",
+      "quote": "If Gilbert had been asked to describe his ideal woman the description would have answered point for point to Anne, even to those seven tiny freckles whose obnoxious presence still continued to vex her soul.",
+      "rule": [["gilbert"], ["ideal", "love", "future", "goddess", "worthy"]]
+    }
+  ],
+  "notes": ""
+}
