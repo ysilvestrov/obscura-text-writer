@@ -159,7 +159,8 @@ def cmd_paid(work: Path, scope: str, round_no: int, paid: bool) -> None:
     real = transport_mod.Transport(probe.HAIKU, ledger, work / 'cache', None if paid else probe.Offline(),
                                    billing_dir=work / 'billing')
     # V0 латок і старого контролю — лише кеш PR #370: некешований виклик зупиняє скрипт, а не платить.
-    v0_paid = paid and scope == 'control_new'
+    v0_fresh = scope == 'control_new'  # V0 нового контролю — платні виклики; решта V0 лише з кешу
+    v0_paid = paid and v0_fresh
     v0 = real if v0_paid else transport_mod.Transport(probe.HAIKU, ledger, work / 'cache', probe.Offline(),
                                                         billing_dir=work / 'billing')
     role = probe.role_for(real)
@@ -172,13 +173,13 @@ def cmd_paid(work: Path, scope: str, round_no: int, paid: bool) -> None:
     done = done_keys()
     todo = [(p, rep) for p in plan for rep in range(REPEATS)
             if (scope, p[1], 'V0' if p[1] == 'v0' else pass_id(), p[0], rep) not in done]
-    upper = sum((p[5] for p, _ in todo if p[1] == 'pass' or v0_paid), Decimal('0'))
+    upper = sum((p[5] for p, _ in todo if p[1] == 'pass' or v0_fresh), Decimal('0'))
     print(json.dumps({'scope': scope, 'round': round_no, 'pass_id': pass_id(), 'scenes': sorted(by_scene),
-                      'calls_todo': len(todo), 'paid_calls': sum(1 for p, _ in todo if p[1] == 'pass' or v0_paid),
+                      'calls_todo': len(todo), 'paid_calls': sum(1 for p, _ in todo if p[1] == 'pass' or v0_fresh),
                       'estimate_upper_usd': str(upper.quantize(Decimal('0.0001')))}, ensure_ascii=False))
     if not paid:
         for (scene_id, kind, request, system, transport, _), rep in todo:
-            if kind == 'v0':  # перевірка без мережі: усі V0 латок і старого контролю є в кеші
+            if kind == 'v0' and not v0_fresh:  # перевірка без мережі: усі V0 латок і старого контролю є в кеші
                 transport.call('memory', system, request.user, None, f'probe-facts:V0:{scene_id}',
                                fragments=request.fragments, salt=f'probe:V0:rep{rep}', settings=role)
         print(json.dumps({'v0_cache': 'ok'}))
@@ -367,6 +368,35 @@ def cmd_report(work: Path, scope: str, vid: str) -> None:
     print(json.dumps(entry, ensure_ascii=False, indent=1))
 
 
+def cmd_pack_control(work: Path, step: str, out: Path) -> None:
+    """Пакети agy для нового контролю: крок 1 — кандидати без сцен латок і старого контролю; крок 2 — обрані сцени."""
+    probe.prepare_work(work)
+    probe._fresh_dir(out)
+    corp = probe.corpus()
+    control = {s.id: s for s in corp.control}
+    if step == 'step1':
+        excluded = set(probe.fact_scenes(corp).values()) | set(probe.chosen_controls())
+        pool = [s for s in probe.candidates(work, corp, set(probe.fact_scenes(corp).values())) if s not in excluded]
+        (out / 'candidates').mkdir()
+        for scene_id in pool:
+            (out / 'candidates' / f'{scene_id}.txt').write_text(control[scene_id].text, encoding='utf-8')
+        print(json.dumps({'pack': str(out), 'candidates': len(pool), 'excluded': sorted(excluded)}, ensure_ascii=False))
+    else:
+        chosen = json.loads((APP / 'agy' / 'step1-answer.json').read_text(encoding='utf-8'))['control_scenes']
+        clash = set(chosen) & (set(probe.fact_scenes(corp).values()) | set(probe.chosen_controls()))
+        if clash:
+            raise SystemExit(f'agy обрав виключені сцени: {sorted(clash)}')
+        recs = probe.capture(work, probe.CONTROL_BUILD, set(chosen), corp)
+        (out / 'scenes').mkdir()
+        (out / 'memory').mkdir()
+        for scene_id in chosen:
+            (out / 'scenes' / f'{scene_id}.txt').write_text(recs[scene_id].text, encoding='utf-8')
+            (out / 'memory' / f'{scene_id}.txt').write_text('\n'.join(e.text for e in recs[scene_id].past.events),
+                                                            encoding='utf-8')
+        print(json.dumps({'pack': str(out), 'scenes': chosen}, ensure_ascii=False))
+    (out / 'TASK.md').write_text((APP / 'agy' / f'{step}-task.md').read_text(encoding='utf-8'), encoding='utf-8')
+
+
 def main(argv=None) -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument('--work', type=Path, required=True)
@@ -379,9 +409,13 @@ def main(argv=None) -> None:
     parser.add_argument('--pack-judge', type=Path, metavar='OUT')
     parser.add_argument('--ingest', type=Path, metavar='ANSWER')
     parser.add_argument('--report', action='store_true')
+    parser.add_argument('--pack-control', choices=('step1', 'step2'))
+    parser.add_argument('--out', type=Path)
     args = parser.parse_args(argv)
     vid = args.vid or pass_id()
-    if args.pack_judge:
+    if args.pack_control:
+        cmd_pack_control(args.work, args.pack_control, args.out)
+    elif args.pack_judge:
         cmd_pack_judge(args.work, args.scope, vid, args.pack_judge)
     elif args.ingest:
         cmd_ingest(args.scope, vid, args.ingest)
