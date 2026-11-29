@@ -4,7 +4,7 @@ Seeds neutral stories in a fresh work directory (never the author's data), start
 without any provider keys, and captures pages with Playwright (extra `browser`) into
 docs/images/site/{uk,en}/. No model calls.
 
-    python scripts/capture_screenshots.py [--work-dir C:/tmp/obscura-shots] [--port 8811]
+    python scripts/capture_screenshots.py [--work-dir C:/tmp/shots/my-run] [--port 8811]
 """
 import argparse
 import os

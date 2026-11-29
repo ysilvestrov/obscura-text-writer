@@ -20,8 +20,8 @@ PASS_TIMEOUT = 300
 
 def isolated(path) -> Path:
     """The data folder, refused unless it lies under <корінь стендів>\\editor-bench (типово C:\\work\\bench\\editor-bench)."""
-    resolved = Path(path).resolve()
-    if resolved != ROOT and ROOT not in resolved.parents:
+    resolved, root = Path(path).resolve(), ROOT.resolve()
+    if resolved != root and root not in resolved.parents:
         raise ValueError(f'Тека стенду має бути всередині {ROOT}')
     return resolved
 

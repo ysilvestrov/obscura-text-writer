@@ -2781,7 +2781,19 @@
         "tests/test_bench_paths.py::test_root_inside_tmp_is_refused",
         "tests/test_bench_paths.py::test_default_root_is_work_bench",
         "tests/test_bench_paths.py::test_env_overrides_root",
-        "tests/test_bench_paths.py::test_stands_use_bench_root"
+        "tests/test_bench_paths.py::test_stands_use_bench_root",
+        "tests/test_bench_paths.py::test_default_root_is_absolute"
+      ]
+    },
+    {
+      "id": "DEV-TMP-S07",
+      "requirement": "DEV-TMP",
+      "scope": "Відмова до перенесення старої теки стенду. Перевірка зазначеного сценарію; не є доказом усієї вимоги.",
+      "tests": [
+        "tests/test_bench_paths.py::test_legacy_guard_refuses_when_old_exists_and_new_missing",
+        "tests/test_bench_paths.py::test_legacy_guard_passes_when_new_exists_or_no_legacy",
+        "tests/test_bench_paths.py::test_legacy_guard_ignores_patched_root",
+        "tests/test_bench_paths.py::test_stand_entry_points_call_the_guard"
       ]
     },
     {

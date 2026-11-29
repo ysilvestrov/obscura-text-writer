@@ -31,6 +31,8 @@ from storygen.providers.requests import generation_request
 from storygen.providers.secrets import resolve_key
 from storygen.storage.repository import Repository
 
+from bench_paths import legacy_guard
+
 from .corpus import ROOT
 from .ledger import CAP_USD, PRICES_SOURCE, Ledger, Price, prices
 
@@ -209,6 +211,7 @@ class Transport:
 
 def probe(model: str, max_output_tokens: int = 2000) -> CallResult:
     """One minimal live request through the same Transport path; recorded in ROOT/'spend.json'."""
+    legacy_guard('continuity-bench', ROOT)
     transport = Transport(model, Ledger(ROOT / 'spend.json'), ROOT / 'cache', max_output_tokens=max_output_tokens)
     try:
         transport.call('probe', 'Answer with one word.', 'Say OK.', None, f'probe:{model}', salt=uuid4().hex)
