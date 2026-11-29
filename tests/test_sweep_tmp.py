@@ -396,3 +396,30 @@ def test_main_refuses_drive_root(tmp_path):
 def test_main_rejects_bad_days(root):
     with pytest.raises(SystemExit):
         sweep.main(['--root', str(root), '--days', '0'])
+
+
+@pytest.mark.req('DEV-TMP')
+def test_unwritable_log_deletes_nothing(root, tmp_path):
+    make(root / 'old' / 'f.txt')
+    age(root / 'old', 10)
+    log_dir = tmp_path / 'logs'
+    log_dir.mkdir()
+    stamp = time.strftime('%Y-%m', time.gmtime(NOW))
+    log_file = log_dir / f'sweep-{stamp}.log'
+    log_file.write_text('')
+    os.chmod(log_file, stat.S_IREAD)
+    try:
+        code = sweep.run(root, apply=True, days=7, now=NOW, registered=set(),
+                         log_dir=log_dir, report=[])
+    finally:
+        os.chmod(log_file, stat.S_IWRITE)
+    assert code == 1
+    assert (root / 'old').exists()
+
+
+@pytest.mark.req('DEV-TMP')
+def test_apply_refuses_foreign_root(tmp_path):
+    make(tmp_path / 'old' / 'f.txt')
+    age(tmp_path / 'old', 10)
+    assert sweep.main(['--apply', '--root', str(tmp_path)]) == 3
+    assert (tmp_path / 'old').exists()

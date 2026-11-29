@@ -2750,7 +2750,8 @@
         "tests/test_sweep_tmp.py::test_check_root_refuses_drive_root_and_reparse",
         "tests/test_sweep_tmp.py::test_path_outside_root_is_refused",
         "tests/test_sweep_tmp.py::test_main_refuses_drive_root",
-        "tests/test_sweep_tmp.py::test_main_rejects_bad_days"
+        "tests/test_sweep_tmp.py::test_main_rejects_bad_days",
+        "tests/test_sweep_tmp.py::test_apply_refuses_foreign_root"
       ]
     },
     {
@@ -2759,6 +2760,7 @@
       "scope": "Сухий прогін і журнал. Перевірка зазначеного сценарію; не є доказом усієї вимоги.",
       "tests": [
         "tests/test_sweep_tmp.py::test_dry_run_changes_nothing_and_logs_would_delete",
+        "tests/test_sweep_tmp.py::test_unwritable_log_deletes_nothing",
         "tests/test_sweep_tmp.py::test_install_task_prints_command_only",
         "tests/test_sweep_tmp.py::test_worktree_report_lists_orphans_and_missing"
       ]

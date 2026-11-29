@@ -257,6 +257,9 @@ class _Log:
         self.stamp = stamp.strftime('%Y-%m-%dT%H:%M:%SZ')
         log_dir.mkdir(parents=True, exist_ok=True)
         self.path = log_dir / f'sweep-{stamp:%Y-%m}.log'
+        self.failed = False
+        with open(self.path, 'a', encoding='utf-8'):
+            pass  # журнал має бути придатним до запису до будь-якого видалення
 
     def write(self, action: str, subject, age: str, size, result: str) -> None:
         row = '\t'.join([self.stamp, self.mode, action, str(subject), age, str(size),
@@ -269,7 +272,11 @@ class _Log:
 
 def run(root: Path, *, apply: bool, days: int, now: float, registered: set[Path],
         log_dir: Path, report: list[str], echo: bool = False) -> int:
-    log = _Log(log_dir, 'apply' if apply else 'dry-run', now, echo)
+    try:
+        log = _Log(log_dir, 'apply' if apply else 'dry-run', now, echo)
+    except OSError as exc:
+        print(f'Журнал недоступний, нічого не зроблено: {exc}', file=sys.stderr)
+        return 1
     plan = plan_sweep(root, now=now, days=days, registered=registered)
     for line in report:
         log.write('report', line, '-', '-', 'ok')
@@ -294,7 +301,7 @@ def run(root: Path, *, apply: bool, days: int, now: float, registered: set[Path]
         log.write('delete', unit, age, size, 'ok' if not errors else 'error: ' + '; '.join(errors))
     if plan.blockers:
         return 2
-    return 1 if failed else 0
+    return 1 if failed or log.failed else 0
 
 
 def install_task_command() -> str:
@@ -328,6 +335,9 @@ def main(argv: list[str] | None = None) -> int:
         root = check_root(args.root)
     except SweepRefused as exc:
         print(f'Відмова: {exc}', file=sys.stderr)
+        return 3
+    if args.apply and root != ROOT.resolve():
+        print(f'Відмова: --apply лише для {ROOT}, не для {root}', file=sys.stderr)
         return 3
     report: list[str] = []
     registered: set[Path] = set()
