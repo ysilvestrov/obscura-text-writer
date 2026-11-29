@@ -216,6 +216,153 @@ def cmd_paid(work: Path, scope: str, round_no: int, paid: bool) -> None:
             print(scene_id, kind, rep, row.get('error') or len(row['records']), row['spent_since_start'])
 
 
+JUDGE = APP / 'judge'
+
+
+def judge_stem(scope: str, vid: str) -> str:
+    return f'{scope}-{vid}'
+
+
+def result_rows(scope: str, vid: str) -> dict[tuple, dict]:
+    """(kind, scene, rep) → рядок results.jsonl для V0 і проходу vid."""
+    rows = {}
+    for line in RESULTS.read_text(encoding='utf-8').splitlines():
+        if line.strip():
+            r = json.loads(line)
+            if r['scope'] == scope and r['variant_id'] in ('V0', vid):
+                rows[(r['kind'], r['scene'], r['rep'])] = r
+    return rows
+
+
+def cmd_pack_judge(work: Path, scope: str, vid: str, out: Path) -> None:
+    """Пакет судді: записи V0 і проходу перемішані без позначки джерела; мапа джерел — у judge/<stem>-map.json."""
+    probe._fresh_dir(out)
+    corp = probe.corpus()
+    build, by_scene = targets(scope, corp)
+    recs = probe.capture(work, build, set(by_scene), corp)
+    rows = result_rows(scope, vid)
+    mapping = {'scenes': {}}
+    (out / 'scenes').mkdir()
+    for scene_id in sorted(by_scene):
+        reps, rep_map = [], {}
+        for rep in range(REPEATS):
+            pool = []
+            for kind in ('v0', 'pass'):
+                row = rows.get((kind, scene_id, rep))
+                if row is None:
+                    raise SystemExit(f'немає рядка {kind} {scene_id} повтор {rep} для {vid}')
+                pool += [(kind, r['text']) for r in row['records']]
+            random.Random(f'{scene_id}:{rep}').shuffle(pool)
+            ids = [f'r{i + 1:02d}' for i in range(len(pool))]
+            rep_map[str(rep)] = dict(zip(ids, (kind for kind, _ in pool)))
+            reps.append({'rep': rep, 'records': [{'id': i, 'text': t} for i, (_, t) in zip(ids, pool)]})
+        memory = [{'id': f'm{i + 1:03d}', 'text': e.text} for i, e in enumerate(recs[scene_id].past.events)]
+        facts = [{'key': f['key'], 'fact': f['fact'], 'quote': f['quote']} for f in by_scene[scene_id]]
+        item = {'scene': scene_id, 'text': recs[scene_id].text, 'memory': memory, 'facts': facts, 'reps': reps}
+        (out / 'scenes' / f'{scene_id}.json').write_text(json.dumps(item, ensure_ascii=False, indent=1), encoding='utf-8')
+        mapping['scenes'][scene_id] = {'facts': [f['key'] for f in facts], 'reps': rep_map}
+    JUDGE.mkdir(exist_ok=True)
+    (JUDGE / f'{judge_stem(scope, vid)}-map.json').write_text(json.dumps(mapping, indent=1), encoding='utf-8')
+    (out / 'TASK.md').write_text((APP / 'judge-task.md').read_text(encoding='utf-8'), encoding='utf-8')
+    print(json.dumps({'pack': str(out), 'scenes': sorted(by_scene)}, ensure_ascii=False))
+
+
+def ingest(scope: str, vid: str, answer: dict) -> list[dict]:
+    """Відповідь судді → рядки з джерелами записів; неповна чи чужа відповідь зупиняє скрипт."""
+    mapping = json.loads((JUDGE / f'{judge_stem(scope, vid)}-map.json').read_text(encoding='utf-8'))['scenes']
+    given = {(j['scene'], int(j['rep'])): j for j in answer['judgements']}
+    rows = []
+    for scene_id, info in sorted(mapping.items()):
+        for rep_key, sources in sorted(info['reps'].items()):
+            where = f'сцена {scene_id} повтор {rep_key}'
+            j = given.get((scene_id, int(rep_key)))
+            if j is None:
+                raise SystemExit(f'суддя пропустив: {where}')
+            if set(j['facts']) != set(info['facts']) or set(j['records']) != set(sources):
+                raise SystemExit(f'суддя дав не ті ключі фактів чи записів: {where}')
+            facts = {}
+            for key, f in j['facts'].items():
+                unknown = [r for r in f['records'] if r not in sources]
+                if unknown:
+                    raise SystemExit(f'невідомі записи {unknown} у факті {key}: {where}')
+                facts[key] = {'present': bool(f['present']) and bool(f['records']),
+                              'sources': [sources[r] for r in f['records']],
+                              'already_in_memory': bool(f['already_in_memory'])}
+            records = []
+            for rid in sorted(sources):
+                d = j['records'][rid]['duplicate_of']
+                kind = None if not d else 'memory' if d.startswith('m') else f'record-{sources.get(d, "?")}'
+                records.append({'id': rid, 'source': sources[rid], 'supported': bool(j['records'][rid]['supported']),
+                                'duplicate': kind})
+            rows.append({'scope': scope, 'variant_id': vid, 'scene': scene_id, 'rep': int(rep_key),
+                         'facts': facts, 'records': records})
+    return rows
+
+
+def extract_json(text: str) -> dict:
+    return json.loads(text[text.index('{'):text.rindex('}') + 1])
+
+
+def cmd_ingest(scope: str, vid: str, answer_path: Path) -> None:
+    rows = ingest(scope, vid, extract_json(answer_path.read_text(encoding='utf-8')))
+    out = JUDGE / f'{judge_stem(scope, vid)}-verdicts.jsonl'
+    out.write_text(''.join(json.dumps(r, ensure_ascii=False) + '\n' for r in rows), encoding='utf-8')
+    print(json.dumps({'verdicts': str(out), 'rows': len(rows)}, ensure_ascii=False))
+
+
+def cmd_report(work: Path, scope: str, vid: str) -> None:
+    corp = probe.corpus()
+    _, by_scene = targets(scope, corp)
+    rows = result_rows(scope, vid)
+    verdicts = [json.loads(line) for line in
+                (JUDGE / f'{judge_stem(scope, vid)}-verdicts.jsonl').read_text(encoding='utf-8').splitlines() if line]
+    union: dict[str, int] = {}
+    pass_only: dict[str, int] = {}
+    known: dict[str, bool] = {}
+    for v in verdicts:
+        for key, f in v['facts'].items():
+            union[key] = union.get(key, 0) + int(f['present'])
+            pass_only[key] = pass_only.get(key, 0) + int(f['present'] and 'v0' not in f['sources'])
+            known[key] = known.get(key, False) or f['already_in_memory']
+    keyword: dict[str, list[int]] = {}
+    for scene_id, facts in by_scene.items():
+        for f in facts:
+            hits = [0, 0]
+            for rep in range(REPEATS):
+                v0 = [r['text'] for r in rows[('v0', scene_id, rep)]['records']]
+                ps = [r['text'] for r in rows[('pass', scene_id, rep)]['records']]
+                hits[0] += any(probe.has_rule(t, f['rule']) for t in v0)
+                hits[1] += any(probe.has_rule(t, f['rule']) for t in v0 + ps)
+            keyword[f['key']] = hits
+    pass_rows = [r for (kind, _, _), r in rows.items() if kind == 'pass']
+    pass_recs = [rec for v in verdicts for rec in v['records'] if rec['source'] == 'pass']
+    unsupported = [(v['scene'], v['rep'], rec['id']) for v in verdicts for rec in v['records']
+                   if rec['source'] == 'pass' and not rec['supported']]
+    entry = {'scope': scope, 'variant_id': vid,
+             'judge_union': {k: f'{union[k]}/{REPEATS}' for k in sorted(union)},
+             'judge_pass_only': {k: f'{pass_only[k]}/{REPEATS}' for k in sorted(pass_only) if pass_only[k]},
+             'keyword_v0_union': {k: f'{h[0]}/{REPEATS} → {h[1]}/{REPEATS}' for k, h in sorted(keyword.items())},
+             'known': sorted(k for k, v in known.items() if v),
+             'pass_calls': len(pass_rows), 'pass_errors': sum(1 for r in pass_rows if 'error' in r),
+             'pass_records_per_call': round(len(pass_recs) / max(len(pass_rows), 1), 2),
+             'pass_dropped': sum(r.get('dropped', 0) for r in pass_rows),
+             'pass_duplicates': {d: sum(1 for rec in pass_recs if rec['duplicate'] == d)
+                                 for d in ('memory', 'record-v0', 'record-pass')},
+             'pass_unsupported': unsupported,
+             'v0_unsupported': sum(1 for v in verdicts for rec in v['records'] if rec['source'] == 'v0' and not rec['supported']),
+             'pass_prompt_tokens_avg': round(sum(r.get('prompt_tokens', 0) for r in pass_rows) / max(len(pass_rows), 1)),
+             'pass_completion_tokens_avg': round(sum(r.get('completion_tokens', 0) for r in pass_rows) / max(len(pass_rows), 1)),
+             'pass_usd': str(sum((Decimal(r.get('usd', '0')) for r in pass_rows if not r.get('cached')), Decimal('0')))}
+    if scope == 'patches':
+        entry['measure_passed'] = sorted(k for k in probe.MEASURE if not known.get(k) and union.get(k, 0) >= 2)
+        entry['measure_passed_pass_only'] = sorted(k for k in probe.MEASURE if not known.get(k) and pass_only.get(k, 0) >= 2)
+    else:
+        counted = [k for k in union if not known.get(k)]
+        entry['control_share'] = round(sum(union[k] for k in counted) / (len(counted) * REPEATS), 3) if counted else None
+        entry['control_facts_counted'] = len(counted)
+    print(json.dumps(entry, ensure_ascii=False, indent=1))
+
+
 def main(argv=None) -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument('--work', type=Path, required=True)
@@ -224,8 +371,19 @@ def main(argv=None) -> None:
     parser.add_argument('--paid', action='store_true')
     parser.add_argument('--scope', choices=SCOPES, default='patches')
     parser.add_argument('--round', type=int, default=1)
+    parser.add_argument('--vid', help='variant_id проходу; типово — поточний pass.txt')
+    parser.add_argument('--pack-judge', type=Path, metavar='OUT')
+    parser.add_argument('--ingest', type=Path, metavar='ANSWER')
+    parser.add_argument('--report', action='store_true')
     args = parser.parse_args(argv)
-    if args.plan or args.paid:
+    vid = args.vid or pass_id()
+    if args.pack_judge:
+        cmd_pack_judge(args.work, args.scope, vid, args.pack_judge)
+    elif args.ingest:
+        cmd_ingest(args.scope, vid, args.ingest)
+    elif args.report:
+        cmd_report(args.work, args.scope, vid)
+    elif args.plan or args.paid:
         cmd_paid(args.work, args.scope, args.round, args.paid)
     elif args.check:
         cmd_check(args.work)
