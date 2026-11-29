@@ -3663,6 +3663,7 @@
       "scope": "Перебудова журналу з captured wire v4: keep слота й лінії, записи автора, підтвердження нової голови.",
       "tests": [
         "tests/memory/test_core_review_apply.py::test_keep_unknown_restores_slot",
+        "tests/memory/test_core_review_apply.py::test_keep_unknown_restores_slot_v5",
         "tests/memory/test_core_review_apply.py::test_keep_closed_thread_stays_open"
       ]
     },
