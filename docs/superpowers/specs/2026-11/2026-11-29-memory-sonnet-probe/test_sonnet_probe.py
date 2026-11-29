@@ -70,3 +70,29 @@ def test_ingest_missing_repeat_names_scene():
                               'records': {'r01': {'supported': True, 'duplicate_of': None}}}]}
     with pytest.raises(SystemExit, match='x повтор 1'):
         sp.ingest_rows('control_new', mapping, answer)
+
+
+def test_raw_facts_fetches_only_rejected_answers():
+    rows = {('control_new', 'sonnet_v0', 'x', 0): {'records': [{'category': 'facts', 'operation': 'add', 'text': 'a'}]},
+            ('control_new', 'sonnet_v0', 'y', 0): {'records': [], 'error': 'output_limit: cut'},
+            ('control_new', 'sonnet_v0', 'z', 0): {'records': [], 'error': 'MemoryViolations: timeline.add'}}
+    asked = []
+
+    def fetch(scene, rep):
+        asked.append(scene)
+        return ['f1', 'f2', 'f3']
+    assert sp.raw_facts_per_answer(rows, 1, fetch) == [1, 0, 3]
+    assert asked == ['z']
+
+
+def test_judge_reps_only_complete_repeats():
+    rows = {(sc, so, sn, r): {} for sc, sn, so in sp.pairs() for r in range(3)}
+    del rows[('control_new', 'sonnet_pass', 'anne2-030', 2)]
+    assert list(sp.judge_reps(rows)) == [0, 1]
+
+
+def test_known_keys_ignores_dropped_repeats():
+    vs = [_v('x', 0, {'a': {'present': False, 'sources': [], 'already_in_memory': False}}),
+          _v('x', 2, {'a': {'present': False, 'sources': [], 'already_in_memory': True}})]
+    assert sp.known_keys(vs, 2) == set()
+    assert sp.known_keys(vs, 3) == {'a'}

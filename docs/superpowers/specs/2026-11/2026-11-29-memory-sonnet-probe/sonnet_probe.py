@@ -239,14 +239,35 @@ def complete_reps(rows: dict, pair_list) -> int:
     return n
 
 
-def known_keys(verdicts) -> set[str]:
-    return {k for v in verdicts for k, f in v['facts'].items() if f['already_in_memory']}
+def known_keys(verdicts, n: int = REPEATS) -> set[str]:
+    return {k for v in verdicts if v['rep'] < n for k, f in v['facts'].items() if f['already_in_memory']}
+
+
+def judge_reps(rows: dict) -> range:
+    """Повтори для пакета судді: лише повні (після зупинки за бюджетом неповний повтор не судиться)."""
+    n = complete_reps(rows, pairs())
+    if not n:
+        raise SystemExit('немає жодного повного повтору')
+    return range(n)
+
+
+def raw_facts_per_answer(rows: dict, n: int, fetch) -> list[int]:
+    """facts.add на відповідь V0 Sonnet: для відхилених перевіркою (MemoryViolations) — з сирої відповіді (fetch),
+    для решти — з прийнятих записів (обрізана чи інша відмова — 0)."""
+    counts = []
+    for (scope, source, scene, rep), r in rows.items():
+        if source != 'sonnet_v0' or rep >= n:
+            continue
+        if r.get('error', '').startswith('MemoryViolations'):
+            counts.append(len(fetch(scene, rep)))
+        else:
+            counts.append(sum(1 for e in r['records'] if e['category'] == 'facts' and e['operation'] == 'add'))
+    return counts
 
 
 def share(verdicts, source: str, n: int) -> float:
     """Частка фактоповторів (без фактів, уже наявних у пам'яті) із записом джерела, у повторах < n."""
-    known = known_keys(verdicts)
-    keys = {k for v in verdicts for k in v['facts']} - known
+    keys = {k for v in verdicts for k in v['facts']} - known_keys(verdicts, n)
     if not keys or not n:
         return 0.0
     hits = sum(1 for v in verdicts if v['rep'] < n for k, f in v['facts'].items()
@@ -256,7 +277,7 @@ def share(verdicts, source: str, n: int) -> float:
 
 def patches_passed(verdicts, source: str, n: int, keys=None) -> list[str]:
     """Латки мірки, записані джерелом у ≥ ⌈2n/3⌉ повторах < n."""
-    keys = set(keys or probe.MEASURE) - known_keys(verdicts)
+    keys = set(keys or probe.MEASURE) - known_keys(verdicts, n)
     need = math.ceil(2 * n / 3)
     count: dict[str, int] = {}
     for v in verdicts:
@@ -285,11 +306,12 @@ def cmd_pack_judge(work: Path, scope: str, out: Path) -> None:
     s = Setup(work, paid=False)
     rows = load_rows()
     mapping = {'scenes': {}}
+    reps_to_judge = judge_reps(rows)
     (out / 'scenes').mkdir()
     characters = [{'name': c['name'], 'aliases': c.get('aliases', [])} for c in s.corp.cast.get('characters', [])]
     for scene in SCOPE_SCENES[scope]:
         reps, rep_map = [], {}
-        for rep in range(REPEATS):
+        for rep in reps_to_judge:
             pool = []
             for source in SCOPE_SOURCES[scope]:
                 row = rows.get((scope, source, scene, rep))
@@ -398,8 +420,7 @@ def cmd_report(work: Path) -> None:
     d1 = round(b['sonnet_v0']['control_share'] - b['haiku_v0']['control_share'], 3)
     d2 = round(b['sonnet_pass']['control_share'] - b['haiku_pass']['control_share'], 3)
     incomplete = [k for k in rows if k[3] >= n and k[1].startswith('sonnet')]
-    raw_facts = [len(raw_adds(s, scene, 'sonnet_v0', rep, 'facts'))
-                 for scope in SCOPE_SCENES for scene in SCOPE_SCENES[scope] for rep in range(n)]
+    raw_facts = raw_facts_per_answer(rows, n, lambda scene, rep: raw_adds(s, scene, 'sonnet_v0', rep, 'facts'))
     violations: dict[str, int] = {}
     for (sc, so, _, rep), r in rows.items():
         if so == 'sonnet_v0' and rep < n and r.get('error', '').startswith('MemoryViolations'):
