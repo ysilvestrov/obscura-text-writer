@@ -234,6 +234,8 @@ def identity(args, corpus: Corpus) -> dict:
         basis.update(pass_model=args.pass_model, pass_effort=args.pass_effort, pass_id=fact_pass.pass_id())
     if getattr(args, 'memory_failure', 'stop') != 'stop':
         basis['memory_failure'] = args.memory_failure
+    if getattr(args, 'fact_select', None) is not None:
+        basis['fact_select'] = args.fact_select
     full = {**basis, 'configs': list(args.configs), 'repeats': args.repeats}
     # Builds do not read the check/judge/K0 prompts, the check budget nor the scoring code: the build cost memo is keyed
     # like the built-series pickle (inputs.code_hash), so it survives check-prompt and scoring iterations.
@@ -540,6 +542,9 @@ def print_plan(args, corpus: Corpus, lines: list[Line], already: Decimal = Decim
           '"measured" rows use per-call means of paid calls of earlier runs of this model/effort (a mean from a subset '
           'run may underestimate a full run). Check/K0/judge cache hits are not predicted. The estimate is an upper '
           'bound only with assumptions or full-run measurements; the per-call ledger guard caps spend either way.')
+    if getattr(args, 'fact_select', None) is not None:
+        print(f'--fact-select {args.fact_select}: the K1f check rows use the measured mean of all continuity checks of this '
+              'model; the selected input is near the K1 size, so the real K1f check cost is nearer the K1 one.')
     spent = ledger.spent()
     remaining = CAP_USD - spent
     print(f'Ledger: spent {spent} / cap {CAP_USD} USD, remaining {remaining}')
@@ -759,6 +764,7 @@ def execute(args, corpus: Corpus, ident: dict, out_dir: Path, client=None) -> di
 
 
 def _run_phases(args, corpus, transport, run_phase, built, control_built, runs, budget) -> None:
+    base_builds: dict = {}  # arm -> K1 build lent to the K1f check of --fact-select
     for ph in phases(args.configs, args.repeats):
         c = ph.config
         extra = {'pass_transport': transport.pass_transport} if c == 'K1f' else {}
@@ -775,8 +781,23 @@ def _run_phases(args, corpus, transport, run_phase, built, control_built, runs, 
             scenes = corpus.patched if ph.arm == 'patched' else corpus.control
             source = built[c] if ph.arm == 'patched' else control_built[c]
             log: dict = {}
-            found = run_phase(ph, lambda: run_check(scenes, source, c, transport, repeat=ph.repeat,
-                                                    char_budget=None if c == 'K4' else budget, inputs_log=log))
+            def check(scenes=scenes, source=source, c=c, ph=ph, log=log):
+                extra = {}
+                if c == 'K1f' and getattr(args, 'fact_select', None) is not None:
+                    # The K1 build of the same arm tells the K1 records from the pass facts. Taken from this run's builds
+                    # or loaded (built cache; the build code does not change with the selection) inside the phase, and
+                    # kept apart from the run's builds, so K1 stays out of build_stats when not in --configs.
+                    pool = built if ph.arm == 'patched' else control_built
+                    base = pool.get('K1') or base_builds.get(ph.arm)
+                    if base is None:
+                        kept = {'memory_failure': args.memory_failure} if getattr(args, 'memory_failure', 'stop') != 'stop' else {}
+                        base = base_builds[ph.arm] = build_series(scenes, corpus.books, 'K1', transport, cast=corpus.cast,
+                                                                  bible=corpus.bible, patches=[], **kept)
+                    extra['fact_select'] = (args.fact_select, base)
+                return run_check(scenes, source, c, transport, repeat=ph.repeat, char_budget=None if c == 'K4' else budget,
+                                 inputs_log=log, **extra)
+
+            found = run_phase(ph, check)
             runs.append({'key': f'{c}/r{ph.repeat}/{ph.arm}', 'config': c, 'repeat': ph.repeat, 'arm': ph.arm,
                          'findings': found, 'inputs_log': log, 'phase': ph.key})
         elif ph.kind == 'k0':
@@ -1058,6 +1079,8 @@ def parser() -> argparse.ArgumentParser:
     p.add_argument('--memory-failure', choices=('stop', 'keep-past'), default='stop',
                    help='scene memory rejected after all retries: stop the run (default) or keep the memory before the '
                         'scene and go on (counted in stats.memory_failed); the same for every config')
+    p.add_argument('--fact-select', type=int, default=None, metavar='N',
+                   help='K1f check input: every K1 record plus only the N pass facts nearest to the scene text')
     p.add_argument('--run-cap', type=Decimal, default=None,
                    help='experiment cap in USD over the ledger at the first start of the label (checked before every call)')
     return p
@@ -1086,6 +1109,8 @@ def main(argv=None, *, client=None) -> int:
             if not args.pass_model:
                 raise Refused('K1f needs --pass-model (the model of the stable-facts pass)')
             prices([args.pass_model])
+        if getattr(args, 'fact_select', None) is not None and ('K1f' not in args.configs or args.fact_select < 1):
+            raise Refused('--fact-select N (N >= 1) selects the pass facts of K1f; add K1f to --configs')
         if args.gate and args.set != 'heldout':
             raise Refused('--gate runs on --set heldout only')
         if args.paid and args.set == 'heldout':
