@@ -149,6 +149,16 @@ def _corpus(results: dict):
     return run.load_corpus(results['meta']['set'], results['meta']['subset'])
 
 
+def stopped_before(run_dir: Path) -> dict | None:
+    """partial.json of a budget stop, unless a later resume finished the run (results.json newer than it)."""
+    partial, results = run_dir / 'partial.json', run_dir / 'results.json'
+    if not partial.exists():
+        return None
+    if results.exists() and results.stat().st_mtime >= partial.stat().st_mtime:
+        return None
+    return json.loads(partial.read_text(encoding='utf-8'))
+
+
 def cmd_pack(label: str, out: Path) -> None:
     from continuity_bench import score
     results = _results(label)
@@ -232,8 +242,7 @@ def cmd_report(label: str) -> None:
               if row['K1f'].get('diagnosis') and any(d != 0 for d in row['K1f']['diagnosis'])}
     report = {'label': label, 'verdict': answer, 'extraction_loss': loss, 'metrics': metrics,
               'pass_costs': pass_costs(calls), 'k1f_missed': missed,
-              'stopped_before': json.loads((run_dir / 'partial.json').read_text(encoding='utf-8'))
-              if (run_dir / 'partial.json').exists() else None,
+              'stopped_before': stopped_before(run_dir),
               'pass_failed': failed, 'inconclusive': stuck,
               'pass_stats': {arm: {k: v for k, v in results['build_stats'].get(f'K1f:{arm}', {}).items()
                                    if k in ('pass_calls', 'pass_failed')} for arm in ('patched', 'control')},

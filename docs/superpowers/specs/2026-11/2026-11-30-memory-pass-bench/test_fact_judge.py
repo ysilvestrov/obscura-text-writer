@@ -100,3 +100,15 @@ def test_pass_costs_count_only_the_pass_calls():
     got = fj.pass_costs(rows)
     assert got == {'calls': 2, 'paid_calls': 1, 'usd_paid': '0.05', 'usd_incl_cached': '0.09',
                    'prompt_avg': 100, 'completion_avg': 10}
+
+
+def test_stopped_before_ignores_a_partial_older_than_the_results(tmp_path):
+    import os
+    (tmp_path / 'partial.json').write_text('{"complete": false}', encoding='utf-8')
+    (tmp_path / 'results.json').write_text('{}', encoding='utf-8')
+    os.utime(tmp_path / 'partial.json', (1000, 1000))
+    assert fj.stopped_before(tmp_path) is None
+    os.utime(tmp_path / 'partial.json', (9_999_999_999, 9_999_999_999))
+    assert fj.stopped_before(tmp_path) == {'complete': False}
+    (tmp_path / 'partial.json').unlink()
+    assert fj.stopped_before(tmp_path) is None
