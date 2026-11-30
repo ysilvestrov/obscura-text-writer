@@ -52,6 +52,6 @@
 
 ## Файли
 
-- `report-k1f-haiku-2.json` — вивід `fact_judge.py --report k1f-haiku-2`;
-- `judge-answer-k1f-haiku-2.json` — відповідь судді пам'яті (id записів; мапа id → записи лежить у корені стендів, `judge/k1f-haiku-2-map.json`);
+- `report.json` — звіт `fact_judge.py --report k1f-haiku-2`;
+- `judge-answer-k1f-haiku-2.json` — сира відповідь судді пам'яті; `judge/k1f-haiku-2-map.json` — мапа id → записи пам'яті конфігурацій, `judge/k1f-haiku-2-verdicts.json` — прийняті вердикти;
 - `fact_judge.py`, `judge-task.md`, `test_fact_judge.py` — інструмент судді та його тести.
