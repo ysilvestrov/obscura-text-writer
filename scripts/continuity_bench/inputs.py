@@ -9,6 +9,10 @@ product character extraction, scene plans and the series bible, reference facts 
 - K3: K2 + a plan of every scene (stand prompt `prompts/scene_plan_en_v1.txt`) + the series bible.
 - K4: K1 + one `facts` record per patch (text and quote = `fact_quote`) in the memory of the scene holding it and every
   later one. K4 sends exactly the K1 requests: the records are an overlay kept in step with the K1 journal.
+- K1f: K1 + the `facts.add` records of the stable-facts pass of PR #373 (`fact_pass`) on a second transport (its own
+  model), one pass per scene over the overlay memory, so the pass sees its own earlier facts. The K1 requests are
+  sent unchanged; a pass answer rejected after the retries or cut leaves the scene without pass records
+  (`stats['pass_failed']`).
 
 The result is pickled to ROOT/built/<series>-<config>-<hash>.pkl; a repeat with the same inputs calls no model.
 """
@@ -23,11 +27,12 @@ from storygen.generation.prompts import role_prompt
 from storygen.language import load_prompt
 from storygen.memory.journal import MemoryEvent, MemoryJournal, stable_id, validate_memory_journal
 
-from . import mirror
+from . import fact_pass, mirror
 from .corpus import ROOT, Book, Scene
 from .patches import Patch, _normalize_map, locate, normalize
 
-CONFIGS = ('K1', 'K2', 'K2u', 'K3', 'K4')
+CONFIGS = ('K1', 'K2', 'K2u', 'K3', 'K4', 'K1f')
+OVERLAY_CONFIGS = ('K4', 'K1f')
 CARD_CONFIGS = ('K2', 'K2u', 'K3')
 CAST_CONFIGS = ('K2', 'K3')
 CACHE_VERSION = 1
@@ -59,7 +64,7 @@ PRODUCT_MODULES = (
     'memory/series_start.py', 'memory/story_time.py', 'memory/violations.py', 'memory/wire_v3.py', 'memory/wire_v4.py', 'memory/wire_v5.py',
     'prompt_contracts.py', 'providers/models.py', 'providers/requests.py', 'scene_description.py',
     'storage/locations.py', 'storage/series.py', 'token_budget/service.py')
-STAND_MODULES = ('inputs.py', 'mirror.py', 'patches.py', 'transport.py')
+STAND_MODULES = ('inputs.py', 'mirror.py', 'patches.py', 'transport.py', 'fact_pass.py')
 
 
 def code_hash() -> str:
@@ -83,7 +88,8 @@ def _sha(text: str) -> str:
     return hashlib.sha256(text.encode('utf-8')).hexdigest()
 
 
-def prompt_hash(scenes: list[Scene], books: list[Book], config: str, transport, role, *, cast, bible, patches) -> str:
+def prompt_hash(scenes: list[Scene], books: list[Book], config: str, transport, role, *, cast, bible, patches,
+                pass_transport=None) -> str:
     """Everything the built series depends on: config, model and effort, the memory role, every prompt used, the books
     and the exact scene texts, and the cast / bible / patches where the config reads them."""
     payload = {
@@ -98,27 +104,34 @@ def prompt_hash(scenes: list[Scene], books: list[Book], config: str, transport, 
         'bible': bible if config == 'K3' else None,
         'patches': [asdict(p) for p in patches] if config == 'K4' else None,
     }
+    if config == 'K1f':
+        payload['pass'] = {'model': getattr(pass_transport, 'model', None), 'effort': getattr(pass_transport, 'effort', None),
+                           'pass_id': fact_pass.pass_id()}
     return _sha(json.dumps(payload, sort_keys=True, ensure_ascii=False, default=str))[:16]
 
 
 def build_series(scenes: list[Scene], books: list[Book], config: str, transport, *, cast: dict | None,
-                 bible: str | None, patches: list[Patch]) -> BuiltSeries:
+                 bible: str | None, patches: list[Patch], pass_transport=None) -> BuiltSeries:
     if config not in CONFIGS:
         raise ValueError(f'unknown config {config}')
+    if config == 'K1f' and pass_transport is None:
+        raise ValueError('K1f needs the transport of the stable-facts pass')
     if config in CAST_CONFIGS and cast is None:
         raise ValueError(f'{config} needs the cast file of the series')
     books = sorted(books, key=lambda b: b.order)
     role = mirror.memory_role(transport.settings.provider)
     if not mirror.same_endpoint(role.provider, transport.settings.provider):  # checked once, never in a retried call
         raise ValueError('the memory role must use the transport provider')
-    digest = prompt_hash(scenes, books, config, transport, role, cast=cast, bible=bible, patches=patches)
+    digest = prompt_hash(scenes, books, config, transport, role, cast=cast, bible=bible, patches=patches,
+                         pass_transport=pass_transport)
     path = Path(ROOT) / 'built' / f'{books[0].series}-{config}-{digest}.pkl'
     if path.exists():
         with path.open('rb') as handle:
             built = pickle.load(handle)
         built.stats['built'] = path.stem  # the run names the build it read (older pickles lack the key)
         return built
-    built = _build(scenes, books, config, transport, role, cast=cast, bible=bible, patches=patches)
+    built = _build(scenes, books, config, transport, role, cast=cast, bible=bible, patches=patches,
+                   pass_transport=pass_transport)
     built.stats['built'] = path.stem
     path.parent.mkdir(parents=True, exist_ok=True)
     tmp = path.with_name(path.name + '.tmp')
@@ -172,6 +185,29 @@ def _memory(transport, role, book, scene, past, sources, numbers, text, stats) -
     raise AssertionError('unreachable')
 
 
+def _pass(transport, role, book, scene, past, sources, numbers, text, stats) -> list[MemoryEvent]:
+    """The kept facts.add events of the stable-facts pass over `past` (the overlay memory); [] after a rejected or cut
+    answer (scene id in stats['pass_failed'])."""
+    request = mirror.memory_request(role, book, scene, past, text, numbers)
+    system = fact_pass.pass_system(request.system)
+    prose_id = scene.heads['prose']
+    for attempt in range(mirror.MEMORY_RETRIES + 1):
+        reply = transport.call('memory', system, request.user, None, f'pass:{scene.id}', fragments=request.fragments,
+                               salt=f'retry{attempt}' if attempt else '', settings=role)
+        stats['pass_calls'] += 1
+        last = getattr(transport, 'last', None)
+        if last is not None and last.finish == 'length':
+            break
+        try:
+            with fact_pass.pass_limit():
+                journal = mirror.parse_answer(role, request, past, sources, reply, scene.id, text, prose_id)
+            return fact_pass.kept_facts(journal.events[len(past.events):], reply)
+        except ValueError:
+            continue
+    stats['pass_failed'].append(scene.id)
+    return []
+
+
 def _plan(transport, scene: Scene) -> str:
     user = f'Scene: {scene.title}\n\n{scene.text}'
     for attempt in range(PLAN_RETRIES + 1):
@@ -186,8 +222,11 @@ def _plan(transport, scene: Scene) -> str:
     raise RuntimeError(f'no scene plan for {scene.id}')
 
 
-def _build(scenes, books, config, transport, role, *, cast, bible, patches) -> BuiltSeries:
+def _build(scenes, books, config, transport, role, *, cast, bible, patches, pass_transport=None) -> BuiltSeries:
     stats = {'memory_calls': 0, 'memory_retries': 0, 'narrowed': 0}
+    if config == 'K1f':
+        stats.update(pass_calls=0, pass_failed=[])
+        pass_role = mirror.memory_role(pass_transport.settings.provider)
     facts = _fact_events(scenes, patches) if config == 'K4' else {}
     with_cards = config in CARD_CONFIGS
     journals: dict[str, MemoryJournal] = {}
@@ -218,7 +257,7 @@ def _build(scenes, books, config, transport, role, *, cast, bible, patches) -> B
             past, start_text = mirror.series_start(*previous, start_id)
             sources, numbers = {start_id: start_text}, {start_id: 0}
             starts[book.key] = (past, start_text, start_id)
-            if config == 'K4':
+            if config in OVERLAY_CONFIGS:
                 overlay, overlay_text = mirror.series_start(*overlay_previous, start_id)
                 overlay_sources = {start_id: overlay_text}
                 starts[book.key] = (overlay, overlay_text, start_id)
@@ -226,9 +265,14 @@ def _build(scenes, books, config, transport, role, *, cast, bible, patches) -> B
             text = prose[item.id]
             journal = _memory(transport, role, state, item, past, sources, numbers, text, stats)
             prose_id = item.heads['prose']
-            if config == 'K4':
+            if config in OVERLAY_CONFIGS:
                 new = journal.events[len(past.events):]
-                added = [_fact_event(patch_id, fact, quote, prose_id) for patch_id, fact, quote in facts.get(item.id, [])]
+                if config == 'K4':
+                    added = [_fact_event(patch_id, fact, quote, prose_id) for patch_id, fact, quote in facts.get(item.id, [])]
+                else:
+                    seen = {e.claim_id for e in overlay.events + new}
+                    added = [e for e in _pass(pass_transport, pass_role, state, item, overlay, overlay_sources, numbers,
+                                              text, stats) if e.claim_id not in seen]
                 before = overlay
                 overlay = MemoryJournal(schema_version=max(journal.schema_version, overlay.schema_version),
                                         source_prose_ids=journal.source_prose_ids, events=before.events + new + added)
@@ -237,9 +281,9 @@ def _build(scenes, books, config, transport, role, *, cast, bible, patches) -> B
             sources[prose_id] = text
             numbers[prose_id] = item.position + 1
             past = journal
-            journals[item.id] = overlay if config == 'K4' else journal
+            journals[item.id] = overlay if config in OVERLAY_CONFIGS else journal
         previous = (past, dict(sources))
-        if config == 'K4':
+        if config in OVERLAY_CONFIGS:
             overlay_previous = (overlay, dict(overlay_sources))
     cards = None
     if with_cards:
