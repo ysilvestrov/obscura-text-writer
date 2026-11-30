@@ -90,3 +90,13 @@ def test_inconclusive_share_counts_each_arm_against_its_own_scenes():
     """8 of 61 scenes fail in both arms (same scene ids): 13% of an arm, not 8 of 122."""
     failed = [f's{i}' for i in range(8)]
     assert fj.inconclusive({'patched': failed, 'control': failed}, {'x'}, {'patched': 61, 'control': 61})
+
+
+def test_pass_costs_count_only_the_pass_calls():
+    rows = [{'model': 'claude-sonnet-5-5', 'label': 'pass:a', 'cached': False, 'usd': '0.05', 'prompt': 100, 'completion': 10},
+            {'model': 'claude-sonnet-5-5', 'label': 'pass:b', 'cached': True, 'usd': '0', 'prompt': 0, 'completion': 0,
+             'orig_usd': '0.04'},
+            {'model': 'claude-haiku-5-5', 'label': 'memory:a', 'cached': False, 'usd': '0.01', 'prompt': 50, 'completion': 5}]
+    got = fj.pass_costs(rows)
+    assert got == {'calls': 2, 'paid_calls': 1, 'usd_paid': '0.05', 'usd_incl_cached': '0.09',
+                   'prompt_avg': 100, 'completion_avg': 10}

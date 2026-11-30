@@ -118,6 +118,18 @@ def verdict(l_k1: int, l_k1f: int, recall_k1: float, recall_k1f: float, fa_k1: f
     return 'частково'
 
 
+def pass_costs(rows: list[dict]) -> dict:
+    """Виклики проходу (мітка `pass:`) з журналу прогону: кількість, оплачені, USD (і з кешованими за orig_usd), токени."""
+    from decimal import Decimal
+    calls = [r for r in rows if str(r.get('label', '')).startswith('pass:')]
+    paid = [r for r in calls if not r.get('cached')]
+    usd = sum((Decimal(r.get('usd') or '0') for r in paid), Decimal('0'))
+    total = usd + sum((Decimal(r.get('orig_usd') or '0') for r in calls if r.get('cached')), Decimal('0'))
+    return {'calls': len(calls), 'paid_calls': len(paid), 'usd_paid': str(usd), 'usd_incl_cached': str(total),
+            'prompt_avg': round(sum(r.get('prompt', 0) for r in paid) / max(len(paid), 1)),
+            'completion_avg': round(sum(r.get('completion', 0) for r in paid) / max(len(paid), 1))}
+
+
 # ---------------------------------------------------------------- IO
 
 def _results(label: str) -> dict:
@@ -213,7 +225,15 @@ def cmd_report(label: str) -> None:
                       'input': [x[patch] for x in inputs[c]],
                       'diagnosis': [d.get(patch) for d in diags[c]]}
         table[patch] = row
+    from continuity_bench.corpus import ROOT
+    run_dir = Path(ROOT) / 'runs' / label
+    calls = [json.loads(line) for line in (run_dir / 'calls.jsonl').read_text(encoding='utf-8').splitlines() if line]
+    missed = {patch: row['K1f'] for patch, row in table.items()
+              if row['K1f'].get('diagnosis') and any(d != 0 for d in row['K1f']['diagnosis'])}
     report = {'label': label, 'verdict': answer, 'extraction_loss': loss, 'metrics': metrics,
+              'pass_costs': pass_costs(calls), 'k1f_missed': missed,
+              'stopped_before': json.loads((run_dir / 'partial.json').read_text(encoding='utf-8'))
+              if (run_dir / 'partial.json').exists() else None,
               'pass_failed': failed, 'inconclusive': stuck,
               'pass_stats': {arm: {k: v for k, v in results['build_stats'].get(f'K1f:{arm}', {}).items()
                                    if k in ('pass_calls', 'pass_failed')} for arm in ('patched', 'control')},
