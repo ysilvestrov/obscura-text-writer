@@ -38,7 +38,7 @@ from bench_paths import legacy_guard  # noqa: E402
 from continuity_bench import check as check_mod  # noqa: E402
 from continuity_bench import judge as judge_mod  # noqa: E402
 from continuity_bench import k0 as k0_mod  # noqa: E402
-from continuity_bench import mirror  # noqa: E402
+from continuity_bench import fact_pass, mirror  # noqa: E402
 from continuity_bench.check import Finding, run_check  # noqa: E402
 from continuity_bench.corpus import ROOT, Scene, fetch, load_manifest, split_scenes  # noqa: E402
 from continuity_bench.inputs import CARD_CONFIGS, CAST_CONFIGS, CONFIGS, build_series, code_hash, plan_prompt, prompt_hash  # noqa: E402
@@ -63,11 +63,12 @@ def subset_arg(value: str) -> str:
     raise argparse.ArgumentTypeError(f'subset must be one of {", ".join(SUBSETS)} or head-<N>k-each')
 
 
-ORDER = ('K1', 'K4', 'K2u', 'K2', 'K3')  # build order: K4 reuses the K1 memory requests, K3 the K2 ones
+ORDER = ('K1', 'K4', 'K1f', 'K2u', 'K2', 'K3')  # build order: K4 and K1f reuse the K1 memory requests, K3 the K2 ones
 ALL_CONFIGS = ('K0',) + CONFIGS
-MEMORY_GROUP = {'K1': 'plain', 'K4': 'plain', 'K2u': 'raw', 'K2': 'cast', 'K3': 'cast'}
-PARTNER = {'K4': 'K1', 'K3': 'K2'}  # same memory requests (plan dedup; paid costs come from the cache-key record)
+MEMORY_GROUP = {'K1': 'plain', 'K4': 'plain', 'K1f': 'plain', 'K2u': 'raw', 'K2': 'cast', 'K3': 'cast'}
+PARTNER = {'K4': 'K1', 'K1f': 'K1', 'K3': 'K2'}  # same memory requests (plan dedup; paid costs come from the cache-key record)
 GATE_REPEATS = 3
+PASS_CALL_USD = Decimal('0.052')  # mean cost of a Sonnet 5.5 stable-facts pass call (PR #376), plan assumption
 TOKENS_PER_WORD = 1.3
 CHARS_PER_TOKEN = 3
 EXTRACT_GROUP_WORDS = 5000  # storygen.characters.extract_plan.DEFAULT_GROUP_WORDS
@@ -229,6 +230,8 @@ def identity(args, corpus: Corpus) -> dict:
         'patches_sha256': _sha_file(corpus.files['patches']), 'manifest_sha256': _sha_file(corpus.files['manifest']),
         'cast_sha256': _sha_file(corpus.files['cast']), 'bible_sha256': _sha_file(corpus.files['bible']),
     }
+    if 'K1f' in args.configs:
+        basis.update(pass_model=args.pass_model, pass_effort=args.pass_effort, pass_id=fact_pass.pass_id())
     full = {**basis, 'configs': list(args.configs), 'repeats': args.repeats}
     # Builds do not read the check/judge/K0 prompts, the check budget nor the scoring code: the build cost memo is keyed
     # like the built-series pickle (inputs.code_hash), so it survives check-prompt and scoring iterations.
@@ -354,12 +357,14 @@ class Line:
     usd: Decimal = Decimal('0')
 
 
-def _built_exists(scenes, corpus, config, model, effort, patches) -> bool:
+def _built_exists(scenes, corpus, config, model, effort, patches, pass_model=None, pass_effort=None) -> bool:
     from storygen.providers.models import ProviderSettings, RoleSettings
     provider = ProviderSettings(provider='anthropic', model=model, response_mode='json_schema', anthropic_effort=effort)
     stub = SimpleNamespace(model=model, effort=effort, settings=RoleSettings(provider=provider))
     role = mirror.memory_role(provider)
-    digest = prompt_hash(scenes, corpus.books, config, stub, role, cast=corpus.cast, bible=corpus.bible, patches=patches)
+    passer = SimpleNamespace(model=pass_model, effort=pass_effort) if config == 'K1f' else None
+    digest = prompt_hash(scenes, corpus.books, config, stub, role, cast=corpus.cast, bible=corpus.bible, patches=patches,
+                         pass_transport=passer)
     return (Path(ROOT) / 'built' / f'{corpus.books[0].series}-{config}-{digest}.pkl').exists()
 
 
@@ -410,7 +415,8 @@ def plan(args, corpus: Corpus) -> list[Line]:
         if ph.kind == 'build':
             patches = corpus.patches if (ph.arm == 'patched' and ph.config == 'K4') else []
             group = (ph.arm, MEMORY_GROUP[ph.config])
-            if _built_exists(scenes, corpus, ph.config, args.model, args.effort, patches):
+            if _built_exists(scenes, corpus, ph.config, args.model, args.effort, patches,
+                             getattr(args, 'pass_model', None), getattr(args, 'pass_effort', None)):
                 lines.append(Line(name, '-', source='built cache'))
                 counted.add(group)
                 continue
@@ -428,6 +434,11 @@ def plan(args, corpus: Corpus) -> list[Line]:
                         out_each=a['out'], thinking_each=a['thinking'])
             else:
                 lines.append(Line(name, 'memory', source=f'shares {PARTNER.get(ph.config, ph.config)} requests'))
+            if ph.config == 'K1f':
+                line = Line(name, 'memory_pass', len(scenes), source=f'assumption: {args.pass_model} '
+                            f'{args.pass_effort}, ${PASS_CALL_USD} per call (PR #376 mean)')
+                line.usd = PASS_CALL_USD * len(scenes)
+                lines.append(line)
             if ph.config == 'K3':
                 a = ASSUMPTIONS['scene_plan']
                 prompt = [TOKENS_PER_WORD * w + len(plan_prompt()) / CHARS_PER_TOKEN for w in words]
@@ -690,15 +701,39 @@ def _review_has_human(path: Path) -> bool:
         return any((row.get('human_basket') or '').strip() for row in csv.DictReader(handle))
 
 
+def run_ledger(spend: Path, out_dir: Path, run_cap: Decimal | None) -> Ledger:
+    """The stand ledger; with `run_cap`, its cap is min(CAP_USD, spent at the label's first start + run_cap). The start
+    is kept in out_dir/spend-start.json, written once, so a resumed label counts from its first start."""
+    ledger = Ledger(spend)
+    if run_cap is None:
+        return ledger
+    marker = Path(out_dir) / 'spend-start.json'
+    if not marker.exists():
+        marker.parent.mkdir(parents=True, exist_ok=True)
+        marker.write_text(json.dumps({'spent': str(ledger.spent())}), encoding='utf-8')
+    start = Decimal(json.loads(marker.read_text(encoding='utf-8'))['spent'])
+    ledger.cap = min(CAP_USD, start + Decimal(run_cap))
+    return ledger
+
+
 def execute(args, corpus: Corpus, ident: dict, out_dir: Path, client=None) -> dict:
-    transport = Metered(args.model, Ledger(Path(ROOT) / 'spend.json'), Path(ROOT) / 'cache', client,
+    ledger = run_ledger(Path(ROOT) / 'spend.json', out_dir, getattr(args, 'run_cap', None))
+    transport = Metered(args.model, ledger, Path(ROOT) / 'cache', client,
                         effort=args.effort, billing_dir=Path(ROOT) / 'billing', log_path=out_dir / 'calls.jsonl')
+    transport.pass_transport = None
+    transports = [transport]
+    if 'K1f' in args.configs:  # the pass model shares the ledger, so the cap holds over both transports
+        transport.pass_transport = Metered(args.pass_model, ledger, Path(ROOT) / 'cache', client, effort=args.pass_effort,
+                                           billing_dir=Path(ROOT) / 'billing', log_path=out_dir / 'calls.jsonl')
+        transports.append(transport.pass_transport)
     costs: dict[str, dict] = {}
 
-    transport.subset = corpus.subset
+    for t in transports:
+        t.subset = corpus.subset
 
     def run_phase(ph: Phase, fn):
-        transport.phase = ph.key
+        for t in transports:
+            t.phase = ph.key
         print(f'[{ph.key}] ...', flush=True)
         start = time.perf_counter()
         value = fn()
@@ -722,12 +757,14 @@ def execute(args, corpus: Corpus, ident: dict, out_dir: Path, client=None) -> di
 def _run_phases(args, corpus, transport, run_phase, built, control_built, runs, budget) -> None:
     for ph in phases(args.configs, args.repeats):
         c = ph.config
+        extra = {'pass_transport': transport.pass_transport} if c == 'K1f' else {}
         if ph.kind == 'build' and ph.arm == 'patched':
             built[c] = run_phase(ph, lambda: build_series(corpus.patched, corpus.books, c, transport, cast=corpus.cast,
-                                                          bible=corpus.bible, patches=corpus.patches))
+                                                          bible=corpus.bible, patches=corpus.patches, **extra))
         elif ph.kind == 'build':
             control_built[c] = run_phase(ph, lambda: build_series(corpus.control, corpus.books, c, transport,
-                                                                  cast=corpus.cast, bible=corpus.bible, patches=[]))
+                                                                  cast=corpus.cast, bible=corpus.bible, patches=[],
+                                                                  **extra))
         elif ph.kind == 'check':
             scenes = corpus.patched if ph.arm == 'patched' else corpus.control
             source = built[c] if ph.arm == 'patched' else control_built[c]
@@ -1008,6 +1045,11 @@ def parser() -> argparse.ArgumentParser:
                    help='memory budget of K1-K3 in product-section characters (default: the product auditor input '
                         'limit, max_input_chars of the derived auditor role)')
     p.add_argument('--label', default=None, help='run label (default: <set>-<UTC time>)')
+    p.add_argument('--pass-model', default=None, help='model of the stable-facts pass of K1f (e.g. claude-sonnet-5-5)')
+    p.add_argument('--pass-effort', choices=('low', 'medium', 'high', 'xhigh', 'max'), default=None,
+                   help='Anthropic effort of the K1f pass')
+    p.add_argument('--run-cap', type=Decimal, default=None,
+                   help='experiment cap in USD over the ledger at the first start of the label (checked before every call)')
     return p
 
 
@@ -1030,6 +1072,10 @@ def main(argv=None, *, client=None) -> int:
         if args.repeats < 1:
             raise Refused('--repeats must be at least 1')
         prices([args.model])  # KeyError for a model without a price
+        if 'K1f' in args.configs:
+            if not args.pass_model:
+                raise Refused('K1f needs --pass-model (the model of the stable-facts pass)')
+            prices([args.pass_model])
         if args.gate and args.set != 'heldout':
             raise Refused('--gate runs on --set heldout only')
         if args.paid and args.set == 'heldout':
@@ -1064,6 +1110,11 @@ def main(argv=None, *, client=None) -> int:
         estimate = print_plan(args, corpus, plan(args, corpus), already)
         try:
             Ledger(Path(ROOT) / 'spend.json').ensure(estimate)
+            if args.run_cap is not None:
+                marker = out_dir / 'spend-start.json'
+                start = (Decimal(json.loads(marker.read_text(encoding='utf-8'))['spent']) if marker.exists()
+                         else Ledger(Path(ROOT) / 'spend.json').spent())
+                Ledger(Path(ROOT) / 'spend.json', cap=min(CAP_USD, start + args.run_cap)).ensure(estimate)
         except BudgetExceeded as exc:
             raise Refused(f'refused before any model call: {exc}', code=3) from exc
         if args.gate and resume is None:

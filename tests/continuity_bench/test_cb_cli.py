@@ -498,3 +498,92 @@ def test_patch_echo_goes_through_results_review_and_report(root, capsys):
     assert run.main(['--report', 'echo']) == 2
     err = capsys.readouterr().err
     assert 'rule basket' in err and 'Traceback' not in err
+
+
+# ---------------------------------------------------------------- K1f: pass model, experiment cap (spec 2026-11-30)
+
+PASS_SEEN = []
+
+
+@pytest.fixture
+def k1f_build(root, monkeypatch):
+    """The fake build plus one call of the pass transport per scene for K1f."""
+    PASS_SEEN.clear()
+    inner = run.build_series
+
+    def fake(scenes, books, config, transport, *, cast, bible, patches, pass_transport=None):
+        if config == 'K1f':
+            PASS_SEEN.append((pass_transport.model, pass_transport.effort, pass_transport.ledger is transport.ledger))
+            for s in scenes:
+                pass_transport.call('scene_plan', 'P', s.text, PLAN_SCHEMA, f'fakepass:{s.id}')
+        return inner(scenes, books, config, transport, cast=cast, bible=bible, patches=patches)
+
+    monkeypatch.setattr(run, 'build_series', fake)
+    return root
+
+
+K1F = ['--configs', 'K1,K1f', '--pass-model', 'claude-sonnet-5-5', '--pass-effort', 'medium']
+
+
+def test_k1f_refused_without_pass_model(root, capsys):
+    assert run.main(['--plan', '--set', 'dev', '--configs', 'K1,K1f']) == 2
+    assert '--pass-model' in capsys.readouterr().err
+
+
+def test_plan_has_pass_line(root, capsys):
+    assert run.main(['--plan', '--set', 'dev', '--model', 'claude-haiku-5-5'] + K1F) == 0
+    out = capsys.readouterr().out
+    assert 'memory_pass' in out and 'claude-sonnet-5-5' in out
+
+
+def test_k1f_paid_run_uses_pass_transport_on_the_shared_ledger(k1f_build, capsys):
+    client = FakeClient()
+    assert _paid(['--paid', '--set', 'dev', '--label', 'k1f', '--run-cap', '15'] + K1F, client) == 0
+    assert PASS_SEEN and all(seen == ('claude-sonnet-5-5', 'medium', True) for seen in PASS_SEEN)
+    models = {e['model'] for e in Ledger(k1f_build / 'spend.json').entries()}
+    assert 'claude-sonnet-5-5' in models
+    ident = json.loads((k1f_build / 'runs' / 'k1f' / 'run.json').read_text(encoding='utf-8'))['identity']
+    assert ident['pass_model'] == 'claude-sonnet-5-5' and ident['pass_id'] == '7e947b99ce99'
+
+
+def test_run_ledger_marker_written_once_and_caps(tmp_path):
+    spend = tmp_path / 'spend.json'
+    Ledger(spend).record('earlier', 'claude-haiku-5-5', 0, 0, Decimal('10'))
+    out = tmp_path / 'runs' / 'x'
+    ledger = run.run_ledger(spend, out, Decimal('15'))
+    assert ledger.cap == Decimal('25')
+    Ledger(spend).record('more', 'claude-haiku-5-5', 0, 0, Decimal('3'))
+    assert run.run_ledger(spend, out, Decimal('15')).cap == Decimal('25')  # the marker is not rewritten
+    assert run.run_ledger(spend, out, Decimal('100')).cap == run.CAP_USD
+    assert run.run_ledger(spend, tmp_path / 'other', None).cap == run.CAP_USD
+
+
+def test_run_cap_stops_the_pass_call_before_the_client(tmp_path):
+    spend = tmp_path / 'spend.json'
+    Ledger(spend).record('earlier', 'claude-haiku-5-5', 0, 0, Decimal('10'))
+    ledger = run.run_ledger(spend, tmp_path / 'runs' / 'x', Decimal('0'))
+    client = FakeClient()
+    passer = run.Metered('claude-sonnet-5-5', ledger, tmp_path / 'cache', client, effort='medium',
+                         log_path=tmp_path / 'calls.jsonl')
+    with pytest.raises(run.BudgetExceeded):
+        passer.call('scene_plan', 'P', 'text', PLAN_SCHEMA, 'fakepass:x')
+    assert client.calls == 0
+
+
+def test_paid_refuses_estimate_over_run_cap(k1f_build, capsys):
+    client = FakeClient()
+    assert _paid(['--paid', '--set', 'dev', '--label', 'tiny', '--run-cap', '0.0000001'] + K1F, client) == 3
+    assert client.calls == 0 and 'refused before any model call' in capsys.readouterr().err
+
+
+def test_k1f_check_uses_char_budget(k1f_build, monkeypatch):
+    seen = {}
+    inner = run.run_check
+
+    def spy(scenes, built, config, transport, *, repeat, char_budget=None, inputs_log=None):
+        seen.setdefault(config, set()).add(char_budget)
+        return inner(scenes, built, config, transport, repeat=repeat, char_budget=char_budget, inputs_log=inputs_log)
+
+    monkeypatch.setattr(run, 'run_check', spy)
+    assert _paid(['--paid', '--set', 'dev', '--label', 'budget', '--char-budget', '5000'] + K1F, FakeClient()) == 0
+    assert seen['K1f'] == {5000} and seen['K1'] == {5000}
