@@ -1,4 +1,5 @@
 import {t,msg,labelEntries,getLocale,uiText,uiAttr,uiHTML,diagnostic} from './i18n.js';
+import {showDiagnostic} from './role-settings-link.js';
 // A reusable panel. Content is always text; publication is performed by the API.
 // REVIEW-BULK-SELECT-S02: an edit "without letters" keeps every word (letters, marks, digits; case-sensitive)
 // of its sentence: dashes, quotes, punctuation, spaces and apostrophes inside words may change, joining or splitting words may not.
@@ -70,7 +71,9 @@ export function mountChangeReview({host,state,api,json,notice,onApplied,onQueued
     proposalNote.hidden=data.source!=='editor_import';uiText(proposalNote,"textContent",()=>(data.source==='editor_import'?t('editor_import.proposal_note'):''));
     const history=data.classification_history||[],last=history.at(-1);
     const statuses={get completed(){return t("m_71fb1279f355")},get failed(){return t("m_5d7bd00d31cf")},get running(){return t("m_e36f5ec8b962")},get cancelled(){return t("m_7b52c9f5fa73")},get interrupted(){return t("m_df6c9d11fd91")}};
-    uiText(classificationInfo,"textContent",()=>((data.classification_provider?t("m_9012a3510d66",{p0:(data.classification_provider.model),p1:(data.classification_provider.provider)}):'')+(data.classification?t("m_791e2bfe3efc",{p0:(data.classification_advice_model||'')}):'')+(last?t("m_c3b35dc36426",{p0:(statuses[last.state]||last.state),p1:(diagnostic(last.error)?' · '+diagnostic(last.error):'')}):(diagnostic(data.classification_reason)||''))));
+    // ROLE-SETTINGS-LINK: with no classifier profile the bare reason links to the Redactor's settings.
+    if(!data.classification_provider&&!data.classification&&!last&&data.classification_reason)showDiagnostic(classificationInfo,data.classification_reason,state.storyId);
+    else uiText(classificationInfo,"textContent",()=>((data.classification_provider?t("m_9012a3510d66",{p0:(data.classification_provider.model),p1:(data.classification_provider.provider)}):'')+(data.classification?t("m_791e2bfe3efc",{p0:(data.classification_advice_model||'')}):'')+(last?t("m_c3b35dc36426",{p0:(statuses[last.state]||last.state),p1:(diagnostic(last.error)?' · '+diagnostic(last.error):'')}):(diagnostic(data.classification_reason)||''))));
     const rows=data.groups??data.edits.map((edit,index)=>({...edit,indices:[index]}));
     const kindLabels={get grammar(){return t("m_47cc828f5912")},get spelling(){return t("m_d24ca9b3179c")},get punctuation(){return t("m_50d0f64a2654")},get wording(){return t("m_a668090555ad")},get unclassified(){return t("m_8537b35c8b70")},get mixed(){return t("m_263fd5722361")}};
     const kindText=edit=>kindLabels[edit.category]||edit.category;
