@@ -7,6 +7,7 @@ import {createTextEditor} from './text-editor.js';
 import {state,refresh} from './editor.js';
 import {confirmDialog} from './dialogs.js';
 import {summaryRows} from './timeline-summaries.js';
+import {showDiagnostic} from './role-settings-link.js';
 
 const FINISHED=new Set(['completed','failed','cancelled','needs_review','alternative']);
 let data=null,editing=null,storyId=null;
@@ -35,7 +36,11 @@ function draw(){
     const head=node('p');head.append(node('strong',()=>t(row.label.key,row.label.params)),document.createTextNode(' '),
       node('span',()=>t('summaries.state.'+row.state),'timeline-summary-state'));
     item.append(head);
-    if(row.reason)item.append(node('p',()=>row.reason.startsWith('summaries.')?t(row.reason):diagnostic(row.reason),'hint'));
+    if(row.reason){
+      // ROLE-SETTINGS-LINK: «Налаштуйте модель Архіваріуса» links to the memory role's settings.
+      if(row.reason.startsWith('summaries.'))item.append(node('p',()=>t(row.reason),'hint'));
+      else{const hint=node('p',null,'hint');showDiagnostic(hint,row.reason,storyId);item.append(hint)}
+    }
     if(row.text&&editing?.key!==row.key)item.append(node('p',()=>row.text,'timeline-summary-text'));
     const actions=node('div',null,'actions');
     if(row.action){

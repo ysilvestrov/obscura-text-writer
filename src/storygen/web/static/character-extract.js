@@ -1,4 +1,5 @@
 import {t,uiText,uiAttr,diagnostic,getLocale} from './i18n.js';
+import {showDiagnostic} from './role-settings-link.js';
 // CHARACTER-EXTRACT (R-51, spec §6; places — spec 2 §5): the characters page searches the book's prose for characters and
 // the places of scenes without a plan place. The dialog reads the
 // read-only plan (scenes, groups, calls bound, upper bound on cost, skipped scenes) and nothing runs without «Запустити»;
@@ -72,7 +73,9 @@ export function installCharacterExtract({storyId,api,json,notice,onAccepted,isDi
     const reason=plan&&!plan.ready?diagnostic(plan.reason||''):runActive()?t('character_extract.ui.run_active'):'';
     submit.disabled=loading||starting||!plan||!!reason;
     reasonNode.hidden=!reason;
-    if(reason)uiText(reasonNode,'textContent',()=>plan&&!plan.ready?diagnostic(plan.reason||''):t('character_extract.ui.run_active'));
+    // ROLE-SETTINGS-LINK: «Налаштуйте Архіваріуса: …» links to the memory role's settings.
+    if(reason&&plan&&!plan.ready)showDiagnostic(reasonNode,plan.reason||'',storyId,document);
+    else if(reason)uiText(reasonNode,'textContent',()=>t('character_extract.ui.run_active'));
     dialog.setAttribute('aria-busy',String(loading||starting));
   }
   function clearPreview(){

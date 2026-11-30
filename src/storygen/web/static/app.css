@@ -45,6 +45,8 @@ body { margin: 0; background: var(--bg-app); color: var(--text-primary); font: 1
 ::selection { background: var(--accent-primary); color: #FFFFFF; }
 a { color: inherit; text-decoration: none; text-underline-offset: 4px; }
 a:hover { color: var(--accent-text); }
+/* ROLE-SETTINGS-LINK: a «Налаштуйте модель …» diagnostic reads as a link inside plain status text. */
+.role-settings-link { color: var(--accent-text); text-decoration: underline; }
 :focus-visible { outline: 2px solid var(--accent-text); outline-offset: 3px; }
 button, .button {
   display: inline-flex; align-items: center; justify-content: center;

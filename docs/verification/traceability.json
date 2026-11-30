@@ -4771,6 +4771,15 @@
       }
     },
     {
+      "id": "ROLE-SETTINGS-LINK-S01",
+      "requirement": "ROLE-SETTINGS-LINK",
+      "scope": "Діагностика налаштування ролі стає посиланням на налаштування ролі в обох мовах і переживає зміну мови; тексти сервера збігаються з ключами каталогу. Підключення на сторінках перевірено вручну в браузері.",
+      "tests": [
+        "tests/web/test_role_settings_link.py::test_role_setup_diagnostics_render_as_role_settings_links",
+        "tests/web/test_role_settings_link.py::test_server_role_setup_texts_match_the_linked_catalog_keys"
+      ]
+    },
+    {
       "id": "WORKSPACE-TOOLS-S01",
       "requirement": "WORKSPACE-TOOLS",
       "scope": "Розмітка верхнього рядка й меню, зокрема пункт «Валідація книги»; клавіатура — у ручній процедурі.",

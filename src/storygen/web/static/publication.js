@@ -2,6 +2,7 @@ import {confirmDialog} from './dialogs.js';
 import {live,t,msg,labelEntries,getLocale,uiText,uiAttr,uiHTML,diagnostic} from './i18n.js';
 import {api,json,notice} from './api.js';
 import {externalPublicationChange,withLibraryRevisions} from './publication-sync.js';
+import {showDiagnostic} from './role-settings-link.js';
 
 const page=document.querySelector('#publication-page');
 const storyId=page.dataset.storyId;
@@ -251,15 +252,17 @@ async function refreshSuggestions(checkReady=false){
       });
       apply.className+=' publication-suggestion-apply';apply.dataset.available=String(proposal.can_apply&&!suggestionBusy);
       apply.disabled=busy||!proposal.can_apply||suggestionBusy;details.append(apply);
-      if(proposal.reason){const warning=document.createElement('p');uiText(warning,"textContent",()=>(diagnostic(proposal.reason)));details.append(warning);}
+      if(proposal.reason){const warning=document.createElement('p');showDiagnostic(warning,proposal.reason,storyId);details.append(warning);}
       container.append(details);
     }
     const last=response.history[0];
-    uiText(suggestStatus,"textContent",()=>(activeSuggestion?t("m_f39da1dcdc43",{p0:(activeSuggestion.state),p1:(diagnostic(activeSuggestion.error)?' · '+diagnostic(activeSuggestion.error):'')}):
+    // ROLE-SETTINGS-LINK: a bare readiness reason such as «Налаштуйте модель Белетриста» links to the writer's settings.
+    if(!activeSuggestion&&last?.state!=='failed'&&!last?.warnings?.length&&!readiness?.ready&&readiness?.reason)showDiagnostic(suggestStatus,readiness.reason,storyId);
+    else uiText(suggestStatus,"textContent",()=>(activeSuggestion?t("m_f39da1dcdc43",{p0:(activeSuggestion.state),p1:(diagnostic(activeSuggestion.error)?' · '+diagnostic(activeSuggestion.error):'')}):
       last?.state==='failed'?t("m_7affa0531b8a",{p0:(diagnostic(last.error))}):last?.warnings?.length?t("m_4e5ea3207ea6",{p0:(last.warnings.join(' '))}):readiness?.ready?t("m_e0df58ccf3dd",{p0:(readiness.roles.writer.model)}) :diagnostic(readiness?.reason)||t("m_6e27f6bb226a")));
     clearTimeout(pollTimer);
     if(activeSuggestion&&['queued','running','pause_requested','cancellation_requested'].includes(activeSuggestion.state))pollTimer=setTimeout(()=>void refreshSuggestions(),1500);
-  }catch(error){uiText(suggestStatus,"textContent",()=>(diagnostic(error.message)));readiness=null;}
+  }catch(error){showDiagnostic(suggestStatus,error.message,storyId);readiness=null;}
   finally{suggestionControls();}
 }
 if(suggest){
@@ -272,7 +275,7 @@ if(suggest){
     catch(error){
       // A refused run (for example a changed selection) re-reads readiness, so the line and the next key are current.
       await refreshSuggestions(true);
-      uiText(suggestStatus,"textContent",()=>(diagnostic(error.message)));notice(error.message,'error');
+      showDiagnostic(suggestStatus,error.message,storyId);notice(error.message,'error');
     }
     finally{suggestionBusy=false;suggestionControls();}
   };

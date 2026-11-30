@@ -36,6 +36,8 @@ function suffixed(text){
   }
   return null;
 }
+// The catalog key of a whole, parameterless diagnostic in either locale; null for any other text.
+export function diagnosticKey(text){return typeof text==='string'&&exactDiagnostics.get(text)||null}
 export function diagnostic(text){
   if(typeof text!=='string')return text;
   const http=text.length<=6000&&text.match(/^HTTP (\d{3}): ([\s\S]+) (?:Автоматичного повтору немає|No automatic retry)\.$/);
