@@ -2,6 +2,7 @@
 import hashlib
 import json
 import re
+from types import SimpleNamespace
 from decimal import Decimal
 
 import pytest
@@ -647,3 +648,61 @@ def test_fact_select_gives_the_k1f_check_the_k1_build_and_enters_the_identity(k1
 def test_plan_notes_the_fact_select_check_estimate(root, capsys):
     assert run.main(['--plan', '--set', 'dev', '--model', 'claude-haiku-5-5', '--fact-select', '40'] + K1F) == 0
     assert '--fact-select 40' in capsys.readouterr().out
+
+
+# ---------------------------------------------------------------- Reviewer model and error-scene mode (spec 2026-11-30-selection-replication)
+
+def test_check_model_prices_only_the_check_calls_on_it(root):
+    assert _paid(['--paid', '--set', 'dev', '--configs', 'K1', '--label', 'cm', '--check-model', 'claude-sonnet-5-5'],
+                 FakeClient()) == 0
+    entries = Ledger(root / 'spend.json').entries()
+    checks = {e['model'] for e in entries if e['label'].startswith('check:')}
+    others = {e['model'] for e in entries if not e['label'].startswith('check:')}
+    assert checks == {'claude-sonnet-5-5'} and others == {'claude-haiku-5-5'}
+    ident = json.loads((root / 'runs' / 'cm' / 'run.json').read_text(encoding='utf-8'))['identity']
+    assert ident['check_model'] == 'claude-sonnet-5-5'
+
+
+def test_without_new_flags_the_identity_has_no_check_keys(root):
+    assert _paid(['--paid', '--set', 'dev', '--configs', 'K1', '--label', 'plain'], FakeClient()) == 0
+    ident = json.loads((root / 'runs' / 'plain' / 'run.json').read_text(encoding='utf-8'))['identity']
+    assert not {'check_model', 'check_scenes', 'control_sample'} & set(ident)
+
+
+def test_control_sample_takes_every_kth_scene_from_the_first():
+    scenes = [SimpleNamespace(id=f's{i}') for i in range(10)]
+    assert [s.id for s in run.control_sample(scenes, 4)] == ['s0', 's3', 's6', 's9']
+    assert len(run.control_sample(scenes, 20)) == 10
+
+
+def test_check_scenes_errors_checks_error_scenes_and_a_control_sample(root):
+    args = ['--paid', '--set', 'dev', '--configs', 'K1', '--label', 'err', '--check-scenes', 'errors', '--control-sample', '1']
+    assert _paid(args, FakeClient()) == 0
+    results = json.loads((root / 'runs' / 'err' / 'results.json').read_text(encoding='utf-8'))
+    corpus = run.load_corpus('dev', None)
+    errors = {run.error_scene(corpus, p) for p in corpus.patches}
+    for r in results['runs']:
+        if r['arm'] == 'patched':
+            assert set(r['inputs_log']) == errors
+        else:
+            assert list(r['inputs_log']) == [corpus.control[0].id]
+    assert results['words']['control'] == corpus.control[0].words
+    assert results['meta']['identity']['check_scenes'] == 'errors'
+
+
+def test_plan_prices_the_check_on_the_check_model_and_counts_only_checked_scenes(root):
+    """Spec 2026-11-30-selection-replication: the plan prices the checks with --check-model, and with
+    --check-scenes errors counts only the error scenes (patched) and the control sample."""
+    from continuity_bench.ledger import PRICES
+    corpus = run.load_corpus('dev', None)
+    args = _args(configs=['K1'], repeats=1, check_model='claude-sonnet-5-5', check_effort=None,
+                 check_scenes='errors', control_sample=1)
+    lines = run.plan(args, corpus)
+    checks = {line.component: line for line in lines if line.stage == 'continuity_check'}
+    patched = next(v for k, v in checks.items() if 'patched' in k)
+    control = next(v for k, v in checks.items() if 'control' in k)
+    assert patched.calls == len(run.checked_scenes(args, corpus, 'patched'))
+    assert control.calls == 1
+    sonnet = PRICES['claude-sonnet-5-5']
+    assert abs(patched.usd - sum(sonnet.cost(int(patched.prompt / patched.calls), int(patched.out / patched.calls))
+                                 for _ in range(patched.calls))) < Decimal('0.001')
