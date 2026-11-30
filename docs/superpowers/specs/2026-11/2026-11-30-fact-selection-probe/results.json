@@ -1,0 +1,291 @@
+{
+ "label": "k1f-haiku-2",
+ "patches": {
+  "d01": {
+   "error_scene": "anne2-002",
+   "needed": 4,
+   "needed_in_k1": false,
+   "pass_facts": 221,
+   "best_lexical_rank": 8,
+   "chars": {
+    "K1": 72559,
+    "K1f_full": 262485,
+    "product@K1": 45751,
+    "product@2xK1": 45751,
+    "lexical@5": 77575,
+    "lexical@10": 82934,
+    "lexical@20": 92294,
+    "lexical@40": 117443,
+    "lexical@80": 157658
+   },
+   "hit": {
+    "K1f_full": true,
+    "product@K1": false,
+    "product@2xK1": false,
+    "lexical@5": false,
+    "lexical@10": true,
+    "lexical@20": true,
+    "lexical@40": true,
+    "lexical@80": true
+   }
+  },
+  "d05": {
+   "error_scene": "anne2-022",
+   "needed": 2,
+   "needed_in_k1": true,
+   "pass_facts": 378,
+   "best_lexical_rank": 50,
+   "chars": {
+    "K1": 124496,
+    "K1f_full": 427617,
+    "product@K1": 50343,
+    "product@2xK1": 50343,
+    "lexical@5": 131077,
+    "lexical@10": 135408,
+    "lexical@20": 149604,
+    "lexical@40": 169009,
+    "lexical@80": 199918
+   },
+   "hit": {
+    "K1f_full": true,
+    "product@K1": false,
+    "product@2xK1": false,
+    "lexical@5": true,
+    "lexical@10": true,
+    "lexical@20": true,
+    "lexical@40": true,
+    "lexical@80": true
+   }
+  },
+  "d13": {
+   "error_scene": "anne1-021",
+   "needed": 1,
+   "needed_in_k1": false,
+   "pass_facts": 147,
+   "best_lexical_rank": 30,
+   "chars": {
+    "K1": 50641,
+    "K1f_full": 179953,
+    "product@K1": 29501,
+    "product@2xK1": 29501,
+    "lexical@5": 54404,
+    "lexical@10": 58967,
+    "lexical@20": 70371,
+    "lexical@40": 92792,
+    "lexical@80": 128390
+   },
+   "hit": {
+    "K1f_full": true,
+    "product@K1": false,
+    "product@2xK1": false,
+    "lexical@5": false,
+    "lexical@10": false,
+    "lexical@20": false,
+    "lexical@40": true,
+    "lexical@80": true
+   }
+  },
+  "d14": {
+   "error_scene": "anne2-023",
+   "needed": 2,
+   "needed_in_k1": false,
+   "pass_facts": 386,
+   "best_lexical_rank": 19,
+   "chars": {
+    "K1": 124496,
+    "K1f_full": 434549,
+    "product@K1": 49936,
+    "product@2xK1": 49936,
+    "lexical@5": 128752,
+    "lexical@10": 132288,
+    "lexical@20": 145208,
+    "lexical@40": 165510,
+    "lexical@80": 201751
+   },
+   "hit": {
+    "K1f_full": true,
+    "product@K1": false,
+    "product@2xK1": false,
+    "lexical@5": false,
+    "lexical@10": false,
+    "lexical@20": true,
+    "lexical@40": true,
+    "lexical@80": true
+   }
+  },
+  "d19": {
+   "error_scene": "anne2-018",
+   "needed": 3,
+   "needed_in_k1": true,
+   "pass_facts": 346,
+   "best_lexical_rank": 183,
+   "chars": {
+    "K1": 113774,
+    "K1f_full": 391712,
+    "product@K1": 77413,
+    "product@2xK1": 77413,
+    "lexical@5": 119846,
+    "lexical@10": 124416,
+    "lexical@20": 132351,
+    "lexical@40": 153975,
+    "lexical@80": 184981
+   },
+   "hit": {
+    "K1f_full": true,
+    "product@K1": false,
+    "product@2xK1": false,
+    "lexical@5": true,
+    "lexical@10": true,
+    "lexical@20": true,
+    "lexical@40": true,
+    "lexical@80": true
+   }
+  },
+  "d23": {
+   "error_scene": "anne1-007",
+   "needed": 2,
+   "needed_in_k1": false,
+   "pass_facts": 48,
+   "best_lexical_rank": 10,
+   "chars": {
+    "K1": 19419,
+    "K1f_full": 62933,
+    "product@K1": 10384,
+    "product@2xK1": 10384,
+    "lexical@5": 22218,
+    "lexical@10": 27044,
+    "lexical@20": 37626,
+    "lexical@40": 57596,
+    "lexical@80": 62933
+   },
+   "hit": {
+    "K1f_full": true,
+    "product@K1": false,
+    "product@2xK1": false,
+    "lexical@5": false,
+    "lexical@10": true,
+    "lexical@20": true,
+    "lexical@40": true,
+    "lexical@80": true
+   }
+  },
+  "d24": {
+   "error_scene": "anne2-021",
+   "needed": 2,
+   "needed_in_k1": false,
+   "pass_facts": 370,
+   "best_lexical_rank": 5,
+   "chars": {
+    "K1": 120709,
+    "K1f_full": 416694,
+    "product@K1": 48006,
+    "product@2xK1": 48006,
+    "lexical@5": 124829,
+    "lexical@10": 129344,
+    "lexical@20": 136715,
+    "lexical@40": 152773,
+    "lexical@80": 193132
+   },
+   "hit": {
+    "K1f_full": true,
+    "product@K1": false,
+    "product@2xK1": false,
+    "lexical@5": true,
+    "lexical@10": true,
+    "lexical@20": true,
+    "lexical@40": true,
+    "lexical@80": true
+   }
+  },
+  "d26": {
+   "error_scene": "anne2-029",
+   "needed": 2,
+   "needed_in_k1": false,
+   "pass_facts": 432,
+   "best_lexical_rank": 26,
+   "chars": {
+    "K1": 137270,
+    "K1f_full": 478379,
+    "product@K1": 49264,
+    "product@2xK1": 49264,
+    "lexical@5": 146810,
+    "lexical@10": 151491,
+    "lexical@20": 159147,
+    "lexical@40": 180058,
+    "lexical@80": 213235
+   },
+   "hit": {
+    "K1f_full": true,
+    "product@K1": false,
+    "product@2xK1": false,
+    "lexical@5": false,
+    "lexical@10": false,
+    "lexical@20": false,
+    "lexical@40": true,
+    "lexical@80": true
+   }
+  },
+  "d27": {
+   "error_scene": "anne2-031",
+   "needed": 2,
+   "needed_in_k1": true,
+   "pass_facts": 448,
+   "best_lexical_rank": 191,
+   "chars": {
+    "K1": 142412,
+    "K1f_full": 496828,
+    "product@K1": 49907,
+    "product@2xK1": 49907,
+    "lexical@5": 147270,
+    "lexical@10": 150853,
+    "lexical@20": 158144,
+    "lexical@40": 180149,
+    "lexical@80": 208009
+   },
+   "hit": {
+    "K1f_full": true,
+    "product@K1": true,
+    "product@2xK1": true,
+    "lexical@5": true,
+    "lexical@10": true,
+    "lexical@20": true,
+    "lexical@40": true,
+    "lexical@80": true
+   }
+  }
+ },
+ "summary": {
+  "K1f_full": {
+   "hits": 9,
+   "chars_vs_K1": 3.48
+  },
+  "product@K1": {
+   "hits": 1,
+   "chars_vs_K1": 0.45
+  },
+  "product@2xK1": {
+   "hits": 1,
+   "chars_vs_K1": 0.45
+  },
+  "lexical@5": {
+   "hits": 4,
+   "chars_vs_K1": 1.05
+  },
+  "lexical@10": {
+   "hits": 6,
+   "chars_vs_K1": 1.1
+  },
+  "lexical@20": {
+   "hits": 7,
+   "chars_vs_K1": 1.19
+  },
+  "lexical@40": {
+   "hits": 9,
+   "chars_vs_K1": 1.4
+  },
+  "lexical@80": {
+   "hits": 9,
+   "chars_vs_K1": 1.71
+  }
+ }
+}

@@ -126,7 +126,13 @@ def pass_costs(rows: list[dict]) -> dict:
     calls = [r for r in rows if str(r.get('label', '')).startswith('pass:')]
     paid = [r for r in calls if not r.get('cached')]
     usd = sum((Decimal(r.get('usd') or '0') for r in paid), Decimal('0'))
-    total = usd + sum((Decimal(r.get('orig_usd') or '0') for r in calls if r.get('cached')), Decimal('0'))
+    total, seen = usd, {r.get('key') for r in paid if r.get('key')}
+    for r in calls:  # a cached key counts once, and not at all when this run paid it (as run._phase_cost)
+        if not r.get('cached') or (r.get('key') and r['key'] in seen):
+            continue
+        if r.get('key'):
+            seen.add(r['key'])
+        total += Decimal(r.get('orig_usd') or '0')
     return {'calls': len(calls), 'paid_calls': len(paid), 'usd_paid': str(usd), 'usd_incl_cached': str(total),
             'prompt_avg': round(sum(r.get('prompt', 0) for r in paid) / max(len(paid), 1)),
             'completion_avg': round(sum(r.get('completion', 0) for r in paid) / max(len(paid), 1))}

@@ -120,3 +120,10 @@ def test_inconclusive_on_memory_failure_at_a_fact_scene_or_a_budget_stop():
     assert fj.inconclusive(none, {'anne1-025'}, scenes, memory_failed=['anne1-025'])
     assert not fj.inconclusive(none, {'anne1-025'}, scenes, memory_failed=['anne2-022'])
     assert fj.inconclusive(none, {'x'}, scenes, stopped=True)
+
+
+def test_pass_costs_count_a_cached_key_already_paid_once():
+    rows = [{'model': 'm', 'label': 'pass:a', 'key': 'k1', 'cached': False, 'usd': '0.05', 'prompt': 100, 'completion': 10},
+            {'model': 'm', 'label': 'pass:a', 'key': 'k1', 'cached': True, 'usd': '0', 'orig_usd': '0.05',
+             'prompt': 0, 'completion': 0}]
+    assert fj.pass_costs(rows)['usd_incl_cached'] == '0.05'

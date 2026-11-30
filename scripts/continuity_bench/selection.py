@@ -21,6 +21,9 @@ memory-entities marks; the FTS query is the stand's scene plan for K3 and empty 
 """
 import json
 import logging
+import math
+import re
+from collections import Counter
 from dataclasses import replace
 
 from storygen.book.lineage import lineage_numbers, previous_scenes
@@ -130,6 +133,12 @@ def _render(annotated, chosen, inp: SelectionInput, note=None) -> str:
 
 
 def _select(inp: SelectionInput, annotated, char_budget: int | None, scene_id: str, flags: list | None) -> tuple[str, list[str]]:
+    text, ids, _ = _select_noted(inp, annotated, char_budget, scene_id, flags)
+    return text, ids
+
+
+def _select_noted(inp: SelectionInput, annotated, char_budget: int | None, scene_id: str,
+                  flags: list | None) -> tuple[str, list[str], str | None]:
     """`strategies.product` / `_select_memory_section` with a char measure: the full product section while it fits,
     otherwise the largest product char budget (binary search, at most SELECTION_STEPS steps) whose product section
     (`select_memory(...).text`) fits `char_budget`. Only the chosen records are then rendered with annotations, so the
@@ -137,7 +146,7 @@ def _select(inp: SelectionInput, annotated, char_budget: int | None, scene_id: s
     every = [item.claim_id for item in inp.items]
     full = render_memory(list(inp.items), list(inp.tracked), dict(inp.names), language=inp.language)
     if char_budget is None or len(full) <= char_budget:
-        return _render(annotated, set(every), inp), every
+        return _render(annotated, set(every), inp), every, None
     low, high = minimal_chars(inp), len(full) - 1
     try:
         best = select_memory(inp, low) if low <= high else None
@@ -152,7 +161,7 @@ def _select(inp: SelectionInput, annotated, char_budget: int | None, scene_id: s
                     scene_id, needed, char_budget)
         if flags is not None:
             flags.append(CORE_OVERFLOW)
-        return _render(annotated, core, inp, note), [claim for claim in every if claim in core]
+        return _render(annotated, core, inp, note), [claim for claim in every if claim in core], note
     steps = 0
     while low < high and steps < SELECTION_STEPS:
         middle, steps = (low + high + 1) // 2, steps + 1
@@ -163,12 +172,45 @@ def _select(inp: SelectionInput, annotated, char_budget: int | None, scene_id: s
             high = middle - 1
     text = _render(annotated, set(best.selected_claim_ids), inp, best.timeline_note)
     log.debug('scene %s: product section %d characters, annotated %d (budget %d)', scene_id, len(best.text), len(text), char_budget)
-    return text, list(best.selected_claim_ids)
+    return text, list(best.selected_claim_ids), best.timeline_note
+
+
+_STOP = frozenset('''the and that with this from have had has was were been being they them their there then than what
+when which while into onto upon your yours about after again before because could would should shall will just also
+very said says only some such more most other over under same each much many like even ever never once here where whose
+whom she her hers his him himself herself itself our ours out off for not but are its who how all any can did does done
+one two three may might must well still yet too own made make makes'''.split())
+_WORD = re.compile(r"[A-Za-z][A-Za-z'’-]+")
+
+
+def _words(text: str) -> list[str]:
+    return [w.lower().strip("'’-") for w in _WORD.findall(text or '') if len(w) > 3 and w.lower() not in _STOP]
+
+
+def lexical_rank(items, scene_text: str) -> list:
+    """Memory items by idf-weighted overlap of their words with the scene text (words over 3 letters, no stop words;
+    idf over `items`); ties by claim id (spec 2026-11-30-fact-selection-run)."""
+    docs = {i.claim_id: set(_words(i.text)) for i in items}
+    df = Counter(w for ws in docs.values() for w in ws)
+    n = max(len(docs), 1)
+    scene = set(_words(scene_text))
+
+    def score(item) -> float:
+        return sum(math.log(1 + n / df[w]) for w in docs[item.claim_id] if w in scene)
+
+    return sorted(items, key=lambda i: (-score(i), i.claim_id))
+
+
+def _base_claims(base: BuiltSeries, scene: Scene) -> set[str]:
+    """Claim ids of the K1 memory before `scene` (the records K1f shares with K1)."""
+    return set(candidate_events(_past(base, scene, _Book(base, scene))))
 
 
 def check_input(scene: Scene, built: BuiltSeries, config: str, char_budget: int | None, *,
-                flags: list | None = None) -> tuple[str, list[str]]:
-    """Memory text for checking `scene` and the claim ids it includes (see the module docstring)."""
+                flags: list | None = None, fact_select: tuple[int, BuiltSeries] | None = None) -> tuple[str, list[str]]:
+    """Memory text for checking `scene` and the claim ids it includes (see the module docstring). `fact_select`
+    (K1f only): (N, the K1 built series of the same arm) — the K1 records go through the K1 selection, and only the N
+    pass facts nearest to the scene text are added."""
     if config not in CONFIGS:
         raise ValueError(f'unknown config {config}')
     book = _Book(built, scene)
@@ -196,7 +238,18 @@ def check_input(scene: Scene, built: BuiltSeries, config: str, char_budget: int 
                          # product `story_match_names` = `scene_match_names` over the story cards: same result without a repo
                          lineage_numbers(story, scenes, item), scene_match_names(book.cards, scenes, item), place)
     annotated = _annotate(items, past, built, scene)
-    text, ids = _select(inp, annotated, None if config == 'K4' else char_budget, scene.id, flags)
+    if fact_select is not None and config == 'K1f':
+        top, base = fact_select
+        shared = _base_claims(base, scene)
+        k1_inp = replace(inp, items=tuple(i for i in inp.items if i.claim_id in shared))
+        _, k1_ids, note = _select_noted(k1_inp, [a for a in annotated if a.claim_id in shared], char_budget, scene.id,
+                                        flags)
+        picked = {i.claim_id for i in lexical_rank([i for i in inp.items if i.claim_id not in shared], scene.text)[:top]}
+        keep = set(k1_ids) | picked
+        ids = [i.claim_id for i in inp.items if i.claim_id in keep]
+        text = _render(annotated, keep, inp, note)  # the K1 selection's omitted-timeline note stays
+    else:
+        text, ids = _select(inp, annotated, None if config == 'K4' else char_budget, scene.id, flags)
     parts = [text]
     if config in CARD_CONFIGS and book.cards:
         projection = project_characters(book.cards, scenes, item.id, language)

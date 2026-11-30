@@ -616,3 +616,34 @@ def test_memory_failure_default_keeps_the_identity_unchanged(root, capsys):
     assert _paid(['--paid', '--set', 'dev', '--configs', 'K1', '--label', 'st'], FakeClient()) == 0
     ident = json.loads((root / 'runs' / 'st' / 'run.json').read_text(encoding='utf-8'))['identity']
     assert 'memory_failure' not in ident
+
+
+def test_fact_select_needs_k1f(root, capsys):
+    assert run.main(['--plan', '--set', 'dev', '--configs', 'K1', '--fact-select', '40']) == 2
+    assert '--fact-select' in capsys.readouterr().err
+
+
+def test_fact_select_gives_the_k1f_check_the_k1_build_and_enters_the_identity(k1f_build, monkeypatch):
+    seen = []
+    inner = run.run_check
+
+    def spy(scenes, built, config, transport, *, repeat, char_budget=None, inputs_log=None, fact_select=None):
+        seen.append((config, fact_select))
+        return inner(scenes, built, config, transport, repeat=repeat, char_budget=char_budget, inputs_log=inputs_log,
+                     fact_select=fact_select)
+
+    monkeypatch.setattr(run, 'run_check', spy)
+    args = ['--paid', '--set', 'dev', '--label', 'sel', '--configs', 'K1f', '--pass-model', 'claude-sonnet-5-5',
+            '--pass-effort', 'medium', '--fact-select', '40']
+    assert _paid(args, FakeClient()) == 0
+    k1f = [fs for c, fs in seen if c == 'K1f']
+    assert k1f and all(fs is not None and fs[0] == 40 and fs[1].journals for fs in k1f)
+    ident = json.loads((k1f_build / 'runs' / 'sel' / 'run.json').read_text(encoding='utf-8'))['identity']
+    assert ident['fact_select'] == 40
+    results = json.loads((k1f_build / 'runs' / 'sel' / 'results.json').read_text(encoding='utf-8'))
+    assert not any(key.startswith('K1:') for key in results['build_stats'])  # K1 only lends its records
+
+
+def test_plan_notes_the_fact_select_check_estimate(root, capsys):
+    assert run.main(['--plan', '--set', 'dev', '--model', 'claude-haiku-5-5', '--fact-select', '40'] + K1F) == 0
+    assert '--fact-select 40' in capsys.readouterr().out
