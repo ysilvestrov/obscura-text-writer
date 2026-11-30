@@ -1,7 +1,7 @@
 # Відбір фактів проходу під сцену: платний прогін K1f з lexical@40
 
 Дата: 2026-11-30
-Статус: чернетка
+Статус: затверджено 2026-11-30 (межа $4)
 Spec-review: agy/gemini-4-argon @ 857551f (author: claude) — 3 findings: 3 fixed, 0 rejected (fallback: codex — usage limit)
 
 ## Для власника

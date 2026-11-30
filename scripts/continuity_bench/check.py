@@ -139,7 +139,8 @@ def _parse(reply: str) -> list[dict] | None:
 
 
 def run_check(scenes: list[Scene], built: BuiltSeries, config: str, transport, *, repeat: int,
-              char_budget: int | None = None, inputs_log: dict | None = None) -> list[Finding]:
+              char_budget: int | None = None, inputs_log: dict | None = None,
+              fact_select: tuple | None = None) -> list[Finding]:
     """Findings of every scene in `scenes` order. `char_budget` is the memory budget of K1–K3 (K4 ignores it).
     `inputs_log`, when given, gets per scene id: the claim ids of the checker's memory input, the selection flags
     (`core_overflow`), the input memory length in characters and the budget."""
@@ -149,7 +150,8 @@ def run_check(scenes: list[Scene], built: BuiltSeries, config: str, transport, *
     findings: list[Finding] = []
     for scene in scenes:
         flags: list[str] = []
-        memory, ids = check_input(scene, built, config, char_budget, flags=flags)
+        extra = {'fact_select': fact_select} if fact_select is not None else {}
+        memory, ids = check_input(scene, built, config, char_budget, flags=flags, **extra)
         if inputs_log is not None:
             inputs_log[scene.id] = {'claim_ids': list(ids), 'flags': flags, 'memory_chars': len(memory),
                                     'char_budget': char_budget}
