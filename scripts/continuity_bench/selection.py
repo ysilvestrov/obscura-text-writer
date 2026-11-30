@@ -133,6 +133,12 @@ def _render(annotated, chosen, inp: SelectionInput, note=None) -> str:
 
 
 def _select(inp: SelectionInput, annotated, char_budget: int | None, scene_id: str, flags: list | None) -> tuple[str, list[str]]:
+    text, ids, _ = _select_noted(inp, annotated, char_budget, scene_id, flags)
+    return text, ids
+
+
+def _select_noted(inp: SelectionInput, annotated, char_budget: int | None, scene_id: str,
+                  flags: list | None) -> tuple[str, list[str], str | None]:
     """`strategies.product` / `_select_memory_section` with a char measure: the full product section while it fits,
     otherwise the largest product char budget (binary search, at most SELECTION_STEPS steps) whose product section
     (`select_memory(...).text`) fits `char_budget`. Only the chosen records are then rendered with annotations, so the
@@ -140,7 +146,7 @@ def _select(inp: SelectionInput, annotated, char_budget: int | None, scene_id: s
     every = [item.claim_id for item in inp.items]
     full = render_memory(list(inp.items), list(inp.tracked), dict(inp.names), language=inp.language)
     if char_budget is None or len(full) <= char_budget:
-        return _render(annotated, set(every), inp), every
+        return _render(annotated, set(every), inp), every, None
     low, high = minimal_chars(inp), len(full) - 1
     try:
         best = select_memory(inp, low) if low <= high else None
@@ -155,7 +161,7 @@ def _select(inp: SelectionInput, annotated, char_budget: int | None, scene_id: s
                     scene_id, needed, char_budget)
         if flags is not None:
             flags.append(CORE_OVERFLOW)
-        return _render(annotated, core, inp, note), [claim for claim in every if claim in core]
+        return _render(annotated, core, inp, note), [claim for claim in every if claim in core], note
     steps = 0
     while low < high and steps < SELECTION_STEPS:
         middle, steps = (low + high + 1) // 2, steps + 1
@@ -166,7 +172,7 @@ def _select(inp: SelectionInput, annotated, char_budget: int | None, scene_id: s
             high = middle - 1
     text = _render(annotated, set(best.selected_claim_ids), inp, best.timeline_note)
     log.debug('scene %s: product section %d characters, annotated %d (budget %d)', scene_id, len(best.text), len(text), char_budget)
-    return text, list(best.selected_claim_ids)
+    return text, list(best.selected_claim_ids), best.timeline_note
 
 
 _STOP = frozenset('''the and that with this from have had has was were been being they them their there then than what
@@ -236,11 +242,12 @@ def check_input(scene: Scene, built: BuiltSeries, config: str, char_budget: int 
         top, base = fact_select
         shared = _base_claims(base, scene)
         k1_inp = replace(inp, items=tuple(i for i in inp.items if i.claim_id in shared))
-        _, k1_ids = _select(k1_inp, [a for a in annotated if a.claim_id in shared], char_budget, scene.id, flags)
+        _, k1_ids, note = _select_noted(k1_inp, [a for a in annotated if a.claim_id in shared], char_budget, scene.id,
+                                        flags)
         picked = {i.claim_id for i in lexical_rank([i for i in inp.items if i.claim_id not in shared], scene.text)[:top]}
         keep = set(k1_ids) | picked
         ids = [i.claim_id for i in inp.items if i.claim_id in keep]
-        text = _render(annotated, keep, inp)
+        text = _render(annotated, keep, inp, note)  # the K1 selection's omitted-timeline note stays
     else:
         text, ids = _select(inp, annotated, None if config == 'K4' else char_budget, scene.id, flags)
     parts = [text]

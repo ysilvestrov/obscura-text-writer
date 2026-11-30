@@ -68,3 +68,11 @@ def test_run_check_passes_fact_select_to_the_input():
     run_check(scenes, k1f, 'K1f', CheckTransport(), repeat=1, inputs_log=full)
     run_check(scenes, k1f, 'K1f', CheckTransport(), repeat=1, inputs_log=sel, fact_select=(1, k1))
     assert len(sel[scenes[-1].id]['claim_ids']) < len(full[scenes[-1].id]['claim_ids'])
+
+
+def test_fact_select_with_no_pass_facts_renders_exactly_the_k1_input_even_when_k1_is_trimmed():
+    from continuity_bench.selection import check_input
+    scenes = three_scenes()
+    k1, k1f = built_pair(scenes)
+    for budget in (None, 400, 200):
+        assert check_input(scenes[-1], k1f, 'K1f', budget, fact_select=(0, k1)) == check_input(scenes[-1], k1, 'K1', budget)
