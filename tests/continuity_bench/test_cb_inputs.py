@@ -114,7 +114,7 @@ def build(*args, **kwargs):
 
 def test_configs():
     from continuity_bench.inputs import CONFIGS
-    assert CONFIGS == ('K1', 'K2', 'K2u', 'K3', 'K4')
+    assert CONFIGS == ('K1', 'K2', 'K2u', 'K3', 'K4', 'K1f')
 
 
 def test_k1_inherits_memory_across_books(fake_transport, two_book_scenes):

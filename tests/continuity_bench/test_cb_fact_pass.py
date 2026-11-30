@@ -1,0 +1,172 @@
+"""K1f: the stable-facts pass of PR #373 as an overlay on the K1 journal (spec 2026-11-30-memory-pass-bench, no network)."""
+import json
+
+import pytest
+
+from storygen.providers.models import ProviderSettings, RoleSettings
+
+from tests.continuity_bench.test_cb_inputs import BOOKS, FakeTransport, build, two_book_scenes  # noqa: F401
+
+PASS_FACTS = ('Pass fact one: the brooch is amethyst.', 'Pass fact two: Green Gables stands near Avonlea.')
+
+
+def pass_reply(fragments, scene_tag=''):
+    """A valid v5 answer of the pass: two facts.add and one timeline.add (the pass must drop the timeline record)."""
+    bounds = json.loads(fragments['memory_schema_bounds'])
+    first = bounds['fragment_ids'][0]
+    core = {cid: {name: {'status': 'unchanged', 'text': '', 'evidence_ids': [], 'reason': ''} for name in names}
+            for cid, names in bounds['tracked'].items()}
+    threads = {claim: {'status': 'open', 'resolution': '', 'evidence_ids': []} for claim in bounds['threads']}
+    reply = {'schema_version': 4, 'core': core, 'threads': threads,
+             'facts': {'add': [{'text': f'{t}{scene_tag}', 'evidence_ids': [first]} for t in PASS_FACTS]},
+             'character_states': {'add': [], 'update': [], 'retire': []},
+             'open_threads': {'add': []}, 'timeline': {'add': [{'text': 'A pass timeline record.', 'evidence_ids': [first]}]}}
+    from tests.memory.wire_helpers import v4_to_v5
+    return v4_to_v5(json.dumps(reply)) if fragments.get('memory_wire_version') == '5' else json.dumps(reply)
+
+
+class PassTransport(FakeTransport):
+    def __init__(self, model='claude-sonnet-5-5', broken=False):
+        super().__init__()
+        self.settings = RoleSettings(provider=ProviderSettings(provider='anthropic', model=model,
+                                                               response_mode='json_schema'))
+        self.model, self.effort, self.broken = model, 'medium', broken
+
+    def call(self, stage, system, user, schema, label, *, fragments=None, salt='', settings=None):
+        self.calls += 1
+        self.requests.append({'stage': stage, 'system': system, 'user': user, 'fragments': dict(fragments or {}),
+                              'label': label, 'salt': salt})
+        assert stage == 'memory' and label.startswith('pass:')
+        if self.broken:
+            return '{not json'
+        return pass_reply(fragments, f' ({label[5:]})')
+
+
+def k1f(scenes, transport=None, pass_transport=None):
+    return build(scenes, BOOKS, 'K1f', transport or FakeTransport(), cast=None, bible=None, patches=[],
+                 pass_transport=pass_transport or PassTransport())
+
+
+def test_pass_id_matches_pr373():
+    from continuity_bench.fact_pass import pass_id
+    assert pass_id() == '7e947b99ce99'
+
+
+def test_k1f_memory_requests_equal_k1(two_book_scenes):
+    main_k1, main_k1f = FakeTransport(), FakeTransport()
+    build(two_book_scenes, BOOKS, 'K1', main_k1, cast=None, bible=None, patches=[])
+    k1f(two_book_scenes, main_k1f)
+    assert [(r['system'], r['user']) for r in main_k1f.requests] == [(r['system'], r['user']) for r in main_k1.requests]
+
+
+def test_k1f_overlay_keeps_only_pass_facts(two_book_scenes):
+    k1 = build(two_book_scenes, BOOKS, 'K1', FakeTransport(), cast=None, bible=None, patches=[])
+    built = k1f(two_book_scenes)
+    for s in two_book_scenes:
+        texts = [e.text for e in built.journals[s.id].events]
+        assert all(any(t.startswith(p) and s.id in t for t in texts) for p in PASS_FACTS)
+        assert 'A pass timeline record.' not in texts
+        assert {e.claim_id for e in k1.journals[s.id].events} <= {e.claim_id for e in built.journals[s.id].events}
+    assert built.stats['pass_calls'] == 2 and built.stats['pass_failed'] == []
+
+
+def test_k1f_pass_sees_overlay_and_crosses_books(two_book_scenes):
+    passer = PassTransport()
+    built = k1f(two_book_scenes, pass_transport=passer)
+    first, second = two_book_scenes[0].id, two_book_scenes[1].id
+    assert f'{PASS_FACTS[0]} ({first})' not in passer.requests[0]['user']
+    assert f'{PASS_FACTS[0]} ({first})' in passer.requests[1]['user']
+    assert any(e.text == f'{PASS_FACTS[0]} ({first})' for e in built.journals[second].events)
+
+
+def test_k1f_pass_failure_leaves_scene_without_records(two_book_scenes):
+    k1 = build(two_book_scenes, BOOKS, 'K1', FakeTransport(), cast=None, bible=None, patches=[])
+    built = k1f(two_book_scenes, pass_transport=PassTransport(broken=True))
+    assert built.stats['pass_failed'] == [s.id for s in two_book_scenes]
+    for s in two_book_scenes:
+        assert [e.claim_id for e in built.journals[s.id].events] == [e.claim_id for e in k1.journals[s.id].events]
+
+
+def test_k1f_requires_pass_transport(two_book_scenes):
+    with pytest.raises(ValueError):
+        build(two_book_scenes, BOOKS, 'K1f', FakeTransport(), cast=None, bible=None, patches=[])
+
+
+def test_k1f_hash_covers_pass_model(two_book_scenes):
+    from continuity_bench import mirror
+    from continuity_bench.inputs import prompt_hash
+    t = FakeTransport()
+    role = mirror.memory_role(t.settings.provider)
+
+    def h(config, passer):
+        return prompt_hash(two_book_scenes, BOOKS, config, t, role, cast=None, bible=None, patches=[], pass_transport=passer)
+
+    assert h('K1f', PassTransport('claude-sonnet-5-5')) != h('K1f', PassTransport('claude-opus-5-5'))
+    assert h('K1', PassTransport('claude-sonnet-5-5')) == h('K1', None)
+
+
+class CutPassTransport(PassTransport):
+    def call(self, stage, system, user, schema, label, **kw):
+        from continuity_bench.transport import TransportError
+        self.calls += 1
+        raise TransportError('output_limit', 'finish length')
+
+
+def test_k1f_cut_pass_answer_leaves_scene_without_records_and_no_retry(two_book_scenes):
+    passer = CutPassTransport()
+    built = k1f(two_book_scenes, pass_transport=passer)
+    assert built.stats['pass_failed'] == [s.id for s in two_book_scenes]
+    assert passer.calls == len(two_book_scenes)
+
+
+class RejectSecond(FakeTransport):
+    """Every memory answer of the book-2 scene is invalid (as Haiku leaving threads empty on anne2-022)."""
+
+    def call(self, stage, system, user, schema, label, *, fragments=None, salt='', settings=None):
+        if stage == 'memory' and label == 'memory:b2-001':
+            self.calls += 1
+            return '{"schema_version": 4}'
+        return super().call(stage, system, user, schema, label, fragments=fragments, salt=salt, settings=settings)
+
+
+def test_memory_failure_stops_by_default(two_book_scenes):
+    with pytest.raises(RuntimeError, match='b2-001'):
+        build(two_book_scenes, BOOKS, 'K1', RejectSecond(), cast=None, bible=None, patches=[])
+
+
+@pytest.mark.parametrize('config', ['K1', 'K1f'])
+def test_memory_failure_keep_past_leaves_the_scene_without_update(two_book_scenes, config):
+    extra = {'pass_transport': PassTransport()} if config == 'K1f' else {}
+    built = build(two_book_scenes, BOOKS, config, RejectSecond(), cast=None, bible=None, patches=[],
+                  memory_failure='keep-past', **extra)
+    assert built.stats['memory_failed'] == ['b2-001']
+    k1_claims = {e.claim_id for e in built.journals['b1-001'].events if not e.text.startswith('Pass fact')}
+    assert k1_claims <= {e.claim_id for e in built.journals['b2-001'].events}
+
+
+def test_memory_failure_policy_is_in_the_build_hash(two_book_scenes):
+    from continuity_bench import mirror
+    from continuity_bench.inputs import prompt_hash
+    t = FakeTransport()
+    role = mirror.memory_role(t.settings.provider)
+    h = lambda policy: prompt_hash(two_book_scenes, BOOKS, 'K1', t, role, cast=None, bible=None, patches=[],  # noqa: E731
+                                   memory_failure=policy)
+    assert h('stop') != h('keep-past')
+
+
+def test_k1f_keep_past_mid_book_scene_then_next_scene_stays_valid():
+    from tests.continuity_bench.test_cb_inputs import B1_TEXT, scene
+
+    class RejectMiddle(FakeTransport):
+        def call(self, stage, system, user, schema, label, *, fragments=None, salt='', settings=None):
+            if stage == 'memory' and label == 'memory:b1-002':
+                self.calls += 1
+                return '{"schema_version": 4}'
+            return super().call(stage, system, user, schema, label, fragments=fragments, salt=salt, settings=settings)
+
+    scenes = [scene('b1', 1, B1_TEXT), scene('b1', 2, B1_TEXT.replace('June', 'July')),
+              scene('b1', 3, B1_TEXT.replace('June', 'August'))]
+    built = build(scenes, BOOKS[:1], 'K1f', RejectMiddle(), cast=None, bible=None, patches=[],
+                  memory_failure='keep-past', pass_transport=PassTransport())
+    assert built.stats['memory_failed'] == ['b1-002']
+    assert any(e.text.endswith('(b1-002)') for e in built.journals['b1-003'].events)

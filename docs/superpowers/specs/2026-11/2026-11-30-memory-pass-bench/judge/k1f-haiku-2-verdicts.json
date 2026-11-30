@@ -1,0 +1,76 @@
+{
+ "d01": {
+  "present": true,
+  "records": [
+   "r003",
+   "r094",
+   "r143",
+   "r171",
+   "r179"
+  ]
+ },
+ "d05": {
+  "present": true,
+  "records": [
+   "r007",
+   "r547",
+   "r554"
+  ]
+ },
+ "d13": {
+  "present": true,
+  "records": [
+   "r042",
+   "r154"
+  ]
+ },
+ "d14": {
+  "present": true,
+  "records": [
+   "r012",
+   "r398",
+   "r487"
+  ]
+ },
+ "d19": {
+  "present": true,
+  "records": [
+   "r043",
+   "r110",
+   "r285",
+   "r317"
+  ]
+ },
+ "d23": {
+  "present": true,
+  "records": [
+   "r030",
+   "r055",
+   "r073"
+  ]
+ },
+ "d24": {
+  "present": true,
+  "records": [
+   "r204",
+   "r214",
+   "r316"
+  ]
+ },
+ "d26": {
+  "present": true,
+  "records": [
+   "r040",
+   "r297",
+   "r525"
+  ]
+ },
+ "d27": {
+  "present": true,
+  "records": [
+   "r345",
+   "r353",
+   "r396"
+  ]
+ }
+}
