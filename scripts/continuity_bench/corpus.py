@@ -8,10 +8,11 @@ import urllib.request
 from dataclasses import dataclass
 from pathlib import Path
 
+from bench_paths import bench_dir
 from storygen.publication.manuscript_read import read_manuscript
 from storygen.publication.manuscript_structure import ParseSettings, detect, words
 
-ROOT = Path(r'C:\tmp\continuity-bench')
+ROOT = bench_dir('continuity-bench')
 MIRRORS = ('https://gutenberg.pglaf.org', 'https://aleph.pglaf.org')
 _HEADING = re.compile(r'^(CHAPTER|Chapter)\s+[IVXLC\d]+\.?(\s.*)?$')
 _TRAILERS = ('End of Project Gutenberg', 'End of the Project Gutenberg', 'Produced by')

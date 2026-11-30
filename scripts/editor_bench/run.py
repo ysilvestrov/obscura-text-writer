@@ -6,7 +6,7 @@
   --suite reasoning   the #260 re-run of three OpenRouter editors with a reasoning effort (OPENROUTER-REASONING):
                       its own key file, data folder, results file and cap
 
-Texts live in C:\\tmp\\editor-bench\\texts\\{N,V,T,S}.txt and never enter the repository. Without --paid no model is called.
+Texts live in <корінь стендів>\\editor-bench\\texts\\{N,V,T,S}.txt (типово C:\\work\\bench\\editor-bench) and never enter the repository. Without --paid no model is called.
 """
 import argparse
 import json
@@ -16,6 +16,7 @@ from decimal import Decimal
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from bench_paths import legacy_guard  # noqa: E402
 from editor_bench import stand  # noqa: E402
 from editor_bench.inject import CATEGORIES, inject  # noqa: E402
 from editor_bench.score import score  # noqa: E402
@@ -294,6 +295,7 @@ def main(argv=None):
         use_reasoning_suite()
     isolate_credentials()
     stand.isolated(stand.ROOT)
+    legacy_guard('editor-bench', stand.ROOT)
     if args.rescore:
         return rescore_file()
     plan() if args.plan else paid(set(args.texts)) if args.paid else report()

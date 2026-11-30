@@ -77,3 +77,16 @@ def test_source_change_during_run_is_not_a_verified_snapshot(tmp_path,monkeypatc
     data=run_verification(tmp_path,[],runner=runner)
     assert data['result']['state']=='unconfirmed'
     assert data['source_changed_during_run']
+
+
+@pytest.mark.req('DOCS-STATUS')
+def test_verify_does_not_pass_basetemp(tmp_path):
+    seen={}
+    def runner(command,**kwargs):
+        seen['command']=list(command)
+        path=Path(next(arg.split('=',1)[1] for arg in command if arg.startswith('--junitxml=')))
+        path.write_text('<testsuites><testsuite tests="1"><testcase name="one"/></testsuite></testsuites>')
+        class Result:returncode=0
+        return Result()
+    run_verification(tmp_path,['tests/synthetic.py'],runner=runner,identity=dict(commit='test',dirty=False,snapshot_sha256='test'))
+    assert not any(a.startswith('--basetemp') for a in seen['command'])
