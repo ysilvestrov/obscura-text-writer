@@ -27,7 +27,7 @@ def test_pool_has_only_id_and_text_and_merges_duplicates():
 def test_pool_order_does_not_group_by_source_and_is_stable():
     records, mapping = fj.pool('d01', BY_CONFIG)
     order = [tuple(sorted(mapping[r['id']]['configs'])) for r in records]
-    assert order != sorted(order) or order != sorted(order, reverse=True)
+    assert order != sorted(order) and order != sorted(order, reverse=True)
     assert fj.pool('d01', BY_CONFIG) == (records, mapping)
 
 
@@ -112,3 +112,11 @@ def test_stopped_before_ignores_a_partial_older_than_the_results(tmp_path):
     assert fj.stopped_before(tmp_path) == {'complete': False}
     (tmp_path / 'partial.json').unlink()
     assert fj.stopped_before(tmp_path) is None
+
+
+def test_inconclusive_on_memory_failure_at_a_fact_scene_or_a_budget_stop():
+    none = {'patched': [], 'control': []}
+    scenes = {'patched': 100, 'control': 100}
+    assert fj.inconclusive(none, {'anne1-025'}, scenes, memory_failed=['anne1-025'])
+    assert not fj.inconclusive(none, {'anne1-025'}, scenes, memory_failed=['anne2-022'])
+    assert fj.inconclusive(none, {'x'}, scenes, stopped=True)

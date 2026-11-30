@@ -99,10 +99,12 @@ def in_input(verdicts: dict, mapping: dict, config: str, inputs_log: dict) -> di
     return out
 
 
-def inconclusive(failed: dict[str, list[str]], fact_scenes: set[str], scenes: dict[str, int]) -> bool:
+def inconclusive(failed: dict[str, list[str]], fact_scenes: set[str], scenes: dict[str, int], *,
+                 memory_failed: list[str] = (), stopped: bool = False) -> bool:
     """Відмова проходу на сцені факту однієї з помилок (плече з латками) або на понад 10% сцен хоч одного плеча
-    (частка кожного плеча — від його власних сцен: id сцен у плечах однакові)."""
-    return bool(set(failed.get('patched', [])) & fact_scenes) or         any(len(set(ids)) > FAILED_SHARE * scenes[arm] for arm, ids in failed.items())
+    (частка кожного плеча — від його власних сцен: id сцен у плечах однакові); відмова пам'яті (keep-past) на сцені
+    факту; зупинка за межею бюджету."""
+    return stopped or bool(set(memory_failed) & fact_scenes) or bool(set(failed.get('patched', [])) & fact_scenes) or         any(len(set(ids)) > FAILED_SHARE * scenes[arm] for arm, ids in failed.items())
 
 
 def verdict(l_k1: int, l_k1f: int, recall_k1: float, recall_k1f: float, fa_k1: float, fa_k1f: float, *,
@@ -221,7 +223,11 @@ def cmd_report(label: str) -> None:
     failed = {arm: results['build_stats'].get(f'K1f:{arm}', {}).get('pass_failed', []) for arm in ('patched', 'control')}
     scenes = {arm: len(results['scenes'].get(arm, [])) for arm in ('patched', 'control')}
     fact_scenes = {v['fact_scene'] for v in mapping.values() if v != 'n/a'}
-    stuck = inconclusive(failed, fact_scenes, scenes)
+    memory_failed = sorted({s for c in CONFIGS for s in results['build_stats'].get(f'{c}:patched', {}).get('memory_failed', [])})
+    from continuity_bench.corpus import ROOT
+    run_dir = Path(ROOT) / 'runs' / label
+    stopped = stopped_before(run_dir)
+    stuck = inconclusive(failed, fact_scenes, scenes, memory_failed=memory_failed, stopped=stopped is not None)
     answer = verdict(loss['K1'], loss['K1f'], metrics['K1']['recall'] or 0, metrics['K1f']['recall'] or 0,
                      metrics['K1']['false_per_10k'] or 0, metrics['K1f']['false_per_10k'] or 0, inconclusive=stuck)
     table = {}
@@ -235,14 +241,12 @@ def cmd_report(label: str) -> None:
                       'input': [x[patch] for x in inputs[c]],
                       'diagnosis': [d.get(patch) for d in diags[c]]}
         table[patch] = row
-    from continuity_bench.corpus import ROOT
-    run_dir = Path(ROOT) / 'runs' / label
     calls = [json.loads(line) for line in (run_dir / 'calls.jsonl').read_text(encoding='utf-8').splitlines() if line]
     missed = {patch: row['K1f'] for patch, row in table.items()
               if row['K1f'].get('diagnosis') and any(d != 0 for d in row['K1f']['diagnosis'])}
     report = {'label': label, 'verdict': answer, 'extraction_loss': loss, 'metrics': metrics,
               'pass_costs': pass_costs(calls), 'k1f_missed': missed,
-              'stopped_before': stopped_before(run_dir),
+              'stopped_before': stopped, 'memory_failed': memory_failed,
               'pass_failed': failed, 'inconclusive': stuck,
               'pass_stats': {arm: {k: v for k, v in results['build_stats'].get(f'K1f:{arm}', {}).items()
                                    if k in ('pass_calls', 'pass_failed')} for arm in ('patched', 'control')},

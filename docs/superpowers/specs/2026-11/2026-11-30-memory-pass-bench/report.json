@@ -151,6 +151,9 @@
   }
  },
  "stopped_before": null,
+ "memory_failed": [
+  "anne2-022"
+ ],
  "pass_failed": {
   "patched": [],
   "control": []
