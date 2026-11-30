@@ -594,3 +594,25 @@ def test_results_keep_the_inputs_log_of_each_check_run(root, capsys):
     results = json.loads((root / 'runs' / 'log' / 'results.json').read_text(encoding='utf-8'))
     checks = [r for r in results['runs'] if r['config'] == 'K1']
     assert checks and all(r['inputs_log'] and all('claim_ids' in v for v in r['inputs_log'].values()) for r in checks)
+
+
+def test_memory_failure_keep_past_reaches_every_build_and_the_identity(root, monkeypatch):
+    seen = []
+    inner = run.build_series
+
+    def spy(scenes, books, config, transport, *, cast, bible, patches, memory_failure='stop', **kw):
+        seen.append((config, memory_failure))
+        return inner(scenes, books, config, transport, cast=cast, bible=bible, patches=patches)
+
+    monkeypatch.setattr(run, 'build_series', spy)
+    args = ['--paid', '--set', 'dev', '--configs', 'K1,K4', '--label', 'kp', '--memory-failure', 'keep-past']
+    assert _paid(args, FakeClient()) == 0
+    assert seen and all(policy == 'keep-past' for _, policy in seen)
+    ident = json.loads((root / 'runs' / 'kp' / 'run.json').read_text(encoding='utf-8'))['identity']
+    assert ident['memory_failure'] == 'keep-past'
+
+
+def test_memory_failure_default_keeps_the_identity_unchanged(root, capsys):
+    assert _paid(['--paid', '--set', 'dev', '--configs', 'K1', '--label', 'st'], FakeClient()) == 0
+    ident = json.loads((root / 'runs' / 'st' / 'run.json').read_text(encoding='utf-8'))['identity']
+    assert 'memory_failure' not in ident

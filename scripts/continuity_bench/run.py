@@ -232,6 +232,8 @@ def identity(args, corpus: Corpus) -> dict:
     }
     if 'K1f' in args.configs:
         basis.update(pass_model=args.pass_model, pass_effort=args.pass_effort, pass_id=fact_pass.pass_id())
+    if getattr(args, 'memory_failure', 'stop') != 'stop':
+        basis['memory_failure'] = args.memory_failure
     full = {**basis, 'configs': list(args.configs), 'repeats': args.repeats}
     # Builds do not read the check/judge/K0 prompts, the check budget nor the scoring code: the build cost memo is keyed
     # like the built-series pickle (inputs.code_hash), so it survives check-prompt and scoring iterations.
@@ -357,14 +359,15 @@ class Line:
     usd: Decimal = Decimal('0')
 
 
-def _built_exists(scenes, corpus, config, model, effort, patches, pass_model=None, pass_effort=None) -> bool:
+def _built_exists(scenes, corpus, config, model, effort, patches, pass_model=None, pass_effort=None,
+                  memory_failure='stop') -> bool:
     from storygen.providers.models import ProviderSettings, RoleSettings
     provider = ProviderSettings(provider='anthropic', model=model, response_mode='json_schema', anthropic_effort=effort)
     stub = SimpleNamespace(model=model, effort=effort, settings=RoleSettings(provider=provider))
     role = mirror.memory_role(provider)
     passer = SimpleNamespace(model=pass_model, effort=pass_effort) if config == 'K1f' else None
     digest = prompt_hash(scenes, corpus.books, config, stub, role, cast=corpus.cast, bible=corpus.bible, patches=patches,
-                         pass_transport=passer)
+                         pass_transport=passer, memory_failure=memory_failure)
     return (Path(ROOT) / 'built' / f'{corpus.books[0].series}-{config}-{digest}.pkl').exists()
 
 
@@ -416,7 +419,8 @@ def plan(args, corpus: Corpus) -> list[Line]:
             patches = corpus.patches if (ph.arm == 'patched' and ph.config == 'K4') else []
             group = (ph.arm, MEMORY_GROUP[ph.config])
             if _built_exists(scenes, corpus, ph.config, args.model, args.effort, patches,
-                             getattr(args, 'pass_model', None), getattr(args, 'pass_effort', None)):
+                             getattr(args, 'pass_model', None), getattr(args, 'pass_effort', None),
+                             getattr(args, 'memory_failure', 'stop')):
                 lines.append(Line(name, '-', source='built cache'))
                 counted.add(group)
                 continue
@@ -758,6 +762,8 @@ def _run_phases(args, corpus, transport, run_phase, built, control_built, runs, 
     for ph in phases(args.configs, args.repeats):
         c = ph.config
         extra = {'pass_transport': transport.pass_transport} if c == 'K1f' else {}
+        if getattr(args, 'memory_failure', 'stop') != 'stop':
+            extra['memory_failure'] = args.memory_failure
         if ph.kind == 'build' and ph.arm == 'patched':
             built[c] = run_phase(ph, lambda: build_series(corpus.patched, corpus.books, c, transport, cast=corpus.cast,
                                                           bible=corpus.bible, patches=corpus.patches, **extra))
@@ -1049,6 +1055,9 @@ def parser() -> argparse.ArgumentParser:
     p.add_argument('--pass-model', default=None, help='model of the stable-facts pass of K1f (e.g. claude-sonnet-5-5)')
     p.add_argument('--pass-effort', choices=('low', 'medium', 'high', 'xhigh', 'max'), default=None,
                    help='Anthropic effort of the K1f pass')
+    p.add_argument('--memory-failure', choices=('stop', 'keep-past'), default='stop',
+                   help='scene memory rejected after all retries: stop the run (default) or keep the memory before the '
+                        'scene and go on (counted in stats.memory_failed); the same for every config')
     p.add_argument('--run-cap', type=Decimal, default=None,
                    help='experiment cap in USD over the ledger at the first start of the label (checked before every call)')
     return p

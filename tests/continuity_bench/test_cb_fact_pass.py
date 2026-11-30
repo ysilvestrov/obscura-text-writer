@@ -117,3 +117,56 @@ def test_k1f_cut_pass_answer_leaves_scene_without_records_and_no_retry(two_book_
     built = k1f(two_book_scenes, pass_transport=passer)
     assert built.stats['pass_failed'] == [s.id for s in two_book_scenes]
     assert passer.calls == len(two_book_scenes)
+
+
+class RejectSecond(FakeTransport):
+    """Every memory answer of the book-2 scene is invalid (as Haiku leaving threads empty on anne2-022)."""
+
+    def call(self, stage, system, user, schema, label, *, fragments=None, salt='', settings=None):
+        if stage == 'memory' and label == 'memory:b2-001':
+            self.calls += 1
+            return '{"schema_version": 4}'
+        return super().call(stage, system, user, schema, label, fragments=fragments, salt=salt, settings=settings)
+
+
+def test_memory_failure_stops_by_default(two_book_scenes):
+    with pytest.raises(RuntimeError, match='b2-001'):
+        build(two_book_scenes, BOOKS, 'K1', RejectSecond(), cast=None, bible=None, patches=[])
+
+
+@pytest.mark.parametrize('config', ['K1', 'K1f'])
+def test_memory_failure_keep_past_leaves_the_scene_without_update(two_book_scenes, config):
+    extra = {'pass_transport': PassTransport()} if config == 'K1f' else {}
+    built = build(two_book_scenes, BOOKS, config, RejectSecond(), cast=None, bible=None, patches=[],
+                  memory_failure='keep-past', **extra)
+    assert built.stats['memory_failed'] == ['b2-001']
+    k1_claims = {e.claim_id for e in built.journals['b1-001'].events if not e.text.startswith('Pass fact')}
+    assert k1_claims <= {e.claim_id for e in built.journals['b2-001'].events}
+
+
+def test_memory_failure_policy_is_in_the_build_hash(two_book_scenes):
+    from continuity_bench import mirror
+    from continuity_bench.inputs import prompt_hash
+    t = FakeTransport()
+    role = mirror.memory_role(t.settings.provider)
+    h = lambda policy: prompt_hash(two_book_scenes, BOOKS, 'K1', t, role, cast=None, bible=None, patches=[],  # noqa: E731
+                                   memory_failure=policy)
+    assert h('stop') != h('keep-past')
+
+
+def test_k1f_keep_past_mid_book_scene_then_next_scene_stays_valid():
+    from tests.continuity_bench.test_cb_inputs import B1_TEXT, scene
+
+    class RejectMiddle(FakeTransport):
+        def call(self, stage, system, user, schema, label, *, fragments=None, salt='', settings=None):
+            if stage == 'memory' and label == 'memory:b1-002':
+                self.calls += 1
+                return '{"schema_version": 4}'
+            return super().call(stage, system, user, schema, label, fragments=fragments, salt=salt, settings=settings)
+
+    scenes = [scene('b1', 1, B1_TEXT), scene('b1', 2, B1_TEXT.replace('June', 'July')),
+              scene('b1', 3, B1_TEXT.replace('June', 'August'))]
+    built = build(scenes, BOOKS[:1], 'K1f', RejectMiddle(), cast=None, bible=None, patches=[],
+                  memory_failure='keep-past', pass_transport=PassTransport())
+    assert built.stats['memory_failed'] == ['b1-002']
+    assert any(e.text.endswith('(b1-002)') for e in built.journals['b1-003'].events)
