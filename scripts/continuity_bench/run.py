@@ -814,7 +814,8 @@ def _finish(args, corpus, ident, out_dir, costs, built, control_built, runs) -> 
         offset += len(run['findings'])
         entry = {'key': run['key'], 'config': run['config'], 'repeat': run['repeat'], 'arm': run['arm'],
                  'findings': [asdict(f) for f in run['findings']], 'classified': _cls_dict(cls),
-                 'judged': {str(k): v for k, v in judged.items()}, 'phase': run['phase']}
+                 'judged': {str(k): v for k, v in judged.items()}, 'phase': run['phase'],
+                 'inputs_log': run.get('inputs_log') or {}}
         if run['arm'] == 'patched':
             phase_cost = costs[run['phase']]
             build = build_usd(run['config']) if run['config'] != 'K0' else Decimal('0')

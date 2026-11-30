@@ -103,3 +103,17 @@ def test_k1f_hash_covers_pass_model(two_book_scenes):
 
     assert h('K1f', PassTransport('claude-sonnet-5-5')) != h('K1f', PassTransport('claude-opus-5-5'))
     assert h('K1', PassTransport('claude-sonnet-5-5')) == h('K1', None)
+
+
+class CutPassTransport(PassTransport):
+    def call(self, stage, system, user, schema, label, **kw):
+        from continuity_bench.transport import TransportError
+        self.calls += 1
+        raise TransportError('output_limit', 'finish length')
+
+
+def test_k1f_cut_pass_answer_leaves_scene_without_records_and_no_retry(two_book_scenes):
+    passer = CutPassTransport()
+    built = k1f(two_book_scenes, pass_transport=passer)
+    assert built.stats['pass_failed'] == [s.id for s in two_book_scenes]
+    assert passer.calls == len(two_book_scenes)

@@ -81,6 +81,12 @@ def test_verdict_order():
 
 
 def test_inconclusive_on_fact_scene_failure_or_share():
-    assert fj.inconclusive(['anne1-025'], {'anne1-025', 'anne1-002'}, total_scenes=100)
-    assert fj.inconclusive([f's{i}' for i in range(11)], {'anne1-025'}, total_scenes=100)
-    assert not fj.inconclusive(['s1'], {'anne1-025'}, total_scenes=100)
+    assert fj.inconclusive({'patched': ['anne1-025'], 'control': []}, {'anne1-025'}, {'patched': 100, 'control': 100})
+    assert fj.inconclusive({'patched': [f's{i}' for i in range(11)], 'control': []}, {'x'}, {'patched': 100, 'control': 100})
+    assert not fj.inconclusive({'patched': ['s1'], 'control': ['s1']}, {'x'}, {'patched': 100, 'control': 100})
+
+
+def test_inconclusive_share_counts_each_arm_against_its_own_scenes():
+    """8 of 61 scenes fail in both arms (same scene ids): 13% of an arm, not 8 of 122."""
+    failed = [f's{i}' for i in range(8)]
+    assert fj.inconclusive({'patched': failed, 'control': failed}, {'x'}, {'patched': 61, 'control': 61})

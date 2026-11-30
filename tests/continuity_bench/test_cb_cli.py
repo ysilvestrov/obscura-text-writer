@@ -587,3 +587,10 @@ def test_k1f_check_uses_char_budget(k1f_build, monkeypatch):
     monkeypatch.setattr(run, 'run_check', spy)
     assert _paid(['--paid', '--set', 'dev', '--label', 'budget', '--char-budget', '5000'] + K1F, FakeClient()) == 0
     assert seen['K1f'] == {5000} and seen['K1'] == {5000}
+
+
+def test_results_keep_the_inputs_log_of_each_check_run(root, capsys):
+    assert _paid(['--paid', '--set', 'dev', '--configs', 'K1', '--label', 'log'], FakeClient()) == 0
+    results = json.loads((root / 'runs' / 'log' / 'results.json').read_text(encoding='utf-8'))
+    checks = [r for r in results['runs'] if r['config'] == 'K1']
+    assert checks and all(r['inputs_log'] and all('claim_ids' in v for v in r['inputs_log'].values()) for r in checks)

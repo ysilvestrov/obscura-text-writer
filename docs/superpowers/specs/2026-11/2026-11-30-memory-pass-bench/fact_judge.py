@@ -99,9 +99,10 @@ def in_input(verdicts: dict, mapping: dict, config: str, inputs_log: dict) -> di
     return out
 
 
-def inconclusive(failed: list[str], fact_scenes: set[str], total_scenes: int) -> bool:
-    """Відмова проходу на сцені факту однієї з помилок або на понад 10% сцен."""
-    return bool(set(failed) & fact_scenes) or len(failed) > FAILED_SHARE * total_scenes
+def inconclusive(failed: dict[str, list[str]], fact_scenes: set[str], scenes: dict[str, int]) -> bool:
+    """Відмова проходу на сцені факту однієї з помилок (плече з латками) або на понад 10% сцен хоч одного плеча
+    (частка кожного плеча — від його власних сцен: id сцен у плечах однакові)."""
+    return bool(set(failed.get('patched', [])) & fact_scenes) or         any(len(set(ids)) > FAILED_SHARE * scenes[arm] for arm, ids in failed.items())
 
 
 def verdict(l_k1: int, l_k1f: int, recall_k1: float, recall_k1f: float, fa_k1: float, fa_k1f: float, *,
@@ -195,11 +196,10 @@ def cmd_report(label: str) -> None:
     inputs = {c: [in_input(verdicts, mapping, c, r['inputs_log']) for r in patched_runs if r['config'] == c]
               for c in CONFIGS}
     diags = {c: [r.get('diagnostics', {}) for r in patched_runs if r['config'] == c] for c in CONFIGS}
-    failed = sorted({s for arm in ('patched', 'control')
-                     for s in results['build_stats'].get(f'K1f:{arm}', {}).get('pass_failed', [])})
-    total = len(results['scenes']['patched']) + len(results['scenes'].get('control', []))
+    failed = {arm: results['build_stats'].get(f'K1f:{arm}', {}).get('pass_failed', []) for arm in ('patched', 'control')}
+    scenes = {arm: len(results['scenes'].get(arm, [])) for arm in ('patched', 'control')}
     fact_scenes = {v['fact_scene'] for v in mapping.values() if v != 'n/a'}
-    stuck = inconclusive(failed, fact_scenes, total)
+    stuck = inconclusive(failed, fact_scenes, scenes)
     answer = verdict(loss['K1'], loss['K1f'], metrics['K1']['recall'] or 0, metrics['K1f']['recall'] or 0,
                      metrics['K1']['false_per_10k'] or 0, metrics['K1f']['false_per_10k'] or 0, inconclusive=stuck)
     table = {}

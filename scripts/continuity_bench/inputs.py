@@ -28,6 +28,7 @@ from storygen.language import load_prompt
 from storygen.memory.journal import MemoryEvent, MemoryJournal, stable_id, validate_memory_journal
 
 from . import fact_pass, mirror
+from .transport import TransportError
 from .corpus import ROOT, Book, Scene
 from .patches import Patch, _normalize_map, locate, normalize
 
@@ -192,9 +193,14 @@ def _pass(transport, role, book, scene, past, sources, numbers, text, stats) -> 
     system = fact_pass.pass_system(request.system)
     prose_id = scene.heads['prose']
     for attempt in range(mirror.MEMORY_RETRIES + 1):
-        reply = transport.call('memory', system, request.user, None, f'pass:{scene.id}', fragments=request.fragments,
-                               salt=f'retry{attempt}' if attempt else '', settings=role)
         stats['pass_calls'] += 1
+        try:
+            reply = transport.call('memory', system, request.user, None, f'pass:{scene.id}', fragments=request.fragments,
+                                   salt=f'retry{attempt}' if attempt else '', settings=role)
+        except TransportError as exc:  # a cut answer is not cached: no retry, the same body would be cut again
+            if exc.category == 'output_limit':
+                break
+            raise
         last = getattr(transport, 'last', None)
         if last is not None and last.finish == 'length':
             break
