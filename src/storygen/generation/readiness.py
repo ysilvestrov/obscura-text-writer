@@ -189,7 +189,7 @@ def preview(repo, request, view=None):
             # Later tasks may consume outputs that this run has not generated yet.
             from ..memory.reuse import MemoryApprovalRequired
             try:
-                context=build_context(repo,scene.id,stages[0],settings[STAGE_ROLES[stages[0]]],memory_approval=request.memory_approval,view=view)
+                context=build_context(repo,scene.id,stages[0],settings[STAGE_ROLES[stages[0]]],memory_approval=request.memory_approval,view=view,draft_variant=getattr(request,'draft_variant',None) if stages[0]=='draft' else None)
             except MemoryApprovalRequired as approval:
                 if request.mode!='stage' or request.stage!='memory':raise
                 # Probe all remaining limits before offering consent; never enqueue this probe.

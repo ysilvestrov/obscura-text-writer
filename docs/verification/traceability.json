@@ -10400,6 +10400,21 @@
       "tests": [
         "tests/storage/test_outline_marker.py::test_plain_versions_serialize_without_new_fields"
       ]
+    },
+    {
+      "id": "SCENE-OUTLINE-S01",
+      "requirement": "SCENE-OUTLINE",
+      "scope": "Запит, кількість пунктів, системний текст конспекту, відбиток, власний промпт, збереження з позначкою й режим сцени, готовність. Модель — фейковий шлюз; якість конспекту справжньої моделі не перевіряється. Кнопка інтерфейсу — в обв’язці.",
+      "tests": [
+        "tests/generation/test_outline_stage.py::test_variant_only_for_stage_draft",
+        "tests/generation/test_outline_stage.py::test_beat_range_scales_with_words",
+        "tests/generation/test_outline_stage.py::test_outline_system_text",
+        "tests/generation/test_outline_stage.py::test_outline_and_prose_fingerprints_differ",
+        "tests/generation/test_outline_stage.py::test_custom_writer_prompt_ignored_for_outline",
+        "tests/generation/test_outline_stage.py::test_outline_refused_outside_draft",
+        "tests/generation/test_outline_stage.py::test_stage_saves_outline_and_sets_mode",
+        "tests/generation/test_outline_stage.py::test_readiness_previews_outline"
+      ]
     }
   ]
 }

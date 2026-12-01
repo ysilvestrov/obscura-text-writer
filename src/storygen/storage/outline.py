@@ -25,8 +25,8 @@ def outline_mode_after(scene: Scene, new_head: VersionRef, path: HeadPath) -> bo
     An outline turns the mode on; model prose entering the scene turns it off; author text keeps it."""
     if is_outline(new_head):
         return True
-    if path == 'rewrite':
+    if path in {'rewrite', 'stage'}:  # a stage result that is not an outline is always the model's prose
         return False
-    if path in {'stage', 'manual', 'accept'} and _model_prose(new_head):
+    if path in {'manual', 'accept'} and _model_prose(new_head):
         return False
     return scene.outline_mode

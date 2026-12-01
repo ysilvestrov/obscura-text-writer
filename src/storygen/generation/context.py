@@ -17,11 +17,12 @@ from ..memory.selection import SelectionInput, minimal_chars, select_memory
 from ..providers.models import RoleSettings
 from .models import StyleProfile, default_style_profile
 from .role_routing import WRITER_STAGES, settings_for
-from .prompts import role_prompt, validate_role_prompt
+from .prompts import default_prompt, role_prompt, validate_role_prompt
 from .context_labels import label, prose_language_directive
 from ..prompt_contracts import memory_wire_version
 from ..characters.context import character_material
 from ..characters.projection import OTHER_MATERIAL_WARNING
+OUTLINE_CUSTOM_PROMPT_WARNING='Конспект пише вбудований промпт: власний промпт Белетриста розрахований на прозу, тому для конспекту його не використано.'
 from ..story_horizon import selected_plan_scenes,horizon_future_count,horizon_instructions,HORIZON_LIMIT_WARNING,MISSING_ENDING_WARNING
 
 
@@ -144,7 +145,9 @@ def make_context(repo,story,scene,stage,settings,sections,refs,fragments=None,ac
     fragments=dict(fragments or {})
     system=stage_system_text(repo,story,scene,stage,settings,fragments,refs)
     warnings=list(context_warnings or [])
-    if prompt_id and stage in {'brief','draft','edit'} and OTHER_MATERIAL_WARNING not in warnings:
+    if prompt_id and stage=='draft' and fragments.get('draft_variant')=='outline':
+        warnings.append(OUTLINE_CUSTOM_PROMPT_WARNING)
+    elif prompt_id and stage in {'brief','draft','edit'} and OTHER_MATERIAL_WARNING not in warnings:
         warnings.append(OTHER_MATERIAL_WARNING)
     return _finish_context(repo,story,scene,stage,settings,sections,refs,fragments,system,warnings,accepted_prose_ids,memory_metrics,memory_provenance,accepted_memory_ids,memory_selector,memory_narrower)
 
@@ -152,8 +155,13 @@ def make_context(repo,story,scene,stage,settings,sections,refs,fragments=None,ac
 def stage_system_text(repo,story,scene,stage,settings,fragments: dict,refs: list) -> str:
     """The system text of a stage request as the model receives it; MCP-BRIDGE package 3 hands the same text to a chat.
     Mutates `fragments` (`output_content_format`) and `refs` (the custom prompt version) as the request build does."""
-    ref=None if stage=='rewrite' else validate_role_prompt(repo,story.id,stage,settings)
-    if ref:
+    outline=stage=='draft' and fragments.get('draft_variant')=='outline'
+    # SCENE-OUTLINE: the outline is always the built-in prompt; a custom writer prompt is a prose contract.
+    ref=None if stage=='rewrite' or outline else validate_role_prompt(repo,story.id,stage,settings)
+    if outline:
+        from .outline_beats import beat_instruction
+        system=default_prompt('outliner',story.language)+'\n\n'+beat_instruction(scene.target_words,story.language)
+    elif ref:
         system=repo.read_text(ref.id)
         refs.append(ref.id)
         if stage=='brief':
@@ -169,7 +177,7 @@ def stage_system_text(repo,story,scene,stage,settings,fragments: dict,refs: list
         source_id=fragments.get('copyedit_draft_id') or fragments.get('rewrite_source_id')
         content_format='markdown' if stage=='draft' else repo.get_version(source_id).content_format if source_id else 'plain'
         fragments['output_content_format']=content_format
-        if content_format=='markdown':
+        if content_format=='markdown' and not outline:  # the preservation note forbids headings and speaks of prose
             from ..prompt_contracts import markdown_preservation
             system+='\n\n'+markdown_preservation(story.language)
     from ..rating.instructions import rating_instructions
@@ -372,9 +380,12 @@ def stale_material_message(view,ref) -> str:
     return text.replace('{p0}',view.get_scene(ref.scene_id).title)
 
 
-def build_context(repo,scene_id: str,stage: str,settings: RoleSettings,*,editor_source_id: str | None=None,memory_approval: str | None=None,view=None) -> ContextBundle:
+def build_context(repo,scene_id: str,stage: str,settings: RoleSettings,*,editor_source_id: str | None=None,memory_approval: str | None=None,view=None,draft_variant: str | None=None) -> ContextBundle:
     if memory_approval is not None and stage!='memory':
         raise ValueError('Підтвердження пам’яті дозволено лише для її оновлення')
+    outline=draft_variant=='outline'
+    if outline and stage!='draft':
+        raise ValueError('Конспект пишеться лише етапом чернетки')
     if stage not in {'brief','draft','edit','memory','rewrite'}:
         raise ValueError('Невідомий етап сцени')
     if view is not None:
@@ -505,7 +516,7 @@ def build_context(repo,scene_id: str,stage: str,settings: RoleSettings,*,editor_
         if profile.ending_goal.strip() or profile.tone_sample.strip():
             # Both go in their own sections (CONTEXT-005, STYLE-SAMPLE-001); a profile without them keeps its text as saved.
             sections[-1]=label('style',language)+f' [version_id={story.style_version_id}]\n'+profile.model_dump_json(exclude={'ending_goal','tone_sample'})
-        if profile.tone_sample.strip() and stage in {'draft','rewrite','edit'}:
+        if profile.tone_sample.strip() and stage in {'draft','rewrite','edit'} and not outline:  # SCENE-OUTLINE: an outline is not prose
             # STYLE-SAMPLE-001: only the stages that write prose hear the voice; edit here is the full rewrite (patches/diff returned above).
             sections.append(label('tone_sample',language)+'\n'+profile.tone_sample)
     # SCENE-NARRATOR: right after the style it replaces point_of_view of; nothing at all without an override.
@@ -617,6 +628,7 @@ def build_context(repo,scene_id: str,stage: str,settings: RoleSettings,*,editor_
         tail=repo.read_text(previous[-1].heads['prose'])[-profile.previous_tail_chars:] if profile.previous_tail_chars else ''
         fragments['previous_prose_tail']=tail
         sections.append(label('previous_tail',language)+'\n'+tail)
+    if outline:fragments['draft_variant']='outline'
     if stage=='rewrite':
         fragments['rewrite_source_id']=editor_source_id
         add(label('rewrite_source',language),editor_source_id)
