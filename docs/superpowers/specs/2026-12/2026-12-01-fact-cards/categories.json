@@ -1,0 +1,16 @@
+{
+ "id": "base-v1",
+ "categories": [
+  {"name": "appearance", "description": "looks: eyes, hair, height, build, face, scars, clothes worn as a trait", "examples": ["Tom has a scar on his chin", "Lena wears her hair in a bun"]},
+  {"name": "age_birth", "description": "age, birthday, date or year of birth", "examples": ["Lena is nine", "Tom was born in winter"]},
+  {"name": "life_status", "description": "alive or dead, death, illness, health, injury", "examples": ["Grandfather Ivo died last year", "Tom sprained his wrist"]},
+  {"name": "family_relations", "description": "kinship, marriage, children, friendship, romance, who is related to whom", "examples": ["Lena is Tom's cousin", "Mrs. Vale has no children"]},
+  {"name": "location", "description": "where someone lives or stays, where a place or object is, where someone or something comes from", "examples": ["The mill stands by the river", "Tom came from the capital"]},
+  {"name": "occupation", "description": "job, post, school, studies, who works or teaches where", "examples": ["Lena teaches at the village school"]},
+  {"name": "possessions", "description": "what someone owns, pets and animals that belong to someone, property", "examples": ["Tom owns a grey mare"]},
+  {"name": "knowledge_history", "description": "what someone knows, was told, experienced, did or met in the past; places visited", "examples": ["Lena has never seen the sea", "Tom once met the mayor"]},
+  {"name": "traits_preferences", "description": "character, habits, tastes, beliefs, likes and dislikes, politics", "examples": ["Tom hates onions", "Mrs. Vale is stingy"]},
+  {"name": "events_timeline", "description": "events with dates, order, durations, when something happened or how long it lasted", "examples": ["The fair lasted three days", "The storm came in May"]},
+  {"name": "other", "description": "anything that fits no category above", "examples": []}
+ ]
+}

@@ -1,0 +1,68 @@
+{
+ "note": "error id -> versions (v_<sha1>) of the scene facts that carry the planted detail; hand-checked; ids only",
+ "labels": {
+  "d02": [
+   "v_fec1f960f829"
+  ],
+  "d05": [
+   "v_bc3918327a64"
+  ],
+  "d06": [
+   "v_0d032b316d92"
+  ],
+  "d08": [
+   "v_a23a6881ffa6",
+   "v_8636d2a63bf7"
+  ],
+  "d10": [
+   "v_63dabd2bb605"
+  ],
+  "d11": [
+   "v_ad21057ebc37"
+  ],
+  "d12": [
+   "v_be761ca1934b"
+  ],
+  "d13": [
+   "v_86b678f5ced2"
+  ],
+  "d14": [
+   "v_7426796651a4"
+  ],
+  "d15": [
+   "v_48238d1b2bea"
+  ],
+  "d18": [
+   "v_00f93a1b6993"
+  ],
+  "d19": [
+   "v_2f0c79b30231"
+  ],
+  "d20": [
+   "v_a465c17218c0"
+  ],
+  "d21": [
+   "v_0fa1b914dcab"
+  ],
+  "d22": [
+   "v_9835efd2adfe",
+   "v_dbddacd2c8f0"
+  ],
+  "d23": [
+   "v_a29952947b58",
+   "v_678279f2d5e6"
+  ],
+  "d24": [
+   "v_3f2ba40c5809"
+  ],
+  "d25": [
+   "v_33ee741bf044"
+  ],
+  "d26": [
+   "v_6d963e77f256"
+  ],
+  "d27": [
+   "v_679288ff3fd1"
+  ]
+ }
+}

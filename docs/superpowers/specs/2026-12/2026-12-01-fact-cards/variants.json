@@ -1,0 +1,13 @@
+{
+ "note": "Bucket variants (2026-12-01-fact-cards-buckets-design.md, sec. 2). map: category -> group (null: as is, \"*\": one group). everywhere: groups that meet every fact of the same entity, both ways.",
+ "variants": {
+  "base": {"map": null, "everywhere": []},
+  "base+life": {"map": null, "everywhere": ["life_status"]},
+  "coarse+life": {"map": {"appearance": "person", "age_birth": "person", "life_status": "person",
+                          "family_relations": "person", "location": "place", "possessions": "place",
+                          "knowledge_history": "history", "events_timeline": "history", "occupation": "history",
+                          "traits_preferences": "traits", "other": "other"},
+                  "everywhere": ["person"]},
+  "entity": {"map": "*", "everywhere": []}
+ }
+}
