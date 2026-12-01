@@ -443,5 +443,32 @@
   "cost_total_usd": "19.8940118",
   "label_spent_usd": "16.0254410"
  },
- "memory_failed": {}
+ "memory_failed": {
+  "K1:patched": {},
+  "K1f:patched": {},
+  "K1:control": {
+   "memory_failed": [
+    "anne2-010",
+    "anne2-013",
+    "anne2-018",
+    "anne2-027",
+    "anne2-034",
+    "anne2-035",
+    "anne2-036",
+    "anne2-037"
+   ]
+  },
+  "K1f:control": {
+   "memory_failed": [
+    "anne2-010",
+    "anne2-013",
+    "anne2-018",
+    "anne2-027",
+    "anne2-034",
+    "anne2-035",
+    "anne2-036",
+    "anne2-037"
+   ]
+  }
+ }
 }

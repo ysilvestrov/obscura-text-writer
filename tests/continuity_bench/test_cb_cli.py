@@ -672,7 +672,8 @@ def test_without_new_flags_the_identity_has_no_check_keys(root):
 def test_control_sample_takes_every_kth_scene_from_the_first():
     scenes = [SimpleNamespace(id=f's{i}') for i in range(10)]
     assert [s.id for s in run.control_sample(scenes, 4)] == ['s0', 's3', 's6', 's9']
-    assert len(run.control_sample(scenes, 20)) == 10
+    assert [s.id for s in run.control_sample(scenes, 20)] == [f's{i}' for i in range(10)]
+    assert run.control_sample([], 5) == []
 
 
 def test_check_scenes_errors_checks_error_scenes_and_a_control_sample(root):
@@ -680,13 +681,14 @@ def test_check_scenes_errors_checks_error_scenes_and_a_control_sample(root):
     assert _paid(args, FakeClient()) == 0
     results = json.loads((root / 'runs' / 'err' / 'results.json').read_text(encoding='utf-8'))
     corpus = run.load_corpus('dev', None)
-    errors = {run.error_scene(corpus, p) for p in corpus.patches}
-    for r in results['runs']:
-        if r['arm'] == 'patched':
-            assert set(r['inputs_log']) == errors
-        else:
-            assert list(r['inputs_log']) == [corpus.control[0].id]
+    patched = [r for r in results['runs'] if r['arm'] == 'patched']
+    control = [r for r in results['runs'] if r['arm'] == 'control']
+    assert patched and control
+    assert all(set(r['inputs_log']) == {'b1-003', 'b2-002'} for r in patched)  # the scenes t01 and t02 change
+    assert all(list(r['inputs_log']) == ['b1-001'] for r in control)
     assert results['words']['control'] == corpus.control[0].words
+    m = results['metrics']['K1'][0]
+    assert m['control_false_alarms_per_10k'] == m['control_false_alarms'] * 10_000 / corpus.control[0].words
     assert results['meta']['identity']['check_scenes'] == 'errors'
 
 
@@ -701,8 +703,37 @@ def test_plan_prices_the_check_on_the_check_model_and_counts_only_checked_scenes
     checks = {line.component: line for line in lines if line.stage == 'continuity_check'}
     patched = next(v for k, v in checks.items() if 'patched' in k)
     control = next(v for k, v in checks.items() if 'control' in k)
-    assert patched.calls == len(run.checked_scenes(args, corpus, 'patched'))
-    assert control.calls == 1
+    assert patched.calls == 2 and control.calls == 1  # error scenes b1-003, b2-002; one control scene
+    assert control.usd > 0
     sonnet = PRICES['claude-sonnet-5-5']
     assert abs(patched.usd - sum(sonnet.cost(int(patched.prompt / patched.calls), int(patched.out / patched.calls))
                                  for _ in range(patched.calls))) < Decimal('0.001')
+
+
+def test_check_only_flags_keep_the_build_hash(root):
+    """Cross-review 1: the check model, check scenes and fact selection never change the builds."""
+    corpus = run.load_corpus('dev', None)
+    plain = run.identity(_args(), corpus)
+    checked = run.identity(_args(check_model='claude-sonnet-5-5', check_effort=None, check_scenes='errors',
+                                 control_sample=20, fact_select=40), corpus)
+    assert checked['build_hash'] == plain['build_hash'] and checked['hash'] != plain['hash']
+
+
+def test_gate_refuses_error_scene_mode(root, capsys):
+    """Cross-review 3: a gate grades the whole book; it never runs on error scenes only."""
+    assert _paid(['--gate', '--set', 'heldout', '--configs', 'K1', '--repeats', '3', '--check-scenes', 'errors'],
+                 FakeClient()) == 2
+    assert '--check-scenes' in capsys.readouterr().err
+    assert not run.gate_marker().exists()
+
+
+def test_check_effort_needs_check_model(root):
+    """Cross-review 5: --check-effort alone would be silently ignored."""
+    assert _paid(['--paid', '--set', 'dev', '--configs', 'K1', '--check-effort', 'high'], FakeClient()) == 2
+
+
+def test_report_labels_error_scene_precision(root):
+    """Cross-review 4: the stand report says the precision covers the error scenes only."""
+    assert _paid(['--paid', '--set', 'dev', '--configs', 'K1', '--label', 'errlbl', '--check-scenes', 'errors',
+                  '--control-sample', '1'], FakeClient()) == 0
+    assert 'error scenes only' in run.report('errlbl')

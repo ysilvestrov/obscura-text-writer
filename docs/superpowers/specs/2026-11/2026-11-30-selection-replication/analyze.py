@@ -98,7 +98,8 @@ def probe_a(label: str) -> dict:
         out['verdict'] = 'так' if r >= 0.11 and fa <= 0.5 else ('ні' if sel['recall_new'] <= k1['recall_new'] else 'частково')
         out['delta'] = {'recall_new': r, 'fa_per_10k': fa}
     out['costs'] = {'cost_total_usd': res.get('cost_total_usd'), 'label_spent_usd': res.get('label_spent_usd')}
-    out['memory_failed'] = {k: v for k, v in res.get('build_stats', {}).items() if 'fail' in k}
+    out['memory_failed'] = {k: {f: v[f] for f in ('memory_failed', 'pass_failed') if v.get(f)}
+                            for k, v in res.get('build_stats', {}).items()}
     return out
 
 

@@ -243,7 +243,9 @@ def identity(args, corpus: Corpus) -> dict:
     full = {**basis, 'configs': list(args.configs), 'repeats': args.repeats}
     # Builds do not read the check/judge/K0 prompts, the check budget nor the scoring code: the build cost memo is keyed
     # like the built-series pickle (inputs.code_hash), so it survives check-prompt and scoring iterations.
-    build = {k: v for k, v in basis.items() if k not in ('check_prompt', 'judge_prompt', 'k0_prompt', 'char_budget')}
+    check_only = ('check_prompt', 'judge_prompt', 'k0_prompt', 'char_budget', 'fact_select', 'check_model', 'check_effort',
+                  'check_scenes', 'control_sample')
+    build = {k: v for k, v in basis.items() if k not in check_only}
     build['code'] = code_hash()
     return {'basis': basis, 'basis_hash': _hash(basis)[:16], 'build_hash': _hash(build)[:16], 'items': full,
             'hash': _hash(full)}
@@ -1009,6 +1011,10 @@ def report(label: str) -> str:
              f'Words: patched {results["words"]["patched"]}, control {results["words"]["control"]}; '
              f'patches {len(results["patches"])}; cost {results["cost_total_usd"]} USD (label spent '
              f'{results["label_spent_usd"]})']
+    if meta['identity'].get('check_scenes') == 'errors':
+        lines.append(f'--check-scenes errors: checked the error scenes only and {meta["identity"]["control_sample"]} '
+                     f'control scenes; precision covers the findings in the error scenes only; per-10k rates other than '
+                     f'control false alarms divide by the words of every scene, so they understate')
     left = judge_mod.unreviewed(sample, human)
     _, echoes = _rule_baskets(results)
     share = judge_mod.disagreement({**global_judged, **{i: 'duplicate' for i in duplicates},
@@ -1161,12 +1167,16 @@ def main(argv=None, *, client=None) -> int:
             prices([args.pass_model])
         if getattr(args, 'check_model', None):
             prices([args.check_model])
+        elif getattr(args, 'check_effort', None):
+            raise Refused('--check-effort sets the effort of --check-model; add --check-model')
         if getattr(args, 'check_scenes', 'all') == 'errors' and args.control_sample < 1:
             raise Refused('--control-sample must be at least 1')
         if getattr(args, 'fact_select', None) is not None and ('K1f' not in args.configs or args.fact_select < 1):
             raise Refused('--fact-select N (N >= 1) selects the pass facts of K1f; add K1f to --configs')
         if args.gate and args.set != 'heldout':
             raise Refused('--gate runs on --set heldout only')
+        if args.gate and getattr(args, 'check_scenes', 'all') != 'all':
+            raise Refused('--gate grades the whole book; drop --check-scenes')
         if args.paid and args.set == 'heldout':
             raise Refused('the held-out set runs only through --gate')
         args.label = args.label or f'{args.set}-{datetime.now(timezone.utc).strftime("%Y%m%d-%H%M%S")}'
