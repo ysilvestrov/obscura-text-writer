@@ -38,6 +38,8 @@ class DraftChange(AuthorTextChange):
     expected_source_version_id: str | None = None
     # MCP-BRIDGE (#108): the draft head the external client read with get_scene_text; null — there was no draft.
     expected_draft_version_id: str | None = Field(default=None,max_length=64)
+    # SCENE-OUTLINE: a restore from history takes the outline marker of the restored version.
+    restored_from_version_id: str | None = Field(default=None,max_length=64)
 
     @model_validator(mode='after')
     def notes_cas(self):
@@ -206,7 +208,15 @@ def manual_draft(scene_id: str,body: DraftChange,request: Request):
         format=body.content_format or (repo.get_version(body.expected_source_version_id).content_format if body.expected_source_version_id else 'plain')
         return repo.save_draft_with_comments(scene_id,body.text,format,body.expected_revision,body.expected_comments_revision,body.comment_set,expected_source_version_id=body.expected_source_version_id)
     read={'expected_draft_version_id':body.expected_draft_version_id} if 'expected_draft_version_id' in body.model_fields_set else {}
-    ref=save_manual_draft(request.app.state.repo,scene_id,body.text,body.expected_revision,body.content_format,external_origin=body.external_origin,expected_context_fingerprint=body.expected_context_fingerprint,**read)
+    ref=save_manual_draft(request.app.state.repo,scene_id,body.text,body.expected_revision,body.content_format,external_origin=body.external_origin,expected_context_fingerprint=body.expected_context_fingerprint,restored_from_version_id=body.restored_from_version_id,**read)
+    return {'version':ref,'scene':request.app.state.repo.get_scene(scene_id)}
+
+
+@router.post('/api/scenes/{scene_id}/draft/unmark-outline')
+def unmark_outline_draft(scene_id: str,body: Selection,request: Request):
+    """SCENE-OUTLINE «Це вже мій текст»."""
+    from ..generation.dependencies import unmark_outline
+    ref=unmark_outline(request.app.state.repo,scene_id,body.version_id,body.expected_revision)
     return {'version':ref,'scene':request.app.state.repo.get_scene(scene_id)}
 
 

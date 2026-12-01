@@ -4668,6 +4668,9 @@ Restore перевіряє complete manifest, точний inventory, кожни
 - Позначка: `VersionRef.draft_form: 'outline' | None`, лише для `kind='draft'` (інакше помилка валідації). `Repository.save_version(..., draft_form=None)`. Поле поза sha256, залежностями й відбитками; `None` не пишеться в payload (`exclude_if`). Перевірка `storage/outline.py::is_outline(ref)`.
 - Режим сцени: `Scene.outline_mode: bool`, `False` не пишеться в payload. Нове значення дає одна функція `storage/outline.py::outline_mode_after(scene, new_head, path)`: голова-конспект на будь-якому шляху → `True`; модельна проза → `False` (шлях `rewrite` — переписування Белетристом за коментарями — завжди, а шляхи `stage`, `manual`, `accept` — коли нова голова є чернеткою чату `external_origin` або результатом етапу без `author_lineage` і `ghost_rewrite`); інакше (Ghost Mode, ручне чи веб-збереження, DOCX-імпорт, «Це вже мій текст», прийняття авторської чернетки) режим не змінюється.
 - Запуск: `RunRequest.draft_variant: 'prose' | 'outline' | None`; `'outline'` дозволено лише з `mode='stage'`, `stage='draft'`. Воркер і `readiness.preview` передають його в `build_context(..., draft_variant)` (інший етап → помилка), який кладе `fragments['draft_variant']='outline'`. `stage_system_text` для конспекту бере вбудований промпт `outliner_v1` (uk/en, `language.py`) і рядок «Кількість пунктів: близько N (від min до max)» з `generation/outline_beats.py::beat_range(target_words)`: `N = max(3, round(target_words × 20 / 1000))`, межі `N±20 %` не нижче 3 (константа виміряна на 177 чернетках 13 творів: ~23 блоки Ghost Mode на 1000 фактичних слів при фактичному обсязі ≈0,87 цільового). Власний промпт Белетриста (контракт прози) для конспекту не застосовується й не входить у `input_refs`, а попередження про це стоїть у `context_warnings`. `output_content_format='markdown'`, але без примітки `markdown_preservation` (вона забороняє заголовки) і без розділу `tone_sample` (зразок прози). Системний текст іде у відбиток, тож конспект і прозова чернетка не підміняють одне одного при повторному використанні. `execute_stage` зберігає результат з `draft_form='outline'`; `commit_stage_result` у тій самій транзакції ставить режим сцени через `outline_mode_after(..., 'stage')` — будь-який результат етапу, що не є конспектом, режим вимикає.
+- Шляхи зміни голови чернетки (кожен у своїй транзакції, поруч із `revision+=1`, викликає `outline_mode_after`): `commit_stage_result` (`stage`), `set_head('draft')` — прийняття з історії, а також ручне збереження, Ghost Mode і чат через `save_manual_draft` (`accept`), `save_draft_with_comments` (`comments`, а з `editor_import` — `docx`), `rewrite_store` (`rewrite`). Тест-сторож перелічує прямі записи `heads['draft']` у коді.
+- Збереження автора над конспектом: нова чернетка отримує `draft_form` версії, з якої її редагували. `save_draft_with_comments` бере `expected_source_version_id` (DOCX-імпорт завжди пише прозу); `save_manual_draft` бере `restored_from_version_id`, якщо він є (повернення з історії в Store-збірці; поле тіла `POST /api/scenes/{id}/draft`), інакше поточну голову; Ghost Mode (`ghost_rewrite`) і чат (`external_origin`) завжди пишуть прозу. Явний `draft_form` у `save_manual_draft` вимикає перевірку «текст не змінився».
+- «Це вже мій текст»: `POST /api/scenes/{id}/draft/unmark-outline` (`version_id`, `expected_revision`) → `dependencies.unmark_outline`: та сама версія тексту як нова чернетка з `draft_form=None` і `author_lineage` на конспект; режим сцени лишається. Не конспект цієї сцени → 400; застаріла ревізія → 409.
 
 Інваріанти. І1: `draft_form` буває лише в чернетки. І2: звичайні версії й сцени серіалізуються без нових полів. І3: конспект ніколи не стає прозою.
 
@@ -4691,8 +4694,16 @@ Restore перевіряє complete manifest, точний inventory, кожни
 <a id="scene-outline-s05"></a>
 #### Scenario: SCENE-OUTLINE-S05 — Режим сцени за подіями голови чернетки
 - GIVEN сцена в режимі конспекту чи без нього
-- WHEN головою чернетки стає конспект, модельна проза або текст автора
-- THEN режим SHALL увімкнутися для конспекту, вимкнутися для модельної прози й лишитися як був для тексту автора.
+- WHEN головою чернетки стає конспект, модельна проза або текст автора будь-яким шляхом: етап, ручне чи веб-збереження, Ghost Mode, чат, повернення з історії
+- THEN режим SHALL увімкнутися для конспекту, вимкнутися для модельної прози й лишитися як був для тексту автора
+- AND правка конспекту SHALL лишатися конспектом, повернення з історії SHALL брати позначку повернутої версії, а конфлікт ревізії SHALL NOT змінювати режим.
+
+<a id="scene-outline-s08"></a>
+#### Scenario: SCENE-OUTLINE-S08 — «Це вже мій текст»
+- GIVEN голова чернетки — конспект, у який автор вставив власну прозу
+- WHEN автор знімає позначку конспекту
+- THEN SHALL з’явитися нова чернетка з тим самим текстом, без позначки й з родоводом на конспект, а режим сцени SHALL лишитися
+- AND зняти позначку з версії, що не є конспектом цієї сцени, SHALL бути неможливо.
 
 <a id="scene-outline-s10"></a>
 #### Scenario: SCENE-OUTLINE-S10 — Сумісність старих записів

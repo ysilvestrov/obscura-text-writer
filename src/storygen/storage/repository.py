@@ -576,6 +576,9 @@ class Repository:
             scene.heads[head]=version_id
             scene.head_revisions[head]=scene.head_revisions.get(head,0)+1
             scene.revision+=1
+            if head=='draft':
+                from .outline import outline_mode_after
+                scene.outline_mode=outline_mode_after(scene,version,'accept')  # SCENE-OUTLINE, same transaction
             self._save_scene(db,scene)
             if previous and previous!=version_id:
                 from .invalidation import invalidate_in_transaction
