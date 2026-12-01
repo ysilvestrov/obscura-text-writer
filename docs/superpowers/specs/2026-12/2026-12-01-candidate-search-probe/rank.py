@@ -121,10 +121,16 @@ def entities(items, text, characters) -> dict:
 
 
 def rrf(*scores, k: int = 60) -> dict:
+    """Reciprocal rank fusion; equal scores share a rank (1 + the number of strictly higher scores), so a list of
+    zero-score ties (BM25 for a short query) adds the same to all of them instead of an order by claim id."""
     out: dict = {}
     for s in scores:
-        for r, c in enumerate(sorted(s, key=lambda c: (-s[c], c)), start=1):
-            out[c] = out.get(c, 0.0) + 1 / (k + r)
+        values = sorted(s.values(), reverse=True)
+        first = {}
+        for n, v in enumerate(values, start=1):
+            first.setdefault(v, n)
+        for c, v in s.items():
+            out[c] = out.get(c, 0.0) + 1 / (k + first[v])
     return out
 
 

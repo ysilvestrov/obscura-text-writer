@@ -42,12 +42,12 @@ def main(label: str, out: str) -> None:
         k1 = records_before(built['K1'], corpus.patched, scene.id)
         k1f = records_before(built['K1f'], corpus.patched, scene.id)
         k1_claims = {c for c, _ in k1}
-        order_ids = [s.id for s in corpus.patched]
-        nxt = order_ids.index(scene.id) + 1
-        # The checked scene's own records: what K1f memory (K1 + pass) took from this scene's (patched) text.
-        after_scene = records_before(built['K1f'], corpus.patched, order_ids[nxt]) if nxt < len(order_ids) else []
-        before = {c for c, _ in k1f}
-        own = [(c, t) for c, t in after_scene if c not in before]
+        # The checked scene's own records: what K1f memory (K1 + pass) took from this scene's (patched) text — the
+        # records of the memory after the scene that are new or whose text the scene changed.
+        journal = built['K1f'].journals.get(scene.id)
+        after_scene = [(c, e.text or '') for c, e in score.candidate_events(journal).items()] if journal else []
+        before = set(k1f)
+        own = [(c, t) for c, t in after_scene if (c, t) not in before]
         records = entry['records']
         needed = sorted({records[r]['claims']['K1f'] for r in verdicts[pid]['records'] if 'K1f' in records[r]['claims']})
         rows.append({'patch': pid, 'scope': patches[pid].scope, 'type': patches[pid].type,
