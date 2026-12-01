@@ -206,13 +206,8 @@ def _base_claims(base: BuiltSeries, scene: Scene) -> set[str]:
     return set(candidate_events(_past(base, scene, _Book(base, scene))))
 
 
-def check_input(scene: Scene, built: BuiltSeries, config: str, char_budget: int | None, *,
-                flags: list | None = None, fact_select: tuple[int, BuiltSeries] | None = None) -> tuple[str, list[str]]:
-    """Memory text for checking `scene` and the claim ids it includes (see the module docstring). `fact_select`
-    (K1f only): (N, the K1 built series of the same arm) — the K1 records go through the K1 selection, and only the N
-    pass facts nearest to the scene text are added."""
-    if config not in CONFIGS:
-        raise ValueError(f'unknown config {config}')
+def _inputs(scene: Scene, built: BuiltSeries, config: str):
+    """The selection input of checking `scene` on `built`: (book, SelectionInput, annotated items)."""
     book = _Book(built, scene)
     past = _past(built, scene, book)
     item, story, scenes = book.scene, book.story, book.scenes
@@ -237,14 +232,46 @@ def check_input(scene: Scene, built: BuiltSeries, config: str, char_budget: int 
                          plan or '', {}, day_key(item), {s.position + 1: day_key(s) for s in previous}, language, (), (),
                          # product `story_match_names` = `scene_match_names` over the story cards: same result without a repo
                          lineage_numbers(story, scenes, item), scene_match_names(book.cards, scenes, item), place)
-    annotated = _annotate(items, past, built, scene)
+    return book, inp, _annotate(items, past, built, scene)
+
+
+def pass_candidates(scene: Scene, built: BuiltSeries, base: BuiltSeries) -> list[tuple[str, str]]:
+    """(claim id, text) of the K1f pass facts before `scene` — the K1f check items outside the K1 memory of `base` —
+    in the stand's lexical order (spec 2026-12-01-record-search-run: the domain of a --fact-rank-file list)."""
+    _, inp, _ = _inputs(scene, built, 'K1f')
+    shared = _base_claims(base, scene)
+    return [(i.claim_id, i.text) for i in lexical_rank([i for i in inp.items if i.claim_id not in shared], scene.text)]
+
+
+def check_input(scene: Scene, built: BuiltSeries, config: str, char_budget: int | None, *,
+                flags: list | None = None, fact_select: tuple | None = None) -> tuple[str, list[str]]:
+    """Memory text for checking `scene` and the claim ids it includes (see the module docstring). `fact_select`
+    (K1f only): (N, the K1 built series of the same arm[, order]) — the K1 records go through the K1 selection, and
+    only N pass facts are added: the nearest to the scene text, or the first N of `order`, which must be a
+    permutation of the pass facts' claim ids (`pass_candidates`)."""
+    if config not in CONFIGS:
+        raise ValueError(f'unknown config {config}')
+    book, inp, annotated = _inputs(scene, built, config)
     if fact_select is not None and config == 'K1f':
-        top, base = fact_select
+        top, base, *rest = fact_select
+        order = rest[0] if rest else None
+        if isinstance(order, dict):  # a --fact-rank-file arm: scene id -> order
+            if scene.id not in order:
+                raise ValueError(f'the fact order of {scene.id} is missing')
+            order = order[scene.id]
+            if not isinstance(order, list) or not all(isinstance(c, str) for c in order):
+                raise ValueError(f'the fact order of {scene.id} is not a list of claim ids (not a permutation)')
         shared = _base_claims(base, scene)
         k1_inp = replace(inp, items=tuple(i for i in inp.items if i.claim_id in shared))
         _, k1_ids, note = _select_noted(k1_inp, [a for a in annotated if a.claim_id in shared], char_budget, scene.id,
                                         flags)
-        picked = {i.claim_id for i in lexical_rank([i for i in inp.items if i.claim_id not in shared], scene.text)[:top]}
+        rest_items = [i for i in inp.items if i.claim_id not in shared]
+        if order is None:
+            picked = {i.claim_id for i in lexical_rank(rest_items, scene.text)[:top]}
+        else:
+            if len(order) != len(set(order)) or set(order) != {i.claim_id for i in rest_items}:
+                raise ValueError(f'the fact order of {scene.id} is not a permutation of its {len(rest_items)} pass facts')
+            picked = set(order[:top])
         keep = set(k1_ids) | picked
         ids = [i.claim_id for i in inp.items if i.claim_id in keep]
         text = _render(annotated, keep, inp, note)  # the K1 selection's omitted-timeline note stays
@@ -252,10 +279,11 @@ def check_input(scene: Scene, built: BuiltSeries, config: str, char_budget: int 
         text, ids = _select(inp, annotated, None if config == 'K4' else char_budget, scene.id, flags)
     parts = [text]
     if config in CARD_CONFIGS and book.cards:
-        projection = project_characters(book.cards, scenes, item.id, language)
+        projection = project_characters(book.cards, book.scenes, book.scene.id, mirror.LANGUAGE)
         if projection.text:
-            parts.append(label('characters', language) + '\n' + projection.text)
+            parts.append(label('characters', mirror.LANGUAGE) + '\n' + projection.text)
     if config == 'K3':
+        plan = (built.plans or {}).get(scene.id)
         if plan:
             parts.append(PLAN_LABEL + plan)
         if built.bible:

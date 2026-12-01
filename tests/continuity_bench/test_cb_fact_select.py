@@ -76,3 +76,40 @@ def test_fact_select_with_no_pass_facts_renders_exactly_the_k1_input_even_when_k
     k1, k1f = built_pair(scenes)
     for budget in (None, 400, 200):
         assert check_input(scenes[-1], k1f, 'K1f', budget, fact_select=(0, k1)) == check_input(scenes[-1], k1, 'K1', budget)
+
+
+# ---------------------------------------------------------------- ranking from a file (spec 2026-12-01-record-search-run)
+
+def test_pass_candidates_are_the_k1f_items_outside_k1_in_lexical_order():
+    from continuity_bench.selection import check_input, pass_candidates
+    scenes = three_scenes()
+    k1, k1f = built_pair(scenes)
+    cands = pass_candidates(scenes[-1], k1f, k1)
+    _, k1_ids = check_input(scenes[-1], k1, 'K1', None)
+    _, full_ids = check_input(scenes[-1], k1f, 'K1f', None)
+    assert {c for c, _ in cands} == set(full_ids) - set(k1_ids)
+    assert 'amethyst' in cands[0][1]  # lexical order: the fact nearest to the scene first
+
+
+def test_fact_select_takes_the_first_n_of_the_given_order_not_the_lexical_one():
+    from continuity_bench.selection import check_input, pass_candidates
+    scenes = three_scenes()
+    k1, k1f = built_pair(scenes)
+    order = [c for c, _ in reversed(pass_candidates(scenes[-1], k1f, k1))]
+    _, k1_ids = check_input(scenes[-1], k1, 'K1', None)
+    _, ids = check_input(scenes[-1], k1f, 'K1f', None, fact_select=(1, k1, order))
+    assert set(ids) - set(k1_ids) == {order[0]}
+    lexical = [c for c, _ in pass_candidates(scenes[-1], k1f, k1)]
+    assert check_input(scenes[-1], k1f, 'K1f', None, fact_select=(1, k1, lexical)) == \
+        check_input(scenes[-1], k1f, 'K1f', None, fact_select=(1, k1))
+
+
+def test_an_order_that_is_not_a_permutation_of_the_pass_facts_is_refused():
+    import pytest
+    from continuity_bench.selection import check_input, pass_candidates
+    scenes = three_scenes()
+    k1, k1f = built_pair(scenes)
+    order = [c for c, _ in pass_candidates(scenes[-1], k1f, k1)]
+    for bad in (order[1:], order + [order[0]], order[:-1] + ['mc_unknown']):
+        with pytest.raises(ValueError, match='permutation'):
+            check_input(scenes[-1], k1f, 'K1f', None, fact_select=(1, k1, bad))
