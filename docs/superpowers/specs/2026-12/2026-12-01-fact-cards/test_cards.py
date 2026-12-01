@@ -90,10 +90,15 @@ def test_arbiter_requests_number_book_facts_once_and_split_large_scenes():
 
 
 def test_parse_pairs_maps_numbers_and_drops_unknown_ids():
-    request = {'s': {'S1': 'o1'}, 'b': {'B1': 'b1'}}
+    request = {'s': {'S1': 'o1'}, 'b': {'B1': 'b1'}, 'texts': {'S1': 'Tom is tall.', 'B1': 'Tom is short.'}}
     reply = json.dumps({'pairs': [{'scene_fact': 'S1', 'book_fact': 'B1', 'explanation': 'x'},
-                                  {'scene_fact': 'S9', 'book_fact': 'B1', 'explanation': 'y'}]})
-    assert cards.parse_pairs(reply, request) == [{'own': 'o1', 'book': 'b1', 'explanation': 'x'}]
+                                  {'scene_fact': 'S9', 'book_fact': 'B1', 'explanation': 'y'},
+                                  {'scene_fact': 'S1. Tom is tall.', 'book_fact': 'B1. [s1] Tom is short.',
+                                   'explanation': 'whole line copied'},
+                                  {'scene_fact': 'Tom is tall', 'book_fact': 'Tom is short.', 'explanation': 'text'}]})
+    assert cards.parse_pairs(reply, request) == [{'own': 'o1', 'book': 'b1', 'explanation': 'x'},
+                                                 {'own': 'o1', 'book': 'b1', 'explanation': 'whole line copied'},
+                                                 {'own': 'o1', 'book': 'b1', 'explanation': 'text'}]
 
 
 def test_a_pair_becomes_a_stand_finding_that_classify_counts():

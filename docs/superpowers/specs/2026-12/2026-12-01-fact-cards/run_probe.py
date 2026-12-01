@@ -25,7 +25,7 @@ from continuity_bench import judge as judge_mod  # noqa: E402
 from continuity_bench import run, score  # noqa: E402
 from continuity_bench.corpus import ROOT  # noqa: E402
 from continuity_bench.ledger import prices  # noqa: E402
-from continuity_bench.transport import CHARS_PER_TOKEN  # noqa: E402
+from continuity_bench.transport import CHARS_PER_TOKEN, TransportError  # noqa: E402
 
 _spec = importlib.util.spec_from_file_location('fact_cards', APP / 'cards.py')
 cards = importlib.util.module_from_spec(_spec)
@@ -161,7 +161,8 @@ def cmd_arbiter(a, client=None) -> int:
               f'{a.repeats}, estimate ${total:.2f}')
         return 0
     t = transport(a.model, a.label, client)
-    out = {'model': a.model, 'categories': tagged['categories'], 'repeats': a.repeats, 'arms': {}, 'dropped': 0}
+    out = {'model': a.model, 'categories': tagged['categories'], 'repeats': a.repeats, 'arms': {}, 'dropped': 0,
+           'failed': []}
     for arm, scenes in plan.items():
         out['arms'][arm] = {}
         for r in range(1, a.repeats + 1):
@@ -169,8 +170,19 @@ def cmd_arbiter(a, client=None) -> int:
             for sid, reqs in scenes.items():
                 found[sid] = []
                 for k, req in enumerate(reqs):
-                    reply = t.call('card_arbiter', cards.ARBITER_SYSTEM, req['user'], cards.ARBITER_SCHEMA,
-                                   f'cards:arb:{a.model}:{arm}:{sid}:r{r}:{k}', salt=f'r{r}' if r > 1 else '')
+                    reply = None
+                    for attempt in range(2):  # a runaway reasoning answer (output limit) is retried once
+                        salt = (f'r{r}' if r > 1 else '') + (f':retry{attempt}' if attempt else '')
+                        try:
+                            reply = t.call('card_arbiter', cards.ARBITER_SYSTEM, req['user'], cards.ARBITER_SCHEMA,
+                                           f'cards:arb:{a.model}:{arm}:{sid}:r{r}:{k}', salt=salt)
+                            break
+                        except TransportError as exc:
+                            if exc.category != 'output_limit' and 'length' not in str(exc.category):
+                                raise
+                    if reply is None:
+                        out['failed'].append(f'{arm}:{sid}:r{r}:{k}')
+                        continue
                     pairs = cards.parse_pairs(reply, req)
                     out['dropped'] += len(json.loads(reply)['pairs']) - len(pairs)
                     found[sid] += pairs
@@ -261,7 +273,8 @@ def cmd_analyze(a, client=None) -> int:
         report['models'][model] = {'recall': recall, 'union_with_base': union, 'per_patch_found': per_patch,
                                    'control_alarms_per_repeat': fa, 'control_alarms_per_10k': fa10k,
                                    'judged': bool(judge_t), 'cost_per_scene': per_scene,
-                                   'dropped_pairs': res.get('dropped', 0), 'verdict': verdict}
+                                   'dropped_pairs': res.get('dropped', 0), 'failed_requests': res.get('failed', []),
+                                   'verdict': verdict}
     _save(APP / 'results.json', report)
     if review:
         with (out_dir(a.label) / 'review.csv').open('w', encoding='utf-8-sig', newline='') as handle:
