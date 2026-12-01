@@ -1,0 +1,136 @@
+"""SCENE-OUTLINE-S07: a whole-scene or rest-of-book run stops before an unwritten outline or stale author text, and skips
+the brief and the draft of a scene the author wrote from an outline (spec §4.2)."""
+import json
+
+import pytest
+
+from storygen.authoring.blueprints import save_role_settings
+from storygen.authoring.ghost import save_ghost_rewrite
+from storygen.domain import SceneCreate, StoryCreate
+from storygen.generation.outline_batch import AUTHOR_TEXT_STALE_STOP, OUTLINE_BATCH_STOP, batch_decision
+from storygen.generation.worker import RunCoordinator
+from storygen.providers.models import ProviderSettings, RoleSettings
+from storygen.providers.streaming import GenerationEvent
+from storygen.run_models import RunRequest
+from storygen.storage.repository import Repository
+from tests.memory.wire_helpers import memory_answer
+
+OUTLINE = 'Олена заходить у майстерню.\n\nОписати запах фарби.'
+AUTHOR = 'Олена відчинила двері майстерні. Пахло фарбою.'
+
+
+def book(tmp_path, count=3):
+    repo = Repository(tmp_path)
+    story = repo.create_story(StoryCreate(title='Три сцени'))
+    scenes = [repo.create_scene(story.id, SceneCreate(title=f'Сцена {i}', beats=f'Подія {i}')) for i in range(count)]
+    for name in ['planner', 'writer', 'editor', 'memory']:
+        save_role_settings(repo, story.id, name, RoleSettings(provider=ProviderSettings(model=name), edit_mode='prose',
+            memory_mode='evidence_delta'), repo.get_story(story.id).revision)
+    calls = []
+
+    class Gateway:
+        def stream(self, ctx, cancel):
+            calls.append(ctx)
+            position = repo.get_scene(ctx.scene_id).position
+            raw = {'brief': json.dumps({'objective': 'Сцена', 'beats': ['Подія']}),
+                   'draft': f'Олена відчинив двері номер {position}.',
+                   'edit': f'Олена відчинила двері номер {position}.',
+                   'memory': memory_answer(ctx, facts_add=[{'text': f'Подія {position}.', 'evidence_ids': ['f000001']}]) if ctx.stage == 'memory' else None}[ctx.stage]
+            yield GenerationEvent(type='delta', text=raw)
+            yield GenerationEvent(type='terminal', finish_reason='stop')
+    return repo, story, scenes, RunCoordinator(repo, lambda _: Gateway()), calls
+
+
+def outline_head(repo, scene):
+    ref = repo.save_version(scene.story_id, scene.id, 'draft', OUTLINE, [], source_run_id='run-x', draft_form='outline')
+    repo.set_head(scene.id, 'draft', ref.id, repo.get_scene(scene.id).revision)
+    return ref
+
+
+def ghost_over(repo, scene, source):
+    save_ghost_rewrite(repo, scene.id, source_draft_id=source.id, text=AUTHOR, content_format='plain',
+        expected_revision=repo.get_scene(scene.id).revision,
+        client_stats={'peeks': 0, 'peek_ms': 0, 'pastes_blocked': 0, 'blocks_skipped': 0})
+
+
+def make_stale(repo, scene):
+    """A dependency of the author text changes (the scene title is in its snapshot), so the text is stale."""
+    repo.update_scene_metadata(scene.id, {'title': 'Нова назва'}, repo.get_scene(scene.id).revision)
+    assert repo.get_version(repo.get_scene(scene.id).heads['draft']).stale
+
+
+def test_batch_decision_table(tmp_path):
+    repo, story, scenes, _, _ = book(tmp_path, 1)
+    scene = scenes[0]
+    assert batch_decision(repo, repo.get_scene(scene.id)) == 'run'
+    source = outline_head(repo, scene)
+    assert batch_decision(repo, repo.get_scene(scene.id)) == 'stop_outline'
+    ghost_over(repo, scene, source)
+    assert batch_decision(repo, repo.get_scene(scene.id)) == 'skip'
+    make_stale(repo, scene)
+    assert batch_decision(repo, repo.get_scene(scene.id)) == 'stop_stale'
+
+
+def test_remaining_stops_before_unwritten_outline(tmp_path):
+    repo, story, scenes, worker, calls = book(tmp_path)
+    outline_head(repo, scenes[1])
+    run = worker.enqueue(RunRequest(story_id=story.id, scene_id=scenes[0].id, mode='remaining'), 'outline-stop')
+    worker._execute(run.id)
+    current = worker.get_run(run.id)
+    assert current.state == 'needs_review' and current.error == OUTLINE_BATCH_STOP
+    assert current.tasks[current.cursor] == {'scene_id': scenes[1].id, 'stage': 'brief'}
+    assert {c.scene_id for c in calls} == {scenes[0].id}
+    assert repo.get_scene(scenes[0].id).heads.get('memory')
+
+
+def test_resume_after_author_text_skips_brief_and_draft(tmp_path):
+    repo, story, scenes, worker, calls = book(tmp_path, 2)
+    source = outline_head(repo, scenes[1])
+    run = worker.enqueue(RunRequest(story_id=story.id, scene_id=scenes[0].id, mode='remaining'), 'outline-resume')
+    worker._execute(run.id)
+    assert worker.get_run(run.id).error == OUTLINE_BATCH_STOP
+    ghost_over(repo, scenes[1], source)
+    before = len(calls)
+    worker.resume(run.id)
+    worker._execute(run.id)
+    later = [c for c in calls[before:] if c.scene_id == scenes[1].id]
+    assert [c.stage for c in later][:1] == ['edit'], [c.stage for c in later]
+    assert later[0].settings.edit_mode == 'diff'
+    assert worker.get_run(run.id).state == 'needs_review', 'errors-only edit ends in a review of the changes'
+
+
+def test_stale_author_text_stops(tmp_path):
+    repo, story, scenes, worker, calls = book(tmp_path, 2)
+    ghost_over(repo, scenes[1], outline_head(repo, scenes[1]))
+    make_stale(repo, scenes[1])
+    with pytest.raises(ValueError, match=AUTHOR_TEXT_STALE_STOP):  # the first scene of a run is refused before the queue
+        worker.enqueue(RunRequest(story_id=story.id, scene_id=scenes[1].id, mode='scene'), 'outline-stale-first')
+    run = worker.enqueue(RunRequest(story_id=story.id, scene_id=scenes[0].id, mode='remaining'), 'outline-stale')
+    worker._execute(run.id)
+    current = worker.get_run(run.id)
+    assert current.state == 'needs_review' and current.error == AUTHOR_TEXT_STALE_STOP
+    assert {c.scene_id for c in calls} == {scenes[0].id}
+
+
+def test_readiness_reports_stops_and_skips(tmp_path):
+    repo, story, scenes, worker, _ = book(tmp_path)
+    plain = worker.readiness(story.id, scenes[0].id)['operations']['remaining']
+    outline_head(repo, scenes[0])
+    first = worker.readiness(story.id, scenes[0].id)['operations']['remaining']
+    assert first['ready'] is False and first['reason'] == OUTLINE_BATCH_STOP
+    ghost_over(repo, scenes[0], repo.get_version(repo.get_scene(scenes[0].id).heads['draft']))
+    outline_head(repo, scenes[2])
+    later = worker.readiness(story.id, scenes[0].id)['operations']['remaining']
+    assert later['calls'] == plain['calls'] - 2, (later['calls'], plain['calls'])
+    assert any('пропущено' in w for w in later['warnings']), later['warnings']
+    assert any(OUTLINE_BATCH_STOP in w and '3' in w for w in later['warnings']), later['warnings']
+
+
+def test_stage_mode_ignores_batch_decision(tmp_path):
+    repo, story, scenes, worker, calls = book(tmp_path, 1)
+    ghost_over(repo, scenes[0], outline_head(repo, scenes[0]))
+    brief = repo.save_version(story.id, scenes[0].id, 'brief', json.dumps({'objective': 'Сцена', 'beats': ['Подія']}), [])
+    repo.set_head(scenes[0].id, 'brief', brief.id, repo.get_scene(scenes[0].id).revision)
+    run = worker.enqueue(RunRequest(story_id=story.id, scene_id=scenes[0].id, mode='stage', stage='draft'), 'outline-stage')
+    worker._execute(run.id)
+    assert [c.stage for c in calls] == ['draft'], worker.get_run(run.id).error

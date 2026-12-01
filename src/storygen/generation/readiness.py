@@ -115,6 +115,19 @@ def preview(repo, request, view=None):
             if waiting is not None:
                 raise ValueError(carry_refusal(view,waiting.id))
         result['calls']=len(stages)*len(targets)
+        outline_notes=[]
+        if request.mode in {'scene','remaining'}:
+            # SCENE-OUTLINE-S07: the stops and skips the worker will make (outline_batch), shown before the run.
+            from .outline_batch import STOP_MESSAGES,batch_decision
+            for index,target in enumerate(targets):
+                decision=batch_decision(view if view is not None else repo,target)
+                if decision in STOP_MESSAGES:
+                    if index==0:raise ValueError(STOP_MESSAGES[decision])
+                    outline_notes.append(f'Запуск зупиниться перед сценою {target.position+1}: {STOP_MESSAGES[decision]}')
+                    break
+                if decision=='skip':
+                    result['calls']-=2
+                    outline_notes.append(f'Сцена {target.position+1}: текст автора — завдання й чернетку пропущено')
         if request.mode in {'scene','remaining'} and request.edit_workflow=='loop':
             result.update(edit_loop_scenes=len(targets),edit_pass_limit=request.edit_pass_limit)
             result['calls']+=(request.edit_pass_limit-1)*len(targets)
@@ -213,6 +226,7 @@ def preview(repo, request, view=None):
         if any(provider in CLOUD_PROVIDERS for provider in providers):
             if repo.billing('summary',scope='story:'+story.id)['limit_nanos'] is None:
                 raise ValueError('Спершу задайте явний ліміт бюджету в налаштуваннях')
+        result['warnings']=list(dict.fromkeys([*result.get('warnings',[]),*outline_notes]))
         result['ready']=True
         if result.get('memory_review'):
             result.update(ready=False,can_confirm=True,reason='Попередня пам’ять потребує авторського підтвердження')

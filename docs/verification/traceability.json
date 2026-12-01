@@ -10468,6 +10468,19 @@
         "tests/generation/test_rewrite_editor_typography.py::test_diff_role_uses_the_typography_prompt",
         "tests/generation/test_rewrite_editor_typography.py::test_previous_errors_only_prompt_stays_for_replay"
       ]
+    },
+    {
+      "id": "SCENE-OUTLINE-S07",
+      "requirement": "SCENE-OUTLINE",
+      "scope": "Таблиця рішень, зупинка remaining перед ненаписаним конспектом, продовження з пропуском brief/draft і diff-редактурою, застарілий текст автора (відмова до черги й зупинка пізнішої сцени), readiness: відмова, попередження, менше викликів; окремий етап рішення не питає.",
+      "tests": [
+        "tests/generation/test_outline_batch.py::test_batch_decision_table",
+        "tests/generation/test_outline_batch.py::test_remaining_stops_before_unwritten_outline",
+        "tests/generation/test_outline_batch.py::test_resume_after_author_text_skips_brief_and_draft",
+        "tests/generation/test_outline_batch.py::test_stale_author_text_stops",
+        "tests/generation/test_outline_batch.py::test_readiness_reports_stops_and_skips",
+        "tests/generation/test_outline_batch.py::test_stage_mode_ignores_batch_decision"
+      ]
     }
   ]
 }
