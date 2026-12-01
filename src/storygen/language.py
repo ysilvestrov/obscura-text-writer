@@ -14,6 +14,7 @@ PROMPTS: dict[str, tuple[str, str, frozenset]] = {
     'brief_v3': ('storygen.generation', 'brief', BOTH),
     'writer_v1': ('storygen.generation', 'writer', BOTH),
     'writer_v2': ('storygen.generation', 'writer', BOTH),
+    'outliner_v1': ('storygen.generation', 'outliner', BOTH),  # SCENE-OUTLINE
     'editor_v1': ('storygen.generation', 'editor', BOTH),
     'copyeditor_v1': ('storygen.generation', 'copyeditor', BOTH),
     'rewrite_editor_v1': ('storygen.generation', 'rewrite_editor', BOTH),

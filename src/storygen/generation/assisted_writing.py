@@ -14,6 +14,8 @@ def saved_inputs(repo,request):
     source=repo.get_version(request.source_version_id)
     if source.story_id!=scene.story_id or source.scene_id!=scene.id or source.kind!='draft' or not source.complete:
         raise ValueError('Неприпустиме джерело переписування')
+    from ..storage.outline import is_outline
+    if is_outline(source):raise ValueError('Конспект переписують у Ghost Mode або правлять вручну')  # SCENE-OUTLINE-S04
     notes=repo.get_comment_set(scene.id)
     if not notes or notes.id!=request.comment_set_id or comment_fingerprint(notes,source)!=request.comment_fingerprint:
         raise ValueError('Коментарі змінено; збережіть і перегляньте їх знову')

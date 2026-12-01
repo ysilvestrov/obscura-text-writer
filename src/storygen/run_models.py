@@ -62,6 +62,8 @@ class RunRequest(DomainModel):
     comment_fingerprint: str | None = Field(default=None,pattern=r'^[a-f0-9]{64}$')
     stage: Literal['brief','draft','edit','memory'] | None = None
     pause_after: list[Literal['brief','draft','edit','memory']] = Field(default_factory=list)
+    # SCENE-OUTLINE: the writer writes a step outline instead of prose; a single draft stage only.
+    draft_variant: Literal['prose','outline'] | None = Field(default=None,exclude_if=lambda value: value!='outline')  # SCENE-OUTLINE-S10: 'prose' is the default
     evaluation_mode: Literal['scene','edit_pair','story'] = 'scene'
     budget_limit_usd: str | None = None
     memory_approval: str | None = Field(default=None,pattern=r'^[a-f0-9]{64}$')
@@ -80,6 +82,8 @@ class RunRequest(DomainModel):
                 raise ValueError('Оберіть збережену чернетку та конкретний набір коментарів')
         elif any([self.source_version_id,self.comment_set_id,self.comment_fingerprint]):
             raise ValueError('Джерело й коментарі дозволені лише для переписування')
+        if self.draft_variant=='outline' and (self.mode!='stage' or self.stage!='draft'):
+            raise ValueError('Конспект пишеться лише окремим етапом чернетки')
         if self.memory_approval is not None and (self.mode!='stage' or self.stage!='memory'):
             raise ValueError('Підтвердження пам’яті дозволено лише для окремого етапу пам’яті')
         if bool(self.editor_source_head) != bool(self.editor_source_version_id):

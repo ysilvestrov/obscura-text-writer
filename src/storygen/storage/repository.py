@@ -482,7 +482,7 @@ class Repository:
             self._touch_story(db,story_id)
         return scene
 
-    def save_version(self,story_id: str,scene_id: str | None,kind: str,text: str,input_refs: list[str],source_run_id: str | None = None,dependency_snapshot=None,prompt_contract=None,manual_projection_policy=None,content_format='plain',author_lineage=None,ghost_rewrite=None,external_origin=None) -> VersionRef:
+    def save_version(self,story_id: str,scene_id: str | None,kind: str,text: str,input_refs: list[str],source_run_id: str | None = None,dependency_snapshot=None,prompt_contract=None,manual_projection_policy=None,content_format='plain',author_lineage=None,ghost_rewrite=None,external_origin=None,draft_form=None) -> VersionRef:
         if content_format not in {'plain','markdown'} or content_format=='markdown' and kind not in {'draft','edited','manual'}:
             raise ValueError('Markdown дозволено лише для чернетки та прози')
         if prompt_contract is not None and kind!='prompt':
@@ -497,7 +497,7 @@ class Repository:
         id=new_id()
         data=text.encode("utf-8")
         version=VersionRef(id=id,story_id=story_id,scene_id=scene_id,kind=kind,format=format,content_format=content_format,sha256=hashlib.sha256(data).hexdigest(),
-            relative_path=f"stories/{story_id}/versions/{id}.{'json' if format=='json' else 'txt'}",input_refs=input_refs,source_run_id=source_run_id,dependency_snapshot=dependency_snapshot,prompt_contract=prompt_contract,manual_projection_policy=manual_projection_policy,author_lineage=author_lineage,ghost_rewrite=ghost_rewrite,external_origin=external_origin)
+            relative_path=f"stories/{story_id}/versions/{id}.{'json' if format=='json' else 'txt'}",input_refs=input_refs,source_run_id=source_run_id,dependency_snapshot=dependency_snapshot,prompt_contract=prompt_contract,manual_projection_policy=manual_projection_policy,author_lineage=author_lineage,ghost_rewrite=ghost_rewrite,external_origin=external_origin,draft_form=draft_form)
         if author_lineage is not None:
             parent=self.get_version(author_lineage.parent_version_id)
             if scene_id is None or parent.scene_id!=scene_id or parent.story_id!=story_id:
@@ -576,6 +576,9 @@ class Repository:
             scene.heads[head]=version_id
             scene.head_revisions[head]=scene.head_revisions.get(head,0)+1
             scene.revision+=1
+            if head=='draft':
+                from .outline import outline_mode_after
+                scene.outline_mode=outline_mode_after(scene,version,'accept')  # SCENE-OUTLINE, same transaction
             self._save_scene(db,scene)
             if previous and previous!=version_id:
                 from .invalidation import invalidate_in_transaction
@@ -726,6 +729,9 @@ class Repository:
                     scene.heads[head]=result_ref.id
                     scene.head_revisions[head]=scene.head_revisions.get(head,0)+1
                     scene.revision+=1
+                    if head=='draft':
+                        from .outline import outline_mode_after
+                        scene.outline_mode=outline_mode_after(scene,result_ref,'stage')  # SCENE-OUTLINE, same transaction
                     self._save_scene(db,scene)
                     if previous and previous!=result_ref.id:
                         from .invalidation import invalidate_in_transaction

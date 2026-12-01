@@ -139,6 +139,9 @@ def _record_acceptance(repo, db, view, scene, preview, note):
         scene.heads[head]=ref.id
         scene.head_revisions[head]=scene.head_revisions.get(head,0)+1
         scene.revision+=1
+        if head=='draft':
+            from .outline import outline_mode_after
+            scene.outline_mode=outline_mode_after(scene,ref,'accept')  # SCENE-OUTLINE, same transaction
         repo._save_scene(db,scene)
         invalidate_in_transaction(repo,db,list(dict.fromkeys([ref.id]+([previous] if previous and previous!=ref.id else []))),exclude=[ref.id])
         if head=='prose':
