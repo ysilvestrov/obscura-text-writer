@@ -10,9 +10,8 @@ import sys
 from pathlib import Path
 
 APP = Path(__file__).resolve().parent
-METHODS = ('R', 'E', 'H', 'LEX')
+ROUNDS = {1: (('R', 'E', 'H', 'LEX'), ('R', 'E', 'H')), 2: (('S', 'SL', 'SN', 'LEX'), ('S', 'SL', 'SN'))}
 SIZES = (20, 40, 80)
-PREFERENCE = ('R', 'E', 'H')  # tie -> simpler
 THRESHOLD = 20  # of 25 judged errors
 
 
@@ -26,9 +25,9 @@ def coverage(ranks: dict[str, int | None], m: int, ids) -> int:
     return sum(1 for p in ids if ranks[p] is not None and ranks[p] <= m)
 
 
-def choose(table: dict) -> dict:
-    """The rule of RULE.md over table[method][size] = covered count (of 25)."""
-    method = max(PREFERENCE, key=lambda k: (table[k][40], -PREFERENCE.index(k)))
+def choose(table: dict, preference: tuple) -> dict:
+    """The rule of RULE.md over table[method][size] = covered count (of 25); a tie goes to the earlier method."""
+    method = max(preference, key=lambda k: (table[k][40], -preference.index(k)))
     size = next((m for m in SIZES if table[method][m] >= THRESHOLD), None)
     return {'method': method, 'M': size, 'paid_run': size is not None}
 
@@ -45,13 +44,14 @@ def current_input(base: dict, errors: dict) -> dict:
 def main(export_path: str, orders_path: str, base_label: str = 'anne-full-sel40') -> dict:
     export = json.loads(Path(export_path).read_text(encoding='utf-8'))
     orders = json.loads(Path(orders_path).read_text(encoding='utf-8'))['orders']['patched']
+    methods, preference = ROUNDS[2 if 'S' in next(iter(orders.values())) else 1]
     errors = {p: e for p, e in export['errors'].items() if e['needed']}
-    ranks = {k: {p: best_rank(orders[e['scene']][k], e['needed']) for p, e in errors.items()} for k in METHODS}
+    ranks = {k: {p: best_rank(orders[e['scene']][k], e['needed']) for p, e in errors.items()} for k in methods}
     groups = {'all': sorted(errors), 'old9': sorted(p for p, e in errors.items() if e['old']),
               'new': sorted(p for p, e in errors.items() if not e['old'])}
-    table = {g: {k: {m: coverage(ranks[k], m, ids) for m in SIZES} for k in METHODS} for g, ids in groups.items()}
+    table = {g: {k: {m: coverage(ranks[k], m, ids) for m in SIZES} for k in methods} for g, ids in groups.items()}
     out = {'judged': len(errors), 'groups': {g: len(v) for g, v in groups.items()}, 'coverage': table,
-           'choice': choose(table['all']), 'ranks': ranks,
+           'round': 2 if 'S' in methods else 1, 'choice': choose(table['all'], preference), 'ranks': ranks,
            'items_in_error_scenes': {p: len(orders[e['scene']]['LEX']) for p, e in errors.items()},
            'name_matched_share': {p: orders[e['scene']]['name_matched'] / max(1, len(orders[e['scene']]['LEX']))
                                   for p, e in errors.items()}}
@@ -65,6 +65,6 @@ def main(export_path: str, orders_path: str, base_label: str = 'anne-full-sel40'
 
 if __name__ == '__main__':
     report = main(*sys.argv[1:4])
-    (APP / 'results.json').write_text(json.dumps(report, ensure_ascii=False, indent=1), encoding='utf-8')
+    (APP / ('results.json' if report['round'] == 1 else f'results-{report["round"]}.json')).write_text(json.dumps(report, ensure_ascii=False, indent=1), encoding='utf-8')
     print(json.dumps({k: report[k] for k in ('judged', 'groups', 'coverage', 'choice', 'current_input') if k in report},
                      ensure_ascii=False, indent=1))
