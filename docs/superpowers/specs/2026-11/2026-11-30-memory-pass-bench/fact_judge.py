@@ -167,9 +167,15 @@ def stopped_before(run_dir: Path) -> dict | None:
     return json.loads(partial.read_text(encoding='utf-8'))
 
 
+def run_configs(results: dict) -> tuple[str, ...]:
+    """The judged configurations the run actually built (a run without K4 judges K1 and K1f)."""
+    return tuple(c for c in CONFIGS if f'{c}:patched' in results['build_stats'])
+
+
 def cmd_pack(label: str, out: Path) -> None:
     from continuity_bench import score
     results = _results(label)
+    CONFIGS = run_configs(results)  # noqa: N806
     corpus = _corpus(results)
     built = {c: _built(results, c) for c in CONFIGS}
     index = score._Index(corpus.patched, corpus.patches)
@@ -215,6 +221,7 @@ def _mean(values) -> float | None:
 
 def cmd_report(label: str) -> None:
     results = _results(label)
+    CONFIGS = run_configs(results)  # noqa: N806
     mapping = json.loads((JUDGE / f'{label}-map.json').read_text(encoding='utf-8'))
     verdicts = json.loads((JUDGE / f'{label}-verdicts.json').read_text(encoding='utf-8'))
     metrics = {c: {'recall': _mean(m.get('recall') for m in results['metrics'][c]),

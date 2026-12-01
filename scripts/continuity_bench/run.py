@@ -236,10 +236,16 @@ def identity(args, corpus: Corpus) -> dict:
         basis['memory_failure'] = args.memory_failure
     if getattr(args, 'fact_select', None) is not None:
         basis['fact_select'] = args.fact_select
+    if getattr(args, 'check_model', None):
+        basis.update(check_model=args.check_model, check_effort=args.check_effort)
+    if getattr(args, 'check_scenes', 'all') != 'all':
+        basis.update(check_scenes=args.check_scenes, control_sample=args.control_sample)
     full = {**basis, 'configs': list(args.configs), 'repeats': args.repeats}
     # Builds do not read the check/judge/K0 prompts, the check budget nor the scoring code: the build cost memo is keyed
     # like the built-series pickle (inputs.code_hash), so it survives check-prompt and scoring iterations.
-    build = {k: v for k, v in basis.items() if k not in ('check_prompt', 'judge_prompt', 'k0_prompt', 'char_budget')}
+    check_only = ('check_prompt', 'judge_prompt', 'k0_prompt', 'char_budget', 'fact_select', 'check_model', 'check_effort',
+                  'check_scenes', 'control_sample')
+    build = {k: v for k, v in basis.items() if k not in check_only}
     build['code'] = code_hash()
     return {'basis': basis, 'basis_hash': _hash(basis)[:16], 'build_hash': _hash(build)[:16], 'items': full,
             'hash': _hash(full)}
@@ -314,6 +320,26 @@ def k_configs(configs) -> list[str]:
     return [c for c in ORDER if c in configs]
 
 
+def control_sample(scenes: list, k: int) -> list:
+    """Every ceil(n/k)-th scene from the first (deterministic, spread over the books)."""
+    step = max(1, -(-len(scenes) // k))
+    return scenes[::step]
+
+
+def error_scene(corpus, patch) -> str:
+    from continuity_bench.score import _Index
+    return _Index(corpus.patched, corpus.patches).place_of(patch)[0]
+
+
+def checked_scenes(args, corpus, arm: str) -> set[str] | None:
+    """--check-scenes errors: the error scenes of the patches (patched arm) or the control sample; None = every scene."""
+    if getattr(args, 'check_scenes', 'all') != 'errors':
+        return None
+    if arm == 'patched':
+        return {error_scene(corpus, p) for p in corpus.patches} - {None}
+    return {s.id for s in control_sample(corpus.control, args.control_sample)}
+
+
 def phases(configs, repeats: int) -> list[Phase]:
     out = []
     for config in k_configs(configs):
@@ -378,13 +404,17 @@ def plan(args, corpus: Corpus) -> list[Line]:
     stats = measured_stats(args.model, args.effort)
     lines: list[Line] = []
 
+    check_model = getattr(args, 'check_model', None)
+    check_price = prices([check_model])[check_model] if check_model else price
+    check_stats = measured_stats(check_model, getattr(args, 'check_effort', None)) if check_model else stats
+
     def add(component, stage, calls, prompts, *, out_each, thinking_each):
         """`prompts`: the prompt tokens of each call (a list), or their total when the calls are alike. Every call is
         priced on its own prompt (`Price.cost`), so a long-context tier applies only to the calls that cross it."""
         if not calls:
             return
         per_call = list(prompts) if isinstance(prompts, (list, tuple)) else [prompts / calls] * calls
-        n_stats = stats.get(stage)
+        n_stats = (check_stats if stage == 'continuity_check' else stats).get(stage)
         if n_stats:
             n, p, c, r, subsets, usd_each = n_stats
             partial = sorted(str(x) for x in subsets if x is not None and x != corpus.subset)
@@ -394,7 +424,8 @@ def plan(args, corpus: Corpus) -> list[Line]:
         else:
             out = out_each + thinking_each
             line = Line(component, stage, calls, sum(per_call), calls * out, calls * thinking_each, 'assumption')
-            line.usd = sum((price.cost(int(x), int(out)) for x in per_call), Decimal('0'))
+            rate = check_price if stage == 'continuity_check' else price
+            line.usd = sum((rate.cost(int(x), int(out)) for x in per_call), Decimal('0'))
         lines.append(line)
 
     def memory_tokens(scenes, with_cards, config) -> list[float]:
@@ -453,7 +484,10 @@ def plan(args, corpus: Corpus) -> list[Line]:
             a = ASSUMPTIONS['continuity_check']
             prompt = [TOKENS_PER_WORD * w + check_prompt + m
                       for w, m in zip(words, memory_tokens(scenes, ph.config in CARD_CONFIGS, ph.config))]
-            add(name, 'continuity_check', len(scenes), prompt, out_each=a['out'], thinking_each=a['thinking'])
+            only = checked_scenes(args, corpus, ph.arm)
+            if only is not None:  # memory still grows with the scene's position in the whole arm
+                prompt = [x for x, s in zip(prompt, scenes) if s.id in only]
+            add(name, 'continuity_check', len(prompt), prompt, out_each=a['out'], thinking_each=a['thinking'])
         elif ph.kind == 'k0':
             system = len(k0_mod.PROMPT_PATH.read_text(encoding='utf-8')) / CHARS_PER_TOKEN
             total = TOKENS_PER_WORD * sum(words)
@@ -735,6 +769,11 @@ def execute(args, corpus: Corpus, ident: dict, out_dir: Path, client=None) -> di
         transport.pass_transport = Metered(args.pass_model, ledger, Path(ROOT) / 'cache', client, effort=args.pass_effort,
                                            billing_dir=Path(ROOT) / 'billing', log_path=out_dir / 'calls.jsonl')
         transports.append(transport.pass_transport)
+    transport.check_transport = transport
+    if getattr(args, 'check_model', None):  # the Reviewer alone on another model, same ledger and cap
+        transport.check_transport = Metered(args.check_model, ledger, Path(ROOT) / 'cache', client, effort=args.check_effort,
+                                            billing_dir=Path(ROOT) / 'billing', log_path=out_dir / 'calls.jsonl')
+        transports.append(transport.check_transport)
     costs: dict[str, dict] = {}
 
     for t in transports:
@@ -791,11 +830,15 @@ def _run_phases(args, corpus, transport, run_phase, built, control_built, runs, 
                     base = pool.get('K1') or base_builds.get(ph.arm)
                     if base is None:
                         kept = {'memory_failure': args.memory_failure} if getattr(args, 'memory_failure', 'stop') != 'stop' else {}
-                        base = base_builds[ph.arm] = build_series(scenes, corpus.books, 'K1', transport, cast=corpus.cast,
+                        arm_scenes = corpus.patched if ph.arm == 'patched' else corpus.control
+                        base = base_builds[ph.arm] = build_series(arm_scenes, corpus.books, 'K1', transport, cast=corpus.cast,
                                                                   bible=corpus.bible, patches=[], **kept)
                     extra['fact_select'] = (args.fact_select, base)
-                return run_check(scenes, source, c, transport, repeat=ph.repeat, char_budget=None if c == 'K4' else budget,
-                                 inputs_log=log, **extra)
+                only = checked_scenes(args, corpus, ph.arm)
+                if only is not None:
+                    extra['only'] = only
+                return run_check(scenes, source, c, getattr(transport, 'check_transport', transport), repeat=ph.repeat,
+                                 char_budget=None if c == 'K4' else budget, inputs_log=log, **extra)
 
             found = run_phase(ph, check)
             runs.append({'key': f'{c}/r{ph.repeat}/{ph.arm}', 'config': c, 'repeat': ph.repeat, 'arm': ph.arm,
@@ -832,6 +875,9 @@ def _finish(args, corpus, ident, out_dir, costs, built, control_built, runs) -> 
 
     control_runs = {run['config']: run for run in runs if run['arm'] == 'control'}
     p_words, c_words = sum(s.words for s in corpus.patched), sum(s.words for s in corpus.control)
+    sample = checked_scenes(args, corpus, 'control')
+    if sample is not None:  # false alarms per 10k words of the control scenes actually checked
+        c_words = sum(s.words for s in corpus.control if s.id in sample)
     results_runs, offset, review_index = [], 0, {}
     global_findings = []
     for run in runs:
@@ -965,6 +1011,11 @@ def report(label: str) -> str:
              f'Words: patched {results["words"]["patched"]}, control {results["words"]["control"]}; '
              f'patches {len(results["patches"])}; cost {results["cost_total_usd"]} USD (label spent '
              f'{results["label_spent_usd"]})']
+    if meta['identity'].get('check_scenes') == 'errors':
+        checked = max((len(r.get('inputs_log') or {}) for r in results['runs'] if r['arm'] == 'control'), default=0)
+        lines.append(f'--check-scenes errors: checked the error scenes only and {checked} '
+                     f'control scenes; precision covers the findings in the error scenes only; per-10k rates other than '
+                     f'control false alarms divide by the words of every scene, so they understate')
     left = judge_mod.unreviewed(sample, human)
     _, echoes = _rule_baskets(results)
     share = judge_mod.disagreement({**global_judged, **{i: 'duplicate' for i in duplicates},
@@ -1081,6 +1132,12 @@ def parser() -> argparse.ArgumentParser:
                         'scene and go on (counted in stats.memory_failed); the same for every config')
     p.add_argument('--fact-select', type=int, default=None, metavar='N',
                    help='K1f check input: every K1 record plus only the N pass facts nearest to the scene text')
+    p.add_argument('--check-model', default=None, help='model of the continuity check alone (memory, pass, judge keep theirs)')
+    p.add_argument('--check-effort', choices=('low', 'medium', 'high', 'xhigh', 'max'), default=None,
+                   help='Anthropic effort of --check-model')
+    p.add_argument('--check-scenes', choices=('all', 'errors'), default='all',
+                   help='errors: check only the error scenes of the patches and a control sample (recall needs no more)')
+    p.add_argument('--control-sample', type=int, default=20, help='control scenes checked with --check-scenes errors')
     p.add_argument('--run-cap', type=Decimal, default=None,
                    help='experiment cap in USD over the ledger at the first start of the label (checked before every call)')
     return p
@@ -1109,10 +1166,20 @@ def main(argv=None, *, client=None) -> int:
             if not args.pass_model:
                 raise Refused('K1f needs --pass-model (the model of the stable-facts pass)')
             prices([args.pass_model])
+        if getattr(args, 'check_model', None):
+            prices([args.check_model])
+        elif getattr(args, 'check_effort', None):
+            raise Refused('--check-effort sets the effort of --check-model; add --check-model')
+        if getattr(args, 'check_scenes', 'all') == 'errors' and args.control_sample < 1:
+            raise Refused('--control-sample must be at least 1')
         if getattr(args, 'fact_select', None) is not None and ('K1f' not in args.configs or args.fact_select < 1):
             raise Refused('--fact-select N (N >= 1) selects the pass facts of K1f; add K1f to --configs')
         if args.gate and args.set != 'heldout':
             raise Refused('--gate runs on --set heldout only')
+        if 'K0' in args.configs and (getattr(args, 'check_model', None) or getattr(args, 'check_scenes', 'all') != 'all'):
+            raise Refused('K0 checks the whole book on --model; drop --check-model / --check-scenes or K0 from --configs')
+        if args.gate and getattr(args, 'check_scenes', 'all') != 'all':
+            raise Refused('--gate grades the whole book; drop --check-scenes')
         if args.paid and args.set == 'heldout':
             raise Refused('the held-out set runs only through --gate')
         args.label = args.label or f'{args.set}-{datetime.now(timezone.utc).strftime("%Y%m%d-%H%M%S")}'

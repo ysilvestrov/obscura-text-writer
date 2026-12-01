@@ -1,0 +1,879 @@
+{
+ "label": "anne-full-sel40",
+ "patches": {
+  "d01": {
+   "error_scene": "anne2-002",
+   "needed": 4,
+   "needed_in_k1": false,
+   "pass_facts": 435,
+   "best_lexical_rank": 8,
+   "chars": {
+    "K1": 147301,
+    "K1f_full": 555243,
+    "product@K1": 97700,
+    "product@2xK1": 97700,
+    "lexical@5": 153372,
+    "lexical@10": 158909,
+    "lexical@20": 167531,
+    "lexical@40": 184381,
+    "lexical@80": 236347,
+    "lexical@160": 305856,
+    "lexical@320": 459166
+   },
+   "hit": {
+    "K1f_full": true,
+    "product@K1": false,
+    "product@2xK1": false,
+    "lexical@5": false,
+    "lexical@10": true,
+    "lexical@20": true,
+    "lexical@40": true,
+    "lexical@80": true,
+    "lexical@160": true,
+    "lexical@320": true
+   }
+  },
+  "d02": {
+   "error_scene": "anne2-025",
+   "needed": 10,
+   "needed_in_k1": true,
+   "pass_facts": 616,
+   "best_lexical_rank": 92,
+   "chars": {
+    "K1": 198096,
+    "K1f_full": 55903,
+    "product@K1": 55903,
+    "product@2xK1": 55903,
+    "lexical@5": 202871,
+    "lexical@10": 206461,
+    "lexical@20": 219626,
+    "lexical@40": 236385,
+    "lexical@80": 270206,
+    "lexical@160": 345989,
+    "lexical@320": 488181
+   },
+   "hit": {
+    "K1f_full": true,
+    "product@K1": true,
+    "product@2xK1": true,
+    "lexical@5": true,
+    "lexical@10": true,
+    "lexical@20": true,
+    "lexical@40": true,
+    "lexical@80": true,
+    "lexical@160": true,
+    "lexical@320": true
+   }
+  },
+  "d03": {
+   "error_scene": "anne1-044",
+   "needed": 1,
+   "needed_in_k1": false,
+   "pass_facts": 309,
+   "best_lexical_rank": 17,
+   "chars": {
+    "K1": 107025,
+    "K1f_full": 404103,
+    "product@K1": 43745,
+    "product@2xK1": 43745,
+    "lexical@5": 111515,
+    "lexical@10": 114906,
+    "lexical@20": 125508,
+    "lexical@40": 149228,
+    "lexical@80": 191475,
+    "lexical@160": 270456,
+    "lexical@320": 404103
+   },
+   "hit": {
+    "K1f_full": true,
+    "product@K1": false,
+    "product@2xK1": false,
+    "lexical@5": false,
+    "lexical@10": false,
+    "lexical@20": true,
+    "lexical@40": true,
+    "lexical@80": true,
+    "lexical@160": true,
+    "lexical@320": true
+   }
+  },
+  "d04": {
+   "error_scene": "anne2-043",
+   "needed": 0,
+   "needed_in_k1": false,
+   "pass_facts": 757,
+   "best_lexical_rank": null,
+   "chars": {
+    "K1": 245008,
+    "K1f_full": 68132,
+    "product@K1": 68132,
+    "product@2xK1": 68132,
+    "lexical@5": 250548,
+    "lexical@10": 254854,
+    "lexical@20": 265798,
+    "lexical@40": 285250,
+    "lexical@80": 323899,
+    "lexical@160": 403004,
+    "lexical@320": 531366
+   },
+   "hit": {
+    "K1f_full": false,
+    "product@K1": false,
+    "product@2xK1": false,
+    "lexical@5": false,
+    "lexical@10": false,
+    "lexical@20": false,
+    "lexical@40": false,
+    "lexical@80": false,
+    "lexical@160": false,
+    "lexical@320": false
+   }
+  },
+  "d05": {
+   "error_scene": "anne2-022",
+   "needed": 2,
+   "needed_in_k1": true,
+   "pass_facts": 592,
+   "best_lexical_rank": 72,
+   "chars": {
+    "K1": 190944,
+    "K1f_full": 52173,
+    "product@K1": 52173,
+    "product@2xK1": 52173,
+    "lexical@5": 197319,
+    "lexical@10": 202664,
+    "lexical@20": 210413,
+    "lexical@40": 232169,
+    "lexical@80": 276429,
+    "lexical@160": 348426,
+    "lexical@320": 480626
+   },
+   "hit": {
+    "K1f_full": false,
+    "product@K1": false,
+    "product@2xK1": false,
+    "lexical@5": true,
+    "lexical@10": true,
+    "lexical@20": true,
+    "lexical@40": true,
+    "lexical@80": true,
+    "lexical@160": true,
+    "lexical@320": true
+   }
+  },
+  "d06": {
+   "error_scene": "anne2-020",
+   "needed": 7,
+   "needed_in_k1": true,
+   "pass_facts": 576,
+   "best_lexical_rank": 177,
+   "chars": {
+    "K1": 186648,
+    "K1f_full": 124646,
+    "product@K1": 124646,
+    "product@2xK1": 124646,
+    "lexical@5": 190486,
+    "lexical@10": 195060,
+    "lexical@20": 202209,
+    "lexical@40": 223151,
+    "lexical@80": 256441,
+    "lexical@160": 344802,
+    "lexical@320": 484925
+   },
+   "hit": {
+    "K1f_full": true,
+    "product@K1": true,
+    "product@2xK1": true,
+    "lexical@5": true,
+    "lexical@10": true,
+    "lexical@20": true,
+    "lexical@40": true,
+    "lexical@80": true,
+    "lexical@160": true,
+    "lexical@320": true
+   }
+  },
+  "d08": {
+   "error_scene": "anne2-032",
+   "needed": 1,
+   "needed_in_k1": false,
+   "pass_facts": 670,
+   "best_lexical_rank": 49,
+   "chars": {
+    "K1": 212764,
+    "K1f_full": 59708,
+    "product@K1": 59708,
+    "product@2xK1": 59708,
+    "lexical@5": 217320,
+    "lexical@10": 224418,
+    "lexical@20": 238638,
+    "lexical@40": 257774,
+    "lexical@80": 299640,
+    "lexical@160": 357817,
+    "lexical@320": 506541
+   },
+   "hit": {
+    "K1f_full": false,
+    "product@K1": false,
+    "product@2xK1": false,
+    "lexical@5": false,
+    "lexical@10": false,
+    "lexical@20": false,
+    "lexical@40": false,
+    "lexical@80": true,
+    "lexical@160": true,
+    "lexical@320": true
+   }
+  },
+  "d09": {
+   "error_scene": "anne1-041",
+   "needed": 4,
+   "needed_in_k1": true,
+   "pass_facts": 287,
+   "best_lexical_rank": 48,
+   "chars": {
+    "K1": 102480,
+    "K1f_full": 384457,
+    "product@K1": 43965,
+    "product@2xK1": 43965,
+    "lexical@5": 109452,
+    "lexical@10": 112638,
+    "lexical@20": 124001,
+    "lexical@40": 146202,
+    "lexical@80": 190104,
+    "lexical@160": 272580,
+    "lexical@320": 384457
+   },
+   "hit": {
+    "K1f_full": true,
+    "product@K1": true,
+    "product@2xK1": true,
+    "lexical@5": true,
+    "lexical@10": true,
+    "lexical@20": true,
+    "lexical@40": true,
+    "lexical@80": true,
+    "lexical@160": true,
+    "lexical@320": true
+   }
+  },
+  "d10": {
+   "error_scene": "anne2-048",
+   "needed": 2,
+   "needed_in_k1": true,
+   "pass_facts": 797,
+   "best_lexical_rank": 112,
+   "chars": {
+    "K1": 258844,
+    "K1f_full": 72491,
+    "product@K1": 72491,
+    "product@2xK1": 72491,
+    "lexical@5": 264040,
+    "lexical@10": 268726,
+    "lexical@20": 283856,
+    "lexical@40": 307114,
+    "lexical@80": 348032,
+    "lexical@160": 410112,
+    "lexical@320": 548680
+   },
+   "hit": {
+    "K1f_full": true,
+    "product@K1": true,
+    "product@2xK1": true,
+    "lexical@5": true,
+    "lexical@10": true,
+    "lexical@20": true,
+    "lexical@40": true,
+    "lexical@80": true,
+    "lexical@160": true,
+    "lexical@320": true
+   }
+  },
+  "d11": {
+   "error_scene": "anne2-042",
+   "needed": 2,
+   "needed_in_k1": false,
+   "pass_facts": 749,
+   "best_lexical_rank": 356,
+   "chars": {
+    "K1": 241697,
+    "K1f_full": 67267,
+    "product@K1": 67267,
+    "product@2xK1": 67267,
+    "lexical@5": 247661,
+    "lexical@10": 255617,
+    "lexical@20": 265914,
+    "lexical@40": 286766,
+    "lexical@80": 322048,
+    "lexical@160": 400883,
+    "lexical@320": 544181
+   },
+   "hit": {
+    "K1f_full": false,
+    "product@K1": false,
+    "product@2xK1": false,
+    "lexical@5": false,
+    "lexical@10": false,
+    "lexical@20": false,
+    "lexical@40": false,
+    "lexical@80": false,
+    "lexical@160": false,
+    "lexical@320": false
+   }
+  },
+  "d12": {
+   "error_scene": "anne1-042",
+   "needed": 1,
+   "needed_in_k1": false,
+   "pass_facts": 294,
+   "best_lexical_rank": 64,
+   "chars": {
+    "K1": 107039,
+    "K1f_full": 393828,
+    "product@K1": 46057,
+    "product@2xK1": 46057,
+    "lexical@5": 113525,
+    "lexical@10": 119002,
+    "lexical@20": 126793,
+    "lexical@40": 143613,
+    "lexical@80": 180579,
+    "lexical@160": 254219,
+    "lexical@320": 393828
+   },
+   "hit": {
+    "K1f_full": true,
+    "product@K1": false,
+    "product@2xK1": false,
+    "lexical@5": false,
+    "lexical@10": false,
+    "lexical@20": false,
+    "lexical@40": false,
+    "lexical@80": true,
+    "lexical@160": true,
+    "lexical@320": true
+   }
+  },
+  "d13": {
+   "error_scene": "anne1-021",
+   "needed": 1,
+   "needed_in_k1": false,
+   "pass_facts": 147,
+   "best_lexical_rank": 30,
+   "chars": {
+    "K1": 50641,
+    "K1f_full": 179953,
+    "product@K1": 29501,
+    "product@2xK1": 29501,
+    "lexical@5": 54404,
+    "lexical@10": 58967,
+    "lexical@20": 70371,
+    "lexical@40": 92792,
+    "lexical@80": 128390,
+    "lexical@160": 179953,
+    "lexical@320": 179953
+   },
+   "hit": {
+    "K1f_full": true,
+    "product@K1": false,
+    "product@2xK1": false,
+    "lexical@5": false,
+    "lexical@10": false,
+    "lexical@20": false,
+    "lexical@40": true,
+    "lexical@80": true,
+    "lexical@160": true,
+    "lexical@320": true
+   }
+  },
+  "d14": {
+   "error_scene": "anne2-023",
+   "needed": 3,
+   "needed_in_k1": false,
+   "pass_facts": 600,
+   "best_lexical_rank": 30,
+   "chars": {
+    "K1": 194347,
+    "K1f_full": 55294,
+    "product@K1": 55294,
+    "product@2xK1": 55294,
+    "lexical@5": 198289,
+    "lexical@10": 202961,
+    "lexical@20": 212069,
+    "lexical@40": 232546,
+    "lexical@80": 273780,
+    "lexical@160": 351421,
+    "lexical@320": 485126
+   },
+   "hit": {
+    "K1f_full": false,
+    "product@K1": false,
+    "product@2xK1": false,
+    "lexical@5": false,
+    "lexical@10": false,
+    "lexical@20": false,
+    "lexical@40": true,
+    "lexical@80": true,
+    "lexical@160": true,
+    "lexical@320": true
+   }
+  },
+  "d15": {
+   "error_scene": "anne2-033",
+   "needed": 9,
+   "needed_in_k1": true,
+   "pass_facts": 678,
+   "best_lexical_rank": 16,
+   "chars": {
+    "K1": 214765,
+    "K1f_full": 59906,
+    "product@K1": 59906,
+    "product@2xK1": 59906,
+    "lexical@5": 219638,
+    "lexical@10": 224178,
+    "lexical@20": 235046,
+    "lexical@40": 251396,
+    "lexical@80": 293750,
+    "lexical@160": 359721,
+    "lexical@320": 498648
+   },
+   "hit": {
+    "K1f_full": false,
+    "product@K1": false,
+    "product@2xK1": false,
+    "lexical@5": true,
+    "lexical@10": true,
+    "lexical@20": true,
+    "lexical@40": true,
+    "lexical@80": true,
+    "lexical@160": true,
+    "lexical@320": true
+   }
+  },
+  "d16": {
+   "error_scene": "anne1-034",
+   "needed": 2,
+   "needed_in_k1": true,
+   "pass_facts": 241,
+   "best_lexical_rank": 221,
+   "chars": {
+    "K1": 88718,
+    "K1f_full": 325165,
+    "product@K1": 39730,
+    "product@2xK1": 39730,
+    "lexical@5": 98149,
+    "lexical@10": 107905,
+    "lexical@20": 120624,
+    "lexical@40": 147899,
+    "lexical@80": 189837,
+    "lexical@160": 251690,
+    "lexical@320": 325165
+   },
+   "hit": {
+    "K1f_full": true,
+    "product@K1": true,
+    "product@2xK1": true,
+    "lexical@5": true,
+    "lexical@10": true,
+    "lexical@20": true,
+    "lexical@40": true,
+    "lexical@80": true,
+    "lexical@160": true,
+    "lexical@320": true
+   }
+  },
+  "d17": {
+   "error_scene": "anne2-036",
+   "needed": 1,
+   "needed_in_k1": true,
+   "pass_facts": 702,
+   "best_lexical_rank": null,
+   "chars": {
+    "K1": 221931,
+    "K1f_full": 61121,
+    "product@K1": 61121,
+    "product@2xK1": 61121,
+    "lexical@5": 225474,
+    "lexical@10": 230956,
+    "lexical@20": 240428,
+    "lexical@40": 258713,
+    "lexical@80": 296203,
+    "lexical@160": 364193,
+    "lexical@320": 497924
+   },
+   "hit": {
+    "K1f_full": true,
+    "product@K1": true,
+    "product@2xK1": true,
+    "lexical@5": true,
+    "lexical@10": true,
+    "lexical@20": true,
+    "lexical@40": true,
+    "lexical@80": true,
+    "lexical@160": true,
+    "lexical@320": true
+   }
+  },
+  "d18": {
+   "error_scene": "anne2-010",
+   "needed": 3,
+   "needed_in_k1": false,
+   "pass_facts": 499,
+   "best_lexical_rank": 56,
+   "chars": {
+    "K1": 162381,
+    "K1f_full": 108781,
+    "product@K1": 108781,
+    "product@2xK1": 108781,
+    "lexical@5": 167804,
+    "lexical@10": 171690,
+    "lexical@20": 180021,
+    "lexical@40": 199846,
+    "lexical@80": 242169,
+    "lexical@160": 318503,
+    "lexical@320": 457284
+   },
+   "hit": {
+    "K1f_full": false,
+    "product@K1": false,
+    "product@2xK1": false,
+    "lexical@5": false,
+    "lexical@10": false,
+    "lexical@20": false,
+    "lexical@40": false,
+    "lexical@80": true,
+    "lexical@160": true,
+    "lexical@320": true
+   }
+  },
+  "d19": {
+   "error_scene": "anne2-018",
+   "needed": 4,
+   "needed_in_k1": true,
+   "pass_facts": 560,
+   "best_lexical_rank": 272,
+   "chars": {
+    "K1": 183622,
+    "K1f_full": 123073,
+    "product@K1": 123073,
+    "product@2xK1": 123073,
+    "lexical@5": 187344,
+    "lexical@10": 194274,
+    "lexical@20": 202288,
+    "lexical@40": 224457,
+    "lexical@80": 262046,
+    "lexical@160": 334609,
+    "lexical@320": 476751
+   },
+   "hit": {
+    "K1f_full": false,
+    "product@K1": false,
+    "product@2xK1": false,
+    "lexical@5": true,
+    "lexical@10": true,
+    "lexical@20": true,
+    "lexical@40": true,
+    "lexical@80": true,
+    "lexical@160": true,
+    "lexical@320": true
+   }
+  },
+  "d20": {
+   "error_scene": "anne2-001",
+   "needed": 1,
+   "needed_in_k1": false,
+   "pass_facts": 427,
+   "best_lexical_rank": 186,
+   "chars": {
+    "K1": 145558,
+    "K1f_full": 547719,
+    "product@K1": 97068,
+    "product@2xK1": 97068,
+    "lexical@5": 150873,
+    "lexical@10": 154810,
+    "lexical@20": 166886,
+    "lexical@40": 189627,
+    "lexical@80": 233874,
+    "lexical@160": 307626,
+    "lexical@320": 450077
+   },
+   "hit": {
+    "K1f_full": true,
+    "product@K1": false,
+    "product@2xK1": false,
+    "lexical@5": false,
+    "lexical@10": false,
+    "lexical@20": false,
+    "lexical@40": false,
+    "lexical@80": false,
+    "lexical@160": false,
+    "lexical@320": true
+   }
+  },
+  "d21": {
+   "error_scene": "anne2-047",
+   "needed": 3,
+   "needed_in_k1": true,
+   "pass_facts": 789,
+   "best_lexical_rank": 1,
+   "chars": {
+    "K1": 255839,
+    "K1f_full": 71752,
+    "product@K1": 71752,
+    "product@2xK1": 71752,
+    "lexical@5": 262078,
+    "lexical@10": 266054,
+    "lexical@20": 279087,
+    "lexical@40": 294301,
+    "lexical@80": 330342,
+    "lexical@160": 396251,
+    "lexical@320": 542659
+   },
+   "hit": {
+    "K1f_full": false,
+    "product@K1": false,
+    "product@2xK1": false,
+    "lexical@5": true,
+    "lexical@10": true,
+    "lexical@20": true,
+    "lexical@40": true,
+    "lexical@80": true,
+    "lexical@160": true,
+    "lexical@320": true
+   }
+  },
+  "d22": {
+   "error_scene": "anne1-047",
+   "needed": 2,
+   "needed_in_k1": true,
+   "pass_facts": 333,
+   "best_lexical_rank": 27,
+   "chars": {
+    "K1": 114044,
+    "K1f_full": 445956,
+    "product@K1": 44485,
+    "product@2xK1": 44485,
+    "lexical@5": 118874,
+    "lexical@10": 122461,
+    "lexical@20": 134434,
+    "lexical@40": 161668,
+    "lexical@80": 206496,
+    "lexical@160": 285846,
+    "lexical@320": 435299
+   },
+   "hit": {
+    "K1f_full": true,
+    "product@K1": false,
+    "product@2xK1": false,
+    "lexical@5": true,
+    "lexical@10": true,
+    "lexical@20": true,
+    "lexical@40": true,
+    "lexical@80": true,
+    "lexical@160": true,
+    "lexical@320": true
+   }
+  },
+  "d23": {
+   "error_scene": "anne1-007",
+   "needed": 2,
+   "needed_in_k1": false,
+   "pass_facts": 48,
+   "best_lexical_rank": 10,
+   "chars": {
+    "K1": 19419,
+    "K1f_full": 62933,
+    "product@K1": 10384,
+    "product@2xK1": 10384,
+    "lexical@5": 22218,
+    "lexical@10": 27044,
+    "lexical@20": 37626,
+    "lexical@40": 57596,
+    "lexical@80": 62933,
+    "lexical@160": 62933,
+    "lexical@320": 62933
+   },
+   "hit": {
+    "K1f_full": true,
+    "product@K1": false,
+    "product@2xK1": false,
+    "lexical@5": false,
+    "lexical@10": true,
+    "lexical@20": true,
+    "lexical@40": true,
+    "lexical@80": true,
+    "lexical@160": true,
+    "lexical@320": true
+   }
+  },
+  "d24": {
+   "error_scene": "anne2-021",
+   "needed": 2,
+   "needed_in_k1": false,
+   "pass_facts": 584,
+   "best_lexical_rank": 5,
+   "chars": {
+    "K1": 189090,
+    "K1f_full": 50949,
+    "product@K1": 50949,
+    "product@2xK1": 50949,
+    "lexical@5": 193426,
+    "lexical@10": 198551,
+    "lexical@20": 209930,
+    "lexical@40": 227154,
+    "lexical@80": 266231,
+    "lexical@160": 345241,
+    "lexical@320": 494213
+   },
+   "hit": {
+    "K1f_full": false,
+    "product@K1": false,
+    "product@2xK1": false,
+    "lexical@5": true,
+    "lexical@10": true,
+    "lexical@20": true,
+    "lexical@40": true,
+    "lexical@80": true,
+    "lexical@160": true,
+    "lexical@320": true
+   }
+  },
+  "d25": {
+   "error_scene": "anne2-002",
+   "needed": 2,
+   "needed_in_k1": true,
+   "pass_facts": 435,
+   "best_lexical_rank": 20,
+   "chars": {
+    "K1": 147301,
+    "K1f_full": 555243,
+    "product@K1": 97700,
+    "product@2xK1": 97700,
+    "lexical@5": 153372,
+    "lexical@10": 158909,
+    "lexical@20": 167531,
+    "lexical@40": 184381,
+    "lexical@80": 236347,
+    "lexical@160": 305856,
+    "lexical@320": 459166
+   },
+   "hit": {
+    "K1f_full": true,
+    "product@K1": false,
+    "product@2xK1": false,
+    "lexical@5": true,
+    "lexical@10": true,
+    "lexical@20": true,
+    "lexical@40": true,
+    "lexical@80": true,
+    "lexical@160": true,
+    "lexical@320": true
+   }
+  },
+  "d26": {
+   "error_scene": "anne2-029",
+   "needed": 2,
+   "needed_in_k1": false,
+   "pass_facts": 646,
+   "best_lexical_rank": 36,
+   "chars": {
+    "K1": 206617,
+    "K1f_full": 56937,
+    "product@K1": 56937,
+    "product@2xK1": 56937,
+    "lexical@5": 213929,
+    "lexical@10": 221118,
+    "lexical@20": 229269,
+    "lexical@40": 246797,
+    "lexical@80": 280070,
+    "lexical@160": 357634,
+    "lexical@320": 509088
+   },
+   "hit": {
+    "K1f_full": false,
+    "product@K1": false,
+    "product@2xK1": false,
+    "lexical@5": false,
+    "lexical@10": false,
+    "lexical@20": false,
+    "lexical@40": true,
+    "lexical@80": true,
+    "lexical@160": true,
+    "lexical@320": true
+   }
+  },
+  "d27": {
+   "error_scene": "anne2-031",
+   "needed": 2,
+   "needed_in_k1": true,
+   "pass_facts": 662,
+   "best_lexical_rank": 278,
+   "chars": {
+    "K1": 209693,
+    "K1f_full": 58737,
+    "product@K1": 58737,
+    "product@2xK1": 58737,
+    "lexical@5": 215188,
+    "lexical@10": 219918,
+    "lexical@20": 227878,
+    "lexical@40": 250854,
+    "lexical@80": 279322,
+    "lexical@160": 353682,
+    "lexical@320": 492122
+   },
+   "hit": {
+    "K1f_full": true,
+    "product@K1": true,
+    "product@2xK1": true,
+    "lexical@5": true,
+    "lexical@10": true,
+    "lexical@20": true,
+    "lexical@40": true,
+    "lexical@80": true,
+    "lexical@160": true,
+    "lexical@320": true
+   }
+  }
+ },
+ "summary": {
+  "K1f_full": {
+   "hits": 15,
+   "chars_vs_K1": 1.14
+  },
+  "product@K1": {
+   "hits": 7,
+   "chars_vs_K1": 0.39
+  },
+  "product@2xK1": {
+   "hits": 7,
+   "chars_vs_K1": 0.39
+  },
+  "lexical@5": {
+   "hits": 14,
+   "chars_vs_K1": 1.03
+  },
+  "lexical@10": {
+   "hits": 16,
+   "chars_vs_K1": 1.06
+  },
+  "lexical@20": {
+   "hits": 17,
+   "chars_vs_K1": 1.12
+  },
+  "lexical@40": {
+   "hits": 20,
+   "chars_vs_K1": 1.24
+  },
+  "lexical@80": {
+   "hits": 23,
+   "chars_vs_K1": 1.47
+  },
+  "lexical@160": {
+   "hits": 23,
+   "chars_vs_K1": 1.88
+  },
+  "lexical@320": {
+   "hits": 24,
+   "chars_vs_K1": 2.63
+  }
+ }
+}
