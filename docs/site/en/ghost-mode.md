@@ -42,11 +42,11 @@ Instead of a finished draft you can ask the Writer for an **outline**, a step-by
 3. A draft with an outline carries the **Outline** badge, and the main button on the **Draft** step is **Open Ghost Mode**. An outline cannot be taken as prose or given to the Stylist.
 4. In the mode every point of the outline is a block of its own, even a short one. Write the scene block by block as usual; the saved text becomes your draft.
 
-If you pasted your own text into the outline and want to treat it as a draft, choose **This is already my text** in the version menu of the history: the outline mark is removed and the text becomes an ordinary author draft.
+If you pasted your own text into the outline and want to treat it as a draft, select this draft in the **History and alternative versions** list and press **This is already my text** (the button is there while the outline is the current draft of the scene): the outline mark is removed and the text becomes an ordinary author draft.
 
 The Stylist only proofreads a scene written from an outline: it fixes errors and typography (quotes, dashes, apostrophes) without rewriting your text, even if another mode or a custom prompt is chosen in the settings. The corrections come for review.
 
-The batch runs **Whole scene** and **Run remaining scenes** (in the extra actions) stop before a scene whose outline has not been rewritten yet, and a scene with your text goes straight to editing and memory: its brief and draft are not written again. If earlier scenes changed after you wrote the text, the run also stops and asks you to review it. The check before the run shows these stops and skips in advance.
+The batch runs **Whole scene** and **Run remaining scenes** (in the **Additional actions and automatic mode** section) stop before a scene whose outline has not been rewritten yet, and a scene with your text goes straight to editing and memory: its brief and draft are not written again. If earlier scenes changed after you wrote the text, the run also stops and asks you to review it. The check before the run shows these stops and skips in advance.
 
 ## Limitations
 
