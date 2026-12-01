@@ -273,6 +273,8 @@ Each story has a mode: **The chat writes**, **Obscura writes** or **I write myse
 
 In a story with the **Obscura writes** mode the chat can ask Obscura to run one scene stage — the scene brief, the draft, editing or memory — or to suggest a publication card. This is an ordinary Obscura run: your role models, the story budget and the same readiness check as for the buttons.
 
+The draft can also be requested as an **outline**: a step-by-step plan of the scene from which you write the prose in Ghost Mode. The chat sees that the scene draft is an outline and that the scene is written from an outline: a batch run stops at or skips such a scene, and editing in it only fixes errors.
+
 - First the chat shows a preview: which models will work, how many calls there will be, warnings and the remaining story budget. It starts the run only after your consent in the chat.
 - **A run costs money** at the rates of the role models. Cloud providers need a story budget limit, as for the buttons. The chat can pass a limit for one run. For stages Obscura does not estimate the amount in advance: the preview shows the models and the budget.
 - The run goes in the background. The chat checks its status with a separate request; it reads the finished text like other scene texts, and card suggestions come with the run status.

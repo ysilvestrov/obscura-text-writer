@@ -284,7 +284,7 @@ class RunCoordinator:
             self._save(current)
         return decision
 
-    def readiness(self,story_id,scene_id=None,editor_source_head=None,editor_source_version_id=None,operation=None):
+    def readiness(self,story_id,scene_id=None,editor_source_head=None,editor_source_version_id=None,operation=None,draft_variant=None):
         from .readiness import preview
         self.repo.get_story(story_id)
         operations={}
@@ -301,7 +301,8 @@ class RunCoordinator:
                 edit_workflow='loop' if name in {'scene','remaining'} else 'single',
                 editor_source_head=editor_source_head if name=='edit_loop' else None,
                 editor_source_version_id=editor_source_version_id if name=='edit_loop' else None,
-                audit_scope={'audit':'scene','audit_story':'story'}.get(name)
+                audit_scope={'audit':'scene','audit_story':'story'}.get(name),
+                draft_variant='outline' if name=='draft' and draft_variant=='outline' else None
             )
             # One captured view serves every operation of this request.
             if view is None:view=self.repo.context_view(story_id)

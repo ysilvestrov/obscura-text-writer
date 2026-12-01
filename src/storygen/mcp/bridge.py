@@ -62,6 +62,7 @@ ENTITIES_FINGERPRINT = 'Для запуску memory_entities передайте
 ENTITIES_PLAN_STALE = ('План розмітки сутностей змінився після перегляду: викличте start_run без confirm, покажіть авторові новий '
                        'перегляд і дочекайтеся згоди')
 MEMORY_NOTHING = 'Усі сцени вже мають чинну пам’ять: будувати нічого'
+OUTLINE_DRAFT_ONLY = 'Варіант конспекту — лише для етапу чернетки'
 AUTHOR_RUNS = ('Твір у режимі «Пишу сам»: прозу пише автор, а з чату Obscura запускає лише перевірку зв’язків, пошук '
                'персонажів і розмітку сутностей пам’яті. Завдання й пам’ять сцени проходьте з чату: get_stage_task(stage=brief) чи get_stage_task(stage=memory) '
                'і save_stage_result; або автор перемикає режим твору в налаштуваннях Obscura')
@@ -1364,7 +1365,8 @@ def build_server(http: httpx.Client | None, client_name: str | None = None, *, c
     @server.tool()
     def start_run(story_id: str, action: str, scene_id: str | None = None, confirm: bool = False,
                   budget_limit_usd: str | None = None, plan_fingerprint: str | None = None,
-                  selection_key: str | None = None, group_words: int | None = None) -> dict[str, Any]:
+                  selection_key: str | None = None, group_words: int | None = None,
+                  draft_variant: Literal['prose', 'outline'] | None = None) -> dict[str, Any]:
         """Запустити моделлю Obscura один етап сцени (brief, draft, edit, memory), побудову пам'яті книги (rebuild_memory),
         пропозицію картки публікації
         (publication_suggest, без scene_id) або перевірку зв'язків Ревізором (audit: зі scene_id — одна сцена, без нього —
@@ -1393,9 +1395,14 @@ def build_server(http: httpx.Client | None, client_name: str | None = None, *, c
         тексти й цитати старих записів пам'яті, імена карток і назви локацій та ставить записам учасників і локації; наявну
         розмітку не стирає. Перегляд має records_count, groups_count, skipped, calls_bound, cost, cards_count, locations_count і
         plan_fingerprint; запуск — лише з plan_fingerprint із показаного перегляду й згодою автора. Результат — get_run
-        (memory_entities.summary). Самим чатом ту саму розмітку роблять get_stage_task і save_stage_result зі stage=memory_entities."""
+        (memory_entities.summary). Самим чатом ту саму розмітку роблять get_stage_task і save_stage_result зі stage=memory_entities.
+        draft_variant='outline' (лише з action=draft) просить у Белетриста покроковий конспект сцени замість прози: прозу за ним
+        пише автор у Ghost Mode, а get_scene_text показує конспект як draft_form='outline'."""
         if action not in RUN_ACTIONS:
             raise ToolError('Невідома дія; можливі: ' + ', '.join(RUN_ACTIONS))
+        outline = draft_variant == 'outline'
+        if outline and action != 'draft':
+            raise ToolError(OUTLINE_DRAFT_ONLY)  # SCENE-OUTLINE-S09
         story = identifier(story_id)
         if action == 'character_extract':
             return extract_run(story, scene_id, confirm, budget_limit_usd, plan_fingerprint, group_words)
@@ -1428,7 +1435,7 @@ def build_server(http: httpx.Client | None, client_name: str | None = None, *, c
             ready = request('POST', f'/api/stories/{story}/audit/preview', json={'scope': audit_scope, 'scene_id': scene})
         else:
             ready = request('GET', f'/api/stories/{story}/readiness',
-                            params={'scene_id': scene, 'operation': action})['operations'][action]
+                            params={'scene_id': scene, 'operation': action, **({'draft_variant': 'outline'} if outline else {})})['operations'][action]
         budget = request('GET', f'/api/stories/{story}/budget')
         policy = budget.get('policy') or {}
         # STORE-MCP-001 S05: readiness answers 200 with the edition limit as its reason.
@@ -1488,6 +1495,8 @@ def build_server(http: httpx.Client | None, client_name: str | None = None, *, c
             body = {'story_id': story, 'scene_id': scene, 'mode': 'rebuild_memory', 'memory_plan_fingerprint': plan_fingerprint}
         else:
             body = {'story_id': story, 'scene_id': scene, 'mode': 'stage', 'stage': action}
+            if outline:
+                body['draft_variant'] = 'outline'
         if budget_limit_usd is not None:
             body['budget_limit_usd'] = budget_limit_usd
         payload = {'request_id': 'mcp-' + uuid.uuid4().hex, 'request': body}

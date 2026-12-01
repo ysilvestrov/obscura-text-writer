@@ -10492,6 +10492,19 @@
         "tests/authoring/test_ghost.py::test_outline_source_records_zero_min_chars",
         "tests/web/test_ghost_mode_ui.py::test_ghost_session_states_storage_and_stats"
       ]
+    },
+    {
+      "id": "SCENE-OUTLINE-S09",
+      "requirement": "SCENE-OUTLINE",
+      "scope": "Маршрут готовності з draft_variant, MCP start_run з варіантом (перегляд, запуск, відмова для іншого етапу й у режимах chat/author), get_scene_text з draft_form і outline_mode, save_draft чату над конспектом.",
+      "tests": [
+        "tests/web/test_outline_readiness_route.py::test_readiness_route_passes_draft_variant",
+        "tests/mcp/test_outline_bridge.py::test_start_run_outline_preview_and_run",
+        "tests/mcp/test_outline_bridge.py::test_start_run_variant_only_for_draft",
+        "tests/mcp/test_outline_bridge.py::test_get_scene_text_shows_outline",
+        "tests/mcp/test_outline_bridge.py::test_chat_save_over_outline_resets_mode",
+        "tests/mcp/test_outline_bridge.py::test_outline_refused_in_chat_and_author_modes"
+      ]
     }
   ]
 }

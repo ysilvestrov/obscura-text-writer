@@ -133,5 +133,7 @@ def scene_text(repo,scene_id: str,material: str,offset: int=0,max_chars: int=200
     return {'scene_id':scene.id,'story_id':story.id,'material':material,'revision':scene.revision,'version_id':head,
             'kind':ref.kind if ref else None,'content_format':ref.content_format if ref else None,'stale':bool(ref and ref.stale),
             'external_origin':ref.external_origin.model_dump() if ref and ref.external_origin else None,
+            # SCENE-OUTLINE-S09: an outline head and a scene written from an outline are visible to the chat.
+            **({'draft_form':ref.draft_form if ref else None} if material=='draft' else {}),'outline_mode':scene.outline_mode,
             'text':text[offset:end],'offset':offset,'total_chars':total,'next_offset':end if end<total else None,
             'content_sha256':hashlib.sha256(text.encode('utf-8')).hexdigest()}
