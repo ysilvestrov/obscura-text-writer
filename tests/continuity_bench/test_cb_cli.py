@@ -153,7 +153,7 @@ def test_subset_drops_unreachable_patches(root, monkeypatch):
 
 
 def test_paid_refuses_over_remaining_before_any_call(root, capsys):
-    Ledger(root / 'spend.json').record('earlier', 'claude-haiku-5-5', 0, 0, Decimal('49.99999'))
+    Ledger(root / 'spend.json').record('earlier', 'claude-haiku-5-5', 0, 0, run.CAP_USD - Decimal('0.00001'))
     client = FakeClient()
     assert _paid(['--paid', '--set', 'dev', '--configs', 'K0,K1', '--label', 'x'], client) == 3
     assert client.calls == 0 and BUILDS == []

@@ -1,0 +1,53 @@
+{
+ "categories": "base-v1",
+ "judged": 25,
+ "covered": {
+  "all": 18,
+  "old9": 6,
+  "new": 12
+ },
+ "per_error": {
+  "d01": true,
+  "d02": true,
+  "d03": true,
+  "d05": true,
+  "d06": false,
+  "d08": true,
+  "d09": true,
+  "d10": false,
+  "d11": true,
+  "d12": true,
+  "d13": true,
+  "d14": false,
+  "d15": true,
+  "d16": false,
+  "d17": true,
+  "d18": true,
+  "d19": true,
+  "d20": false,
+  "d21": true,
+  "d22": true,
+  "d23": false,
+  "d24": true,
+  "d25": true,
+  "d26": true,
+  "d27": false
+ },
+ "uncovered_reason": {
+  "d06": "other category",
+  "d10": "other category",
+  "d14": "other category",
+  "d16": "other category",
+  "d20": "other category",
+  "d23": "other category",
+  "d27": "other category"
+ },
+ "candidates_median": 129,
+ "candidates_max": 319,
+ "sonnet_cost_per_control_scene": 0.023,
+ "stage3_estimate_usd": 4.39,
+ "gate": {
+  "coverage_ok": true,
+  "cost_ok": true
+ }
+}
