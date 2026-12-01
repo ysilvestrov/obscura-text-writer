@@ -181,7 +181,7 @@ if(entry&&root){
       // The author may have moved to another scene or started editing while the version loaded.
       if(!sameDraftBuffer(scene.id,state)||state.scene.heads?.draft!==scene.heads.draft)return;
       if(!material.version.complete||material.version.kind!=='draft')throw new Error(t('ghost.invalid_source'));
-      session=(resumeId&&model.loadSession(storage,scene.id,resumeId))||model.createSession({sceneId:scene.id,draftId,format:material.version.content_format,text:material.text});
+      session=(resumeId&&model.loadSession(storage,scene.id,resumeId))||model.createSession({sceneId:scene.id,draftId,format:material.version.content_format,text:material.text,minChars:material.version.draft_form==='outline'?0:undefined});
       if(!session.blocks.some(b=>b.kind==='text'))throw new Error(t('ghost.empty_draft'));
       persist();
       aiEditors.clear();authorEditors.clear();aiHosts.replaceChildren();authorHosts.replaceChildren();

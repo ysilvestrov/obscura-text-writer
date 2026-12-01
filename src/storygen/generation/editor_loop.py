@@ -79,6 +79,8 @@ def context(repo,scene_id,settings,version_id,run_id=None,*,loop_task='',loop_pa
     scene=repo.get_scene(scene_id);view=repo.context_view(scene.story_id) if hasattr(repo,'context_view') else repo
     scene=view.get_scene(scene_id);story=view.get_story(scene.story_id)
     validate_scene_participants(view,story,scene)
+    from .outline_edit import editor_settings_for
+    settings=editor_settings_for(scene,settings)  # SCENE-OUTLINE-S06: the material below depends on edit_mode
     ref=view.get_version(version_id)
     if ref.story_id!=story.id or ref.scene_id!=scene.id or ref.stale or not ref.complete:
         raise ValueError('Робоча копія редактури недоступна або застаріла')

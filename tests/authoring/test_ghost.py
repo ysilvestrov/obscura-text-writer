@@ -14,7 +14,7 @@ VECTORS = json.loads((ROOT / 'tests/fixtures/ghost_blocks.json').read_text(encod
 
 @pytest.mark.parametrize('vector', VECTORS, ids=[v['name'] for v in VECTORS])
 def test_shared_vectors(vector):
-    assert [b.as_dict() for b in ghost_blocks(vector['text'])] == vector['blocks']
+    assert [b.as_dict() for b in ghost_blocks(vector['text'], vector.get('min_chars', GHOST_MIN_BLOCK_CHARS))] == vector['blocks']
 
 
 def _split(name):
@@ -62,3 +62,22 @@ def test_overlap_tokens_keep_apostrophes_and_hyphens():
     author = "Мʼята пам’ять ніяк не відпускала"
     assert overlap_4gram(author, draft) == 1.0
     assert overlap_4gram('південно східний вітер дув сильно', draft) == 0.0
+
+
+def test_outline_source_records_zero_min_chars(tmp_path):
+    """SCENE-OUTLINE-S03: Ghost Mode over an outline splits per paragraph and records the threshold it used."""
+    from storygen.authoring.ghost import save_ghost_rewrite
+    from storygen.domain import SceneCreate, StoryCreate
+    from storygen.storage.repository import Repository
+    repo = Repository(tmp_path)
+    story = repo.create_story(StoryCreate(title='Конспект'))
+    scene = repo.create_scene(story.id, SceneCreate(title='С1'))
+    stats = {'peeks': 0, 'peek_ms': 0, 'pastes_blocked': 0, 'blocks_skipped': 0}
+    outline = repo.save_version(story.id, scene.id, 'draft', 'Пункт один.\n\nПункт два.\n\nПункт три.', [], source_run_id='r', draft_form='outline')
+    repo.set_head(scene.id, 'draft', outline.id, repo.get_scene(scene.id).revision)
+    ref = save_ghost_rewrite(repo, scene.id, source_draft_id=outline.id, text='Мій текст.', content_format='plain',
+        expected_revision=repo.get_scene(scene.id).revision, client_stats=stats)
+    assert ref.ghost_rewrite.min_block_chars == 0 and ref.ghost_rewrite.blocks == 3
+    prose = save_ghost_rewrite(repo, scene.id, source_draft_id=ref.id, text='Мій текст ще раз.', content_format='plain',
+        expected_revision=repo.get_scene(scene.id).revision, client_stats=stats)
+    assert prose.ghost_rewrite.min_block_chars == GHOST_MIN_BLOCK_CHARS and prose.ghost_rewrite.blocks == 1

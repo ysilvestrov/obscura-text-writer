@@ -138,6 +138,9 @@ def make_context(repo,story,scene,stage,settings,sections,refs,fragments=None,ac
         story=repo.get_story(story.id)
         scene=repo.get_scene(scene.id) if scene else None
     if stage in WRITER_STAGES:settings=settings_for(settings,'writer',story,scene)  # MODEL-001; idempotent after build_context.
+    if stage=='edit':
+        from .outline_edit import editor_settings_for
+        settings=editor_settings_for(scene,settings)  # SCENE-OUTLINE-S06; idempotent after build_context
     if rating_guard:
         from ..rating.guard import enforce_rating
         enforce_rating(repo,story,scene,stage)
@@ -145,6 +148,9 @@ def make_context(repo,story,scene,stage,settings,sections,refs,fragments=None,ac
     fragments=dict(fragments or {})
     system=stage_system_text(repo,story,scene,stage,settings,fragments,refs)
     warnings=list(context_warnings or [])
+    if stage=='edit' and scene is not None and scene.outline_mode:
+        from .outline_edit import OUTLINE_ERRORS_ONLY_WARNING
+        warnings.append(OUTLINE_ERRORS_ONLY_WARNING)
     if prompt_id and stage=='draft' and fragments.get('draft_variant')=='outline':
         warnings.append(OUTLINE_CUSTOM_PROMPT_WARNING)
     elif prompt_id and stage in {'brief','draft','edit'} and OTHER_MATERIAL_WARNING not in warnings:
@@ -405,6 +411,9 @@ def build_context(repo,scene_id: str,stage: str,settings: RoleSettings,*,editor_
     story=repo.get_story(scene.story_id)
     # MODEL-001: route before the memory and context budgets below are computed from the settings.
     if stage in WRITER_STAGES:settings=settings_for(settings,'writer',story,scene)
+    if stage=='edit':
+        from .outline_edit import editor_settings_for
+        settings=editor_settings_for(scene,settings)  # SCENE-OUTLINE-S06: the edit branch below depends on edit_mode
     from ..characters.context import validate_scene_participants
     validate_scene_participants(repo,story,scene)
     scenes=repo.list_scenes(story.id)
