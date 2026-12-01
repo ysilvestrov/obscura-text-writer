@@ -131,31 +131,70 @@ def canonicalize(names: list[str], transport, *, tag: str = '', retries: int = 1
 
 # ---------- buckets ----------
 
-def pairs_of(v: str, tags: dict[str, dict], canon: dict[str, str]) -> set[tuple[str, str]]:
+def load_variants(path: Path = APP / 'variants.json') -> dict[str, dict]:
+    """Bucket variants as data: name -> {'map': category -> group (None: as is, '*': one group), 'everywhere': set}."""
+    raw = json.loads(path.read_text(encoding='utf-8'))['variants']
+    return {name: {'name': name, 'map': v['map'], 'everywhere': set(v['everywhere'])} for name, v in raw.items()}
+
+
+def _group(category: str, variant: dict | None) -> str:
+    m = (variant or {}).get('map')
+    return category if m is None else '*' if m == '*' else m[category]
+
+
+def pairs_of(v: str, tags: dict[str, dict], canon: dict[str, str], variant: dict | None = None) -> set[tuple[str, str]]:
     t = tags[v]
-    return {(canon.get(e, e), t['category']) for e in t['entities']}
+    return {(canon.get(e, e), _group(t['category'], variant)) for e in t['entities']}
 
 
-def scene_buckets(scene: dict, tags: dict[str, dict], canon: dict[str, str]) -> dict[tuple[str, str], dict]:
-    """(entity, category) -> {'own': [own versions], 'book': [past versions]}: buckets of the scene that hold at least
-    one own fact and one book fact. A changed own fact never meets its own prior version (a state transition)."""
+def scene_buckets(scene: dict, tags: dict[str, dict], canon: dict[str, str],
+                  variant: dict | None = None) -> dict[tuple[str, str], dict]:
+    """(entity, group) -> {'own': [own versions], 'book': [past versions]}: buckets of the scene that hold at least
+    one own fact and one book fact. A group in `everywhere` meets every fact of the same entity, both ways. A bucket
+    is shared by its own facts, so a prior version stays a candidate unless it is the prior of every own fact of the
+    bucket; the pair (own fact, its own prior) is dropped from answers by `drop_transitions`."""
+    everywhere = (variant or {}).get('everywhere') or set()
     by_pair: dict[tuple[str, str], list[str]] = defaultdict(list)
+    by_entity: dict[str, list[str]] = defaultdict(list)
     for v in scene['past']:
-        for pair in pairs_of(v, tags, canon):
+        for pair in pairs_of(v, tags, canon, variant):
             by_pair[pair].append(v)
-    out: dict[tuple[str, str], dict] = {}
+            by_entity[pair[0]].append(v)
+    own_of: dict[tuple[str, str], list[str]] = {}
     for own in scene['own']:
-        prior = scene['prior'].get(own)
-        for pair in pairs_of(own, tags, canon):
-            book = [v for v in by_pair.get(pair, ()) if v != prior]
-            if book:
-                entry = out.setdefault(pair, {'own': [], 'book': list(dict.fromkeys(book))})
-                entry['own'].append(own)
+        for pair in pairs_of(own, tags, canon, variant):
+            own_of.setdefault(pair, []).append(own)
+    out: dict[tuple[str, str], dict] = {}
+    for (entity, group), owns in own_of.items():
+        if group in everywhere:
+            pool = by_entity.get(entity, [])
+        else:
+            pool = list(by_pair.get((entity, group), [])) + [v for g in sorted(everywhere)
+                                                             for v in by_pair.get((entity, g), [])]
+        priors = [scene['prior'].get(o) for o in owns]
+        book = [v for v in dict.fromkeys(pool) if not all(p == v for p in priors)]
+        if book:
+            out[(entity, group)] = {'own': owns, 'book': book}
     return out
 
 
-def candidates(scene: dict, tags, canon) -> set[str]:
-    return {v for b in scene_buckets(scene, tags, canon).values() for v in b['book']}
+def candidates(scene: dict, tags, canon, variant: dict | None = None) -> set[str]:
+    return {v for b in scene_buckets(scene, tags, canon, variant).values() for v in b['book']}
+
+
+def drop_transitions(pairs: list[dict], prior: dict[str, str]) -> list[dict]:
+    """Answers pairing an own fact with its own prior version are a state change, not a contradiction."""
+    return [p for p in pairs if prior.get(p['own']) != p['book']]
+
+
+def dedupe_pairs(pairs: list[dict]) -> list[dict]:
+    """One pair (own fact, book fact) per scene: split requests may report the same pair twice."""
+    seen, out = set(), []
+    for p in pairs:
+        if (p['own'], p['book']) not in seen:
+            seen.add((p['own'], p['book']))
+            out.append(p)
+    return out
 
 
 # ---------- arbiter ----------
@@ -179,7 +218,16 @@ ARBITER_SCHEMA = {'type': 'object', 'additionalProperties': False, 'required': [
 
 def arbiter_requests(buckets: dict, versions: dict[str, dict], limit: int = MAX_BOOK_FACTS) -> list[dict]:
     """Requests of one scene: buckets packed in order so that each request has at most `limit` book facts (a bucket
-    larger than `limit` goes alone). Each request: user text and the S/B number -> version maps."""
+    larger than `limit` is split into parts of at most `limit` with the same own facts). Each request: user text and
+    the S/B number -> version maps."""
+    split: dict[tuple[str, str], dict] = {}
+    for (entity, group), b in buckets.items():
+        if len(b['book']) <= limit:
+            split[(entity, group)] = b
+            continue
+        for i in range(0, len(b['book']), limit):
+            split[(entity, f'{group} (part {i // limit + 1})')] = {'own': b['own'], 'book': b['book'][i:i + limit]}
+    buckets = split
     chunks, current, size = [], [], set()
     for pair in sorted(buckets):
         book = set(buckets[pair]['book'])
