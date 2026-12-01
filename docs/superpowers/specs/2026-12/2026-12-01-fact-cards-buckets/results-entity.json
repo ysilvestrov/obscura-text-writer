@@ -1,6 +1,6 @@
 {
  "label": "fact-cards-2",
- "control_words": 32744,
+ "control_words": 32535,
  "models": {
   "claude-haiku-5-5": {
    "recall": {
@@ -54,7 +54,7 @@
     8,
     13
    ],
-   "control_alarms_per_10k": 3.05399462496946,
+   "control_alarms_per_10k": 3.073613032119256,
    "judged": true,
    "cost_per_scene": {
     "patched": 0.007117112820512821,

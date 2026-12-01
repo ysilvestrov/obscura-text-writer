@@ -47,7 +47,7 @@ def out_dir(label: str) -> Path:
 
 def transport(model: str, label: str, client=None, effort: str | None = None, cap: Decimal | None = None):
     d = out_dir(label)
-    ledger = run.run_ledger(Path(ROOT) / 'spend.json', d, cap or RUN_CAP)
+    ledger = run.run_ledger(Path(ROOT) / 'spend.json', d, RUN_CAP if cap is None else cap)
     return run.Metered(model, ledger, Path(ROOT) / 'cache', client, effort=effort, billing_dir=Path(ROOT) / 'billing',
                        log_path=d / 'calls.jsonl')
 
@@ -112,7 +112,10 @@ def coverage_report(data: dict, tagged: dict, variant: str | None = None, labels
         if not covered[p]:
             reasons[p] = _reason(scene, needed_versions, t, var)
         wrong = set((labels or {}).get(p, ()))
-        paired[p] = any(wrong & set(b['own']) and set(needed_versions) & set(b['book']) for b in buckets.values())
+        # a (wrong own, its own prior version) pair is dropped at parse time as a state transition, so it is no pair
+        paired[p] = any((w, n) in {(o, v) for o in b['own'] for v in b['book']}
+                        for b in buckets.values() for w in wrong for n in needed_versions
+                        if scene['prior'].get(w) != n)
     sizes, costs = {}, {}
     for arm, (xa, ta) in arms.items():
         sizes[arm], costs[arm] = {}, {}
@@ -245,19 +248,19 @@ def _base_hits(corpus, checked: set[str]) -> dict[str, list[set[str]]]:
 def _costs(label: str, variant: str = 'base') -> dict[str, dict[str, list[float]]]:
     """model -> arm -> per (scene, repeat) cost of the arbiter calls of `variant` (iteration 1 labels have no variant:
     base). Each cache key counts once, a call cached from an earlier run at its original cost; a replay of a key
-    already counted is not a new cost."""
+    already counted under the same label is not a new cost; a hit on another label (arm, scene) keeps its cost."""
     path = out_dir(label) / 'calls.jsonl'
     acc: dict[tuple, float] = {}
-    seen: set[str] = set()
+    seen: set[tuple[str, str]] = set()
     for line in (path.read_text(encoding='utf-8').splitlines() if path.exists() else ()):
         c = json.loads(line)
-        if not c['label'].startswith('cards:arb:') or c['key'] in seen:
+        if not c['label'].startswith('cards:arb:') or (c['label'], c['key']) in seen:
             continue
         parts = c['label'].split(':')
         var = parts.pop(2) if len(parts) == 8 else 'base'
         if var != variant:
             continue
-        seen.add(c['key'])
+        seen.add((c['label'], c['key']))
         _, _, model, arm, sid, rep, _ = parts
         usd = float(c['orig_usd'] if c.get('cached') and c.get('orig_usd') else c['usd'])
         acc[(model, arm, sid, rep)] = acc.get((model, arm, sid, rep), 0.0) + usd
@@ -276,11 +279,11 @@ def cmd_analyze(a, client=None) -> int:
     old = {p for p, e in data['errors'].items() if e['old']}
     groups = {'all27': errors, 'new18': errors - old, 'old9': old}
     checked = set(data['arms']['patched']['scenes'])
-    words = sum(s['words'] for s in data['arms']['control']['scenes'].values())
+    words = _control_words(corpus.control, set(data['arms']['control']['scenes']))
     base = _base_hits(corpus, checked)
     costs = _costs(a.label, a.variant or 'base')
     labels = _load(a.labels)['labels'] if a.labels else None
-    judge_t = transport(HAIKU, a.label, client) if a.paid else None
+    judge_t = transport(HAIKU, a.label, client, cap=a.run_cap) if a.paid else None
     report = {'label': a.label, 'control_words': words, 'models': {}, 'base': {
         c: {g: sum(len(h & ids) for h in hs) / (len(ids) * len(hs)) for g, ids in groups.items()}
         for c, hs in base.items()}}
@@ -317,13 +320,7 @@ def cmd_analyze(a, client=None) -> int:
         mc = costs.get(model, {})
         per_scene = {arm: (sum(v) / len(v) if v else None) for arm, v in mc.items()}
         fa10k = sum(fa) / len(fa) * 10_000 / words if judge_t else None  # not judged: unknown, not 0
-        if a.variant:
-            verdict = ('проходить' if recall['all27'] >= 0.45 and fa10k is not None and fa10k <= 1.0
-                       and (per_scene.get('control') or 0) <= 0.03 else 'не проходить')
-        else:
-            verdict = ('так' if recall['all27'] >= 0.45 and (fa10k or 0) <= 1.0
-                       and (per_scene.get('control') or 0) <= 0.03
-                       else 'ні' if recall['all27'] <= 0.37 else 'частково')
+        verdict = _verdict(recall['all27'], fa10k, per_scene.get('control'), a.variant)
         if labels is not None:  # arbiter recall on the errors whose wrong and needed facts share a bucket
             cov = coverage_report(data, _tags(a), a.variant, labels)['pair_per_error']
             paired = {p for p, ok in cov.items() if ok}
@@ -338,7 +335,7 @@ def cmd_analyze(a, client=None) -> int:
     report['variant'] = a.variant or 'base'
     _save(_report_path(a, 'results'), report)
     if review:
-        with (out_dir(a.label) / 'review.csv').open('w', encoding='utf-8-sig', newline='') as handle:
+        with (out_dir(a.label) / _review_name(a.variant)).open('w', encoding='utf-8-sig', newline='') as handle:
             w = csv.DictWriter(handle, fieldnames=list(review[0]))
             w.writeheader()
             w.writerows(review)
@@ -346,7 +343,24 @@ def cmd_analyze(a, client=None) -> int:
     return 0
 
 
-def main(argv=None, client=None) -> int:
+def _verdict(recall: float, fa10k: float | None, control_cost: float | None, variant: str | None) -> str:
+    """Gate of the spec: unmeasured alarms or cost never pass."""
+    ok = recall >= 0.45 and fa10k is not None and fa10k <= 1.0 and control_cost is not None and control_cost <= 0.03
+    if variant:
+        return 'проходить' if ok else 'не проходить'
+    return 'так' if ok else 'ні' if recall <= 0.37 else 'частково'
+
+
+def _review_name(variant: str | None) -> str:
+    return f'review-{variant}.csv' if variant else 'review.csv'
+
+
+def _control_words(control, scene_ids: set[str]) -> int:
+    """Words of the checked control scenes as the stand counts them (scene.words), as in the base reports."""
+    return sum(s.words for s in control if s.id in scene_ids)
+
+
+def build_parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser()
     sub = p.add_subparsers(dest='cmd', required=True)
     for name in ('tag', 'coverage', 'arbiter', 'analyze'):
@@ -362,11 +376,16 @@ def main(argv=None, client=None) -> int:
             s.add_argument('--labels', default=None, help='labels.json: error -> wrong own versions')
         if name != 'coverage':
             s.add_argument('--paid', action='store_true')
+        if name in ('arbiter', 'analyze'):
+            s.add_argument('--run-cap', type=Decimal, default=RUN_CAP, help='spend cap of the label, $')
         if name == 'arbiter':
             s.add_argument('--model', required=True, choices=[HAIKU, SONNET])
             s.add_argument('--repeats', type=int, default=REPEATS)
-            s.add_argument('--run-cap', type=Decimal, default=RUN_CAP, help='spend cap of the label, $')
-    a = p.parse_args(argv)
+    return p
+
+
+def main(argv=None, client=None) -> int:
+    a = build_parser().parse_args(argv)
     if a.cmd == 'tag':
         return cmd_tag(a, client)
     if a.cmd == 'coverage':

@@ -118,7 +118,7 @@ def test_a_pair_becomes_a_stand_finding_that_classify_counts():
     unquoted = cards.finding('b1-002', {'own': 'q', 'book': 'b', 'explanation': '?'}, versions, texts)
     assert not unquoted.quotes_ok
     cls = score.classify([hit, unquoted], [patch], [s1, s2])
-    assert cls.hits == {'t01': 0} and cls.baskets[0] in ('planted', 'wrong_fact_place')
+    assert cls.hits == {'t01': 0} and cls.baskets[0] == 'planted'
     assert cls.baskets[1] == 'fabricated'
 
 
@@ -300,3 +300,58 @@ def test_pair_coverage_needs_the_wrong_fact_and_the_needed_fact_in_one_bucket():
     rep = rp.coverage_report(data, tagged, 'base', {'t01': ['o2']})
     assert rep['covered']['all'] == 1 and rep['pair_in_bucket']['all'] == 0
     assert rp.coverage_report(data, tagged, 'entity', {'t01': ['o2']})['pair_in_bucket']['all'] == 1
+
+
+def test_transport_keeps_an_explicit_cap_and_analyze_takes_run_cap(monkeypatch):
+    rp = _probe()
+    seen = []
+    monkeypatch.setattr(rp.run, 'run_ledger', lambda spend, d, cap: seen.append(cap) or None)
+    monkeypatch.setattr(rp.run, 'Metered', lambda *a, **k: None)
+    rp.transport(rp.HAIKU, 'x', cap=rp.Decimal('0'))
+    rp.transport(rp.HAIKU, 'x')
+    assert seen == [rp.Decimal('0'), rp.RUN_CAP]
+    a = rp.build_parser().parse_args(['analyze', 'e.json', '--label', 'x', '--run-cap', '3.5'])
+    assert a.run_cap == rp.Decimal('3.5')
+
+
+def test_costs_keep_a_cache_hit_of_another_arm(tmp_path, monkeypatch):
+    rp = _probe()
+    monkeypatch.setattr(rp, 'out_dir', lambda label: tmp_path)
+    rows = [{'label': 'cards:arb:claude-haiku-5-5:patched:s1:r1:0', 'key': 'k', 'cached': False, 'usd': '0.002',
+             'orig_usd': None},
+            {'label': 'cards:arb:claude-haiku-5-5:control:s1:r1:0', 'key': 'k', 'cached': True, 'usd': '0',
+             'orig_usd': '0.002'}]
+    (tmp_path / 'calls.jsonl').write_text('\n'.join(json.dumps(r) for r in rows), encoding='utf-8')
+    assert rp._costs('x') == {'claude-haiku-5-5': {'patched': [pytest.approx(0.002)],
+                                                   'control': [pytest.approx(0.002)]}}
+
+
+def test_verdict_never_passes_unmeasured_alarms_or_cost():
+    rp = _probe()
+    assert rp._verdict(0.6, 0.5, 0.01, 'entity') == 'проходить'
+    assert rp._verdict(0.6, 0.5, None, 'entity') == 'не проходить'
+    assert rp._verdict(0.6, None, 0.01, 'entity') == 'не проходить'
+    assert rp._verdict(0.6, 0.5, 0.01, None) == 'так'
+    assert rp._verdict(0.6, None, 0.01, None) == 'частково'
+    assert rp._verdict(0.6, 0.5, None, None) == 'частково'
+    assert rp._verdict(0.3, None, None, None) == 'ні'
+
+
+def test_review_file_and_words_follow_the_variant_and_the_stand():
+    from types import SimpleNamespace as N
+    rp = _probe()
+    assert rp._review_name('entity') == 'review-entity.csv' and rp._review_name(None) == 'review.csv'
+    control = [N(id='c1', words=10), N(id='c2', words=7), N(id='c3', words=100)]
+    assert rp._control_words(control, {'c1', 'c2'}) == 17
+
+
+def test_pair_coverage_ignores_a_pair_dropped_as_a_state_transition():
+    rp = _probe()
+    data, tagged = _synthetic()
+    data['arms']['patched']['scenes']['s2']['prior'] = {'o1': 'b1'}
+    data['arms']['patched']['versions']['o2'] = {'claim': 'c2', 'text': 'Tom is kind.', 'quote': 'q', 'origin': 's2'}
+    data['arms']['patched']['scenes']['s2']['own'].append('o2')
+    for arm in tagged['arms'].values():
+        arm['tags']['o2'] = {'entities': ['Tom'], 'category': 'traits_preferences'}
+    rep = rp.coverage_report(data, tagged, 'entity', {'t01': ['o1']})
+    assert rep['covered']['all'] == 1 and rep['pair_in_bucket']['all'] == 0
