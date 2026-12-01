@@ -1,0 +1,85 @@
+{
+ "label": "sel40-sonnet-check",
+ "base": "k1f-sel40",
+ "check_model": "claude-sonnet-5-5",
+ "error_scenes": [
+  "anne1-007",
+  "anne1-021",
+  "anne2-002",
+  "anne2-018",
+  "anne2-021",
+  "anne2-022",
+  "anne2-023",
+  "anne2-029",
+  "anne2-031"
+ ],
+ "control_sample": [
+  "anne1-001",
+  "anne1-004",
+  "anne1-007",
+  "anne1-010",
+  "anne1-013",
+  "anne1-016",
+  "anne1-019",
+  "anne1-022",
+  "anne1-025",
+  "anne1-028",
+  "anne2-002",
+  "anne2-005",
+  "anne2-008",
+  "anne2-011",
+  "anne2-014",
+  "anne2-017",
+  "anne2-020",
+  "anne2-023",
+  "anne2-026",
+  "anne2-029"
+ ],
+ "arms": {
+  "sonnet": {
+   "repeats": 3,
+   "recall": 0.9629629629629629,
+   "per_patch": {
+    "d01": 3,
+    "d05": 2,
+    "d13": 3,
+    "d14": 3,
+    "d19": 3,
+    "d23": 3,
+    "d24": 3,
+    "d26": 3,
+    "d27": 3
+   },
+   "precision_error_scenes": 1.0,
+   "control_false_alarms": 1.0,
+   "control_false_alarms_per_10k": 0.2658160552897395
+  },
+  "haiku": {
+   "repeats": 3,
+   "recall": 0.6296296296296297,
+   "per_patch": {
+    "d01": 1,
+    "d05": 3,
+    "d13": 2,
+    "d14": 2,
+    "d19": 3,
+    "d23": 2,
+    "d24": 0,
+    "d26": 3,
+    "d27": 1
+   },
+   "precision_error_scenes": 0.7222222222222223,
+   "control_false_alarms": 1.0,
+   "control_false_alarms_per_10k": 0.2658160552897395
+  }
+ },
+ "delta": {
+  "recall": 0.33333333333333326,
+  "fa_per_10k": 0.0
+ },
+ "verdict": "так",
+ "costs": {
+  "cost_total_usd": "5.5187827",
+  "label_spent_usd": "5.5018987"
+ }
+}
