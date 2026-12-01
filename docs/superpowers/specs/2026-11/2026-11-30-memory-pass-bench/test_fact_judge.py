@@ -127,3 +127,8 @@ def test_pass_costs_count_a_cached_key_already_paid_once():
             {'model': 'm', 'label': 'pass:a', 'key': 'k1', 'cached': True, 'usd': '0', 'orig_usd': '0.05',
              'prompt': 0, 'completion': 0}]
     assert fj.pass_costs(rows)['usd_incl_cached'] == '0.05'
+
+
+def test_run_configs_judges_only_the_configs_the_run_built():
+    assert fj.run_configs({'build_stats': {'K1:patched': {}, 'K1:control': {}, 'K1f:patched': {}}}) == ('K1', 'K1f')
+    assert fj.run_configs({'build_stats': {'K1:patched': {}, 'K1f:patched': {}, 'K4:patched': {}}}) == ('K1', 'K1f', 'K4')

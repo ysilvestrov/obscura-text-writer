@@ -1,0 +1,1086 @@
+{
+ "label": "anne-full-sel40",
+ "verdict": "частково",
+ "extraction_loss": {
+  "K1": 13,
+  "K1f": 1
+ },
+ "metrics": {
+  "K1": {
+   "recall": 0.259,
+   "precision": 0.371,
+   "false_per_10k": 0.574
+  },
+  "K1f": {
+   "recall": 0.37,
+   "precision": 0.376,
+   "false_per_10k": 0.939
+  }
+ },
+ "pass_costs": {
+  "calls": 267,
+  "paid_calls": 158,
+  "usd_paid": "7.183372",
+  "usd_incl_cached": "9.414192",
+  "prompt_avg": 19332,
+  "completion_avg": 680
+ },
+ "k1f_missed": {
+  "d01": {
+   "memory": true,
+   "input": [
+    true,
+    true,
+    true
+   ],
+   "diagnosis": [
+    "1q",
+    "1q",
+    "1q"
+   ]
+  },
+  "d02": {
+   "memory": true,
+   "input": [
+    true,
+    true,
+    true
+   ],
+   "diagnosis": [
+    3,
+    3,
+    3
+   ]
+  },
+  "d03": {
+   "memory": true,
+   "input": [
+    true,
+    true,
+    true
+   ],
+   "diagnosis": [
+    "1q",
+    "1q",
+    "1q"
+   ]
+  },
+  "d04": {
+   "memory": false,
+   "input": [
+    null,
+    null,
+    null
+   ],
+   "diagnosis": [
+    3,
+    3,
+    3
+   ]
+  },
+  "d05": {
+   "memory": true,
+   "input": [
+    true,
+    true,
+    true
+   ],
+   "diagnosis": [
+    2,
+    2,
+    2
+   ]
+  },
+  "d06": {
+   "memory": true,
+   "input": [
+    true,
+    true,
+    true
+   ],
+   "diagnosis": [
+    3,
+    0,
+    3
+   ]
+  },
+  "d08": {
+   "memory": true,
+   "input": [
+    false,
+    false,
+    false
+   ],
+   "diagnosis": [
+    2,
+    2,
+    2
+   ]
+  },
+  "d09": {
+   "memory": true,
+   "input": [
+    true,
+    true,
+    true
+   ],
+   "diagnosis": [
+    0,
+    0,
+    4
+   ]
+  },
+  "d10": {
+   "memory": true,
+   "input": [
+    true,
+    true,
+    true
+   ],
+   "diagnosis": [
+    "1q",
+    "1q",
+    "1q"
+   ]
+  },
+  "d11": {
+   "memory": true,
+   "input": [
+    false,
+    false,
+    false
+   ],
+   "diagnosis": [
+    2,
+    2,
+    2
+   ]
+  },
+  "d12": {
+   "memory": true,
+   "input": [
+    false,
+    false,
+    false
+   ],
+   "diagnosis": [
+    2,
+    2,
+    0
+   ]
+  },
+  "d13": {
+   "memory": true,
+   "input": [
+    true,
+    true,
+    true
+   ],
+   "diagnosis": [
+    "1q",
+    0,
+    0
+   ]
+  },
+  "d14": {
+   "memory": true,
+   "input": [
+    true,
+    true,
+    true
+   ],
+   "diagnosis": [
+    3,
+    0,
+    0
+   ]
+  },
+  "d15": {
+   "memory": true,
+   "input": [
+    true,
+    true,
+    true
+   ],
+   "diagnosis": [
+    4,
+    4,
+    4
+   ]
+  },
+  "d16": {
+   "memory": true,
+   "input": [
+    true,
+    true,
+    true
+   ],
+   "diagnosis": [
+    "1q",
+    "1q",
+    "1q"
+   ]
+  },
+  "d17": {
+   "memory": true,
+   "input": [
+    true,
+    true,
+    true
+   ],
+   "diagnosis": [
+    1,
+    4,
+    1
+   ]
+  },
+  "d18": {
+   "memory": true,
+   "input": [
+    false,
+    false,
+    false
+   ],
+   "diagnosis": [
+    2,
+    2,
+    2
+   ]
+  },
+  "d19": {
+   "memory": true,
+   "input": [
+    true,
+    true,
+    true
+   ],
+   "diagnosis": [
+    4,
+    4,
+    4
+   ]
+  },
+  "d20": {
+   "memory": true,
+   "input": [
+    false,
+    false,
+    false
+   ],
+   "diagnosis": [
+    3,
+    3,
+    4
+   ]
+  },
+  "d21": {
+   "memory": true,
+   "input": [
+    true,
+    true,
+    true
+   ],
+   "diagnosis": [
+    3,
+    3,
+    0
+   ]
+  },
+  "d23": {
+   "memory": true,
+   "input": [
+    true,
+    true,
+    true
+   ],
+   "diagnosis": [
+    0,
+    0,
+    3
+   ]
+  },
+  "d25": {
+   "memory": true,
+   "input": [
+    true,
+    true,
+    true
+   ],
+   "diagnosis": [
+    3,
+    3,
+    3
+   ]
+  },
+  "d26": {
+   "memory": true,
+   "input": [
+    true,
+    true,
+    true
+   ],
+   "diagnosis": [
+    3,
+    0,
+    3
+   ]
+  }
+ },
+ "stopped_before": null,
+ "memory_failed": [],
+ "pass_failed": {
+  "patched": [],
+  "control": []
+ },
+ "inconclusive": false,
+ "pass_stats": {
+  "patched": {
+   "pass_calls": 108,
+   "pass_failed": []
+  },
+  "control": {
+   "pass_calls": 107,
+   "pass_failed": []
+  }
+ },
+ "cost_total_usd": "19.8940118",
+ "label_spent_usd": "16.0254410",
+ "patches": {
+  "d01": {
+   "K1": {
+    "memory": false,
+    "input": [
+     null,
+     null,
+     null
+    ],
+    "diagnosis": [
+     0,
+     "1q",
+     "1q"
+    ]
+   },
+   "K1f": {
+    "memory": true,
+    "input": [
+     true,
+     true,
+     true
+    ],
+    "diagnosis": [
+     "1q",
+     "1q",
+     "1q"
+    ]
+   }
+  },
+  "d02": {
+   "K1": {
+    "memory": true,
+    "input": [
+     true,
+     true,
+     true
+    ],
+    "diagnosis": [
+     "1q",
+     "1q",
+     4
+    ]
+   },
+   "K1f": {
+    "memory": true,
+    "input": [
+     true,
+     true,
+     true
+    ],
+    "diagnosis": [
+     3,
+     3,
+     3
+    ]
+   }
+  },
+  "d03": {
+   "K1": {
+    "memory": false,
+    "input": [
+     null,
+     null,
+     null
+    ],
+    "diagnosis": [
+     "1q",
+     "1q",
+     "1q"
+    ]
+   },
+   "K1f": {
+    "memory": true,
+    "input": [
+     true,
+     true,
+     true
+    ],
+    "diagnosis": [
+     "1q",
+     "1q",
+     "1q"
+    ]
+   }
+  },
+  "d04": {
+   "K1": {
+    "memory": false,
+    "input": [
+     null,
+     null,
+     null
+    ],
+    "diagnosis": [
+     1,
+     1,
+     1
+    ]
+   },
+   "K1f": {
+    "memory": false,
+    "input": [
+     null,
+     null,
+     null
+    ],
+    "diagnosis": [
+     3,
+     3,
+     3
+    ]
+   }
+  },
+  "d05": {
+   "K1": {
+    "memory": true,
+    "input": [
+     true,
+     true,
+     true
+    ],
+    "diagnosis": [
+     0,
+     0,
+     1
+    ]
+   },
+   "K1f": {
+    "memory": true,
+    "input": [
+     true,
+     true,
+     true
+    ],
+    "diagnosis": [
+     2,
+     2,
+     2
+    ]
+   }
+  },
+  "d06": {
+   "K1": {
+    "memory": true,
+    "input": [
+     true,
+     true,
+     true
+    ],
+    "diagnosis": [
+     0,
+     3,
+     0
+    ]
+   },
+   "K1f": {
+    "memory": true,
+    "input": [
+     true,
+     true,
+     true
+    ],
+    "diagnosis": [
+     3,
+     0,
+     3
+    ]
+   }
+  },
+  "d07": {
+   "K1": {
+    "memory": "н/з"
+   },
+   "K1f": {
+    "memory": "н/з"
+   }
+  },
+  "d08": {
+   "K1": {
+    "memory": false,
+    "input": [
+     null,
+     null,
+     null
+    ],
+    "diagnosis": [
+     1,
+     1,
+     1
+    ]
+   },
+   "K1f": {
+    "memory": true,
+    "input": [
+     false,
+     false,
+     false
+    ],
+    "diagnosis": [
+     2,
+     2,
+     2
+    ]
+   }
+  },
+  "d09": {
+   "K1": {
+    "memory": true,
+    "input": [
+     true,
+     true,
+     true
+    ],
+    "diagnosis": [
+     4,
+     4,
+     4
+    ]
+   },
+   "K1f": {
+    "memory": true,
+    "input": [
+     true,
+     true,
+     true
+    ],
+    "diagnosis": [
+     0,
+     0,
+     4
+    ]
+   }
+  },
+  "d10": {
+   "K1": {
+    "memory": true,
+    "input": [
+     true,
+     true,
+     true
+    ],
+    "diagnosis": [
+     "1q",
+     4,
+     "1q"
+    ]
+   },
+   "K1f": {
+    "memory": true,
+    "input": [
+     true,
+     true,
+     true
+    ],
+    "diagnosis": [
+     "1q",
+     "1q",
+     "1q"
+    ]
+   }
+  },
+  "d11": {
+   "K1": {
+    "memory": false,
+    "input": [
+     null,
+     null,
+     null
+    ],
+    "diagnosis": [
+     1,
+     1,
+     1
+    ]
+   },
+   "K1f": {
+    "memory": true,
+    "input": [
+     false,
+     false,
+     false
+    ],
+    "diagnosis": [
+     2,
+     2,
+     2
+    ]
+   }
+  },
+  "d12": {
+   "K1": {
+    "memory": false,
+    "input": [
+     null,
+     null,
+     null
+    ],
+    "diagnosis": [
+     1,
+     1,
+     1
+    ]
+   },
+   "K1f": {
+    "memory": true,
+    "input": [
+     false,
+     false,
+     false
+    ],
+    "diagnosis": [
+     2,
+     2,
+     0
+    ]
+   }
+  },
+  "d13": {
+   "K1": {
+    "memory": false,
+    "input": [
+     null,
+     null,
+     null
+    ],
+    "diagnosis": [
+     "1q",
+     "1q",
+     "1q"
+    ]
+   },
+   "K1f": {
+    "memory": true,
+    "input": [
+     true,
+     true,
+     true
+    ],
+    "diagnosis": [
+     "1q",
+     0,
+     0
+    ]
+   }
+  },
+  "d14": {
+   "K1": {
+    "memory": false,
+    "input": [
+     null,
+     null,
+     null
+    ],
+    "diagnosis": [
+     3,
+     3,
+     4
+    ]
+   },
+   "K1f": {
+    "memory": true,
+    "input": [
+     true,
+     true,
+     true
+    ],
+    "diagnosis": [
+     3,
+     0,
+     0
+    ]
+   }
+  },
+  "d15": {
+   "K1": {
+    "memory": true,
+    "input": [
+     true,
+     true,
+     true
+    ],
+    "diagnosis": [
+     0,
+     0,
+     0
+    ]
+   },
+   "K1f": {
+    "memory": true,
+    "input": [
+     true,
+     true,
+     true
+    ],
+    "diagnosis": [
+     4,
+     4,
+     4
+    ]
+   }
+  },
+  "d16": {
+   "K1": {
+    "memory": true,
+    "input": [
+     true,
+     true,
+     true
+    ],
+    "diagnosis": [
+     "1q",
+     "1q",
+     "1q"
+    ]
+   },
+   "K1f": {
+    "memory": true,
+    "input": [
+     true,
+     true,
+     true
+    ],
+    "diagnosis": [
+     "1q",
+     "1q",
+     "1q"
+    ]
+   }
+  },
+  "d17": {
+   "K1": {
+    "memory": true,
+    "input": [
+     true,
+     true,
+     true
+    ],
+    "diagnosis": [
+     1,
+     1,
+     1
+    ]
+   },
+   "K1f": {
+    "memory": true,
+    "input": [
+     true,
+     true,
+     true
+    ],
+    "diagnosis": [
+     1,
+     4,
+     1
+    ]
+   }
+  },
+  "d18": {
+   "K1": {
+    "memory": false,
+    "input": [
+     null,
+     null,
+     null
+    ],
+    "diagnosis": [
+     "1q",
+     "1q",
+     "1q"
+    ]
+   },
+   "K1f": {
+    "memory": true,
+    "input": [
+     false,
+     false,
+     false
+    ],
+    "diagnosis": [
+     2,
+     2,
+     2
+    ]
+   }
+  },
+  "d19": {
+   "K1": {
+    "memory": true,
+    "input": [
+     true,
+     true,
+     true
+    ],
+    "diagnosis": [
+     "1q",
+     "1q",
+     "1q"
+    ]
+   },
+   "K1f": {
+    "memory": true,
+    "input": [
+     true,
+     true,
+     true
+    ],
+    "diagnosis": [
+     4,
+     4,
+     4
+    ]
+   }
+  },
+  "d20": {
+   "K1": {
+    "memory": false,
+    "input": [
+     null,
+     null,
+     null
+    ],
+    "diagnosis": [
+     1,
+     1,
+     1
+    ]
+   },
+   "K1f": {
+    "memory": true,
+    "input": [
+     false,
+     false,
+     false
+    ],
+    "diagnosis": [
+     3,
+     3,
+     4
+    ]
+   }
+  },
+  "d21": {
+   "K1": {
+    "memory": true,
+    "input": [
+     true,
+     true,
+     true
+    ],
+    "diagnosis": [
+     0,
+     0,
+     "1q"
+    ]
+   },
+   "K1f": {
+    "memory": true,
+    "input": [
+     true,
+     true,
+     true
+    ],
+    "diagnosis": [
+     3,
+     3,
+     0
+    ]
+   }
+  },
+  "d22": {
+   "K1": {
+    "memory": true,
+    "input": [
+     true,
+     true,
+     true
+    ],
+    "diagnosis": [
+     0,
+     "1q",
+     0
+    ]
+   },
+   "K1f": {
+    "memory": true,
+    "input": [
+     true,
+     true,
+     true
+    ],
+    "diagnosis": [
+     0,
+     0,
+     0
+    ]
+   }
+  },
+  "d23": {
+   "K1": {
+    "memory": false,
+    "input": [
+     null,
+     null,
+     null
+    ],
+    "diagnosis": [
+     "1q",
+     "1q",
+     "1q"
+    ]
+   },
+   "K1f": {
+    "memory": true,
+    "input": [
+     true,
+     true,
+     true
+    ],
+    "diagnosis": [
+     0,
+     0,
+     3
+    ]
+   }
+  },
+  "d24": {
+   "K1": {
+    "memory": false,
+    "input": [
+     null,
+     null,
+     null
+    ],
+    "diagnosis": [
+     1,
+     1,
+     1
+    ]
+   },
+   "K1f": {
+    "memory": true,
+    "input": [
+     true,
+     true,
+     true
+    ],
+    "diagnosis": [
+     0,
+     0,
+     0
+    ]
+   }
+  },
+  "d25": {
+   "K1": {
+    "memory": true,
+    "input": [
+     true,
+     true,
+     true
+    ],
+    "diagnosis": [
+     3,
+     0,
+     3
+    ]
+   },
+   "K1f": {
+    "memory": true,
+    "input": [
+     true,
+     true,
+     true
+    ],
+    "diagnosis": [
+     3,
+     3,
+     3
+    ]
+   }
+  },
+  "d26": {
+   "K1": {
+    "memory": false,
+    "input": [
+     null,
+     null,
+     null
+    ],
+    "diagnosis": [
+     3,
+     3,
+     0
+    ]
+   },
+   "K1f": {
+    "memory": true,
+    "input": [
+     true,
+     true,
+     true
+    ],
+    "diagnosis": [
+     3,
+     0,
+     3
+    ]
+   }
+  },
+  "d27": {
+   "K1": {
+    "memory": true,
+    "input": [
+     true,
+     true,
+     true
+    ],
+    "diagnosis": [
+     3,
+     0,
+     3
+    ]
+   },
+   "K1f": {
+    "memory": true,
+    "input": [
+     true,
+     true,
+     true
+    ],
+    "diagnosis": [
+     0,
+     0,
+     0
+    ]
+   }
+  }
+ }
+}
