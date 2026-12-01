@@ -52,6 +52,8 @@ def test_start_run_variant_only_for_draft(tmp_path, ready):
     app, repo, story, scene, server = setup(tmp_path)
     refused = call(server, 'start_run', {'story_id': story.id, 'action': 'edit', 'scene_id': scene.id, 'draft_variant': 'outline'})
     assert refused.is_error and 'Варіант конспекту — лише для етапу чернетки' in text(refused)
+    prose = call(server, 'start_run', {'story_id': story.id, 'action': 'brief', 'scene_id': scene.id, 'draft_variant': 'prose'})
+    assert prose.is_error and 'Варіант конспекту — лише для етапу чернетки' in text(prose)
     unknown = call(server, 'start_run', {'story_id': story.id, 'action': 'draft', 'scene_id': scene.id, 'draft_variant': 'poem'})
     assert unknown.is_error
     assert app.state.coordinator.list_runs() == []

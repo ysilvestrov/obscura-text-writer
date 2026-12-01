@@ -10466,7 +10466,8 @@
         "tests/generation/test_outline_edit.py::test_plain_scene_edit_unchanged",
         "tests/generation/test_rewrite_editor_typography.py::test_errors_only_prompt_fixes_typography",
         "tests/generation/test_rewrite_editor_typography.py::test_diff_role_uses_the_typography_prompt",
-        "tests/generation/test_rewrite_editor_typography.py::test_previous_errors_only_prompt_stays_for_replay"
+        "tests/generation/test_rewrite_editor_typography.py::test_previous_errors_only_prompt_stays_for_replay",
+        "tests/generation/test_outline_edit.py::test_errors_only_edit_readiness_reads_no_cards"
       ]
     },
     {
@@ -10482,7 +10483,10 @@
         "tests/generation/test_outline_batch.py::test_stage_mode_ignores_batch_decision",
         "tests/generation/test_outline_batch.py::test_resume_at_draft_cursor_asks_batch_decision",
         "tests/generation/test_outline_batch.py::test_readiness_predicts_stale_after_earlier_scene",
-        "tests/generation/test_outline_batch.py::test_resume_readiness_follows_batch_decision"
+        "tests/generation/test_outline_batch.py::test_resume_readiness_follows_batch_decision",
+        "tests/generation/test_outline_batch.py::test_resume_readiness_of_loop_run_reads_the_skipped_scene",
+        "tests/generation/test_outline_batch.py::test_resume_tasks_only_edit_or_memory_change_heads",
+        "tests/generation/test_outline_batch.py::test_readiness_of_skipped_first_scene_needs_no_plan"
       ]
     },
     {

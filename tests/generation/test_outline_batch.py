@@ -94,8 +94,10 @@ def test_resume_after_author_text_skips_brief_and_draft(tmp_path):
     worker.resume(run.id)
     worker._execute(run.id)
     later = [c for c in calls[before:] if c.scene_id == scenes[1].id]
-    assert [c.stage for c in later][:1] == ['edit'], [c.stage for c in later]
+    assert [c.stage for c in later] == ['edit'], [c.stage for c in later]
     assert later[0].settings.edit_mode == 'diff'
+    reused = [e for e in worker.list_events(run.id) if e.type == 'reused' and e.data.get('scene_id') == scenes[1].id]
+    assert [e.data['stage'] for e in reused] == ['brief', 'draft'] and all(e.data['outline_mode'] for e in reused)
     assert worker.get_run(run.id).state == 'needs_review', 'errors-only edit ends in a review of the changes'
 
 
@@ -158,7 +160,7 @@ def test_resume_at_draft_cursor_asks_batch_decision(tmp_path):
     author = repo.get_scene(scenes[0].id).heads['draft']
     worker.resume(run.id)
     worker._execute(run.id)
-    assert [c.stage for c in calls][:1] == ['edit'], [c.stage for c in calls]
+    assert [c.stage for c in calls] == ['edit'], [c.stage for c in calls]
     assert repo.get_scene(scenes[0].id).heads['draft'] == author and repo.get_scene(scenes[0].id).outline_mode
 
 
@@ -186,4 +188,40 @@ def test_resume_readiness_follows_batch_decision(tmp_path):
     current = worker.get_run(run.id)
     left = len(current.tasks) - current.cursor
     assert resumed['ready'] is True, resumed['reason']
-    assert resumed['calls'] < left and any('пропущено' in w for w in resumed['warnings']), resumed
+    assert resumed['calls'] == left - 2 and any('пропущено' in w for w in resumed['warnings']), resumed
+
+
+def test_resume_readiness_of_loop_run_reads_the_skipped_scene(tmp_path):
+    """Cross-review 1: the UI runs batches with the edit loop; after the skip its readiness reads the author text of the
+    stopped scene, not the run's first scene."""
+    repo, story, scenes, worker, _ = book(tmp_path, 2)
+    run = worker.enqueue(RunRequest(story_id=story.id, scene_id=scenes[0].id, mode='remaining', edit_workflow='loop'), 'outline-loop')
+    ghost_over(repo, scenes[1], outline_head(repo, scenes[1]))
+    set_cursor(worker, run.id, scenes[1].id, 'brief')  # as if stopped there, then written by the author
+    resumed = worker.run_readiness(run.id)
+    assert resumed['ready'] is True, resumed['reason']
+    assert resumed['editor_source_version_id'] == repo.get_scene(scenes[1].id).heads['draft']
+
+
+def test_resume_tasks_only_edit_or_memory_change_heads(tmp_path):
+    """Cross-review 5: an evaluation still to run writes no heads, so the next scene's author text stays a skip."""
+    from storygen.generation.readiness import _outline_resume_tasks
+    repo, story, scenes, _, _ = book(tmp_path, 2)
+    ghost_over(repo, scenes[1], outline_head(repo, scenes[1]))
+    rest = [{'scene_id': scenes[1].id, 'stage': stage} for stage in ['brief', 'draft', 'edit', 'memory']]
+    notes = []
+    kept = _outline_resume_tasks(repo, [{'scene_id': scenes[0].id, 'stage': 'evaluate'}, *rest], notes)
+    assert [t['stage'] for t in kept] == ['evaluate', 'edit', 'memory'] and 'пропущено' in notes[0]
+    notes = []
+    kept = _outline_resume_tasks(repo, [{'scene_id': scenes[0].id, 'stage': 'memory'}, *rest], notes)
+    assert [t['stage'] for t in kept] == ['memory'] and AUTHOR_TEXT_STALE_STOP in notes[0]
+
+
+def test_readiness_of_skipped_first_scene_needs_no_plan(tmp_path):
+    """Cross-review 4: the brief of author text is skipped, so an empty plan does not refuse the run."""
+    repo, story, scenes, worker, _ = book(tmp_path, 1)
+    repo.update_scene_plan(scenes[0].id, '', repo.get_scene(scenes[0].id).revision)
+    ghost_over(repo, scenes[0], outline_head(repo, scenes[0]))
+    shown = worker.readiness(story.id, scenes[0].id)['operations']['scene']
+    assert 'план' not in (shown['reason'] or ''), shown['reason']
+

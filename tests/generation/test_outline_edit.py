@@ -82,6 +82,24 @@ def test_chat_stage_task_in_outline_mode(tmp_path):
     assert stage_task(repo, scene.id, 'edit')['result_format'] == 'diff'
 
 
+def test_errors_only_edit_readiness_reads_no_cards(tmp_path, monkeypatch):
+    """Cross-review 2: the errors-only edit reads no character cards, so stale cards do not refuse its readiness."""
+    from storygen.characters import context as characters
+    from storygen.generation.readiness import preview
+    from storygen.run_models import RunRequest
+    repo, [scene] = setup(tmp_path)
+    save_role_settings(repo, scene.story_id, 'editor', editor('prose'), repo.get_story(scene.story_id).revision)
+    plain = repo.save_version(scene.story_id, scene.id, 'draft', AUTHOR, [])
+    repo.set_head(scene.id, 'draft', plain.id, repo.get_scene(scene.id).revision)
+    def stale(*_a, **_k):
+        raise ValueError('Картки персонажів застаріли')
+    monkeypatch.setattr(characters, 'character_material', stale)
+    request = RunRequest(story_id=scene.story_id, scene_id=scene.id, mode='stage', stage='edit')
+    assert preview(repo, request, None)['reason'] == 'Картки персонажів застаріли', 'a prose edit reads the cards'
+    written_from_outline(repo, repo.get_scene(scene.id))
+    assert preview(repo, request, None)['reason'] != 'Картки персонажів застаріли'
+
+
 def test_plain_scene_edit_unchanged(tmp_path):
     repo, [scene] = setup(tmp_path)
     draft = repo.save_version(scene.story_id, scene.id, 'draft', AUTHOR, [])

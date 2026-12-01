@@ -1401,7 +1401,7 @@ def build_server(http: httpx.Client | None, client_name: str | None = None, *, c
         if action not in RUN_ACTIONS:
             raise ToolError('Невідома дія; можливі: ' + ', '.join(RUN_ACTIONS))
         outline = draft_variant == 'outline'
-        if outline and action != 'draft':
+        if draft_variant is not None and action != 'draft':
             raise ToolError(OUTLINE_DRAFT_ONLY)  # SCENE-OUTLINE-S09
         story = identifier(story_id)
         if action == 'character_extract':
