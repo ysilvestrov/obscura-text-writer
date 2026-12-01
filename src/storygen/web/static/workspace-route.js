@@ -144,7 +144,7 @@ async function takeDraft(){
   busy=true;render();
   try{const source=await api('/api/versions/'+id);
     if(state.scene?.id!==scene.id||state.bufferEpoch!==epoch||state.dirty)throw new Error(t("m_7d8d43f3fed7"));
-    await api(`/api/scenes/${scene.id}/prose`,json('POST',{text:source.text,expected_revision:scene.revision,content_format:source.version.content_format||'plain'}));await refresh();await invokeWorkspaceCommand('show','prose');
+    await api(`/api/scenes/${scene.id}/prose`,json('POST',{text:source.text,source_version_id:id,expected_revision:scene.revision,content_format:source.version.content_format||'plain'}));await refresh();await invokeWorkspaceCommand('show','prose');
   }catch(error){notice(error.message,'error')}finally{busy=false;render()}
 }
 document.querySelector('#workspace-use-draft').onclick=()=>{if(!busy)void takeDraft()};

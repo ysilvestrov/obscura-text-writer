@@ -10373,6 +10373,85 @@
         "procedure": "docs/verification/manual.md#locations-panel",
         "reason": "Дії блоку в браузері перевіряє Playwright locations.spec.mjs, якого verify.py не запускає."
       }
+    },
+    {
+      "id": "SCENE-OUTLINE-S02",
+      "requirement": "SCENE-OUTLINE",
+      "scope": "Позначка draft_form на версії чернетки, збереження й читання, відмова для інших видів. Ядро без запуску моделі й інтерфейсу.",
+      "tests": [
+        "tests/storage/test_outline_marker.py::test_outline_draft_round_trips",
+        "tests/storage/test_outline_marker.py::test_draft_form_only_on_drafts",
+        "tests/storage/test_outline_mode_transitions.py::test_manual_save_over_outline_keeps_outline",
+        "tests/storage/test_outline_mode_transitions.py::test_comment_save_over_outline_keeps_outline",
+        "tests/storage/test_outline_mode_transitions.py::test_restore_takes_form_of_restored_version",
+        "tests/storage/test_outline_mode_transitions.py::test_http_unmark_and_restore"
+      ]
+    },
+    {
+      "id": "SCENE-OUTLINE-S05",
+      "requirement": "SCENE-OUTLINE",
+      "scope": "Таблиця переходів і реальні шляхи: прийняття (з історії й після перегляду), Ghost Mode, веб-збереження, чат, конфлікт ревізії; тест-сторож прямих записів голови чернетки. R23 і DOCX-імпорт перевірені таблицею й сторожем, без наскрізного прогону.",
+      "tests": [
+        "tests/storage/test_outline_marker.py::test_outline_head_turns_mode_on",
+        "tests/storage/test_outline_marker.py::test_model_prose_turns_mode_off",
+        "tests/storage/test_outline_marker.py::test_author_text_keeps_mode",
+        "tests/storage/test_outline_mode_transitions.py::test_accepting_outline_turns_mode_on",
+        "tests/storage/test_outline_mode_transitions.py::test_ghost_rewrite_from_outline_is_prose_and_keeps_mode",
+        "tests/storage/test_outline_mode_transitions.py::test_chat_draft_turns_mode_off",
+        "tests/storage/test_outline_mode_transitions.py::test_revision_conflict_leaves_mode",
+        "tests/storage/test_outline_mode_transitions.py::test_every_draft_head_writer_calls_outline_mode_after",
+        "tests/storage/test_outline_mode_transitions.py::test_acceptance_review_recomputes_mode",
+        "tests/storage/test_outline_mode_transitions.py::test_restore_identical_text_restores_the_marker"
+      ]
+    },
+    {
+      "id": "SCENE-OUTLINE-S10",
+      "requirement": "SCENE-OUTLINE",
+      "scope": "Звичайні версії й сцени серіалізуються без нових полів. Даунгрейд старішою збіркою не перевіряється: це наслідок extra=forbid, описаний у SPEC.",
+      "tests": [
+        "tests/storage/test_outline_marker.py::test_plain_versions_serialize_without_new_fields",
+        "tests/generation/test_outline_stage.py::test_prose_run_payload_has_no_draft_variant",
+        "tests/generation/test_outline_stage.py::test_explicit_prose_run_payload_has_no_draft_variant"
+      ]
+    },
+    {
+      "id": "SCENE-OUTLINE-S01",
+      "requirement": "SCENE-OUTLINE",
+      "scope": "Запит, кількість пунктів, системний текст конспекту, відбиток, власний промпт, збереження з позначкою й режим сцени, готовність. Модель — фейковий шлюз; якість конспекту справжньої моделі не перевіряється. Кнопка інтерфейсу — в обв’язці.",
+      "tests": [
+        "tests/generation/test_outline_stage.py::test_variant_only_for_stage_draft",
+        "tests/generation/test_outline_stage.py::test_beat_range_scales_with_words",
+        "tests/generation/test_outline_stage.py::test_outline_system_text",
+        "tests/generation/test_outline_stage.py::test_outline_and_prose_fingerprints_differ",
+        "tests/generation/test_outline_stage.py::test_custom_writer_prompt_ignored_for_outline",
+        "tests/generation/test_outline_stage.py::test_outline_refused_outside_draft",
+        "tests/generation/test_outline_stage.py::test_stage_saves_outline_and_sets_mode",
+        "tests/generation/test_outline_stage.py::test_readiness_previews_outline",
+        "tests/generation/test_outline_stage.py::test_readiness_outline_ignores_broken_custom_prompt"
+      ]
+    },
+    {
+      "id": "SCENE-OUTLINE-S08",
+      "requirement": "SCENE-OUTLINE",
+      "scope": "Серверна частина «Це вже мій текст»: нова версія без позначки з родоводом, режим лишається, відмова для не-конспекту, HTTP. Пункт меню інтерфейсу — в обв’язці.",
+      "tests": [
+        "tests/storage/test_outline_mode_transitions.py::test_unmark_outline",
+        "tests/storage/test_outline_mode_transitions.py::test_http_unmark_and_restore"
+      ]
+    },
+    {
+      "id": "SCENE-OUTLINE-S04",
+      "requirement": "SCENE-OUTLINE",
+      "scope": "Серверні відмови: цикл редактури, контекст edit у трьох режимах і завдання чату, «Взяти як прозу» (422 і сумісність старого клієнта), оцінювання edit_pair, переписування за коментарями, зв’язок прози за побудовою. Приховування кнопок в інтерфейсі — в обв’язці.",
+      "tests": [
+        "tests/generation/test_outline_guards.py::test_editor_loop_refuses_outline",
+        "tests/generation/test_outline_guards.py::test_editor_loop_uses_prose_when_outline_is_draft_head",
+        "tests/generation/test_outline_guards.py::test_edit_context_refuses_outline",
+        "tests/generation/test_outline_guards.py::test_take_as_prose_refuses_outline",
+        "tests/generation/test_outline_guards.py::test_evaluation_skips_outline",
+        "tests/generation/test_outline_guards.py::test_rewrite_refuses_outline",
+        "tests/generation/test_outline_guards.py::test_outline_never_prose_by_construction"
+      ]
     }
   ]
 }

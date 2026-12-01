@@ -10,6 +10,7 @@ from dataclasses import dataclass, field
 from typing import Literal
 from .context_view import memo
 from .link_records import LINKS, LinkName
+from .outline import is_outline
 
 Status = Literal['valid', 'unchecked', 'discrepancy', 'unavailable', 'missing']
 MAX_CHAIN = 50
@@ -168,7 +169,7 @@ def _prose_by_construction(view, scene, story, before, p0):
         return False
     for _ in range(MAX_CHAIN):
         snapshot = ref.dependency_snapshot if ref else None
-        if not model_made(ref) or snapshot is None:
+        if not model_made(ref) or snapshot is None or is_outline(ref):  # SCENE-OUTLINE-S04: an outline is not the prose's draft
             return False
         # The writer's draft: a draft stage, or a chat draft (author_text scope with an external origin and head/brief).
         if snapshot.scope == 'draft' or (snapshot.scope == 'author_text' and ref.kind == 'draft' and ref.external_origin):

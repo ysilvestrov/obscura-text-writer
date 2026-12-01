@@ -726,7 +726,7 @@ class RunCoordinator:
             else:
                 from ..memory.previous import MergeRequired
                 try:
-                    context=build_context(self.repo,scene_id,stage,role,memory_approval=run.request.memory_approval if stage=='memory' else None)
+                    context=build_context(self.repo,scene_id,stage,role,memory_approval=run.request.memory_approval if stage=='memory' else None,draft_variant=run.request.draft_variant if stage=='draft' else None)
                 except MergeRequired as exc:
                     # MEMORY-MERGE-S02: stop before the scene, like a core review stop; the author confirms the merge.
                     with self.condition:

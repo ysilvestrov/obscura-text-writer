@@ -142,6 +142,9 @@ def build_evaluation_case(repo,story_id: str,scene_id: str | None,mode: str) -> 
         if scene.heads.get('brief'):add(scene.heads['brief'],'brief')
         if mode=='edit_pair':
             if not scene.heads.get('draft'):raise ValueError('Немає чернетки для порівняння')
+            from ..storage.outline import is_outline
+            if is_outline(repo.get_version(scene.heads['draft'])):  # SCENE-OUTLINE-S04: nothing to compare the prose with
+                raise ValueError('Чернетка сцени — конспект: порівнювати прозу немає з чим')
             add(scene.heads['draft'],'draft');targets.append(scene.heads['draft'])
         previous=[s for s in scenes if s.position<scene.position]
         if previous and previous[-1].heads.get('prose'):add(previous[-1].heads['prose'],'scene')

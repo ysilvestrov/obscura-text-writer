@@ -426,7 +426,8 @@ def execute_stage(
             run_id,
             dependency_snapshot=context.dependency_snapshot,
             content_format=context.fragments.get('output_content_format','plain') if stage in {'draft','edit'} else 'plain',
-            external_origin=external_origin
+            external_origin=external_origin,
+            draft_form='outline' if stage=='draft' and context.fragments.get('draft_variant')=='outline' else None,  # SCENE-OUTLINE
         )
         attempt.result_version_id=ref.id
         if proposed:

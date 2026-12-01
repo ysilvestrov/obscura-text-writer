@@ -59,6 +59,8 @@ def source(repo,scene_id,prefer_draft=False,*,source_head=None,version_id=None,s
     allowed={'draft':{'draft'},'prose':{'manual','edited'}}
     if ref.story_id!=scene.story_id or ref.scene_id!=scene.id or source_head and ref.kind not in allowed[source_head]:
         raise ValueError('Джерело редактури не належить вибраному матеріалу сцени')
+    from ..storage.outline import OUTLINE_NOT_PROSE,is_outline
+    if is_outline(ref):raise ValueError(OUTLINE_NOT_PROSE)  # SCENE-OUTLINE-S04: the editor never takes an outline
     if ref.stale or not ref.complete or not read_text(id).strip():
         raise ValueError('Вибрана проза або чернетка потребує оновлення')
     return scene,ref

@@ -120,9 +120,11 @@ def save_draft_with_comments(repo,scene_id,text,content_format,expected_revision
         from ..memory.forwarding import projection_policy
         policy=projection_policy(repo.context_view(scene.story_id),scene_id)
         id=new_id();raw=text.encode('utf-8')
+        # SCENE-OUTLINE §1.1: an edit of an outline stays an outline; an editor's DOCX is prose.
+        form=previous_ref.draft_form if previous_ref is not None and editor_import is None else None
         ref=VersionRef(id=id,story_id=scene.story_id,scene_id=scene_id,kind='draft',content_format=content_format,
             sha256=hashlib.sha256(raw).hexdigest(),relative_path=f'stories/{scene.story_id}/versions/{id}.txt',manual_projection_policy=policy,
-            editor_import=editor_import)
+            editor_import=editor_import,draft_form=form)
         repo.files.write(ref.relative_path,raw)
     try:
         notes=_publish(repo,scene,scene_id,ref,previous_ref,changed,same_text,expected_revision,expected_source_version_id,
@@ -155,6 +157,8 @@ def _publish(repo,scene,scene_id,ref,previous_ref,changed,same_text,expected_rev
         if changed:
             db.execute('INSERT INTO versions VALUES(?,?,?,?,?)',(ref.id,ref.story_id,ref.scene_id,ref.kind,ref.model_dump_json()))
             current.heads['draft']=ref.id;current.head_revisions['draft']=current.head_revisions.get('draft',0)+1;current.revision+=1
+            from .outline import outline_mode_after
+            current.outline_mode=outline_mode_after(current,ref,'docx' if editor_import is not None else 'comments')  # SCENE-OUTLINE
             repo._save_scene(db,current)
             if previous_ref and not same_text:  # identical bytes leave every dependent valid
                 from .invalidation import invalidate_in_transaction

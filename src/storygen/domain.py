@@ -175,6 +175,9 @@ class Scene(SceneCreate):
     # The default stays out of the payload: an older build forbids unknown fields and still reads every scene without
     # model places.
     location_source: Literal['plan','model'] = Field(default='plan', exclude_if=lambda value: value=='plan')
+    # SCENE-OUTLINE: the scene is written from an outline (storage.outline.outline_mode_after); the default stays out of
+    # the payload for the same reason as location_source.
+    outline_mode: bool = Field(default=False, exclude_if=lambda value: value is False)
 
 
 VersionKind = Literal["source_plan","source_characters","character_cards","scene_plan","canon","style","prompt","brief","draft","edited","manual","memory","evaluation","timeline_summary","memory_merge","series_start"]
@@ -266,12 +269,17 @@ class VersionRef(DomainModel):
     manuscript_import: ManuscriptImportOrigin | None = None
     # MEMORY-CARRY: the memory version this one carries onto a new previous journal (same own events and digest).
     memory_carry_of: str | None = None
+    # SCENE-OUTLINE: a draft that is a step outline, not prose; kept out of the payload when absent (an older build
+    # forbids unknown fields).
+    draft_form: Literal['outline'] | None = Field(default=None, exclude_if=lambda value: value is None)
     created_at: str = Field(default_factory=now)
 
     @model_validator(mode='after')
     def author_text_format(self):
         if self.content_format=='markdown' and (self.kind not in {'draft','edited','manual'} or self.format!='text'):
             raise ValueError('Markdown дозволено лише для текстових версій чернетки та прози')
+        if self.draft_form is not None and self.kind!='draft':
+            raise ValueError('Конспектом може бути лише чернетка')
         return self
 
 
