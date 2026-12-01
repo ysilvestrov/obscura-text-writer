@@ -10452,6 +10452,22 @@
         "tests/generation/test_outline_guards.py::test_rewrite_refuses_outline",
         "tests/generation/test_outline_guards.py::test_outline_never_prose_by_construction"
       ]
+    },
+    {
+      "id": "SCENE-OUTLINE-S06",
+      "requirement": "SCENE-OUTLINE",
+      "scope": "Перевизначення налаштувань Стиліста: одноразова редактура (patches/prose → diff, перегляд правок), власний промпт скинуто, цикл редактури, завдання чату, сцена без режиму без змін; вбудований промпт виправляє типографіку, v1 лишається. Пакетна редактура — у S07.",
+      "tests": [
+        "tests/generation/test_outline_edit.py::test_editor_settings_for_outline_mode",
+        "tests/generation/test_outline_edit.py::test_single_edit_in_outline_mode_is_errors_only",
+        "tests/generation/test_outline_edit.py::test_custom_editor_prompt_dropped_in_outline_mode",
+        "tests/generation/test_outline_edit.py::test_edit_loop_in_outline_mode_uses_diff",
+        "tests/generation/test_outline_edit.py::test_chat_stage_task_in_outline_mode",
+        "tests/generation/test_outline_edit.py::test_plain_scene_edit_unchanged",
+        "tests/generation/test_rewrite_editor_typography.py::test_errors_only_prompt_fixes_typography",
+        "tests/generation/test_rewrite_editor_typography.py::test_diff_role_uses_the_typography_prompt",
+        "tests/generation/test_rewrite_editor_typography.py::test_previous_errors_only_prompt_stays_for_replay"
+      ]
     }
   ]
 }

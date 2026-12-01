@@ -15,5 +15,5 @@ def default_prompt(stage: str, language='uk') -> str:
     name={'draft':'writer','edit':'editor'}.get(stage,stage)
     if name not in {'prepare','brief','writer','outliner','editor','memory','memory_delta','copyeditor','rewrite_editor','audit_brief','audit_prose','audit_memory'}:
         raise ValueError('Невідомий етап')
-    version={'brief':'v3','writer':'v2','memory_delta':'v5'}.get(name,'v1')
+    version={'brief':'v3','writer':'v2','memory_delta':'v5','rewrite_editor':'v2'}.get(name,'v1')
     return load_prompt(f'{name}_{version}',language)

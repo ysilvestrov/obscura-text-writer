@@ -18,6 +18,7 @@ PROMPTS: dict[str, tuple[str, str, frozenset]] = {
     'editor_v1': ('storygen.generation', 'editor', BOTH),
     'copyeditor_v1': ('storygen.generation', 'copyeditor', BOTH),
     'rewrite_editor_v1': ('storygen.generation', 'rewrite_editor', BOTH),
+    'rewrite_editor_v2': ('storygen.generation', 'rewrite_editor', BOTH),  # SCENE-OUTLINE-S06: + typography
     'memory_delta_v5': ('storygen.generation', 'memory_delta', BOTH),
     # Unreachable since memory_mode is always evidence_delta; kept for default_prompt('memory') compatibility.
     'memory_v1': ('storygen.generation', 'memory', UK_ONLY),
