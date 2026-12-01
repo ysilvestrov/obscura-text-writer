@@ -255,6 +255,10 @@ def check_input(scene: Scene, built: BuiltSeries, config: str, char_budget: int 
     if fact_select is not None and config == 'K1f':
         top, base, *rest = fact_select
         order = rest[0] if rest else None
+        if isinstance(order, dict):  # a --fact-rank-file arm: scene id -> order
+            if scene.id not in order:
+                raise ValueError(f'the fact order of {scene.id} is missing')
+            order = order[scene.id]
         shared = _base_claims(base, scene)
         k1_inp = replace(inp, items=tuple(i for i in inp.items if i.claim_id in shared))
         _, k1_ids, note = _select_noted(k1_inp, [a for a in annotated if a.claim_id in shared], char_budget, scene.id,

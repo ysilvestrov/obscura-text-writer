@@ -236,6 +236,8 @@ def identity(args, corpus: Corpus) -> dict:
         basis['memory_failure'] = args.memory_failure
     if getattr(args, 'fact_select', None) is not None:
         basis['fact_select'] = args.fact_select
+    if getattr(args, 'fact_rank_file', None):
+        basis['fact_rank_sha256'] = _sha_file(Path(args.fact_rank_file))
     if getattr(args, 'check_model', None):
         basis.update(check_model=args.check_model, check_effort=args.check_effort)
     if getattr(args, 'check_scenes', 'all') != 'all':
@@ -244,7 +246,7 @@ def identity(args, corpus: Corpus) -> dict:
     # Builds do not read the check/judge/K0 prompts, the check budget nor the scoring code: the build cost memo is keyed
     # like the built-series pickle (inputs.code_hash), so it survives check-prompt and scoring iterations.
     check_only = ('check_prompt', 'judge_prompt', 'k0_prompt', 'char_budget', 'fact_select', 'check_model', 'check_effort',
-                  'check_scenes', 'control_sample')
+                  'check_scenes', 'control_sample', 'fact_rank_sha256')
     build = {k: v for k, v in basis.items() if k not in check_only}
     build['code'] = code_hash()
     return {'basis': basis, 'basis_hash': _hash(basis)[:16], 'build_hash': _hash(build)[:16], 'items': full,
@@ -329,6 +331,43 @@ def control_sample(scenes: list, k: int) -> list:
 def error_scene(corpus, patch) -> str:
     from continuity_bench.score import _Index
     return _Index(corpus.patched, corpus.patches).place_of(patch)[0]
+
+
+def load_ranks(args, corpus) -> dict:
+    """--fact-rank-file: {"builds": {arm: K1f build stem}, "rank": {arm: {scene id: [claim id, ...]}}, ...}; every scene
+    the run checks must have its order (spec 2026-12-01-record-search-run)."""
+    try:
+        data = json.loads(Path(args.fact_rank_file).read_text(encoding='utf-8'))
+    except (OSError, ValueError) as exc:
+        raise Refused(f'--fact-rank-file: cannot read {args.fact_rank_file}: {exc}') from exc
+    for arm, scenes in (('patched', corpus.patched), ('control', corpus.control)):
+        rank = (data.get('rank') or {}).get(arm)
+        if not isinstance(rank, dict) or not isinstance((data.get('builds') or {}).get(arm), str):
+            raise Refused(f'--fact-rank-file: no build or rank of the {arm} arm')
+        only = checked_scenes(args, corpus, arm)
+        missing = [s.id for s in scenes if (only is None or s.id in only) and s.id not in rank]
+        if missing:
+            raise Refused(f'--fact-rank-file: the {arm} arm order is missing for {len(missing)} checked scenes '
+                          f'({", ".join(missing[:5])})')
+    return data
+
+
+def check_ranks(args, corpus, ranks: dict, k1f, control_k1f, base_of) -> None:
+    """Before the first K1f check call: the file ranks these very builds, and each checked scene's order is a
+    permutation of its pass facts."""
+    from continuity_bench.selection import check_input
+    for arm, source, scenes in (('patched', k1f, corpus.patched), ('control', control_k1f, corpus.control)):
+        stem = source.stats.get('built')
+        if ranks['builds'][arm] != stem:
+            raise Refused(f'--fact-rank-file ranks the {arm} K1f build {ranks["builds"][arm]!r}, this run has {stem!r}')
+        only = checked_scenes(args, corpus, arm)
+        for scene in scenes:
+            if only is None or scene.id in only:
+                try:
+                    check_input(scene, source, 'K1f', args.char_budget,
+                                fact_select=(args.fact_select, base_of(arm), ranks['rank'][arm]))
+                except ValueError as exc:
+                    raise Refused(f'--fact-rank-file, {arm} arm: {exc}') from exc
 
 
 def checked_scenes(args, corpus, arm: str) -> set[str] | None:
@@ -793,6 +832,8 @@ def execute(args, corpus: Corpus, ident: dict, out_dir: Path, client=None) -> di
     budget = args.char_budget
     try:
         _run_phases(args, corpus, transport, run_phase, built, control_built, runs, budget)
+    except Refused:
+        raise
     except (BudgetExceeded, RuntimeError):
         partial = {'label': args.label, 'complete': False, 'stopped_in': transport.phase, 'costs': costs,
                    'finished_runs': [{'key': r['key'], 'findings': len(r['findings'])} for r in runs],
@@ -804,7 +845,25 @@ def execute(args, corpus: Corpus, ident: dict, out_dir: Path, client=None) -> di
 
 def _run_phases(args, corpus, transport, run_phase, built, control_built, runs, budget) -> None:
     base_builds: dict = {}  # arm -> K1 build lent to the K1f check of --fact-select
+    ranks = getattr(args, 'fact_ranks', None)
+
+    def base_of(arm):
+        # The K1 build of the same arm tells the K1 records from the pass facts. Taken from this run's builds or loaded
+        # (built cache; the build code does not change with the selection) and kept apart from the run's builds, so K1
+        # stays out of build_stats when not in --configs.
+        base = (built if arm == 'patched' else control_built).get('K1') or base_builds.get(arm)
+        if base is None:
+            kept = {'memory_failure': args.memory_failure} if getattr(args, 'memory_failure', 'stop') != 'stop' else {}
+            arm_scenes = corpus.patched if arm == 'patched' else corpus.control
+            base = base_builds[arm] = build_series(arm_scenes, corpus.books, 'K1', transport, cast=corpus.cast,
+                                                   bible=corpus.bible, patches=[], **kept)
+        return base
+
+    ranks_checked = False
     for ph in phases(args.configs, args.repeats):
+        if ranks is not None and ph.kind == 'check' and ph.config == 'K1f' and not ranks_checked:
+            check_ranks(args, corpus, ranks, built['K1f'], control_built['K1f'], base_of)  # before the first K1f check
+            ranks_checked = True
         c = ph.config
         extra = {'pass_transport': transport.pass_transport} if c == 'K1f' else {}
         if getattr(args, 'memory_failure', 'stop') != 'stop':
@@ -823,17 +882,8 @@ def _run_phases(args, corpus, transport, run_phase, built, control_built, runs, 
             def check(scenes=scenes, source=source, c=c, ph=ph, log=log):
                 extra = {}
                 if c == 'K1f' and getattr(args, 'fact_select', None) is not None:
-                    # The K1 build of the same arm tells the K1 records from the pass facts. Taken from this run's builds
-                    # or loaded (built cache; the build code does not change with the selection) inside the phase, and
-                    # kept apart from the run's builds, so K1 stays out of build_stats when not in --configs.
-                    pool = built if ph.arm == 'patched' else control_built
-                    base = pool.get('K1') or base_builds.get(ph.arm)
-                    if base is None:
-                        kept = {'memory_failure': args.memory_failure} if getattr(args, 'memory_failure', 'stop') != 'stop' else {}
-                        arm_scenes = corpus.patched if ph.arm == 'patched' else corpus.control
-                        base = base_builds[ph.arm] = build_series(arm_scenes, corpus.books, 'K1', transport, cast=corpus.cast,
-                                                                  bible=corpus.bible, patches=[], **kept)
-                    extra['fact_select'] = (args.fact_select, base)
+                    extra['fact_select'] = ((args.fact_select, base_of(ph.arm)) if ranks is None else
+                                            (args.fact_select, base_of(ph.arm), ranks['rank'][ph.arm]))
                 only = checked_scenes(args, corpus, ph.arm)
                 if only is not None:
                     extra['only'] = only
@@ -1132,6 +1182,9 @@ def parser() -> argparse.ArgumentParser:
                         'scene and go on (counted in stats.memory_failed); the same for every config')
     p.add_argument('--fact-select', type=int, default=None, metavar='N',
                    help='K1f check input: every K1 record plus only the N pass facts nearest to the scene text')
+    p.add_argument('--fact-rank-file', default=None, metavar='PATH',
+                   help='JSON order of the K1f pass facts per arm and scene for --fact-select '
+                        '(spec 2026-12-01-record-search-run)')
     p.add_argument('--check-model', default=None, help='model of the continuity check alone (memory, pass, judge keep theirs)')
     p.add_argument('--check-effort', choices=('low', 'medium', 'high', 'xhigh', 'max'), default=None,
                    help='Anthropic effort of --check-model')
@@ -1174,6 +1227,8 @@ def main(argv=None, *, client=None) -> int:
             raise Refused('--control-sample must be at least 1')
         if getattr(args, 'fact_select', None) is not None and ('K1f' not in args.configs or args.fact_select < 1):
             raise Refused('--fact-select N (N >= 1) selects the pass facts of K1f; add K1f to --configs')
+        if getattr(args, 'fact_rank_file', None) and getattr(args, 'fact_select', None) is None:
+            raise Refused('--fact-rank-file orders the pass facts of --fact-select; add --fact-select N')
         if args.gate and args.set != 'heldout':
             raise Refused('--gate runs on --set heldout only')
         if 'K0' in args.configs and (getattr(args, 'check_model', None) or getattr(args, 'check_scenes', 'all') != 'all'):
@@ -1196,6 +1251,8 @@ def main(argv=None, *, client=None) -> int:
         corpus = load_corpus(args.set, args.subset)
         if any(c in CAST_CONFIGS for c in args.configs) and corpus.cast is None:
             raise Refused(f'K2/K3 need {corpus.files["cast"].name}')
+        if getattr(args, 'fact_rank_file', None):
+            args.fact_ranks = load_ranks(args, corpus)
         ident = identity(args, corpus)
         if args.plan:
             print_plan(args, corpus, plan(args, corpus))
@@ -1226,6 +1283,8 @@ def main(argv=None, *, client=None) -> int:
                                        ensure_ascii=False, indent=1), encoding='utf-8')
         try:
             execute(args, corpus, ident, out_dir, client)
+        except Refused:
+            raise
         except BudgetExceeded as exc:
             raise Refused(f'partial run stopped by the budget guard ({exc}); paid answers are cached, partial.json '
                           f'saved; resume with --label {args.label}', code=3) from exc

@@ -780,3 +780,118 @@ def test_report_labels_error_scene_precision(root):
     assert _paid(['--paid', '--set', 'dev', '--configs', 'K1', '--label', 'errlbl', '--check-scenes', 'errors',
                   '--control-sample', '1'], FakeClient()) == 0
     assert 'error scenes only' in run.report('errlbl')
+
+
+# ---------------------------------------------------------------- ranking file of the pass facts (spec 2026-12-01-record-search-run)
+
+@pytest.fixture
+def ranked_build(k1f_build, monkeypatch):
+    """K1f adds a pass fact per scene (its last sentence) to the fake K1 memory; every build names itself like a pickle
+    stem, distinct per arm. BUILT keeps the last build of each (config, arm)."""
+    inner = run.build_series
+    BUILT.clear()
+
+    def fake(scenes, books, config, transport, **kw):
+        built = inner(scenes, books, config, transport, **kw)
+        if config == 'K1f':
+            journals = {}
+            extra = []
+            for s in scenes:
+                fact = [x for x in s.text.split('.') if x.strip()][-1].strip() + ' (pass).'
+                claim = stable_id('mc_', ['facts', fact, s.id, 'pass'])
+                extra.append(MemoryEvent(event_id=stable_id('me_', ['add', claim]), claim_id=claim, operation='add',
+                                         category='facts', text=fact, source_version_id=mirror.prose_version_id(s),
+                                         quote=fact))
+                j = built.journals[s.id]
+                book_extra = [e for e, x in zip(extra, scenes) if x.book == s.book]
+                journals[s.id] = MemoryJournal(schema_version=4, source_prose_ids=j.source_prose_ids,
+                                               events=[e for pair in zip(j.events, book_extra) for e in pair])
+            built = BuiltSeries(journals, None, None, None, dict(built.stats))
+        digest = hashlib.sha256('|'.join(s.text for s in scenes).encode('utf-8')).hexdigest()[:8]
+        built.stats['built'] = f's-{config}-{digest}'
+        BUILT[(config, 'control' if _is_control(scenes) else 'patched')] = built
+        return built
+
+    monkeypatch.setattr(run, 'build_series', fake)
+    return k1f_build
+
+
+BUILT: dict = {}
+
+
+def _is_control(scenes) -> bool:
+    return not any(HIT in s.text for s in scenes)
+
+
+def _rank_file(root, tmp_path, *, mutate=None):
+    """A first run builds K1 and K1f (both arms); the file ranks every scene's pass facts in reversed lexical order."""
+    from continuity_bench.selection import pass_candidates
+    assert _paid(['--paid', '--set', 'dev', '--label', 'base', '--fact-select', '1'] + K1F, FakeClient()) == 0
+    corpus = run.load_corpus('dev', None)
+    data = {'method': 'test', 'builds': {}, 'rank': {}}
+    for arm, scenes in (('patched', corpus.patched), ('control', corpus.control)):
+        k1f, k1 = BUILT[('K1f', arm)], BUILT[('K1', arm)]
+        data['builds'][arm] = k1f.stats['built']
+        data['rank'][arm] = {s.id: [c for c, _ in reversed(pass_candidates(s, k1f, k1))] for s in scenes}
+    if mutate:
+        mutate(data)
+    path = tmp_path / 'ranks.json'
+    path.write_text(json.dumps(data), encoding='utf-8')
+    return path, data
+
+
+RANKED = ['--paid', '--set', 'dev', '--configs', 'K1f', '--pass-model', 'claude-sonnet-5-5', '--pass-effort', 'medium',
+          '--fact-select', '1']
+
+
+def test_fact_rank_file_needs_fact_select(root, tmp_path, capsys):
+    path = tmp_path / 'r.json'
+    path.write_text('{}', encoding='utf-8')
+    assert run.main(['--plan', '--set', 'dev'] + K1F + ['--fact-rank-file', str(path)]) == 2
+    assert '--fact-rank-file' in capsys.readouterr().err
+
+
+def test_fact_rank_file_order_reaches_the_k1f_check(ranked_build, tmp_path, monkeypatch):
+    path, data = _rank_file(ranked_build, tmp_path)
+    assert any(len(v) > 1 for v in data['rank']['patched'].values())  # the order matters somewhere
+    seen = []
+    inner = run.run_check
+
+    def spy(scenes, built, config, transport, *, fact_select=None, **kw):
+        seen.append(fact_select)
+        return inner(scenes, built, config, transport, fact_select=fact_select, **kw)
+
+    monkeypatch.setattr(run, 'run_check', spy)
+    assert _paid(RANKED + ['--label', 'rk', '--fact-rank-file', str(path)], FakeClient()) == 0
+    assert seen and all(len(fs) == 3 for fs in seen)
+    assert all(fs[2] in (data['rank']['patched'], data['rank']['control']) for fs in seen)
+    results = json.loads((ranked_build / 'runs' / 'rk' / 'results.json').read_text(encoding='utf-8'))
+    base = json.loads((ranked_build / 'runs' / 'base' / 'results.json').read_text(encoding='utf-8'))
+    ids = lambda res: {s: v['claim_ids'] for r in res['runs'] if r['config'] == 'K1f' and r['arm'] == 'patched'  # noqa: E731
+                       for s, v in r['inputs_log'].items()}
+    assert ids(results) != ids(base)  # the reversed order picks other pass facts than the lexical one
+    ident = json.loads((ranked_build / 'runs' / 'rk' / 'run.json').read_text(encoding='utf-8'))['identity']
+    assert ident['fact_rank_sha256'] == hashlib.sha256(path.read_bytes()).hexdigest()
+
+
+def test_fact_rank_file_enters_the_identity_not_the_build_hash(root, tmp_path):
+    path = tmp_path / 'r.json'
+    path.write_text('{"rank": {}}', encoding='utf-8')
+    corpus = run.load_corpus('dev', None)
+    plain = run.identity(_args(fact_select=40), corpus)
+    ranked = run.identity(_args(fact_select=40, fact_rank_file=str(path)), corpus)
+    assert ranked['build_hash'] == plain['build_hash'] and ranked['hash'] != plain['hash']
+
+
+@pytest.mark.parametrize('mutate, message', [
+    (lambda d: d['builds'].update(patched='other-build'), 'build'),
+    (lambda d: d['rank']['control'].pop(next(iter(d['rank']['control']))), 'missing'),
+    (lambda d: [v.append(v[0]) for v in d['rank']['patched'].values() if v], 'permutation'),
+    (lambda d: [v.__setitem__(0, 'mc_unknown') for v in d['rank']['control'].values() if v], 'permutation'),
+], ids=['foreign-build', 'missing-scene', 'repeat', 'unknown-id'])
+def test_a_foreign_or_incomplete_rank_file_is_refused_before_any_check(ranked_build, tmp_path, capsys, mutate, message):
+    path, _ = _rank_file(ranked_build, tmp_path, mutate=mutate)
+    client = FakeClient()
+    assert _paid(RANKED + ['--label', 'bad', '--fact-rank-file', str(path)], client) == 2
+    assert message in capsys.readouterr().err
+    assert 'continuity_check' not in client.stages
