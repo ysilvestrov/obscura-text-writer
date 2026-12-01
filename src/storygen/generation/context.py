@@ -380,6 +380,12 @@ def stale_material_message(view,ref) -> str:
     return text.replace('{p0}',view.get_scene(ref.scene_id).title)
 
 
+def _refuse_outline(repo,version_id):
+    """SCENE-OUTLINE-S04: an outline never goes to the editor, by any edit mode or the chat's stage task."""
+    from ..storage.outline import OUTLINE_NOT_PROSE,is_outline
+    if is_outline(repo.get_version(version_id)):raise ValueError(OUTLINE_NOT_PROSE)
+
+
 def build_context(repo,scene_id: str,stage: str,settings: RoleSettings,*,editor_source_id: str | None=None,memory_approval: str | None=None,view=None,draft_variant: str | None=None) -> ContextBundle:
     if memory_approval is not None and stage!='memory':
         raise ValueError('Підтвердження пам’яті дозволено лише для її оновлення')
@@ -505,6 +511,7 @@ def build_context(repo,scene_id: str,stage: str,settings: RoleSettings,*,editor_
         from .evidence import render_fragments
         draft_id=editor_source_id or scene.heads.get('draft')
         if not draft_id:raise ValueError('Спершу створіть чернетку')
+        _refuse_outline(repo,draft_id)
         add(label('draft',language),draft_id)
         sections=[repo.read_text(draft_id)] if settings.edit_mode=='diff' else [label('draft_fragments',language,id=draft_id)+'\n'+render_fragments(repo.read_text(draft_id))]
         return make_context(repo,story,scene,stage,settings,sections,refs,{'copyedit_draft_id':draft_id})
@@ -637,6 +644,8 @@ def build_context(repo,scene_id: str,stage: str,settings: RoleSettings,*,editor_
         version_id=editor_source_id if stage=='edit' and head=='draft' and editor_source_id else scene.heads.get(head)
         if not version_id:
             raise ValueError('Спершу завершіть попередній етап: '+head)
-        if stage=='edit' and head=='draft':fragments['copyedit_draft_id']=version_id
+        if stage=='edit' and head=='draft':
+            _refuse_outline(repo,version_id)
+            fragments['copyedit_draft_id']=version_id
         add(label('head_'+head,language),version_id)
     return make_context(repo,story,scene,stage,settings,sections,refs,fragments,accepted_prose_ids=past.source_prose_ids,memory_metrics=projection.metrics,context_warnings=warnings,memory_provenance=inherited_provenance,memory_selector=memory_selector)

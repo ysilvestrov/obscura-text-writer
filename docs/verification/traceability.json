@@ -10433,6 +10433,20 @@
         "tests/storage/test_outline_mode_transitions.py::test_unmark_outline",
         "tests/storage/test_outline_mode_transitions.py::test_http_unmark_and_restore"
       ]
+    },
+    {
+      "id": "SCENE-OUTLINE-S04",
+      "requirement": "SCENE-OUTLINE",
+      "scope": "Серверні відмови: цикл редактури, контекст edit у трьох режимах і завдання чату, «Взяти як прозу» (422 і сумісність старого клієнта), оцінювання edit_pair, переписування за коментарями, зв’язок прози за побудовою. Приховування кнопок в інтерфейсі — в обв’язці.",
+      "tests": [
+        "tests/generation/test_outline_guards.py::test_editor_loop_refuses_outline",
+        "tests/generation/test_outline_guards.py::test_editor_loop_uses_prose_when_outline_is_draft_head",
+        "tests/generation/test_outline_guards.py::test_edit_context_refuses_outline",
+        "tests/generation/test_outline_guards.py::test_take_as_prose_refuses_outline",
+        "tests/generation/test_outline_guards.py::test_evaluation_skips_outline",
+        "tests/generation/test_outline_guards.py::test_rewrite_refuses_outline",
+        "tests/generation/test_outline_guards.py::test_outline_never_prose_by_construction"
+      ]
     }
   ]
 }

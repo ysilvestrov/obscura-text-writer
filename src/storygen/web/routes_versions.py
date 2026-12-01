@@ -1,7 +1,7 @@
 import difflib
 from typing import Literal
 
-from fastapi import APIRouter, Query, Request
+from fastapi import APIRouter, HTTPException, Query, Request
 
 from ..domain import DomainModel, ExternalOrigin
 from ..generation.dependencies import save_manual_draft, save_manual_prose, select_prose
@@ -28,6 +28,11 @@ class BriefChange(ProseChange):
 
 class AuthorTextChange(ProseChange):
     content_format: Literal['plain','markdown'] | None = None
+
+
+class ProseTextChange(AuthorTextChange):
+    # SCENE-OUTLINE-S04: «take as prose» names the draft it took; an outline is refused. Old clients omit it.
+    source_version_id: str | None = Field(default=None,max_length=64)
 
 
 class DraftChange(AuthorTextChange):
@@ -147,7 +152,11 @@ def check_language(id: str,request: Request):
 
 
 @router.post('/api/scenes/{scene_id}/prose')
-def prose(scene_id: str,body: AuthorTextChange,request: Request):
+def prose(scene_id: str,body: ProseTextChange,request: Request):
+    if body.source_version_id:
+        from ..storage.outline import OUTLINE_NOT_PROSE,is_outline
+        if is_outline(request.app.state.repo.get_version(body.source_version_id)):
+            raise HTTPException(status_code=422,detail=OUTLINE_NOT_PROSE)
     ref=save_manual_prose(request.app.state.repo,scene_id,body.text,body.expected_revision,body.content_format)
     return {'version':ref,'scene':request.app.state.repo.get_scene(scene_id)}
 
