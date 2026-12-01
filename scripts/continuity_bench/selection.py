@@ -259,6 +259,8 @@ def check_input(scene: Scene, built: BuiltSeries, config: str, char_budget: int 
             if scene.id not in order:
                 raise ValueError(f'the fact order of {scene.id} is missing')
             order = order[scene.id]
+            if not isinstance(order, list) or not all(isinstance(c, str) for c in order):
+                raise ValueError(f'the fact order of {scene.id} is not a list of claim ids (not a permutation)')
         shared = _base_claims(base, scene)
         k1_inp = replace(inp, items=tuple(i for i in inp.items if i.claim_id in shared))
         _, k1_ids, note = _select_noted(k1_inp, [a for a in annotated if a.claim_id in shared], char_budget, scene.id,

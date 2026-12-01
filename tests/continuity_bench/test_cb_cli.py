@@ -813,6 +813,7 @@ def ranked_build(k1f_build, monkeypatch):
         return built
 
     monkeypatch.setattr(run, 'build_series', fake)
+    monkeypatch.setattr(run, '_load_built', lambda args, corpus, config, arm: BUILT.get((config, arm)))
     return k1f_build
 
 
@@ -864,12 +865,13 @@ def test_fact_rank_file_order_reaches_the_k1f_check(ranked_build, tmp_path, monk
     monkeypatch.setattr(run, 'run_check', spy)
     assert _paid(RANKED + ['--label', 'rk', '--fact-rank-file', str(path)], FakeClient()) == 0
     assert seen and all(len(fs) == 3 for fs in seen)
-    assert all(fs[2] in (data['rank']['patched'], data['rank']['control']) for fs in seen)
     results = json.loads((ranked_build / 'runs' / 'rk' / 'results.json').read_text(encoding='utf-8'))
-    base = json.loads((ranked_build / 'runs' / 'base' / 'results.json').read_text(encoding='utf-8'))
-    ids = lambda res: {s: v['claim_ids'] for r in res['runs'] if r['config'] == 'K1f' and r['arm'] == 'patched'  # noqa: E731
-                       for s, v in r['inputs_log'].items()}
-    assert ids(results) != ids(base)  # the reversed order picks other pass facts than the lexical one
+    for arm in ('patched', 'control'):
+        for r in (x for x in results['runs'] if x['config'] == 'K1f' and x['arm'] == arm):
+            for scene, log in r['inputs_log'].items():
+                order = data['rank'][arm][scene]
+                if order:  # the arm's own order: its first pass fact is the one added to the K1 records
+                    assert order[0] in log['claim_ids'] and not set(order[1:]) & set(log['claim_ids'])
     ident = json.loads((ranked_build / 'runs' / 'rk' / 'run.json').read_text(encoding='utf-8'))['identity']
     assert ident['fact_rank_sha256'] == hashlib.sha256(path.read_bytes()).hexdigest()
 
@@ -881,6 +883,7 @@ def test_fact_rank_file_enters_the_identity_not_the_build_hash(root, tmp_path):
     plain = run.identity(_args(fact_select=40), corpus)
     ranked = run.identity(_args(fact_select=40, fact_rank_file=str(path)), corpus)
     assert ranked['build_hash'] == plain['build_hash'] and ranked['hash'] != plain['hash']
+    assert 'fact_rank_sha256' not in plain['basis'] and 'fact_rank_sha256' in ranked['basis']
 
 
 @pytest.mark.parametrize('mutate, message', [
@@ -888,10 +891,45 @@ def test_fact_rank_file_enters_the_identity_not_the_build_hash(root, tmp_path):
     (lambda d: d['rank']['control'].pop(next(iter(d['rank']['control']))), 'missing'),
     (lambda d: [v.append(v[0]) for v in d['rank']['patched'].values() if v], 'permutation'),
     (lambda d: [v.__setitem__(0, 'mc_unknown') for v in d['rank']['control'].values() if v], 'permutation'),
-], ids=['foreign-build', 'missing-scene', 'repeat', 'unknown-id'])
+    (lambda d: [v.pop() for v in d['rank']['patched'].values() if v], 'permutation'),
+    (lambda d: d['rank']['patched'].update({k: None for k in d['rank']['patched']}), 'permutation'),
+    (lambda d: d['rank']['patched'].update({k: [{'claim': c} for c in v] for k, v in d['rank']['patched'].items()}),
+     'permutation'),
+    (lambda d: d.update(rank=['x']), 'expected an object'),
+], ids=['foreign-build', 'missing-scene', 'repeat', 'unknown-id', 'missing-fact', 'null-order', 'dict-items',
+        'rank-not-object'])
 def test_a_foreign_or_incomplete_rank_file_is_refused_before_any_check(ranked_build, tmp_path, capsys, mutate, message):
     path, _ = _rank_file(ranked_build, tmp_path, mutate=mutate)
     client = FakeClient()
     assert _paid(RANKED + ['--label', 'bad', '--fact-rank-file', str(path)], client) == 2
     assert message in capsys.readouterr().err
-    assert 'continuity_check' not in client.stages
+    assert client.calls == 0
+    assert not (ranked_build / 'runs' / 'bad' / 'run.json').exists()  # refused before the run is recorded
+
+
+def test_a_rank_file_with_error_scenes_needs_only_the_checked_scenes(ranked_build, tmp_path):
+    keep = {'b1-003', 'b2-002', 'b1-001'}  # error scenes of t01, t02 and the --control-sample 1 control scene
+    path, _ = _rank_file(ranked_build, tmp_path, mutate=lambda d: [
+        d['rank'][arm].pop(s) for arm in ('patched', 'control') for s in list(d['rank'][arm]) if s not in keep])
+    args = RANKED + ['--label', 'err', '--fact-rank-file', str(path), '--check-scenes', 'errors', '--control-sample', '1']
+    assert _paid(args, FakeClient()) == 0
+
+
+@pytest.mark.parametrize('mode', ['two-configs', 'gate'])
+def test_fact_rank_file_runs_k1f_alone(ranked_build, tmp_path, capsys, mode):
+    path, _ = _rank_file(ranked_build, tmp_path)
+    flags = ['--pass-model', 'claude-sonnet-5-5', '--pass-effort', 'medium', '--fact-select', '1',
+             '--fact-rank-file', str(path), '--model', 'claude-haiku-5-5']
+    args = (['--paid', '--set', 'dev', '--configs', 'K1,K1f', '--label', 'mix'] if mode == 'two-configs' else
+            ['--gate', '--set', 'heldout', '--configs', 'K1f', '--repeats', '3'])
+    assert run.main(args + flags, client=FakeClient()) == 2
+    assert '--fact-rank-file' in capsys.readouterr().err
+    assert not run.gate_marker().exists()
+
+
+def test_fact_rank_file_refuses_builds_that_are_not_cached(ranked_build, tmp_path, monkeypatch, capsys):
+    path, _ = _rank_file(ranked_build, tmp_path)
+    monkeypatch.setattr(run, '_load_built', lambda args, corpus, config, arm: None)
+    client = FakeClient()
+    assert _paid(RANKED + ['--label', 'cold', '--fact-rank-file', str(path)], client) == 2
+    assert 'not cached' in capsys.readouterr().err and client.calls == 0
