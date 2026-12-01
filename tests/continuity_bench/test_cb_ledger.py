@@ -45,7 +45,7 @@ def test_ensure_refuses_over_cap(tmp_path):
 
 
 def test_ledger_persists_and_defaults(tmp_path):
-    assert CAP_USD == Decimal('56')
+    assert CAP_USD == Decimal('58')
     path = tmp_path / 'spend.json'
     Ledger(path).record('a', 'm', 10, 2, Decimal('0.25'))
     again = Ledger(path)
@@ -71,7 +71,7 @@ def test_transport_uses_table_price_and_product_accounting(tmp_path):
     assert t.call('k0', 'S', 'U', None, 'p') == 'ok'
     assert led.spent() == Decimal('0.01') and t.calls == 1  # 100K prompt tokens: still the short tier
     acc = fake.accounting[0]
-    assert acc.scope.startswith('cli:') and acc.repo.billing('summary', scope=acc.scope)['limit_nanos'] == 56 * 10**9
+    assert acc.scope.startswith('cli:') and acc.repo.billing('summary', scope=acc.scope)['limit_nanos'] == 58 * 10**9
     tariff = acc.repo.billing('tariff_get', provider='anthropic', model='claude-haiku-5-5', base_url='https://api.anthropic.com')
     assert tariff['kind'] == 'manual' and Decimal(tariff['input_per_million']) == Decimal('0.10')
 

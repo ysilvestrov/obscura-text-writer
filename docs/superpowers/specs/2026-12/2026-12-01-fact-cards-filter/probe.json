@@ -1,0 +1,133 @@
+{
+ "note": "Iteration 3 spec probe (2026-12-01-fact-cards-filter-design.md, sec. 0): entity findings of iteration 2 (Haiku) per (arm, repeat, scene), and control findings the stand judge put in explained/no_conflict. Ids and counts only.",
+ "findings": {
+  "patched": {
+   "1": {
+    "anne1-007": 2,
+    "anne1-021": 1,
+    "anne1-034": 3,
+    "anne1-042": 2,
+    "anne1-047": 5,
+    "anne2-001": 1,
+    "anne2-002": 4,
+    "anne2-010": 5,
+    "anne2-018": 5,
+    "anne2-020": 5,
+    "anne2-021": 1,
+    "anne2-022": 3,
+    "anne2-023": 2,
+    "anne2-025": 11,
+    "anne2-031": 8,
+    "anne2-032": 4,
+    "anne2-033": 6,
+    "anne2-036": 1,
+    "anne2-042": 6,
+    "anne2-043": 2,
+    "anne2-047": 2,
+    "anne2-048": 4
+   },
+   "2": {
+    "anne1-007": 2,
+    "anne1-021": 1,
+    "anne1-042": 3,
+    "anne1-047": 4,
+    "anne2-001": 2,
+    "anne2-002": 6,
+    "anne2-010": 5,
+    "anne2-018": 5,
+    "anne2-020": 7,
+    "anne2-021": 3,
+    "anne2-022": 2,
+    "anne2-023": 2,
+    "anne2-025": 10,
+    "anne2-031": 8,
+    "anne2-032": 4,
+    "anne2-033": 6,
+    "anne2-042": 5,
+    "anne2-043": 1,
+    "anne2-047": 3,
+    "anne2-048": 3
+   },
+   "3": {
+    "anne1-007": 2,
+    "anne1-021": 1,
+    "anne1-034": 1,
+    "anne1-042": 2,
+    "anne1-047": 5,
+    "anne2-001": 2,
+    "anne2-002": 2,
+    "anne2-010": 6,
+    "anne2-018": 5,
+    "anne2-020": 8,
+    "anne2-021": 2,
+    "anne2-022": 2,
+    "anne2-023": 2,
+    "anne2-025": 9,
+    "anne2-031": 4,
+    "anne2-032": 4,
+    "anne2-033": 5,
+    "anne2-042": 6,
+    "anne2-043": 2,
+    "anne2-047": 2,
+    "anne2-048": 4
+   }
+  },
+  "control": {
+   "1": {
+    "anne1-025": 1,
+    "anne1-049": 1,
+    "anne2-015": 3,
+    "anne2-033": 1,
+    "anne2-039": 1,
+    "anne2-045": 6
+   },
+   "2": {
+    "anne1-025": 1,
+    "anne1-037": 1,
+    "anne2-015": 3,
+    "anne2-027": 1,
+    "anne2-033": 1,
+    "anne2-039": 1,
+    "anne2-045": 3
+   },
+   "3": {
+    "anne1-025": 1,
+    "anne1-037": 3,
+    "anne1-043": 1,
+    "anne2-009": 1,
+    "anne2-015": 3,
+    "anne2-021": 1,
+    "anne2-033": 1,
+    "anne2-039": 2,
+    "anne2-045": 7
+   }
+  }
+ },
+ "control_false": {
+  "1": {
+   "anne1-025": 1,
+   "anne2-015": 3,
+   "anne2-033": 1,
+   "anne2-039": 1,
+   "anne2-045": 5
+  },
+  "2": {
+   "anne1-025": 1,
+   "anne1-037": 1,
+   "anne2-015": 3,
+   "anne2-033": 1,
+   "anne2-039": 1,
+   "anne2-045": 2
+  },
+  "3": {
+   "anne1-025": 1,
+   "anne1-037": 3,
+   "anne1-043": 1,
+   "anne2-009": 1,
+   "anne2-015": 2,
+   "anne2-033": 1,
+   "anne2-039": 2,
+   "anne2-045": 4
+  }
+ }
+}
