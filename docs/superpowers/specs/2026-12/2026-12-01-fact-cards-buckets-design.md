@@ -1,7 +1,7 @@
 # Картки фактів, ітерація 2: ширші кошики
 
 Дата: 2026-12-01
-Статус: чекає затвердження
+Статус: затверджено власником 2026-12-01
 Spec-review: agy/gemini-4-neon @ fe6672c (author: claude) — 11 findings: 10 fixed, 1 rejected
 Попередня спека: [2026-12-01-fact-cards-design.md](2026-12-01-fact-cards-design.md), звіт: [2026-12-01-fact-cards/README.md](2026-12-01-fact-cards/README.md).
 

@@ -165,8 +165,138 @@ def test_arbiter_maps_numbered_pairs_back_to_versions(tmp_path, monkeypatch):
     monkeypatch.setattr(rp, 'out_dir', lambda label: tmp_path)
     (tmp_path / 'tags.json').write_text(json.dumps(tagged), encoding='utf-8')
     fake = Fake([json.dumps({'pairs': [{'scene_fact': 'S1', 'book_fact': 'B1', 'explanation': 'eyes'}]})] * 2)
-    monkeypatch.setattr(rp, 'transport', lambda model, label, client=None, effort=None: fake)
+    monkeypatch.setattr(rp, 'transport', lambda model, label, client=None, effort=None, cap=None: fake)
     assert rp.main(['arbiter', str(tmp_path / 'e.json'), '--label', 'x', '--model', rp.HAIKU, '--paid',
                     '--repeats', '1']) == 0
     out = json.loads((tmp_path / f'arbiter-{rp.HAIKU}.json').read_text(encoding='utf-8'))
     assert out['arms']['patched']['1']['s2'] == [{'own': 'o1', 'book': 'b1', 'explanation': 'eyes'}]
+
+
+# ---------- iteration 2: wider buckets (2026-12-01-fact-cards-buckets-design.md) ----------
+
+VARIANTS = cards.load_variants()
+
+
+def test_variants_are_data_and_coarse_maps_every_category():
+    assert set(VARIANTS) == {'base', 'base+life', 'coarse+life', 'entity'}
+    assert set(VARIANTS['coarse+life']['map']) == {c['name'] for c in CATS['categories']}
+
+
+LIFE_TAGS = {
+    'o_life': {'entities': ['Tom'], 'category': 'life_status'},
+    'o_app': {'entities': ['Tom'], 'category': 'appearance'},
+    'b_fam': {'entities': ['Tom'], 'category': 'family_relations'},
+    'b_life': {'entities': ['Tom'], 'category': 'life_status'},
+    'b_app': {'entities': ['Tom'], 'category': 'appearance'},
+    'b_lena': {'entities': ['Lena'], 'category': 'life_status'},
+}
+LIFE_SCENE = {'past': ['b_fam', 'b_life', 'b_app', 'b_lena'], 'own': ['o_life', 'o_app'], 'prior': {}}
+
+
+def _books(buckets):
+    return {k: set(b['book']) for k, b in buckets.items()}
+
+
+def test_base_variant_keeps_iteration_one_buckets():
+    assert _books(cards.scene_buckets(LIFE_SCENE, LIFE_TAGS, {}, VARIANTS['base'])) == \
+        {('Tom', 'life_status'): {'b_life'}, ('Tom', 'appearance'): {'b_app'}}
+
+
+def test_everywhere_meets_all_facts_of_the_entity_both_ways():
+    got = _books(cards.scene_buckets(LIFE_SCENE, LIFE_TAGS, {}, VARIANTS['base+life']))
+    assert got == {('Tom', 'life_status'): {'b_fam', 'b_life', 'b_app'},   # own life fact sees every Tom fact
+                   ('Tom', 'appearance'): {'b_app', 'b_life'}}              # book life fact joins every Tom bucket
+
+
+def test_coarse_groups_and_entity_variant():
+    coarse = _books(cards.scene_buckets(LIFE_SCENE, LIFE_TAGS, {}, VARIANTS['coarse+life']))
+    assert coarse == {('Tom', 'person'): {'b_fam', 'b_life', 'b_app'}}
+    entity = _books(cards.scene_buckets(LIFE_SCENE, LIFE_TAGS, {}, VARIANTS['entity']))
+    assert entity == {('Tom', '*'): {'b_fam', 'b_life', 'b_app'}}
+
+
+@pytest.mark.parametrize('order', [['o1', 'o2'], ['o2', 'o1']])
+def test_prior_version_is_a_candidate_for_others_but_never_paired_with_its_own_fact(order):
+    tags = {v: {'entities': ['Tom'], 'category': 'appearance'} for v in ('o1', 'o2', 'p1', 'b1')}
+    scene = {'past': ['p1', 'b1'], 'own': order, 'prior': {'o1': 'p1'}}
+    buckets = cards.scene_buckets(scene, tags, {}, VARIANTS['entity'])
+    assert _books(buckets) == {('Tom', '*'): {'p1', 'b1'}}
+    pairs = [{'own': 'o1', 'book': 'p1', 'explanation': ''}, {'own': 'o2', 'book': 'p1', 'explanation': ''},
+             {'own': 'o1', 'book': 'b1', 'explanation': ''}]
+    assert [(p['own'], p['book']) for p in cards.drop_transitions(pairs, scene['prior'])] == \
+        [('o2', 'p1'), ('o1', 'b1')]
+    alone = {'past': ['p1', 'b1'], 'own': ['o1'], 'prior': {'o1': 'p1'}}
+    assert _books(cards.scene_buckets(alone, tags, {}, VARIANTS['entity'])) == {('Tom', '*'): {'b1'}}
+
+
+def test_a_bucket_larger_than_the_limit_is_split_with_the_same_scene_facts():
+    versions = {v: {'text': v, 'origin': 's1'} for v in ('o1', 'b1', 'b2', 'b3', 'b4', 'b5')}
+    buckets = {('Tom', '*'): {'own': ['o1'], 'book': ['b1', 'b2', 'b3', 'b4', 'b5']}}
+    reqs = cards.arbiter_requests(buckets, versions, limit=2)
+    assert len(reqs) == 3 and all(list(r['s'].values()) == ['o1'] and len(r['b']) <= 2 for r in reqs)
+    assert sorted(v for r in reqs for v in r['b'].values()) == ['b1', 'b2', 'b3', 'b4', 'b5']
+
+
+def test_dedupe_pairs_keeps_the_first_of_each_scene_fact_book_fact():
+    pairs = [{'own': 'o', 'book': 'b', 'explanation': 'x'}, {'own': 'o', 'book': 'b', 'explanation': 'y'},
+             {'own': 'o', 'book': 'c', 'explanation': 'z'}]
+    assert [p['explanation'] for p in cards.dedupe_pairs(pairs)] == ['x', 'z']
+
+
+def test_costs_count_each_cache_key_once_and_keep_variants_apart(tmp_path, monkeypatch):
+    rp = _probe()
+    monkeypatch.setattr(rp, 'out_dir', lambda label: tmp_path)
+    rows = [
+        {'label': 'cards:arb:claude-haiku-5-5:control:s1:r1:0', 'key': 'k1', 'cached': False, 'usd': '0.002',
+         'orig_usd': None},
+        {'label': 'cards:arb:claude-haiku-5-5:control:s1:r1:0', 'key': 'k1', 'cached': True, 'usd': '0',
+         'orig_usd': '0.002'},                                                            # a replay: not a new cost
+        {'label': 'cards:arb:entity:claude-haiku-5-5:control:s1:r1:0', 'key': 'k2', 'cached': False, 'usd': '0.006',
+         'orig_usd': None},
+        {'label': 'cards:arb:entity:claude-haiku-5-5:control:s1:r1:1', 'key': 'k3', 'cached': True, 'usd': '0',
+         'orig_usd': '0.001'},                                                            # cached from an earlier run
+    ]
+    (tmp_path / 'calls.jsonl').write_text('\n'.join(json.dumps(r) for r in rows), encoding='utf-8')
+    assert rp._costs('x', 'base') == {'claude-haiku-5-5': {'control': [pytest.approx(0.002)]}}
+    assert rp._costs('x', 'entity') == {'claude-haiku-5-5': {'control': [pytest.approx(0.007)]}}
+
+
+def test_arbiter_variant_writes_its_own_file_with_labels_and_run_cap(tmp_path, monkeypatch):
+    rp = _probe()
+    data, tagged = _synthetic()
+    (tmp_path / 'e.json').write_text(json.dumps(data), encoding='utf-8')
+    tags_dir = tmp_path / 'tags'
+    tags_dir.mkdir()
+    (tags_dir / 'tags.json').write_text(json.dumps(tagged), encoding='utf-8')
+    monkeypatch.setattr(rp, 'out_dir', lambda label: tags_dir if label == 'cards1' else tmp_path)
+    seen = {'labels': []}
+    fake = Fake([json.dumps({'pairs': [{'scene_fact': 'S1', 'book_fact': 'B1', 'explanation': 'eyes'}]})] * 2)
+    real_call = fake.call
+
+    def call(stage, system, user, schema, label, salt=''):
+        seen['labels'].append(label)
+        return real_call(stage, system, user, schema, label, salt)
+    fake.call = call
+
+    def transport(model, label, client=None, effort=None, cap=None):
+        seen['cap'] = cap
+        return fake
+    monkeypatch.setattr(rp, 'transport', transport)
+    assert rp.main(['arbiter', str(tmp_path / 'e.json'), '--label', 'x', '--model', rp.HAIKU, '--paid',
+                    '--repeats', '1', '--variant', 'entity', '--tags-from', 'cards1', '--run-cap', '3.5']) == 0
+    assert seen['cap'] == rp.Decimal('3.5')
+    assert seen['labels'] and all(lab.startswith(f'cards:arb:entity:{rp.HAIKU}:') for lab in seen['labels'])
+    out = json.loads((tmp_path / f'arbiter-{rp.HAIKU}-entity.json').read_text(encoding='utf-8'))
+    assert out['variant'] == 'entity' and out['arms']['patched']['1']['s2'][0]['book'] == 'b1'
+
+
+def test_pair_coverage_needs_the_wrong_fact_and_the_needed_fact_in_one_bucket():
+    rp = _probe()
+    data, tagged = _synthetic()
+    data['arms']['patched']['versions']['o2'] = {'claim': 'c2', 'text': 'Tom is kind.', 'quote': 'q', 'origin': 's2'}
+    data['arms']['patched']['scenes']['s2']['own'].append('o2')
+    for arm in tagged['arms'].values():
+        arm['tags']['o2'] = {'entities': ['Tom'], 'category': 'traits_preferences'}
+    rep = rp.coverage_report(data, tagged, 'base', {'t01': ['o2']})
+    assert rep['covered']['all'] == 1 and rep['pair_in_bucket']['all'] == 0
+    assert rp.coverage_report(data, tagged, 'entity', {'t01': ['o2']})['pair_in_bucket']['all'] == 1

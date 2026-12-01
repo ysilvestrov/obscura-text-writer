@@ -45,9 +45,9 @@ def out_dir(label: str) -> Path:
     return Path(ROOT) / 'runs' / label
 
 
-def transport(model: str, label: str, client=None, effort: str | None = None):
+def transport(model: str, label: str, client=None, effort: str | None = None, cap: Decimal | None = None):
     d = out_dir(label)
-    ledger = run.run_ledger(Path(ROOT) / 'spend.json', d, RUN_CAP)
+    ledger = run.run_ledger(Path(ROOT) / 'spend.json', d, cap or RUN_CAP)
     return run.Metered(model, ledger, Path(ROOT) / 'cache', client, effort=effort, billing_dir=Path(ROOT) / 'billing',
                        log_path=d / 'calls.jsonl')
 
@@ -90,47 +90,64 @@ def cmd_tag(a, client=None) -> int:
 
 # ---------- stage 2 ----------
 
-def coverage_report(data: dict, tagged: dict) -> dict:
+def _variant(name: str | None) -> dict:
+    return cards.load_variants()[name or 'base']
+
+
+def coverage_report(data: dict, tagged: dict, variant: str | None = None, labels: dict | None = None) -> dict:
+    """Stage 2 coverage of a bucket variant. With `labels` (error -> own versions carrying the planted detail) also
+    `pair_in_bucket`: a bucket holds a wrong own fact and a version of a needed claim."""
+    var = _variant(variant)
     cats_id = tagged['categories']
     arms = {arm: (data['arms'][arm], tagged['arms'][arm]) for arm in data['arms']}
     x, t = arms['patched']
     errors = {p: e for p, e in data['errors'].items() if e['needed']}
-    covered, reasons = {}, {}
+    covered, reasons, paired = {}, {}, {}
     for p, e in errors.items():
         scene = x['scenes'][e['scene']]
-        cand = cards.candidates(scene, t['tags'], t['canon'])
+        buckets = cards.scene_buckets(scene, t['tags'], t['canon'], var)
+        cand = {v for b in buckets.values() for v in b['book']}
         needed_versions = [v for v in scene['past'] if x['versions'][v]['claim'] in set(e['needed'])]
         covered[p] = bool(set(needed_versions) & cand)
         if not covered[p]:
-            reasons[p] = _reason(scene, needed_versions, t)
+            reasons[p] = _reason(scene, needed_versions, t, var)
+        wrong = set((labels or {}).get(p, ()))
+        paired[p] = any(wrong & set(b['own']) and set(needed_versions) & set(b['book']) for b in buckets.values())
     sizes, costs = {}, {}
     for arm, (xa, ta) in arms.items():
         sizes[arm], costs[arm] = {}, {}
         for sid, scene in xa['scenes'].items():
-            buckets = cards.scene_buckets(scene, ta['tags'], ta['canon'])
+            buckets = cards.scene_buckets(scene, ta['tags'], ta['canon'], var)
             reqs = cards.arbiter_requests(buckets, xa['versions'])
             sizes[arm][sid] = len({v for b in buckets.values() for v in b['book']})
-            costs[arm][sid] = float(sum(estimate(SONNET, cards.ARBITER_SYSTEM, r['user']) for r in reqs))
+            costs[arm][sid] = {m: float(sum(estimate(m, cards.ARBITER_SYSTEM, r['user']) for r in reqs))
+                               for m in (SONNET, HAIKU)}
     groups = {'all': sorted(errors), 'old9': sorted(p for p in errors if errors[p]['old']),
               'new': sorted(p for p in errors if not errors[p]['old'])}
     n_cov = sum(covered.values())
-    control_cost = sum(costs['control'].values()) / max(1, len(costs['control']))
-    stage3 = REPEATS * sum(sum(c.values()) for c in costs.values()) * 1.06  # + Haiku arbiter (~1/20)
+    control_cost = sum(c[SONNET] for c in costs['control'].values()) / max(1, len(costs['control']))
+    haiku_est = sum(c[HAIKU] for c in costs['control'].values()) / max(1, len(costs['control']))
+    stage3 = REPEATS * sum(c[SONNET] for arm in costs.values() for c in arm.values()) * 1.06  # + Haiku (~1/20)
     allsizes = sorted(s for arm in sizes.values() for s in arm.values())
-    return {'categories': cats_id, 'judged': len(errors), 'covered': {g: sum(covered[p] for p in ids)
-                                                                       for g, ids in groups.items()},
-            'per_error': covered, 'uncovered_reason': reasons,
-            'candidates_median': allsizes[len(allsizes) // 2], 'candidates_max': allsizes[-1],
-            'sonnet_cost_per_control_scene': round(control_cost, 4), 'stage3_estimate_usd': round(stage3, 2),
-            'gate': {'coverage_ok': n_cov >= COVERAGE_GATE,
-                     'cost_ok': Decimal(str(control_cost)) <= SCENE_COST_GATE}}
+    report = {'categories': cats_id, 'variant': var['name'], 'judged': len(errors),
+              'covered': {g: sum(covered[p] for p in ids) for g, ids in groups.items()},
+              'per_error': covered, 'uncovered_reason': reasons,
+              'candidates_median': allsizes[len(allsizes) // 2], 'candidates_max': allsizes[-1],
+              'sonnet_cost_per_control_scene': round(control_cost, 4),
+              'haiku_token_estimate_per_control_scene': round(haiku_est, 5), 'stage3_estimate_usd': round(stage3, 2),
+              'gate': {'coverage_ok': n_cov >= COVERAGE_GATE,
+                       'cost_ok': Decimal(str(control_cost)) <= SCENE_COST_GATE}}
+    if labels is not None:
+        report['pair_in_bucket'] = {g: sum(paired[p] for p in ids) for g, ids in groups.items()}
+        report['pair_per_error'] = paired
+    return report
 
 
-def _reason(scene, needed_versions, t) -> str:
+def _reason(scene, needed_versions, t, var=None) -> str:
     if not needed_versions:
         return 'needed fact not before the scene'
-    own_pairs = {pr for v in scene['own'] for pr in cards.pairs_of(v, t['tags'], t['canon'])}
-    need_pairs = {pr for v in needed_versions for pr in cards.pairs_of(v, t['tags'], t['canon'])}
+    own_pairs = {pr for v in scene['own'] for pr in cards.pairs_of(v, t['tags'], t['canon'], var)}
+    need_pairs = {pr for v in needed_versions for pr in cards.pairs_of(v, t['tags'], t['canon'], var)}
     if not need_pairs:
         return 'needed fact has no entity'
     own_entities, need_entities = {e for e, _ in own_pairs}, {e for e, _ in need_pairs}
@@ -139,19 +156,33 @@ def _reason(scene, needed_versions, t) -> str:
     return 'other category'
 
 
+def _tags(a) -> dict:
+    return _load(out_dir(a.tags_from or a.label) / 'tags.json')
+
+
+def _report_path(a, stem: str) -> Path:
+    """Iteration 1 (no --variant): APP/<stem>.json; a variant: <report dir>/<stem>-<variant>.json."""
+    if not a.variant:
+        return APP / f'{stem}.json'
+    return Path(a.report_dir or APP) / f'{stem}-{a.variant}.json'
+
+
 def cmd_coverage(a) -> int:
-    report = coverage_report(_load(a.export), _load(out_dir(a.label) / 'tags.json'))
-    _save(APP / 'coverage.json', report)
-    print(json.dumps({k: v for k, v in report.items() if k not in ('per_error',)}, ensure_ascii=False, indent=1))
+    labels = _load(a.labels)['labels'] if a.labels else None
+    report = coverage_report(_load(a.export), _tags(a), a.variant, labels)
+    _save(_report_path(a, 'coverage'), report)
+    print(json.dumps({k: v for k, v in report.items() if k not in ('per_error', 'pair_per_error')},
+                     ensure_ascii=False, indent=1))
     return 0
 
 
 # ---------- stage 3 ----------
 
 def cmd_arbiter(a, client=None) -> int:
-    data, tagged = _load(a.export), _load(out_dir(a.label) / 'tags.json')
+    data, tagged = _load(a.export), _tags(a)
+    var = _variant(a.variant)
     plan = {arm: {sid: cards.arbiter_requests(cards.scene_buckets(s, tagged['arms'][arm]['tags'],
-                                                                   tagged['arms'][arm]['canon']),
+                                                                   tagged['arms'][arm]['canon'], var),
                                               data['arms'][arm]['versions'])
                   for sid, s in data['arms'][arm]['scenes'].items()} for arm in data['arms']}
     if not a.paid:
@@ -160,9 +191,10 @@ def cmd_arbiter(a, client=None) -> int:
         print(f'arbiter {a.model}: {sum(len(r) for arm in plan.values() for r in arm.values())} requests x '
               f'{a.repeats}, estimate ${total:.2f}')
         return 0
-    t = transport(a.model, a.label, client)
-    out = {'model': a.model, 'categories': tagged['categories'], 'repeats': a.repeats, 'arms': {}, 'dropped': 0,
-           'failed': []}
+    t = transport(a.model, a.label, client, cap=a.run_cap)
+    prefix = f'cards:arb:{a.variant}:{a.model}' if a.variant else f'cards:arb:{a.model}'
+    out = {'model': a.model, 'variant': a.variant or 'base', 'categories': tagged['categories'], 'repeats': a.repeats,
+           'arms': {}, 'dropped': 0, 'transitions': 0, 'failed': []}
     for arm, scenes in plan.items():
         out['arms'][arm] = {}
         for r in range(1, a.repeats + 1):
@@ -175,7 +207,7 @@ def cmd_arbiter(a, client=None) -> int:
                         salt = (f'r{r}' if r > 1 else '') + (f':retry{attempt}' if attempt else '')
                         try:
                             reply = t.call('card_arbiter', cards.ARBITER_SYSTEM, req['user'], cards.ARBITER_SCHEMA,
-                                           f'cards:arb:{a.model}:{arm}:{sid}:r{r}:{k}', salt=salt)
+                                           f'{prefix}:{arm}:{sid}:r{r}:{k}', salt=salt)
                             break
                         except TransportError as exc:
                             if exc.category != 'output_limit' and 'length' not in str(exc.category):
@@ -186,8 +218,13 @@ def cmd_arbiter(a, client=None) -> int:
                     pairs = cards.parse_pairs(reply, req)
                     out['dropped'] += len(json.loads(reply)['pairs']) - len(pairs)
                     found[sid] += pairs
+                prior = data['arms'][arm]['scenes'][sid]['prior']
+                kept = cards.drop_transitions(found[sid], prior)
+                out['transitions'] += len(found[sid]) - len(kept)
+                found[sid] = cards.dedupe_pairs(kept)
             out['arms'][arm][str(r)] = found
-    _save(out_dir(a.label) / f'arbiter-{a.model}.json', out)
+    suffix = f'-{a.variant}' if a.variant else ''
+    _save(out_dir(a.label) / f'arbiter-{a.model}{suffix}.json', out)
     print(a.model, {arm: sum(len(p) for p in v['1'].values()) for arm, v in out['arms'].items()}, 'pairs in r1')
     return 0
 
@@ -205,15 +242,23 @@ def _base_hits(corpus, checked: set[str]) -> dict[str, list[set[str]]]:
     return out
 
 
-def _costs(label: str) -> dict[str, dict[str, list[float]]]:
-    """model -> arm -> per (scene, repeat) cost of arbiter calls (cached calls at their original cost)."""
+def _costs(label: str, variant: str = 'base') -> dict[str, dict[str, list[float]]]:
+    """model -> arm -> per (scene, repeat) cost of the arbiter calls of `variant` (iteration 1 labels have no variant:
+    base). Each cache key counts once, a call cached from an earlier run at its original cost; a replay of a key
+    already counted is not a new cost."""
     path = out_dir(label) / 'calls.jsonl'
     acc: dict[tuple, float] = {}
+    seen: set[str] = set()
     for line in (path.read_text(encoding='utf-8').splitlines() if path.exists() else ()):
         c = json.loads(line)
-        if not c['label'].startswith('cards:arb:'):
+        if not c['label'].startswith('cards:arb:') or c['key'] in seen:
             continue
-        _, _, model, arm, sid, rep, _ = c['label'].split(':')
+        parts = c['label'].split(':')
+        var = parts.pop(2) if len(parts) == 8 else 'base'
+        if var != variant:
+            continue
+        seen.add(c['key'])
+        _, _, model, arm, sid, rep, _ = parts
         usd = float(c['orig_usd'] if c.get('cached') and c.get('orig_usd') else c['usd'])
         acc[(model, arm, sid, rep)] = acc.get((model, arm, sid, rep), 0.0) + usd
     out: dict[str, dict[str, list[float]]] = {}
@@ -233,14 +278,18 @@ def cmd_analyze(a, client=None) -> int:
     checked = set(data['arms']['patched']['scenes'])
     words = sum(s['words'] for s in data['arms']['control']['scenes'].values())
     base = _base_hits(corpus, checked)
-    costs = _costs(a.label)
+    costs = _costs(a.label, a.variant or 'base')
+    labels = _load(a.labels)['labels'] if a.labels else None
     judge_t = transport(HAIKU, a.label, client) if a.paid else None
     report = {'label': a.label, 'control_words': words, 'models': {}, 'base': {
         c: {g: sum(len(h & ids) for h in hs) / (len(ids) * len(hs)) for g, ids in groups.items()}
         for c, hs in base.items()}}
     review = []
-    for path in sorted(out_dir(a.label).glob('arbiter-*.json')):
+    files = sorted(out_dir(a.label).glob(f'arbiter-*-{a.variant}.json' if a.variant else 'arbiter-*.json'))
+    for path in files:
         res = _load(path)
+        if res.get('variant', 'base') != (a.variant or 'base'):
+            continue
         model, versions = res['model'], {arm: data['arms'][arm]['versions'] for arm in data['arms']}
         hits, fa, per_patch = [], [], {p: 0 for p in sorted(errors)}
         for r in sorted(res['arms']['patched'], key=int):
@@ -253,7 +302,8 @@ def cmd_analyze(a, client=None) -> int:
             cpairs = [(sid, p) for sid, ps in res['arms']['control'][r].items() for p in ps]
             cfs = [cards.finding(sid, p, versions['control'], ctexts) for sid, p in cpairs]
             cls = score.classify(cfs, [], corpus.control)
-            judged = (judge_mod.judge({i: cfs[i] for i in cls.pending}, ctexts, judge_t, tag=f'cards:{model}:r{r}')
+            jtag = f'cards:{a.variant}:{model}:r{r}' if a.variant else f'cards:{model}:r{r}'
+            judged = (judge_mod.judge({i: cfs[i] for i in cls.pending}, ctexts, judge_t, tag=jtag)
                       if judge_t else {})
             baskets = {**cls.baskets, **judged}
             fa.append(cards.alarms(cfs, baskets, [p['own'] for _, p in cpairs], score.FALSE_ALARM_BASKETS))
@@ -266,16 +316,27 @@ def cmd_analyze(a, client=None) -> int:
                      for g, ids in groups.items()} for c, bh in base.items()}
         mc = costs.get(model, {})
         per_scene = {arm: (sum(v) / len(v) if v else None) for arm, v in mc.items()}
-        fa_mean = sum(fa) / len(fa)
-        fa10k = fa_mean * 10_000 / words
-        verdict = ('так' if recall['all27'] >= 0.45 and fa10k <= 1.0 and (per_scene.get('control') or 0) <= 0.03
-                   else 'ні' if recall['all27'] <= 0.37 else 'частково')
+        fa10k = sum(fa) / len(fa) * 10_000 / words if judge_t else None  # not judged: unknown, not 0
+        if a.variant:
+            verdict = ('проходить' if recall['all27'] >= 0.45 and fa10k is not None and fa10k <= 1.0
+                       and (per_scene.get('control') or 0) <= 0.03 else 'не проходить')
+        else:
+            verdict = ('так' if recall['all27'] >= 0.45 and (fa10k or 0) <= 1.0
+                       and (per_scene.get('control') or 0) <= 0.03
+                       else 'ні' if recall['all27'] <= 0.37 else 'частково')
+        if labels is not None:  # arbiter recall on the errors whose wrong and needed facts share a bucket
+            cov = coverage_report(data, _tags(a), a.variant, labels)['pair_per_error']
+            paired = {p for p, ok in cov.items() if ok}
+            report.setdefault('pair_in_bucket', sorted(paired))
+            report.setdefault('arbiter_recall_on_paired', {})[model] = (
+                sum(len(h & paired) for h in hits) / (len(paired) * len(hits)) if paired else None)
         report['models'][model] = {'recall': recall, 'union_with_base': union, 'per_patch_found': per_patch,
                                    'control_alarms_per_repeat': fa, 'control_alarms_per_10k': fa10k,
                                    'judged': bool(judge_t), 'cost_per_scene': per_scene,
                                    'dropped_pairs': res.get('dropped', 0), 'failed_requests': res.get('failed', []),
                                    'verdict': verdict}
-    _save(APP / 'results.json', report)
+    report['variant'] = a.variant or 'base'
+    _save(_report_path(a, 'results'), report)
     if review:
         with (out_dir(a.label) / 'review.csv').open('w', encoding='utf-8-sig', newline='') as handle:
             w = csv.DictWriter(handle, fieldnames=list(review[0]))
@@ -292,11 +353,19 @@ def main(argv=None, client=None) -> int:
         s = sub.add_parser(name)
         s.add_argument('export')
         s.add_argument('--label', required=True)
+        if name != 'tag':
+            s.add_argument('--variant', choices=sorted(cards.load_variants()), default=None,
+                           help='bucket variant (iteration 2); without it: iteration 1 files and labels')
+            s.add_argument('--tags-from', default=None, help='label whose tags.json to use (default: --label)')
+            s.add_argument('--report-dir', default=None, help='where coverage-/results-<variant>.json go')
+        if name in ('coverage', 'analyze'):
+            s.add_argument('--labels', default=None, help='labels.json: error -> wrong own versions')
         if name != 'coverage':
             s.add_argument('--paid', action='store_true')
         if name == 'arbiter':
             s.add_argument('--model', required=True, choices=[HAIKU, SONNET])
             s.add_argument('--repeats', type=int, default=REPEATS)
+            s.add_argument('--run-cap', type=Decimal, default=RUN_CAP, help='spend cap of the label, $')
     a = p.parse_args(argv)
     if a.cmd == 'tag':
         return cmd_tag(a, client)
