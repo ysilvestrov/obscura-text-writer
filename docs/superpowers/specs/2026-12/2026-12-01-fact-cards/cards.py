@@ -4,6 +4,7 @@
 стенда `run.Metered` у прогоні, фейк у тестах). Функції без викликів чисті.
 """
 import json
+import re
 from collections import defaultdict
 from pathlib import Path
 
@@ -202,16 +203,42 @@ def arbiter_requests(buckets: dict, versions: dict[str, dict], limit: int = MAX_
         lines += ['', 'Groups (entity / topic: scene facts vs book facts):']
         lines += [f'- {e} / {c}: ' + ', '.join(rs[v] for v in buckets[(e, c)]['own']) + ' vs '
                   + ', '.join(rb[v] for v in buckets[(e, c)]['book']) for e, c in chunk]
-        out.append({'user': '\n'.join(lines), 's': s, 'b': b})
+        texts = {k: versions[v]['text'] for k, v in {**s, **b}.items()}
+        out.append({'user': '\n'.join(lines), 's': s, 'b': b, 'texts': texts})
     return out
+
+
+_ID = re.compile(r'\s*\[?([SB]\d+)(?!\d)')
+
+
+def _norm(text: str) -> str:
+    return ' '.join((text or '').lower().split())
+
+
+def _id(value: str, request: dict | None = None, kind: str = '') -> str:
+    """The S…/B… number of an answer field. Models sometimes copy the whole line ("S5. Mrs. Lynde …") or only the
+    fact text into it: a leading number wins, else the one fact of `kind` (S or B) whose text the field starts or is
+    the start of (unique match only)."""
+    m = _ID.match(value or '')
+    if m:
+        return m.group(1)
+    if request and request.get('texts'):
+        v = _norm(value)
+        hits = [k for k, text in request['texts'].items() if k.startswith(kind) and v
+                and (_norm(text).startswith(v) or v.startswith(_norm(text)))]
+        if len(hits) == 1:
+            return hits[0]
+    return value or ''
 
 
 def parse_pairs(reply: str, request: dict) -> list[dict]:
     """Pairs with known ids only (an unknown id is dropped, counted by the caller as `dropped`)."""
-    pairs = json.loads(reply)['pairs']
-    return [{'own': request['s'][p['scene_fact']], 'book': request['b'][p['book_fact']],
-             'explanation': p['explanation']}
-            for p in pairs if p['scene_fact'] in request['s'] and p['book_fact'] in request['b']]
+    out = []
+    for p in json.loads(reply)['pairs']:
+        s, b = _id(p['scene_fact'], request, 'S'), _id(p['book_fact'], request, 'B')
+        if s in request['s'] and b in request['b']:
+            out.append({'own': request['s'][s], 'book': request['b'][b], 'explanation': p['explanation']})
+    return out
 
 
 def finding(scene_id: str, pair: dict, versions: dict[str, dict], texts: dict[str, str]):
