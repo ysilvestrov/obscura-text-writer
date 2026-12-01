@@ -10400,7 +10400,8 @@
         "tests/storage/test_outline_mode_transitions.py::test_chat_draft_turns_mode_off",
         "tests/storage/test_outline_mode_transitions.py::test_revision_conflict_leaves_mode",
         "tests/storage/test_outline_mode_transitions.py::test_every_draft_head_writer_calls_outline_mode_after",
-        "tests/storage/test_outline_mode_transitions.py::test_acceptance_review_recomputes_mode"
+        "tests/storage/test_outline_mode_transitions.py::test_acceptance_review_recomputes_mode",
+        "tests/storage/test_outline_mode_transitions.py::test_restore_identical_text_restores_the_marker"
       ]
     },
     {
@@ -10409,7 +10410,8 @@
       "scope": "Звичайні версії й сцени серіалізуються без нових полів. Даунгрейд старішою збіркою не перевіряється: це наслідок extra=forbid, описаний у SPEC.",
       "tests": [
         "tests/storage/test_outline_marker.py::test_plain_versions_serialize_without_new_fields",
-        "tests/generation/test_outline_stage.py::test_prose_run_payload_has_no_draft_variant"
+        "tests/generation/test_outline_stage.py::test_prose_run_payload_has_no_draft_variant",
+        "tests/generation/test_outline_stage.py::test_explicit_prose_run_payload_has_no_draft_variant"
       ]
     },
     {
@@ -10424,7 +10426,8 @@
         "tests/generation/test_outline_stage.py::test_custom_writer_prompt_ignored_for_outline",
         "tests/generation/test_outline_stage.py::test_outline_refused_outside_draft",
         "tests/generation/test_outline_stage.py::test_stage_saves_outline_and_sets_mode",
-        "tests/generation/test_outline_stage.py::test_readiness_previews_outline"
+        "tests/generation/test_outline_stage.py::test_readiness_previews_outline",
+        "tests/generation/test_outline_stage.py::test_readiness_outline_ignores_broken_custom_prompt"
       ]
     },
     {

@@ -110,3 +110,23 @@ def test_prose_run_payload_has_no_draft_variant():
     # SCENE-OUTLINE-S10: only an outline run carries the new key, so an older build still loads ordinary runs
     assert 'draft_variant' not in RunRequest(story_id='s', scene_id='c', mode='stage', stage='draft').model_dump_json()
     assert '"draft_variant":"outline"' in RunRequest(story_id='s', scene_id='c', mode='stage', stage='draft', draft_variant='outline').model_dump_json()
+
+
+def test_explicit_prose_run_payload_has_no_draft_variant():
+    assert 'draft_variant' not in RunRequest(story_id='s', scene_id='c', mode='stage', stage='draft', draft_variant='prose').model_dump_json()
+
+
+def test_readiness_outline_ignores_broken_custom_prompt(tmp_path):
+    # a custom prose prompt the outline never uses must not block the outline run
+    from storygen.generation.readiness import preview
+    repo, [scene] = setup(tmp_path)
+    broken = repo.save_version(scene.story_id, None, 'prompt', 'ПРОМПТ ІНШОГО ЕТАПУ', [],
+        prompt_contract={'stage': 'brief', 'mode': 'prose', 'schema_version': 1})
+    save_role_settings(repo, scene.story_id, 'writer', writer_role(), repo.get_story(scene.story_id).revision)
+    role = writer_role().model_copy(update={'prompt_version_id': broken.id})
+    with repo.db.connection() as db:  # a row saved before its prompt went bad, past save_role_settings
+        db.execute('INSERT OR REPLACE INTO role_settings VALUES(?,?,?)', (scene.story_id, 'writer', role.model_dump_json()))
+    prose = preview(repo, RunRequest(story_id=scene.story_id, scene_id=scene.id, mode='stage', stage='draft'), None)
+    assert not prose['ready'] and 'Несумісний промпт' in prose['reason'], prose
+    outline = preview(repo, RunRequest(story_id=scene.story_id, scene_id=scene.id, mode='stage', stage='draft', draft_variant='outline'), None)
+    assert 'промпт' not in (outline['reason'] or '').lower(), outline  # later gates (budget) are not this test's concern

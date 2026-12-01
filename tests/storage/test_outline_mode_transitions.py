@@ -98,6 +98,15 @@ def test_restore_takes_form_of_restored_version(tmp_path):
     assert head(repo, scene)[0].draft_form is None
 
 
+def test_restore_identical_text_restores_the_marker(tmp_path):
+    repo, story, scene = setup(tmp_path)
+    old = outline(repo, story, scene)
+    unmark_outline(repo, scene.id, old.id, repo.get_scene(scene.id).revision)
+    assert head(repo, scene)[0].draft_form is None
+    save_manual_draft(repo, scene.id, OUTLINE, repo.get_scene(scene.id).revision, restored_from_version_id=old.id)
+    assert head(repo, scene)[0].draft_form == 'outline'
+
+
 def test_unmark_outline(tmp_path):
     repo, story, scene = setup(tmp_path)
     source = outline(repo, story, scene, 'Власна проза автора, вставлена поверх конспекту.')
@@ -163,7 +172,7 @@ def test_every_draft_head_writer_calls_outline_mode_after():
     writers = {p.relative_to(SRC).as_posix() for p in SRC.rglob('*.py') if DIRECT.search(p.read_text(encoding='utf-8'))}
     # set_head writes heads[head] generically and is checked by the count below
     assert writers - {'storage/repository.py'} == {'storage/comment_store.py', 'storage/rewrite_store.py', 'storage/acceptance.py'}, writers
-    for name in writers:
-        assert 'outline_mode_after' in (SRC / name).read_text(encoding='utf-8'), name
+    for name in writers - {'storage/repository.py'}:
+        assert 'outline_mode_after(' in (SRC / name).read_text(encoding='utf-8'), name  # a call, not just the import
     # set_head and commit_stage_result change any head generically; both must call it for the draft head
     assert (SRC / 'storage/repository.py').read_text(encoding='utf-8').count('outline_mode_after(') >= 2

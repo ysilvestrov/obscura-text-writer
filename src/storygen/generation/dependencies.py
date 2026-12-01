@@ -61,7 +61,9 @@ def save_manual_draft(repo,scene_id: str,text: str,expected_revision: int,conten
         if writing_fingerprint(repo,current)!=expected_context_fingerprint:raise RevisionConflict(CONTEXT_CHANGED)
     if ghost_rewrite is None and external_origin is None and draft_form is _NOT_READ:
         unchanged=repo.unchanged_scene_text(scene_id,'draft',text,expected_revision,content_format)
-        if unchanged:return unchanged[1]
+        # a restore with the same text but another outline marker is still a change (SCENE-OUTLINE §1.1)
+        if unchanged and not (restored_from_version_id and repo.get_version(restored_from_version_id).draft_form!=unchanged[1].draft_form):
+            return unchanged[1]
     scene=repo.get_scene(scene_id)
     if draft_form is _NOT_READ:draft_form=_inherited_form(repo,scene,ghost_rewrite,external_origin,restored_from_version_id)
     content_format=_author_format(repo,scene,'draft',content_format)

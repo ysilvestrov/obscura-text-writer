@@ -125,9 +125,10 @@ def preview(repo, request, view=None):
             role=settings[name]
             if name=='writer' and role.low_rating_variant is not None and stage in WRITER_STAGES and not role.low_rating_variant.provider.model.strip():
                 raise ValueError('Не задано модель Белетриста для сцен 0–1')
-            validate_role_prompt(repo,story.id,stage,role)
+            outline=stage=='draft' and getattr(request,'draft_variant',None)=='outline'
+            if not outline:validate_role_prompt(repo,story.id,stage,role)  # SCENE-OUTLINE: the outline uses only the built-in prompt
             prompt_id=role.prepare_prompt_version_id if stage=='prepare' else role.prompt_version_id
-            if prompt_id:
+            if prompt_id and not outline:
                 prompt=repo.get_version(prompt_id)
                 if prompt.story_id!=story.id or prompt.kind!='prompt' or prompt.stale or not prompt.complete:
                     raise ValueError('Промпт ролі потребує оновлення: '+name)
@@ -320,9 +321,10 @@ def pending_preview(repo,run):
                 role=settings[name]
                 if name=='writer' and task['stage'] in WRITER_STAGES and role.low_rating_variant is not None and not role.low_rating_variant.provider.model.strip():
                     raise ValueError('Не задано модель Белетриста для сцен 0–1')
-                validate_role_prompt(repo,run.story_id,task['stage'],role)
+                outline=task['stage']=='draft' and run.request.draft_variant=='outline'
+                if not outline:validate_role_prompt(repo,run.story_id,task['stage'],role)  # SCENE-OUTLINE: built-in prompt only
                 prompt_id=role.prepare_prompt_version_id if task['stage']=='prepare' else role.prompt_version_id
-                if prompt_id:
+                if prompt_id and not outline:
                     prompt=repo.get_version(prompt_id)
                     if prompt.story_id!=run.story_id or prompt.kind!='prompt' or prompt.stale or not prompt.complete:raise ValueError('Промпт ролі потребує оновлення: '+name)
                 result['roles'][name]=role.provider.model_dump(include={'provider','model'})

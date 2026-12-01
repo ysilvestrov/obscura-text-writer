@@ -63,7 +63,7 @@ class RunRequest(DomainModel):
     stage: Literal['brief','draft','edit','memory'] | None = None
     pause_after: list[Literal['brief','draft','edit','memory']] = Field(default_factory=list)
     # SCENE-OUTLINE: the writer writes a step outline instead of prose; a single draft stage only.
-    draft_variant: Literal['prose','outline'] | None = Field(default=None,exclude_if=lambda value: value is None)  # SCENE-OUTLINE-S10
+    draft_variant: Literal['prose','outline'] | None = Field(default=None,exclude_if=lambda value: value!='outline')  # SCENE-OUTLINE-S10: 'prose' is the default
     evaluation_mode: Literal['scene','edit_pair','story'] = 'scene'
     budget_limit_usd: str | None = None
     memory_approval: str | None = Field(default=None,pattern=r'^[a-f0-9]{64}$')
