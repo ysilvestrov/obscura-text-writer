@@ -114,3 +114,12 @@ const t=(key,args)=>key+':'+Object.values(args).join('|');
 assert.equal(s.ghostStatsText({blocks:12,blocks_written:11,blocks_skipped:1,overlap_4gram:0.0612,peeks:7,peek_ms:41200,pastes_blocked:2},t),'ghost.stats:11|12|1|6 %|7|41|2');
 assert.equal(s.ghostStatsText({blocks:1,blocks_written:1,blocks_skipped:0,overlap_4gram:null,peeks:0,peek_ms:0,pastes_blocked:0},t),'ghost.stats:1|1|0|—|0|0|0');
 assert.equal(s.ghostStatsText(null,t),'');
+
+// SCENE-OUTLINE-S03: a session over an outline has one block per paragraph; a prose session keeps the default merge.
+{
+  const text='Пункт один.\n\nПункт два.\n\nПункт три.';
+  const outline=s.createSession({sceneId:'s',draftId:'o',format:'plain',text,minChars:0});
+  assert.equal(outline.blocks.filter(b=>b.kind==='text').length,3);
+  const prose=s.createSession({sceneId:'s',draftId:'p',format:'plain',text});
+  assert.equal(prose.blocks.filter(b=>b.kind==='text').length,1);
+}

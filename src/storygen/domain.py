@@ -241,7 +241,7 @@ class GhostRewriteStats(DomainModel):
     peek_ms: int = Field(ge=0)
     pastes_blocked: int = Field(ge=0)
     overlap_4gram: float | None = Field(default=None,ge=0,le=1)
-    min_block_chars: int = Field(ge=1)
+    min_block_chars: int = Field(ge=0)  # 0: an outline source, one block per paragraph (SCENE-OUTLINE-S03)
 
 
 class VersionRef(DomainModel):

@@ -115,6 +115,20 @@ def preview(repo, request, view=None):
             if waiting is not None:
                 raise ValueError(carry_refusal(view,waiting.id))
         result['calls']=len(stages)*len(targets)
+        outline_notes=[]
+        skipped=set()  # SCENE-OUTLINE-S07: scenes whose brief and draft the run skips
+        if request.mode in {'scene','remaining'}:
+            # SCENE-OUTLINE-S07: the stops and skips the worker will make (outline_batch), shown before the run.
+            from .outline_batch import STOP_MESSAGES,batch_plan
+            for index,(target,decision) in enumerate(batch_plan(view if view is not None else repo,targets)):
+                if decision in STOP_MESSAGES:
+                    if index==0:raise ValueError(STOP_MESSAGES[decision])
+                    outline_notes.append(f'Запуск зупиниться перед сценою {target.position+1}: {STOP_MESSAGES[decision]}')
+                    break
+                if decision=='skip':
+                    skipped.add(target.id)
+                    result['calls']-=2
+                    outline_notes.append(f'Сцена {target.position+1}: текст автора — завдання й чернетку пропущено')
         if request.mode in {'scene','remaining'} and request.edit_workflow=='loop':
             result.update(edit_loop_scenes=len(targets),edit_pass_limit=request.edit_pass_limit)
             result['calls']+=(request.edit_pass_limit-1)*len(targets)
@@ -165,6 +179,7 @@ def preview(repo, request, view=None):
         else:
             if stages[0]=='brief':
                 for target in targets:
+                    if target.id in skipped:continue  # the brief of author text is skipped, so no plan is needed
                     plan_id=target.heads.get('plan')
                     plan=view.read_text(plan_id) if plan_id else target.beats
                     if not plan.strip():
@@ -201,10 +216,15 @@ def preview(repo, request, view=None):
                 # R-49 (MANUSCRIPT-IMPORT-S16): what the memory model receives, from the sections of the first request.
                 from .memory_build import memory_sends
                 result['sends']=memory_sends(view,settings['memory'].provider,targets,context)
-            literary=any(stage in {'brief','draft'} or stage=='edit' and settings['editor'].edit_mode=='prose' for stage in stages)
+            from .outline_edit import editor_settings_for
+            def reads_cards(target):
+                # SCENE-OUTLINE: a skipped brief and draft read no cards, nor does the errors-only edit of an outline-mode scene.
+                if target.id not in skipped and any(stage in {'brief','draft'} for stage in stages):return True
+                return 'edit' in stages and editor_settings_for(view.get_scene(target.id),settings['editor']).edit_mode=='prose'
+            literary=[target for target in targets if reads_cards(target)]
             if literary:
                 from ..characters.context import character_material
-                for target in targets:
+                for target in literary:
                     _,warnings,_=character_material(view,view.get_story(story.id),view.get_scene(target.id))
                     result['warnings'].extend(warnings)
                 result['warnings']=list(dict.fromkeys(result['warnings']))
@@ -213,6 +233,7 @@ def preview(repo, request, view=None):
         if any(provider in CLOUD_PROVIDERS for provider in providers):
             if repo.billing('summary',scope='story:'+story.id)['limit_nanos'] is None:
                 raise ValueError('Спершу задайте явний ліміт бюджету в налаштуваннях')
+        result['warnings']=list(dict.fromkeys([*result.get('warnings',[]),*outline_notes]))
         result['ready']=True
         if result.get('memory_review'):
             result.update(ready=False,can_confirm=True,reason='Попередня пам’ять потребує авторського підтвердження')
@@ -285,6 +306,13 @@ def pending_preview(repo,run):
     tasks=run.tasks[run.cursor:]
     result={'ready':False,'reason':None,'roles':{},'calls':0,'evaluator':None}
     try:
+        outline_notes=[]
+        if run.request.mode in {'scene','remaining'} and tasks:
+            tasks=_outline_resume_tasks(repo,tasks,outline_notes)
+            if tasks and tasks[0] is not run.tasks[run.cursor]:
+                # the edit loop's readiness reads the task at the cursor: preview from the first task the worker will run
+                offset=next(i for i,task in enumerate(run.tasks[run.cursor:]) if task is tasks[0])
+                run=run.model_copy(update={'cursor':run.cursor+offset})
         if not tasks:raise ValueError('Усі етапи запуску завершено')
         first=tasks[0]
         if run.state=='needs_review' and first['stage']=='edit' and any(
@@ -338,7 +366,37 @@ def pending_preview(repo,run):
         if result.get('evaluator'):providers.append(result['evaluator'].get('provider'))
         if any(p in CLOUD_PROVIDERS for p in providers) and repo.billing('summary',scope='story:'+run.story_id)['limit_nanos'] is None:
             raise ValueError('Спершу задайте явний ліміт бюджету в налаштуваннях')
+        if outline_notes:result['warnings']=list(dict.fromkeys([*result.get('warnings',[]),*outline_notes]))
         result['ready']=True
     except (ValueError,KeyError) as exc:
         result.update(ready=False,reason=str(exc) if isinstance(exc,ValueError) else 'Матеріал не знайдено; оновіть сторінку')
     return result
+
+
+def _outline_resume_tasks(repo,tasks,notes):
+    """SCENE-OUTLINE-S07 on resume: the remaining tasks as the worker will meet them. A scene entered at its brief or draft
+    is asked batch_decision (batch_plan); a stop at the first such scene refuses, a skip drops its brief and draft, and a
+    later stop ends the counted tasks with a warning."""
+    from .outline_batch import STOP_MESSAGES,batch_plan
+    order=[]
+    for task in tasks:
+        if task.get('scene_id') and task['stage'] in {'brief','draft'} and task['scene_id'] not in order:order.append(task['scene_id'])
+    if not order:return tasks
+    # an edit or memory still to run before the next scene's entry changes heads that its author text depends on
+    entry=next(i for i,task in enumerate(tasks) if task.get('scene_id')==order[0] and task['stage'] in {'brief','draft'})
+    changed=any(task['stage'] in {'edit','memory'} for task in tasks[:entry])
+    plan=dict((scene.id,decision) for scene,decision in batch_plan(repo,[repo.get_scene(id) for id in order],changed))
+    kept=[]
+    for task in tasks:
+        decision=plan.get(task.get('scene_id'))
+        if decision in STOP_MESSAGES and task['stage'] in {'brief','draft'}:
+            scene=repo.get_scene(task['scene_id'])
+            if not kept:raise ValueError(STOP_MESSAGES[decision])
+            notes.append(f'Запуск зупиниться перед сценою {scene.position+1}: {STOP_MESSAGES[decision]}')
+            break
+        if decision=='skip' and task['stage'] in {'brief','draft'}:
+            note=f'Сцена {repo.get_scene(task["scene_id"]).position+1}: текст автора — завдання й чернетку пропущено'
+            if note not in notes:notes.append(note)
+            continue
+        kept.append(task)
+    return kept

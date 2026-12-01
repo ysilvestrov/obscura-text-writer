@@ -264,7 +264,27 @@ class RunCoordinator:
             self.event(run.id,'superseded',{'run_id':new.id})
             self.cancel(run.id)
 
-    def readiness(self,story_id,scene_id=None,editor_source_head=None,editor_source_version_id=None,operation=None):
+    def _outline_batch(self,id,scene_id) -> str:
+        """SCENE-OUTLINE-S07: before a scene's brief or draft, stop at an unwritten outline or stale author text, or skip the brief
+        and the draft of author text written from an outline. Returns the decision (outline_batch.batch_decision)."""
+        from .outline_batch import STOP_MESSAGES,batch_decision
+        decision=batch_decision(self.repo,self.repo.get_scene(scene_id))
+        if decision=='run':return decision
+        with self.condition:
+            current=self.get_run(id)
+            if decision in STOP_MESSAGES:
+                current.state='needs_review'
+                current.error=STOP_MESSAGES[decision]
+                self._save(current)
+                self.event(id,'state',{'state':current.state,'error':current.error,'scene_id':scene_id})
+                return decision
+            while current.cursor<len(current.tasks) and current.tasks[current.cursor]['scene_id']==scene_id and current.tasks[current.cursor]['stage'] in {'brief','draft'}:
+                self.event(id,'reused',{'stage':current.tasks[current.cursor]['stage'],'scene_id':scene_id,'outline_mode':True})
+                current.cursor+=1
+            self._save(current)
+        return decision
+
+    def readiness(self,story_id,scene_id=None,editor_source_head=None,editor_source_version_id=None,operation=None,draft_variant=None):
         from .readiness import preview
         self.repo.get_story(story_id)
         operations={}
@@ -281,7 +301,8 @@ class RunCoordinator:
                 edit_workflow='loop' if name in {'scene','remaining'} else 'single',
                 editor_source_head=editor_source_head if name=='edit_loop' else None,
                 editor_source_version_id=editor_source_version_id if name=='edit_loop' else None,
-                audit_scope={'audit':'scene','audit_story':'story'}.get(name)
+                audit_scope={'audit':'scene','audit_story':'story'}.get(name),
+                draft_variant='outline' if name=='draft' and draft_variant=='outline' else None
             )
             # One captured view serves every operation of this request.
             if view is None:view=self.repo.context_view(story_id)
@@ -646,6 +667,10 @@ class RunCoordinator:
                     return
                 task=run.tasks[run.cursor]
             scene_id,stage=task['scene_id'],task['stage']
+            if stage in {'brief','draft'} and run.request.mode in {'scene','remaining'}:  # a resume may start at the draft
+                decision=self._outline_batch(id,scene_id)
+                if decision=='skip':continue
+                if decision!='run':return
             if task.get('editor_loop'):
                 from .editor_loop import execute
                 execute(self,id)

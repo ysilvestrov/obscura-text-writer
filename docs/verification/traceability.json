@@ -10452,6 +10452,66 @@
         "tests/generation/test_outline_guards.py::test_rewrite_refuses_outline",
         "tests/generation/test_outline_guards.py::test_outline_never_prose_by_construction"
       ]
+    },
+    {
+      "id": "SCENE-OUTLINE-S06",
+      "requirement": "SCENE-OUTLINE",
+      "scope": "Перевизначення налаштувань Стиліста: одноразова редактура (patches/prose → diff, перегляд правок), власний промпт скинуто, цикл редактури, завдання чату, сцена без режиму без змін; вбудований промпт виправляє типографіку, v1 лишається. Пакетна редактура — у S07.",
+      "tests": [
+        "tests/generation/test_outline_edit.py::test_editor_settings_for_outline_mode",
+        "tests/generation/test_outline_edit.py::test_single_edit_in_outline_mode_is_errors_only",
+        "tests/generation/test_outline_edit.py::test_custom_editor_prompt_dropped_in_outline_mode",
+        "tests/generation/test_outline_edit.py::test_edit_loop_in_outline_mode_uses_diff",
+        "tests/generation/test_outline_edit.py::test_chat_stage_task_in_outline_mode",
+        "tests/generation/test_outline_edit.py::test_plain_scene_edit_unchanged",
+        "tests/generation/test_rewrite_editor_typography.py::test_errors_only_prompt_fixes_typography",
+        "tests/generation/test_rewrite_editor_typography.py::test_diff_role_uses_the_typography_prompt",
+        "tests/generation/test_rewrite_editor_typography.py::test_previous_errors_only_prompt_stays_for_replay",
+        "tests/generation/test_outline_edit.py::test_errors_only_edit_readiness_reads_no_cards"
+      ]
+    },
+    {
+      "id": "SCENE-OUTLINE-S07",
+      "requirement": "SCENE-OUTLINE",
+      "scope": "Таблиця рішень, зупинка remaining перед ненаписаним конспектом, продовження з пропуском brief/draft і diff-редактурою, застарілий текст автора (відмова до черги й зупинка пізнішої сцени), readiness: відмова, попередження, менше викликів; окремий етап рішення не питає.",
+      "tests": [
+        "tests/generation/test_outline_batch.py::test_batch_decision_table",
+        "tests/generation/test_outline_batch.py::test_remaining_stops_before_unwritten_outline",
+        "tests/generation/test_outline_batch.py::test_resume_after_author_text_skips_brief_and_draft",
+        "tests/generation/test_outline_batch.py::test_stale_author_text_stops",
+        "tests/generation/test_outline_batch.py::test_readiness_reports_stops_and_skips",
+        "tests/generation/test_outline_batch.py::test_stage_mode_ignores_batch_decision",
+        "tests/generation/test_outline_batch.py::test_resume_at_draft_cursor_asks_batch_decision",
+        "tests/generation/test_outline_batch.py::test_readiness_predicts_stale_after_earlier_scene",
+        "tests/generation/test_outline_batch.py::test_resume_readiness_follows_batch_decision",
+        "tests/generation/test_outline_batch.py::test_resume_readiness_of_loop_run_reads_the_skipped_scene",
+        "tests/generation/test_outline_batch.py::test_resume_tasks_only_edit_or_memory_change_heads",
+        "tests/generation/test_outline_batch.py::test_readiness_of_skipped_first_scene_needs_no_plan"
+      ]
+    },
+    {
+      "id": "SCENE-OUTLINE-S03",
+      "requirement": "SCENE-OUTLINE",
+      "scope": "Вектор фікстури outline_paragraph_blocks (Python і Node), поріг 0 для джерела-конспекту й 160 для прози в save_ghost_rewrite, сесія браузера передає поріг.",
+      "tests": [
+        "tests/authoring/test_ghost.py::test_shared_vectors",
+        "tests/authoring/test_ghost.py::test_browser_mirror_matches_vectors",
+        "tests/authoring/test_ghost.py::test_outline_source_records_zero_min_chars",
+        "tests/web/test_ghost_mode_ui.py::test_ghost_session_states_storage_and_stats"
+      ]
+    },
+    {
+      "id": "SCENE-OUTLINE-S09",
+      "requirement": "SCENE-OUTLINE",
+      "scope": "Маршрут готовності з draft_variant, MCP start_run з варіантом (перегляд, запуск, відмова для іншого етапу й у режимах chat/author), get_scene_text з draft_form і outline_mode, save_draft чату над конспектом.",
+      "tests": [
+        "tests/web/test_outline_readiness_route.py::test_readiness_route_passes_draft_variant",
+        "tests/mcp/test_outline_bridge.py::test_start_run_outline_preview_and_run",
+        "tests/mcp/test_outline_bridge.py::test_start_run_variant_only_for_draft",
+        "tests/mcp/test_outline_bridge.py::test_get_scene_text_shows_outline",
+        "tests/mcp/test_outline_bridge.py::test_chat_save_over_outline_resets_mode",
+        "tests/mcp/test_outline_bridge.py::test_outline_refused_in_chat_and_author_modes"
+      ]
     }
   ]
 }

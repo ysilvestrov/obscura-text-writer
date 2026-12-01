@@ -31,13 +31,14 @@ function paragraphs(text){
   return out;
 }
 
-export function ghostBlocks(source){
+// minChars=0 (SCENE-OUTLINE-S03, an outline source): every paragraph is a block.
+export function ghostBlocks(source,minChars=GHOST_MIN_BLOCK_CHARS){
   const text=normalizeText(source),blocks=[],cp=codePoints(text);
   let current=[],fragmentStart=0;
   const size=parts=>parts.reduce((sum,[start,end])=>sum+end-start,0);
   const close=boundary=>{
     if(!current.length)return;
-    const short=boundary&&size(current)<GHOST_MIN_BLOCK_CHARS;
+    const short=boundary&&size(current)<minChars;
     const heading=current[0][2];
     const last=blocks[blocks.length-1];
     if(short&&!heading&&blocks.length>fragmentStart&&last.kind==='text'){blocks.pop();blocks.push({kind:'text',start:last.start,end:current[current.length-1][1]});}
@@ -49,7 +50,7 @@ export function ghostBlocks(source){
     if(SEPARATORS.has(body)){close(true);blocks.push({kind:'separator',start,end});fragmentStart=blocks.length;continue;}
     if(HEADING.test(body)&&current.length)close(true);
     current.push([start,end,HEADING.test(body)]);
-    if(size(current)>=GHOST_MIN_BLOCK_CHARS)close(false);
+    if(size(current)>=minChars)close(false);
   }
   close(true);
   return blocks;
