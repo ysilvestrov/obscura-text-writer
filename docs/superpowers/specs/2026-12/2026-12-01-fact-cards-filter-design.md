@@ -1,7 +1,7 @@
 # Картки фактів, ітерація 3: фільтр тривог (оцінка ймовірності + суддя Sonnet)
 
 Дата: 2026-12-01
-Статус: чекає затвердження
+Статус: затверджено власником 2026-12-01
 Spec-review: agy/gemini-4-neon @ cb66596 (author: claude) — 9 findings: 9 fixed, 0 rejected
 Попередня спека: [2026-12-01-fact-cards-buckets-design.md](2026-12-01-fact-cards-buckets-design.md), звіт: [2026-12-01-fact-cards-buckets/README.md](2026-12-01-fact-cards-buckets/README.md).
 

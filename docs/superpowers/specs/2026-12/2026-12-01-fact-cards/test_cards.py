@@ -355,3 +355,171 @@ def test_pair_coverage_ignores_a_pair_dropped_as_a_state_transition():
         arm['tags']['o2'] = {'entities': ['Tom'], 'category': 'traits_preferences'}
     rep = rp.coverage_report(data, tagged, 'entity', {'t01': ['o1']})
     assert rep['covered']['all'] == 1 and rep['pair_in_bucket']['all'] == 0
+
+
+# ---------- iteration 3: confidence, routing A-D, filter judge ----------
+
+def _req():
+    return {'s': {'S1': 'o1', 'S2': 'o2'}, 'b': {'B1': 'b1'}, 'texts': {}}
+
+
+def test_scored_pairs_take_a_valid_confidence_or_50():
+    reply = json.dumps({'pairs': [
+        {'scene_fact': 'S1', 'book_fact': 'B1', 'explanation': 'a', 'confidence': 80},
+        {'scene_fact': 'S2', 'book_fact': 'B1', 'explanation': 'b', 'confidence': 150},
+        {'scene_fact': 'S1', 'book_fact': 'B1', 'explanation': 'c', 'confidence': 'high'},
+        {'scene_fact': 'S2', 'book_fact': 'B1', 'explanation': 'd'}]})
+    pairs = cards.parse_pairs(reply, _req(), scored=True)
+    assert [p['confidence'] for p in pairs] == [80, 50, 50, 50]
+    assert [p.get('bad_confidence', False) for p in pairs] == [False, True, True, True]
+    assert 'confidence' not in cards.parse_pairs(reply, _req())[0]
+
+
+def test_dedupe_keeps_the_highest_confidence_and_its_explanation():
+    pairs = [{'own': 'o', 'book': 'b', 'explanation': 'low', 'confidence': 5},
+             {'own': 'x', 'book': 'b', 'explanation': 'other', 'confidence': 40},
+             {'own': 'o', 'book': 'b', 'explanation': 'high', 'confidence': 92}]
+    out = cards.dedupe_pairs(pairs)
+    assert [(p['own'], p['explanation'], p['confidence']) for p in out] == [('o', 'high', 92), ('x', 'other', 40)]
+
+
+def _scored(*confs):
+    return [{'own': f'o{i}', 'book': 'b', 'explanation': '', 'confidence': c} for i, c in enumerate(confs)]
+
+
+def test_route_configurations_a_to_d():
+    one_mid = _scored(5, 50, 95)
+    assert cards.route(one_mid, 'A') == ([0, 1, 2], [])
+    assert cards.route(one_mid, 'B') == ([1, 2], [])
+    assert cards.route(one_mid, 'C') == ([1, 2], [])
+    assert cards.route(one_mid, 'D') == ([2], [1])
+    three_mid = _scored(20, 30, 40, 95, 3)
+    assert cards.route(three_mid, 'C') == ([3], [0, 1, 2])
+    assert cards.route(three_mid, 'D') == ([3], [0, 1, 2])
+    assert cards.route(_scored(10, 89, 90), 'D') == ([2], [0, 1])  # 10 and 89 are the middle band
+
+
+def test_filter_request_is_the_same_for_c_and_d_whatever_the_order():
+    versions = {'o1': {'text': 'A is tall.', 'quote': 'A was tall', 'origin': 's2'},
+                'o2': {'text': 'A is kind.', 'quote': 'A was kind', 'origin': 's2'},
+                'b': {'text': 'A is short.', 'quote': 'A was short', 'origin': 's1'}}
+    texts = {'s1': 'Intro.\n\nA was short and quiet.\n\nEnd.', 's2': 'A was tall. A was kind.'}
+    p1 = {'own': 'o1', 'book': 'b', 'explanation': 'x', 'confidence': 57}
+    p2 = {'own': 'o2', 'book': 'b', 'explanation': 'y', 'confidence': 63}
+    r1 = cards.filter_request('s2', [p1, p2], versions, texts)
+    r2 = cards.filter_request('s2', [p2, p1], versions, texts)
+    assert r1['user'] == r2['user'] and r1['keys'] == ['o1|b', 'o2|b']
+    assert 'A was short and quiet.' in r1['user'] and 'Intro.' not in r1['user']
+    assert '57' not in r1['user'] and '63' not in r1['user']
+
+
+def test_paragraph_of_the_book_fact_falls_back_to_a_marker():
+    texts = {'s1': 'First part.\n\nThe  Quick fox ran.\n\nLast.'}
+    assert cards.paragraph(texts, 's1', 'The Quick fox') == 'The  Quick fox ran.'
+    for origin, quote in (('b1:start', 'x'), ('s1', ''), ('s1', None), ('s1', 'absent words')):
+        assert cards.paragraph(texts, origin, quote) == cards.NO_TEXT
+
+
+class _Seq:
+    def __init__(self, replies):
+        self.replies, self.calls = list(replies), []
+
+    def call(self, stage, system, user, schema, label, salt=''):
+        self.calls.append((label, salt))
+        return self.replies.pop(0)
+
+
+def _dec(*items):
+    return json.dumps({'decisions': [{'n': n, 'decision': d, 'reason': ''} for n, d in items]})
+
+
+def test_filter_retries_a_partial_answer_once_and_keeps_what_stays_undecided():
+    req = {'user': 'u', 'keys': ['a|b', 'c|b', 'e|b']}
+    t = _Seq([_dec((1, 'drop'), (2, 'keep')), _dec((1, 'keep'), (3, 'drop'))])
+    out, undecided = cards.run_filter(t, req, 'cards:filter:m:control:s:r2', 'r2')
+    assert out == {'a|b': 'drop', 'c|b': 'keep', 'e|b': 'drop'} and undecided == 0
+    assert t.calls == [('cards:filter:m:control:s:r2', 'r2'), ('cards:filter:m:control:s:r2', 'r2:retry1')]
+    t = _Seq([_dec((1, 'drop')), _dec((1, 'drop'))])
+    out, undecided = cards.run_filter(t, req, 'L', 'r1')
+    assert out == {'a|b': 'drop', 'c|b': 'keep', 'e|b': 'keep'} and undecided == 2
+    t = _Seq(['not json', _dec((1, 'keep'), (2, 'drop'), (3, 'keep'))])
+    assert cards.run_filter(t, req, 'L', 'r1') == ({'a|b': 'keep', 'c|b': 'drop', 'e|b': 'keep'}, 0)
+
+
+def test_kept_pairs_drop_what_the_judge_dropped():
+    pairs = _scored(5, 50, 95, 30)
+    decisions = {'o1|b': 'drop', 'o3|b': 'keep'}
+    assert [p['own'] for p in cards.kept(pairs, 'D', decisions)] == ['o2', 'o3']
+    assert [p['own'] for p in cards.kept(pairs, 'C', decisions)] == ['o1', 'o2', 'o3']  # 2 mid: shown unjudged
+    assert [p['own'] for p in cards.kept(pairs, 'A', decisions)] == ['o0', 'o1', 'o2', 'o3']
+
+
+def test_config_cost_counts_only_the_judge_calls_of_that_config():
+    rp = _probe()
+    arb = {('control', 's1', '1'): 0.004, ('control', 's2', '1'): 0.002, ('patched', 's3', '1'): 0.01}
+    filt = {('control', 's1', '1'): 0.02, ('control', 's2', '1'): 0.01}
+    judged = {('control', 's1', '1')}  # C sent only s1
+    assert rp._config_cost(arb, filt, set()) == {'control': pytest.approx(0.003), 'patched': pytest.approx(0.01)}
+    assert rp._config_cost(arb, filt, judged) == {'control': pytest.approx(0.013), 'patched': pytest.approx(0.01)}
+
+
+def test_costs_split_arbiter_v2_and_filter_labels(tmp_path, monkeypatch):
+    rp = _probe()
+    monkeypatch.setattr(rp, 'out_dir', lambda label: tmp_path)
+    rows = [{'label': 'cards:arb:entity@v2:claude-haiku-5-5:control:s1:r1:0', 'key': 'k1', 'cached': False,
+             'usd': '0.003', 'orig_usd': None},
+            {'label': 'cards:arb:entity@v2:claude-haiku-5-5:control:s1:r1:1', 'key': 'k2', 'cached': False,
+             'usd': '0.001', 'orig_usd': None},
+            {'label': 'cards:filter:claude-sonnet-5-5:control:s1:r1', 'key': 'k3', 'cached': False, 'usd': '0.02',
+             'orig_usd': None},
+            {'label': 'cards:filter:claude-sonnet-5-5:control:s1:r1', 'key': 'k4', 'cached': False, 'usd': '0.01',
+             'orig_usd': None}]  # the retry
+    (tmp_path / 'calls.jsonl').write_text('\n'.join(json.dumps(r) for r in rows), encoding='utf-8')
+    assert rp._costs('x', 'entity@v2') == {'claude-haiku-5-5': {'control': [pytest.approx(0.004)]}}
+    assert rp._scene_costs('x', 'cards:arb:entity@v2:') == {('control', 's1', '1'): pytest.approx(0.004)}
+    assert rp._scene_costs('x', 'cards:filter:') == {('control', 's1', '1'): pytest.approx(0.03)}
+
+
+def test_filter_jobs_put_the_c_scenes_first_and_only_the_middle_band():
+    rp = _probe()
+    res = {'arms': {'patched': {'1': {'s1': _scored(50, 95), 's2': _scored(20, 30, 40, 5), 's3': _scored(3, 99)}},
+                    'control': {'1': {'c1': _scored(60, 70, 80)}}}}
+    first, rest = rp._filter_jobs(res)
+    assert [(j[0], j[2], [p['confidence'] for p in j[3]]) for j in first] == [
+        ('patched', 's2', [20, 30, 40]), ('control', 'c1', [60, 70, 80])]
+    assert [(j[0], j[2], [p['confidence'] for p in j[3]]) for j in rest] == [('patched', 's1', [50])]
+
+
+def test_select_follows_the_spec_rule():
+    rp = _probe()
+
+    def r(rec, fa, cost, ok=True):
+        return {'recall': {'all27': rec}, 'alarms_per_10k': fa, 'cost_per_scene': {'control': cost},
+                'verdict': 'проходить' if ok else 'не проходить'}
+    assert rp._select({'A': r(0.7, 3.0, 0.005, ok=False), 'B': r(0.5, 0.9, 0.006)}) == 'B'
+    assert rp._select({'C': r(0.60, 0.9, 0.01), 'D': r(0.62, 0.5, 0.02)}) == 'D'   # tie on recall, fewer alarms
+    assert rp._select({'C': r(0.60, 0.6, 0.01), 'D': r(0.62, 0.5, 0.02)}) == 'C'   # ties on both: cheaper
+    assert rp._select({'C': r(0.50, 0.6, 0.01), 'D': r(0.62, 0.9, 0.02)}) == 'D'   # higher recall beyond 1/27
+    assert rp._select({'A': r(0.7, 3.0, 0.005, ok=False)}) is None
+
+
+def test_arbiter_v2_labels_files_and_confidence(tmp_path, monkeypatch):
+    rp = _probe()
+    data, tagged = _synthetic()
+    (tmp_path / 'e.json').write_text(json.dumps(data), encoding='utf-8')
+    (tmp_path / 'tags.json').write_text(json.dumps(tagged), encoding='utf-8')
+    monkeypatch.setattr(rp, 'out_dir', lambda label: tmp_path)
+    seen = []
+    reply = json.dumps({'pairs': [{'scene_fact': 'S1', 'book_fact': 'B1', 'explanation': 'eyes', 'confidence': 77}]})
+
+    class T:
+        def call(self, stage, system, user, schema, label, salt=''):
+            seen.append((system, schema, label))
+            return reply
+    monkeypatch.setattr(rp, 'transport', lambda model, label, client=None, effort=None, cap=None: T())
+    assert rp.main(['arbiter', str(tmp_path / 'e.json'), '--label', 'x', '--model', rp.HAIKU, '--paid',
+                    '--repeats', '1', '--variant', 'entity', '--prompt', 'v2']) == 0
+    assert all(s == cards.ARBITER_V2_SYSTEM and sc == cards.ARBITER_V2_SCHEMA for s, sc, _ in seen)
+    assert all(lab.startswith(f'cards:arb:entity@v2:{rp.HAIKU}:') for _, _, lab in seen)
+    out = json.loads((tmp_path / f'arbiter-{rp.HAIKU}-entity@v2.json').read_text(encoding='utf-8'))
+    assert out['prompt'] == 'v2' and out['arms']['control']['1']['s2'][0]['confidence'] == 77

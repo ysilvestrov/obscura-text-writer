@@ -45,11 +45,13 @@ def out_dir(label: str) -> Path:
     return Path(ROOT) / 'runs' / label
 
 
-def transport(model: str, label: str, client=None, effort: str | None = None, cap: Decimal | None = None):
+def transport(model: str, label: str, client=None, effort: str | None = None, cap: Decimal | None = None,
+              max_output_tokens: int | None = None):
     d = out_dir(label)
     ledger = run.run_ledger(Path(ROOT) / 'spend.json', d, RUN_CAP if cap is None else cap)
+    extra = {'max_output_tokens': max_output_tokens} if max_output_tokens else {}
     return run.Metered(model, ledger, Path(ROOT) / 'cache', client, effort=effort, billing_dir=Path(ROOT) / 'billing',
-                       log_path=d / 'calls.jsonl')
+                       log_path=d / 'calls.jsonl', **extra)
 
 
 def _load(path) -> dict:
@@ -89,6 +91,13 @@ def cmd_tag(a, client=None) -> int:
 
 
 # ---------- stage 2 ----------
+
+def _tag(a) -> str | None:
+    """Variant tag of labels and files: the variant, plus '@v2' for the iteration 3 prompt."""
+    if getattr(a, 'prompt', 'v1') == 'v2':
+        return f'{a.variant or "base"}@v2'
+    return a.variant
+
 
 def _variant(name: str | None) -> dict:
     return cards.load_variants()[name or 'base']
@@ -195,9 +204,11 @@ def cmd_arbiter(a, client=None) -> int:
               f'{a.repeats}, estimate ${total:.2f}')
         return 0
     t = transport(a.model, a.label, client, cap=a.run_cap)
-    prefix = f'cards:arb:{a.variant}:{a.model}' if a.variant else f'cards:arb:{a.model}'
-    out = {'model': a.model, 'variant': a.variant or 'base', 'categories': tagged['categories'], 'repeats': a.repeats,
-           'arms': {}, 'dropped': 0, 'transitions': 0, 'failed': []}
+    tag = _tag(a)
+    system, schema = cards.PROMPTS[a.prompt]
+    prefix = f'cards:arb:{tag}:{a.model}' if tag else f'cards:arb:{a.model}'
+    out = {'model': a.model, 'variant': a.variant or 'base', 'prompt': a.prompt, 'categories': tagged['categories'],
+           'repeats': a.repeats, 'arms': {}, 'dropped': 0, 'transitions': 0, 'bad_confidence': 0, 'failed': []}
     for arm, scenes in plan.items():
         out['arms'][arm] = {}
         for r in range(1, a.repeats + 1):
@@ -209,7 +220,7 @@ def cmd_arbiter(a, client=None) -> int:
                     for attempt in range(2):  # a runaway reasoning answer (output limit) is retried once
                         salt = (f'r{r}' if r > 1 else '') + (f':retry{attempt}' if attempt else '')
                         try:
-                            reply = t.call('card_arbiter', cards.ARBITER_SYSTEM, req['user'], cards.ARBITER_SCHEMA,
+                            reply = t.call('card_arbiter', system, req['user'], schema,
                                            f'{prefix}:{arm}:{sid}:r{r}:{k}', salt=salt)
                             break
                         except TransportError as exc:
@@ -218,7 +229,8 @@ def cmd_arbiter(a, client=None) -> int:
                     if reply is None:
                         out['failed'].append(f'{arm}:{sid}:r{r}:{k}')
                         continue
-                    pairs = cards.parse_pairs(reply, req)
+                    pairs = cards.parse_pairs(reply, req, scored=a.prompt == 'v2')
+                    out['bad_confidence'] += sum(1 for x in pairs if x.get('bad_confidence'))
                     out['dropped'] += len(json.loads(reply)['pairs']) - len(pairs)
                     found[sid] += pairs
                 prior = data['arms'][arm]['scenes'][sid]['prior']
@@ -226,9 +238,211 @@ def cmd_arbiter(a, client=None) -> int:
                 out['transitions'] += len(found[sid]) - len(kept)
                 found[sid] = cards.dedupe_pairs(kept)
             out['arms'][arm][str(r)] = found
-    suffix = f'-{a.variant}' if a.variant else ''
+    suffix = f'-{tag}' if tag else ''
     _save(out_dir(a.label) / f'arbiter-{a.model}{suffix}.json', out)
     print(a.model, {arm: sum(len(p) for p in v['1'].values()) for arm, v in out['arms'].items()}, 'pairs in r1')
+    return 0
+
+
+# ---------- iteration 3: the filter judge ----------
+
+FILTER_MAX_OUTPUT = 4000
+
+
+def _filter_jobs(res: dict) -> tuple[list, list]:
+    """(arm, repeat, scene, middle-band pairs) for the judge: C's scenes (>= CROWD in the middle band) first, then the
+    rest of D. The request of a scene is the same in C and D."""
+    first, rest = [], []
+    for arm, reps in res['arms'].items():
+        for r, scenes in reps.items():
+            for sid, pairs in scenes.items():
+                _, judged = cards.route(pairs, 'D')
+                if judged:
+                    job = (arm, r, sid, [pairs[i] for i in judged])
+                    (first if cards.route(pairs, 'C')[1] else rest).append(job)
+    return first, rest
+
+
+def cmd_filter(a, client=None) -> int:
+    from continuity_bench.ledger import BudgetExceeded
+    data, tag = _load(a.export), _tag(a)
+    res = _load(out_dir(a.label) / f'arbiter-{HAIKU}-{tag}.json')
+    first, rest = _filter_jobs(res)
+    corpus = run.load_corpus('dev', None)
+    texts = {'patched': {s.id: s.text for s in corpus.patched}, 'control': {s.id: s.text for s in corpus.control}}
+    reqs = [(job, cards.filter_request(job[2], job[3], data['arms'][job[0]]['versions'], texts[job[0]]))
+            for job in first + rest]
+    if not a.paid:
+        total = sum(estimate(a.filter_model, cards.FILTER_SYSTEM, q['user'], 800) for _, q in reqs)
+        print(f'filter {a.filter_model}: {len(first)} C scenes + {len(rest)} other D scenes, estimate ${total:.2f}')
+        return 0
+    t = transport(a.filter_model, a.label, client, effort='low', cap=a.run_cap, max_output_tokens=FILTER_MAX_OUTPUT)
+    out = {'model': a.filter_model, 'tag': tag, 'arms': {}, 'undecided': 0, 'no_text': 0, 'stopped': None,
+           'c_scenes': len(first), 'd_scenes': len(first) + len(rest)}
+    for n, ((arm, r, sid, _), q) in enumerate(reqs):
+        try:
+            got, undecided = cards.run_filter(t, q, f'cards:filter:{a.filter_model}:{arm}:{sid}:r{r}', f'r{r}')
+        except BudgetExceeded:
+            out['stopped'] = 'C' if n < len(first) else 'D'
+            break
+        out['arms'].setdefault(arm, {}).setdefault(r, {})[sid] = got
+        out['undecided'] += undecided
+        out['no_text'] += q['user'].count(cards.NO_TEXT)
+    _save(out_dir(a.label) / f'filter-{a.filter_model}-{tag}.json', out)
+    print({k: v for k, v in out.items() if k != 'arms'})
+    return 0
+
+
+def _scene_costs(label: str, prefix: str) -> dict[tuple[str, str, str], float]:
+    """(arm, scene, repeat) -> cost of the calls whose label starts with `prefix` (`cards:arb:<tag>:` or
+    `cards:filter:`): <prefix><model>:<arm>:<scene>:r<N>[:k]. Each (label, cache key) counts once."""
+    path = out_dir(label) / 'calls.jsonl'
+    acc: dict[tuple, float] = {}
+    seen: set[tuple[str, str]] = set()
+    for line in (path.read_text(encoding='utf-8').splitlines() if path.exists() else ()):
+        c = json.loads(line)
+        if not c['label'].startswith(prefix) or (c['label'], c['key']) in seen:
+            continue
+        seen.add((c['label'], c['key']))
+        _, arm, sid, rep = c['label'][len(prefix):].split(':')[:4]
+        usd = float(c['orig_usd'] if c.get('cached') and c.get('orig_usd') else c['usd'])
+        k = (arm, sid, rep.removeprefix('r'))
+        acc[k] = acc.get(k, 0.0) + usd
+    return acc
+
+
+def _config_cost(arb: dict, filt: dict, judged: set) -> dict[str, float]:
+    """Per arm: mean over (scene, repeat) with arbiter calls of arbiter cost + filter cost when this configuration
+    sent that scene to the judge."""
+    out: dict[str, list[float]] = {}
+    for k, usd in arb.items():
+        out.setdefault(k[0], []).append(usd + (filt.get(k, 0.0) if k in judged else 0.0))
+    return {arm: sum(v) / len(v) for arm, v in out.items()}
+
+
+def _select(results: dict[str, dict]) -> str | None:
+    """Spec sec. 4: gate, then the highest recall (ties within 1/27), the fewest alarms (ties within 0.2), cheapest."""
+    ok = {c: r for c, r in results.items() if r['verdict'] == 'проходить'}
+    if not ok:
+        return None
+    top = max(r['recall']['all27'] for r in ok.values())
+    tied = {c: r for c, r in ok.items() if r['recall']['all27'] >= top - 1 / 27 - 1e-9}
+    low = min(r['alarms_per_10k'] for r in tied.values())
+    tied = {c: r for c, r in tied.items() if r['alarms_per_10k'] <= low + 0.2 + 1e-9}
+    return min(tied, key=lambda c: (tied[c]['cost_per_scene']['control'], c))
+
+
+def cmd_analyze_v2(a, client=None) -> int:
+    data, tag = _load(a.export), _tag(a)
+    corpus = run.load_corpus('dev', None)
+    texts = {'patched': {s.id: s.text for s in corpus.patched}, 'control': {s.id: s.text for s in corpus.control}}
+    errors = {p.id for p in corpus.patches}
+    old = {p for p, e in data['errors'].items() if e['old']}
+    groups = {'all27': errors, 'new18': errors - old, 'old9': old}
+    words = _control_words(corpus.control, set(data['arms']['control']['scenes']))
+    base = _base_hits(corpus, set(data['arms']['patched']['scenes']))
+    res = _load(out_dir(a.label) / f'arbiter-{HAIKU}-{tag}.json')
+    fpath = out_dir(a.label) / f'filter-{a.filter_model}-{tag}.json'
+    filt = _load(fpath) if fpath.exists() else {'arms': {}, 'stopped': 'C', 'undecided': 0, 'no_text': 0}
+    arb_cost, filt_cost = _scene_costs(a.label, f'cards:arb:{tag}:'), _scene_costs(a.label, 'cards:filter:')
+    judge_t = transport(HAIKU, a.label, client, cap=a.run_cap) if a.paid else None
+    versions = {arm: data['arms'][arm]['versions'] for arm in data['arms']}
+    reps = sorted(res['arms']['patched'], key=int)
+
+    def decisions(arm, r, sid):
+        return filt['arms'].get(arm, {}).get(r, {}).get(sid, {})
+
+    def score_rep(keep, r, jtag):
+        """keep(arm, r, sid, pairs) -> pairs shown. Hits, alarms and review rows of one repeat."""
+        pairs = [(sid, p) for sid, ps in res['arms']['patched'][r].items() for p in keep('patched', r, sid, ps)]
+        fs = [cards.finding(sid, p, versions['patched'], texts['patched']) for sid, p in pairs]
+        hits = set(score.classify(fs, corpus.patches, corpus.patched).hits)
+        cpairs = [(sid, p) for sid, ps in res['arms']['control'][r].items() for p in keep('control', r, sid, ps)]
+        cfs = [cards.finding(sid, p, versions['control'], texts['control']) for sid, p in cpairs]
+        cls = score.classify(cfs, [], corpus.control)
+        judged = (judge_mod.judge({i: cfs[i] for i in cls.pending}, texts['control'], judge_t, tag=jtag)
+                  if judge_t else {})
+        baskets = {**cls.baskets, **judged}
+        fa = cards.alarms(cfs, baskets, [p['own'] for _, p in cpairs], score.FALSE_ALARM_BASKETS)
+        rows = [{'repeat': r, 'scene': f.scene, 'confidence': cpairs[i][1]['confidence'], 'basket': baskets.get(i, ''),
+                 'scene_fact': versions['control'][cpairs[i][1]['own']]['text'],
+                 'book_fact': versions['control'][cpairs[i][1]['book']]['text'], 'explanation': f.explanation}
+                for i, f in enumerate(cfs)]
+        return hits, fa, rows
+
+    def summary(hits, fa):
+        recall = {g: sum(len(h & ids) for h in hits) / (len(ids) * len(hits)) for g, ids in groups.items()}
+        union = {c: {g: sum(len((h | b) & ids) for h, b in zip(hits, bh)) / (len(ids) * len(hits))
+                     for g, ids in groups.items()} for c, bh in base.items()}
+        fa10k = sum(fa) / len(fa) * 10_000 / words if judge_t else None
+        return recall, union, fa10k
+
+    results, a_hits = {}, None
+    for config in cards.CONFIGS:
+        if (config == 'C' and filt['stopped'] == 'C') or (config == 'D' and filt['stopped']):
+            results[config] = {'config': config, 'skipped': f'filter stopped at the cap in {filt["stopped"]}'}
+            continue
+
+        def keep(arm, r, sid, ps, config=config):
+            return cards.kept(ps, config, decisions(arm, r, sid))
+        hits, fa, review, per_patch = [], [], [], {p: 0 for p in sorted(errors)}
+        for r in reps:
+            h, f, rows = score_rep(keep, r, f'cards3:{config}:r{r}')
+            hits.append(h)
+            fa.append(f)
+            review += rows
+            for p in h:
+                per_patch[p] += 1
+        if config == 'A':
+            a_hits = hits
+        recall, union, fa10k = summary(hits, fa)
+        judged = {(arm, sid, r) for arm, rr in res['arms'].items() for r, scenes in rr.items()
+                  for sid, ps in scenes.items() if cards.route(ps, config)[1]}
+        cost = _config_cost(arb_cost, filt_cost, judged)
+        sent = {arm: sum(1 for (x, _, _) in judged if x == arm) for arm in res['arms']}
+        dropped = {arm: sum(1 for (x, sid, r) in judged if x == arm
+                            for k, d in decisions(arm, r, sid).items() if d == 'drop') for arm in res['arms']}
+        lost = sorted(set().union(*a_hits) - set().union(*hits)) if a_hits else []
+        results[config] = {
+            'config': config, 'recall': recall, 'union_with_base': union, 'per_patch_found': per_patch,
+            'control_alarms_per_repeat': fa, 'alarms_per_10k': fa10k, 'judged': bool(judge_t),
+            'cost_per_scene': cost, 'scenes_sent_to_filter': sent, 'findings_dropped_by_filter': dropped,
+            'true_errors_lost_vs_A': lost,
+            'verdict': _verdict(recall['all27'], fa10k, cost.get('control'), config)}
+        if review:
+            with (out_dir(a.label) / f'review-{tag}-{config}.csv').open('w', encoding='utf-8-sig', newline='') as h:
+                w = csv.DictWriter(h, fieldnames=list(review[0]))
+                w.writeheader()
+                w.writerows(review)
+    curve = {}
+    for th in range(0, 100, 10):
+        def keep_th(arm, r, sid, ps, th=th):
+            return [p for p in ps if p['confidence'] >= th]
+        hits, fa = [], []
+        for r in reps:
+            h, f, _ = score_rep(keep_th, r, f'cards3:th{th}:r{r}')
+            hits.append(h)
+            fa.append(f)
+        recall, _, fa10k = summary(hits, fa)
+        curve[th] = {'recall_all27': recall['all27'], 'alarms_per_10k': fa10k}
+    bands = {arm: {'low': 0, 'mid': 0, 'high': 0} for arm in res['arms']}
+    for arm, rr in res['arms'].items():
+        for scenes in rr.values():
+            for ps in scenes.values():
+                for p in ps:
+                    c = p['confidence']
+                    bands[arm]['low' if c < cards.LOW else 'high' if c >= cards.HIGH else 'mid'] += 1
+    scored = {c: r for c, r in results.items() if 'skipped' not in r}
+    summary_out = {'label': a.label, 'tag': tag, 'control_words': words, 'selected': _select(scored),
+                   'filter': {k: v for k, v in filt.items() if k != 'arms'}, 'bands': bands,
+                   'bad_confidence': res.get('bad_confidence', 0), 'threshold_curve_B': curve}
+    report_dir = Path(a.report_dir or APP)
+    for c, r in results.items():
+        _save(report_dir / f'results-{c}.json', r)
+    _save(report_dir / 'results-summary.json', summary_out)
+    print(json.dumps({c: {k: r.get(k) for k in ('recall', 'alarms_per_10k', 'cost_per_scene', 'verdict', 'skipped')}
+                      for c, r in results.items()}, ensure_ascii=False, indent=1))
+    print('selected:', summary_out['selected'])
     return 0
 
 
@@ -363,7 +577,7 @@ def _control_words(control, scene_ids: set[str]) -> int:
 def build_parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser()
     sub = p.add_subparsers(dest='cmd', required=True)
-    for name in ('tag', 'coverage', 'arbiter', 'analyze'):
+    for name in ('tag', 'coverage', 'arbiter', 'filter', 'analyze'):
         s = sub.add_parser(name)
         s.add_argument('export')
         s.add_argument('--label', required=True)
@@ -376,8 +590,12 @@ def build_parser() -> argparse.ArgumentParser:
             s.add_argument('--labels', default=None, help='labels.json: error -> wrong own versions')
         if name != 'coverage':
             s.add_argument('--paid', action='store_true')
-        if name in ('arbiter', 'analyze'):
+        if name in ('arbiter', 'filter', 'analyze'):
             s.add_argument('--run-cap', type=Decimal, default=RUN_CAP, help='spend cap of the label, $')
+            s.add_argument('--prompt', choices=sorted(cards.PROMPTS), default='v1',
+                           help='arbiter prompt: v1 (iterations 1-2) or v2 (confidence, iteration 3)')
+        if name in ('filter', 'analyze'):
+            s.add_argument('--filter-model', default=SONNET, help='model of the filter judge (iteration 3)')
         if name == 'arbiter':
             s.add_argument('--model', required=True, choices=[HAIKU, SONNET])
             s.add_argument('--repeats', type=int, default=REPEATS)
@@ -392,6 +610,10 @@ def main(argv=None, client=None) -> int:
         return cmd_coverage(a)
     if a.cmd == 'arbiter':
         return cmd_arbiter(a, client)
+    if a.cmd == 'filter':
+        return cmd_filter(a, client)
+    if a.prompt == 'v2':
+        return cmd_analyze_v2(a, client)
     return cmd_analyze(a, client)
 
 
