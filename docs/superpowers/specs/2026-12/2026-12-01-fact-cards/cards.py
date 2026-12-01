@@ -188,13 +188,14 @@ def drop_transitions(pairs: list[dict], prior: dict[str, str]) -> list[dict]:
 
 
 def dedupe_pairs(pairs: list[dict]) -> list[dict]:
-    """One pair (own fact, book fact) per scene: split requests may report the same pair twice."""
-    seen, out = set(), []
+    """One pair (own fact, book fact) per scene: split requests may report the same pair twice. With confidence
+    (iteration 3) the copy with the highest confidence wins, with its explanation; the order is the first one's."""
+    best: dict[tuple, dict] = {}
     for p in pairs:
-        if (p['own'], p['book']) not in seen:
-            seen.add((p['own'], p['book']))
-            out.append(p)
-    return out
+        k = (p['own'], p['book'])
+        if k not in best or p.get('confidence', 0) > best[k].get('confidence', 0):
+            best[k] = p
+    return list(best.values())
 
 
 # ---------- arbiter ----------
@@ -214,6 +215,27 @@ ARBITER_SCHEMA = {'type': 'object', 'additionalProperties': False, 'required': [
                                'required': ['scene_fact', 'book_fact', 'explanation'],
                                'properties': {'scene_fact': {'type': 'string'}, 'book_fact': {'type': 'string'},
                                               'explanation': {'type': 'string'}}}}}}
+
+
+ARBITER_V2_SYSTEM = ARBITER_SYSTEM.replace('Use only the ids given.', (
+    'Different names or titles may refer to the same person; do not report such a pair unless the facts say they '
+    'are different people.\n'
+    'Report a conclusion drawn from arithmetic of dates, ages or durations only when both numbers are stated '
+    'explicitly.\n'
+    'A state recorded earlier may have changed between scenes even if the change was not recorded; report it only if '
+    'the facts rule the change out.\n'
+    'For each pair give confidence, an integer from 0 to 100: how likely it is that both facts really cannot be true '
+    'at the same time. Give a high confidence only to a direct incompatibility of the same property.\n'
+    'Use only the ids given.'))
+
+ARBITER_V2_SCHEMA = {'type': 'object', 'additionalProperties': False, 'required': ['pairs'], 'properties': {'pairs': {
+    'type': 'array', 'items': {'type': 'object', 'additionalProperties': False,
+                               'required': ['scene_fact', 'book_fact', 'explanation', 'confidence'],
+                               'properties': {'scene_fact': {'type': 'string'}, 'book_fact': {'type': 'string'},
+                                              'explanation': {'type': 'string'},
+                                              'confidence': {'type': 'integer'}}}}}}
+
+PROMPTS = {'v1': (ARBITER_SYSTEM, ARBITER_SCHEMA), 'v2': (ARBITER_V2_SYSTEM, ARBITER_V2_SCHEMA)}
 
 
 def arbiter_requests(buckets: dict, versions: dict[str, dict], limit: int = MAX_BOOK_FACTS) -> list[dict]:
@@ -279,13 +301,21 @@ def _id(value: str, request: dict | None = None, kind: str = '') -> str:
     return value or ''
 
 
-def parse_pairs(reply: str, request: dict) -> list[dict]:
-    """Pairs with known ids only (an unknown id is dropped, counted by the caller as `dropped`)."""
+def parse_pairs(reply: str, request: dict, scored: bool = False) -> list[dict]:
+    """Pairs with known ids only (an unknown id is dropped, counted by the caller as `dropped`). `scored` (prompt v2):
+    confidence is an integer 0-100, anything else becomes 50 (the middle band) and is flagged `bad_confidence`."""
     out = []
     for p in json.loads(reply)['pairs']:
         s, b = _id(p['scene_fact'], request, 'S'), _id(p['book_fact'], request, 'B')
         if s in request['s'] and b in request['b']:
-            out.append({'own': request['s'][s], 'book': request['b'][b], 'explanation': p['explanation']})
+            pair = {'own': request['s'][s], 'book': request['b'][b], 'explanation': p['explanation']}
+            if scored:
+                c = p.get('confidence')
+                ok = isinstance(c, int) and not isinstance(c, bool) and 0 <= c <= 100
+                pair['confidence'] = c if ok else 50
+                if not ok:
+                    pair['bad_confidence'] = True
+            out.append(pair)
     return out
 
 
@@ -307,3 +337,110 @@ def finding(scene_id: str, pair: dict, versions: dict[str, dict], texts: dict[st
 def alarms(findings: list, baskets: dict[int, str], own_of: list[str], false_baskets) -> int:
     """False alarms: findings in `false_baskets`, several with the same scene fact (scene, own version) count once."""
     return len({(findings[i].scene, own_of[i]) for i, b in baskets.items() if b in false_baskets})
+
+
+# ---------- iteration 3: routing and the filter judge ----------
+
+LOW, HIGH, CROWD = 10, 90, 3  # owner thresholds: < LOW dropped, >= HIGH shown, CROWD middle findings call the judge
+CONFIGS = ('A', 'B', 'C', 'D')
+NO_TEXT = 'text not available: the fact comes from the book memory'
+
+
+def route(pairs: list[dict], config: str) -> tuple[list[int], list[int]]:
+    """Indexes of a scene's pairs shown without the judge and sent to the judge, by configuration (spec sec. 1):
+    A all shown; B drops < LOW; C drops < LOW, shows >= HIGH, middle band shown when fewer than CROWD, else judged;
+    D like C but the middle band is always judged."""
+    if config == 'A':
+        return list(range(len(pairs))), []
+    kept = [i for i, p in enumerate(pairs) if p['confidence'] >= LOW]
+    if config == 'B':
+        return kept, []
+    mid = [i for i in kept if pairs[i]['confidence'] < HIGH]
+    high = [i for i in kept if pairs[i]['confidence'] >= HIGH]
+    if config == 'C' and len(mid) < CROWD:
+        return kept, []
+    return high, mid
+
+
+def key(pair: dict) -> str:
+    return f"{pair['own']}|{pair['book']}"
+
+
+def kept(pairs: list[dict], config: str, decisions: dict[str, str]) -> list[dict]:
+    """Pairs a configuration shows: unjudged ones by `route`, judged ones unless the judge dropped them (a judged
+    pair with no decision is kept)."""
+    shown, judged = route(pairs, config)
+    keep = set(shown) | {i for i in judged if decisions.get(key(pairs[i]), 'keep') != 'drop'}
+    return [p for i, p in enumerate(pairs) if i in keep]
+
+
+def paragraph(texts: dict[str, str], origin: str, quote: str | None) -> str:
+    """The paragraph of `origin` holding `quote` (normalized as the stand matches quotes), else NO_TEXT."""
+    from continuity_bench import score
+    if not quote or origin not in texts:
+        return NO_TEXT
+    for par in (x.strip() for x in texts[origin].split('\n\n')):
+        if par and score._present_in(score._norm(par), quote):
+            return par
+    return NO_TEXT
+
+
+FILTER_SYSTEM = (
+    'You review possible continuity errors that a checker found in a scene of a novel. Each finding pairs a fact of '
+    'this scene with a fact of an earlier scene and says why they cannot both be true.\n'
+    'Read the scene and, for each finding, the paragraph the earlier fact comes from. Decide keep or drop:\n'
+    '- drop when both facts can be true: a change over time, the same person under another name or title, different '
+    'aspects of the same thing, or the checker misread a fact;\n'
+    '- keep when the scene really contradicts the earlier fact, or when you cannot rule the contradiction out.\n'
+    'Answer for every finding by its number, with a short reason.')
+
+FILTER_SCHEMA = {'type': 'object', 'additionalProperties': False, 'required': ['decisions'], 'properties': {
+    'decisions': {'type': 'array', 'items': {
+        'type': 'object', 'additionalProperties': False, 'required': ['n', 'decision', 'reason'],
+        'properties': {'n': {'type': 'integer'}, 'decision': {'type': 'string', 'enum': ['keep', 'drop']},
+                       'reason': {'type': 'string'}}}}}}
+
+
+def filter_request(scene_id: str, pairs: list[dict], versions: dict[str, dict], texts: dict[str, str]) -> dict:
+    """One request per (scene, repeat): findings in (own, book) order, so C and D send the same request for a scene.
+    The arbiter's confidence is not shown."""
+    items = sorted(pairs, key=lambda p: (p['own'], p['book']))
+    lines = [f'SCENE (id: {scene_id})', '', texts.get(scene_id, NO_TEXT), '', 'FINDINGS']
+    for n, p in enumerate(items, 1):
+        own, book = versions[p['own']], versions[p['book']]
+        lines += ['', f'{n}. Scene fact: {own["text"]} (quote: {own.get("quote") or "-"})',
+                  f'   Earlier fact [{book["origin"]}]: {book["text"]} (quote: {book.get("quote") or "-"})',
+                  f'   Paragraph of the earlier fact: {paragraph(texts, book["origin"], book.get("quote"))}',
+                  f'   Checker: {p["explanation"]}']
+    return {'user': '\n'.join(lines), 'keys': [key(p) for p in items]}
+
+
+def _decisions(reply: str, n: int) -> dict[int, tuple[str, str]]:
+    try:
+        data = json.loads(reply)
+        items = data['decisions']
+    except (ValueError, KeyError, TypeError):
+        return {}
+    out = {}
+    for d in items if isinstance(items, list) else ():
+        num = d.get('n') if isinstance(d, dict) else None
+        if (isinstance(num, int) and not isinstance(num, bool) and 1 <= num <= n
+                and d.get('decision') in ('keep', 'drop') and num not in out):
+            out[num] = (d['decision'], d.get('reason') if isinstance(d.get('reason'), str) else '')
+    return out
+
+
+def run_filter(transport, request: dict, label: str, salt: str,
+               stage: str = 'card_filter') -> tuple[dict, int, dict]:
+    """Decision per finding key, the undecided count and the judge's reason per key. A partial answer repeats the
+    whole request once with salt `<salt>:retry1`; the first answer's decisions stay, the second fills the missing
+    ones; still missing -> keep (counted, reason empty)."""
+    n = len(request['keys'])
+    got = _decisions(transport.call(stage, FILTER_SYSTEM, request['user'], FILTER_SCHEMA, label, salt=salt), n)
+    if len(got) < n:
+        second = _decisions(transport.call(stage, FILTER_SYSTEM, request['user'], FILTER_SCHEMA, label,
+                                           salt=f'{salt}:retry1'), n)
+        got = {**second, **got}
+    out = {k: got[i][0] if i in got else 'keep' for i, k in enumerate(request['keys'], 1)}
+    reasons = {k: got[i][1] if i in got else '' for i, k in enumerate(request['keys'], 1)}
+    return out, n - len(got), reasons

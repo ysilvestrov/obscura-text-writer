@@ -1,0 +1,70 @@
+{
+ "label": "fact-cards-3",
+ "tag": "entity@v2",
+ "control_words": 32535,
+ "selected": "D",
+ "filter": {
+  "model": "claude-sonnet-5-5",
+  "tag": "entity@v2",
+  "undecided": 0,
+  "no_text": 0,
+  "stopped": null,
+  "c_scenes": 33,
+  "d_scenes": 80
+ },
+ "bands": {
+  "patched": {
+   "low": 0,
+   "mid": 169,
+   "high": 46
+  },
+  "control": {
+   "low": 1,
+   "mid": 32,
+   "high": 0
+  }
+ },
+ "bad_confidence": 0,
+ "threshold_curve_B": {
+  "0": {
+   "recall_all27": 0.5925925925925926,
+   "alarms_per_10k": 2.7662517289073305
+  },
+  "10": {
+   "recall_all27": 0.5925925925925926,
+   "alarms_per_10k": 2.6637979611700215
+  },
+  "20": {
+   "recall_all27": 0.5802469135802469,
+   "alarms_per_10k": 2.049075354746171
+  },
+  "30": {
+   "recall_all27": 0.5679012345679012,
+   "alarms_per_10k": 1.4343527483223197
+  },
+  "40": {
+   "recall_all27": 0.5555555555555556,
+   "alarms_per_10k": 0.9220839096357769
+  },
+  "50": {
+   "recall_all27": 0.5308641975308642,
+   "alarms_per_10k": 0.6147226064238512
+  },
+  "60": {
+   "recall_all27": 0.5061728395061729,
+   "alarms_per_10k": 0.6147226064238512
+  },
+  "70": {
+   "recall_all27": 0.4691358024691358,
+   "alarms_per_10k": 0.40981507094923414
+  },
+  "80": {
+   "recall_all27": 0.4074074074074074,
+   "alarms_per_10k": 0.10245376773730853
+  },
+  "90": {
+   "recall_all27": 0.24691358024691357,
+   "alarms_per_10k": 0.0
+  }
+ }
+}
