@@ -65,10 +65,12 @@
   "patched": 101,
   "control": 28
  },
- "true_errors_lost_vs_A": [
-  "d16",
-  "d18",
-  "d24"
- ],
+ "repeat_hits_lost_vs_A": {
+  "d05": 1,
+  "d16": 1,
+  "d18": 3,
+  "d20": 1,
+  "d24": 1
+ },
  "verdict": "проходить"
 }

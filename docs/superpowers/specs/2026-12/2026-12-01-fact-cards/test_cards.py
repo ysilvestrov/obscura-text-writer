@@ -436,14 +436,14 @@ def _dec(*items):
 def test_filter_retries_a_partial_answer_once_and_keeps_what_stays_undecided():
     req = {'user': 'u', 'keys': ['a|b', 'c|b', 'e|b']}
     t = _Seq([_dec((1, 'drop'), (2, 'keep')), _dec((1, 'keep'), (3, 'drop'))])
-    out, undecided = cards.run_filter(t, req, 'cards:filter:m:control:s:r2', 'r2')
+    out, undecided, _ = cards.run_filter(t, req, 'cards:filter:m:control:s:r2', 'r2')
     assert out == {'a|b': 'drop', 'c|b': 'keep', 'e|b': 'drop'} and undecided == 0
     assert t.calls == [('cards:filter:m:control:s:r2', 'r2'), ('cards:filter:m:control:s:r2', 'r2:retry1')]
     t = _Seq([_dec((1, 'drop')), _dec((1, 'drop'))])
-    out, undecided = cards.run_filter(t, req, 'L', 'r1')
+    out, undecided, _ = cards.run_filter(t, req, 'L', 'r1')
     assert out == {'a|b': 'drop', 'c|b': 'keep', 'e|b': 'keep'} and undecided == 2
     t = _Seq(['not json', _dec((1, 'keep'), (2, 'drop'), (3, 'keep'))])
-    assert cards.run_filter(t, req, 'L', 'r1') == ({'a|b': 'keep', 'c|b': 'drop', 'e|b': 'keep'}, 0)
+    assert cards.run_filter(t, req, 'L', 'r1')[:2] == ({'a|b': 'keep', 'c|b': 'drop', 'e|b': 'keep'}, 0)
 
 
 def test_kept_pairs_drop_what_the_judge_dropped():
@@ -476,8 +476,8 @@ def test_costs_split_arbiter_v2_and_filter_labels(tmp_path, monkeypatch):
              'orig_usd': None}]  # the retry
     (tmp_path / 'calls.jsonl').write_text('\n'.join(json.dumps(r) for r in rows), encoding='utf-8')
     assert rp._costs('x', 'entity@v2') == {'claude-haiku-5-5': {'control': [pytest.approx(0.004)]}}
-    assert rp._scene_costs('x', 'cards:arb:entity@v2:') == {('control', 's1', '1'): pytest.approx(0.004)}
-    assert rp._scene_costs('x', 'cards:filter:') == {('control', 's1', '1'): pytest.approx(0.03)}
+    assert rp._scene_costs('x', 'cards:arb:entity@v2:', rp.HAIKU) == {('control', 's1', '1'): pytest.approx(0.004)}
+    assert rp._scene_costs('x', 'cards:filter:', rp.SONNET) == {('control', 's1', '1'): pytest.approx(0.03)}
 
 
 def test_filter_jobs_put_the_c_scenes_first_and_only_the_middle_band():
@@ -523,3 +523,54 @@ def test_arbiter_v2_labels_files_and_confidence(tmp_path, monkeypatch):
     assert all(lab.startswith(f'cards:arb:entity@v2:{rp.HAIKU}:') for _, _, lab in seen)
     out = json.loads((tmp_path / f'arbiter-{rp.HAIKU}-entity@v2.json').read_text(encoding='utf-8'))
     assert out['prompt'] == 'v2' and out['arms']['control']['1']['s2'][0]['confidence'] == 77
+
+
+def test_scene_costs_keep_models_apart(tmp_path, monkeypatch):
+    rp = _probe()
+    monkeypatch.setattr(rp, 'out_dir', lambda label: tmp_path)
+    rows = [{'label': 'cards:filter:claude-sonnet-5-5:control:s1:r1', 'key': 'k1', 'cached': False, 'usd': '0.02',
+             'orig_usd': None},
+            {'label': 'cards:filter:claude-haiku-5-5:control:s1:r1', 'key': 'k2', 'cached': False, 'usd': '0.002',
+             'orig_usd': None}]
+    (tmp_path / 'calls.jsonl').write_text('\n'.join(json.dumps(r) for r in rows), encoding='utf-8')
+    assert rp._scene_costs('x', 'cards:filter:', rp.SONNET) == {('control', 's1', '1'): pytest.approx(0.02)}
+    assert rp._scene_costs('x', 'cards:filter:', rp.HAIKU) == {('control', 's1', '1'): pytest.approx(0.002)}
+
+
+def test_filter_command_defaults_to_the_v2_prompt():
+    rp = _probe()
+    a = rp.build_parser().parse_args(['filter', 'e.json', '--label', 'x', '--variant', 'entity'])
+    assert rp._tag(a) == 'entity@v2'
+
+
+def test_repeat_hits_lost_count_every_repeat():
+    rp = _probe()
+    a_hits = [{'d05', 'd18'}, {'d05', 'd18'}, {'d05'}]
+    hits = [{'d05'}, {'d05', 'd18'}, set()]
+    assert rp._lost_vs(a_hits, hits) == {'d05': 1, 'd18': 1}
+
+
+def test_filter_decisions_ignore_a_boolean_number_and_keep_reasons():
+    req = {'user': 'u', 'keys': ['a|b', 'c|b']}
+    bad = json.dumps({'decisions': [{'n': True, 'decision': 'drop', 'reason': 'x'},
+                                    {'n': 2, 'decision': 'drop', 'reason': 'same person'}]})
+    good = json.dumps({'decisions': [{'n': 1, 'decision': 'keep', 'reason': 'real'}]})
+    out, undecided, reasons = cards.run_filter(_Seq([bad, good]), req, 'L', 'r1')
+    assert out == {'a|b': 'keep', 'c|b': 'drop'} and undecided == 0
+    assert reasons == {'a|b': 'real', 'c|b': 'same person'}
+
+
+def test_confidence_bounds_and_types():
+    req = {'s': {'S1': 'o1'}, 'b': {'B1': 'b1'}, 'texts': {}}
+    confs = [0, 100, -1, True, 7.5]
+    reply = json.dumps({'pairs': [{'scene_fact': 'S1', 'book_fact': 'B1', 'explanation': '', 'confidence': c}
+                                  for c in confs]})
+    assert [p['confidence'] for p in cards.parse_pairs(reply, req, scored=True)] == [0, 100, 50, 50, 50]
+
+
+def test_config_cost_of_d_and_a_filter_only_scene():
+    rp = _probe()
+    arb = {('control', 's1', '1'): 0.004, ('control', 's2', '1'): 0.002}
+    filt = {('control', 's1', '1'): 0.02, ('control', 's2', '1'): 0.01, ('control', 's9', '1'): 1.0}
+    judged = {('control', 's1', '1'), ('control', 's2', '1'), ('control', 's9', '1')}
+    assert rp._config_cost(arb, filt, judged) == {'control': pytest.approx(0.018)}

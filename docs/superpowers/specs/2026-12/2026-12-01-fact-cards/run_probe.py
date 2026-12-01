@@ -281,21 +281,24 @@ def cmd_filter(a, client=None) -> int:
            'c_scenes': len(first), 'd_scenes': len(first) + len(rest)}
     for n, ((arm, r, sid, _), q) in enumerate(reqs):
         try:
-            got, undecided = cards.run_filter(t, q, f'cards:filter:{a.filter_model}:{arm}:{sid}:r{r}', f'r{r}')
+            got, undecided, why = cards.run_filter(t, q, f'cards:filter:{a.filter_model}:{arm}:{sid}:r{r}',
+                                                   f'r{r}')
         except BudgetExceeded:
             out['stopped'] = 'C' if n < len(first) else 'D'
             break
         out['arms'].setdefault(arm, {}).setdefault(r, {})[sid] = got
+        out.setdefault('reasons', {}).setdefault(arm, {}).setdefault(r, {})[sid] = why
         out['undecided'] += undecided
         out['no_text'] += q['user'].count(cards.NO_TEXT)
     _save(out_dir(a.label) / f'filter-{a.filter_model}-{tag}.json', out)
-    print({k: v for k, v in out.items() if k != 'arms'})
+    print({k: v for k, v in out.items() if k not in ('arms', 'reasons')})
     return 0
 
 
-def _scene_costs(label: str, prefix: str) -> dict[tuple[str, str, str], float]:
+def _scene_costs(label: str, prefix: str, model: str) -> dict[tuple[str, str, str], float]:
     """(arm, scene, repeat) -> cost of the calls whose label starts with `prefix` (`cards:arb:<tag>:` or
-    `cards:filter:`): <prefix><model>:<arm>:<scene>:r<N>[:k]. Each (label, cache key) counts once."""
+    `cards:filter:`): <prefix><model>:<arm>:<scene>:r<N>[:k], of `model` only (models never mix). Each (label,
+    cache key) counts once."""
     path = out_dir(label) / 'calls.jsonl'
     acc: dict[tuple, float] = {}
     seen: set[tuple[str, str]] = set()
@@ -304,11 +307,22 @@ def _scene_costs(label: str, prefix: str) -> dict[tuple[str, str, str], float]:
         if not c['label'].startswith(prefix) or (c['label'], c['key']) in seen:
             continue
         seen.add((c['label'], c['key']))
-        _, arm, sid, rep = c['label'][len(prefix):].split(':')[:4]
+        m, arm, sid, rep = c['label'][len(prefix):].split(':')[:4]
+        if m != model:
+            continue
         usd = float(c['orig_usd'] if c.get('cached') and c.get('orig_usd') else c['usd'])
         k = (arm, sid, rep.removeprefix('r'))
         acc[k] = acc.get(k, 0.0) + usd
     return acc
+
+
+def _lost_vs(a_hits: list[set], hits: list[set]) -> dict[str, int]:
+    """Planted errors found by A but not by a configuration, counted per repeat."""
+    out: dict[str, int] = {}
+    for ah, h in zip(a_hits, hits):
+        for p in ah - h:
+            out[p] = out.get(p, 0) + 1
+    return dict(sorted(out.items()))
 
 
 def _config_cost(arb: dict, filt: dict, judged: set) -> dict[str, float]:
@@ -344,7 +358,8 @@ def cmd_analyze_v2(a, client=None) -> int:
     res = _load(out_dir(a.label) / f'arbiter-{HAIKU}-{tag}.json')
     fpath = out_dir(a.label) / f'filter-{a.filter_model}-{tag}.json'
     filt = _load(fpath) if fpath.exists() else {'arms': {}, 'stopped': 'C', 'undecided': 0, 'no_text': 0}
-    arb_cost, filt_cost = _scene_costs(a.label, f'cards:arb:{tag}:'), _scene_costs(a.label, 'cards:filter:')
+    arb_cost = _scene_costs(a.label, f'cards:arb:{tag}:', HAIKU)
+    filt_cost = _scene_costs(a.label, 'cards:filter:', a.filter_model)
     judge_t = transport(HAIKU, a.label, client, cap=a.run_cap) if a.paid else None
     versions = {arm: data['arms'][arm]['versions'] for arm in data['arms']}
     reps = sorted(res['arms']['patched'], key=int)
@@ -364,7 +379,9 @@ def cmd_analyze_v2(a, client=None) -> int:
                   if judge_t else {})
         baskets = {**cls.baskets, **judged}
         fa = cards.alarms(cfs, baskets, [p['own'] for _, p in cpairs], score.FALSE_ALARM_BASKETS)
+        why = filt.get('reasons', {}).get('control', {}).get(r, {})
         rows = [{'repeat': r, 'scene': f.scene, 'confidence': cpairs[i][1]['confidence'], 'basket': baskets.get(i, ''),
+                 'filter_reason': why.get(f.scene, {}).get(cards.key(cpairs[i][1]), ''),
                  'scene_fact': versions['control'][cpairs[i][1]['own']]['text'],
                  'book_fact': versions['control'][cpairs[i][1]['book']]['text'], 'explanation': f.explanation}
                 for i, f in enumerate(cfs)]
@@ -402,12 +419,12 @@ def cmd_analyze_v2(a, client=None) -> int:
         sent = {arm: sum(1 for (x, _, _) in judged if x == arm) for arm in res['arms']}
         dropped = {arm: sum(1 for (x, sid, r) in judged if x == arm
                             for k, d in decisions(arm, r, sid).items() if d == 'drop') for arm in res['arms']}
-        lost = sorted(set().union(*a_hits) - set().union(*hits)) if a_hits else []
+        lost = _lost_vs(a_hits, hits) if a_hits else {}
         results[config] = {
             'config': config, 'recall': recall, 'union_with_base': union, 'per_patch_found': per_patch,
             'control_alarms_per_repeat': fa, 'alarms_per_10k': fa10k, 'judged': bool(judge_t),
             'cost_per_scene': cost, 'scenes_sent_to_filter': sent, 'findings_dropped_by_filter': dropped,
-            'true_errors_lost_vs_A': lost,
+            'repeat_hits_lost_vs_A': lost,
             'verdict': _verdict(recall['all27'], fa10k, cost.get('control'), config)}
         if review:
             with (out_dir(a.label) / f'review-{tag}-{config}.csv').open('w', encoding='utf-8-sig', newline='') as h:
@@ -434,7 +451,7 @@ def cmd_analyze_v2(a, client=None) -> int:
                     bands[arm]['low' if c < cards.LOW else 'high' if c >= cards.HIGH else 'mid'] += 1
     scored = {c: r for c, r in results.items() if 'skipped' not in r}
     summary_out = {'label': a.label, 'tag': tag, 'control_words': words, 'selected': _select(scored),
-                   'filter': {k: v for k, v in filt.items() if k != 'arms'}, 'bands': bands,
+                   'filter': {k: v for k, v in filt.items() if k not in ('arms', 'reasons')}, 'bands': bands,
                    'bad_confidence': res.get('bad_confidence', 0), 'threshold_curve_B': curve}
     report_dir = Path(a.report_dir or APP)
     for c, r in results.items():
@@ -505,7 +522,7 @@ def cmd_analyze(a, client=None) -> int:
     files = sorted(out_dir(a.label).glob(f'arbiter-*-{a.variant}.json' if a.variant else 'arbiter-*.json'))
     for path in files:
         res = _load(path)
-        if res.get('variant', 'base') != (a.variant or 'base'):
+        if res.get('variant', 'base') != (a.variant or 'base') or res.get('prompt', 'v1') != 'v1':
             continue
         model, versions = res['model'], {arm: data['arms'][arm]['versions'] for arm in data['arms']}
         hits, fa, per_patch = [], [], {p: 0 for p in sorted(errors)}
@@ -592,8 +609,8 @@ def build_parser() -> argparse.ArgumentParser:
             s.add_argument('--paid', action='store_true')
         if name in ('arbiter', 'filter', 'analyze'):
             s.add_argument('--run-cap', type=Decimal, default=RUN_CAP, help='spend cap of the label, $')
-            s.add_argument('--prompt', choices=sorted(cards.PROMPTS), default='v1',
-                           help='arbiter prompt: v1 (iterations 1-2) or v2 (confidence, iteration 3)')
+            s.add_argument('--prompt', choices=sorted(cards.PROMPTS), default='v2' if name == 'filter' else 'v1',
+                           help='arbiter prompt: v1 (iterations 1-2) or v2 (confidence, iteration 3; filter default)')
         if name in ('filter', 'analyze'):
             s.add_argument('--filter-model', default=SONNET, help='model of the filter judge (iteration 3)')
         if name == 'arbiter':

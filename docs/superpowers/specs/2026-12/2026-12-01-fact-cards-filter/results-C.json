@@ -65,8 +65,9 @@
   "patched": 74,
   "control": 10
  },
- "true_errors_lost_vs_A": [
-  "d24"
- ],
+ "repeat_hits_lost_vs_A": {
+  "d18": 2,
+  "d24": 1
+ },
  "verdict": "не проходить"
 }

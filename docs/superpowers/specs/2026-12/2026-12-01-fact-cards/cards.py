@@ -415,7 +415,7 @@ def filter_request(scene_id: str, pairs: list[dict], versions: dict[str, dict], 
     return {'user': '\n'.join(lines), 'keys': [key(p) for p in items]}
 
 
-def _decisions(reply: str, n: int) -> dict[int, str]:
+def _decisions(reply: str, n: int) -> dict[int, tuple[str, str]]:
     try:
         data = json.loads(reply)
         items = data['decisions']
@@ -423,20 +423,24 @@ def _decisions(reply: str, n: int) -> dict[int, str]:
         return {}
     out = {}
     for d in items if isinstance(items, list) else ():
-        if (isinstance(d, dict) and isinstance(d.get('n'), int) and 1 <= d['n'] <= n
-                and d.get('decision') in ('keep', 'drop') and d['n'] not in out):
-            out[d['n']] = d['decision']
+        num = d.get('n') if isinstance(d, dict) else None
+        if (isinstance(num, int) and not isinstance(num, bool) and 1 <= num <= n
+                and d.get('decision') in ('keep', 'drop') and num not in out):
+            out[num] = (d['decision'], d.get('reason') if isinstance(d.get('reason'), str) else '')
     return out
 
 
-def run_filter(transport, request: dict, label: str, salt: str, stage: str = 'card_filter') -> tuple[dict, int]:
-    """Decision per finding key. A partial answer repeats the whole request once with salt `<salt>:retry1`; the first
-    answer's decisions stay, the second fills the missing ones; still missing -> keep (counted)."""
+def run_filter(transport, request: dict, label: str, salt: str,
+               stage: str = 'card_filter') -> tuple[dict, int, dict]:
+    """Decision per finding key, the undecided count and the judge's reason per key. A partial answer repeats the
+    whole request once with salt `<salt>:retry1`; the first answer's decisions stay, the second fills the missing
+    ones; still missing -> keep (counted, reason empty)."""
     n = len(request['keys'])
     got = _decisions(transport.call(stage, FILTER_SYSTEM, request['user'], FILTER_SCHEMA, label, salt=salt), n)
     if len(got) < n:
         second = _decisions(transport.call(stage, FILTER_SYSTEM, request['user'], FILTER_SCHEMA, label,
                                            salt=f'{salt}:retry1'), n)
         got = {**second, **got}
-    out = {k: got.get(i, 'keep') for i, k in enumerate(request['keys'], 1)}
-    return out, n - len(got)
+    out = {k: got[i][0] if i in got else 'keep' for i, k in enumerate(request['keys'], 1)}
+    reasons = {k: got[i][1] if i in got else '' for i, k in enumerate(request['keys'], 1)}
+    return out, n - len(got), reasons

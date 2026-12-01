@@ -65,6 +65,6 @@
   "patched": 0,
   "control": 0
  },
- "true_errors_lost_vs_A": [],
+ "repeat_hits_lost_vs_A": {},
  "verdict": "не проходить"
 }
