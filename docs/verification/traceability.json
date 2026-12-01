@@ -10417,7 +10417,7 @@
     {
       "id": "SCENE-OUTLINE-S01",
       "requirement": "SCENE-OUTLINE",
-      "scope": "Запит, кількість пунктів, системний текст конспекту, відбиток, власний промпт, збереження з позначкою й режим сцени, готовність. Модель — фейковий шлюз; якість конспекту справжньої моделі не перевіряється. Кнопка інтерфейсу — в обв’язці.",
+      "scope": "Запит, кількість пунктів, системний текст конспекту, відбиток, власний промпт, збереження з позначкою й режим сцени, готовність; кнопка з меню «Чернетка / Конспект», пам’ять вибору й недоступне сховище (Playwright). Модель — фейковий шлюз; якість конспекту справжньої моделі не перевіряється.",
       "tests": [
         "tests/generation/test_outline_stage.py::test_variant_only_for_stage_draft",
         "tests/generation/test_outline_stage.py::test_beat_range_scales_with_words",
@@ -10427,22 +10427,33 @@
         "tests/generation/test_outline_stage.py::test_outline_refused_outside_draft",
         "tests/generation/test_outline_stage.py::test_stage_saves_outline_and_sets_mode",
         "tests/generation/test_outline_stage.py::test_readiness_previews_outline",
-        "tests/generation/test_outline_stage.py::test_readiness_outline_ignores_broken_custom_prompt"
-      ]
+        "tests/generation/test_outline_stage.py::test_readiness_outline_ignores_broken_custom_prompt",
+        "tests/web/test_outline_ui.py::test_outline_texts_in_both_languages",
+        "tests/web/test_outline_ui.py::test_workspace_has_the_variant_menu_button"
+      ],
+      "manual": {
+        "procedure": "docs/verification/manual.md#scene-outline-browser",
+        "reason": "check_docs.py індексує лише pytest; Playwright cases tests/web/browser/scene-outline.spec.mjs виконуються окремим runner, цей зв’язок не є доказом виконання."
+      }
     },
     {
       "id": "SCENE-OUTLINE-S08",
       "requirement": "SCENE-OUTLINE",
-      "scope": "Серверна частина «Це вже мій текст»: нова версія без позначки з родоводом, режим лишається, відмова для не-конспекту, HTTP. Пункт меню інтерфейсу — в обв’язці.",
+      "scope": "«Це вже мій текст»: нова версія без позначки з родоводом, режим лишається, відмова для не-конспекту, HTTP; дія в історії версій інтерфейсу з підтвердженням (Playwright).",
       "tests": [
         "tests/storage/test_outline_mode_transitions.py::test_unmark_outline",
-        "tests/storage/test_outline_mode_transitions.py::test_http_unmark_and_restore"
-      ]
+        "tests/storage/test_outline_mode_transitions.py::test_http_unmark_and_restore",
+        "tests/web/test_outline_ui.py::test_workspace_has_the_variant_menu_button"
+      ],
+      "manual": {
+        "procedure": "docs/verification/manual.md#scene-outline-browser",
+        "reason": "check_docs.py індексує лише pytest; Playwright cases tests/web/browser/scene-outline.spec.mjs виконуються окремим runner, цей зв’язок не є доказом виконання."
+      }
     },
     {
       "id": "SCENE-OUTLINE-S04",
       "requirement": "SCENE-OUTLINE",
-      "scope": "Серверні відмови: цикл редактури, контекст edit у трьох режимах і завдання чату, «Взяти як прозу» (422 і сумісність старого клієнта), оцінювання edit_pair, переписування за коментарями, зв’язок прози за побудовою. Приховування кнопок в інтерфейсі — в обв’язці.",
+      "scope": "Серверні відмови: цикл редактури, контекст edit у трьох режимах і завдання чату, «Взяти як прозу» (422 і сумісність старого клієнта), оцінювання edit_pair, переписування за коментарями, зв’язок прози за побудовою. Приховування кнопок в інтерфейсі — SCENE-OUTLINE-S11.",
       "tests": [
         "tests/generation/test_outline_guards.py::test_editor_loop_refuses_outline",
         "tests/generation/test_outline_guards.py::test_editor_loop_uses_prose_when_outline_is_draft_head",
@@ -10512,6 +10523,19 @@
         "tests/mcp/test_outline_bridge.py::test_chat_save_over_outline_resets_mode",
         "tests/mcp/test_outline_bridge.py::test_outline_refused_in_chat_and_author_modes"
       ]
+    },
+    {
+      "id": "SCENE-OUTLINE-S11",
+      "requirement": "SCENE-OUTLINE",
+      "scope": "Голова-конспект на вкладці «Чернетка»: позначка, «Відкрити Ghost Mode», приховані «Взяти як прозу» й редактура (Playwright); статус «конспект» у списку сцен і draft_form у material_status.",
+      "tests": [
+        "tests/web/test_outline_ui.py::test_material_status_flags_an_outline_draft_head",
+        "tests/web/test_outline_ui.py::test_outline_texts_in_both_languages"
+      ],
+      "manual": {
+        "procedure": "docs/verification/manual.md#scene-outline-browser",
+        "reason": "check_docs.py індексує лише pytest; Playwright cases tests/web/browser/scene-outline.spec.mjs виконуються окремим runner, цей зв’язок не є доказом виконання."
+      }
     }
   ]
 }

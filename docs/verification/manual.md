@@ -275,6 +275,11 @@ SECURITY-002-S06, SECURITY-002-S07. Автоматична частина — Pl
 
 MODEL-005-S01, MODEL-005-S02. Автоматична частина — Playwright `tests/web/browser/model-picker.spec.mjs` (дев’ять cases на desktop і mobile: позначки й типовий фільтр приватності, режим JSON Schema із заблокованим фільтром, Venice-модель без Uncensored, ручний ID поза каталогом, очищення списку після зміни провайдера, вибір рядка з клавіатури, локальна модель із невідомою підтримкою в режимі JSON Schema вибирається й зберігається, сортування з `aria-sort`, рядки не змінюють модель під час збереження форми): `node frontend/node_modules/@playwright/test/cli.js test tests/web/browser/model-picker.spec.mjs --config frontend/playwright.config.mjs`. Цей зв’язок не є доказом виконання; фактичний запуск фіксується окремо.
 
+<a id="scene-outline-browser"></a>
+## Конспект сцени в інтерфейсі
+
+SCENE-OUTLINE-S01, SCENE-OUTLINE-S08, SCENE-OUTLINE-S11. Автоматична частина — Playwright `tests/web/browser/scene-outline.spec.mjs` (фікстури `/test-draft-writer` і `/test-scene-outline`, нейтральний текст про прогулянку парком): кнопка з меню «Чернетка / Конспект» на кроці «Завдання» (клавіатура: Enter, стрілки, Escape), вибір «Конспект» змінює підпис основної дії, готовність запитується з `draft_variant=outline`, запуск несе `draft_variant: 'outline'`, а готовий конспект відкривається з позначкою; вибір пам’ятається після перезавантаження й повертається на «Чернетку»; зі сховищем, що кидає виняток на ключах `obscura.draftVariant.*`, — «Чернетка» й звичайний запуск без помилки; голова-конспект — позначка «Конспект», «Відкрити Ghost Mode» відкриває Ghost Mode, «Взяти як прозу» й редактура приховані, у списку сцен статус «конспект»; незбережена правка конспекту зберігається як конспект і Ghost Mode відкривається вже над нею; «Це вже мій текст» в історії версій після підтвердження викликає `unmark-outline`, позначка зникає. Запуск: `node frontend/node_modules/@playwright/test/cli.js test tests/web/browser/scene-outline.spec.mjs --config frontend/playwright.config.mjs`. Цей зв’язок не є доказом виконання; фактичний запуск фіксується окремо.
+
 <a id="writer-variant-browser"></a>
 ## Окрема модель письменника для сцен 0–1 у браузері
 

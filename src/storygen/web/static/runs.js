@@ -12,6 +12,7 @@ import {authorMode} from './workspace-state.js';
 // R-49 (WRITING-MODE-S09): runs that write prose are not offered in a «Пишу сам» story.
 const PROSE_OPERATIONS=new Set(['draft','edit_loop','scene','remaining']);
 import {assertReadyDispatch} from './workspace-state.js';
+import {draftVariant} from './draft-variant.js';
 import {operationReason,confirmationText,runKind,controlReason,materialReason,editorLoopOperation,auditResumeReason,auditFinishable} from './run-readiness.js';
 // STORE-FOOTER: the Store page has no extra actions; their buttons then live in a detached node.
 const controls=document.querySelector('#generation-controls')||document.createElement('div'),status=document.querySelector('#run-status'),live=document.querySelector('#live-text');
@@ -98,6 +99,9 @@ async function loadReadiness(options={}){
     entered=true;
     if(options.signal?.aborted)throw new DOMException('Cancelled','AbortError');
     if(options.background)options={...options,operation:extraControls?.open?null:currentOperation()};
+    // SCENE-OUTLINE-S01: the brief step previews the variant its primary action will run; the server applies it to `draft` only.
+    // Only for the primary's own operation: with all operations listed, the extra-actions «Чернетка» stays a prose preview.
+    if(options.background&&options.operation==='draft'&&state.mode==='brief'&&draftVariant(state.scene?.id)==='outline')options.draft_variant='outline';
     return await loadReadinessNow(options)
   }catch(error){if(error.name==='AbortError'&&!entered)scheduleReadiness();throw error}
   finally{if(entered)release();else previous.then(release)}
@@ -107,12 +111,14 @@ async function loadReadinessNow(options={}){
   try{
     const query=new URLSearchParams(state.scene?{scene_id:state.scene.id,...selectedSource(options)}:{});
     if(options.operation)query.set('operation',options.operation);
+    if(options.draft_variant==='outline')query.set('draft_variant','outline');
     const fetchOptions=options.signal?{signal:options.signal}:undefined;
     const [result,runs]=await Promise.all([api(`/api/stories/${state.storyId}/readiness?${query}`,fetchOptions),api(`/api/stories/${state.storyId}/runs`,fetchOptions)]);
     if(epoch===readinessEpoch){readiness=result;historyRuns=runs.runs;state.workspaceReadiness=result;state.workspaceRuns=historyRuns;updateControls();document.dispatchEvent(new CustomEvent('workspace-readiness'))}
   }catch(error){if(error.name==='AbortError'){if(epoch===readinessEpoch)scheduleReadiness();throw error}if(epoch===readinessEpoch){readiness={operations:Object.fromEntries(['prepare','brief','draft','edit','memory','scene','remaining','rebuild_memory','edit_loop'].map(key=>[key,{ready:false,reason:error.message}]))};state.workspaceReadiness=readiness;updateControls();notice(error.message,'error')}}
 }
 for(const event of ['story-refreshed','scene-selected','evaluation-policy-changed'])document.addEventListener(event,()=>{scheduleReadiness();if(active&&terminal.has(active.state))loadPending()});
+document.addEventListener('draft-variant-changed',scheduleReadiness);
 document.addEventListener('editor-state-changed',()=>{updateControls();if(state.mode!==state.workspaceReadinessMode){state.workspaceReadinessMode=state.mode;scheduleReadiness()}});
 extraControls?.addEventListener('toggle',scheduleReadiness);
 textEditor.onInput(updateControls);
@@ -228,6 +234,7 @@ async function start(mode,stage,options={}){
   assertReadyDispatch(state,captured);
   const request={story_id:state.storyId,scene_id:mode==='prepare'?null:state.scene.id,mode,stage:stage||null,pause_after:document.querySelector('#pause-each')?.checked?['brief','draft','edit','memory']:[]};
   if(mode==='stage'&&stage==='memory'&&operation.memory_review)request.memory_approval=operation.memory_review.fingerprint;
+  if(mode==='stage'&&stage==='draft'&&options.draft_variant==='outline')request.draft_variant='outline';  // SCENE-OUTLINE-S01
   // VALID-LINKS: the scene check names its scope; it has no stages to pause after.
   if(mode==='audit'){request.audit_scope=options.audit_scope||'scene';request.pause_after=[];if(operation.plan_fingerprint)request.audit_plan_fingerprint=operation.plan_fingerprint}
   // EDIT-LOOP-REVIEW: the run takes the limit the author confirmed, not a later settings value.

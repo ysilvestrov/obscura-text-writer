@@ -5,7 +5,7 @@ import {api,json,notice} from './api.js';
 import {state,refresh} from './editor.js';
 import {confirmDialog} from './dialogs.js';
 import {createTextEditor} from './text-editor.js';
-import {invokeWorkspaceCommand} from './workspace-commands.js';
+import {invokeWorkspaceCommand,registerWorkspaceCommand} from './workspace-commands.js';
 import * as model from './ghost-session.js';
 import {startGhostLink,ghostLinkRefusal,clearGhostLink,sameDraftBuffer} from './ghost-link.js';
 
@@ -171,6 +171,8 @@ if(entry&&root){
   },true);
   for(const type of ['copy','cut','dragstart'])aiHosts.addEventListener(type,event=>{event.preventDefault();event.stopPropagation();},true);
 
+  // SCENE-OUTLINE-S11: «Відкрити Ghost Mode», the primary action over an outline head.
+  registerWorkspaceCommand('open-ghost',()=>open());
   async function open(){
     if(!active()||state.dirty||state.saving)return;
     const scene=state.scene;
