@@ -666,7 +666,7 @@ def test_check_model_prices_only_the_check_calls_on_it(root):
 def test_without_new_flags_the_identity_has_no_check_keys(root):
     assert _paid(['--paid', '--set', 'dev', '--configs', 'K1', '--label', 'plain'], FakeClient()) == 0
     ident = json.loads((root / 'runs' / 'plain' / 'run.json').read_text(encoding='utf-8'))['identity']
-    assert not {'check_model', 'check_scenes', 'control_sample'} & set(ident)
+    assert not {'check_model', 'check_effort', 'check_scenes', 'control_sample'} & set(ident)
 
 
 def test_control_sample_takes_every_kth_scene_from_the_first():
@@ -688,8 +688,20 @@ def test_check_scenes_errors_checks_error_scenes_and_a_control_sample(root):
     assert all(list(r['inputs_log']) == ['b1-001'] for r in control)
     assert results['words']['control'] == corpus.control[0].words
     m = results['metrics']['K1'][0]
+    assert m['control_false_alarms'] > 0
     assert m['control_false_alarms_per_10k'] == m['control_false_alarms'] * 10_000 / corpus.control[0].words
     assert results['meta']['identity']['check_scenes'] == 'errors'
+
+
+def sonnet_cost(line):
+    from continuity_bench.ledger import PRICES
+    return sum((PRICES['claude-sonnet-5-5'].cost(int(line.prompt / line.calls), int(line.out / line.calls))
+                for _ in range(line.calls)), Decimal('0'))
+
+
+def haiku_cost(line, haiku):
+    return sum((haiku.cost(int(line.prompt / line.calls), int(line.out / line.calls)) for _ in range(line.calls)),
+               Decimal('0'))
 
 
 def test_plan_prices_the_check_on_the_check_model_and_counts_only_checked_scenes(root):
@@ -704,7 +716,10 @@ def test_plan_prices_the_check_on_the_check_model_and_counts_only_checked_scenes
     patched = next(v for k, v in checks.items() if 'patched' in k)
     control = next(v for k, v in checks.items() if 'control' in k)
     assert patched.calls == 2 and control.calls == 1  # error scenes b1-003, b2-002; one control scene
-    assert control.usd > 0
+    haiku = PRICES['claude-haiku-5-5']
+    assert control.usd == sonnet_cost(control) and control.usd > haiku_cost(control, haiku)
+    memory = next(line for line in lines if line.stage == 'memory')
+    assert abs(memory.usd - haiku_cost(memory, haiku)) < Decimal('0.001') < sonnet_cost(memory) / 2  # memory stays on --model
     sonnet = PRICES['claude-sonnet-5-5']
     assert abs(patched.usd - sum(sonnet.cost(int(patched.prompt / patched.calls), int(patched.out / patched.calls))
                                  for _ in range(patched.calls))) < Decimal('0.001')
@@ -727,9 +742,37 @@ def test_gate_refuses_error_scene_mode(root, capsys):
     assert not run.gate_marker().exists()
 
 
-def test_check_effort_needs_check_model(root):
+def test_check_effort_needs_check_model(root, capsys):
     """Cross-review 5: --check-effort alone would be silently ignored."""
     assert _paid(['--paid', '--set', 'dev', '--configs', 'K1', '--check-effort', 'high'], FakeClient()) == 2
+    assert '--check-effort' in capsys.readouterr().err
+
+
+def test_check_effort_with_check_model_enters_the_identity(root):
+    assert _paid(['--paid', '--set', 'dev', '--configs', 'K1', '--label', 'ce', '--check-model', 'claude-sonnet-5-5',
+                  '--check-effort', 'high'], FakeClient()) == 0
+    ident = json.loads((root / 'runs' / 'ce' / 'run.json').read_text(encoding='utf-8'))['identity']
+    assert ident['check_model'] == 'claude-sonnet-5-5' and ident['check_effort'] == 'high'
+
+
+def test_control_sample_below_one_is_refused(root, capsys):
+    assert _paid(['--paid', '--set', 'dev', '--configs', 'K1', '--check-scenes', 'errors', '--control-sample', '0'],
+                 FakeClient()) == 2
+    assert '--control-sample' in capsys.readouterr().err
+
+
+def test_check_flags_are_refused_with_k0(root, capsys):
+    """Cross-review 4 (second round): K0 checks the whole book on --model and would ignore the check flags."""
+    assert _paid(['--paid', '--set', 'dev', '--configs', 'K0', '--check-scenes', 'errors'], FakeClient()) == 2
+    assert 'K0' in capsys.readouterr().err
+
+
+def test_report_names_the_control_scenes_actually_checked(root):
+    """Cross-review 4 (second round): the report gives the checked count, not the requested --control-sample."""
+    assert _paid(['--paid', '--set', 'dev', '--configs', 'K1', '--label', 'cnt', '--check-scenes', 'errors',
+                  '--control-sample', '20'], FakeClient()) == 0
+    corpus = run.load_corpus('dev', None)
+    assert f'and {len(corpus.control)} control scenes' in run.report('cnt')
 
 
 def test_report_labels_error_scene_precision(root):
