@@ -104,3 +104,9 @@ def test_readiness_previews_outline(tmp_path):
     prose = preview(repo, RunRequest(story_id=scene.story_id, scene_id=scene.id, mode='stage', stage='draft'), None)
     assert any('конспект' in w.lower() for w in outline.get('warnings', [])), outline
     assert not any('конспект' in w.lower() for w in prose.get('warnings', []))
+
+
+def test_prose_run_payload_has_no_draft_variant():
+    # SCENE-OUTLINE-S10: only an outline run carries the new key, so an older build still loads ordinary runs
+    assert 'draft_variant' not in RunRequest(story_id='s', scene_id='c', mode='stage', stage='draft').model_dump_json()
+    assert '"draft_variant":"outline"' in RunRequest(story_id='s', scene_id='c', mode='stage', stage='draft', draft_variant='outline').model_dump_json()

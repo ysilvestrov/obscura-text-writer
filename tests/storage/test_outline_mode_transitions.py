@@ -135,13 +135,34 @@ def test_http_unmark_and_restore(tmp_path):
         assert restored.json()['version']['draft_form'] == 'outline'
 
 
+def accept_reviewed(repo, scene, ref):
+    preview = repo.preview_acceptance(scene.id, ref.id)
+    repo.accept_version(scene.id, ref.id, preview.expected_revision, preview.preview_fingerprint)
+
+
+def test_acceptance_review_recomputes_mode(tmp_path):
+    # «Переглянути прийняття» (POST /accept-version) moves the draft head too, e.g. for an outline that lost its CAS.
+    repo, story, scene = setup(tmp_path)
+    model = repo.save_version(story.id, scene.id, 'draft', 'Проза моделі.', [], source_run_id='run-0')
+    repo.set_head(scene.id, 'draft', model.id, repo.get_scene(scene.id).revision)
+    old = repo.save_version(story.id, scene.id, 'draft', OUTLINE, [], source_run_id='run-1', draft_form='outline')
+    assert repo.get_scene(scene.id).outline_mode is False
+    accept_reviewed(repo, scene, old)
+    ref, current = head(repo, scene)
+    assert ref.id == old.id and current.outline_mode is True
+    accept_reviewed(repo, scene, model)
+    ref, current = head(repo, scene)
+    assert ref.id == model.id and current.outline_mode is False
+
+
 SRC = Path(__file__).resolve().parents[2] / 'src' / 'storygen'
-DIRECT = re.compile(r"""heads\[['"]draft['"]\]\s*=""")
+DIRECT = re.compile(r"""heads\[(['"]draft['"]|head)\]\s*=""")
 
 
 def test_every_draft_head_writer_calls_outline_mode_after():
     writers = {p.relative_to(SRC).as_posix() for p in SRC.rglob('*.py') if DIRECT.search(p.read_text(encoding='utf-8'))}
-    assert writers == {'storage/comment_store.py', 'storage/rewrite_store.py'}, writers
+    # set_head writes heads[head] generically and is checked by the count below
+    assert writers - {'storage/repository.py'} == {'storage/comment_store.py', 'storage/rewrite_store.py', 'storage/acceptance.py'}, writers
     for name in writers:
         assert 'outline_mode_after' in (SRC / name).read_text(encoding='utf-8'), name
     # set_head and commit_stage_result change any head generically; both must call it for the draft head

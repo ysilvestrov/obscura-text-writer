@@ -10390,7 +10390,7 @@
     {
       "id": "SCENE-OUTLINE-S05",
       "requirement": "SCENE-OUTLINE",
-      "scope": "Таблиця переходів і реальні шляхи: прийняття, Ghost Mode, веб-збереження, чат, конфлікт ревізії; тест-сторож прямих записів голови чернетки. R23 і DOCX-імпорт перевірені таблицею й сторожем, без наскрізного прогону.",
+      "scope": "Таблиця переходів і реальні шляхи: прийняття (з історії й після перегляду), Ghost Mode, веб-збереження, чат, конфлікт ревізії; тест-сторож прямих записів голови чернетки. R23 і DOCX-імпорт перевірені таблицею й сторожем, без наскрізного прогону.",
       "tests": [
         "tests/storage/test_outline_marker.py::test_outline_head_turns_mode_on",
         "tests/storage/test_outline_marker.py::test_model_prose_turns_mode_off",
@@ -10399,7 +10399,8 @@
         "tests/storage/test_outline_mode_transitions.py::test_ghost_rewrite_from_outline_is_prose_and_keeps_mode",
         "tests/storage/test_outline_mode_transitions.py::test_chat_draft_turns_mode_off",
         "tests/storage/test_outline_mode_transitions.py::test_revision_conflict_leaves_mode",
-        "tests/storage/test_outline_mode_transitions.py::test_every_draft_head_writer_calls_outline_mode_after"
+        "tests/storage/test_outline_mode_transitions.py::test_every_draft_head_writer_calls_outline_mode_after",
+        "tests/storage/test_outline_mode_transitions.py::test_acceptance_review_recomputes_mode"
       ]
     },
     {
@@ -10407,7 +10408,8 @@
       "requirement": "SCENE-OUTLINE",
       "scope": "Звичайні версії й сцени серіалізуються без нових полів. Даунгрейд старішою збіркою не перевіряється: це наслідок extra=forbid, описаний у SPEC.",
       "tests": [
-        "tests/storage/test_outline_marker.py::test_plain_versions_serialize_without_new_fields"
+        "tests/storage/test_outline_marker.py::test_plain_versions_serialize_without_new_fields",
+        "tests/generation/test_outline_stage.py::test_prose_run_payload_has_no_draft_variant"
       ]
     },
     {

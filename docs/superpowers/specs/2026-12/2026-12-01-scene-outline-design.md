@@ -182,7 +182,7 @@ Ghost Mode бере за джерело голову чернетки виду `
 
 ### 0.5. Хто змінює голову чернетки
 
-`grep` по `set_head(`, `commit_stage_result(` і прямих записах `heads['draft']`:
+`grep` по `set_head(`, `commit_stage_result(` і прямих записах `heads['draft']` та `heads[head]` (рядок «Прийняття після перегляду» додано поправкою 2026-12-01 за фінальним рев’ю ядра):
 
 | Шлях | Де | Ревізія сцени |
 |---|---|---|
@@ -191,6 +191,7 @@ Ghost Mode бере за джерело голову чернетки виду `
 | Веб-збереження з коментарями | `routes_versions.py:204-207` → `comment_store.py:97-160` `save_draft_with_comments` | `revision+=1` (157) |
 | DOCX-імпорт | `application/editor_import.py:536` → `comment_store` | те саме |
 | Прийняти версію з історії | `routes_versions.py:283` → `set_head` | `revision+=1` |
+| Прийняття після перегляду (застаріла версія, зокрема конспект, що програв CAS) | `routes_versions.py:343` `accept-version` → `acceptance._record_acceptance` (`heads[head]=`) | `revision+=1` |
 | R23, переписування за коментарями | `rewrite_store.py:43` | `revision+=1` |
 
 У Store-збірці повернення з історії (`versions.js:96-114`) не викликає `accept-draft`, а надсилає текст як нове збереження.
