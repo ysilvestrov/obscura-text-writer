@@ -105,6 +105,7 @@ Storygen автоматизує створення українського оп
 - [CHARACTER-NAMES — Інші імена персонажа та зміна імені зі сцени](#character-names)
 - [PLANNER-ACQUAINTANCE — Знайомства головного героя для планувальника](#planner-acquaintance)
 - [GHOST-REWRITE — Переписування AI-чернетки по пам’яті](#ghost-rewrite)
+- [SCENE-OUTLINE — Конспект сцени для письма в Ghost Mode](#scene-outline)
 - [RATING-001 — Віковий рейтинг твору й сцени](#rating-001)
 - [RATING-002 — Запобіжник щодо неповнолітніх](#rating-002)
 - [BOOK-STRUCTURE — Частини й арки книги](#book-structure)
@@ -215,7 +216,7 @@ Storygen автоматизує створення українського оп
 <a id="data-003"></a>
 ### Requirement: DATA-003 — Незмінні матеріали версій
 
-Байти збереженої версії SHALL бути незмінними. Читання SHALL перевіряти належність шляху каталогу даних і SHA-256, а поточні матеріали SHALL вибиратися через явні головні версії, а не дату створення.
+Байти збереженої версії SHALL бути незмінними; метадані на кшталт позначки конспекту ([SCENE-OUTLINE](#scene-outline)) до байтів і sha256 не входять. Читання SHALL перевіряти належність шляху каталогу даних і SHA-256, а поточні матеріали SHALL вибиратися через явні головні версії, а не дату створення.
 
 <a id="data-003-s01"></a>
 #### Scenario: DATA-003-S01 — Пошкодження файла
@@ -4657,6 +4658,38 @@ Restore перевіряє complete manifest, точний inventory, кожни
 - AND видалений розділювач SHALL бути відсутнім у результаті, не рахуватися в `blocks_skipped`, відновлюватися з `localStorage`, а «Повернути розділювач» SHALL знову переносити його як є.
 
 Перевірки: tests/authoring/test_ghost.py, tests/web/test_ghost_rewrite_api.py, tests/web/js/ghost_blocks.mjs, tests/web/js/ghost_session.mjs, tests/web/browser/ghost-mode.spec.mjs.
+
+<a id="scene-outline"></a>
+### Requirement: SCENE-OUTLINE — Конспект сцени для письма в Ghost Mode
+
+Автор SHALL мати змогу попросити Белетриста про покроковий конспект сцени замість чернетки й написати прозу сам у Ghost Mode. Конспект MUST зберігатися як версія чернетки з позначкою й MUST NOT ставати прозою жодним шляхом. Сцена, яку пишуть із конспекту, MUST мати режим конспекту, що змінюється лише разом із головою чернетки.
+
+Технічний опис (дизайн `docs/superpowers/specs/2026-12/2026-12-01-scene-outline-design.md`).
+- Позначка: `VersionRef.draft_form: 'outline' | None`, лише для `kind='draft'` (інакше помилка валідації). `Repository.save_version(..., draft_form=None)`. Поле поза sha256, залежностями й відбитками; `None` не пишеться в payload (`exclude_if`). Перевірка `storage/outline.py::is_outline(ref)`.
+- Режим сцени: `Scene.outline_mode: bool`, `False` не пишеться в payload. Нове значення дає одна функція `storage/outline.py::outline_mode_after(scene, new_head, path)`: голова-конспект на будь-якому шляху → `True`; модельна проза → `False` (шлях `rewrite` — переписування Белетристом за коментарями — завжди, а шляхи `stage`, `manual`, `accept` — коли нова голова є чернеткою чату `external_origin` або результатом етапу без `author_lineage` і `ghost_rewrite`); інакше (Ghost Mode, ручне чи веб-збереження, DOCX-імпорт, «Це вже мій текст», прийняття авторської чернетки) режим не змінюється.
+
+Інваріанти. І1: `draft_form` буває лише в чернетки. І2: звичайні версії й сцени серіалізуються без нових полів. І3: конспект ніколи не стає прозою.
+
+Сумісність. Без міграції SQLite. Старі версії й сцени читаються без змін, а їхній payload не отримує нових полів. Старіша версія Obscura (`extra="forbid"`, `ContextView` валідує кожну версію твору) не відкриє твір, у якому є хоч одна версія-конспект або сцена в режимі конспекту; повернення — лише з резервної копії.
+
+<a id="scene-outline-s02"></a>
+#### Scenario: SCENE-OUTLINE-S02 — Позначка конспекту на версії
+- GIVEN сцена й нова версія чернетки, збережена з `draft_form='outline'`
+- WHEN її читають знову
+- THEN позначка SHALL зберегтися, `is_outline` SHALL бути істинним
+- AND версія іншого виду з позначкою SHALL бути відхилена.
+
+<a id="scene-outline-s05"></a>
+#### Scenario: SCENE-OUTLINE-S05 — Режим сцени за подіями голови чернетки
+- GIVEN сцена в режимі конспекту чи без нього
+- WHEN головою чернетки стає конспект, модельна проза або текст автора
+- THEN режим SHALL увімкнутися для конспекту, вимкнутися для модельної прози й лишитися як був для тексту автора.
+
+<a id="scene-outline-s10"></a>
+#### Scenario: SCENE-OUTLINE-S10 — Сумісність старих записів
+- GIVEN звичайна чернетка й сцена без конспекту
+- WHEN їх зберігають
+- THEN у payload SHALL NOT з’являтися ні `draft_form`, ні `outline_mode`.
 
 <a id="rating-001"></a>
 ### Requirement: RATING-001 — Віковий рейтинг твору й сцени

@@ -10373,6 +10373,33 @@
         "procedure": "docs/verification/manual.md#locations-panel",
         "reason": "Дії блоку в браузері перевіряє Playwright locations.spec.mjs, якого verify.py не запускає."
       }
+    },
+    {
+      "id": "SCENE-OUTLINE-S02",
+      "requirement": "SCENE-OUTLINE",
+      "scope": "Позначка draft_form на версії чернетки, збереження й читання, відмова для інших видів. Ядро без запуску моделі й інтерфейсу.",
+      "tests": [
+        "tests/storage/test_outline_marker.py::test_outline_draft_round_trips",
+        "tests/storage/test_outline_marker.py::test_draft_form_only_on_drafts"
+      ]
+    },
+    {
+      "id": "SCENE-OUTLINE-S05",
+      "requirement": "SCENE-OUTLINE",
+      "scope": "Таблиця переходів outline_mode_after на одиничних версіях; виклики в шляхах зміни голови чернетки додає наступна задача.",
+      "tests": [
+        "tests/storage/test_outline_marker.py::test_outline_head_turns_mode_on",
+        "tests/storage/test_outline_marker.py::test_model_prose_turns_mode_off",
+        "tests/storage/test_outline_marker.py::test_author_text_keeps_mode"
+      ]
+    },
+    {
+      "id": "SCENE-OUTLINE-S10",
+      "requirement": "SCENE-OUTLINE",
+      "scope": "Звичайні версії й сцени серіалізуються без нових полів. Даунгрейд старішою збіркою не перевіряється: це наслідок extra=forbid, описаний у SPEC.",
+      "tests": [
+        "tests/storage/test_outline_marker.py::test_plain_versions_serialize_without_new_fields"
+      ]
     }
   ]
 }
