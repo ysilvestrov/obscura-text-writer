@@ -1,4 +1,5 @@
 import {t,msg,labelEntries,getLocale,uiText,uiAttr,uiHTML} from './i18n.js';
+import {draftVariant,outlineHead} from './draft-variant.js';
 export const stages=[{mode:'plan',get label(){return t("m_3146141c9367")}},{mode:'brief',get label(){return t("m_5a2ec5eaf0a1")}},{mode:'draft',get label(){return t("m_e9d875d4120b")}},
   {mode:'review',get label(){return t("m_c2320838b6df")}},{mode:'prose',get label(){return t("m_9c685577453c")}},{mode:'memory',get label(){return t("m_aa1cfb48cc30")}}];
 export function assertReadyDispatch(state,captured){
@@ -11,6 +12,8 @@ export function assertReadyDispatch(state,captured){
 export function authorMode(state){return state?.view?.story?.writing_mode==='author'}
 export function primaryAction(state){
   const save=state.dirty?t("m_f83e2d5dbe77"):'';
+  // SCENE-OUTLINE-S11: an outline is written in Ghost Mode; it is never edited or taken as prose (in any writing mode).
+  if(state.mode==='draft'&&outlineHead(state))return {action:'ghost',get label(){return t('outline.open_ghost')}};
   if(authorMode(state)&&['plan','brief','draft'].includes(state.mode)){
     if(state.mode==='draft'&&state.scene?.heads.draft)return {action:'use_draft',get label(){return t('workspace.take_as_prose')}};
     return {action:'write',get label(){return t('workspace.write_prose')}};
@@ -25,22 +28,27 @@ export function primaryAction(state){
   // R20-WORKSPACE: the repeat on the draft tab is a short «Редагувати».
   if(state.mode==='draft'&&state.scene?.heads.prose)result.label=state.dirty?t("m_71957284c5de"):t('workspace.edit_again');
   else if(result.target&&state.scene?.heads[result.target])result.label=save+(state.dirty?t("m_7375d1ec2b7c"):t("m_0a68d6b25fce"))+t("m_85718479f450")+result.name;
+  // SCENE-OUTLINE-S01: «Конспект» chosen in the menu button of the brief step.
+  if(state.mode==='brief'&&draftVariant(state.scene?.id)==='outline'){result.draft_variant='outline';result.label=t('outline.save_and_write')}
   return result;
 }
-export async function performPrimary({state,save,run,show,accept,next,useDraft}){
+export async function performPrimary({state,save,run,show,accept,next,useDraft,ghost}){
   if(state.assistedReview)throw new Error(t('rewrite.resolve_first'));
   if(!state.scene||state.saving)throw new Error(t("m_4b79b55b4d28"));
   if(state.bufferOrigin==='history'||state.mode==='blueprint')throw new Error(t("m_2efd60917761"));
   const captured={id:state.scene.id,mode:state.mode,epoch:state.bufferEpoch};
+  // SCENE-OUTLINE-S11: a save over an outline stays an outline, but the refreshed head ref arrives later; decide before saving.
+  const ghostFirst=primaryAction(state).action==='ghost';
   if(state.dirty)await save();
   if(state.dirty||state.saving||state.scene?.id!==captured.id||state.mode!==captured.mode||state.bufferEpoch!==captured.epoch)
     throw new Error(t("m_99828af8cba1"));
   if(state.mode==='brief'&&state.pendingBrief)throw new Error(t('brief.accept_first'));
-  const action=primaryAction(state);
+  const action=ghostFirst?{action:'ghost'}:primaryAction(state);
   if(action.action==='accept'){await accept();return;}
   if(action.action==='next'){await next();return;}
   if(action.action==='write'){await show('prose');return;}
   if(action.action==='use_draft'){await useDraft();return;}
+  if(action.action==='ghost'){await ghost();return;}
   if(!action.mode)throw new Error(t("m_a506e2217d64"));
   if(action.mode==='edit_loop'){
     action.editor_source_head='draft';action.editor_source_version_id=state.scene.heads.draft;

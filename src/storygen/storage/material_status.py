@@ -2,6 +2,7 @@
 
 
 from .links import scene_links, scene_validity
+from .outline import is_outline
 
 
 def material_status(view):
@@ -9,6 +10,7 @@ def material_status(view):
 
     links: {brief|prose|memory: {status, source, reason, fingerprint}} and validity of the scene (VALID-LINKS); a link
     whose current fingerprint has an auditor verdict also carries its confidence, discrepancies and summary (the panel).
+    draft_form: 'outline' only when the draft head is an outline (SCENE-OUTLINE); absent otherwise.
     previous_scene_id: only when brief or prose is unavailable for want of a previous memory and the scene continues a
     plain earlier scene (no merge, no series start) — the panel offers to create that scene's memory.
     carry_run: {id, state} of the stalled latest carry run while the scene's memory waits for it — the panel offers to
@@ -34,6 +36,9 @@ def material_status(view):
         states=scene_links(view,scene.id)
         values['links']={link:_with_verdict(view,scene.id,state) for link,state in states.items()}
         values['validity']=scene_validity(view,scene.id)
+        draft=scene.heads.get('draft')
+        if draft and is_outline(view.peek_version(draft)):
+            values['draft_form']='outline'  # SCENE-OUTLINE: the scene list says «конспект»; absent for prose
         if any(state.reason=='no_previous_memory' for state in states.values()):
             previous=_plain_previous(view,scene)
             if previous:values['previous_scene_id']=previous

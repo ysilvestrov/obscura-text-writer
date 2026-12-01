@@ -11,6 +11,7 @@ import {compactBudgetText} from './workspace-links.js';
 import {editorLoopOperation} from './run-readiness.js';
 import {installRunJump} from './run-jump.js';
 import {installWorkspaceFocus} from './workspace-focus.js';
+import {installDraftVariantMenu,outlineHead} from './draft-variant.js';
 
 const primary=document.querySelector('#workspace-primary'),hint=document.querySelector('#workspace-hint'),hintInfo=document.querySelector('#workspace-hint-info');
 const primaryWrap=document.createElement('span');primaryWrap.className='workspace-primary-wrap';
@@ -24,6 +25,7 @@ function activeId(){try{return sessionStorage.getItem(activeKey())}catch{return 
 function setActiveId(id){try{if(id)sessionStorage.setItem(activeKey(),id);else sessionStorage.removeItem(activeKey())}catch{}}
 const updateRunJump=installRunJump(document,()=>state.workspaceRun?.state);
 installWorkspaceFocus(document,textEditor);
+const syncDraftVariant=installDraftVariantMenu(document,state);
 let busy=false,pending=null,primaryRun=activeId(),primaryController=null,cancelRequested=false;
 const activeStates=new Set(['queued','running','pause_requested','cancellation_requested']);
 const isActive=()=>activeStates.has(state.workspaceRun?.state)||(state.workspaceRuns||[]).some(run=>activeStates.has(run.state));
@@ -68,7 +70,10 @@ function render(){
   if(author&&state.mode==='review')uiText(hintInfo,"textContent",()=>t('workspace.author_proposal'));
   const repeat=document.querySelector('#workspace-edit-prose');repeat.hidden=state.mode!=='prose'||author;repeat.disabled=busy||isActive()||state.saving;
   const renumberPlan=document.querySelector('#plan-renumber');if(renumberPlan){renumberPlan.hidden=state.mode!=='plan'||!state.scene;renumberPlan.disabled=state.saving||state.bufferOrigin==='history'||!!textEditor.isReadOnly?.();}
-  const take=document.querySelector('#workspace-use-draft');take.hidden=state.mode!=='draft'||!state.scene?.heads.draft||state.bufferOrigin==='history'||author;take.disabled=busy||isActive()||state.saving||state.dirty;  // R-49: in author mode the primary action itself
+  // SCENE-OUTLINE-S01/S11: the variant menu belongs to the brief step's draft run; an outline head is marked and never taken as prose.
+  syncDraftVariant(state.mode==='brief'&&!!state.scene&&!author&&!canStop&&state.bufferOrigin!=='history');
+  const outline=outlineHead(state),badge=document.querySelector('#workspace-outline-badge');if(badge)badge.hidden=!(state.mode==='draft'&&outline&&state.bufferOrigin!=='history');
+  const take=document.querySelector('#workspace-use-draft');take.hidden=state.mode!=='draft'||!state.scene?.heads.draft||state.bufferOrigin==='history'||author||outline;take.disabled=busy||isActive()||state.saving||state.dirty;  // R-49: in author mode the primary action itself
   // #105: tab statuses follow the refreshed view even while the buffer keeps the author's text and revision.
   const live=liveScene(state.scene,state.view?.scenes);
   for(const b of document.querySelectorAll('#mode-tabs button')){
@@ -123,7 +128,7 @@ primary.onclick=async()=>{
   if(busy||primary.disabled)return;busy=true;render();
   primaryController=primaryAction(state).mode?new AbortController():null;cancelRequested=false;render();
   try{await performPrimary({state,save:async()=>{await invokeWorkspaceCommand('save');if(primaryController?.signal.aborted)throw new DOMException('Cancelled','AbortError')},run:options=>launch(options,true),
-    show:mode=>invokeWorkspaceCommand('show',mode),accept:()=>invokeWorkspaceCommand('accept-review'),next:nextScene,useDraft:takeDraft})}
+    show:mode=>invokeWorkspaceCommand('show',mode),accept:()=>invokeWorkspaceCommand('accept-review'),next:nextScene,useDraft:takeDraft,ghost:()=>invokeWorkspaceCommand('open-ghost')})}
   catch(error){if(error.name!=='AbortError')notice(error.message,'error')}finally{busy=false;primaryController=null;if(!primaryRun)cancelRequested=false;render()}
 };
 document.querySelector('#workspace-edit-prose').onclick=async()=>{
@@ -148,7 +153,7 @@ async function takeDraft(){
   }catch(error){notice(error.message,'error')}finally{busy=false;render()}
 }
 document.querySelector('#workspace-use-draft').onclick=()=>{if(!busy)void takeDraft()};
-for(const event of ['editor-state-changed','scene-selected','story-refreshed','workspace-readiness','workspace-review-state','workspace-statistics','brief-review-state','workspace-pending-state'])document.addEventListener(event,render);
+for(const event of ['editor-state-changed','scene-selected','story-refreshed','workspace-readiness','workspace-review-state','workspace-statistics','brief-review-state','workspace-pending-state','draft-variant-changed'])document.addEventListener(event,render);
 document.addEventListener('workspace-run-pending',()=>render());
 document.addEventListener('workspace-run-state',event=>{if(event.detail.id===primaryRun&&!activeStates.has(event.detail.state)){primaryRun=null;setActiveId(null);cancelRequested=false}render();void complete(event.detail).catch(e=>notice(e.message,'error'))});
 document.addEventListener('workspace-primary-recovered',event=>{if(activeStates.has(event.detail.state)){primaryRun=event.detail.id;setActiveId(primaryRun)}render()});

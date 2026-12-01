@@ -17,6 +17,9 @@ const cases=[
   [scene({draft:'d',prose:'p'},true),{},'unchecked','Не перевірено'],
   [scene({draft:'d',prose:'p'}),{s1:{prose:'pending'}},'unchecked','Не перевірено'],
   [scene({draft:'d',prose:'p'}),{s1:{prose:'current'}},'prose','Текст створено'],
+  // SCENE-OUTLINE-S11: an outline draft head without prose is «конспект»; with prose the prose status wins.
+  [scene({brief:'b',draft:'d'}),{s1:{draft_form:'outline'}},'outline','конспект'],
+  [scene({draft:'d',prose:'p'}),{s1:{draft_form:'outline',prose:'current'}},'prose','Текст створено'],
 ];
 for(const [input,impact,key,label] of cases)assert.deepEqual(sceneStatus(input,impact),{key,label},JSON.stringify(input));
 assert.deepEqual(sceneStatus(scene({brief:'b'}),undefined),{key:'no_text',label:'Немає тексту'});
