@@ -33,6 +33,21 @@ Until you save or cancel, the rewrite is kept in this browser: after closing the
 
 If the draft changed after you started, the mode warns you: you keep rewriting the version you started from.
 
+## Writing from an outline
+
+Instead of a finished draft you can ask the Writer for an **outline**, a step-by-step plan of the scene, and write the prose yourself in this mode.
+
+1. On the **Brief** step, open the menu next to the main button and choose **Outline** instead of **Draft**. The choice is remembered for the scene in this browser.
+2. Press **Save and write outline**. The Writer writes short points (what happens, what to show) without ready-made sentences. The number of points depends on the target length of the scene: about 20 per 1000 words.
+3. A draft with an outline carries the **Outline** badge, and the main button on the **Draft** step is **Open Ghost Mode**. An outline cannot be taken as prose or given to the Stylist.
+4. In the mode every point of the outline is a block of its own, even a short one. Write the scene block by block as usual; the saved text becomes your draft.
+
+If you pasted your own text into the outline and want to treat it as a draft, choose **This is already my text** in the version menu of the history: the outline mark is removed and the text becomes an ordinary author draft.
+
+The Stylist only proofreads a scene written from an outline: it fixes errors and typography (quotes, dashes, apostrophes) without rewriting your text, even if another mode or a custom prompt is chosen in the settings. The corrections come for review.
+
+The batch runs **Whole scene** and **Run remaining scenes** (in the extra actions) stop before a scene whose outline has not been rewritten yet, and a scene with your text goes straight to editing and memory: its brief and draft are not written again. If earlier scenes changed after you wrote the text, the run also stops and asks you to review it. The check before the run shows these stops and skips in advance.
+
 ## Limitations
 
 The mode is a discipline for the author, not a protection: the draft can be opened in another tab. The overlap share sees only verbatim matches, not close paraphrase.
