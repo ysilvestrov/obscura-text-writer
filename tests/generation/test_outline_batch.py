@@ -134,3 +134,56 @@ def test_stage_mode_ignores_batch_decision(tmp_path):
     run = worker.enqueue(RunRequest(story_id=story.id, scene_id=scenes[0].id, mode='stage', stage='draft'), 'outline-stage')
     worker._execute(run.id)
     assert [c.stage for c in calls] == ['draft'], worker.get_run(run.id).error
+
+
+def set_cursor(worker, run_id, scene_id, stage):
+    with worker.condition:
+        run = worker.get_run(run_id)
+        run.cursor = run.tasks.index({'scene_id': scene_id, 'stage': stage})
+        worker._save(run)
+
+
+def test_resume_at_draft_cursor_asks_batch_decision(tmp_path):
+    """Final review I2: a run paused or failed at a scene's draft still stops before an unwritten outline and skips the
+    draft of author text, instead of replacing the author's head with model prose."""
+    repo, story, scenes, worker, calls = book(tmp_path, 1)
+    run = worker.enqueue(RunRequest(story_id=story.id, scene_id=scenes[0].id, mode='scene'), 'outline-draft-cursor')
+    source = outline_head(repo, scenes[0])
+    set_cursor(worker, run.id, scenes[0].id, 'draft')
+    worker._execute(run.id)
+    current = worker.get_run(run.id)
+    assert current.state == 'needs_review' and current.error == OUTLINE_BATCH_STOP
+    assert calls == [] and repo.get_scene(scenes[0].id).heads['draft'] == source.id
+    ghost_over(repo, scenes[0], source)
+    author = repo.get_scene(scenes[0].id).heads['draft']
+    worker.resume(run.id)
+    worker._execute(run.id)
+    assert [c.stage for c in calls][:1] == ['edit'], [c.stage for c in calls]
+    assert repo.get_scene(scenes[0].id).heads['draft'] == author and repo.get_scene(scenes[0].id).outline_mode
+
+
+def test_readiness_predicts_stale_after_earlier_scene(tmp_path):
+    """Final review I3: an earlier scene of the same run changes what later author text depends on, so the preview
+    predicts the stale stop the worker will make, not a skip."""
+    repo, story, scenes, worker, _ = book(tmp_path, 2)
+    ghost_over(repo, scenes[1], outline_head(repo, scenes[1]))
+    later = worker.readiness(story.id, scenes[0].id)['operations']['remaining']
+    assert later['ready'] is True
+    assert not any('пропущено' in w for w in later['warnings']), later['warnings']
+    assert any(AUTHOR_TEXT_STALE_STOP in w and '2' in w for w in later['warnings']), later['warnings']
+
+
+def test_resume_readiness_follows_batch_decision(tmp_path):
+    """Final review I4: the resume preview refuses an unwritten outline up front and leaves out the skipped calls."""
+    repo, story, scenes, worker, _ = book(tmp_path, 2)
+    source = outline_head(repo, scenes[1])
+    run = worker.enqueue(RunRequest(story_id=story.id, scene_id=scenes[0].id, mode='remaining'), 'outline-resume-preview')
+    worker._execute(run.id)
+    stopped = worker.run_readiness(run.id)
+    assert stopped['ready'] is False and stopped['reason'] == OUTLINE_BATCH_STOP
+    ghost_over(repo, scenes[1], source)
+    resumed = worker.run_readiness(run.id)
+    current = worker.get_run(run.id)
+    left = len(current.tasks) - current.cursor
+    assert resumed['ready'] is True, resumed['reason']
+    assert resumed['calls'] < left and any('пропущено' in w for w in resumed['warnings']), resumed

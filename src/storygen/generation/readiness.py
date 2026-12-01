@@ -118,9 +118,8 @@ def preview(repo, request, view=None):
         outline_notes=[]
         if request.mode in {'scene','remaining'}:
             # SCENE-OUTLINE-S07: the stops and skips the worker will make (outline_batch), shown before the run.
-            from .outline_batch import STOP_MESSAGES,batch_decision
-            for index,target in enumerate(targets):
-                decision=batch_decision(view if view is not None else repo,target)
+            from .outline_batch import STOP_MESSAGES,batch_plan
+            for index,(target,decision) in enumerate(batch_plan(view if view is not None else repo,targets)):
                 if decision in STOP_MESSAGES:
                     if index==0:raise ValueError(STOP_MESSAGES[decision])
                     outline_notes.append(f'Запуск зупиниться перед сценою {target.position+1}: {STOP_MESSAGES[decision]}')
@@ -299,6 +298,9 @@ def pending_preview(repo,run):
     tasks=run.tasks[run.cursor:]
     result={'ready':False,'reason':None,'roles':{},'calls':0,'evaluator':None}
     try:
+        outline_notes=[]
+        if run.request.mode in {'scene','remaining'} and tasks:
+            tasks=_outline_resume_tasks(repo,tasks,outline_notes)
         if not tasks:raise ValueError('Усі етапи запуску завершено')
         first=tasks[0]
         if run.state=='needs_review' and first['stage']=='edit' and any(
@@ -352,7 +354,36 @@ def pending_preview(repo,run):
         if result.get('evaluator'):providers.append(result['evaluator'].get('provider'))
         if any(p in CLOUD_PROVIDERS for p in providers) and repo.billing('summary',scope='story:'+run.story_id)['limit_nanos'] is None:
             raise ValueError('Спершу задайте явний ліміт бюджету в налаштуваннях')
+        if outline_notes:result['warnings']=list(dict.fromkeys([*result.get('warnings',[]),*outline_notes]))
         result['ready']=True
     except (ValueError,KeyError) as exc:
         result.update(ready=False,reason=str(exc) if isinstance(exc,ValueError) else 'Матеріал не знайдено; оновіть сторінку')
     return result
+
+
+def _outline_resume_tasks(repo,tasks,notes):
+    """SCENE-OUTLINE-S07 on resume: the remaining tasks as the worker will meet them. A scene entered at its brief or draft
+    is asked batch_decision (batch_plan); a stop at the first such scene refuses, a skip drops its brief and draft, and a
+    later stop ends the counted tasks with a warning."""
+    from .outline_batch import STOP_MESSAGES,batch_plan
+    order=[]
+    for task in tasks:
+        if task.get('scene_id') and task['stage'] in {'brief','draft'} and task['scene_id'] not in order:order.append(task['scene_id'])
+    if not order:return tasks
+    # a scene already past its draft (its edit or memory is still to run) changes heads before the next scene
+    changed=tasks[0].get('scene_id')!=order[0]
+    plan=dict((scene.id,decision) for scene,decision in batch_plan(repo,[repo.get_scene(id) for id in order],changed))
+    kept=[]
+    for task in tasks:
+        decision=plan.get(task.get('scene_id'))
+        if decision in STOP_MESSAGES and task['stage'] in {'brief','draft'}:
+            scene=repo.get_scene(task['scene_id'])
+            if not kept:raise ValueError(STOP_MESSAGES[decision])
+            notes.append(f'Запуск зупиниться перед сценою {scene.position+1}: {STOP_MESSAGES[decision]}')
+            break
+        if decision=='skip' and task['stage'] in {'brief','draft'}:
+            note=f'Сцена {repo.get_scene(task["scene_id"]).position+1}: текст автора — завдання й чернетку пропущено'
+            if note not in notes:notes.append(note)
+            continue
+        kept.append(task)
+    return kept

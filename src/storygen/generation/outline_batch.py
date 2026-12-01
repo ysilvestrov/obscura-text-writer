@@ -23,3 +23,19 @@ def batch_decision(repo, scene) -> Decision:
     if head is None or head.stale:
         return 'stop_stale'
     return 'skip'
+
+
+def batch_plan(repo, scenes, changed: bool = False) -> list[tuple[object, Decision]]:
+    """The decisions a batch run will meet, in scene order, up to and including the first stop (readiness previews).
+    The run's own earlier scenes (run, or skip: their edit and memory still write heads) change what later author text
+    depends on, so author text after them is predicted stale, as the worker will find it (§4.2)."""
+    plan = []
+    for scene in scenes:
+        decision = batch_decision(repo, scene)
+        if decision == 'skip' and changed:
+            decision = 'stop_stale'
+        plan.append((scene, decision))
+        if decision in STOP_MESSAGES:
+            break
+        changed = True
+    return plan

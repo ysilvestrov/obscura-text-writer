@@ -65,11 +65,13 @@ def test_custom_editor_prompt_dropped_in_outline_mode(tmp_path):
     assert 'ВЛАСНИЙ ПРОМПТ РЕДАКТУРИ' not in context.system_text
 
 
-def test_edit_loop_in_outline_mode_uses_diff(tmp_path):
+@pytest.mark.parametrize('mode', ['patches', 'prose'])
+def test_edit_loop_in_outline_mode_uses_diff(tmp_path, mode):
     repo, [scene] = setup(tmp_path)
     scene = written_from_outline(repo, scene)
-    context = editor_loop.context(repo, scene.id, editor('prose'), scene.heads['draft'])
+    context = editor_loop.context(repo, scene.id, editor(mode), scene.heads['draft'])
     assert context.settings.edit_mode == 'diff'
+    assert '[f000001]' not in context.user_text, 'final review I1: the diff prompt gets the whole text, not numbered fragments'
     assert OUTLINE_ERRORS_ONLY_WARNING in context.context_warnings
 
 

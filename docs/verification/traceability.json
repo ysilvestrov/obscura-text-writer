@@ -10479,7 +10479,10 @@
         "tests/generation/test_outline_batch.py::test_resume_after_author_text_skips_brief_and_draft",
         "tests/generation/test_outline_batch.py::test_stale_author_text_stops",
         "tests/generation/test_outline_batch.py::test_readiness_reports_stops_and_skips",
-        "tests/generation/test_outline_batch.py::test_stage_mode_ignores_batch_decision"
+        "tests/generation/test_outline_batch.py::test_stage_mode_ignores_batch_decision",
+        "tests/generation/test_outline_batch.py::test_resume_at_draft_cursor_asks_batch_decision",
+        "tests/generation/test_outline_batch.py::test_readiness_predicts_stale_after_earlier_scene",
+        "tests/generation/test_outline_batch.py::test_resume_readiness_follows_batch_decision"
       ]
     },
     {
