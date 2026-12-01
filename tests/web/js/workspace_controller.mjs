@@ -4,7 +4,7 @@ import {pathToFileURL} from 'node:url';
 const base=new URL('../../../src/storygen/web/static/',import.meta.url);
 class Element{
   hidden=false;disabled=false;value='';dataset={};classList={contains(){return false},toggle(){}};textContent='';children=[];attrs={};
-  setAttribute(k,v){this.attrs[k]=v}querySelector(){return null}append(...nodes){this.children.push(...nodes)}before(){}addEventListener(){}
+  setAttribute(k,v){this.attrs[k]=v}getAttribute(k){return this.attrs[k]??null}querySelector(){return null}querySelectorAll(){return []}append(...nodes){this.children.push(...nodes)}before(){}addEventListener(){}
 }
 const nodes=new Map(),handlers=new Map();
 const element=id=>{if(!nodes.has(id))nodes.set(id,new Element());return nodes.get(id)};
@@ -30,7 +30,8 @@ code=code.replace(/^import .* from '\.\/editor.js';$/m,'const {state,textEditor,
   .replace("'./run-readiness.js'",JSON.stringify(new URL('run-readiness.js',base).href)).replace("'./run-jump.js'",JSON.stringify(new URL('run-jump.js',base).href)).replace("'./workspace-focus.js'",JSON.stringify(new URL('workspace-focus.js',base).href))
   .replace("'./workspace-status.js'",JSON.stringify(new URL('workspace-status.js',base).href))
   .replace("'./external-origin.js'",JSON.stringify(new URL('external-origin.js',base).href))
-  .replace("'./memory-sends.js'",JSON.stringify(new URL('memory-sends.js',base).href));
+  .replace("'./memory-sends.js'",JSON.stringify(new URL('memory-sends.js',base).href))
+  .replace("'./draft-variant.js'",JSON.stringify(new URL('draft-variant.js',base).href));
 await import('data:text/javascript;base64,'+Buffer.from(code).toString('base64'));
 const primary=element('#workspace-primary');
 assert.equal(primary.disabled,false);

@@ -1,0 +1,52 @@
+import {t,uiText} from './i18n.js';
+import {liveScene} from './workspace-status.js';
+// SCENE-OUTLINE-S01: «Чернетка / Конспект» is remembered per scene (obscura.draftVariant.<sceneId>). A missing or throwing
+// storage (a private window) gives 'prose' and a plain draft run; a choice made there lives only until the page reloads.
+const PREFIX='obscura.draftVariant.',memory=new Map();
+const storage=()=>{try{return globalThis.localStorage||null}catch{return null}};
+export function draftVariant(sceneId){
+  if(!sceneId)return 'prose';
+  try{const value=storage()?.getItem(PREFIX+sceneId);if(value==='outline'||value==='prose')return value}catch{}
+  return memory.get(sceneId)||'prose';
+}
+export function setDraftVariant(sceneId,value){
+  const variant=value==='outline'?'outline':'prose';memory.set(sceneId,variant);
+  try{storage()?.setItem(PREFIX+sceneId,variant)}catch{}
+  return variant;
+}
+// SCENE-OUTLINE-S11: the draft head is an outline. The history loader fills workspaceMaterials after a scene switch, so a ref of
+// another head (the previous scene) is never trusted.
+export function outlineHead(state){
+  const ref=state?.workspaceMaterials?.draft,head=liveScene(state?.scene,state?.view?.scenes)?.heads?.draft;
+  return !!ref&&!!head&&ref.id===head&&ref.draft_form==='outline';
+}
+// The menu button next to the primary action (WAI menu button: aria-haspopup, aria-expanded, arrows, Home/End, Escape).
+export function installDraftVariantMenu(document,state){
+  const wrap=document.querySelector('#workspace-draft-variant-wrap'),toggle=document.querySelector('#workspace-draft-variant'),menu=document.querySelector('#workspace-draft-variant-menu');
+  if(!wrap||!toggle||!menu)return ()=>{};
+  const label=toggle.querySelector('.draft-variant-label')||toggle,items=[...menu.querySelectorAll('[role="menuitemradio"]')];
+  const setOpen=(open,focus)=>{menu.hidden=!open;toggle.setAttribute('aria-expanded',String(open));if(open)(items.find(i=>i.getAttribute('aria-checked')==='true')||items[0])?.focus();else if(focus)toggle.focus()};
+  const move=(from,step)=>{const index=items.indexOf(from);items[(index+step+items.length)%items.length].focus()};
+  function sync(visible){
+    if(visible!==undefined){wrap.hidden=!visible;if(!visible&&!menu.hidden)setOpen(false)}
+    const current=draftVariant(state.scene?.id);
+    uiText(label,'textContent',()=>t(current==='outline'?'outline.variant_outline':'outline.variant_draft'));
+    for(const item of items)item.setAttribute('aria-checked',String(item.dataset.variant===current));
+  }
+  toggle.addEventListener('click',()=>setOpen(menu.hidden));
+  toggle.addEventListener('keydown',event=>{if(['ArrowDown','ArrowUp'].includes(event.key)){event.preventDefault();setOpen(true);if(event.key==='ArrowUp')items.at(-1).focus()}});
+  menu.addEventListener('keydown',event=>{
+    const item=event.target.closest('[role="menuitemradio"]');if(!item)return;
+    if(event.key==='ArrowDown'||event.key==='ArrowUp'){event.preventDefault();move(item,event.key==='ArrowDown'?1:-1)}
+    else if(event.key==='Home'||event.key==='End'){event.preventDefault();(event.key==='Home'?items[0]:items.at(-1)).focus()}
+    else if(event.key==='Escape'){event.preventDefault();event.stopPropagation();setOpen(false,true)}
+    else if(event.key==='Tab')setOpen(false);
+  });
+  for(const item of items)item.addEventListener('click',()=>{
+    if(state.scene)setDraftVariant(state.scene.id,item.dataset.variant);
+    setOpen(false,true);sync();document.dispatchEvent(new CustomEvent('draft-variant-changed'));
+  });
+  document.addEventListener('click',event=>{if(!menu.hidden&&!menu.contains(event.target)&&!toggle.contains(event.target))setOpen(false)});
+  sync();
+  return sync;
+}
