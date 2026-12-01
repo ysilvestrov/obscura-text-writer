@@ -6,8 +6,9 @@ const PREFIX='obscura.draftVariant.',memory=new Map();
 const storage=()=>{try{return globalThis.localStorage||null}catch{return null}};
 export function draftVariant(sceneId){
   if(!sceneId)return 'prose';
+  if(memory.has(sceneId))return memory.get(sceneId);  // a choice of this page wins over a storage that failed to take it
   try{const value=storage()?.getItem(PREFIX+sceneId);if(value==='outline'||value==='prose')return value}catch{}
-  return memory.get(sceneId)||'prose';
+  return 'prose';
 }
 export function setDraftVariant(sceneId,value){
   const variant=value==='outline'?'outline':'prose';memory.set(sceneId,variant);
@@ -15,10 +16,13 @@ export function setDraftVariant(sceneId,value){
   return variant;
 }
 // SCENE-OUTLINE-S11: the draft head is an outline. The history loader fills workspaceMaterials after a scene switch, so a ref of
-// another head (the previous scene) is never trusted.
+// another head (the previous scene) is never trusted; until it arrives (or if it fails) the refreshed story view's
+// material_status row of the scene answers, so the guards do not drop while the versions load.
 export function outlineHead(state){
   const ref=state?.workspaceMaterials?.draft,head=liveScene(state?.scene,state?.view?.scenes)?.heads?.draft;
-  return !!ref&&!!head&&ref.id===head&&ref.draft_form==='outline';
+  if(!head)return false;
+  if(ref?.id===head)return ref.draft_form==='outline';
+  return state?.view?.material_status?.[state?.scene?.id]?.draft_form==='outline';
 }
 // The menu button next to the primary action (WAI menu button: aria-haspopup, aria-expanded, arrows, Home/End, Escape).
 export function installDraftVariantMenu(document,state){

@@ -10453,7 +10453,7 @@
     {
       "id": "SCENE-OUTLINE-S04",
       "requirement": "SCENE-OUTLINE",
-      "scope": "Серверні відмови: цикл редактури, контекст edit у трьох режимах і завдання чату, «Взяти як прозу» (422 і сумісність старого клієнта), оцінювання edit_pair, переписування за коментарями, зв’язок прози за побудовою. Приховування кнопок в інтерфейсі — в обв’язці.",
+      "scope": "Серверні відмови: цикл редактури, контекст edit у трьох режимах і завдання чату, «Взяти як прозу» (422 і сумісність старого клієнта), оцінювання edit_pair, переписування за коментарями, зв’язок прози за побудовою. Приховування кнопок в інтерфейсі — SCENE-OUTLINE-S11.",
       "tests": [
         "tests/generation/test_outline_guards.py::test_editor_loop_refuses_outline",
         "tests/generation/test_outline_guards.py::test_editor_loop_uses_prose_when_outline_is_draft_head",

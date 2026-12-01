@@ -100,7 +100,8 @@ async function loadReadiness(options={}){
     if(options.signal?.aborted)throw new DOMException('Cancelled','AbortError');
     if(options.background)options={...options,operation:extraControls?.open?null:currentOperation()};
     // SCENE-OUTLINE-S01: the brief step previews the variant its primary action will run; the server applies it to `draft` only.
-    if(options.background&&state.mode==='brief'&&draftVariant(state.scene?.id)==='outline')options.draft_variant='outline';
+    // Only for the primary's own operation: with all operations listed, the extra-actions «Чернетка» stays a prose preview.
+    if(options.background&&options.operation==='draft'&&state.mode==='brief'&&draftVariant(state.scene?.id)==='outline')options.draft_variant='outline';
     return await loadReadinessNow(options)
   }catch(error){if(error.name==='AbortError'&&!entered)scheduleReadiness();throw error}
   finally{if(entered)release();else previous.then(release)}

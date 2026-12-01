@@ -75,8 +75,23 @@ test('a throwing storage gives «Чернетка» and a plain draft run withou
   await expect(primary(page)).toHaveText('Зберегти й написати чернетку');
   const run=page.waitForRequest(r=>r.url().endsWith('/api/runs')&&r.method()==='POST');
   await primary(page).click();
-  expect((await run).postDataJSON().request.draft_variant??null).toBeNull();
+  expect('draft_variant' in (await run).postDataJSON().request).toBe(false);
   await expect(page.locator('#workspace-material')).toContainText('Абзац 60');
+  await expect(page.locator('#notice[data-kind="error"]')).toHaveCount(0);
+});
+
+test('a choice made while the storage throws lives in memory until reload',async({page,request})=>{
+  await page.addInitScript(()=>{
+    const original=Storage.prototype.setItem;
+    Storage.prototype.setItem=function(key,...rest){if(String(key).startsWith('obscura.draftVariant.'))throw new DOMException('quota','QuotaExceededError');return original.call(this,key,...rest)};
+  });
+  const f=await(await request.post('/test-draft-writer')).json();
+  await openBrief(page,f);
+  await toggle(page).click();
+  await menu(page).getByRole('menuitemradio',{name:'Конспект'}).click();
+  await expect(primary(page)).toHaveText('Зберегти й написати конспект');
+  await page.reload();
+  await expect(toggle(page)).toContainText('Чернетка');
   await expect(page.locator('#notice[data-kind="error"]')).toHaveCount(0);
 });
 
