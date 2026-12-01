@@ -91,9 +91,9 @@ def tag_versions(versions: dict[str, dict], cats: dict, transport, *, tag: str =
 CANON_SYSTEM = (
     'You merge the different names of the same entity in one novel.\n'
     'Group the names that refer to the same character, place, animal, object or institution (e.g. a full name, a '
-    'first name, a title with a surname). Keep different entities apart even if they share a surname. Every given '
-    'name must appear in exactly one group; a name with no other form is a group of its own. "canonical" is the '
-    'fullest form among the group names.')
+    'first name, a title with a surname). Keep different entities apart even if they share a surname. Return only '
+    'groups of two or more names; a name with no other form is left out (it stays an entity of its own). A name may '
+    'be in at most one group. "canonical" is the fullest form among the group names.')
 
 CANON_SCHEMA = {'type': 'object', 'additionalProperties': False, 'required': ['groups'], 'properties': {'groups': {
     'type': 'array', 'items': {'type': 'object', 'additionalProperties': False, 'required': ['canonical', 'names'],
@@ -109,11 +109,10 @@ def parse_canon(reply: str, names: list[str]) -> dict[str, str]:
             if n in out:
                 raise ValueError(f'canon: {n!r} is in more than one group')
             out[n] = g['canonical']
-    missing = set(names) - set(out)
     extra = set(out) - set(names)
-    if missing or extra:
-        raise ValueError(f'canon: missing {sorted(missing)[:5]}, unknown {sorted(extra)[:5]}')
-    return out
+    if extra:
+        raise ValueError(f'canon: unknown names {sorted(extra)[:5]}')
+    return {n: out.get(n, n) for n in names}  # a name left out is an entity of its own
 
 
 def canonicalize(names: list[str], transport, *, tag: str = '', retries: int = 1) -> dict[str, str]:

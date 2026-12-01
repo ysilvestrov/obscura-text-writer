@@ -50,13 +50,12 @@ def test_tag_versions_retries_a_bad_batch():
     assert [c[2] for c in fake.calls] == ['', 'retry1']
 
 
-def test_parse_canon_needs_every_name_exactly_once():
+def test_parse_canon_maps_every_name_once_and_left_out_names_to_themselves():
     names = ['Tom', 'Tom Vale', 'Lena']
-    ok = json.dumps({'groups': [{'canonical': 'Tom Vale', 'names': ['Tom', 'Tom Vale']},
-                                {'canonical': 'Lena', 'names': ['Lena']}]})
+    ok = json.dumps({'groups': [{'canonical': 'Tom Vale', 'names': ['Tom', 'Tom Vale']}]})
     assert cards.parse_canon(ok, names) == {'Tom': 'Tom Vale', 'Tom Vale': 'Tom Vale', 'Lena': 'Lena'}
-    with pytest.raises(ValueError):  # missing name
-        cards.parse_canon(json.dumps({'groups': [{'canonical': 'Tom', 'names': ['Tom', 'Tom Vale']}]}), names)
+    with pytest.raises(ValueError):  # unknown name
+        cards.parse_canon(json.dumps({'groups': [{'canonical': 'X', 'names': ['Tom', 'Xavier']}]}), names)
     with pytest.raises(ValueError):  # repeated name
         cards.parse_canon(json.dumps({'groups': [{'canonical': 'Tom', 'names': ['Tom', 'Tom Vale']},
                                                  {'canonical': 'L', 'names': ['Lena', 'Tom']}]}), names)
@@ -161,7 +160,7 @@ def test_arbiter_maps_numbered_pairs_back_to_versions(tmp_path, monkeypatch):
     monkeypatch.setattr(rp, 'out_dir', lambda label: tmp_path)
     (tmp_path / 'tags.json').write_text(json.dumps(tagged), encoding='utf-8')
     fake = Fake([json.dumps({'pairs': [{'scene_fact': 'S1', 'book_fact': 'B1', 'explanation': 'eyes'}]})] * 2)
-    monkeypatch.setattr(rp, 'transport', lambda model, label, client=None: fake)
+    monkeypatch.setattr(rp, 'transport', lambda model, label, client=None, effort=None: fake)
     assert rp.main(['arbiter', str(tmp_path / 'e.json'), '--label', 'x', '--model', rp.HAIKU, '--paid',
                     '--repeats', '1']) == 0
     out = json.loads((tmp_path / f'arbiter-{rp.HAIKU}.json').read_text(encoding='utf-8'))

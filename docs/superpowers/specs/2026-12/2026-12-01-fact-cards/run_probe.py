@@ -38,16 +38,17 @@ COVERAGE_GATE = 14
 SCENE_COST_GATE = Decimal('0.03')
 COMPLETION_TOKENS = 1000
 BASE = 'anne-full-sel40'
+CANON_EFFORT = 'low'
 
 
 def out_dir(label: str) -> Path:
     return Path(ROOT) / 'runs' / label
 
 
-def transport(model: str, label: str, client=None):
+def transport(model: str, label: str, client=None, effort: str | None = None):
     d = out_dir(label)
     ledger = run.run_ledger(Path(ROOT) / 'spend.json', d, RUN_CAP)
-    return run.Metered(model, ledger, Path(ROOT) / 'cache', client, billing_dir=Path(ROOT) / 'billing',
+    return run.Metered(model, ledger, Path(ROOT) / 'cache', client, effort=effort, billing_dir=Path(ROOT) / 'billing',
                        log_path=d / 'calls.jsonl')
 
 
@@ -74,11 +75,13 @@ def cmd_tag(a, client=None) -> int:
         print(f'tag: {sum(len(x["versions"]) for x in data["arms"].values())} versions, estimate ${total:.3f}')
         return 0
     t = transport(HAIKU, a.label, client)
+    # the canon call lists every name at once; with default reasoning Haiku spent the whole output budget thinking
+    canon_t = transport(HAIKU, a.label, client, effort=CANON_EFFORT)
     result = {'categories': cats['id'], 'arms': {}}
     for arm, x in data['arms'].items():
         tags = cards.tag_versions(x['versions'], cats, t, tag=arm)
         names = sorted({e for v in tags.values() for e in v['entities']})
-        canon = cards.canonicalize(names, t, tag=arm)
+        canon = cards.canonicalize(names, canon_t, tag=arm)
         result['arms'][arm] = {'tags': tags, 'canon': canon}
         print(arm, len(tags), 'versions', len(names), 'names', len(set(canon.values())), 'entities')
     _save(out_dir(a.label) / 'tags.json', result)
