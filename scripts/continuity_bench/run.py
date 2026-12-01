@@ -1012,7 +1012,8 @@ def report(label: str) -> str:
              f'patches {len(results["patches"])}; cost {results["cost_total_usd"]} USD (label spent '
              f'{results["label_spent_usd"]})']
     if meta['identity'].get('check_scenes') == 'errors':
-        lines.append(f'--check-scenes errors: checked the error scenes only and {meta["identity"]["control_sample"]} '
+        checked = max((len(r.get('inputs_log') or {}) for r in results['runs'] if r['arm'] == 'control'), default=0)
+        lines.append(f'--check-scenes errors: checked the error scenes only and {checked} '
                      f'control scenes; precision covers the findings in the error scenes only; per-10k rates other than '
                      f'control false alarms divide by the words of every scene, so they understate')
     left = judge_mod.unreviewed(sample, human)
@@ -1175,6 +1176,8 @@ def main(argv=None, *, client=None) -> int:
             raise Refused('--fact-select N (N >= 1) selects the pass facts of K1f; add K1f to --configs')
         if args.gate and args.set != 'heldout':
             raise Refused('--gate runs on --set heldout only')
+        if 'K0' in args.configs and (getattr(args, 'check_model', None) or getattr(args, 'check_scenes', 'all') != 'all'):
+            raise Refused('K0 checks the whole book on --model; drop --check-model / --check-scenes or K0 from --configs')
         if args.gate and getattr(args, 'check_scenes', 'all') != 'all':
             raise Refused('--gate grades the whole book; drop --check-scenes')
         if args.paid and args.set == 'heldout':
