@@ -6,10 +6,10 @@ import {ghostBlocks,normalizeText,codePointSlice} from './ghost-blocks.js';
 
 export const sessionKey=(sceneId,draftId)=>`ghost:${sceneId}:${draftId}`;
 
-export function createSession({sceneId,draftId,format,text}){
+export function createSession({sceneId,draftId,format,text,minChars}){
   const source=normalizeText(text);
   return {version:1,sceneId,draftId,format,index:0,peeks:0,peekMs:0,pastesBlocked:0,
-    blocks:ghostBlocks(source).map(block=>({kind:block.kind,source:codePointSlice(source,block.start,block.end),
+    blocks:ghostBlocks(source,minChars).map(block=>({kind:block.kind,source:codePointSlice(source,block.start,block.end),
       state:block.kind==='separator'?'separator':'reading',touched:false,text:'',format}))};
 }
 

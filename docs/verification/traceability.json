@@ -10481,6 +10481,17 @@
         "tests/generation/test_outline_batch.py::test_readiness_reports_stops_and_skips",
         "tests/generation/test_outline_batch.py::test_stage_mode_ignores_batch_decision"
       ]
+    },
+    {
+      "id": "SCENE-OUTLINE-S03",
+      "requirement": "SCENE-OUTLINE",
+      "scope": "Вектор фікстури outline_paragraph_blocks (Python і Node), поріг 0 для джерела-конспекту й 160 для прози в save_ghost_rewrite, сесія браузера передає поріг.",
+      "tests": [
+        "tests/authoring/test_ghost.py::test_shared_vectors",
+        "tests/authoring/test_ghost.py::test_browser_mirror_matches_vectors",
+        "tests/authoring/test_ghost.py::test_outline_source_records_zero_min_chars",
+        "tests/web/test_ghost_mode_ui.py::test_ghost_session_states_storage_and_stats"
+      ]
     }
   ]
 }
