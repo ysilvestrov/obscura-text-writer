@@ -169,11 +169,14 @@ def client_label(name: str | None) -> str:
 def scene_state(scene: dict, status: dict | None) -> str:
     """sceneStatusKey of web/static/workspace-status.js in the words MCP clients already know (VALID-LINKS):
     valid → prose, unchecked and discrepancy → needs_review. `status` is the scene's material_status row; the
-    validity and links themselves go to the client as separate fields."""
+    validity and links themselves go to the client as separate fields. An outline draft head without prose is
+    `outline` (SCENE-OUTLINE-S11), as in the scene list."""
     heads = scene.get('heads') or {}
     status = status or {}
     if not heads.get('prose') and not heads.get('draft'):
         return 'no_text' if heads.get('brief') else 'not_started'
+    if not heads.get('prose') and status.get('draft_form') == 'outline':
+        return 'outline'
     validity = status.get('validity')
     if validity in {'unchecked', 'discrepancy'}:
         return 'needs_review'
@@ -444,7 +447,7 @@ def build_server(http: httpx.Client | None, client_name: str | None = None, *, c
 
     @server.tool()
     def get_story(story_id: str) -> dict[str, Any]:
-        """Сцени історії по порядку: id, позиція, назва, revision, стан (not_started, no_text, draft, prose,
+        """Сцени історії по порядку: id, позиція, назва, revision, стан (not_started, no_text, draft, outline — чернетка-конспект без прози, prose,
         needs_review), валідність сцени (valid, unchecked, discrepancy, incomplete) і статуси її зв'язків brief/prose/memory."""
         data = request('GET', f'/api/stories/{identifier(story_id)}')
         materials = data.get('material_status') or {}

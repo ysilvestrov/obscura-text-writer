@@ -146,3 +146,47 @@ test('an edited outline is saved and still opens Ghost Mode',async({page,request
   const data=await(await request.get(`/api/scenes/${f.scene_id}/versions`)).json();
   expect(data.versions.find(v=>v.id===data.scene.heads.draft).draft_form).toBe('outline');
 });
+
+test('the menu button names its purpose and the current variant',async({page,request})=>{
+  const f=await(await request.post('/test-draft-writer')).json();
+  await openBrief(page,f);
+  await expect(toggle(page)).toHaveAttribute('aria-label','Варіант чернетки: Чернетка');
+  await toggle(page).click();
+  await menu(page).getByRole('menuitemradio',{name:'Конспект'}).click();
+  await expect(toggle(page)).toHaveAttribute('aria-label','Варіант чернетки: Конспект');
+});
+
+test('with a draft already there, «Конспект» offers a new outline version',async({page,request})=>{
+  const f=await(await request.post('/test-scene-outline')).json();
+  await page.goto(`/stories/${f.story_id}?scene=${f.scene_id}&material=brief`);
+  await expect(toggle(page)).toBeVisible();
+  await toggle(page).click();
+  await menu(page).getByRole('menuitemradio',{name:'Конспект'}).click();
+  await expect(primary(page)).toHaveText('Створити новий варіант конспекту');
+});
+
+test('a choice of this page wins over a value the storage could not replace',async({page,request})=>{
+  await page.addInitScript(()=>{
+    const original=Storage.prototype.setItem;window.__setItem=original;
+    Storage.prototype.setItem=function(key,...rest){if(String(key).startsWith('obscura.draftVariant.'))throw new DOMException('quota','QuotaExceededError');return original.call(this,key,...rest)};
+  });
+  const f=await(await request.post('/test-draft-writer')).json();
+  await page.goto('/');
+  await page.evaluate(id=>window.__setItem.call(localStorage,'obscura.draftVariant.'+id,'prose'),f.scene_id);
+  await openBrief(page,f);
+  await toggle(page).click();
+  await menu(page).getByRole('menuitemradio',{name:'Конспект'}).click();
+  await expect(primary(page)).toHaveText('Зберегти й написати конспект');
+  await expect(toggle(page)).toContainText('Конспект');
+});
+
+test('the outline guards hold while the version history cannot be loaded',async({page,request})=>{
+  const f=await(await request.post('/test-scene-outline')).json();
+  let hits=0;
+  await page.route(/\/api\/scenes\/[^/]+\/versions/,route=>{hits++;return route.fulfill({status:500,contentType:'application/json',body:'{"detail":"down"}'})});
+  await page.goto(`/stories/${f.story_id}?scene=${f.scene_id}&material=draft`);
+  await expect.poll(()=>hits).toBeGreaterThan(0);
+  await expect(primary(page)).toHaveText('Відкрити Ghost Mode');
+  await expect(page.locator('#workspace-use-draft')).toBeHidden();
+  await expect(page.locator('#workspace-outline-badge')).toBeVisible();
+});
