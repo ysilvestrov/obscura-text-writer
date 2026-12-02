@@ -1,7 +1,7 @@
 # Картки фактів, ітерація 4: поріг довіри t і перевірка D на відкладеному наборі «Оз»
 
 Дата: 2026-12-02
-Статус: чекає затвердження власником
+Статус: затверджено власником 2026-12-02 (межа обліку $72)
 Spec-review: agy/gemini-4-neon @ 1622f98 (author: claude) — 9 findings: 9 fixed, 0 rejected
 Попередня спека: [2026-12-01-fact-cards-filter-design.md](2026-12-01-fact-cards-filter-design.md), звіт: [2026-12-01-fact-cards-filter/README.md](2026-12-01-fact-cards-filter/README.md).
 

@@ -6,7 +6,7 @@ from datetime import datetime, timezone
 from decimal import Decimal
 from pathlib import Path
 
-CAP_USD = Decimal('66')
+CAP_USD = Decimal('72')
 
 
 class BudgetExceeded(RuntimeError):
