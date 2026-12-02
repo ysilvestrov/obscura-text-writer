@@ -25,9 +25,11 @@
 | A′. 100 000 за оцінювачем | 56 | 0 |
 | **B. 96 000 байтів тіла, ціна за 40 000 токенів** | 58 | 0 |
 
+Ліміти моделі Ревізора в перерахунку: вікно не обмежувало понад рядок таблиці (для B — 100 256 за оцінювачем), символи — 1 000 000 (A — 80 000). За B із типовими 80 000 символів звужено 65, пропущено 0. **За B ліміти ролі далі діють:** вікно Ревізора, менше за ≈100 000 (типове нової ролі — 8 192), знову дасть пропуски, хоч справжніх токенів і менше 40 000. Прохід налаштувань ролі не обходить: причина пропуску називає ліміт, який треба збільшити.
+
 Рекомендація — **B**: 96 000 = 40 000 × 2.4, трохи нижче найменшого виміряного відношення. Ціна межі відповідає спеці. Недолік: для прози, яка кодується щільніше за 2.4 байта на токен, ціна стає оцінкою, а не доведеною межею; виміряно лише англійську. Бюджет твору й далі перевіряє наявний резерв до надсилання. A′ дає доведену межу, але ціну в перегляді у 2.5 раза вищу.
 
-План написано для B. Вибір правлять константи Task 5, а §2 і рядок «ціна в перегляді» таблиці доказів спеки змінює перший коміт PR 1 (Task 1). Для PR 2 така сама розбіжність є в лімітах §3.8; її врахує план обв'язки.
+План написано для B. Вибір правлять константи Task 4 (`PASS_INPUT_BYTES`, `PASS_INPUT_TOKENS`) і ціна Task 5, а §2 і рядок «ціна в перегляді» таблиці доказів спеки змінює перший коміт PR 1 (Task 1). Для PR 2 така сама розбіжність є в лімітах §3.8; її врахує план обв'язки.
 
 ## Прийняті рішення (спека їх не фіксує)
 
@@ -92,7 +94,7 @@ def memory_stage_parts(repo, story, scene, scenes, past: MemoryJournal, *, wire:
 
 У `build_context` лишаються `memory_for_update`, підтвердження, `refs`, перевірка й `add` прози, `validate_role_prompt`, виклик `make_context`. Порядок викликів і `refs` той самий. Наявні імпорти (`CATALOG_PROJECTION`, `scene_place`) з `context.py` мають працювати далі.
 
-- [ ] **Step 1: Тести на незміненому коді.** `test_memory_bundle_is_pinned[case]`: серіалізований `ContextBundle.model_dump(mode='json')` із нормалізованими випадковими ID (перша поява → `id1`, `id2`…) і без часу дорівнює файлу `tests/generation/golden/memory_bundle_<case>.json`. Порівнюється весь бандл: `fingerprint` обчислено з ID, тож його перевіряє окремий тест `test_fingerprint_is_stable_for_same_repo` (два виклики на одному сховищі рівні). Випадки: `first`, `later`, `narrowed`, `flashback_simple`, `flashback_book`, `series_start`, `bible`, `places_and_cards`, `approval`, `custom_v4_prompt`. Фікстури брати з `test_memory_stage_narrow.py`, `test_memory_v5_pipeline.py`, `tests/series/helpers.py`, `test_stale_memory_provenance.py`.
+- [ ] **Step 1: Тести на незміненому коді.** `test_memory_bundle_is_pinned[case]`: `ContextBundle.model_dump(mode='json')` дорівнює файлу `tests/generation/golden/memory_bundle_<case>.json` **разом із `fingerprint`, знімком залежностей і CAS**. ID і час у фікстурі детерміновані (monkeypatch `storygen.domain.uuid4` лічильником і `storygen.domain.now` сталою, зокрема в модулях, що імпортували `now`/`new_id` за ім'ям), тож нормалізації немає; тест запускає кожен випадок двічі на нових сховищах і вимагає рівності. Випадки: `first`, `later`, `narrowed`, `flashback_simple`, `flashback_book`, `series_start`, `bible`, `places_and_cards`, `approval`, `custom_v4_prompt`. Фікстури брати з `test_memory_stage_narrow.py`, `test_memory_v5_pipeline.py`, `tests/series/helpers.py`, `test_stale_memory_provenance.py`.
 - [ ] **Step 2:** `python -m pytest tests/generation/test_memory_request_seam.py -q` → усі passed на старому коді. Золоті файли переглянути: кожен випадок справді відрізняється (у `narrowed` є `narrow` у метриках, у `series_start` джерело — знімок).
 - [ ] **Step 3: Коміт** `test(memory): зафіксовано запит етапу пам'яті перед рефакторингом`.
 - [ ] **Step 4:** Перенести складання в `memory_stage_parts` без зміни виразів.
@@ -213,7 +215,7 @@ def pass_system(base: str, language: str) -> str          # ValueError, коли
 def parse_pass_answer(raw, past, prose_id, prose, sources, bounds, *, scene_id) -> list[MemoryEvent]
 ```
 
-`parse_pass_answer`: `unwrap_model_memory` → `decode_memory` → `check_v5` → вилучити порушення (`facts.add`, `add_limit`), коли елементів `add` із `category == 'facts'` не більше 8 → інші порушення `MemoryViolations` → `wire_v5_events` → `validate_memory_journal(journal, {**sources, prose_id: prose}, past)` → `kept_facts` стенда над нормалізованим JSON.
+`parse_pass_answer`: `unwrap_model_memory` → `decode_memory` → `check_v5` → вилучити порушення (`facts.add`, `add_limit`), коли елементів `add` із `category == 'facts'` не більше 8 → інші порушення `MemoryViolations` → `wire_v5_events` → `validate_memory_journal(journal, {**sources, prose_id: prose}, past)` → власна `kept_facts` над нормалізованим JSON (продукт не імпортує `scripts/`; тест паритету зі стендовою — `test_kept_facts_equals_the_bench`).
 
 Англійські й українські рядки заміни (якорі — дослівний початок рядка або фраза чинних `memory_delta_*_v5`):
 
@@ -274,7 +276,7 @@ def facts_overlay(view, past: MemoryJournal, facts: list[SceneFacts]) -> MemoryJ
 
 # generation/facts_context.py
 NO_PAST = 'спершу створіть пам’ять попередніх сцен'
-NO_AUDITOR, NOT_FOR_SCENE, TOO_LARGE, NO_PROSE, BAD_OVERLAY, FACTS_REFUSED: str
+NO_AUDITOR, NOT_FOR_SCENE, TOO_LARGE, ROLE_LIMIT, NO_PROSE, BAD_OVERLAY, FACTS_REFUSED: str
 PASS_EFFORT = 'medium'; PASS_OUTPUT_TOKENS = 4000
 PASS_INPUT_TOKENS = 40_000; PASS_INPUT_BYTES = 96_000     # варіант B
 def resolve_facts_model(roles) -> RoleSettings | None      # resolve_auditor + зусилля, без власних промптів, вихід ≤ 4000
@@ -283,14 +285,14 @@ def build_facts_context(repo, scene_id, settings, view=None) -> ContextBundle | 
 
 Правила накладки: `source_prose_ids` — з `past` без змін. Подія доповнення отримує джерело своєї сцени з `past` і входить, лише коли всі її цитати є в прозі того джерела; інакше випадає. У межах джерела спершу події журналу, потім факти. `claim_id`, що вже є, пропускається. `schema_version` — найменша, що допускає події, не нижча за `past`. Результат проходить `validate_memory_journal`.
 
-Контекст: спогад і книга світу → `NOT_FOR_SCENE`; `memory_for_update` без підтвердження, будь-який її `ValueError` (`MemoryApprovalRequired`, `MergeRequired` теж) → `NO_PAST`; рейтинг-ліміт — `enforce_rating`. Системний текст — `pass_system(role_prompt('memory', …))`; wire 5. Запит вміщається, коли виконано всі три умови: тіло не більше `PASS_INPUT_BYTES`; оцінка токенів не більша за `context_tokens − max_output_tokens`; символи системного й користувацького тексту не більші за `max_input_chars`. Перевірка — на тексті вже з промптом проходу. Не вміщається → `narrower` один раз → `TOO_LARGE`. Бандл: `stage='memory_facts'`, `policy_role='auditor'`, без `dependency_snapshot` і `target_cas`, `input_refs` = джерела накладки + проза, `fragments` = `MemoryStageParts.fragments` + `facts_prose_id`.
+Контекст: спогад і книга світу → `NOT_FOR_SCENE`; `memory_for_update` без підтвердження, будь-який її `ValueError` (`MemoryApprovalRequired`, `MergeRequired` теж) → `NO_PAST`; рейтинг-ліміт — `enforce_rating`. Системний текст — `pass_system(role_prompt('memory', …))`; wire 5. Запит вміщається, коли виконано всі три умови: тіло не більше `PASS_INPUT_BYTES`; оцінка токенів не більша за `context_tokens − max_output_tokens`; символи системного й користувацького тексту не більші за `max_input_chars`. Перевірка — на тексті вже з промптом проходу. Не вміщається → `narrower` один раз → `ROLE_LIMIT` (не вистачило ліміту ролі; називає вікно чи символи, потрібне й наявне) або `TOO_LARGE` (понад `PASS_INPUT_BYTES`; збільшення ролі не допоможе). Бандл: `stage='memory_facts'`, `policy_role='auditor'`, без `dependency_snapshot` і `target_cas`, `input_refs` = джерела накладки + проза, `fragments` = `MemoryStageParts.fragments` + `facts_prose_id`.
 
 Проводка: `STAGE_POLICY_ROLE['memory_facts']='auditor'`; `MULTI_SCENE_STAGES` += етап; `generation_request` обробляє `memory_facts` як `memory` (та сама схема й ім'я схеми `memory`, бо це виміряний запит); `stages.py` за зразком `memory_entities`: `attempt.context['memory_facts_events']` або `['memory_facts_failure']{category, message}`, версія не пишеться; `MemoryViolations` та інші `ValueError` → `protocol`, відмова словами → `refusal_unknown`. Події з `claim_id` журналу сцени вилучає запуск (Task 6).
 
 - [ ] **Step 1: Тести.**
   - Накладка: порядок джерел із двома сценами й журналом між ними; дублікат `claim_id`; цитати немає в прозі джерела журналу → подія випала; факти сцени поза `past` випали; знімок серії як перше джерело; накладка з учасниками має `schema_version == 4`.
   - Контекст: `test_request_equals_the_bench_pass[full|narrowed]` — тіло дорівнює `generation_request('memory', role, fact_pass.pass_system(q.system), q.user, q.fragments)` стенда над тією самою накладкою, крім `max_tokens` (сховище й роль — як у `test_memory_request_parity_with_build_context`; для `narrowed` обидві сторони звужують).
-  - `test_pass_sees_earlier_facts_not_own`; кожна причина-рядок окремим тестом; `test_custom_prompts_are_not_read` (власні промпти Ревізора й Архіваріуса не змінюють тіла); `test_size_limit_is_in_bytes` (96 001 байт → звуження, далі `TOO_LARGE`); `test_first_scene_needs_no_memory`; `test_own_memory_not_required`.
+  - `test_pass_sees_earlier_facts_not_own`; кожна причина-рядок окремим тестом; `test_custom_prompts_are_not_read` (власні промпти Ревізора й Архіваріуса не змінюють тіла); `test_size_limit_is_in_bytes` (96 001 байт → звуження, далі `TOO_LARGE`); `test_role_limit_reason_names_window_and_need` (вікно 32 768 → `ROLE_LIMIT`, а не `TOO_LARGE`); `test_first_scene_needs_no_memory`; `test_own_memory_not_required`.
   - Зусилля: параметризовано anthropic/openai/openrouter/venice → відповідне поле `medium`; local і venice з вимкненим thinking → поля немає; результат проходить `ProviderSettings.model_validate`.
   - Етап: події в `attempt.context`; версій не додалося; обрізана, порожня, пошкоджена `�`, відхилена за змістом відповідь дають категорії `output_limit`, `empty_output`, `broken_output`, `refusal_content`; `context_rating` враховує попередню сцену з вищим рейтингом.
 - [ ] **Step 2:** FAIL → **Step 3:** реалізувати → **Step 4:** `python -m pytest tests/memory tests/generation tests/providers -q` → passed.
@@ -312,13 +314,13 @@ FACTS_PLAN_CHANGED, FACTS_RUNNING, NOTHING_TO_DO: str
 PASS_TYPICAL_OUTPUT = 1200; BYTES_PER_TOKEN = 2.4
 def facts_plan(repo, story_id, scene_id=None, view=None) -> dict
 # ключі: ready, reason, scenes [scene_id], skipped [{scene_id, reason}], calls_bound = 2*len(scenes),
-#        cost {per_call_usd, total_usd, typical_usd, reason}, model {provider, model, effort},
+#        cost {per_call_usd, total_usd, typical_usd, reason}, model {provider, model, effort}, measured (пара, на якій міряли: anthropic, claude-sonnet-5-5, medium),
 #        experimental (мова твору не en), plan_fingerprint
 def readiness(repo, request, view=None) -> dict   # форма черги, як entities_plan.readiness
 # POST /api/stories/{id}/memory-facts/preview  {scene_id: str | None}
 ```
 
-Обсяг: із `scene_id` — лише ця сцена, навіть свіжа; без нього — усі активні сцени із завершеною прозою (`finished_prose`) без свіжого доповнення, у порядку книжки, крім спогадів; книга світу — не готово з причиною. Причини на кшталт `NO_PAST` і `TOO_LARGE` ідуть у `skipped`.
+Обсяг: із `scene_id` — лише ця сцена, навіть свіжа; без нього — усі активні сцени із завершеною прозою (`finished_prose`) без свіжого доповнення, у порядку книжки, крім спогадів; книга світу — не готово з причиною. Причини на кшталт `NO_PAST`, `ROLE_LIMIT` і `TOO_LARGE` ідуть у `skipped`.
 
 Ціна: `per_call` = тариф(`PASS_INPUT_TOKENS`, `min(4000, ліміт ролі)`); `total` = ×`calls_bound`; `typical` = сума тарифів (⌈байти тіла / 2.4⌉, 1 200). Немає тарифу → причина `audit_cost`; local → без USD. Бюджетний ліміт хмарної моделі обов'язковий (`NO_BUDGET_LIMIT`). Політика — `_check_model_policy(repo, 'auditor', …)` над рейтингом усіх сцен-джерел.
 
