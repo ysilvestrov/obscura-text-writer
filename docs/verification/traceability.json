@@ -6897,6 +6897,28 @@
       ]
     },
     {
+      "id": "FACT-CHECK-S03",
+      "requirement": "FACT-CHECK",
+      "scope": "Виконавці, ліміти, тіла запитів, збої етапів, рейтинг",
+      "tests": [
+        "tests/generation/test_fact_check_stage.py::test_request_body_schema_equals_the_bench",
+        "tests/generation/test_fact_check_stage.py::test_prompt_json_role_gets_schema_in_system_and_no_response_format",
+        "tests/generation/test_fact_check_stage.py::test_effort_low_for_canon_and_judge_role_effort_for_the_rest",
+        "tests/generation/test_fact_check_stage.py::test_venice_without_thinking_keeps_no_effort",
+        "tests/generation/test_fact_check_stage.py::test_executors_are_the_archivist_and_the_auditor",
+        "tests/generation/test_fact_check_stage.py::test_output_is_min_of_stage_and_role",
+        "tests/generation/test_fact_check_stage.py::test_limits",
+        "tests/generation/test_fact_check_stage.py::test_too_large_names_the_limit",
+        "tests/generation/test_fact_check_stage.py::test_answer_stays_in_the_attempt_and_no_version_is_written",
+        "tests/generation/test_fact_check_stage.py::test_failure_categories",
+        "tests/generation/test_fact_check_stage.py::test_cancelled_call_is_cancelled",
+        "tests/generation/test_fact_check_stage.py::test_broken_letters_reject_the_answer",
+        "tests/generation/test_fact_check_stage.py::test_rating_covers_source_scenes_and_both_roles_need_consent",
+        "tests/generation/test_fact_check_stage.py::test_edition_limit_counts_source_scenes",
+        "tests/generation/test_fact_check_stage.py::test_custom_prompts_are_not_read"
+      ]
+    },
+    {
       "id": "MEMORY-SUMMARY-S01",
       "requirement": "MEMORY-SUMMARY",
       "scope": "Блоки пласкої книги й книги з частинами, кошик, пороги рекомендації й заміни, старий payload.",
