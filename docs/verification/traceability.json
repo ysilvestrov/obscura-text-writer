@@ -6851,6 +6851,32 @@
       ]
     },
     {
+      "id": "FACT-CHECK-S01",
+      "requirement": "FACT-CHECK",
+      "scope": "Логіка, промпти й запити зі стенда, розбір відповідей",
+      "tests": [
+        "tests/factcheck/test_bench_parity.py::test_systems_and_schemas_equal_the_bench",
+        "tests/factcheck/test_bench_parity.py::test_tag_and_canon_user_texts_equal_the_bench",
+        "tests/factcheck/test_bench_parity.py::test_arbiter_requests_equal_the_bench_entity_variant",
+        "tests/factcheck/test_bench_parity.py::test_judge_request_equals_the_bench",
+        "tests/factcheck/test_logic.py::test_tags_need_every_id_once_and_known_categories",
+        "tests/factcheck/test_logic.py::test_answer_in_a_code_fence_is_read",
+        "tests/factcheck/test_logic.py::test_canon_maps_names_and_left_out_names_to_themselves",
+        "tests/factcheck/test_logic.py::test_prior_is_a_candidate_for_others_but_never_paired_with_its_own_fact",
+        "tests/factcheck/test_logic.py::test_untagged_records_are_in_no_bucket",
+        "tests/factcheck/test_logic.py::test_pairs_map_ids_lines_and_texts_and_drop_unknown",
+        "tests/factcheck/test_logic.py::test_confidence",
+        "tests/factcheck/test_logic.py::test_broken_pairs_are_rejected",
+        "tests/factcheck/test_logic.py::test_dedupe_keeps_the_highest_confidence_with_its_explanation",
+        "tests/factcheck/test_logic.py::test_decisions_ignore_bad_and_repeated_numbers",
+        "tests/factcheck/test_logic.py::test_paragraph_matches_verbatim_quote_only",
+        "tests/factcheck/test_logic.py::test_prompt_json_system_carries_the_schema",
+        "tests/factcheck/test_logic.py::test_uk_prompts_name_every_id_and_rule",
+        "tests/factcheck/test_logic.py::test_prompt_ids_differ_by_stage_and_language",
+        "tests/factcheck/test_logic.py::test_uk_requests_use_uk_labels"
+      ]
+    },
+    {
       "id": "MEMORY-SUMMARY-S01",
       "requirement": "MEMORY-SUMMARY",
       "scope": "Блоки пласкої книги й книги з частинами, кошик, пороги рекомендації й заміни, старий payload.",

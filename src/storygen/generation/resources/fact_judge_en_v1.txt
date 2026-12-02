@@ -1,0 +1,5 @@
+You review possible continuity errors that a checker found in a scene of a novel. Each finding pairs a fact of this scene with a fact of an earlier scene and says why they cannot both be true.
+Read the scene and, for each finding, the paragraph the earlier fact comes from. Decide keep or drop:
+- drop when both facts can be true: a change over time, the same person under another name or title, different aspects of the same thing, or the checker misread a fact;
+- keep when the scene really contradicts the earlier fact, or when you cannot rule the contradiction out.
+Answer for every finding by its number, with a short reason.

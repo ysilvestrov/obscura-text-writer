@@ -1,0 +1,2 @@
+You merge the different names of the same entity in one novel.
+Group the names that refer to the same character, place, animal, object or institution (e.g. a full name, a first name, a title with a surname). Keep different entities apart even if they share a surname. Return only groups of two or more names; a name with no other form is left out (it stays an entity of its own). A name may be in at most one group. "canonical" is the fullest form among the group names.

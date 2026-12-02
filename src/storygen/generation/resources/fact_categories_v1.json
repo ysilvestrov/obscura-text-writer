@@ -1,0 +1,182 @@
+{
+ "id": "base-v1",
+ "categories": [
+  {
+   "name": "appearance",
+   "description": {
+    "en": "looks: eyes, hair, height, build, face, scars, clothes worn as a trait",
+    "uk": "зовнішність: очі, волосся, зріст, статура, обличчя, шрами, одяг як стала риса"
+   },
+   "examples": {
+    "en": [
+     "Tom has a scar on his chin",
+     "Lena wears her hair in a bun"
+    ],
+    "uk": [
+     "Том має шрам на підборідді",
+     "Лена збирає волосся у вузол"
+    ]
+   }
+  },
+  {
+   "name": "age_birth",
+   "description": {
+    "en": "age, birthday, date or year of birth",
+    "uk": "вік, день народження, дата або рік народження"
+   },
+   "examples": {
+    "en": [
+     "Lena is nine",
+     "Tom was born in winter"
+    ],
+    "uk": [
+     "Лені дев’ять років",
+     "Том народився взимку"
+    ]
+   }
+  },
+  {
+   "name": "life_status",
+   "description": {
+    "en": "alive or dead, death, illness, health, injury",
+    "uk": "живий чи мертвий, смерть, хвороба, здоров’я, поранення"
+   },
+   "examples": {
+    "en": [
+     "Grandfather Ivo died last year",
+     "Tom sprained his wrist"
+    ],
+    "uk": [
+     "Дідусь Іво помер торік",
+     "Том вивихнув зап’ясток"
+    ]
+   }
+  },
+  {
+   "name": "family_relations",
+   "description": {
+    "en": "kinship, marriage, children, friendship, romance, who is related to whom",
+    "uk": "родинні зв’язки, шлюб, діти, дружба, кохання, хто кому ким доводиться"
+   },
+   "examples": {
+    "en": [
+     "Lena is Tom's cousin",
+     "Mrs. Vale has no children"
+    ],
+    "uk": [
+     "Лена — двоюрідна сестра Тома",
+     "Пані Вейл не має дітей"
+    ]
+   }
+  },
+  {
+   "name": "location",
+   "description": {
+    "en": "where someone lives or stays, where a place or object is, where someone or something comes from",
+    "uk": "де хтось живе чи перебуває, де розташоване місце чи предмет, звідки хтось або щось походить"
+   },
+   "examples": {
+    "en": [
+     "The mill stands by the river",
+     "Tom came from the capital"
+    ],
+    "uk": [
+     "Млин стоїть біля річки",
+     "Том приїхав зі столиці"
+    ]
+   }
+  },
+  {
+   "name": "occupation",
+   "description": {
+    "en": "job, post, school, studies, who works or teaches where",
+    "uk": "робота, посада, школа, навчання, хто де працює чи викладає"
+   },
+   "examples": {
+    "en": [
+     "Lena teaches at the village school"
+    ],
+    "uk": [
+     "Лена вчителює в сільській школі"
+    ]
+   }
+  },
+  {
+   "name": "possessions",
+   "description": {
+    "en": "what someone owns, pets and animals that belong to someone, property",
+    "uk": "чим хтось володіє, домашні тварини й тварини, що комусь належать, майно"
+   },
+   "examples": {
+    "en": [
+     "Tom owns a grey mare"
+    ],
+    "uk": [
+     "Том має сіру кобилу"
+    ]
+   }
+  },
+  {
+   "name": "knowledge_history",
+   "description": {
+    "en": "what someone knows, was told, experienced, did or met in the past; places visited",
+    "uk": "що хтось знає, що йому розповіли, що він пережив, зробив чи кого зустрів у минулому; відвідані місця"
+   },
+   "examples": {
+    "en": [
+     "Lena has never seen the sea",
+     "Tom once met the mayor"
+    ],
+    "uk": [
+     "Лена ніколи не бачила моря",
+     "Том колись зустрів мера"
+    ]
+   }
+  },
+  {
+   "name": "traits_preferences",
+   "description": {
+    "en": "character, habits, tastes, beliefs, likes and dislikes, politics",
+    "uk": "вдача, звички, смаки, переконання, що подобається й не подобається, політика"
+   },
+   "examples": {
+    "en": [
+     "Tom hates onions",
+     "Mrs. Vale is stingy"
+    ],
+    "uk": [
+     "Том ненавидить цибулю",
+     "Пані Вейл скупа"
+    ]
+   }
+  },
+  {
+   "name": "events_timeline",
+   "description": {
+    "en": "events with dates, order, durations, when something happened or how long it lasted",
+    "uk": "події з датами, порядком, тривалістю, коли щось сталося або скільки тривало"
+   },
+   "examples": {
+    "en": [
+     "The fair lasted three days",
+     "The storm came in May"
+    ],
+    "uk": [
+     "Ярмарок тривав три дні",
+     "Буря прийшла в травні"
+    ]
+   }
+  },
+  {
+   "name": "other",
+   "description": {
+    "en": "anything that fits no category above",
+    "uk": "усе, що не пасує до жодної категорії вище"
+   },
+   "examples": {
+    "en": [],
+    "uk": []
+   }
+  }
+ ]
+}
