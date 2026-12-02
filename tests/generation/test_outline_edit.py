@@ -82,6 +82,36 @@ def test_chat_stage_task_in_outline_mode(tmp_path):
     assert stage_task(repo, scene.id, 'edit')['result_format'] == 'diff'
 
 
+def custom_prompt(repo, scene):
+    return repo.save_version(scene.story_id, None, 'prompt', 'ВЛАСНИЙ ПРОМПТ РЕДАКТУРИ', [],
+        prompt_contract={'stage': 'edit', 'mode': 'prose', 'schema_version': 1})
+
+
+def test_custom_editor_prompt_dropped_in_edit_loop(tmp_path):
+    repo, [scene] = setup(tmp_path)
+    custom = custom_prompt(repo, scene)
+    draft = repo.save_version(scene.story_id, scene.id, 'draft', AUTHOR, [])
+    repo.set_head(scene.id, 'draft', draft.id, repo.get_scene(scene.id).revision)
+    plain = editor_loop.context(repo, scene.id, editor('prose', custom.id), draft.id)
+    assert 'ВЛАСНИЙ ПРОМПТ РЕДАКТУРИ' in plain.system_text, 'the role really uses the custom prompt'
+    scene = written_from_outline(repo, scene)
+    context = editor_loop.context(repo, scene.id, editor('prose', custom.id), scene.heads['draft'])
+    assert context.settings.prompt_version_id is None and custom.id not in context.input_refs
+    assert 'ВЛАСНИЙ ПРОМПТ РЕДАКТУРИ' not in context.system_text
+
+
+def test_custom_editor_prompt_dropped_in_chat_stage_task(tmp_path):
+    repo, [scene] = setup(tmp_path)
+    custom = custom_prompt(repo, scene)
+    draft = repo.save_version(scene.story_id, scene.id, 'draft', AUTHOR, [])
+    repo.set_head(scene.id, 'draft', draft.id, repo.get_scene(scene.id).revision)
+    save_role_settings(repo, scene.story_id, 'editor', editor('prose', custom.id), repo.get_story(scene.story_id).revision)
+    assert 'ВЛАСНИЙ ПРОМПТ РЕДАКТУРИ' in stage_task(repo, scene.id, 'edit')['instructions'], 'the role really uses the custom prompt'
+    written_from_outline(repo, scene)
+    task = stage_task(repo, scene.id, 'edit')
+    assert task['result_format'] == 'diff' and 'ВЛАСНИЙ ПРОМПТ РЕДАКТУРИ' not in task['instructions']
+
+
 def test_errors_only_edit_readiness_reads_no_cards(tmp_path, monkeypatch):
     """Cross-review 2: the errors-only edit reads no character cards, so stale cards do not refuse its readiness."""
     from storygen.characters import context as characters

@@ -266,13 +266,16 @@ class RunCoordinator:
 
     def _outline_batch(self,id,scene_id) -> str:
         """SCENE-OUTLINE-S07: before a scene's brief or draft, stop at an unwritten outline or stale author text, or skip the brief
-        and the draft of author text written from an outline. Returns the decision (outline_batch.batch_decision)."""
+        and the draft of author text written from an outline. Returns the decision (outline_batch.batch_decision), or
+        'requested' instead of a stop when a cancel or pause is already waiting."""
         from .outline_batch import STOP_MESSAGES,batch_decision
         decision=batch_decision(self.repo,self.repo.get_scene(scene_id))
         if decision=='run':return decision
         with self.condition:
             current=self.get_run(id)
             if decision in STOP_MESSAGES:
+                if self.cancel_event.is_set() or current.state=='pause_requested':
+                    return 'requested'  # the author asked first: the caller's loop turns it into cancelled or paused
                 current.state='needs_review'
                 current.error=STOP_MESSAGES[decision]
                 self._save(current)
@@ -669,7 +672,7 @@ class RunCoordinator:
             scene_id,stage=task['scene_id'],task['stage']
             if stage in {'brief','draft'} and run.request.mode in {'scene','remaining'}:  # a resume may start at the draft
                 decision=self._outline_batch(id,scene_id)
-                if decision=='skip':continue
+                if decision in {'skip','requested'}:continue
                 if decision!='run':return
             if task.get('editor_loop'):
                 from .editor_loop import execute

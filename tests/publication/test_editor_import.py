@@ -471,6 +471,21 @@ def edit_all(content):
     return edit(content, lambda xml: xml.replace('Ранок', 'Світанок').replace('пішов', 'побіг').replace('Вечір', 'Ніч'))
 
 
+def test_import_into_outline_scene_has_no_editor_warning(tmp_path):
+    """SCENE-OUTLINE-S06: no model edits the imported text, so the proposal says nothing about the Stylist's mode."""
+    from storygen.generation.outline_edit import OUTLINE_ERRORS_ONLY_WARNING
+    repo, story, scenes, content = book(tmp_path)
+    with repo.db.connection() as db:
+        scene = repo.get_scene(scenes[0].id)
+        scene.outline_mode = True
+        repo._save_scene(db, scene)
+    preview = preview_import(repo, story.id, edit_all(content))
+    editor_import.apply_import(repo, story.id, preview.import_id, preview.fingerprint, None)
+    assert repo.get_scene(scenes[0].id).outline_mode
+    [attempt] = import_attempts(repo, story, scenes[0].id)
+    assert OUTLINE_ERRORS_ONLY_WARNING not in str(attempt.context)
+
+
 def test_failed_scene_is_skipped_and_others_imported(tmp_path, monkeypatch):
     import storygen.generation.context as context
     repo, story, scenes, content = book(tmp_path)

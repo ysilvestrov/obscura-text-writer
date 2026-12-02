@@ -132,7 +132,8 @@ def _select_memory_section(selector,sections,measured,measure,fits,settings):
 
 
 def make_context(repo,story,scene,stage,settings,sections,refs,fragments=None,accepted_prose_ids=(),memory_metrics=None,context_warnings=None,memory_provenance=(),accepted_memory_ids=(),memory_selector=None,memory_narrower=None,rating_guard=True):
-    """`rating_guard=False` skips only `enforce_rating`: for a context no model receives (IMPORT-DOCX proposal)."""
+    """`rating_guard=False` is for a context no model receives (IMPORT-DOCX proposal): no `enforce_rating`, and no note
+    about what the Stylist does in an outline-mode scene."""
     if hasattr(repo, 'context_view'):
         repo=repo.context_view(story.id)
         story=repo.get_story(story.id)
@@ -148,7 +149,7 @@ def make_context(repo,story,scene,stage,settings,sections,refs,fragments=None,ac
     fragments=dict(fragments or {})
     system=stage_system_text(repo,story,scene,stage,settings,fragments,refs)
     warnings=list(context_warnings or [])
-    if stage=='edit' and scene is not None and scene.outline_mode:
+    if stage=='edit' and rating_guard and scene is not None and scene.outline_mode:  # an IMPORT-DOCX proposal has no Stylist
         from .outline_edit import OUTLINE_ERRORS_ONLY_WARNING
         warnings.append(OUTLINE_ERRORS_ONLY_WARNING)
     if prompt_id and stage=='draft' and fragments.get('draft_variant')=='outline':
