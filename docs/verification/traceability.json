@@ -6833,6 +6833,14 @@
       ]
     },
     {
+      "id": "MEMORY-FACTS-S08",
+      "requirement": "MEMORY-FACTS",
+      "scope": "Наскрізні інваріанти шару",
+      "tests": [
+        "tests/integration/test_memory_facts_core.py::test_core_end_to_end"
+      ]
+    },
+    {
       "id": "MEMORY-SUMMARY-S01",
       "requirement": "MEMORY-SUMMARY",
       "scope": "Блоки пласкої книги й книги з частинами, кошик, пороги рекомендації й заміни, старий payload.",
