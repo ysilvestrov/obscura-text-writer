@@ -153,8 +153,8 @@ response.fact_rows[1].scene_id='s2';response.fact_rows[1].quote='Том — бр
 await factButton(1).onclick();await tick();
 assert.deepEqual([String(factButton(1).textContent),String(factButton(2).textContent)],['Повернути','Прибрати']);
 assert.equal(notices.at(-1),'Запис доповнення прибрано. Його можна повернути тут.');
-await factButton(1).onclick();await tick();
-assert.deepEqual([String(factButton(1).textContent),String(factButton(2).textContent)],['Прибрати','Прибрати']);
+await factButton(2).onclick();await tick();await factButton(1).onclick();await tick();
+assert.deepEqual([String(factButton(1).textContent),String(factButton(2).textContent)],['Прибрати','Повернути']);
 assert.equal(notices.at(-1),'Запис доповнення повернуто.');
 factFail=true;await factButton(1).onclick();await tick();factFail=false;
 assert.ok(notices.includes('Конфлікт фактів'));assert.equal(String(factButton(1).textContent),'Прибрати');assert.equal(factButton(1).disabled,false);
