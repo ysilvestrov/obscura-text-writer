@@ -61,6 +61,21 @@ def _projection_policy(view,scene_id):
     return sorted(hidden)
 
 
+def fact_rows(view,lineage):
+    """MEMORY-FACTS-S07: the stable facts of the scenes of `lineage` in reading order, with those the author removed."""
+    from ..storage.memory_facts import read_facts, scene_facts
+    rows=[]
+    for scene in lineage:
+        layer=scene_facts(view,scene);removed={e.claim_id for e in layer.removed};shown=removed|{e.claim_id for e in layer.events}
+        if not shown:continue
+        for event in read_facts(view,view.peek_story(scene.story_id).memory_facts_heads[scene.id]).events:
+            if event.claim_id in shown:
+                rows.append({'claim_id':event.claim_id,'scene_id':scene.id,'text':event.text,'quote':event.quote,
+                    'supporting_quotes':list(event.supporting_quotes),'source_scene':scene.position+1,'source_title':scene.title,
+                    'removed':event.claim_id in removed})
+    return rows
+
+
 def memory_view_from_view(view,scene_id,place_details=True):
     # `place_details=False` (LOCATION-DETAILS-S04): the caller does not use the place_detail* fields, so the walk over the book is skipped.
     scene=view.get_scene(scene_id);memory_id=scene.heads.get('memory')
@@ -71,7 +86,9 @@ def memory_view_from_view(view,scene_id,place_details=True):
     stamp={'memory_id':memory_id,'prefix':[(s.id,s.heads.get('prose'),s.memory_forwarding) for s in prefix]}
     digest=hashlib.sha256(json.dumps(stamp,sort_keys=True,separators=(',',':')).encode()).hexdigest()
     result={'scene':scene,'expected_revision':scene.revision,'fingerprint':digest,'rows':[],
-        'can_save':False,'reason':'Спершу створіть пам’ять сцени','memory_id':memory_id}
+        'can_save':False,'reason':'Спершу створіть пам’ять сцени','memory_id':memory_id,
+        'story_revision':view.get_story(scene.story_id).revision}
+    if place_details:result['fact_rows']=fact_rows(view,prefix)  # MEMORY-FACTS-S07: of the table only, like the place details
     if not memory_id:return result
     journal=load_memory(view.read_text(memory_id))
     from .reuse import provenance_warnings
@@ -86,7 +103,6 @@ def memory_view_from_view(view,scene_id,place_details=True):
     hidden=effective_hidden(journal,{id for id,enabled in choices.items() if not enabled},forwarded={id for id in choices if choices[id]})
     from .kinds import is_core_slot, tracked_ids
     story=view.get_story(scene.story_id);marks=story.memory_kind_overrides;tracked=tracked_ids(view,story,scene)
-    result['story_revision']=story.revision
     from ..locations import canonical
     from ..storage.locations import view_locations
     cards=view_locations(view);merged={c.id:c.merged_into for c in cards.values()}

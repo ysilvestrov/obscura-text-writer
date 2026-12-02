@@ -58,6 +58,9 @@ def preview(repo, request, view=None):
     if request.mode=='memory_entities':  # MEMORY-ENTITIES-S08: a book-wide model marking, no scene
         from .entities_plan import readiness
         return readiness(repo,request,view=view)
+    if request.mode=='memory_facts':  # MEMORY-FACTS-S05: the stable-facts pass over one scene or the book
+        from .facts_plan import readiness
+        return readiness(repo,request,view=view)
     if request.mode=='audit':  # VALID-LINKS: carry-pending links count (no call), never refuse the run
         from .audit_run import readiness
         return readiness(repo,request,view=view)
@@ -288,6 +291,21 @@ def pending_preview(repo,run):
             total=usd(money(per_call)*left) if per_call is not None else None
             result.update(calls=left,cost={'per_call_usd':per_call,'total_usd':total,
                                            'reason':None if total is not None else result['cost']['reason']})
+        return result
+    if run.request.mode=='memory_facts':
+        from .facts_plan import readiness
+        checkpoint=run.checkpoint or {}
+        result=readiness(repo,run.request,pending=checkpoint['pending'] if checkpoint.get('phase')=='reading' else None)
+        if checkpoint.get('phase')=='reading':  # a resume calls at most what is left of the bound priced at start
+            from .audit_cost import usd
+            from ..billing.models import money
+            left=max(checkpoint['calls_bound']-checkpoint['calls'],0)
+            per_call=checkpoint.get('per_call_usd')
+            total=usd(money(per_call)*left) if per_call is not None else None
+            result.update(calls=left,cost={'per_call_usd':per_call,'total_usd':total,'typical_usd':None,
+                                           'reason':None if total is not None else result['cost']['reason']})
+            if result['model'] and not (result['scenes'] and left):  # nothing is left to ask: the run ends with its summary
+                result.update(ready=True,reason=None)
         return result
     if run.request.mode=='audit':
         from .audit_run import readiness
