@@ -1735,7 +1735,7 @@ Wire v3 (`schema_version=3`, модуль `memory/wire_v3.py`) — станда�
 `memory_schema_bounds` використовує статичну схему `MemoryWireV3`.
 
 Складання запиту: секції, межі схеми, фрагменти, метрики й звуження каталогу будує
-`generation/memory_request.py::memory_stage_parts(repo, story, scene, scenes, past, wire=…)` як функцію
+`generation/memory_request.py::memory_stage_parts(view, story, scene, scenes, past, wire=…)` (`view` — `context_view` твору) як функцію
 від переданої попередньої пам’яті. `build_context` дає їй журнал перед сценою й лишає собі те, що залежить
 від його походження: підтвердження автора, provenance, `refs`, перевірку поточної прози, wire за промптом.
 

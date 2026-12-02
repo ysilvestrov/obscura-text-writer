@@ -1,7 +1,7 @@
 """The memory-stage request over any previous memory: the sections, schema bounds and fragments built from `past`.
 
 `build_context` gives it the journal before the scene and keeps what depends on where that journal came from: the author's
-approval, the provenance, the refs and the prose check. It reads but never writes, and adds no refs.
+approval, the provenance, the refs and the prose check. It reads the story's context view but never writes, and adds no refs.
 """
 import json
 from dataclasses import dataclass
@@ -22,7 +22,7 @@ class MemoryStageParts:
     narrower: Callable[[], tuple[list[str], dict, dict, str]] | None
 
 
-def memory_stage_parts(repo, story, scene, scenes, past: MemoryJournal, *, wire: int) -> MemoryStageParts:
+def memory_stage_parts(view, story, scene, scenes, past: MemoryJournal, *, wire: int) -> MemoryStageParts:
     from .evidence import render_fragments
     from ..characters.models import load_characters
     from ..book.protagonists import scene_tracked
@@ -31,7 +31,7 @@ def memory_stage_parts(repo, story, scene, scenes, past: MemoryJournal, *, wire:
     prose_id=scene.heads['prose']
     expected=past.source_prose_ids+[prose_id]
     language=story.language
-    cards=load_characters(repo.read_text(story.characters_version_id)) if story.characters_version_id else []
+    cards=load_characters(view.read_text(story.characters_version_id)) if story.characters_version_id else []
     everyone=scene_tracked(story,cards,scenes,scene)
     from ..memory.story_time import flashback_mode, is_flashback
     # STORY-TIME: a flashback decides no core and sees no day change; in short prose it gets no catalog either.
@@ -44,11 +44,11 @@ def memory_stage_parts(repo, story, scene, scenes, past: MemoryJournal, *, wire:
     from ..characters.names import scene_names,scene_match_names
     # CHARACTER-NAMES: the catalog shows the current name; narrowing finds mentions of every name available here.
     names=scene_names(cards,scenes,scene);match_names=scene_match_names(cards,scenes,scene)
-    prose_text=repo.read_text(prose_id)
+    prose_text=view.read_text(prose_id)
     dump=lambda value:json.dumps(value,ensure_ascii=False,separators=(',',':'))
     from ..storage.locations import scene_cards, view_locations
     # MEMORY-LOCATIONS-S04: the scene's places and their ancestors; nothing at all for a scene without locations.
-    location_cards=view_locations(repo);places=scene_cards(location_cards,scene.location_ids)
+    location_cards=view_locations(view);places=scene_cards(location_cards,scene.location_ids)
     # LOCATION-DETAILS: the setting instruction rides on the header line, not for flashbacks and bible scenes.
     v5='_v5' if wire==5 else ''  # wire v5 names entity_ids; a custom /4 prompt keeps the v4 field names
     place_head=label('allowed_location_ids'+v5,language)+('' if flashback else ' '+label('place_setting_rule'+v5,language))
@@ -87,8 +87,8 @@ def memory_stage_parts(repo, story, scene, scenes, past: MemoryJournal, *, wire:
         numbers={s.id:s.position+1 for s in scenes}
         from ..book.lineage import lineage_numbers
         narrow=narrow_catalog(past,scene.character_ids,everyone,match_names,prose_text,scene.position+1,
-            {id:source_number(repo.get_version(id),numbers) for id in past.source_prose_ids},lineage_numbers(story,scenes,scene),
-            place=scene_place(repo,scene),entities=entity_resolver(repo if hasattr(repo,'peek_scene') else repo.context_view(story.id),story))
+            {id:source_number(view.get_version(id),numbers) for id in past.source_prose_ids},lineage_numbers(story,scenes,scene),
+            place=scene_place(view,scene),entities=entity_resolver(view,story))
         small,_,small_bounds,small_sections=catalog_sections(set(narrow.keep))
         return (small_sections,{'memory_schema_bounds':json.dumps(small_bounds,ensure_ascii=False)},
             {'projection_version':f'{CATALOG_PROJECTION}-narrow','catalog_chars':len(small),

@@ -11,6 +11,7 @@ import pytest
 
 from storygen.generation import context as context_module
 from storygen.generation.context import build_context
+from storygen.memory.journal import MemoryJournal
 from storygen.memory.reuse import MemoryApprovalRequired
 from tests.generation import test_location_details_context as places
 from tests.generation import test_memory_stage_narrow as narrow
@@ -19,7 +20,7 @@ from tests.memory.merge_helpers import arc_book
 from tests.memory.test_author_reuse import workspace as reuse_workspace
 from tests.memory.test_core_review import role as review_role
 from tests.memory.test_flashback_memory import flashback_scene
-from tests.series.helpers import card, prose, publish_cards
+from tests.series.helpers import card, publish_cards
 from tests.series.test_series_memory import second_book
 
 GOLDEN = Path(__file__).parent / 'golden'
@@ -59,8 +60,6 @@ def flashback_book(root):
 
 def series_start(root):
     repo, _, _, scene, _ = second_book(root)
-    if not repo.get_scene(scene.id).heads.get('prose'):
-        prose(repo, scene, 'Анна вийшла.')
     return build_context(repo, scene.id, 'memory', narrow.role())
 
 
@@ -96,8 +95,13 @@ def custom_v4_prompt(root):
     return build_context(repo, scene.id, 'memory', pipeline.v4_role(repo, story))
 
 
+def custom_v4_places(root):
+    repo, story, scene = places.memory_ready(root)
+    return build_context(repo, scene.id, 'memory', pipeline.v4_role(repo, story))
+
+
 CASES = (first, later, narrowed, day_changed, flashback_simple, flashback_book, series_start, bible, places_and_cards,
-         narrowed_places, approval, custom_v4_prompt)
+         narrowed_places, approval, custom_v4_prompt, custom_v4_places)
 
 
 @pytest.fixture
@@ -137,4 +141,28 @@ def test_memory_bundle_is_pinned(case, tmp_path, fixed):
     path = GOLDEN / f'memory_bundle_{case.__name__}.json'
     if os.environ.get('PIN_MEMORY_BUNDLES'):
         path.write_text(got, encoding='utf-8', newline='\n')
+        pytest.skip('golden file written')
     assert got == path.read_text(encoding='utf-8')
+
+
+def parts_of(repo, scene_id, past, wire=5):
+    from storygen.generation.memory_request import memory_stage_parts
+    view = repo.context_view(repo.get_scene(scene_id).story_id)
+    scene = view.get_scene(scene_id)
+    story = view.get_story(scene.story_id)
+    return memory_stage_parts(view, story, scene, view.list_scenes(story.id), past, wire=wire)
+
+
+def test_parts_are_built_from_the_given_past(tmp_path):
+    repo, scene = narrow.story(tmp_path)
+    parts = parts_of(repo, scene.id, MemoryJournal())
+    assert json.loads(parts.fragments['expected_source_prose_ids']) == [scene.heads['prose']]
+    assert MemoryJournal.model_validate_json(parts.fragments['previous_memory']) == MemoryJournal()
+    assert parts.metrics['event_count'] == 0 and 'Борис тримає річ' not in '\n'.join(parts.sections)
+
+
+def test_only_a_flashback_of_short_prose_has_no_narrower(tmp_path):
+    repo, _, _, scene, journal, _ = flashback_scene(tmp_path / 'simple')
+    assert parts_of(repo, scene.id, journal).narrower is None
+    repo, scene = narrow.story(tmp_path / 'plain')
+    assert parts_of(repo, scene.id, MemoryJournal()).narrower is not None
