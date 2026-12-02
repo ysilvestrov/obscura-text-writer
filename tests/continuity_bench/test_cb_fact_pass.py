@@ -170,3 +170,26 @@ def test_k1f_keep_past_mid_book_scene_then_next_scene_stays_valid():
                   memory_failure='keep-past', pass_transport=PassTransport())
     assert built.stats['memory_failed'] == ['b1-002']
     assert any(e.text.endswith('(b1-002)') for e in built.journals['b1-003'].events)
+
+
+@pytest.mark.req('MEMORY-FACTS')
+def test_english_pass_is_the_bench_pass():
+    from continuity_bench import fact_pass as bench
+    from storygen.language import load_prompt
+    from storygen.memory.facts_pass import pass_id, pass_system
+    assert pass_id('en') == bench.pass_id() == '7e947b99ce99'
+    base = load_prompt('memory_delta_v5', 'en')
+    assert pass_system(base, 'en') == bench.pass_system(base)
+
+
+@pytest.mark.req('MEMORY-FACTS')
+def test_kept_facts_equals_the_bench():
+    from continuity_bench.fact_pass import kept_facts as bench
+    from storygen.memory.facts_pass import kept_facts
+    from storygen.memory.journal import _add_event
+    def add(text, category='facts'):
+        return {'category': category, 'text': text}
+    data = {'add': [add('A'), add('B', 'timeline'), add('C'), add('C')]}
+    events = [_add_event(c, t, 'p2', 'Том', n) for n, (c, t) in enumerate(
+        [('facts', 'A'), ('timeline', 'B'), ('facts', 'B'), ('facts', 'C'), ('facts', 'C'), ('facts', 'C')])]
+    assert kept_facts(events, data) == bench(events, json.dumps(data))

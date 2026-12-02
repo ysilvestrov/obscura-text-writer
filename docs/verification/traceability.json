@@ -6701,7 +6701,7 @@
       "requirement": "MEMORY-FACTS",
       "scope": "Промпт проходу uk/en і розбір відповіді",
       "tests": [
-        "tests/memory/test_facts_pass.py::test_english_pass_is_the_bench_pass",
+        "tests/continuity_bench/test_cb_fact_pass.py::test_english_pass_is_the_bench_pass",
         "tests/memory/test_facts_pass.py::test_anchors_occur_once_and_are_replaced",
         "tests/memory/test_facts_pass.py::test_eight_facts_pass_nine_rejected",
         "tests/memory/test_facts_pass.py::test_other_violations_still_reject",
@@ -6709,7 +6709,7 @@
         "tests/memory/test_facts_pass.py::test_fenced_json_is_read",
         "tests/memory/test_facts_pass.py::test_quotes_are_fragments_of_prose",
         "tests/memory/test_facts_pass.py::test_repeated_text_kept_once_per_answer_item",
-        "tests/memory/test_facts_pass.py::test_kept_facts_equals_the_bench",
+        "tests/continuity_bench/test_cb_fact_pass.py::test_kept_facts_equals_the_bench",
         "tests/memory/test_facts_pass.py::test_shared_check_v5_is_untouched"
       ]
     },
