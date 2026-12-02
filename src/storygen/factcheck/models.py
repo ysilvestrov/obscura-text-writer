@@ -1,7 +1,11 @@
 """FACT-CHECK: the values the stages exchange."""
 import json
 from dataclasses import dataclass
+from typing import Literal
 
+from pydantic import Field
+
+from ..domain import DomainModel
 from ..model_json import unwrap_model_json
 
 
@@ -25,6 +29,68 @@ class Pair:
     book: str
     explanation: str
     confidence: int
+
+
+class FactTagRow(DomainModel):
+    entities: list[str]
+    category: str = Field(min_length=1)
+    model: str
+    prompt_id: str
+
+
+class FactCanon(DomainModel):
+    """The merged names of a story, over every tagged record of it."""
+    names_sha: str
+    model: str
+    prompt_id: str
+    map: dict[str, str]
+
+
+class FactSide(DomainModel):
+    claim_id: str
+    text: str = Field(min_length=1)
+    quote: str  # empty: a record of the author
+
+
+class FindingJudge(DomainModel):
+    """Valid while the prose of the scene and the paragraph of the source are the ones it read."""
+    decision: Literal['keep', 'drop']
+    reason: str
+    model: str
+    prompt_id: str
+    scene_prose_sha: str
+    source_paragraph_sha: str
+    at: str
+
+
+class FactFinding(DomainModel):
+    story_id: str
+    scene_id: str
+    own: FactSide
+    source: str  # a scene id or 'series_start'
+    book: FactSide
+    confidence: int = Field(ge=0, le=100)
+    explanation: str
+    dismissed_at: str | None
+    judge: FindingJudge | None
+    run_id: str
+    attempt_id: str
+
+
+class FactCoverage(DomainModel):
+    """The last check of a scene."""
+    story_id: str
+    scene_id: str
+    input_fingerprint: str
+    records_sha: str
+    models: dict[str, str]
+    prompts: dict[str, str]
+    finding_keys: list[str]
+    scenes_without_facts: int = Field(ge=0)
+    state: Literal['complete', 'partial']
+    reasons: list[str]
+    run_id: str
+    at: str
 
 
 def read_answer(raw: str) -> dict:

@@ -234,6 +234,8 @@ def check_integrity(root: Path) -> IntegrityReport:
             check_summary_heads(report,root,stories,versions)
             from .memory_facts_checks import check_memory_facts
             check_memory_facts(report,root,stories,scenes,versions)
+            from .fact_check_checks import check_fact_rows
+            check_fact_rows(db,report,stories,scenes)
             from .merge_checks import check_merge_heads
             check_merge_heads(report,root,stories,versions)
             for story_id, payload in db.execute('SELECT story_id,payload FROM source_files'):

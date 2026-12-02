@@ -6877,6 +6877,26 @@
       ]
     },
     {
+      "id": "FACT-CHECK-S02",
+      "requirement": "FACT-CHECK",
+      "scope": "Рядки перевірки, поріг довіри, fsck, резервна копія й кошик",
+      "tests": [
+        "tests/storage/test_fact_check_rows.py::test_story_with_default_threshold_is_byte_identical",
+        "tests/storage/test_fact_check_rows.py::test_threshold_bounds",
+        "tests/storage/test_fact_check_rows.py::test_threshold_is_cas",
+        "tests/storage/test_fact_check_rows.py::test_finding_key_ignores_claim_ids_and_changes_with_text_or_quote",
+        "tests/storage/test_fact_check_rows.py::test_dismissal_made_during_a_run_survives_publish",
+        "tests/storage/test_fact_check_rows.py::test_dismissing_unknown_finding",
+        "tests/storage/test_fact_check_rows.py::test_republish_replaces_finding_keys_and_keeps_rows",
+        "tests/storage/test_fact_check_rows.py::test_publish_keeps_a_judge_decision_when_the_new_one_is_missing",
+        "tests/storage/test_fact_check_rows.py::test_publish_to_a_trashed_or_foreign_scene_or_changed_material_writes_nothing",
+        "tests/storage/test_fact_check_rows.py::test_tags_of_another_model_or_prompt_are_not_used",
+        "tests/storage/test_fact_check_rows.py::test_canon_round_trip",
+        "tests/storage/test_fact_check_rows.py::test_fsck_reports_each_damaged_row",
+        "tests/storage/test_fact_check_rows.py::test_backup_and_trash_keep_rows"
+      ]
+    },
+    {
       "id": "MEMORY-SUMMARY-S01",
       "requirement": "MEMORY-SUMMARY",
       "scope": "Блоки пласкої книги й книги з частинами, кошик, пороги рекомендації й заміни, старий payload.",
