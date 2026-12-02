@@ -1,4 +1,4 @@
-import {t,uiText} from './i18n.js';
+import {t,uiText,uiAttr} from './i18n.js';
 import {liveScene} from './workspace-status.js';
 // SCENE-OUTLINE-S01: «Чернетка / Конспект» is remembered per scene (obscura.draftVariant.<sceneId>). A missing or throwing
 // storage (a private window) gives 'prose' and a plain draft run; a choice made there lives only until the page reloads.
@@ -34,7 +34,9 @@ export function installDraftVariantMenu(document,state){
   function sync(visible){
     if(visible!==undefined){wrap.hidden=!visible;if(!visible&&!menu.hidden)setOpen(false)}
     const current=draftVariant(state.scene?.id);
-    uiText(label,'textContent',()=>t(current==='outline'?'outline.variant_outline':'outline.variant_draft'));
+    const name=()=>t(current==='outline'?'outline.variant_outline':'outline.variant_draft');
+    uiText(label,'textContent',name);
+    uiAttr(toggle,'aria-label',()=>t('outline.variant_aria',{p0:name()}));  // the ▾ is hidden; «Чернетка» alone is a stage tab too
     for(const item of items)item.setAttribute('aria-checked',String(item.dataset.variant===current));
   }
   toggle.addEventListener('click',()=>setOpen(menu.hidden));

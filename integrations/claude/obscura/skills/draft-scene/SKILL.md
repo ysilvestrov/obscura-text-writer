@@ -12,7 +12,8 @@ Read `${CLAUDE_PLUGIN_ROOT}/shared/rules.md` first and follow it throughout. It 
 1. Find the story (`list_stories` if the author did not name it). Then call `get_story(story_id)`.
 2. Pick the scene:
    - the one the author named, or
-   - the first scene in order that is unfinished: `not_started`, `no_text`, `draft` or `needs_review`. Continue it from its next stage; after `needs_review`, let the author look at the pending changes first.
+   - the first scene in order that is unfinished: `not_started`, `no_text`, `draft`, `outline` or `needs_review`. Continue it from its next stage; after `needs_review`, let the author look at the pending changes first.
+   - `outline`: the draft is a step outline the author writes from in Ghost Mode. Do not write a draft over it; give the author the link from `next_steps` (or `open_ghost_mode`) and continue after the author has written the scene.
 
    `prose` is a written scene.
 
