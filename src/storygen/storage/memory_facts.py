@@ -51,10 +51,6 @@ def _journal_has(view, scene, claim_id: str) -> bool:
     return any(position >= scene.position and claim_id in claims for position, claims in heads)
 
 
-def _removes(item: MemoryFactRemoved, scene_id: str, event: MemoryEvent) -> bool:
-    return item.claim_id == event.claim_id or (item.scene_id, item.quote) == (scene_id, event.quote)
-
-
 def scene_facts(view, scene) -> SceneFacts:
     story = view.peek_story(scene.story_id)
     version_id, prose_id = story.memory_facts_heads.get(scene.id), scene.heads.get('prose')
@@ -65,7 +61,7 @@ def scene_facts(view, scene) -> SceneFacts:
     for event in facts.events:
         if any(quote not in prose for quote in [event.quote, *event.supporting_quotes]) or _journal_has(view, scene, event.claim_id):
             continue
-        gone = any(_removes(item, scene.id, event) for item in story.memory_facts_removed)
+        gone = any(item.claim_id == event.claim_id for item in story.memory_facts_removed)
         (removed if gone else events).append(event)
     return SceneFacts(scene.id, facts.prose_version_id == prose_id, events, removed)
 
@@ -118,7 +114,7 @@ def set_fact_removed(repo, story_id: str, scene_id: str, claim_id: str, removed:
                 raise ValueError(TOO_MANY)
             items.append(MemoryFactRemoved(scene_id=scene_id, claim_id=claim_id, quote=event.quote))
         elif not removed:
-            items = [item for item in items if not _removes(item, scene_id, event)]
+            items = [item for item in items if item.claim_id != claim_id]
         if items == story.memory_facts_removed:
             return story
         story = story.model_copy(update={'memory_facts_removed': items, 'revision': story.revision + 1})

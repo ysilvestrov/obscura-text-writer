@@ -6686,7 +6686,7 @@
         "tests/storage/test_memory_facts_store.py::test_claim_in_own_or_later_journal_wins",
         "tests/storage/test_memory_facts_store.py::test_claim_in_earlier_journal_does_not_hide",
         "tests/storage/test_memory_facts_store.py::test_removed_fact_absent_from_events_but_listed_and_returns",
-        "tests/storage/test_memory_facts_store.py::test_removed_by_scene_and_quote",
+        "tests/storage/test_memory_facts_store.py::test_removal_is_by_claim_only",
         "tests/storage/test_memory_facts_store.py::test_only_a_known_fact_can_be_removed",
         "tests/storage/test_memory_facts_store.py::test_publish_refuses_changed_prose",
         "tests/storage/test_memory_facts_store.py::test_publish_conflict_on_revision_and_foreign_version",
