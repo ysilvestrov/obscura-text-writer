@@ -94,7 +94,7 @@ class SeriesStart(DomainModel):
 
 
 class MemoryFactRemoved(DomainModel):
-    """MEMORY-FACTS: a record of the stable-facts layer the author removed; found again by claim_id or by scene and quote."""
+    """MEMORY-FACTS: a record of the stable-facts layer the author removed; found again by claim_id; the quote is what the author saw."""
     scene_id: str = Field(min_length=1)
     claim_id: str = Field(min_length=1)
     quote: str = Field(min_length=1)

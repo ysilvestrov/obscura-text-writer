@@ -147,14 +147,17 @@ def test_removed_fact_absent_from_events_but_listed_and_returns(tmp_path):
 
 
 @pytest.mark.req('MEMORY-FACTS')
-def test_removed_by_scene_and_quote(tmp_path):
+def test_removal_is_by_claim_only(tmp_path):
     repo, story, s1, s2 = book(tmp_path)
-    facts, _ = layer(repo, s1)
+    other = ('Анна має брата', TOM[1])
+    facts, _ = layer(repo, s1, rows=(TOM, other))
     remove(repo, s1, facts.events[0].claim_id)
-    again, _ = layer(repo, s1, rows=(('Том доводиться Анні братом', TOM[1]), MILL))
-    assert texts(read(repo, s1).removed) == ['Том доводиться Анні братом']
-    remove(repo, s1, again.events[0].claim_id, removed=False)
-    assert repo.get_story(story).memory_facts_removed == []
+    assert (texts(read(repo, s1).events), texts(read(repo, s1).removed)) == ([other[0]], [TOM[0]])
+    remove(repo, s1, facts.events[1].claim_id)
+    remove(repo, s1, facts.events[0].claim_id, removed=False)
+    assert (texts(read(repo, s1).events), texts(read(repo, s1).removed)) == ([TOM[0]], [other[0]])
+    layer(repo, s1, rows=(TOM, ('Анна — сестра Тома', TOM[1]), other))  # a reworded record of a new pass is a new record
+    assert texts(read(repo, s1).events) == [TOM[0], 'Анна — сестра Тома'] and texts(read(repo, s1).removed) == [other[0]]
 
 
 @pytest.mark.req('MEMORY-FACTS')
