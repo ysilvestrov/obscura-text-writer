@@ -6755,6 +6755,34 @@
       ]
     },
     {
+      "id": "MEMORY-FACTS-S05",
+      "requirement": "MEMORY-FACTS",
+      "scope": "Перегляд запуску й ціни",
+      "tests": [
+        "tests/generation/test_facts_plan.py::test_preview_of_the_whole_book",
+        "tests/generation/test_facts_plan.py::test_english_book_is_not_experimental",
+        "tests/generation/test_facts_plan.py::test_scope_skips_fresh_flashback_and_missing_prose",
+        "tests/generation/test_facts_plan.py::test_stale_layer_is_in_scope",
+        "tests/generation/test_facts_plan.py::test_explicit_scene_runs_again_when_fresh",
+        "tests/generation/test_facts_plan.py::test_explicit_scene_that_cannot_be_read_names_the_reason",
+        "tests/generation/test_facts_plan.py::test_scenes_without_past_memory_are_skipped_with_the_reason",
+        "tests/generation/test_facts_plan.py::test_bible_and_missing_role",
+        "tests/generation/test_facts_plan.py::test_bound_and_prices",
+        "tests/generation/test_facts_plan.py::test_typical_price_follows_the_size_of_the_requests",
+        "tests/generation/test_facts_plan.py::test_no_tariff_is_a_reason_not_a_refusal",
+        "tests/generation/test_facts_plan.py::test_local_has_no_usd",
+        "tests/generation/test_facts_plan.py::test_cloud_without_limit_is_refused",
+        "tests/generation/test_facts_plan.py::test_policy_block_names_the_auditor",
+        "tests/generation/test_facts_plan.py::test_fingerprint_changes_with_its_inputs",
+        "tests/generation/test_facts_plan.py::test_fingerprint_ignores_the_rest_of_the_book",
+        "tests/generation/test_facts_plan.py::test_preview_writes_nothing",
+        "tests/generation/test_facts_plan.py::test_queue_preview_is_the_plan",
+        "tests/generation/test_facts_plan.py::test_small_window_names_the_role_limit",
+        "tests/web/test_memory_facts_api.py::test_preview_route",
+        "tests/web/test_memory_facts_api.py::test_preview_of_a_foreign_scene_is_404"
+      ]
+    },
+    {
       "id": "MEMORY-SUMMARY-S01",
       "requirement": "MEMORY-SUMMARY",
       "scope": "Блоки пласкої книги й книги з частинами, кошик, пороги рекомендації й заміни, старий payload.",
