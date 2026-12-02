@@ -1,0 +1,221 @@
+{
+ "story_id": "00000000000000110000000000abcdef",
+ "scene_id": "00000000000000120000000000abcdef",
+ "stage": "memory",
+ "dependency_snapshot": {
+  "schema_version": 1,
+  "scope": "memory",
+  "frozen_author_source_id": null,
+  "selectors": [
+   {
+    "kind": "scene",
+    "owner_id": "00000000000000120000000000abcdef",
+    "field": "character_ids",
+    "expected": [
+     "A"
+    ],
+    "future_count": null
+   },
+   {
+    "kind": "scene",
+    "owner_id": "00000000000000120000000000abcdef",
+    "field": "location_ids",
+    "expected": [],
+    "future_count": null
+   },
+   {
+    "kind": "story",
+    "owner_id": "00000000000000110000000000abcdef",
+    "field": "tracked_characters",
+    "expected": [
+     "A"
+    ],
+    "future_count": null
+   },
+   {
+    "kind": "scene",
+    "owner_id": "00000000000000120000000000abcdef",
+    "field": "memory_day_key",
+    "expected": null,
+    "future_count": null
+   },
+   {
+    "kind": "order",
+    "owner_id": "00000000000000120000000000abcdef",
+    "field": "prefix",
+    "expected": [
+     "00000000000000120000000000abcdef"
+    ],
+    "future_count": null
+   },
+   {
+    "kind": "head",
+    "owner_id": "00000000000000120000000000abcdef",
+    "field": "prose",
+    "expected": "00000000000000130000000000abcdef",
+    "future_count": null
+   },
+   {
+    "kind": "scene",
+    "owner_id": "00000000000000120000000000abcdef",
+    "field": "series_start",
+    "expected": "00000000000000190000000000abcdef",
+    "future_count": null
+   }
+  ],
+  "refs": {
+   "00000000000000190000000000abcdef": "d1a93fa226e6bcc4a711ebf75a72d71e384873751473bdf84e1291c8cedf63c7",
+   "00000000000000130000000000abcdef": "ab6884bf36e018132a709b2ae38c9757fe10b1193a1d0bafe7601c4dd7381347"
+  },
+  "ref_baselines": {
+   "00000000000000190000000000abcdef": null,
+   "00000000000000130000000000abcdef": null
+  },
+  "scene_order": [
+   "00000000000000120000000000abcdef"
+  ],
+  "accepted_stale_prose_ids": [
+   "00000000000000130000000000abcdef"
+  ],
+  "accepted_stale_memory_ids": [],
+  "memory_provenance": []
+ },
+ "target_cas": {
+  "scene_id": "00000000000000120000000000abcdef",
+  "head": "memory",
+  "version_id": null,
+  "head_revision": 0
+ },
+ "scene_revision": 1,
+ "story_revision": 5,
+ "settings": {
+  "provider": {
+   "provider": "local",
+   "model": "fake",
+   "base_url": "http://localhost:1235/v1",
+   "timeout": 3600,
+   "key_env": "OPENROUTER_API_KEY",
+   "include_usage": false,
+   "response_mode": "prompt_json",
+   "venice_include_system_prompt": false,
+   "local_disable_thinking": false,
+   "venice_disable_thinking": false,
+   "venice_reasoning_effort": null
+  },
+  "future_plan_mode": "all",
+  "future_plan_count": 2,
+  "context_tokens": 262144,
+  "max_output_tokens": 2048,
+  "max_input_chars": 80000,
+  "temperature": 0.7,
+  "prompt_version_id": null,
+  "prepare_prompt_version_id": null,
+  "stage_prompt_version_ids": {},
+  "memory_mode": "evidence_delta",
+  "edit_mode": "prose",
+  "edit_review": "auto",
+  "edit_pass_limit": 5,
+  "classification": null,
+  "stop_sequences": [],
+  "low_rating_variant": null
+ },
+ "system_text": "SYSTEM",
+ "user_text": "ЯДРО СТАНУ ВІДСТЕЖУВАНИХ ПЕРСОНАЖІВ — УСІ СЛОТИ ОБОВ’ЯЗКОВІ\n{\"names\":{\"A\":\"Анна\"},\"core\":{\"A\":{\"clothing\":{\"value\":\"Халат\",\"source\":\"prose\",\"reader_unknown\":false},\"carried\":{\"value\":null,\"source\":null,\"reader_unknown\":false},\"location\":{\"value\":null,\"source\":null,\"reader_unknown\":false},\"body\":{\"value\":null,\"source\":null,\"reader_unknown\":false},\"company\":{\"value\":null,\"source\":null,\"reader_unknown\":false}}}}\n\nАКТИВНІ ЛІНІЇ — ДЛЯ КОЖНОЇ ОБОВ’ЯЗКОВЕ open/closed\n[]\n\nЧИННІ ТВЕРДЖЕННЯ — MUTABLE ДЛЯ UPDATE/RETIRE, IMMUTABLE ЛИШЕ ДЛЯ УНИКНЕННЯ ПОВТОРІВ\n{\"mutable\":[],\"immutable\":[{\"category\":\"facts\",\"text\":\"Сусід пішов\"}]}\n\nДОЗВОЛЕНІ CHARACTER_IDS ДЛЯ НОВИХ СТАНІВ\n[\"A\"]\n\nДОЗВОЛЕНІ PARTICIPANT_IDS: додайте до entity_ids нового факту, лінії чи події хронології ID усіх персонажів, які діють у записі чи про яких у ньому йдеться (жодного — якщо таких немає). Словник ID → ім’я:\n{\"A\":\"Анна\"}\n\nПОТОЧНА ПРОЗА [version_id=00000000000000130000000000abcdef] — НУМЕРОВАНІ ФРАГМЕНТИ\n[f000001]\nАнна вийшла.",
+ "input_refs": [
+  "00000000000000190000000000abcdef",
+  "00000000000000130000000000abcdef"
+ ],
+ "accepted_stale_prose_ids": [],
+ "fingerprint": "af48a482c03290b152463d3b3838412557efadd2b5c80722ae52b5368a1c63c6",
+ "estimated_tokens": 1848,
+ "estimate_method": "utf8_body_conservative",
+ "api_request": {
+  "model": "fake",
+  "messages": [
+   {
+    "role": "system",
+    "content": "SYSTEM"
+   },
+   {
+    "role": "user",
+    "content": "ЯДРО СТАНУ ВІДСТЕЖУВАНИХ ПЕРСОНАЖІВ — УСІ СЛОТИ ОБОВ’ЯЗКОВІ\n{\"names\":{\"A\":\"Анна\"},\"core\":{\"A\":{\"clothing\":{\"value\":\"Халат\",\"source\":\"prose\",\"reader_unknown\":false},\"carried\":{\"value\":null,\"source\":null,\"reader_unknown\":false},\"location\":{\"value\":null,\"source\":null,\"reader_unknown\":false},\"body\":{\"value\":null,\"source\":null,\"reader_unknown\":false},\"company\":{\"value\":null,\"source\":null,\"reader_unknown\":false}}}}\n\nАКТИВНІ ЛІНІЇ — ДЛЯ КОЖНОЇ ОБОВ’ЯЗКОВЕ open/closed\n[]\n\nЧИННІ ТВЕРДЖЕННЯ — MUTABLE ДЛЯ UPDATE/RETIRE, IMMUTABLE ЛИШЕ ДЛЯ УНИКНЕННЯ ПОВТОРІВ\n{\"mutable\":[],\"immutable\":[{\"category\":\"facts\",\"text\":\"Сусід пішов\"}]}\n\nДОЗВОЛЕНІ CHARACTER_IDS ДЛЯ НОВИХ СТАНІВ\n[\"A\"]\n\nДОЗВОЛЕНІ PARTICIPANT_IDS: додайте до entity_ids нового факту, лінії чи події хронології ID усіх персонажів, які діють у записі чи про яких у ньому йдеться (жодного — якщо таких немає). Словник ID → ім’я:\n{\"A\":\"Анна\"}\n\nПОТОЧНА ПРОЗА [version_id=00000000000000130000000000abcdef] — НУМЕРОВАНІ ФРАГМЕНТИ\n[f000001]\nАнна вийшла."
+   }
+  ],
+  "max_tokens": 2048,
+  "temperature": 0.7,
+  "stream": true
+ },
+ "token_estimate": {
+  "input_tokens": 1848,
+  "method": "utf8_body_conservative",
+  "confidence": "heuristic",
+  "profile_id": null,
+  "reasons": [
+   "no_active_profile"
+  ],
+  "request_hash": "88f2bfdcded4261b7a370de49edb77755a523cd33b30d77401ebadb18c1a8298",
+  "body_bytes": 1592,
+  "identity": "f61918b7765fa8dbbeef2ecb83ddfd507969cea9ab6175dce525ff873411d366"
+ },
+ "fragments": {
+  "previous_memory": "{\"schema_version\":3,\"source_prose_ids\":[\"00000000000000190000000000abcdef\"],\"events\":[{\"event_id\":\"me_98432f5f1c2e230919c81b87\",\"claim_id\":\"mc_475a8fa58537bb0a1eba86d0\",\"operation\":\"add\",\"category\":\"character_states\",\"text\":\"Халат\",\"character_ids\":[\"A\"],\"source_version_id\":\"00000000000000190000000000abcdef\",\"quote\":\"Анна в халаті.\",\"slot\":\"clothing\"},{\"event_id\":\"me_796811ead0c2a512ffb476e7\",\"claim_id\":\"mc_5c0f1deaf4c0a823d1fd3ee5\",\"operation\":\"add\",\"category\":\"facts\",\"text\":\"Сусід пішов\",\"character_ids\":[],\"source_version_id\":\"00000000000000190000000000abcdef\",\"quote\":\"Сусід пішов додому.\"}]}",
+  "expected_source_prose_ids": "[\"00000000000000190000000000abcdef\", \"00000000000000130000000000abcdef\"]",
+  "memory_allowed_character_ids": "[\"A\"]",
+  "memory_wire_version": "5",
+  "memory_schema_bounds": "{\"fragment_ids\": [\"f000001\"], \"mutable\": {\"character_states\": []}, \"threads\": [], \"character_ids\": [\"A\"], \"tracked\": {\"A\": [\"clothing\", \"carried\", \"location\", \"body\", \"company\"]}, \"unestablished\": {\"A\": []}, \"day_change\": {\"A\": false}, \"slot_registry\": \"core-slots-v1\", \"participant_ids\": [\"A\"]}",
+  "memory_tracked": "[\"A\"]"
+ },
+ "memory_metrics": {
+  "projection_version": "memory-catalog-v4",
+  "journal_chars": 600,
+  "catalog_chars": 434,
+  "event_count": 2
+ },
+ "context_warnings": [],
+ "context_breakdown": {
+  "parts": [
+   {
+    "kind": "system",
+    "characters": 6,
+    "request_bytes": 6,
+    "estimated_tokens": 6
+   },
+   {
+    "kind": "other",
+    "characters": 728,
+    "request_bytes": 1056,
+    "estimated_tokens": 1056
+   },
+   {
+    "kind": "memory",
+    "characters": 154,
+    "request_bytes": 221,
+    "estimated_tokens": 221
+   },
+   {
+    "kind": "prose",
+    "characters": 105,
+    "request_bytes": 150,
+    "estimated_tokens": 150
+   },
+   {
+    "kind": "protocol",
+    "characters": null,
+    "request_bytes": 159,
+    "estimated_tokens": 415
+   }
+  ],
+  "request_bytes": 1592,
+  "estimated_input_tokens": 1848,
+  "method": "utf8_body_conservative",
+  "confidence": "heuristic",
+  "context_tokens": 262144,
+  "output_reserve": 2048,
+  "input_budget": 260096,
+  "max_input_chars": 80000,
+  "input_characters": 1003,
+  "allocation": "proportional_json_bytes_not_tokenizer"
+ },
+ "policy_role": null,
+ "policy_rating": null
+}

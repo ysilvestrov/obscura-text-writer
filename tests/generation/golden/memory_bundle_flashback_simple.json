@@ -1,0 +1,242 @@
+{
+ "story_id": "00000000000000010000000000abcdef",
+ "scene_id": "00000000000000050000000000abcdef",
+ "stage": "memory",
+ "dependency_snapshot": {
+  "schema_version": 1,
+  "scope": "memory",
+  "frozen_author_source_id": null,
+  "selectors": [
+   {
+    "kind": "scene",
+    "owner_id": "00000000000000050000000000abcdef",
+    "field": "character_ids",
+    "expected": [
+     "A"
+    ],
+    "future_count": null
+   },
+   {
+    "kind": "scene",
+    "owner_id": "00000000000000050000000000abcdef",
+    "field": "location_ids",
+    "expected": [],
+    "future_count": null
+   },
+   {
+    "kind": "story",
+    "owner_id": "00000000000000010000000000abcdef",
+    "field": "tracked_characters",
+    "expected": [
+     "A"
+    ],
+    "future_count": null
+   },
+   {
+    "kind": "scene",
+    "owner_id": "00000000000000050000000000abcdef",
+    "field": "memory_day_key",
+    "expected": null,
+    "future_count": null
+   },
+   {
+    "kind": "scene",
+    "owner_id": "00000000000000040000000000abcdef",
+    "field": "memory_day_key",
+    "expected": null,
+    "future_count": null
+   },
+   {
+    "kind": "order",
+    "owner_id": "00000000000000050000000000abcdef",
+    "field": "prefix",
+    "expected": [
+     "00000000000000040000000000abcdef",
+     "00000000000000050000000000abcdef"
+    ],
+    "future_count": null
+   },
+   {
+    "kind": "head",
+    "owner_id": "00000000000000040000000000abcdef",
+    "field": "prose",
+    "expected": "00000000000000060000000000abcdef",
+    "future_count": null
+   },
+   {
+    "kind": "head",
+    "owner_id": "00000000000000050000000000abcdef",
+    "field": "prose",
+    "expected": "000000000000000a0000000000abcdef",
+    "future_count": null
+   },
+   {
+    "kind": "head",
+    "owner_id": "00000000000000040000000000abcdef",
+    "field": "memory",
+    "expected": "00000000000000080000000000abcdef",
+    "future_count": null
+   },
+   {
+    "kind": "scene",
+    "owner_id": "00000000000000050000000000abcdef",
+    "field": "flashback",
+    "expected": true,
+    "future_count": null
+   }
+  ],
+  "refs": {
+   "00000000000000060000000000abcdef": "01c233325934e4a8a612807af6360151f7f1f969c7dfa23d3f8dabf2d2322e93",
+   "00000000000000080000000000abcdef": "f8d69ae101b034166f805ffeec18700f8f8931226aa420b0affd84ae26caf980",
+   "000000000000000a0000000000abcdef": "16a25fdfb29f5115af491b5f54d1ef43848540d2ddd795d067e968e273a95d08"
+  },
+  "ref_baselines": {
+   "00000000000000060000000000abcdef": null,
+   "00000000000000080000000000abcdef": null,
+   "000000000000000a0000000000abcdef": null
+  },
+  "scene_order": [
+   "00000000000000040000000000abcdef",
+   "00000000000000050000000000abcdef"
+  ],
+  "accepted_stale_prose_ids": [
+   "00000000000000060000000000abcdef",
+   "000000000000000a0000000000abcdef"
+  ],
+  "accepted_stale_memory_ids": [],
+  "memory_provenance": []
+ },
+ "target_cas": {
+  "scene_id": "00000000000000050000000000abcdef",
+  "head": "memory",
+  "version_id": null,
+  "head_revision": 0
+ },
+ "scene_revision": 2,
+ "story_revision": 7,
+ "settings": {
+  "provider": {
+   "provider": "local",
+   "model": "fake",
+   "base_url": "http://localhost:1235/v1",
+   "timeout": 3600,
+   "key_env": "OPENROUTER_API_KEY",
+   "include_usage": false,
+   "response_mode": "prompt_json",
+   "venice_include_system_prompt": false,
+   "local_disable_thinking": false,
+   "venice_disable_thinking": false,
+   "venice_reasoning_effort": null
+  },
+  "future_plan_mode": "all",
+  "future_plan_count": 2,
+  "context_tokens": 32768,
+  "max_output_tokens": 2048,
+  "max_input_chars": 80000,
+  "temperature": 0.7,
+  "prompt_version_id": null,
+  "prepare_prompt_version_id": null,
+  "stage_prompt_version_ids": {},
+  "memory_mode": "evidence_delta",
+  "edit_mode": "prose",
+  "edit_review": "auto",
+  "edit_pass_limit": 5,
+  "classification": null,
+  "stop_sequences": [],
+  "low_rating_variant": null
+ },
+ "system_text": "SYSTEM",
+ "user_text": "ДОЗВОЛЕНІ CHARACTER_IDS ДЛЯ НОВИХ СТАНІВ\n[\"A\"]\n\nДОЗВОЛЕНІ PARTICIPANT_IDS: додайте до entity_ids нового факту, лінії чи події хронології ID усіх персонажів, які діють у записі чи про яких у ньому йдеться (жодного — якщо таких немає). Словник ID → ім’я:\n{\"A\":\"Анна\",\"B\":\"Богдан\"}\n\nПОТОЧНА ПРОЗА [version_id=000000000000000a0000000000abcdef] — НУМЕРОВАНІ ФРАГМЕНТИ\n[f000001]\nАнна вдягла пальто.\n\n[f000002]\nСтукав сусід.",
+ "input_refs": [
+  "00000000000000060000000000abcdef",
+  "00000000000000080000000000abcdef",
+  "000000000000000a0000000000abcdef"
+ ],
+ "accepted_stale_prose_ids": [],
+ "fingerprint": "74a035069c3eb0979cdd6d459761c3b2ce6d28e881540aab6e35151239cd5783",
+ "estimated_tokens": 1071,
+ "estimate_method": "utf8_body_conservative",
+ "api_request": {
+  "model": "fake",
+  "messages": [
+   {
+    "role": "system",
+    "content": "SYSTEM"
+   },
+   {
+    "role": "user",
+    "content": "ДОЗВОЛЕНІ CHARACTER_IDS ДЛЯ НОВИХ СТАНІВ\n[\"A\"]\n\nДОЗВОЛЕНІ PARTICIPANT_IDS: додайте до entity_ids нового факту, лінії чи події хронології ID усіх персонажів, які діють у записі чи про яких у ньому йдеться (жодного — якщо таких немає). Словник ID → ім’я:\n{\"A\":\"Анна\",\"B\":\"Богдан\"}\n\nПОТОЧНА ПРОЗА [version_id=000000000000000a0000000000abcdef] — НУМЕРОВАНІ ФРАГМЕНТИ\n[f000001]\nАнна вдягла пальто.\n\n[f000002]\nСтукав сусід."
+   }
+  ],
+  "max_tokens": 2048,
+  "temperature": 0.7,
+  "stream": true
+ },
+ "token_estimate": {
+  "input_tokens": 1071,
+  "method": "utf8_body_conservative",
+  "confidence": "heuristic",
+  "profile_id": null,
+  "reasons": [
+   "no_active_profile"
+  ],
+  "request_hash": "d7a64adb93940c37bcd7272783a439b56bc8bdb2c97bd70b12a12f8658702c24",
+  "body_bytes": 815,
+  "identity": "f61918b7765fa8dbbeef2ecb83ddfd507969cea9ab6175dce525ff873411d366"
+ },
+ "fragments": {
+  "previous_memory": "{\"schema_version\":3,\"source_prose_ids\":[\"00000000000000060000000000abcdef\"],\"events\":[{\"event_id\":\"me_71dbe4f54ad866a1deffb54a\",\"claim_id\":\"mc_29093b78324c2937265f14a2\",\"operation\":\"add\",\"category\":\"character_states\",\"text\":\"Халат\",\"character_ids\":[\"A\"],\"source_version_id\":\"00000000000000060000000000abcdef\",\"quote\":\"Анна в халаті.\",\"slot\":\"clothing\"},{\"event_id\":\"me_0f25eafffb10080eaf5db58f\",\"claim_id\":\"mc_1f3229465ab44cd314faad78\",\"operation\":\"add\",\"category\":\"character_states\",\"text\":\"Ключ\",\"character_ids\":[\"A\"],\"source_version_id\":\"00000000000000060000000000abcdef\",\"quote\":\"У кишені ключ.\",\"slot\":\"carried\"},{\"event_id\":\"me_684299edb03e2339082c14cf\",\"claim_id\":\"mc_d5658036f27a9fe52b61ebdc\",\"operation\":\"add\",\"category\":\"open_threads\",\"text\":\"Хто стукав?\",\"character_ids\":[],\"source_version_id\":\"00000000000000060000000000abcdef\",\"quote\":\"Хто стукав у двері?\"}]}",
+  "expected_source_prose_ids": "[\"00000000000000060000000000abcdef\", \"000000000000000a0000000000abcdef\"]",
+  "memory_allowed_character_ids": "[\"A\"]",
+  "memory_wire_version": "5",
+  "memory_schema_bounds": "{\"fragment_ids\": [\"f000001\", \"f000002\"], \"mutable\": {\"character_states\": []}, \"threads\": [], \"character_ids\": [\"A\"], \"tracked\": {}, \"unestablished\": {}, \"day_change\": {}, \"slot_registry\": \"core-slots-v1\", \"flashback\": true, \"participant_ids\": [\"A\", \"B\"]}",
+  "memory_tracked": "[]"
+ },
+ "memory_metrics": {
+  "projection_version": "memory-catalog-v4",
+  "journal_chars": 872,
+  "catalog_chars": 126,
+  "event_count": 3
+ },
+ "context_warnings": [],
+ "context_breakdown": {
+  "parts": [
+   {
+    "kind": "system",
+    "characters": 6,
+    "request_bytes": 6,
+    "estimated_tokens": 6
+   },
+   {
+    "kind": "other",
+    "characters": 276,
+    "request_bytes": 460,
+    "estimated_tokens": 460
+   },
+   {
+    "kind": "prose",
+    "characters": 137,
+    "request_bytes": 202,
+    "estimated_tokens": 202
+   },
+   {
+    "kind": "protocol",
+    "characters": null,
+    "request_bytes": 147,
+    "estimated_tokens": 403
+   }
+  ],
+  "request_bytes": 815,
+  "estimated_input_tokens": 1071,
+  "method": "utf8_body_conservative",
+  "confidence": "heuristic",
+  "context_tokens": 32768,
+  "output_reserve": 2048,
+  "input_budget": 30720,
+  "max_input_chars": 80000,
+  "input_characters": 423,
+  "allocation": "proportional_json_bytes_not_tokenizer"
+ },
+ "policy_role": null,
+ "policy_rating": null
+}

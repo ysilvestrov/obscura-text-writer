@@ -1,0 +1,251 @@
+{
+ "story_id": "00000000000000010000000000abcdef",
+ "scene_id": "00000000000000070000000000abcdef",
+ "stage": "memory",
+ "dependency_snapshot": {
+  "schema_version": 1,
+  "scope": "memory",
+  "frozen_author_source_id": null,
+  "selectors": [
+   {
+    "kind": "scene",
+    "owner_id": "00000000000000070000000000abcdef",
+    "field": "character_ids",
+    "expected": [
+     "j"
+    ],
+    "future_count": null
+   },
+   {
+    "kind": "scene",
+    "owner_id": "00000000000000070000000000abcdef",
+    "field": "location_ids",
+    "expected": [
+     "loc_5ba87bb5bf1244d9"
+    ],
+    "future_count": null
+   },
+   {
+    "kind": "story",
+    "owner_id": "00000000000000010000000000abcdef",
+    "field": "tracked_characters",
+    "expected": [],
+    "future_count": null
+   },
+   {
+    "kind": "scene",
+    "owner_id": "00000000000000070000000000abcdef",
+    "field": "memory_day_key",
+    "expected": null,
+    "future_count": null
+   },
+   {
+    "kind": "order",
+    "owner_id": "00000000000000070000000000abcdef",
+    "field": "prefix",
+    "expected": [
+     "00000000000000060000000000abcdef",
+     "00000000000000070000000000abcdef"
+    ],
+    "future_count": null
+   },
+   {
+    "kind": "head",
+    "owner_id": "00000000000000060000000000abcdef",
+    "field": "prose",
+    "expected": "00000000000000080000000000abcdef",
+    "future_count": null
+   },
+   {
+    "kind": "head",
+    "owner_id": "00000000000000070000000000abcdef",
+    "field": "prose",
+    "expected": "00000000000000120000000000abcdef",
+    "future_count": null
+   },
+   {
+    "kind": "head",
+    "owner_id": "00000000000000060000000000abcdef",
+    "field": "memory",
+    "expected": "000000000000000a0000000000abcdef",
+    "future_count": null
+   },
+   {
+    "kind": "scene",
+    "owner_id": "00000000000000070000000000abcdef",
+    "field": "series_bible",
+    "expected": true,
+    "future_count": null
+   },
+   {
+    "kind": "scene",
+    "owner_id": "00000000000000070000000000abcdef",
+    "field": "location_neighbourhood",
+    "expected": [
+     "loc_5ba87bb5bf1244d9",
+     "loc_8c3c6e4783254f22"
+    ],
+    "future_count": null
+   }
+  ],
+  "refs": {
+   "00000000000000080000000000abcdef": "5912d16f51393f60e50079fb4747d5182b0f75bdffe3ebde7f763660cbbf56e1",
+   "000000000000000a0000000000abcdef": "0d34c684fdab069ecaccdd4abe2aafe17cec3f3bf5b124c5812e8ae287eee195",
+   "00000000000000120000000000abcdef": "d67b541e7ef6fdd26e49df718602e8428119a4693d04ac9a9881579bb992550b"
+  },
+  "ref_baselines": {
+   "00000000000000080000000000abcdef": null,
+   "000000000000000a0000000000abcdef": null,
+   "00000000000000120000000000abcdef": null
+  },
+  "scene_order": [
+   "00000000000000060000000000abcdef",
+   "00000000000000070000000000abcdef"
+  ],
+  "accepted_stale_prose_ids": [
+   "00000000000000080000000000abcdef",
+   "00000000000000120000000000abcdef"
+  ],
+  "accepted_stale_memory_ids": [],
+  "memory_provenance": []
+ },
+ "target_cas": {
+  "scene_id": "00000000000000070000000000abcdef",
+  "head": "memory",
+  "version_id": null,
+  "head_revision": 0
+ },
+ "scene_revision": 3,
+ "story_revision": 9,
+ "settings": {
+  "provider": {
+   "provider": "local",
+   "model": "fake",
+   "base_url": "http://localhost:1235/v1",
+   "timeout": 3600,
+   "key_env": "OPENROUTER_API_KEY",
+   "include_usage": false,
+   "response_mode": "prompt_json",
+   "venice_include_system_prompt": false,
+   "local_disable_thinking": false,
+   "venice_disable_thinking": false,
+   "venice_reasoning_effort": null
+  },
+  "future_plan_mode": "all",
+  "future_plan_count": 2,
+  "context_tokens": 262144,
+  "max_output_tokens": 2048,
+  "max_input_chars": 80000,
+  "temperature": 0.7,
+  "prompt_version_id": null,
+  "prepare_prompt_version_id": null,
+  "stage_prompt_version_ids": {},
+  "memory_mode": "evidence_delta",
+  "edit_mode": "prose",
+  "edit_review": "auto",
+  "edit_pass_limit": 5,
+  "classification": null,
+  "stop_sequences": [],
+  "low_rating_variant": null
+ },
+ "system_text": "SYSTEM",
+ "user_text": "БІБЛІЯ СВІТУ: УСЕ НОВЕ — ФАКТИ, ДО 10 ЗІ СЦЕНИ; БЕЗ СТАНІВ, ЛІНІЙ І ХРОНОЛОГІЇ\n\nЧИННІ ТВЕРДЖЕННЯ — MUTABLE ДЛЯ UPDATE/RETIRE, IMMUTABLE ЛИШЕ ДЛЯ УНИКНЕННЯ ПОВТОРІВ\n{\"mutable\":[{\"claim_id\":\"mc_0bf4db24bb1212fd67cd69f8\",\"category\":\"character_states\",\"text\":\"Юлія в синьому\",\"character_ids\":[\"j\"]},{\"claim_id\":\"mc_262082d5f683409fbc7412ed\",\"category\":\"character_states\",\"text\":\"Один монітор\",\"character_ids\":[]}],\"immutable\":[{\"category\":\"facts\",\"text\":\"Маяк видно\"}]}\n\nДОЗВОЛЕНІ CHARACTER_IDS ДЛЯ НОВИХ СТАНІВ\n[\"j\"]\n\nДОЗВОЛЕНІ LOCATION_IDS: додайте до entity_ids нового запису ID місць цієї сцени, яких він стосується (жодного — запис не про місце)\n{\"loc_8c3c6e4783254f22\":\"Дім\",\"loc_5ba87bb5bf1244d9\":\"Дім / кухня\"}\n\nДОЗВОЛЕНІ PARTICIPANT_IDS: додайте до entity_ids нового факту, лінії чи події хронології ID усіх персонажів, які діють у записі чи про яких у ньому йдеться (жодного — якщо таких немає). Словник ID → ім’я:\n{\"j\":\"Юлія\"}\n\nПОТОЧНА ПРОЗА [version_id=00000000000000120000000000abcdef] — НУМЕРОВАНІ ФРАГМЕНТИ\n[f000001]\nЮлія чекала.",
+ "input_refs": [
+  "00000000000000080000000000abcdef",
+  "000000000000000a0000000000abcdef",
+  "00000000000000120000000000abcdef"
+ ],
+ "accepted_stale_prose_ids": [],
+ "fingerprint": "20a936498476b71067e7a32fb0cb0a29ebb2db3350bab221e62af69d7b81afe7",
+ "estimated_tokens": 1953,
+ "estimate_method": "utf8_body_conservative",
+ "api_request": {
+  "model": "fake",
+  "messages": [
+   {
+    "role": "system",
+    "content": "SYSTEM"
+   },
+   {
+    "role": "user",
+    "content": "БІБЛІЯ СВІТУ: УСЕ НОВЕ — ФАКТИ, ДО 10 ЗІ СЦЕНИ; БЕЗ СТАНІВ, ЛІНІЙ І ХРОНОЛОГІЇ\n\nЧИННІ ТВЕРДЖЕННЯ — MUTABLE ДЛЯ UPDATE/RETIRE, IMMUTABLE ЛИШЕ ДЛЯ УНИКНЕННЯ ПОВТОРІВ\n{\"mutable\":[{\"claim_id\":\"mc_0bf4db24bb1212fd67cd69f8\",\"category\":\"character_states\",\"text\":\"Юлія в синьому\",\"character_ids\":[\"j\"]},{\"claim_id\":\"mc_262082d5f683409fbc7412ed\",\"category\":\"character_states\",\"text\":\"Один монітор\",\"character_ids\":[]}],\"immutable\":[{\"category\":\"facts\",\"text\":\"Маяк видно\"}]}\n\nДОЗВОЛЕНІ CHARACTER_IDS ДЛЯ НОВИХ СТАНІВ\n[\"j\"]\n\nДОЗВОЛЕНІ LOCATION_IDS: додайте до entity_ids нового запису ID місць цієї сцени, яких він стосується (жодного — запис не про місце)\n{\"loc_8c3c6e4783254f22\":\"Дім\",\"loc_5ba87bb5bf1244d9\":\"Дім / кухня\"}\n\nДОЗВОЛЕНІ PARTICIPANT_IDS: додайте до entity_ids нового факту, лінії чи події хронології ID усіх персонажів, які діють у записі чи про яких у ньому йдеться (жодного — якщо таких немає). Словник ID → ім’я:\n{\"j\":\"Юлія\"}\n\nПОТОЧНА ПРОЗА [version_id=00000000000000120000000000abcdef] — НУМЕРОВАНІ ФРАГМЕНТИ\n[f000001]\nЮлія чекала."
+   }
+  ],
+  "max_tokens": 2048,
+  "temperature": 0.7,
+  "stream": true
+ },
+ "token_estimate": {
+  "input_tokens": 1953,
+  "method": "utf8_body_conservative",
+  "confidence": "heuristic",
+  "profile_id": null,
+  "reasons": [
+   "no_active_profile"
+  ],
+  "request_hash": "71cc6846899633a1faa942739c01d7bd08628c3158e61eeb7b371034122e7d73",
+  "body_bytes": 1697,
+  "identity": "f61918b7765fa8dbbeef2ecb83ddfd507969cea9ab6175dce525ff873411d366"
+ },
+ "fragments": {
+  "previous_memory": "{\"schema_version\":3,\"source_prose_ids\":[\"00000000000000080000000000abcdef\"],\"events\":[{\"event_id\":\"me_41ebacea26030cea592c80b1\",\"claim_id\":\"mc_0bf4db24bb1212fd67cd69f8\",\"operation\":\"add\",\"category\":\"character_states\",\"text\":\"Юлія в синьому\",\"character_ids\":[\"j\"],\"source_version_id\":\"00000000000000080000000000abcdef\",\"quote\":\"Юлія чекала у кухні.\"},{\"event_id\":\"me_3206c70cebf298253c89388e\",\"claim_id\":\"mc_262082d5f683409fbc7412ed\",\"operation\":\"add\",\"category\":\"character_states\",\"text\":\"Один монітор\",\"character_ids\":[],\"source_version_id\":\"00000000000000080000000000abcdef\",\"quote\":\"Юлія чекала у кухні.\",\"location_ids\":[\"loc_5ba87bb5bf1244d9\"]},{\"event_id\":\"me_693a02713774892b07840ead\",\"claim_id\":\"mc_30863d5dd76b26a305b8af9b\",\"operation\":\"add\",\"category\":\"facts\",\"text\":\"Маяк видно\",\"character_ids\":[],\"source_version_id\":\"00000000000000080000000000abcdef\",\"quote\":\"Юлія чекала у кухні.\",\"location_ids\":[\"loc_5ba87bb5bf1244d9\"]}]}",
+  "expected_source_prose_ids": "[\"00000000000000080000000000abcdef\", \"00000000000000120000000000abcdef\"]",
+  "memory_allowed_character_ids": "[\"j\"]",
+  "memory_wire_version": "5",
+  "memory_schema_bounds": "{\"fragment_ids\": [\"f000001\"], \"mutable\": {\"character_states\": []}, \"threads\": [], \"character_ids\": [\"j\"], \"tracked\": {}, \"unestablished\": {}, \"day_change\": {}, \"slot_registry\": \"core-slots-v1\", \"flashback\": true, \"fact_limit\": 10, \"location_ids\": [\"loc_8c3c6e4783254f22\", \"loc_5ba87bb5bf1244d9\"], \"participant_ids\": [\"j\"]}",
+  "memory_tracked": "[]"
+ },
+ "memory_metrics": {
+  "projection_version": "memory-catalog-v4",
+  "journal_chars": 936,
+  "catalog_chars": 335,
+  "event_count": 3
+ },
+ "context_warnings": [],
+ "context_breakdown": {
+  "parts": [
+   {
+    "kind": "system",
+    "characters": 6,
+    "request_bytes": 6,
+    "estimated_tokens": 6
+   },
+   {
+    "kind": "other",
+    "characters": 540,
+    "request_bytes": 878,
+    "estimated_tokens": 878
+   },
+   {
+    "kind": "memory",
+    "characters": 385,
+    "request_bytes": 504,
+    "estimated_tokens": 504
+   },
+   {
+    "kind": "prose",
+    "characters": 105,
+    "request_bytes": 150,
+    "estimated_tokens": 150
+   },
+   {
+    "kind": "protocol",
+    "characters": null,
+    "request_bytes": 159,
+    "estimated_tokens": 415
+   }
+  ],
+  "request_bytes": 1697,
+  "estimated_input_tokens": 1953,
+  "method": "utf8_body_conservative",
+  "confidence": "heuristic",
+  "context_tokens": 262144,
+  "output_reserve": 2048,
+  "input_budget": 260096,
+  "max_input_chars": 80000,
+  "input_characters": 1046,
+  "allocation": "proportional_json_bytes_not_tokenizer"
+ },
+ "policy_role": null,
+ "policy_rating": null
+}

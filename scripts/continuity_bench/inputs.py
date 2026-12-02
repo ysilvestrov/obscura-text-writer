@@ -61,7 +61,7 @@ PRODUCT_MODULES = (
     'characters/extract.py', 'characters/extract_accept.py', 'characters/extract_plan.py', 'characters/models.py',
     'characters/names.py', 'domain.py', 'evidence.py', 'generation/context.py', 'generation/context_labels.py',
     'generation/evidence.py', 'generation/extract_context.py', 'generation/extract_run.py',
-    'generation/memory_build.py', 'generation/prompts.py', 'generation/stages.py', 'language.py', 'locations.py',
+    'generation/memory_build.py', 'generation/memory_request.py', 'generation/prompts.py', 'generation/stages.py', 'language.py', 'locations.py',
     'memory/core.py', 'memory/entities.py', 'memory/journal.py', 'memory/projection.py', 'memory/selection.py',
     'memory/series_start.py', 'memory/story_time.py', 'memory/violations.py', 'memory/wire_v3.py', 'memory/wire_v4.py', 'memory/wire_v5.py',
     'prompt_contracts.py', 'providers/models.py', 'providers/requests.py', 'scene_description.py',
