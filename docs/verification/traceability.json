@@ -6676,6 +6676,27 @@
       ]
     },
     {
+      "id": "MEMORY-FACTS-S02",
+      "requirement": "MEMORY-FACTS",
+      "scope": "Чинні події, голова й прибрані записи; Ф1 і Ф3",
+      "tests": [
+        "tests/storage/test_memory_facts_store.py::test_fresh_layer_is_effective",
+        "tests/storage/test_memory_facts_store.py::test_prose_edit_keeps_only_facts_with_surviving_quotes",
+        "tests/storage/test_memory_facts_store.py::test_missing_supporting_quote_drops_the_fact",
+        "tests/storage/test_memory_facts_store.py::test_claim_in_own_or_later_journal_wins",
+        "tests/storage/test_memory_facts_store.py::test_claim_in_earlier_journal_does_not_hide",
+        "tests/storage/test_memory_facts_store.py::test_removed_fact_absent_from_events_but_listed_and_returns",
+        "tests/storage/test_memory_facts_store.py::test_removed_by_scene_and_quote",
+        "tests/storage/test_memory_facts_store.py::test_only_a_known_fact_can_be_removed",
+        "tests/storage/test_memory_facts_store.py::test_publish_refuses_changed_prose",
+        "tests/storage/test_memory_facts_store.py::test_publish_conflict_on_revision_and_foreign_version",
+        "tests/storage/test_memory_facts_store.py::test_empty_pass_result_is_published_and_fresh",
+        "tests/storage/test_memory_facts_store.py::test_trashed_and_restored_scene_keeps_its_layer",
+        "tests/storage/test_memory_facts_store.py::test_layer_changes_no_request_staleness_or_validity",
+        "tests/storage/test_memory_facts_store.py::test_prose_edit_acts_the_same_with_a_layer"
+      ]
+    },
+    {
       "id": "MEMORY-SUMMARY-S01",
       "requirement": "MEMORY-SUMMARY",
       "scope": "Блоки пласкої книги й книги з частинами, кошик, пороги рекомендації й заміни, старий payload.",
