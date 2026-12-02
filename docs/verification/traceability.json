@@ -6950,6 +6950,36 @@
       ]
     },
     {
+      "id": "FACT-CHECK-S05",
+      "requirement": "FACT-CHECK",
+      "scope": "Перегляд перевірки фактів: обсяг, межа викликів, ціни, відмови й відбиток плану",
+      "tests": [
+        "tests/generation/test_fact_check_plan.py::test_preview_of_the_whole_book",
+        "tests/generation/test_fact_check_plan.py::test_bound_is_exact",
+        "tests/generation/test_fact_check_plan.py::test_tagged_records_are_not_counted",
+        "tests/generation/test_fact_check_plan.py::test_bound_price_sums_stages_and_role_limits_win",
+        "tests/generation/test_fact_check_plan.py::test_typical_price_uses_measured_medians",
+        "tests/generation/test_fact_check_plan.py::test_two_local_models_have_no_usd",
+        "tests/generation/test_fact_check_plan.py::test_one_local_model_costs_nothing",
+        "tests/generation/test_fact_check_plan.py::test_one_missing_tariff_has_reason",
+        "tests/generation/test_fact_check_plan.py::test_budget_limit_required_if_any_role_is_cloud",
+        "tests/generation/test_fact_check_plan.py::test_consent_and_refusal_checked_for_both_roles",
+        "tests/generation/test_fact_check_plan.py::test_missing_roles",
+        "tests/generation/test_fact_check_plan.py::test_small_role_window_names_the_limit",
+        "tests/generation/test_fact_check_plan.py::test_prompt_json_role_is_told",
+        "tests/generation/test_fact_check_plan.py::test_named_scene_and_scope",
+        "tests/generation/test_fact_check_plan.py::test_book_without_prose",
+        "tests/generation/test_fact_check_plan.py::test_fingerprint_changes_with",
+        "tests/generation/test_fact_check_plan.py::test_fingerprint_changes_with_again",
+        "tests/generation/test_fact_check_plan.py::test_fingerprint_ignores_threshold_and_dismissals",
+        "tests/generation/test_fact_check_plan.py::test_warning_counts",
+        "tests/generation/test_fact_check_plan.py::test_preview_builds_no_request_and_writes_nothing",
+        "tests/generation/test_fact_check_plan.py::test_queue_preview_is_the_plan",
+        "tests/generation/test_fact_check_plan.py::test_resume_prices_what_is_left",
+        "tests/generation/test_fact_check_plan.py::test_other_runs_payload_has_no_new_keys"
+      ]
+    },
+    {
       "id": "MEMORY-SUMMARY-S01",
       "requirement": "MEMORY-SUMMARY",
       "scope": "Блоки пласкої книги й книги з частинами, кошик, пороги рекомендації й заміни, старий payload.",

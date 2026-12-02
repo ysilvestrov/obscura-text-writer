@@ -31,7 +31,7 @@ IMPACT_REMOVED = 'Перевірку впливу вилучено; скорис
 class RunRequest(DomainModel):
     story_id: str
     scene_id: str | None = None
-    mode: Literal['stage','scene','remaining','prepare','rebuild_memory','evaluate','classify','edit_loop','publication_suggest','rewrite','impact','timeline_summary','memory_carry','audit','character_extract','memory_entities','memory_facts'] = 'scene'
+    mode: Literal['stage','scene','remaining','prepare','rebuild_memory','evaluate','classify','edit_loop','publication_suggest','rewrite','impact','timeline_summary','memory_carry','audit','character_extract','memory_entities','memory_facts','fact_check'] = 'scene'
     # 'audit' (VALID-LINKS): the auditor checks the links of scene_id ('scene', R-44 PR 3) or of the whole book in
     # reading order ('story', R-44 PR 4, scene_id None). The plan fingerprint is that of the preview the author saw:
     # required for 'story', optional for 'scene' (the scene button of PR 3); Worker.enqueue compares a given one.
@@ -49,6 +49,9 @@ class RunRequest(DomainModel):
     # 'memory_facts' (MEMORY-FACTS): the stable-facts pass over scene_id, or over every scene without a fresh layer.
     # The plan the author saw; not written while empty, so ordinary runs stay readable for an older build.
     memory_facts_plan_fingerprint: str | None = Field(default=None,pattern=r'^[a-f0-9]{64}$',exclude_if=lambda value: value is None)
+    # 'fact_check' (FACT-CHECK): the check of scene_id or of the whole book; `fact_check_again` also asks for scenes checked already.
+    fact_check_plan_fingerprint: str | None = Field(default=None,pattern=r'^[a-f0-9]{64}$',exclude_if=lambda value: value is None)
+    fact_check_again: bool = Field(default=False,strict=True,exclude_if=lambda value: not value)
     # 'memory_carry': the model-free carry of a new memory into later journals; scene_id is the first scene to carry.
     # 'impact' (R-28) stays readable for saved runs; Worker.enqueue refuses it (IMPACT_REMOVED, R-44 PR 1).
     impact_plan_fingerprint: str | None = Field(default=None,pattern=r'^[a-f0-9]{64}$')
@@ -117,6 +120,8 @@ class RunRequest(DomainModel):
             raise ValueError('Розмітка сутностей належить усьому твору, не окремій сцені')
         if self.memory_facts_plan_fingerprint is not None and self.mode!='memory_facts':
             raise ValueError('Відбиток плану доповнення дозволений лише для доповнення пам’яті')
+        if (self.fact_check_plan_fingerprint is not None or self.fact_check_again) and self.mode!='fact_check':
+            raise ValueError('Відбиток плану й повторна перевірка дозволені лише для перевірки фактів')
         if self.audit_scope=='story':
             if self.scene_id is not None:
                 raise ValueError('Валідація книги належить усьому твору, не окремій сцені')

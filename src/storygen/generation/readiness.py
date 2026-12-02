@@ -61,6 +61,9 @@ def preview(repo, request, view=None):
     if request.mode=='memory_facts':  # MEMORY-FACTS-S05: the stable-facts pass over one scene or the book
         from .facts_plan import readiness
         return readiness(repo,request,view=view)
+    if request.mode=='fact_check':  # FACT-CHECK-S05: the fact check of one scene or the book
+        from .fact_check_plan import readiness
+        return readiness(repo,request,view=view)
     if request.mode=='audit':  # VALID-LINKS: carry-pending links count (no call), never refuse the run
         from .audit_run import readiness
         return readiness(repo,request,view=view)
