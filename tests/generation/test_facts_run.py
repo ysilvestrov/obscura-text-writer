@@ -205,6 +205,73 @@ def test_crash_inside_call_spends_it_and_finished_scenes_are_not_repeated(tmp_pa
 
 
 @pytest.mark.req('MEMORY-FACTS')
+@pytest.mark.parametrize('at', [0, 2])
+def test_crash_between_the_layer_and_the_checkpoint_does_not_pay_again(tmp_path, monkeypatch, at):
+    repo, story, scenes = book(tmp_path)
+    worker, run = start(repo, story, gateway := Reader())
+    save, saved = fr.save_layer, []
+
+    def dies(*args):
+        result = save(*args)
+        saved.append(result)
+        if len(saved) == at + 1:
+            raise Crash()
+        return result
+    monkeypatch.setattr(fr, 'save_layer', dies)
+    with pytest.raises(Crash):
+        drive(worker, run.id)
+    worker.recover_interrupted()
+    worker.resume(run.id)
+    run = drive(worker, run.id)
+    assert run.state == 'completed' and asked(gateway) == scenes
+    assert (summary(run)['calls'], summary(run)['scenes'], summary(run)['facts']) == (3, 3, 3)
+
+
+@pytest.mark.req('MEMORY-FACTS')
+def test_scene_read_by_another_run_is_not_paid_again(tmp_path):
+    repo, story, scenes = book(tmp_path)
+    worker, run = start(repo, story, gateway := Reader(AUTO, PROVIDER_DOWN))
+    assert drive(worker, run.id).state == 'failed'
+    other, one = start(repo, story, Reader(), request_id='one', scene_id=scenes[1])
+    assert drive(other, one.id).state == 'completed'
+    head = repo.get_story(story).memory_facts_heads[scenes[1]]
+    worker.resume(run.id)
+    run = drive(worker, run.id)
+    assert run.state == 'completed' and asked(gateway) == [scenes[0], scenes[1], scenes[2]]
+    assert summary(run)['scenes'] == 2 and repo.get_story(story).memory_facts_heads[scenes[1]] == head
+
+
+@pytest.mark.req('MEMORY-FACTS')
+def test_resume_finishes_when_no_scene_can_be_asked(tmp_path):
+    repo, story, scenes = book(tmp_path)
+    worker, run = start(repo, story, Reader(PROVIDER_DOWN))
+    assert drive(worker, run.id).state == 'failed'
+    for scene_id in scenes:
+        with repo.db.connection() as db:
+            db.execute('BEGIN IMMEDIATE')
+            scene = repo.get_scene(scene_id)
+            repo._save_scene(db, scene.model_copy(update={'trashed_at': now()}))
+    worker.resume(run.id)
+    run = drive(worker, run.id)
+    assert run.state == 'completed' and skipped(run) == [(s, fr.SCENE_GONE) for s in scenes]
+
+
+@pytest.mark.req('MEMORY-FACTS')
+def test_server_messages_have_both_languages():
+    import storygen.generation.facts_plan as fp
+    from storygen.storage import memory_facts as store
+    from storygen.web.localization import diagnostic
+    for module, names in ((fc, ('NO_AUDITOR', 'NO_PAST', 'NO_PROSE', 'NOT_FOR_SCENE', 'BAD_OVERLAY', 'TOO_LARGE', 'ROLE_LIMIT_TOKENS',
+                                'ROLE_LIMIT_CHARS', 'FACTS_REFUSED')),
+                          (fp, ('FACTS_PLAN_CHANGED', 'FACTS_RUNNING', 'FACTS_DONE', 'NOTHING_TO_DO')),
+                          (fr, ('PROSE_CHANGED', 'SCENE_GONE', 'LAYER_CONFLICT')), (store, ('CONFLICT', 'UNKNOWN', 'WRONG_VERSION', 'WRONG_PROSE', 'TOO_MANY'))):
+        for name in names:
+            text = getattr(module, name).format(need=5, have=3)
+            assert not any('а' <= c <= 'я' for c in diagnostic(text, 'en').lower()), name
+            assert diagnostic(text, 'uk') == text, name
+
+
+@pytest.mark.req('MEMORY-FACTS')
 def test_prose_changed_during_call_keeps_answer_in_attempt(tmp_path):
     repo, story, scenes = book(tmp_path)
     worker, run = start(repo, story, Reader(during={2: lambda: set_prose(repo, repo.get_scene(scenes[2]), 'Інша проза.')}))

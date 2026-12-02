@@ -304,6 +304,8 @@ def pending_preview(repo,run):
             total=usd(money(per_call)*left) if per_call is not None else None
             result.update(calls=left,cost={'per_call_usd':per_call,'total_usd':total,'typical_usd':None,
                                            'reason':None if total is not None else result['cost']['reason']})
+            if result['model'] and not result['scenes']:  # no scene is left to ask: the run ends with its summary, no call
+                result.update(ready=True,reason=None)
         return result
     if run.request.mode=='audit':
         from .audit_run import readiness

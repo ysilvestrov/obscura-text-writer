@@ -9,6 +9,7 @@ mechanics of `extract_run`, whose helpers it imports).
   scene whose request cannot be built is skipped with the reason and no call.
 - A rejected, empty, cut or damaged answer is asked again once, then the scene is skipped. Any other failure (provider,
   refusal, budget) stops the run `failed`; resuming asks the same scene again within the bound.
+- A scene whose layer is already fresh (saved right before a crash, or by another run when this one reads the book) is not asked.
 - A layer is saved only while the prose head is the one the request read; otherwise the answer stays in its attempt. Claims
   the scene's own memory already has are left out. Nothing but the layer is written.
 - Cancel completes the run with a partial summary; pause leaves it `paused` with its checkpoint."""
@@ -105,6 +106,22 @@ def save_layer(repo, run_id: str, context, attempt) -> int | str:
     return LAYER_CONFLICT
 
 
+def _read_already(repo, run, scene_id) -> int | None:
+    """The facts of a fresh layer that makes the call needless, None when the scene is still to ask: the layer this run saved
+    before its checkpoint was lost or, in a run over the book, one another run saved meanwhile (-1: not this run's)."""
+    from ..storage.memory_facts import read_facts, scene_facts
+    scene = _active_scene(repo, scene_id)
+    if scene is None:
+        return None
+    view = repo.context_view(run.story_id)
+    if not scene_facts(view, scene).fresh:
+        return None
+    version = view.peek_version(view.peek_story(run.story_id).memory_facts_heads[scene_id])
+    if version.source_run_id == run.id:
+        return len(read_facts(view, version.id).events)
+    return -1 if run.request.scene_id is None else None
+
+
 def _skip(checkpoint, reason):
     checkpoint['skipped'].append([checkpoint['pending'].pop(0), reason])
     checkpoint['retried'] = False
@@ -135,6 +152,15 @@ def execute(coordinator, run_id: str) -> None:
             checkpoint = run.checkpoint
             if not checkpoint['pending']:
                 return _close(coordinator, run, 'completed', False)
+            found = _read_already(repo, run, checkpoint['pending'][0])
+            if found is not None:
+                checkpoint['pending'].pop(0)
+                checkpoint['retried'] = False
+                if found >= 0:
+                    checkpoint['done'] += 1
+                    checkpoint['facts'] += found
+                coordinator._save(run)
+                continue
             if checkpoint['calls'] >= checkpoint['calls_bound']:  # the bound is spent; no resume would stay within it
                 return _close(coordinator, run, 'completed', True, exhausted=True)
         scene_id = checkpoint['pending'][0]

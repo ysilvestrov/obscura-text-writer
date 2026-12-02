@@ -12,6 +12,9 @@ from .context_view import ContextView, memo
 MAX_REMOVED = 10000
 CONFLICT = 'Твір уже змінено. Оновіть таблицю; доповнення пам’яті не змінено.'
 UNKNOWN = 'Запису немає в доповненні пам’яті'
+WRONG_VERSION = 'Версія не є доповненням пам’яті цієї сцени'
+WRONG_PROSE = 'Доповнення пам’яті зроблено з іншої прози'
+TOO_MANY = 'Забагато прибраних записів доповнення'
 
 
 @dataclass(frozen=True)
@@ -84,11 +87,11 @@ def publish_memory_facts(repo, story_id: str, scene_id: str, version_id: str, ex
         view = ContextView(repo, db, story_id)
         scene, ref = view.scenes.get(scene_id), view.versions.get(version_id)
         if scene is None or ref is None or ref.kind != 'memory_facts' or ref.scene_id != scene_id:
-            raise ValueError('Версія не є доповненням пам’яті цієї сцени')
+            raise ValueError(WRONG_VERSION)
         if scene.trashed_at or scene.heads.get('prose') != expected_prose_id:
             return None
         if read_facts(view, version_id).prose_version_id != expected_prose_id:
-            raise ValueError('Доповнення пам’яті зроблено з іншої прози')
+            raise ValueError(WRONG_PROSE)
         heads = {**story.memory_facts_heads, scene_id: version_id}
         story = story.model_copy(update={'memory_facts_heads': heads, 'revision': story.revision + 1})
         repo._save_story(db, story)
@@ -112,7 +115,7 @@ def set_fact_removed(repo, story_id: str, scene_id: str, claim_id: str, removed:
         items = list(story.memory_facts_removed)
         if removed and event in layer.events:
             if len(items) >= MAX_REMOVED:
-                raise ValueError('Забагато прибраних записів доповнення')
+                raise ValueError(TOO_MANY)
             items.append(MemoryFactRemoved(scene_id=scene_id, claim_id=claim_id, quote=event.quote))
         elif not removed:
             items = [item for item in items if not _removes(item, scene_id, event)]
