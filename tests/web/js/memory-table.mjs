@@ -148,14 +148,14 @@ assert.equal(String(factButton(1).textContent),'Повернути');assert.equa
 assert.equal(factRow(0).children[0].children[0].checked,false,'Unsaved choices survive a removal');
 await factButton(1).onclick();await tick();
 assert.deepEqual(factPuts[1].body,{scene_id:'s2',removed:false,expected_revision:21});
-// Records of one scene with the same quote are removed and brought back together, as the server does.
+// Only the record itself changes, even when another record of the scene has the same quote.
 response.fact_rows[1].scene_id='s2';response.fact_rows[1].quote='Том — брат';response.fact_rows[1].removed=false;
 await factButton(1).onclick();await tick();
-assert.deepEqual([String(factButton(1).textContent),String(factButton(2).textContent)],['Повернути','Повернути']);
-assert.equal(notices.at(-1),'Прибрано записів доповнення з цією цитатою: 2. Їх можна повернути тут.');
-await factButton(1).onclick();await tick();
-assert.deepEqual([String(factButton(1).textContent),String(factButton(2).textContent)],['Прибрати','Прибрати']);
-assert.equal(notices.at(-1),'Повернуто записів доповнення з цією цитатою: 2.');
+assert.deepEqual([String(factButton(1).textContent),String(factButton(2).textContent)],['Повернути','Прибрати']);
+assert.equal(notices.at(-1),'Запис доповнення прибрано. Його можна повернути тут.');
+await factButton(2).onclick();await tick();await factButton(1).onclick();await tick();
+assert.deepEqual([String(factButton(1).textContent),String(factButton(2).textContent)],['Прибрати','Повернути']);
+assert.equal(notices.at(-1),'Запис доповнення повернуто.');
 factFail=true;await factButton(1).onclick();await tick();factFail=false;
 assert.ok(notices.includes('Конфлікт фактів'));assert.equal(String(factButton(1).textContent),'Прибрати');assert.equal(factButton(1).disabled,false);
 assert.equal(factRow(0).children[0].children[0].checked,false,'A conflict keeps unsaved choices');

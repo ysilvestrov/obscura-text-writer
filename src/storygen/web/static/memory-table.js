@@ -145,11 +145,7 @@ export function installMemoryTable({state,api,json,notice,refresh,loadBuffer}){
       const snapshot=data,captured=currentKey(),removed=!row.removed;factBusy=true;draw();
       try{
         const story=await api(`/api/stories/${snapshot.scene.story_id}/memory-facts/${row.claim_id}`,json('PUT',{scene_id:row.scene_id,removed,expected_revision:snapshot.story_revision}));
-        // The server matches a removed record by its claim or by its scene and quote: the same-quote records change together.
-        const same=snapshot.fact_rows.filter(other=>other===row||(other.scene_id===row.scene_id&&other.quote===row.quote));
-        for(const other of same)other.removed=removed;
-        snapshot.story_revision=story.revision;
-        notice(same.length>1?t(removed?'memory.fact_removed_many':'memory.fact_restored_many',{p0:same.length}):t(removed?'memory.fact_removed_notice':'memory.fact_restored_notice'));void refresh();
+        snapshot.story_revision=story.revision;row.removed=removed;notice(t(removed?'memory.fact_removed_notice':'memory.fact_restored_notice'));void refresh();
       }catch(error){
         notice(diagnostic(error.message),'error');
         if(currentKey()===captured&&!state.dirty){factBusy=false;void load();return;}
