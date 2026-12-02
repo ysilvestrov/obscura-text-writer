@@ -31,7 +31,7 @@ IMPACT_REMOVED = 'Перевірку впливу вилучено; скорис
 class RunRequest(DomainModel):
     story_id: str
     scene_id: str | None = None
-    mode: Literal['stage','scene','remaining','prepare','rebuild_memory','evaluate','classify','edit_loop','publication_suggest','rewrite','impact','timeline_summary','memory_carry','audit','character_extract','memory_entities'] = 'scene'
+    mode: Literal['stage','scene','remaining','prepare','rebuild_memory','evaluate','classify','edit_loop','publication_suggest','rewrite','impact','timeline_summary','memory_carry','audit','character_extract','memory_entities','memory_facts'] = 'scene'
     # 'audit' (VALID-LINKS): the auditor checks the links of scene_id ('scene', R-44 PR 3) or of the whole book in
     # reading order ('story', R-44 PR 4, scene_id None). The plan fingerprint is that of the preview the author saw:
     # required for 'story', optional for 'scene' (the scene button of PR 3); Worker.enqueue compares a given one.
@@ -46,6 +46,9 @@ class RunRequest(DomainModel):
     # 'memory_entities' (MEMORY-ENTITIES-S08): the model marks participants and locations of old memory records; scene_id None.
     # `entities_plan_fingerprint` is the plan the author saw (Worker.enqueue compares a given one).
     entities_plan_fingerprint: str | None = Field(default=None,pattern=r'^[a-f0-9]{64}$')
+    # 'memory_facts' (MEMORY-FACTS): the stable-facts pass over scene_id, or over every scene without a fresh layer.
+    # The plan the author saw; not written while empty, so ordinary runs stay readable for an older build.
+    memory_facts_plan_fingerprint: str | None = Field(default=None,pattern=r'^[a-f0-9]{64}$',exclude_if=lambda value: value is None)
     # 'memory_carry': the model-free carry of a new memory into later journals; scene_id is the first scene to carry.
     # 'impact' (R-28) stays readable for saved runs; Worker.enqueue refuses it (IMPACT_REMOVED, R-44 PR 1).
     impact_plan_fingerprint: str | None = Field(default=None,pattern=r'^[a-f0-9]{64}$')
@@ -112,6 +115,8 @@ class RunRequest(DomainModel):
             raise ValueError('Відбиток плану розмітки дозволений лише для розмітки сутностей')
         if self.mode=='memory_entities' and self.scene_id is not None:
             raise ValueError('Розмітка сутностей належить усьому твору, не окремій сцені')
+        if self.memory_facts_plan_fingerprint is not None and self.mode!='memory_facts':
+            raise ValueError('Відбиток плану доповнення дозволений лише для доповнення пам’яті')
         if self.audit_scope=='story':
             if self.scene_id is not None:
                 raise ValueError('Валідація книги належить усьому твору, не окремій сцені')

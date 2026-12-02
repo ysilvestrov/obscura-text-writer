@@ -55,6 +55,7 @@ Storygen автоматизує створення українського оп
 - [MEMORY-SELECT — Відбір пам’яті під бюджет](#memory-select)
 - [MEMORY-LOCATIONS — Локації сцен і пам’ять місць](#memory-locations)
 - [MEMORY-ENTITIES — Учасники записів пам’яті](#memory-entities)
+- [MEMORY-FACTS — Доповнення пам’яті сталими фактами](#memory-facts)
 - [LOCATION-DETAILS — Деталі місця з пам’яті](#location-details)
 - [MEMORY-SUMMARY — Підсумки хронології](#memory-summary)
 - [CONTEXT-005 — Горизонт майбутніх планів](#context-005)
@@ -1413,6 +1414,23 @@ brief, draft, повної редактури й rewrite SHALL містити о
 - THEN закриття SHALL зберігатися як рішення моделі, а `memory_warnings` спроби SHALL містити попередження з текстом лінії та іменами її учасників
 - AND рядок лінії в `GET …/core-review` SHALL мати непорожній `foreign_participants`, а панель «Зміни» SHALL показувати попередження з іменами, не змінюючи кнопок
 - AND каталог етапу memory SHALL показувати `participant_ids` біля лінії з учасниками події, а лінія без учасників, порожній склад сцени чи перетин складів SHALL не давати попередження.
+
+<a id="memory-facts"></a>
+### Requirement: MEMORY-FACTS — Доповнення пам’яті сталими фактами
+
+Окремий прохід SHALL витягати сталі факти світу зі сцен і зберігати їх шаром поруч із журналом пам’яті. Журнал, проза, висновки про зв’язки, запити інших ролей і застарілість SHALL не залежати від шару.
+
+Технічний опис (дизайн `docs/superpowers/specs/2026-12/2026-12-02-fact-check-product-design.md`, PR 1 — доповнення пам’яті).
+- **Дані.** Версія `memory_facts` (JSON `MemoryFacts{schema_version: 1, prose_version_id, pass_id, settings{provider, model, effort}, events}`, `memory/facts_models.py`) належить сцені, має порожні `input_refs` (залежність поставила б `needs_review`) і містить лише `facts.add` із цитатами цієї прози; порожній результат теж зберігається. Голова — `Story.memory_facts_heads`, прибрані записи — `Story.memory_facts_removed`; порожні поля й порожній `RunRequest.memory_facts_plan_fingerprint` не серіалізуються.
+- **Цілісність.** `storage/memory_facts_checks.py::check_memory_facts` дає `invalid_memory_facts` (payload, проза іншої сцени, цитата не дослівна) і `invalid_memory_facts_head` (голова чи прибраний запис іншої сцени або твору).
+- **Сумісність.** Після першого запуску чи доповнення старіша збірка не відкриє всієї теки даних (`extra='forbid'`); міграції немає, повернення — лише з резервної копії.
+
+<a id="memory-facts-s01"></a>
+#### Scenario: MEMORY-FACTS-S01 — Модель і сумісність
+- GIVEN твір і запуск без доповнення пам’яті
+- WHEN їх зберігають
+- THEN payload SHALL не містити полів доповнення
+- AND версія `memory_facts` з іншою категорією, дією, джерелом або без цитати SHALL відхилятися, а fsck SHALL знаходити пошкоджену версію, голову й прибраний запис.
 
 <a id="location-details"></a>
 ### Requirement: LOCATION-DETAILS — Деталі місця з пам’яті

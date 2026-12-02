@@ -6658,6 +6658,24 @@
       ]
     },
     {
+      "id": "MEMORY-FACTS-S01",
+      "requirement": "MEMORY-FACTS",
+      "scope": "Модель доповнення, незмінні payload твору й запуску, fsck версій, голів і прибраних записів",
+      "tests": [
+        "tests/storage/test_memory_facts_model.py::test_story_without_layer_has_no_new_keys",
+        "tests/storage/test_memory_facts_model.py::test_story_payload_round_trips_bytes",
+        "tests/storage/test_memory_facts_model.py::test_ordinary_run_request_has_no_new_key",
+        "tests/storage/test_memory_facts_model.py::test_fingerprint_belongs_to_memory_facts_only",
+        "tests/storage/test_memory_facts_model.py::test_scene_id_is_optional",
+        "tests/storage/test_memory_facts_model.py::test_memory_facts_rejects_other_events",
+        "tests/storage/test_memory_facts_model.py::test_memory_facts_rejects_a_repeated_claim",
+        "tests/storage/test_memory_facts_model.py::test_saved_version_is_json",
+        "tests/storage/test_memory_facts_model.py::test_fsck_is_clean_for_a_correct_layer",
+        "tests/storage/test_memory_facts_model.py::test_fsck_reports_invalid_versions",
+        "tests/storage/test_memory_facts_model.py::test_fsck_reports_invalid_heads"
+      ]
+    },
+    {
       "id": "MEMORY-SUMMARY-S01",
       "requirement": "MEMORY-SUMMARY",
       "scope": "Блоки пласкої книги й книги з частинами, кошик, пороги рекомендації й заміни, старий payload.",
