@@ -25,15 +25,16 @@ const response={scene:state.scene,expected_revision:0,fingerprint:'hash',memory_
   {claim_id:'NO_SUPPORT',text:'Другий',quote:'Без додаткових',locations:['Дім / кухня','Двір'],participants:['Оля','Іван'],category:'facts',category_label:'Факт',forward:true,source_scene:1,source_title:'Початок'},
   {claim_id:'OTHER',text:'Інша сцена',quote:'Цитата',category:'timeline',category_label:'Хронологія',forward:true,source_scene:2,source_title:'Друга'},
   {claim_id:'UNKNOWN',text:'Невідоме джерело',quote:'Цитата',category:'facts',category_label:'Факт',forward:true,source_scene:null,source_title:'Попереднє джерело'}]};
-const puts=[];
+const puts=[],factPuts=[],notices=[];let factGate=null,factFail=false;
 const api=async(url,options)=>{
+  if(options&&url.includes('/memory-facts/')){factPuts.push({url,body:options.body});if(factGate)await factGate;if(factFail)throw Error('Конфлікт фактів');return {revision:options.body.expected_revision+1};}
   if(options&&url.includes('/location-details/')){puts.push({url,body:options.body});return {story_revision:options.body.expected_revision+1,claim_id:'DET',mark:{mode:options.body.mode,hidden_at:[]}};}
   if(options){sent=options.body;if(hold)await new Promise(resolve=>release=resolve);if(fail)throw Error('Конфлікт');return {...response,rows:[{...response.rows[0],forward:false}]};}
   return {...response,scene:state.scene};
 };
 const {installMemoryTable,placeDetailAction}=await import(pathToFileURL(process.argv[2]+'/src/storygen/web/static/memory-table.js'));
 let refreshed=0;
-const memory=installMemoryTable({state,api,json:(method,body)=>({method,body}),notice:()=>{},refresh:async()=>{refreshed++;},loadBuffer:()=>{}});
+const memory=installMemoryTable({state,api,json:(method,body)=>({method,body}),notice:text=>notices.push(String(text)),refresh:async()=>{refreshed++;},loadBuffer:()=>{}});
 document.dispatchEvent(new CustomEvent('editor-state-changed'));await tick();
 const panel=nodes['#memory-view'],body=panel.children[6].children[0].children[2];
 assert.equal(nodes['#editor'].hidden,true);assert.equal(memory.active(),true);
@@ -113,6 +114,44 @@ assert.equal(String(buttonsOf(body.children[0])[0].textContent),'Поверну�
 await buttonsOf(body.children[0])[0].onclick();await tick();
 assert.deepEqual(puts.map(p=>[p.url,p.body]),[['/api/stories/st/location-details/DET',{mode:'hidden',expected_revision:7}],['/api/stories/st/location-details/DET',{mode:'auto',expected_revision:8}]]);
 assert.equal(refreshed-before,2,'Each saved mark refreshes the story');
+// MEMORY-FACTS-S07: records of the stable-facts layer follow the journal rows; removal is saved at once with CAS.
+response.story_revision=20;
+response.rows=[{claim_id:'ROW',text:'Запис журналу',quote:'Цитата',category:'timeline',category_label:'Хронологія',forward:true,source_scene:2,source_title:'Друга'}];
+response.fact_rows=[{claim_id:'FACT1',scene_id:'s2',text:'Том — брат <b>',quote:'Том — брат',supporting_quotes:['Ще'],source_scene:2,source_title:'Друга',removed:false},
+ {claim_id:'FACT2',scene_id:'s',text:'Млин',quote:'Млин',supporting_quotes:[],source_scene:1,source_title:'Початок',removed:true}];
+state.bufferEpoch++;document.dispatchEvent(new CustomEvent('editor-state-changed'));await tick();
+const factTexts=()=>body.children.map(row=>String(row.children[1]?.children[0]?.textContent??''));
+assert.deepEqual(factTexts(),['Запис журналу','Том — брат <b>'],'The scene filter covers the layer');
+const infoText=String(panel.children[2].textContent);
+assert.ok(infoText.includes('1 із 1')&&infoText.includes('1.'),'The forwarding counter counts journal rows only');
+sceneFilter.value='';sceneFilter.onchange();assert.deepEqual(factTexts(),['Запис журналу','Том — брат <b>','Млин']);
+category.value='timeline';category.onchange();assert.deepEqual(factTexts(),['Запис журналу']);
+category.value='facts';category.onchange();assert.deepEqual(factTexts(),['Том — брат <b>','Млин']);
+search.value='млин';search.oninput();assert.deepEqual(factTexts(),['Млин']);
+search.value='';category.value='';search.oninput();
+const factRow=n=>body.children[n],factButton=n=>factRow(n).children[1].children.find(c=>c.tag==='button');
+assert.equal(String(factRow(1).children[0].children[0].textContent),'доповнення');
+assert.equal(factRow(1).children[0].children.some(c=>c.tag==='input'),false,'A layer record has no forwarding choice');
+assert.equal(String(factRow(1).children[2].textContent),'Факт');
+assert.equal(factRow(1).children[4].children.length,0,'A layer record has no type');
+assert.equal(factRow(1).className,'memory-fact');assert.equal(factRow(2).className,'memory-fact memory-fact-removed');
+assert.deepEqual([String(factButton(1).textContent),String(factButton(2).textContent)],['Прибрати','Повернути']);
+assert.equal(String(factButton(1)['aria-label']),'Прибрати: Том — брат <b>');
+assert.equal(JSON.stringify(panel).includes('FACT1'),false,'Internal claim IDs are not visible DOM text');
+const choice=factRow(0).children[0].children[0];choice.checked=false;choice.onchange();assert.equal(state.dirty,true);
+let openGate;factGate=new Promise(resolve=>openGate=resolve);
+const removing=factButton(1).onclick();await tick();
+assert.equal(factButton(1).disabled&&factButton(2).disabled,true,'Buttons are off while a removal is being saved');
+await factButton(2).onclick();openGate();await removing;factGate=null;await tick();
+assert.deepEqual(factPuts.map(p=>[p.url,p.body]),[['/api/stories/st/memory-facts/FACT1',{scene_id:'s2',removed:true,expected_revision:20}]]);
+assert.equal(String(factButton(1).textContent),'Повернути');assert.equal(state.dirty,true);
+assert.equal(factRow(0).children[0].children[0].checked,false,'Unsaved choices survive a removal');
+await factButton(1).onclick();await tick();
+assert.deepEqual(factPuts[1].body,{scene_id:'s2',removed:false,expected_revision:21});
+factFail=true;await factButton(1).onclick();await tick();factFail=false;
+assert.ok(notices.includes('Конфлікт фактів'));assert.equal(String(factButton(1).textContent),'Прибрати');assert.equal(factButton(1).disabled,false);
+assert.equal(factRow(0).children[0].children[0].checked,false,'A conflict keeps unsaved choices');
+state.dirty=false;
 state.mode='plan';document.dispatchEvent(new CustomEvent('editor-state-changed'));
 assert.equal(panel.hidden,true);assert.equal(nodes['#editor'].hidden,false);
 console.log('memory table selection, dirty switch, async save, conflict and hidden IDs passed');

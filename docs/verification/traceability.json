@@ -6817,6 +6817,22 @@
       ]
     },
     {
+      "id": "MEMORY-FACTS-S07",
+      "requirement": "MEMORY-FACTS",
+      "scope": "Рядки доповнення в таблиці пам’яті",
+      "tests": [
+        "tests/memory/test_memory_view_facts.py::test_rows_of_the_lineage_and_the_scene_itself",
+        "tests/memory/test_memory_view_facts.py::test_removed_row_keeps_its_place",
+        "tests/memory/test_memory_view_facts.py::test_stale_layer_shows_only_effective_records",
+        "tests/memory/test_memory_view_facts.py::test_journal_rows_do_not_depend_on_the_layer",
+        "tests/memory/test_memory_view_facts.py::test_view_without_a_memory_head",
+        "tests/memory/test_memory_view_facts.py::test_mcp_view_has_no_fact_rows",
+        "tests/web/test_memory_facts_api.py::test_remove_and_restore_a_record",
+        "tests/web/test_memory_facts_api.py::test_unknown_record_is_422",
+        "tests/web/test_memory_table_ui.py::test_memory_table_selection_conflict_and_async_save"
+      ]
+    },
+    {
       "id": "MEMORY-SUMMARY-S01",
       "requirement": "MEMORY-SUMMARY",
       "scope": "Блоки пласкої книги й книги з частинами, кошик, пороги рекомендації й заміни, старий payload.",
