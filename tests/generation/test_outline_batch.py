@@ -7,6 +7,7 @@ import pytest
 from storygen.authoring.blueprints import save_role_settings
 from storygen.authoring.ghost import save_ghost_rewrite
 from storygen.domain import SceneCreate, StoryCreate
+from storygen.generation.dependencies import save_manual_draft
 from storygen.generation.outline_batch import AUTHOR_TEXT_STALE_STOP, OUTLINE_BATCH_STOP, batch_decision
 from storygen.generation.worker import RunCoordinator
 from storygen.providers.models import ProviderSettings, RoleSettings
@@ -123,7 +124,9 @@ def test_readiness_reports_stops_and_skips(tmp_path):
     ghost_over(repo, scenes[0], repo.get_version(repo.get_scene(scenes[0].id).heads['draft']))
     outline_head(repo, scenes[2])
     later = worker.readiness(story.id, scenes[0].id)['operations']['remaining']
-    assert later['calls'] == plain['calls'] - 2, (later['calls'], plain['calls'])
+    # scene 1 skips its brief and draft; scene 3 is never reached, so its calls are not counted
+    # (the loop's passes included: 8 calls a scene)
+    assert plain['calls'] == 24 and later['calls'] == 6 + 8, (later['calls'], plain['calls'])
     assert any('пропущено' in w for w in later['warnings']), later['warnings']
     assert any(OUTLINE_BATCH_STOP in w and '3' in w for w in later['warnings']), later['warnings']
 
@@ -223,5 +226,139 @@ def test_readiness_of_skipped_first_scene_needs_no_plan(tmp_path):
     repo.update_scene_plan(scenes[0].id, '', repo.get_scene(scenes[0].id).revision)
     ghost_over(repo, scenes[0], outline_head(repo, scenes[0]))
     shown = worker.readiness(story.id, scenes[0].id)['operations']['scene']
-    assert 'план' not in (shown['reason'] or ''), shown['reason']
+    assert shown['ready'] is True, shown['reason']
 
+
+
+def test_stale_stop_names_the_actions_that_clear_it(tmp_path):
+    """Saving the same text again changes nothing; a changed save or «Переглянути й прийняти текст» of the history does."""
+    from pathlib import Path
+    from storygen.web import app
+    labels = (Path(app.__file__).parent / 'static' / 'i18n.json').read_text(encoding='utf-8')
+    assert '"m_afa512a5ae9c": "Переглянути й прийняти текст"' in labels
+    assert '«Переглянути й прийняти текст»' in AUTHOR_TEXT_STALE_STOP
+    repo, story, scenes, _, _ = book(tmp_path, 1)
+    scene = scenes[0]
+    ghost_over(repo, scene, outline_head(repo, scene))
+    make_stale(repo, scene)
+    save_manual_draft(repo, scene.id, AUTHOR, repo.get_scene(scene.id).revision)
+    assert batch_decision(repo, repo.get_scene(scene.id)) == 'stop_stale'
+    save_manual_draft(repo, scene.id, AUTHOR + ' Тиша.', repo.get_scene(scene.id).revision)
+    assert batch_decision(repo, repo.get_scene(scene.id)) == 'skip'
+    repo.update_scene_metadata(scene.id, {'title': 'Ще одна назва'}, repo.get_scene(scene.id).revision)
+    assert batch_decision(repo, repo.get_scene(scene.id)) == 'stop_stale'
+    draft = repo.get_scene(scene.id).heads['draft']
+    preview = repo.preview_acceptance(scene.id, draft)
+    repo.accept_version(scene.id, draft, preview.expected_revision, preview.preview_fingerprint)
+    assert batch_decision(repo, repo.get_scene(scene.id)) == 'skip'
+
+
+def test_readiness_ignores_scenes_behind_a_predicted_stop(tmp_path, monkeypatch):
+    """The run never reaches the scenes behind a stop: an empty plan, a forbidden rating or a pending memory there
+    neither refuses it nor counts."""
+    from storygen.generation.readiness import preview
+    from storygen.memory import carry
+    from storygen.rating import guard
+    repo, story, scenes, worker, _ = book(tmp_path)
+    outline_head(repo, scenes[1])
+    repo.update_scene_plan(scenes[2].id, '', repo.get_scene(scenes[2].id).revision)
+    real = guard.enforce_rating
+
+    def rating(view, rated_story, scene, stage):
+        if scene is not None and scene.id in {scenes[1].id, scenes[2].id}:
+            raise ValueError('Рейтинг сцени вищий')
+        return real(view, rated_story, scene, stage)
+    monkeypatch.setattr(guard, 'enforce_rating', rating)
+    monkeypatch.setattr(carry, 'carry_blocks', lambda view, scene_id: scene_id == scenes[2].id)
+    monkeypatch.setattr(carry, 'carry_refusal', lambda view, scene_id: 'Пам’ять переноситься')
+    shown = worker.readiness(story.id, scenes[0].id)['operations']['remaining']
+    assert shown['ready'] is True, shown['reason']
+    assert shown['calls'] == 8 and any(OUTLINE_BATCH_STOP in w for w in shown['warnings'])
+    loop = preview(repo, RunRequest(story_id=story.id, scene_id=scenes[0].id, mode='remaining', edit_workflow='loop',
+                                    edit_pass_limit=3), None)
+    assert loop['ready'] is True, loop['reason']
+    assert loop['edit_loop_scenes'] == 1 and loop['calls'] == 6
+
+
+def test_readiness_checks_no_skipped_stages(tmp_path, monkeypatch):
+    """The brief and the draft of author text are never sent: their rating guard is not asked."""
+    from storygen.generation.readiness import preview
+    from storygen.rating import guard
+    repo, story, scenes, worker, _ = book(tmp_path, 1)
+    ghost_over(repo, scenes[0], outline_head(repo, scenes[0]))
+    asked = []
+    monkeypatch.setattr(guard, 'enforce_rating', lambda view, story, scene, stage: asked.append(stage))
+    shown = preview(repo, RunRequest(story_id=story.id, scene_id=scenes[0].id, mode='scene'), None)
+    assert shown['ready'] is True, shown['reason']
+    assert set(asked) == {'edit', 'memory'}, asked
+
+
+def test_readiness_of_skipped_first_scene_probes_the_edit(tmp_path, monkeypatch):
+    """The first context the run builds is the editor's: its warnings and its overflow are shown, not the planner's."""
+    from storygen.generation import readiness
+    from storygen.generation.context import ContextOverflow
+    from storygen.generation.outline_edit import OUTLINE_ERRORS_ONLY_WARNING
+    repo, story, scenes, worker, _ = book(tmp_path, 1)
+    plain = worker.readiness(story.id, scenes[0].id)['operations']['scene']
+    assert OUTLINE_ERRORS_ONLY_WARNING not in plain['warnings']
+    ghost_over(repo, scenes[0], outline_head(repo, scenes[0]))
+    shown = worker.readiness(story.id, scenes[0].id)['operations']['scene']
+    assert shown['ready'] is True and OUTLINE_ERRORS_ONLY_WARNING in shown['warnings'], shown
+    real = readiness.build_context
+
+    def overflow(repo_, scene_id, stage, *args, **kwargs):
+        if stage == 'edit':
+            raise ContextOverflow(2, 1, 8)
+        return real(repo_, scene_id, stage, *args, **kwargs)
+    monkeypatch.setattr(readiness, 'build_context', overflow)
+    refused = worker.readiness(story.id, scenes[0].id)['operations']['scene']
+    assert refused['ready'] is False and refused['reason'] == str(ContextOverflow(2, 1, 8))
+
+
+@pytest.mark.parametrize('ask, state', [('cancel', 'cancelled'), ('pause', 'paused')])
+def test_cancel_or_pause_wins_over_a_stop(tmp_path, monkeypatch, ask, state):
+    """A cancel or pause that arrives while the stop is being decided is not overwritten with needs_review."""
+    from storygen.generation import outline_batch
+    repo, story, scenes, worker, calls = book(tmp_path, 1)
+    run = worker.enqueue(RunRequest(story_id=story.id, scene_id=scenes[0].id, mode='scene'), 'outline-' + ask)
+    outline_head(repo, scenes[0])
+    with worker.condition:
+        current = worker.get_run(run.id)
+        current.state = 'running'
+        worker._save(current)
+    worker.active_id = run.id
+    real = outline_batch.batch_decision
+
+    def decide(*args):
+        decision = real(*args)
+        getattr(worker, ask)(run.id)
+        return decision
+    monkeypatch.setattr(outline_batch, 'batch_decision', decide)
+    worker._execute(run.id)
+    current = worker.get_run(run.id)
+    assert current.state == state and current.error is None and current.cursor == 0
+    assert calls == []
+
+
+def test_memory_runs_after_the_reviewed_edit(tmp_path):
+    """SCENE-OUTLINE-S07 end to end: author text, errors-only edit, the author's choice, then memory of the chosen prose."""
+    from storygen.generation.copyedit_review import copyedit_preview, select_copyedits
+    repo, story, scenes, worker, calls = book(tmp_path, 1)
+    scene = scenes[0]
+    ghost_over(repo, scene, outline_head(repo, scene))
+    run = worker.enqueue(RunRequest(story_id=story.id, scene_id=scene.id, mode='scene'), 'outline-memory')
+    worker._execute(run.id)
+    current = worker.get_run(run.id)
+    assert current.state == 'needs_review' and current.tasks[current.cursor]['stage'] == 'edit'
+    attempt = next(a for a in repo.list_attempts(story.id, run.id) if a.stage == 'edit')
+    shown = copyedit_preview(repo, scene.id, attempt.id)
+    result = select_copyedits(repo, scene.id, attempt.id, list(range(len(shown['edits']))), shown['expected_revision'],
+                              shown['proposal_fingerprint'])
+    worker.continue_after_acceptance(run.id, result['version'].id, current.cursor, repo.get_scene(scene.id).revision)
+    worker._execute(run.id)
+    finished = worker.get_run(run.id)
+    assert finished.state == 'completed', finished.error
+    assert [c.stage for c in calls] == ['edit', 'memory']
+    after = repo.get_scene(scene.id)
+    assert after.heads['prose'] == result['version'].id and after.heads.get('memory') and after.outline_mode
+    assert after.heads['prose'] in calls[-1].input_refs

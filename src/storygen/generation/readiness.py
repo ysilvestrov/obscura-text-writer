@@ -108,15 +108,9 @@ def preview(repo, request, view=None):
         if request.mode!='prepare' and scene is None:
             raise ValueError('Оберіть сцену')
         targets=[s for s in scenes if s.position>=scene.position] if request.mode in {'remaining','rebuild_memory'} else [scene]
-        if view is not None:
-            # MEMORY-CARRY: model stages wait while the memory of the scene, or the one it extends, is still to be carried.
-            from ..memory.carry import carry_blocks, carry_refusal
-            waiting=next((target for target in targets if target is not None and carry_blocks(view,target.id)),None)
-            if waiting is not None:
-                raise ValueError(carry_refusal(view,waiting.id))
-        result['calls']=len(stages)*len(targets)
         outline_notes=[]
         skipped=set()  # SCENE-OUTLINE-S07: scenes whose brief and draft the run skips
+        def scene_stages(target):return [stage for stage in stages if target is None or target.id not in skipped or stage not in {'brief','draft'}]
         if request.mode in {'scene','remaining'}:
             # SCENE-OUTLINE-S07: the stops and skips the worker will make (outline_batch), shown before the run.
             from .outline_batch import STOP_MESSAGES,batch_plan
@@ -124,11 +118,19 @@ def preview(repo, request, view=None):
                 if decision in STOP_MESSAGES:
                     if index==0:raise ValueError(STOP_MESSAGES[decision])
                     outline_notes.append(f'Запуск зупиниться перед сценою {target.position+1}: {STOP_MESSAGES[decision]}')
+                    targets=targets[:index]  # the run never reaches the scenes behind the stop: not checked, not counted
                     break
                 if decision=='skip':
                     skipped.add(target.id)
-                    result['calls']-=2
                     outline_notes.append(f'Сцена {target.position+1}: текст автора — завдання й чернетку пропущено')
+        if view is not None:
+            # MEMORY-CARRY: model stages wait while the memory of the scene, or the one it extends, is still to be carried.
+            from ..memory.carry import carry_blocks, carry_refusal
+            waiting=next((target for target in targets if target is not None and carry_blocks(view,target.id)),None)
+            if waiting is not None:
+                raise ValueError(carry_refusal(view,waiting.id))
+        # SCENE-OUTLINE-S07: a skipped scene sends neither its brief nor its draft
+        result['calls']=sum(len(scene_stages(target)) for target in targets)
         if request.mode in {'scene','remaining'} and request.edit_workflow=='loop':
             result.update(edit_loop_scenes=len(targets),edit_pass_limit=request.edit_pass_limit)
             result['calls']+=(request.edit_pass_limit-1)*len(targets)
@@ -195,17 +197,18 @@ def preview(repo, request, view=None):
             from ..rating.guard import enforce_rating
             rated_story=view.get_story(story.id)
             writer=settings.get('writer')
-            if writer is not None and any(stage in WRITER_STAGES for stage in stages) and any(uses_low_rating_variant(writer,rated_story,view.get_scene(t.id)) for t in targets):
+            if writer is not None and any(any(stage in WRITER_STAGES for stage in scene_stages(t)) and uses_low_rating_variant(writer,rated_story,view.get_scene(t.id)) for t in targets):
                 result['roles']['writer_low_rating']=writer.low_rating_variant.provider.model_dump(include={'provider','model'})
             for target in targets:
-                for stage in stages:
+                for stage in scene_stages(target):
                     enforce_rating(view,rated_story,target,stage)
                     policy_role=STAGE_POLICY_ROLE[stage]
                     _check_model_policy(repo,policy_role,settings_for(settings[policy_role],policy_role,rated_story,view.get_scene(target.id)).provider,request_rating(view,rated_story,[target.id]))
             # Later tasks may consume outputs that this run has not generated yet.
             from ..memory.reuse import MemoryApprovalRequired
+            first=scene_stages(scene)[0]  # the first context the run builds: the edit when the brief and draft are skipped
             try:
-                context=build_context(repo,scene.id,stages[0],settings[STAGE_ROLES[stages[0]]],memory_approval=request.memory_approval,view=view,draft_variant=getattr(request,'draft_variant',None) if stages[0]=='draft' else None)
+                context=build_context(repo,scene.id,first,settings[STAGE_ROLES[first]],memory_approval=request.memory_approval,view=view,draft_variant=getattr(request,'draft_variant',None) if first=='draft' else None)
             except MemoryApprovalRequired as approval:
                 if request.mode!='stage' or request.stage!='memory':raise
                 # Probe all remaining limits before offering consent; never enqueue this probe.
@@ -219,7 +222,7 @@ def preview(repo, request, view=None):
             from .outline_edit import editor_settings_for
             def reads_cards(target):
                 # SCENE-OUTLINE: a skipped brief and draft read no cards, nor does the errors-only edit of an outline-mode scene.
-                if target.id not in skipped and any(stage in {'brief','draft'} for stage in stages):return True
+                if any(stage in {'brief','draft'} for stage in scene_stages(target)):return True
                 return 'edit' in stages and editor_settings_for(view.get_scene(target.id),settings['editor']).edit_mode=='prose'
             literary=[target for target in targets if reads_cards(target)]
             if literary:

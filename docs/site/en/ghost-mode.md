@@ -46,7 +46,7 @@ If you pasted your own text into the outline and want to treat it as a draft, se
 
 The Stylist only proofreads a scene written from an outline: it fixes errors and typography (quotes, dashes, apostrophes) without rewriting your text, even if another mode or a custom prompt is chosen in the settings. The corrections come for review.
 
-The batch runs **Whole scene** and **Run remaining scenes** (in the **Additional actions and automatic mode** section) stop before a scene whose outline has not been rewritten yet, and a scene with your text goes straight to editing and memory: its brief and draft are not written again. If earlier scenes changed after you wrote the text, the run also stops and asks you to review it. The check before the run shows these stops and skips in advance.
+The batch runs **Whole scene** and **Run remaining scenes** (in the **Additional actions and automatic mode** section) stop before a scene whose outline has not been rewritten yet, and a scene with your text goes straight to editing and memory: its brief and draft are not written again. If earlier scenes changed after you wrote the text, the run also stops: review the text and save it with changes or, if there is nothing to change, press **Review and accept text** in the **History and alternative versions** list (the Microsoft Store version does not have this button). Saving without changes does not clear the stop. The check before the run shows these stops and skips in advance.
 
 ## Limitations
 
