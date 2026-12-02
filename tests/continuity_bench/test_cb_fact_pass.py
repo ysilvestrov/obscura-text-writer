@@ -193,3 +193,40 @@ def test_kept_facts_equals_the_bench():
     events = [_add_event(c, t, 'p2', 'Том', n) for n, (c, t) in enumerate(
         [('facts', 'A'), ('timeline', 'B'), ('facts', 'B'), ('facts', 'C'), ('facts', 'C'), ('facts', 'C')])]
     assert kept_facts(events, data) == bench(events, json.dumps(data))
+
+
+@pytest.mark.parametrize('narrowed', [False, True], ids=['full', 'narrowed'])
+@pytest.mark.req('MEMORY-FACTS')
+def test_request_equals_the_bench_pass(tmp_path, narrowed):
+    """The body of the pass over the second scene equals the stand's, but for the output cap."""
+    from continuity_bench import fact_pass, mirror
+    from storygen.generation.context import build_context
+    from storygen.generation.facts_context import build_facts_context
+    from storygen.memory.facts_overlay import facts_overlay
+    from storygen.memory.journal import load_memory
+    from storygen.memory.series_start import source_number
+    from storygen.providers.requests import generation_request
+    from storygen.storage.memory_facts import lineage_facts
+    from tests.continuity_bench.test_cb_inputs import B1_TEXT, memory_reply, product_book, save_product_memory
+    from tests.storage.test_memory_facts_store import layer
+    texts = [B1_TEXT, 'Anne Shirley found the brooch on Monday.\n\nMarilla said nothing.']
+    role = mirror.memory_role(ProviderSettings(provider='anthropic', model='claude-haiku-5-5', response_mode='json_schema'))
+    repo, story, (first, second) = product_book(tmp_path, texts, role)
+    bundle = build_context(repo, first.id, 'memory', role)
+    save_product_memory(repo, story, first.id, bundle, memory_reply(bundle.fragments, rich=True))
+    layer(repo, first, rows=[(f'Layer fact {n}: ' + 'a long thing about somebody else. ' * 8, texts[0].split('.')[0]) for n in range(40)])
+    view = repo.context_view(story.id)
+    story, scenes = view.get_story(story.id), view.list_scenes(story.id)
+    past = facts_overlay(view, load_memory(repo.read_text(scenes[0].heads['memory'])), lineage_facts(view, story, scenes, scenes[1]))
+    assert len(past.events) > 40
+    stand = mirror.BookState(story=story, scenes=scenes, cards=[], locations={})
+    numbers = {id: source_number(view.get_version(id), {s.id: s.position + 1 for s in scenes}) for id in past.source_prose_ids}
+    full = mirror.memory_request(role, stand, scenes[1], past, texts[1], numbers)
+    if narrowed:
+        role = role.model_copy(update={'max_input_chars': len(full.system) + len(full.user) - 100})
+    request = mirror.memory_request(role, stand, scenes[1], past, texts[1], numbers)
+    product = build_facts_context(repo, second.id, role.model_copy(update={'max_output_tokens': 4000}))
+    assert not isinstance(product, str), product
+    assert ('narrow' in product.memory_metrics) == narrowed == (request.user != full.user)
+    body = generation_request('memory', role, fact_pass.pass_system(request.system), request.user, request.fragments)
+    assert {**product.api_request, 'max_tokens': body['max_tokens']} == body
