@@ -10530,7 +10530,8 @@
       "scope": "Голова-конспект на вкладці «Чернетка»: позначка, «Відкрити Ghost Mode», приховані «Взяти як прозу» й редактура (Playwright); статус «конспект» у списку сцен і draft_form у material_status.",
       "tests": [
         "tests/web/test_outline_ui.py::test_material_status_flags_an_outline_draft_head",
-        "tests/web/test_outline_ui.py::test_outline_texts_in_both_languages"
+        "tests/web/test_outline_ui.py::test_outline_texts_in_both_languages",
+        "tests/mcp/test_outline_bridge.py::test_scene_state_names_an_outline_like_the_web"
       ],
       "manual": {
         "procedure": "docs/verification/manual.md#scene-outline-browser",

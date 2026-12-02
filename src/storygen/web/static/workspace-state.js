@@ -29,7 +29,9 @@ export function primaryAction(state){
   if(state.mode==='draft'&&state.scene?.heads.prose)result.label=state.dirty?t("m_71957284c5de"):t('workspace.edit_again');
   else if(result.target&&state.scene?.heads[result.target])result.label=save+(state.dirty?t("m_7375d1ec2b7c"):t("m_0a68d6b25fce"))+t("m_85718479f450")+result.name;
   // SCENE-OUTLINE-S01: «Конспект» chosen in the menu button of the brief step.
-  if(state.mode==='brief'&&draftVariant(state.scene?.id)==='outline'){result.draft_variant='outline';result.label=t('outline.save_and_write')}
+  if(state.mode==='brief'&&draftVariant(state.scene?.id)==='outline'){result.draft_variant='outline';
+    // like the prose label: a scene that already has a draft gets a new version, the old one stays in history
+    result.label=state.scene?.heads.draft?save+(state.dirty?t("m_7375d1ec2b7c"):t("m_0a68d6b25fce"))+t("m_85718479f450")+t('outline.name'):t('outline.save_and_write')}
   return result;
 }
 export async function performPrimary({state,save,run,show,accept,next,useDraft,ghost}){

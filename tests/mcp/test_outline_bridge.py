@@ -100,3 +100,15 @@ def test_outline_refused_in_chat_and_author_modes(tmp_path, ready, mode, refusal
     assert plain.is_error and outline.is_error
     assert refusal in text(outline) and text(outline) == text(plain)
     assert app.state.coordinator.list_runs() == []
+
+
+@pytest.mark.req('SCENE-OUTLINE')
+@pytest.mark.parametrize('heads,status,expected', [
+    ({'brief': 'b', 'draft': 'd'}, {'draft_form': 'outline'}, 'outline'),
+    ({'brief': 'b', 'draft': 'd', 'prose': 'p'}, {'draft_form': 'outline', 'prose': 'current'}, 'prose'),
+    ({'brief': 'b', 'draft': 'd'}, {}, 'draft'),
+])
+def test_scene_state_names_an_outline_like_the_web(heads, status, expected):
+    """SCENE-OUTLINE-S11: get_story says «outline» for an outline draft head without prose, as the scene list does."""
+    from storygen.mcp.bridge import scene_state
+    assert scene_state({'heads': heads}, status) == expected
