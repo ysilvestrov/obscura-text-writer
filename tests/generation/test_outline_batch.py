@@ -293,6 +293,25 @@ def test_readiness_checks_no_skipped_stages(tmp_path, monkeypatch):
     assert set(asked) == {'edit', 'memory'}, asked
 
 
+def test_readiness_needs_no_roles_of_skipped_stages(tmp_path, monkeypatch):
+    """Cross-review 1: the planner and the writer are not called for author text, so their prompts refuse nothing and
+    their models are not listed; a run that still drafts a scene needs them."""
+    from storygen.generation import readiness
+    repo, story, scenes, worker, _ = book(tmp_path, 1)
+
+    def stale(repo_, story_id, stage, role):
+        if stage in {'brief', 'draft'}:
+            raise ValueError('Промпт ролі потребує оновлення')
+    monkeypatch.setattr(readiness, 'validate_role_prompt', stale)
+    request = RunRequest(story_id=story.id, scene_id=scenes[0].id, mode='scene')
+    assert readiness.preview(repo, request, None)['reason'] == 'Промпт ролі потребує оновлення'
+    ghost_over(repo, scenes[0], outline_head(repo, scenes[0]))
+    shown = readiness.preview(repo, request, None)
+    assert shown['ready'] is True, shown['reason']
+    assert set(shown['roles']) == {'editor', 'memory'}
+    assert worker.enqueue(request, 'outline-no-roles').state == 'queued'
+
+
 def test_readiness_of_skipped_first_scene_probes_the_edit(tmp_path, monkeypatch):
     """The first context the run builds is the editor's: its warnings and its overflow are shown, not the planner's."""
     from storygen.generation import readiness
@@ -362,3 +381,6 @@ def test_memory_runs_after_the_reviewed_edit(tmp_path):
     after = repo.get_scene(scene.id)
     assert after.heads['prose'] == result['version'].id and after.heads.get('memory') and after.outline_mode
     assert after.heads['prose'] in calls[-1].input_refs
+    accepted = 'Олена відчинила двері номер 0.'  # the gateway's edit, every change accepted
+    assert shown['edits'] and repo.read_text(after.heads['prose']) == accepted and accepted != AUTHOR
+    assert accepted in calls[-1].user_text

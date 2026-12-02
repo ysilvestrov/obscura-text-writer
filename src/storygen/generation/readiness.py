@@ -131,6 +131,9 @@ def preview(repo, request, view=None):
                 raise ValueError(carry_refusal(view,waiting.id))
         # SCENE-OUTLINE-S07: a skipped scene sends neither its brief nor its draft
         result['calls']=sum(len(scene_stages(target)) for target in targets)
+        if skipped:  # roles that no scene of the run calls are neither checked nor listed
+            stages=[stage for stage in stages if any(stage in scene_stages(target) for target in targets)]
+            result['roles']={name:role for name,role in result['roles'].items() if name in {STAGE_ROLES[stage] for stage in stages}}
         if request.mode in {'scene','remaining'} and request.edit_workflow=='loop':
             result.update(edit_loop_scenes=len(targets),edit_pass_limit=request.edit_pass_limit)
             result['calls']+=(request.edit_pass_limit-1)*len(targets)

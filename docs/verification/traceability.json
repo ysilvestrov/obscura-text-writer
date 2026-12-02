@@ -10501,6 +10501,7 @@
         "tests/generation/test_outline_batch.py::test_stale_stop_names_the_actions_that_clear_it",
         "tests/generation/test_outline_batch.py::test_readiness_ignores_scenes_behind_a_predicted_stop",
         "tests/generation/test_outline_batch.py::test_readiness_checks_no_skipped_stages",
+        "tests/generation/test_outline_batch.py::test_readiness_needs_no_roles_of_skipped_stages",
         "tests/generation/test_outline_batch.py::test_readiness_of_skipped_first_scene_probes_the_edit",
         "tests/generation/test_outline_batch.py::test_cancel_or_pause_wins_over_a_stop",
         "tests/generation/test_outline_batch.py::test_memory_runs_after_the_reviewed_edit",
