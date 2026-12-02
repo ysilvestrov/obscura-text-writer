@@ -1,0 +1,255 @@
+{
+ "story_id": "00000000000000010000000000abcdef",
+ "scene_id": "00000000000000030000000000abcdef",
+ "stage": "memory",
+ "dependency_snapshot": {
+  "schema_version": 1,
+  "scope": "memory",
+  "frozen_author_source_id": null,
+  "selectors": [
+   {
+    "kind": "scene",
+    "owner_id": "00000000000000030000000000abcdef",
+    "field": "character_ids",
+    "expected": [
+     "A"
+    ],
+    "future_count": null
+   },
+   {
+    "kind": "scene",
+    "owner_id": "00000000000000030000000000abcdef",
+    "field": "location_ids",
+    "expected": [],
+    "future_count": null
+   },
+   {
+    "kind": "story",
+    "owner_id": "00000000000000010000000000abcdef",
+    "field": "tracked_characters",
+    "expected": [
+     "A"
+    ],
+    "future_count": null
+   },
+   {
+    "kind": "scene",
+    "owner_id": "00000000000000030000000000abcdef",
+    "field": "memory_day_key",
+    "expected": null,
+    "future_count": null
+   },
+   {
+    "kind": "scene",
+    "owner_id": "00000000000000020000000000abcdef",
+    "field": "memory_day_key",
+    "expected": null,
+    "future_count": null
+   },
+   {
+    "kind": "order",
+    "owner_id": "00000000000000030000000000abcdef",
+    "field": "prefix",
+    "expected": [
+     "00000000000000020000000000abcdef",
+     "00000000000000030000000000abcdef"
+    ],
+    "future_count": null
+   },
+   {
+    "kind": "head",
+    "owner_id": "00000000000000020000000000abcdef",
+    "field": "prose",
+    "expected": "00000000000000040000000000abcdef",
+    "future_count": null
+   },
+   {
+    "kind": "head",
+    "owner_id": "00000000000000030000000000abcdef",
+    "field": "prose",
+    "expected": "00000000000000080000000000abcdef",
+    "future_count": null
+   },
+   {
+    "kind": "head",
+    "owner_id": "00000000000000020000000000abcdef",
+    "field": "memory",
+    "expected": "00000000000000060000000000abcdef",
+    "future_count": null
+   },
+   {
+    "kind": "scene",
+    "owner_id": "00000000000000030000000000abcdef",
+    "field": "memory_entities",
+    "expected": {},
+    "future_count": null
+   }
+  ],
+  "refs": {
+   "00000000000000040000000000abcdef": "1ffad65f47a8c72f4f424f7820bc7f6756d6405cd7480779bae5471ba48d0bb9",
+   "00000000000000060000000000abcdef": "f14d802fc69dc405be6db5a8cc05452d20df5d34aa044af956d982be036ccac8",
+   "00000000000000080000000000abcdef": "a5818b344ecfed796a22d5c09241576667efdf5744aa88acdda40e74a5c860df"
+  },
+  "ref_baselines": {
+   "00000000000000040000000000abcdef": null,
+   "00000000000000060000000000abcdef": null,
+   "00000000000000080000000000abcdef": null
+  },
+  "scene_order": [
+   "00000000000000020000000000abcdef",
+   "00000000000000030000000000abcdef"
+  ],
+  "accepted_stale_prose_ids": [
+   "00000000000000040000000000abcdef",
+   "00000000000000080000000000abcdef"
+  ],
+  "accepted_stale_memory_ids": [],
+  "memory_provenance": []
+ },
+ "target_cas": {
+  "scene_id": "00000000000000030000000000abcdef",
+  "head": "memory",
+  "version_id": null,
+  "head_revision": 0
+ },
+ "scene_revision": 1,
+ "story_revision": 5,
+ "settings": {
+  "provider": {
+   "provider": "local",
+   "model": "fake",
+   "base_url": "http://localhost:1235/v1",
+   "timeout": 3600,
+   "key_env": "OPENROUTER_API_KEY",
+   "include_usage": false,
+   "response_mode": "prompt_json",
+   "venice_include_system_prompt": false,
+   "local_disable_thinking": false,
+   "venice_disable_thinking": false,
+   "venice_reasoning_effort": null
+  },
+  "future_plan_mode": "all",
+  "future_plan_count": 2,
+  "context_tokens": 262144,
+  "max_output_tokens": 2048,
+  "max_input_chars": 6619,
+  "temperature": 0.7,
+  "prompt_version_id": null,
+  "prepare_prompt_version_id": null,
+  "stage_prompt_version_ids": {},
+  "memory_mode": "evidence_delta",
+  "edit_mode": "prose",
+  "edit_review": "auto",
+  "edit_pass_limit": 5,
+  "classification": null,
+  "stop_sequences": [],
+  "low_rating_variant": null
+ },
+ "system_text": "SYSTEM",
+ "user_text": "ЯДРО СТАНУ ВІДСТЕЖУВАНИХ ПЕРСОНАЖІВ — УСІ СЛОТИ ОБОВ’ЯЗКОВІ\n{\"names\":{\"A\":\"A\"},\"core\":{\"A\":{\"clothing\":{\"value\":null,\"source\":null,\"reader_unknown\":false},\"carried\":{\"value\":null,\"source\":null,\"reader_unknown\":false},\"location\":{\"value\":null,\"source\":null,\"reader_unknown\":false},\"body\":{\"value\":null,\"source\":null,\"reader_unknown\":false},\"company\":{\"value\":null,\"source\":null,\"reader_unknown\":false}}}}\n\nАКТИВНІ ЛІНІЇ — ДЛЯ КОЖНОЇ ОБОВ’ЯЗКОВЕ open/closed\n[]\n\nЧИННІ ТВЕРДЖЕННЯ — MUTABLE ДЛЯ UPDATE/RETIRE, IMMUTABLE ЛИШЕ ДЛЯ УНИКНЕННЯ ПОВТОРІВ\n{\"mutable\":[{\"claim_id\":\"mc_7731bf5a696b1e0b5e795a70\",\"category\":\"character_states\",\"text\":\"Анна втомлена\",\"character_ids\":[\"A\"]},{\"claim_id\":\"mc_fbf3ae76d6e08d944aae326e\",\"category\":\"character_states\",\"text\":\"Іде дощ\",\"character_ids\":[]}],\"immutable\":[]}\n\nДОЗВОЛЕНІ CHARACTER_IDS ДЛЯ НОВИХ СТАНІВ\n[\"A\"]\n\nПОТОЧНА ПРОЗА [version_id=00000000000000080000000000abcdef] — НУМЕРОВАНІ ФРАГМЕНТИ\n[f000001]\nАнна дивиться на дощ.",
+ "input_refs": [
+  "00000000000000040000000000abcdef",
+  "00000000000000060000000000abcdef",
+  "00000000000000080000000000abcdef"
+ ],
+ "accepted_stale_prose_ids": [],
+ "fingerprint": "9103e48dbac5c40d051df86427b6bb0692ac97c95af024a45377a9adb861006d",
+ "estimated_tokens": 1688,
+ "estimate_method": "utf8_body_conservative",
+ "api_request": {
+  "model": "fake",
+  "messages": [
+   {
+    "role": "system",
+    "content": "SYSTEM"
+   },
+   {
+    "role": "user",
+    "content": "ЯДРО СТАНУ ВІДСТЕЖУВАНИХ ПЕРСОНАЖІВ — УСІ СЛОТИ ОБОВ’ЯЗКОВІ\n{\"names\":{\"A\":\"A\"},\"core\":{\"A\":{\"clothing\":{\"value\":null,\"source\":null,\"reader_unknown\":false},\"carried\":{\"value\":null,\"source\":null,\"reader_unknown\":false},\"location\":{\"value\":null,\"source\":null,\"reader_unknown\":false},\"body\":{\"value\":null,\"source\":null,\"reader_unknown\":false},\"company\":{\"value\":null,\"source\":null,\"reader_unknown\":false}}}}\n\nАКТИВНІ ЛІНІЇ — ДЛЯ КОЖНОЇ ОБОВ’ЯЗКОВЕ open/closed\n[]\n\nЧИННІ ТВЕРДЖЕННЯ — MUTABLE ДЛЯ UPDATE/RETIRE, IMMUTABLE ЛИШЕ ДЛЯ УНИКНЕННЯ ПОВТОРІВ\n{\"mutable\":[{\"claim_id\":\"mc_7731bf5a696b1e0b5e795a70\",\"category\":\"character_states\",\"text\":\"Анна втомлена\",\"character_ids\":[\"A\"]},{\"claim_id\":\"mc_fbf3ae76d6e08d944aae326e\",\"category\":\"character_states\",\"text\":\"Іде дощ\",\"character_ids\":[]}],\"immutable\":[]}\n\nДОЗВОЛЕНІ CHARACTER_IDS ДЛЯ НОВИХ СТАНІВ\n[\"A\"]\n\nПОТОЧНА ПРОЗА [version_id=00000000000000080000000000abcdef] — НУМЕРОВАНІ ФРАГМЕНТИ\n[f000001]\nАнна дивиться на дощ."
+   }
+  ],
+  "max_tokens": 2048,
+  "temperature": 0.7,
+  "stream": true
+ },
+ "token_estimate": {
+  "input_tokens": 1688,
+  "method": "utf8_body_conservative",
+  "confidence": "heuristic",
+  "profile_id": null,
+  "reasons": [
+   "no_active_profile"
+  ],
+  "request_hash": "6b37857b1dd3b423e3a9414a4f188673fffac175c34582689c825d6dd3fe1f43",
+  "body_bytes": 1432,
+  "identity": "f61918b7765fa8dbbeef2ecb83ddfd507969cea9ab6175dce525ff873411d366"
+ },
+ "fragments": {
+  "previous_memory": "{\"schema_version\":3,\"source_prose_ids\":[\"00000000000000040000000000abcdef\"],\"events\":[{\"event_id\":\"me_8ae883426a9bb9a478482bb3\",\"claim_id\":\"mc_7731bf5a696b1e0b5e795a70\",\"operation\":\"add\",\"category\":\"character_states\",\"text\":\"Анна втомлена\",\"character_ids\":[\"A\"],\"source_version_id\":\"00000000000000040000000000abcdef\",\"quote\":\"удома\"},{\"event_id\":\"me_95ccd3cea9d3cffcd6afd3bb\",\"claim_id\":\"mc_fbf3ae76d6e08d944aae326e\",\"operation\":\"add\",\"category\":\"character_states\",\"text\":\"Іде дощ\",\"character_ids\":[],\"source_version_id\":\"00000000000000040000000000abcdef\",\"quote\":\"удома\"},{\"event_id\":\"me_0691d867c8c689b43df9f6e5\",\"claim_id\":\"mc_7f44c03c6a1e35ede1f17013\",\"operation\":\"add\",\"category\":\"character_states\",\"text\":\"Борис тримає річ номер 0 у старій шафі на горищі\",\"character_ids\":[\"B\"],\"source_version_id\":\"00000000000000040000000000abcdef\",\"quote\":\"удома\"},{\"event_id\":\"me_387136283fe1209e0b49daca\",\"claim_id\":\"mc_374fd03183396d737fa1bc5f\",\"operation\":\"add\",\"category\":\"character_states\",\"text\":\"Борис тримає річ номер 1 у старій шафі на горищі\",\"character_ids\":[\"B\"],\"source_version_id\":\"00000000000000040000000000abcdef\",\"quote\":\"удома\"},{\"event_id\":\"me_46b92e71d39003cb35eb4730\",\"claim_id\":\"mc_00d5866c0e1c7fe596d1d23b\",\"operation\":\"add\",\"category\":\"character_states\",\"text\":\"Борис тримає річ номер 2 у старій шафі на горищі\",\"character_ids\":[\"B\"],\"source_version_id\":\"00000000000000040000000000abcdef\",\"quote\":\"удома\"},{\"event_id\":\"me_dd022c90510caae48b5cbefb\",\"claim_id\":\"mc_ca9b4500483837913f7ce48e\",\"operation\":\"add\",\"category\":\"character_states\",\"text\":\"Борис тримає річ номер 3 у старій шафі на горищі\",\"character_ids\":[\"B\"],\"source_version_id\":\"00000000000000040000000000abcdef\",\"quote\":\"удома\"},{\"event_id\":\"me_9f09ae7381a9ea68a93f29ba\",\"claim_id\":\"mc_4111b4480308ff16cf966544\",\"operation\":\"add\",\"category\":\"character_states\",\"text\":\"Борис тримає річ номер 4 у старій шафі на горищі\",\"character_ids\":[\"B\"],\"source_version_id\":\"00000000000000040000000000abcdef\",\"quote\":\"удома\"},{\"event_id\":\"me_ce6a80051364211b3c593597\",\"claim_id\":\"mc_6b2ec314ea3f03259274ab07\",\"operation\":\"add\",\"category\":\"character_states\",\"text\":\"Борис тримає річ номер 5 у старій шафі на горищі\",\"character_ids\":[\"B\"],\"source_version_id\":\"00000000000000040000000000abcdef\",\"quote\":\"удома\"},{\"event_id\":\"me_de7d21cb529827bbfcd02da9\",\"claim_id\":\"mc_25b4b7c169b41584bdec826b\",\"operation\":\"add\",\"category\":\"character_states\",\"text\":\"Борис тримає річ номер 6 у старій шафі на горищі\",\"character_ids\":[\"B\"],\"source_version_id\":\"00000000000000040000000000abcdef\",\"quote\":\"удома\"},{\"event_id\":\"me_e98d97d9300557293b2a1c06\",\"claim_id\":\"mc_0caa713c95757ba800a0df55\",\"operation\":\"add\",\"category\":\"character_states\",\"text\":\"Борис тримає річ номер 7 у старій шафі на горищі\",\"character_ids\":[\"B\"],\"source_version_id\":\"00000000000000040000000000abcdef\",\"quote\":\"удома\"},{\"event_id\":\"me_1c21de1e6bddfac2554e015c\",\"claim_id\":\"mc_13f58ff0a9ffa6fdb69fd72a\",\"operation\":\"add\",\"category\":\"character_states\",\"text\":\"Борис тримає річ номер 8 у старій шафі на горищі\",\"character_ids\":[\"B\"],\"source_version_id\":\"00000000000000040000000000abcdef\",\"quote\":\"удома\"},{\"event_id\":\"me_f834fc2fc2d9648ff7d0bf25\",\"claim_id\":\"mc_6b1c9763a1c7d37bc7d66054\",\"operation\":\"add\",\"category\":\"character_states\",\"text\":\"Борис тримає річ номер 9 у старій шафі на горищі\",\"character_ids\":[\"B\"],\"source_version_id\":\"00000000000000040000000000abcdef\",\"quote\":\"удома\"},{\"event_id\":\"me_7b940241e7faa8a19e2daceb\",\"claim_id\":\"mc_d6706a8a1dc5f1fd4f240feb\",\"operation\":\"add\",\"category\":\"character_states\",\"text\":\"Борис тримає річ номер 10 у старій шафі на горищі\",\"character_ids\":[\"B\"],\"source_version_id\":\"00000000000000040000000000abcdef\",\"quote\":\"удома\"},{\"event_id\":\"me_40201b26b49c560171041910\",\"claim_id\":\"mc_aee1732c194d33748db827d3\",\"operation\":\"add\",\"category\":\"character_states\",\"text\":\"Борис тримає річ номер 11 у старій шафі на горищі\",\"character_ids\":[\"B\"],\"source_version_id\":\"00000000000000040000000000abcdef\",\"quote\":\"удома\"},{\"event_id\":\"me_d62553acd3ae8da0e30063d2\",\"claim_id\":\"mc_0a8293956a798f60257f3da2\",\"operation\":\"add\",\"category\":\"character_states\",\"text\":\"Борис тримає річ номер 12 у старій шафі на горищі\",\"character_ids\":[\"B\"],\"source_version_id\":\"00000000000000040000000000abcdef\",\"quote\":\"удома\"},{\"event_id\":\"me_5cb2f6fc16c8dcf267ace51c\",\"claim_id\":\"mc_9058e33d306c9975b43b10a6\",\"operation\":\"add\",\"category\":\"character_states\",\"text\":\"Борис тримає річ номер 13 у старій шафі на горищі\",\"character_ids\":[\"B\"],\"source_version_id\":\"00000000000000040000000000abcdef\",\"quote\":\"удома\"},{\"event_id\":\"me_e97e4130384cb9daef972a78\",\"claim_id\":\"mc_25b0e51449096e43abca5955\",\"operation\":\"add\",\"category\":\"character_states\",\"text\":\"Борис тримає річ номер 14 у старій шафі на горищі\",\"character_ids\":[\"B\"],\"source_version_id\":\"00000000000000040000000000abcdef\",\"quote\":\"удома\"},{\"event_id\":\"me_602f234f84adbdc5e988da03\",\"claim_id\":\"mc_c691e5448f7eafa965e01651\",\"operation\":\"add\",\"category\":\"character_states\",\"text\":\"Борис тримає річ номер 15 у старій шафі на горищі\",\"character_ids\":[\"B\"],\"source_version_id\":\"00000000000000040000000000abcdef\",\"quote\":\"удома\"},{\"event_id\":\"me_3bc8e9b82577c12c9ea49b58\",\"claim_id\":\"mc_7c91a3a2dbd8b2487d3fc32d\",\"operation\":\"add\",\"category\":\"character_states\",\"text\":\"Борис тримає річ номер 16 у старій шафі на горищі\",\"character_ids\":[\"B\"],\"source_version_id\":\"00000000000000040000000000abcdef\",\"quote\":\"удома\"},{\"event_id\":\"me_12eb6b46b708f2e17ed66b3f\",\"claim_id\":\"mc_f93928b0a82d9cba1b9adedc\",\"operation\":\"add\",\"category\":\"character_states\",\"text\":\"Борис тримає річ номер 17 у старій шафі на горищі\",\"character_ids\":[\"B\"],\"source_version_id\":\"00000000000000040000000000abcdef\",\"quote\":\"удома\"},{\"event_id\":\"me_8073303e66b185c2ced7ead0\",\"claim_id\":\"mc_bdd5794810d90efbc6981e2e\",\"operation\":\"add\",\"category\":\"character_states\",\"text\":\"Борис тримає річ номер 18 у старій шафі на горищі\",\"character_ids\":[\"B\"],\"source_version_id\":\"00000000000000040000000000abcdef\",\"quote\":\"удома\"},{\"event_id\":\"me_9e1a5a766667d3ec507edefe\",\"claim_id\":\"mc_23f353d09b11d6bc5240b2b7\",\"operation\":\"add\",\"category\":\"character_states\",\"text\":\"Борис тримає річ номер 19 у старій шафі на горищі\",\"character_ids\":[\"B\"],\"source_version_id\":\"00000000000000040000000000abcdef\",\"quote\":\"удома\"},{\"event_id\":\"me_e243ac33217752b56fc157a7\",\"claim_id\":\"mc_a43b452f1b89e1e62a7dddfc\",\"operation\":\"add\",\"category\":\"character_states\",\"text\":\"Борис тримає річ номер 20 у старій шафі на горищі\",\"character_ids\":[\"B\"],\"source_version_id\":\"00000000000000040000000000abcdef\",\"quote\":\"удома\"},{\"event_id\":\"me_73dcfde48815a951367b1d1e\",\"claim_id\":\"mc_d852159b277e8134c1d5ab98\",\"operation\":\"add\",\"category\":\"character_states\",\"text\":\"Борис тримає річ номер 21 у старій шафі на горищі\",\"character_ids\":[\"B\"],\"source_version_id\":\"00000000000000040000000000abcdef\",\"quote\":\"удома\"},{\"event_id\":\"me_5199e92e61005652977d0f9c\",\"claim_id\":\"mc_f92528b289a602b5e39c793c\",\"operation\":\"add\",\"category\":\"character_states\",\"text\":\"Борис тримає річ номер 22 у старій шафі на горищі\",\"character_ids\":[\"B\"],\"source_version_id\":\"00000000000000040000000000abcdef\",\"quote\":\"удома\"},{\"event_id\":\"me_fe7494b3148332d097d58443\",\"claim_id\":\"mc_2c7f3d8bc0ccc7bc967b521e\",\"operation\":\"add\",\"category\":\"character_states\",\"text\":\"Борис тримає річ номер 23 у старій шафі на горищі\",\"character_ids\":[\"B\"],\"source_version_id\":\"00000000000000040000000000abcdef\",\"quote\":\"удома\"},{\"event_id\":\"me_fe2c1e03b1071b0db0ff2c99\",\"claim_id\":\"mc_5e2ed8fc651c1b07c75f8e70\",\"operation\":\"add\",\"category\":\"character_states\",\"text\":\"Борис тримає річ номер 24 у старій шафі на горищі\",\"character_ids\":[\"B\"],\"source_version_id\":\"00000000000000040000000000abcdef\",\"quote\":\"удома\"},{\"event_id\":\"me_88c6099f01b2f2178a2258e1\",\"claim_id\":\"mc_42df6faad26c4167cd5e5b31\",\"operation\":\"add\",\"category\":\"character_states\",\"text\":\"Борис тримає річ номер 25 у старій шафі на горищі\",\"character_ids\":[\"B\"],\"source_version_id\":\"00000000000000040000000000abcdef\",\"quote\":\"удома\"},{\"event_id\":\"me_903adc8075914edc7bd22ca6\",\"claim_id\":\"mc_fe8b5268c5c08a564c87028f\",\"operation\":\"add\",\"category\":\"character_states\",\"text\":\"Борис тримає річ номер 26 у старій шафі на горищі\",\"character_ids\":[\"B\"],\"source_version_id\":\"00000000000000040000000000abcdef\",\"quote\":\"удома\"},{\"event_id\":\"me_6f90adda4f95acf35820e0a7\",\"claim_id\":\"mc_d1a4f945c7027d920a06b7d9\",\"operation\":\"add\",\"category\":\"character_states\",\"text\":\"Борис тримає річ номер 27 у старій шафі на горищі\",\"character_ids\":[\"B\"],\"source_version_id\":\"00000000000000040000000000abcdef\",\"quote\":\"удома\"},{\"event_id\":\"me_29f173e7d3e4680150df2e42\",\"claim_id\":\"mc_fab22d63b86187d6e63573c3\",\"operation\":\"add\",\"category\":\"character_states\",\"text\":\"Борис тримає річ номер 28 у старій шафі на горищі\",\"character_ids\":[\"B\"],\"source_version_id\":\"00000000000000040000000000abcdef\",\"quote\":\"удома\"},{\"event_id\":\"me_dab9b4c1ecac238f7ae5f1d5\",\"claim_id\":\"mc_53a81dbdd9662fc62a21455f\",\"operation\":\"add\",\"category\":\"character_states\",\"text\":\"Борис тримає річ номер 29 у старій шафі на горищі\",\"character_ids\":[\"B\"],\"source_version_id\":\"00000000000000040000000000abcdef\",\"quote\":\"удома\"},{\"event_id\":\"me_f6a6462ef2eb5e5b500651ac\",\"claim_id\":\"mc_fa1a0db1bae3ed9462939af5\",\"operation\":\"add\",\"category\":\"character_states\",\"text\":\"Борис тримає річ номер 30 у старій шафі на горищі\",\"character_ids\":[\"B\"],\"source_version_id\":\"00000000000000040000000000abcdef\",\"quote\":\"удома\"},{\"event_id\":\"me_311bf63717d68c2f4440e8eb\",\"claim_id\":\"mc_8b4193b5b8440ae34d081391\",\"operation\":\"add\",\"category\":\"character_states\",\"text\":\"Борис тримає річ номер 31 у старій шафі на горищі\",\"character_ids\":[\"B\"],\"source_version_id\":\"00000000000000040000000000abcdef\",\"quote\":\"удома\"},{\"event_id\":\"me_34c10e61757f0a13f44b2f5a\",\"claim_id\":\"mc_dec99cddb614c2a25c9d1cd1\",\"operation\":\"add\",\"category\":\"character_states\",\"text\":\"Борис тримає річ номер 32 у старій шафі на горищі\",\"character_ids\":[\"B\"],\"source_version_id\":\"00000000000000040000000000abcdef\",\"quote\":\"удома\"},{\"event_id\":\"me_fbc4ec6836052933aa9219fa\",\"claim_id\":\"mc_5c14837182bd75784ef6610b\",\"operation\":\"add\",\"category\":\"character_states\",\"text\":\"Борис тримає річ номер 33 у старій шафі на горищі\",\"character_ids\":[\"B\"],\"source_version_id\":\"00000000000000040000000000abcdef\",\"quote\":\"удома\"},{\"event_id\":\"me_813b6a069241ec52b69259fa\",\"claim_id\":\"mc_37736d0c5daa21b150e4bcb3\",\"operation\":\"add\",\"category\":\"character_states\",\"text\":\"Борис тримає річ номер 34 у старій шафі на горищі\",\"character_ids\":[\"B\"],\"source_version_id\":\"00000000000000040000000000abcdef\",\"quote\":\"удома\"},{\"event_id\":\"me_e0d82def70f9fa0a04a430cc\",\"claim_id\":\"mc_22c792adbb33828c2140fae8\",\"operation\":\"add\",\"category\":\"character_states\",\"text\":\"Борис тримає річ номер 35 у старій шафі на горищі\",\"character_ids\":[\"B\"],\"source_version_id\":\"00000000000000040000000000abcdef\",\"quote\":\"удома\"},{\"event_id\":\"me_1e3ea1b4a35618ce0af76de1\",\"claim_id\":\"mc_a4fc6604cd86befc619a14c2\",\"operation\":\"add\",\"category\":\"character_states\",\"text\":\"Борис тримає річ номер 36 у старій шафі на горищі\",\"character_ids\":[\"B\"],\"source_version_id\":\"00000000000000040000000000abcdef\",\"quote\":\"удома\"},{\"event_id\":\"me_e928398b79143a25641827bb\",\"claim_id\":\"mc_3b5f16e9ba7498c4d4729d40\",\"operation\":\"add\",\"category\":\"character_states\",\"text\":\"Борис тримає річ номер 37 у старій шафі на горищі\",\"character_ids\":[\"B\"],\"source_version_id\":\"00000000000000040000000000abcdef\",\"quote\":\"удома\"},{\"event_id\":\"me_6537a9ac362890520937773f\",\"claim_id\":\"mc_454300ec8096055abbbd56e6\",\"operation\":\"add\",\"category\":\"character_states\",\"text\":\"Борис тримає річ номер 38 у старій шафі на горищі\",\"character_ids\":[\"B\"],\"source_version_id\":\"00000000000000040000000000abcdef\",\"quote\":\"удома\"},{\"event_id\":\"me_ffa2204dc46e62d0741cda7d\",\"claim_id\":\"mc_6713205a1dd780d99114bad8\",\"operation\":\"add\",\"category\":\"character_states\",\"text\":\"Борис тримає річ номер 39 у старій шафі на горищі\",\"character_ids\":[\"B\"],\"source_version_id\":\"00000000000000040000000000abcdef\",\"quote\":\"удома\"}]}",
+  "expected_source_prose_ids": "[\"00000000000000040000000000abcdef\", \"00000000000000080000000000abcdef\"]",
+  "memory_allowed_character_ids": "[\"A\"]",
+  "memory_wire_version": "5",
+  "memory_schema_bounds": "{\"fragment_ids\": [\"f000001\"], \"mutable\": {\"character_states\": [\"mc_7731bf5a696b1e0b5e795a70\", \"mc_fbf3ae76d6e08d944aae326e\"]}, \"threads\": [], \"character_ids\": [\"A\"], \"tracked\": {\"A\": [\"clothing\", \"carried\", \"location\", \"body\", \"company\"]}, \"unestablished\": {\"A\": []}, \"day_change\": {\"A\": false}, \"slot_registry\": \"core-slots-v1\"}",
+  "memory_tracked": "[\"A\"]"
+ },
+ "memory_metrics": {
+  "projection_version": "memory-catalog-v4-narrow",
+  "journal_chars": 11924,
+  "catalog_chars": 610,
+  "event_count": 42,
+  "narrow": {
+   "hidden": 40,
+   "mutable_shown": 2,
+   "immutable_shown": 0
+  }
+ },
+ "context_warnings": [
+  "Каталог пам’яті звужено: 40 записів не показано моделі; оновити їх у цьому запуску неможливо, а повтор уже відомого факту можливий."
+ ],
+ "context_breakdown": {
+  "parts": [
+   {
+    "kind": "system",
+    "characters": 6,
+    "request_bytes": 6,
+    "estimated_tokens": 6
+   },
+   {
+    "kind": "other",
+    "characters": 502,
+    "request_bytes": 669,
+    "estimated_tokens": 669
+   },
+   {
+    "kind": "memory",
+    "characters": 339,
+    "request_bytes": 436,
+    "estimated_tokens": 436
+   },
+   {
+    "kind": "prose",
+    "characters": 114,
+    "request_bytes": 166,
+    "estimated_tokens": 166
+   },
+   {
+    "kind": "protocol",
+    "characters": null,
+    "request_bytes": 155,
+    "estimated_tokens": 411
+   }
+  ],
+  "request_bytes": 1432,
+  "estimated_input_tokens": 1688,
+  "method": "utf8_body_conservative",
+  "confidence": "heuristic",
+  "context_tokens": 262144,
+  "output_reserve": 2048,
+  "input_budget": 260096,
+  "max_input_chars": 6619,
+  "input_characters": 969,
+  "allocation": "proportional_json_bytes_not_tokenizer"
+ },
+ "policy_role": null,
+ "policy_rating": null
+}

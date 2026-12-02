@@ -1,0 +1,250 @@
+{
+ "story_id": "00000000000000010000000000abcdef",
+ "scene_id": "00000000000000030000000000abcdef",
+ "stage": "memory",
+ "dependency_snapshot": {
+  "schema_version": 1,
+  "scope": "memory",
+  "frozen_author_source_id": null,
+  "selectors": [
+   {
+    "kind": "scene",
+    "owner_id": "00000000000000030000000000abcdef",
+    "field": "character_ids",
+    "expected": [],
+    "future_count": null
+   },
+   {
+    "kind": "scene",
+    "owner_id": "00000000000000030000000000abcdef",
+    "field": "location_ids",
+    "expected": [],
+    "future_count": null
+   },
+   {
+    "kind": "story",
+    "owner_id": "00000000000000010000000000abcdef",
+    "field": "tracked_characters",
+    "expected": [],
+    "future_count": null
+   },
+   {
+    "kind": "scene",
+    "owner_id": "00000000000000030000000000abcdef",
+    "field": "memory_day_key",
+    "expected": null,
+    "future_count": null
+   },
+   {
+    "kind": "order",
+    "owner_id": "00000000000000030000000000abcdef",
+    "field": "prefix",
+    "expected": [
+     "00000000000000020000000000abcdef",
+     "00000000000000030000000000abcdef"
+    ],
+    "future_count": null
+   },
+   {
+    "kind": "head",
+    "owner_id": "00000000000000020000000000abcdef",
+    "field": "prose",
+    "expected": "00000000000000080000000000abcdef",
+    "future_count": null
+   },
+   {
+    "kind": "head",
+    "owner_id": "00000000000000030000000000abcdef",
+    "field": "prose",
+    "expected": "000000000000000a0000000000abcdef",
+    "future_count": null
+   },
+   {
+    "kind": "head",
+    "owner_id": "00000000000000020000000000abcdef",
+    "field": "memory",
+    "expected": "00000000000000060000000000abcdef",
+    "future_count": null
+   }
+  ],
+  "refs": {
+   "00000000000000040000000000abcdef": "a4cbb1865cc7895bc0f48b0123914b0c96de99512fc7ed8c4285d34246babfff",
+   "00000000000000060000000000abcdef": "76e33b923e276face528598898ff0834ae19b0016bef25cd3da3e2eb2f80137d",
+   "000000000000000a0000000000abcdef": "544e6dbe1855dfb18e32f59f3281444693a5ab6548dfc3a142b3d9097b0d1ce4"
+  },
+  "ref_baselines": {
+   "00000000000000040000000000abcdef": null,
+   "00000000000000060000000000abcdef": null,
+   "000000000000000a0000000000abcdef": null
+  },
+  "scene_order": [
+   "00000000000000020000000000abcdef",
+   "00000000000000030000000000abcdef"
+  ],
+  "accepted_stale_prose_ids": [
+   "00000000000000040000000000abcdef",
+   "000000000000000a0000000000abcdef"
+  ],
+  "accepted_stale_memory_ids": [
+   "00000000000000060000000000abcdef"
+  ],
+  "memory_provenance": [
+   {
+    "fingerprint": "3c825e04da1aa0540093d28f39d7154ad95adfb3f1004ad4c49f0ccb03efa5ed",
+    "scene_id": "00000000000000030000000000abcdef",
+    "memory_id": "00000000000000060000000000abcdef",
+    "memory_scene_number": 1,
+    "source_prose_ids": [
+     "00000000000000040000000000abcdef"
+    ],
+    "current_source_prose_ids": [
+     "00000000000000080000000000abcdef"
+    ],
+    "changed_version_count": 1,
+    "changed_text_count": 1,
+    "risk": true
+   }
+  ]
+ },
+ "target_cas": {
+  "scene_id": "00000000000000030000000000abcdef",
+  "head": "memory",
+  "version_id": null,
+  "head_revision": 0
+ },
+ "scene_revision": 1,
+ "story_revision": 6,
+ "settings": {
+  "provider": {
+   "provider": "local",
+   "model": "fake",
+   "base_url": "http://localhost:1235/v1",
+   "timeout": 3600,
+   "key_env": "OPENROUTER_API_KEY",
+   "include_usage": false,
+   "response_mode": "prompt_json",
+   "venice_include_system_prompt": false,
+   "local_disable_thinking": false,
+   "venice_disable_thinking": false,
+   "venice_reasoning_effort": null
+  },
+  "future_plan_mode": "all",
+  "future_plan_count": 2,
+  "context_tokens": 64000,
+  "max_output_tokens": 2048,
+  "max_input_chars": 80000,
+  "temperature": 0.7,
+  "prompt_version_id": null,
+  "prepare_prompt_version_id": null,
+  "stage_prompt_version_ids": {},
+  "memory_mode": "evidence_delta",
+  "edit_mode": "prose",
+  "edit_review": "auto",
+  "edit_pass_limit": 5,
+  "classification": null,
+  "stop_sequences": [],
+  "low_rating_variant": null
+ },
+ "system_text": "SYSTEM",
+ "user_text": "ЯДРО СТАНУ ВІДСТЕЖУВАНИХ ПЕРСОНАЖІВ — УСІ СЛОТИ ОБОВ’ЯЗКОВІ\n{\"names\":{},\"core\":{}}\n\nАКТИВНІ ЛІНІЇ — ДЛЯ КОЖНОЇ ОБОВ’ЯЗКОВЕ open/closed\n[]\n\nЧИННІ ТВЕРДЖЕННЯ — MUTABLE ДЛЯ UPDATE/RETIRE, IMMUTABLE ЛИШЕ ДЛЯ УНИКНЕННЯ ПОВТОРІВ\n{\"mutable\":[],\"immutable\":[{\"category\":\"facts\",\"text\":\"Олена має книжку\"}]}\n\nДОЗВОЛЕНІ CHARACTER_IDS ДЛЯ НОВИХ СТАНІВ\n[]\n\nПОТОЧНА ПРОЗА [version_id=000000000000000a0000000000abcdef] — НУМЕРОВАНІ ФРАГМЕНТИ\n[f000001]\nОлена вийшла до парку.",
+ "input_refs": [
+  "00000000000000040000000000abcdef",
+  "00000000000000060000000000abcdef",
+  "000000000000000a0000000000abcdef"
+ ],
+ "accepted_stale_prose_ids": [],
+ "fingerprint": "0446d9ac2bc452f3f3fcb25fa5bfb2f3d41fa01a62bf65c596680bb36a34112b",
+ "estimated_tokens": 1112,
+ "estimate_method": "utf8_body_conservative",
+ "api_request": {
+  "model": "fake",
+  "messages": [
+   {
+    "role": "system",
+    "content": "SYSTEM"
+   },
+   {
+    "role": "user",
+    "content": "ЯДРО СТАНУ ВІДСТЕЖУВАНИХ ПЕРСОНАЖІВ — УСІ СЛОТИ ОБОВ’ЯЗКОВІ\n{\"names\":{},\"core\":{}}\n\nАКТИВНІ ЛІНІЇ — ДЛЯ КОЖНОЇ ОБОВ’ЯЗКОВЕ open/closed\n[]\n\nЧИННІ ТВЕРДЖЕННЯ — MUTABLE ДЛЯ UPDATE/RETIRE, IMMUTABLE ЛИШЕ ДЛЯ УНИКНЕННЯ ПОВТОРІВ\n{\"mutable\":[],\"immutable\":[{\"category\":\"facts\",\"text\":\"Олена має книжку\"}]}\n\nДОЗВОЛЕНІ CHARACTER_IDS ДЛЯ НОВИХ СТАНІВ\n[]\n\nПОТОЧНА ПРОЗА [version_id=000000000000000a0000000000abcdef] — НУМЕРОВАНІ ФРАГМЕНТИ\n[f000001]\nОлена вийшла до парку."
+   }
+  ],
+  "max_tokens": 2048,
+  "temperature": 0.7,
+  "stream": true
+ },
+ "token_estimate": {
+  "input_tokens": 1112,
+  "method": "utf8_body_conservative",
+  "confidence": "heuristic",
+  "profile_id": null,
+  "reasons": [
+   "no_active_profile"
+  ],
+  "request_hash": "f2ab494059eb515d1e52ac3431cc38f6486e23b7fa3469b8a6f043016c0e959a",
+  "body_bytes": 856,
+  "identity": "f61918b7765fa8dbbeef2ecb83ddfd507969cea9ab6175dce525ff873411d366"
+ },
+ "fragments": {
+  "previous_memory": "{\"schema_version\":2,\"source_prose_ids\":[\"00000000000000040000000000abcdef\"],\"events\":[{\"event_id\":\"me_d2e08588b6883f1f1c45ab8d\",\"claim_id\":\"mc_e3dd4b79c0a2549648f0fbec\",\"operation\":\"add\",\"category\":\"facts\",\"text\":\"Олена має книжку\",\"character_ids\":[],\"source_version_id\":\"00000000000000040000000000abcdef\",\"quote\":\"Олена взяла книжку.\"}]}",
+  "expected_source_prose_ids": "[\"00000000000000040000000000abcdef\", \"000000000000000a0000000000abcdef\"]",
+  "memory_allowed_character_ids": "[]",
+  "memory_wire_version": "5",
+  "memory_schema_bounds": "{\"fragment_ids\": [\"f000001\"], \"mutable\": {\"character_states\": []}, \"threads\": [], \"character_ids\": [], \"tracked\": {}, \"unestablished\": {}, \"day_change\": {}, \"slot_registry\": \"core-slots-v1\"}",
+  "memory_tracked": "[]"
+ },
+ "memory_metrics": {
+  "projection_version": "memory-catalog-v4",
+  "journal_chars": 338,
+  "catalog_chars": 109,
+  "event_count": 1
+ },
+ "context_warnings": [
+  "Пам’ять використовує історичні факти після авторського підтвердження; попередню прозу змінено, факти можуть потребувати перегляду."
+ ],
+ "context_breakdown": {
+  "parts": [
+   {
+    "kind": "system",
+    "characters": 6,
+    "request_bytes": 6,
+    "estimated_tokens": 6
+   },
+   {
+    "kind": "other",
+    "characters": 178,
+    "request_bytes": 297,
+    "estimated_tokens": 297
+   },
+   {
+    "kind": "memory",
+    "characters": 159,
+    "request_bytes": 230,
+    "estimated_tokens": 230
+   },
+   {
+    "kind": "prose",
+    "characters": 115,
+    "request_bytes": 168,
+    "estimated_tokens": 168
+   },
+   {
+    "kind": "protocol",
+    "characters": null,
+    "request_bytes": 155,
+    "estimated_tokens": 411
+   }
+  ],
+  "request_bytes": 856,
+  "estimated_input_tokens": 1112,
+  "method": "utf8_body_conservative",
+  "confidence": "heuristic",
+  "context_tokens": 64000,
+  "output_reserve": 2048,
+  "input_budget": 61952,
+  "max_input_chars": 80000,
+  "input_characters": 466,
+  "allocation": "proportional_json_bytes_not_tokenizer"
+ },
+ "policy_role": null,
+ "policy_rating": null
+}

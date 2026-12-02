@@ -1,0 +1,267 @@
+{
+ "story_id": "00000000000000010000000000abcdef",
+ "scene_id": "00000000000000070000000000abcdef",
+ "stage": "memory",
+ "dependency_snapshot": {
+  "schema_version": 1,
+  "scope": "memory",
+  "frozen_author_source_id": null,
+  "selectors": [
+   {
+    "kind": "scene",
+    "owner_id": "00000000000000070000000000abcdef",
+    "field": "character_ids",
+    "expected": [
+     "j"
+    ],
+    "future_count": null
+   },
+   {
+    "kind": "scene",
+    "owner_id": "00000000000000070000000000abcdef",
+    "field": "location_ids",
+    "expected": [
+     "loc_5ba87bb5bf1244d9"
+    ],
+    "future_count": null
+   },
+   {
+    "kind": "story",
+    "owner_id": "00000000000000010000000000abcdef",
+    "field": "tracked_characters",
+    "expected": [
+     "j"
+    ],
+    "future_count": null
+   },
+   {
+    "kind": "scene",
+    "owner_id": "00000000000000070000000000abcdef",
+    "field": "memory_day_key",
+    "expected": null,
+    "future_count": null
+   },
+   {
+    "kind": "scene",
+    "owner_id": "00000000000000060000000000abcdef",
+    "field": "memory_day_key",
+    "expected": null,
+    "future_count": null
+   },
+   {
+    "kind": "order",
+    "owner_id": "00000000000000070000000000abcdef",
+    "field": "prefix",
+    "expected": [
+     "00000000000000060000000000abcdef",
+     "00000000000000070000000000abcdef"
+    ],
+    "future_count": null
+   },
+   {
+    "kind": "head",
+    "owner_id": "00000000000000060000000000abcdef",
+    "field": "prose",
+    "expected": "00000000000000080000000000abcdef",
+    "future_count": null
+   },
+   {
+    "kind": "head",
+    "owner_id": "00000000000000070000000000abcdef",
+    "field": "prose",
+    "expected": "00000000000000120000000000abcdef",
+    "future_count": null
+   },
+   {
+    "kind": "head",
+    "owner_id": "00000000000000060000000000abcdef",
+    "field": "memory",
+    "expected": "000000000000000a0000000000abcdef",
+    "future_count": null
+   },
+   {
+    "kind": "scene",
+    "owner_id": "00000000000000070000000000abcdef",
+    "field": "location_neighbourhood",
+    "expected": [
+     "loc_5ba87bb5bf1244d9",
+     "loc_8c3c6e4783254f22"
+    ],
+    "future_count": null
+   },
+   {
+    "kind": "scene",
+    "owner_id": "00000000000000070000000000abcdef",
+    "field": "memory_entities",
+    "expected": {},
+    "future_count": null
+   }
+  ],
+  "refs": {
+   "00000000000000080000000000abcdef": "5912d16f51393f60e50079fb4747d5182b0f75bdffe3ebde7f763660cbbf56e1",
+   "000000000000000a0000000000abcdef": "3963c883fbb2740a1d7b0d85106c20ec0fa26383a94ac21aff2a4b573fc2e892",
+   "00000000000000120000000000abcdef": "d67b541e7ef6fdd26e49df718602e8428119a4693d04ac9a9881579bb992550b"
+  },
+  "ref_baselines": {
+   "00000000000000080000000000abcdef": null,
+   "000000000000000a0000000000abcdef": null,
+   "00000000000000120000000000abcdef": null
+  },
+  "scene_order": [
+   "00000000000000060000000000abcdef",
+   "00000000000000070000000000abcdef"
+  ],
+  "accepted_stale_prose_ids": [
+   "00000000000000080000000000abcdef",
+   "00000000000000120000000000abcdef"
+  ],
+  "accepted_stale_memory_ids": [],
+  "memory_provenance": []
+ },
+ "target_cas": {
+  "scene_id": "00000000000000070000000000abcdef",
+  "head": "memory",
+  "version_id": null,
+  "head_revision": 0
+ },
+ "scene_revision": 3,
+ "story_revision": 9,
+ "settings": {
+  "provider": {
+   "provider": "local",
+   "model": "fake",
+   "base_url": "http://localhost:1235/v1",
+   "timeout": 3600,
+   "key_env": "OPENROUTER_API_KEY",
+   "include_usage": false,
+   "response_mode": "prompt_json",
+   "venice_include_system_prompt": false,
+   "local_disable_thinking": false,
+   "venice_disable_thinking": false,
+   "venice_reasoning_effort": null
+  },
+  "future_plan_mode": "all",
+  "future_plan_count": 2,
+  "context_tokens": 262144,
+  "max_output_tokens": 2048,
+  "max_input_chars": 6868,
+  "temperature": 0.7,
+  "prompt_version_id": null,
+  "prepare_prompt_version_id": null,
+  "stage_prompt_version_ids": {},
+  "memory_mode": "evidence_delta",
+  "edit_mode": "prose",
+  "edit_review": "auto",
+  "edit_pass_limit": 5,
+  "classification": null,
+  "stop_sequences": [],
+  "low_rating_variant": null
+ },
+ "system_text": "SYSTEM",
+ "user_text": "ЯДРО СТАНУ ВІДСТЕЖУВАНИХ ПЕРСОНАЖІВ — УСІ СЛОТИ ОБОВ’ЯЗКОВІ\n{\"names\":{\"j\":\"Юлія\"},\"core\":{\"j\":{\"clothing\":{\"value\":null,\"source\":null,\"reader_unknown\":false},\"carried\":{\"value\":null,\"source\":null,\"reader_unknown\":false},\"location\":{\"value\":null,\"source\":null,\"reader_unknown\":false},\"body\":{\"value\":null,\"source\":null,\"reader_unknown\":false},\"company\":{\"value\":null,\"source\":null,\"reader_unknown\":false}}}}\n\nАКТИВНІ ЛІНІЇ — ДЛЯ КОЖНОЇ ОБОВ’ЯЗКОВЕ open/closed\n[]\n\nЧИННІ ТВЕРДЖЕННЯ — MUTABLE ДЛЯ UPDATE/RETIRE, IMMUTABLE ЛИШЕ ДЛЯ УНИКНЕННЯ ПОВТОРІВ\n{\"mutable\":[{\"claim_id\":\"mc_0bf4db24bb1212fd67cd69f8\",\"category\":\"character_states\",\"text\":\"Юлія в синьому\",\"character_ids\":[\"j\"]},{\"claim_id\":\"mc_262082d5f683409fbc7412ed\",\"category\":\"character_states\",\"text\":\"Один монітор\",\"character_ids\":[]}],\"immutable\":[{\"category\":\"facts\",\"text\":\"Маяк видно\"}]}\n\nДОЗВОЛЕНІ CHARACTER_IDS ДЛЯ НОВИХ СТАНІВ\n[\"j\"]\n\nДОЗВОЛЕНІ LOCATION_IDS: додайте до entity_ids нового запису ID місць цієї сцени, яких він стосується (жодного — запис не про місце) Обстановку місця, що може змінитися (речі, меблі, освітлення, стан дверей), записуй станом (category character_states), у якого в entity_ids лише ID місць; зміну обстановки — change з action update цього стану, а не новий запис.\n{\"loc_8c3c6e4783254f22\":\"Дім\",\"loc_5ba87bb5bf1244d9\":\"Дім / кухня\"}\n\nДОЗВОЛЕНІ PARTICIPANT_IDS: додайте до entity_ids нового факту, лінії чи події хронології ID усіх персонажів, які діють у записі чи про яких у ньому йдеться (жодного — якщо таких немає). Словник ID → ім’я:\n{\"j\":\"Юлія\"}\n\nПОТОЧНА ПРОЗА [version_id=00000000000000120000000000abcdef] — НУМЕРОВАНІ ФРАГМЕНТИ\n[f000001]\nЮлія чекала.",
+ "input_refs": [
+  "00000000000000080000000000abcdef",
+  "000000000000000a0000000000abcdef",
+  "00000000000000120000000000abcdef"
+ ],
+ "accepted_stale_prose_ids": [],
+ "fingerprint": "4b2c7d95df8d20ffe9e7d7348bd0a73cbc631a43033cbf327888b62e47cf0f53",
+ "estimated_tokens": 2782,
+ "estimate_method": "utf8_body_conservative",
+ "api_request": {
+  "model": "fake",
+  "messages": [
+   {
+    "role": "system",
+    "content": "SYSTEM"
+   },
+   {
+    "role": "user",
+    "content": "ЯДРО СТАНУ ВІДСТЕЖУВАНИХ ПЕРСОНАЖІВ — УСІ СЛОТИ ОБОВ’ЯЗКОВІ\n{\"names\":{\"j\":\"Юлія\"},\"core\":{\"j\":{\"clothing\":{\"value\":null,\"source\":null,\"reader_unknown\":false},\"carried\":{\"value\":null,\"source\":null,\"reader_unknown\":false},\"location\":{\"value\":null,\"source\":null,\"reader_unknown\":false},\"body\":{\"value\":null,\"source\":null,\"reader_unknown\":false},\"company\":{\"value\":null,\"source\":null,\"reader_unknown\":false}}}}\n\nАКТИВНІ ЛІНІЇ — ДЛЯ КОЖНОЇ ОБОВ’ЯЗКОВЕ open/closed\n[]\n\nЧИННІ ТВЕРДЖЕННЯ — MUTABLE ДЛЯ UPDATE/RETIRE, IMMUTABLE ЛИШЕ ДЛЯ УНИКНЕННЯ ПОВТОРІВ\n{\"mutable\":[{\"claim_id\":\"mc_0bf4db24bb1212fd67cd69f8\",\"category\":\"character_states\",\"text\":\"Юлія в синьому\",\"character_ids\":[\"j\"]},{\"claim_id\":\"mc_262082d5f683409fbc7412ed\",\"category\":\"character_states\",\"text\":\"Один монітор\",\"character_ids\":[]}],\"immutable\":[{\"category\":\"facts\",\"text\":\"Маяк видно\"}]}\n\nДОЗВОЛЕНІ CHARACTER_IDS ДЛЯ НОВИХ СТАНІВ\n[\"j\"]\n\nДОЗВОЛЕНІ LOCATION_IDS: додайте до entity_ids нового запису ID місць цієї сцени, яких він стосується (жодного — запис не про місце) Обстановку місця, що може змінитися (речі, меблі, освітлення, стан дверей), записуй станом (category character_states), у якого в entity_ids лише ID місць; зміну обстановки — change з action update цього стану, а не новий запис.\n{\"loc_8c3c6e4783254f22\":\"Дім\",\"loc_5ba87bb5bf1244d9\":\"Дім / кухня\"}\n\nДОЗВОЛЕНІ PARTICIPANT_IDS: додайте до entity_ids нового факту, лінії чи події хронології ID усіх персонажів, які діють у записі чи про яких у ньому йдеться (жодного — якщо таких немає). Словник ID → ім’я:\n{\"j\":\"Юлія\"}\n\nПОТОЧНА ПРОЗА [version_id=00000000000000120000000000abcdef] — НУМЕРОВАНІ ФРАГМЕНТИ\n[f000001]\nЮлія чекала."
+   }
+  ],
+  "max_tokens": 2048,
+  "temperature": 0.7,
+  "stream": true
+ },
+ "token_estimate": {
+  "input_tokens": 2782,
+  "method": "utf8_body_conservative",
+  "confidence": "heuristic",
+  "profile_id": null,
+  "reasons": [
+   "no_active_profile"
+  ],
+  "request_hash": "bcc0926b92c30e560492a08f9e53c412ee94d22eeaa313cfe547b8e306ec61be",
+  "body_bytes": 2526,
+  "identity": "f61918b7765fa8dbbeef2ecb83ddfd507969cea9ab6175dce525ff873411d366"
+ },
+ "fragments": {
+  "previous_memory": "{\"schema_version\":3,\"source_prose_ids\":[\"00000000000000080000000000abcdef\"],\"events\":[{\"event_id\":\"me_41ebacea26030cea592c80b1\",\"claim_id\":\"mc_0bf4db24bb1212fd67cd69f8\",\"operation\":\"add\",\"category\":\"character_states\",\"text\":\"Юлія в синьому\",\"character_ids\":[\"j\"],\"source_version_id\":\"00000000000000080000000000abcdef\",\"quote\":\"Юлія чекала у кухні.\"},{\"event_id\":\"me_3206c70cebf298253c89388e\",\"claim_id\":\"mc_262082d5f683409fbc7412ed\",\"operation\":\"add\",\"category\":\"character_states\",\"text\":\"Один монітор\",\"character_ids\":[],\"source_version_id\":\"00000000000000080000000000abcdef\",\"quote\":\"Юлія чекала у кухні.\",\"location_ids\":[\"loc_5ba87bb5bf1244d9\"]},{\"event_id\":\"me_693a02713774892b07840ead\",\"claim_id\":\"mc_30863d5dd76b26a305b8af9b\",\"operation\":\"add\",\"category\":\"facts\",\"text\":\"Маяк видно\",\"character_ids\":[],\"source_version_id\":\"00000000000000080000000000abcdef\",\"quote\":\"Юлія чекала у кухні.\",\"location_ids\":[\"loc_5ba87bb5bf1244d9\"]},{\"event_id\":\"me_d5c7a775cead4d3bb9463430\",\"claim_id\":\"mc_c04222cab36e1eea56fbf59a\",\"operation\":\"add\",\"category\":\"facts\",\"text\":\"Подія номер 0: довгий опис довгий опис довгий опис довгий опис довгий опис довгий опис довгий опис довгий опис \",\"character_ids\":[],\"source_version_id\":\"00000000000000080000000000abcdef\",\"quote\":\"Юлія чекала у кухні.\"},{\"event_id\":\"me_ad87d5ad2b0b13b5500c90f9\",\"claim_id\":\"mc_c11e4c110635cc1688d4be4e\",\"operation\":\"add\",\"category\":\"facts\",\"text\":\"Подія номер 1: довгий опис довгий опис довгий опис довгий опис довгий опис довгий опис довгий опис довгий опис \",\"character_ids\":[],\"source_version_id\":\"00000000000000080000000000abcdef\",\"quote\":\"Юлія чекала у кухні.\"},{\"event_id\":\"me_1d1af0d87d012d04dbbdf9db\",\"claim_id\":\"mc_a3830925b17a277958e0c57a\",\"operation\":\"add\",\"category\":\"facts\",\"text\":\"Подія номер 2: довгий опис довгий опис довгий опис довгий опис довгий опис довгий опис довгий опис довгий опис \",\"character_ids\":[],\"source_version_id\":\"00000000000000080000000000abcdef\",\"quote\":\"Юлія чекала у кухні.\"},{\"event_id\":\"me_5cbcd4ac945e19f61e91df82\",\"claim_id\":\"mc_e382c535a9d42882bc559ca0\",\"operation\":\"add\",\"category\":\"facts\",\"text\":\"Подія номер 3: довгий опис довгий опис довгий опис довгий опис довгий опис довгий опис довгий опис довгий опис \",\"character_ids\":[],\"source_version_id\":\"00000000000000080000000000abcdef\",\"quote\":\"Юлія чекала у кухні.\"},{\"event_id\":\"me_7de5247e5a0018edace39963\",\"claim_id\":\"mc_2ab702ed5afd5bc74b64a8e0\",\"operation\":\"add\",\"category\":\"facts\",\"text\":\"Подія номер 4: довгий опис довгий опис довгий опис довгий опис довгий опис довгий опис довгий опис довгий опис \",\"character_ids\":[],\"source_version_id\":\"00000000000000080000000000abcdef\",\"quote\":\"Юлія чекала у кухні.\"},{\"event_id\":\"me_476de66b36ed1c13ee0c345b\",\"claim_id\":\"mc_33fe988df9e8d241097109d1\",\"operation\":\"add\",\"category\":\"facts\",\"text\":\"Подія номер 5: довгий опис довгий опис довгий опис довгий опис довгий опис довгий опис довгий опис довгий опис \",\"character_ids\":[],\"source_version_id\":\"00000000000000080000000000abcdef\",\"quote\":\"Юлія чекала у кухні.\"},{\"event_id\":\"me_af5b43f6d5fd1da8678f1059\",\"claim_id\":\"mc_8e96ba22663b883ce3c81e47\",\"operation\":\"add\",\"category\":\"facts\",\"text\":\"Подія номер 6: довгий опис довгий опис довгий опис довгий опис довгий опис довгий опис довгий опис довгий опис \",\"character_ids\":[],\"source_version_id\":\"00000000000000080000000000abcdef\",\"quote\":\"Юлія чекала у кухні.\"},{\"event_id\":\"me_6f213eca1fbbed183de5b6bf\",\"claim_id\":\"mc_40654fd93ad6fab103ae8019\",\"operation\":\"add\",\"category\":\"facts\",\"text\":\"Подія номер 7: довгий опис довгий опис довгий опис довгий опис довгий опис довгий опис довгий опис довгий опис \",\"character_ids\":[],\"source_version_id\":\"00000000000000080000000000abcdef\",\"quote\":\"Юлія чекала у кухні.\"},{\"event_id\":\"me_9e9d56bcb12c4fc0995be895\",\"claim_id\":\"mc_582728e72ce463b496f0c84d\",\"operation\":\"add\",\"category\":\"facts\",\"text\":\"Подія номер 8: довгий опис довгий опис довгий опис довгий опис довгий опис довгий опис довгий опис довгий опис \",\"character_ids\":[],\"source_version_id\":\"00000000000000080000000000abcdef\",\"quote\":\"Юлія чекала у кухні.\"},{\"event_id\":\"me_eb0c7a3310089cd501eb762f\",\"claim_id\":\"mc_dfcb7a2a6ddccd0a8f98834c\",\"operation\":\"add\",\"category\":\"facts\",\"text\":\"Подія номер 9: довгий опис довгий опис довгий опис довгий опис довгий опис довгий опис довгий опис довгий опис \",\"character_ids\":[],\"source_version_id\":\"00000000000000080000000000abcdef\",\"quote\":\"Юлія чекала у кухні.\"},{\"event_id\":\"me_9587b7f2f95d082787bd16d6\",\"claim_id\":\"mc_4802167fbe4a9533f3298d76\",\"operation\":\"add\",\"category\":\"facts\",\"text\":\"Подія номер 10: довгий опис довгий опис довгий опис довгий опис довгий опис довгий опис довгий опис довгий опис \",\"character_ids\":[],\"source_version_id\":\"00000000000000080000000000abcdef\",\"quote\":\"Юлія чекала у кухні.\"},{\"event_id\":\"me_5940d8a4df1a7a7d0980cdee\",\"claim_id\":\"mc_1407999f9a97f8bf786717d3\",\"operation\":\"add\",\"category\":\"facts\",\"text\":\"Подія номер 11: довгий опис довгий опис довгий опис довгий опис довгий опис довгий опис довгий опис довгий опис \",\"character_ids\":[],\"source_version_id\":\"00000000000000080000000000abcdef\",\"quote\":\"Юлія чекала у кухні.\"},{\"event_id\":\"me_f4a7938cf5c4eebf94cdcf7f\",\"claim_id\":\"mc_c3dcb45003f701329e7f9c73\",\"operation\":\"add\",\"category\":\"facts\",\"text\":\"Подія номер 12: довгий опис довгий опис довгий опис довгий опис довгий опис довгий опис довгий опис довгий опис \",\"character_ids\":[],\"source_version_id\":\"00000000000000080000000000abcdef\",\"quote\":\"Юлія чекала у кухні.\"},{\"event_id\":\"me_eb2bb567fa40ed9ccb34c1f9\",\"claim_id\":\"mc_5234f909b09dfe8c912304ba\",\"operation\":\"add\",\"category\":\"facts\",\"text\":\"Подія номер 13: довгий опис довгий опис довгий опис довгий опис довгий опис довгий опис довгий опис довгий опис \",\"character_ids\":[],\"source_version_id\":\"00000000000000080000000000abcdef\",\"quote\":\"Юлія чекала у кухні.\"},{\"event_id\":\"me_bebc8cd1306dda3208325f30\",\"claim_id\":\"mc_d8cd3a0c13ac38725772fdbf\",\"operation\":\"add\",\"category\":\"facts\",\"text\":\"Подія номер 14: довгий опис довгий опис довгий опис довгий опис довгий опис довгий опис довгий опис довгий опис \",\"character_ids\":[],\"source_version_id\":\"00000000000000080000000000abcdef\",\"quote\":\"Юлія чекала у кухні.\"},{\"event_id\":\"me_0353540f0e0a4b919ad702ef\",\"claim_id\":\"mc_28b01e57e2c91a13231c248f\",\"operation\":\"add\",\"category\":\"facts\",\"text\":\"Подія номер 15: довгий опис довгий опис довгий опис довгий опис довгий опис довгий опис довгий опис довгий опис \",\"character_ids\":[],\"source_version_id\":\"00000000000000080000000000abcdef\",\"quote\":\"Юлія чекала у кухні.\"},{\"event_id\":\"me_7e1f53160f75d8cb327d0e2e\",\"claim_id\":\"mc_caf9e831f24bc639d213c385\",\"operation\":\"add\",\"category\":\"facts\",\"text\":\"Подія номер 16: довгий опис довгий опис довгий опис довгий опис довгий опис довгий опис довгий опис довгий опис \",\"character_ids\":[],\"source_version_id\":\"00000000000000080000000000abcdef\",\"quote\":\"Юлія чекала у кухні.\"},{\"event_id\":\"me_e788b449db59a8a481da790e\",\"claim_id\":\"mc_f88dc939a98c8c5c04bee6e3\",\"operation\":\"add\",\"category\":\"facts\",\"text\":\"Подія номер 17: довгий опис довгий опис довгий опис довгий опис довгий опис довгий опис довгий опис довгий опис \",\"character_ids\":[],\"source_version_id\":\"00000000000000080000000000abcdef\",\"quote\":\"Юлія чекала у кухні.\"},{\"event_id\":\"me_d4f674295feff52300820c65\",\"claim_id\":\"mc_640957ff330260e4df6dbc76\",\"operation\":\"add\",\"category\":\"facts\",\"text\":\"Подія номер 18: довгий опис довгий опис довгий опис довгий опис довгий опис довгий опис довгий опис довгий опис \",\"character_ids\":[],\"source_version_id\":\"00000000000000080000000000abcdef\",\"quote\":\"Юлія чекала у кухні.\"},{\"event_id\":\"me_11e26abb6f16bcdbd55a5e46\",\"claim_id\":\"mc_074e2938e17d9bcf4838354d\",\"operation\":\"add\",\"category\":\"facts\",\"text\":\"Подія номер 19: довгий опис довгий опис довгий опис довгий опис довгий опис довгий опис довгий опис довгий опис \",\"character_ids\":[],\"source_version_id\":\"00000000000000080000000000abcdef\",\"quote\":\"Юлія чекала у кухні.\"},{\"event_id\":\"me_384e285208f5f87766debf9c\",\"claim_id\":\"mc_542bdf97991973a139923fd3\",\"operation\":\"add\",\"category\":\"facts\",\"text\":\"Подія номер 20: довгий опис довгий опис довгий опис довгий опис довгий опис довгий опис довгий опис довгий опис \",\"character_ids\":[],\"source_version_id\":\"00000000000000080000000000abcdef\",\"quote\":\"Юлія чекала у кухні.\"},{\"event_id\":\"me_020a4e54cb47f4803485cc36\",\"claim_id\":\"mc_39ddb5b7ec4484c07b4eed80\",\"operation\":\"add\",\"category\":\"facts\",\"text\":\"Подія номер 21: довгий опис довгий опис довгий опис довгий опис довгий опис довгий опис довгий опис довгий опис \",\"character_ids\":[],\"source_version_id\":\"00000000000000080000000000abcdef\",\"quote\":\"Юлія чекала у кухні.\"},{\"event_id\":\"me_6d3e21d8339c037fac37f602\",\"claim_id\":\"mc_8594bb3caeb4c6e817253cf6\",\"operation\":\"add\",\"category\":\"facts\",\"text\":\"Подія номер 22: довгий опис довгий опис довгий опис довгий опис довгий опис довгий опис довгий опис довгий опис \",\"character_ids\":[],\"source_version_id\":\"00000000000000080000000000abcdef\",\"quote\":\"Юлія чекала у кухні.\"},{\"event_id\":\"me_658fa63e063f45859f6394fc\",\"claim_id\":\"mc_13407fbffd825bca44dda2ec\",\"operation\":\"add\",\"category\":\"facts\",\"text\":\"Подія номер 23: довгий опис довгий опис довгий опис довгий опис довгий опис довгий опис довгий опис довгий опис \",\"character_ids\":[],\"source_version_id\":\"00000000000000080000000000abcdef\",\"quote\":\"Юлія чекала у кухні.\"},{\"event_id\":\"me_f8f64b8f6707c0123e9af2b2\",\"claim_id\":\"mc_b07d3145ce1e70ea13b7546f\",\"operation\":\"add\",\"category\":\"facts\",\"text\":\"Подія номер 24: довгий опис довгий опис довгий опис довгий опис довгий опис довгий опис довгий опис довгий опис \",\"character_ids\":[],\"source_version_id\":\"00000000000000080000000000abcdef\",\"quote\":\"Юлія чекала у кухні.\"},{\"event_id\":\"me_f492fe94086b3bf20ed904b5\",\"claim_id\":\"mc_a325eb6e874c7ed5911f43de\",\"operation\":\"add\",\"category\":\"facts\",\"text\":\"Подія номер 25: довгий опис довгий опис довгий опис довгий опис довгий опис довгий опис довгий опис довгий опис \",\"character_ids\":[],\"source_version_id\":\"00000000000000080000000000abcdef\",\"quote\":\"Юлія чекала у кухні.\"},{\"event_id\":\"me_ff28567aefdaa0ee4c6fad7c\",\"claim_id\":\"mc_310884f2b46a52dc9fbb9446\",\"operation\":\"add\",\"category\":\"facts\",\"text\":\"Подія номер 26: довгий опис довгий опис довгий опис довгий опис довгий опис довгий опис довгий опис довгий опис \",\"character_ids\":[],\"source_version_id\":\"00000000000000080000000000abcdef\",\"quote\":\"Юлія чекала у кухні.\"},{\"event_id\":\"me_36c0614b64358f6163ec2355\",\"claim_id\":\"mc_6ec7ba3d8d8c87e275e32c45\",\"operation\":\"add\",\"category\":\"facts\",\"text\":\"Подія номер 27: довгий опис довгий опис довгий опис довгий опис довгий опис довгий опис довгий опис довгий опис \",\"character_ids\":[],\"source_version_id\":\"00000000000000080000000000abcdef\",\"quote\":\"Юлія чекала у кухні.\"},{\"event_id\":\"me_4f85ea5f8d8ce4204a4b187a\",\"claim_id\":\"mc_980606b81d0bf2eadebdcd83\",\"operation\":\"add\",\"category\":\"facts\",\"text\":\"Подія номер 28: довгий опис довгий опис довгий опис довгий опис довгий опис довгий опис довгий опис довгий опис \",\"character_ids\":[],\"source_version_id\":\"00000000000000080000000000abcdef\",\"quote\":\"Юлія чекала у кухні.\"},{\"event_id\":\"me_aef488729bb763614cc9b296\",\"claim_id\":\"mc_21143dfe12b4481764beb387\",\"operation\":\"add\",\"category\":\"facts\",\"text\":\"Подія номер 29: довгий опис довгий опис довгий опис довгий опис довгий опис довгий опис довгий опис довгий опис \",\"character_ids\":[],\"source_version_id\":\"00000000000000080000000000abcdef\",\"quote\":\"Юлія чекала у кухні.\"},{\"event_id\":\"me_38fab986015520b0732ce98a\",\"claim_id\":\"mc_52934fe79727d71b80d87a25\",\"operation\":\"add\",\"category\":\"facts\",\"text\":\"Подія номер 30: довгий опис довгий опис довгий опис довгий опис довгий опис довгий опис довгий опис довгий опис \",\"character_ids\":[],\"source_version_id\":\"00000000000000080000000000abcdef\",\"quote\":\"Юлія чекала у кухні.\"},{\"event_id\":\"me_e0f8aabec0c45402c9e4edf5\",\"claim_id\":\"mc_1fe0efc2ca510e5a924bc12c\",\"operation\":\"add\",\"category\":\"facts\",\"text\":\"Подія номер 31: довгий опис довгий опис довгий опис довгий опис довгий опис довгий опис довгий опис довгий опис \",\"character_ids\":[],\"source_version_id\":\"00000000000000080000000000abcdef\",\"quote\":\"Юлія чекала у кухні.\"},{\"event_id\":\"me_bee4da5fa46b8b44ee683111\",\"claim_id\":\"mc_06339426f5478f3fa03a4b5d\",\"operation\":\"add\",\"category\":\"facts\",\"text\":\"Подія номер 32: довгий опис довгий опис довгий опис довгий опис довгий опис довгий опис довгий опис довгий опис \",\"character_ids\":[],\"source_version_id\":\"00000000000000080000000000abcdef\",\"quote\":\"Юлія чекала у кухні.\"},{\"event_id\":\"me_9dd713c447e923e05945282d\",\"claim_id\":\"mc_3bcb7e77c0fb2f8a3db934ec\",\"operation\":\"add\",\"category\":\"facts\",\"text\":\"Подія номер 33: довгий опис довгий опис довгий опис довгий опис довгий опис довгий опис довгий опис довгий опис \",\"character_ids\":[],\"source_version_id\":\"00000000000000080000000000abcdef\",\"quote\":\"Юлія чекала у кухні.\"},{\"event_id\":\"me_3389a06bc55f215e8e16c85b\",\"claim_id\":\"mc_23f7be4fe170dcb3b19628d9\",\"operation\":\"add\",\"category\":\"facts\",\"text\":\"Подія номер 34: довгий опис довгий опис довгий опис довгий опис довгий опис довгий опис довгий опис довгий опис \",\"character_ids\":[],\"source_version_id\":\"00000000000000080000000000abcdef\",\"quote\":\"Юлія чекала у кухні.\"},{\"event_id\":\"me_b401213ed516773e4d269abc\",\"claim_id\":\"mc_24da083f4eb06df8cec62e7e\",\"operation\":\"add\",\"category\":\"facts\",\"text\":\"Подія номер 35: довгий опис довгий опис довгий опис довгий опис довгий опис довгий опис довгий опис довгий опис \",\"character_ids\":[],\"source_version_id\":\"00000000000000080000000000abcdef\",\"quote\":\"Юлія чекала у кухні.\"},{\"event_id\":\"me_e8a92744d5c13a43ebb53924\",\"claim_id\":\"mc_04887e386cd815a30ed00811\",\"operation\":\"add\",\"category\":\"facts\",\"text\":\"Подія номер 36: довгий опис довгий опис довгий опис довгий опис довгий опис довгий опис довгий опис довгий опис \",\"character_ids\":[],\"source_version_id\":\"00000000000000080000000000abcdef\",\"quote\":\"Юлія чекала у кухні.\"},{\"event_id\":\"me_3bd60ab27471a15e370a92cb\",\"claim_id\":\"mc_1ae9eab59738efccc993b7e7\",\"operation\":\"add\",\"category\":\"facts\",\"text\":\"Подія номер 37: довгий опис довгий опис довгий опис довгий опис довгий опис довгий опис довгий опис довгий опис \",\"character_ids\":[],\"source_version_id\":\"00000000000000080000000000abcdef\",\"quote\":\"Юлія чекала у кухні.\"},{\"event_id\":\"me_69e86c8c0f7a7e7dd447fe32\",\"claim_id\":\"mc_642656cb204ac364cae0ccba\",\"operation\":\"add\",\"category\":\"facts\",\"text\":\"Подія номер 38: довгий опис довгий опис довгий опис довгий опис довгий опис довгий опис довгий опис довгий опис \",\"character_ids\":[],\"source_version_id\":\"00000000000000080000000000abcdef\",\"quote\":\"Юлія чекала у кухні.\"},{\"event_id\":\"me_258f77a7cee37c5135bcb72d\",\"claim_id\":\"mc_ed93d15707961033c43a809a\",\"operation\":\"add\",\"category\":\"facts\",\"text\":\"Подія номер 39: довгий опис довгий опис довгий опис довгий опис довгий опис довгий опис довгий опис довгий опис \",\"character_ids\":[],\"source_version_id\":\"00000000000000080000000000abcdef\",\"quote\":\"Юлія чекала у кухні.\"}]}",
+  "expected_source_prose_ids": "[\"00000000000000080000000000abcdef\", \"00000000000000120000000000abcdef\"]",
+  "memory_allowed_character_ids": "[\"j\"]",
+  "memory_wire_version": "5",
+  "memory_schema_bounds": "{\"fragment_ids\": [\"f000001\"], \"mutable\": {\"character_states\": [\"mc_0bf4db24bb1212fd67cd69f8\", \"mc_262082d5f683409fbc7412ed\"]}, \"threads\": [], \"character_ids\": [\"j\"], \"tracked\": {\"j\": [\"clothing\", \"carried\", \"location\", \"body\", \"company\"]}, \"unestablished\": {\"j\": []}, \"day_change\": {\"j\": false}, \"slot_registry\": \"core-slots-v1\", \"location_ids\": [\"loc_8c3c6e4783254f22\", \"loc_5ba87bb5bf1244d9\"], \"participant_ids\": [\"j\"]}",
+  "memory_tracked": "[\"j\"]"
+ },
+ "memory_metrics": {
+  "projection_version": "memory-catalog-v4-narrow",
+  "journal_chars": 14846,
+  "catalog_chars": 659,
+  "event_count": 43,
+  "narrow": {
+   "hidden": 40,
+   "mutable_shown": 2,
+   "immutable_shown": 1
+  }
+ },
+ "context_warnings": [
+  "Каталог пам’яті звужено: 40 записів не показано моделі; оновити їх у цьому запуску неможливо, а повтор уже відомого факту можливий."
+ ],
+ "context_breakdown": {
+  "parts": [
+   {
+    "kind": "system",
+    "characters": 6,
+    "request_bytes": 6,
+    "estimated_tokens": 6
+   },
+   {
+    "kind": "other",
+    "characters": 1150,
+    "request_bytes": 1703,
+    "estimated_tokens": 1703
+   },
+   {
+    "kind": "memory",
+    "characters": 385,
+    "request_bytes": 504,
+    "estimated_tokens": 504
+   },
+   {
+    "kind": "prose",
+    "characters": 105,
+    "request_bytes": 150,
+    "estimated_tokens": 150
+   },
+   {
+    "kind": "protocol",
+    "characters": null,
+    "request_bytes": 163,
+    "estimated_tokens": 419
+   }
+  ],
+  "request_bytes": 2526,
+  "estimated_input_tokens": 2782,
+  "method": "utf8_body_conservative",
+  "confidence": "heuristic",
+  "context_tokens": 262144,
+  "output_reserve": 2048,
+  "input_budget": 260096,
+  "max_input_chars": 6868,
+  "input_characters": 1658,
+  "allocation": "proportional_json_bytes_not_tokenizer"
+ },
+ "policy_role": null,
+ "policy_rating": null
+}
