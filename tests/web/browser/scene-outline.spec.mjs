@@ -182,8 +182,10 @@ test('a choice of this page wins over a value the storage could not replace',asy
 
 test('the outline guards hold while the version history cannot be loaded',async({page,request})=>{
   const f=await(await request.post('/test-scene-outline')).json();
-  await page.route(/\/api\/scenes\/[^/]+\/versions/,route=>route.fulfill({status:500,contentType:'application/json',body:'{"detail":"down"}'}));
+  let hits=0;
+  await page.route(/\/api\/scenes\/[^/]+\/versions/,route=>{hits++;return route.fulfill({status:500,contentType:'application/json',body:'{"detail":"down"}'})});
   await page.goto(`/stories/${f.story_id}?scene=${f.scene_id}&material=draft`);
+  await expect.poll(()=>hits).toBeGreaterThan(0);
   await expect(primary(page)).toHaveText('Відкрити Ghost Mode');
   await expect(page.locator('#workspace-use-draft')).toBeHidden();
   await expect(page.locator('#workspace-outline-badge')).toBeVisible();

@@ -13,7 +13,7 @@ from storygen.storage.repository import Repository
 STATIC = Path(__file__).resolve().parents[2] / 'src/storygen/web/static'
 TEMPLATE = Path(__file__).resolve().parents[2] / 'src/storygen/web/templates/story.html'
 KEYS = ('outline.variant_draft', 'outline.variant_outline', 'outline.save_and_write', 'outline.badge', 'outline.open_ghost',
-        'outline.unmark', 'outline.unmark_confirm', 'outline.status')
+        'outline.unmark', 'outline.unmark_confirm', 'outline.status', 'outline.variant_aria', 'outline.name')
 
 
 @pytest.mark.req('SCENE-OUTLINE')
