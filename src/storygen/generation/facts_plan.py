@@ -21,12 +21,14 @@ BYTES_PER_TOKEN = 2.4
 MEASURED = {'provider': 'anthropic', 'model': 'claude-sonnet-5-5', 'effort': 'medium'}
 
 
-def _scope(view, story, scene_id):
+def _scope(view, story, scene_id, pending=None):
     """The scenes the run would read: the named one, or every scene with finished prose and no fresh layer, book order."""
     from ..memory.story_time import is_flashback
     from ..storage.memory_facts import scene_facts
     from .memory_build import finished_prose
     scenes = view.list_scenes(story.id)
+    if pending is not None:  # a resume reads what its checkpoint still has to ask, whatever else changed in the book
+        return [s for s in scenes if s.id in pending]
     if scene_id is not None:
         scene = next((s for s in scenes if s.id == scene_id), None)
         if scene is None:
@@ -57,7 +59,7 @@ def _cost(repo, settings, sizes: list[int], calls_bound: int) -> dict:
     return {'per_call_usd': usd(per_call), 'total_usd': usd(per_call * calls_bound), 'typical_usd': usd(typical), 'reason': None}
 
 
-def facts_plan(repo, story_id: str, scene_id: str | None = None, view=None) -> dict:
+def facts_plan(repo, story_id: str, scene_id: str | None = None, view=None, pending=None) -> dict:
     from ..characters.extract_plan import NO_BUDGET_LIMIT, _tariff
     from .audit_cost import CLOUD
     view = view if view is not None else repo.context_view(story_id)
@@ -66,7 +68,7 @@ def facts_plan(repo, story_id: str, scene_id: str | None = None, view=None) -> d
     result = {'ready': False, 'reason': None, 'scenes': [], 'skipped': [], 'calls_bound': 0,
               'cost': {'per_call_usd': None, 'total_usd': None, 'typical_usd': None, 'reason': None}, 'model': None,
               'measured': MEASURED, 'experimental': story.language != 'en', 'plan_fingerprint': None}
-    scope = _scope(view, story, scene_id)
+    scope = _scope(view, story, scene_id, pending)
     if settings is None:
         result['reason'] = NO_AUDITOR
         return result
@@ -111,8 +113,8 @@ def facts_plan(repo, story_id: str, scene_id: str | None = None, view=None) -> d
     return result
 
 
-def readiness(repo, request, view=None) -> dict:
+def readiness(repo, request, view=None, pending=None) -> dict:
     """The readiness shape of the queue (`generation.readiness.preview`) over the pass plan."""
-    plan = facts_plan(repo, request.story_id, request.scene_id, view)
+    plan = facts_plan(repo, request.story_id, request.scene_id, view, pending)
     roles = {'auditor': {key: plan['model'][key] for key in ('provider', 'model')}} if plan['model'] else {}
     return {**plan, 'roles': roles, 'calls': plan['calls_bound'], 'evaluator': None, 'warnings': []}

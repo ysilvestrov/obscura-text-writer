@@ -196,8 +196,11 @@ def execute(coordinator, run_id: str) -> None:
                 return _finish(coordinator, current, 'failed', str(exc))
         category = (attempt.context.get('memory_facts_failure') or {}).get('category')
         unsent = attempt.state == 'failed' and category in UNSENT_FAILURES
-        if not unsent:  # a completion refused before sending costs nothing
+        if unsent:  # the gateway refused before sending the completion: it costs nothing and the call is given back
+            checkpoint['calls'] -= 1
+        else:
             checkpoint['cost_nanos'] += _cost_nanos(attempt, checkpoint['per_call_usd'])
+        _save_checkpoint(coordinator, run_id, checkpoint)  # before the layer: a crash after it must not lose the cost
         saved = None
         if attempt.state == 'completed':  # the answer is paid: it is saved even while a cancel is pending
             saved = save_layer(repo, run_id, built, attempt)
@@ -221,8 +224,6 @@ def execute(coordinator, run_id: str) -> None:
                 else:
                     checkpoint['retried'] = True
             else:  # a provider or network error, a refusal: the run stops and can be resumed
-                if unsent:
-                    checkpoint['calls'] -= 1  # the gateway refused before sending the completion: the call is given back
                 coordinator._save(current)
                 return _finish(coordinator, current, 'failed', attempt.error)
             coordinator._save(current)

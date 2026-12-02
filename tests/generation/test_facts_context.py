@@ -50,6 +50,34 @@ def test_own_memory_not_required(tmp_path):
     repo, story, s1, s2 = book(tmp_path)
     set_prose(repo, s2, P2 + ' Далі.')
     assert not isinstance(build_facts_context(repo, s2.id, role()), str)
+    with repo.db.connection() as db:
+        db.execute('BEGIN IMMEDIATE')
+        scene = repo.get_scene(s2.id)
+        repo._save_scene(db, scene.model_copy(update={'heads': {'prose': scene.heads['prose']}}))
+    assert not isinstance(build_facts_context(repo, s2.id, role()), str)
+
+
+@pytest.mark.req('MEMORY-FACTS')
+def test_series_start_is_the_first_source_of_the_overlay(tmp_path):
+    from storygen.storage import series as store
+    from tests.memory.merge_helpers import arc_book, fact, save_scene_journal
+    from storygen.memory.series_start import read_series_start
+    from tests.series.helpers import into_series
+    repo = Repository(tmp_path / 'series')
+    item = store.create_series(repo, 'Серія')
+    _, first, _ = arc_book(tmp_path, 'A', [['A']], repo=repo)
+    into_series(repo, first, item.id, 1)
+    _, story, scenes = arc_book(tmp_path, 'A A', [['A']], repo=repo, only={99})
+    story = into_series(repo, story, item.id, 2)
+    start = read_series_start(repo.read_text(story.series_start_version_id), story.series_start_version_id).journal
+    scene = repo.get_scene(scenes[0].id)
+    save_scene_journal(repo, scene, start, [fact('Подія 1', scene.heads['prose'])])
+    quote = repo.read_text(scene.heads['prose'])
+    layer(repo, repo.get_scene(scene.id), rows=(('Сталий факт', quote),))
+    bundle = build_facts_context(repo, scenes[1].id, role())
+    past = load_memory(bundle.fragments['previous_memory'])
+    assert past.source_prose_ids[0] == story.series_start_version_id and start.events
+    assert [e.text for e in past.events] == [*(e.text for e in start.events), 'Подія 1', 'Сталий факт']
 
 
 @pytest.mark.req('MEMORY-FACTS')
@@ -131,14 +159,13 @@ def test_bad_overlay(tmp_path, monkeypatch):
 
 
 @pytest.mark.req('MEMORY-FACTS')
-def test_rating_limit_is_the_reason(tmp_path, monkeypatch):
-    from storygen.rating import guard
-
-    def refuse(*_):
-        raise ValueError('Генерацію заблоковано')
+def test_rating_limit_is_the_reason(tmp_path):
+    from storygen.rating.guard import EMPTY_CAST
     repo, story, s1, s2 = book(tmp_path)
-    monkeypatch.setattr(guard, 'enforce_rating', refuse)
-    assert build_facts_context(repo, s2.id, role()) == 'Генерацію заблоковано'
+    with repo.db.connection() as db:
+        db.execute('BEGIN IMMEDIATE')
+        repo._save_scene(db, s2.model_copy(update={'content_rating': ContentRating(sexual=1, violence=0, themes=0)}))
+    assert build_facts_context(repo, s2.id, role()) == EMPTY_CAST.format(n=1)
 
 
 @pytest.mark.req('MEMORY-FACTS')

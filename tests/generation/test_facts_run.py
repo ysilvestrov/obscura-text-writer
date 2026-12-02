@@ -21,6 +21,7 @@ from storygen.run_models import Run, RunRequest
 from storygen.storage.integrity import check_integrity
 from storygen.storage.memory_facts import scene_facts
 from storygen.web.app import create_app
+from tests.characters.test_extract_plan import cloud_role
 from tests.generation.test_audit_run import drive
 from tests.generation.test_extract_run import BAD, FILTERED, PROVIDER_DOWN, REFUSED, Crash
 from tests.generation.test_facts_plan import book, cloud_book, set_role
@@ -254,6 +255,78 @@ def test_resume_finishes_when_no_scene_can_be_asked(tmp_path):
     worker.resume(run.id)
     run = drive(worker, run.id)
     assert run.state == 'completed' and skipped(run) == [(s, fr.SCENE_GONE) for s in scenes]
+
+
+@pytest.mark.req('MEMORY-FACTS')
+def test_single_scene_run_of_a_trashed_scene_can_be_previewed_and_cancelled(tmp_path):
+    repo, story, scenes = book(tmp_path)
+    worker, run = start(repo, story, Reader(PROVIDER_DOWN), scene_id=scenes[1])
+    assert drive(worker, run.id).state == 'failed'
+    with repo.db.connection() as db:
+        db.execute('BEGIN IMMEDIATE')
+        repo._save_scene(db, repo.get_scene(scenes[1]).model_copy(update={'trashed_at': now()}))
+    assert worker.run_readiness(run.id)['scenes'] == []
+    with pytest.raises(KeyError, match='Сцена у кошику'):  # the queue refuses a run of a trashed scene in every mode
+        worker.resume(run.id)
+    assert worker.cancel(run.id).state == 'cancelled' and summary(worker.get_run(run.id))['partial']
+
+
+@pytest.mark.req('MEMORY-FACTS')
+def test_resume_preview_reads_only_the_pending_scenes(tmp_path):
+    repo, story, scenes = book(tmp_path)
+    worker, run = start(repo, story, Reader(AUTO, PROVIDER_DOWN))
+    assert drive(worker, run.id).state == 'failed'
+    set_prose(repo, repo.get_scene(scenes[0]), 'Нова проза. Том удома.')
+    seen = worker.run_readiness(run.id)
+    assert {*seen['scenes'], *(item['scene_id'] for item in seen['skipped'])} == set(scenes[1:])
+
+
+@pytest.mark.req('MEMORY-FACTS')
+def test_resume_with_a_spent_bound_needs_no_budget(tmp_path):
+    repo, story, scenes = book(tmp_path)
+    worker, run = start(repo, story, Reader(PROVIDER_DOWN))
+    run = drive(worker, run.id)
+    run.checkpoint['calls'] = run.checkpoint['calls_bound']
+    worker._save(run)
+    set_role(repo, story, cloud_role())
+    assert worker.run_readiness(run.id)['ready'] is True
+    worker.resume(run.id)
+    run = drive(worker, run.id)
+    assert run.state == 'completed' and skipped(run) == [(s, SKIP_BOUND) for s in scenes]
+
+
+@pytest.mark.req('MEMORY-FACTS')
+def test_cost_of_a_call_survives_a_crash_after_its_layer(tmp_path, monkeypatch):
+    repo, story, scenes = cloud_book(tmp_path, count=1)
+    worker, run = start(repo, story, Reader())
+    save = fr.save_layer
+
+    def dies(*args):
+        save(*args)
+        raise Crash()
+    monkeypatch.setattr(fr, 'save_layer', dies)
+    monkeypatch.setattr(fr, '_cost_nanos', lambda *_: 42_000_000)
+    with pytest.raises(Crash):
+        drive(worker, run.id)
+    worker.recover_interrupted()
+    worker.resume(run.id)
+    assert summary(drive(worker, run.id))['cost_usd'] == '0.0420'
+
+
+@pytest.mark.req('MEMORY-FACTS')
+def test_cancel_right_after_an_unsent_call_gives_it_back(tmp_path, monkeypatch):
+    from storygen.generation import stages
+    repo, story, scenes = book(tmp_path)
+    worker, run = start(repo, story, Reader(UNSENT))
+    stage = stages.execute_stage
+
+    def then_cancel(*args, **kwargs):
+        attempt = stage(*args, **kwargs)
+        worker.cancel(run.id)
+        return attempt
+    monkeypatch.setattr(stages, 'execute_stage', then_cancel)
+    run = drive(worker, run.id)
+    assert run.state == 'cancelled' and summary(run)['calls'] == 0
 
 
 @pytest.mark.req('MEMORY-FACTS')

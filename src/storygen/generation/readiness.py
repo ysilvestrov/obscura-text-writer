@@ -294,8 +294,8 @@ def pending_preview(repo,run):
         return result
     if run.request.mode=='memory_facts':
         from .facts_plan import readiness
-        result=readiness(repo,run.request)
         checkpoint=run.checkpoint or {}
+        result=readiness(repo,run.request,pending=checkpoint['pending'] if checkpoint.get('phase')=='reading' else None)
         if checkpoint.get('phase')=='reading':  # a resume calls at most what is left of the bound priced at start
             from .audit_cost import usd
             from ..billing.models import money
@@ -304,7 +304,7 @@ def pending_preview(repo,run):
             total=usd(money(per_call)*left) if per_call is not None else None
             result.update(calls=left,cost={'per_call_usd':per_call,'total_usd':total,'typical_usd':None,
                                            'reason':None if total is not None else result['cost']['reason']})
-            if result['model'] and not result['scenes']:  # no scene is left to ask: the run ends with its summary, no call
+            if result['model'] and not (result['scenes'] and left):  # nothing is left to ask: the run ends with its summary
                 result.update(ready=True,reason=None)
         return result
     if run.request.mode=='audit':

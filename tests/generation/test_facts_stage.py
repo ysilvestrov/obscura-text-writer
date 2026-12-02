@@ -4,6 +4,7 @@ import threading
 
 import pytest
 
+from storygen.generation.broken_text import failure_message
 from storygen.generation.facts_context import FACTS_REFUSED, build_facts_context
 from storygen.generation.stages import execute_stage
 from storygen.memory.journal import MemoryEvent
@@ -67,21 +68,19 @@ def test_malformed_answer_is_protocol(tmp_path, raw):
     assert failure(attempt)['category'] == 'protocol' and attempt.error
 
 
-@pytest.mark.parametrize('text, terminal, category', [
-    ('{"schema', {'finish_reason': 'length'}, 'output_limit'),
-    ('', {}, 'empty_output'),
-    (v5_response(add=[add('Анна ход�ть')]), {}, 'broken_output'),
-    ('{', {'finish_reason': 'content_filter'}, 'refusal_content'),
-    ('Не можу допомогти.', {'refusal': True}, 'refusal_unknown'),
-    ('', {'type': 'error', 'finish_reason': None, 'message': 'Немає зв’язку', 'failure': {'category': 'technical', 'message': 'x'}}, 'technical'),
+@pytest.mark.parametrize('text, terminal, category, message', [
+    ('{"schema', {'finish_reason': 'length'}, 'output_limit', 'Вичерпано ліміт відповіді'),
+    ('', {}, 'empty_output', 'Модель не дала відповіді'),
+    (v5_response(add=[add('Анна ход�ть')]), {}, 'broken_output', failure_message(1)),
+    ('{', {'finish_reason': 'content_filter'}, 'refusal_content', FACTS_REFUSED),
+    ('Не можу допомогти.', {'refusal': True}, 'refusal_unknown', FACTS_REFUSED),
+    ('', {'type': 'error', 'finish_reason': None, 'message': 'Немає зв’язку', 'failure': {'category': 'technical', 'message': 'x'}}, 'technical', 'Немає зв’язку'),
 ])
 @pytest.mark.req('MEMORY-FACTS')
-def test_failure_categories(tmp_path, text, terminal, category):
+def test_failure_categories(tmp_path, text, terminal, category, message):
     _, _, attempt = run(tmp_path, text, **terminal)
     found = failure(attempt)
-    assert found['category'] == category and found['message'] == attempt.error
-    if category.startswith('refusal'):
-        assert attempt.error == FACTS_REFUSED or terminal.get('message')
+    assert (found['category'], found['message'], attempt.error) == (category, message, message)
 
 
 @pytest.mark.req('MEMORY-FACTS')
