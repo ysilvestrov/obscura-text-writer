@@ -574,3 +574,11 @@ def test_config_cost_of_d_and_a_filter_only_scene():
     filt = {('control', 's1', '1'): 0.02, ('control', 's2', '1'): 0.01, ('control', 's9', '1'): 1.0}
     judged = {('control', 's1', '1'), ('control', 's2', '1'), ('control', 's9', '1')}
     assert rp._config_cost(arb, filt, judged) == {'control': pytest.approx(0.018)}
+
+
+def test_kept_t_shows_at_or_above_t_and_judges_below():
+    pairs = _scored(5, 40, 60, 95)
+    dec = {cards.key(pairs[0]): 'drop', cards.key(pairs[1]): 'drop', cards.key(pairs[2]): 'keep'}
+    assert [p['confidence'] for p in cards.kept_t(pairs, 50, dec)] == [60, 95]
+    assert [p['confidence'] for p in cards.kept_t(pairs, 30, dec)] == [40, 60, 95]   # >= t shown without the judge
+    assert [p['confidence'] for p in cards.kept_t(pairs, 100, {})] == [5, 40, 60, 95]  # no decision -> kept

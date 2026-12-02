@@ -39,6 +39,7 @@ SCENE_COST_GATE = Decimal('0.03')
 COMPLETION_TOKENS = 1000
 BASE = 'anne-full-sel40'
 CANON_EFFORT = 'low'
+T_SWEEP = tuple(range(10, 100, 10))  # iteration 4: thresholds of the single-threshold rule
 
 
 def out_dir(label: str) -> Path:
@@ -442,6 +443,22 @@ def cmd_analyze_v2(a, client=None) -> int:
             fa.append(f)
         recall, _, fa10k = summary(hits, fa)
         curve[th] = {'recall_all27': recall['all27'], 'alarms_per_10k': fa10k}
+    t_curve = {}
+    if not filt['stopped']:
+        for t in T_SWEEP:
+            def keep_t(arm, r, sid, ps, t=t):
+                return cards.kept_t(ps, t, decisions(arm, r, sid))
+            hits, fa = [], []
+            for r in reps:
+                h, f, _ = score_rep(keep_t, r, f'cards4:t{t}:r{r}')
+                hits.append(h)
+                fa.append(f)
+            recall, _, fa10k = summary(hits, fa)
+            unjudged = sum(1 for arm, rr in res['arms'].items() for r, scenes in rr.items()
+                           for sid, ps in scenes.items() for p in ps
+                           if p['confidence'] < t and cards.key(p) not in decisions(arm, r, sid))
+            t_curve[t] = {'recall_all27': recall['all27'], 'alarms_per_10k': fa10k,
+                          'below_t_without_decision': unjudged}
     bands = {arm: {'low': 0, 'mid': 0, 'high': 0} for arm in res['arms']}
     for arm, rr in res['arms'].items():
         for scenes in rr.values():
@@ -452,7 +469,8 @@ def cmd_analyze_v2(a, client=None) -> int:
     scored = {c: r for c, r in results.items() if 'skipped' not in r}
     summary_out = {'label': a.label, 'tag': tag, 'control_words': words, 'selected': _select(scored),
                    'filter': {k: v for k, v in filt.items() if k not in ('arms', 'reasons')}, 'bands': bands,
-                   'bad_confidence': res.get('bad_confidence', 0), 'threshold_curve_B': curve}
+                   'bad_confidence': res.get('bad_confidence', 0), 'threshold_curve_B': curve,
+                   't_rule_curve': t_curve}
     report_dir = Path(a.report_dir or APP)
     for c, r in results.items():
         _save(report_dir / f'results-{c}.json', r)
