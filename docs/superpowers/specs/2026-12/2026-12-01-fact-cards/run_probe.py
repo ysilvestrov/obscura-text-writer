@@ -458,7 +458,8 @@ def cmd_analyze_v2(a, client=None) -> int:
                            for sid, ps in scenes.items() for p in ps
                            if p['confidence'] < t and cards.key(p) not in decisions(arm, r, sid))
             t_curve[t] = {'recall_all27': recall['all27'], 'alarms_per_10k': fa10k,
-                          'below_t_without_decision': unjudged}
+                          'below_t_without_decision': unjudged,
+                          'per_patch_found': {e: sum(e in h for h in hits) for e in sorted(errors)}}
     bands = {arm: {'low': 0, 'mid': 0, 'high': 0} for arm in res['arms']}
     for arm, rr in res['arms'].items():
         for scenes in rr.values():
