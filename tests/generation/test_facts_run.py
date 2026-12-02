@@ -1,0 +1,438 @@
+"""MEMORY-FACTS-S06: the queue run `memory_facts` saves the stable facts of scenes in reading order (neutral texts)."""
+import json
+
+import pytest
+from fastapi.testclient import TestClient
+
+from storygen.application.settings import AppSettings
+from storygen.billing.models import BudgetError
+from storygen.characters.extract import SKIP_NO_ANSWER
+from storygen.domain import RevisionConflict, now
+from storygen.generation import facts_context as fc
+from storygen.generation import facts_run as fr
+from storygen.generation.entities_run import SKIP_BOUND
+from storygen.generation.facts_plan import FACTS_DONE, FACTS_PLAN_CHANGED, FACTS_RUNNING, facts_plan
+from storygen.generation.memory_build import MEMORY_BUILD_RUNNING
+from storygen.generation.worker import RunCoordinator
+from storygen.memory.journal import MemoryJournal
+from storygen.providers.policy import ModelPolicyBlocked
+from storygen.providers.streaming import GenerationEvent
+from storygen.run_models import Run, RunRequest
+from storygen.storage.integrity import check_integrity
+from storygen.storage.memory_facts import scene_facts
+from storygen.web.app import create_app
+from tests.generation.test_audit_run import drive
+from tests.generation.test_extract_run import BAD, FILTERED, PROVIDER_DOWN, REFUSED, Crash
+from tests.generation.test_facts_plan import book, cloud_book, set_role
+from tests.memory.wire_helpers import v5_response
+from tests.storage.test_memory_facts_store import set_memory, set_prose
+
+UNSENT = ('unsent', 'Ліміт бюджету вичерпано')
+CUT = ('cut',)
+AUTO = object()  # the default reply: one fact that names its scene
+EMPTY = v5_response()
+
+
+def add(text, fragment='f000001'):
+    return {'category': 'facts', 'text': text, 'evidence_ids': [fragment], 'entity_ids': []}
+
+
+class Reader:
+    """One reply per call: AUTO, a text, PROVIDER_DOWN, FILTERED, REFUSED, UNSENT, CUT or an exception to raise;
+    `during[i]` runs inside call i before the reply."""
+
+    def __init__(self, *replies, during=None):
+        self.replies, self.during, self.contexts = list(replies), during or {}, []
+
+    def stream(self, context, cancel):
+        index = len(self.contexts)
+        self.contexts.append(context)
+        if index in self.during:
+            self.during[index]()
+        reply = self.replies[index] if index < len(self.replies) else AUTO
+        if isinstance(reply, BaseException):
+            raise reply
+        if reply in (PROVIDER_DOWN, UNSENT):
+            category = 'budget' if reply == UNSENT else 'technical'
+            yield GenerationEvent(type='error', message=reply[1], failure={'category': category, 'message': reply[1]})
+            return
+        if reply in (FILTERED, CUT):
+            yield GenerationEvent(type='delta', text='{')
+            yield GenerationEvent(type='terminal', finish_reason='content_filter' if reply == FILTERED else 'length')
+            return
+        if reply == REFUSED:
+            yield GenerationEvent(type='delta', text='Не можу допомогти з цим.')
+            yield GenerationEvent(type='terminal', finish_reason='stop', refusal=True)
+            return
+        yield GenerationEvent(type='delta', text=v5_response(add=[add(f'Факт сцени {context.scene_id}')]) if reply is AUTO else reply)
+        yield GenerationEvent(type='terminal', finish_reason='stop')
+
+
+def start(repo, story, gateway, request_id='facts', scene_id=None, fingerprint=True):
+    worker = RunCoordinator(repo, gateway_factory=lambda _: gateway)
+    seen = facts_plan(repo, story, scene_id)['plan_fingerprint'] if fingerprint else None
+    run = worker.enqueue(RunRequest(story_id=story, mode='memory_facts', scene_id=scene_id, memory_facts_plan_fingerprint=seen), request_id)
+    return worker, run
+
+
+def asked(gateway):
+    return [context.scene_id for context in gateway.contexts]
+
+
+def summary(run):
+    assert run.checkpoint['phase'] == 'done', run.checkpoint
+    return run.checkpoint['summary']
+
+
+def skipped(run):
+    return [(item['scene_id'], item['reason']) for item in summary(run)['skipped']]
+
+
+def layers(repo, story):
+    view = repo.context_view(story)
+    return {s.id: [e.text for e in scene_facts(view, s).events] for s in view.peek_scenes(story) if scene_facts(view, s).fresh}
+
+
+def versions(repo, story):
+    return [v for v in repo.context_view(story).versions.values() if v.kind == 'memory_facts']
+
+
+def text(scene):
+    return f'Факт сцени {scene}'
+
+
+@pytest.mark.req('MEMORY-FACTS')
+def test_run_saves_layer_in_reading_order_and_second_request_sees_first_facts(tmp_path):
+    repo, story, scenes = book(tmp_path)
+    worker, run = start(repo, story, gateway := Reader())
+    assert run.tasks == [] and run.checkpoint is None
+    run = drive(worker, run.id)
+    assert run.state == 'completed', run.error
+    assert asked(gateway) == scenes and layers(repo, story) == {s: [text(s)] for s in scenes}
+    assert text(scenes[0]) not in gateway.contexts[0].user_text and text(scenes[0]) in gateway.contexts[1].user_text
+    assert text(scenes[0]) in gateway.contexts[2].user_text and text(scenes[1]) in gateway.contexts[2].user_text
+    assert summary(run) == {'scenes': 3, 'facts': 3, 'skipped': [], 'partial': False, 'calls': 3, 'cost_usd': '0.0000'}
+    assert all(v.source_run_id == run.id and v.input_refs == [] for v in versions(repo, story))
+    assert check_integrity(repo.root).issues == []
+
+
+@pytest.mark.req('MEMORY-FACTS')
+def test_explicit_scene_reads_only_it_again(tmp_path):
+    repo, story, scenes = book(tmp_path)
+    worker, run = start(repo, story, Reader())
+    drive(worker, run.id)
+    worker, run = start(repo, story, gateway := Reader(v5_response(add=[add('Новий факт')])), 'again', scene_id=scenes[1])
+    run = drive(worker, run.id)
+    assert asked(gateway) == [scenes[1]] and layers(repo, story)[scenes[1]] == ['Новий факт']
+    assert run.state == 'completed' and layers(repo, story)[scenes[0]] == [text(scenes[0])]
+
+
+@pytest.mark.req('MEMORY-FACTS')
+def test_empty_answer_list_is_saved_and_not_asked_again(tmp_path):
+    repo, story, scenes = book(tmp_path)
+    worker, run = start(repo, story, Reader(EMPTY, EMPTY, EMPTY))
+    run = drive(worker, run.id)
+    assert (summary(run)['scenes'], summary(run)['facts']) == (3, 0) and layers(repo, story) == {s: [] for s in scenes}
+    assert facts_plan(repo, story)['scenes'] == []
+
+
+@pytest.mark.parametrize('reply', [BAD, '', CUT, v5_response(add=[add('Бл�к')])], ids=['protocol', 'empty', 'cut', 'broken'])
+@pytest.mark.req('MEMORY-FACTS')
+def test_rejected_answer_retried_once_then_skipped(tmp_path, reply):
+    repo, story, scenes = book(tmp_path)
+    worker, run = start(repo, story, gateway := Reader(reply, reply, reply))
+    run = drive(worker, run.id)
+    assert run.state == 'completed', run.error
+    assert asked(gateway) == [scenes[0], scenes[0], scenes[1], scenes[1], scenes[2]]
+    assert skipped(run) == [(scenes[0], SKIP_NO_ANSWER)] and set(layers(repo, story)) == set(scenes[1:])
+    assert (summary(run)['calls'], summary(run)['partial']) == (5, False)
+
+
+@pytest.mark.req('MEMORY-FACTS')
+def test_calls_never_exceed_bound(tmp_path):
+    repo, story, scenes = book(tmp_path)
+    worker, run = start(repo, story, gateway := Reader(*[BAD] * 20))
+    run = drive(worker, run.id)
+    assert len(gateway.contexts) == 6 == summary(run)['calls'] == 2 * len(scenes)
+    assert skipped(run) == [(s, SKIP_NO_ANSWER) for s in scenes] and versions(repo, story) == []
+
+
+@pytest.mark.req('MEMORY-FACTS')
+def test_provider_failure_stops_and_resume_continues(tmp_path):
+    repo, story, scenes = book(tmp_path)
+    worker, run = start(repo, story, gateway := Reader(AUTO, PROVIDER_DOWN))
+    run = drive(worker, run.id)
+    assert (run.state, run.error) == ('failed', 'Провайдер недоступний')
+    assert run.checkpoint['pending'] == scenes[1:] and run.checkpoint['skipped'] == []
+    worker.resume(run.id)
+    run = drive(worker, run.id)
+    assert run.state == 'completed' and asked(gateway) == [scenes[0], scenes[1], scenes[1], scenes[2]]
+    assert (summary(run)['scenes'], summary(run)['calls']) == (3, 4)
+
+
+@pytest.mark.req('MEMORY-FACTS')
+def test_spent_bound_is_a_partial_summary(tmp_path):
+    repo, story, scenes = book(tmp_path, 1)
+    worker, run = start(repo, story, gateway := Reader(*[PROVIDER_DOWN] * 5))
+    for _ in range(2):
+        assert drive(worker, run.id).state == 'failed'
+        worker.resume(run.id)
+    run = drive(worker, run.id)
+    assert run.state == 'completed' and len(gateway.contexts) == 2
+    assert summary(run)['partial'] is True and skipped(run) == [(scenes[0], SKIP_BOUND)]
+
+
+@pytest.mark.req('MEMORY-FACTS')
+def test_unsent_call_is_given_back(tmp_path):
+    repo, story, scenes = book(tmp_path)
+    worker, run = start(repo, story, Reader(UNSENT))
+    run = drive(worker, run.id)
+    assert (run.state, run.checkpoint['calls'], run.checkpoint['pending']) == ('failed', 0, scenes)
+
+
+@pytest.mark.req('MEMORY-FACTS')
+def test_crash_inside_call_spends_it_and_finished_scenes_are_not_repeated(tmp_path):
+    repo, story, scenes = book(tmp_path)
+    worker, run = start(repo, story, gateway := Reader(AUTO, Crash()))
+    with pytest.raises(Crash):
+        drive(worker, run.id)
+    assert worker.get_run(run.id).checkpoint['calls'] == 2
+    worker.recover_interrupted()
+    worker.resume(run.id)
+    run = drive(worker, run.id)
+    assert run.state == 'completed' and asked(gateway) == [scenes[0], scenes[1], scenes[1], scenes[2]]
+    assert (summary(run)['calls'], summary(run)['scenes']) == (4, 3)
+
+
+@pytest.mark.req('MEMORY-FACTS')
+def test_prose_changed_during_call_keeps_answer_in_attempt(tmp_path):
+    repo, story, scenes = book(tmp_path)
+    worker, run = start(repo, story, Reader(during={2: lambda: set_prose(repo, repo.get_scene(scenes[2]), 'Інша проза.')}))
+    run = drive(worker, run.id)
+    assert run.state == 'completed' and skipped(run) == [(scenes[2], fr.PROSE_CHANGED)]
+    assert scenes[2] not in repo.get_story(story).memory_facts_heads and len(versions(repo, story)) == 2
+    assert repo.list_attempts(story, run.id)[-1].context['memory_facts_events']
+
+
+@pytest.mark.req('MEMORY-FACTS')
+def test_scene_trashed_before_its_turn_is_skipped(tmp_path):
+    repo, story, scenes = book(tmp_path)
+
+    def trash():  # the app refuses it while a run is active; a restored copy or a stopped run can still meet it
+        with repo.db.connection() as db:
+            db.execute('BEGIN IMMEDIATE')
+            repo._save_scene(db, repo.get_scene(scenes[2]).model_copy(update={'trashed_at': now()}))
+    worker, run = start(repo, story, gateway := Reader(during={0: trash}))
+    run = drive(worker, run.id)
+    assert run.state == 'completed', run.error
+    assert asked(gateway) == scenes[:2] and skipped(run) == [(scenes[2], fr.SCENE_GONE)]
+
+
+@pytest.mark.req('MEMORY-FACTS')
+def test_memory_lost_before_the_turn_is_skipped_without_a_call(tmp_path):
+    repo, story, scenes = book(tmp_path)
+
+    def lose():
+        with repo.db.connection() as db:
+            db.execute('BEGIN IMMEDIATE')
+            scene = repo.get_scene(scenes[1])
+            repo._save_scene(db, scene.model_copy(update={'heads': {'prose': scene.heads['prose']}}))
+    worker, run = start(repo, story, gateway := Reader(during={1: lose}))
+    run = drive(worker, run.id)
+    assert asked(gateway) == scenes[:2] and skipped(run) == [(scenes[2], fc.NO_PAST)]
+
+
+@pytest.mark.req('MEMORY-FACTS')
+def test_claims_of_own_journal_are_not_saved(tmp_path):
+    repo, story, scenes = book(tmp_path, 1)
+    worker, run = start(repo, story, Reader())
+    drive(worker, run.id)
+    prose = repo.get_scene(scenes[0]).heads['prose']
+    event, = scene_facts(repo.context_view(story), repo.get_scene(scenes[0])).events
+    set_memory(repo, repo.get_scene(scenes[0]), MemoryJournal(schema_version=3, source_prose_ids=[prose], events=[event]), [prose])
+    worker, run = start(repo, story, Reader(), 'again', scene_id=scenes[0])
+    run = drive(worker, run.id)
+    assert run.state == 'completed' and summary(run)['facts'] == 0 and layers(repo, story) == {scenes[0]: []}
+
+
+@pytest.mark.req('MEMORY-FACTS')
+def test_revision_conflict_is_reread_once_then_skipped(tmp_path, monkeypatch):
+    from storygen.storage import memory_facts as store
+    real, errors = store.publish_memory_facts, [RevisionConflict('конфлікт')] * 3
+
+    def publish(*args):
+        if errors:
+            raise errors.pop()
+        return real(*args)
+    monkeypatch.setattr(store, 'publish_memory_facts', publish)
+    repo, story, scenes = book(tmp_path)
+    worker, run = start(repo, story, gateway := Reader())
+    run = drive(worker, run.id)
+    assert skipped(run) == [(scenes[0], fr.LAYER_CONFLICT)] and asked(gateway) == scenes
+    assert set(layers(repo, story)) == set(scenes[1:])
+
+
+@pytest.mark.req('MEMORY-FACTS')
+def test_old_fingerprint_is_409_and_changed_plan_fails_at_start(tmp_path):
+    repo, story, scenes = book(tmp_path)
+    old = facts_plan(repo, story)['plan_fingerprint']
+    worker, queued = start(repo, story, gateway := Reader())
+    set_prose(repo, repo.get_scene(scenes[2]), 'Інша проза.')
+    run = drive(worker, queued.id)
+    assert (run.state, run.error, run.checkpoint) == ('failed', FACTS_PLAN_CHANGED, None) and gateway.contexts == []
+    with pytest.raises(RevisionConflict, match=FACTS_PLAN_CHANGED):
+        worker.enqueue(RunRequest(story_id=story, mode='memory_facts', memory_facts_plan_fingerprint=old), 'r2')
+
+
+@pytest.mark.req('MEMORY-FACTS')
+def test_second_run_and_active_rebuild_memory_are_409(tmp_path):
+    repo, story, scenes = book(tmp_path)
+    worker, first = start(repo, story, Reader())
+    with pytest.raises(RevisionConflict, match=FACTS_RUNNING):
+        worker.enqueue(RunRequest(story_id=story, mode='memory_facts', scene_id=scenes[0]), 'r2')
+    worker.cancel(first.id)
+    repo.enqueue_run(Run(id='build', story_id=story, request_id='build', tasks=[],
+                         request=RunRequest(story_id=story, scene_id=scenes[0], mode='rebuild_memory')))
+    with pytest.raises(RevisionConflict, match=MEMORY_BUILD_RUNNING):
+        worker.enqueue(RunRequest(story_id=story, mode='memory_facts'), 'r3')
+
+
+@pytest.mark.req('MEMORY-FACTS')
+def test_rebuild_memory_is_not_blocked_by_this_run(tmp_path):
+    repo, story, scenes = book(tmp_path)
+    set_role(repo, story, repo_role(), 'memory')
+    worker, _ = start(repo, story, Reader())
+    run = worker.enqueue(RunRequest(story_id=story, scene_id=scenes[0], mode='rebuild_memory'), 'build')
+    assert run.state == 'queued'
+
+
+def repo_role():
+    from tests.characters.test_extract_plan import local_role
+    return local_role()
+
+
+@pytest.mark.req('MEMORY-FACTS')
+def test_paused_run_does_not_block_but_resume_checks(tmp_path):
+    repo, story, _ = book(tmp_path)
+    worker, first = start(repo, story, Reader())
+    worker.pause(first.id)
+    worker.enqueue(RunRequest(story_id=story, mode='memory_facts'), 'r2')
+    with pytest.raises(RevisionConflict, match=FACTS_RUNNING):
+        worker.resume(first.id)
+
+
+@pytest.mark.req('MEMORY-FACTS')
+def test_cancel_publishes_partial_summary(tmp_path):
+    repo, story, scenes = book(tmp_path)
+    holder = {}
+    worker, run = start(repo, story, Reader(during={1: lambda: holder['worker'].cancel(holder['run'])}))
+    holder.update(worker=worker, run=run.id)
+    run = drive(worker, run.id)
+    assert run.state == 'cancelled' and set(layers(repo, story)) == {scenes[0]}
+    assert (summary(run)['scenes'], summary(run)['partial'], summary(run)['skipped']) == (1, True, [])
+    with pytest.raises(ValueError, match=FACTS_DONE):
+        worker.resume(run.id)
+
+
+@pytest.mark.req('MEMORY-FACTS')
+def test_pause_and_resume(tmp_path):
+    repo, story, scenes = cloud_book(tmp_path)
+    holder = {}
+    worker, run = start(repo, story, gateway := Reader(during={0: lambda: holder['worker'].pause(holder['run'])}))
+    holder.update(worker=worker, run=run.id)
+    run = drive(worker, run.id)
+    assert run.state == 'paused' and run.checkpoint['phase'] == 'reading' and run.checkpoint['pending'] == scenes[1:]
+    left = worker.run_readiness(run.id)
+    assert left['calls'] == 5 and left['cost']['total_usd'] == '0.2100'  # what is left of the bound priced at start
+    worker.resume(run.id)
+    run = drive(worker, run.id)
+    assert run.state == 'completed' and asked(gateway) == scenes
+
+
+@pytest.mark.req('MEMORY-FACTS')
+def test_cancel_of_a_paused_or_failed_run_publishes_the_summary(tmp_path):
+    repo, story, scenes = book(tmp_path)
+    worker, run = start(repo, story, Reader(AUTO, PROVIDER_DOWN))
+    drive(worker, run.id)
+    run = worker.cancel(run.id)
+    assert run.state == 'cancelled' and (summary(run)['scenes'], summary(run)['partial'], summary(run)['calls']) == (1, True, 2)
+
+
+@pytest.mark.req('MEMORY-FACTS')
+def test_done_run_cannot_resume(tmp_path):
+    repo, story, _ = book(tmp_path, 1)
+    worker, run = start(repo, story, Reader())
+    drive(worker, run.id)
+    with pytest.raises(ValueError):
+        worker.resume(run.id)
+
+
+@pytest.mark.parametrize('mode', ['chat', 'obscura', 'author'])
+@pytest.mark.req('MEMORY-FACTS')
+def test_all_writing_modes(tmp_path, mode):
+    repo, story, scenes = book(tmp_path, 1)
+    with repo.db.connection() as db:
+        db.execute('BEGIN IMMEDIATE')
+        repo._save_story(db, repo._active_story(db, story).model_copy(update={'writing_mode': mode}))
+    worker, run = start(repo, story, Reader())
+    assert drive(worker, run.id).state == 'completed' and set(layers(repo, story)) == set(scenes)
+
+
+@pytest.mark.parametrize('error', [BudgetError('Ліміт бюджету вичерпано'), ModelPolicyBlocked('Немає згоди', 'consent')], ids=['budget', 'policy'])
+@pytest.mark.req('MEMORY-FACTS')
+def test_budget_refusal_and_policy_block_are_failed_and_resumable(tmp_path, error):
+    repo, story, scenes = book(tmp_path)
+    worker, run = start(repo, story, Reader(error))
+    run = drive(worker, run.id)
+    assert (run.state, run.error, run.checkpoint['calls']) == ('failed', str(error), 0)
+    worker.resume(run.id)
+    assert drive(worker, run.id).state == 'completed'
+
+
+@pytest.mark.parametrize('reply', [FILTERED, REFUSED], ids=['content_filter', 'words'])
+@pytest.mark.req('MEMORY-FACTS')
+def test_a_refusal_fails_the_run_resumable(tmp_path, reply):
+    repo, story, scenes = book(tmp_path)
+    worker, run = start(repo, story, Reader(reply))
+    run = drive(worker, run.id)
+    assert (run.state, run.error) == ('failed', fc.FACTS_REFUSED)
+    assert run.checkpoint['pending'] == scenes and run.checkpoint['calls'] == 1
+
+
+@pytest.mark.req('MEMORY-FACTS')
+def test_bridge_cannot_start_it_yet(tmp_path):
+    from storygen.web.bridge_marker import BRIDGE_HEADER
+    app = create_app(AppSettings(data_dir=tmp_path / 'data', env_file=tmp_path / 'absent.env'))
+    repo, story, _ = book(tmp_path, repo=app.state.repo)
+    client = TestClient(app, base_url='http://127.0.0.1')
+    body = {'story_id': story, 'mode': 'memory_facts', 'memory_facts_plan_fingerprint': facts_plan(repo, story)['plan_fingerprint']}
+    response = client.post('/api/runs', json={'request_id': 'r', 'request': body}, headers={BRIDGE_HEADER: 'mcp'})
+    assert response.status_code == 403 and repo.list_runs(story) == []
+
+
+def untouched(repo, story):
+    """Everything of Ф2: scenes with their heads and revisions, journal texts and the verdict rows."""
+    with repo.db.connection() as db:
+        tables = [row[0] for row in db.execute("SELECT name FROM sqlite_master WHERE type='table'")]
+        verdicts = [line for line in db.iterdump() if 'link_verdict:' in line]
+    assert tables
+    scenes = repo.list_scenes(story)
+    return [(s.model_dump(), repo.read_text(s.heads['memory'])) for s in scenes], verdicts
+
+
+@pytest.mark.parametrize('one', [False, True], ids=['book', 'scene'])
+@pytest.mark.req('MEMORY-FACTS')
+def test_run_writes_only_the_layer(tmp_path, one):
+    repo, story, scenes = book(tmp_path)
+    before, kinds = untouched(repo, story), {v.id for v in repo.context_view(story).versions.values()}
+    item = repo.get_story(story)
+    assert before[1]
+    worker, run = start(repo, story, Reader(), scene_id=scenes[1] if one else None)
+    assert drive(worker, run.id).state == 'completed'
+    assert untouched(repo, story) == before
+    new = [v for v in repo.context_view(story).versions.values() if v.id not in kinds]
+    assert {v.kind for v in new} == {'memory_facts'}
+    after = repo.get_story(story)
+    changed = {k for k in type(after).model_fields if getattr(after, k) != getattr(item, k)}
+    assert changed == {'memory_facts_heads', 'revision'}
+    assert json.dumps(sorted(after.memory_facts_heads)) == json.dumps(sorted([scenes[1]] if one else scenes))

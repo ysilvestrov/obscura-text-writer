@@ -105,6 +105,8 @@ class RunCoordinator:
             tasks=[]  # the run is a loop of its own over groups of scenes (extract_run), not a list of scene stages
         elif request.mode=='memory_entities':
             tasks=[]  # the run is a loop of its own over groups of records (entities_run), not a list of scene stages
+        elif request.mode=='memory_facts':
+            tasks=[]  # the run is a loop of its own over scenes (facts_run), not a list of scene stages
         elif request.mode=='memory_carry':
             start=next(s for s in scenes if s.id==request.scene_id)
             tasks=[{'scene_id':s.id,'stage':'memory_carry'} for s in scenes if s.position>=start.position]
@@ -183,6 +185,8 @@ class RunCoordinator:
             ):
                 from .entities_plan import ENTITIES_RUNNING
                 raise RevisionConflict(ENTITIES_RUNNING)  # a paused run is not active: it does not block a new one
+            if request.mode == 'memory_facts':
+                self._refuse_parallel_facts(request.story_id)
             readiness=None
             if request.mode == 'evaluate':
                 from ..evaluation.story_adapter import get_evaluation_settings
@@ -212,6 +216,10 @@ class RunCoordinator:
                         request.entities_plan_fingerprint!=readiness.get('plan_fingerprint'):
                     from .entities_plan import ENTITIES_PLAN_CHANGED
                     raise RevisionConflict(ENTITIES_PLAN_CHANGED)
+                if request.mode=='memory_facts' and request.memory_facts_plan_fingerprint is not None and \
+                        request.memory_facts_plan_fingerprint!=readiness.get('plan_fingerprint'):
+                    from .facts_plan import FACTS_PLAN_CHANGED
+                    raise RevisionConflict(FACTS_PLAN_CHANGED)
             telemetry={'roles':readiness.get('roles',{}),'calls':readiness.get('calls')} if readiness is not None else None
             if telemetry is not None and readiness.get('evaluator'):
                 telemetry['evaluator']=readiness['evaluator']
@@ -328,6 +336,16 @@ class RunCoordinator:
             self.event(id,'state',{'state':run.state})
             return run
 
+    def _refuse_parallel_facts(self, story_id: str, own_id: str | None = None):
+        """MEMORY-FACTS-S06: one active pass per book, and none next to a build of the memory it reads; a paused run is not active."""
+        active = {r.request.mode for r in self.list_runs(story_id) if r.id != own_id and r.state in MEMORY_BUILD_ACTIVE}
+        if 'memory_facts' in active:
+            from .facts_plan import FACTS_RUNNING
+            raise RevisionConflict(FACTS_RUNNING)
+        if 'rebuild_memory' in active:
+            from .memory_build import MEMORY_BUILD_RUNNING
+            raise RevisionConflict(MEMORY_BUILD_RUNNING)
+
     def cancel(self, id: str) -> Run:
         with self.condition:
             run=self.get_run(id)
@@ -340,6 +358,9 @@ class RunCoordinator:
             marking = run.request.mode == 'memory_entities' and (run.checkpoint or {}).get('phase') == 'marking'
             if marking and run.state == 'failed':
                 target = 'cancelled'  # MEMORY-ENTITIES: a failed run is resumable; cancelling it publishes the summary
+            reading_facts = run.request.mode == 'memory_facts' and (run.checkpoint or {}).get('phase') == 'reading'
+            if reading_facts and run.state == 'failed':
+                target = 'cancelled'  # MEMORY-FACTS: the same
             if target is None:
                 return run
             if extracting and target == 'cancelled':
@@ -348,6 +369,9 @@ class RunCoordinator:
                 run.checkpoint = publish(self.repo, run, partial=True)
             if marking and target == 'cancelled':
                 from .entities_run import publish
+                run.checkpoint = publish(run, partial=True)
+            if reading_facts and target == 'cancelled':
+                from .facts_run import publish
                 run.checkpoint = publish(run, partial=True)
             run.state = target
             if target == 'cancellation_requested':
@@ -408,6 +432,12 @@ class RunCoordinator:
                 if any(r.id != run.id and r.request.mode == 'memory_entities' and r.state in MEMORY_BUILD_ACTIVE
                        for r in self.list_runs(run.story_id)):
                     raise RevisionConflict(ENTITIES_RUNNING)
+            if run.request.mode == 'memory_facts':
+                # MEMORY-FACTS-S06: a published summary ends the run; the interrupted scene is asked again within the bound.
+                from .facts_plan import FACTS_DONE
+                if (run.checkpoint or {}).get('phase') == 'done':
+                    raise ValueError(FACTS_DONE)
+                self._refuse_parallel_facts(run.story_id, run.id)
             attempts=self.repo.list_attempts(run.story_id,run.id)
             task=run.tasks[run.cursor] if run.cursor<len(run.tasks) else None
             latest={}
@@ -649,6 +679,9 @@ class RunCoordinator:
             return execute(self,id)
         if self.get_run(id).request.mode=='memory_entities':
             from .entities_run import execute
+            return execute(self,id)
+        if self.get_run(id).request.mode=='memory_facts':
+            from .facts_run import execute
             return execute(self,id)
         while True:
             with self.condition:
