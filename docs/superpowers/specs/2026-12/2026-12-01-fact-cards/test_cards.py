@@ -582,6 +582,9 @@ def test_kept_t_shows_at_or_above_t_and_judges_below():
     assert [p['confidence'] for p in cards.kept_t(pairs, 50, dec)] == [60, 95]
     assert [p['confidence'] for p in cards.kept_t(pairs, 30, dec)] == [40, 60, 95]   # >= t shown without the judge
     assert [p['confidence'] for p in cards.kept_t(pairs, 100, {})] == [5, 40, 60, 95]  # no decision -> kept
+    assert [p['confidence'] for p in cards.kept_t(pairs, 40, dec)] == [40, 60, 95]   # == t is shown
+    assert [p['confidence'] for p in cards.kept_t(pairs, 70, dec)] == [60, 95]   # an explicit keep below t
+    assert cards.kept_t([], 50, {}) == []
 
 
 # ---------- iteration 4: the held-out set (2026-12-02-fact-cards-oz-design.md) ----------
@@ -620,10 +623,10 @@ def _oz_run(tmp_path, monkeypatch, confs=(5, 40, 60, 95)):
 
 
 class _Filter:
-    """Drops every finding; writes calls.jsonl like the metered transport."""
+    """Gives every finding the same decision; writes calls.jsonl like the metered transport."""
 
-    def __init__(self, d):
-        self.d, self.seen = d, []
+    def __init__(self, d, decision='drop'):
+        self.d, self.decision, self.seen = d, decision, []
 
     def call(self, stage, system, user, schema, label, salt=''):
         self.seen.append((label, salt, user))
@@ -631,12 +634,12 @@ class _Filter:
         with (self.d / 'calls.jsonl').open('a', encoding='utf-8') as h:
             h.write(json.dumps({'label': label, 'key': label, 'cached': False,
                                 'usd': '0.5' if label.endswith(':low') else '0.02', 'orig_usd': None}) + '\n')
-        return json.dumps({'decisions': [{'n': i, 'decision': 'drop', 'reason': 'r'} for i in range(1, n + 1)]})
+        return json.dumps({'decisions': [{'n': i, 'decision': self.decision, 'reason': 'r'} for i in range(1, n + 1)]})
 
 
-def _oz_filter(tmp_path, monkeypatch):
-    rp, loaded = _oz_run(tmp_path, monkeypatch)
-    t = _Filter(tmp_path)
+def _oz_filter(tmp_path, monkeypatch, confs=(5, 40, 60, 95), decision='drop'):
+    rp, loaded = _oz_run(tmp_path, monkeypatch, confs)
+    t = _Filter(tmp_path, decision)
     monkeypatch.setattr(rp, 'transport', lambda *a, **k: t)
     assert rp.main(['filter', str(tmp_path / 'e.json'), '--label', 'x', '--variant', 'entity', '--paid']) == 0
     return rp, loaded, t
@@ -699,6 +702,34 @@ def test_analyze_on_heldout_has_one_group_and_the_fixed_configurations(tmp_path,
     assert all(v['below_t_without_decision'] == 0 for v in curve.values())
 
 
+@pytest.mark.parametrize('conf, d_recall, d_cost, t_cost', [(5, 0.0, 0.001, 0.501), (40, 1.0, 0.021, 0.021)])
+def test_a_kept_finding_below_ten_is_the_t_rules_only(tmp_path, monkeypatch, conf, d_recall, d_cost, t_cost):
+    rp, _, _ = _oz_filter(tmp_path, monkeypatch, (conf,), 'keep')
+    with (tmp_path / 'calls.jsonl').open('a', encoding='utf-8') as h:
+        for arm in ('patched', 'control'):
+            h.write(json.dumps({'label': f'cards:arb:entity@v2:{rp.HAIKU}:{arm}:s2:r1:0', 'key': arm, 'cached': False,
+                                'usd': '0.001', 'orig_usd': None}) + '\n')
+    assert rp.main(['analyze', str(tmp_path / 'e.json'), '--label', 'x', '--variant', 'entity', '--prompt', 'v2',
+                    '--report-dir', str(tmp_path / 'rep')]) == 0
+    load = lambda c: json.loads((tmp_path / 'rep' / f'results-{c}.json').read_text(encoding='utf-8'))  # noqa: E731
+    assert load('D')['recall'] == {'all': d_recall} and load('t50')['recall'] == {'all': 1.0}
+    assert load('D')['cost_per_scene']['control'] == pytest.approx(d_cost)
+    assert load('t50')['cost_per_scene']['control'] == pytest.approx(t_cost)
+
+
+def test_analyze_v1_refuses_a_heldout_export(tmp_path, monkeypatch):
+    rp, loaded = _oz_run(tmp_path, monkeypatch)
+    with pytest.raises(SystemExit, match='v2'):
+        rp.main(['analyze', str(tmp_path / 'e.json'), '--label', 'x'])
+    assert loaded == []
+
+
+def test_a_stop_in_the_low_calls_skips_no_configuration():
+    rp = _probe()
+    skipped = {s: [c for c in cards.CONFIGS if rp._skipped(c, s)] for s in (None, 'C', 'D', 'low')}
+    assert skipped == {None: [], 'C': ['C', 'D'], 'D': ['D'], 'low': []}
+
+
 def test_analyze_on_heldout_refuses_a_stopped_filter(tmp_path, monkeypatch):
     rp, _, _ = _oz_filter(tmp_path, monkeypatch)
     path = tmp_path / f'filter-{rp.SONNET}-entity@v2.json'
@@ -733,11 +764,12 @@ def test_tag_takes_a_run_cap(tmp_path, monkeypatch):
 
     def transport(model, label, client=None, effort=None, cap=None):
         caps.append(cap)
-        raise RuntimeError('stop')
+        if effort == rp.CANON_EFFORT:
+            raise RuntimeError('stop')
     monkeypatch.setattr(rp, 'transport', transport)
     with pytest.raises(RuntimeError):
         rp.main(['tag', str(tmp_path / 'e.json'), '--label', 'x', '--paid', '--run-cap', '4'])
-    assert [str(c) for c in caps] == ['4']
+    assert [str(c) for c in caps] == ['4', '4']
 
 
 def _export_module():
@@ -751,6 +783,7 @@ def test_export_on_heldout_has_no_needed_claims_nor_old_errors(monkeypatch):
     ex = _export_module()
     monkeypatch.setattr(ex.rs_analyze, 'needed_claims', lambda label: {'h01': {'c1'}})
     monkeypatch.setattr(ex.run, 'error_scene', lambda corpus, p: 's2')
+    monkeypatch.setattr(ex.rs_analyze, 'OLD9', {'h01'})
     corpus = _oz_corpus()
     assert ex.errors_of(corpus, 'heldout', 'x') == {'h01': {'scene': 's2', 'needed': [], 'old': False}}
-    assert ex.errors_of(corpus, 'dev', 'x') == {'h01': {'scene': 's2', 'needed': ['c1'], 'old': False}}
+    assert ex.errors_of(corpus, 'dev', 'x') == {'h01': {'scene': 's2', 'needed': ['c1'], 'old': True}}

@@ -376,6 +376,11 @@ def _review_csv(path: Path, rows: list[dict]) -> None:
         w.writerows(rows)
 
 
+def _skipped(config: str, stopped: str | None) -> bool:
+    """The filter stopped before the config's calls were done; a stop in the low calls leaves D complete."""
+    return (config == 'C' and stopped == 'C') or (config == 'D' and stopped in ('C', 'D'))
+
+
 def cmd_analyze_v2(a, client=None) -> int:
     data, tag = _load(a.export), _tag(a)
     heldout = data.get('set', 'dev') == 'heldout'
@@ -435,7 +440,7 @@ def cmd_analyze_v2(a, client=None) -> int:
 
     results, a_hits = {}, None
     for config in (('A', 'D') if heldout else cards.CONFIGS):
-        if (config == 'C' and filt['stopped'] == 'C') or (config == 'D' and filt['stopped']):
+        if _skipped(config, filt['stopped']):
             results[config] = {'config': config, 'skipped': f'filter stopped at the cap in {filt["stopped"]}'}
             continue
 
@@ -577,7 +582,9 @@ def _costs(label: str, variant: str = 'base') -> dict[str, dict[str, list[float]
 
 def cmd_analyze(a, client=None) -> int:
     data = _load(a.export)
-    corpus = run.load_corpus('dev', None)
+    if data.get('set', 'dev') != 'dev':
+        raise SystemExit('analyze --prompt v1 is for dev exports; use --prompt v2 for the held-out set')
+    corpus = export_corpus(data)
     texts = {s.id: s.text for s in corpus.patched}
     ctexts = {s.id: s.text for s in corpus.control}
     errors = {p.id for p in corpus.patches}
