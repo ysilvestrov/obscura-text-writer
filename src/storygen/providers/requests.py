@@ -50,6 +50,8 @@ def generation_request(stage, settings, system, user, fragments):
     from ..memory.models import MemorySnapshot
     from ..memory.journal import MemoryOperations
     from ..generation.copyediting import CopyEdits
+    if stage == 'memory_facts':
+        stage = 'memory'  # MEMORY-FACTS: the pass was measured on the memory request, its schema and schema name included
     provider = settings.provider
     body = {'model': provider.model, 'messages': [{'role': 'system', 'content': system}, {'role': 'user', 'content': user}],
         'max_tokens': settings.max_output_tokens, 'temperature': settings.temperature, 'stream': True}

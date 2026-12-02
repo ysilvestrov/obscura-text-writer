@@ -218,6 +218,17 @@ def execute_stage(
             attempt.error=attempt.error or {'empty_output':'Модель не дала відповіді','output_limit':'Вичерпано ліміт відповіді',
                 'refusal_content':ENTITIES_REFUSED,'refusal_unknown':ENTITIES_REFUSED}.get(category,'Розмітку сутностей не завершено')
             attempt.context['entities_failure']={**(terminal.failure if terminal else {}),'category':category,'message':attempt.error}
+        if stage=='memory_facts':
+            category=('cancelled' if attempt.state=='cancelled' else
+                'output_limit' if attempt.finish_reason=='length' else
+                'refusal_content' if attempt.finish_reason=='content_filter' else
+                'refusal_unknown' if terminal and terminal.refusal else
+                'empty_output' if terminal and terminal.finish_reason=='stop' and not text.strip() else
+                (terminal.failure.get('category','technical') if terminal else 'incomplete'))
+            from .facts_context import FACTS_REFUSED
+            attempt.error=attempt.error or {'empty_output':'Модель не дала відповіді','output_limit':'Вичерпано ліміт відповіді',
+                'refusal_content':FACTS_REFUSED,'refusal_unknown':FACTS_REFUSED}.get(category,'Доповнення пам’яті не завершено')
+            attempt.context['memory_facts_failure']={**(terminal.failure if terminal else {}),'category':category,'message':attempt.error}
         if stage=='timeline_summary':
             attempt.error=attempt.error or ('Модель Архіваріуса повернула порожній підсумок' if attempt.state=='failed' and not text.strip() else 'Підсумок не завершено; автоматичного повтору немає')
             attempt.context['summary_failure']={'category':attempt.state,'message':attempt.error}
@@ -242,6 +253,12 @@ def execute_stage(
             # MEMORY-ENTITIES-S08: the run (generation/entities_run) applies the answer; no version is written here.
             from ..memory.entity_marking import parse_entity_response
             attempt.context['entities_response']=parse_entity_response(text).model_dump()
+            attempt.state='completed'
+            return repo.save_attempt(attempt)
+        if stage=='memory_facts':
+            # MEMORY-FACTS-S04: the run (generation/facts_run) saves the layer; no version is written here.
+            from .facts_context import parse_facts_answer
+            attempt.context['memory_facts_events']=[e.model_dump(mode='json') for e in parse_facts_answer(repo,context,text)]
             attempt.state='completed'
             return repo.save_attempt(attempt)
         if stage in AUDIT_STAGES:
@@ -480,6 +497,14 @@ def execute_stage(
             else:
                 attempt.error=str(exc)  # Only trusted parse_entity_response messages reach this branch.
                 attempt.context['entities_failure']={'category':'protocol','message':attempt.error}
+        elif stage=='memory_facts':
+            if terminal and terminal.refusal:  # a refusal in words is not a malformed answer: the run stops on it
+                from .facts_context import FACTS_REFUSED
+                attempt.error=FACTS_REFUSED
+                attempt.context['memory_facts_failure']={'category':'refusal_unknown','message':attempt.error}
+            else:
+                attempt.error='Відповідь не відповідає схемі або правилам проходу сталих фактів; автоматичного збереження немає.'
+                attempt.context['memory_facts_failure']={'category':'protocol','message':attempt.error}
         elif stage in AUDIT_STAGES:
             attempt.error=str(exc)+'. Висновку немає; автоматичного повтору немає.'  # trusted parse_audit message
             attempt.context['audit_failure']={'category':'protocol','message':attempt.error}

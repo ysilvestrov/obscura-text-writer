@@ -298,6 +298,8 @@ pre { white-space: pre-wrap; overflow-wrap: anywhere; font: 14px/1.7 var(--font-
 .memory-kind-legend-item { display: inline-flex; align-items: center; gap: 6px; }
 .memory-table details { color: var(--text-secondary); }
 .memory-table summary { cursor: pointer; }
+.memory-table .memory-fact-removed td { color: var(--text-secondary); }
+.memory-table .memory-fact-removed td:nth-child(2) > p { text-decoration: line-through; }
 .core-review { margin-block: 16px; padding-block: 8px; border-top: 1px solid var(--border-color); border-bottom: 1px solid var(--border-color); min-width: 0; overflow-wrap: anywhere; }
 .core-review h3 { margin-block: 8px; font-size: 1rem; }
 .core-review h4 { margin-block: 12px 4px; font-size: .9375rem; }

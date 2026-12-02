@@ -93,6 +93,13 @@ class SeriesStart(DomainModel):
     anchor: int = Field(ge=1, le=1000000)
 
 
+class MemoryFactRemoved(DomainModel):
+    """MEMORY-FACTS: a record of the stable-facts layer the author removed; found again by claim_id or by scene and quote."""
+    scene_id: str = Field(min_length=1)
+    claim_id: str = Field(min_length=1)
+    quote: str = Field(min_length=1)
+
+
 class Story(StoryCreate):
     trashed_at: str | None = None
     initial_content_rating: ContentRating | None = None
@@ -116,6 +123,9 @@ class Story(StoryCreate):
     timeline_summary_heads: dict[str,str] = Field(default_factory=dict,max_length=1000)
     # MEMORY-MERGE: merge key -> current memory_merge version; CAS on the story revision.
     memory_merge_heads: dict[str,str] = Field(default_factory=dict,max_length=10000)
+    # MEMORY-FACTS: scene id -> current memory_facts version, and the records the author removed; empty is not serialised.
+    memory_facts_heads: dict[str,str] = Field(default_factory=dict,max_length=100000,exclude_if=lambda value: not value)
+    memory_facts_removed: list[MemoryFactRemoved] = Field(default_factory=list,max_length=10000,exclude_if=lambda value: not value)
     # SERIES: the series of the book, its release number, its `Початок` and the current start snapshot (series_start).
     series_id: str | None = None
     series_number: int | None = Field(default=None,ge=1,le=1000000)
@@ -180,7 +190,7 @@ class Scene(SceneCreate):
     outline_mode: bool = Field(default=False, exclude_if=lambda value: value is False)
 
 
-VersionKind = Literal["source_plan","source_characters","character_cards","scene_plan","canon","style","prompt","brief","draft","edited","manual","memory","evaluation","timeline_summary","memory_merge","series_start"]
+VersionKind = Literal["source_plan","source_characters","character_cards","scene_plan","canon","style","prompt","brief","draft","edited","manual","memory","evaluation","timeline_summary","memory_merge","series_start","memory_facts"]
 
 
 class PromptContract(DomainModel):

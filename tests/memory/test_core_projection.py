@@ -104,7 +104,8 @@ class View:
     def get_version(self,id):return self.versions[id]
     def peek_version(self,id):return SimpleNamespace(relative_path=id,sha256='',kind='memory')
     def read_blob(self,path,sha):return self.j.model_dump_json().encode('utf-8')
-    def get_story(self,id):return SimpleNamespace(id=id,revision=0,memory_kind_overrides={},memory_entities={},location_detail_marks={},characters_version_id=None)
+    def get_story(self,id):return SimpleNamespace(id=id,revision=0,memory_kind_overrides={},memory_entities={},location_detail_marks={},characters_version_id=None,memory_facts_heads={})
+    peek_story=get_story
 
 
 def version(scene_id,stale=False):
