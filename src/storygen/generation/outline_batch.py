@@ -4,7 +4,10 @@ from typing import Literal
 from ..storage.outline import is_outline
 
 OUTLINE_BATCH_STOP = 'Напишіть сцену в Ghost Mode з конспекту'
-AUTHOR_TEXT_STALE_STOP = 'Текст автора застарів після змін попередніх сцен — перегляньте й збережіть його'
+# Saving the same text creates no version and leaves it stale. The Store edition has no acceptance in the history, so
+# the advice names the changed save first.
+AUTHOR_TEXT_STALE_STOP = ('Текст автора застарів після змін попередніх сцен — збережіть чернетку зі змінами '
+                          'або натисніть в історії сцени «Переглянути й прийняти текст»')
 STOP_MESSAGES = {'stop_outline': OUTLINE_BATCH_STOP, 'stop_stale': AUTHOR_TEXT_STALE_STOP}
 
 Decision = Literal['run', 'skip', 'stop_outline', 'stop_stale']
