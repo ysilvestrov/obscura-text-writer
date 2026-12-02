@@ -374,6 +374,12 @@ def kept(pairs: list[dict], config: str, decisions: dict[str, str]) -> list[dict
     return [p for i, p in enumerate(pairs) if i in keep]
 
 
+def kept_t(pairs: list[dict], t: int, decisions: dict[str, str]) -> list[dict]:
+    """The single-threshold rule (iteration 4): confidence >= t is shown without the judge, everything below t goes
+    to the judge and is shown unless it dropped it (no decision -> kept)."""
+    return [p for p in pairs if p['confidence'] >= t or decisions.get(key(p), 'keep') != 'drop']
+
+
 def paragraph(texts: dict[str, str], origin: str, quote: str | None) -> str:
     """The paragraph of `origin` holding `quote` (normalized as the stand matches quotes), else NO_TEXT."""
     from continuity_bench import score

@@ -1,0 +1,62 @@
+{
+ "config": "t50",
+ "recall": {
+  "all": 0.5238095238095238
+ },
+ "union_with_base": {},
+ "per_patch_found": {
+  "h01": 3,
+  "h02": 0,
+  "h03": 3,
+  "h04": 3,
+  "h05": 1,
+  "h06": 1,
+  "h07": 3,
+  "h08": 3,
+  "h09": 3,
+  "h10": 0,
+  "h11": 0,
+  "h12": 3,
+  "h13": 3,
+  "h14": 0,
+  "h15": 0,
+  "h16": 0,
+  "h17": 3,
+  "h18": 0,
+  "h19": 3,
+  "h20": 0,
+  "h21": 3,
+  "h22": 0,
+  "h23": 2,
+  "h24": 0,
+  "h25": 2,
+  "h26": 2,
+  "h27": 0,
+  "h28": 3
+ },
+ "control_alarms_per_repeat": [
+  3,
+  5,
+  5
+ ],
+ "alarms_per_10k": 0.835454101436981,
+ "judged": true,
+ "cost_per_scene": {
+  "patched": 0.010529645333333332,
+  "control": 0.007111745454545454
+ },
+ "scenes_sent_to_filter": {
+  "patched": 34,
+  "control": 30
+ },
+ "findings_dropped_by_filter": {
+  "patched": 66,
+  "control": 66
+ },
+ "repeat_hits_lost_vs_A": {
+  "h24": 1,
+  "h25": 1,
+  "h26": 1
+ },
+ "verdict": "проходить"
+}
