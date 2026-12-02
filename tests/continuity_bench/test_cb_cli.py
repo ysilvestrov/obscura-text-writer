@@ -933,3 +933,64 @@ def test_fact_rank_file_refuses_builds_that_are_not_cached(ranked_build, tmp_pat
     client = FakeClient()
     assert _paid(RANKED + ['--label', 'cold', '--fact-rank-file', str(path)], client) == 2
     assert 'not cached' in capsys.readouterr().err and client.calls == 0
+
+
+BUILD_ONLY = ['--configs', 'K1', '--build-only']
+
+
+def test_build_only_builds_without_checks_and_its_plan_has_only_builds(root, capsys):
+    client = FakeClient()
+    assert run.main(['--plan', '--set', 'dev'] + BUILD_ONLY) == 0
+    out = capsys.readouterr().out
+    assert 'build K1 patched' in out and 'continuity_check' not in out and 'continuity_judge' not in out
+    assert _paid(['--paid', '--set', 'dev', '--label', 'bo'] + BUILD_ONLY, client) == 0
+    results = json.loads((root / 'runs' / 'bo' / 'results.json').read_text(encoding='utf-8'))
+    assert results['meta']['complete'] and results['meta']['build_only']
+    assert set(results['build_stats']) == {'K1:patched', 'K1:control'} and results['runs'] == []
+    assert set(client.stages) == {'scene_plan'}
+
+
+def test_build_only_refuses_k0(root):
+    client = FakeClient()
+    assert _paid(['--paid', '--set', 'dev', '--configs', 'K0,K1', '--build-only', '--label', 'b0'], client) == 2
+    assert client.calls == 0
+
+
+def test_build_only_on_heldout_needs_the_gate(root):
+    client = FakeClient()
+    assert _paid(['--paid', '--set', 'heldout'] + BUILD_ONLY, client) == 2
+    assert client.calls == 0 and not run.gate_marker().exists()
+
+
+def test_gate_build_only_needs_its_own_dev_run_and_spends_the_held_out_set(root, capsys):
+    client = FakeClient()
+    gate = ['--gate', '--set', 'heldout', '--label', 'oz'] + BUILD_ONLY
+    assert _paid(['--paid', '--set', 'dev', '--configs', 'K1', '--label', 'full'], client) == 0
+    calls = client.calls
+    assert _paid(gate, client) == 2  # a full dev run is not a --build-only dev run
+    assert client.calls == calls and not run.gate_marker().exists()
+    assert _paid(['--paid', '--set', 'dev', '--label', 'bo'] + BUILD_ONLY, client) == 0
+    assert _paid(gate, client) == 0  # no --repeats 3
+    assert json.loads(run.gate_marker().read_text(encoding='utf-8'))['mode'] == 'build-only'
+    paid = client.calls
+    assert _paid(gate, client) == 0 and client.calls == paid  # the same run resumes
+    for extra in (['--label', 'oz'], ['--label', 'other']):
+        assert _paid(['--gate', '--set', 'heldout', '--configs', 'K1', '--repeats', '3'] + extra, client) == 2
+    assert _paid(['--gate', '--set', 'heldout', '--label', 'other'] + BUILD_ONLY, client) == 2
+    assert client.calls == paid
+
+
+def test_check_gate_reads_the_mode_even_with_an_equal_hash(root):
+    args = SimpleNamespace(set='heldout', repeats=3, subset=None, label='oz', build_only=False)
+    marker = run.gate_marker()
+    marker.write_text(json.dumps({'label': 'oz', 'hash': 'h', 'mode': 'build-only'}), encoding='utf-8')
+    with pytest.raises(run.Refused):
+        run.check_gate(args, {'hash': 'h', 'items': {}})
+
+
+def test_a_build_only_dev_run_does_not_open_the_full_gate(root, capsys):
+    client = FakeClient()
+    assert _paid(['--paid', '--set', 'dev', '--label', 'bo'] + BUILD_ONLY, client) == 0
+    assert _paid(['--gate', '--set', 'heldout', '--configs', 'K1', '--repeats', '3', '--label', 'g'], client) == 2
+    assert 'on dev with the same code and prompts first' in capsys.readouterr().err
+    assert not run.gate_marker().exists()

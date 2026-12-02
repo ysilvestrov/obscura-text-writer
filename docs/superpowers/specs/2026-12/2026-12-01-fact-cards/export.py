@@ -75,16 +75,22 @@ def scene_entry(scene, scenes, built, origins, versions: Versions) -> dict:
     return {'past': list(past.values()), 'own': own, 'prior': prior, 'words': len(scene.text.split())}
 
 
+def errors_of(corpus, set_name: str, label: str) -> dict:
+    """Error id -> its scene, needed claims and the old-nine flag. Only dev has the needed-claims map and old errors."""
+    dev = set_name == 'dev'
+    needed = rs_analyze.needed_claims(label) if dev else {}
+    return {p.id: {'scene': run.error_scene(corpus, p), 'needed': sorted(needed.get(p.id, ())),
+                   'old': dev and p.id in rs_analyze.OLD9} for p in corpus.patches}
+
+
 def export(label: str, control_sample: int) -> dict:
     results = json.loads((Path(ROOT) / 'runs' / label / 'results.json').read_text(encoding='utf-8'))
     stats = results['build_stats']
     corpus = run.load_corpus(results['meta']['set'], results['meta']['subset'])
     args = argparse.Namespace(check_scenes='errors', control_sample=control_sample)
-    needed = rs_analyze.needed_claims(label)
-    out = {'label': label, 'control_sample': control_sample, 'builds': {}, 'arms': {},
-           'errors': {p.id: {'scene': run.error_scene(corpus, p), 'needed': sorted(needed.get(p.id, ())),
-                             'old': p.id in rs_analyze.OLD9}
-                      for p in corpus.patches}}
+    set_name = results['meta']['set']
+    out = {'label': label, 'set': set_name, 'control_sample': control_sample, 'builds': {}, 'arms': {},
+           'errors': errors_of(corpus, set_name, label)}
     for arm, scenes in (('patched', corpus.patched), ('control', corpus.control)):
         with (Path(ROOT) / 'built' / f'{stats[f"K1f:{arm}"]["built"]}.pkl').open('rb') as handle:
             built = pickle.load(handle)

@@ -244,6 +244,8 @@ def identity(args, corpus: Corpus) -> dict:
     if getattr(args, 'check_scenes', 'all') != 'all':
         basis.update(check_scenes=args.check_scenes, control_sample=args.control_sample)
     full = {**basis, 'configs': list(args.configs), 'repeats': args.repeats}
+    if getattr(args, 'build_only', False):
+        full['build_only'] = True
     # Builds do not read the check/judge/K0 prompts, the check budget nor the scoring code: the build cost memo is keyed
     # like the built-series pickle (inputs.code_hash), so it survives check-prompt and scoring iterations.
     check_only = ('check_prompt', 'judge_prompt', 'k0_prompt', 'char_budget', 'fact_select', 'check_model', 'check_effort',
@@ -270,7 +272,8 @@ def check_gate(args, ident: dict) -> dict | None:
     """Refuses a gate that cannot run; returns the existing marker for an identical-hash resume, else None."""
     if args.set != 'heldout':
         raise Refused('--gate runs on --set heldout only')
-    if args.repeats != GATE_REPEATS:
+    build_only = bool(getattr(args, 'build_only', False))
+    if not build_only and args.repeats != GATE_REPEATS:
         raise Refused(f'--gate needs --repeats {GATE_REPEATS}')
     if args.subset:
         raise Refused('--gate runs on the full held-out set; drop --subset')
@@ -280,7 +283,7 @@ def check_gate(args, ident: dict) -> dict | None:
             used = json.loads(marker.read_text(encoding='utf-8'))
         except ValueError as exc:
             raise Refused(f'{marker} is corrupt; the held-out set counts as used — inspect it by hand') from exc
-        if used.get('hash') != ident['hash']:
+        if used.get('hash') != ident['hash'] or (used.get('mode') == 'build-only') != build_only:
             raise Refused(f'held-out set already used by run {used.get("label")!r} (hash {str(used.get("hash"))[:16]}); '
                           f'a new attempt needs a new held-out set (brief 7)')
         if used.get('label') != args.label:
@@ -289,7 +292,10 @@ def check_gate(args, ident: dict) -> dict | None:
     dev = [p for p in (Path(ROOT) / 'runs').glob('*/results.json')
            if (meta := json.loads(p.read_text(encoding='utf-8')).get('meta', {})).get('set') == 'dev'
            and meta.get('identity', {}).get('code') == ident['items']['code']
-           and meta.get('identity', {}).get('build_prompts') == ident['items']['build_prompts'] and meta.get('complete')]
+           and meta.get('identity', {}).get('build_prompts') == ident['items']['build_prompts'] and meta.get('complete')
+           and bool(meta.get('build_only')) == build_only]
+    if not dev and build_only:
+        raise Refused('run --build-only on dev with the same code and build prompts first')
     if not dev:
         raise Refused('run the full gate path (judge, CSV, report) on dev with the same code and prompts first')
     return None
@@ -299,7 +305,8 @@ def write_gate(args, ident: dict) -> None:
     marker = gate_marker()
     marker.parent.mkdir(parents=True, exist_ok=True)
     tmp = marker.with_name(marker.name + '.tmp')
-    tmp.write_text(json.dumps({'label': args.label, 'hash': ident['hash'], 'identity': ident['items'],
+    mode = {'mode': 'build-only'} if getattr(args, 'build_only', False) else {}
+    tmp.write_text(json.dumps({'label': args.label, 'hash': ident['hash'], **mode, 'identity': ident['items'],
                                'commit': _commit(), 'at': datetime.now(timezone.utc).isoformat()},
                               ensure_ascii=False, indent=1), encoding='utf-8')
     os.replace(tmp, marker)
@@ -386,7 +393,9 @@ def checked_scenes(args, corpus, arm: str) -> set[str] | None:
     return {s.id for s in control_sample(corpus.control, args.control_sample)}
 
 
-def phases(configs, repeats: int) -> list[Phase]:
+def phases(configs, repeats: int, build_only: bool = False) -> list[Phase]:
+    if build_only:
+        return [Phase('build', config, arm, 0) for config in k_configs(configs) for arm in ('patched', 'control')]
     out = []
     for config in k_configs(configs):
         out += [Phase('build', config, 'patched', 0), Phase('build', config, 'control', 0),
@@ -512,7 +521,7 @@ def plan(args, corpus: Corpus) -> list[Line]:
 
     check_prompt = len(check_mod.check_prompt()) / CHARS_PER_TOKEN
     counted: set = set()
-    for ph in phases(args.configs, args.repeats):
+    for ph in phases(args.configs, args.repeats, getattr(args, 'build_only', False)):
         scenes = corpus.patched if ph.arm == 'patched' else corpus.control
         words = [s.words for s in scenes]
         name = f'{ph.kind} {ph.config} {ph.arm}' + (f' r{ph.repeat}' if ph.repeat else '')
@@ -888,7 +897,7 @@ def _run_phases(args, corpus, transport, run_phase, built, control_built, runs, 
                                                    bible=corpus.bible, patches=[], **kept)
         return base
 
-    for ph in phases(args.configs, args.repeats):
+    for ph in phases(args.configs, args.repeats, getattr(args, 'build_only', False)):
         c = ph.config
         extra = {'pass_transport': transport.pass_transport} if c == 'K1f' else {}
         if getattr(args, 'memory_failure', 'stop') != 'stop':
@@ -984,7 +993,8 @@ def _finish(args, corpus, ident, out_dir, costs, built, control_built, runs) -> 
         'meta': {'label': args.label, 'set': corpus.name, 'series': corpus.series, 'model': args.model,
                  'effort': args.effort, 'configs': list(args.configs), 'repeats': args.repeats, 'subset': corpus.subset,
                  'char_budget': args.char_budget, 'identity': ident['items'], 'hash': ident['hash'],
-                 'gate': bool(args.gate), 'commit': _commit(), 'complete': True,
+                 'gate': bool(args.gate), 'build_only': bool(getattr(args, 'build_only', False)),
+                 'commit': _commit(), 'complete': True,
                  'at': datetime.now(timezone.utc).isoformat()},
         'scenes': {'patched': _scene_meta(corpus.patched), 'control': _scene_meta(corpus.control)},
         'words': {'patched': p_words, 'control': c_words},
@@ -1216,6 +1226,8 @@ def parser() -> argparse.ArgumentParser:
     p.add_argument('--check-scenes', choices=('all', 'errors'), default='all',
                    help='errors: check only the error scenes of the patches and a control sample (recall needs no more)')
     p.add_argument('--control-sample', type=int, default=20, help='control scenes checked with --check-scenes errors')
+    p.add_argument('--build-only', action='store_true',
+                   help='only the memory builds of both arms (no check, no judge); with --gate it spends the held-out set')
     p.add_argument('--run-cap', type=Decimal, default=None,
                    help='experiment cap in USD over the ledger at the first start of the label (checked before every call)')
     return p
@@ -1260,6 +1272,8 @@ def main(argv=None, *, client=None) -> int:
             raise Refused('--gate runs on --set heldout only')
         if 'K0' in args.configs and (getattr(args, 'check_model', None) or getattr(args, 'check_scenes', 'all') != 'all'):
             raise Refused('K0 checks the whole book on --model; drop --check-model / --check-scenes or K0 from --configs')
+        if args.build_only and 'K0' in args.configs:
+            raise Refused('--build-only builds memory; K0 has none, drop it from --configs')
         if args.gate and getattr(args, 'check_scenes', 'all') != 'all':
             raise Refused('--gate grades the whole book; drop --check-scenes')
         if args.paid and args.set == 'heldout':
@@ -1267,7 +1281,7 @@ def main(argv=None, *, client=None) -> int:
         args.label = args.label or f'{args.set}-{datetime.now(timezone.utc).strftime("%Y%m%d-%H%M%S")}'
         if args.gate:
             # Cheap argument checks before the corpus (the held-out files) is read.
-            if args.repeats != GATE_REPEATS:
+            if not args.build_only and args.repeats != GATE_REPEATS:
                 raise Refused(f'--gate needs --repeats {GATE_REPEATS}')
             if args.subset:
                 raise Refused('--gate runs on the full held-out set; drop --subset')
@@ -1319,6 +1333,9 @@ def main(argv=None, *, client=None) -> int:
         except RuntimeError as exc:
             raise Refused(f'partial run stopped: {exc}; paid answers are cached, partial.json saved; resume with '
                           f'--label {args.label}', code=4) from exc
+        if args.build_only:
+            print(f'built {args.label}: label spent ${_label_spent(out_dir)}')
+            return 0
         print(report(args.label))
         return 0
     except Refused as exc:

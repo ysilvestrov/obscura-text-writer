@@ -39,6 +39,8 @@ SCENE_COST_GATE = Decimal('0.03')
 COMPLETION_TOKENS = 1000
 BASE = 'anne-full-sel40'
 CANON_EFFORT = 'low'
+T_SWEEP = tuple(range(10, 100, 10))  # iteration 4: thresholds of the single-threshold rule
+T_FIXED = (50, 80, 90)               # iteration 4: fixed before the held-out run
 
 
 def out_dir(label: str) -> Path:
@@ -63,6 +65,17 @@ def _save(path: Path, data) -> None:
     path.write_text(json.dumps(data, ensure_ascii=False, indent=1), encoding='utf-8')
 
 
+def export_corpus(data: dict):
+    """The corpus the export was made from (`set`; older exports have none: dev). A scene of the export missing from
+    it is an error, never a silent NO_TEXT."""
+    corpus = run.load_corpus(data.get('set', 'dev'), None)
+    for arm, scenes in (('patched', corpus.patched), ('control', corpus.control)):
+        missing = sorted(set(data['arms'][arm]['scenes']) - {s.id for s in scenes})
+        if missing:
+            raise ValueError(f'{arm}: scenes of the export are not in the corpus: {", ".join(missing)}')
+    return corpus
+
+
 def estimate(model: str, system: str, user: str, completion: int = COMPLETION_TOKENS) -> Decimal:
     return prices([model])[model].cost((len(system) + len(user)) // CHARS_PER_TOKEN, completion)
 
@@ -76,9 +89,9 @@ def cmd_tag(a, client=None) -> int:
                              60 * len(arm['versions'])) for arm in data['arms'].values())
         print(f'tag: {sum(len(x["versions"]) for x in data["arms"].values())} versions, estimate ${total:.3f}')
         return 0
-    t = transport(HAIKU, a.label, client)
+    t = transport(HAIKU, a.label, client, cap=a.run_cap)
     # the canon call lists every name at once; with default reasoning Haiku spent the whole output budget thinking
-    canon_t = transport(HAIKU, a.label, client, effort=CANON_EFFORT)
+    canon_t = transport(HAIKU, a.label, client, effort=CANON_EFFORT, cap=a.run_cap)
     result = {'categories': cats['id'], 'arms': {}}
     for arm, x in data['arms'].items():
         tags = cards.tag_versions(x['versions'], cats, t, tag=arm)
@@ -263,42 +276,52 @@ def _filter_jobs(res: dict) -> tuple[list, list]:
     return first, rest
 
 
+def _low_jobs(res: dict) -> list:
+    """Iteration 4: (arm, repeat, scene, findings < LOW) for the judge, apart from D's request."""
+    return [(arm, r, sid, low) for arm, reps in res['arms'].items() for r, scenes in reps.items()
+            for sid, pairs in scenes.items() if (low := [p for p in pairs if p['confidence'] < cards.LOW])]
+
+
 def cmd_filter(a, client=None) -> int:
     from continuity_bench.ledger import BudgetExceeded
     data, tag = _load(a.export), _tag(a)
     res = _load(out_dir(a.label) / f'arbiter-{HAIKU}-{tag}.json')
     first, rest = _filter_jobs(res)
-    corpus = run.load_corpus('dev', None)
+    low = _low_jobs(res)
+    corpus = export_corpus(data)
     texts = {'patched': {s.id: s.text for s in corpus.patched}, 'control': {s.id: s.text for s in corpus.control}}
     reqs = [(job, cards.filter_request(job[2], job[3], data['arms'][job[0]]['versions'], texts[job[0]]))
-            for job in first + rest]
+            for job in first + rest + low]
     if not a.paid:
         total = sum(estimate(a.filter_model, cards.FILTER_SYSTEM, q['user'], 800) for _, q in reqs)
-        print(f'filter {a.filter_model}: {len(first)} C scenes + {len(rest)} other D scenes, estimate ${total:.2f}')
+        print(f'filter {a.filter_model}: {len(first)} C scenes + {len(rest)} other D scenes + {len(low)} low calls, '
+              f'estimate ${total:.2f}')
         return 0
     t = transport(a.filter_model, a.label, client, effort='low', cap=a.run_cap, max_output_tokens=FILTER_MAX_OUTPUT)
     out = {'model': a.filter_model, 'tag': tag, 'arms': {}, 'undecided': 0, 'no_text': 0, 'stopped': None,
-           'c_scenes': len(first), 'd_scenes': len(first) + len(rest)}
+           'c_scenes': len(first), 'd_scenes': len(first) + len(rest), 'low': {}, 'low_scenes': len(low)}
+    d_count = len(first) + len(rest)
     for n, ((arm, r, sid, _), q) in enumerate(reqs):
+        suffix, part = (':low', 'low') if n >= d_count else ('', 'arms')
         try:
-            got, undecided, why = cards.run_filter(t, q, f'cards:filter:{a.filter_model}:{arm}:{sid}:r{r}',
-                                                   f'r{r}')
+            got, undecided, why = cards.run_filter(t, q, f'cards:filter:{a.filter_model}:{arm}:{sid}:r{r}{suffix}',
+                                                   f'r{r}{suffix}')
         except BudgetExceeded:
-            out['stopped'] = 'C' if n < len(first) else 'D'
+            out['stopped'] = 'C' if n < len(first) else 'D' if n < d_count else 'low'
             break
-        out['arms'].setdefault(arm, {}).setdefault(r, {})[sid] = got
-        out.setdefault('reasons', {}).setdefault(arm, {}).setdefault(r, {})[sid] = why
+        out[part].setdefault(arm, {}).setdefault(r, {})[sid] = got
+        out.setdefault('reasons', {}).setdefault(arm, {}).setdefault(r, {}).setdefault(sid, {}).update(why)
         out['undecided'] += undecided
         out['no_text'] += q['user'].count(cards.NO_TEXT)
     _save(out_dir(a.label) / f'filter-{a.filter_model}-{tag}.json', out)
-    print({k: v for k, v in out.items() if k not in ('arms', 'reasons')})
+    print({k: v for k, v in out.items() if k not in ('arms', 'low', 'reasons')})
     return 0
 
 
-def _scene_costs(label: str, prefix: str, model: str) -> dict[tuple[str, str, str], float]:
+def _scene_costs(label: str, prefix: str, model: str, low: bool = False) -> dict[tuple[str, str, str], float]:
     """(arm, scene, repeat) -> cost of the calls whose label starts with `prefix` (`cards:arb:<tag>:` or
     `cards:filter:`): <prefix><model>:<arm>:<scene>:r<N>[:k], of `model` only (models never mix). Each (label,
-    cache key) counts once."""
+    cache key) counts once. `low`: only the judge's calls on findings < LOW (iteration 4), else only the others."""
     path = out_dir(label) / 'calls.jsonl'
     acc: dict[tuple, float] = {}
     seen: set[tuple[str, str]] = set()
@@ -308,7 +331,7 @@ def _scene_costs(label: str, prefix: str, model: str) -> dict[tuple[str, str, st
             continue
         seen.add((c['label'], c['key']))
         m, arm, sid, rep = c['label'][len(prefix):].split(':')[:4]
-        if m != model:
+        if m != model or c['label'].endswith(':low') != low:
             continue
         usd = float(c['orig_usd'] if c.get('cached') and c.get('orig_usd') else c['usd'])
         k = (arm, sid, rep.removeprefix('r'))
@@ -346,26 +369,47 @@ def _select(results: dict[str, dict]) -> str | None:
     return min(tied, key=lambda c: (tied[c]['cost_per_scene']['control'], c))
 
 
+def _review_csv(path: Path, rows: list[dict]) -> None:
+    with path.open('w', encoding='utf-8-sig', newline='') as h:
+        w = csv.DictWriter(h, fieldnames=list(rows[0]))
+        w.writeheader()
+        w.writerows(rows)
+
+
+def _skipped(config: str, stopped: str | None) -> bool:
+    """The filter stopped before the config's calls were done; a stop in the low calls leaves D complete."""
+    return (config == 'C' and stopped == 'C') or (config == 'D' and stopped in ('C', 'D'))
+
+
 def cmd_analyze_v2(a, client=None) -> int:
     data, tag = _load(a.export), _tag(a)
-    corpus = run.load_corpus('dev', None)
+    heldout = data.get('set', 'dev') == 'heldout'
+    corpus = export_corpus(data)
     texts = {'patched': {s.id: s.text for s in corpus.patched}, 'control': {s.id: s.text for s in corpus.control}}
     errors = {p.id for p in corpus.patches}
     old = {p for p, e in data['errors'].items() if e['old']}
-    groups = {'all27': errors, 'new18': errors - old, 'old9': old}
+    groups = {'all': errors} if heldout else {'all27': errors, 'new18': errors - old, 'old9': old}
+    top = next(iter(groups))
     words = _control_words(corpus.control, set(data['arms']['control']['scenes']))
-    base = _base_hits(corpus, set(data['arms']['patched']['scenes']))
+    base = {} if heldout else _base_hits(corpus, set(data['arms']['patched']['scenes']))
     res = _load(out_dir(a.label) / f'arbiter-{HAIKU}-{tag}.json')
     fpath = out_dir(a.label) / f'filter-{a.filter_model}-{tag}.json'
     filt = _load(fpath) if fpath.exists() else {'arms': {}, 'stopped': 'C', 'undecided': 0, 'no_text': 0}
+    if heldout and filt['stopped']:
+        raise SystemExit(f'filter stopped at the cap ({filt["stopped"]}): no analysis of a partial held-out run; '
+                         'resume the filter under the same label')
     arb_cost = _scene_costs(a.label, f'cards:arb:{tag}:', HAIKU)
     filt_cost = _scene_costs(a.label, 'cards:filter:', a.filter_model)
+    low_cost = _scene_costs(a.label, 'cards:filter:', a.filter_model, low=True)
     judge_t = transport(HAIKU, a.label, client, cap=a.run_cap) if a.paid else None
     versions = {arm: data['arms'][arm]['versions'] for arm in data['arms']}
     reps = sorted(res['arms']['patched'], key=int)
 
     def decisions(arm, r, sid):
         return filt['arms'].get(arm, {}).get(r, {}).get(sid, {})
+
+    def decisions_t(arm, r, sid):
+        return {**decisions(arm, r, sid), **filt.get('low', {}).get(arm, {}).get(r, {}).get(sid, {})}
 
     def score_rep(keep, r, jtag):
         """keep(arm, r, sid, pairs) -> pairs shown. Hits, alarms and review rows of one repeat."""
@@ -395,8 +439,8 @@ def cmd_analyze_v2(a, client=None) -> int:
         return recall, union, fa10k
 
     results, a_hits = {}, None
-    for config in cards.CONFIGS:
-        if (config == 'C' and filt['stopped'] == 'C') or (config == 'D' and filt['stopped']):
+    for config in (('A', 'D') if heldout else cards.CONFIGS):
+        if _skipped(config, filt['stopped']):
             results[config] = {'config': config, 'skipped': f'filter stopped at the cap in {filt["stopped"]}'}
             continue
 
@@ -425,14 +469,11 @@ def cmd_analyze_v2(a, client=None) -> int:
             'control_alarms_per_repeat': fa, 'alarms_per_10k': fa10k, 'judged': bool(judge_t),
             'cost_per_scene': cost, 'scenes_sent_to_filter': sent, 'findings_dropped_by_filter': dropped,
             'repeat_hits_lost_vs_A': lost,
-            'verdict': _verdict(recall['all27'], fa10k, cost.get('control'), config)}
+            'verdict': _verdict(recall[top], fa10k, cost.get('control'), config)}
         if review:
-            with (out_dir(a.label) / f'review-{tag}-{config}.csv').open('w', encoding='utf-8-sig', newline='') as h:
-                w = csv.DictWriter(h, fieldnames=list(review[0]))
-                w.writeheader()
-                w.writerows(review)
+            _review_csv(out_dir(a.label) / f'review-{tag}-{config}.csv', review)
     curve = {}
-    for th in range(0, 100, 10):
+    for th in (() if heldout else range(0, 100, 10)):
         def keep_th(arm, r, sid, ps, th=th):
             return [p for p in ps if p['confidence'] >= th]
         hits, fa = [], []
@@ -442,6 +483,43 @@ def cmd_analyze_v2(a, client=None) -> int:
             fa.append(f)
         recall, _, fa10k = summary(hits, fa)
         curve[th] = {'recall_all27': recall['all27'], 'alarms_per_10k': fa10k}
+    t_curve = {}
+    if not filt['stopped']:
+        for t in T_SWEEP:
+            def keep_t(arm, r, sid, ps, t=t):
+                return cards.kept_t(ps, t, decisions_t(arm, r, sid))
+            hits, fa, review = [], [], []
+            for r in reps:
+                h, f, rows = score_rep(keep_t, r, f'cards4:t{t}:r{r}')
+                hits.append(h)
+                fa.append(f)
+                review += rows
+            recall, union, fa10k = summary(hits, fa)
+            below = [(arm, r, sid, p) for arm, rr in res['arms'].items() for r, scenes in rr.items()
+                     for sid, ps in scenes.items() for p in ps if p['confidence'] < t]
+            unjudged = sum(1 for arm, r, sid, p in below if cards.key(p) not in decisions_t(arm, r, sid))
+            if heldout and t in T_FIXED:
+                main = {(arm, sid, r) for arm, r, sid, p in below if p['confidence'] >= cards.LOW}
+                low = {(arm, sid, r) for arm, r, sid, p in below if p['confidence'] < cards.LOW}
+                extra = {k: (filt_cost.get(k, 0.0) if k in main else 0.0) + (low_cost.get(k, 0.0) if k in low else 0.0)
+                         for k in main | low}
+                cost = _config_cost(arb_cost, extra, main | low)
+                results[f't{t}'] = {
+                    'config': f't{t}', 'recall': recall, 'union_with_base': union,
+                    'per_patch_found': {e: sum(e in h for h in hits) for e in sorted(errors)},
+                    'control_alarms_per_repeat': fa, 'alarms_per_10k': fa10k, 'judged': bool(judge_t),
+                    'cost_per_scene': cost,
+                    'scenes_sent_to_filter': {x: sum(1 for k in main | low if k[0] == x) for x in res['arms']},
+                    'findings_dropped_by_filter': {x: sum(1 for arm, r, sid, p in below if arm == x and
+                                                          decisions_t(arm, r, sid).get(cards.key(p)) == 'drop')
+                                                   for x in res['arms']},
+                    'repeat_hits_lost_vs_A': _lost_vs(a_hits, hits),
+                    'verdict': _verdict(recall[top], fa10k, cost.get('control'), f't{t}')}
+                if review:
+                    _review_csv(out_dir(a.label) / f'review-{tag}-t{t}.csv', review)
+            t_curve[t] = {f'recall_{top}': recall[top], 'alarms_per_10k': fa10k,
+                          'below_t_without_decision': unjudged,
+                          'per_patch_found': {e: sum(e in h for h in hits) for e in sorted(errors)}}
     bands = {arm: {'low': 0, 'mid': 0, 'high': 0} for arm in res['arms']}
     for arm, rr in res['arms'].items():
         for scenes in rr.values():
@@ -450,9 +528,10 @@ def cmd_analyze_v2(a, client=None) -> int:
                     c = p['confidence']
                     bands[arm]['low' if c < cards.LOW else 'high' if c >= cards.HIGH else 'mid'] += 1
     scored = {c: r for c, r in results.items() if 'skipped' not in r}
-    summary_out = {'label': a.label, 'tag': tag, 'control_words': words, 'selected': _select(scored),
-                   'filter': {k: v for k, v in filt.items() if k not in ('arms', 'reasons')}, 'bands': bands,
-                   'bad_confidence': res.get('bad_confidence', 0), 'threshold_curve_B': curve}
+    summary_out = {'label': a.label, 'tag': tag, 'control_words': words, 'selected': None if heldout else _select(scored),
+                   'filter': {k: v for k, v in filt.items() if k not in ('arms', 'low', 'reasons')}, 'bands': bands,
+                   'bad_confidence': res.get('bad_confidence', 0), 'threshold_curve_B': curve,
+                   't_rule_curve': t_curve}
     report_dir = Path(a.report_dir or APP)
     for c, r in results.items():
         _save(report_dir / f'results-{c}.json', r)
@@ -503,7 +582,9 @@ def _costs(label: str, variant: str = 'base') -> dict[str, dict[str, list[float]
 
 def cmd_analyze(a, client=None) -> int:
     data = _load(a.export)
-    corpus = run.load_corpus('dev', None)
+    if data.get('set', 'dev') != 'dev':
+        raise SystemExit('analyze --prompt v1 is for dev exports; use --prompt v2 for the held-out set')
+    corpus = export_corpus(data)
     texts = {s.id: s.text for s in corpus.patched}
     ctexts = {s.id: s.text for s in corpus.control}
     errors = {p.id for p in corpus.patches}
@@ -607,8 +688,9 @@ def build_parser() -> argparse.ArgumentParser:
             s.add_argument('--labels', default=None, help='labels.json: error -> wrong own versions')
         if name != 'coverage':
             s.add_argument('--paid', action='store_true')
-        if name in ('arbiter', 'filter', 'analyze'):
+        if name != 'coverage':
             s.add_argument('--run-cap', type=Decimal, default=RUN_CAP, help='spend cap of the label, $')
+        if name in ('arbiter', 'filter', 'analyze'):
             s.add_argument('--prompt', choices=sorted(cards.PROMPTS), default='v2' if name == 'filter' else 'v1',
                            help='arbiter prompt: v1 (iterations 1-2) or v2 (confidence, iteration 3; filter default)')
         if name in ('filter', 'analyze'):
