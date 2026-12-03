@@ -12,9 +12,11 @@ POLICY_ROLES = ROLES
 
 # Scene stages from the registry (including the per-scene audit_* stages of the auditor) plus stages outside the scene pipeline.
 STAGE_POLICY_ROLE = {**STAGE_ROLE, 'publication_suggest': 'writer', 'timeline_summary': 'memory',
-    'rewrite': 'writer', 'classify': 'editor', 'character_extract': 'memory', 'memory_entities': 'memory', 'memory_facts': 'auditor'}
+    'rewrite': 'writer', 'classify': 'editor', 'character_extract': 'memory', 'memory_entities': 'memory', 'memory_facts': 'auditor',
+    'fact_tags': 'memory', 'fact_canon': 'memory', 'fact_arbiter': 'memory', 'fact_judge': 'auditor'}
 # Stages whose material spans several scenes: the request rating also counts the scenes behind `input_refs`.
-MULTI_SCENE_STAGES = frozenset({'publication_suggest', 'timeline_summary', 'character_extract', 'memory_entities', 'memory_facts'})
+MULTI_SCENE_STAGES = frozenset({'publication_suggest', 'timeline_summary', 'character_extract', 'memory_entities', 'memory_facts',
+    'fact_tags', 'fact_canon', 'fact_arbiter', 'fact_judge'})
 
 CONSENT_REQUIRED = ('Модель «{model}» не має позначки Uncensored, а рейтинг цього запиту {rating}. '
     'Підтвердьте в налаштуваннях ролі «{role}», що погоджуєтеся на виклики цієї моделі для дорослого змісту, або виберіть іншу модель.')

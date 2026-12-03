@@ -10,7 +10,8 @@ import re
 from ..model_json import unwrap_model_json
 
 REPLACEMENT = '�'
-REJECT = frozenset({'memory', 'classify', 'character_extract', 'memory_entities', 'memory_facts', 'audit_brief', 'audit_prose', 'audit_memory'})
+REJECT = frozenset({'memory', 'classify', 'character_extract', 'memory_entities', 'memory_facts', 'audit_brief', 'audit_prose', 'audit_memory',
+                    'fact_tags', 'fact_canon', 'fact_arbiter', 'fact_judge'})
 DROP = frozenset({'rewrite', 'publication_suggest'})
 WARN = frozenset({'draft', 'brief', 'prepare', 'timeline_summary'})
 

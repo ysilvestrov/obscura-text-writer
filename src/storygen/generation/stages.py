@@ -6,6 +6,7 @@ from ..memory.journal import load_memory, parse_memory_result
 from ..memory.service import journal_before, validate_memory_journal
 from ..providers.policy import STAGE_POLICY_ROLE, check_consent, check_refusal, context_rating, record_refusal
 from .audit_output import AUDIT_STAGES
+from .fact_check_context import FACT_CHECK_REFUSED, FACT_CHECK_STAGES
 from .stream_buffer import StreamBuffer
 
 
@@ -229,6 +230,16 @@ def execute_stage(
             attempt.error=attempt.error or {'empty_output':'Модель не дала відповіді','output_limit':'Вичерпано ліміт відповіді',
                 'refusal_content':FACTS_REFUSED,'refusal_unknown':FACTS_REFUSED}.get(category,'Доповнення пам’яті не завершено')
             attempt.context['memory_facts_failure']={**(terminal.failure if terminal else {}),'category':category,'message':attempt.error}
+        if stage in FACT_CHECK_STAGES:
+            category=('cancelled' if attempt.state=='cancelled' else
+                'output_limit' if attempt.finish_reason=='length' else
+                'refusal_content' if attempt.finish_reason=='content_filter' else
+                'refusal_unknown' if terminal and terminal.refusal else
+                'empty_output' if terminal and terminal.finish_reason=='stop' and not text.strip() else
+                (terminal.failure.get('category','technical') if terminal else 'incomplete'))
+            attempt.error=attempt.error or {'empty_output':'Модель не дала відповіді','output_limit':'Вичерпано ліміт відповіді',
+                'refusal_content':FACT_CHECK_REFUSED,'refusal_unknown':FACT_CHECK_REFUSED}.get(category,'Перевірку фактів не завершено')
+            attempt.context['fact_check_failure']={**(terminal.failure if terminal else {}),'category':category,'message':attempt.error}
         if stage=='timeline_summary':
             attempt.error=attempt.error or ('Модель Архіваріуса повернула порожній підсумок' if attempt.state=='failed' and not text.strip() else 'Підсумок не завершено; автоматичного повтору немає')
             attempt.context['summary_failure']={'category':attempt.state,'message':attempt.error}
@@ -259,6 +270,15 @@ def execute_stage(
             # MEMORY-FACTS-S04: the run (generation/facts_run) saves the layer; no version is written here.
             from .facts_context import parse_facts_answer
             attempt.context['memory_facts_events']=[e.model_dump(mode='json') for e in parse_facts_answer(repo,context,text)]
+            attempt.state='completed'
+            return repo.save_attempt(attempt)
+        if stage in FACT_CHECK_STAGES:
+            # FACT-CHECK-S03: the run (generation/fact_check_run) reads the answer, it knows the request; no version is written.
+            from ..factcheck.models import read_answer
+            if terminal.refusal:
+                raise ValueError(FACT_CHECK_REFUSED)
+            read_answer(text)
+            attempt.context['fact_check_answer']=text
             attempt.state='completed'
             return repo.save_attempt(attempt)
         if stage in AUDIT_STAGES:
@@ -505,6 +525,10 @@ def execute_stage(
             else:
                 attempt.error='Відповідь не відповідає схемі або правилам проходу сталих фактів; автоматичного збереження немає.'
                 attempt.context['memory_facts_failure']={'category':'protocol','message':attempt.error}
+        elif stage in FACT_CHECK_STAGES:
+            refused=terminal and terminal.refusal  # a refusal in words is not a malformed answer: the run stops on it
+            attempt.error=FACT_CHECK_REFUSED if refused else 'Відповідь перевірки фактів не є об’єктом JSON; автоматичного збереження немає.'
+            attempt.context['fact_check_failure']={'category':'refusal_unknown' if refused else 'protocol','message':attempt.error}
         elif stage in AUDIT_STAGES:
             attempt.error=str(exc)+'. Висновку немає; автоматичного повтору немає.'  # trusted parse_audit message
             attempt.context['audit_failure']={'category':'protocol','message':attempt.error}

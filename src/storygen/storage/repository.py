@@ -111,6 +111,10 @@ class Repository:
         from .authoring import reorder_scenes
         return reorder_scenes(self, story_id, scene_ids, expected_revision)
 
+    def update_fact_threshold(self, story_id, value, expected_revision):
+        from .fact_check import update_fact_threshold
+        return update_fact_threshold(self, story_id, value, expected_revision)
+
     def set_story_trashed(self, story_id, expected_revision, restore):
         from .authoring import set_story_trashed
         return set_story_trashed(self, story_id, expected_revision, restore)

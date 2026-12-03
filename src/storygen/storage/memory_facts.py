@@ -36,11 +36,13 @@ def read_facts(view, version_id: str) -> MemoryFacts:
 
 def journal_claims(view, memory_id: str) -> frozenset[str]:
     """Claim ids the journal of a memory version ever had; an unreadable one has none."""
-    from ..memory.kinds import _journal
+    from ..memory.previous import PreviousMemory, read_previous_journal
 
     def build():
-        journal = _journal(view, memory_id)
-        return frozenset(e.claim_id for e in journal.events) if journal else frozenset()
+        try:  # the parse of the version is the one every reader of the view shares
+            return frozenset(e.claim_id for e in read_previous_journal(view, PreviousMemory(memory_id), peek=True).events)
+        except (ValueError, KeyError, OSError):
+            return frozenset()
     return memo(view, ('memory_claims', memory_id), build)
 
 
