@@ -126,6 +126,8 @@ class Story(StoryCreate):
     # MEMORY-FACTS: scene id -> current memory_facts version, and the records the author removed; empty is not serialised.
     memory_facts_heads: dict[str,str] = Field(default_factory=dict,max_length=100000,exclude_if=lambda value: not value)
     memory_facts_removed: list[MemoryFactRemoved] = Field(default_factory=list,max_length=10000,exclude_if=lambda value: not value)
+    # FACT-CHECK: findings with this confidence or higher are shown without the judge; the default is not serialised.
+    fact_threshold: int = Field(default=80,ge=1,le=99,exclude_if=lambda value: value==80)
     # SERIES: the series of the book, its release number, its `Початок` and the current start snapshot (series_start).
     series_id: str | None = None
     series_number: int | None = Field(default=None,ge=1,le=1000000)

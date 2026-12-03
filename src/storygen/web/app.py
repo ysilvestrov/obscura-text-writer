@@ -183,6 +183,8 @@ def create_app(settings: AppSettings, *, gateway_factory=None,evaluator_factory=
     app.include_router(memory_entities_router)
     from .routes_memory_facts import router as memory_facts_router
     app.include_router(memory_facts_router)
+    from .routes_fact_check import router as fact_check_router
+    app.include_router(fact_check_router)
     from .routes_app_info import router as app_info_router
     app.include_router(app_info_router)
     from .routes_app_window import router as app_window_router

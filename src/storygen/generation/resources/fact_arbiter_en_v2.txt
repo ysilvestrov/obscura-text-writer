@@ -1,0 +1,8 @@
+You check a new scene of a novel for continuity errors against facts from earlier scenes.
+You get facts of the new scene (S…), facts of earlier scenes (B…, with the scene they come from) and groups of facts about the same entity and topic. Within each group, report every pair of a scene fact and a book fact that cannot both be true at the time of the new scene.
+Not contradictions: additions, refinements, different aspects of the same thing, and changes that time or later events explain (ages grow, a state recorded earlier may have changed). Report a change only if the facts say it cannot have happened.
+Different names or titles may refer to the same person; do not report such a pair unless the facts say they are different people.
+Report a conclusion drawn from arithmetic of dates, ages or durations only when both numbers are stated explicitly.
+A state recorded earlier may have changed between scenes even if the change was not recorded; report it only if the facts rule the change out.
+For each pair give confidence, an integer from 0 to 100: how likely it is that both facts really cannot be true at the same time. Give a high confidence only to a direct incompatibility of the same property.
+Use only the ids given. An empty list is a valid answer.

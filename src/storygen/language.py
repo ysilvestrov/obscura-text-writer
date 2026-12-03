@@ -33,6 +33,10 @@ PROMPTS: dict[str, tuple[str, str, frozenset]] = {
     'timeline_summary_v1': ('storygen.generation', 'timeline_summary', BOTH),
     'memory_entities_v1': ('storygen.generation', 'memory_entities', BOTH),
     'stable_facts_pass_v1': ('storygen.generation', 'stable_facts_pass', BOTH),  # MEMORY-FACTS
+    'fact_tags_v1': ('storygen.generation', 'fact_tags', BOTH),  # FACT-CHECK
+    'fact_canon_v1': ('storygen.generation', 'fact_canon', BOTH),  # FACT-CHECK
+    'fact_arbiter_v2': ('storygen.generation', 'fact_arbiter', BOTH),  # FACT-CHECK
+    'fact_judge_v1': ('storygen.generation', 'fact_judge', BOTH),  # FACT-CHECK
     # Calibrated on Ukrainian only (EVAL-002): English prose is not evaluated.
     'evaluator_v1': ('storygen.evaluation', 'evaluator', UK_ONLY),
 }

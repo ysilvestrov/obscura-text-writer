@@ -77,8 +77,12 @@ def generation_request(stage, settings, system, user, fragments):
         body.update(venice_reasoning(provider))
     if provider.provider == 'openrouter':
         body.update(openrouter_reasoning(provider))
-    structured = stage in {'prepare', 'brief', 'memory','classify','publication_suggest','audit_brief','audit_prose','audit_memory','character_extract','memory_entities'} or (stage == 'edit' and settings.edit_mode == 'patches')
-    if provider.response_mode == 'json_schema' and structured:
+    structured = stage in {'prepare', 'brief', 'memory','classify','publication_suggest','audit_brief','audit_prose','audit_memory','character_extract','memory_entities',
+        'fact_tags','fact_canon','fact_arbiter','fact_judge'} or (stage == 'edit' and settings.edit_mode == 'patches')
+    if provider.response_mode == 'json_schema' and stage.startswith('fact_'):  # FACT-CHECK: the schemas the bench measured
+        from ..factcheck.prompts import SCHEMAS
+        body['response_format'] = {'type': 'json_schema', 'json_schema': {'name': stage, 'strict': True, 'schema': SCHEMAS[stage]}}
+    elif provider.response_mode == 'json_schema' and structured:
         wire3_bounds = wire4_bounds = None
         if stage.startswith('audit_'):
             from ..generation.audit_output import AuditResponse

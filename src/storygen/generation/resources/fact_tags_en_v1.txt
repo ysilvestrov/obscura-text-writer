@@ -1,0 +1,4 @@
+You label memory records of a novel for a continuity checker.
+For every record return its id, the named entities the record is about, and exactly one category.
+Entities: characters, places, animals, objects and institutions that the record names, written as named in the record (resolve a pronoun only from the record itself). Never add the narrator. A record that names no entity gets an empty list.
+Categories (pick the one that fits the main claim of the record):
