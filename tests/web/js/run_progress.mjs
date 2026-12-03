@@ -35,6 +35,7 @@ assert.equal(view.title,'Сцена 3 з 10, етап: чернетка');assert
 for(const [stage,label] of [['prepare','підготовка структури'],['rewrite','переписування за коментарями'],['classify','класифікація змін'],
   ['publication_suggest','пропозиція картки публікації'],['timeline_summary','підсумок хронології']])
   assert.equal(progressText(gen,{...base,scene:null,step:{stage}},scenes).title,`Етап: ${label}`);
+for(const [mode,label] of [['memory_facts','Доповнити пам’ять'],['fact_check','Перевірити факти']])assert.equal(progressText({request:{mode}},{...base,scene:null,step:null},scenes).title,label);
 assert.equal(progressText(gen,{...base,scene:null,step:{stage:'mystery'}},scenes).title,'Етап: mystery');
 assert.equal(progressText(gen,null,scenes),null);
 // A progress without spent_usd or calls gives no «$NaN» and no NaN fraction.

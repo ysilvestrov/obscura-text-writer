@@ -32,7 +32,8 @@ export function installFactsPanel({api,json,notice,document,state,showQuote,open
   let epoch=0,bookEpoch=0,shown=null,busy=false,decisions={open:[],dismissed:[]},stateButton=null,dismissedBox=null;
   const running=new Set();
   // What the shown state depends on: an edit anywhere in the book, the supplement or the threshold may make it untrue.
-  const bookKey=()=>JSON.stringify([state.view?.story?.revision,(state.view?.scenes||[]).map(scene=>[scene.id,scene.heads?.prose,scene.heads?.memory])]);
+  const bookKey=()=>JSON.stringify([state.view?.story?.revision,(state.view?.scenes||[]).map(scene=>[scene.id,scene.heads?.prose,scene.heads?.memory,
+    state.view.material_status?.[scene.id]?.links?.memory?.status])]);
   let loadedKey=null;
   const make=(tag,className='',text=null)=>{
     const node=document.createElement(tag);if(className)node.className=className;
@@ -117,7 +118,7 @@ export function installFactsPanel({api,json,notice,document,state,showQuote,open
     }
   }
   async function loadOverview(){
-    if(!overview?.open)return;
+    if(!section.open||!overview?.open)return;
     const ask=++bookEpoch;
     if(!overviewList.children.length)overviewList.replaceChildren(make('p','muted',()=>t('facts.ui.loading')));
     try{
@@ -134,7 +135,7 @@ export function installFactsPanel({api,json,notice,document,state,showQuote,open
     }catch(error){if(ask===bookEpoch)overviewList.replaceChildren(make('p','muted',()=>diagnostic(error.message)))}
   }
   async function show(finding){
-    try{if(!await showQuote(finding.own.quote))notice(t('facts.ui.quote_not_found'),'error')}
+    try{if(await showQuote(finding.own.quote)===false)notice(t('facts.ui.quote_not_found'),'error')}
     catch(error){notice(error.message,'error')}
   }
   async function decide(finding,dismissed,node){
@@ -149,7 +150,7 @@ export function installFactsPanel({api,json,notice,document,state,showQuote,open
     if(await load()){const next=decisions[list];(next[Math.min(index,next.length-1)]||stateButton)?.focus()}
     void loadOverview();
   }
-  section.addEventListener('toggle',()=>{if(section.open)void load()});
+  section.addEventListener('toggle',()=>{if(section.open){void load();void loadOverview()}});
   overview?.addEventListener('toggle',()=>void loadOverview());
   document.addEventListener('scene-selected',()=>void load());
   document.addEventListener('workspace-run-state',event=>{

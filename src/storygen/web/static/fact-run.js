@@ -40,6 +40,13 @@ export function previewLines(mode,plan){
   return lines;
 }
 
+// The consent text of a resume from the run row: the preview's own lines with the calls that are left; null for other runs.
+export function factConfirmationText(operation){
+  if(!operation?.measured)return null;
+  const lines=previewLines('models' in operation?'fact_check':'memory_facts',{...operation,calls_bound:operation.calls});
+  return [...lines.map(line=>line()),t('fact_run.ui.continue')].join('\n');
+}
+
 export function openFactRun(mode,sceneId=null,again=false){installed?.open(mode,sceneId,again)}
 
 export function installFactRun({api,json,notice,refresh,document,state}){

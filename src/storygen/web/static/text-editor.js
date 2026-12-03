@@ -2,6 +2,18 @@ import {t,uiText,uiAttr} from './i18n.js';
 const engineModule=globalThis.document?.documentElement?.style
   ? await import('./rich-editor-engine.js') : null;
 const instances=new WeakMap();
+// The runs of the rich editor's DOM; a hard break may sit outside the mark that holds the next text.
+export function quoteRuns(dom){
+  const walker=dom.ownerDocument.createTreeWalker(dom,5),runs=[];
+  const block=node=>node.parentElement?.closest('p,li,blockquote,h1,h2,h3,h4,h5,h6');
+  let brk=false;
+  for(let node=walker.nextNode();node;node=walker.nextNode()){
+    if(node.nodeType!==3){brk=brk||node.nodeName==='BR';continue}
+    const last=runs.at(-1);
+    runs.push({node,text:node.data,gap:!!last&&(brk||block(node)!==block(last.node))});brk=false;
+  }
+  return runs;
+}
 // A quote is prose source: formatting marks, escapes and line breaks may differ from the runs the rich editor shows.
 // `gap` — the run starts a new block or a line; any white space counts as one space, so words keep their borders.
 export function findQuote(runs,quote){
@@ -135,12 +147,10 @@ export function createTextEditor(element){
         const at=quote?element.value.indexOf(quote):-1;if(at<0)return false;
         element.focus();element.setSelectionRange(at,at+quote.length);return true;
       }
-      const dom=engine.view.dom,doc=dom.ownerDocument,walker=doc.createTreeWalker(dom,4),nodes=[];
-      for(let node=walker.nextNode();node;node=walker.nextNode())nodes.push(node);
-      const block=node=>node.parentElement?.closest('p,li,blockquote,h1,h2,h3,h4,h5,h6');
-      const found=findQuote(nodes.map((node,n)=>({text:node.data,gap:n>0&&(block(node)!==block(nodes[n-1])||node.previousSibling?.nodeName==='BR')})),quote);if(!found)return false;
-      engine.focus();doc.getSelection().setBaseAndExtent(nodes[found.from[0]],found.from[1],nodes[found.to[0]],found.to[1]);
-      nodes[found.from[0]].parentElement?.scrollIntoView({block:'center'});return true;
+      const dom=engine.view.dom,doc=dom.ownerDocument,nodes=quoteRuns(dom);
+      const found=findQuote(nodes,quote);if(!found)return false;
+      engine.focus();doc.getSelection().setBaseAndExtent(nodes[found.from[0]].node,found.from[1],nodes[found.to[0]].node,found.to[1]);
+      nodes[found.from[0]].node.parentElement?.scrollIntoView({block:'center'});return true;
     },
     selection:()=>engine?engineModule.toSourceRange(engine.selection(),engine.snapshot().sourceMap):null,
     onInput(handler){inputHandlers.add(handler);return()=>inputHandlers.delete(handler);},

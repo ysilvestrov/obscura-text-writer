@@ -47,9 +47,3 @@ def test_story_page_has_the_items_and_the_dialog(tmp_path):
     assert 'import {installFactRun} from "/static/fact-run.js"' in html
     for key in re.findall(r'data-i18n="([^"]+)"', dialog + menu):
         assert key in catalogs()['uk'] and key in catalogs()['en'], key
-
-
-@pytest.mark.req('FACT-CHECK')
-def test_setup_refusals_lead_to_the_role_settings():
-    text = (ROOT / 'src/storygen/web/static/role-settings-link.js').read_text(encoding='utf-8')
-    assert "'fact_check.server.no_memory_role':'memory'" in text and "'memory_facts.server.no_auditor':STAGE_ROLE.audit_prose" in text

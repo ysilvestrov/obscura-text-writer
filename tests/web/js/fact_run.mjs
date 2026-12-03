@@ -7,8 +7,9 @@ const doc=makeDocument([['button','story-menu-toggle'],['nav','story-menu',[['bu
     ['div','fact-run-lines'],['div','fact-run-skipped',[['ul','fact-run-skipped-list']]],['p','fact-run-reason'],['p','fact-run-status'],['button','fact-run-submit'],['button','fact-run-cancel']]],
   ['button','elsewhere']]);
 const $=id=>doc.querySelector('#'+id);
-const {installFactRun,openFactRun,previewLines}=await at('fact-run.js');
+const {installFactRun,openFactRun,previewLines,factConfirmationText}=await at('fact-run.js');
 const {setLocale,t}=await at('i18n.js');
+const {controlReason}=await at('run-readiness.js');
 
 const facts={ready:true,reason:null,scenes:['s1','s2'],skipped:[{scene_id:'s3',reason:'сцена не має завершеної прози'}],calls_bound:4,
   cost:{total_usd:'0.9000',typical_usd:'0.2000',reason:null},model:{provider:'venice',model:'m1',effort:null},
@@ -43,6 +44,24 @@ assert.ok(en.includes('Experimental: not measured for the language of this story
 assert.ok(texts('fact_check',check).includes('The result may be incomplete: 2 of 5 scenes have no memory supplement.'));
 setLocale('uk');
 
+// Resuming from the run row: the left calls and the same texts, for both modes (the readiness of the queue adds roles and calls).
+const resume=(plan,calls)=>factConfirmationText({...plan,roles:{memory:{provider:'p',model:'mem'},auditor:{provider:'q',model:'aud'}},calls,evaluator:null,warnings:[]});
+const again=resume(check,5);
+for(const line of ['Викликів не більше 5, верхня межа ціни $1.5000.','Результат може бути неповним: 2 із 5 сцен без доповнення пам’яті.','p / mem','q / aud','Продовжити запуск?'])assert.ok(again.includes(line),line+'\n'+again);
+assert.ok(!again.includes('object')&&!again.includes('undefined'));
+assert.ok(resume(facts,3).includes('Викликів не більше 3')&&resume(facts,3).includes('venice / m1'));
+assert.equal(factConfirmationText({ready:true,calls:1,roles:{},plan_fingerprint:'f'}),null,'other runs keep their own text');
+setLocale('en');assert.ok(resume(check,5).endsWith('Continue the run?'));setLocale('uk');
+// A failed fact run can be cancelled (it publishes what is done); a published one can be neither repeated nor cancelled.
+for(const [mode,phase] of [['memory_facts','reading'],['fact_check','judge']]){
+  const run=(state,checkpoint)=>({state,request:{mode},checkpoint});
+  assert.equal(controlReason('cancel',run('failed',{phase})),'',mode);
+  assert.notEqual(controlReason('cancel',run('failed',{phase:'done'})),'');assert.notEqual(controlReason('cancel',run('failed',null)),'');
+  assert.equal(controlReason('repeat',run('failed',{phase})),'');
+  assert.notEqual(controlReason('repeat',run('cancelled',{phase:'done'})),'');
+}
+assert.equal(controlReason('repeat',{state:'cancelled',request:{mode:'stage'},checkpoint:null}),'');
+
 let plan=facts,previews=[],runs=[],runError=null,previewError=null,refreshed=0,notices=[],hold=null;
 const state={storyId:'st',scene:{id:'s2',position:1,title:'Друга'},view:{scenes:[{id:'s1',position:0,title:'Перша',heads:{prose:'p'}},{id:'s2',position:1,title:'Друга',heads:{}},{id:'s3',position:2,title:'<b>Третя</b>',heads:{}}],story:{}},workspaceRun:null,workspaceRuns:[]};
 const api=async(url,options)=>{
@@ -73,7 +92,11 @@ assert.deepEqual(previews.at(-1)[1],{scene_id:'s2'});
 state.workspaceRun={id:'x',state:'running',request:{mode:'stage'}};doc.dispatchEvent(new CustomEvent('workspace-run-state',{detail:state.workspaceRun}));
 assert.equal($('fact-run-submit').disabled,true);assert.equal($('fact-run-reason').hidden,false);
 state.workspaceRun=null;state.workspaceRuns=[{id:'x',state:'running'}];doc.dispatchEvent(new CustomEvent('workspace-run-state',{detail:{}}));
+assert.equal($('fact-run-submit').disabled,true);
 state.workspaceRuns=[];doc.dispatchEvent(new CustomEvent('workspace-readiness'));assert.equal($('fact-run-submit').disabled,false);
+// Unsaved edits block it too.
+state.dirty=true;doc.dispatchEvent(new CustomEvent('workspace-readiness'));assert.equal($('fact-run-submit').disabled,true);
+state.dirty=false;doc.dispatchEvent(new CustomEvent('workspace-readiness'));assert.equal($('fact-run-submit').disabled,false);
 // A changed plan: a new preview and a request to check it; nothing starts by itself.
 runError=Object.assign(Error('План доповнення пам’яті змінився; перегляньте знову'),{status:409});
 let before=previews.length;$('fact-run-submit').click();await tick();await tick();
@@ -108,6 +131,15 @@ plan={...check,ready:false,reason:'Немає сцен із завершеною
 assert.equal($('fact-run-submit').disabled,true);assert.equal($('fact-run-reason').textContent,'Немає сцен із завершеною прозою для перевірки фактів');
 setLocale('en');assert.equal($('fact-run-reason').textContent,'There are no scenes with finished prose to check facts in');setLocale('uk');
 $('fact-run-cancel').click();
+// A role that is not set up: the reason leads to the form of that role, in both languages.
+for(const [mode,key,role] of [['fact_check','fact_check.server.no_memory_role','memory'],['memory_facts','memory_facts.server.no_auditor','auditor']]){
+  plan={...(mode==='fact_check'?check:facts),ready:false,reason:t(key)};openFactRun(mode);await tick();
+  for(const locale of ['en','uk']){
+    setLocale(locale);const link=$('fact-run-reason').all(n=>n.tag==='a')[0];
+    assert.equal(link.href,'/stories/st/settings?role='+role);assert.equal(link.textContent,t(key));
+  }
+  $('fact-run-cancel').click();
+}
 // A failed preview is visible.
 previewError=Error('Мережі немає');openFactRun('fact_check');await tick();
 assert.equal($('fact-run-status').textContent,'Мережі немає');assert.equal($('fact-run-submit').disabled,true);$('fact-run-cancel').click();previewError=null;

@@ -42,7 +42,7 @@ const api=async(url,options)=>{
   const id=url.match(/scenes\/(\w+)\//)[1];if(answers[id] instanceof Error)throw answers[id];return structuredClone(answers[id]);
 };
 installFactsPanel({api,json:(method,body)=>({method,body}),notice:(text,kind)=>notices.push([String(text),kind]),document:doc,state,
-  showQuote:async quote=>{shown.push(quote);return quote!=='зникла'},openRun:(...args)=>opened.push(args)});
+  showQuote:async quote=>{shown.push(quote);return quote==='скасовано'?null:quote!=='зникла'},openRun:(...args)=>opened.push(args)});
 const panel=$('facts-panel'),section=$('facts-section');
 const open=async()=>{section.open=true;section.fire('toggle');await tick()};
 const reload=async()=>{section.open=false;section.fire('toggle');await open()};
@@ -96,6 +96,11 @@ assert.deepEqual(notices.at(-1),['Знахідки немає','error']);assert.
 answers.s2={...clear,findings:[found('z',{own:{text:'т',quote:'зникла'}})]};await reload();
 rows()[0].buttons('Показати в тексті')[0].click();await tick();assert.equal(notices.at(-1)[0],t('facts.ui.quote_not_found'));
 
+// The author kept the unsaved text of another tab: nothing was searched, so nothing is said about the quote.
+answers.s2={...clear,findings:[found('y',{own:{text:'т',quote:'скасовано'}})]};await reload();before=notices.length;
+rows()[0].buttons('Показати в тексті')[0].click();await tick();assert.equal(notices.length,before);
+answers.s2={...clear,findings:[found('z',{own:{text:'т',quote:'зникла'}})]};await reload();
+
 // Switching the scene while a request runs draws nothing foreign.
 answers.s1={...clear,findings:[found('s1-only',{own:{text:'Перша сцена',quote:'q'}})]};
 let release;hold=new Promise(resolve=>release=resolve);
@@ -117,6 +122,10 @@ answers.s2={...clear,state:'stale'};before=asked.length;state.view.scenes=[{...s
 doc.dispatchEvent(new CustomEvent('story-refreshed'));await tick();assert.equal(asked.length,before+1);
 assert.ok(!panel.textContent.includes('не знайдено'));assert.equal(panel.buttons('Перевірити знову').length,0);
 doc.dispatchEvent(new CustomEvent('story-refreshed'));await tick();assert.equal(asked.length,before+1);
+// A decision about the memory link moves no version, but it changes what is valid.
+before=asked.length;state.view.material_status={s2:{links:{memory:{status:'valid'}}}};
+doc.dispatchEvent(new CustomEvent('story-refreshed'));await tick();assert.equal(asked.length,before+1);
+doc.dispatchEvent(new CustomEvent('story-refreshed'));await tick();assert.equal(asked.length,before+1);before=asked.length-1;
 // A run of another tab: the panel reads again when the author comes back to this one.
 answers.s2=clear;doc.visibilityState='visible';doc.dispatchEvent(new CustomEvent('visibilitychange'));await tick();assert.equal(asked.length,before+2);
 // The overview of the book.
@@ -124,5 +133,12 @@ const overview=$('facts-overview');overview.open=true;overview.fire('toggle');aw
 const list=$('facts-overview-list').all(n=>n.tag==='li').map(n=>n.textContent);
 assert.deepEqual(list,['1. Перша <b> — Не перевірено','2. Друга — Перевірено частково · знахідок: 3']);
 assert.equal($('facts-overview-list').all(n=>n.tag==='a')[1].href,'/stories/st?scene=s2&material=prose');
+// The overview of a closed panel reads nothing and is read again when the panel opens.
+const book=()=>asked.filter(url=>url==='/api/stories/st/fact-check').length;let seen=book();
+section.open=false;section.fire('toggle');doc.dispatchEvent(new CustomEvent('visibilitychange'));await tick();assert.equal(book(),seen);
+before=asked.length;
+for(const runState of ['running','completed'])doc.dispatchEvent(new CustomEvent('workspace-run-state',{detail:{id:'r2',state:runState,request:{mode:'memory_facts'}}}));
+await tick();assert.equal(asked.length,before,'a finished run reads no closed panel');
+await open();assert.equal(book(),seen+1);
 // The language changes the shown text.
 setLocale('en');assert.ok(panel.textContent.includes('No contradictions found')&&panel.textContent.includes('about half of the errors'));

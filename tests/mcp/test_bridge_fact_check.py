@@ -9,7 +9,8 @@ from fastapi.testclient import TestClient  # noqa: E402
 from mcp import Client  # noqa: E402
 
 from storygen.application.settings import AppSettings  # noqa: E402
-from storygen.mcp.bridge import BRIDGE_HEADERS, INSTRUCTIONS, NOT_PROOF, RUN_ACTIONS, build_server  # noqa: E402
+from storygen.domain import StoryCreate  # noqa: E402
+from storygen.mcp.bridge import AUTHOR_RUNS, BRIDGE_HEADERS, INSTRUCTIONS, NOT_PROOF, RUN_ACTIONS, build_server  # noqa: E402
 from storygen.storage import fact_check as rows  # noqa: E402
 from storygen.web.app import create_app  # noqa: E402
 from storygen.web.bridge_marker import CHECK_PLAN_REQUIRED, FACTS_PLAN_REQUIRED  # noqa: E402
@@ -91,7 +92,7 @@ def test_confirm_needs_the_fingerprint_the_author_saw(tmp_path, action):
 @pytest.mark.req('MCP-BRIDGE')
 def test_unknown_scene_starts_nothing(tmp_path):
     app, http, server, story, scenes = setup(tmp_path)
-    refused = call(server, 'start_run', {'story_id': story, 'action': 'fact_check', 'scene_id': 'немає', 'confirm': True, 'plan_fingerprint': 'a' * 64})
+    refused = call(server, 'start_run', {'story_id': story, 'action': 'fact_check', 'scene_id': 'absent', 'confirm': True, 'plan_fingerprint': 'a' * 64})
     assert refused.is_error and runs(app) == []
 
 
@@ -122,8 +123,9 @@ def test_findings_are_read_only(tmp_path):
     assert found['key'] == key and found['own']['quote'] and found['book']['quote'] and found['confidence'] == 60
     assert found['judge']['reason'] == 'бо' and one['state'] == 'complete' and one['warning']['scenes_without_facts'] == 0
     assert one['notice'] == NOT_PROOF
-    other = call(server, 'get_fact_findings', {'story_id': 'інший', 'scene_id': scenes[1]})
-    assert other.is_error
+    foreign = app.state.repo.create_story(StoryCreate(title='Інша книга'))
+    other = call(server, 'get_fact_findings', {'story_id': foreign.id, 'scene_id': scenes[1]})
+    assert other.is_error and 'Сцени немає в цьому творі' in text(other)
 
 
 @pytest.mark.req('MCP-BRIDGE')
@@ -134,7 +136,7 @@ def test_chat_changes_no_threshold_and_no_finding(tmp_path):
     revision = app.state.repo.get_story(story).revision
     assert http.put(f'/api/stories/{story}/fact-findings/{key}', json={'dismissed': True}).status_code == 403
     assert http.put(f'/api/stories/{story}/fact-threshold', json={'value': 5, 'expected_revision': revision}).status_code == 403
-    call(server, 'update_story', {'story_id': story, 'expected_revision': revision, 'fact_threshold': 5})
+    call(server, 'update_story', {'story_id': story, 'expected_revision': revision, 'fact_threshold': 5})  # an unknown field: refused or ignored
     writing = ok(call(server, 'get_settings', {'story_id': story}))['writing']
     assert call(server, 'update_settings', {'story_id': story, 'section': 'writing', 'expected_fingerprint': writing['fingerprint'],
                                             'fields': {'fact_threshold': 5}}).is_error
@@ -151,4 +153,6 @@ def test_tools_and_actions(tmp_path):
     tools = anyio.run(listing)
     assert set(ACTIONS) <= set(RUN_ACTIONS) and 'again' not in tools['start_run'].input_schema['properties']
     assert list(tools['get_fact_findings'].input_schema['properties']) == ['story_id', 'scene_id']
+    for allowed in (AUTHOR_RUNS, INSTRUCTIONS):  # what the chat may start in the author's own book
+        assert 'доповнення пам’яті й перевірку фактів' in allowed
     assert 'action=fact_check' in INSTRUCTIONS and 'action=memory_facts' in INSTRUCTIONS

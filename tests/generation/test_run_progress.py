@@ -81,6 +81,15 @@ def test_generation_progress_names_the_scene_and_stage_of_the_cursor():
     assert progress_from_events(prepare, [])['bound_usd'] is None
 
 
+def test_fact_runs_without_tasks_name_the_stage_of_the_last_call():
+    from storygen.run_models import RunEvent
+    for mode, stages in (('memory_facts', ['memory_facts']), ('fact_check', ['fact_tags', 'fact_arbiter'])):
+        run = Run(id='r', story_id='s', request_id='q', tasks=[], request=RunRequest(story_id='s', mode=mode, **{f'{mode}_plan_fingerprint': 'a' * 64}))
+        assert progress_from_events(run, [])['step'] is None
+        events = [RunEvent(run_id='r', seq=n, type='stage_started', data={'stage': stage}) for n, stage in enumerate(stages)]
+        assert progress_from_events(run, events)['step'] == {'stage': stages[-1]}
+
+
 def test_memory_carry_has_no_progress():
     run = Run(id='r', story_id='s', request_id='q', tasks=[],
               request=RunRequest(story_id='s', scene_id='a', mode='memory_carry'))

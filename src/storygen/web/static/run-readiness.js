@@ -57,6 +57,12 @@ export function controlReason(action,run){
   const allowed={pause:['queued','running'],cancel:['queued','running','pause_requested','paused','interrupted','needs_review','alternative'],resume:['paused','needs_review','alternative'],repeat:['failed','interrupted','cancelled']};
   // MEMORY-CARRY: a failed carry keeps later scenes waiting, so it can be cancelled.
   if(action==='cancel'&&run.request?.mode==='memory_carry'&&run.state==='failed')return '';
+  // FACT-CHECK, MEMORY-FACTS: cancelling a failed run publishes what is done; a run with its summary is over.
+  if(['memory_facts','fact_check'].includes(run.request?.mode)){
+    const phase=run.checkpoint?.phase;
+    if(phase==='done'&&['resume','repeat'].includes(action))return t("m_aa885dcd2fb6");
+    if(action==='cancel'&&run.state==='failed'&&phase&&phase!=='done')return '';
+  }
   return allowed[action]?.includes(run.state)?'':t("m_aa885dcd2fb6");
 }
 export function materialReason(action,state,runs){
