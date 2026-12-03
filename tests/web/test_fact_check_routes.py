@@ -6,7 +6,7 @@ from storygen.application.settings import AppSettings
 from storygen.generation.fact_check_plan import fact_check_plan
 from storygen.storage import fact_check as rows
 from storygen.web.app import create_app
-from storygen.web.bridge_marker import BRIDGE_HEADER, RUN_OWNER_ONLY
+from storygen.web.bridge_marker import BRIDGE_HEADER, CHECK_PLAN_REQUIRED
 from storygen.web.routes_fact_check import OWNER_ONLY
 from tests.generation.test_fact_check_plan import book
 from tests.generation.test_fact_check_run import check, trash
@@ -83,7 +83,7 @@ def test_bridge_changes_nothing_and_starts_nothing(api):
         answer = client.put(f'/api/stories/{story}/{url}', json=body, headers=MCP)
         assert answer.status_code == 403 and OWNER_ONLY in answer.text
     run = client.post('/api/runs', json={'request_id': 'r', 'request': {'story_id': story, 'mode': 'fact_check'}}, headers=MCP)
-    assert run.status_code == 403 and RUN_OWNER_ONLY in run.text
+    assert run.status_code == 409 and CHECK_PLAN_REQUIRED in run.text
     assert repo.get_story(story).revision == revision and rows.load_findings(repo, story)[key].dismissed_at is None
     assert client.get(f'/api/stories/{story}/fact-check', headers=MCP).status_code == 200
 

@@ -39,7 +39,8 @@ TOOLS = ('list_stories', 'get_story', 'get_scene_context', 'get_scene_text', 'im
          'create_story', 'get_templates', 'update_story', 'update_plan_preamble', 'add_scene', 'update_scene', 'open_ghost_mode',
          'get_publication', 'update_publication', 'add_signature', 'upload_cover', 'generate_cover', 'export_book',
          'get_settings', 'update_settings', 'apply_role_preset', 'get_stage_task', 'save_stage_result', 'start_run', 'get_run', 'get_guide',
-         'import_manuscript', 'keep_scene_memory', 'get_characters', 'update_characters', 'accept_character_proposal')
+         'import_manuscript', 'keep_scene_memory', 'get_characters', 'update_characters', 'accept_character_proposal',
+         'get_fact_findings')
 # VALID-MEMORY: a memory link without a fingerprint has nothing to keep; the reason names the author's next step.
 KEEP_REFUSALS = {
     'carry_pending': 'Пам’ять сцени переноситься на нову пам’ять попередньої сцени — дочекайтеся завершення переносу (get_story)',
@@ -50,7 +51,7 @@ KEEP_REFUSALS = {
 MATERIALS = ('plan', 'brief', 'draft', 'prose', 'memory')
 STAGES = ('brief', 'edit', 'memory', 'memory_entities')
 RUN_ACTIONS = ('brief', 'draft', 'edit', 'memory', 'publication_suggest', 'audit', 'rebuild_memory', 'character_extract',
-               'memory_entities')
+               'memory_entities', 'memory_facts', 'fact_check')
 CHAT_WRITES = 'Твір у режимі «пише чат»: напишіть текст самі (get_stage_task, save_draft)'
 AUDIT_FINGERPRINT = 'Для запуску audit передайте plan_fingerprint із показаного авторові перегляду (start_run без confirm)'
 MEMORY_FINGERPRINT = 'Для запуску rebuild_memory передайте plan_fingerprint із показаного авторові перегляду (start_run без confirm)'
@@ -61,6 +62,19 @@ EXTRACT_PLAN_STALE = ('План пошуку персонажів змінивс
 ENTITIES_FINGERPRINT = 'Для запуску memory_entities передайте plan_fingerprint із показаного авторові перегляду (start_run без confirm)'
 ENTITIES_PLAN_STALE = ('План розмітки сутностей змінився після перегляду: викличте start_run без confirm, покажіть авторові новий '
                        'перегляд і дочекайтеся згоди')
+# MCP-BRIDGE-S58: action -> (path of the preview, field of the plan fingerprint, refusal of a changed plan).
+FACT_RUNS = {
+    'memory_facts': ('memory-facts', 'memory_facts_plan_fingerprint', 'План доповнення пам’яті змінився; перегляньте знову'),
+    'fact_check': ('fact-check', 'fact_check_plan_fingerprint', 'План перевірки фактів змінився; перегляньте знову'),
+}
+FACT_PREVIEW = ('warnings', 'scenes', 'skipped', 'calls_bound', 'cost', 'measured', 'experimental', 'model', 'models', 'untagged',
+                'prompt_json', 'warning', 'limits_hint', 'plan_fingerprint')
+FACT_FINGERPRINT = 'Для запуску {action} передайте plan_fingerprint із показаного авторові перегляду (start_run без confirm)'
+FACT_PLAN_STALE = ('План змінився після перегляду: викличте start_run без confirm, покажіть авторові новий перегляд і дочекайтеся '
+                   'згоди')
+IRREVERSIBLE = ('Дія незворотна для теки даних: після запуску старіша Obscura її не відкриє, повернення — лише з резервної копії. '
+                'Скажіть це авторові разом із переглядом')
+NOT_PROOF = 'Порожній список не доводить, що суперечностей немає'
 MEMORY_NOTHING = 'Усі сцени вже мають чинну пам’ять: будувати нічого'
 OUTLINE_DRAFT_ONLY = 'Варіант конспекту — лише для етапу чернетки'
 AUTHOR_RUNS = ('Твір у режимі «Пишу сам»: прозу пише автор, а з чату Obscura запускає лише перевірку зв’язків, пошук '
@@ -138,6 +152,10 @@ INSTRUCTIONS = ('Obscura — локальний редактор історій.
                 'розмітку можна зробити й самим чатом: get_stage_task(stage=memory_entities, story_id, after?) → відповідь у '
                 'result_format → save_stage_result(stage=memory_entities, story_id, after, task_fingerprint), далі з next_after, '
                 'доки він не стане null. '
+                'Доповнення пам’яті сталими фактами (start_run(action=memory_facts)) і перевірка фактів на суперечності '
+                '(start_run(action=fact_check)) — у будь-якому режимі, для сцени зі scene_id або всієї книги: перегляд без confirm, '
+                'згода автора, запуск із plan_fingerprint, підсумок у get_run; знахідки — get_fact_findings (лише читання). '
+                'Відхиляє знахідки й змінює поріг довіри тільки автор в Obscura. '
                 'Після сцени чи твору дайте людині посилання з next_steps, щоб читати й правити твір у вікні Obscura. '
                 'Якщо скіл Obscura (start-story, draft-scene, publish, revise, series-bible, setup-models) у вас не підключено, спершу '
                 'викличте get_guide з назвою задачі й дотримуйтеся отриманих кроків; якщо підключено — не викликайте. Скіл revise — правка вже написаного твору (зміна факту, локальна правка).')
@@ -1365,6 +1383,43 @@ def build_server(http: httpx.Client | None, client_name: str | None = None, *, c
         run = queued.json()
         return {'started': True, 'run_id': run['id'], 'state': run['state'], 'preview': preview}
 
+    def fact_run(action: str, story: str, scene_id: str | None, confirm: bool, budget_limit_usd: str | None,
+                 plan_fingerprint: str | None) -> dict[str, Any]:
+        """The preview of a memory supplement or a fact check and, with consent, its launch; the plan fingerprint is the
+        consent. Neither writes a text of the book, so any writing mode."""
+        path, field, changed = FACT_RUNS[action]
+        scene = identifier(scene_id) if scene_id is not None else None
+        ready = request('POST', f'/api/stories/{story}/{path}/preview', json={'scene_id': scene})
+        budget = request('GET', f'/api/stories/{story}/budget')
+        policy = budget.get('policy') or {}
+        reason = ready.get('reason')
+        hint = edition_hint(reason) if isinstance(reason, str) and edition_refusal(reason, '') else None
+        preview = {'ready': ready.get('ready'), 'reason': hint or reason, 'roles': ready.get('roles') or {},
+                   **{key: ready[key] for key in FACT_PREVIEW if key in ready}, 'notice': IRREVERSIBLE,
+                   'budget': {'limit_usd': usd(budget.get('limit_nanos')), 'spent_usd': usd(budget.get('exposure_nanos')),
+                              'available_usd': usd(budget.get('available_nanos')),
+                              'default_run_limit_usd': usd(policy.get('default_run_limit_nanos'))}}
+        if not confirm:
+            return {'started': False, 'preview': preview,
+                    'message': 'Покажіть перегляд авторові; запуск — лише після його згоди, викликом з confirm=true і plan_fingerprint'}
+        if not plan_fingerprint:
+            raise ToolError(FACT_FINGERPRINT.format(action=action))
+        if not ready.get('ready'):
+            raise ToolError(hint or f"Запуск не готовий: {reason}")
+        if plan_fingerprint != ready.get('plan_fingerprint'):
+            raise ToolError(FACT_PLAN_STALE)
+        body: dict[str, Any] = {'story_id': story, 'mode': action, 'scene_id': scene, field: plan_fingerprint}
+        if budget_limit_usd is not None:
+            body['budget_limit_usd'] = budget_limit_usd
+        queued = send('POST', '/api/runs', json={'request_id': 'mcp-' + uuid.uuid4().hex, 'request': body})
+        if queued.status_code == 409 and changed in _original(queued):
+            raise ToolError(FACT_PLAN_STALE)
+        if queued.status_code >= 400:
+            edition_check(queued)
+            raise ToolError(f'Obscura відповіла {queued.status_code}: {_detail(queued)}')
+        run = queued.json()
+        return {'started': True, 'run_id': run['id'], 'state': run['state'], 'preview': preview}
+
     @server.tool()
     def start_run(story_id: str, action: str, scene_id: str | None = None, confirm: bool = False,
                   budget_limit_usd: str | None = None, plan_fingerprint: str | None = None,
@@ -1399,6 +1454,12 @@ def build_server(http: httpx.Client | None, client_name: str | None = None, *, c
         розмітку не стирає. Перегляд має records_count, groups_count, skipped, calls_bound, cost, cards_count, locations_count і
         plan_fingerprint; запуск — лише з plan_fingerprint із показаного перегляду й згодою автора. Результат — get_run
         (memory_entities.summary). Самим чатом ту саму розмітку роблять get_stage_task і save_stage_result зі stage=memory_entities.
+        memory_facts (зі scene_id — одна сцена, без нього — уся книга; у будь-якому режимі твору): модель Ревізора записує зі
+        сцен сталі факти, яких звичайна пам'ять не тримає; тексту й журналу не змінює. fact_check (так само): моделі ролей «Пам'ять»
+        і Ревізора шукають суперечності між фактами сцени й фактами книжки. Перегляди мають scenes, skipped, calls_bound, cost,
+        measured, experimental, notice і plan_fingerprint, а fact_check ще untagged, warning (scenes_without_facts із scenes —
+        результат може бути неповним), prompt_json і limits_hint; запуск — лише з plan_fingerprint. Результат — get_run і
+        get_fact_findings.
         draft_variant='outline' (лише з action=draft) просить у Белетриста покроковий конспект сцени замість прози: прозу за ним
         пише автор у Ghost Mode, а get_scene_text показує конспект як draft_form='outline'."""
         if action not in RUN_ACTIONS:
@@ -1411,6 +1472,8 @@ def build_server(http: httpx.Client | None, client_name: str | None = None, *, c
             return extract_run(story, scene_id, confirm, budget_limit_usd, plan_fingerprint, group_words)
         if action == 'memory_entities':
             return entities_run(story, scene_id, confirm, budget_limit_usd, plan_fingerprint)
+        if action in FACT_RUNS:
+            return fact_run(action, story, scene_id, confirm, budget_limit_usd, plan_fingerprint)
         if action == 'publication_suggest':
             if scene_id is not None:
                 raise ToolError('publication_suggest стосується твору: не передавайте scene_id')
@@ -1520,7 +1583,9 @@ def build_server(http: httpx.Client | None, client_name: str | None = None, *, c
         """Стан запуску Obscura: state (queued, running, completed, failed, cancelled…), помилка, спроби (state, error,
         result_version_id), для character_extract — блок character_extract (phase, calls_made, groups_pending і пропозиція
         персонажів і місць сцен, поки її можна прийняти), для memory_entities — блок memory_entities (phase, calls_made,
-        groups_pending і summary: marked, nothing_found, skipped, partial, calls, cost_usd), для publication_suggest — актуальні пропозиції картки, для audit — область (audit_scope) і
+        groups_pending і summary: marked, nothing_found, skipped, partial, calls, cost_usd), для memory_facts і
+        fact_check — блок із тією самою назвою (phase, calls_made, summary; partial — запуск зупинено раніше, partial_scenes —
+        скільки сцен перевірено не повністю: не кажіть «перевірено повністю», якщо їх більше за 0), для publication_suggest — актуальні пропозиції картки, для audit — область (audit_scope) і
         checkpoint зупинки: state=needs_review і checkpoint.scene_id — сцена, де Ревізор знайшов розбіжність чи не зміг
         перевірити зв'язок; рішення ухвалює й перевірку продовжує автор у вікні Obscura. Грошей не коштує. Довгий запуск не
         чекайте в одному виклику: перевіряйте стан повторно. cancel=true спершу скасовує запуск — лише той, що почав чат."""
@@ -1559,10 +1624,30 @@ def build_server(http: httpx.Client | None, client_name: str | None = None, *, c
                                          'calls_made': checkpoint.get('calls', (summary or {}).get('calls')),
                                          'groups_pending': len(checkpoint['pending']) if 'pending' in checkpoint else None,
                                          'summary': summary}
+        if mode in FACT_RUNS:
+            checkpoint = run.get('checkpoint') or {}
+            summary = checkpoint.get('summary')
+            result[mode] = {'phase': checkpoint.get('phase'), 'calls_made': checkpoint.get('calls', (summary or {}).get('calls')),
+                            'summary': summary}
         if mode == 'publication_suggest':
             suggestions = request('GET', f"/api/stories/{identifier(run['story_id'])}/publication/suggestions")
             result['suggestions'] = {'proposals': suggestions.get('proposals') or [], 'history': suggestions.get('history') or []}
         return result
+
+    @server.tool()
+    def get_fact_findings(story_id: str, scene_id: str | None = None) -> dict[str, Any]:
+        """Знахідки перевірки фактів (лише читання, грошей не коштує). Без scene_id — стан книги: сцени з числом знахідок, станом
+        (unchecked, complete, partial — перевірено частково, stale — сцену змінено після перевірки), попередженням warning і порогом
+        threshold. Зі scene_id — findings (own і book: текст і дослівна цитата; source — сцена-джерело, confidence, explanation,
+        judge.reason; pending — ще не розібрано), dismissed (відхилені автором), reasons і warning. Знахідка — припущення моделі:
+        покажіть авторові обидві цитати. Відхиляє знахідки й змінює поріг лише автор в Obscura."""
+        story = identifier(story_id)
+        if scene_id is None:
+            return {**request('GET', f'/api/stories/{story}/fact-check'), 'notice': NOT_PROOF}
+        scene = identifier(scene_id)
+        if scene not in {item['id'] for item in request('GET', f'/api/stories/{story}')['scenes']}:
+            raise ToolError('Сцени немає в цьому творі')
+        return {**request('GET', f'/api/scenes/{scene}/fact-check'), 'notice': NOT_PROOF}
 
     @server.tool()
     def accept_character_proposal(story_id: str, run_id: str, fingerprint: str, cards: list[dict[str, Any]] | None = None,

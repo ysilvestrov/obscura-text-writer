@@ -8268,6 +8268,21 @@
       ]
     },
     {
+      "id": "MCP-BRIDGE-S58",
+      "requirement": "MCP-BRIDGE",
+      "scope": "Доповнення пам’яті й перевірка фактів із чату",
+      "tests": [
+        "tests/mcp/test_bridge_fact_check.py::test_preview_then_confirm_in_every_mode",
+        "tests/mcp/test_bridge_fact_check.py::test_one_scene",
+        "tests/mcp/test_bridge_fact_check.py::test_confirm_needs_the_fingerprint_the_author_saw",
+        "tests/mcp/test_bridge_fact_check.py::test_unknown_scene_starts_nothing",
+        "tests/mcp/test_bridge_fact_check.py::test_get_run_has_the_summary",
+        "tests/mcp/test_bridge_fact_check.py::test_findings_are_read_only",
+        "tests/mcp/test_bridge_fact_check.py::test_chat_changes_no_threshold_and_no_finding",
+        "tests/mcp/test_bridge_fact_check.py::test_tools_and_actions"
+      ]
+    },
+    {
       "id": "CLAUDE-SKILLS-S01",
       "requirement": "CLAUDE-SKILLS",
       "scope": "Маркетплейс і плагін obscura, відсутність конфігурації MCP, name/description скілів. Перевірка зазначеного сценарію; не є доказом усієї вимоги.",
