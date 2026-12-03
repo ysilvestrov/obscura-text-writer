@@ -7043,8 +7043,7 @@
       "scope": "Діалог запуску перевірки фактів",
       "tests": [
         "tests/web/test_fact_run_ui.py::test_dialog_previews_and_starts_both_modes",
-        "tests/web/test_fact_run_ui.py::test_story_page_has_the_items_and_the_dialog",
-        "tests/web/test_fact_run_ui.py::test_setup_refusals_lead_to_the_role_settings"
+        "tests/web/test_fact_run_ui.py::test_story_page_has_the_items_and_the_dialog"
       ]
     },
     {
