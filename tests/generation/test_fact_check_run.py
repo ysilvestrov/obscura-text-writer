@@ -632,3 +632,42 @@ def test_server_messages_have_both_languages():
             assert diagnostic(text, 'uk') == text, name
     for text in ('Перевірку фактів не завершено', 'Відбиток плану й повторна перевірка дозволені лише для перевірки фактів'):
         assert not any('а' <= c <= 'я' for c in diagnostic(text, 'en').lower()), text
+
+
+@pytest.mark.req('FACT-CHECK')
+def test_tag_batches_fit_the_role_output_and_a_cut_batch_is_not_resent(tmp_path):
+    repo, story, _ = book(tmp_path, 5, memory=role(max_output_tokens=440))
+    run, gateway = check(repo, story)
+    assert [len(re.findall(r'^v_', c.user_text, re.M)) for c in gateway.contexts if c.stage == TAGS] == [4, 1]
+    repo, story, _ = book(tmp_path / 'b', 4)
+    run, gateway = check(repo, story, Checker(fact_tags=[CUT]))
+    assert [len(re.findall(r'^v_', c.user_text, re.M)) for c in gateway.contexts if c.stage == TAGS] == [4, 2, 2]
+
+
+@pytest.mark.req('FACT-CHECK')
+def test_arbiter_requests_are_not_built_past_the_limit(tmp_path, monkeypatch):
+    repo, story, scenes = book(tmp_path, 30)
+    monkeypatch.setattr(fr, 'MAX_BOOK_FACTS', 1)
+    built, real = [], fr.build_fact_context
+    monkeypatch.setattr(fr, 'build_fact_context', lambda *a: built.append((a[2], a[3])) or real(*a))
+    check(repo, story, Checker(fact_arbiter=[pairs()] * 400), scene_id=scenes[29])
+    assert built.count((scenes[29], ARBITER)) == 11
+
+
+@pytest.mark.req('FACT-CHECK')
+def test_partial_scene_with_all_arbiter_answers_is_not_asked_again(tmp_path):
+    repo, story, scenes = book(tmp_path, 2, auditor=role(max_input_chars=300))
+    check(repo, story)
+    assert outcome(repo, story, scenes[1])[0] == 'partial'
+    set_roles(repo, story, auditor=role())
+    run, gateway = check(repo, story, request_id='r2')
+    assert asked(gateway) == [JUDGE] and outcome(repo, story, scenes[1]) == ('complete', [])
+
+
+@pytest.mark.req('FACT-CHECK')
+def test_scene_without_an_arbiter_answer_is_asked_again(tmp_path):
+    repo, story, scenes = book(tmp_path, 2)
+    check(repo, story, Checker(fact_arbiter=[BAD, BAD]))
+    assert outcome(repo, story, scenes[1]) == ('partial', ['arbiter_failed'])
+    run, gateway = check(repo, story, request_id='r2')
+    assert asked(gateway) == [ARBITER, JUDGE] and outcome(repo, story, scenes[1]) == ('complete', [])

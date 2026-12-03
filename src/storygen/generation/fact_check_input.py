@@ -78,6 +78,11 @@ def _layer(view, scene) -> SceneFacts:
     return memo(view, ('fact_check_layer', scene.id), lambda: scene_facts(view, scene))
 
 
+def _layer_records(view, scene) -> list[CheckRecord]:
+    return memo(view, ('fact_check_layer_records', scene.id), lambda: [
+        CheckRecord(version_key(e.claim_id, e.text), e.claim_id, e.text, e.quote, scene.id, 'quoted') for e in _layer(view, scene).events])
+
+
 def _journal(view, memory_id: str):
     from ..memory.previous import PreviousMemory, read_previous_journal
     return read_previous_journal(view, PreviousMemory(memory_id), peek=True)
@@ -154,17 +159,14 @@ def scene_input(view, scene) -> SceneInput | None:
         own[key] = CheckRecord(key, claim, event.text, event.quote, scene.id, 'quoted')
         if claim in before:
             prior[key] = version_key(claim, before[claim].text)
-    for event in _layer(view, scene).events:
-        if event.claim_id not in after:
-            key = version_key(event.claim_id, event.text)
-            own[key] = CheckRecord(key, event.claim_id, event.text, event.quote, scene.id, 'quoted')
+    own.update((record.key, record) for record in _layer_records(view, scene) if record.claim_id not in after)
     past = [record for event in before.values() if (record := _record(view, event))]
     known = set(before)
     for item in lineage:
-        for event in _layer(view, item).events:
-            if event.claim_id not in known:
-                known.add(event.claim_id)
-                past.append(CheckRecord(version_key(event.claim_id, event.text), event.claim_id, event.text, event.quote, item.id, 'quoted'))
+        for record in _layer_records(view, item):
+            if record.claim_id not in known:
+                known.add(record.claim_id)
+                past.append(record)
     return SceneInput(scene.id, tuple(own.values()), tuple(past), prior, (QUOTE_LOST,) if lost else (), stale, without,
                       any(record.source == SERIES_START for record in past))
 
@@ -193,6 +195,6 @@ def coverage_warning(view, inputs: dict[str, SceneInput]) -> dict:
 
 
 def records_sha(item: SceneInput) -> str:
-    """Keys, sources and quotes of both sides: what a check of the scene was made from."""
-    rows = [[[r.key, r.source, r.quote] for r in side] for side in (item.own, item.past)]
+    """Keys, sources and quotes of both sides and what is missing: what a check of the scene was made from."""
+    rows = [[[[r.key, r.source, r.quote] for r in side] for side in (item.own, item.past)], list(item.reasons)]
     return hashlib.sha256(json.dumps(rows, ensure_ascii=False).encode('utf-8')).hexdigest()

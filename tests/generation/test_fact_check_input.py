@@ -240,3 +240,27 @@ def test_records_sha_changes_with_a_removed_record_and_a_lost_quote(tmp_path):
     set_prose(repo, s1, TEXT_1)
     seen.add(records_sha(get(repo, s1)))
     assert len(seen) == 3
+
+
+@pytest.mark.req('FACT-CHECK')
+def test_records_of_layers_are_built_once_per_view(tmp_path, monkeypatch):
+    from storygen.generation import fact_check_input as module
+    from tests.generation.test_fact_check_plan import book as plan_book
+    repo, story, scenes = plan_book(tmp_path, 12)
+    made, real = [], module.version_key
+    monkeypatch.setattr(module, 'version_key', lambda *a: made.append(a) or real(*a))
+    story_inputs(repo.context_view(story))
+    assert len(made) <= 2 * len(scenes)  # not one per (scene, earlier fact)
+
+
+@pytest.mark.req('FACT-CHECK')
+def test_lost_memory_changes_the_records_digest(tmp_path):
+    from tests.generation.test_fact_check_plan import book as plan_book, change_memory
+    repo, story, scenes = plan_book(tmp_path, 3, facts=False)
+
+    def digest():
+        view = repo.context_view(story)
+        return records_sha(scene_input(view, view.peek_scene(scenes[2])))
+    before = digest()
+    change_memory(repo, story, scenes)
+    assert digest() != before

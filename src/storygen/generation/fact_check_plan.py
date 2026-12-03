@@ -41,6 +41,12 @@ def tag_bound(untagged: int) -> int:
     return 4 * ceil(untagged / TAG_BATCH) + 2 if untagged else 0
 
 
+def tag_batch_size(settings) -> int:
+    """Records whose usual labels fit the output of the role."""
+    from ..factcheck.tagging import TAG_BATCH
+    return max(1, min(TAG_BATCH, settings.max_output_tokens * TAG_BATCH // TYPICAL['fact_tags'][1]))
+
+
 def stage_calls(untagged: int, scenes: int) -> dict[str, int]:
     return {'fact_tags': tag_bound(untagged), 'fact_canon': CANON_CALLS,
             'fact_arbiter': ARBITER_CALLS * scenes, 'fact_judge': JUDGE_CALLS * scenes}
@@ -48,7 +54,11 @@ def stage_calls(untagged: int, scenes: int) -> dict[str, int]:
 
 def story_records(inputs) -> dict:
     """key -> record: every fact of the book any scene has or sees."""
-    return {record.key: record for item in inputs.values() for record in (*item.past, *item.own)}
+    out = {}
+    for item in inputs.values():
+        for side in (item.past, item.own):
+            out.update((record.key, record) for record in side)
+    return out
 
 
 def untagged_keys(repo, story_id: str, language: str, records, model: str) -> list[str]:
@@ -96,7 +106,8 @@ def _limits_hint(found: dict) -> list[dict]:
     rows = {}
     for stage, settings in found.items():
         for kind, need, have in (('context', LIMITS[stage].input_bytes + settings.max_output_tokens, settings.context_tokens),
-                                 ('chars', LIMITS[stage].input_bytes, settings.max_input_chars)):
+                                 ('chars', LIMITS[stage].input_bytes, settings.max_input_chars),
+                                 ('output', TYPICAL[stage][1], settings.max_output_tokens)):  # a usual answer would be cut
             key = (stage_role(stage), kind)
             if have < need and need > rows.get(key, {'need': 0})['need']:
                 rows[key] = {'role': key[0], 'kind': kind, 'need': need, 'have': have}
@@ -124,8 +135,8 @@ def _policy_problem(repo, view, story, found, inputs, scenes) -> str | None:
     from ..rating.guard import enforce_edition_limit
     from .readiness import _check_model_policy
     checked = [scene.id for scene in scenes]
-    judged = [*checked, *(r.source for id in checked if id in inputs for r in inputs[id].past)]
-    read = [*judged, *(r.source for item in inputs.values() for r in (*item.own, *item.past))]
+    judged = [*checked, *{r.source for id in checked if id in inputs for r in inputs[id].past}]
+    read = [*judged, *{r.source for r in story_records(inputs).values()}]
     active = {scene.id: scene for scene in view.peek_scenes(story.id)}
     try:
         enforce_edition_limit(story)
@@ -207,9 +218,11 @@ def readiness(repo, request, view=None, checkpoint: dict | None = None) -> dict:
     from .audit_cost import usd  # a resume calls at most what is left of the bound priced at start
     left = max(checkpoint['calls_bound'] - checkpoint['calls'], 0)
     stages = FACT_CHECK_STAGES if checkpoint['phase'] in {'tagging', 'canon'} else ('fact_arbiter', 'fact_judge')
-    prices = [price for stage in stages if (price := checkpoint['per_call_nanos'][stage]) is not None]
-    result.update(calls=left, cost={'total_usd': usd(max(prices) * left) if prices else None, 'typical_usd': None,
-                                    'reason': plan['cost']['reason']})
+    # A refusal advises another model: the dearer of the model at start and the one set now.
+    current, reason = stage_prices(repo, executors(repo, request.story_id)) if plan['models'] else ({}, None)
+    prices = [price for found in (checkpoint['per_call_nanos'], current) for stage in stages if (price := found.get(stage)) is not None]
+    result.update(calls=left, cost={'total_usd': usd(max(prices) * left) if prices and reason is None else None, 'typical_usd': None,
+                                    'reason': reason})
     if plan['models'] and not (plan['scenes'] and left):  # nothing is left to ask: the run ends with its summary
         result.update(ready=True, reason=None)
     return result

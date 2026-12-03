@@ -27,7 +27,7 @@ from .entities_run import SKIP_BOUND
 from .extract_run import UNSENT_FAILURES, _Announced, _cancelling, _cost_nanos, _finish, _save_checkpoint, _unsent
 from .fact_check_context import FACT_CHECK_STAGES, TooLarge, build_fact_context
 from .fact_check_input import NO_MEMORY, SERIES_START, has_input, prose_text, records_sha, scene_input, story_inputs
-from .fact_check_plan import NOT_FOR_SCENE, executors, no_role, stage_calls, stage_prices, story_records, untagged_keys
+from .fact_check_plan import NOT_FOR_SCENE, executors, no_role, stage_calls, stage_prices, story_records, tag_batch_size, untagged_keys
 from .fact_check_view import is_pending, scene_state, source_paragraph, text_sha
 from .facts_context import pass_effort
 from .facts_run import RETRIED_FAILURES, SCENE_GONE
@@ -62,13 +62,13 @@ def short_id(record) -> str:
     return 'v_' + hashlib.sha1(f'{record.claim_id}\n{record.text}'.encode()).hexdigest()[:12]
 
 
-def tag_batches(keys, records) -> list[list[str]]:
-    """Batches of up to TAG_BATCH keys in order; two records with one short id never meet in a batch."""
+def tag_batches(keys, records, size=tagging.TAG_BATCH) -> list[list[str]]:
+    """Batches of up to `size` keys in order; two records with one short id never meet in a batch."""
     batches, ids, rest = [], set(), list(keys)
     while rest:
         batch, later, ids = [], [], set()
         for n, key in enumerate(rest):
-            if len(batch) == tagging.TAG_BATCH:
+            if len(batch) == size:
                 later += rest[n:]
                 break
             id = short_id(records[key])
@@ -111,7 +111,7 @@ def _start(repo, run) -> dict | str:
     records = story_records(story_inputs(view))
     keys = untagged_keys(repo, run.story_id, view.story.language, records, found[TAGS].provider.model)
     prices, _ = stage_prices(repo, found)
-    return {'phase': 'tagging', 'tag_model': found[TAGS].provider.model, 'tag_pending': tag_batches(keys, records),
+    return {'phase': 'tagging', 'tag_model': found[TAGS].provider.model, 'tag_pending': tag_batches(keys, records, tag_batch_size(found[TAGS])),
             'canon_failed': False, 'pending': plan['scenes'], 'scene': None,
             'calls': 0, 'tag_calls': 0, 'tag_bound': stage_calls(len(keys), 0)[TAGS], 'calls_bound': plan['calls_bound'], 'cost_nanos': 0,
             'per_call_nanos': prices, 'checked': 0, 'found': 0, 'partial_scenes': 0,
@@ -248,6 +248,8 @@ class _Check:
         """(parsed answer, attempt id), or None when both tries cannot be read."""
         for _ in range(2):
             answer, attempt_id = self.ask(stage, scene_id, bundle)
+            if answer is None and stage == TAGS and _category(self.repo.get_attempt(attempt_id)) == 'output_limit':
+                return None  # the same batch would be cut again: halve it
             if answer is not None:
                 try:
                     return parse(answer), attempt_id
@@ -369,14 +371,14 @@ class _Check:
             reasons.append(NAMES_NOT_MERGED)
         buckets = scene_buckets([r.key for r in item.own], [r.key for r in item.past], item.prior, tags, canon.map if canon else {})
         ready, too_large = self.requests(view, scene_id, buckets, labels, MAX_BOOK_FACTS)
-        if len(ready) > MAX_REQUESTS:
+        if len(ready) > MAX_REQUESTS:  # no more were built
             ready = ready[:MAX_REQUESTS]
             reasons.append(TOO_MANY_FACTS)
         if too_large:
             reasons.append(f'{ARBITER_TOO_LARGE}: {too_large}')
         fingerprint = self.input_fingerprint(ready, labels)
         old = rows.load_coverage(self.repo, self.story_id, scene_id).get(scene_id)
-        if old is not None and not self.again and old.state == 'complete' and old.input_fingerprint == fingerprint:
+        if old is not None and not self.again and ARBITER_FAILED not in old.reasons and old.input_fingerprint == fingerprint:
             return fingerprint, rows.load_findings(self.repo, self.story_id, old.finding_keys)
         pairs: dict[Pair, str] = {}
         for n, (request, bundle) in enumerate(ready):
@@ -396,11 +398,14 @@ class _Check:
                 found[key] = finding
         return fingerprint, found
 
-    def requests(self, view, scene_id, buckets, labels, limit):
+    def requests(self, view, scene_id, buckets, labels, limit, built=0):
         """([(request, its bundle)], why some request cannot be sent or None). A request over a limit is split by its facts of
         the book, down to one of them."""
         ready, problem = [], None
         for request in arbiter_requests(buckets, labels.records, self.language, limit):
+            if len(ready) + built > MAX_REQUESTS:
+                break
+            self.gate()
             sources = [scene_id, *(labels.past[key].source for key in request.b.values())]
             bundle = self.build(ARBITER, scene_id, request.user, self.refs(view, sources))
             if not isinstance(bundle, TooLarge):
@@ -412,7 +417,7 @@ class _Check:
                 part = {entity: Bucket([k for k in bucket.own if k in own], [k for k in bucket.book if k in past])
                         for entity, bucket in buckets.items()}
                 part = {entity: bucket for entity, bucket in part.items() if bucket.own and bucket.book}
-                more, why = self.requests(view, scene_id, part, labels, max(1, len(request.b) // 2))
+                more, why = self.requests(view, scene_id, part, labels, max(1, len(request.b) // 2), built + len(ready))
                 ready, problem = ready + more, why or problem
         return ready, problem
 
@@ -539,4 +544,8 @@ def execute(coordinator, run_id: str) -> None:
                 return _finish(coordinator, run, 'failed', started)
             run.checkpoint = started
             coordinator._save(run)
+    else:  # the author may have changed a model to resume: a call without a settled price counts as the dearer of the two
+        prices, _ = stage_prices(coordinator.repo, executors(coordinator.repo, run.story_id))
+        old = run.checkpoint['per_call_nanos']
+        run.checkpoint['per_call_nanos'] = {stage: max((p for p in (old[stage], prices[stage]) if p is not None), default=None) for stage in old}
     _Check(coordinator, run).go()

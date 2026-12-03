@@ -162,7 +162,7 @@ def test_small_role_window_names_the_limit(tmp_path):
     repo, story, _ = book(tmp_path, memory=role(context_tokens=8192, max_output_tokens=2048, max_input_chars=20000))
     plan = fact_check_plan(repo, story)
     assert plan['ready'] and {(r['role'], r['kind'], r['need'], r['have']) for r in plan['limits_hint']} == {
-        ('memory', 'context', 38400 + 2048, 8192), ('memory', 'chars', 38400, 20000)}
+        ('memory', 'context', 38400 + 2048, 8192), ('memory', 'chars', 38400, 20000), ('memory', 'output', 11000, 2048)}
 
 
 @pytest.mark.req('FACT-CHECK')
@@ -295,10 +295,10 @@ def test_queue_preview_is_the_plan(tmp_path):
 def test_resume_prices_what_is_left(tmp_path):
     repo, story, scenes = cloud_book(tmp_path)
     request = RunRequest(story_id=story, mode='fact_check')
-    prices = {'fact_tags': 9, 'fact_canon': 8, 'fact_arbiter': 2_000_000, 'fact_judge': 3_000_000}
+    prices = {'fact_tags': 9, 'fact_canon': 8, 'fact_arbiter': 50_000_000, 'fact_judge': 60_000_000}
     checkpoint = {'phase': 'arbiter', 'pending': scenes[2:], 'calls': 30, 'calls_bound': 50, 'per_call_nanos': prices}
     found = readiness(repo, request, checkpoint=checkpoint)
-    assert (found['calls'], found['scenes'], found['cost']['total_usd']) == (20, scenes[2:], '0.0600')
+    assert (found['calls'], found['scenes'], found['cost']['total_usd']) == (20, scenes[2:], '1.2000')
 
 
 @pytest.mark.req('FACT-CHECK')
@@ -310,3 +310,23 @@ def test_other_runs_payload_has_no_new_keys():
             RunRequest(story_id='s', mode='prepare', **bad)
     request = RunRequest(story_id='s', mode='fact_check', fact_check_plan_fingerprint='a' * 64, fact_check_again=True)
     assert RunRequest.model_validate_json(request.model_dump_json()) == request
+
+
+@pytest.mark.req('FACT-CHECK')
+def test_small_role_output_names_the_limit(tmp_path):
+    repo, story, _ = book(tmp_path, memory=role(max_output_tokens=2048))
+    assert fact_check_plan(repo, story)['limits_hint'] == [{'role': 'memory', 'kind': 'output', 'need': 11000, 'have': 2048}]
+
+
+@pytest.mark.req('FACT-CHECK')
+def test_resume_prices_the_dearer_of_the_old_and_the_new_model(tmp_path):
+    repo, story, scenes = cloud_book(tmp_path)
+    request = RunRequest(story_id=story, mode='fact_check')
+    prices = dict.fromkeys(('fact_tags', 'fact_canon', 'fact_arbiter', 'fact_judge'), 1)
+    checkpoint = {'phase': 'arbiter', 'pending': scenes[2:], 'calls': 30, 'calls_bound': 50, 'per_call_nanos': prices}
+    tariff(repo, 'cloud-model', '50')
+    assert readiness(repo, request, checkpoint=checkpoint)['cost']['total_usd'] == '16.3200'  # 20 x (16000 x 50 + 8000 x 2)
+    checkpoint['per_call_nanos'] = dict.fromkeys(prices)  # local models at start, a cloud model without a price now
+    set_roles(repo, story, memory=role('openrouter', 'unpriced'))
+    cost = readiness(repo, request, checkpoint=checkpoint)['cost']
+    assert cost['total_usd'] is None and cost['reason']
