@@ -72,7 +72,8 @@ assert.deepEqual(previews.at(-1)[1],{scene_id:'s2'});
 // An active run of any kind blocks the button with the reason.
 state.workspaceRun={id:'x',state:'running',request:{mode:'stage'}};doc.dispatchEvent(new CustomEvent('workspace-run-state',{detail:state.workspaceRun}));
 assert.equal($('fact-run-submit').disabled,true);assert.equal($('fact-run-reason').hidden,false);
-state.workspaceRun=null;doc.dispatchEvent(new CustomEvent('workspace-run-state',{detail:{}}));assert.equal($('fact-run-submit').disabled,false);
+state.workspaceRun=null;state.workspaceRuns=[{id:'x',state:'running'}];doc.dispatchEvent(new CustomEvent('workspace-run-state',{detail:{}}));
+state.workspaceRuns=[];doc.dispatchEvent(new CustomEvent('workspace-readiness'));assert.equal($('fact-run-submit').disabled,false);
 // A changed plan: a new preview and a request to check it; nothing starts by itself.
 runError=Object.assign(Error('План доповнення пам’яті змінився; перегляньте знову'),{status:409});
 let before=previews.length;$('fact-run-submit').click();await tick();await tick();
@@ -95,6 +96,10 @@ assert.deepEqual(previews.at(-1),['/api/stories/st/fact-check/preview',{scene_id
 $('fact-run-submit').click();await tick();await tick();
 assert.deepEqual(runs.at(-1).request,{story_id:'st',mode:'fact_check',scene_id:'s2',fact_check_plan_fingerprint:'c'.repeat(64),fact_check_again:true,budget_limit_usd:'2'});
 assert.equal(doc.activeElement.id,'elsewhere');
+// The whole book is never bought again silently: the choice of the book drops «again».
+openFactRun('fact_check','s2',true);await tick();$('fact-run-book').checked=true;$('fact-run-scene').checked=false;$('fact-run-book').fire('change');await tick();
+assert.deepEqual(previews.at(-1)[1],{scene_id:null,again:false});assert.equal($('fact-run-title').textContent,'Перевірити факти');
+$('fact-run-submit').click();await tick();await tick();assert.equal('fact_check_again' in runs.at(-1).request,false);
 // Not again: the field is absent.
 openFactRun('fact_check');await tick();$('fact-run-submit').click();await tick();await tick();
 assert.equal('fact_check_again' in runs.at(-1).request,false);assert.equal(runs.at(-1).request.scene_id,null);

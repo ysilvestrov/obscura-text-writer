@@ -112,6 +112,13 @@ doc.dispatchEvent(new CustomEvent('workspace-run-state',{detail:{id:'r',state:'c
 assert.equal(asked.length,before+1);
 doc.dispatchEvent(new CustomEvent('workspace-run-state',{detail:{id:'r',state:'completed',request:{mode:'fact_check'}}}));await tick();
 assert.equal(asked.length,before+1,'once for each run');
+// A changed book makes the shown state untrue: the open panel reads again, once, and drops «Перевірити знову».
+answers.s2={...clear,state:'stale'};before=asked.length;state.view.scenes=[{...state.view.scenes[0],heads:{prose:'p9'}},state.view.scenes[1]];
+doc.dispatchEvent(new CustomEvent('story-refreshed'));await tick();assert.equal(asked.length,before+1);
+assert.ok(!panel.textContent.includes('не знайдено'));assert.equal(panel.buttons('Перевірити знову').length,0);
+doc.dispatchEvent(new CustomEvent('story-refreshed'));await tick();assert.equal(asked.length,before+1);
+// A run of another tab: the panel reads again when the author comes back to this one.
+answers.s2=clear;doc.visibilityState='visible';doc.dispatchEvent(new CustomEvent('visibilitychange'));await tick();assert.equal(asked.length,before+2);
 // The overview of the book.
 const overview=$('facts-overview');overview.open=true;overview.fire('toggle');await tick();
 const list=$('facts-overview-list').all(n=>n.tag==='li').map(n=>n.textContent);

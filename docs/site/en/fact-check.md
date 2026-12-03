@@ -29,7 +29,7 @@ The preview starts nothing. It shows how many scenes go into the run, the larges
 
 Two roles do the check: the **Archivist** labels the facts, merges the names and looks for pairs, and the **Inspector** reviews doubtful pairs against the text. Facts already labelled and unchanged scenes are not paid for again. Pause, resume and cancel are in the run row; the [story budget and the run limit](models.md#call-budget) apply.
 
-The bound of the supplement counts up to 40,000 input tokens per call. For text with many tokens per byte, the input of the largest request may cost up to 20% more than that bound.
+The price bound counts input tokens by the size of the request. For text with many tokens per byte, the input of the largest request may cost up to 20% more than in the bound, in the supplement and in the check alike.
 
 > **Irreversible.** After the first run an older version of Obscura cannot open the data folder. The only way back is a [backup](install.md#backup).
 
@@ -48,7 +48,7 @@ The reasons of a partial check: no valid memory, record quotes are gone from the
 
 A finding shows the statement of this scene, the statement of the book, their quotations, the source scene, the score and the explanation. “Not reviewed yet” means that the Inspector has not looked at a doubtful pair. **Show in the text** selects the quotation in the prose. **Dismiss** moves the finding to the **Dismissed** section, from where you can **Return** it; this calls no model.
 
-**Check again** repeats the check of a scene that has not changed and is paid for anew. **Overview of the book** shows the state and the number of findings of every scene.
+**Check again** repeats the check of a scene that has not changed and is paid for anew; there is no such repeat for the whole book. **Overview of the book** shows the state and the number of findings of every scene.
 
 ## Confidence threshold
 
@@ -62,9 +62,9 @@ From the earlier books of a series only the ordinary memory the book took at its
 
 A cloud model receives only what the stage needs:
 
-- the supplement — the prose of the scene, the valid memory before it and the facts stored earlier;
+- the supplement — the prose of the scene, the valid memory before it, the facts stored earlier, the names from the story's character cards and the scene's locations;
 - labelling, name merging and the search for pairs — the texts of the memory and supplement records and the names in them;
-- the review of doubtful pairs — both records, the text of the scene and the source paragraphs.
+- the review of doubtful pairs — both records with their quotations, the explanation given by the search for pairs, the text of the scene and the source paragraphs.
 
 A local model sends nothing.
 

@@ -74,6 +74,14 @@ def test_threshold_is_cas_and_bounded(api):
 
 
 @pytest.mark.req('FACT-CHECK')
+def test_bridge_may_not_check_again_or_remove_facts(api):
+    client, repo, story, _ = api
+    body = {'story_id': story, 'mode': 'fact_check', 'fact_check_again': True, 'fact_check_plan_fingerprint': '0' * 64}
+    assert client.post('/api/runs', json={'request_id': 'again', 'request': body}, headers=MCP).status_code == 403
+    assert client.put(f'/api/stories/{story}/memory-facts/x', json={'scene_id': 's', 'removed': True, 'expected_revision': 1}, headers=MCP).status_code == 403
+
+
+@pytest.mark.req('FACT-CHECK')
 def test_bridge_changes_nothing_and_starts_nothing(api):
     client, repo, story, _ = api
     check(repo, story)

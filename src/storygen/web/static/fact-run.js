@@ -56,6 +56,8 @@ export function installFactRun({api,json,notice,refresh,document,state}){
   const running=()=>[state.workspaceRun,...(state.workspaceRuns||[])].some(run=>ACTIVE.has(run?.state));
   const blocked=()=>!plan?'':running()?t('fact_run.ui.run_active'):operationReason(state,plan);
 
+  const repeats=()=>again&&!!sceneId;  // «again» is asked for one scene; the whole book is never bought again by it
+  const drawTitle=()=>uiText(title,'textContent',()=>t(repeats()?'fact_run.ui.again':MODES[mode].title));
   function renderMenu(){
     const readOnly=state.view?.long_prose===false&&(state.view?.book_structure?.kind==='structured'||!!state.view?.story?.series_id);
     const offered=!readOnly&&!state.view?.story?.series_bible&&(state.view?.scenes||[]).some(scene=>scene.heads?.prose);
@@ -87,7 +89,7 @@ export function installFactRun({api,json,notice,refresh,document,state}){
     const ask=++epoch;
     plan=null;loading=true;clear();say(status,message||(()=>t('fact_run.ui.loading')));sync();
     try{
-      const result=await api(`${storyPath()}/${MODES[mode].path}/preview`,json('POST',{scene_id:sceneId,...(mode==='fact_check'?{again}:{})}));
+      const result=await api(`${storyPath()}/${MODES[mode].path}/preview`,json('POST',{scene_id:sceneId,...(mode==='fact_check'?{again:repeats()}:{})}));
       if(ask!==epoch)return;
       plan=result;render();
       if(!message)say(status,null);
@@ -103,7 +105,7 @@ export function installFactRun({api,json,notice,refresh,document,state}){
     scope.hidden=!scene;one.value=scene?.id||'';
     if(scene)uiText(sceneLabel,'textContent',()=>t('fact_run.ui.scope_scene',{p0:name(scene)}));
     book.checked=!sceneId;one.checked=!!sceneId;
-    uiText(title,'textContent',()=>t(again?'fact_run.ui.again':MODES[mode].title));
+    drawTitle();
     dialog.showModal();items[mode]?.setAttribute('aria-expanded','true');
     void load();
   }
@@ -113,7 +115,7 @@ export function installFactRun({api,json,notice,refresh,document,state}){
     const current=plan,config=MODES[mode];busy=true;say(status,null);sync();
     try{
       const request={story_id:state.storyId,mode,scene_id:sceneId,[config.fingerprint]:current.plan_fingerprint,
-        ...(again?{fact_check_again:true}:{}),budget_limit_usd:document.querySelector('#run-budget')?.value||null};
+        ...(repeats()?{fact_check_again:true}:{}),budget_limit_usd:document.querySelector('#run-budget')?.value||null};
       const run=await api('/api/runs',json('POST',{request_id:crypto.randomUUID(),request}));
       dialog.close();
       document.dispatchEvent(new CustomEvent('run-reveal',{detail:run}));
@@ -126,7 +128,7 @@ export function installFactRun({api,json,notice,refresh,document,state}){
     }finally{busy=false;sync()}
   }
   for(const [key,item] of Object.entries(items))item?.addEventListener('click',()=>open(key));
-  for(const choice of [book,one])choice.addEventListener('change',()=>{sceneId=one.checked?one.value:null;void load()});
+  for(const choice of [book,one])choice.addEventListener('change',()=>{sceneId=one.checked?one.value:null;drawTitle();void load()});
   submit.addEventListener('click',()=>void start());
   cancel.addEventListener('click',()=>dialog.close());
   dialog.addEventListener('close',()=>{
@@ -134,7 +136,7 @@ export function installFactRun({api,json,notice,refresh,document,state}){
     const target=opener?.isConnected===false?document.querySelector('#story-menu-toggle'):opener;target?.focus();
   });
   document.addEventListener('story-refreshed',renderMenu);
-  for(const event of ['workspace-run-state','workspace-run-pending'])document.addEventListener(event,()=>{if(dialog.open)sync()});
+  for(const event of ['workspace-run-state','workspace-run-pending','workspace-readiness'])document.addEventListener(event,()=>{if(dialog.open)sync()});
   installed={open};
   if(state.view)renderMenu();
 }

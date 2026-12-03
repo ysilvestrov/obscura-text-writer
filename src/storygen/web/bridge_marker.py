@@ -53,6 +53,7 @@ def guard_bridge_run(request,run_request) -> None:
         if run_request.memory_facts_plan_fingerprint is None:raise RevisionConflict(FACTS_PLAN_REQUIRED)
         return
     if run_request.mode=='fact_check':
+        if run_request.fact_check_again:raise BridgeForbidden(RUN_OWNER_ONLY)  # buying an unchanged scene again is the author's choice
         if run_request.fact_check_plan_fingerprint is None:raise RevisionConflict(CHECK_PLAN_REQUIRED)
         return
     if request.app.state.repo.get_story(run_request.story_id).writing_mode!='obscura':raise RevisionConflict(_not_obscura(request,run_request.story_id))

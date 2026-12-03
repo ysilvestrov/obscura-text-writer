@@ -3,11 +3,16 @@ const engineModule=globalThis.document?.documentElement?.style
   ? await import('./rich-editor-engine.js') : null;
 const instances=new WeakMap();
 // A quote is prose source: formatting marks, escapes and line breaks may differ from the runs the rich editor shows.
+// `gap` — the run starts a new block or a line; any white space counts as one space, so words keep their borders.
 export function findQuote(runs,quote){
-  const skip=/[\s*_\\]/,wanted=[...quote].filter(ch=>!skip.test(ch)).join('');
+  const mark=/[*_\\]/,wanted=quote.replace(/^[ \t]*(>|#{1,6})[ \t]+/gm,'').replace(/[*_\\]/g,'').replace(/\s+/g,' ').trim();
   if(!wanted)return null;
   let text='';const places=[];
-  runs.forEach((run,index)=>{for(let i=0;i<run.length;i++)if(!skip.test(run[i])){text+=run[i];places.push([index,i])}});
+  const put=(ch,place)=>{if(ch!==' '||!text.endsWith(' ')){text+=ch;places.push(place)}};
+  runs.forEach((run,index)=>{
+    if(run.gap)put(' ',[index,0]);
+    for(let i=0;i<run.text.length;i++)if(!mark.test(run.text[i]))put(/\s/.test(run.text[i])?' ':run.text[i],[index,i]);
+  });
   const at=text.indexOf(wanted);if(at<0)return null;
   const [run,offset]=places[at+wanted.length-1];
   return {from:places[at],to:[run,offset+1]};
@@ -132,7 +137,8 @@ export function createTextEditor(element){
       }
       const dom=engine.view.dom,doc=dom.ownerDocument,walker=doc.createTreeWalker(dom,4),nodes=[];
       for(let node=walker.nextNode();node;node=walker.nextNode())nodes.push(node);
-      const found=findQuote(nodes.map(node=>node.data),quote);if(!found)return false;
+      const block=node=>node.parentElement?.closest('p,li,blockquote,h1,h2,h3,h4,h5,h6');
+      const found=findQuote(nodes.map((node,n)=>({text:node.data,gap:n>0&&(block(node)!==block(nodes[n-1])||node.previousSibling?.nodeName==='BR')})),quote);if(!found)return false;
       engine.focus();doc.getSelection().setBaseAndExtent(nodes[found.from[0]],found.from[1],nodes[found.to[0]],found.to[1]);
       nodes[found.from[0]].parentElement?.scrollIntoView({block:'center'});return true;
     },

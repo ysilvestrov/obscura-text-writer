@@ -1,7 +1,7 @@
 import {t,uiText,diagnostic} from './i18n.js';
 // FACT-CHECK-S10: the «Факти» panel of the open scene and the overview of the book. Reading, dismissing and returning start
-// no run. The panel reads when it opens, when the open scene changes and once after a finished fact run; a workspace refresh
-// does not read it. Author and model text goes through textContent only.
+// no run. The panel reads when it opens, when the open scene or the book changes, when the author comes back to the tab and once after
+// a finished fact run; a workspace refresh with nothing changed does not read it. Author and model text goes through textContent only.
 
 const ACTIVE=new Set(['queued','running','pause_requested','cancellation_requested']);
 const MODES=new Set(['fact_check','memory_facts']);
@@ -31,6 +31,9 @@ export function installFactsPanel({api,json,notice,document,state,showQuote,open
   const storyPath=`/api/stories/${encodeURIComponent(state.storyId)}`;
   let epoch=0,bookEpoch=0,shown=null,busy=false,decisions={open:[],dismissed:[]},stateButton=null,dismissedBox=null;
   const running=new Set();
+  // What the shown state depends on: an edit anywhere in the book, the supplement or the threshold may make it untrue.
+  const bookKey=()=>JSON.stringify([state.view?.story?.revision,(state.view?.scenes||[]).map(scene=>[scene.id,scene.heads?.prose,scene.heads?.memory])]);
+  let loadedKey=null;
   const make=(tag,className='',text=null)=>{
     const node=document.createElement(tag);if(className)node.className=className;
     if(typeof text==='function')uiText(node,'textContent',text);else if(text!=null)node.textContent=text;
@@ -100,6 +103,7 @@ export function installFactsPanel({api,json,notice,document,state,showQuote,open
   async function load(){
     const ask=++epoch,scene=state.scene;
     if(!section.open)return false;
+    loadedKey=bookKey();
     if(!scene){shown=null;message(()=>t('facts.ui.no_scene'));return false}
     if(shown?.scene!==scene.id){shown={scene:scene.id,dismissedOpen:false};message(()=>t('facts.ui.loading'))}
     try{
@@ -156,6 +160,11 @@ export function installFactsPanel({api,json,notice,document,state,showQuote,open
     void load();void loadOverview();
   });
   const offer=()=>{section.hidden=!!state.view?.story?.series_bible};
-  document.addEventListener('story-refreshed',offer);offer();
+  document.addEventListener('story-refreshed',()=>{
+    offer();
+    if(section.open&&bookKey()!==loadedKey){void load();void loadOverview()}
+  });
+  document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'){void load();void loadOverview()}});  // a run of another tab or the chat
+  offer();
   if(section.open)void load();
 }

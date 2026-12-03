@@ -6988,6 +6988,7 @@
         "tests/generation/test_fact_check_run.py::test_dismiss_during_call_survives",
         "tests/generation/test_fact_check_run.py::test_material_changed_during_scene_saves_nothing",
         "tests/generation/test_fact_check_run.py::test_single_scene_run_of_a_trashed_scene_ends_with_its_summary",
+        "tests/generation/test_fact_check_run.py::test_scene_restored_before_its_turn_is_still_merged",
         "tests/generation/test_fact_check_run.py::test_queue_still_refuses_a_trashed_scene_in_other_modes",
         "tests/generation/test_fact_check_run.py::test_scene_trashed_before_its_turn_is_skipped",
         "tests/generation/test_fact_check_run.py::test_run_writes_only_fact_rows",
@@ -7026,6 +7027,7 @@
       "requirement": "FACT-CHECK",
       "scope": "API перевірки фактів",
       "tests": [
+        "tests/web/test_fact_check_routes.py::test_bridge_may_not_check_again_or_remove_facts",
         "tests/web/test_fact_check_routes.py::test_preview_route",
         "tests/web/test_fact_check_routes.py::test_state_routes",
         "tests/web/test_fact_check_routes.py::test_dismiss_and_return",
