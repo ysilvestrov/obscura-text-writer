@@ -17,6 +17,7 @@
     {"slug": "series", "title": {"uk": "Серії книг", "en": "Book series"}},
     {"slug": "ghost-mode", "title": {"uk": "Переписування по пам’яті", "en": "Rewriting from memory"}},
     {"slug": "memory", "title": {"uk": "Пам’ять", "en": "Memory"}},
+    {"slug": "fact-check", "title": {"uk": "Перевірка фактів", "en": "Fact check"}},
     {"slug": "writing-tools", "title": {"uk": "Коментарі, промпти й горизонт", "en": "Comments, prompts and horizon"}},
     {"slug": "revision", "title": {"uk": "Редактура", "en": "Editing"}},
     {"slug": "content-rating", "title": {"uk": "Віковий рейтинг", "en": "Age rating"}},

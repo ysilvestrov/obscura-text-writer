@@ -31,7 +31,10 @@ export function installMemoryTable({state,api,json,notice,refresh,loadBuffer}){
   let filterSceneId=null,sceneListKey='';
   const scenes=()=>state.view?.scenes||[state.scene];
   function sceneOptions(){
-    const list=scenes(),previous=sceneFilter.value,same=filterSceneId===state.scene.id;
+    // A scene the workspace list does not name may still have records of the supplement here.
+    const named=scenes(),known=new Set(named.map(scene=>scene.id)),list=[...named];
+    for(const row of data?.fact_rows||[])if(!known.has(row.scene_id)){known.add(row.scene_id);list.push({id:row.scene_id,position:row.source_scene-1,title:row.source_title});}
+    const previous=sceneFilter.value,same=filterSceneId===state.scene.id;
     sceneFilter.replaceChildren();
     const all=node('option',msg('memory.all_scenes'));all.value='';sceneFilter.append(all);
     for(const scene of list){
@@ -39,7 +42,7 @@ export function installMemoryTable({state,api,json,notice,refresh,loadBuffer}){
     }
     sceneFilter.value=same&&(previous===''||list.some(scene=>scene.id===previous))?previous:state.scene.id;
     filterSceneId=state.scene.id;
-    sceneListKey=JSON.stringify(list.map(scene=>[scene.id,scene.position,scene.title]));
+    sceneListKey=JSON.stringify(named.map(scene=>[scene.id,scene.position,scene.title]));
   }
   function addSceneIds(result,list){
     const byPosition=new Map(list.map(scene=>[scene.position+1,scene.id]));
@@ -84,7 +87,7 @@ export function installMemoryTable({state,api,json,notice,refresh,loadBuffer}){
     if(visible&&!advanced)saveButton.disabled=loading||state.saving||!data?.can_save||!state.dirty;
     else if(visible&&advanced)saveButton.disabled=loading||state.saving;
   }
-  let kindBusy=false,detailBusy=false,factBusy=false,refocusClaim=null;
+  let kindBusy=false,detailBusy=false,factBusy=false,refocusClaim=null,refocusFact=null;
   function placeDetailControls(row,content){
     // LOCATION-DETAILS-S04: the mark is saved at once with CAS on the story revision, like the type mark (not via Save).
     const action=placeDetailAction(row);if(!action)return;
@@ -142,7 +145,7 @@ export function installMemoryTable({state,api,json,notice,refresh,loadBuffer}){
     button.disabled=state.saving||kindBusy||detailBusy||factBusy||data?.story_revision==null;
     button.onclick=async()=>{
       if(factBusy||kindBusy||detailBusy||state.saving)return;
-      const snapshot=data,captured=currentKey(),removed=!row.removed;factBusy=true;draw();
+      const snapshot=data,captured=currentKey(),removed=!row.removed;factBusy=true;refocusFact=row.claim_id;draw();
       try{
         const story=await api(`/api/stories/${snapshot.scene.story_id}/memory-facts/${row.claim_id}`,json('PUT',{scene_id:row.scene_id,removed,expected_revision:snapshot.story_revision}));
         snapshot.story_revision=story.revision;row.removed=removed;notice(t(removed?'memory.fact_removed_notice':'memory.fact_restored_notice'));void refresh();
@@ -151,6 +154,8 @@ export function installMemoryTable({state,api,json,notice,refresh,loadBuffer}){
         if(currentKey()===captured&&!state.dirty){factBusy=false;void load();return;}
       }finally{factBusy=false;if(data===snapshot)draw();}
     };
+    // As for the type marks: the keyboard focus comes back to the same record, unless the author has moved on.
+    if(refocusFact===row.claim_id&&!button.disabled){refocusFact=null;queueMicrotask(()=>{const active=document.activeElement;if(!active||active===document.body||!active.isConnected)button.focus();});}
     content.append(node('p',live(()=>(row.text))),proofOf(row),button);
     [mark,content,category,source,kind].forEach((td,i)=>uiAttr(td,'data-label',()=>[msg("m_6cf9b3a4b307"),msg("m_461437b0662b"),msg("m_7f3e53d4d224"),msg("m_aca3cc594690"),msg("memory.kind")][i]));
     tr.append(mark,content,category,source,kind);return tr;
@@ -198,7 +203,7 @@ export function installMemoryTable({state,api,json,notice,refresh,loadBuffer}){
       data=addSceneIds(result,sceneSnapshot);
       if(result.memory_id!==(state.scene.heads.memory||null))data={...data,can_save:false,reason:t("m_df25fc889f42")};
       else if(!state.dirty)state.scene=result.scene;
-      draw();
+      sceneOptions();draw();
     }catch(error){if(currentKey()===captured)uiText(info,"textContent",()=>(diagnostic(error.message)));}
     finally{if(currentKey()===captured){loading=false;controls();}}
   }

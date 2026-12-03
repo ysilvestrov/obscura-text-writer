@@ -1,5 +1,5 @@
 import {diagnostic,diagnosticKey,uiText} from './i18n.js';
-import {ROLES} from './roles.js';
+import {ROLES,STAGE_ROLE} from './roles.js';
 // ROLE-SETTINGS-LINK: a server diagnostic that asks the author to set up a role's model names that role; the page shows it
 // as a link to the role's form in the story settings. The catalog key decides the role, so both locales match.
 export const ROLE_DIAGNOSTICS=Object.freeze({
@@ -9,6 +9,8 @@ export const ROLE_DIAGNOSTICS=Object.freeze({
   'summaries.error.no_role':'memory',
   'character_extract.server.no_memory_role':'memory',
   'memory_entities.server.no_memory_role':'memory',
+  'fact_check.server.no_memory_role':'memory',
+  'memory_facts.server.no_auditor':STAGE_ROLE.audit_prose,
 });
 export function diagnosticRole(text){
   const key=diagnosticKey(text);

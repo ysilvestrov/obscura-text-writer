@@ -258,16 +258,21 @@ def test_resume_finishes_when_no_scene_can_be_asked(tmp_path):
 
 
 @pytest.mark.req('MEMORY-FACTS')
-def test_single_scene_run_of_a_trashed_scene_can_be_previewed_and_cancelled(tmp_path):
+@pytest.mark.parametrize('cancel', [False, True])
+def test_single_scene_run_of_a_trashed_scene_ends_with_its_summary(tmp_path, cancel):
     repo, story, scenes = book(tmp_path)
-    worker, run = start(repo, story, Reader(PROVIDER_DOWN), scene_id=scenes[1])
+    worker, run = start(repo, story, gateway := Reader(PROVIDER_DOWN), scene_id=scenes[1])
     assert drive(worker, run.id).state == 'failed'
     with repo.db.connection() as db:
         db.execute('BEGIN IMMEDIATE')
         repo._save_scene(db, repo.get_scene(scenes[1]).model_copy(update={'trashed_at': now()}))
     assert worker.run_readiness(run.id)['scenes'] == []
-    with pytest.raises(KeyError, match='Сцена у кошику'):  # the queue refuses a run of a trashed scene in every mode
+    if not cancel:
+        asked_before = len(asked(gateway))
         worker.resume(run.id)
+        run = drive(worker, run.id)
+        assert run.state == 'completed' and skipped(run) == [(scenes[1], fr.SCENE_GONE)] and len(asked(gateway)) == asked_before
+        return
     assert worker.cancel(run.id).state == 'cancelled' and summary(worker.get_run(run.id))['partial']
 
 
@@ -540,14 +545,15 @@ def test_a_refusal_fails_the_run_resumable(tmp_path, reply):
 
 
 @pytest.mark.req('MEMORY-FACTS')
-def test_bridge_cannot_start_it_yet(tmp_path):
+def test_bridge_starts_it_only_with_the_shown_plan(tmp_path):
     from storygen.web.bridge_marker import BRIDGE_HEADER
     app = create_app(AppSettings(data_dir=tmp_path / 'data', env_file=tmp_path / 'absent.env'))
     repo, story, _ = book(tmp_path, repo=app.state.repo)
     client = TestClient(app, base_url='http://127.0.0.1')
     body = {'story_id': story, 'mode': 'memory_facts', 'memory_facts_plan_fingerprint': facts_plan(repo, story)['plan_fingerprint']}
-    response = client.post('/api/runs', json={'request_id': 'r', 'request': body}, headers={BRIDGE_HEADER: 'mcp'})
-    assert response.status_code == 403 and repo.list_runs(story) == []
+    send = lambda request: client.post('/api/runs', json={'request_id': 'r', 'request': request}, headers={BRIDGE_HEADER: 'mcp'})
+    assert send({k: v for k, v in body.items() if 'fingerprint' not in k}).status_code == 409 and repo.list_runs(story) == []
+    assert send(body).status_code == 200 and len(repo.list_runs(story)) == 1
 
 
 def untouched(repo, story):

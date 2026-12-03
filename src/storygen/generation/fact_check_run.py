@@ -338,17 +338,16 @@ class _Check:
 
     def skip(self, reason):
         self.checkpoint['skipped'].append([self.checkpoint['pending'].pop(0), reason])
-        self.checkpoint.update(phase='arbiter', scene=None)
+        if self.checkpoint['phase'] not in ('tagging', 'canon'):
+            self.checkpoint['phase'] = 'arbiter'
+        self.checkpoint['scene'] = None
         self.save()
 
     def check_scene(self, scene_id):
         self.gate()
         view = self.repo.context_view(self.story_id)
-        try:
-            scene = view.peek_scene(scene_id)
-        except KeyError:
-            scene = None
-        if scene is None or scene.trashed_at:
+        scene = _active_scene(view, scene_id)
+        if scene is None:
             return self.skip(SCENE_GONE)
         if not has_input(view, scene):
             return self.skip(NOT_FOR_SCENE)
@@ -486,10 +485,13 @@ class _Check:
 
     def go(self):
         try:
-            if self.checkpoint['phase'] == 'tagging':
-                self.tag()
-            if self.checkpoint['phase'] == 'canon':
-                self.merge_names()
+            view = self.repo.context_view(self.story_id)
+            # With nothing left to check there is no labelling and no merging; a scene restored before its turn needs them.
+            if any(_active_scene(view, scene_id) for scene_id in self.checkpoint['pending']):
+                if self.checkpoint['phase'] == 'tagging':
+                    self.tag()
+                if self.checkpoint['phase'] == 'canon':
+                    self.merge_names()
             while self.checkpoint['pending']:
                 self.check_scene(self.checkpoint['pending'][0])
             self.end('completed', partial=False)
@@ -500,6 +502,14 @@ class _Check:
                 return
         except _Ended:
             return
+
+
+def _active_scene(view, scene_id):
+    try:
+        scene = view.peek_scene(scene_id)
+    except KeyError:
+        return None
+    return None if scene.trashed_at else scene
 
 
 class _Labels:

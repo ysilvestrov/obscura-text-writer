@@ -17,6 +17,8 @@ function titleOf(run,progress,scenes){
   }
   if(mode==='audit')return t('run_progress.scene_audit',{p0:name});
   const stage=progress.step?.stage;
+  if(!stage&&mode==='memory_facts')return t('fact_run.ui.extend');
+  if(!stage&&mode==='fact_check')return t('fact_run.ui.check');
   if(scene?.id)return t('run_progress.generation',{p0:scene.index,p1:scene.total,p2:stageLabel(stage)});
   return t('run_progress.stage_only',{p0:stageLabel(stage)});
 }

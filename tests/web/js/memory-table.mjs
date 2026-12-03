@@ -10,7 +10,7 @@ class Element{
   showModal(){queueMicrotask(()=>this.children.at(-1).children[0].onclick())}
   close(){this.listeners.close?.()}
   remove(){}
-  focus(){}
+  focus(){globalThis.focusedNode=this}
   set innerHTML(_){throw Error('Untrusted text may not become HTML');}
 }
 const nodes=Object.fromEntries(['memory-view','editor','save-text','save-state'].map(id=>['#'+id,new Element()]));
@@ -160,6 +160,18 @@ factFail=true;await factButton(1).onclick();await tick();factFail=false;
 assert.ok(notices.includes('Конфлікт фактів'));assert.equal(String(factButton(1).textContent),'Прибрати');assert.equal(factButton(1).disabled,false);
 assert.equal(factRow(0).children[0].children[0].checked,false,'A conflict keeps unsaved choices');
 state.dirty=false;
+// The keyboard focus comes back to the button of the same record after the table redraws, after a refusal too.
+for(const [n,failing] of [[1,false],[2,false],[2,true]]){
+  const name=String(factRow(n).children[1].children[0].textContent);globalThis.focusedNode=null;factFail=failing;
+  await factButton(n).onclick();await tick();await tick();factFail=false;
+  assert.equal(globalThis.focusedNode,factButton(n),name);
+}
+// The table may know a scene only from its supplement records.
+const saved=state.view,savedScene=state.scene;state.view=null;state.scene={...state.scene,id:'s',position:0,title:'Початок'};state.bufferEpoch++;state.dirty=false;document.dispatchEvent(new CustomEvent('editor-state-changed'));await tick();
+assert.ok(sceneFilter.children.some(o=>o.value==='s2'&&String(o.textContent)==='2. Друга'),'A scene known only by its records is in the filter');
+sceneFilter.value='s2';sceneFilter.onchange();assert.ok(factTexts().includes('Млин'));state.view=saved;state.scene=savedScene;sceneFilter.value='';sceneFilter.onchange();
+const {setLocale:locale,diagnostic:shown}=await import(pathToFileURL(process.argv[2]+'/src/storygen/web/static/i18n.js').href);
+locale('en');assert.equal(shown('Факт'),'Fact');assert.equal(shown('Стан персонажа'),'Character state');assert.equal(shown('Сюжетна лінія'),'Plot thread');
 state.mode='plan';document.dispatchEvent(new CustomEvent('editor-state-changed'));
 assert.equal(panel.hidden,true);assert.equal(nodes['#editor'].hidden,false);
 console.log('memory table selection, dirty switch, async save, conflict and hidden IDs passed');

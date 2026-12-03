@@ -124,7 +124,7 @@ def test_partial_names_its_reasons(tmp_path):
     repo, story, s1, s2, _ = checked(tmp_path, state='partial', reasons=['names_not_merged'])
     found = state(repo, s2)
     assert (found['state'], found['reasons'], found['warning']) == (
-        'partial', ['names_not_merged'], {'scenes_without_facts': 0, 'stale_facts': 0, 'series_start': False})
+        'partial', ['names_not_merged'], {'scenes': 2, 'scenes_without_facts': 0, 'stale_facts': 0, 'series_start': False})
     assert state(repo, s1)['state'] == 'unchecked'
 
 

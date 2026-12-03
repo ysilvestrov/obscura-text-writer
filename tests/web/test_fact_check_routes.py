@@ -6,7 +6,7 @@ from storygen.application.settings import AppSettings
 from storygen.generation.fact_check_plan import fact_check_plan
 from storygen.storage import fact_check as rows
 from storygen.web.app import create_app
-from storygen.web.bridge_marker import BRIDGE_HEADER, RUN_OWNER_ONLY
+from storygen.web.bridge_marker import BRIDGE_HEADER, CHECK_PLAN_REQUIRED
 from storygen.web.routes_fact_check import OWNER_ONLY
 from tests.generation.test_fact_check_plan import book
 from tests.generation.test_fact_check_run import check, trash
@@ -74,6 +74,14 @@ def test_threshold_is_cas_and_bounded(api):
 
 
 @pytest.mark.req('FACT-CHECK')
+def test_bridge_may_not_check_again_or_remove_facts(api):
+    client, repo, story, _ = api
+    body = {'story_id': story, 'mode': 'fact_check', 'fact_check_again': True, 'fact_check_plan_fingerprint': '0' * 64}
+    assert client.post('/api/runs', json={'request_id': 'again', 'request': body}, headers=MCP).status_code == 403
+    assert client.put(f'/api/stories/{story}/memory-facts/x', json={'scene_id': 's', 'removed': True, 'expected_revision': 1}, headers=MCP).status_code == 403
+
+
+@pytest.mark.req('FACT-CHECK')
 def test_bridge_changes_nothing_and_starts_nothing(api):
     client, repo, story, _ = api
     check(repo, story)
@@ -83,7 +91,7 @@ def test_bridge_changes_nothing_and_starts_nothing(api):
         answer = client.put(f'/api/stories/{story}/{url}', json=body, headers=MCP)
         assert answer.status_code == 403 and OWNER_ONLY in answer.text
     run = client.post('/api/runs', json={'request_id': 'r', 'request': {'story_id': story, 'mode': 'fact_check'}}, headers=MCP)
-    assert run.status_code == 403 and RUN_OWNER_ONLY in run.text
+    assert run.status_code == 409 and CHECK_PLAN_REQUIRED in run.text
     assert repo.get_story(story).revision == revision and rows.load_findings(repo, story)[key].dismissed_at is None
     assert client.get(f'/api/stories/{story}/fact-check', headers=MCP).status_code == 200
 
