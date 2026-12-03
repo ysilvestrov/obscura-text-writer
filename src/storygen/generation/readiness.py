@@ -310,6 +310,9 @@ def pending_preview(repo,run):
             if result['model'] and not (result['scenes'] and left):  # nothing is left to ask: the run ends with its summary
                 result.update(ready=True,reason=None)
         return result
+    if run.request.mode=='fact_check':
+        from .fact_check_plan import readiness
+        return readiness(repo,run.request,checkpoint=run.checkpoint)
     if run.request.mode=='audit':
         from .audit_run import readiness
         return readiness(repo,run.request,resume=True)

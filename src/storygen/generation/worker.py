@@ -107,6 +107,8 @@ class RunCoordinator:
             tasks=[]  # the run is a loop of its own over groups of records (entities_run), not a list of scene stages
         elif request.mode=='memory_facts':
             tasks=[]  # the run is a loop of its own over scenes (facts_run), not a list of scene stages
+        elif request.mode=='fact_check':
+            tasks=[]  # the run is a loop of its own over scenes (fact_check_run), not a list of scene stages
         elif request.mode=='memory_carry':
             start=next(s for s in scenes if s.id==request.scene_id)
             tasks=[{'scene_id':s.id,'stage':'memory_carry'} for s in scenes if s.position>=start.position]
@@ -187,6 +189,8 @@ class RunCoordinator:
                 raise RevisionConflict(ENTITIES_RUNNING)  # a paused run is not active: it does not block a new one
             if request.mode == 'memory_facts':
                 self._refuse_parallel_facts(request.story_id)
+            if request.mode == 'fact_check':
+                self._refuse_parallel_check(request.story_id)
             readiness=None
             if request.mode == 'evaluate':
                 from ..evaluation.story_adapter import get_evaluation_settings
@@ -220,6 +224,10 @@ class RunCoordinator:
                         request.memory_facts_plan_fingerprint!=readiness.get('plan_fingerprint'):
                     from .facts_plan import FACTS_PLAN_CHANGED
                     raise RevisionConflict(FACTS_PLAN_CHANGED)
+                if request.mode=='fact_check' and request.fact_check_plan_fingerprint is not None and \
+                        request.fact_check_plan_fingerprint!=readiness.get('plan_fingerprint'):
+                    from .fact_check_plan import PLAN_CHANGED as CHECK_PLAN_CHANGED
+                    raise RevisionConflict(CHECK_PLAN_CHANGED)
             telemetry={'roles':readiness.get('roles',{}),'calls':readiness.get('calls')} if readiness is not None else None
             if telemetry is not None and readiness.get('evaluator'):
                 telemetry['evaluator']=readiness['evaluator']
@@ -346,6 +354,12 @@ class RunCoordinator:
             from .memory_build import MEMORY_BUILD_RUNNING
             raise RevisionConflict(MEMORY_BUILD_RUNNING)
 
+    def _refuse_parallel_check(self, story_id: str, own_id: str | None = None):
+        """FACT-CHECK-S07: one active check per book; a paused run is not active."""
+        if any(r.request.mode == 'fact_check' and r.id != own_id and r.state in MEMORY_BUILD_ACTIVE for r in self.list_runs(story_id)):
+            from .fact_check_plan import RUNNING
+            raise RevisionConflict(RUNNING)
+
     def cancel(self, id: str) -> Run:
         with self.condition:
             run=self.get_run(id)
@@ -361,6 +375,9 @@ class RunCoordinator:
             reading_facts = run.request.mode == 'memory_facts' and (run.checkpoint or {}).get('phase') == 'reading'
             if reading_facts and run.state == 'failed':
                 target = 'cancelled'  # MEMORY-FACTS: the same
+            checking = run.request.mode == 'fact_check' and (run.checkpoint or {}).get('phase') not in {None, 'done'}
+            if checking and run.state == 'failed':
+                target = 'cancelled'  # FACT-CHECK: the same
             if target is None:
                 return run
             if extracting and target == 'cancelled':
@@ -372,6 +389,9 @@ class RunCoordinator:
                 run.checkpoint = publish(run, partial=True)
             if reading_facts and target == 'cancelled':
                 from .facts_run import publish
+                run.checkpoint = publish(run, partial=True)
+            if checking and target == 'cancelled':
+                from .fact_check_run import publish
                 run.checkpoint = publish(run, partial=True)
             run.state = target
             if target == 'cancellation_requested':
@@ -438,6 +458,12 @@ class RunCoordinator:
                 if (run.checkpoint or {}).get('phase') == 'done':
                     raise ValueError(FACTS_DONE)
                 self._refuse_parallel_facts(run.story_id, run.id)
+            if run.request.mode == 'fact_check':
+                # FACT-CHECK-S07: a published summary ends the run; an interrupted step is done again from the saved answers.
+                from .fact_check_plan import DONE
+                if (run.checkpoint or {}).get('phase') == 'done':
+                    raise ValueError(DONE)
+                self._refuse_parallel_check(run.story_id, run.id)
             attempts=self.repo.list_attempts(run.story_id,run.id)
             task=run.tasks[run.cursor] if run.cursor<len(run.tasks) else None
             latest={}
@@ -682,6 +708,9 @@ class RunCoordinator:
             return execute(self,id)
         if self.get_run(id).request.mode=='memory_facts':
             from .facts_run import execute
+            return execute(self,id)
+        if self.get_run(id).request.mode=='fact_check':
+            from .fact_check_run import execute
             return execute(self,id)
         while True:
             with self.condition:

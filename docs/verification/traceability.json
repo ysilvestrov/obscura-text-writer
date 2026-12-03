@@ -6980,6 +6980,74 @@
       ]
     },
     {
+      "id": "FACT-CHECK-S06",
+      "requirement": "FACT-CHECK",
+      "scope": "Запуск перевірки фактів: розмітка, зведення, арбітр, суддя, запис сцени",
+      "tests": [
+        "tests/generation/test_fact_check_run.py::test_full_run_tags_merges_finds_judges_and_saves",
+        "tests/generation/test_fact_check_run.py::test_no_candidates_is_complete_without_calls",
+        "tests/generation/test_fact_check_run.py::test_scene_without_memory_is_partial_without_calls",
+        "tests/generation/test_fact_check_run.py::test_judge_gets_only_below_threshold_and_never_sees_confidence",
+        "tests/generation/test_fact_check_run.py::test_duplicate_pair_keeps_the_highest_confidence",
+        "tests/generation/test_fact_check_run.py::test_tag_batch_retried_then_halved",
+        "tests/generation/test_fact_check_run.py::test_single_bad_record_stays_untagged_and_scenes_partial",
+        "tests/generation/test_fact_check_run.py::test_tag_bound_leaves_records_untagged_and_scene_partial",
+        "tests/generation/test_fact_check_run.py::test_canon_failure_uses_previous_then_names_alone",
+        "tests/generation/test_fact_check_run.py::test_canon_not_called_when_names_same",
+        "tests/generation/test_fact_check_run.py::test_arbiter_split_by_role_limit_and_single_fact_too_large",
+        "tests/generation/test_fact_check_run.py::test_more_than_ten_requests_is_partial",
+        "tests/generation/test_fact_check_run.py::test_bad_answer_retried_once_then_partial",
+        "tests/generation/test_fact_check_run.py::test_undecided_after_retry_stays_pending_and_complete",
+        "tests/generation/test_fact_check_run.py::test_judge_decisions_of_both_answers_are_kept",
+        "tests/generation/test_fact_check_run.py::test_judge_too_large_is_partial",
+        "tests/generation/test_fact_check_run.py::test_second_run_reuses_complete_scene_and_again_does_not",
+        "tests/generation/test_fact_check_run.py::test_new_name_elsewhere_does_not_reset_a_scene",
+        "tests/generation/test_fact_check_run.py::test_higher_threshold_then_run_only_judges",
+        "tests/generation/test_fact_check_run.py::test_dismissed_finding_is_not_judged",
+        "tests/generation/test_fact_check_run.py::test_quote_moved_in_place_asks_again",
+        "tests/generation/test_fact_check_run.py::test_calls_never_exceed_bound",
+        "tests/generation/test_fact_check_run.py::test_dismiss_during_call_survives",
+        "tests/generation/test_fact_check_run.py::test_material_changed_during_scene_saves_nothing",
+        "tests/generation/test_fact_check_run.py::test_scene_trashed_before_its_turn_is_skipped",
+        "tests/generation/test_fact_check_run.py::test_run_writes_only_fact_rows",
+        "tests/generation/test_fact_check_run.py::test_requests_and_staleness_same_with_findings",
+        "tests/generation/test_fact_check_run.py::test_short_ids_never_meet_in_a_batch",
+        "tests/generation/test_fact_check_run.py::test_server_messages_have_both_languages"
+      ]
+    },
+    {
+      "id": "FACT-CHECK-S07",
+      "requirement": "FACT-CHECK",
+      "scope": "Запуск перевірки фактів: черга, збої, скасування, перезапуск",
+      "tests": [
+        "tests/generation/test_fact_check_run.py::test_spent_bound_completes_with_a_partial_summary",
+        "tests/generation/test_fact_check_run.py::test_restart_mid_scene_buys_nothing_twice",
+        "tests/generation/test_fact_check_run.py::test_crash_after_the_scene_was_saved_repeats_nothing",
+        "tests/generation/test_fact_check_run.py::test_crash_inside_a_call_spends_it",
+        "tests/generation/test_fact_check_run.py::test_provider_failure_budget_policy_are_failed_and_resumable",
+        "tests/generation/test_fact_check_run.py::test_pause_resume_and_preview_of_what_is_left",
+        "tests/generation/test_fact_check_run.py::test_cancel_publishes_a_partial_summary_and_done_cannot_resume",
+        "tests/generation/test_fact_check_run.py::test_cancel_of_a_failed_run_publishes_the_summary",
+        "tests/generation/test_fact_check_run.py::test_old_fingerprint_409_and_changed_plan_fails",
+        "tests/generation/test_fact_check_run.py::test_second_run_409",
+        "tests/generation/test_fact_check_run.py::test_all_writing_modes"
+      ]
+    },
+    {
+      "id": "FACT-CHECK-S08",
+      "requirement": "FACT-CHECK",
+      "scope": "API перевірки фактів",
+      "tests": [
+        "tests/web/test_fact_check_routes.py::test_preview_route",
+        "tests/web/test_fact_check_routes.py::test_state_routes",
+        "tests/web/test_fact_check_routes.py::test_dismiss_and_return",
+        "tests/web/test_fact_check_routes.py::test_threshold_is_cas_and_bounded",
+        "tests/web/test_fact_check_routes.py::test_bridge_changes_nothing_and_starts_nothing",
+        "tests/web/test_fact_check_routes.py::test_story_route_has_no_fact_rows",
+        "tests/web/test_fact_check_routes.py::test_author_starts_the_run"
+      ]
+    },
+    {
       "id": "MEMORY-SUMMARY-S01",
       "requirement": "MEMORY-SUMMARY",
       "scope": "Блоки пласкої книги й книги з частинами, кошик, пороги рекомендації й заміни, старий payload.",
