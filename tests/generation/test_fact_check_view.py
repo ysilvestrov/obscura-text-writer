@@ -7,6 +7,7 @@ from storygen.generation.fact_check_view import judge_valid, scene_state, source
 from storygen.generation import stages
 from storygen.storage import fact_check as rows
 from tests.generation.test_audit_context import auditor
+from tests.link_helpers import approve_links
 from tests.storage.test_memory_facts_store import MILL, P1, P2, TOM, book, layer, set_prose, world
 
 
@@ -128,12 +129,18 @@ def test_partial_names_its_reasons(tmp_path):
 
 
 @pytest.mark.req('FACT-CHECK')
-def test_shown_quotes_are_verbatim_in_current_prose(tmp_path):
+def test_shown_quotes_are_verbatim_in_current_prose(tmp_path, monkeypatch):
     repo, story, s1, s2, found_keys = checked(tmp_path, 90, 50)
+    first, shown = s1.heads['prose'], []
     for text in (P1, P1 + ' Далі.', 'Том — брат Анни.', 'Нічого.'):
-        set_prose(repo, s1, text)
-        for row in state(repo, s2)['findings']:
+        prose = set_prose(repo, s1, text)
+        approve_links(repo, story)  # the author kept the memory after each edit
+        monkeypatch.setattr('storygen.storage.link_records.equivalent_pairs', lambda *_: {(first, prose.id)})
+        found = state(repo, s2)['findings']
+        shown.append(len(found))
+        for row in found:
             assert row['own']['quote'] in P2 and row['book']['quote'] in text and row['key'] in found_keys
+    assert shown == [2, 2, 2, 0]
 
 
 @pytest.mark.req('FACT-CHECK')

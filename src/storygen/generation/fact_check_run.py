@@ -18,7 +18,7 @@ from pydantic import ValidationError
 
 from ..domain import now
 from ..factcheck import prompts, tagging
-from ..factcheck.buckets import MAX_BOOK_FACTS, Bucket, arbiter_requests, dedupe_pairs, drop_transitions, parse_pairs, scene_buckets
+from ..factcheck.buckets import MAX_BOOK_FACTS, arbiter_requests, dedupe_pairs, drop_transitions, parse_pairs, scene_buckets
 from ..factcheck.judging import judge_request, parse_decisions
 from ..factcheck.models import FactCanon, FactCoverage, FactFinding, FactSide, FindingJudge, Pair, Record
 from ..storage import fact_check as rows
@@ -413,11 +413,7 @@ class _Check:
             elif len(request.b) == 1:
                 problem = bundle.reason
             else:
-                own, past = set(request.s.values()), set(request.b.values())
-                part = {entity: Bucket([k for k in bucket.own if k in own], [k for k in bucket.book if k in past])
-                        for entity, bucket in buckets.items()}
-                part = {entity: bucket for entity, bucket in part.items() if bucket.own and bucket.book}
-                more, why = self.requests(view, scene_id, part, labels, max(1, len(request.b) // 2), built + len(ready))
+                more, why = self.requests(view, scene_id, request.buckets, labels, max(1, len(request.b) // 2), built + len(ready))
                 ready, problem = ready + more, why or problem
         return ready, problem
 
@@ -545,7 +541,11 @@ def execute(coordinator, run_id: str) -> None:
             run.checkpoint = started
             coordinator._save(run)
     else:  # the author may have changed a model to resume: a call without a settled price counts as the dearer of the two
-        prices, _ = stage_prices(coordinator.repo, executors(coordinator.repo, run.story_id))
+        found = executors(coordinator.repo, run.story_id)
+        if reason := no_role(found):
+            with coordinator.condition:
+                return _finish(coordinator, coordinator.get_run(run_id), 'failed', reason)
+        prices, _ = stage_prices(coordinator.repo, found)
         old = run.checkpoint['per_call_nanos']
         run.checkpoint['per_call_nanos'] = {stage: max((p for p in (old[stage], prices[stage]) if p is not None), default=None) for stage in old}
     _Check(coordinator, run).go()

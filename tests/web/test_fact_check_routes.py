@@ -91,11 +91,10 @@ def test_bridge_changes_nothing_and_starts_nothing(api):
 @pytest.mark.req('FACT-CHECK')
 def test_story_route_has_no_fact_rows(api):
     client, repo, story, _ = api
-    before = client.get(f'/api/stories/{story}').text
     check(repo, story)
+    key, = rows.load_findings(repo, story)
     after = client.get(f'/api/stories/{story}').text
-    assert 'fact_finding' not in after and 'finding_keys' not in after and 'чому' not in after
-    assert 'fact_check:' not in before
+    assert not [word for word in ('fact_finding', 'finding_keys', 'fact_check:', 'fact_tags:', 'fact_canon:', 'чому', key) if word in after]
 
 
 @pytest.mark.req('FACT-CHECK')

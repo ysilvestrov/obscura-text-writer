@@ -149,6 +149,9 @@ def test_answer_stays_in_the_attempt_and_no_version_is_written(tmp_path, stage):
     assert (attempt.state, attempt.context['fact_check_answer'], attempt.result_version_id) == ('completed', text, None)
 
 
+PROTOCOL = 'Відповідь перевірки фактів не є об’єктом JSON; автоматичного збереження немає.'
+
+
 @pytest.mark.parametrize('stage', FACT_CHECK_STAGES)
 @pytest.mark.parametrize('text, terminal, category, message', [
     ('{"pairs', {'finish_reason': 'length'}, 'output_limit', 'Вичерпано ліміт відповіді'),
@@ -156,7 +159,7 @@ def test_answer_stays_in_the_attempt_and_no_version_is_written(tmp_path, stage):
     ('{"pairs": ["ход�ть"]}', {}, 'broken_output', failure_message(1)),
     ('{', {'finish_reason': 'content_filter'}, 'refusal_content', FACT_CHECK_REFUSED),
     ('Не можу допомогти.', {'refusal': True}, 'refusal_unknown', FACT_CHECK_REFUSED),
-    ('не JSON', {}, 'protocol', None), ('[]', {}, 'protocol', None),
+    ('не JSON', {}, 'protocol', PROTOCOL), ('[]', {}, 'protocol', PROTOCOL),
     ('', {'type': 'error', 'finish_reason': None, 'message': 'Немає зв’язку', 'failure': {'category': 'technical', 'message': 'x'}}, 'technical', 'Немає зв’язку'),
 ])
 @pytest.mark.req('FACT-CHECK')
@@ -164,7 +167,7 @@ def test_failure_categories(tmp_path, stage, text, terminal, category, message):
     attempt = run(tmp_path, text, stage, **terminal)
     failure = attempt.context['fact_check_failure']
     assert attempt.state == 'failed' and 'fact_check_answer' not in attempt.context
-    assert failure['category'] == category and failure['message'] == attempt.error == (message or attempt.error)
+    assert failure['category'] == category and failure['message'] == attempt.error == message
 
 
 @pytest.mark.req('FACT-CHECK')

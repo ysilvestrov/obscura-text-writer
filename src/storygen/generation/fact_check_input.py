@@ -121,11 +121,11 @@ def _past_journal(view, scene):
     """(journal before the scene, its version id) when the memory of the scene and before it is valid; None otherwise."""
     from ..memory.previous import previous_memory
     from ..memory.reuse import memory_for_update
-    from .memory_build import _memory_valid
     memory_id = scene.heads.get('memory')
     try:
-        # A memory the author or the auditor confirmed after an edit keeps its stored mark; its links say it is valid.
-        if not memory_id or not (_memory_valid(view, memory_id, scene) or not view.is_stale(memory_id)):
+        # Its link decides, as for the next scene's memory: a memory confirmed after an edit is valid, one with a
+        # discrepancy is not.
+        if not memory_id or view.is_stale(memory_id):
             return None
         past, _, _ = memory_for_update(view, scene.id)
         return past, previous_memory(view, scene, peek=True).memory_id

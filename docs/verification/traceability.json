@@ -6919,6 +6919,38 @@
       ]
     },
     {
+      "id": "FACT-CHECK-S05",
+      "requirement": "FACT-CHECK",
+      "scope": "Перегляд перевірки фактів: обсяг, межа викликів, ціни, відмови й відбиток плану",
+      "tests": [
+        "tests/generation/test_fact_check_plan.py::test_preview_of_the_whole_book",
+        "tests/generation/test_fact_check_plan.py::test_bound_is_exact",
+        "tests/generation/test_fact_check_plan.py::test_tagged_records_are_not_counted",
+        "tests/generation/test_fact_check_plan.py::test_bound_price_sums_stages_and_role_limits_win",
+        "tests/generation/test_fact_check_plan.py::test_typical_price_uses_measured_medians",
+        "tests/generation/test_fact_check_plan.py::test_two_local_models_have_no_usd",
+        "tests/generation/test_fact_check_plan.py::test_one_local_model_costs_nothing",
+        "tests/generation/test_fact_check_plan.py::test_one_missing_tariff_has_reason",
+        "tests/generation/test_fact_check_plan.py::test_budget_limit_required_if_any_role_is_cloud",
+        "tests/generation/test_fact_check_plan.py::test_consent_and_refusal_checked_for_both_roles",
+        "tests/generation/test_fact_check_plan.py::test_missing_roles",
+        "tests/generation/test_fact_check_plan.py::test_small_role_window_names_the_limit",
+        "tests/generation/test_fact_check_plan.py::test_prompt_json_role_is_told",
+        "tests/generation/test_fact_check_plan.py::test_named_scene_and_scope",
+        "tests/generation/test_fact_check_plan.py::test_book_without_prose",
+        "tests/generation/test_fact_check_plan.py::test_fingerprint_changes_with",
+        "tests/generation/test_fact_check_plan.py::test_fingerprint_changes_with_again",
+        "tests/generation/test_fact_check_plan.py::test_fingerprint_ignores_threshold_and_dismissals",
+        "tests/generation/test_fact_check_plan.py::test_warning_counts",
+        "tests/generation/test_fact_check_plan.py::test_preview_builds_no_request_and_writes_nothing",
+        "tests/generation/test_fact_check_plan.py::test_queue_preview_is_the_plan",
+        "tests/generation/test_fact_check_plan.py::test_resume_prices_what_is_left",
+        "tests/generation/test_fact_check_plan.py::test_other_runs_payload_has_no_new_keys",
+        "tests/generation/test_fact_check_plan.py::test_small_role_output_names_the_limit",
+        "tests/generation/test_fact_check_plan.py::test_resume_prices_the_dearer_of_the_old_and_the_new_model"
+      ]
+    },
+    {
       "id": "FACT-CHECK-S06",
       "requirement": "FACT-CHECK",
       "scope": "Запуск перевірки фактів: розмітка, зведення, арбітр, суддя, запис сцени",
@@ -6955,7 +6987,10 @@
         "tests/generation/test_fact_check_run.py::test_tag_batches_fit_the_role_output_and_a_cut_batch_is_not_resent",
         "tests/generation/test_fact_check_run.py::test_arbiter_requests_are_not_built_past_the_limit",
         "tests/generation/test_fact_check_run.py::test_partial_scene_with_all_arbiter_answers_is_not_asked_again",
-        "tests/generation/test_fact_check_run.py::test_scene_without_an_arbiter_answer_is_asked_again"
+        "tests/generation/test_fact_check_run.py::test_scene_without_an_arbiter_answer_is_asked_again",
+        "tests/generation/test_fact_check_run.py::test_role_cleared_before_a_resumed_run_starts_is_named",
+        "tests/generation/test_fact_check_run.py::test_split_request_keeps_only_its_own_buckets",
+        "tests/generation/test_fact_check_run.py::test_split_does_not_pull_in_the_buckets_of_another_request"
       ]
     },
     {
@@ -6991,41 +7026,9 @@
       ]
     },
     {
-      "id": "FACT-CHECK-S05",
-      "requirement": "FACT-CHECK",
-      "scope": "Перегляд перевірки фактів: обсяг, межа викликів, ціни, відмови й відбиток плану",
-      "tests": [
-        "tests/generation/test_fact_check_plan.py::test_preview_of_the_whole_book",
-        "tests/generation/test_fact_check_plan.py::test_bound_is_exact",
-        "tests/generation/test_fact_check_plan.py::test_tagged_records_are_not_counted",
-        "tests/generation/test_fact_check_plan.py::test_bound_price_sums_stages_and_role_limits_win",
-        "tests/generation/test_fact_check_plan.py::test_typical_price_uses_measured_medians",
-        "tests/generation/test_fact_check_plan.py::test_two_local_models_have_no_usd",
-        "tests/generation/test_fact_check_plan.py::test_one_local_model_costs_nothing",
-        "tests/generation/test_fact_check_plan.py::test_one_missing_tariff_has_reason",
-        "tests/generation/test_fact_check_plan.py::test_budget_limit_required_if_any_role_is_cloud",
-        "tests/generation/test_fact_check_plan.py::test_consent_and_refusal_checked_for_both_roles",
-        "tests/generation/test_fact_check_plan.py::test_missing_roles",
-        "tests/generation/test_fact_check_plan.py::test_small_role_window_names_the_limit",
-        "tests/generation/test_fact_check_plan.py::test_prompt_json_role_is_told",
-        "tests/generation/test_fact_check_plan.py::test_named_scene_and_scope",
-        "tests/generation/test_fact_check_plan.py::test_book_without_prose",
-        "tests/generation/test_fact_check_plan.py::test_fingerprint_changes_with",
-        "tests/generation/test_fact_check_plan.py::test_fingerprint_changes_with_again",
-        "tests/generation/test_fact_check_plan.py::test_fingerprint_ignores_threshold_and_dismissals",
-        "tests/generation/test_fact_check_plan.py::test_warning_counts",
-        "tests/generation/test_fact_check_plan.py::test_preview_builds_no_request_and_writes_nothing",
-        "tests/generation/test_fact_check_plan.py::test_queue_preview_is_the_plan",
-        "tests/generation/test_fact_check_plan.py::test_resume_prices_what_is_left",
-        "tests/generation/test_fact_check_plan.py::test_other_runs_payload_has_no_new_keys",
-        "tests/generation/test_fact_check_plan.py::test_small_role_output_names_the_limit",
-        "tests/generation/test_fact_check_plan.py::test_resume_prices_the_dearer_of_the_old_and_the_new_model"
-      ]
-    },
-    {
       "id": "FACT-CHECK-S04",
       "requirement": "FACT-CHECK",
-      "scope": "Вхід сцени перевірки фактів, стан і показ знахідок",
+      "scope": "Вхід сцени, стан, показані й відхилені знахідки; Ф1, Ф3–Ф5",
       "tests": [
         "tests/generation/test_fact_check_input.py::test_own_is_added_or_changed_and_prior_is_its_old_text",
         "tests/generation/test_fact_check_input.py::test_past_has_states_timeline_series_start_and_earlier_layers",
@@ -7044,6 +7047,7 @@
         "tests/generation/test_fact_check_input.py::test_records_sha_changes_with_a_removed_record_and_a_lost_quote",
         "tests/generation/test_fact_check_input.py::test_records_of_layers_are_built_once_per_view",
         "tests/generation/test_fact_check_input.py::test_lost_memory_changes_the_records_digest",
+        "tests/generation/test_fact_check_input.py::test_memory_the_auditor_found_wrong_is_not_valid",
         "tests/generation/test_fact_check_view.py::test_threshold_shows_by_confidence_then_by_the_judge",
         "tests/generation/test_fact_check_view.py::test_changing_threshold_calls_no_model",
         "tests/generation/test_fact_check_view.py::test_edit_of_prose_hides_finding_and_makes_state_stale",

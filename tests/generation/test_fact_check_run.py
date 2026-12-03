@@ -618,10 +618,8 @@ def test_short_ids_never_meet_in_a_batch(monkeypatch):
 
 @pytest.mark.req('FACT-CHECK')
 def test_server_messages_have_both_languages():
-    from storygen.factcheck import judging, tagging
     from storygen.web import routes_fact_check
     from storygen.web.localization import diagnostic
-    assert judging and tagging
     for module, names in ((fp, ('PLAN_CHANGED', 'RUNNING', 'DONE', 'NO_MEMORY_ROLE', 'NO_SCENES', 'NOT_FOR_SCENE', 'NO_PROSE')),
                           (fcc, ('TOO_LARGE', 'ROLE_LIMIT_TOKENS', 'ROLE_LIMIT_CHARS', 'FACT_CHECK_REFUSED')),
                           (fr, ('MATERIAL_CHANGED', 'SCENE_GONE', 'SKIP_BOUND')), (rows, ('NO_FINDING', 'BAD_THRESHOLD')),
@@ -630,7 +628,8 @@ def test_server_messages_have_both_languages():
             text = getattr(module, name).format(p0='7', p1='8', p2='9')
             assert not any('а' <= c <= 'я' for c in diagnostic(text, 'en').lower()), (name, diagnostic(text, 'en'))
             assert diagnostic(text, 'uk') == text, name
-    for text in ('Перевірку фактів не завершено', 'Відбиток плану й повторна перевірка дозволені лише для перевірки фактів'):
+    for text in ('Перевірку фактів не завершено', 'Відповідь перевірки фактів не є об’єктом JSON; автоматичного збереження немає.',
+                 'Відбиток плану й повторна перевірка дозволені лише для перевірки фактів'):
         assert not any('а' <= c <= 'я' for c in diagnostic(text, 'en').lower()), text
 
 
@@ -671,3 +670,44 @@ def test_scene_without_an_arbiter_answer_is_asked_again(tmp_path):
     assert outcome(repo, story, scenes[1]) == ('partial', ['arbiter_failed'])
     run, gateway = check(repo, story, request_id='r2')
     assert asked(gateway) == [ARBITER, JUDGE] and outcome(repo, story, scenes[1]) == ('complete', [])
+
+
+@pytest.mark.req('FACT-CHECK')
+def test_role_cleared_before_a_resumed_run_starts_is_named(tmp_path):
+    repo, story, _ = book(tmp_path)
+    worker, run = start(repo, story, Checker(fact_canon=[PROVIDER_DOWN]))
+    drive(worker, run.id)
+    worker.resume(run.id)
+    set_roles(repo, story, memory=role(model=' '))
+    run = drive(worker, run.id)
+    assert (run.state, run.error) == ('failed', fp.NO_MEMORY_ROLE)
+
+
+@pytest.mark.req('FACT-CHECK')
+def test_split_request_keeps_only_its_own_buckets(tmp_path):
+    from storygen.factcheck.buckets import Bucket, arbiter_requests
+    from storygen.factcheck.models import Record
+    records = {k: Record(k, k, '', 'сцена 1') for k in ['o', *(f'b{n}' for n in range(4))]}
+    buckets = {'Анна': Bucket(['o'], ['b0', 'b1', 'b2']), 'Боб': Bucket(['o'], ['b0', 'b3'])}
+    first, second = arbiter_requests(buckets, records, 'uk', 3)
+    assert first.buckets == {'Анна': buckets['Анна']} and second.buckets == {'Боб': buckets['Боб']}
+
+
+@pytest.mark.req('FACT-CHECK')
+def test_split_does_not_pull_in_the_buckets_of_another_request(tmp_path, monkeypatch):
+    repo, story, scenes = book(tmp_path, 5)
+    run, gateway = check(repo, story)
+    names = {'Факт 4': ['Анна', 'Боб'], 'Факт 0': ['Анна', 'Боб'], 'Факт 1': ['Анна'], 'Факт 2': ['Анна'], 'Факт 3': ['Боб']}
+    from storygen.factcheck.models import Tag
+    view = repo.context_view(story)
+    keys = {r.text: k for k, r in fp.story_records(fci.story_inputs(view)).items()}
+    rows.save_tags(repo, story, {keys[t]: Tag(tuple(n), 'other') for t, n in names.items()}, 'memory', prompt_id(TAGS, 'uk'))
+    monkeypatch.setattr(fr, 'MAX_BOOK_FACTS', 3)
+    real = fr.build_fact_context
+
+    def build(*args):
+        return fcc.TooLarge('x') if args[3] == ARBITER and args[5].count('] Факт') > 2 else real(*args)
+    monkeypatch.setattr(fr, 'build_fact_context', build)
+    run, gateway = check(repo, story, request_id='r2', scene_id=scenes[4], again=True)
+    sent = [c.user_text for c in gateway.contexts if c.stage == ARBITER]
+    assert sum('Боб' in text for text in sent) == 1 and len(sent) == 4

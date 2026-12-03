@@ -15,9 +15,9 @@ def check_fact_rows(db, report, stories, scenes):
         FactTagRow.model_validate_json(payload)
         return story_id in stories and re.fullmatch('[a-f0-9]{64}', record)
 
-    def canon(story_id, _, payload):
+    def canon(story_id, rest, payload):
         FactCanon.model_validate_json(payload)
-        return story_id in stories
+        return story_id in stories and not rest
 
     def finding(story_id, key, payload):
         item = FactFinding.model_validate_json(payload)

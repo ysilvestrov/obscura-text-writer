@@ -170,7 +170,7 @@ def damaged(story, scene, other):
     moved = finding(story, other)
     return {
         'tags_key': ('fact_tags:' + where + 'x', json.dumps(tag)), 'tags_story': ('fact_tags:none:' + KEY, json.dumps(tag)),
-        'tags_json': ('fact_tags:' + where + KEY, '{'), 'canon_story': ('fact_canon:none', canon), 'canon_json': ('fact_canon:' + story.id, '[]'),
+        'tags_json': ('fact_tags:' + where + KEY, '{'), 'canon_story': ('fact_canon:none', canon), 'canon_json': ('fact_canon:' + story.id, '[]'), 'canon_key': ('fact_canon:' + story.id + ':x', canon),
         'finding_key': ('fact_finding:' + where + KEY, good.model_dump_json()), 'finding_json': ('fact_finding:' + where + key(good), '{}'),
         'finding_scene': ('fact_finding:' + where + key(moved), moved.model_dump_json()),
         'coverage_scene': ('fact_check:' + where + other.id, coverage(story, other, []).model_dump_json()),
@@ -180,7 +180,7 @@ def damaged(story, scene, other):
     }
 
 
-@pytest.mark.parametrize('case', ['tags_key', 'tags_story', 'tags_json', 'canon_story', 'canon_json', 'finding_key', 'finding_json', 'finding_scene',
+@pytest.mark.parametrize('case', ['tags_key', 'tags_story', 'tags_json', 'canon_story', 'canon_json', 'canon_key', 'finding_key', 'finding_json', 'finding_scene',
                                   'coverage_scene', 'coverage_key', 'coverage_json', 'coverage_finding'])
 @pytest.mark.req('FACT-CHECK')
 def test_fsck_reports_each_damaged_row(tmp_path, case):

@@ -237,9 +237,12 @@ def test_records_sha_changes_with_a_removed_record_and_a_lost_quote(tmp_path):
     seen = {records_sha(get(repo, s2))}
     set_fact_removed(repo, story, s1.id, facts.events[0].claim_id, True, repo.get_story(story).revision)
     seen.add(records_sha(get(repo, s2)))
-    set_prose(repo, s1, TEXT_1)
-    seen.add(records_sha(get(repo, s1)))
-    assert len(seen) == 3
+    assert len(seen) == 2
+    repo, story, s1, _ = book(tmp_path / 'lost', own=(TOM, MILL))
+    before = records_sha(get(repo, s1))
+    set_prose(repo, s1, 'Том — брат Анни.')
+    approve_links(repo, story)
+    assert get(repo, s1).reasons == ('quote_lost',) and records_sha(get(repo, s1)) != before
 
 
 @pytest.mark.req('FACT-CHECK')
@@ -264,3 +267,17 @@ def test_lost_memory_changes_the_records_digest(tmp_path):
     before = digest()
     change_memory(repo, story, scenes)
     assert digest() != before
+
+
+@pytest.mark.req('FACT-CHECK')
+def test_memory_the_auditor_found_wrong_is_not_valid(tmp_path):
+    from storygen.storage.link_records import LinkVerdict, new_verdict_id, write_verdict
+    from storygen.storage.links import scene_links
+    repo, story, s1, s2 = book(tmp_path, own=(TOM,))
+    assert get(repo, s1).own
+    link = scene_links(repo.context_view(story), s1.id)['memory']
+    with repo.db.connection() as db:
+        db.execute('BEGIN IMMEDIATE')
+        write_verdict(db, LinkVerdict(id=new_verdict_id(), story_id=story, scene_id=s1.id, link='memory', inputs=link.inputs,
+                                      fingerprint=link.fingerprint, source='auditor', outcome='discrepancy', created_at='2099-01-01T00:00:00'))
+    assert get(repo, s1).reasons == ('no_memory',)

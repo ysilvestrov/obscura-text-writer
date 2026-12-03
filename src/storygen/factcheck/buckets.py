@@ -27,6 +27,7 @@ class ArbiterRequest:
     s: dict[str, str]
     b: dict[str, str]
     texts: dict[str, str] = field(default_factory=dict)
+    buckets: dict[str, Bucket] = field(default_factory=dict)  # what a smaller request is cut from
 
 
 def _entities(id: str, tags: dict[str, Tag], canon: dict[str, str]) -> list[str]:
@@ -88,7 +89,8 @@ def _request(chunk, records, words) -> ArbiterRequest:
     lines += ['', words['groups']]
     lines += [f'- {entity} / {topic}: ' + ', '.join(rs[id] for id in bucket.own) + words['vs'] + ', '.join(rb[id] for id in bucket.book)
               for (entity, topic), bucket in chunk]
-    return ArbiterRequest('\n'.join(lines), s, b, {k: records[id].text for k, id in {**s, **b}.items()})
+    return ArbiterRequest('\n'.join(lines), s, b, {k: records[id].text for k, id in {**s, **b}.items()},
+                          {entity: bucket for (entity, _), bucket in chunk})
 
 
 def _norm(text: str) -> str:
