@@ -20,7 +20,7 @@ from storygen.run_models import RunRequest
 from storygen.storage.memory_entities import SKIP_CONFLICT, SKIP_GONE, SKIP_IDS_GONE, entity_targets
 from tests.characters.test_extract_plan import cloud_role, local_role
 from tests.generation.test_audit_run import drive, remove_memory
-from tests.generation.test_entities_plan import add_location, book
+from tests.generation.test_entities_plan import add_location, book, set_role
 from tests.generation.test_extract_run import BAD, FILTERED, PROVIDER_DOWN, REFUSED, Crash
 from tests.generation.test_memory_build import tariff
 from tests.series.helpers import card, publish_cards
@@ -367,6 +367,44 @@ def test_cancel_of_a_paused_run_publishes_partial(tmp_path):
     run = worker.cancel(run.id)
     assert run.state == 'cancelled' and (summary(run)['marked'], summary(run)['partial']) == (2, True)
     assert len(marks(repo, story)) == 2
+
+
+@pytest.mark.req('MEMORY-ENTITIES')
+@pytest.mark.parametrize('unanswered', [False, True], ids=['all_marked', 'records_still_targets'])
+def test_run_paused_after_its_last_group_resumes_to_its_summary(tmp_path, unanswered):
+    """Nothing is left to ask: the resume needs no call, whatever a fresh plan would say."""
+    repo, story, _, _ = book(tmp_path, local_role())
+    holder = {}
+    reply = json.dumps({'records': []}) if unanswered else AUTO
+    worker, run = start(repo, story, gateway := Marker(reply, during={
+        0: lambda: holder['worker'].pause(holder['run'])}))
+    holder.update(worker=worker, run=run.id)
+    run = drive(worker, run.id)
+    assert (run.state, run.checkpoint['phase'], run.checkpoint['pending']) == ('paused', 'marking', [])
+    assert bool(entities_plan(repo, story.id)['groups']) is unanswered
+    seen = worker.run_readiness(run.id)
+    assert (seen['ready'], seen['reason'], seen['calls']) == (True, None, 0)
+    assert seen['cost'] == {'per_call_usd': None, 'total_usd': usd(0), 'reason': None}
+    worker.resume(run.id)
+    run = drive(worker, run.id)
+    assert run.state == 'completed' and len(gateway.contexts) == 1 and summary(run)['partial'] is False
+
+
+@pytest.mark.req('MEMORY-ENTITIES')
+def test_run_with_a_spent_bound_resumes_without_a_budget(tmp_path):
+    repo, story, _, _ = book(tmp_path, local_role())
+    worker, run = start(repo, story, gateway := Marker(PROVIDER_DOWN))
+    run = drive(worker, run.id)
+    assert run.state == 'failed'
+    run.checkpoint['calls'] = run.checkpoint['calls_bound']
+    worker._save(run)
+    set_role(repo, story, cloud_role())  # a cloud role without a budget limit: a fresh plan is not ready
+    assert entities_plan(repo, story.id)['ready'] is False
+    seen = worker.run_readiness(run.id)
+    assert (seen['ready'], seen['reason'], seen['calls']) == (True, None, 0)
+    worker.resume(run.id)
+    run = drive(worker, run.id)
+    assert run.state == 'completed' and summary(run)['partial'] is True and len(gateway.contexts) == 1
 
 
 @pytest.mark.req('MEMORY-ENTITIES')
