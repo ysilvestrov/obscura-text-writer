@@ -289,11 +289,13 @@ def pending_preview(repo,run):
         if checkpoint.get('phase')=='marking':  # a resume calls at most what is left of the bound priced at start
             from .audit_cost import usd
             from ..billing.models import money
-            left=max(checkpoint['calls_bound']-checkpoint['calls'],0)
+            left=max(checkpoint['calls_bound']-checkpoint['calls'],0) if checkpoint['pending'] else 0
             per_call=checkpoint.get('per_call_usd')
-            total=usd(money(per_call)*left) if per_call is not None else None
+            total=usd(money(per_call)*left) if per_call is not None else None if left else usd(0)  # no calls, no price
             result.update(calls=left,cost={'per_call_usd':per_call,'total_usd':total,
                                            'reason':None if total is not None else result['cost']['reason']})
+            if not left:  # nothing is left to ask: the run ends with its summary, whatever the fresh plan says
+                result.update(ready=True,reason=None)
         return result
     if run.request.mode=='memory_facts':
         from .facts_plan import readiness

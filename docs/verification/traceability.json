@@ -6604,6 +6604,8 @@
         "tests/generation/test_entities_run.py::test_one_active_run_per_book",
         "tests/generation/test_entities_run.py::test_cancel_keeps_applied_groups_and_publishes_partial",
         "tests/generation/test_entities_run.py::test_cancel_of_a_paused_run_publishes_partial",
+        "tests/generation/test_entities_run.py::test_run_paused_after_its_last_group_resumes_to_its_summary",
+        "tests/generation/test_entities_run.py::test_run_with_a_spent_bound_resumes_without_a_budget",
         "tests/generation/test_entities_run.py::test_failed_run_resumes_and_done_run_refuses_resume",
         "tests/generation/test_entities_run.py::test_cancel_of_a_failed_run_publishes_the_summary",
         "tests/generation/test_entities_run.py::test_a_refusal_fails_the_run_resumable",
