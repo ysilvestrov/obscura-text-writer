@@ -471,6 +471,30 @@ def test_material_changed_during_scene_saves_nothing(tmp_path):
 
 
 @pytest.mark.req('FACT-CHECK')
+def test_single_scene_run_of_a_trashed_scene_ends_with_its_summary(tmp_path):
+    repo, story, scenes = book(tmp_path)
+    worker, run = start(repo, story, gateway := Checker(fact_canon=[PROVIDER_DOWN]), scene_id=scenes[1])
+    assert drive(worker, run.id).state == 'failed'
+    trash(repo, scenes[1])
+    sent = asked(gateway)
+    worker.resume(run.id)
+    run = drive(worker, run.id)
+    assert run.state == 'completed' and [(i['scene_id'], i['reason']) for i in summary(run)['skipped']] == [(scenes[1], fr.SCENE_GONE)]
+    assert asked(gateway) == sent
+
+
+@pytest.mark.req('FACT-CHECK')
+def test_queue_still_refuses_a_trashed_scene_in_other_modes(tmp_path):
+    repo, story, scenes = book(tmp_path)
+    worker, run = start(repo, story, Checker(fact_canon=[PROVIDER_DOWN]), scene_id=scenes[1])
+    drive(worker, run.id)
+    trash(repo, scenes[1])
+    other = run.model_copy(update={'request': run.request.model_copy(update={'mode': 'audit'})})
+    with pytest.raises(KeyError, match='Сцена у кошику'):
+        repo.requeue_run(other)
+
+
+@pytest.mark.req('FACT-CHECK')
 def test_scene_trashed_before_its_turn_is_skipped(tmp_path):
     repo, story, scenes = book(tmp_path)
 

@@ -6800,7 +6800,7 @@
         "tests/generation/test_facts_run.py::test_crash_between_the_layer_and_the_checkpoint_does_not_pay_again",
         "tests/generation/test_facts_run.py::test_scene_read_by_another_run_is_not_paid_again",
         "tests/generation/test_facts_run.py::test_resume_finishes_when_no_scene_can_be_asked",
-        "tests/generation/test_facts_run.py::test_single_scene_run_of_a_trashed_scene_can_be_previewed_and_cancelled",
+        "tests/generation/test_facts_run.py::test_single_scene_run_of_a_trashed_scene_ends_with_its_summary",
         "tests/generation/test_facts_run.py::test_resume_preview_reads_only_the_pending_scenes",
         "tests/generation/test_facts_run.py::test_resume_with_a_spent_bound_needs_no_budget",
         "tests/generation/test_facts_run.py::test_cost_of_a_call_survives_a_crash_after_its_layer",
@@ -6822,7 +6822,7 @@
         "tests/generation/test_facts_run.py::test_all_writing_modes",
         "tests/generation/test_facts_run.py::test_budget_refusal_and_policy_block_are_failed_and_resumable",
         "tests/generation/test_facts_run.py::test_a_refusal_fails_the_run_resumable",
-        "tests/generation/test_facts_run.py::test_bridge_cannot_start_it_yet",
+        "tests/generation/test_facts_run.py::test_bridge_starts_it_only_with_the_shown_plan",
         "tests/generation/test_facts_run.py::test_run_writes_only_the_layer"
       ]
     },
@@ -6987,6 +6987,8 @@
         "tests/generation/test_fact_check_run.py::test_calls_never_exceed_bound",
         "tests/generation/test_fact_check_run.py::test_dismiss_during_call_survives",
         "tests/generation/test_fact_check_run.py::test_material_changed_during_scene_saves_nothing",
+        "tests/generation/test_fact_check_run.py::test_single_scene_run_of_a_trashed_scene_ends_with_its_summary",
+        "tests/generation/test_fact_check_run.py::test_queue_still_refuses_a_trashed_scene_in_other_modes",
         "tests/generation/test_fact_check_run.py::test_scene_trashed_before_its_turn_is_skipped",
         "tests/generation/test_fact_check_run.py::test_run_writes_only_fact_rows",
         "tests/generation/test_fact_check_run.py::test_requests_and_staleness_same_with_findings",

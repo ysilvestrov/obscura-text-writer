@@ -344,11 +344,8 @@ class _Check:
     def check_scene(self, scene_id):
         self.gate()
         view = self.repo.context_view(self.story_id)
-        try:
-            scene = view.peek_scene(scene_id)
-        except KeyError:
-            scene = None
-        if scene is None or scene.trashed_at:
+        scene = _active_scene(view, scene_id)
+        if scene is None:
             return self.skip(SCENE_GONE)
         if not has_input(view, scene):
             return self.skip(NOT_FOR_SCENE)
@@ -486,6 +483,9 @@ class _Check:
 
     def go(self):
         try:
+            view = self.repo.context_view(self.story_id)
+            if not any(_active_scene(view, scene_id) for scene_id in self.checkpoint['pending']):
+                self.checkpoint['phase'] = 'arbiter'  # nothing to check: no labelling and no merging
             if self.checkpoint['phase'] == 'tagging':
                 self.tag()
             if self.checkpoint['phase'] == 'canon':
@@ -500,6 +500,14 @@ class _Check:
                 return
         except _Ended:
             return
+
+
+def _active_scene(view, scene_id):
+    try:
+        scene = view.peek_scene(scene_id)
+    except KeyError:
+        return None
+    return None if scene.trashed_at else scene
 
 
 class _Labels:
