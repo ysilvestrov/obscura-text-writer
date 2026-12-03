@@ -205,7 +205,7 @@ def test_stale_layer_counts_in_warning(tmp_path):
     found = get(repo, s2)
     assert (found.scenes_without_facts, found.stale_facts) == (1, 1)
     view = repo.context_view(story)
-    assert coverage_warning(view, story_inputs(view)) == {'scenes_without_facts': 1, 'stale_facts': 1, 'series_start': False}
+    assert coverage_warning(view, story_inputs(view)) == {'scenes': 2, 'scenes_without_facts': 1, 'stale_facts': 1, 'series_start': False}
 
 
 @pytest.mark.req('FACT-CHECK')

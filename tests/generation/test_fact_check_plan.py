@@ -267,7 +267,7 @@ def test_fingerprint_ignores_threshold_and_dismissals(tmp_path):
 def test_warning_counts(tmp_path):
     repo, story, scenes = book(tmp_path, facts=False)
     layer(repo, repo.get_scene(scenes[0]), rows=[('Факт', 'Том — брат Анни.')])
-    assert fact_check_plan(repo, story)['warning'] == {'scenes_without_facts': 2, 'stale_facts': 0, 'series_start': False}
+    assert fact_check_plan(repo, story)['warning'] == {'scenes': 3, 'scenes_without_facts': 2, 'stale_facts': 0, 'series_start': False}
     assert fact_check_plan(repo, story, scenes[1])['warning']['scenes_without_facts'] == 1
 
 
