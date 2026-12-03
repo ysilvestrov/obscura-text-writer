@@ -6851,6 +6851,14 @@
       ]
     },
     {
+      "id": "MEMORY-FACTS-S09",
+      "requirement": "MEMORY-FACTS",
+      "scope": "Діалог запуску доповнення пам’яті",
+      "tests": [
+        "tests/web/test_fact_run_ui.py::test_dialog_previews_and_starts_both_modes"
+      ]
+    },
+    {
       "id": "FACT-CHECK-S01",
       "requirement": "FACT-CHECK",
       "scope": "Логіка, промпти й запити зі стенда, розбір відповідей",
@@ -7023,6 +7031,16 @@
         "tests/web/test_fact_check_routes.py::test_bridge_changes_nothing_and_starts_nothing",
         "tests/web/test_fact_check_routes.py::test_story_route_has_no_fact_rows",
         "tests/web/test_fact_check_routes.py::test_author_starts_the_run"
+      ]
+    },
+    {
+      "id": "FACT-CHECK-S09",
+      "requirement": "FACT-CHECK",
+      "scope": "Діалог запуску перевірки фактів",
+      "tests": [
+        "tests/web/test_fact_run_ui.py::test_dialog_previews_and_starts_both_modes",
+        "tests/web/test_fact_run_ui.py::test_story_page_has_the_items_and_the_dialog",
+        "tests/web/test_fact_run_ui.py::test_setup_refusals_lead_to_the_role_settings"
       ]
     },
     {

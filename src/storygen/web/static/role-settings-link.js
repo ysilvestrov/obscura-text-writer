@@ -9,6 +9,8 @@ export const ROLE_DIAGNOSTICS=Object.freeze({
   'summaries.error.no_role':'memory',
   'character_extract.server.no_memory_role':'memory',
   'memory_entities.server.no_memory_role':'memory',
+  'fact_check.server.no_memory_role':'memory',
+  'memory_facts.server.no_auditor':'auditor',
 });
 export function diagnosticRole(text){
   const key=diagnosticKey(text);
