@@ -7050,7 +7050,8 @@
       "tests": [
         "tests/web/test_facts_panel_ui.py::test_panel_states_findings_and_decisions",
         "tests/web/test_facts_panel_ui.py::test_quote_is_found_across_marks_and_paragraphs",
-        "tests/web/test_facts_panel_ui.py::test_story_page_has_the_panel"
+        "tests/web/test_facts_panel_ui.py::test_story_page_has_the_panel",
+        "tests/test_capture_screenshots.py::test_fact_check_shot_has_a_neutral_finding_and_no_model"
       ]
     },
     {

@@ -29,6 +29,8 @@ Consent for a model without Uncensored and the refusal mark are separate for the
 
 The Inspector’s input limit has to fit the plan or brief, the previous scene’s memory, the prose, the character cards and the canon. If the input does not fit, that link is not checked and nothing is charged ([troubleshooting](troubleshooting.md#while-working)).
 
+The Inspector’s model also [extends the memory](fact-check.md#memory-supplement) and reviews doubtful pairs of the [fact check](fact-check.md); the Archivist’s model labels and compares the records for it. The own prompts of these roles do not apply there.
+
 ## A separate Belletrist model for scenes 0-1
 
 In the **Belletrist** settings, the **Separate model for scenes rated 0-1** checkbox opens its own provider, API address, model, limits, temperature and timeout. The prompt and response mode stay shared with the main model. The variant is used when no axis of the scene's [rating](content-rating.md) (its own, or the story's when the scene has none) is 2; for level 2 scenes the main model writes. Generation cannot start until the story has a rating, so a scene without its own rating is always judged by the story's. The variant applies to the Draft and Rewrite stages.

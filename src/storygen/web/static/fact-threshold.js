@@ -20,6 +20,7 @@ export function installFactThreshold({api,json,notice,document,storyId}){
       const current=(await api(path)).story;
       if(of(current)!==shown)throw new Error(t('conflict.story_changed'));
       await api(path+'/fact-threshold',json('PUT',{value:wanted,expected_revision:current.revision}));
+      document.dispatchEvent(new CustomEvent('fact-threshold-changed'));
       notice(msg('facts.ui.threshold_saved'));
     }catch(error){notice(error.message,'error')}
     try{await load();input.focus()}catch(error){notice(error.message,'error');input.disabled=false}

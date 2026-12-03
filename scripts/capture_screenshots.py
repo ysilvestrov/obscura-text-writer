@@ -419,6 +419,65 @@ def capture_character_proposal(base,story,lang):
     return [path]
 
 
+FACTS={
+    'uk':{'title':'Човен Петра','scenes':['Ранок','Шторм'],'prose':['Синій човен Петра стояв біля пристані.','Анна впізнала червоний човен Петра здалеку.'],
+          'facts':['Човен Петра синій','Човен Петра червоний'],'why':'Раніше човен Петра був синій, а в цій сцені він червоний.'},
+    'en':{'title':"Peter's boat",'scenes':['Morning','The storm'],'prose':["Peter's blue boat stood by the pier.","Anna knew Peter's red boat from afar."],
+          'facts':["Peter's boat is blue","Peter's boat is red"],'why':"Earlier Peter's boat was blue, and in this scene it is red."},
+}
+
+
+def seed_fact_finding(data_dir,lang):
+    """FACT-CHECK-S10: a neutral book of two scenes with memory and one stored finding. No model calls."""
+    from storygen.domain import ContentRating,SceneCreate,StoryCreate,now
+    from storygen.factcheck.models import FactCoverage,FactFinding,FactSide
+    from storygen.generation.dependencies import save_manual_prose
+    from storygen.generation.fact_check_input import records_sha,scene_input
+    from storygen.memory.journal import MemoryJournal,_add_event
+    from storygen.memory.service import save_scene_memory
+    from storygen.storage import fact_check as rows
+    from storygen.storage.link_decisions import decide_link
+    from storygen.storage.repository import Repository
+    repo=Repository(Path(data_dir));spec=FACTS[lang]
+    story=repo.create_story(StoryCreate(title=spec['title'],language=lang))
+    story=repo.update_story_rating(story.id,ContentRating(sexual=0,violence=0,themes=0),story.revision)
+    scenes=[repo.create_scene(story.id,SceneCreate(title=title)) for title in spec['scenes']]
+    journal=MemoryJournal()
+    for scene,text,fact in zip(scenes,spec['prose'],spec['facts']):
+        prose=save_manual_prose(repo,scene.id,text,repo.get_scene(scene.id).revision)
+        event=_add_event('facts',fact,prose.id,text,len(journal.events))
+        journal=MemoryJournal(source_prose_ids=journal.source_prose_ids+[prose.id],events=journal.events+[event])
+        save_scene_memory(repo,scene.id,journal.model_dump_json(),repo.get_scene(scene.id).revision)
+        memory=link_states(repo,story.id,scene.id)['memory']
+        if memory.status!='valid':decide_link(repo,scene.id,'memory','approve',memory.fingerprint)
+    last=scenes[1].id;view=repo.context_view(story.id);item=scene_input(view,view.peek_scene(last))
+    own,past=(FactSide(claim_id=r.claim_id,text=r.text,quote=r.quote) for r in (item.own[0],item.past[0]))
+    key=rows.finding_key(last,own,item.past[0].source,past)
+    rows.publish_scene(repo,FactCoverage(story_id=story.id,scene_id=last,input_fingerprint='0'*64,records_sha=records_sha(item),models={},prompts={},
+        finding_keys=[key],scenes_without_facts=item.scenes_without_facts,state='complete',reasons=[],run_id='shot',at=now()),
+        {key:FactFinding(story_id=story.id,scene_id=last,own=own,source=item.past[0].source,book=past,confidence=95,explanation=spec['why'],
+                         dismissed_at=None,judge=None,run_id='shot',attempt_id='shot')})
+    return story.id,last
+
+
+def capture_fact_check(base,story,scene,lang):
+    """FACT-CHECK-S10: the open «Факти» panel with one finding; nothing is started."""
+    from playwright.sync_api import sync_playwright
+    folder=OUT/lang;folder.mkdir(parents=True,exist_ok=True)
+    with sync_playwright() as p:
+        browser=p.chromium.launch()
+        try:
+            page=browser.new_page(viewport={'width':1280,'height':1200},locale='uk-UA' if lang=='uk' else 'en-US')
+            page.goto(base+'/');page.locator(f'[data-ui-locale={lang}]').click();page.wait_for_load_state('networkidle')
+            page.goto(f'{base}/stories/{story}?scene={scene}&material=prose');page.wait_for_load_state('networkidle')
+            section=page.locator('#facts-section');section.locator('summary').first.click()
+            section.locator('.fact-finding').wait_for();page.mouse.move(0,0);page.wait_for_timeout(300)
+            path=folder/'fact-check-desktop.png';section.screenshot(path=str(path))
+            page.close()
+        finally:browser.close()
+    return [path]
+
+
 def capture_author_mode(base,ids,lang):
     """WRITING-MODE-S09 (R-49): the workspace of a «Пишу сам» story offers «Писати прозу» instead of a model run."""
     from playwright.sync_api import sync_playwright
@@ -475,6 +534,7 @@ def main(argv=None):
             shots+=capture_editor_import(base,ids[lang],lang,editor_import_docx(Repository(data),ids[lang]['story_id'],lang))
             shots+=capture_manuscript_import(base,lang,manuscript_sample(lang))
             shots+=capture_character_proposal(base,seed_character_proposal(data,lang),lang)
+            shots+=capture_fact_check(base,*seed_fact_finding(data,lang),lang)
             shots+=capture_author_mode(base,ids[lang],lang)  # last: it switches the story to «Пишу сам»
         finally:
             server.terminate()

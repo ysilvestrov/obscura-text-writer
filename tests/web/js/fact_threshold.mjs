@@ -20,6 +20,7 @@ input.value='55';input.fire('input');assert.equal(value.textContent,'Поріг 
 input.fire('change');await tick();await tick();
 assert.deepEqual(calls.find(c=>c[0]==='PUT'),['PUT','/api/stories/st/fact-threshold',{value:55,expected_revision:4}]);
 assert.equal(calls.some(c=>/runs|preview/.test(c[1])),false);
+assert.ok(doc.sent.some(e=>e.type==='fact-threshold-changed'),'the page takes its own save as known');
 // Other settings moved the revision: the current one is sent while the threshold is the one shown.
 story.revision=9;input.value='60';input.fire('change');await tick();await tick();
 assert.deepEqual(calls.filter(c=>c[0]==='PUT').at(-1)[2],{value:60,expected_revision:9});

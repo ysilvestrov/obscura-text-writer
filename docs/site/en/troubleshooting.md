@@ -42,6 +42,7 @@
 | "Changed in another tab" | Your edits stay in the form. Refresh the data and repeat the action. |
 | A cost "needs reconciliation" | After a failure the cost is unknown. Reconcile the amount in **Call history and reconciliation** once the run is over. |
 | The text has «�» characters, such as «p��lm» | The provider lost a letter in transit; it cannot be recovered. The app does not save memory or classification with such words: run the stage again. Damaged Redactor edits are dropped and the rest are shown. In prose, a banner above the editor shows the count: **Next** selects the next one, fix the word by hand. On Venice these memory and edit stages show no live text: the screen says "Waiting for the full model answer". |
+| **Facts** say “Partly checked” | The reason is named next to it. Build or confirm the scene memory; if the model gave no answer, run the check again. Higher role limits do not help with a request that is too large. See [Fact check](fact-check.md#the-facts-panel). |
 
 ## Export
 
