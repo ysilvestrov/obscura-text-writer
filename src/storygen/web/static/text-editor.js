@@ -2,6 +2,16 @@ import {t,uiText,uiAttr} from './i18n.js';
 const engineModule=globalThis.document?.documentElement?.style
   ? await import('./rich-editor-engine.js') : null;
 const instances=new WeakMap();
+// A quote is prose source: formatting marks, escapes and line breaks may differ from the runs the rich editor shows.
+export function findQuote(runs,quote){
+  const skip=/[\s*_\\]/,wanted=[...quote].filter(ch=>!skip.test(ch)).join('');
+  if(!wanted)return null;
+  let text='';const places=[];
+  runs.forEach((run,index)=>{for(let i=0;i<run.length;i++)if(!skip.test(run[i])){text+=run[i];places.push([index,i])}});
+  const at=text.indexOf(wanted);if(at<0)return null;
+  const [run,offset]=places[at+wanted.length-1];
+  return {from:places[at],to:[run,offset+1]};
+}
 
 /** One owner per host, shared by workspace, statistics, memory and trash. */
 export function createTextEditor(element){
@@ -114,6 +124,18 @@ export function createTextEditor(element){
     replaceText(text){if(engine)return;element.value=text;emit();},
     visible(value){shown=Boolean(value);visibility();},
     focus:()=>engine?engine.focus():element.focus(),
+    /** Selects and shows the quote; false when the text does not hold it. */
+    selectQuote(quote){
+      if(!engine){
+        const at=quote?element.value.indexOf(quote):-1;if(at<0)return false;
+        element.focus();element.setSelectionRange(at,at+quote.length);return true;
+      }
+      const dom=engine.view.dom,doc=dom.ownerDocument,walker=doc.createTreeWalker(dom,4),nodes=[];
+      for(let node=walker.nextNode();node;node=walker.nextNode())nodes.push(node);
+      const found=findQuote(nodes.map(node=>node.data),quote);if(!found)return false;
+      engine.focus();doc.getSelection().setBaseAndExtent(nodes[found.from[0]],found.from[1],nodes[found.to[0]],found.to[1]);
+      nodes[found.from[0]].parentElement?.scrollIntoView({block:'center'});return true;
+    },
     selection:()=>engine?engineModule.toSourceRange(engine.selection(),engine.snapshot().sourceMap):null,
     onInput(handler){inputHandlers.add(handler);return()=>inputHandlers.delete(handler);},
     onTransaction(handler){transactionHandlers.add(handler);return()=>transactionHandlers.delete(handler);},

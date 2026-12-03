@@ -7044,6 +7044,25 @@
       ]
     },
     {
+      "id": "FACT-CHECK-S10",
+      "requirement": "FACT-CHECK",
+      "scope": "Панель «Факти»",
+      "tests": [
+        "tests/web/test_facts_panel_ui.py::test_panel_states_findings_and_decisions",
+        "tests/web/test_facts_panel_ui.py::test_quote_is_found_across_marks_and_paragraphs",
+        "tests/web/test_facts_panel_ui.py::test_story_page_has_the_panel"
+      ]
+    },
+    {
+      "id": "FACT-CHECK-S11",
+      "requirement": "FACT-CHECK",
+      "scope": "Поріг довіри в налаштуваннях",
+      "tests": [
+        "tests/web/test_fact_threshold_ui.py::test_slider_saves_with_cas_and_starts_nothing",
+        "tests/web/test_fact_threshold_ui.py::test_settings_page_has_the_slider"
+      ]
+    },
+    {
       "id": "FACT-CHECK-S04",
       "requirement": "FACT-CHECK",
       "scope": "Вхід сцени, стан, показані й відхилені знахідки; Ф1, Ф3–Ф5",
