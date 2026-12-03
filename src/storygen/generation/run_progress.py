@@ -85,7 +85,7 @@ def progress_from_events(run, events):
         step = {'link': marks[-1].data['link']} if marks else None
     else:
         scene, step = _generation_position(run)
-        if run.request.mode in {'memory_facts', 'fact_check'}:  # no tasks: the stage of the last call
+        if run.request.mode in {'character_extract', 'memory_entities', 'memory_facts', 'fact_check'}:  # no tasks: the stage of the last call
             started = [e.data['stage'] for e in events if e.type == 'stage_started' and e.data.get('stage')]
             step = {'stage': started[-1]} if started else None
     spent_known = all(v is not None for v in calls.values())

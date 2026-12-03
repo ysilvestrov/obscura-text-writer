@@ -4296,7 +4296,10 @@
         "tests/generation/test_extract_run.py::test_cancel_paused_run_publishes_partial",
         "tests/generation/test_extract_run.py::test_pause_resume_continues_next_group",
         "tests/generation/test_extract_run.py::test_resume_after_unread_prose_change_409",
-        "tests/generation/test_extract_run.py::test_proposal_fingerprint_stable"
+        "tests/generation/test_extract_run.py::test_proposal_fingerprint_stable",
+        "tests/generation/test_run_progress.py::test_extract_and_entities_runs_without_tasks_name_the_stage_of_the_last_call",
+        "tests/web/test_run_progress_ui.py::test_run_progress_rules",
+        "tests/web/test_editor_loop_ui.py::test_loop_limit_and_confirmation_only_name_editor"
       ]
     },
     {
@@ -6639,7 +6642,10 @@
         "tests/mcp/test_bridge_memory_entities.py::test_chat_walks_the_book_with_the_cursor",
         "tests/mcp/test_bridge_memory_entities.py::test_chat_violation_reaches_the_chat",
         "tests/mcp/test_bridge_memory_entities.py::test_existing_positional_stage_calls_still_work",
-        "tests/mcp/test_bridge_memory_entities.py::test_get_run_has_the_summary_block"
+        "tests/mcp/test_bridge_memory_entities.py::test_get_run_has_the_summary_block",
+        "tests/generation/test_run_progress.py::test_extract_and_entities_runs_without_tasks_name_the_stage_of_the_last_call",
+        "tests/web/test_run_progress_ui.py::test_run_progress_rules",
+        "tests/web/test_editor_loop_ui.py::test_loop_limit_and_confirmation_only_name_editor"
       ]
     },
     {

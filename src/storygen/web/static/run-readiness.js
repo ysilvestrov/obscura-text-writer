@@ -39,8 +39,20 @@ export function auditResumeReason(operation){
 export function auditFinishable(operation){
   return isAudit(operation)&&!!operation.ready&&Array.isArray(operation.links)&&operation.links.length===0;
 }
+// CHARACTER-EXTRACT, MEMORY-ENTITIES: a resume from the run row; the server counts the calls that are left and their bound.
+function planConfirmationText(operation){
+  const {calls,cost}=operation;
+  const warnings=[...new Set([...(operation.warnings||[]),operation.warning].filter(Boolean))];
+  const lines=[
+    cost?.total_usd!=null?t('fact_run.ui.cost_bound',{p0:calls,p1:cost.total_usd}):cost?.reason?t('fact_run.ui.cost_unknown_reason',{p0:calls,p1:diagnostic(cost.reason)}):t('fact_run.ui.cost_unknown',{p0:calls}),
+    ...Object.entries(operation.roles).map(([role,c])=>`${t('role.'+role)}: ${c.provider} / ${c.model}`),
+    warnings.length?t('m_82ee1cb44ed7')+warnings.map(item=>diagnostic(item)).join('\n'):'',
+    t('fact_run.ui.continue')];
+  return lines.filter(Boolean).join('\n');
+}
 export function confirmationText(operation){
-  if('plan_fingerprint' in operation||operation.roles?.auditor)return auditConfirmationText(operation);
+  if(operation.roles?.auditor)return auditConfirmationText(operation);
+  if('plan_fingerprint' in operation)return planConfirmationText(operation);
   const roles=Object.entries(operation.roles).map(([role,c])=>`${role}: ${c.provider} / ${c.model}`);
   if(operation.evaluator)roles.push(t("m_9336bc87f2cb",{p0:(operation.evaluator.provider),p1:(operation.evaluator.model||t("m_a83642f7025e"))}));
   const warnings=[...new Set([...(operation.warnings||[]),operation.warning].filter(Boolean))];
@@ -57,8 +69,8 @@ export function controlReason(action,run){
   const allowed={pause:['queued','running'],cancel:['queued','running','pause_requested','paused','interrupted','needs_review','alternative'],resume:['paused','needs_review','alternative'],repeat:['failed','interrupted','cancelled']};
   // MEMORY-CARRY: a failed carry keeps later scenes waiting, so it can be cancelled.
   if(action==='cancel'&&run.request?.mode==='memory_carry'&&run.state==='failed')return '';
-  // FACT-CHECK, MEMORY-FACTS: cancelling a failed run publishes what is done; a run with its summary is over.
-  if(['memory_facts','fact_check'].includes(run.request?.mode)){
+  // CHARACTER-EXTRACT, MEMORY-ENTITIES, FACT-CHECK, MEMORY-FACTS: cancelling a failed run publishes what is done; a run with its summary is over.
+  if(['character_extract','memory_entities','memory_facts','fact_check'].includes(run.request?.mode)){
     const phase=run.checkpoint?.phase;
     if(phase==='done'&&['resume','repeat'].includes(action))return t("m_aa885dcd2fb6");
     if(action==='cancel'&&run.state==='failed'&&phase&&phase!=='done')return '';
