@@ -28,6 +28,8 @@ class MemoryFactChange(DomainModel):
 def put_memory_fact(story_id: str, claim_id: str, change: MemoryFactChange, request: Request):
     """MEMORY-FACTS-S07: the author removes a record of the layer or brings it back; CAS on the story revision."""
     from ..storage.memory_facts import set_fact_removed
+    from .routes_fact_check import _refuse_bridge
+    _refuse_bridge(request)
     try:
         return set_fact_removed(request.app.state.repo, story_id, change.scene_id, claim_id, change.removed, change.expected_revision)
     except RevisionConflict:

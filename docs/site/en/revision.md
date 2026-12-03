@@ -15,6 +15,8 @@ In the version history you can choose a draft or prose version and press **Check
 
 In the Microsoft Store edition the version history lists only drafts, edits and prose — with the material name and date — and has three buttons. **View version** opens its text. **Compare with the current text** shows how it differs from the current draft or prose. **Restore this version** asks for confirmation and saves its text and formatting as the new current version of the same material; the present text stays in the history. If the text and formatting are already the same, no new version is made and you see "The text is already the same".
 
+Contradictions between a scene and the earlier scenes are the job of a separate [fact check](fact-check.md); it does not change the text.
+
 ## Accept all prose as the author's
 
 If you know that all the current prose of the book is your final text, open the **☰ Story actions → Accept all prose as the author's** menu item. It appears when the prose of at least one scene is unchecked: written by hand, or its brief changed.

@@ -39,7 +39,8 @@ def requeue_run(repo, run):
     with repo.db.connection() as db:
         db.execute('BEGIN IMMEDIATE')
         repo._active_story(db, run.story_id)
-        if run.request.scene_id:
+        # MEMORY-FACTS, FACT-CHECK: a stopped run of a scene now in the trash ends with its summary and makes no call.
+        if run.request.scene_id and run.request.mode not in ('memory_facts', 'fact_check'):
             scene = repo._active_scene(db, run.request.scene_id)
             if scene.story_id != run.story_id:
                 raise ValueError('Сцена належить іншому твору')

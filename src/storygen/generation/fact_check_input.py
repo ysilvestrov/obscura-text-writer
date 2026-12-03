@@ -105,16 +105,17 @@ def _lineage(view, scene) -> list:
     return previous_scenes(view.peek_story(scene.story_id), view.peek_scenes(scene.story_id), scene)
 
 
-def layer_gaps(view, scenes) -> tuple[int, int]:
-    """(scenes without a layer, scenes with a layer of an older prose) among those that may have one."""
-    story, without, stale = view.story, 0, 0
+def layer_gaps(view, scenes) -> tuple[int, int, int]:
+    """(scenes that may have a layer, those without one, those with a layer of an older prose)."""
+    story, total, without, stale = view.story, 0, 0, 0
     for scene in scenes:
         if has_input(view, scene):
+            total += 1
             if scene.id not in story.memory_facts_heads:
                 without += 1
             elif not _layer(view, scene).fresh:
                 stale += 1
-    return without, stale
+    return total, without, stale
 
 
 def _past_journal(view, scene):
@@ -138,7 +139,7 @@ def scene_input(view, scene) -> SceneInput | None:
     if not has_input(view, scene):
         return None
     lineage = _lineage(view, scene)
-    without, stale = layer_gaps(view, [*lineage, scene])
+    _, without, stale = layer_gaps(view, [*lineage, scene])
     found = _past_journal(view, scene)
     try:
         after = None if found is None else _events(view, scene.heads['memory'], _journal(view, scene.heads['memory']))
@@ -190,8 +191,8 @@ def coverage_warning(view, inputs: dict[str, SceneInput]) -> dict:
     for id in inputs:
         scene = view.peek_scene(id)
         scenes.update({s.id: s for s in [*_lineage(view, scene), scene]})
-    without, stale = layer_gaps(view, scenes.values())
-    return {'scenes_without_facts': without, 'stale_facts': stale, 'series_start': any(i.series_start for i in inputs.values())}
+    total, without, stale = layer_gaps(view, scenes.values())
+    return {'scenes': total, 'scenes_without_facts': without, 'stale_facts': stale, 'series_start': any(i.series_start for i in inputs.values())}
 
 
 def records_sha(item: SceneInput) -> str:

@@ -92,6 +92,7 @@ function watchOutsideChanges(){
   document.addEventListener?.('workspace-settings-loaded',()=>void rebase());
   document.addEventListener?.('story-language-changed',()=>void rebase());
   document.addEventListener?.('story-mode-changed',()=>void rebase());
+  document.addEventListener?.('fact-threshold-changed',()=>void rebase());
   document.addEventListener?.('settings-save-state',()=>{if(!settingsBusy())void rebase()});
   const sync=async()=>{
     if(loadedKey===null||syncing||Date.now()-lastSync<2000)return;

@@ -95,8 +95,9 @@ def test_old_book_check_link_leads_to_the_story(tmp_path):
 def test_side_panel_holds_only_scene_sections(tmp_path):
     tree,html=page(tmp_path)
     panel=html.split('class="context-panel"')[1].split('</aside>')[0]
-    assert panel.count('class="tool-section"')==2
+    assert panel.count('class="tool-section"')==3
     assert 'data-section="scene"' in panel and 'data-section="evaluation"' in panel
+    assert {'.context-panel','#facts-section'}<=tree.ancestors['facts-panel']&tree.ancestors['facts-overview-list']
     assert {'.context-panel','.tool-section'}<=tree.ancestors['context-content']
     assert {'.context-panel','#evaluation-section'}<=tree.ancestors['evaluation-panel']
     assert '.importer' in tree.ancestors['import-journal']

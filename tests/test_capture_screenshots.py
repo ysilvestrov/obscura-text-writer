@@ -19,6 +19,19 @@ def test_seed_creates_neutral_stories_in_both_languages(tmp_path):
             assert word in repo.read_text(version.id).lower()
 
 
+@pytest.mark.req('FACT-CHECK')
+@pytest.mark.parametrize('lang',['uk','en'])
+def test_fact_check_shot_has_a_neutral_finding_and_no_model(tmp_path,lang):
+    from scripts.capture_screenshots import FACTS,seed_fact_finding
+    from storygen.generation.fact_check_view import scene_state
+    repo=Repository(tmp_path/'data')
+    story,scene=seed_fact_finding(tmp_path/'data',lang)
+    state=scene_state(repo,repo.context_view(story),scene)
+    finding,=state['findings']
+    assert state['state']=='complete' and not state['dismissed'] and finding['book']['state']=='quoted'
+    assert (finding['own']['quote'],finding['book']['quote'])==(FACTS[lang]['prose'][1],FACTS[lang]['prose'][0])
+
+
 class _Exited:
     def poll(self):return 1
 

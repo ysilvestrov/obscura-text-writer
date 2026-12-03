@@ -67,3 +67,24 @@ assert.doesNotMatch(confirmation,/Зв’язки до перевірки/);
   assert.equal(auditFinishable({...audit,ready:false,links:[]}),false);
   assert.equal(auditFinishable({ready:true,calls:0,roles:{memory:{}},evaluator:null}),false);  // not an audit run
 }
+
+// CHARACTER-EXTRACT, MEMORY-ENTITIES: resuming shows the Archivist, the calls that are left and their bound, not the auditor's link check.
+{
+  const plan={ready:true,calls:3,roles:{memory:{provider:'venice',model:'memory-model'}},evaluator:null,warnings:['Увага'],
+    plan_fingerprint:'f'.repeat(64),groups:[['c1']],cost:{per_call_usd:'0.0100',total_usd:'0.0300',reason:null}};
+  const text=confirmationText(plan);
+  assert.equal(text,'Викликів не більше 3, верхня межа ціни $0.0300.\nАрхіваріус: venice / memory-model\nПопередження:\nУвага\nПродовжити запуск?');
+  assert.match(confirmationText({...plan,cost:{per_call_usd:null,total_usd:null,reason:'Ціни немає'}}),/не більше 3\. Вартість невідома: Ціни немає/);
+  assert.match(confirmationText({...plan,cost:{per_call_usd:null,total_usd:null,reason:null}}),/не більше 3\. Вартість невідома\./);
+  // A failed run can be cancelled (it publishes what is done); a published one can be neither repeated nor cancelled.
+  for(const [mode,phase] of [['character_extract','reading'],['memory_entities','marking']]){
+    const run=(state,checkpoint)=>({state,request:{mode},checkpoint});
+    assert.equal(controlReason('cancel',run('failed',{phase})),'',mode);
+    assert.notEqual(controlReason('cancel',run('failed',{phase:'done'})),'');
+    assert.notEqual(controlReason('cancel',run('failed',null)),'');
+    assert.equal(controlReason('repeat',run('failed',{phase})),'');
+    assert.equal(controlReason('repeat',run('failed',null)),'');
+    for(const state of ['failed','cancelled','interrupted'])assert.notEqual(controlReason('repeat',run(state,{phase:'done'})),'',mode+state);
+    assert.notEqual(controlReason('resume',run('paused',{phase:'done'})),'');
+  }
+}

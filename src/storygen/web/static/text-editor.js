@@ -2,6 +2,33 @@ import {t,uiText,uiAttr} from './i18n.js';
 const engineModule=globalThis.document?.documentElement?.style
   ? await import('./rich-editor-engine.js') : null;
 const instances=new WeakMap();
+// The runs of the rich editor's DOM; a hard break may sit outside the mark that holds the next text.
+export function quoteRuns(dom){
+  const walker=dom.ownerDocument.createTreeWalker(dom,5),runs=[];
+  const block=node=>node.parentElement?.closest('p,li,blockquote,h1,h2,h3,h4,h5,h6');
+  let brk=false;
+  for(let node=walker.nextNode();node;node=walker.nextNode()){
+    if(node.nodeType!==3){brk=brk||node.nodeName==='BR';continue}
+    const last=runs.at(-1);
+    runs.push({node,text:node.data,gap:!!last&&(brk||block(node)!==block(last.node))});brk=false;
+  }
+  return runs;
+}
+// A quote is prose source: formatting marks, escapes and line breaks may differ from the runs the rich editor shows.
+// `gap` — the run starts a new block or a line; any white space counts as one space, so words keep their borders.
+export function findQuote(runs,quote){
+  const mark=/[*_\\]/,wanted=quote.replace(/^[ \t]*(>|#{1,6})[ \t]+/gm,'').replace(/[*_\\]/g,'').replace(/\s+/g,' ').trim();
+  if(!wanted)return null;
+  let text='';const places=[];
+  const put=(ch,place)=>{if(ch!==' '||!text.endsWith(' ')){text+=ch;places.push(place)}};
+  runs.forEach((run,index)=>{
+    if(run.gap)put(' ',[index,0]);
+    for(let i=0;i<run.text.length;i++)if(!mark.test(run.text[i]))put(/\s/.test(run.text[i])?' ':run.text[i],[index,i]);
+  });
+  const at=text.indexOf(wanted);if(at<0)return null;
+  const [run,offset]=places[at+wanted.length-1];
+  return {from:places[at],to:[run,offset+1]};
+}
 
 /** One owner per host, shared by workspace, statistics, memory and trash. */
 export function createTextEditor(element){
@@ -114,6 +141,17 @@ export function createTextEditor(element){
     replaceText(text){if(engine)return;element.value=text;emit();},
     visible(value){shown=Boolean(value);visibility();},
     focus:()=>engine?engine.focus():element.focus(),
+    /** Selects and shows the quote; false when the text does not hold it. */
+    selectQuote(quote){
+      if(!engine){
+        const at=quote?element.value.indexOf(quote):-1;if(at<0)return false;
+        element.focus();element.setSelectionRange(at,at+quote.length);return true;
+      }
+      const dom=engine.view.dom,doc=dom.ownerDocument,nodes=quoteRuns(dom);
+      const found=findQuote(nodes,quote);if(!found)return false;
+      engine.focus();doc.getSelection().setBaseAndExtent(nodes[found.from[0]].node,found.from[1],nodes[found.to[0]].node,found.to[1]);
+      nodes[found.from[0]].node.parentElement?.scrollIntoView({block:'center'});return true;
+    },
     selection:()=>engine?engineModule.toSourceRange(engine.selection(),engine.snapshot().sourceMap):null,
     onInput(handler){inputHandlers.add(handler);return()=>inputHandlers.delete(handler);},
     onTransaction(handler){transactionHandlers.add(handler);return()=>transactionHandlers.delete(handler);},

@@ -129,6 +129,10 @@ The item opens a preview, and nothing starts until you press **Build**. The prev
 
 **Build** writes the participants of scenes with your prose (prose a model wrote is not changed and does not become stale) and starts an ordinary memory run: pause, resume and cancel are in the run row. The story budget and the run limit apply as for other runs. If the book, the cards or the Archivist's model changed between the preview and the press, Obscura starts nothing and shows a new preview: "The build plan has changed. Check the preview again." While another run is active, **Build** is unavailable. If a build of this book is already queued or running (for example in another tab or from a chat), Obscura does not start a second one and says: "A memory build of this story is already queued or running: wait for it or cancel it in the runs panel". A paused build does not block a new one. But a paused or interrupted build cannot be resumed while another one is running: Obscura says "Another memory build of this story is already queued or running: wait for it or cancel it before resuming this one". Closing the dialog before the run request is sent cancels the build; scene participants already written stay.
 
+## Memory supplement
+
+Lasting facts of the world that are not in the scene memory are stored by a separate pass, **Extend the memory**. In the table such records are marked as a supplement and have a **Remove** button. They do not help to write the next scenes: the [fact check](fact-check.md#memory-supplement) reads them.
+
 ## Advanced editing
 
 **JSON for advanced editing** opens the memory journal as JSON with all quotation checks. Use it only when the table is not enough.

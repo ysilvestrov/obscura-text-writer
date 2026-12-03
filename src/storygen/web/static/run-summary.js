@@ -10,7 +10,7 @@ export function runSummaryText(run,stateLabel,modeLabel=''){
 }
 
 // The catalog key of a run's own label, or null for the usual model runs (VALID-LINKS: the auditor's scene check).
-const MODE_KEYS={memory_carry:'run.mode_memory_carry',audit:'run.mode_audit'};
+const MODE_KEYS={memory_carry:'run.mode_memory_carry',audit:'run.mode_audit',memory_facts:'fact_run.ui.extend',fact_check:'fact_run.ui.check'};
 export function runModeKey(run){
   if(run?.request?.mode==='audit'&&run.request.audit_scope==='story')return 'run.mode_audit_book';
   return MODE_KEYS[run?.request?.mode]||null;

@@ -86,7 +86,7 @@ def story_state(repo, view) -> dict:
         found = _state(view, scene, coverage.get(scene.id), findings, story.fact_threshold)
         scenes.append({'scene_id': scene.id, 'state': found['state'], 'findings': len(found['findings'])})
         read.append(scene)
-    without, stale = layer_gaps(view, read)
+    total, without, stale = layer_gaps(view, read)
     # The warning of the whole book, without the inputs of its unchecked scenes: a start snapshot heads the first scene.
-    warning = {'scenes_without_facts': without, 'stale_facts': stale, 'series_start': bool(story.series_start_version_id)}
+    warning = {'scenes': total, 'scenes_without_facts': without, 'stale_facts': stale, 'series_start': bool(story.series_start_version_id)}
     return {'scenes': scenes, 'warning': warning, 'threshold': story.fact_threshold}
