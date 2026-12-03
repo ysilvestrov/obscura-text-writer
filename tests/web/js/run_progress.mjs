@@ -36,6 +36,9 @@ for(const [stage,label] of [['prepare','підготовка структури'
   ['publication_suggest','пропозиція картки публікації'],['timeline_summary','підсумок хронології']])
   assert.equal(progressText(gen,{...base,scene:null,step:{stage}},scenes).title,`Етап: ${label}`);
 for(const [mode,label] of [['memory_facts','Доповнити пам’ять'],['fact_check','Перевірити факти']])assert.equal(progressText({request:{mode}},{...base,scene:null,step:null},scenes).title,label);
+// A run without tasks is named before its first call too, never «Етап: ».
+for(const [mode,label] of [['character_extract','пошук персонажів і місць'],['memory_entities','розмітка сутностей пам’яті']])
+  for(const step of [null,{stage:mode}])assert.equal(progressText({request:{mode}},{...base,scene:null,step},scenes).title,`Етап: ${label}`);
 assert.equal(progressText(gen,{...base,scene:null,step:{stage:'mystery'}},scenes).title,'Етап: mystery');
 assert.equal(progressText(gen,null,scenes),null);
 // A progress without spent_usd or calls gives no «$NaN» and no NaN fraction.

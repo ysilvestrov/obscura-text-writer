@@ -3,7 +3,7 @@ import {t} from './i18n.js';
 import {dollars,dollarsUpper} from './run-summary.js';
 
 // Every task stage of RunCoordinator.enqueue has a label; an unknown id keeps its raw name.
-const STAGES=new Set(['brief','draft','edit','memory','evaluate','prepare','rewrite','classify','publication_suggest','timeline_summary','memory_entities','memory_facts','fact_tags','fact_canon','fact_arbiter','fact_judge']);
+const STAGES=new Set(['brief','draft','edit','memory','evaluate','prepare','rewrite','classify','publication_suggest','timeline_summary','character_extract','memory_entities','memory_facts','fact_tags','fact_canon','fact_arbiter','fact_judge']);
 const LINKS=new Set(['brief','prose','memory']);
 const stageLabel=stage=>STAGES.has(stage)?t(`run_progress.stage_${stage}`):String(stage??'');
 
@@ -16,7 +16,8 @@ function titleOf(run,progress,scenes){
     return t('run_progress.book_scene_open',{p0:scene.index,p1:name});
   }
   if(mode==='audit')return t('run_progress.scene_audit',{p0:name});
-  const stage=progress.step?.stage;
+  // These runs have no tasks and one stage named as the mode: it stands for the step before the first call.
+  const stage=progress.step?.stage??(['character_extract','memory_entities'].includes(mode)?mode:undefined);
   if(!stage&&mode==='memory_facts')return t('fact_run.ui.extend');
   if(!stage&&mode==='fact_check')return t('fact_run.ui.check');
   if(scene?.id)return t('run_progress.generation',{p0:scene.index,p1:scene.total,p2:stageLabel(stage)});

@@ -90,6 +90,15 @@ def test_fact_runs_without_tasks_name_the_stage_of_the_last_call():
         assert progress_from_events(run, events)['step'] == {'stage': stages[-1]}
 
 
+def test_extract_and_entities_runs_without_tasks_name_the_stage_of_the_last_call():
+    from storygen.run_models import RunEvent
+    for mode in ('character_extract', 'memory_entities'):
+        run = Run(id='r', story_id='s', request_id='q', tasks=[], request=RunRequest(story_id='s', mode=mode))
+        assert progress_from_events(run, [])['step'] is None
+        events = [RunEvent(run_id='r', seq=1, type='stage_started', data={'stage': mode})]
+        assert progress_from_events(run, events)['step'] == {'stage': mode}
+
+
 def test_memory_carry_has_no_progress():
     run = Run(id='r', story_id='s', request_id='q', tasks=[],
               request=RunRequest(story_id='s', scene_id='a', mode='memory_carry'))
