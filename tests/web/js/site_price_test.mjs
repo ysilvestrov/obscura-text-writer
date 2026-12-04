@@ -114,9 +114,15 @@ test('S15: a page without the price block is left alone', () => {
 });
 
 test('S15: the script keeps nothing on the device', () => {
-  // The browser branch: no `module`; storage, cookies and network are absent, so touching them would throw.
+  // The browser branch: no `module`; cookies, storage and network throw when touched.
   const { nodes, doc } = page();
-  vm.runInNewContext(code, { document: doc, location: { hash: '', search: '?utm_source=fb' }, window: { crypto: fixedCrypto(1) }, URLSearchParams });
+  const touch = (what) => () => { throw new Error(`price-test.js touched ${what}`); };
+  Object.defineProperty(doc, 'cookie', { get: touch('document.cookie'), set: touch('document.cookie') });
+  const window = { crypto: fixedCrypto(1) };
+  for (const name of ['localStorage', 'sessionStorage', 'fetch', 'XMLHttpRequest', 'navigator']) {
+    Object.defineProperty(window, name, { get: touch(`window.${name}`) });
+  }
+  vm.runInNewContext(code, { document: doc, location: { hash: '', search: '?utm_source=fb' }, window, URLSearchParams });
   assert.deepEqual(visible(nodes), ['[data-price-variant="high"]']);
   assert.equal(nodes['input[name="source"]'].value, 'fb');
 });
