@@ -108,6 +108,40 @@ def waitlist_settings(manifest):
     return section
 
 
+# #408 (WAITLIST-001-S14): the price test. With a `price_test` section the form page gets two hidden planned
+# prices and a visible "will be announced" line; price-test.js shows one price per page load and fills the
+# hidden `variant` and `source` fields. Without the section the site is byte for byte what it was.
+PRICE_TEXT={
+    'uk':{'price':'Запланована ціна: {price} разово. Може змінитися до релізу.','none':'Ціну буде оголошено.'},
+    'en':{'price':'Planned price: {price} one-time. May change before release.','none':'The price will be announced.'},
+}
+PRICE_SCRIPT='price-test.js'
+
+
+def price_test_settings(manifest):
+    """None without `price_test`; otherwise `low` and `high` per site language: 1–16 characters with a digit and
+    without <>&", on a site that has a form page. Anything else stops the build."""
+    section=manifest.get('price_test')
+    if section is None:return None
+    if not isinstance(section,dict):raise ValueError('site.json: price_test має бути об’єктом {мова: {low, high}}')
+    for lang in manifest['languages']:
+        prices=section.get(lang)
+        if not isinstance(prices,dict):raise ValueError(f'site.json: price_test.{lang} має бути об’єктом з low і high')
+        for variant in ('low','high'):
+            value=prices.get(variant)
+            if not isinstance(value,str) or not 1<=len(value)<=16 or not re.search(r'[0-9]',value) or re.search(r'[<>&"]',value):
+                raise ValueError(f'site.json: price_test.{lang}.{variant} має бути ціною з цифрою, 1–16 символів без <>&"')
+    if not any(page_form(page) for page in manifest['pages']):
+        raise ValueError('site.json: price_test потребує сторінки з form')
+    return section
+
+
+def price_block(manifest,lang):
+    prices=price_test_settings(manifest)[lang];text=PRICE_TEXT[lang]
+    lines=''.join(f'<p data-price-variant="{variant}" hidden>{html.escape(text["price"].replace("{price}",prices[variant]))}</p>\n' for variant in ('low','high'))
+    return f'<div class="price-test">\n<p data-price-none>{text["none"]}</p>\n{lines}</div>\n'
+
+
 def waitlist_form(manifest,lang):
     esc=lambda value:html.escape(value,quote=True)
     settings=waitlist_settings(manifest);text=WAITLIST_TEXT[lang]
@@ -116,6 +150,7 @@ def waitlist_form(manifest,lang):
     return (f'<section class="waitlist" aria-labelledby="waitlist-form">\n<h2 id="waitlist-form">{text["title"]}</h2>\n{results}'
             f'<form class="waitlist-form" method="post" action="{esc(settings["action"])}">\n'
             f'<input type="hidden" name="lang" value="{lang}">\n'
+            +('<input type="hidden" name="variant" value="">\n<input type="hidden" name="source" value="">\n' if price_test_settings(manifest) else '')+
             f'<label for="waitlist-email">{text["email"]}</label>\n'
             '<input id="waitlist-email" type="email" name="email" required autocomplete="email" maxlength="254">\n'
             f'<label class="waitlist-consent"><input type="checkbox" name="consent" value="yes" required> <span>{consent}</span></label>\n'
@@ -241,18 +276,21 @@ def build(root=ROOT,out=None):
     if out.resolve()==root.resolve() or (out/'.git').exists():raise ValueError(f'не той каталог виходу: {out}')
     manifest=load_manifest(root);slugs={page['slug'] for page in manifest['pages']}
     template=(root/SITE/'template.html').read_text(encoding='utf-8')
-    written=[]
+    written=[];prices=price_test_settings(manifest)
     for lang in manifest['languages']:
         folder=out if lang=='uk' else out/lang
         folder.mkdir(parents=True,exist_ok=True)
         for page in manifest['pages']:
             target=folder/f'{page["slug"]}.html'
             content=render(root,lang,page['slug'],slugs);scripts=''
-            if page_form(page):content+=waitlist_form(manifest,lang);scripts=TURNSTILE_SCRIPT+'\n'
+            if page_form(page):
+                if prices:content+=price_block(manifest,lang)
+                content+=waitlist_form(manifest,lang);scripts=TURNSTILE_SCRIPT+'\n'
+                if prices:scripts+=f'<script src="{"" if lang=="uk" else "../"}{PRICE_SCRIPT}" defer></script>\n'
             target.write_text(page_html(template,manifest,lang,page['slug'],content,scripts),encoding='utf-8',newline='\n')
             written.append(target)
     badges=tuple(f'store-badge-{lang}.svg' for lang in manifest['languages']) if store_settings(manifest) else ()
-    for name in ('site.css','site.js')+ICONS+badges+(('consent.js',) if ads_settings(manifest) else ()):shutil.copyfile(root/SITE/name,out/name);written.append(out/name)
+    for name in ('site.css','site.js')+ICONS+badges+(('consent.js',) if ads_settings(manifest) else ())+((PRICE_SCRIPT,) if prices else ()):shutil.copyfile(root/SITE/name,out/name);written.append(out/name)
     images=root/IMAGES
     if images.is_dir():
         for image in sorted(p for p in images.rglob('*') if p.is_file()):

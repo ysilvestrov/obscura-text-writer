@@ -1,6 +1,6 @@
 # Privacy
 
-Version of 16.11.2026. This page describes what data the author of the Obscura Text Writer project sees when you use the application or this site, join the paid version waitlist, or write to us. Send privacy questions and requests to [privacy@obscurawriter.com](mailto:privacy@obscurawriter.com).
+Version of 04.12.2026. This page describes what data the author of the Obscura Text Writer project sees when you use the application or this site, join the paid version waitlist, or write to us. Send privacy questions and requests to [privacy@obscurawriter.com](mailto:privacy@obscurawriter.com).
 
 ## The application
 
@@ -14,6 +14,7 @@ Version of 16.11.2026. This page describes what data the author of the Obscura T
 
 - The site has no accounts, cookies, analytics or advertising pixels. A language you picked with the switcher is remembered only in your browser (`localStorage`).
 - The only form is the waitlist on the [Paid version](paid.md) page. Cloudflare Turnstile runs there: it checks that a person is filling in the form and for that processes technical browser data under Cloudflare's privacy policy. What happens to your address is described below, in the [Waitlist](#waitlist) section.
+- On the same page the site's own script shows one of two planned prices, picked at random on every page load. It keeps nothing in your browser and contacts nothing; which price you saw goes only into the form.
 - The site is hosted on GitHub Pages. GitHub may log technical request data, including the IP address, for security and to run the service, under its privacy policy. Domain names are served by Cloudflare (DNS).
 - Links to GitHub, model providers and other sites lead to services with their own privacy rules.
 
@@ -25,8 +26,9 @@ Version of 16.11.2026. This page describes what data the author of the Obscura T
 
 ## Waitlist
 
-- When you sign up on the [Paid version](paid.md) page, we keep your email address, the page language, the date of signing up and the date of the version of this page you agreed to. The IP address goes only to Cloudflare Turnstile for the check and is not kept.
-- The purpose is one email about the paid version's release. The basis is your consent, given with the checkbox in the form.
+- When you sign up on the [Paid version](paid.md) page, we keep your email address, the page language, the date of signing up, the date of the version of this page you agreed to, and which of the two planned prices the page showed when you sent the form. The IP address goes only to Cloudflare Turnstile for the check and is not kept.
+- If you came by a link with a label (for example, `utm_source=reddit` from a post), that label is added, together with the price shown and the page language, only to an overall count of sign-ups, without the address or the date of signing up. The label is not kept with your address. The IP address, browser data and advertising identifiers are not kept with the entry.
+- The purpose is one email about the paid version's release. The price shown and the count by label are needed to understand how the price and the channels affect sign-ups. The basis is your consent, given with the checkbox in the form.
 - Entries are stored in a Cloudflare D1 database in the EU jurisdiction. Cloudflare processes them on behalf of the project author.
 - The address is kept until the release email, but no longer than 24 months from signing up: older entries are deleted automatically every day. After the email the list is deleted entirely.
 - The address is not confirmed by email. If someone else entered your address or you changed your mind, write to [privacy@obscurawriter.com](mailto:privacy@obscurawriter.com) and the entry will be deleted.
