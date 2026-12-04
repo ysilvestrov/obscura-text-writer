@@ -141,3 +141,21 @@ def test_s12_signups_are_counted_by_source(node_results):
 @pytest.mark.req('WAITLIST-001')
 def test_s13_retry_keeps_source(node_results):
     assert_scenario(node_results, 'S13')
+
+
+def worker_sql(name):
+    """The SQL string constant `name` of the Worker, as production runs it."""
+    source = (WORKER / 'src' / 'index.js').read_text(encoding='utf-8')
+    return re.search(rf"^const {name} =\s*'([^']+)';", source, re.MULTILINE).group(1)
+
+
+@pytest.mark.req('WAITLIST-001')
+def test_s12_counter_sql_runs_on_sqlite():
+    db = sqlite3.connect(':memory:')
+    db.executescript((WORKER / 'schema.sql').read_text(encoding='utf-8'))
+    insert, count = worker_sql('INSERT'), worker_sql('COUNT')
+    for email in ('a@example.com', 'b@example.com', 'a@example.com'):
+        added = db.execute(insert, (email, 'en', '2026-12-04', '2026-12-04T10:00:00Z', 'low')).rowcount
+        if added == 1:  # the Worker counts only when the row was new (meta.changes === 1)
+            db.execute(count, ('reddit', 'low', 'en'))
+    assert db.execute('SELECT source, variant, lang, n FROM signup_counts').fetchall() == [('reddit', 'low', 'en', 2)]

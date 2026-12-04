@@ -218,10 +218,11 @@ REVIEW-BULK-SELECT-S01/S02. Логіку перевіряє `tests/web/js/review
 ## Список очікування: лічильник на живому D1
 
 Після міграції й розгортання Worker з [docs/waitlist.md](../waitlist.md), на живому `https://obscurawriter.com/paid.html` (форма сторінки до PR сайту ще не надсилає варіанта й каналу):
-1. Записати нейтральну тестову адресу (наприклад, `test.counts@example.com`) → «Готово». У консолі D1 `SELECT source, variant, lang, n FROM signup_counts;` дає один рядок `none | none | uk | 1`, а рядок цієї адреси в `waitlist` має `variant` `NULL`.
-2. Ту саму адресу великими літерами → знову «Готово», лічильник без змін (`n = 1`).
-3. Звірний запит з [docs/waitlist.md](../waitlist.md) з датою старту = момент перед кроком 1 дає `counted = rows = 1`.
-4. Прибрати: `DELETE FROM waitlist WHERE email = 'test.counts@example.com';` і `DELETE FROM signup_counts;`.
+Worker уже рахує справжні записи, тому перевіряється приріст, а не точне значення, і лічильник не обнуляється.
+1. Перед перевіркою записати поточне значення: `SELECT n FROM signup_counts WHERE source = 'none' AND variant = 'none' AND lang = 'uk';` (немає рядка — вважати 0).
+2. Записати нейтральну тестову адресу (наприклад, `test.counts@example.com`) → «Готово». Значення з кроку 1 зросло рівно на 1 (якщо за цей час хтось записався через українську сторінку, повторити з іншою тестовою адресою), а рядок цієї адреси в `waitlist` має `variant` `NULL`.
+3. Ту саму адресу великими літерами → знову «Готово», значення не змінилося.
+4. Прибрати тестовий запис: `DELETE FROM waitlist WHERE email = 'test.counts@example.com';` і `UPDATE signup_counts SET n = n - 1 WHERE source = 'none' AND variant = 'none' AND lang = 'uk';`.
 
 Наявність процедури не є фактичним PASS; результат записується в журналі виконання (без адрес, крім тестових).
 

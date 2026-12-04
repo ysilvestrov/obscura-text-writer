@@ -9182,7 +9182,8 @@
       "requirement": "WAITLIST-001",
       "scope": "Агрегатний лічильник записів за міткою посилання, варіантом і мовою (#408): нормалізація каналу, лише нові адреси, збій лічильника не ламає запис. На фейковій D1; живий D1 — WAITLIST-001-S16.",
       "tests": [
-        "tests/test_waitlist_worker.py::test_s12_signups_are_counted_by_source"
+        "tests/test_waitlist_worker.py::test_s12_signups_are_counted_by_source",
+        "tests/test_waitlist_worker.py::test_s12_counter_sql_runs_on_sqlite"
       ]
     },
     {
