@@ -1,6 +1,8 @@
 """WAITLIST-001 on the site: the builder renders the waitlist form (S07), the publish gate (S10)."""
 import json
 import re
+import shutil
+import subprocess
 
 import pytest
 
@@ -13,7 +15,7 @@ TEST_KEY='1x00000000000000000000AA'
 PRIVACY={'uk':'# Приватність\n\n## Список очікування\n\nАдреса.\n','en':'# Privacy\n\n## Waitlist\n\nAddress.\n'}
 
 
-def waitlist_site(root,form='waitlist',section=None,privacy=None):
+def waitlist_site(root,form='waitlist',section=None,privacy=None,price_test=None):
     """make_site plus a `paid` page with the form and a `privacy` page, pairs confirmed."""
     site=make_site(root)
     for lang in ['uk','en']:
@@ -24,6 +26,8 @@ def waitlist_site(root,form='waitlist',section=None,privacy=None):
     if form is not None:paid['form']=form
     manifest['pages']+=[paid,{'slug':'privacy','title':{'uk':'Приватність','en':'Privacy'}}]
     if section!='missing':manifest['waitlist']=section or {'action':ACTION,'sitekey':TEST_KEY}
+    if price_test is not None:manifest['price_test']=price_test
+    shutil.copyfile(ROOT/'docs/site/price-test.js',site/'price-test.js')
     (site/'site.json').write_text(json.dumps(manifest,ensure_ascii=False),encoding='utf-8')
     for page in manifest['pages']:check_site.rehash(root,page['slug'])
     return site
@@ -165,3 +169,63 @@ def test_s10_ready_site_publishes(tmp_path,monkeypatch,capsys):
     monkeypatch.setattr(check_site,'ROOT',tmp_path/'bad')
     assert check_site.main(['--publish'])==1
     assert capsys.readouterr().out==SITEKEY_PROBLEM+'\n'
+
+
+@pytest.mark.req('WAITLIST-001')
+def test_s15_price_script():
+    node=shutil.which('node')
+    if node is None:pytest.fail('Node.js ≥ 22 потрібен для тесту скрипта ціни')
+    result=subprocess.run([node,'--test-reporter=tap',str(ROOT/'tests/web/js/site_price_test.mjs')],capture_output=True,encoding='utf-8',errors='replace',timeout=60)
+    assert result.returncode==0,result.stdout+result.stderr
+    assert '# fail 0' in result.stdout and 'ok 1 - S15:' in result.stdout,result.stdout
+
+
+PRICES={'uk':{'low':'$19','high':'$29'},'en':{'low':'$39','high':'$49'}}
+
+
+@pytest.mark.req('WAITLIST-001')
+def test_s14_price_block_on_the_form_page(tmp_path):
+    waitlist_site(tmp_path,price_test=PRICES);out=tmp_path/'_site'
+    build(tmp_path,out)
+    texts={'uk':('Ціну буде оголошено.','Запланована ціна: {} разово. Може змінитися до релізу.',''),
+           'en':('The price will be announced.','Planned price: {} one-time. May change before release.','../')}
+    for lang,prefix in [('uk',''),('en','en/')]:
+        page=read(out/f'{prefix}paid.html');none,label,base=texts[lang]
+        assert f'<p data-price-none>{none}</p>' in page
+        for variant in ['low','high']:
+            assert f'<p data-price-variant="{variant}" hidden>{label.format(PRICES[lang][variant])}</p>' in page
+        assert page.index('class="price-test"')<page.index('<section class="waitlist"')
+        assert '<input type="hidden" name="variant" value="">' in page and '<input type="hidden" name="source" value="">' in page
+        assert f'<script src="{base}price-test.js" defer></script>' in page
+        other=read(out/f'{prefix}install.html')
+        assert 'price-test' not in other and 'data-price' not in other
+    assert (out/'price-test.js').read_bytes()==(ROOT/'docs/site/price-test.js').read_bytes()
+
+
+@pytest.mark.req('WAITLIST-001')
+def test_s14_without_price_test_the_site_is_unchanged(tmp_path):
+    waitlist_site(tmp_path/'with',price_test=PRICES);waitlist_site(tmp_path/'without')
+    build(tmp_path/'with',tmp_path/'a');build(tmp_path/'without',tmp_path/'b')
+    names=sorted(str(path.relative_to(tmp_path/'b')) for path in (tmp_path/'b').rglob('*.html') if path.name!='paid.html')
+    assert names
+    for name in names:assert (tmp_path/'a'/name).read_bytes()==(tmp_path/'b'/name).read_bytes(),name
+    for name in ['paid.html','en/paid.html']:
+        page=read(tmp_path/'b'/name)
+        assert 'data-price' not in page and 'name="variant"' not in page and 'price-test.js' not in page
+    assert not (tmp_path/'b'/'price-test.js').exists()
+
+
+@pytest.mark.req('WAITLIST-001')
+@pytest.mark.parametrize('price_test,form',[
+    ('$19','waitlist'),
+    ({'uk':PRICES['uk']},'waitlist'),
+    ({'uk':PRICES['uk'],'en':{'low':'$39'}},'waitlist'),
+    ({'uk':PRICES['uk'],'en':{'low':'','high':'$49'}},'waitlist'),
+    ({'uk':PRICES['uk'],'en':{'low':'<b>39','high':'$49'}},'waitlist'),
+    ({'uk':PRICES['uk'],'en':{'low':'free','high':'$49'}},'waitlist'),
+    ({'uk':PRICES['uk'],'en':{'low':'$39'+'0'*14,'high':'$49'}},'waitlist'),
+    (PRICES,None),
+])
+def test_s14_bad_price_test_stops_the_build(tmp_path,price_test,form):
+    waitlist_site(tmp_path,form=form,price_test=price_test)
+    with pytest.raises(ValueError,match='price_test'):build(tmp_path,tmp_path/'_site')

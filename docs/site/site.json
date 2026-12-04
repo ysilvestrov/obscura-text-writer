@@ -33,5 +33,6 @@
     {"slug": "report", "title": {"uk": "Поскаржитися на результат", "en": "Report a result"}}
   ],
   "store": {"product_id": "9NQBVZW2SW2X"},
+  "price_test": {"uk": {"low": "$19", "high": "$29"}, "en": {"low": "$39", "high": "$49"}},
   "waitlist": {"action": "https://waitlist.obscurawriter.com/", "sitekey": "0x4AAAAAAGEKFrxOkOrqcixY"}
 }

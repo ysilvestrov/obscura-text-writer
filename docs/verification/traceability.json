@@ -9205,6 +9205,24 @@
       }
     },
     {
+      "id": "WAITLIST-001-S14",
+      "requirement": "WAITLIST-001",
+      "scope": "Розділ price_test маніфесту (#408): блок ціни й приховані поля лише на сторінці з form, скрипт лише з розділом, без розділу сайт побайтово той самий, хибний розділ зупиняє збірку.",
+      "tests": [
+        "tests/test_site_waitlist.py::test_s14_price_block_on_the_form_page",
+        "tests/test_site_waitlist.py::test_s14_without_price_test_the_site_is_unchanged",
+        "tests/test_site_waitlist.py::test_s14_bad_price_test_stops_the_build"
+      ]
+    },
+    {
+      "id": "WAITLIST-001-S15",
+      "requirement": "WAITLIST-001",
+      "scope": "Скрипт price-test.js (#408): один випадковий байт, рівний розподіл, поля variant і source, #waitlist-ok без ціни, без crypto — без змін, без сховищ.",
+      "tests": [
+        "tests/test_site_waitlist.py::test_s15_price_script"
+      ]
+    },
+    {
       "id": "STORE-MCP-S12",
       "requirement": "STORE-MCP-001",
       "scope": "Безпечний TOML-конфігуратор Codex: керовані поля, незмінність сторонніх даних, backup, конфлікт і відмова.",

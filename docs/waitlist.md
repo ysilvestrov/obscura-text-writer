@@ -43,7 +43,7 @@
 
 ## A/B-тест ціни (#408)
 
-Дизайн — `docs/superpowers/specs/2026-12/2026-12-04-paid-price-ab-test-design.md` (WAITLIST-001-S11…S13 і S16 у [SPEC.MD](../SPEC.MD#waitlist-001)). Worker зберігає з записом варіант ціни (`variant`: `low`/`high`) і веде загальний лічильник `signup_counts` за міткою посилання (`utm_source`), варіантом і мовою — без адрес і дат. Сторінку з цінами додає окремий PR сайту; до нього форма надсилає записи без варіанта (`NULL`) і з каналом `none`.
+Дизайн — `docs/superpowers/specs/2026-12/2026-12-04-paid-price-ab-test-design.md` (WAITLIST-001-S11…S16 у [SPEC.MD](../SPEC.MD#waitlist-001)). Сторінка «Платна версія» з розділом `price_test` маніфесту показує одну з двох запланованих цін і надсилає її (`variant`: `low`/`high`) разом із міткою посилання (`source` з `utm_source`). Worker зберігає варіант із записом і веде загальний лічильник `signup_counts` за міткою, варіантом і мовою — без адрес і дат. Записи, зроблені до сторінки з цінами, мають `variant` `NULL` і канал `none`.
 
 ### Оновлення наявної бази
 
@@ -56,6 +56,15 @@
 ### Мітки посилань
 
 `SOURCES` у `wrangler.toml`: `fb` (лише твій особистий профіль), `fb_group` (групи авторів у Facebook), `reddit`, `reddit_ads`, `discord`, `drukarnia`, `arkush`, `ukrwriter`, `youtube`. Мітка поза списком рахується як `other`, перехід без мітки (Store, пошук, пряме посилання) — як `none`. Нову мітку додай у `wrangler.toml` і розгорни Worker **до** першого посту з нею. Посилання: `https://obscurawriter.com/en/paid.html?utm_source=<мітка>` (англійська сторінка) і `https://obscurawriter.com/paid.html?utm_source=<мітка>` (українська).
+
+### Перехід на сторінку з цінами
+
+Редакція «Приватності» змінюється разом зі сторінкою, а `privacy_edition` у записі — це редакція, з якою людина погодилася. Тому Worker з новою `PRIVACY_EDITION` не розгортається раніше, ніж сайт її показав.
+
+1. **До злиття PR сайту** — [перевірка наживо](verification/manual.md#waitlist-price-live) проти Worker з `main`, у якого ще стара дата редакції.
+2. **Після злиття** дочекатися, поки workflow `site` опублікує сайт (вкладка Actions), і одразу з `main` виконати `npx wrangler deploy` (нова `PRIVACY_EDITION`).
+3. Записи, що прийшли між публікацією й розгортанням, отримали стару дату. Їх точно видно, бо `variant` заповнює лише нова сторінка: `UPDATE waitlist SET privacy_edition = '<нова>' WHERE variant IS NOT NULL AND privacy_edition = '<стара>';` (дати — `PRIVACY_EDITION` до й після, у форматі `YYYY-MM-DD`).
+4. Далі — «Старт тесту».
 
 ### Старт тесту
 
