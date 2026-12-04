@@ -2,20 +2,20 @@
 
 **ПЕРЕВІРКА ПРОЙШЛА** — свідчення конкретного запуску, не поточного довільного стану.
 
-- Початок (UTC): 2026-11-25T18:10:50.925568+00:00
-- Завершення (UTC): 2026-11-25T18:22:04.502000+00:00
-- Базовий commit: `100b2d3914172915a43849cd4fd285d99cef8d12`
-- Незакомічені зміни під час перевірки: `false`
-- SHA-256 вихідного знімка: `6e9d338716648e71376cd384df768ffe7fa11eb61bf5259122db1da30314727a`
+- Початок (UTC): 2026-12-04T15:26:04.711582+00:00
+- Завершення (UTC): 2026-12-04T15:44:26.211867+00:00
+- Базовий commit: `ac5d707ee43f540ad12d00b446f0343375b3de38`
+- Незакомічені зміни під час перевірки: `true`
+- SHA-256 вихідного знімка: `084df723e4d45d517809e958f0c0fb22fa4dccc8a94ead7950ce401be6b75253`
 - Зміна знімка під час прогону: `false`
 - Exit code: `0`
-- Фактичні testcase результати JUnit: passed: 5168 · failed: 0 · errors: 0 · skipped: 4
-- Тривалість: 673.58 с
+- Фактичні testcase результати JUnit: passed: 6828 · failed: 0 · errors: 0 · skipped: 4
+- Тривалість: 1101.50 с
 
 Точний argv (JSON, не shell-команда):
 
 ```json
-["C:\\tmp\\kw3\\.venv\\Scripts\\python.exe", "-m", "pytest", "-q", "--junitxml=C:\\tmp\\kw3\\artifacts\\verification-bn6cv93o\\junit.xml", "--basetemp=C:\\tmp\\kw3\\artifacts\\verification-bn6cv93o\\test-tmp"]
+["C:\\Projects\\text-generator\\.venv\\Scripts\\python.exe", "-m", "pytest", "-q", "--junitxml=C:\\Projects\\text-generator\\.claude\\worktrees\\consent-saved-note\\artifacts\\verification-t5_ehtin\\junit.xml"]
 ```
 
 Результат стосується лише наведеної команди й вихідного знімка. Якщо в argv зазначено окремі файли або фільтри, це часткова перевірка. Збір (collection) не є виконанням; skipped не зараховано до passed. Відсутній або непридатний XML позначається непідтвердженим. Після зміни вихідних файлів звіт історичний. Власний STATUS і artifacts виключено зі знімка; початкова ревізія може мати dirty=true, оскільки звіт створюється до коміту.

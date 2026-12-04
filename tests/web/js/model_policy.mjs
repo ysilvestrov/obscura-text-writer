@@ -24,10 +24,14 @@ assert.equal(t('policy.consent_hint'),'Модель без позначки Unce
 assert.equal(t('policy.refused',{p0:'X'}),'Модель відмовила через зміст на запиті з рейтингом X. Виклики з таким самим або вищим рейтингом заблоковано.');
 assert.equal(t('policy.clear_refusal'),'Зняти позначку');
 assert.equal(t('policy.choose_other'),'Вибрати іншу модель');
+assert.equal(t('policy.consent_saved'),'Згоду збережено. Кнопку «Зберегти» для цього натискати не треба.');
+assert.equal(t('policy.consent_removed'),'Згоду знято.');
 setLocale('en');
 assert.equal(t('policy.consent_label'),'I agree that this model will receive requests for works rated above 0, and I take responsibility for the consequences.');
 assert.equal(t('policy.consent_hint'),'A model without the Uncensored mark may refuse or soften explicit content. Consent applies to this role and model in all works.');
 assert.equal(t('policy.refused',{p0:'X'}),'The model refused on content for a request rated X. Calls with the same or a higher rating are blocked.');
 assert.equal(t('policy.clear_refusal'),'Clear the mark');
 assert.equal(t('policy.choose_other'),'Choose another model');
+assert.equal(t('policy.consent_saved'),'Consent saved. You do not need to press Save for this.');
+assert.equal(t('policy.consent_removed'),'Consent withdrawn.');
 assert.equal(refusalRatings([{rating:[0,2,1]}]),'sexual content 0, violence 2, hard themes 1');
