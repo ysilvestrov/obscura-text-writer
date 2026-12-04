@@ -28,12 +28,14 @@ export function installStylistModeMenu(document,state,{api,json,notice,refresh})
     for(const item of items)item.setAttribute('aria-checked',String(item.dataset.mode===current));
   }
   async function choose(mode){
-    const target=state.scene;
-    if(!target||saving||locked()||stylistMode(scene())===mode)return;
+    // The mode is scene metadata, not text: the CAS uses the refreshed view's revision (a 409 refreshes it, so a retry
+    // succeeds), and a buffer that sat on that same revision moves to the new one, typed text or not (cross-review 1, 2).
+    const target=scene();
+    if(!target||saving||locked()||stylistMode(target)===mode)return;
     saving=true;sync();
     try{
       const result=await api(`/api/scenes/${encodeURIComponent(target.id)}/stylist-mode`,json('PUT',{stylist_mode:mode,expected_revision:target.revision}));
-      if(state.scene?.id===target.id&&!state.dirty)state.scene=result;
+      if(state.scene?.id===target.id&&state.scene.revision===target.revision)state.scene={...state.scene,stylist_mode:result.stylist_mode,revision:result.revision};
     }catch(error){notice(diagnostic(error.message),'error')}
     finally{saving=false;try{await refresh()}catch{}sync();document.dispatchEvent(new CustomEvent('stylist-mode-changed'))}
   }

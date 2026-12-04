@@ -119,11 +119,17 @@ SRC = Path(__file__).resolve().parents[2] / 'src' / 'storygen'
 
 
 def test_every_outline_transition_has_a_stylist_transition():
+    """Each `outline_mode_after` call is followed by its own `stylist_mode_after` call in the same block (cross-review 3)."""
+    found = 0
     for path in SRC.rglob('*.py'):
-        text = path.read_text(encoding='utf-8')
-        calls = len(re.findall(r'=outline_mode_after\(', text))
-        if calls:
-            assert len(re.findall(r'=stylist_mode_after\(', text)) == calls, path.relative_to(SRC).as_posix()
+        lines = path.read_text(encoding='utf-8').splitlines()
+        for index, line in enumerate(lines):
+            if re.search(r'\.outline_mode=outline_mode_after\(', line):
+                found += 1
+                indent = len(line) - len(line.lstrip())
+                block = [l for l in lines[index + 1:index + 5] if len(l) - len(l.lstrip()) == indent]
+                assert any(re.search(r'\.stylist_mode=stylist_mode_after\(', l) for l in block), (path.relative_to(SRC).as_posix(), index + 1)
+    assert found >= 5
 
 
 def test_http_switch(tmp_path):
