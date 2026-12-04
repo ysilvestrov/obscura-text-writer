@@ -11,7 +11,10 @@ const FORM_TYPE = 'application/x-www-form-urlencoded';
 // One @, visible ASCII without spaces, a domain of non-empty dot-separated labels with at least one dot.
 const EMAIL = /^[\x21-\x3f\x41-\x7e]+@[\x21-\x2d\x2f-\x3f\x41-\x7e]+(\.[\x21-\x2d\x2f-\x3f\x41-\x7e]+)+$/;
 const INSERT =
-  'INSERT INTO waitlist (email, lang, privacy_edition, created_at) VALUES (?, ?, ?, ?) ON CONFLICT(email) DO NOTHING';
+  'INSERT INTO waitlist (email, lang, privacy_edition, created_at, variant) VALUES (?, ?, ?, ?, ?) ON CONFLICT(email) DO NOTHING';
+// #408: sign-ups per link label, price variant and page language; no address and no date.
+const COUNT =
+  'INSERT INTO signup_counts (source, variant, lang, n) VALUES (?, ?, ?, 1) ON CONFLICT (source, variant, lang) DO UPDATE SET n = n + 1';
 const SITEVERIFY = 'https://challenges.cloudflare.com/turnstile/v0/siteverify';
 
 function defaultLog(entry) {
@@ -23,8 +26,25 @@ export function normalizeEmail(raw) {
   return email.length <= 254 && EMAIL.test(email) ? email : null;
 }
 
+// #408: the price variant the visitor saw; exactly 'low' or 'high', anything else is stored as NULL.
+export function normalizeVariant(raw) {
+  return raw === 'low' || raw === 'high' ? raw : null;
+}
+
 export function allowedOrigins(env) {
   return String(env.ALLOWED_ORIGINS ?? '').split(',').map((origin) => origin.trim()).filter(Boolean);
+}
+
+export function allowedSources(env) {
+  return String(env.SOURCES ?? '').split(',').map((source) => source.trim().toLowerCase()).filter(Boolean);
+}
+
+// The link label (utm_source) a visitor came with: an allowed value as is, any other non-empty one is
+// "other", an empty one is "none". So no free text from the form reaches D1 or the redirect.
+export function normalizeSource(raw, env) {
+  const source = String(raw ?? '').trim().toLowerCase();
+  if (!source) return 'none';
+  return allowedSources(env).includes(source) ? source : 'other';
 }
 
 function stamp(date) {
@@ -36,8 +56,11 @@ function refuse(status, log) {
   return new Response(REFUSAL, { status, headers: { 'Content-Type': 'text/plain; charset=utf-8' } });
 }
 
-function back(origin, lang, state) {
-  const page = `${origin}/${lang === 'en' ? 'en/' : ''}paid.html#waitlist-${state}`;
+// A retry after invalid, captcha or error keeps the link label, so the sign-up is not counted as "none".
+// The source is already an allowed value, "other" or "none" (normalizeSource), never form text.
+function back(origin, lang, state, source = 'none') {
+  const query = state !== 'ok' && source !== 'none' ? `?utm_source=${encodeURIComponent(source)}` : '';
+  const page = `${origin}/${lang === 'en' ? 'en/' : ''}paid.html${query}#waitlist-${state}`;
   return new Response(null, { status: 303, headers: { Location: page } });
 }
 
@@ -66,9 +89,11 @@ export async function handle(request, env, deps = {}) {
 
   const fields = new URLSearchParams(raw);
   const lang = fields.get('lang') === 'en' ? 'en' : 'uk';
-  const result = (state, error) => {
-    log(error ? { state, error } : { state });
-    return back(origin, lang, state);
+  const source = normalizeSource(fields.get('source'), env);
+  const variant = normalizeVariant(fields.get('variant'));
+  const result = (state, error, count) => {
+    log(error ? { state, error } : count ? { state, count } : { state });
+    return back(origin, lang, state, source);
   };
   const email = normalizeEmail(fields.get('email'));
   if (!email || fields.get('consent') !== 'yes') return result('invalid');
@@ -83,10 +108,19 @@ export async function handle(request, env, deps = {}) {
   }
   if (check?.success !== true || check.hostname !== new URL(origin).hostname) return result('captcha');
 
+  let outcome;
   try {
-    await env.DB.prepare(INSERT).bind(email, lang, env.PRIVACY_EDITION, stamp(now())).run();
+    outcome = await env.DB.prepare(INSERT).bind(email, lang, env.PRIVACY_EDITION, stamp(now()), variant).run();
   } catch (error) {
     return result('error', error?.name ?? 'Error');
+  }
+  if (outcome?.meta?.changes === 1) {
+    // The address is already stored: a failed counter must not turn the sign-up into an error.
+    try {
+      await env.DB.prepare(COUNT).bind(source, variant ?? 'none', lang).run();
+    } catch (error) {
+      return result('ok', null, error?.name ?? 'Error');
+    }
   }
   return result('ok');
 }

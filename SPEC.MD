@@ -6177,13 +6177,13 @@ Workflow `.github/workflows/site.yml` SHALL на `pull_request` лише зби�
 
 Список очікування платної версії SHALL бути окремим компонентом поза застосунком: Cloudflare Worker `workers/waitlist/` (тариф Workers Free) з базою D1 і перевіркою Cloudflare Turnstile. Застосунок і міст MCP з ним не говорять: вони лише відкривають `waitlist_url` маркера збірки (BUILD-EDITION-001). Worker MUST приймати лише `POST /` з `Content-Type: application/x-www-form-urlencoded` і тілом до 4096 байтів (перевіряються і `Content-Length`, і прочитані байти), із заголовком `Origin`, що точно збігається з одним зі списку `ALLOWED_ORIGINS` (через кому). Інакше відповідь — `405`, `403`, `415` чи `413` без переадресації, з тілом `text/plain; charset=utf-8` `REFUSAL` (українською й англійською, з адресою privacy@obscurawriter.com); Turnstile і D1 при цьому не викликаються.
 
-Поля форми: `email` (обрізання пробілів, нижній регістр, ≤ 254 символи; один `@`, видимі символи ASCII без пробілів, домен із непорожніх частин через крапку, щонайменше одна крапка), `consent` (MUST дорівнювати `yes`), `lang` (`en` → `en`, будь-що інше → `uk`) і токен `cf-turnstile-response`. Перевірки йдуть по черзі, і перша невдала визначає стан:
+Поля форми: `email` (обрізання пробілів, нижній регістр, ≤ 254 символи; один `@`, видимі символи ASCII без пробілів, домен із непорожніх частин через крапку, щонайменше одна крапка), `consent` (MUST дорівнювати `yes`), `lang` (`en` → `en`, будь-що інше → `uk`), `variant` (запланована ціна, яку бачила людина, A/B-тест #408: рівно `low` чи `high`, будь-що інше чи відсутнє → `NULL`), `source` (мітка посилання `utm_source`: обрізання, нижній регістр; значення зі списку `SOURCES` у `wrangler.toml` — як є, інше непорожнє → `other`, порожнє чи відсутнє → `none`) і токен `cf-turnstile-response`. Перевірки йдуть по черзі, і перша невдала визначає стан:
 1. хибна адреса чи немає згоди → `invalid`, без виклику Turnstile й D1;
 2. порожній токен, `siteverify` з `success` не `true` чи `hostname`, що не дорівнює хосту `Origin` запиту → `captcha`, без запису;
-3. `INSERT INTO waitlist (email, lang, privacy_edition, created_at) VALUES (?, ?, ?, ?) ON CONFLICT(email) DO NOTHING` → `ok` і для нової, і для наявної адреси, тож відповідь не розкриває, чи адреса вже в списку;
+3. `INSERT INTO waitlist (email, lang, privacy_edition, created_at, variant) VALUES (?, ?, ?, ?, ?) ON CONFLICT(email) DO NOTHING` → `ok` і для нової, і для наявної адреси, тож відповідь не розкриває, чи адреса вже в списку;
 4. виняток під час `siteverify` (мережа, не-200) чи D1 → `error`.
 
-Після розбору форми відповідь SHALL бути `303` на `<Origin запиту>/<'' | 'en/'>paid.html#waitlist-<стан>`: переадресація веде лише на перевірений сайт. Таблиця `waitlist` (`schema.sql`) має `email` (первинний ключ), `lang` (`uk`/`en`), `privacy_edition` (значення змінної `PRIVACY_EDITION` — дата редакції сторінки «Приватність», з якою людина погодилася) і `created_at` (`YYYY-MM-DDTHH:MM:SSZ`, UTC). IP-адреса клієнта (`CF-Connecting-IP`) передається лише в `siteverify` як `remoteip` і не зберігається. Журнал Worker MUST NOT містити адреси й токена: один запис `{state}` (для `error` — ще назва класу винятку) або `{refused: <код>}`. Секрет `TURNSTILE_SECRET` задається лише `wrangler secret put` і MUST NOT бути у файлах репозиторію.
+Після розбору форми відповідь SHALL бути `303` на `<Origin запиту>/<'' | 'en/'>paid.html#waitlist-<стан>`: переадресація веде лише на перевірений сайт. Для станів `invalid`, `captcha` і `error` з каналом, відмінним від `none`, перед якорем стоїть `?utm_source=<нормалізований канал>` (зі списку або `other`, ніколи текст форми), щоб повтор не загубив мітку; `ok` — без рядка запиту, а `variant` у переадресацію не потрапляє ніколи. Таблиця `waitlist` (`schema.sql`) має `email` (первинний ключ), `lang` (`uk`/`en`), `privacy_edition` (значення змінної `PRIVACY_EDITION` — дата редакції сторінки «Приватність», з якою людина погодилася), `created_at` (`YYYY-MM-DDTHH:MM:SSZ`, UTC) і `variant` (`low`/`high` або `NULL` для записів без тесту ціни; повторна адреса варіанта не змінює). Коли вставка додала рядок (`meta.changes === 1`), Worker збільшує агрегатний лічильник `INSERT INTO signup_counts (source, variant, lang, n) VALUES (?, ?, ?, 1) ON CONFLICT (source, variant, lang) DO UPDATE SET n = n + 1` (варіант `NULL` рахується як `none`); таблиця `signup_counts` (`source`, `variant` ∈ `low`/`high`/`none`, `lang`, `n`) не має ні адрес, ні дат, а повторна адреса її не змінює. Збій лічильника після вставки не змінює стану: відповідь `ok`, журнал `{state: 'ok', count: <клас помилки>}`. Наявна база отримує колонку й таблицю разовою міграцією `workers/waitlist/migrations/2026-12-ab-test.sql` (повторний запуск падає на `duplicate column`, нічого не змінивши); `schema.sql` дає ту саму схему новій базі. IP-адреса клієнта (`CF-Connecting-IP`) передається лише в `siteverify` як `remoteip` і не зберігається. Журнал Worker MUST NOT містити адреси й токена: один запис `{state}` (для `error` — ще назва класу винятку) або `{refused: <код>}`. Секрет `TURNSTILE_SECRET` задається лише `wrangler secret put` і MUST NOT бути у файлах репозиторію.
 
 Worker SHALL щодня (Cron Trigger `17 3 * * *`) видаляти записи, старші за `RETENTION_MONTHS` місяців (`24`: власник визначив строк до листа про вихід платної версії, але не довше 24 місяців від запису): `DELETE FROM waitlist WHERE created_at < ?` з межею «зараз мінус `RETENTION_MONTHS` місяців» у форматі `created_at`; день, якого немає в цільовому місяці (29 лютого два роки тому, 31 березня мінус місяць), зводиться до останнього дня того місяця, тож жоден запис не видаляється раніше строку. Значення, що не є цілим числом більше нуля, MUST NOT нічого видаляти: Worker пише в журнал `{purge: 'invalid RETENTION_MONTHS'}`. Видалення всіх адрес після листа про вихід платної версії й видалення на запит власник робить вручну.
 
@@ -6191,9 +6191,9 @@ Worker SHALL щодня (Cron Trigger `17 3 * * *`) видаляти запис�
 
 Сайт із формою MUST NOT публікуватися, поки форма не може працювати. `check_site.publication_problems` (`python scripts/check_site.py --publish`, крок задачі `deploy` workflow сайту перед збиранням) повертає проблеми, коли маніфест має сторінку з `form`, а `sitekey` не відповідає `0x[0-9A-Za-z_-]{16,}` (заглушка `REPLACE_WITH_SITEKEY` чи тестовий ключ Turnstile `1x…`), `database_id` у `workers/waitlist/wrangler.toml` не є UUID (заглушка `REPLACE_WITH_DATABASE_ID`), `ALLOWED_ORIGINS` не дорівнює рівно `base_url` без кінцевої `/` (зокрема з `localhost` після перевірки наживо) або хост `action` не є власним доменом Worker (`routes` з `custom_domain = true`). Тоді задача публікації зупиняється, і на сайті лишається попередня опублікована версія. Перевірка PR цього не вимагає: гілка зелена й до кроків власника в Cloudflare.
 
-- **Модуль.** `workers/waitlist/src/index.js` (ES-модуль без залежностей npm): `REFUSAL`, `normalizeEmail`, `allowedOrigins`, `verifyTurnstile(token, ip, env)` (`POST https://challenges.cloudflare.com/turnstile/v0/siteverify`, `FormData`), `handle(request, env, deps)` з підмінними `deps.verify`, `deps.now`, `deps.log`, `retentionCutoff(now, months)`, `purge(env, now)` і `export default { fetch, scheduled }`. `wrangler.toml`: `ALLOWED_ORIGINS = "https://obscurawriter.com"`, `RETENTION_MONTHS`, `PRIVACY_EDITION`, прив'язка D1 `DB` (`database_id` вписує власник після створення бази), маршрут `waitlist.obscurawriter.com` з `custom_domain = true`, `[triggers] crons`.
+- **Модуль.** `workers/waitlist/src/index.js` (ES-модуль без залежностей npm): `REFUSAL`, `normalizeEmail`, `normalizeVariant`, `allowedSources`, `normalizeSource`, `allowedOrigins`, `verifyTurnstile(token, ip, env)` (`POST https://challenges.cloudflare.com/turnstile/v0/siteverify`, `FormData`), `handle(request, env, deps)` з підмінними `deps.verify`, `deps.now`, `deps.log`, `retentionCutoff(now, months)`, `purge(env, now)` і `export default { fetch, scheduled }`. `wrangler.toml`: `ALLOWED_ORIGINS = "https://obscurawriter.com"`, `RETENTION_MONTHS`, `PRIVACY_EDITION`, `SOURCES` (`fb,fb_group,reddit,reddit_ads,discord,drukarnia,arkush,ukrwriter,youtube`), прив'язка D1 `DB` (`database_id` вписує власник після створення бази), маршрут `waitlist.obscurawriter.com` з `custom_domain = true`, `[triggers] crons`.
 - **Тести.** `workers/waitlist/test/index.test.mjs` (`node --test`, фейкова D1 і фейкова перевірка Turnstile; назва кожного тесту починається з ID сценарію). `tests/test_waitlist_worker.py` один раз запускає Node з репортером junit і для кожного сценарію перевіряє, що його тести Node пройшли. Без Node тести падають, а не пропускаються. Там само перевіряється, що `PRIVACY_EDITION` дорівнює даті редакції `docs/site/uk/privacy.md` і що в `wrangler.toml` немає секрету.
-- **Відомі обмеження.** Підтвердження адреси листом немає: на тарифі Free Cloudflare не надсилає листів довільним адресатам. Тому в списку можуть бути чужі чи помилкові адреси, а від ботів захищає лише Turnstile. Worker розгортає власник вручну (`wrangler deploy`), автодеплою з GitHub немає; кроки, SQL і перевірку наживо описує `docs/waitlist.md`. Лист про вихід платної версії власник надсилає сам, поза цим компонентом. Якщо Worker недоступний, сайт про це не дізнається: людина бачить повідомлення про помилку з адресою privacy@.
+- **Відомі обмеження.** Підтвердження адреси листом немає: на тарифі Free Cloudflare не надсилає листів довільним адресатам. Тому в списку можуть бути чужі чи помилкові адреси, а від ботів захищає лише Turnstile. Worker розгортає власник вручну (`wrangler deploy`), автодеплою з GitHub немає; кроки, SQL і перевірку наживо описує `docs/waitlist.md`. Лист про вихід платної версії власник надсилає сам, поза цим компонентом. Якщо Worker недоступний, сайт про це не дізнається: людина бачить повідомлення про помилку з адресою privacy@. Канал у `signup_counts` — це мітка посилання, а не перевірене джерело: перепощене посилання приносить людей під чужою міткою. Видалення адреси на запит лічильника не зменшує, а за дуже малих чисел агрегат не анонімний (власник бази може зіставити один запис із каналом за часом).
 
 <a id="waitlist-001-s01"></a>
 #### Scenario: WAITLIST-001-S01 — Нова адреса
@@ -6265,6 +6265,36 @@ Worker SHALL щодня (Cron Trigger `17 3 * * *`) видаляти запис�
 - THEN Worker видаляє рядки з `created_at < 2026-11-16T03:17:00Z` і пише в журнал кількість видалених
 - AND запуск `2028-02-29T03:17:00Z` має межу `2026-02-28T03:17:00Z`, а не `2026-03-01`
 - AND з `RETENTION_MONTHS` порожнім, нечисловим, дробовим, нулем чи від'ємним нічого не видаляється, а журнал містить `{purge: 'invalid RETENTION_MONTHS'}`.
+
+<a id="waitlist-001-s11"></a>
+#### Scenario: WAITLIST-001-S11 — Варіант ціни
+- GIVEN коректна форма з полем `variant`
+- WHEN `variant` дорівнює `low` чи `high`
+- THEN рядок у D1 має цей варіант
+- AND за порожнього, відсутнього чи іншого значення (`LOW`, `mid`, `low ` з пробілом) рядок має `NULL`
+- AND повторна адреса з іншим варіантом лишає перший варіант, а міграція наявної бази дає старим рядкам `NULL` і відкидає чужі значення.
+
+<a id="waitlist-001-s12"></a>
+#### Scenario: WAITLIST-001-S12 — Лічильник за каналом
+- GIVEN `SOURCES` у `wrangler.toml` і коректна форма з `source` і `variant`
+- WHEN адресу записано вперше
+- THEN `signup_counts` для `(source, variant, lang)` збільшується на 1, причому ` Reddit ` рахується як `reddit`, значення поза списком (чи будь-яке без `SOURCES`) — як `other`, порожнє — як `none`, а форма без нових полів — як `none | none`
+- AND повторна адреса не змінює лічильника
+- AND збій лічильника дає `ok`, рядок записано, а журнал — `{state: 'ok', count: <клас>}` без адреси й каналу.
+
+<a id="waitlist-001-s13"></a>
+#### Scenario: WAITLIST-001-S13 — Повтор після помилки зберігає канал
+- GIVEN форма з `source=reddit` і `lang=en`
+- WHEN вона дає `invalid`, `captcha` чи `error`
+- THEN відповідь — `303` на `https://obscurawriter.com/en/paid.html?utm_source=reddit#waitlist-<стан>`
+- AND `ok` і канал `none` дають адресу без рядка запиту, невідомий канал (зокрема `a@b.c<script>`) — `?utm_source=other`, а `variant` в адресі не з'являється за жодного стану.
+
+<a id="waitlist-001-s16"></a>
+#### Scenario: WAITLIST-001-S16 — Лічильник на живому D1
+- GIVEN міграцію `2026-12-ab-test.sql` виконано, Worker розгорнуто
+- WHEN з живої сторінки записано нову адресу, а потім ту саму великими літерами
+- THEN лічильник `none | none | uk` зростає рівно на 1 після першої відправки й не змінюється після другої, а рядок адреси має `variant` `NULL`
+- AND після перевірки тестову адресу видалено, а лічильник зменшено на 1 (справжні записи в ньому лишаються).
 
 ## MCP-BRIDGE. Локальний MCP-клієнт (R-32)
 

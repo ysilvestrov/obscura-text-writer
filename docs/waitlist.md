@@ -41,6 +41,53 @@
 
 Лист про вихід надсилає власник сам, один раз: прихованою копією зі своєї пошти або через сервіс розсилки на свій вибір, з поясненням, як відписатися.
 
+## A/B-тест ціни (#408)
+
+Дизайн — `docs/superpowers/specs/2026-12/2026-12-04-paid-price-ab-test-design.md` (WAITLIST-001-S11…S13 і S16 у [SPEC.MD](../SPEC.MD#waitlist-001)). Worker зберігає з записом варіант ціни (`variant`: `low`/`high`) і веде загальний лічильник `signup_counts` за міткою посилання (`utm_source`), варіантом і мовою — без адрес і дат. Сторінку з цінами додає окремий PR сайту; до нього форма надсилає записи без варіанта (`NULL`) і з каналом `none`.
+
+### Оновлення наявної бази
+
+Усі команди — з теки `workers/waitlist`, після злиття PR Worker у `main`:
+
+1. **Спершу міграція:** `npx wrangler d1 execute obscura-waitlist --remote --file migrations/2026-12-ab-test.sql`. Вона додає колонку `variant` і таблицю `signup_counts`. Команда разова: повторний запуск падає з `duplicate column name: variant` і нічого не змінює.
+2. **Потім** `npx wrangler deploy` з `main`. Новий код до міграції писав би в неіснуючу колонку, і кожен запис давав би `#waitlist-error`.
+3. Перевірка лічильника на живій базі — [процедура](verification/manual.md#waitlist-counts).
+
+### Мітки посилань
+
+`SOURCES` у `wrangler.toml`: `fb` (лише твій особистий профіль), `fb_group` (групи авторів у Facebook), `reddit`, `reddit_ads`, `discord`, `drukarnia`, `arkush`, `ukrwriter`, `youtube`. Мітка поза списком рахується як `other`, перехід без мітки (Store, пошук, пряме посилання) — як `none`. Нову мітку додай у `wrangler.toml` і розгорни Worker **до** першого посту з нею. Посилання: `https://obscurawriter.com/en/paid.html?utm_source=<мітка>` (англійська сторінка) і `https://obscurawriter.com/paid.html?utm_source=<мітка>` (українська).
+
+### Старт тесту
+
+Після злиття PR сайту й перевірки на `obscurawriter.com`: видали свої тестові адреси, обнули лічильник `DELETE FROM signup_counts;` і запиши дату старту (UTC) у журнал виконання. Рядки тесту — `created_at >= '<старт>' AND variant IS NOT NULL`.
+
+### Щотижня (контроль, не рішення)
+
+- `SELECT source, variant, lang, n FROM signup_counts ORDER BY source, variant, lang;`
+- Звірка: `SELECT (SELECT SUM(n) FROM signup_counts) AS counted, (SELECT COUNT(*) FROM waitlist WHERE created_at >= '<старт>') AS rows;` — розбіжність означає збій лічильника (журнал Worker: `{state: 'ok', count: …}`) або видалення адреси на запит.
+
+Висновок про ціну до кінця тесту не роблять: проміжні числа — лише перевірка, що форма працює.
+
+### Зупинка й підсумок
+
+Тест закінчується через 6 тижнів від старту або на 100 рядках тесту, що настане раніше.
+
+- Основний: `SELECT variant, COUNT(*) FROM waitlist WHERE created_at >= '<старт>' AND variant IS NOT NULL GROUP BY variant;` і точний двосторонній біноміальний тест (обидві мови разом):
+
+  ```python
+  from math import comb
+  def p_two_sided(low, high):
+      n = low + high
+      pk = comb(n, low) / 2**n
+      return sum(comb(n, i) / 2**n for i in range(n + 1) if comb(n, i) / 2**n <= pk * (1 + 1e-9))
+  ```
+
+  `p_two_sided(21, 9)` ≈ 0,043: за 30 записів різниця помітна лише від 21 : 9. За меншої вибірки висновок записують лише за напрямком.
+- Без `fb` і без `reddit_ads` — **лише з лічильника**: сума `n` за варіантом по всіх каналах, крім виключених. Лічильник не зменшується при видаленні адреси, тож не віднімай його від рядків.
+- Описово: кожна мова окремо, записи за каналом, вартість запису з реклами = витрата / `n` каналу `reddit_ads`.
+
+Після підсумку ціну зі сторінки прибирає окрема зміна сайту. Таблиця `signup_counts` лишається (Worker і далі в неї пише); видаляти її — лише разом зі зміною Worker без лічильника.
+
 ## Якщо власний домен попросить оплату
 
 Приберіть розділ `[[routes]]` з `wrangler.toml` і розгорніть Worker: він буде на `https://obscura-waitlist.<ваш піддомен>.workers.dev/`. Цю адресу треба вписати в `waitlist.action` маніфесту сайту, а правило `check_site.py --publish` про власний домен — змінити окремою зміною репозиторію. Напишіть про це в PR, і зміну зробить розробник.
