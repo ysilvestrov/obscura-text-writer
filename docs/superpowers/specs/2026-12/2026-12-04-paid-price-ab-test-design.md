@@ -1,7 +1,7 @@
 # A/B-тест ціни на сторінці «Платна версія» і трафік для нього (#408)
 
 Дата: 2026-12-04
-Статус: чекає на затвердження
+Статус: затверджено 2026-12-04
 Spec-review: codex/gpt-6.1-sol @ e59fd60 (author: claude) — 5 findings: 5 fixed, 0 rejected
 
 Задача — [#408](https://github.com/ysilvestrov/obscura-text-writer/issues/408): крок 1 Фази 0 з `founder/marketing.md` і тести 1–2 з `founder/pricing.md` §5. Будується на списку очікування з [#119](https://github.com/ysilvestrov/obscura-text-writer/issues/119) (WAITLIST-001, дизайн `docs/superpowers/specs/2026-11/2026-11-16-paid-page-waitlist-design.md`). Рішення власника в розмові 04.12.2026: шлях A (тест і трафік стартують разом) з лічильником записів за каналами; канали — YouTube-демо, Reddit, особистий FB і українські спільноти авторів; 3–4 години на тиждень; платна реклама до $200 з 3-го тижня; ціни, текст і лист після релізу — як запропоновано в розмові (див. «На чому стоїть рішення»).
