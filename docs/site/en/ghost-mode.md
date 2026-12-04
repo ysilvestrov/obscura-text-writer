@@ -23,7 +23,7 @@ The draft is split into blocks of about two lines: a paragraph, with short parag
 
 ## Saving
 
-**Save as draft** becomes available once every block is written or explicitly skipped; skipped blocks need a confirmation. Saving creates a new manual draft; the AI draft stays in history unchanged. Then follow the usual path: run the Redactor, which fixes spelling and punctuation without rewriting, or accept the draft as prose.
+**Save as draft** becomes available once every block is written or explicitly skipped; skipped blocks need a confirmation. Saving creates a new manual draft; the AI draft stays in history unchanged. After saving, the scene switches to the Redactor mode **Errors only**: the Redactor fixes grammar, spelling and typography without rewriting your text, and shows the corrections for review. Then follow the usual path: run the Redactor or accept the draft as prose. If you want the Redactor to edit style too, switch the menu button next to editing to **Style and errors** (see [Workspace](workspace.md)). The batch runs **Whole scene** and **Run remaining scenes** still write a new draft over the rewrite, so run the stages one by one for such a scene.
 
 Under such a version in the history you see statistics: blocks rewritten and skipped, the share of your text that matches the draft verbatim (by four-word fragments), the number of peeks and of blocked pastes. Nothing is sent to models or anywhere else.
 

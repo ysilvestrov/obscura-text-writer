@@ -31,7 +31,8 @@ code=code.replace(/^import .* from '\.\/editor.js';$/m,'const {state,textEditor,
   .replace("'./workspace-status.js'",JSON.stringify(new URL('workspace-status.js',base).href))
   .replace("'./external-origin.js'",JSON.stringify(new URL('external-origin.js',base).href))
   .replace("'./memory-sends.js'",JSON.stringify(new URL('memory-sends.js',base).href))
-  .replace("'./draft-variant.js'",JSON.stringify(new URL('draft-variant.js',base).href));
+  .replace("'./draft-variant.js'",JSON.stringify(new URL('draft-variant.js',base).href))
+  .replace("'./stylist-mode.js'",JSON.stringify(new URL('stylist-mode.js',base).href));
 await import('data:text/javascript;base64,'+Buffer.from(code).toString('base64'));
 const primary=element('#workspace-primary');
 assert.equal(primary.disabled,false);

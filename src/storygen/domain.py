@@ -190,6 +190,8 @@ class Scene(SceneCreate):
     # SCENE-OUTLINE: the scene is written from an outline (storage.outline.outline_mode_after); the default stays out of
     # the payload for the same reason as location_source.
     outline_mode: bool = Field(default=False, exclude_if=lambda value: value is False)
+    # STYLIST-MODE: «Стиль і помилки» / «Тільки помилки» (storage.stylist_mode); the default stays out of the payload too.
+    stylist_mode: Literal['style','errors'] = Field(default='style', exclude_if=lambda value: value=='style')
 
 
 VersionKind = Literal["source_plan","source_characters","character_cards","scene_plan","canon","style","prompt","brief","draft","edited","manual","memory","evaluation","timeline_summary","memory_merge","series_start","memory_facts"]

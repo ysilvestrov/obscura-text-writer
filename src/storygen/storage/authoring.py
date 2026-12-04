@@ -203,6 +203,23 @@ def update_scene_rating(repo,scene_id: str,rating,expected_revision: int) -> Sce
     return scene
 
 
+def update_scene_stylist_mode(repo,scene_id: str,mode: str,expected_revision: int) -> Scene:
+    """STYLIST-MODE-S01: the author's choice; a new revision (a running edit loop or chat task built before it is stale),
+    nothing invalidated (no dependency selector reads the mode)."""
+    if mode not in {'style','errors'}:
+        raise ValueError('Невідомий режим Стиліста')
+    with repo.db.connection() as db:
+        db.execute("BEGIN IMMEDIATE")
+        scene=repo._active_scene(db,scene_id)
+        if scene.revision!=expected_revision:
+            raise RevisionConflict("Сцену вже змінено")
+        if scene.stylist_mode==mode:return scene
+        scene=scene.model_copy(update={'stylist_mode':mode,'revision':scene.revision+1})
+        repo._save_scene(db,scene)
+        repo._touch_story(db,scene.story_id)
+    return scene
+
+
 def reorder_scenes(repo,story_id: str,scene_ids: list[str],expected_revision: int) -> Story:
     with repo.db.connection() as db:
         db.execute("BEGIN IMMEDIATE")

@@ -107,6 +107,10 @@ class Repository:
         from .authoring import update_scene_rating
         return update_scene_rating(self, scene_id, rating, expected_revision)
 
+    def update_scene_stylist_mode(self, scene_id, mode, expected_revision):
+        from .authoring import update_scene_stylist_mode
+        return update_scene_stylist_mode(self, scene_id, mode, expected_revision)
+
     def reorder_scenes(self, story_id, scene_ids, expected_revision):
         from .authoring import reorder_scenes
         return reorder_scenes(self, story_id, scene_ids, expected_revision)
@@ -559,7 +563,7 @@ class Repository:
         version=self.get_version(version_id)
         return self.files.read(version.relative_path,version.sha256).decode("utf-8")
 
-    def set_head(self,scene_id: str,head: str,version_id: str,expected_revision: int) -> Scene:
+    def set_head(self,scene_id: str,head: str,version_id: str,expected_revision: int,restored_from_version_id: str | None = None) -> Scene:
         version=self.get_version(version_id)
         allowed={"brief":{"brief"},"draft":{"draft"},"prose":{"edited","manual"},"memory":{"memory"},"plan":{"scene_plan"}}
         if head not in allowed or version.kind not in allowed[head] or version.scene_id != scene_id or not version.complete or version.stale:
@@ -583,6 +587,9 @@ class Repository:
             if head=='draft':
                 from .outline import outline_mode_after
                 scene.outline_mode=outline_mode_after(scene,version,'accept')  # SCENE-OUTLINE, same transaction
+                from .stylist_mode import stylist_mode_after
+                restored=self._get(db,'versions',restored_from_version_id,VersionRef) if restored_from_version_id else None
+                scene.stylist_mode=stylist_mode_after(scene,version,restored)  # STYLIST-MODE-S03, same transaction
             self._save_scene(db,scene)
             if previous and previous!=version_id:
                 from .invalidation import invalidate_in_transaction
@@ -736,6 +743,8 @@ class Repository:
                     if head=='draft':
                         from .outline import outline_mode_after
                         scene.outline_mode=outline_mode_after(scene,result_ref,'stage')  # SCENE-OUTLINE, same transaction
+                        from .stylist_mode import stylist_mode_after
+                        scene.stylist_mode=stylist_mode_after(scene,result_ref)  # STYLIST-MODE-S03
                     self._save_scene(db,scene)
                     if previous and previous!=result_ref.id:
                         from .invalidation import invalidate_in_transaction

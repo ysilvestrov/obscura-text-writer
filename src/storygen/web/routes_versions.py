@@ -302,6 +302,17 @@ def accept_draft(scene_id: str,body: Selection,request: Request):
     return request.app.state.repo.set_head(scene_id,'draft',body.version_id,body.expected_revision)
 
 
+class StylistModeChange(DomainModel):
+    stylist_mode: Literal['style','errors']
+    expected_revision: int
+
+
+@router.put('/api/scenes/{scene_id}/stylist-mode')
+def put_stylist_mode(scene_id: str,body: StylistModeChange,request: Request):
+    # STYLIST-MODE-S01: «Стиль і помилки» / «Тільки помилки»; CAS on the scene revision.
+    return request.app.state.repo.update_scene_stylist_mode(scene_id,body.stylist_mode,body.expected_revision)
+
+
 @router.post('/api/scenes/{scene_id}/memory')
 def manual_memory(scene_id: str,body: ProseChange,request: Request):
     repo=request.app.state.repo

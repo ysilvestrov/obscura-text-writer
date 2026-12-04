@@ -12,6 +12,7 @@ import {editorLoopOperation} from './run-readiness.js';
 import {installRunJump} from './run-jump.js';
 import {installWorkspaceFocus} from './workspace-focus.js';
 import {installDraftVariantMenu,outlineHead} from './draft-variant.js';
+import {installStylistModeMenu} from './stylist-mode.js';
 
 const primary=document.querySelector('#workspace-primary'),hint=document.querySelector('#workspace-hint'),hintInfo=document.querySelector('#workspace-hint-info');
 const primaryWrap=document.createElement('span');primaryWrap.className='workspace-primary-wrap';
@@ -26,6 +27,7 @@ function setActiveId(id){try{if(id)sessionStorage.setItem(activeKey(),id);else s
 const updateRunJump=installRunJump(document,()=>state.workspaceRun?.state);
 installWorkspaceFocus(document,textEditor);
 const syncDraftVariant=installDraftVariantMenu(document,state);
+const syncStylistMode=installStylistModeMenu(document,state,{api,json,notice,refresh});
 let busy=false,pending=null,primaryRun=activeId(),primaryController=null,cancelRequested=false;
 const activeStates=new Set(['queued','running','pause_requested','cancellation_requested']);
 const isActive=()=>activeStates.has(state.workspaceRun?.state)||(state.workspaceRuns||[]).some(run=>activeStates.has(run.state));
@@ -73,6 +75,8 @@ function render(){
   // SCENE-OUTLINE-S01/S11: the variant menu belongs to the brief step's draft run; an outline head is marked and never taken as prose.
   syncDraftVariant(state.mode==='brief'&&!!state.scene&&!author&&!canStop&&state.bufferOrigin!=='history');
   const outline=outlineHead(state),badge=document.querySelector('#workspace-outline-badge');if(badge)badge.hidden=!(state.mode==='draft'&&outline&&state.bufferOrigin!=='history');
+  // STYLIST-MODE-S01/S04: next to the edit action of the draft and prose steps; an outline head has no edit (SCENE-OUTLINE-S11).
+  syncStylistMode(['draft','prose'].includes(state.mode)&&!!state.scene?.heads?.[state.mode]&&!author&&!canStop&&state.bufferOrigin!=='history'&&!(state.mode==='draft'&&outline));
   const take=document.querySelector('#workspace-use-draft');take.hidden=state.mode!=='draft'||!state.scene?.heads.draft||state.bufferOrigin==='history'||author||outline;take.disabled=busy||isActive()||state.saving||state.dirty;  // R-49: in author mode the primary action itself
   // #105: tab statuses follow the refreshed view even while the buffer keeps the author's text and revision.
   const live=liveScene(state.scene,state.view?.scenes);
@@ -153,7 +157,7 @@ async function takeDraft(){
   }catch(error){notice(error.message,'error')}finally{busy=false;render()}
 }
 document.querySelector('#workspace-use-draft').onclick=()=>{if(!busy)void takeDraft()};
-for(const event of ['editor-state-changed','scene-selected','story-refreshed','workspace-readiness','workspace-review-state','workspace-statistics','brief-review-state','workspace-pending-state','draft-variant-changed'])document.addEventListener(event,render);
+for(const event of ['editor-state-changed','scene-selected','story-refreshed','workspace-readiness','workspace-review-state','workspace-statistics','brief-review-state','workspace-pending-state','draft-variant-changed','stylist-mode-changed'])document.addEventListener(event,render);
 document.addEventListener('workspace-run-pending',()=>render());
 document.addEventListener('workspace-run-state',event=>{if(event.detail.id===primaryRun&&!activeStates.has(event.detail.state)){primaryRun=null;setActiveId(null);cancelRequested=false}render();void complete(event.detail).catch(e=>notice(e.message,'error'))});
 document.addEventListener('workspace-primary-recovered',event=>{if(activeStates.has(event.detail.state)){primaryRun=event.detail.id;setActiveId(primaryRun)}render()});
