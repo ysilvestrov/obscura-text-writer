@@ -14,7 +14,7 @@ async function openWriter(page,{storyId,provider='openrouter',catalog}){
   const form=page.locator('form[data-role=writer]'),picker=form.locator('.model-picker').first();
   await form.locator('[name=provider]').selectOption(provider);
   await form.locator('.discover').click();
-  return {form,picker,model:form.locator('[name=model]'),consent:picker.getByLabel(LABEL),warn:picker.locator('[data-model-consent]'),refusal:picker.locator('[data-model-refusal]'),
+  return {form,picker,model:form.locator('[name=model]'),consent:picker.getByLabel(LABEL),warn:picker.locator('[data-model-consent]'),refusal:picker.locator('[data-model-refusal]'),status:picker.locator('[data-model-consent-status]'),
     pick:async id=>{await picker.locator(`tbody tr[data-model-id="${id}"]`).click();await expect(form.locator('[name=model]')).toHaveValue(id)}};
 }
 const story=async request=>(await(await request.post('/test-fixture')).json()).story_id;
@@ -29,15 +29,24 @@ test('consent for an OpenRouter model is stored at once and does not follow anot
   await view.consent.check();
   expect((await put).postDataJSON()).toMatchObject({role:'writer',provider:'openrouter',model:first});
   await expect(view.consent).toBeChecked();
+  // The stored consent says so at once: the role form stays unchanged and needs no Save.
+  await expect(view.status).toHaveText('Згоду збережено. Кнопку «Зберегти» для цього натискати не треба.');
+  await expect(page.getByText('Без змін',{exact:true})).toBeVisible();
   // Not a role setting: no name, so the form draft and its save never carry it.
   expect(await view.consent.getAttribute('name')).toBeNull();
   // Review Focus 4: another model shows its own state, not the old checkbox.
   await view.pick(second);
   await expect(view.consent).toBeEnabled();await expect(view.consent).not.toBeChecked();
+  await expect(view.status).toBeHidden();
   await page.reload();
   view=await openWriter(page,{storyId,catalog});
   await view.pick(first);await expect(view.consent).toBeEnabled();await expect(view.consent).toBeChecked();
+  await expect(view.status).toHaveText('Згоду збережено. Кнопку «Зберегти» для цього натискати не треба.');
+  const del=page.waitForRequest(r=>r.method()==='DELETE'&&r.url().includes('/api/model-policy/consent?'));
+  await view.consent.uncheck();await del;
+  await expect(view.status).toHaveText('Згоду знято.');
   await view.pick(second);await expect(view.consent).toBeEnabled();await expect(view.consent).not.toBeChecked();
+  await expect(view.status).toBeHidden();
 });
 
 test('venice shows the checkbox only for a model without Uncensored; local never',async({page,request})=>{
@@ -74,6 +83,7 @@ test('a failed consent request keeps the previous state and shows the error',asy
   await view.consent.click();
   await expect(view.picker.locator('[data-model-policy-error]')).toHaveText('Сховище недоступне');
   await expect(view.consent).not.toBeChecked();
+  await expect(view.status).toBeHidden();
 });
 
 test('a recorded refusal shows the red notice; clearing removes it, choosing another opens the list',async({page,request})=>{
