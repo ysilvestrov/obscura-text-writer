@@ -26,7 +26,7 @@
 6. [#203](https://github.com/ysilvestrov/obscura-text-writer/issues/203) — R-40 скіл `revise`.
 7. [#31](https://github.com/ysilvestrov/obscura-text-writer/issues/31) — довга форма: серія, біблія світу, жанрові пакети.
 
-Поза чергою: [#119](https://github.com/ysilvestrov/obscura-text-writer/issues/119) — реліз 1.0.1.0 подано в Partner Center, фінальний PR після проходження перевірки; [#220](https://github.com/ysilvestrov/obscura-text-writer/issues/220) — R-41 без місця в черзі. Відкладено: [#61](https://github.com/ysilvestrov/obscura-text-writer/issues/61).
+Поза чергою: [#119](https://github.com/ysilvestrov/obscura-text-writer/issues/119) — 1.0.1.0 опубліковано, оновлення 1.0.2.0 подано в Partner Center 04.12.2026 і чекає на сертифікацію; [#220](https://github.com/ysilvestrov/obscura-text-writer/issues/220) — R-41 без місця в черзі. Відкладено: [#61](https://github.com/ysilvestrov/obscura-text-writer/issues/61).
 
 **Попередня черга, 11.11.2026 (погоджено власником):** пункти 1–6 черги 10.11.2026 виконано, #105 закрито. Перед інсталятором (#30) іде короткий пакет виправлень, знайдених під час приймання MCP: сценарій «пишу з чатом» став основним, а зараз ламається на імпорті й переписуванні чернетки.
 
