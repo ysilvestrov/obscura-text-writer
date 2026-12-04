@@ -149,9 +149,10 @@ def make_context(repo,story,scene,stage,settings,sections,refs,fragments=None,ac
     fragments=dict(fragments or {})
     system=stage_system_text(repo,story,scene,stage,settings,fragments,refs)
     warnings=list(context_warnings or [])
-    if stage=='edit' and rating_guard and scene is not None and scene.outline_mode:  # an IMPORT-DOCX proposal has no Stylist
-        from .outline_edit import OUTLINE_ERRORS_ONLY_WARNING
-        warnings.append(OUTLINE_ERRORS_ONLY_WARNING)
+    if stage=='edit' and rating_guard:  # an IMPORT-DOCX proposal has no Stylist
+        from .outline_edit import errors_only_warning
+        note=errors_only_warning(scene)  # SCENE-OUTLINE-S06, STYLIST-MODE-S02
+        if note:warnings.append(note)
     if prompt_id and stage=='draft' and fragments.get('draft_variant')=='outline':
         warnings.append(OUTLINE_CUSTOM_PROMPT_WARNING)
     elif prompt_id and stage in {'brief','draft','edit'} and OTHER_MATERIAL_WARNING not in warnings:
