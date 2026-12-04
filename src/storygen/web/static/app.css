@@ -652,6 +652,7 @@ body.ghost-open #notice { z-index: 70; }
 .story-menu li > button:disabled { opacity: 0.55; }
 /* SCENE-OUTLINE: «Чернетка / Конспект» beside the primary action of the brief step, and the outline badge of the draft. */
 .draft-variant-wrap { position: relative; display: inline-flex; }
+.stylist-mode-wrap > button[aria-disabled="true"] { opacity: 0.6; cursor: not-allowed; }
 .draft-variant-wrap[hidden], .draft-variant-menu[hidden], .outline-badge[hidden] { display: none; }
 .draft-variant-menu { position: absolute; right: 0; top: calc(100% + 4px); z-index: 30; min-width: 10rem; margin: 0; padding: 0.25rem; list-style: none; background: var(--bg-surface); border: 1px solid var(--border-color); border-radius: 8px; box-shadow: 0 8px 24px rgb(0 0 0 / 0.12); }
 .draft-variant-menu button { display: flex; width: 100%; padding: 0.55rem 0.75rem; border: 0; border-radius: 6px; background: transparent; color: inherit; text-align: left; font: inherit; }

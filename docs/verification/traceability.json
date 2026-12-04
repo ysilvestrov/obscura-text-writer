@@ -11068,6 +11068,79 @@
         "procedure": "docs/verification/manual.md#scene-outline-browser",
         "reason": "check_docs.py індексує лише pytest; Playwright cases tests/web/browser/scene-outline.spec.mjs виконуються окремим runner, цей зв’язок не є доказом виконання."
       }
+    },
+    {
+      "id": "STYLIST-MODE-S01",
+      "requirement": "STYLIST-MODE",
+      "scope": "Запит перемикання з ревізією сцени: нова ревізія без застарілих версій, 409/422, повтор без ревізії; розмітка й тексти кнопки з меню (pytest); поведінка в браузері, збереження після перезавантаження й приховування в «Пишу сам» і для голови-конспекту — Playwright.",
+      "tests": [
+        "tests/storage/test_stylist_mode.py::test_http_switch",
+        "tests/web/test_stylist_mode_ui.py::test_stylist_texts_in_both_languages",
+        "tests/web/test_stylist_mode_ui.py::test_workspace_has_the_stylist_menu_button"
+      ],
+      "manual": {
+        "procedure": "docs/verification/manual.md#stylist-mode-browser",
+        "reason": "check_docs.py індексує лише pytest; Playwright cases tests/web/browser/stylist-mode.spec.mjs виконуються окремим runner, цей зв’язок не є доказом виконання."
+      }
+    },
+    {
+      "id": "STYLIST-MODE-S02",
+      "requirement": "STYLIST-MODE",
+      "scope": "Одноразова редактура (patches/prose → diff, перегляд правок, власний промпт скинуто, попередження), цикл редактури, сцена «Стиль і помилки» без змін.",
+      "tests": [
+        "tests/generation/test_stylist_mode_edit.py::test_editor_settings_follow_the_stylist_mode",
+        "tests/generation/test_stylist_mode_edit.py::test_single_edit_is_errors_only",
+        "tests/generation/test_stylist_mode_edit.py::test_style_mode_keeps_the_role",
+        "tests/generation/test_stylist_mode_edit.py::test_edit_loop_is_errors_only"
+      ]
+    },
+    {
+      "id": "STYLIST-MODE-S03",
+      "requirement": "STYLIST-MODE",
+      "scope": "Таблиця переходу; Ghost-збереження, повернення з історії (set_head і Store-повернення з restored_from_version_id), прийняття після перегляду вмикають режим; ручне збереження, модельна чернетка й чат не змінюють; сторож шляхів зміни голови. Браузер: після Ghost-збереження кнопка показує «Тільки помилки» (Playwright).",
+      "tests": [
+        "tests/storage/test_stylist_mode.py::test_transition_table",
+        "tests/storage/test_stylist_mode.py::test_ghost_save_turns_errors_on",
+        "tests/storage/test_stylist_mode.py::test_other_saves_keep_the_mode",
+        "tests/storage/test_stylist_mode.py::test_restoring_rewrite_from_history_turns_errors_on",
+        "tests/storage/test_stylist_mode.py::test_store_restore_of_rewrite_turns_errors_on",
+        "tests/storage/test_stylist_mode.py::test_accepting_rewrite_after_review_turns_errors_on",
+        "tests/storage/test_stylist_mode.py::test_every_outline_transition_has_a_stylist_transition"
+      ],
+      "manual": {
+        "procedure": "docs/verification/manual.md#stylist-mode-browser",
+        "reason": "check_docs.py індексує лише pytest; Playwright cases tests/web/browser/stylist-mode.spec.mjs виконуються окремим runner, цей зв’язок не є доказом виконання."
+      }
+    },
+    {
+      "id": "STYLIST-MODE-S04",
+      "requirement": "STYLIST-MODE",
+      "scope": "Чинний режим конспекту; контекст редактури з попередженням конспекту попри вибір «Стиль і помилки»; get_scene_text; закріплена кнопка — Playwright.",
+      "tests": [
+        "tests/storage/test_stylist_mode.py::test_effective_mode",
+        "tests/generation/test_stylist_mode_edit.py::test_outline_scene_is_locked_to_errors"
+      ],
+      "manual": {
+        "procedure": "docs/verification/manual.md#stylist-mode-browser",
+        "reason": "check_docs.py індексує лише pytest; Playwright cases tests/web/browser/stylist-mode.spec.mjs виконуються окремим runner, цей зв’язок не є доказом виконання."
+      }
+    },
+    {
+      "id": "STYLIST-MODE-S05",
+      "requirement": "STYLIST-MODE",
+      "scope": "get_scene_text повертає чинний режим; завдання чату після перемикання має result_format diff, новий відбиток, стара відповідь відхилена.",
+      "tests": [
+        "tests/generation/test_stylist_mode_edit.py::test_chat_sees_the_mode_and_a_switch_stales_its_task"
+      ]
+    },
+    {
+      "id": "STYLIST-MODE-S06",
+      "requirement": "STYLIST-MODE",
+      "scope": "Типовий режим не пишеться в payload, «Тільки помилки» пишеться; відповідь API без поля після повернення стилю.",
+      "tests": [
+        "tests/storage/test_stylist_mode.py::test_default_mode_stays_out_of_the_payload",
+        "tests/storage/test_stylist_mode.py::test_http_switch"
+      ]
     }
   ]
 }

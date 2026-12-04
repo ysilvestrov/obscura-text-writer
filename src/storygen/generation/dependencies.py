@@ -71,7 +71,7 @@ def save_manual_draft(repo,scene_id: str,text: str,expected_revision: int,conten
     policy=projection_policy(repo.context_view(scene.story_id),scene.id)
     snapshot=_manual_snapshot(repo,scene,'draft',day_selectors=external_origin is not None)
     ref=repo.save_version(scene.story_id,scene.id,'draft',text,list(snapshot.refs),dependency_snapshot=snapshot,manual_projection_policy=policy,content_format=content_format,author_lineage=author_lineage or _lineage(scene,'draft'),ghost_rewrite=ghost_rewrite,external_origin=external_origin,draft_form=draft_form)
-    repo.set_head(scene.id,'draft',ref.id,expected_revision)
+    repo.set_head(scene.id,'draft',ref.id,expected_revision,restored_from_version_id=restored_from_version_id)  # STYLIST-MODE-S03
     return ref
 
 

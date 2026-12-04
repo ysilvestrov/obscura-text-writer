@@ -32,7 +32,7 @@ def test_workspace_has_the_variant_menu_button():
     page = TEMPLATE.read_text(encoding='utf-8')
     assert 'id="workspace-draft-variant"' in page and 'aria-haspopup="menu"' in page
     assert 'id="workspace-draft-variant-menu"' in page and 'role="menu"' in page
-    assert page.count('role="menuitemradio"') == 2
+    assert page.count('role="menuitemradio" aria-checked="true" data-variant') + page.count('role="menuitemradio" aria-checked="false" data-variant') == 2  # the Stylist mode menu has its own
     assert 'id="workspace-outline-badge"' in page
     source = (STATIC / 'draft-variant.js').read_text(encoding='utf-8')
     assert "'obscura.draftVariant.'" in source and 'try{' in source

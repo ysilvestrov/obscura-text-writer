@@ -159,6 +159,8 @@ def _publish(repo,scene,scene_id,ref,previous_ref,changed,same_text,expected_rev
             current.heads['draft']=ref.id;current.head_revisions['draft']=current.head_revisions.get('draft',0)+1;current.revision+=1
             from .outline import outline_mode_after
             current.outline_mode=outline_mode_after(current,ref,'docx' if editor_import is not None else 'comments')  # SCENE-OUTLINE
+            from .stylist_mode import stylist_mode_after
+            current.stylist_mode=stylist_mode_after(current,ref)  # STYLIST-MODE-S03
             repo._save_scene(db,current)
             if previous_ref and not same_text:  # identical bytes leave every dependent valid
                 from .invalidation import invalidate_in_transaction
