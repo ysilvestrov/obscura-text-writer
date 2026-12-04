@@ -2879,3 +2879,4 @@ Inherited whitespace у ліцензійному тексті tokenizers із ma
 - PR 414 злито 04.12.2026 (`1b35c30a`): версія 1.0.2 у `pyproject.toml` і `plugin.json`, PACKAGING-001-S04 очікує `1.0.2.0`. `scripts/verify.py` на `df1f9faa`: 6858 passed, 0 failed, 0 errors, 4 skipped; CI зелений.
 - Ручний запуск store-build на `main` ([47426223974](https://github.com/ysilvestrov/obscura-text-writer/actions/runs/47426223974)) з ідентичністю Partner Center: `Obscura-1.0.2.0.msix` 86,5 МБ, маніфест `YuriySilvestrov.ObscuraTextWriter` / `1.0.2.0`.
 - Власник того ж дня подав 1.0.2.0 у Partner Center з текстом «What's new» (без згадок рейтингів вмісту); оновлення на сертифікації. Встановлення пакета до сертифікації не перевірялося.
+- 1.0.2.0 пройшов сертифікацію й опублікований у Store 05.12.2026 (повідомлення власника).
