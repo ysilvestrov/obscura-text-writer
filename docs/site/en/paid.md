@@ -1,12 +1,15 @@
 # Paid version
 
+For series authors whose readers keep catching continuity slips: Obscura remembers your whole series — who knows what and since when — and every word stays yours.
+
 A paid version of Obscura Text Writer is in preparation. It gives what the source-code version gives, as an ordinary Microsoft Store installation:
 
-- **long prose:** books with parts and arcs and the Book structure panel — see [Parts and arcs](book-structure.md);
-- **book series:** the next book continues the previous one with a snapshot of memory and characters — see [Book series](series.md);
-- **explicit level 2** of sexual content, which the Microsoft Store build does not have — see [Age rating](content-rating.md).
+- **book series:** the next book continues the previous one with a snapshot of memory and characters, so book two knows what happened in book one — see [Book series](series.md);
+- **long prose:** books with parts and arcs and the Book structure panel — see [Parts and arcs](book-structure.md).
 
-There is no price or release date yet.
+Books of the series you have already written can be brought in with the [manuscript import](manuscript-import.md). If you write the prose yourself, in [the "I write myself" mode](workspace.md#the-i-write-myself-mode) the models keep the memory and check consistency but write no text.
+
+There is no release date yet.
 
 ## Trial in the Microsoft Store build
 
