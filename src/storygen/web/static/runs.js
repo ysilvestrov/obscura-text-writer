@@ -120,6 +120,7 @@ async function loadReadinessNow(options={}){
 }
 for(const event of ['story-refreshed','scene-selected','evaluation-policy-changed'])document.addEventListener(event,()=>{scheduleReadiness();if(active&&terminal.has(active.state))loadPending()});
 document.addEventListener('draft-variant-changed',scheduleReadiness);
+document.addEventListener('stylist-mode-changed',scheduleReadiness);  // STYLIST-MODE: the edit preview follows the mode
 document.addEventListener('editor-state-changed',()=>{updateControls();if(state.mode!==state.workspaceReadinessMode){state.workspaceReadinessMode=state.mode;scheduleReadiness()}});
 extraControls?.addEventListener('toggle',scheduleReadiness);
 textEditor.onInput(updateControls);
