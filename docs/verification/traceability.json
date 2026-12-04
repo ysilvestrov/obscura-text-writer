@@ -9178,6 +9178,14 @@
       ]
     },
     {
+      "id": "WAITLIST-001-S12",
+      "requirement": "WAITLIST-001",
+      "scope": "Агрегатний лічильник записів за міткою посилання, варіантом і мовою (#408): нормалізація каналу, лише нові адреси, збій лічильника не ламає запис. На фейковій D1; живий D1 — WAITLIST-001-S16.",
+      "tests": [
+        "tests/test_waitlist_worker.py::test_s12_signups_are_counted_by_source"
+      ]
+    },
+    {
       "id": "STORE-MCP-S12",
       "requirement": "STORE-MCP-001",
       "scope": "Безпечний TOML-конфігуратор Codex: керовані поля, незмінність сторонніх даних, backup, конфлікт і відмова.",

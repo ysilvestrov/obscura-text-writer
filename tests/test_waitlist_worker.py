@@ -130,3 +130,9 @@ def test_schema_and_migration_agree():
     fresh.executescript((WORKER / 'schema.sql').read_text(encoding='utf-8'))
     for table in ('waitlist', 'signup_counts'):
         assert columns(fresh, table) == columns(old, table)
+
+
+@pytest.mark.req('WAITLIST-001')
+def test_s12_signups_are_counted_by_source(node_results):
+    assert_scenario(node_results, 'S12')
+    assert wrangler()['vars']['SOURCES'] == 'fb,fb_group,reddit,reddit_ads,discord,drukarnia,arkush,ukrwriter,youtube'

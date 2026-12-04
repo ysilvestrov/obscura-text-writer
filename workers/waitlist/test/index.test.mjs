@@ -7,9 +7,10 @@ import worker, { handle, purge, retentionCutoff, verifyTurnstile, REFUSAL } from
 const SITE = 'https://obscurawriter.com';
 
 // A D1 stand-in that keeps rows and honours the waitlist INSERT's ON CONFLICT(email) DO NOTHING.
-function fakeDb({ fail = false, rows = [] } = {}) {
+function fakeDb({ fail = false, failCount = false, rows = [] } = {}) {
   const db = {
     calls: [],
+    counts: new Map(),
     rows: new Map(rows.map((row) => [row.email, { ...row }])),
     prepare(sql) {
       return {
@@ -18,6 +19,12 @@ function fakeDb({ fail = false, rows = [] } = {}) {
             async run() {
               db.calls.push([sql, values]);
               if (fail) throw new Error('D1 down');
+              if (sql.startsWith('INSERT INTO signup_counts')) {
+                if (failCount) throw new Error('counter down');
+                const key = values.join('|');
+                db.counts.set(key, (db.counts.get(key) ?? 0) + 1);
+                return { meta: { changes: 1 } };
+              }
               if (!sql.startsWith('INSERT INTO waitlist')) return { meta: { changes: 1 } };
               const [email, lang, privacy_edition, created_at, variant] = values;
               if (db.rows.has(email)) return { meta: { changes: 0 } };
@@ -33,7 +40,10 @@ function fakeDb({ fail = false, rows = [] } = {}) {
 }
 
 function env(db = fakeDb()) {
-  return { ALLOWED_ORIGINS: 'https://obscurawriter.com, http://localhost:8000', PRIVACY_EDITION: '2026-11-15', DB: db };
+  return {
+    ALLOWED_ORIGINS: 'https://obscurawriter.com, http://localhost:8000', PRIVACY_EDITION: '2026-11-15', DB: db,
+    SOURCES: 'fb,fb_group,reddit,reddit_ads,discord,drukarnia,arkush,ukrwriter,youtube',
+  };
 }
 
 function deps({ verify, logs = [] } = {}) {
@@ -84,7 +94,7 @@ test('S01: new address is recorded and redirects to the page language', async ()
   const res = await handle(form(GOOD), env(db), deps());
   assert.equal(res.status, 303);
   assert.equal(res.headers.get('Location'), 'https://obscurawriter.com/en/paid.html#waitlist-ok');
-  assert.equal(db.calls.length, 1);
+  assert.equal(db.calls.length, 2); // the row, then its counter (#408)
   assert.deepEqual(db.calls[0][1], ['ann@example.com', 'en', '2026-11-15', '2026-11-16T10:20:30Z', null]);
   assert.match(db.calls[0][0], /^INSERT INTO waitlist \(email, lang, privacy_edition, created_at, variant\) VALUES \(\?, \?, \?, \?, \?\) ON CONFLICT\(email\) DO NOTHING$/);
 });
@@ -101,7 +111,7 @@ test('S01: localhost origin redirects back to localhost', async () => {
   const d = deps({ verify: () => ({ success: true, hostname: 'localhost' }) });
   const res = await handle(form({ ...GOOD, lang: 'uk' }, { origin: 'http://localhost:8000' }), env(db), d);
   assert.equal(res.headers.get('Location'), 'http://localhost:8000/paid.html#waitlist-ok');
-  assert.equal(db.calls.length, 1);
+  assert.equal(db.calls.length, 2); // the row, then its counter (#408)
 });
 
 test('S01: the client address goes to Turnstile but not to D1', async () => {
@@ -349,4 +359,55 @@ test('S11: a repeated address keeps its first variant', async () => {
   const db = fakeDb({ rows: [{ email: 'ann@example.com', lang: 'uk', privacy_edition: 'x', created_at: 'y', variant: 'low' }] });
   await handle(form({ ...GOOD, email: 'ANN@example.com', variant: 'high' }), env(db), deps());
   assert.equal(db.rows.get('ann@example.com').variant, 'low');
+});
+
+test('S12: a new address adds one to its source, variant and lang', async () => {
+  const db = fakeDb();
+  await handle(form({ ...GOOD, source: 'reddit', variant: 'low' }), env(db), deps());
+  assert.deepEqual([...db.counts], [['reddit|low|en', 1]]);
+});
+
+test('S12: a repeated address changes no counter', async () => {
+  const db = fakeDb();
+  await handle(form({ ...GOOD, source: 'reddit', variant: 'low' }), env(db), deps());
+  await handle(form({ ...GOOD, email: 'ANN@example.com', source: 'fb', variant: 'high' }), env(db), deps());
+  assert.deepEqual([...db.counts], [['reddit|low|en', 1]]);
+});
+
+test('S12: source is trimmed and lower-cased before the allow-list', async () => {
+  const db = fakeDb();
+  await handle(form({ ...GOOD, source: ' Reddit ', variant: 'high' }), env(db), deps());
+  assert.deepEqual([...db.counts], [['reddit|high|en', 1]]);
+});
+
+test('S12: an unknown source is other and an empty one is none', async () => {
+  const db = fakeDb();
+  await handle(form({ ...GOOD, source: 'twitter', variant: 'low' }), env(db), deps());
+  await handle(form({ ...GOOD, email: 'bob@example.com', source: '', variant: 'low' }), env(db), deps());
+  assert.deepEqual([...db.counts], [['other|low|en', 1], ['none|low|en', 1]]);
+});
+
+test('S12: an old form without the new fields counts as none/none', async () => {
+  const db = fakeDb();
+  const { lang, ...old } = GOOD;
+  await handle(form(old), env(db), deps());
+  assert.deepEqual([...db.counts], [['none|none|uk', 1]]);
+  assert.equal(db.rows.get('ann@example.com').variant, null);
+});
+
+test('S12: without SOURCES every source is other', async () => {
+  const db = fakeDb();
+  const { SOURCES, ...bare } = env(db);
+  await handle(form({ ...GOOD, source: 'reddit', variant: 'low' }), bare, deps());
+  assert.deepEqual([...db.counts], [['other|low|en', 1]]);
+});
+
+test('S12: a counter failure keeps ok and logs the error class', async () => {
+  const db = fakeDb({ failCount: true });
+  const logs = [];
+  const res = await handle(form({ ...GOOD, source: 'reddit', variant: 'low' }), env(db), deps({ logs }));
+  assert.equal(res.headers.get('Location'), 'https://obscurawriter.com/en/paid.html#waitlist-ok');
+  assert.ok(db.rows.has('ann@example.com'));
+  assert.deepEqual(logs, [{ state: 'ok', count: 'Error' }]);
+  assert.ok(!JSON.stringify(logs).includes('ann@') && !JSON.stringify(logs).includes('reddit'));
 });
