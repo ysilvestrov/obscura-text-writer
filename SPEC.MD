@@ -6289,6 +6289,13 @@ Worker SHALL щодня (Cron Trigger `17 3 * * *`) видаляти запис�
 - THEN відповідь — `303` на `https://obscurawriter.com/en/paid.html?utm_source=reddit#waitlist-<стан>`
 - AND `ok` і канал `none` дають адресу без рядка запиту, невідомий канал (зокрема `a@b.c<script>`) — `?utm_source=other`, а `variant` в адресі не з'являється за жодного стану.
 
+<a id="waitlist-001-s16"></a>
+#### Scenario: WAITLIST-001-S16 — Лічильник на живому D1
+- GIVEN міграцію `2026-12-ab-test.sql` виконано, Worker розгорнуто
+- WHEN з живої сторінки записано нову адресу, а потім ту саму великими літерами
+- THEN `signup_counts` має один рядок `none | none | uk | 1`, рядок адреси — `variant` `NULL`, а звірний запит дає однакові `counted` і `rows`
+- AND після перевірки тестову адресу й лічильник видалено.
+
 ## MCP-BRIDGE. Локальний MCP-клієнт (R-32)
 
 <a id="mcp-bridge"></a>

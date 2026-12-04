@@ -214,6 +214,17 @@ REVIEW-BULK-SELECT-S01/S02. Логіку перевіряє `tests/web/js/review
 
 Наявність процедури не є фактичним PASS; результат записується в журналі виконання (без адрес, крім тестових).
 
+<a id="waitlist-counts"></a>
+## Список очікування: лічильник на живому D1
+
+Після міграції й розгортання Worker з [docs/waitlist.md](../waitlist.md), на живому `https://obscurawriter.com/paid.html` (форма сторінки до PR сайту ще не надсилає варіанта й каналу):
+1. Записати нейтральну тестову адресу (наприклад, `test.counts@example.com`) → «Готово». У консолі D1 `SELECT source, variant, lang, n FROM signup_counts;` дає один рядок `none | none | uk | 1`, а рядок цієї адреси в `waitlist` має `variant` `NULL`.
+2. Ту саму адресу великими літерами → знову «Готово», лічильник без змін (`n = 1`).
+3. Звірний запит з [docs/waitlist.md](../waitlist.md) з датою старту = момент перед кроком 1 дає `counted = rows = 1`.
+4. Прибрати: `DELETE FROM waitlist WHERE email = 'test.counts@example.com';` і `DELETE FROM signup_counts;`.
+
+Наявність процедури не є фактичним PASS; результат записується в журналі виконання (без адрес, крім тестових).
+
 <a id="core-review"></a>
 ## Панель підтвердження ядра
 
