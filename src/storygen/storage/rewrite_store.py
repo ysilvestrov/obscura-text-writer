@@ -43,6 +43,8 @@ def publish_rewrite_selection(repo,scene_id,attempt_id,indices,expected_revision
             scene.heads['draft']=ref.id;scene.head_revisions['draft']=scene.head_revisions.get('draft',0)+1;scene.revision+=1
             from .outline import outline_mode_after
             scene.outline_mode=outline_mode_after(scene,ref,'rewrite')  # SCENE-OUTLINE: the writer's rewrite is model prose
+            from .stylist_mode import stylist_mode_after
+            scene.stylist_mode=stylist_mode_after(scene,ref)  # STYLIST-MODE-S03
             repo._save_scene(db,scene)
             invalidate_in_transaction(repo,db,[source.id],exclude=[ref.id])
             repo._touch_story(db,scene.story_id)

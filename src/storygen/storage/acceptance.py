@@ -142,6 +142,8 @@ def _record_acceptance(repo, db, view, scene, preview, note):
         if head=='draft':
             from .outline import outline_mode_after
             scene.outline_mode=outline_mode_after(scene,ref,'accept')  # SCENE-OUTLINE, same transaction
+            from .stylist_mode import stylist_mode_after
+            scene.stylist_mode=stylist_mode_after(scene,ref)  # STYLIST-MODE-S03: accepting a Ghost rewrite after review
         repo._save_scene(db,scene)
         invalidate_in_transaction(repo,db,list(dict.fromkeys([ref.id]+([previous] if previous and previous!=ref.id else []))),exclude=[ref.id])
         if head=='prose':
