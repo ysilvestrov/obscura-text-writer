@@ -2872,3 +2872,10 @@ Inherited whitespace у ліцензійному тексті tokenizers із ma
 - Дизайн `docs/superpowers/specs/2026-12/2026-12-04-stylist-mode-design.md` затверджено 04.12.2026; вісім продуктових питань вирішено картками (усі рекомендації): режим на сцені, власний промпт вимикається, MCP `save_draft` не перемикає, модельна чернетка не скидає, конспект закріплює, повернення переспіву з історії вмикає, пакетний пропуск — R-56, вимір на 12 сценах — ручна процедура, #379 закриває цей PR. Оцінка власника й автора — M.
 - Ядро: `Scene.stylist_mode`, `stylist_mode_after` у всіх шляхах зміни голови чернетки, `PUT /api/scenes/{id}/stylist-mode`, `editor_settings_for` за чинним режимом, `stylist_mode` у `get_scene_text`. Обв'язка: кнопка з меню, i18n, SPEC STYLIST-MODE-S01…S06, сайт uk/en (workspace, ghost-mode).
 - Playwright `stylist-mode.spec.mjs` написано, але не запущено: у `frontend/node_modules` основної теки неповна установка (`playwright/lib/program` відсутній). Перевірка — ручна процедура `manual.md#stylist-mode-browser`.
+
+## 04.12.2026 — Реліз Store 1.0.2
+
+- 1.0.1.0 опубліковано в Store після повторного подання 23.11.2026 (відмова 11.7.1 через фразу про рівні вмісту в описі; фразу прибрано з опису обома мовами).
+- PR 414 злито 04.12.2026 (`1b35c30a`): версія 1.0.2 у `pyproject.toml` і `plugin.json`, PACKAGING-001-S04 очікує `1.0.2.0`. `scripts/verify.py` на `df1f9faa`: 6858 passed, 0 failed, 0 errors, 4 skipped; CI зелений.
+- Ручний запуск store-build на `main` ([47426223974](https://github.com/ysilvestrov/obscura-text-writer/actions/runs/47426223974)) з ідентичністю Partner Center: `Obscura-1.0.2.0.msix` 86,5 МБ, маніфест `YuriySilvestrov.ObscuraTextWriter` / `1.0.2.0`.
+- Власник того ж дня подав 1.0.2.0 у Partner Center з текстом «What's new» (без згадок рейтингів вмісту); оновлення на сертифікації. Встановлення пакета до сертифікації не перевірялося.
