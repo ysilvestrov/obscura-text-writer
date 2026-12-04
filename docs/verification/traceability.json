@@ -9169,6 +9169,42 @@
       ]
     },
     {
+      "id": "WAITLIST-001-S11",
+      "requirement": "WAITLIST-001",
+      "scope": "Варіант ціни A/B-тесту (#408) у записі: low/high як є, інше → NULL, повтор не змінює; міграція й schema.sql збігаються.",
+      "tests": [
+        "tests/test_waitlist_worker.py::test_s11_variant_is_kept",
+        "tests/test_waitlist_worker.py::test_schema_and_migration_agree"
+      ]
+    },
+    {
+      "id": "WAITLIST-001-S12",
+      "requirement": "WAITLIST-001",
+      "scope": "Агрегатний лічильник записів за міткою посилання, варіантом і мовою (#408): нормалізація каналу, лише нові адреси, збій лічильника не ламає запис. На фейковій D1; живий D1 — WAITLIST-001-S16.",
+      "tests": [
+        "tests/test_waitlist_worker.py::test_s12_signups_are_counted_by_source",
+        "tests/test_waitlist_worker.py::test_s12_counter_sql_runs_on_sqlite"
+      ]
+    },
+    {
+      "id": "WAITLIST-001-S13",
+      "requirement": "WAITLIST-001",
+      "scope": "Переадресація повтору після invalid/captcha/error зберігає нормалізований канал; ok без рядка запиту; варіант ніколи не в адресі (#408).",
+      "tests": [
+        "tests/test_waitlist_worker.py::test_s13_retry_keeps_source"
+      ]
+    },
+    {
+      "id": "WAITLIST-001-S16",
+      "requirement": "WAITLIST-001",
+      "scope": "Лічильник на справжньому D1 після міграції й розгортання. Перевірка зазначеного сценарію; не є доказом усієї вимоги.",
+      "tests": [],
+      "manual": {
+        "procedure": "docs/verification/manual.md#waitlist-counts",
+        "reason": "Потрібні розгорнутий Worker, справжня D1 і Turnstile; поведінку meta.changes живого D1 локальні тести не відтворюють."
+      }
+    },
+    {
       "id": "STORE-MCP-S12",
       "requirement": "STORE-MCP-001",
       "scope": "Безпечний TOML-конфігуратор Codex: керовані поля, незмінність сторонніх даних, backup, конфлікт і відмова.",

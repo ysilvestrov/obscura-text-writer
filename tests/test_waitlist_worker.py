@@ -2,6 +2,7 @@
 scenario test here checks that the Node tests named with its id passed. Without Node the tests fail, not skip."""
 import re
 import shutil
+import sqlite3
 import subprocess
 import tomllib
 import xml.etree.ElementTree as ET
@@ -93,3 +94,68 @@ def test_wrangler_config_keeps_no_secret():
     config = wrangler()
     assert config['vars']['ALLOWED_ORIGINS'] == 'https://obscurawriter.com'
     assert {'pattern': 'waitlist.obscurawriter.com', 'custom_domain': True} in config['routes']
+
+
+@pytest.mark.req('WAITLIST-001')
+def test_s11_variant_is_kept(node_results):
+    assert_scenario(node_results, 'S11')
+
+
+# The waitlist table as #119 created it, before the #408 migration.
+OLD_WAITLIST = """CREATE TABLE waitlist (
+  email TEXT PRIMARY KEY,
+  lang TEXT NOT NULL CHECK (lang IN ('uk','en')),
+  privacy_edition TEXT NOT NULL,
+  created_at TEXT NOT NULL
+);"""
+
+
+def columns(db, table):
+    return [(row[1], row[2], row[3]) for row in db.execute(f'PRAGMA table_info({table})')]
+
+
+@pytest.mark.req('WAITLIST-001')
+def test_schema_and_migration_agree():
+    migration = (WORKER / 'migrations' / '2026-12-ab-test.sql').read_text(encoding='utf-8')
+    old = sqlite3.connect(':memory:')
+    old.executescript(OLD_WAITLIST)
+    old.execute("INSERT INTO waitlist VALUES ('a@example.com', 'uk', '2026-11-16', '2026-11-20T10:00:00Z')")
+    old.executescript(migration)
+    assert old.execute('SELECT variant FROM waitlist').fetchall() == [(None,)]
+    with pytest.raises(sqlite3.IntegrityError):
+        old.execute("INSERT INTO waitlist VALUES ('b@example.com', 'uk', 'e', 't', 'mid')")
+    with pytest.raises(sqlite3.OperationalError, match='duplicate column'):
+        old.executescript(migration)
+    fresh = sqlite3.connect(':memory:')
+    fresh.executescript((WORKER / 'schema.sql').read_text(encoding='utf-8'))
+    for table in ('waitlist', 'signup_counts'):
+        assert columns(fresh, table) == columns(old, table)
+
+
+@pytest.mark.req('WAITLIST-001')
+def test_s12_signups_are_counted_by_source(node_results):
+    assert_scenario(node_results, 'S12')
+    assert wrangler()['vars']['SOURCES'] == 'fb,fb_group,reddit,reddit_ads,discord,drukarnia,arkush,ukrwriter,youtube'
+
+
+@pytest.mark.req('WAITLIST-001')
+def test_s13_retry_keeps_source(node_results):
+    assert_scenario(node_results, 'S13')
+
+
+def worker_sql(name):
+    """The SQL string constant `name` of the Worker, as production runs it."""
+    source = (WORKER / 'src' / 'index.js').read_text(encoding='utf-8')
+    return re.search(rf"^const {name} =\s*'([^']+)';", source, re.MULTILINE).group(1)
+
+
+@pytest.mark.req('WAITLIST-001')
+def test_s12_counter_sql_runs_on_sqlite():
+    db = sqlite3.connect(':memory:')
+    db.executescript((WORKER / 'schema.sql').read_text(encoding='utf-8'))
+    insert, count = worker_sql('INSERT'), worker_sql('COUNT')
+    for email in ('a@example.com', 'b@example.com', 'a@example.com'):
+        added = db.execute(insert, (email, 'en', '2026-12-04', '2026-12-04T10:00:00Z', 'low')).rowcount
+        if added == 1:  # the Worker counts only when the row was new (meta.changes === 1)
+            db.execute(count, ('reddit', 'low', 'en'))
+    assert db.execute('SELECT source, variant, lang, n FROM signup_counts').fetchall() == [('reddit', 'low', 'en', 2)]
