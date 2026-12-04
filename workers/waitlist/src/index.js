@@ -56,8 +56,11 @@ function refuse(status, log) {
   return new Response(REFUSAL, { status, headers: { 'Content-Type': 'text/plain; charset=utf-8' } });
 }
 
-function back(origin, lang, state) {
-  const page = `${origin}/${lang === 'en' ? 'en/' : ''}paid.html#waitlist-${state}`;
+// A retry after invalid, captcha or error keeps the link label, so the sign-up is not counted as "none".
+// The source is already an allowed value, "other" or "none" (normalizeSource), never form text.
+function back(origin, lang, state, source = 'none') {
+  const query = state !== 'ok' && source !== 'none' ? `?utm_source=${encodeURIComponent(source)}` : '';
+  const page = `${origin}/${lang === 'en' ? 'en/' : ''}paid.html${query}#waitlist-${state}`;
   return new Response(null, { status: 303, headers: { Location: page } });
 }
 
@@ -90,7 +93,7 @@ export async function handle(request, env, deps = {}) {
   const variant = normalizeVariant(fields.get('variant'));
   const result = (state, error, count) => {
     log(error ? { state, error } : count ? { state, count } : { state });
-    return back(origin, lang, state);
+    return back(origin, lang, state, source);
   };
   const email = normalizeEmail(fields.get('email'));
   if (!email || fields.get('consent') !== 'yes') return result('invalid');

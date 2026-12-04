@@ -411,3 +411,35 @@ test('S12: a counter failure keeps ok and logs the error class', async () => {
   assert.deepEqual(logs, [{ state: 'ok', count: 'Error' }]);
   assert.ok(!JSON.stringify(logs).includes('ann@') && !JSON.stringify(logs).includes('reddit'));
 });
+
+test('S13: invalid, captcha and error keep the source in the redirect', async () => {
+  const fields = { ...GOOD, source: 'reddit' };
+  const invalid = await handle(form({ ...fields, email: 'nope' }), env(), deps());
+  assert.equal(invalid.headers.get('Location'), 'https://obscurawriter.com/en/paid.html?utm_source=reddit#waitlist-invalid');
+  const captcha = await handle(form({ ...fields, 'cf-turnstile-response': '' }), env(), deps());
+  assert.equal(captcha.headers.get('Location'), 'https://obscurawriter.com/en/paid.html?utm_source=reddit#waitlist-captcha');
+  const error = await handle(form(fields), env(fakeDb({ fail: true })), deps());
+  assert.equal(error.headers.get('Location'), 'https://obscurawriter.com/en/paid.html?utm_source=reddit#waitlist-error');
+});
+
+test('S13: ok and none redirect without a query', async () => {
+  const ok = await handle(form({ ...GOOD, source: 'reddit' }), env(), deps());
+  assert.equal(ok.headers.get('Location'), 'https://obscurawriter.com/en/paid.html#waitlist-ok');
+  const { lang, ...uk } = GOOD;
+  const invalid = await handle(form({ ...uk, email: 'nope' }), env(), deps());
+  assert.equal(invalid.headers.get('Location'), 'https://obscurawriter.com/paid.html#waitlist-invalid');
+});
+
+test('S13: an unknown source is redirected as other, never verbatim', async () => {
+  const { lang, ...uk } = GOOD;
+  const res = await handle(form({ ...uk, email: 'nope', source: 'a@b.c<script>' }), env(), deps());
+  assert.equal(res.headers.get('Location'), 'https://obscurawriter.com/paid.html?utm_source=other#waitlist-invalid');
+});
+
+test('S13: the variant never reaches the redirect', async () => {
+  for (const fields of [{ ...GOOD, variant: 'low' }, { ...GOOD, variant: 'low', email: 'nope' }, { ...GOOD, variant: 'low', source: 'fb', 'cf-turnstile-response': '' }]) {
+    const res = await handle(form(fields), env(), deps());
+    const location = res.headers.get('Location');
+    assert.ok(!location.includes('variant') && !location.includes('low'), location);
+  }
+});

@@ -9186,6 +9186,14 @@
       ]
     },
     {
+      "id": "WAITLIST-001-S13",
+      "requirement": "WAITLIST-001",
+      "scope": "Переадресація повтору після invalid/captcha/error зберігає нормалізований канал; ok без рядка запиту; варіант ніколи не в адресі (#408).",
+      "tests": [
+        "tests/test_waitlist_worker.py::test_s13_retry_keeps_source"
+      ]
+    },
+    {
       "id": "STORE-MCP-S12",
       "requirement": "STORE-MCP-001",
       "scope": "Безпечний TOML-конфігуратор Codex: керовані поля, незмінність сторонніх даних, backup, конфлікт і відмова.",
