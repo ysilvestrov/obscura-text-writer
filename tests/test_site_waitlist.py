@@ -1,6 +1,8 @@
 """WAITLIST-001 on the site: the builder renders the waitlist form (S07), the publish gate (S10)."""
 import json
 import re
+import shutil
+import subprocess
 
 import pytest
 
@@ -165,3 +167,12 @@ def test_s10_ready_site_publishes(tmp_path,monkeypatch,capsys):
     monkeypatch.setattr(check_site,'ROOT',tmp_path/'bad')
     assert check_site.main(['--publish'])==1
     assert capsys.readouterr().out==SITEKEY_PROBLEM+'\n'
+
+
+@pytest.mark.req('WAITLIST-001')
+def test_s15_price_script():
+    node=shutil.which('node')
+    if node is None:pytest.fail('Node.js ≥ 22 потрібен для тесту скрипта ціни')
+    result=subprocess.run([node,'--test-reporter=tap',str(ROOT/'tests/web/js/site_price_test.mjs')],capture_output=True,encoding='utf-8',errors='replace',timeout=60)
+    assert result.returncode==0,result.stdout+result.stderr
+    assert '# fail 0' in result.stdout and 'ok 1 - S15:' in result.stdout,result.stdout
