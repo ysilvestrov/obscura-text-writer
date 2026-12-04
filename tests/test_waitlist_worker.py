@@ -2,6 +2,7 @@
 scenario test here checks that the Node tests named with its id passed. Without Node the tests fail, not skip."""
 import re
 import shutil
+import sqlite3
 import subprocess
 import tomllib
 import xml.etree.ElementTree as ET
@@ -93,3 +94,39 @@ def test_wrangler_config_keeps_no_secret():
     config = wrangler()
     assert config['vars']['ALLOWED_ORIGINS'] == 'https://obscurawriter.com'
     assert {'pattern': 'waitlist.obscurawriter.com', 'custom_domain': True} in config['routes']
+
+
+@pytest.mark.req('WAITLIST-001')
+def test_s11_variant_is_kept(node_results):
+    assert_scenario(node_results, 'S11')
+
+
+# The waitlist table as #119 created it, before the #408 migration.
+OLD_WAITLIST = """CREATE TABLE waitlist (
+  email TEXT PRIMARY KEY,
+  lang TEXT NOT NULL CHECK (lang IN ('uk','en')),
+  privacy_edition TEXT NOT NULL,
+  created_at TEXT NOT NULL
+);"""
+
+
+def columns(db, table):
+    return [(row[1], row[2], row[3]) for row in db.execute(f'PRAGMA table_info({table})')]
+
+
+@pytest.mark.req('WAITLIST-001')
+def test_schema_and_migration_agree():
+    migration = (WORKER / 'migrations' / '2026-12-ab-test.sql').read_text(encoding='utf-8')
+    old = sqlite3.connect(':memory:')
+    old.executescript(OLD_WAITLIST)
+    old.execute("INSERT INTO waitlist VALUES ('a@example.com', 'uk', '2026-11-16', '2026-11-20T10:00:00Z')")
+    old.executescript(migration)
+    assert old.execute('SELECT variant FROM waitlist').fetchall() == [(None,)]
+    with pytest.raises(sqlite3.IntegrityError):
+        old.execute("INSERT INTO waitlist VALUES ('b@example.com', 'uk', 'e', 't', 'mid')")
+    with pytest.raises(sqlite3.OperationalError, match='duplicate column'):
+        old.executescript(migration)
+    fresh = sqlite3.connect(':memory:')
+    fresh.executescript((WORKER / 'schema.sql').read_text(encoding='utf-8'))
+    for table in ('waitlist', 'signup_counts'):
+        assert columns(fresh, table) == columns(old, table)

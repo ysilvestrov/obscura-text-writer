@@ -19,9 +19,9 @@ function fakeDb({ fail = false, rows = [] } = {}) {
               db.calls.push([sql, values]);
               if (fail) throw new Error('D1 down');
               if (!sql.startsWith('INSERT INTO waitlist')) return { meta: { changes: 1 } };
-              const [email, lang, privacy_edition, created_at] = values;
+              const [email, lang, privacy_edition, created_at, variant] = values;
               if (db.rows.has(email)) return { meta: { changes: 0 } };
-              db.rows.set(email, { email, lang, privacy_edition, created_at });
+              db.rows.set(email, { email, lang, privacy_edition, created_at, variant });
               return { meta: { changes: 1 } };
             },
           };
@@ -85,8 +85,8 @@ test('S01: new address is recorded and redirects to the page language', async ()
   assert.equal(res.status, 303);
   assert.equal(res.headers.get('Location'), 'https://obscurawriter.com/en/paid.html#waitlist-ok');
   assert.equal(db.calls.length, 1);
-  assert.deepEqual(db.calls[0][1], ['ann@example.com', 'en', '2026-11-15', '2026-11-16T10:20:30Z']);
-  assert.match(db.calls[0][0], /^INSERT INTO waitlist \(email, lang, privacy_edition, created_at\) VALUES \(\?, \?, \?, \?\) ON CONFLICT\(email\) DO NOTHING$/);
+  assert.deepEqual(db.calls[0][1], ['ann@example.com', 'en', '2026-11-15', '2026-11-16T10:20:30Z', null]);
+  assert.match(db.calls[0][0], /^INSERT INTO waitlist \(email, lang, privacy_edition, created_at, variant\) VALUES \(\?, \?, \?, \?, \?\) ON CONFLICT\(email\) DO NOTHING$/);
 });
 
 test('S01: unknown lang falls back to uk', async () => {
@@ -325,4 +325,28 @@ test('S09: scheduled hands purge to waitUntil', async () => {
     console.log = quiet;
   }
   assert.deepEqual(db.calls, [['DELETE FROM waitlist WHERE created_at < ?', ['2026-11-16T03:17:00Z']]]);
+});
+
+test('S11: low and high are stored with the row', async () => {
+  for (const variant of ['low', 'high']) {
+    const db = fakeDb();
+    await handle(form({ ...GOOD, email: `${variant}@example.com`, variant }), env(db), deps());
+    assert.equal(db.rows.get(`${variant}@example.com`).variant, variant);
+  }
+});
+
+test('S11: any other or missing variant is stored as NULL', async () => {
+  for (const variant of [undefined, '', 'LOW', 'mid', 'low ']) {
+    const db = fakeDb();
+    const fields = { ...GOOD };
+    if (variant !== undefined) fields.variant = variant;
+    await handle(form(fields), env(db), deps());
+    assert.equal(db.rows.get('ann@example.com').variant, null, String(variant));
+  }
+});
+
+test('S11: a repeated address keeps its first variant', async () => {
+  const db = fakeDb({ rows: [{ email: 'ann@example.com', lang: 'uk', privacy_edition: 'x', created_at: 'y', variant: 'low' }] });
+  await handle(form({ ...GOOD, email: 'ANN@example.com', variant: 'high' }), env(db), deps());
+  assert.equal(db.rows.get('ann@example.com').variant, 'low');
 });

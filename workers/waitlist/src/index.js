@@ -11,7 +11,7 @@ const FORM_TYPE = 'application/x-www-form-urlencoded';
 // One @, visible ASCII without spaces, a domain of non-empty dot-separated labels with at least one dot.
 const EMAIL = /^[\x21-\x3f\x41-\x7e]+@[\x21-\x2d\x2f-\x3f\x41-\x7e]+(\.[\x21-\x2d\x2f-\x3f\x41-\x7e]+)+$/;
 const INSERT =
-  'INSERT INTO waitlist (email, lang, privacy_edition, created_at) VALUES (?, ?, ?, ?) ON CONFLICT(email) DO NOTHING';
+  'INSERT INTO waitlist (email, lang, privacy_edition, created_at, variant) VALUES (?, ?, ?, ?, ?) ON CONFLICT(email) DO NOTHING';
 const SITEVERIFY = 'https://challenges.cloudflare.com/turnstile/v0/siteverify';
 
 function defaultLog(entry) {
@@ -21,6 +21,11 @@ function defaultLog(entry) {
 export function normalizeEmail(raw) {
   const email = String(raw ?? '').trim().toLowerCase();
   return email.length <= 254 && EMAIL.test(email) ? email : null;
+}
+
+// #408: the price variant the visitor saw; exactly 'low' or 'high', anything else is stored as NULL.
+export function normalizeVariant(raw) {
+  return raw === 'low' || raw === 'high' ? raw : null;
 }
 
 export function allowedOrigins(env) {
@@ -84,7 +89,7 @@ export async function handle(request, env, deps = {}) {
   if (check?.success !== true || check.hostname !== new URL(origin).hostname) return result('captcha');
 
   try {
-    await env.DB.prepare(INSERT).bind(email, lang, env.PRIVACY_EDITION, stamp(now())).run();
+    await env.DB.prepare(INSERT).bind(email, lang, env.PRIVACY_EDITION, stamp(now()), normalizeVariant(fields.get('variant'))).run();
   } catch (error) {
     return result('error', error?.name ?? 'Error');
   }
