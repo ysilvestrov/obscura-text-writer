@@ -528,7 +528,7 @@ def test_package_version_of_the_project_is_1_0_1_0():
     import tomllib
     project = tomllib.loads((ROOT / 'pyproject.toml').read_text(encoding='utf-8'))['project']
     plugin = json.loads((ROOT / 'integrations/claude/obscura/.claude-plugin/plugin.json').read_text(encoding='utf-8'))
-    assert package_version(project['version']) == '1.0.1.0'
+    assert package_version(project['version']) == '1.0.2.0'
     assert plugin['version'] == project['version']
 
 
