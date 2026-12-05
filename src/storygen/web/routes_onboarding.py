@@ -6,6 +6,8 @@ from fastapi.responses import JSONResponse
 from pydantic import Field
 
 from ..domain import DomainModel, RevisionConflict
+from ..onboarding.ages import range_ages, write_ages
+from ..onboarding.first_scenes import first_scenes
 from ..onboarding.key_check import check_key
 from ..onboarding.bundles import bundle_options, load_bundles, materialize
 from ..onboarding.route import (ROUTE_CHANGED, DefaultRoute, apply_all, apply_all_preview, apply_route, load_route,
@@ -90,3 +92,17 @@ def openrouter_key(body: KeyIn, request: Request):
     if result.reason == 'env_set':
         return JSONResponse(result.model_dump(), status_code=409)
     return result
+
+
+class AgesIn(DomainModel):
+    expected_revision: int = Field(ge=0)
+    ages: dict[str, str] = Field(min_length=1, max_length=200)
+
+
+@router.post('/api/stories/{story_id}/onboarding/ages')
+def onboarding_ages(story_id: str, body: AgesIn, request: Request):
+    """ONBOARDING-WIZARD (step 6.3): the author's ages for the participants of the first chapters."""
+    repo = request.app.state.repo
+    saved = write_ages(repo, story_id, body.expected_revision, body.ages)
+    view = repo.context_view(story_id)
+    return {'revision': saved['revision'], 'ages': range_ages(view, view.get_story(story_id), first_scenes(view))}

@@ -11307,6 +11307,20 @@
         "tests/storage/test_stylist_mode.py::test_default_mode_stays_out_of_the_payload",
         "tests/storage/test_stylist_mode.py::test_http_switch"
       ]
+    },
+    {
+      "id": "ONBOARDING-WIZARD-S01",
+      "requirement": "ONBOARDING-WIZARD",
+      "scope": "Вік і склад сцен діапазону: вердикти scene_ages, запис відомості «Вік:», ревізія, рейтинг сцени.",
+      "tests": [
+        "tests/onboarding/test_ages.py::test_no_adult_scenes_none",
+        "tests/onboarding/test_ages.py::test_missing_and_minor",
+        "tests/onboarding/test_ages.py::test_empty_cast",
+        "tests/onboarding/test_ages.py::test_write_ages_appends_line",
+        "tests/onboarding/test_ages.py::test_write_ages_stale_revision",
+        "tests/onboarding/test_ages.py::test_endpoint_writes_and_answers",
+        "tests/onboarding/test_ages.py::test_scene_rating_override"
+      ]
     }
   ]
 }
