@@ -10102,6 +10102,20 @@
       ]
     },
     {
+      "id": "ONBOARDING-ROUTE-S05",
+      "requirement": "ONBOARDING-ROUTE",
+      "scope": "Причина пошкодженого пресета, рядок стану на сторінках твору та його переклади; браузерна поведінка «Застосувати ще раз» — Playwright.",
+      "tests": [
+        "tests/onboarding/test_route_status_text.py::test_damaged_preset_reason_is_plain",
+        "tests/web/test_route_status_ui.py::test_route_status_line_on_story_pages",
+        "tests/web/test_route_status_ui.py::test_route_status_texts_are_translated"
+      ],
+      "manual": {
+        "procedure": "docs/verification/manual.md#route-status-browser",
+        "reason": "check_docs.py індексує лише pytest; Playwright cases tests/web/browser/welcome.spec.mjs виконуються окремим runner, цей зв’язок не є доказом виконання."
+      }
+    },
+    {
       "id": "ONBOARDING-KEY-S01",
       "requirement": "ONBOARDING-KEY",
       "scope": "Перевірка ключа з підміненим OpenRouter: збереження лише після 200, причини, ключ середовища, жодного виклику моделі.",
@@ -11433,6 +11447,18 @@
       ],
       "manual": {
         "procedure": "docs/verification/manual.md#welcome-first-browser",
+        "reason": "check_docs.py індексує лише pytest; Playwright cases tests/web/browser/welcome.spec.mjs виконуються окремим runner, цей зв’язок не є доказом виконання."
+      }
+    },
+    {
+      "id": "ONBOARDING-WIZARD-S10",
+      "requirement": "ONBOARDING-WIZARD",
+      "scope": "Сторінка майстра з розміткою результату; браузерна поведінка кроку 7 — Playwright.",
+      "tests": [
+        "tests/web/test_welcome_page.py::test_result_markup"
+      ],
+      "manual": {
+        "procedure": "docs/verification/manual.md#welcome-result-browser",
         "reason": "check_docs.py індексує лише pytest; Playwright cases tests/web/browser/welcome.spec.mjs виконуються окремим runner, цей зв’язок не є доказом виконання."
       }
     }

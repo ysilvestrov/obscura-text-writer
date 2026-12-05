@@ -37,6 +37,7 @@ export function installWelcome({document}){
     if(step==='mode')drawMode();
     if(step==='manuscript')drawManuscript();
     if(step==='first')first.draw();
+    if(step==='result')first.result();
   }
   main.querySelectorAll('[data-goto]').forEach(button=>button.addEventListener('click',()=>show(button.dataset.goto)));
 

@@ -277,3 +277,39 @@ test('next=topup: the account text; «Повторити» resumes the same run'
   await action.locator('#welcome-first-go').click();
   await sent;
 });
+
+// Step 7: the first chapters' memory is current; the rest of the book is offered with its price.
+test('результат: «Дообробити решту» відкриває перегляд з діапазоном решти книги',async({page,request})=>{
+  await withRoute(request);
+  const book=await (await request.post('/test-welcome-first',{data:{state:'result'}})).json();
+  await page.goto('/welcome');
+  await expect(page.locator('#welcome')).toHaveAttribute('data-step','result');
+  const result=page.locator('#welcome-result');
+  await expect(result).toContainText('Олена');
+  await expect(result).toContainText('Олена стояла на пірсі');
+  await expect(result).toContainText('Олена чекає на пірсі');
+  await expect(result.locator('#welcome-result-open')).toHaveAttribute('href',`/stories/${book.story_id}`);
+  const rest=result.locator('#welcome-result-rest');
+  await expect(rest).toContainText('до $');
+  await expect(rest).toContainText('очікувано');
+  const started=page.waitForRequest(req=>req.method()==='POST'&&req.url().endsWith('/api/runs'));
+  await rest.click();
+  const run=(await started).postDataJSON().request;
+  expect(run).toMatchObject({story_id:book.story_id,mode:'character_extract',extract_from_scene_id:book.scene_ids[1],
+    extract_until_scene_id:book.scene_ids[2]});
+  await expect(page).toHaveURL(new RegExp(`/stories/${book.story_id}/characters$`));
+});
+
+test('route-status показує причину; «Застосувати ще раз» прибирає рядок',async({page,request})=>{
+  await withRoute(request);
+  const {story_id}=await (await request.post('/test-route-failed')).json();
+  for(const path of [`/stories/${story_id}/settings`,`/stories/${story_id}`]){
+    await page.goto(path);
+    await expect(page.locator('#route-status')).toBeVisible();
+    await expect(page.locator('#route-status')).toContainText('Типові моделі не застосовано: Пресет типової дороги не знайдено');
+  }
+  await page.locator('#route-status-apply').click();
+  await expect(page.locator('#route-status')).toBeHidden();
+  await page.reload();
+  await expect(page.locator('#route-status')).toBeHidden();
+});

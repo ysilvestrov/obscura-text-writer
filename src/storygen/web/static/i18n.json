@@ -3334,7 +3334,22 @@
     "welcome.run.active": "триває",
     "welcome.run.stopped": "зупинено",
     "welcome.run.quota": "зупинено: рахунок",
-    "welcome.run.done": "готово"
+    "welcome.run.done": "готово",
+    "route_status.failed": "Типові моделі не застосовано: {p0}",
+    "route_status.apply": "Застосувати ще раз",
+    "route_status.applied": "Типові моделі застосовано",
+    "onboarding.server.preset_missing": "Пресет типової дороги не знайдено",
+    "onboarding.server.apply_failed": "Не вдалося застосувати типові моделі",
+    "onboarding.server.preset_damaged": "Пресет комплекту пошкоджено",
+    "onboarding.server.own_roles": "Твір уже має налаштовані ролі; змініть їх у налаштуваннях твору",
+    "welcome.result.characters": "Персонажі",
+    "welcome.result.memory": "Пам’ять перших розділів",
+    "welcome.result.open": "Відкрити книгу",
+    "welcome.result.rest": "Дообробити решту ({p0})",
+    "welcome.result.rest_note": "Пошук персонажів у решті книги піде на сторінці персонажів; там ви переглянете й приймете пропозицію, а пам’ять решти побудуєте з меню твору «Побудувати пам’ять».",
+    "welcome.result.no_cards": "Карток персонажів поки немає.",
+    "welcome.result.no_memory": "Записів пам’яті поки немає.",
+    "welcome.result.memory_row": "{p0}: {p1}"
   },
   "en": {
     "ui.save": "Save",
@@ -6671,6 +6686,21 @@
     "welcome.run.active": "in progress",
     "welcome.run.stopped": "stopped",
     "welcome.run.quota": "stopped: balance",
-    "welcome.run.done": "done"
+    "welcome.run.done": "done",
+    "route_status.failed": "Default models not applied: {p0}",
+    "route_status.apply": "Apply again",
+    "route_status.applied": "Default models applied",
+    "onboarding.server.preset_missing": "The default route preset was not found",
+    "onboarding.server.apply_failed": "Could not apply the default models",
+    "onboarding.server.preset_damaged": "The bundle preset is damaged",
+    "onboarding.server.own_roles": "The story already has its own roles; change them in the story settings",
+    "welcome.result.characters": "Characters",
+    "welcome.result.memory": "Memory of the first chapters",
+    "welcome.result.open": "Open the book",
+    "welcome.result.rest": "Process the rest ({p0})",
+    "welcome.result.rest_note": "The character search over the rest of the book continues on the characters page: review and accept the proposal there, then build the rest of the memory from the book menu, «Build memory».",
+    "welcome.result.no_cards": "No character cards yet.",
+    "welcome.result.no_memory": "No memory records yet.",
+    "welcome.result.memory_row": "{p0}: {p1}"
   }
 }

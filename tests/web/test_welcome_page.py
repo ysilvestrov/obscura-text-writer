@@ -93,3 +93,14 @@ def test_wizard_dialog_is_flat(client):
     dismiss_wizard(client.app.state.repo)
     library = client.get('/').text
     assert 'data-wizard' not in library and 'manuscript-import-rating-required' not in library
+
+
+def test_result_markup(client):
+    """ONBOARDING-WIZARD-S10: step 7 has the lists, «Відкрити книгу» and the hidden rest button, with catalog keys."""
+    page = client.get('/welcome').text
+    section = re.search(r'<section id="welcome-result".*?</section>', page, re.S).group(0)
+    for marker in ('id="welcome-result-cards"', 'id="welcome-result-memory"', 'id="welcome-result-open"', 'id="welcome-result-rest"'):
+        assert marker in section, marker
+    assert re.search(r'id="welcome-result-rest"[^>]*hidden', section)
+    for key in ('welcome.result.characters', 'welcome.result.memory', 'welcome.result.open', 'welcome.result.rest', 'welcome.result.rest_note'):
+        assert CATALOG['uk'].get(key) and CATALOG['en'].get(key), key

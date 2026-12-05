@@ -600,6 +600,7 @@ def main():
             prose=save_manual_prose(repo,scene.id,'Ранок: світло на воді.',repo.get_scene(scene.id).revision)
             if memory:
                 from storygen.memory.journal import MemoryJournal, _add_event
+                import json
                 from storygen.memory.service import save_scene_memory
                 event=_add_event('facts','Світло на воді',prose.id,'світло на воді',0)
                 journal=MemoryJournal(source_prose_ids=[prose.id],events=[event])
@@ -824,7 +825,7 @@ def main():
         @app.post('/test-welcome-first')
         def welcome_first_fixture(body: dict):
             """ONBOARDING-WIZARD step 6 (welcome.spec.mjs; call after a saved route): the wizard's book — two chapters of prose
-            with the route's roles — in one of the states {"state": "extract" | "review" | "ages" | "minors" | "topup"}.
+            with the route's roles — in one of the states {"state": "extract" | "review" | "ages" | "minors" | "topup" | "result"}.
             No model is called: a run the page starts meets the forbidden gateway and fails. Neutral text about a pier."""
             from datetime import datetime, timezone
             from storygen.domain import ContentRating, ManuscriptImportOrigin, StageAttempt, new_id
@@ -839,8 +840,9 @@ def main():
             adult = state in ('ages', 'minors')
             origin = ManuscriptImportOrigin(file_name='pirs.md', file_sha256='c'*64, imported_at=datetime.now(timezone.utc))
             story, scenes = publish_manuscript(repo, StoryCreate(title='Пірс на світанку', content_rating=ContentRating(sexual=1 if adult else 0, violence=0, themes=0)),
-                                               [('Пірс', 'Олена стояла на пірсі. Марко махнув їй з човна.', 'markdown', None, 9),
-                                                ('Шторм', 'Уночі Марко запалив маяк, і той світив до ранку.', 'markdown', None, 9)],
+                                               [('Пірс', 'Олена стояла на пірсі. Марко махнув їй з човна.', 'markdown', None, 8000 if state == 'result' else 9),
+                                                ('Шторм', 'Уночі Марко запалив маяк, і той світив до ранку.', 'markdown', None, 9)]
+                                               + ([('Ранок', 'Зранку човен повернувся до пірса.', 'markdown', None, 6)] if state == 'result' else []),
                                                origin, False)
             apply_route(repo, story.id)
             if adult:  # step 6 opens only with the consent (MODEL-003); step 5 covers giving it
@@ -848,10 +850,21 @@ def main():
                 grant_route_consent(repo, repo.get_story(story.id))
             if state != 'extract':
                 entries = [{'id': 'a1', 'text': 'Вік: 16', 'availability': 'timeless', 'origin': 'author'}] if state == 'minors' else []
+                if state == 'result':  # an accepted card: its first entry is the quote of the first mention
+                    entries = [{'id': 'q1', 'text': '«Олена стояла на пірсі»', 'availability': 'from_scene', 'available_from_scene_id': scenes[0].id,
+                                'origin': 'model', 'sources': [{'version_id': scenes[0].heads['prose'], 'quote': 'Олена стояла на пірсі'}]}]
                 publish_cards(repo, story, [card('A', 'Олена', entries)])
-            if state in ('ages', 'minors', 'topup'):
+            if state in ('ages', 'minors', 'topup', 'result'):
                 apply_cast(repo, story.id, {scene.id: ['A'] for scene in scenes}, repo.get_story(story.id).revision)
             scenes = [repo.get_scene(scene.id) for scene in scenes]
+            if state == 'result':  # the first chapters' memory is current: the wizard opens at step 7
+                import json
+                from storygen.memory.service import save_scene_memory
+                prose_id = scenes[0].heads['prose']
+                save_scene_memory(repo, scenes[0].id, json.dumps({'source_prose_ids': [prose_id], 'facts': [
+                    {'text': 'Олена чекає на пірсі, Марко пливе до неї.', 'source_version_id': prose_id, 'quote': 'Марко махнув їй з човна'}]},
+                    ensure_ascii=False), scenes[0].revision)
+                scenes = [repo.get_scene(scene.id) for scene in scenes]
             run_id = None
             if state == 'review':
                 quote = lambda scene, text: {'version_id': scene.heads['prose'], 'scene_id': scene.id, 'quote': text}
@@ -879,6 +892,13 @@ def main():
             record = load_record(repo)
             save_record(repo, record.model_copy(update={'story_id': story.id}), record.revision)
             return {'story_id': story.id, 'scene_ids': [scene.id for scene in scenes], 'run_id': run_id}
+
+        @app.post('/test-route-failed')
+        def test_route_failed():
+            """ONBOARDING-ROUTE: a story whose route was not applied (the kept reason), while the route itself is whole now."""
+            story = repo.create_story(StoryCreate(title='Без типових моделей'))
+            repo.onboarding('failure_set', story_id=story.id, reason='Пресет типової дороги не знайдено')
+            return {'story_id': story.id}
 
         uvicorn.run(app, host='127.0.0.1', port=port, log_level='warning')
 

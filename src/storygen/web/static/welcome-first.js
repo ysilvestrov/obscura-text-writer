@@ -171,5 +171,49 @@ export function installFirst({document,api,json,state,refresh,putState,show,fail
     box.append(el('p',null,()=>t('welcome.first.topup_about')),actions(link),actions(go(action.label,()=>resumeRun(run))));
   }
 
-  return {draw};
+  // Step 7: the cards with the quote of the first mention, the memory records of the range and the rest of the book. The
+  // rest's character search starts here with the preview's price; its review and the rest's memory build go on in the
+  // book's own pages (the characters page and the memory-build dialog), where both runs are seen as now.
+  async function result(){
+    clearTimeout(timer);
+    const ask=++epoch,current=state(),first=current.first,rest=current.rest;
+    if(!current.story||!first)return;
+    const open=$('welcome-result-open'),restButton=$('welcome-result-rest');
+    open.href=`/stories/${encodeURIComponent(current.story.id)}`;
+    restButton.hidden=true;$('welcome-result-rest-note').hidden=true;
+    const list=(id,rows,empty)=>$(id).replaceChildren(...(rows.length?rows:[el('li','muted',()=>t(empty))]));
+    const last=first.scene_ids.at(-1);
+    const [material,memory]=await Promise.all([api(`${storyPath()}/characters`,{fresh:true}),
+      last?api(`/api/scenes/${encodeURIComponent(last)}/memory-view`,{fresh:true}):{rows:[]}]);
+    if(ask!==epoch)return;
+    const quoted=text=>getLocale()==='en'?`“${text}”`:`«${text}»`;
+    list('welcome-result-cards',(material.cards||[]).map(card=>{
+      const row=document.createElement('li'),name=document.createElement('strong');name.textContent=card.name;row.append(name);
+      const quote=(card.entries||[]).flatMap(entry=>entry.sources||[])[0]?.quote;
+      if(quote)row.append(' ',el('span','muted',()=>quoted(quote)));
+      return row;
+    }),'welcome.result.no_cards');
+    list('welcome-result-memory',(memory.rows||[]).filter(row=>!row.closed).slice(0,12).map(row=>
+      el('li',null,()=>t('welcome.result.memory_row',{p0:row.source_title,p1:row.text}))),'welcome.result.no_memory');
+    if(!rest)return;
+    const scenes=(await api(storyPath(),{fresh:true})).scenes.filter(scene=>!scene.trashed_at).sort((a,b)=>a.position-b.position);
+    const lastScene=scenes.at(-1)?.id;
+    const plan=await api(`${storyPath()}/character-extract/preview`,json('POST',{group_words:5000,from_scene_id:rest.from_scene_id,until_scene_id:lastScene}));
+    if(ask!==epoch)return;
+    const upper=plan.cost?.total_usd??null,expected=rest.expected_usd?.extract??null;
+    say(restButton,()=>t('welcome.result.rest',{p0:[upper!=null?t('welcome.cost.upper',{p0:upper}):t('welcome.cost.upper_unknown'),
+      expected!=null?t('welcome.cost.expected',{p0:expected}):t('welcome.cost.expected_unknown')].join(', ')}));
+    restButton.hidden=!plan.ready;$('welcome-result-rest-note').hidden=!plan.ready;
+    restButton.onclick=async()=>{
+      restButton.disabled=true;
+      try{
+        await api('/api/runs',json('POST',{request_id:crypto.randomUUID(),request:{story_id:current.story.id,mode:'character_extract',
+          group_words:plan.group_words??5000,extract_plan_fingerprint:plan.plan_fingerprint,extract_from_scene_id:rest.from_scene_id,
+          extract_until_scene_id:lastScene}}));
+        globalThis.location.assign(`/stories/${encodeURIComponent(current.story.id)}/characters`);
+      }catch(error){failed(error)}finally{restButton.disabled=false}
+    };
+  }
+
+  return {draw,result:()=>result().catch(failed)};
 }
