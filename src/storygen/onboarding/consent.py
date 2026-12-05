@@ -3,7 +3,7 @@ preset at once, so the first writing run does not stop on it."""
 from ..providers.models import RoleSettings
 from ..authoring.blueprints import get_role_settings
 from ..providers.policy import endpoint, needs_consent, request_rating
-from .route import BASE_ROLES, _preset_roles, readable_route
+from .route import BASE_ROLES, PRESET_MISSING, _preset_roles, readable_route
 
 NO_ROUTE = 'Типову дорогу ще не збережено'
 
@@ -12,7 +12,10 @@ def _preset(repo) -> dict | None:
     route = readable_route(repo)
     if route is None:
         return None
-    roles = _preset_roles(repo, route)
+    try:
+        roles = _preset_roles(repo, route)
+    except (KeyError, ValueError):  # a preset that is gone or not JSON asks no consent and never breaks /welcome
+        return None
     return {name: RoleSettings.model_validate(roles[name]).provider for name in BASE_ROLES if name in roles}
 
 
@@ -47,7 +50,7 @@ def grant_route_consent(repo, story=None) -> list[str]:
     I-2); returns the roles."""
     preset = _preset(repo)
     if preset is None:
-        raise ValueError(NO_ROUTE)
+        raise ValueError(PRESET_MISSING if readable_route(repo) is not None else NO_ROUTE)
     providers = list(preset.items()) + (list(_story_roles(repo, story).items()) if story is not None else [])
     for name, provider in providers:
         repo.model_policy('set_consent', **_args(name, provider))

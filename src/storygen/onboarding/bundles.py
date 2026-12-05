@@ -65,12 +65,23 @@ def _settings(model: str = 'catalog'):
     return ProviderSettings(provider='openrouter', model=model, key_env=KEY_ENV)
 
 
+DISCOVERY_FAILED = 'Не вдалося отримати список моделей. Перевірте endpoint і серверний ключ.'
+CATALOG_OFFLINE = 'Немає з’єднання з OpenRouter; спробуйте ще раз'
+
+
 def _catalog(client) -> dict:
     from ..providers.discovery import discover_models
     if not resolve_key(KEY_ENV):
         raise ValueError(NO_KEY)
     # No repo: the tariffs come fresh from the catalog rows, not from a saved snapshot.
-    return {option.id: option for option in discover_models(_settings(), client)}
+    try:
+        options = discover_models(_settings(), client)
+    except ValueError as error:
+        # Wizard polish #5: the OpenRouter catalog is public, so a failed read is a connection problem, not the key.
+        if str(error) == DISCOVERY_FAILED:
+            raise ValueError(CATALOG_OFFLINE) from None
+        raise
+    return {option.id: option for option in options}
 
 
 def _fit(candidate: Candidate, option, role: str) -> Candidate | None:

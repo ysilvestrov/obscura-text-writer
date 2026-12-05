@@ -36,7 +36,7 @@ export function firstAction(first){
 }
 
 const ACTIVE=new Set(['queued','running','pause_requested','cancellation_requested']);
-const STOPPED=new Set(['paused','failed','interrupted']);
+const STOPPED=new Set(['paused','failed','interrupted','needs_review','alternative']);
 function runKey(run){
   if(!run)return 'welcome.run.none';
   if(ACTIVE.has(run.state))return 'welcome.run.active';

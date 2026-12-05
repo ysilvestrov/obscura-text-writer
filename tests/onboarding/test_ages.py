@@ -122,3 +122,13 @@ def test_unreadable_line_rewritten(app):
     olia = next(card for card in read_character_material(repo, story.id)['cards'] if card['id'] == ids['Оля'])
     assert [item['text'] for item in olia['entries']] == ['Доглядачка маяка.', 'Вік: 30']
     assert ages(repo, repo.get_story(story.id), scenes)['missing'] == []
+
+
+def test_dangling_cast_id_is_not_an_age_field(app):
+    # Wizard polish #7: a cast id with no card is a cast to fix, never an age input labelled with a raw id.
+    repo = app.state.repo
+    story, _ = book(repo, casts=())
+    scene = repo.create_scene(story.id, SceneCreate(title='Розділ', character_ids=[ids['Оля'], 'gone-card']))
+    found = ages(repo, story, [scene])
+    assert [item['card_id'] for item in found['missing']] == [ids['Оля']]
+    assert found['dangling'] == [{'card_id': 'gone-card', 'scene_ids': [scene.id]}]
