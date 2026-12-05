@@ -48,3 +48,42 @@ def test_grant_function_returns_roles(client):
 def test_no_route_400(client):
     answer = client.post('/api/onboarding/consent')
     assert answer.status_code == 400 and answer.json()['detail'].endswith('Типову дорогу ще не збережено')
+
+
+def own_memory(repo, story, model='synthetic/other-memory'):
+    from storygen.authoring.blueprints import save_role_settings
+    from storygen.providers.models import ProviderSettings
+    settings = RoleSettings(provider=ProviderSettings(provider='openrouter', model=model, key_env='OPENROUTER_API_KEY'))
+    return save_role_settings(repo, story.id, 'memory', settings, repo.get_story(story.id).revision)
+
+
+def test_story_roles_checked(client):
+    """Final review I-2: the run checks the story's own roles, so the wizard does too (a role differing from the preset)."""
+    with_route(client)
+    repo = client.app.state.repo
+    grant_route_consent(repo)
+    story = own_memory(repo, rated(repo, violence=1))
+    assert consent_missing(repo, story) == ['memory']
+
+
+def test_scene_rating_counts(client):
+    """Final review I-2: a scene rated above the story raises the rating the run checks (request_rating)."""
+    from storygen.domain import SceneCreate
+    with_route(client)
+    repo = client.app.state.repo
+    story = rated(repo)
+    scene = repo.create_scene(story.id, SceneCreate(title='Шторм'))
+    repo.update_scene_rating(scene.id, ContentRating(sexual=0, violence=2, themes=0), scene.revision)
+    assert consent_missing(repo, story) == []
+    assert consent_missing(repo, story, [scene.id]) == ROLES
+
+
+def test_grant_covers_wizard_story(client):
+    """Final review I-2: the consent step also records the wizard book's own models."""
+    with_route(client)
+    repo = client.app.state.repo
+    story = own_memory(repo, rated(repo, violence=1))
+    record = client.get('/api/onboarding/state').json()['record']
+    assert client.put('/api/onboarding/state', json={'expected_revision': record['revision'], 'story_id': story.id}).status_code == 200
+    assert client.post('/api/onboarding/consent').status_code == 200
+    assert consent_missing(repo, repo.get_story(story.id)) == []

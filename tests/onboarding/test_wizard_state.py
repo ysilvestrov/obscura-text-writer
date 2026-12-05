@@ -179,3 +179,30 @@ def test_expected_prices_in_state(client, monkeypatch):
     state = wizard_state(repo)
     assert state['first']['expected_usd'] == {'extract': '0.05', 'memory': '0.05'}
     assert (9000, 6) in seen and (9000, 3) in seen and (6000, 2) in seen
+
+
+def test_put_after_story_trashed(client):
+    """Final review I-3: a trashed wizard book does not block a PUT that never names it; the dead ids are dropped."""
+    with_route(client)
+    repo = client.app.state.repo
+    story, _ = chapters(repo)
+    run = stopped_run(repo, story, 'extract')
+    assert put(client, story_id=story.id, extract_run_id=run.id).status_code == 200
+    trash_story(repo, story.id, repo.get_story(story.id).revision)
+    answer = put(client, step='manuscript')
+    assert answer.status_code == 200, answer.text
+    assert answer.json()['story_id'] is None and answer.json()['extract_run_id'] is None
+    assert put(client, dismissed=True).status_code == 200
+
+
+def test_runs_from_facts_not_record(client):
+    """Final review I-4: a run the record never stored (window closed before the PUT, started from the workspace) is found."""
+    with_route(client)
+    repo = client.app.state.repo
+    story, _ = chapters(repo)
+    put(client, story_id=story.id)
+    running = stopped_run(repo, story, 'extract', state='running')
+    first = wizard_state(repo)['first']
+    assert first['extract'] == {'run_id': running.id, 'state': 'running', 'quota': False} and first['next'] == 'wait'
+    quota = stopped_run(repo, story, 'memory', {'category': 'quota', 'http_status': 402})
+    assert wizard_state(repo)['first']['memory']['run_id'] == quota.id
