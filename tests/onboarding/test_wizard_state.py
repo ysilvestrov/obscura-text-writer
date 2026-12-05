@@ -40,6 +40,9 @@ NO_AGES = {'missing': [], 'minors': [], 'empty_cast': []}
     (facts(extract=run_fact('completed'), cards_count=2, ages={**NO_AGES, 'missing': [{'card_id': 'a', 'name': 'А'}]}), 'ages'),
     (facts(extract=run_fact('completed'), cards_count=2, ages={**NO_AGES, 'empty_cast': ['s']}), 'ages'),
     (facts(extract=run_fact('completed'), cards_count=2, memory=run_fact('failed')), 'resume'),
+    # Wizard polish #11: a build stopped for a merge decision resumes, never offers a new paid build.
+    (facts(extract=run_fact('completed'), cards_count=2, ages=NO_AGES, memory=run_fact('needs_review')), 'resume'),
+    (facts(extract=run_fact('completed'), cards_count=2, ages=NO_AGES, memory=run_fact('alternative')), 'resume'),
     (facts(extract=run_fact('completed'), cards_count=2, ages=NO_AGES), 'build'),
     (facts(extract=run_fact('completed'), cards_count=0), 'build'),  # a search that found nobody still builds memory
 ])

@@ -156,7 +156,7 @@ export function installFirst({document,api,json,state,refresh,putState,show,fail
   const stopped=first=>[first.memory,first.extract].find(run=>run&&!ACTIVE.has(run.state)&&run.state!=='completed');
   async function resumeRun(run){await api(`/api/runs/${encodeURIComponent(run.run_id)}/resume`,json('POST',{repeat_interrupted:true}));await again()}  // the button is the person's decision to repeat the stopped stage
   async function resume(action,first,ask){
-    const run=first.memory&&['paused','failed','interrupted'].includes(first.memory.state)?first.memory:stopped(first);
+    const run=first.memory&&['paused','failed','interrupted','needs_review','alternative'].includes(first.memory.state)?first.memory:stopped(first);
     if(!run)return;
     const data=await api(`/api/runs/${encodeURIComponent(run.run_id)}`,{fresh:true});
     if(ask!==epoch)return;

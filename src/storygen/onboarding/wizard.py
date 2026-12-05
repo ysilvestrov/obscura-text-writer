@@ -22,7 +22,7 @@ from .route import readable_route
 STEPS = ('way', 'key', 'bundle', 'mode', 'manuscript', 'first', 'result')
 NEXT = ('consent', 'wait', 'topup', 'resume', 'review', 'extract', 'ages', 'build', 'done')
 ACTIVE = frozenset({'queued', 'running', 'pause_requested', 'cancellation_requested'})
-STOPPED = frozenset({'paused', 'failed', 'interrupted'})
+STOPPED = frozenset({'paused', 'failed', 'interrupted', 'needs_review', 'alternative'})  # every state resume accepts
 STORY_ABSENT = 'Твір майстра не знайдено або він у кошику'
 RUN_FOREIGN = 'Запуск не належить твору майстра'
 

@@ -101,7 +101,7 @@ def own_roles(repo, story_id: str) -> bool:
     route = readable_route(repo)
     try:
         return route is None or roles != _preset_roles(repo, route)
-    except KeyError:
+    except (KeyError, ValueError):  # a preset that is gone or not JSON: the story's roles are its own
         return True
 
 
@@ -191,6 +191,8 @@ def _plan(repo):
         built_in = _built_in_role_sets(repo)
     except json.JSONDecodeError:
         raise ValueError(PRESET_DAMAGED) from None
+    except KeyError:
+        raise ValueError(PRESET_MISSING) from None
     apply, skipped = [], []
     for story in repo.list_stories():
         locked = _read_only(repo, story.id)
