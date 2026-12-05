@@ -120,6 +120,9 @@ def main():
         app = create_app(AppSettings(data_dir=root/'data', env_file=root/'absent.env', port=port),
                          gateway_factory=forbidden_gateway, evaluator_factory=forbidden_gateway)
         repo = app.state.repo
+        # ONBOARDING-WIZARD: specs that open an empty library expect the library; welcome.spec.mjs reopens the wizard.
+        from tests.onboarding.helpers import dismiss_wizard
+        dismiss_wizard(repo)
         # SECURITY-002: specs never touch the real OS credential store or the keys of this machine.
         import os
         from storygen.providers import secrets

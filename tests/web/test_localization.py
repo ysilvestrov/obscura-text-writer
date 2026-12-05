@@ -1,4 +1,5 @@
 import json
+from tests.onboarding.helpers import dismiss_wizard
 from pathlib import Path
 import subprocess
 import pytest
@@ -26,6 +27,7 @@ def test_english_library_and_saved_override(tmp_path):
     from storygen.application.settings import AppSettings
     from storygen.web.app import create_app
     with TestClient(create_app(AppSettings(data_dir=tmp_path)),base_url='http://127.0.0.1:8765') as client:
+        dismiss_wizard(client.app.state.repo)  # the empty library shows the library, not the first-run wizard
         page=client.get('/',headers={'accept-language':'en-US,en;q=0.9'}).text
         assert '<html lang="en"' in page
         assert 'Library' in page and 'data-ui-locale="en"' in page

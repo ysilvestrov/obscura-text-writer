@@ -7,12 +7,14 @@ from fastapi.testclient import TestClient
 
 from storygen.application.settings import AppSettings
 from storygen.web.app import create_app
+from tests.onboarding.helpers import dismiss_wizard
 
 STATIC = Path(__file__).resolve().parents[2]/'src/storygen/web/static'
 
 
 def library(tmp_path) -> str:
     with TestClient(create_app(AppSettings(data_dir=tmp_path)), base_url='http://127.0.0.1:8765') as client:
+        dismiss_wizard(client.app.state.repo)  # the empty library shows the library, not the first-run wizard
         return client.get('/').text
 
 

@@ -159,3 +159,11 @@ def put_onboarding_state(body: StateUpdate, request: Request):
     updated = record.model_copy(update=changes)
     check_record(repo, updated)
     return save_record(repo, updated, body.expected_revision)
+
+
+@router.get('/welcome')
+def welcome_page(request: Request):
+    """ONBOARDING-WIZARD: the wizard page; it opens at the step the facts give."""
+    from ..onboarding.wizard import wizard_state
+    return request.app.state.templates.TemplateResponse(request=request, name='welcome.html',
+                                                        context={'step': wizard_state(request.app.state.repo)['step']})

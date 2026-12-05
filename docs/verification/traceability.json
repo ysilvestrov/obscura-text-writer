@@ -11373,6 +11373,20 @@
         "tests/onboarding/test_estimate.py::test_extract_calls",
         "tests/onboarding/test_wizard_state.py::test_expected_prices_in_state"
       ]
+    },
+    {
+      "id": "ONBOARDING-WIZARD-S06",
+      "requirement": "ONBOARDING-WIZARD",
+      "scope": "Перенаправлення, запрошення, закриття, меню, вибір режиму у формі, розмітка сторінки майстра.",
+      "tests": [
+        "tests/web/test_welcome_page.py::test_empty_library_redirects",
+        "tests/web/test_welcome_page.py::test_dismissed_no_redirect",
+        "tests/web/test_welcome_page.py::test_invite_with_stories",
+        "tests/web/test_welcome_page.py::test_form_preselects_route_mode",
+        "tests/web/test_welcome_page.py::test_menu_link",
+        "tests/web/test_welcome_page.py::test_welcome_markup",
+        "tests/web/test_welcome_page.py::test_welcome_reopens_at_facts"
+      ]
     }
   ]
 }
