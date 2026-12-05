@@ -1,0 +1,45 @@
+"""ONBOARDING (spec 2026-12-05): bundles against the live OpenRouter catalog and the default route record."""
+from typing import Literal
+
+from fastapi import APIRouter, Request
+from pydantic import Field
+
+from ..domain import DomainModel, RevisionConflict
+from ..onboarding.bundles import bundle_options, load_bundles, materialize
+from ..onboarding.route import ROUTE_CHANGED, DefaultRoute, load_route, save_route
+
+router = APIRouter()
+
+
+class RouteUpdate(DomainModel):
+    bundle_id: Literal['cheap', 'balanced', 'best']
+    budget_limit_usd: str = '5'
+    run_limit_usd: str = '1'
+    writing_mode: Literal['author', 'obscura'] = 'obscura'
+    expected_revision: int | None = Field(default=None, ge=0)
+
+
+@router.get('/api/onboarding/bundles')
+def bundles(request: Request):
+    return bundle_options(request.app.state.repo, None)
+
+
+@router.get('/api/onboarding/route')
+def route(request: Request):
+    return load_route(request.app.state.repo)
+
+
+@router.put('/api/onboarding/route')
+def put_route(body: RouteUpdate, request: Request):
+    repo = request.app.state.repo
+    current = load_route(repo)
+    # A stale revision fails before the catalog call and the preset write.
+    if (current.revision if current else None) != body.expected_revision:
+        raise RevisionConflict(ROUTE_CHANGED)
+    draft = dict(kind='openrouter', revision=0, profile_id='-', profile_version=1, budget_limit_usd=body.budget_limit_usd,
+                 run_limit_usd=body.run_limit_usd, writing_mode=body.writing_mode, bundle_id=body.bundle_id,
+                 bundle_data_version=load_bundles().data_version)
+    DefaultRoute.model_validate(draft)
+    profile_id, version = materialize(repo, body.bundle_id, None)
+    return save_route(repo, DefaultRoute.model_validate({**draft, 'profile_id': profile_id, 'profile_version': version}),
+                      body.expected_revision)

@@ -10023,6 +10023,33 @@
       ]
     },
     {
+      "id": "ONBOARDING-BUNDLES-S02",
+      "requirement": "ONBOARDING-BUNDLES",
+      "scope": "Вибір кандидатів за живим каталогом, ліміти, збіг Белетриста й Стиліста, пресет і тарифи.",
+      "tests": [
+        "tests/onboarding/test_materialize.py::test_first_available_candidate",
+        "tests/onboarding/test_materialize.py::test_retiring_candidate_skipped",
+        "tests/onboarding/test_materialize.py::test_writer_editor_collision",
+        "tests/onboarding/test_materialize.py::test_limits_from_catalog_or_candidate",
+        "tests/onboarding/test_materialize.py::test_materialize_idempotent",
+        "tests/onboarding/test_materialize.py::test_materialize_refreshes_tariffs",
+        "tests/onboarding/test_materialize.py::test_unavailable_bundle_refused",
+        "tests/onboarding/test_materialize.py::test_no_key_refused",
+        "tests/onboarding/test_route_record.py::test_bundles_endpoint_without_key"
+      ]
+    },
+    {
+      "id": "ONBOARDING-ROUTE-S01",
+      "requirement": "ONBOARDING-ROUTE",
+      "scope": "Запис типової дороги з CAS, типові ліміти й відсутність ключа.",
+      "tests": [
+        "tests/onboarding/test_route_record.py::test_defaults",
+        "tests/onboarding/test_route_record.py::test_route_cas",
+        "tests/onboarding/test_route_record.py::test_route_never_stores_key",
+        "tests/onboarding/test_route_record.py::test_route_endpoints"
+      ]
+    },
+    {
       "id": "VALID-AUDITOR-S01",
       "requirement": "VALID-AUDITOR",
       "scope": "Похідний Ревізор (провайдер редактора, ліміти планувальника, t=0.2), derived у GET, власний рядок після PUT, 422 для audit_prose, промпти етапів лише Ревізора.",

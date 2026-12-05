@@ -193,6 +193,8 @@ def create_app(settings: AppSettings, *, gateway_factory=None,evaluator_factory=
     app.include_router(provider_keys_router)
     from .routes_role_profiles import router as role_profiles_router
     app.include_router(role_profiles_router)
+    from .routes_onboarding import router as onboarding_router
+    app.include_router(onboarding_router)
     from .routes_characters import router as characters_router
     app.include_router(characters_router)
     from .routes_runs import router as runs_router
