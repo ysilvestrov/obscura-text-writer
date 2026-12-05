@@ -14,7 +14,7 @@ from ..providers.secrets import key_source
 from ..storage.scene_cast import view_cards
 from .ages import range_ages
 from .bundles import KEY_ENV
-from .consent import consent_missing
+from .consent import consent_missing, consent_models
 from .estimate import expected_usd, extract_calls
 from .first_scenes import first_scenes
 from .route import readable_route
@@ -176,7 +176,7 @@ def _first(repo, story, record) -> tuple[dict, dict | None]:
              'memory': _run_fact(repo, _latest_run(repo, story.id, 'rebuild_memory')), 'cards_count': _cards_count(view),
              'proposal_pending': proposal is not None, 'ages': range_ages(view, story, chosen),
              'memory_current': bool(chosen) and memory_build_target(view, until_scene_id=until)[1] == 0}
-    first = {**facts, 'scene_ids': chosen, 'titles': [by_id[id].title for id in chosen], 'words': words,
+    first = {**facts, 'consent_models': consent_models(repo, story, facts['consent_missing']), 'scene_ids': chosen, 'titles': [by_id[id].title for id in chosen], 'words': words,
              'until_scene_id': until, 'expected_usd': _prices(repo, role, words, len(chosen)), 'next': next_action(facts)}
     after = [scene for scene in scenes if scene.id not in set(chosen)]
     rest = None

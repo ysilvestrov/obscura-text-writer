@@ -58,8 +58,9 @@ def test_series_fields_follow_the_trial_in_store(tmp_path, store_edition):
     from storygen.storage.long_prose_trial import claim_target
     from datetime import datetime, timezone
     with TestClient(create_app(AppSettings(data_dir=tmp_path)), base_url='http://127.0.0.1:8765') as client:
-        free = client.get('/').text
         repo = client.app.state.repo
+        dismiss_wizard(repo)  # an empty library opens the wizard (ONBOARDING-WIZARD-S06); this test reads the library
+        free = client.get('/').text
         story = repo.create_story(StoryCreate(title='Книга'))
         claim_target(repo, story_id=story.id, series_id=None, now=datetime(2026, 11, 27, tzinfo=timezone.utc))
         used = client.get('/').text
@@ -74,7 +75,7 @@ def test_template_wraps_the_series_row_in_the_series_screen_gate():
     template = (Path(__file__).resolve().parents[2]/'src/storygen/web/templates/_manuscript_import_dialog.html').read_text(encoding='utf-8')
     for id in ('manuscript-import-series-row', 'manuscript-import-series-warning', 'manuscript-import-part-markers-row'):
         row = template.index(f'id="{id}"')
-        opened = template.rfind('{% if series_screen() %}', 0, row)
+        opened = template.rfind('{% if series_screen()', 0, row)  # «and not wizard»: the wizard's book is flat
         assert opened != -1 and template.find('{% endif %}', opened) > row, id
 
 

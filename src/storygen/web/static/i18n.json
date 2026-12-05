@@ -3287,7 +3287,16 @@
     "onboarding.server.no_writer": "Немає доступної моделі Белетриста",
     "onboarding.server.no_editor": "Немає доступної моделі Стиліста",
     "onboarding.server.no_memory": "Немає доступної моделі Архіваріуса",
-    "onboarding.server.no_editor_distinct": "Немає доступної моделі Стиліста, відмінної від Белетриста"
+    "onboarding.server.no_editor_distinct": "Немає доступної моделі Стиліста, відмінної від Белетриста",
+    "welcome.manuscript.rating_intro": "Чи є в книжці насильство, сцени для дорослих, лайка чи важкі теми? Виберіть рівень для кожного рядка: 0 — немає, 1 — є, але без графічних подробиць, 2 — відверто. Від рейтингу залежить, що моделі погодяться обробляти.",
+    "welcome.manuscript.rating_required": "Виберіть рівень для кожного рядка рейтингу — без нього не імпортувати.",
+    "welcome.manuscript.parts_flat": "Частини книги стануть звичайними розділами.",
+    "welcome.manuscript.current": "Ваш твір: «{p0}».",
+    "welcome.consent.title": "Згода на моделі комплекту",
+    "welcome.consent.models": "Моделі, яким потрібна згода:",
+    "welcome.consent.agree": "Погоджуюся",
+    "welcome.consent.needed": "Без згоди пам’ять не побудувати: моделі отримуватимуть твір із рейтингом вище 0.",
+    "welcome.consent.role": "{p0}: {p1}"
   },
   "en": {
     "ui.save": "Save",
@@ -6577,6 +6586,15 @@
     "onboarding.server.no_writer": "No available Belletrist model",
     "onboarding.server.no_editor": "No available Redactor model",
     "onboarding.server.no_memory": "No available Archivist model",
-    "onboarding.server.no_editor_distinct": "No available Redactor model other than the Belletrist"
+    "onboarding.server.no_editor_distinct": "No available Redactor model other than the Belletrist",
+    "welcome.manuscript.rating_intro": "Does the book have violence, adult scenes, swearing or hard themes? Pick a level for each line: 0 — none, 1 — present but not graphic, 2 — explicit. The rating decides what the models will agree to process.",
+    "welcome.manuscript.rating_required": "Pick a level for each rating line; the import needs it.",
+    "welcome.manuscript.parts_flat": "The book’s parts will become ordinary chapters.",
+    "welcome.manuscript.current": "Your book: «{p0}».",
+    "welcome.consent.title": "Consent for the bundle models",
+    "welcome.consent.models": "Models that need consent:",
+    "welcome.consent.agree": "I agree",
+    "welcome.consent.needed": "Memory cannot be built without consent: the models will receive a book rated above 0.",
+    "welcome.consent.role": "{p0}: {p1}"
   }
 }

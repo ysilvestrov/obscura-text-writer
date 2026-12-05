@@ -79,3 +79,17 @@ def test_welcome_markup(client):
 def test_welcome_reopens_at_facts(client):
     with_route(client)
     assert re.search(r'<main id="welcome" data-step="manuscript"', client.get('/welcome').text)
+
+
+def test_wizard_dialog_is_flat(client):
+    """ONBOARDING-WIZARD step 5: the wizard's import dialog has no series, trial or part markers, and explains the rating."""
+    dialog = client.get('/welcome').text
+    dialog = dialog[dialog.index('<dialog id="manuscript-import-dialog"'):]
+    assert re.match(r'<dialog id="manuscript-import-dialog"[^>]*data-wizard="1"', dialog)
+    for absent in ('manuscript-import-series-row', 'manuscript-import-trial-row', 'manuscript-import-part-markers-row'):
+        assert f'id="{absent}"' not in dialog, absent
+    for present in ('manuscript-import-rating-required', 'manuscript-import-parts-flat', 'welcome.manuscript.rating_intro'):
+        assert present in dialog, present
+    dismiss_wizard(client.app.state.repo)
+    library = client.get('/').text
+    assert 'data-wizard' not in library and 'manuscript-import-rating-required' not in library

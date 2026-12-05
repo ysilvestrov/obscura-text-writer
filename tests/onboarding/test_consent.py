@@ -87,3 +87,14 @@ def test_grant_covers_wizard_story(client):
     assert client.put('/api/onboarding/state', json={'expected_revision': record['revision'], 'story_id': story.id}).status_code == 200
     assert client.post('/api/onboarding/consent').status_code == 200
     assert consent_missing(repo, repo.get_story(story.id)) == []
+
+
+def test_consent_models_named(client):
+    """ONBOARDING-WIZARD step 5: the consent block names each model, the story's own where it has one."""
+    from storygen.onboarding.consent import consent_models
+    with_route(client)
+    repo = client.app.state.repo
+    story = own_memory(repo, rated(repo, violence=1))
+    models = consent_models(repo, story, ['writer', 'memory'])
+    preset = RoleSettings.model_validate(_preset_roles(repo, load_route(repo))['writer']).provider.model
+    assert models == [{'role': 'writer', 'model': preset}, {'role': 'memory', 'model': 'synthetic/other-memory'}]

@@ -27,12 +27,14 @@ export function installWelcome({document}){
   const failed=error=>say(status,()=>diagnostic(error.message));
 
   function show(step){
+    if(step==='first'&&state?.first?.consent_missing?.length)step='manuscript';  // no step 6 without consent (MODEL-003)
     main.dataset.step=step;
     for(const section of sections)section.hidden=section.dataset.step!==step;
     say(status,()=>'');
     if(step==='key'){replacing=false;say($('welcome-key-result'),()=>'');drawKey()}
     if(step==='bundle')loadBundles();
     if(step==='mode')drawMode();
+    if(step==='manuscript')drawManuscript();
   }
   main.querySelectorAll('[data-goto]').forEach(button=>button.addEventListener('click',()=>show(button.dataset.goto)));
 
@@ -157,6 +159,34 @@ export function installWelcome({document}){
   });
   $('welcome-apply-all-next').addEventListener('click',finish);
 
+  // Step 5: the manuscript through the library's import dialog (wizard mode: rating required, a flat book) or the built-in
+  // sample; then the consent for the bundle models when the book's rating needs it.
+  const ROLE_KEYS={planner:'m_38c94c25c4af',writer:'m_75515c07207a',editor:'m_65d42cf1679c',memory:'role.memory'};  // roles.py
+  function drawManuscript(){
+    const current=$('welcome-manuscript-current'),missing=state.first?.consent_missing||[];
+    current.hidden=!state.story;
+    if(state.story)say(current,()=>t('welcome.manuscript.current',{p0:state.story.title}));
+    $('welcome-consent').hidden=!missing.length;
+    $('welcome-consent-models').replaceChildren(...(state.first?.consent_models||[]).map(item=>{
+      const row=document.createElement('li');say(row,()=>t('welcome.consent.role',{p0:t(ROLE_KEYS[item.role]||item.role),p1:item.model}));return row;
+    }));
+    $('welcome-manuscript-next').hidden=!state.story||missing.length>0;
+  }
+  async function imported(storyId){
+    try{await putState({story_id:storyId});await refresh();show(state.step)}catch(error){failed(error)}
+  }
+  $('welcome-sample').addEventListener('click',async()=>{
+    const button=$('welcome-sample');button.disabled=true;
+    try{const book=await api('/api/onboarding/sample',json('POST',{language:getLocale()==='en'?'en':'uk'}));await imported(book.story_id)}
+    catch(error){failed(error)}finally{button.disabled=false}
+  });
+  $('welcome-consent-agree').addEventListener('click',async()=>{
+    const button=$('welcome-consent-agree');button.disabled=true;
+    try{await api('/api/onboarding/consent',json('POST',{}));await refresh();show(state.step)}
+    catch(error){failed(error)}finally{button.disabled=false}
+  });
+  $('welcome-manuscript-next').addEventListener('click',()=>show('first'));
+
   refresh().then(()=>show(main.dataset.step)).catch(failed);
-  return {main,show};
+  return {main,show,imported};
 }

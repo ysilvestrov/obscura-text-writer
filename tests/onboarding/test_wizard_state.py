@@ -206,3 +206,13 @@ def test_runs_from_facts_not_record(client):
     assert first['extract'] == {'run_id': running.id, 'state': 'running', 'quota': False} and first['next'] == 'wait'
     quota = stopped_run(repo, story, 'memory', {'category': 'quota', 'http_status': 402})
     assert wizard_state(repo)['first']['memory']['run_id'] == quota.id
+
+
+def test_consent_models_in_state(client):
+    with_route(client)
+    repo = client.app.state.repo
+    story, _ = chapters(repo, rating=0)
+    repo.update_story_rating(story.id, ContentRating(sexual=0, violence=1, themes=0), repo.get_story(story.id).revision)
+    put(client, story_id=story.id)
+    first = wizard_state(repo)['first']
+    assert first['next'] == 'consent' and [item['role'] for item in first['consent_models']] == first['consent_missing']

@@ -11408,6 +11408,21 @@
         "procedure": "docs/verification/manual.md#welcome-steps-browser",
         "reason": "check_docs.py індексує лише pytest; Playwright cases tests/web/browser/welcome.spec.mjs виконуються окремим runner, цей зв’язок не є доказом виконання."
       }
+    },
+    {
+      "id": "ONBOARDING-WIZARD-S08",
+      "requirement": "ONBOARDING-WIZARD",
+      "scope": "Діалог імпорту з колбеком і в режимі майстра, плаский шаблон діалогу на сторінці майстра, назви моделей для згоди; браузерна поведінка — Playwright.",
+      "tests": [
+        "tests/web/test_manuscript_import_callback_js.py::test_import_dialog_callback_and_wizard_mode",
+        "tests/web/test_welcome_page.py::test_wizard_dialog_is_flat",
+        "tests/onboarding/test_consent.py::test_consent_models_named",
+        "tests/onboarding/test_wizard_state.py::test_consent_models_in_state"
+      ],
+      "manual": {
+        "procedure": "docs/verification/manual.md#welcome-manuscript-browser",
+        "reason": "check_docs.py індексує лише pytest; Playwright cases tests/web/browser/welcome.spec.mjs виконуються окремим runner, цей зв’язок не є доказом виконання."
+      }
     }
   ]
 }

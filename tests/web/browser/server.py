@@ -801,6 +801,16 @@ def main():
             # {"open": false} — the same, but the wizard is closed again (as every other spec expects);
             # {"env_key": "..."} also sets OPENROUTER_API_KEY in the server's environment.
             from storygen.storage.onboarding_store import ROUTE_KEY, STATE_KEY
+            from storygen.onboarding.route import BASE_ROLES, _preset_roles, load_route
+            from storygen.providers.models import RoleSettings
+            from storygen.providers.policy import endpoint
+            route = load_route(repo)
+            if route is not None:  # the consent step's records go with the route, so every project starts without them
+                for name, raw in _preset_roles(repo, route).items():
+                    if name in BASE_ROLES:
+                        provider = RoleSettings.model_validate(raw).provider
+                        repo.model_policy('delete_consent', role=name, provider=provider.provider,
+                                          base_url=endpoint(provider), model=provider.model)
             with repo.db.connection() as db:
                 db.execute('DELETE FROM app_settings WHERE key IN (?,?)', (ROUTE_KEY, STATE_KEY))
             if not body.get('open', True):

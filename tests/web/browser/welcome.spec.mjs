@@ -113,3 +113,86 @@ test('with books, the apply-all preview names a manually changed book as skipped
   await expect(block.locator('.welcome-apply-skipped')).toContainText('змінено вручну, пропущено');
   await noSideScroll(page);
 });
+
+// Step 5: a saved route (the fake catalog) and a key from the environment; the wizard opens at the manuscript.
+async function withRoute(request){
+  await reset(request,{env_key:'sk-or-v1-good'});
+  const saved=await request.put('/api/onboarding/route',{data:{bundle_id:'cheap',expected_revision:null}});
+  expect(saved.ok()).toBeTruthy();
+}
+const manuscript=async(request,parts=false)=>{
+  const fixture=await (await request.post('/test-manuscript-import'+(parts?'?parts=true':''))).json();
+  return {name:'manuscript.md',mimeType:'text/markdown',buffer:Buffer.from(fixture.md_base64,'base64')};
+};
+async function previewIn(page,file){
+  await page.locator('#manuscript-import-open').click();
+  const dialog=page.locator('#manuscript-import-dialog');
+  await expect(dialog).toBeVisible();
+  await dialog.locator('#manuscript-import-file').setInputFiles(file);
+  await expect(dialog.locator('#manuscript-import-scenes .manuscript-import-scene-title').first()).toBeVisible();
+  return dialog;
+}
+
+test('«У мене немає рукопису» → the sample book, then the memory of the first chapters',async({page,request})=>{
+  await withRoute(request);
+  await page.goto('/welcome');
+  await expect(page.locator('#welcome')).toHaveAttribute('data-step','manuscript');
+  await page.locator('#welcome-sample').click();
+  await expect(page.locator('#welcome')).toHaveAttribute('data-step','first');
+  await expect(page.locator('#welcome-first')).toBeVisible();
+  const state=await (await request.get('/api/onboarding/state')).json();
+  expect(state.story.title).toBe('Годинник на вулиці Липовій');
+});
+
+test('no rating → «Імпортувати» disabled; 0/1/0 → the consent block; «Погоджуюся» → step 6',async({page,request})=>{
+  await withRoute(request);
+  await page.goto('/welcome');
+  const dialog=await previewIn(page,await manuscript(request));
+  await expect(dialog.locator('#manuscript-import-trial-row')).toHaveCount(0);
+  await expect(dialog.locator('#manuscript-import-series-row')).toHaveCount(0);
+  await expect(dialog.locator('#manuscript-import-submit')).toBeDisabled();
+  await expect(dialog.locator('#manuscript-import-rating-required')).toBeVisible();
+  await dialog.locator('#manuscript-import-rating-sexual').selectOption('0');
+  await dialog.locator('#manuscript-import-rating-violence').selectOption('1');
+  await dialog.locator('#manuscript-import-rating-themes').selectOption('0');
+  await expect(dialog.locator('#manuscript-import-submit')).toBeEnabled();
+  await dialog.locator('#manuscript-import-submit').click();
+  await expect(dialog).toBeHidden();
+  const consent=page.locator('#welcome-consent');
+  await expect(consent).toBeVisible();
+  await expect(consent.locator('#welcome-consent-models li')).toHaveCount(4);
+  await expect(page.locator('#welcome-manuscript-next')).toBeHidden();
+  await page.locator('#welcome-consent-agree').click();
+  await expect(page.locator('#welcome')).toHaveAttribute('data-step','first');
+  await noSideScroll(page);
+});
+
+test.describe('Store edition',()=>{
+  test.afterEach(async({request})=>{await request.post('/test-build-edition',{data:{edition:'full'}})});
+  test('level 2 of sexual content is not offered',async({page,request})=>{
+    await withRoute(request);
+    await request.post('/test-build-edition',{data:{edition:'store'}});
+    await page.goto('/welcome');
+    const dialog=await previewIn(page,await manuscript(request));
+    const level2=dialog.locator('#manuscript-import-rating-sexual option[value="2"]');
+    await expect(level2).toHaveJSProperty('disabled',true);  // also hidden: a hidden option is never «disabled» to Playwright
+    await expect(dialog.locator('#manuscript-import-rating-violence option[value="2"]')).toHaveJSProperty('disabled',false);
+  });
+});
+
+test('a manuscript with parts → «стануть звичайними розділами», a book without parts',async({page,request})=>{
+  await withRoute(request);
+  await page.goto('/welcome');
+  const dialog=await previewIn(page,await manuscript(request,true));
+  await expect(dialog.locator('#manuscript-import-parts-flat')).toHaveText('Частини книги стануть звичайними розділами.');
+  for(const axis of ['sexual','violence','themes'])await dialog.locator('#manuscript-import-rating-'+axis).selectOption('0');
+  const sent=page.waitForRequest(req=>req.method()==='POST'&&/\/api\/manuscript-import\/[^/]+$/.test(req.url())&&!req.url().endsWith('/preview'));
+  await dialog.locator('#manuscript-import-submit').click();
+  const body=(await sent).postDataJSON();
+  expect(body.parts).toEqual([]);
+  expect(body.scenes.some(scene=>'part_index' in scene)).toBe(false);
+  await expect(page.locator('#welcome')).toHaveAttribute('data-step','first');
+  const state=await (await request.get('/api/onboarding/state')).json();
+  const book=await (await request.get(`/api/stories/${state.story.id}`)).json();
+  expect(book.story.book_structure??null).toBeNull();  // a flat book: the page shows one implicit part, the story stores none
+});

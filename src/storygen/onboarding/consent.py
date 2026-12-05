@@ -36,6 +36,12 @@ def consent_missing(repo, story, scene_ids=()) -> list[str]:
             and repo.model_policy('get_consent', **_args(name, providers[name])) is None]
 
 
+def consent_models(repo, story, roles) -> list[dict]:
+    """The model behind each of `roles` for the consent block: the story's own role, else the route preset's."""
+    providers = {**(_preset(repo) or {}), **_story_roles(repo, story)}
+    return [{'role': name, 'model': providers[name].model} for name in roles if name in providers]
+
+
 def grant_route_consent(repo, story=None) -> list[str]:
     """Record consent for every role of the route preset and, with `story`, for that story's own roles (final review
     I-2); returns the roles."""
