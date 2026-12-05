@@ -1,0 +1,181 @@
+"""ONBOARDING-WIZARD (spec 2026-12-05 §6): the wizard's step and the next action of step 6 come from facts, never from a
+saved step alone."""
+import pytest
+
+from storygen.authoring.trash import trash_story
+from storygen.domain import ContentRating, SceneCreate, StageAttempt, StoryCreate, new_id
+from storygen.onboarding import wizard
+from storygen.onboarding.route import apply_route, load_route
+from storygen.onboarding.wizard import WizardRecord, entry, next_action, save_record, wizard_state
+from storygen.run_models import Run, RunRequest
+from tests.onboarding.helpers import dismiss_wizard
+from tests.onboarding.test_route_apply import client, with_route  # noqa: F401 (fixture)
+
+
+def facts(**changes):
+    base = {'consent_missing': [], 'extract': None, 'memory': None, 'cards_count': 0, 'proposal_pending': False,
+            'ages': None, 'memory_current': False}
+    return {**base, **changes}
+
+
+def run_fact(state, quota=False):
+    return {'run_id': 'r', 'state': state, 'quota': quota}
+
+
+NO_AGES = {'missing': [], 'minors': [], 'empty_cast': []}
+
+
+@pytest.mark.parametrize('given,expected', [
+    (facts(consent_missing=['memory'], extract=run_fact('running')), 'consent'),
+    (facts(extract=run_fact('running')), 'wait'),
+    (facts(memory=run_fact('pause_requested'), cards_count=2), 'wait'),
+    (facts(memory=run_fact('failed', quota=True), cards_count=2), 'topup'),
+    (facts(extract=run_fact('failed', quota=True)), 'topup'),
+    (facts(memory_current=True, cards_count=2), 'done'),
+    (facts(extract=run_fact('paused')), 'resume'),
+    (facts(extract=run_fact('interrupted')), 'resume'),
+    (facts(extract=run_fact('completed'), proposal_pending=True), 'review'),
+    (facts(), 'extract'),
+    (facts(extract=run_fact('cancelled')), 'extract'),
+    (facts(extract=run_fact('completed'), cards_count=2, ages={**NO_AGES, 'missing': [{'card_id': 'a', 'name': 'А'}]}), 'ages'),
+    (facts(extract=run_fact('completed'), cards_count=2, ages={**NO_AGES, 'empty_cast': ['s']}), 'ages'),
+    (facts(extract=run_fact('completed'), cards_count=2, memory=run_fact('failed')), 'resume'),
+    (facts(extract=run_fact('completed'), cards_count=2, ages=NO_AGES), 'build'),
+    (facts(extract=run_fact('completed'), cards_count=0), 'build'),  # a search that found nobody still builds memory
+])
+def test_next_order(given, expected):
+    assert next_action(given) == expected
+
+
+def chapters(repo, count=5, words=3000, rating=0):
+    story = repo.create_story(StoryCreate(title='Маяк'))
+    story = repo.update_story_rating(story.id, ContentRating(sexual=rating, violence=0, themes=0), story.revision)
+    scenes = [repo.create_scene(story.id, SceneCreate(title=f'Розділ {n + 1}', target_words=words)) for n in range(count)]
+    if load_route(repo) is not None:  # as POST /api/stories: the story receives the route's memory role and budget
+        apply_route(repo, story.id)
+    return repo.get_story(story.id), scenes
+
+
+def put(client, **body):
+    record = wizard.load_record(client.app.state.repo)
+    return client.put('/api/onboarding/state', json={'expected_revision': record.revision, **body})
+
+
+def test_step_way_then_key_then_bundle(client, monkeypatch):
+    monkeypatch.delenv('OPENROUTER_API_KEY')
+    repo = client.app.state.repo
+    assert wizard_state(repo)['step'] == 'way'
+    assert put(client, step='key').status_code == 200
+    assert wizard_state(repo)['step'] == 'key'
+    monkeypatch.setenv('OPENROUTER_API_KEY', 'sk-or-v1-synthetic')
+    state = wizard_state(repo)
+    assert state['step'] == 'bundle' and state['key'] == {'present': True, 'source': 'env'}
+    with_route(client)
+    assert wizard_state(repo)['step'] == 'manuscript'
+
+
+def test_trashed_story_is_absent(client):
+    with_route(client)
+    repo = client.app.state.repo
+    story, _ = chapters(repo)
+    assert put(client, story_id=story.id).status_code == 200
+    assert wizard_state(repo)['step'] == 'first'
+    trash_story(repo, story.id, repo.get_story(story.id).revision)
+    state = wizard_state(repo)
+    assert state['step'] == 'manuscript' and state['story'] is None and state['first'] is None
+
+
+def test_first_range_is_first_scenes(client):
+    with_route(client)
+    repo = client.app.state.repo
+    story, scenes = chapters(repo)
+    put(client, story_id=story.id)
+    first = wizard_state(repo)['first']
+    assert first['scene_ids'] == [scene.id for scene in scenes[:3]] and first['until_scene_id'] == scenes[2].id
+    assert first['words'] == 9000 and first['titles'] == ['Розділ 1', 'Розділ 2', 'Розділ 3']
+    assert first['next'] == 'extract'
+    rest = wizard_state(repo)['rest']
+    assert rest['from_scene_id'] == scenes[3].id and rest['scene_count'] == 2 and rest['words'] == 6000
+
+
+def stopped_run(repo, story, mode, failure=None, state='failed'):
+    request = (RunRequest(story_id=story.id, mode='character_extract', group_words=5000) if mode == 'extract' else
+               RunRequest(story_id=story.id, mode='rebuild_memory', scene_id=repo.list_scenes(story.id)[0].id))
+    run, _ = repo.enqueue_run(Run(id=new_id(), story_id=story.id, request_id=new_id(), request=request, state=state, tasks=[]))
+    context = {'generation_failure': failure} if failure else {}
+    repo.save_attempt(StageAttempt(id=new_id(), run_id=run.id, story_id=story.id, scene_id=repo.list_scenes(story.id)[0].id, stage='memory', state='failed',
+                                   context=context, partial_path='partial.txt', error='HTTP 402'))
+    return run
+
+
+def test_quota_stop(client, monkeypatch):
+    with_route(client)
+    repo = client.app.state.repo
+    story, _ = chapters(repo)
+    monkeypatch.setattr(wizard, '_cards_count', lambda view: 2)
+    quota = stopped_run(repo, story, 'memory', {'category': 'quota', 'http_status': 402})
+    put(client, story_id=story.id, memory_run_id=quota.id)
+    assert wizard_state(repo)['first']['memory'] == {'run_id': quota.id, 'state': 'failed', 'quota': True}
+    assert wizard_state(repo)['first']['next'] == 'topup'
+    other = stopped_run(repo, story, 'memory', {'category': 'timeout'})
+    put(client, memory_run_id=other.id)
+    assert wizard_state(repo)['first']['next'] == 'resume'
+
+
+def test_reopened_mid_chain(client, monkeypatch):
+    with_route(client)
+    repo = client.app.state.repo
+    story, _ = chapters(repo)
+    done = stopped_run(repo, story, 'extract', state='completed')
+    monkeypatch.setattr(wizard, 'current_proposal', lambda repo, story_id: {'run_id': done.id})
+    put(client, story_id=story.id, extract_run_id=done.id, step='result')
+    state = wizard_state(repo)
+    assert state['step'] == 'first' and state['first']['next'] == 'review'
+
+
+def test_memory_current_is_result(client, monkeypatch):
+    with_route(client)
+    repo = client.app.state.repo
+    story, scenes = chapters(repo)
+    monkeypatch.setattr(wizard, 'memory_build_target', lambda view, until_scene_id=None: (None, 0))
+    put(client, story_id=story.id)
+    state = wizard_state(repo)
+    assert state['step'] == 'result' and state['first']['next'] == 'done' and state['rest']['from_scene_id'] == scenes[3].id
+
+
+def test_entry(client):
+    repo = client.app.state.repo
+    assert entry(repo) == 'welcome'
+    chapters(repo)
+    assert entry(repo) == 'invite'
+    dismiss_wizard(repo)
+    assert entry(repo) is None
+    save_record(repo, WizardRecord(revision=0), wizard.load_record(repo).revision)  # «dismissed» cleared
+    with_route(client)
+    assert entry(repo) is None
+
+
+def test_state_put_cas_and_checks(client, tmp_path):
+    with_route(client)
+    repo = client.app.state.repo
+    story, _ = chapters(repo)
+    assert put(client, story_id=story.id).status_code == 200
+    assert client.put('/api/onboarding/state', json={'expected_revision': 0, 'step': 'key'}).status_code == 409
+    other, _ = chapters(repo)
+    foreign = stopped_run(repo, other, 'extract')
+    assert put(client, extract_run_id=foreign.id).status_code == 400
+    assert put(client, story_id='no-such-story').status_code == 400
+    trash_story(repo, other.id, repo.get_story(other.id).revision)
+    assert put(client, story_id=other.id).status_code == 400
+
+
+def test_expected_prices_in_state(client, monkeypatch):
+    with_route(client)
+    repo = client.app.state.repo
+    story, _ = chapters(repo)
+    seen = []
+    monkeypatch.setattr(wizard, 'expected_usd', lambda repo, role, words, calls: seen.append((words, calls)) or '0.05')
+    put(client, story_id=story.id)
+    state = wizard_state(repo)
+    assert state['first']['expected_usd'] == {'extract': '0.05', 'memory': '0.05'}
+    assert (9000, 6) in seen and (9000, 3) in seen and (6000, 2) in seen

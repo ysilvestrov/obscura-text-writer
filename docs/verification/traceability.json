@@ -11345,6 +11345,34 @@
         "tests/onboarding/test_sample.py::test_sample_store_edition",
         "tests/onboarding/test_sample.py::test_unknown_language_422"
       ]
+    },
+    {
+      "id": "ONBOARDING-WIZARD-S04",
+      "requirement": "ONBOARDING-WIZARD",
+      "scope": "Порядок next_action, крок із фактів, твір у кошику, квота з помилки спроби, вхід із бібліотеки, PUT стану.",
+      "tests": [
+        "tests/onboarding/test_wizard_state.py::test_next_order",
+        "tests/onboarding/test_wizard_state.py::test_step_way_then_key_then_bundle",
+        "tests/onboarding/test_wizard_state.py::test_trashed_story_is_absent",
+        "tests/onboarding/test_wizard_state.py::test_first_range_is_first_scenes",
+        "tests/onboarding/test_wizard_state.py::test_quota_stop",
+        "tests/onboarding/test_wizard_state.py::test_reopened_mid_chain",
+        "tests/onboarding/test_wizard_state.py::test_memory_current_is_result",
+        "tests/onboarding/test_wizard_state.py::test_entry",
+        "tests/onboarding/test_wizard_state.py::test_state_put_cas_and_checks"
+      ]
+    },
+    {
+      "id": "ONBOARDING-WIZARD-S05",
+      "requirement": "ONBOARDING-WIZARD",
+      "scope": "Формула очікуваної ціни, кількість викликів пошуку, ціни в стані майстра.",
+      "tests": [
+        "tests/onboarding/test_estimate.py::test_formula",
+        "tests/onboarding/test_estimate.py::test_rounds_up_to_a_cent",
+        "tests/onboarding/test_estimate.py::test_no_tariff_none",
+        "tests/onboarding/test_estimate.py::test_extract_calls",
+        "tests/onboarding/test_wizard_state.py::test_expected_prices_in_state"
+      ]
     }
   ]
 }

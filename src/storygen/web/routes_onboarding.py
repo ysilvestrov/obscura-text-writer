@@ -124,3 +124,38 @@ def onboarding_sample(body: SampleIn, request: Request):
     """ONBOARDING-WIZARD (step 5): «У мене немає рукопису» — the built-in sample as a new book."""
     from ..onboarding.sample import import_sample
     return import_sample(request.app.state.repo, body.language)
+
+
+class StateUpdate(DomainModel):
+    expected_revision: int = Field(ge=0)
+    step: Literal['way', 'key', 'bundle', 'mode', 'manuscript', 'first', 'result'] | None = None
+    route_kind: Literal['openrouter'] | None = None
+    story_id: str | None = Field(default=None, max_length=200)
+    extract_run_id: str | None = Field(default=None, max_length=200)
+    memory_run_id: str | None = Field(default=None, max_length=200)
+    dismissed: bool | None = None
+
+
+@router.get('/api/onboarding/state')
+def onboarding_state(request: Request):
+    """ONBOARDING-WIZARD: the step and the next action of step 6, from facts."""
+    from ..onboarding.wizard import wizard_state
+    return wizard_state(request.app.state.repo)
+
+
+@router.put('/api/onboarding/state')
+def put_onboarding_state(body: StateUpdate, request: Request):
+    """Only the fields sent change; a new book clears the run ids of the previous one."""
+    from ..domain import now
+    from ..onboarding.wizard import check_record, load_record, save_record
+    repo = request.app.state.repo
+    record = load_record(repo)
+    changes = body.model_dump(exclude_unset=True, exclude={'expected_revision', 'dismissed'})
+    if 'story_id' in changes and changes['story_id'] != record.story_id:
+        changes.setdefault('extract_run_id', None)
+        changes.setdefault('memory_run_id', None)
+    if body.dismissed is not None:
+        changes['dismissed_at'] = now() if body.dismissed else None
+    updated = record.model_copy(update=changes)
+    check_record(repo, updated)
+    return save_record(repo, updated, body.expected_revision)

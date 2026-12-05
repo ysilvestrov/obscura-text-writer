@@ -40,6 +40,7 @@ ALLOWED = {
     ('POST', '/api/onboarding/route/apply-all/preview'): 'перегляд не змінює творів',
     ('POST', '/api/onboarding/route/apply-all'): 'сам пропускає книги лише для читання (onboarding.route._read_only)',
     ('POST', '/api/onboarding/consent'): 'згода на моделі — налаштування застосунку, не твору',
+    ('PUT', '/api/onboarding/state'): 'стан майстра — налаштування застосунку, не твору',
     ('POST', '/api/onboarding/sample'): 'створює нову книгу зразка без частин і серії, як імпорт без пробного періоду',
     ('POST', '/api/app-window/open-external'): 'відкриває зовнішнє посилання у браузері, не змінює твору (DESKTOP-001-S08)',
     ('POST', '/api/connect/claude-desktop'): 'підключення Claude стосується застосунку, не твору',
