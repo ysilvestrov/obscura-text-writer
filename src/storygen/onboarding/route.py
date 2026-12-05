@@ -1,6 +1,7 @@
 """ONBOARDING-ROUTE (spec 2026-12-05 §2): the default route new stories receive; never holds a key, only the preset it names."""
 import logging
-from decimal import Decimal, InvalidOperation
+import re
+from decimal import Decimal
 from typing import Literal
 
 from pydantic import Field, model_validator
@@ -12,11 +13,13 @@ logger = logging.getLogger(__name__)
 
 
 def _usd(value: str) -> Decimal:
-    try:
-        amount = Decimal(value)
-    except InvalidOperation:
-        raise ValueError('Ліміт має бути сумою в доларах') from None
-    if not amount.is_finite() or amount <= 0:
+    """A plain ASCII amount the billing policy can store (final review I-2: never a route that fails every story)."""
+    from ..billing.models import money
+    if not isinstance(value, str) or not re.fullmatch(r'[0-9]{1,10}(\.[0-9]{1,9})?', value):
+        raise ValueError('Ліміт має бути сумою в доларах, наприклад 5 або 0.5')
+    money(value)
+    amount = Decimal(value)
+    if amount <= 0:
         raise ValueError('Ліміт має бути додатною сумою')
     return amount
 
@@ -56,27 +59,61 @@ PRESET_MISSING = 'Пресет типової дороги не знайдено
 APPLY_FAILED = 'Не вдалося застосувати типові моделі'
 
 
+def readable_route(repo) -> DefaultRoute | None:
+    """The route for creating stories: a record this version cannot read (a newer kind, damage) counts as no route, so it
+    never blocks or duplicates a new story (final review, re-graded)."""
+    try:
+        return load_route(repo)
+    except ValueError:
+        logger.warning('Типову дорогу не прочитано; нові твори створюються без неї')
+        return None
+
+
 def creation_mode(repo, requested: str | None) -> Literal['chat', 'obscura', 'author']:
     """An explicit mode wins; otherwise the route's mode; without a route the story is written in the chat, as before."""
     if requested is not None:
         return requested
-    route = load_route(repo)
+    route = readable_route(repo)
     return route.writing_mode if route else 'chat'
 
 
 def route_failure(repo, story_id: str) -> str | None:
-    return repo.onboarding('failure_get', story_id=story_id)
+    """The kept reason, unless the author has since given the story roles of their own (final review I-2)."""
+    reason = repo.onboarding('failure_get', story_id=story_id)
+    if reason is not None and own_roles(repo, story_id):
+        repo.onboarding('failure_set', story_id=story_id, reason=None)
+        return None
+    return reason
+
+
+def _preset_roles(repo, route: DefaultRoute) -> dict:
+    document = repo.role_profiles('read', profile_id=route.profile_id, version=route.profile_version)['document']
+    return {name: role['settings'] for name, role in document['roles'].items() if name in BASE_ROLES}
+
+
+def own_roles(repo, story_id: str) -> bool:
+    """The story has base roles that are not the route's preset (set by the author, or the preset is gone)."""
+    roles = _base(repo.read_role_settings(story_id))
+    if not roles:
+        return False
+    route = readable_route(repo)
+    try:
+        return route is None or roles != _preset_roles(repo, route)
+    except KeyError:
+        return True
 
 
 def apply_route(repo, story_id: str) -> str | None:
     """Give the story the route's preset, then its budget where it has none. None: applied, or there is no route."""
     from ..billing.service import set_limit
     from ..role_profiles import apply_profile
-    route = load_route(repo)
+    route = readable_route(repo)
     if route is None:
         return None
     try:
-        apply_profile(repo, story_id, route.profile_id, route.profile_version, repo.get_story(story_id).revision)
+        # A story that already carries the preset (a retry after a failed budget write) keeps its roles as they are.
+        if _base(repo.read_role_settings(story_id)) != _preset_roles(repo, route):
+            apply_profile(repo, story_id, route.profile_id, route.profile_version, repo.get_story(story_id).revision)
         try:
             set_limit(repo, 'story:' + story_id, route.budget_limit_usd, 0, route.run_limit_usd)
         except RevisionConflict:

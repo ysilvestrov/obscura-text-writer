@@ -9,7 +9,7 @@ from ..domain import DomainModel, RevisionConflict
 from ..onboarding.key_check import check_key
 from ..onboarding.bundles import bundle_options, load_bundles, materialize
 from ..onboarding.route import (ROUTE_CHANGED, DefaultRoute, apply_all, apply_all_preview, apply_route, load_route,
-                               route_failure, save_route)
+                               own_roles, route_failure, save_route)
 
 router = APIRouter()
 
@@ -61,7 +61,7 @@ def route_apply(story_id: str, request: Request):
     repo.get_story(story_id)
     if load_route(repo) is None:
         raise ValueError('Типову дорогу ще не збережено')
-    if repo.read_role_settings(story_id):
+    if own_roles(repo, story_id):
         raise RevisionConflict('Твір уже має налаштовані ролі; змініть їх у налаштуваннях твору')
     return {'failed': apply_route(repo, story_id)}
 

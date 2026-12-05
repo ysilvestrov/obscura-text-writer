@@ -62,10 +62,13 @@ def finished_prose(view, scene) -> bool:
     return bool(prose and prose.complete and prose.kind in {'edited', 'manual'})
 
 
-def memory_build_buildable(view, count: int) -> bool:
-    """Whether the build of the last `count` active scenes can start as far as prose goes: every one of them has finished
-    prose (owner, 25.11.2026: the menu item stays hidden until then). False when there is nothing to build."""
+def memory_build_buildable(view, count: int, until_scene_id: str | None = None) -> bool:
+    """Whether the build of the last `count` active scenes (of the range up to `until_scene_id`, when given) can start as
+    far as prose goes: every one of them has finished prose (owner, 25.11.2026: the menu item stays hidden until then).
+    False when there is nothing to build."""
     scenes = sorted((s for s in view.list_scenes(view.story.id) if not s.trashed_at), key=lambda s: s.position)
+    if until_scene_id is not None and scenes:  # ONBOARDING §5, final review I-1: the targets end at the range end
+        scenes = scene_range(scenes, scenes[0], until_scene_id)
     return count > 0 and all(finished_prose(view, scene) for scene in scenes[len(scenes) - count:])
 
 

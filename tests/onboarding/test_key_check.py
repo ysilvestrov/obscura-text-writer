@@ -86,3 +86,18 @@ def test_no_model_call(secret_store):
     check_key(KEY, openrouter(seen=seen))
     check_key(None, openrouter(seen=seen))
     assert [request.url.path for request in seen] == ['/api/v1/key', '/api/v1/key']
+
+
+def test_pasted_key_is_trimmed(secret_store):
+    """Final review I-3: a key pasted with surrounding spaces or a newline is the same key."""
+    seen = []
+    result = check_key(f'  {KEY}\n', openrouter(seen=seen))
+    assert result.ok is True and secret_store.items['OPENROUTER_API_KEY'] == KEY
+    assert seen[0].headers['authorization'] == f'Bearer {KEY}'
+
+
+def test_non_ascii_key_is_invalid(secret_store):
+    """Final review I-3: a key with non-ASCII letters is `invalid`, never an encoding error."""
+    seen = []
+    result = check_key('sk-or-v1-abcсxyz', openrouter(seen=seen))
+    assert (result.ok, result.reason) == (False, 'invalid') and seen == [] and secret_store.items == {}

@@ -71,3 +71,10 @@ def test_bundles_endpoint_without_key(client, monkeypatch):
     monkeypatch.setattr('storygen.onboarding.bundles.resolve_key', lambda _name: None)
     response = client.get('/api/onboarding/bundles')
     assert response.status_code == 400 and response.json()['detail'].endswith('Спершу збережіть ключ OpenRouter')
+
+
+@pytest.mark.parametrize('value', ['99999999999999999999', '5_0', '٥', '1e3', ' 5', '-1', 'NaN'])
+def test_route_rejects_limits_billing_cannot_store(value):
+    """Final review I-2: a route limit is a plain amount the billing policy accepts, or the route is refused."""
+    with pytest.raises(ValueError):
+        route(budget_limit_usd=value, run_limit_usd='0.5')

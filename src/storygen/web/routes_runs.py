@@ -96,7 +96,7 @@ def memory_build(story_id: str,request: Request,until: str | None = None):
         scene_id,count=memory_build_target(view,until_scene_id=until)  # ONBOARDING §5: the first chapters only
     except ValueError as error:
         raise HTTPException(400,str(error)) from error
-    return {'scene_id':scene_id,'count':count,'buildable':memory_build_buildable(view,count)}
+    return {'scene_id':scene_id,'count':count,'buildable':memory_build_buildable(view,count,until)}
 
 
 class CastInfer(DomainModel):

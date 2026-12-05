@@ -26,11 +26,13 @@ class KeyCheck(DomainModel):
 
 
 def _well_formed(value: str) -> bool:
-    return bool(value) and len(value) <= MAX_LENGTH and not any(ch.isspace() for ch in value)
+    return bool(value) and len(value) <= MAX_LENGTH and value.isascii() and not any(ch.isspace() for ch in value)
 
 
 def check_key(value: str | None, client: httpx.Client | None = None) -> KeyCheck:
     """`value` None checks the key Obscura already has; a value is stored only after a 200 with limit left."""
+    if value is not None:
+        value = value.strip()  # a paste often brings a space or a newline along (final review I-3)
     if value is not None and key_source(KEY_ENV) == 'env':
         return KeyCheck(ok=False, reason='env_set', source='env')
     key = value if value is not None else resolve_key(KEY_ENV)

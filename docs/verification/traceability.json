@@ -4451,7 +4451,9 @@
         "tests/characters/test_extract_range.py::test_range_plan_counts_existing_cards",
         "tests/mcp/test_bridge_extract_range.py::test_start_run_passes_range",
         "tests/mcp/test_bridge_extract_range.py::test_range_needs_both_ends",
-        "tests/mcp/test_bridge_extract_range.py::test_preview_route_range"
+        "tests/mcp/test_bridge_extract_range.py::test_preview_route_range",
+        "tests/generation/test_extract_range_run.py::test_resume_keeps_range",
+        "tests/generation/test_extract_range_run.py::test_second_pass_sees_accepted_cards"
       ]
     },
     {
@@ -10058,7 +10060,8 @@
         "tests/onboarding/test_route_record.py::test_defaults",
         "tests/onboarding/test_route_record.py::test_route_cas",
         "tests/onboarding/test_route_record.py::test_route_never_stores_key",
-        "tests/onboarding/test_route_record.py::test_route_endpoints"
+        "tests/onboarding/test_route_record.py::test_route_endpoints",
+        "tests/onboarding/test_route_record.py::test_route_rejects_limits_billing_cannot_store"
       ]
     },
     {
@@ -10071,7 +10074,8 @@
         "tests/onboarding/test_route_apply.py::test_no_route_unchanged",
         "tests/onboarding/test_route_apply.py::test_import_gets_route_and_mode",
         "tests/onboarding/test_route_apply.py::test_series_book_and_bible_get_route",
-        "tests/onboarding/test_route_apply.py::test_bench_and_restore_skip_route"
+        "tests/onboarding/test_route_apply.py::test_bench_and_restore_skip_route",
+        "tests/onboarding/test_route_apply.py::test_unreadable_route_never_blocks_creation"
       ]
     },
     {
@@ -10080,7 +10084,9 @@
       "scope": "Маркер збою, попередження імпорту й повторне застосування.",
       "tests": [
         "tests/onboarding/test_route_apply.py::test_broken_profile_still_creates_story",
-        "tests/onboarding/test_route_apply.py::test_retry_apply"
+        "tests/onboarding/test_route_apply.py::test_retry_apply",
+        "tests/onboarding/test_route_apply.py::test_retry_fills_missing_budget",
+        "tests/onboarding/test_route_apply.py::test_own_roles_clear_the_banner"
       ]
     },
     {
@@ -10108,7 +10114,9 @@
         "tests/onboarding/test_key_check.py::test_free_tier_flag",
         "tests/onboarding/test_key_check.py::test_env_key_blocks_replace",
         "tests/onboarding/test_key_check.py::test_no_key_at_all",
-        "tests/onboarding/test_key_check.py::test_no_model_call"
+        "tests/onboarding/test_key_check.py::test_no_model_call",
+        "tests/onboarding/test_key_check.py::test_pasted_key_is_trimmed",
+        "tests/onboarding/test_key_check.py::test_non_ascii_key_is_invalid"
       ]
     },
     {
@@ -10928,7 +10936,8 @@
         "tests/generation/test_memory_build_range.py::test_memory_build_endpoint_until",
         "tests/generation/test_memory_build_range.py::test_readiness_route_passes_until",
         "tests/mcp/test_bridge_memory_range.py::test_start_run_passes_until",
-        "tests/mcp/test_bridge_memory_range.py::test_until_only_for_rebuild_memory"
+        "tests/mcp/test_bridge_memory_range.py::test_until_only_for_rebuild_memory",
+        "tests/generation/test_memory_build_range.py::test_buildable_looks_only_at_the_range"
       ]
     },
     {

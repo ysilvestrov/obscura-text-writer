@@ -72,3 +72,15 @@ def test_readiness_route_passes_until(tmp_path):
                     params={**params, 'memory_until_scene_id': scenes[1].id}).json()['operations']['rebuild_memory']
     assert part['plan_fingerprint'] != whole['plan_fingerprint']
     assert part['plan_fingerprint'] == preview(repo, rebuild(story, scenes[0], memory_until_scene_id=scenes[1].id))['plan_fingerprint']
+
+
+def test_buildable_looks_only_at_the_range(tmp_path):
+    """Final review I-1: `buildable` judges the targets inside the range, not the last scenes of the whole book."""
+    repo, story, scenes = written_book(tmp_path, [TEXTS[0], TEXTS[0], TEXTS[0], '', ''])
+    http = TestClient(create_app(AppSettings(data_dir=tmp_path)), base_url='http://127.0.0.1:8765')
+    data = http.get(f'/api/stories/{story.id}/memory-build', params={'until': scenes[2].id}).json()
+    assert data == {'scene_id': scenes[0].id, 'count': 3, 'buildable': True}
+    repo2, story2, scenes2 = written_book(tmp_path / 'other', ['', TEXTS[0], TEXTS[0]])
+    http2 = TestClient(create_app(AppSettings(data_dir=tmp_path / 'other')), base_url='http://127.0.0.1:8765')
+    data = http2.get(f'/api/stories/{story2.id}/memory-build', params={'until': scenes2[1].id}).json()
+    assert data == {'scene_id': scenes2[0].id, 'count': 2, 'buildable': False}

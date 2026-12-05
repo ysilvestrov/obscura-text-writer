@@ -134,4 +134,47 @@ def test_retry_apply(client):
     assert retried.status_code == 200 and retried.json() == {'failed': None}
     assert has_route(client, story_id)
     assert client.get(f'/api/stories/{story_id}/route-status').json() == {'failed': None}
+    again = client.post(f'/api/stories/{story_id}/route/apply')
+    assert again.status_code == 200 and again.json() == {'failed': None} and has_route(client, story_id)
+
+
+def test_retry_fills_missing_budget(client, monkeypatch):
+    """Final review I-2: roles applied but the budget write failed — retry fills the budget instead of answering 409."""
+    import storygen.billing.service as service
+    with_route(client)
+    original = service.set_limit
+    monkeypatch.setattr(service, 'set_limit', lambda *a, **k: (_ for _ in ()).throw(ValueError('Бюджет не записано')))
+    story_id = client.post('/api/stories', json={'title': 'Без бюджету'}).json()['id']
+    assert client.get(f'/api/stories/{story_id}/route-status').json() == {'failed': 'Бюджет не записано'}
+    monkeypatch.setattr(service, 'set_limit', original)
+    retried = client.post(f'/api/stories/{story_id}/route/apply')
+    assert retried.status_code == 200 and retried.json() == {'failed': None}, retried.text
+    assert has_route(client, story_id)
+
+
+def test_own_roles_clear_the_banner(client):
+    """Final review I-2: once the author configures roles of their own, the old «not applied» line is gone."""
+    from storygen.authoring.blueprints import save_role_settings
+    from storygen.providers.models import ProviderSettings, RoleSettings
+    route = with_route(client)
+    repo = client.app.state.repo
+    with repo.db.connection() as db:
+        db.execute('DELETE FROM app_settings WHERE key=?', (f'role_profile:{route.profile_id}:{route.profile_version}',))
+    story_id = client.post('/api/stories', json={'title': 'Сам налаштую'}).json()['id']
+    assert client.get(f'/api/stories/{story_id}/route-status').json()['failed']
+    save_role_settings(repo, story_id, 'writer', RoleSettings(provider=ProviderSettings(model='my-local')), repo.get_story(story_id).revision)
+    assert client.get(f'/api/stories/{story_id}/route-status').json() == {'failed': None}
     assert client.post(f'/api/stories/{story_id}/route/apply').status_code == 409
+
+
+def test_unreadable_route_never_blocks_creation(client):
+    """Final review (re-graded): a route record this version cannot read (a newer kind, damage) is no route for new stories."""
+    repo = client.app.state.repo
+    with repo.db.connection() as db:
+        db.execute('INSERT OR REPLACE INTO app_settings VALUES(?,?)', ('default_route', '{"kind": "claude_chat", "revision": 1}'))
+    explicit = client.post('/api/stories', json={'title': 'Явний', 'writing_mode': 'obscura'})
+    implicit = client.post('/api/stories', json={'title': 'Неявний'})
+    assert explicit.status_code == 200 and implicit.status_code == 200, (explicit.text, implicit.text)
+    assert [s.title for s in repo.list_stories()].count('Явний') == 1
+    assert repo.get_story(implicit.json()['id']).writing_mode == 'chat'
+    assert client.get(f"/api/stories/{implicit.json()['id']}/route-status").json() == {'failed': None}
