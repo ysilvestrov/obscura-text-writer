@@ -98,3 +98,27 @@ def test_scene_rating_override(app):
     repo.update_scene_rating(first.id, ContentRating(sexual=0, violence=0, themes=0), first.revision)
     result = ages(repo, story, [scenes[0]])
     assert result is None
+
+
+def test_unreadable_age_refused(app):
+    """Final review I-1: an age the safeguard cannot read is refused, not appended as one more unreadable line."""
+    repo = app.state.repo
+    story, _ = book(repo)
+    with pytest.raises(ValueError, match='Вкажіть вік'):
+        write_ages(repo, story.id, story.revision, {ids['Оля']: 'повнолітня'})
+
+
+def test_unreadable_line_rewritten(app):
+    """Final review I-1: the card's unreadable age line takes the new value instead of staying beside it."""
+    repo = app.state.repo
+    story, scenes = book(repo)
+    cards = read_character_material(repo, story.id)['cards']
+    olia = next(card for card in cards if card['id'] == ids['Оля'])
+    olia['entries'].append(entry('o2', 'Вік: близько тридцяти'))
+    save_character_material(repo, story.id, cards, repo.get_story(story.id).revision)
+    story = repo.get_story(story.id)
+    assert ages(repo, story, scenes)['missing'] == [{'card_id': ids['Оля'], 'name': 'Оля'}]
+    write_ages(repo, story.id, story.revision, {ids['Оля']: '30'})
+    olia = next(card for card in read_character_material(repo, story.id)['cards'] if card['id'] == ids['Оля'])
+    assert [item['text'] for item in olia['entries']] == ['Доглядачка маяка.', 'Вік: 30']
+    assert ages(repo, repo.get_story(story.id), scenes)['missing'] == []

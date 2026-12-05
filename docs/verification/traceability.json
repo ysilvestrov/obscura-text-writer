@@ -11319,7 +11319,9 @@
         "tests/onboarding/test_ages.py::test_write_ages_appends_line",
         "tests/onboarding/test_ages.py::test_write_ages_stale_revision",
         "tests/onboarding/test_ages.py::test_endpoint_writes_and_answers",
-        "tests/onboarding/test_ages.py::test_scene_rating_override"
+        "tests/onboarding/test_ages.py::test_scene_rating_override",
+        "tests/onboarding/test_ages.py::test_unreadable_age_refused",
+        "tests/onboarding/test_ages.py::test_unreadable_line_rewritten"
       ]
     },
     {
@@ -11332,7 +11334,10 @@
         "tests/onboarding/test_consent.py::test_no_route_needs_none",
         "tests/onboarding/test_consent.py::test_grant_then_none",
         "tests/onboarding/test_consent.py::test_grant_function_returns_roles",
-        "tests/onboarding/test_consent.py::test_no_route_400"
+        "tests/onboarding/test_consent.py::test_no_route_400",
+        "tests/onboarding/test_consent.py::test_story_roles_checked",
+        "tests/onboarding/test_consent.py::test_scene_rating_counts",
+        "tests/onboarding/test_consent.py::test_grant_covers_wizard_story"
       ]
     },
     {
@@ -11359,7 +11364,9 @@
         "tests/onboarding/test_wizard_state.py::test_reopened_mid_chain",
         "tests/onboarding/test_wizard_state.py::test_memory_current_is_result",
         "tests/onboarding/test_wizard_state.py::test_entry",
-        "tests/onboarding/test_wizard_state.py::test_state_put_cas_and_checks"
+        "tests/onboarding/test_wizard_state.py::test_state_put_cas_and_checks",
+        "tests/onboarding/test_wizard_state.py::test_put_after_story_trashed",
+        "tests/onboarding/test_wizard_state.py::test_runs_from_facts_not_record"
       ]
     },
     {

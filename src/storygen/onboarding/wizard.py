@@ -61,6 +61,19 @@ def _active_story(repo, story_id):
     return story  # get_story refuses a trashed story (KeyError)
 
 
+def wizard_story(repo, record: WizardRecord):
+    """The wizard's book when it is still an active story, else None."""
+    return _active_story(repo, record.story_id)
+
+
+def prune_record(repo, record: WizardRecord) -> WizardRecord:
+    """A wizard book trashed or deleted since it was stored is dropped with its runs, so a PUT that never names it is not
+    refused for it (final review I-3); a PUT that names a dead book is still refused by `check_record`."""
+    if record.story_id and _active_story(repo, record.story_id) is None:
+        return record.model_copy(update={'story_id': None, 'extract_run_id': None, 'memory_run_id': None})
+    return record
+
+
 def check_record(repo, record: WizardRecord) -> None:
     """The ids a PUT may store: the wizard's book is an active story, its runs belong to that book."""
     story = _active_story(repo, record.story_id) if record.story_id else None
@@ -97,8 +110,15 @@ def quota_stopped(repo, run) -> bool:
     return isinstance(failure, dict) and failure.get('category') == 'quota'
 
 
-def _run_fact(repo, run_id):
-    run = _run(repo, run_id)
+def _latest_run(repo, story_id, mode):
+    """The book's newest run of `mode` from the run table (final review I-4): a run whose id the record never stored —
+    the window closed before the PUT, a 409, a start from the workspace — still counts. The record's run ids stay
+    the page's own memo; the facts never depend on them."""
+    runs = [run for run in repo.list_runs(story_id) if run.request.mode == mode]
+    return runs[-1] if runs else None
+
+
+def _run_fact(repo, run):
     if run is None or run.state == 'cancelled':  # a cancelled run cannot resume: as if it never ran
         return None
     return {'run_id': run.id, 'state': run.state, 'quota': run.state in STOPPED and quota_stopped(repo, run)}
@@ -152,8 +172,8 @@ def _first(repo, story, record) -> tuple[dict, dict | None]:
     until = chosen[-1] if chosen else None
     role = get_role_settings(repo, story.id).get('memory')
     proposal = current_proposal(repo, story.id)
-    facts = {'consent_missing': consent_missing(repo, story), 'extract': _run_fact(repo, record.extract_run_id),
-             'memory': _run_fact(repo, record.memory_run_id), 'cards_count': _cards_count(view),
+    facts = {'consent_missing': consent_missing(repo, story, chosen), 'extract': _run_fact(repo, _latest_run(repo, story.id, 'character_extract')),
+             'memory': _run_fact(repo, _latest_run(repo, story.id, 'rebuild_memory')), 'cards_count': _cards_count(view),
              'proposal_pending': proposal is not None, 'ages': range_ages(view, story, chosen),
              'memory_current': bool(chosen) and memory_build_target(view, until_scene_id=until)[1] == 0}
     first = {**facts, 'scene_ids': chosen, 'titles': [by_id[id].title for id in chosen], 'words': words,

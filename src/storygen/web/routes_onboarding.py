@@ -112,7 +112,9 @@ def onboarding_ages(story_id: str, body: AgesIn, request: Request):
 def onboarding_consent(request: Request):
     """ONBOARDING-WIZARD (step 5): MODEL-003 consent for the four models of the route preset."""
     from ..onboarding.consent import grant_route_consent
-    return {'roles': grant_route_consent(request.app.state.repo)}
+    from ..onboarding.wizard import load_record, wizard_story
+    repo = request.app.state.repo
+    return {'roles': grant_route_consent(repo, wizard_story(repo, load_record(repo)))}
 
 
 class SampleIn(DomainModel):
@@ -147,9 +149,10 @@ def onboarding_state(request: Request):
 def put_onboarding_state(body: StateUpdate, request: Request):
     """Only the fields sent change; a new book clears the run ids of the previous one."""
     from ..domain import now
-    from ..onboarding.wizard import check_record, load_record, save_record
+    from ..onboarding.wizard import check_record, load_record, prune_record, save_record
     repo = request.app.state.repo
     record = load_record(repo)
+    record = prune_record(repo, record)
     changes = body.model_dump(exclude_unset=True, exclude={'expected_revision', 'dismissed'})
     if 'story_id' in changes and changes['story_id'] != record.story_id:
         changes.setdefault('extract_run_id', None)
