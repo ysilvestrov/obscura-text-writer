@@ -16,13 +16,17 @@ An editor that is the writer's own model barely corrects anything. In every reci
 | Balanced | `deepseek-v4-1-flash-1017-uncensored` | `deepseek-v4-1-flash-1017-uncensored` | `glm-5-3-flash-uncensored` | `deepseek-v4-1-flash-1017-uncensored` |
 | Quality | `deepseek-v4-1-flash-1017-uncensored` | `aion-labs-aion-3-5` (3.75/7.5) | `glm-5-3-flash-uncensored` | `deepseek-v4-1-flash-1017-uncensored` |
 
-## Normal rating — OpenRouter (`OPENROUTER_API_KEY`), checked 2026-11-17 and 2026-11-22
+<!-- bundles:begin -->
+## Normal rating — OpenRouter (`OPENROUTER_API_KEY`), the app's built-in bundles, checked 2026-12-05
+
+Generated from `src/storygen/onboarding/resources/openrouter_bundles.json` by `scripts/sync_setup_models_bundles.py`: the first candidate of each role, the model the app's first-run wizard picks when it is available. Do not edit by hand.
 
 | Budget | planner | writer | editor | memory |
 |---|---|---|---|---|
-| Cheap | `google/gemma-4-26b-a4b-it` (0.0765/0.255) | `deepseek/deepseek-v4-flash` (0.09/0.18) | `google/gemma-4-31b-it` (0.2/0.4) | `google/gemma-4-26b-a4b-it` |
-| Balanced | `deepseek/deepseek-v4-flash` | `deepseek/deepseek-v4.1-flash` (0.3/1.2) | `google/gemma-4-31b-it` | `deepseek/deepseek-v4-flash` |
-| Quality | `anthropic/claude-sonnet-5.5` (2/10) | `anthropic/claude-sonnet-5.5` | `google/gemma-4-31b-it` | `deepseek/deepseek-v4.1-flash` |
+| Cheap | `google/gemma-4-26b-a4b-it` | `deepseek/deepseek-v4-flash` | `google/gemma-4-31b-it` | `google/gemma-4-26b-a4b-it` |
+| Balanced | `deepseek/deepseek-v4-flash` | `deepseek/deepseek-v4.1-flash` | `google/gemma-4-31b-it` | `deepseek/deepseek-v4-flash` |
+| Quality | `anthropic/claude-sonnet-5.5` | `anthropic/claude-sonnet-5.5` | `google/gemma-4-31b-it` | `deepseek/deepseek-v4.1-flash` |
+<!-- bundles:end -->
 
 A story with a normal rating whose author has only a Venice key takes the uncensored recipe of the same budget.
 

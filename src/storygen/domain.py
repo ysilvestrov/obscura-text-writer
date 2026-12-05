@@ -2,7 +2,7 @@ from datetime import datetime, timezone
 from typing import Annotated, Literal
 from uuid import uuid4
 
-from pydantic import BaseModel, ConfigDict, Field, StringConstraints, model_validator
+from pydantic import BaseModel, ConfigDict, Field, StringConstraints, field_validator, model_validator
 from .dependency_models import DependencySnapshot
 
 
@@ -66,7 +66,8 @@ class StoryCreate(DomainModel):
     # MCP-BRIDGE-S17: optional rating at creation, checked against the edition limit before the insert.
     content_rating: ContentRating | None = None
     # WRITING-MODE: who writes texts — the chat over the MCP bridge or Obscura's own models; stored stories read as 'chat'.
-    writing_mode: Literal['chat','obscura','author'] = 'chat'
+    # None (ONBOARDING-ROUTE): the default route's mode, else 'chat' (`onboarding.route.creation_mode`).
+    writing_mode: Literal['chat','obscura','author'] | None = None
 
 
 class Arc(DomainModel):
@@ -101,6 +102,14 @@ class MemoryFactRemoved(DomainModel):
 
 
 class Story(StoryCreate):
+    # A stored story always has a mode: only a creation request may leave it to the default route, and every
+    # Story built from a StoryCreate without one (create_story, publish_manuscript) is written in the chat.
+    writing_mode: Literal['chat','obscura','author'] = 'chat'
+
+    @field_validator('writing_mode', mode='before')
+    @classmethod
+    def chat_without_mode(cls, value):
+        return 'chat' if value is None else value
     trashed_at: str | None = None
     initial_content_rating: ContentRating | None = None
     id: str

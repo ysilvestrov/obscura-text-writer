@@ -60,9 +60,10 @@ def story_runs(story_id: str,request: Request):
 def readiness(story_id: str,request: Request,scene_id: str | None = None,
               editor_source_head: Literal['draft','prose'] | None = None,editor_source_version_id: str | None = None,
               operation: Literal['prepare','brief','draft','edit','memory','scene','remaining','rebuild_memory','edit_loop','audit','audit_story'] | None = None,
-              draft_variant: Literal['prose','outline'] | None = None):
-    # SCENE-OUTLINE-S09: the variant applies to the draft operation only.
-    return request.app.state.coordinator.readiness(story_id,scene_id,editor_source_head,editor_source_version_id,operation,draft_variant)
+              draft_variant: Literal['prose','outline'] | None = None,memory_until_scene_id: str | None = None):
+    # SCENE-OUTLINE-S09: the variant applies to the draft operation only; ONBOARDING §5: the range to rebuild_memory only.
+    return request.app.state.coordinator.readiness(story_id,scene_id,editor_source_head,editor_source_version_id,operation,draft_variant,
+                                                   memory_until_scene_id)
 
 
 class AuditPreview(DomainModel):
@@ -84,15 +85,18 @@ def audit_preview(story_id: str,body: AuditPreview,request: Request):
 
 
 @router.get('/api/stories/{story_id}/memory-build')
-def memory_build(story_id: str,request: Request):
+def memory_build(story_id: str,request: Request,until: str | None = None):
     # R-48 design §5: read-only; the scene «Побудувати пам'ять» starts from, how many scenes the run covers and whether
     # each of them has finished prose (`buildable`: the menu item is shown only then; owner, 25.11.2026).
     from ..generation.memory_build import memory_build_buildable, memory_build_target
     repo=request.app.state.coordinator.repo
     repo.get_story(story_id)
     view=repo.context_view(story_id)
-    scene_id,count=memory_build_target(view)
-    return {'scene_id':scene_id,'count':count,'buildable':memory_build_buildable(view,count)}
+    try:
+        scene_id,count=memory_build_target(view,until_scene_id=until)  # ONBOARDING §5: the first chapters only
+    except ValueError as error:
+        raise HTTPException(400,str(error)) from error
+    return {'scene_id':scene_id,'count':count,'buildable':memory_build_buildable(view,count,until)}
 
 
 class CastInfer(DomainModel):

@@ -4439,6 +4439,24 @@
       }
     },
     {
+      "id": "CHARACTER-EXTRACT-S15",
+      "requirement": "CHARACTER-EXTRACT",
+      "scope": "Діапазон пошуку персонажів: групи, відбиток, запуск, маршрут перегляду, MCP, відмови.",
+      "tests": [
+        "tests/characters/test_extract_range.py::test_range_groups_only_range_scenes",
+        "tests/characters/test_extract_range.py::test_range_in_fingerprint",
+        "tests/characters/test_extract_range.py::test_range_requires_both_ends",
+        "tests/characters/test_extract_range.py::test_range_order_and_story",
+        "tests/characters/test_extract_range.py::test_run_reads_only_the_range",
+        "tests/characters/test_extract_range.py::test_range_plan_counts_existing_cards",
+        "tests/mcp/test_bridge_extract_range.py::test_start_run_passes_range",
+        "tests/mcp/test_bridge_extract_range.py::test_range_needs_both_ends",
+        "tests/mcp/test_bridge_extract_range.py::test_preview_route_range",
+        "tests/generation/test_extract_range_run.py::test_resume_keeps_range",
+        "tests/generation/test_extract_range_run.py::test_second_pass_sees_accepted_cards"
+      ]
+    },
+    {
       "id": "CHARACTER-NAMES-S01",
       "requirement": "CHARACTER-NAMES",
       "scope": "Позначка інших імен двома мовами; розпізнавання в плані, «Знайомий з:», оповідачі й «Протагоніст:» за будь-яким ім’ям.",
@@ -8655,6 +8673,18 @@
       }
     },
     {
+      "id": "WRITING-MODE-S10",
+      "requirement": "WRITING-MODE",
+      "scope": "Необов'язковий режим створення: режим дороги, без дороги chat, явний має перевагу; збережений твір без поля — chat.",
+      "tests": [
+        "tests/onboarding/test_route_apply.py::test_explicit_mode_wins",
+        "tests/onboarding/test_route_apply.py::test_no_route_unchanged",
+        "tests/onboarding/test_route_apply.py::test_import_gets_route_and_mode",
+        "tests/onboarding/test_route_apply.py::test_series_book_and_bible_get_route",
+        "tests/web/test_writing_mode.py::test_stored_story_without_the_field_reads_as_chat"
+      ]
+    },
+    {
       "id": "STORY-TIME-S01",
       "requirement": "STORY-TIME",
       "scope": "Розбір позначок: старі ключі незмінні, відносні форми в будь-якому порядку, «невідомо», позначка спогаду, неправильні рядки.",
@@ -9993,6 +10023,113 @@
       ]
     },
     {
+      "id": "ONBOARDING-BUNDLES-S01",
+      "requirement": "ONBOARDING-BUNDLES",
+      "scope": "Склад файлу вбудованих комплектів і синхронізація таблиці скіла setup-models.",
+      "tests": [
+        "tests/onboarding/test_bundles_file.py::test_file_loads",
+        "tests/onboarding/test_bundles_file.py::test_every_role_has_two_candidates",
+        "tests/onboarding/test_bundles_file.py::test_output_below_context",
+        "tests/onboarding/test_bundles_file.py::test_memory_output_fits_extract",
+        "tests/onboarding/test_bundles_file.py::test_writer_editor_differ",
+        "tests/onboarding/test_bundles_file.py::test_no_glm_editor",
+        "tests/onboarding/test_bundles_file.py::test_skill_table_in_sync"
+      ]
+    },
+    {
+      "id": "ONBOARDING-BUNDLES-S02",
+      "requirement": "ONBOARDING-BUNDLES",
+      "scope": "Вибір кандидатів за живим каталогом, ліміти, збіг Белетриста й Стиліста, пресет і тарифи.",
+      "tests": [
+        "tests/onboarding/test_materialize.py::test_first_available_candidate",
+        "tests/onboarding/test_materialize.py::test_retiring_candidate_skipped",
+        "tests/onboarding/test_materialize.py::test_writer_editor_collision",
+        "tests/onboarding/test_materialize.py::test_limits_from_catalog_or_candidate",
+        "tests/onboarding/test_materialize.py::test_materialize_idempotent",
+        "tests/onboarding/test_materialize.py::test_materialize_refreshes_tariffs",
+        "tests/onboarding/test_materialize.py::test_unavailable_bundle_refused",
+        "tests/onboarding/test_materialize.py::test_no_key_refused",
+        "tests/onboarding/test_route_record.py::test_bundles_endpoint_without_key"
+      ]
+    },
+    {
+      "id": "ONBOARDING-ROUTE-S01",
+      "requirement": "ONBOARDING-ROUTE",
+      "scope": "Запис типової дороги з CAS, типові ліміти й відсутність ключа.",
+      "tests": [
+        "tests/onboarding/test_route_record.py::test_defaults",
+        "tests/onboarding/test_route_record.py::test_route_cas",
+        "tests/onboarding/test_route_record.py::test_route_never_stores_key",
+        "tests/onboarding/test_route_record.py::test_route_endpoints",
+        "tests/onboarding/test_route_record.py::test_route_rejects_limits_billing_cannot_store"
+      ]
+    },
+    {
+      "id": "ONBOARDING-ROUTE-S02",
+      "requirement": "ONBOARDING-ROUTE",
+      "scope": "Дорога для нового, імпортованого й серійного твору; стенд без дороги; без дороги — як раніше.",
+      "tests": [
+        "tests/onboarding/test_route_apply.py::test_new_story_gets_route",
+        "tests/onboarding/test_route_apply.py::test_explicit_mode_wins",
+        "tests/onboarding/test_route_apply.py::test_no_route_unchanged",
+        "tests/onboarding/test_route_apply.py::test_import_gets_route_and_mode",
+        "tests/onboarding/test_route_apply.py::test_series_book_and_bible_get_route",
+        "tests/onboarding/test_route_apply.py::test_bench_and_restore_skip_route",
+        "tests/onboarding/test_route_apply.py::test_unreadable_route_never_blocks_creation"
+      ]
+    },
+    {
+      "id": "ONBOARDING-ROUTE-S03",
+      "requirement": "ONBOARDING-ROUTE",
+      "scope": "Маркер збою, попередження імпорту й повторне застосування.",
+      "tests": [
+        "tests/onboarding/test_route_apply.py::test_broken_profile_still_creates_story",
+        "tests/onboarding/test_route_apply.py::test_retry_apply",
+        "tests/onboarding/test_route_apply.py::test_retry_fills_missing_budget",
+        "tests/onboarding/test_route_apply.py::test_own_roles_clear_the_banner"
+      ]
+    },
+    {
+      "id": "ONBOARDING-ROUTE-S04",
+      "requirement": "ONBOARDING-ROUTE",
+      "scope": "Перегляд і застосування до всіх творів: вибір творів, бюджет, режим, застарілий токен, книги лише для читання.",
+      "tests": [
+        "tests/onboarding/test_route_apply_all.py::test_applies_to_unconfigured_and_previous_bundle",
+        "tests/onboarding/test_route_apply_all.py::test_budget_only_filled",
+        "tests/onboarding/test_route_apply_all.py::test_mode_untouched",
+        "tests/onboarding/test_route_apply_all.py::test_stale_token_conflict",
+        "tests/onboarding/test_route_apply_all.py::test_read_only_book_skipped_in_store"
+      ]
+    },
+    {
+      "id": "ONBOARDING-KEY-S01",
+      "requirement": "ONBOARDING-KEY",
+      "scope": "Перевірка ключа з підміненим OpenRouter: збереження лише після 200, причини, ключ середовища, жодного виклику моделі.",
+      "tests": [
+        "tests/onboarding/test_key_check.py::test_valid_key_saved",
+        "tests/onboarding/test_key_check.py::test_invalid_key_not_saved",
+        "tests/onboarding/test_key_check.py::test_malformed_key_never_sent",
+        "tests/onboarding/test_key_check.py::test_network_error",
+        "tests/onboarding/test_key_check.py::test_key_limit_exhausted",
+        "tests/onboarding/test_key_check.py::test_free_tier_flag",
+        "tests/onboarding/test_key_check.py::test_env_key_blocks_replace",
+        "tests/onboarding/test_key_check.py::test_no_key_at_all",
+        "tests/onboarding/test_key_check.py::test_no_model_call",
+        "tests/onboarding/test_key_check.py::test_pasted_key_is_trimmed",
+        "tests/onboarding/test_key_check.py::test_non_ascii_key_is_invalid"
+      ]
+    },
+    {
+      "id": "ONBOARDING-KEY-S02",
+      "requirement": "ONBOARDING-KEY",
+      "scope": "Відповіді живого OpenRouter на справжній і зіпсований ключ.",
+      "tests": [],
+      "manual": {
+        "procedure": "docs/verification/manual.md#openrouter-key-live",
+        "reason": "Потрібен справжній ключ власника; автоматичні тести підміняють OpenRouter."
+      }
+    },
+    {
       "id": "VALID-AUDITOR-S01",
       "requirement": "VALID-AUDITOR",
       "scope": "Похідний Ревізор (провайдер редактора, ліміти планувальника, t=0.2), derived у GET, власний рядок після PUT, 422 для audit_prose, промпти етапів лише Ревізора.",
@@ -10786,6 +10923,35 @@
         "procedure": "docs/verification/manual.md#memory-sends-browser",
         "reason": "check_docs.py індексує лише pytest; Playwright cases tests/web/browser/memory-build.spec.mjs і workspace-telemetry.spec.mjs виконуються окремим runner, цей зв’язок не є доказом виконання."
       }
+    },
+    {
+      "id": "MANUSCRIPT-IMPORT-S17",
+      "requirement": "MANUSCRIPT-IMPORT",
+      "scope": "Діапазон rebuild_memory: цілі, відбиток, memory-build?until, readiness, MCP, відмови. Не доводить усієї вимоги.",
+      "tests": [
+        "tests/generation/test_memory_build_range.py::test_range_limits_targets",
+        "tests/generation/test_memory_build_range.py::test_range_in_plan_fingerprint",
+        "tests/generation/test_memory_build_range.py::test_range_refuses_until_before_start",
+        "tests/generation/test_memory_build_range.py::test_range_field_only_for_rebuild",
+        "tests/generation/test_memory_build_range.py::test_memory_build_endpoint_until",
+        "tests/generation/test_memory_build_range.py::test_readiness_route_passes_until",
+        "tests/mcp/test_bridge_memory_range.py::test_start_run_passes_until",
+        "tests/mcp/test_bridge_memory_range.py::test_until_only_for_rebuild_memory",
+        "tests/generation/test_memory_build_range.py::test_buildable_looks_only_at_the_range"
+      ]
+    },
+    {
+      "id": "MANUSCRIPT-IMPORT-S18",
+      "requirement": "MANUSCRIPT-IMPORT",
+      "scope": "Вибір перших розділів: 8 000 слів, 1–10 сцен, порядок читання, без кошика.",
+      "tests": [
+        "tests/onboarding/test_first_scenes.py::test_constants",
+        "tests/onboarding/test_first_scenes.py::test_until_eight_thousand_words",
+        "tests/onboarding/test_first_scenes.py::test_one_long_scene",
+        "tests/onboarding/test_first_scenes.py::test_at_most_ten",
+        "tests/onboarding/test_first_scenes.py::test_reading_order_and_active_only",
+        "tests/onboarding/test_first_scenes.py::test_empty_book"
+      ]
     },
     {
       "id": "LOCATION-DETAILS-S01",
