@@ -4536,6 +4536,22 @@
       ]
     },
     {
+      "id": "CHARACTER-EXTRACT-S19",
+      "requirement": "CHARACTER-EXTRACT",
+      "scope": "Межа пам'яті чату, наступне завдання з фактів, склад сцен, відмови й лічильник відхилень.",
+      "tests": [
+        "tests/application/test_chat_memory.py::test_next_task_is_first_scene_without_memory",
+        "tests/application/test_chat_memory.py::test_limit_stops_at_until",
+        "tests/application/test_chat_memory.py::test_target_advances_after_accept",
+        "tests/application/test_chat_memory.py::test_cast_mismatch_is_409",
+        "tests/application/test_chat_memory.py::test_scene_without_prose_is_refused",
+        "tests/application/test_chat_memory.py::test_bad_limits_are_refused",
+        "tests/application/test_chat_memory.py::test_rejections_count_only_with_a_limit",
+        "tests/application/test_chat_memory.py::test_routes",
+        "tests/application/test_chat_memory.py::test_obscura_mode_gives_no_chat_task"
+      ]
+    },
+    {
       "id": "CHARACTER-NAMES-S01",
       "requirement": "CHARACTER-NAMES",
       "scope": "Позначка інших імен двома мовами; розпізнавання в плані, «Знайомий з:», оповідачі й «Протагоніст:» за будь-яким ім’ям.",

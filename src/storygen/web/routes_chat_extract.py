@@ -59,3 +59,36 @@ def chat_extract_result(story_id: str, body: ChatExtractResult, request: Request
         return JSONResponse({'detail': str(missing)}, status_code=404)
     except ChatStageRejected as exc:
         return JSONResponse({'detail': str(exc), **exc.details}, status_code=422)
+
+
+class ChatMemoryChange(DomainModel):
+    until_scene_id: str | None = Field(default=None, min_length=1)
+    expected_revision: int = Field(ge=0)
+
+
+@router.get('/api/stories/{story_id}/chat-memory')
+def get_chat_memory(story_id: str, request: Request):
+    """The memory limit of the chat (revision 0: none — to the end of the book)."""
+    from ..application.chat_memory import load_limit
+    repo = request.app.state.repo
+    repo.get_story(story_id)
+    return load_limit(repo, story_id)
+
+
+@router.put('/api/stories/{story_id}/chat-memory')
+def put_chat_memory(story_id: str, body: ChatMemoryChange, request: Request):
+    """Set the limit the chat builds memory to, and fill the scene casts from the names in the prose."""
+    from ..application.chat_memory import set_limit
+    return set_limit(request.app.state.repo, story_id, body.until_scene_id, body.expected_revision)
+
+
+@router.get('/api/stories/{story_id}/memory/chat-task')
+def chat_memory_task(story_id: str, request: Request, offset: int = Query(default=0, ge=0),
+                     max_chars: int = Query(default=20000, ge=1000, le=50000)):
+    """The memory task of the next scene up to the limit; the answer goes to `POST /api/scenes/{scene_id}/chat-result/memory`."""
+    from ..application.chat_memory import memory_task
+    from .bridge_marker import guard_scene_write
+    task = memory_task(request.app.state.repo, story_id, offset, max_chars)
+    if not task['done']:
+        guard_scene_write(request, task['scene_id'], 'memory')
+    return task
