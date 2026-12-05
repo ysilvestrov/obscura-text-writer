@@ -4,6 +4,7 @@ The limit lives in `app_settings['chat_memory:<story>']` (`until_scene_id`, None
 computed from the facts (`memory_build_target`), so there is no progress state: «continue in Claude» after a subscription
 limit asks the same task again. The record also counts rejected chat memory answers in a row (`rejected_in_row`)."""
 from ..domain import DomainModel, RevisionConflict
+from ..storage.chat_work import read_payload, read_payload_in_transaction, write_payload_in_transaction
 
 LIMIT_PREFIX = 'chat_memory:'
 CAST_FIRST = ("Склад сцен ще не заповнено: задайте межу пам'яті ще раз (set_memory_limit) "
@@ -23,18 +24,18 @@ def _key(story_id: str) -> str:
 
 
 def _read(db, story_id: str) -> ChatMemoryLimit | None:
-    row = db.execute('SELECT payload FROM app_settings WHERE key=?', (_key(story_id),)).fetchone()
-    return ChatMemoryLimit.model_validate_json(row[0]) if row else None
+    payload = read_payload_in_transaction(db, _key(story_id))
+    return ChatMemoryLimit.model_validate_json(payload) if payload else None
 
 
 def _write(db, story_id: str, limit: ChatMemoryLimit) -> None:
-    db.execute('INSERT OR REPLACE INTO app_settings VALUES(?,?)', (_key(story_id), limit.model_dump_json()))
+    write_payload_in_transaction(db, _key(story_id), limit.model_dump_json())
 
 
 def load_limit(repo, story_id: str) -> ChatMemoryLimit:
     """The limit of the book; revision 0 when none was set (to the end of the book)."""
-    with repo.db.connection() as db:
-        return _read(db, story_id) or ChatMemoryLimit()
+    payload = read_payload(repo, _key(story_id))
+    return ChatMemoryLimit.model_validate_json(payload) if payload else ChatMemoryLimit()
 
 
 def _active_scenes(view):

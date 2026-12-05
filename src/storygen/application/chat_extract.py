@@ -8,6 +8,7 @@ completed `character_extract` run it published, until a new one replaces it."""
 from pydantic import Field
 
 from ..domain import DomainModel, RevisionConflict, new_id
+from ..storage.chat_work import read_payload, read_payload_in_transaction, write_payload_in_transaction
 
 SESSION_PREFIX = 'chat_extract:'
 NO_SESSION = 'Сесії пошуку персонажів у чаті ще не відкрито: відкрийте її (open_character_search)'
@@ -39,8 +40,13 @@ def _key(story_id: str) -> str:
 
 
 def load_session(db, story_id: str) -> ChatExtractSession | None:
-    row = db.execute('SELECT payload FROM app_settings WHERE key=?', (_key(story_id),)).fetchone()
-    return ChatExtractSession.model_validate_json(row[0]) if row else None
+    payload = read_payload_in_transaction(db, _key(story_id))
+    return ChatExtractSession.model_validate_json(payload) if payload else None
+
+
+def read_session(repo, story_id: str) -> ChatExtractSession | None:
+    payload = read_payload(repo, _key(story_id))
+    return ChatExtractSession.model_validate_json(payload) if payload else None
 
 
 def save_session(db, session: ChatExtractSession, expected_revision: int | None) -> ChatExtractSession:
@@ -49,7 +55,7 @@ def save_session(db, session: ChatExtractSession, expected_revision: int | None)
     if (stored.revision if stored else None) != expected_revision:
         raise RevisionConflict(SESSION_CHANGED)
     saved = session.model_copy(update={'revision': (stored.revision if stored else 0) + 1})
-    db.execute('INSERT OR REPLACE INTO app_settings VALUES(?,?)', (_key(session.story_id), saved.model_dump_json()))
+    write_payload_in_transaction(db, _key(session.story_id), saved.model_dump_json())
     return saved
 
 
@@ -75,8 +81,7 @@ def open_session(repo, story_id: str, *, from_scene_id: str | None = None, until
         raise ValueError(plan['reason'])
     if plan['plan_fingerprint'] != plan_fingerprint:
         raise RevisionConflict(EXTRACT_PLAN_CHANGED)
-    with repo.db.connection() as db:
-        existing = load_session(db, story_id)
+    existing = read_session(repo, story_id)
     same = (existing is not None and not restart and not existing.done and existing.plan_fingerprint == plan_fingerprint
             and (existing.from_scene_id, existing.until_scene_id, existing.group_words) == (from_scene_id, until_scene_id, words))
     if same:
@@ -93,8 +98,7 @@ STAGE = 'character_extract'
 
 
 def _load(repo, story_id: str) -> ChatExtractSession:
-    with repo.db.connection() as db:
-        session = load_session(db, story_id)
+    session = read_session(repo, story_id)
     if session is None:
         raise NoChatSession(NO_SESSION)
     return session
@@ -251,8 +255,7 @@ def extract_result(repo, story_id: str, expected_fingerprint: str, text: str, ex
 
 def session_summary(repo, story_id: str) -> dict | None:
     """The book's chat search session as the preview shows it, or None when none was opened."""
-    with repo.db.connection() as db:
-        session = load_session(db, story_id)
+    session = read_session(repo, story_id)
     if session is None:
         return None
     summary = {key: value for key, value in _summary(session, False).items() if key != 'continued'}
