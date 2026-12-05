@@ -811,3 +811,27 @@ body.ghost-open #notice { z-index: 70; }
 .manuscript-import-paragraph:not(.role-prose):not(.role-front_matter) .manuscript-import-text { color: var(--text-muted); font-style: italic; }
 .manuscript-import-boundary { flex: 0 0 auto; font-size: 0.85em; padding: 0.15rem 0.5rem; }
 #manuscript-import-result a.button { display: inline-block; }
+
+/* ONBOARDING-WIZARD: the /welcome page and the library invite. Cards wrap, so a phone never scrolls sideways. */
+.welcome { max-width: 60rem; margin: 0 auto; padding: 1rem; overflow-wrap: anywhere; }
+.welcome-steps { display: flex; flex-wrap: wrap; gap: 0.25rem 1rem; list-style: none; padding: 0; margin: 0 0 1rem; }
+.welcome-steps button[data-goto] { padding: 0.15rem 0; }
+#welcome[data-step="way"] [data-goto="way"], #welcome[data-step="key"] [data-goto="key"], #welcome[data-step="bundle"] [data-goto="bundle"],
+#welcome[data-step="mode"] [data-goto="mode"], #welcome[data-step="manuscript"] [data-goto="manuscript"],
+#welcome[data-step="first"] [data-goto="first"], #welcome[data-step="result"] [data-goto="result"] { font-weight: 600; text-decoration: underline; }
+.welcome-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(14rem, 100%), 1fr)); gap: 0.75rem; margin: 0.5rem 0 1rem; }
+.welcome-card { display: flex; flex-direction: column; align-items: flex-start; gap: 0.3rem; padding: 0.75rem 1rem; text-align: left;
+  border: 1px solid var(--border-color); border-radius: var(--radius-panel); background: var(--bg-surface); color: var(--text-primary); }
+button.welcome-card { cursor: pointer; font: inherit; }
+button.welcome-card:disabled, .welcome-card.is-unavailable { opacity: 0.65; cursor: not-allowed; }
+label.welcome-card:has(input:checked) { border-color: var(--accent-primary); box-shadow: 0 0 0 1px var(--accent-primary); }
+.welcome-card small { color: var(--text-secondary); }
+.welcome-soon { font-size: 0.8em; padding: 0 0.4rem; border-radius: var(--radius-control); background: var(--accent-soft); color: var(--accent-text); }
+.welcome-price { font-weight: 600; }
+.welcome-unavailable { color: var(--warning); }
+.welcome-field { display: flex; flex-direction: column; gap: 0.25rem; max-width: 24rem; margin: 0.5rem 0; }
+.welcome-field input { width: 100%; box-sizing: border-box; }
+.welcome-budget { border: 1px solid var(--border-color); border-radius: var(--radius-panel); padding: 0.5rem 1rem; }
+.welcome-howto { padding-left: 1.25rem; }
+.welcome-apply { margin-top: 1rem; padding: 0.75rem 1rem; border-left: 3px solid var(--accent-primary); background: var(--bg-subtle); }
+#welcome-mode-error { color: var(--error); }

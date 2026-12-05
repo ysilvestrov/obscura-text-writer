@@ -103,6 +103,26 @@ def core_review_fixture(repo,story):
     return {'story_id':story.id,'scene_id':s2.id,'first_scene_id':s1.id}
 
 
+# ONBOARDING-WIZARD: the fake OpenRouter. «sk-or-v1-good» is a paid key, «sk-or-v1-free» a free-tier one, anything else
+# is refused (401); the catalog lists every model of the built-in bundles with a small tariff.
+def fake_openrouter():
+    import httpx
+    from storygen.onboarding.bundles import load_bundles
+    models = sorted({c.model for b in load_bundles().bundles for cs in b.roles.values() for c in cs})
+
+    def handle(request):
+        key = request.headers.get('Authorization', '').removeprefix('Bearer ')
+        if request.url.path.endswith('/key'):
+            if key not in ('sk-or-v1-good', 'sk-or-v1-free'):
+                return httpx.Response(401, json={'error': {'message': 'No auth credentials found'}})
+            return httpx.Response(200, json={'data': {'label': 'test', 'is_free_tier': key == 'sk-or-v1-free',
+                                                      'limit_remaining': None}})
+        return httpx.Response(200, json={'data': [{'id': m, 'name': m, 'context_length': 131072,
+            'top_provider': {'max_completion_tokens': 32768},
+            'pricing': {'prompt': '0.0000001', 'completion': '0.0000004'}} for m in models]})
+    return httpx.Client(transport=httpx.MockTransport(handle))
+
+
 def main():
     import os
     configured = os.environ.get('OBSCURA_BROWSER_TEST_ROOT')
@@ -771,6 +791,25 @@ def main():
             # Changes a scene's prose between the summary and the save: the save then answers 409.
             from storygen.generation.dependencies import save_manual_prose
             save_manual_prose(repo,scene_id,'Ранок на пірсі був зовсім інший.',repo.get_scene(scene_id).revision,content_format='markdown')
+
+        # ONBOARDING-WIZARD: a fake OpenRouter for the wizard's key check and catalog (welcome.spec.mjs); never the network.
+        app.state.openrouter_client = fake_openrouter
+
+        @app.post('/test-welcome')
+        def welcome_fixture(body: dict):
+            # {"open": true} — no route, no wizard record, an empty key store: the wizard starts over;
+            # {"open": false} — the same, but the wizard is closed again (as every other spec expects);
+            # {"env_key": "..."} also sets OPENROUTER_API_KEY in the server's environment.
+            from storygen.storage.onboarding_store import ROUTE_KEY, STATE_KEY
+            with repo.db.connection() as db:
+                db.execute('DELETE FROM app_settings WHERE key IN (?,?)', (ROUTE_KEY, STATE_KEY))
+            if not body.get('open', True):
+                dismiss_wizard(repo)
+            secrets.set_backend(MemorySecretStore())
+            os.environ.pop('OPENROUTER_API_KEY', None)
+            if body.get('env_key'):
+                os.environ['OPENROUTER_API_KEY'] = body['env_key']
+            return {'ok': True}
 
         uvicorn.run(app, host='127.0.0.1', port=port, log_level='warning')
 

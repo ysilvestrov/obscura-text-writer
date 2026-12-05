@@ -11394,6 +11394,20 @@
         "tests/web/test_welcome_page.py::test_welcome_markup",
         "tests/web/test_welcome_page.py::test_welcome_reopens_at_facts"
       ]
+    },
+    {
+      "id": "ONBOARDING-WIZARD-S07",
+      "requirement": "ONBOARDING-WIZARD",
+      "scope": "Чисті функції кроків 1–4, фабрика клієнта OpenRouter і назви комплектів в API; браузерна поведінка — Playwright.",
+      "tests": [
+        "tests/web/test_welcome_state_js.py::test_welcome_state_functions",
+        "tests/onboarding/test_openrouter_client.py::test_routes_use_factory",
+        "tests/onboarding/test_openrouter_client.py::test_bundle_names_in_options"
+      ],
+      "manual": {
+        "procedure": "docs/verification/manual.md#welcome-steps-browser",
+        "reason": "check_docs.py індексує лише pytest; Playwright cases tests/web/browser/welcome.spec.mjs виконуються окремим runner, цей зв’язок не є доказом виконання."
+      }
     }
   ]
 }
