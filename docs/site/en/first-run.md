@@ -2,7 +2,7 @@
 
 In a few steps, the **Set up models** wizard connects Obscura to OpenRouter, picks the models and the budget, takes your manuscript and builds the memory of its first chapters. You do not need to set up roles by hand. The wizard opens by itself when the library is empty. Later, the **Set up models** link in the top bar opens it.
 
-You can close the wizard at any time: **Skip and go to the library**. After that the library no longer opens it by itself, and the **Set up models** link opens the wizard at the step where you stopped. The step buttons at the top take you back to the steps you have already passed.
+You can close the wizard at any time: **Skip and go to the library**. After that the library no longer opens it by itself, and the **Set up models** link opens the wizard at the step where you stopped. The numbered step buttons at the top take you back to the steps you have already passed. Steps you have not reached yet are inactive; steps 6 and 7 open once the wizard has a book.
 
 ![The first step of the wizard: choosing the way, OpenRouter active, Claude and ChatGPT marked «soon»](../../images/site/en/welcome-way-desktop.png)
 
@@ -42,11 +42,13 @@ The default budget is **$5** per story and **$1** per run. The run budget cannot
 
 ![The manuscript step: «Choose a manuscript» and «I have no manuscript»](../../images/site/en/welcome-manuscript-desktop.png)
 
+If the book has no scene to process, the wizard stays on this step and says why; pick another manuscript.
+
 If the rating is above 0 and the bundle models have no Uncensored mark, the wizard lists these models and asks for your consent. Without consent, no memory is built. The consent holds for this role and model in all stories ([Consent for a model without Uncensored](models.md#consent-for-a-model-without-uncensored)).
 
 ## Characters and memory of the first chapters
 
-The wizard works with the first chapters of the book, up to about 8,000 words. At each step it shows one action and two prices: the upper bound the run will not exceed, and the expected price from the word count. The prices in the screenshots are illustrative.
+The wizard works with the first chapters of the book, up to about 8,000 words. At each step it shows one action and two prices: the upper bound the run will not exceed, and the expected price from the word count. A sum below a cent reads «< $0.01». If the run cannot start now (for example, a role has no model), the wizard says why instead of the prices and the button. The prices in the screenshots are illustrative.
 
 ![The first chapters step: the list of chapters, the progress line and «Find characters» with two prices](../../images/site/en/welcome-first-desktop.png)
 
@@ -55,11 +57,15 @@ The wizard works with the first chapters of the book, up to about 8,000 words. A
 3. **Age**: only when sexual content is above 0. For a character without an age, enter the age as a number or «adult». If a character is a minor, the wizard explains that scenes with them are not built at this rating and links to the scene: there you can remove them from the cast or lower the scene's rating ([Character age](content-rating.md#character-age)).
 4. **Build memory**: the memory of the first chapters.
 
+If a scene's cast has a character with no card, the wizard links to the scene's plan so you can remove them from the cast. After fixing the scenes in the workspace, press **Check again**.
+
+If the character search stopped and cannot go on (it is finished or the prose has changed), the wizard offers **Start the search again** at the same price.
+
 You can close the window in the middle of a step: runs already going are finished by Obscura itself, and next time the wizard shows the next action.
 
 ## Done
 
-The wizard shows the characters it found, with the quote of their first mention, and the memory records. **Open the book** takes you to the workspace. **Process the rest** shows the price of the character search over the rest of the book and starts it. You review and accept the proposal on the characters page, and build the rest of the memory from the book menu, **Build memory**.
+The wizard shows the characters it found, with the quote of their first mention, and the memory records. **Open the book** takes you to the workspace. **Process the rest** shows the price of the character search over the rest of the book and starts it. You review and accept the proposal on the characters page, and build the rest of the memory from the book menu, **Build memory**. If the search over the rest cannot start now, there is no button and the wizard says why. If the rest of the book will still need consent for the models or character ages, the wizard warns you in advance.
 
 ![The wizard result: a character with a quote, a memory record, «Open the book» and «Process the rest»](../../images/site/en/welcome-result-desktop.png)
 

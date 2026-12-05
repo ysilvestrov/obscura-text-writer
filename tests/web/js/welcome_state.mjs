@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import {pathToFileURL} from 'node:url';
-const {keyMessage,bundleCards,budgetBody,validUsd,budgetProblem}=await import(pathToFileURL(process.argv[2]+'/src/storygen/web/static/welcome-state.js'));
+const {keyMessage,bundleCards,budgetBody,validUsd,budgetProblem,memoryRows,navAllowed}=await import(pathToFileURL(process.argv[2]+'/src/storygen/web/static/welcome-state.js'));
 
 // ONBOARDING-WIZARD step 2: the message for every answer of POST /api/onboarding/openrouter/key.
 assert.equal(keyMessage({ok:false,reason:'invalid'}),'welcome.key.invalid');
@@ -53,3 +53,20 @@ assert.deepEqual(progressLine({...first,extract:{run_id:'a',state:'completed',qu
   {key:'welcome.progress',p0:'welcome.run.done',p1:'welcome.run.quota'});
 assert.deepEqual(progressLine({...first,extract:{run_id:'a',state:'paused',quota:false},memory:{run_id:'b',state:'pause_requested',quota:false}}),
   {key:'welcome.progress',p0:'welcome.run.stopped',p1:'welcome.run.active'});
+
+// Wizard polish #32: step 7's memory rows by the scene they came from, open rows only, at most 12; the order inside a
+// scene stays the server's.
+assert.deepEqual(memoryRows([{text:'c',source_scene:6},{text:'a',source_scene:1},{text:'x',source_scene:1,closed:true},
+  {text:'b',source_scene:2},{text:'a2',source_scene:1}]).map(row=>row.text),['a','a2','b','c']);
+assert.equal(memoryRows(Array.from({length:20},(_,i)=>({text:String(i),source_scene:i}))).length,12);
+
+// Wizard polish #30: a step button opens only steps up to the server's step; steps 6–7 need the wizard's book.
+assert.equal(navAllowed('key',{step:'way',story:null}),false);
+assert.equal(navAllowed('way',{step:'bundle',story:null}),true);
+assert.equal(navAllowed('bundle',{step:'bundle',story:null}),true);
+assert.equal(navAllowed('first',{step:'result',story:null}),false);
+assert.equal(navAllowed('result',{step:'result',story:{id:'s'}}),true);
+assert.equal(navAllowed('result',{step:'first',story:{id:'s'}}),false);
+assert.equal(navAllowed('mode',{step:'way',story:null},'mode'),true);  // a step reached on the page, not yet in the facts
+assert.equal(navAllowed('manuscript',{step:'way',story:null},'mode'),false);
+assert.equal(navAllowed('bundle',{step:'manuscript',story:null},'way'),true);

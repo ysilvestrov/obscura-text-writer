@@ -47,3 +47,17 @@ function runKey(run){
 export function progressLine(first){
   return {key:'welcome.progress',p0:runKey(first.extract),p1:runKey(first.memory)};
 }
+
+// Wizard polish #32: step 7's memory rows by the scene they came from (the server lists them by claim), open rows only.
+export function memoryRows(rows,limit=12){
+  return rows.map((row,at)=>({row,at})).filter(({row})=>!row.closed)
+    .sort((a,b)=>(a.row.source_scene??Infinity)-(b.row.source_scene??Infinity)||a.at-b.at).slice(0,limit).map(({row})=>row);
+}
+
+// Wizard polish #30: the steps a step button may open — the server's step and those before it; steps 6–7 need the book.
+const STEP_ORDER=['way','key','bundle','mode','manuscript','first','result'];
+// `reached`: the furthest step shown on this page; steps 1–4 move on before the facts do (the route is saved only after step 4).
+export function navAllowed(step,state,reached='way'){
+  if((step==='first'||step==='result')&&!state?.story)return false;
+  return STEP_ORDER.indexOf(step)<=Math.max(STEP_ORDER.indexOf(state?.step??'way'),STEP_ORDER.indexOf(reached));
+}

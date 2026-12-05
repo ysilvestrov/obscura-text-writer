@@ -3358,7 +3358,15 @@
     "onboarding.server.no_scenes": "У творі немає сцен для обробки",
     "onboarding.server.catalog_offline": "Немає з’єднання з OpenRouter; спробуйте ще раз",
     "onboarding.server.range_trashed": "Кінець діапазону в кошику",
-    "welcome.cost.expected_small": "очікувано < $0.01"
+    "welcome.cost.expected_small": "очікувано < $0.01",
+    "welcome.first.restart_about": "Попередній пошук не можна продовжити: його вже завершено або проза змінилася. Почніть новий пошук.",
+    "welcome.first.restart": "Почати пошук заново",
+    "welcome.first.dangling": "У складі сцени «{p0}» є персонаж, для якого немає картки. Приберіть його зі складу.",
+    "welcome.first.recheck": "Перевірити ще раз",
+    "welcome.review.names": "Інші імена наявних персонажів",
+    "welcome.review.name_update": "{p0}: {p1}",
+    "welcome.result.rest_consent": "Для решти книги ще знадобиться згода на моделі комплекту.",
+    "welcome.result.rest_ages": "Для решти книги ще знадобиться вік персонажів."
   },
   "en": {
     "ui.save": "Save",
@@ -6719,6 +6727,14 @@
     "onboarding.server.no_scenes": "The story has no scenes to process",
     "onboarding.server.catalog_offline": "No connection to OpenRouter; try again",
     "onboarding.server.range_trashed": "The end of the range is in the trash",
-    "welcome.cost.expected_small": "expected < $0.01"
+    "welcome.cost.expected_small": "expected < $0.01",
+    "welcome.first.restart_about": "The previous search cannot go on: it is finished or the prose has changed. Start a new search.",
+    "welcome.first.restart": "Start the search again",
+    "welcome.first.dangling": "The cast of the scene «{p0}» has a character with no card. Remove them from the cast.",
+    "welcome.first.recheck": "Check again",
+    "welcome.review.names": "Other names of existing characters",
+    "welcome.review.name_update": "{p0}: {p1}",
+    "welcome.result.rest_consent": "The rest of the book will still need consent for the bundle models.",
+    "welcome.result.rest_ages": "The rest of the book will still need character ages."
   }
 }
