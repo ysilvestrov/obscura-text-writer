@@ -118,6 +118,12 @@ What the amounts mean:
 
 The reserve before a call is conservative: it counts the whole request and the full response limit. This is an internal control, not a guarantee of the provider's bill. Local models and Codex have no dollar price: the application shows usage, not an invented zero. Missing token data is shown as "No data", an explicit zero as 0. Enable **Request streaming usage (if supported)** only when the endpoint supports it.
 
+## Built-in bundles
+
+The [First run](first-run.md) wizard offers three built-in OpenRouter bundles: **Cheapest**, **Balanced** and **Best**. The wizard fills each role with the first model from its list that is in the OpenRouter catalog and is not being retired. It limits the role's limits to what the catalog says about the model. The chosen bundle is saved as an ordinary preset «OpenRouter — <name> (built-in, …)» in **Saved presets**: you can preview, change, export or delete it. New stories get this bundle and budget when they are created. A story that could not get the bundle shows a «Default models not applied» line with an **Apply again** button.
+
+After you choose a bundle, the wizard offers **Apply to existing books too**. Only stories without roles and stories with an unchanged previous built-in bundle get it. Stories whose roles you set up by hand are skipped and named. The budget is added only to stories that have none yet, and the writing mode is not changed.
+
 ## Saved presets
 
 The **Saved model presets** block stores the settings of the roles together with their prompts (the Inspector’s only when it is saved), so you can apply them to another story.

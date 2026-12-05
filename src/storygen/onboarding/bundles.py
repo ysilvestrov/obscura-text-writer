@@ -52,6 +52,8 @@ ESTIMATE_TOKENS = {'planner': (20000, 6000), 'writer': (30000, 26000), 'editor':
 
 class BundleOption(DomainModel):
     id: str
+    name: dict[str, str] = Field(default_factory=dict)  # {uk, en} from the bundles file, for the wizard's cards
+    description: dict[str, str] = Field(default_factory=dict)
     available: bool
     reason: str | None = None
     models: dict[str, str] = Field(default_factory=dict)
@@ -117,7 +119,7 @@ def bundle_options(repo, client) -> list[BundleOption]:
     options = []
     for bundle in load_bundles().bundles:
         chosen, reason = _choose(bundle, catalog)
-        options.append(BundleOption(id=bundle.id, available=reason is None, reason=reason,
+        options.append(BundleOption(id=bundle.id, name=bundle.name, description=bundle.description, available=reason is None, reason=reason,
                                     models={role: c.model for role, c in chosen.items()} if reason is None else {},
                                     price_10k_words_usd=_price(chosen, catalog) if reason is None else None))
     return options

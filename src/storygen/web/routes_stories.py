@@ -60,7 +60,17 @@ def change_story_language(id: str,data: StoryLanguageChange,request: Request):
 
 @router.get("/")
 def library(request: Request):
-    return request.app.state.templates.TemplateResponse(request=request,name="library.html",context={"entries":_library_entries(request.app.state.repo)})
+    # ONBOARDING-WIZARD: a fresh install goes to the wizard; an install with books gets an invite instead.
+    from fastapi.responses import RedirectResponse
+    from ..onboarding.route import readable_route
+    from ..onboarding.wizard import entry
+    repo=request.app.state.repo
+    way=entry(repo)
+    if way=='welcome':
+        return RedirectResponse('/welcome',status_code=303)
+    route=readable_route(repo)
+    return request.app.state.templates.TemplateResponse(request=request,name="library.html",context={"entries":_library_entries(repo),
+        "invite":way=='invite',"route_mode":route.writing_mode if route else None})
 
 
 def _library_entries(repo):

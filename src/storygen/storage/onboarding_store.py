@@ -1,4 +1,5 @@
-"""ONBOARDING-ROUTE persistence: the default route (CAS by revision) and per-story «route not applied» markers in app_settings."""
+"""ONBOARDING persistence in app_settings: the default route (CAS by revision), per-story «route not applied» markers and
+the wizard record (ONBOARDING-WIZARD, CAS by revision)."""
 import json
 
 from ..domain import RevisionConflict, now
@@ -6,6 +7,8 @@ from ..domain import RevisionConflict, now
 ROUTE_KEY = 'default_route'
 FAILED_PREFIX = 'route_failed:'
 ROUTE_CHANGED = 'Типову дорогу вже змінено'
+STATE_KEY = 'onboarding'
+STATE_CHANGED = 'Стан майстра вже змінено'
 
 
 def _read(db, key):
@@ -38,4 +41,14 @@ def operation(repo, action, **data):
             else:
                 _put(db, FAILED_PREFIX + data['story_id'], {'reason': data['reason'], 'at': now()})
             return None
+        if action == 'state_get':
+            return _read(db, STATE_KEY)
+        if action == 'state_put':
+            db.execute('BEGIN IMMEDIATE')
+            current = _read(db, STATE_KEY)
+            if (current['revision'] if current else 0) != data['expected_revision']:
+                raise RevisionConflict(STATE_CHANGED)
+            payload = {**data['record'], 'revision': (current['revision'] if current else 0) + 1}
+            _put(db, STATE_KEY, payload)
+            return payload
     raise ValueError('Невідома операція типової дороги')

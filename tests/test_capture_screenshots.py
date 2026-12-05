@@ -1,5 +1,6 @@
 import pytest
 
+from scripts import capture_screenshots as cs
 from scripts.capture_screenshots import STORIES, seed
 from storygen.storage.repository import Repository
 
@@ -126,3 +127,14 @@ def test_character_proposal_seed_is_acceptable_and_quotes_are_verbatim(tmp_path)
                                                         cards=[{'key':'n1','names':[]}],protagonist=True,locations=places,dry_run=True))
         assert [item['kind'] for item in result['applied']].count('location')==2 and not result['skipped']
         assert {item['kind'] for item in result['applied']}=={'card','protagonist','location'}
+
+
+def test_welcome_seeds_reach_the_result_offline(tmp_path, monkeypatch):
+    """ONBOARDING-WIZARD shots: the route is saved from the offline catalog and the result book opens the wizard at step 7."""
+    monkeypatch.setenv('OPENROUTER_API_KEY', cs.PLACEHOLDER_KEY)
+    from storygen.onboarding.wizard import wizard_state
+    repo = cs.seed_welcome_route(tmp_path / 'data')
+    cs.wizard_story(repo, cs.seed_welcome_result(repo, 'uk'))
+    state = wizard_state(repo)
+    assert state['step'] == 'result' and state['rest'] is not None
+    assert state['route']['bundle_id'] == 'cheap'

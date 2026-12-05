@@ -1,4 +1,5 @@
 from pathlib import Path
+from tests.onboarding.helpers import dismiss_wizard
 from fastapi.testclient import TestClient
 from storygen.application.settings import AppSettings
 from storygen.web.app import create_app
@@ -8,6 +9,7 @@ from storygen.server import main
 def test_installed_package_finds_templates_outside_repo(tmp_path,monkeypatch):
     monkeypatch.chdir(tmp_path)
     with TestClient(create_app(AppSettings(data_dir=tmp_path/'data')),base_url='http://127.0.0.1:8765') as client:
+        dismiss_wizard(client.app.state.repo)  # the empty library shows the library, not the first-run wizard
         assert 'Історії починаються тут' in client.get('/').text
         assert client.get('/static/runs.js').status_code==200
 

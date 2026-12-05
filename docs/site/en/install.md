@@ -27,6 +27,8 @@ The last command creates `.env` only when the file does not exist yet, so runnin
 
 ## Provider keys
 
+The simplest way is the **Set up models** wizard in the top bar: it checks and stores the OpenRouter key without `.env` ([First run](first-run.md)). For other providers, or without the wizard:
+
 Open `.env` in a text editor and fill in the key only for the provider you will use:
 
 - `OPENROUTER_API_KEY` for OpenRouter;
@@ -92,7 +94,7 @@ On Windows the tray icon appears right away. A left click shows the Obscura wind
 
 ## Models
 
-After the first launch open **Settings → Models** and, for each role, set the provider, the API address, the exact model ID and the limits. A local server usually listens on `http://localhost:1235/v1`. The model list button shows available IDs and known prices.
+The **Set up models** wizard picks an OpenRouter model bundle and a budget for all new stories ([First run](first-run.md)). To set up the roles by hand, after the first launch open **Settings → Models** and, for each role, set the provider, the API address, the exact model ID and the limits. A local server usually listens on `http://localhost:1235/v1`. The model list button shows available IDs and known prices.
 
 ## Backup
 

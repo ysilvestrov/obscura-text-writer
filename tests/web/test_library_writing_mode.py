@@ -6,10 +6,12 @@ from fastapi.testclient import TestClient
 
 from storygen.application.settings import AppSettings
 from storygen.web.app import create_app
+from tests.onboarding.helpers import dismiss_wizard
 
 
 def selected_mode(tmp_path) -> str:
     with TestClient(create_app(AppSettings(data_dir=tmp_path)), base_url='http://127.0.0.1:8765') as client:
+        dismiss_wizard(client.app.state.repo)  # the empty library shows the library, not the first-run wizard
         page = client.get('/').text
     form = page[page.index('name="writing_mode"'):]
     return re.search(r'<option value="(\w+)" selected', form[:form.index('</select>')]).group(1)

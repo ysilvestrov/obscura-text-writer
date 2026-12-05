@@ -100,7 +100,9 @@ export function applyBody(state){
   return body;
 }
 
-export function installManuscriptImport({api,json,notice,document,appInfo}){
+// `onImported(result)`: the wizard's hand-over — the dialog closes after the import instead of showing the summary.
+// A dialog marked `data-wizard` (ONBOARDING-WIZARD step 5) requires the rating and imports the book without parts.
+export function installManuscriptImport({api,json,notice,document,appInfo,onImported=null}){
   const get=id=>document.querySelector('#'+id);
   const button=get('manuscript-import-open'),dialog=get('manuscript-import-dialog');
   if(!button||!dialog)return;
@@ -116,6 +118,8 @@ export function installManuscriptImport({api,json,notice,document,appInfo}){
   const trialRow=get('manuscript-import-trial-row'),trialBox=get('manuscript-import-trial'),trialHint=get('manuscript-import-trial-hint');
   const list=get('manuscript-import-scenes'),warningsList=get('manuscript-import-warnings'),limit=get('manuscript-import-limit');
   const ratings=Object.fromEntries(AXES.map(axis=>[axis,get('manuscript-import-rating-'+axis)]));
+  const wizard=dialog.dataset.wizard==='1',ratingRequired=get('manuscript-import-rating-required'),partsFlat=get('manuscript-import-parts-flat');
+  const ratingMissing=()=>wizard&&AXES.some(axis=>ratings[axis].value==='');
   // pending: the import_id the server still keeps; epoch drops answers of an abandoned step; saving: an import reads the file.
   let preview=null,pending=null,epoch=0,busy=false,saving=false,view='pick',scenes=[],firstProse=0,reset=false,claimed=false;
   const paragraphs=new Map(),expanded=new Set();
@@ -133,8 +137,9 @@ export function installManuscriptImport({api,json,notice,document,appInfo}){
     const tooMany=scenes.length>MAX_SCENES;
     limit.hidden=!(view==='preview'&&tooMany);
     uiText(limit,'textContent',()=>tooMany?t('manuscript_import.ui.too_many',{p0:scenes.length,p1:MAX_SCENES}):'');
-    submit.disabled=busy||!scenes.length||tooMany||blankTitle();
-    uiAttr(submit,'title',()=>tooMany?t('manuscript_import.ui.too_many',{p0:scenes.length,p1:MAX_SCENES}):blankTitle()?t('manuscript_import.ui.blank_title'):'');
+    submit.disabled=busy||!scenes.length||tooMany||blankTitle()||ratingMissing();
+    uiAttr(submit,'title',()=>tooMany?t('manuscript_import.ui.too_many',{p0:scenes.length,p1:MAX_SCENES}):blankTitle()?t('manuscript_import.ui.blank_title'):ratingMissing()?t('welcome.manuscript.rating_required'):'');
+    if(ratingRequired)ratingRequired.hidden=!(view==='preview'&&ratingMissing());
     input.disabled=busy;cancel.disabled=saving;
     for(const field of [bookTitle,language,chapterMarkers,partMarkers,chapterSource,front,series,trialBox,...Object.values(ratings)])if(field)field.disabled=busy;
     if(series&&trialBox?.checked)series.disabled=true;  // the trial book is one book: no series with the checkbox
@@ -157,7 +162,9 @@ export function installManuscriptImport({api,json,notice,document,appInfo}){
   }
 
   // Parts as the preview's edition and the author's choices would send them (the labels follow the request body).
-  const scope=()=>importScope(preview?.edition,trialBox?.checked,seriesRow&&!seriesRow.hidden?series?.value:'');
+  // In the wizard the book is flat and on its own (spec 2026-12-05 §6, step 5): no parts, no series, no trial.
+  const editionOf=edition=>wizard?{...edition,parts_allowed:false,series_allowed:false,trial:{state:'none'}}:edition;
+  const scope=()=>importScope(editionOf(preview?.edition),trialBox?.checked,seriesRow&&!seriesRow.hidden?series?.value:'');
   async function edition(){
     let info;try{info=await appInfo()}catch{info={}}
     const longProse=info.long_prose!==false,trial=info.long_prose_trial||{state:'none'};
@@ -252,6 +259,7 @@ export function installManuscriptImport({api,json,notice,document,appInfo}){
     uiText(detected,'textContent',()=>t('manuscript_import.ui.detected',{p0:t(none?'manuscript_import.ui.source_none':source==='markers'?'manuscript_import.ui.source_markers':'manuscript_import.ui.source_level_'+source)}));
     // LONG-PROSE-TRIAL-S07: a free trial and a manuscript with parts offer the checkbox; without it the book is flat.
     if(trialRow){const offer=preview.edition?.trial?.state==='available'&&(preview.parts||[]).length>0;trialRow.hidden=!offer;if(!offer)trialBox.checked=false}
+    if(partsFlat)partsFlat.hidden=!(wizard&&(preview.parts||[]).length>0);
     const hasFront=(preview.front_matter||[]).length>0;
     frontRow.hidden=!hasFront;frontText.hidden=!hasFront;
     if(!hasFront)front.checked=false;
@@ -373,7 +381,7 @@ export function installManuscriptImport({api,json,notice,document,appInfo}){
     let body;
     try{
       body=applyBody({fingerprint:preview.fingerprint,title:bookTitle.value,language:language.value,content_rating:rating(),scenes,parts:preview.parts,
-        include_front_matter:front.checked&&(preview.front_matter||[]).length>0,front_matter:preview.front_matter,series:seriesChoice(),edition:preview.edition,trial_checked:!!trialBox?.checked});
+        include_front_matter:front.checked&&(preview.front_matter||[]).length>0,front_matter:preview.front_matter,series:seriesChoice(),edition:editionOf(preview.edition),trial_checked:!!trialBox?.checked});
     }catch(error){setStatus(()=>error.message,'error');return}
     // LONG-PROSE-TRIAL-S07 (cross-review): the import that turns the trial on asks first, like every other way.
     if(body.trial&&!await confirmDialog(t('trial.confirm',{p0:body.title})))return;
@@ -384,6 +392,7 @@ export function installManuscriptImport({api,json,notice,document,appInfo}){
       if(pending===shown.import_id)pending=null;  // imported: the server already removed the file
       if(mine!==epoch)return;
       if(body.trial)claimed=true;
+      if(onImported){busy=saving=false;dialog.close();onImported(result);return}
       busy=saving=false;renderResult(result,body.title);setStatus(()=>'');show('result');
       resultBox.querySelector('a')?.focus();
     }catch(error){
@@ -406,6 +415,7 @@ export function installManuscriptImport({api,json,notice,document,appInfo}){
   }
 
   bookTitle.oninput=()=>sync();
+  for(const select of Object.values(ratings))select.onchange=()=>sync();
   chapterMarkers.onchange=chapterSource.onchange=()=>reparse();
   if(partMarkers)partMarkers.onchange=()=>reparse();
   front.onchange=()=>{scenes=setFrontMatter(scenes,preview?.front_matter,front.checked,firstProse);renderScenes()};
