@@ -11321,6 +11321,19 @@
         "tests/onboarding/test_ages.py::test_endpoint_writes_and_answers",
         "tests/onboarding/test_ages.py::test_scene_rating_override"
       ]
+    },
+    {
+      "id": "ONBOARDING-WIZARD-S02",
+      "requirement": "ONBOARDING-WIZARD",
+      "scope": "Згода MODEL-003 для чотирьох ролей пресета дороги.",
+      "tests": [
+        "tests/onboarding/test_consent.py::test_zero_rating_needs_none",
+        "tests/onboarding/test_consent.py::test_any_axis_needs_all_four",
+        "tests/onboarding/test_consent.py::test_no_route_needs_none",
+        "tests/onboarding/test_consent.py::test_grant_then_none",
+        "tests/onboarding/test_consent.py::test_grant_function_returns_roles",
+        "tests/onboarding/test_consent.py::test_no_route_400"
+      ]
     }
   ]
 }

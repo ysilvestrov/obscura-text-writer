@@ -106,3 +106,10 @@ def onboarding_ages(story_id: str, body: AgesIn, request: Request):
     saved = write_ages(repo, story_id, body.expected_revision, body.ages)
     view = repo.context_view(story_id)
     return {'revision': saved['revision'], 'ages': range_ages(view, view.get_story(story_id), first_scenes(view))}
+
+
+@router.post('/api/onboarding/consent')
+def onboarding_consent(request: Request):
+    """ONBOARDING-WIZARD (step 5): MODEL-003 consent for the four models of the route preset."""
+    from ..onboarding.consent import grant_route_consent
+    return {'roles': grant_route_consent(request.app.state.repo)}
