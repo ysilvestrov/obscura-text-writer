@@ -69,7 +69,7 @@ def test_series_fields_follow_the_trial_in_store(tmp_path, store_edition):
 
 
 def test_template_wraps_the_series_row_in_the_series_screen_gate():
-    template = (Path(__file__).resolve().parents[2]/'src/storygen/web/templates/library.html').read_text(encoding='utf-8')
+    template = (Path(__file__).resolve().parents[2]/'src/storygen/web/templates/_manuscript_import_dialog.html').read_text(encoding='utf-8')
     for id in ('manuscript-import-series-row', 'manuscript-import-series-warning', 'manuscript-import-part-markers-row'):
         row = template.index(f'id="{id}"')
         opened = template.rfind('{% if series_screen() %}', 0, row)
