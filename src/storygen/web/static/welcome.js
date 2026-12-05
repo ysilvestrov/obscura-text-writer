@@ -6,6 +6,7 @@ import {api,json} from "/static/api.js";
 import {t,uiText,getLocale,diagnostic} from "/static/i18n.js";
 import {confirmDialog} from "/static/dialogs.js";
 import {keyMessage,bundleCards,budgetBody,budgetProblem} from "/static/welcome-state.js";
+import {installFirst} from "/static/welcome-first.js";
 
 export function installWelcome({document}){
   const main=document.querySelector('#welcome');
@@ -35,6 +36,7 @@ export function installWelcome({document}){
     if(step==='bundle')loadBundles();
     if(step==='mode')drawMode();
     if(step==='manuscript')drawManuscript();
+    if(step==='first')first.draw();
   }
   main.querySelectorAll('[data-goto]').forEach(button=>button.addEventListener('click',()=>show(button.dataset.goto)));
 
@@ -186,6 +188,9 @@ export function installWelcome({document}){
     catch(error){failed(error)}finally{button.disabled=false}
   });
   $('welcome-manuscript-next').addEventListener('click',()=>show('first'));
+
+  // Step 6: one next action over the first chapters (welcome-first.js).
+  const first=installFirst({document,api,json,state:()=>state,refresh,putState,show,failed});
 
   refresh().then(()=>show(main.dataset.step)).catch(failed);
   return {main,show,imported};

@@ -821,6 +821,65 @@ def main():
                 os.environ['OPENROUTER_API_KEY'] = body['env_key']
             return {'ok': True}
 
+        @app.post('/test-welcome-first')
+        def welcome_first_fixture(body: dict):
+            """ONBOARDING-WIZARD step 6 (welcome.spec.mjs; call after a saved route): the wizard's book — two chapters of prose
+            with the route's roles — in one of the states {"state": "extract" | "review" | "ages" | "minors" | "topup"}.
+            No model is called: a run the page starts meets the forbidden gateway and fails. Neutral text about a pier."""
+            from datetime import datetime, timezone
+            from storygen.domain import ContentRating, ManuscriptImportOrigin, StageAttempt, new_id
+            from storygen.generation.extract_run import proposal_fingerprint
+            from storygen.onboarding.route import apply_route
+            from storygen.onboarding.wizard import load_record, save_record
+            from storygen.run_models import Run, RunRequest
+            from storygen.storage.manuscript_store import publish_manuscript
+            from storygen.storage.scene_cast import apply_cast
+            from tests.series.helpers import card, publish_cards
+            state = body['state']
+            adult = state in ('ages', 'minors')
+            origin = ManuscriptImportOrigin(file_name='pirs.md', file_sha256='c'*64, imported_at=datetime.now(timezone.utc))
+            story, scenes = publish_manuscript(repo, StoryCreate(title='Пірс на світанку', content_rating=ContentRating(sexual=1 if adult else 0, violence=0, themes=0)),
+                                               [('Пірс', 'Олена стояла на пірсі. Марко махнув їй з човна.', 'markdown', None, 9),
+                                                ('Шторм', 'Уночі Марко запалив маяк, і той світив до ранку.', 'markdown', None, 9)],
+                                               origin, False)
+            apply_route(repo, story.id)
+            if adult:  # step 6 opens only with the consent (MODEL-003); step 5 covers giving it
+                from storygen.onboarding.consent import grant_route_consent
+                grant_route_consent(repo, repo.get_story(story.id))
+            if state != 'extract':
+                entries = [{'id': 'a1', 'text': 'Вік: 16', 'availability': 'timeless', 'origin': 'author'}] if state == 'minors' else []
+                publish_cards(repo, story, [card('A', 'Олена', entries)])
+            if state in ('ages', 'minors', 'topup'):
+                apply_cast(repo, story.id, {scene.id: ['A'] for scene in scenes}, repo.get_story(story.id).revision)
+            scenes = [repo.get_scene(scene.id) for scene in scenes]
+            run_id = None
+            if state == 'review':
+                quote = lambda scene, text: {'version_id': scene.heads['prose'], 'scene_id': scene.id, 'quote': text}
+                proposal = {'cards': [{'key': 'n1', 'name': 'Марко', 'other_names': [{'name': 'Марк', 'suggested': True}],
+                                       'quotes': [quote(scenes[0], 'Марко махнув їй з човна')], 'first_scene_id': scenes[0].id}],
+                            'name_updates': [], 'protagonist': {'ref': 'A', 'scores': [1.0]},
+                            'casts': [{'scene_id': scenes[0].id, 'mode': 'set', 'participants': ['A', 'n1']},
+                                      {'scene_id': scenes[1].id, 'mode': 'set', 'participants': ['n1']}],
+                            'locations': [{'scene_id': scenes[0].id, 'mode': 'set', 'places': [{'ref': 'l1', 'path': 'Пірс', 'new': True, 'suggested': True}]}],
+                            'skipped_scenes': [], 'calls': 1, 'partial': False, 'cost_usd': None,
+                            'source': {'scenes': {s.id: {'version_id': s.heads['prose'], 'sha256': repo.get_version(s.heads['prose']).sha256} for s in scenes},
+                                       'start_cards_version_id': repo.get_story(story.id).characters_version_id, 'group_words': 5000}}
+                proposal['fingerprint'] = proposal_fingerprint(proposal)
+                run, _ = repo.enqueue_run(Run(id=new_id(), story_id=story.id, request_id='extract-'+new_id(), state='completed', tasks=[],
+                                              request=RunRequest(story_id=story.id, mode='character_extract', group_words=5000),
+                                              checkpoint={'phase': 'done', 'proposal': proposal}))
+                run_id = run.id
+            if state == 'topup':
+                run, _ = repo.enqueue_run(Run(id=new_id(), story_id=story.id, request_id='memory-'+new_id(), state='failed', tasks=[],
+                                              request=RunRequest(story_id=story.id, mode='rebuild_memory', scene_id=scenes[0].id)))
+                repo.save_attempt(StageAttempt(id=new_id(), run_id=run.id, story_id=story.id, scene_id=scenes[0].id, stage='memory',
+                                               state='failed', context={'generation_failure': {'category': 'quota', 'http_status': 402}},
+                                               partial_path='partial.txt', error='HTTP 402'))
+                run_id = run.id
+            record = load_record(repo)
+            save_record(repo, record.model_copy(update={'story_id': story.id}), record.revision)
+            return {'story_id': story.id, 'scene_ids': [scene.id for scene in scenes], 'run_id': run_id}
+
         uvicorn.run(app, host='127.0.0.1', port=port, log_level='warning')
 
 

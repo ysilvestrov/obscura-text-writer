@@ -196,3 +196,84 @@ test('a manuscript with parts → «стануть звичайними розд
   const book=await (await request.get(`/api/stories/${state.story.id}`)).json();
   expect(book.story.book_structure??null).toBeNull();  // a flat book: the page shows one implicit part, the story stores none
 });
+
+// Step 6: the wizard's book in a prepared state (/test-welcome-first); no model is called.
+async function firstIn(page,request,state){
+  await withRoute(request);
+  const book=await (await request.post('/test-welcome-first',{data:{state}})).json();
+  await page.goto('/welcome');
+  await expect(page.locator('#welcome')).toHaveAttribute('data-step','first');
+  await expect(page.locator('#welcome-first-action')).toHaveAttribute('data-kind',/./);
+  return book;
+}
+
+test('next=extract: both prices; «Знайти персонажів» starts the search over the range with the fingerprint',async({page,request})=>{
+  const book=await firstIn(page,request,'extract');
+  const action=page.locator('#welcome-first-action');
+  await expect(action).toHaveAttribute('data-kind','extract');
+  await expect(page.locator('#welcome-first-scenes li')).toHaveCount(2);
+  await expect(action.locator('.welcome-cost')).toContainText('до $');
+  await expect(action.locator('.welcome-cost')).toContainText('очікувано');
+  const sent=page.waitForRequest(req=>req.method()==='POST'&&req.url().endsWith('/api/runs'));
+  await action.locator('#welcome-first-go').click();
+  const run=(await sent).postDataJSON().request;
+  expect(run).toMatchObject({story_id:book.story_id,mode:'character_extract',extract_from_scene_id:book.scene_ids[0],
+    extract_until_scene_id:book.scene_ids[1]});
+  expect(run.extract_plan_fingerprint).toMatch(/^[0-9a-f]{64}$/);
+  await noSideScroll(page);
+});
+
+test('next=review: «Прийняти все» accepts every marked item; an unmarked one is not sent',async({page,request})=>{
+  const book=await firstIn(page,request,'review');
+  const action=page.locator('#welcome-first-action');
+  await expect(action).toHaveAttribute('data-kind','review');
+  await expect(action).toContainText('Марко');
+  await expect(action).toContainText('Марко махнув їй з човна');
+  await action.locator(`input[data-cast="${book.scene_ids[1]}"]`).uncheck();
+  const sent=page.waitForRequest(req=>req.method()==='POST'&&req.url().endsWith('/character-proposal/accept')&&req.postDataJSON().dry_run===false);
+  await action.locator('#welcome-first-go').click();
+  const body=(await sent).postDataJSON();
+  expect(body.run_id).toBe(book.run_id);
+  expect(body.cards).toEqual([{key:'n1',names:['Марк']}]);
+  expect(body.casts).toEqual([book.scene_ids[0]]);
+  expect(body.protagonist).toBe(true);
+  await expect(action).not.toHaveAttribute('data-kind','review');
+});
+
+test('a reload in the middle of review comes back to review',async({page,request})=>{
+  await firstIn(page,request,'review');
+  await page.reload();
+  await expect(page.locator('#welcome-first-action')).toHaveAttribute('data-kind','review');
+});
+
+test('next=ages: «дорослий» is saved, then the build',async({page,request})=>{
+  await firstIn(page,request,'ages');
+  const action=page.locator('#welcome-first-action');
+  await expect(action).toHaveAttribute('data-kind','ages');
+  await action.locator('input[data-card="A"]').fill('дорослий');
+  await action.locator('#welcome-first-go').click();
+  await expect(action).toHaveAttribute('data-kind','build');
+  await expect(action.locator('#welcome-first-go')).toHaveText('Побудувати пам’ять');
+  await expect(action.locator('.welcome-cost')).toContainText('очікувано');
+});
+
+test('next=ages with a minor: the explanation and a link to the scene, no build button',async({page,request})=>{
+  const book=await firstIn(page,request,'minors');
+  const action=page.locator('#welcome-first-action');
+  await expect(action).toHaveAttribute('data-kind','ages');
+  await expect(action).toContainText('Олена');
+  await expect(action.locator(`a[href="/stories/${book.story_id}?scene=${book.scene_ids[0]}"]`)).toBeVisible();
+  await expect(action.locator('#welcome-first-go')).toHaveCount(0);
+  await noSideScroll(page);
+});
+
+test('next=topup: the account text; «Повторити» resumes the same run',async({page,request})=>{
+  const book=await firstIn(page,request,'topup');
+  const action=page.locator('#welcome-first-action');
+  await expect(action).toHaveAttribute('data-kind','topup');
+  await expect(action).toContainText('Рахунок OpenRouter порожній');
+  await expect(action.locator('a[href="https://openrouter.ai/settings/credits"]')).toBeVisible();
+  const sent=page.waitForRequest(req=>req.method()==='POST'&&req.url().endsWith(`/api/runs/${book.run_id}/resume`));
+  await action.locator('#welcome-first-go').click();
+  await sent;
+});

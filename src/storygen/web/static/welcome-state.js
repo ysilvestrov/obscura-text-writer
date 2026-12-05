@@ -27,3 +27,23 @@ export function bundleCards(options,locale){
 export function budgetBody(bundleId,budget,run,mode,revision){
   return {bundle_id:bundleId,budget_limit_usd:budget,run_limit_usd:run,writing_mode:mode,expected_revision:revision??null};
 }
+
+// Step 6: the one action of `first.next` (wizard_state) with its prices — the expected one from the state; the upper bound
+// comes from the run preview the page reads for that action.
+export function firstAction(first){
+  const expected=first.next==='extract'?first.expected_usd?.extract:first.next==='build'?first.expected_usd?.memory:null;
+  return {kind:first.next,label:'welcome.first.'+first.next,cost:{upper:null,expected:expected??null}};
+}
+
+const ACTIVE=new Set(['queued','running','pause_requested','cancellation_requested']);
+const STOPPED=new Set(['paused','failed','interrupted']);
+function runKey(run){
+  if(!run)return 'welcome.run.none';
+  if(ACTIVE.has(run.state))return 'welcome.run.active';
+  if(STOPPED.has(run.state))return run.quota?'welcome.run.quota':'welcome.run.stopped';
+  return run.state==='completed'?'welcome.run.done':'welcome.run.none';
+}
+// One progress line for the character search (p0) and the memory build (p1), as i18n keys.
+export function progressLine(first){
+  return {key:'welcome.progress',p0:runKey(first.extract),p1:runKey(first.memory)};
+}

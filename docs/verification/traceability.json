@@ -11423,6 +11423,18 @@
         "procedure": "docs/verification/manual.md#welcome-manuscript-browser",
         "reason": "check_docs.py індексує лише pytest; Playwright cases tests/web/browser/welcome.spec.mjs виконуються окремим runner, цей зв’язок не є доказом виконання."
       }
+    },
+    {
+      "id": "ONBOARDING-WIZARD-S09",
+      "requirement": "ONBOARDING-WIZARD",
+      "scope": "Чисті функції дії й поступу кроку 6; браузерна поведінка дій — Playwright.",
+      "tests": [
+        "tests/web/test_welcome_state_js.py::test_welcome_state_functions"
+      ],
+      "manual": {
+        "procedure": "docs/verification/manual.md#welcome-first-browser",
+        "reason": "check_docs.py індексує лише pytest; Playwright cases tests/web/browser/welcome.spec.mjs виконуються окремим runner, цей зв’язок не є доказом виконання."
+      }
     }
   ]
 }

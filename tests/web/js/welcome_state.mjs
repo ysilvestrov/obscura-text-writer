@@ -30,3 +30,26 @@ assert.equal(bundleCards(options,'uk')[0].name,'Найдешевший');
 // Step 4: exactly the fields of RouteUpdate; null revision for the first save, the route's own after it.
 assert.deepEqual(budgetBody('balanced','3','0.5','author',null),{bundle_id:'balanced',budget_limit_usd:'3',run_limit_usd:'0.5',writing_mode:'author',expected_revision:null});
 assert.equal(budgetBody('cheap','5','1','obscura',2).expected_revision,2);
+
+// Step 6: one action per `first.next`, prices from the state; one progress line for both runs.
+const {firstAction,progressLine}=await import(pathToFileURL(process.argv[2]+'/src/storygen/web/static/welcome-state.js'));
+const first={next:'extract',expected_usd:{extract:'0.04',memory:'0.07'},extract:null,memory:null};
+const NEXT=['consent','wait','topup','resume','review','extract','ages','build','done'];
+const labels=new Set();
+for(const next of NEXT){
+  const action=firstAction({...first,next});
+  assert.equal(action.kind,next);assert.equal(action.label,'welcome.first.'+next);labels.add(action.label);
+}
+assert.equal(labels.size,NEXT.length);
+assert.deepEqual(firstAction(first).cost,{upper:null,expected:'0.04'});
+assert.deepEqual(firstAction({...first,next:'build'}).cost,{upper:null,expected:'0.07'});
+assert.deepEqual(firstAction({...first,next:'review'}).cost,{upper:null,expected:null});
+assert.deepEqual(firstAction({...first,next:'build',expected_usd:{extract:null,memory:null}}).cost,{upper:null,expected:null});
+
+assert.deepEqual(progressLine(first),{key:'welcome.progress',p0:'welcome.run.none',p1:'welcome.run.none'});
+assert.deepEqual(progressLine({...first,extract:{run_id:'a',state:'running',quota:false},memory:null}),
+  {key:'welcome.progress',p0:'welcome.run.active',p1:'welcome.run.none'});
+assert.deepEqual(progressLine({...first,extract:{run_id:'a',state:'completed',quota:false},memory:{run_id:'b',state:'failed',quota:true}}),
+  {key:'welcome.progress',p0:'welcome.run.done',p1:'welcome.run.quota'});
+assert.deepEqual(progressLine({...first,extract:{run_id:'a',state:'paused',quota:false},memory:{run_id:'b',state:'pause_requested',quota:false}}),
+  {key:'welcome.progress',p0:'welcome.run.stopped',p1:'welcome.run.active'});
