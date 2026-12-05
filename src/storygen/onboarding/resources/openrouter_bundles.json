@@ -1,0 +1,192 @@
+{
+  "data_version": 1,
+  "checked": "2026-12-05",
+  "bundles": [
+    {
+      "id": "cheap",
+      "name": {
+        "uk": "Найдешевший",
+        "en": "Cheapest"
+      },
+      "description": {
+        "uk": "Найнижча ціна. Добре для пам’яті й перших спроб.",
+        "en": "Lowest price. Good for memory and first tries."
+      },
+      "roles": {
+        "planner": [
+          {
+            "model": "google/gemma-4-26b-a4b-it",
+            "max_output_tokens": 8192,
+            "context_tokens": 131072
+          },
+          {
+            "model": "deepseek/deepseek-v4-flash",
+            "max_output_tokens": 8192,
+            "context_tokens": 131072
+          }
+        ],
+        "writer": [
+          {
+            "model": "deepseek/deepseek-v4-flash",
+            "max_output_tokens": 8192,
+            "context_tokens": 131072
+          },
+          {
+            "model": "deepseek/deepseek-v4.1-flash",
+            "max_output_tokens": 8192,
+            "context_tokens": 131072
+          }
+        ],
+        "editor": [
+          {
+            "model": "google/gemma-4-31b-it",
+            "max_output_tokens": 8192,
+            "context_tokens": 131072
+          },
+          {
+            "model": "qwen/qwen3.8-flash",
+            "max_output_tokens": 8192,
+            "context_tokens": 131072,
+            "reasoning": "none"
+          }
+        ],
+        "memory": [
+          {
+            "model": "google/gemma-4-26b-a4b-it",
+            "max_output_tokens": 24000,
+            "context_tokens": 131072
+          },
+          {
+            "model": "deepseek/deepseek-v4-flash",
+            "max_output_tokens": 24000,
+            "context_tokens": 131072
+          }
+        ]
+      }
+    },
+    {
+      "id": "balanced",
+      "name": {
+        "uk": "Збалансований",
+        "en": "Balanced"
+      },
+      "description": {
+        "uk": "Краща проза за помірну ціну.",
+        "en": "Better prose at a moderate price."
+      },
+      "roles": {
+        "planner": [
+          {
+            "model": "deepseek/deepseek-v4-flash",
+            "max_output_tokens": 8192,
+            "context_tokens": 131072
+          },
+          {
+            "model": "google/gemma-4-26b-a4b-it",
+            "max_output_tokens": 8192,
+            "context_tokens": 131072
+          }
+        ],
+        "writer": [
+          {
+            "model": "deepseek/deepseek-v4.1-flash",
+            "max_output_tokens": 8192,
+            "context_tokens": 131072
+          },
+          {
+            "model": "deepseek/deepseek-v4-flash",
+            "max_output_tokens": 8192,
+            "context_tokens": 131072
+          }
+        ],
+        "editor": [
+          {
+            "model": "google/gemma-4-31b-it",
+            "max_output_tokens": 8192,
+            "context_tokens": 131072
+          },
+          {
+            "model": "qwen/qwen3.8-flash",
+            "max_output_tokens": 8192,
+            "context_tokens": 131072,
+            "reasoning": "none"
+          }
+        ],
+        "memory": [
+          {
+            "model": "deepseek/deepseek-v4-flash",
+            "max_output_tokens": 24000,
+            "context_tokens": 131072
+          },
+          {
+            "model": "deepseek/deepseek-v4.1-flash",
+            "max_output_tokens": 24000,
+            "context_tokens": 131072
+          }
+        ]
+      }
+    },
+    {
+      "id": "best",
+      "name": {
+        "uk": "Найкращий",
+        "en": "Best"
+      },
+      "description": {
+        "uk": "Найкраща проза. Дорожчий: платите переважно за Белетриста.",
+        "en": "Best prose. Costlier: you pay mostly for the writer."
+      },
+      "roles": {
+        "planner": [
+          {
+            "model": "anthropic/claude-sonnet-5.5",
+            "max_output_tokens": 8192,
+            "context_tokens": 131072
+          },
+          {
+            "model": "anthropic/claude-haiku-5.5",
+            "max_output_tokens": 8192,
+            "context_tokens": 131072
+          }
+        ],
+        "writer": [
+          {
+            "model": "anthropic/claude-sonnet-5.5",
+            "max_output_tokens": 8192,
+            "context_tokens": 131072
+          },
+          {
+            "model": "deepseek/deepseek-v4.1-flash",
+            "max_output_tokens": 8192,
+            "context_tokens": 131072
+          }
+        ],
+        "editor": [
+          {
+            "model": "google/gemma-4-31b-it",
+            "max_output_tokens": 8192,
+            "context_tokens": 131072
+          },
+          {
+            "model": "qwen/qwen3.8-flash",
+            "max_output_tokens": 8192,
+            "context_tokens": 131072,
+            "reasoning": "none"
+          }
+        ],
+        "memory": [
+          {
+            "model": "deepseek/deepseek-v4.1-flash",
+            "max_output_tokens": 24000,
+            "context_tokens": 131072
+          },
+          {
+            "model": "deepseek/deepseek-v4-flash",
+            "max_output_tokens": 24000,
+            "context_tokens": 131072
+          }
+        ]
+      }
+    }
+  ]
+}

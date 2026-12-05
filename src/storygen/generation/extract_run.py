@@ -82,7 +82,7 @@ def _book_locations(view) -> list[CatalogueLocation]:
 
 def _start(repo, run) -> dict | str:
     """The checkpoint of a fresh plan, or the reason the run cannot start."""
-    from ..characters.extract_plan import DEFAULT_GROUP_WORDS, EXTRACT_PLAN_CHANGED, extract_plan
+    from ..characters.extract_plan import DEFAULT_GROUP_WORDS, EXTRACT_PLAN_CHANGED, extract_plan, request_range
     from ..characters.names import card_names
     from ..storage.locations import cards_digest
     from ..storage.scene_cast import view_cards
@@ -91,7 +91,7 @@ def _start(repo, run) -> dict | str:
     from ..authoring.blueprints import get_role_settings
     group_words = run.request.group_words or DEFAULT_GROUP_WORDS
     view = repo.context_view(run.story_id)
-    plan = extract_plan(repo, run.story_id, group_words, view)
+    plan = extract_plan(repo, run.story_id, group_words, view, request_range(run.request))
     expected = run.request.extract_plan_fingerprint
     if expected is not None and plan['plan_fingerprint'] != expected:
         return EXTRACT_PLAN_CHANGED

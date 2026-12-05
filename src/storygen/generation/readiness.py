@@ -113,7 +113,11 @@ def preview(repo, request, view=None):
     try:
         if request.mode!='prepare' and scene is None:
             raise ValueError('Оберіть сцену')
-        targets=[s for s in scenes if s.position>=scene.position] if request.mode in {'remaining','rebuild_memory'} else [scene]
+        if request.mode=='rebuild_memory':
+            from .memory_build import scene_range
+            targets=scene_range(scenes,scene,getattr(request,'memory_until_scene_id',None))
+        else:
+            targets=[s for s in scenes if s.position>=scene.position] if request.mode=='remaining' else [scene]
         outline_notes=[]
         skipped=set()  # SCENE-OUTLINE-S07: scenes whose brief and draft the run skips
         def scene_stages(target):return [stage for stage in stages if target is None or target.id not in skipped or stage not in {'brief','draft'}]

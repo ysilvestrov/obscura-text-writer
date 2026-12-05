@@ -1,5 +1,5 @@
 from fastapi import APIRouter,Request
-from pydantic import Field
+from pydantic import Field, model_validator
 from ..domain import DomainModel
 from ..characters.service import read_character_material,save_character_material,preview_character_material,check_character_material
 
@@ -57,13 +57,24 @@ def brief_link_confirm(scene_id: str,body: BriefLinkBody,request: Request):
 
 class ExtractPreview(DomainModel):
     group_words: int = Field(default=5000,ge=1000,le=20000,strict=True)
+    # ONBOARDING (spec 2026-12-05 §5): both ends of the scene range, or neither.
+    from_scene_id: str | None = Field(default=None,min_length=1)
+    until_scene_id: str | None = Field(default=None,min_length=1)
+
+    @model_validator(mode='after')
+    def both_ends(self):
+        if (self.from_scene_id is None)!=(self.until_scene_id is None):
+            from ..run_models import RANGE_BOTH_ENDS
+            raise ValueError(RANGE_BOTH_ENDS)
+        return self
 
 
 @router.post('/api/stories/{story_id}/character-extract/preview')
 def character_extract_preview(story_id: str,body: ExtractPreview,request: Request):
     # CHARACTER-EXTRACT (R-51): read-only; the plan of the run — groups, calls bound, cost, fingerprint.
     from ..characters.extract_plan import extract_plan
-    return extract_plan(request.app.state.repo,story_id,body.group_words)
+    span=(body.from_scene_id,body.until_scene_id) if body.from_scene_id else None
+    return extract_plan(request.app.state.repo,story_id,body.group_words,scene_range=span)
 
 
 from ..characters.extract_accept import AcceptRequest

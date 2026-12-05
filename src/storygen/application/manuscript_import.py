@@ -394,8 +394,10 @@ def apply_import(repo, import_id: str, body) -> dict:
         # A scene of punctuation only has no words, yet a scene needs a target of at least one word.
         scenes.append(ManuscriptSceneData(scene.title, text, content_format, part_title,
                                           max(1, sum(words(p.text) for p in chosen)), scene.part_index))
+    from ..onboarding.route import NOT_APPLIED, apply_route, creation_mode
     story = StoryCreate(title=body.title, language=body.language, content_rating=body.content_rating,
-                        target_words=max(STORY_MIN_WORDS, sum(item.target_words for item in scenes)))
+                        target_words=max(STORY_MIN_WORDS, sum(item.target_words for item in scenes)),
+                        writing_mode=creation_mode(repo, None))
     origin = ManuscriptImportOrigin(file_name=origin_file_name(file_name), file_sha256=hashlib.sha256(content).hexdigest(),
                                     imported_at=datetime.now(timezone.utc))
     series = (body.series.series_id, body.series.number) if body.series else None
@@ -407,6 +409,9 @@ def apply_import(repo, import_id: str, body) -> dict:
         _release(claimed)  # nothing was created: the author can retry the same import
         raise
     warnings = _series_start(repo, created) if series is not None else []
+    failed = apply_route(repo, created.id)
+    if failed is not None:
+        warnings.append(NOT_APPLIED.format(reason=failed))
     try:
         discard(repo, import_id)
     except OSError:  # the book exists; a leftover claim is swept later and only refuses a repeat of this import

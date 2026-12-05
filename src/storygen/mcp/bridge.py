@@ -54,6 +54,9 @@ RUN_ACTIONS = ('brief', 'draft', 'edit', 'memory', 'publication_suggest', 'audit
                'memory_entities', 'memory_facts', 'fact_check')
 CHAT_WRITES = 'Твір у режимі «пише чат»: напишіть текст самі (get_stage_task, save_draft)'
 AUDIT_FINGERPRINT = 'Для запуску audit передайте plan_fingerprint із показаного авторові перегляду (start_run без confirm)'
+UNTIL_REBUILD_ONLY = 'until_scene_id задається лише для rebuild_memory і character_extract'
+FROM_EXTRACT_ONLY = 'from_scene_id задається лише для character_extract'
+EXTRACT_BOTH_ENDS = 'Для character_extract передайте обидві межі діапазону: from_scene_id і until_scene_id'
 MEMORY_FINGERPRINT = 'Для запуску rebuild_memory передайте plan_fingerprint із показаного авторові перегляду (start_run без confirm)'
 MEMORY_PLAN_STALE = 'План побудови пам’яті змінився після перегляду: викличте start_run без confirm, покажіть авторові новий перегляд і дочекайтеся згоди'
 EXTRACT_FINGERPRINT = 'Для запуску character_extract передайте plan_fingerprint із показаного авторові перегляду (start_run без confirm)'
@@ -1301,12 +1304,14 @@ def build_server(http: httpx.Client | None, client_name: str | None = None, *, c
         return None if nanos is None else f'{int(nanos) / 1_000_000_000:.4f}'
 
     def extract_run(story: str, scene_id: str | None, confirm: bool, budget_limit_usd: str | None, plan_fingerprint: str | None,
-                    group_words: int | None) -> dict[str, Any]:
-        """R-51: the preview of a character search and, with consent, its launch; the plan fingerprint is the consent."""
+                    group_words: int | None, scene_range: tuple[str, str] | None = None) -> dict[str, Any]:
+        """R-51: the preview of a character search and, with consent, its launch; the plan fingerprint is the consent.
+        ONBOARDING §5: `scene_range` (from, until) limits the search to those scenes."""
         if scene_id is not None:
             raise ToolError('character_extract стосується твору: не передавайте scene_id')
+        span = {'from_scene_id': scene_range[0], 'until_scene_id': scene_range[1]} if scene_range else {}
         ready = request('POST', f'/api/stories/{story}/character-extract/preview',
-                        json={} if group_words is None else {'group_words': group_words})
+                        json={**({} if group_words is None else {'group_words': group_words}), **span})
         budget = request('GET', f'/api/stories/{story}/budget')
         policy = budget.get('policy') or {}
         reason = ready.get('reason')
@@ -1330,6 +1335,8 @@ def build_server(http: httpx.Client | None, client_name: str | None = None, *, c
         if plan_fingerprint != ready.get('plan_fingerprint'):
             raise ToolError(EXTRACT_PLAN_STALE)
         body: dict[str, Any] = {'story_id': story, 'mode': 'character_extract', 'extract_plan_fingerprint': plan_fingerprint}
+        if scene_range:
+            body.update(extract_from_scene_id=scene_range[0], extract_until_scene_id=scene_range[1])
         if group_words is not None:
             body['group_words'] = group_words
         if budget_limit_usd is not None:
@@ -1424,13 +1431,14 @@ def build_server(http: httpx.Client | None, client_name: str | None = None, *, c
     def start_run(story_id: str, action: str, scene_id: str | None = None, confirm: bool = False,
                   budget_limit_usd: str | None = None, plan_fingerprint: str | None = None,
                   selection_key: str | None = None, group_words: int | None = None,
-                  draft_variant: Literal['prose', 'outline'] | None = None) -> dict[str, Any]:
+                  draft_variant: Literal['prose', 'outline'] | None = None,
+                  until_scene_id: str | None = None, from_scene_id: str | None = None) -> dict[str, Any]:
         """Запустити моделлю Obscura один етап сцени (brief, draft, edit, memory), побудову пам'яті книги (rebuild_memory),
         пропозицію картки публікації
         (publication_suggest, без scene_id) або перевірку зв'язків Ревізором (audit: зі scene_id — одна сцена, без нього —
         валідація всієї книги). Етапи й пропозиція — лише у творі з режимом «пише Obscura»; audit — у будь-якому режимі, бо
         Ревізор не пише тексту твору. rebuild_memory будує пам'ять сцен підряд від scene_id (без нього — від першої сцени без
-        чинної пам'яті, див. scenes_count): її перегляд має cost (верхня межа), unfit_scenes, series_refresh (з
+        чинної пам'яті, див. scenes_count) до кінця книги або до until_scene_id включно (перші розділи): її перегляд має cost (верхня межа), unfit_scenes, series_refresh (з
         series_refresh_hint: оновлення з попередньої книги робить автор в Obscura), cast і plan_fingerprint;
         запуск — лише з plan_fingerprint із показаного перегляду, а склад сцен за іменами в прозі Obscura проставляє перед стартом.
         Якщо відповідь каже, що план змінився, покажіть новий перегляд (start_run без confirm). КОШТУЄ ГРОШЕЙ за тарифами моделей ролей.
@@ -1448,6 +1456,7 @@ def build_server(http: httpx.Client | None, client_name: str | None = None, *, c
         модель читає прозу книги групами й пропонує картки персонажів, імена та склад сцен. Перегляд має groups_count,
         scenes_count, skipped, calls_bound, cost, cards_count, has_protagonist, pending_proposal і plan_fingerprint; запуск —
         лише з plan_fingerprint (і тим самим group_words, 1000–20000 слів на групу, якщо його задано) із показаного перегляду.
+        from_scene_id і until_scene_id (обидва) обмежують пошук цими сценами включно, напр. першими розділами.
         Результат — get_run, прийняття — accept_character_proposal.
         memory_entities (без scene_id; у будь-якому режимі твору, бо розмітка не пише тексту книги): модель ролі «Пам'ять» читає
         тексти й цитати старих записів пам'яті, імена карток і назви локацій та ставить записам учасників і локації; наявну
@@ -1467,9 +1476,17 @@ def build_server(http: httpx.Client | None, client_name: str | None = None, *, c
         outline = draft_variant == 'outline'
         if draft_variant is not None and action != 'draft':
             raise ToolError(OUTLINE_DRAFT_ONLY)  # SCENE-OUTLINE-S09
+        if until_scene_id is not None and action not in ('rebuild_memory', 'character_extract'):
+            raise ToolError(UNTIL_REBUILD_ONLY)  # ONBOARDING §5
+        if from_scene_id is not None and action != 'character_extract':
+            raise ToolError(FROM_EXTRACT_ONLY)
+        if action == 'character_extract' and (from_scene_id is None) != (until_scene_id is None):
+            raise ToolError(EXTRACT_BOTH_ENDS)
+        until = identifier(until_scene_id) if until_scene_id is not None else None
         story = identifier(story_id)
         if action == 'character_extract':
-            return extract_run(story, scene_id, confirm, budget_limit_usd, plan_fingerprint, group_words)
+            return extract_run(story, scene_id, confirm, budget_limit_usd, plan_fingerprint, group_words,
+                               (identifier(from_scene_id), until) if from_scene_id is not None else None)
         if action == 'memory_entities':
             return entities_run(story, scene_id, confirm, budget_limit_usd, plan_fingerprint)
         if action in FACT_RUNS:
@@ -1490,7 +1507,7 @@ def build_server(http: httpx.Client | None, client_name: str | None = None, *, c
         build = None
         if action == 'rebuild_memory':
             # R-48 §5: the build starts from the first scene without valid memory, counting the proposed cast.
-            build = request('GET', f'/api/stories/{story}/memory-build')
+            build = request('GET', f'/api/stories/{story}/memory-build', params={'until': until} if until else None)
             if scene is None:
                 scene = build.get('scene_id')
                 if scene is None:
@@ -1501,7 +1518,8 @@ def build_server(http: httpx.Client | None, client_name: str | None = None, *, c
             ready = request('POST', f'/api/stories/{story}/audit/preview', json={'scope': audit_scope, 'scene_id': scene})
         else:
             ready = request('GET', f'/api/stories/{story}/readiness',
-                            params={'scene_id': scene, 'operation': action, **({'draft_variant': 'outline'} if outline else {})})['operations'][action]
+                            params={'scene_id': scene, 'operation': action, **({'draft_variant': 'outline'} if outline else {}),
+                                    **({'memory_until_scene_id': until} if until else {})})['operations'][action]
         budget = request('GET', f'/api/stories/{story}/budget')
         policy = budget.get('policy') or {}
         # STORE-MCP-001 S05: readiness answers 200 with the edition limit as its reason.
@@ -1558,7 +1576,8 @@ def build_server(http: httpx.Client | None, client_name: str | None = None, *, c
                 raise ToolError(MEMORY_PLAN_STALE)
             if cast.status_code >= 400:
                 raise ToolError(f'Obscura відповіла {cast.status_code}: {_detail(cast)}')
-            body = {'story_id': story, 'scene_id': scene, 'mode': 'rebuild_memory', 'memory_plan_fingerprint': plan_fingerprint}
+            body = {'story_id': story, 'scene_id': scene, 'mode': 'rebuild_memory', 'memory_plan_fingerprint': plan_fingerprint,
+                    **({'memory_until_scene_id': until} if until else {})}
         else:
             body = {'story_id': story, 'scene_id': scene, 'mode': 'stage', 'stage': action}
             if outline:

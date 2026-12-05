@@ -114,7 +114,11 @@ class RunCoordinator:
             tasks=[{'scene_id':s.id,'stage':'memory_carry'} for s in scenes if s.position>=start.position]
         else:
             start=next(s for s in scenes if s.id==request.scene_id)
-            targets=[start] if request.mode in {'stage','scene'} else [s for s in scenes if s.position>=start.position]
+            if request.mode=='rebuild_memory':
+                from .memory_build import scene_range
+                targets=scene_range(scenes,start,request.memory_until_scene_id)
+            else:
+                targets=[start] if request.mode in {'stage','scene'} else [s for s in scenes if s.position>=start.position]
             stages=[request.stage] if request.mode=='stage' else ['memory'] if request.mode=='rebuild_memory' else STAGES
             tasks=[{'scene_id':s.id,'stage':stage} for s in targets for stage in stages]
             if request.mode in {'scene','remaining'} and request.edit_workflow=='loop':
@@ -303,7 +307,8 @@ class RunCoordinator:
             self._save(current)
         return decision
 
-    def readiness(self,story_id,scene_id=None,editor_source_head=None,editor_source_version_id=None,operation=None,draft_variant=None):
+    def readiness(self,story_id,scene_id=None,editor_source_head=None,editor_source_version_id=None,operation=None,draft_variant=None,
+                  memory_until_scene_id=None):
         from .readiness import preview
         self.repo.get_story(story_id)
         operations={}
@@ -321,7 +326,8 @@ class RunCoordinator:
                 editor_source_head=editor_source_head if name=='edit_loop' else None,
                 editor_source_version_id=editor_source_version_id if name=='edit_loop' else None,
                 audit_scope={'audit':'scene','audit_story':'story'}.get(name),
-                draft_variant='outline' if name=='draft' and draft_variant=='outline' else None
+                draft_variant='outline' if name=='draft' and draft_variant=='outline' else None,
+                memory_until_scene_id=memory_until_scene_id if name=='rebuild_memory' else None
             )
             # One captured view serves every operation of this request.
             if view is None:view=self.repo.context_view(story_id)

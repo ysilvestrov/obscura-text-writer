@@ -51,6 +51,10 @@ class Repository:
         from .role_profile_store import operation
         return operation(self,action,**data)
 
+    def onboarding(self,action,**data):
+        from .onboarding_store import operation
+        return operation(self,action,**data)
+
     def commit_copyedit_selection(self,attempt_id,result_ref,indices,expected_revision,fingerprint,warnings,split=()):
         from .copyedit_store import commit_copyedit_selection
         return commit_copyedit_selection(self,attempt_id,result_ref,indices,expected_revision,fingerprint,warnings,split)

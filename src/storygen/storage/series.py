@@ -422,12 +422,17 @@ def enter_series_from_plan(repo, story_id: str, lines, invalid: bool) -> list[st
     return notes
 
 
+def _route_mode(repo):
+    from ..onboarding.route import creation_mode
+    return creation_mode(repo, None)
+
+
 def create_bible(repo, series_id: str, title: str) -> Story:
     """«Нова біблія світу»: a new story that is the series' world bible (SERIES-BIBLE)."""
     from ..domain import StoryCreate
     if any(b.series_bible for b in series_books(repo, series_id)):
         raise ValueError(SERIES_BIBLE_TAKEN)
-    story = repo.create_story(StoryCreate(title=title))
+    story = repo.create_story(StoryCreate(title=title, writing_mode=_route_mode(repo)))
     with _no_orphan(repo, story.id):
         return set_story_series(repo, story.id, series_id, None, None, story.revision, bible=True)
 
@@ -438,7 +443,7 @@ def create_book(repo, series_id: str, title: str) -> Story:
     books = series_books(repo, series_id)
     _require_trial_place(repo, series_id)  # before the story exists: a refused book leaves no orphan
     number = max((b.series_number or 0 for b in books), default=0) + 1
-    story = repo.create_story(StoryCreate(title=title))
+    story = repo.create_story(StoryCreate(title=title, writing_mode=_route_mode(repo)))
     with _no_orphan(repo, story.id):
         return set_story_series(repo, story.id, series_id, number, None, story.revision)
 
