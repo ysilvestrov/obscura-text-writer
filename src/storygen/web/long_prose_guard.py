@@ -36,6 +36,7 @@ ALLOWED = {
     ('DELETE', '/api/provider-keys/{name}'): 'налаштування застосунку, не твору',
     ('POST', '/api/role-profiles/import'): 'профілі ролей застосунку, не твору',
     ('PUT', '/api/onboarding/route'): 'типова дорога застосунку, не твору',
+    ('POST', '/api/onboarding/openrouter/key'): 'ключ провайдера — налаштування застосунку, не твору',
     ('POST', '/api/onboarding/route/apply-all/preview'): 'перегляд не змінює творів',
     ('POST', '/api/onboarding/route/apply-all'): 'сам пропускає книги лише для читання (onboarding.route._read_only)',
     ('POST', '/api/app-window/open-external'): 'відкриває зовнішнє посилання у браузері, не змінює твору (DESKTOP-001-S08)',

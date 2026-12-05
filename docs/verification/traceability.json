@@ -10096,6 +10096,32 @@
       ]
     },
     {
+      "id": "ONBOARDING-KEY-S01",
+      "requirement": "ONBOARDING-KEY",
+      "scope": "Перевірка ключа з підміненим OpenRouter: збереження лише після 200, причини, ключ середовища, жодного виклику моделі.",
+      "tests": [
+        "tests/onboarding/test_key_check.py::test_valid_key_saved",
+        "tests/onboarding/test_key_check.py::test_invalid_key_not_saved",
+        "tests/onboarding/test_key_check.py::test_malformed_key_never_sent",
+        "tests/onboarding/test_key_check.py::test_network_error",
+        "tests/onboarding/test_key_check.py::test_key_limit_exhausted",
+        "tests/onboarding/test_key_check.py::test_free_tier_flag",
+        "tests/onboarding/test_key_check.py::test_env_key_blocks_replace",
+        "tests/onboarding/test_key_check.py::test_no_key_at_all",
+        "tests/onboarding/test_key_check.py::test_no_model_call"
+      ]
+    },
+    {
+      "id": "ONBOARDING-KEY-S02",
+      "requirement": "ONBOARDING-KEY",
+      "scope": "Відповіді живого OpenRouter на справжній і зіпсований ключ.",
+      "tests": [],
+      "manual": {
+        "procedure": "docs/verification/manual.md#openrouter-key-live",
+        "reason": "Потрібен справжній ключ власника; автоматичні тести підміняють OpenRouter."
+      }
+    },
+    {
       "id": "VALID-AUDITOR-S01",
       "requirement": "VALID-AUDITOR",
       "scope": "Похідний Ревізор (провайдер редактора, ліміти планувальника, t=0.2), derived у GET, власний рядок після PUT, 422 для audit_prose, промпти етапів лише Ревізора.",

@@ -2,9 +2,11 @@
 from typing import Literal
 
 from fastapi import APIRouter, Request
+from fastapi.responses import JSONResponse
 from pydantic import Field
 
 from ..domain import DomainModel, RevisionConflict
+from ..onboarding.key_check import check_key
 from ..onboarding.bundles import bundle_options, load_bundles, materialize
 from ..onboarding.route import (ROUTE_CHANGED, DefaultRoute, apply_all, apply_all_preview, apply_route, load_route,
                                route_failure, save_route)
@@ -76,3 +78,15 @@ def route_apply_all_preview(request: Request):
 @router.post('/api/onboarding/route/apply-all')
 def route_apply_all(body: ApplyAll, request: Request):
     return apply_all(request.app.state.repo, body.revision_token)
+
+
+class KeyIn(DomainModel):
+    value: str | None = Field(default=None, max_length=4096)
+
+
+@router.post('/api/onboarding/openrouter/key')
+def openrouter_key(body: KeyIn, request: Request):
+    result = check_key(body.value)
+    if result.reason == 'env_set':
+        return JSONResponse(result.model_dump(), status_code=409)
+    return result
