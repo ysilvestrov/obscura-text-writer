@@ -43,7 +43,8 @@ def _has_author_protagonist(cards) -> bool:
     return any(is_protagonist_line(line) for card in cards for entry in card.entries for line in entry.text.splitlines())
 
 
-def extract_plan(repo, story_id: str, group_words: int = DEFAULT_GROUP_WORDS, view=None) -> dict:
+def extract_plan(repo, story_id: str, group_words: int = DEFAULT_GROUP_WORDS, view=None,
+                 scene_range: tuple[str, str] | None = None) -> dict:
     from ..generation.audit_cost import CLOUD, upper_bound
     from ..generation.extract_context import NO_MEMORY_ROLE, build_extract_context, resolve_extractor
     from ..storage.locations import cards_digest
@@ -64,6 +65,17 @@ def extract_plan(repo, story_id: str, group_words: int = DEFAULT_GROUP_WORDS, vi
         cards = []
     result.update(cards_count=len(cards), has_protagonist=_has_author_protagonist(cards))
     scenes = sorted((s for s in view.list_scenes(story_id) if not s.trashed_at), key=lambda s: s.position)
+    if scene_range is not None:  # ONBOARDING (spec 2026-12-05 §5): the first chapters, or the rest of the book
+        from ..generation.memory_build import scene_range as cut
+        from ..run_models import RANGE_STRANGER
+        start = next((s for s in scenes if s.id == scene_range[0]), None)
+        try:
+            if start is None:
+                raise ValueError(RANGE_STRANGER)
+            scenes = cut(scenes, start, scene_range[1])
+        except ValueError as error:
+            result['reason'] = str(error)
+            return result
     prose, skipped = [], []
     for scene in scenes:
         prose_id = scene.heads.get('prose')
@@ -125,9 +137,15 @@ def extract_plan(repo, story_id: str, group_words: int = DEFAULT_GROUP_WORDS, vi
     return result
 
 
+def request_range(request) -> tuple[str, str] | None:
+    """The scene range of a `character_extract` request, or None for the whole book."""
+    start, until = getattr(request, 'extract_from_scene_id', None), getattr(request, 'extract_until_scene_id', None)
+    return (start, until) if start is not None and until is not None else None
+
+
 def readiness(repo, request, view=None) -> dict:
     """The readiness shape of the queue (`generation.readiness.preview`) over the extraction plan."""
-    plan = extract_plan(repo, request.story_id, request.group_words or DEFAULT_GROUP_WORDS, view)
+    plan = extract_plan(repo, request.story_id, request.group_words or DEFAULT_GROUP_WORDS, view, request_range(request))
     role = get_role_settings(repo, request.story_id).get('memory')
     roles = {'memory': role.provider.model_dump(include={'provider', 'model'})} if role is not None else {}
     warnings = [PENDING_PROPOSAL] if plan['pending_proposal'] else []

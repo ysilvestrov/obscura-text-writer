@@ -29,6 +29,8 @@ def loop_status(warning: str | None,status: str) -> str | None:
 UNTIL_ONLY_REBUILD = 'Кінець діапазону дозволений лише для побудови пам’яті'
 RANGE_ORDER = 'Кінець діапазону стоїть раніше за його початок'
 RANGE_STRANGER = 'Сцена діапазону не належить цьому твору'
+RANGE_ONLY_EXTRACT = 'Межі діапазону пошуку дозволені лише для пошуку персонажів'
+RANGE_BOTH_ENDS = 'Задайте обидві межі діапазону пошуку'
 IMPACT_REMOVED = 'Перевірку впливу вилучено; скористайтеся валідацією книги'
 
 
@@ -50,6 +52,9 @@ class RunRequest(DomainModel):
     # reading group budget (None: 5000), `extract_plan_fingerprint` the plan the author saw (Worker.enqueue compares a given one).
     group_words: int | None = Field(default=None,ge=1000,le=20000,strict=True)
     extract_plan_fingerprint: str | None = Field(default=None,pattern=r'^[a-f0-9]{64}$')
+    # ONBOARDING (spec 2026-12-05 §5): the scene range of the search, both ends inclusive, or neither (the whole book).
+    extract_from_scene_id: str | None = Field(default=None,min_length=1,exclude_if=lambda value: value is None)
+    extract_until_scene_id: str | None = Field(default=None,min_length=1,exclude_if=lambda value: value is None)
     # 'memory_entities' (MEMORY-ENTITIES-S08): the model marks participants and locations of old memory records; scene_id None.
     # `entities_plan_fingerprint` is the plan the author saw (Worker.enqueue compares a given one).
     entities_plan_fingerprint: str | None = Field(default=None,pattern=r'^[a-f0-9]{64}$')
@@ -121,6 +126,10 @@ class RunRequest(DomainModel):
             raise ValueError(UNTIL_ONLY_REBUILD)
         if (self.group_words is not None or self.extract_plan_fingerprint is not None) and self.mode!='character_extract':
             raise ValueError('Бюджет групи й відбиток плану дозволені лише для пошуку персонажів')
+        if (self.extract_from_scene_id is not None or self.extract_until_scene_id is not None) and self.mode!='character_extract':
+            raise ValueError(RANGE_ONLY_EXTRACT)
+        if (self.extract_from_scene_id is None)!=(self.extract_until_scene_id is None):
+            raise ValueError(RANGE_BOTH_ENDS)
         if self.mode=='character_extract' and self.scene_id is not None:
             raise ValueError('Пошук персонажів належить усьому твору, не окремій сцені')
         if self.entities_plan_fingerprint is not None and self.mode!='memory_entities':

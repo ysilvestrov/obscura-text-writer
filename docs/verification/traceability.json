@@ -4439,6 +4439,22 @@
       }
     },
     {
+      "id": "CHARACTER-EXTRACT-S15",
+      "requirement": "CHARACTER-EXTRACT",
+      "scope": "Діапазон пошуку персонажів: групи, відбиток, запуск, маршрут перегляду, MCP, відмови.",
+      "tests": [
+        "tests/characters/test_extract_range.py::test_range_groups_only_range_scenes",
+        "tests/characters/test_extract_range.py::test_range_in_fingerprint",
+        "tests/characters/test_extract_range.py::test_range_requires_both_ends",
+        "tests/characters/test_extract_range.py::test_range_order_and_story",
+        "tests/characters/test_extract_range.py::test_run_reads_only_the_range",
+        "tests/characters/test_extract_range.py::test_range_plan_counts_existing_cards",
+        "tests/mcp/test_bridge_extract_range.py::test_start_run_passes_range",
+        "tests/mcp/test_bridge_extract_range.py::test_range_needs_both_ends",
+        "tests/mcp/test_bridge_extract_range.py::test_preview_route_range"
+      ]
+    },
+    {
       "id": "CHARACTER-NAMES-S01",
       "requirement": "CHARACTER-NAMES",
       "scope": "Позначка інших імен двома мовами; розпізнавання в плані, «Знайомий з:», оповідачі й «Протагоніст:» за будь-яким ім’ям.",

@@ -54,7 +54,9 @@ RUN_ACTIONS = ('brief', 'draft', 'edit', 'memory', 'publication_suggest', 'audit
                'memory_entities', 'memory_facts', 'fact_check')
 CHAT_WRITES = 'Твір у режимі «пише чат»: напишіть текст самі (get_stage_task, save_draft)'
 AUDIT_FINGERPRINT = 'Для запуску audit передайте plan_fingerprint із показаного авторові перегляду (start_run без confirm)'
-UNTIL_REBUILD_ONLY = 'until_scene_id задається лише для rebuild_memory'
+UNTIL_REBUILD_ONLY = 'until_scene_id задається лише для rebuild_memory і character_extract'
+FROM_EXTRACT_ONLY = 'from_scene_id задається лише для character_extract'
+EXTRACT_BOTH_ENDS = 'Для character_extract передайте обидві межі діапазону: from_scene_id і until_scene_id'
 MEMORY_FINGERPRINT = 'Для запуску rebuild_memory передайте plan_fingerprint із показаного авторові перегляду (start_run без confirm)'
 MEMORY_PLAN_STALE = 'План побудови пам’яті змінився після перегляду: викличте start_run без confirm, покажіть авторові новий перегляд і дочекайтеся згоди'
 EXTRACT_FINGERPRINT = 'Для запуску character_extract передайте plan_fingerprint із показаного авторові перегляду (start_run без confirm)'
@@ -1302,12 +1304,14 @@ def build_server(http: httpx.Client | None, client_name: str | None = None, *, c
         return None if nanos is None else f'{int(nanos) / 1_000_000_000:.4f}'
 
     def extract_run(story: str, scene_id: str | None, confirm: bool, budget_limit_usd: str | None, plan_fingerprint: str | None,
-                    group_words: int | None) -> dict[str, Any]:
-        """R-51: the preview of a character search and, with consent, its launch; the plan fingerprint is the consent."""
+                    group_words: int | None, scene_range: tuple[str, str] | None = None) -> dict[str, Any]:
+        """R-51: the preview of a character search and, with consent, its launch; the plan fingerprint is the consent.
+        ONBOARDING §5: `scene_range` (from, until) limits the search to those scenes."""
         if scene_id is not None:
             raise ToolError('character_extract стосується твору: не передавайте scene_id')
+        span = {'from_scene_id': scene_range[0], 'until_scene_id': scene_range[1]} if scene_range else {}
         ready = request('POST', f'/api/stories/{story}/character-extract/preview',
-                        json={} if group_words is None else {'group_words': group_words})
+                        json={**({} if group_words is None else {'group_words': group_words}), **span})
         budget = request('GET', f'/api/stories/{story}/budget')
         policy = budget.get('policy') or {}
         reason = ready.get('reason')
@@ -1331,6 +1335,8 @@ def build_server(http: httpx.Client | None, client_name: str | None = None, *, c
         if plan_fingerprint != ready.get('plan_fingerprint'):
             raise ToolError(EXTRACT_PLAN_STALE)
         body: dict[str, Any] = {'story_id': story, 'mode': 'character_extract', 'extract_plan_fingerprint': plan_fingerprint}
+        if scene_range:
+            body.update(extract_from_scene_id=scene_range[0], extract_until_scene_id=scene_range[1])
         if group_words is not None:
             body['group_words'] = group_words
         if budget_limit_usd is not None:
@@ -1426,7 +1432,7 @@ def build_server(http: httpx.Client | None, client_name: str | None = None, *, c
                   budget_limit_usd: str | None = None, plan_fingerprint: str | None = None,
                   selection_key: str | None = None, group_words: int | None = None,
                   draft_variant: Literal['prose', 'outline'] | None = None,
-                  until_scene_id: str | None = None) -> dict[str, Any]:
+                  until_scene_id: str | None = None, from_scene_id: str | None = None) -> dict[str, Any]:
         """Запустити моделлю Obscura один етап сцени (brief, draft, edit, memory), побудову пам'яті книги (rebuild_memory),
         пропозицію картки публікації
         (publication_suggest, без scene_id) або перевірку зв'язків Ревізором (audit: зі scene_id — одна сцена, без нього —
@@ -1450,6 +1456,7 @@ def build_server(http: httpx.Client | None, client_name: str | None = None, *, c
         модель читає прозу книги групами й пропонує картки персонажів, імена та склад сцен. Перегляд має groups_count,
         scenes_count, skipped, calls_bound, cost, cards_count, has_protagonist, pending_proposal і plan_fingerprint; запуск —
         лише з plan_fingerprint (і тим самим group_words, 1000–20000 слів на групу, якщо його задано) із показаного перегляду.
+        from_scene_id і until_scene_id (обидва) обмежують пошук цими сценами включно, напр. першими розділами.
         Результат — get_run, прийняття — accept_character_proposal.
         memory_entities (без scene_id; у будь-якому режимі твору, бо розмітка не пише тексту книги): модель ролі «Пам'ять» читає
         тексти й цитати старих записів пам'яті, імена карток і назви локацій та ставить записам учасників і локації; наявну
@@ -1469,12 +1476,17 @@ def build_server(http: httpx.Client | None, client_name: str | None = None, *, c
         outline = draft_variant == 'outline'
         if draft_variant is not None and action != 'draft':
             raise ToolError(OUTLINE_DRAFT_ONLY)  # SCENE-OUTLINE-S09
-        if until_scene_id is not None and action != 'rebuild_memory':
+        if until_scene_id is not None and action not in ('rebuild_memory', 'character_extract'):
             raise ToolError(UNTIL_REBUILD_ONLY)  # ONBOARDING §5
+        if from_scene_id is not None and action != 'character_extract':
+            raise ToolError(FROM_EXTRACT_ONLY)
+        if action == 'character_extract' and (from_scene_id is None) != (until_scene_id is None):
+            raise ToolError(EXTRACT_BOTH_ENDS)
         until = identifier(until_scene_id) if until_scene_id is not None else None
         story = identifier(story_id)
         if action == 'character_extract':
-            return extract_run(story, scene_id, confirm, budget_limit_usd, plan_fingerprint, group_words)
+            return extract_run(story, scene_id, confirm, budget_limit_usd, plan_fingerprint, group_words,
+                               (identifier(from_scene_id), until) if from_scene_id is not None else None)
         if action == 'memory_entities':
             return entities_run(story, scene_id, confirm, budget_limit_usd, plan_fingerprint)
         if action in FACT_RUNS:
