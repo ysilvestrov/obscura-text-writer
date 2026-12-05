@@ -22,12 +22,19 @@ def priced(tmp_path, input='1', output='2'):
 
 
 def test_formula(tmp_path):
-    # input 10000 × 1.4 + 2000 × 4 = 22 000 tokens → 0.022; output 10000 × 1.4 × 0.25 = 3 500 → 0.007; 0.029 → 0.03
-    assert expected_usd(priced(tmp_path), ROLE, 10000, 4) == '0.03'
+    # English: input 10000 × 1.4 + 2000 × 4 = 22 000 tokens → 0.022; output 10000 × 1.4 × 0.25 = 3 500 → 0.007; 0.029 → 0.03
+    assert expected_usd(priced(tmp_path), ROLE, 10000, 4, 'en') == '0.03'
 
 
-def test_rounds_up_to_a_cent(tmp_path):
-    assert expected_usd(priced(tmp_path, '0.01', '0.01'), ROLE, 100, 1) == '0.01'
+def test_ukrainian_counts_more_tokens_a_word(tmp_path):
+    # Wizard polish #2: Ukrainian 2.6 tokens a word: 26 000 + 8 000 = 34 000 → 0.034; output 6 500 × 2 → 0.013; 0.047 → 0.05
+    assert expected_usd(priced(tmp_path), ROLE, 10000, 4, 'uk') == '0.05'
+
+
+def test_below_a_cent_is_not_rounded_up_to_it(tmp_path):
+    # Wizard polish #2: a sum below a cent stays below it (the page shows «< $0.01»), never every small run as ~$0.01.
+    assert expected_usd(priced(tmp_path, '0.01', '0.01'), ROLE, 100, 1, 'en') == '0.0001'
+    assert expected_usd(priced(tmp_path, '1', '1'), ROLE, 3000, 1, 'en') == '0.0073'
 
 
 def test_no_tariff_none(tmp_path):

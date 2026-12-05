@@ -67,11 +67,14 @@ def extract_plan(repo, story_id: str, group_words: int = DEFAULT_GROUP_WORDS, vi
     scenes = sorted((s for s in view.list_scenes(story_id) if not s.trashed_at), key=lambda s: s.position)
     if scene_range is not None:  # ONBOARDING (spec 2026-12-05 §5): the first chapters, or the rest of the book
         from ..generation.memory_build import scene_range as cut
-        from ..run_models import RANGE_STRANGER
+        from ..run_models import RANGE_STRANGER, RANGE_TRASHED
         start = next((s for s in scenes if s.id == scene_range[0]), None)
+        trashed = {s.id for s in repo.list_scenes(story_id, include_trashed=True) if s.trashed_at}
         try:
             if start is None:
-                raise ValueError(RANGE_STRANGER)
+                raise ValueError(RANGE_TRASHED if scene_range[0] in trashed else RANGE_STRANGER)
+            if scene_range[1] in trashed:  # wizard polish #12: the chapter is this book's, only in the trash
+                raise ValueError(RANGE_TRASHED)
             scenes = cut(scenes, start, scene_range[1])
         except ValueError as error:
             result['reason'] = str(error)

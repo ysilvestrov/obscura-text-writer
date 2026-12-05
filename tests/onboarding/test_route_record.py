@@ -78,3 +78,14 @@ def test_route_rejects_limits_billing_cannot_store(value):
     """Final review I-2: a route limit is a plain amount the billing policy accepts, or the route is refused."""
     with pytest.raises(ValueError):
         route(budget_limit_usd=value, run_limit_usd='0.5')
+
+
+def test_bundles_without_connection_say_so(client, monkeypatch):
+    # Wizard polish #5: a catalog that cannot be reached is named as a connection problem, not as a bad endpoint or key.
+    monkeypatch.setenv('OPENROUTER_API_KEY', 'sk-or-v1-synthetic')
+
+    def offline(*_args, **_kwargs):
+        raise ValueError('Не вдалося отримати список моделей. Перевірте endpoint і серверний ключ.')
+    monkeypatch.setattr('storygen.providers.discovery.discover_models', offline)
+    response = client.get('/api/onboarding/bundles')
+    assert response.status_code == 400 and response.json()['detail'].endswith('Немає з’єднання з OpenRouter; спробуйте ще раз'), response.text

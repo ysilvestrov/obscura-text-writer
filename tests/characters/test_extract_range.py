@@ -68,3 +68,16 @@ def test_range_plan_counts_existing_cards(tmp_path):
     with_cards(repo, story, 'Оля', 'Марко')
     plan = extract_plan(repo, story.id, 1000, scene_range=(scenes[2].id, scenes[5].id))
     assert plan['cards_count'] == 2
+
+
+def test_trashed_range_end_is_named(tmp_path):
+    # Wizard polish #12: an end chapter moved to the trash is named so, not «does not belong to this book».
+    from storygen.authoring.trash import trash_scene
+    from storygen.run_models import RANGE_TRASHED
+    repo, story, scenes = six(tmp_path)
+    trash_scene(repo, story.id, scenes[2].id, repo.get_scene(scenes[2].id).revision)
+    plan = extract_plan(repo, story.id, 1000, scene_range=(scenes[0].id, scenes[2].id))
+    assert plan['ready'] is False and plan['reason'] == RANGE_TRASHED
+    built = preview(repo, RunRequest(story_id=story.id, scene_id=scenes[0].id, mode='rebuild_memory',
+                                     memory_until_scene_id=scenes[2].id))
+    assert built['ready'] is False and built['reason'] == RANGE_TRASHED

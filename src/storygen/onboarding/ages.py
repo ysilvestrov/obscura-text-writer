@@ -11,7 +11,8 @@ AGE_LIMIT = 40
 
 def range_ages(view, story, scene_ids: list[str]) -> dict | None:
     """None when no scene of the range has an effective sexual rating ≥ 1; otherwise the participants the memory stage
-    would refuse (`rating.guard.enforce_rating`): `missing` (no age, or an unreadable one), `minors`, `empty_cast`."""
+    would refuse (`rating.guard.enforce_rating`): `missing` (no age, or an unreadable one), `minors`, `empty_cast`, and
+    `dangling` cast ids with no card (fixed in the scene's cast, never by an age; wizard polish #7)."""
     scenes = view.list_scenes(story.id)
     by_id = {scene.id: scene for scene in scenes if not scene.trashed_at}
     adult = [by_id[id] for id in scene_ids if id in by_id and effective_rating(story, by_id[id]) is not None
@@ -20,18 +21,21 @@ def range_ages(view, story, scene_ids: list[str]) -> dict | None:
         return None
     cards = view_cards(view)
     names = {card.id: card.name for card in cards}
-    missing, minors, empty = {}, {}, []
+    missing, minors, empty, dangling = {}, {}, [], {}
     for scene in adult:
         if not scene.character_ids:
             empty.append(scene.id)
             continue
         for card_id, verdict in scene_ages(cards, scenes, scene.id).items():
-            if verdict == 'unknown':
+            if card_id not in names:
+                dangling.setdefault(card_id, {'card_id': card_id, 'scene_ids': []})['scene_ids'].append(scene.id)
+            elif verdict == 'unknown':
                 missing.setdefault(card_id, {'card_id': card_id, 'name': names.get(card_id, card_id)})
             elif verdict == 'minor':
                 minors.setdefault(card_id, {'card_id': card_id, 'name': names.get(card_id, card_id), 'scene_ids': []})
                 minors[card_id]['scene_ids'].append(scene.id)
-    return {'missing': list(missing.values()), 'minors': list(minors.values()), 'empty_cast': empty}
+    return {'missing': list(missing.values()), 'minors': list(minors.values()), 'empty_cast': empty,
+            'dangling': list(dangling.values())}
 
 
 def _rewrite_unreadable(text: str, value: str) -> tuple[str, bool]:

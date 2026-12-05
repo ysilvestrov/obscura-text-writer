@@ -115,7 +115,11 @@ def preview(repo, request, view=None):
             raise ValueError('Оберіть сцену')
         if request.mode=='rebuild_memory':
             from .memory_build import scene_range
-            targets=scene_range(scenes,scene,getattr(request,'memory_until_scene_id',None))
+            until=getattr(request,'memory_until_scene_id',None)
+            if until and until not in {s.id for s in scenes} and any(s.id==until for s in repo.list_scenes(story.id,include_trashed=True)):
+                from ..run_models import RANGE_TRASHED
+                raise ValueError(RANGE_TRASHED)  # wizard polish #12: the list here has no trashed scenes
+            targets=scene_range(scenes,scene,until)
         else:
             targets=[s for s in scenes if s.position>=scene.position] if request.mode=='remaining' else [scene]
         outline_notes=[]

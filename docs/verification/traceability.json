@@ -2802,6 +2802,33 @@
       ]
     },
     {
+      "id": "CI-SMOKE-S01",
+      "requirement": "CI-SMOKE",
+      "scope": "Тригери ci.yml: push у будь-яку гілку з фільтром шляхів коду, без pull_request, зі скасуванням попереднього запуску. Текстова перевірка workflow; фактичну реакцію GitHub на пуш вона не доводить.",
+      "tests": [
+        "tests/test_ci_workflow.py::test_ci_runs_on_a_code_push_to_any_branch"
+      ],
+      "manual": {
+        "procedure": "docs/verification/manual.md#ci-smoke-run",
+        "reason": "Обробку подій і фільтра шляхів виконує GitHub; локальний тест бачить лише текст workflow."
+      }
+    },
+    {
+      "id": "CI-SMOKE-S02",
+      "requirement": "CI-SMOKE",
+      "scope": "Кроки задачі smoke: Windows і CPython 3.12, установка за CONTRIBUTING.md, check_docs, бандл редактора, старт сервера, короткий явний набір pytest без повного suite, лише contents: read. Текстова перевірка workflow; результат запуску на раннері вона не доводить.",
+      "tests": [
+        "tests/test_ci_workflow.py::test_ci_installs_as_contributing_says_on_windows",
+        "tests/test_ci_workflow.py::test_ci_checks_docs_bundle_and_server_start",
+        "tests/test_ci_workflow.py::test_ci_smoke_set_is_short_and_exists",
+        "tests/test_ci_workflow.py::test_ci_has_no_secrets_and_reads_only"
+      ],
+      "manual": {
+        "procedure": "docs/verification/manual.md#ci-smoke-run",
+        "reason": "Виконання на раннері windows-latest перевіряється лише в самому GitHub Actions."
+      }
+    },
+    {
       "id": "EDIT-LOOP-STOP-S01",
       "requirement": "EDIT-LOOP-STOP",
       "scope": "Ліміт/цикл і відсутність зайвого виклику.",
@@ -4447,6 +4474,7 @@
         "tests/characters/test_extract_range.py::test_range_in_fingerprint",
         "tests/characters/test_extract_range.py::test_range_requires_both_ends",
         "tests/characters/test_extract_range.py::test_range_order_and_story",
+        "tests/characters/test_extract_range.py::test_trashed_range_end_is_named",
         "tests/characters/test_extract_range.py::test_run_reads_only_the_range",
         "tests/characters/test_extract_range.py::test_range_plan_counts_existing_cards",
         "tests/mcp/test_bridge_extract_range.py::test_start_run_passes_range",
@@ -10049,7 +10077,8 @@
         "tests/onboarding/test_materialize.py::test_materialize_refreshes_tariffs",
         "tests/onboarding/test_materialize.py::test_unavailable_bundle_refused",
         "tests/onboarding/test_materialize.py::test_no_key_refused",
-        "tests/onboarding/test_route_record.py::test_bundles_endpoint_without_key"
+        "tests/onboarding/test_route_record.py::test_bundles_endpoint_without_key",
+        "tests/onboarding/test_route_record.py::test_bundles_without_connection_say_so"
       ]
     },
     {
@@ -11343,7 +11372,8 @@
         "tests/onboarding/test_ages.py::test_endpoint_writes_and_answers",
         "tests/onboarding/test_ages.py::test_scene_rating_override",
         "tests/onboarding/test_ages.py::test_unreadable_age_refused",
-        "tests/onboarding/test_ages.py::test_unreadable_line_rewritten"
+        "tests/onboarding/test_ages.py::test_unreadable_line_rewritten",
+        "tests/onboarding/test_ages.py::test_dangling_cast_id_is_not_an_age_field"
       ]
     },
     {
@@ -11388,7 +11418,8 @@
         "tests/onboarding/test_wizard_state.py::test_entry",
         "tests/onboarding/test_wizard_state.py::test_state_put_cas_and_checks",
         "tests/onboarding/test_wizard_state.py::test_put_after_story_trashed",
-        "tests/onboarding/test_wizard_state.py::test_runs_from_facts_not_record"
+        "tests/onboarding/test_wizard_state.py::test_runs_from_facts_not_record",
+        "tests/onboarding/test_wizard_state.py::test_rest_names_consent_and_ages_it_will_need"
       ]
     },
     {
@@ -11397,7 +11428,8 @@
       "scope": "Формула очікуваної ціни, кількість викликів пошуку, ціни в стані майстра.",
       "tests": [
         "tests/onboarding/test_estimate.py::test_formula",
-        "tests/onboarding/test_estimate.py::test_rounds_up_to_a_cent",
+        "tests/onboarding/test_estimate.py::test_ukrainian_counts_more_tokens_a_word",
+        "tests/onboarding/test_estimate.py::test_below_a_cent_is_not_rounded_up_to_it",
         "tests/onboarding/test_estimate.py::test_no_tariff_none",
         "tests/onboarding/test_estimate.py::test_extract_calls",
         "tests/onboarding/test_wizard_state.py::test_expected_prices_in_state"
@@ -11469,6 +11501,26 @@
         "procedure": "docs/verification/manual.md#welcome-result-browser",
         "reason": "check_docs.py індексує лише pytest; Playwright cases tests/web/browser/welcome.spec.mjs виконуються окремим runner, цей зв’язок не є доказом виконання."
       }
+    },
+    {
+      "id": "ONBOARDING-WIZARD-S11",
+      "requirement": "ONBOARDING-WIZARD",
+      "scope": "Зниклий чи пошкоджений пресет дороги: майстер, стан, рядок дороги й перегляд «застосувати до всіх».",
+      "tests": [
+        "tests/onboarding/test_route_status_text.py::test_wizard_opens_with_damaged_or_missing_preset",
+        "tests/onboarding/test_route_status_text.py::test_own_roles_with_damaged_preset_read_plainly",
+        "tests/onboarding/test_route_status_text.py::test_apply_all_preview_with_missing_preset"
+      ]
+    },
+    {
+      "id": "ONBOARDING-WIZARD-S12",
+      "requirement": "ONBOARDING-WIZARD",
+      "scope": "needs_review продовжується, непродовжуваний пошук стає новим, твір без сцен лишає крок рукопису.",
+      "tests": [
+        "tests/onboarding/test_wizard_state.py::test_next_order",
+        "tests/onboarding/test_wizard_state.py::test_unresumable_search_offers_a_new_one",
+        "tests/onboarding/test_wizard_state.py::test_story_without_scenes_stays_at_manuscript"
+      ]
     }
   ]
 }

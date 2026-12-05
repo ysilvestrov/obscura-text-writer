@@ -15,15 +15,17 @@ MEMORY_BUILD_RUNNING = 'Побудова пам’яті цього твору �
 MEMORY_BUILD_RESUME_BLOCKED = 'Інша побудова пам’яті цього твору вже в черзі або виконується: дочекайтеся її чи скасуйте, перш ніж продовжувати цю'
 
 
-def scene_range(scenes, start, until_id: str | None) -> list:
+def scene_range(scenes, start, until_id: str | None, trashed_ids=()) -> list:
     """ONBOARDING (spec 2026-12-05 §5): the scenes from `start` to the scene `until_id` inclusive, by position; to the end of
     the book without `until_id`. ValueError when that scene is not an active scene of this list or stands before `start`."""
     if until_id is None:
         return [s for s in scenes if s.position >= start.position]
-    from ..run_models import RANGE_ORDER, RANGE_STRANGER
-    until = next((s for s in scenes if s.id == until_id and not s.trashed_at), None)
+    from ..run_models import RANGE_ORDER, RANGE_STRANGER, RANGE_TRASHED
+    until = next((s for s in scenes if s.id == until_id), None)
     if until is None:
-        raise ValueError(RANGE_STRANGER)
+        raise ValueError(RANGE_TRASHED if until_id in trashed_ids else RANGE_STRANGER)
+    if until.trashed_at:  # wizard polish #12: the chapter is this book's, only in the trash
+        raise ValueError(RANGE_TRASHED)
     if until.position < start.position:  # reading order: the range is the chapters as the author reads them
         raise ValueError(RANGE_ORDER)
     return [s for s in scenes if start.position <= s.position <= until.position]  # reading order
@@ -45,7 +47,8 @@ def memory_build_target(view, proposal=None, until_scene_id: str | None = None) 
             proposal = {}
     scenes = sorted((s for s in view.list_scenes(view.story.id) if not s.trashed_at), key=lambda s: s.position)
     if until_scene_id is not None and scenes:  # ONBOARDING §5: count only up to the end of the range
-        scenes = scene_range(scenes, scenes[0], until_scene_id)
+        scenes = scene_range(scenes, scenes[0], until_scene_id,
+                             {s.id for s in view.list_scenes(view.story.id) if s.trashed_at})
     for index, scene in enumerate(scenes):
         memory_id = scene.heads.get('memory')
         if not memory_id or not _memory_valid(view, memory_id, scene) \
@@ -68,7 +71,8 @@ def memory_build_buildable(view, count: int, until_scene_id: str | None = None) 
     False when there is nothing to build."""
     scenes = sorted((s for s in view.list_scenes(view.story.id) if not s.trashed_at), key=lambda s: s.position)
     if until_scene_id is not None and scenes:  # ONBOARDING §5, final review I-1: the targets end at the range end
-        scenes = scene_range(scenes, scenes[0], until_scene_id)
+        scenes = scene_range(scenes, scenes[0], until_scene_id,
+                             {s.id for s in view.list_scenes(view.story.id) if s.trashed_at})
     return count > 0 and all(finished_prose(view, scene) for scene in scenes[len(scenes) - count:])
 
 

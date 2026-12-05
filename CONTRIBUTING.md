@@ -12,6 +12,11 @@ python -m venv .venv
 ./.venv/Scripts/python.exe scripts/check_docs.py
 ```
 
+Пуш коду в будь-яку гілку GitHub запускає базовий CI (`.github/workflows/ci.yml`, вимога
+CI-SMOKE у SPEC): на Windows він ставить залежності так само, як вище, запускає `check_docs.py`,
+перевірку бандла редактора, старт сервера й короткий димовий набір тестів. Повного набору CI не
+запускає, тож перед PR, як і раніше, потрібен локальний `python scripts/verify.py`.
+
 Офіційно підтримується лише Windows; Linux/macOS через Nix — неофіційно, без гарантій.
 У середовищі [Nix](https://nixos.org/download/) оболонка розробки з Python 3.12, Node.js і системними бібліотеками відкривається через `nix develop` (або `direnv allow` чи `nix-shell`), а локальний сервер запускається з кореня репозиторію через `./scripts/start.sh` або `nix run`:
 
