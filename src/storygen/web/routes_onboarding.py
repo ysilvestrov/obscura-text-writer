@@ -16,6 +16,13 @@ from ..onboarding.route import (ROUTE_CHANGED, DefaultRoute, apply_all, apply_al
 router = APIRouter()
 
 
+def _openrouter(request: Request):
+    """A fresh client from `app.state.openrouter_client` (the browser fixture's fake OpenRouter), or None for the real
+    one; fresh per call, because catalog discovery closes the client it is given."""
+    factory = request.app.state.openrouter_client
+    return factory() if factory is not None else None
+
+
 class RouteUpdate(DomainModel):
     bundle_id: Literal['cheap', 'balanced', 'best']
     budget_limit_usd: str = '5'
@@ -26,7 +33,7 @@ class RouteUpdate(DomainModel):
 
 @router.get('/api/onboarding/bundles')
 def bundles(request: Request):
-    return bundle_options(request.app.state.repo, None)
+    return bundle_options(request.app.state.repo, _openrouter(request))
 
 
 @router.get('/api/onboarding/route')
@@ -45,7 +52,7 @@ def put_route(body: RouteUpdate, request: Request):
                  run_limit_usd=body.run_limit_usd, writing_mode=body.writing_mode, bundle_id=body.bundle_id,
                  bundle_data_version=load_bundles().data_version)
     DefaultRoute.model_validate(draft)
-    profile_id, version = materialize(repo, body.bundle_id, None)
+    profile_id, version = materialize(repo, body.bundle_id, _openrouter(request))
     return save_route(repo, DefaultRoute.model_validate({**draft, 'profile_id': profile_id, 'profile_version': version}),
                       body.expected_revision)
 
@@ -88,7 +95,12 @@ class KeyIn(DomainModel):
 
 @router.post('/api/onboarding/openrouter/key')
 def openrouter_key(body: KeyIn, request: Request):
-    result = check_key(body.value)
+    client = _openrouter(request)
+    try:
+        result = check_key(body.value, client)
+    finally:
+        if client is not None:  # check_key closes only a client it made itself
+            client.close()
     if result.reason == 'env_set':
         return JSONResponse(result.model_dump(), status_code=409)
     return result
@@ -162,3 +174,11 @@ def put_onboarding_state(body: StateUpdate, request: Request):
     updated = record.model_copy(update=changes)
     check_record(repo, updated)
     return save_record(repo, updated, body.expected_revision)
+
+
+@router.get('/welcome')
+def welcome_page(request: Request):
+    """ONBOARDING-WIZARD: the wizard page; it opens at the step the facts give."""
+    from ..onboarding.wizard import wizard_state
+    return request.app.state.templates.TemplateResponse(request=request, name='welcome.html',
+                                                        context={'step': wizard_state(request.app.state.repo)['step']})

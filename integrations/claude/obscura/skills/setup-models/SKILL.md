@@ -11,6 +11,8 @@ In `obscura` writing mode, Obscura's own models write the book and the author pa
 
 **API keys never pass through the chat.** If the author pastes a key into the chat, do not repeat it, do not save it anywhere, and change no settings in that session. Tell them to enter it in Obscura instead (step 3), and suggest revoking that key at the provider, since it has now been in a chat.
 
+**The simplest way comes first.** Before the manual setup, tell the author in their language: «Найпростіше: «Налаштувати моделі» у верхній панелі Obscura відкриває майстер» ("The simplest way: «Set up models» in the Obscura top bar opens the wizard"). The wizard checks the OpenRouter key for free, picks one of three built-in bundles with a budget, and gives them to every new book. Go on with the steps below only when the author wants to set up the roles here: another provider, a model of their own, or roles for one book only.
+
 ## 1. Read the current state
 
 `get_settings(story_id)`. Note for each role:

@@ -1,4 +1,5 @@
 """ONBOARDING-ROUTE (spec 2026-12-05 §2): the default route new stories receive; never holds a key, only the preset it names."""
+import json
 import logging
 import re
 from decimal import Decimal
@@ -57,6 +58,7 @@ def save_route(repo, route: DefaultRoute, expected_revision: int | None) -> Defa
 NOT_APPLIED = 'Типові моделі не застосовано: {reason}'
 PRESET_MISSING = 'Пресет типової дороги не знайдено'
 APPLY_FAILED = 'Не вдалося застосувати типові моделі'
+PRESET_DAMAGED = 'Пресет комплекту пошкоджено'  # a stored preset that is not JSON: the parser's text is not for people
 
 
 def readable_route(repo) -> DefaultRoute | None:
@@ -120,6 +122,8 @@ def apply_route(repo, story_id: str) -> str | None:
             pass  # the story already has a budget of its own: the route never lowers or raises it
     except KeyError:
         reason = PRESET_MISSING
+    except json.JSONDecodeError:
+        reason = PRESET_DAMAGED
     except ValueError as error:
         reason = str(error) or APPLY_FAILED
     except Exception:
@@ -182,10 +186,11 @@ def _plan(repo):
     route = load_route(repo)
     if route is None:
         raise ValueError('Типову дорогу ще не збережено')
-    current = {name: role['settings'] for name, role in
-               repo.role_profiles('read', profile_id=route.profile_id, version=route.profile_version)['document']['roles'].items()
-               if name in BASE_ROLES}
-    built_in = _built_in_role_sets(repo)
+    try:
+        current = _preset_roles(repo, route)
+        built_in = _built_in_role_sets(repo)
+    except json.JSONDecodeError:
+        raise ValueError(PRESET_DAMAGED) from None
     apply, skipped = [], []
     for story in repo.list_stories():
         locked = _read_only(repo, story.id)
@@ -203,7 +208,8 @@ def _plan(repo):
             preview_profile(repo, story.id, route.profile_id, route.profile_version, story.revision)
         except (KeyError, ValueError) as error:
             skipped.append({'story_id': story.id, 'title': story.title,
-                            'reason': PRESET_MISSING if isinstance(error, KeyError) else str(error)})
+                            'reason': PRESET_MISSING if isinstance(error, KeyError) else PRESET_DAMAGED
+                            if isinstance(error, json.JSONDecodeError) else str(error)})
             continue
         apply.append(story)
     return route, apply, skipped

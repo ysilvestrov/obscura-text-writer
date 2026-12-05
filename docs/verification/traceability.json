@@ -10102,6 +10102,20 @@
       ]
     },
     {
+      "id": "ONBOARDING-ROUTE-S05",
+      "requirement": "ONBOARDING-ROUTE",
+      "scope": "Причина пошкодженого пресета, рядок стану на сторінках твору та його переклади; браузерна поведінка «Застосувати ще раз» — Playwright.",
+      "tests": [
+        "tests/onboarding/test_route_status_text.py::test_damaged_preset_reason_is_plain",
+        "tests/web/test_route_status_ui.py::test_route_status_line_on_story_pages",
+        "tests/web/test_route_status_ui.py::test_route_status_texts_are_translated"
+      ],
+      "manual": {
+        "procedure": "docs/verification/manual.md#route-status-browser",
+        "reason": "check_docs.py індексує лише pytest; Playwright cases tests/web/browser/welcome.spec.mjs виконуються окремим runner, цей зв’язок не є доказом виконання."
+      }
+    },
+    {
       "id": "ONBOARDING-KEY-S01",
       "requirement": "ONBOARDING-KEY",
       "scope": "Перевірка ключа з підміненим OpenRouter: збереження лише після 200, причини, ключ середовища, жодного виклику моделі.",
@@ -11380,6 +11394,73 @@
         "tests/onboarding/test_estimate.py::test_extract_calls",
         "tests/onboarding/test_wizard_state.py::test_expected_prices_in_state"
       ]
+    },
+    {
+      "id": "ONBOARDING-WIZARD-S06",
+      "requirement": "ONBOARDING-WIZARD",
+      "scope": "Перенаправлення, запрошення, закриття, меню, вибір режиму у формі, розмітка сторінки майстра.",
+      "tests": [
+        "tests/web/test_welcome_page.py::test_empty_library_redirects",
+        "tests/web/test_welcome_page.py::test_dismissed_no_redirect",
+        "tests/web/test_welcome_page.py::test_invite_with_stories",
+        "tests/web/test_welcome_page.py::test_form_preselects_route_mode",
+        "tests/web/test_welcome_page.py::test_menu_link",
+        "tests/web/test_welcome_page.py::test_welcome_markup",
+        "tests/web/test_welcome_page.py::test_welcome_reopens_at_facts"
+      ]
+    },
+    {
+      "id": "ONBOARDING-WIZARD-S07",
+      "requirement": "ONBOARDING-WIZARD",
+      "scope": "Чисті функції кроків 1–4, фабрика клієнта OpenRouter і назви комплектів в API; браузерна поведінка — Playwright.",
+      "tests": [
+        "tests/web/test_welcome_state_js.py::test_welcome_state_functions",
+        "tests/onboarding/test_openrouter_client.py::test_routes_use_factory",
+        "tests/onboarding/test_openrouter_client.py::test_bundle_names_in_options"
+      ],
+      "manual": {
+        "procedure": "docs/verification/manual.md#welcome-steps-browser",
+        "reason": "check_docs.py індексує лише pytest; Playwright cases tests/web/browser/welcome.spec.mjs виконуються окремим runner, цей зв’язок не є доказом виконання."
+      }
+    },
+    {
+      "id": "ONBOARDING-WIZARD-S08",
+      "requirement": "ONBOARDING-WIZARD",
+      "scope": "Діалог імпорту з колбеком і в режимі майстра, плаский шаблон діалогу на сторінці майстра, назви моделей для згоди; браузерна поведінка — Playwright.",
+      "tests": [
+        "tests/web/test_manuscript_import_callback_js.py::test_import_dialog_callback_and_wizard_mode",
+        "tests/web/test_welcome_page.py::test_wizard_dialog_is_flat",
+        "tests/onboarding/test_consent.py::test_consent_models_named",
+        "tests/onboarding/test_wizard_state.py::test_consent_models_in_state"
+      ],
+      "manual": {
+        "procedure": "docs/verification/manual.md#welcome-manuscript-browser",
+        "reason": "check_docs.py індексує лише pytest; Playwright cases tests/web/browser/welcome.spec.mjs виконуються окремим runner, цей зв’язок не є доказом виконання."
+      }
+    },
+    {
+      "id": "ONBOARDING-WIZARD-S09",
+      "requirement": "ONBOARDING-WIZARD",
+      "scope": "Чисті функції дії й поступу кроку 6; браузерна поведінка дій — Playwright.",
+      "tests": [
+        "tests/web/test_welcome_state_js.py::test_welcome_state_functions"
+      ],
+      "manual": {
+        "procedure": "docs/verification/manual.md#welcome-first-browser",
+        "reason": "check_docs.py індексує лише pytest; Playwright cases tests/web/browser/welcome.spec.mjs виконуються окремим runner, цей зв’язок не є доказом виконання."
+      }
+    },
+    {
+      "id": "ONBOARDING-WIZARD-S10",
+      "requirement": "ONBOARDING-WIZARD",
+      "scope": "Сторінка майстра з розміткою результату; браузерна поведінка кроку 7 — Playwright.",
+      "tests": [
+        "tests/web/test_welcome_page.py::test_result_markup"
+      ],
+      "manual": {
+        "procedure": "docs/verification/manual.md#welcome-result-browser",
+        "reason": "check_docs.py індексує лише pytest; Playwright cases tests/web/browser/welcome.spec.mjs виконуються окремим runner, цей зв’язок не є доказом виконання."
+      }
     }
   ]
 }

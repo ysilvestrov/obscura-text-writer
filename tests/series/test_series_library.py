@@ -8,10 +8,12 @@ from storygen.book.library import library_entries
 from storygen.domain import StoryCreate
 from storygen.storage import series as store
 from storygen.web.app import create_app
+from tests.onboarding.helpers import dismiss_wizard
 
 
 def client_for(tmp_path):
     app = create_app(AppSettings(data_dir=tmp_path / 'data', env_file=tmp_path / 'absent.env'))
+    dismiss_wizard(app.state.repo)  # the empty library shows the library, not the first-run wizard
     return TestClient(app, base_url='http://127.0.0.1'), app.state.repo
 
 

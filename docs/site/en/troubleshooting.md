@@ -13,6 +13,9 @@
 
 | What you see | What to do |
 |---|---|
+| Models are not set up yet, or you do not know where to start | Open **Set up models** in the top bar: the wizard sets up the key, the models and the budget. See [First run](first-run.md). |
+| «The OpenRouter balance is empty or the key limit is used up» | Add credit to OpenRouter and press **Retry**. See [An empty balance](first-run.md#an-empty-balance). |
+| «Default models not applied» | Press **Apply again** in the story settings. See [If the default models were not applied](first-run.md#if-the-default-models-were-not-applied). |
 | Asks you to set an age rating | Set the rating in the story settings, **Writing** section. See [Age rating](content-rating.md). |
 | Blocked because of character age | Add `Age:` to the card, remove the character from the scene cast, or change the scene rating. See [Character age](content-rating.md#character-age). |
 | "Set an explicit story budget limit first" | Set the total limit in **Call budget**. See [Call budget](models.md#call-budget). |

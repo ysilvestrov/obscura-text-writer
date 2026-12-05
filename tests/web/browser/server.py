@@ -103,6 +103,26 @@ def core_review_fixture(repo,story):
     return {'story_id':story.id,'scene_id':s2.id,'first_scene_id':s1.id}
 
 
+# ONBOARDING-WIZARD: the fake OpenRouter. «sk-or-v1-good» is a paid key, «sk-or-v1-free» a free-tier one, anything else
+# is refused (401); the catalog lists every model of the built-in bundles with a small tariff.
+def fake_openrouter():
+    import httpx
+    from storygen.onboarding.bundles import load_bundles
+    models = sorted({c.model for b in load_bundles().bundles for cs in b.roles.values() for c in cs})
+
+    def handle(request):
+        key = request.headers.get('Authorization', '').removeprefix('Bearer ')
+        if request.url.path.endswith('/key'):
+            if key not in ('sk-or-v1-good', 'sk-or-v1-free'):
+                return httpx.Response(401, json={'error': {'message': 'No auth credentials found'}})
+            return httpx.Response(200, json={'data': {'label': 'test', 'is_free_tier': key == 'sk-or-v1-free',
+                                                      'limit_remaining': None}})
+        return httpx.Response(200, json={'data': [{'id': m, 'name': m, 'context_length': 131072,
+            'top_provider': {'max_completion_tokens': 32768},
+            'pricing': {'prompt': '0.0000001', 'completion': '0.0000004'}} for m in models]})
+    return httpx.Client(transport=httpx.MockTransport(handle))
+
+
 def main():
     import os
     configured = os.environ.get('OBSCURA_BROWSER_TEST_ROOT')
@@ -120,6 +140,9 @@ def main():
         app = create_app(AppSettings(data_dir=root/'data', env_file=root/'absent.env', port=port),
                          gateway_factory=forbidden_gateway, evaluator_factory=forbidden_gateway)
         repo = app.state.repo
+        # ONBOARDING-WIZARD: specs that open an empty library expect the library; welcome.spec.mjs reopens the wizard.
+        from tests.onboarding.helpers import dismiss_wizard
+        dismiss_wizard(repo)
         # SECURITY-002: specs never touch the real OS credential store or the keys of this machine.
         import os
         from storygen.providers import secrets
@@ -577,6 +600,7 @@ def main():
             prose=save_manual_prose(repo,scene.id,'Ранок: світло на воді.',repo.get_scene(scene.id).revision)
             if memory:
                 from storygen.memory.journal import MemoryJournal, _add_event
+                import json
                 from storygen.memory.service import save_scene_memory
                 event=_add_event('facts','Світло на воді',prose.id,'світло на воді',0)
                 journal=MemoryJournal(source_prose_ids=[prose.id],events=[event])
@@ -768,6 +792,113 @@ def main():
             # Changes a scene's prose between the summary and the save: the save then answers 409.
             from storygen.generation.dependencies import save_manual_prose
             save_manual_prose(repo,scene_id,'Ранок на пірсі був зовсім інший.',repo.get_scene(scene_id).revision,content_format='markdown')
+
+        # ONBOARDING-WIZARD: a fake OpenRouter for the wizard's key check and catalog (welcome.spec.mjs); never the network.
+        app.state.openrouter_client = fake_openrouter
+
+        @app.post('/test-welcome')
+        def welcome_fixture(body: dict):
+            # {"open": true} — no route, no wizard record, an empty key store: the wizard starts over;
+            # {"open": false} — the same, but the wizard is closed again (as every other spec expects);
+            # {"env_key": "..."} also sets OPENROUTER_API_KEY in the server's environment.
+            from storygen.storage.onboarding_store import ROUTE_KEY, STATE_KEY
+            from storygen.onboarding.route import BASE_ROLES, _preset_roles, load_route
+            from storygen.providers.models import RoleSettings
+            from storygen.providers.policy import endpoint
+            route = load_route(repo)
+            if route is not None:  # the consent step's records go with the route, so every project starts without them
+                for name, raw in _preset_roles(repo, route).items():
+                    if name in BASE_ROLES:
+                        provider = RoleSettings.model_validate(raw).provider
+                        repo.model_policy('delete_consent', role=name, provider=provider.provider,
+                                          base_url=endpoint(provider), model=provider.model)
+            with repo.db.connection() as db:
+                db.execute('DELETE FROM app_settings WHERE key IN (?,?)', (ROUTE_KEY, STATE_KEY))
+            if not body.get('open', True):
+                dismiss_wizard(repo)
+            secrets.set_backend(MemorySecretStore())
+            os.environ.pop('OPENROUTER_API_KEY', None)
+            if body.get('env_key'):
+                os.environ['OPENROUTER_API_KEY'] = body['env_key']
+            return {'ok': True}
+
+        @app.post('/test-welcome-first')
+        def welcome_first_fixture(body: dict):
+            """ONBOARDING-WIZARD step 6 (welcome.spec.mjs; call after a saved route): the wizard's book — two chapters of prose
+            with the route's roles — in one of the states {"state": "extract" | "review" | "ages" | "minors" | "topup" | "result"}.
+            No model is called: a run the page starts meets the forbidden gateway and fails. Neutral text about a pier."""
+            from datetime import datetime, timezone
+            from storygen.domain import ContentRating, ManuscriptImportOrigin, StageAttempt, new_id
+            from storygen.generation.extract_run import proposal_fingerprint
+            from storygen.onboarding.route import apply_route
+            from storygen.onboarding.wizard import load_record, save_record
+            from storygen.run_models import Run, RunRequest
+            from storygen.storage.manuscript_store import publish_manuscript
+            from storygen.storage.scene_cast import apply_cast
+            from tests.series.helpers import card, publish_cards
+            state = body['state']
+            adult = state in ('ages', 'minors')
+            origin = ManuscriptImportOrigin(file_name='pirs.md', file_sha256='c'*64, imported_at=datetime.now(timezone.utc))
+            story, scenes = publish_manuscript(repo, StoryCreate(title='Пірс на світанку', content_rating=ContentRating(sexual=1 if adult else 0, violence=0, themes=0)),
+                                               [('Пірс', 'Олена стояла на пірсі. Марко махнув їй з човна.', 'markdown', None, 8000 if state == 'result' else 9),
+                                                ('Шторм', 'Уночі Марко запалив маяк, і той світив до ранку.', 'markdown', None, 9)]
+                                               + ([('Ранок', 'Зранку човен повернувся до пірса.', 'markdown', None, 6)] if state == 'result' else []),
+                                               origin, False)
+            apply_route(repo, story.id)
+            if adult:  # step 6 opens only with the consent (MODEL-003); step 5 covers giving it
+                from storygen.onboarding.consent import grant_route_consent
+                grant_route_consent(repo, repo.get_story(story.id))
+            if state != 'extract':
+                entries = [{'id': 'a1', 'text': 'Вік: 16', 'availability': 'timeless', 'origin': 'author'}] if state == 'minors' else []
+                if state == 'result':  # an accepted card: its first entry is the quote of the first mention
+                    entries = [{'id': 'q1', 'text': '«Олена стояла на пірсі»', 'availability': 'from_scene', 'available_from_scene_id': scenes[0].id,
+                                'origin': 'model', 'sources': [{'version_id': scenes[0].heads['prose'], 'quote': 'Олена стояла на пірсі'}]}]
+                publish_cards(repo, story, [card('A', 'Олена', entries)])
+            if state in ('ages', 'minors', 'topup', 'result'):
+                apply_cast(repo, story.id, {scene.id: ['A'] for scene in scenes}, repo.get_story(story.id).revision)
+            scenes = [repo.get_scene(scene.id) for scene in scenes]
+            if state == 'result':  # the first chapters' memory is current: the wizard opens at step 7
+                import json
+                from storygen.memory.service import save_scene_memory
+                prose_id = scenes[0].heads['prose']
+                save_scene_memory(repo, scenes[0].id, json.dumps({'source_prose_ids': [prose_id], 'facts': [
+                    {'text': 'Олена чекає на пірсі, Марко пливе до неї.', 'source_version_id': prose_id, 'quote': 'Марко махнув їй з човна'}]},
+                    ensure_ascii=False), scenes[0].revision)
+                scenes = [repo.get_scene(scene.id) for scene in scenes]
+            run_id = None
+            if state == 'review':
+                quote = lambda scene, text: {'version_id': scene.heads['prose'], 'scene_id': scene.id, 'quote': text}
+                proposal = {'cards': [{'key': 'n1', 'name': 'Марко', 'other_names': [{'name': 'Марк', 'suggested': True}],
+                                       'quotes': [quote(scenes[0], 'Марко махнув їй з човна')], 'first_scene_id': scenes[0].id}],
+                            'name_updates': [], 'protagonist': {'ref': 'A', 'scores': [1.0]},
+                            'casts': [{'scene_id': scenes[0].id, 'mode': 'set', 'participants': ['A', 'n1']},
+                                      {'scene_id': scenes[1].id, 'mode': 'set', 'participants': ['n1']}],
+                            'locations': [{'scene_id': scenes[0].id, 'mode': 'set', 'places': [{'ref': 'l1', 'path': 'Пірс', 'new': True, 'suggested': True}]}],
+                            'skipped_scenes': [], 'calls': 1, 'partial': False, 'cost_usd': None,
+                            'source': {'scenes': {s.id: {'version_id': s.heads['prose'], 'sha256': repo.get_version(s.heads['prose']).sha256} for s in scenes},
+                                       'start_cards_version_id': repo.get_story(story.id).characters_version_id, 'group_words': 5000}}
+                proposal['fingerprint'] = proposal_fingerprint(proposal)
+                run, _ = repo.enqueue_run(Run(id=new_id(), story_id=story.id, request_id='extract-'+new_id(), state='completed', tasks=[],
+                                              request=RunRequest(story_id=story.id, mode='character_extract', group_words=5000),
+                                              checkpoint={'phase': 'done', 'proposal': proposal}))
+                run_id = run.id
+            if state == 'topup':
+                run, _ = repo.enqueue_run(Run(id=new_id(), story_id=story.id, request_id='memory-'+new_id(), state='failed', tasks=[],
+                                              request=RunRequest(story_id=story.id, mode='rebuild_memory', scene_id=scenes[0].id)))
+                repo.save_attempt(StageAttempt(id=new_id(), run_id=run.id, story_id=story.id, scene_id=scenes[0].id, stage='memory',
+                                               state='failed', context={'generation_failure': {'category': 'quota', 'http_status': 402}},
+                                               partial_path='partial.txt', error='HTTP 402'))
+                run_id = run.id
+            record = load_record(repo)
+            save_record(repo, record.model_copy(update={'story_id': story.id}), record.revision)
+            return {'story_id': story.id, 'scene_ids': [scene.id for scene in scenes], 'run_id': run_id}
+
+        @app.post('/test-route-failed')
+        def test_route_failed():
+            """ONBOARDING-ROUTE: a story whose route was not applied (the kept reason), while the route itself is whole now."""
+            story = repo.create_story(StoryCreate(title='Без типових моделей'))
+            repo.onboarding('failure_set', story_id=story.id, reason='Пресет типової дороги не знайдено')
+            return {'story_id': story.id}
 
         uvicorn.run(app, host='127.0.0.1', port=port, log_level='warning')
 

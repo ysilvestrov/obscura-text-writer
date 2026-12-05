@@ -18,6 +18,8 @@ You can bring a book you have already written into Obscura as one file. Chapters
 
 ![Manuscript import preview: scenes with word counts, a split chapter and a proposed boundary](../../images/site/en/manuscript-import-desktop.png)
 
+The [First run](first-run.md#manuscript-and-age-rating) wizard opens the same dialog: there the age rating is required, the parts of the book become plain chapters, and after the import the wizard leads you to the characters and the memory of the first chapters.
+
 **Cancel**, or closing the dialog without an import, deletes the file Obscura kept for the preview. An unfinished preview is kept for 24 hours; after that, or if the import was cancelled in another tab, the dialog asks you to choose the file again.
 
 ## How chapters are recognised

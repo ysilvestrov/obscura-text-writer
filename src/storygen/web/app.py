@@ -53,6 +53,7 @@ def create_app(settings: AppSettings, *, gateway_factory=None,evaluator_factory=
     app.state.instance_id=uuid4().hex
     app.state.repo=Repository(settings.data_dir)
     app.state.gateway_factory=gateway_factory
+    app.state.openrouter_client=None  # ONBOARDING-WIZARD: a factory of httpx.Client for OpenRouter (tests); None = real
     app.state.coordinator=RunCoordinator(app.state.repo,gateway_factory,evaluator_factory)
     root=files("storygen.web")
     app.state.templates=Jinja2Templates(directory=str(root.joinpath("templates")))
