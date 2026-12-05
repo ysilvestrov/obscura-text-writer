@@ -6,7 +6,7 @@ The link is `storygen-mcp`, a small program the chat client starts by itself. It
 
 ## What the chat can do
 
-The chat gets thirty-four tools:
+The chat gets thirty-six tools:
 
 - **story list** and **story overview**: scenes, their order and their state, in the same words as the scene list, plus the story's rating, target length and characters;
 - **new story**: a title, a language, a target length, the story mode and, optionally, an age rating;
@@ -36,6 +36,8 @@ The chat gets thirty-four tools:
 - **run**: in an "Obscura writes" story, a preview and, with your consent in the chat, an Obscura model run of one scene stage, the book memory build or a publication card suggestion; in any story, an Inspector check of a scene or of the whole book, a character search in the book's prose, the [memory supplement and the fact check](fact-check.md#from-a-chat) the same way;
 - **keep a scene's memory**: with your consent, the same as **Keep the earlier memory** in the panel below the text, when the prose changed but the memory's facts stayed the same; only for the prose and memory the chat has read;
 - **accepting a character proposal**: a preview and, with your consent in the chat, the write of what was selected from a character search proposal;
+- **character search by the chat itself**: a preview and, with your consent in the chat, a character search by the chat's model instead of an Obscura model (see [Character search and memory by the chat itself](#character-search-and-memory-by-the-chat-itself));
+- **memory limit**: a preview and, with your consent in the chat, the scene up to which the chat builds the memory itself;
 - **fact check findings**: reading only, for a scene or an overview of the book; an empty list does not prove there are no contradictions;
 - **run status**: what is happening with a run now, its result, and cancelling a run the chat started;
 - **guide**: the steps of the Obscura skills for chat clients that do not have the skills installed (see [Obscura skills](#obscura-skills)).
@@ -325,6 +327,17 @@ The chat can go through every stage of a scene itself: write the scene brief, wr
 - In the version history such versions are marked "External client: <name>". Prose edited by the chat is an editing version with this mark.
 - These tools cost no money and are not counted in the budget. If a role is not configured, Obscura uses the chat's typical context limits; it does not know the chat's own window.
 - A separate stage, `memory_entities`, marks participants and locations of old memory records by the chat itself, without paying an Obscura model and in any story mode. It goes through the book in groups: the task (`get_stage_task` with `story_id` and the cursor `after`) describes a group of records, and the answer (`save_stage_result` with the same `story_id` and `after`) is applied to the book; `next_after` is the cursor for the next group, and `null` means this group is the last. If the cards, the locations or the memory changed between the task and the answer, the answer is refused and the chat takes the task again. Such an answer does not erase existing marking.
+
+## Character search and memory by the chat itself
+
+The chat can run the character search and the scene memory with its own model, without an API key and without paying an Obscura model. This helps when you have a chat client subscription, such as Claude, but no API key.
+
+- **Character search.** The chat first shows a preview: how many groups of scenes it will read, which scenes it will skip and the most tasks there will be. After your consent it opens the search and goes through the groups one by one: it takes a task, answers and saves the answer. It works in any story mode.
+- Obscura does not accept a wrong answer and returns all the violations to the chat. If the chat stopped, for example at a subscription limit, opening the same search again continues it where it stopped. A separate command starts it over.
+- If you change the prose of a scene the search has not read yet, Obscura stops the search and asks to start it again.
+- When the groups are done, the character proposal appears just as after a search by an Obscura model: you review it and accept it item by item on the "Characters" page or from the chat.
+- **Memory.** The chat first shows the scene up to which it will build the memory. After your consent Obscura remembers this limit and fills the scene casts from the character names in the prose. Then each time the chat takes the task of the next scene without valid memory, until no such scenes are left up to the limit. In an "Obscura writes" story the memory is built by an Obscura model, not by the chat.
+- These tools cost no money and are not counted in the budget. If the Memory role is not configured, Obscura uses the chat's typical context limits.
 
 ## Importing a manuscript from the chat
 
