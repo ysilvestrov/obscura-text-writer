@@ -46,9 +46,12 @@ def _range(repo, story_id: str, view, until_scene_id: str | None) -> list:
     """The active scenes from the first to the limit; ValueError for a scene in the trash or of another book."""
     from ..generation.memory_build import scene_range
     scenes = _active_scenes(view)
-    if not scenes:
-        return []
     trashed = {s.id for s in repo.list_scenes(story_id, include_trashed=True) if s.trashed_at}
+    if not scenes:
+        if until_scene_id is not None:  # an empty book holds no scene to stop at
+            from ..run_models import RANGE_STRANGER, RANGE_TRASHED
+            raise ValueError(RANGE_TRASHED if until_scene_id in trashed else RANGE_STRANGER)
+        return []
     return scene_range(scenes, scenes[0], until_scene_id, trashed)
 
 
@@ -58,6 +61,7 @@ def set_limit(repo, story_id: str, until_scene_id: str | None, expected_revision
     would stay the target after its memory is saved."""
     from ..storage.scene_cast import apply_cast, propose_cast, view_cards
     view = repo.context_view(story_id)
+    read_revision = view.get_story(story_id).revision  # the cast is inferred from this view: CAS on its revision
     _range(repo, story_id, view, until_scene_id)  # refuses a scene in the trash or of another book
     with repo.write_transaction() as db:
         stored = _read(db, story_id)
@@ -69,7 +73,7 @@ def set_limit(repo, story_id: str, until_scene_id: str | None, expected_revision
         cards = view_cards(view)
     except (ValueError, KeyError, OSError):  # unreadable cards propose nothing, as the memory build preview
         cards = []
-    changed = apply_cast(repo, story_id, propose_cast(view, cards), repo.get_story(story_id).revision)
+    changed = apply_cast(repo, story_id, propose_cast(view, cards), read_revision)
     return {'until_scene_id': limit.until_scene_id, 'revision': limit.revision, 'cast_changed': changed}
 
 

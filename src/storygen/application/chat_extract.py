@@ -7,7 +7,7 @@ range, a changed plan or a finished session start a new one. A finished session 
 completed `character_extract` run it published, until a new one replaces it."""
 from pydantic import Field
 
-from ..domain import DomainModel, RevisionConflict, new_id
+from ..domain import DomainModel, ExternalOrigin, RevisionConflict, new_id
 from ..storage.chat_work import read_payload, read_payload_in_transaction, write_payload_in_transaction
 
 SESSION_PREFIX = 'chat_extract:'
@@ -32,6 +32,7 @@ class ChatExtractSession(DomainModel):
     done: bool = False
     run_id: str | None = None
     last_fingerprint: str | None = None  # the task of the last accepted group: a repeated last answer is not lost
+    last_origin: ExternalOrigin | None = None  # the chat that gave the last accepted answer: a run published on a task keeps it
     rejected_in_row: int = 0
 
 
@@ -126,7 +127,7 @@ def _publish(repo, session: ChatExtractSession, partial: bool, exhausted: bool =
     from ..run_models import Run, RunRequest
     request = RunRequest(story_id=session.story_id, mode=STAGE, group_words=session.group_words,
                          extract_from_scene_id=session.from_scene_id, extract_until_scene_id=session.until_scene_id,
-                         external_origin=origin)
+                         external_origin=origin or session.last_origin)
     run = Run(id=new_id(), story_id=session.story_id, request_id='chat-extract-' + session.id, request=request,
               state='completed', tasks=[], checkpoint=update.get('checkpoint', session.checkpoint))
     run.checkpoint = publish(repo, run, partial, exhausted)
@@ -244,7 +245,7 @@ def extract_result(repo, story_id: str, expected_fingerprint: str, text: str, ex
     checkpoint['pending'].pop(0)
     checkpoint['retried'] = False
     update = {'checkpoint': checkpoint, 'groups_done': session.groups_done + 1, 'rejected_in_row': 0,
-              'last_fingerprint': expected_fingerprint}
+              'last_fingerprint': expected_fingerprint, 'last_origin': external_origin}
     if not checkpoint['pending']:
         saved = _publish(repo, session, False, origin=external_origin, **update)
         return {'done': True, 'run_id': saved.run_id}

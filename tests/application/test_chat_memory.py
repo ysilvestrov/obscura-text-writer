@@ -149,3 +149,34 @@ def test_obscura_mode_refusal_comes_before_the_task(tmp_path):
         repo._save_story(db, repo._active_story(db, story.id).model_copy(update={'writing_mode': 'obscura'}))
     refused = client_of(tmp_path).get(f'/api/stories/{story.id}/memory/chat-task', headers={BRIDGE_HEADER: 'mcp'})
     assert refused.status_code == 409 and OBSCURA_WRITES in refused.json()['detail']
+
+
+@pytest.mark.req('CHARACTER-EXTRACT')
+def test_empty_book_refuses_bad_limits(tmp_path):
+    repo, story, scenes = three(tmp_path, PROSE[:1])
+    from storygen.authoring.trash import trash_scene
+    trash_scene(repo, story.id, scenes[0].id, repo.get_scene(scenes[0].id).revision)
+    with pytest.raises(ValueError, match=RANGE_TRASHED):
+        set_limit(repo, story.id, scenes[0].id, 0)
+    other, _ = imported_book(repo, [('Інший', 'Текст іншої книги.', 3)], title='Інша')
+    with pytest.raises(ValueError, match=RANGE_STRANGER):
+        set_limit(repo, story.id, repo.list_scenes(other.id)[0].id, 0)
+
+
+@pytest.mark.req('CHARACTER-EXTRACT')
+def test_cast_follows_the_read_snapshot(tmp_path, monkeypatch):
+    """The cast is inferred from the view read at the start: a change of the book after it refuses the write."""
+    from storygen.generation.dependencies import save_manual_prose
+    from storygen.storage import scene_cast
+    repo, story, scenes = three(tmp_path)
+    with_cards(repo, story, 'Марко')
+    original = scene_cast.propose_cast
+
+    def racing(view, cards):
+        proposal = original(view, cards)
+        save_manual_prose(repo, scenes[0].id, 'Олена сама.', repo.get_scene(scenes[0].id).revision)
+        return proposal
+    monkeypatch.setattr(scene_cast, 'propose_cast', racing)
+    with pytest.raises(RevisionConflict):
+        set_limit(repo, story.id, None, 0)
+    assert repo.get_scene(scenes[0].id).character_ids == []

@@ -124,3 +124,9 @@ def test_route_opens_session(tmp_path):
     refused = client_of(tmp_path / 'empty').post(f'/api/stories/{empty_story.id}/character-extract/chat-session',
                                                  json={'extract_plan_fingerprint': fingerprint(empty, empty_story, group_words=5000)})
     assert refused.status_code == 400 and NO_PROSE in refused.json()['detail']
+
+
+@pytest.mark.req('CHARACTER-EXTRACT')
+def test_chat_task_routes_are_guarded_for_long_prose():
+    from storygen.web.long_prose_guard import GENERATIVE_GET
+    assert {'/api/stories/{story_id}/character-extract/chat-task', '/api/stories/{story_id}/memory/chat-task'} <= GENERATIVE_GET

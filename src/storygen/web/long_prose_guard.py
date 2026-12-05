@@ -60,7 +60,9 @@ ALLOWED = {
     ('POST', '/api/manuscript-import/{import_id}'): 'створює нову книгу, наявних не змінює; частини й серію перевіряє сам (require_long_prose, проба LONG-PROSE-TRIAL)',
 }
 GENERATIVE_GET = {'/api/scenes/{scene_id}/writing-context', '/api/scenes/{scene_id}/chat-task/{stage}',
-                  '/api/stories/{story_id}/memory-entities/chat-task'}
+                  '/api/stories/{story_id}/memory-entities/chat-task',
+                  # CHARACTER-EXTRACT-S18–S19: the chat search and the chat memory of a range hand out generation tasks
+                  '/api/stories/{story_id}/character-extract/chat-task', '/api/stories/{story_id}/memory/chat-task'}
 
 
 def routes(app):

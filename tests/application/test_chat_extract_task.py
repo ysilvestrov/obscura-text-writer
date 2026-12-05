@@ -165,9 +165,13 @@ def test_proposal_accepts_like_a_model_one(tmp_path):
     repo, story, _ = opened(tmp_path, texts=(MARKO,))
     out, _ = finish(repo, story)
     proposal = repo.get_run(out['run_id']).checkpoint['proposal']
+    before = repo.get_story(story.id)
     preview = accept_proposal(repo, story.id, AcceptRequest(run_id=out['run_id'], fingerprint=proposal['fingerprint'],
                                                             cards=[{'key': proposal['cards'][0]['key']}], dry_run=True))
-    assert preview
+    assert preview['skipped'] == [] and len(preview['changed_card_ids']) == 1, preview
+    assert preview['applied'] == [{'kind': 'card', 'key': proposal['cards'][0]['key']}], preview
+    after = repo.get_story(story.id)
+    assert (after.revision, after.characters_version_id) == (before.revision, before.characters_version_id)
 
 
 @pytest.mark.req('CHARACTER-EXTRACT')
@@ -193,16 +197,22 @@ def test_unfit_group_is_halved_before_the_task(tmp_path):
 
 @pytest.mark.req('CHARACTER-EXTRACT')
 def test_spent_calls_publish_a_partial_proposal(tmp_path):
-    repo, story, _ = opened(tmp_path)
-    for _ in range(session_of(repo, story).checkpoint['calls_bound']):
+    repo, story, scenes = opened(tmp_path)
+    task = extract_task(repo, story.id)
+    extract_result(repo, story.id, task['task_fingerprint'], answer(task), ORIGIN)  # the first group is read
+    bound = session_of(repo, story).checkpoint['calls_bound']
+    for _ in range(bound - 1):
         task = extract_task(repo, story.id)
-        if task['done']:
-            break
+        assert task['done'] is False and task['scene_ids'] == [scenes[1].id]
         with pytest.raises(ChatStageRejected):
             extract_result(repo, story.id, task['task_fingerprint'], 'не JSON', ORIGIN)
     task = extract_task(repo, story.id)
     assert task['done'] is True
-    assert repo.get_run(task['run_id']).checkpoint['proposal']['partial'] is True
+    run = repo.get_run(task['run_id'])
+    proposal = run.checkpoint['proposal']
+    assert proposal['partial'] is True and proposal['calls'] == bound
+    assert scenes[1].id in [item['scene_id'] for item in proposal['skipped_scenes']]
+    assert run.request.external_origin == ORIGIN  # the chat that read the first group
 
 
 @pytest.mark.req('CHARACTER-EXTRACT')
