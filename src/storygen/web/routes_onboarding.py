@@ -6,6 +6,8 @@ from fastapi.responses import JSONResponse
 from pydantic import Field
 
 from ..domain import DomainModel, RevisionConflict
+from ..onboarding.ages import range_ages, write_ages
+from ..onboarding.first_scenes import first_scenes
 from ..onboarding.key_check import check_key
 from ..onboarding.bundles import bundle_options, load_bundles, materialize
 from ..onboarding.route import (ROUTE_CHANGED, DefaultRoute, apply_all, apply_all_preview, apply_route, load_route,
@@ -90,3 +92,73 @@ def openrouter_key(body: KeyIn, request: Request):
     if result.reason == 'env_set':
         return JSONResponse(result.model_dump(), status_code=409)
     return result
+
+
+class AgesIn(DomainModel):
+    expected_revision: int = Field(ge=0)
+    ages: dict[str, str] = Field(min_length=1, max_length=200)
+
+
+@router.post('/api/stories/{story_id}/onboarding/ages')
+def onboarding_ages(story_id: str, body: AgesIn, request: Request):
+    """ONBOARDING-WIZARD (step 6.3): the author's ages for the participants of the first chapters."""
+    repo = request.app.state.repo
+    saved = write_ages(repo, story_id, body.expected_revision, body.ages)
+    view = repo.context_view(story_id)
+    return {'revision': saved['revision'], 'ages': range_ages(view, view.get_story(story_id), first_scenes(view))}
+
+
+@router.post('/api/onboarding/consent')
+def onboarding_consent(request: Request):
+    """ONBOARDING-WIZARD (step 5): MODEL-003 consent for the four models of the route preset."""
+    from ..onboarding.consent import grant_route_consent
+    from ..onboarding.wizard import load_record, wizard_story
+    repo = request.app.state.repo
+    return {'roles': grant_route_consent(repo, wizard_story(repo, load_record(repo)))}
+
+
+class SampleIn(DomainModel):
+    language: Literal['uk', 'en']
+
+
+@router.post('/api/onboarding/sample')
+def onboarding_sample(body: SampleIn, request: Request):
+    """ONBOARDING-WIZARD (step 5): «У мене немає рукопису» — the built-in sample as a new book."""
+    from ..onboarding.sample import import_sample
+    return import_sample(request.app.state.repo, body.language)
+
+
+class StateUpdate(DomainModel):
+    expected_revision: int = Field(ge=0)
+    step: Literal['way', 'key', 'bundle', 'mode', 'manuscript', 'first', 'result'] | None = None
+    route_kind: Literal['openrouter'] | None = None
+    story_id: str | None = Field(default=None, max_length=200)
+    extract_run_id: str | None = Field(default=None, max_length=200)
+    memory_run_id: str | None = Field(default=None, max_length=200)
+    dismissed: bool | None = None
+
+
+@router.get('/api/onboarding/state')
+def onboarding_state(request: Request):
+    """ONBOARDING-WIZARD: the step and the next action of step 6, from facts."""
+    from ..onboarding.wizard import wizard_state
+    return wizard_state(request.app.state.repo)
+
+
+@router.put('/api/onboarding/state')
+def put_onboarding_state(body: StateUpdate, request: Request):
+    """Only the fields sent change; a new book clears the run ids of the previous one."""
+    from ..domain import now
+    from ..onboarding.wizard import check_record, load_record, prune_record, save_record
+    repo = request.app.state.repo
+    record = load_record(repo)
+    record = prune_record(repo, record)
+    changes = body.model_dump(exclude_unset=True, exclude={'expected_revision', 'dismissed'})
+    if 'story_id' in changes and changes['story_id'] != record.story_id:
+        changes.setdefault('extract_run_id', None)
+        changes.setdefault('memory_run_id', None)
+    if body.dismissed is not None:
+        changes['dismissed_at'] = now() if body.dismissed else None
+    updated = record.model_copy(update=changes)
+    check_record(repo, updated)
+    return save_record(repo, updated, body.expected_revision)

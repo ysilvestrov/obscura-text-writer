@@ -11307,6 +11307,79 @@
         "tests/storage/test_stylist_mode.py::test_default_mode_stays_out_of_the_payload",
         "tests/storage/test_stylist_mode.py::test_http_switch"
       ]
+    },
+    {
+      "id": "ONBOARDING-WIZARD-S01",
+      "requirement": "ONBOARDING-WIZARD",
+      "scope": "Вік і склад сцен діапазону: вердикти scene_ages, запис відомості «Вік:», ревізія, рейтинг сцени.",
+      "tests": [
+        "tests/onboarding/test_ages.py::test_no_adult_scenes_none",
+        "tests/onboarding/test_ages.py::test_missing_and_minor",
+        "tests/onboarding/test_ages.py::test_empty_cast",
+        "tests/onboarding/test_ages.py::test_write_ages_appends_line",
+        "tests/onboarding/test_ages.py::test_write_ages_stale_revision",
+        "tests/onboarding/test_ages.py::test_endpoint_writes_and_answers",
+        "tests/onboarding/test_ages.py::test_scene_rating_override",
+        "tests/onboarding/test_ages.py::test_unreadable_age_refused",
+        "tests/onboarding/test_ages.py::test_unreadable_line_rewritten"
+      ]
+    },
+    {
+      "id": "ONBOARDING-WIZARD-S02",
+      "requirement": "ONBOARDING-WIZARD",
+      "scope": "Згода MODEL-003 для чотирьох ролей пресета дороги.",
+      "tests": [
+        "tests/onboarding/test_consent.py::test_zero_rating_needs_none",
+        "tests/onboarding/test_consent.py::test_any_axis_needs_all_four",
+        "tests/onboarding/test_consent.py::test_no_route_needs_none",
+        "tests/onboarding/test_consent.py::test_grant_then_none",
+        "tests/onboarding/test_consent.py::test_grant_function_returns_roles",
+        "tests/onboarding/test_consent.py::test_no_route_400",
+        "tests/onboarding/test_consent.py::test_story_roles_checked",
+        "tests/onboarding/test_consent.py::test_scene_rating_counts",
+        "tests/onboarding/test_consent.py::test_grant_covers_wizard_story"
+      ]
+    },
+    {
+      "id": "ONBOARDING-WIZARD-S03",
+      "requirement": "ONBOARDING-WIZARD",
+      "scope": "Файли зразка, імпорт зразка, видання Store.",
+      "tests": [
+        "tests/onboarding/test_sample.py::test_sample_files",
+        "tests/onboarding/test_sample.py::test_import_sample",
+        "tests/onboarding/test_sample.py::test_sample_store_edition",
+        "tests/onboarding/test_sample.py::test_unknown_language_422"
+      ]
+    },
+    {
+      "id": "ONBOARDING-WIZARD-S04",
+      "requirement": "ONBOARDING-WIZARD",
+      "scope": "Порядок next_action, крок із фактів, твір у кошику, квота з помилки спроби, вхід із бібліотеки, PUT стану.",
+      "tests": [
+        "tests/onboarding/test_wizard_state.py::test_next_order",
+        "tests/onboarding/test_wizard_state.py::test_step_way_then_key_then_bundle",
+        "tests/onboarding/test_wizard_state.py::test_trashed_story_is_absent",
+        "tests/onboarding/test_wizard_state.py::test_first_range_is_first_scenes",
+        "tests/onboarding/test_wizard_state.py::test_quota_stop",
+        "tests/onboarding/test_wizard_state.py::test_reopened_mid_chain",
+        "tests/onboarding/test_wizard_state.py::test_memory_current_is_result",
+        "tests/onboarding/test_wizard_state.py::test_entry",
+        "tests/onboarding/test_wizard_state.py::test_state_put_cas_and_checks",
+        "tests/onboarding/test_wizard_state.py::test_put_after_story_trashed",
+        "tests/onboarding/test_wizard_state.py::test_runs_from_facts_not_record"
+      ]
+    },
+    {
+      "id": "ONBOARDING-WIZARD-S05",
+      "requirement": "ONBOARDING-WIZARD",
+      "scope": "Формула очікуваної ціни, кількість викликів пошуку, ціни в стані майстра.",
+      "tests": [
+        "tests/onboarding/test_estimate.py::test_formula",
+        "tests/onboarding/test_estimate.py::test_rounds_up_to_a_cent",
+        "tests/onboarding/test_estimate.py::test_no_tariff_none",
+        "tests/onboarding/test_estimate.py::test_extract_calls",
+        "tests/onboarding/test_wizard_state.py::test_expected_prices_in_state"
+      ]
     }
   ]
 }
