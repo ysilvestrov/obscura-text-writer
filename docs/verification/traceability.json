@@ -10053,6 +10053,14 @@
       ]
     },
     {
+      "id": "ONBOARDING-BUNDLES-S03",
+      "requirement": "ONBOARDING-BUNDLES",
+      "scope": "Режим відповіді ролей пресета за підтримкою JSON Schema в каталозі.",
+      "tests": [
+        "tests/onboarding/test_materialize.py::test_response_mode_follows_catalog_schema_support"
+      ]
+    },
+    {
       "id": "ONBOARDING-ROUTE-S01",
       "requirement": "ONBOARDING-ROUTE",
       "scope": "Запис типової дороги з CAS, типові ліміти й відсутність ключа.",
