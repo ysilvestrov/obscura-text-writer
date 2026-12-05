@@ -24,9 +24,9 @@ def scene_range(scenes, start, until_id: str | None) -> list:
     until = next((s for s in scenes if s.id == until_id and not s.trashed_at), None)
     if until is None:
         raise ValueError(RANGE_STRANGER)
-    if until.position < start.position:
+    if until.position < start.position:  # reading order: the range is the chapters as the author reads them
         raise ValueError(RANGE_ORDER)
-    return [s for s in scenes if start.position <= s.position <= until.position]
+    return [s for s in scenes if start.position <= s.position <= until.position]  # reading order
 
 
 def memory_build_target(view, proposal=None, until_scene_id: str | None = None) -> tuple[str | None, int]:
