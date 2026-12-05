@@ -3353,7 +3353,11 @@
     "onboarding.server.age_required": "Вкажіть вік або «дорослий»",
     "onboarding.server.story_absent": "Твір майстра не знайдено або він у кошику",
     "onboarding.server.run_foreign": "Запуск не належить твору майстра",
-    "onboarding.server.run_over_story": "Ліміт запуску не може перевищувати ліміт твору"
+    "onboarding.server.run_over_story": "Ліміт запуску не може перевищувати ліміт твору",
+    "onboarding.server.unrated": "Задайте віковий рейтинг твору",
+    "onboarding.server.no_scenes": "У творі немає сцен для обробки",
+    "onboarding.server.catalog_offline": "Немає з’єднання з OpenRouter; спробуйте ще раз",
+    "onboarding.server.range_trashed": "Кінець діапазону в кошику"
   },
   "en": {
     "ui.save": "Save",
@@ -6709,6 +6713,10 @@
     "onboarding.server.age_required": "Enter an age or «adult»",
     "onboarding.server.story_absent": "The wizard’s book was not found or is in the trash",
     "onboarding.server.run_foreign": "The run does not belong to the wizard’s book",
-    "onboarding.server.run_over_story": "The run limit cannot exceed the story limit"
+    "onboarding.server.run_over_story": "The run limit cannot exceed the story limit",
+    "onboarding.server.unrated": "Set the story’s age rating",
+    "onboarding.server.no_scenes": "The story has no scenes to process",
+    "onboarding.server.catalog_offline": "No connection to OpenRouter; try again",
+    "onboarding.server.range_trashed": "The end of the range is in the trash"
   }
 }

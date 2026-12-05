@@ -24,6 +24,8 @@ NEXT = ('consent', 'wait', 'topup', 'resume', 'review', 'extract', 'ages', 'buil
 ACTIVE = frozenset({'queued', 'running', 'pause_requested', 'cancellation_requested'})
 STOPPED = frozenset({'paused', 'failed', 'interrupted', 'needs_review', 'alternative'})  # every state resume accepts
 STORY_ABSENT = 'Твір майстра не знайдено або він у кошику'
+UNRATED = 'Задайте віковий рейтинг твору'
+NO_SCENES = 'У творі немає сцен для обробки'
 RUN_FOREIGN = 'Запуск не належить твору майстра'
 
 
@@ -118,10 +120,25 @@ def _latest_run(repo, story_id, mode):
     return runs[-1] if runs else None
 
 
+def _extract_resumable(repo, run) -> bool:
+    """The refusals of `resume` for a character search (worker CHARACTER-EXTRACT 3.7) that no retry lifts: the run is done
+    or the prose it priced has changed. Such a search is started anew (wizard polish #23)."""
+    from ..generation.extract_run import unread_prose_changed
+    if (run.checkpoint or {}).get('phase') == 'done':
+        return False
+    try:
+        return not unread_prose_changed(repo, run)
+    except (KeyError, ValueError):
+        return False
+
+
 def _run_fact(repo, run):
     if run is None or run.state == 'cancelled':  # a cancelled run cannot resume: as if it never ran
         return None
-    return {'run_id': run.id, 'state': run.state, 'quota': run.state in STOPPED and quota_stopped(repo, run)}
+    fact = {'run_id': run.id, 'state': run.state, 'quota': run.state in STOPPED and quota_stopped(repo, run)}
+    if run.request.mode == 'character_extract' and run.state in STOPPED:
+        fact['resumable'] = _extract_resumable(repo, run)
+    return fact
 
 
 def next_action(facts: dict) -> str:
@@ -137,13 +154,13 @@ def next_action(facts: dict) -> str:
     if facts['memory_current']:
         return 'done'
     if extract and extract['state'] in STOPPED and facts['cards_count'] == 0:
-        return 'resume'
+        return 'resume' if extract.get('resumable', True) else 'extract'
     if facts['proposal_pending']:
         return 'review'
     if facts['cards_count'] == 0 and not (extract and extract['state'] == 'completed'):
         return 'extract'
     ages = facts['ages']
-    if ages and (ages['missing'] or ages['minors'] or ages['empty_cast']):
+    if ages and (ages['missing'] or ages['minors'] or ages['empty_cast'] or ages.get('dangling')):
         return 'ages'
     if memory and memory['state'] in STOPPED:
         return 'resume'
@@ -192,16 +209,18 @@ def wizard_state(repo) -> dict:
     route = readable_route(repo)
     source = key_source(KEY_ENV)
     story = _active_story(repo, record.story_id)
-    first = rest = None
+    first = rest = blocked = None
     if story is not None:
         first, rest = _first(repo, story, record)
+        # Wizard polish #22: a book the runs would refuse stays at the manuscript step with the reason.
+        blocked = UNRATED if story.content_rating is None else NO_SCENES if not first['scene_ids'] else None
     if route is None and record.step in (None, 'way'):
         step = 'way'
     elif source is None:
         step = 'key'
     elif route is None:
         step = 'bundle'
-    elif story is None:
+    elif story is None or blocked:
         step = 'manuscript'
     elif first['memory_current']:
         step = 'result'
@@ -210,5 +229,6 @@ def wizard_state(repo) -> dict:
     return {'record': record.model_dump(mode='json'), 'step': step, 'key': {'present': source is not None, 'source': source},
             'route': route.model_dump(mode='json') if route else None,
             'story': None if story is None else {'id': story.id, 'title': story.title, 'writing_mode': story.writing_mode,
-                                                 'content_rating': story.content_rating.model_dump() if story.content_rating else None},
+                                                 'content_rating': story.content_rating.model_dump() if story.content_rating else None,
+                                                 'blocked': blocked},
             'first': first, 'rest': rest}

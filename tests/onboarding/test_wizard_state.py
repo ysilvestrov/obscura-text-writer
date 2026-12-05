@@ -219,3 +219,27 @@ def test_consent_models_in_state(client):
     put(client, story_id=story.id)
     first = wizard_state(repo)['first']
     assert first['next'] == 'consent' and [item['role'] for item in first['consent_models']] == first['consent_missing']
+
+
+def test_unresumable_search_offers_a_new_one(client):
+    # Wizard polish #23: a failed search whose resume the run refuses (here: already done) offers a new search, not resume.
+    with_route(client)
+    repo = client.app.state.repo
+    story, _ = chapters(repo)
+    request = RunRequest(story_id=story.id, mode='character_extract', group_words=5000)
+    run, _ = repo.enqueue_run(Run(id=new_id(), story_id=story.id, request_id=new_id(), request=request, state='failed', tasks=[],
+                                  checkpoint={'phase': 'done'}))
+    put(client, story_id=story.id, extract_run_id=run.id)
+    first = wizard_state(repo)['first']
+    assert first['extract']['resumable'] is False and first['next'] == 'extract'
+
+
+def test_story_without_scenes_stays_at_manuscript(client):
+    # Wizard polish #22: a book without active scenes never reaches step 6 with a run that refuses.
+    with_route(client)
+    repo = client.app.state.repo
+    story = repo.create_story(StoryCreate(title='Порожня'))
+    story = repo.update_story_rating(story.id, ContentRating(sexual=0, violence=0, themes=0), story.revision)
+    put(client, story_id=story.id)
+    state = wizard_state(repo)
+    assert state['step'] == 'manuscript' and state['story']['blocked'] == 'У творі немає сцен для обробки'
