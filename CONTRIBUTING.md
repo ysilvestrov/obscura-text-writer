@@ -35,6 +35,11 @@ Worker списку очікування (`tests/test_waitlist_worker.py`) па�
 Для нового Scenario додайте сталий ID та конкретний тест або явну ручну
 процедуру в [матрицю перевірок](docs/verification/README.md). Пропуск є
 помилкою `check_docs.py`, а не забороною запускати застосунок.
+У Claude Code проєктний хук (`.claude/settings.json`,
+`.claude/hooks/check_docs_before_commit.py`) запускає `check_docs.py` перед
+кожною командою `git commit` з інструментів Bash і PowerShell і блокує коміт,
+якщо перевірка не пройшла. Хук перевіряє робочу теку, а не лише проіндексовані
+зміни, і не діє на коміти, зроблені поза Claude Code.
 `@pytest.mark.req("ID")` допускається на конкретній test-функції та має
 відповідати матриці; загальний module marker не доводить всю вимогу.
 Підсумок фактичного запуску створює `python scripts/verify.py` у
