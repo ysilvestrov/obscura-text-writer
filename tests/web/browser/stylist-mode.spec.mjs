@@ -63,6 +63,7 @@ test('locked to «Тільки помилки» once the author wrote the scene 
   await expect(toggle(page)).toBeVisible();
   await expect(toggle(page)).toContainText('Тільки помилки');
   await expect(toggle(page)).toHaveAttribute('aria-disabled','true');
-  await toggle(page).click();
+  // Playwright does not click an aria-disabled control by itself; the click must still reach the button and open nothing.
+  await toggle(page).click({force:true});
   await expect(menu(page)).toBeHidden();
 });
