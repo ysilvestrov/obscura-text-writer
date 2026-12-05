@@ -4498,6 +4498,22 @@
       ]
     },
     {
+      "id": "CHARACTER-EXTRACT-S17",
+      "requirement": "CHARACTER-EXTRACT",
+      "scope": "Сесія чату: відкриття, продовження, заміна, 409/400/422, CAS ревізії.",
+      "tests": [
+        "tests/application/test_chat_extract_session.py::test_open_creates_a_session_in_any_mode",
+        "tests/application/test_chat_extract_session.py::test_reopen_same_range_continues",
+        "tests/application/test_chat_extract_session.py::test_restart_replaces",
+        "tests/application/test_chat_extract_session.py::test_other_range_replaces",
+        "tests/application/test_chat_extract_session.py::test_done_session_is_replaced",
+        "tests/application/test_chat_extract_session.py::test_changed_plan_is_409",
+        "tests/application/test_chat_extract_session.py::test_not_ready_plan_is_refused",
+        "tests/application/test_chat_extract_session.py::test_save_session_is_compare_and_swap",
+        "tests/application/test_chat_extract_session.py::test_route_opens_session"
+      ]
+    },
+    {
       "id": "CHARACTER-NAMES-S01",
       "requirement": "CHARACTER-NAMES",
       "scope": "Позначка інших імен двома мовами; розпізнавання в плані, «Знайомий з:», оповідачі й «Протагоніст:» за будь-яким ім’ям.",
