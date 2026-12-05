@@ -128,11 +128,18 @@ def _with_route(repo, story):
     return story if apply_route(repo, story.id) is not None else repo.get_story(story.id)
 
 
+def _route_mode(repo):
+    """The route's writing mode for a new book or bible (wizard polish #19: the series store no longer reads the route)."""
+    from ..onboarding.route import creation_mode
+    return creation_mode(repo, None)
+
+
 @router.post('/api/series/{series_id}/books')
 def series_new_book(series_id: str, data: SeriesIn, request: Request):
     guard.require_series_long_prose(request.app.state.repo, series_id)
     store.get_series(request.app.state.repo, series_id)
-    return _with_route(request.app.state.repo, store.create_book(request.app.state.repo, series_id, data.title))
+    return _with_route(request.app.state.repo, store.create_book(request.app.state.repo, series_id, data.title,
+                                                                       writing_mode=_route_mode(request.app.state.repo)))
 
 
 @router.post('/api/series/{series_id}/bible')
@@ -140,7 +147,8 @@ def series_new_bible(series_id: str, data: SeriesIn, request: Request):
     """«Нова біблія світу»: a second bible of the series is refused (SERIES-BIBLE)."""
     guard.require_series_long_prose(request.app.state.repo, series_id)
     store.get_series(request.app.state.repo, series_id)
-    return _with_route(request.app.state.repo, store.create_bible(request.app.state.repo, series_id, data.title))
+    return _with_route(request.app.state.repo, store.create_bible(request.app.state.repo, series_id, data.title,
+                                                                        writing_mode=_route_mode(request.app.state.repo)))
 
 
 @router.patch('/api/stories/{story_id}/series')

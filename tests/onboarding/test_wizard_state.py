@@ -8,7 +8,9 @@ from storygen.onboarding import wizard
 from storygen.onboarding.route import apply_route, load_route
 from storygen.onboarding.wizard import WizardRecord, entry, next_action, save_record, wizard_state
 from storygen.run_models import Run, RunRequest
-from tests.onboarding.helpers import dismiss_wizard
+from tests.onboarding.helpers import current_memory, dismiss_wizard, imported_book, proposal_run
+from storygen.storage.scene_cast import apply_cast
+from tests.series.helpers import card, publish_cards
 from tests.onboarding.test_route_apply import client, with_route  # noqa: F401 (fixture)
 
 
@@ -111,11 +113,15 @@ def stopped_run(repo, story, mode, failure=None, state='failed'):
     return run
 
 
-def test_quota_stop(client, monkeypatch):
+# Wizard polish #1: the facts below are built for real (cards, a proposal, a current memory), never patched in.
+PIER = [('Пірс', 'Олена стояла на пірсі. Марко махнув їй з човна.', 9), ('Шторм', 'Уночі Марко запалив маяк, і той світив до ранку.', 9)]
+
+
+def test_quota_stop(client):
     with_route(client)
     repo = client.app.state.repo
     story, _ = chapters(repo)
-    monkeypatch.setattr(wizard, '_cards_count', lambda view: 2)
+    publish_cards(repo, story, [card('A', 'Олена', [])])
     quota = stopped_run(repo, story, 'memory', {'category': 'quota', 'http_status': 402})
     put(client, story_id=story.id, memory_run_id=quota.id)
     assert wizard_state(repo)['first']['memory'] == {'run_id': quota.id, 'state': 'failed', 'quota': True}
@@ -125,25 +131,28 @@ def test_quota_stop(client, monkeypatch):
     assert wizard_state(repo)['first']['next'] == 'resume'
 
 
-def test_reopened_mid_chain(client, monkeypatch):
+def test_reopened_mid_chain(client):
     with_route(client)
     repo = client.app.state.repo
-    story, _ = chapters(repo)
-    done = stopped_run(repo, story, 'extract', state='completed')
-    monkeypatch.setattr(wizard, 'current_proposal', lambda repo, story_id: {'run_id': done.id})
+    story, scenes = imported_book(repo, PIER)
+    publish_cards(repo, story, [card('A', 'Олена', [])])
+    done = proposal_run(repo, repo.get_story(story.id), scenes)
     put(client, story_id=story.id, extract_run_id=done.id, step='result')
     state = wizard_state(repo)
     assert state['step'] == 'first' and state['first']['next'] == 'review'
 
 
-def test_memory_current_is_result(client, monkeypatch):
+def test_memory_current_is_result(client):
     with_route(client)
     repo = client.app.state.repo
-    story, scenes = chapters(repo)
-    monkeypatch.setattr(wizard, 'memory_build_target', lambda view, until_scene_id=None: (None, 0))
+    story, scenes = imported_book(repo, [('Пірс', PIER[0][1], 8000), PIER[1], ('Ранок', 'Зранку човен повернувся до пірса.', 6)])
+    publish_cards(repo, story, [card('A', 'Олена', [])])
+    apply_cast(repo, story.id, {scene.id: ['A'] for scene in scenes}, repo.get_story(story.id).revision)  # as accepting the proposal
     put(client, story_id=story.id)
+    assert wizard_state(repo)['first']['next'] == 'build'  # the first chapter has no memory yet
+    current_memory(repo, scenes[0])
     state = wizard_state(repo)
-    assert state['step'] == 'result' and state['first']['next'] == 'done' and state['rest']['from_scene_id'] == scenes[3].id
+    assert state['step'] == 'result' and state['first']['next'] == 'done' and state['rest']['from_scene_id'] == scenes[1].id
 
 
 def test_entry(client):
