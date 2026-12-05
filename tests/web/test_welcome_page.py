@@ -104,3 +104,16 @@ def test_result_markup(client):
     assert re.search(r'id="welcome-result-rest"[^>]*hidden', section)
     for key in ('welcome.result.characters', 'welcome.result.memory', 'welcome.result.open', 'welcome.result.rest', 'welcome.result.rest_note'):
         assert CATALOG['uk'].get(key) and CATALOG['en'].get(key), key
+
+
+def test_polish_markup(client):
+    """ONBOARDING-WIZARD-S13: numbered step buttons, the reason lines of steps 5 and 7, and their catalog keys."""
+    page = client.get('/welcome').text
+    for n, step in enumerate(('way', 'key', 'bundle', 'mode', 'manuscript', 'first', 'result'), start=1):
+        assert re.search(rf'data-goto="{step}"><span class="welcome-step-number" aria-hidden="true">{n}\.</span>', page), step
+    for marker in ('id="welcome-manuscript-blocked"', 'id="welcome-result-rest-reason"', 'id="welcome-result-rest-asks"'):
+        assert re.search(marker + r'[^>]*hidden', page), marker
+    for key in ('welcome.first.restart_about', 'welcome.first.restart', 'welcome.first.dangling', 'welcome.first.recheck', 'welcome.review.names',
+                'welcome.review.name_update', 'welcome.result.rest_consent', 'welcome.result.rest_ages', 'welcome.cost.expected_small'):
+        assert CATALOG['uk'].get(key) and CATALOG['en'].get(key), key
+    assert '{p0}' in CATALOG['uk']['welcome.first.dangling'] and '${p0}' not in CATALOG['uk']['welcome.first.dangling']

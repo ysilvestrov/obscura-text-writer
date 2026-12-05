@@ -815,8 +815,10 @@ body.ghost-open #notice { z-index: 70; }
 
 /* ONBOARDING-WIZARD: the /welcome page and the library invite. Cards wrap, so a phone never scrolls sideways. */
 .welcome { max-width: 60rem; margin: 0 auto; padding: 1rem; overflow-wrap: anywhere; }
-.welcome-steps { display: flex; flex-wrap: wrap; gap: 0.25rem 1rem; list-style: none; padding: 0; margin: 0 0 1rem; }
-.welcome-steps button[data-goto] { padding: 0.15rem 0; }
+.welcome-steps { display: flex; flex-wrap: wrap; gap: 0.5rem 1.25rem; list-style: none; padding: 0; margin: 0 0 1rem; }
+.welcome-steps button[data-goto] { padding: 0.35rem 0.6rem; min-height: 2rem; }
+.welcome-steps button[data-goto]:disabled { opacity: 0.5; cursor: default; text-decoration: none; }
+.welcome-step-number { opacity: 0.8; margin-right: 0.3em; font-weight: 400; }
 #welcome[data-step="way"] [data-goto="way"], #welcome[data-step="key"] [data-goto="key"], #welcome[data-step="bundle"] [data-goto="bundle"],
 #welcome[data-step="mode"] [data-goto="mode"], #welcome[data-step="manuscript"] [data-goto="manuscript"],
 #welcome[data-step="first"] [data-goto="first"], #welcome[data-step="result"] [data-goto="result"] { font-weight: 600; text-decoration: underline; }

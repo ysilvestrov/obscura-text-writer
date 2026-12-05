@@ -4,7 +4,7 @@
 // request body (acceptBody, defaultSelection), so both pages send the same thing.
 import {t,uiText,diagnostic,getLocale} from "/static/i18n.js";
 import {acceptBody,defaultSelection} from "/static/character-extract.js";
-import {firstAction,progressLine} from "/static/welcome-state.js";
+import {firstAction,progressLine,memoryRows} from "/static/welcome-state.js";
 
 const POLL_MS=2000;  // as run-progress.js
 const ACTIVE=new Set(['queued','running','pause_requested','cancellation_requested']);
@@ -29,7 +29,9 @@ export function installFirst({document,api,json,state,refresh,putState,show,fail
     return button;
   }
   const actions=(...nodes)=>{const row=el('p','actions');row.append(...nodes);return row};
-  async function again(){await refresh();draw()}
+  // Wizard polish #24: a preview that is not ready says why instead of a price and a button that would be refused.
+  const unavailable=reason=>el('p','welcome-unavailable',()=>reason?diagnostic(reason):t('welcome.first.unknown_reason'));
+  async function again(){const ask=epoch;await refresh();if(ask===epoch)draw()}  // stop() during the read leaves the page where it is
 
   function draw(){
     clearTimeout(timer);
@@ -48,11 +50,14 @@ export function installFirst({document,api,json,state,refresh,putState,show,fail
   }
 
   async function extract(action,first,ask){
-    box.append(el('p',null,()=>t('welcome.first.extract_about')));
+    // Wizard polish #23: a failed search that cannot be resumed is started anew, with the same price.
+    const restart=first.extract?.resumable===false;
+    box.append(el('p',null,()=>t(restart?'welcome.first.restart_about':'welcome.first.extract_about')));
     const plan=await api(`${storyPath()}/character-extract/preview`,json('POST',{group_words:5000,
       from_scene_id:first.scene_ids[0],until_scene_id:first.until_scene_id}));
     if(ask!==epoch)return;
-    box.append(costLine(plan.cost?.total_usd??null,action.cost.expected),actions(go(action.label,async()=>{
+    if(!plan.ready){box.append(unavailable(plan.reason));return}
+    box.append(costLine(plan.cost?.total_usd??null,action.cost.expected),actions(go(restart?'welcome.first.restart':action.label,async()=>{
       const run=await api('/api/runs',json('POST',{request_id:crypto.randomUUID(),request:{story_id:state().story.id,
         mode:'character_extract',group_words:plan.group_words??5000,extract_plan_fingerprint:plan.plan_fingerprint,
         extract_from_scene_id:first.scene_ids[0],extract_until_scene_id:first.until_scene_id}}));
@@ -86,13 +91,17 @@ export function installFirst({document,api,json,state,refresh,putState,show,fail
     }));
     if(proposal.protagonist)box.append(tick(selection.protagonist,()=>t('welcome.review.protagonist',{p0:names.get(proposal.protagonist.ref)||proposal.protagonist.ref}),
       on=>{selection.protagonist=on}));
+    // Wizard polish #28: the other names of existing cards are shown, since acceptBody sends them.
+    group('welcome.review.names',(proposal.name_updates||[]).flatMap(update=>update.names.map(item=>{const key=`u:${update.card_id}:${item.name}`;
+      return tick(selection.names.has(key),()=>t('welcome.review.name_update',{p0:names.get(update.card_id)||update.card_id,p1:item.name}),
+        on=>on?selection.names.add(key):selection.names.delete(key))})));
     group('welcome.review.casts',proposal.casts.map(cast=>tick(selection.casts.has(cast.scene_id),
       ()=>t('welcome.review.cast',{p0:title(cast.scene_id),p1:cast.participants.map(ref=>names.get(ref)||ref).join(', ')}),
       on=>on?selection.casts.add(cast.scene_id):selection.casts.delete(cast.scene_id),{cast:cast.scene_id})));
     group('welcome.review.places',(proposal.locations||[]).flatMap(item=>item.places.map(place=>{const key=`${item.scene_id}\n${place.path}`;
       return tick(selection.places.has(key),()=>t('welcome.review.cast',{p0:title(item.scene_id),p1:place.path}),
         on=>on?selection.places.add(key):selection.places.delete(key))})));
-    if(!proposal.cards.length&&!proposal.casts.length&&!proposal.protagonist)box.append(el('p',null,()=>t('welcome.review.nothing')));
+    if(!proposal.cards.length&&!(proposal.name_updates||[]).length&&!proposal.casts.length&&!proposal.protagonist)box.append(el('p',null,()=>t('welcome.review.nothing')));
     box.append(actions(go(action.label,async()=>{
       await api(`${storyPath()}/character-proposal/accept`,json('POST',acceptBody(proposal,selection,proposal.run_id,false)));
       await again();
@@ -113,13 +122,19 @@ export function installFirst({document,api,json,state,refresh,putState,show,fail
     for(const person of facts.minors){const row=el('div','welcome-review');row.append(el('p',null,()=>t('welcome.first.minor',{p0:person.name})));
       for(const sceneId of person.scene_ids)row.append(actions(sceneLink(sceneId)));box.append(row)}
     for(const sceneId of facts.empty_cast){const row=el('div','welcome-review');row.append(el('p',null,()=>t('welcome.first.empty_cast')),actions(sceneLink(sceneId)));box.append(row)}
-    if(!fields.size)return;  // minors and empty casts are fixed in the workspace; the page has nothing to send
+    // Wizard polish #7: a cast id without a card is fixed in the scene's plan, never asked as an age.
+    for(const item of facts.dangling??[]){const row=el('div','welcome-review');row.append(el('p',null,()=>t('welcome.first.dangling',{p0:title(item.scene_ids[0])})));
+      for(const sceneId of item.scene_ids)row.append(actions(sceneLink(sceneId)));box.append(row)}
+    // Wizard polish #26: what is fixed in the workspace is read again here, with or without fields to send.
+    const recheck=el('button','secondary',()=>t('welcome.first.recheck'));recheck.type='button';recheck.id='welcome-first-recheck';
+    recheck.addEventListener('click',async()=>{recheck.disabled=true;try{await again()}catch(error){failed(error)}finally{recheck.disabled=false}});
+    if(!fields.size){box.append(actions(recheck));return}
     box.append(actions(go(action.label,async()=>{
       const revision=(await api(storyPath(),{fresh:true})).story.revision;
       const values=Object.fromEntries([...fields].map(([id,input])=>[id,input.value]));
       await api(`${storyPath()}/onboarding/ages`,json('POST',{expected_revision:revision,ages:values}));
       await again();
-    })));
+    }),recheck));
   }
 
   async function build(action,first,ask){
@@ -129,6 +144,7 @@ export function installFirst({document,api,json,state,refresh,putState,show,fail
     if(ask!==epoch||!target.scene_id)return;
     const preview=(await api(`${storyPath()}/readiness?scene_id=${encodeURIComponent(target.scene_id)}&operation=rebuild_memory&memory_until_scene_id=${until}`,{fresh:true})).operations.rebuild_memory;
     if(ask!==epoch)return;
+    if(!preview.ready){box.append(unavailable(preview.reason));return}
     box.append(costLine(preview.cost?.total_usd??null,action.cost.expected),actions(go(action.label,async()=>{
       // As the memory-build dialog: the casts of scenes without a participants line are filled first (no model call).
       const revision=(await api(storyPath(),{fresh:true})).story.revision;
@@ -182,7 +198,8 @@ export function installFirst({document,api,json,state,refresh,putState,show,fail
     if(!current.story||!first)return;
     const open=$('welcome-result-open'),restButton=$('welcome-result-rest');
     open.href=`/stories/${encodeURIComponent(current.story.id)}`;
-    restButton.hidden=true;$('welcome-result-rest-note').hidden=true;
+    const note=$('welcome-result-rest-note'),reasonNote=$('welcome-result-rest-reason'),askNote=$('welcome-result-rest-asks');
+    restButton.hidden=true;note.hidden=true;reasonNote.hidden=true;askNote.hidden=true;
     const list=(id,rows,empty)=>$(id).replaceChildren(...(rows.length?rows:[el('li','muted',()=>t(empty))]));
     const last=first.scene_ids.at(-1);
     const [material,memory]=await Promise.all([api(`${storyPath()}/characters`,{fresh:true}),
@@ -195,7 +212,7 @@ export function installFirst({document,api,json,state,refresh,putState,show,fail
       if(quote)row.append(' ',el('span','muted',()=>quoted(quote)));
       return row;
     }),'welcome.result.no_cards');
-    list('welcome-result-memory',(memory.rows||[]).filter(row=>!row.closed).slice(0,12).map(row=>
+    list('welcome-result-memory',memoryRows(memory.rows||[]).map(row=>
       el('li',null,()=>t('welcome.result.memory_row',{p0:row.source_title,p1:row.text}))),'welcome.result.no_memory');
     if(!rest)return;
     const scenes=(await api(storyPath(),{fresh:true})).scenes.filter(scene=>!scene.trashed_at).sort((a,b)=>a.position-b.position);
@@ -205,7 +222,12 @@ export function installFirst({document,api,json,state,refresh,putState,show,fail
     const upper=plan.cost?.total_usd??null,expected=rest.expected_usd?.extract??null;
     say(restButton,()=>t('welcome.result.rest',{p0:[upper!=null?t('welcome.cost.upper',{p0:upper}):t('welcome.cost.upper_unknown'),
       expectedText(expected)].join(', ')}));
-    restButton.hidden=!plan.ready;$('welcome-result-rest-note').hidden=!plan.ready;
+    // Wizard polish #25, #17: a rest that cannot start says why; what its runs will still ask is said before they stop on it.
+    restButton.hidden=!plan.ready;note.hidden=false;
+    $('welcome-result-rest-how').hidden=!plan.ready;reasonNote.hidden=plan.ready;say(reasonNote,()=>plan.ready?'':(plan.reason?diagnostic(plan.reason):t('welcome.first.unknown_reason')));
+    const restAges=rest.ages,asks=[...(rest.consent_missing?.length?['welcome.result.rest_consent']:[]),
+      ...(restAges&&(restAges.missing?.length||restAges.minors?.length)?['welcome.result.rest_ages']:[])];
+    askNote.hidden=!asks.length;say(askNote,()=>asks.map(key=>t(key)).join(' '));
     restButton.onclick=async()=>{
       restButton.disabled=true;
       try{
@@ -217,5 +239,6 @@ export function installFirst({document,api,json,state,refresh,putState,show,fail
     };
   }
 
-  return {draw,result:()=>result().catch(failed)};
+  // Wizard polish #27: leaving step 6 stops its polling, so a run finishing elsewhere never moves the person.
+  return {draw,result:()=>result().catch(failed),stop(){clearTimeout(timer);epoch++}};
 }

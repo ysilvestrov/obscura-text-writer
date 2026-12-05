@@ -5,7 +5,7 @@
 import {api,json} from "/static/api.js";
 import {t,uiText,getLocale,diagnostic} from "/static/i18n.js";
 import {confirmDialog} from "/static/dialogs.js";
-import {keyMessage,bundleCards,budgetBody,budgetProblem} from "/static/welcome-state.js";
+import {keyMessage,bundleCards,budgetBody,budgetProblem,navAllowed} from "/static/welcome-state.js";
 import {installFirst} from "/static/welcome-first.js";
 
 export function installWelcome({document}){
@@ -15,7 +15,7 @@ export function installWelcome({document}){
   const sections=[...main.querySelectorAll('.welcome-step')];
   const say=(element,render)=>uiText(element,'textContent',render);
   const status=$('welcome-status');
-  let state=null,bundle=null,replacing=false,preview=null,budgetFilled=false;
+  let state=null,bundle=null,replacing=false,preview=null,budgetFilled=false,bundleAsk=0,reached='way';
 
   async function refresh(){state=await api('/api/onboarding/state',{fresh:true})}
   // Only the fields sent change; a 409 (another tab) re-reads the record once and sends again.
@@ -30,7 +30,10 @@ export function installWelcome({document}){
   function show(step){
     if(step==='first'&&state?.first?.consent_missing?.length)step='manuscript';  // no step 6 without consent (MODEL-003)
     main.dataset.step=step;
+    if(navAllowed(reached,{step,story:true}))reached=step;  // the later of the two
+    if(step!=='first'&&step!=='result')first.stop();  // wizard polish #27: a run finishing elsewhere never moves the person
     for(const section of sections)section.hidden=section.dataset.step!==step;
+    drawNav();
     say(status,()=>'');
     if(step==='key'){replacing=false;say($('welcome-key-result'),()=>'');drawKey()}
     if(step==='bundle')loadBundles();
@@ -40,6 +43,8 @@ export function installWelcome({document}){
     if(step==='result')first.result();
   }
   main.querySelectorAll('[data-goto]').forEach(button=>button.addEventListener('click',()=>show(button.dataset.goto)));
+  // Wizard polish #30: only the steps reached so far open; steps 6–7 need the wizard's book.
+  function drawNav(){for(const button of main.querySelectorAll('[data-goto]'))button.disabled=!navAllowed(button.dataset.goto,state,reached)}
 
   // Step 1: only OpenRouter is open; the subscriptions are marked «скоро» and disabled in the markup.
   $('welcome-way-openrouter').addEventListener('click',async()=>{
@@ -77,7 +82,8 @@ export function installWelcome({document}){
   // Step 3: the bundles against the live catalog; the choice and the budget stay on the page until step 4.
   async function loadBundles(){
     const box=$('welcome-bundles'),note=$('welcome-bundles-status'),retry=$('welcome-bundles-retry');
-    retry.hidden=true;box.replaceChildren();say(note,()=>t('welcome.bundle.loading'));
+    const ask=++bundleAsk;  // wizard polish #9: only the newest load draws the cards
+    retry.hidden=true;say(note,()=>t('welcome.bundle.loading'));
     if(state.route&&!budgetFilled){
       $('welcome-budget-story').value=state.route.budget_limit_usd;$('welcome-budget-run').value=state.route.run_limit_usd;
       bundle=bundle??state.route.bundle_id;
@@ -85,8 +91,9 @@ export function installWelcome({document}){
     budgetFilled=true;
     let options;
     try{options=await api('/api/onboarding/bundles',{fresh:true})}
-    catch(error){say(note,()=>diagnostic(error.message));retry.hidden=false;validate();return}
-    say(note,()=>'');
+    catch(error){if(ask!==bundleAsk)return;box.replaceChildren();say(note,()=>diagnostic(error.message));retry.hidden=false;validate();return}
+    if(ask!==bundleAsk)return;
+    box.replaceChildren();say(note,()=>'');
     for(const card of bundleCards(options,getLocale())){
       const label=document.createElement('label'),input=document.createElement('input');
       const name=document.createElement('strong'),about=document.createElement('small'),price=document.createElement('span');
@@ -158,7 +165,12 @@ export function installWelcome({document}){
     try{
       const done=await api('/api/onboarding/route/apply-all',json('POST',{revision_token:preview.revision_token}));
       say($('welcome-apply-all-done'),()=>t('welcome.apply.done',{p0:done.applied.length}));
-    }catch(error){button.disabled=false;say($('welcome-apply-all-done'),()=>diagnostic(error.message))}
+    }catch(error){
+      button.disabled=false;say($('welcome-apply-all-done'),()=>diagnostic(error.message));
+      // Wizard polish #29: the books changed since the preview — read it again, so the next click carries a fresh token.
+      if(error.status===409){try{preview=await api('/api/onboarding/route/apply-all/preview',json('POST',{}));drawApply();
+        say($('welcome-apply-all-done'),()=>diagnostic(error.message))}catch(again){failed(again)}}
+    }
   });
   $('welcome-apply-all-next').addEventListener('click',finish);
 
@@ -169,11 +181,13 @@ export function installWelcome({document}){
     const current=$('welcome-manuscript-current'),missing=state.first?.consent_missing||[];
     current.hidden=!state.story;
     if(state.story)say(current,()=>t('welcome.manuscript.current',{p0:state.story.title}));
+    const blocked=$('welcome-manuscript-blocked'),reason=state.story?.blocked;  // wizard polish #22
+    blocked.hidden=!reason;say(blocked,()=>reason?diagnostic(reason):'');
     $('welcome-consent').hidden=!missing.length;
     $('welcome-consent-models').replaceChildren(...(state.first?.consent_models||[]).map(item=>{
       const row=document.createElement('li');say(row,()=>t('welcome.consent.role',{p0:t(ROLE_KEYS[item.role]||item.role),p1:item.model}));return row;
     }));
-    $('welcome-manuscript-next').hidden=!state.story||missing.length>0;
+    $('welcome-manuscript-next').hidden=!state.story||missing.length>0||!!reason;
   }
   async function imported(storyId){
     try{await putState({story_id:storyId});await refresh();show(state.step)}catch(error){failed(error)}
@@ -201,5 +215,7 @@ export function installWelcome({document}){
   });
 
   refresh().then(()=>show(main.dataset.step)).catch(failed);
+  // Wizard polish #26: a page restored by «Назад» from the workspace reads the facts again.
+  globalThis.addEventListener('pageshow',event=>{if(event.persisted)refresh().then(()=>show(main.dataset.step)).catch(failed)});
   return {main,show,imported};
 }
