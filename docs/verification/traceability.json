@@ -4514,6 +4514,28 @@
       ]
     },
     {
+      "id": "CHARACTER-EXTRACT-S18",
+      "requirement": "CHARACTER-EXTRACT",
+      "scope": "Завдання й відповіді чату, 422/409/404, публікація завершеного запуску, межа викликів, external_origin.",
+      "tests": [
+        "tests/application/test_chat_extract_task.py::test_task_describes_first_group",
+        "tests/application/test_chat_extract_task.py::test_no_session_is_lookup_error",
+        "tests/application/test_chat_extract_task.py::test_good_answer_moves_to_next_group",
+        "tests/application/test_chat_extract_task.py::test_bad_answer_is_rejected_and_counted",
+        "tests/application/test_chat_extract_task.py::test_same_group_twice_is_stale",
+        "tests/application/test_chat_extract_task.py::test_changed_prose_is_409",
+        "tests/application/test_chat_extract_task.py::test_concurrent_answers_one_wins",
+        "tests/application/test_chat_extract_task.py::test_last_group_publishes_completed_run",
+        "tests/application/test_chat_extract_task.py::test_repeated_last_answer_returns_done",
+        "tests/application/test_chat_extract_task.py::test_proposal_accepts_like_a_model_one",
+        "tests/application/test_chat_extract_task.py::test_later_model_run_supersedes_chat",
+        "tests/application/test_chat_extract_task.py::test_unfit_group_is_halved_before_the_task",
+        "tests/application/test_chat_extract_task.py::test_spent_calls_publish_a_partial_proposal",
+        "tests/application/test_chat_extract_task.py::test_routes",
+        "tests/application/test_chat_extract_task.py::test_queue_refuses_external_origin"
+      ]
+    },
+    {
       "id": "CHARACTER-NAMES-S01",
       "requirement": "CHARACTER-NAMES",
       "scope": "Позначка інших імен двома мовами; розпізнавання в плані, «Знайомий з:», оповідачі й «Протагоніст:» за будь-яким ім’ям.",

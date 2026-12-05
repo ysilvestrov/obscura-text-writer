@@ -2,7 +2,7 @@
 
 from typing import Literal
 from pydantic import Field, model_validator
-from .domain import DomainModel, now
+from .domain import DomainModel, ExternalOrigin, now
 
 
 def merge_warnings(existing: str | None,messages: list[str]) -> str | None:
@@ -56,6 +56,9 @@ class RunRequest(DomainModel):
     # ONBOARDING (spec 2026-12-05 §5): the scene range of the search, both ends inclusive, or neither (the whole book).
     extract_from_scene_id: str | None = Field(default=None,min_length=1,exclude_if=lambda value: value is None)
     extract_until_scene_id: str | None = Field(default=None,min_length=1,exclude_if=lambda value: value is None)
+    # CHARACTER-EXTRACT-S18 (ONBOARDING-CLAUDE §3): the chat client that read the groups of a completed chat search; only the
+    # chat session writes it (Worker.enqueue refuses it). Not written while empty, so ordinary runs stay readable.
+    external_origin: ExternalOrigin | None = Field(default=None,exclude_if=lambda value: value is None)
     # 'memory_entities' (MEMORY-ENTITIES-S08): the model marks participants and locations of old memory records; scene_id None.
     # `entities_plan_fingerprint` is the plan the author saw (Worker.enqueue compares a given one).
     entities_plan_fingerprint: str | None = Field(default=None,pattern=r'^[a-f0-9]{64}$')

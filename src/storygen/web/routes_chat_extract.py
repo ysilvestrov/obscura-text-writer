@@ -1,8 +1,9 @@
 """CHARACTER-EXTRACT-S17–S19 (ONBOARDING-CLAUDE §3, §3а): the chat runs the character search and the memory of a range."""
-from fastapi import APIRouter, Request
+from fastapi import APIRouter, Query, Request
+from fastapi.responses import JSONResponse
 from pydantic import Field, model_validator
 
-from ..domain import DomainModel
+from ..domain import DomainModel, ExternalOrigin
 
 router = APIRouter()
 
@@ -28,3 +29,33 @@ def open_chat_session(story_id: str, body: ChatSessionOpen, request: Request):
     from ..application.chat_extract import open_session
     return open_session(request.app.state.repo, story_id, from_scene_id=body.from_scene_id, until_scene_id=body.until_scene_id,
                         group_words=body.group_words, plan_fingerprint=body.extract_plan_fingerprint, restart=body.restart)
+
+
+class ChatExtractResult(DomainModel):
+    task_fingerprint: str = Field(pattern=r'^[0-9a-f]{64}$')
+    text: str = Field(min_length=1)
+    external_origin: ExternalOrigin
+
+
+@router.get('/api/stories/{story_id}/character-extract/chat-task')
+def chat_extract_task(story_id: str, request: Request, offset: int = Query(default=0, ge=0),
+                      max_chars: int = Query(default=20000, ge=1000, le=50000)):
+    """The first pending group of the chat search; `done` and `run_id` once it is finished; 404 without a session."""
+    from ..application.chat_extract import NoChatSession, extract_task
+    try:
+        return extract_task(request.app.state.repo, story_id, offset, max_chars)
+    except NoChatSession as missing:
+        return JSONResponse({'detail': str(missing)}, status_code=404)
+
+
+@router.post('/api/stories/{story_id}/character-extract/chat-result')
+def chat_extract_result(story_id: str, body: ChatExtractResult, request: Request):
+    """The chat's answer for the group of the task: 422 lists every violation, 409 for a stale task."""
+    from ..application.chat_extract import NoChatSession, extract_result
+    from ..application.chat_stages import ChatStageRejected
+    try:
+        return extract_result(request.app.state.repo, story_id, body.task_fingerprint, body.text, body.external_origin)
+    except NoChatSession as missing:
+        return JSONResponse({'detail': str(missing)}, status_code=404)
+    except ChatStageRejected as exc:
+        return JSONResponse({'detail': str(exc), **exc.details}, status_code=422)
