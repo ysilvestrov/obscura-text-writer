@@ -8427,6 +8427,24 @@
       ]
     },
     {
+      "id": "MCP-BRIDGE-S59",
+      "requirement": "MCP-BRIDGE",
+      "scope": "open_character_search, етап character_extract, усі режими, помилки інструмента.",
+      "tests": [
+        "tests/mcp/test_bridge_chat_extract.py::test_character_search_by_the_chat",
+        "tests/mcp/test_bridge_chat_extract.py::test_stage_scope_of_character_extract"
+      ]
+    },
+    {
+      "id": "MCP-BRIDGE-S60",
+      "requirement": "MCP-BRIDGE",
+      "scope": "set_memory_limit, memory зі story_id, збереження зі scene_id завдання.",
+      "tests": [
+        "tests/mcp/test_bridge_chat_extract.py::test_memory_of_a_range_by_the_chat",
+        "tests/mcp/test_bridge_chat_extract.py::test_memory_scene_task_unchanged"
+      ]
+    },
+    {
       "id": "CLAUDE-SKILLS-S01",
       "requirement": "CLAUDE-SKILLS",
       "scope": "Маркетплейс і плагін obscura, відсутність конфігурації MCP, name/description скілів. Перевірка зазначеного сценарію; не є доказом усієї вимоги.",

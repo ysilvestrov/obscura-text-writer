@@ -1,3 +1,5 @@
+from typing import Literal
+
 from fastapi import APIRouter,Request
 from pydantic import Field, model_validator
 from ..domain import DomainModel
@@ -57,6 +59,8 @@ def brief_link_confirm(scene_id: str,body: BriefLinkBody,request: Request):
 
 class ExtractPreview(DomainModel):
     group_words: int = Field(default=5000,ge=1000,le=20000,strict=True)
+    # CHARACTER-EXTRACT-S16: the plan of a search the chat runs (no role, budget or price).
+    executor: Literal['model','chat'] = 'model'
     # ONBOARDING (spec 2026-12-05 §5): both ends of the scene range, or neither.
     from_scene_id: str | None = Field(default=None,min_length=1)
     until_scene_id: str | None = Field(default=None,min_length=1)
@@ -74,7 +78,12 @@ def character_extract_preview(story_id: str,body: ExtractPreview,request: Reques
     # CHARACTER-EXTRACT (R-51): read-only; the plan of the run — groups, calls bound, cost, fingerprint.
     from ..characters.extract_plan import extract_plan
     span=(body.from_scene_id,body.until_scene_id) if body.from_scene_id else None
-    return extract_plan(request.app.state.repo,story_id,body.group_words,scene_range=span)
+    repo=request.app.state.repo
+    plan=extract_plan(repo,story_id,body.group_words,scene_range=span,executor=body.executor)
+    if body.executor=='chat':
+        from ..application.chat_extract import session_summary
+        plan['chat_session']=session_summary(repo,story_id)
+    return plan
 
 
 from ..characters.extract_accept import AcceptRequest

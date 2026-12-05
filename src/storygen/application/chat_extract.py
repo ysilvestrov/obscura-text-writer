@@ -247,3 +247,14 @@ def extract_result(repo, story_id: str, expected_fingerprint: str, text: str, ex
     saved = _save(repo, session, **update)
     left = len(checkpoint['pending'])
     return {'done': False, 'group': saved.groups_done + 1, 'groups_total': saved.groups_done + left, 'groups_left': left}
+
+
+def session_summary(repo, story_id: str) -> dict | None:
+    """The book's chat search session as the preview shows it, or None when none was opened."""
+    with repo.db.connection() as db:
+        session = load_session(db, story_id)
+    if session is None:
+        return None
+    summary = {key: value for key, value in _summary(session, False).items() if key != 'continued'}
+    return {**summary, 'from_scene_id': session.from_scene_id, 'until_scene_id': session.until_scene_id,
+            'rejected_in_row': session.rejected_in_row}
