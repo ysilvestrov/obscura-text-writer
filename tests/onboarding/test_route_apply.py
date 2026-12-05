@@ -95,13 +95,21 @@ def test_series_book_and_bible_get_route(client):
         assert client.app.state.repo.get_story(story_id).writing_mode == 'obscura'
 
 
-def test_bench_and_restore_skip_route(client):
+def test_bench_and_restore_skip_route(client, tmp_path):
     with_route(client)
     repo = client.app.state.repo
     story_id = build_story(repo, 1)
     roles = repo.read_role_settings(story_id)
     assert all(role['provider']['provider'] != 'openrouter' for role in roles.values())
     assert budget(client, story_id)['policy'] is None
+    # Wizard polish #20: a restored copy keeps the story as it was saved; the route in the copy is not applied to it.
+    from storygen.storage.backup import create_backup, restore_backup
+    from storygen.storage.repository import Repository
+    restored = Repository(restore_backup(create_backup(repo.root, tmp_path / 'backup'), tmp_path / 'restored'))
+    assert roles and restored.read_role_settings(story_id) == roles
+    assert restored.onboarding('failure_get', story_id=story_id) is None
+    assert restored.get_story(story_id).revision == repo.get_story(story_id).revision
+    assert restored.onboarding('route_get') is not None  # the copy has the route, and still left the story alone
 
 
 def test_broken_profile_still_creates_story(client):
@@ -178,3 +186,25 @@ def test_unreadable_route_never_blocks_creation(client):
     assert [s.title for s in repo.list_stories()].count('Явний') == 1
     assert repo.get_story(implicit.json()['id']).writing_mode == 'chat'
     assert client.get(f"/api/stories/{implicit.json()['id']}/route-status").json() == {'failed': None}
+
+
+def test_storage_series_does_not_reach_into_onboarding():
+    """Wizard polish #19: the series store writes the mode it is given; the route's mode is read by the series routes."""
+    import ast
+    from pathlib import Path
+
+    import storygen.storage.series as series
+    tree = ast.parse(Path(series.__file__).read_text(encoding='utf-8'))
+    imported = {node.module or '' for node in ast.walk(tree) if isinstance(node, ast.ImportFrom)}
+    imported |= {alias.name for node in ast.walk(tree) if isinstance(node, ast.Import) for alias in node.names}
+    assert not any('onboarding' in name for name in imported), imported
+
+
+def test_series_store_writes_the_mode_given(tmp_path):
+    from storygen.storage import series as store
+    from storygen.storage.repository import Repository
+    repo = Repository(tmp_path / 'data')
+    item = store.create_series(repo, 'Серія')
+    assert store.create_book(repo, item.id, 'Перша', writing_mode='author').writing_mode == 'author'
+    assert store.create_bible(repo, item.id, 'Біблія', writing_mode='author').writing_mode == 'author'
+    assert store.create_book(repo, item.id, 'Друга').writing_mode == 'chat'  # nothing given: as a story without a route

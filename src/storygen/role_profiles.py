@@ -103,8 +103,8 @@ def parse_profile(raw: str) -> ProfileDocument:
         raise ValueError('Некоректний профіль: перевірте схему, контракти, налаштування та відсутність секретів') from None
 
 
-def _document(data):
-    # Validate through the same safe boundary as imported documents.
+def checked_document(data):
+    """A role-profile document checked through the same safe boundary as imported documents (bundles build theirs with it)."""
     doc=parse_profile(json.dumps(data,ensure_ascii=False))
     return doc
 
@@ -134,14 +134,14 @@ def capture_profile(repo,story_id,name,expected_revision,include_evaluator=False
         evaluator=EvaluationSettings.model_validate(evaluator).model_dump()
         evaluator['profile'].update(calibrated=False,evaluator_fingerprint=None,calibration_fingerprint=None)
     version=3 if 'auditor' in roles else 2 if roles['writer']['settings'].get('low_rating_variant') else 1
-    document=_document(dict(schema_version=version,name=name,language=story.language,roles=roles,evaluator=evaluator))
+    document=checked_document(dict(schema_version=version,name=name,language=story.language,roles=roles,evaluator=evaluator))
     return repo.role_profiles('save',document=document.model_dump(),profile_id=profile_id,expected_version=expected_version,
                               source_story_id=story_id,source_revision=expected_revision)
 
 
 def export_profile(repo,profile_id,version):
     item=repo.role_profiles('read',profile_id=profile_id,version=version)
-    doc=_document(item['document'])
+    doc=checked_document(item['document'])
     return doc.model_dump_json(indent=2)
 
 
@@ -149,7 +149,7 @@ def preview_profile(repo,story_id,profile_id,version,expected_revision):
     story=repo.get_story(story_id)
     if story.revision!=expected_revision:raise RevisionConflict('Налаштування твору вже змінено')
     item=repo.role_profiles('read',profile_id=profile_id,version=version)
-    doc=_document(item['document'])
+    doc=checked_document(item['document'])
     warnings=[]
     if doc.language and doc.language!=story.language:
         warnings.append(f'Комплект зроблено для твору мовою {doc.language}, а цей твір має мову {story.language}; власні промпти не перекладаються.')
@@ -169,7 +169,7 @@ def preview_profile(repo,story_id,profile_id,version,expected_revision):
 
 def apply_profile(repo,story_id,profile_id,version,expected_revision):
     preview_profile(repo,story_id,profile_id,version,expected_revision)
-    doc=_document(repo.role_profiles('read',profile_id=profile_id,version=version)['document'])
+    doc=checked_document(repo.role_profiles('read',profile_id=profile_id,version=version)['document'])
     updates={}
     for key,item in doc.roles.items():
         role=item.settings.model_copy(deep=True)

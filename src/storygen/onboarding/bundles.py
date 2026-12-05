@@ -9,6 +9,7 @@ from pydantic import Field
 from ..domain import DomainModel
 from ..generation.extract_context import EXTRACT_MIN_OUTPUT_TOKENS
 from ..providers.secrets import resolve_key
+from ..role_profiles import checked_document
 
 BUNDLE_ROLES = ('planner', 'writer', 'editor', 'memory')
 
@@ -152,8 +153,7 @@ def _document(name: str, chosen: dict[str, Candidate], catalog: dict) -> dict:
                        'prompt': {'text': None, 'contract': expected_contract(ROLE_STAGE[role], settings).model_dump()},
                        'prepare_prompt': {'text': None, 'contract': expected_contract('prepare', settings).model_dump()}
                        if role == 'planner' else None}
-    from ..role_profiles import _document as checked
-    return checked({'schema_version': 1, 'name': name, 'language': None, 'roles': roles}).model_dump()
+    return checked_document({'schema_version': 1, 'name': name, 'language': None, 'roles': roles}).model_dump()
 
 
 def materialize(repo, bundle_id: str, client) -> tuple[str, int]:

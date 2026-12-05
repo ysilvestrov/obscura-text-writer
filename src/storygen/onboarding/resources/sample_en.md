@@ -320,7 +320,7 @@ A few minutes remained before nine. Martha looked out of the tower window and ga
 
 "They're all waiting," she whispered.
 
-"I should think so," said Mr. Grant. "For three weeks nobody knew when to have lunch."
+"I should think so," said Mr. Grant. "For nearly a week nobody knew when to have lunch."
 
 Irene and Mrs. Miller came to the window. Irene held her grandfather's watch tightly in her hand.
 
