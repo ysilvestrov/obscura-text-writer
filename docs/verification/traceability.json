@@ -8671,6 +8671,18 @@
       }
     },
     {
+      "id": "WRITING-MODE-S10",
+      "requirement": "WRITING-MODE",
+      "scope": "Необов'язковий режим створення: режим дороги, без дороги chat, явний має перевагу; збережений твір без поля — chat.",
+      "tests": [
+        "tests/onboarding/test_route_apply.py::test_explicit_mode_wins",
+        "tests/onboarding/test_route_apply.py::test_no_route_unchanged",
+        "tests/onboarding/test_route_apply.py::test_import_gets_route_and_mode",
+        "tests/onboarding/test_route_apply.py::test_series_book_and_bible_get_route",
+        "tests/web/test_writing_mode.py::test_stored_story_without_the_field_reads_as_chat"
+      ]
+    },
+    {
       "id": "STORY-TIME-S01",
       "requirement": "STORY-TIME",
       "scope": "Розбір позначок: старі ключі незмінні, відносні форми в будь-якому порядку, «невідомо», позначка спогаду, неправильні рядки.",
@@ -10047,6 +10059,28 @@
         "tests/onboarding/test_route_record.py::test_route_cas",
         "tests/onboarding/test_route_record.py::test_route_never_stores_key",
         "tests/onboarding/test_route_record.py::test_route_endpoints"
+      ]
+    },
+    {
+      "id": "ONBOARDING-ROUTE-S02",
+      "requirement": "ONBOARDING-ROUTE",
+      "scope": "Дорога для нового, імпортованого й серійного твору; стенд без дороги; без дороги — як раніше.",
+      "tests": [
+        "tests/onboarding/test_route_apply.py::test_new_story_gets_route",
+        "tests/onboarding/test_route_apply.py::test_explicit_mode_wins",
+        "tests/onboarding/test_route_apply.py::test_no_route_unchanged",
+        "tests/onboarding/test_route_apply.py::test_import_gets_route_and_mode",
+        "tests/onboarding/test_route_apply.py::test_series_book_and_bible_get_route",
+        "tests/onboarding/test_route_apply.py::test_bench_and_restore_skip_route"
+      ]
+    },
+    {
+      "id": "ONBOARDING-ROUTE-S03",
+      "requirement": "ONBOARDING-ROUTE",
+      "scope": "Маркер збою, попередження імпорту й повторне застосування.",
+      "tests": [
+        "tests/onboarding/test_route_apply.py::test_broken_profile_still_creates_story",
+        "tests/onboarding/test_route_apply.py::test_retry_apply"
       ]
     },
     {

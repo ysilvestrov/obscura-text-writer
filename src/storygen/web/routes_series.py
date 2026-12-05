@@ -122,11 +122,17 @@ def series_delete(series_id: str, expected_revision: int, request: Request):
     return {'deleted': series_id}
 
 
+def _with_route(repo, story):
+    """ONBOARDING-ROUTE: the new book or bible gets the default route after the series has taken it."""
+    from ..onboarding.route import apply_route
+    return story if apply_route(repo, story.id) is not None else repo.get_story(story.id)
+
+
 @router.post('/api/series/{series_id}/books')
 def series_new_book(series_id: str, data: SeriesIn, request: Request):
     guard.require_series_long_prose(request.app.state.repo, series_id)
     store.get_series(request.app.state.repo, series_id)
-    return store.create_book(request.app.state.repo, series_id, data.title)
+    return _with_route(request.app.state.repo, store.create_book(request.app.state.repo, series_id, data.title))
 
 
 @router.post('/api/series/{series_id}/bible')
@@ -134,7 +140,7 @@ def series_new_bible(series_id: str, data: SeriesIn, request: Request):
     """«Нова біблія світу»: a second bible of the series is refused (SERIES-BIBLE)."""
     guard.require_series_long_prose(request.app.state.repo, series_id)
     store.get_series(request.app.state.repo, series_id)
-    return store.create_bible(request.app.state.repo, series_id, data.title)
+    return _with_route(request.app.state.repo, store.create_bible(request.app.state.repo, series_id, data.title))
 
 
 @router.patch('/api/stories/{story_id}/series')

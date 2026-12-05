@@ -102,7 +102,13 @@ def stories_list(request: Request):
 
 @router.post("/api/stories")
 def create_story(data: StoryCreate,request: Request):
-    return request.app.state.repo.create_story(data)
+    from ..onboarding.route import apply_route, creation_mode
+    repo=request.app.state.repo
+    story=repo.create_story(data.model_copy(update={"writing_mode":creation_mode(repo,data.writing_mode)}))
+    # ONBOARDING-ROUTE: a failure is kept as the story's route-status; the response stays the created Story.
+    if apply_route(repo,story.id) is None:
+        story=repo.get_story(story.id)
+    return story
 
 
 def prose_origin(view,scene):

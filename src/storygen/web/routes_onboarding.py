@@ -6,7 +6,7 @@ from pydantic import Field
 
 from ..domain import DomainModel, RevisionConflict
 from ..onboarding.bundles import bundle_options, load_bundles, materialize
-from ..onboarding.route import ROUTE_CHANGED, DefaultRoute, load_route, save_route
+from ..onboarding.route import ROUTE_CHANGED, DefaultRoute, apply_route, load_route, route_failure, save_route
 
 router = APIRouter()
 
@@ -43,3 +43,21 @@ def put_route(body: RouteUpdate, request: Request):
     profile_id, version = materialize(repo, body.bundle_id, None)
     return save_route(repo, DefaultRoute.model_validate({**draft, 'profile_id': profile_id, 'profile_version': version}),
                       body.expected_revision)
+
+
+@router.get('/api/stories/{story_id}/route-status')
+def route_status(story_id: str, request: Request):
+    repo = request.app.state.repo
+    repo.get_story(story_id)
+    return {'failed': route_failure(repo, story_id)}
+
+
+@router.post('/api/stories/{story_id}/route/apply')
+def route_apply(story_id: str, request: Request):
+    repo = request.app.state.repo
+    repo.get_story(story_id)
+    if load_route(repo) is None:
+        raise ValueError('Типову дорогу ще не збережено')
+    if repo.read_role_settings(story_id):
+        raise RevisionConflict('Твір уже має налаштовані ролі; змініть їх у налаштуваннях твору')
+    return {'failed': apply_route(repo, story_id)}
