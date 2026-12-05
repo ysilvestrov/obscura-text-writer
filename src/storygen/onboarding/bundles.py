@@ -125,14 +125,16 @@ def bundle_options(repo, client) -> list[BundleOption]:
     return options
 
 
-def _document(name: str, chosen: dict[str, Candidate]) -> dict:
+def _document(name: str, chosen: dict[str, Candidate], catalog: dict) -> dict:
     from ..prompt_contracts import expected_contract
     from ..providers.models import ProviderSettings, RoleSettings
     from ..roles import ROLE_STAGE
     roles = {}
     for role, candidate in chosen.items():
+        # MODEL-005-S04 for the bundle: JSON Schema only where the catalog confirms it; unknown support stays prompt_json.
+        mode = 'json_schema' if catalog[candidate.model].supports_schema is True else 'prompt_json'
         provider = ProviderSettings(provider='openrouter', model=candidate.model, key_env=KEY_ENV,
-                                    openrouter_reasoning_effort=candidate.reasoning)
+                                    openrouter_reasoning_effort=candidate.reasoning, response_mode=mode)
         settings = RoleSettings(provider=provider, context_tokens=candidate.context_tokens,
                                 max_output_tokens=candidate.max_output_tokens)
         roles[role] = {'settings': settings.model_dump(),
@@ -155,7 +157,7 @@ def materialize(repo, bundle_id: str, client) -> tuple[str, int]:
     if reason is not None:
         raise ValueError(reason)
     name = f'OpenRouter — {bundle.name["uk"]} (вбудований, дані {data.data_version})'
-    document = _document(name, chosen)
+    document = _document(name, chosen, catalog)
     head = next((p for p in repo.role_profiles('list') if p['name'] == name), None)
     if head is not None:
         latest = max(p['version'] for p in repo.role_profiles('list') if p['id'] == head['id'])

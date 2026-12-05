@@ -272,7 +272,7 @@ Playwright model-metadata.spec.mjs: selected model shows tariff units/caps/unkno
 
 На синтетичному сервері запустити `node frontend/node_modules/@playwright/test/cli.js test --config frontend/playwright.config.mjs workspace-telemetry.spec.mjs workspace-cancel.spec.mjs save-and-run.spec.mjs editor-toolbar.spec.mjs draft-scroll.spec.mjs`. Перевірити desktop/mobile, передзапускову модель, збереження без загального dialog, затриманий і втрачений POST, серверний cancel і відновлення плану після reload. Тести не виконують реальний inference; наявність процедури не означає її виконання.
 
-WORKSPACE-TELEMETRY-S01: у `workspace-telemetry.spec.mjs` сценарії `plan/brief/draft/prose shows its model and warning before a single-click start`, а також `draft displays editor and planned calls before starting` перевіряють ролі, попередження, UA/EN і зміну ліміту. `editor-toolbar.spec.mjs` (`editor buttons share one row with the model line under the primary button`) перевіряє, що на широкому екрані кнопки матеріалу й основна дія стоять в одному ряду, а рядок моделі — під основною кнопкою в межах панелі. WORKSPACE-TELEMETRY-S02: у `workspace-cancel.spec.mjs` сценарії `stop during reconciliation is not lost`, `stopping readiness restores controls without a settings error`, `unknown enqueue is not shown as cancelled and Stop fences it` та інші перевіряють конкретні гонки. WORKSPACE-TELEMETRY-S03: `sidebar retains the planned model after reload` і `legacy run with no saved plan is explicitly unknown`. R20-WORKSPACE-S08: `draft-scroll.spec.mjs` (`creating a draft from the end of a long brief opens the draft from its top`) прокручує довге завдання до кінця, запускає чернетку синтетичним письменником і перевіряє, що верх матеріалу стоїть одразу під закріпленою областю, а перший абзац видно, на desktop і mobile; `a draft whose top is already in view does not move the page` перевіряє, що сторінка з уже видимим верхом матеріалу не прокручується. Playwright тести перелічено тут, бо структурна матриця індексує Python testcase, а не browser test names.
+WORKSPACE-TELEMETRY-S01: у `workspace-telemetry.spec.mjs` сценарії `plan/brief/draft/prose shows its model and warning before a single-click start`, а також `draft displays editor and planned calls before starting` перевіряють ролі, попередження, UA/EN і зміну ліміту. `editor-toolbar.spec.mjs` (`editor buttons share one row with the model line under the primary button`) перевіряє, що на широкому екрані кнопки матеріалу й основна дія стоять в одному ряду, а рядок моделі — під основною кнопкою в межах панелі, зокрема з довгою назвою на кроці «Завдання», де праворуч від основної дії стоїть кнопка «Чернетка ▾». WORKSPACE-TELEMETRY-S02: у `workspace-cancel.spec.mjs` сценарії `stop during reconciliation is not lost`, `stopping readiness restores controls without a settings error`, `unknown enqueue is not shown as cancelled and Stop fences it` та інші перевіряють конкретні гонки. WORKSPACE-TELEMETRY-S03: `sidebar retains the planned model after reload` і `legacy run with no saved plan is explicitly unknown`. R20-WORKSPACE-S08: `draft-scroll.spec.mjs` (`creating a draft from the end of a long brief opens the draft from its top`) прокручує довге завдання до кінця, запускає чернетку синтетичним письменником і перевіряє, що верх матеріалу стоїть одразу під закріпленою областю, а перший абзац видно, на desktop і mobile; `a draft whose top is already in view does not move the page` перевіряє, що сторінка з уже видимим верхом матеріалу не прокручується. Playwright тести перелічено тут, бо структурна матриця індексує Python testcase, а не browser test names.
 
 <a id="workspace-speed"></a>
 ## Швидкість відповіді робочого простору
@@ -347,7 +347,7 @@ EDIT-LOOP-REVIEW-S02. Автоматична частина — Playwright `test
 <a id="model-policy-browser"></a>
 ## Згода й позначка відмови в браузері
 
-MODEL-003-S02, MODEL-003-S03, MODEL-004-S01. Автоматична частина — Playwright `tests/web/browser/model-policy.spec.mjs` (шість cases на desktop і mobile: згода для моделі OpenRouter записується одразу, показує «Згоду збережено…» за «Без змін» форми, після зняття — «Згоду знято.», і не переходить на іншу модель, Venice без Uncensored показує галочку, а локальна модель — ні, збережена модель Venice не показує попередження до завантаження списку моделей, збій запиту згоди лишає попередній стан із помилкою, записана відмова показує червоне повідомлення зі зняттям і вибором іншої моделі, налаштування класифікації мають блок згоди для ролі редактора): `node frontend/node_modules/@playwright/test/cli.js test tests/web/browser/model-policy.spec.mjs --config frontend/playwright.config.mjs`. Цей зв’язок не є доказом виконання; фактичний запуск фіксується окремо.
+MODEL-003-S02, MODEL-003-S03, MODEL-004-S01. Автоматична частина — Playwright `tests/web/browser/model-policy.spec.mjs` (шість cases на desktop і mobile: згода для моделі OpenRouter записується одразу, показує «Згоду збережено…», а форма ролі, збережена з вибраною моделлю перед згодою, лишається «Без змін», після зняття — «Згоду знято.», і не переходить на іншу модель, Venice без Uncensored показує галочку, а локальна модель — ні, збережена модель Venice не показує попередження до завантаження списку моделей, збій запиту згоди лишає попередній стан із помилкою, записана відмова показує червоне повідомлення зі зняттям і вибором іншої моделі, налаштування класифікації мають блок згоди для ролі редактора): `node frontend/node_modules/@playwright/test/cli.js test tests/web/browser/model-policy.spec.mjs --config frontend/playwright.config.mjs`. Цей зв’язок не є доказом виконання; фактичний запуск фіксується окремо.
 
 <a id="book-structure-browser"></a>
 ## Структура книги в браузері
@@ -795,4 +795,30 @@ ONBOARDING-ROUTE-S05. Автоматична частина — Playwright `test
 <a id="welcome-live"></a>
 ## Живий прогін майстра з OpenRouter (ONBOARDING-WIZARD)
 
-Процедура для власника: потрібні справжній ключ OpenRouter і гроші на рахунку, тому автоматичні тести її не замінюють. На чистій теці даних пройдіть `/welcome` від дороги до результату на вбудованому зразку з комплектом «Найдешевший». Запишіть: вигляд кроку 3 з живим каталогом (ціни трьох комплектів, недоступні комплекти й причини); верхню межу й очікувану ціну кроку 6 та фактичну витрату обох запусків (сторінка бюджету твору); текст збою за порожнього рахунку чи ліміту ключа (звірка розпізнавання 402: майстер має показати «Рахунок OpenRouter порожній…» і продовжити той самий запуск після поповнення). Стан на 05.12.2026: процедуру ще не виконано.
+Процедура для власника: потрібні справжній ключ OpenRouter і гроші на рахунку, тому автоматичні тести її не замінюють. На чистій теці даних пройдіть `/welcome` від дороги до результату на вбудованому зразку з комплектом «Найдешевший». Запишіть: вигляд кроку 3 з живим каталогом (ціни трьох комплектів, недоступні комплекти й причини); верхню межу й очікувану ціну кроку 6 та фактичну витрату обох запусків (сторінка бюджету твору); текст збою за порожнього рахунку чи ліміту ключа (звірка розпізнавання 402: майстер має показати «Рахунок OpenRouter порожній…» і продовжити той самий запуск після поповнення). Стан на 05.12.2026: процедуру виконано двічі, ключем власника з `.env` (сервер читав його через `--env-file`), у вбудованому браузері, на чистих теках даних.
+
+Прогін 1 (код `main` 0ea68677) — провал на побудові пам'яті:
+- Крок 2: «Ключ працює.»
+- Крок 3: доступні всі три комплекти. «Найдешевший» ≈ $0.04, «Збалансований» ≈ $0.04, «Найкращий» ≈ $0.45 за 10 тис. слів. Перші два мають однакову ціну, бо їхні орієнтовні ціни округлено вгору до цента.
+- Вибір: «Найдешевший», бюджет $5 / $1, «Пишу з ШІ», вбудований зразок (6 сцен, 3497 слів).
+- Крок 6, пошук персонажів: до $0.1081, очікувано ~$0.01. Запуск завершився, пропозицію (7 персонажів, склад сцен, місця) прийнято.
+- Крок 6, побудова пам'яті: до $0.1622, очікувано ~$0.01. Запуск зупинився на першій сцені: «Помилка пам’яті: 1 порушення: Відповідь: Порушено схему операції пам’яті». Майстер показав причину й кнопку «Продовжити».
+- Причина: усі ролі пресета мали `prompt_json`, хоча каталог OpenRouter підтверджує `structured_outputs` для обох моделей. Модель пам'яті `google/gemma-4-26b-a4b-it` без суворої схеми пропустила порожній розділ `change` відповіді v5. Конверт v5 вимагає рівно чотирьох розділів, тож уся відповідь — `$: schema`. Збережену відповідь перевірено тим самим розбором: з `change: []` порушень немає.
+- Перевірка гіпотези: роль пам'яті цього твору вручну переведено в `json_schema`, і «Продовжити» добудувало всі 6 сцен з першої спроби. Майстер дійшов до кроку 7.
+- Фактична витрата твору: $0.0043 за 8 викликів: пошук ≈ $0.0008, пам'ять ≈ $0.0034, з них $0.0005 — за відхилену спробу.
+
+Виправлення: пресет комплекту бере режим відповіді за каталогом ([ONBOARDING-BUNDLES-S03](../../SPEC.MD#onboarding-bundles-s03)).
+
+Прогін 2 (код із виправленням, нова тека даних) — успіх:
+- Ролі нового твору — `json_schema` (каталог підтверджує всі моделі «Найдешевшого»).
+- Ціни кроків 3 і 6 ті самі, що в прогоні 1.
+- Пошук персонажів: 6 персонажів, $0.00046.
+- Побудова пам'яті: 6 із 6 сцен з першої спроби, $0.0038.
+- Крок 7: персонажі з цитатами першої згадки й записи пам'яті.
+- «Дообробити решту» не показано, бо весь зразок увійшов у перші розділи; цю кнопку живцем не перевірено.
+- Разом $0.0043 за 7 викликів.
+
+Не перевірено живцем:
+- розпізнавання 402: на рахунку були гроші, тож збій порожнього рахунку не відтворено;
+- комплекти «Збалансований» і «Найкращий»;
+- власний рукопис замість зразка.

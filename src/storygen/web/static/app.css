@@ -431,8 +431,9 @@ pre { white-space: pre-wrap; overflow-wrap: anywhere; font: 14px/1.7 var(--font-
    Save, focus and the material's second action; the toolbar keeps room for that line below the row. */
 .workspace-sticky .workspace-primary-wrap { align-items: flex-end; }
 .workspace-sticky .editor-toolbar { container-type: inline-size; }
-/* A long model name is cut to the toolbar width; the details card on hover or focus shows it whole. */
-.workspace-sticky #workspace-telemetry { position: absolute; top: 100%; right: 0; max-width: 100cqw; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* A long model name is cut to the toolbar width left of the primary button's right edge (--telemetry-room, set by
+   workspace-route.js); the details card on hover or focus shows it whole. */
+.workspace-sticky #workspace-telemetry { position: absolute; top: 100%; right: 0; max-width: min(100cqw, var(--telemetry-room, 100cqw)); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 #workspace:not(.focus-mode) .workspace-sticky .editor-toolbar:has(#workspace-telemetry:not([hidden])) { padding-bottom: 1.6rem; }
 #workspace-history, .workspace-extra { border-top: 1px solid var(--border-color); margin-top: 1.5rem; padding-top: 1rem; }
 #workspace-history > summary, .workspace-extra > summary { cursor: pointer; font-weight: 600; color: var(--text-secondary); }

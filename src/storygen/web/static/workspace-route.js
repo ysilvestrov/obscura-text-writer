@@ -20,7 +20,13 @@ primary.before(primaryWrap);primaryWrap.append(primary);
 const telemetry=document.createElement('small');telemetry.id='workspace-telemetry';
 telemetry.tabIndex=0;
 const detailsCard=document.createElement('div');detailsCard.id='workspace-telemetry-details';detailsCard.className='workspace-telemetry-details';detailsCard.setAttribute('role','tooltip');
-primaryWrap.append(telemetry,detailsCard);primary.setAttribute('aria-describedby','workspace-hint workspace-hint-info workspace-telemetry workspace-telemetry-details');
+primaryWrap.append(telemetry,detailsCard);
+// R20-WORKSPACE-S03: the model line hangs from the primary button's right edge and is cut to the panel. Actions after
+// the button (draft variant, Stylist mode, run jump) leave less room on its left, so the line gets only the width from
+// the panel's left edge to the button's right edge. Sizes of the toolbar's children change whenever one of them shows.
+const toolbar=primaryWrap.closest?.('.editor-toolbar');
+const fitTelemetry=()=>{const room=primaryWrap.getBoundingClientRect().right-toolbar.getBoundingClientRect().left;telemetry.style.setProperty('--telemetry-room',`${Math.max(0,Math.floor(room))}px`)};
+if(toolbar&&typeof ResizeObserver==='function'){const observer=new ResizeObserver(fitTelemetry);observer.observe(toolbar);for(const child of toolbar.children)observer.observe(child)}primary.setAttribute('aria-describedby','workspace-hint workspace-hint-info workspace-telemetry workspace-telemetry-details');
 const activeKey=()=>`storygen.primary.active.${state.storyId}`;
 function activeId(){try{return sessionStorage.getItem(activeKey())}catch{return null}}
 function setActiveId(id){try{if(id)sessionStorage.setItem(activeKey(),id);else sessionStorage.removeItem(activeKey())}catch{}}

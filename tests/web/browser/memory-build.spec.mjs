@@ -32,7 +32,7 @@ test('the preview shows scenes, unknown cost and cast; «Побудувати» 
   await openWorkspace(page,fixture);
   const dialog=await openDialog(page);
   await expect(dialog.locator('#memory-build-summary')).toContainText('Сцен: 2');
-  await expect(dialog.locator('#memory-build-summary')).toContainText('викликів моделі пам’яті: 2');
+  await expect(dialog.locator('#memory-build-summary')).toContainText('викликів моделі Архіваріуса: 2');
   await expect(dialog.locator('#memory-build-summary')).toContainText('synthetic-slow');
   await expect(dialog.locator('#memory-build-cost')).toHaveText('Вартість невідома');
   await expect(dialog.locator('#memory-build-cast')).toContainText('Карток персонажів: 1');

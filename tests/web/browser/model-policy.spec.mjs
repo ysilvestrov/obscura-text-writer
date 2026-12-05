@@ -23,6 +23,8 @@ test('consent for an OpenRouter model is stored at once and does not follow anot
   const first=unique('pol-a'),second=unique('pol-b'),catalog=[option(first),option(second)],storyId=await story(request);
   let view=await openWriter(page,{storyId,catalog});
   await view.pick(first);
+  // The chosen model is a role change of its own: save it first, so the form is unchanged before the consent.
+  await page.locator('#settings-save').click();await expect(page.locator('#settings-save-status')).toHaveText('Без змін');
   await expect(view.consent).toBeVisible();await expect(view.consent).toBeEnabled();await expect(view.consent).not.toBeChecked();
   await expect(view.warn).toContainText('Згода діє для цієї ролі й моделі в усіх творах.');
   const put=page.waitForRequest(r=>r.method()==='PUT'&&r.url().endsWith('/api/model-policy/consent'));
@@ -31,11 +33,12 @@ test('consent for an OpenRouter model is stored at once and does not follow anot
   await expect(view.consent).toBeChecked();
   // The stored consent says so at once: the role form stays unchanged and needs no Save.
   await expect(view.status).toHaveText('Згоду збережено. Кнопку «Зберегти» для цього натискати не треба.');
-  await expect(page.getByText('Без змін',{exact:true})).toBeVisible();
+  await expect(page.locator('#settings-save-status')).toHaveText('Без змін');await expect(page.locator('#settings-save')).toBeDisabled();
   // Not a role setting: no name, so the form draft and its save never carry it.
   expect(await view.consent.getAttribute('name')).toBeNull();
   // Review Focus 4: another model shows its own state, not the old checkbox.
-  await view.pick(second);
+  // The save rebuilt the role form: load the list again to pick another model.
+  await view.form.locator('.discover').click();await view.pick(second);
   await expect(view.consent).toBeEnabled();await expect(view.consent).not.toBeChecked();
   await expect(view.status).toBeHidden();
   await page.reload();
