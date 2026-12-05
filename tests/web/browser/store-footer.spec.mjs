@@ -40,7 +40,8 @@ test.describe('Store edition footer',()=>{
     await expect(stats.locator('h3')).toHaveCount(1);
     expect(errors).toEqual([]);
   });
-  // STORE-FOOTER-S02: text versions only, three actions; restore saves a new author version in the version's format.
+  // STORE-FOOTER-S02: text versions only, three actions (on an outline head «This is already my text» shows as well, SCENE-OUTLINE-S08);
+  // restore saves a new author version in the version's format.
   test('Store history views, compares and restores text versions',async({page,request})=>{
     await request.post('/test-build-edition',{data:{edition:'store'}});
     const fixture=await(await request.post('/test-fixture')).json(),scene=fixture.scene_id;
@@ -55,7 +56,7 @@ test.describe('Store edition footer',()=>{
     const labels=await list.locator('option').allTextContents();
     expect(labels.length).toBe(data.versions.filter(v=>['draft','edited','manual'].includes(v.kind)).length);
     for(const label of labels)expect(label).toMatch(/^(Draft|Prose|Edited) · /);
-    const buttons=page.locator('#version-panel > button');
+    const buttons=page.locator('#version-panel > button:visible');
     await expect(buttons).toHaveText(['View version','Compare with the current text','Restore this version']);
     const restore=buttons.nth(2);
     await list.selectOption(data.scene.heads.prose);await expect(restore).toBeDisabled();
@@ -88,7 +89,7 @@ test.describe('Store edition footer',()=>{
     await page.goto(`/stories/${fixture.story_id}?scene=${scene}&material=draft`);
     await page.locator('#workspace-history summary').click();
     await page.locator('#history-version').selectOption(markdownDraft);
-    await page.locator('#version-panel > button').nth(2).click();
+    await page.locator('#version-panel > button',{hasText:'Restore this version'}).click();
     await page.locator('dialog[open] .app-dialog-actions button:not(.secondary)').click();
     await expect.poll(async()=>(await history()).versions.length).toBe(data.versions.length+2);
     data=await history();
@@ -109,7 +110,7 @@ test.describe('Store edition footer',()=>{
     let release;const gate=new Promise(resolve=>{release=resolve});const posts=[];
     page.on('request',r=>{if(r.method()==='POST'&&r.url().endsWith(`/api/scenes/${scene}/prose`))posts.push(r.url())});
     await page.route(`**/api/versions/${old.id}`,async route=>{await gate;await route.continue()});
-    await page.locator('#version-panel > button').nth(2).click();
+    await page.locator('#version-panel > button',{hasText:'Restore this version'}).click();
     await page.locator('dialog[open] .app-dialog-actions button:not(.secondary)').click();
     await page.locator('#workspace-material .ProseMirror').click();
     await page.keyboard.type('Нове речення. ');

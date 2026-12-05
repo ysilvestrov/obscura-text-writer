@@ -10,7 +10,9 @@ test('long scene list collapses above imports without losing dirty text or selec
   await expect(list).toHaveAttribute('open','');
   await expect(page.locator('.ProseMirror')).toHaveAttribute('contenteditable','true');
   await page.locator('.ProseMirror').fill('Незбережений авторський текст.');
-  let mutations=0;page.on('request',r=>{if(['POST','PUT','PATCH','DELETE'].includes(r.method()))mutations++;});
+  // Read-only previews use POST too (the «Узгодженість сцени» panel asks /audit/preview); they change no data.
+  const readOnly=url=>new URL(url).pathname.endsWith('/audit/preview');
+  let mutations=0;page.on('request',r=>{if(['POST','PUT','PATCH','DELETE'].includes(r.method())&&!readOnly(r.url()))mutations++;});
   await list.locator(':scope > summary').click({timeout:3000});
   await expect(list).not.toHaveAttribute('open','');
   await expect(page.locator('.importer')).toBeVisible();
