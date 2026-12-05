@@ -326,3 +326,166 @@ test('«Пропустити» closes the wizard for good: the library opens and
   expect(state.record.dismissed_at).toBeTruthy();
   await expect(page.locator('#welcome-invite')).toHaveCount(0);
 });
+
+// Wizard polish (spec 2026-12-05-wizard-polish-design, PR 2): every stop names its reason and leaves a way out.
+// `patchState` rewrites the state answer the page reads, for facts the fixture has no state for.
+async function patchState(page,patch){
+  await page.route('**/api/onboarding/state',async route=>{
+    if(route.request().method()!=='GET')return route.continue();
+    let response;
+    try{response=await route.fetch()}catch{return}  // a read still in flight when the test ends (the page polls)
+    const body=await response.json();patch(body);
+    await route.fulfill({response,json:body}).catch(()=>{});
+  });
+}
+
+test('polish #9: two quick loads of the bundles never double the cards',async({page,request})=>{
+  await reset(request);
+  await toBundle(page);
+  await page.route('**/api/onboarding/bundles',async route=>{await new Promise(done=>setTimeout(done,400));await route.continue()});
+  const nav=page.locator('[data-goto="bundle"]');
+  await nav.click();await nav.click();
+  await page.waitForTimeout(1200);
+  await expect(page.locator('#welcome-bundles .welcome-card')).toHaveCount(3);
+});
+
+test('polish #30, #31: steps not reached yet are closed; the step buttons are roomy',async({page,request})=>{
+  await reset(request);
+  await page.goto('/welcome');
+  await expect(page.locator('[data-goto="way"]')).toBeEnabled();
+  for(const step of ['key','bundle','mode','manuscript','first','result'])await expect(page.locator(`[data-goto="${step}"]`)).toBeDisabled();
+  const box=await page.locator('[data-goto="way"]').boundingBox();
+  expect(box.height).toBeGreaterThanOrEqual(28);
+  await expect(page.locator('[data-goto="way"]')).toContainText('1.');
+});
+
+test('polish #30: the step the person stands on and the steps passed stay open',async({page,request})=>{
+  await reset(request);
+  await toBundle(page);
+  for(const step of ['way','key','bundle'])await expect(page.locator(`[data-goto="${step}"]`)).toBeEnabled();
+  await page.locator('#welcome-bundles input[value="cheap"]').check();
+  await page.locator('#welcome-bundle-next').click();
+  await expect(page.locator('#welcome-mode')).toBeVisible();
+  await expect(page.locator('[data-goto="mode"]')).toBeEnabled();
+  await page.locator('[data-goto="key"]').click();
+  await expect(page.locator('[data-goto="mode"]')).toBeEnabled();  // back and forth returns to the step reached
+  await expect(page.locator('[data-goto="manuscript"]')).toBeDisabled();
+});
+
+test('polish #29: a 409 on «Застосувати й до наявних» reads the preview again',async({page,request})=>{
+  await reset(request);
+  await toBundle(page);
+  await page.locator('#welcome-bundles input[value="cheap"]').check();
+  await page.locator('#welcome-bundle-next').click();
+  let previews=0;  // one book the route would apply to, whatever the fixture library holds
+  await page.route('**/api/onboarding/route/apply-all/preview',route=>{previews++;route.fulfill({json:{apply:[{story_id:'s1',title:'Книга'}],skipped:[],revision_token:`t${previews}`}})});
+  await page.locator('#welcome-mode-next').click();
+  await expect(page.locator('#welcome-apply-all')).toBeVisible();
+  await page.route('**/api/onboarding/route/apply-all',route=>route.fulfill({status:409,json:{detail:'Твори змінилися після перегляду; перегляньте ще раз'}}));
+  await page.locator('#welcome-apply-all-do').click();
+  await page.locator('.app-dialog .app-dialog-actions button').last().click();  // the confirm dialog's accept
+  await expect.poll(()=>previews).toBe(2);
+  await expect(page.locator('#welcome-apply-all-done')).toContainText('перегляньте ще раз');
+  await expect(page.locator('#welcome-apply-all-do')).toBeEnabled();
+  const sent=page.waitForRequest(req=>req.method()==='POST'&&req.url().endsWith('/api/onboarding/route/apply-all'));
+  await page.locator('#welcome-apply-all-do').click();
+  await page.locator('.app-dialog .app-dialog-actions button').last().click();
+  expect((await sent).postDataJSON().revision_token).toBe('t2');  // the next click carries the fresh token
+});
+
+test('polish #24: a preview that is not ready shows its reason instead of a price and a button',async({page,request})=>{
+  await withRoute(request);
+  await request.post('/test-welcome-first',{data:{state:'extract'}});
+  await page.route('**/character-extract/preview',route=>route.fulfill({json:{ready:false,reason:'Задайте роль Архіваріуса',cost:null}}));
+  await page.goto('/welcome');
+  const action=page.locator('#welcome-first-action');
+  await expect(action).toContainText('Задайте роль Архіваріуса');
+  await expect(action.locator('#welcome-first-go')).toHaveCount(0);
+});
+
+test('polish #2: an expected price below a cent reads «< $0.01»',async({page,request})=>{
+  await withRoute(request);
+  await request.post('/test-welcome-first',{data:{state:'extract'}});
+  await patchState(page,body=>{body.first.expected_usd.extract='0.0004'});
+  await page.goto('/welcome');
+  await expect(page.locator('#welcome-first-action .welcome-cost')).toContainText('очікувано < $0.01');
+});
+
+test('polish #23: a search that cannot go on offers a new one and says why',async({page,request})=>{
+  await withRoute(request);
+  await request.post('/test-welcome-first',{data:{state:'extract'}});
+  await patchState(page,body=>{body.first.extract={run_id:'r',state:'failed',quota:false,resumable:false};body.first.next='extract'});
+  await page.goto('/welcome');
+  const action=page.locator('#welcome-first-action');
+  await expect(action).toContainText('Попередній пошук не можна продовжити');
+  await expect(action.locator('#welcome-first-go')).toHaveText('Почати пошук заново');
+});
+
+test('polish #26, #7: ages without fields offer «Перевірити ще раз»; a card that is gone is fixed in the scene',async({page,request})=>{
+  const book=await firstIn(page,request,'minors');
+  await patchState(page,body=>{body.first.ages.dangling=[{card_id:'gone',scene_ids:[book.scene_ids[1]]}]});
+  await page.reload();
+  const action=page.locator('#welcome-first-action');
+  await expect(action).toContainText('немає картки');
+  await expect(action.locator('.welcome-review',{hasText:'немає картки'}).locator(`a[href="/stories/${book.story_id}?scene=${book.scene_ids[1]}&material=plan"]`)).toBeVisible();
+  await expect(action.locator('input[data-card="gone"]')).toHaveCount(0);
+  const read=page.waitForRequest(req=>req.method()==='GET'&&req.url().endsWith('/api/onboarding/state'));
+  await action.locator('#welcome-first-recheck').click();
+  await read;
+});
+
+test('polish #28: the review shows the other names for existing cards and sends only the ticked ones',async({page,request})=>{
+  await withRoute(request);
+  await request.post('/test-welcome-first',{data:{state:'review'}});
+  await page.route('**/character-proposal',async route=>{
+    const response=await route.fetch();const body=await response.json();
+    body.proposal.name_updates=[{card_id:'A',names:[{name:'Оленка',suggested:true},{name:'пані',suggested:false}]}];
+    await route.fulfill({response,json:body});
+  });
+  await page.goto('/welcome');
+  const action=page.locator('#welcome-first-action');
+  await expect(action).toContainText('Оленка');
+  await expect(action).toContainText('пані');
+  const sent=page.waitForRequest(req=>req.method()==='POST'&&req.url().endsWith('/character-proposal/accept'));
+  await action.locator('#welcome-first-go').click();
+  expect((await sent).postDataJSON().name_updates).toEqual([{card_id:'A',names:['Оленка']}]);
+});
+
+test('polish #27: step 6 stops polling once the person leaves it',async({page,request})=>{
+  const book=await firstIn(page,request,'extract');
+  await patchState(page,body=>{body.first.extract={run_id:'polled',state:'running',quota:false};body.first.next='wait'});
+  let polls=0;
+  await page.route('**/api/runs/polled',route=>{polls++;return route.fulfill({json:{run:{state:'running'}}})});
+  await page.reload();
+  await expect(page.locator('#welcome-first-action')).toHaveAttribute('data-kind','wait');
+  await page.locator('[data-goto="manuscript"]').click();
+  const before=polls;
+  await page.waitForTimeout(4500);
+  expect(polls).toBe(before);
+  expect(book.story_id).toBeTruthy();
+});
+
+test('polish #25, #17: the rest names why it cannot start and what its runs will still ask',async({page,request})=>{
+  await withRoute(request);
+  await request.post('/test-welcome-first',{data:{state:'result'}});
+  // Casts of the rest are empty until its search runs, so an empty cast alone is not something to warn about.
+  await patchState(page,body=>{body.rest.consent_missing=['memory'];body.rest.ages={missing:[],minors:[],empty_cast:[body.rest.from_scene_id],dangling:[]}});
+  await page.route('**/character-extract/preview',route=>route.fulfill({json:{ready:false,reason:'Кінець діапазону в кошику',cost:null}}));
+  await page.goto('/welcome');
+  const note=page.locator('#welcome-result-rest-note');
+  await expect(note).toBeVisible();
+  await expect(note).toContainText('Кінець діапазону в кошику');
+  await expect(note).toContainText('згод');
+  await expect(note).not.toContainText('вік персонажів');
+  await expect(page.locator('#welcome-result-rest')).toBeHidden();
+});
+
+test('polish #22: a book the runs would refuse keeps the manuscript step with the reason',async({page,request})=>{
+  await withRoute(request);
+  await request.post('/test-welcome-first',{data:{state:'extract'}});
+  await patchState(page,body=>{body.story.blocked='У творі немає сцен для обробки';body.step='manuscript'});
+  await page.goto('/welcome');
+  await page.locator('[data-goto="manuscript"]').click();
+  await expect(page.locator('#welcome-manuscript-blocked')).toContainText('У творі немає сцен для обробки');
+  await expect(page.locator('#welcome-manuscript-next')).toBeHidden();
+});

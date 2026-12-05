@@ -11521,6 +11521,19 @@
         "tests/onboarding/test_wizard_state.py::test_unresumable_search_offers_a_new_one",
         "tests/onboarding/test_wizard_state.py::test_story_without_scenes_stays_at_manuscript"
       ]
+    },
+    {
+      "id": "ONBOARDING-WIZARD-S13",
+      "requirement": "ONBOARDING-WIZARD",
+      "scope": "Інтерфейсні дрібниці майстра: нумерація й доступність кроків, причини замість кнопок; браузерна поведінка — Playwright.",
+      "tests": [
+        "tests/web/test_welcome_page.py::test_polish_markup",
+        "tests/web/test_welcome_state_js.py::test_welcome_state_functions"
+      ],
+      "manual": {
+        "procedure": "docs/verification/manual.md#welcome-polish-browser",
+        "reason": "check_docs.py індексує лише pytest; Playwright cases tests/web/browser/welcome.spec.mjs виконуються окремим runner, цей зв’язок не є доказом виконання."
+      }
     }
   ]
 }
