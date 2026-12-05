@@ -174,10 +174,11 @@ def _cards_count(view) -> int:
         return 0
 
 
-def _prices(repo, role, words: int, scenes: int) -> dict:
+def _prices(repo, role, words: int, scenes: int, language: str = 'uk') -> dict:
     if role is None:
         return {'extract': None, 'memory': None}
-    return {'extract': expected_usd(repo, role, words, extract_calls(words)), 'memory': expected_usd(repo, role, words, scenes)}
+    return {'extract': expected_usd(repo, role, words, extract_calls(words), language),
+            'memory': expected_usd(repo, role, words, scenes, language)}
 
 
 def _first(repo, story, record) -> tuple[dict, dict | None]:
@@ -194,13 +195,16 @@ def _first(repo, story, record) -> tuple[dict, dict | None]:
              'proposal_pending': proposal is not None, 'ages': range_ages(view, story, chosen),
              'memory_current': bool(chosen) and memory_build_target(view, until_scene_id=until)[1] == 0}
     first = {**facts, 'consent_models': consent_models(repo, story, facts['consent_missing']), 'scene_ids': chosen, 'titles': [by_id[id].title for id in chosen], 'words': words,
-             'until_scene_id': until, 'expected_usd': _prices(repo, role, words, len(chosen)), 'next': next_action(facts)}
+             'until_scene_id': until, 'expected_usd': _prices(repo, role, words, len(chosen), story.language), 'next': next_action(facts)}
     after = [scene for scene in scenes if scene.id not in set(chosen)]
     rest = None
     if after:
         rest_words = sum(scene.target_words for scene in after)
+        after_ids = [scene.id for scene in after]
+        # Wizard polish #17: what the runs over the rest will still ask, so step 7 can say so before they stop on it.
         rest = {'from_scene_id': after[0].id, 'scene_count': len(after), 'words': rest_words,
-                'expected_usd': _prices(repo, role, rest_words, len(after))}
+                'expected_usd': _prices(repo, role, rest_words, len(after), story.language),
+                'consent_missing': consent_missing(repo, story, after_ids), 'ages': range_ages(view, story, after_ids)}
     return first, rest
 
 
@@ -229,6 +233,7 @@ def wizard_state(repo) -> dict:
     return {'record': record.model_dump(mode='json'), 'step': step, 'key': {'present': source is not None, 'source': source},
             'route': route.model_dump(mode='json') if route else None,
             'story': None if story is None else {'id': story.id, 'title': story.title, 'writing_mode': story.writing_mode,
+                                                 'revision': story.revision,
                                                  'content_rating': story.content_rating.model_dump() if story.content_rating else None,
                                                  'blocked': blocked},
             'first': first, 'rest': rest}

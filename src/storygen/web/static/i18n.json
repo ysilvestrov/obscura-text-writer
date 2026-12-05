@@ -3357,7 +3357,8 @@
     "onboarding.server.unrated": "Задайте віковий рейтинг твору",
     "onboarding.server.no_scenes": "У творі немає сцен для обробки",
     "onboarding.server.catalog_offline": "Немає з’єднання з OpenRouter; спробуйте ще раз",
-    "onboarding.server.range_trashed": "Кінець діапазону в кошику"
+    "onboarding.server.range_trashed": "Кінець діапазону в кошику",
+    "welcome.cost.expected_small": "очікувано < $0.01"
   },
   "en": {
     "ui.save": "Save",
@@ -6717,6 +6718,7 @@
     "onboarding.server.unrated": "Set the story’s age rating",
     "onboarding.server.no_scenes": "The story has no scenes to process",
     "onboarding.server.catalog_offline": "No connection to OpenRouter; try again",
-    "onboarding.server.range_trashed": "The end of the range is in the trash"
+    "onboarding.server.range_trashed": "The end of the range is in the trash",
+    "welcome.cost.expected_small": "expected < $0.01"
   }
 }

@@ -17,9 +17,11 @@ export function installFirst({document,api,json,state,refresh,putState,show,fail
   const el=(tag,className,render)=>{const node=document.createElement(tag);if(className)node.className=className;if(render)say(node,render);return node};
   const storyPath=()=>`/api/stories/${encodeURIComponent(state().story.id)}`;
   const title=sceneId=>{const first=state().first;const at=first.scene_ids.indexOf(sceneId);return at>=0?first.titles[at]:sceneId};
+  // Wizard polish #2: a sum below a cent reads «< $0.01», never every small run as ~$0.01.
+  const expectedText=expected=>expected==null?t('welcome.cost.expected_unknown'):Number(expected)<0.01?t('welcome.cost.expected_small'):t('welcome.cost.expected',{p0:expected});
   function costLine(upper,expected){
     return el('p','welcome-cost',()=>[upper!=null?t('welcome.cost.upper',{p0:upper}):t('welcome.cost.upper_unknown'),
-      expected!=null?t('welcome.cost.expected',{p0:expected}):t('welcome.cost.expected_unknown')].join(' · '));
+      expectedText(expected)].join(' · '));
   }
   function go(label,onClick){
     const button=el('button',null,()=>t(label));button.type='button';button.id='welcome-first-go';
@@ -202,7 +204,7 @@ export function installFirst({document,api,json,state,refresh,putState,show,fail
     if(ask!==epoch)return;
     const upper=plan.cost?.total_usd??null,expected=rest.expected_usd?.extract??null;
     say(restButton,()=>t('welcome.result.rest',{p0:[upper!=null?t('welcome.cost.upper',{p0:upper}):t('welcome.cost.upper_unknown'),
-      expected!=null?t('welcome.cost.expected',{p0:expected}):t('welcome.cost.expected_unknown')].join(', ')}));
+      expectedText(expected)].join(', ')}));
     restButton.hidden=!plan.ready;$('welcome-result-rest-note').hidden=!plan.ready;
     restButton.onclick=async()=>{
       restButton.disabled=true;

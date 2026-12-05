@@ -177,11 +177,11 @@ def test_expected_prices_in_state(client, monkeypatch):
     repo = client.app.state.repo
     story, _ = chapters(repo)
     seen = []
-    monkeypatch.setattr(wizard, 'expected_usd', lambda repo, role, words, calls: seen.append((words, calls)) or '0.05')
+    monkeypatch.setattr(wizard, 'expected_usd', lambda repo, role, words, calls, language: seen.append((words, calls, language)) or '0.05')
     put(client, story_id=story.id)
     state = wizard_state(repo)
     assert state['first']['expected_usd'] == {'extract': '0.05', 'memory': '0.05'}
-    assert (9000, 6) in seen and (9000, 3) in seen and (6000, 2) in seen
+    assert (9000, 6, 'uk') in seen and (9000, 3, 'uk') in seen and (6000, 2, 'uk') in seen
 
 
 def test_put_after_story_trashed(client):
@@ -243,3 +243,20 @@ def test_story_without_scenes_stays_at_manuscript(client):
     put(client, story_id=story.id)
     state = wizard_state(repo)
     assert state['step'] == 'manuscript' and state['story']['blocked'] == 'У творі немає сцен для обробки'
+
+
+def test_rest_names_consent_and_ages_it_will_need(client):
+    # Wizard polish #17: the rest of the book tells step 7 what its runs will still ask; the story carries its revision.
+    with_route(client)
+    repo = client.app.state.repo
+    story, scenes = chapters(repo, rating=1)
+    put(client, story_id=story.id)
+    state = wizard_state(repo)
+    assert state['story']['revision'] == repo.get_story(story.id).revision
+    rest = state['rest']
+    assert rest['consent_missing'] == state['first']['consent_missing'] and rest['consent_missing']
+    assert rest['ages'] == {'missing': [], 'minors': [], 'empty_cast': scene_ids(scenes[3:]), 'dangling': []}
+
+
+def scene_ids(scenes):
+    return [scene.id for scene in scenes]
