@@ -17,6 +17,7 @@ import urllib.request
 from pathlib import Path
 
 ROOT=Path(__file__).resolve().parents[1]
+if str(ROOT/'src') not in sys.path:sys.path.insert(0,str(ROOT/'src'))  # this checkout's sources, as the server's PYTHONPATH
 OUT=ROOT/'docs/images/site'
 
 STORIES={
@@ -495,6 +496,130 @@ def capture_author_mode(base,ids,lang):
     return shots
 
 
+# ONBOARDING-WIZARD: the steps of /welcome. Steps 1–2 come from the main server (no key); steps 5–7 from a server of their
+# own with a placeholder key in its .env and a route saved from an offline catalog, so no request leaves the computer.
+# Step 3 needs the live OpenRouter catalog and is described on the site in words only.
+RESULT={
+    'uk':{'title':'Пірс на світанку','scenes':[('Пірс','Олена стояла на пірсі. Марко махнув їй з човна.'),
+                                              ('Шторм','Уночі Марко запалив маяк, і той світив до ранку.'),('Ранок','Зранку човен повернувся до пірса.')],
+          'hero':'Олена','quote':'Олена стояла на пірсі','memory':'Олена чекає на пірсі, Марко пливе до неї.','memory_quote':'Марко махнув їй з човна'},
+    'en':{'title':'The pier at dawn','scenes':[('The pier','Helen stood on the pier. Mark waved to her from the boat.'),
+                                              ('The storm','At night Mark lit the lighthouse, and it shone until morning.'),('Morning','In the morning the boat came back to the pier.')],
+          'hero':'Helen','quote':'Helen stood on the pier','memory':'Helen waits on the pier while Mark sails to her.','memory_quote':'Mark waved to her from the boat'},
+}
+PLACEHOLDER_KEY='sk-or-v1-screenshot-placeholder'  # never sent: the shots make no provider request
+
+
+def offline_catalog():
+    """An OpenRouter client that answers from the bundle file itself (MockTransport): the route is saved without a network."""
+    import httpx
+    from storygen.onboarding.bundles import load_bundles
+    models=sorted({c.model for b in load_bundles().bundles for cs in b.roles.values() for c in cs})
+    def handle(request):
+        return httpx.Response(200,json={'data':[{'id':m,'name':m,'context_length':131072,'top_provider':{'max_completion_tokens':32768},
+            'pricing':{'prompt':'0.0000001','completion':'0.0000004'}} for m in models]})
+    return httpx.Client(transport=httpx.MockTransport(handle))
+
+
+def seed_welcome_route(data_dir):
+    from storygen.onboarding.bundles import materialize
+    from storygen.onboarding.route import DefaultRoute, save_route
+    from storygen.storage.repository import Repository
+    repo=Repository(Path(data_dir))
+    previous=os.environ.get('OPENROUTER_API_KEY');os.environ['OPENROUTER_API_KEY']=PLACEHOLDER_KEY  # the catalog is offline
+    try:profile_id,version=materialize(repo,'cheap',offline_catalog())
+    finally:
+        if previous is None:os.environ.pop('OPENROUTER_API_KEY',None)
+        else:os.environ['OPENROUTER_API_KEY']=previous
+    save_route(repo,DefaultRoute(kind='openrouter',revision=0,profile_id=profile_id,profile_version=version,writing_mode='obscura',
+                                 bundle_id='cheap',bundle_data_version=1),None)
+    return repo
+
+
+def wizard_story(repo,story_id):
+    from storygen.onboarding.wizard import load_record, save_record
+    record=load_record(repo);save_record(repo,record.model_copy(update={'story_id':story_id}),record.revision)
+
+
+def seed_welcome_result(repo,lang):
+    """A book whose first scene is the whole first range, with an accepted card and the memory of that scene: step 7."""
+    import json
+    from datetime import datetime, timezone
+    from storygen.domain import ContentRating, ManuscriptImportOrigin, StoryCreate
+    from storygen.memory.service import save_scene_memory
+    from storygen.onboarding.route import apply_route
+    from storygen.storage.manuscript_store import publish_manuscript
+    from storygen.storage.scene_cast import apply_cast
+    spec=RESULT[lang]
+    origin=ManuscriptImportOrigin(file_name='pier.md',file_sha256='d'*64,imported_at=datetime.now(timezone.utc))
+    story,scenes=publish_manuscript(repo,StoryCreate(title=spec['title'],language=lang,content_rating=ContentRating(sexual=0,violence=0,themes=0)),
+                                    [(title,text,'markdown',None,8000 if n==0 else len(text.split())) for n,(title,text) in enumerate(spec['scenes'])],origin,False)
+    apply_route(repo,story.id)
+    entry={'id':'q1','text':f'«{spec["quote"]}»' if lang=='uk' else f'“{spec["quote"]}”','availability':'from_scene','available_from_scene_id':scenes[0].id,
+           'origin':'model','sources':[{'version_id':scenes[0].heads['prose'],'quote':spec['quote']}]}
+    cards=repo.save_version(story.id,None,'character_cards',json.dumps([{'id':'A','schema_version':2,'name':spec['hero'],'entries':[entry]}],ensure_ascii=False),[])
+    repo.publish_story_material(story.id,'characters_version_id',cards.id,repo.get_story(story.id).revision)
+    apply_cast(repo,story.id,{scene.id:['A'] for scene in scenes},repo.get_story(story.id).revision)
+    first=repo.get_scene(scenes[0].id);prose_id=first.heads['prose']
+    save_scene_memory(repo,first.id,json.dumps({'source_prose_ids':[prose_id],'facts':[{'text':spec['memory'],'source_version_id':prose_id,
+                      'quote':spec['memory_quote']}]},ensure_ascii=False),first.revision)
+    return story.id
+
+
+def capture_welcome_start(base,lang):
+    """Steps 1 and 2 on the main server: the way, then the key step without a key."""
+    import json
+    from playwright.sync_api import sync_playwright
+    folder=OUT/lang;folder.mkdir(parents=True,exist_ok=True);paths=[]
+    with sync_playwright() as p:
+        browser=p.chromium.launch()
+        try:
+            page=browser.new_page(viewport={'width':1280,'height':900},locale='uk-UA' if lang=='uk' else 'en-US')
+            page.goto(base+'/');page.locator(f'[data-ui-locale={lang}]').click();page.wait_for_load_state('networkidle')
+            page.goto(base+'/welcome');page.locator('#welcome[data-step="way"]').wait_for()
+            page.mouse.move(0,0);path=folder/'welcome-way-desktop.png';shot(page,path,paths)
+            page.locator('#welcome-way-openrouter').click();page.locator('#welcome-key-input').wait_for(state='visible')
+            page.mouse.move(0,0);path=folder/'welcome-key-desktop.png';shot(page,path,paths)
+            page.close()
+        finally:browser.close()
+    return paths
+
+
+def capture_welcome_book(work,lang):
+    """Steps 5–7 on a server of their own: the manuscript step, the first chapters of the built-in sample and the result."""
+    from playwright.sync_api import sync_playwright
+    from storygen.onboarding.sample import import_sample
+    data=work/lang/'welcome'/'data';data.mkdir(parents=True)
+    repo=seed_welcome_route(data)
+    env_file=work/lang/'welcome'/'placeholder.env';env_file.write_text(f'OPENROUTER_API_KEY={PLACEHOLDER_KEY}\n',encoding='utf-8')
+    port=free_port();ensure_port_free(port);base=f'http://127.0.0.1:{port}'
+    env=server_env();env['PYTHON_KEYRING_BACKEND']='keyring.backends.fail.Keyring'  # never the OS store of this computer
+    server=subprocess.Popen(server_command(data,port,env_file),cwd=ROOT,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL,env=env)
+    folder=OUT/lang;folder.mkdir(parents=True,exist_ok=True);paths=[]
+    try:
+        wait_for(base+'/welcome',server)
+        with sync_playwright() as p:
+            browser=p.chromium.launch()
+            try:
+                page=browser.new_page(viewport={'width':1280,'height':900},locale='uk-UA' if lang=='uk' else 'en-US')
+                page.goto(base+'/welcome');page.locator(f'[data-ui-locale={lang}]').click();page.wait_for_load_state('networkidle')
+                page.goto(base+'/welcome');page.locator('#welcome[data-step="manuscript"]').wait_for()
+                page.mouse.move(0,0);path=folder/'welcome-manuscript-desktop.png';shot(page,path,paths)
+                wizard_story(repo,import_sample(repo,lang)['story_id'])
+                page.goto(base+'/welcome');page.locator('#welcome-first-action[data-kind="extract"] .welcome-cost').wait_for()
+                page.mouse.move(0,0);path=folder/'welcome-first-desktop.png';shot(page,path,paths)
+                wizard_story(repo,seed_welcome_result(repo,lang))
+                page.goto(base+'/welcome');page.locator('#welcome-result-rest').wait_for(state='visible')
+                page.mouse.move(0,0);path=folder/'welcome-result-desktop.png';shot(page,path,paths)
+                page.close()
+            finally:browser.close()
+    finally:
+        server.terminate()
+        try:server.wait(timeout=10)
+        except subprocess.TimeoutExpired:server.kill()
+    return paths
+
+
 def shot(page,path,shots):
     page.wait_for_timeout(300);page.screenshot(path=str(path));shots.append(path)
 
@@ -535,11 +660,13 @@ def main(argv=None):
             shots+=capture_manuscript_import(base,lang,manuscript_sample(lang))
             shots+=capture_character_proposal(base,seed_character_proposal(data,lang),lang)
             shots+=capture_fact_check(base,*seed_fact_finding(data,lang),lang)
-            shots+=capture_author_mode(base,ids[lang],lang)  # last: it switches the story to «Пишу сам»
+            shots+=capture_author_mode(base,ids[lang],lang)  # it switches the story to «Пишу сам»
+            shots+=capture_welcome_start(base,lang)  # last: it writes the wizard record
         finally:
             server.terminate()
             try:server.wait(timeout=10)
             except subprocess.TimeoutExpired:server.kill()
+        shots+=capture_welcome_book(work,lang)
     for path in shots:print(path.relative_to(ROOT).as_posix())
     print(f'Знімків: {len(shots)}; тимчасові дані: {work}')
     return 0
