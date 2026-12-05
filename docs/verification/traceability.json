@@ -10104,7 +10104,7 @@
     {
       "id": "ONBOARDING-ROUTE-S02",
       "requirement": "ONBOARDING-ROUTE",
-      "scope": "Дорога для нового, імпортованого й серійного твору; стенд без дороги; без дороги — як раніше.",
+      "scope": "Дорога для нового, імпортованого й серійного твору; стенд і відновлення з копії без дороги; режим серії передає маршрут, а не сховище; без дороги — як раніше.",
       "tests": [
         "tests/onboarding/test_route_apply.py::test_new_story_gets_route",
         "tests/onboarding/test_route_apply.py::test_explicit_mode_wins",
@@ -10112,6 +10112,8 @@
         "tests/onboarding/test_route_apply.py::test_import_gets_route_and_mode",
         "tests/onboarding/test_route_apply.py::test_series_book_and_bible_get_route",
         "tests/onboarding/test_route_apply.py::test_bench_and_restore_skip_route",
+        "tests/onboarding/test_route_apply.py::test_storage_series_does_not_reach_into_onboarding",
+        "tests/onboarding/test_route_apply.py::test_series_store_writes_the_mode_given",
         "tests/onboarding/test_route_apply.py::test_unreadable_route_never_blocks_creation"
       ]
     },
