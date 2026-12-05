@@ -10788,6 +10788,34 @@
       }
     },
     {
+      "id": "MANUSCRIPT-IMPORT-S17",
+      "requirement": "MANUSCRIPT-IMPORT",
+      "scope": "Діапазон rebuild_memory: цілі, відбиток, memory-build?until, readiness, MCP, відмови. Не доводить усієї вимоги.",
+      "tests": [
+        "tests/generation/test_memory_build_range.py::test_range_limits_targets",
+        "tests/generation/test_memory_build_range.py::test_range_in_plan_fingerprint",
+        "tests/generation/test_memory_build_range.py::test_range_refuses_until_before_start",
+        "tests/generation/test_memory_build_range.py::test_range_field_only_for_rebuild",
+        "tests/generation/test_memory_build_range.py::test_memory_build_endpoint_until",
+        "tests/generation/test_memory_build_range.py::test_readiness_route_passes_until",
+        "tests/mcp/test_bridge_memory_range.py::test_start_run_passes_until",
+        "tests/mcp/test_bridge_memory_range.py::test_until_only_for_rebuild_memory"
+      ]
+    },
+    {
+      "id": "MANUSCRIPT-IMPORT-S18",
+      "requirement": "MANUSCRIPT-IMPORT",
+      "scope": "Вибір перших розділів: 8 000 слів, 1–10 сцен, порядок читання, без кошика.",
+      "tests": [
+        "tests/onboarding/test_first_scenes.py::test_constants",
+        "tests/onboarding/test_first_scenes.py::test_until_eight_thousand_words",
+        "tests/onboarding/test_first_scenes.py::test_one_long_scene",
+        "tests/onboarding/test_first_scenes.py::test_at_most_ten",
+        "tests/onboarding/test_first_scenes.py::test_reading_order_and_active_only",
+        "tests/onboarding/test_first_scenes.py::test_empty_book"
+      ]
+    },
+    {
       "id": "LOCATION-DETAILS-S01",
       "requirement": "LOCATION-DETAILS",
       "scope": "Ядро (Task 1–2): CAS позначок і перенесення в опис (повторний стан, зняття, `hidden_at` за локацією й злиттям, відмови, застаріла ревізія, зниклий запис, ліміт опису, незмінність журналу) і три маршрути (форми Р11, 400, 409, 422); правило `is_candidate` (авто, `shown`, `hidden`, хронологія, ядро), запис без показаної локації, один показ під найконкретнішою локацією й перенесення після `hidden_at`, злита картка й старий ID у `hidden_at`, межі 12 і 2000 символів із рядком «…ще N», порядок новіших, значення селектора й метрики, рядки розділу двома мовами, payload без позначок і валідатор позначки. Перевірка зазначеного сценарію; не є доказом усієї вимоги.",

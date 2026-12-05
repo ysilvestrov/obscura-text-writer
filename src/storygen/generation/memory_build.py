@@ -15,7 +15,21 @@ MEMORY_BUILD_RUNNING = 'Побудова пам’яті цього твору �
 MEMORY_BUILD_RESUME_BLOCKED = 'Інша побудова пам’яті цього твору вже в черзі або виконується: дочекайтеся її чи скасуйте, перш ніж продовжувати цю'
 
 
-def memory_build_target(view, proposal=None) -> tuple[str | None, int]:
+def scene_range(scenes, start, until_id: str | None) -> list:
+    """ONBOARDING (spec 2026-12-05 §5): the scenes from `start` to the scene `until_id` inclusive, by position; to the end of
+    the book without `until_id`. ValueError when that scene is not an active scene of this list or stands before `start`."""
+    if until_id is None:
+        return [s for s in scenes if s.position >= start.position]
+    from ..run_models import RANGE_ORDER, RANGE_STRANGER
+    until = next((s for s in scenes if s.id == until_id and not s.trashed_at), None)
+    if until is None:
+        raise ValueError(RANGE_STRANGER)
+    if until.position < start.position:
+        raise ValueError(RANGE_ORDER)
+    return [s for s in scenes if start.position <= s.position <= until.position]
+
+
+def memory_build_target(view, proposal=None, until_scene_id: str | None = None) -> tuple[str | None, int]:
     """The first active scene, by position, without valid memory (design §5, §5.1), and the number of scenes from it to the
     end of the book — the scenes `rebuild_memory` from it covers. Memory is not valid when there is no memory head, when
     the head is stale (the stored flag), when the cast recorded in its dependency snapshot differs from the scene's cast
@@ -30,6 +44,8 @@ def memory_build_target(view, proposal=None) -> tuple[str | None, int]:
         except (ValueError, KeyError, OSError):  # as readiness: unreadable cards give no proposal, not a failed preview
             proposal = {}
     scenes = sorted((s for s in view.list_scenes(view.story.id) if not s.trashed_at), key=lambda s: s.position)
+    if until_scene_id is not None and scenes:  # ONBOARDING §5: count only up to the end of the range
+        scenes = scene_range(scenes, scenes[0], until_scene_id)
     for index, scene in enumerate(scenes):
         memory_id = scene.heads.get('memory')
         if not memory_id or not _memory_valid(view, memory_id, scene) \
