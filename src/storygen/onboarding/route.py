@@ -92,3 +92,101 @@ def apply_route(repo, story_id: str) -> str | None:
         reason = None
     repo.onboarding('failure_set', story_id=story_id, reason=reason)
     return reason
+
+
+# --- «Застосувати до всіх творів» (spec §2): only stories with no roles or with an untouched built-in bundle. ---
+
+BASE_ROLES = ('planner', 'writer', 'editor', 'memory')
+MANUAL = 'змінено вручну, пропущено'
+CURRENT = 'вже має моделі цього комплекту'
+STALE_PREVIEW = 'Твори змінилися після перегляду; перегляньте ще раз'
+BUILT_IN_MARK = '(вбудований, дані '
+
+
+def _base(roles: dict) -> dict:
+    return {name: roles[name] for name in BASE_ROLES if name in roles}
+
+
+def _built_in_role_sets(repo) -> list[dict]:
+    """The base roles of every version of every built-in bundle preset: what an untouched story still carries."""
+    sets = []
+    for item in repo.role_profiles('list'):
+        if item['name'].startswith('OpenRouter — ') and BUILT_IN_MARK in item['name']:
+            document = repo.role_profiles('read', profile_id=item['id'], version=item['version'])['document']
+            sets.append({name: role['settings'] for name, role in document['roles'].items() if name in BASE_ROLES})
+    return sets
+
+
+def _read_only(repo, story_id: str) -> str | None:
+    """The guard middleware's answer for this book (BUILD-EDITION-001-S08): an edition without long prose opens a book
+    with parts or arcs, or a series book, for reading only, unless the trial covers it."""
+    from .. import build_edition
+    if build_edition.current().long_prose:
+        return None
+    from ..book import guard
+    from ..book.structure import structure_kind
+    from ..storage.book_structure import structured_story
+    found = structured_story(repo, story_id=story_id)
+    if not found or guard.long_prose_for(repo, found[0]):
+        return None
+    if found[0].series_id:
+        return guard.READ_ONLY_SERIES
+    return guard.READ_ONLY if structure_kind(*found) == 'structured' else None
+
+
+def _token(route: DefaultRoute, stories: list) -> str:
+    import hashlib
+    pairs = ','.join(sorted(f'{story.id}:{story.revision}' for story in stories))
+    return hashlib.sha256(f'{route.revision}|{pairs}'.encode()).hexdigest()
+
+
+def _plan(repo):
+    from ..role_profiles import preview_profile
+    route = load_route(repo)
+    if route is None:
+        raise ValueError('Типову дорогу ще не збережено')
+    current = {name: role['settings'] for name, role in
+               repo.role_profiles('read', profile_id=route.profile_id, version=route.profile_version)['document']['roles'].items()
+               if name in BASE_ROLES}
+    built_in = _built_in_role_sets(repo)
+    apply, skipped = [], []
+    for story in repo.list_stories():
+        locked = _read_only(repo, story.id)
+        if locked:
+            skipped.append({'story_id': story.id, 'title': story.title, 'reason': locked})
+            continue
+        roles = _base(repo.read_role_settings(story.id))
+        if roles == current:
+            skipped.append({'story_id': story.id, 'title': story.title, 'reason': CURRENT})
+            continue
+        if roles and roles not in built_in:
+            skipped.append({'story_id': story.id, 'title': story.title, 'reason': MANUAL})
+            continue
+        try:
+            preview_profile(repo, story.id, route.profile_id, route.profile_version, story.revision)
+        except (KeyError, ValueError) as error:
+            skipped.append({'story_id': story.id, 'title': story.title,
+                            'reason': PRESET_MISSING if isinstance(error, KeyError) else str(error)})
+            continue
+        apply.append(story)
+    return route, apply, skipped
+
+
+def apply_all_preview(repo) -> dict:
+    route, apply, skipped = _plan(repo)
+    return {'apply': [story.id for story in apply], 'skipped': skipped, 'revision_token': _token(route, apply)}
+
+
+def apply_all(repo, revision_token: str) -> dict:
+    """Apply the route to the previewed stories; a changed route or story since the preview refuses everything."""
+    route, apply, skipped = _plan(repo)
+    if _token(route, apply) != revision_token:
+        raise RevisionConflict(STALE_PREVIEW)
+    applied = []
+    for story in apply:
+        failed = apply_route(repo, story.id)
+        if failed is None:
+            applied.append(story.id)
+        else:
+            skipped.append({'story_id': story.id, 'title': story.title, 'reason': failed})
+    return {'applied': applied, 'skipped': skipped}

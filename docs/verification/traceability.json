@@ -10084,6 +10084,18 @@
       ]
     },
     {
+      "id": "ONBOARDING-ROUTE-S04",
+      "requirement": "ONBOARDING-ROUTE",
+      "scope": "Перегляд і застосування до всіх творів: вибір творів, бюджет, режим, застарілий токен, книги лише для читання.",
+      "tests": [
+        "tests/onboarding/test_route_apply_all.py::test_applies_to_unconfigured_and_previous_bundle",
+        "tests/onboarding/test_route_apply_all.py::test_budget_only_filled",
+        "tests/onboarding/test_route_apply_all.py::test_mode_untouched",
+        "tests/onboarding/test_route_apply_all.py::test_stale_token_conflict",
+        "tests/onboarding/test_route_apply_all.py::test_read_only_book_skipped_in_store"
+      ]
+    },
+    {
       "id": "VALID-AUDITOR-S01",
       "requirement": "VALID-AUDITOR",
       "scope": "Похідний Ревізор (провайдер редактора, ліміти планувальника, t=0.2), derived у GET, власний рядок після PUT, 422 для audit_prose, промпти етапів лише Ревізора.",

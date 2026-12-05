@@ -6,7 +6,8 @@ from pydantic import Field
 
 from ..domain import DomainModel, RevisionConflict
 from ..onboarding.bundles import bundle_options, load_bundles, materialize
-from ..onboarding.route import ROUTE_CHANGED, DefaultRoute, apply_route, load_route, route_failure, save_route
+from ..onboarding.route import (ROUTE_CHANGED, DefaultRoute, apply_all, apply_all_preview, apply_route, load_route,
+                               route_failure, save_route)
 
 router = APIRouter()
 
@@ -61,3 +62,17 @@ def route_apply(story_id: str, request: Request):
     if repo.read_role_settings(story_id):
         raise RevisionConflict('Твір уже має налаштовані ролі; змініть їх у налаштуваннях твору')
     return {'failed': apply_route(repo, story_id)}
+
+
+class ApplyAll(DomainModel):
+    revision_token: str = Field(min_length=64, max_length=64)
+
+
+@router.post('/api/onboarding/route/apply-all/preview')
+def route_apply_all_preview(request: Request):
+    return apply_all_preview(request.app.state.repo)
+
+
+@router.post('/api/onboarding/route/apply-all')
+def route_apply_all(body: ApplyAll, request: Request):
+    return apply_all(request.app.state.repo, body.revision_token)

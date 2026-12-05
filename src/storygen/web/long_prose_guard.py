@@ -36,6 +36,8 @@ ALLOWED = {
     ('DELETE', '/api/provider-keys/{name}'): 'налаштування застосунку, не твору',
     ('POST', '/api/role-profiles/import'): 'профілі ролей застосунку, не твору',
     ('PUT', '/api/onboarding/route'): 'типова дорога застосунку, не твору',
+    ('POST', '/api/onboarding/route/apply-all/preview'): 'перегляд не змінює творів',
+    ('POST', '/api/onboarding/route/apply-all'): 'сам пропускає книги лише для читання (onboarding.route._read_only)',
     ('POST', '/api/app-window/open-external'): 'відкриває зовнішнє посилання у браузері, не змінює твору (DESKTOP-001-S08)',
     ('POST', '/api/connect/claude-desktop'): 'підключення Claude стосується застосунку, не твору',
     ('POST', '/api/connect/claude-desktop/bundle'): 'підключення Claude стосується застосунку, не твору',
