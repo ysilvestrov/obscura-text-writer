@@ -116,3 +116,18 @@ def test_no_key_refused(tmp_path, monkeypatch):
     with catalog([]) as client:
         with pytest.raises(ValueError, match='Спершу збережіть ключ OpenRouter'):
             bundle_options(Repository(tmp_path), client)
+
+
+def test_response_mode_follows_catalog_schema_support(tmp_path, monkeypatch):
+    # ONBOARDING-BUNDLES-S03: the picker rule (MODEL-005-S04) for the bundle: a model the catalog confirms for JSON
+    # Schema answers in json_schema; unknown or missing support stays prompt_json (live run 05.12.2026: the cheap
+    # memory model in prompt_json dropped the empty `change` section and the first build stopped).
+    one_bundle(monkeypatch, {'planner': [('p1', 8192), ('p2', 8192)], 'writer': [('w1', 8192), ('w2', 8192)],
+                             'editor': [('e1', 8192), ('e2', 8192)], 'memory': [('m1', 24000), ('m2', 24000)]})
+    rows = [row('p1', supported_parameters=['response_format']), row('w1'),
+            row('e1', supported_parameters=['structured_outputs']), row('m1', supported_parameters=['structured_outputs'])]
+    repo = Repository(tmp_path)
+    profile_id, version = materialize(repo, 'cheap', catalog(rows))
+    roles = repo.role_profiles('read', profile_id=profile_id, version=version)['document']['roles']
+    assert {role: roles[role]['settings']['provider']['response_mode'] for role in roles} == {
+        'planner': 'prompt_json', 'writer': 'prompt_json', 'editor': 'json_schema', 'memory': 'json_schema'}
