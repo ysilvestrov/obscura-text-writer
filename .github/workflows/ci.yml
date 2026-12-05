@@ -1,0 +1,91 @@
+# Basic CI (CI-SMOKE): on a push of code into any branch, checks on Windows (the official platform) that the app installs
+# as CONTRIBUTING.md says, the docs/traceability and editor bundle checks pass, the server starts with an empty data dir,
+# and a short smoke set of tests passes. The full suite stays with the owner's `scripts/verify.py` and the build;
+# this workflow does not run it and does not write docs/STATUS.md. No secrets, no model calls.
+name: ci
+
+on:
+  push:
+    branches: ['**']
+    paths:
+      - 'src/**'
+      - 'tests/**'
+      - 'scripts/**'
+      - 'frontend/src/**'
+      - 'frontend/package.json'
+      - 'frontend/pnpm-lock.yaml'
+      - 'integrations/**'
+      - 'pyproject.toml'
+      - 'requirements-lock.txt'
+      - 'SPEC.MD'
+      - 'docs/verification/**'
+      - '.github/workflows/ci.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  # check_docs.py prints Ukrainian; the runner console code page cannot encode it.
+  PYTHONUTF8: '1'
+
+jobs:
+  smoke:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: pip
+          cache-dependency-path: requirements-lock.txt
+      - name: Install as CONTRIBUTING.md says
+        run: |
+          python -m pip install -r requirements-lock.txt
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          python -m pip install --no-deps -e ".[web,dev]"
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          python -m pip check
+          exit $LASTEXITCODE
+      - name: SPEC, traceability and local links
+        run: python scripts/check_docs.py
+      - name: Editor bundle matches its sources
+        run: python scripts/check_editor_bundle.py
+      - name: Server starts with an empty data dir
+        shell: bash
+        run: |
+          log="$RUNNER_TEMP/server.log"
+          python -m storygen.server --port 8760 --data-dir "$RUNNER_TEMP/data" --env-file "$RUNNER_TEMP/none.env" > "$log" 2>&1 &
+          pid=$!
+          for _ in $(seq 1 60); do
+            if curl --fail --silent --show-error --location --output /dev/null http://127.0.0.1:8760/; then
+              echo "server answered"
+              kill "$pid"
+              exit 0
+            fi
+            if ! kill -0 "$pid" 2>/dev/null; then
+              echo "::error::server exited before answering"
+              cat "$log"
+              exit 1
+            fi
+            sleep 2
+          done
+          echo "::error::server did not answer in 120 s"
+          cat "$log"
+          kill "$pid" || true
+          exit 1
+      - name: Smoke tests
+        # A short set across storage, the scene pipeline with a stub provider, the web app and the lock file.
+        # Not the full suite: that runs locally through scripts/verify.py.
+        run: >-
+          python -m pytest -q -p no:cacheprovider
+          tests/test_requirements_lock.py
+          tests/storage/test_repository.py
+          tests/storage/test_pre_migration.py
+          tests/integration/test_prototype_flow.py
+          tests/web/test_app_info.py
