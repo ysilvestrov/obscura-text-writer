@@ -113,3 +113,14 @@ def onboarding_consent(request: Request):
     """ONBOARDING-WIZARD (step 5): MODEL-003 consent for the four models of the route preset."""
     from ..onboarding.consent import grant_route_consent
     return {'roles': grant_route_consent(request.app.state.repo)}
+
+
+class SampleIn(DomainModel):
+    language: Literal['uk', 'en']
+
+
+@router.post('/api/onboarding/sample')
+def onboarding_sample(body: SampleIn, request: Request):
+    """ONBOARDING-WIZARD (step 5): «У мене немає рукопису» — the built-in sample as a new book."""
+    from ..onboarding.sample import import_sample
+    return import_sample(request.app.state.repo, body.language)

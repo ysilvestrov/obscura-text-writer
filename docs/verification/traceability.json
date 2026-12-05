@@ -11334,6 +11334,17 @@
         "tests/onboarding/test_consent.py::test_grant_function_returns_roles",
         "tests/onboarding/test_consent.py::test_no_route_400"
       ]
+    },
+    {
+      "id": "ONBOARDING-WIZARD-S03",
+      "requirement": "ONBOARDING-WIZARD",
+      "scope": "Файли зразка, імпорт зразка, видання Store.",
+      "tests": [
+        "tests/onboarding/test_sample.py::test_sample_files",
+        "tests/onboarding/test_sample.py::test_import_sample",
+        "tests/onboarding/test_sample.py::test_sample_store_edition",
+        "tests/onboarding/test_sample.py::test_unknown_language_422"
+      ]
     }
   ]
 }
