@@ -4548,7 +4548,8 @@
         "tests/application/test_chat_memory.py::test_bad_limits_are_refused",
         "tests/application/test_chat_memory.py::test_rejections_count_only_with_a_limit",
         "tests/application/test_chat_memory.py::test_routes",
-        "tests/application/test_chat_memory.py::test_obscura_mode_gives_no_chat_task"
+        "tests/application/test_chat_memory.py::test_obscura_mode_gives_no_chat_task",
+        "tests/application/test_chat_memory.py::test_obscura_mode_refusal_comes_before_the_task"
       ]
     },
     {
@@ -8432,7 +8433,8 @@
       "scope": "open_character_search, етап character_extract, усі режими, помилки інструмента.",
       "tests": [
         "tests/mcp/test_bridge_chat_extract.py::test_character_search_by_the_chat",
-        "tests/mcp/test_bridge_chat_extract.py::test_stage_scope_of_character_extract"
+        "tests/mcp/test_bridge_chat_extract.py::test_stage_scope_of_character_extract",
+        "tests/mcp/test_bridge_chat_extract.py::test_changed_prose_points_to_open_character_search"
       ]
     },
     {

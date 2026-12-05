@@ -87,7 +87,9 @@ def chat_memory_task(story_id: str, request: Request, offset: int = Query(defaul
                      max_chars: int = Query(default=20000, ge=1000, le=50000)):
     """The memory task of the next scene up to the limit; the answer goes to `POST /api/scenes/{scene_id}/chat-result/memory`."""
     from ..application.chat_memory import memory_task
-    from .bridge_marker import guard_scene_write
+    from .bridge_marker import from_bridge, guard_scene_write, require_writable_by_chat
+    if from_bridge(request):  # the mode refusal comes before anything the task itself could refuse
+        require_writable_by_chat(request.app.state.repo, story_id)
     task = memory_task(request.app.state.repo, story_id, offset, max_chars)
     if not task['done']:
         guard_scene_write(request, task['scene_id'], 'memory')

@@ -94,3 +94,16 @@ def test_memory_scene_task_unchanged(tmp_path):
     task = ok(call(server, 'get_stage_task', {'stage': 'memory', 'scene_id': scenes[0].id}))
     assert task['scene_id'] == scenes[0].id and 'remaining' not in task
     refused(call(server, 'get_stage_task', {'stage': 'memory'}), 'scene_id')
+
+
+@pytest.mark.req('MCP-BRIDGE')
+def test_changed_prose_points_to_open_character_search(tmp_path):
+    app, server, story, scenes = setup(tmp_path)
+    preview = ok(call(server, 'open_character_search', {'story_id': story.id, 'group_words': 1000}))
+    ok(call(server, 'open_character_search', {'story_id': story.id, 'group_words': 1000, 'confirm': True,
+                                              'plan_fingerprint': preview['preview']['plan_fingerprint']}))
+    from storygen.generation.dependencies import save_manual_prose
+    repo = app.state.repo
+    save_manual_prose(repo, scenes[1].id, 'Зовсім інша проза.', repo.get_scene(scenes[1].id).revision)
+    refused(call(server, 'get_stage_task', {'stage': 'character_extract', 'story_id': story.id}),
+            r'open_character_search.*restart')

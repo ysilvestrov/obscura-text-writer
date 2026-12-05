@@ -24,7 +24,7 @@ from mcp.server.mcpserver import Context, MCPServer
 from mcp.server.mcpserver.exceptions import ToolError
 
 from .. import skill_bundles
-from ..characters.extract_plan import EXTRACT_PLAN_CHANGED
+from ..characters.extract_plan import EXTRACT_PLAN_CHANGED, EXTRACT_PROSE_CHANGED
 from ..generation.entities_plan import ENTITIES_PLAN_CHANGED
 from ..generation.memory_build import MEMORY_PLAN_CHANGED
 from ..publication_models import PublicationData
@@ -65,6 +65,8 @@ CHAT_EXTRACT_FINGERPRINT = ('Для відкриття пошуку переда
                             '(open_character_search без confirm)')
 CHAT_EXTRACT_STALE = ('План пошуку змінився після перегляду: викличте open_character_search без confirm, покажіть авторові '
                       'новий перегляд і повторіть з його plan_fingerprint')
+CHAT_EXTRACT_PROSE = ('Проза сцени, яку пошук ще не прочитав, змінилася: відкрийте пошук заново — open_character_search без '
+                      'confirm, згода автора, потім з confirm=true, plan_fingerprint і restart=true')
 MEMORY_RESULT_SCENE = 'Зберігайте пам’ять зі scene_id із завдання (get_stage_task дає його в scene_id)'
 EXTRACT_PLAN_STALE = ('План пошуку персонажів змінився після перегляду: викличте start_run без confirm, покажіть авторові новий '
                       'перегляд і дочекайтеся згоди')
@@ -1285,8 +1287,14 @@ def build_server(http: httpx.Client | None, client_name: str | None = None, *, c
                 params['after'] = after
             return request('GET', f'/api/stories/{identifier(story_id)}/memory-entities/chat-task', params=params)
         if stage == 'character_extract':
-            return request('GET', f'/api/stories/{identifier(story_id)}/character-extract/chat-task',
-                           params={'offset': offset, 'max_chars': max_chars})
+            task = send('GET', f'/api/stories/{identifier(story_id)}/character-extract/chat-task',
+                        params={'offset': offset, 'max_chars': max_chars})
+            if task.status_code == 409 and EXTRACT_PROSE_CHANGED in _original(task):
+                raise ToolError(CHAT_EXTRACT_PROSE)  # not start_run: that is the paid model search
+            if task.status_code >= 400:
+                edition_check(task)
+                raise ToolError(f'Obscura відповіла {task.status_code}: {_detail(task)}')
+            return task.json()
         if stage == 'memory' and scene_id is None:
             return request('GET', f'/api/stories/{identifier(story_id)}/memory/chat-task',
                            params={'offset': offset, 'max_chars': max_chars})
@@ -1728,8 +1736,8 @@ def build_server(http: httpx.Client | None, client_name: str | None = None, *, c
 
     @server.tool()
     def set_memory_limit(story_id: str, until_scene_id: str | None = None, confirm: bool = False) -> dict[str, Any]:
-        """Межа, до якої чат будує пам'ять сцен (until_scene_id включно; без нього — до кінця книги), у будь-якому режимі, крім
-        «obscura». Без confirm — перегляд: поточна межа й кількість сцен до нової межі; покажіть авторові. З confirm=true межа
+        """Межа, до якої чат будує пам'ять сцен (until_scene_id включно; без нього — до кінця книги). Записати її можна в
+        будь-якому режимі, але у творі «obscura» пам'ять будує модель Obscura, і завдань пам'яті чат не отримає. Без confirm — перегляд: поточна межа й кількість сцен до нової межі; покажіть авторові. З confirm=true межа
         записується, а склад сцен заповнюється з імен у прозі, як перед побудовою пам'яті. Далі: get_stage_task(stage=memory,
         story_id) → save_stage_result(stage=memory, scene_id із завдання), доки done не стане true."""
         story = identifier(story_id)

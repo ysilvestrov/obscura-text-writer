@@ -137,3 +137,15 @@ def test_obscura_mode_gives_no_chat_task(tmp_path):
         repo._save_story(db, repo._active_story(db, story.id).model_copy(update={'writing_mode': 'obscura'}))
     refused = client_of(tmp_path).get(f'/api/stories/{story.id}/memory/chat-task', headers={BRIDGE_HEADER: 'mcp'})
     assert refused.status_code == 409
+
+
+@pytest.mark.req('CHARACTER-EXTRACT')
+def test_obscura_mode_refusal_comes_before_the_task(tmp_path):
+    from storygen.web.bridge_marker import OBSCURA_WRITES
+    repo, story, _ = three(tmp_path)
+    with_cards(repo, story, 'Марко')  # the task itself would be CAST_FIRST
+    with repo.db.connection() as db:
+        db.execute('BEGIN IMMEDIATE')
+        repo._save_story(db, repo._active_story(db, story.id).model_copy(update={'writing_mode': 'obscura'}))
+    refused = client_of(tmp_path).get(f'/api/stories/{story.id}/memory/chat-task', headers={BRIDGE_HEADER: 'mcp'})
+    assert refused.status_code == 409 and OBSCURA_WRITES in refused.json()['detail']
