@@ -1,7 +1,7 @@
 # Перший запуск за руку, частина 2: підписка Claude замість ключа
 
 Дата: 2026-12-05
-Статус: чекає на затвердження
+Статус: затверджено 2026-12-05
 Spec-review: codex/gpt-6.1-sol @ 6d2df07 (author: claude) — 4 findings: 4 fixed, 0 rejected
 
 Частина 2 з 3. Частина 1 (`2026-12-05-onboarding-openrouter-design.md`, PR #418–#430) дала дорогу OpenRouter. Частина 3 — ChatGPT, окремою спекою.
