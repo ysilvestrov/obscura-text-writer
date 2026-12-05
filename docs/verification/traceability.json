@@ -4485,6 +4485,19 @@
       ]
     },
     {
+      "id": "CHARACTER-EXTRACT-S16",
+      "requirement": "CHARACTER-EXTRACT",
+      "scope": "План чату: без ролі, бюджету й політики; відбиток без моделі; причини прози й діапазону.",
+      "tests": [
+        "tests/characters/test_extract_plan_chat.py::test_chat_plan_ready_without_memory_role",
+        "tests/characters/test_extract_plan_chat.py::test_chat_plan_ignores_budget_limit",
+        "tests/characters/test_extract_plan_chat.py::test_chat_fingerprint_ignores_the_model",
+        "tests/characters/test_extract_plan_chat.py::test_chat_fingerprint_follows_prose",
+        "tests/characters/test_extract_plan_chat.py::test_chat_plan_keeps_prose_and_range_reasons",
+        "tests/characters/test_extract_plan_chat.py::test_chat_extractor_uses_role_or_chat_defaults"
+      ]
+    },
+    {
       "id": "CHARACTER-NAMES-S01",
       "requirement": "CHARACTER-NAMES",
       "scope": "Позначка інших імен двома мовами; розпізнавання в плані, «Знайомий з:», оповідачі й «Протагоніст:» за будь-яким ім’ям.",
