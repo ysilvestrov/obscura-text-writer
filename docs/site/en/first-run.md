@@ -2,7 +2,7 @@
 
 In a few steps, the **Set up models** wizard connects Obscura to OpenRouter, picks the models and the budget, takes your manuscript and builds the memory of its first chapters. You do not need to set up roles by hand. The wizard opens by itself when the library is empty. Later, the **Set up models** link in the top bar opens it.
 
-You can leave the wizard at any time: **Skip and go to the library**. Next time it continues where you stopped. The step buttons at the top take you back to the steps you have already passed.
+You can close the wizard at any time: **Skip and go to the library**. After that the library no longer opens it by itself, and the **Set up models** link opens the wizard at the step where you stopped. The step buttons at the top take you back to the steps you have already passed.
 
 ![The first step of the wizard: choosing the way, OpenRouter active, Claude and ChatGPT marked «soon»](../../images/site/en/welcome-way-desktop.png)
 
@@ -69,4 +69,4 @@ If the OpenRouter balance is empty or the key limit is used up, the run stops an
 
 ## If the default models were not applied
 
-If a story could not get the models of the way (for example, you deleted the saved bundle), the story settings and the workspace show a line «Default models not applied» with the reason. **Apply again** tries again. A story with roles of its own is not changed by the retry.
+If a story could not get the models of the way (for example, the saved bundle is damaged), the story settings and the workspace show a line «Default models not applied» with the reason. **Apply again** tries again. A story with roles of its own is not changed by the retry.

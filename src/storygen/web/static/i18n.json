@@ -3349,7 +3349,11 @@
     "welcome.result.rest_note": "Пошук персонажів у решті книги піде на сторінці персонажів; там ви переглянете й приймете пропозицію, а пам’ять решти побудуєте з меню твору «Побудувати пам’ять».",
     "welcome.result.no_cards": "Карток персонажів поки немає.",
     "welcome.result.no_memory": "Записів пам’яті поки немає.",
-    "welcome.result.memory_row": "{p0}: {p1}"
+    "welcome.result.memory_row": "{p0}: {p1}",
+    "onboarding.server.age_required": "Вкажіть вік або «дорослий»",
+    "onboarding.server.story_absent": "Твір майстра не знайдено або він у кошику",
+    "onboarding.server.run_foreign": "Запуск не належить твору майстра",
+    "onboarding.server.run_over_story": "Ліміт запуску не може перевищувати ліміт твору"
   },
   "en": {
     "ui.save": "Save",
@@ -6701,6 +6705,10 @@
     "welcome.result.rest_note": "The character search over the rest of the book continues on the characters page: review and accept the proposal there, then build the rest of the memory from the book menu, «Build memory».",
     "welcome.result.no_cards": "No character cards yet.",
     "welcome.result.no_memory": "No memory records yet.",
-    "welcome.result.memory_row": "{p0}: {p1}"
+    "welcome.result.memory_row": "{p0}: {p1}",
+    "onboarding.server.age_required": "Enter an age or «adult»",
+    "onboarding.server.story_absent": "The wizard’s book was not found or is in the trash",
+    "onboarding.server.run_foreign": "The run does not belong to the wizard’s book",
+    "onboarding.server.run_over_story": "The run limit cannot exceed the story limit"
   }
 }

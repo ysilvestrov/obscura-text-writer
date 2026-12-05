@@ -193,6 +193,13 @@ export function installWelcome({document}){
   // Step 6: one next action over the first chapters (welcome-first.js).
   const first=installFirst({document,api,json,state:()=>state,refresh,putState,show,failed});
 
+  // «Пропустити»: the wizard is closed for good (as the library invite's «Закрити»), so the library no longer sends here.
+  $('welcome-skip').addEventListener('click',async event=>{
+    event.preventDefault();
+    try{if(state)await putState({dismissed:true})}catch(error){failed(error);return}
+    globalThis.location.assign('/');
+  });
+
   refresh().then(()=>show(main.dataset.step)).catch(failed);
   return {main,show,imported};
 }

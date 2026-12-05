@@ -262,7 +262,7 @@ test('next=ages with a minor: the explanation and a link to the scene, no build 
   const action=page.locator('#welcome-first-action');
   await expect(action).toHaveAttribute('data-kind','ages');
   await expect(action).toContainText('Олена');
-  await expect(action.locator(`a[href="/stories/${book.story_id}?scene=${book.scene_ids[0]}"]`)).toBeVisible();
+  await expect(action.locator(`a[href="/stories/${book.story_id}?scene=${book.scene_ids[0]}&material=plan"]`)).toBeVisible();
   await expect(action.locator('#welcome-first-go')).toHaveCount(0);
   await noSideScroll(page);
 });
@@ -275,7 +275,8 @@ test('next=topup: the account text; «Повторити» resumes the same run'
   await expect(action.locator('a[href="https://openrouter.ai/settings/credits"]')).toBeVisible();
   const sent=page.waitForRequest(req=>req.method()==='POST'&&req.url().endsWith(`/api/runs/${book.run_id}/resume`));
   await action.locator('#welcome-first-go').click();
-  await sent;
+  // «Повторити» is the person's decision to repeat the stopped stage: without it the queue refuses a failed build.
+  expect((await sent).postDataJSON()).toEqual({repeat_interrupted:true});
 });
 
 // Step 7: the first chapters' memory is current; the rest of the book is offered with its price.
@@ -312,4 +313,16 @@ test('route-status показує причину; «Застосувати ще 
   await expect(page.locator('#route-status')).toBeHidden();
   await page.reload();
   await expect(page.locator('#route-status')).toBeHidden();
+});
+
+test('«Пропустити» closes the wizard for good: the library opens and stays',async({page,request})=>{
+  await reset(request,{open:true});
+  await page.goto('/welcome');
+  await expect(page.locator('#welcome')).toHaveAttribute('data-step','way');
+  await page.locator('#welcome-skip').click();
+  await expect(page.locator('#new-story')).toBeVisible();
+  // Closed in the record: an empty library would no longer redirect here, and the invite is gone.
+  const state=await (await request.get('/api/onboarding/state')).json();
+  expect(state.record.dismissed_at).toBeTruthy();
+  await expect(page.locator('#welcome-invite')).toHaveCount(0);
 });

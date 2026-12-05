@@ -37,3 +37,12 @@ def test_route_status_texts_are_translated():
     english = {CATALOG['uk'][key]: CATALOG['en'][key] for key in CATALOG['uk'] if key in CATALOG['en']}
     for reason in REASONS:
         assert reason in english, reason
+
+
+def test_onboarding_server_texts_are_translated():
+    """The wizard's server answers a person can meet in the English interface have catalog entries (final review I2)."""
+    from storygen.onboarding.ages import AGE_REQUIRED
+    from storygen.onboarding.wizard import RUN_FOREIGN, STORY_ABSENT
+    english = {CATALOG['uk'][key]: CATALOG['en'][key] for key in CATALOG['uk'] if key in CATALOG['en']}
+    for text in (AGE_REQUIRED, STORY_ABSENT, RUN_FOREIGN, 'Ліміт запуску не може перевищувати ліміт твору'):
+        assert text in english, text

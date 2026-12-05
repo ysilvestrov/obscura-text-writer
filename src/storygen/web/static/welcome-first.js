@@ -107,7 +107,7 @@ export function installFirst({document,api,json,state,refresh,putState,show,fail
       label.append(el('span',null,()=>`${person.name} — ${t('welcome.first.age_field')}`),input);fields.set(person.card_id,input);box.append(label);
     }
     const sceneLink=sceneId=>{const link=el('a',null,()=>t('welcome.first.open_scene',{p0:title(sceneId)}));
-      link.href=`/stories/${encodeURIComponent(state().story.id)}?scene=${encodeURIComponent(sceneId)}`;return link};
+      link.href=`/stories/${encodeURIComponent(state().story.id)}?scene=${encodeURIComponent(sceneId)}&material=plan`;return link};  // the plan holds the cast; a URL position needs a material
     for(const person of facts.minors){const row=el('div','welcome-review');row.append(el('p',null,()=>t('welcome.first.minor',{p0:person.name})));
       for(const sceneId of person.scene_ids)row.append(actions(sceneLink(sceneId)));box.append(row)}
     for(const sceneId of facts.empty_cast){const row=el('div','welcome-review');row.append(el('p',null,()=>t('welcome.first.empty_cast')),actions(sceneLink(sceneId)));box.append(row)}
@@ -154,7 +154,7 @@ export function installFirst({document,api,json,state,refresh,putState,show,fail
   }
 
   const stopped=first=>[first.memory,first.extract].find(run=>run&&!ACTIVE.has(run.state)&&run.state!=='completed');
-  async function resumeRun(run){await api(`/api/runs/${encodeURIComponent(run.run_id)}/resume`,json('POST',{}));await again()}
+  async function resumeRun(run){await api(`/api/runs/${encodeURIComponent(run.run_id)}/resume`,json('POST',{repeat_interrupted:true}));await again()}  // the button is the person's decision to repeat the stopped stage
   async function resume(action,first,ask){
     const run=first.memory&&['paused','failed','interrupted'].includes(first.memory.state)?first.memory:stopped(first);
     if(!run)return;
