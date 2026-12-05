@@ -41,6 +41,7 @@ where = ["src"]
 "storygen.storage" = ["migrations/*.sql"]
 "storygen.web" = ["templates/*.html", "static/*.css", "static/*.js", "static/*.svg", "static/*.png", "static/*.json", "static/templates/*.md", "static/licenses/*.txt"]
 "storygen.generation" = ["resources/*.txt", "resources/*.json"]
+"storygen.onboarding" = ["resources/*.json"]
 "storygen.publication" = ["resources/fb2/*.xsd", "resources/fb2/*.json", "resources/fonts/*.ttf", "resources/fonts/*.txt", "resources/fonts/*.json"]
 
 [tool.pytest.ini_options]

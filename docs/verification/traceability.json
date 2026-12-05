@@ -10009,6 +10009,20 @@
       ]
     },
     {
+      "id": "ONBOARDING-BUNDLES-S01",
+      "requirement": "ONBOARDING-BUNDLES",
+      "scope": "Склад файлу вбудованих комплектів і синхронізація таблиці скіла setup-models.",
+      "tests": [
+        "tests/onboarding/test_bundles_file.py::test_file_loads",
+        "tests/onboarding/test_bundles_file.py::test_every_role_has_two_candidates",
+        "tests/onboarding/test_bundles_file.py::test_output_below_context",
+        "tests/onboarding/test_bundles_file.py::test_memory_output_fits_extract",
+        "tests/onboarding/test_bundles_file.py::test_writer_editor_differ",
+        "tests/onboarding/test_bundles_file.py::test_no_glm_editor",
+        "tests/onboarding/test_bundles_file.py::test_skill_table_in_sync"
+      ]
+    },
+    {
       "id": "VALID-AUDITOR-S01",
       "requirement": "VALID-AUDITOR",
       "scope": "Похідний Ревізор (провайдер редактора, ліміти планувальника, t=0.2), derived у GET, власний рядок після PUT, 422 для audit_prose, промпти етапів лише Ревізора.",

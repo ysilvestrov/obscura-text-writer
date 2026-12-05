@@ -33,6 +33,7 @@ Storygen автоматизує створення українського оп
 - [DATA-008 — Прийняття збереженої чернетки](#data-008)
 - [MODEL-001 — П’ять незалежних ролей](#model-001)
 - [ROLE-PROFILES — Переносимі комплекти ролей](#role-profiles)
+- [ONBOARDING-BUNDLES — Вбудовані комплекти OpenRouter](#onboarding-bundles)
 - [MODEL-002 — Явний виклик провайдера](#model-002)
 - [MODEL-003 — Каталожна перевірка й згода на модель](#model-003)
 - [MODEL-004 — Блокування після відмови моделі](#model-004)
@@ -7713,6 +7714,21 @@ HTTP: GET /api/role-profiles, GET /api/role-profiles/{id}/versions/{version} т�
 - WHEN комплект зберігають, експортують, імпортують і застосовують
 - THEN перший дає схему 3 з п’ятьма ролями, основним промптом і промптами етапів Ревізора, а другий — схему 1 чи 2 без Ревізора
 - AND застосування схеми 1 чи 2 рядок Ревізора не змінює, а схема, що не відповідає набору ролей, сирі UUID промптів і промпт етапу з чужим контрактом чи ключем відхиляються.
+
+
+<a id="onboarding-bundles"></a>
+### Requirement: ONBOARDING-BUNDLES — Вбудовані комплекти OpenRouter
+
+Obscura SHALL поставляти три вбудовані комплекти моделей OpenRouter — «Найдешевший», «Збалансований», «Найкращий» (`cheap`, `balanced`, `best`) — як дані, а не код, щоб перший запуск давав готові ролі без ручного налаштування (дизайн `docs/superpowers/specs/2026-12/2026-12-05-onboarding-openrouter-design.md`, §3).
+
+Технічний опис. Файл `src/storygen/onboarding/resources/openrouter_bundles.json` (`package-data` пакета `storygen.onboarding`; у збірці Store його збирає `--collect-data storygen`) читає `onboarding.bundles.load_bundles()` через `importlib.resources` у `BundleFile {data_version ≥ 1, checked (ISO-дата перевірки за живим каталогом), bundles}`. Комплект має назву й опис uk/en і для кожної з чотирьох основних ролей (`planner`, `writer`, `editor`, `memory`) упорядкований список кандидатів `{model, reasoning?, max_output_tokens, context_tokens}`; Ревізор похідний ([VALID-AUDITOR](#valid-auditor)), промпти вбудовані для мови твору. Правила складу перевіряє тест над файлом: у кожної ролі щонайменше два кандидати; `max_output_tokens < context_tokens` (умова `RoleSettings`); кожен кандидат «Пам'яті» має вихід щонайменше 24 000 токенів (`EXTRACT_MIN_OUTPUT_TOKENS` пошуку персонажів, [CHARACTER-EXTRACT](#character-extract)); жоден кандидат Белетриста не збігається з жодним кандидатом Редактора того самого комплекту; `z-ai/glm-5.3-flash` не буває Редактором. Таблиця OpenRouter скіла `setup-models` (`references/recipes.md`, між маркерами `<!-- bundles:begin -->` і `<!-- bundles:end -->`) генерується з файлу скриптом `scripts/sync_setup_models_bundles.py` (перші кандидати ролей), а `--check` повертає 1 на розбіжність: скіл пакується окремим ZIP і файлу програми не читає.
+
+<a id="onboarding-bundles-s01"></a>
+#### Scenario: ONBOARDING-BUNDLES-S01 — Склад вбудованих комплектів
+- GIVEN файл вбудованих комплектів програми
+- WHEN його читає програма або перевіряє тест
+- THEN він має рівно три комплекти з чотирма ролями, щонайменше двома кандидатами кожна, виходом менше за контекст, виходом «Пам'яті» від 24 000 токенів, різними моделями Белетриста й Редактора і без `z-ai/glm-5.3-flash` у Редакторі
+- AND таблиця OpenRouter скіла `setup-models` збігається з першими кандидатами файлу.
 
 
 ## Супровід критичних модулів (R-13, 22.10.2026)
