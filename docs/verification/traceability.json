@@ -9367,22 +9367,44 @@
       }
     },
     {
-      "id": "WAITLIST-001-S14",
+      "id": "WAITLIST-001-S17",
       "requirement": "WAITLIST-001",
-      "scope": "Розділ price_test маніфесту (#408): блок ціни й приховані поля лише на сторінці з form, скрипт лише з розділом, без розділу сайт побайтово той самий, хибний розділ зупиняє збірку.",
+      "scope": "Одна запланована ціна з розділу price маніфесту (#408): рядок ціни перед формою обома мовами, без variant і скрипта вибору; хибний price і будь-який price_test зупиняють збірку.",
       "tests": [
-        "tests/test_site_waitlist.py::test_s14_price_block_on_the_form_page",
-        "tests/test_site_waitlist.py::test_s14_without_price_test_the_site_is_unchanged",
-        "tests/test_site_waitlist.py::test_s14_bad_price_test_stops_the_build"
+        "tests/test_site_waitlist.py::test_s17_one_price_before_the_form",
+        "tests/test_site_waitlist.py::test_s17_without_price_there_is_no_price_line",
+        "tests/test_site_waitlist.py::test_s17_bad_price_or_any_price_test_stops_the_build"
       ]
     },
     {
-      "id": "WAITLIST-001-S15",
+      "id": "WAITLIST-001-S18",
       "requirement": "WAITLIST-001",
-      "scope": "Скрипт price-test.js (#408): один випадковий байт, рівний розподіл, поля variant і source, #waitlist-ok без ціни, без crypto — без змін, без сховищ.",
+      "scope": "Поле source і waitlist.js лише на сторінці з form; скрипт пише utm_source у source на submit, без сховищ і мережі (#408).",
       "tests": [
-        "tests/test_site_waitlist.py::test_s15_price_script"
+        "tests/test_site_waitlist.py::test_s18_source_field_and_script_only_on_the_form_page",
+        "tests/test_site_waitlist.py::test_s18_site_without_a_form_has_no_script",
+        "tests/test_site_waitlist.py::test_s18_source_script"
       ]
+    },
+    {
+      "id": "WAITLIST-001-S19",
+      "requirement": "WAITLIST-001",
+      "scope": "Посилання на зовнішню анкету з розділу survey лише в блоці #waitlist-ok; без адреси сторінка та сама; адреса з параметрами чи фрагментом зупиняє збірку (#408).",
+      "tests": [
+        "tests/test_site_waitlist.py::test_s19_survey_link_only_in_the_success_block",
+        "tests/test_site_waitlist.py::test_s19_without_an_address_the_page_is_unchanged",
+        "tests/test_site_waitlist.py::test_s19_bad_survey_stops_the_build"
+      ]
+    },
+    {
+      "id": "WAITLIST-001-S21",
+      "requirement": "WAITLIST-001",
+      "scope": "Одна ціна на живому сайті без price-test.js і мітка store_app у лічильнику живого D1. Перевірка зазначеного сценарію; не є доказом усієї вимоги.",
+      "tests": [],
+      "manual": {
+        "procedure": "docs/verification/manual.md#waitlist-single-price",
+        "reason": "Потрібні опублікований сайт, розгорнутий Worker, справжня D1 і Turnstile."
+      }
     },
     {
       "id": "STORE-MCP-S12",

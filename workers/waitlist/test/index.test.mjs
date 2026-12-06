@@ -42,7 +42,7 @@ function fakeDb({ fail = false, failCount = false, rows = [] } = {}) {
 function env(db = fakeDb()) {
   return {
     ALLOWED_ORIGINS: 'https://obscurawriter.com, http://localhost:8000', PRIVACY_EDITION: '2026-11-15', DB: db,
-    SOURCES: 'fb,fb_group,reddit,reddit_ads,discord,drukarnia,arkush,ukrwriter,youtube',
+    SOURCES: 'fb,fb_group,reddit,reddit_ads,discord,drukarnia,arkush,ukrwriter,youtube,store_app,store_trial',
   };
 }
 
@@ -392,6 +392,14 @@ test('S12: an old form without the new fields counts as none/none', async () => 
   const { lang, ...old } = GOOD;
   await handle(form(old), env(db), deps());
   assert.deepEqual([...db.counts], [['none|none|uk', 1]]);
+  assert.equal(db.rows.get('ann@example.com').variant, null);
+});
+
+test('S12: the one-price form (no variant) counts the Store labels as their own sources', async () => {
+  const db = fakeDb();
+  await handle(form({ ...GOOD, source: 'store_app' }), env(db), deps());
+  await handle(form({ ...GOOD, email: 'bob@example.com', source: ' Store_Trial ' }), env(db), deps());
+  assert.deepEqual([...db.counts], [['store_app|none|en', 1], ['store_trial|none|en', 1]]);
   assert.equal(db.rows.get('ann@example.com').variant, null);
 });
 

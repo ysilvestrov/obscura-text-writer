@@ -214,18 +214,6 @@ REVIEW-BULK-SELECT-S01/S02. Логіку перевіряє `tests/web/js/review
 
 Наявність процедури не є фактичним PASS; результат записується в журналі виконання (без адрес, крім тестових).
 
-<a id="waitlist-price-live"></a>
-### Сторінка з цінами (#408)
-
-Повтор перевірки наживо для сторінки з розділом `price_test`, до злиття PR сайту. Worker розгортається **з основної теки на `main`**, щоб у нього лишалася стара дата редакції «Приватності» (див. [перехід](../waitlist.md)).
-1. В основній теці на `main`, у `workers/waitlist`, тимчасово змінити `ALLOWED_ORIGINS` на `"https://obscurawriter.com,http://localhost:8000"` і виконати `npx wrangler deploy`.
-2. З гілки PR: `python scripts/build_site.py --out C:\tmp\wl-site`; у `C:\tmp\wl-site` — `python -m http.server 8000`.
-3. Кілька разів відкрити `http://localhost:8000/paid.html?utm_source=reddit`: видно то `$19`, то `$29`, завжди рівно одну ціну й ніколи «Ціну буде оголошено». Те саме на `en/paid.html?utm_source=reddit` з `$39`/`$49`. З вимкненим JavaScript — «Ціну буде оголошено».
-4. Записати нейтральну тестову адресу (наприклад, `test.price@example.com`) → сторінка «Готово» без ціни. У D1 рядок адреси має `variant` тієї ціни, що була на екрані (`$19` → `low`, `$29` → `high`), а `signup_counts` для `reddit | <варіант> | uk` зріс на 1.
-5. Прибрати: `DELETE FROM waitlist WHERE email LIKE 'test.price%';` і `UPDATE signup_counts SET n = n - 1 WHERE source = 'reddit' AND variant = '<варіант>' AND lang = '<мова>';` для кожного тестового запису. В основній теці `git restore workers/waitlist/wrangler.toml` і `npx wrangler deploy`.
-
-Наявність процедури не є фактичним PASS; результат записується в журналі виконання (без адрес, крім тестових).
-
 <a id="waitlist-counts"></a>
 ## Список очікування: лічильник на живому D1
 
@@ -235,6 +223,18 @@ Worker уже рахує справжні записи, тому перевір�
 2. Записати нейтральну тестову адресу (наприклад, `test.counts@example.com`) → «Готово». Значення з кроку 1 зросло рівно на 1 (якщо за цей час хтось записався через українську сторінку, повторити з іншою тестовою адресою), а рядок цієї адреси в `waitlist` має `variant` `NULL`.
 3. Ту саму адресу великими літерами → знову «Готово», значення не змінилося.
 4. Прибрати тестовий запис: `DELETE FROM waitlist WHERE email = 'test.counts@example.com';` і `UPDATE signup_counts SET n = n - 1 WHERE source = 'none' AND variant = 'none' AND lang = 'uk';`.
+
+Наявність процедури не є фактичним PASS; результат записується в журналі виконання (без адрес, крім тестових).
+
+<a id="waitlist-single-price"></a>
+## Список очікування: одна ціна й мітка Store наживо
+
+Після злиття PR з одною ціною (#408), публікації сайту й `npx wrangler deploy` з `main` (кроки — [docs/waitlist.md](../waitlist.md#одна-ціна-кроки-після-злиття)):
+1. Відкрити `https://obscurawriter.com/en/paid.html` і `https://obscurawriter.com/paid.html`, кожну перезавантажити 5 разів: щоразу та сама ціна ($39 one-time / $19 разово) з позначкою «може змінитися до релізу».
+2. У DevTools браузера, вкладка Network, з вимкненим кешем перезавантажити `en/paid.html`: є `waitlist.js`, немає `price-test.js`. Те саме з терміналу: `curl -s https://obscurawriter.com/en/paid.html | findstr /c:"price-test" /c:"waitlist.js"` показує лише рядок `waitlist.js`.
+3. Записати поточне значення: `SELECT n FROM signup_counts WHERE source = 'store_app' AND variant = 'none' AND lang = 'en';` (немає рядка — 0).
+4. На `https://obscurawriter.com/en/paid.html?utm_source=store_app` записати тестову адресу (наприклад, `test.store@example.com`) → «Done». Значення з кроку 3 зросло рівно на 1, а рядок адреси в `waitlist` має `variant` `NULL` і `privacy_edition` `2026-12-06`.
+5. Прибрати тестовий запис: `DELETE FROM waitlist WHERE email = 'test.store@example.com';` і `UPDATE signup_counts SET n = n - 1 WHERE source = 'store_app' AND variant = 'none' AND lang = 'en';`.
 
 Наявність процедури не є фактичним PASS; результат записується в журналі виконання (без адрес, крім тестових).
 

@@ -197,15 +197,9 @@
   "store": {
     "product_id": "9NQBVZW2SW2X"
   },
-  "price_test": {
-    "uk": {
-      "low": "$19",
-      "high": "$29"
-    },
-    "en": {
-      "low": "$39",
-      "high": "$49"
-    }
+  "price": {
+    "uk": "$19",
+    "en": "$39"
   },
   "waitlist": {
     "action": "https://waitlist.obscurawriter.com/",
