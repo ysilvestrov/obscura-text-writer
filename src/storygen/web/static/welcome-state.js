@@ -55,7 +55,7 @@ export function memoryRows(rows,limit=12){
 }
 
 // Wizard polish #30: the steps a step button may open — the server's step and those before it; steps 6–7 need the book.
-const STEP_ORDER=['way','claude','key','bundle','mode','manuscript','first','result'];
+const STEP_ORDER=['way','claude','codex','key','bundle','mode','manuscript','first','result'];
 // `reached`: the furthest step shown on this page; steps 1–4 move on before the facts do (the route is saved only after step 4).
 export function navAllowed(step,state,reached='way'){
   if((step==='first'||step==='result')&&!state?.story)return false;
@@ -67,13 +67,16 @@ export const routeKind=state=>state?.record?.route_kind??state?.kind??null;
 
 // The steps of the top navigation for a way: the Claude way has no key and no bundle, OpenRouter no Claude Desktop step.
 export function visibleSteps(kind){
-  return STEP_ORDER.filter(step=>kind==='claude_chat'?step!=='key'&&step!=='bundle':step!=='claude');
+  if(kind==='codex_chat')return ['way','codex','mode','manuscript','first','result'];
+  return STEP_ORDER.filter(step=>step!=='codex'&&(kind==='claude_chat'?step!=='key'&&step!=='bundle':step!=='claude'));
 }
 
 // The body of PUT /api/onboarding/route for the Claude way (RouteUpdate with kind 'claude_chat').
-export function claudeRouteBody(mode,revision){
-  return {kind:'claude_chat',writing_mode:mode,expected_revision:revision??null};
+export function chatRouteBody(kind,mode,revision){
+  return {kind,writing_mode:mode,expected_revision:revision??null};
 }
+
+export const claudeRouteBody=(mode,revision)=>chatRouteBody('claude_chat',mode,revision);
 
 // Step 5: a soft warning only — Claude may refuse tasks of an adult book; nothing is blocked.
 export function adultWarning(state){
@@ -81,10 +84,11 @@ export function adultWarning(state){
 }
 
 // Step 4: the card to check — the saved mode when the saved route is of this kind and the kind allows it, else the default.
-const MODES={claude_chat:['chat','author'],openrouter:['obscura','author']};
+const MODES={claude_chat:['chat','author'],codex_chat:['chat','author'],openrouter:['obscura','author']};
 export function modeChoice(kind,savedRoute){
-  const modes=MODES[kind==='claude_chat'?'claude_chat':'openrouter'];
-  return savedRoute?.kind===(kind==='claude_chat'?'claude_chat':'openrouter')&&modes.includes(savedRoute?.writing_mode)?savedRoute.writing_mode:modes[0];
+  const type=Object.hasOwn(MODES,kind)?kind:'openrouter';
+  const modes=MODES[type];
+  return savedRoute?.kind===type&&modes.includes(savedRoute.writing_mode)?savedRoute.writing_mode:modes[0];
 }
 
 // ONBOARDING-WIZARD-S17, step 6 of the Claude way: the progress line of `first.chat` (or `rest.chat`) — the group Claude is on

@@ -3,14 +3,14 @@ preset at once, so the first writing run does not stop on it."""
 from ..providers.models import RoleSettings
 from ..authoring.blueprints import get_role_settings
 from ..providers.policy import endpoint, needs_consent, request_rating
-from .route import BASE_ROLES, PRESET_MISSING, _preset_roles, is_claude, readable_route
+from .route import BASE_ROLES, PRESET_MISSING, _preset_roles, is_chat_route, readable_route
 
 NO_ROUTE = 'Типову дорогу ще не збережено'
 
 
 def _preset(repo) -> dict | None:
     route = readable_route(repo)
-    if route is None or is_claude(route):
+    if route is None or is_chat_route(route):
         return None
     try:
         roles = _preset_roles(repo, route)
@@ -30,7 +30,7 @@ def _args(name, provider):
 def consent_missing(repo, story, scene_ids=()) -> list[str]:
     """Roles that still need consent, as the run checks them (final review I-2): the story's own role, or the route
     preset's where the story has none, over `request_rating` of the story and `scene_ids`; [] for 0/0/0."""
-    if is_claude(readable_route(repo)):  # ONBOARDING-ROUTE-S06: on the Claude route Obscura calls no model
+    if is_chat_route(readable_route(repo)):
         return []
     providers = {**(_preset(repo) or {}), **_story_roles(repo, story)}
     if not providers or story.content_rating is None:  # an unrated story is refused before any consent
@@ -43,7 +43,7 @@ def consent_missing(repo, story, scene_ids=()) -> list[str]:
 
 def consent_models(repo, story, roles) -> list[dict]:
     """The model behind each of `roles` for the consent block: the story's own role, else the route preset's."""
-    if is_claude(readable_route(repo)):
+    if is_chat_route(readable_route(repo)):
         return []
     providers = {**(_preset(repo) or {}), **_story_roles(repo, story)}
     return [{'role': name, 'model': providers[name].model} for name in roles if name in providers]

@@ -1,7 +1,7 @@
 # Перший запуск Obscura через Codex
 
 Дата: 2026-12-06
-Статус: чекає на затвердження
+Статус: затверджено власником у запиті на реалізацію 06.12.2026
 Spec-review: claude/default @ 6ce5c4d (author: codex) — 10 findings: 10 fixed, 0 rejected
 
 ## Для власника
