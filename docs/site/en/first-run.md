@@ -1,14 +1,12 @@
 # First run
 
-In a few steps, the **Set up models** wizard connects Obscura to OpenRouter or to Claude Desktop on your Claude subscription, picks the writing mode, takes your manuscript and builds the memory of its first chapters. You do not need to set up roles by hand. The wizard opens by itself when the library is empty. Later, the **Set up models** link in the top bar opens it.
+In a few steps, the **Set up models** wizard connects Obscura to OpenRouter or Claude Desktop, picks the writing mode, takes your manuscript and builds the memory of its first chapters. You do not need to set up roles by hand. The wizard opens by itself when the library is empty. Later, the **Set up models** link in the top bar opens it.
 
 You can close the wizard at any time: **Skip and go to the library**. After that the library no longer opens it by itself, and the **Set up models** link opens the wizard at the step where you stopped. The numbered step buttons at the top take you back to the steps you have already passed. Steps you have not reached yet are inactive; steps 6 and 7 open once the wizard has a book.
 
-![The first step of the wizard: choosing the way, OpenRouter and the Claude subscription active, ChatGPT marked «soon»](../../images/site/en/welcome-way-desktop.png)
-
 ## The way
 
-There are two ways. **OpenRouter key**: one key opens models from different makers, and you pay from your OpenRouter balance; the steps of this way are described below. **Claude subscription**: Claude builds the characters and the memory in the Claude Desktop app on your subscription, with no key and no model bundle ([The Claude way](#the-claude-way)). The ChatGPT subscription is marked «soon».
+There are two ways. **OpenRouter key**: one key opens models from different makers, and you pay from your OpenRouter balance; the steps of this way are described below. **Claude subscription**: Claude builds the characters and the memory in the Claude Desktop app on your subscription, with no key and no model bundle ([The Claude way](#the-claude-way)). **ChatGPT through Codex** is available for acceptance testing from source. The option is unavailable in the Microsoft Store build.
 
 You can change the way at any time: the **1. Way** button at the top takes you back to the choice.
 
@@ -119,3 +117,12 @@ If the OpenRouter balance is empty or the key limit is used up, the run stops an
 ## If the default models were not applied
 
 If a story could not get the models of the way (for example, the saved bundle is damaged), the story settings and the workspace show a line «Default models not applied» with the reason. **Apply again** tries again. A story with roles of its own is not changed by the retry.
+
+
+## The Codex option
+
+For an acceptance test from a source checkout, start Obscura with `OBSCURA_CODEX_ONBOARDING_PREVIEW=1`. Install the [ChatGPT app for Windows](https://chatgpt.com/download/), sign in and select local Codex. In the wizard, choose **ChatGPT through Codex** and **Save connection to profile**. Obscura saves the `obscura` entry and backs up the existing file before changing it. In Codex, reload the profile through **Settings → MCP servers → Restart** or restart the app, then check `/mcp`. For a different profile, use **Manual connection**. [Chat clients (MCP)](mcp.md)
+
+Choose **Codex writes** or **I write myself**, then import a manuscript or open the sample. Run character search and memory building in turn. Codex opens a new chat with the prompt in the input field. Send it yourself and return to the wizard to follow progress and accept the cards. If the input is empty or the app did not open, select **Copy prompt** and paste the text in a local chat. Stop the previous Codex request before retrying. For a longer manuscript, the wizard offers to process the rest after the first chapters.
+
+Codex processes task material under your account terms and limits. If you switch to OpenRouter, the wizard keeps your book. Configure that book’s memory role and limits separately, then return to the wizard and give consent if prompted.

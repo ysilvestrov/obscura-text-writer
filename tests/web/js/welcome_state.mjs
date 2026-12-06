@@ -128,3 +128,9 @@ assert.equal(queryFor({action:'memory',story_id:'A',query:'q'},'rest_memory','A'
 assert.equal(queryFor(null,'extract','A'),null);
 assert.equal(queryFor(null,undefined,'A'),null);  // cross-review: a step-7 state without an action
 assert.equal(queryFor({action:'extract',story_id:'A',query:'q'},'extract','B'),null);  // another book's request
+
+const {chatRouteBody}=await import(pathToFileURL(process.argv[2]+'/src/storygen/web/static/welcome-state.js'));
+assert.deepEqual(visibleSteps('codex_chat'),['way','codex','mode','manuscript','first','result']);
+assert.equal(modeChoice('codex_chat',null),'chat');
+assert.equal(modeChoice('codex_chat',{kind:'codex_chat',writing_mode:'author'}),'author');
+assert.deepEqual(chatRouteBody('codex_chat','author',3),{kind:'codex_chat',writing_mode:'author',expected_revision:3});

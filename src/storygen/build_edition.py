@@ -4,6 +4,7 @@ The marker file is put into the package by the build script only; a source check
 "edition" alone already names a book edition in publication, hence build_edition everywhere.
 """
 import json
+import os
 from functools import lru_cache
 from importlib.resources import files
 from pathlib import Path
@@ -31,6 +32,11 @@ class BuildEdition(DomainModel):
     @property
     def max_rating(self) -> ContentRating:
         return LIMITS[self.edition]
+
+    @property
+    def codex_onboarding(self) -> bool:
+        # Source-checkout acceptance can exercise the feature before a build enables it.
+        return self.edition == 'full' and os.environ.get('OBSCURA_CODEX_ONBOARDING_PREVIEW') == '1'
 
     @property
     def long_prose(self) -> bool:
