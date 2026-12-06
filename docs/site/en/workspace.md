@@ -127,6 +127,10 @@ In a story with the **I write myself** mode you write the prose. Models can draf
 
 The mode does not prove authorship to third parties: it only keeps Obscura models and the chat from writing the prose of this story. Versions written by models before the mode change stay in the history.
 
+## A story without Obscura models
+
+In a story whose texts the chat writes (**The chat writes**) or you write (**I write myself**), Obscura models may not be set up at all, as with stories on the Claude route. Then for a step without a role the main button is inactive, and instead of "Role is not configured" it says: "The chat does this step through MCP." The note under the material adds: "To run it here with an Obscura model, set up the role in the story settings." Such a story shows no model and call count line while there is no model to name, and a **The chat writes** story without a Writer model has no rewrite of the draft from comments either. Once the role is set, the step works as usual. The Inspector check is needed in every mode, so without its role it still says "Role is not configured: Inspector".
+
 ## Editor
 
 Draft and Prose have a formatting toolbar: **B** (`Ctrl+B`), *I* (`Ctrl+I`), undo (`Ctrl+Z`) and redo (`Ctrl+Y`). **Save** creates a new version and does not erase earlier ones. Pasting brings in plain text only. The browser warns you before you leave with unsaved edits.

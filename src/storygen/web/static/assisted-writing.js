@@ -14,10 +14,13 @@ if(host&&reviewHost){
   button.setAttribute('aria-describedby','rewrite-telemetry-details rewrite-warnings');wrap.append(button,telemetry,details);host.append(wrap,hint,warning);
   const noteHistory=document.createElement('details'),noteTitle=document.createElement('summary'),noteText=document.createElement('pre');
   uiText(noteTitle,'textContent',()=>t('rewrite.instructions'));noteHistory.append(noteTitle,noteText);reviewHost.append(noteHistory);
-  let busy=false,current=null,writer=null,rewriteWarnings=[],settingsEpoch=0;
-  async function loadWriter(){const epoch=++settingsEpoch;writer=null;sync();try{const settings=await api(`/api/stories/${state.storyId}/settings`);if(epoch===settingsEpoch)writer=settings.roles?.writer?.provider||null;}catch{}if(epoch===settingsEpoch)sync();}
+  let busy=false,current=null,writer=null,writerMissing=false,rewriteWarnings=[],settingsEpoch=0;
+  // writerMissing changes only when the settings answer, so a reload never hides the block under a click.
+  async function loadWriter(){const epoch=++settingsEpoch;writer=null;sync();try{const settings=await api(`/api/stories/${state.storyId}/settings`);if(epoch===settingsEpoch){writer=settings.roles?.writer?.provider||null;writerMissing=!(writer?.provider&&writer?.model)}}catch{}if(epoch===settingsEpoch)sync();}
   // R-49: a «Пишу сам» story has no rewrite by the writer model (the server refuses it, WRITING-MODE-S05).
-  const active=()=>state.mode==='draft'&&state.bufferOrigin!=='history'&&!!state.scene&&state.view?.story?.writing_mode!=='author';
+  // WRITING-MODE-S11: a book the chat writes has no rewrite here until its writer model is set (no «model unknown» line).
+  const chatOnly=()=>state.view?.story?.writing_mode==='chat'&&writerMissing;
+  const active=()=>state.mode==='draft'&&state.bufferOrigin!=='history'&&!!state.scene&&state.view?.story?.writing_mode!=='author'&&!chatOnly();
   function sync(){
     host.hidden=reviewHost.hidden=!active();
     const warnings=rewriteWarnings;

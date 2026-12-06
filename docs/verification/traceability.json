@@ -8804,6 +8804,19 @@
       ]
     },
     {
+      "id": "WRITING-MODE-S11",
+      "requirement": "WRITING-MODE",
+      "scope": "Поле missing_role у готовності робочого простору (без Ревізора) і його читання з відмови. Перевірка зазначеного сценарію; не є доказом усієї вимоги.",
+      "tests": [
+        "tests/web/test_readiness_missing_role.py::test_missing_role_reads_the_refusal",
+        "tests/web/test_readiness_missing_role.py::test_readiness_names_the_unset_role_and_not_the_audit"
+      ],
+      "manual": {
+        "procedure": "docs/verification/manual.md#chat-mode-warnings-browser",
+        "reason": "check_docs.py індексує лише pytest; Playwright cases tests/web/browser/chat-mode-warnings.spec.mjs виконуються окремим runner, цей зв’язок не є доказом виконання."
+      }
+    },
+    {
       "id": "STORY-TIME-S01",
       "requirement": "STORY-TIME",
       "scope": "Розбір позначок: старі ключі незмінні, відносні форми в будь-якому порядку, «невідомо», позначка спогаду, неправильні рядки.",
