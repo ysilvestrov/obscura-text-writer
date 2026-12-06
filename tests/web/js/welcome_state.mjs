@@ -122,7 +122,9 @@ assert.deepEqual(restChatAction(restState(restChat({done:2,total:2,stale:false},
 // Final review: a cast naming a missing card blocks the rest's memory too; the copied request belongs to one action only.
 assert.deepEqual(restChatAction(restState(restChat({done:2,total:2,stale:false}),{ages:{missing:[],minors:[],empty_cast:[],dangling:[{card_id:'X',scene_ids:['s3']}]}})),{kind:'rest_ages'});
 const {queryFor}=await import(pathToFileURL(process.argv[2]+'/src/storygen/web/static/welcome-state.js'));
-assert.equal(queryFor({action:'extract',query:'q'},'extract'),'q');
-assert.equal(queryFor({action:'extract',query:'q'},'memory'),null);
-assert.equal(queryFor({action:'memory',query:'q'},'rest_memory'),null);
-assert.equal(queryFor(null,'extract'),null);
+assert.equal(queryFor({action:'extract',story_id:'A',query:'q'},'extract','A'),'q');
+assert.equal(queryFor({action:'extract',story_id:'A',query:'q'},'memory','A'),null);
+assert.equal(queryFor({action:'memory',story_id:'A',query:'q'},'rest_memory','A'),null);
+assert.equal(queryFor(null,'extract','A'),null);
+assert.equal(queryFor(null,undefined,'A'),null);  // cross-review: a step-7 state without an action
+assert.equal(queryFor({action:'extract',story_id:'A',query:'q'},'extract','B'),null);  // another book's request

@@ -38,9 +38,9 @@ export function installFirst({document,api,json,state,refresh,putState,show,fail
   // ONBOARDING-WIZARD-S17: on the Claude way the server prepares the work and opens Claude with its own request. Without
   // Claude Desktop (409 claude_missing) the request stays on the page to copy — the work is prepared all the same.
   const claudeWay=()=>state().first?.executor==='chat';
-  let lastQuery=null;  // {action, query} of the last 409 claude_missing
+  let lastQuery=null;  // {action, story_id, query} of the last 409 claude_missing
   function drawMissing(id,action){
-    const block=$(id),query=queryFor(lastQuery,action);
+    const block=$(id),query=queryFor(lastQuery,action,state().story?.id);
     block.hidden=!query;
     if(!query)return false;
     block.querySelector('textarea').value=query;
@@ -55,7 +55,7 @@ export function installFirst({document,api,json,state,refresh,putState,show,fail
     try{await api('/api/onboarding/claude/open',json('POST',{action,story_id:state().story.id}));lastQuery=null}
     catch(error){
       if(error.status!==409||error.data?.reason!=='claude_missing')throw error;
-      lastQuery={action,query:error.data.query};
+      lastQuery={action,story_id:state().story.id,query:error.data.query};
     }
     drawMissing(missingId,action);
   }

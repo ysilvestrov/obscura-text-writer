@@ -112,5 +112,6 @@ export function restChatAction(state){
   return {kind:(chat.memory?.done??0)<(chat.memory?.total??0)?'rest_memory':'rest_done'};
 }
 
-// The request kept after a 409 claude_missing ({action, query}) is shown only beside the action it was made for.
-export const queryFor=(last,action)=>last?.action===action?last.query:null;
+// The request kept after a 409 claude_missing ({action, story_id, query}) is shown only beside the action and the book it
+// was made for; a state without a Claude action shows none.
+export const queryFor=(last,action,storyId)=>last&&action&&last.action===action&&last.story_id===storyId?last.query:null;
