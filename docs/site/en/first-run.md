@@ -81,7 +81,7 @@ You need the Claude Desktop app for Windows ([claude.ai/download](https://claude
 
 1. Press **Add Obscura to Claude Desktop**. The wizard shows which file Obscura was added to.
 2. Restart Claude Desktop: **Restart Claude now** closes Claude completely: the open conversation with unsent text and the Claude Code sessions in the Claude app, so the wizard asks first. If Claude does not reopen by itself after the restart, open it from the Start menu. **I will restart it myself** explains how to quit Claude from its icon next to the clock.
-3. In Claude Desktop, open Settings → Developer: the list of local MCP servers should show “obscura” as running. Then press **Next**. Obscura cannot see whether Claude has read the entry, so **Next** is always available.
+3. In Claude Desktop, open Settings → Plugins: the connectors should include “obscura” marked “Local MCP server”. Then press **Next**. Obscura cannot see whether Claude has read the entry, so **Next** is always available.
 
 If there is no settings file, the wizard offers a fallback: **Prepare the extension file** creates `obscura.mcpb`, which you drag into the Claude Desktop settings ([Chat clients (MCP)](mcp.md#connecting)).
 

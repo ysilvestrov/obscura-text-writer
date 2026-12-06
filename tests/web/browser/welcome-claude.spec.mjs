@@ -268,7 +268,7 @@ test('live run: a restart that loses the page says so in plain words',async({pag
   const result=page.locator('#welcome-claude-result');
   await expect(result).toContainText('меню «Пуск»');
   await expect(result).not.toContainText('Failed to fetch');
-  await expect(page.locator('#welcome-claude')).toContainText('Developer');
+  await expect(page.locator('#welcome-claude')).toContainText('Settings → Plugins');
 });
 
 test('live run: each review checkbox sits left of its own text',async({page,request})=>{
