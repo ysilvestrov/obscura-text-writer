@@ -1,5 +1,8 @@
 {
   "uk": {
+    "welcome.codex.progress_memory": "Пам’ять у Codex: сцен {p0} з {p1}",
+    "welcome.codex.rest_review": "Персонажів решти книги знайдено. Перегляньте й прийміть їх на сторінці персонажів, потім поверніться сюди.",
+    "welcome.codex.rest_ages": "Перш ніж будувати пам’ять решти, вкажіть вік учасників і склад сцен. Codex отримує лише готові до обробки сцени.",
     "welcome.codex.name": "ChatGPT через Codex",
     "welcome.codex.about": "Для локальної роботи в застосунку ChatGPT для Windows.",
     "welcome.codex.unavailable": "Ця дорога ще недоступна в цьому виданні Obscura.",
@@ -3463,6 +3466,9 @@
     "welcome.result.rest_ages": "Для решти книги ще знадобиться вік персонажів."
   },
   "en": {
+    "welcome.codex.progress_memory": "Memory in Codex: {p0} of {p1} scenes",
+    "welcome.codex.rest_review": "The character search for the rest of the book is complete. Review and accept the results on the characters page, then come back here.",
+    "welcome.codex.rest_ages": "Before building memory for the rest of the book, enter the participants’ ages and scene casts. Codex receives only scenes that are ready to process.",
     "welcome.codex.name": "ChatGPT through Codex",
     "welcome.codex.about": "For local work in the ChatGPT app for Windows.",
     "welcome.codex.unavailable": "This option is unavailable in this edition of Obscura.",
