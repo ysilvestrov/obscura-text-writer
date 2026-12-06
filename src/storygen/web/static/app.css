@@ -846,8 +846,10 @@ label.welcome-card:has(input:checked) { border-color: var(--accent-primary); box
 .welcome-field input { width: 100%; box-sizing: border-box; }
 .welcome-profile-path { overflow-wrap: anywhere; }
 .welcome-profile-path:empty { display: none; }
+#welcome-codex .checkbox { display: flex; align-items: center; gap: 8px; }
+#welcome-codex .checkbox input { width: auto; margin: 0; flex: none; }
 @media (max-width: 650px) {
-  #welcome-codex summary, #welcome-codex .checkbox, #welcome-codex button,
+  #welcome-codex summary, #welcome-codex .checkbox, #welcome-codex button, [data-goto="codex"],
   .welcome-codex-actions button { min-height: 42px; }
   #welcome-codex summary { align-content: center; }
 }
