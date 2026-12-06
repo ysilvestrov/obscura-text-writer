@@ -10,8 +10,8 @@ from ..onboarding.ages import range_ages, write_ages
 from ..onboarding.first_scenes import first_scenes
 from ..onboarding.key_check import check_key
 from ..onboarding.bundles import bundle_options, load_bundles, materialize
-from ..onboarding.route import (ROUTE_CHANGED, ClaudeChatRoute, DefaultRoute, apply_all, apply_all_preview, apply_route, load_route,
-                               own_roles, route_failure, save_route)
+from ..onboarding.route import (ROUTE_CHANGED, ClaudeChatRoute, CodexChatRoute, DefaultRoute, RouteKind, apply_all, apply_all_preview, apply_route, load_route,
+                               own_roles, require_codex_onboarding, route_failure, save_route)
 
 router = APIRouter()
 
@@ -24,7 +24,7 @@ def _openrouter(request: Request):
 
 
 class RouteUpdate(DomainModel):
-    kind: Literal['openrouter', 'claude_chat'] = 'openrouter'
+    kind: RouteKind = 'openrouter'
     bundle_id: Literal['cheap', 'balanced', 'best'] | None = None
     budget_limit_usd: str = '5'
     run_limit_usd: str = '1'
@@ -33,9 +33,10 @@ class RouteUpdate(DomainModel):
 
     @model_validator(mode='after')
     def fits_kind(self):
-        if self.kind == 'claude_chat':
+        if self.kind != 'openrouter':
             if self.writing_mode == 'obscura' or self.bundle_id is not None:
-                raise ValueError('Дорога Claude має лише режим «пише чат» або «Пишу сам», без комплекту')
+                client = 'Codex' if self.kind == 'codex_chat' else 'Claude'
+                raise ValueError(f'Дорога {client} має лише режим «пише чат» або «Пишу сам», без комплекту')
         elif self.bundle_id is None or self.writing_mode == 'chat':
             raise ValueError('Дорога OpenRouter потребує комплекту й режиму «пише Obscura» або «Пишу сам»')
         return self
@@ -54,12 +55,17 @@ def route(request: Request):
 @router.put('/api/onboarding/route')
 def put_route(body: RouteUpdate, request: Request):
     repo = request.app.state.repo
+    if body.kind == 'codex_chat':
+        require_codex_onboarding()
     current = load_route(repo)
     # A stale revision fails before the catalog call and the preset write.
     if (current.revision if current else None) != body.expected_revision:
         raise RevisionConflict(ROUTE_CHANGED)
     if body.kind == 'claude_chat':  # ONBOARDING-ROUTE-S06: no preset, bundle or limits to materialize
         return save_route(repo, ClaudeChatRoute(kind='claude_chat', revision=0, writing_mode=body.writing_mode),
+                          body.expected_revision)
+    if body.kind == 'codex_chat':
+        return save_route(repo, CodexChatRoute(kind='codex_chat', revision=0, writing_mode=body.writing_mode),
                           body.expected_revision)
     draft = dict(kind='openrouter', revision=0, profile_id='-', profile_version=1, budget_limit_usd=body.budget_limit_usd,
                  run_limit_usd=body.run_limit_usd, writing_mode=body.writing_mode, bundle_id=body.bundle_id,
@@ -155,8 +161,8 @@ def onboarding_sample(body: SampleIn, request: Request):
 
 class StateUpdate(DomainModel):
     expected_revision: int = Field(ge=0)
-    step: Literal['way', 'claude', 'key', 'bundle', 'mode', 'manuscript', 'first', 'result'] | None = None
-    route_kind: Literal['openrouter', 'claude_chat'] | None = None
+    step: Literal['way', 'claude', 'codex', 'key', 'bundle', 'mode', 'manuscript', 'first', 'result'] | None = None
+    route_kind: RouteKind | None = None
     story_id: str | None = Field(default=None, max_length=200)
     extract_run_id: str | None = Field(default=None, max_length=200)
     memory_run_id: str | None = Field(default=None, max_length=200)
@@ -176,6 +182,8 @@ def put_onboarding_state(body: StateUpdate, request: Request):
     from ..domain import now
     from ..onboarding.wizard import check_record, load_record, prune_record, save_record
     repo = request.app.state.repo
+    if body.route_kind == 'codex_chat' or body.step == 'codex':
+        require_codex_onboarding()
     record = load_record(repo)
     record = prune_record(repo, record)
     changes = body.model_dump(exclude_unset=True, exclude={'expected_revision', 'dismissed'})
@@ -193,8 +201,10 @@ def put_onboarding_state(body: StateUpdate, request: Request):
 def welcome_page(request: Request):
     """ONBOARDING-WIZARD: the wizard page; it opens at the step the facts give."""
     from ..onboarding.wizard import wizard_state
-    return request.app.state.templates.TemplateResponse(request=request, name='welcome.html',
-                                                        context={'step': wizard_state(request.app.state.repo)['step']})
+    state = wizard_state(request.app.state.repo)
+    return request.app.state.templates.TemplateResponse(request=request, name='welcome.html', context={
+        'step': state['step'], 'codex_available': state['codex_available'],
+    })
 
 
 class ClaudeOpen(DomainModel):
@@ -223,3 +233,29 @@ def onboarding_claude_open(body: ClaudeOpen, request: Request):
         return JSONResponse({'detail': diagnostic(claude_open.CLAUDE_MISSING, locale), 'detail_original': claude_open.CLAUDE_MISSING,
                              'reason': 'claude_missing', 'opened': False, **payload}, status_code=409)
     return {'opened': True, **payload}
+
+
+class CodexOpen(ClaudeOpen):
+    launch: bool = True
+
+    @model_validator(mode='after')
+    def restart_is_search(self):
+        if self.restart and not self.action.endswith('extract'):
+            raise ValueError('Перезапуск доступний лише для пошуку персонажів')
+        return self
+
+
+@router.post('/api/onboarding/codex/open')
+def onboarding_codex_open(body: CodexOpen, request: Request):
+    """Prepare a task for local Codex; Windows activation is optional."""
+    from ..onboarding import chat_open, codex_open
+    from .localization import request_locale
+
+    require_codex_onboarding()
+    repo = request.app.state.repo
+    story = repo.get_story(body.story_id)
+    prepared = chat_open.prepare(repo, story.id, body.action, body.restart,
+                                 memory_mode_error=codex_open.CHAT_MEMORY_OBSCURA)
+    query = codex_open.query(story.id, body.action, request_locale(request))
+    activation = codex_open.activate(query) if body.launch else 'skipped'
+    return {'activation': activation, 'query': query, **prepared}

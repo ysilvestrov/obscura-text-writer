@@ -824,7 +824,8 @@ body.ghost-open #notice { z-index: 70; }
 .welcome-steps button[data-goto] { padding: 0.35rem 0.6rem; min-height: 2rem; }
 .welcome-steps button[data-goto]:disabled { opacity: 0.5; cursor: default; text-decoration: none; }
 .welcome-step-number { opacity: 0.8; margin-right: 0.3em; font-weight: 400; }
-#welcome[data-step="way"] [data-goto="way"], #welcome[data-step="key"] [data-goto="key"], #welcome[data-step="bundle"] [data-goto="bundle"],
+#welcome[data-step="way"] [data-goto="way"], #welcome[data-step="codex"] [data-goto="codex"],
+#welcome[data-step="key"] [data-goto="key"], #welcome[data-step="bundle"] [data-goto="bundle"],
 #welcome[data-step="mode"] [data-goto="mode"], #welcome[data-step="manuscript"] [data-goto="manuscript"],
 #welcome[data-step="first"] [data-goto="first"], #welcome[data-step="result"] [data-goto="result"] { font-weight: 600; text-decoration: underline; }
 .welcome-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(14rem, 100%), 1fr)); gap: 0.75rem; margin: 0.5rem 0 1rem; }
@@ -843,6 +844,13 @@ label.welcome-card:has(input:checked) { border-color: var(--accent-primary); box
 .welcome-unavailable { color: var(--warning); }
 .welcome-field { display: flex; flex-direction: column; gap: 0.25rem; max-width: 24rem; margin: 0.5rem 0; }
 .welcome-field input { width: 100%; box-sizing: border-box; }
+.welcome-profile-path { overflow-wrap: anywhere; }
+.welcome-profile-path:empty { display: none; }
+@media (max-width: 650px) {
+  #welcome-codex summary, #welcome-codex .checkbox, #welcome-codex button,
+  .welcome-codex-actions button { min-height: 42px; }
+  #welcome-codex summary { align-content: center; }
+}
 .welcome-budget { border: 1px solid var(--border-color); border-radius: var(--radius-panel); padding: 0.5rem 1rem; }
 .welcome-howto { padding-left: 1.25rem; }
 .welcome-apply { margin-top: 1rem; padding: 0.75rem 1rem; border-left: 3px solid var(--accent-primary); background: var(--bg-subtle); }
