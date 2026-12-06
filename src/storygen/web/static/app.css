@@ -827,6 +827,10 @@ body.ghost-open #notice { z-index: 70; }
   border: 1px solid var(--border-color); border-radius: var(--radius-panel); background: var(--bg-surface); color: var(--text-primary); }
 button.welcome-card { cursor: pointer; font: inherit; }
 button.welcome-card:disabled, .welcome-card.is-unavailable { opacity: 0.65; cursor: not-allowed; }
+/* Live run 06.12.2026: the generic dark button hover made a way card's description unreadable; a card is outlined instead. */
+button.welcome-card:hover, button.welcome-card:disabled:hover { background: var(--bg-surface); color: var(--text-primary); }
+button.welcome-card:hover:not(:disabled), button.welcome-card:focus-visible { border-color: var(--accent-primary); box-shadow: 0 0 0 1px var(--accent-primary); }
+.welcome-body a:not(.button) { color: var(--accent-text); text-decoration: underline; }
 label.welcome-card:has(input:checked) { border-color: var(--accent-primary); box-shadow: 0 0 0 1px var(--accent-primary); }
 .welcome-card small { color: var(--text-secondary); }
 .welcome-soon { font-size: 0.8em; padding: 0 0.4rem; border-radius: var(--radius-control); background: var(--accent-soft); color: var(--accent-text); }
@@ -843,7 +847,12 @@ label.welcome-card:has(input:checked) { border-color: var(--accent-primary); box
 .welcome-review { margin: 0.5rem 0; }
 .welcome-review h3 { font-size: 1em; margin: 0.5rem 0 0.25rem; }
 .welcome-review ul { list-style: none; padding-left: 0; margin: 0; }
-.welcome-review li { display: flex; flex-wrap: wrap; gap: 0.25rem 0.75rem; align-items: baseline; margin: 0.2rem 0; }
+.welcome-review li { margin: 0.35rem 0; }
+/* Live run 06.12.2026: each checkbox on the left of its own text, in one row; a card's other names and quote under it. */
+.welcome-review label.checkbox { display: inline-flex; align-items: center; gap: 0.45rem; font-size: inherit; color: var(--text-primary); }
+.welcome-review label.checkbox input { width: auto; margin: 0; flex: none; }
+.welcome-review .welcome-review-names { display: flex; flex-wrap: wrap; gap: 0.2rem 1rem; padding-left: 1.6rem; }
+.welcome-review .welcome-review-quote { display: block; padding-left: 1.6rem; }
 .route-status { margin: 0.25rem 0; color: var(--warning); }
 .route-status button { margin-left: 0.5rem; }
 .welcome-result-list { padding-left: 1.25rem; }

@@ -292,7 +292,7 @@ test('результат: «Дообробити решту» відкриває
   await expect(result).toContainText('Олена');
   await expect(result).toContainText('Олена стояла на пірсі');
   await expect(result).toContainText('Олена чекає на пірсі');
-  await expect(result.locator('#welcome-result-open')).toHaveAttribute('href',`/stories/${book.story_id}`);
+  await expect(result.locator('#welcome-result-open')).toHaveAttribute('href',`/stories/${book.story_id}?scene=${encodeURIComponent(book.scene_ids[0])}&material=prose`);
   const rest=result.locator('#welcome-result-rest');
   await expect(rest).toContainText('до $');
   await expect(rest).toContainText('очікувано');

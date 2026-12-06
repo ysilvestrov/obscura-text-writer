@@ -67,7 +67,7 @@ You can close the window in the middle of a step: runs already going are finishe
 
 ## Done
 
-The wizard shows the characters it found, with the quote of their first mention, and the memory records. **Open the book** takes you to the workspace. **Process the rest** shows the price of the character search over the rest of the book and starts it. You review and accept the proposal on the characters page, and build the rest of the memory from the book menu, **Build memory**. If the search over the rest cannot start now, there is no button and the wizard says why. If the rest of the book will still need consent for the models or character ages, the wizard warns you in advance.
+The wizard shows the characters it found, with the quote of their first mention, and the memory records. **Open the book** opens the prose of the first scene in the workspace. **Process the rest** shows the price of the character search over the rest of the book and starts it. You review and accept the proposal on the characters page, and build the rest of the memory from the book menu, **Build memory**. If the search over the rest cannot start now, there is no button and the wizard says why. If the rest of the book will still need consent for the models or character ages, the wizard warns you in advance.
 
 ![The wizard result: a character with a quote, a memory record, «Open the book» and «Process the rest»](../../images/site/en/welcome-result-desktop.png)
 
@@ -80,8 +80,8 @@ This way has no key and no bundle steps: the wizard has the steps **Way, Claude 
 You need the Claude Desktop app for Windows ([claude.ai/download](https://claude.ai/download)). Open it at least once after installing, so that it creates its settings file.
 
 1. Press **Add Obscura to Claude Desktop**. The wizard shows which file Obscura was added to.
-2. Restart Claude Desktop: **Restart Claude now** closes Claude together with the open conversation, so the wizard asks first. **I will restart it myself** explains how to quit Claude from its icon next to the clock.
-3. Check in Claude that “obscura” is among the tools, and press **Next**. Obscura cannot see whether Claude has read the entry, so **Next** is always available.
+2. Restart Claude Desktop: **Restart Claude now** closes Claude completely: the open conversation with unsent text and the Claude Code sessions in the Claude app, so the wizard asks first. If Claude does not reopen by itself after the restart, open it from the Start menu. **I will restart it myself** explains how to quit Claude from its icon next to the clock.
+3. In Claude Desktop, open Settings → Developer: the list of local MCP servers should show “obscura” as running. Then press **Next**. Obscura cannot see whether Claude has read the entry, so **Next** is always available.
 
 If there is no settings file, the wizard offers a fallback: **Prepare the extension file** creates `obscura.mcpb`, which you drag into the Claude Desktop settings ([Chat clients (MCP)](mcp.md#connecting)).
 

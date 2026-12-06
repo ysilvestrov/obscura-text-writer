@@ -20,7 +20,8 @@ export function installClaudeStep({document,api}){
       if(!await confirmDialog(t('connect.restart_warning'),{accept:t('connect.restart_now')}))return;
       now.disabled=true;
       try{const done=await post('claude-desktop/restart');uiText(answer,'textContent',()=>t(done.started?'connect.restarted':'connect.restart_failed'))}
-      catch(error){uiText(answer,'textContent',()=>diagnostic(error.message))}finally{now.disabled=false}
+      // No answer at all (no status): the restart took the page's connection with it; say what to do, not «Failed to fetch».
+      catch(error){uiText(answer,'textContent',()=>error.status?diagnostic(error.message):t('connect.restart_lost'))}finally{now.disabled=false}
     });
     self.addEventListener('click',()=>{help.hidden=false});
     box.append(now,self);

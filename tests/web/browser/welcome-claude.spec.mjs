@@ -239,3 +239,51 @@ test('a mode picked before the route is saved stays after going back to the bund
   await page.locator('#welcome-bundle-next').click();
   await expect(page.locator('input[name="welcome-mode"][value="author"]')).toBeChecked();
 });
+
+// Owner's live run, 06.12.2026: readable hover, links that look like links, a restart that loses the page, the review layout,
+// «Відкрити книгу» on the prose.
+test('live run: a hovered way card stays readable and the download link looks like a link',async({page,request})=>{
+  await reset(request);
+  await page.goto('/welcome');
+  await page.locator('#welcome-way-claude').hover();
+  const look=await page.evaluate(()=>{const css=element=>getComputedStyle(element);
+    const card=document.querySelector('#welcome-way-claude'),other=document.querySelector('#welcome-way-openrouter');
+    return {hovered:css(card).backgroundColor,plain:css(other).backgroundColor,text:css(card.querySelector('small')).color,
+      textPlain:css(other.querySelector('small')).color}});
+  expect(look.hovered).toBe(look.plain);
+  expect(look.text).toBe(look.textPlain);
+  await page.locator('#welcome-way-claude').click();
+  const link=page.locator('#welcome-claude a[href="https://claude.ai/download"]');
+  expect(await link.evaluate(a=>getComputedStyle(a).textDecorationLine)).toContain('underline');
+});
+
+test('live run: a restart that loses the page says so in plain words',async({page,request})=>{
+  await reset(request);
+  await request.post('/test-claude-desktop',{data:{}});
+  await toClaude(page);
+  await page.locator('#welcome-claude-connect').click();
+  await page.route('**/api/connect/claude-desktop/restart',route=>route.abort('connectionreset'));
+  await page.locator('#welcome-claude-result').getByRole('button',{name:'Перезапустити Claude зараз'}).click();
+  await page.getByRole('dialog').getByRole('button',{name:'Перезапустити Claude зараз'}).click();
+  const result=page.locator('#welcome-claude-result');
+  await expect(result).toContainText('меню «Пуск»');
+  await expect(result).not.toContainText('Failed to fetch');
+  await expect(page.locator('#welcome-claude')).toContainText('Developer');
+});
+
+test('live run: each review checkbox sits left of its own text',async({page,request})=>{
+  await claudeBook(request,'review');
+  await page.goto('/welcome');
+  const box=page.locator('#welcome-first-action [data-card]').first();
+  await expect(box).toBeVisible();
+  const [input,text]=await Promise.all([box.boundingBox(),box.locator('xpath=following-sibling::span[1]').boundingBox()]);
+  expect(input.x+input.width).toBeLessThanOrEqual(text.x);
+  expect(Math.abs((input.y+input.height/2)-(text.y+text.height/2))).toBeLessThan(12);
+});
+
+test('live run: «Відкрити книгу» opens the prose of the first scene',async({page,request})=>{
+  const book=await claudeBook(request,'result');
+  await page.goto('/welcome');
+  await expect(page.locator('#welcome-result-open')).toHaveAttribute('href',
+    `/stories/${book.story_id}?scene=${encodeURIComponent(book.scene_ids[0])}&material=prose`);
+});

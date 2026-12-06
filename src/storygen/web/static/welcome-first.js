@@ -146,9 +146,11 @@ export function installFirst({document,api,json,state,refresh,putState,show,fail
     const quoted=text=>getLocale()==='en'?`“${text}”`:`«${text}»`;
     group('welcome.review.cards',proposal.cards.map(card=>{
       const items=[tick(selection.cards.has(card.key),()=>card.name,on=>on?selection.cards.add(card.key):selection.cards.delete(card.key),{card:card.key})];
-      for(const item of card.other_names){const key=`n:${card.key}:${item.name}`;
-        items.push(tick(selection.names.has(key),()=>item.name,on=>on?selection.names.add(key):selection.names.delete(key)))}
-      if(card.quotes?.[0])items.push(el('small','muted',()=>quoted(card.quotes[0].quote)));
+      if(card.quotes?.[0])items.push(el('small','muted welcome-review-quote',()=>quoted(card.quotes[0].quote)));
+      if(card.other_names.length){const others=el('div','welcome-review-names');
+        for(const item of card.other_names){const key=`n:${card.key}:${item.name}`;
+          others.append(tick(selection.names.has(key),()=>item.name,on=>on?selection.names.add(key):selection.names.delete(key)))}
+        items.push(others)}
       return items;
     }));
     if(proposal.protagonist)box.append(tick(selection.protagonist,()=>t('welcome.review.protagonist',{p0:names.get(proposal.protagonist.ref)||proposal.protagonist.ref}),
@@ -259,7 +261,9 @@ export function installFirst({document,api,json,state,refresh,putState,show,fail
     const ask=++epoch,current=state(),first=current.first,rest=current.rest;
     if(!current.story||!first)return;
     const open=$('welcome-result-open'),restButton=$('welcome-result-rest');
-    open.href=`/stories/${encodeURIComponent(current.story.id)}`;
+    // Live run 06.12.2026: the prose of the first scene — an imported book has no plan to open on.
+    open.href=first.scene_ids[0]?`/stories/${encodeURIComponent(current.story.id)}?scene=${encodeURIComponent(first.scene_ids[0])}&material=prose`
+      :`/stories/${encodeURIComponent(current.story.id)}`;
     const note=$('welcome-result-rest-note'),reasonNote=$('welcome-result-rest-reason'),askNote=$('welcome-result-rest-asks');
     restButton.hidden=true;note.hidden=true;reasonNote.hidden=true;askNote.hidden=true;
     const list=(id,rows,empty)=>$(id).replaceChildren(...(rows.length?rows:[el('li','muted',()=>t(empty))]));
