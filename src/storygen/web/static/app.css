@@ -16,6 +16,11 @@
   --warning: #86520D;
   --info: #345A75;
   --notice-text: #FFFFFF;
+  /* Notice fills stay dark in both themes: white text on them keeps >= 6.5:1. */
+  --notice-success: #31634C;
+  --notice-error: #A12E36;
+  --notice-warning: #86520D;
+  --notice-info: #345A75;
   --radius-control: 6px;
   --radius-panel: 12px;
   --font-body: 'Segoe UI', system-ui, sans-serif;
@@ -42,7 +47,7 @@
 * { box-sizing: border-box; scrollbar-width: thin; scrollbar-color: var(--text-muted) var(--bg-subtle); }
 [hidden] { display: none !important; }
 body { margin: 0; background: var(--bg-app); color: var(--text-primary); font: 15px/1.6 var(--font-body); }
-::selection { background: var(--accent-primary); color: #FFFFFF; }
+::selection { background: var(--accent-primary); color: var(--notice-text); }
 a { color: inherit; text-decoration: none; text-underline-offset: 4px; }
 a:hover { color: var(--accent-text); }
 /* ROLE-SETTINGS-LINK: a «Налаштуйте модель …» diagnostic reads as a link inside plain status text. */
@@ -51,10 +56,10 @@ a:hover { color: var(--accent-text); }
 button, .button {
   display: inline-flex; align-items: center; justify-content: center;
   min-height: 42px; padding: 9px 15px; border: 1px solid var(--accent-primary);
-  border-radius: var(--radius-control); background: var(--accent-primary); color: #FFFFFF;
+  border-radius: var(--radius-control); background: var(--accent-primary); color: var(--notice-text);
   font: 600 14px/1.5 var(--font-body); text-align: center; cursor: pointer;
 }
-button:hover, .button:hover { background: var(--accent-hover); border-color: var(--accent-hover); color: #FFFFFF; }
+button:hover, .button:hover { background: var(--accent-hover); border-color: var(--accent-hover); color: var(--notice-text); }
 button:disabled { opacity: .48; cursor: not-allowed; }
 button:disabled:hover { background: var(--accent-primary); border-color: var(--accent-primary); }
 .secondary { background: transparent; color: var(--text-secondary); border-color: var(--border-color); }
@@ -155,10 +160,10 @@ pre { white-space: pre-wrap; overflow-wrap: anywhere; font: 14px/1.7 var(--font-
 #generation-controls button, #generation-controls label { font-size: 12px; padding: 9px; }
 #live-text { white-space: pre-wrap; background: var(--bg-subtle); padding: 24px; max-height: 28rem; overflow: auto; font-family: var(--font-writing); line-height: 1.7; }
 #notice[data-kind] { color: var(--notice-text); }
-#notice[data-kind="success"] { background: #31634C; }
-#notice[data-kind="error"] { background: #A12E36; }
-#notice[data-kind="warning"] { background: #86520D; }
-#notice[data-kind="info"] { background: #345A75; }
+#notice[data-kind="success"] { background: var(--notice-success); }
+#notice[data-kind="error"] { background: var(--notice-error); }
+#notice[data-kind="warning"] { background: var(--notice-warning); }
+#notice[data-kind="info"] { background: var(--notice-info); }
 #run-status[data-kind="error"] { color: var(--error); }
 #run-status[data-kind="warning"] { color: var(--warning); }
 #run-status[data-kind="success"] { color: var(--success); }
@@ -724,16 +729,16 @@ body.ghost-open #notice { z-index: 70; }
 .writer-variant-fields { border: 0; padding: 0; margin: 12px 0 0; }
 .writer-variant-fields[hidden] { display: none; }
 /* MEMORY-SUMMARY-S07: timeline summaries in the memory panel */
-.timeline-summaries{margin-top:1.5rem;border-top:1px solid var(--border,#ccc);padding-top:1rem}
+.timeline-summaries{margin-top:1.5rem;border-top:1px solid var(--border-color);padding-top:1rem}
 .timeline-summary-row{margin:.75rem 0}
-.timeline-summary-state{color:var(--muted,#666);font-size:.9em}
+.timeline-summary-state{color:var(--text-secondary);font-size:.9em}
 .timeline-summary-text{white-space:pre-wrap}
 .timeline-summary-editor{width:100%;box-sizing:border-box}
 /* MEMORY-LOCATIONS-S07: the «Locations» section of the memory panel. */
-.story-locations{margin-top:1.5rem;border-top:1px solid var(--border,#ccc);padding-top:1rem}
+.story-locations{margin-top:1.5rem;border-top:1px solid var(--border-color);padding-top:1rem}
 .locations-page .story-locations{margin-top:0;border-top:0;padding-top:0}
 .locations-page .story-locations h2{font-size:1.1rem}
-.memory-locations-link{margin-top:1.5rem;border-top:1px solid var(--border,#ccc);padding-top:1rem}
+.memory-locations-link{margin-top:1.5rem;border-top:1px solid var(--border-color);padding-top:1rem}
 .location-row{margin:.75rem 0}
 .location-row>p{margin:.25rem 0}
 .location-description textarea{width:100%;box-sizing:border-box;min-height:4.5rem;height:auto}
