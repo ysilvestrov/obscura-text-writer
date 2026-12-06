@@ -335,9 +335,15 @@ test('«Пропустити» closes the wizard for good: the library opens and
 async function patchState(page,patch){
   await page.route('**/api/onboarding/state',async route=>{
     if(route.request().method()!=='GET')return route.continue();
-    let response;
-    try{response=await route.fetch()}catch{return}  // a read still in flight when the test ends (the page polls)
-    const body=await response.json();patch(body);
+    let response,body;
+    try{
+      response=await route.fetch();
+      body=await response.json();
+    }catch(error){
+      if(page.isClosed()||/Response has been disposed/.test(String(error)))return;
+      throw error;
+    }
+    patch(body);
     await route.fulfill({response,json:body}).catch(()=>{});
   });
 }

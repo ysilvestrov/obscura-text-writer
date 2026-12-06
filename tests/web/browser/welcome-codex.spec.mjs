@@ -36,6 +36,7 @@ test('saves the profile and completes a sample with synthetic chat results',asyn
   await page.locator('#welcome-sample').click();
   await expect(page.locator('#welcome-first-action')).toContainText('Знайти персонажів у Codex');
   await expect(page.locator('.welcome-cost')).toHaveCount(0);
+  await expect(page.locator('#welcome-first-progress')).toHaveText('Пам’ять у Codex: сцен 0 з 6');
   await page.reload();
   await expect(page.locator('#welcome-first')).toBeVisible();
   const work=page.locator('#welcome-first-action');
