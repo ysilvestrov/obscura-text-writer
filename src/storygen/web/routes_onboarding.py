@@ -3,14 +3,14 @@ from typing import Literal
 
 from fastapi import APIRouter, Request
 from fastapi.responses import JSONResponse
-from pydantic import Field
+from pydantic import Field, model_validator
 
 from ..domain import DomainModel, RevisionConflict
 from ..onboarding.ages import range_ages, write_ages
 from ..onboarding.first_scenes import first_scenes
 from ..onboarding.key_check import check_key
 from ..onboarding.bundles import bundle_options, load_bundles, materialize
-from ..onboarding.route import (ROUTE_CHANGED, DefaultRoute, apply_all, apply_all_preview, apply_route, load_route,
+from ..onboarding.route import (ROUTE_CHANGED, ClaudeChatRoute, DefaultRoute, apply_all, apply_all_preview, apply_route, load_route,
                                own_roles, route_failure, save_route)
 
 router = APIRouter()
@@ -24,11 +24,21 @@ def _openrouter(request: Request):
 
 
 class RouteUpdate(DomainModel):
-    bundle_id: Literal['cheap', 'balanced', 'best']
+    kind: Literal['openrouter', 'claude_chat'] = 'openrouter'
+    bundle_id: Literal['cheap', 'balanced', 'best'] | None = None
     budget_limit_usd: str = '5'
     run_limit_usd: str = '1'
-    writing_mode: Literal['author', 'obscura'] = 'obscura'
+    writing_mode: Literal['author', 'obscura', 'chat'] = 'obscura'
     expected_revision: int | None = Field(default=None, ge=0)
+
+    @model_validator(mode='after')
+    def fits_kind(self):
+        if self.kind == 'claude_chat':
+            if self.writing_mode == 'obscura' or self.bundle_id is not None:
+                raise ValueError('Дорога Claude має лише режим «пише чат» або «Пишу сам», без комплекту')
+        elif self.bundle_id is None or self.writing_mode == 'chat':
+            raise ValueError('Дорога OpenRouter потребує комплекту й режиму «пише Obscura» або «Пишу сам»')
+        return self
 
 
 @router.get('/api/onboarding/bundles')
@@ -48,6 +58,9 @@ def put_route(body: RouteUpdate, request: Request):
     # A stale revision fails before the catalog call and the preset write.
     if (current.revision if current else None) != body.expected_revision:
         raise RevisionConflict(ROUTE_CHANGED)
+    if body.kind == 'claude_chat':  # ONBOARDING-ROUTE-S06: no preset, bundle or limits to materialize
+        return save_route(repo, ClaudeChatRoute(kind='claude_chat', revision=0, writing_mode=body.writing_mode),
+                          body.expected_revision)
     draft = dict(kind='openrouter', revision=0, profile_id='-', profile_version=1, budget_limit_usd=body.budget_limit_usd,
                  run_limit_usd=body.run_limit_usd, writing_mode=body.writing_mode, bundle_id=body.bundle_id,
                  bundle_data_version=load_bundles().data_version)

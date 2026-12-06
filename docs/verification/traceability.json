@@ -10245,6 +10245,21 @@
       }
     },
     {
+      "id": "ONBOARDING-ROUTE-S06",
+      "requirement": "ONBOARDING-ROUTE",
+      "scope": "Запис дороги Claude, новий твір без ролей і бюджету, порожня згода, відмова «застосувати до всіх», старий маркер і невідомий вид запису.",
+      "tests": [
+        "tests/onboarding/test_route_claude.py::test_claude_route_saved_without_preset",
+        "tests/onboarding/test_route_claude.py::test_claude_route_overwrites_openrouter_with_revision",
+        "tests/onboarding/test_route_claude.py::test_route_body_must_match_kind",
+        "tests/onboarding/test_route_claude.py::test_new_story_on_claude_route_gets_mode_only",
+        "tests/onboarding/test_route_claude.py::test_library_preselects_chat_mode",
+        "tests/onboarding/test_route_claude.py::test_old_failure_marker_hidden_on_claude_route",
+        "tests/onboarding/test_route_claude.py::test_claude_route_has_no_consent_and_no_apply_all",
+        "tests/onboarding/test_route_claude.py::test_old_and_unknown_route_records"
+      ]
+    },
+    {
       "id": "ONBOARDING-KEY-S01",
       "requirement": "ONBOARDING-KEY",
       "scope": "Перевірка ключа з підміненим OpenRouter: збереження лише після 200, причини, ключ середовища, жодного виклику моделі.",
