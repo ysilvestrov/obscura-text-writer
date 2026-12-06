@@ -93,7 +93,7 @@ def test_claude_first_progress_and_next(client):
 @pytest.mark.req('ONBOARDING-WIZARD')
 def test_claude_rest_progress(client):
     repo, story, scenes = claude_book(client)
-    assert wizard_state(repo)['rest']['chat'] == {'extract': None, 'memory': {'done': 0, 'total': 1}, 'rejected': 0}
+    assert wizard_state(repo)['rest']['chat'] == {'extract': None, 'memory': {'done': 0, 'total': 1}, 'memory_writable': True, 'rejected': 0}
     opened = open_search(repo, story, scenes[2].id, scenes[2].id)
     state = wizard_state(repo)
     assert state['rest']['chat']['extract'] == {'done': 0, 'total': opened['groups_total']}
@@ -128,3 +128,25 @@ def test_openrouter_state_unchanged(client):
     state = wizard_state(repo)
     assert state['kind'] == 'openrouter' and state['first']['executor'] == 'model'
     assert state['first']['chat'] is None and state['rest']['chat'] is None
+
+
+@pytest.mark.req('ONBOARDING-WIZARD')
+def test_obscura_mode_book_never_shows_chat_memory(client):
+    repo, story, scenes = claude_book(client)
+    set_limit(repo, story.id, scenes[1].id, 0)  # set while the book was still written in the chat
+    changed = client.put(f'/api/stories/{story.id}/writing-mode',
+                         json={'writing_mode': 'obscura', 'expected_revision': repo.get_story(story.id).revision})
+    assert changed.status_code == 200, changed.text
+    publish_cards(repo, story, [card('A', 'Олена', [])])
+    apply_cast(repo, story.id, {scene.id: ['A'] for scene in scenes}, repo.get_story(story.id).revision)
+    first = wizard_state(repo)['first']
+    assert first['chat']['memory_writable'] is False and first['next'] == 'build'
+
+
+@pytest.mark.req('ONBOARDING-WIZARD')
+def test_rejections_scoped_to_range(client):
+    repo, story, scenes = claude_book(client)
+    set_limit(repo, story.id, None, 0)  # the rest's memory limit
+    note_memory_answer(repo, story.id, accepted=False)
+    state = wizard_state(repo)
+    assert state['rest']['chat']['rejected'] == 1 and state['first']['chat']['rejected'] == 0

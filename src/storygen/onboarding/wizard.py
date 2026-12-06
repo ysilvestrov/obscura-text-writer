@@ -193,14 +193,20 @@ def _chat_progress(repo, view, story, scene_ids: list[str], memory_until: str | 
     session = read_session(repo, story.id)
     limit = load_limit(repo, story.id)
     extract = None
-    if session is not None and scene_ids and (session.from_scene_id, session.until_scene_id) == (scene_ids[0], scene_ids[-1]):
+    ours = session is not None and bool(scene_ids) and (session.from_scene_id, session.until_scene_id) == (scene_ids[0], scene_ids[-1])
+    if ours:
         extract = {'done': session.groups_done, 'total': session.groups_done + len(session.checkpoint['pending'])}
+    # A book in «Obscura writes» mode: the bridge refuses the chat's memory tasks, so Claude cannot be «working» on it.
+    writable = story.writing_mode != 'obscura'
     total = len(scene_ids)
     remaining = memory_build_target(view, until_scene_id=scene_ids[-1])[1] if scene_ids else 0
     progress = {'extract': extract, 'memory': {'done': max(0, total - remaining), 'total': total},
-                'rejected': max(session.rejected_in_row if session else 0, limit.rejected_in_row)}
+                'memory_writable': writable,
+                # Rejections of this range only: the session over it, the limit set to its end.
+                'rejected': max(session.rejected_in_row if ours else 0,
+                                limit.rejected_in_row if limit.revision > 0 and limit.until_scene_id == memory_until else 0)}
     flags = {'extract_open': extract is not None and not session.done,
-             'memory_open': limit.revision > 0 and limit.until_scene_id in (memory_until, None)}
+             'memory_open': writable and limit.revision > 0 and limit.until_scene_id in (memory_until, None)}
     return progress, flags
 
 

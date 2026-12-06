@@ -135,3 +135,38 @@ def test_claude_registered_reads_the_protocol():
     assert claude_open.claude_registered(assoc=lambda scheme: 0, platform='linux') is False
     assert claude_open.claude_registered(assoc=lambda scheme: 0x80070483, platform='win32') is False
     assert claude_open.claude_registered(assoc=lambda scheme: 0 if scheme == 'claude' else 1, platform='win32') is True
+
+
+def obscura_mode(client, story):
+    changed = client.put(f'/api/stories/{story.id}/writing-mode',
+                         json={'writing_mode': 'obscura', 'expected_revision': client.app.state.repo.get_story(story.id).revision})
+    assert changed.status_code == 200, changed.text
+
+
+@pytest.mark.req('ONBOARDING-WIZARD')
+def test_memory_refused_for_obscura_mode_book(client, opened):
+    """A book imported on the OpenRouter route writes in «Obscura writes» mode: the chat may not save its memory, so the
+    wizard refuses before the limit instead of showing «Claude is working» forever (final review I-1)."""
+    story, _ = book(client)
+    obscura_mode(client, story)
+    for action in ('memory', 'rest_memory'):
+        refused = post(client, story.id, action)
+        assert refused.status_code == 400 and claude_open.CHAT_MEMORY_OBSCURA in refused.text
+    assert load_limit(client.app.state.repo, story.id).revision == 0 and opened == []
+    assert post(client, story.id, 'extract').status_code == 200  # the search writes no text of the book: any mode
+
+
+@pytest.mark.req('ONBOARDING-WIZARD')
+def test_reopen_keeps_accepted_groups(client, opened):
+    from storygen.application.chat_extract import extract_result, extract_task
+    from tests.application.test_chat_extract_task import ORIGIN, answer
+    long = ' '.join(['слово'] * 3000)
+    story, _ = book(client, [('Пірс', 'Марко махнув їй з човна. ' + long, 5000), ('Шторм', 'Олена чекала. ' + long, 4000),
+                             ('Ранок', 'Ніч.', 10)])
+    repo = client.app.state.repo
+    session = post(client, story.id, 'extract').json()['session']
+    assert session['groups_total'] >= 2
+    task = extract_task(repo, story.id)
+    extract_result(repo, story.id, task['task_fingerprint'], answer(task), ORIGIN)
+    again = post(client, story.id, 'extract').json()['session']
+    assert again['continued'] is True and again['groups_left'] == session['groups_total'] - 1

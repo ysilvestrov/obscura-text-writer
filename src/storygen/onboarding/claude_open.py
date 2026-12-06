@@ -19,6 +19,8 @@ ASSOCSTR_FRIENDLYAPPNAME = 4
 NO_REST = 'Після перших розділів у книзі немає сцен'
 CLAUDE_MISSING = 'Claude Desktop не знайдено: встановіть його з claude.ai/download або скопіюйте запит'
 CLAUDE_OPEN_OWNER_ONLY = 'Відкрити Claude може лише автор в Obscura'
+CHAT_MEMORY_OBSCURA = ("Твір у режимі «пише Obscura»: щоб пам'ять будував Claude, виберіть у налаштуваннях твору "
+                       "режим «пише чат» або «Пишу сам»")
 
 
 @lru_cache(maxsize=1)
@@ -94,5 +96,7 @@ def prepare(repo, story_id: str, action: str, restart: bool = False) -> dict:
             raise ValueError(plan['reason'])
         return {'session': open_session(repo, story_id, from_scene_id=span[0], until_scene_id=span[1],
                                         plan_fingerprint=plan['plan_fingerprint'], restart=restart)}
+    if repo.get_story(story_id).writing_mode == 'obscura':  # the bridge refuses the chat's memory tasks in this mode
+        raise ValueError(CHAT_MEMORY_OBSCURA)
     until = chosen[-1] if action == 'memory' else None
     return {'limit': set_limit(repo, story_id, until, load_limit(repo, story_id).revision)}

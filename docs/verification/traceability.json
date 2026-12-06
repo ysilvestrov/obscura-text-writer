@@ -11654,7 +11654,9 @@
         "tests/onboarding/test_wizard_claude.py::test_claude_rest_progress",
         "tests/onboarding/test_wizard_claude.py::test_stopped_model_run_ignored_on_claude_route",
         "tests/onboarding/test_wizard_claude.py::test_claude_rejections_counted",
-        "tests/onboarding/test_wizard_claude.py::test_openrouter_state_unchanged"
+        "tests/onboarding/test_wizard_claude.py::test_openrouter_state_unchanged",
+        "tests/onboarding/test_wizard_claude.py::test_obscura_mode_book_never_shows_chat_memory",
+        "tests/onboarding/test_wizard_claude.py::test_rejections_scoped_to_range"
       ]
     },
     {
@@ -11669,7 +11671,9 @@
         "tests/onboarding/test_claude_open.py::test_failed_open_is_409_too",
         "tests/onboarding/test_claude_open.py::test_query_language_and_refusals",
         "tests/onboarding/test_claude_open.py::test_query_template_contract",
-        "tests/onboarding/test_claude_open.py::test_claude_registered_reads_the_protocol"
+        "tests/onboarding/test_claude_open.py::test_claude_registered_reads_the_protocol",
+        "tests/onboarding/test_claude_open.py::test_memory_refused_for_obscura_mode_book",
+        "tests/onboarding/test_claude_open.py::test_reopen_keeps_accepted_groups"
       ]
     }
   ]
