@@ -17,10 +17,10 @@ from .bundles import KEY_ENV
 from .consent import consent_missing, consent_models
 from .estimate import expected_usd, extract_calls
 from .first_scenes import first_scenes
-from .route import readable_route
+from .route import is_claude, readable_route
 
-STEPS = ('way', 'key', 'bundle', 'mode', 'manuscript', 'first', 'result')
-NEXT = ('consent', 'wait', 'topup', 'resume', 'review', 'extract', 'ages', 'build', 'done')
+STEPS = ('way', 'claude', 'key', 'bundle', 'mode', 'manuscript', 'first', 'result')
+NEXT = ('consent', 'wait', 'topup', 'resume', 'review', 'extract', 'ages', 'build', 'chat', 'done')
 ACTIVE = frozenset({'queued', 'running', 'pause_requested', 'cancellation_requested'})
 STOPPED = frozenset({'paused', 'failed', 'interrupted', 'needs_review', 'alternative'})  # every state resume accepts
 STORY_ABSENT = 'Твір майстра не знайдено або він у кошику'
@@ -31,8 +31,8 @@ RUN_FOREIGN = 'Запуск не належить твору майстра'
 
 class WizardRecord(DomainModel):
     revision: int = 0
-    step: Literal['way', 'key', 'bundle', 'mode', 'manuscript', 'first', 'result'] | None = None
-    route_kind: Literal['openrouter'] | None = None
+    step: Literal['way', 'claude', 'key', 'bundle', 'mode', 'manuscript', 'first', 'result'] | None = None
+    route_kind: Literal['openrouter', 'claude_chat'] | None = None
     story_id: str | None = None
     extract_run_id: str | None = None
     memory_run_id: str | None = None
@@ -142,8 +142,11 @@ def _run_fact(repo, run):
 
 
 def next_action(facts: dict) -> str:
-    """The one action step 6 offers, by the spec's order (§6 «Хто веде ланцюжок»)."""
+    """The one action step 6 offers, by the spec's order (§6 «Хто веде ланцюжок»). On the Claude route (`facts['chat']`)
+    `extract` and `build` mean «open Claude», and `chat` means Claude is working: the search session of the range is open,
+    or its memory limit is set and the memory is not current yet."""
     extract, memory = facts['extract'], facts['memory']
+    chat = facts.get('chat')
     runs = [run for run in (extract, memory) if run]
     if facts['consent_missing']:
         return 'consent'
@@ -158,13 +161,13 @@ def next_action(facts: dict) -> str:
     if facts['proposal_pending']:
         return 'review'
     if facts['cards_count'] == 0 and not (extract and extract['state'] == 'completed'):
-        return 'extract'
+        return 'chat' if chat and chat['extract_open'] else 'extract'
     ages = facts['ages']
     if ages and (ages['missing'] or ages['minors'] or ages['empty_cast'] or ages.get('dangling')):
         return 'ages'
     if memory and memory['state'] in STOPPED:
         return 'resume'
-    return 'build'
+    return 'chat' if chat and chat['memory_open'] else 'build'
 
 
 def _cards_count(view) -> int:
@@ -181,7 +184,28 @@ def _prices(repo, role, words: int, scenes: int, language: str = 'uk') -> dict:
             'memory': expected_usd(repo, role, words, scenes, language)}
 
 
+def _chat_progress(repo, view, story, scene_ids: list[str], memory_until: str | None) -> tuple[dict, dict]:
+    """ONBOARDING-WIZARD-S14: the chat's progress over the range `scene_ids` (the first chapters or the rest) — the search
+    session opened over exactly this range and the scenes with current memory — with the flags `next_action` reads.
+    `memory_until` is the memory limit that covers the range: the last first chapter, or None (the end of the book)."""
+    from ..application.chat_extract import read_session
+    from ..application.chat_memory import load_limit
+    session = read_session(repo, story.id)
+    limit = load_limit(repo, story.id)
+    extract = None
+    if session is not None and scene_ids and (session.from_scene_id, session.until_scene_id) == (scene_ids[0], scene_ids[-1]):
+        extract = {'done': session.groups_done, 'total': session.groups_done + len(session.checkpoint['pending'])}
+    total = len(scene_ids)
+    remaining = memory_build_target(view, until_scene_id=scene_ids[-1])[1] if scene_ids else 0
+    progress = {'extract': extract, 'memory': {'done': max(0, total - remaining), 'total': total},
+                'rejected': max(session.rejected_in_row if session else 0, limit.rejected_in_row)}
+    flags = {'extract_open': extract is not None and not session.done,
+             'memory_open': limit.revision > 0 and limit.until_scene_id in (memory_until, None)}
+    return progress, flags
+
+
 def _first(repo, story, record) -> tuple[dict, dict | None]:
+    claude = is_claude(readable_route(repo))
     view = repo.context_view(story.id)
     scenes = sorted((s for s in view.list_scenes(story.id) if not s.trashed_at), key=lambda s: s.position)
     chosen = first_scenes(view)
@@ -190,12 +214,17 @@ def _first(repo, story, record) -> tuple[dict, dict | None]:
     until = chosen[-1] if chosen else None
     role = get_role_settings(repo, story.id).get('memory')
     proposal = current_proposal(repo, story.id)
-    facts = {'consent_missing': consent_missing(repo, story, chosen), 'extract': _run_fact(repo, _latest_run(repo, story.id, 'character_extract')),
-             'memory': _run_fact(repo, _latest_run(repo, story.id, 'rebuild_memory')), 'cards_count': _cards_count(view),
+    runs = {mode: _run_fact(repo, _latest_run(repo, story.id, mode)) for mode in ('character_extract', 'rebuild_memory')}
+    if claude:  # a model run stopped on the OpenRouter route is not resumed or topped up here: Claude does the work now
+        runs = {mode: None if fact and fact['state'] in STOPPED else fact for mode, fact in runs.items()}
+    chat, flags = _chat_progress(repo, view, story, chosen, chosen[-1] if chosen else None) if claude else (None, None)
+    facts = {'consent_missing': consent_missing(repo, story, chosen), 'extract': runs['character_extract'],
+             'memory': runs['rebuild_memory'], 'cards_count': _cards_count(view), 'chat': flags,
              'proposal_pending': proposal is not None, 'ages': range_ages(view, story, chosen),
              'memory_current': bool(chosen) and memory_build_target(view, until_scene_id=until)[1] == 0}
     first = {**facts, 'consent_models': consent_models(repo, story, facts['consent_missing']), 'scene_ids': chosen, 'titles': [by_id[id].title for id in chosen], 'words': words,
-             'until_scene_id': until, 'expected_usd': _prices(repo, role, words, len(chosen), story.language), 'next': next_action(facts)}
+             'until_scene_id': until, 'expected_usd': _prices(repo, role, words, len(chosen), story.language), 'next': next_action(facts),
+             'executor': 'chat' if claude else 'model', 'chat': chat}
     after = [scene for scene in scenes if scene.id not in set(chosen)]
     rest = None
     if after:
@@ -204,7 +233,8 @@ def _first(repo, story, record) -> tuple[dict, dict | None]:
         # Wizard polish #17: what the runs over the rest will still ask, so step 7 can say so before they stop on it.
         rest = {'from_scene_id': after[0].id, 'scene_count': len(after), 'words': rest_words,
                 'expected_usd': _prices(repo, role, rest_words, len(after), story.language),
-                'consent_missing': consent_missing(repo, story, after_ids), 'ages': range_ages(view, story, after_ids)}
+                'consent_missing': consent_missing(repo, story, after_ids), 'ages': range_ages(view, story, after_ids),
+                'chat': _chat_progress(repo, view, story, after_ids, None)[0] if claude else None}
     return first, rest
 
 
@@ -218,11 +248,15 @@ def wizard_state(repo) -> dict:
         first, rest = _first(repo, story, record)
         # Wizard polish #22: a book the runs would refuse stays at the manuscript step with the reason.
         blocked = UNRATED if story.content_rating is None else NO_SCENES if not first['scene_ids'] else None
+    # The kind the person chose at step 1 (the record) leads; a route of another kind is the one they are leaving.
+    kind = record.route_kind or (route.kind if route else None)
     if route is None and record.step in (None, 'way'):
         step = 'way'
-    elif source is None:
+    elif kind == 'claude_chat' and (route is None or route.kind != kind):
+        step = 'claude'  # ONBOARDING-WIZARD-S14: the Claude route asks no OpenRouter key
+    elif kind != 'claude_chat' and source is None:
         step = 'key'
-    elif route is None:
+    elif route is None or route.kind != kind:
         step = 'bundle'
     elif story is None or blocked:
         step = 'manuscript'
@@ -230,7 +264,7 @@ def wizard_state(repo) -> dict:
         step = 'result'
     else:
         step = 'first'
-    return {'record': record.model_dump(mode='json'), 'step': step, 'key': {'present': source is not None, 'source': source},
+    return {'record': record.model_dump(mode='json'), 'step': step, 'kind': kind, 'key': {'present': source is not None, 'source': source},
             'route': route.model_dump(mode='json') if route else None,
             'story': None if story is None else {'id': story.id, 'title': story.title, 'writing_mode': story.writing_mode,
                                                  'revision': story.revision,

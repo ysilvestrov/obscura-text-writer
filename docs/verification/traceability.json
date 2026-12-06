@@ -11641,6 +11641,20 @@
         "procedure": "docs/verification/manual.md#welcome-polish-browser",
         "reason": "check_docs.py індексує лише pytest; Playwright cases tests/web/browser/welcome.spec.mjs виконуються окремим runner, цей зв’язок не є доказом виконання."
       }
+    },
+    {
+      "id": "ONBOARDING-WIZARD-S14",
+      "requirement": "ONBOARDING-WIZARD",
+      "scope": "Стан майстра на дорозі Claude: кроки без ключа, виконавець чат, поступ сесії й пам'яті, відмови, зупинені запуски моделі й повернення до OpenRouter.",
+      "tests": [
+        "tests/onboarding/test_wizard_claude.py::test_claude_steps_skip_key",
+        "tests/onboarding/test_wizard_claude.py::test_switching_back_to_openrouter",
+        "tests/onboarding/test_wizard_claude.py::test_claude_first_progress_and_next",
+        "tests/onboarding/test_wizard_claude.py::test_claude_rest_progress",
+        "tests/onboarding/test_wizard_claude.py::test_stopped_model_run_ignored_on_claude_route",
+        "tests/onboarding/test_wizard_claude.py::test_claude_rejections_counted",
+        "tests/onboarding/test_wizard_claude.py::test_openrouter_state_unchanged"
+      ]
     }
   ]
 }

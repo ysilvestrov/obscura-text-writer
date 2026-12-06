@@ -155,8 +155,8 @@ def onboarding_sample(body: SampleIn, request: Request):
 
 class StateUpdate(DomainModel):
     expected_revision: int = Field(ge=0)
-    step: Literal['way', 'key', 'bundle', 'mode', 'manuscript', 'first', 'result'] | None = None
-    route_kind: Literal['openrouter'] | None = None
+    step: Literal['way', 'claude', 'key', 'bundle', 'mode', 'manuscript', 'first', 'result'] | None = None
+    route_kind: Literal['openrouter', 'claude_chat'] | None = None
     story_id: str | None = Field(default=None, max_length=200)
     extract_run_id: str | None = Field(default=None, max_length=200)
     memory_run_id: str | None = Field(default=None, max_length=200)
