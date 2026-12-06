@@ -56,7 +56,7 @@ export function installFirst({document,api,json,state,refresh,putState,show,fail
     const search=progress?.extract;
     return search&&search.done<search.total?
       t('welcome.codex.groups',{p0:search.done,p1:search.total}):
-      t('welcome.claude.progress_memory',{p0:progress?.memory?.done??0,p1:progress?.memory?.total??0});
+      t('welcome.codex.progress_memory',{p0:progress?.memory?.done??0,p1:progress?.memory?.total??0});
   }
   function modeHint(){
     return [el('p','welcome-unavailable',()=>t('welcome.codex.memory_mode')),
@@ -415,8 +415,8 @@ export function installFirst({document,api,json,state,refresh,putState,show,fail
       if(!isCodex)block.append(el('p',null,()=>t('welcome.claude.send_hint')));
       block.append(opener('welcome.claude.again','rest_extract'));
     }
-    if(next.kind==='rest_review')block.append(el('p',null,()=>t('welcome.result.claude_rest_review')),charactersLink());
-    if(next.kind==='rest_ages')block.append(el('p','welcome-unavailable',()=>t('welcome.result.claude_rest_ages')),charactersLink());
+    if(next.kind==='rest_review')block.append(el('p',null,()=>t(isCodex?'welcome.codex.rest_review':'welcome.result.claude_rest_review')),charactersLink());
+    if(next.kind==='rest_ages')block.append(el('p','welcome-unavailable',()=>t(isCodex?'welcome.codex.rest_ages':'welcome.result.claude_rest_ages')),charactersLink());
     if(next.kind==='rest_mode')block.append(...(isCodex?modeHint():[el('p','welcome-unavailable',()=>t('welcome.claude.memory_obscura'))]));
     if(next.kind==='rest_memory')block.append(progress(),opener(restMemoryAsked?'welcome.claude.again':'welcome.result.claude_rest_memory','rest_memory'));
     if(next.kind==='rest_done')block.append(el('p',null,()=>t('welcome.result.claude_rest_done')));
