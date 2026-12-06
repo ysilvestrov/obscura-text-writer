@@ -61,7 +61,7 @@ jobs:
           STORE_PUBLISHER_DISPLAY_NAME: ${{ inputs.publisher_display_name }}
         run: |
           $out = Join-Path $env:RUNNER_TEMP 'obscura-build'
-          $urls = @('--report-url', 'https://obscurawriter.com/report.html', '--waitlist-url', 'https://obscurawriter.com/paid.html')
+          $urls = @('--report-url', 'https://obscurawriter.com/report.html', '--waitlist-url', 'https://obscurawriter.com/paid.html?utm_source=store_app')
           $given = @($env:STORE_IDENTITY_NAME, $env:STORE_PUBLISHER, $env:STORE_PUBLISHER_DISPLAY_NAME) | Where-Object { $_ }
           if ($given.Count -gt 0) {
             if ($given.Count -lt 3) { Write-Output "::error::Partner Center identity needs all three inputs"; exit 1 }

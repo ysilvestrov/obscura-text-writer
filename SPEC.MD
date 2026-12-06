@@ -5675,7 +5675,7 @@ Restore перевіряє complete manifest, точний inventory, кожни
 #### Scenario: BUILD-EDITION-001-S05 — Відомості про застосунок
 - GIVEN запущений застосунок
 - WHEN інтерфейс запитує `GET /api/app-info`
-- THEN відповідь містить лише `edition`, `max_rating`, `long_prose`, `long_prose_trial` (LONG-PROSE-TRIAL), `version`, `support_url`, `waitlist_url`, `report_url` і `instance_id` (DESKTOP-001).
+- THEN відповідь містить лише `edition`, `max_rating`, `long_prose`, `long_prose_trial` (LONG-PROSE-TRIAL), `version`, `support_url`, `waitlist_url`, `waitlist_trial_url` (WAITLIST-001-S20), `report_url` і `instance_id` (DESKTOP-001).
 
 <a id="build-edition-001-s06"></a>
 #### Scenario: BUILD-EDITION-001-S06 — Форми рейтингу
@@ -5726,7 +5726,7 @@ Restore перевіряє complete manifest, точний inventory, кожни
 - **Повідомлення.** Ключі `rating.edition.save_limit.<вісь>` і `rating.edition.guard_limit.<вісь>` в `i18n.json` для `uk` і `en`; окремий ключ на вісь, бо `diagnostic` не перекладає значення параметра.
 - **Інтерфейс.** `web/static/app-info.js`: `appInfo()` (один запит на сторінку; у разі помилки — значення видання `full`), `allowedLevels(max, current)` (рівні до межі плюс уже збережений вищий) і `limited(max_rating)`. `rating-settings.js` ховає й вимикає недоступні варіанти, `scene-settings.js` не створює їх; обидві форми показують підказку `rating.edition.hint`. Посилання малює сервер: глобальна функція шаблонів `app_links()` у `web/app.py` читає `build_edition.current()` під час кожного рендера, `base.html` виводить `<nav class="app-links">` лише за наявності посилань (ключі `app.link.*`).
 - **Пізня відповідь.** Якщо `app-info` надходить після малювання панелі сцени, перемальовується лише панель рейтингу зі збереженням уже вибраних режиму й рівнів; форма параметрів сцени з незбереженими полями не перебудовується. Контекст письма для зовнішнього клієнта перевіряє рейтинг того самого знімка, який повертає (`rating/guard.py::enforce_rating_limit`).
-- **Адреси.** Непорожня адреса позначки має починатися з `https://` малими літерами, мати хост і не містити пробільних чи керівних символів; застосунок нічого на ці адреси не надсилає й не додає до них параметрів.
+- **Адреси.** Непорожня адреса позначки має починатися з `https://` малими літерами, мати хост і не містити пробільних чи керівних символів; застосунок нічого на ці адреси не надсилає й не додає до них параметрів, крім одного: `waitlist_trial_url` у `/api/app-info` — це `waitlist_url` з `utm_source=store_trial` (WAITLIST-001-S20).
 - **Сумісність.** Даних і міграцій не додано. Репозиторій і встановлення з вихідного коду позначки не мають і лишаються виданням `full`: шапка й форми рейтингу в ньому не змінюються. Скрипт збирання, який створює позначку, — наступний крок зміни #30.
 
 <a id="long-prose-trial"></a>
@@ -6297,7 +6297,7 @@ Workflow `.github/workflows/site.yml` SHALL на `pull_request` лише зби�
 <a id="waitlist-001"></a>
 ### Requirement: WAITLIST-001 — Список очікування платної версії
 
-Список очікування платної версії SHALL бути окремим компонентом поза застосунком: Cloudflare Worker `workers/waitlist/` (тариф Workers Free) з базою D1 і перевіркою Cloudflare Turnstile. Застосунок і міст MCP з ним не говорять: вони лише відкривають `waitlist_url` маркера збірки (BUILD-EDITION-001). Worker MUST приймати лише `POST /` з `Content-Type: application/x-www-form-urlencoded` і тілом до 4096 байтів (перевіряються і `Content-Length`, і прочитані байти), із заголовком `Origin`, що точно збігається з одним зі списку `ALLOWED_ORIGINS` (через кому). Інакше відповідь — `405`, `403`, `415` чи `413` без переадресації, з тілом `text/plain; charset=utf-8` `REFUSAL` (українською й англійською, з адресою privacy@obscurawriter.com); Turnstile і D1 при цьому не викликаються.
+Список очікування платної версії SHALL бути окремим компонентом поза застосунком: Cloudflare Worker `workers/waitlist/` (тариф Workers Free) з базою D1 і перевіркою Cloudflare Turnstile. Застосунок і міст MCP з ним не говорять: вони лише відкривають `waitlist_url` маркера збірки (BUILD-EDITION-001). Store-збірка (`store-build.yml`, `docs/packaging.md`) передає `--waitlist-url https://obscurawriter.com/paid.html?utm_source=store_app`. Після використаної безкоштовної проби (LONG-PROSE-TRIAL, стан `used`) підказка у вікні (`long-prose-trial.js::usedNotice`) і в чаті (`bridge.py::edition_hint` → `edition_refusal`) веде на `waitlist_trial_url` з `/api/app-info` — `build_edition.waitlist_with_source(waitlist_url, 'store_trial')`: наявний `utm_source` (усі входження) замінено одним `store_trial` на місці першого, інші параметри й фрагмент збережено, порожня адреса лишається порожньою. Міст зі старішим Obscura без цього поля бере `waitlist_url`. Посилання в шапці й інші підказки ведуть на `waitlist_url`. Worker MUST приймати лише `POST /` з `Content-Type: application/x-www-form-urlencoded` і тілом до 4096 байтів (перевіряються і `Content-Length`, і прочитані байти), із заголовком `Origin`, що точно збігається з одним зі списку `ALLOWED_ORIGINS` (через кому). Інакше відповідь — `405`, `403`, `415` чи `413` без переадресації, з тілом `text/plain; charset=utf-8` `REFUSAL` (українською й англійською, з адресою privacy@obscurawriter.com); Turnstile і D1 при цьому не викликаються.
 
 Поля форми: `email` (обрізання пробілів, нижній регістр, ≤ 254 символи; один `@`, видимі символи ASCII без пробілів, домен із непорожніх частин через крапку, щонайменше одна крапка), `consent` (MUST дорівнювати `yes`), `lang` (`en` → `en`, будь-що інше → `uk`), `variant` (запланована ціна, яку бачила людина під час тесту двох цін 04–06.12.2026, #408: рівно `low` чи `high`, будь-що інше чи відсутнє → `NULL`; сайт із 06.12.2026 його не надсилає), `source` (мітка посилання `utm_source`: обрізання, нижній регістр; значення зі списку `SOURCES` у `wrangler.toml` — як є, інше непорожнє → `other`, порожнє чи відсутнє → `none`) і токен `cf-turnstile-response`. Перевірки йдуть по черзі, і перша невдала визначає стан:
 1. хибна адреса чи немає згоди → `invalid`, без виклику Turnstile й D1;
@@ -6446,6 +6446,14 @@ Worker SHALL щодня (Cron Trigger `17 3 * * *`) видаляти запис�
 - THEN адреса мови стоїть рівно один раз — у блоці `#waitlist-ok`, з `target="_blank" rel="noopener noreferrer"`
 - AND сторінка мови без адреси побайтово та сама, що без розділу
 - AND адреса з `?` (зокрема `?usp=sharing` і порожнім `?`) чи `#`, не `https://`, з пробілом, без хоста, з userinfo, не рядок, розділ не об'єкт чи з чужою мовою, розділ без сторінки з `form` зупиняють збірку.
+
+<a id="waitlist-001-s20"></a>
+#### Scenario: WAITLIST-001-S20 — Мітки Store-застосунку
+- GIVEN видання `store` з `waitlist_url` `https://obscurawriter.com/paid.html?utm_source=store_app`
+- WHEN інтерфейс читає `/api/app-info`, а автор після використаної проби бачить підказку у вікні чи в чаті
+- THEN `waitlist_trial_url` — та сама адреса з `utm_source=store_trial` (рівно одна мітка; інші параметри й фрагмент збережено; порожня адреса — порожня), і підказка після використаної проби веде на неї
+- AND шапка й підказки за іншого стану проби ведуть на `waitlist_url`, а міст зі старішим Obscura без поля — теж на `waitlist_url`
+- AND `store-build.yml` і `docs/packaging.md` передають `--waitlist-url` з `utm_source=store_app`.
 
 <a id="waitlist-001-s21"></a>
 #### Scenario: WAITLIST-001-S21 — Одна ціна й мітка Store наживо
