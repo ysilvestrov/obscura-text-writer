@@ -135,7 +135,7 @@ def test_schema_and_migration_agree():
 @pytest.mark.req('WAITLIST-001')
 def test_s12_signups_are_counted_by_source(node_results):
     assert_scenario(node_results, 'S12')
-    assert wrangler()['vars']['SOURCES'] == 'fb,fb_group,reddit,reddit_ads,discord,drukarnia,arkush,ukrwriter,youtube'
+    assert wrangler()['vars']['SOURCES'] == 'fb,fb_group,reddit,reddit_ads,discord,drukarnia,arkush,ukrwriter,youtube,store_app,store_trial'
 
 
 @pytest.mark.req('WAITLIST-001')
