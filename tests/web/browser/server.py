@@ -349,6 +349,8 @@ def main():
             brief=repo.save_version(story.id,scene.id,'brief',json.dumps(dict(objective='Прогулянка',beats=[f'Крок {n}: Лєра проходить ще одну алею парку й зупиняється біля ліхтаря.' for n in range(1,26)],constraints=[],proposed_changes=[]),ensure_ascii=False),[])
             repo.set_head(scene.id,'brief',brief.id,scene.revision)
             save_role_settings(repo,story.id,'writer',RoleSettings(provider=ProviderSettings(model='synthetic-writer'),context_tokens=32768),repo.get_story(story.id).revision)
+            # WRITING-MODE-S11: a model-written book; in «chat» the unset editor would show the longer chat-path hint instead.
+            repo.update_writing_mode(story.id,'obscura',repo.get_story(story.id).revision)
             return {'story_id':story.id,'scene_id':scene.id}
 
         @app.post('/test-scene-outline')
@@ -364,8 +366,9 @@ def main():
             return {'story_id':story.id,'scene_id':scene.id,'draft_id':outline.id}
 
         @app.post('/test-author-mode')
-        def author_mode_fixture(mode: str = 'author'):
-            """R-49: a scene with a brief and a draft, in the given writing mode. Neutral text about a park walk."""
+        def author_mode_fixture(mode: str = 'author', roles: bool = False):
+            """R-49: a scene with a brief and a draft, in the given writing mode. Neutral text about a park walk.
+            WRITING-MODE-S11: `roles` sets every core role to a synthetic model, else the story has none."""
             import json
             story=rated_story('Вечірній парк')
             scene=repo.create_scene(story.id,SceneCreate(title='Ліхтарі',beats='Лєра йде парком.'))
@@ -374,6 +377,11 @@ def main():
             draft=repo.save_version(story.id,scene.id,'draft','Лєра йшла алеєю повз ліхтарі.',[brief.id])
             repo.set_head(scene.id,'draft',draft.id,repo.get_scene(scene.id).revision)
             if mode!='chat':repo.update_writing_mode(story.id,mode,repo.get_story(story.id).revision)
+            if roles:
+                from storygen.authoring.blueprints import save_role_settings
+                from storygen.providers.models import RoleSettings,ProviderSettings
+                for role in ('planner','writer','editor','memory'):
+                    save_role_settings(repo,story.id,role,RoleSettings(provider=ProviderSettings(model=f'synthetic-{role}')),repo.get_story(story.id).revision)
             return {'story_id':story.id,'scene_id':scene.id}
 
         @app.post('/test-editor-no-changes')

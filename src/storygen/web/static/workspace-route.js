@@ -8,7 +8,7 @@ import {invokeWorkspaceCommand} from './workspace-commands.js';
 import {performPrimary,primaryAction,authorMode} from './workspace-state.js';
 import {sendsText} from './memory-sends.js';
 import {compactBudgetText} from './workspace-links.js';
-import {editorLoopOperation} from './run-readiness.js';
+import {editorLoopOperation,chatStepReason} from './run-readiness.js';
 import {installRunJump} from './run-jump.js';
 import {installWorkspaceFocus} from './workspace-focus.js';
 import {installDraftVariantMenu,outlineHead} from './draft-variant.js';
@@ -55,7 +55,11 @@ function render(){
   if(state.mode==='memory')reason=reason||(!state.scene?.heads.memory?t("m_4c7c76c265f9"):state.workspaceMaterials?.memory?.stale?t("m_a304be958559"):'');
   const operation=state.workspaceReadiness?.operations[action.stage||action.mode];
   const modelAction=['plan','brief','draft','prose'].includes(state.mode)&&!!action.mode;
-  telemetry.hidden=detailsCard.hidden=!modelAction;
+  // WRITING-MODE-S11: no «model unknown» line for a step the chat does; a book with the role set keeps it. Outside
+  // «obscura» the line also waits for the readiness, so a chat book never flashes «unknown» while it loads.
+  const chatStep=modelAction?chatStepReason(state,operation):'';
+  const loading=!operation&&!!state.view?.story&&state.view.story.writing_mode!=='obscura';
+  telemetry.hidden=detailsCard.hidden=!modelAction||!!chatStep||loading;
   if(modelAction){
     let info=operation;
     if(info&&action.mode==='edit_loop')info=editorLoopOperation(info);
@@ -65,7 +69,7 @@ function render(){
     uiText(telemetry,'textContent',()=>summary?t('workspace.telemetry',{p0:summary,p1:info.calls})+(warnings.length?' ⚠':''):t('workspace.telemetry_unknown'));
     uiText(detailsCard,'textContent',()=>[t('workspace.model',{p0:models||t('workspace.unknown')}),t('workspace.volume',{p0:info?.calls??'—',p1:t(({plan:'m_3146141c9367',brief:'m_5a2ec5eaf0a1',draft:'m_e9d875d4120b',prose:'m_9c685577453c'})[state.mode])}),...(warnings.length?[t('workspace.warnings',{p0:warnings.map(diagnostic).join('; ')})]:[]),...(state.mode==='draft'?[t('workspace.copy_note')]:[]),...(state.mode==='prose'&&info?.sends&&summary?[sendsText(info.sends,summary)]:[])].join('\n'));
   }
-  if(!reason&&!state.dirty&&action.mode)reason=operation?.ready||operation?.can_confirm?'':operation?.reason||t("m_a8900573fc3e");
+  if(!reason&&!state.dirty&&action.mode)reason=operation?.ready||operation?.can_confirm?'':chatStep||operation?.reason||t("m_a8900573fc3e");
   const canStop=!!primaryController||!!state.workspacePending||(primaryRun&&activeStates.has(state.workspaceRun?.state)&&state.workspaceRun?.id===primaryRun);
   uiText(primary,"textContent",()=>(canStop?t('workspace.stop'):(primaryAction(state).label||t("m_b31265827ca7"))));primary.disabled=canStop?cancelRequested:!!reason;
   const scenes=state.view?.scenes||[],last=scenes.at(-1)?.id===state.scene?.id;

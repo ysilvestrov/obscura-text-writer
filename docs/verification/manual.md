@@ -742,6 +742,11 @@ EDIT-SENTENCE-GROUPS-S04. Автоматична частина — Playwright `
 
 WRITING-MODE-S09. Автоматична частина — Playwright `tests/web/browser/author-mode.spec.mjs` (desktop і mobile: основна дія «Писати прозу» на плані й завданні, прихована редактура прози й запуски, що пишуть прозу; «Взяти як прозу» на вкладці чернетки; перемикання режиму в іншому вікні змінює дії після повернення): `cd frontend; node node_modules/@playwright/test/cli.js test ../tests/web/browser/author-mode.spec.mjs -c playwright.config.mjs`. Цей зв’язок не є доказом виконання; фактичний запуск фіксується окремо.
 
+<a id="chat-mode-warnings-browser"></a>
+## Крок без ролі у творі, який пише чат
+
+WRITING-MODE-S11. Автоматична частина — Playwright `tests/web/browser/chat-mode-warnings.spec.mjs` (desktop і mobile, українською й англійською: твір `chat` без ролей показує на вкладках плану, завдання, чернетки й прози підказку про чат через MCP без «Роль не налаштовано: …» і «Модель і кількість викликів: невідомо», без переписування за коментарями; твір `obscura` без ролей зберігає відмову й рядок «невідомо»; твір `chat` з ролями — рядок моделі) і `tests/web/browser/editor-toolbar.spec.mjs` (розкладка рядка моделі на творі `obscura`): `cd frontend; node node_modules/@playwright/test/cli.js test ../tests/web/browser/chat-mode-warnings.spec.mjs ../tests/web/browser/editor-toolbar.spec.mjs -c playwright.config.mjs`. Цей зв’язок не є доказом виконання; фактичний запуск фіксується окремо.
+
 <a id="memory-sends-browser"></a>
 ## R-49: що отримає модель пам'яті
 
