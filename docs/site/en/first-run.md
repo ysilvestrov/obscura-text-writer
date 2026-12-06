@@ -1,14 +1,16 @@
 # First run
 
-In a few steps, the **Set up models** wizard connects Obscura to OpenRouter, picks the models and the budget, takes your manuscript and builds the memory of its first chapters. You do not need to set up roles by hand. The wizard opens by itself when the library is empty. Later, the **Set up models** link in the top bar opens it.
+In a few steps, the **Set up models** wizard connects Obscura to OpenRouter or to Claude Desktop on your Claude subscription, picks the writing mode, takes your manuscript and builds the memory of its first chapters. You do not need to set up roles by hand. The wizard opens by itself when the library is empty. Later, the **Set up models** link in the top bar opens it.
 
 You can close the wizard at any time: **Skip and go to the library**. After that the library no longer opens it by itself, and the **Set up models** link opens the wizard at the step where you stopped. The numbered step buttons at the top take you back to the steps you have already passed. Steps you have not reached yet are inactive; steps 6 and 7 open once the wizard has a book.
 
-![The first step of the wizard: choosing the way, OpenRouter active, Claude and ChatGPT marked «soon»](../../images/site/en/welcome-way-desktop.png)
+![The first step of the wizard: choosing the way, OpenRouter and the Claude subscription active, ChatGPT marked «soon»](../../images/site/en/welcome-way-desktop.png)
 
 ## The way
 
-For now, only the **OpenRouter** way is available: one key opens models from different makers, and you pay from your OpenRouter balance. The Claude and ChatGPT subscriptions are marked «soon».
+There are two ways. **OpenRouter key**: one key opens models from different makers, and you pay from your OpenRouter balance; the steps of this way are described below. **Claude subscription**: Claude builds the characters and the memory in the Claude Desktop app on your subscription, with no key and no model bundle ([The Claude way](#the-claude-way)). The ChatGPT subscription is marked «soon».
+
+You can change the way at any time: the **1. Way** button at the top takes you back to the choice.
 
 ## The OpenRouter key
 
@@ -68,6 +70,47 @@ You can close the window in the middle of a step: runs already going are finishe
 The wizard shows the characters it found, with the quote of their first mention, and the memory records. **Open the book** takes you to the workspace. **Process the rest** shows the price of the character search over the rest of the book and starts it. You review and accept the proposal on the characters page, and build the rest of the memory from the book menu, **Build memory**. If the search over the rest cannot start now, there is no button and the wizard says why. If the rest of the book will still need consent for the models or character ages, the wizard warns you in advance.
 
 ![The wizard result: a character with a quote, a memory record, «Open the book» and «Process the rest»](../../images/site/en/welcome-result-desktop.png)
+
+## The Claude way
+
+This way has no key and no bundle steps: the wizard has the steps **Way, Claude Desktop, Mode, Manuscript, Memory, Result**. Claude does the tasks in Claude Desktop, and Obscura gives it the material, takes the answers and keeps the characters and the memory.
+
+### Connecting Claude Desktop
+
+You need the Claude Desktop app for Windows ([claude.ai/download](https://claude.ai/download)). Open it at least once after installing, so that it creates its settings file.
+
+1. Press **Add Obscura to Claude Desktop**. The wizard shows which file Obscura was added to.
+2. Restart Claude Desktop: **Restart Claude now** closes Claude together with the open conversation, so the wizard asks first. **I will restart it myself** explains how to quit Claude from its icon next to the clock.
+3. Check in Claude that “obscura” is among the tools, and press **Next**. Obscura cannot see whether Claude has read the entry, so **Next** is always available.
+
+If there is no settings file, the wizard offers a fallback: **Prepare the extension file** creates `obscura.mcpb`, which you drag into the Claude Desktop settings ([Chat clients (MCP)](mcp.md#connecting)).
+
+Whether local apps work on the free Claude plan is not guaranteed. If Claude does not see Obscura, a paid Claude subscription or the OpenRouter way will help.
+
+![The Claude Desktop step: instructions, «Add Obscura to Claude Desktop», the path of the settings file and the restart choice](../../images/site/en/welcome-claude-desktop.png)
+
+### Mode and manuscript
+
+The mode step has **Claude writes** (Claude drafts the scenes in a conversation with you) and **I write myself**. The manuscript and the age rating work as on the OpenRouter way, but there is no consent for models here. If the book has sexual content, the wizard warns: Claude may refuse to work with explicit content, and then the OpenRouter way will help. The import is not blocked by this.
+
+### Characters and memory in Claude
+
+Instead of model runs, the wizard opens Claude with the request ready. There are no prices on this way: the work goes on your subscription.
+
+1. **Find the characters in Claude**: Obscura prepares the search over the first chapters and opens Claude. In Claude, press **Send**: the request is already typed.
+2. While Claude works, the wizard shows «Claude is working» and the progress: the search groups, then the memory scenes. The step updates by itself.
+3. You review and accept the proposed characters in the wizard, as on the OpenRouter way; the ages with sexual content work the same.
+4. **Build the memory in Claude**: Claude builds the memory of the first chapters.
+
+![The first chapters step on the Claude way: «Claude is working», the group progress, «Open Claude again» and «Switch to OpenRouter»](../../images/site/en/welcome-claude-first-desktop.png)
+
+If Claude stopped at the subscription limit or refused, press **Open Claude again**: the work goes on from the same place. If Claude rejected three answers in a row, the wizard explains that it may not work with explicit content and suggests the OpenRouter way. **Switch to OpenRouter** takes you back to the choice of the way.
+
+If Claude Desktop is not found, the wizard shows the request in a field with a **Copy** button: paste it into a new Claude conversation. The work is already prepared by then.
+
+A story in “Obscura writes” mode does not let Claude build the memory: the wizard says why and suggests changing the mode in the story settings.
+
+At the **Done** step Claude works through the rest of the book the same way: **Find the characters of the rest in Claude**, review of the proposal on the characters page, the participants' ages if needed, then **Build the memory of the rest in Claude**.
 
 ## An empty balance
 
