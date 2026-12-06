@@ -153,8 +153,10 @@ export function installFirst({document,api,json,state,refresh,putState,show,fail
         items.push(others)}
       return items;
     }));
-    if(proposal.protagonist)box.append(tick(selection.protagonist,()=>t('welcome.review.protagonist',{p0:names.get(proposal.protagonist.ref)||proposal.protagonist.ref}),
-      on=>{selection.protagonist=on}));
+    // Live run 06.12.2026: the protagonist's tick lives in a .welcome-review block too, or the global checkbox style stretches it.
+    if(proposal.protagonist){const hero=el('div','welcome-review');
+      hero.append(tick(selection.protagonist,()=>t('welcome.review.protagonist',{p0:names.get(proposal.protagonist.ref)||proposal.protagonist.ref}),
+        on=>{selection.protagonist=on}));box.append(hero)}
     // Wizard polish #28: the other names of existing cards are shown, since acceptBody sends them.
     group('welcome.review.names',(proposal.name_updates||[]).flatMap(update=>update.names.map(item=>{const key=`u:${update.card_id}:${item.name}`;
       return tick(selection.names.has(key),()=>t('welcome.review.name_update',{p0:names.get(update.card_id)||update.card_id,p1:item.name}),

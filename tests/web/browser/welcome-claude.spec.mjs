@@ -274,11 +274,16 @@ test('live run: a restart that loses the page says so in plain words',async({pag
 test('live run: each review checkbox sits left of its own text',async({page,request})=>{
   await claudeBook(request,'review');
   await page.goto('/welcome');
-  const box=page.locator('#welcome-first-action [data-card]').first();
-  await expect(box).toBeVisible();
-  const [input,text]=await Promise.all([box.boundingBox(),box.locator('xpath=following-sibling::span[1]').boundingBox()]);
-  expect(input.x+input.width).toBeLessThanOrEqual(text.x);
-  expect(Math.abs((input.y+input.height/2)-(text.y+text.height/2))).toBeLessThan(12);
+  await expect(page.locator('#welcome-first-action [data-card]').first()).toBeVisible();
+  // Every tick, the protagonist's included: the box sits just left of its own text, on the same line.
+  const labels=page.locator('#welcome-first-action label.checkbox');
+  expect(await labels.count()).toBeGreaterThan(3);
+  for(const label of await labels.all()){
+    const [input,text]=await Promise.all([label.locator('input').boundingBox(),label.locator('span').boundingBox()]);
+    expect(input.x+input.width).toBeLessThanOrEqual(text.x);
+    expect(text.x-(input.x+input.width)).toBeLessThan(16);
+    expect(Math.abs((input.y+input.height/2)-(text.y+text.height/2))).toBeLessThan(12);
+  }
 });
 
 test('live run: «Відкрити книгу» opens the prose of the first scene',async({page,request})=>{
