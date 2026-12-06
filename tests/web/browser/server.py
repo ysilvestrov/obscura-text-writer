@@ -942,7 +942,8 @@ def main():
             from storygen.domain import ExternalOrigin
             from storygen.onboarding.wizard import load_record
             from tests.application.test_chat_extract_task import answer
-            from tests.onboarding.helpers import current_memory
+            from storygen.memory.journal import MemoryJournal
+            from storygen.memory.service import manual_memory_context, save_memory_journal
             story_id = load_record(repo).story_id
             if body['stage'] == 'extract':
                 task = extract_task(repo, story_id)
@@ -950,10 +951,11 @@ def main():
                                       answer(task, 'Марта Ковальчук', 'Марта Ковальчук помітила це першою'),
                                       ExternalOrigin(client='Codex'))
             task = memory_task(repo, story_id)
-            while not task['done']:
+            for _ in range(task['remaining']):
                 scene = repo.get_scene(task['scene_id'])
-                prose = repo.get_version(scene.heads['prose'])
-                current_memory(repo, scene, fact=f'Пам’ять розділу «{scene.title}».', quote=prose.text.splitlines()[0][:80])
+                context = manual_memory_context(repo, scene.id, scene.revision)
+                journal = MemoryJournal(schema_version=3, source_prose_ids=list(context.sources))
+                save_memory_journal(repo, scene.id, journal, scene.revision, context)
                 task = memory_task(repo, story_id)
             return task
 

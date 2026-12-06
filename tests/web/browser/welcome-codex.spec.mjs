@@ -147,7 +147,10 @@ test('layouts fit long profile paths and keep keyboard and disabled states in bo
     const next=page.locator('#welcome-codex-next');
     await expect(next).toBeDisabled();
     await expect(page.locator('#welcome-codex-profile')).toContainText('NeutralProfile');
-    await page.locator('#welcome-codex details summary').click();
+    await page.locator('#welcome-codex details').evaluate(details=>{details.open=true});
+    const control=await page.locator('#welcome-codex-verified').boundingBox();
+    const labelBounds=await page.locator('#welcome-codex .checkbox span').boundingBox();
+    expect(control.x+control.width).toBeLessThan(labelBounds.x);
     expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBe(await page.evaluate(()=>innerWidth));
     await page.screenshot({path:testInfo.outputPath(language+'-connection.png'),fullPage:true});
     await page.locator('[data-goto="way"]').click();
