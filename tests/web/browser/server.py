@@ -349,8 +349,6 @@ def main():
             brief=repo.save_version(story.id,scene.id,'brief',json.dumps(dict(objective='Прогулянка',beats=[f'Крок {n}: Лєра проходить ще одну алею парку й зупиняється біля ліхтаря.' for n in range(1,26)],constraints=[],proposed_changes=[]),ensure_ascii=False),[])
             repo.set_head(scene.id,'brief',brief.id,scene.revision)
             save_role_settings(repo,story.id,'writer',RoleSettings(provider=ProviderSettings(model='synthetic-writer'),context_tokens=32768),repo.get_story(story.id).revision)
-            # WRITING-MODE-S11: a model-written book; in «chat» the unset editor would show the longer chat-path hint instead.
-            repo.update_writing_mode(story.id,'obscura',repo.get_story(story.id).revision)
             return {'story_id':story.id,'scene_id':scene.id}
 
         @app.post('/test-scene-outline')

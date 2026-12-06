@@ -55,20 +55,22 @@ function render(){
   if(state.mode==='memory')reason=reason||(!state.scene?.heads.memory?t("m_4c7c76c265f9"):state.workspaceMaterials?.memory?.stale?t("m_a304be958559"):'');
   const operation=state.workspaceReadiness?.operations[action.stage||action.mode];
   const modelAction=['plan','brief','draft','prose'].includes(state.mode)&&!!action.mode;
-  // WRITING-MODE-S11: no «model unknown» line for a step the chat does; a book with the role set keeps it. Outside
-  // «obscura» the line also waits for the readiness, so a chat book never flashes «unknown» while it loads.
+  // WRITING-MODE-S11: outside «obscura» the model line shows only a model it can name: no «unknown» for a step the chat
+  // does, for another refusal without roles, or while the readiness loads. A book with the role set keeps the line.
   const chatStep=modelAction?chatStepReason(state,operation):'';
-  const loading=!operation&&!!state.view?.story&&state.view.story.writing_mode!=='obscura';
-  telemetry.hidden=detailsCard.hidden=!modelAction||!!chatStep||loading;
+  const nonObscura=!!state.view?.story&&state.view.story.writing_mode!=='obscura';
+  let quiet=false;
   if(modelAction){
     let info=operation;
     if(info&&action.mode==='edit_loop')info=editorLoopOperation(info);
     const roles=Object.entries(info?.roles||{}),warnings=[...new Set([...(operation?.warnings||[]),operation?.warning].filter(value=>value&&!['Джерело: чернетка.','Джерело: поточна проза.'].includes(value)))];
     const models=roles.map(([role,value])=>`${role}: ${value.provider} / ${value.model}`).join(', ');
     const summary=roles.map(([,value])=>`${value.provider} / ${value.model}`).join(', ');
+    quiet=nonObscura&&!summary;
     uiText(telemetry,'textContent',()=>summary?t('workspace.telemetry',{p0:summary,p1:info.calls})+(warnings.length?' ⚠':''):t('workspace.telemetry_unknown'));
     uiText(detailsCard,'textContent',()=>[t('workspace.model',{p0:models||t('workspace.unknown')}),t('workspace.volume',{p0:info?.calls??'—',p1:t(({plan:'m_3146141c9367',brief:'m_5a2ec5eaf0a1',draft:'m_e9d875d4120b',prose:'m_9c685577453c'})[state.mode])}),...(warnings.length?[t('workspace.warnings',{p0:warnings.map(diagnostic).join('; ')})]:[]),...(state.mode==='draft'?[t('workspace.copy_note')]:[]),...(state.mode==='prose'&&info?.sends&&summary?[sendsText(info.sends,summary)]:[])].join('\n'));
   }
+  telemetry.hidden=detailsCard.hidden=!modelAction||quiet;
   if(!reason&&!state.dirty&&action.mode)reason=operation?.ready||operation?.can_confirm?'':chatStep||operation?.reason||t("m_a8900573fc3e");
   const canStop=!!primaryController||!!state.workspacePending||(primaryRun&&activeStates.has(state.workspaceRun?.state)&&state.workspaceRun?.id===primaryRun);
   uiText(primary,"textContent",()=>(canStop?t('workspace.stop'):(primaryAction(state).label||t("m_b31265827ca7"))));primary.disabled=canStop?cancelRequested:!!reason;
@@ -77,7 +79,10 @@ function render(){
   // The blocked-action reason stays pinned above the editor; the general consequence note scrolls under the material.
   hint.hidden=!diagnostic(reason);uiText(hint,"textContent",()=>(diagnostic(reason)));
   uiText(hintInfo,"textContent",()=>(action.target&&state.scene?.heads[action.target]?t("m_44df09bb6ff6"):state.mode==='review'?t("m_34c3cc998162"):state.mode==='memory'?t("m_e310e34e8865"):t("m_93abd76dba4c")));
-  uiText(primary,"title",()=>(diagnostic(reason)));
+  // WRITING-MODE-S11: the pinned hint stays one short line; how to run the step here goes to the note under the material.
+  const chatHint=!!chatStep&&reason===chatStep;
+  if(chatHint)uiText(hintInfo,"textContent",()=>t('workspace.chat_step_role'));
+  uiText(primary,"title",()=>(chatHint?`${t("workspace.chat_step")} ${t("workspace.chat_step_role")}`:diagnostic(reason)));
   const author=authorMode(state);
   if(author&&state.mode==='review')uiText(hintInfo,"textContent",()=>t('workspace.author_proposal'));
   const repeat=document.querySelector('#workspace-edit-prose');repeat.hidden=state.mode!=='prose'||author;repeat.disabled=busy||isActive()||state.saving;
