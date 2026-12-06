@@ -199,10 +199,21 @@ def chat_stage_result(scene_id: str,stage: Literal['brief','edit','memory'],body
     from ..application.chat_stages import ChatStageRejected, stage_result
     from .bridge_marker import guard_scene_write
     guard_scene_write(request,scene_id,stage)
+    repo=request.app.state.repo
     try:
-        return stage_result(request.app.state.repo,scene_id,stage,body.task_fingerprint,body.text,body.external_origin)
+        result=stage_result(repo,scene_id,stage,body.task_fingerprint,body.text,body.external_origin)
     except ChatStageRejected as exc:
+        _note_memory(repo,scene_id,stage,False)
         return JSONResponse({'detail':str(exc),**exc.details},status_code=422)
+    _note_memory(repo,scene_id,stage,True)
+    return result
+
+
+def _note_memory(repo,scene_id: str,stage: str,accepted: bool) -> None:
+    """CHARACTER-EXTRACT-S19: the chat memory limit counts rejected memory answers in a row."""
+    if stage=='memory':
+        from ..application.chat_memory import note_memory_answer
+        note_memory_answer(repo,repo.get_scene(scene_id).story_id,accepted)
 
 
 @router.post('/api/scenes/{scene_id}/draft')

@@ -180,6 +180,8 @@ def create_app(settings: AppSettings, *, gateway_factory=None,evaluator_factory=
     app.include_router(settings_router)
     from .routes_rating import router as rating_router
     app.include_router(rating_router)
+    from .routes_chat_extract import router as chat_extract_router
+    app.include_router(chat_extract_router)
     from .routes_memory_entities import router as memory_entities_router
     app.include_router(memory_entities_router)
     from .routes_memory_facts import router as memory_facts_router

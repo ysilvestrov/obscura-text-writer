@@ -195,6 +195,10 @@ class Repository:
         from .run_store import save_run_in_transaction
         return save_run_in_transaction(self, db, run)
 
+    def insert_run_in_transaction(self, db, run):
+        from .run_store import insert_run_in_transaction
+        return insert_run_in_transaction(self, db, run)
+
     def requeue_run(self, run):
         from .run_store import requeue_run
         return requeue_run(self, run)

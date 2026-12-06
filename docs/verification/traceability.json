@@ -4485,6 +4485,77 @@
       ]
     },
     {
+      "id": "CHARACTER-EXTRACT-S16",
+      "requirement": "CHARACTER-EXTRACT",
+      "scope": "План чату: без ролі, бюджету й політики; відбиток без моделі; причини прози й діапазону.",
+      "tests": [
+        "tests/characters/test_extract_plan_chat.py::test_chat_plan_ready_without_memory_role",
+        "tests/characters/test_extract_plan_chat.py::test_chat_plan_ignores_budget_limit",
+        "tests/characters/test_extract_plan_chat.py::test_chat_fingerprint_ignores_the_model",
+        "tests/characters/test_extract_plan_chat.py::test_chat_fingerprint_follows_prose",
+        "tests/characters/test_extract_plan_chat.py::test_chat_plan_keeps_prose_and_range_reasons",
+        "tests/characters/test_extract_plan_chat.py::test_chat_extractor_uses_role_or_chat_defaults"
+      ]
+    },
+    {
+      "id": "CHARACTER-EXTRACT-S17",
+      "requirement": "CHARACTER-EXTRACT",
+      "scope": "Сесія чату: відкриття, продовження, заміна, 409/400/422, CAS ревізії.",
+      "tests": [
+        "tests/application/test_chat_extract_session.py::test_open_creates_a_session_in_any_mode",
+        "tests/application/test_chat_extract_session.py::test_reopen_same_range_continues",
+        "tests/application/test_chat_extract_session.py::test_restart_replaces",
+        "tests/application/test_chat_extract_session.py::test_other_range_replaces",
+        "tests/application/test_chat_extract_session.py::test_done_session_is_replaced",
+        "tests/application/test_chat_extract_session.py::test_changed_plan_is_409",
+        "tests/application/test_chat_extract_session.py::test_not_ready_plan_is_refused",
+        "tests/application/test_chat_extract_session.py::test_save_session_is_compare_and_swap",
+        "tests/application/test_chat_extract_session.py::test_route_opens_session",
+        "tests/application/test_chat_extract_session.py::test_chat_task_routes_are_guarded_for_long_prose"
+      ]
+    },
+    {
+      "id": "CHARACTER-EXTRACT-S18",
+      "requirement": "CHARACTER-EXTRACT",
+      "scope": "Завдання й відповіді чату, 422/409/404, публікація завершеного запуску, межа викликів, external_origin.",
+      "tests": [
+        "tests/application/test_chat_extract_task.py::test_task_describes_first_group",
+        "tests/application/test_chat_extract_task.py::test_no_session_is_lookup_error",
+        "tests/application/test_chat_extract_task.py::test_good_answer_moves_to_next_group",
+        "tests/application/test_chat_extract_task.py::test_bad_answer_is_rejected_and_counted",
+        "tests/application/test_chat_extract_task.py::test_same_group_twice_is_stale",
+        "tests/application/test_chat_extract_task.py::test_changed_prose_is_409",
+        "tests/application/test_chat_extract_task.py::test_concurrent_answers_one_wins",
+        "tests/application/test_chat_extract_task.py::test_last_group_publishes_completed_run",
+        "tests/application/test_chat_extract_task.py::test_repeated_last_answer_returns_done",
+        "tests/application/test_chat_extract_task.py::test_proposal_accepts_like_a_model_one",
+        "tests/application/test_chat_extract_task.py::test_later_model_run_supersedes_chat",
+        "tests/application/test_chat_extract_task.py::test_unfit_group_is_halved_before_the_task",
+        "tests/application/test_chat_extract_task.py::test_spent_calls_publish_a_partial_proposal",
+        "tests/application/test_chat_extract_task.py::test_routes",
+        "tests/application/test_chat_extract_task.py::test_queue_refuses_external_origin"
+      ]
+    },
+    {
+      "id": "CHARACTER-EXTRACT-S19",
+      "requirement": "CHARACTER-EXTRACT",
+      "scope": "Межа пам'яті чату, наступне завдання з фактів, склад сцен, відмови й лічильник відхилень.",
+      "tests": [
+        "tests/application/test_chat_memory.py::test_next_task_is_first_scene_without_memory",
+        "tests/application/test_chat_memory.py::test_limit_stops_at_until",
+        "tests/application/test_chat_memory.py::test_target_advances_after_accept",
+        "tests/application/test_chat_memory.py::test_cast_mismatch_is_409",
+        "tests/application/test_chat_memory.py::test_scene_without_prose_is_refused",
+        "tests/application/test_chat_memory.py::test_bad_limits_are_refused",
+        "tests/application/test_chat_memory.py::test_rejections_count_only_with_a_limit",
+        "tests/application/test_chat_memory.py::test_routes",
+        "tests/application/test_chat_memory.py::test_obscura_mode_gives_no_chat_task",
+        "tests/application/test_chat_memory.py::test_obscura_mode_refusal_comes_before_the_task",
+        "tests/application/test_chat_memory.py::test_empty_book_refuses_bad_limits",
+        "tests/application/test_chat_memory.py::test_cast_follows_the_read_snapshot"
+      ]
+    },
+    {
       "id": "CHARACTER-NAMES-S01",
       "requirement": "CHARACTER-NAMES",
       "scope": "Позначка інших імен двома мовами; розпізнавання в плані, «Знайомий з:», оповідачі й «Протагоніст:» за будь-яким ім’ям.",
@@ -8357,6 +8428,25 @@
         "tests/mcp/test_bridge_fact_check.py::test_findings_are_read_only",
         "tests/mcp/test_bridge_fact_check.py::test_chat_changes_no_threshold_and_no_finding",
         "tests/mcp/test_bridge_fact_check.py::test_tools_and_actions"
+      ]
+    },
+    {
+      "id": "MCP-BRIDGE-S59",
+      "requirement": "MCP-BRIDGE",
+      "scope": "open_character_search, етап character_extract, усі режими, помилки інструмента.",
+      "tests": [
+        "tests/mcp/test_bridge_chat_extract.py::test_character_search_by_the_chat",
+        "tests/mcp/test_bridge_chat_extract.py::test_stage_scope_of_character_extract",
+        "tests/mcp/test_bridge_chat_extract.py::test_changed_prose_points_to_open_character_search"
+      ]
+    },
+    {
+      "id": "MCP-BRIDGE-S60",
+      "requirement": "MCP-BRIDGE",
+      "scope": "set_memory_limit, memory зі story_id, збереження зі scene_id завдання.",
+      "tests": [
+        "tests/mcp/test_bridge_chat_extract.py::test_memory_of_a_range_by_the_chat",
+        "tests/mcp/test_bridge_chat_extract.py::test_memory_scene_task_unchanged"
       ]
     },
     {

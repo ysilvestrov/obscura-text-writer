@@ -35,6 +35,13 @@ def save_run_in_transaction(repo, db, run):
     return run
 
 
+def insert_run_in_transaction(repo, db, run):
+    """A new run written on the caller's open write transaction (a completed chat search, CHARACTER-EXTRACT-S18)."""
+    repo._active_story(db, run.story_id)
+    db.execute('INSERT INTO runs VALUES(?,?,?,?,?)', (run.id, run.story_id, run.request_id, run.state, run.model_dump_json()))
+    return run
+
+
 def requeue_run(repo, run):
     with repo.db.connection() as db:
         db.execute('BEGIN IMMEDIATE')

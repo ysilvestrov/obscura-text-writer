@@ -67,6 +67,8 @@ class RunCoordinator:
         skipped_language=[]  # scenes whose automatic evaluation is skipped for their language (STORY-LANGUAGE-S06)
         if not request_id or len(request_id)>200:
             raise ValueError('Потрібен request_id до 200 символів')
+        if request.external_origin is not None:  # CHARACTER-EXTRACT-S18: only a chat session records a chat client
+            raise ValueError('external_origin записує лише сесія чату, не запуск моделі')
         from .edit_pass import resolve_edit_pass_limit
         existing=self.repo.find_run_by_request_id(request_id)
         request=resolve_edit_pass_limit(self.repo,request,existing)
