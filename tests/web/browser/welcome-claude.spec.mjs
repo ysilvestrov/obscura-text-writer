@@ -158,6 +158,8 @@ test('no Claude Desktop → the request to copy',async({page,request,context})=>
   await expect(missing.locator('a[href="https://claude.ai/download"]')).toBeVisible();
   await expect(page.locator('#welcome-first-action')).toHaveAttribute('data-kind','chat');  // the work is prepared all the same
   await expect(missing).toBeVisible();
+  await expect(page.locator('#welcome-first-action')).toContainText('Вставте скопійований запит');
+  await expect(page.locator('#welcome-first-action')).not.toContainText('Надіслати');
   await missing.getByRole('button',{name:'Копіювати'}).click();
   expect(await page.evaluate(()=>navigator.clipboard.readText())).toMatch(/Пірс на світанку/);
   expect(await opened(request)).toHaveLength(0);
@@ -175,7 +177,7 @@ test('three refusals → the explanation and «Перейти на OpenRouter»'
   await claudeBook(request,'rejected');
   await page.goto('/welcome');
   await expect(page.locator('#welcome-first-action')).toHaveAttribute('data-kind','chat');
-  await expect(page.locator('#welcome-first-action')).toContainText('відхилив');
+  await expect(page.locator('#welcome-first-action')).toContainText('не дав придатної відповіді');
   await page.locator('#welcome-first-action').getByRole('button',{name:'Перейти на OpenRouter'}).click();
   await expect(page.locator('#welcome')).toHaveAttribute('data-step','way');
 });
@@ -223,4 +225,17 @@ test('step 7 on Claude: the rest in Claude',async({page,request})=>{
   expect((await sent).postDataJSON()).toMatchObject({action:'rest_extract',story_id:book.story_id});
   await expect(page.locator('#welcome-result-claude')).toContainText('група 1 з');
   expect(await opened(request)).toHaveLength(1);
+});
+
+test('a mode picked before the route is saved stays after going back to the bundle',async({page,request})=>{
+  await reset(request,{env_key:'sk-or-v1-good'});
+  await page.goto('/welcome');
+  await page.locator('#welcome-way-openrouter').click();
+  await page.locator('#welcome-key-next').click();
+  await page.locator('#welcome-bundles input[value="balanced"]').check();
+  await page.locator('#welcome-bundle-next').click();
+  await page.locator('input[name="welcome-mode"][value="author"]').check();
+  await page.locator('[data-goto="bundle"]').click();
+  await page.locator('#welcome-bundle-next').click();
+  await expect(page.locator('input[name="welcome-mode"][value="author"]')).toBeChecked();
 });

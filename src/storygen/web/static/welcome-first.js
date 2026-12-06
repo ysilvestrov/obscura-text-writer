@@ -5,7 +5,7 @@
 // the actions open Claude through the server instead of starting runs, and the page follows Claude's answers in the facts.
 import {t,uiText,diagnostic,getLocale} from "/static/i18n.js";
 import {acceptBody,defaultSelection} from "/static/character-extract.js";
-import {firstAction,progressLine,memoryRows,chatProgress,chatAction,REJECTED_LIMIT,restChatAction} from "/static/welcome-state.js";
+import {firstAction,progressLine,memoryRows,chatProgress,chatAction,REJECTED_LIMIT,restChatAction,queryFor} from "/static/welcome-state.js";
 
 const POLL_MS=2000;  // as run-progress.js
 const CHAT_POLL_MS=3000,REST_POLL_MS=5000;  // ONBOARDING-WIZARD-S17: Claude saves its answers through the bridge
@@ -33,30 +33,31 @@ export function installFirst({document,api,json,state,refresh,putState,show,fail
   const actions=(...nodes)=>{const row=el('p','actions');row.append(...nodes);return row};
   // Wizard polish #24: a preview that is not ready says why instead of a price and a button that would be refused.
   const unavailable=reason=>el('p','welcome-unavailable',()=>reason?diagnostic(reason):t('welcome.first.unknown_reason'));
-  async function again(){const ask=epoch;await refresh();if(ask===epoch)draw()}  // stop() during the read leaves the page where it is
+  async function again(ask=epoch){await refresh();if(ask===epoch)draw()}  // stop() during the read leaves the page where it is
 
   // ONBOARDING-WIZARD-S17: on the Claude way the server prepares the work and opens Claude with its own request. Without
   // Claude Desktop (409 claude_missing) the request stays on the page to copy — the work is prepared all the same.
   const claudeWay=()=>state().first?.executor==='chat';
-  let lastQuery=null;
-  function drawMissing(id){
-    const block=$(id);
-    block.hidden=!lastQuery;
-    if(!lastQuery)return;
-    block.querySelector('textarea').value=lastQuery;
+  let lastQuery=null;  // {action, query} of the last 409 claude_missing
+  function drawMissing(id,action){
+    const block=$(id),query=queryFor(lastQuery,action);
+    block.hidden=!query;
+    if(!query)return false;
+    block.querySelector('textarea').value=query;
     const copied=block.querySelector('.welcome-claude-copied');say(copied,()=>'');
     block.querySelector('.welcome-claude-copy').onclick=async()=>{
       try{await navigator.clipboard.writeText(block.querySelector('textarea').value);say(copied,()=>t('welcome.claude.copied'))}
       catch(error){say(copied,()=>diagnostic(error.message))}
     };
+    return true;
   }
   async function openClaude(action,missingId){
     try{await api('/api/onboarding/claude/open',json('POST',{action,story_id:state().story.id}));lastQuery=null}
     catch(error){
       if(error.status!==409||error.data?.reason!=='claude_missing')throw error;
-      lastQuery=error.data.query;
+      lastQuery={action,query:error.data.query};
     }
-    drawMissing(missingId);
+    drawMissing(missingId,action);
   }
   const chatKey=first=>JSON.stringify([first?.next,first?.chat]);
 
@@ -70,7 +71,7 @@ export function installFirst({document,api,json,state,refresh,putState,show,fail
     else{const line=progressLine(first);say($('welcome-first-progress'),()=>t(line.key,{p0:t(line.p0),p1:t(line.p1)}))}
     const action=firstAction(first);
     box.dataset.kind=action.kind;box.replaceChildren();
-    drawMissing('welcome-claude-missing');
+    $('welcome-claude-missing').hidden=true;  // each Claude action shows its own request (claudeMissing)
     const render=claudeWay()&&{extract:claudeExtract,build:claudeBuild,chat}[action.kind]||{extract,review,ages,build,wait,resume,topup}[action.kind];
     if(action.kind==='consent'){show('manuscript');return}
     if(action.kind==='done'){show('result');return}
@@ -93,22 +94,27 @@ export function installFirst({document,api,json,state,refresh,putState,show,fail
     })));
   }
 
+  // The epoch is taken at the click: leaving step 6 during the request never redraws it (wizard polish #27).
+  const openThen=action=>async()=>{const ask=epoch;await openClaude(action,'welcome-claude-missing');await again(ask)};
   async function claudeExtract(action,first){
     box.append(el('p',null,()=>t('welcome.claude.extract_about')));
     if(first.chat?.extract?.stale)box.append(el('p','welcome-unavailable',()=>t('welcome.claude.stale')));
-    box.append(actions(go('welcome.first.claude_extract',async()=>{await openClaude('extract','welcome-claude-missing');await again()})));
+    drawMissing('welcome-claude-missing','extract');
+    box.append(actions(go('welcome.first.claude_extract',openThen('extract'))));
   }
   async function claudeBuild(action,first){
     box.append(el('p',null,()=>t('welcome.claude.build_about')));
     if(first.chat?.memory_writable===false){box.append(el('p','welcome-unavailable',()=>t('welcome.claude.memory_obscura')));return}
-    box.append(actions(go('welcome.first.claude_build',async()=>{await openClaude('memory','welcome-claude-missing');await again()})));
+    drawMissing('welcome-claude-missing','memory');
+    box.append(actions(go('welcome.first.claude_build',openThen('memory'))));
   }
   // Claude works: the request is in Claude; the page reads the facts again and redraws only when they change.
   async function chat(action,first,ask){
-    box.append(el('p',null,()=>t('welcome.claude.working')),el('p',null,()=>t('welcome.claude.send_hint')));
+    const copying=drawMissing('welcome-claude-missing',chatAction(first));  // no Claude Desktop: the request is pasted by hand
+    box.append(el('p',null,()=>t('welcome.claude.working')),el('p',null,()=>t(copying?'welcome.claude.paste_hint':'welcome.claude.send_hint')));
     if((first.chat?.rejected??0)>=REJECTED_LIMIT)box.append(el('p','welcome-unavailable',()=>t('welcome.claude.rejected',{p0:first.chat.rejected})));
     const way=el('button','secondary',()=>t('welcome.claude.to_openrouter'));way.type='button';way.addEventListener('click',()=>show('way'));
-    box.append(actions(go('welcome.claude.again',async()=>{await openClaude(chatAction(first),'welcome-claude-missing');await again()})),
+    box.append(actions(go('welcome.claude.again',openThen(chatAction(first)))),
       el('p','muted',()=>t('welcome.claude.refused_hint')),actions(way));
     const seen=chatKey(first);
     const poll=async()=>{
@@ -303,7 +309,7 @@ export function installFirst({document,api,json,state,refresh,putState,show,fail
   function restInClaude(ask){
     const current=state(),rest=current.rest,next=restChatAction(current),block=$('welcome-result-claude');
     block.hidden=next.kind==='rest_none';block.dataset.kind=next.kind;block.replaceChildren();
-    drawMissing('welcome-result-claude-missing');
+    drawMissing('welcome-result-claude-missing',{rest_extract:'rest_extract',rest_wait:'rest_extract',rest_memory:'rest_memory'}[next.kind]);
     if(next.kind==='rest_none')return;
     const progress=()=>{const line=chatProgress(rest.chat);return el('p',null,()=>t(line.key,line.params))};
     const charactersLink=()=>{const link=el('a','button',()=>t('welcome.result.characters_link'));

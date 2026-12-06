@@ -107,7 +107,10 @@ export function restChatAction(state){
   if(unfinished(chat.extract))return {kind:'rest_wait'};
   if(state.first?.proposal_pending)return {kind:'rest_review'};
   const ages=state.rest.ages;
-  if(ages&&(ages.missing?.length||ages.minors?.length||ages.empty_cast?.length))return {kind:'rest_ages'};
+  if(ages&&(ages.missing?.length||ages.minors?.length||ages.empty_cast?.length||ages.dangling?.length))return {kind:'rest_ages'};
   if(chat.memory_writable===false)return {kind:'rest_mode'};
   return {kind:(chat.memory?.done??0)<(chat.memory?.total??0)?'rest_memory':'rest_done'};
 }
+
+// The request kept after a 409 claude_missing ({action, query}) is shown only beside the action it was made for.
+export const queryFor=(last,action)=>last?.action===action?last.query:null;

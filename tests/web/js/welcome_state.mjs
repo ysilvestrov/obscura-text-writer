@@ -118,3 +118,11 @@ for(const ages of [{missing:[{card_id:'A'}],minors:[],empty_cast:[]},{missing:[]
 assert.deepEqual(restChatAction(restState(restChat({done:2,total:2,stale:false}),{ages:{missing:[],minors:[],empty_cast:[]}})),{kind:'rest_memory'});
 assert.deepEqual(restChatAction(restState(restChat({done:2,total:2,stale:false},{done:0,total:2},false))),{kind:'rest_mode'});
 assert.deepEqual(restChatAction(restState(restChat({done:2,total:2,stale:false},{done:2,total:2}))),{kind:'rest_done'});
+
+// Final review: a cast naming a missing card blocks the rest's memory too; the copied request belongs to one action only.
+assert.deepEqual(restChatAction(restState(restChat({done:2,total:2,stale:false}),{ages:{missing:[],minors:[],empty_cast:[],dangling:[{card_id:'X',scene_ids:['s3']}]}})),{kind:'rest_ages'});
+const {queryFor}=await import(pathToFileURL(process.argv[2]+'/src/storygen/web/static/welcome-state.js'));
+assert.equal(queryFor({action:'extract',query:'q'},'extract'),'q');
+assert.equal(queryFor({action:'extract',query:'q'},'memory'),null);
+assert.equal(queryFor({action:'memory',query:'q'},'rest_memory'),null);
+assert.equal(queryFor(null,'extract'),null);

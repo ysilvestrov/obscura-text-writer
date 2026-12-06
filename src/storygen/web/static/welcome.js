@@ -144,14 +144,16 @@ export function installWelcome({document}){
   // Step 4: one PUT /api/onboarding/route with the bundle, the budget and the mode; then the books already there.
   // On the Claude way the cards are «Пише Claude» and «Пишу сам», on OpenRouter «Пишу з ШІ» and «Пишу сам».
   const claudeWay=()=>routeKind(state)==='claude_chat';
+  let modeKind=null;  // the way the mode cards were last drawn for
   function drawMode(){
     $('welcome-apply-all').hidden=true;$('welcome-mode-error').hidden=true;
-    const kind=claudeWay()?'claude_chat':'openrouter',choice=modeChoice(kind,state.route);
-    for(const input of document.querySelectorAll('input[name="welcome-mode"]')){
-      const card=input.closest('label');
-      card.hidden=!!card.dataset.kind&&card.dataset.kind!==kind;
-      input.checked=input.value===choice;
-    }
+    const kind=claudeWay()?'claude_chat':'openrouter',inputs=[...document.querySelectorAll('input[name="welcome-mode"]')];
+    const fits=input=>!input.closest('label').dataset.kind||input.closest('label').dataset.kind===kind;
+    // A choice made on this way stays until a route of this kind is saved; switching ways starts from the default.
+    const kept=state.route?.kind===kind||modeKind!==kind?null:inputs.find(input=>input.checked&&fits(input))?.value;
+    modeKind=kind;
+    const choice=kept??modeChoice(kind,state.route);
+    for(const input of inputs){input.closest('label').hidden=!fits(input);input.checked=input.value===choice}
   }
   async function saveClaudeRoute(mode){
     const button=$('welcome-mode-next'),error=$('welcome-mode-error');

@@ -104,9 +104,9 @@ Instead of model runs, the wizard opens Claude with the request ready. There are
 
 ![The first chapters step on the Claude way: «Claude is working», the group progress, «Open Claude again» and «Switch to OpenRouter»](../../images/site/en/welcome-claude-first-desktop.png)
 
-If Claude stopped at the subscription limit or refused, press **Open Claude again**: the work goes on from the same place. If Claude rejected three answers in a row, the wizard explains that it may not work with explicit content and suggests the OpenRouter way. **Switch to OpenRouter** takes you back to the choice of the way.
+If Claude stopped at the subscription limit or refused, press **Open Claude again**: the work goes on from the same place. If Obscura did not accept Claude's answer three times in a row, the wizard explains that Claude gave no usable answer and suggests opening Claude again or switching to the OpenRouter way. **Switch to OpenRouter** takes you back to the choice of the way.
 
-If Claude Desktop is not found, the wizard shows the request in a field with a **Copy** button: paste it into a new Claude conversation. The work is already prepared by then.
+If Claude Desktop is not found, the wizard shows the request in a field with a **Copy** button: paste it into a new Claude conversation and send it. The work is already prepared by then.
 
 A story in “Obscura writes” mode does not let Claude build the memory: the wizard says why and suggests changing the mode in the story settings.
 
