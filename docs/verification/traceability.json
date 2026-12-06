@@ -4552,7 +4552,8 @@
         "tests/application/test_chat_memory.py::test_obscura_mode_gives_no_chat_task",
         "tests/application/test_chat_memory.py::test_obscura_mode_refusal_comes_before_the_task",
         "tests/application/test_chat_memory.py::test_empty_book_refuses_bad_limits",
-        "tests/application/test_chat_memory.py::test_cast_follows_the_read_snapshot"
+        "tests/application/test_chat_memory.py::test_cast_follows_the_read_snapshot",
+        "tests/application/test_chat_memory.py::test_same_limit_keeps_rejections"
       ]
     },
     {
@@ -10245,6 +10246,21 @@
       }
     },
     {
+      "id": "ONBOARDING-ROUTE-S06",
+      "requirement": "ONBOARDING-ROUTE",
+      "scope": "Запис дороги Claude, новий твір без ролей і бюджету, порожня згода, відмова «застосувати до всіх», старий маркер і невідомий вид запису.",
+      "tests": [
+        "tests/onboarding/test_route_claude.py::test_claude_route_saved_without_preset",
+        "tests/onboarding/test_route_claude.py::test_claude_route_overwrites_openrouter_with_revision",
+        "tests/onboarding/test_route_claude.py::test_route_body_must_match_kind",
+        "tests/onboarding/test_route_claude.py::test_new_story_on_claude_route_gets_mode_only",
+        "tests/onboarding/test_route_claude.py::test_library_preselects_chat_mode",
+        "tests/onboarding/test_route_claude.py::test_old_failure_marker_hidden_on_claude_route",
+        "tests/onboarding/test_route_claude.py::test_claude_route_has_no_consent_and_no_apply_all",
+        "tests/onboarding/test_route_claude.py::test_old_and_unknown_route_records"
+      ]
+    },
+    {
       "id": "ONBOARDING-KEY-S01",
       "requirement": "ONBOARDING-KEY",
       "scope": "Перевірка ключа з підміненим OpenRouter: збереження лише після 200, причини, ключ середовища, жодного виклику моделі.",
@@ -11626,6 +11642,42 @@
         "procedure": "docs/verification/manual.md#welcome-polish-browser",
         "reason": "check_docs.py індексує лише pytest; Playwright cases tests/web/browser/welcome.spec.mjs виконуються окремим runner, цей зв’язок не є доказом виконання."
       }
+    },
+    {
+      "id": "ONBOARDING-WIZARD-S14",
+      "requirement": "ONBOARDING-WIZARD",
+      "scope": "Стан майстра на дорозі Claude: кроки без ключа, виконавець чат, поступ сесії й пам'яті, відмови, зупинені запуски моделі й повернення до OpenRouter.",
+      "tests": [
+        "tests/onboarding/test_wizard_claude.py::test_claude_steps_skip_key",
+        "tests/onboarding/test_wizard_claude.py::test_switching_back_to_openrouter",
+        "tests/onboarding/test_wizard_claude.py::test_claude_first_progress_and_next",
+        "tests/onboarding/test_wizard_claude.py::test_claude_rest_progress",
+        "tests/onboarding/test_wizard_claude.py::test_stopped_model_run_ignored_on_claude_route",
+        "tests/onboarding/test_wizard_claude.py::test_claude_rejections_counted",
+        "tests/onboarding/test_wizard_claude.py::test_openrouter_state_unchanged",
+        "tests/onboarding/test_wizard_claude.py::test_obscura_mode_book_never_shows_chat_memory",
+        "tests/onboarding/test_wizard_claude.py::test_rejections_scoped_to_range",
+        "tests/onboarding/test_wizard_claude.py::test_stale_search_session_asks_to_reopen",
+        "tests/onboarding/test_wizard_claude.py::test_rest_memory_progress_counts_only_the_rest"
+      ]
+    },
+    {
+      "id": "ONBOARDING-WIZARD-S15",
+      "requirement": "ONBOARDING-WIZARD",
+      "scope": "Підготовка роботи, запит із шаблону, посилання claude://, відсутній Claude Desktop, відмова мосту; живий прогін Claude Desktop — ручна процедура PR 3.",
+      "tests": [
+        "tests/onboarding/test_claude_open.py::test_open_extract_opens_or_continues",
+        "tests/onboarding/test_claude_open.py::test_open_memory_sets_limit_and_cast",
+        "tests/onboarding/test_claude_open.py::test_open_rest_extract_ranges",
+        "tests/onboarding/test_claude_open.py::test_claude_missing_is_409_with_query",
+        "tests/onboarding/test_claude_open.py::test_failed_open_is_409_too",
+        "tests/onboarding/test_claude_open.py::test_query_language_and_refusals",
+        "tests/onboarding/test_claude_open.py::test_query_template_contract",
+        "tests/onboarding/test_claude_open.py::test_claude_registered_reads_the_protocol",
+        "tests/onboarding/test_claude_open.py::test_memory_refused_for_obscura_mode_book",
+        "tests/onboarding/test_claude_open.py::test_reopen_keeps_accepted_groups",
+        "tests/web/test_long_prose_guard.py::test_every_write_route_is_guarded_or_allowed_with_a_reason"
+      ]
     }
   ]
 }

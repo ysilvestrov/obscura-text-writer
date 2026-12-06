@@ -76,6 +76,24 @@ def memory_build_buildable(view, count: int, until_scene_id: str | None = None) 
     return count > 0 and all(finished_prose(view, scene) for scene in scenes[len(scenes) - count:])
 
 
+def current_memory_count(view, scene_ids, proposal=None) -> int:
+    """How many of `scene_ids` have valid memory by the rule of `memory_build_target` (head present and valid, cast as
+    proposed): the wizard's progress over a range (ONBOARDING-WIZARD-S14), whatever the scenes before it hold."""
+    if proposal is None:
+        from ..storage.scene_cast import propose_cast, view_cards
+        try:
+            proposal = propose_cast(view, view_cards(view))
+        except (ValueError, KeyError, OSError):
+            proposal = {}
+    count = 0
+    for scene_id in scene_ids:
+        scene = view.scenes[scene_id]
+        memory_id = scene.heads.get('memory')
+        if memory_id and _memory_valid(view, memory_id, scene) and proposal.get(scene.id, scene.character_ids) == scene.character_ids:
+            count += 1
+    return count
+
+
 def _memory_valid(view, memory_id, scene) -> bool:
     """The memory head was built for the scene as it is: not flagged stale and, with a snapshot, over the same cast.
     Freshness (inputs changed, link verdicts) is not consulted (coordinator, 25.11.2026: review M-3 reverted); such
