@@ -180,3 +180,16 @@ def test_cast_follows_the_read_snapshot(tmp_path, monkeypatch):
     with pytest.raises(RevisionConflict):
         set_limit(repo, story.id, None, 0)
     assert repo.get_scene(scenes[0].id).character_ids == []
+
+
+@pytest.mark.req('CHARACTER-EXTRACT')
+def test_same_limit_keeps_rejections(tmp_path):
+    """«Open Claude again» sets the same limit: the rejections in a row stay, as in the search session; another limit resets them."""
+    repo, story, scenes = three(tmp_path)
+    set_limit(repo, story.id, scenes[1].id, 0)
+    note_memory_answer(repo, story.id, accepted=False)
+    note_memory_answer(repo, story.id, accepted=False)
+    set_limit(repo, story.id, scenes[1].id, 1)
+    assert load_limit(repo, story.id).rejected_in_row == 2
+    set_limit(repo, story.id, None, 2)
+    assert load_limit(repo, story.id).rejected_in_row == 0

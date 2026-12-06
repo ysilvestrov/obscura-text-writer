@@ -51,7 +51,7 @@ def test_every_write_route_is_guarded_or_allowed_with_a_reason(tmp_path, store_e
             if (method, route.path) in ALLOWED:
                 assert ALLOWED[(method, route.path)].strip()
                 continue
-            body = {'request_id': 'r', 'request': {'story_id': story.id}} if route.path == '/api/runs' else {}
+            body = {'request_id': 'r', 'request': {'story_id': story.id}} if route.path == '/api/runs' else                 {'action': 'memory', 'story_id': story.id} if route.path == '/api/onboarding/claude/open' else {}
             response = client.request(method, url(route.path, story, scene), json=body)
             assert response.status_code == 400 and READ_ONLY in response.json()['detail_original'], (method, route.path, response.text)
             checked += 1

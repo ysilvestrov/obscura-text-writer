@@ -110,7 +110,7 @@ def _save(repo, session: ChatExtractSession, **update) -> ChatExtractSession:
         return save_session(db, session.model_copy(update=update), session.revision)
 
 
-def _prose_moved(view, checkpoint: dict) -> bool:
+def prose_moved(view, checkpoint: dict) -> bool:
     """A scene still to read has another prose head than the one pinned when the session opened (as
     `extract_run.unread_prose_changed`): its groups would describe prose the book no longer has."""
     from ..generation.extract_run import _source
@@ -148,7 +148,7 @@ def _ready(repo, session: ChatExtractSession):
     from ..generation.extract_run import _halve, _skip
     while not session.done:
         checkpoint = copy.deepcopy(session.checkpoint)
-        if _prose_moved(repo.context_view(session.story_id), checkpoint):
+        if prose_moved(repo.context_view(session.story_id), checkpoint):
             raise RevisionConflict(EXTRACT_PROSE_CHANGED)
         state = ExtractState.model_validate(checkpoint['state'])
         if not checkpoint['pending']:

@@ -3,14 +3,14 @@ from typing import Literal
 
 from fastapi import APIRouter, Request
 from fastapi.responses import JSONResponse
-from pydantic import Field
+from pydantic import Field, model_validator
 
 from ..domain import DomainModel, RevisionConflict
 from ..onboarding.ages import range_ages, write_ages
 from ..onboarding.first_scenes import first_scenes
 from ..onboarding.key_check import check_key
 from ..onboarding.bundles import bundle_options, load_bundles, materialize
-from ..onboarding.route import (ROUTE_CHANGED, DefaultRoute, apply_all, apply_all_preview, apply_route, load_route,
+from ..onboarding.route import (ROUTE_CHANGED, ClaudeChatRoute, DefaultRoute, apply_all, apply_all_preview, apply_route, load_route,
                                own_roles, route_failure, save_route)
 
 router = APIRouter()
@@ -24,11 +24,21 @@ def _openrouter(request: Request):
 
 
 class RouteUpdate(DomainModel):
-    bundle_id: Literal['cheap', 'balanced', 'best']
+    kind: Literal['openrouter', 'claude_chat'] = 'openrouter'
+    bundle_id: Literal['cheap', 'balanced', 'best'] | None = None
     budget_limit_usd: str = '5'
     run_limit_usd: str = '1'
-    writing_mode: Literal['author', 'obscura'] = 'obscura'
+    writing_mode: Literal['author', 'obscura', 'chat'] = 'obscura'
     expected_revision: int | None = Field(default=None, ge=0)
+
+    @model_validator(mode='after')
+    def fits_kind(self):
+        if self.kind == 'claude_chat':
+            if self.writing_mode == 'obscura' or self.bundle_id is not None:
+                raise ValueError('Дорога Claude має лише режим «пише чат» або «Пишу сам», без комплекту')
+        elif self.bundle_id is None or self.writing_mode == 'chat':
+            raise ValueError('Дорога OpenRouter потребує комплекту й режиму «пише Obscura» або «Пишу сам»')
+        return self
 
 
 @router.get('/api/onboarding/bundles')
@@ -48,6 +58,9 @@ def put_route(body: RouteUpdate, request: Request):
     # A stale revision fails before the catalog call and the preset write.
     if (current.revision if current else None) != body.expected_revision:
         raise RevisionConflict(ROUTE_CHANGED)
+    if body.kind == 'claude_chat':  # ONBOARDING-ROUTE-S06: no preset, bundle or limits to materialize
+        return save_route(repo, ClaudeChatRoute(kind='claude_chat', revision=0, writing_mode=body.writing_mode),
+                          body.expected_revision)
     draft = dict(kind='openrouter', revision=0, profile_id='-', profile_version=1, budget_limit_usd=body.budget_limit_usd,
                  run_limit_usd=body.run_limit_usd, writing_mode=body.writing_mode, bundle_id=body.bundle_id,
                  bundle_data_version=load_bundles().data_version)
@@ -142,8 +155,8 @@ def onboarding_sample(body: SampleIn, request: Request):
 
 class StateUpdate(DomainModel):
     expected_revision: int = Field(ge=0)
-    step: Literal['way', 'key', 'bundle', 'mode', 'manuscript', 'first', 'result'] | None = None
-    route_kind: Literal['openrouter'] | None = None
+    step: Literal['way', 'claude', 'key', 'bundle', 'mode', 'manuscript', 'first', 'result'] | None = None
+    route_kind: Literal['openrouter', 'claude_chat'] | None = None
     story_id: str | None = Field(default=None, max_length=200)
     extract_run_id: str | None = Field(default=None, max_length=200)
     memory_run_id: str | None = Field(default=None, max_length=200)
@@ -182,3 +195,31 @@ def welcome_page(request: Request):
     from ..onboarding.wizard import wizard_state
     return request.app.state.templates.TemplateResponse(request=request, name='welcome.html',
                                                         context={'step': wizard_state(request.app.state.repo)['step']})
+
+
+class ClaudeOpen(DomainModel):
+    action: Literal['extract', 'memory', 'rest_extract', 'rest_memory']
+    story_id: str = Field(min_length=1, max_length=200)
+    restart: bool = False
+
+
+@router.post('/api/onboarding/claude/open')
+def onboarding_claude_open(body: ClaudeOpen, request: Request):
+    """ONBOARDING-WIZARD-S15: prepare the chat's work and open Claude Desktop with the request; without Claude — 409 with
+    `reason: claude_missing` and the request, so the page offers «Copy» (the work is prepared either way)."""
+    from ..onboarding import claude_open
+    from .localization import diagnostic, request_locale
+    repo = request.app.state.repo
+    story = repo.get_story(body.story_id)
+    prepared = claude_open.prepare(repo, story.id, body.action, body.restart)
+    locale = request_locale(request)
+    text = claude_open.query(story, body.action, locale)
+    payload = {'query': text, 'url': claude_open.link(text), **prepared}
+    try:
+        if not claude_open.claude_registered():
+            raise OSError('claude:// is not registered')
+        claude_open.open_link(payload['url'])
+    except OSError:
+        return JSONResponse({'detail': diagnostic(claude_open.CLAUDE_MISSING, locale), 'detail_original': claude_open.CLAUDE_MISSING,
+                             'reason': 'claude_missing', 'opened': False, **payload}, status_code=409)
+    return {'opened': True, **payload}

@@ -113,6 +113,10 @@ def create_app(settings: AppSettings, *, gateway_factory=None,evaluator_factory=
             if request.url.path == '/api/connect/codex' or request.url.path.startswith('/api/connect/codex/'):
                 from .routes_codex_connect import CONNECT_OWNER_ONLY
             return error_response(request,CONNECT_OWNER_ONLY,403)
+        if from_bridge(request) and request.url.path.startswith('/api/onboarding/claude/'):
+            # ONBOARDING-WIZARD-S15: the chat may not open Claude itself, as it may not connect it.
+            from ..onboarding.claude_open import CLAUDE_OPEN_OWNER_ONLY
+            return error_response(request,CLAUDE_OPEN_OWNER_ONLY,403)
         from .long_prose_guard import blocked
         # PERF-001: lineage maps are memoised for this request only; the scope closes with the response.
         with lineage_scope():
