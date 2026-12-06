@@ -118,3 +118,109 @@ test('an adult book on the Claude way: the soft warning, import not blocked',asy
   await expect(page.locator('#welcome-consent')).toBeHidden();
   await expect(page.locator('#welcome-manuscript-next')).toBeVisible();
 });
+
+// ONBOARDING-WIZARD-S17: steps 6–7 of the Claude way. «Open in Claude» goes to the real route; the test server records the link.
+async function claudeBook(request,state){
+  await reset(request);
+  await request.post('/test-claude-open',{data:{registered:true}});
+  return (await request.post('/test-welcome-first',{data:{state,route:'claude'}})).json();
+}
+const opened=async request=>(await (await request.post('/test-claude-open',{data:{}})).json()).opened;
+
+test('Claude step 6: «Знайти персонажів у Claude» opens Claude, then «Claude працює» with the group line',async({page,request})=>{
+  const book=await claudeBook(request,'extract');
+  await page.goto('/welcome');
+  await expect(page.locator('#welcome')).toHaveAttribute('data-step','first');
+  await expect(page.locator('.welcome-cost')).toHaveCount(0);
+  await expect(page.locator('#welcome-first-action')).toContainText('у межах вашої підписки');
+  const sent=page.waitForRequest(req=>req.url().endsWith('/api/onboarding/claude/open'));
+  await page.locator('#welcome-first-go').click();
+  expect((await sent).postDataJSON()).toMatchObject({action:'extract',story_id:book.story_id});
+  await expect(page.locator('#welcome-first-action')).toHaveAttribute('data-kind','chat');
+  await expect(page.locator('#welcome-first-progress')).toContainText('група 1 з 1');
+  await expect(page.locator('#welcome-first-action')).toContainText('Надіслати');
+  await expect(page.locator('#welcome-first-go')).toHaveText('Відкрити Claude ще раз');
+  const links=await opened(request);
+  expect(links).toHaveLength(1);
+  expect(links[0]).toMatch(/^claude:\/\/claude\.ai\/new\?q=/);
+  await expect(page.locator('#welcome-claude-missing')).toBeHidden();
+});
+
+test('no Claude Desktop → the request to copy',async({page,request,context})=>{
+  await context.grantPermissions(['clipboard-read','clipboard-write']);
+  await claudeBook(request,'extract');
+  await request.post('/test-claude-open',{data:{registered:false}});
+  await page.goto('/welcome');
+  await page.locator('#welcome-first-go').click();
+  const missing=page.locator('#welcome-claude-missing');
+  await expect(missing).toBeVisible();
+  await expect(missing.locator('textarea')).toHaveValue(/Пірс на світанку/);
+  await expect(missing.locator('a[href="https://claude.ai/download"]')).toBeVisible();
+  await expect(page.locator('#welcome-first-action')).toHaveAttribute('data-kind','chat');  // the work is prepared all the same
+  await expect(missing).toBeVisible();
+  await missing.getByRole('button',{name:'Копіювати'}).click();
+  expect(await page.evaluate(()=>navigator.clipboard.readText())).toMatch(/Пірс на світанку/);
+  expect(await opened(request)).toHaveLength(0);
+
+  await page.route('**/api/onboarding/claude/open',route=>route.fulfill({status:409,contentType:'application/json',
+    body:JSON.stringify({detail:'Межу пам’яті змінено',detail_original:'Межу пам’яті змінено'})}));
+  await page.reload();
+  await expect(page.locator('#welcome-claude-missing')).toBeHidden();
+  await page.locator('#welcome-first-go').click();
+  await expect(page.locator('#welcome-status')).toContainText('Межу пам’яті змінено');
+  await expect(page.locator('#welcome-claude-missing')).toBeHidden();
+});
+
+test('three refusals → the explanation and «Перейти на OpenRouter»',async({page,request})=>{
+  await claudeBook(request,'rejected');
+  await page.goto('/welcome');
+  await expect(page.locator('#welcome-first-action')).toHaveAttribute('data-kind','chat');
+  await expect(page.locator('#welcome-first-action')).toContainText('відхилив');
+  await page.locator('#welcome-first-action').getByRole('button',{name:'Перейти на OpenRouter'}).click();
+  await expect(page.locator('#welcome')).toHaveAttribute('data-step','way');
+});
+
+test('an «Obscura writes» book: the reason instead of «Побудувати пам\'ять у Claude»',async({page,request})=>{
+  await claudeBook(request,'obscura_mode');
+  await page.goto('/welcome');
+  await expect(page.locator('#welcome-first-action')).toHaveAttribute('data-kind','build');
+  await expect(page.locator('#welcome-first-action')).toContainText('«пише Obscura»');
+  await expect(page.locator('#welcome-first-go')).toHaveCount(0);
+});
+
+test('Claude step 6: a book with cards opens the memory build in Claude',async({page,request})=>{
+  const book=await claudeBook(request,'build');
+  await page.goto('/welcome');
+  await expect(page.locator('#welcome-first-action')).toHaveAttribute('data-kind','build');
+  const sent=page.waitForRequest(req=>req.url().endsWith('/api/onboarding/claude/open'));
+  await page.locator('#welcome-first-go').click();
+  expect((await sent).postDataJSON()).toMatchObject({action:'memory',story_id:book.story_id});
+  await expect(page.locator('#welcome-first-action')).toHaveAttribute('data-kind','chat');
+  await expect(page.locator('#welcome-first-progress')).toContainText('0 з 2');
+});
+
+test('leaving step 6 stops the polling',async({page,request})=>{
+  await claudeBook(request,'chat');
+  let reads=0;
+  page.on('request',req=>{if(req.method()==='GET'&&req.url().endsWith('/api/onboarding/state'))reads++});
+  await page.goto('/welcome');
+  await expect(page.locator('#welcome-first-action')).toHaveAttribute('data-kind','chat');
+  await expect.poll(()=>reads,{timeout:8000}).toBeGreaterThan(1);  // it polls while Claude works
+  await page.locator('[data-goto="manuscript"]').click();
+  const before=reads;
+  await page.waitForTimeout(7000);
+  expect(reads).toBe(before);
+});
+
+test('step 7 on Claude: the rest in Claude',async({page,request})=>{
+  const book=await claudeBook(request,'result');
+  await page.goto('/welcome');
+  await expect(page.locator('#welcome')).toHaveAttribute('data-step','result');
+  await expect(page.locator('#welcome-result-rest')).toBeHidden();
+  const go=page.locator('#welcome-result-claude').getByRole('button',{name:'Знайти персонажів решти в Claude'});
+  const sent=page.waitForRequest(req=>req.url().endsWith('/api/onboarding/claude/open'));
+  await go.click();
+  expect((await sent).postDataJSON()).toMatchObject({action:'rest_extract',story_id:book.story_id});
+  await expect(page.locator('#welcome-result-claude')).toContainText('група 1 з');
+  expect(await opened(request)).toHaveLength(1);
+});

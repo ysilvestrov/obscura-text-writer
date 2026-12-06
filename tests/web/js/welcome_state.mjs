@@ -95,3 +95,26 @@ assert.equal(modeChoice('claude_chat',{kind:'openrouter',writing_mode:'author'})
 assert.equal(modeChoice('openrouter',{kind:'claude_chat',writing_mode:'chat'}),'obscura');
 assert.equal(modeChoice('openrouter',{kind:'openrouter',writing_mode:'author'}),'author');
 assert.equal(modeChoice('openrouter',{kind:'openrouter',writing_mode:'chat'}),'obscura');
+
+// ONBOARDING-WIZARD-S17: steps 6–7 of the Claude way — the progress line, what «Відкрити Claude ще раз» opens, the rest's action.
+const {chatProgress,chatAction,REJECTED_LIMIT,restChatAction}=await import(pathToFileURL(process.argv[2]+'/src/storygen/web/static/welcome-state.js'));
+assert.deepEqual(chatProgress({extract:{done:1,total:3,stale:false},memory:{done:0,total:2}}),{key:'welcome.claude.progress_extract',params:{p0:2,p1:3}});
+assert.deepEqual(chatProgress({extract:{done:0,total:1,stale:false},memory:{done:0,total:2}}),{key:'welcome.claude.progress_extract',params:{p0:1,p1:1}});
+assert.deepEqual(chatProgress({extract:{done:3,total:3,stale:false},memory:{done:1,total:2}}),{key:'welcome.claude.progress_memory',params:{p0:1,p1:2}});
+assert.deepEqual(chatProgress({extract:null,memory:{done:0,total:2}}),{key:'welcome.claude.progress_memory',params:{p0:0,p1:2}});
+assert.equal(chatAction({chat:{extract:{done:0,total:2}}}),'extract');
+assert.equal(chatAction({chat:{extract:{done:2,total:2}}}),'memory');
+assert.equal(chatAction({chat:{extract:null}}),'memory');
+assert.equal(REJECTED_LIMIT,3);
+const restState=(chat,{pending=false,ages=null}={})=>({first:{proposal_pending:pending},rest:{chat,ages}});
+const restChat=(extract,memory={done:0,total:2},writable=true)=>({extract,memory,memory_writable:writable,rejected:0});
+assert.deepEqual(restChatAction({first:{},rest:null}),{kind:'rest_none'});
+assert.deepEqual(restChatAction(restState(restChat(null))),{kind:'rest_extract',stale:false});
+assert.deepEqual(restChatAction(restState(restChat({done:1,total:2,stale:true}))),{kind:'rest_extract',stale:true});
+assert.deepEqual(restChatAction(restState(restChat({done:1,total:2,stale:false}))),{kind:'rest_wait'});
+assert.deepEqual(restChatAction(restState(restChat({done:2,total:2,stale:false}),{pending:true})),{kind:'rest_review'});
+for(const ages of [{missing:[{card_id:'A'}],minors:[],empty_cast:[]},{missing:[],minors:[{card_id:'B'}],empty_cast:[]},{missing:[],minors:[],empty_cast:['s3']}])
+  assert.deepEqual(restChatAction(restState(restChat({done:2,total:2,stale:false}),{ages})),{kind:'rest_ages'});
+assert.deepEqual(restChatAction(restState(restChat({done:2,total:2,stale:false}),{ages:{missing:[],minors:[],empty_cast:[]}})),{kind:'rest_memory'});
+assert.deepEqual(restChatAction(restState(restChat({done:2,total:2,stale:false},{done:0,total:2},false))),{kind:'rest_mode'});
+assert.deepEqual(restChatAction(restState(restChat({done:2,total:2,stale:false},{done:2,total:2}))),{kind:'rest_done'});

@@ -86,3 +86,28 @@ export function modeChoice(kind,savedRoute){
   const modes=MODES[kind==='claude_chat'?'claude_chat':'openrouter'];
   return savedRoute?.kind===(kind==='claude_chat'?'claude_chat':'openrouter')&&modes.includes(savedRoute?.writing_mode)?savedRoute.writing_mode:modes[0];
 }
+
+// ONBOARDING-WIZARD-S17, step 6 of the Claude way: the progress line of `first.chat` (or `rest.chat`) — the group Claude is on
+// while the search is unfinished, else the scenes whose memory is current.
+const unfinished=extract=>!!extract&&extract.done<extract.total;
+export function chatProgress(chat){
+  if(unfinished(chat?.extract))return {key:'welcome.claude.progress_extract',params:{p0:Math.min(chat.extract.done+1,chat.extract.total),p1:chat.extract.total}};
+  return {key:'welcome.claude.progress_memory',params:{p0:chat?.memory?.done??0,p1:chat?.memory?.total??0}};
+}
+// What «Відкрити Claude ще раз» opens while Claude works (`first.next === 'chat'`).
+export const chatAction=first=>unfinished(first?.chat?.extract)?'extract':'memory';
+// Rejected answers in a row after which the page explains the refusals and offers the OpenRouter way.
+export const REJECTED_LIMIT=3;
+
+// Step 7 of the Claude way: the rest of the book in Claude, by the same order as step 6 (search, review, ages, memory).
+export function restChatAction(state){
+  const chat=state?.rest?.chat;
+  if(!chat)return {kind:'rest_none'};
+  if(!chat.extract||chat.extract.stale)return {kind:'rest_extract',stale:!!chat.extract?.stale};
+  if(unfinished(chat.extract))return {kind:'rest_wait'};
+  if(state.first?.proposal_pending)return {kind:'rest_review'};
+  const ages=state.rest.ages;
+  if(ages&&(ages.missing?.length||ages.minors?.length||ages.empty_cast?.length))return {kind:'rest_ages'};
+  if(chat.memory_writable===false)return {kind:'rest_mode'};
+  return {kind:(chat.memory?.done??0)<(chat.memory?.total??0)?'rest_memory':'rest_done'};
+}

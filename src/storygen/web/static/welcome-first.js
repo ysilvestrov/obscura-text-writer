@@ -1,12 +1,14 @@
 // ONBOARDING-WIZARD step 6: the characters, ages and memory of the first chapters. The server names the one next action
 // (`first.next`, from facts); the page renders it with the run preview's upper bound beside the expected price, starts
 // the run over the first chapters and follows it until the state changes. Proposal accept reuses the characters page's
-// request body (acceptBody, defaultSelection), so both pages send the same thing.
+// request body (acceptBody, defaultSelection), so both pages send the same thing. On the Claude way (ONBOARDING-WIZARD-S17)
+// the actions open Claude through the server instead of starting runs, and the page follows Claude's answers in the facts.
 import {t,uiText,diagnostic,getLocale} from "/static/i18n.js";
 import {acceptBody,defaultSelection} from "/static/character-extract.js";
-import {firstAction,progressLine,memoryRows} from "/static/welcome-state.js";
+import {firstAction,progressLine,memoryRows,chatProgress,chatAction,REJECTED_LIMIT,restChatAction} from "/static/welcome-state.js";
 
 const POLL_MS=2000;  // as run-progress.js
+const CHAT_POLL_MS=3000,REST_POLL_MS=5000;  // ONBOARDING-WIZARD-S17: Claude saves its answers through the bridge
 const ACTIVE=new Set(['queued','running','pause_requested','cancellation_requested']);
 
 export function installFirst({document,api,json,state,refresh,putState,show,failed}){
@@ -33,17 +35,43 @@ export function installFirst({document,api,json,state,refresh,putState,show,fail
   const unavailable=reason=>el('p','welcome-unavailable',()=>reason?diagnostic(reason):t('welcome.first.unknown_reason'));
   async function again(){const ask=epoch;await refresh();if(ask===epoch)draw()}  // stop() during the read leaves the page where it is
 
+  // ONBOARDING-WIZARD-S17: on the Claude way the server prepares the work and opens Claude with its own request. Without
+  // Claude Desktop (409 claude_missing) the request stays on the page to copy — the work is prepared all the same.
+  const claudeWay=()=>state().first?.executor==='chat';
+  let lastQuery=null;
+  function drawMissing(id){
+    const block=$(id);
+    block.hidden=!lastQuery;
+    if(!lastQuery)return;
+    block.querySelector('textarea').value=lastQuery;
+    const copied=block.querySelector('.welcome-claude-copied');say(copied,()=>'');
+    block.querySelector('.welcome-claude-copy').onclick=async()=>{
+      try{await navigator.clipboard.writeText(block.querySelector('textarea').value);say(copied,()=>t('welcome.claude.copied'))}
+      catch(error){say(copied,()=>diagnostic(error.message))}
+    };
+  }
+  async function openClaude(action,missingId){
+    try{await api('/api/onboarding/claude/open',json('POST',{action,story_id:state().story.id}));lastQuery=null}
+    catch(error){
+      if(error.status!==409||error.data?.reason!=='claude_missing')throw error;
+      lastQuery=error.data.query;
+    }
+    drawMissing(missingId);
+  }
+  const chatKey=first=>JSON.stringify([first?.next,first?.chat]);
+
   function draw(){
     clearTimeout(timer);
     const ask=++epoch,first=state().first;
     if(!first)return;
     say($('welcome-first-range'),()=>t('welcome.first.range',{p0:first.words}));
     $('welcome-first-scenes').replaceChildren(...first.titles.map(name=>{const row=document.createElement('li');row.textContent=name;return row}));
-    const line=progressLine(first);
-    say($('welcome-first-progress'),()=>t(line.key,{p0:t(line.p0),p1:t(line.p1)}));
+    if(claudeWay()){const line=chatProgress(first.chat);say($('welcome-first-progress'),()=>t(line.key,line.params))}
+    else{const line=progressLine(first);say($('welcome-first-progress'),()=>t(line.key,{p0:t(line.p0),p1:t(line.p1)}))}
     const action=firstAction(first);
     box.dataset.kind=action.kind;box.replaceChildren();
-    const render={extract,review,ages,build,wait,resume,topup}[action.kind];
+    drawMissing('welcome-claude-missing');
+    const render=claudeWay()&&{extract:claudeExtract,build:claudeBuild,chat}[action.kind]||{extract,review,ages,build,wait,resume,topup}[action.kind];
     if(action.kind==='consent'){show('manuscript');return}
     if(action.kind==='done'){show('result');return}
     if(render)render(action,first,ask).catch(error=>{if(ask===epoch)failed(error)});
@@ -63,6 +91,34 @@ export function installFirst({document,api,json,state,refresh,putState,show,fail
         extract_from_scene_id:first.scene_ids[0],extract_until_scene_id:first.until_scene_id}}));
       await putState({extract_run_id:run.id});await again();
     })));
+  }
+
+  async function claudeExtract(action,first){
+    box.append(el('p',null,()=>t('welcome.claude.extract_about')));
+    if(first.chat?.extract?.stale)box.append(el('p','welcome-unavailable',()=>t('welcome.claude.stale')));
+    box.append(actions(go('welcome.first.claude_extract',async()=>{await openClaude('extract','welcome-claude-missing');await again()})));
+  }
+  async function claudeBuild(action,first){
+    box.append(el('p',null,()=>t('welcome.claude.build_about')));
+    if(first.chat?.memory_writable===false){box.append(el('p','welcome-unavailable',()=>t('welcome.claude.memory_obscura')));return}
+    box.append(actions(go('welcome.first.claude_build',async()=>{await openClaude('memory','welcome-claude-missing');await again()})));
+  }
+  // Claude works: the request is in Claude; the page reads the facts again and redraws only when they change.
+  async function chat(action,first,ask){
+    box.append(el('p',null,()=>t('welcome.claude.working')),el('p',null,()=>t('welcome.claude.send_hint')));
+    if((first.chat?.rejected??0)>=REJECTED_LIMIT)box.append(el('p','welcome-unavailable',()=>t('welcome.claude.rejected',{p0:first.chat.rejected})));
+    const way=el('button','secondary',()=>t('welcome.claude.to_openrouter'));way.type='button';way.addEventListener('click',()=>show('way'));
+    box.append(actions(go('welcome.claude.again',async()=>{await openClaude(chatAction(first),'welcome-claude-missing');await again()})),
+      el('p','muted',()=>t('welcome.claude.refused_hint')),actions(way));
+    const seen=chatKey(first);
+    const poll=async()=>{
+      if(ask!==epoch)return;
+      try{await refresh()}catch{if(ask===epoch)timer=setTimeout(poll,CHAT_POLL_MS*3);return}
+      if(ask!==epoch)return;
+      if(chatKey(state().first)!==seen){draw();return}
+      timer=setTimeout(poll,CHAT_POLL_MS);
+    };
+    timer=setTimeout(poll,CHAT_POLL_MS);
   }
 
   async function review(action,first,ask){
@@ -214,6 +270,8 @@ export function installFirst({document,api,json,state,refresh,putState,show,fail
     }),'welcome.result.no_cards');
     list('welcome-result-memory',memoryRows(memory.rows||[]).map(row=>
       el('li',null,()=>t('welcome.result.memory_row',{p0:row.source_title,p1:row.text}))),'welcome.result.no_memory');
+    if(claudeWay()){restInClaude(ask);return}
+    $('welcome-result-claude').hidden=true;$('welcome-result-claude-missing').hidden=true;
     if(!rest)return;
     const scenes=(await api(storyPath(),{fresh:true})).scenes.filter(scene=>!scene.trashed_at).sort((a,b)=>a.position-b.position);
     const lastScene=scenes.at(-1)?.id;
@@ -237,6 +295,45 @@ export function installFirst({document,api,json,state,refresh,putState,show,fail
         globalThis.location.assign(`/stories/${encodeURIComponent(current.story.id)}/characters`);
       }catch(error){failed(error)}finally{restButton.disabled=false}
     };
+  }
+
+  // ONBOARDING-WIZARD-S17, step 7 of the Claude way: the rest of the book in Claude, by restChatAction; the page polls while
+  // Claude searches, and after «Побудувати пам'ять решти» until that memory is current.
+  let restMemoryAsked=false;
+  function restInClaude(ask){
+    const current=state(),rest=current.rest,next=restChatAction(current),block=$('welcome-result-claude');
+    block.hidden=next.kind==='rest_none';block.dataset.kind=next.kind;block.replaceChildren();
+    drawMissing('welcome-result-claude-missing');
+    if(next.kind==='rest_none')return;
+    const progress=()=>{const line=chatProgress(rest.chat);return el('p',null,()=>t(line.key,line.params))};
+    const charactersLink=()=>{const link=el('a','button',()=>t('welcome.result.characters_link'));
+      link.href=`/stories/${encodeURIComponent(current.story.id)}/characters`;return actions(link)};
+    const opener=(label,action)=>{const button=el('button',null,()=>t(label));button.type='button';
+      button.addEventListener('click',async()=>{button.disabled=true;
+        try{if(action==='rest_memory')restMemoryAsked=true;await openClaude(action,'welcome-result-claude-missing');await refresh();if(ask===epoch)result().catch(failed)}
+        catch(error){failed(error)}finally{button.disabled=false}});
+      return actions(button)};
+    if(next.kind==='rest_extract'){
+      block.append(el('p',null,()=>t('welcome.result.claude_rest_about')));
+      if(next.stale)block.append(el('p','welcome-unavailable',()=>t('welcome.claude.stale')));
+      block.append(opener('welcome.result.claude_rest_extract','rest_extract'));
+    }
+    if(next.kind==='rest_wait')block.append(progress(),el('p',null,()=>t('welcome.claude.send_hint')),opener('welcome.claude.again','rest_extract'));
+    if(next.kind==='rest_review')block.append(el('p',null,()=>t('welcome.result.claude_rest_review')),charactersLink());
+    if(next.kind==='rest_ages')block.append(el('p','welcome-unavailable',()=>t('welcome.result.claude_rest_ages')),charactersLink());
+    if(next.kind==='rest_mode')block.append(el('p','welcome-unavailable',()=>t('welcome.claude.memory_obscura')));
+    if(next.kind==='rest_memory')block.append(progress(),opener(restMemoryAsked?'welcome.claude.again':'welcome.result.claude_rest_memory','rest_memory'));
+    if(next.kind==='rest_done')block.append(el('p',null,()=>t('welcome.result.claude_rest_done')));
+    if(next.kind!=='rest_wait'&&!(next.kind==='rest_memory'&&restMemoryAsked))return;
+    const seen=JSON.stringify([next,rest.chat]);
+    const poll=async()=>{
+      if(ask!==epoch)return;
+      try{await refresh()}catch{if(ask===epoch)timer=setTimeout(poll,REST_POLL_MS*3);return}
+      if(ask!==epoch)return;
+      if(JSON.stringify([restChatAction(state()),state().rest?.chat])!==seen){result().catch(failed);return}
+      timer=setTimeout(poll,REST_POLL_MS);
+    };
+    timer=setTimeout(poll,REST_POLL_MS);
   }
 
   // Wizard polish #27: leaving step 6 stops its polling, so a run finishing elsewhere never moves the person.

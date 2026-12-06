@@ -862,7 +862,9 @@ def main():
             with the route's roles — in one of the states {"state": "extract" | "review" | "ages" | "minors" | "topup" | "result"}.
             No model is called: a run the page starts meets the forbidden gateway and fails. Neutral text about a pier.
             ONBOARDING-WIZARD-S16: {"route": "claude"} saves the Claude route (mode «Пише Claude») and the wizard's choice of it
-            first; {"rating": 1} gives the book sexual content without the OpenRouter consent."""
+            first; {"rating": 1} gives the book sexual content without the OpenRouter consent. ONBOARDING-WIZARD-S17 states of
+            the Claude way: "chat" — the search session over the first chapters is open; "build" — the cards and the casts;
+            "rejected" — "build", the memory limit and three rejected answers; "obscura_mode" — "build" in «пише Obscura»."""
             from storygen.domain import StageAttempt, new_id
             from storygen.onboarding.wizard import load_record, save_record
             from storygen.run_models import Run, RunRequest
@@ -887,18 +889,28 @@ def main():
             if adult and not claude_way:  # step 6 opens only with the consent (MODEL-003); step 5 covers giving it
                 from storygen.onboarding.consent import grant_route_consent
                 grant_route_consent(repo, repo.get_story(story.id))
-            if state != 'extract':
+            if state not in ('extract', 'chat'):
                 entries = [{'id': 'a1', 'text': 'Вік: 16', 'availability': 'timeless', 'origin': 'author'}] if state == 'minors' else []
                 if state == 'result':  # an accepted card: its first entry is the quote of the first mention
                     entries = [{'id': 'q1', 'text': '«Олена стояла на пірсі»', 'availability': 'from_scene', 'available_from_scene_id': scenes[0].id,
                                 'origin': 'model', 'sources': [{'version_id': scenes[0].heads['prose'], 'quote': 'Олена стояла на пірсі'}]}]
                 publish_cards(repo, story, [card('A', 'Олена', entries)])
-            if state in ('ages', 'minors', 'topup', 'result'):
+            if state in ('ages', 'minors', 'topup', 'result', 'build', 'rejected', 'obscura_mode'):
                 apply_cast(repo, story.id, {scene.id: ['A'] for scene in scenes}, repo.get_story(story.id).revision)
             scenes = [repo.get_scene(scene.id) for scene in scenes]
             if state == 'result':  # the first chapters' memory is current: the wizard opens at step 7
                 current_memory(repo, scenes[0])
                 scenes = [repo.get_scene(scene.id) for scene in scenes]
+            if state == 'chat':
+                from storygen.onboarding.claude_open import prepare
+                prepare(repo, story.id, 'extract')
+            if state == 'rejected':
+                from storygen.application.chat_memory import note_memory_answer, set_limit
+                set_limit(repo, story.id, scenes[-1].id, 0)
+                for _ in range(3):
+                    note_memory_answer(repo, story.id, accepted=False)
+            if state == 'obscura_mode':
+                repo.update_writing_mode(story.id, 'obscura', repo.get_story(story.id).revision)
             run_id = None
             if state == 'review':
                 run_id = proposal_run(repo, repo.get_story(story.id), scenes).id
