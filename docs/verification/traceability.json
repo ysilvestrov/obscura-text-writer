@@ -11664,7 +11664,7 @@
     {
       "id": "ONBOARDING-WIZARD-S15",
       "requirement": "ONBOARDING-WIZARD",
-      "scope": "Підготовка роботи, запит із шаблону, посилання claude://, відсутній Claude Desktop, відмова мосту; живий прогін Claude Desktop — ручна процедура PR 3.",
+      "scope": "Підготовка роботи, запит із шаблону, посилання claude://, відсутній Claude Desktop, відмова мосту; живий прогін Claude Desktop — ручна процедура.",
       "tests": [
         "tests/onboarding/test_claude_open.py::test_open_extract_opens_or_continues",
         "tests/onboarding/test_claude_open.py::test_open_memory_sets_limit_and_cast",
@@ -11677,7 +11677,35 @@
         "tests/onboarding/test_claude_open.py::test_memory_refused_for_obscura_mode_book",
         "tests/onboarding/test_claude_open.py::test_reopen_keeps_accepted_groups",
         "tests/web/test_long_prose_guard.py::test_every_write_route_is_guarded_or_allowed_with_a_reason"
-      ]
+      ],
+      "manual": {
+        "procedure": "docs/verification/manual.md#welcome-claude-live",
+        "reason": "Справжній Claude Desktop і обліковий запис Claude недоступні автоматичним тестам; відкриття посилання й роботу Claude перевіряє людина."
+      }
+    },
+    {
+      "id": "ONBOARDING-WIZARD-S16",
+      "requirement": "ONBOARDING-WIZARD",
+      "scope": "Чисті функції дороги Claude (кроки, вид, тіло дороги, попередження, режим); браузерна поведінка — Playwright.",
+      "tests": [
+        "tests/web/test_welcome_state_js.py::test_welcome_state_functions"
+      ],
+      "manual": {
+        "procedure": "docs/verification/manual.md#welcome-claude-browser",
+        "reason": "check_docs.py індексує лише pytest; Playwright cases tests/web/browser/welcome-claude.spec.mjs виконуються окремим runner, цей зв’язок не є доказом виконання."
+      }
+    },
+    {
+      "id": "ONBOARDING-WIZARD-S17",
+      "requirement": "ONBOARDING-WIZARD",
+      "scope": "Чисті функції кроків 6–7 дороги Claude (поступ, дія повтору, межа відмов, дія решти); браузерна поведінка — Playwright; живий прогін Claude Desktop — ручна процедура.",
+      "tests": [
+        "tests/web/test_welcome_state_js.py::test_welcome_state_functions"
+      ],
+      "manual": {
+        "procedure": "docs/verification/manual.md#welcome-claude-steps-browser",
+        "reason": "check_docs.py індексує лише pytest; Playwright cases tests/web/browser/welcome-claude.spec.mjs виконуються окремим runner, цей зв’язок не є доказом виконання."
+      }
     }
   ]
 }

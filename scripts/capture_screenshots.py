@@ -620,6 +620,49 @@ def capture_welcome_book(work,lang):
     return paths
 
 
+def capture_welcome_claude(work,lang):
+    """ONBOARDING-WIZARD-S16, S17: the Claude Desktop step after «Записати» and step 6 while Claude works, on a server of
+    their own whose Claude Desktop settings live in the work folder (never this computer's Claude)."""
+    from playwright.sync_api import sync_playwright
+    from storygen.onboarding.claude_open import prepare
+    from storygen.onboarding.route import ClaudeChatRoute, save_route
+    from storygen.onboarding.sample import import_sample
+    from storygen.onboarding.wizard import load_record, save_record
+    from storygen.storage.repository import Repository
+    root=work/lang/'claude';data=root/'data';data.mkdir(parents=True)
+    repo=Repository(data)
+    record=load_record(repo);save_record(repo,record.model_copy(update={'route_kind':'claude_chat','step':'claude'}),record.revision)
+    profile=root/'profile';(profile/'local'/'AnthropicClaude').mkdir(parents=True);(profile/'roaming'/'Claude').mkdir(parents=True)
+    (profile/'roaming'/'Claude'/'claude_desktop_config.json').write_text('{"mcpServers": {}}',encoding='utf-8')
+    env_file=root/'empty.env';env_file.write_text('',encoding='utf-8')
+    env=server_env();env.update(LOCALAPPDATA=str(profile/'local'),APPDATA=str(profile/'roaming'),USERPROFILE=str(profile),
+                                PYTHON_KEYRING_BACKEND='keyring.backends.fail.Keyring')
+    port=free_port();ensure_port_free(port);base=f'http://127.0.0.1:{port}'
+    server=subprocess.Popen(server_command(data,port,env_file),cwd=ROOT,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL,env=env)
+    folder=OUT/lang;folder.mkdir(parents=True,exist_ok=True);paths=[]
+    try:
+        wait_for(base+'/welcome',server)
+        with sync_playwright() as p:
+            browser=p.chromium.launch()
+            try:
+                page=browser.new_page(viewport={'width':1280,'height':900},locale='uk-UA' if lang=='uk' else 'en-US')
+                page.goto(base+'/welcome');page.locator(f'[data-ui-locale={lang}]').click();page.wait_for_load_state('networkidle')
+                page.goto(base+'/welcome');page.locator('#welcome[data-step="claude"]').wait_for()
+                page.locator('#welcome-claude-connect').click();page.locator('#welcome-claude-result .actions button').first.wait_for()
+                page.mouse.move(0,0);path=folder/'welcome-claude-desktop.png';shot(page,path,paths)
+                save_route(repo,ClaudeChatRoute(kind='claude_chat',revision=0,writing_mode='chat'),None)  # as «Далі» of the mode step
+                story_id=import_sample(repo,lang)['story_id'];wizard_story(repo,story_id);prepare(repo,story_id,'extract')
+                page.goto(base+'/welcome');page.locator('#welcome-first-action[data-kind="chat"]').wait_for()
+                page.mouse.move(0,0);path=folder/'welcome-claude-first-desktop.png';shot(page,path,paths)
+                page.close()
+            finally:browser.close()
+    finally:
+        server.terminate()
+        try:server.wait(timeout=10)
+        except subprocess.TimeoutExpired:server.kill()
+    return paths
+
+
 def shot(page,path,shots):
     page.wait_for_timeout(300);page.screenshot(path=str(path));shots.append(path)
 
@@ -629,6 +672,7 @@ def main(argv=None):
     parser=argparse.ArgumentParser(description='Зняти знімки сайту інструкцій з нейтральних творів.')
     parser.add_argument('--work-dir',help='порожній каталог для тимчасових даних (типово новий у C:\\tmp\\shots)')
     parser.add_argument('--port',type=int)
+    parser.add_argument('--only',choices=['welcome'],help='зняти лише знімки майстра першого запуску')
     args=parser.parse_args(argv)
     if args.work_dir:
         work=resolve_work_dir(args.work_dir)
@@ -652,21 +696,23 @@ def main(argv=None):
                                 stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL,env=server_env())
         try:
             wait_for(base+'/',server)
-            shots+=capture(base,ids,[lang])
-            seed_stopped_validation(data,ids[lang])
-            shots+=capture_validation(base,ids[lang],lang)
-            from storygen.storage.repository import Repository
-            shots+=capture_editor_import(base,ids[lang],lang,editor_import_docx(Repository(data),ids[lang]['story_id'],lang))
-            shots+=capture_manuscript_import(base,lang,manuscript_sample(lang))
-            shots+=capture_character_proposal(base,seed_character_proposal(data,lang),lang)
-            shots+=capture_fact_check(base,*seed_fact_finding(data,lang),lang)
-            shots+=capture_author_mode(base,ids[lang],lang)  # it switches the story to «Пишу сам»
+            if args.only is None:
+                shots+=capture(base,ids,[lang])
+                seed_stopped_validation(data,ids[lang])
+                shots+=capture_validation(base,ids[lang],lang)
+                from storygen.storage.repository import Repository
+                shots+=capture_editor_import(base,ids[lang],lang,editor_import_docx(Repository(data),ids[lang]['story_id'],lang))
+                shots+=capture_manuscript_import(base,lang,manuscript_sample(lang))
+                shots+=capture_character_proposal(base,seed_character_proposal(data,lang),lang)
+                shots+=capture_fact_check(base,*seed_fact_finding(data,lang),lang)
+                shots+=capture_author_mode(base,ids[lang],lang)  # it switches the story to «Пишу сам»
             shots+=capture_welcome_start(base,lang)  # last: it writes the wizard record
         finally:
             server.terminate()
             try:server.wait(timeout=10)
             except subprocess.TimeoutExpired:server.kill()
         shots+=capture_welcome_book(work,lang)
+        shots+=capture_welcome_claude(work,lang)
     for path in shots:print(path.relative_to(ROOT).as_posix())
     print(f'Знімків: {len(shots)}; тимчасові дані: {work}')
     return 0

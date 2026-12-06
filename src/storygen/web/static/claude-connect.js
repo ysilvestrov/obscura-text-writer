@@ -20,7 +20,7 @@ function restartChoice(){
     if(!await confirmDialog(t('connect.restart_warning'),{accept:t('connect.restart_now')}))return;
     now.disabled=true;
     try{const answer=await post('claude-desktop/restart');notice(t(answer.started?'connect.restarted':'connect.restart_failed'),answer.started?'success':'error')}
-    catch(error){notice(error.message,'error')}finally{now.disabled=false}
+    catch(error){notice(error.status?error.message:t('connect.restart_lost'),'error')}finally{now.disabled=false}
   });
   self.addEventListener('click',()=>{help.hidden=false});
   box.append(now,self);

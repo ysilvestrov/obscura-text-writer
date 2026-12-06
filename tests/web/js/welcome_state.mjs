@@ -70,3 +70,61 @@ assert.equal(navAllowed('result',{step:'first',story:{id:'s'}}),false);
 assert.equal(navAllowed('mode',{step:'way',story:null},'mode'),true);  // a step reached on the page, not yet in the facts
 assert.equal(navAllowed('manuscript',{step:'way',story:null},'mode'),false);
 assert.equal(navAllowed('bundle',{step:'manuscript',story:null},'way'),true);
+
+// ONBOARDING-WIZARD-S16: the Claude way — its steps, the route kind, the route body, the soft rating warning, the mode.
+const {visibleSteps,routeKind,claudeRouteBody,adultWarning,modeChoice}=await import(pathToFileURL(process.argv[2]+'/src/storygen/web/static/welcome-state.js'));
+assert.deepEqual(visibleSteps('claude_chat'),['way','claude','mode','manuscript','first','result']);
+assert.deepEqual(visibleSteps('openrouter'),['way','key','bundle','mode','manuscript','first','result']);
+assert.deepEqual(visibleSteps(null),visibleSteps('openrouter'));
+assert.equal(routeKind({record:{route_kind:'openrouter'},kind:'claude_chat'}),'openrouter');
+assert.equal(routeKind({record:{route_kind:null},kind:'claude_chat'}),'claude_chat');
+assert.equal(routeKind({record:{}}),null);
+assert.deepEqual(claudeRouteBody('author',3),{kind:'claude_chat',writing_mode:'author',expected_revision:3});
+assert.equal(claudeRouteBody('chat').expected_revision,null);
+assert.equal(adultWarning({kind:'claude_chat',record:{},story:{content_rating:{sexual:1}}}),true);
+assert.equal(adultWarning({kind:'claude_chat',record:{},story:{content_rating:{sexual:0}}}),false);
+assert.equal(adultWarning({kind:'claude_chat',record:{},story:null}),false);
+assert.equal(adultWarning({kind:'openrouter',record:{},story:{content_rating:{sexual:2}}}),false);
+assert.equal(navAllowed('mode',{step:'claude',story:null},'claude'),false);
+assert.equal(navAllowed('claude',{step:'manuscript',story:null}),true);
+// The saved mode is kept only on a route of the same kind and only when that kind allows it.
+assert.equal(modeChoice('claude_chat',null),'chat');
+assert.equal(modeChoice('openrouter',null),'obscura');
+assert.equal(modeChoice('claude_chat',{kind:'claude_chat',writing_mode:'author'}),'author');
+assert.equal(modeChoice('claude_chat',{kind:'openrouter',writing_mode:'author'}),'chat');
+assert.equal(modeChoice('openrouter',{kind:'claude_chat',writing_mode:'chat'}),'obscura');
+assert.equal(modeChoice('openrouter',{kind:'openrouter',writing_mode:'author'}),'author');
+assert.equal(modeChoice('openrouter',{kind:'openrouter',writing_mode:'chat'}),'obscura');
+
+// ONBOARDING-WIZARD-S17: steps 6–7 of the Claude way — the progress line, what «Відкрити Claude ще раз» opens, the rest's action.
+const {chatProgress,chatAction,REJECTED_LIMIT,restChatAction}=await import(pathToFileURL(process.argv[2]+'/src/storygen/web/static/welcome-state.js'));
+assert.deepEqual(chatProgress({extract:{done:1,total:3,stale:false},memory:{done:0,total:2}}),{key:'welcome.claude.progress_extract',params:{p0:2,p1:3}});
+assert.deepEqual(chatProgress({extract:{done:0,total:1,stale:false},memory:{done:0,total:2}}),{key:'welcome.claude.progress_extract',params:{p0:1,p1:1}});
+assert.deepEqual(chatProgress({extract:{done:3,total:3,stale:false},memory:{done:1,total:2}}),{key:'welcome.claude.progress_memory',params:{p0:1,p1:2}});
+assert.deepEqual(chatProgress({extract:null,memory:{done:0,total:2}}),{key:'welcome.claude.progress_memory',params:{p0:0,p1:2}});
+assert.equal(chatAction({chat:{extract:{done:0,total:2}}}),'extract');
+assert.equal(chatAction({chat:{extract:{done:2,total:2}}}),'memory');
+assert.equal(chatAction({chat:{extract:null}}),'memory');
+assert.equal(REJECTED_LIMIT,3);
+const restState=(chat,{pending=false,ages=null}={})=>({first:{proposal_pending:pending},rest:{chat,ages}});
+const restChat=(extract,memory={done:0,total:2},writable=true)=>({extract,memory,memory_writable:writable,rejected:0});
+assert.deepEqual(restChatAction({first:{},rest:null}),{kind:'rest_none'});
+assert.deepEqual(restChatAction(restState(restChat(null))),{kind:'rest_extract',stale:false});
+assert.deepEqual(restChatAction(restState(restChat({done:1,total:2,stale:true}))),{kind:'rest_extract',stale:true});
+assert.deepEqual(restChatAction(restState(restChat({done:1,total:2,stale:false}))),{kind:'rest_wait'});
+assert.deepEqual(restChatAction(restState(restChat({done:2,total:2,stale:false}),{pending:true})),{kind:'rest_review'});
+for(const ages of [{missing:[{card_id:'A'}],minors:[],empty_cast:[]},{missing:[],minors:[{card_id:'B'}],empty_cast:[]},{missing:[],minors:[],empty_cast:['s3']}])
+  assert.deepEqual(restChatAction(restState(restChat({done:2,total:2,stale:false}),{ages})),{kind:'rest_ages'});
+assert.deepEqual(restChatAction(restState(restChat({done:2,total:2,stale:false}),{ages:{missing:[],minors:[],empty_cast:[]}})),{kind:'rest_memory'});
+assert.deepEqual(restChatAction(restState(restChat({done:2,total:2,stale:false},{done:0,total:2},false))),{kind:'rest_mode'});
+assert.deepEqual(restChatAction(restState(restChat({done:2,total:2,stale:false},{done:2,total:2}))),{kind:'rest_done'});
+
+// Final review: a cast naming a missing card blocks the rest's memory too; the copied request belongs to one action only.
+assert.deepEqual(restChatAction(restState(restChat({done:2,total:2,stale:false}),{ages:{missing:[],minors:[],empty_cast:[],dangling:[{card_id:'X',scene_ids:['s3']}]}})),{kind:'rest_ages'});
+const {queryFor}=await import(pathToFileURL(process.argv[2]+'/src/storygen/web/static/welcome-state.js'));
+assert.equal(queryFor({action:'extract',story_id:'A',query:'q'},'extract','A'),'q');
+assert.equal(queryFor({action:'extract',story_id:'A',query:'q'},'memory','A'),null);
+assert.equal(queryFor({action:'memory',story_id:'A',query:'q'},'rest_memory','A'),null);
+assert.equal(queryFor(null,'extract','A'),null);
+assert.equal(queryFor(null,undefined,'A'),null);  // cross-review: a step-7 state without an action
+assert.equal(queryFor({action:'extract',story_id:'A',query:'q'},'extract','B'),null);  // another book's request
