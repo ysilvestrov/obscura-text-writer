@@ -135,6 +135,11 @@ def main():
         profile.mkdir()
         for key in ('HOME', 'USERPROFILE'):
             os.environ[key] = str(profile)
+        # STORE-MCP-001 / ONBOARDING-WIZARD-S15: «Connect to Claude» finds Claude Desktop through these folders; specs never
+        # touch this machine's Claude settings (a spec creates claude_desktop_config.json here when it needs one).
+        for key, name in (('LOCALAPPDATA', 'local'), ('APPDATA', 'roaming')):
+            os.environ[key] = str(profile/'AppData'/name)
+            (profile/'AppData'/name).mkdir(parents=True)
         os.environ['CODEX_HOME'] = str(root/'codex')
         port = int(sys.argv[1]) if len(sys.argv)>1 else 8976
         app = create_app(AppSettings(data_dir=root/'data', env_file=root/'absent.env', port=port),
@@ -154,6 +159,35 @@ def main():
             def set(self,name,value):self.items[name]=value
             def delete(self,name):self.items.pop(name,None)
         secrets.set_backend(MemorySecretStore())
+
+        # ONBOARDING-WIZARD-S15: «Open in Claude» never starts Claude Desktop or kills its processes; the links are recorded.
+        from storygen import claude_connect
+        from storygen.onboarding import claude_open
+        claude_state = {'registered': True, 'opened': []}
+        claude_open.claude_registered = lambda *args, **kwargs: claude_state['registered']
+        claude_open.open_link = claude_state['opened'].append
+        claude_connect.restart_desktop = lambda *args, **kwargs: True
+
+        @app.post('/test-claude-open')
+        def claude_open_fixture(body: dict):
+            # {"registered": false} — a machine without Claude Desktop; the answer lists the links opened since the last call.
+            if 'registered' in body:
+                claude_state['registered'] = bool(body['registered'])
+            opened, claude_state['opened'][:] = list(claude_state['opened']), []
+            return {'opened': opened}
+
+        @app.post('/test-claude-desktop')
+        def claude_desktop_fixture(body: dict):
+            # A Claude Desktop installed from the installer: an empty settings file in the spec's own AppData;
+            # {"present": false} — no settings file (Claude Desktop never started).
+            path = Path(os.environ['APPDATA'])/'Claude'/'claude_desktop_config.json'
+            if body.get('present') is False:
+                path.unlink(missing_ok=True)
+                return {'path': None}
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text('{"mcpServers": {}}', encoding='utf-8')
+            (Path(os.environ['LOCALAPPDATA'])/'AnthropicClaude').mkdir(exist_ok=True)
+            return {'path': str(path)}
 
         @app.post('/test-secret-store')
         def reset_secret_store(body: dict):
@@ -806,7 +840,7 @@ def main():
             from storygen.providers.models import RoleSettings
             from storygen.providers.policy import endpoint
             route = load_route(repo)
-            if route is not None:  # the consent step's records go with the route, so every project starts without them
+            if route is not None and route.kind == 'openrouter':  # the consent records go with the route; a Claude route has none
                 for name, raw in _preset_roles(repo, route).items():
                     if name in BASE_ROLES:
                         provider = RoleSettings.model_validate(raw).provider
@@ -826,7 +860,9 @@ def main():
         def welcome_first_fixture(body: dict):
             """ONBOARDING-WIZARD step 6 (welcome.spec.mjs; call after a saved route): the wizard's book — two chapters of prose
             with the route's roles — in one of the states {"state": "extract" | "review" | "ages" | "minors" | "topup" | "result"}.
-            No model is called: a run the page starts meets the forbidden gateway and fails. Neutral text about a pier."""
+            No model is called: a run the page starts meets the forbidden gateway and fails. Neutral text about a pier.
+            ONBOARDING-WIZARD-S16: {"route": "claude"} saves the Claude route (mode «Пише Claude») and the wizard's choice of it
+            first; {"rating": 1} gives the book sexual content without the OpenRouter consent."""
             from storygen.domain import StageAttempt, new_id
             from storygen.onboarding.wizard import load_record, save_record
             from storygen.run_models import Run, RunRequest
@@ -835,11 +871,20 @@ def main():
             from tests.series.helpers import card, publish_cards
             state = body['state']
             adult = state in ('ages', 'minors')
+            claude_way = body.get('route') == 'claude'
+            if claude_way:
+                from storygen.onboarding.route import ClaudeChatRoute, load_route as saved_route, save_route
+                from storygen.onboarding.wizard import load_record as wizard_record, save_record as keep_record
+                current = saved_route(repo)
+                save_route(repo, ClaudeChatRoute(kind='claude_chat', revision=0, writing_mode='chat'),
+                           None if current is None else current.revision)
+                record = wizard_record(repo)
+                keep_record(repo, record.model_copy(update={'route_kind': 'claude_chat'}), record.revision)
             story, scenes = imported_book(repo, [('Пірс', 'Олена стояла на пірсі. Марко махнув їй з човна.', 8000 if state == 'result' else 9),
                                                  ('Шторм', 'Уночі Марко запалив маяк, і той світив до ранку.', 9)]
                                           + ([('Ранок', 'Зранку човен повернувся до пірса.', 6)] if state == 'result' else []),
-                                          rating=1 if adult else 0)
-            if adult:  # step 6 opens only with the consent (MODEL-003); step 5 covers giving it
+                                          rating=1 if adult else body.get('rating', 0))
+            if adult and not claude_way:  # step 6 opens only with the consent (MODEL-003); step 5 covers giving it
                 from storygen.onboarding.consent import grant_route_consent
                 grant_route_consent(repo, repo.get_story(story.id))
             if state != 'extract':

@@ -1,12 +1,15 @@
 // ONBOARDING-WIZARD (spec 2026-12-05 §6): the /welcome page. The server decides the step and the next action
 // (GET /api/onboarding/state); the page renders one step and lets the author go back to the steps already passed.
 // Steps 1–4: the way, the OpenRouter key, the bundle with its budget (kept on the page) and the writing mode, which
-// saves the route in one PUT and offers it to the books the library already has.
+// saves the route in one PUT and offers it to the books the library already has. The Claude way (ONBOARDING-WIZARD-S16)
+// replaces the key and the bundle with the Claude Desktop step and saves a route of kind claude_chat.
 import {api,json} from "/static/api.js";
 import {t,uiText,getLocale,diagnostic} from "/static/i18n.js";
 import {confirmDialog} from "/static/dialogs.js";
-import {keyMessage,bundleCards,budgetBody,budgetProblem,navAllowed} from "/static/welcome-state.js";
+import {keyMessage,bundleCards,budgetBody,budgetProblem,navAllowed,routeKind,visibleSteps,claudeRouteBody,adultWarning,modeChoice}
+  from "/static/welcome-state.js";
 import {installFirst} from "/static/welcome-first.js";
+import {installClaudeStep} from "/static/welcome-claude.js";
 
 export function installWelcome({document}){
   const main=document.querySelector('#welcome');
@@ -35,6 +38,7 @@ export function installWelcome({document}){
     for(const section of sections)section.hidden=section.dataset.step!==step;
     drawNav();
     say(status,()=>'');
+    if(step==='claude')claude.draw();
     if(step==='key'){replacing=false;say($('welcome-key-result'),()=>'');drawKey()}
     if(step==='bundle')loadBundles();
     if(step==='mode')drawMode();
@@ -44,12 +48,28 @@ export function installWelcome({document}){
   }
   main.querySelectorAll('[data-goto]').forEach(button=>button.addEventListener('click',()=>show(button.dataset.goto)));
   // Wizard polish #30: only the steps reached so far open; steps 6–7 need the wizard's book.
-  function drawNav(){for(const button of main.querySelectorAll('[data-goto]'))button.disabled=!navAllowed(button.dataset.goto,state,reached)}
+  // ONBOARDING-WIZARD-S16: only the steps of the way being taken, numbered without gaps.
+  function drawNav(){
+    const visible=visibleSteps(routeKind(state));
+    for(const button of main.querySelectorAll('[data-goto]')){
+      const at=visible.indexOf(button.dataset.goto);
+      button.closest('li').hidden=at<0;
+      button.querySelector('.welcome-step-number').textContent=`${at+1}.`;
+      button.disabled=at<0||!navAllowed(button.dataset.goto,state,reached);
+    }
+  }
 
-  // Step 1: only OpenRouter is open; the subscriptions are marked «скоро» and disabled in the markup.
+  // Step 1: OpenRouter or the Claude subscription; ChatGPT is marked «скоро» and disabled in the markup.
   $('welcome-way-openrouter').addEventListener('click',async()=>{
     try{await putState({step:'key',route_kind:'openrouter'});show('key')}catch(error){failed(error)}
   });
+  $('welcome-way-claude').addEventListener('click',async()=>{
+    try{await putState({step:'claude',route_kind:'claude_chat'});show('claude')}catch(error){failed(error)}
+  });
+
+  // Step 2 of the Claude way: write Obscura into Claude Desktop's settings; «Далі» always, as Obscura cannot see Claude read it.
+  const claude=installClaudeStep({document,api});
+  $('welcome-claude-next').addEventListener('click',()=>show('mode'));
 
   // Step 2: a new key is checked for free and stored only when OpenRouter accepts it; a key from .env is never replaced.
   function drawKey(){
@@ -84,7 +104,7 @@ export function installWelcome({document}){
     const box=$('welcome-bundles'),note=$('welcome-bundles-status'),retry=$('welcome-bundles-retry');
     const ask=++bundleAsk;  // wizard polish #9: only the newest load draws the cards
     retry.hidden=true;say(note,()=>t('welcome.bundle.loading'));
-    if(state.route&&!budgetFilled){
+    if(state.route?.kind==='openrouter'&&!budgetFilled){  // a Claude route has no bundle and no budget
       $('welcome-budget-story').value=state.route.budget_limit_usd;$('welcome-budget-run').value=state.route.run_limit_usd;
       bundle=bundle??state.route.bundle_id;
     }
@@ -122,18 +142,37 @@ export function installWelcome({document}){
   $('welcome-bundle-next').addEventListener('click',()=>show('mode'));
 
   // Step 4: one PUT /api/onboarding/route with the bundle, the budget and the mode; then the books already there.
+  // On the Claude way the cards are «Пише Claude» and «Пишу сам», on OpenRouter «Пишу з ШІ» and «Пишу сам».
+  const claudeWay=()=>routeKind(state)==='claude_chat';
   function drawMode(){
     $('welcome-apply-all').hidden=true;$('welcome-mode-error').hidden=true;
-    const saved=state.route?.writing_mode;
-    if(saved)for(const input of document.querySelectorAll('input[name="welcome-mode"]'))input.checked=input.value===saved;
+    const kind=claudeWay()?'claude_chat':'openrouter',choice=modeChoice(kind,state.route);
+    for(const input of document.querySelectorAll('input[name="welcome-mode"]')){
+      const card=input.closest('label');
+      card.hidden=!!card.dataset.kind&&card.dataset.kind!==kind;
+      input.checked=input.value===choice;
+    }
+  }
+  async function saveClaudeRoute(mode){
+    const button=$('welcome-mode-next'),error=$('welcome-mode-error');
+    button.disabled=true;error.hidden=true;
+    try{state.route=await api('/api/onboarding/route',json('PUT',claudeRouteBody(mode,state.route?.revision)))}
+    catch(failure){
+      error.hidden=false;say(error,()=>diagnostic(failure.message));
+      if(failure.status===409)await refresh().catch(()=>{});
+      return;
+    }finally{button.disabled=false}
+    await finish();  // a Claude route sets no models, so there is nothing to apply to the books already there
   }
   async function finish(){
     try{await putState({step:'manuscript'});await refresh();show('manuscript')}catch(error){failed(error)}
   }
   $('welcome-mode-next').addEventListener('click',async()=>{
+    const checked=[...document.querySelectorAll('input[name="welcome-mode"]')].find(input=>input.checked&&!input.closest('label').hidden);
+    if(claudeWay()){await saveClaudeRoute(checked?.value||'chat');return}
     if(!bundle||budgetProblem($('welcome-budget-story').value.trim(),$('welcome-budget-run').value.trim())){show('bundle');return}
     const button=$('welcome-mode-next'),error=$('welcome-mode-error');
-    const mode=document.querySelector('input[name="welcome-mode"]:checked')?.value||'obscura';
+    const mode=checked?.value||'obscura';
     button.disabled=true;error.hidden=true;
     try{
       state.route=await api('/api/onboarding/route',json('PUT',budgetBody(bundle,$('welcome-budget-story').value.trim(),
@@ -183,6 +222,7 @@ export function installWelcome({document}){
     if(state.story)say(current,()=>t('welcome.manuscript.current',{p0:state.story.title}));
     const blocked=$('welcome-manuscript-blocked'),reason=state.story?.blocked;  // wizard polish #22
     blocked.hidden=!reason;say(blocked,()=>reason?diagnostic(reason):'');
+    $('welcome-claude-adult').hidden=!adultWarning(state);  // a soft warning: the import is never blocked
     $('welcome-consent').hidden=!missing.length;
     $('welcome-consent-models').replaceChildren(...(state.first?.consent_models||[]).map(item=>{
       const row=document.createElement('li');say(row,()=>t('welcome.consent.role',{p0:t(ROLE_KEYS[item.role]||item.role),p1:item.model}));return row;

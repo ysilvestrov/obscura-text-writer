@@ -11678,6 +11678,18 @@
         "tests/onboarding/test_claude_open.py::test_reopen_keeps_accepted_groups",
         "tests/web/test_long_prose_guard.py::test_every_write_route_is_guarded_or_allowed_with_a_reason"
       ]
+    },
+    {
+      "id": "ONBOARDING-WIZARD-S16",
+      "requirement": "ONBOARDING-WIZARD",
+      "scope": "Чисті функції дороги Claude (кроки, вид, тіло дороги, попередження, режим); браузерна поведінка — Playwright.",
+      "tests": [
+        "tests/web/test_welcome_state_js.py::test_welcome_state_functions"
+      ],
+      "manual": {
+        "procedure": "docs/verification/manual.md#welcome-claude-browser",
+        "reason": "check_docs.py індексує лише pytest; Playwright cases tests/web/browser/welcome-claude.spec.mjs виконуються окремим runner, цей зв’язок не є доказом виконання."
+      }
     }
   ]
 }

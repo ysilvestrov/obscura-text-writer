@@ -1,4 +1,4 @@
-// ONBOARDING-WIZARD (steps 2–4): pure functions of the /welcome page; no imports, so node tests load the module directly.
+// ONBOARDING-WIZARD (steps 1–7): pure functions of the /welcome page; no imports, so node tests load the module directly.
 
 // The i18n key of the answer of POST /api/onboarding/openrouter/key (KeyCheck: ok, reason, is_free_tier, source).
 export function keyMessage(check){
@@ -55,9 +55,34 @@ export function memoryRows(rows,limit=12){
 }
 
 // Wizard polish #30: the steps a step button may open — the server's step and those before it; steps 6–7 need the book.
-const STEP_ORDER=['way','key','bundle','mode','manuscript','first','result'];
+const STEP_ORDER=['way','claude','key','bundle','mode','manuscript','first','result'];
 // `reached`: the furthest step shown on this page; steps 1–4 move on before the facts do (the route is saved only after step 4).
 export function navAllowed(step,state,reached='way'){
   if((step==='first'||step==='result')&&!state?.story)return false;
   return STEP_ORDER.indexOf(step)<=Math.max(STEP_ORDER.indexOf(state?.step??'way'),STEP_ORDER.indexOf(reached));
+}
+
+// ONBOARDING-WIZARD-S16: the way being taken — the one chosen on step 1 before the route is saved, else the saved route's.
+export const routeKind=state=>state?.record?.route_kind??state?.kind??null;
+
+// The steps of the top navigation for a way: the Claude way has no key and no bundle, OpenRouter no Claude Desktop step.
+export function visibleSteps(kind){
+  return STEP_ORDER.filter(step=>kind==='claude_chat'?step!=='key'&&step!=='bundle':step!=='claude');
+}
+
+// The body of PUT /api/onboarding/route for the Claude way (RouteUpdate with kind 'claude_chat').
+export function claudeRouteBody(mode,revision){
+  return {kind:'claude_chat',writing_mode:mode,expected_revision:revision??null};
+}
+
+// Step 5: a soft warning only — Claude may refuse tasks of an adult book; nothing is blocked.
+export function adultWarning(state){
+  return routeKind(state)==='claude_chat'&&(state?.story?.content_rating?.sexual??0)>=1;
+}
+
+// Step 4: the card to check — the saved mode when the saved route is of this kind and the kind allows it, else the default.
+const MODES={claude_chat:['chat','author'],openrouter:['obscura','author']};
+export function modeChoice(kind,savedRoute){
+  const modes=MODES[kind==='claude_chat'?'claude_chat':'openrouter'];
+  return savedRoute?.kind===(kind==='claude_chat'?'claude_chat':'openrouter')&&modes.includes(savedRoute?.writing_mode)?savedRoute.writing_mode:modes[0];
 }

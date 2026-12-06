@@ -23,16 +23,19 @@ async function toBundle(page){
   await expect(page.locator('#welcome-bundles .welcome-card')).toHaveCount(3);
 }
 
-test('the wizard opens at the way; Claude and ChatGPT are «скоро»',async({page,request})=>{
+test('the wizard opens at the way; OpenRouter and Claude are open, ChatGPT is «скоро»',async({page,request})=>{
   await reset(request);
   await page.goto('/welcome');
   await expect(page.locator('#welcome')).toHaveAttribute('data-step','way');
   await expect(page.locator('#welcome-way')).toBeVisible();
   await expect(page.locator('#welcome-way-openrouter')).toBeEnabled();
-  for(const id of ['#welcome-way-claude','#welcome-way-chatgpt']){
-    await expect(page.locator(id)).toBeDisabled();
-    await expect(page.locator(id)).toContainText('скоро');
-  }
+  await expect(page.locator('#welcome-way-claude')).toBeEnabled();
+  await expect(page.locator('#welcome-way-claude')).not.toContainText('скоро');
+  await expect(page.locator('#welcome-way-chatgpt')).toBeDisabled();
+  await expect(page.locator('#welcome-way-chatgpt')).toContainText('скоро');
+  // ONBOARDING-WIZARD-S16: before a way is chosen the navigation is OpenRouter's, numbered without gaps.
+  await expect(page.locator('.welcome-steps li:visible')).toHaveCount(7);
+  await expect(page.locator('[data-goto="claude"]')).toBeHidden();
   await noSideScroll(page);
 });
 
