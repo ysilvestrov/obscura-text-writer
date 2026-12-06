@@ -1,0 +1,10 @@
+{
+  "uk": {
+    "character_extract": "Obscura: знайди персонажів книги «{title}» (story_id: {story_id}). Бери завдання get_stage_task(stage=character_extract, story_id={story_id}) і зберігай кожну відповідь save_stage_result(stage=character_extract, story_id={story_id}, task_fingerprint із завдання), доки завдання не дасть done. Не відкривай пошук заново (open_character_search), не приймай пропозицію (accept_character_proposal) і не змінюй межу пам'яті (set_memory_limit): переглядає й приймає автор в Obscura. Після done скажи мені повернутися в Obscura.",
+    "memory": "Obscura: побудуй пам'ять книги «{title}» (story_id: {story_id}). Бери завдання get_stage_task(stage=memory, story_id={story_id}) і зберігай кожну відповідь save_stage_result(stage=memory, scene_id і task_fingerprint із завдання), доки завдання не дасть done. Не змінюй межу пам'яті (set_memory_limit) і не приймай пропозицій персонажів (accept_character_proposal): це робить автор в Obscura. Після done скажи мені повернутися в Obscura."
+  },
+  "en": {
+    "character_extract": "Obscura: find the characters of the book “{title}” (story_id: {story_id}). Take tasks with get_stage_task(stage=character_extract, story_id={story_id}) and save every answer with save_stage_result(stage=character_extract, story_id={story_id}, task_fingerprint from the task) until the task says done. Do not reopen the search (open_character_search), accept the proposal (accept_character_proposal) or change the memory limit (set_memory_limit): the author reviews and accepts in Obscura. After done, tell me to go back to Obscura.",
+    "memory": "Obscura: build the memory of the book “{title}” (story_id: {story_id}). Take tasks with get_stage_task(stage=memory, story_id={story_id}) and save every answer with save_stage_result(stage=memory, scene_id and task_fingerprint from the task) until the task says done. Do not change the memory limit (set_memory_limit) or accept character proposals (accept_character_proposal): the author does that in Obscura. After done, tell me to go back to Obscura."
+  }
+}

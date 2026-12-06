@@ -67,7 +67,9 @@ def set_limit(repo, story_id: str, until_scene_id: str | None, expected_revision
         stored = _read(db, story_id)
         if (stored.revision if stored else 0) != expected_revision:
             raise RevisionConflict(LIMIT_CHANGED)
-        limit = ChatMemoryLimit(until_scene_id=until_scene_id, revision=expected_revision + 1)
+        # The same limit again («open Claude again») keeps the rejections in a row, as the search session does.
+        kept = stored.rejected_in_row if stored and stored.until_scene_id == until_scene_id else 0
+        limit = ChatMemoryLimit(until_scene_id=until_scene_id, revision=expected_revision + 1, rejected_in_row=kept)
         _write(db, story_id, limit)
     try:
         cards = view_cards(view)

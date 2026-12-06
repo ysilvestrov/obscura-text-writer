@@ -195,3 +195,31 @@ def welcome_page(request: Request):
     from ..onboarding.wizard import wizard_state
     return request.app.state.templates.TemplateResponse(request=request, name='welcome.html',
                                                         context={'step': wizard_state(request.app.state.repo)['step']})
+
+
+class ClaudeOpen(DomainModel):
+    action: Literal['extract', 'memory', 'rest_extract', 'rest_memory']
+    story_id: str = Field(min_length=1, max_length=200)
+    restart: bool = False
+
+
+@router.post('/api/onboarding/claude/open')
+def onboarding_claude_open(body: ClaudeOpen, request: Request):
+    """ONBOARDING-WIZARD-S15: prepare the chat's work and open Claude Desktop with the request; without Claude — 409 with
+    `reason: claude_missing` and the request, so the page offers «Copy» (the work is prepared either way)."""
+    from ..onboarding import claude_open
+    from .localization import diagnostic, request_locale
+    repo = request.app.state.repo
+    story = repo.get_story(body.story_id)
+    prepared = claude_open.prepare(repo, story.id, body.action, body.restart)
+    locale = request_locale(request)
+    text = claude_open.query(story, body.action, locale)
+    payload = {'query': text, 'url': claude_open.link(text), **prepared}
+    try:
+        if not claude_open.claude_registered():
+            raise OSError('claude:// is not registered')
+        claude_open.open_link(payload['url'])
+    except OSError:
+        return JSONResponse({'detail': diagnostic(claude_open.CLAUDE_MISSING, locale), 'detail_original': claude_open.CLAUDE_MISSING,
+                             'reason': 'claude_missing', 'opened': False, **payload}, status_code=409)
+    return {'opened': True, **payload}
