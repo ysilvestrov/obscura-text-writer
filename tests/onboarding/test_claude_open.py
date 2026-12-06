@@ -13,7 +13,14 @@ from tests.onboarding.helpers import imported_book
 from tests.onboarding.test_route_apply import client  # noqa: F401 (fixture)
 from tests.onboarding.test_wizard_claude import BOOK, claude_route
 
-URL_LIMIT = 4000  # well under the ~14k characters Claude keeps; Cyrillic grows sixfold when percent-encoded
+URL_LIMIT = 4000
+PROHIBITIONS = {
+    'uk': {'character_extract': ['Не відкривай пошук заново (open_character_search)', 'не приймай пропозицію (accept_character_proposal)',
+                                 "не змінюй межу пам'яті (set_memory_limit)"],
+           'memory': ["Не змінюй межу пам'яті (set_memory_limit)", 'не приймай пропозицій персонажів (accept_character_proposal)']},
+    'en': {'character_extract': ['Do not reopen the search (open_character_search), accept the proposal (accept_character_proposal) '
+                                 'or change the memory limit (set_memory_limit)'],
+           'memory': ['Do not change the memory limit (set_memory_limit) or accept character proposals (accept_character_proposal)']}}  # well under the ~14k characters Claude keeps; Cyrillic grows sixfold when percent-encoded
 
 
 @pytest.fixture
@@ -125,7 +132,9 @@ def test_query_template_contract(locale, action):
     story = SimpleNamespace(id='story-' + 'a' * 32, title='Довга назва книжки ' * 20)
     text = claude_open.query(story, action, locale)
     stage = 'character_extract' if action.endswith('extract') else 'memory'
-    assert all(part in text for part in ('get_stage_task', 'save_stage_result', stage, story.id, 'accept_character_proposal'))
+    assert all(part in text for part in ('get_stage_task', 'save_stage_result', stage, story.id))
+    for prohibition in PROHIBITIONS[locale][stage]:  # review and acceptance stay with the author (approach A)
+        assert prohibition in text, prohibition
     assert story.title not in text and story.title[:claude_open.TITLE_LIMIT - 1] in text  # the title is capped
     assert len(claude_open.link(text)) <= URL_LIMIT
 

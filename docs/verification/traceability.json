@@ -11656,7 +11656,9 @@
         "tests/onboarding/test_wizard_claude.py::test_claude_rejections_counted",
         "tests/onboarding/test_wizard_claude.py::test_openrouter_state_unchanged",
         "tests/onboarding/test_wizard_claude.py::test_obscura_mode_book_never_shows_chat_memory",
-        "tests/onboarding/test_wizard_claude.py::test_rejections_scoped_to_range"
+        "tests/onboarding/test_wizard_claude.py::test_rejections_scoped_to_range",
+        "tests/onboarding/test_wizard_claude.py::test_stale_search_session_asks_to_reopen",
+        "tests/onboarding/test_wizard_claude.py::test_rest_memory_progress_counts_only_the_rest"
       ]
     },
     {

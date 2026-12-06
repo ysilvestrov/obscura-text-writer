@@ -9,7 +9,7 @@ from typing import Literal
 from ..authoring.blueprints import get_role_settings
 from ..characters.extract_accept import current_proposal
 from ..domain import DomainModel
-from ..generation.memory_build import memory_build_target
+from ..generation.memory_build import current_memory_count, memory_build_target
 from ..providers.secrets import key_source
 from ..storage.scene_cast import view_cards
 from .ages import range_ages
@@ -194,18 +194,21 @@ def _chat_progress(repo, view, story, scene_ids: list[str], memory_until: str | 
     limit = load_limit(repo, story.id)
     extract = None
     ours = session is not None and bool(scene_ids) and (session.from_scene_id, session.until_scene_id) == (scene_ids[0], scene_ids[-1])
+    stale = False
     if ours:
-        extract = {'done': session.groups_done, 'total': session.groups_done + len(session.checkpoint['pending'])}
+        from ..application.chat_extract import prose_moved
+        # A changed unread scene refuses every task of the session: opening Claude again starts a new one.
+        stale = not session.done and prose_moved(view, session.checkpoint)
+        extract = {'done': session.groups_done, 'total': session.groups_done + len(session.checkpoint['pending']), 'stale': stale}
     # A book in «Obscura writes» mode: the bridge refuses the chat's memory tasks, so Claude cannot be «working» on it.
     writable = story.writing_mode != 'obscura'
     total = len(scene_ids)
-    remaining = memory_build_target(view, until_scene_id=scene_ids[-1])[1] if scene_ids else 0
-    progress = {'extract': extract, 'memory': {'done': max(0, total - remaining), 'total': total},
+    progress = {'extract': extract, 'memory': {'done': current_memory_count(view, scene_ids), 'total': total},
                 'memory_writable': writable,
                 # Rejections of this range only: the session over it, the limit set to its end.
                 'rejected': max(session.rejected_in_row if ours else 0,
                                 limit.rejected_in_row if limit.revision > 0 and limit.until_scene_id == memory_until else 0)}
-    flags = {'extract_open': extract is not None and not session.done,
+    flags = {'extract_open': extract is not None and not session.done and not stale,
              'memory_open': writable and limit.revision > 0 and limit.until_scene_id in (memory_until, None)}
     return progress, flags
 

@@ -75,7 +75,7 @@ def test_claude_first_progress_and_next(client):
     assert first['chat']['memory'] == {'done': 0, 'total': 2} and first['chat']['rejected'] == 0
     opened = open_search(repo, story, scenes[0].id, scenes[1].id)
     first = wizard_state(repo)['first']
-    assert first['next'] == 'chat' and first['chat']['extract'] == {'done': 0, 'total': opened['groups_total']}
+    assert first['next'] == 'chat' and first['chat']['extract'] == {'done': 0, 'total': opened['groups_total'], 'stale': False}
     publish_cards(repo, story, [card('A', 'Олена', [])])  # as accepting the proposal: cards and the casts
     apply_cast(repo, story.id, {scene.id: ['A'] for scene in scenes}, repo.get_story(story.id).revision)
     assert wizard_state(repo)['first']['next'] == 'build'
@@ -96,7 +96,7 @@ def test_claude_rest_progress(client):
     assert wizard_state(repo)['rest']['chat'] == {'extract': None, 'memory': {'done': 0, 'total': 1}, 'memory_writable': True, 'rejected': 0}
     opened = open_search(repo, story, scenes[2].id, scenes[2].id)
     state = wizard_state(repo)
-    assert state['rest']['chat']['extract'] == {'done': 0, 'total': opened['groups_total']}
+    assert state['rest']['chat']['extract'] == {'done': 0, 'total': opened['groups_total'], 'stale': False}
     assert state['first']['chat']['extract'] is None and state['first']['next'] == 'extract'  # the session is the rest's
 
 
@@ -150,3 +150,26 @@ def test_rejections_scoped_to_range(client):
     note_memory_answer(repo, story.id, accepted=False)
     state = wizard_state(repo)
     assert state['rest']['chat']['rejected'] == 1 and state['first']['chat']['rejected'] == 0
+
+
+@pytest.mark.req('ONBOARDING-WIZARD')
+def test_stale_search_session_asks_to_reopen(client):
+    """The prose of an unread scene changed: every task of the session is refused, so the wizard offers to open Claude
+    again (a new session) instead of «Claude is working» (cross-review #1)."""
+    from storygen.generation.dependencies import save_manual_prose
+    repo, story, scenes = claude_book(client)
+    open_search(repo, story, scenes[0].id, scenes[1].id)
+    save_manual_prose(repo, scenes[1].id, 'Зовсім інша проза другого розділу.', repo.get_scene(scenes[1].id).revision)
+    first = wizard_state(repo)['first']
+    assert first['next'] == 'extract' and first['chat']['extract']['stale'] is True
+
+
+@pytest.mark.req('ONBOARDING-WIZARD')
+def test_rest_memory_progress_counts_only_the_rest(client):
+    """A rest scene with current memory counts even while a first chapter has none (cross-review #2)."""
+    from tests.generation.test_memory_build import give_memory
+    repo, story, scenes = claude_book(client)
+    give_memory(repo, story, scenes[2])
+    state = wizard_state(repo)
+    assert state['rest']['chat']['memory'] == {'done': 1, 'total': 1}
+    assert state['first']['chat']['memory'] == {'done': 0, 'total': 2}
