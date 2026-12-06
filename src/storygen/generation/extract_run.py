@@ -80,12 +80,26 @@ def _book_locations(view) -> list[CatalogueLocation]:
     return [CatalogueLocation(ref=card.id, path=card.path, existing=True) for card in catalogue_cards(view.locations)]
 
 
-def _start(repo, run) -> dict | str:
-    """The checkpoint of a fresh plan, or the reason the run cannot start."""
-    from ..characters.extract_plan import DEFAULT_GROUP_WORDS, EXTRACT_PLAN_CHANGED, extract_plan, request_range
+def reading_checkpoint(repo, story_id: str, view, plan: dict, group_words: int) -> dict:
+    """The phase `reading` checkpoint of a ready plan: the running state, the groups to read and the pinned prose. The queue
+    run adds its cost fields; the chat session (ONBOARDING-CLAUDE §3) keeps it as is."""
     from ..characters.names import card_names
     from ..storage.locations import cards_digest
     from ..storage.scene_cast import view_cards
+    cards = view_cards(view)
+    order = [scene_id for group in plan['groups'] for scene_id in group]
+    state = ExtractState(
+        catalogue=[CatalogueCard(ref=card.id, name=card.name, names=card_names(card), existing=True) for card in cards],
+        locations=_book_locations(view), glued=list(view.get_story(story_id).location_glues), skipped=[(item['scene_id'], item['reason']) for item in plan['skipped']], scene_order=order)
+    return {'phase': 'reading', 'state': state.model_dump(mode='json'), 'pending': plan['groups'], 'retried': False,
+            'source': {scene_id: _source(view, scene_id) for scene_id in order},
+            'start_cards_version_id': view.get_story(story_id).characters_version_id, 'group_words': group_words,
+            'start_locations': cards_digest(view.locations), 'calls_bound': plan['calls_bound']}
+
+
+def _start(repo, run) -> dict | str:
+    """The checkpoint of a fresh plan, or the reason the run cannot start."""
+    from ..characters.extract_plan import DEFAULT_GROUP_WORDS, EXTRACT_PLAN_CHANGED, extract_plan, request_range
     from .audit_cost import CLOUD, upper_bound
     from .extract_context import resolve_extractor
     from ..authoring.blueprints import get_role_settings
@@ -97,18 +111,9 @@ def _start(repo, run) -> dict | str:
         return EXTRACT_PLAN_CHANGED
     if not plan['ready']:
         return plan['reason']
-    cards = view_cards(view)
-    order = [scene_id for group in plan['groups'] for scene_id in group]
-    state = ExtractState(
-        catalogue=[CatalogueCard(ref=card.id, name=card.name, names=card_names(card), existing=True) for card in cards],
-        locations=_book_locations(view), glued=list(view.get_story(run.story_id).location_glues), skipped=[(item['scene_id'], item['reason']) for item in plan['skipped']], scene_order=order)
     extractor = resolve_extractor(get_role_settings(repo, run.story_id))
     per_call = upper_bound(repo, extractor, 1)['per_call_usd'] if extractor.provider.provider in CLOUD else None
-    return {'phase': 'reading', 'state': state.model_dump(mode='json'), 'pending': plan['groups'], 'retried': False,
-            'source': {scene_id: _source(view, scene_id) for scene_id in order},
-            'start_cards_version_id': view.get_story(run.story_id).characters_version_id, 'group_words': group_words,
-            'start_locations': cards_digest(view.locations),
-            'calls_bound': plan['calls_bound'], 'cost_nanos': 0, 'per_call_usd': per_call}
+    return {**reading_checkpoint(repo, run.story_id, view, plan, group_words), 'cost_nanos': 0, 'per_call_usd': per_call}
 
 
 def publish(repo, run, partial: bool, exhausted: bool = False) -> dict:
@@ -158,7 +163,8 @@ def publish(repo, run, partial: bool, exhausted: bool = False) -> dict:
         source={'scenes': {scene_id: checkpoint['source'][scene_id] for scene_id in read},
                 'start_cards_version_id': checkpoint['start_cards_version_id'], 'group_words': checkpoint['group_words'],
                 'locations': checkpoint.get('start_locations')},
-        partial=partial, calls=state.calls, cost_usd=usd(checkpoint['cost_nanos']))
+        partial=partial, calls=state.calls,  # a chat session (CHARACTER-EXTRACT-S18) has no cost
+        cost_usd=usd(checkpoint['cost_nanos']) if 'cost_nanos' in checkpoint else None)
     proposal['fingerprint'] = proposal_fingerprint(proposal)
     return {'phase': 'done', 'proposal': proposal}
 

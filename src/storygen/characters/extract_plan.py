@@ -3,6 +3,7 @@
 Read-only: nothing is written and no model is called. The same plan is the readiness of a `character_extract` run."""
 import hashlib
 import json
+from typing import Literal
 
 from ..authoring.blueprints import get_role_settings
 from ..storage.link_records import PROSE_KINDS
@@ -43,8 +44,20 @@ def _has_author_protagonist(cards) -> bool:
     return any(is_protagonist_line(line) for card in cards for entry in card.entries for line in entry.text.splitlines())
 
 
+def chat_extractor(repo, story_id: str):
+    """ONBOARDING-CLAUDE §3: the settings a chat search is sized by — the Memory role, or the chat defaults without one."""
+    from ..application.chat_stages import chat_role_settings
+    from ..generation.extract_context import EXTRACT_TEMPERATURE, resolve_extractor
+    role = resolve_extractor(get_role_settings(repo, story_id))
+    if role is not None:
+        return role
+    return chat_role_settings(repo, story_id, 'memory').model_copy(update={'temperature': EXTRACT_TEMPERATURE})
+
+
 def extract_plan(repo, story_id: str, group_words: int = DEFAULT_GROUP_WORDS, view=None,
-                 scene_range: tuple[str, str] | None = None) -> dict:
+                 scene_range: tuple[str, str] | None = None, executor: Literal['model', 'chat'] = 'model') -> dict:
+    """`executor='chat'` (ONBOARDING-CLAUDE §3): the same range, groups and skips, but no Memory role, budget limit or
+    model policy is needed, there is no price, and the fingerprint does not depend on the model."""
     from ..generation.audit_cost import CLOUD, upper_bound
     from ..generation.extract_context import NO_MEMORY_ROLE, build_extract_context, resolve_extractor
     from ..storage.locations import cards_digest
@@ -52,7 +65,7 @@ def extract_plan(repo, story_id: str, group_words: int = DEFAULT_GROUP_WORDS, vi
     story = repo.get_story(story_id)
     view = view if view is not None else repo.context_view(story_id)
     settings = get_role_settings(repo, story_id)
-    extractor = resolve_extractor(settings)
+    extractor = chat_extractor(repo, story_id) if executor == 'chat' else resolve_extractor(settings)
     result = {'ready': False, 'reason': None, 'groups': [], 'scenes_count': 0, 'skipped': [], 'calls_bound': 0,
               'cost': {'per_call_usd': None, 'total_usd': None, 'reason': None}, 'cards_count': 0,
               'has_protagonist': False, 'pending_proposal': _pending_proposal(repo, story_id), 'plan_fingerprint': None}
@@ -112,13 +125,21 @@ def extract_plan(repo, story_id: str, group_words: int = DEFAULT_GROUP_WORDS, vi
     result.update(groups=groups, scenes_count=reading,
                   skipped=[{'scene_id': scene_id, 'reason': reason} for scene_id, reason in skipped],
                   calls_bound=2 * len(groups) + 2)
-    result['cost'] = upper_bound(repo, extractor, result['calls_bound']) if groups else result['cost']
-    limit = repo.billing('summary', scope='story:' + story.id)['limit_nanos']
     if not groups:
         result['reason'] = unfit[0][1] if unfit else NO_PROSE
-    elif extractor.provider.provider in CLOUD and limit is None:
+    if executor == 'chat':
+        result['ready'] = result['reason'] is None
+        payload = {'executor_kind': 'chat', 'group_words': group_words, 'groups': groups, 'skipped': result['skipped'],
+                   'prose': {item.scene_id: view.peek_version(item.version_id).sha256 for item in prose},
+                   'cards': view.get_story(story_id).characters_version_id, 'locations': cards_digest(view.locations),
+                   'calls_bound': result['calls_bound']}
+        result['plan_fingerprint'] = _digest(payload)
+        return result
+    result['cost'] = upper_bound(repo, extractor, result['calls_bound']) if groups else result['cost']
+    limit = repo.billing('summary', scope='story:' + story.id)['limit_nanos']
+    if groups and extractor.provider.provider in CLOUD and limit is None:
         result['reason'] = NO_BUDGET_LIMIT
-    else:  # MODEL-003/004: the refusal and consent check every call makes, over the rating of all scenes read
+    elif groups:  # MODEL-003/004: the refusal and consent check every call makes, over the rating of all scenes read
         from ..generation.readiness import _check_model_policy
         from ..providers.policy import ModelPolicyBlocked, request_rating
         try:
@@ -135,9 +156,13 @@ def extract_plan(repo, story_id: str, group_words: int = DEFAULT_GROUP_WORDS, vi
                             'max_output_tokens': extractor.max_output_tokens, 'context_tokens': extractor.context_tokens},
                'tariff': _tariff(repo, extractor), 'budget_limit_nanos': limit, 'calls_bound': result['calls_bound'],
                'cost': result['cost']}
-    result['plan_fingerprint'] = hashlib.sha256(
-        json.dumps(payload, sort_keys=True, ensure_ascii=False, separators=(',', ':'), default=str).encode('utf-8')).hexdigest()
+    result['plan_fingerprint'] = _digest(payload)
     return result
+
+
+def _digest(payload: dict) -> str:
+    return hashlib.sha256(
+        json.dumps(payload, sort_keys=True, ensure_ascii=False, separators=(',', ':'), default=str).encode('utf-8')).hexdigest()
 
 
 def request_range(request) -> tuple[str, str] | None:
