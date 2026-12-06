@@ -2,7 +2,7 @@
 
 Дата: 2026-12-06
 Статус: чекає на затвердження
-Spec-review: failed (author: claude; codex: usage limit until 2026-12-07 00:23; agy: canary failed, review not run: no "deny rule" in its output — the deny worked, detent does not recognise the new wording)
+Spec-review: failed (author: claude; codex: You’ve hit your usage limit. Upgrade to Pro (https://chatgpt.com/explore/pro), visit https://chatgpt.com/settings/usage to purchase more credits or try again at Dec 7th, 2026 12:23 AM.; agy: canary failed, review not run: invalid model selection (--model "gemini-4-argon" --effort ""): model gemini-4-argon is not recognized as a known model or custom model in settings)
 
 Задача — [#408](https://github.com/ysilvestrov/obscura-text-writer/issues/408), переглянутий дизайн від 06.12.2026 (опис issue і три коментарі власника того дня). Замінює частину «A/B-тест ціни» специфікації `docs/superpowers/specs/2026-12/2026-12-04-paid-price-ab-test-design.md` (затверджена 04.12, реалізована в PR #409, #410, #412). Worker, лічильник `signup_counts` і переадресація з тієї специфікації лишаються; змінюється сторінка `paid`, «Приватність», список каналів і посилання зі Store-застосунку.
 
@@ -175,7 +175,7 @@ https://obscurawriter.com/paid.html?utm_source=store_app
 
 ## Рев'ю спеки
 
-Рев'ю моделлю іншої родини не відбулося: codex вичерпав ліміт (до 07.12.2026 00:23), agy з моделлю за замовчуванням (`gemini-4-argon`) не запустився, а з `gemini-4-neon` канарка заборонила запис (`write_file was denied by a user-configured permission rule`), але detent не впізнав це формулювання й рев'ю не запустив. Через терміновість (тест двох цін має зникнути до першого поста) специфікацію передано власникові без рев'ю; рев'ю PR — так само через `cross-review`, коли рецензент буде доступний.
+Рев'ю моделлю іншої родини не відбулося: codex вичерпав ліміт (до 07.12.2026 00:23), agy з моделлю за замовчуванням (`gemini-4-argon`) не запустився, а з `gemini-4-neon` канарка заборонила запис (`write_file was denied by a user-configured permission rule`), але detent не впізнав це формулювання й рев'ю не запустив. Повторний запуск лише agy з `--model gemini-4-neon` дав `Spec-review: failed (author: claude; agy: canary failed, review not run: no "deny rule" in its output)`. Через терміновість (тест двох цін має зникнути до першого поста) специфікацію передано власникові без рев'ю; рев'ю PR — так само через `cross-review`, коли рецензент буде доступний.
 
 | # | Перевірка | Рішення | Причина / що змінено |
 |---|---|---|---|
