@@ -51,7 +51,7 @@
 
 1. Дочекайся, поки workflow `site` опублікує сайт (вкладка Actions, задача `deploy` зелена). Запиши час завершення публікації (UTC) — він потрібен у кроці 3.
 2. Одразу виконай `npx wrangler deploy`. Worker отримає мітки `store_app`, `store_trial` і нову `PRIVACY_EDITION` (`2026-12-06`). Міграція бази не потрібна.
-3. Записи, що прийшли між публікацією й розгортанням, мають стару дату редакції. Виправ їх: `UPDATE waitlist SET privacy_edition = '2026-12-06' WHERE privacy_edition = '2026-12-04' AND created_at >= '<час з кроку 1, YYYY-MM-DDTHH:MM:SSZ>';`
+3. Записи, що прийшли між публікацією й розгортанням, мають стару дату редакції. Виправ їх: `UPDATE waitlist SET privacy_edition = '2026-12-06' WHERE privacy_edition = '2026-12-04' AND variant IS NULL AND created_at >= '<час з кроку 1, YYYY-MM-DDTHH:MM:SSZ>';` (`variant IS NULL` лишає старою дату записів із ще відкритої старої сторінки з двома цінами: ті люди погоджувалися з редакцією від 04.12)
 4. Перевір наживо: [процедура](verification/manual.md#waitlist-single-price). На сторінках одна ціна, `price-test.js` не вантажиться, запис із `?utm_source=store_app` додає 1 до `store_app`.
 5. Запиши знімок лічильника на старті (запит «Знімок каналів» нижче) і дату старту (UTC) у журнал виконання. Лічильник не обнуляй: від цього знімка рахуються тижні.
 
@@ -65,8 +65,8 @@
 
 ### Щотижня (контроль, не рішення)
 
-- **Записи за тиждень і мовою** (усі канали разом; мітки в рядку немає за задумом):
-  `SELECT strftime('%Y-%W', created_at) AS week, lang, COUNT(*) AS signups FROM waitlist WHERE created_at >= '<старт>' GROUP BY week, lang ORDER BY week, lang;`
+- **Записи за тиждень і мовою** (усі канали разом; мітки в рядку немає за задумом; тиждень 1 — перші 7 днів від старту):
+  `SELECT CAST((julianday(created_at) - julianday('<старт>')) / 7 AS INTEGER) + 1 AS week, lang, COUNT(*) AS signups FROM waitlist WHERE created_at >= '<старт>' GROUP BY week, lang ORDER BY week, lang;`
 - **Знімок каналів** (накопичено з першого запису; варіанти сумуються):
   `SELECT source, lang, SUM(n) AS n FROM signup_counts GROUP BY source, lang ORDER BY source, lang;`
   Запиши його в журнал з датою. Записи каналу за тиждень = цей знімок мінус попередній.

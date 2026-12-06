@@ -148,7 +148,7 @@ def survey_settings(manifest):
         raise ValueError('site.json: survey має бути об’єктом {мова сайту: адреса}')
     for lang,url in section.items():
         parts=urlsplit(url) if isinstance(url,str) and url.startswith('https://') and not any(ch.isspace() for ch in url) else None
-        if not parts or not parts.hostname or parts.query or parts.fragment or '?' in url or '#' in url:
+        if not parts or not parts.hostname or '@' in parts.netloc or parts.query or parts.fragment or '?' in url or '#' in url:
             raise ValueError(f'site.json: survey.{lang} має бути адресою https:// без параметрів і фрагмента')
     needs_form_page(manifest,'survey')
     return section

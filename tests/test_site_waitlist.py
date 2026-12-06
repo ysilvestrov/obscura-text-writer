@@ -264,7 +264,10 @@ def test_s19_without_an_address_the_page_is_unchanged(tmp_path):
     waitlist_site(tmp_path/'one',extra={'survey':{'en':SURVEY['en']}});waitlist_site(tmp_path/'none')
     build(tmp_path/'one',tmp_path/'a');build(tmp_path/'none',tmp_path/'b')
     assert (tmp_path/'a/paid.html').read_bytes()==(tmp_path/'b/paid.html').read_bytes()
-    assert (tmp_path/'a/en/paid.html').read_bytes()!=(tmp_path/'b/en/paid.html').read_bytes()
+    ok='Done: you are on the list. We will write once, when the paid version is released.'
+    link=' <a href="https://forms.example/en-form" target="_blank" rel="noopener noreferrer">Four questions about the price</a> — an anonymous form; no email is collected.'
+    assert read(tmp_path/'b/en/paid.html').count(ok+'</p>')==1
+    assert read(tmp_path/'a/en/paid.html')==read(tmp_path/'b/en/paid.html').replace(ok+'</p>',ok+link+'</p>')
 
 
 @pytest.mark.req('WAITLIST-001')
@@ -278,6 +281,7 @@ def test_s19_without_an_address_the_page_is_unchanged(tmp_path):
     ({'uk':'https://forms.example/a b'},'waitlist','survey.uk має бути адресою'),
     ({'uk':'https://'},'waitlist','survey.uk має бути адресою'),
     ({'uk':42},'waitlist','survey.uk має бути адресою'),
+    ({'uk':'https://user@forms.example/f'},'waitlist','survey.uk має бути адресою'),
     ({'uk':'https://forms.example/f'},None,'survey потребує сторінки з form'),
 ])
 def test_s19_bad_survey_stops_the_build(tmp_path,survey,form,error):

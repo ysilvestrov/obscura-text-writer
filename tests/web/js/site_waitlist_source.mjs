@@ -51,12 +51,14 @@ test('S18: without the form or the field nothing is set up', () => {
   assert.equal(setup({ querySelector: () => form }, { search: '' }), false);
 });
 
-// The page context has no localStorage, sessionStorage or fetch: touching any of them would throw here.
+// The page context has no localStorage, sessionStorage, fetch or XMLHttpRequest (touching them would throw), and
+// document.cookie throws on read and on write.
 test('S18: the script runs in a page without storage, cookies or network', () => {
   const field = { value: '' };
   let submit = null;
   const form = { querySelector: () => field, addEventListener: (name, handler) => { submit = handler; } };
   const document = { querySelector: (selector) => (selector === 'form.waitlist-form' ? form : null) };
+  Object.defineProperty(document, 'cookie', { get() { throw new Error('cookie read'); }, set() { throw new Error('cookie write'); } });
   vm.runInNewContext(code, { document, location: { search: '?utm_source=fb' }, URLSearchParams });
   submit();
   assert.equal(field.value, 'fb');
