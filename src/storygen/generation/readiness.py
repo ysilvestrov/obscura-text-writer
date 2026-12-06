@@ -13,6 +13,15 @@ from ..providers.policy import STAGE_POLICY_ROLE, check_consent, check_refusal, 
 
 
 _SLOT_EVENT=re.compile(r'"slot"\s*:\s*"')
+ROLE_NOT_CONFIGURED='Роль не налаштовано'
+
+
+def missing_role(reason):
+    """WRITING-MODE-S11: the role a refusal names when its model is not configured, `''` for a bare refusal, else None."""
+    if not isinstance(reason,str) or not reason.startswith(ROLE_NOT_CONFIGURED):return None
+    rest=reason[len(ROLE_NOT_CONFIGURED):]
+    if rest and not rest.startswith(': '):return None
+    return rest[2:].strip()
 
 
 def _check_model_policy(repo,role,provider,rating):

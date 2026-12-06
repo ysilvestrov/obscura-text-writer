@@ -5,7 +5,14 @@ export function operationReason(state,operation){
   if(state.dirty)return t("m_a4c2e86ecc1a");
   if(state.characterDirty)return t("m_5c4ff1c13cbb");
   if(!operation)return t("m_a8900573fc3e");
+  const chat=chatStepReason(state,operation);if(chat)return chat;
   return operation.ready||operation.can_confirm?'':operation.reason||t("m_1ff0aee46b1d");
+}
+// WRITING-MODE-S11: in a book the chat writes («chat») or the author writes («author»), a model step whose role is not set
+// is no fault: the chat does it through MCP. The action stays unavailable; only the wording changes, and «obscura» keeps the refusal.
+export function chatStepReason(state,operation){
+  const mode=state?.view?.story?.writing_mode;
+  return mode&&mode!=='obscura'&&operation&&!operation.ready&&!operation.can_confirm&&'missing_role' in operation?t('workspace.chat_step'):'';
 }
 // EDIT-LOOP: the server fills the pass limit from the editor settings and counts the calls with it.
 export function editorLoopOperation(operation){

@@ -311,7 +311,7 @@ class RunCoordinator:
 
     def readiness(self,story_id,scene_id=None,editor_source_head=None,editor_source_version_id=None,operation=None,draft_variant=None,
                   memory_until_scene_id=None):
-        from .readiness import preview
+        from .readiness import missing_role, preview
         self.repo.get_story(story_id)
         operations={}
         view=None
@@ -336,6 +336,10 @@ class RunCoordinator:
             if limit is None:limit=resolve_edit_pass_limit(self.repo,request).edit_pass_limit
             request=request.model_copy(update={'edit_pass_limit':limit})
             operations[name]=preview(self.repo,request,view)
+            # WRITING-MODE-S11: a model operation refused for an unset role says which, so a book the chat writes
+            # can show the chat path instead; the Inspector (audit) keeps its refusal in every mode.
+            if name not in {'audit','audit_story'} and (role:=missing_role(operations[name].get('reason'))) is not None:
+                operations[name]['missing_role']=role
         return {'operations':operations}
 
     def run_readiness(self,id):

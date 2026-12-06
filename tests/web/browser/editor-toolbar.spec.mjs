@@ -7,6 +7,13 @@ const within=(inner,outer,label)=>{
   expect(inner.x+inner.width,label).toBeLessThanOrEqual(outer.x+outer.width+1);
   expect(inner.y+inner.height,label).toBeLessThanOrEqual(outer.y+outer.height+1);
 };
+// WRITING-MODE-S11: a chat book without a role hides the model line, so the layout is checked on a «Пише Obscura» book.
+async function obscuraFixture(request){
+  const fixture=await(await request.post('/test-fixture')).json();
+  const story=(await(await request.get(`/api/stories/${fixture.story_id}`)).json()).story;
+  expect((await request.put(`/api/stories/${fixture.story_id}/writing-mode`,{data:{writing_mode:'obscura',expected_revision:story.revision}})).ok()).toBe(true);
+  return fixture;
+}
 // A model id may be up to 300 characters; the toolbar line must stay inside the panel either way.
 // Text and both boxes are taken in one step: a later re-render may put the real model line back.
 const longModel=page=>page.locator('#workspace-telemetry').evaluate(node=>{
@@ -18,7 +25,7 @@ const longModel=page=>page.locator('#workspace-telemetry').evaluate(node=>{
 test('editor buttons share one row with the model line under the primary button',async({page,request})=>{
   test.skip(test.info().project.name==='mobile','the phone layout is checked separately');
   await page.setViewportSize({width:1600,height:900});
-  const {story_id,scene_id}=await(await request.post('/test-fixture')).json();
+  const {story_id,scene_id}=await obscuraFixture(request);
   await page.goto(`/stories/${story_id}?scene=${scene_id}`);
   for(const [tab,second] of [['Чернетка','#workspace-use-draft'],['Проза','#workspace-edit-prose'],['Завдання',null]]){
     await page.locator('#mode-tabs button',{hasText:tab}).first().click();
@@ -38,7 +45,7 @@ test('editor buttons share one row with the model line under the primary button'
 
 test('on a phone the primary action takes its own full-width row with the model line inside the panel',async({page,request})=>{
   test.skip(test.info().project.name!=='mobile','desktop layout is checked above');
-  const {story_id,scene_id}=await(await request.post('/test-fixture')).json();
+  const {story_id,scene_id}=await obscuraFixture(request);
   await page.goto(`/stories/${story_id}?scene=${scene_id}`);
   await page.locator('#mode-tabs button',{hasText:'Чернетка'}).first().click();
   const toolbar=await page.locator('.workspace-sticky .editor-toolbar').boundingBox(),primary=await page.locator('#workspace-primary').boundingBox();
