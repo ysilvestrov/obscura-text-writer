@@ -40,13 +40,25 @@ assert.deepEqual(run({lang:'en',alt:'../install.html',languages:['uk-UA'],stored
 // Storage that throws neither breaks the page nor the redirect.
 assert.deepEqual(run({storage:false,languages:['en-US']}).replaced,['en/install.html?utm_source=ad']);
 const blocked=run({storage:false,languages:['uk-UA']});
-blocked.click({closest:()=>({getAttribute:()=>'en'})});
+blocked.click({closest:()=>({getAttribute:()=>'en',setAttribute:()=>{}})});
 assert.deepEqual(blocked.replaced,[]);
 
-// The switcher remembers the language it leads to; other clicks remember nothing.
-const page=run({languages:['uk-UA']});
-page.click({closest:selector=>selector==='a[data-lang]'?{getAttribute:name=>name==='data-lang'?'en':null}:null});
+// The switcher remembers the language it leads to and carries the query along (not the hash); other clicks remember nothing.
+function switcher(href){
+  const attrs={'data-lang':'en',href};
+  return {attrs,target:{closest:selector=>selector==='a[data-lang]'?{getAttribute:name=>attrs[name]??null,setAttribute:(name,value)=>{attrs[name]=value}}:null}};
+}
+const page=run({languages:['uk-UA'],search:'?utm_source=store_trial'});
+const link=switcher('en/paid.html');
+page.click(link.target);
 assert.deepEqual(page.saved,{'obscura.site.lang':'en'});
+assert.equal(link.attrs.href,'en/paid.html?utm_source=store_trial');
+page.click(link.target);
+assert.equal(link.attrs.href,'en/paid.html?utm_source=store_trial');
+const plain=run({languages:['uk-UA'],search:''});
+const bare=switcher('en/paid.html');
+plain.click(bare.target);
+assert.equal(bare.attrs.href,'en/paid.html');
 const other=run({languages:['uk-UA']});
 other.click({closest:()=>null});
 assert.deepEqual(other.saved,{});
