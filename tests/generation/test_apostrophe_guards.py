@@ -4,8 +4,8 @@ import pytest
 from storygen.copyediting import CopyEdit, CopyEdits, apply_copyedits, protected_negations, protected_numbers
 from storygen.rewrite_diff import rewrite_warnings
 
+GENERAL_WARNING = 'Зміни прози можуть змінювати зміст; перевірте кожну вибрану правку.'
 NUMBER_WARNING = 'Редактура змінює числові факти.'
-NEGATION_WARNING = 'Редактура змінює заперечення.'
 
 
 def edit(original, replacement):
@@ -24,12 +24,11 @@ def test_apostrophe_variants_give_the_same_negations(apostrophe):
 
 
 def test_apostrophe_fix_in_a_numeral_raises_no_warning():
-    warnings = rewrite_warnings("залишалось ще сорок п'ять хвилин", 'залишалося ще сорок п’ять хвилин')
-    assert NUMBER_WARNING not in warnings and NEGATION_WARNING not in warnings
+    assert rewrite_warnings("залишалось ще сорок п'ять хвилин", 'залишалося ще сорок п’ять хвилин') == [GENERAL_WARNING]
 
 
 def test_number_change_still_warns_after_an_apostrophe_fix():
-    assert NUMBER_WARNING in rewrite_warnings("сорок п'ять хвилин", 'сорок дев’ять хвилин')
+    assert rewrite_warnings("сорок п'ять хвилин", 'сорок дев’ять хвилин') == [GENERAL_WARNING, NUMBER_WARNING]
 
 
 def test_patch_fixing_an_apostrophe_in_a_numeral_is_applied():
