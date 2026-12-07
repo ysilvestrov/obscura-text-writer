@@ -68,6 +68,9 @@ go to stderr. Take the marker after `PR marker: ` or `Spec marker: ` from stdout
 These background, stderr and exit-code instructions apply only to Antigravity's CLI.
 <!-- detent:run review end -->
 
+If `agy` fails with `unknown model "<m>"`, its pinned model is gone: set `models.agy` in
+`detent.json` (`agy models` lists the ids it takes) and run again, still with `--author` only.
+
 ## Triage
 
 Read the report. Handle each finding as a review comment: fix it, or reject it with a reason.
