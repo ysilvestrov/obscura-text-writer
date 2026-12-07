@@ -21,13 +21,19 @@
     // The query (utm_* of an ad) goes along; the hash does not, since section ids differ between languages.
     if(leave){window.location.replace(alt+(window.location.search||''));return}
   }
-  document.addEventListener('click',function(event){
-    var link=event.target&&event.target.closest?event.target.closest('a[data-lang]'):null;
-    if(!link)return;
-    write(link.getAttribute('data-lang'));
-    // A switch by hand keeps the query too (utm_source of a post or of the Store app, WAITLIST-001), so the
-    // waitlist form on the other language still counts the channel; the hash stays behind, as above.
+  // A switch by hand keeps the query too (utm_source of a post or of the Store app, WAITLIST-001), so the
+  // waitlist form on the other language still counts the channel; the hash stays behind, as above. The href
+  // itself carries it, so "open in a new tab" keeps it as well.
+  function carry(link){
     var href=link.getAttribute('href')||'';
     if(window.location.search&&href.indexOf('?')<0)link.setAttribute('href',href+window.location.search);
+  }
+  document.addEventListener('DOMContentLoaded',function(){
+    var links=document.querySelectorAll('a[data-lang]');
+    for(var i=0;i<links.length;i++)carry(links[i]);
+  });
+  document.addEventListener('click',function(event){
+    var link=event.target&&event.target.closest?event.target.closest('a[data-lang]'):null;
+    if(link)write(link.getAttribute('data-lang'));
   });
 })();
