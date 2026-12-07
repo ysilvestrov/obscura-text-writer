@@ -9397,6 +9397,19 @@
       ]
     },
     {
+      "id": "WAITLIST-001-S20",
+      "requirement": "WAITLIST-001",
+      "scope": "Мітки посилань Store-застосунку (#408): waitlist_trial_url з utm_source=store_trial замість наявної мітки; вікно й міст після використаної проби ведуть на неї, інше — на waitlist_url; Store-збірка передає store_app.",
+      "tests": [
+        "tests/test_build_edition.py::test_s20_waitlist_label_replaces_utm_source",
+        "tests/test_build_edition.py::test_s20_app_info_gives_the_trial_address",
+        "tests/mcp/test_bridge_edition.py::test_s20_used_trial_hint_opens_the_trial_label",
+        "tests/mcp/test_bridge_edition.py::test_s20_other_hints_open_the_app_label",
+        "tests/mcp/test_bridge_edition.py::test_s20_older_obscura_without_the_field_gives_the_app_label",
+        "tests/test_docs_site.py::test_packaging_doc_uses_the_store_label"
+      ]
+    },
+    {
       "id": "WAITLIST-001-S21",
       "requirement": "WAITLIST-001",
       "scope": "Одна ціна на живому сайті без price-test.js і мітка store_app у лічильнику живого D1. Перевірка зазначеного сценарію; не є доказом усієї вимоги.",

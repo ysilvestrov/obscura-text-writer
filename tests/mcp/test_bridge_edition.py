@@ -190,3 +190,39 @@ def test_import_confirm_never_sends_trial(tmp_path, store_edition, monkeypatch):
                                        'title': 'Книга'})
     assert sent and all('trial' not in body for body in sent)
     assert trial_state(app.state.repo)['state'] == 'available'
+
+
+def bridge_hint(app_info):
+    def handler(request):
+        if request.url.path == '/api/app-info':
+            return httpx.Response(200, json=app_info)
+        return httpx.Response(400, json={'detail': 'x', 'detail_original': 'Некоректні дані: ' + READ_ONLY})
+    http = httpx.Client(base_url='http://127.0.0.1:8765', transport=httpx.MockTransport(handler))
+
+    async def run():
+        async with Client(build_server(http)) as client:
+            return await client.call_tool('get_scene_text', {'scene_id': 'scene-1', 'material': 'draft'})
+    result = anyio.run(run)
+    return ''.join(getattr(item, 'text', '') for item in result.content)
+
+
+APP = 'https://obscurawriter.com/paid.html?utm_source=store_app'
+TRIAL = 'https://obscurawriter.com/paid.html?utm_source=store_trial'
+
+
+@pytest.mark.req('WAITLIST-001')
+def test_s20_used_trial_hint_opens_the_trial_label():
+    text = bridge_hint({'waitlist_url': APP, 'waitlist_trial_url': TRIAL, 'long_prose_trial': {'state': 'used'}})
+    assert TRIAL in text and APP not in text
+
+
+@pytest.mark.req('WAITLIST-001')
+def test_s20_other_hints_open_the_app_label():
+    text = bridge_hint({'waitlist_url': APP, 'waitlist_trial_url': TRIAL, 'long_prose_trial': {'state': 'available'}})
+    assert APP in text and TRIAL not in text
+
+
+@pytest.mark.req('WAITLIST-001')
+def test_s20_older_obscura_without_the_field_gives_the_app_label():
+    text = bridge_hint({'waitlist_url': APP, 'long_prose_trial': {'state': 'used'}})
+    assert APP in text and TRIAL not in text

@@ -344,7 +344,7 @@ def test_privacy_and_report_pages_carry_their_addresses():
     assert paid.get('form')=='waitlist' and slugs[slugs.index('paid')+1]=='legal'
     assert '## Список очікування' in (ROOT/'docs/site/uk/privacy.md').read_text(encoding='utf-8')
     assert '## Waitlist' in (ROOT/'docs/site/en/privacy.md').read_text(encoding='utf-8')
-    assert '--waitlist-url https://obscurawriter.com/paid.html' in (ROOT/'docs/packaging.md').read_text(encoding='utf-8')
+    assert "--waitlist-url 'https://obscurawriter.com/paid.html?utm_source=store_app'" in (ROOT/'docs/packaging.md').read_text(encoding='utf-8')
     # The paid page is the only menu item with an icon, so it stands out.
     assert [page['slug'] for page in manifest['pages'] if page.get('nav_icon')]==['paid'] and paid['nav_icon']=='💰'
 
@@ -418,3 +418,13 @@ def test_site_without_store_section_has_no_badge(tmp_path):
 def test_bad_store_section_stops_the_build(tmp_path,value):
     make_site(tmp_path);with_store(tmp_path,value)
     with pytest.raises(ValueError,match='store.product_id'):build(tmp_path,tmp_path/'out')
+
+
+@pytest.mark.req('WAITLIST-001')
+def test_packaging_doc_uses_the_store_label():
+    """WAITLIST-001-S20: the Store build opens the waitlist labelled store_app, in the workflow and in the guide."""
+    workflow=(ROOT/'.github/workflows/store-build.yml').read_text(encoding='utf-8')
+    assert workflow.count("'--waitlist-url', 'https://obscurawriter.com/paid.html?utm_source=store_app'")==1
+    assert 'paid.html\'' not in workflow
+    guide=(ROOT/'docs/packaging.md').read_text(encoding='utf-8')
+    assert guide.count("--waitlist-url 'https://obscurawriter.com/paid.html?utm_source=store_app'")==1

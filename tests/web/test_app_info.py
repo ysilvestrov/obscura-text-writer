@@ -15,9 +15,9 @@ def test_app_info_full_edition(tmp_path):
     info = client(tmp_path).get('/api/app-info').json()
     assert info['edition'] == 'full' and info['max_rating'] == {'sexual': 2, 'violence': 2, 'themes': 2}
     assert set(info) == {'edition', 'max_rating', 'long_prose', 'long_prose_trial', 'version', 'support_url', 'waitlist_url',
-                         'report_url', 'instance_id'}
+                         'waitlist_trial_url', 'report_url', 'instance_id'}
     assert info['long_prose'] is True and info['long_prose_trial']['state'] == 'none'
-    assert info['support_url'] == info['waitlist_url'] == info['report_url'] == ''
+    assert info['support_url'] == info['waitlist_url'] == info['waitlist_trial_url'] == info['report_url'] == ''
     assert isinstance(info['version'], str) and info['version']
 
 
