@@ -2,7 +2,7 @@
 
 ## Purpose
 
-Опис. Див. [перевірки](docs/verification/README.md) і [A](#a-001).
+Опис. Див. [перевірки](docs/verification/README.md) і [A](#a-001). [Зміст](#зміст).
 
 ## Зміст
 

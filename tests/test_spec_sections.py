@@ -184,7 +184,7 @@ def test_rewrite_rebases_relative_paths(tmp_path):
 def test_rewrite_inside_one_file_and_in_index(tmp_path):
     out=split(repo(tmp_path),names=NAMES)
     assert '[B](B-001.md#requirement-b-001--друга)' in out['docs/spec-sections/A-001.md'].decode('utf-8')
-    assert '[перевірки](docs/verification/README.md) і [A](docs/spec-sections/A-001.md#a-001)' in out['SPEC.MD'].decode('utf-8')
+    assert '[перевірки](docs/verification/README.md) і [A](docs/spec-sections/A-001.md#a-001). [Зміст](#зміст).' in out['SPEC.MD'].decode('utf-8')
     assert '[не посилання](#absent-in-fence)' in out['docs/spec-sections/B-001.md'].decode('utf-8')
 
 

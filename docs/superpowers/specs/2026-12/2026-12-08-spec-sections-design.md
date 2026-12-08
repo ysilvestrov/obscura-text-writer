@@ -125,7 +125,7 @@ docs/spec-sections/<slug>.md    проза без вимог: A1–A9, всту�
 
 ## 3. `scripts/split_spec.py`
 
-`python scripts/split_spec.py [--check]`. Читає монолітний `SPEC.MD` і пише `docs/spec-sections/*.md` та новий `SPEC.MD`. Переписує посилання в спеці й у кожному відстежуваному `.md`/`.json`, крім історичних каталогів (`docs/superpowers/`, `docs/specs/`, `docs/research/`, `docs/diagnostics/`) і `tests/`. Рядки в тестах — це фікстури (`SPEC.MD#absent` у `test_spec_traceability.py`), їх скрипт не чіпає. За пробою це 4 ADR, `docs/verification/manual.md` і `docs/waitlist.md`.
+`python scripts/split_spec.py [--check]`. Читає монолітний `SPEC.MD` і пише `docs/spec-sections/*.md` та новий `SPEC.MD`. Переписує посилання в спеці й у кожному відстежуваному `.md` (уточнено 2026-12-08: у JSON посилань `SPEC.MD#…` немає, база відносного шляху в рядку JSON не визначена, і `check_docs.py` такі посилання не читає), крім історичних каталогів (`docs/superpowers/`, `docs/specs/`, `docs/research/`, `docs/diagnostics/`) і `tests/`. Рядки в тестах — це фікстури (`SPEC.MD#absent` у `test_spec_traceability.py`), їх скрипт не чіпає. За пробою це 4 ADR, `docs/verification/manual.md` і `docs/waitlist.md`.
 
 1. **Розрізання** за §1. Самоперевірка до запису: конкатенація шматків у порядку тексту дорівнює вхідному файлу байт у байт. Якщо ні — вихід з помилкою без запису.
 2. **Карта якорів.** Для кожного якоря старого файла (явні `<a id|name>` і slug заголовків із суфіксами `-N` за правилом `anchors()` з `check_docs.py`) записується пара (новий файл, новий якір). Slug і суфікси рахуються в межах нового файла.

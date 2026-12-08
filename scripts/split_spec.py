@@ -106,7 +106,7 @@ def entry(heading):
 
 def plan(blocks,names):
     """[(path, [(text, source_line or None)], toc title or None, group heading)] in text order; the index first."""
-    index=[];files=[];group=None;toc_seen=False
+    index=[];files=[];group=None;toc_seen=None
     def own(block,skip=0):
         lines=block.text.splitlines(keepends=True)
         return [(line,block.start+i) for i,line in enumerate(lines) if i>=skip]
@@ -115,7 +115,7 @@ def plan(blocks,names):
         if block.kind=='group':
             group=block.heading
             if group in KEEP_GROUPS:index.extend(own(block));continue
-            if group==TOC_GROUP:toc_seen=True;continue
+            if group==TOC_GROUP:toc_seen=block.start;continue  # its heading line keeps the old anchor
             heading=[line.rstrip('\r\n') for line in block.text.splitlines()].index(block.heading)  # 1 after an anchor line
             index.append(('GROUP',block,own(block)[:heading+1]))
             body=own(block,heading+1)
@@ -128,7 +128,7 @@ def plan(blocks,names):
         elif block.heading in names:name=names[block.heading]
         else:raise SplitError(f'немає імені для: {block.heading}')
         files.append((f'{SECTIONS_DIR}/{name}',own(block),entry(block.heading),group))
-    if not toc_seen:raise SplitError(f'немає розділу {TOC_GROUP}')
+    if toc_seen is None:raise SplitError(f'немає розділу {TOC_GROUP}')
     paths=[path for path,*_ in files]
     if len(set(paths))!=len(paths):raise SplitError('два розділи з одним іменем файла')
     lines=[]
@@ -136,7 +136,7 @@ def plan(blocks,names):
         if item[0]!='GROUP':lines.append(item);continue
         block=item[1]
         if not lines or not any(text.startswith(TOC_GROUP) for text,_ in lines):
-            lines+=[(TOC_GROUP+'\n',None),('\n',None),(RULES_PLACEHOLDER+'\n',None),('\n',None)]
+            lines+=[(TOC_GROUP+'\n',toc_seen),('\n',None),(RULES_PLACEHOLDER+'\n',None),('\n',None)]
         lines+=item[2]+[('\n',None)]
         lines+=[(f'- [{title}]({path})\n',None) for path,_,title,group in files if group==block.heading]
         lines.append(('\n',None))
