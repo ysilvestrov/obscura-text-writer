@@ -185,7 +185,8 @@ def _prices(repo, role, words: int, scenes: int, language: str = 'uk') -> dict:
             'memory': expected_usd(repo, role, words, scenes, language)}
 
 
-def _chat_progress(repo, view, story, scene_ids: list[str], memory_until: str | None) -> tuple[dict, dict]:
+def _chat_progress(repo, view, story, scene_ids: list[str], memory_until: str | None,
+                   *, accepted_search_id: str | None = None) -> tuple[dict, dict]:
     """ONBOARDING-WIZARD-S14: the chat's progress over the range `scene_ids` (the first chapters or the rest) — the search
     session opened over exactly this range and the scenes with current memory — with the flags `next_action` reads.
     `memory_until` is the memory limit that covers the range: the last first chapter, or None (the end of the book)."""
@@ -210,11 +211,12 @@ def _chat_progress(repo, view, story, scene_ids: list[str], memory_until: str | 
                 'rejected': max(session.rejected_in_row if ours else 0,
                                 limit.rejected_in_row if limit.revision > 0 and limit.until_scene_id == memory_until else 0)}
     flags = {'extract_open': extract is not None and not session.done and not stale,
+             'extract_accepted': bool(ours and session.done and accepted_search_id and session.run_id == accepted_search_id),
              'memory_open': writable and limit.revision > 0 and limit.until_scene_id in (memory_until, None)}
     return progress, flags
 
 
-def _first(repo, story, chat_route: bool) -> tuple[dict, dict | None]:
+def _first(repo, story, chat_route: bool) -> tuple[dict, dict | None, bool]:
     view = repo.context_view(story.id)
     scenes = sorted((s for s in view.list_scenes(story.id) if not s.trashed_at), key=lambda s: s.position)
     chosen = first_scenes(view)
@@ -223,7 +225,9 @@ def _first(repo, story, chat_route: bool) -> tuple[dict, dict | None]:
     until = chosen[-1] if chosen else None
     role = get_role_settings(repo, story.id).get('memory')
     proposal = current_proposal(repo, story.id)
-    runs = {mode: _run_fact(repo, _latest_run(repo, story.id, mode)) for mode in ('character_extract', 'rebuild_memory')}
+    extract_run = _latest_run(repo, story.id, 'character_extract')
+    runs = {'character_extract': _run_fact(repo, extract_run),
+            'rebuild_memory': _run_fact(repo, _latest_run(repo, story.id, 'rebuild_memory'))}
     if chat_route:
         runs = {mode: None if fact and fact['state'] in STOPPED else fact for mode, fact in runs.items()}
     chat, flags = _chat_progress(repo, view, story, chosen, chosen[-1] if chosen else None) if chat_route else (None, None)
@@ -236,16 +240,22 @@ def _first(repo, story, chat_route: bool) -> tuple[dict, dict | None]:
              'executor': 'chat' if chat_route else 'model', 'chat': chat}
     after = [scene for scene in scenes if scene.id not in set(chosen)]
     rest = None
+    rest_memory_pending = False
     if after:
         rest_words = sum(scene.target_words for scene in after)
         after_ids = [scene.id for scene in after]
         # Wizard polish #17: what the runs over the rest will still ask, so step 7 can say so before they stop on it.
-        rest_progress, rest_flags = _chat_progress(repo, view, story, after_ids, None) if chat_route else (None, None)
+        accepted_search_id = extract_run.id if extract_run and (extract_run.checkpoint or {}).get('accepted_at') else None
+        rest_progress, rest_flags = (_chat_progress(repo, view, story, after_ids, None, accepted_search_id=accepted_search_id)
+                                     if chat_route else (None, None))
+        rest_memory_pending = bool(
+            rest_flags and rest_flags['extract_accepted'] and rest_progress['memory']['done'] < len(after)
+        )
         rest = {'from_scene_id': after[0].id, 'scene_count': len(after), 'words': rest_words,
                 'expected_usd': _prices(repo, role, rest_words, len(after), story.language),
                 'consent_missing': [] if chat_route else consent_missing(repo, story, after_ids), 'ages': range_ages(view, story, after_ids),
                 'chat': rest_progress, 'memory_open': bool(rest_flags and rest_flags['memory_open'])}
-    return first, rest
+    return first, rest, rest_memory_pending
 
 
 def wizard_state(repo) -> dict:
@@ -258,8 +268,9 @@ def wizard_state(repo) -> dict:
     codex_available = build_edition.current().codex_onboarding
     chat_route = kind in chat_steps
     first = rest = blocked = None
+    rest_memory_pending = False
     if story is not None:
-        first, rest = _first(repo, story, chat_route)
+        first, rest, rest_memory_pending = _first(repo, story, chat_route)
         # Wizard polish #22: a book the runs would refuse stays at the manuscript step with the reason.
         blocked = UNRATED if story.content_rating is None else NO_SCENES if not first['scene_ids'] else None
     # The kind the person chose at step 1 (the record) leads; a route of another kind is the one they are leaving.
@@ -275,8 +286,7 @@ def wizard_state(repo) -> dict:
         step = 'bundle'
     elif story is None or blocked:
         step = 'manuscript'
-    elif first['memory_current'] or (kind == 'codex_chat' and record.step == 'result' and
-                                     rest and rest['chat']['extract'] is not None):
+    elif first['memory_current'] or (kind == 'codex_chat' and rest_memory_pending):
         step = 'result'
     else:
         step = 'first'

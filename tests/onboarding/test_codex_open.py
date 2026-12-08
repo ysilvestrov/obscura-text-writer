@@ -6,11 +6,21 @@ import pytest
 from storygen import build_edition
 from storygen.application.chat_extract import read_session
 from storygen.application.chat_memory import load_limit
+from storygen.onboarding import codex_open
+from storygen.onboarding.chat_open import NO_REST
+from storygen.onboarding.route import CODEX_UNAVAILABLE
 from storygen.web.bridge_marker import BRIDGE_HEADER
 from tests.onboarding.helpers import imported_book
 from tests.onboarding.test_route_apply import client  # noqa: F401
 from tests.onboarding.test_wizard_claude import BOOK
 
+
+@pytest.fixture
+def windows_links(monkeypatch):
+    links = []
+    monkeypatch.setattr(codex_open, 'registered', lambda: True)
+    monkeypatch.setattr(codex_open, 'open_link', links.append)
+    return links
 
 
 @pytest.fixture(autouse=True)
@@ -55,16 +65,12 @@ def test_copy_prepares_memory(client, book, action, last):
 
 
 @pytest.mark.req('ONBOARDING-WIZARD')
-def test_codex_url_contains_only_encoded_fixed_request(client, book, monkeypatch):
-    from storygen.onboarding import codex_open
+def test_codex_url_contains_only_encoded_fixed_request(client, book, windows_links):
     story, _ = book
-    links = []
-    monkeypatch.setattr(codex_open, 'registered', lambda: True)
-    monkeypatch.setattr(codex_open, 'open_link', links.append)
     client.cookies.set('obscura_locale', 'en')
     data = post(client, story.id, 'extract').json()
     assert data['activation'] == 'requested'
-    [url] = links
+    [url] = windows_links
     parsed = urlsplit(url)
     assert (parsed.scheme, parsed.netloc, parsed.path) == ('codex', 'threads', '/new')
     assert parse_qs(parsed.query) == {'prompt': [data['query']]}
@@ -76,20 +82,79 @@ def test_codex_url_contains_only_encoded_fixed_request(client, book, monkeypatch
 
 
 @pytest.mark.req('ONBOARDING-WIZARD')
-def test_codex_refusals_do_not_prepare_work(client, book, monkeypatch):
+def test_codex_refusals_do_not_prepare_work(client, book, windows_links):
     story, _ = book
     repo = client.app.state.repo
     assert post(client, story.id, 'memory', restart=True).status_code == 422
     assert post(client, story.id, 'memory', headers={BRIDGE_HEADER: 'mcp'}).status_code == 403
     assert post(client, 'unknown', 'memory').status_code == 404
-    monkeypatch.setattr(build_edition, 'current', lambda: build_edition.BuildEdition(edition='store'))
-    assert post(client, story.id, 'memory').status_code == 409
     assert load_limit(repo, story.id).revision == 0
+    assert windows_links == []
+
+
+@pytest.mark.req('ONBOARDING-WIZARD')
+@pytest.mark.parametrize('action', ['memory', 'extract'])
+def test_codex_store_refusal_leaves_work_unprepared(client, book, monkeypatch, windows_links, action):
+    story, _ = book
+    repo = client.app.state.repo
+    monkeypatch.setattr(build_edition, 'current', lambda: build_edition.BuildEdition(edition='store'))
+
+    response = post(client, story.id, action)
+
+    assert response.status_code == 409
+    assert response.json()['detail_original'] == CODEX_UNAVAILABLE
+    assert load_limit(repo, story.id).revision == 0
+    assert read_session(repo, story.id) is None
+    assert windows_links == []
+
+
+@pytest.mark.req('ONBOARDING-WIZARD')
+def test_codex_no_handler_keeps_prepared_work(client, book, monkeypatch, windows_links):
+    story, scenes = book
+    monkeypatch.setattr(codex_open, 'registered', lambda: False)
+
+    response = post(client, story.id, 'extract')
+
+    assert response.status_code == 200
+    data = response.json()
+    assert data['activation'] == 'unavailable'
+    assert f'story_id={story.id}' in data['query']
+    session = read_session(client.app.state.repo, story.id)
+    assert (session.from_scene_id, session.until_scene_id) == (scenes[0].id, scenes[1].id)
+    assert windows_links == []
+
+
+@pytest.mark.req('ONBOARDING-WIZARD')
+def test_codex_refuses_memory_in_obscura_mode(client, book, windows_links):
+    story, _ = book
+    repo = client.app.state.repo
+    repo.update_writing_mode(story.id, 'obscura', story.revision)
+
+    response = post(client, story.id, 'memory')
+
+    assert response.status_code == 400
+    assert response.json()['detail_original'] == 'Некоректні дані: ' + codex_open.CHAT_MEMORY_OBSCURA
+    assert load_limit(repo, story.id).revision == 0
+    assert windows_links == []
+
+
+@pytest.mark.req('ONBOARDING-WIZARD')
+@pytest.mark.parametrize('action', ['rest_extract', 'rest_memory'])
+def test_codex_refuses_empty_remainder(client, windows_links, action):
+    repo = client.app.state.repo
+    story, _ = imported_book(repo, BOOK[:1])
+
+    response = post(client, story.id, action)
+
+    assert response.status_code == 400
+    assert response.json()['detail_original'] == 'Некоректні дані: ' + NO_REST
+    assert read_session(repo, story.id) is None
+    assert load_limit(repo, story.id).revision == 0
+    assert windows_links == []
 
 
 @pytest.mark.req('ONBOARDING-WIZARD')
 def test_codex_os_failure_keeps_prepared_work(client, book, monkeypatch):
-    from storygen.onboarding import codex_open
     story, _ = book
 
     def fail(_):

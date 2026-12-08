@@ -80,10 +80,7 @@ export function installWelcome({document}){
     await refresh();
     if(!valid()||step!==main.dataset.step||routeKind(state)!=='codex_chat')return;
     if(step==='first')first.draw();
-    if(step==='result'&&action.startsWith('rest_')){
-      if(state.record.step!=='result')await putState({step:'result'});
-      if(main.dataset.step==='result')await first.result();
-    }
+    if(step==='result'&&action.startsWith('rest_'))await first.result();
   }});
   document.addEventListener('ui-locale-changed',()=>{
     codex.clear();

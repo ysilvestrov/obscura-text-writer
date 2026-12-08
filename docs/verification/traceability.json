@@ -11826,6 +11826,10 @@
         "tests/onboarding/test_codex_open.py::test_copy_prepares_memory",
         "tests/onboarding/test_codex_open.py::test_codex_url_contains_only_encoded_fixed_request",
         "tests/onboarding/test_codex_open.py::test_codex_refusals_do_not_prepare_work",
+        "tests/onboarding/test_codex_open.py::test_codex_store_refusal_leaves_work_unprepared",
+        "tests/onboarding/test_codex_open.py::test_codex_no_handler_keeps_prepared_work",
+        "tests/onboarding/test_codex_open.py::test_codex_refuses_memory_in_obscura_mode",
+        "tests/onboarding/test_codex_open.py::test_codex_refuses_empty_remainder",
         "tests/onboarding/test_codex_open.py::test_codex_os_failure_keeps_prepared_work"
       ]
     },
@@ -11835,11 +11839,13 @@
       "scope": "Відновлення майстра, вибір дороги та ручна перевірка Codex.",
       "tests": [
         "tests/onboarding/test_codex_route.py::test_codex_wizard_recovers_route_and_book",
+        "tests/onboarding/test_codex_route.py::test_codex_result_requires_current_first_memory",
+        "tests/onboarding/test_codex_route.py::test_codex_accepted_remainder_can_rebuild_memory_to_end",
         "tests/web/test_welcome_state_js.py::test_welcome_state_functions"
       ],
       "manual": {
         "procedure": "docs/verification/manual.md#welcome-codex-live",
-        "reason": "Відкриття ChatGPT і роботу MCP в обох виданнях підтверджує живий прогін. Браузерна обв’язка окремо перевіряється welcome-codex.spec.mjs."
+        "reason": "Відкриття ChatGPT і роботу MCP в обох виданнях підтверджує живий прогін. Браузерні сценарії welcome-codex.spec.mjs окремо перевіряють дорогу та вимкнену картку зі збереженим вибором Codex."
       }
     }
   ]
