@@ -1,7 +1,7 @@
 # Матриця трасування файлами вимог
 
 Дата: 2026-12-08
-Статус: чекає на затвердження
+Статус: затверджено 2026-12-08
 Spec-review: agy/gemini-4-neon @ 039d74d (author: claude) — 7 findings: 7 fixed, 0 rejected (fallback: codex — usage limit)
 
 ## Для власника
