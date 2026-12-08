@@ -2668,6 +2668,15 @@
       ]
     },
     {
+      "id": "SPEC-SECTIONS-S01",
+      "requirement": "SPEC-SECTIONS",
+      "scope": "Правила розкладки розділів у check_docs.py на тимчасовій фікстурі; не перевіряє справжній каталог розділів.",
+      "tests": [
+        "tests/test_spec_sections.py::test_sections_layout_fault_is_error",
+        "tests/test_spec_sections.py::test_scenario_does_not_cross_files"
+      ]
+    },
+    {
       "id": "DOCS-STATUS-S01",
       "requirement": "DOCS-STATUS",
       "scope": "Collection замість виконання. Перевірка зазначеного сценарію; не є доказом усієї вимоги або літературного допуску.",
