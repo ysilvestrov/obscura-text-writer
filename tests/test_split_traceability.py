@@ -122,3 +122,11 @@ def test_split_output_passes_check_docs(tmp_path):
     put_monolith(tmp_path,[row('DEMO-001-S01','DEMO-001')])
     split(tmp_path)
     assert check(tmp_path,documents=['SPEC.MD'])==[]
+
+
+@pytest.mark.req('DOCS-TRACE')
+def test_empty_check_ref_writes_nothing(tmp_path,capsys):
+    put_monolith(tmp_path,[A1])
+    before=(tmp_path/MONO).read_bytes()
+    assert (main(['--root',str(tmp_path),'--check=']),capsys.readouterr().err)==(1,'split_traceability: --check потребує непорожнього ref\n')
+    assert ((tmp_path/DIR).exists(),(tmp_path/MONO).read_bytes())==(False,before)

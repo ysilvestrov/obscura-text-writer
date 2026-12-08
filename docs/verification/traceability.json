@@ -11867,7 +11867,8 @@
         "tests/test_split_traceability.py::test_invalid_input_writes_nothing",
         "tests/test_split_traceability.py::test_refuses_existing_directory_without_replace",
         "tests/test_split_traceability.py::test_replace_overwrites_and_reports_stale",
-        "tests/test_split_traceability.py::test_verify_matches_and_detects_difference"
+        "tests/test_split_traceability.py::test_verify_matches_and_detects_difference",
+        "tests/test_split_traceability.py::test_empty_check_ref_writes_nothing"
       ]
     }
   ]

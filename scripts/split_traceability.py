@@ -94,7 +94,8 @@ def main(argv=None):
     parser.add_argument('--check',metavar='REF',help='compare the directory with the monolith at this git ref')
     args=parser.parse_args(argv)
     try:
-        if args.check:
+        if args.check is not None:
+            if not args.check.strip():raise SplitError('--check потребує непорожнього ref')
             print(verify(args.root,args.check));return 0
         stale=split(args.root,replace=args.replace)
     except (SplitError,ValueError,OSError) as exc:
