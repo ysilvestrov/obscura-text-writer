@@ -1,0 +1,38 @@
+{
+  "version": 1,
+  "scenarios": [
+    {
+      "id": "UI-001-S01",
+      "requirement": "UI-001",
+      "scope": "Незбережені ручні зміни. Перевірка зазначеного сценарію; не є доказом усієї вимоги або літературного допуску.",
+      "tests": [
+        "tests/web/test_copyedit_review_ui.py::test_copyedit_panel_selection_and_dirty_guards"
+      ]
+    },
+    {
+      "id": "UI-001-S02",
+      "requirement": "UI-001",
+      "scope": "Вибіркова готовність і сумісність повного readiness; повторний серверний preflight.",
+      "tests": [
+        "tests/web/test_runs.py::test_readiness_filters_operations_without_changing_existing_contract",
+        "tests/web/test_runs.py::test_readiness_and_queue_share_prerequisite_reasons"
+      ],
+      "manual": {
+        "procedure": "docs/verification/manual.md#workspace-one-click",
+        "reason": "Перемикання панелі та фактичні браузерні запити перевіряються Playwright."
+      }
+    },
+    {
+      "id": "UI-001-S03",
+      "requirement": "UI-001",
+      "scope": "Згортання однакових одночасних GET у api(): один fetch, власні копії даних, без згортання POST і запитів із сигналом.",
+      "tests": [
+        "tests/web/test_api_coalesce.py::test_identical_concurrent_gets_share_one_fetch"
+      ],
+      "manual": {
+        "procedure": "docs/verification/manual.md#workspace-one-click",
+        "reason": "Фактичні браузерні запити робочого простору перевіряються Playwright."
+      }
+    }
+  ]
+}

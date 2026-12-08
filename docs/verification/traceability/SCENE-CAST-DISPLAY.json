@@ -1,0 +1,13 @@
+{
+  "version": 1,
+  "scenarios": [
+    {
+      "id": "SCENE-CAST-DISPLAY-S01",
+      "requirement": "SCENE-CAST-DISPLAY",
+      "scope": "Імена після збереження плану. Перевірка зазначеного сценарію; не є доказом усієї вимоги або літературного допуску.",
+      "tests": [
+        "tests/web/test_scene_cast_names.py::test_story_view_returns_name_registry_without_character_descriptions"
+      ]
+    }
+  ]
+}

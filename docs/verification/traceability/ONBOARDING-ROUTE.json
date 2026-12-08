@@ -1,0 +1,94 @@
+{
+  "version": 1,
+  "scenarios": [
+    {
+      "id": "ONBOARDING-ROUTE-S01",
+      "requirement": "ONBOARDING-ROUTE",
+      "scope": "Запис типової дороги з CAS, типові ліміти й відсутність ключа.",
+      "tests": [
+        "tests/onboarding/test_route_record.py::test_defaults",
+        "tests/onboarding/test_route_record.py::test_route_cas",
+        "tests/onboarding/test_route_record.py::test_route_never_stores_key",
+        "tests/onboarding/test_route_record.py::test_route_endpoints",
+        "tests/onboarding/test_route_record.py::test_route_rejects_limits_billing_cannot_store"
+      ]
+    },
+    {
+      "id": "ONBOARDING-ROUTE-S02",
+      "requirement": "ONBOARDING-ROUTE",
+      "scope": "Дорога для нового, імпортованого й серійного твору; стенд і відновлення з копії без дороги; режим серії передає маршрут, а не сховище; без дороги — як раніше.",
+      "tests": [
+        "tests/onboarding/test_route_apply.py::test_new_story_gets_route",
+        "tests/onboarding/test_route_apply.py::test_explicit_mode_wins",
+        "tests/onboarding/test_route_apply.py::test_no_route_unchanged",
+        "tests/onboarding/test_route_apply.py::test_import_gets_route_and_mode",
+        "tests/onboarding/test_route_apply.py::test_series_book_and_bible_get_route",
+        "tests/onboarding/test_route_apply.py::test_bench_and_restore_skip_route",
+        "tests/onboarding/test_route_apply.py::test_storage_series_does_not_reach_into_onboarding",
+        "tests/onboarding/test_route_apply.py::test_series_store_writes_the_mode_given",
+        "tests/onboarding/test_route_apply.py::test_unreadable_route_never_blocks_creation"
+      ]
+    },
+    {
+      "id": "ONBOARDING-ROUTE-S03",
+      "requirement": "ONBOARDING-ROUTE",
+      "scope": "Маркер збою, попередження імпорту й повторне застосування.",
+      "tests": [
+        "tests/onboarding/test_route_apply.py::test_broken_profile_still_creates_story",
+        "tests/onboarding/test_route_apply.py::test_retry_apply",
+        "tests/onboarding/test_route_apply.py::test_retry_fills_missing_budget",
+        "tests/onboarding/test_route_apply.py::test_own_roles_clear_the_banner"
+      ]
+    },
+    {
+      "id": "ONBOARDING-ROUTE-S04",
+      "requirement": "ONBOARDING-ROUTE",
+      "scope": "Перегляд і застосування до всіх творів: вибір творів, бюджет, режим, застарілий токен, книги лише для читання.",
+      "tests": [
+        "tests/onboarding/test_route_apply_all.py::test_applies_to_unconfigured_and_previous_bundle",
+        "tests/onboarding/test_route_apply_all.py::test_budget_only_filled",
+        "tests/onboarding/test_route_apply_all.py::test_mode_untouched",
+        "tests/onboarding/test_route_apply_all.py::test_stale_token_conflict",
+        "tests/onboarding/test_route_apply_all.py::test_read_only_book_skipped_in_store"
+      ]
+    },
+    {
+      "id": "ONBOARDING-ROUTE-S05",
+      "requirement": "ONBOARDING-ROUTE",
+      "scope": "Причина пошкодженого пресета, рядок стану на сторінках твору та його переклади; браузерна поведінка «Застосувати ще раз» — Playwright.",
+      "tests": [
+        "tests/onboarding/test_route_status_text.py::test_damaged_preset_reason_is_plain",
+        "tests/web/test_route_status_ui.py::test_route_status_line_on_story_pages",
+        "tests/web/test_route_status_ui.py::test_route_status_texts_are_translated"
+      ],
+      "manual": {
+        "procedure": "docs/verification/manual.md#route-status-browser",
+        "reason": "check_docs.py індексує лише pytest; Playwright cases tests/web/browser/welcome.spec.mjs виконуються окремим runner, цей зв’язок не є доказом виконання."
+      }
+    },
+    {
+      "id": "ONBOARDING-ROUTE-S06",
+      "requirement": "ONBOARDING-ROUTE",
+      "scope": "Запис дороги Claude, новий твір без ролей і бюджету, порожня згода, відмова «застосувати до всіх», старий маркер і невідомий вид запису.",
+      "tests": [
+        "tests/onboarding/test_route_claude.py::test_claude_route_saved_without_preset",
+        "tests/onboarding/test_route_claude.py::test_claude_route_overwrites_openrouter_with_revision",
+        "tests/onboarding/test_route_claude.py::test_route_body_must_match_kind",
+        "tests/onboarding/test_route_claude.py::test_new_story_on_claude_route_gets_mode_only",
+        "tests/onboarding/test_route_claude.py::test_library_preselects_chat_mode",
+        "tests/onboarding/test_route_claude.py::test_old_failure_marker_hidden_on_claude_route",
+        "tests/onboarding/test_route_claude.py::test_claude_route_has_no_consent_and_no_apply_all",
+        "tests/onboarding/test_route_claude.py::test_old_and_unknown_route_records"
+      ]
+    },
+    {
+      "id": "ONBOARDING-ROUTE-S07",
+      "requirement": "ONBOARDING-ROUTE",
+      "scope": "Запис, CAS, новий твір і сумісність видань.",
+      "tests": [
+        "tests/onboarding/test_codex_route.py::test_codex_route_writes_only_mode_and_uses_cas",
+        "tests/onboarding/test_codex_route.py::test_unavailable_build_preserves_existing_codex_route"
+      ]
+    }
+  ]
+}

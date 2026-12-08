@@ -1,0 +1,24 @@
+{
+  "version": 1,
+  "scenarios": [
+    {
+      "id": "R23-SAVE-S01",
+      "requirement": "R23-SAVE",
+      "scope": "Notes-only/no-op retain text heads and revisions.",
+      "tests": [
+        "tests/storage/test_comments.py::test_notes_only_and_full_noop_preserve_text_revisions_and_dependents",
+        "tests/web/test_comments_api.py::test_comments_atomic_api_and_legacy_save_source_mismatch"
+      ]
+    },
+    {
+      "id": "R23-SAVE-S02",
+      "requirement": "R23-SAVE",
+      "scope": "Atomic CAS rollback, race and explicit API guards.",
+      "tests": [
+        "tests/storage/test_comments.py::test_comment_insert_failure_rolls_back_text_and_notes",
+        "tests/storage/test_comments.py::test_concurrent_note_save_between_blob_and_publication_preserves_other_tab",
+        "tests/web/test_comments_api.py::test_comments_require_explicit_source_and_revision"
+      ]
+    }
+  ]
+}

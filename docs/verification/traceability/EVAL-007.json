@@ -1,0 +1,21 @@
+{
+  "version": 1,
+  "scenarios": [
+    {
+      "id": "EVAL-007-REPORT",
+      "requirement": "EVAL-007",
+      "scope": "Текст не оцінено. Перевірка зазначеного сценарію; не є доказом усієї вимоги або літературного допуску.",
+      "tests": [
+        "tests/evaluation/test_evaluator_blocks.py::test_technical_error_does_not_block_and_report_checks_next_window"
+      ]
+    },
+    {
+      "id": "EVAL-007-CALIBRATION",
+      "requirement": "EVAL-007",
+      "scope": "Один refused у контрольному наборі. Перевірка зазначеного сценарію; не є доказом усієї вимоги або літературного допуску.",
+      "tests": [
+        "tests/evaluation/test_adult_calibration.py::test_refusals_are_reported_and_never_eligible"
+      ]
+    }
+  ]
+}

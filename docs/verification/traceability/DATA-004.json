@@ -1,0 +1,13 @@
+{
+  "version": 1,
+  "scenarios": [
+    {
+      "id": "DATA-004-S01",
+      "requirement": "DATA-004",
+      "scope": "Автор редагує сцену під час генерації. Перевірка зазначеного сценарію; не є доказом усієї вимоги або літературного допуску.",
+      "tests": [
+        "tests/generation/test_publication_snapshot.py::test_target_head_aba_still_conflicts"
+      ]
+    }
+  ]
+}

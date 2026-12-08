@@ -1,0 +1,38 @@
+{
+  "version": 1,
+  "scenarios": [
+    {
+      "id": "DATA-006-S01",
+      "requirement": "DATA-006",
+      "scope": "Експорт архівного твору. Перевірка зазначеного сценарію; не є доказом усієї вимоги або літературного допуску.",
+      "tests": [
+        "tests/authoring/test_exports.py::test_export_rejects_trashed_story_without_writing_files"
+      ]
+    },
+    {
+      "id": "DATA-006-S02",
+      "requirement": "DATA-006",
+      "scope": "Відновлення сцени. Перевірка зазначеного сценарію; не є доказом усієї вимоги або літературного допуску.",
+      "tests": [
+        "tests/storage/test_trash.py::test_scene_trash_restore_preserves_text_and_keeps_later_prose_fresh"
+      ]
+    },
+    {
+      "id": "DATA-006-S03",
+      "requirement": "DATA-006",
+      "scope": "Кошик твору з історичними зупиненими запусками, відмова/active/cancel failure; збереження матеріалів.",
+      "tests": [
+        "tests/web/test_trash_api.py::test_trash_ui_preserves_unsaved_buffers",
+        "tests/web/test_trash_api.py::test_cancel_stopped_run_then_trash_preserves_materials"
+      ]
+    },
+    {
+      "id": "DATA-006-S04",
+      "requirement": "DATA-006",
+      "scope": "Видалення й відновлення сцени з зупиненим, активним запуском, відмовою та незавершеним скасуванням; блокування буфера під час скасування.",
+      "tests": [
+        "tests/web/test_trash_api.py::test_trash_ui_preserves_unsaved_buffers"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,13 @@
+{
+  "version": 1,
+  "scenarios": [
+    {
+      "id": "MODEL-002-S01",
+      "requirement": "MODEL-002",
+      "scope": "Відмова провайдера. Перевірка зазначеного сценарію; не є доказом усієї вимоги або літературного допуску.",
+      "tests": [
+        "tests/integration/test_prototype_flow.py::test_model_refusal_does_not_trigger_provider_fallback"
+      ]
+    }
+  ]
+}

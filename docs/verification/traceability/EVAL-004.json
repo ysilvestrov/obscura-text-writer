@@ -1,0 +1,13 @@
+{
+  "version": 1,
+  "scenarios": [
+    {
+      "id": "EVAL-004-S01",
+      "requirement": "EVAL-004",
+      "scope": "Твір не вміщується в символьний бюджет. Перевірка зазначеного сценарію; не є доказом усієї вимоги або літературного допуску.",
+      "tests": [
+        "tests/integration/test_story_evaluation.py::test_partial_story_coverage_never_looks_like_full_pass"
+      ]
+    }
+  ]
+}

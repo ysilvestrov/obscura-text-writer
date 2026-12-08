@@ -1,0 +1,143 @@
+{
+  "version": 1,
+  "scenarios": [
+    {
+      "id": "WRITING-MODE-S01",
+      "requirement": "WRITING-MODE",
+      "scope": "Режим під час створення з форми й моста, типове значення форми, чинний запис без поля, невідомий режим. Перевірка зазначеного сценарію; не є доказом усієї вимоги.",
+      "tests": [
+        "tests/web/test_writing_mode.py::test_story_mode_defaults_to_chat_and_is_set_at_creation",
+        "tests/web/test_writing_mode.py::test_stored_story_without_the_field_reads_as_chat",
+        "tests/web/test_writing_mode.py::test_new_story_form_offers_mode_with_obscura_by_default",
+        "tests/mcp/test_bridge_writing_mode.py::test_create_story_defaults_to_chat_and_story_tools_show_mode",
+        "tests/web/test_author_mode.py::test_author_mode_is_accepted_at_creation_and_switch"
+      ]
+    },
+    {
+      "id": "WRITING-MODE-S02",
+      "requirement": "WRITING-MODE",
+      "scope": "Зміна режиму з ревізією, застаріла ревізія, відмова мосту 403 з локалізацією, перемикач у налаштуваннях, режим у підписі вмісту сторінки. Перевірка зазначеного сценарію; не є доказом усієї вимоги.",
+      "tests": [
+        "tests/web/test_writing_mode.py::test_author_changes_mode_with_revision",
+        "tests/web/test_writing_mode.py::test_bridge_cannot_change_mode",
+        "tests/web/test_writing_mode.py::test_refusals_are_translated_for_english_locale",
+        "tests/web/test_writing_mode.py::test_settings_page_has_mode_toggle",
+        "tests/web/test_settings_sync.py::test_settings_page_decides_on_outside_changes"
+      ]
+    },
+    {
+      "id": "WRITING-MODE-S03",
+      "requirement": "WRITING-MODE",
+      "scope": "Відмови записів моста в режимі obscura, запис автора й читання контексту проходять, режим chat без змін, заголовок на кожному запиті моста. Перевірка зазначеного сценарію; не є доказом усієї вимоги.",
+      "tests": [
+        "tests/web/test_writing_mode.py::test_obscura_mode_refuses_bridge_texts_but_not_the_author",
+        "tests/web/test_writing_mode.py::test_chat_mode_keeps_bridge_writes",
+        "tests/mcp/test_bridge_writing_mode.py::test_save_draft_in_obscura_mode_is_refused",
+        "tests/mcp/test_bridge_writing_mode.py::test_bridge_client_marks_every_request",
+        "tests/mcp/test_bridge_writing_mode.py::test_stage_tools_in_obscura_mode_are_refused"
+      ]
+    },
+    {
+      "id": "WRITING-MODE-S04",
+      "requirement": "WRITING-MODE",
+      "scope": "Голови, версії й стан запуску після зміни режиму. Перевірка зазначеного сценарію; не є доказом усієї вимоги.",
+      "tests": [
+        "tests/web/test_writing_mode.py::test_switching_mode_keeps_texts_and_running_runs"
+      ]
+    },
+    {
+      "id": "WRITING-MODE-S05",
+      "requirement": "WRITING-MODE",
+      "scope": "Перелік запусків, що пишуть прозу, його повнота, відмова enqueue до черги, дозволені brief/memory/audit, ідемпотентний повтор після перемикання. Перевірка зазначеного сценарію; не є доказом усієї вимоги.",
+      "tests": [
+        "tests/web/test_author_mode.py::test_every_run_mode_has_a_prose_decision",
+        "tests/web/test_author_mode.py::test_writes_prose_by_mode_and_stage",
+        "tests/web/test_author_mode.py::test_author_mode_refuses_prose_runs_before_the_queue",
+        "tests/web/test_author_mode.py::test_author_mode_allows_memory_brief_and_audit_runs",
+        "tests/web/test_author_mode.py::test_same_request_id_after_switch_returns_the_existing_run",
+        "tests/web/test_author_mode.py::test_every_stage_of_a_stage_run_has_a_prose_decision"
+      ]
+    },
+    {
+      "id": "WRITING-MODE-S06",
+      "requirement": "WRITING-MODE",
+      "scope": "Відмова execute_stage до виклику, відповідь під час перемикання без версії, brief без відмови, причина запуску. Перевірка зазначеного сценарію; не є доказом усієї вимоги.",
+      "tests": [
+        "tests/generation/test_author_mode_stages.py::test_execute_stage_refuses_prose_stage_before_the_call",
+        "tests/generation/test_author_mode_stages.py::test_switch_during_the_response_saves_no_version",
+        "tests/generation/test_author_mode_stages.py::test_brief_stage_is_not_refused_in_author_mode",
+        "tests/generation/test_author_mode_stages.py::test_run_failure_shows_the_mode_reason",
+        "tests/generation/test_author_mode_stages.py::test_queued_draft_run_stops_after_the_switch_without_a_version",
+        "tests/generation/test_author_mode_stages.py::test_queued_edit_loop_stops_before_copying_the_source"
+      ]
+    },
+    {
+      "id": "WRITING-MODE-S07",
+      "requirement": "WRITING-MODE",
+      "scope": "Зовнішня чернетка з позначкою й без, ручна чернетка, етапи чату, міст (create_story, save_draft, start_run, next_steps, інструкції), переклад. Перевірка зазначеного сценарію; не є доказом усієї вимоги.",
+      "tests": [
+        "tests/web/test_author_mode.py::test_author_mode_refuses_external_draft_with_and_without_bridge_header",
+        "tests/web/test_author_mode.py::test_author_mode_keeps_manual_draft",
+        "tests/web/test_author_mode.py::test_author_mode_chat_stages",
+        "tests/web/test_author_mode.py::test_author_mode_refusals_in_english",
+        "tests/mcp/test_bridge_writing_mode.py::test_create_story_in_author_mode",
+        "tests/mcp/test_bridge_writing_mode.py::test_save_draft_in_author_mode_is_refused",
+        "tests/mcp/test_bridge_writing_mode.py::test_start_run_in_author_mode_names_the_mode",
+        "tests/mcp/test_bridge_writing_mode.py::test_next_steps_in_author_mode_offers_memory_not_drafting",
+        "tests/mcp/test_bridge_writing_mode.py::test_server_instructions_describe_author_mode",
+        "tests/web/test_author_mode.py::test_bridge_run_in_author_mode_names_the_author"
+      ]
+    },
+    {
+      "id": "WRITING-MODE-S08",
+      "requirement": "WRITING-MODE",
+      "scope": "Відмова застосування коректури й переписування моделі без змін сцени; пропозиція editor_import проходить. Перевірка зазначеного сценарію; не є доказом усієї вимоги.",
+      "tests": [
+        "tests/web/test_author_mode.py::test_author_mode_refuses_applying_model_proposals",
+        "tests/web/test_author_mode.py::test_author_mode_lets_editor_import_proposals_through",
+        "tests/web/test_author_mode.py::test_author_mode_model_proposal_preview_cannot_be_applied"
+      ]
+    },
+    {
+      "id": "WRITING-MODE-S09",
+      "requirement": "WRITING-MODE",
+      "scope": "Інтерфейс режиму «Пишу сам»: основна дія «Писати прозу» / «Взяти як прозу», приховані дії, що пишуть прозу, перечитування простору після перемикання в іншому вікні, варіант режиму у формі й налаштуваннях. Перевірка зазначеного сценарію; не є доказом усієї вимоги.",
+      "tests": [
+        "tests/web/test_workspace_route.py::test_workspace_route_save_and_source_regressions",
+        "tests/web/test_scene_revisions_api.py::test_scene_revisions_carry_the_writing_mode",
+        "tests/web/test_writing_mode.py::test_new_story_form_offers_author_mode",
+        "tests/web/test_writing_mode.py::test_settings_page_offers_author_mode",
+        "tests/web/test_writing_mode.py::test_library_intro_names_writing_yourself"
+      ],
+      "manual": {
+        "procedure": "docs/verification/manual.md#author-mode-browser",
+        "reason": "check_docs.py індексує лише pytest; Playwright cases tests/web/browser/author-mode.spec.mjs виконуються окремим runner, цей зв’язок не є доказом виконання."
+      }
+    },
+    {
+      "id": "WRITING-MODE-S10",
+      "requirement": "WRITING-MODE",
+      "scope": "Необов'язковий режим створення: режим дороги, без дороги chat, явний має перевагу; збережений твір без поля — chat.",
+      "tests": [
+        "tests/onboarding/test_route_apply.py::test_explicit_mode_wins",
+        "tests/onboarding/test_route_apply.py::test_no_route_unchanged",
+        "tests/onboarding/test_route_apply.py::test_import_gets_route_and_mode",
+        "tests/onboarding/test_route_apply.py::test_series_book_and_bible_get_route",
+        "tests/web/test_writing_mode.py::test_stored_story_without_the_field_reads_as_chat"
+      ]
+    },
+    {
+      "id": "WRITING-MODE-S11",
+      "requirement": "WRITING-MODE",
+      "scope": "Поле missing_role у готовності робочого простору (без Ревізора) і його читання з відмови. Перевірка зазначеного сценарію; не є доказом усієї вимоги.",
+      "tests": [
+        "tests/web/test_readiness_missing_role.py::test_missing_role_reads_the_refusal",
+        "tests/web/test_readiness_missing_role.py::test_readiness_names_the_unset_role_and_not_the_audit"
+      ],
+      "manual": {
+        "procedure": "docs/verification/manual.md#chat-mode-warnings-browser",
+        "reason": "check_docs.py індексує лише pytest; Playwright cases tests/web/browser/chat-mode-warnings.spec.mjs виконуються окремим runner, цей зв’язок не є доказом виконання."
+      }
+    }
+  ]
+}

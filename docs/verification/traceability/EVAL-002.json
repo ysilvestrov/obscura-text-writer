@@ -1,0 +1,13 @@
+{
+  "version": 1,
+  "scenarios": [
+    {
+      "id": "EVAL-002-S01",
+      "requirement": "EVAL-002",
+      "scope": "Змінений промпт оцінювача. Перевірка зазначеного сценарію; не є доказом усієї вимоги або літературного допуску.",
+      "tests": [
+        "tests/evaluation/test_runner.py::test_fingerprint_changes_with_context_prompt_config_and_order"
+      ]
+    }
+  ]
+}

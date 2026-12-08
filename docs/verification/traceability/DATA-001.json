@@ -1,0 +1,23 @@
+{
+  "version": 1,
+  "scenarios": [
+    {
+      "id": "DATA-001-S01",
+      "requirement": "DATA-001",
+      "scope": "Некоректний файл у наборі. Перевірка зазначеного сценарію; не є доказом усієї вимоги або літературного допуску.",
+      "tests": [],
+      "manual": {
+        "procedure": "docs/verification/manual.md#batch-import",
+        "reason": "Немає окремого автоматичного тесту всього batch preflight; перевірка має бути виконана окремо."
+      }
+    },
+    {
+      "id": "DATA-001-S02",
+      "requirement": "DATA-001",
+      "scope": "Завантаження пакетних шаблонів та імпорт складу/часових рядків без неявної класифікації карток.",
+      "tests": [
+        "tests/web/test_author_templates.py::test_downloadable_templates_import_with_cast_and_overnight_timing"
+      ]
+    }
+  ]
+}

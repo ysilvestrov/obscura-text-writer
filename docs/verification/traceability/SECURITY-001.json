@@ -1,0 +1,15 @@
+{
+  "version": 1,
+  "scenarios": [
+    {
+      "id": "SECURITY-001-S01",
+      "requirement": "SECURITY-001",
+      "scope": "Чужий сайт змінює локальні дані. Перевірка зазначеного сценарію; не є доказом усієї вимоги або літературного допуску.",
+      "tests": [],
+      "manual": {
+        "procedure": "docs/verification/manual.md#local-origin",
+        "reason": "Немає окремого автоматичного тесту Origin middleware; потрібна локальна HTTP-перевірка."
+      }
+    }
+  ]
+}

@@ -1,0 +1,30 @@
+{
+  "version": 1,
+  "scenarios": [
+    {
+      "id": "R16-META-S01",
+      "requirement": "R16-META",
+      "scope": "R-16a: картка, CAS, UI й cover integrity; не підтверджує ще не реалізовані формати.",
+      "tests": [
+        "tests/storage/test_publication.py::test_schema2_migration_defaults_and_old_export"
+      ]
+    },
+    {
+      "id": "R16-META-S02",
+      "requirement": "R16-META",
+      "scope": "R-16a: картка, CAS, UI й cover integrity; не підтверджує ще не реалізовані формати.",
+      "tests": [
+        "tests/storage/test_publication.py::test_card_signature_cas_archive_snapshot_and_no_prose_invalidation",
+        "tests/web/test_publication_api.py::test_publication_page_fields_signature_crud_and_cas"
+      ]
+    },
+    {
+      "id": "R16-META-S03",
+      "requirement": "R16-META",
+      "scope": "R-16a: картка, CAS, UI й cover integrity; не підтверджує ще не реалізовані формати.",
+      "tests": [
+        "tests/web/test_publication_ui.py::test_publication_dirty_async_save_conflict_and_upload"
+      ]
+    }
+  ]
+}

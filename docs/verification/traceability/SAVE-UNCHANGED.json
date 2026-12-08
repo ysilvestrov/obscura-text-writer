@@ -1,0 +1,16 @@
+{
+  "version": 1,
+  "scenarios": [
+    {
+      "id": "SAVE-UNCHANGED-S01",
+      "requirement": "SAVE-UNCHANGED",
+      "scope": "Exact bytes reuse з CAS для всіх матеріалів, незмінні metadata/head, stale збережено, зміни інвалідують залежні версії поза головами завдання/прози/пам’яті (зокрема чернетку пізнішої сцени) й пам’ять своєї сцени (З3).",
+      "tests": [
+        "tests/web/test_unchanged_save.py::test_unchanged_scene_save_preserves_versions_revisions_and_dependents",
+        "tests/web/test_unchanged_save.py::test_same_head_and_metadata_are_noops_with_cas",
+        "tests/web/test_unchanged_save.py::test_unchanged_stale_draft_is_not_rebased_or_accepted",
+        "tests/web/test_unchanged_save.py::test_changed_text_still_invalidates_dependents"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,40 @@
+{
+  "version": 1,
+  "scenarios": [
+    {
+      "id": "PLANNER-JSON-S01",
+      "requirement": "PLANNER-JSON",
+      "scope": "Планувальник: JSON wrapper/schema/publication, без реальних модельних викликів.",
+      "tests": [
+        "tests/generation/test_planner_output.py::test_planner_accepts_one_outer_json_fence_and_keeps_raw",
+        "tests/generation/test_planner_output.py::test_wrapped_planner_proposals_still_require_review",
+        "tests/generation/test_planner_output.py::test_prepare_uses_same_envelope_with_its_own_schema",
+        "tests/generation/test_planner_output.py::test_worker_reports_envelope_warning_without_another_call"
+      ]
+    },
+    {
+      "id": "PLANNER-JSON-S02",
+      "requirement": "PLANNER-JSON",
+      "scope": "Планувальник: JSON wrapper/schema/publication, без реальних модельних викликів.",
+      "tests": [
+        "tests/generation/test_planner_output.py::test_planner_failures_are_concrete_and_do_not_echo_values"
+      ]
+    },
+    {
+      "id": "PLANNER-JSON-S03",
+      "requirement": "PLANNER-JSON",
+      "scope": "Обмежена model-only нормалізація scene_number/change, точний текст/raw, strict manual та needs_review.",
+      "tests": [
+        "tests/generation/test_planner_proposal_objects.py::test_structured_model_proposals_preserve_text_number_and_review_gate",
+        "tests/generation/test_planner_proposal_objects.py::test_unknown_model_proposals_remain_strict",
+        "tests/generation/test_planner_proposal_objects.py::test_structured_proposal_warning_survives_worker_reload",
+        "tests/generation/test_planner_proposal_objects.py::test_mixed_invalid_proposals_do_not_partially_normalize_or_warn",
+        "tests/generation/test_planner_proposal_objects.py::test_duplicate_keys_inside_structured_proposals_stay_rejected",
+        "tests/generation/test_planner_proposal_objects.py::test_plain_string_proposals_keep_exact_version_bytes",
+        "tests/generation/test_planner_proposal_objects.py::test_invalid_unicode_remains_schema_failure_with_original_partial",
+        "tests/generation/test_planner_proposal_objects.py::test_prepare_does_not_accept_brief_proposal_wire_shape",
+        "tests/generation/test_planner_proposal_objects.py::test_manual_brief_endpoint_rejects_structured_wire_without_creating_version"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,37 @@
+{
+  "version": 1,
+  "scenarios": [
+    {
+      "id": "EDIT-REVIEW-S01",
+      "requirement": "EDIT-REVIEW",
+      "scope": "Вибір підмножини. Перевірка зазначеного сценарію; не є доказом усієї вимоги або літературного допуску.",
+      "tests": [
+        "tests/generation/test_copyedit_review.py::test_review_pauses_without_publish_and_subset_preserves_original"
+      ]
+    },
+    {
+      "id": "EDIT-REVIEW-S02",
+      "requirement": "EDIT-REVIEW",
+      "scope": "Зміна тексту під час перегляду. Перевірка зазначеного сценарію; не є доказом усієї вимоги або літературного допуску.",
+      "tests": [
+        "tests/generation/test_copyedit_review.py::test_changed_inputs_or_targets_cannot_publish"
+      ]
+    },
+    {
+      "id": "EDIT-REVIEW-S03",
+      "requirement": "EDIT-REVIEW",
+      "scope": "Скасування очікування перегляду. Перевірка зазначеного сценарію; не є доказом усієї вимоги або літературного допуску.",
+      "tests": [
+        "tests/generation/test_copyedit_review.py::test_cancelled_review_requires_explicit_repeat_authorization"
+      ]
+    },
+    {
+      "id": "EDIT-REVIEW-S04",
+      "requirement": "EDIT-REVIEW",
+      "scope": "Список пропозицій: новий прохід стає вибраним, вибір автора зберігається без нового проходу, інша сцена починає з найновішої.",
+      "tests": [
+        "tests/web/test_copyedit_review_ui.py::test_copyedit_panel_selection_and_dirty_guards"
+      ]
+    }
+  ]
+}

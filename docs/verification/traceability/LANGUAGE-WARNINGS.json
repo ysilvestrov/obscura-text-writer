@@ -1,0 +1,23 @@
+{
+  "version": 1,
+  "scenarios": [
+    {
+      "id": "LANGUAGE-WARNINGS-S01",
+      "requirement": "LANGUAGE-WARNINGS",
+      "scope": "Контекстний дефект і чистий приклад. Перевірка зазначеного сценарію; не є доказом усієї вимоги або літературного допуску.",
+      "tests": [
+        "tests/generation/test_language_warnings.py::test_confirmed_fixture_examples_and_clean_controls"
+      ]
+    },
+    {
+      "id": "LANGUAGE-WARNINGS-S02",
+      "requirement": "LANGUAGE-WARNINGS",
+      "scope": "Мовні підказки за мовою прози сцени. Перевірка зазначеного сценарію; не є доказом усієї вимоги або літературного допуску.",
+      "tests": [
+        "tests/generation/test_language_warnings_language.py::test_english_prose_gets_only_language_neutral_hints",
+        "tests/generation/test_language_warnings_language.py::test_ukrainian_default_unchanged",
+        "tests/generation/test_language_warnings_language.py::test_version_language_check_follows_scene_prose_language"
+      ]
+    }
+  ]
+}

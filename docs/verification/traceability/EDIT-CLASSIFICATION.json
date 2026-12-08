@@ -1,0 +1,13 @@
+{
+  "version": 1,
+  "scenarios": [
+    {
+      "id": "EDIT-CLASSIFICATION-S01",
+      "requirement": "EDIT-CLASSIFICATION",
+      "scope": "Помилка чи відмова класифікатора. Перевірка зазначеного сценарію; не є доказом усієї вимоги або літературного допуску.",
+      "tests": [
+        "tests/generation/test_edit_classification.py::test_refusal_blocks_same_classifier_for_story_but_not_selection"
+      ]
+    }
+  ]
+}

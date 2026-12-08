@@ -1,0 +1,31 @@
+{
+  "version": 1,
+  "scenarios": [
+    {
+      "id": "REWRITE-DIFF-S01",
+      "requirement": "REWRITE-DIFF",
+      "scope": "Повторювані цитати та вставка. Перевірка зазначеного сценарію; не є доказом усієї вимоги або літературного допуску.",
+      "tests": [
+        "tests/generation/test_rewrite_diff.py::test_diff_round_trip_and_empty_selection"
+      ]
+    },
+    {
+      "id": "REWRITE-DIFF-S02",
+      "requirement": "REWRITE-DIFF",
+      "scope": "Обов’язковий перегляд. Перевірка зазначеного сценарію; не є доказом усієї вимоги або літературного допуску.",
+      "tests": [
+        "tests/generation/test_rewrite_diff.py::test_new_mode_never_auto_publishes_and_selection_is_cas"
+      ]
+    },
+    {
+      "id": "REWRITE-DIFF-LIMITS",
+      "requirement": "REWRITE-DIFF",
+      "scope": "Операційні межі тексту, одиниць diff і числа змін.",
+      "tests": [
+        "tests/generation/test_rewrite_diff.py::test_token_operational_limit_rejects_before_expensive_comparison",
+        "tests/generation/test_rewrite_diff.py::test_edit_count_boundary",
+        "tests/generation/test_rewrite_diff.py::test_unusable_candidate_rejected"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,15 @@
+{
+  "version": 1,
+  "scenarios": [
+    {
+      "id": "RUN-RECOVERY-UI-S01",
+      "requirement": "RUN-RECOVERY-UI",
+      "scope": "Видимість стану очікування й конфігураційних перешкод після навігації; без inference.",
+      "tests": [],
+      "manual": {
+        "procedure": "docs/verification/manual.md#run-recovery-visible",
+        "reason": "Browser desktop/mobile регресія з контрольованими затримками та навігацією; не Python unit test."
+      }
+    }
+  ]
+}

@@ -1,0 +1,13 @@
+{
+  "version": 1,
+  "scenarios": [
+    {
+      "id": "PIPE-003-S01",
+      "requirement": "PIPE-003",
+      "scope": "Відповідь на створення запуску втрачена. Перевірка зазначеного сценарію; не є доказом усієї вимоги або літературного допуску.",
+      "tests": [
+        "tests/generation/test_worker.py::test_repeated_request_id_returns_same_run"
+      ]
+    }
+  ]
+}

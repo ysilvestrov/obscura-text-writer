@@ -1,0 +1,29 @@
+{
+  "version": 1,
+  "scenarios": [
+    {
+      "id": "PIPE-005-S01",
+      "requirement": "PIPE-005",
+      "scope": "Скасування потокової генерації. Перевірка зазначеного сценарію; не є доказом усієї вимоги або літературного допуску.",
+      "tests": [
+        "tests/providers/test_streaming.py::test_cancel_during_stream_closes_reader"
+      ]
+    },
+    {
+      "id": "PIPE-005-CANCEL-FINISHED",
+      "requirement": "PIPE-005",
+      "scope": "Повторне скасування. Перевірка зазначеного сценарію; не є доказом усієї вимоги або літературного допуску.",
+      "tests": [
+        "tests/generation/test_worker.py::test_cancel_preserves_finished_or_already_requested_run"
+      ]
+    },
+    {
+      "id": "PIPE-005-CANCEL-STOPPED",
+      "requirement": "PIPE-005",
+      "scope": "Скасування зупиненого запуску. Перевірка зазначеного сценарію; не є доказом усієї вимоги або літературного допуску.",
+      "tests": [
+        "tests/generation/test_worker.py::test_cancel_stopped_run_keeps_material_and_diagnostics"
+      ]
+    }
+  ]
+}

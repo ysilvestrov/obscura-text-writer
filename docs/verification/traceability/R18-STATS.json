@@ -1,0 +1,44 @@
+{
+  "version": 1,
+  "scenarios": [
+    {
+      "id": "R18-STATS-S01",
+      "requirement": "R18-STATS",
+      "scope": "Локальні counts, chronology, exact request metadata та read-only UI/API; не літературний допуск.",
+      "tests": [
+        "tests/generation/test_scene_statistics.py::test_unicode_word_counts",
+        "tests/generation/test_scene_statistics.py::test_selected_only_and_memory_prefix",
+        "tests/web/test_scene_statistics_ui.py::test_statistics_buffer_and_async_guards"
+      ]
+    },
+    {
+      "id": "R18-STATS-S02",
+      "requirement": "R18-STATS",
+      "scope": "Локальні counts, chronology, exact request metadata та read-only UI/API; не літературний допуск.",
+      "tests": [
+        "tests/generation/test_scene_statistics.py::test_selected_only_and_memory_prefix",
+        "tests/generation/test_scene_statistics.py::test_future_memory_is_unavailable_not_counted"
+      ]
+    },
+    {
+      "id": "R18-STATS-S03",
+      "requirement": "R18-STATS",
+      "scope": "Локальні counts, chronology, exact request metadata та read-only UI/API; не літературний допуск.",
+      "tests": [
+        "tests/generation/test_scene_statistics.py::test_context_breakdown_exact_body_and_overflow",
+        "tests/generation/test_scene_statistics.py::test_editor_preview_uses_actual_working_source_and_schema",
+        "tests/web/test_scene_statistics_api.py::test_statistics_get_has_no_writes_or_dispatch"
+      ]
+    },
+    {
+      "id": "R18-STATS-S04",
+      "requirement": "R18-STATS",
+      "scope": "Підсумок прози за твір і відповідь без розбору контексту.",
+      "tests": [
+        "tests/web/test_scene_statistics_api.py::test_story_totals_sum_the_active_scenes",
+        "tests/web/test_scene_statistics_api.py::test_details_false_skips_memory_context_and_usage",
+        "tests/web/test_scene_statistics_api.py::test_statistics_get_has_no_writes_or_dispatch"
+      ]
+    }
+  ]
+}

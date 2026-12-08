@@ -1,0 +1,105 @@
+{
+  "version": 1,
+  "scenarios": [
+    {
+      "id": "VALID-UI-S01",
+      "requirement": "VALID-UI",
+      "scope": "invalidSceneCount і bookMenuState (невідомо, 0, N), лічильник — сцени з будь-яким зв'язком unchecked/discrepancy/unavailable, зокрема incomplete; пункт у меню й неактивний у розмітці.",
+      "tests": [
+        "tests/web/test_book_validation_ui.py::test_book_validation_helpers",
+        "tests/web/test_workspace_layout_ui.py::test_story_toolbar_has_three_icon_actions_and_a_disclosure_menu"
+      ],
+      "manual": {
+        "procedure": "docs/verification/manual.md#book-validation-browser",
+        "reason": "check_docs.py індексує лише pytest; Playwright case tests/web/browser/book-validation.spec.mjs («Валідація книги (2)» і «Книга валідна» неактивний) виконується окремим runner, цей зв’язок не є доказом виконання."
+      }
+    },
+    {
+      "id": "VALID-UI-S02",
+      "requirement": "VALID-UI",
+      "scope": "Текст згоди: сцени, виклики, модель, total_usd як є, причина без суми, локальний без USD, застереження й попередження; ключі uk/en.",
+      "tests": [
+        "tests/web/test_book_validation_ui.py::test_book_validation_helpers",
+        "tests/web/test_book_validation_ui.py::test_book_validation_texts_exist_in_both_languages"
+      ],
+      "manual": {
+        "procedure": "docs/verification/manual.md#book-validation-browser",
+        "reason": "check_docs.py індексує лише pytest; Playwright case tests/web/browser/book-validation.spec.mjs (перегляд, «Скасувати» без запуску, «Почати валідацію» з областю story) виконується окремим runner, цей зв’язок не є доказом виконання."
+      }
+    },
+    {
+      "id": "VALID-UI-S03",
+      "requirement": "VALID-UI",
+      "scope": "Серверна відмова 409 зі сталим текстом без запуску; діалог «Переглянути знову» — у ручній процедурі.",
+      "tests": [
+        "tests/web/test_runs.py::test_book_audit_run_checks_the_plan_fingerprint"
+      ],
+      "manual": {
+        "procedure": "docs/verification/manual.md#book-validation-browser",
+        "reason": "check_docs.py індексує лише pytest; Playwright case tests/web/browser/book-validation.spec.mjs (зміна прози під відкритим діалогом → 409 → «Переглянути знову», запусків немає) виконується окремим runner, цей зв’язок не є доказом виконання."
+      }
+    },
+    {
+      "id": "VALID-UI-S04",
+      "requirement": "VALID-UI",
+      "scope": "stoppedAuditScene, bookResumeInRow і мітка режиму «Валідація книги»; перехід із фокусом на панелі «Узгодженість сцени», «Розбіжності немає», «Продовжити валідацію» в панелі без «Продовжити» в рядку — у ручній процедурі.",
+      "tests": [
+        "tests/web/test_book_validation_ui.py::test_book_validation_helpers"
+      ],
+      "manual": {
+        "procedure": "docs/verification/manual.md#book-validation-browser",
+        "reason": "check_docs.py індексує лише pytest; Playwright case tests/web/browser/book-validation.spec.mjs («Перейти до сцени 1» з фокусом на #scene-consistency, «Розбіжності немає», «Продовжити валідацію» в панелі, без «Продовжити» в рядку, completed і «Книга валідна») виконується окремим runner, цей зв’язок не є доказом виконання."
+      }
+    },
+    {
+      "id": "VALID-UI-S05",
+      "requirement": "VALID-UI",
+      "scope": "latestBookRun, bookMenuState (running і stopped показують рядок; неактивні з причиною, поки рядок стежить за іншим активним запуском), revealBlocked; клік пункту, що веде до рядка без нового запуску, і run-reveal, що не забирає рядка в іншого активного запуску, — у ручній процедурі (Playwright); пункт «Валідація триває: показати» нічого не запускає (Playwright «the running validation is shown from the menu and starts nothing»).",
+      "tests": [
+        "tests/web/test_book_validation_ui.py::test_book_validation_helpers"
+      ],
+      "manual": {
+        "procedure": "docs/verification/manual.md#book-validation-browser",
+        "reason": "Playwright запускається окремим runner; check_docs.py індексує лише pytest IDs."
+      }
+    },
+    {
+      "id": "VALID-UI-S06",
+      "requirement": "VALID-UI",
+      "scope": "Готовність «Продовжити валідацію» в sceneConsistency (Г6: стан зв’язку checkpoint.link відійшов від checkpoint.outcome або outcome unavailable), panelBookRun (кешований повний запуск книги, коли рядок перейшов на інший запуск), bookResumeInRow (сцена зупинки в кошику — «Продовжити» в рядку). Неактивна кнопка «Спершу вирішіть зв’язок», клік, поки рядок зайнятий іншим запуском, і скасована повторна згода — у ручній процедурі (Playwright book-validation.spec.mjs).",
+      "tests": [
+        "tests/web/test_book_validation_ui.py::test_book_validation_helpers",
+        "tests/web/test_link_decision_ui.py::test_link_panel_actions"
+      ],
+      "manual": {
+        "procedure": "docs/verification/manual.md#book-validation-browser",
+        "reason": "Playwright запускається окремим runner; check_docs.py індексує лише pytest IDs."
+      }
+    },
+    {
+      "id": "VALID-UI-S07",
+      "requirement": "VALID-UI",
+      "scope": "stopSceneJump: на сцені зупинки кнопка переходу видима, неактивна й secondary, на іншій сцені — активна й головна; ключ run.on_stop_scene в каталозі uk/en. Перемальовування на scene-selected і підказка в браузері — у ручній процедурі (Playwright book-validation.spec.mjs).",
+      "tests": [
+        "tests/web/test_book_validation_ui.py::test_book_validation_helpers"
+      ],
+      "manual": {
+        "procedure": "docs/verification/manual.md#book-validation-browser",
+        "reason": "Playwright запускається окремим runner; check_docs.py індексує лише pytest IDs."
+      }
+    },
+    {
+      "id": "VALID-UI-S08",
+      "requirement": "VALID-UI",
+      "scope": "stopSceneJump з finishable ховає перехід; bookResumeInRow з finishable лишає дію в рядку; finishKey дає book_validation.finish для книги й audit.finish для сцени; sceneConsistency з finishable називає дію панелі «Завершити валідацію». Рядок і панель у браузері та завершення без діалогу — у ручній процедурі (Playwright book-validation.spec.mjs).",
+      "tests": [
+        "tests/web/test_book_validation_ui.py::test_book_validation_helpers",
+        "tests/web/test_link_decision_ui.py::test_link_panel_actions"
+      ],
+      "manual": {
+        "procedure": "docs/verification/manual.md#book-validation-browser",
+        "reason": "Playwright запускається окремим runner; check_docs.py індексує лише pytest IDs."
+      }
+    }
+  ]
+}

@@ -1,0 +1,282 @@
+{
+  "version": 1,
+  "scenarios": [
+    {
+      "id": "STORE-MCP-S01",
+      "requirement": "STORE-MCP-001",
+      "scope": "Пошук Obscura за записом, лінивий старт, `--url` без пошуку й запуску, вибір режиму для пакета й робочої копії. Перевірка зазначеного сценарію; не є доказом усієї вимоги.",
+      "tests": [
+        "tests/mcp/test_bridge_launch.py::test_running_server_is_found_through_the_record",
+        "tests/mcp/test_bridge_launch.py::test_nothing_happens_before_the_first_tool_call",
+        "tests/mcp/test_bridge_launch.py::test_explicit_url_never_starts_obscura",
+        "tests/mcp/test_bridge_launch.py::test_checkout_without_arguments_keeps_the_old_address",
+        "tests/mcp/test_bridge_launch.py::test_installed_bridge_and_explicit_folder_search_the_record",
+        "tests/mcp/test_bridge_launch.py::test_checkout_port_differs_from_the_installed_app"
+      ]
+    },
+    {
+      "id": "STORE-MCP-S02",
+      "requirement": "STORE-MCP-001",
+      "scope": "Тихий запуск один раз, аргументи й прапорці процесу, запасний шлях без виходу з завдання. Перевірка зазначеного сценарію; не є доказом усієї вимоги.",
+      "tests": [
+        "tests/mcp/test_bridge_launch.py::test_missing_server_is_started_once_and_awaited",
+        "tests/mcp/test_bridge_launch.py::test_concurrent_calls_start_obscura_once",
+        "tests/mcp/test_bridge_launch.py::test_start_obscura_runs_the_sibling_exe_without_browser",
+        "tests/mcp/test_bridge_launch.py::test_start_obscura_detaches_from_the_bridge",
+        "tests/mcp/test_bridge_launch.py::test_start_obscura_in_a_checkout_uses_the_desktop_module",
+        "tests/mcp/test_bridge_launch.py::test_start_falls_back_when_the_job_forbids_breakaway"
+      ]
+    },
+    {
+      "id": "STORE-MCP-S03",
+      "requirement": "STORE-MCP-001",
+      "scope": "Людська помилка без трасування, повторний пошук після відмови з’єднання, без повтору обірваної відповіді. Перевірка зазначеного сценарію; не є доказом усієї вимоги.",
+      "tests": [
+        "tests/mcp/test_bridge_launch.py::test_server_that_never_answers_is_a_human_error",
+        "tests/mcp/test_bridge_launch.py::test_unavailable_obscura_reaches_the_chat_as_a_tool_error",
+        "tests/mcp/test_bridge_launch.py::test_stopped_server_is_found_again",
+        "tests/mcp/test_bridge_launch.py::test_broken_answer_is_not_repeated"
+      ]
+    },
+    {
+      "id": "STORE-MCP-S04",
+      "requirement": "STORE-MCP-001",
+      "scope": "Аргументи заморожування моста, псевдонім у маніфесті, повідомлення з `mcp`, довідка в UTF-8, самоперевірка HTTP-клієнта. Перевірка зазначеного сценарію; не є доказом усієї вимоги.",
+      "tests": [
+        "tests/test_packaging.py::test_bridge_is_frozen_as_a_console_exe_with_its_own_contents",
+        "tests/test_packaging.py::test_main_exe_still_excludes_the_bridge",
+        "tests/test_packaging.py::test_manifest_declares_the_bridge_alias",
+        "tests/test_packaging.py::test_manifest_without_bridge_has_no_alias",
+        "tests/test_packaging.py::test_root_requirements_come_from_the_checkout",
+        "tests/mcp/test_bridge_launch.py::test_help_survives_a_legacy_code_page",
+        "tests/mcp/test_bridge_launch.py::test_self_check_builds_the_http_client_and_exits"
+      ],
+      "manual": {
+        "procedure": "docs/verification/manual.md#store-mcp-package",
+        "reason": "Псевдонім виконання, вихід з завдання клієнта й відсутність вікна консолі діють лише в установленому підписаному MSIX-пакеті; автотест їх не відтворює."
+      }
+    },
+    {
+      "id": "STORE-MCP-S05",
+      "requirement": "STORE-MCP-001",
+      "scope": "Відмови межі видання в чаті з посиланням на платну версію; інші відмови без змін. Перевірка зазначеного сценарію; не є доказом усієї вимоги.",
+      "tests": [
+        "tests/mcp/test_bridge_edition.py::test_edition_texts_become_a_paid_version_hint",
+        "tests/mcp/test_bridge_edition.py::test_empty_waitlist_has_no_link",
+        "tests/mcp/test_bridge_edition.py::test_other_refusals_stay_as_they_are",
+        "tests/mcp/test_bridge_edition.py::test_bridge_tool_error_carries_the_hint",
+        "tests/mcp/test_bridge_edition.py::test_real_server_refusal_reaches_the_chat_as_a_hint",
+        "tests/mcp/test_bridge_edition.py::test_stage_result_422_edition_refusal_is_a_hint",
+        "tests/mcp/test_bridge_edition.py::test_start_run_readiness_edition_limit_is_a_hint"
+      ]
+    },
+    {
+      "id": "STORE-MCP-S06",
+      "requirement": "STORE-MCP-001",
+      "scope": "Prompt start_story: задум автора і скіл start-story з плагіна, короткий шлях без плагіна, посилання next_steps в INSTRUCTIONS. Перевірка зазначеного сценарію; не є доказом усієї вимоги.",
+      "tests": [
+        "tests/mcp/test_bridge_prompt.py::test_start_story_prompt_walks_from_idea_to_the_obscura_window",
+        "tests/mcp/test_bridge_prompt.py::test_instructions_offer_the_obscura_link",
+        "tests/mcp/test_bridge_prompt.py::test_start_story_without_idea_asks_the_person",
+        "tests/mcp/test_bridge_prompt.py::test_start_story_prompt_keeps_the_idea_and_follows_the_skill"
+      ]
+    },
+    {
+      "id": "STORE-MCP-S07",
+      "requirement": "STORE-MCP-001",
+      "scope": "Режим «пише Obscura» за замовчуванням у формі бібліотеки в усіх виданнях. Перевірка зазначеного сценарію; не є доказом усієї вимоги.",
+      "tests": [
+        "tests/web/test_library_writing_mode.py::test_store_library_preselects_obscura",
+        "tests/web/test_library_writing_mode.py::test_full_library_keeps_obscura"
+      ]
+    },
+    {
+      "id": "STORE-MCP-S08",
+      "requirement": "STORE-MCP-001",
+      "scope": "Команда моста, вибір файлу конфігурації Claude Desktop, запис лише obscura з копією, некоректний файл не змінюється. Перевірка зазначеного сценарію; не є доказом усієї вимоги. Розташування блоків Claude і Codex поряд (від 768 px) і одне під одним на телефоні перевіряє Playwright tests/web/browser/claude-connect.spec.mjs.",
+      "tests": [
+        "tests/test_claude_connect.py::test_command_for_package_is_the_alias",
+        "tests/test_claude_connect.py::test_command_for_checkout_server_is_the_url",
+        "tests/test_claude_connect.py::test_command_for_desktop_launcher_passes_the_folder",
+        "tests/test_claude_connect.py::test_store_config_is_found_by_package",
+        "tests/test_claude_connect.py::test_store_and_installer_prefer_the_existing_newer_file",
+        "tests/test_claude_connect.py::test_several_store_profiles_pick_the_newest",
+        "tests/test_claude_connect.py::test_missing_config_is_none",
+        "tests/test_claude_connect.py::test_entry_is_added_beside_other_keys_in_order",
+        "tests/test_claude_connect.py::test_existing_entry_is_updated_or_left_unchanged",
+        "tests/test_claude_connect.py::test_unusable_config_is_left_untouched",
+        "tests/web/test_connect_routes.py::test_desktop_entry_is_written_and_reported_with_its_file",
+        "tests/web/test_connect_routes.py::test_missing_config_offers_the_fallback",
+        "tests/web/test_connect_routes.py::test_unusable_config_names_the_file"
+      ],
+      "manual": {
+        "procedure": "docs/verification/manual.md#claude-connect-browser",
+        "reason": "check_docs.py індексує лише pytest; Playwright tests/web/browser/claude-connect.spec.mjs виконується окремим runner, цей зв’язок не є доказом виконання."
+      }
+    },
+    {
+      "id": "STORE-MCP-S09",
+      "requirement": "STORE-MCP-001",
+      "scope": "Запасний .mcpb: маніфест 0.3, файли, тека творів. Перевірка зазначеного сценарію; не є доказом усієї вимоги.",
+      "tests": [
+        "tests/test_claude_connect.py::test_mcpb_manifest_and_files",
+        "tests/web/test_connect_routes.py::test_bundle_is_built_in_the_data_folder",
+        "tests/web/test_connect_routes.py::test_missing_launcher_refuses_the_bundle"
+      ],
+      "manual": {
+        "procedure": "docs/verification/manual.md#claude-connect-browser",
+        "reason": "check_docs.py індексує лише pytest; Playwright tests/web/browser/claude-connect.spec.mjs виконується окремим runner, цей зв’язок не є доказом виконання."
+      }
+    },
+    {
+      "id": "STORE-MCP-S10",
+      "requirement": "STORE-MCP-001",
+      "scope": "Claude Code: послідовність команд, підтвердження get, команда для копіювання. Перевірка зазначеного сценарію; не є доказом усієї вимоги.",
+      "tests": [
+        "tests/test_claude_connect.py::test_claude_code_gets_the_alias_by_name",
+        "tests/test_claude_connect.py::test_claude_code_sequence_and_check",
+        "tests/test_claude_connect.py::test_claude_code_is_found_or_none",
+        "tests/web/test_connect_routes.py::test_claude_code_connected_or_command_to_copy",
+        "tests/web/test_connect_routes.py::test_claude_code_unconfirmed_keeps_the_command"
+      ],
+      "manual": {
+        "procedure": "docs/verification/manual.md#claude-connect-browser",
+        "reason": "check_docs.py індексує лише pytest; Playwright tests/web/browser/claude-connect.spec.mjs виконується окремим runner, цей зв’язок не є доказом виконання."
+      }
+    },
+    {
+      "id": "STORE-MCP-S11",
+      "requirement": "STORE-MCP-001",
+      "scope": "Перезапуск лише Claude Desktop, запасні способи запуску, заборона маршрутів мосту й іншого походження, тести без справжнього Claude. Перевірка зазначеного сценарію; не є доказом усієї вимоги.",
+      "tests": [
+        "tests/test_claude_connect.py::test_restart_never_touches_claude_code",
+        "tests/test_claude_connect.py::test_restart_store_falls_back_to_apps_folder",
+        "tests/test_claude_connect.py::test_restart_installer_runs_its_exe",
+        "tests/web/test_connect_routes.py::test_restart_runs_only_the_fixed_action",
+        "tests/web/test_connect_routes.py::test_restart_without_config_does_nothing",
+        "tests/web/test_connect_routes.py::test_bridge_cannot_use_connect_routes",
+        "tests/web/test_connect_routes.py::test_foreign_origin_is_refused",
+        "tests/web/test_connect_routes.py::test_web_tests_never_reach_the_real_claude"
+      ],
+      "manual": {
+        "procedure": "docs/verification/manual.md#store-mcp-package",
+        "reason": "Справжній Claude Desktop і Claude Code автотести не чіпають (tests/conftest.py::isolated_claude); підключення й перезапуск наживо — ручна процедура на підписаному пакеті."
+      }
+    },
+    {
+      "id": "STORE-MCP-S14",
+      "requirement": "STORE-MCP-001",
+      "scope": "Стала копія маркетплейсу: лише файли для користувача й позначка, незмінна версія, повна заміна, відмова над чужою текою, ціла стара копія при збої, повтор заблокованого перейменування, оновлення на старті лише наявної копії у фоні. Перевірка зазначеного сценарію; не є доказом усієї вимоги.",
+      "tests": [
+        "tests/test_claude_connect.py::test_sync_creates_copy_with_marker",
+        "tests/test_claude_connect.py::test_sync_refuses_foreign_folder",
+        "tests/test_claude_connect.py::test_sync_failure_keeps_old_copy",
+        "tests/test_claude_connect.py::test_sync_retries_a_briefly_locked_rename",
+        "tests/test_claude_connect.py::test_refresh_only_when_copy_exists",
+        "tests/test_desktop.py::test_launch_refreshes_the_skills_copy_in_the_background",
+        "tests/test_claude_connect.py::test_crash_between_renames_is_recovered_at_launch",
+        "tests/test_claude_connect.py::test_failed_rollback_keeps_the_original_error_and_the_next_sync_repairs",
+        "tests/test_claude_connect.py::test_cleanup_touches_only_obscura_folders"
+      ]
+    },
+    {
+      "id": "STORE-MCP-S15",
+      "requirement": "STORE-MCP-001",
+      "scope": "Claude Code зі скілами: послідовності claude plugin для нового, іншого й того самого шляху, збої й тайм-аут як skills:false, команди для копіювання, відповідь маршруту, конфлікт і відсутній плагін, текст інтерфейсу. Перевірка зазначеного сценарію; не є доказом усієї вимоги.",
+      "tests": [
+        "tests/test_claude_connect.py::test_plugin_sequence_new",
+        "tests/test_claude_connect.py::test_plugin_sequence_other_path",
+        "tests/test_claude_connect.py::test_plugin_sequence_same_path",
+        "tests/test_claude_connect.py::test_plugin_failures",
+        "tests/test_claude_connect.py::test_plugin_commands_to_copy",
+        "tests/web/test_connect_routes.py::test_code_route_reports_mcp_and_skills",
+        "tests/web/test_connect_routes.py::test_code_route_conflict",
+        "tests/web/test_connect_routes.py::test_code_route_without_plugin"
+      ],
+      "manual": {
+        "procedure": "docs/verification/manual.md#store-mcp-package",
+        "reason": "Справжній Claude Code автотести не чіпають (tests/conftest.py::isolated_claude); що нова сесія бачить скіли, перевіряється вручну; інтерфейс — Playwright claude-connect.spec.mjs (manual.md#claude-connect-browser)."
+      }
+    },
+    {
+      "id": "STORE-MCP-S16",
+      "requirement": "STORE-MCP-001",
+      "scope": "ZIP-и скілів для Claude Desktop: по одному на скіл, чужі файли лишаються, маршрут відкриває теку, 409 без плагіна. Перевірка зазначеного сценарію; не є доказом усієї вимоги.",
+      "tests": [
+        "tests/test_claude_connect.py::test_desktop_skills_written_and_foreign_kept",
+        "tests/web/test_connect_routes.py::test_desktop_skills_route",
+        "tests/web/test_connect_routes.py::test_desktop_skills_without_plugin",
+        "tests/test_claude_connect.py::test_desktop_skills_failure_leaves_no_temporary_file",
+        "tests/web/test_connect_routes.py::test_desktop_skills_write_failure_is_a_refusal",
+        "tests/test_claude_connect.py::test_desktop_skills_keep_a_foreign_tmp_file",
+        "tests/test_claude_connect.py::test_desktop_skills_are_read_back"
+      ],
+      "manual": {
+        "procedure": "docs/verification/manual.md#store-mcp-package",
+        "reason": "Завантаження ZIP у справжній Claude Desktop (Customize → Skills → Upload a skill) автотест не відтворює; кнопка й кроки — Playwright claude-connect.spec.mjs (manual.md#claude-connect-browser)."
+      }
+    },
+    {
+      "id": "STORE-MCP-S17",
+      "requirement": "STORE-MCP-001",
+      "scope": "Плагін Claude у пакеті: лише відстежувані файли USER_FILES, відмова без plugin.json і на посиланні між скілами, всі шість скілів репозиторію, перевірка моста вимагає guide: ok.",
+      "tests": [
+        "tests/test_packaging.py::test_plugin_files_are_tracked_user_files_only",
+        "tests/test_packaging.py::test_plugin_files_refuse_a_plugin_without_manifest",
+        "tests/test_packaging.py::test_plugin_files_refuse_a_cross_skill_reference",
+        "tests/test_packaging.py::test_repository_plugin_files_hold_every_skill",
+        "tests/test_packaging.py::test_bridge_check_requires_the_guide",
+        "tests/test_packaging.py::test_plugin_files_check_skills_as_they_will_ship"
+      ],
+      "manual": {
+        "procedure": "docs/verification/manual.md#store-package-ci",
+        "reason": "Справжнє збирання з копіюванням теки й запуском моста виконує CI; склад .msix перевіряється за артефактом."
+      }
+    },
+    {
+      "id": "STORE-MCP-S12",
+      "requirement": "STORE-MCP-001",
+      "scope": "Безпечний TOML-конфігуратор Codex: керовані поля, незмінність сторонніх даних, backup, конфлікт і відмова.",
+      "tests": [
+        "tests/test_codex_connect.py::test_missing_config_is_created",
+        "tests/test_codex_connect.py::test_existing_config_is_idempotent",
+        "tests/test_codex_connect.py::test_http_migration_keeps_unrelated_settings",
+        "tests/test_codex_connect.py::test_invalid_toml_is_untouched",
+        "tests/test_codex_connect.py::test_non_table_is_untouched",
+        "tests/test_codex_connect.py::test_unique_backup_keeps_exact_previous_bytes",
+        "tests/test_codex_connect.py::test_changed_file_is_not_overwritten",
+        "tests/test_codex_connect.py::test_failed_replace_keeps_original",
+        "tests/test_codex_connect.py::test_powershell_command_quotes_apostrophes",
+        "tests/test_codex_connect.py::test_config_home_must_be_absolute",
+        "tests/test_codex_connect.py::test_config_home_selects_explicit_profile",
+        "tests/test_codex_connect.py::test_codex_roots_are_temporary",
+        "tests/test_codex_connect.py::test_inline_parent_can_add_obscura_without_changing_other",
+        "tests/test_codex_connect.py::test_all_http_only_fields_are_removed_for_stdio",
+        "tests/test_codex_connect.py::test_deprecated_bearer_token_is_refused_without_exposing_it",
+        "tests/test_codex_connect.py::test_private_acl_is_applied_before_bytes_and_preserved",
+        "tests/test_codex_connect.py::test_read_only_config_never_leaves_an_empty_backup",
+        "tests/test_codex_connect.py::test_failed_backup_permissions_do_not_publish_an_empty_copy",
+        "tests/test_codex_connect.py::test_backup_collision_never_deletes_an_existing_file"
+      ]
+    },
+    {
+      "id": "STORE-MCP-S13",
+      "requirement": "STORE-MCP-001",
+      "scope": "Маршрути Codex у тимчасовому профілі без моделей.",
+      "tests": [
+        "tests/web/test_codex_connect_routes.py::test_mcp_save_and_repeat",
+        "tests/web/test_codex_connect_routes.py::test_status_is_read_only",
+        "tests/web/test_codex_connect_routes.py::test_corrupt_config_is_untouched",
+        "tests/web/test_codex_connect_routes.py::test_request_cannot_choose_destinations_or_bridge_url",
+        "tests/web/test_codex_connect_routes.py::test_bridge_cannot_access_codex_routes",
+        "tests/web/test_codex_connect_routes.py::test_foreign_origin_cannot_write",
+        "tests/web/test_codex_connect_routes.py::test_invalid_codex_home_does_not_hide_skills",
+        "tests/web/test_codex_connect_routes.py::test_skill_source_error_does_not_hide_mcp"
+      ],
+      "manual": {
+        "procedure": "docs/verification/manual.md#codex-connect-ui",
+        "reason": "Playwright виконується окремим браузерним runner, не pytest."
+      }
+    }
+  ]
+}

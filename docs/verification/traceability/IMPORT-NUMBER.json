@@ -1,0 +1,49 @@
+{
+  "version": 1,
+  "scenarios": [
+    {
+      "id": "IMPORT-NUMBER-S01",
+      "requirement": "IMPORT-NUMBER",
+      "scope": "Точні секції, fallback і ручне збереження номерів.",
+      "tests": [
+        "tests/authoring/test_import_sections.py::test_sections_keep_exact_text_and_unnumbered_subheadings",
+        "tests/authoring/test_import_sections.py::test_manual_plan_number_updates_and_conflict_is_atomic",
+        "tests/web/test_cross_review_imports.py::test_explicit_create_number_is_not_silently_dropped"
+      ]
+    },
+    {
+      "id": "IMPORT-NUMBER-S02",
+      "requirement": "IMPORT-NUMBER",
+      "scope": "Назва плану рівня 1 перед текстовими сценами є преамбулою; інші ненумеровані заголовки лишаються секціями.",
+      "tests": [
+        "tests/authoring/test_import_sections.py::test_opening_title_before_txt_scenes_is_preamble",
+        "tests/authoring/test_import_sections.py::test_opening_title_does_not_change_the_level_of_other_headings",
+        "tests/authoring/test_import_sections.py::test_level_one_heading_that_is_not_a_lone_opening_title_stays_a_scene",
+        "tests/authoring/test_imports.py::test_plan_title_before_plain_scene_lines_is_not_imported_as_a_scene"
+      ]
+    },
+    {
+      "id": "IMPORT-NUMBER-S03",
+      "requirement": "IMPORT-NUMBER",
+      "scope": "Перенумерування планів за порядком читання (scene_numbering.py, plan_renumber.py) і місце нової сцени після відкритої (editor.js).",
+      "tests": [
+        "tests/storage/test_scene_renumber.py::test_renumber_plan_changes_only_the_number",
+        "tests/storage/test_scene_renumber.py::test_reorder_renumbers_beats_and_a_new_plan_version",
+        "tests/storage/test_scene_renumber.py::test_unnumbered_scene_keeps_its_place_and_gets_no_versions",
+        "tests/storage/test_scene_renumber.py::test_scene_numbered_right_is_untouched",
+        "tests/storage/test_scene_renumber.py::test_insert_in_the_middle_takes_the_place_number_and_shifts_later_scenes",
+        "tests/storage/test_scene_renumber.py::test_insert_with_an_explicit_number_is_checked_after_the_shift",
+        "tests/storage/test_scene_renumber.py::test_appending_keeps_imported_numbers",
+        "tests/storage/test_scene_renumber.py::test_trash_and_restore_renumber_the_whole_list",
+        "tests/storage/test_scene_renumber.py::test_replaced_plan_head_invalidates_its_dependants",
+        "tests/storage/test_scene_renumber.py::test_number_without_heading_changes_no_plan_and_invalidates_nothing",
+        "tests/storage/test_scene_renumber.py::test_insert_joins_the_arc_of_the_scene_before",
+        "tests/storage/test_scene_renumber.py::test_insert_already_makes_other_briefs_stale"
+      ],
+      "manual": {
+        "procedure": "docs/verification/manual.md#scene-insert-browser",
+        "reason": "check_docs.py індексує лише pytest; Playwright case tests/web/browser/scene-insert.spec.mjs (кнопка «Додати сцену» вставляє після відкритої сцени) виконується окремим runner, цей зв’язок не є доказом виконання."
+      }
+    }
+  ]
+}

@@ -1,0 +1,30 @@
+{
+  "version": 1,
+  "scenarios": [
+    {
+      "id": "R28-REMOVED-S01",
+      "requirement": "R28-REMOVED",
+      "scope": "Старі записи перевірки впливу інертні: актуальність, fsck, резервна копія, відмова нового запуску, читання старого.",
+      "tests": [
+        "tests/storage/test_impact_removed.py::test_old_impact_and_review_records_do_not_clear_or_break_staleness",
+        "tests/storage/test_impact_removed.py::test_get_version_without_snapshot_ignores_old_review_acceptance",
+        "tests/web/test_impact_runs_removed.py::test_new_impact_run_is_refused",
+        "tests/web/test_impact_runs_removed.py::test_saved_impact_run_and_attempts_stay_readable",
+        "tests/web/test_impact_runs_removed.py::test_queued_impact_run_from_an_old_session_is_cancelled_not_executed",
+        "tests/web/test_impact_runs_removed.py::test_stopped_impact_run_is_cancelled_on_start_and_blocks_nothing",
+        "tests/web/test_impact_runs_removed.py::test_removal_reason_is_translated_for_the_english_interface"
+      ]
+    },
+    {
+      "id": "R28-REMOVED-S02",
+      "requirement": "R28-REMOVED",
+      "scope": "Пакети, модулі, ресурси й ключі перекладу R-28 відсутні; старе посилання на сторінку перевірки веде до твору.",
+      "tests": [
+        "tests/test_r28_removed.py::test_no_r28_package_or_module_is_left",
+        "tests/test_r28_removed.py::test_no_import_or_reference_to_removed_code",
+        "tests/test_r28_removed.py::test_catalog_has_no_r28_keys",
+        "tests/web/test_workspace_layout_ui.py::test_old_book_check_link_leads_to_the_story"
+      ]
+    }
+  ]
+}

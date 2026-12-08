@@ -1,0 +1,21 @@
+{
+  "version": 1,
+  "scenarios": [
+    {
+      "id": "EVAL-006-RESTART",
+      "requirement": "EVAL-006",
+      "scope": "Повтор після відмови. Перевірка зазначеного сценарію; не є доказом усієї вимоги або літературного допуску.",
+      "tests": [
+        "tests/evaluation/test_evaluator_blocks.py::test_refusal_blocks_later_windows_queued_runs_and_restart"
+      ]
+    },
+    {
+      "id": "EVAL-006-IO",
+      "requirement": "EVAL-006",
+      "scope": "Недоступний partial після відповіді. Перевірка зазначеного сценарію; не є доказом усієї вимоги або літературного допуску.",
+      "tests": [
+        "tests/evaluation/test_evaluator_blocks.py::test_refusal_is_blocked_before_partial_write"
+      ]
+    }
+  ]
+}

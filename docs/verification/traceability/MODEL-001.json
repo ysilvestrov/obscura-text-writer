@@ -1,0 +1,93 @@
+{
+  "version": 1,
+  "scenarios": [
+    {
+      "id": "MODEL-001-S01",
+      "requirement": "MODEL-001",
+      "scope": "Одна модель для всіх ролей. Перевірка зазначеного сценарію; не є доказом усієї вимоги або літературного допуску.",
+      "tests": [
+        "tests/web/test_bulk_and_toggle.py::test_shared_provider_is_atomic_preserves_role_prompts_and_modes",
+        "tests/generation/test_auditor_settings.py::test_shared_provider_writes_the_auditor_only_when_it_has_a_row"
+      ]
+    },
+    {
+      "id": "MODEL-001-S02",
+      "requirement": "MODEL-001",
+      "scope": "Окрема модель письменника для сцен 0–1: маршрут, ліміти, згода, readiness, комплекти ролей версії 2, MCP і форма. Перевірка зазначеного сценарію; не є доказом усієї вимоги або літературного допуску.",
+      "tests": [
+        "tests/generation/test_role_routing.py::test_writer_scene_without_level_two_goes_to_variant",
+        "tests/generation/test_role_routing.py::test_unset_rating_uses_main_model",
+        "tests/generation/test_role_routing.py::test_routed_settings_take_variant_limits_and_timeout",
+        "tests/generation/test_role_routing.py::test_routing_is_idempotent_and_only_for_writer",
+        "tests/generation/test_role_routing.py::test_variant_limits_are_validated",
+        "tests/generation/test_role_routing.py::test_draft_context_uses_variant_limits_and_changes_fingerprint",
+        "tests/generation/test_role_routing.py::test_pipeline_calls_variant_model_for_low_scene",
+        "tests/generation/test_role_routing.py::test_variant_model_needs_its_own_consent",
+        "tests/generation/test_role_routing.py::test_variant_is_rejected_for_other_roles",
+        "tests/generation/test_role_routing.py::test_routed_fingerprint_matches_an_equivalent_plain_writer",
+        "tests/generation/test_role_routing.py::test_main_model_fingerprint_ignores_the_variant",
+        "tests/generation/test_role_routing.py::test_fingerprint_settings_have_no_variant_key",
+        "tests/generation/test_role_routing.py::test_scene_statistics_show_the_routed_writer",
+        "tests/generation/test_role_routing.py::test_shared_provider_rejects_variant_for_other_roles",
+        "tests/generation/test_readiness.py::test_readiness_lists_variant_and_checks_its_budget",
+        "tests/generation/test_readiness.py::test_readiness_rejects_empty_variant_model",
+        "tests/generation/test_readiness.py::test_readiness_skips_variant_for_level_two_targets",
+        "tests/generation/test_readiness.py::test_resume_preview_lists_variant_and_checks_its_budget",
+        "tests/authoring/test_role_profiles.py::test_profile_v1_imports_unchanged",
+        "tests/authoring/test_role_profiles.py::test_profile_export_writes_v2_only_with_variant",
+        "tests/authoring/test_role_profiles.py::test_profile_v1_with_variant_is_rejected",
+        "tests/authoring/test_role_profiles.py::test_profile_variant_on_other_role_is_rejected",
+        "tests/mcp/test_bridge_settings.py::test_update_settings_keeps_the_writer_low_rating_variant",
+        "tests/web/test_writer_variant_ui.py::test_writer_variant_payload_and_texts",
+        "tests/generation/test_role_routing.py::test_routed_provider_keeps_the_main_response_mode",
+        "tests/generation/test_role_routing.py::test_rewrite_context_routes_to_the_variant",
+        "tests/generation/test_role_routing.py::test_fingerprint_settings_of_an_unrouted_variant_writer_have_no_variant_key",
+        "tests/generation/test_readiness.py::test_resume_preview_rejects_empty_variant_model_for_a_later_draft_task"
+      ],
+      "manual": {
+        "procedure": "docs/verification/manual.md#writer-variant-browser",
+        "reason": "check_docs.py індексує лише pytest; Playwright cases tests/web/browser/writer-variant.spec.mjs виконуються окремим runner, цей зв’язок не є доказом виконання."
+      }
+    },
+    {
+      "id": "MODEL-001-S03",
+      "requirement": "MODEL-001",
+      "scope": "Єдиний реєстр ролей: збіг roles.js з roles.py, відсутність вбудованих переліків ролей, повнота підписів і кнопки налаштувань. Перевірка зазначеного сценарію; не є доказом усієї вимоги або літературного допуску.",
+      "tests": [
+        "tests/test_roles.py::test_role_stage_maps_agree",
+        "tests/test_roles.py::test_browser_registry_matches_server",
+        "tests/test_roles.py::test_no_inline_role_lists_outside_registry",
+        "tests/test_roles.py::test_every_label_map_names_every_role",
+        "tests/test_roles.py::test_settings_page_has_a_button_per_role",
+        "tests/test_roles.py::test_auditor_is_the_fifth_role",
+        "tests/generation/test_auditor_settings.py::test_auditor_without_row_takes_editor_provider_and_planner_limits",
+        "tests/generation/test_auditor_settings.py::test_derived_auditor_needs_the_editor_and_falls_back_to_defaults_without_planner",
+        "tests/generation/test_auditor_settings.py::test_prompt_version_for_picks_the_stage_prompt",
+        "tests/generation/test_auditor_settings.py::test_stage_prompts_only_for_auditor_audit_brief_and_memory",
+        "tests/generation/test_auditor_settings.py::test_stage_prompt_of_another_story_is_rejected",
+        "tests/test_role_profiles_auditor.py::test_capture_without_auditor_keeps_version_1_and_has_no_auditor",
+        "tests/test_role_profiles_auditor.py::test_capture_with_auditor_writes_version_3_and_apply_copies_its_settings",
+        "tests/test_role_profiles_auditor.py::test_capture_with_auditor_and_variant_writes_version_3",
+        "tests/test_role_profiles_auditor.py::test_older_presets_leave_the_existing_auditor_row_unchanged",
+        "tests/test_role_profiles_auditor.py::test_schema_version_and_auditor_must_agree",
+        "tests/test_role_profiles_auditor.py::test_auditor_prompt_uuids_are_not_portable",
+        "tests/test_role_profiles_auditor.py::test_apply_rejects_a_role_set_that_is_neither_five_nor_four",
+        "tests/generation/test_auditor_settings.py::test_settings_api_reads_a_story_without_and_with_an_auditor_row",
+        "tests/generation/test_audit_output.py::test_invalid_answer_raises",
+        "tests/generation/test_audit_output.py::test_limits_are_inclusive_and_error_is_ukrainian",
+        "tests/generation/test_audit_output.py::test_stage_constants",
+        "tests/generation/test_audit_output.py::test_threshold",
+        "tests/generation/test_audit_prompts.py::test_auditor_prompt_with_another_stage_contract_is_rejected",
+        "tests/generation/test_audit_prompts.py::test_custom_auditor_prompts_validate_against_their_own_stage",
+        "tests/generation/test_audit_prompts.py::test_default_prompt_reads_the_stage_file",
+        "tests/generation/test_audit_prompts.py::test_expected_contract_is_json_v1",
+        "tests/generation/test_audit_prompts.py::test_json_schema_request_uses_the_answer_model",
+        "tests/generation/test_audit_prompts.py::test_venice_audit_request_does_not_stream",
+        "tests/generation/test_auditor_settings.py::test_settings_api_stores_a_custom_auditor_main_prompt_with_its_stage_contract",
+        "tests/test_role_profiles_auditor.py::test_preset_carries_auditor_prompts_and_stage_prompts_round_trip",
+        "tests/test_role_profiles_auditor.py::test_preset_rejects_an_auditor_stage_prompt_with_a_wrong_contract_or_key",
+        "tests/test_role_profiles_auditor.py::test_preset_with_builtin_auditor_prompts_carries_contracts_without_text"
+      ]
+    }
+  ]
+}

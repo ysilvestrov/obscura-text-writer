@@ -1,0 +1,23 @@
+{
+  "version": 1,
+  "scenarios": [
+    {
+      "id": "MODEL-JSON-S01",
+      "requirement": "MODEL-JSON",
+      "scope": "Модельна обгортка JSON; строгість, збереження оригіналу та повторна валідація.",
+      "tests": [
+        "tests/generation/test_model_json_boundaries.py::test_all_model_json_boundaries_accept_one_wrapper_without_changing_strings",
+        "tests/generation/test_model_json_boundaries.py::test_manual_json_remains_strict"
+      ]
+    },
+    {
+      "id": "MODEL-JSON-S03",
+      "requirement": "MODEL-JSON",
+      "scope": "Модельна обгортка JSON; строгість, збереження оригіналу та повторна валідація.",
+      "tests": [
+        "tests/evaluation/test_runner.py::test_wrapped_evaluator_preserves_raw_and_existing_scoring",
+        "tests/evaluation/test_runner.py::test_evaluator_fingerprint_requires_protocol3"
+      ]
+    }
+  ]
+}

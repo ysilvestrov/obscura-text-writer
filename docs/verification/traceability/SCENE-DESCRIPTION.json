@@ -1,0 +1,30 @@
+{
+  "version": 1,
+  "scenarios": [
+    {
+      "id": "SCENE-DESCRIPTION-S01",
+      "requirement": "SCENE-DESCRIPTION",
+      "scope": "План збережено раніше за картки. Перевірка зазначеного сценарію; не є доказом усієї вимоги або літературного допуску.",
+      "tests": [
+        "tests/authoring/test_scene_description.py::test_cast_resolved_when_cards_created_after_import"
+      ]
+    },
+    {
+      "id": "SCENE-DESCRIPTION-S02",
+      "requirement": "SCENE-DESCRIPTION",
+      "scope": "Сцена з двома учасниками. Перевірка зазначеного сценарію; не є доказом усієї вимоги або літературного допуску.",
+      "tests": [
+        "tests/generation/test_scene_cast_filter.py::test_only_participant_description_and_empty_never_means_all"
+      ]
+    },
+    {
+      "id": "SCENE-DESCRIPTION-S03",
+      "requirement": "SCENE-DESCRIPTION",
+      "scope": "Пояснення учасників зберігаються в плані та ігноруються при зіставленні.",
+      "tests": [
+        "tests/authoring/test_scene_description.py::test_cast_parenthetical_notes_are_preserved_and_not_part_of_names",
+        "tests/authoring/test_scene_description.py::test_parenthetical_matching_preserves_exact_names_and_ambiguity"
+      ]
+    }
+  ]
+}
