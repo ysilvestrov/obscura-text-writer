@@ -108,7 +108,7 @@ def test_line_endings_alone_do_not_need_rehash(tmp_path):
 
 
 @pytest.mark.req('DOCS-SITE')
-@pytest.mark.parametrize('target',['../../superpowers/plans/x.md','../../research/a.md','../../diagnostics/a.md','../../specs/a.md','../../../SPEC.MD','../../STATUS.md#стан'])
+@pytest.mark.parametrize('target',['../../superpowers/plans/x.md','../../research/a.md','../../diagnostics/a.md','../../specs/a.md','../../../SPEC.MD','../../spec-sections/A-001.md','../../STATUS.md#стан'])
 def test_internal_material_link_fails(tmp_path,target):
     site=make_site(tmp_path)
     (site/'uk/install.md').write_text(f'# Встановлення\n\n## Вимоги\n\n[план]({target})\n',encoding='utf-8')
