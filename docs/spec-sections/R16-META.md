@@ -1,0 +1,27 @@
+<a id="publication-meta"></a>
+### Requirement: R16-META — Картка публікації та публічні підписи
+
+Система SHALL зберігати окрему картку твору з publication title override, language (незбережена картка починається з мови твору, STORY-LANGUAGE; збережена зберігає вибір автора), author_ids, genres, annotation, keywords, cover_id, cycle_title/number, publication_date, publisher, ISBN, rights, translator_ids і source_language. Порожні картки допустимі; список/ліміти та інструкція — [картка публікації](https://obscurawriter.com/publication.html). Немає автоматичного запозичення особистих даних, публічний підпис — один незалежний display_name, без прихованої прив’язки псевдоніма до особи. `GET /api/publication/genres?language=uk|en` (типово `uk`, інша мова → 422) віддає той самий каталог жанрів FB2 (`code`, `label`), що й сторінка; ним користується MCP-BRIDGE. Відкрита сторінка публікації SHALL помічати зміни ззовні (чат, інше вікно), коли автор повертається до неї: на `visibilitychange` і `focus`, не частіше ніж раз на 2 с і без паралельних перевірок, вона читає картку й довідник підписів, а рішення ухвалює `static/publication-sync.js::externalPublicationChange`. Інша ревізія картки при чистій формі, без збереження й без редагованого рядка довідника перезавантажує сторінку; інакше форма лишається, а сторінка показує «Картку публікації змінено ззовні — збережіть свої правки окремо або оновіть сторінку». Зміна довідника (новий, перейменований чи архівований підпис; порядок не враховується) без зміни картки оновлює лише довідник разом із ревізіями вибраних підписів (`withLibraryRevisions`: інакше збереження картки надіслало б стару ревізію перейменованого підпису й отримало 409), якщо рядок довідника не редагується. Помилка мережі під час перевірки тиха (MCP-BRIDGE-S31).
+
+#### Scenario: R16-META-S01 — Міграція й defaults
+
+- GIVEN каталог зі схемою 2 і наявним твором
+- WHEN Repository застосовує транзакційну міграцію 003
+- THEN міграція4→5 додає active_sources і backfill author_scene_number; поточна схема5 після послідовних міграцій; старі Story/Scene/Version payload незмінні, картка без backfill читає default revision=0 й ефективну назву твору; старі MD/TXT не змінюються.
+
+#### Scenario: R16-META-S02 — CAS та архівація підпису
+
+- GIVEN картка з вибраним публічним підписом і формою з відомими ревізіями
+- WHEN підпис змінено/архівовано або картку зберегла інша вкладка
+- THEN наступний перегляд бачить актуальний підпис, refs зберігаються, нове додавання архівного підпису заборонене, застарілий CAS дає 409 без часткових записів; прозові heads/freshness незмінні.
+
+#### Scenario: R16-META-S03 — Правки під час асинхронного збереження
+
+- GIVEN незбережена форма
+- WHEN відповідь Save приходить після нових правок або сервер повертає конфлікт
+- THEN нові значення залишаються dirty, помилка пояснюється, форма не очищується; Reload відкидає їх лише після явного підтвердження.
+
+Техніка: data-only publication_models.py; Repository.publication делегує storage/publication_store. Записи довідника та картки мають окремі revision і BEGIN IMMEDIATE CAS; зміни не торкаються story.revision та інвалідації прози. Перевіряються всі вибрані signature revisions. Read defaults не створює SQL-запис; перше Save має expected_revision=0. story_id має чинний рядковий контракт Story, включно з legacy ID; лише нові власні signature/asset IDs вимагають UUID hex. Довідник live для наступних переглядів, а publication_snapshot в одному SQL read transaction фіксує Story, картку, підписи/ревізії, cover ref та ContextView активних Scene/prose refs у position/id порядку. Чужі ресурси заборонені. Розв’язана назва — card.title або story.title. Архівація підпису зворотна й не стирає використовувані записи.
+
+HTTP: GET/POST /api/publication-signatures, PATCH /api/publication-signatures/{id}; GET/PUT /api/stories/{id}/publication; сторінка /stories/{id}/publication із посиланням у workbench. Body PUT: data, expected_revision, expected_signature_revisions. Перекладачі й автори використовують той самий довідник та зберігають окремий вибраний порядок. Підписи показуються як textContent, шаблони екрануються. Структурна перевірка мовного тега не підтверджує реєстрацію в IANA. Genre vocabulary повний, із українськими підписами: авторський upstream gribuser/fb2, commit 4d3740e319039911c30d291abb0c8b26ec99703b; чотири XSD та SHA-256 manifest у пакетних resources/fb2; локальний .gitattributes задає XSD -text для збереження upstream bytes при checkout у Windows. Copyright/license лишаються в FictionBook.xsd. Включення ресурсів ще не означає реалізації FB2 renderer/XSD acceptance.
+
