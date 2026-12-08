@@ -11856,6 +11856,19 @@
         "tests/test_spec_traceability.py::test_directory_layout_fault_is_error",
         "tests/test_spec_traceability.py::test_directory_with_monolith_is_error"
       ]
+    },
+    {
+      "id": "DOCS-TRACE-S04",
+      "requirement": "DOCS-TRACE",
+      "scope": "Групування за вимогою з порядком, детермінованість, відмова до запису на поганому вході, наявний каталог, --replace із зайвими файлами, --check.",
+      "tests": [
+        "tests/test_split_traceability.py::test_split_groups_by_requirement_keeping_order",
+        "tests/test_split_traceability.py::test_split_is_deterministic",
+        "tests/test_split_traceability.py::test_invalid_input_writes_nothing",
+        "tests/test_split_traceability.py::test_refuses_existing_directory_without_replace",
+        "tests/test_split_traceability.py::test_replace_overwrites_and_reports_stale",
+        "tests/test_split_traceability.py::test_verify_matches_and_detects_difference"
+      ]
     }
   ]
 }
