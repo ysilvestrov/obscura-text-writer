@@ -1,0 +1,29 @@
+{
+  "version": 1,
+  "scenarios": [
+    {
+      "id": "R20-POSITION-S01",
+      "requirement": "R20-POSITION",
+      "scope": "Browser preference per story and URL priority.",
+      "tests": [
+        "tests/web/test_workspace_position.py::test_workspace_position_preferences_and_fallbacks"
+      ],
+      "manual": {
+        "procedure": "docs/verification/manual.md#r20-position",
+        "reason": "Playwright desktop/mobile reload is executed separately from pytest."
+      }
+    },
+    {
+      "id": "R20-POSITION-S02",
+      "requirement": "R20-POSITION",
+      "scope": "Deleted scene/storage failure/history/URL guard.",
+      "tests": [
+        "tests/web/test_workspace_position.py::test_workspace_position_preferences_and_fallbacks"
+      ],
+      "manual": {
+        "procedure": "docs/verification/manual.md#r20-position",
+        "reason": "Real browser checks complement pure storage/URL helper tests."
+      }
+    }
+  ]
+}

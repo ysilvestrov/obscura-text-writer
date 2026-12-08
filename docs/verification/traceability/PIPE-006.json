@@ -1,0 +1,32 @@
+{
+  "version": 1,
+  "scenarios": [
+    {
+      "id": "PIPE-006-S02",
+      "requirement": "PIPE-006",
+      "scope": "Порожній stop із reasoning usage або без нього; конкретне пояснення та збереження помилки редактора.",
+      "tests": [
+        "tests/providers/test_streaming.py::test_empty_stop_reports_missing_text_and_available_reasoning",
+        "tests/generation/test_editor_output.py::test_empty_real_api_stream_is_diagnosed_without_publishing"
+      ]
+    },
+    {
+      "id": "PIPE-006-S01",
+      "requirement": "PIPE-006",
+      "scope": "Вичерпано вихідні токени. Перевірка зазначеного сценарію; не є доказом усієї вимоги або літературного допуску.",
+      "tests": [
+        "tests/providers/test_streaming.py::test_length_refusal_and_disconnect_keep_partial"
+      ]
+    },
+    {
+      "id": "PIPE-006-S03",
+      "requirement": "PIPE-006",
+      "scope": "Зациклення на пробілах у структурованій відповіді зупиняє потік як degenerate_output; прозові та короткі пробільні фрагменти не обриваються; діагностика локалізована.",
+      "tests": [
+        "tests/providers/test_streaming.py::test_structured_whitespace_runaway_stops_stream_early",
+        "tests/providers/test_streaming.py::test_whitespace_inside_prose_or_short_runs_is_not_runaway",
+        "tests/providers/test_streaming.py::test_runaway_diagnostic_is_localized"
+      ]
+    }
+  ]
+}

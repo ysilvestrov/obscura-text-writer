@@ -1,0 +1,30 @@
+{
+  "version": 1,
+  "scenarios": [
+    {
+      "id": "R24-MESSAGES-S01",
+      "requirement": "R24-MESSAGES",
+      "scope": "R-24: мовний вибір, каталог і presentation guards; не доказ літературної якості чи реальної поведінки моделей. Попередження про часову доступність опису на сторінці персонажів (завантаження й попередній перегляд, з перемиканням мови) перевіряє Playwright tests/web/browser/characters-page.spec.mjs.",
+      "tests": [
+        "tests/web/test_localization.py::test_api_diagnostic_preserves_original",
+        "tests/web/test_localization.py::test_diagnostics_do_not_translate_author_parameters",
+        "tests/generation/test_language_warnings_language.py::test_story_changed_conflicts_are_localized",
+        "tests/authoring/test_language_periphery.py::test_profile_language_warning_is_localized",
+        "tests/web/test_localization.py::test_character_availability_warning_is_translated"
+      ]
+    },
+    {
+      "id": "R24-MESSAGES-S02",
+      "requirement": "R24-MESSAGES",
+      "scope": "R-24: мовний вибір, каталог і presentation guards; не доказ літературної якості чи реальної поведінки моделей.",
+      "tests": [
+        "tests/web/test_localization.py::test_catalog_parameters_are_not_recursively_substituted",
+        "tests/web/test_localization.py::test_live_locale_bindings"
+      ],
+      "manual": {
+        "procedure": "docs/verification/manual.md#r24-localization",
+        "reason": "Node/API не підтверджують геометрію, повний keyboard/focus і всі браузерні поверхні."
+      }
+    }
+  ]
+}

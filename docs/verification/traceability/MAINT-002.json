@@ -1,0 +1,13 @@
+{
+  "version": 1,
+  "scenarios": [
+    {
+      "id": "MAINT-002-S01",
+      "requirement": "MAINT-002",
+      "scope": "Зайнятий каталог. Перевірка зазначеного сценарію; не є доказом усієї вимоги або літературного допуску.",
+      "tests": [
+        "tests/storage/test_backup.py::test_backup_refuses_busy_source_without_destination"
+      ]
+    }
+  ]
+}

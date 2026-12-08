@@ -1,0 +1,13 @@
+{
+  "version": 1,
+  "scenarios": [
+    {
+      "id": "EVAL-003-S01",
+      "requirement": "EVAL-003",
+      "scope": "Ручне тестування без оцінки. Перевірка зазначеного сценарію; не є доказом усієї вимоги або літературного допуску.",
+      "tests": [
+        "tests/web/test_bulk_and_toggle.py::test_evaluator_switch_off_preserves_config_and_prevents_manual_queue"
+      ]
+    }
+  ]
+}

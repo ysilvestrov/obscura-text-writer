@@ -1,0 +1,13 @@
+{
+  "version": 1,
+  "scenarios": [
+    {
+      "id": "DATA-009-S01",
+      "requirement": "DATA-009",
+      "scope": "Повернення залежностей A→B→A. Перевірка зазначеного сценарію; не є доказом усієї вимоги або літературного допуску.",
+      "tests": [
+        "tests/storage/test_freshness.py::test_new_version_recovers_after_dependency_a_b_a"
+      ]
+    }
+  ]
+}

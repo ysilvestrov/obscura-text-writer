@@ -1,0 +1,22 @@
+{
+  "version": 1,
+  "scenarios": [
+    {
+      "id": "R22-SOURCE-S01",
+      "requirement": "R22-SOURCE",
+      "scope": "Byte-exact no-op; точні lexical/Unicode/source ranges; редагування без втрати решти документа.",
+      "tests": [
+        "tests/web/test_markdown_bridge.py::test_markdown_source_bridge"
+      ]
+    },
+    {
+      "id": "R22-SOURCE-S02",
+      "requirement": "R22-SOURCE",
+      "scope": "Manifest джерел, lockfile, assets і ліцензій; виявлення source drift.",
+      "tests": [
+        "tests/web/test_markdown_bridge.py::test_editor_bundle_matches_sources_and_licenses",
+        "tests/web/test_markdown_bridge.py::test_editor_bundle_rejects_changed_source"
+      ]
+    }
+  ]
+}

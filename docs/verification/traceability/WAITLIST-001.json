@@ -1,0 +1,188 @@
+{
+  "version": 1,
+  "scenarios": [
+    {
+      "id": "WAITLIST-001-S01",
+      "requirement": "WAITLIST-001",
+      "scope": "Нова адреса: запис, 303 мовою сторінки, IP лише в Turnstile; редакція «Приватності» збігається з PRIVACY_EDITION.",
+      "tests": [
+        "tests/test_waitlist_worker.py::test_s01_new_address_is_recorded",
+        "tests/test_waitlist_worker.py::test_privacy_edition_matches_site"
+      ]
+    },
+    {
+      "id": "WAITLIST-001-S02",
+      "requirement": "WAITLIST-001",
+      "scope": "Повторна адреса в іншому регістрі не змінює рядка й дає той самий ok.",
+      "tests": [
+        "tests/test_waitlist_worker.py::test_s02_repeat_address_changes_nothing"
+      ]
+    },
+    {
+      "id": "WAITLIST-001-S03",
+      "requirement": "WAITLIST-001",
+      "scope": "Хибна адреса чи немає згоди: invalid без Turnstile і D1.",
+      "tests": [
+        "tests/test_waitlist_worker.py::test_s03_invalid_form_skips_turnstile"
+      ]
+    },
+    {
+      "id": "WAITLIST-001-S04",
+      "requirement": "WAITLIST-001",
+      "scope": "Відмова Turnstile, чужий чи відсутній hostname, порожній токен: captcha без запису.",
+      "tests": [
+        "tests/test_waitlist_worker.py::test_s04_turnstile_refusal_writes_nothing"
+      ]
+    },
+    {
+      "id": "WAITLIST-001-S05",
+      "requirement": "WAITLIST-001",
+      "scope": "Сторонній запит: 405/403/415/413 з текстом REFUSAL без переадресації; секрету немає в wrangler.toml.",
+      "tests": [
+        "tests/test_waitlist_worker.py::test_s05_foreign_requests_are_refused",
+        "tests/test_waitlist_worker.py::test_wrangler_config_keeps_no_secret"
+      ]
+    },
+    {
+      "id": "WAITLIST-001-S06",
+      "requirement": "WAITLIST-001",
+      "scope": "Збій мережі чи D1: error; журнал без адреси й токена.",
+      "tests": [
+        "tests/test_waitlist_worker.py::test_s06_failure_logs_no_address"
+      ]
+    },
+    {
+      "id": "WAITLIST-001-S07",
+      "requirement": "WAITLIST-001",
+      "scope": "Форма списку очікування й скрипт Turnstile лише на сторінці з form; хибний розділ waitlist зупиняє збірку; якір «Приватності» перевіряється.",
+      "tests": [
+        "tests/test_site_waitlist.py::test_s07_form_only_on_the_form_page",
+        "tests/test_site_waitlist.py::test_s07_other_pages_unchanged_by_the_form",
+        "tests/test_site_waitlist.py::test_s07_bad_waitlist_section_stops_the_build",
+        "tests/test_site_waitlist.py::test_s07_missing_privacy_anchor_fails_the_check",
+        "tests/test_site_waitlist.py::test_s07_form_without_a_privacy_page_fails_the_check"
+      ]
+    },
+    {
+      "id": "WAITLIST-001-S08",
+      "requirement": "WAITLIST-001",
+      "scope": "Справжній Worker, D1 і Turnstile з локальною збіркою сайту. Перевірка зазначеного сценарію; не є доказом усієї вимоги.",
+      "tests": [],
+      "manual": {
+        "procedure": "docs/verification/manual.md#waitlist-live",
+        "reason": "Потрібні акаунт Cloudflare власника, розгорнутий Worker, справжня база D1 і віджет Turnstile; локальні тести не мають цих сервісів."
+      }
+    },
+    {
+      "id": "WAITLIST-001-S10",
+      "requirement": "WAITLIST-001",
+      "scope": "Задача публікації зупиняється на check_site.py --publish, поки ключ Turnstile, database_id чи ALLOWED_ORIGINS не готові; крок стоїть перед збиранням.",
+      "tests": [
+        "tests/test_site_waitlist.py::test_s10_placeholders_block_publication",
+        "tests/test_site_waitlist.py::test_s10_localhost_origin_blocks_publication",
+        "tests/test_site_waitlist.py::test_s10_ready_site_publishes",
+        "tests/test_site_waitlist.py::test_s10_action_off_the_worker_domain_blocks_publication",
+        "tests/test_site_waitlist.py::test_s10_bad_form_value_is_a_problem_not_a_crash",
+        "tests/test_site_waitlist.py::test_s10_site_without_a_form_needs_nothing",
+        "tests/test_docs_site.py::test_workflow_publishes_only_from_main"
+      ]
+    },
+    {
+      "id": "WAITLIST-001-S09",
+      "requirement": "WAITLIST-001",
+      "scope": "Щоденне видалення рядків, старших за RETENTION_MONTHS; хибне значення нічого не видаляє; розклад у wrangler.toml.",
+      "tests": [
+        "tests/test_waitlist_worker.py::test_s09_old_rows_are_purged_daily"
+      ]
+    },
+    {
+      "id": "WAITLIST-001-S11",
+      "requirement": "WAITLIST-001",
+      "scope": "Варіант ціни A/B-тесту (#408) у записі: low/high як є, інше → NULL, повтор не змінює; міграція й schema.sql збігаються.",
+      "tests": [
+        "tests/test_waitlist_worker.py::test_s11_variant_is_kept",
+        "tests/test_waitlist_worker.py::test_schema_and_migration_agree"
+      ]
+    },
+    {
+      "id": "WAITLIST-001-S12",
+      "requirement": "WAITLIST-001",
+      "scope": "Агрегатний лічильник записів за міткою посилання, варіантом і мовою (#408): нормалізація каналу, лише нові адреси, збій лічильника не ламає запис. На фейковій D1; живий D1 — WAITLIST-001-S16.",
+      "tests": [
+        "tests/test_waitlist_worker.py::test_s12_signups_are_counted_by_source",
+        "tests/test_waitlist_worker.py::test_s12_counter_sql_runs_on_sqlite"
+      ]
+    },
+    {
+      "id": "WAITLIST-001-S13",
+      "requirement": "WAITLIST-001",
+      "scope": "Переадресація повтору після invalid/captcha/error зберігає нормалізований канал; ok без рядка запиту; варіант ніколи не в адресі (#408).",
+      "tests": [
+        "tests/test_waitlist_worker.py::test_s13_retry_keeps_source"
+      ]
+    },
+    {
+      "id": "WAITLIST-001-S16",
+      "requirement": "WAITLIST-001",
+      "scope": "Лічильник на справжньому D1 після міграції й розгортання. Перевірка зазначеного сценарію; не є доказом усієї вимоги.",
+      "tests": [],
+      "manual": {
+        "procedure": "docs/verification/manual.md#waitlist-counts",
+        "reason": "Потрібні розгорнутий Worker, справжня D1 і Turnstile; поведінку meta.changes живого D1 локальні тести не відтворюють."
+      }
+    },
+    {
+      "id": "WAITLIST-001-S17",
+      "requirement": "WAITLIST-001",
+      "scope": "Одна запланована ціна з розділу price маніфесту (#408): рядок ціни перед формою обома мовами, без variant і скрипта вибору; хибний price і будь-який price_test зупиняють збірку.",
+      "tests": [
+        "tests/test_site_waitlist.py::test_s17_one_price_before_the_form",
+        "tests/test_site_waitlist.py::test_s17_without_price_there_is_no_price_line",
+        "tests/test_site_waitlist.py::test_s17_bad_price_or_any_price_test_stops_the_build"
+      ]
+    },
+    {
+      "id": "WAITLIST-001-S18",
+      "requirement": "WAITLIST-001",
+      "scope": "Поле source і waitlist.js лише на сторінці з form; скрипт пише utm_source у source на submit, без сховищ і мережі (#408).",
+      "tests": [
+        "tests/test_site_waitlist.py::test_s18_source_field_and_script_only_on_the_form_page",
+        "tests/test_site_waitlist.py::test_s18_site_without_a_form_has_no_script",
+        "tests/test_site_waitlist.py::test_s18_source_script"
+      ]
+    },
+    {
+      "id": "WAITLIST-001-S19",
+      "requirement": "WAITLIST-001",
+      "scope": "Посилання на зовнішню анкету з розділу survey лише в блоці #waitlist-ok; без адреси сторінка та сама; адреса з параметрами чи фрагментом зупиняє збірку (#408).",
+      "tests": [
+        "tests/test_site_waitlist.py::test_s19_survey_link_only_in_the_success_block",
+        "tests/test_site_waitlist.py::test_s19_without_an_address_the_page_is_unchanged",
+        "tests/test_site_waitlist.py::test_s19_bad_survey_stops_the_build"
+      ]
+    },
+    {
+      "id": "WAITLIST-001-S20",
+      "requirement": "WAITLIST-001",
+      "scope": "Мітки посилань Store-застосунку (#408): waitlist_trial_url з utm_source=store_trial замість наявної мітки; вікно й міст після використаної проби ведуть на неї, інше — на waitlist_url; Store-збірка передає store_app.",
+      "tests": [
+        "tests/test_build_edition.py::test_s20_waitlist_label_replaces_utm_source",
+        "tests/test_build_edition.py::test_s20_app_info_gives_the_trial_address",
+        "tests/mcp/test_bridge_edition.py::test_s20_used_trial_hint_opens_the_trial_label",
+        "tests/mcp/test_bridge_edition.py::test_s20_other_hints_open_the_app_label",
+        "tests/mcp/test_bridge_edition.py::test_s20_older_obscura_without_the_field_gives_the_app_label",
+        "tests/test_docs_site.py::test_packaging_doc_uses_the_store_label"
+      ]
+    },
+    {
+      "id": "WAITLIST-001-S21",
+      "requirement": "WAITLIST-001",
+      "scope": "Одна ціна на живому сайті без price-test.js і мітка store_app у лічильнику живого D1. Перевірка зазначеного сценарію; не є доказом усієї вимоги.",
+      "tests": [],
+      "manual": {
+        "procedure": "docs/verification/manual.md#waitlist-single-price",
+        "reason": "Потрібні опублікований сайт, розгорнутий Worker, справжня D1 і Turnstile."
+      }
+    }
+  ]
+}

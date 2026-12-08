@@ -1,0 +1,54 @@
+{
+  "version": 1,
+  "scenarios": [
+    {
+      "id": "MEMORY-FORWARD-S01",
+      "requirement": "MEMORY-FORWARD",
+      "scope": "Відбір літературної проєкції, журнал збережено; не глобальне вилучення фактів з авторських джерел.",
+      "tests": [
+        "tests/memory/test_forwarding.py::test_boundary_inherited_fact_hide_enable_and_journal_unchanged",
+        "tests/memory/test_forwarding.py::test_updated_state_and_retired_thread_remain_hidden_without_erasing_events",
+        "tests/memory/test_forwarding.py::test_projection_hides_all_events_of_claim_but_catalog_keeps_it"
+      ]
+    },
+    {
+      "id": "MEMORY-FORWARD-S02",
+      "requirement": "MEMORY-FORWARD",
+      "scope": "Відбір літературної проєкції, журнал збережено; не глобальне вилучення фактів з авторських джерел.",
+      "tests": [
+        "tests/memory/test_forwarding.py::test_context_policy_freshness_and_return_to_exact_selection",
+        "tests/memory/test_forwarding.py::test_forwarding_cas_unknown_and_earlier_change_conflicts",
+        "tests/web/test_memory_forwarding_api.py::test_memory_table_http_choices_cas_and_unknown_scope"
+      ]
+    },
+    {
+      "id": "MEMORY-FORWARD-S03",
+      "requirement": "MEMORY-FORWARD",
+      "scope": "Відбір літературної проєкції, журнал збережено; не глобальне вилучення фактів з авторських джерел.",
+      "tests": [
+        "tests/web/test_memory_table_ui.py::test_memory_table_selection_conflict_and_async_save"
+      ]
+    },
+    {
+      "id": "MEMORY-FORWARD-S04",
+      "requirement": "MEMORY-FORWARD",
+      "scope": "Відбір літературної проєкції, журнал збережено; не глобальне вилучення фактів з авторських джерел.",
+      "tests": [
+        "tests/memory/test_core_projection.py::test_hidden_thread_resolution_stays_hidden",
+        "tests/memory/test_core_projection.py::test_v4_closure_rendered_only_as_fact",
+        "tests/memory/test_core_projection.py::test_legacy_closure_stays_in_timeline",
+        "tests/memory/test_core_projection.py::test_enabling_hidden_thread_resolution_stales_dependents",
+        "tests/memory/test_core_projection.py::test_policy_without_resolution_facts_equals_hidden_before"
+      ]
+    },
+    {
+      "id": "MEMORY-FORWARD-S05",
+      "requirement": "MEMORY-FORWARD",
+      "scope": "Прихований слот після unknown: атмосферний стан успадковує позначку; перевірка зазначеного сценарію, не глобальне вилучення фактів з авторських джерел.",
+      "tests": [
+        "tests/memory/test_core_projection.py::test_hidden_slot_stays_hidden_after_unknown",
+        "tests/memory/test_core_projection.py::test_policy_without_resolution_facts_equals_hidden_before"
+      ]
+    }
+  ]
+}

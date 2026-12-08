@@ -1,0 +1,140 @@
+{
+  "version": 1,
+  "scenarios": [
+    {
+      "id": "DOCS-SITE-S01",
+      "requirement": "DOCS-SITE",
+      "scope": "Зміна однієї мовної версії без підтвердження пари; закінчення рядків. Перевірка зазначеного сценарію; не є доказом усієї вимоги.",
+      "tests": [
+        "tests/test_docs_site.py::test_changed_one_language_fails_with_rehash_hint"
+      ]
+    },
+    {
+      "id": "DOCS-SITE-S02",
+      "requirement": "DOCS-SITE",
+      "scope": "Заборонені посилання на внутрішні матеріали. Перевірка зазначеного сценарію; не є доказом усієї вимоги.",
+      "tests": [
+        "tests/test_docs_site.py::test_internal_material_link_fails",
+        "tests/test_docs_site.py::test_reference_link_to_internal_material_and_raw_html_are_not_published",
+        "tests/test_docs_site.py::test_reference_links_and_external_images_are_checked"
+      ]
+    },
+    {
+      "id": "DOCS-SITE-S03",
+      "requirement": "DOCS-SITE",
+      "scope": "Відносні шляхи, іконка сайту, кнопка Microsoft Store, перемикач мови й детермінованість збірки. Перевірка зазначеного сценарію; не є доказом усієї вимоги.",
+      "tests": [
+        "tests/test_docs_site.py::test_build_is_relative_and_deterministic",
+        "tests/test_docs_site.py::test_site_icons_match_the_application_icon",
+        "tests/test_docs_site.py::test_store_badge_under_the_menu_of_every_page",
+        "tests/test_docs_site.py::test_site_without_store_section_has_no_badge",
+        "tests/test_docs_site.py::test_bad_store_section_stops_the_build"
+      ]
+    },
+    {
+      "id": "DOCS-SITE-S04",
+      "requirement": "DOCS-SITE",
+      "scope": "Структура workflow: публікація лише з push у main, concurrency, права. Перевірка зазначеного сценарію; не є доказом усієї вимоги.",
+      "tests": [
+        "tests/test_docs_site.py::test_workflow_publishes_only_from_main",
+        "tests/test_docs_site.py::test_deploy_skips_a_commit_that_is_no_longer_main"
+      ]
+    },
+    {
+      "id": "DOCS-SITE-S05",
+      "requirement": "DOCS-SITE",
+      "scope": "Жива публікація на GitHub Pages. Перевірка зазначеного сценарію; не є доказом усієї вимоги.",
+      "tests": [],
+      "manual": {
+        "procedure": "docs/verification/manual.md#docs-site-publish",
+        "reason": "Потрібен справжній запуск GitHub Actions і доступ до опублікованої адреси; локальні тести не мають GitHub Pages."
+      }
+    },
+    {
+      "id": "DOCS-SITE-S12",
+      "requirement": "DOCS-SITE",
+      "scope": "Структура кроків публікації з однією повторною спробою; справжню затримку API артефактів GitHub локально не відтворити.",
+      "tests": [
+        "tests/test_docs_site.py::test_deploy_retries_once_when_the_artifact_is_not_listed_yet"
+      ],
+      "manual": {
+        "procedure": "docs/verification/manual.md#docs-site-publish",
+        "reason": "Повтор спрацьовує лише на справжньому GitHub Actions, коли API артефактів запізнюється."
+      }
+    },
+    {
+      "id": "DOCS-SITE-S06",
+      "requirement": "DOCS-SITE",
+      "scope": "Переписування посилань на розділи, id заголовків і помилка неіснуючого якоря. Перевірка зазначеного сценарію; не є доказом усієї вимоги.",
+      "tests": [
+        "tests/test_docs_site.py::test_section_link_is_rewritten_and_target_has_id",
+        "tests/test_docs_site.py::test_heading_ids_keep_cyrillic_and_number_repeats",
+        "tests/test_docs_site.py::test_missing_anchor_fails",
+        "tests/test_docs_site.py::test_heading_suffix_collision_gets_a_fresh_id",
+        "tests/test_docs_site.py::test_dot_slash_page_link_is_rewritten",
+        "tests/test_docs_site.py::test_heading_id_uses_visible_text_only"
+      ]
+    },
+    {
+      "id": "DOCS-SITE-S07",
+      "requirement": "DOCS-SITE",
+      "scope": "Нейтральний seed для знімків обома мовами без мережі; відмова від зайнятого порту й чужого сервера; без ключів провайдерів. Перевірка зазначеного сценарію; не є доказом усієї вимоги.",
+      "tests": [
+        "tests/test_capture_screenshots.py::test_seed_creates_neutral_stories_in_both_languages",
+        "tests/test_capture_screenshots.py::test_wait_for_refuses_another_server_when_ours_exited",
+        "tests/test_capture_screenshots.py::test_busy_port_is_refused_before_start",
+        "tests/test_capture_screenshots.py::test_server_env_has_no_provider_keys",
+        "tests/test_capture_screenshots.py::test_server_command_uses_an_isolated_env_file",
+        "tests/test_capture_screenshots.py::test_relative_work_dir_is_resolved_before_seeding"
+      ]
+    },
+    {
+      "id": "DOCS-SITE-S08",
+      "requirement": "DOCS-SITE",
+      "scope": "Canonical, hreflang, Open Graph, robots.txt, sitemap.xml і 404.html за base_url; некоректний base_url; збірка без base_url. Перевірка зазначеного сценарію; не є доказом усієї вимоги.",
+      "tests": [
+        "tests/test_docs_site.py::test_public_address_gives_canonical_alternates_and_seo_files",
+        "tests/test_docs_site.py::test_bad_public_address_stops_the_build",
+        "tests/test_docs_site.py::test_build_without_public_address_has_no_seo_files"
+      ]
+    },
+    {
+      "id": "DOCS-SITE-S09",
+      "requirement": "DOCS-SITE",
+      "scope": "Вибір мови site.js: перехід без української в браузері зі збереженням запиту, збережений вибір, роботи, недоступне сховище, перемикач. Перевірка зазначеного сценарію в Node без браузера; не є доказом усієї вимоги.",
+      "tests": [
+        "tests/test_docs_site.py::test_site_language_choice"
+      ]
+    },
+    {
+      "id": "DOCS-SITE-S10",
+      "requirement": "DOCS-SITE",
+      "scope": "Сторінки privacy і report обома мовами з адресами пошти, сторінка paid з формою перед legal, розділ списку очікування в privacy, report-url і waitlist-url у документації збирання Store, єдина іконка навігації 💰 у paid (друга чи хибна зупиняє збірку). Перевірка зазначеного сценарію; не є доказом роботи пошти чи форми.",
+      "tests": [
+        "tests/test_docs_site.py::test_privacy_and_report_pages_carry_their_addresses",
+        "tests/test_docs_site.py::test_nav_icon_marks_one_menu_item_on_every_page",
+        "tests/test_docs_site.py::test_bad_or_second_nav_icon_stops_the_build"
+      ]
+    },
+    {
+      "id": "DOCS-SITE-S11",
+      "requirement": "DOCS-SITE",
+      "scope": "Розділ ads маніфесту, consent.js (банер, збереження вибору, тег Google лише після згоди, конверсія #waitlist-ok, відкликання) і вимога до privacy в check_site.py. Справжні запити до Google на живому сайті — ручна процедура.",
+      "tests": [
+        "tests/test_site_ads.py::test_without_ads_the_site_has_no_banner_and_no_google",
+        "tests/test_site_ads.py::test_with_ads_every_page_loads_the_banner_script_and_no_google_tag",
+        "tests/test_site_ads.py::test_ads_ids_of_a_wrong_format_stop_the_build",
+        "tests/test_site_ads.py::test_ads_section_must_have_all_three_ids",
+        "tests/test_site_ads.py::test_check_requires_privacy_to_name_google_cookies_when_ads_are_set",
+        "tests/test_site_ads.py::test_check_fails_when_privacy_misses_google_cookies",
+        "tests/test_site_ads.py::test_check_fails_with_ads_and_no_privacy_page",
+        "tests/test_site_ads.py::test_check_without_ads_does_not_require_google_cookies",
+        "tests/test_site_ads.py::test_site_consent_script"
+      ],
+      "manual": {
+        "procedure": "docs/verification/manual.md#site-consent",
+        "reason": "Справжні запити до Google, стан згоди в Tag Assistant і конверсія видні лише на живому сайті з ID власника."
+      }
+    }
+  ]
+}

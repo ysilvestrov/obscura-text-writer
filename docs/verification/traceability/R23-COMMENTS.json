@@ -1,0 +1,34 @@
+{
+  "version": 1,
+  "scenarios": [
+    {
+      "id": "R23-COMMENTS-S01",
+      "requirement": "R23-COMMENTS",
+      "scope": "Exact lexical ranges, overlap, foreign origins.",
+      "tests": [
+        "tests/storage/test_comments.py::test_half_open_ranges_allow_adjacent_but_not_overlapping",
+        "tests/storage/test_comments.py::test_exact_quote_and_whole_document_markdown_mapping",
+        "tests/storage/test_comments.py::test_annotation_cannot_select_half_entity",
+        "tests/storage/test_comments.py::test_origin_from_other_scene_is_rejected_without_publication"
+      ]
+    },
+    {
+      "id": "R23-COMMENTS-S02",
+      "requirement": "R23-COMMENTS",
+      "scope": "Unpublished origins survive reopen/backup/restore; tampering detected.",
+      "tests": [
+        "tests/storage/test_comments.py::test_unpublished_origin_retains_source_and_survives_reopen",
+        "tests/storage/test_comments_migration.py::test_comment_history_and_proof_survive_verified_cold_restore"
+      ]
+    },
+    {
+      "id": "R23-COMMENTS-S03",
+      "requirement": "R23-COMMENTS",
+      "scope": "Schema3 migration retains payload and SQL history is append-only.",
+      "tests": [
+        "tests/storage/test_comments_migration.py::test_schema3_migration_retains_original_payload_and_blobs",
+        "tests/storage/test_comments_migration.py::test_comment_history_is_append_only_in_sql"
+      ]
+    }
+  ]
+}

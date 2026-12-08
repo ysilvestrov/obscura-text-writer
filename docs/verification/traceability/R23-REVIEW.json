@@ -1,0 +1,34 @@
+{
+  "version": 1,
+  "scenarios": [
+    {
+      "id": "R23-REVIEW-S01",
+      "requirement": "R23-REVIEW",
+      "scope": "Geometric source locations and empty grouped selection.",
+      "tests": [
+        "tests/generation/test_rewrite_review.py::test_location_is_geometric_not_a_compliance_claim",
+        "tests/generation/test_rewrite_review.py::test_rewrite_preview_uses_groups_and_empty_selection"
+      ]
+    },
+    {
+      "id": "R23-REVIEW-S02",
+      "requirement": "R23-REVIEW",
+      "scope": "Real desktop/mobile rewrite workflow.",
+      "manual": {
+        "procedure": "docs/verification/manual.md#r23-rewrite",
+        "reason": "Real Playwright runner executes separately from pytest; record evidence."
+      },
+      "tests": []
+    },
+    {
+      "id": "R23-REVIEW-S03",
+      "requirement": "R23-REVIEW",
+      "scope": "Локальний select-all та поточний preview/apply у Playwright desktop/mobile, без production inference.",
+      "tests": [],
+      "manual": {
+        "procedure": "docs/verification/manual.md#r23-select-all",
+        "reason": "check_docs.py tests IDs індексує pytest; реальні автоматизовані Playwright cases перелічено в процедурі з точними файлами/назвами."
+      }
+    }
+  ]
+}

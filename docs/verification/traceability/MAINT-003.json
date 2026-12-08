@@ -1,0 +1,13 @@
+{
+  "version": 1,
+  "scenarios": [
+    {
+      "id": "MAINT-003-S01",
+      "requirement": "MAINT-003",
+      "scope": "Збій копіювання. Перевірка зазначеного сценарію; не є доказом усієї вимоги або літературного допуску.",
+      "tests": [
+        "tests/storage/test_backup.py::test_failed_restore_keeps_incomplete_marker"
+      ]
+    }
+  ]
+}

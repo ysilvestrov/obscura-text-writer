@@ -1,0 +1,21 @@
+{
+  "version": 1,
+  "scenarios": [
+    {
+      "id": "CONTEXT-003-S01",
+      "requirement": "CONTEXT-003",
+      "scope": "Застарілість перед початком. Перевірка зазначеного сценарію; не є доказом усієї вимоги або літературного допуску.",
+      "tests": [
+        "tests/generation/test_stale_memory_provenance.py::test_existing_stale_prose_with_current_verified_memory_does_not_cause_false_conflict"
+      ]
+    },
+    {
+      "id": "CONTEXT-003-S02",
+      "requirement": "CONTEXT-003",
+      "scope": "Нове застарівання під час виклику. Перевірка зазначеного сценарію; не є доказом усієї вимоги або літературного допуску.",
+      "tests": [
+        "tests/generation/test_stale_memory_provenance.py::test_source_becoming_stale_during_generation_still_causes_conflict"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,50 @@
+{
+  "version": 1,
+  "scenarios": [
+    {
+      "id": "PROMPT-CONTRACT-S01",
+      "requirement": "PROMPT-CONTRACT",
+      "scope": "Несумісний або legacy-промпт. Перевірка зазначеного сценарію; не є доказом усієї вимоги або літературного допуску.",
+      "tests": [
+        "tests/generation/test_prompt_contracts.py::test_legacy_prompt_blocks_context_before_request",
+        "tests/generation/test_audit_prompts.py::test_auditor_prompt_with_another_stage_contract_is_rejected"
+      ]
+    },
+    {
+      "id": "PROMPT-CONTRACT-S03",
+      "requirement": "PROMPT-CONTRACT",
+      "scope": "Явний перехід власного промпту пам’яті /2, /3 чи /4 на /5; без прапорця /4 лишається /4, а /2 і /3 відхиляються. Перевірка зазначеного сценарію; не є доказом усієї вимоги або літературного допуску.",
+      "tests": [
+        "tests/generation/test_memory_v4_pipeline.py::test_upgrade_flag_assigns_v5",
+        "tests/web/test_evidence_settings.py::test_upgrade_to_v5",
+        "tests/web/test_evidence_settings.py::test_edit_custom_v4_keeps_v4",
+        "tests/web/test_evidence_settings.py::test_upgrade_error_for_other_role_has_no_version",
+        "tests/authoring/test_role_profiles.py::test_profile_import_v4",
+        "tests/web/test_evidence_settings.py::test_upgrade_with_standard_or_blank_text_returns_builtin",
+        "tests/web/test_evidence_settings.py::test_upgrade_rejected_for_non_memory_role",
+        "tests/web/test_evidence_settings.py::test_old_custom_memory_prompt_save_requires_upgrade",
+        "tests/web/test_evidence_settings.py::test_contract_follows_incoming_prompt_version_id",
+        "tests/web/test_evidence_settings.py::test_settings_label_agrees_with_stored_contract"
+      ]
+    },
+    {
+      "id": "PROMPT-CONTRACT-S04",
+      "requirement": "PROMPT-CONTRACT",
+      "scope": "Старий власний промпт пам’яті. Перевірка зазначеного сценарію; не є доказом усієї вимоги або літературного допуску.",
+      "tests": [
+        "tests/generation/test_memory_v4_pipeline.py::test_custom_v2_and_v3_memory_prompts_are_incompatible",
+        "tests/generation/test_prompt_contracts.py::test_expected_memory_contract_v5",
+        "tests/generation/test_prompt_contracts.py::test_custom_v4_compatible",
+        "tests/generation/test_prompt_contracts.py::test_custom_v1_or_other_mode_still_rejected"
+      ]
+    },
+    {
+      "id": "PROMPT-CONTRACT-S05",
+      "requirement": "PROMPT-CONTRACT",
+      "scope": "Режим snapshot читається як evidence_delta. Перевірка зазначеного сценарію; не є доказом усієї вимоги або літературного допуску.",
+      "tests": [
+        "tests/generation/test_memory_v4_pipeline.py::test_snapshot_mode_reads_as_evidence_delta"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,13 @@
+{
+  "version": 1,
+  "scenarios": [
+    {
+      "id": "UI-005-S01",
+      "requirement": "UI-005",
+      "scope": "Оновлення JavaScript. Перевірка зазначеного сценарію; не є доказом усієї вимоги або літературного допуску.",
+      "tests": [
+        "tests/web/test_startup.py::test_browser_documents_and_imported_modules_are_not_cached"
+      ]
+    }
+  ]
+}

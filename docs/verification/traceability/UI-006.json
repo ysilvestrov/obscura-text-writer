@@ -1,0 +1,21 @@
+{
+  "version": 1,
+  "scenarios": [
+    {
+      "id": "UI-006-S01",
+      "requirement": "UI-006",
+      "scope": "Заголовок вкладки браузера. Перевірка зазначеного сценарію; не є доказом усієї вимоги або літературного допуску.",
+      "tests": [
+        "tests/web/test_branding.py::test_brand_metadata_and_icon_are_served_for_every_surface"
+      ]
+    },
+    {
+      "id": "UI-006-S02",
+      "requirement": "UI-006",
+      "scope": "Markdown у назві сцени. Перевірка зазначеного сценарію; не є доказом усієї вимоги або літературного допуску.",
+      "tests": [
+        "tests/authoring/test_scene_description.py::test_import_title_without_markup"
+      ]
+    }
+  ]
+}

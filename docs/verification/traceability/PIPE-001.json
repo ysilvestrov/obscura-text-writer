@@ -1,0 +1,13 @@
+{
+  "version": 1,
+  "scenarios": [
+    {
+      "id": "PIPE-001-S01",
+      "requirement": "PIPE-001",
+      "scope": "Повна сцена. Перевірка зазначеного сценарію; не є доказом усієї вимоги або літературного допуску.",
+      "tests": [
+        "tests/generation/test_editor_workflow.py::test_two_scenes_wait_for_one_review_each_then_continue_memory"
+      ]
+    }
+  ]
+}

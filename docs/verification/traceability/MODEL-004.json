@@ -1,0 +1,32 @@
+{
+  "version": 1,
+  "scenarios": [
+    {
+      "id": "MODEL-004-S01",
+      "requirement": "MODEL-004",
+      "scope": "Відмова через зміст записує позначку; нижчий рейтинг не блокується; зняття відновлює виклики. Перевірка зазначеного сценарію; не є доказом усієї вимоги або літературного допуску.",
+      "tests": [
+        "tests/generation/test_model_policy_stages.py::test_content_filter_records_refusal_and_blocks_same_or_higher",
+        "tests/generation/test_model_policy_stages.py::test_refusal_flag_on_completed_draft_still_records",
+        "tests/generation/test_model_policy_stages.py::test_refusal_record_failure_does_not_break_the_attempt",
+        "tests/generation/test_model_policy_stages.py::test_refusal_on_rated_scene_does_not_block_the_next_plain_scene",
+        "tests/integration/test_prototype_flow.py::test_refusal_mid_run_blocks_next_scene_with_explanation",
+        "tests/web/test_model_policy_api.py::test_refusal_is_listed_and_cleared",
+        "tests/generation/test_audit_verdict.py::test_refusal_mark_of_the_auditor_blocks_the_call"
+      ],
+      "manual": {
+        "procedure": "docs/verification/manual.md#model-policy-browser",
+        "reason": "check_docs.py індексує лише pytest; Playwright cases tests/web/browser/model-policy.spec.mjs виконуються окремим runner, цей зв’язок не є доказом виконання."
+      }
+    },
+    {
+      "id": "MODEL-004-S02",
+      "requirement": "MODEL-004",
+      "scope": "Набір векторів відмов: блокування за кожною віссю й мінімальність набору. Перевірка зазначеного сценарію; не є доказом усієї вимоги або літературного допуску.",
+      "tests": [
+        "tests/providers/test_model_policy.py::test_refusal_vectors_block_per_axis",
+        "tests/providers/test_model_policy.py::test_new_refusal_keeps_the_set_minimal"
+      ]
+    }
+  ]
+}

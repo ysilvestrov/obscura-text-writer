@@ -1,0 +1,45 @@
+{
+  "version": 1,
+  "scenarios": [
+    {
+      "id": "PIPE-007-S01",
+      "requirement": "PIPE-007",
+      "scope": "Невалідний JSON. Перевірка зазначеного сценарію; не є доказом усієї вимоги або літературного допуску.",
+      "tests": [
+        "tests/generation/test_scene_pipeline.py::test_invalid_brief_or_memory_stops_pipeline"
+      ]
+    },
+    {
+      "id": "PIPE-007-BATCH",
+      "requirement": "PIPE-007",
+      "scope": "Дрібні фрагменти. Перевірка зазначеного сценарію; не є доказом усієї вимоги або літературного допуску.",
+      "tests": [
+        "tests/generation/test_stream_buffer.py::test_many_small_deltas_use_one_durable_batch"
+      ]
+    },
+    {
+      "id": "PIPE-007-CRASH",
+      "requirement": "PIPE-007",
+      "scope": "Незбережений хвіст. Перевірка зазначеного сценарію; не є доказом усієї вимоги або літературного допуску.",
+      "tests": [
+        "tests/generation/test_stage_checkpoints.py::test_abrupt_process_exit_keeps_only_prior_checkpoint"
+      ]
+    },
+    {
+      "id": "PIPE-007-REPLAY",
+      "requirement": "PIPE-007",
+      "scope": "Повторне підключення. Перевірка зазначеного сценарію; не є доказом усієї вимоги або літературного допуску.",
+      "tests": [
+        "tests/web/test_runs.py::test_batched_sse_replay_respects_both_cursors"
+      ]
+    },
+    {
+      "id": "PIPE-007-UTF8",
+      "requirement": "PIPE-007",
+      "scope": "Читання під час дозапису. Перевірка зазначеного сценарію; не є доказом усієї вимоги або літературного допуску.",
+      "tests": [
+        "tests/web/test_runs.py::test_partial_reload_tolerates_incomplete_utf8_tail_during_append"
+      ]
+    }
+  ]
+}

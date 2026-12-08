@@ -1,0 +1,134 @@
+{
+  "version": 1,
+  "scenarios": [
+    {
+      "id": "R20-WORKSPACE-S01",
+      "requirement": "R20-WORKSPACE",
+      "scope": "R-20: перевірка конкретних guards/контрактів; браузерне компонування й літературна якість не підтверджуються цими тестами.",
+      "tests": [
+        "tests/web/test_workspace_route.py::test_workspace_route_save_and_source_regressions",
+        "tests/web/test_workspace_route.py::test_workspace_controller_guards_async_save_and_review"
+      ],
+      "manual": {
+        "procedure": "docs/verification/manual.md#r20-workspace",
+        "reason": "DOM guards не підтверджують CSS/геометрію, фокус і повний браузерний маршрут."
+      }
+    },
+    {
+      "id": "R20-WORKSPACE-S02",
+      "requirement": "R20-WORKSPACE",
+      "scope": "R-20: перевірка конкретних guards/контрактів; браузерне компонування й літературна якість не підтверджуються цими тестами.",
+      "tests": [
+        "tests/web/test_workspace_route.py::test_workspace_controller_guards_async_save_and_review",
+        "tests/generation/test_editor_loop.py::test_first_no_changes_completes_without_acceptance"
+      ],
+      "manual": {
+        "procedure": "docs/verification/manual.md#r20-workspace",
+        "reason": "DOM guards не підтверджують CSS/геометрію, фокус і повний браузерний маршрут."
+      }
+    },
+    {
+      "id": "R20-WORKSPACE-SCENES",
+      "requirement": "R20-WORKSPACE",
+      "scope": "DOM disclosure, keyboard, dirty text й scene/material на desktop/mobile.",
+      "tests": [],
+      "manual": {
+        "procedure": "docs/verification/manual.md#collapsible-scenes",
+        "reason": "check_docs.py tests IDs індексує pytest; реальні автоматизовані Playwright cases перелічено в процедурі з точними файлами/назвами."
+      }
+    },
+    {
+      "id": "R20-WORKSPACE-S03",
+      "requirement": "R20-WORKSPACE",
+      "scope": "Розташування рядка стану під матеріалом, закріплені примітки й посилання «Потрібне рішення ↓»; не доказ набору дій для станів запуску.",
+      "tests": [
+        "tests/web/test_workspace_layout_ui.py::test_run_controls_and_limit_live_in_the_status_row",
+        "tests/web/test_workspace_layout_ui.py::test_pinned_area_keeps_only_tabs_toolbar_and_notes",
+        "tests/web/test_run_jump.py::test_run_jump_link_follows_waiting_runs_and_review_card"
+      ],
+      "manual": {
+        "procedure": "docs/verification/manual.md#workspace-layout",
+        "reason": "Playwright workspace-layout/impact/sequential-review/review-evidence запускаються вручну; check_docs.py індексує лише pytest IDs."
+      }
+    },
+    {
+      "id": "R20-WORKSPACE-S04",
+      "requirement": "R20-WORKSPACE",
+      "scope": "Правила підсумку й розгортання (run-summary.js: failed і needs_review розгортаються один раз) і структура згортання в runs.js/app.css; поведінку в браузері перевіряє ручна процедура.",
+      "tests": [
+        "tests/web/test_run_status_collapse_ui.py::test_run_summary_rules",
+        "tests/web/test_run_status_collapse_ui.py::test_run_status_details_collapse_behind_the_summary"
+      ],
+      "manual": {
+        "procedure": "docs/verification/manual.md#run-status-collapse",
+        "reason": "Playwright run-status-collapse запускається вручну; check_docs.py індексує лише pytest IDs."
+      }
+    },
+    {
+      "id": "R20-WORKSPACE-S05",
+      "requirement": "R20-WORKSPACE",
+      "scope": "Структура кнопки режиму в шаблоні; поведінку режиму (приховування, висота, фокус, Esc) перевіряє браузерний тест у ручній процедурі.",
+      "tests": [
+        "tests/web/test_workspace_layout_ui.py::test_pinned_area_keeps_only_tabs_toolbar_and_notes"
+      ],
+      "manual": {
+        "procedure": "docs/verification/manual.md#workspace-layout",
+        "reason": "Playwright workspace-layout запускається вручну; check_docs.py індексує лише pytest IDs."
+      }
+    },
+    {
+      "id": "R20-WORKSPACE-S06",
+      "requirement": "R20-WORKSPACE",
+      "scope": "Розгортання й згортання блоку «Текст, що пише модель» за подіями потоку на Node-моку EventSource.",
+      "tests": [
+        "tests/web/test_resumed_events.py::test_model_text_block_opens_for_a_stage_and_closes_after_it"
+      ]
+    },
+    {
+      "id": "R20-WORKSPACE-S07",
+      "requirement": "R20-WORKSPACE",
+      "scope": "Підпис «Редагувати» основної дії; розташування й дію «Взяти як прозу» перевіряє браузерний тест у ручній процедурі.",
+      "tests": [
+        "tests/web/test_workspace_route.py::test_workspace_route_save_and_source_regressions"
+      ],
+      "manual": {
+        "procedure": "docs/verification/manual.md#store-footer-browser",
+        "reason": "Playwright store-footer запускається окремим runner; check_docs.py індексує лише pytest IDs."
+      }
+    },
+    {
+      "id": "R20-WORKSPACE-S08",
+      "requirement": "R20-WORKSPACE",
+      "scope": "Створення чернетки з кінця довгого завдання; позиція верху матеріалу на desktop і mobile.",
+      "tests": [],
+      "manual": {
+        "procedure": "docs/verification/manual.md#workspace-one-click",
+        "reason": "Сценарій інтеграції браузера з синтетичним сервером перевіряється окремим Playwright runner."
+      }
+    },
+    {
+      "id": "R20-WORKSPACE-S09",
+      "requirement": "R20-WORKSPACE",
+      "scope": "Стиль кнопки перегляду й доступність прийняття до та після перегляду зібраного тексту; назви кнопок — у i18n.json.",
+      "tests": [
+        "tests/web/test_copyedit_review_ui.py::test_copyedit_panel_selection_and_dirty_guards",
+        "tests/web/test_workspace_route.py::test_workspace_route_save_and_source_regressions"
+      ]
+    },
+    {
+      "id": "R20-WORKSPACE-S10",
+      "requirement": "R20-WORKSPACE",
+      "scope": "Чисті правила progressText (заголовок, крок, лічильники, смуга, Р5), тексти run_progress.* у uk і en, розмітка рядка прогресу й reveal лише для запусків з вкладки (Р2), розгортання needs_review, revealTakesFocus (Г8: поле введення лишає фокус; run_summary.mjs); фокус і прокрутку в браузері перевіряє ручна процедура. Повільний GET не забирає фокус із редактора, а без блоку прогресу фокус іде на .run-summary — Playwright book-validation.spec.mjs.",
+      "tests": [
+        "tests/web/test_run_progress_ui.py::test_run_progress_rules",
+        "tests/web/test_run_progress_ui.py::test_run_progress_texts_exist_in_both_languages",
+        "tests/web/test_run_progress_ui.py::test_runs_render_progress_and_reveal_only_runs_started_here",
+        "tests/web/test_run_status_collapse_ui.py::test_run_summary_rules"
+      ],
+      "manual": {
+        "procedure": "docs/verification/manual.md#book-validation-browser",
+        "reason": "Playwright запускається окремим runner; check_docs.py індексує лише pytest IDs."
+      }
+    }
+  ]
+}

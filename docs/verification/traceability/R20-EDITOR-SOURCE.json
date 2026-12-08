@@ -1,0 +1,24 @@
+{
+  "version": 1,
+  "scenarios": [
+    {
+      "id": "R20-EDITOR-SOURCE-S01",
+      "requirement": "R20-EDITOR-SOURCE",
+      "scope": "R-20: перевірка конкретних guards/контрактів; браузерне компонування й літературна якість не підтверджуються цими тестами.",
+      "tests": [
+        "tests/generation/test_editor_source.py::test_explicit_editor_source_is_used_when_both_materials_exist",
+        "tests/generation/test_editor_source.py::test_changed_source_after_enqueue_never_switches_or_calls_model",
+        "tests/generation/test_editor_source.py::test_incomplete_explicit_source_is_not_enqueued"
+      ]
+    },
+    {
+      "id": "R20-EDITOR-SOURCE-S02",
+      "requirement": "R20-EDITOR-SOURCE",
+      "scope": "R-20: перевірка конкретних guards/контрактів; браузерне компонування й літературна якість не підтверджуються цими тестами.",
+      "tests": [
+        "tests/generation/test_editor_source.py::test_statistics_uses_the_same_explicit_source_as_enqueue",
+        "tests/generation/test_editor_source.py::test_source_readiness_reports_captured_version"
+      ]
+    }
+  ]
+}

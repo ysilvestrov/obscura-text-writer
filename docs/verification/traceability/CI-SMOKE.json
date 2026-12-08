@@ -1,0 +1,32 @@
+{
+  "version": 1,
+  "scenarios": [
+    {
+      "id": "CI-SMOKE-S01",
+      "requirement": "CI-SMOKE",
+      "scope": "Тригери ci.yml: push у будь-яку гілку з фільтром шляхів коду, без pull_request, зі скасуванням попереднього запуску. Текстова перевірка workflow; фактичну реакцію GitHub на пуш вона не доводить.",
+      "tests": [
+        "tests/test_ci_workflow.py::test_ci_runs_on_a_code_push_to_any_branch"
+      ],
+      "manual": {
+        "procedure": "docs/verification/manual.md#ci-smoke-run",
+        "reason": "Обробку подій і фільтра шляхів виконує GitHub; локальний тест бачить лише текст workflow."
+      }
+    },
+    {
+      "id": "CI-SMOKE-S02",
+      "requirement": "CI-SMOKE",
+      "scope": "Кроки задачі smoke: Windows і CPython 3.12, установка за CONTRIBUTING.md, check_docs, бандл редактора, старт сервера, короткий явний набір pytest без повного suite, лише contents: read. Текстова перевірка workflow; результат запуску на раннері вона не доводить.",
+      "tests": [
+        "tests/test_ci_workflow.py::test_ci_installs_as_contributing_says_on_windows",
+        "tests/test_ci_workflow.py::test_ci_checks_docs_bundle_and_server_start",
+        "tests/test_ci_workflow.py::test_ci_smoke_set_is_short_and_exists",
+        "tests/test_ci_workflow.py::test_ci_has_no_secrets_and_reads_only"
+      ],
+      "manual": {
+        "procedure": "docs/verification/manual.md#ci-smoke-run",
+        "reason": "Виконання на раннері windows-latest перевіряється лише в самому GitHub Actions."
+      }
+    }
+  ]
+}

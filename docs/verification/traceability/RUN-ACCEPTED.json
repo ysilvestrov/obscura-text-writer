@@ -1,0 +1,13 @@
+{
+  "version": 1,
+  "scenarios": [
+    {
+      "id": "RUN-ACCEPTED-S01",
+      "requirement": "RUN-ACCEPTED",
+      "scope": "Без повтору й підміни історії. Перевірка зазначеного сценарію; не є доказом усієї вимоги або літературного допуску.",
+      "tests": [
+        "tests/generation/test_accepted_resume.py::test_remaining_continues_after_accepted_result_without_inference_repeat"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,15 @@
+{
+  "version": 1,
+  "scenarios": [
+    {
+      "id": "ARCH-001-S01",
+      "requirement": "ARCH-001",
+      "scope": "Зміна контракту збереження. Перевірка зазначеного сценарію; не є доказом усієї вимоги або літературного допуску.",
+      "tests": [],
+      "manual": {
+        "procedure": "docs/verification/manual.md#architecture-review",
+        "reason": "Правило стосується набору змін і людського рев’ю, а не одного runtime-тесту."
+      }
+    }
+  ]
+}

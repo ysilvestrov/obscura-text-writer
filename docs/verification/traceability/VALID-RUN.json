@@ -1,0 +1,215 @@
+{
+  "version": 1,
+  "scenarios": [
+    {
+      "id": "VALID-RUN-S01",
+      "requirement": "VALID-RUN",
+      "scope": "Запит audit, зв’язки в порядку читання, calls лише з викликом, похідний Ревізор, відмови валідної сцени й без Ревізора, промпти лише етапів із викликом за PROMPT-CONTRACT, carry_pending без виклику, текст згоди, роль audit → auditor для посилання налаштувань. Перегляд сцени через POST …/audit/preview з відбитком плану й cost; запуск несе audit_plan_fingerprint. «Перевірити Ревізором» у панелі «Узгодженість сцени» показує виклики й межу з перегляду сцени (Г7) і неактивна з причиною.",
+      "tests": [
+        "tests/generation/test_audit_run.py::test_request_needs_a_scene_and_scope",
+        "tests/generation/test_audit_run.py::test_pending_links_in_reading_order_skip_valid_and_missing",
+        "tests/generation/test_audit_run.py::test_preview_counts_one_call_per_pending_link",
+        "tests/generation/test_audit_run.py::test_preview_lists_links_that_need_no_call",
+        "tests/generation/test_audit_run.py::test_preview_does_not_count_a_call_for_an_existing_discrepancy",
+        "tests/generation/test_audit_run.py::test_preview_uses_derived_settings_without_an_auditor_row",
+        "tests/generation/test_audit_run.py::test_valid_scene_is_not_ready",
+        "tests/generation/test_audit_run.py::test_without_editor_and_auditor_the_role_is_not_configured",
+        "tests/generation/test_audit_run.py::test_carry_pending_link_counts_but_gets_no_call",
+        "tests/generation/test_audit_run.py::test_coordinator_readiness_offers_the_audit_operation",
+        "tests/generation/test_audit_run.py::test_preview_refuses_an_invalid_prompt_of_a_called_stage",
+        "tests/generation/test_audit_run.py::test_preview_checks_only_the_prompts_of_called_stages",
+        "tests/web/test_workspace_navigation.py::test_workspace_settings_links_and_usage_are_explicit",
+        "tests/web/test_editor_loop_ui.py::test_loop_limit_and_confirmation_only_name_editor",
+        "tests/web/test_audit_preview_api.py::test_scene_preview_lists_links_calls_fingerprint_and_cost"
+      ],
+      "manual": {
+        "procedure": "docs/verification/manual.md#scene-audit-browser",
+        "reason": "check_docs.py індексує лише pytest; Playwright case tests/web/browser/scene-audit.spec.mjs («Перевірити Ревізором» з «N викл.» у панелі, перегляд зі зв’язками й моделлю, «Скасувати», план запуску «План: … · до N викл.» без «невідомо», audit_plan_fingerprint у запуску, неактивна кнопка з причиною, запізнілий перегляд іншої сцени) виконується окремим runner, цей зв’язок не є доказом виконання."
+      }
+    },
+    {
+      "id": "VALID-RUN-S02",
+      "requirement": "VALID-RUN",
+      "scope": "Два valid ведуть до валідної сцени; discrepancy й unavailable зупиняють у needs_review з phase awaiting_author; режим у підсумку й роль налаштувань.",
+      "tests": [
+        "tests/generation/test_audit_run.py::test_two_unchecked_links_take_two_calls_and_the_scene_becomes_valid",
+        "tests/generation/test_audit_run.py::test_discrepancy_stops_for_review_then_approval_and_resume_check_the_next_link",
+        "tests/generation/test_audit_run.py::test_unavailable_link_stops_for_review_without_a_call",
+        "tests/web/test_run_status_collapse_ui.py::test_run_summary_rules",
+        "tests/web/test_workspace_navigation.py::test_workspace_settings_links_and_usage_are_explicit"
+      ],
+      "manual": {
+        "procedure": "docs/verification/manual.md#scene-audit-browser",
+        "reason": "check_docs.py індексує лише pytest; Playwright case tests/web/browser/scene-audit.spec.mjs («Підтвердити» → needs_review на завданні) виконується окремим runner, цей зв’язок не є доказом виконання."
+      }
+    },
+    {
+      "id": "VALID-RUN-S03",
+      "requirement": "VALID-RUN",
+      "scope": "Продовження після рішення, завершення без виклику, повторна зупинка на чинній розбіжності без виклику на старті й продовженні.",
+      "tests": [
+        "tests/generation/test_audit_run.py::test_discrepancy_stops_for_review_then_approval_and_resume_check_the_next_link",
+        "tests/generation/test_audit_run.py::test_approving_the_last_link_lets_the_run_complete_on_resume",
+        "tests/generation/test_audit_run.py::test_resume_without_a_decision_stops_again_without_a_call",
+        "tests/generation/test_audit_run.py::test_start_on_an_existing_discrepancy_stops_without_a_call"
+      ]
+    },
+    {
+      "id": "VALID-RUN-S04",
+      "requirement": "VALID-RUN",
+      "scope": "stale ≤ 3 поспіль, пауза й скасування між викликами, скасований виклик ≠ збій, явний повтор після збою, interrupted після рестарту, недійсний промпт → failed без виклику.",
+      "tests": [
+        "tests/generation/test_audit_run.py::test_stale_verdict_rechecks_the_link",
+        "tests/generation/test_audit_run.py::test_three_stale_verdicts_in_a_row_fail_the_run",
+        "tests/generation/test_audit_run.py::test_pause_between_calls",
+        "tests/generation/test_audit_run.py::test_cancel_between_calls",
+        "tests/generation/test_audit_run.py::test_cancelled_call_is_not_a_model_failure",
+        "tests/generation/test_audit_run.py::test_model_failure_fails_the_run_and_needs_an_explicit_repeat",
+        "tests/generation/test_audit_run.py::test_restart_interrupts_a_running_audit",
+        "tests/generation/test_audit_run.py::test_invalid_prompt_fails_the_run_before_any_call"
+      ]
+    },
+    {
+      "id": "VALID-RUN-S05",
+      "requirement": "VALID-RUN",
+      "scope": "Правила запиту story; book_pending за позицією без кошика; links зі scene_id, invalid_scenes, calls, сталий і змінний plan_fingerprint; «Книга вже валідна»; хмарний Ревізор без ліміту твору; операція audit_story; маршрут перегляду для обох областей, 422/404. Перевірка відсутності записів покриває лише локального Ревізора й таблиці app_settings і runs.",
+      "tests": [
+        "tests/generation/test_audit_run.py::test_story_scope_request_rules",
+        "tests/generation/test_audit_run.py::test_book_pending_in_reading_order_skips_valid_and_missing",
+        "tests/generation/test_audit_run.py::test_book_preview_counts_calls_scenes_and_fingerprints_the_plan",
+        "tests/generation/test_audit_run.py::test_valid_book_is_not_ready",
+        "tests/generation/test_audit_run.py::test_coordinator_readiness_offers_the_book_audit_operation",
+        "tests/generation/test_audit_run.py::test_book_order_follows_position_and_skips_the_trash",
+        "tests/generation/test_audit_run.py::test_cloud_book_validation_needs_a_story_budget_limit",
+        "tests/web/test_audit_preview_api.py::test_story_preview_covers_the_book",
+        "tests/web/test_audit_preview_api.py::test_preview_writes_nothing",
+        "tests/web/test_audit_preview_api.py::test_scope_and_scene_must_match"
+      ]
+    },
+    {
+      "id": "VALID-RUN-S06",
+      "requirement": "VALID-RUN",
+      "scope": "Застарілий відбиток книги після рішення автора чи правки прози — RevisionConflict/409 з точним текстом без запуску й виклику; книга без відбитка — 422; відбиток сцени звіряється, свіжий проходить.",
+      "tests": [
+        "tests/generation/test_audit_run.py::test_book_run_with_a_changed_plan_is_refused_without_a_call",
+        "tests/generation/test_audit_run.py::test_book_run_after_a_link_change_is_refused",
+        "tests/generation/test_audit_run.py::test_scene_run_checks_a_given_plan_fingerprint",
+        "tests/web/test_runs.py::test_book_audit_run_checks_the_plan_fingerprint"
+      ]
+    },
+    {
+      "id": "VALID-RUN-S07",
+      "requirement": "VALID-RUN",
+      "scope": "Формула верхньої межі й округлення вгору, тариф Venice за адресою налаштувань, прострочений/відсутній/пошкоджений тариф, локальний без USD, 0 викликів, cost у readiness і в маршруті, сума й за відмови через ліміт.",
+      "tests": [
+        "tests/generation/test_audit_cost.py::test_cloud_with_a_current_tariff_prices_each_call_at_its_limits",
+        "tests/generation/test_audit_cost.py::test_venice_tariff_is_looked_up_by_the_settings_endpoint",
+        "tests/generation/test_audit_cost.py::test_stale_tariff_gives_no_usd_and_asks_to_refresh_prices",
+        "tests/generation/test_audit_cost.py::test_missing_tariff_gives_no_usd_and_says_so",
+        "tests/generation/test_audit_cost.py::test_broken_stored_tariff_never_raises",
+        "tests/generation/test_audit_cost.py::test_local_provider_has_no_usd_and_no_price_warning",
+        "tests/generation/test_audit_cost.py::test_no_calls_cost_nothing_even_without_a_tariff",
+        "tests/generation/test_audit_cost.py::test_readiness_carries_the_cost_of_a_cloud_auditor",
+        "tests/generation/test_audit_cost.py::test_stale_tariff_does_not_make_the_preview_unready",
+        "tests/generation/test_audit_cost.py::test_readiness_of_a_local_auditor_has_no_usd",
+        "tests/generation/test_audit_cost.py::test_readiness_without_a_configured_auditor_has_an_empty_cost",
+        "tests/web/test_audit_preview_api.py::test_cloud_preview_carries_the_upper_bound"
+      ]
+    },
+    {
+      "id": "VALID-RUN-S08",
+      "requirement": "VALID-RUN",
+      "scope": "Книга: виклики лише для невалідних зв’язків, зупинка з checkpoint.scene_id, повторне читання порядку після рішення й правки ранішої сцени, completed; одна невалідна сцена посередині; збій виклику книги вимагає явного повтору.",
+      "tests": [
+        "tests/generation/test_audit_run.py::test_book_run_checks_the_next_invalid_scene_and_stops_on_its_discrepancy",
+        "tests/generation/test_audit_run.py::test_resume_reads_the_reading_order_again",
+        "tests/generation/test_audit_run.py::test_book_with_one_invalid_scene_in_the_middle_calls_only_for_it",
+        "tests/generation/test_audit_run.py::test_failed_book_call_needs_an_explicit_repeat"
+      ],
+      "manual": {
+        "procedure": "docs/verification/manual.md#book-validation-browser",
+        "reason": "check_docs.py індексує лише pytest; Playwright case tests/web/browser/book-validation.spec.mjs (зупинка на розбіжності, «Продовжити», completed) виконується окремим runner, цей зв’язок не є доказом виконання."
+      }
+    },
+    {
+      "id": "VALID-RUN-S09",
+      "requirement": "VALID-RUN",
+      "scope": "Заміна зупинених audit (needs_review, paused, failed, interrupted) подією superseded і станом cancelled; правило походження: валідація автора замінює й запуски моста, валідація моста — лише запуски моста. Те, що меню твору не ставить валідацію поверх найновішої зупиненої paused/needs_review валідації книги (VALID-UI-S05), — не цей тест.",
+      "tests": [
+        "tests/generation/test_audit_run.py::test_new_book_validation_supersedes_a_resumable_audit_of_the_story",
+        "tests/generation/test_audit_run.py::test_mcp_book_validation_keeps_the_authors_stopped_audit",
+        "tests/generation/test_audit_run.py::test_later_mcp_book_validation_supersedes_an_earlier_mcp_one",
+        "tests/generation/test_audit_run.py::test_authors_book_validation_supersedes_an_mcp_audit"
+      ]
+    },
+    {
+      "id": "VALID-RUN-S10",
+      "requirement": "VALID-RUN",
+      "scope": "Висновок Ревізора unavailable: переповнення рахується; причина минула — виклик; причина діє — зупинка сцени й книги без виклику; unavailable link_state не вимірюється.",
+      "tests": [
+        "tests/generation/test_audit_run.py::test_overflow_verdict_is_counted",
+        "tests/generation/test_audit_run.py::test_auditor_unavailable_whose_cause_cleared_is_measured_again_and_called",
+        "tests/generation/test_audit_run.py::test_auditor_unavailable_that_still_holds_stops_without_a_call",
+        "tests/generation/test_audit_run.py::test_link_state_unavailable_takes_no_call_and_no_measure"
+      ]
+    },
+    {
+      "id": "VALID-RUN-S11",
+      "requirement": "VALID-RUN",
+      "scope": "Правила extend_plan (Р3, Р4); enqueue зберігає cost_bound_usd і scenes перегляду; продовження доповнює план, не рахуючи відвідану сцену вдруге; завершальне продовження без викликів план лишає. Оплачене продовження через RunCoordinator.resume: межа = витрачено + межа перегляду продовження, невдалий виклик без ціни її не обнуляє.",
+      "tests": [
+        "tests/generation/test_run_progress.py::test_extend_plan_rules",
+        "tests/generation/test_run_progress.py::test_enqueue_stores_the_cost_bound_and_scenes_of_the_preview",
+        "tests/generation/test_run_progress.py::test_resume_extends_the_plan_without_counting_a_visited_scene_twice",
+        "tests/generation/test_run_progress.py::test_finishing_resume_keeps_the_plan",
+        "tests/generation/test_run_progress.py::test_priced_resume_extends_the_bound_after_a_failed_call"
+      ]
+    },
+    {
+      "id": "VALID-RUN-S12",
+      "requirement": "VALID-RUN",
+      "scope": "Серверний прогрес: виклики за attempt_id, витрачено й невідома ціна (невдалий виклик без ціни — $0, скасований без ціни — невідомо), сцена валідації книги після повернення до попередньої сцени, нуль без подій, зупинка книги, зв'язок під час виклику, сцена й етап курсора генерації, відсутність прогресу для переносу пам'яті, подія progress після кроків етапу й проходу редактора, поле progress у GET /api/runs/{id}. Помилка обчислення прогресу не провалює запуск, GET (progress=null) і продовження (план лишається); продовження читає лише події прогресу. stage_finished конвеєра сцени (generate_scene) і перебудови пам’яті (rebuild_memory) несе usage виклику (Г10).",
+      "tests": [
+        "tests/generation/test_run_progress.py::test_progress_counts_calls_and_spent_once_per_attempt",
+        "tests/generation/test_run_progress.py::test_a_call_without_a_price_makes_spent_unknown",
+        "tests/generation/test_run_progress.py::test_progress_without_events_is_zero",
+        "tests/generation/test_run_progress.py::test_book_stop_emits_progress_after_each_step_and_names_the_stop",
+        "tests/generation/test_run_progress.py::test_progress_after_stage_started_names_the_current_link",
+        "tests/generation/test_run_progress.py::test_generation_progress_names_the_scene_and_stage_of_the_cursor",
+        "tests/generation/test_run_progress.py::test_memory_carry_has_no_progress",
+        "tests/generation/test_run_progress.py::test_stage_run_emits_progress_after_the_cursor_moves",
+        "tests/generation/test_run_progress.py::test_editor_loop_pass_emits_progress",
+        "tests/web/test_runs.py::test_get_run_includes_progress",
+        "tests/generation/test_run_progress.py::test_a_failed_call_costs_nothing_but_a_cancelled_one_is_unknown",
+        "tests/generation/test_run_progress.py::test_audit_scene_after_a_revisit_is_the_latest_event_scene",
+        "tests/generation/test_run_progress.py::test_a_failing_progress_computation_does_not_fail_the_run",
+        "tests/web/test_runs.py::test_get_run_survives_a_failing_progress",
+        "tests/generation/test_run_progress.py::test_resume_survives_a_failing_progress_and_keeps_the_plan",
+        "tests/generation/test_run_progress.py::test_resume_reads_only_the_progress_events",
+        "tests/generation/test_scene_pipeline.py::test_stage_finished_carries_the_usage",
+        "tests/memory/test_rebuild.py::test_rebuild_stage_finished_carries_the_usage"
+      ]
+    },
+    {
+      "id": "VALID-RUN-S13",
+      "requirement": "VALID-RUN",
+      "scope": "Перегляд продовження називає зв'язок, що чекає автора (awaiting_decision), а продовження без рішення сервер і далі приймає; прогрес needs_review рахує лише залишок (planned = done + виклики перегляду, межа = витрачено + сума) і має awaiting/finishable без зміни збереженого плану, а завершений audit — planned = done; переповнення, що досі діє, теж чекає дії; рядок пише «Чекає вашого рішення»/«Чекає вашої дії»/«Усе вирішено…»; «Продовжити» неактивна з причиною, а «Завершити перевірку» завершує запуск без діалогу згоди.",
+      "tests": [
+        "tests/generation/test_run_progress.py::test_resume_preview_names_the_link_awaiting_the_author",
+        "tests/generation/test_run_progress.py::test_resume_preview_of_a_called_link_awaits_nothing",
+        "tests/generation/test_run_progress.py::test_stopped_progress_plans_only_what_is_left",
+        "tests/generation/test_run_progress.py::test_running_progress_has_no_decision_fields",
+        "tests/generation/test_run_progress.py::test_an_overflow_that_still_holds_awaits_an_action",
+        "tests/generation/test_run_progress.py::test_finished_check_keeps_the_left_plan",
+        "tests/generation/test_audit_run.py::test_resume_without_a_decision_stops_again_without_a_call",
+        "tests/web/test_run_progress_ui.py::test_run_progress_rules",
+        "tests/web/test_run_progress_ui.py::test_run_progress_texts_exist_in_both_languages",
+        "tests/web/test_editor_loop_ui.py::test_loop_limit_and_confirmation_only_name_editor"
+      ],
+      "manual": {
+        "procedure": "docs/verification/manual.md#scene-audit-browser",
+        "reason": "check_docs.py індексує лише pytest; Playwright-кейси tests/web/browser/scene-audit.spec.mjs («a stopped check waits for the decision and then finishes without consent», «a stopped check on an unavailable memory waits for an action») виконуються окремим runner, цей зв’язок не є доказом виконання."
+      }
+    }
+  ]
+}

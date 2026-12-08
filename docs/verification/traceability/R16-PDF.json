@@ -1,0 +1,39 @@
+{
+  "version": 1,
+  "scenarios": [
+    {
+      "id": "R16-PDF-S01",
+      "requirement": "R16-PDF",
+      "scope": "PDF A5 контракт, не літературна оцінка.",
+      "tests": [
+        "tests/authoring/test_pdf_exports.py::test_pdf_a5_cover_title_contents_unicode_fonts_and_download",
+        "tests/authoring/test_pdf_exports.py::test_pdf_contents_never_interprets_author_markup",
+        "tests/web/test_ebook_api.py::test_ebook_api_download_headers_integrity_and_ownership"
+      ]
+    },
+    {
+      "id": "R16-PDF-S02",
+      "requirement": "R16-PDF",
+      "scope": "PDF A5 контракт, не літературна оцінка.",
+      "tests": [
+        "tests/authoring/test_pdf_exports.py::test_pdf_optional_dependency_failure_does_not_break_md",
+        "tests/authoring/test_pdf_exports.py::test_pdf_bad_font_hash_fails_before_publication",
+        "tests/authoring/test_pdf_exports.py::test_pdf_unsupported_glyph_and_incomplete_guard"
+      ]
+    },
+    {
+      "id": "R16-PDF-S03",
+      "requirement": "R16-PDF",
+      "scope": "PDF A5 контракт, не літературна оцінка.",
+      "tests": [
+        "tests/authoring/test_pdf_exports.py::test_pdf_large_book_no_blank_pages_and_contents_page_numbers",
+        "tests/authoring/test_pdf_exports.py::test_pdf_long_unbroken_words_titles_and_plaintext_markup",
+        "tests/authoring/test_pdf_exports.py::test_pdf_empty_incomplete_book_has_no_toc_placeholder"
+      ],
+      "manual": {
+        "procedure": "docs/verification/manual.md#pdf-publication",
+        "reason": "Рендер/візуальний огляд усіх сторінок потребує локального dev renderer та окремого acceptance."
+      }
+    }
+  ]
+}

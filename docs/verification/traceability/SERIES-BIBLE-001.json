@@ -1,0 +1,115 @@
+{
+  "version": 1,
+  "scenarios": [
+    {
+      "id": "SERIES-BIBLE-S01",
+      "requirement": "SERIES-BIBLE-001",
+      "scope": "Позначка біблії, одна на серію, без номера й старту, видалення серії, протагоністи. Вісь хронології й приквели біблії не бачать.",
+      "tests": [
+        "tests/series/test_series_bible_entity.py::test_a_bible_has_a_series_without_a_number",
+        "tests/series/test_series_bible_entity.py::test_a_bible_refuses_a_number_or_a_start",
+        "tests/series/test_series_bible_entity.py::test_one_bible_per_series_even_in_the_trash",
+        "tests/series/test_series_bible_entity.py::test_a_book_that_becomes_the_bible_loses_its_number_and_snapshot_link",
+        "tests/series/test_series_bible_entity.py::test_a_series_with_a_bible_cannot_be_deleted",
+        "tests/series/test_series_bible_entity.py::test_create_bible",
+        "tests/series/test_series_bible_entity.py::test_a_bible_tracks_no_protagonists",
+        "tests/series/test_series_bible_entity.py::test_the_chronology_axis_ignores_the_bible"
+      ]
+    },
+    {
+      "id": "SERIES-BIBLE-S02",
+      "requirement": "SERIES-BIBLE-001",
+      "scope": "Знімок книги 1 і книги 2 з біблії, поточні факти біблії після оновлення.",
+      "tests": [
+        "tests/series/test_series_bible_snapshot.py::test_book_one_takes_its_snapshot_from_the_bible",
+        "tests/series/test_series_bible_snapshot.py::test_book_two_takes_the_current_bible_not_the_copy_from_book_one"
+      ]
+    },
+    {
+      "id": "SERIES-BIBLE-S03",
+      "requirement": "SERIES-BIBLE-001",
+      "scope": "Стани знімка: біблія без підсумку, у кошику, змінена, додана пізніше.",
+      "tests": [
+        "tests/series/test_series_bible_snapshot.py::test_a_bible_without_a_summary_blocks_the_snapshot_and_a_trashed_one_is_no_source",
+        "tests/series/test_series_bible_snapshot.py::test_book_two_takes_the_current_bible_not_the_copy_from_book_one",
+        "tests/series/test_series_bible_snapshot.py::test_a_bible_added_later_changes_no_snapshot"
+      ]
+    },
+    {
+      "id": "SERIES-BIBLE-S04",
+      "requirement": "SERIES-BIBLE-001",
+      "scope": "Факти біблії — минуле приквела; головна книга перемагає приквел.",
+      "tests": [
+        "tests/series/test_series_bible_snapshot.py::test_bible_facts_are_the_past_of_a_prequel",
+        "tests/series/test_series_bible_snapshot.py::test_the_main_book_still_wins_over_a_prequel"
+      ]
+    },
+    {
+      "id": "SERIES-BIBLE-S05",
+      "requirement": "SERIES-BIBLE-001",
+      "scope": "Запит і межі пам’яті біблії, старі межі спогаду, незмінний запит звичайної книги, селектор біблії.",
+      "tests": [
+        "tests/series/test_series_bible_memory.py::test_bible_memory_request_has_facts_only",
+        "tests/series/test_series_bible_memory.py::test_bible_flashback_scene_also_gets_ten",
+        "tests/series/test_series_bible_memory.py::test_check_accepts_ten_facts_and_refuses_eleven_or_a_state",
+        "tests/series/test_series_bible_memory.py::test_old_flashback_bounds_keep_the_limit_of_six",
+        "tests/series/test_series_bible_memory.py::test_an_ordinary_book_memory_request_is_unchanged",
+        "tests/series/test_series_bible_memory.py::test_bible_flag_set_later_stales_the_memory"
+      ]
+    },
+    {
+      "id": "SERIES-BIBLE-S06",
+      "requirement": "SERIES-BIBLE-001",
+      "scope": "Ручна проза нової сцени без плану — у звичайній книзі й біблії, зокрема сцени-спогаду (сховище; браузер — Playwright tests/web/browser/scene-without-plan.spec.mjs).",
+      "tests": [
+        "tests/series/test_series_bible_scene_without_plan.py::test_new_scene_takes_manual_prose_at_once"
+      ],
+      "manual": {
+        "procedure": "docs/verification/manual.md#series-bible-browser",
+        "reason": "check_docs.py індексує лише pytest; Playwright cases tests/web/browser/scene-without-plan.spec.mjs виконуються окремим runner, цей зв’язок не є доказом виконання."
+      }
+    },
+    {
+      "id": "SERIES-BIBLE-S07",
+      "requirement": "SERIES-BIBLE-001",
+      "scope": "Серія без біблії: книга 1 без знімка, знімок книги 2 без bible_keys.",
+      "tests": [
+        "tests/series/test_series_bible_snapshot.py::test_without_a_bible_book_one_has_no_snapshot",
+        "tests/series/test_series_bible_snapshot.py::test_a_series_without_a_bible_keeps_its_snapshots"
+      ]
+    },
+    {
+      "id": "SERIES-BIBLE-S08",
+      "requirement": "SERIES-BIBLE-001",
+      "scope": "Біблія через HTTP, екран серії, факти приквела, MCP і преамбулу плану; браузерна частина — Playwright tests/web/browser/series-bible.spec.mjs.",
+      "tests": [
+        "tests/series/test_series_bible_harness.py::test_patch_makes_a_bible_and_back_a_book",
+        "tests/series/test_series_bible_harness.py::test_new_bible_endpoint_refuses_a_second_one",
+        "tests/series/test_series_bible_harness.py::test_new_bible_needs_long_prose",
+        "tests/series/test_series_bible_harness.py::test_bible_status_names_its_summary",
+        "tests/series/test_series_bible_harness.py::test_series_screen_lists_the_bible_apart_from_the_axis",
+        "tests/series/test_series_bible_harness.py::test_prequel_facts_mark_the_bible_records",
+        "tests/series/test_series_bible_harness.py::test_mcp_get_story_shows_the_bible",
+        "tests/series/test_series_bible_harness.py::test_preamble_bible_line",
+        "tests/series/test_series_bible_harness.py::test_bible_turned_book_takes_its_snapshot"
+      ],
+      "manual": {
+        "procedure": "docs/verification/manual.md#series-bible-browser",
+        "reason": "check_docs.py індексує лише pytest; Playwright cases tests/web/browser/series-bible.spec.mjs виконуються окремим runner, цей зв’язок не є доказом виконання."
+      }
+    },
+    {
+      "id": "SERIES-BIBLE-S09",
+      "requirement": "SERIES-BIBLE-001",
+      "scope": "Перевірка цілісності біблії світу: правильна біблія чиста, кожне порушення — invalid_series; backup і копія перед міграцією з біблією.",
+      "tests": [
+        "tests/series/test_series_bible_entity.py::test_integrity_accepts_a_bible_made_by_the_app",
+        "tests/series/test_series_bible_entity.py::test_integrity_flags_a_broken_bible",
+        "tests/series/test_series_bible_entity.py::test_integrity_flags_a_start_snapshot_in_a_bible",
+        "tests/series/test_series_bible_entity.py::test_integrity_flags_a_second_bible_even_in_the_trash",
+        "tests/series/test_series_bible_entity.py::test_integrity_flags_a_start_outside_a_series",
+        "tests/series/test_series_bible_entity.py::test_backups_accept_a_series_with_a_bible"
+      ]
+    }
+  ]
+}

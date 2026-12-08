@@ -1,0 +1,13 @@
+{
+  "version": 1,
+  "scenarios": [
+    {
+      "id": "EVAL-001-S01",
+      "requirement": "EVAL-001",
+      "scope": "Непідтверджена цитата. Перевірка зазначеного сценарію; не є доказом усієї вимоги або літературного допуску.",
+      "tests": [
+        "tests/evaluation/test_scoring.py::test_fabricated_wrong_version_and_short_quote_rejected"
+      ]
+    }
+  ]
+}

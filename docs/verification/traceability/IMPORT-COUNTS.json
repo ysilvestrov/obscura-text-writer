@@ -1,0 +1,32 @@
+{
+  "version": 1,
+  "scenarios": [
+    {
+      "id": "IMPORT-COUNTS-S01",
+      "requirement": "IMPORT-COUNTS",
+      "scope": "Точні synthetic/MockTransport server contracts; жодного production inference.",
+      "tests": [
+        "tests/storage/test_import_counts.py::test_counts_persist_new_materials_not_duplicates_or_current_totals",
+        "tests/storage/test_import_counts.py::test_counter_metadata_is_derived_atomically_and_legacy_stays_unknown"
+      ],
+      "manual": {
+        "procedure": "docs/verification/manual.md#model-import-metadata",
+        "reason": "Playwright DOM scenarios описані точними файлами/назвами; check_docs tests IDs індексує pytest."
+      }
+    },
+    {
+      "id": "IMPORT-COUNTS-S02",
+      "requirement": "IMPORT-COUNTS",
+      "scope": "Точні synthetic/MockTransport server contracts; жодного production inference.",
+      "tests": [
+        "tests/storage/test_import_counts.py::test_failed_publication_never_leaves_counts_or_source_record",
+        "tests/storage/test_import_counts.py::test_counter_metadata_is_derived_atomically_and_legacy_stays_unknown",
+        "tests/storage/test_import_counts.py::test_stale_revision_never_publishes_source_or_counts"
+      ],
+      "manual": {
+        "procedure": "docs/verification/manual.md#model-import-metadata",
+        "reason": "Playwright DOM scenarios описані точними файлами/назвами; check_docs tests IDs індексує pytest."
+      }
+    }
+  ]
+}

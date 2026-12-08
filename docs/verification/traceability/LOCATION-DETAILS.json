@@ -1,0 +1,112 @@
+{
+  "version": 1,
+  "scenarios": [
+    {
+      "id": "LOCATION-DETAILS-S01",
+      "requirement": "LOCATION-DETAILS",
+      "scope": "Ядро (Task 1–2): CAS позначок і перенесення в опис (повторний стан, зняття, `hidden_at` за локацією й злиттям, відмови, застаріла ревізія, зниклий запис, ліміт опису, незмінність журналу) і три маршрути (форми Р11, 400, 409, 422); правило `is_candidate` (авто, `shown`, `hidden`, хронологія, ядро), запис без показаної локації, один показ під найконкретнішою локацією й перенесення після `hidden_at`, злита картка й старий ID у `hidden_at`, межі 12 і 2000 символів із рядком «…ще N», порядок новіших, значення селектора й метрики, рядки розділу двома мовами, payload без позначок і валідатор позначки. Перевірка зазначеного сценарію; не є доказом усієї вимоги.",
+      "tests": [
+        "tests/memory/test_place_details.py::test_auto_rule_takes_only_states_without_characters",
+        "tests/memory/test_place_details.py::test_shown_mark_admits_facts_and_hidden_or_timeline_or_core_never",
+        "tests/memory/test_place_details.py::test_record_without_a_shown_location_is_not_a_detail",
+        "tests/memory/test_place_details.py::test_multi_location_record_shows_once_under_the_most_specific",
+        "tests/memory/test_place_details.py::test_merged_card_detail_goes_under_the_target_and_old_hidden_at_still_hides",
+        "tests/memory/test_place_details.py::test_newest_first_twelve_per_location_and_more_count",
+        "tests/memory/test_place_details.py::test_char_budget_walks_from_the_most_specific_location",
+        "tests/memory/test_place_details.py::test_over_budget_first_detail_ends_its_location_and_walk_continues",
+        "tests/memory/test_place_details.py::test_shown_mark_text_selector_and_none_scene_is_oldest",
+        "tests/memory/test_place_details.py::test_lines_render_under_the_path_in_both_languages",
+        "tests/memory/test_place_details.py::test_story_without_marks_keeps_its_payload_and_mark_rejects_duplicates",
+        "tests/storage/test_location_details_store.py::test_shown_mark_on_a_fact_bumps_the_revision_and_same_state_does_not",
+        "tests/storage/test_location_details_store.py::test_back_to_auto_with_empty_hidden_at_removes_the_mark_from_the_payload",
+        "tests/storage/test_location_details_store.py::test_hidden_at_is_per_location_and_canonical",
+        "tests/storage/test_location_details_store.py::test_refusals_are_400_without_changes",
+        "tests/storage/test_location_details_store.py::test_stale_revision_is_a_conflict",
+        "tests/storage/test_location_details_store.py::test_mark_of_a_vanished_record_is_inert_and_can_be_removed",
+        "tests/storage/test_location_details_store.py::test_move_to_description_appends_and_hides_in_one_transaction",
+        "tests/storage/test_location_details_store.py::test_move_over_the_description_limit_changes_nothing",
+        "tests/storage/test_location_details_store.py::test_marks_change_no_journal_text_or_claim_id",
+        "tests/storage/test_location_details_store.py::test_hiding_where_already_hidden_is_a_no_op",
+        "tests/storage/test_location_details_store.py::test_hidden_at_over_500_is_refused_with_the_mark_message",
+        "tests/web/test_location_details_api.py::test_routes_answer_with_the_shapes_of_r11",
+        "tests/web/test_location_details_api.py::test_refusal_conflict_and_validation_codes"
+      ]
+    },
+    {
+      "id": "LOCATION-DETAILS-S02",
+      "requirement": "LOCATION-DETAILS",
+      "scope": "Ядро (Task 3): рядок «у пам’яті» під описом місця в brief, draft, повному edit і rewrite без дубля в пам’яті; edit латками й етап memory; позначки hidden/shown повертають і переносять запис; запит сцени без деталей байт у байт як раніше; простий flashback; відбір під бюджет не витрачає місця на показані деталі; деталь понад ліміт лишається в пам’яті з рядком «…ще 1»; Ревізор бачить деталь; MCP writing-context (`locations[].details`); англійська мітка; селектор `scene/location_details` застарює не-поточні версії й поточну чернетку, не чіпає голову завдання, старий знімок і сцену без локацій; відбиток MCP. Перевірка зазначеного сценарію; не є доказом усієї вимоги.",
+      "tests": [
+        "tests/generation/test_location_details_context.py::test_brief_shows_the_detail_under_the_place_and_not_in_memory",
+        "tests/generation/test_location_details_context.py::test_draft_full_edit_and_rewrite_get_it_and_patches_and_memory_do_not",
+        "tests/generation/test_location_details_context.py::test_hidden_mark_returns_the_record_to_memory_and_shown_moves_a_fact",
+        "tests/generation/test_location_details_context.py::test_scene_without_details_has_a_byte_identical_request",
+        "tests/generation/test_location_details_context.py::test_simple_flashback_with_locations_keeps_the_plain_section",
+        "tests/generation/test_location_details_context.py::test_selection_does_not_spend_budget_on_shown_details",
+        "tests/generation/test_location_details_context.py::test_over_budget_detail_stays_in_memory_and_counts_as_more",
+        "tests/generation/test_location_details_context.py::test_auditor_still_sees_the_detail_in_previous_memory",
+        "tests/generation/test_location_details_context.py::test_writing_context_lists_details_and_keeps_them_out_of_memory",
+        "tests/generation/test_location_details_context.py::test_english_story_uses_the_english_line",
+        "tests/generation/test_location_details_staleness.py::test_selector_equals_what_the_request_showed",
+        "tests/generation/test_location_details_staleness.py::test_first_scene_and_unreadable_memory_give_empty_details",
+        "tests/generation/test_location_details_staleness.py::test_scene_without_locations_has_no_details_selector",
+        "tests/generation/test_location_details_staleness.py::test_mark_change_stales_a_non_current_brief_but_not_the_current_head",
+        "tests/generation/test_location_details_staleness.py::test_current_draft_follows_location_context",
+        "tests/generation/test_location_details_staleness.py::test_old_snapshot_without_the_selector_is_not_compared",
+        "tests/generation/test_location_details_staleness.py::test_mcp_fingerprint_changes_once_for_a_scene_with_locations_and_follows_details",
+        "tests/generation/test_location_details_staleness.py::test_hidden_mark_gives_empty_value_and_the_selector_stays_in_the_snapshot",
+        "tests/generation/test_location_details_parity.py::test_parity_plain_state_and_shown_fact",
+        "tests/generation/test_location_details_parity.py::test_parity_record_with_forwarding_off_is_no_detail",
+        "tests/generation/test_location_details_parity.py::test_parity_state_of_an_absent_character_stays_only_with_a_shown_mark",
+        "tests/generation/test_location_details_parity.py::test_parity_full_flashback_uses_the_present_only_journal"
+      ]
+    },
+    {
+      "id": "LOCATION-DETAILS-S03",
+      "requirement": "LOCATION-DETAILS",
+      "scope": "Ядро (Task 5): речення про обстановку місця на заголовку «ДОЗВОЛЕНІ LOCATION_IDS» етапу memory (uk і en), без нього для спогаду, світової біблії й сцени без локацій. Автоматична частина перевіряє лише запит; запис станом і update моделлю — ручна процедура. Перевірка зазначеного сценарію; не є доказом усієї вимоги.",
+      "tests": [
+        "tests/generation/test_location_details_context.py::test_memory_stage_of_a_scene_with_places_asks_for_setting_states",
+        "tests/generation/test_location_details_context.py::test_flashback_bible_and_placeless_memory_requests_are_unchanged",
+        "tests/generation/test_location_details_context.py::test_english_memory_stage_gets_the_english_sentence"
+      ],
+      "manual": {
+        "procedure": "docs/verification/manual.md#location-details-update",
+        "reason": "Що модель справді записує обстановку станом і оновлює його, перевіряє лише платний виклик моделі ролі «Пам'ять» на тестовому тексті."
+      }
+    },
+    {
+      "id": "LOCATION-DETAILS-S04",
+      "requirement": "LOCATION-DETAILS",
+      "scope": "Периферія (дані сторінки; блок «Що знає пам’ять» на сторінці: `memoryRows`, стани й дії рядків, вимкнене перенесення при незбереженому описі; позначка деталі в таблиці пам’яті, швидкий вигляд без обходу книги): записи пам’яті картки в `GET …/locations` (множина за `_check_record`, без хронології й слотів ядра, новіші першими, ліміт 100 із `memory_more`, ознака деталі за правилом і позначками, `hidden_here` на картку, злита картка, `in_description` і оновлений текст, знімок серії як сцена 0), паритет `record_rule` з `is_candidate`, багаторядковий опис. Перевірка зазначеного сценарію; не є доказом усієї вимоги.",
+      "tests": [
+        "tests/memory/test_place_details.py::test_record_rule_table_and_is_candidate_delegates",
+        "tests/memory/test_place_details.py::test_multiline_description_keeps_details_after_its_last_line",
+        "tests/storage/test_location_memory.py::test_card_lists_book_records_with_its_place_newest_first_without_timeline_and_core",
+        "tests/storage/test_location_memory.py::test_detail_flag_follows_rule_marks_and_hidden_here",
+        "tests/storage/test_location_memory.py::test_hidden_here_is_per_card",
+        "tests/storage/test_location_memory.py::test_merged_card_records_stand_under_the_target",
+        "tests/storage/test_location_memory.py::test_every_listed_row_accepts_its_action",
+        "tests/storage/test_location_memory.py::test_listed_rows_are_exactly_the_records_check_record_accepts",
+        "tests/storage/test_location_memory.py::test_moved_record_is_in_description_and_updated_text_is_not",
+        "tests/storage/test_location_memory.py::test_memory_capped_at_100_with_more_count",
+        "tests/storage/test_location_memory.py::test_series_start_record_has_scene_zero_and_no_link",
+        "tests/storage/test_location_memory.py::test_memory_view_rows_carry_place_detail",
+        "tests/storage/test_location_memory.py::test_slot_of_a_character_tracked_in_another_scene_has_no_place_detail",
+        "tests/storage/test_location_memory.py::test_thread_opened_and_closed_in_the_same_scene_is_not_markable",
+        "tests/storage/test_location_memory.py::test_thread_closed_in_a_later_scene_stays_listed_and_markable",
+        "tests/storage/test_location_memory.py::test_memory_view_without_place_details_skips_the_book_walk",
+        "tests/storage/test_location_memory.py::test_scene_text_memory_is_unchanged_and_skips_the_book_walk",
+        "tests/storage/test_location_memory.py::test_multiline_record_is_in_description_when_every_line_is",
+        "tests/storage/test_location_memory.py::test_state_retired_later_stays_listed_and_markable",
+        "tests/storage/test_location_memory.py::test_every_enabled_table_button_passes_the_core_check",
+        "tests/web/test_memory_table_ui.py::test_memory_table_selection_conflict_and_async_save",
+        "tests/web/test_locations_ui.py::test_panel_rows"
+      ],
+      "manual": {
+        "procedure": "docs/verification/manual.md#locations-panel",
+        "reason": "Дії блоку в браузері перевіряє Playwright locations.spec.mjs, якого verify.py не запускає."
+      }
+    }
+  ]
+}

@@ -1,0 +1,21 @@
+{
+  "version": 1,
+  "scenarios": [
+    {
+      "id": "CONTEXT-004-S01",
+      "requirement": "CONTEXT-004",
+      "scope": "Недостатні або повторні спостереження. Перевірка зазначеного сценарію; не є доказом усієї вимоги або літературного допуску.",
+      "tests": [
+        "tests/token_budget/test_profiles.py::test_profile_requires_distinct_samples_and_never_auto_activates"
+      ]
+    },
+    {
+      "id": "CONTEXT-004-S02",
+      "requirement": "CONTEXT-004",
+      "scope": "Зміна моделі, діапазону або фактична недооцінка. Перевірка зазначеного сценарію; не є доказом усієї вимоги або літературного допуску.",
+      "tests": [
+        "tests/token_budget/test_service.py::test_manual_activation_reopen_and_drift"
+      ]
+    }
+  ]
+}

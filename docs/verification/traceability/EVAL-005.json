@@ -1,0 +1,21 @@
+{
+  "version": 1,
+  "scenarios": [
+    {
+      "id": "EVAL-005-CAUSE",
+      "requirement": "EVAL-005",
+      "scope": "Помилка квоти. Перевірка зазначеного сценарію; не є доказом усієї вимоги або літературного допуску.",
+      "tests": [
+        "tests/evaluation/test_adult_evaluator.py::test_provider_failure_keeps_real_cause_without_secrets"
+      ]
+    },
+    {
+      "id": "EVAL-005-REFUSAL",
+      "requirement": "EVAL-005",
+      "scope": "Явна відмова. Перевірка зазначеного сценарію; не є доказом усієї вимоги або літературного допуску.",
+      "tests": [
+        "tests/evaluation/test_adult_evaluator.py::test_explicit_refusal_has_no_literary_score"
+      ]
+    }
+  ]
+}

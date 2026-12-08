@@ -1,0 +1,26 @@
+{
+  "version": 1,
+  "scenarios": [
+    {
+      "id": "EDIT-LOOP-REVIEW-S01",
+      "requirement": "EDIT-LOOP-REVIEW",
+      "scope": "Єдиний окремий запуск редактора. Перевірка зазначеного сценарію; не є доказом усієї вимоги або літературного допуску.",
+      "tests": [
+        "tests/web/test_editor_loop_ui.py::test_loop_limit_and_confirmation_only_name_editor"
+      ]
+    },
+    {
+      "id": "EDIT-LOOP-REVIEW-S02",
+      "requirement": "EDIT-LOOP-REVIEW",
+      "scope": "Максимум проходів зберігається в налаштуваннях редактора твору. Перевірка зазначеного сценарію; не є доказом усієї вимоги або літературного допуску.",
+      "tests": [
+        "tests/web/test_edit_pass_limit_settings.py::test_pass_limit_saved_with_editor_settings_drives_readiness",
+        "tests/web/test_edit_pass_limit_settings.py::test_edit_loop_readiness_names_the_limit_the_author_confirms"
+      ],
+      "manual": {
+        "procedure": "docs/verification/manual.md#edit-pass-limit-browser",
+        "reason": "check_docs.py індексує лише pytest; Playwright case tests/web/browser/edit-pass-limit.spec.mjs виконується окремим runner, цей зв’язок не є доказом виконання."
+      }
+    }
+  ]
+}

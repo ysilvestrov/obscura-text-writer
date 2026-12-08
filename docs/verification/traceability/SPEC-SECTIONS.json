@@ -1,0 +1,57 @@
+{
+  "version": 1,
+  "scenarios": [
+    {
+      "id": "SPEC-SECTIONS-S01",
+      "requirement": "SPEC-SECTIONS",
+      "scope": "Правила розкладки розділів у check_docs.py на тимчасовій фікстурі; не перевіряє справжній каталог розділів.",
+      "tests": [
+        "tests/test_spec_sections.py::test_sections_layout_fault_is_error",
+        "tests/test_spec_sections.py::test_scenario_does_not_cross_files"
+      ]
+    },
+    {
+      "id": "SPEC-SECTIONS-S02",
+      "requirement": "SPEC-SECTIONS",
+      "scope": "Розрізання, файли, карта якорів і переписування посилань на фікстурі; справжній SPEC.MD перевіряє запуск --check, не тест.",
+      "tests": [
+        "tests/test_spec_sections.py::test_cut_is_lossless",
+        "tests/test_spec_sections.py::test_cut_ignores_headings_in_fences",
+        "tests/test_spec_sections.py::test_cut_requirement_without_anchor",
+        "tests/test_spec_sections.py::test_layout_files",
+        "tests/test_spec_sections.py::test_anchor_map_renumbers_duplicate_slugs",
+        "tests/test_spec_sections.py::test_rewrite_rebases_relative_paths",
+        "tests/test_spec_sections.py::test_rewrite_inside_one_file_and_in_index",
+        "tests/test_spec_sections.py::test_rewrite_keeps_group_anchor_in_index",
+        "tests/test_spec_sections.py::test_split_output_passes_check_docs",
+        "tests/test_spec_sections.py::test_group_anchor_line_stays_in_index",
+        "tests/test_spec_sections.py::test_coverage_errors_name_dropped_and_repeated_lines"
+      ]
+    },
+    {
+      "id": "SPEC-SECTIONS-S03",
+      "requirement": "SPEC-SECTIONS",
+      "scope": "Відмова на якорі поза картою без запису файлів, у split і в обох режимах main.",
+      "tests": [
+        "tests/test_spec_sections.py::test_unmapped_link_fails_without_writing"
+      ]
+    },
+    {
+      "id": "SPEC-SECTIONS-S04",
+      "requirement": "SPEC-SECTIONS",
+      "scope": "Однаковий вихід двох запусків і відмова на наявному каталозі.",
+      "tests": [
+        "tests/test_spec_sections.py::test_split_is_deterministic",
+        "tests/test_spec_sections.py::test_refuses_existing_dir"
+      ]
+    },
+    {
+      "id": "SPEC-SECTIONS-S05",
+      "requirement": "SPEC-SECTIONS",
+      "scope": "Процедура перенесення гілки на тимчасовому git-репозиторії з фікстурою.",
+      "tests": [
+        "tests/test_spec_sections.py::test_branch_transfer_procedure"
+      ]
+    }
+  ]
+}

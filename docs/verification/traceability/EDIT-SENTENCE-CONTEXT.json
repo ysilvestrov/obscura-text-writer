@@ -1,0 +1,13 @@
+{
+  "version": 1,
+  "scenarios": [
+    {
+      "id": "EDIT-SENTENCE-CONTEXT-S01",
+      "requirement": "EDIT-SENTENCE-CONTEXT",
+      "scope": "Правка в середині речення. Перевірка зазначеного сценарію; не є доказом усієї вимоги або літературного допуску.",
+      "tests": [
+        "tests/generation/test_copyedit_sentence_context.py::test_legacy_preview_includes_sentence_around_each_exact_anchor"
+      ]
+    }
+  ]
+}

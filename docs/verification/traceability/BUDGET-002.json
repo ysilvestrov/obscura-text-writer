@@ -1,0 +1,37 @@
+{
+  "version": 1,
+  "scenarios": [
+    {
+      "id": "BUDGET-002-S01",
+      "requirement": "BUDGET-002",
+      "scope": "Usage без підтвердженої вартості. Перевірка зазначеного сценарію; не є доказом усієї вимоги або літературного допуску.",
+      "tests": [
+        "tests/billing/test_ledger.py::test_reserve_settle_and_unknown_are_not_free"
+      ]
+    },
+    {
+      "id": "BUDGET-002-S02",
+      "requirement": "BUDGET-002",
+      "scope": "Збій після POST. Перевірка зазначеного сценарію; не є доказом усієї вимоги або літературного допуску.",
+      "tests": [
+        "tests/billing/test_ledger.py::test_unknown_reserve_and_cost_snapshot_survive_backup"
+      ]
+    },
+    {
+      "id": "BUDGET-002-S03",
+      "requirement": "BUDGET-002",
+      "scope": "Ручна звірка під час активного standalone виклику. Перевірка зазначеного сценарію; не є доказом усієї вимоги або літературного допуску.",
+      "tests": [
+        "tests/billing/test_billing_edge_cases.py::test_live_cli_cannot_be_manually_settled"
+      ]
+    },
+    {
+      "id": "BUDGET-002-S04",
+      "requirement": "BUDGET-002",
+      "scope": "Неповний останній usage. Перевірка зазначеного сценарію; не є доказом усієї вимоги або літературного допуску.",
+      "tests": [
+        "tests/billing/test_billing_edge_cases.py::test_stream_final_usage_is_one_snapshot"
+      ]
+    }
+  ]
+}

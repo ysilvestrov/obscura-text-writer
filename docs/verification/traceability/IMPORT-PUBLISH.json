@@ -1,0 +1,15 @@
+{
+  "version": 1,
+  "scenarios": [
+    {
+      "id": "IMPORT-PUBLISH-S01",
+      "requirement": "IMPORT-PUBLISH",
+      "scope": "CAS, atomic rollback і migration active source.",
+      "tests": [
+        "tests/storage/test_import_publication.py::test_cas_and_journal_do_not_replace_active_source",
+        "tests/storage/test_import_publication.py::test_publication_rolls_back_after_first_scene",
+        "tests/storage/test_import_publication.py::test_schema4_backfill_preserves_latest_selector_and_explicit_number"
+      ]
+    }
+  ]
+}
