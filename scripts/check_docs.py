@@ -15,17 +15,25 @@ DEFAULT_DOCS=['SPEC.MD','README.md','CONTRIBUTING.md','docs/STATUS.md',
               'docs/verification/README.md','docs/verification/manual.md','docs/adr/README.md']
 
 
-def markdown_lines(text):
-    """Exclude fenced code examples from normative headers and link checks."""
-    fence=None
-    for line in text.splitlines():
+def fence_states(lines):
+    """For each line: True when it is Markdown text, False inside a fenced code example or on its fence."""
+    fence=None;states=[]
+    for line in lines:
         marker=re.match(r'^\s*(`{3,}|~{3,})',line)
         if marker:
             token=marker[1]
             if fence is None:fence=token
             elif token[0]==fence[0] and len(token)>=len(fence):fence=None
-            continue
-        if fence is None:yield line
+            states.append(False);continue
+        states.append(fence is None)
+    return states
+
+
+def markdown_lines(text):
+    """Exclude fenced code examples from normative headers and link checks."""
+    lines=text.splitlines()
+    for line,plain in zip(lines,fence_states(lines)):
+        if plain:yield line
 
 
 def spec_index(text):
@@ -98,17 +106,35 @@ def inside(root,path):
     return resolved
 
 
-def anchors(path):
-    text=path.read_text(encoding='utf-8-sig');seen={};result=set()
-    for line in markdown_lines(text):
-        result.update(re.findall(r'<a\s+(?:id|name)=["\']([^"\']+)["\']',line))
-        match=re.match(r'^#{1,6}\s+(.+?)\s*#*$',line)
-        if not match:continue
-        title=re.sub(r'<[^>]*>','',match[1]).lower()
-        slug=re.sub(r'[^\w\-\s]','',title).replace(' ','-')
+def explicit_anchors(line):
+    return re.findall(r'''<a\s+(?:id|name)=["']([^"']+)["']''',line)
+
+
+def heading_slug(line):
+    """GitHub-style slug of a Markdown heading line before duplicate numbering, or None."""
+    match=re.match(r'^#{1,6}\s+(.+?)\s*#*$',line)
+    if not match:return None
+    title=re.sub(r'<[^>]*>','',match[1]).lower()
+    return re.sub(r'[^\w\-\s]','',title).replace(' ','-')
+
+
+def line_anchors(line,seen):
+    """Anchors a Markdown line defines, numbering repeated heading slugs through `seen`."""
+    result=explicit_anchors(line);slug=heading_slug(line)
+    if slug is not None:
         count=seen.get(slug,0);seen[slug]=count+1
-        result.add(slug+(f'-{count}' if count else ''))
+        result.append(slug+(f'-{count}' if count else ''))
     return result
+
+
+def text_anchors(text):
+    seen={};result=[]
+    for line in markdown_lines(text):result.extend(line_anchors(line,seen))
+    return result
+
+
+def anchors(path):
+    return set(text_anchors(path.read_text(encoding='utf-8-sig')))
 
 
 def check_link(root,document,target):
