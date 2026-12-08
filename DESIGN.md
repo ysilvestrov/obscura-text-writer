@@ -133,7 +133,7 @@ components:
 - Винні дії та вибір. Верхня панель містить бренд і перемикач UA/EN.
 - Щільне керування навколо просторого рукопису.
 
-Джерела: `src/storygen/web/static/app.css`, `src/storygen/web/templates/{base,library,story,settings}.html`, `src/storygen/web/static/favicon.svg`. Оформлення та іконка відповідають погодженим матеріалам власника. Продуктовий контекст — `PRODUCT.md`; контракт — `SPEC.MD`, UI-006. Локальні знімки перевірки не входять до публічного пакета.
+Джерела: `src/storygen/web/static/app.css`, `src/storygen/web/templates/{base,library,story,settings}.html`, `src/storygen/web/static/favicon.svg`. Оформлення та іконка відповідають погодженим матеріалам власника. Продуктовий контекст — `PRODUCT.md`; контракт — `docs/spec-sections/UI-006.md`. Локальні знімки перевірки не входять до публічного пакета.
 
 ## Colors
 
