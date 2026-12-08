@@ -18,6 +18,7 @@ on:
       - 'pyproject.toml'
       - 'requirements-lock.txt'
       - 'SPEC.MD'
+      - 'docs/spec-sections/**'
       - 'docs/verification/**'
       - '.github/workflows/ci.yml'
   workflow_dispatch:

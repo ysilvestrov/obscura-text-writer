@@ -9,7 +9,7 @@ from functools import lru_cache
 from importlib.resources import files
 from pathlib import Path
 from typing import Literal
-from urllib.parse import urlsplit
+from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 
 from pydantic import ValidationError
 
@@ -52,6 +52,25 @@ def _clean_https(url: str) -> bool:
         return bool(urlsplit(url).hostname)
     except ValueError:
         return False
+
+
+def waitlist_with_source(url: str, source: str) -> str:
+    """WAITLIST-001-S20: the waitlist address with `utm_source=<source>`. An existing `utm_source` (every occurrence)
+    is replaced in place of the first one, other parameters and the fragment are kept; an empty address stays empty."""
+    if not url:
+        return ''
+    parts = urlsplit(url)
+    pairs = parse_qsl(parts.query, keep_blank_values=True)
+    kept, placed = [], False
+    for key, value in pairs:
+        if key != 'utm_source':
+            kept.append((key, value))
+        elif not placed:
+            kept.append((key, source))
+            placed = True
+    if not placed:
+        kept.append(('utm_source', source))
+    return urlunsplit(parts._replace(query=urlencode(kept)))
 
 
 def load_build_edition(path: Path | None = None) -> BuildEdition:

@@ -35,9 +35,10 @@ export function usedNotice(document,state,info){
   const text=document.createElement('span');
   uiText(text,'textContent',()=>usedText(state));
   box.append(text);
-  if(info?.waitlist_url){
+  // WAITLIST-001-S20: waitlist_trial_url is waitlist_url labelled utm_source=store_trial by the server.
+  if(info?.waitlist_trial_url){
     const link=document.createElement('a');
-    link.href=info.waitlist_url;link.target='_blank';link.rel='noopener noreferrer';
+    link.href=info.waitlist_trial_url;link.target='_blank';link.rel='noopener noreferrer';
     link.dataset.i18n='app.link.waitlist';
     uiText(link,'textContent',()=>t('app.link.waitlist'));
     box.append(' ',link);

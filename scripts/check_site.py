@@ -19,7 +19,7 @@ from scripts.site_common import IMAGES, SITE, WAITLIST_PRIVACY_ANCHOR, heading_i
 
 ROOT=Path(__file__).resolve().parents[1]
 SYNC='docs/site/sync.json'
-INTERNAL=('docs/superpowers/','docs/research/','docs/diagnostics/','docs/specs/','SPEC.MD','docs/STATUS.md')
+INTERNAL=('docs/superpowers/','docs/research/','docs/diagnostics/','docs/specs/','docs/spec-sections/','SPEC.MD','docs/STATUS.md')
 
 
 def rel(root,path):return Path(path).resolve().relative_to(Path(root).resolve()).as_posix()

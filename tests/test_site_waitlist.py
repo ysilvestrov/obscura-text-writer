@@ -15,7 +15,7 @@ TEST_KEY='1x00000000000000000000AA'
 PRIVACY={'uk':'# Приватність\n\n## Список очікування\n\nАдреса.\n','en':'# Privacy\n\n## Waitlist\n\nAddress.\n'}
 
 
-def waitlist_site(root,form='waitlist',section=None,privacy=None,price_test=None):
+def waitlist_site(root,form='waitlist',section=None,privacy=None,extra=None):
     """make_site plus a `paid` page with the form and a `privacy` page, pairs confirmed."""
     site=make_site(root)
     for lang in ['uk','en']:
@@ -26,8 +26,8 @@ def waitlist_site(root,form='waitlist',section=None,privacy=None,price_test=None
     if form is not None:paid['form']=form
     manifest['pages']+=[paid,{'slug':'privacy','title':{'uk':'Приватність','en':'Privacy'}}]
     if section!='missing':manifest['waitlist']=section or {'action':ACTION,'sitekey':TEST_KEY}
-    if price_test is not None:manifest['price_test']=price_test
-    shutil.copyfile(ROOT/'docs/site/price-test.js',site/'price-test.js')
+    manifest.update(extra or {})
+    shutil.copyfile(ROOT/'docs/site/waitlist.js',site/'waitlist.js')
     (site/'site.json').write_text(json.dumps(manifest,ensure_ascii=False),encoding='utf-8')
     for page in manifest['pages']:check_site.rehash(root,page['slug'])
     return site
@@ -171,61 +171,119 @@ def test_s10_ready_site_publishes(tmp_path,monkeypatch,capsys):
     assert capsys.readouterr().out==SITEKEY_PROBLEM+'\n'
 
 
-@pytest.mark.req('WAITLIST-001')
-def test_s15_price_script():
-    node=shutil.which('node')
-    if node is None:pytest.fail('Node.js ≥ 22 потрібен для тесту скрипта ціни')
-    result=subprocess.run([node,'--test-reporter=tap',str(ROOT/'tests/web/js/site_price_test.mjs')],capture_output=True,encoding='utf-8',errors='replace',timeout=60)
-    assert result.returncode==0,result.stdout+result.stderr
-    assert '# fail 0' in result.stdout and 'ok 1 - S15:' in result.stdout,result.stdout
-
-
-PRICES={'uk':{'low':'$19','high':'$29'},'en':{'low':'$39','high':'$49'}}
+PRICE={'uk':'$19','en':'$39'}
+SURVEY={'uk':'https://forms.example/uk-form','en':'https://forms.example/en-form'}
 
 
 @pytest.mark.req('WAITLIST-001')
-def test_s14_price_block_on_the_form_page(tmp_path):
-    waitlist_site(tmp_path,price_test=PRICES);out=tmp_path/'_site'
+def test_s17_one_price_before_the_form(tmp_path):
+    waitlist_site(tmp_path,extra={'price':PRICE});out=tmp_path/'_site'
     build(tmp_path,out)
-    texts={'uk':('Ціну буде оголошено.','Запланована ціна: {} разово. Може змінитися до релізу.',''),
-           'en':('The price will be announced.','Planned price: {} one-time. May change before release.','../')}
+    lines={'uk':'<p class="price">Запланована ціна: $19 разово. Може змінитися до релізу.</p>',
+           'en':'<p class="price">Planned price: $39 one-time. May change before release.</p>'}
     for lang,prefix in [('uk',''),('en','en/')]:
-        page=read(out/f'{prefix}paid.html');none,label,base=texts[lang]
-        assert f'<p data-price-none>{none}</p>' in page
-        for variant in ['low','high']:
-            assert f'<p data-price-variant="{variant}" hidden>{label.format(PRICES[lang][variant])}</p>' in page
-        assert page.index('class="price-test"')<page.index('<section class="waitlist"')
-        assert '<input type="hidden" name="variant" value="">' in page and '<input type="hidden" name="source" value="">' in page
-        assert f'<script src="{base}price-test.js" defer></script>' in page
-        other=read(out/f'{prefix}install.html')
-        assert 'price-test' not in other and 'data-price' not in other
-    assert (out/'price-test.js').read_bytes()==(ROOT/'docs/site/price-test.js').read_bytes()
+        page=read(out/f'{prefix}paid.html')
+        assert page.count('class="price"')==1 and lines[lang] in page
+        assert page.index(lines[lang])<page.index('<section class="waitlist"')
+        assert 'price-test' not in page and 'name="variant"' not in page and 'data-price' not in page
+        assert 'class="price"' not in read(out/f'{prefix}install.html')
+    assert not (out/'price-test.js').exists()
 
 
 @pytest.mark.req('WAITLIST-001')
-def test_s14_without_price_test_the_site_is_unchanged(tmp_path):
-    waitlist_site(tmp_path/'with',price_test=PRICES);waitlist_site(tmp_path/'without')
+def test_s17_without_price_there_is_no_price_line(tmp_path):
+    waitlist_site(tmp_path/'with',extra={'price':PRICE});waitlist_site(tmp_path/'without')
     build(tmp_path/'with',tmp_path/'a');build(tmp_path/'without',tmp_path/'b')
-    names=sorted(str(path.relative_to(tmp_path/'b')) for path in (tmp_path/'b').rglob('*.html') if path.name!='paid.html')
-    assert names
-    for name in names:assert (tmp_path/'a'/name).read_bytes()==(tmp_path/'b'/name).read_bytes(),name
     for name in ['paid.html','en/paid.html']:
-        page=read(tmp_path/'b'/name)
-        assert 'data-price' not in page and 'name="variant"' not in page and 'price-test.js' not in page
-    assert not (tmp_path/'b'/'price-test.js').exists()
+        assert 'class="price"' not in read(tmp_path/'b'/name)
+        assert read(tmp_path/'a'/name).replace(re.search(r'<p class="price">[^<]*</p>\n',read(tmp_path/'a'/name))[0],'')==read(tmp_path/'b'/name)
 
 
 @pytest.mark.req('WAITLIST-001')
-@pytest.mark.parametrize('price_test,form',[
-    ('$19','waitlist'),
-    ({'uk':PRICES['uk']},'waitlist'),
-    ({'uk':PRICES['uk'],'en':{'low':'$39'}},'waitlist'),
-    ({'uk':PRICES['uk'],'en':{'low':'','high':'$49'}},'waitlist'),
-    ({'uk':PRICES['uk'],'en':{'low':'<b>39','high':'$49'}},'waitlist'),
-    ({'uk':PRICES['uk'],'en':{'low':'free','high':'$49'}},'waitlist'),
-    ({'uk':PRICES['uk'],'en':{'low':'$39'+'0'*14,'high':'$49'}},'waitlist'),
-    (PRICES,None),
+@pytest.mark.parametrize('extra,form,error',[
+    ({'price':'$19'},'waitlist','price має бути об’єктом'),
+    ({'price':{'uk':'$19'}},'waitlist','price.en має бути ціною'),
+    ({'price':{'uk':'$19','en':''}},'waitlist','price.en має бути ціною'),
+    ({'price':{'uk':'$19','en':'<b>39'}},'waitlist','price.en має бути ціною'),
+    ({'price':{'uk':'$19','en':'free'}},'waitlist','price.en має бути ціною'),
+    ({'price':{'uk':'$19','en':'$39'+'0'*14}},'waitlist','price.en має бути ціною'),
+    ({'price':PRICE},None,'price потребує сторінки з form'),
+    ({'price_test':{'uk':{'low':'$19','high':'$29'},'en':{'low':'$39','high':'$49'}}},'waitlist','price_test вилучено'),
+    ({'price':PRICE,'price_test':{}},'waitlist','price_test вилучено'),
 ])
-def test_s14_bad_price_test_stops_the_build(tmp_path,price_test,form):
-    waitlist_site(tmp_path,form=form,price_test=price_test)
-    with pytest.raises(ValueError,match='price_test'):build(tmp_path,tmp_path/'_site')
+def test_s17_bad_price_or_any_price_test_stops_the_build(tmp_path,extra,form,error):
+    waitlist_site(tmp_path,form=form,extra=extra)
+    with pytest.raises(ValueError,match=error):build(tmp_path,tmp_path/'_site')
+
+
+@pytest.mark.req('WAITLIST-001')
+def test_s18_source_field_and_script_only_on_the_form_page(tmp_path):
+    waitlist_site(tmp_path);out=tmp_path/'_site'
+    build(tmp_path,out)
+    for prefix,base in [('',''),('en/','../')]:
+        page=read(out/f'{prefix}paid.html')
+        assert page.count('<input type="hidden" name="source" value="">')==1
+        assert page.index('name="source"')>page.index('<form class="waitlist-form"')
+        assert f'<script src="{base}waitlist.js" defer></script>' in page
+        other=read(out/f'{prefix}install.html')
+        assert 'waitlist.js' not in other and 'name="source"' not in other
+    assert (out/'waitlist.js').read_bytes()==(ROOT/'docs/site/waitlist.js').read_bytes()
+
+
+@pytest.mark.req('WAITLIST-001')
+def test_s18_site_without_a_form_has_no_script(tmp_path):
+    waitlist_site(tmp_path,form=None);out=tmp_path/'_site'
+    build(tmp_path,out)
+    assert not (out/'waitlist.js').exists()
+    assert 'waitlist.js' not in read(out/'paid.html')
+
+
+@pytest.mark.req('WAITLIST-001')
+def test_s18_source_script():
+    node=shutil.which('node')
+    if node is None:pytest.fail('Node.js ≥ 22 потрібен для тесту скрипта форми')
+    result=subprocess.run([node,'--test-reporter=tap',str(ROOT/'tests/web/js/site_waitlist_source.mjs')],capture_output=True,encoding='utf-8',errors='replace',timeout=60)
+    assert result.returncode==0,result.stdout+result.stderr
+    assert '# pass 4' in result.stdout and '# fail 0' in result.stdout,result.stdout
+
+
+@pytest.mark.req('WAITLIST-001')
+def test_s19_survey_link_only_in_the_success_block(tmp_path):
+    waitlist_site(tmp_path,extra={'survey':SURVEY});out=tmp_path/'_site'
+    build(tmp_path,out)
+    for lang,prefix,label in [('uk','','Чотири питання про ціну'),('en','en/','Four questions about the price')]:
+        page=read(out/f'{prefix}paid.html')
+        link=f'<a href="{SURVEY[lang]}" target="_blank" rel="noopener noreferrer">{label}</a>'
+        assert page.count(SURVEY[lang])==1 and page.count('forms.example')==1
+        ok=re.search(r'<p class="waitlist-result" id="waitlist-ok" role="status">[^\n]*</p>',page)[0]
+        assert link in ok
+
+
+@pytest.mark.req('WAITLIST-001')
+def test_s19_without_an_address_the_page_is_unchanged(tmp_path):
+    waitlist_site(tmp_path/'one',extra={'survey':{'en':SURVEY['en']}});waitlist_site(tmp_path/'none')
+    build(tmp_path/'one',tmp_path/'a');build(tmp_path/'none',tmp_path/'b')
+    assert (tmp_path/'a/paid.html').read_bytes()==(tmp_path/'b/paid.html').read_bytes()
+    ok='Done: you are on the list. We will write once, when the paid version is released.'
+    link=' <a href="https://forms.example/en-form" target="_blank" rel="noopener noreferrer">Four questions about the price</a> — an anonymous form; no email is collected.'
+    assert read(tmp_path/'b/en/paid.html').count(ok+'</p>')==1
+    assert read(tmp_path/'a/en/paid.html')==read(tmp_path/'b/en/paid.html').replace(ok+'</p>',ok+link+'</p>')
+
+
+@pytest.mark.req('WAITLIST-001')
+@pytest.mark.parametrize('survey,form,error',[
+    ('https://forms.example/f','waitlist','survey має бути об’єктом'),
+    ({'de':'https://forms.example/f'},'waitlist','survey має бути об’єктом'),
+    ({'uk':'https://forms.example/f?usp=sharing'},'waitlist','survey.uk має бути адресою'),
+    ({'uk':'https://forms.example/f?'},'waitlist','survey.uk має бути адресою'),
+    ({'uk':'https://forms.example/f#x'},'waitlist','survey.uk має бути адресою'),
+    ({'uk':'http://forms.example/f'},'waitlist','survey.uk має бути адресою'),
+    ({'uk':'https://forms.example/a b'},'waitlist','survey.uk має бути адресою'),
+    ({'uk':'https://'},'waitlist','survey.uk має бути адресою'),
+    ({'uk':42},'waitlist','survey.uk має бути адресою'),
+    ({'uk':'https://user@forms.example/f'},'waitlist','survey.uk має бути адресою'),
+    ({'uk':'https://forms.example/f'},None,'survey потребує сторінки з form'),
+])
+def test_s19_bad_survey_stops_the_build(tmp_path,survey,form,error):
+    waitlist_site(tmp_path,form=form,extra={'survey':survey})
+    with pytest.raises(ValueError,match=error):build(tmp_path,tmp_path/'_site')

@@ -9,9 +9,9 @@ compatibility_date = "2026-11-01"
 ALLOWED_ORIGINS = "https://obscurawriter.com"
 RETENTION_MONTHS = "24"
 # Date of the Privacy edition the consent checkbox refers to (docs/site/uk/privacy.md).
-PRIVACY_EDITION = "2026-12-04"
+PRIVACY_EDITION = "2026-12-06"
 # #408: allowed utm_source values; anything else is counted as "other", an empty one as "none".
-SOURCES = "fb,fb_group,reddit,reddit_ads,discord,drukarnia,arkush,ukrwriter,youtube"
+SOURCES = "fb,fb_group,reddit,reddit_ads,discord,drukarnia,arkush,ukrwriter,youtube,store_app,store_trial"
 
 [[d1_databases]]
 binding = "DB"

@@ -449,8 +449,11 @@ def build_server(http: httpx.Client | None, client_name: str | None = None, *, c
         except (httpx.HTTPError, ToolError, ValueError, AttributeError):
             info = {}
         info = info if isinstance(info, dict) else {}
-        url = info.get('waitlist_url', '')
         trial = info.get('long_prose_trial')
+        # WAITLIST-001-S20: after a used trial the hint opens the waitlist labelled store_trial (computed by Obscura);
+        # an older Obscura without that field gives its plain waitlist_url.
+        used = isinstance(trial, dict) and trial.get('state') == 'used'
+        url = (info.get('waitlist_trial_url') if used else None) or info.get('waitlist_url', '')
         return edition_refusal(detail, url if isinstance(url, str) else '', trial if isinstance(trial, dict) else None)
 
     def edition_check(response: httpx.Response) -> None:

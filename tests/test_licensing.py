@@ -4,6 +4,8 @@ from pathlib import Path
 
 import pytest
 
+from scripts.check_docs import spec_files
+
 ROOT = Path(__file__).resolve().parents[1]
 
 # getsentry/fsl.software FSL-1.1-MIT.template.md, last file commit 6a886da97c12 (2024-02-14).
@@ -21,7 +23,6 @@ PUBLIC_DESCRIPTIONS = [
     'docs/terms-of-use.md',
     'docs/en/terms-of-use.md',
     'docs/github-publication.md',
-    'SPEC.MD',
 ]
 STALE_CLAIMS = [
     'розповсюджується за [MIT License]',
@@ -60,3 +61,11 @@ def test_public_descriptions_do_not_claim_current_code_is_mit(relative):
     assert 'FSL-1.1-MIT' in text
     for claim in STALE_CLAIMS:
         assert claim not in text, f'{relative}: {claim}'
+
+
+@pytest.mark.req('PUB-001')
+def test_spec_does_not_claim_current_code_is_mit():
+    text = ''.join(read(relative) for relative in spec_files(ROOT))  # the index plus docs/spec-sections/, if split
+    assert 'FSL-1.1-MIT' in text
+    for claim in STALE_CLAIMS:
+        assert claim not in text, claim

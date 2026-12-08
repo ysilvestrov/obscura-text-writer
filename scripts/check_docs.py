@@ -10,43 +10,94 @@ from urllib.parse import unquote, urlsplit
 ROOT=Path(__file__).resolve().parents[1]
 ID=r'[A-Z][A-Z0-9]*(?:-[A-Z0-9]+)+'
 HEADER=re.compile(r'^#{3,4} (Requirement|Scenario): (.+)$')
+SECTIONS_DIR='docs/spec-sections'
 DEFAULT_DOCS=['SPEC.MD','README.md','CONTRIBUTING.md','docs/STATUS.md',
               'docs/verification/README.md','docs/verification/manual.md','docs/adr/README.md']
 
 
-def markdown_lines(text):
-    """Exclude fenced code examples from normative headers and link checks."""
-    fence=None
-    for line in text.splitlines():
+def fence_states(lines):
+    """For each line: True when it is Markdown text, False inside a fenced code example or on its fence."""
+    fence=None;states=[]
+    for line in lines:
         marker=re.match(r'^\s*(`{3,}|~{3,})',line)
         if marker:
             token=marker[1]
             if fence is None:fence=token
             elif token[0]==fence[0] and len(token)>=len(fence):fence=None
-            continue
-        if fence is None:yield line
+            states.append(False);continue
+        states.append(fence is None)
+    return states
+
+
+def markdown_lines(text):
+    """Exclude fenced code examples from normative headers and link checks."""
+    lines=text.splitlines()
+    for line,plain in zip(lines,fence_states(lines)):
+        if plain:yield line
 
 
 def spec_index(text):
-    requirements={};scenarios={};errors=[];current=None;all_ids=set()
-    for line in markdown_lines(text):
-        match=HEADER.match(line)
-        if not match:continue
-        kind,title=match.groups()
-        id=title.split(' — ',1)[0]
-        if not re.fullmatch(ID,id):
-            errors.append(f'SPEC: {kind} без сталого ID: {title}')
-            current=None if kind=='Requirement' else current
-            continue
-        if id in all_ids:errors.append(f'SPEC: повторний ID {id}')
-        all_ids.add(id)
-        if kind=='Requirement':requirements[id]=[];current=id
-        elif current is None:errors.append(f'SPEC: сценарій {id} без Requirement')
-        else:scenarios[id]=current;requirements[current].append(id)
+    return spec_index_files([('SPEC.MD',text)])
+
+
+def spec_index_files(files):
+    """Requirements and scenarios of the spec files; a scenario belongs to a requirement of its own file."""
+    requirements={};scenarios={};errors=[];all_ids=set()
+    for name,text in files:
+        label='SPEC' if name=='SPEC.MD' else name;current=None
+        for line in markdown_lines(text):
+            match=HEADER.match(line)
+            if not match:continue
+            kind,title=match.groups()
+            id=title.split(' — ',1)[0]
+            if not re.fullmatch(ID,id):
+                errors.append(f'{label}: {kind} без сталого ID: {title}')
+                current=None if kind=='Requirement' else current
+                continue
+            if id in all_ids:errors.append(f'{label}: повторний ID {id}')
+            all_ids.add(id)
+            if kind=='Requirement':requirements[id]=[];current=id
+            elif current is None:errors.append(f'{label}: сценарій {id} без Requirement')
+            else:scenarios[id]=current;requirements[current].append(id)
     for id,items in requirements.items():
         if not items:errors.append(f'SPEC: вимога {id} без Scenario')
     if not requirements:errors.append('SPEC: немає Requirements')
     return requirements,scenarios,errors
+
+
+def spec_files(root):
+    """SPEC.MD alone (monolith) or the index followed by every docs/spec-sections/*.md (sections layout)."""
+    root=Path(root);folder=root/SECTIONS_DIR
+    if not folder.is_dir():return ['SPEC.MD']
+    return ['SPEC.MD']+[p.relative_to(root).as_posix() for p in sorted(folder.glob('*.md'))]
+
+
+def file_headers(text):
+    return [match.groups() for match in map(HEADER.match,markdown_lines(text)) if match]
+
+
+def layout_errors(root):
+    """Sections layout: a file named by an ID holds exactly that requirement, prose holds none, the index lists every file."""
+    root=Path(root)
+    if not (root/SECTIONS_DIR).is_dir():return []
+    errors=[];index=(root/'SPEC.MD').read_text(encoding='utf-8-sig')
+    if file_headers(index):errors.append('SPEC.MD: індекс не містить вимог')
+    linked=set()
+    for line in markdown_lines(index):
+        for target in re.findall(r'\]\((<[^>]+>|[^\s)]+)\)',line):
+            parsed=urlsplit(target.strip('<>'))
+            if parsed.scheme or parsed.netloc or not parsed.path:continue
+            try:linked.add(inside(root,unquote(parsed.path)))
+            except ValueError:continue
+    for name in spec_files(root)[1:]:
+        path=root/name;stem=path.stem
+        ids=[title.split(' — ',1)[0] for kind,title in file_headers(path.read_text(encoding='utf-8-sig')) if kind=='Requirement']
+        if re.fullmatch(ID,stem):
+            if len(ids)>1:errors.append(f'{name}: файл має містити рівно одну вимогу')
+            elif ids!=[stem]:errors.append(f'{name}: файл має містити вимогу {stem}')
+        elif ids:errors.append(f'{name}: прозовий розділ не містить вимог')
+        if path.resolve() not in linked:errors.append(f'розділ поза змістом: {name}')
+    return errors
 
 
 def inside(root,path):
@@ -55,17 +106,35 @@ def inside(root,path):
     return resolved
 
 
-def anchors(path):
-    text=path.read_text(encoding='utf-8-sig');seen={};result=set()
-    for line in markdown_lines(text):
-        result.update(re.findall(r'<a\s+(?:id|name)=["\']([^"\']+)["\']',line))
-        match=re.match(r'^#{1,6}\s+(.+?)\s*#*$',line)
-        if not match:continue
-        title=re.sub(r'<[^>]*>','',match[1]).lower()
-        slug=re.sub(r'[^\w\-\s]','',title).replace(' ','-')
+def explicit_anchors(line):
+    return re.findall(r'''<a\s+(?:id|name)=["']([^"']+)["']''',line)
+
+
+def heading_slug(line):
+    """GitHub-style slug of a Markdown heading line before duplicate numbering, or None."""
+    match=re.match(r'^#{1,6}\s+(.+?)\s*#*$',line)
+    if not match:return None
+    title=re.sub(r'<[^>]*>','',match[1]).lower()
+    return re.sub(r'[^\w\-\s]','',title).replace(' ','-')
+
+
+def line_anchors(line,seen):
+    """Anchors a Markdown line defines, numbering repeated heading slugs through `seen`."""
+    result=explicit_anchors(line);slug=heading_slug(line)
+    if slug is not None:
         count=seen.get(slug,0);seen[slug]=count+1
-        result.add(slug+(f'-{count}' if count else ''))
+        result.append(slug+(f'-{count}' if count else ''))
     return result
+
+
+def text_anchors(text):
+    seen={};result=[]
+    for line in markdown_lines(text):result.extend(line_anchors(line,seen))
+    return result
+
+
+def anchors(path):
+    return set(text_anchors(path.read_text(encoding='utf-8-sig')))
 
 
 def check_link(root,document,target):
@@ -121,7 +190,8 @@ def test_index(root,requirements):
 def check(root=ROOT,*,documents=None):
     root=Path(root).resolve();errors=[]
     try:
-        requirements,scenarios,errors=spec_index((root/'SPEC.MD').read_text(encoding='utf-8-sig'))
+        requirements,scenarios,errors=spec_index_files([(name,(root/name).read_text(encoding='utf-8-sig')) for name in spec_files(root)])
+        errors=errors+layout_errors(root)
         matrix=json.loads((root/'docs/verification/traceability.json').read_text(encoding='utf-8-sig'))
     except (OSError,UnicodeError,ValueError) as exc:return [f'Не вдалося прочитати SPEC/матрицю: {exc}']
     if not isinstance(matrix,dict) or type(matrix.get('version')) is not int or matrix.get('version')!=1 or not isinstance(matrix.get('scenarios'),list):return errors+['Некоректна схема матриці']
@@ -156,7 +226,7 @@ def check(root=ROOT,*,documents=None):
     for id in sorted(set(scenarios)-seen):errors.append(f'Матриця: немає сценарію {id}')
     for name,ids in markers.items():
         for id in ids-bindings.get(name,set()):errors.append(f'{name}: req {id} не має зв’язку зі сценарієм у матриці')
-    docs=documents if documents is not None else DEFAULT_DOCS+[p.relative_to(root).as_posix() for p in sorted((root/'docs/adr').glob('*.md')) if p.name!='README.md']
+    docs=documents if documents is not None else spec_files(root)+DEFAULT_DOCS[1:]+[p.relative_to(root).as_posix() for p in sorted((root/'docs/adr').glob('*.md')) if p.name!='README.md']
     for document in docs:
         try:
             path=inside(root,document)
@@ -175,7 +245,8 @@ def main():
     errors=check()
     if errors:
         print('\n'.join(errors));return 1
-    print('Структура SPEC, матриця, тести, markers і локальні посилання узгоджені. Тести й ручні процедури ця команда не виконувала.')
+    files=spec_files(ROOT);layout=f' (розділи: {len(files)-1} файлів)' if len(files)>1 else ''
+    print(f'Структура SPEC{layout}, матриця, тести, markers і локальні посилання узгоджені. Тести й ручні процедури ця команда не виконувала.')
     return 0
 
 

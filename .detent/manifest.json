@@ -1,55 +1,55 @@
 {
-  "detentVersion": "0.6.0",
+  "detentVersion": "0.6.1",
   "files": {
     ".agents/skills/detent-cross-review/SKILL.md": {
-      "sha256": "7832caac7f1d6e34b8e85067433c0b1c71bfa73482886ed8222361e2a0850d65",
-      "version": "0.6.0"
+      "sha256": "9150638497e32216816ad0962e5bc014b04d9448eeb75f15021da56465d364d8",
+      "version": "0.6.1"
     },
     ".agents/skills/detent-design-spec/SKILL.md": {
       "sha256": "f9cd8abbced680e42c81dc11452c31abc93d9ccdd8f27a6762e12fa162a9811c",
-      "version": "0.6.0"
+      "version": "0.6.1"
     },
     ".agents/skills/detent-design-spec/spec-format.md": {
       "sha256": "016143770d771d36b4f31b485ebc32900a4186a082ac87e4ca321ff330b01785",
-      "version": "0.6.0"
+      "version": "0.6.1"
     },
     ".agents/skills/detent-dev-cycle/SKILL.md": {
       "sha256": "4cd5353af471b1ae6a2bb4f40596cc5dbbefd02be75c95f1303330ef71000826",
-      "version": "0.6.0"
+      "version": "0.6.1"
     },
     ".agents/skills/detent-pr-slicing/SKILL.md": {
       "sha256": "4d3878c788fed56fa4b689e3f00c4fad00fe4ea2740c6cac6c3ea7fd046ef9cb",
-      "version": "0.6.0"
+      "version": "0.6.1"
     },
     ".claude/skills/detent-cross-review/SKILL.md": {
-      "sha256": "54ad4c075d804b61340cbea8edb940c205c0f00139419c01f78391089285234d",
-      "version": "0.6.0"
+      "sha256": "df3fc717e179e5f7f2b38e118cf47e2b6e654e6bd9e209ab9e91f2437288c91c",
+      "version": "0.6.1"
     },
     ".claude/skills/detent-design-spec/SKILL.md": {
       "sha256": "16cce23c7fc9f3bbd8b818668b0771d767e5d44477169c548bc95384a90ec983",
-      "version": "0.6.0"
+      "version": "0.6.1"
     },
     ".claude/skills/detent-design-spec/spec-format.md": {
       "sha256": "e091b276d8030ec46a63e6f666275259596c8f974f19cc95f45870ab92fa76f9",
-      "version": "0.6.0"
+      "version": "0.6.1"
     },
     ".claude/skills/detent-dev-cycle/SKILL.md": {
       "sha256": "4cd5353af471b1ae6a2bb4f40596cc5dbbefd02be75c95f1303330ef71000826",
-      "version": "0.6.0"
+      "version": "0.6.1"
     },
     ".claude/skills/detent-pr-slicing/SKILL.md": {
       "sha256": "4d3878c788fed56fa4b689e3f00c4fad00fe4ea2740c6cac6c3ea7fd046ef9cb",
-      "version": "0.6.0"
+      "version": "0.6.1"
     }
   },
   "blocks": {
     "AGENTS.md": {
       "sha256": "4543f4a0986c0d9af267dc315f08cb49e6ef74a0f7dad502452381181b772e16",
-      "version": "0.6.0"
+      "version": "0.6.1"
     },
     "CLAUDE.md": {
       "sha256": "003dd993a7a54972ea0cd4f5c2fb0e4d176537e58d3c1e19a32e638da24f6a5f",
-      "version": "0.6.0"
+      "version": "0.6.1"
     }
   }
 }

@@ -85,7 +85,7 @@ test('used trial shows where it went and the waitlist',async({page,request})=>{
   const used=page.locator('#book-readonly-trial');
   await expect(used).toContainText(`Пробу використано на «${title}»`);
   await expect(used.locator('a')).toHaveText('Повідомте про платну версію');
-  await expect(used.locator('a')).toHaveAttribute('href','https://example.test/waitlist');
+  await expect(used.locator('a')).toHaveAttribute('href','https://example.test/waitlist?utm_source=store_trial');
   await expect(used.locator('button')).toHaveCount(0);
 });
 
