@@ -14,7 +14,7 @@ def _smoke_test_paths(text):
 def test_ci_runs_on_a_code_push_to_any_branch():
     text = WORKFLOW.read_text(encoding='utf-8')
     assert "  push:\n    branches: ['**']\n    paths:\n" in text
-    for path in ('src/**', 'tests/**', 'scripts/**', 'pyproject.toml', 'requirements-lock.txt', 'SPEC.MD',
+    for path in ('src/**', 'tests/**', 'scripts/**', 'pyproject.toml', 'requirements-lock.txt', 'SPEC.MD', 'docs/spec-sections/**',
                  '.github/workflows/ci.yml'):
         assert f"      - '{path}'\n" in text, path
     assert 'pull_request' not in text  # one run per push, not a second one for the same commits
