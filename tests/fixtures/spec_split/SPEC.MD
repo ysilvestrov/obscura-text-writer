@@ -45,11 +45,12 @@
 
 Опис B.
 
+<a id="arch"></a>
 ## Architecture
 
 ### A1. Межі
 
-Проза. [A](#a-001), [дод.](docs/verification/README.md), [зовні](https://example.invalid/#a-001).
+Проза. [A](#a-001), [дод.](docs/verification/README.md), [зовні](https://example.invalid/#a-001), [г](#arch).
 
 <a id="c-001"></a>
 ### Requirement: C-001 — Третя

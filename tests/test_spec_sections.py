@@ -103,7 +103,7 @@ def test_spec_files_sections(tmp_path):
 import shutil
 import subprocess
 
-from scripts.split_spec import SplitError, blank_targets, cut, layout, main, split
+from scripts.split_spec import SplitError, blank_targets, coverage_errors, cut, layout, main, plan, split
 
 FIXTURE = Path(__file__).parent/'fixtures'/'spec_split'
 NAMES = {'### A1. Межі':'architecture-a1.md','## Known limitations and deviations':'known-limitations.md'}
@@ -160,7 +160,7 @@ def test_layout_files():
     index,files=layout(cut(fixture_text()),NAMES)
     assert sorted(files)==['docs/spec-sections/A-001.md','docs/spec-sections/B-001.md','docs/spec-sections/C-001.md',
                            'docs/spec-sections/architecture-a1.md','docs/spec-sections/known-limitations.md']
-    assert '## Architecture\n\n- [A1. Межі](docs/spec-sections/architecture-a1.md)\n- [C-001 — Третя](docs/spec-sections/C-001.md)\n' in index
+    assert '<a id="arch"></a>\n## Architecture\n\n- [A1. Межі](docs/spec-sections/architecture-a1.md)\n- [C-001 — Третя](docs/spec-sections/C-001.md)\n' in index
     assert files['docs/spec-sections/known-limitations.md']=='\nОбмеження.\n'
 
 
@@ -177,7 +177,7 @@ def test_anchor_map_renumbers_duplicate_slugs(tmp_path):
 @pytest.mark.req('SPEC-SECTIONS')
 def test_rewrite_rebases_relative_paths(tmp_path):
     text=split(repo(tmp_path),names=NAMES)['docs/spec-sections/architecture-a1.md'].decode('utf-8')
-    assert '[A](A-001.md#a-001), [дод.](../verification/README.md), [зовні](https://example.invalid/#a-001)' in text
+    assert '[A](A-001.md#a-001), [дод.](../verification/README.md), [зовні](https://example.invalid/#a-001), [г](../../SPEC.MD#arch)' in text
 
 
 @pytest.mark.req('SPEC-SECTIONS')
@@ -225,6 +225,23 @@ def test_split_output_passes_check_docs(tmp_path):
     assert check(root,documents=spec_files(root)+['docs/adr/001-x.md'])==[]
 
 
+@pytest.mark.req('SPEC-SECTIONS')
+def test_group_anchor_line_stays_in_index():
+    index,files=layout(cut(fixture_text()),NAMES)
+    assert '<a id="arch"></a>' not in ''.join(files.values())
+    assert index.count('<a id="arch"></a>\n## Architecture\n')==1
+
+
+@pytest.mark.req('SPEC-SECTIONS')
+def test_coverage_errors_name_dropped_and_repeated_lines():
+    planned=plan(cut(fixture_text()),NAMES)
+    path,lines,*rest=planned[1]
+    broken=[planned[0],(path,lines[1:]+[lines[2]],*rest)]+planned[2:]
+    assert coverage_errors(planned,fixture_text())==[]
+    assert coverage_errors(broken,fixture_text())==[f'рядок {lines[0][1]+1} джерела не потрапив у жоден файл',
+                                                   f'рядок {lines[2][1]+1} джерела потрапив у кілька файлів']
+
+
 def test_blank_targets():
     assert blank_targets('[a](x.md#y) і ![b](<c d.png>) та [e]()')=='[a]() і ![b]() та [e]()'
 
@@ -237,12 +254,14 @@ def test_branch_transfer_procedure(tmp_path):
     git(root,'commit','-qam','branch edits A')
     git(root,'checkout','-q','main')
     assert main(['--root',str(root)],names=NAMES)==0
+    index=root/'SPEC.MD';put(index,index.read_text(encoding='utf-8').replace('<!-- split_spec: правила розкладки -->','Ручні правила.'))
     git(root,'add','-A');git(root,'commit','-q','-m','S')
     git(root,'checkout','-q','b')
     assert git(root,'merge','-q','main~1').returncode==0
     assert git(root,'merge','--no-commit','main').returncode==1
     assert git(root,'diff','--name-only','--diff-filter=U').stdout=='SPEC.MD\n'
     put(root/'branch-spec.md',git(root,'show',':2:SPEC.MD').stdout)
+    git(root,'checkout','--theirs','SPEC.MD')
     assert main(['--root',str(root),'--from',str(root/'branch-spec.md'),'--into-existing'],names=NAMES)==0
     (root/'branch-spec.md').unlink()
     git(root,'add','-A');assert git(root,'commit','-q','-m','merge S').returncode==0
@@ -253,3 +272,4 @@ def test_branch_transfer_procedure(tmp_path):
     assert git(root,'merge','-q','main').returncode==0
     assert 'Текст A гілки.' in (root/'docs/spec-sections/A-001.md').read_text(encoding='utf-8')
     assert 'Див. main:' in c.read_text(encoding='utf-8')
+    assert 'Ручні правила.' in index.read_text(encoding='utf-8')

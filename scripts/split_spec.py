@@ -14,8 +14,10 @@ main commit that first added docs/spec-sections/, <M> its parent (the last monol
 1. git merge <M>                      — resolve SPEC.MD conflicts as usual.
 2. git merge --no-commit <S>          — only SPEC.MD conflicts; the section files come from <S>.
    git show :2:SPEC.MD > <tmp>       (Git Bash; `>` of Windows PowerShell 5.1 writes UTF-16, which the script refuses)
+   git checkout --theirs SPEC.MD     — keep main's index with its hand-written parts
    python scripts/split_spec.py --from <tmp> --into-existing
-   git rm the files the script reports as having no requirement in the source, git add -A, commit.
+   Apply the table-of-contents lines the script prints (add / remove) to SPEC.MD by hand, git rm the files
+   it reports as having no requirement in the source, git add -A, commit.
 3. git merge main                     — conflicts only where both sides edited the same section.
 """
 import argparse
@@ -114,8 +116,9 @@ def plan(blocks,names):
             group=block.heading
             if group in KEEP_GROUPS:index.extend(own(block));continue
             if group==TOC_GROUP:toc_seen=True;continue
-            index.append(('GROUP',block))
-            body=own(block,1)
+            heading=[line.rstrip('\r\n') for line in block.text.splitlines()].index(block.heading)  # 1 after an anchor line
+            index.append(('GROUP',block,own(block)[:heading+1]))
+            body=own(block,heading+1)
             if ''.join(text for text,_ in body).strip():
                 if group not in names:raise SplitError(f'немає імені для: {group}')
                 files.append((f'{SECTIONS_DIR}/{names[group]}',body,entry(group),group))
@@ -134,7 +137,7 @@ def plan(blocks,names):
         block=item[1]
         if not lines or not any(text.startswith(TOC_GROUP) for text,_ in lines):
             lines+=[(TOC_GROUP+'\n',None),('\n',None),(RULES_PLACEHOLDER+'\n',None),('\n',None)]
-        lines+=[(block.heading+'\n',block.start),('\n',None)]
+        lines+=item[2]+[('\n',None)]
         lines+=[(f'- [{title}]({path})\n',None) for path,_,title,group in files if group==block.heading]
         lines.append(('\n',None))
     return [(SPEC,lines,None,None)]+files
@@ -144,6 +147,24 @@ def layout(blocks,names=PROSE_NAMES):
     """Index text and {path: text} of the section files, before links are rewritten."""
     planned=plan(blocks,names)
     return ''.join(text for text,_ in planned[0][1]),{path:''.join(text for text,_ in lines) for path,lines,*_ in planned[1:]}
+
+
+def coverage_errors(planned,text):
+    """Every source line outside the old table of contents lands in exactly one output file (spec §3.4)."""
+    counts={}
+    for _,lines,*_ in planned:
+        for _,source in lines:
+            if source is not None:counts[source]=counts.get(source,0)+1
+    dropped=set()
+    for block in cut(text):
+        if block.kind=='group' and block.heading==TOC_GROUP:
+            dropped.update(range(block.start,block.start+len(block.text.splitlines())))
+    errors=[]
+    for i,line in enumerate(text.splitlines()):
+        if i in dropped:continue
+        if counts.get(i,0)==0 and line.strip():errors.append(f'рядок {i+1} джерела не потрапив у жоден файл')  # blank lines of an empty group intro are not written
+        elif counts.get(i,0)>1:errors.append(f'рядок {i+1} джерела потрапив у кілька файлів')
+    return errors
 
 
 def anchor_map(source_lines,planned):
@@ -211,13 +232,14 @@ def split(root,source=None,into_existing=False,names=PROSE_NAMES):
     except UnicodeError as exc:raise SplitError(f'SPEC.MD не в UTF-8: {exc}') from exc
     source_lines=[line.rstrip('\r\n') for line in text.splitlines(keepends=True)]
     planned=plan(cut(text),names);amap=anchor_map(source_lines,planned);out={}
+    errors=coverage_errors(planned,text)
+    if errors:raise SplitError('; '.join(errors[:5]))
     for path,lines,*_ in planned:
         before=[line for line,_ in lines]
         after=rewrite_lines(before,SPEC,path,amap)
         if blank_targets(''.join(after))!=blank_targets(''.join(before)):raise SplitError(f'переписування змінило текст: {path}')
         out[path]=''.join(after).encode('utf-8')
     for name in tracked_markdown(root):
-        if into_existing and name==SPEC:continue
         before=(root/name).read_text(encoding='utf-8').splitlines(keepends=True)
         after=rewrite_lines(before,name,name,amap,rebase=False)
         if after!=before:out[name]=''.join(after).encode('utf-8')
@@ -227,11 +249,16 @@ def split(root,source=None,into_existing=False,names=PROSE_NAMES):
 def report(root,out):
     sections={path:data for path,data in out.items() if path.startswith(SECTIONS_DIR+'/')}
     largest=max(sections,key=lambda path:len(sections[path]))
+    index=f'індекс {len(out[SPEC])} байт' if SPEC in out else 'індекс не змінено'
     print(f'{len(sections)} файлів розділів; найбільший {largest} ({len(sections[largest])} байт); '
-          f'індекс {len(out[SPEC])} байт; інших документів зі зміненими посиланнями: {len(out)-len(sections)-1}')
+          f'{index}; інших документів зі зміненими посиланнями: {len(out)-len(sections)-(SPEC in out)}')
     stale=sorted(p.relative_to(root).as_posix() for p in (root/SECTIONS_DIR).glob('*.md')
                  if p.relative_to(root).as_posix() not in out) if (root/SECTIONS_DIR).is_dir() else []
     for name in stale:print(f'файл без вимоги в джерелі (видаліть через git rm): {name}')
+
+
+def toc_lines(index):
+    return [line for line in index.splitlines() if line.startswith('- [') and f']({SECTIONS_DIR}/' in line]
 
 
 def main(argv=None,names=PROSE_NAMES):
@@ -244,6 +271,12 @@ def main(argv=None,names=PROSE_NAMES):
     try:out=split(root,args.source,args.into_existing,names)
     except (SplitError,OSError,subprocess.CalledProcessError) as exc:
         print(f'split_spec: {exc}',file=sys.stderr);return 1
+    if args.into_existing:  # the index keeps its hand-written parts; only the table of contents is reported
+        generated=toc_lines(out.pop(SPEC).decode('utf-8'));current=toc_lines((root/SPEC).read_text(encoding='utf-8'))
+        for line in generated:
+            if line not in current:print(f'додайте в зміст SPEC.MD: {line}')
+        for line in current:
+            if line not in generated:print(f'приберіть зі змісту SPEC.MD: {line}')
     if not args.check:
         for path,data in out.items():
             target=root/path;target.parent.mkdir(parents=True,exist_ok=True)
