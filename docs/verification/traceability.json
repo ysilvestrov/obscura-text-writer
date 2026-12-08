@@ -2690,7 +2690,9 @@
         "tests/test_spec_sections.py::test_rewrite_rebases_relative_paths",
         "tests/test_spec_sections.py::test_rewrite_inside_one_file_and_in_index",
         "tests/test_spec_sections.py::test_rewrite_keeps_group_anchor_in_index",
-        "tests/test_spec_sections.py::test_split_output_passes_check_docs"
+        "tests/test_spec_sections.py::test_split_output_passes_check_docs",
+        "tests/test_spec_sections.py::test_group_anchor_line_stays_in_index",
+        "tests/test_spec_sections.py::test_coverage_errors_name_dropped_and_repeated_lines"
       ]
     },
     {
