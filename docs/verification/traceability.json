@@ -11847,6 +11847,15 @@
         "procedure": "docs/verification/manual.md#welcome-codex-live",
         "reason": "Відкриття ChatGPT і роботу MCP в обох виданнях підтверджує живий прогін. Браузерні сценарії welcome-codex.spec.mjs окремо перевіряють дорогу та вимкнену картку зі збереженим вибором Codex."
       }
+    },
+    {
+      "id": "DOCS-TRACE-S03",
+      "requirement": "DOCS-TRACE",
+      "scope": "Обидві розкладки разом, файл не .json, не та схема, порожній файл, невідома вимога, чужий рядок, шлях файла в помилці рядка, порожній каталог.",
+      "tests": [
+        "tests/test_spec_traceability.py::test_directory_layout_fault_is_error",
+        "tests/test_spec_traceability.py::test_directory_with_monolith_is_error"
+      ]
     }
   ]
 }

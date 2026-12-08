@@ -136,3 +136,73 @@ def test_copyedit_numeric_boundaries(field,limit):
         return {'edits':[base.copy() for _ in range(size)]} if field=='edits' else {'edits':[{**base,field:'а'*size}]}
     CopyEdits.model_validate(proposal(limit))
     with pytest.raises(ValidationError):CopyEdits.model_validate(proposal(limit+1))
+
+
+
+# --- розкладка каталогу (DOCS-TRACE-S03) ------------------------------------------------------
+
+D='docs/verification/traceability/'
+ROW1={'id':'DEMO-001-S01','requirement':'DEMO-001','tests':['tests/test_demo.py::test_demo'],'scope':'Конкретний результат.'}
+ROW2={'id':'DEMO-002-S01','requirement':'DEMO-002','tests':['tests/test_demo.py::test_demo'],'scope':'Другий результат.'}
+OTHER={'id':'OTHER-001-S01','requirement':'OTHER-001','tests':['tests/test_demo.py::test_demo'],'scope':'Чужий результат.'}
+FILE1={'version':1,'scenarios':[ROW1]}
+FILE2={'version':1,'scenarios':[ROW2]}
+MISSING1='Матриця: немає сценарію DEMO-001-S01'
+
+
+def directory_fixture(root,files,*,keep_monolith=False):
+    """Two requirements in SPEC; the matrix is docs/verification/traceability/<name> (dict/list → JSON, str → raw text)."""
+    fixture(root)
+    with (root/'SPEC.MD').open('a',encoding='utf-8') as out:
+        out.write('\n### Requirement: DEMO-002 — Другий\n\n#### Scenario: DEMO-002-S01 — Приклад\n- GIVEN дані\n- WHEN дія\n- THEN результат\n')
+    write_matrix(root,{'version':1,'scenarios':[ROW1,ROW2]})
+    if not keep_monolith:(root/'docs/verification/traceability.json').unlink()
+    folder=root/D;folder.mkdir()
+    for name,content in files.items():
+        (folder/name).write_text(content if isinstance(content,str) else json.dumps(content,ensure_ascii=False),encoding='utf-8')
+
+
+def test_directory_layout_is_valid(tmp_path):
+    directory_fixture(tmp_path,{'DEMO-001.json':FILE1,'DEMO-002.json':FILE2})
+    assert check(tmp_path,documents=['SPEC.MD'])==[]
+
+
+@pytest.mark.parametrize('files,expected',[
+    ({'DEMO-001.json':FILE1,'DEMO-002.json':FILE2,'notes.txt':'нотатка'},
+     [D+'notes.txt: у каталозі матриці дозволені лише файли .json']),
+    ({'DEMO-001.json':[],'DEMO-002.json':FILE2},
+     [D+'DEMO-001.json: некоректна схема матриці',MISSING1]),
+    ({'DEMO-001.json':{'version':2,'scenarios':[ROW1]},'DEMO-002.json':FILE2},
+     [D+'DEMO-001.json: некоректна схема матриці',MISSING1]),
+    ({'DEMO-001.json':{'version':1,'scenarios':[]},'DEMO-002.json':FILE2},
+     [D+'DEMO-001.json: файл без сценаріїв',MISSING1]),
+    ({'DEMO-002.json':{'version':1,'scenarios':[ROW2,ROW1]}},
+     [D+'DEMO-002.json: сценарій DEMO-001-S01 належить вимозі DEMO-001, а не DEMO-002']),
+    ({'DEMO-001.json':FILE1,'DEMO-002.json':FILE2,'OTHER-001.json':{'version':1,'scenarios':[OTHER]}},
+     [D+'OTHER-001.json: невідома вимога OTHER-001',D+'OTHER-001.json: Матриця: зайвий сценарій OTHER-001-S01',D+'OTHER-001.json: OTHER-001-S01: неправильна вимога']),
+    ({'DEMO-001.json':{'version':1,'scenarios':[{**ROW1,'tests':['tests/test_demo.py::test_absent']}]},'DEMO-002.json':FILE2},
+     [D+'DEMO-001.json: DEMO-001-S01: конкретний тест не існує: tests/test_demo.py::test_absent']),
+    ({},
+     [MISSING1,'Матриця: немає сценарію DEMO-002-S01']),
+],ids=['not_json_suffix','schema_list','schema_version','empty','foreign_row','unknown_requirement','row_error_names_file','empty_directory'])
+@pytest.mark.req('DOCS-TRACE')
+def test_directory_layout_fault_is_error(tmp_path,files,expected):
+    directory_fixture(tmp_path,files)
+    assert check(tmp_path,documents=['SPEC.MD'])==expected
+
+
+@pytest.mark.req('DOCS-TRACE')
+def test_directory_with_monolith_is_error(tmp_path):
+    directory_fixture(tmp_path,{'DEMO-001.json':FILE1,'DEMO-002.json':FILE2},keep_monolith=True)
+    assert check(tmp_path,documents=['SPEC.MD'])==['docs/verification/traceability.json і docs/verification/traceability/: дозволена лише одна розкладка матриці']
+
+
+def test_directory_file_that_is_not_json_is_error(tmp_path):
+    directory_fixture(tmp_path,{'DEMO-001.json':'{не json','DEMO-002.json':FILE2})
+    errors=check(tmp_path,documents=['SPEC.MD'])
+    assert (errors[0].startswith(D+'DEMO-001.json: не JSON: '),errors[1:])==(True,[MISSING1])
+
+
+def test_no_matrix_is_error(tmp_path):
+    fixture(tmp_path);(tmp_path/'docs/verification/traceability.json').unlink()
+    assert check(tmp_path,documents=['SPEC.MD'])==['Не вдалося прочитати матрицю: немає ні docs/verification/traceability.json, ні docs/verification/traceability/']
