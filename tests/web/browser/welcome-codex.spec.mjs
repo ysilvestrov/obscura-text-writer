@@ -19,6 +19,24 @@ async function seeded(request,state){
   return (await request.post('/test-welcome-first',{data:{state,route:'codex'}})).json();
 }
 
+test('a saved Codex route falls back to the available ways when preview is off',async({page,request})=>{
+  const seed=await request.post('/test-welcome-first',{data:{state:'extract',route:'codex',codex_preview:false}});
+  expect(seed.status()).toBe(200);
+  const state=await (await request.get('/api/onboarding/state')).json();
+  expect(state.record.route_kind).toBe('codex_chat');
+  expect(state.codex_available).toBe(false);
+  await page.goto('/welcome');
+  await expect(page.locator('#welcome-way')).toBeVisible();
+  const card=page.locator('#welcome-way-chatgpt');
+  await expect(card).toBeDisabled();
+  await expect(card.locator('[data-i18n="welcome.codex.unavailable"]')).toHaveText('Ця дорога ще недоступна в цьому виданні Obscura.');
+  await expect(page.locator('[data-goto="codex"]')).toBeHidden();
+  await expect(page.locator('[data-goto="key"]')).toBeVisible();
+  await expect(page.locator('[data-goto="bundle"]')).toBeVisible();
+  await page.locator('#welcome-way-openrouter').click();
+  await expect(page.locator('#welcome-key')).toBeVisible();
+});
+
 test('saves the profile and completes a sample with synthetic chat results',async({page,request})=>{
   await config(page,{value:'missing'});
   await page.goto('/welcome');
