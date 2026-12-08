@@ -92,3 +92,28 @@ def test_paid_edition_has_long_prose_without_report_url(tmp_path):
 def test_long_prose_only_outside_store(tmp_path):
     assert BuildEdition().long_prose
     assert not load_build_edition(write(tmp_path, {'edition': 'store', 'report_url': REPORT})).long_prose
+
+
+@pytest.mark.req('WAITLIST-001')
+@pytest.mark.parametrize('url,expected', [
+    ('', ''),
+    ('https://obscurawriter.com/paid.html', 'https://obscurawriter.com/paid.html?utm_source=store_trial'),
+    ('https://obscurawriter.com/paid.html?utm_source=store_app', 'https://obscurawriter.com/paid.html?utm_source=store_trial'),
+    ('https://obscurawriter.com/paid.html?a=1&utm_source=store_app&b=2&utm_source=x#f',
+     'https://obscurawriter.com/paid.html?a=1&utm_source=store_trial&b=2#f'),
+])
+def test_s20_waitlist_label_replaces_utm_source(url, expected):
+    assert build_edition.waitlist_with_source(url, 'store_trial') == expected
+
+
+@pytest.mark.req('WAITLIST-001')
+def test_s20_app_info_gives_the_trial_address(tmp_path, monkeypatch):
+    from fastapi.testclient import TestClient
+    from storygen.application.settings import AppSettings
+    from storygen.web.app import create_app
+    edition = BuildEdition(edition='store', report_url=REPORT, waitlist_url='https://obscurawriter.com/paid.html?utm_source=store_app')
+    monkeypatch.setattr(build_edition, 'current', lambda: edition)
+    app = create_app(AppSettings(data_dir=tmp_path / 'data', env_file=tmp_path / 'absent.env'))
+    info = TestClient(app, base_url='http://127.0.0.1').get('/api/app-info').json()
+    assert info['waitlist_url'] == 'https://obscurawriter.com/paid.html?utm_source=store_app'
+    assert info['waitlist_trial_url'] == 'https://obscurawriter.com/paid.html?utm_source=store_trial'

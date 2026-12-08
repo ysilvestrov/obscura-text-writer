@@ -2540,7 +2540,8 @@
       "tests": [
         "tests/test_licensing.py::test_licence_is_official_fsl_template_with_only_the_notice_filled_in",
         "tests/test_licensing.py::test_previous_mit_text_is_kept_with_its_boundary_tag",
-        "tests/test_licensing.py::test_public_descriptions_do_not_claim_current_code_is_mit"
+        "tests/test_licensing.py::test_public_descriptions_do_not_claim_current_code_is_mit",
+        "tests/test_licensing.py::test_spec_does_not_claim_current_code_is_mit"
       ]
     },
     {
@@ -2665,6 +2666,58 @@
       "scope": "Ручна перевірка без удаваного допуску. Перевірка зазначеного сценарію; не є доказом усієї вимоги або літературного допуску.",
       "tests": [
         "tests/test_spec_traceability.py::test_manual_mapping_requires_procedure_and_reason"
+      ]
+    },
+    {
+      "id": "SPEC-SECTIONS-S01",
+      "requirement": "SPEC-SECTIONS",
+      "scope": "Правила розкладки розділів у check_docs.py на тимчасовій фікстурі; не перевіряє справжній каталог розділів.",
+      "tests": [
+        "tests/test_spec_sections.py::test_sections_layout_fault_is_error",
+        "tests/test_spec_sections.py::test_scenario_does_not_cross_files"
+      ]
+    },
+    {
+      "id": "SPEC-SECTIONS-S02",
+      "requirement": "SPEC-SECTIONS",
+      "scope": "Розрізання, файли, карта якорів і переписування посилань на фікстурі; справжній SPEC.MD перевіряє запуск --check, не тест.",
+      "tests": [
+        "tests/test_spec_sections.py::test_cut_is_lossless",
+        "tests/test_spec_sections.py::test_cut_ignores_headings_in_fences",
+        "tests/test_spec_sections.py::test_cut_requirement_without_anchor",
+        "tests/test_spec_sections.py::test_layout_files",
+        "tests/test_spec_sections.py::test_anchor_map_renumbers_duplicate_slugs",
+        "tests/test_spec_sections.py::test_rewrite_rebases_relative_paths",
+        "tests/test_spec_sections.py::test_rewrite_inside_one_file_and_in_index",
+        "tests/test_spec_sections.py::test_rewrite_keeps_group_anchor_in_index",
+        "tests/test_spec_sections.py::test_split_output_passes_check_docs",
+        "tests/test_spec_sections.py::test_group_anchor_line_stays_in_index",
+        "tests/test_spec_sections.py::test_coverage_errors_name_dropped_and_repeated_lines"
+      ]
+    },
+    {
+      "id": "SPEC-SECTIONS-S03",
+      "requirement": "SPEC-SECTIONS",
+      "scope": "Відмова на якорі поза картою без запису файлів, у split і в обох режимах main.",
+      "tests": [
+        "tests/test_spec_sections.py::test_unmapped_link_fails_without_writing"
+      ]
+    },
+    {
+      "id": "SPEC-SECTIONS-S04",
+      "requirement": "SPEC-SECTIONS",
+      "scope": "Однаковий вихід двох запусків і відмова на наявному каталозі.",
+      "tests": [
+        "tests/test_spec_sections.py::test_split_is_deterministic",
+        "tests/test_spec_sections.py::test_refuses_existing_dir"
+      ]
+    },
+    {
+      "id": "SPEC-SECTIONS-S05",
+      "requirement": "SPEC-SECTIONS",
+      "scope": "Процедура перенесення гілки на тимчасовому git-репозиторії з фікстурою.",
+      "tests": [
+        "tests/test_spec_sections.py::test_branch_transfer_procedure"
       ]
     },
     {
@@ -9367,22 +9420,57 @@
       }
     },
     {
-      "id": "WAITLIST-001-S14",
+      "id": "WAITLIST-001-S17",
       "requirement": "WAITLIST-001",
-      "scope": "Розділ price_test маніфесту (#408): блок ціни й приховані поля лише на сторінці з form, скрипт лише з розділом, без розділу сайт побайтово той самий, хибний розділ зупиняє збірку.",
+      "scope": "Одна запланована ціна з розділу price маніфесту (#408): рядок ціни перед формою обома мовами, без variant і скрипта вибору; хибний price і будь-який price_test зупиняють збірку.",
       "tests": [
-        "tests/test_site_waitlist.py::test_s14_price_block_on_the_form_page",
-        "tests/test_site_waitlist.py::test_s14_without_price_test_the_site_is_unchanged",
-        "tests/test_site_waitlist.py::test_s14_bad_price_test_stops_the_build"
+        "tests/test_site_waitlist.py::test_s17_one_price_before_the_form",
+        "tests/test_site_waitlist.py::test_s17_without_price_there_is_no_price_line",
+        "tests/test_site_waitlist.py::test_s17_bad_price_or_any_price_test_stops_the_build"
       ]
     },
     {
-      "id": "WAITLIST-001-S15",
+      "id": "WAITLIST-001-S18",
       "requirement": "WAITLIST-001",
-      "scope": "Скрипт price-test.js (#408): один випадковий байт, рівний розподіл, поля variant і source, #waitlist-ok без ціни, без crypto — без змін, без сховищ.",
+      "scope": "Поле source і waitlist.js лише на сторінці з form; скрипт пише utm_source у source на submit, без сховищ і мережі (#408).",
       "tests": [
-        "tests/test_site_waitlist.py::test_s15_price_script"
+        "tests/test_site_waitlist.py::test_s18_source_field_and_script_only_on_the_form_page",
+        "tests/test_site_waitlist.py::test_s18_site_without_a_form_has_no_script",
+        "tests/test_site_waitlist.py::test_s18_source_script"
       ]
+    },
+    {
+      "id": "WAITLIST-001-S19",
+      "requirement": "WAITLIST-001",
+      "scope": "Посилання на зовнішню анкету з розділу survey лише в блоці #waitlist-ok; без адреси сторінка та сама; адреса з параметрами чи фрагментом зупиняє збірку (#408).",
+      "tests": [
+        "tests/test_site_waitlist.py::test_s19_survey_link_only_in_the_success_block",
+        "tests/test_site_waitlist.py::test_s19_without_an_address_the_page_is_unchanged",
+        "tests/test_site_waitlist.py::test_s19_bad_survey_stops_the_build"
+      ]
+    },
+    {
+      "id": "WAITLIST-001-S20",
+      "requirement": "WAITLIST-001",
+      "scope": "Мітки посилань Store-застосунку (#408): waitlist_trial_url з utm_source=store_trial замість наявної мітки; вікно й міст після використаної проби ведуть на неї, інше — на waitlist_url; Store-збірка передає store_app.",
+      "tests": [
+        "tests/test_build_edition.py::test_s20_waitlist_label_replaces_utm_source",
+        "tests/test_build_edition.py::test_s20_app_info_gives_the_trial_address",
+        "tests/mcp/test_bridge_edition.py::test_s20_used_trial_hint_opens_the_trial_label",
+        "tests/mcp/test_bridge_edition.py::test_s20_other_hints_open_the_app_label",
+        "tests/mcp/test_bridge_edition.py::test_s20_older_obscura_without_the_field_gives_the_app_label",
+        "tests/test_docs_site.py::test_packaging_doc_uses_the_store_label"
+      ]
+    },
+    {
+      "id": "WAITLIST-001-S21",
+      "requirement": "WAITLIST-001",
+      "scope": "Одна ціна на живому сайті без price-test.js і мітка store_app у лічильнику живого D1. Перевірка зазначеного сценарію; не є доказом усієї вимоги.",
+      "tests": [],
+      "manual": {
+        "procedure": "docs/verification/manual.md#waitlist-single-price",
+        "reason": "Потрібні опублікований сайт, розгорнутий Worker, справжня D1 і Turnstile."
+      }
     },
     {
       "id": "STORE-MCP-S12",
