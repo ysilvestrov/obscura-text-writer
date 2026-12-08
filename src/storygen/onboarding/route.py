@@ -7,6 +7,7 @@ from typing import Annotated, Literal
 
 from pydantic import Field, TypeAdapter, model_validator
 
+from .. import build_edition
 from ..domain import DomainModel, RevisionConflict
 from ..storage.onboarding_store import ROUTE_CHANGED  # noqa: F401 (re-exported for the web layer)
 
@@ -43,33 +44,51 @@ class DefaultRoute(DomainModel):
         return self
 
 
-class ClaudeChatRoute(DomainModel):
-    """ONBOARDING-ROUTE-S06 (spec 2026-12-05 part 2 §2): Claude Desktop does the work under the person's subscription, so a
-    new story gets only the writing mode — no preset, bundle or limits."""
-    kind: Literal['claude_chat']
+ChatKind = Literal['claude_chat', 'codex_chat']
+RouteKind = Literal['openrouter', 'claude_chat', 'codex_chat']
+CODEX_UNAVAILABLE = 'Дорога Codex недоступна в цьому виданні Obscura'
+
+
+class ChatRoute(DomainModel):
+    """The chat does the model work. A new story gets only the writing mode."""
+    kind: ChatKind
     revision: int = Field(ge=0)
     writing_mode: Literal['chat', 'author'] = 'chat'
 
 
-RouteRecord = Annotated[DefaultRoute | ClaudeChatRoute, Field(discriminator='kind')]
+class ClaudeChatRoute(ChatRoute):
+    kind: Literal['claude_chat']
+
+
+class CodexChatRoute(ChatRoute):
+    kind: Literal['codex_chat']
+
+
+SavedRoute = DefaultRoute | ClaudeChatRoute | CodexChatRoute
+RouteRecord = Annotated[SavedRoute, Field(discriminator='kind')]
 _ROUTE = TypeAdapter(RouteRecord)
 CLAUDE_NO_APPLY_ALL = 'На дорозі Claude моделі Obscura не застосовуються до творів'
 
 
-def parse_route(raw: dict) -> DefaultRoute | ClaudeChatRoute:
+def parse_route(raw: dict) -> SavedRoute:
     return _ROUTE.validate_python(raw)
 
 
-def is_claude(route) -> bool:
-    return isinstance(route, ClaudeChatRoute)
+def is_chat_route(route) -> bool:
+    return isinstance(route, ChatRoute)
 
 
-def load_route(repo) -> DefaultRoute | ClaudeChatRoute | None:
+def require_codex_onboarding() -> None:
+    if not build_edition.current().codex_onboarding:
+        raise RevisionConflict(CODEX_UNAVAILABLE)
+
+
+def load_route(repo) -> SavedRoute | None:
     raw = repo.onboarding('route_get')
     return parse_route(raw) if raw else None
 
 
-def save_route(repo, route: DefaultRoute | ClaudeChatRoute, expected_revision: int | None) -> DefaultRoute | ClaudeChatRoute:
+def save_route(repo, route: SavedRoute, expected_revision: int | None) -> SavedRoute:
     """Write the route if the stored one is still `expected_revision` (None: there is none yet); the revision grows by one."""
     return parse_route(repo.onboarding('route_put', route=route.model_dump(), expected_revision=expected_revision))
 
@@ -82,7 +101,7 @@ APPLY_FAILED = 'Не вдалося застосувати типові моде
 PRESET_DAMAGED = 'Пресет комплекту пошкоджено'  # a stored preset that is not JSON: the parser's text is not for people
 
 
-def readable_route(repo) -> DefaultRoute | ClaudeChatRoute | None:
+def readable_route(repo) -> SavedRoute | None:
     """The route for creating stories: a record this version cannot read (a newer kind, damage) counts as no route, so it
     never blocks or duplicates a new story (final review, re-graded)."""
     try:
@@ -97,12 +116,14 @@ def creation_mode(repo, requested: str | None) -> Literal['chat', 'obscura', 'au
     if requested is not None:
         return requested
     route = readable_route(repo)
+    if isinstance(route, CodexChatRoute) and not build_edition.current().codex_onboarding:
+        return 'chat'
     return route.writing_mode if route else 'chat'
 
 
 def route_failure(repo, story_id: str) -> str | None:
     """The kept reason, unless the author has since given the story roles of their own (final review I-2)."""
-    if is_claude(readable_route(repo)):  # the Claude route applies nothing, so an old marker has no «apply again» here
+    if is_chat_route(readable_route(repo)):  # the Claude route applies nothing, so an old marker has no «apply again» here
         return None
     reason = repo.onboarding('failure_get', story_id=story_id)
     if reason is not None and own_roles(repo, story_id):
@@ -122,7 +143,7 @@ def own_roles(repo, story_id: str) -> bool:
     if not roles:
         return False
     route = readable_route(repo)
-    if route is None or is_claude(route):  # no preset to compare with: any base role is the author's own
+    if route is None or is_chat_route(route):  # no preset to compare with: any base role is the author's own
         return True
     try:
         return roles != _preset_roles(repo, route)
@@ -135,7 +156,7 @@ def apply_route(repo, story_id: str) -> str | None:
     from ..billing.service import set_limit
     from ..role_profiles import apply_profile
     route = readable_route(repo)
-    if route is None or is_claude(route):  # the Claude route sets only the mode, which `creation_mode` already gave
+    if route is None or is_chat_route(route):  # the Claude route sets only the mode, which `creation_mode` already gave
         return None
     try:
         # A story that already carries the preset (a retry after a failed budget write) keeps its roles as they are.
@@ -211,8 +232,9 @@ def _plan(repo):
     route = load_route(repo)
     if route is None:
         raise ValueError('Типову дорогу ще не збережено')
-    if is_claude(route):
-        raise ValueError(CLAUDE_NO_APPLY_ALL)
+    if is_chat_route(route):
+        raise ValueError(CLAUDE_NO_APPLY_ALL if isinstance(route, ClaudeChatRoute) else
+                         'На дорозі Codex моделі Obscura не застосовуються до творів')
     try:
         current = _preset_roles(repo, route)
         built_in = _built_in_role_sets(repo)

@@ -835,6 +835,7 @@ def main():
 
         # ONBOARDING-WIZARD: a fake OpenRouter for the wizard's key check and catalog (welcome.spec.mjs); never the network.
         app.state.openrouter_client = fake_openrouter
+        os.environ['OBSCURA_CODEX_ONBOARDING_PREVIEW'] = '1'
 
         @app.post('/test-welcome')
         def welcome_fixture(body: dict):
@@ -857,6 +858,7 @@ def main():
             if not body.get('open', True):
                 dismiss_wizard(repo)
             secrets.set_backend(MemorySecretStore())
+            os.environ['OBSCURA_CODEX_ONBOARDING_PREVIEW'] = '1'
             os.environ.pop('OPENROUTER_API_KEY', None)
             if body.get('env_key'):
                 os.environ['OPENROUTER_API_KEY'] = body['env_key']
@@ -879,20 +881,23 @@ def main():
             from tests.series.helpers import card, publish_cards
             state = body['state']
             adult = state in ('ages', 'minors')
-            claude_way = body.get('route') == 'claude'
-            if claude_way:
-                from storygen.onboarding.route import ClaudeChatRoute, load_route as saved_route, save_route
+            provider = body.get('route')
+            chat_way = provider in ('claude', 'codex')
+            if chat_way:
+                from storygen.onboarding.route import ClaudeChatRoute, CodexChatRoute, load_route as saved_route, save_route
                 from storygen.onboarding.wizard import load_record as wizard_record, save_record as keep_record
                 current = saved_route(repo)
-                save_route(repo, ClaudeChatRoute(kind='claude_chat', revision=0, writing_mode='chat'),
+                kind = 'codex_chat' if provider == 'codex' else 'claude_chat'
+                model = CodexChatRoute if provider == 'codex' else ClaudeChatRoute
+                save_route(repo, model(kind=kind, revision=0, writing_mode='chat'),
                            None if current is None else current.revision)
                 record = wizard_record(repo)
-                keep_record(repo, record.model_copy(update={'route_kind': 'claude_chat'}), record.revision)
+                keep_record(repo, record.model_copy(update={'route_kind': kind}), record.revision)
             story, scenes = imported_book(repo, [('Пірс', 'Олена стояла на пірсі. Марко махнув їй з човна.', 8000 if state == 'result' else 9),
                                                  ('Шторм', 'Уночі Марко запалив маяк, і той світив до ранку.', 9)]
                                           + ([('Ранок', 'Зранку човен повернувся до пірса.', 6)] if state == 'result' else []),
                                           rating=1 if adult else body.get('rating', 0))
-            if adult and not claude_way:  # step 6 opens only with the consent (MODEL-003); step 5 covers giving it
+            if adult and not chat_way:  # step 6 opens only with the consent (MODEL-003); step 5 covers giving it
                 from storygen.onboarding.consent import grant_route_consent
                 grant_route_consent(repo, repo.get_story(story.id))
             if state not in ('extract', 'chat'):
@@ -929,7 +934,33 @@ def main():
                 run_id = run.id
             record = load_record(repo)
             save_record(repo, record.model_copy(update={'story_id': story.id}), record.revision)
+            if body.get('codex_preview') is False:
+                os.environ.pop('OBSCURA_CODEX_ONBOARDING_PREVIEW', None)
             return {'story_id': story.id, 'scene_ids': [scene.id for scene in scenes], 'run_id': run_id}
+
+        @app.post('/test-codex-sample-answer')
+        def codex_sample_answer(body: dict):
+            from storygen.application.chat_extract import extract_result, extract_task
+            from storygen.application.chat_memory import memory_task
+            from storygen.domain import ExternalOrigin
+            from storygen.onboarding.wizard import load_record
+            from tests.application.test_chat_extract_task import answer
+            from storygen.memory.journal import MemoryJournal
+            from storygen.memory.service import manual_memory_context, save_memory_journal
+            story_id = load_record(repo).story_id
+            if body['stage'] == 'extract':
+                task = extract_task(repo, story_id)
+                return extract_result(repo, story_id, task['task_fingerprint'],
+                                      answer(task, 'Марта Ковальчук', 'Марта Ковальчук помітила це першою'),
+                                      ExternalOrigin(client='Codex'))
+            task = memory_task(repo, story_id)
+            for _ in range(task['remaining']):
+                scene = repo.get_scene(task['scene_id'])
+                context = manual_memory_context(repo, scene.id, scene.revision)
+                journal = MemoryJournal(schema_version=3, source_prose_ids=list(context.sources))
+                save_memory_journal(repo, scene.id, journal, scene.revision, context)
+                task = memory_task(repo, story_id)
+            return task
 
         @app.post('/test-route-failed')
         def test_route_failed():

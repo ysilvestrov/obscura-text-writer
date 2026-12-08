@@ -43,6 +43,11 @@ def url(path, story, scene):
 
 def test_every_write_route_is_guarded_or_allowed_with_a_reason(tmp_path, store_edition):
     client, app, repo, story, scene = setup(tmp_path)
+    bodies = {
+        '/api/runs': {'request_id': 'r', 'request': {'story_id': story.id}},
+        '/api/onboarding/claude/open': {'action': 'memory', 'story_id': story.id},
+        '/api/onboarding/codex/open': {'action': 'memory', 'story_id': story.id, 'launch': False},
+    }
     checked = 0
     for route in routes(app):
         for method in sorted(route.methods - {'HEAD'}):
@@ -51,7 +56,7 @@ def test_every_write_route_is_guarded_or_allowed_with_a_reason(tmp_path, store_e
             if (method, route.path) in ALLOWED:
                 assert ALLOWED[(method, route.path)].strip()
                 continue
-            body = {'request_id': 'r', 'request': {'story_id': story.id}} if route.path == '/api/runs' else                 {'action': 'memory', 'story_id': story.id} if route.path == '/api/onboarding/claude/open' else {}
+            body = bodies.get(route.path, {})
             response = client.request(method, url(route.path, story, scene), json=body)
             assert response.status_code == 400 and READ_ONLY in response.json()['detail_original'], (method, route.path, response.text)
             checked += 1

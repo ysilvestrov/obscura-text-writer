@@ -5,13 +5,13 @@
 // the actions open Claude through the server instead of starting runs, and the page follows Claude's answers in the facts.
 import {t,uiText,diagnostic,getLocale} from "/static/i18n.js";
 import {acceptBody,defaultSelection} from "/static/character-extract.js";
-import {firstAction,progressLine,memoryRows,chatProgress,chatAction,REJECTED_LIMIT,restChatAction,queryFor} from "/static/welcome-state.js";
+import {firstAction,progressLine,memoryRows,chatProgress,chatAction,REJECTED_LIMIT,restChatAction,queryFor,routeKind} from "/static/welcome-state.js";
 
 const POLL_MS=2000;  // as run-progress.js
 const CHAT_POLL_MS=3000,REST_POLL_MS=5000;  // ONBOARDING-WIZARD-S17: Claude saves its answers through the bridge
 const ACTIVE=new Set(['queued','running','pause_requested','cancellation_requested']);
 
-export function installFirst({document,api,json,state,refresh,putState,show,failed}){
+export function installFirst({document,api,json,state,refresh,putState,show,failed,codex}){
   const $=id=>document.getElementById(id);
   const say=(element,render)=>uiText(element,'textContent',render);
   const box=$('welcome-first-action');
@@ -37,7 +37,31 @@ export function installFirst({document,api,json,state,refresh,putState,show,fail
 
   // ONBOARDING-WIZARD-S17: on the Claude way the server prepares the work and opens Claude with its own request. Without
   // Claude Desktop (409 claude_missing) the request stays on the page to copy — the work is prepared all the same.
-  const claudeWay=()=>state().first?.executor==='chat';
+  const chatWay=()=>state().first?.executor==='chat';
+  const codexWay=()=>routeKind(state())==='codex_chat';
+  const settings=(section,label)=>{
+    const link=el('a','button secondary',()=>t(label));
+    link.href='/stories/'+encodeURIComponent(state().story.id)+'/settings?section='+section;
+    return link;
+  };
+  function modelSetup(){
+    const check=el('button',null,()=>t('welcome.codex.check_again'));
+    check.type='button';
+    check.onclick=()=>again().catch(failed);
+    return [el('p','welcome-unavailable',()=>t('welcome.codex.model_setup')),actions(
+      settings('models&role=memory','welcome.codex.models'),
+      settings('budget','welcome.codex.budget'),settings('writing','welcome.codex.writing'),check)];
+  }
+  function codexProgressText(progress){
+    const search=progress?.extract;
+    return search&&search.done<search.total?
+      t('welcome.codex.groups',{p0:search.done,p1:search.total}):
+      t('welcome.codex.progress_memory',{p0:progress?.memory?.done??0,p1:progress?.memory?.total??0});
+  }
+  function modeHint(){
+    return [el('p','welcome-unavailable',()=>t('welcome.codex.memory_mode')),
+      actions(settings('writing','welcome.codex.writing'))];
+  }
   let lastQuery=null;  // {action, story_id, query} of the last 409 claude_missing
   function drawMissing(id,action){
     const block=$(id),query=queryFor(lastQuery,action,state().story?.id);
@@ -67,15 +91,51 @@ export function installFirst({document,api,json,state,refresh,putState,show,fail
     if(!first)return;
     say($('welcome-first-range'),()=>t('welcome.first.range',{p0:first.words}));
     $('welcome-first-scenes').replaceChildren(...first.titles.map(name=>{const row=document.createElement('li');row.textContent=name;return row}));
-    if(claudeWay()){const line=chatProgress(first.chat);say($('welcome-first-progress'),()=>t(line.key,line.params))}
+    if(codexWay()&&chatWay())say($('welcome-first-progress'),()=>codexProgressText(first.chat));
+    else if(chatWay()){const line=chatProgress(first.chat);say($('welcome-first-progress'),()=>t(line.key,line.params))}
     else{const line=progressLine(first);say($('welcome-first-progress'),()=>t(line.key,{p0:t(line.p0),p1:t(line.p1)}))}
     const action=firstAction(first);
     box.dataset.kind=action.kind;box.replaceChildren();
     $('welcome-claude-missing').hidden=true;  // each Claude action shows its own request (claudeMissing)
-    const render=claudeWay()&&{extract:claudeExtract,build:claudeBuild,chat}[action.kind]||{extract,review,ages,build,wait,resume,topup}[action.kind];
+    if(codexWay()&&chatWay()&&['extract','build','chat'].includes(action.kind)){
+      renderCodex(action,first,ask);
+      return;
+    }
+    codex.clear();
+    if(state().model_setup_required&&['consent','extract','build','resume','topup'].includes(action.kind)){
+      box.append(...modelSetup());
+      return;
+    }
+    const render=chatWay()&&{extract:claudeExtract,build:claudeBuild,chat}[action.kind]||{extract,review,ages,build,wait,resume,topup}[action.kind];
     if(action.kind==='consent'){show('manuscript');return}
     if(action.kind==='done'){show('result');return}
     if(render)render(action,first,ask).catch(error=>{if(ask===epoch)failed(error)});
+  }
+
+  function renderCodex(action,first,ask){
+    const working=action.kind==='chat';
+    const stage=working?chatAction(first):action.kind==='extract'?'extract':'memory';
+    if(stage==='memory'&&first.chat?.memory_writable===false){
+      codex.clear();box.append(...modeHint());return;
+    }
+    const stale=stage==='extract'&&first.chat?.extract?.stale;
+    box.append(el('p',null,()=>t('welcome.codex.use')));
+    if(stale)box.append(el('p','welcome-unavailable',()=>t('welcome.claude.stale')));
+    codex.actionControls(box,{action:stage,label:working?'welcome.codex.again':'welcome.codex.'+stage,
+      working,rejected:first.chat?.rejected,restart:stage==='extract'&&(working||stale)});
+    if(working)pollChat(ask,()=>chatKey(state().first),draw,CHAT_POLL_MS);
+  }
+
+  function pollChat(ask,facts,render,interval){
+    const seen=facts();
+    const poll=async()=>{
+      if(ask!==epoch)return;
+      try{await refresh()}catch{if(ask===epoch)timer=setTimeout(poll,interval*3);return}
+      if(ask!==epoch)return;
+      if(facts()!==seen){render();return}
+      timer=setTimeout(poll,interval);
+    };
+    timer=setTimeout(poll,interval);
   }
 
   async function extract(action,first,ask){
@@ -282,9 +342,14 @@ export function installFirst({document,api,json,state,refresh,putState,show,fail
     }),'welcome.result.no_cards');
     list('welcome-result-memory',memoryRows(memory.rows||[]).map(row=>
       el('li',null,()=>t('welcome.result.memory_row',{p0:row.source_title,p1:row.text}))),'welcome.result.no_memory');
-    if(claudeWay()){restInClaude(ask);return}
+    if(chatWay()){restInChat(ask);return}
     $('welcome-result-claude').hidden=true;$('welcome-result-claude-missing').hidden=true;
     if(!rest)return;
+    if(current.model_setup_required){
+      const host=$('welcome-result-claude');
+      host.hidden=false;host.replaceChildren(...modelSetup());
+      return;
+    }
     const scenes=(await api(storyPath(),{fresh:true})).scenes.filter(scene=>!scene.trashed_at).sort((a,b)=>a.position-b.position);
     const lastScene=scenes.at(-1)?.id;
     const plan=await api(`${storyPath()}/character-extract/preview`,json('POST',{group_words:5000,from_scene_id:rest.from_scene_id,until_scene_id:lastScene}));
@@ -312,31 +377,54 @@ export function installFirst({document,api,json,state,refresh,putState,show,fail
   // ONBOARDING-WIZARD-S17, step 7 of the Claude way: the rest of the book in Claude, by restChatAction; the page polls while
   // Claude searches, and after «Побудувати пам'ять решти» until that memory is current.
   let restMemoryAsked=false;
-  function restInClaude(ask){
+  function restInChat(ask){
     const current=state(),rest=current.rest,next=restChatAction(current),block=$('welcome-result-claude');
     block.hidden=next.kind==='rest_none';block.dataset.kind=next.kind;block.replaceChildren();
-    drawMissing('welcome-result-claude-missing',{rest_extract:'rest_extract',rest_wait:'rest_extract',rest_memory:'rest_memory'}[next.kind]);
+    const isCodex=codexWay();
+    if(isCodex)$('welcome-result-claude-missing').hidden=true;
+    else drawMissing('welcome-result-claude-missing',{rest_extract:'rest_extract',rest_wait:'rest_extract',rest_memory:'rest_memory'}[next.kind]);
+    if(isCodex&&!['rest_extract','rest_wait','rest_memory'].includes(next.kind))codex.clear();
     if(next.kind==='rest_none')return;
-    const progress=()=>{const line=chatProgress(rest.chat);return el('p',null,()=>t(line.key,line.params))};
+    const progress=()=>{
+      if(isCodex)return el('p',null,()=>codexProgressText(rest.chat));
+      const line=chatProgress(rest.chat);
+      return el('p',null,()=>t(line.key,line.params));
+    };
     const charactersLink=()=>{const link=el('a','button',()=>t('welcome.result.characters_link'));
       link.href=`/stories/${encodeURIComponent(current.story.id)}/characters`;return actions(link)};
-    const opener=(label,action)=>{const button=el('button',null,()=>t(label));button.type='button';
+    const opener=(label,action)=>{
+      if(isCodex){
+        const group=el('div','welcome-action');
+        const working=next.kind==='rest_wait'||(action==='rest_memory'&&rest.memory_open);
+        codex.actionControls(group,{action,label:working?'welcome.codex.again':'welcome.codex.'+action,
+          working,rejected:rest.chat.rejected,restart:action==='rest_extract'&&(working||next.stale)});
+        return group;
+      }
+      const button=el('button',null,()=>t(label));button.type='button';
       button.addEventListener('click',async()=>{button.disabled=true;
         try{if(action==='rest_memory')restMemoryAsked=true;await openClaude(action,'welcome-result-claude-missing');await refresh();if(ask===epoch)result().catch(failed)}
         catch(error){failed(error)}finally{button.disabled=false}});
       return actions(button)};
     if(next.kind==='rest_extract'){
-      block.append(el('p',null,()=>t('welcome.result.claude_rest_about')));
+      block.append(el('p',null,()=>t(isCodex?'welcome.codex.use':'welcome.result.claude_rest_about')));
       if(next.stale)block.append(el('p','welcome-unavailable',()=>t('welcome.claude.stale')));
       block.append(opener('welcome.result.claude_rest_extract','rest_extract'));
     }
-    if(next.kind==='rest_wait')block.append(progress(),el('p',null,()=>t('welcome.claude.send_hint')),opener('welcome.claude.again','rest_extract'));
-    if(next.kind==='rest_review')block.append(el('p',null,()=>t('welcome.result.claude_rest_review')),charactersLink());
-    if(next.kind==='rest_ages')block.append(el('p','welcome-unavailable',()=>t('welcome.result.claude_rest_ages')),charactersLink());
-    if(next.kind==='rest_mode')block.append(el('p','welcome-unavailable',()=>t('welcome.claude.memory_obscura')));
+    if(next.kind==='rest_wait'){
+      block.append(progress());
+      if(!isCodex)block.append(el('p',null,()=>t('welcome.claude.send_hint')));
+      block.append(opener('welcome.claude.again','rest_extract'));
+    }
+    if(next.kind==='rest_review')block.append(el('p',null,()=>t(isCodex?'welcome.codex.rest_review':'welcome.result.claude_rest_review')),charactersLink());
+    if(next.kind==='rest_ages')block.append(el('p','welcome-unavailable',()=>t(isCodex?'welcome.codex.rest_ages':'welcome.result.claude_rest_ages')),charactersLink());
+    if(next.kind==='rest_mode')block.append(...(isCodex?modeHint():[el('p','welcome-unavailable',()=>t('welcome.claude.memory_obscura'))]));
     if(next.kind==='rest_memory')block.append(progress(),opener(restMemoryAsked?'welcome.claude.again':'welcome.result.claude_rest_memory','rest_memory'));
     if(next.kind==='rest_done')block.append(el('p',null,()=>t('welcome.result.claude_rest_done')));
-    if(next.kind!=='rest_wait'&&!(next.kind==='rest_memory'&&restMemoryAsked))return;
+    if(next.kind!=='rest_wait'&&!(next.kind==='rest_memory'&&(isCodex?rest.memory_open:restMemoryAsked)))return;
+    if(isCodex){
+      pollChat(ask,()=>JSON.stringify([restChatAction(state()),state().rest?.chat]),()=>result().catch(failed),REST_POLL_MS);
+      return;
+    }
     const seen=JSON.stringify([next,rest.chat]);
     const poll=async()=>{
       if(ask!==epoch)return;
