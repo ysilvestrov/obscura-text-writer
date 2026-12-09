@@ -366,10 +366,6 @@ def main(argv=None) -> int:
         return 1
 
 
-if __name__ == '__main__':
-    raise SystemExit(main())
-
-
 class Gh:
     def __init__(self, executable: str):
         self.executable = executable
@@ -433,3 +429,7 @@ def create_flight(cli, config_path: Path, out) -> int:
     save_config(config_path, config)
     print(f'Створено flight {config["flight_name"]}: {flight_id} (записано в {config_path.name}).', file=out)
     return 0
+
+
+if __name__ == '__main__':
+    raise SystemExit(main())

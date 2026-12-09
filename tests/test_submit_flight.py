@@ -3,7 +3,9 @@ import hashlib
 import importlib.util
 import io
 import json
+import os
 import subprocess
+import sys
 import zipfile
 from pathlib import Path
 
@@ -711,3 +713,11 @@ def test_create_flight_refuses_answer_without_flight_id(tmp_path):
     with pytest.raises(sf.Refused, match='FlightId'):
         sf.create_flight(cli, path, io.StringIO())
     assert path.read_bytes() == before
+
+
+@pytest.mark.parametrize('command', [['create-flight'], ['status'], ['upload', '--run', '42']])
+def test_script_runs_every_command_as_a_program(tmp_path, command):
+    done = subprocess.run([sys.executable, str(ROOT / 'scripts' / 'submit_flight.py'), '--config', str(tmp_path / 'missing.json'),
+                           *command], capture_output=True, timeout=120, cwd=tmp_path,
+                          env={**os.environ, 'GH': str(tmp_path / 'no-gh.exe')})
+    assert (done.returncode, done.stderr.decode('utf-8')[:8]) == (1, 'Відмова:')
