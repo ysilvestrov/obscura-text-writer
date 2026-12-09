@@ -64,7 +64,12 @@ class FakeCli:
 
     def run(self, args):
         self.calls.append(list(args))
-        key = ' '.join(args[:3]) if args[:2] == ['flights', 'submission'] else ' '.join(args[:2])
+        if args[0] == 'publish':
+            key = 'publish'
+        elif args[:2] == ['flights', 'submission']:
+            key = ' '.join(args[:3])
+        else:
+            key = ' '.join(args[:2])
         return self.answers[key].pop(0)
 
     def commands(self):
@@ -245,3 +250,151 @@ def test_check_newer_refuses_older_version():
 
 def test_check_newer_accepts_newer():
     assert sf.check_newer((1, 0, 4, 0), [(1, 0, 2, 0), (1, 0, 3, 0)]) is None
+
+
+# Task 3: upload
+
+PUBLISHED_OK = (0, 'Successfully uploaded the application package.\nSkipping submission commit.\n', '')
+
+
+def upload_answers(*, first_flight=None, first_draft=None, after_flight=None, after_draft=None, publish=PUBLISHED_OK):
+    return {
+        'flights get': [ok(first_flight or flight_with_draft()), ok(after_flight or flight_with_draft())],
+        'submission get': [ok(fixture('submission_get_published.json'))],
+        'flights submission get': [ok(first_draft or empty_draft()), ok(after_draft or draft_with('Obscura-1.0.4.0.msix'))],
+        'publish': [publish],
+    }
+
+
+def run_upload(tmp_path, cli, package=None, **config):
+    out = io.StringIO()
+    path = config_file(tmp_path, **config)
+    code = sf.upload(cli, path, package or msix(tmp_path), out)
+    return code, out.getvalue(), path
+
+
+def test_upload_refuses_empty_flight_id_before_cli(tmp_path):
+    cli = FakeCli({})
+    with pytest.raises(sf.Refused, match='create-flight'):
+        run_upload(tmp_path, cli, flight_id='')
+    assert cli.calls == []
+
+
+def test_upload_refuses_foreign_package_before_cli(tmp_path):
+    cli = FakeCli({})
+    with pytest.raises(sf.Refused, match='Name'):
+        run_upload(tmp_path, cli, package=msix(tmp_path, name='Obscura.CI'))
+    assert cli.calls == []
+
+
+def test_upload_refuses_group_mismatch(tmp_path):
+    flight = flight_with_draft()
+    flight['GroupIds'] = ['1152921500000000002']
+    cli = FakeCli(upload_answers(first_flight=flight))
+    with pytest.raises(sf.Refused, match='GroupIds'):
+        run_upload(tmp_path, cli)
+    assert 'publish' not in cli.commands()
+
+
+def test_upload_refuses_draft_with_package(tmp_path):
+    cli = FakeCli(upload_answers(first_draft=draft_with('Obscura-1.0.3.0.msix')))
+    with pytest.raises(sf.Refused, match='Partner Center'):
+        run_upload(tmp_path, cli)
+    assert [call[0] for call in cli.calls].count('publish') == 0
+
+
+def test_upload_after_published_flight_compares_with_published_version(tmp_path):
+    cli = FakeCli(upload_answers(first_flight=fixture('flights_get_published.json'),
+                                 first_draft=fixture('flight_submission_published.json')))
+    with pytest.raises(sf.Refused, match='1.0.3.0'):
+        run_upload(tmp_path, cli, package=msix(tmp_path, version='1.0.3.0'))
+    assert [call[0] for call in cli.calls].count('publish') == 0
+
+
+def test_upload_after_published_flight_does_not_treat_published_packages_as_a_draft(tmp_path):
+    cli = FakeCli(upload_answers(first_flight=fixture('flights_get_published.json'),
+                                 first_draft=fixture('flight_submission_published.json')))
+    code, _, _ = run_upload(tmp_path, cli)
+    assert code == 0
+    assert [call[0] for call in cli.calls].count('publish') == 1
+
+
+def test_upload_refuses_when_publish_exits_zero_but_no_draft_appears(tmp_path):
+    cli = FakeCli(upload_answers(first_flight=fixture('flights_get_published.json'),
+                                 first_draft=fixture('flight_submission_published.json'),
+                                 after_flight=fixture('flights_get_published.json'),
+                                 publish=(0, "We could not find a project publisher for the project at 'x'.\n", '')))
+    with pytest.raises(sf.Refused, match='чернетки немає'):
+        run_upload(tmp_path, cli)
+
+
+def test_upload_refuses_when_draft_holds_other_file(tmp_path):
+    cli = FakeCli(upload_answers(after_draft=draft_with('Obscura-1.0.3.0.msix')))
+    with pytest.raises(sf.Refused, match='Obscura-1.0.3.0.msix'):
+        run_upload(tmp_path, cli)
+
+
+def test_upload_refuses_when_draft_is_empty_after_publish(tmp_path):
+    cli = FakeCli(upload_answers(after_draft=empty_draft()))
+    with pytest.raises(sf.Refused, match=r'\[\]'):
+        run_upload(tmp_path, cli)
+
+
+def test_upload_refuses_draft_with_errors(tmp_path):
+    draft = draft_with('Obscura-1.0.4.0.msix')
+    draft['StatusDetails']['Errors'] = [{'Code': 'InvalidPackage', 'Details': 'broken'}]
+    cli = FakeCli(upload_answers(after_draft=draft))
+    with pytest.raises(sf.Refused, match='InvalidPackage'):
+        run_upload(tmp_path, cli)
+
+
+def test_upload_refuses_draft_in_other_state(tmp_path):
+    cli = FakeCli(upload_answers(after_draft=draft_with('Obscura-1.0.4.0.msix', Status='CommitFailed')))
+    with pytest.raises(sf.Refused, match='CommitFailed'):
+        run_upload(tmp_path, cli)
+
+
+def test_upload_refuses_when_draft_id_differs_from_flight(tmp_path):
+    cli = FakeCli(upload_answers(after_draft=draft_with('Obscura-1.0.4.0.msix', Id='1152921500000000999')))
+    with pytest.raises(sf.Refused, match='1152921500000000999'):
+        run_upload(tmp_path, cli)
+
+
+def test_upload_refuses_when_publish_fails(tmp_path):
+    cli = FakeCli(upload_answers(publish=(1, '', 'Upload failed sig=SECRET\n')))
+    with pytest.raises(sf.Refused) as refused:
+        run_upload(tmp_path, cli)
+    assert 'SECRET' not in str(refused.value)
+
+
+def test_upload_records_last_upload_and_prints_commit_command(tmp_path):
+    package = msix(tmp_path)
+    digest = hashlib.sha256(package.read_bytes()).hexdigest()
+    cli = FakeCli(upload_answers())
+    code, out, path = run_upload(tmp_path, cli, package=package)
+    assert code == 0
+    assert json.loads(path.read_text(encoding='utf-8'))['last_upload'] == {
+        'flight_id': FLIGHT, 'submission_id': DRAFT, 'file_name': 'Obscura-1.0.4.0.msix', 'sha256': digest}
+    assert f'commit --submission {DRAFT} --sha256 {digest[:12]}' in out
+
+
+def test_upload_publishes_the_file_into_the_flight_without_commit(tmp_path):
+    package = msix(tmp_path)
+    cli = FakeCli(upload_answers())
+    run_upload(tmp_path, cli, package=package)
+    assert [call for call in cli.calls if call[0] == 'publish'] == [
+        ['publish', str(package), '-id', PRODUCT, '-f', FLIGHT, '--noCommit', '--replacePackages', '--uploadTimeout', '1800']]
+
+
+def test_upload_never_passes_verbose(tmp_path):
+    cli = FakeCli(upload_answers())
+    run_upload(tmp_path, cli)
+    assert [call for call in cli.calls if {'-v', '--verbose'} & set(call)] == []
+
+
+def test_upload_prints_warnings(tmp_path):
+    draft = draft_with('Obscura-1.0.4.0.msix')
+    draft['StatusDetails']['Warnings'] = [{'Code': 'PackageValidationWarning', 'Details': 'runFullTrust needs approval'}]
+    cli = FakeCli(upload_answers(after_draft=draft))
+    _, out, _ = run_upload(tmp_path, cli)
+    assert 'PackageValidationWarning: runFullTrust needs approval' in out

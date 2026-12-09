@@ -10,6 +10,7 @@ Settings live in store_flight.local.json (not in git). The CLI's exit code prove
 against the submission's state.
 """
 import argparse
+import hashlib
 import json
 import os
 import re
@@ -27,6 +28,7 @@ from storygen.packaging import package_version  # noqa: E402
 
 CONFIG = ROOT / 'store_flight.local.json'
 CLI_TIMEOUT = 2400
+UPLOAD_TIMEOUT = '1800'
 FIELDS = ('product_id', 'identity_name', 'publisher', 'flight_name', 'group_ids', 'flight_id')
 VERBOSE = {'-v', '--verbose'}
 APPX = '{http://schemas.microsoft.com/appx/manifest/foundation/windows10}'
@@ -159,3 +161,79 @@ def check_newer(version: tuple[int, ...], submitted: list[tuple[int, ...]]) -> N
     if newest is not None and version <= newest:
         raise Refused(f'Версія {version_text(version)} не новіша за вже подану {version_text(newest)}: '
                       'підніміть версію в pyproject.toml і зберіть пакет заново (PACKAGING-001).')
+
+
+def sha256_of(path: Path) -> str:
+    digest = hashlib.sha256()
+    with path.open('rb') as stream:
+        for block in iter(lambda: stream.read(1 << 20), b''):
+            digest.update(block)
+    return digest.hexdigest()
+
+
+def pending_id(flight: dict) -> str | None:
+    pending = flight.get('PendingFlightSubmission')
+    return pending.get('Id') if isinstance(pending, dict) else None
+
+
+def checked_flight(cli, config: dict) -> dict:
+    flight = cli_json(cli, ['flights', 'get', config['product_id'], config['flight_id']])
+    if sorted(flight.get('GroupIds') or []) != sorted(config['group_ids']):
+        raise Refused(f'GroupIds flight-у {flight.get("GroupIds")} не збігаються з group_ids у налаштуваннях {config["group_ids"]}.')
+    return flight
+
+
+def package_names(submission: dict) -> list[str]:
+    return [package.get('FileName') for package in submission.get('FlightPackages') or []]
+
+
+def print_details(submission: dict, out) -> None:
+    details = submission.get('StatusDetails') or {}
+    for kind in ('Errors', 'Warnings'):
+        for item in details.get(kind) or []:
+            print(f'{kind[:-1]}: {item.get("Code")}: {item.get("Details")}', file=out)
+
+
+def check_draft(submission: dict, draft_id: str, file_name: str) -> None:
+    if submission.get('Id') != draft_id:
+        raise Refused(f'CLI повернув подання {submission.get("Id")}, а чернетка flight-у — {draft_id}.')
+    errors = (submission.get('StatusDetails') or {}).get('Errors') or []
+    if errors:
+        listed = '; '.join(f'{item.get("Code")}: {item.get("Details")}' for item in errors)
+        raise Refused(f'У чернетці {draft_id} є помилки: {listed}')
+    if submission.get('Status') != 'PendingCommit':
+        raise Refused(f'Чернетка {draft_id} у стані {submission.get("Status")}, очікується PendingCommit.')
+    if package_names(submission) != [file_name]:
+        raise Refused(f'У чернетці {draft_id} пакети {package_names(submission)}, очікується [{file_name!r}].')
+
+
+def upload(cli, config_path: Path, msix: Path, out) -> int:
+    config = load_config(config_path)
+    if not config['flight_id']:
+        raise Refused('У налаштуваннях порожній flight_id: спершу виконайте create-flight.')
+    version = check_identity(read_identity(msix), config)
+    product, flight_id = config['product_id'], config['flight_id']
+    flight = checked_flight(cli, config)
+    app_submission = cli_json(cli, ['submission', 'get', product])
+    flight_submission = cli_json(cli, ['flights', 'submission', 'get', product, flight_id])
+    check_newer(version, submitted_versions(app_submission, flight_submission))
+    draft_before = pending_id(flight)
+    if draft_before is not None and flight_submission.get('Id') == draft_before and package_names(flight_submission):
+        raise Refused(f'У чернетці {draft_before} уже є пакети {package_names(flight_submission)}: видаліть цю чернетку '
+                      'в Partner Center і повторіть upload.')
+    digest = sha256_of(msix)
+    print(f'Завантаження {msix.name} ({version_text(version)}) у flight {config["flight_name"]}…', file=out)
+    run_cli(cli, ['publish', str(msix), '-id', product, '-f', flight_id, '--noCommit', '--replacePackages',
+                  '--uploadTimeout', UPLOAD_TIMEOUT])
+    draft_id = pending_id(checked_flight(cli, config))
+    if draft_id is None:
+        raise Refused('Після publish у flight-і чернетки немає: CLI не завантажив пакет, хоча завершився без помилки.')
+    draft = cli_json(cli, ['flights', 'submission', 'get', product, flight_id])
+    check_draft(draft, draft_id, msix.name)
+    config['last_upload'] = {'flight_id': flight_id, 'submission_id': draft_id, 'file_name': msix.name, 'sha256': digest}
+    save_config(config_path, config)
+    print_details(draft, out)
+    print(f'Чернетка {draft_id} готова: {msix.name}, SHA-256 {digest}.', file=out)
+    print('Після згоди власника відправте її на сертифікацію:', file=out)
+    print(f'  python scripts/submit_flight.py commit --submission {draft_id} --sha256 {digest[:12]}', file=out)
+    return 0
