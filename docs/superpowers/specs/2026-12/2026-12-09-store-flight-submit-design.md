@@ -1,8 +1,8 @@
 # Подання пакета Store у flight однією командою
 
 Дата: 2026-12-09
-Статус: чернетка
-Spec-review: —
+Статус: чекає на затвердження
+Spec-review: codex/gpt-6.1-sol @ 3a878c0 (author: claude) — 5 findings: 5 fixed, 0 rejected
 
 ## Для власника
 
@@ -12,9 +12,11 @@ Spec-review: —
 
 ### Що зміниться для тебе
 
-- Нове подання у flight робиться так: `python scripts/submit_flight.py upload --run <id запуску store-build>`. Потім ти переглядаєш чернетку і кажеш «так», після чого виконується `python scripts/submit_flight.py commit --expect <файл>`.
+- Нове подання у flight робиться так: `python scripts/submit_flight.py upload --run <id запуску store-build>`. Потім ти переглядаєш чернетку і кажеш «так», після чого виконується `python scripts/submit_flight.py commit --submission <ID> --sha256 <відбиток>`: обидва значення друкує `upload`, тож твоє «так» стосується саме того пакета, який ти бачив.
 - Один раз треба створити локальний файл `store_flight.local.json` (його немає в git) з ID застосунку, ідентичністю і ID групи. Flight створює команда `create-flight`, і вона ж записує його ID у цей файл.
 - Облікові дані Partner Center лишаються там, де їх уже зберіг `msstore reconfigure`. Скрипт їх не читає, не просить і ніде не пише.
+- Версія нового пакета має бути строго більшою за версії в останньому поданні застосунку й у flight-і. Покласти у flight той самий пакет, що вже стоїть у застосунку, скрипт не дасть — для цього підніми версію (як і для будь-якого нового завантаження, PACKAGING-001).
+- Чернетку з пакетом скрипт не замінює: якщо вона є, видали її в Partner Center сам і повтори `upload`.
 - Незворотним залишається, як і раніше, лише `commit`: він відправляє подання на сертифікацію. Відкликати подання після цього можна лише в Partner Center.
 
 ### На чому стоїть рішення
@@ -33,10 +35,10 @@ Spec-review: —
 
 ### Ключові рішення
 
-1. **Відправка на сертифікацію — окрема команда з очікуваною назвою файла.** `commit --expect Obscura-1.0.3.0.msix` відмовляє, якщо в чернетці лежить не рівно цей один пакет. Відкинуто: `upload --commit` одним кроком, бо тоді немає паузи, щоб ти переглянув чернетку.
+1. **Відправка на сертифікацію — окрема команда, прив'язана до переглянутого завантаження.** `upload` записує в локальний конфіг `last_upload` (ID подання, назва файла, SHA-256 файла) і друкує ID і перші 12 знаків відбитка. `commit --submission <ID> --sha256 <відбиток>` відмовляє, якщо вони не збігаються з `last_upload`, якщо ID чернетки інший або в ній не рівно один пакет з назвою з `last_upload`. Нове завантаження перезаписує `last_upload`, тож старе «так» на інший файл уже не підходить. Відкинуто: `upload --commit` одним кроком, бо тоді немає паузи, щоб ти переглянув чернетку.
 2. **Успіх визначається за станом подання, а не за кодом виходу.** Після `publish` скрипт читає `flights submission get` і вимагає трьох умов: `Status = PendingCommit`, порожній `Errors` і в `FlightPackages` рівно один файл із потрібною назвою. Відкинуто: довіряти коду виходу (див. П1).
 3. **ID flight-у зберігається в локальному конфігу, а не шукається за назвою.** Таблиця `flights list` не розбирається надійно (П2). Під час кожного запуску скрипт перевіряє `flights get`: flight існує, а його `GroupIds` збігаються з конфігом.
-4. **Скрипт не перезаписує чернетку з пакетами.** Якщо в чернетці flight-у вже є пакети, `upload` відмовляє без `--replace-draft`, бо `msstore publish` видаляє наявну чернетку.
+4. **Скрипт не перезаписує чернетку з пакетами.** Якщо в чернетці flight-у вже є пакет, `upload` відмовляє; ключа заміни немає. Так після `publish` у чернетці може бути лише щойно завантажений файл, і перевірка кроку 7 доводить саме це завантаження. Відкинуто: `--replace-draft`, бо стара чернетка з тим самим файлом пройшла б ту саму перевірку, навіть якби `publish` нічого не замінив.
 5. **Тести працюють без справжнього CLI.** Команди CLI проходять через один впроваджуваний виконавець, а в тестах його відповіді — це записані з проб JSON. Відкинуто: тести на справжньому Partner Center, бо кожен прогін створював би реальні подання.
 - Розглянуто стандартне: GitHub Action `microsoft/store-submission` і `msstore publish` у CI — відкинуто, бо тоді секрет Entra треба класти в репозиторій, а сертифікація однаково чекає «так» власника.
 - Розглянуто стандартне: скіл `msstore-cli` з github/awesome-copilot — відкинуто, бо це довідка без скриптів, у ній бракує `submission update/rollout`, а секрет у прикладах передається аргументом.
@@ -86,14 +88,14 @@ Python 3.12, лише стандартна бібліотека. Нічого н
   2. Перевіряє маніфест пакета (`AppxManifest.xml` усередині zip):
      - `Identity/@Name` і `@Publisher` дорівнюють конфігу;
      - `@ProcessorArchitecture = x64`;
-     - `@Version` складається з чотирьох частин і закінчується на `.0`.
+     - `@Version` складається рівно з чотирьох частин і `storygen.packaging.package_version(@Version) == @Version` (числа 0–65535, без провідних нулів, четверта частина 0 — PACKAGING-001-S04).
   3. Перевіряє flight через `flights get`: він існує, `GroupIds` дорівнює `group_ids` без урахування порядку. Звідси ж `PendingFlightSubmission`: `null` означає «чернетки немає», інакше — її `Id`.
   4. Перевіряє версію: збирає версії пакетів з `submission get` (`ApplicationPackages`) і `flights submission get` (`FlightPackages`; без чернетки це останнє опубліковане подання flight-у). Версії `null` пропускає. Нова версія має бути строго більшою за кожну зібрану; порівнюються кортежі чисел.
-  5. Якщо чернетка є (за кроком 3) і в ній хоча б один пакет, відмовляє без `--replace-draft`. Пакети опублікованого подання чернеткою не вважаються.
-  6. Виконує `publish <файл> -id <product> -f <flight> --noCommit --replacePackages --uploadTimeout 1800`.
-  7. Перевіряє `flights get`: `PendingFlightSubmission` не `null`; і `flights submission get`: його `Id` дорівнює ID чернетки, `Status = PendingCommit`, порожній `Errors`, у `FlightPackages` назви файлів рівно `[<назва файла>]`. Друкує попередження, ID подання і команду для відправки. Код 0 означає «чернетка готова», 1 — відмова.
-- **`commit --expect <назва файла>`.**
-  1. Вимагає, щоб `flights get` мав чернетку, а `flights submission get` повертав подання з її `Id`, `PendingCommit` і рівно один пакет з назвою `--expect`. Якщо в чернетці щось інше, `submission publish` не виконується.
+  5. Якщо чернетка є (за кроком 3) і в ній хоча б один пакет, відмовляє з порадою видалити чернетку в Partner Center. Пакети опублікованого подання чернеткою не вважаються.
+  6. Рахує SHA-256 файла. Виконує `publish <файл> -id <product> -f <flight> --noCommit --replacePackages --uploadTimeout 1800`.
+  7. Перевіряє `flights get`: `PendingFlightSubmission` не `null`; і `flights submission get`: його `Id` дорівнює ID чернетки, `Status = PendingCommit`, порожній `Errors`, у `FlightPackages` назви файлів рівно `[<назва файла>]`. Записує `last_upload` у конфіг. Друкує попередження, ID подання, відбиток і готову команду `commit`. Код 0 означає «чернетка готова», 1 — відмова.
+- **`commit --submission <ID> --sha256 <відбиток>`.**
+  1. Вимагає, щоб `--submission` дорівнював `last_upload.submission_id`, `--sha256` був префіксом (≥ 12 знаків) `last_upload.sha256`, `flights get` мав чернетку з цим `Id`, а `flights submission get` повертав її з `PendingCommit` і рівно одним пакетом з назвою `last_upload.file_name`. Якщо в чернетці щось інше, `submission publish` не виконується.
   2. Виконує `flights submission publish`.
   3. Кожні 30 с читає `flights submission get`, поки `Status = CommitStarted`; межа очікування — 30 хв.
   4. Завершується:
@@ -120,10 +122,12 @@ Python 3.12, лише стандартна бібліотека. Нічого н
 - маніфест з іншою назвою чи видавцем, архітектурою не `x64` або версією з ревізією не `0` дає відмову з назвою поля;
 - версія, рівна або менша за подану в застосунку чи flight-і, відмовляє, а версії `null` пропускаються;
 - `GroupIds` flight-у не збігаються з конфігом — відмова;
-- чернетка з пакетом без `--replace-draft` — відмова, `publish` не викликається;
+- чернетка з пакетом — відмова, `publish` не викликається;
+- версія `1.0.65536.0`, `1.0.03.0` чи з трьох частин — відмова;
 - `publish` з кодом 0, після якого стан не `PendingCommit` або в поданні інший файл, дає відмову (це повторює П1);
 - ненульовий код CLI і текст замість JSON дають відмову з текстом stderr, у якому `sig=` приховано;
-- `commit` з іншим `--expect` або двома пакетами не викликає `submission publish`;
+- `commit` з іншим `--submission`, відбитком, що не збігається з `last_upload`, без `last_upload`, з іншим ID чернетки або двома пакетами не викликає `submission publish`;
+- `upload` записує в `last_upload` ID, назву і SHA-256 файла;
 - `commit` проходить `CommitStarted` → `PreProcessing` і повертає 0, а з `CommitFailed` повертає 1;
 - жоден виклик CLI не містить `-v` чи `--verbose`;
 - `create-flight` записує `FlightId` у конфіг і відмовляє без виклику CLI, якщо `flight_id` уже заповнений;
@@ -134,9 +138,10 @@ Python 3.12, лише стандартна бібліотека. Нічого н
 
 - **П1 (09.12.2026).** `msstore publish C:\work\obscura-acceptance\store-1.0.3.0-261d3fe -i <та сама тека> -id 9NQBVZW2SW2X -f <flight> --noCommit` → «We could not find a project publisher for the project at …», `[exited with code 0]`, стан чернетки лишився `PendingCommit` без пакета. Той самий виклик із шляхом до `.msix` завантажив пакет.
 - **П2 (09.12.2026).**
-  - `flights get <product> <flight>`: у stdout чистий JSON (`FlightId`, `FriendlyName`, `LastPublishedFlightSubmission`, `PendingFlightSubmission`, `GroupIds`, `RankHigherThan`), а «Retrieving Flight» іде в stderr.
+  - `flights get <product> <flight>` після публікації подання: `PendingFlightSubmission: null`, `LastPublishedFlightSubmission.Id` = ID опублікованого подання; у stdout чистий JSON (`FlightId`, `FriendlyName`, `LastPublishedFlightSubmission`, `PendingFlightSubmission`, `GroupIds`, `RankHigherThan`), а «Retrieving Flight» іде в stderr.
   - `flights list`: stdout порожній, таблиця з обрізаними колонками в stderr; `--output-stream Stdout` дає ту саму таблицю.
   - `flights get` з неіснуючим ID: `💥 Error!`, код 127.
+  - `flights submission get` у тому ж стані: у stderr немає «Found Pending Flight Submission», у stdout JSON подання з `Status Published`, `FileStatus Uploaded`, `Version 1.0.3.0`; `flights submission status` пише «Could not find a Pending Flight Submission, but found the Last Published Flight Submission … Status = Published».
   - `submission get <product>`: JSON з `ApplicationPackages` (`Obscura-1.0.2.0.msix`, `Version 1.0.2.0`, `Status Published`).
 - **П3 (09.12.2026).**
   - `flights create 9NQBVZW2SW2X "Codex acceptance" --group-ids <група>` → JSON з `FlightId` і `PendingFlightSubmission.Id`.
@@ -158,9 +163,15 @@ Python 3.12, лише стандартна бібліотека. Нічого н
 | Версія ще не подавалась | вивід `upload` | версії останніх подань застосунку й flight-у з CLI; видалених чернеток не видно | слабка: заявка звучить як «новіша за видимі подання», остаточно вирішує Partner Center |
 | Пакет з успішного збирання (`--run`) | вивід `upload` | `conclusion = success` запуску, `BUILD-OK.json` без `BUILD-FAILED.txt` в артефакті | сильна |
 | Flight той самий і для тієї самої групи | `flight_id` у конфігу | `flights get` під час кожного запуску, `GroupIds` дорівнює конфігу | сильна |
+| Відправлено саме переглянуте завантаження | `last_upload` у конфігу, аргументи `commit` | збіг ID і SHA-256 з записом `upload`, ID чернетки й назва файла з `flights submission get` | сильна в межах однієї машини: файл вантажить лише цей скрипт |
 | Подання відправлене на сертифікацію | вивід і код 0 `commit` | стан після `CommitStarted` — один з `PreProcessing`…`Published` (П4) | сильна |
 
 ## Рев'ю спеки
 
 | # | Перевірка | Рішення | Причина / що змінено |
 |---|---|---|---|
+| 1 | [6] Схвалення прив'язане лише до назви файла | виправлено | `commit --submission --sha256` проти `last_upload` у конфігу; нове завантаження перезаписує запис (ключове рішення 1) |
+| 2 | [4] Перевірка після `publish` може «довести» стару чернетку | виправлено | прибрано `--replace-draft`: чернетка з пакетом завжди відмова, тож після `publish` у чернетці може бути лише нове завантаження (ключове рішення 4) |
+| 3 | [1] Правило «строго більша версія» не винесене власнику | виправлено | окремий пункт у «Що зміниться для тебе» |
+| 4 | [2] Посилка про стан без чернетки не мала проби | виправлено | у П2 додано `flights get` і `flights submission get` після публікації |
+| 5 | [5] Перевірка версії дублює `package_version` і слабша | виправлено | маніфест перевіряється через `storygen.packaging.package_version` плюс вимога чотирьох частин |
