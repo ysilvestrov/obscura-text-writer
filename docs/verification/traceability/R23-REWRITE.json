@@ -1,0 +1,35 @@
+{
+  "version": 1,
+  "scenarios": [
+    {
+      "id": "R23-REWRITE-S01",
+      "requirement": "R23-REWRITE",
+      "scope": "One saved source+notes writer call, idempotent enqueue.",
+      "tests": [
+        "tests/generation/test_assisted_writing.py::test_one_saved_context_plain_response_and_no_brief",
+        "tests/generation/test_rewrite_queue.py::test_rewrite_queue_one_call_idempotent_and_draft_unchanged"
+      ]
+    },
+    {
+      "id": "R23-REWRITE-S02",
+      "requirement": "R23-REWRITE",
+      "scope": "Input guards, concurrent notes, cancellation and unsuccessful output.",
+      "tests": [
+        "tests/generation/test_assisted_writing.py::test_non_proposal_results_do_not_replace_source",
+        "tests/generation/test_assisted_writing.py::test_note_change_during_call_is_alternative",
+        "tests/generation/test_assisted_writing.py::test_empty_notes_and_pending_anchor_block_before_call",
+        "tests/generation/test_assisted_writing.py::test_cancel_and_empty_output_have_no_review"
+      ]
+    },
+    {
+      "id": "R23-REWRITE-S03",
+      "requirement": "R23-REWRITE",
+      "scope": "Frozen source identity, external selectors and exact blob hash.",
+      "tests": [
+        "tests/storage/test_rewrite_snapshots.py::test_frozen_source_is_not_a_live_head_selector",
+        "tests/storage/test_rewrite_snapshots.py::test_external_plan_dependency_still_invalidates",
+        "tests/storage/test_rewrite_snapshots.py::test_frozen_source_still_checks_exact_hash"
+      ]
+    }
+  ]
+}

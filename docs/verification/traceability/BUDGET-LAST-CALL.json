@@ -1,0 +1,13 @@
+{
+  "version": 1,
+  "scenarios": [
+    {
+      "id": "BUDGET-LAST-CALL-S01",
+      "requirement": "BUDGET-LAST-CALL",
+      "scope": "Пізня звірка старого виклику. Перевірка зазначеного сценарію; не є доказом усієї вимоги або літературного допуску.",
+      "tests": [
+        "tests/billing/test_ledger.py::test_summary_last_call_tracks_send_order_not_later_settlement"
+      ]
+    }
+  ]
+}

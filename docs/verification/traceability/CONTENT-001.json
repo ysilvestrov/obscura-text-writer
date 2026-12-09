@@ -1,0 +1,15 @@
+{
+  "version": 1,
+  "scenarios": [
+    {
+      "id": "CONTENT-001-S01",
+      "requirement": "CONTENT-001",
+      "scope": "Провайдер змінює поведінку. Перевірка зазначеного сценарію; не є доказом усієї вимоги або літературного допуску.",
+      "tests": [],
+      "manual": {
+        "procedure": "docs/verification/manual.md#provider-behavior",
+        "reason": "Поведінка реального зовнішнього провайдера не доводиться fake gateway; потрібен окремий дозволений прогін."
+      }
+    }
+  ]
+}

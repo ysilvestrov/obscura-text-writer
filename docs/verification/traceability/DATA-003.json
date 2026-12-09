@@ -1,0 +1,13 @@
+{
+  "version": 1,
+  "scenarios": [
+    {
+      "id": "DATA-003-S01",
+      "requirement": "DATA-003",
+      "scope": "Пошкодження файла. Перевірка зазначеного сценарію; не є доказом усієї вимоги або літературного допуску.",
+      "tests": [
+        "tests/storage/test_repository.py::test_missing_or_modified_blob_reports_corruption"
+      ]
+    }
+  ]
+}

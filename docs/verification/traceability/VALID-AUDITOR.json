@@ -1,0 +1,122 @@
+{
+  "version": 1,
+  "scenarios": [
+    {
+      "id": "VALID-AUDITOR-S01",
+      "requirement": "VALID-AUDITOR",
+      "scope": "Похідний Ревізор (провайдер редактора, ліміти планувальника, t=0.2), derived у GET, власний рядок після PUT, 422 для audit_prose, промпти етапів лише Ревізора.",
+      "tests": [
+        "tests/generation/test_auditor_settings.py::test_auditor_without_row_takes_editor_provider_and_planner_limits",
+        "tests/generation/test_auditor_settings.py::test_derived_auditor_needs_the_editor_and_falls_back_to_defaults_without_planner",
+        "tests/generation/test_auditor_settings.py::test_stage_prompts_only_for_auditor_audit_brief_and_memory",
+        "tests/generation/test_auditor_settings.py::test_settings_api_reads_a_story_without_and_with_an_auditor_row",
+        "tests/generation/test_audit_context.py::test_derived_auditor_from_editor",
+        "tests/web/test_auditor_settings_api.py::test_auditor_without_its_own_row_is_derived_from_the_editor",
+        "tests/web/test_auditor_settings_api.py::test_without_an_editor_there_is_no_auditor",
+        "tests/web/test_auditor_settings_api.py::test_put_saves_the_auditor_row_of_its_own",
+        "tests/web/test_auditor_settings_api.py::test_audit_prose_is_not_a_stage_prompt",
+        "tests/web/test_auditor_settings_api.py::test_stage_prompts_are_saved_with_their_own_contract_and_reset_by_a_blank_text",
+        "tests/web/test_auditor_settings_api.py::test_stage_prompts_belong_only_to_the_auditor"
+      ],
+      "manual": {
+        "procedure": "docs/verification/manual.md#scene-audit-browser",
+        "reason": "check_docs.py індексує лише pytest; Playwright case tests/web/browser/scene-audit.spec.mjs (форма похідного Ревізора, збереження, перечитування після збереження редактора) виконується окремим runner, цей зв’язок не є доказом виконання."
+      }
+    },
+    {
+      "id": "VALID-AUDITOR-S02",
+      "requirement": "VALID-AUDITOR",
+      "scope": "Входи З1–З3, застарілі завдання й П₀ читаються, перша сцена без П₀, власний і стандартний промпт за мовою й контрактом етапу.",
+      "tests": [
+        "tests/generation/test_audit_context.py::test_second_scene_inputs_by_link",
+        "tests/generation/test_audit_context.py::test_stale_brief_still_builds",
+        "tests/generation/test_audit_context.py::test_stale_previous_memory_still_builds",
+        "tests/generation/test_audit_context.py::test_first_scene_without_series_has_no_previous_memory",
+        "tests/generation/test_audit_context.py::test_custom_prompt_version_is_used",
+        "tests/generation/test_audit_context.py::test_english_story_uses_english_prompt",
+        "tests/generation/test_audit_prompts.py::test_default_prompt_reads_the_stage_file",
+        "tests/generation/test_audit_prompts.py::test_expected_contract_is_json_v1",
+        "tests/generation/test_audit_prompts.py::test_custom_auditor_prompts_validate_against_their_own_stage",
+        "tests/generation/test_auditor_settings.py::test_prompt_version_for_picks_the_stage_prompt",
+        "tests/generation/test_auditor_settings.py::test_stage_prompt_of_another_story_is_rejected",
+        "tests/generation/test_auditor_settings.py::test_settings_api_stores_a_custom_auditor_main_prompt_with_its_stage_contract"
+      ]
+    },
+    {
+      "id": "VALID-AUDITOR-S03",
+      "requirement": "VALID-AUDITOR",
+      "scope": "Поріг 90 без розбіжностей, неправильна відповідь — збій без висновку й повтору, strict-схема відповіді, без версії.",
+      "tests": [
+        "tests/generation/test_audit_output.py::test_threshold",
+        "tests/generation/test_audit_output.py::test_invalid_answer_raises",
+        "tests/generation/test_audit_output.py::test_limits_are_inclusive_and_error_is_ukrainian",
+        "tests/generation/test_audit_output.py::test_stage_constants",
+        "tests/generation/test_audit_prompts.py::test_json_schema_request_uses_the_answer_model",
+        "tests/generation/test_audit_verdict.py::test_confident_answer_without_discrepancies_is_a_valid_auditor_verdict",
+        "tests/generation/test_audit_verdict.py::test_audit_saves_no_version",
+        "tests/generation/test_audit_verdict.py::test_one_discrepancy_with_high_confidence_is_a_discrepancy",
+        "tests/generation/test_audit_verdict.py::test_low_confidence_without_discrepancies_is_a_discrepancy",
+        "tests/generation/test_audit_verdict.py::test_wrong_answer_fails_the_attempt_without_verdict_or_retry"
+      ]
+    },
+    {
+      "id": "VALID-AUDITOR-S04",
+      "requirement": "VALID-AUDITOR",
+      "scope": "Переповнення — висновок unavailable без виклику й повторне вимірювання; стан link_state unavailable — без виклику й запису; missing і не налаштовано — помилка.",
+      "tests": [
+        "tests/generation/test_audit_context.py::test_overflow_is_unavailable_without_truncation",
+        "tests/generation/test_audit_context.py::test_unavailable_link_returns_its_reason",
+        "tests/generation/test_audit_context.py::test_missing_link_is_an_error",
+        "tests/generation/test_audit_context.py::test_auditor_not_configured",
+        "tests/generation/test_audit_verdict.py::test_overflow_writes_an_unavailable_verdict_without_a_call",
+        "tests/generation/test_audit_verdict.py::test_unavailable_link_state_gives_no_call_and_no_verdict",
+        "tests/generation/test_audit_verdict.py::test_overflow_verdict_is_measured_again_after_the_limit_grows"
+      ]
+    },
+    {
+      "id": "VALID-AUDITOR-S05",
+      "requirement": "VALID-AUDITOR",
+      "scope": "CAS за відбитком і маркер інвалідації цього зв’язку сцени; stale лишає висновок у спробі.",
+      "tests": [
+        "tests/generation/test_audit_verdict.py::test_author_brief_edit_during_the_call_makes_the_verdict_stale",
+        "tests/generation/test_audit_verdict.py::test_invalidation_of_the_scene_during_the_call_makes_the_verdict_stale",
+        "tests/generation/test_audit_verdict.py::test_invalidation_of_another_scene_during_the_call_keeps_the_verdict",
+        "tests/generation/test_audit_verdict.py::test_invalidation_before_the_call_is_behind_the_marker",
+        "tests/generation/test_audit_verdict.py::test_card_invalidation_during_a_memory_audit_keeps_the_memory_verdict",
+        "tests/generation/test_audit_verdict.py::test_latest_invalidation_rowid_is_zero_without_records",
+        "tests/generation/test_audit_verdict.py::test_commit_is_a_no_op_for_an_attempt_without_a_verdict",
+        "tests/generation/test_audit_context.py::test_invalidation_marker_is_the_latest_story_invalidation"
+      ]
+    },
+    {
+      "id": "VALID-AUDITOR-S06",
+      "requirement": "VALID-AUDITOR",
+      "scope": "Валідний З3 Ревізора пише ProseEquivalence у тій самій транзакції.",
+      "tests": [
+        "tests/generation/test_audit_verdict.py::test_valid_memory_verdict_records_the_prose_equivalence"
+      ]
+    },
+    {
+      "id": "VALID-AUDITOR-S07",
+      "requirement": "VALID-AUDITOR",
+      "scope": "Рядки розбіжності З1–З3, переповнення з кнопкою налаштувань, інша причина без кнопки; поля висновку в material_status.",
+      "tests": [
+        "tests/web/test_link_decision_ui.py::test_link_panel_actions",
+        "tests/web/test_link_decision_ui.py::test_material_status_carries_the_auditor_verdict_of_the_current_link"
+      ],
+      "manual": {
+        "procedure": "docs/verification/manual.md#scene-audit-browser",
+        "reason": "check_docs.py індексує лише pytest; Playwright case tests/web/browser/scene-audit.spec.mjs (панель «Узгодженість сцени» з двома розбіжностями, цитатами, упевненістю й «Розбіжності немає») виконується окремим runner, цей зв’язок не є доказом виконання."
+      }
+    },
+    {
+      "id": "VALID-AUDITOR-S08",
+      "requirement": "VALID-AUDITOR",
+      "scope": "Чужий, без призначення, з контрактом іншого етапу чи відсутній власний промпт Ревізора відхиляє побудову контексту до виклику текстом validate_role_prompt.",
+      "tests": [
+        "tests/generation/test_audit_context.py::test_invalid_custom_prompt_refuses_the_context",
+        "tests/generation/test_audit_context.py::test_missing_custom_prompt_version_refuses_the_context"
+      ]
+    }
+  ]
+}

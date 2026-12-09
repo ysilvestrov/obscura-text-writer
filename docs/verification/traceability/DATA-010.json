@@ -1,0 +1,36 @@
+{
+  "version": 1,
+  "scenarios": [
+    {
+      "id": "DATA-010-S01",
+      "requirement": "DATA-010",
+      "scope": "Прийняття й гонка після preview. Перевірка зазначеного сценарію; не є доказом усієї вимоги або літературного допуску.",
+      "tests": [
+        "tests/storage/test_acceptance.py::test_preview_race_rolls_back_head_and_ledger"
+      ]
+    },
+    {
+      "id": "DATA-010-S02",
+      "requirement": "DATA-010",
+      "scope": "Масове прийняття прози з меню твору (acceptance.py, prose-acceptance.js): перелік — голови прози з невалідним З2, не прийняті автором; прийняття не змінює зв'язків пізніших сцен.",
+      "tests": [
+        "tests/storage/test_prose_acceptance_bulk.py::test_all_waiting_prose_is_accepted_and_consecutive_scenes_stay_current",
+        "tests/storage/test_prose_acceptance_bulk.py::test_only_prose_is_accepted_and_fresh_prose_gets_no_record",
+        "tests/storage/test_prose_acceptance_bulk.py::test_change_after_preview_rejects_everything",
+        "tests/storage/test_prose_acceptance_bulk.py::test_nothing_waiting_gives_an_empty_preview",
+        "tests/storage/test_prose_acceptance_bulk.py::test_one_click_also_accepts_later_scenes_the_acceptance_makes_wait",
+        "tests/storage/test_prose_acceptance_bulk.py::test_model_prose_with_dependency_edges_stays_accepted",
+        "tests/storage/test_prose_acceptance_bulk.py::test_parts_arcs_and_a_changed_order_leave_nothing_waiting",
+        "tests/storage/test_prose_acceptance_bulk.py::test_second_pass_after_an_upstream_change_accepts_everything_again",
+        "tests/storage/test_prose_acceptance_bulk.py::test_preview_writes_nothing_and_an_unlisted_scene_changed_after_it_rejects_everything",
+        "tests/storage/test_prose_acceptance_bulk.py::test_scene_still_waiting_after_its_own_acceptance_stops_without_changes",
+        "tests/storage/test_prose_acceptance_bulk.py::test_http_preview_accept_and_stale_fingerprint",
+        "tests/storage/test_prose_acceptance_bulk.py::test_saved_impact_run_does_not_block_bulk_acceptance"
+      ],
+      "manual": {
+        "procedure": "docs/verification/manual.md#prose-accept-browser",
+        "reason": "check_docs.py індексує лише pytest; Playwright case tests/web/browser/prose-acceptance.spec.mjs (кнопка, підтвердження, перелік прози порожній після прийняття) виконується окремим runner, цей зв’язок не є доказом виконання."
+      }
+    }
+  ]
+}

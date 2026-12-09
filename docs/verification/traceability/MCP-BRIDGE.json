@@ -1,0 +1,629 @@
+{
+  "version": 1,
+  "scenarios": [
+    {
+      "id": "MCP-BRIDGE-S01",
+      "requirement": "MCP-BRIDGE",
+      "scope": "Недоступний сервер дає помилку інструмента з адресою; каталог даних не створюється. Перевірка зазначеного сценарію; не є доказом усієї вимоги.",
+      "tests": [
+        "tests/mcp/test_bridge.py::test_server_not_running_is_a_tool_error_with_the_address"
+      ]
+    },
+    {
+      "id": "MCP-BRIDGE-S02",
+      "requirement": "MCP-BRIDGE",
+      "scope": "Імпорт через MCP дає той самий результат, що форма; порожній виклик відхиляється. Перевірка зазначеного сценарію; не є доказом усієї вимоги.",
+      "tests": [
+        "tests/mcp/test_bridge.py::test_import_through_mcp_matches_the_form",
+        "tests/mcp/test_bridge.py::test_import_without_plan_or_characters_is_refused"
+      ]
+    },
+    {
+      "id": "MCP-BRIDGE-S03",
+      "requirement": "MCP-BRIDGE",
+      "scope": "Застаріла ревізія: 409 доходить до клієнта як помилка, чернетка не змінюється. Перевірка зазначеного сценарію; не є доказом усієї вимоги.",
+      "tests": [
+        "tests/web/test_external_draft.py::test_stale_revision_is_rejected_and_draft_unchanged",
+        "tests/mcp/test_bridge.py::test_save_draft_marks_the_external_client_and_conflicts_reach_the_chat"
+      ]
+    },
+    {
+      "id": "MCP-BRIDGE-S04",
+      "requirement": "MCP-BRIDGE",
+      "scope": "Чернетка з external_origin поточна, попередня в історії, той самий текст — нова версія; назва клієнта з --client-name або clientInfo; відбиток обов’язковий; валідація назви. Перевірка зазначеного сценарію; не є доказом усієї вимоги.",
+      "tests": [
+        "tests/web/test_external_draft.py::test_external_draft_becomes_current_and_keeps_previous",
+        "tests/web/test_external_draft.py::test_same_text_from_external_client_still_creates_a_version",
+        "tests/web/test_external_draft.py::test_external_origin_requires_fingerprint",
+        "tests/web/test_external_draft.py::test_external_origin_client_name_is_validated",
+        "tests/mcp/test_bridge.py::test_save_draft_marks_the_external_client_and_conflicts_reach_the_chat",
+        "tests/mcp/test_bridge.py::test_save_draft_takes_the_client_name_from_client_info"
+      ]
+    },
+    {
+      "id": "MCP-BRIDGE-S05",
+      "requirement": "MCP-BRIDGE",
+      "scope": "Не-loopback або не-http адреса зупиняє клієнт; loopback-адреси приймаються. Перевірка зазначеного сценарію; не є доказом усієї вимоги.",
+      "tests": [
+        "tests/mcp/test_bridge.py::test_non_loopback_url_stops_the_client",
+        "tests/mcp/test_bridge.py::test_loopback_url_is_accepted"
+      ]
+    },
+    {
+      "id": "MCP-BRIDGE-S06",
+      "requirement": "MCP-BRIDGE",
+      "scope": "Рівно тридцять інструментів; стан сцен тим самим словником, що список сцен; посилання на сцену в next_steps. Перевірка зазначеного сценарію; не є доказом усієї вимоги.",
+      "tests": [
+        "tests/mcp/test_bridge.py::test_tool_list_is_exactly_the_twenty_seven_tools",
+        "tests/mcp/test_bridge.py::test_get_story_reports_scene_states_with_the_ui_vocabulary",
+        "tests/mcp/test_bridge.py::test_next_steps_points_to_the_scene_in_obscura",
+        "tests/mcp/test_bridge.py::test_identifiers_cannot_reach_other_endpoints",
+        "tests/mcp/test_bridge.py::test_material_outside_the_list_is_refused_without_request"
+      ]
+    },
+    {
+      "id": "MCP-BRIDGE-S07",
+      "requirement": "MCP-BRIDGE",
+      "scope": "Приймання з реальним чат-клієнтом. Виконано власником 11.11.2026 у Claude Desktop (версія з Microsoft Store) проти окремого екземпляра Obscura з новим каталогом даних: інструменти доступні, імпорт, контекст і запис чернетки працюють, чернетка поточна з позначкою зовнішнього клієнта. Знайдені дефекти — #103, #104, #105. Автоматично перевіряється лише текст інструкції реєстрації (UA/EN).",
+      "tests": [
+        "tests/web/test_external_origin_ui.py::test_instructions_register_claude_code_for_every_folder"
+      ],
+      "manual": {
+        "procedure": "docs/verification/manual.md#mcp-real-client",
+        "reason": "Потрібні обліковий запис власника в Claude Desktop, Claude Code або Codex і реальна модель клієнта; автоматичний тест не може замінити клієнт третьої сторони."
+      }
+    },
+    {
+      "id": "MCP-BRIDGE-S08",
+      "requirement": "MCP-BRIDGE",
+      "scope": "Зміна карток, рейтингу чи мови твору між читанням і записом при тій самій ревізії сцени відхиляється 409. Перевірка зазначеного сценарію; не є доказом усієї вимоги.",
+      "tests": [
+        "tests/web/test_external_draft.py::test_changed_cards_between_read_and_write_are_rejected",
+        "tests/web/test_external_draft.py::test_story_level_change_after_reading_context_is_rejected"
+      ]
+    },
+    {
+      "id": "MCP-BRIDGE-S09",
+      "requirement": "MCP-BRIDGE",
+      "scope": "Проєкція пам’яті writing-context збігається з контекстом draft; відбиток збігається; список творів без кошика. Перевірка зазначеного сценарію; не є доказом усієї вимоги.",
+      "tests": [
+        "tests/web/test_writing_context.py::test_writing_context_of_scene_without_own_memory_matches_draft_context",
+        "tests/web/test_writing_context.py::test_story_list_skips_the_bin"
+      ]
+    },
+    {
+      "id": "MCP-BRIDGE-S10",
+      "requirement": "MCP-BRIDGE",
+      "scope": "Текст позначки UA/EN без розмітки; рендер у вузол рядка стану: показ для зовнішньої версії, приховування для версії автора й порожнього буфера, перемикання мови (node-тест); маршрутизація всіх змін буфера, збереження й кошика до рендера (структурна перевірка коду). Перевірка зазначеного сценарію; не є доказом усієї вимоги.",
+      "tests": [
+        "tests/web/test_external_origin_ui.py::test_external_origin_label",
+        "tests/web/test_external_origin_ui.py::test_history_and_status_row_show_the_label",
+        "tests/web/test_external_origin_ui.py::test_trashing_the_last_scene_clears_the_label"
+      ]
+    },
+    {
+      "id": "MCP-BRIDGE-S11",
+      "requirement": "MCP-BRIDGE",
+      "scope": "Ендпоінт ревізій збігається з повним view після створення, зміни голови й кошика, 404 для невідомого й архівованого твору; чисті правила порівняння, вибору новішої сцени, повідомлення, чистого буфера й планувальника з тротлінгом і відкладенням (node-тест); захист переписування по пам’яті, статуси з оновленого view, відмова збереження для сцени в кошику, підключення сторінки й тексти UA/EN (структурна перевірка коду). Взаємодію в браузері перевірено вручну 11.11.2026; перевірка зазначеного сценарію, не доказ усієї вимоги.",
+      "tests": [
+        "tests/web/test_scene_revisions_api.py::test_scene_revisions_follow_the_story_view",
+        "tests/web/test_scene_revisions_api.py::test_scene_revisions_reject_unknown_and_trashed_stories",
+        "tests/web/test_scene_sync_ui.py::test_scene_sync_rules",
+        "tests/web/test_scene_sync_ui.py::test_open_rewrite_from_memory_blocks_buffer_replacement",
+        "tests/web/test_scene_sync_ui.py::test_material_and_tab_status_come_from_the_fresh_view",
+        "tests/web/test_scene_sync_ui.py::test_buffer_flags_and_save_refusal_for_a_scene_trashed_elsewhere",
+        "tests/web/test_scene_sync_ui.py::test_workspace_loads_the_sync_and_its_notice",
+        "tests/web/test_scene_sync_ui.py::test_review_fixes_for_clean_buffers_and_saves",
+        "tests/web/test_scene_revisions_api.py::test_scene_revisions_read_old_payloads_without_revision_as_zero",
+        "tests/web/test_scene_sync_ui.py::test_cross_review_fixes_for_stale_buffers",
+        "tests/web/test_scene_revisions_api.py::test_scene_revisions_carry_the_story_revision"
+      ]
+    },
+    {
+      "id": "MCP-BRIDGE-S12",
+      "requirement": "MCP-BRIDGE",
+      "scope": "Кожен матеріал з головою й ревізією, порожній матеріал без 404, план без голови, відсутність шляхів у відповіді, читання через інструмент. Перевірка зазначеного сценарію; не є доказом усієї вимоги.",
+      "tests": [
+        "tests/web/test_scene_text.py::test_each_material_returns_text_and_current_version",
+        "tests/web/test_scene_text.py::test_missing_material_is_empty_not_404",
+        "tests/web/test_scene_text.py::test_plan_without_head_falls_back_to_beats",
+        "tests/web/test_scene_text.py::test_response_has_no_paths_or_snapshots",
+        "tests/web/test_scene_text.py::test_memory_rows_match_the_memory_table",
+        "tests/web/test_scene_text.py::test_existing_empty_memory_is_an_empty_json_array",
+        "tests/mcp/test_bridge.py::test_get_scene_text_reads_the_current_draft"
+      ]
+    },
+    {
+      "id": "MCP-BRIDGE-S13",
+      "requirement": "MCP-BRIDGE",
+      "scope": "Сценарій #108 на сервері й через інструмент: свіжі ревізія й відбиток, застаріла чернетка → 409, голова й кількість версій не змінюються. Перевірка зазначеного сценарію; не є доказом усієї вимоги.",
+      "tests": [
+        "tests/web/test_external_draft.py::test_external_draft_over_stale_draft_is_409",
+        "tests/mcp/test_bridge.py::test_save_draft_over_stale_draft_reaches_the_chat_as_409"
+      ]
+    },
+    {
+      "id": "MCP-BRIDGE-S14",
+      "requirement": "MCP-BRIDGE",
+      "scope": "Без поля → 400, явний null на сцені без чернетки, поле в записі автора відхиляється; інструмент без draft_version_id не робить запиту. Перевірка зазначеного сценарію; не є доказом усієї вимоги.",
+      "tests": [
+        "tests/web/test_external_draft.py::test_external_draft_without_draft_id_is_400",
+        "tests/web/test_external_draft.py::test_external_draft_with_null_on_scene_without_draft",
+        "tests/web/test_external_draft.py::test_author_draft_with_draft_id_is_400",
+        "tests/mcp/test_bridge.py::test_save_draft_requires_draft_version_id"
+      ]
+    },
+    {
+      "id": "MCP-BRIDGE-S15",
+      "requirement": "MCP-BRIDGE",
+      "scope": "Частини з кирилицею й емодзі склеюються в цілий текст з одним хешем; хеш пам’яті змінюється від вибору передачі; межі offset і max_chars. Перевірка зазначеного сценарію; не є доказом усієї вимоги.",
+      "tests": [
+        "tests/web/test_scene_text.py::test_long_text_comes_in_parts_with_one_hash",
+        "tests/web/test_scene_text.py::test_memory_hash_changes_with_forwarding_choice",
+        "tests/web/test_scene_text.py::test_bad_offset_or_size_is_refused"
+      ]
+    },
+    {
+      "id": "MCP-BRIDGE-S16",
+      "requirement": "MCP-BRIDGE",
+      "scope": "Збірка store відмовляє в читанні чернетки, пам’яті й плану твору понад межу. Перевірка зазначеного сценарію; не є доказом усієї вимоги.",
+      "tests": [
+        "tests/web/test_scene_text.py::test_store_edition_blocks_text_above_limit"
+      ]
+    },
+    {
+      "id": "MCP-BRIDGE-S17",
+      "requirement": "MCP-BRIDGE",
+      "scope": "Створення твору з рейтингом через сервер і через create_story; межа store не створює твору. Перевірка зазначеного сценарію; не є доказом усієї вимоги.",
+      "tests": [
+        "tests/web/test_story_start.py::test_create_story_with_rating_sets_current_and_initial",
+        "tests/web/test_story_start.py::test_create_story_without_rating_stays_unrated",
+        "tests/web/test_story_start.py::test_store_edition_refuses_rating_over_limit_and_creates_nothing",
+        "tests/mcp/test_bridge_story_start.py::test_create_story_returns_id_revision_language_rating",
+        "tests/mcp/test_bridge_story_start.py::test_create_story_over_store_limit_is_error_and_nothing_created"
+      ]
+    },
+    {
+      "id": "MCP-BRIDGE-S18",
+      "requirement": "MCP-BRIDGE",
+      "scope": "get_templates віддає файли шаблонів сторінки твору; невідома мова — без запиту. Перевірка зазначеного сценарію; не є доказом усієї вимоги.",
+      "tests": [
+        "tests/mcp/test_bridge_story_start.py::test_templates_match_static_files",
+        "tests/mcp/test_bridge_story_start.py::test_templates_unknown_language_is_refused_without_request"
+      ]
+    },
+    {
+      "id": "MCP-BRIDGE-S19",
+      "requirement": "MCP-BRIDGE",
+      "scope": "Запис плану поверх застарілого відхиляється 409 без нової версії; перевірка всього патча до першої зміни; plan_applied при гонитві. Перевірка зазначеного сценарію; не є доказом усієї вимоги.",
+      "tests": [
+        "tests/web/test_story_start.py::test_stale_plan_is_409_and_saves_no_version",
+        "tests/web/test_story_start.py::test_identical_plan_with_stale_id_is_409",
+        "tests/web/test_story_start.py::test_plan_with_current_id_is_saved",
+        "tests/web/test_story_start.py::test_plan_with_null_id_when_no_plan_version",
+        "tests/web/test_story_start.py::test_plan_version_id_without_beats_is_400",
+        "tests/web/test_story_start.py::test_bad_field_with_plan_changes_nothing",
+        "tests/web/test_story_start.py::test_race_after_plan_reports_plan_applied",
+        "tests/mcp/test_bridge_story_start.py::test_update_scene_stale_plan_is_error",
+        "tests/mcp/test_bridge_story_start.py::test_update_scene_plan_and_title",
+        "tests/mcp/test_bridge_story_start.py::test_update_scene_plan_needs_version_id_and_vice_versa",
+        "tests/mcp/test_bridge_story_start.py::test_update_scene_bad_character_id_is_refused",
+        "tests/mcp/test_bridge_story_start.py::test_metadata_only_update_does_not_reveal_the_plan_id"
+      ]
+    },
+    {
+      "id": "MCP-BRIDGE-S20",
+      "requirement": "MCP-BRIDGE",
+      "scope": "update_story по черзі; відмова мови зупиняє решту; таймаут — unknown. Перевірка зазначеного сценарію; не є доказом усієї вимоги.",
+      "tests": [
+        "tests/mcp/test_bridge_story_start.py::test_update_story_applies_title_language_rating_in_order",
+        "tests/mcp/test_bridge_story_start.py::test_update_story_stops_on_locked_language",
+        "tests/mcp/test_bridge_story_start.py::test_update_story_timeout_is_unknown",
+        "tests/mcp/test_bridge_story_start.py::test_update_story_needs_a_field",
+        "tests/mcp/test_bridge_story_start.py::test_get_story_has_revision_rating_target_and_characters"
+      ]
+    },
+    {
+      "id": "MCP-BRIDGE-S21",
+      "requirement": "MCP-BRIDGE",
+      "scope": "add_scene без плану отримує план попередньої сцени й персонажа за id. Перевірка зазначеного сценарію; не є доказом усієї вимоги.",
+      "tests": [
+        "tests/mcp/test_bridge_story_start.py::test_add_scene_without_plan_gets_previous_plan_and_characters"
+      ]
+    },
+    {
+      "id": "MCP-BRIDGE-S22",
+      "requirement": "MCP-BRIDGE",
+      "scope": "План із чату не фіксує мову твору. Перевірка зазначеного сценарію; не є доказом усієї вимоги.",
+      "tests": [
+        "tests/web/test_story_start.py::test_plan_from_chat_does_not_lock_language",
+        "tests/mcp/test_bridge_story_start.py::test_plan_from_chat_keeps_language_unlocked"
+      ]
+    },
+    {
+      "id": "MCP-BRIDGE-S23",
+      "requirement": "MCP-BRIDGE",
+      "scope": "Розбір посилання, умови відкриття й очищення адреси (node); інструмент будує адресу. Відкриття режиму на сторінці перевірено вручну в браузері 12.11.2026. Перевірка зазначеного сценарію; не є доказом усієї вимоги.",
+      "tests": [
+        "tests/web/test_ghost_mode_ui.py::test_ghost_link_parsing_and_refusals",
+        "tests/mcp/test_bridge_ghost_link.py::test_link_for_the_current_draft"
+      ]
+    },
+    {
+      "id": "MCP-BRIDGE-S24",
+      "requirement": "MCP-BRIDGE",
+      "scope": "Причини відмови stale_link і old_session (node). Перевірка зазначеного сценарію; не є доказом усієї вимоги.",
+      "tests": [
+        "tests/web/test_ghost_mode_ui.py::test_ghost_link_parsing_and_refusals"
+      ]
+    },
+    {
+      "id": "MCP-BRIDGE-S25",
+      "requirement": "MCP-BRIDGE",
+      "scope": "open_ghost_mode відмовляє без посилання; ідентифікатори до запиту; Store-збірка посилання видає. Перевірка зазначеного сценарію; не є доказом усієї вимоги.",
+      "tests": [
+        "tests/mcp/test_bridge_ghost_link.py::test_scene_without_draft_gets_no_link",
+        "tests/mcp/test_bridge_ghost_link.py::test_stale_draft_id_gets_no_link",
+        "tests/mcp/test_bridge_ghost_link.py::test_scene_of_another_story_gets_no_link",
+        "tests/mcp/test_bridge_ghost_link.py::test_store_edition_still_gets_a_link",
+        "tests/mcp/test_bridge_ghost_link.py::test_identifiers_are_checked_before_the_request",
+        "tests/mcp/test_bridge_ghost_link.py::test_next_steps_suggests_open_ghost_mode"
+      ]
+    },
+    {
+      "id": "MCP-BRIDGE-S26",
+      "requirement": "MCP-BRIDGE",
+      "scope": "get_publication: картка з revision, підписи, обкладинка без relative_path, каталог жанрів за genres_language. Перевірка зазначеного сценарію; не є доказом усієї вимоги.",
+      "tests": [
+        "tests/mcp/test_bridge_publication.py::test_get_publication_reads_card_signatures_and_genres",
+        "tests/mcp/test_bridge_publication.py::test_cover_from_a_local_png_and_bound_through_the_card",
+        "tests/web/test_publication_genres.py::test_genres_route_matches_the_catalogue",
+        "tests/web/test_publication_genres.py::test_genres_route_refuses_unknown_language"
+      ]
+    },
+    {
+      "id": "MCP-BRIDGE-S27",
+      "requirement": "MCP-BRIDGE",
+      "scope": "update_publication: лише передані поля; застаріла ревізія без PUT; порожні чи невідомі поля без запиту; ідентифікатори до запиту. Перевірка зазначеного сценарію; не є доказом усієї вимоги.",
+      "tests": [
+        "tests/mcp/test_bridge_publication.py::test_update_publication_changes_only_named_fields",
+        "tests/mcp/test_bridge_publication.py::test_stale_revision_is_refused_without_put",
+        "tests/mcp/test_bridge_publication.py::test_unknown_or_empty_fields_are_refused_without_request",
+        "tests/mcp/test_bridge_publication.py::test_identifiers_are_checked_before_the_request"
+      ]
+    },
+    {
+      "id": "MCP-BRIDGE-S28",
+      "requirement": "MCP-BRIDGE",
+      "scope": "add_signature і FB2: без жанру відмова, з автором і жанром download_url, що завантажується; підказка для 422. Перевірка зазначеного сценарію; не є доказом усієї вимоги.",
+      "tests": [
+        "tests/mcp/test_bridge_publication.py::test_fb2_needs_author_and_genre"
+      ]
+    },
+    {
+      "id": "MCP-BRIDGE-S29",
+      "requirement": "MCP-BRIDGE",
+      "scope": "upload_cover: мережеві й пристроєві шляхи без звернення до файлової системи; погані файли без запиту; не-зображення відхиляє сервер; PNG і прив’язка. Перевірка зазначеного сценарію; не є доказом усієї вимоги.",
+      "tests": [
+        "tests/mcp/test_bridge_publication.py::test_network_and_device_paths_are_refused_before_touching_files",
+        "tests/mcp/test_bridge_publication.py::test_bad_cover_files_are_refused",
+        "tests/mcp/test_bridge_publication.py::test_not_an_image_is_refused_by_obscura",
+        "tests/mcp/test_bridge_publication.py::test_cover_from_a_local_png_and_bound_through_the_card"
+      ]
+    },
+    {
+      "id": "MCP-BRIDGE-S30",
+      "requirement": "MCP-BRIDGE",
+      "scope": "export_book: незавершений твір лише з allow_incomplete; формат перевіряється до запиту. Перевірка зазначеного сценарію; не є доказом усієї вимоги.",
+      "tests": [
+        "tests/mcp/test_bridge_publication.py::test_export_of_unfinished_story_needs_permission",
+        "tests/mcp/test_bridge_publication.py::test_export_format_is_checked_before_request"
+      ]
+    },
+    {
+      "id": "MCP-BRIDGE-S31",
+      "requirement": "MCP-BRIDGE",
+      "scope": "Рішення сторінки публікації про зміни ззовні (externalPublicationChange). Підключення обробників на сторінці перевірено вручну в браузері. Перевірка зазначеного сценарію; не є доказом усієї вимоги.",
+      "tests": [
+        "tests/web/test_publication_genres.py::test_publication_page_decides_on_outside_changes"
+      ]
+    },
+    {
+      "id": "MCP-BRIDGE-S32",
+      "requirement": "MCP-BRIDGE",
+      "scope": "Поле day_change у writing-context і селектори дня в MCP-чернетці, без них у ручній. Перевірка зазначеного сценарію.",
+      "tests": [
+        "tests/generation/test_writer_day_change.py::test_mcp_writing_context_has_day_change_and_external_draft_selectors"
+      ]
+    },
+    {
+      "id": "MCP-BRIDGE-S33",
+      "requirement": "MCP-BRIDGE",
+      "scope": "get_settings: розділи з відбитками, стан ключа без значення, промпти лише з include_prompts, пресети. Перевірка зазначеного сценарію; не є доказом усієї вимоги.",
+      "tests": [
+        "tests/mcp/test_bridge_settings.py::test_get_settings_of_a_new_story",
+        "tests/mcp/test_bridge_settings.py::test_get_settings_shows_key_state_but_never_a_value",
+        "tests/mcp/test_bridge_settings.py::test_identifiers_are_checked_before_the_request"
+      ]
+    },
+    {
+      "id": "MCP-BRIDGE-S34",
+      "requirement": "MCP-BRIDGE",
+      "scope": "update_settings: лише названі поля, changed; нова сцена не блокує; зміна розділу після читання без PUT. Перевірка зазначеного сценарію; не є доказом усієї вимоги.",
+      "tests": [
+        "tests/mcp/test_bridge_settings.py::test_update_creates_a_role_and_then_changes_only_named_fields",
+        "tests/mcp/test_bridge_settings.py::test_update_writing_profile_keeps_other_fields",
+        "tests/mcp/test_bridge_settings.py::test_section_changed_after_reading_is_refused_without_put"
+      ]
+    },
+    {
+      "id": "MCP-BRIDGE-S35",
+      "requirement": "MCP-BRIDGE",
+      "scope": "key_env, промпти, classification, невідомі поля без запиту; зміна провайдера зі стандартними ключем і адресою. Перевірка зазначеного сценарію; не є доказом усієї вимоги.",
+      "tests": [
+        "tests/mcp/test_bridge_settings.py::test_forbidden_or_unknown_fields_are_refused_without_request",
+        "tests/mcp/test_bridge_settings.py::test_switching_provider_takes_the_new_providers_key_and_address"
+      ]
+    },
+    {
+      "id": "MCP-BRIDGE-S36",
+      "requirement": "MCP-BRIDGE",
+      "scope": "Нова роль без provider/model відхиляється, з ними створюється. Перевірка зазначеного сценарію; не є доказом усієї вимоги.",
+      "tests": [
+        "tests/mcp/test_bridge_settings.py::test_update_creates_a_role_and_then_changes_only_named_fields"
+      ]
+    },
+    {
+      "id": "MCP-BRIDGE-S37",
+      "requirement": "MCP-BRIDGE",
+      "scope": "Пресет: перегляд без змін, застосування з confirm; чужа назва ключа й зміна оцінювача після читання відхиляються. Перевірка зазначеного сценарію; не є доказом усієї вимоги.",
+      "tests": [
+        "tests/mcp/test_bridge_settings.py::test_preset_is_previewed_then_applied",
+        "tests/mcp/test_bridge_settings.py::test_preset_with_a_foreign_key_name_is_not_applied",
+        "tests/mcp/test_bridge_settings.py::test_evaluator_changed_after_reading_blocks_the_preset"
+      ]
+    },
+    {
+      "id": "MCP-BRIDGE-S38",
+      "requirement": "MCP-BRIDGE",
+      "scope": "Рішення сторінки налаштувань про зміни ззовні й читання вмісту без налаштованого оцінювача. Підключення обробників на сторінці перевірено вручну в браузері. Перевірка зазначеного сценарію; не є доказом усієї вимоги.",
+      "tests": [
+        "tests/web/test_settings_sync.py::test_settings_page_decides_on_outside_changes"
+      ]
+    },
+    {
+      "id": "MCP-BRIDGE-S39",
+      "requirement": "MCP-BRIDGE",
+      "scope": "Список моделей ролі: фільтр, межа 200, сортування; роль поза переліком чи ненастроєна відхиляється. Перевірка зазначеного сценарію; не є доказом усієї вимоги.",
+      "tests": [
+        "tests/mcp/test_bridge_settings.py::test_model_list_is_filtered_and_capped"
+      ]
+    },
+    {
+      "id": "MCP-BRIDGE-S40",
+      "requirement": "MCP-BRIDGE",
+      "scope": "Завдання етапу: інструкції й матеріал = контекст конвеєра, частини, відбиток; типові налаштування ролі. Перевірка зазначеного сценарію; не є доказом усієї вимоги.",
+      "tests": [
+        "tests/web/test_chat_stage_routes.py::test_memory_task_matches_pipeline_context",
+        "tests/generation/test_chat_stages.py::test_chat_role_settings_defaults_and_configured",
+        "tests/generation/test_chat_stages.py::test_make_context_system_text_is_stage_system_text"
+      ]
+    },
+    {
+      "id": "MCP-BRIDGE-S41",
+      "requirement": "MCP-BRIDGE",
+      "scope": "Пам’ять від чату: поточна версія з походженням, обгортка, 422 з усіма порушеннями без версії. Перевірка зазначеного сценарію; не є доказом усієї вимоги.",
+      "tests": [
+        "tests/web/test_chat_stage_routes.py::test_memory_result_becomes_head_with_origin",
+        "tests/web/test_chat_stage_routes.py::test_memory_result_with_violations_saves_nothing",
+        "tests/web/test_chat_stage_routes.py::test_fenced_json_is_unwrapped_with_warning",
+        "tests/mcp/test_bridge_chat_stages.py::test_memory_round_trip_through_bridge",
+        "tests/mcp/test_bridge_chat_stages.py::test_violations_reach_the_chat",
+        "tests/web/test_chat_stage_routes.py::test_no_provider_call_and_no_token_observation"
+      ]
+    },
+    {
+      "id": "MCP-BRIDGE-S42",
+      "requirement": "MCP-BRIDGE",
+      "scope": "Бриф від чату: поточний без запропонованих змін, needs_review із ними. Перевірка зазначеного сценарію; не є доказом усієї вимоги.",
+      "tests": [
+        "tests/web/test_chat_stage_routes.py::test_brief_without_proposed_changes_becomes_head",
+        "tests/web/test_chat_stage_routes.py::test_brief_with_proposed_changes_needs_review"
+      ]
+    },
+    {
+      "id": "MCP-BRIDGE-S43",
+      "requirement": "MCP-BRIDGE",
+      "scope": "Редактура від чату: prose — edited-версія; patches/review — «Правки редактора». Перевірка зазначеного сценарію; не є доказом усієї вимоги.",
+      "tests": [
+        "tests/web/test_chat_stage_routes.py::test_edit_prose_mode_saves_edited_version",
+        "tests/web/test_chat_stage_routes.py::test_edit_patches_review_goes_to_editor_proposals"
+      ]
+    },
+    {
+      "id": "MCP-BRIDGE-S44",
+      "requirement": "MCP-BRIDGE",
+      "scope": "Застаріле завдання: зміна налаштувань ролі чи повтор із тим самим відбитком → 409 без версії. Перевірка зазначеного сценарію; не є доказом усієї вимоги.",
+      "tests": [
+        "tests/web/test_chat_stage_routes.py::test_stale_task_is_rejected",
+        "tests/web/test_chat_stage_routes.py::test_same_fingerprint_twice_is_rejected",
+        "tests/mcp/test_bridge_chat_stages.py::test_unknown_stage_is_refused_without_request"
+      ]
+    },
+    {
+      "id": "MCP-BRIDGE-S45",
+      "requirement": "MCP-BRIDGE",
+      "scope": "Пам’ять, що потребує підтвердження автора (MEMORY-REUSE), → 409; без попереднього етапу → 400. Перевірка зазначеного сценарію; не є доказом усієї вимоги.",
+      "tests": [
+        "tests/web/test_chat_stage_routes.py::test_memory_reuse_approval_is_required",
+        "tests/web/test_chat_stage_routes.py::test_missing_previous_stage_is_400"
+      ]
+    },
+    {
+      "id": "MCP-BRIDGE-S46",
+      "requirement": "MCP-BRIDGE",
+      "scope": "Інструкції чернетки в writing-context; зміна промпту письменника змінює відбиток; відхилений промпт не ламає контекст; next_steps радить етапи з чату. Перевірка зазначеного сценарію; не є доказом усієї вимоги.",
+      "tests": [
+        "tests/generation/test_chat_stages.py::test_writing_context_has_draft_instructions",
+        "tests/generation/test_chat_stages.py::test_writer_prompt_change_changes_context_fingerprint",
+        "tests/generation/test_chat_stages.py::test_incompatible_writer_prompt_does_not_break_writing_context",
+        "tests/mcp/test_bridge_chat_stages.py::test_scene_context_carries_instructions",
+        "tests/mcp/test_bridge_chat_stages.py::test_next_steps_suggests_memory_after_prose"
+      ]
+    },
+    {
+      "id": "MCP-BRIDGE-S47",
+      "requirement": "MCP-BRIDGE",
+      "scope": "Перегляд без confirm: готовність, моделі, виклики, бюджет; черга порожня. Перевірка зазначеного сценарію; не є доказом усієї вимоги.",
+      "tests": [
+        "tests/mcp/test_bridge_runs.py::test_start_run_without_confirm_only_previews"
+      ]
+    },
+    {
+      "id": "MCP-BRIDGE-S48",
+      "requirement": "MCP-BRIDGE",
+      "scope": "Запуск етапу й пропозиції картки з origin=mcp і лімітом; неготовий етап і пам’ять із підтвердженням відхилено; next_steps за режимом. Перевірка зазначеного сценарію; не є доказом усієї вимоги.",
+      "tests": [
+        "tests/mcp/test_bridge_runs.py::test_start_run_with_confirm_queues_a_marked_run",
+        "tests/mcp/test_bridge_runs.py::test_unready_run_is_refused_with_reason",
+        "tests/mcp/test_bridge_runs.py::test_memory_needing_author_approval_is_refused_with_advice",
+        "tests/mcp/test_bridge_runs.py::test_publication_suggestion_run_and_result",
+        "tests/mcp/test_bridge_runs.py::test_next_steps_follow_the_story_mode",
+        "tests/web/test_bridge_run_routes.py::test_bridge_stage_run_in_obscura_mode_is_marked"
+      ]
+    },
+    {
+      "id": "MCP-BRIDGE-S49",
+      "requirement": "MCP-BRIDGE",
+      "scope": "Режим chat: відмова мосту 409 для етапу в сервері й інструменті, запуск автора проходить; audit від моста в творі chat приймається; невідома дія без запиту. Перевірка зазначеного сценарію; не є доказом усієї вимоги.",
+      "tests": [
+        "tests/web/test_bridge_run_routes.py::test_chat_mode_refuses_bridge_runs_but_not_the_author",
+        "tests/mcp/test_bridge_runs.py::test_chat_mode_and_unknown_action_are_refused",
+        "tests/web/test_bridge_run_routes.py::test_bridge_audit_in_a_chat_story_is_accepted_and_other_modes_keep_their_guards",
+        "tests/mcp/test_bridge_audit.py::test_preview_without_confirm_starts_nothing_in_a_chat_story"
+      ]
+    },
+    {
+      "id": "MCP-BRIDGE-S50",
+      "requirement": "MCP-BRIDGE",
+      "scope": "get_run: стан, дія, спроби, пропозиції; скасування власного запуску; чужий — 403 без зміни стану. Перевірка зазначеного сценарію; не є доказом усієї вимоги.",
+      "tests": [
+        "tests/mcp/test_bridge_runs.py::test_start_run_with_confirm_queues_a_marked_run",
+        "tests/mcp/test_bridge_runs.py::test_get_run_cannot_cancel_authors_run",
+        "tests/web/test_bridge_run_routes.py::test_bridge_cancels_only_its_own_run_and_never_pauses"
+      ]
+    },
+    {
+      "id": "MCP-BRIDGE-S51",
+      "requirement": "MCP-BRIDGE",
+      "scope": "Інші режими запуску й шляхи керування від моста — 403, зокрема scene у творі chat; переклад відмов. Перевірка зазначеного сценарію; не є доказом усієї вимоги.",
+      "tests": [
+        "tests/web/test_bridge_run_routes.py::test_bridge_may_not_start_other_run_kinds",
+        "tests/web/test_bridge_run_routes.py::test_bridge_cancels_only_its_own_run_and_never_pauses",
+        "tests/web/test_bridge_run_routes.py::test_run_refusals_are_translated",
+        "tests/web/test_bridge_run_routes.py::test_bridge_audit_in_a_chat_story_is_accepted_and_other_modes_keep_their_guards"
+      ]
+    },
+    {
+      "id": "MCP-BRIDGE-S52",
+      "requirement": "MCP-BRIDGE",
+      "scope": "generate_cover: обкладинка зі збереженої картки без її зміни, прив'язка через update_publication, невідома палітра без запиту, набір палітр збігається з малюванням. Перевірка зазначеного сценарію; не є доказом усієї вимоги.",
+      "tests": [
+        "tests/mcp/test_bridge_publication.py::test_generate_cover_from_the_saved_card_and_bound_through_it",
+        "tests/mcp/test_bridge_publication.py::test_generate_cover_refuses_unknown_palette_without_request",
+        "tests/mcp/test_bridge_publication.py::test_bridge_palettes_match_the_renderer"
+      ]
+    },
+    {
+      "id": "MCP-BRIDGE-S53",
+      "requirement": "MCP-BRIDGE",
+      "scope": "get_guide: текст скіла з переліком довідок, текст довідки, відмова з переліком на невідомі й шляхові назви, помилка без плагіна, згадка в INSTRUCTIONS. Перевірка зазначеного сценарію; не є доказом усієї вимоги.",
+      "tests": [
+        "tests/mcp/test_bridge_guide.py::test_get_guide_returns_skill_and_reference_names",
+        "tests/mcp/test_bridge_guide.py::test_get_guide_reference",
+        "tests/mcp/test_bridge_guide.py::test_get_guide_refuses_unknown",
+        "tests/mcp/test_bridge_guide.py::test_get_guide_without_plugin",
+        "tests/mcp/test_bridge_guide.py::test_instructions_name_get_guide",
+        "tests/mcp/test_bridge_guide.py::test_get_guide_serves_revise_skill_and_references",
+        "tests/mcp/test_bridge_guide.py::test_get_guide_revise_reference",
+        "tests/mcp/test_bridge_guide.py::test_get_guide_revise_local_edit_points_to_fact_change_through_guide"
+      ]
+    },
+    {
+      "id": "MCP-BRIDGE-S54",
+      "requirement": "MCP-BRIDGE",
+      "scope": "start_run(action=audit): перегляд без запуску в творі chat, згода з показаним відбитком (книга й сцена), відмова без відбитка чи з давнім, cost хмарного Ревізора, перелік дій; get_run зупиненої валідації з audit_scope і checkpoint. Перевірка зазначеного сценарію; не є доказом усієї вимоги.",
+      "tests": [
+        "tests/mcp/test_bridge_audit.py::test_preview_without_confirm_starts_nothing_in_a_chat_story",
+        "tests/mcp/test_bridge_audit.py::test_confirm_starts_book_validation_with_the_previewed_fingerprint",
+        "tests/mcp/test_bridge_audit.py::test_scene_id_selects_the_scene_scope",
+        "tests/mcp/test_bridge_audit.py::test_confirm_needs_the_fingerprint_of_the_shown_preview",
+        "tests/mcp/test_bridge_audit.py::test_cloud_preview_carries_the_upper_bound_of_cost",
+        "tests/mcp/test_bridge_audit.py::test_get_run_of_a_stopped_book_validation_names_the_scene",
+        "tests/mcp/test_bridge_settings.py::test_start_run_lists_the_audit_action"
+      ]
+    },
+    {
+      "id": "MCP-BRIDGE-S55",
+      "requirement": "MCP-BRIDGE",
+      "scope": "update_characters rename: перегляд без запису, згода зберігає ID і додає «Інше ім'я:» з origin author; маркер з розміткою дописується. Перевірка зазначеного сценарію; не є доказом усієї вимоги.",
+      "tests": [
+        "tests/mcp/test_bridge_characters.py::test_rename_preview_writes_nothing_and_confirm_keeps_the_old_name",
+        "tests/mcp/test_bridge_characters.py::test_keep_old_name_joins_an_existing_marker_line_with_its_markup"
+      ]
+    },
+    {
+      "id": "MCP-BRIDGE-S56",
+      "requirement": "MCP-BRIDGE",
+      "scope": "update_characters: unresolved_scenes для плану й «Знайомий з:», відмова згоди без запису, давня ревізія, невідомі ID і хибні зміни. Перевірка зазначеного сценарію; не є доказом усієї вимоги.",
+      "tests": [
+        "tests/mcp/test_bridge_characters.py::test_removing_a_name_a_plan_still_uses_is_refused_even_with_confirm",
+        "tests/mcp/test_bridge_characters.py::test_stale_revision_and_unknown_ids_are_refused_without_a_write",
+        "tests/mcp/test_bridge_characters.py::test_set_entry_leaving_from_scene_clears_the_scene_and_bad_changes_name_their_number"
+      ]
+    },
+    {
+      "id": "MCP-BRIDGE-S57",
+      "requirement": "MCP-BRIDGE",
+      "scope": "update_characters: нова картка й відомість from_scene з origin author; вихід із from_scene очищає сцену. Перевірка зазначеного сценарію; не є доказом усієї вимоги.",
+      "tests": [
+        "tests/mcp/test_bridge_characters.py::test_add_character_and_entry_from_scene",
+        "tests/mcp/test_bridge_characters.py::test_set_entry_leaving_from_scene_clears_the_scene_and_bad_changes_name_their_number"
+      ]
+    },
+    {
+      "id": "MCP-BRIDGE-S58",
+      "requirement": "MCP-BRIDGE",
+      "scope": "Доповнення пам’яті й перевірка фактів із чату",
+      "tests": [
+        "tests/mcp/test_bridge_fact_check.py::test_preview_then_confirm_in_every_mode",
+        "tests/mcp/test_bridge_fact_check.py::test_one_scene",
+        "tests/mcp/test_bridge_fact_check.py::test_confirm_needs_the_fingerprint_the_author_saw",
+        "tests/mcp/test_bridge_fact_check.py::test_unknown_scene_starts_nothing",
+        "tests/mcp/test_bridge_fact_check.py::test_get_run_has_the_summary",
+        "tests/mcp/test_bridge_fact_check.py::test_findings_are_read_only",
+        "tests/mcp/test_bridge_fact_check.py::test_chat_changes_no_threshold_and_no_finding",
+        "tests/mcp/test_bridge_fact_check.py::test_tools_and_actions"
+      ]
+    },
+    {
+      "id": "MCP-BRIDGE-S59",
+      "requirement": "MCP-BRIDGE",
+      "scope": "open_character_search, етап character_extract, усі режими, помилки інструмента.",
+      "tests": [
+        "tests/mcp/test_bridge_chat_extract.py::test_character_search_by_the_chat",
+        "tests/mcp/test_bridge_chat_extract.py::test_stage_scope_of_character_extract",
+        "tests/mcp/test_bridge_chat_extract.py::test_changed_prose_points_to_open_character_search"
+      ]
+    },
+    {
+      "id": "MCP-BRIDGE-S60",
+      "requirement": "MCP-BRIDGE",
+      "scope": "set_memory_limit, memory зі story_id, збереження зі scene_id завдання.",
+      "tests": [
+        "tests/mcp/test_bridge_chat_extract.py::test_memory_of_a_range_by_the_chat",
+        "tests/mcp/test_bridge_chat_extract.py::test_memory_scene_task_unchanged"
+      ]
+    }
+  ]
+}

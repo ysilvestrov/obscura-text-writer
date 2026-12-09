@@ -1,0 +1,34 @@
+{
+  "version": 1,
+  "scenarios": [
+    {
+      "id": "R23-APPLY-S01",
+      "requirement": "R23-APPLY",
+      "scope": "Draft-only publication and no self stale.",
+      "tests": [
+        "tests/storage/test_rewrite_apply.py::test_accept_rewrite_draft_is_current_and_notes_clear",
+        "tests/storage/test_rewrite_apply.py::test_partial_apply_and_second_application_is_blocked"
+      ]
+    },
+    {
+      "id": "R23-APPLY-S02",
+      "requirement": "R23-APPLY",
+      "scope": "Atomic rollback, CAS and concurrent notes.",
+      "tests": [
+        "tests/storage/test_rewrite_apply.py::test_changed_notes_do_not_get_cleared",
+        "tests/storage/test_rewrite_apply.py::test_note_race_during_result_blob_write_preserves_other_tab",
+        "tests/storage/test_rewrite_apply.py::test_notes_insert_failure_rolls_back_draft_decision_and_catalog",
+        "tests/storage/test_rewrite_apply.py::test_identical_text_new_head_id_blocks_old_proposal"
+      ]
+    },
+    {
+      "id": "R23-APPLY-S03",
+      "requirement": "R23-APPLY",
+      "scope": "Reject without duplicate version and retain notes.",
+      "tests": [
+        "tests/storage/test_rewrite_apply.py::test_reject_all_keeps_source_and_notes_without_new_version",
+        "tests/web/test_rewrite_review_api.py::test_rewrite_review_api_and_wrong_scene"
+      ]
+    }
+  ]
+}

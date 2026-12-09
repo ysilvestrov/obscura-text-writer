@@ -1,0 +1,13 @@
+{
+  "version": 1,
+  "scenarios": [
+    {
+      "id": "EDIT-WORKFLOW-S01",
+      "requirement": "EDIT-WORKFLOW",
+      "scope": "Спільний diff кожної сцени і явне продовження. Перевірка зазначеного сценарію; не є доказом усієї вимоги або літературного допуску.",
+      "tests": [
+        "tests/generation/test_editor_workflow.py::test_two_scenes_wait_for_one_review_each_then_continue_memory"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,13 @@
+{
+  "version": 1,
+  "scenarios": [
+    {
+      "id": "DATA-002-S01",
+      "requirement": "DATA-002",
+      "scope": "Підготовка структури. Перевірка зазначеного сценарію; не є доказом усієї вимоги або літературного допуску.",
+      "tests": [
+        "tests/authoring/test_blueprints.py::test_blueprint_is_proposal_until_apply"
+      ]
+    }
+  ]
+}

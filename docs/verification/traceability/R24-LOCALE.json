@@ -1,0 +1,26 @@
+{
+  "version": 1,
+  "scenarios": [
+    {
+      "id": "R24-LOCALE-S01",
+      "requirement": "R24-LOCALE",
+      "scope": "R-24: мовний вибір, каталог і presentation guards; не доказ літературної якості чи реальної поведінки моделей.",
+      "tests": [
+        "tests/web/test_localization.py::test_locale_selection_and_catalog",
+        "tests/web/test_localization.py::test_english_library_and_saved_override"
+      ]
+    },
+    {
+      "id": "R24-LOCALE-S02",
+      "requirement": "R24-LOCALE",
+      "scope": "R-24: мовний вибір, каталог і presentation guards; не доказ літературної якості чи реальної поведінки моделей.",
+      "tests": [
+        "tests/web/test_localization.py::test_live_locale_bindings"
+      ],
+      "manual": {
+        "procedure": "docs/verification/manual.md#r24-localization",
+        "reason": "Node/API не підтверджують геометрію, повний keyboard/focus і всі браузерні поверхні."
+      }
+    }
+  ]
+}

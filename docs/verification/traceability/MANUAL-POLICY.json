@@ -1,0 +1,23 @@
+{
+  "version": 1,
+  "scenarios": [
+    {
+      "id": "MANUAL-POLICY-S01",
+      "requirement": "MANUAL-POLICY",
+      "scope": "Регресія ручного save та UI feedback, без модельних викликів.",
+      "tests": [
+        "tests/web/test_manual_draft.py::test_manual_text_after_hidden_memory_is_fresh_without_revalidating_old_versions",
+        "tests/web/test_manual_draft.py::test_manual_draft_conflict_preserves_head_and_history_and_invalidates_dependents",
+        "tests/web/test_manual_draft.py::test_manual_prose_policy_does_not_hide_review_after_story_style_changes"
+      ]
+    },
+    {
+      "id": "MANUAL-POLICY-S02",
+      "requirement": "MANUAL-POLICY",
+      "scope": "Ручна правка generated brief з forwarding: publication/review/CAS, без моделей.",
+      "tests": [
+        "tests/web/test_manual_brief.py::test_edit_generated_brief_after_forwarding_can_save_with_cas_and_review"
+      ]
+    }
+  ]
+}

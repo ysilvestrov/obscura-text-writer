@@ -1,0 +1,29 @@
+{
+  "version": 1,
+  "scenarios": [
+    {
+      "id": "UI-FEEDBACK-S01",
+      "requirement": "UI-FEEDBACK",
+      "scope": "Регресія ручного save та UI feedback, без модельних викликів.",
+      "tests": [
+        "tests/web/test_editor_buffers.py::test_editor_buffers_keep_revision_and_typing_during_save"
+      ]
+    },
+    {
+      "id": "UI-FEEDBACK-S03",
+      "requirement": "UI-FEEDBACK",
+      "scope": "Словник стану сцени для списку й рядка стану.",
+      "tests": [
+        "tests/web/test_workspace_status_ui.py::test_scene_status_vocabulary"
+      ]
+    },
+    {
+      "id": "UI-FEEDBACK-S02",
+      "requirement": "UI-FEEDBACK",
+      "scope": "Регресія ручного save та UI feedback, без модельних викликів.",
+      "tests": [
+        "tests/web/test_notices.py::test_notices_close_and_scene_selection"
+      ]
+    }
+  ]
+}

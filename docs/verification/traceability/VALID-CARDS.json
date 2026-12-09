@@ -1,0 +1,87 @@
+{
+  "version": 1,
+  "scenarios": [
+    {
+      "id": "VALID-CARDS-S01",
+      "requirement": "VALID-CARDS",
+      "scope": "Правило (г): інвалідація знімає побудову й висновки автора; пізніший валідний висновок перемагає за rowid; пізніша розбіжність лишається.",
+      "tests": [
+        "tests/storage/test_link_invalidation.py::test_invalidation_unchecks_construction_and_author_verdicts",
+        "tests/storage/test_link_invalidation.py::test_approval_right_after_invalidation_wins",
+        "tests/storage/test_link_invalidation.py::test_invalidation_keeps_a_later_discrepancy"
+      ]
+    },
+    {
+      "id": "VALID-CARDS-S02",
+      "requirement": "VALID-CARDS",
+      "scope": "Інвалідація з іншим чи старим відбитком не діє; нова генерація знову валідна.",
+      "tests": [
+        "tests/storage/test_link_invalidation.py::test_invalidation_with_old_fingerprint_is_inert",
+        "tests/storage/test_link_invalidation.py::test_invalidation_for_another_fingerprint_does_not_apply"
+      ]
+    },
+    {
+      "id": "VALID-CARDS-S03",
+      "requirement": "VALID-CARDS",
+      "scope": "POST /links/invalidate: усе або нічого, 404 і 422 без запису, пропуск missing/unavailable, відповідь scene_ids.",
+      "tests": [
+        "tests/web/test_card_invalidation.py::test_invalidate_route_unchecks_scenes",
+        "tests/web/test_card_invalidation.py::test_invalidate_route_refuses_foreign_or_unknown_scenes",
+        "tests/storage/test_link_invalidation.py::test_invalidation_skips_missing_links"
+      ]
+    },
+    {
+      "id": "VALID-CARDS-S04",
+      "requirement": "VALID-CARDS",
+      "scope": "PUT characters: changed_character_ids і dependent_scene_ids (склад, оповідач, вилучена картка, лише сцени із завданням); збереження саме валідності не змінює.",
+      "tests": [
+        "tests/web/test_card_invalidation.py::test_character_save_reports_changed_and_dependent",
+        "tests/web/test_card_invalidation.py::test_saving_cards_alone_changes_no_link"
+      ],
+      "manual": {
+        "procedure": "docs/verification/manual.md#card-invalidation-browser",
+        "reason": "check_docs.py індексує лише pytest; Playwright cases tests/web/browser/card-invalidation.spec.mjs (діалог після збереження картки, «Так» і «Ні») виконуються окремим runner, цей зв’язок не є доказом виконання."
+      }
+    },
+    {
+      "id": "VALID-CARDS-S05",
+      "requirement": "VALID-CARDS",
+      "scope": "Зміни локацій: dependent_scene_ids за показаними локаціями й околицею до/після; dismiss і незмінний опис — порожньо.",
+      "tests": [
+        "tests/web/test_card_invalidation.py::test_location_change_reports_dependent"
+      ],
+      "manual": {
+        "procedure": "docs/verification/manual.md#card-invalidation-browser",
+        "reason": "check_docs.py індексує лише pytest; Playwright case tests/web/browser/card-invalidation.spec.mjs (діалог після збереження опису локації й «Так») виконується окремим runner, цей зв’язок не є доказом виконання."
+      }
+    },
+    {
+      "id": "VALID-CARDS-S06",
+      "requirement": "VALID-CARDS",
+      "scope": "Модель LinkInvalidation відхиляє невідповідні відбитки, З3 й іншу причину; fsck invalid_link_invalidation.",
+      "tests": [
+        "tests/storage/test_link_records.py::test_fsck_reports_foreign_invalidation",
+        "tests/storage/test_link_records.py::test_invalidation_rejects_links_without_fingerprints"
+      ]
+    },
+    {
+      "id": "VALID-CARDS-S07",
+      "requirement": "VALID-CARDS",
+      "scope": "Правило (г): старший висновок Ревізора discrepancy чи unavailable для З1/З2 стає unchecked після підтвердженої інвалідації, З3 не зачіпається, наступна перевірка сцени знову викликає Ревізора.",
+      "tests": [
+        "tests/storage/test_link_invalidation.py::test_invalidation_unchecks_an_older_auditor_discrepancy",
+        "tests/storage/test_link_invalidation.py::test_invalidation_unchecks_an_older_auditor_overflow",
+        "tests/storage/test_link_invalidation.py::test_invalidation_leaves_an_auditor_memory_verdict",
+        "tests/generation/test_audit_run.py::test_check_after_card_invalidation_calls_the_auditor_again"
+      ]
+    },
+    {
+      "id": "VALID-CARDS-S08",
+      "requirement": "VALID-CARDS",
+      "scope": "Позначка залежних сцен з чату: без mark_unchecked відмова без запису, false лишає сцени валідними, true позначає обидві. Перевірка зазначеного сценарію; не є доказом усієї вимоги.",
+      "tests": [
+        "tests/mcp/test_bridge_characters.py::test_dependent_scenes_need_the_authors_answer_and_only_yes_unchecks_them"
+      ]
+    }
+  ]
+}

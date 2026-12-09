@@ -1,0 +1,23 @@
+{
+  "version": 1,
+  "scenarios": [
+    {
+      "id": "R23-ANNOTATION-UI-S01",
+      "requirement": "R23-ANNOTATION-UI",
+      "scope": "Local transaction mapping and document history, not collaborative edits.",
+      "tests": [
+        "tests/web/test_comments_ui.py::test_comment_mapping_and_document_history"
+      ]
+    },
+    {
+      "id": "R23-ANNOTATION-UI-S02",
+      "requirement": "R23-ANNOTATION-UI",
+      "scope": "Real browser popover/Save/touch/locale and conflict.",
+      "manual": {
+        "procedure": "docs/verification/manual.md#r23-comments",
+        "reason": "Playwright desktop/mobile executes separately from pytest; record actual runner results."
+      },
+      "tests": []
+    }
+  ]
+}

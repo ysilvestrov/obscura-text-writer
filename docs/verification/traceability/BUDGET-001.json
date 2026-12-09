@@ -1,0 +1,21 @@
+{
+  "version": 1,
+  "scenarios": [
+    {
+      "id": "BUDGET-001-S01",
+      "requirement": "BUDGET-001",
+      "scope": "Конкурентні резерви. Перевірка зазначеного сценарію; не є доказом усієї вимоги або літературного допуску.",
+      "tests": [
+        "tests/billing/test_ledger.py::test_atomic_reservation_and_run_cap"
+      ]
+    },
+    {
+      "id": "BUDGET-001-S02",
+      "requirement": "BUDGET-001",
+      "scope": "Відсутній або прострочений тариф. Перевірка зазначеного сценарію; не є доказом усієї вимоги або літературного допуску.",
+      "tests": [
+        "tests/billing/test_ledger.py::test_expired_tariff_and_manual_source_required"
+      ]
+    }
+  ]
+}

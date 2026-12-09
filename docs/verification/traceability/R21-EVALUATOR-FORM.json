@@ -1,0 +1,28 @@
+{
+  "version": 1,
+  "scenarios": [
+    {
+      "id": "R21-EVALUATOR-FORM-S01",
+      "requirement": "R21-EVALUATOR-FORM",
+      "scope": "R-21: конкретні guards і контракт форми; без доказу літературної якості чи поведінки реальних моделей.",
+      "tests": [
+        "tests/web/test_settings_workspace.py::test_settings_workspace_regressions",
+        "tests/web/test_evaluator_toggle_ui.py::test_off_switch_works_with_unfinished_json"
+      ],
+      "manual": {
+        "procedure": "docs/verification/manual.md#r21-settings",
+        "reason": "Node/API guards не підтверджують компонування, клавіатурний фокус і всю інтеграцію DOM."
+      }
+    },
+    {
+      "id": "R21-EVALUATOR-FORM-S02",
+      "requirement": "R21-EVALUATOR-FORM",
+      "scope": "R-21: конкретні guards і контракт форми; без доказу літературної якості чи поведінки реальних моделей.",
+      "tests": [
+        "tests/web/test_settings_workspace.py::test_settings_workspace_regressions",
+        "tests/web/test_evaluation.py::test_candidate_profile_is_not_presented_as_quality_pass",
+        "tests/web/test_evaluation.py::test_block_metadata_and_manual_enqueue_explain_original_cause"
+      ]
+    }
+  ]
+}

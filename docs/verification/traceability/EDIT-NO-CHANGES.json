@@ -1,0 +1,21 @@
+{
+  "version": 1,
+  "scenarios": [
+    {
+      "id": "EDIT-NO-CHANGES-S01",
+      "requirement": "EDIT-NO-CHANGES",
+      "scope": "Порожня відповідь редактора правок. Перевірка зазначеного сценарію; не є доказом усієї вимоги або літературного допуску.",
+      "tests": [
+        "tests/generation/test_copyedit_review.py::test_no_changes_cannot_be_accepted_or_auto_published"
+      ]
+    },
+    {
+      "id": "EDIT-NO-CHANGES-S02",
+      "requirement": "EDIT-NO-CHANGES",
+      "scope": "Автор відхиляє запропоновані зміни. Перевірка зазначеного сценарію; не є доказом усієї вимоги або літературного допуску.",
+      "tests": [
+        "tests/generation/test_copyedit_review.py::test_auto_records_all_and_author_can_revise_to_empty_selection"
+      ]
+    }
+  ]
+}

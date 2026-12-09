@@ -1,0 +1,16 @@
+{
+  "version": 1,
+  "scenarios": [
+    {
+      "id": "EXPORT-CLEAN-S01",
+      "requirement": "EXPORT-CLEAN",
+      "scope": "Чистий авторський експорт у семи форматах; попередження лише в окремому manifest; мітки імпорту DOCX не є службовими вставками.",
+      "tests": [
+        "tests/authoring/test_clean_publication.py::test_author_approved_stale_book_has_no_internal_warning_in_content_or_metadata",
+        "tests/authoring/test_clean_publication.py::test_empty_author_approved_book_remains_valid_without_internal_placeholder",
+        "tests/authoring/test_docx_exports.py::test_docx_incomplete_without_service_words",
+        "tests/authoring/test_exports.py::test_export_blocks_partial_stale_or_missing_scene_by_default"
+      ]
+    }
+  ]
+}

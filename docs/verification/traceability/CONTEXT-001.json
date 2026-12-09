@@ -1,0 +1,13 @@
+{
+  "version": 1,
+  "scenarios": [
+    {
+      "id": "CONTEXT-001-S01",
+      "requirement": "CONTEXT-001",
+      "scope": "Контекст завеликий. Перевірка зазначеного сценарію; не є доказом усієї вимоги або літературного допуску.",
+      "tests": [
+        "tests/generation/test_context.py::test_budget_overflow_is_explicit"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,14 @@
+{
+  "version": 1,
+  "scenarios": [
+    {
+      "id": "DATA-RENAME-S01",
+      "requirement": "DATA-RENAME",
+      "scope": "CAS/no-op/валідація/кошик та inline введення без зміни рукопису.",
+      "tests": [
+        "tests/web/test_story_title.py::test_rename_story_preserves_materials_and_checks_revision",
+        "tests/web/test_story_title.py::test_story_title_ui_preserves_input_and_scene_buffer"
+      ]
+    }
+  ]
+}

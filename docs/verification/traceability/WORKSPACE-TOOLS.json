@@ -1,0 +1,60 @@
+{
+  "version": 1,
+  "scenarios": [
+    {
+      "id": "WORKSPACE-TOOLS-S01",
+      "requirement": "WORKSPACE-TOOLS",
+      "scope": "Розмітка верхнього рядка й меню, зокрема пункт «Валідація книги»; клавіатура — у ручній процедурі.",
+      "tests": [
+        "tests/web/test_workspace_layout_ui.py::test_story_toolbar_has_three_icon_actions_and_a_disclosure_menu"
+      ],
+      "manual": {
+        "procedure": "docs/verification/manual.md#workspace-layout",
+        "reason": "Playwright workspace-layout/impact/sequential-review/review-evidence запускаються вручну; check_docs.py індексує лише pytest IDs."
+      }
+    },
+    {
+      "id": "WORKSPACE-TOOLS-S02",
+      "requirement": "WORKSPACE-TOOLS",
+      "scope": "Розділи сцени й сховище стану; браузерна частина — у ручній процедурі.",
+      "tests": [
+        "tests/web/test_workspace_layout_ui.py::test_side_panel_holds_only_scene_sections",
+        "tests/web/test_tool_sections_ui.py::test_scene_sections_remember_their_state_without_requiring_storage"
+      ],
+      "manual": {
+        "procedure": "docs/verification/manual.md#workspace-layout",
+        "reason": "Playwright workspace-layout/impact/sequential-review/review-evidence запускаються вручну; check_docs.py індексує лише pytest IDs."
+      }
+    },
+    {
+      "id": "WORKSPACE-TOOLS-S03",
+      "requirement": "WORKSPACE-TOOLS",
+      "scope": "Форматування рядка бюджету UA/EN.",
+      "tests": [
+        "tests/web/test_story_menu_ui.py::test_menu_budget_line"
+      ]
+    },
+    {
+      "id": "WORKSPACE-TOOLS-S04",
+      "requirement": "WORKSPACE-TOOLS",
+      "scope": "Приховування оцінювання без оцінювача; браузерна перевірка.",
+      "tests": [],
+      "manual": {
+        "procedure": "docs/verification/manual.md#workspace-layout",
+        "reason": "Playwright workspace-layout/impact/sequential-review/review-evidence запускаються вручну; check_docs.py індексує лише pytest IDs."
+      }
+    },
+    {
+      "id": "WORKSPACE-TOOLS-S05",
+      "requirement": "WORKSPACE-TOOLS",
+      "scope": "Кнопка-іконка видалення біля обраної сцени: спільні запобіжники з кнопкою під редактором, доступна назва, прибирання без обраної сцени; розміщення й видалення — у браузері.",
+      "tests": [
+        "tests/web/test_trash_api.py::test_trash_ui_preserves_unsaved_buffers"
+      ],
+      "manual": {
+        "procedure": "docs/verification/manual.md#scene-delete-browser",
+        "reason": "check_docs.py індексує лише pytest; Playwright cases tests/web/browser/scene-delete.spec.mjs виконуються окремим runner, цей зв’язок не є доказом виконання."
+      }
+    }
+  ]
+}

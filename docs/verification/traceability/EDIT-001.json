@@ -1,0 +1,21 @@
+{
+  "version": 1,
+  "scenarios": [
+    {
+      "id": "EDIT-001-S01",
+      "requirement": "EDIT-001",
+      "scope": "Неоднозначний якір. Перевірка зазначеного сценарію; не є доказом усієї вимоги або літературного допуску.",
+      "tests": [
+        "tests/generation/test_evidence_protocols.py::test_copyedit_patches_are_anchored_nonoverlapping_and_preserve_numbers"
+      ]
+    },
+    {
+      "id": "EDIT-001-LIMITS",
+      "requirement": "EDIT-001",
+      "scope": "Граничні розміри схеми, окремо від літературних guards.",
+      "tests": [
+        "tests/test_spec_traceability.py::test_copyedit_numeric_boundaries"
+      ]
+    }
+  ]
+}

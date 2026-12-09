@@ -1,0 +1,116 @@
+{
+  "version": 1,
+  "scenarios": [
+    {
+      "id": "VALID-MEMORY-S01",
+      "requirement": "VALID-MEMORY",
+      "scope": "Рішення для З3: авторський висновок і ProseEquivalence у тій самій транзакції; API; fsck invalid_prose_equivalence.",
+      "tests": [
+        "tests/memory/test_prose_equivalence.py::test_author_keeps_memory_after_prose_edit",
+        "tests/web/test_link_decisions.py::test_author_keeps_memory_through_the_api",
+        "tests/storage/test_link_records.py::test_fsck_reports_foreign_equivalence"
+      ]
+    },
+    {
+      "id": "VALID-MEMORY-S02",
+      "requirement": "VALID-MEMORY",
+      "scope": "Рівноцінні пари знімають блокування й підтвердження наступної сцени; транзитивне замикання в межах сцени.",
+      "tests": [
+        "tests/memory/test_prose_equivalence.py::test_kept_memory_unblocks_the_next_scene",
+        "tests/memory/test_prose_equivalence.py::test_equivalence_chain_is_transitive",
+        "tests/memory/test_prose_equivalence.py::test_equivalent_pairs_close_a_chain_within_one_scene"
+      ]
+    },
+    {
+      "id": "VALID-MEMORY-S03",
+      "requirement": "VALID-MEMORY",
+      "scope": "Пам’ять без знімка можна залишити; рівноцінність не пишеться; наступна сцена розблокована.",
+      "tests": [
+        "tests/memory/test_prose_equivalence.py::test_memory_without_snapshot_can_be_kept"
+      ]
+    },
+    {
+      "id": "VALID-MEMORY-S04",
+      "requirement": "VALID-MEMORY",
+      "scope": "Механічний перенос: власні записи й memory_digest без змін, валідність незмінна, пропуск без пам’яті, CAS-повтор, серія, крок не ставить переносу.",
+      "tests": [
+        "tests/memory/test_memory_carry.py::test_carry_journal_extends_the_new_previous_journal_with_own_events",
+        "tests/memory/test_memory_carry.py::test_carry_keeps_own_events_and_digest",
+        "tests/memory/test_memory_carry.py::test_carry_does_not_launder_memory_links",
+        "tests/memory/test_memory_carry.py::test_carry_keeps_the_memory_link_of_a_hand_edited_scene",
+        "tests/memory/test_memory_carry.py::test_carry_step_enqueues_no_carry",
+        "tests/memory/test_memory_carry.py::test_carry_skips_scene_without_memory",
+        "tests/memory/test_memory_carry.py::test_carry_step_respects_scene_revision",
+        "tests/memory/test_memory_carry.py::test_carry_through_merge_and_series_start",
+        "tests/memory/test_memory_carry.py::test_carried_memory_keeps_the_source_run_of_its_memory"
+      ]
+    },
+    {
+      "id": "VALID-MEMORY-S05",
+      "requirement": "VALID-MEMORY",
+      "scope": "Невдалий перенос: checkpoint, carry_failed, відмова рішення 409, тексти зі сценою, нова пам’ять продовжує; зупинка на злитті.",
+      "tests": [
+        "tests/memory/test_memory_carry.py::test_carry_fails_on_missing_claim",
+        "tests/memory/test_memory_carry.py::test_new_memory_clears_carry_failed_and_continues",
+        "tests/memory/test_memory_carry.py::test_carry_reasons_name_the_scene_and_action",
+        "tests/memory/test_memory_carry.py::test_stop_warning_names_the_real_reason",
+        "tests/memory/test_memory_carry.py::test_scenes_after_a_failed_carry_wait_for_it",
+        "tests/memory/test_memory_carry.py::test_carry_through_merge_and_series_start"
+      ]
+    },
+    {
+      "id": "VALID-MEMORY-S06",
+      "requirement": "VALID-MEMORY",
+      "scope": "Відмова «Пам’ять переноситься»: readiness, контекст, чернетка й результат етапу з чату 409; запуск, що виконується, не відмовляє.",
+      "tests": [
+        "tests/memory/test_memory_carry.py::test_model_stages_refused_while_carrying",
+        "tests/memory/test_memory_carry.py::test_chat_stage_result_refused_while_carrying",
+        "tests/memory/test_memory_carry.py::test_carry_reasons_name_the_scene_and_action",
+        "tests/generation/test_memory_carry_run.py::test_one_run_generates_three_scenes_without_refusal"
+      ]
+    },
+    {
+      "id": "VALID-MEMORY-S07",
+      "requirement": "VALID-MEMORY",
+      "scope": "Черга переносу: витіснення, request_id з ревізією голови, зупинений перенос (продовження, скасування й невдалого), рестарт → queued або cancelled, перенос після підтвердження злиття, source_run_id, публічний API 422, MCP без режиму.",
+      "tests": [
+        "tests/memory/test_memory_carry.py::test_carry_restarts_from_an_earlier_change",
+        "tests/memory/test_memory_carry.py::test_selecting_a_memory_again_carries_again",
+        "tests/memory/test_memory_carry.py::test_stalled_carry_keeps_its_scenes_pending",
+        "tests/generation/test_memory_carry_run.py::test_restart_requeues_a_carry",
+        "tests/generation/test_memory_carry_run.py::test_restart_finishes_a_requested_cancel_of_a_carry",
+        "tests/memory/test_memory_carry.py::test_stalled_carry_can_be_resumed_or_cancelled",
+        "tests/memory/test_memory_carry.py::test_confirming_a_merge_carries_the_scenes_after_it",
+        "tests/memory/test_memory_carry.py::test_carried_memory_keeps_the_source_run_of_its_memory",
+        "tests/web/test_memory_carry_api.py::test_public_runs_api_refuses_memory_carry",
+        "tests/web/test_memory_carry_api.py::test_mcp_start_run_cannot_name_the_carry"
+      ]
+    },
+    {
+      "id": "VALID-MEMORY-S08",
+      "requirement": "VALID-MEMORY",
+      "scope": "Рядки й дії панелі для З3 і недоступних зв’язків (pendingLinks: зокрема «Перебудувати пам’ять» і дії зупиненого переносу), previous_scene_id і carry_run у перегляді твору.",
+      "tests": [
+        "tests/web/test_link_decision_ui.py::test_link_panel_actions",
+        "tests/web/test_link_decisions.py::test_story_view_names_the_previous_scene_without_memory",
+        "tests/memory/test_memory_carry.py::test_stalled_carry_can_be_resumed_or_cancelled"
+      ],
+      "manual": {
+        "procedure": "docs/verification/manual.md#link-decision-browser",
+        "reason": "check_docs.py індексує лише pytest; другий і третій Playwright cases tests/web/browser/link-decision.spec.mjs («Залишити попередню пам’ять» розблоковує наступну сцену; «Створити пам’ять» відкриває попередню сцену й питає згоди) виконуються окремим runner, цей зв’язок не є доказом виконання."
+      }
+    },
+    {
+      "id": "VALID-MEMORY-S09",
+      "requirement": "VALID-MEMORY",
+      "scope": "MCP keep_scene_memory: рішення З3 і рівноцінність прози з чату лише для прочитаних голів прози й пам'яті.",
+      "tests": [
+        "tests/mcp/test_bridge_keep_memory.py::test_keep_scene_memory_records_the_author_decision_and_equivalence",
+        "tests/mcp/test_bridge_keep_memory.py::test_keep_scene_memory_refuses_a_prose_read_before_a_change",
+        "tests/mcp/test_bridge_keep_memory.py::test_keep_scene_memory_leaves_an_auditor_discrepancy_to_the_author",
+        "tests/mcp/test_bridge_keep_memory.py::test_keep_scene_memory_twice_and_for_another_story",
+        "tests/mcp/test_bridge_keep_memory.py::test_keep_scene_memory_explains_a_link_it_cannot_keep"
+      ]
+    }
+  ]
+}

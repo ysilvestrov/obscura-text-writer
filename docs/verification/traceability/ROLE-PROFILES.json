@@ -1,0 +1,72 @@
+{
+  "version": 1,
+  "scenarios": [
+    {
+      "id": "ROLE-PROFILES-S01",
+      "requirement": "ROLE-PROFILES",
+      "scope": "Контракт R-11: профілі, копіювання та перевірка застосування.",
+      "tests": [
+        "tests/authoring/test_role_profiles.py::test_capture_apply_copies_prompts_and_versions_do_not_update_stories"
+      ]
+    },
+    {
+      "id": "ROLE-PROFILES-S02",
+      "requirement": "ROLE-PROFILES",
+      "scope": "Контракт R-11: профілі, копіювання та перевірка застосування.",
+      "tests": [
+        "tests/authoring/test_role_profiles.py::test_profile_and_story_cas_prevent_partial_apply",
+        "tests/authoring/test_role_profiles.py::test_profile_capture_checks_source_revision_again_before_save",
+        "tests/authoring/test_role_profiles.py::test_transaction_rolls_back_roles_when_evaluator_write_fails"
+      ]
+    },
+    {
+      "id": "ROLE-PROFILES-S03",
+      "requirement": "ROLE-PROFILES",
+      "scope": "Контракт R-11: профілі, копіювання та перевірка застосування.",
+      "tests": [
+        "tests/authoring/test_role_profiles.py::test_import_rejects_unsafe_or_incompatible_document",
+        "tests/web/test_role_profiles_api.py::test_profile_http_roundtrip_and_conflict",
+        "tests/web/test_role_profiles_api.py::test_import_rejects_secret_without_echo_and_has_size_limit"
+      ]
+    },
+    {
+      "id": "ROLE-PROFILES-S04",
+      "requirement": "ROLE-PROFILES",
+      "scope": "Контракт R-11: профілі, копіювання та перевірка застосування.",
+      "tests": [
+        "tests/authoring/test_role_profiles.py::test_applying_profile_preserves_existing_refusal_block",
+        "tests/authoring/test_role_profiles.py::test_evaluator_is_optional_and_import_does_not_transfer_calibration",
+        "tests/authoring/test_role_profiles.py::test_imported_pause_without_calibration_cannot_partially_apply"
+      ]
+    },
+    {
+      "id": "ROLE-PROFILES-S05",
+      "requirement": "ROLE-PROFILES",
+      "scope": "UI preview, dirty/reset, явне застосування та reload.",
+      "tests": [
+        "tests/web/test_role_profile_ui.py::test_role_profiles_preview_dirty_conflict_and_apply"
+      ],
+      "manual": {
+        "procedure": "docs/verification/manual.md#role-profiles-ui",
+        "reason": "Браузерна візуальна/клавіатурна та responsive перевірка доповнює автоматичну перевірку поведінки ES module."
+      }
+    },
+    {
+      "id": "ROLE-PROFILES-S06",
+      "requirement": "ROLE-PROFILES",
+      "scope": "Схема 3 з Ревізором: capture/apply, старі схеми не чіпають рядок Ревізора, узгодженість схеми й набору ролей, промпти етапів і сирі UUID.",
+      "tests": [
+        "tests/test_role_profiles_auditor.py::test_capture_without_auditor_keeps_version_1_and_has_no_auditor",
+        "tests/test_role_profiles_auditor.py::test_capture_with_auditor_writes_version_3_and_apply_copies_its_settings",
+        "tests/test_role_profiles_auditor.py::test_capture_with_auditor_and_variant_writes_version_3",
+        "tests/test_role_profiles_auditor.py::test_older_presets_leave_the_existing_auditor_row_unchanged",
+        "tests/test_role_profiles_auditor.py::test_schema_version_and_auditor_must_agree",
+        "tests/test_role_profiles_auditor.py::test_auditor_prompt_uuids_are_not_portable",
+        "tests/test_role_profiles_auditor.py::test_apply_rejects_a_role_set_that_is_neither_five_nor_four",
+        "tests/test_role_profiles_auditor.py::test_preset_carries_auditor_prompts_and_stage_prompts_round_trip",
+        "tests/test_role_profiles_auditor.py::test_preset_with_builtin_auditor_prompts_carries_contracts_without_text",
+        "tests/test_role_profiles_auditor.py::test_preset_rejects_an_auditor_stage_prompt_with_a_wrong_contract_or_key"
+      ]
+    }
+  ]
+}

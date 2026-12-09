@@ -1,0 +1,44 @@
+{
+  "version": 1,
+  "scenarios": [
+    {
+      "id": "ONBOARDING-BUNDLES-S01",
+      "requirement": "ONBOARDING-BUNDLES",
+      "scope": "Склад файлу вбудованих комплектів і синхронізація таблиці скіла setup-models.",
+      "tests": [
+        "tests/onboarding/test_bundles_file.py::test_file_loads",
+        "tests/onboarding/test_bundles_file.py::test_every_role_has_two_candidates",
+        "tests/onboarding/test_bundles_file.py::test_output_below_context",
+        "tests/onboarding/test_bundles_file.py::test_memory_output_fits_extract",
+        "tests/onboarding/test_bundles_file.py::test_writer_editor_differ",
+        "tests/onboarding/test_bundles_file.py::test_no_glm_editor",
+        "tests/onboarding/test_bundles_file.py::test_skill_table_in_sync"
+      ]
+    },
+    {
+      "id": "ONBOARDING-BUNDLES-S02",
+      "requirement": "ONBOARDING-BUNDLES",
+      "scope": "Вибір кандидатів за живим каталогом, ліміти, збіг Белетриста й Стиліста, пресет і тарифи.",
+      "tests": [
+        "tests/onboarding/test_materialize.py::test_first_available_candidate",
+        "tests/onboarding/test_materialize.py::test_retiring_candidate_skipped",
+        "tests/onboarding/test_materialize.py::test_writer_editor_collision",
+        "tests/onboarding/test_materialize.py::test_limits_from_catalog_or_candidate",
+        "tests/onboarding/test_materialize.py::test_materialize_idempotent",
+        "tests/onboarding/test_materialize.py::test_materialize_refreshes_tariffs",
+        "tests/onboarding/test_materialize.py::test_unavailable_bundle_refused",
+        "tests/onboarding/test_materialize.py::test_no_key_refused",
+        "tests/onboarding/test_route_record.py::test_bundles_endpoint_without_key",
+        "tests/onboarding/test_route_record.py::test_bundles_without_connection_say_so"
+      ]
+    },
+    {
+      "id": "ONBOARDING-BUNDLES-S03",
+      "requirement": "ONBOARDING-BUNDLES",
+      "scope": "Режим відповіді ролей пресета за підтримкою JSON Schema в каталозі.",
+      "tests": [
+        "tests/onboarding/test_materialize.py::test_response_mode_follows_catalog_schema_support"
+      ]
+    }
+  ]
+}

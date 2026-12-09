@@ -1,0 +1,13 @@
+{
+  "version": 1,
+  "scenarios": [
+    {
+      "id": "UI-004-S01",
+      "requirement": "UI-004",
+      "scope": "Оновлення пам’яті. Перевірка зазначеного сценарію; не є доказом усієї вимоги або літературного допуску.",
+      "tests": [
+        "tests/web/test_memory_save_regression.py::test_stale_memory_buffer_reports_revision_conflict_before_source_validation"
+      ]
+    }
+  ]
+}

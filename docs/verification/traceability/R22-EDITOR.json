@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "scenarios": [
+    {
+      "id": "R22-EDITOR-S01",
+      "requirement": "R22-EDITOR",
+      "scope": "Explicit content format; legacy defaults/inheritance; semantic no-op; API boundaries.",
+      "tests": [
+        "tests/storage/test_text_format.py::test_format_is_explicit_and_legacy_clients_preserve_it",
+        "tests/storage/test_text_format.py::test_format_restricted_to_prose_materials",
+        "tests/web/test_rich_editor.py::test_author_format_api_and_structured_boundaries"
+      ]
+    },
+    {
+      "id": "R22-EDITOR-S02",
+      "requirement": "R22-EDITOR",
+      "scope": "Real desktop/mobile rich editing, Save/undo, UA/EN selection, safe paste and history.",
+      "tests": [
+        "tests/web/test_editor_buffers.py::test_editor_buffers_keep_revision_and_typing_during_save"
+      ],
+      "manual": {
+        "procedure": "docs/verification/manual.md#r22-visual-editor",
+        "reason": "Реальні browser тести Playwright запускаються окремо від Python verifier; процедура містить runner і синтетичний сервер."
+      }
+    }
+  ]
+}

@@ -1,0 +1,13 @@
+{
+  "version": 1,
+  "scenarios": [
+    {
+      "id": "UI-003-S01",
+      "requirement": "UI-003",
+      "scope": "Відкриття завершеного запуску. Перевірка зазначеного сценарію; не є доказом усієї вимоги або літературного допуску.",
+      "tests": [
+        "tests/web/test_resumed_events.py::test_old_failure_event_cannot_disconnect_resumed_run"
+      ]
+    }
+  ]
+}

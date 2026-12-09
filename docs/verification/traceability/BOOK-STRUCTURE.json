@@ -1,0 +1,107 @@
+{
+  "version": 1,
+  "scenarios": [
+    {
+      "id": "BOOK-STRUCTURE-S01",
+      "requirement": "BOOK-STRUCTURE",
+      "scope": "Пласка книга: запит, відбиток, input_refs і знімок ті самі після структурування й розформування; GET твору й MCP get_story лише додають поля частини й арки.",
+      "tests": [
+        "tests/book/test_structure_invariants.py::test_flat_book_context_unchanged_by_structure_round_trip",
+        "tests/web/test_structure_api.py::test_story_view_of_flat_book_has_implicit_structure",
+        "tests/mcp/test_bridge.py::test_get_story_names_part_and_arc_of_each_scene",
+        "tests/mcp/test_bridge.py::test_get_story_of_a_flat_book_names_the_implicit_part_and_arc"
+      ]
+    },
+    {
+      "id": "BOOK-STRUCTURE-S02",
+      "requirement": "BOOK-STRUCTURE",
+      "scope": "Перейменування й перепризначення в структурованій книзі не змінюють запиту, відбитка й свіжості знімка.",
+      "tests": [
+        "tests/book/test_structure_invariants.py::test_structured_book_context_unchanged_by_regrouping"
+      ]
+    },
+    {
+      "id": "BOOK-STRUCTURE-S03",
+      "requirement": "BOOK-STRUCTURE",
+      "scope": "Порушення порядку частин, сцена зустрічі з менше ніж двома арками чи арками різних частин, частина без арок, невідома арка — 400 без запису; 409 на ревізію; перемежування арок частини дозволене; нова й відновлена сцена беруть арку попередньої, після зустрічі — арку перед нею.",
+      "tests": [
+        "tests/storage/test_book_structure.py::test_put_structure_rejects_mixed_parts",
+        "tests/storage/test_book_structure.py::test_put_structure_rejects_part_without_arcs",
+        "tests/storage/test_book_structure.py::test_put_structure_rejects_unknown_arc_and_unassigned_scene",
+        "tests/storage/test_book_structure.py::test_put_structure_conflict_writes_nothing",
+        "tests/storage/test_book_structure.py::test_new_scene_takes_arc_of_previous",
+        "tests/storage/test_book_structure.py::test_reorder_that_mixes_arcs_is_refused",
+        "tests/storage/test_book_structure.py::test_restore_scene_whose_arc_was_removed_takes_previous_arc",
+        "tests/storage/test_book_structure.py::test_restore_never_breaks_sequence",
+        "tests/storage/test_book_structure.py::test_assign_scene_checks_sequence_and_revision",
+        "tests/web/test_structure_api.py::test_put_structure_conflict_and_sequence_errors",
+        "tests/authoring/test_import_book_structure.py::test_import_may_interleave_arcs_of_a_part",
+        "tests/book/test_structure_order.py::test_interleaved_arcs_are_allowed",
+        "tests/book/test_structure_order.py::test_parts_must_stay_contiguous",
+        "tests/book/test_structure_order.py::test_meeting_scene_needs_two_arcs_of_one_part",
+        "tests/book/test_structure_order.py::test_scene_arc_list_and_canonical_form",
+        "tests/book/test_structure_order.py::test_effective_structure_lists_meeting_arcs",
+        "tests/book/test_structure_order.py::test_new_scene_after_meeting_scene_continues_the_arc_before_it",
+        "tests/book/test_structure.py::test_unassigned_scenes_are_violations",
+        "tests/storage/test_book_structure_meeting.py::test_single_arc_is_stored_as_string",
+        "tests/storage/test_book_structure_meeting.py::test_assign_meeting_scene",
+        "tests/storage/test_book_structure_meeting.py::test_interleaved_reorder_is_allowed",
+        "tests/storage/test_book_structure_meeting.py::test_new_scene_after_meeting_scene",
+        "tests/storage/test_book_structure_meeting.py::test_restore_meeting_scene_never_refuses"
+      ]
+    },
+    {
+      "id": "BOOK-STRUCTURE-S04",
+      "requirement": "BOOK-STRUCTURE",
+      "scope": "Імпорт частин і арок: структура, чисті плани сцен, продовження частини, перша частина для наявних сцен, без маркерів — неявна, store — як раніше. Рядок «Протагоніст:» вирізається й задає протагоніста арки.",
+      "tests": [
+        "tests/authoring/test_import_book_structure.py::test_split_book_plan_finds_parts_and_arc_lines",
+        "tests/authoring/test_import_book_structure.py::test_import_creates_parts_arcs_and_clean_plans",
+        "tests/authoring/test_import_book_structure.py::test_additive_import_continues_the_last_part_by_title",
+        "tests/authoring/test_import_book_structure.py::test_flat_book_with_scenes_gets_them_in_the_first_part",
+        "tests/authoring/test_import_book_structure.py::test_plan_without_markers_keeps_implicit_structure",
+        "tests/authoring/test_import_book_structure.py::test_store_edition_imports_markers_as_text",
+        "tests/authoring/test_import_book_structure.py::test_parts_with_equal_or_empty_titles_stay_separate",
+        "tests/authoring/test_import_book_structure.py::test_first_structured_import_keeps_no_markers_in_the_source_plan",
+        "tests/storage/test_import_protagonist.py::test_protagonist_line_is_cut_from_the_plan",
+        "tests/storage/test_import_protagonist.py::test_import_sets_the_protagonist_of_a_new_arc",
+        "tests/storage/test_import_protagonist.py::test_edition_without_long_prose_keeps_the_line",
+        "tests/authoring/test_import_meeting.py::test_arcs_line_makes_a_meeting_scene",
+        "tests/authoring/test_import_meeting.py::test_scene_after_meeting_returns_to_the_arc_before_it",
+        "tests/authoring/test_import_meeting.py::test_scene_after_meeting_takes_the_first_listed_arc",
+        "tests/authoring/test_import_meeting.py::test_single_title_in_arcs_line_is_one_arc",
+        "tests/authoring/test_import_meeting.py::test_arcs_line_is_not_an_arc_line",
+        "tests/authoring/test_import_meeting.py::test_edition_without_long_prose_keeps_the_arcs_line"
+      ]
+    },
+    {
+      "id": "BOOK-STRUCTURE-S05",
+      "requirement": "BOOK-STRUCTURE",
+      "scope": "Частини в MD/TXT/FB2/EPUB/PDF, «Частина N»/«Part N» для частини без назви, без арок; пласка книга без змін.",
+      "tests": [
+        "tests/authoring/test_export_parts.py::test_markdown_has_part_headings",
+        "tests/authoring/test_export_parts.py::test_markdown_part_without_title_in_english",
+        "tests/authoring/test_export_parts.py::test_flat_markdown_is_unchanged",
+        "tests/authoring/test_export_parts.py::test_txt_has_part_paragraphs",
+        "tests/authoring/test_export_parts.py::test_fb2_nests_scene_sections_in_parts",
+        "tests/authoring/test_export_parts.py::test_epub_has_part_pages_and_nested_toc",
+        "tests/authoring/test_export_parts.py::test_pdf_renders_with_parts"
+      ]
+    },
+    {
+      "id": "BOOK-STRUCTURE-S06",
+      "requirement": "BOOK-STRUCTURE",
+      "scope": "Групування списку, варіанти арки, правила буфера панелі (node); підключення сторінок; браузер: групи, поле «Арка», панель, пласка книга. Поле «Протагоніст арки» в буфері панелі (node) і в браузері.",
+      "tests": [
+        "tests/web/test_book_structure_ui.py::test_group_rows_arc_options_and_panel_buffer",
+        "tests/web/test_book_structure_ui.py::test_pages_load_the_structure_modules",
+        "tests/web/test_structure_api.py::test_story_lists_all_arcs_of_a_meeting_scene",
+        "tests/storage/test_memory_merges.py::test_merge_markers_follow_the_merge"
+      ],
+      "manual": {
+        "procedure": "docs/verification/manual.md#book-structure-browser",
+        "reason": "check_docs.py індексує лише pytest; Playwright cases tests/web/browser/book-structure.spec.mjs виконуються окремим runner, цей зв’язок не є доказом виконання."
+      }
+    }
+  ]
+}

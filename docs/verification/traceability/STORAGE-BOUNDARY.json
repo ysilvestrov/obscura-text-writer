@@ -1,0 +1,21 @@
+{
+  "version": 1,
+  "scenarios": [
+    {
+      "id": "STORAGE-ROLLBACK",
+      "requirement": "STORAGE-BOUNDARY",
+      "scope": "STORAGE-ROLLBACK. Перевірка зазначеного сценарію; не є доказом усієї вимоги або літературного допуску.",
+      "tests": [
+        "tests/storage/test_authoring_transactions.py::test_blueprint_conflict_keeps_heads_and_scene_order"
+      ]
+    },
+    {
+      "id": "STORAGE-EVENT-SEQUENCE",
+      "requirement": "STORAGE-BOUNDARY",
+      "scope": "STORAGE-EVENT-SEQUENCE. Перевірка зазначеного сценарію; не є доказом усієї вимоги або літературного допуску.",
+      "tests": [
+        "tests/storage/test_run_store.py::test_event_sequences_are_unique_under_two_writers"
+      ]
+    }
+  ]
+}

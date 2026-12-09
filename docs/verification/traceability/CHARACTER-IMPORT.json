@@ -1,0 +1,13 @@
+{
+  "version": 1,
+  "scenarios": [
+    {
+      "id": "CHARACTER-IMPORT-S01",
+      "requirement": "CHARACTER-IMPORT",
+      "scope": "Новий твір із планом і описами. Перевірка зазначеного сценарію; не є доказом усієї вимоги або літературного допуску.",
+      "tests": [
+        "tests/authoring/test_character_import.py::test_character_import_creates_proven_cards_and_fills_scene_cast"
+      ]
+    }
+  ]
+}

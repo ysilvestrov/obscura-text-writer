@@ -1,0 +1,54 @@
+{
+  "version": 1,
+  "scenarios": [
+    {
+      "id": "R16-EBOOK-S01",
+      "requirement": "R16-EBOOK",
+      "scope": "Контракт FB2/EPUB R-16c; без висновку про літературну якість.",
+      "tests": [
+        "tests/authoring/test_ebook_exports.py::test_seven_scene_ebooks_metadata_plaintext_and_manifest",
+        "tests/web/test_ebook_api.py::test_ebook_api_download_headers_integrity_and_ownership"
+      ]
+    },
+    {
+      "id": "R16-EBOOK-S02",
+      "requirement": "R16-EBOOK",
+      "scope": "Контракт FB2/EPUB R-16c; без висновку про літературну якість.",
+      "tests": [
+        "tests/authoring/test_ebook_exports.py::test_incomplete_ebooks_are_explicit_and_bad_controls_rejected",
+        "tests/authoring/test_ebook_exports.py::test_fb2_missing_author_or_genre_is_not_fixed_by_allow_incomplete",
+        "tests/authoring/test_ebook_exports.py::test_fb2_requires_genre_and_rejects_dtd_or_invalid_schema"
+      ]
+    },
+    {
+      "id": "R16-EBOOK-S03",
+      "requirement": "R16-EBOOK",
+      "scope": "Контракт FB2/EPUB R-16c; без висновку про літературну якість.",
+      "tests": [
+        "tests/authoring/test_ebook_exports.py::test_snapshot_survives_changes_to_card_and_prose_during_blob_read",
+        "tests/authoring/test_ebook_exports.py::test_manifest_failure_leaves_prior_download_valid_but_orphan_inaccessible",
+        "tests/authoring/test_ebook_exports.py::test_fifteen_thousand_words_and_tampered_download"
+      ]
+    },
+    {
+      "id": "R16-EBOOK-S04",
+      "requirement": "R16-EBOOK",
+      "scope": "Контракт FB2/EPUB R-16c; без висновку про літературну якість.",
+      "tests": [
+        "tests/web/test_exports_ui.py::test_export_form_explicit_options_dirty_and_failure"
+      ]
+    },
+    {
+      "id": "R16-EBOOK-S05",
+      "requirement": "R16-EBOOK",
+      "scope": "Контракт FB2/EPUB R-16c; без висновку про літературну якість.",
+      "tests": [
+        "tests/authoring/test_ebook_exports.py::test_fifteen_thousand_words_and_tampered_download"
+      ],
+      "manual": {
+        "procedure": "docs/verification/manual.md#ebook-formats",
+        "reason": "Офіційний EPUBCheck і вигляд у читачі потребують окремих dev tools; не runtime pytest залежності."
+      }
+    }
+  ]
+}

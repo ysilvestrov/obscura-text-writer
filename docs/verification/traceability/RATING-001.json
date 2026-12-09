@@ -1,0 +1,74 @@
+{
+  "version": 1,
+  "scenarios": [
+    {
+      "id": "RATING-001-S01",
+      "requirement": "RATING-001",
+      "scope": "Рейтинг твору не задано: блок усіх етапів, включно з підготовкою; API задання рейтингу, ревізія, initial_content_rating. Не доводить поведінки моделі.",
+      "tests": [
+        "tests/generation/test_content_rating_context.py::test_unrated_story_blocks_all_stages",
+        "tests/storage/test_content_rating.py::test_old_payload_reads_unrated",
+        "tests/storage/test_content_rating.py::test_first_story_rating_sets_initial_once",
+        "tests/storage/test_content_rating.py::test_revision_conflict_and_reset_forbidden",
+        "tests/web/test_rating_routes.py::test_put_story_rating_roundtrip",
+        "tests/web/test_rating_routes.py::test_put_story_rating_null_rejected",
+        "tests/web/test_rating_routes.py::test_rating_conflict_returns_409"
+      ]
+    },
+    {
+      "id": "RATING-001-S02",
+      "requirement": "RATING-001",
+      "scope": "Розділи рейтингу й вищих сцен у system_text; user_text diff не змінюється; відбиток змінюється. Доводить лише передачу інструкції, не відповідність тексту моделі.",
+      "tests": [
+        "tests/generation/test_content_rating_context.py::test_adult_cast_builds_with_rating_block",
+        "tests/generation/test_content_rating_context.py::test_higher_rated_scenes_listed",
+        "tests/generation/test_content_rating_context.py::test_higher_scenes_block_groups_by_axes",
+        "tests/generation/test_content_rating_context.py::test_diff_edit_user_text_untouched",
+        "tests/generation/test_content_rating_context.py::test_rating_change_changes_fingerprint",
+        "tests/generation/test_prompt_contracts.py::test_explicit_legacy_assignment_creates_new_immutable_prompt"
+      ]
+    },
+    {
+      "id": "RATING-001-S03",
+      "requirement": "RATING-001",
+      "scope": "Пониження → застаріле, підвищення → свіже, старі знімки проти initial_content_rating, author_text і прийнятий автором модельний текст не застарівають, інвалідація залежних матеріалів.",
+      "tests": [
+        "tests/storage/test_rating_freshness.py::test_rating_selector_recorded_for_generation_scopes",
+        "tests/storage/test_rating_freshness.py::test_rating_selector_records_story_rating_without_override",
+        "tests/storage/test_rating_freshness.py::test_lowering_makes_stale_raising_keeps_fresh",
+        "tests/storage/test_rating_freshness.py::test_author_accepted_model_text_survives_later_lowering",
+        "tests/storage/test_rating_freshness.py::test_old_snapshot_uses_initial_rating",
+        "tests/storage/test_rating_freshness.py::test_old_patches_snapshot_uses_initial_rating",
+        "tests/storage/test_rating_freshness.py::test_author_text_never_stale_from_rating",
+        "tests/storage/test_rating_freshness.py::test_unrated_snapshot_uses_initial_rating",
+        "tests/storage/test_rating_freshness.py::test_story_lowering_below_scene_override_keeps_scene_fresh",
+        "tests/storage/test_content_rating.py::test_story_lowering_invalidates_only_inheriting_scenes",
+        "tests/storage/test_content_rating.py::test_raising_and_first_set_invalidate_nothing",
+        "tests/storage/test_content_rating.py::test_scene_override_and_reset"
+      ]
+    },
+    {
+      "id": "RATING-001-S04",
+      "requirement": "RATING-001",
+      "scope": "Позначка за найвищим рівнем у FB2/EPUB, відсутність позначки без рейтингу, попередження в manifest не робить експорт неповним.",
+      "tests": [
+        "tests/storage/test_content_rating.py::test_age_label_takes_highest_level_over_story_and_scenes",
+        "tests/authoring/test_ebook_exports.py::test_scene_override_raises_export_label",
+        "tests/authoring/test_ebook_exports.py::test_unrated_story_exports_without_label_and_stays_complete"
+      ]
+    },
+    {
+      "id": "RATING-001-S05",
+      "requirement": "RATING-001",
+      "scope": "scene_ratings у GET /api/stories/{id}, запис і скидання перевизначення сцени, конфлікт ревізії. Форму в параметрах сцени перевіряє Playwright-spec tests/web/browser/scene-rating.spec.mjs (перевизначення з поверненням до рейтингу твору, де «Як у творі» ховає списки осей, рейтинг твору стоїть у підказці кнопки «i», а перемикачі — в одному рядку з підписами; твір без рейтингу; запізніла відповідь збереження не повертає вибір на попередню сцену; форма зникає без вибраної сцени); структурна матриця індексує лише pytest, тож фактичний запуск spec фіксується окремо.",
+      "tests": [
+        "tests/web/test_rating_routes.py::test_put_scene_rating_and_reset",
+        "tests/web/test_rating_routes.py::test_scene_rating_wrong_story_rejected",
+        "tests/web/test_rating_routes.py::test_rating_conflict_returns_409",
+        "tests/web/test_rating_routes.py::test_story_view_reports_effective_ratings",
+        "tests/web/test_rating_routes.py::test_story_view_unrated_story_has_no_effective_rating",
+        "tests/storage/test_content_rating.py::test_scene_override_and_reset"
+      ]
+    }
+  ]
+}

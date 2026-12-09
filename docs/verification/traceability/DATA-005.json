@@ -1,0 +1,13 @@
+{
+  "version": 1,
+  "scenarios": [
+    {
+      "id": "DATA-005-S01",
+      "requirement": "DATA-005",
+      "scope": "Заміна прози. Перевірка зазначеного сценарію; не є доказом усієї вимоги або літературного допуску.",
+      "tests": [
+        "tests/generation/test_dependencies.py::test_edit_scene_two_unchecks_its_memory_not_downstream_or_other_story"
+      ]
+    }
+  ]
+}

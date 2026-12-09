@@ -1,0 +1,14 @@
+{
+  "version": 1,
+  "scenarios": [
+    {
+      "id": "UI-APP-DIALOGS-S01",
+      "requirement": "UI-APP-DIALOGS",
+      "scope": "Спільний діалог і відсутність браузерних confirm/prompt.",
+      "tests": [
+        "tests/web/test_app_dialogs.py::test_app_dialogs",
+        "tests/web/test_app_dialogs.py::test_app_uses_no_native_confirm_or_prompt"
+      ]
+    }
+  ]
+}

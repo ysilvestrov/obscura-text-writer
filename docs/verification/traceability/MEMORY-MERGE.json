@@ -1,0 +1,85 @@
+{
+  "version": 1,
+  "scenarios": [
+    {
+      "id": "MEMORY-MERGE-S01",
+      "requirement": "MEMORY-MERGE",
+      "scope": "Конфлікти: різні значення запису в гілках — конфлікт, зміна в одній гілці — без питань, однаковий результат — без конфлікту.",
+      "tests": [
+        "tests/memory/test_merge_plan.py::test_change_in_one_branch_merges_cleanly",
+        "tests/memory/test_merge_plan.py::test_different_updates_of_one_record_conflict",
+        "tests/memory/test_merge_plan.py::test_same_result_in_two_branches_is_not_a_conflict",
+        "tests/memory/test_merge_plan.py::test_diverging_prefix_is_rejected",
+        "tests/storage/test_memory_merges.py::test_merge_point_of_a_meeting_scene",
+        "tests/storage/test_memory_merges.py::test_state_lists_the_conflict"
+      ]
+    },
+    {
+      "id": "MEMORY-MERGE-S02",
+      "requirement": "MEMORY-MERGE",
+      "scope": "Підтвердження й зупинка: без злиття контекст не будується, готовність називає причину, завдання зупиняється без виклику провайдера; після PUT злитий журнал — попередня пам’ять; 409 і 400 без запису.",
+      "tests": [
+        "tests/memory/test_previous_memory.py::test_merge_scene_without_merge_refuses_context",
+        "tests/memory/test_previous_memory.py::test_merged_journal_is_previous_memory",
+        "tests/memory/test_previous_memory.py::test_snapshot_of_merge_scene_selects_merge_head",
+        "tests/memory/test_previous_memory.py::test_prose_tail_of_merge_scene_is_latest_head",
+        "tests/test_previous_memory_guard.py::test_no_previous_memory_reads_outside_previous_py",
+        "tests/generation/test_merge_stop.py::test_run_stops_before_merge_scene",
+        "tests/generation/test_merge_stop.py::test_run_cannot_be_queued_at_a_merge_scene",
+        "tests/generation/test_merge_stop.py::test_readiness_names_memory_merge_required",
+        "tests/storage/test_memory_merges.py::test_save_publishes_version_and_head",
+        "tests/storage/test_memory_merges.py::test_revision_conflict_keeps_nothing",
+        "tests/storage/test_memory_merges.py::test_old_payload_reads_empty_merge_heads",
+        "tests/storage/test_memory_merges.py::test_fsck_reports_foreign_merge_head",
+        "tests/web/test_memory_merges_api.py::test_get_and_put_merge",
+        "tests/web/test_memory_merges_api.py::test_put_merge_revision_conflict_and_missing_decision",
+        "tests/web/test_memory_merges_api.py::test_store_edition_refuses_merge_put",
+        "tests/memory/test_merge_plan.py::test_missing_decision_names_the_key",
+        "tests/generation/test_merge_stop.py::test_resume_after_merge_runs_the_stopped_task"
+      ]
+    },
+    {
+      "id": "MEMORY-MERGE-S03",
+      "requirement": "MEMORY-MERGE",
+      "scope": "Застарілість і перенос рішень: нова пам’ять голови робить злиття непридатним; переносяться лише рішення з тими самими ключами й значеннями.",
+      "tests": [
+        "tests/storage/test_memory_merges.py::test_stale_head_memory_blocks_save",
+        "tests/storage/test_memory_merges.py::test_new_head_memory_makes_merge_unusable_and_carries_decisions",
+        "tests/memory/test_merge_plan.py::test_decisions_carry_only_for_same_values"
+      ]
+    },
+    {
+      "id": "MEMORY-MERGE-S04",
+      "requirement": "MEMORY-MERGE",
+      "scope": "Вікно злиття: рядки конфліктів, перенесені рішення, власне значення, причина вимкненої кнопки, збереження вибору після відмови, перехід зі зупиненого запуску (node); підключення сторінки й переклад серверних відмов; браузер — голови, вибір, власне значення, конфлікт ревізії, кнопка переходу.",
+      "tests": [
+        "tests/web/test_memory_merge_ui.py::test_merge_window_rows_choices_and_payload",
+        "tests/web/test_memory_merge_ui.py::test_story_page_loads_the_merge_window",
+        "tests/web/test_memory_merge_ui.py::test_merge_refusals_are_translated",
+        "tests/web/test_memory_merge_ui.py::test_stop_link_matches_the_server_message"
+      ],
+      "manual": {
+        "procedure": "docs/verification/manual.md#memory-merge-browser",
+        "reason": "check_docs.py індексує лише pytest; Playwright cases tests/web/browser/memory-merge.spec.mjs виконуються окремим runner, цей зв’язок не є доказом виконання."
+      }
+    },
+    {
+      "id": "MEMORY-MERGE-S05",
+      "requirement": "MEMORY-MERGE",
+      "scope": "Збирання журналу: конфлікти слота й закриття проти оновлення, валідний журнал після рішення, подія автора, порядок подій; спільне злиття початку частини; злиття кінця книги не зупиняє конвеєр і дає пам’ять кінця частини підсумку.",
+      "tests": [
+        "tests/memory/test_merge_plan.py::test_two_new_records_of_one_slot_conflict",
+        "tests/memory/test_merge_plan.py::test_retire_against_update_conflicts",
+        "tests/memory/test_merge_plan.py::test_branch_choice_builds_valid_journal",
+        "tests/memory/test_merge_plan.py::test_author_value_event_cites_latest_head",
+        "tests/memory/test_merge_plan.py::test_author_empty_value_retires_the_base_record",
+        "tests/memory/test_merge_plan.py::test_events_are_ordered_by_source_position",
+        "tests/book/test_lineage_meeting.py::test_part_start_after_interleaved_arcs_shares_one_merge_point",
+        "tests/web/test_memory_merges_api.py::test_book_end_merge_does_not_stop_the_last_scene",
+        "tests/memory/test_summary_merge.py::test_part_with_two_heads_needs_the_merge_for_its_summary",
+        "tests/memory/test_summary_merge.py::test_last_part_summary_reads_the_book_end_merge",
+        "tests/memory/test_summary_merge.py::test_single_head_part_is_unchanged"
+      ]
+    }
+  ]
+}

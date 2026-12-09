@@ -1,0 +1,22 @@
+{
+  "version": 1,
+  "scenarios": [
+    {
+      "id": "MEMORY-001-S01",
+      "requirement": "MEMORY-001",
+      "scope": "Ручне збереження зі старими джерелами. Перевірка зазначеного сценарію; не є доказом усієї вимоги або літературного допуску.",
+      "tests": [
+        "tests/memory/test_manual_journal.py::test_revision_checked_before_normalization_and_future_source_rejected"
+      ]
+    },
+    {
+      "id": "MEMORY-001-S02",
+      "requirement": "MEMORY-001",
+      "scope": "Запис автора без цитати. Перевірка зазначеного сценарію; не є доказом усієї вимоги або літературного допуску.",
+      "tests": [
+        "tests/memory/test_core_journal.py::test_author_without_quote_is_valid_only_for_author",
+        "tests/memory/test_core_journal.py::test_manual_memory_accepts_author_events"
+      ]
+    }
+  ]
+}

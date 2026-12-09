@@ -1,0 +1,402 @@
+{
+  "version": 1,
+  "scenarios": [
+    {
+      "id": "MANUSCRIPT-IMPORT-S01",
+      "requirement": "MANUSCRIPT-IMPORT",
+      "scope": "Читання DOCX, Markdown і TXT: розрив рядка w:br, краї абзаців, екранування й тематичні розриви Markdown, зміст і коментарі Word; рівні заголовків (outlineLvl, basedOn, локалізований styleId), абзаци, жорсткий перенос TXT, кодування й розширення. Перевірка зазначеного сценарію; не є доказом усієї вимоги.",
+      "tests": [
+        "tests/publication/test_manuscript_read.py::test_docx_heading_by_name_when_style_id_localized",
+        "tests/publication/test_manuscript_read.py::test_docx_heading_by_outline_level",
+        "tests/publication/test_manuscript_read.py::test_docx_heading_by_outline_level_through_based_on",
+        "tests/publication/test_manuscript_read.py::test_docx_paragraph_outline_level_wins_over_style",
+        "tests/publication/test_manuscript_read.py::test_docx_title_style",
+        "tests/publication/test_manuscript_read.py::test_docx_tracked_changes_counted",
+        "tests/publication/test_manuscript_read.py::test_docx_empty_paragraphs_become_after_break_and_reindexed",
+        "tests/publication/test_manuscript_read.py::test_docx_runs_keep_italic",
+        "tests/publication/test_manuscript_read.py::test_docx_broken_file_is_manuscript_error",
+        "tests/publication/test_manuscript_read.py::test_markdown_headings_and_emphasis",
+        "tests/publication/test_manuscript_read.py::test_markdown_heading_without_blank_line_splits_paragraph",
+        "tests/publication/test_manuscript_read.py::test_txt_paragraphs_by_blank_lines",
+        "tests/publication/test_manuscript_read.py::test_txt_lines_when_no_blank_lines",
+        "tests/publication/test_manuscript_read.py::test_after_break_marks_blank_line",
+        "tests/publication/test_manuscript_read.py::test_bom_accepted_and_non_utf8_rejected",
+        "tests/publication/test_manuscript_read.py::test_unknown_extension_rejected",
+        "tests/publication/test_manuscript_read.py::test_extension_is_case_insensitive",
+        "tests/publication/test_manuscript_read.py::test_txt_one_line_per_paragraph_with_scene_breaks",
+        "tests/publication/test_manuscript_read.py::test_txt_hard_wrapped_blocks_joined",
+        "tests/publication/test_manuscript_read.py::test_docx_deleted_mark_on_last_paragraph_keeps_text",
+        "tests/publication/test_manuscript_read.py::test_docx_outline_level_9_overrides_heading_style",
+        "tests/web/test_routes_manuscript_import.py::test_cp1251_txt_is_400",
+        "tests/publication/test_manuscript_read.py::test_docx_soft_line_break_splits_paragraph",
+        "tests/publication/test_manuscript_read.py::test_docx_edge_tabs_and_nbsp_trimmed",
+        "tests/publication/test_manuscript_read.py::test_markdown_backslash_escapes_decoded",
+        "tests/publication/test_manuscript_read.py::test_markdown_nested_emphasis_roundtrips",
+        "tests/publication/test_manuscript_read.py::test_markdown_thematic_breaks_are_scene_separators",
+        "tests/publication/test_manuscript_read.py::test_docx_comments_warning",
+        "tests/publication/test_manuscript_structure.py::test_word_table_of_contents_is_dropped",
+        "tests/publication/test_manuscript_read.py::test_markdown_private_use_characters_are_kept"
+      ]
+    },
+    {
+      "id": "MANUSCRIPT-IMPORT-S02",
+      "requirement": "MANUSCRIPT-IMPORT",
+      "scope": "Глави без номера (Пролог, Епілог) у режимі маркерів, обрізання назв сцен і пропозиції назви; Глави за маркерами й стилями: перевага маркерів, рівень глави, вибір джерела, кирилічні римські цифри, номери й назви. Перевірка зазначеного сценарію; не є доказом усієї вимоги.",
+      "tests": [
+        "tests/publication/test_manuscript_structure.py::test_markers_win_over_styles",
+        "tests/publication/test_manuscript_structure.py::test_chapter_level_is_highest_repeated",
+        "tests/publication/test_manuscript_structure.py::test_part_heading_excluded_from_level",
+        "tests/publication/test_manuscript_structure.py::test_no_headings_one_chapter_with_warning",
+        "tests/publication/test_manuscript_structure.py::test_chapter_source_override",
+        "tests/publication/test_manuscript_structure.py::test_marker_titles_and_numbers",
+        "tests/publication/test_manuscript_structure.py::test_cyrillic_roman_numerals",
+        "tests/publication/test_manuscript_structure.py::test_standalone_chapters_in_marker_mode",
+        "tests/publication/test_manuscript_structure.py::test_standalone_word_is_never_the_title_suggestion",
+        "tests/publication/test_manuscript_structure.py::test_long_titles_are_clamped",
+        "tests/application/test_manuscript_import_apply.py::test_long_heading_title_applies_with_the_preview_proposal"
+      ]
+    },
+    {
+      "id": "MANUSCRIPT-IMPORT-S03",
+      "requirement": "MANUSCRIPT-IMPORT",
+      "scope": "Частини лише з маркерів, вищий не-маркерний заголовок як межа глави, епіграф під частиною, межі видання й частини в базі. Перевірка зазначеного сценарію; не є доказом усієї вимоги.",
+      "tests": [
+        "tests/publication/test_manuscript_structure.py::test_part_marker_needs_number",
+        "tests/publication/test_manuscript_structure.py::test_parts_skipped_when_not_allowed",
+        "tests/publication/test_manuscript_structure.py::test_epigraph_under_part_goes_to_first_chapter",
+        "tests/publication/test_manuscript_structure.py::test_lone_higher_heading_is_scene_not_part",
+        "tests/publication/test_manuscript_structure.py::test_part_without_chapters_becomes_scene",
+        "tests/publication/test_manuscript_structure.py::test_parts_without_chapters_become_scenes",
+        "tests/publication/test_manuscript_structure.py::test_parts_without_chapters_dropped_in_free_edition",
+        "tests/application/test_manuscript_import_preview.py::test_store_edition_skips_parts_with_warning",
+        "tests/application/test_manuscript_import_apply.py::test_store_edition_rejects_parts_and_series_before_write",
+        "tests/application/test_manuscript_import_apply.py::test_parts_and_scene_part_index",
+        "tests/storage/test_manuscript_store.py::test_parts_follow_part_index_not_title"
+      ]
+    },
+    {
+      "id": "MANUSCRIPT-IMPORT-S04",
+      "requirement": "MANUSCRIPT-IMPORT",
+      "scope": "Лише перший абзац стилю title — назва, наступні — проза; Розділювачі сцен, пролог, коротка передмова, пропозиція назви, повнота прози у сценах, сцена без літер. Перевірка зазначеного сценарію; не є доказом усієї вимоги.",
+      "tests": [
+        "tests/publication/test_manuscript_structure.py::test_separator_splits_chapter",
+        "tests/publication/test_manuscript_structure.py::test_blank_line_is_not_separator",
+        "tests/publication/test_manuscript_structure.py::test_prologue_over_50_words",
+        "tests/publication/test_manuscript_structure.py::test_short_front_matter_kept_aside",
+        "tests/publication/test_manuscript_structure.py::test_title_from_title_style",
+        "tests/publication/test_manuscript_structure.py::test_title_from_first_heading_before_chapters",
+        "tests/publication/test_manuscript_structure.py::test_prose_indices_helper",
+        "tests/publication/test_manuscript_structure.py::test_every_prose_paragraph_is_in_a_scene_or_front_matter",
+        "tests/web/test_routes_manuscript_import.py::test_language_sets_prologue_title",
+        "tests/application/test_manuscript_import_apply.py::test_front_matter_included_when_requested",
+        "tests/application/test_manuscript_import_apply.py::test_scene_without_letters_imports",
+        "tests/publication/test_manuscript_structure.py::test_only_first_title_paragraph_is_the_title"
+      ]
+    },
+    {
+      "id": "MANUSCRIPT-IMPORT-S05",
+      "requirement": "MANUSCRIPT-IMPORT",
+      "scope": "Механічні межі: поріг слів, пріоритет кандидатів, довгий абзац, ліміт пам'яті, відкат до базового поділу, обмежений час. Перевірка зазначеного сценарію; не є доказом усієї вимоги.",
+      "tests": [
+        "tests/publication/test_manuscript_structure.py::test_long_scene_gets_proposed_split",
+        "tests/publication/test_manuscript_structure.py::test_split_prefers_break_then_non_dialogue",
+        "tests/publication/test_manuscript_structure.py::test_single_long_paragraph_warns",
+        "tests/publication/test_manuscript_structure.py::test_fits_false_triggers_split",
+        "tests/publication/test_manuscript_structure.py::test_fits_never_true_keeps_split_with_warning",
+        "tests/publication/test_manuscript_structure.py::test_split_search_checks_smaller_k_after_bisection",
+        "tests/publication/test_manuscript_structure.py::test_fits_never_true_on_long_chapter_does_not_shred",
+        "tests/publication/test_manuscript_structure.py::test_split_large_chapter_is_fast",
+        "tests/application/test_manuscript_import_preview.py::test_memory_fits_uses_tokens_and_chars",
+        "tests/application/test_manuscript_import_preview.py::test_scene_that_does_not_fit_the_memory_role_is_split"
+      ]
+    },
+    {
+      "id": "MANUSCRIPT-IMPORT-S06",
+      "requirement": "MANUSCRIPT-IMPORT",
+      "scope": "Ролі абзаців і дозволені межі, попередження понад 500 сцен, ім’я із сурогатами, переклад попереджень сцен; Перегляд: тимчасовий файл і відбиток, повторний перегляд, абзаци частинами, скасування й прибирання, ліміт 413, 404, переклад повідомлень. Перевірка зазначеного сценарію; не є доказом усієї вимоги.",
+      "tests": [
+        "tests/application/test_manuscript_import_preview.py::test_preview_keeps_temp_file_and_fingerprint",
+        "tests/application/test_manuscript_import_preview.py::test_repreview_with_markers_changes_fingerprint",
+        "tests/application/test_manuscript_import_preview.py::test_unreadable_file_is_not_kept",
+        "tests/application/test_manuscript_import_preview.py::test_too_large_for_every_format",
+        "tests/application/test_manuscript_import_preview.py::test_unknown_import_id_is_missing",
+        "tests/application/test_manuscript_import_preview.py::test_paragraphs_range_and_cap",
+        "tests/application/test_manuscript_import_preview.py::test_sweep_removes_old_files",
+        "tests/application/test_manuscript_import_preview.py::test_discard_removes_file_and_name",
+        "tests/application/test_manuscript_import_preview.py::test_temp_dir_outside_backup_and_fsck",
+        "tests/web/test_routes_manuscript_import.py::test_preview_paragraphs_and_cancel",
+        "tests/web/test_routes_manuscript_import.py::test_too_large_413_for_any_format",
+        "tests/web/test_routes_manuscript_import.py::test_unknown_or_foreign_import_id_is_404",
+        "tests/web/test_routes_manuscript_import.py::test_bad_request_is_400",
+        "tests/web/test_routes_manuscript_import.py::test_json_body_is_400",
+        "tests/web/test_routes_manuscript_import.py::test_startup_sweeps_old_files",
+        "tests/web/test_routes_manuscript_import.py::test_server_messages_have_english_text",
+        "tests/publication/test_manuscript_structure.py::test_roles_cover_every_paragraph",
+        "tests/application/test_manuscript_import_preview.py::test_paragraphs_carry_role_and_allowed_boundary",
+        "tests/application/test_manuscript_import_preview.py::test_preview_warns_when_more_scenes_than_one_import_takes",
+        "tests/application/test_manuscript_import_preview.py::test_file_name_with_lone_surrogate_is_kept_without_it",
+        "tests/web/test_routes_manuscript_import.py::test_scene_warnings_and_new_messages_have_english_text",
+        "tests/web/test_routes_manuscript_import.py::test_language_sets_single_chapter_title",
+        "tests/web/test_routes_manuscript_import.py::test_js_diagnostic_translates_scene_warnings"
+      ]
+    },
+    {
+      "id": "MANUSCRIPT-IMPORT-S07",
+      "requirement": "MANUSCRIPT-IMPORT",
+      "scope": "Атомарне створення книги, авторська проза з походженням, відкат, захоплення імпорту, межа 500 сцен, цілісність. Перевірка зазначеного сценарію; не є доказом усієї вимоги.",
+      "tests": [
+        "tests/storage/test_manuscript_store.py::test_publish_creates_story_scenes_and_manual_prose",
+        "tests/storage/test_manuscript_store.py::test_publish_rolls_back_on_failure",
+        "tests/storage/test_manuscript_store.py::test_publish_removes_files_when_write_fails",
+        "tests/storage/test_manuscript_store.py::test_publish_lock_time_is_bounded",
+        "tests/application/test_manuscript_import_apply.py::test_apply_creates_book_with_manual_prose",
+        "tests/application/test_manuscript_import_apply.py::test_markdown_format_for_docx_and_md_plain_for_txt",
+        "tests/application/test_manuscript_import_apply.py::test_temp_file_removed_after_apply",
+        "tests/application/test_manuscript_import_apply.py::test_integrity_ok_after_import",
+        "tests/application/test_manuscript_import_apply.py::test_origin_file_name_is_sanitized",
+        "tests/application/test_manuscript_import_apply.py::test_apply_rejects_more_than_500_scenes",
+        "tests/application/test_manuscript_import_apply.py::test_second_apply_with_same_import_is_rejected",
+        "tests/application/test_manuscript_import_apply.py::test_failed_apply_releases_the_claim",
+        "tests/application/test_manuscript_import_apply.py::test_sweep_removes_stale_claims",
+        "tests/web/test_routes_manuscript_import.py::test_apply_creates_book_and_maps_errors"
+      ]
+    },
+    {
+      "id": "MANUSCRIPT-IMPORT-S08",
+      "requirement": "MANUSCRIPT-IMPORT",
+      "scope": "Перевірка відбитка й меж сцен; межі автора визначають сцени. Перевірка зазначеного сценарію; не є доказом усієї вимоги.",
+      "tests": [
+        "tests/application/test_manuscript_import_apply.py::test_apply_rejects_stale_fingerprint",
+        "tests/application/test_manuscript_import_apply.py::test_apply_rejects_boundary_inside_paragraph_or_unsorted_or_empty",
+        "tests/application/test_manuscript_import_apply.py::test_apply_scene_boundaries_from_author"
+      ]
+    },
+    {
+      "id": "MANUSCRIPT-IMPORT-S09",
+      "requirement": "MANUSCRIPT-IMPORT",
+      "scope": "Межа номера серії; Серія: номер, знімок початку з попередньої книги, попередження, перша книга, зайнятий слот, збій знімка після фіксації. Перевірка зазначеного сценарію; не є доказом усієї вимоги.",
+      "tests": [
+        "tests/application/test_manuscript_import_apply.py::test_series_number_and_start",
+        "tests/application/test_manuscript_import_apply.py::test_series_start_snapshot_from_previous_book",
+        "tests/application/test_manuscript_import_apply.py::test_first_book_of_series_has_no_start_warning",
+        "tests/application/test_manuscript_import_apply.py::test_series_start_snapshot_failure_keeps_book_and_warns",
+        "tests/storage/test_manuscript_store.py::test_series_slot_taken_rolls_back",
+        "tests/application/test_manuscript_import_apply.py::test_series_number_has_an_upper_bound",
+        "tests/web/test_routes_manuscript_import.py::test_too_large_series_number_is_a_validation_error"
+      ]
+    },
+    {
+      "id": "MANUSCRIPT-IMPORT-S10",
+      "requirement": "MANUSCRIPT-IMPORT",
+      "scope": "План, дописаний після імпорту, не застаріває прозу й пам'ять сцени. Перевірка зазначеного сценарію; не є доказом усієї вимоги.",
+      "tests": [
+        "tests/application/test_manuscript_import_apply.py::test_plan_written_later_does_not_stale_prose_or_memory"
+      ]
+    },
+    {
+      "id": "MANUSCRIPT-IMPORT-S11",
+      "requirement": "MANUSCRIPT-IMPORT",
+      "scope": "Діалог імпорту в бібліотеці: розмітка й поля, серія лише з довгою прозою, ліміти й рядки uk/en, логіка меж і назв нових сцен (JS), готовність серії без пам'яті попередньої книги, нейтральний рукопис знімка сайту. Діалог у браузері — ручна процедура (Playwright). Перевірка зазначеного сценарію; не є доказом усієї вимоги.",
+      "tests": [
+        "tests/web/test_manuscript_import_ui.py::test_library_has_the_import_entry_and_dialog",
+        "tests/web/test_manuscript_import_ui.py::test_series_fields_follow_the_trial_in_store",
+        "tests/web/test_manuscript_import_ui.py::test_template_wraps_the_series_row_in_the_series_screen_gate",
+        "tests/web/test_manuscript_import_ui.py::test_strings_and_limits",
+        "tests/web/test_manuscript_import_ui.py::test_js_boundary_logic",
+        "tests/series/test_series_start_readiness.py::test_readiness_names_the_previous_book_without_memory",
+        "tests/series/test_series_start_readiness.py::test_readiness_with_a_finished_previous_book",
+        "tests/series/test_series_start_readiness.py::test_readiness_of_an_unknown_series_or_bad_number",
+        "tests/test_capture_screenshots.py::test_manuscript_sample_gives_chapters_a_separator_and_a_proposed_boundary"
+      ],
+      "manual": {
+        "procedure": "docs/verification/manual.md#manuscript-import-browser",
+        "reason": "Playwright запускається окремим runner; check_docs.py індексує лише pytest IDs."
+      }
+    },
+    {
+      "id": "MANUSCRIPT-IMPORT-S12",
+      "requirement": "MANUSCRIPT-IMPORT",
+      "scope": "prose_origin у перегляді твору, зокрема для голови на відсутній версії; мітка «Імпортовано з рукопису» з необов'язковим планом у рядку стану. Рядок у браузері — ручна процедура (Playwright). Перевірка зазначеного сценарію; не є доказом усієї вимоги.",
+      "tests": [
+        "tests/web/test_memory_build_ui.py::test_story_view_names_the_manuscript_of_the_prose_head",
+        "tests/web/test_memory_build_ui.py::test_prose_origin_tolerates_a_head_on_a_missing_version",
+        "tests/web/test_memory_build_ui.py::test_origin_label_names_the_manuscript"
+      ],
+      "manual": {
+        "procedure": "docs/verification/manual.md#memory-build-browser",
+        "reason": "Playwright запускається окремим runner; check_docs.py індексує лише pytest IDs."
+      }
+    },
+    {
+      "id": "MANUSCRIPT-IMPORT-S13",
+      "requirement": "MANUSCRIPT-IMPORT",
+      "scope": "Ціль побудови (перша сцена без чинної пам'яті, застаріла пам'ять, знімок над іншим складом), оцінка вартості (тариф, невідома ціна, локальна модель, відмова бюджету), справжній запит пам'яті в memory_fits, непридатні сцени й кеш, відбиток плану й звірка в enqueue, пропозиція оновити серію, маршрут memory-build, розмітка й правила діалогу. Друга побудова, поки перша в черзі, виконується чи призупинена (409, один запуск), ціль за актуальністю без повернення по колу, `buildable` для книги, яку ще пишуть. Діалог у браузері — ручна процедура (Playwright). Перевірка зазначеного сценарію; не є доказом усієї вимоги.",
+      "tests": [
+        "tests/generation/test_memory_build.py::test_target_is_first_scene_without_memory",
+        "tests/generation/test_memory_build.py::test_target_is_first_scene_without_memory_even_without_prose",
+        "tests/generation/test_memory_build.py::test_target_none_when_all_scenes_have_memory",
+        "tests/generation/test_memory_build.py::test_cost_upper_bound_with_tariff",
+        "tests/generation/test_memory_build.py::test_cost_unknown_without_tariff_does_not_block",
+        "tests/generation/test_memory_build.py::test_cost_shown_even_when_the_budget_refuses",
+        "tests/generation/test_memory_build.py::test_cost_local_provider_is_unknown",
+        "tests/generation/test_memory_build.py::test_prose_memory_request_is_the_stage_request",
+        "tests/generation/test_memory_build.py::test_memory_fits_matches_the_stage_check_on_both_sides_of_the_boundary",
+        "tests/generation/test_memory_build.py::test_unfit_scenes_listed_for_small_role",
+        "tests/generation/test_memory_build.py::test_chapter_sized_scene_fits_the_wide_role",
+        "tests/generation/test_memory_build.py::test_series_refresh_suggested_when_previous_book_has_memory",
+        "tests/generation/test_memory_build.py::test_plan_fingerprint_changes_with_prose_and_role",
+        "tests/generation/test_memory_build.py::test_role_limits_change_the_fingerprint_and_the_worker_rejects_the_old_one",
+        "tests/generation/test_memory_build.py::test_stale_memory_fingerprint_rejected_by_worker",
+        "tests/generation/test_memory_build.py::test_memory_fingerprint_only_for_rebuild_memory",
+        "tests/generation/test_memory_build.py::test_unfit_scenes_measure_each_prose_once_across_requests",
+        "tests/generation/test_memory_build.py::test_stale_memory_head_is_the_target",
+        "tests/generation/test_memory_build.py::test_snapshot_memory_of_a_newly_cast_scene_stays_the_target",
+        "tests/web/test_memory_build_route.py::test_memory_build_route_returns_target_and_count",
+        "tests/web/test_memory_build_route.py::test_memory_build_route_survives_unreadable_cards",
+        "tests/web/test_memory_build_ui.py::test_menu_item_and_dialog_markup",
+        "tests/web/test_memory_build_ui.py::test_ui_keys_exist_in_both_languages",
+        "tests/web/test_memory_build_ui.py::test_script_follows_the_cost_and_budget_rules",
+        "tests/application/test_manuscript_import_preview.py::test_memory_fits_uses_tokens_and_chars",
+        "tests/generation/test_memory_build.py::test_second_memory_build_is_refused_while_one_is_active",
+        "tests/generation/test_memory_build.py::test_memory_build_running_is_translated",
+        "tests/generation/test_memory_build.py::test_legacy_memory_with_an_unchecked_link_is_not_a_target",
+        "tests/generation/test_memory_build.py::test_memory_the_build_writes_is_valid",
+        "tests/web/test_memory_build_route.py::test_two_confirmed_memory_builds_give_one_run_and_one_409",
+        "tests/web/test_memory_build_route.py::test_book_in_progress_is_not_buildable",
+        "tests/generation/test_memory_build.py::test_memory_the_memory_stage_writes_is_valid",
+        "tests/web/test_memory_build_route.py::test_memory_saved_from_the_chat_is_valid_for_the_build",
+        "tests/generation/test_memory_build.py::test_paused_memory_build_does_not_block_a_new_one",
+        "tests/generation/test_memory_build.py::test_resuming_a_memory_build_while_another_is_active_is_refused",
+        "tests/web/test_memory_build_route.py::test_resuming_a_paused_build_next_to_an_active_one_is_409",
+        "tests/generation/test_memory_build.py::test_cost_bound_covers_a_long_custom_prompt",
+        "tests/generation/test_memory_build.py::test_tariff_change_after_the_preview_refuses_the_old_fingerprint",
+        "tests/web/test_memory_build_route.py::test_price_raised_through_the_tariff_api_refuses_the_shown_plan"
+      ],
+      "manual": {
+        "procedure": "docs/verification/manual.md#memory-build-browser",
+        "reason": "Playwright запускається окремим runner; check_docs.py індексує лише pytest IDs."
+      }
+    },
+    {
+      "id": "MANUSCRIPT-IMPORT-S14",
+      "requirement": "MANUSCRIPT-IMPORT",
+      "scope": "MCP import_manuscript: перегляд зі шляху й base64, підтвердження з запропонованими й власними межами, мова перегляду, перевірки файла (посилання й точка монтування, заглушка OneDrive, короткі й довгі шляхи, мережеві шляхи, підміна файла, розмір), давній перегляд; start_run(rebuild_memory): перегляд з вартістю й відбитком, обов'язковий і свіжий відбиток, режим «пише чат», нема що будувати, явна сцена, 409 від enqueue; серверна вимога відбитка від моста; повторне підтвердження — один запуск і 409; `front_matter` перегляду, підказка `series_refresh_hint`, мова повторного перегляду, замок словника переглядів. Перевірка зазначеного сценарію; не є доказом усієї вимоги.",
+      "tests": [
+        "tests/mcp/test_bridge_manuscript.py::test_tools_list_includes_import_manuscript",
+        "tests/mcp/test_bridge_manuscript.py::test_import_manuscript_preview_from_path",
+        "tests/mcp/test_bridge_manuscript.py::test_import_manuscript_preview_from_base64",
+        "tests/mcp/test_bridge_manuscript.py::test_import_manuscript_confirm_creates_book_with_proposed_scenes",
+        "tests/mcp/test_bridge_manuscript.py::test_import_manuscript_confirm_needs_the_previewed_values",
+        "tests/mcp/test_bridge_manuscript.py::test_import_manuscript_custom_boundaries",
+        "tests/mcp/test_bridge_manuscript.py::test_import_manuscript_rejects_base64_over_2_mib",
+        "tests/mcp/test_bridge_manuscript.py::test_import_manuscript_rejects_directory_symlink_extension_and_size",
+        "tests/mcp/test_bridge_manuscript.py::test_symlink_and_mount_point_are_refused_without_privileges",
+        "tests/mcp/test_bridge_manuscript.py::test_cloud_placeholder_reparse_tag_is_accepted",
+        "tests/mcp/test_bridge_manuscript.py::test_short_and_long_paths_are_both_accepted",
+        "tests/mcp/test_bridge_manuscript.py::test_network_paths_are_refused",
+        "tests/mcp/test_bridge_manuscript.py::test_file_swapped_between_check_and_read_is_refused",
+        "tests/mcp/test_bridge_manuscript.py::test_confirm_uses_the_language_of_the_preview",
+        "tests/mcp/test_bridge_manuscript.py::test_confirm_refuses_another_language_than_the_preview",
+        "tests/mcp/test_bridge_manuscript.py::test_confirm_without_scenes_after_a_re_preview_refuses_the_old_fingerprint",
+        "tests/mcp/test_bridge_manuscript.py::test_confirm_without_scenes_after_a_bridge_restart_is_refused",
+        "tests/mcp/test_bridge_manuscript.py::test_rebuild_memory_preview_has_cost_and_fingerprint",
+        "tests/mcp/test_bridge_manuscript.py::test_rebuild_memory_confirm_requires_fingerprint",
+        "tests/mcp/test_bridge_manuscript.py::test_rebuild_memory_confirm_starts_run",
+        "tests/mcp/test_bridge_manuscript.py::test_rebuild_memory_stale_fingerprint_changes_nothing",
+        "tests/mcp/test_bridge_manuscript.py::test_rebuild_memory_in_a_chat_story_names_the_chat_path",
+        "tests/mcp/test_bridge_manuscript.py::test_rebuild_memory_with_nothing_to_build",
+        "tests/mcp/test_bridge_manuscript.py::test_rebuild_memory_with_an_explicit_scene_id",
+        "tests/mcp/test_bridge_manuscript.py::test_enqueue_conflict_asks_for_a_new_preview",
+        "tests/web/test_bridge_run_routes.py::test_bridge_rebuild_memory_follows_the_stage_rule",
+        "tests/mcp/test_bridge_manuscript.py::test_two_confirms_of_one_preview_start_one_build",
+        "tests/mcp/test_bridge_manuscript.py::test_preview_returns_front_matter",
+        "tests/mcp/test_bridge_manuscript.py::test_confirm_with_front_matter_and_the_proposed_boundaries",
+        "tests/mcp/test_bridge_manuscript.py::test_series_refresh_carries_the_author_hint",
+        "tests/mcp/test_bridge_manuscript.py::test_re_preview_by_import_id_keeps_the_language",
+        "tests/mcp/test_bridge_manuscript.py::test_previews_are_changed_under_a_lock"
+      ]
+    },
+    {
+      "id": "MANUSCRIPT-IMPORT-S15",
+      "requirement": "MANUSCRIPT-IMPORT",
+      "scope": "Склад за згадками імен: порядок першої згадки, інше доступне ім'я, рядок учасників і склад автора не змінюються, без карток — попередження, герой за позначкою чи першим учасником, запис під CAS, застарювання пам'яті, без змін — без запису, маршрут infer, кеш; MentionIndex ≡ mentions; лише авторська проза (модельна не застаріває), коротке ім'я як префікс слова, міст у творі «пише чат» складу не пише; склад у readiness і відбитку, ціль, що повертається до сцени зі зміненим складом. Перевірка зазначеного сценарію; не є доказом усієї вимоги.",
+      "tests": [
+        "tests/storage/test_scene_cast.py::test_cast_from_name_mentions_in_order",
+        "tests/storage/test_scene_cast.py::test_other_name_available_in_scene_counts",
+        "tests/storage/test_scene_cast.py::test_scene_with_plan_participants_untouched",
+        "tests/storage/test_scene_cast.py::test_no_cards_gives_warning_and_empty_cast",
+        "tests/storage/test_scene_cast.py::test_no_cards_warning_is_translated",
+        "tests/storage/test_scene_cast.py::test_protagonist_marked_card_reported",
+        "tests/storage/test_scene_cast.py::test_protagonist_defaults_to_first_of_proposed_cast",
+        "tests/storage/test_scene_cast.py::test_apply_cast_stales_existing_memory",
+        "tests/storage/test_scene_cast.py::test_apply_cast_noop_when_unchanged",
+        "tests/storage/test_scene_cast.py::test_apply_cast_rejects_stale_revision",
+        "tests/storage/test_scene_cast.py::test_apply_cast_keeps_a_cast_set_on_the_scene_card",
+        "tests/storage/test_scene_cast.py::test_infer_route_applies_and_returns_changed",
+        "tests/storage/test_scene_cast.py::test_proposal_searches_each_prose_once_across_requests",
+        "tests/memory/test_mention_index.py::test_mention_index_agrees_with_mentions",
+        "tests/memory/test_mention_index.py::test_first_is_the_earliest_word",
+        "tests/generation/test_memory_build.py::test_readiness_reports_the_proposed_cast",
+        "tests/generation/test_memory_build.py::test_no_cards_warning_does_not_block_the_run",
+        "tests/generation/test_memory_build.py::test_memory_fingerprint_changes_with_cards",
+        "tests/generation/test_memory_build.py::test_fingerprint_survives_applying_the_cast",
+        "tests/generation/test_memory_build.py::test_target_moves_back_to_an_earlier_scene_whose_cast_changes",
+        "tests/storage/test_scene_cast.py::test_cast_is_inferred_only_over_author_prose",
+        "tests/storage/test_scene_cast.py::test_short_name_is_a_word_prefix_without_inflection",
+        "tests/web/test_bridge_run_routes.py::test_bridge_cast_inference_follows_the_stage_rule"
+      ],
+      "manual": {
+        "procedure": "docs/verification/manual.md#memory-build-browser",
+        "reason": "Playwright запускається окремим runner; check_docs.py індексує лише pytest IDs."
+      }
+    },
+    {
+      "id": "MANUSCRIPT-IMPORT-S16",
+      "requirement": "MANUSCRIPT-IMPORT",
+      "scope": "Перегляд пам'яті: проза (сцени й слова) і лише наявні категорії розділів першого запиту; позначка локальної адреси без обіцянки, що текст не покидає комп'ютер. Перевірка зазначеного сценарію; не є доказом усієї вимоги.",
+      "tests": [
+        "tests/generation/test_memory_sends.py::test_sends_cover_every_section_of_the_memory_request",
+        "tests/generation/test_memory_sends.py::test_sends_words_sum_the_prose_of_target_scenes",
+        "tests/generation/test_memory_sends.py::test_sends_omit_places_and_series_when_absent",
+        "tests/generation/test_memory_sends.py::test_local_endpoint_is_flagged",
+        "tests/generation/test_memory_sends.py::test_memory_build_preview_says_what_the_model_receives",
+        "tests/generation/test_memory_sends.py::test_places_count_for_any_target_not_only_the_first_request",
+        "tests/generation/test_memory_sends.py::test_bible_memory_request_maps_its_sections",
+        "tests/web/test_memory_build_ui.py::test_ui_keys_exist_in_both_languages"
+      ],
+      "manual": {
+        "procedure": "docs/verification/manual.md#memory-sends-browser",
+        "reason": "check_docs.py індексує лише pytest; Playwright cases tests/web/browser/memory-build.spec.mjs і workspace-telemetry.spec.mjs виконуються окремим runner, цей зв’язок не є доказом виконання."
+      }
+    },
+    {
+      "id": "MANUSCRIPT-IMPORT-S17",
+      "requirement": "MANUSCRIPT-IMPORT",
+      "scope": "Діапазон rebuild_memory: цілі, відбиток, memory-build?until, readiness, MCP, відмови. Не доводить усієї вимоги.",
+      "tests": [
+        "tests/generation/test_memory_build_range.py::test_range_limits_targets",
+        "tests/generation/test_memory_build_range.py::test_range_in_plan_fingerprint",
+        "tests/generation/test_memory_build_range.py::test_range_refuses_until_before_start",
+        "tests/generation/test_memory_build_range.py::test_range_field_only_for_rebuild",
+        "tests/generation/test_memory_build_range.py::test_memory_build_endpoint_until",
+        "tests/generation/test_memory_build_range.py::test_readiness_route_passes_until",
+        "tests/mcp/test_bridge_memory_range.py::test_start_run_passes_until",
+        "tests/mcp/test_bridge_memory_range.py::test_until_only_for_rebuild_memory",
+        "tests/generation/test_memory_build_range.py::test_buildable_looks_only_at_the_range"
+      ]
+    },
+    {
+      "id": "MANUSCRIPT-IMPORT-S18",
+      "requirement": "MANUSCRIPT-IMPORT",
+      "scope": "Вибір перших розділів: 8 000 слів, 1–10 сцен, порядок читання, без кошика.",
+      "tests": [
+        "tests/onboarding/test_first_scenes.py::test_constants",
+        "tests/onboarding/test_first_scenes.py::test_until_eight_thousand_words",
+        "tests/onboarding/test_first_scenes.py::test_one_long_scene",
+        "tests/onboarding/test_first_scenes.py::test_at_most_ten",
+        "tests/onboarding/test_first_scenes.py::test_reading_order_and_active_only",
+        "tests/onboarding/test_first_scenes.py::test_empty_book"
+      ]
+    }
+  ]
+}

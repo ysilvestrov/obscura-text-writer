@@ -1,0 +1,21 @@
+{
+  "version": 1,
+  "scenarios": [
+    {
+      "id": "DATA-007-S01",
+      "requirement": "DATA-007",
+      "scope": "Вставлення зовнішнього тексту. Перевірка зазначеного сценарію; не є доказом усієї вимоги або літературного допуску.",
+      "tests": [
+        "tests/web/test_manual_draft.py::test_manual_draft_is_versioned_and_available_to_editor"
+      ]
+    },
+    {
+      "id": "DATA-007-S02",
+      "requirement": "DATA-007",
+      "scope": "Конфлікт ручної чернетки. Перевірка зазначеного сценарію; не є доказом усієї вимоги або літературного допуску.",
+      "tests": [
+        "tests/web/test_manual_draft.py::test_manual_draft_conflict_preserves_head_and_history_and_invalidates_dependents"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,64 @@
+{
+  "version": 1,
+  "scenarios": [
+    {
+      "id": "CONTEXT-005-S01",
+      "requirement": "CONTEXT-005",
+      "scope": "R-12: горизонт планів, орієнтир та реальні залежності.",
+      "tests": [
+        "tests/generation/test_story_horizon.py::test_projection_includes_current_and_exact_future_count",
+        "tests/generation/test_story_horizon.py::test_third_scene_window_uses_only_prefix_memory_and_three_plans",
+        "tests/generation/test_story_horizon.py::test_trash_is_not_counted_as_a_future_scene"
+      ]
+    },
+    {
+      "id": "CONTEXT-005-S02",
+      "requirement": "CONTEXT-005",
+      "scope": "R-12: горизонт планів, орієнтир та реальні залежності.",
+      "tests": [
+        "tests/generation/test_story_horizon.py::test_excluded_plan_is_absent_from_text_refs_and_snapshot",
+        "tests/generation/test_story_horizon.py::test_order_window_ignores_hidden_swap_but_tracks_visible_swap_and_total",
+        "tests/generation/test_story_horizon.py::test_integrity_accepts_persisted_window_and_rejects_foreign_owner"
+      ]
+    },
+    {
+      "id": "CONTEXT-005-S03",
+      "requirement": "CONTEXT-005",
+      "scope": "R-12: горизонт планів, орієнтир та реальні залежності.",
+      "tests": [
+        "tests/generation/test_story_horizon.py::test_current_warns_without_goal_and_goal_is_rendered_once_as_intention",
+        "tests/generation/test_story_horizon.py::test_memory_and_diff_do_not_receive_goal_or_future_plans"
+      ]
+    },
+    {
+      "id": "CONTEXT-005-S04",
+      "requirement": "CONTEXT-005",
+      "scope": "R-12: горизонт планів, орієнтир та реальні залежності.",
+      "tests": [
+        "tests/generation/test_story_horizon.py::test_transitive_wide_brief_dependency_is_not_hidden_by_writer_horizon"
+      ]
+    },
+    {
+      "id": "CONTEXT-005-S05",
+      "requirement": "CONTEXT-005",
+      "scope": "R-12: горизонт планів, орієнтир та реальні залежності.",
+      "tests": [
+        "tests/web/test_story_horizon_api.py::test_role_horizons_and_shared_ending_roundtrip_without_leaking_into_bundle",
+        "tests/web/test_story_horizon_api.py::test_oversize_ending_and_invalid_horizon_are_rejected",
+        "tests/web/test_horizon_controls.py::test_horizon_controls_count_and_editor_mode",
+        "tests/generation/test_story_horizon.py::test_config_change_does_not_rewrite_frozen_context_or_legacy_snapshot",
+        "tests/generation/test_story_horizon.py::test_legacy_pending_editor_proposal_can_be_accepted_without_new_selector_field"
+      ]
+    },
+    {
+      "id": "CONTEXT-005-S06",
+      "requirement": "CONTEXT-005",
+      "scope": "Межа поточної сцени в режимі all за наявності майбутніх планів для brief/draft/edit/rewrite; остання сцена без орієнтира; орієнтир дає одну секцію; memory і patches/diff без секції.",
+      "tests": [
+        "tests/generation/test_story_horizon.py::test_all_horizon_with_future_plans_has_the_scene_boundary",
+        "tests/generation/test_story_horizon.py::test_last_scene_without_goal_has_no_boundary_and_goal_gives_it_once",
+        "tests/generation/test_story_horizon.py::test_memory_and_diff_do_not_receive_goal_or_future_plans"
+      ]
+    }
+  ]
+}

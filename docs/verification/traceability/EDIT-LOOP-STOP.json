@@ -1,0 +1,68 @@
+{
+  "version": 1,
+  "scenarios": [
+    {
+      "id": "EDIT-LOOP-STOP-S01",
+      "requirement": "EDIT-LOOP-STOP",
+      "scope": "Ліміт/цикл і відсутність зайвого виклику.",
+      "tests": [
+        "tests/generation/test_editor_loop.py::test_limit_and_candidate_cycle_stop_without_extra_call"
+      ]
+    },
+    {
+      "id": "EDIT-LOOP-STOP-S02",
+      "requirement": "EDIT-LOOP-STOP",
+      "scope": "Збережений результат не викликається повторно.",
+      "tests": [
+        "tests/generation/test_editor_loop.py::test_pause_resume_and_completed_checkpoint_do_not_repeat_model"
+      ]
+    },
+    {
+      "id": "EDIT-LOOP-STOP-S03",
+      "requirement": "EDIT-LOOP-STOP",
+      "scope": "Попередні валідні зміни доступні після failed спроби; немає autoaccept/retry, cancellation/source guards чинні.",
+      "tests": [
+        "tests/generation/test_editor_loop.py::test_four_successful_diff_passes_survive_reasoning_only_fifth",
+        "tests/generation/test_editor_loop.py::test_error_keeps_working_candidate_without_publishing_or_retry",
+        "tests/generation/test_editor_loop.py::test_partial_failure_checkpoint_recovers_without_another_call",
+        "tests/generation/test_editor_loop.py::test_bad_anchor_after_success_uses_last_valid_candidate",
+        "tests/generation/test_editor_loop.py::test_cancel_after_success_does_not_create_summary",
+        "tests/generation/test_editor_loop.py::test_failed_pass_with_changed_source_does_not_offer_partial_acceptance",
+        "tests/generation/test_editor_loop.py::test_guards_stop_without_advancing",
+        "tests/generation/test_editor_workflow.py::test_workflow_failed_second_pass_offers_first_and_waits_for_acceptance",
+        "tests/generation/test_editor_loop.py::test_storage_or_stream_exception_is_not_reclassified_on_resume",
+        "tests/generation/test_editor_loop.py::test_failure_saved_before_stop_checkpoint_recovers_locally",
+        "tests/generation/test_editor_loop.py::test_checkpoint_write_failure_requires_explicit_retry_not_partial_success"
+      ]
+    },
+    {
+      "id": "EDIT-LOOP-STOP-S05",
+      "requirement": "EDIT-LOOP-STOP",
+      "scope": "Межа 60% слів щодо входу проходу й початкової копії; failed guard без draft, чинна зупинка pass_failed, recovery без виклику, комплексний запуск без пам’яті.",
+      "tests": [
+        "tests/generation/test_editor_shrink_guard.py::test_message_names_counts_and_reference_without_text",
+        "tests/generation/test_editor_shrink_guard.py::test_excerpt_after_success_offers_last_good_candidate",
+        "tests/generation/test_editor_shrink_guard.py::test_excerpt_on_first_pass_fails_without_proposal_or_prose",
+        "tests/generation/test_editor_shrink_guard.py::test_gradual_erosion_is_checked_against_the_initial_copy",
+        "tests/generation/test_editor_shrink_guard.py::test_pass_just_above_threshold_is_a_candidate",
+        "tests/generation/test_editor_shrink_guard.py::test_rejected_pass_recovers_locally_without_another_call",
+        "tests/generation/test_editor_shrink_guard.py::test_remaining_workflow_stops_on_excerpt_before_memory"
+      ]
+    },
+    {
+      "id": "EDIT-LOOP-STOP-S04",
+      "requirement": "EDIT-LOOP-STOP",
+      "scope": "Успішний no_changes публікує прозу; збереження формату, recovery, CAS, атомарність, відсутність публікації помилок.",
+      "tests": [
+        "tests/generation/test_editor_loop.py::test_first_no_changes_completes_without_acceptance",
+        "tests/generation/test_editor_loop.py::test_no_changes_publication_is_idempotent_and_preserves_markdown",
+        "tests/generation/test_editor_loop.py::test_no_changes_reuses_identical_selected_prose",
+        "tests/generation/test_editor_loop.py::test_no_changes_publication_rolls_back_head_and_checkpoint_together",
+        "tests/generation/test_editor_loop.py::test_empty_or_failed_first_pass_never_publishes_prose",
+        "tests/generation/test_editor_loop.py::test_changed_scene_blocks_no_changes_publication",
+        "tests/generation/test_editor_workflow.py::test_initial_noop_creates_prose_and_continues_memory",
+        "tests/generation/test_editor_workflow.py::test_noop_with_selected_identical_prose_preserves_pause"
+      ]
+    }
+  ]
+}

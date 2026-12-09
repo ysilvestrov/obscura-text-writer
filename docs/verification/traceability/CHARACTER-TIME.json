@@ -1,0 +1,45 @@
+{
+  "version": 1,
+  "scenarios": [
+    {
+      "id": "CHARACTER-TIME-S01",
+      "requirement": "CHARACTER-TIME",
+      "scope": "Ранні сцени та непозначені описи. Перевірка зазначеного сценарію; не є доказом усієї вимоги або літературного допуску.",
+      "tests": [
+        "tests/characters/test_character_projection.py::test_future_fact_excluded_until_its_stable_scene_and_unknown_warns"
+      ]
+    },
+    {
+      "id": "CHARACTER-TIME-S02",
+      "requirement": "CHARACTER-TIME",
+      "scope": "Незалежне збереження та перегляд. Перевірка зазначеного сценарію; не є доказом усієї вимоги або літературного допуску.",
+      "tests": [
+        "tests/web/test_character_availability.py::test_character_buffer_preserves_new_edits_and_rejects_stale_preview"
+      ]
+    },
+    {
+      "id": "CHARACTER-TIME-S03",
+      "requirement": "CHARACTER-TIME",
+      "scope": "Окремий маршрут і навігація персонажів; desktop/mobile, збереження, preview та dirty перевіряються браузерною процедурою.",
+      "tests": [
+        "tests/web/test_character_availability.py::test_character_page_is_independent_and_linked_from_story"
+      ],
+      "manual": {
+        "procedure": "docs/verification/manual.md#characters-page",
+        "reason": "Геометрія сторінки й browser beforeunload потребують браузера; автоматизована процедура Playwright."
+      }
+    },
+    {
+      "id": "CHARACTER-TIME-S04",
+      "requirement": "CHARACTER-TIME",
+      "scope": "Поле «Знайти персонажа»: фільтр за назвою й іншим ім’ям, перехід на Enter і вибір із підказок, правки й збереження під фільтром, зняття фільтра за невалідної прихованої картки, додавання; правило імен JS = Python.",
+      "tests": [
+        "tests/web/test_characters_find.py::test_card_search_helpers_and_parity_with_server_names"
+      ],
+      "manual": {
+        "procedure": "docs/verification/manual.md#characters-find",
+        "reason": "Фільтр, фокус, підказки й перевірка форми потребують браузера; автоматизована процедура Playwright."
+      }
+    }
+  ]
+}

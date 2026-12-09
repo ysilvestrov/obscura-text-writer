@@ -1,0 +1,33 @@
+{
+  "version": 1,
+  "scenarios": [
+    {
+      "id": "MEMORY-REUSE-S01",
+      "requirement": "MEMORY-REUSE",
+      "scope": "Авторський допуск історичної пам’яті без зміни доказів, хронології та інших guards.",
+      "tests": [
+        "tests/memory/test_author_reuse.py::test_historical_memory_requires_exact_author_approval",
+        "tests/memory/test_author_reuse.py::test_queue_never_enqueues_unconfirmed_memory_or_bypasses_context_limits",
+        "tests/web/test_editor_loop_ui.py::test_memory_author_consent_decline_and_request_binding"
+      ]
+    },
+    {
+      "id": "MEMORY-REUSE-S02",
+      "requirement": "MEMORY-REUSE",
+      "scope": "Авторський допуск історичної пам’яті без зміни доказів, хронології та інших guards.",
+      "tests": [
+        "tests/memory/test_author_reuse.py::test_historical_memory_requires_exact_author_approval",
+        "tests/memory/test_author_reuse.py::test_new_inputs_during_generation_keep_result_as_alternative"
+      ]
+    },
+    {
+      "id": "MEMORY-REUSE-S03",
+      "requirement": "MEMORY-REUSE",
+      "scope": "Авторський допуск історичної пам’яті без зміни доказів, хронології та інших guards.",
+      "tests": [
+        "tests/memory/test_author_reuse.py::test_approved_update_publishes_and_preserves_provenance_for_next_scene",
+        "tests/memory/test_author_reuse.py::test_future_or_foreign_sources_cannot_be_confirmed"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,13 @@
+{
+  "version": 1,
+  "scenarios": [
+    {
+      "id": "PIPE-004-S01",
+      "requirement": "PIPE-004",
+      "scope": "Збій під час платного запиту. Перевірка зазначеного сценарію; не є доказом усієї вимоги або літературного допуску.",
+      "tests": [
+        "tests/generation/test_worker.py::test_reopen_marks_running_interrupted_without_retry"
+      ]
+    }
+  ]
+}

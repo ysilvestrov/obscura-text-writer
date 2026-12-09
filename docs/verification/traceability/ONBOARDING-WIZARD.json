@@ -1,0 +1,276 @@
+{
+  "version": 1,
+  "scenarios": [
+    {
+      "id": "ONBOARDING-WIZARD-S01",
+      "requirement": "ONBOARDING-WIZARD",
+      "scope": "Вік і склад сцен діапазону: вердикти scene_ages, запис відомості «Вік:», ревізія, рейтинг сцени.",
+      "tests": [
+        "tests/onboarding/test_ages.py::test_no_adult_scenes_none",
+        "tests/onboarding/test_ages.py::test_missing_and_minor",
+        "tests/onboarding/test_ages.py::test_empty_cast",
+        "tests/onboarding/test_ages.py::test_write_ages_appends_line",
+        "tests/onboarding/test_ages.py::test_write_ages_stale_revision",
+        "tests/onboarding/test_ages.py::test_endpoint_writes_and_answers",
+        "tests/onboarding/test_ages.py::test_scene_rating_override",
+        "tests/onboarding/test_ages.py::test_unreadable_age_refused",
+        "tests/onboarding/test_ages.py::test_unreadable_line_rewritten",
+        "tests/onboarding/test_ages.py::test_dangling_cast_id_is_not_an_age_field"
+      ]
+    },
+    {
+      "id": "ONBOARDING-WIZARD-S02",
+      "requirement": "ONBOARDING-WIZARD",
+      "scope": "Згода MODEL-003 для чотирьох ролей пресета дороги.",
+      "tests": [
+        "tests/onboarding/test_consent.py::test_zero_rating_needs_none",
+        "tests/onboarding/test_consent.py::test_any_axis_needs_all_four",
+        "tests/onboarding/test_consent.py::test_no_route_needs_none",
+        "tests/onboarding/test_consent.py::test_grant_then_none",
+        "tests/onboarding/test_consent.py::test_grant_function_returns_roles",
+        "tests/onboarding/test_consent.py::test_no_route_400",
+        "tests/onboarding/test_consent.py::test_story_roles_checked",
+        "tests/onboarding/test_consent.py::test_scene_rating_counts",
+        "tests/onboarding/test_consent.py::test_grant_covers_wizard_story"
+      ]
+    },
+    {
+      "id": "ONBOARDING-WIZARD-S03",
+      "requirement": "ONBOARDING-WIZARD",
+      "scope": "Файли зразка, імпорт зразка, видання Store.",
+      "tests": [
+        "tests/onboarding/test_sample.py::test_sample_files",
+        "tests/onboarding/test_sample.py::test_import_sample",
+        "tests/onboarding/test_sample.py::test_sample_store_edition",
+        "tests/onboarding/test_sample.py::test_unknown_language_422"
+      ]
+    },
+    {
+      "id": "ONBOARDING-WIZARD-S04",
+      "requirement": "ONBOARDING-WIZARD",
+      "scope": "Порядок next_action, крок із фактів, твір у кошику, квота з помилки спроби, вхід із бібліотеки, PUT стану.",
+      "tests": [
+        "tests/onboarding/test_wizard_state.py::test_next_order",
+        "tests/onboarding/test_wizard_state.py::test_step_way_then_key_then_bundle",
+        "tests/onboarding/test_wizard_state.py::test_trashed_story_is_absent",
+        "tests/onboarding/test_wizard_state.py::test_first_range_is_first_scenes",
+        "tests/onboarding/test_wizard_state.py::test_quota_stop",
+        "tests/onboarding/test_wizard_state.py::test_reopened_mid_chain",
+        "tests/onboarding/test_wizard_state.py::test_memory_current_is_result",
+        "tests/onboarding/test_wizard_state.py::test_entry",
+        "tests/onboarding/test_wizard_state.py::test_state_put_cas_and_checks",
+        "tests/onboarding/test_wizard_state.py::test_put_after_story_trashed",
+        "tests/onboarding/test_wizard_state.py::test_runs_from_facts_not_record",
+        "tests/onboarding/test_wizard_state.py::test_rest_names_consent_and_ages_it_will_need"
+      ]
+    },
+    {
+      "id": "ONBOARDING-WIZARD-S05",
+      "requirement": "ONBOARDING-WIZARD",
+      "scope": "Формула очікуваної ціни, кількість викликів пошуку, ціни в стані майстра.",
+      "tests": [
+        "tests/onboarding/test_estimate.py::test_formula",
+        "tests/onboarding/test_estimate.py::test_ukrainian_counts_more_tokens_a_word",
+        "tests/onboarding/test_estimate.py::test_below_a_cent_is_not_rounded_up_to_it",
+        "tests/onboarding/test_estimate.py::test_no_tariff_none",
+        "tests/onboarding/test_estimate.py::test_extract_calls",
+        "tests/onboarding/test_wizard_state.py::test_expected_prices_in_state"
+      ]
+    },
+    {
+      "id": "ONBOARDING-WIZARD-S06",
+      "requirement": "ONBOARDING-WIZARD",
+      "scope": "Перенаправлення, запрошення, закриття, меню, вибір режиму у формі, розмітка сторінки майстра.",
+      "tests": [
+        "tests/web/test_welcome_page.py::test_empty_library_redirects",
+        "tests/web/test_welcome_page.py::test_dismissed_no_redirect",
+        "tests/web/test_welcome_page.py::test_invite_with_stories",
+        "tests/web/test_welcome_page.py::test_form_preselects_route_mode",
+        "tests/web/test_welcome_page.py::test_menu_link",
+        "tests/web/test_welcome_page.py::test_welcome_markup",
+        "tests/web/test_welcome_page.py::test_welcome_reopens_at_facts"
+      ]
+    },
+    {
+      "id": "ONBOARDING-WIZARD-S07",
+      "requirement": "ONBOARDING-WIZARD",
+      "scope": "Чисті функції кроків 1–4, фабрика клієнта OpenRouter і назви комплектів в API; браузерна поведінка — Playwright.",
+      "tests": [
+        "tests/web/test_welcome_state_js.py::test_welcome_state_functions",
+        "tests/onboarding/test_openrouter_client.py::test_routes_use_factory",
+        "tests/onboarding/test_openrouter_client.py::test_bundle_names_in_options"
+      ],
+      "manual": {
+        "procedure": "docs/verification/manual.md#welcome-steps-browser",
+        "reason": "check_docs.py індексує лише pytest; Playwright cases tests/web/browser/welcome.spec.mjs виконуються окремим runner, цей зв’язок не є доказом виконання."
+      }
+    },
+    {
+      "id": "ONBOARDING-WIZARD-S08",
+      "requirement": "ONBOARDING-WIZARD",
+      "scope": "Діалог імпорту з колбеком і в режимі майстра, плаский шаблон діалогу на сторінці майстра, назви моделей для згоди; браузерна поведінка — Playwright.",
+      "tests": [
+        "tests/web/test_manuscript_import_callback_js.py::test_import_dialog_callback_and_wizard_mode",
+        "tests/web/test_welcome_page.py::test_wizard_dialog_is_flat",
+        "tests/onboarding/test_consent.py::test_consent_models_named",
+        "tests/onboarding/test_wizard_state.py::test_consent_models_in_state"
+      ],
+      "manual": {
+        "procedure": "docs/verification/manual.md#welcome-manuscript-browser",
+        "reason": "check_docs.py індексує лише pytest; Playwright cases tests/web/browser/welcome.spec.mjs виконуються окремим runner, цей зв’язок не є доказом виконання."
+      }
+    },
+    {
+      "id": "ONBOARDING-WIZARD-S09",
+      "requirement": "ONBOARDING-WIZARD",
+      "scope": "Чисті функції дії й поступу кроку 6; браузерна поведінка дій — Playwright.",
+      "tests": [
+        "tests/web/test_welcome_state_js.py::test_welcome_state_functions"
+      ],
+      "manual": {
+        "procedure": "docs/verification/manual.md#welcome-first-browser",
+        "reason": "check_docs.py індексує лише pytest; Playwright cases tests/web/browser/welcome.spec.mjs виконуються окремим runner, цей зв’язок не є доказом виконання."
+      }
+    },
+    {
+      "id": "ONBOARDING-WIZARD-S10",
+      "requirement": "ONBOARDING-WIZARD",
+      "scope": "Сторінка майстра з розміткою результату; браузерна поведінка кроку 7 — Playwright.",
+      "tests": [
+        "tests/web/test_welcome_page.py::test_result_markup"
+      ],
+      "manual": {
+        "procedure": "docs/verification/manual.md#welcome-result-browser",
+        "reason": "check_docs.py індексує лише pytest; Playwright cases tests/web/browser/welcome.spec.mjs виконуються окремим runner, цей зв’язок не є доказом виконання."
+      }
+    },
+    {
+      "id": "ONBOARDING-WIZARD-S11",
+      "requirement": "ONBOARDING-WIZARD",
+      "scope": "Зниклий чи пошкоджений пресет дороги: майстер, стан, рядок дороги й перегляд «застосувати до всіх».",
+      "tests": [
+        "tests/onboarding/test_route_status_text.py::test_wizard_opens_with_damaged_or_missing_preset",
+        "tests/onboarding/test_route_status_text.py::test_own_roles_with_damaged_preset_read_plainly",
+        "tests/onboarding/test_route_status_text.py::test_apply_all_preview_with_missing_preset"
+      ]
+    },
+    {
+      "id": "ONBOARDING-WIZARD-S12",
+      "requirement": "ONBOARDING-WIZARD",
+      "scope": "needs_review продовжується, непродовжуваний пошук стає новим, твір без сцен лишає крок рукопису.",
+      "tests": [
+        "tests/onboarding/test_wizard_state.py::test_next_order",
+        "tests/onboarding/test_wizard_state.py::test_unresumable_search_offers_a_new_one",
+        "tests/onboarding/test_wizard_state.py::test_story_without_scenes_stays_at_manuscript"
+      ]
+    },
+    {
+      "id": "ONBOARDING-WIZARD-S13",
+      "requirement": "ONBOARDING-WIZARD",
+      "scope": "Інтерфейсні дрібниці майстра: нумерація й доступність кроків, причини замість кнопок; браузерна поведінка — Playwright.",
+      "tests": [
+        "tests/web/test_welcome_page.py::test_polish_markup",
+        "tests/web/test_welcome_state_js.py::test_welcome_state_functions"
+      ],
+      "manual": {
+        "procedure": "docs/verification/manual.md#welcome-polish-browser",
+        "reason": "check_docs.py індексує лише pytest; Playwright cases tests/web/browser/welcome.spec.mjs виконуються окремим runner, цей зв’язок не є доказом виконання."
+      }
+    },
+    {
+      "id": "ONBOARDING-WIZARD-S14",
+      "requirement": "ONBOARDING-WIZARD",
+      "scope": "Стан майстра на дорозі Claude: кроки без ключа, виконавець чат, поступ сесії й пам'яті, відмови, зупинені запуски моделі й повернення до OpenRouter.",
+      "tests": [
+        "tests/onboarding/test_wizard_claude.py::test_claude_steps_skip_key",
+        "tests/onboarding/test_wizard_claude.py::test_switching_back_to_openrouter",
+        "tests/onboarding/test_wizard_claude.py::test_claude_first_progress_and_next",
+        "tests/onboarding/test_wizard_claude.py::test_claude_rest_progress",
+        "tests/onboarding/test_wizard_claude.py::test_stopped_model_run_ignored_on_claude_route",
+        "tests/onboarding/test_wizard_claude.py::test_claude_rejections_counted",
+        "tests/onboarding/test_wizard_claude.py::test_openrouter_state_unchanged",
+        "tests/onboarding/test_wizard_claude.py::test_obscura_mode_book_never_shows_chat_memory",
+        "tests/onboarding/test_wizard_claude.py::test_rejections_scoped_to_range",
+        "tests/onboarding/test_wizard_claude.py::test_stale_search_session_asks_to_reopen",
+        "tests/onboarding/test_wizard_claude.py::test_rest_memory_progress_counts_only_the_rest"
+      ]
+    },
+    {
+      "id": "ONBOARDING-WIZARD-S15",
+      "requirement": "ONBOARDING-WIZARD",
+      "scope": "Підготовка роботи, запит із шаблону, посилання claude://, відсутній Claude Desktop, відмова мосту; живий прогін Claude Desktop — ручна процедура.",
+      "tests": [
+        "tests/onboarding/test_claude_open.py::test_open_extract_opens_or_continues",
+        "tests/onboarding/test_claude_open.py::test_open_memory_sets_limit_and_cast",
+        "tests/onboarding/test_claude_open.py::test_open_rest_extract_ranges",
+        "tests/onboarding/test_claude_open.py::test_claude_missing_is_409_with_query",
+        "tests/onboarding/test_claude_open.py::test_failed_open_is_409_too",
+        "tests/onboarding/test_claude_open.py::test_query_language_and_refusals",
+        "tests/onboarding/test_claude_open.py::test_query_template_contract",
+        "tests/onboarding/test_claude_open.py::test_claude_registered_reads_the_protocol",
+        "tests/onboarding/test_claude_open.py::test_memory_refused_for_obscura_mode_book",
+        "tests/onboarding/test_claude_open.py::test_reopen_keeps_accepted_groups",
+        "tests/web/test_long_prose_guard.py::test_every_write_route_is_guarded_or_allowed_with_a_reason"
+      ],
+      "manual": {
+        "procedure": "docs/verification/manual.md#welcome-claude-live",
+        "reason": "Справжній Claude Desktop і обліковий запис Claude недоступні автоматичним тестам; відкриття посилання й роботу Claude перевіряє людина."
+      }
+    },
+    {
+      "id": "ONBOARDING-WIZARD-S16",
+      "requirement": "ONBOARDING-WIZARD",
+      "scope": "Чисті функції дороги Claude (кроки, вид, тіло дороги, попередження, режим); браузерна поведінка — Playwright.",
+      "tests": [
+        "tests/web/test_welcome_state_js.py::test_welcome_state_functions"
+      ],
+      "manual": {
+        "procedure": "docs/verification/manual.md#welcome-claude-browser",
+        "reason": "check_docs.py індексує лише pytest; Playwright cases tests/web/browser/welcome-claude.spec.mjs виконуються окремим runner, цей зв’язок не є доказом виконання."
+      }
+    },
+    {
+      "id": "ONBOARDING-WIZARD-S17",
+      "requirement": "ONBOARDING-WIZARD",
+      "scope": "Чисті функції кроків 6–7 дороги Claude (поступ, дія повтору, межа відмов, дія решти); браузерна поведінка — Playwright; живий прогін Claude Desktop — ручна процедура.",
+      "tests": [
+        "tests/web/test_welcome_state_js.py::test_welcome_state_functions"
+      ],
+      "manual": {
+        "procedure": "docs/verification/manual.md#welcome-claude-steps-browser",
+        "reason": "check_docs.py індексує лише pytest; Playwright cases tests/web/browser/welcome-claude.spec.mjs виконуються окремим runner, цей зв’язок не є доказом виконання."
+      }
+    },
+    {
+      "id": "ONBOARDING-WIZARD-S18",
+      "requirement": "ONBOARDING-WIZARD",
+      "scope": "Підготовка діапазонів, кодування, відмови й Windows.",
+      "tests": [
+        "tests/onboarding/test_codex_open.py::test_copy_prepares_and_continues_extract",
+        "tests/onboarding/test_codex_open.py::test_copy_prepares_memory",
+        "tests/onboarding/test_codex_open.py::test_codex_url_contains_only_encoded_fixed_request",
+        "tests/onboarding/test_codex_open.py::test_codex_refusals_do_not_prepare_work",
+        "tests/onboarding/test_codex_open.py::test_codex_store_refusal_leaves_work_unprepared",
+        "tests/onboarding/test_codex_open.py::test_codex_no_handler_keeps_prepared_work",
+        "tests/onboarding/test_codex_open.py::test_codex_refuses_memory_in_obscura_mode",
+        "tests/onboarding/test_codex_open.py::test_codex_refuses_empty_remainder",
+        "tests/onboarding/test_codex_open.py::test_codex_os_failure_keeps_prepared_work"
+      ]
+    },
+    {
+      "id": "ONBOARDING-WIZARD-S19",
+      "requirement": "ONBOARDING-WIZARD",
+      "scope": "Відновлення майстра, вибір дороги та ручна перевірка Codex.",
+      "tests": [
+        "tests/onboarding/test_codex_route.py::test_codex_wizard_recovers_route_and_book",
+        "tests/onboarding/test_codex_route.py::test_codex_result_requires_current_first_memory",
+        "tests/onboarding/test_codex_route.py::test_codex_accepted_remainder_can_rebuild_memory_to_end",
+        "tests/web/test_welcome_state_js.py::test_welcome_state_functions"
+      ],
+      "manual": {
+        "procedure": "docs/verification/manual.md#welcome-codex-live",
+        "reason": "Відкриття ChatGPT і роботу MCP в обох виданнях підтверджує живий прогін. Браузерні сценарії welcome-codex.spec.mjs окремо перевіряють дорогу та вимкнену картку зі збереженим вибором Codex."
+      }
+    }
+  ]
+}

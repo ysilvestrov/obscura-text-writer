@@ -1,0 +1,21 @@
+{
+  "version": 1,
+  "scenarios": [
+    {
+      "id": "UI-002-S01",
+      "requirement": "UI-002",
+      "scope": "Введення під час збереження. Перевірка зазначеного сценарію; не є доказом усієї вимоги або літературного допуску.",
+      "tests": [
+        "tests/web/test_editor_buffers.py::test_editor_buffers_keep_revision_and_typing_during_save"
+      ]
+    },
+    {
+      "id": "UI-002-S02",
+      "requirement": "UI-002",
+      "scope": "Автооновлення активної поточної вкладки brief/draft/prose/memory: перша/повторна генерація, dirty/history/saving і введення під час GET.",
+      "tests": [
+        "tests/web/test_editor_buffers.py::test_editor_buffers_keep_revision_and_typing_during_save"
+      ]
+    }
+  ]
+}

@@ -11,6 +11,8 @@ ROOT=Path(__file__).resolve().parents[1]
 ID=r'[A-Z][A-Z0-9]*(?:-[A-Z0-9]+)+'
 HEADER=re.compile(r'^#{3,4} (Requirement|Scenario): (.+)$')
 SECTIONS_DIR='docs/spec-sections'
+MATRIX='docs/verification/traceability.json'
+MATRIX_DIR='docs/verification/traceability'
 DEFAULT_DOCS=['SPEC.MD','README.md','CONTRIBUTING.md','docs/STATUS.md',
               'docs/verification/README.md','docs/verification/manual.md','docs/adr/README.md']
 
@@ -187,42 +189,83 @@ def test_index(root,requirements):
     return tests,markers,errors
 
 
+def matrix_shape(data):
+    return isinstance(data,dict) and type(data.get('version')) is int and data.get('version')==1 and isinstance(data.get('scenarios'),list)
+
+
+def load_matrix(root,requirements):
+    """Rows of the matrix as (source path, row), layout errors, and whether checking must stop (DOCS-TRACE).
+
+    The monolith docs/verification/traceability.json or the directory docs/verification/traceability/ with one
+    <ID>.json per requirement; the directory's presence decides the layout and both together are an error."""
+    root=Path(root);monolith=root/MATRIX;folder=root/MATRIX_DIR
+    if folder.is_dir() and monolith.exists():return [],[f'{MATRIX} і {MATRIX_DIR}/: дозволена лише одна розкладка матриці'],True
+    if not folder.is_dir():
+        if not monolith.exists():return [],[f'Не вдалося прочитати матрицю: немає ні {MATRIX}, ні {MATRIX_DIR}/'],True
+        try:data=json.loads(monolith.read_text(encoding='utf-8-sig'))
+        except (OSError,ValueError) as exc:return [],[f'Не вдалося прочитати SPEC/матрицю: {exc}'],True
+        if not matrix_shape(data):return [],['Некоректна схема матриці'],True
+        return [(MATRIX,row) for row in data['scenarios']],[],False
+    rows=[];errors=[]
+    for path in sorted(folder.iterdir()):
+        name=f'{MATRIX_DIR}/{path.name}'
+        if not path.is_file() or path.suffix!='.json':errors.append(f'{name}: у каталозі матриці дозволені лише файли .json');continue
+        try:data=json.loads(path.read_text(encoding='utf-8-sig'))
+        except (OSError,ValueError) as exc:errors.append(f'{name}: не JSON: {exc}');continue
+        if not matrix_shape(data):errors.append(f'{name}: некоректна схема матриці');continue
+        if not data['scenarios']:errors.append(f'{name}: файл без сценаріїв');continue
+        if path.stem not in requirements:errors.append(f'{name}: невідома вимога {path.stem}')
+        for row in data['scenarios']:
+            if isinstance(row,dict) and isinstance(row.get('requirement'),str) and row['requirement']!=path.stem and path.stem in requirements:
+                errors.append(f'{name}: сценарій {row.get("id")} належить вимозі {row["requirement"]}, а не {path.stem}')
+            rows.append((name,row))
+    return rows,errors,False
+
+
+def row_errors(errors,row,seen,scenarios,tests,bindings,root):
+    """Append the errors of one matrix row; record its ID in seen and its test bindings."""
+    if not isinstance(row,dict):errors.append('Матриця: запис не є об’єктом');return
+    id=row.get('id')
+    if not isinstance(id,str):errors.append('Матриця: ID має бути текстом');return
+    if id in seen:errors.append(f'Матриця: повторний сценарій {id}')
+    seen.add(id)
+    if id not in scenarios:errors.append(f'Матриця: зайвий сценарій {id}')
+    if row.get('requirement')!=scenarios.get(id):errors.append(f'{id}: неправильна вимога')
+    if not isinstance(row.get('scope'),str) or not row['scope'].strip():errors.append(f'{id}: немає опису меж перевірки')
+    refs=row.get('tests',[])
+    if not isinstance(refs,list):errors.append(f'{id}: tests має бути списком');refs=[]
+    for ref in refs:
+        if not isinstance(ref,str) or ref not in tests:errors.append(f'{id}: конкретний тест не існує: {ref}');continue
+        if isinstance(row.get('requirement'),str):bindings.setdefault(ref,set()).add(row['requirement'])
+    manual=row.get('manual')
+    if manual is not None:
+        if not isinstance(manual,dict) or not all(isinstance(manual.get(key),str) and manual[key].strip() for key in ['procedure','reason']):
+            errors.append(f'{id}: ручна перевірка потребує procedure/reason')
+        else:
+            try:
+                parsed=urlsplit(manual['procedure'])
+                if parsed.scheme or parsed.netloc or not parsed.path or not parsed.fragment:raise ValueError('процедура має посилатися на локальний документ і anchor')
+                if Path(parsed.path).suffix.lower() not in {'.md','.markdown'}:raise ValueError('процедура має бути Markdown-документом')
+                check_link(root,'SPEC.MD',manual['procedure'])
+            except (ValueError,OSError) as exc:errors.append(f'{id}: {exc}')
+    if not refs and not manual:errors.append(f'{id}: немає способу перевірки')
+
+
 def check(root=ROOT,*,documents=None):
     root=Path(root).resolve();errors=[]
     try:
         requirements,scenarios,errors=spec_index_files([(name,(root/name).read_text(encoding='utf-8-sig')) for name in spec_files(root)])
         errors=errors+layout_errors(root)
-        matrix=json.loads((root/'docs/verification/traceability.json').read_text(encoding='utf-8-sig'))
     except (OSError,UnicodeError,ValueError) as exc:return [f'Не вдалося прочитати SPEC/матрицю: {exc}']
-    if not isinstance(matrix,dict) or type(matrix.get('version')) is not int or matrix.get('version')!=1 or not isinstance(matrix.get('scenarios'),list):return errors+['Некоректна схема матриці']
+    rows,matrix_errors,fatal=load_matrix(root,requirements)
+    if fatal:return errors+matrix_errors
+    errors.extend(matrix_errors)
     tests,markers,test_errors=test_index(root,requirements);errors.extend(test_errors)
     seen=set();bindings={}
-    for row in matrix['scenarios']:
-        if not isinstance(row,dict):errors.append('Матриця: запис не є об’єктом');continue
-        id=row.get('id')
-        if not isinstance(id,str):errors.append('Матриця: ID має бути текстом');continue
-        if id in seen:errors.append(f'Матриця: повторний сценарій {id}')
-        seen.add(id)
-        if id not in scenarios:errors.append(f'Матриця: зайвий сценарій {id}')
-        if row.get('requirement')!=scenarios.get(id):errors.append(f'{id}: неправильна вимога')
-        if not isinstance(row.get('scope'),str) or not row['scope'].strip():errors.append(f'{id}: немає опису меж перевірки')
-        refs=row.get('tests',[])
-        if not isinstance(refs,list):errors.append(f'{id}: tests має бути списком');refs=[]
-        for ref in refs:
-            if not isinstance(ref,str) or ref not in tests:errors.append(f'{id}: конкретний тест не існує: {ref}');continue
-            if isinstance(row.get('requirement'),str):bindings.setdefault(ref,set()).add(row['requirement'])
-        manual=row.get('manual')
-        if manual is not None:
-            if not isinstance(manual,dict) or not all(isinstance(manual.get(key),str) and manual[key].strip() for key in ['procedure','reason']):
-                errors.append(f'{id}: ручна перевірка потребує procedure/reason')
-            else:
-                try:
-                    parsed=urlsplit(manual['procedure'])
-                    if parsed.scheme or parsed.netloc or not parsed.path or not parsed.fragment:raise ValueError('процедура має посилатися на локальний документ і anchor')
-                    if Path(parsed.path).suffix.lower() not in {'.md','.markdown'}:raise ValueError('процедура має бути Markdown-документом')
-                    check_link(root,'SPEC.MD',manual['procedure'])
-                except (ValueError,OSError) as exc:errors.append(f'{id}: {exc}')
-        if not refs and not manual:errors.append(f'{id}: немає способу перевірки')
+    for source,row in rows:
+        before=len(errors)
+        row_errors(errors,row,seen,scenarios,tests,bindings,root)
+        if source!=MATRIX:errors[before:]=[f'{source}: {error}' for error in errors[before:]]
     for id in sorted(set(scenarios)-seen):errors.append(f'Матриця: немає сценарію {id}')
     for name,ids in markers.items():
         for id in ids-bindings.get(name,set()):errors.append(f'{name}: req {id} не має зв’язку зі сценарієм у матриці')

@@ -1,0 +1,30 @@
+{
+  "version": 1,
+  "scenarios": [
+    {
+      "id": "REVIEW-BULK-SELECT-S01",
+      "requirement": "REVIEW-BULK-SELECT",
+      "scope": "Перемикач «Обрати всі зміни» / «Зняти всі позначки» у спільній панелі copyedit/rewrite: локально, з guards і новим preview.",
+      "tests": [
+        "tests/web/test_review_bulk_select.py::test_review_bulk_select_toggle_and_punctuation",
+        "tests/web/test_review_bulk_select.py::test_review_bulk_select_labels_in_both_locales"
+      ],
+      "manual": {
+        "procedure": "docs/verification/manual.md#review-bulk-select-browser",
+        "reason": "Відображення кнопок у справжньому браузері (desktop/mobile) перевіряє Playwright case у tests/web/browser/edit-split.spec.mjs, який check_docs.py не індексує; зв’язок не є доказом виконання."
+      }
+    },
+    {
+      "id": "REVIEW-BULK-SELECT-S02",
+      "requirement": "REVIEW-BULK-SELECT",
+      "scope": "Предикат typographicEdit і кнопка «Обрати правки розділових знаків»: лише правки без змін літер/цифр, адитивно, з розділеними реченнями.",
+      "tests": [
+        "tests/web/test_review_bulk_select.py::test_review_bulk_select_toggle_and_punctuation"
+      ],
+      "manual": {
+        "procedure": "docs/verification/manual.md#review-bulk-select-browser",
+        "reason": "Вимкнений стан кнопки на фікстурі без пунктуаційних правок перевіряє Playwright case у tests/web/browser/edit-split.spec.mjs поза pytest; зв’язок не є доказом виконання."
+      }
+    }
+  ]
+}

@@ -1,0 +1,13 @@
+{
+  "version": 1,
+  "scenarios": [
+    {
+      "id": "PIPE-002-S01",
+      "requirement": "PIPE-002",
+      "scope": "Два вебсервери. Перевірка зазначеного сценарію; не є доказом усієї вимоги або літературного допуску.",
+      "tests": [
+        "tests/generation/test_worker.py::test_second_server_cannot_recover_first_servers_live_run"
+      ]
+    }
+  ]
+}

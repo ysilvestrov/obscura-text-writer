@@ -1,0 +1,13 @@
+{
+  "version": 1,
+  "scenarios": [
+    {
+      "id": "DATA-008-S01",
+      "requirement": "DATA-008",
+      "scope": "Прийняття альтернативи. Перевірка зазначеного сценарію; не є доказом усієї вимоги або літературного допуску.",
+      "tests": [
+        "tests/web/test_accept_draft.py::test_accept_completed_draft_preserves_exact_version_and_cas"
+      ]
+    }
+  ]
+}

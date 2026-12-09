@@ -1,0 +1,159 @@
+{
+  "version": 1,
+  "scenarios": [
+    {
+      "id": "PACKAGING-001-S01",
+      "requirement": "PACKAGING-001",
+      "scope": "Звіт самоперевірки з сімома перевірками, версією й виданням, коди 0 і 5; нічого не стартує й не чіпає даних і сховища; чужі тексти винятків не потрапляють у звіт.",
+      "tests": [
+        "tests/test_self_check.py::test_checks_pass_in_the_development_environment",
+        "tests/test_self_check.py::test_tray_check_never_shows_an_icon",
+        "tests/test_self_check.py::test_broken_tls_is_reported_not_raised",
+        "tests/test_self_check.py::test_missing_package_data_names_the_missing_file",
+        "tests/test_self_check.py::test_store_edition_is_reported",
+        "tests/test_self_check.py::test_invalid_edition_marker_fails_the_check",
+        "tests/test_self_check.py::test_key_store_check_never_reads_or_writes_the_store",
+        "tests/test_self_check.py::test_missing_key_store_fails_the_check",
+        "tests/test_self_check.py::test_frozen_build_needs_the_notices_file",
+        "tests/test_self_check.py::test_details_never_carry_the_user_profile_path",
+        "tests/test_self_check.py::test_foreign_lookup_errors_do_not_leak_their_text",
+        "tests/test_self_check.py::test_self_check_mode_writes_the_report_and_starts_nothing",
+        "tests/test_self_check.py::test_self_check_mode_returns_5_when_a_check_fails"
+      ]
+    },
+    {
+      "id": "PACKAGING-001-S02",
+      "requirement": "PACKAGING-001",
+      "scope": "Збірка з робочої копії: маніфест даних із контрольними сумами, звірка у самоперевірці, версія й видання у звіті, повний набір перевірок, відмова на чужих метаданих і невідстежуваних файлах, позначка перевіряється в пам’яті.",
+      "tests": [
+        "tests/test_packaging.py::test_edition_marker_is_what_the_application_reads",
+        "tests/test_packaging.py::test_edition_marker_refuses_what_the_application_would_refuse",
+        "tests/test_packaging.py::test_edition_marker_is_validated_without_touching_the_disk",
+        "tests/test_packaging.py::test_package_data_manifest_lists_tracked_data_with_digests",
+        "tests/test_self_check.py::test_frozen_package_data_is_checked_file_by_file_against_the_build_manifest",
+        "tests/test_self_check.py::test_app_info_reports_the_version_of_the_build_manifest",
+        "tests/test_packaging.py::test_check_report_accepts_only_a_complete_matching_report",
+        "tests/test_packaging.py::test_check_report_requires_exactly_the_seven_checks",
+        "tests/test_packaging.py::test_check_report_treats_a_non_boolean_ok_as_failure",
+        "tests/test_packaging.py::test_build_script_help_runs_without_side_effects",
+        "tests/test_packaging.py::test_build_script_refuses_a_non_empty_output_folder",
+        "tests/test_packaging.py::test_build_script_refuses_bad_arguments_before_freezing"
+      ],
+      "manual": {
+        "procedure": "docs/verification/manual.md#store-package-build",
+        "reason": "Справжнє збирання триває близько пів хвилини й потребує PyInstaller і makeappx, тому не входить у pytest; тести покривають чисті частини й відмови до заморожування, а саме збирання виконується за процедурою."
+      }
+    },
+    {
+      "id": "PACKAGING-001-S03",
+      "requirement": "PACKAGING-001",
+      "scope": "Повідомлення за фактичним вмістом збірки (записи PyInstaller), ліцензійні файли лише з dist-info, ліцензія інтерпретатора; компонент без тексту зупиняє збирання; LGPL-бібліотека окремими вихідними файлами.",
+      "tests": [
+        "tests/test_packaging.py::test_bundled_distributions_come_from_the_freezer_records",
+        "tests/test_packaging.py::test_notices_carry_name_version_licence_and_text",
+        "tests/test_packaging.py::test_only_real_licence_files_are_taken",
+        "tests/test_packaging.py::test_distribution_without_a_licence_text_stops_the_build",
+        "tests/test_packaging.py::test_root_requirements_come_from_the_checkout",
+        "tests/test_packaging.py::test_dependency_closure_follows_markers_and_extras",
+        "tests/test_packaging.py::test_declared_dependencies_all_have_licence_texts",
+        "tests/test_packaging.py::test_no_tray_library_in_the_build",
+        "tests/test_packaging.py::test_copyleft_is_found_by_expression_licence_or_classifier",
+        "tests/test_packaging.py::test_copyleft_distribution_stops_the_notices",
+        "tests/test_packaging.py::test_build_dependencies_have_no_copyleft"
+      ],
+      "manual": {
+        "procedure": "docs/verification/manual.md#store-package-build",
+        "reason": "Справжнє збирання триває близько пів хвилини й потребує PyInstaller і makeappx, тому не входить у pytest; тести покривають чисті частини й відмови до заморожування, а саме збирання виконується за процедурою."
+      }
+    },
+    {
+      "id": "PACKAGING-001-S04",
+      "requirement": "PACKAGING-001",
+      "scope": "Версія пакета з чотирьох чисел із четвертою 0 і межами Store; маніфест — коректний XML з екрануванням, повною довірою, мовами, назвою і значками; явний шлях до makeappx не підміняється.",
+      "tests": [
+        "tests/test_packaging.py::test_package_version",
+        "tests/test_packaging.py::test_package_version_refuses_what_the_store_cannot_hold",
+        "tests/test_packaging.py::test_manifest_structure",
+        "tests/test_packaging.py::test_manifest_escapes_every_value",
+        "tests/test_packaging.py::test_package_assets_exist_with_the_declared_sizes",
+        "tests/test_packaging.py::test_find_makeappx"
+      ]
+    },
+    {
+      "id": "PACKAGING-001-S05",
+      "requirement": "PACKAGING-001",
+      "scope": "Додаткові файли стандартної бібліотеки інтерпретатора кладуться в збірку; для звичайного CPython перелік порожній; аргументи PyInstaller.",
+      "tests": [
+        "tests/test_packaging.py::test_vendor_runtime_files",
+        "tests/test_packaging.py::test_pyinstaller_arguments"
+      ],
+      "manual": {
+        "procedure": "docs/verification/manual.md#store-package-build",
+        "reason": "Справжнє збирання триває близько пів хвилини й потребує PyInstaller і makeappx, тому не входить у pytest; тести покривають чисті частини й відмови до заморожування, а саме збирання виконується за процедурою."
+      }
+    },
+    {
+      "id": "PACKAGING-001-S06",
+      "requirement": "PACKAGING-001",
+      "scope": "Таблиця винятків GPL-перевірки: точні заявлені ліцензії PyInstaller і hooks-contrib проходять, змінена ліцензія відмовляє, кожен виняток має причину, встановлені версії збігаються з таблицею.",
+      "tests": [
+        "tests/test_packaging.py::test_copyleft_exceptions_pass_only_with_the_exact_declared_licence",
+        "tests/test_packaging.py::test_copyleft_exception_with_changed_licence_is_refused",
+        "tests/test_packaging.py::test_copyleft_exception_table_names_a_reason_for_each_entry",
+        "tests/test_packaging.py::test_installed_freezer_matches_the_exception_table",
+        "tests/test_packaging.py::test_copyleft_is_found_by_expression_licence_or_classifier",
+        "tests/test_packaging.py::test_copyleft_exception_with_a_non_gpl_or_missing_licence_is_refused"
+      ]
+    },
+    {
+      "id": "PACKAGING-001-S08",
+      "requirement": "PACKAGING-001",
+      "scope": "Ліцензії tokenizers: crate зі SBOM (лише required з crates.io), ліцензійні файли з кореня архіву, звірка SHA-256, MANUAL для crate без файлів, однакові тексти один раз; вкладений файл потрапляє в повідомлення, інша версія зупиняє збирання.",
+      "tests": [
+        "tests/test_tokenizers_notices.py::test_crates_from_sbom_take_required_registry_crates_only",
+        "tests/test_tokenizers_notices.py::test_license_texts_take_root_licence_files_only",
+        "tests/test_tokenizers_notices.py::test_crate_without_licence_files_needs_a_manual_entry",
+        "tests/test_tokenizers_notices.py::test_archive_with_another_hash_is_refused",
+        "tests/test_tokenizers_notices.py::test_render_prints_identical_texts_once",
+        "tests/test_packaging.py::test_notices_carry_name_version_licence_and_text",
+        "tests/test_packaging.py::test_bundled_licence_of_another_version_stops_the_build",
+        "tests/test_packaging.py::test_declared_dependencies_all_have_licence_texts",
+        "tests/test_tokenizers_notices.py::test_sbom_without_crates_is_refused"
+      ],
+      "manual": {
+        "procedure": "docs/verification/manual.md#store-package-ci",
+        "reason": "Сам файл готується з мережі (crates.io, GitHub) один раз на версію tokenizers; тести покривають розбір і відмови на фікстурах, а готовий файл перевіряє тест повідомлень для встановлених залежностей."
+      }
+    },
+    {
+      "id": "PACKAGING-001-S07",
+      "requirement": "PACKAGING-001",
+      "scope": "Робочий процес store-build: Windows і офіційний CPython 3.12, тестова ідентичність або --skip-msix, артефакти на 7 днів, без секретів і лише contents: read.",
+      "tests": [
+        "tests/test_store_workflow.py::test_store_workflow_builds_on_windows_with_official_python",
+        "tests/test_store_workflow.py::test_store_workflow_packs_a_test_identity_or_skips_msix",
+        "tests/test_store_workflow.py::test_store_workflow_has_no_secrets_and_reads_only"
+      ],
+      "manual": {
+        "procedure": "docs/verification/manual.md#store-package-ci",
+        "reason": "Сам запуск відбувається в GitHub Actions; тест перевіряє лише текст робочого процесу, а результат збирання видно в артефактах запуску."
+      }
+    },
+    {
+      "id": "PACKAGING-001-S09",
+      "requirement": "PACKAGING-001",
+      "scope": "Ручний запуск store-build з трьома полями ідентичності Partner Center: значення лише через env, неповна ідентичність, publisher без CN= чи відсутній makeappx зупиняють запуск.",
+      "tests": [
+        "tests/test_store_workflow.py::test_manual_run_takes_the_partner_center_identity_through_env",
+        "tests/test_store_workflow.py::test_manual_identity_must_be_complete_and_needs_makeappx",
+        "tests/test_store_workflow.py::test_rejected_identity_stops_before_building",
+        "tests/test_store_workflow.py::test_complete_identity_builds_with_it",
+        "tests/test_store_workflow.py::test_empty_identity_keeps_the_test_identity"
+      ],
+      "manual": {
+        "procedure": "docs/verification/manual.md#store-package-ci",
+        "reason": "Сам запуск відбувається в GitHub Actions; тест перевіряє лише текст робочого процесу, а ідентичність у пакеті видно в AppxManifest.xml з артефакту."
+      }
+    }
+  ]
+}

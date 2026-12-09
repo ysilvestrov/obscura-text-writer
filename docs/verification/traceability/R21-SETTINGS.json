@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "scenarios": [
+    {
+      "id": "R21-SETTINGS-S01",
+      "requirement": "R21-SETTINGS",
+      "scope": "R-21: конкретні guards і контракт форми; без доказу літературної якості чи поведінки реальних моделей.",
+      "tests": [
+        "tests/web/test_settings_workspace.py::test_settings_workspace_regressions",
+        "tests/web/test_role_profile_ui.py::test_role_profiles_preview_dirty_conflict_and_apply"
+      ]
+    },
+    {
+      "id": "R21-SETTINGS-S02",
+      "requirement": "R21-SETTINGS",
+      "scope": "R-21: конкретні guards і контракт форми; без доказу літературної якості чи поведінки реальних моделей.",
+      "tests": [
+        "tests/web/test_settings_workspace.py::test_settings_page_exposes_sections_without_json_only_evaluator",
+        "tests/web/test_workspace_navigation.py::test_workspace_settings_links_and_usage_are_explicit"
+      ],
+      "manual": {
+        "procedure": "docs/verification/manual.md#r21-settings",
+        "reason": "Node/API guards не підтверджують компонування, клавіатурний фокус і всю інтеграцію DOM."
+      }
+    }
+  ]
+}
