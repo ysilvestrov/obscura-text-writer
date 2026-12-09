@@ -151,8 +151,11 @@ def check_identity(identity: dict, config: dict) -> tuple[int, ...]:
 
 def submitted_versions(app_submission: dict, flight_submission: dict) -> list[tuple[int, ...]]:
     versions = []
-    for packages in (app_submission.get('ApplicationPackages'), flight_submission.get('FlightPackages')):
-        for package in packages or []:
+    for submission, field in ((app_submission, 'ApplicationPackages'), (flight_submission, 'FlightPackages')):
+        packages = submission.get(field)
+        if not isinstance(packages, list):
+            raise Refused(f'несподівана відповідь CLI: у поданні немає списку {field}.')
+        for package in packages:
             version = package.get('Version')
             if version:
                 versions.append(tuple(int(part) for part in version.split('.')))
@@ -221,10 +224,16 @@ def upload(cli, config_path: Path, msix: Path, out) -> int:
     flight_submission = cli_json(cli, ['flights', 'submission', 'get', product, flight_id])
     check_newer(version, submitted_versions(app_submission, flight_submission))
     draft_before = pending_id(flight)
-    if draft_before is not None and flight_submission.get('Id') == draft_before and package_names(flight_submission):
+    if draft_before is not None and flight_submission.get('Id') != draft_before:
+        raise Refused(f'несподівана відповідь CLI: чернетка flight-у {draft_before}, а прочитано подання {flight_submission.get("Id")}.')
+    if draft_before is not None and package_names(flight_submission):
         raise Refused(f'У чернетці {draft_before} уже є пакети {package_names(flight_submission)}: видаліть цю чернетку '
                       'в Partner Center і повторіть upload.')
     digest = sha256_of(msix)
+    if 'last_upload' in config:
+        # An approval given for an earlier upload must not survive an upload that fails halfway.
+        del config['last_upload']
+        save_config(config_path, config)
     print(f'Завантаження {msix.name} ({version_text(version)}) у flight {config["flight_name"]}…', file=out)
     run_cli(cli, ['publish', str(msix), '-id', product, '-f', flight_id, '--noCommit', '--replacePackages',
                   '--uploadTimeout', UPLOAD_TIMEOUT])
@@ -275,6 +284,9 @@ def commit(cli, config_path: Path, submission_id: str, sha_prefix: str, out, *, 
         sleep(interval)
         elapsed += interval
         submission = cli_json(cli, ['flights', 'submission', 'get', product, flight_id])
+        if submission.get('Id') != draft_id:
+            print(f'CLI повернув подання {submission.get("Id")}, а відправлено {draft_id}.', file=out)
+            return 1
         state = submission.get('Status')
         if state != 'CommitStarted':
             break

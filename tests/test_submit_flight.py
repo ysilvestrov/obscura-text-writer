@@ -151,6 +151,13 @@ def test_cli_json_refuses_text_instead_of_json():
         sf.cli_json(cli, ['flights', 'get', PRODUCT, FLIGHT])
 
 
+@pytest.mark.parametrize('stdout', ['', '{"a": 1}\nDone\n'])
+def test_cli_json_refuses_empty_or_trailing_text(stdout):
+    cli = FakeCli({'flights get': [(0, stdout, '')]})
+    with pytest.raises(sf.Refused, match='несподівана відповідь CLI'):
+        sf.cli_json(cli, ['flights', 'get', PRODUCT, FLIGHT])
+
+
 def test_cli_json_refuses_json_that_is_not_an_object():
     cli = FakeCli({'flights get': [(0, '[1]', '')]})
     with pytest.raises(sf.Refused, match='несподівана відповідь CLI'):
@@ -234,8 +241,19 @@ def test_submitted_versions_take_both_app_and_flight():
                                  fixture('flight_submission_published.json')) == [(1, 0, 2, 0), (1, 0, 3, 0)]
 
 
-def test_submitted_versions_skip_submission_without_packages():
-    assert sf.submitted_versions({}, {'FlightPackages': None}) == []
+def test_submitted_versions_skip_missing_version_key():
+    app = {'ApplicationPackages': [{'FileName': 'a.msix'}]}
+    assert sf.submitted_versions(app, {'FlightPackages': []}) == []
+
+
+def test_submitted_versions_refuse_unrecognised_app_answer():
+    with pytest.raises(sf.Refused, match='ApplicationPackages'):
+        sf.submitted_versions({}, {'FlightPackages': []})
+
+
+def test_submitted_versions_refuse_unrecognised_flight_answer():
+    with pytest.raises(sf.Refused, match='FlightPackages'):
+        sf.submitted_versions({'ApplicationPackages': []}, {})
 
 
 def test_check_newer_refuses_equal_version():
@@ -293,7 +311,7 @@ def test_upload_refuses_group_mismatch(tmp_path):
     cli = FakeCli(upload_answers(first_flight=flight))
     with pytest.raises(sf.Refused, match='GroupIds'):
         run_upload(tmp_path, cli)
-    assert 'publish' not in cli.commands()
+    assert [call[0] for call in cli.calls].count('publish') == 0
 
 
 def test_upload_refuses_draft_with_package(tmp_path):
@@ -550,3 +568,39 @@ def test_main_writes_utf8_on_a_legacy_console(tmp_path, monkeypatch):
     assert sf.main(['--config', str(tmp_path / 'missing.json'), 'status']) == 1
     sf.sys.stderr.flush()
     assert raw.getvalue().decode('utf-8').startswith('Відмова: Немає файла налаштувань missing.json')
+
+
+# Final review fixes
+
+def test_upload_forgets_previous_approval_before_publish(tmp_path):
+    path = config_file(tmp_path, last_upload={'flight_id': FLIGHT, 'submission_id': DRAFT, 'file_name': 'Obscura-1.0.4.0.msix',
+                                              'sha256': DIGEST})
+    answers = upload_answers()
+    answers['flights get'][1] = (1, '', 'network down\n')
+    cli = FakeCli(answers)
+    with pytest.raises(sf.Refused, match='network down'):
+        sf.upload(cli, path, msix(tmp_path), io.StringIO())
+    assert 'last_upload' not in json.loads(path.read_text(encoding='utf-8'))
+
+
+def test_upload_refuses_when_draft_answer_has_other_id(tmp_path):
+    cli = FakeCli(upload_answers(first_draft=draft_with('Obscura-1.0.4.0.msix', Id='1152921500000000999')))
+    with pytest.raises(sf.Refused, match='несподівана відповідь CLI'):
+        run_upload(tmp_path, cli)
+    assert [call[0] for call in cli.calls].count('publish') == 0
+
+
+def test_commit_refuses_success_read_from_another_submission(tmp_path):
+    answers = commit_answers(states=())
+    answers['flights submission get'].append(ok(fixture('flight_submission_published.json') | {'Id': '1152921500000000777'}))
+    cli = FakeCli(answers)
+    code, out, _ = run_commit(committed_config(tmp_path), cli)
+    assert code == 1
+    assert out.splitlines()[-1] == 'CLI повернув подання 1152921500000000777, а відправлено 1152921500000000100.'
+
+
+def test_commit_without_state_change_returns_1(tmp_path):
+    cli = FakeCli(commit_answers(states=('PendingCommit',)))
+    code, out, _ = run_commit(committed_config(tmp_path), cli)
+    assert code == 1
+    assert out.splitlines()[-1] == 'Стан подання: PendingCommit'
