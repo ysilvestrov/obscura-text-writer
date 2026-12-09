@@ -8,7 +8,7 @@
 
 ## Microsoft Store
 
-To work through a chat, install the corresponding client. You can test first run through Codex from a source checkout using the wizard instructions. [The Codex option](first-run.md#the-codex-option)
+To work through a chat, install the corresponding client. First run through Codex needs the ChatGPT app for Windows with local Codex. [The Codex option](first-run.md#the-codex-option)
 
 Obscura is available in the Microsoft Store: [Obscura Text Writer](https://apps.microsoft.com/detail/9NQBVZW2SW2X?hl=en-US). It installs from there without Python or a console, with the bridge for chat clients and the Claude skills included, and updates through the Store. The free Store version has no [parts and arcs](book-structure.md), no [book series](series.md) and no level 2 of sexual content ([Age rating](content-rating.md)). The workspace has no buttons for running several scenes automatically: a chat over [MCP](mcp.md#the-microsoft-store-version) runs several stages or scenes in a row. One book with parts or one series of two books can be tried for free: see [Trial in the Microsoft Store build](paid.md#trial-in-the-microsoft-store-build). What the paid version adds is described on the [Paid version](paid.md) page. For the full set of features, install the application from source with the steps below.
 

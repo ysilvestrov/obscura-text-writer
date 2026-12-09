@@ -835,7 +835,7 @@ def main():
 
         # ONBOARDING-WIZARD: a fake OpenRouter for the wizard's key check and catalog (welcome.spec.mjs); never the network.
         app.state.openrouter_client = fake_openrouter
-        os.environ['OBSCURA_CODEX_ONBOARDING_PREVIEW'] = '1'
+        os.environ.pop('OBSCURA_CODEX_ONBOARDING', None)
 
         @app.post('/test-welcome')
         def welcome_fixture(body: dict):
@@ -858,7 +858,7 @@ def main():
             if not body.get('open', True):
                 dismiss_wizard(repo)
             secrets.set_backend(MemorySecretStore())
-            os.environ['OBSCURA_CODEX_ONBOARDING_PREVIEW'] = '1'
+            os.environ.pop('OBSCURA_CODEX_ONBOARDING', None)
             os.environ.pop('OPENROUTER_API_KEY', None)
             if body.get('env_key'):
                 os.environ['OPENROUTER_API_KEY'] = body['env_key']
@@ -934,8 +934,8 @@ def main():
                 run_id = run.id
             record = load_record(repo)
             save_record(repo, record.model_copy(update={'story_id': story.id}), record.revision)
-            if body.get('codex_preview') is False:
-                os.environ.pop('OBSCURA_CODEX_ONBOARDING_PREVIEW', None)
+            if body.get('codex_off'):
+                os.environ['OBSCURA_CODEX_ONBOARDING'] = '0'
             return {'story_id': story.id, 'scene_ids': [scene.id for scene in scenes], 'run_id': run_id}
 
         @app.post('/test-codex-sample-answer')

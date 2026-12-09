@@ -6,7 +6,7 @@ You can close the wizard at any time: **Skip and go to the library**. After that
 
 ## The way
 
-There are two ways. **OpenRouter key**: one key opens models from different makers, and you pay from your OpenRouter balance; the steps of this way are described below. **Claude subscription**: Claude builds the characters and the memory in the Claude Desktop app on your subscription, with no key and no model bundle ([The Claude way](#the-claude-way)). **ChatGPT through Codex** is available for acceptance testing from source. The option is unavailable in the Microsoft Store build.
+There are three ways. **OpenRouter key**: one key opens models from different makers, and you pay from your OpenRouter balance; the steps of this way are described below. **Claude subscription**: Claude builds the characters and the memory in the Claude Desktop app on your subscription, with no key and no model bundle ([The Claude way](#the-claude-way)). **ChatGPT through Codex**: local Codex in the ChatGPT app for Windows builds the characters and the memory ([The Codex option](#the-codex-option)).
 
 You can change the way at any time: the **1. Way** button at the top takes you back to the choice.
 
@@ -121,7 +121,7 @@ If a story could not get the models of the way (for example, the saved bundle is
 
 ## The Codex option
 
-For an acceptance test from a source checkout, start Obscura with `OBSCURA_CODEX_ONBOARDING_PREVIEW=1`. Install the [ChatGPT app for Windows](https://chatgpt.com/download/), sign in and select local Codex. In the wizard, choose **ChatGPT through Codex** and **Save connection to profile**. Obscura saves the `obscura` entry and backs up the existing file before changing it. In Codex, reload the profile through **Settings → MCP servers → Restart** or restart the app, then check `/mcp`. For a different profile, use **Manual connection**. [Chat clients (MCP)](mcp.md)
+Install the [ChatGPT app for Windows](https://chatgpt.com/download/), sign in and select local Codex. In the wizard, choose **ChatGPT through Codex** and **Save connection to profile**. Obscura saves the `obscura` entry and backs up the existing file before changing it. In Codex, reload the profile through **Settings → MCP servers → Restart** or restart the app, then check `/mcp`. For a different profile, use **Manual connection**. [Chat clients (MCP)](mcp.md)
 
 Choose **Codex writes** or **I write myself**, then import a manuscript or open the sample. Run character search and memory building in turn. Codex opens a new chat with the prompt in the input field. Send it yourself and return to the wizard to follow progress and accept the cards. If the input is empty or the app did not open, select **Copy prompt** and paste the text in a local chat. Stop the previous Codex request before retrying. For a longer manuscript, the wizard offers to process the rest after the first chapters.
 

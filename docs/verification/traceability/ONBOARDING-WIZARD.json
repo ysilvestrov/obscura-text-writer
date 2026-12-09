@@ -250,7 +250,7 @@
         "tests/onboarding/test_codex_open.py::test_copy_prepares_memory",
         "tests/onboarding/test_codex_open.py::test_codex_url_contains_only_encoded_fixed_request",
         "tests/onboarding/test_codex_open.py::test_codex_refusals_do_not_prepare_work",
-        "tests/onboarding/test_codex_open.py::test_codex_store_refusal_leaves_work_unprepared",
+        "tests/onboarding/test_codex_open.py::test_codex_switched_off_refusal_leaves_work_unprepared",
         "tests/onboarding/test_codex_open.py::test_codex_no_handler_keeps_prepared_work",
         "tests/onboarding/test_codex_open.py::test_codex_refuses_memory_in_obscura_mode",
         "tests/onboarding/test_codex_open.py::test_codex_refuses_empty_remainder",

@@ -71,7 +71,7 @@ The chat cannot connect or restart Claude by itself: only you do this, in Obscur
 
 ### Codex buttons in the library
 
-The first-run wizard uses the same local MCP entry. You can install Codex skills separately. The wizard option is unavailable in the Microsoft Store build. [The Codex option](first-run.md#the-codex-option)
+The first-run wizard uses the same local MCP entry. You can install Codex skills separately. [The Codex option](first-run.md#the-codex-option)
 
 If config.toml is write-protected, check its permissions before trying again. A backup creation error stops the settings write. If the skill installation path changed or became unsuitable, review the folders and named backups; a partial result also requires checking what was actually restored.
 

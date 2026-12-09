@@ -19,8 +19,8 @@ async function seeded(request,state){
   return (await request.post('/test-welcome-first',{data:{state,route:'codex'}})).json();
 }
 
-test('a saved Codex route falls back to the available ways when preview is off',async({page,request})=>{
-  const seed=await request.post('/test-welcome-first',{data:{state:'extract',route:'codex',codex_preview:false}});
+test('a saved Codex route falls back to the available ways when the way is switched off',async({page,request})=>{
+  const seed=await request.post('/test-welcome-first',{data:{state:'extract',route:'codex',codex_off:true}});
   expect(seed.status()).toBe(200);
   const state=await (await request.get('/api/onboarding/state')).json();
   expect(state.record.route_kind).toBe('codex_chat');
