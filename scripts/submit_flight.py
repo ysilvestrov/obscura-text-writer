@@ -16,13 +16,20 @@ import re
 import shutil
 import subprocess
 import sys
+import xml.etree.ElementTree as ET
+import zipfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / 'src'))
+
+from storygen.packaging import package_version  # noqa: E402
+
 CONFIG = ROOT / 'store_flight.local.json'
 CLI_TIMEOUT = 2400
 FIELDS = ('product_id', 'identity_name', 'publisher', 'flight_name', 'group_ids', 'flight_id')
 VERBOSE = {'-v', '--verbose'}
+APPX = '{http://schemas.microsoft.com/appx/manifest/foundation/windows10}'
 
 
 class Refused(Exception):
@@ -101,3 +108,54 @@ def cli_json(cli, args: list[str]) -> dict:
     if not isinstance(data, dict):
         raise Refused(f'msstore {" ".join(args[:3])}: несподівана відповідь CLI замість JSON:\n{redact(stdout.strip()[:500])}')
     return data
+
+
+def read_identity(msix: Path) -> dict:
+    try:
+        with zipfile.ZipFile(msix) as archive:
+            root = ET.fromstring(archive.read('AppxManifest.xml'))
+    except (OSError, KeyError, zipfile.BadZipFile, ET.ParseError) as error:
+        raise Refused(f'{msix.name} не є пакетом MSIX з AppxManifest.xml: {error}') from None
+    identity = root.find(APPX + 'Identity')
+    if identity is None:
+        raise Refused(f'У маніфесті {msix.name} немає елемента Identity.')
+    return {'name': identity.get('Name'), 'publisher': identity.get('Publisher'), 'version': identity.get('Version') or '',
+            'architecture': identity.get('ProcessorArchitecture')}
+
+
+def version_text(version: tuple[int, ...]) -> str:
+    return '.'.join(map(str, version))
+
+
+def check_identity(identity: dict, config: dict) -> tuple[int, ...]:
+    if identity['name'] != config['identity_name']:
+        raise Refused(f'Identity Name пакета {identity["name"]!r}, а в налаштуваннях {config["identity_name"]!r}.')
+    if identity['publisher'] != config['publisher']:
+        raise Refused(f'Identity Publisher пакета {identity["publisher"]!r}, а в налаштуваннях {config["publisher"]!r}.')
+    if identity['architecture'] != 'x64':
+        raise Refused(f'ProcessorArchitecture пакета {identity["architecture"]!r}, очікується x64.')
+    version = identity['version']
+    try:
+        valid = len(version.split('.')) == 4 and package_version(version) == version
+    except ValueError:
+        valid = False
+    if not valid:
+        raise Refused(f'Version пакета {version!r}: потрібні чотири числа 0–65535 без провідних нулів, четверте — 0.')
+    return tuple(int(part) for part in version.split('.'))
+
+
+def submitted_versions(app_submission: dict, flight_submission: dict) -> list[tuple[int, ...]]:
+    versions = []
+    for packages in (app_submission.get('ApplicationPackages'), flight_submission.get('FlightPackages')):
+        for package in packages or []:
+            version = package.get('Version')
+            if version:
+                versions.append(tuple(int(part) for part in version.split('.')))
+    return versions
+
+
+def check_newer(version: tuple[int, ...], submitted: list[tuple[int, ...]]) -> None:
+    newest = max(submitted, default=None)
+    if newest is not None and version <= newest:
+        raise Refused(f'Версія {version_text(version)} не новіша за вже подану {version_text(newest)}: '
+                      'підніміть версію в pyproject.toml і зберіть пакет заново (PACKAGING-001).')

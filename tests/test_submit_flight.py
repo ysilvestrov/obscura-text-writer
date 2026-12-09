@@ -177,3 +177,71 @@ def test_real_runner_refuses_missing_cli(monkeypatch):
     monkeypatch.setattr(sf.shutil, 'which', lambda name: None)
     with pytest.raises(sf.Refused, match='msstore'):
         sf.Msstore.find()
+
+
+# Task 2: the package manifest and versions
+
+def config_dict(tmp_path):
+    return sf.load_config(config_file(tmp_path))
+
+
+def test_identity_matches_config_returns_version(tmp_path):
+    identity = sf.read_identity(msix(tmp_path, version='1.0.3.0'))
+    assert sf.check_identity(identity, config_dict(tmp_path)) == (1, 0, 3, 0)
+
+
+@pytest.mark.parametrize('package, field', [
+    ({'name': 'Obscura.CI'}, 'Name'),
+    ({'publisher': 'CN=Obscura CI'}, 'Publisher'),
+    ({'architecture': 'arm64'}, 'ProcessorArchitecture'),
+    ({'version': '1.0.3.1'}, 'Version'),
+    ({'version': '1.0.65536.0'}, 'Version'),
+    ({'version': '1.0.03.0'}, 'Version'),
+    ({'version': '1.0.3'}, 'Version'),
+])
+def test_identity_refuses_a_mismatching_field(tmp_path, package, field):
+    identity = sf.read_identity(msix(tmp_path, **package))
+    with pytest.raises(sf.Refused, match=field):
+        sf.check_identity(identity, config_dict(tmp_path))
+
+
+def test_read_identity_refuses_non_zip(tmp_path):
+    path = tmp_path / 'Obscura-1.0.4.0.msix'
+    path.write_text('not a package', encoding='utf-8')
+    with pytest.raises(sf.Refused, match='Obscura-1.0.4.0.msix'):
+        sf.read_identity(path)
+
+
+def test_read_identity_refuses_package_without_identity(tmp_path):
+    path = tmp_path / 'Obscura-1.0.4.0.msix'
+    with zipfile.ZipFile(path, 'w') as archive:
+        archive.writestr('AppxManifest.xml', '<Package xmlns="http://schemas.microsoft.com/appx/manifest/foundation/windows10" />')
+    with pytest.raises(sf.Refused, match='Identity'):
+        sf.read_identity(path)
+
+
+def test_submitted_versions_skip_null():
+    assert sf.submitted_versions(fixture('submission_get_published.json'), fixture('flight_submission_pending.json')) == [(1, 0, 2, 0)]
+
+
+def test_submitted_versions_take_both_app_and_flight():
+    assert sf.submitted_versions(fixture('submission_get_published.json'),
+                                 fixture('flight_submission_published.json')) == [(1, 0, 2, 0), (1, 0, 3, 0)]
+
+
+def test_submitted_versions_skip_submission_without_packages():
+    assert sf.submitted_versions({}, {'FlightPackages': None}) == []
+
+
+def test_check_newer_refuses_equal_version():
+    with pytest.raises(sf.Refused, match='1.0.3.0'):
+        sf.check_newer((1, 0, 3, 0), [(1, 0, 2, 0), (1, 0, 3, 0)])
+
+
+def test_check_newer_refuses_older_version():
+    with pytest.raises(sf.Refused, match='1.0.10.0'):
+        sf.check_newer((1, 0, 9, 0), [(1, 0, 10, 0)])
+
+
+def test_check_newer_accepts_newer():
+    assert sf.check_newer((1, 0, 4, 0), [(1, 0, 2, 0), (1, 0, 3, 0)]) is None
