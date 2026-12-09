@@ -1,7 +1,6 @@
 """Codex route persistence, edition fallback and wizard work."""
 import pytest
 
-from storygen import build_edition
 from storygen.application.chat_extract import extract_result, extract_task
 from storygen.billing.service import set_limit
 from storygen.domain import ExternalOrigin
@@ -18,8 +17,8 @@ from tests.onboarding.test_wizard_claude import BOOK, open_search
 
 
 @pytest.fixture(autouse=True)
-def codex_preview(monkeypatch):
-    monkeypatch.setenv('OBSCURA_CODEX_ONBOARDING_PREVIEW', '1')
+def codex_on(monkeypatch):
+    monkeypatch.delenv('OBSCURA_CODEX_ONBOARDING', raising=False)
 
 
 def select(client, revision=0, **fields):
@@ -89,7 +88,7 @@ def test_codex_wizard_recovers_route_and_book(client, monkeypatch):
 def test_unavailable_build_preserves_existing_codex_route(client, monkeypatch):
     assert save(client).status_code == 200
     repo = client.app.state.repo
-    monkeypatch.setattr(build_edition, 'current', lambda: build_edition.BuildEdition(edition='store'))
+    monkeypatch.setenv('OBSCURA_CODEX_ONBOARDING', '0')
     selected = select(client)
     assert selected.status_code == 409
     assert selected.json()['detail_original'] == CODEX_UNAVAILABLE
