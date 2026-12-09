@@ -17,6 +17,7 @@ import re
 import shutil
 import subprocess
 import sys
+import time
 import xml.etree.ElementTree as ET
 import zipfile
 from pathlib import Path
@@ -31,6 +32,8 @@ CLI_TIMEOUT = 2400
 UPLOAD_TIMEOUT = '1800'
 FIELDS = ('product_id', 'identity_name', 'publisher', 'flight_name', 'group_ids', 'flight_id')
 VERBOSE = {'-v', '--verbose'}
+ACCEPTED = ('PreProcessing', 'Certification', 'Release', 'Publishing', 'Published')
+MIN_SHA = 12
 APPX = '{http://schemas.microsoft.com/appx/manifest/foundation/windows10}'
 
 
@@ -237,3 +240,108 @@ def upload(cli, config_path: Path, msix: Path, out) -> int:
     print('Після згоди власника відправте її на сертифікацію:', file=out)
     print(f'  python scripts/submit_flight.py commit --submission {draft_id} --sha256 {digest[:12]}', file=out)
     return 0
+
+
+def approved_upload(config: dict, submission_id: str, sha_prefix: str) -> dict:
+    record = config.get('last_upload')
+    if not isinstance(record, dict):
+        raise Refused('Немає запису про завантаження: спершу виконайте upload.')
+    if record.get('flight_id') != config['flight_id']:
+        raise Refused(f'Останнє завантаження було в інший flight ({record.get("flight_id")}).')
+    if submission_id != record.get('submission_id'):
+        raise Refused(f'--submission {submission_id} не збігається з останнім завантаженням ({record.get("submission_id")}).')
+    if len(sha_prefix) < MIN_SHA:
+        raise Refused(f'--sha256 має містити щонайменше {MIN_SHA} знаків відбитка, який надрукував upload.')
+    if not str(record.get('sha256', '')).startswith(sha_prefix.lower()):
+        raise Refused('--sha256 не збігається з відбитком останнього завантаження: схвалено інший файл.')
+    return record
+
+
+def commit(cli, config_path: Path, submission_id: str, sha_prefix: str, out, *, sleep=time.sleep, interval: int = 30,
+           limit: int = 1800) -> int:
+    config = load_config(config_path)
+    record = approved_upload(config, submission_id, sha_prefix)
+    product, flight_id = config['product_id'], config['flight_id']
+    draft_id = pending_id(checked_flight(cli, config))
+    if draft_id is None:
+        raise Refused('У flight-і чернетки немає: її вже відправлено або видалено.')
+    if draft_id != submission_id:
+        raise Refused(f'Чернетка flight-у тепер {draft_id}, а схвалено {submission_id}.')
+    check_draft(cli_json(cli, ['flights', 'submission', 'get', product, flight_id]), draft_id, record['file_name'])
+    run_cli(cli, ['flights', 'submission', 'publish', product, flight_id])
+    print(f'Чернетку {draft_id} ({record["file_name"]}) відправлено, чекаю завершення відправки…', file=out)
+    elapsed = 0
+    while True:
+        sleep(interval)
+        elapsed += interval
+        submission = cli_json(cli, ['flights', 'submission', 'get', product, flight_id])
+        state = submission.get('Status')
+        if state != 'CommitStarted':
+            break
+        if elapsed >= limit:
+            print(f'Відправка не завершилась за {limit} с; стан CommitStarted. Перевірте пізніше командою status.', file=out)
+            return 1
+    print_details(submission, out)
+    print(f'Стан подання: {state}', file=out)
+    if state in ACCEPTED:
+        print('Подання прийнято; далі сертифікація — стан показує команда status.', file=out)
+        return 0
+    return 1
+
+
+def status(cli, config_path: Path, out) -> int:
+    config = load_config(config_path)
+    submission = cli_json(cli, ['flights', 'submission', 'get', config['product_id'], config['flight_id']])
+    print(f'Подання {submission.get("Id")}: {submission.get("Status")}', file=out)
+    for package in submission.get('FlightPackages') or []:
+        print(f'{package.get("FileName")} {package.get("Version")} {package.get("Architecture")}', file=out)
+    print_details(submission, out)
+    for report in (submission.get('StatusDetails') or {}).get('CertificationReports') or []:
+        print(redact(f'Звіт сертифікації {report.get("Date")}: {report.get("ReportUrl")}'), file=out)
+    return 0
+
+
+class LazyMsstore:
+    """Finds the CLI on the first call, so that refusals that need no CLI do not depend on it."""
+
+    def __init__(self):
+        self.cli = None
+
+    def run(self, args: list[str]) -> tuple[int, str, str]:
+        if self.cli is None:
+            self.cli = Msstore.find()
+        return self.cli.run(args)
+
+
+def parse(argv):
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument('--config', type=Path, default=CONFIG, help='налаштування (за замовчуванням store_flight.local.json)')
+    commands = parser.add_subparsers(dest='command', required=True)
+    upload_parser = commands.add_parser('upload', help='завантажити пакет у чернетку flight-у')
+    upload_parser.add_argument('--msix', type=Path, required=True)
+    commit_parser = commands.add_parser('commit', help='відправити схвалену чернетку на сертифікацію')
+    commit_parser.add_argument('--submission', required=True)
+    commit_parser.add_argument('--sha256', required=True)
+    commands.add_parser('status', help='стан останнього подання flight-у')
+    return parser.parse_args(argv)
+
+
+def main(argv=None) -> int:
+    for stream in (sys.stdout, sys.stderr):
+        # Ukrainian messages on a console whose code page cannot hold them.
+        stream.reconfigure(encoding='utf-8')
+    args = parse(sys.argv[1:] if argv is None else argv)
+    cli = LazyMsstore()
+    try:
+        if args.command == 'upload':
+            return upload(cli, args.config, args.msix, sys.stdout)
+        if args.command == 'commit':
+            return commit(cli, args.config, args.submission, args.sha256, sys.stdout)
+        return status(cli, args.config, sys.stdout)
+    except Refused as refused:
+        print(f'Відмова: {refused}', file=sys.stderr)
+        return 1
+
+
+if __name__ == '__main__':
+    raise SystemExit(main())

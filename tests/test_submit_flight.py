@@ -398,3 +398,155 @@ def test_upload_prints_warnings(tmp_path):
     cli = FakeCli(upload_answers(after_draft=draft))
     _, out, _ = run_upload(tmp_path, cli)
     assert 'PackageValidationWarning: runFullTrust needs approval' in out
+
+
+# Task 4: commit and status
+
+DIGEST = 'a' * 64
+
+
+def committed_config(tmp_path, **last):
+    record = {'flight_id': FLIGHT, 'submission_id': DRAFT, 'file_name': 'Obscura-1.0.4.0.msix', 'sha256': DIGEST}
+    record.update(last)
+    return config_file(tmp_path, last_upload=record)
+
+
+def commit_answers(*, draft=None, states=('PreProcessing',), flight=None):
+    after = []
+    for state in states:
+        submission = draft_with('Obscura-1.0.4.0.msix', Status=state)
+        after.append(ok(submission))
+    return {
+        'flights get': [ok(flight or flight_with_draft())],
+        'flights submission get': [ok(draft or draft_with('Obscura-1.0.4.0.msix')), *after],
+        'flights submission publish': [(0, '', 'Flight Submission Commited with status CommitStarted\n')],
+    }
+
+
+def run_commit(path, cli, submission=DRAFT, sha=DIGEST[:12]):
+    out = io.StringIO()
+    slept = []
+    code = sf.commit(cli, path, submission, sha, out, sleep=slept.append, interval=30, limit=90)
+    return code, out.getvalue(), slept
+
+
+@pytest.mark.parametrize('submission, sha, message', [
+    ('1152921500000000999', DIGEST[:12], 'submission'),
+    (DRAFT, 'b' * 12, 'sha256'),
+    (DRAFT, DIGEST[:11], '12'),
+])
+def test_commit_refuses_arguments_not_matching_last_upload(tmp_path, submission, sha, message):
+    cli = FakeCli(commit_answers())
+    with pytest.raises(sf.Refused, match=message):
+        run_commit(committed_config(tmp_path), cli, submission, sha)
+    assert cli.calls == []
+
+
+def test_commit_refuses_without_last_upload(tmp_path):
+    cli = FakeCli(commit_answers())
+    with pytest.raises(sf.Refused, match='upload'):
+        run_commit(config_file(tmp_path), cli)
+    assert cli.calls == []
+
+
+def test_commit_refuses_last_upload_of_other_flight(tmp_path):
+    cli = FakeCli(commit_answers())
+    with pytest.raises(sf.Refused, match='flight'):
+        run_commit(committed_config(tmp_path, flight_id='00000000-0000-4000-8000-000000000002'), cli)
+    assert cli.calls == []
+
+
+def test_commit_refuses_when_flight_draft_differs(tmp_path):
+    flight = flight_with_draft()
+    flight['PendingFlightSubmission']['Id'] = '1152921500000000999'
+    cli = FakeCli(commit_answers(flight=flight))
+    with pytest.raises(sf.Refused, match='1152921500000000999'):
+        run_commit(committed_config(tmp_path), cli)
+    assert 'flights submission publish' not in cli.commands()
+
+
+def test_commit_refuses_when_flight_has_no_draft(tmp_path):
+    cli = FakeCli(commit_answers(flight=fixture('flights_get_published.json')))
+    with pytest.raises(sf.Refused, match='чернетки немає'):
+        run_commit(committed_config(tmp_path), cli)
+    assert 'flights submission publish' not in cli.commands()
+
+
+def test_commit_refuses_draft_with_two_packages(tmp_path):
+    draft = draft_with('Obscura-1.0.4.0.msix')
+    draft['FlightPackages'].append(dict(draft['FlightPackages'][0], FileName='Obscura-1.0.3.0.msix'))
+    cli = FakeCli(commit_answers(draft=draft))
+    with pytest.raises(sf.Refused, match='Obscura-1.0.3.0.msix'):
+        run_commit(committed_config(tmp_path), cli)
+    assert 'flights submission publish' not in cli.commands()
+
+
+def test_commit_waits_through_commit_started_and_returns_0(tmp_path):
+    cli = FakeCli(commit_answers(states=('CommitStarted', 'CommitStarted', 'PreProcessing')))
+    code, out, slept = run_commit(committed_config(tmp_path), cli)
+    assert code == 0
+    assert slept == [30, 30, 30]
+    assert 'PreProcessing' in out
+    assert cli.commands().count('flights submission publish') == 1
+
+
+def test_commit_failed_state_returns_1(tmp_path):
+    cli = FakeCli(commit_answers(states=('CommitFailed',)))
+    code, out, _ = run_commit(committed_config(tmp_path), cli)
+    assert code == 1
+    assert 'CommitFailed' in out
+
+
+def test_commit_timeout_returns_1(tmp_path):
+    cli = FakeCli(commit_answers(states=('CommitStarted', 'CommitStarted', 'CommitStarted')))
+    code, out, slept = run_commit(committed_config(tmp_path), cli)
+    assert code == 1
+    assert slept == [30, 30, 30]
+    assert '90' in out
+
+
+def test_commit_unknown_state_returns_1(tmp_path):
+    cli = FakeCli(commit_answers(states=('Mystery',)))
+    code, out, _ = run_commit(committed_config(tmp_path), cli)
+    assert code == 1
+    assert 'Mystery' in out
+
+
+def test_status_prints_state_packages_and_warnings(tmp_path):
+    submission = fixture('flight_submission_published.json')
+    submission['StatusDetails']['Warnings'] = [{'Code': 'PackageValidationWarning', 'Details': 'runFullTrust'}]
+    cli = FakeCli({'flights submission get': [ok(submission)]})
+    out = io.StringIO()
+    assert sf.status(cli, config_file(tmp_path), out) == 0
+    lines = out.getvalue().splitlines()
+    assert lines[:3] == ['Подання 1152921500000000100: Published', 'Obscura-1.0.3.0.msix 1.0.3.0 x64',
+                         'Warning: PackageValidationWarning: runFullTrust']
+
+
+def test_status_prints_certification_reports(tmp_path):
+    submission = fixture('flight_submission_published.json')
+    submission['StatusDetails']['CertificationReports'] = [{'Date': '2026-12-09T12:00:00Z', 'ReportUrl': 'https://x/report?sig=S'}]
+    cli = FakeCli({'flights submission get': [ok(submission)]})
+    out = io.StringIO()
+    sf.status(cli, config_file(tmp_path), out)
+    assert out.getvalue().splitlines()[-1] == 'Звіт сертифікації 2026-12-09T12:00:00Z: https://x/report?sig=<приховано>'
+
+
+def test_help_runs_without_cli(capsys):
+    with pytest.raises(SystemExit) as stop:
+        sf.main(['--help'])
+    assert stop.value.code == 0
+    assert 'upload' in capsys.readouterr().out
+
+
+def test_main_reports_refusal_with_code_1(tmp_path, capsys):
+    assert sf.main(['--config', str(tmp_path / 'missing.json'), 'status']) == 1
+    assert 'missing.json' in capsys.readouterr().err
+
+
+def test_main_writes_utf8_on_a_legacy_console(tmp_path, monkeypatch):
+    raw = io.BytesIO()
+    monkeypatch.setattr(sf.sys, 'stderr', io.TextIOWrapper(raw, encoding='cp1250', errors='strict'))
+    assert sf.main(['--config', str(tmp_path / 'missing.json'), 'status']) == 1
+    sf.sys.stderr.flush()
+    assert raw.getvalue().decode('utf-8').startswith('Відмова: Немає файла налаштувань missing.json')
