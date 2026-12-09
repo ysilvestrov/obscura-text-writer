@@ -87,7 +87,9 @@
       "scope": "Запис, CAS, новий твір і сумісність видань.",
       "tests": [
         "tests/onboarding/test_codex_route.py::test_codex_route_writes_only_mode_and_uses_cas",
-        "tests/onboarding/test_codex_route.py::test_unavailable_build_preserves_existing_codex_route"
+        "tests/onboarding/test_codex_route.py::test_unavailable_build_preserves_existing_codex_route",
+        "tests/test_build_edition.py::test_codex_onboarding_is_on_by_default_in_every_edition",
+        "tests/test_build_edition.py::test_codex_onboarding_switch_turns_it_off"
       ]
     }
   ]

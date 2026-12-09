@@ -117,3 +117,18 @@ def test_s20_app_info_gives_the_trial_address(tmp_path, monkeypatch):
     info = TestClient(app, base_url='http://127.0.0.1').get('/api/app-info').json()
     assert info['waitlist_url'] == 'https://obscurawriter.com/paid.html?utm_source=store_app'
     assert info['waitlist_trial_url'] == 'https://obscurawriter.com/paid.html?utm_source=store_trial'
+
+
+@pytest.mark.req('ONBOARDING-ROUTE')
+@pytest.mark.parametrize('edition', ['full', 'store', 'paid'])
+def test_codex_onboarding_is_on_by_default_in_every_edition(edition, monkeypatch):
+    monkeypatch.delenv('OBSCURA_CODEX_ONBOARDING', raising=False)
+    monkeypatch.delenv('OBSCURA_CODEX_ONBOARDING_PREVIEW', raising=False)
+    assert BuildEdition(edition=edition).codex_onboarding is True
+
+
+@pytest.mark.req('ONBOARDING-ROUTE')
+@pytest.mark.parametrize('edition', ['full', 'store', 'paid'])
+def test_codex_onboarding_switch_turns_it_off(edition, monkeypatch):
+    monkeypatch.setenv('OBSCURA_CODEX_ONBOARDING', '0')
+    assert BuildEdition(edition=edition).codex_onboarding is False

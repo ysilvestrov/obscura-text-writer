@@ -3,7 +3,6 @@ from urllib.parse import parse_qs, urlsplit
 
 import pytest
 
-from storygen import build_edition
 from storygen.application.chat_extract import read_session
 from storygen.application.chat_memory import load_limit
 from storygen.onboarding import codex_open
@@ -24,8 +23,8 @@ def windows_links(monkeypatch):
 
 
 @pytest.fixture(autouse=True)
-def codex_preview(monkeypatch):
-    monkeypatch.setenv('OBSCURA_CODEX_ONBOARDING_PREVIEW', '1')
+def codex_on(monkeypatch):
+    monkeypatch.delenv('OBSCURA_CODEX_ONBOARDING', raising=False)
 
 
 @pytest.fixture
@@ -94,10 +93,10 @@ def test_codex_refusals_do_not_prepare_work(client, book, windows_links):
 
 @pytest.mark.req('ONBOARDING-WIZARD')
 @pytest.mark.parametrize('action', ['memory', 'extract'])
-def test_codex_store_refusal_leaves_work_unprepared(client, book, monkeypatch, windows_links, action):
+def test_codex_switched_off_refusal_leaves_work_unprepared(client, book, monkeypatch, windows_links, action):
     story, _ = book
     repo = client.app.state.repo
-    monkeypatch.setattr(build_edition, 'current', lambda: build_edition.BuildEdition(edition='store'))
+    monkeypatch.setenv('OBSCURA_CODEX_ONBOARDING', '0')
 
     response = post(client, story.id, action)
 

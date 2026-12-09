@@ -35,8 +35,8 @@ class BuildEdition(DomainModel):
 
     @property
     def codex_onboarding(self) -> bool:
-        # Source-checkout acceptance can exercise the feature before a build enables it.
-        return self.edition == 'full' and os.environ.get('OBSCURA_CODEX_ONBOARDING_PREVIEW') == '1'
+        # On in every edition (owner decision 09.12.2026); OBSCURA_CODEX_ONBOARDING=0 turns the way off, should a client break.
+        return os.environ.get('OBSCURA_CODEX_ONBOARDING') != '0'
 
     @property
     def long_prose(self) -> bool:
