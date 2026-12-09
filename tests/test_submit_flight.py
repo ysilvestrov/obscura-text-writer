@@ -20,7 +20,6 @@ DRAFT = '1152921500000000100'
 IDENTITY = 'YuriySilvestrov.ObscuraTextWriter'
 PUBLISHER = 'CN=74457D8E-5083-4D1C-A880-E84A3C21BA0D'
 
-pytestmark = pytest.mark.req('PACKAGING-001')
 
 
 def _load():
