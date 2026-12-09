@@ -1,0 +1,36 @@
+{
+  "Id": "1152921500000000100",
+  "FlightId": "00000000-0000-4000-8000-00000000f117",
+  "Status": "PendingCommit",
+  "StatusDetails": {
+    "Errors": [],
+    "Warnings": [],
+    "CertificationReports": []
+  },
+  "FlightPackages": [
+    {
+      "FileName": "Obscura-1.0.3.0.msix",
+      "FileStatus": "PendingUpload",
+      "Id": null,
+      "Version": null,
+      "Architecture": null,
+      "Languages": [],
+      "Capabilities": [],
+      "MinimumDirectXVersion": "None",
+      "MinimumSystemRam": "None"
+    }
+  ],
+  "PackageDeliveryOptions": {
+    "PackageRollout": {
+      "IsPackageRollout": false,
+      "PackageRolloutPercentage": 0,
+      "PackageRolloutStatus": "PackageRolloutNotStarted",
+      "FallbackSubmissionId": "0"
+    },
+    "IsMandatoryUpdate": false,
+    "MandatoryUpdateEffectiveDate": "1601-01-01T00:00:00Z"
+  },
+  "TargetPublishMode": "Immediate",
+  "TargetPublishDate": "1601-01-01T00:00:00Z",
+  "NotesForCertification": ""
+}

@@ -1,7 +1,7 @@
 # Подання пакета Store у flight однією командою
 
 Дата: 2026-12-09
-Статус: чекає на затвердження
+Статус: затверджено 2026-12-09
 Spec-review: codex/gpt-6.1-sol @ 3a878c0 (author: claude) — 5 findings: 5 fixed, 0 rejected
 
 ## Для власника

@@ -1,0 +1,13 @@
+{
+  "FlightId": "00000000-0000-4000-8000-00000000f117",
+  "FriendlyName": "Codex acceptance",
+  "LastPublishedFlightSubmission": null,
+  "PendingFlightSubmission": {
+    "Id": "1152921500000000100",
+    "ResourceLocation": "flights/00000000-0000-4000-8000-00000000f117/submissions/1152921500000000100"
+  },
+  "GroupIds": [
+    "1152921500000000001"
+  ],
+  "RankHigherThan": "Non-flighted submission"
+}
