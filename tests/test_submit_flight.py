@@ -720,3 +720,38 @@ def test_script_runs_every_command_as_a_program(tmp_path, command):
                            *command], capture_output=True, timeout=120, cwd=tmp_path,
                           env={**os.environ, 'GH': str(tmp_path / 'no-gh.exe')})
     assert (done.returncode, done.stderr.decode('utf-8')[:8]) == (1, 'Відмова:')
+
+
+# PR cross-review fixes
+
+def test_upload_refuses_malformed_pending_submission(tmp_path):
+    flight = flight_with_draft()
+    flight['PendingFlightSubmission'] = {}
+    cli = FakeCli(upload_answers(first_flight=flight))
+    with pytest.raises(sf.Refused, match='несподівана відповідь CLI'):
+        run_upload(tmp_path, cli)
+    assert [call[0] for call in cli.calls].count('publish') == 0
+
+
+def test_details_and_errors_are_redacted(tmp_path):
+    draft = draft_with('Obscura-1.0.4.0.msix')
+    draft['StatusDetails']['Errors'] = [{'Code': 'Bad', 'Details': 'https://x/blob?sig=SECRET&se=1'}]
+    with pytest.raises(sf.Refused) as refused:
+        sf.check_draft(draft, DRAFT, 'Obscura-1.0.4.0.msix')
+    out = io.StringIO()
+    sf.print_details(draft, out)
+    assert 'SECRET' not in str(refused.value) + out.getvalue()
+    assert out.getvalue() == 'Error: Bad: https://x/blob?sig=<приховано>&se=1\n'
+
+
+def test_fetch_run_resolves_relative_folder(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    gh = FakeGh(GOOD_RUN, BUILT)
+    assert sf.fetch_run(gh, '42', Path('download')) == tmp_path / 'download' / 'x' / 'Obscura-1.0.4.0.msix'
+    assert gh.calls[1][-1] == str(tmp_path / 'download')
+
+
+def test_upload_commit_command_names_a_non_default_config(tmp_path):
+    cli = FakeCli(upload_answers())
+    _, out, path = run_upload(tmp_path, cli)
+    assert f'python scripts/submit_flight.py --config "{path}" commit --submission {DRAFT} --sha256 ' in out

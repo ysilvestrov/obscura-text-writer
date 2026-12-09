@@ -183,7 +183,12 @@ def sha256_of(path: Path) -> str:
 
 def pending_id(flight: dict) -> str | None:
     pending = flight.get('PendingFlightSubmission')
-    return pending.get('Id') if isinstance(pending, dict) else None
+    if pending is None:
+        return None
+    draft_id = pending.get('Id') if isinstance(pending, dict) else None
+    if not isinstance(draft_id, str) or not draft_id:
+        raise Refused(f'несподівана відповідь CLI: PendingFlightSubmission без Id: {pending!r}.')
+    return draft_id
 
 
 def checked_flight(cli, config: dict) -> dict:
@@ -201,7 +206,7 @@ def print_details(submission: dict, out) -> None:
     details = submission.get('StatusDetails') or {}
     for kind in ('Errors', 'Warnings'):
         for item in details.get(kind) or []:
-            print(f'{kind[:-1]}: {item.get("Code")}: {item.get("Details")}', file=out)
+            print(redact(f'{kind[:-1]}: {item.get("Code")}: {item.get("Details")}'), file=out)
 
 
 def check_draft(submission: dict, draft_id: str, file_name: str) -> None:
@@ -210,7 +215,7 @@ def check_draft(submission: dict, draft_id: str, file_name: str) -> None:
     errors = (submission.get('StatusDetails') or {}).get('Errors') or []
     if errors:
         listed = '; '.join(f'{item.get("Code")}: {item.get("Details")}' for item in errors)
-        raise Refused(f'У чернетці {draft_id} є помилки: {listed}')
+        raise Refused(redact(f'У чернетці {draft_id} є помилки: {listed}'))
     if submission.get('Status') != 'PendingCommit':
         raise Refused(f'Чернетка {draft_id} у стані {submission.get("Status")}, очікується PendingCommit.')
     if package_names(submission) != [file_name]:
@@ -251,7 +256,8 @@ def upload(cli, config_path: Path, msix: Path, out) -> int:
     print_details(draft, out)
     print(f'Чернетка {draft_id} готова: {msix.name}, SHA-256 {digest}.', file=out)
     print('Після згоди власника відправте її на сертифікацію:', file=out)
-    print(f'  python scripts/submit_flight.py commit --submission {draft_id} --sha256 {digest[:12]}', file=out)
+    selected = '' if config_path.resolve() == CONFIG.resolve() else f' --config "{config_path}"'
+    print(f'  python scripts/submit_flight.py{selected} commit --submission {draft_id} --sha256 {digest[:12]}', file=out)
     return 0
 
 
@@ -396,6 +402,7 @@ def run_gh(gh, args: list[str]) -> str:
 
 
 def fetch_run(gh, run_id: str, into: Path) -> Path:
+    into = into.resolve()
     if into.exists() and (not into.is_dir() or any(into.iterdir())):
         raise Refused(f'Тека {into} має бути порожньою або ще не існувати.')
     try:

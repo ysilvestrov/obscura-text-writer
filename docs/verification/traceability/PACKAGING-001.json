@@ -232,7 +232,11 @@
         "tests/test_submit_flight.py::test_create_flight_refuses_filled_flight_id_without_cli",
         "tests/test_submit_flight.py::test_create_flight_records_flight_id",
         "tests/test_submit_flight.py::test_create_flight_refuses_answer_without_flight_id",
-        "tests/test_submit_flight.py::test_script_runs_every_command_as_a_program"
+        "tests/test_submit_flight.py::test_script_runs_every_command_as_a_program",
+        "tests/test_submit_flight.py::test_upload_refuses_malformed_pending_submission",
+        "tests/test_submit_flight.py::test_details_and_errors_are_redacted",
+        "tests/test_submit_flight.py::test_fetch_run_resolves_relative_folder",
+        "tests/test_submit_flight.py::test_upload_commit_command_names_a_non_default_config"
       ]
     }
   ]
