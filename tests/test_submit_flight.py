@@ -604,3 +604,110 @@ def test_commit_without_state_change_returns_1(tmp_path):
     code, out, _ = run_commit(committed_config(tmp_path), cli)
     assert code == 1
     assert out.splitlines()[-1] == 'Стан подання: PendingCommit'
+
+
+# Harness task 1: upload --run
+
+class FakeGh:
+    def __init__(self, run, files=()):
+        self.run_info = run
+        self.files = files
+        self.calls = []
+
+    def run(self, args):
+        self.calls.append(list(args))
+        if args[1] == 'view':
+            return 0, json.dumps(self.run_info), ''
+        folder = Path(args[args.index('-D') + 1])
+        for name, content in self.files:
+            target = folder / name
+            target.parent.mkdir(parents=True, exist_ok=True)
+            target.write_bytes(content)
+        return 0, '', ''
+
+
+GOOD_RUN = {'workflowName': 'store-build', 'conclusion': 'success'}
+BUILT = (('BUILD-OK.json', b'{}'), ('x/Obscura-1.0.4.0.msix', b'PK'))
+
+
+def test_fetch_run_returns_the_single_package(tmp_path):
+    gh = FakeGh(GOOD_RUN, BUILT)
+    assert sf.fetch_run(gh, '42', tmp_path / 'run-42') == tmp_path / 'run-42' / 'x' / 'Obscura-1.0.4.0.msix'
+    assert gh.calls == [['run', 'view', '42', '--json', 'workflowName,conclusion'],
+                        ['run', 'download', '42', '-n', 'store-build-reports', '-D', str(tmp_path / 'run-42')]]
+
+
+def test_fetch_run_accepts_existing_empty_folder(tmp_path):
+    (tmp_path / 'run-42').mkdir()
+    assert sf.fetch_run(FakeGh(GOOD_RUN, BUILT), '42', tmp_path / 'run-42').name == 'Obscura-1.0.4.0.msix'
+
+
+@pytest.mark.parametrize('run, message', [
+    ({'workflowName': 'ci', 'conclusion': 'success'}, 'ci'),
+    ({'workflowName': 'store-build', 'conclusion': 'failure'}, 'failure'),
+])
+def test_fetch_run_refuses_run_that_is_not_a_successful_store_build(tmp_path, run, message):
+    gh = FakeGh(run, BUILT)
+    with pytest.raises(sf.Refused, match=message):
+        sf.fetch_run(gh, '42', tmp_path / 'run-42')
+    assert len(gh.calls) == 1
+
+
+def test_fetch_run_refuses_non_empty_folder_without_gh(tmp_path):
+    (tmp_path / 'run-42').mkdir()
+    (tmp_path / 'run-42' / 'old.txt').write_text('x', encoding='utf-8')
+    gh = FakeGh(GOOD_RUN, BUILT)
+    with pytest.raises(sf.Refused, match='run-42'):
+        sf.fetch_run(gh, '42', tmp_path / 'run-42')
+    assert gh.calls == []
+
+
+@pytest.mark.parametrize('files, message', [
+    ((('BUILD-OK.json', b'{}'), ('BUILD-FAILED.txt', b'x'), ('Obscura-1.0.4.0.msix', b'PK')), 'BUILD-FAILED.txt'),
+    ((('Obscura-1.0.4.0.msix', b'PK'),), 'BUILD-OK.json'),
+    ((('BUILD-OK.json', b'{}'), ('a/Obscura-1.0.4.0.msix', b'PK'), ('b/Obscura-1.0.5.0.msix', b'PK')), '2'),
+    ((('BUILD-OK.json', b'{}'),), '0'),
+])
+def test_fetch_run_refuses_artifact_without_one_good_package(tmp_path, files, message):
+    with pytest.raises(sf.Refused, match=message):
+        sf.fetch_run(FakeGh(GOOD_RUN, files), '42', tmp_path / 'run-42')
+
+
+def test_fetch_run_refuses_gh_failure(tmp_path):
+    class BrokenGh:
+        def run(self, args):
+            return 4, '', 'gh: To get started with GitHub CLI, please run:  gh auth login\n'
+    with pytest.raises(sf.Refused, match='gh auth login'):
+        sf.fetch_run(BrokenGh(), '42', tmp_path / 'run-42')
+
+
+def test_main_upload_requires_msix_or_run(capsys):
+    with pytest.raises(SystemExit) as stop:
+        sf.main(['upload'])
+    assert stop.value.code == 2
+
+
+# Harness task 2: create-flight
+
+def test_create_flight_refuses_filled_flight_id_without_cli(tmp_path):
+    cli = FakeCli({})
+    with pytest.raises(sf.Refused, match='flight_id'):
+        sf.create_flight(cli, config_file(tmp_path), io.StringIO())
+    assert cli.calls == []
+
+
+def test_create_flight_records_flight_id(tmp_path):
+    path = config_file(tmp_path, flight_id='')
+    cli = FakeCli({'flights create': [ok(fixture('flights_create.json'))]})
+    assert sf.create_flight(cli, path, io.StringIO()) == 0
+    assert json.loads(path.read_text(encoding='utf-8'))['flight_id'] == FLIGHT
+    assert cli.calls == [['flights', 'create', PRODUCT, 'Codex acceptance', '--group-ids', GROUP]]
+
+
+def test_create_flight_refuses_answer_without_flight_id(tmp_path):
+    path = config_file(tmp_path, flight_id='')
+    before = path.read_bytes()
+    cli = FakeCli({'flights create': [ok({'FriendlyName': 'Codex acceptance'})]})
+    with pytest.raises(sf.Refused, match='FlightId'):
+        sf.create_flight(cli, path, io.StringIO())
+    assert path.read_bytes() == before

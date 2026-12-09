@@ -1,6 +1,8 @@
 """Put a Store package into a Partner Center package flight through the Microsoft Store Developer CLI (msstore).
 
-  upload --msix <file>   check the package, upload it into the flight draft without committing it
+  create-flight          create the flight for the configured groups once and record its ID
+  upload (--msix <file> | --run <store-build run id>)
+                         check the package, upload it into the flight draft without committing it
   commit --submission <id> --sha256 <prefix>
                          send the draft that `upload` reported to certification (only after the owner's yes)
   status                 show the state of the flight's latest submission
@@ -30,6 +32,8 @@ from storygen.packaging import package_version  # noqa: E402
 CONFIG = ROOT / 'store_flight.local.json'
 CLI_TIMEOUT = 2400
 UPLOAD_TIMEOUT = '1800'
+GH_TIMEOUT = 900
+ACCEPTANCE = Path('C:/work/obscura-acceptance')
 FIELDS = ('product_id', 'identity_name', 'publisher', 'flight_name', 'group_ids', 'flight_id')
 VERBOSE = {'-v', '--verbose'}
 ACCEPTED = ('PreProcessing', 'Certification', 'Release', 'Publishing', 'Published')
@@ -330,11 +334,15 @@ def parse(argv):
     parser.add_argument('--config', type=Path, default=CONFIG, help='налаштування (за замовчуванням store_flight.local.json)')
     commands = parser.add_subparsers(dest='command', required=True)
     upload_parser = commands.add_parser('upload', help='завантажити пакет у чернетку flight-у')
-    upload_parser.add_argument('--msix', type=Path, required=True)
+    source = upload_parser.add_mutually_exclusive_group(required=True)
+    source.add_argument('--msix', type=Path)
+    source.add_argument('--run', help='ID запуску store-build з ідентичністю Partner Center')
+    upload_parser.add_argument('--into', type=Path, help='тека для артефакту (за замовчуванням C:/work/obscura-acceptance/run-<ID>)')
     commit_parser = commands.add_parser('commit', help='відправити схвалену чернетку на сертифікацію')
     commit_parser.add_argument('--submission', required=True)
     commit_parser.add_argument('--sha256', required=True)
     commands.add_parser('status', help='стан останнього подання flight-у')
+    commands.add_parser('create-flight', help='створити flight для груп із налаштувань і записати його ID')
     return parser.parse_args(argv)
 
 
@@ -346,7 +354,10 @@ def main(argv=None) -> int:
     cli = LazyMsstore()
     try:
         if args.command == 'upload':
-            return upload(cli, args.config, args.msix, sys.stdout)
+            package = args.msix or fetch_run(Gh.find(), args.run, args.into or ACCEPTANCE / f'run-{args.run}')
+            return upload(cli, args.config, package, sys.stdout)
+        if args.command == 'create-flight':
+            return create_flight(cli, args.config, sys.stdout)
         if args.command == 'commit':
             return commit(cli, args.config, args.submission, args.sha256, sys.stdout)
         return status(cli, args.config, sys.stdout)
@@ -357,3 +368,68 @@ def main(argv=None) -> int:
 
 if __name__ == '__main__':
     raise SystemExit(main())
+
+
+class Gh:
+    def __init__(self, executable: str):
+        self.executable = executable
+
+    @classmethod
+    def find(cls) -> 'Gh':
+        executable = os.environ.get('GH') or shutil.which('gh')
+        if not executable:
+            raise Refused('Не знайдено gh (GitHub CLI): він потрібен для --run.')
+        return cls(executable)
+
+    def run(self, args: list[str]) -> tuple[int, str, str]:
+        try:
+            done = subprocess.run([self.executable, *args], capture_output=True, text=True, encoding='utf-8',
+                                  errors='replace', timeout=GH_TIMEOUT, cwd=ROOT)
+        except subprocess.TimeoutExpired:
+            raise Refused(f'gh {" ".join(args[:2])} не завершився за {GH_TIMEOUT} с.') from None
+        except OSError as error:
+            raise Refused(f'Не вдалося запустити gh: {error}') from None
+        return done.returncode, done.stdout, done.stderr
+
+
+def run_gh(gh, args: list[str]) -> str:
+    code, stdout, stderr = gh.run(args)
+    if code:
+        raise Refused(f'gh {" ".join(args[:2])} завершився з кодом {code}:\n{redact(stderr.strip()[-500:])}')
+    return stdout
+
+
+def fetch_run(gh, run_id: str, into: Path) -> Path:
+    if into.exists() and (not into.is_dir() or any(into.iterdir())):
+        raise Refused(f'Тека {into} має бути порожньою або ще не існувати.')
+    try:
+        run = json.loads(run_gh(gh, ['run', 'view', run_id, '--json', 'workflowName,conclusion']))
+    except ValueError:
+        raise Refused('gh run view: несподівана відповідь замість JSON.') from None
+    if run.get('workflowName') != 'store-build' or run.get('conclusion') != 'success':
+        raise Refused(f'Запуск {run_id} — {run.get("workflowName")} зі станом {run.get("conclusion")}; '
+                      'потрібен успішний store-build.')
+    run_gh(gh, ['run', 'download', run_id, '-n', 'store-build-reports', '-D', str(into)])
+    if (into / 'BUILD-FAILED.txt').exists():
+        raise Refused(f'В артефакті запуску {run_id} є BUILD-FAILED.txt: збирання відмовило.')
+    if not (into / 'BUILD-OK.json').is_file():
+        raise Refused(f'В артефакті запуску {run_id} немає BUILD-OK.json.')
+    packages = sorted(into.rglob('*.msix'))
+    if len(packages) != 1:
+        raise Refused(f'В артефакті запуску {run_id} пакетів .msix: {len(packages)}, потрібен рівно один.')
+    return packages[0]
+
+
+def create_flight(cli, config_path: Path, out) -> int:
+    config = load_config(config_path)
+    if config['flight_id']:
+        raise Refused('У налаштуваннях уже є flight_id. Щоб створити новий flight, очистіть flight_id вручну: '
+                      'помилку мережі не відрізнити від відсутнього flight-у, а дубль скрипт не прибере.')
+    created = cli_json(cli, ['flights', 'create', config['product_id'], config['flight_name'], '--group-ids', *config['group_ids']])
+    flight_id = created.get('FlightId')
+    if not isinstance(flight_id, str) or not flight_id:
+        raise Refused('несподівана відповідь CLI: flights create не повернув FlightId.')
+    config['flight_id'] = flight_id
+    save_config(config_path, config)
+    print(f'Створено flight {config["flight_name"]}: {flight_id} (записано в {config_path.name}).', file=out)
+    return 0
