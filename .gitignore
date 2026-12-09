@@ -10,6 +10,7 @@
 *.key
 *.p12
 *.pfx
+store_flight.local.json
 
 # Python environments and caches
 .venv/
