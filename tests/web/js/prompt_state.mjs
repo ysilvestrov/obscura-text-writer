@@ -9,6 +9,10 @@ assert.equal(promptState(false,builtIn,null),'standard');
 assert.equal(promptState(false,builtIn,builtIn+' Без точного часу.'),'standard_edited');
 // Exact comparison, as on the server: trailing whitespace is a different text.
 assert.equal(promptState(false,builtIn,builtIn+' '),'standard_edited');
+// Blank as Python's str.strip() sees it: U+FEFF is text there, U+001C and U+0085 are whitespace.
+assert.equal(promptState(false,builtIn,'\ufeff'),'standard_edited');
+assert.equal(promptState(false,builtIn,'\x1c\x85\u3000'),'standard');
+assert.equal(promptState(true,'Власний.','\ufeff'),'custom');
 assert.equal(promptState(true,'Власний.','Власний.'),'custom');
 assert.equal(promptState(true,'Власний.','Інший.'),'custom');
 assert.equal(promptState(true,'Власний.',''),'custom_cleared');

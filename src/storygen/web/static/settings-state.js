@@ -24,9 +24,11 @@ export class SettingsDrafts{
   anyDirty(){return [...this.records.keys()].some(k=>this.dirty(k))}
   anyBusy(){return [...this.records.values()].some(r=>r.busy)}
 }
+// Python's str.isspace() set, as configure_prompts uses `prompt_text.strip()`; JS trim() differs (U+FEFF, U+001C-U+001F, U+0085).
+const PY_BLANK=/^[\t\n\v\f\r \x1c-\x1f\x85\xa0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]*$/;
 export function promptState(storedCustom,original,text){
   // PROMPT-CONTRACT-S06: blank text or the loaded built-in text stays standard (configure_prompts); a stored custom prompt is custom.
-  const value=String(text??''),blank=value.trim()==='';
+  const value=String(text??''),blank=PY_BLANK.test(value);
   if(storedCustom)return blank?'custom_cleared':'custom';
   return blank||value===String(original??'')?'standard':'standard_edited';
 }
