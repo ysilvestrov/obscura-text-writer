@@ -9,6 +9,7 @@ import {sceneStatus} from './workspace-status.js';
 import {renderImportResults,showImportPending,showImportRefreshWarning} from './import-results.js';
 import {installSceneTrash} from './trash.js';
 import {createTextEditor} from './text-editor.js';
+import {setMaterialLabel} from './material-label.js';
 import {confirmUnsaved} from './core-review.js';
 import {readWorkspacePosition,rememberWorkspacePosition,resolveWorkspacePosition,updateWorkspaceUrl} from './workspace-position.js';
 import {registerWorkspaceCommand,invokeWorkspaceCommand} from './workspace-commands.js';
@@ -125,7 +126,7 @@ export async function selectScene(scene){
   if(!await confirmUnsaved(state,confirmDialog,t("m_98091834913e")))return;
   if(state.saving||state.scene?.id!==captured.id||state.bufferEpoch!==captured.epoch||state.mode!==captured.mode)return;
   loadBuffer(scene,'plan',scene.beats);
-  uiText(document.querySelector('#current-kind'),"textContent",()=>(t("m_9ecb77f7d846")));
+  setMaterialLabel(()=>t("m_9ecb77f7d846"));
   uiText(document.querySelector('#scene-title'),"textContent",()=>(displaySceneTitle(scene.title)));
   const picker=document.querySelector('#scene-select-mobile');if(picker)picker.value=scene.id;
   for(const button of document.querySelectorAll('.scene-item')){const active=button.textContent.startsWith((scene.position+1)+'.');button.classList.toggle('active',active);button.setAttribute('aria-current',active?'true':'false')}
