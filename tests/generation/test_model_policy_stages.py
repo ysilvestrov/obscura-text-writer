@@ -62,7 +62,8 @@ def setup(tmp_path, story_rating=R(0, 0, 0), scene_ratings=(None,), model='x/y')
 
 
 def writer_role(model='x/y'):
-    return RoleSettings(provider=ProviderSettings(provider='openrouter', model=model))
+    # The default 8192-token window left no margin for the standard draft prompt (writer_v3); this file tests consent, not budget.
+    return RoleSettings(provider=ProviderSettings(provider='openrouter', model=model), context_tokens=16384)
 
 
 def draft(repo, scene, gateway, model='x/y'):
