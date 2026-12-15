@@ -10,13 +10,18 @@ const previewButton=panel.querySelector('#role-profile-preview');
 const applyButton=panel.querySelector('#role-profile-apply');
 const exportButton=panel.querySelector('#role-profile-export');
 const summary=panel.querySelector('#role-profile-summary');
+const hint=panel.querySelector('#role-profile-hint');
 const form=panel.querySelector('form');
 const file=panel.querySelector('input[type=file]');
 const labels={get planner(){return t("m_38c94c25c4af")},get writer(){return t("m_75515c07207a")},get editor(){return t("m_65d42cf1679c")},get memory(){return t("role.memory")},get auditor(){return t("m_2a1a4e4b0a6f")}};
 let items=[],preview=null,busy=false,dirty=false,selectionEpoch=0;
 
 function selected(){return items.find(item=>`${item.id}:${item.version}`===select.value)}
-function controls(){const item=selected();if(settingsBusy()){for(const el of [previewButton,applyButton,exportButton,file,select,form.querySelector('button')])el.disabled=true;return}previewButton.disabled=busy||!item;exportButton.disabled=busy||!item;applyButton.disabled=busy||!preview;form.querySelector('button').disabled=busy;file.disabled=busy;select.disabled=busy;form.elements.new_version.disabled=busy||!item}
+function controls(){const item=selected();if(settingsBusy()){for(const el of [previewButton,applyButton,exportButton,file,select,form.querySelector('button')])el.disabled=true;return}/* The next step is the primary button: preview until a valid preview exists, then apply; the hint says why apply waits.
+   aria-describedby is set only while the hint shows: hidden text it points at is still read as the description. */
+const needsPreview=Boolean(item)&&!preview;previewButton.classList.toggle('secondary',Boolean(preview));applyButton.classList.toggle('secondary',!preview);hint.hidden=!needsPreview;
+if(needsPreview)applyButton.setAttribute('aria-describedby','role-profile-hint');else applyButton.removeAttribute('aria-describedby');
+previewButton.disabled=busy||!item;exportButton.disabled=busy||!item;applyButton.disabled=busy||!preview;form.querySelector('button').disabled=busy;file.disabled=busy;select.disabled=busy;form.elements.new_version.disabled=busy||!item}
 function reset(){selectionEpoch++;preview=null;summary.replaceChildren();controls()}
 select.onchange=()=>{reset();const item=selected();if(item)form.elements.name.value=item.name};
 document.addEventListener('input',event=>{if(event.target.closest('form')&&!panel.contains(event.target)){dirty=true;reset()}});

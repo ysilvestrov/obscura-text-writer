@@ -22,12 +22,13 @@ CYRILLIC = re.compile('[Ѐ-ӿ]')
 # SHA-256 prefixes of the Ukrainian prompts before #32; Ukrainian requests must not change.
 UK_BASELINE = {
     'role:prepare': 'd33418790b6a0bb6',
-    # CONTEXT-002-S06: the standard brief and draft prompts are now brief_v3/writer_v2 (core state rules);
-    # the previous texts stay pinned under their own keys.
+    # CONTEXT-002-S06: the standard brief prompt is brief_v3 (core state rules); STORY-TIME-S08: the standard draft
+    # prompt is writer_v3 (no exact clock time). The previous texts stay pinned under their own keys.
     'role:brief': '62689cc18f4538fb',
-    'role:draft': '529d616e36b657dc',
+    'role:draft': 'c015dab6fe0620eb',
     'brief_v2': '3bbf05d8d1f606c2',
     'writer_v1': 'ee176d3435113848',
+    'writer_v2': '529d616e36b657dc',
     'role:edit:prose': '6c2fd38d50e1fd8a',
     'role:edit:patches': '4bdb0bdcdff5b486',
     # SCENE-OUTLINE-S06: errors-only (diff) is rewrite_editor_v2 with typography; v1 stays pinned for replay.
@@ -137,8 +138,8 @@ def test_custom_prompt_kept_in_english_story(tmp_path):
 
 
 # SHA-256 prefixes of composed Ukrainian system messages, computed on 3d53405 (before #32) for this exact world.
-# brief and draft: brief_v3/writer_v2 (CONTEXT-002-S06).
-UK_COMPOSED = {'brief': 'ac7c79fe465e7738', 'draft': '06f123331f73a056', 'edit:prose': '0dc1fc7617be6fee',
+# brief: brief_v3 (CONTEXT-002-S06); draft: writer_v3 (STORY-TIME-S08).
+UK_COMPOSED = {'brief': 'ac7c79fe465e7738', 'draft': 'd955c6a6c605749e', 'edit:prose': '0dc1fc7617be6fee',
                'edit:patches': '6c75942798c4c7f9', 'edit:diff': '741b53530766c35b', 'memory': '2a3e2f31b5df7bab',
                'rewrite': 'e1fc4a0a52f7ad36'}
 

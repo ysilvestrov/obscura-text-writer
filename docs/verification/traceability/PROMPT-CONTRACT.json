@@ -45,6 +45,15 @@
       "tests": [
         "tests/generation/test_memory_v4_pipeline.py::test_snapshot_mode_reads_as_evidence_delta"
       ]
+    },
+    {
+      "id": "PROMPT-CONTRACT-S06",
+      "requirement": "PROMPT-CONTRACT",
+      "scope": "Підпис стану промпту й видимість кнопки повернення в налаштуваннях ролі. Перевірка зазначеного сценарію; не є доказом усієї вимоги або літературного допуску.",
+      "tests": [
+        "tests/web/test_evidence_settings.py::test_settings_prompt_state_matches_saved_assignment",
+        "tests/web/test_evidence_settings.py::test_upgrade_with_standard_or_blank_text_returns_builtin"
+      ]
     }
   ]
 }

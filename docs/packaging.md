@@ -94,7 +94,7 @@
 
 Робочий процес `.github/workflows/store-build.yml` збирає пакет на чистому образі `windows-latest` з офіційним CPython 3.12 тими самими командами, що й вище. Він запускається для кожного PR у `main`, що зачіпає збирання, і вручну з вкладки Actions. Якщо в образі є `makeappx`, збирається непідписаний `.msix` з тестовою ідентичністю `Obscura.CI` — лише щоб перевірити склад пакета; інакше збирання йде з `--skip-msix` і попередженням. Звіти, журнали, повідомлення, `.msix` і тека `Obscura` лишаються артефактами запуску на 7 днів. Секретів, підпису й публікації в CI немає.
 
-Пакет для подання в Store збирає ручний запуск: Actions → store-build → Run workflow, у поля вписати `Package/Identity/Name`, `Package/Identity/Publisher` (`CN=…`) і `Package/Properties/PublisherDisplayName` зі сторінки Product identity застосунку в Partner Center. Ці значення не секретні (вони записуються в маніфест), але в репозиторії не зберігаються. Треба заповнити всі три поля; без `makeappx` у образі такий запуск зупиняється, а не збирає пакет без `.msix`. Готовий `Obscura-<версія>.msix` береться з артефакту `store-build-reports` і завантажується в Partner Center вручну; підписує його Microsoft після сертифікації.
+Пакет для подання в Store збирає ручний запуск: Actions → store-build → Run workflow, у поля вписати `Package/Identity/Name`, `Package/Identity/Publisher` (`CN=…`) і `Package/Properties/PublisherDisplayName` зі сторінки Product identity застосунку в Partner Center. Ці значення не секретні (вони записуються в маніфест), але в репозиторії не зберігаються. Треба заповнити всі три поля; без `makeappx` у образі такий запуск зупиняється, а не збирає пакет без `.msix`. Готовий `Obscura-<версія>.msix` береться з артефакту `store-build-reports` і подається у flight командою [`submit_flight.py`](#подання-у-flight); підписує його Microsoft після сертифікації.
 
 Це потрібно, бо на машині з увімкненим Smart App Control свіжозібраний непідписаний `obscura-mcp.exe` чи `Obscura.exe` не запускається, і самоперевірка локального збирання відмовляє з цієї причини, а не через код.
 
@@ -112,10 +112,46 @@ Wheel `tokenizers` не має ліцензійного файла, тому й�
 
 Значок у треї — власний код на Windows API (`storygen/win_tray.py`), сторонньої бібліотеки трея в збірці немає. Якщо в збірку потрапить бібліотека з ліцензією родини GPL (GPL, LGPL, AGPL), збирання зупиняється з її назвою (`copyleft_distributions`), і рішення ухвалює власник. Винятки — лише PyInstaller і `pyinstaller-hooks-contrib` (`COPYLEFT_EXCEPTIONS`): загрузчик PyInstaller має Bootloader Exception, а runtime hooks, що потрапляють у збірку, — під Apache-2.0. Виняток діє, лише поки заявлена ліцензія точно збігається з записаною; тому extra `build` закріплює перевірені версії, а оновлення PyInstaller потребує звірки таблиці.
 
+## Подання у flight
+
+`scripts/submit_flight.py` подає пакет у package flight Partner Center через Microsoft Store Developer CLI
+(`winget install --id 9P53PC5S0PHJ -s msstore`). Скрипт працює лише на машині того, хто публікує: облікові дані
+зберігає сам CLI після `msstore reconfigure` (застосунок Microsoft Entra з роллю Manager створюють у налаштуваннях
+робочого простору Apps and games у Partner Center). Скрипт їх не читає й не просить.
+
+Налаштування — у `store_flight.local.json` у корені робочої копії (у git не потрапляє):
+
+```json
+{
+  "product_id": "<Store ID застосунку>",
+  "identity_name": "<Package/Identity/Name>",
+  "publisher": "CN=<Package/Identity/Publisher>",
+  "flight_name": "<назва flight-у>",
+  "group_ids": ["<ID групи відомих користувачів>"],
+  "flight_id": ""
+}
+```
+
+ID групи видно в адресі її сторінки в Partner Center (`groupId=…`); створюють групу там само, бо CLI цього не вміє.
+
+1. `python scripts/submit_flight.py create-flight` — один раз: створює flight для груп і записує `flight_id`. Якщо
+   `flight_id` уже заповнений, команда відмовляє, щоб помилка мережі не створила дубль.
+2. `python scripts/submit_flight.py upload --run <ID запуску store-build>` (або `--msix <файл>`) — перевіряє пакет,
+   завантажує його в чернетку flight-у без відправки і друкує ID подання, SHA-256 і готову команду `commit`. Версія має
+   бути новішою за версії останніх подань застосунку й flight-у. Якщо в чернетці вже є пакет, видаліть чернетку в Partner
+   Center і повторіть.
+3. Перегляньте чернетку в Partner Center. Лише після згоди власника — `python scripts/submit_flight.py commit
+   --submission <ID> --sha256 <12 знаків>`: відправляє саме те завантаження на сертифікацію і чекає, доки Partner Center
+   його прийме. Відкликати подання після цього можна лише в Partner Center.
+4. `python scripts/submit_flight.py status` — стан сертифікації, попередження й звіти.
+
+Код виходу CLI нічого не доводить (з текою замість файла `msstore publish` повертає 0), тому кожен крок перевіряється
+за станом подання. Ключ `-v` не вживайте й руками: з ним CLI друкує посилання з підписом для завантаження.
+
 ## Перевірка встановлення
 
 Пакет зі Store підписує Microsoft. Щоб встановити власноруч зібраний пакет, його треба підписати сертифікатом, якому довіряє система, а якщо ввімкнено Smart App Control — перевіряти через приватний тестовий випуск у Partner Center; процедура — у [ручних перевірках](verification/manual.md#store-package-install). Це зміна системних налаштувань безпеки, тому її виконує власник машини. На момент написання її не виконано.
 
 ## Чого тут немає
 
-Подання в Store, підпис і публікація з CI (CI лише збирає пакет для ручного завантаження). Partner Center приймає кожну версію пакета лише один раз: пакет із тією самою версією, але іншим вмістом він відхиляє («must be uniquely identified by their full names»), навіть якщо попередній так і не опублікували. Перед кожним новим завантаженням піднімайте версію в `pyproject.toml` і `integrations/claude/obscura/.claude-plugin/plugin.json`.
+Подання в Store, підпис і публікація з CI (CI лише збирає пакет; подає його у flight локальний `submit_flight.py`). Partner Center приймає кожну версію пакета лише один раз: пакет із тією самою версією, але іншим вмістом він відхиляє («must be uniquely identified by their full names»), навіть якщо попередній так і не опублікували. Перед кожним новим завантаженням піднімайте версію в `pyproject.toml` і `integrations/claude/obscura/.claude-plugin/plugin.json`.

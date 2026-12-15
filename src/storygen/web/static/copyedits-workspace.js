@@ -3,6 +3,7 @@ import {api,json,notice} from './api.js';
 import {state,refresh,loadBuffer} from './editor.js';
 import {mountCopyeditReview} from './copyedits.js';
 import {registerWorkspaceCommand} from './workspace-commands.js';
+import {setMaterialLabel} from './material-label.js';
 
 const host=document.querySelector('#copyedit-panel');
 if(host){
@@ -10,7 +11,7 @@ if(host){
     const version=await api('/api/versions/'+result.version.id);
     if(state.scene?.id===captured.sceneId&&!state.dirty&&!state.saving&&state.bufferEpoch===captured.epoch){
       loadBuffer(result.scene,'prose',version.text,'current',version.version);
-      uiText(document.querySelector('#current-kind'),"textContent",()=>(t("m_4d4d7bad7b2a")));
+      setMaterialLabel(()=>t("m_4d4d7bad7b2a"));
     }
     await refresh();
   }});

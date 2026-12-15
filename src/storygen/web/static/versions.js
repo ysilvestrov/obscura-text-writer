@@ -16,6 +16,7 @@ import {activateStageTab,revealStageTab,setStageTabStops} from './workspace-tabs
 import {ghostStatsText} from './ghost-session.js';
 import {newerScene,ghostOpen,cleanBuffer,externalNotice} from './scene-sync.js';
 import {liveScene} from './workspace-status.js';
+import {setMaterialLabel} from './material-label.js';
 const memoryTable=installMemoryTable({state,api,json,notice,refresh,loadBuffer});
 const briefEditor=installBriefEditor({state,textEditor});
 const editor=document.querySelector('#editor');
@@ -55,7 +56,7 @@ async function show(mode,onlyIfChanged=false){
   if(epoch!==state.bufferEpoch)return;
   if(onlyIfChanged&&textEditor.identity().version_id===(material?.version.id??null))return;
   loadBuffer(scene,mode,text,'current',material?.version);
-  uiText(document.querySelector('#current-kind'),"textContent",()=>(labels[mode].toUpperCase()));
+  setMaterialLabel(()=>labels[mode].toUpperCase());
   uiText(document.querySelector('#save-state'),"textContent",()=>(scene.heads[mode]?t("m_4fc1598084c2"):''));
 }
 registerWorkspaceCommand('show',show);
@@ -94,7 +95,7 @@ async function render(){
   function updateHistory(){const ref=versions.find(v=>v.id===list.value);ghostStats.hidden=!ref?.ghost_rewrite;uiText(ghostStats,'textContent',()=>ghostStatsText(ref?.ghost_rewrite,t));for(const [b,kind]of historyActions){if(kind==='unmark')b.hidden=!unmarkable(ref);let reason=kind==='unmark'?(state.saving?t("m_1322882bbef7"):state.dirty?t("m_185b792f5bf8"):activeRun()?t("m_9fafcde1c64a"):''):kind==='review-acceptance'?acceptanceReason(state,ref):!ref?t("m_718d25e12548"):state.saving?t("m_1322882bbef7"):kind==='select'&&(ref.stale||!ref.complete||!['edited','manual'].includes(ref.kind))?t("m_63721412ce4c"):kind==='accept'&&(ref.stale||!ref.complete||ref.kind!=='brief')?t("m_90486d14b4ce"):kind==='accept-draft'&&(ref.stale||!ref.complete||ref.kind!=='draft')?t("m_38422659d255"):kind==='language'&&(!['draft','edited','manual'].includes(ref.kind)||state.dirty)?t("m_a2fd74d27993"):kind==='compare'&&!state.scene?.heads.draft?t("m_446a5894c84d"):kind==='compare-current'&&!state.scene?.heads[materialOf(ref)]?t('history.no_head'):kind==='restore'&&state.dirty?t("m_185b792f5bf8"):kind==='restore'&&activeRun()?t("m_9fafcde1c64a"):kind==='restore'&&!ref.complete?t("m_718d25e12548"):kind==='restore'&&state.scene?.heads[materialOf(ref)]===ref.id?t('history.is_current'):(['select','accept','accept-draft'].includes(kind)&&state.dirty)?t("m_185b792f5bf8"):'';b.disabled=!!reason;uiText(b,"title",()=>(diagnostic(reason)))}}
   list.onchange=updateHistory;updateHistoryControls=updateHistory;
   function action(label,handler,kind='view'){const b=document.createElement('button');b.className='secondary';uiText(b,"textContent",()=>(label));b.onclick=()=>handler().catch(e=>notice(e.message,'error'));historyActions.push([b,kind]);panel.append(b)}
-  const viewVersion=async()=>{if(state.saving)throw new Error(t("m_1322882bbef7"));const epoch=state.bufferEpoch,sceneId=state.scene?.id,previousMode=state.mode;if(!await confirmUnsaved(state,confirmDialog,t("m_1ab822828660")))return;if(state.saving||epoch!==state.bufferEpoch||sceneId!==state.scene?.id||previousMode!==state.mode)return;const v=await api('/api/versions/'+list.value);if(epoch!==state.bufferEpoch)return;const mode=v.version.kind==='memory'?'memory':v.version.kind==='brief'?'brief':v.version.kind==='scene_plan'?'plan':v.version.kind==='draft'?'draft':['edited','manual'].includes(v.version.kind)?'prose':'history';loadBuffer(state.scene,mode,v.text,'history',v.version);uiText(document.querySelector('#current-kind'),"textContent",()=>(t("m_19f94fbf1144")+v.version.kind))};
+  const viewVersion=async()=>{if(state.saving)throw new Error(t("m_1322882bbef7"));const epoch=state.bufferEpoch,sceneId=state.scene?.id,previousMode=state.mode;if(!await confirmUnsaved(state,confirmDialog,t("m_1ab822828660")))return;if(state.saving||epoch!==state.bufferEpoch||sceneId!==state.scene?.id||previousMode!==state.mode)return;const v=await api('/api/versions/'+list.value);if(epoch!==state.bufferEpoch)return;const mode=v.version.kind==='memory'?'memory':v.version.kind==='brief'?'brief':v.version.kind==='scene_plan'?'plan':v.version.kind==='draft'?'draft':['edited','manual'].includes(v.version.kind)?'prose':'history';loadBuffer(state.scene,mode,v.text,'history',v.version);setMaterialLabel(()=>t("m_19f94fbf1144")+v.version.kind)};
   action(live(()=>(t("m_08ba5037418f"))),viewVersion);
   action(live(()=>t('outline.unmark')),async()=>{
     const ref=versions.find(v=>v.id===list.value),sceneId=state.scene.id,epoch=state.bufferEpoch;

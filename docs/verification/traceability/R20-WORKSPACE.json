@@ -129,6 +129,17 @@
         "procedure": "docs/verification/manual.md#book-validation-browser",
         "reason": "Playwright запускається окремим runner; check_docs.py індексує лише pytest IDs."
       }
+    },
+    {
+      "id": "R20-WORKSPACE-S11",
+      "requirement": "R20-WORKSPACE",
+      "scope": "Текст і title підпису матеріалу з одного джерела, єдиний писець, серверний title і найменша ширина в CSS; геометрію на живій ширині перевірено вручну.",
+      "tests": [
+        "tests/web/test_material_label.py::test_label_text_and_title_follow_one_render",
+        "tests/web/test_material_label.py::test_only_material_label_module_writes_the_label",
+        "tests/web/test_material_label.py::test_server_rendered_label_has_the_same_title",
+        "tests/web/test_workspace_toolbar_css.py::test_material_label_keeps_a_few_letters_to_hover"
+      ]
     }
   ]
 }

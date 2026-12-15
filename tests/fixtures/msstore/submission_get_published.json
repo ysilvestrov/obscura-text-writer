@@ -1,0 +1,45 @@
+{
+  "Id": "1152921500000000050",
+  "Status": "Published",
+  "StatusDetails": {
+    "Errors": [],
+    "Warnings": [
+      {
+        "Code": "SalesUnsupportedWarning",
+        "Details": "The sales resource is no longer supported. To view or edit the sales data for this submission, use the Dev Center dashboard."
+      }
+    ],
+    "CertificationReports": []
+  },
+  "ApplicationPackages": [
+    {
+      "FileName": "Obscura-1.0.2.0.msix",
+      "FileStatus": "Uploaded",
+      "Id": "2000000000000000000",
+      "Version": "1.0.2.0",
+      "Architecture": "x64",
+      "Languages": [
+        "en-US",
+        "uk-UA"
+      ],
+      "Capabilities": [
+        "Microsoft.storeFilter.core.notSupported_8wekyb3d8bbwe",
+        "runFullTrust"
+      ],
+      "MinimumDirectXVersion": "None",
+      "MinimumSystemRam": "None"
+    }
+  ],
+  "PackageDeliveryOptions": {
+    "PackageRollout": {
+      "IsPackageRollout": false,
+      "PackageRolloutPercentage": 0,
+      "PackageRolloutStatus": "PackageRolloutNotStarted",
+      "FallbackSubmissionId": "0"
+    },
+    "IsMandatoryUpdate": false,
+    "MandatoryUpdateEffectiveDate": "1601-01-01T00:00:00Z"
+  },
+  "TargetPublishMode": "Immediate",
+  "FriendlyName": "Submission 4"
+}
