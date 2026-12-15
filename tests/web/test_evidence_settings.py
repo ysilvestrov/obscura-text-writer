@@ -87,6 +87,19 @@ def test_settings_label_agrees_with_stored_contract(tmp_path):
     assert result.returncode == 0, result.stderr
 
 
+def test_settings_prompt_state_matches_saved_assignment():
+    """PROMPT-CONTRACT-S06: the state label and reset button follow what configure_prompts will store."""
+    import shutil, subprocess
+    from pathlib import Path
+    node = shutil.which('node')
+    if node is None:
+        pytest.skip('node недоступний')
+    root = Path(__file__).resolve().parents[2]
+    result = subprocess.run([node, str(root / 'tests/web/js/prompt_state.mjs')],
+                            capture_output=True, text=True, encoding='utf-8', timeout=15)
+    assert result.returncode == 0, result.stderr
+
+
 def _put(client, story_id, **body):
     revision = client.get(f'/api/stories/{story_id}/settings').json()['story']['revision']
     return client.put(f'/api/stories/{story_id}/settings', json={'expected_revision': revision, **body})

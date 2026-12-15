@@ -24,6 +24,13 @@ export class SettingsDrafts{
   anyDirty(){return [...this.records.keys()].some(k=>this.dirty(k))}
   anyBusy(){return [...this.records.values()].some(r=>r.busy)}
 }
+export function promptState(storedCustom,original,text){
+  // PROMPT-CONTRACT-S06: blank text or the loaded built-in text stays standard (configure_prompts); a stored custom prompt is custom.
+  const value=String(text??''),blank=value.trim()==='';
+  if(storedCustom)return blank?'custom_cleared':'custom';
+  return blank||value===String(original??'')?'standard':'standard_edited';
+}
+export function promptResetVisible(state){return state==='standard_edited'||state==='custom'}
 export function expectedPromptContract(stage,mode,stored,custom,text,upgrade=false){
   // Mirrors the server: a custom memory/evidence_delta/2, /3 or /4 prompt keeps its stored contract on edit and confirm until
   // explicitly upgraded; blank text is the standard (v5) prompt.
