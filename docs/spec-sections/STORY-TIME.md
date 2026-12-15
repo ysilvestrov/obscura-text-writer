@@ -5,6 +5,8 @@
 
 Сцена-спогад (прапорець сцени або позначка) SHALL додавати до пам’яті лише факти: її етап пам’яті й ручне збереження MUST NOT змінювати стани персонажів, лінії, хронологію чи наявні записи, а наступна сцена отримує ці факти у своїй попередній пам’яті. Спогад MUST NOT давати чи переривати сигнал переходу дня. У творі без явної структури (коротка проза) спогад SHALL не отримувати пам’яті ні на етапі пам’яті, ні на етапах письма; у книзі з арками етап пам’яті отримує каталог, а письменник — пам’ять без ядра стану й станів персонажів. Сцена книги з арками SHALL бачити у розділі «Минуле інших арок» факти спогадів інших арок, що стоять вище в порядку читання, не входять у її родовід і мають момент, раніший за початок хоча б однієї з її арок; назви арок і частин MUST NOT входити в розділ. Книга без спогадів SHALL отримувати ті самі запити, відбитки й знімки, що до зміни.
 
+Вбудовані інструкції Белетриста (`writer_{uk,en}_v3`) SHALL забороняти точний час за годинником у прозі без сюжетної потреби й вимагати, щоб потрібний точний час мотивувала дія персонажа (дивиться на годинник чи питає, котра година). Позначки `Початок:`/`Кінець:` плану MUST NOT змінюватися. `writer_v2` лишається в реєстрі для відтворення; власні інструкції Белетриста правила не отримують, а вбудована інструкція не є залежністю, тож наявні чернетки лишаються свіжими (дизайн `docs/superpowers/specs/2026-12/2026-12-15-belletrist-no-clock-time-design.md`).
+
 Технічний опис (дизайн `docs/superpowers/specs/2026-11/2026-11-13-story-time-flashbacks-design.md`; плани `docs/superpowers/plans/2026-11/2026-11-13-story-time-core.md` і `docs/superpowers/plans/2026-11/2026-11-13-story-time-harness.md`):
 - **Розбір.** `memory/story_time.py::scene_moment(beats) -> Moment | None`, `Moment{kind: rel|date|unknown, key: (рік, місяць, день) | None, minutes: хвилини доби | None, legacy_day}`. Стара форма (`дд.мм.рр(рр), ГГ:ХХ` або `день N, ГГ:ХХ`) розпізнається за префіксом, як раніше: текст після години дозволений, а сама година не перевіряється, тож ключі таких рядків не змінюються. Нова форма мусить займати весь рядок після позначки спогаду: складові `Рік|Year`, `Місяць|Month`, `День|Day` з цілим зі знаком, розділені комою чи пробілом, далі необов’язково `, ГГ:ХХ` (години 0–23, хвилини 0–59); відсутня складова — 0; повтор складової, зайвий текст чи неправильний час — рядок не розпізнається. `невідомо`/`unknown` — `Moment(kind='unknown')`. Рядок лише з позначкою спогаду не дає моменту.
 - **Ключ дня.** `scene_start(beats)` / `day_key(scene)`: `date:Д.М.РРРР` для дат, `day:N` для позначки лише з днем (з годиною чи без), `rel:Р.М.Д` для відносної позначки з роком чи місяцем, `None` для «невідомо» й без рядка. `day_label` для `rel:` — «рік 2, день 14» / «year 2, day 14» без нульових складових.
@@ -74,5 +76,12 @@
 - THEN прапорець SHALL зберігатися, бути увімкненим і недоступним із поясненням при позначці, а сцена SHALL мати в списку позначку «спогад»
 - AND панель SHALL показувати підказку біля арки з невідомим початком лише за наявності спогаду, а збірка без довгої прози SHALL приймати прапорець і давати простий режим.
 
-Перевірки: tests/memory/test_story_time.py, tests/book/test_arc_start.py, tests/memory/test_flashback_scene.py, tests/authoring/test_flashback_import.py, tests/memory/test_flashback_memory.py, tests/memory/test_flashback_writer.py, tests/memory/test_foreign_flashbacks.py, tests/memory/test_flashback_invariance.py, tests/web/test_flashback_api.py, tests/web/browser/flashback.spec.mjs.
+<a id="story-time-s08"></a>
+#### Scenario: STORY-TIME-S08 — Час за годинником у прозі
+- GIVEN твір без власних інструкцій Белетриста
+- WHEN вибирається вбудована інструкція етапу draft українською чи англійською
+- THEN текст SHALL бути `writer_v3`: `writer_v2` плюс правило не називати точного часу за годинником без сюжетної потреби й мотивувати потрібний точний час дією персонажа, а `writer_v2` лишається доступним без правила
+- AND запит чернетки SHALL містити правило, а жоден `input_ref` чи ref знімка чернетки не є версією `kind='prompt'`.
+
+Перевірки: tests/memory/test_story_time.py, tests/book/test_arc_start.py, tests/memory/test_flashback_scene.py, tests/authoring/test_flashback_import.py, tests/memory/test_flashback_memory.py, tests/memory/test_flashback_writer.py, tests/memory/test_foreign_flashbacks.py, tests/memory/test_flashback_invariance.py, tests/web/test_flashback_api.py, tests/web/browser/flashback.spec.mjs, tests/generation/test_writer_clock_time.py.
 
