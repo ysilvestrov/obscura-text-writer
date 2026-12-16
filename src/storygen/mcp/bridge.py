@@ -956,7 +956,6 @@ def build_server(http: httpx.Client | None, client_name: str | None = None, *, c
         card['revision'] = card_response['card']['revision']
         cover = card_response.get('cover')
         return {'card': card, 'revision': card['revision'], 'effective_title': card_response.get('effective_title'),
-                'ai_involvement_hint': card_response.get('ai_involvement_hint'),
                 'cover': {key: cover.get(key) for key in ('id', 'width', 'height', 'mime_type')} if cover else None,
                 'signatures': [{'id': item['id'], 'display_name': item['display_name'], 'revision': item['revision'],
                                 'archived': bool(item.get('archived_at'))} for item in signatures]}
@@ -975,7 +974,9 @@ def build_server(http: httpx.Client | None, client_name: str | None = None, *, c
         identifier(story_id)
         if genres_language is not None and genres_language not in LANGUAGES:
             raise ToolError(f'genres_language: одне з {", ".join(LANGUAGES)}')
-        result = publication_view(*read_publication(story_id))
+        card, signatures = read_publication(story_id)
+        # R16-META-S05: only GET carries the hint; update_publication returns the PUT response, which has none.
+        result = publication_view(card, signatures) | {'ai_involvement_hint': card.get('ai_involvement_hint')}
         if genres_language:
             result['genres'] = request('GET', '/api/publication/genres', params={'language': genres_language})['genres']
         return result
@@ -986,7 +987,8 @@ def build_server(http: httpx.Client | None, client_name: str | None = None, *, c
         Поля: title, author_ids, language, genres, annotation, keywords, cover_id, cycle_title, cycle_number,
         publication_date, publisher, isbn, rights, translator_ids, source_language, ai_involvement (manual, assisted,
         generated, unknown або null; ставте лише за словами автора, не з ai_involvement_hint). author_ids/translator_ids — id з
-        довідника підписів (add_signature), cover_id — з upload_cover, genres — коди з get_publication(genres_language)."""
+        довідника підписів (add_signature), cover_id — з upload_cover, genres — коди з get_publication(genres_language).
+        Повертає збережену картку, як get_publication, але без ai_involvement_hint: підказку дає лише get_publication."""
         identifier(story_id)
         unknown = sorted(set(fields) - set(PUBLICATION_FIELDS))
         if not fields or unknown:

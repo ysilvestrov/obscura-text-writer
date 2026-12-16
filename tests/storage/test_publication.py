@@ -3,6 +3,7 @@ import sqlite3
 from importlib.resources import files
 
 import pytest
+from pydantic import ValidationError
 from PIL import Image
 
 from storygen.domain import RevisionConflict, SceneCreate, Story, StoryCreate, StorageCorruption
@@ -235,5 +236,5 @@ def test_ai_involvement_roundtrip_and_old_payload(tmp_path):
     with repo.db.connection() as db:
         payload=db.execute('SELECT payload FROM story_publications WHERE story_id=?',(story.id,)).fetchone()[0]
     assert '"ai_involvement"' not in payload
-    with pytest.raises(ValueError):
+    with pytest.raises(ValidationError,match='ai_involvement'):
         PublicationData(ai_involvement='robot')

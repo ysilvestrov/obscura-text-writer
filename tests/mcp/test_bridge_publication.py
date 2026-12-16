@@ -252,6 +252,7 @@ def test_publication_ai_involvement_field_and_hint(tmp_path):
     assert before['ai_involvement_hint'] == {'value': 'manual', 'reason': 'all_manual', 'scenes': {'manual': 1}}
     saved = ok(call(server, 'update_publication', {'story_id': story.id, 'expected_revision': 0, 'fields': {'ai_involvement': 'assisted'}}))
     assert saved['card']['ai_involvement'] == 'assisted'
+    assert 'ai_involvement_hint' not in saved, 'PUT has no hint: the result does not pretend to carry one'
     assert http.get(f'/api/stories/{story.id}/publication').json()['card']['ai_involvement'] == 'assisted'
     after = ok(call(server, 'get_publication', {'story_id': story.id}))
     assert after['ai_involvement_hint'] == before['ai_involvement_hint']

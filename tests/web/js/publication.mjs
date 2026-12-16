@@ -102,11 +102,18 @@ await nodes['#publication-reload'].onclick();await tick();await tick();
 assert.equal(fields.ai_involvement.value,'manual');
 assert.equal(aiHintText.textContent,'Підказка: усі сцени згенеровано ШІ');
 assert.equal(nodes['#publication-save'].disabled,true);
-// No usable suggestion hides the apply button; the reason text stays.
-aiHint={value:null,reason:'no_prose',scenes:{}};card={...card,ai_involvement:null};
+// A book without prose: the server's hint is {value:'unknown', reason:'no_prose'}; the reason is shown and taking it
+// applies 'unknown' to the choice only.
+aiHint={value:'unknown',reason:'no_prose',scenes:{}};card={...card,ai_involvement:null};
 await nodes['#publication-reload'].onclick();await tick();await tick();
 assert.equal(fields.ai_involvement.value,'');
-assert.equal(aiHintText.textContent,'Підказка: у книзі ще немає прози');assert.equal(aiApply.hidden,true);
+assert.equal(aiHintText.textContent,'Підказка: у книзі ще немає прози');assert.equal(aiApply.hidden,false);
+const putsBeforeNoProse=putCalls;aiApply.onclick();
+assert.equal(fields.ai_involvement.value,'unknown');assert.equal(nodes['#publication-save'].disabled,false);
+assert.equal(putCalls,putsBeforeNoProse,'Taking the no-prose hint only sets the choice');
+// Saving the taken value leaves a clean card for the cover checks below.
+await form.onsubmit({preventDefault(){}});
+assert.equal(lastSave.data.ai_involvement,'unknown');assert.equal(nodes['#publication-save'].disabled,true);
 aiHint={value:'generated',reason:'all_generated',scenes:{generated:3}};
 await nodes['#publication-reload'].onclick();await tick();await tick();
 // R16-COVER-S04: generating from a clean card alone makes it dirty, and Save sends the generated cover_id.

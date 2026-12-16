@@ -273,7 +273,7 @@
     {
       "id": "MCP-BRIDGE-S26",
       "requirement": "MCP-BRIDGE",
-      "scope": "get_publication: картка з revision, підписи, обкладинка без relative_path, каталог жанрів за genres_language. Перевірка зазначеного сценарію; не є доказом усієї вимоги.",
+      "scope": "get_publication: картка з revision (разом з ai_involvement), підписи, обкладинка без relative_path, ai_involvement_hint з відповіді сервера, каталог жанрів за genres_language. Перевірка зазначеного сценарію; не є доказом усієї вимоги.",
       "tests": [
         "tests/mcp/test_bridge_publication.py::test_get_publication_reads_card_signatures_and_genres",
         "tests/mcp/test_bridge_publication.py::test_cover_from_a_local_png_and_bound_through_the_card",
@@ -285,7 +285,7 @@
     {
       "id": "MCP-BRIDGE-S27",
       "requirement": "MCP-BRIDGE",
-      "scope": "update_publication: лише передані поля; застаріла ревізія без PUT; порожні чи невідомі поля без запиту; ідентифікатори до запиту. Перевірка зазначеного сценарію; не є доказом усієї вимоги.",
+      "scope": "update_publication: лише передані поля, зокрема ai_involvement (недопустиме значення — 422 з переліком значень); результат без ai_involvement_hint; застаріла ревізія без PUT; порожні чи невідомі поля без запиту; ідентифікатори до запиту. Перевірка зазначеного сценарію; не є доказом усієї вимоги.",
       "tests": [
         "tests/mcp/test_bridge_publication.py::test_update_publication_changes_only_named_fields",
         "tests/mcp/test_bridge_publication.py::test_stale_revision_is_refused_without_put",

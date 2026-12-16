@@ -1,4 +1,5 @@
 import io
+from html.parser import HTMLParser
 from PIL import Image
 from fastapi.testclient import TestClient
 import pytest
@@ -98,27 +99,122 @@ def test_generate_cover_strips_text_before_limits(client):
     assert response.json()['width']==1600
 
 
-def test_card_includes_ai_involvement_hint(tmp_path):
-    """R16-META-S05: GET adds the hint from prose provenance; PUT ignores it and the card never stores it."""
+CHAT_ORIGIN={'client':'Claude Desktop','model':'test-model'}
+NO_PROSE={'value':'unknown','reason':'no_prose','scenes':{}}
+
+
+def hint_workspace(tmp_path,titles=('Ранок',)):
     from storygen.domain import SceneCreate, StoryCreate
-    from storygen.generation.dependencies import save_manual_prose
     app=create_app(AppSettings(data_dir=tmp_path));repo=app.state.repo
-    story=repo.create_story(StoryCreate(title='Підказка'));scene=repo.create_scene(story.id,SceneCreate(title='Ранок'))
-    first=save_manual_prose(repo,scene.id,'Перша ручна проза.',scene.revision)
+    story=repo.create_story(StoryCreate(title='Підказка'))
+    scenes=[repo.create_scene(story.id,SceneCreate(title=title,beats='Анна знаходить лист.')) for title in titles]
+    return app,repo,story,scenes
+
+
+def chat_draft(client,scene_id,text):
+    """A draft from a chat client, as MCP save_draft sends it (MCP-BRIDGE)."""
+    from storygen.generation.dependencies import writing_fingerprint
+    repo=client.app.state.repo;scene=repo.get_scene(scene_id)
+    response=client.post(f'/api/scenes/{scene_id}/draft',json={'text':text,'expected_revision':scene.revision,
+        'content_format':'markdown','expected_context_fingerprint':writing_fingerprint(repo,scene),
+        'external_origin':CHAT_ORIGIN,'expected_draft_version_id':scene.heads.get('draft')})
+    assert response.status_code==200,response.text
+    return response.json()['version']
+
+
+def author_draft(client,scene_id,text):
+    scene=client.app.state.repo.get_scene(scene_id)
+    response=client.post(f'/api/scenes/{scene_id}/draft',json={'text':text,'expected_revision':scene.revision})
+    assert response.status_code==200,response.text
+    return response.json()['version']
+
+
+def take_prose(client,scene_id,text,source_version_id=None):
+    """The workbench's «take draft as prose» (source_version_id) or the author's own prose edit."""
+    body={'text':text,'expected_revision':client.app.state.repo.get_scene(scene_id).revision}
+    if source_version_id:body['source_version_id']=source_version_id
+    response=client.post(f'/api/scenes/{scene_id}/prose',json=body)
+    assert response.status_code==200,response.text
+    return response.json()['version']
+
+
+def hint(client,story_id):
+    response=client.get(f'/api/stories/{story_id}/publication')
+    assert response.status_code==200,response.text
+    return response.json()['ai_involvement_hint']
+
+
+def test_card_hint_chat_draft_taken_as_prose_is_generated(tmp_path):
+    """R16-META-S05: a chat draft (external_origin) taken as prose unchanged is the model's text."""
+    app,repo,story,(scene,)=hint_workspace(tmp_path)
+    with TestClient(app,base_url='http://127.0.0.1:8765') as client:
+        draft=chat_draft(client,scene.id,'Анна відчинила скриньку.')
+        prose=take_prose(client,scene.id,'Анна відчинила скриньку.',draft['id'])
+        assert (prose['kind'],prose['sha256'])==('manual',draft['sha256'])
+        assert hint(client,story.id)=={'value':'generated','reason':'all_generated','scenes':{'generated':1}}
+
+
+def test_card_hint_author_draft_edited_by_author_is_manual(tmp_path):
+    """R16-META-S05: the author's own draft taken and then rewritten by the author, with no model draft, is manual."""
+    app,repo,story,(scene,)=hint_workspace(tmp_path)
+    with TestClient(app,base_url='http://127.0.0.1:8765') as client:
+        draft=author_draft(client,scene.id,'Анна відчинила скриньку.')
+        take_prose(client,scene.id,'Анна відчинила скриньку.',draft['id'])
+        take_prose(client,scene.id,'Анна повільно відчинила скриньку.')
+        assert hint(client,story.id)=={'value':'manual','reason':'all_manual','scenes':{'manual':1}}
+
+
+def test_card_hint_model_draft_changed_by_author_is_assisted(tmp_path):
+    """R16-META-S05: prose the author changed after a model draft is assisted."""
+    app,repo,story,(scene,)=hint_workspace(tmp_path)
+    with TestClient(app,base_url='http://127.0.0.1:8765') as client:
+        draft=chat_draft(client,scene.id,'Анна відчинила скриньку.')
+        take_prose(client,scene.id,'Анна відчинила скриньку.',draft['id'])
+        take_prose(client,scene.id,'Анна обережно відчинила стару скриньку.')
+        assert hint(client,story.id)=={'value':'assisted','reason':'mixed','scenes':{'assisted':1}}
+
+
+def test_card_hint_story_without_prose(tmp_path):
+    """R16-META-S05: scenes without prose are skipped; a book with none has reason no_prose."""
+    app,repo,story,(scene,)=hint_workspace(tmp_path)
+    with TestClient(app,base_url='http://127.0.0.1:8765') as client:
+        author_draft(client,scene.id,'Лише чернетка.')
+        assert hint(client,story.id)==NO_PROSE
+
+
+def test_card_hint_edited_over_author_draft_is_assisted(tmp_path):
+    """R16-META-S05: the Obscura editor (a model) over the author's own draft is assisted; the edit stage names the draft
+    in input_refs, as build_context does."""
+    app,repo,story,(scene,)=hint_workspace(tmp_path)
+    with TestClient(app,base_url='http://127.0.0.1:8765') as client:
+        draft=author_draft(client,scene.id,'Анна відчинила скриньку.')
+        edited=repo.save_version(story.id,scene.id,'edited','Анна відчинила скриньку й завмерла.',[draft['id']],source_run_id='run1')
+        repo.set_head(scene.id,'prose',edited.id,repo.get_scene(scene.id).revision)
+        assert hint(client,story.id)=={'value':'assisted','reason':'mixed','scenes':{'assisted':1}}
+
+
+def test_card_hint_counts_scenes_and_skips_scenes_without_prose(tmp_path):
+    """R16-META-S05: the book from its scenes with prose: one generated and one manual is mixed."""
+    app,repo,story,(first,second,third)=hint_workspace(tmp_path,('Ранок','День','Ніч'))
+    with TestClient(app,base_url='http://127.0.0.1:8765') as client:
+        draft=chat_draft(client,first.id,'Анна відчинила скриньку.')
+        take_prose(client,first.id,'Анна відчинила скриньку.',draft['id'])
+        take_prose(client,second.id,'Ручна проза.')
+        assert hint(client,story.id)=={'value':'assisted','reason':'mixed','scenes':{'generated':1,'manual':1}}
+
+
+def test_card_hint_is_never_stored(tmp_path):
+    """R16-META-S05: GET adds the hint; PUT takes no such field and the card never stores it."""
+    app,repo,story,(scene,)=hint_workspace(tmp_path)
     base=f"/api/stories/{story.id}/publication"
     with TestClient(app,base_url='http://127.0.0.1:8765') as client:
-        view=client.get(base).json()
-        assert view['ai_involvement_hint']=={'value':'manual','reason':'all_manual','scenes':{'manual':1}}
+        take_prose(client,scene.id,'Ручна проза.')
         body={'expected_revision':0,'data':{'title':'Назва'},'expected_signature_revisions':{}}
-        assert client.put(base,json=body).status_code==200
+        saved=client.put(base,json=body)
+        assert saved.status_code==200
+        assert 'ai_involvement_hint' not in saved.json() and 'ai_involvement' not in saved.json()['card']
         assert 'ai_involvement' not in client.get(base).json()['card']
-        save_manual_prose(repo,scene.id,'Друга ручна проза.',repo.get_scene(scene.id).revision)
-        assert client.get(base).json()['ai_involvement_hint']=={'value':'manual','reason':'all_manual','scenes':{'manual':1}}
-        with repo.db.connection() as db:
-            db.execute('DELETE FROM versions WHERE id=?',(first.id,))
-        broken=client.get(base)
-        assert broken.status_code==200
-        assert broken.json()['ai_involvement_hint']=={'value':'unknown','reason':'imported_or_unknown','scenes':{'unknown':1}}
+        assert hint(client,story.id)=={'value':'manual','reason':'all_manual','scenes':{'manual':1}}
 
 
 def test_card_read_survives_missing_plan_file(tmp_path):
@@ -138,14 +234,15 @@ def test_card_read_survives_missing_plan_file(tmp_path):
     assert response.json()['ai_involvement_hint']=={'value':'manual','reason':'all_manual','scenes':{'manual':1}}
 
 
-def test_card_hint_corrupt_parent_payload_is_unknown(tmp_path):
+
+def test_card_hint_corrupt_version_payload_is_unknown(tmp_path):
     """R16-META-S05: a version row that no longer parses degrades the whole hint to `unknown`; the card GET stays 200.
 
-    The story's context view parses every version row, so the scene listing fails before any per-scene walk."""
+    The story's context view parses every version row, so the snapshot fails before any scene is classified."""
     from storygen.domain import SceneCreate, StoryCreate
     from storygen.generation.dependencies import save_manual_prose
     app=create_app(AppSettings(data_dir=tmp_path));repo=app.state.repo
-    story=repo.create_story(StoryCreate(title='Битий батько'));scene=repo.create_scene(story.id,SceneCreate(title='Ранок'))
+    story=repo.create_story(StoryCreate(title='Битий рядок'));scene=repo.create_scene(story.id,SceneCreate(title='Ранок'))
     first=save_manual_prose(repo,scene.id,'Перша ручна проза.',scene.revision)
     save_manual_prose(repo,scene.id,'Друга ручна проза.',repo.get_scene(scene.id).revision)
     with repo.db.connection() as db:
@@ -154,3 +251,34 @@ def test_card_hint_corrupt_parent_payload_is_unknown(tmp_path):
         response=client.get(f"/api/stories/{story.id}/publication")
     assert response.status_code==200
     assert response.json()['ai_involvement_hint']=={'value':'unknown','reason':'imported_or_unknown','scenes':{}}
+
+
+class AiInvolvementFieldset(HTMLParser):
+    """The radios and legend inside fieldset#publication-ai-involvement of the rendered page."""
+    def __init__(self):
+        super().__init__();self.depth=0;self.values=[];self.legend=''
+        self.in_legend=False
+
+    def handle_starttag(self,tag,attrs):
+        attrs=dict(attrs)
+        if tag=='fieldset' and (self.depth or attrs.get('id')=='publication-ai-involvement'):self.depth+=1
+        if not self.depth:return
+        if tag=='legend':self.in_legend=True
+        if tag=='input' and attrs.get('name')=='ai_involvement':self.values.append((attrs.get('type'),attrs.get('value')))
+
+    def handle_endtag(self,tag):
+        if tag=='fieldset' and self.depth:self.depth-=1
+        if tag=='legend':self.in_legend=False
+
+    def handle_data(self,data):
+        if self.in_legend:self.legend+=data
+
+
+def test_publication_page_ai_involvement_radios(client):
+    """R16-META-S04: the page offers exactly the four declared values and «not set» (empty), under a legend."""
+    story=client.post('/api/stories',json={'title':'Сторінка'}).json()
+    page=client.get(f"/stories/{story['id']}/publication")
+    assert page.status_code==200
+    fieldset=AiInvolvementFieldset();fieldset.feed(page.text)
+    assert fieldset.values==[('radio','manual'),('radio','assisted'),('radio','generated'),('radio','unknown'),('radio','')]
+    assert fieldset.legend=='Участь ШІ'
