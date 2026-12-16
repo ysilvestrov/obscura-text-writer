@@ -3,11 +3,12 @@ import sqlite3
 from importlib.resources import files
 
 import pytest
+from pydantic import ValidationError
 from PIL import Image
 
 from storygen.domain import RevisionConflict, SceneCreate, Story, StoryCreate, StorageCorruption
 from storygen.generation.dependencies import save_manual_prose
-from storygen.publication_models import PublicationData
+from storygen.publication_models import PublicationCard, PublicationData
 from storygen.storage.repository import Repository
 from storygen.storage.integrity import check_integrity
 
@@ -217,3 +218,23 @@ def test_generate_cover_language_is_stripped_and_falls_back_to_story_language(tm
     repo.publication('generate_cover',**args,language='')
     repo.publication('generate_cover',**args,language=' uk ')
     assert seen==['LIGHT · BOOK 3','LIGHT · КНИГА 3']
+
+
+def test_ai_involvement_roundtrip_and_old_payload(tmp_path):
+    repo=Repository(tmp_path); story=repo.create_story(StoryCreate(title='Назва'))
+    old=PublicationCard(story_id=story.id,revision=1,title='Стара').model_dump_json()
+    with repo.db.connection() as db:
+        db.execute('INSERT INTO story_publications VALUES(?,?,?)',(story.id,1,old))
+    assert '"ai_involvement"' not in old
+    card=repo.publication('get_card',story_id=story.id).card
+    assert card.ai_involvement is None
+    revision=repo.get_story(story.id).revision
+    repo.publication('save_card',story_id=story.id,data=PublicationData(ai_involvement='assisted'),expected_revision=1,expected_signature_revisions={})
+    assert repo.publication('get_card',story_id=story.id).card.ai_involvement=='assisted'
+    assert repo.get_story(story.id).revision==revision
+    repo.publication('save_card',story_id=story.id,data=PublicationData(ai_involvement=None),expected_revision=2,expected_signature_revisions={})
+    with repo.db.connection() as db:
+        payload=db.execute('SELECT payload FROM story_publications WHERE story_id=?',(story.id,)).fetchone()[0]
+    assert '"ai_involvement"' not in payload
+    with pytest.raises(ValidationError,match='ai_involvement'):
+        PublicationData(ai_involvement='robot')
