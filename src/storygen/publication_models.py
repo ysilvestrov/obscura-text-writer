@@ -1,11 +1,14 @@
 """Publication data contracts, independent of generation and web."""
 import re
 from datetime import date
-from typing import Annotated
+from typing import Annotated, Literal
 from pydantic import Field, field_validator, model_validator
 from .domain import DomainModel, Scene, Story, VersionRef, now
 
 Identifier = Annotated[str, Field(pattern=r'^[0-9a-f]{32}$')]
+
+
+AiInvolvement = Literal['manual','assisted','generated','unknown']
 
 
 class PublicationData(DomainModel):
@@ -24,6 +27,7 @@ class PublicationData(DomainModel):
     rights: str = Field(default='',max_length=4000)
     translator_ids: list[Identifier] = Field(default_factory=list,max_length=20)
     source_language: str = Field(default='',max_length=63)
+    ai_involvement: AiInvolvement | None = Field(default=None,exclude_if=lambda value: value is None)
 
     @field_validator('title','annotation','cycle_title','publisher','rights','publication_date','language','source_language',mode='before')
     @classmethod

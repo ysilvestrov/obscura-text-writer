@@ -25,6 +25,14 @@
       "tests": [
         "tests/web/test_publication_ui.py::test_publication_dirty_async_save_conflict_and_upload"
       ]
+    },
+    {
+      "id": "R16-META-S04",
+      "requirement": "R16-META",
+      "scope": "R-16a: картка, CAS, UI й cover integrity; не підтверджує ще не реалізовані формати.",
+      "tests": [
+        "tests/storage/test_publication.py::test_ai_involvement_roundtrip_and_old_payload"
+      ]
     }
   ]
 }
