@@ -2,7 +2,7 @@
 
 > **Для агентних виконавців:** ОБОВ'ЯЗКОВИЙ ПІДСКІЛ: superpowers:subagent-driven-development (рекомендовано) або superpowers:executing-plans. Кроки позначено чекбоксами (`- [ ]`).
 
-**Мета:** obscurabooks.com показує читачам каталог із фільтрами й пошуком, сторінки авторів, жанрів і книжок, читалку розділів, віддає EPUB/PDF і обкладинки, тримає 16+/18+ за віковими воротами й індексується пошуковиками. Кожна сторінка підписана «Написано в Obscura».
+**Мета:** obscurabooks.com показує читачам каталог із фільтрами й пошуком, сторінки авторів, серій, жанрів і книжок, читалку розділів, віддає EPUB/PDF і обкладинки, тримає 16+/18+ за віковими воротами й індексується пошуковиками. Кожна сторінка підписана «Написано в Obscura».
 
 **Архітектура:** сторінки рендерить той самий процес Hono через Hono JSX, який екранує текст за замовчуванням. Дані беруться з таблиць ядра (PR 2а). Запити зібрано в `src/site/queries.ts`, маршрути — у `src/site/*.tsx`. Статика (CSS, favicon) лежить у `public/` і копіюється збіркою в `dist/public/`, тож потрапляє в артефакт. Вікові ворота — підписаний HMAC cookie.
 
@@ -10,7 +10,7 @@
 
 **Спека:** `docs/superpowers/specs/2026-12/2026-12-16-obscura-library-design.md`, «Частина 2» («Маршрути для читачів», «Вікові ворота», «Публічність», «Безпека»), і `spec.md` у `ysilvestrov/obscura-library`. Ядро, на якому стоїть план, — PR 2а (`ysilvestrov/obscura-library#1`, злито). Нотатки наскрізного рев'ю ядра для цього плану враховано нижче.
 
-**Виконання:** subagent-driven. Задачі 2–5 стоять на макеті й запитах задачі 1–2 і мають рев'ю після кожної.
+**Виконання:** subagent-driven. Задачі 2–6 стоять на макеті й запитах задачі 1–2 і мають рев'ю після кожної.
 
 **Робоче місце:** `C:\Projects\obscura-library`, гілка `claude/site` від `main`. PR — проти `main`; після злиття автодеплой сам розгортає сайт.
 
@@ -19,6 +19,7 @@
 - Маршрути (точно за спекою):
   - `/` — каталог з фільтрами `?author=&genre=&age=&ai=&q=`, по 24 на сторінку;
   - `/authors`, `/authors/{slug}`, `/genres/{code}`;
+  - `/series`, `/series/{slug}` і фільтр каталогу `?series=`; пошук `q` знаходить книжку й за назвою серії (поправка спеки 2026-12-16);
   - `/books/{edition_id}`;
   - `/books/{edition_id}/read/{n}`;
   - `/covers/{sha}.{ext}` — завжди відкриті;
@@ -54,15 +55,17 @@
   - темна тема автоматична через `prefers-color-scheme`, як у сайті документації;
   - контраст не нижчий за 4.5:1 для тексту.
 - Автори без книжок (ядро їх не видаляє) у списках не показуються; `/authors/{slug}` такого автора дає 404.
+- Схема мігрує лише вперед і сумісно: міграція 2 тільки додає колонку `books.cycle_slug` і таблицю `series_search`; попередній реліз продовжує працювати на цій базі.
 - Неочікувана помилка — JSON 500 з `app.onError` ядра. Для сторінок сайту — HTML-сторінка 404 і 500 в тому самому макеті.
 
 ## Фокус рев'ю
 
 1. **Пошук.** `q` з лапками, `*`, `-`, `NEAR`, дужками, лише пробілами чи 500 символами не дає 500. Порожній запит показує весь каталог, а термін з префіксом знаходить книжку. Тест — у задачі 2.
-2. **Екранування.** Назва, автор, анотація й текст розділу з `<script>alert(1)</script>` і `"><img src=x>` виходять екранованими в HTML і в атрибутах Open Graph. Тест — у задачі 3 (сторінка книжки й OG) і задачі 4 (читалка).
-3. **Ворота.** Без cookie, з підробленим підписом, з `age_ok=16` для книжки 18+ або з cookie без підпису читання й завантаження перенаправляють на `/age`. `/files/{sha}` книжки 18+ дає 404. Тест — у задачі 4.
-4. **Відкритий редирект.** `/age` з `next=//evil.com`, `https://evil.com`, `/\evil.com`, `javascript:…` або порожнім після підтвердження веде на `/`. Тест — у задачі 4.
-5. **Спільні байти.** Однаковий файл належить книжці 0+ і книжці 18+: `/files/{sha}` віддає його з назвою книжки 0+. Тест — у задачі 3.
+2. **Екранування.** Назва, автор, анотація й текст розділу з `<script>alert(1)</script>` і `"><img src=x>` виходять екранованими в HTML і в атрибутах Open Graph. Тест — у задачі 4 (сторінка книжки й OG) і задачі 5 (читалка).
+3. **Ворота.** Без cookie, з підробленим підписом, з `age_ok=16` для книжки 18+ або з cookie без підпису читання й завантаження перенаправляють на `/age`. `/files/{sha}` книжки 18+ дає 404. Тест — у задачі 5.
+4. **Відкритий редирект.** `/age` з `next=//evil.com`, `https://evil.com`, `/\evil.com`, `javascript:…` або порожнім після підтвердження веде на `/`. Тест — у задачі 5.
+5. **Спільні байти.** Однаковий файл належить книжці 0+ і книжці 18+: `/files/{sha}` віддає його з назвою книжки 0+. Тест — у задачі 4.
+6. **Відкат під час серій.** Книжку опубліковано попереднім релізом (без `cycle_slug` і рядка в `series_search`); після старту нового релізу вона є на `/series/{slug}` і знаходиться пошуком за назвою серії. Тест — у задачі 3.
 
 ---
 
@@ -77,6 +80,8 @@ src/site/labels.ts                 AGE_LABELS, AI_LABELS
 src/site/queries.ts                ftsQuery, listBooks, listAuthors, getAuthor, listGenres, getBook, getSection, sectionCount, fileOwner
 src/site/age-gate.ts               signAge, readAge, safeNext
 src/site/catalog.tsx               /, /authors, /authors/:slug, /genres/:code
+src/site/series.tsx                /series, /series/:slug
+src/storage/series.ts              міграція 2: cycle_slug, series_search; syncSeries(db)
 src/site/book.tsx                  /books/:id, OG
 src/site/files.ts                  /covers/:name, /files/:name, /books/:id/download/:fmt
 src/site/reader.tsx                /books/:id/read/:n, /age
@@ -104,7 +109,7 @@ test/site/*.test.ts(x), test/site/fixtures.ts (публікує книжки ч�
 - `Layout(props: {title: string; description?: string; og?: {image?: string; url: string; type: 'website'|'book'}; noindex?: boolean; children})`. Виводить:
   - `<html lang="uk">`, `<title>{title} — Бібліотека Obscura</title>`;
   - `<link rel="stylesheet" href="/static/site.css">` і `<link rel="icon" href="/static/favicon.svg" type="image/svg+xml">`;
-  - шапку з брендом «Бібліотека Obscura» (посилання на `/`) і навігацією «Каталог», «Автори», «Про сайт»;
+  - шапку з брендом «Бібліотека Obscura» (посилання на `/`) і навігацією «Каталог», «Автори», «Серії», «Про сайт»;
   - підвал зі «Написано в Obscura» → `https://obscurawriter.com`;
   - `<meta name="robots" content="noindex">`, якщо `noindex`.
 - `siteHeaders(): MiddlewareHandler` — додає CSP, `nosniff` і `Referrer-Policy` до всіх відповідей сайту, а `Cache-Control: private, no-cache` — до тих, що мають `Content-Type: text/html`.
@@ -170,7 +175,56 @@ test/site/*.test.ts(x), test/site/fixtures.ts (публікує книжки ч�
 
 ---
 
-### Задача 3: Сторінка книжки, обкладинки й файли
+### Задача 3: Серії й пошук за серіями
+
+**Файли:**
+- Створити: `src/storage/series.ts`, `src/site/series.tsx`
+- Змінити:
+  - `src/storage/db.ts`: міграція 2;
+  - `src/storage/books.ts`: `replaceBook` і `deleteBook` ведуть `cycle_slug` і `series_search`;
+  - `src/index.ts`: `syncSeries(db)` після `openDb`;
+  - `src/site/queries.ts`: фільтр `series`, `q` також за `series_search`; `listSeries`, `getSeries`;
+  - `src/site/catalog.tsx`: селект «Серія» у формі фільтрів;
+  - `spec.md`: SERVER-001 (міграція 2) і SITE-розділ серій.
+- Тести: `test/storage/series.test.ts`, `test/site/series.test.tsx`; доповнити `test/storage/db.test.ts` (єдиний тест, що фіксує список міграцій, тепер `[1, 2]`)
+
+**Інтерфейси:**
+- Міграція 2 (лише додавання):
+  ```sql
+  alter table books add column cycle_slug text;
+  create index books_cycle_slug on books (cycle_slug);
+  create virtual table series_search using fts5 (cycle_title, edition_id unindexed, tokenize = 'unicode61 remove_diacritics 2');
+  ```
+- `seriesSlug(title: string): string` — та сама транслітерація, що `authorSlug` ядра, але без суфіксів `-2`, `-3`: однакова назва дає ту саму серію. Порожній результат дає `series`.
+- `syncSeries(db): {updated: number}` — в одній транзакції:
+  - для кожної книжки з `cycle_title` ставить `cycle_slug = seriesSlug(cycle_title)`, а без `cycle_title` — `null`;
+  - перебудовує `series_search` з `books`.
+  Повертає кількість змінених `cycle_slug`.
+- `replaceBook` і `deleteBook` оновлюють `cycle_slug` і `series_search` у тій самій транзакції.
+- `listSeries(db): {slug, title, authors: {slug, name}[], books: number}[]` — за `title`. `title` — назва з найраніше опублікованої книжки серії. Автори — об'єднання авторів книжок серії в порядку першої появи.
+- `getSeries(db, slug) → {slug, title, books: (BookCard & {number: number | null})[]} | null`. Книжки за `cycle_number` (`null` в кінці), далі `published_at`.
+- `listBooks` приймає `series?: string` (slug). `q` знаходить книжку, якщо `ftsQuery` збігається з `search` **або** з `series_search`. Порядок: спершу збіги в `search` за `bm25`, потім лише серійні за `published_at desc`.
+- Маршрути:
+  - `/series` — список серій з авторами й кількістю книжок;
+  - `/series/:slug` — назва серії й книжки з номером («Книга 2»); невідомий slug → 404;
+  - картка книжки в каталозі показує «Серія: <назва>, книга N», якщо серію задано.
+
+- [ ] **Крок 1: напиши тести, що падають.**
+  - `seriesSlug('Відьми Міста')` дорівнює `'vidmy-mista'`, а `seriesSlug('Відьми Міста')` для двох книжок — той самий slug (без суфікса). Значення записане вручну за КМУ-2010.
+  - Міграція: після `openDb` у `books` є колонка `cycle_slug`, а таблиця `series_search` існує. Список міграцій `[1, 2]` фіксує лише `db.test.ts`.
+  - **(Фокус 6)** Книжку вставлено так, як це робить попередній реліз: `replaceBook` з `cycle_slug` і `series_search`, очищеними після вставки, що імітує старий код. `syncSeries` повертає `{updated: 1}`, після чого книжка є в `getSeries` і знаходиться через `?q=` за словом із назви серії.
+  - Три книжки серії «Відьми Міста» з номерами 2, 1 і без номера: `/series/vidmy-mista` показує їх у порядку 1, 2, без номера.
+  - `/?series=vidmy-mista` показує лише книжки серії. `/?q=міста` знаходить книжку, в назві й тексті якої немає «міста», але є в назві серії.
+  - Після зняття всіх книжок серії `/series/vidmy-mista` дає 404, а `/series` серію не показує.
+  - **(Фокус 2)** Назва серії `<i>x</i>` екранується на `/series` і на картці.
+- [ ] **Крок 2:** тести падають.
+- [ ] **Крок 3:** реалізація.
+- [ ] **Крок 4:** гейт зелений.
+- [ ] **Крок 5: коміт.** `feat(site): серії, сторінки серій і пошук за назвою серії`
+
+---
+
+### Задача 4: Сторінка книжки, обкладинки й файли
 
 **Файли:**
 - Створити: `src/site/book.tsx`, `src/site/files.ts`
@@ -186,7 +240,7 @@ test/site/*.test.ts(x), test/site/fixtures.ts (публікує книжки ч�
 - `fileOwner(db, sha, kind: 'epub'|'pdf'): {title: string} | null`: назва книжки **0+**, що посилається на цей sha як на `epub_sha` чи `pdf_sha`; з кількох — найраніше опублікована. Книжки 16+/18+ не враховуються.
 - `/books/:id`:
   - `id` у верхньому регістрі → 301 на нижній; невідомий → 404;
-  - на сторінці: обкладинка (`alt` = назва), назва, автори (посилання), цикл, жанри (посилання), бейдж рейтингу, «Участь ШІ (за словами автора): …», кількість слів, анотація (абзаци за `\n`), кнопка «Читати» на `/books/:id/read/1`, зміст;
+  - на сторінці: обкладинка (`alt` = назва), назва, автори (посилання), серія «Серія: <назва>, книга N» (посилання на `/series/<slug>`), жанри (посилання), бейдж рейтингу, «Участь ШІ (за словами автора): …», кількість слів, анотація (абзаци за `\n`), кнопка «Читати» на `/books/:id/read/1`, зміст;
   - EPUB і PDF: для 0+ — `/files/<sha>.epub|pdf`, для 16+/18+ — `/books/:id/download/epub|pdf`;
   - Open Graph: `og:title`, `og:description` (анотація, обрізана до 200 символів по межі слова з `…`), `og:image` = `<PUBLIC_BASE_URL>/covers/<sha>.<ext>`, `og:url`, `og:type=book`; плюс `<meta name="description">`.
 - `/covers/:name`:
@@ -200,7 +254,7 @@ test/site/*.test.ts(x), test/site/fixtures.ts (публікує книжки ч�
   - `public, max-age=86400`; `application/epub+zip` або `application/pdf`.
 - `/books/:id/download/:fmt`:
   - для 0+ — 302 на `/files/<sha>.<ext>`;
-  - для 16+/18+ ворота — заглушка `requireAge(c, rating)` з задачі 4. Тут поки завжди перенаправляє на `/age?next=…`; задача 4 замінює її справжньою перевіркою;
+  - для 16+/18+ ворота — заглушка `requireAge(c, rating)` з задачі 5. Тут поки завжди перенаправляє на `/age?next=…`; задача 5 замінює її справжньою перевіркою;
   - відповідь з файлом — `private, no-store` з тим самим `Content-Disposition`.
 - Файли читаються з диска потоком (`createReadStream` → `Response`), а не цілком у пам'ять.
 
@@ -222,7 +276,7 @@ test/site/*.test.ts(x), test/site/fixtures.ts (публікує книжки ч�
 
 ---
 
-### Задача 4: Вікові ворота й читалка
+### Задача 5: Вікові ворота й читалка
 
 **Файли:**
 - Створити: `src/site/age-gate.ts`, `src/site/reader.tsx`
@@ -268,7 +322,7 @@ test/site/*.test.ts(x), test/site/fixtures.ts (публікує книжки ч�
 
 ---
 
-### Задача 5: robots, sitemap, наскрізна перевірка й спека
+### Задача 6: robots, sitemap, наскрізна перевірка й спека
 
 **Файли:**
 - Створити: `src/site/discovery.ts`, `test/site/e2e.test.ts`
@@ -286,7 +340,7 @@ test/site/*.test.ts(x), test/site/fixtures.ts (публікує книжки ч�
   Sitemap: <PUBLIC_BASE_URL>/sitemap.xml
   ```
 - `/sitemap.xml` (`application/xml`):
-  - `<url><loc>` для `/`, `/about`, `/authors`, кожного автора з книжками, кожного жанру, кожної книжки (`<lastmod>` = дата `updated_at`), кожного розділу книжок 0+;
+  - `<url><loc>` для `/`, `/about`, `/authors`, `/series`, кожного автора з книжками, кожної серії, кожного жанру, кожної книжки (`<lastmod>` = дата `updated_at`), кожного розділу книжок 0+;
   - абсолютні адреси від `PUBLIC_BASE_URL`, XML-екранування.
 - Рядки «Заявка → доказ» у `spec.md`:
   - «Читач підтвердив вік» — cookie з HMAC; доводить лише натискання кнопки; сила свідомо слабка (позначка, а не захист);
@@ -295,7 +349,7 @@ test/site/*.test.ts(x), test/site/fixtures.ts (публікує книжки ч�
 
 - [ ] **Крок 1: напиши тести, що падають.**
   - `robots.txt` з книжками 0+ і 18+ дорівнює точному тексту (`Disallow` для 18+ і лише для неї).
-  - `sitemap.xml` для двох книжок (0+ з 4 розділами, 18+ з 2) містить рівно очікувану множину `<loc>`: 18+ без розділів, автори й жанри.
+  - `sitemap.xml` для двох книжок (0+ з 4 розділами, 18+ з 2) містить рівно очікувану множину `<loc>`: 18+ без розділів, автори, серії й жанри.
   - **Наскрізний тест** (`e2e.test.ts`):
     - публікує 3 книжки через API (0+, 16+, 18+);
     - для кожної `<loc>` з `sitemap.xml` (без хоста) `GET` дає 200 з `Content-Type: text/html`;
