@@ -18,12 +18,12 @@ class Element{
   set innerHTML(value){throw Error('Untrusted publication data must not use innerHTML');}
 }
 const nodes={};
-for(const key of ['page','form','save','status','reload','cover-upload','cover-remove','author-choice','author-add','translator-choice','translator-add','authors','translators','cover','cover-empty','signatures','signature-create','cover-form','cover-palette','cover-generate','suggest','suggest-cancel','suggest-status','suggestions','suggestion-history','suggestion-selection'])nodes['#publication-'+key]=new Element();
+for(const key of ['page','form','save','status','reload','cover-upload','cover-remove','author-choice','author-add','translator-choice','translator-add','authors','translators','cover','cover-empty','signatures','signature-create','cover-form','cover-palette','cover-generate','suggest','suggest-cancel','suggest-status','suggestions','suggestion-history','suggestion-selection','ai-hint','ai-hint-apply'])nodes['#publication-'+key]=new Element();
 nodes['#publication-page'].dataset.storyId='story';
 nodes['#publication-cover-palette'].value='ink';
 const form=nodes['#publication-form'];
 const fields={};
-for(const key of ['title','language','annotation','cycle_title','publication_date','publisher','isbn','rights','source_language','cycle_number','keywords','genres'])fields[key]=new Element();
+for(const key of ['title','language','annotation','cycle_title','publication_date','publisher','isbn','rights','source_language','cycle_number','keywords','genres','ai_involvement'])fields[key]=new Element();
 form.elements=Object.assign(Object.values(fields),{namedItem:key=>fields[key]});
 nodes['#publication-signature-create'].elements={namedItem:()=>new Element()};
 nodes['#publication-cover-form'].elements={namedItem:()=>({files:[{size:100}]})};
@@ -39,9 +39,12 @@ let revision=0,hold=false,release,uploadFailure=false,initialRelease;
 let proposals=[],suggestionBody=null,runCalls=0,lastSave,readinessSelection=null,historyItems=[],refuseRun=false;
 let putCalls=0,generateCalls=0,generateBody=null,generateFailure=false,holdGenerate=false,releaseGenerate;
 const initialReady=new Promise(resolve=>initialRelease=resolve);
-let card={title:'',language:'uk',annotation:'',cycle_title:'',publication_date:'',publisher:'',isbn:'',rights:'',source_language:'',cycle_number:null,keywords:[],genres:[],author_ids:[],translator_ids:[],cover_id:null,story_id:'story',revision};
+let card={title:'',language:'uk',annotation:'',cycle_title:'',publication_date:'',publisher:'',isbn:'',rights:'',source_language:'',cycle_number:null,ai_involvement:null,keywords:[],genres:[],author_ids:[],translator_ids:[],cover_id:null,story_id:'story',revision};
 const person={id:'person',display_name:'Тінь <img>',revision:0};
-function current(){return{card:{...card,revision},effective_title:'Книга',authors:[],translators:[],cover:null};}
+let aiHint={value:'generated',reason:'all_generated',scenes:{generated:3}};
+function current(){return{card:{...card,revision},effective_title:'Книга',authors:[],translators:[],cover:null,ai_involvement_hint:aiHint};}
+// The PUT response carries no hint (R16-META-S05).
+function saved(){const {ai_involvement_hint,...rest}=current();return rest;}
 globalThis.fetch=async(url,options={})=>{
   if(!options.method)await initialReady;
   let data,ok=true;
@@ -60,7 +63,7 @@ globalThis.fetch=async(url,options={})=>{
     lastSave=body;putCalls++;
     if(hold)await new Promise(resolve=>release=resolve);
     if(body.expected_revision!==revision){ok=false;data={detail:'Конфлікт картки'};}
-    else{card={...card,...body.data};revision++;data=current();}
+    else{card={...card,...body.data};revision++;data=saved();}
   }else data=current();
   return {ok,json:async()=>data};
 };
@@ -75,6 +78,37 @@ const emptyAuthor=nodes['#publication-author-choice'].children[0];
 setLocale('en');assert.equal(emptyAuthor.textContent,'Choose a credit from the directory');
 setLocale('uk');assert.equal(emptyAuthor.textContent,'Оберіть підпис із довідника');
 assert.equal(nodes['#publication-save'].disabled,true,'Locale switch must not dirty the card');
+// R16-META-S05: the AI involvement radios start unset; the hint is shown and applied only by the author's click.
+const aiHintText=nodes['#publication-ai-hint'],aiApply=nodes['#publication-ai-hint-apply'];
+assert.equal(fields.ai_involvement.value,'');
+assert.equal(aiHintText.textContent,'Підказка: усі сцени згенеровано ШІ');
+assert.equal(aiHintText.hidden,false);assert.equal(aiApply.hidden,false);
+assert.equal(putCalls,0,'The hint is never written to the card');
+aiApply.onclick();
+assert.equal(fields.ai_involvement.value,'generated');assert.equal(nodes['#publication-save'].disabled,false,'Taking the hint dirties the form');
+assert.equal(putCalls,0,'Taking the hint only sets the choice');
+await form.onsubmit({preventDefault(){}});
+assert.equal(lastSave.data.ai_involvement,'generated');
+assert.equal(aiHintText.textContent,'Підказка: усі сцени згенеровано ШІ','The hint survives Save, whose response has no hint');
+assert.equal(aiHintText.hidden,false);assert.equal(aiApply.hidden,false);
+setLocale('en');assert.equal(aiHintText.textContent,'Suggestion: all scenes were generated by AI');setLocale('uk');
+// Not set is sent as null.
+fields.ai_involvement.value='';form.handlers.change({target:{name:'ai_involvement'}});
+await form.onsubmit({preventDefault(){}});
+assert.equal(lastSave.data.ai_involvement,null);
+// A stored value is kept on load even when the hint differs.
+card={...card,ai_involvement:'manual'};
+await nodes['#publication-reload'].onclick();await tick();await tick();
+assert.equal(fields.ai_involvement.value,'manual');
+assert.equal(aiHintText.textContent,'Підказка: усі сцени згенеровано ШІ');
+assert.equal(nodes['#publication-save'].disabled,true);
+// No usable suggestion hides the apply button; the reason text stays.
+aiHint={value:null,reason:'no_prose',scenes:{}};card={...card,ai_involvement:null};
+await nodes['#publication-reload'].onclick();await tick();await tick();
+assert.equal(fields.ai_involvement.value,'');
+assert.equal(aiHintText.textContent,'Підказка: у книзі ще немає прози');assert.equal(aiApply.hidden,true);
+aiHint={value:'generated',reason:'all_generated',scenes:{generated:3}};
+await nodes['#publication-reload'].onclick();await tick();await tick();
 // R16-COVER-S04: generating from a clean card alone makes it dirty, and Save sends the generated cover_id.
 await nodes['#publication-cover-generate'].onclick();
 assert.equal(nodes['#publication-save'].disabled,false,'Generating from a clean card makes the form dirty');
