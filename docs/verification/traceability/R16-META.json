@@ -51,6 +51,7 @@
         "tests/web/test_publication_api.py::test_card_hint_model_draft_changed_by_author_is_assisted",
         "tests/web/test_publication_api.py::test_card_hint_story_without_prose",
         "tests/web/test_publication_api.py::test_card_hint_edited_over_author_draft_is_assisted",
+        "tests/web/test_publication_api.py::test_card_hint_author_tweak_of_edited_prose_is_assisted",
         "tests/web/test_publication_api.py::test_card_hint_counts_scenes_and_skips_scenes_without_prose",
         "tests/web/test_publication_api.py::test_card_hint_skips_trashed_scenes",
         "tests/web/test_publication_api.py::test_card_hint_is_never_stored",

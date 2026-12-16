@@ -192,6 +192,19 @@ def test_card_hint_edited_over_author_draft_is_assisted(tmp_path):
         assert hint(client,story.id)=={'value':'assisted','reason':'mixed','scenes':{'assisted':1}}
 
 
+def test_card_hint_author_tweak_of_edited_prose_is_assisted(tmp_path):
+    """R16-META-S05: the author's draft, edited by Obscura, then tweaked by the author: no model draft, but the
+    scene's prose has an Obscura edit, so the manual head is assisted."""
+    app,repo,story,(scene,)=hint_workspace(tmp_path)
+    with TestClient(app,base_url='http://127.0.0.1:8765') as client:
+        draft=author_draft(client,scene.id,'Анна відчинила скриньку.')
+        edited=repo.save_version(story.id,scene.id,'edited','Анна відчинила скриньку й завмерла.',[draft['id']],source_run_id='run1')
+        repo.set_head(scene.id,'prose',edited.id,repo.get_scene(scene.id).revision)
+        prose=take_prose(client,scene.id,'Анна відчинила скриньку й надовго завмерла.')
+        assert prose['kind']=='manual'
+        assert hint(client,story.id)=={'value':'assisted','reason':'mixed','scenes':{'assisted':1}}
+
+
 def test_card_hint_counts_scenes_and_skips_scenes_without_prose(tmp_path):
     """R16-META-S05: the book from its scenes with prose: one generated and one manual is mixed."""
     app,repo,story,(first,second,third)=hint_workspace(tmp_path,('Ранок','День','Ніч'))

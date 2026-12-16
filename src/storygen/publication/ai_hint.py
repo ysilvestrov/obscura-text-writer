@@ -66,7 +66,9 @@ def classify_scene(head: VersionRef, versions: list[VersionRef]) -> AiInvolvemen
     kept = _same_text(head, drafts)
     if kept is not None:
         return _draft_value(kept, 'manual')
-    return 'assisted' if any(is_model_draft(d) for d in drafts) else 'manual'
+    # The author's own text over a model: any model draft or any Obscura edit of the scene's prose.
+    touched = any(is_model_draft(d) for d in drafts) or any(v.kind == 'edited' for v in versions)
+    return 'assisted' if touched else 'manual'
 
 
 def aggregate(values: list[AiInvolvement]) -> tuple[AiInvolvement, HintReason]:

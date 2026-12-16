@@ -35,6 +35,8 @@ def head_and(head, *others):
     # Manual head with its own text: any model draft of the scene makes it assisted.
     head_and(ref('h', 'manual', sha=SHA_B, at=5), ref('d', 'draft', at=1, external_origin=CHAT)) + ('assisted',),
     head_and(ref('h', 'manual', sha=SHA_B, at=5), ref('d', 'draft', at=1)) + ('manual',),
+    head_and(ref('h', 'manual', sha=SHA_B, at=5), ref('d', 'draft', at=1),
+             ref('e', 'edited', sha=SHA_A, at=3, inputs=['d'], source_run_id='run1')) + ('assisted',),
     head_and(ref('h', 'manual', at=5)) + ('manual',),
     # An author draft restored from a model draft has the model's sha: the model draft wins.
     head_and(ref('h', 'manual', at=5), ref('m', 'draft', at=1, source_run_id='run1'), ref('r', 'draft', at=3))
@@ -57,7 +59,7 @@ def head_and(head, *others):
     head_and(ref('h', 'manual', sha=SHA_B, at=5), ref('old', 'manual', at=1, manuscript_import=IMPORT),
              ref('d', 'draft', at=3, source_run_id='run1')) + ('unknown',),
 ], ids=['manual_kept_chat_draft', 'manual_kept_run_draft', 'manual_kept_ghost_draft', 'manual_kept_author_draft',
-        'manual_changed_over_model', 'manual_changed_over_author', 'manual_without_drafts', 'restored_model_text',
+        'manual_changed_over_model', 'manual_changed_over_author', 'manual_changed_over_edited', 'manual_without_drafts', 'restored_model_text',
         'edited_named_model', 'edited_named_author', 'edited_named_ghost', 'edited_newest_before_is_model',
         'edited_newest_before_is_author', 'edited_only_later_draft', 'edited_without_drafts', 'manuscript_head',
         'manuscript_earlier_prose'])
