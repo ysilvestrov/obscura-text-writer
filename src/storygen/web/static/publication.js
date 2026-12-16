@@ -307,6 +307,8 @@ async function syncFromOutside(){
   try{
     const [current,people]=await Promise.all([api(base),api('/api/publication-signatures?include_archived=true')]);
     if(!view)return;
+    // R16-META-S05: prose changes elsewhere move the hint, not the card revision; only the hint line follows them.
+    aiHint=current.ai_involvement_hint??null;renderAiHint();
     const decision=externalPublicationChange({loadedRevision:view.card.revision,freshRevision:current.card.revision,formDirty:dirty,busy,
       loadedLibrary:library,freshLibrary:people.signatures,libraryDirty:libraryDirty()});
     if(decision.reloadCard){await load();return;}

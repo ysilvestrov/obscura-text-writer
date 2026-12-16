@@ -9,6 +9,7 @@ from storygen.publication.ai_hint import aggregate, ai_involvement_hint, classif
 
 SHA_A = 'a' * 64
 SHA_B = 'b' * 64
+SHA_C = 'c' * 64
 CHAT = ExternalOrigin(client='Claude', model=None)
 GHOST = GhostRewriteStats(source_draft_id='d0', blocks=3, blocks_written=3, blocks_skipped=0, peeks=0, peek_ms=0,
     pastes_blocked=0, min_block_chars=200)
@@ -48,12 +49,26 @@ def head_and(head, *others):
              ref('a', 'draft', at=1)) + ('assisted',),
     head_and(ref('h', 'edited', sha=SHA_B, at=5, inputs=['g']), ref('g', 'draft', at=1, ghost_rewrite=GHOST))
     + ('assisted',),
-    head_and(ref('h', 'edited', sha=SHA_B, at=5), ref('a', 'draft', at=1), ref('m', 'draft', at=3, external_origin=CHAT),
+    head_and(ref('h', 'edited', sha=SHA_B, at=5), ref('a', 'draft', at=1),
+             ref('m', 'draft', sha=SHA_C, at=3, external_origin=CHAT),
              ref('later', 'draft', at=7)) + ('generated',),
     head_and(ref('h', 'edited', sha=SHA_B, at=5), ref('m', 'draft', at=1, external_origin=CHAT), ref('a', 'draft', at=3))
     + ('assisted',),
     head_and(ref('h', 'edited', sha=SHA_B, at=5), ref('later', 'draft', at=7, source_run_id='run1')) + ('assisted',),
     head_and(ref('h', 'edited', sha=SHA_B, at=5)) + ('assisted',),
+    # A model draft that copies earlier author text (the editor loop's initial copy) is an author draft.
+    head_and(ref('h', 'manual', at=1), ref('copy', 'draft', at=3, source_run_id='loop')) + ('manual',),
+    head_and(ref('h', 'manual', sha=SHA_B, at=5), ref('p', 'manual', at=1), ref('copy', 'draft', at=3, source_run_id='loop'))
+    + ('manual',),
+    head_and(ref('h', 'manual', at=5), ref('a', 'draft', at=1), ref('copy', 'draft', at=3, external_origin=CHAT))
+    + ('manual',),
+    head_and(ref('h', 'manual', at=5), ref('g', 'draft', at=1, ghost_rewrite=GHOST),
+             ref('copy', 'draft', at=3, source_run_id='loop')) + ('assisted',),
+    head_and(ref('h', 'edited', sha=SHA_B, at=5, inputs=['copy']), ref('p', 'manual', at=1),
+             ref('copy', 'draft', at=3, source_run_id='loop')) + ('assisted',),
+    # Equal created_at: the version saved later in storage order is the later one.
+    (ref('h', 'manual', at=1), [ref('h', 'manual', at=1), ref('copy', 'draft', at=1, source_run_id='loop')], 'manual'),
+    (ref('h', 'manual', at=1), [ref('m', 'draft', at=1, source_run_id='run1'), ref('h', 'manual', at=1)], 'generated'),
     # An imported manuscript anywhere in the scene's prose: unknown.
     head_and(ref('h', 'manual', at=5, manuscript_import=IMPORT)) + ('unknown',),
     head_and(ref('h', 'manual', sha=SHA_B, at=5), ref('old', 'manual', at=1, manuscript_import=IMPORT),
@@ -61,7 +76,9 @@ def head_and(head, *others):
 ], ids=['manual_kept_chat_draft', 'manual_kept_run_draft', 'manual_kept_ghost_draft', 'manual_kept_author_draft',
         'manual_changed_over_model', 'manual_changed_over_author', 'manual_changed_over_edited', 'manual_without_drafts', 'restored_model_text',
         'edited_named_model', 'edited_named_author', 'edited_named_ghost', 'edited_newest_before_is_model',
-        'edited_newest_before_is_author', 'edited_only_later_draft', 'edited_without_drafts', 'manuscript_head',
+        'edited_newest_before_is_author', 'edited_only_later_draft', 'edited_without_drafts', 'copy_of_manual_head',
+        'copy_of_earlier_manual_then_changed', 'chat_copy_of_author_draft', 'copy_of_ghost_draft', 'edited_over_copy',
+        'copy_same_time_after_prose', 'model_draft_same_time_before_prose', 'manuscript_head',
         'manuscript_earlier_prose'])
 def test_classify_scene(head, versions, expected):
     assert classify_scene(head, versions) == expected
@@ -71,7 +88,7 @@ def test_classify_scene_reads_only_drafts_named_in_the_scene():
     # input_refs of an edited head also name the brief; only a draft counts as its source.
     brief = ref('b', 'brief', at=1, source_run_id='run0')
     head = ref('h', 'edited', sha=SHA_B, at=5, inputs=['b', 'a'])
-    assert classify_scene(head, [brief, ref('a', 'draft', at=2), ref('m', 'draft', at=3, source_run_id='run1'), head]) == 'assisted'
+    assert classify_scene(head, [brief, ref('a', 'draft', at=2), ref('m', 'draft', sha=SHA_C, at=3, source_run_id='run1'), head]) == 'assisted'
 
 
 def test_classify_scene_prose_head_of_another_kind_is_refused():
@@ -86,7 +103,10 @@ def test_hint_aggregate():
     assert aggregate(['generated', 'unknown']) == ('unknown', 'imported_or_unknown')
     assert aggregate([]) == ('unknown', 'no_prose')
     assert aggregate(['generated', 'generated']) == ('generated', 'all_generated')
-    assert aggregate(['assisted']) == ('assisted', 'mixed')
+    assert aggregate(['assisted']) == ('assisted', 'ai_with_author_edits')
+    assert aggregate(['generated', 'assisted']) == ('assisted', 'ai_with_author_edits')
+    assert aggregate(['manual', 'assisted']) == ('assisted', 'mixed')
+    assert aggregate(['manual', 'assisted', 'generated']) == ('assisted', 'mixed')
 
 
 class StoryView:

@@ -7,7 +7,7 @@ from typing import Iterable, Literal
 from ..domain import VersionRef
 from ..publication_models import AiInvolvement
 
-HintReason = Literal['no_prose', 'imported_or_unknown', 'all_manual', 'all_generated', 'mixed']
+HintReason = Literal['no_prose', 'imported_or_unknown', 'all_manual', 'all_generated', 'mixed', 'ai_with_author_edits']
 
 # A read failure in storage (missing row or file, unparsable payload, StorageCorruption) — the hint degrades, the card
 # read does not fail. pydantic's ValidationError and StorageCorruption are both ValueError.
@@ -22,11 +22,22 @@ def is_model_draft(draft: VersionRef) -> bool:
     return draft.source_run_id is not None or draft.external_origin is not None
 
 
-def _draft_value(draft: VersionRef, author: AiInvolvement) -> AiInvolvement:
+def _model_drafts(versions: list[VersionRef]) -> frozenset[str]:
+    """Ids of the scene's drafts that hold a model's text: a model-origin draft whose sha256 equals no earlier
+    author-made version (manual prose or an author draft) is the model's; one that does is a copy of the author's text
+    (the editor loop's initial draft) and counts as an author draft. Earlier is the smaller created_at, on a tie the
+    earlier position in storage order (`versions` comes in rowid order)."""
+    order = {v.id: (v.created_at, i) for i, v in enumerate(versions)}
+    author = [v for v in versions if v.kind == 'manual' or (v.kind == 'draft' and not is_model_draft(v))]
+    return frozenset(d.id for d in versions if d.kind == 'draft' and is_model_draft(d)
+                     and not any(a.sha256 == d.sha256 and order[a.id] < order[d.id] for a in author))
+
+
+def _draft_value(draft: VersionRef, author: AiInvolvement, models: frozenset[str]) -> AiInvolvement:
     """What the draft a prose head came from says: Ghost Mode is an author rewrite of a model draft."""
     if draft.ghost_rewrite is not None:
         return 'assisted'
-    return 'generated' if is_model_draft(draft) else author
+    return 'generated' if draft.id in models else author
 
 
 def _newest(drafts: Iterable[VersionRef]) -> VersionRef | None:
@@ -43,11 +54,11 @@ def _edited_source(head: VersionRef, drafts: list[VersionRef]) -> VersionRef | N
     return _newest(d for d in drafts if d.created_at < head.created_at)
 
 
-def _same_text(head: VersionRef, drafts: list[VersionRef]) -> VersionRef | None:
+def _same_text(head: VersionRef, drafts: list[VersionRef], models: frozenset[str]) -> VersionRef | None:
     """The draft whose text the manual head kept as is; a model draft without Ghost Mode wins, then Ghost Mode, then
     the author's own (an author draft restored from a model draft has the model's sha)."""
     same = [d for d in drafts if d.sha256 == head.sha256]
-    order = ([d for d in same if d.ghost_rewrite is None and is_model_draft(d)], [d for d in same if d.ghost_rewrite],
+    order = ([d for d in same if d.ghost_rewrite is None and d.id in models], [d for d in same if d.ghost_rewrite],
              same)
     return next((_newest(group) for group in order if group), None)
 
@@ -57,17 +68,18 @@ def classify_scene(head: VersionRef, versions: list[VersionRef]) -> AiInvolvemen
     if head.manuscript_import is not None or any(v.manuscript_import is not None for v in versions if v.kind in PROSE_KINDS):
         return 'unknown'
     drafts = [v for v in versions if v.kind == 'draft']
+    models = _model_drafts(versions)
     if head.kind == 'edited':
         # The edit stage is always a model: the author's own text under it makes the scene assisted, not manual.
         source = _edited_source(head, drafts)
-        return 'assisted' if source is None else _draft_value(source, 'assisted')
+        return 'assisted' if source is None else _draft_value(source, 'assisted', models)
     if head.kind != 'manual':
         raise ValueError(f'prose head of kind {head.kind}')
-    kept = _same_text(head, drafts)
+    kept = _same_text(head, drafts, models)
     if kept is not None:
-        return _draft_value(kept, 'manual')
+        return _draft_value(kept, 'manual', models)
     # The author's own text over a model: any model draft or any Obscura edit of the scene's prose.
-    touched = any(is_model_draft(d) for d in drafts) or any(v.kind == 'edited' for v in versions)
+    touched = bool(models) or any(v.kind == 'edited' for v in versions)
     return 'assisted' if touched else 'manual'
 
 
@@ -82,7 +94,11 @@ def aggregate(values: list[AiInvolvement]) -> tuple[AiInvolvement, HintReason]:
         return 'manual', 'all_manual'
     if present == {'generated'}:
         return 'generated', 'all_generated'
-    return 'assisted', 'mixed'
+    # Mixed only when hand-written scenes sit next to scenes with AI; otherwise every scene is AI text, some of it
+    # with the author's edits.
+    if 'manual' in present:
+        return 'assisted', 'mixed'
+    return 'assisted', 'ai_with_author_edits'
 
 
 def _scene_value(view, head_id: str, versions: list[VersionRef]) -> AiInvolvement:

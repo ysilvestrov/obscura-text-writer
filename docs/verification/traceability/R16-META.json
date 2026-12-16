@@ -38,7 +38,7 @@
     {
       "id": "R16-META-S05",
       "requirement": "R16-META",
-      "scope": "R-16a: підказка ai_involvement_hint за головою прози й чернетками кожної сцени, лише в GET, ніколи не записується в картку; збій читання не ламає картку. Перевірка зазначеного сценарію; не є доказом усієї вимоги.",
+      "scope": "R-16a: підказка ai_involvement_hint за головою прози й чернетками кожної сцени, лише в GET, ніколи не записується в картку; копія авторського тексту з run id — авторська чернетка; причини mixed і ai_with_author_edits; сторінка оновлює підказку за кожної перевірки після повернення; збій читання не ламає картку. Перевірка зазначеного сценарію; не є доказом усієї вимоги.",
       "tests": [
         "tests/publication/test_ai_hint.py::test_classify_scene",
         "tests/publication/test_ai_hint.py::test_classify_scene_reads_only_drafts_named_in_the_scene",
@@ -52,6 +52,7 @@
         "tests/web/test_publication_api.py::test_card_hint_story_without_prose",
         "tests/web/test_publication_api.py::test_card_hint_edited_over_author_draft_is_assisted",
         "tests/web/test_publication_api.py::test_card_hint_author_tweak_of_edited_prose_is_assisted",
+        "tests/web/test_publication_api.py::test_card_hint_editor_loop_copy_of_hand_written_prose_is_manual",
         "tests/web/test_publication_api.py::test_card_hint_counts_scenes_and_skips_scenes_without_prose",
         "tests/web/test_publication_api.py::test_card_hint_skips_trashed_scenes",
         "tests/web/test_publication_api.py::test_card_hint_is_never_stored",

@@ -170,7 +170,7 @@ def test_card_hint_model_draft_changed_by_author_is_assisted(tmp_path):
         draft=chat_draft(client,scene.id,'Анна відчинила скриньку.')
         take_prose(client,scene.id,'Анна відчинила скриньку.',draft['id'])
         take_prose(client,scene.id,'Анна обережно відчинила стару скриньку.')
-        assert hint(client,story.id)=={'value':'assisted','reason':'mixed','scenes':{'assisted':1}}
+        assert hint(client,story.id)=={'value':'assisted','reason':'ai_with_author_edits','scenes':{'assisted':1}}
 
 
 def test_card_hint_story_without_prose(tmp_path):
@@ -189,7 +189,7 @@ def test_card_hint_edited_over_author_draft_is_assisted(tmp_path):
         draft=author_draft(client,scene.id,'Анна відчинила скриньку.')
         edited=repo.save_version(story.id,scene.id,'edited','Анна відчинила скриньку й завмерла.',[draft['id']],source_run_id='run1')
         repo.set_head(scene.id,'prose',edited.id,repo.get_scene(scene.id).revision)
-        assert hint(client,story.id)=={'value':'assisted','reason':'mixed','scenes':{'assisted':1}}
+        assert hint(client,story.id)=={'value':'assisted','reason':'ai_with_author_edits','scenes':{'assisted':1}}
 
 
 def test_card_hint_author_tweak_of_edited_prose_is_assisted(tmp_path):
@@ -202,7 +202,35 @@ def test_card_hint_author_tweak_of_edited_prose_is_assisted(tmp_path):
         repo.set_head(scene.id,'prose',edited.id,repo.get_scene(scene.id).revision)
         prose=take_prose(client,scene.id,'Анна відчинила скриньку й надовго завмерла.')
         assert prose['kind']=='manual'
-        assert hint(client,story.id)=={'value':'assisted','reason':'mixed','scenes':{'assisted':1}}
+        assert hint(client,story.id)=={'value':'assisted','reason':'ai_with_author_edits','scenes':{'assisted':1}}
+
+
+def test_card_hint_editor_loop_copy_of_hand_written_prose_is_manual(tmp_path):
+    """R16-META-S05: the editor loop starts with a draft that copies the selected prose and carries the run id; a
+    cancelled loop over hand-written prose leaves that copy, and the prose stays the author's."""
+    from storygen.authoring.blueprints import save_role_settings
+    from storygen.generation.worker import RunCoordinator
+    from storygen.providers.models import ProviderSettings, RoleSettings
+    from storygen.providers.streaming import GenerationEvent
+    from storygen.run_models import RunRequest
+    app,repo,story,(scene,)=hint_workspace(tmp_path)
+    with TestClient(app,base_url='http://127.0.0.1:8765') as client:
+        prose=take_prose(client,scene.id,'Анна відчинила скриньку.')
+        save_role_settings(repo,story.id,'editor',RoleSettings(provider=ProviderSettings(model='synthetic'),edit_mode='patches'),
+                           repo.get_story(story.id).revision)
+        class Gateway:
+            def stream(self,ctx,cancel):
+                worker.cancel(run.id)
+                yield GenerationEvent(type='cancelled')
+        worker=RunCoordinator(repo,lambda _:Gateway())
+        run=worker.enqueue(RunRequest(story_id=story.id,scene_id=scene.id,mode='edit_loop',edit_pass_limit=2),'loop')
+        worker._execute(run.id)
+        current=worker.get_run(run.id)
+        copy=repo.get_version(current.editor_loop['base_version_id'])
+        assert (current.state,current.editor_loop['source_version_id'])==('cancelled',prose['id'])
+        assert (copy.kind,copy.source_run_id,copy.sha256)==('draft',run.id,prose['sha256'])
+        assert repo.get_scene(scene.id).heads['prose']==prose['id']
+        assert hint(client,story.id)=={'value':'manual','reason':'all_manual','scenes':{'manual':1}}
 
 
 def test_card_hint_counts_scenes_and_skips_scenes_without_prose(tmp_path):

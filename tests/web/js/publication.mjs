@@ -114,6 +114,26 @@ assert.equal(putCalls,putsBeforeNoProse,'Taking the no-prose hint only sets the 
 // Saving the taken value leaves a clean card for the cover checks below.
 await form.onsubmit({preventDefault(){}});
 assert.equal(lastSave.data.ai_involvement,'unknown');assert.equal(nodes['#publication-save'].disabled,true);
+// Returning to the page re-reads the hint: prose changed elsewhere (the card revision is the same) shows the new hint,
+// and neither the form nor the author's unsaved choice is touched.
+fields.ai_involvement.value='manual';form.handlers.change({target:{name:'ai_involvement'}});
+assert.equal(nodes['#publication-save'].disabled,false);
+aiHint={value:'generated',reason:'all_generated',scenes:{generated:3}};
+const putsBeforeFocus=putCalls;
+windowEvents.focus();await tick();await tick();await tick();
+assert.equal(aiHintText.textContent,'Підказка: усі сцени згенеровано ШІ');
+assert.equal(aiHintText.hidden,false);assert.equal(aiApply.hidden,false);
+assert.equal(fields.ai_involvement.value,'manual','The focus check keeps the author\'s choice');
+assert.equal(nodes['#publication-save'].disabled,false,'The focus check keeps the form dirty');
+assert.equal(putCalls,putsBeforeFocus);
+aiApply.onclick();assert.equal(fields.ai_involvement.value,'generated');
+await form.onsubmit({preventDefault(){}});
+assert.equal(lastSave.data.ai_involvement,'generated');assert.equal(nodes['#publication-save'].disabled,true);
+// R16-META-S05: AI text with the author's edits (no hand-written scene) has its own reason.
+aiHint={value:'assisted',reason:'ai_with_author_edits',scenes:{assisted:1,generated:2}};
+await nodes['#publication-reload'].onclick();await tick();await tick();
+assert.equal(aiHintText.textContent,'Підказка: текст ШІ з правками автора');
+setLocale('en');assert.equal(aiHintText.textContent,'Suggestion: AI text with the author\'s edits');setLocale('uk');
 aiHint={value:'generated',reason:'all_generated',scenes:{generated:3}};
 await nodes['#publication-reload'].onclick();await tick();await tick();
 // R16-COVER-S04: generating from a clean card alone makes it dirty, and Save sends the generated cover_id.
