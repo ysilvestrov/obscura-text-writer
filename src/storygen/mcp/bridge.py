@@ -956,6 +956,7 @@ def build_server(http: httpx.Client | None, client_name: str | None = None, *, c
         card['revision'] = card_response['card']['revision']
         cover = card_response.get('cover')
         return {'card': card, 'revision': card['revision'], 'effective_title': card_response.get('effective_title'),
+                'ai_involvement_hint': card_response.get('ai_involvement_hint'),
                 'cover': {key: cover.get(key) for key in ('id', 'width', 'height', 'mime_type')} if cover else None,
                 'signatures': [{'id': item['id'], 'display_name': item['display_name'], 'revision': item['revision'],
                                 'archived': bool(item.get('archived_at'))} for item in signatures]}
@@ -968,7 +969,9 @@ def build_server(http: httpx.Client | None, client_name: str | None = None, *, c
     @server.tool()
     def get_publication(story_id: str, genres_language: str | None = None) -> dict[str, Any]:
         """Картка публікації твору (назва, автори, жанри, анотація, обкладинка…) з її revision і довідник підписів
-        (авторів і перекладачів). genres_language (uk чи en) додає каталог жанрів FB2: коди однакові для обох мов."""
+        (авторів і перекладачів). genres_language (uk чи en) додає каталог жанрів FB2: коди однакові для обох мов.
+        card.ai_involvement — заява автора про участь ШІ (manual, assisted, generated, unknown або null — не вибрано);
+        ai_involvement_hint (value, reason, scenes) лише радить за походженням прози й нічого не записує в картку."""
         identifier(story_id)
         if genres_language is not None and genres_language not in LANGUAGES:
             raise ToolError(f'genres_language: одне з {", ".join(LANGUAGES)}')
@@ -981,7 +984,8 @@ def build_server(http: httpx.Client | None, client_name: str | None = None, *, c
     def update_publication(story_id: str, expected_revision: int, fields: dict[str, Any]) -> dict[str, Any]:
         """Змінює лише передані поля картки публікації поверх прочитаної (revision з get_publication); інші поля лишаються.
         Поля: title, author_ids, language, genres, annotation, keywords, cover_id, cycle_title, cycle_number,
-        publication_date, publisher, isbn, rights, translator_ids, source_language. author_ids/translator_ids — id з
+        publication_date, publisher, isbn, rights, translator_ids, source_language, ai_involvement (manual, assisted,
+        generated, unknown або null; ставте лише за словами автора, не з ai_involvement_hint). author_ids/translator_ids — id з
         довідника підписів (add_signature), cover_id — з upload_cover, genres — коди з get_publication(genres_language)."""
         identifier(story_id)
         unknown = sorted(set(fields) - set(PUBLICATION_FIELDS))
@@ -1011,9 +1015,11 @@ def build_server(http: httpx.Client | None, client_name: str | None = None, *, c
         if response.status_code == 422:
             # The server names no field: point the chat at the vocabularies it can read.
             edition_check(response)
-            raise ToolError(f'Obscura відповіла 422: {_detail(response)}. Перевірте значення полів: коди жанрів — з '
-                            'get_publication(genres_language), мова — код на кшталт uk чи en, дата — РРРР-ММ-ДД, ключові слова й '
-                            'списки без повторів і порожніх значень')
+            hint = ('Перевірте значення полів: коди жанрів — з get_publication(genres_language), мова — код на кшталт uk чи en, '
+                    'дата — РРРР-ММ-ДД, ключові слова й списки без повторів і порожніх значень')
+            if 'ai_involvement' in fields:
+                hint += '; ai_involvement — одне з manual, assisted, generated, unknown або null'
+            raise ToolError(f'Obscura відповіла 422: {_detail(response)}. {hint}')
         if response.status_code >= 400:
             edition_check(response)
             raise ToolError(f'Obscura відповіла {response.status_code}: {_detail(response)}')

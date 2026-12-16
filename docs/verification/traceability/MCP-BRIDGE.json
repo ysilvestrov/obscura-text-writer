@@ -277,6 +277,7 @@
       "tests": [
         "tests/mcp/test_bridge_publication.py::test_get_publication_reads_card_signatures_and_genres",
         "tests/mcp/test_bridge_publication.py::test_cover_from_a_local_png_and_bound_through_the_card",
+        "tests/mcp/test_bridge_publication.py::test_publication_ai_involvement_field_and_hint",
         "tests/web/test_publication_genres.py::test_genres_route_matches_the_catalogue",
         "tests/web/test_publication_genres.py::test_genres_route_refuses_unknown_language"
       ]
@@ -289,6 +290,7 @@
         "tests/mcp/test_bridge_publication.py::test_update_publication_changes_only_named_fields",
         "tests/mcp/test_bridge_publication.py::test_stale_revision_is_refused_without_put",
         "tests/mcp/test_bridge_publication.py::test_unknown_or_empty_fields_are_refused_without_request",
+        "tests/mcp/test_bridge_publication.py::test_publication_ai_involvement_field_and_hint",
         "tests/mcp/test_bridge_publication.py::test_identifiers_are_checked_before_the_request"
       ]
     },
