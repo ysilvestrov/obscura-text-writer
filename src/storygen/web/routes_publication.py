@@ -80,10 +80,14 @@ def update_signature(id: str,body: SignatureUpdate,request: Request):
 @router.get('/api/stories/{story_id}/publication')
 def read_card(story_id: str,request: Request):
     # R16-META-S05: the hint is computed on read and never written to the card; PUT has no such field.
-    from ..publication.ai_hint import ai_involvement_hint
+    from ..publication.ai_hint import READ_FAILURES, UNKNOWN_HINT, ai_involvement_hint
     repo=request.app.state.repo
     view=repo.publication('get_card',story_id=story_id)
-    return {**view.model_dump(mode='json'),'ai_involvement_hint':ai_involvement_hint(repo,story_id)}
+    try:
+        hint=ai_involvement_hint(repo,story_id)
+    except READ_FAILURES:
+        hint=dict(UNKNOWN_HINT,scenes={})
+    return {**view.model_dump(mode='json'),'ai_involvement_hint':hint}
 
 
 @router.put('/api/stories/{story_id}/publication')

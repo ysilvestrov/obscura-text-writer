@@ -29,6 +29,7 @@ IMPORT = ManuscriptImportOrigin(file_name='book.docx', file_sha256='c' * 64,
 @pytest.mark.parametrize('chain,expected', [
     ([ref('m', 'manual')], 'manual'),
     ([ref('e', 'edited', source_run_id='run1')], 'generated'),
+    ([ref('e', 'edited')], 'generated'),
     ([ref('d', 'draft', external_origin=ExternalOrigin(client='Claude', model=None))], 'generated'),
     ([ref('m', 'manual', sha=SHA_B, parent=up('d')),
       ref('d', 'draft', sha=SHA_A, external_origin=ExternalOrigin(client='Claude'))], 'assisted'),
@@ -36,7 +37,7 @@ IMPORT = ManuscriptImportOrigin(file_name='book.docx', file_sha256='c' * 64,
     ([ref('g', 'draft', sha=SHA_A, parent=up('d'), ghost_rewrite=GHOST), ref('d', 'draft', sha=SHA_A, source_run_id='run1')],
      'assisted'),
     ([ref('m', 'manual', manuscript_import=IMPORT)], 'unknown'),
-], ids=['manual', 'edited_run', 'external_no_model', 'author_over_chat', 'model_kept_as_is', 'ghost', 'manuscript'])
+], ids=['manual', 'edited_run', 'edited_without_run', 'external_no_model', 'author_over_chat', 'model_kept_as_is', 'ghost', 'manuscript'])
 def test_classify_chain(chain, expected):
     assert classify_chain(chain) == expected
 
@@ -89,6 +90,13 @@ def test_walk_chain_cycle_is_unknown():
 def test_walk_chain_missing_parent_is_unknown():
     head = ref('a', 'manual', parent=up('gone'))
     assert walk_chain(head, lookup_from([head])) is None
+
+
+def test_walk_chain_unparsable_parent_is_unknown():
+    head = ref('a', 'manual', parent=up('bad'))
+    def lookup(id):
+        return VersionRef.model_validate_json('{"id": 1}')
+    assert walk_chain(head, lookup) is None
 
 
 def test_walk_chain_corrupt_parent_is_unknown():

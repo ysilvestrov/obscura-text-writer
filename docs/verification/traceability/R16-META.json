@@ -47,7 +47,10 @@
         "tests/publication/test_ai_hint.py::test_walk_chain_cycle_is_unknown",
         "tests/publication/test_ai_hint.py::test_walk_chain_missing_parent_is_unknown",
         "tests/publication/test_ai_hint.py::test_walk_chain_corrupt_parent_is_unknown",
-        "tests/web/test_publication_api.py::test_card_includes_ai_involvement_hint"
+        "tests/publication/test_ai_hint.py::test_walk_chain_unparsable_parent_is_unknown",
+        "tests/web/test_publication_api.py::test_card_includes_ai_involvement_hint",
+        "tests/web/test_publication_api.py::test_card_read_survives_missing_plan_file",
+        "tests/web/test_publication_api.py::test_card_hint_corrupt_parent_payload_is_unknown"
       ]
     }
   ]

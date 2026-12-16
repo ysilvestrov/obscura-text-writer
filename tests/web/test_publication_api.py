@@ -119,3 +119,38 @@ def test_card_includes_ai_involvement_hint(tmp_path):
         broken=client.get(base)
         assert broken.status_code==200
         assert broken.json()['ai_involvement_hint']=={'value':'unknown','reason':'imported_or_unknown','scenes':{'unknown':1}}
+
+
+def test_card_read_survives_missing_plan_file(tmp_path):
+    """R16-META-S05: the hint never reads the plan; a missing plan blob does not break the card GET."""
+    from storygen.authoring.imports import SourceFile,import_sources
+    from storygen.domain import SceneCreate, StoryCreate
+    from storygen.generation.dependencies import save_manual_prose
+    app=create_app(AppSettings(data_dir=tmp_path));repo=app.state.repo
+    story=repo.create_story(StoryCreate(title='Без плану'));scene=repo.create_scene(story.id,SceneCreate(title='Ранок'))
+    import_sources(repo,story.id,[SourceFile(name='plan.md',raw='Ідея твору.\n\nСцена 1: Ранок\nОпис'.encode(),kind='source_plan')])
+    save_manual_prose(repo,scene.id,'Ручна проза.',repo.get_scene(scene.id).revision)
+    plan=repo.get_version(repo.context_view(story.id).sources['source_plan'])
+    repo.files.resolve(plan.relative_path).unlink()
+    with TestClient(app,base_url='http://127.0.0.1:8765') as client:
+        response=client.get(f"/api/stories/{story.id}/publication")
+    assert response.status_code==200
+    assert response.json()['ai_involvement_hint']=={'value':'manual','reason':'all_manual','scenes':{'manual':1}}
+
+
+def test_card_hint_corrupt_parent_payload_is_unknown(tmp_path):
+    """R16-META-S05: a version row that no longer parses degrades the whole hint to `unknown`; the card GET stays 200.
+
+    The story's context view parses every version row, so the scene listing fails before any per-scene walk."""
+    from storygen.domain import SceneCreate, StoryCreate
+    from storygen.generation.dependencies import save_manual_prose
+    app=create_app(AppSettings(data_dir=tmp_path));repo=app.state.repo
+    story=repo.create_story(StoryCreate(title='Битий батько'));scene=repo.create_scene(story.id,SceneCreate(title='Ранок'))
+    first=save_manual_prose(repo,scene.id,'Перша ручна проза.',scene.revision)
+    save_manual_prose(repo,scene.id,'Друга ручна проза.',repo.get_scene(scene.id).revision)
+    with repo.db.connection() as db:
+        db.execute("UPDATE versions SET payload='{\"id\": 1}' WHERE id=?",(first.id,))
+    with TestClient(app,base_url='http://127.0.0.1:8765') as client:
+        response=client.get(f"/api/stories/{story.id}/publication")
+    assert response.status_code==200
+    assert response.json()['ai_involvement_hint']=={'value':'unknown','reason':'imported_or_unknown','scenes':{}}
