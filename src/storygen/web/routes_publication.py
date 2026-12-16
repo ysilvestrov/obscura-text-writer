@@ -79,7 +79,11 @@ def update_signature(id: str,body: SignatureUpdate,request: Request):
 
 @router.get('/api/stories/{story_id}/publication')
 def read_card(story_id: str,request: Request):
-    return request.app.state.repo.publication('get_card',story_id=story_id)
+    # R16-META-S05: the hint is computed on read and never written to the card; PUT has no such field.
+    from ..publication.ai_hint import ai_involvement_hint
+    repo=request.app.state.repo
+    view=repo.publication('get_card',story_id=story_id)
+    return {**view.model_dump(mode='json'),'ai_involvement_hint':ai_involvement_hint(repo,story_id)}
 
 
 @router.put('/api/stories/{story_id}/publication')

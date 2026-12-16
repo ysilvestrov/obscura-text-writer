@@ -96,3 +96,26 @@ def test_generate_cover_strips_text_before_limits(client):
         json={'palette':'ink','title':'Н'*300+'  ','cycle_title':' Цикл ','language':' uk '})
     assert response.status_code==200
     assert response.json()['width']==1600
+
+
+def test_card_includes_ai_involvement_hint(tmp_path):
+    """R16-META-S05: GET adds the hint from prose provenance; PUT ignores it and the card never stores it."""
+    from storygen.domain import SceneCreate, StoryCreate
+    from storygen.generation.dependencies import save_manual_prose
+    app=create_app(AppSettings(data_dir=tmp_path));repo=app.state.repo
+    story=repo.create_story(StoryCreate(title='Підказка'));scene=repo.create_scene(story.id,SceneCreate(title='Ранок'))
+    first=save_manual_prose(repo,scene.id,'Перша ручна проза.',scene.revision)
+    base=f"/api/stories/{story.id}/publication"
+    with TestClient(app,base_url='http://127.0.0.1:8765') as client:
+        view=client.get(base).json()
+        assert view['ai_involvement_hint']=={'value':'manual','reason':'all_manual','scenes':{'manual':1}}
+        body={'expected_revision':0,'data':{'title':'Назва'},'expected_signature_revisions':{}}
+        assert client.put(base,json=body).status_code==200
+        assert 'ai_involvement' not in client.get(base).json()['card']
+        save_manual_prose(repo,scene.id,'Друга ручна проза.',repo.get_scene(scene.id).revision)
+        assert client.get(base).json()['ai_involvement_hint']=={'value':'manual','reason':'all_manual','scenes':{'manual':1}}
+        with repo.db.connection() as db:
+            db.execute('DELETE FROM versions WHERE id=?',(first.id,))
+        broken=client.get(base)
+        assert broken.status_code==200
+        assert broken.json()['ai_involvement_hint']=={'value':'unknown','reason':'imported_or_unknown','scenes':{'unknown':1}}

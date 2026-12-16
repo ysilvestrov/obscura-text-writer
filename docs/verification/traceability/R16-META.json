@@ -33,6 +33,22 @@
       "tests": [
         "tests/storage/test_publication.py::test_ai_involvement_roundtrip_and_old_payload"
       ]
+    },
+    {
+      "id": "R16-META-S05",
+      "requirement": "R16-META",
+      "scope": "R-16a: картка, CAS, UI й cover integrity; не підтверджує ще не реалізовані формати.",
+      "tests": [
+        "tests/publication/test_ai_hint.py::test_classify_chain",
+        "tests/publication/test_ai_hint.py::test_classify_chain_oldest_author_version_is_assisted",
+        "tests/publication/test_ai_hint.py::test_hint_aggregate",
+        "tests/publication/test_ai_hint.py::test_walk_chain_follows_parents_from_head",
+        "tests/publication/test_ai_hint.py::test_walk_chain_step_limit",
+        "tests/publication/test_ai_hint.py::test_walk_chain_cycle_is_unknown",
+        "tests/publication/test_ai_hint.py::test_walk_chain_missing_parent_is_unknown",
+        "tests/publication/test_ai_hint.py::test_walk_chain_corrupt_parent_is_unknown",
+        "tests/web/test_publication_api.py::test_card_includes_ai_involvement_hint"
+      ]
     }
   ]
 }
