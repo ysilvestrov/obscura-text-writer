@@ -52,6 +52,7 @@
         "tests/web/test_publication_api.py::test_card_hint_story_without_prose",
         "tests/web/test_publication_api.py::test_card_hint_edited_over_author_draft_is_assisted",
         "tests/web/test_publication_api.py::test_card_hint_counts_scenes_and_skips_scenes_without_prose",
+        "tests/web/test_publication_api.py::test_card_hint_skips_trashed_scenes",
         "tests/web/test_publication_api.py::test_card_hint_is_never_stored",
         "tests/web/test_publication_api.py::test_card_read_survives_missing_plan_file",
         "tests/web/test_publication_api.py::test_card_hint_corrupt_version_payload_is_unknown",

@@ -130,9 +130,8 @@ def author_draft(client,scene_id,text):
 
 
 def take_prose(client,scene_id,text,source_version_id=None):
-    """The workbench's «take draft as prose» (source_version_id) or the author's own prose edit."""
-    body={'text':text,'expected_revision':client.app.state.repo.get_scene(scene_id).revision}
-    if source_version_id:body['source_version_id']=source_version_id
+    """The workbench's «take draft as prose» (source_version_id) or the author's own prose edit (None, as old clients)."""
+    body={'text':text,'expected_revision':client.app.state.repo.get_scene(scene_id).revision,'source_version_id':source_version_id}
     response=client.post(f'/api/scenes/{scene_id}/prose',json=body)
     assert response.status_code==200,response.text
     return response.json()['version']
@@ -201,6 +200,18 @@ def test_card_hint_counts_scenes_and_skips_scenes_without_prose(tmp_path):
         take_prose(client,first.id,'Анна відчинила скриньку.',draft['id'])
         take_prose(client,second.id,'Ручна проза.')
         assert hint(client,story.id)=={'value':'assisted','reason':'mixed','scenes':{'generated':1,'manual':1}}
+
+
+def test_card_hint_skips_trashed_scenes(tmp_path):
+    """R16-META-S05: only active scenes count; a trashed scene's prose does not reach the hint."""
+    app,repo,story,(first,second)=hint_workspace(tmp_path,('Ранок','День'))
+    with TestClient(app,base_url='http://127.0.0.1:8765') as client:
+        draft=chat_draft(client,first.id,'Анна відчинила скриньку.')
+        take_prose(client,first.id,'Анна відчинила скриньку.',draft['id'])
+        take_prose(client,second.id,'Ручна проза.')
+        trashed=client.post(f'/api/scenes/{second.id}/trash',json={'story_id':story.id,'expected_revision':repo.get_scene(second.id).revision})
+        assert trashed.status_code==200,trashed.text
+        assert hint(client,story.id)=={'value':'generated','reason':'all_generated','scenes':{'generated':1}}
 
 
 def test_card_hint_is_never_stored(tmp_path):

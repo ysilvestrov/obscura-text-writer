@@ -108,8 +108,8 @@ class Repo:
         return self.view
 
 
-def scene(id, prose=None):
-    return Scene(id=id, story_id='story', title=id, position=0, heads={'prose': prose} if prose else {})
+def scene(id, heads):
+    return Scene(id=id, story_id='story', title=id, position=0, heads=heads)
 
 
 def scene_ref(id, kind, scene_id, **extra):
@@ -118,7 +118,7 @@ def scene_ref(id, kind, scene_id, **extra):
 
 def test_hint_head_missing_from_the_snapshot_is_unknown_for_that_scene():
     # Not reachable through the API (a foreign key keeps a head's row), so the per-scene branch is pinned here.
-    view = StoryView([scene('s1', 'p1'), scene('s2', 'gone'), scene('s3')],
+    view = StoryView([scene('s1', {'prose': 'p1'}), scene('s2', {'prose': 'gone'}), scene('s3', {})],
                      [scene_ref('p1', 'manual', 's1'), scene_ref('d3', 'draft', 's3', source_run_id='run1')])
     assert ai_involvement_hint(Repo(view), 'story') == {'value': 'unknown', 'reason': 'imported_or_unknown',
                                                         'scenes': {'manual': 1, 'unknown': 1}}
@@ -126,7 +126,7 @@ def test_hint_head_missing_from_the_snapshot_is_unknown_for_that_scene():
 
 def test_hint_reads_each_scene_with_its_own_drafts():
     # A model draft of another scene does not make an author's scene assisted.
-    view = StoryView([scene('s1', 'p1'), scene('s2', 'p2')],
+    view = StoryView([scene('s1', {'prose': 'p1'}), scene('s2', {'prose': 'p2'})],
                      [scene_ref('d1', 'draft', 's1', external_origin=CHAT), scene_ref('p1', 'manual', 's1'),
                       scene_ref('p2', 'manual', 's2', sha=SHA_B)])
     assert ai_involvement_hint(Repo(view), 'story') == {'value': 'assisted', 'reason': 'mixed',
