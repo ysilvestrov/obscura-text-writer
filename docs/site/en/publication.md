@@ -20,6 +20,12 @@ All changes, the cover included, apply only with **Save card**. The card does no
 
 The card can also be filled in from a [chat client](mcp.md#publishing-from-the-chat). When you return to an open card page, it checks for changes from the chat or another tab by itself: a clean form is refreshed, while a form with unsaved edits stays and the page says "The publication card was changed elsewhere". A new signature appears in the directory at once unless you are editing a directory row.
 
+### AI involvement
+
+The **AI involvement** field is your statement of how the text was written. "Written by hand" — the text is yours; "AI-assisted" — AI wrote or rewrote it and you edited or reworked it; "AI-generated" — you accepted the model's text as it is; "Unknown" — you do not know or prefer not to say; "Not set" — the default, no statement yet. The field only labels the card and does not affect export, prose or evaluations.
+
+Next to it Obscura shows a **suggestion**: it only advises and never writes anything itself, and only you change the value in the card. To accept it, press **Use suggestion** and then **Save card**. The suggestion is counted for each active scene from its prose and drafts: prose where you took an Obscura or chat model draft without changes, and an Obscura edit of such a draft, is "AI-generated"; prose you changed after a model draft or an Obscura edit, and an Obscura edit on top of your own draft or a Ghost Mode rewrite, is "AI-assisted"; prose without any model draft or Obscura edit is "Written by hand". If every scene gives the same value, the suggestion is that value; if they differ, "AI-assisted". It suggests "Unknown" when the book has no prose yet, contains an imported manuscript, or the origin of even one scene is unknown.
+
 ## Synopsis and genre suggestions
 
 **Suggest** asks the Belletrist model to fill in an empty synopsis, genres and keywords from the story idea (the plan preamble) and the prose. Accepted prose for every scene is required, and a cloud model also needs a budget. Review the suggestion, press **Fill empty fields**, edit and **Save card**. Fields you have already filled in are not replaced. If the prose or the plan preamble changed, an outdated suggestion is not saved, and the form stays.

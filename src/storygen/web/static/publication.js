@@ -11,6 +11,8 @@ const form=document.querySelector('#publication-form');
 const save=document.querySelector('#publication-save');
 const status=document.querySelector('#publication-status');
 const scalar=['title','language','annotation','cycle_title','publication_date','publisher','isbn','rights','source_language'];
+// The hint comes with GET only; the PUT response has none, so it is kept apart from `view` (R16-META-S05).
+let aiHint=null;
 let view=null,library=[],authors=[],translators=[],coverId=null,signatureRevisions={};
 let dirty=false,busy=false,loading=false,edits=0;
 let acceptance=null;
@@ -71,10 +73,16 @@ function renderCover(){
   document.querySelector('#publication-cover-empty').hidden=!!coverId;
   state();
 }
+function renderAiHint(){
+  const line=document.querySelector('#publication-ai-hint'),apply=document.querySelector('#publication-ai-hint-apply');
+  line.hidden=!aiHint;apply.hidden=!aiHint?.value;
+  uiText(line,'textContent',()=>(aiHint?t(`publication.ai_hint.${aiHint.reason}`):''));
+}
 function fill(){
   for(const key of scalar)form.elements.namedItem(key).value=view.card[key]||'';
   form.elements.namedItem('cycle_number').value=view.card.cycle_number??'';
   form.elements.namedItem('keywords').value=view.card.keywords.join('\n');
+  form.elements.namedItem('ai_involvement').value=view.card.ai_involvement??'';
   for(const option of form.elements.namedItem('genres').options)option.selected=view.card.genres.includes(option.value);
   authors=[...view.card.author_ids];translators=[...view.card.translator_ids];coverId=view.card.cover_id;
   signatureRevisions=Object.fromEntries([...view.authors,...view.translators].map(item=>[item.id,item.revision]));
@@ -87,6 +95,7 @@ function collect(){
   result.keywords=form.elements.namedItem('keywords').value.split(/\r?\n/).map(item=>item.trim()).filter(Boolean);
   const number=form.elements.namedItem('cycle_number').value;
   result.cycle_number=number===''?null:Number(number);
+  result.ai_involvement=form.elements.namedItem('ai_involvement').value||null;
   return {...result,author_ids:[...authors],translator_ids:[...translators],cover_id:coverId};
 }
 async function refreshLibrary(){
@@ -128,7 +137,7 @@ async function load(){
   busy=true;loading=true;state(t("m_09fa21f2ecc7"));
   try{
     const [current,people]=await Promise.all([api(base),api('/api/publication-signatures?include_archived=true')]);
-    view=current;library=people.signatures;renderLibrary();fill();
+    view=current;aiHint=current.ai_involvement_hint??null;library=people.signatures;renderLibrary();fill();renderAiHint();
     void refreshSuggestions(true);
   }catch(error){notice(error.message,'error');state(t("m_2a71312f01a8"));}
   finally{busy=false;loading=false;renderPeople();state(view?undefined:t("m_300dfe2b0e8a"));}
@@ -147,6 +156,10 @@ form.onsubmit=async event=>{
     notice(sequence===edits?t("m_aaf45dc4267a"):t("m_1c03b9a2dfb8"));
   }catch(error){notice(error.message,'error');}
   finally{busy=false;renderPeople();state();}
+};
+document.querySelector('#publication-ai-hint-apply').onclick=()=>{
+  if(!view||busy||!aiHint?.value)return;
+  form.elements.namedItem('ai_involvement').value=aiHint.value;changed();
 };
 for(const role of ['author','translator']){
   const choice=document.querySelector(`#publication-${role}-choice`);
@@ -294,6 +307,8 @@ async function syncFromOutside(){
   try{
     const [current,people]=await Promise.all([api(base),api('/api/publication-signatures?include_archived=true')]);
     if(!view)return;
+    // R16-META-S05: prose changes elsewhere move the hint, not the card revision; only the hint line follows them.
+    aiHint=current.ai_involvement_hint??null;renderAiHint();
     const decision=externalPublicationChange({loadedRevision:view.card.revision,freshRevision:current.card.revision,formDirty:dirty,busy,
       loadedLibrary:library,freshLibrary:people.signatures,libraryDirty:libraryDirty()});
     if(decision.reloadCard){await load();return;}
