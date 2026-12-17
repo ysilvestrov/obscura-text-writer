@@ -92,7 +92,7 @@ def test_structured_proposal_warning_survives_worker_reload(tmp_path,opening,clo
     assert attempts[0].state=='needs_review' and attempts[0].context['planner_warnings']==expected_warnings
     assert reopened.files.read_partial(attempts[0].partial_path)==raw
     assert [e.data for e in reopened.list_run_events(run.id) if e.type == 'context_warning'] == [{'warnings': expected_warnings, 'stage': 'brief', 'scene_id': scene.id}]
-    assert diagnostic(WARNING, 'en') == 'Dramaturg: structured proposed_changes were converted to text with scene numbers; proposals require explicit acceptance.'
+    assert diagnostic(WARNING, 'en') == 'Plotter: structured proposed_changes were converted to text with scene numbers; proposals require explicit acceptance.'
 
 
 def test_mixed_invalid_proposals_do_not_partially_normalize_or_warn():
