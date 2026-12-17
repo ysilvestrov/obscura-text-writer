@@ -42,7 +42,7 @@ A local provider needs no key. Keys stay on your computer; do not publish the `.
 
 ### A key in the settings instead of `.env`
 
-You can also enter the key in the application: **Settings → Models**, the "Provider key" block under the provider and model fields (the evaluator and helper classification settings have the same block). The key is kept in the Windows credential store, works at once without a restart, and is never shown again: you only see where it comes from.
+You can also enter the key in the application: **Settings → Models**, the "Provider key" block under the provider and model fields (the helper classification settings have the same block). The key is kept in the Windows credential store, works at once without a restart, and is never shown again: you only see where it comes from.
 
 - If a key exists both in `.env` and in the store, the one from `.env` is used; the block says so.
 - A key in the store belongs to the variable name ("Connection parameters" → "Environment variable with the key") and is shared by all your stories and data folders on this computer.

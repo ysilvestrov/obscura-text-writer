@@ -18,9 +18,9 @@ If there are many scenes, click the **Scenes** heading with their count: the lis
 ## Top row
 
 - **Characters** opens the character cards on a separate page.
-- **Settings** opens the models, writing, evaluator and budget for this story.
+- **Settings** opens the models, writing and budget for this story.
 - **Add scene** creates a scene right after the open one (at the end of the list if no scene is open) and fills its outline from a template right away. Location, characters, key realisation and emotional focus are carried over from the previous scene's outline; its "End" becomes the "Start" of the new scene, and its "What happens" becomes "Previously". "End", "What happens" and the three "Beats" items stay empty. The number in the heading is the new scene's place in the list; the numbers in the outlines of the following scenes move on. A scene added at the end gets the number after the previous scene's number. In a Ukrainian story the outline labels are Ukrainian. Whatever the previous outline lacks stays empty; you can correct everything in the outline straight away.
-- The **☰ Story actions** menu holds everything that concerns the whole story: **Book validation** with the number of invalid scenes ([book validation](#validating-the-book)), **Build memory (scenes: N)** when some scenes have no valid memory and all of them up to the end of the book already have prose ([building the book memory](memory.md#building-the-book-memory)), **Accept all prose as the author's** (when the prose of at least one scene is unchecked), **Card and publication**, **Export…**, **Import editor's revision (DOCX)…** ([editor’s revision import](publication.md#importing-the-editors-revision-docx)), story evaluation and reports (when an evaluator is configured), the budget line and **Rename story**. The menu works from the keyboard; `Escape` closes it.
+- The **☰ Story actions** menu holds everything that concerns the whole story: **Book validation** with the number of invalid scenes ([book validation](#validating-the-book)), **Build memory (scenes: N)** when some scenes have no valid memory and all of them up to the end of the book already have prose ([building the book memory](memory.md#building-the-book-memory)), **Accept all prose as the author's** (when the prose of at least one scene is unchecked), **Card and publication**, **Export…**, **Import editor's revision (DOCX)…** ([editor’s revision import](publication.md#importing-the-editors-revision-docx)), the budget line and **Rename story**. The menu works from the keyboard; `Escape` closes it.
 
 ![Story actions menu](../../images/site/en/story-menu-desktop.png)
 
@@ -141,7 +141,7 @@ The **Full screen** button in the row with **Save** spreads the text over the wh
 
 ## Scene sections
 
-On the right, the **Scene settings** section (participants, narrator, word target, scene age rating) and the **Scene evaluation** section collapse and remember their state. Evaluation is hidden when the evaluator is off.
+On the right, the **Scene settings** section (participants, narrator, word target, scene age rating) collapses and remembers its state.
 
 On a phone the sections go below the editor, and the top-row buttons show icons only.
 

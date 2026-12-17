@@ -42,7 +42,7 @@ The chat gets thirty-six tools:
 - **run status**: what is happening with a run now, its result, and cancelling a run the chat started;
 - **guide**: the steps of the Obscura skills for chat clients that do not have the skills installed (see [Obscura skills](#obscura-skills)).
 
-The chat cannot delete stories or scenes, move them to the trash, reorder scenes, run generation, synopsis suggestions or the evaluator, or change prompts, the evaluator, the budget and keys.
+The chat cannot delete stories or scenes, move them to the trash, reorder scenes, run generation or synopsis suggestions, or change prompts, the budget and keys.
 
 ## Installation
 
@@ -283,7 +283,7 @@ The draft can also be requested as an **outline**: a step-by-step plan of the sc
 - First the chat shows a preview: which models will work, how many calls there will be, warnings and the remaining story budget. It starts the run only after your consent in the chat.
 - **A run costs money** at the rates of the role models. Cloud providers need a story budget limit, as for the buttons. The chat can pass a limit for one run. For stages Obscura does not estimate the amount in advance: the preview shows the models and the budget.
 - The run goes in the background. The chat checks its status with a separate request; it reads the finished text like other scene texts, and card suggestions come with the run status.
-- The chat can cancel only a run it started itself. Pausing, resuming, your runs, a whole scene, the rest of the story, preparation and evaluation stay with you: Obscura refuses such requests from the chat.
+- The chat can cancel only a run it started itself. Pausing, resuming, your runs, a whole scene, the rest of the story and preparation stay with you: Obscura refuses such requests from the chat.
 - If the previous memory needs your confirmation, the memory stage does not start: the chat advises you to confirm it in Obscura.
 - You accept changes that wait for your decision in Obscura, as after a run started with a button.
 

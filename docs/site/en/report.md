@@ -7,7 +7,7 @@ Here you can report a model result that breaks the [Terms of Use](legal.md) or t
 Write to [report@obscurawriter.com](mailto:report@obscurawriter.com). It helps to include:
 
 - the application version and where it is installed: Microsoft Store (the version is shown in Windows "Settings → Apps → Installed apps") or a working copy from GitHub;
-- the provider and model of the stage, and the stage itself (plan, brief, draft, editing, memory, evaluation);
+- the provider and model of the stage, and the stage itself (plan, brief, draft, editing, memory);
 - what happened and what you expected: for example, the model produced forbidden content despite the story's age rating, or the character age safeguard did not trigger;
 - a short excerpt of the result, only if the report cannot be understood without it.
 

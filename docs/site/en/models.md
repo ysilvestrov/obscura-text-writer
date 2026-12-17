@@ -1,6 +1,6 @@
 # Models, roles and budget
 
-Four roles prepare a scene: the **Dramaturg** writes the outline and brief, the **Belletrist** writes the draft and suggests the book synopsis, the **Redactor** suggests changes, and the **Archivist** records what happened. A fifth role, the **Inspector**, writes nothing: on your request it checks that the scene’s brief, prose and memory match each other ([Inspector](#inspector)). Each role can have its own model. The [evaluator](evaluator.md) is configured separately.
+Four roles prepare a scene: the **Dramaturg** writes the outline and brief, the **Belletrist** writes the draft and suggests the book synopsis, the **Redactor** suggests changes, and the **Archivist** records what happened. A fifth role, the **Inspector**, writes nothing: on your request it checks that the scene’s brief, prose and memory match each other ([Inspector](#inspector)). Each role can have its own model.
 
 ![Model settings](../../images/site/en/settings-models-desktop.png)
 
@@ -132,7 +132,7 @@ The **Saved model presets** block stores the settings of the roles together with
 2. Expand **Save current settings or import a preset**, enter a name and press **Save preset**.
 3. In another story choose the preset and version, press **Preview preset**, check the models and limits, and apply it. Unsaved form changes will be lost.
 
-**Export JSON** and file import work without model calls. The JSON contains no keys, only environment variable names: on another computer add the key to `.env` separately. Do not put a key in a model name or a prompt. The evaluator can be added to a preset, but not its calibration.
+**Export JSON** and file import work without model calls. The JSON contains no keys, only environment variable names: on another computer add the key to `.env` separately. Do not put a key in a model name or a prompt.
 
 Role settings and the writing profile can also be changed from a [chat client](mcp.md#settings-from-the-chat). When you return to an open settings page, it checks for changes from the chat or another tab by itself: without unsaved edits the page refreshes, and with edits it stays and says "Settings were changed elsewhere".
 
