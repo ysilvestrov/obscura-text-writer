@@ -137,6 +137,14 @@ setLocale('en');assert.equal(aiHintText.textContent,'Suggestion: AI text with th
 aiApply.onclick();assert.equal(fields.ai_involvement.value,'ai_edited');
 await form.onsubmit({preventDefault(){}});
 assert.equal(lastSave.data.ai_involvement,'ai_edited');
+// R16-META-S05: the author's text edited by AI (every scene assisted) has its own reason and advises assisted.
+aiHint={value:'assisted',reason:'author_with_ai_edits',scenes:{assisted:2}};
+await nodes['#publication-reload'].onclick();await tick();await tick();
+assert.equal(aiHintText.textContent,'Підказка: текст автора з правками ШІ');
+setLocale('en');assert.equal(aiHintText.textContent,'Suggestion: the author\'s text with AI edits');setLocale('uk');
+aiApply.onclick();assert.equal(fields.ai_involvement.value,'assisted');
+await form.onsubmit({preventDefault(){}});
+assert.equal(lastSave.data.ai_involvement,'assisted');
 aiHint={value:'generated',reason:'all_generated',scenes:{generated:3}};
 await nodes['#publication-reload'].onclick();await tick();await tick();
 // R16-COVER-S04: generating from a clean card alone makes it dirty, and Save sends the generated cover_id.

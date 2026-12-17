@@ -166,14 +166,14 @@ def test_card_hint_author_draft_edited_by_author_is_manual(tmp_path):
         assert hint(client,story.id)=={'value':'manual','reason':'all_manual','scenes':{'manual':1}}
 
 
-def test_card_hint_model_draft_changed_by_author_is_assisted(tmp_path):
-    """R16-META-S05: prose the author changed after a model draft is assisted."""
+def test_card_hint_model_draft_changed_by_author_is_ai_edited(tmp_path):
+    """R16-META-S05: prose the author changed after a model draft is the model's text with the author's edits."""
     app,repo,story,(scene,)=hint_workspace(tmp_path)
     with TestClient(app,base_url='http://127.0.0.1:8765') as client:
         draft=chat_draft(client,scene.id,'Анна відчинила скриньку.')
         take_prose(client,scene.id,'Анна відчинила скриньку.',draft['id'])
         take_prose(client,scene.id,'Анна обережно відчинила стару скриньку.')
-        assert hint(client,story.id)=={'value':'ai_edited','reason':'ai_with_author_edits','scenes':{'assisted':1}}
+        assert hint(client,story.id)=={'value':'ai_edited','reason':'ai_with_author_edits','scenes':{'ai_edited':1}}
 
 
 def test_card_hint_story_without_prose(tmp_path):
@@ -192,7 +192,7 @@ def test_card_hint_edited_over_author_draft_is_assisted(tmp_path):
         draft=author_draft(client,scene.id,'Анна відчинила скриньку.')
         edited=repo.save_version(story.id,scene.id,'edited','Анна відчинила скриньку й завмерла.',[draft['id']],source_run_id='run1')
         repo.set_head(scene.id,'prose',edited.id,repo.get_scene(scene.id).revision)
-        assert hint(client,story.id)=={'value':'ai_edited','reason':'ai_with_author_edits','scenes':{'assisted':1}}
+        assert hint(client,story.id)=={'value':'assisted','reason':'author_with_ai_edits','scenes':{'assisted':1}}
 
 
 def test_card_hint_author_tweak_of_edited_prose_is_assisted(tmp_path):
@@ -205,7 +205,7 @@ def test_card_hint_author_tweak_of_edited_prose_is_assisted(tmp_path):
         repo.set_head(scene.id,'prose',edited.id,repo.get_scene(scene.id).revision)
         prose=take_prose(client,scene.id,'Анна відчинила скриньку й надовго завмерла.')
         assert prose['kind']=='manual'
-        assert hint(client,story.id)=={'value':'ai_edited','reason':'ai_with_author_edits','scenes':{'assisted':1}}
+        assert hint(client,story.id)=={'value':'assisted','reason':'author_with_ai_edits','scenes':{'assisted':1}}
 
 
 def test_card_hint_editor_loop_copy_of_hand_written_prose_is_manual(tmp_path):

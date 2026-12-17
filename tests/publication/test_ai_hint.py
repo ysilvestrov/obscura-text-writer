@@ -31,10 +31,13 @@ def head_and(head, *others):
     # Manual head with the text of a draft: that draft decides.
     head_and(ref('h', 'manual', at=5), ref('d', 'draft', at=1, external_origin=CHAT)) + ('generated',),
     head_and(ref('h', 'manual', at=5), ref('d', 'draft', at=1, source_run_id='run1')) + ('generated',),
-    head_and(ref('h', 'manual', at=5), ref('d', 'draft', at=1, ghost_rewrite=GHOST)) + ('assisted',),
+    head_and(ref('h', 'manual', at=5), ref('d', 'draft', at=1, ghost_rewrite=GHOST)) + ('ai_edited',),
     head_and(ref('h', 'manual', at=5), ref('d', 'draft', at=1)) + ('manual',),
-    # Manual head with its own text: any model draft of the scene makes it assisted.
-    head_and(ref('h', 'manual', sha=SHA_B, at=5), ref('d', 'draft', at=1, external_origin=CHAT)) + ('assisted',),
+    # Manual head with its own text: a model draft of the scene makes it the model's text with the author's edits; an
+    # Obscura edit without a model draft makes it the author's text edited by AI.
+    head_and(ref('h', 'manual', sha=SHA_B, at=5), ref('d', 'draft', at=1, external_origin=CHAT)) + ('ai_edited',),
+    head_and(ref('h', 'manual', sha=SHA_B, at=5), ref('d', 'draft', at=1, external_origin=CHAT),
+             ref('e', 'edited', sha=SHA_C, at=3, inputs=['d'], source_run_id='run1')) + ('ai_edited',),
     head_and(ref('h', 'manual', sha=SHA_B, at=5), ref('d', 'draft', at=1)) + ('manual',),
     head_and(ref('h', 'manual', sha=SHA_B, at=5), ref('d', 'draft', at=1),
              ref('e', 'edited', sha=SHA_A, at=3, inputs=['d'], source_run_id='run1')) + ('assisted',),
@@ -48,7 +51,7 @@ def head_and(head, *others):
     head_and(ref('h', 'edited', sha=SHA_B, at=5, inputs=['a']), ref('m', 'draft', at=3, source_run_id='run1'),
              ref('a', 'draft', at=1)) + ('assisted',),
     head_and(ref('h', 'edited', sha=SHA_B, at=5, inputs=['g']), ref('g', 'draft', at=1, ghost_rewrite=GHOST))
-    + ('assisted',),
+    + ('ai_edited',),
     head_and(ref('h', 'edited', sha=SHA_B, at=5), ref('a', 'draft', at=1),
              ref('m', 'draft', sha=SHA_C, at=3, external_origin=CHAT),
              ref('later', 'draft', at=7)) + ('generated',),
@@ -63,7 +66,7 @@ def head_and(head, *others):
     head_and(ref('h', 'manual', at=5), ref('a', 'draft', at=1), ref('copy', 'draft', at=3, external_origin=CHAT))
     + ('manual',),
     head_and(ref('h', 'manual', at=5), ref('g', 'draft', at=1, ghost_rewrite=GHOST),
-             ref('copy', 'draft', at=3, source_run_id='loop')) + ('assisted',),
+             ref('copy', 'draft', at=3, source_run_id='loop')) + ('ai_edited',),
     head_and(ref('h', 'edited', sha=SHA_B, at=5, inputs=['copy']), ref('p', 'manual', at=1),
              ref('copy', 'draft', at=3, source_run_id='loop')) + ('assisted',),
     # Equal created_at: the version saved later in storage order is the later one.
@@ -74,7 +77,7 @@ def head_and(head, *others):
     head_and(ref('h', 'manual', sha=SHA_B, at=5), ref('old', 'manual', at=1, manuscript_import=IMPORT),
              ref('d', 'draft', at=3, source_run_id='run1')) + ('unknown',),
 ], ids=['manual_kept_chat_draft', 'manual_kept_run_draft', 'manual_kept_ghost_draft', 'manual_kept_author_draft',
-        'manual_changed_over_model', 'manual_changed_over_author', 'manual_changed_over_edited', 'manual_without_drafts', 'restored_model_text',
+        'manual_changed_over_model', 'manual_changed_over_model_and_edited', 'manual_changed_over_author', 'manual_changed_over_edited', 'manual_without_drafts', 'restored_model_text',
         'edited_named_model', 'edited_named_author', 'edited_named_ghost', 'edited_newest_before_is_model',
         'edited_newest_before_is_author', 'edited_only_later_draft', 'edited_without_drafts', 'copy_of_manual_head',
         'copy_of_earlier_manual_then_changed', 'chat_copy_of_author_draft', 'copy_of_ghost_draft', 'edited_over_copy',
@@ -103,9 +106,13 @@ def test_hint_aggregate():
     assert aggregate(['generated', 'unknown']) == ('unknown', 'imported_or_unknown')
     assert aggregate([]) == ('unknown', 'no_prose')
     assert aggregate(['generated', 'generated']) == ('generated', 'all_generated')
-    assert aggregate(['assisted']) == ('ai_edited', 'ai_with_author_edits')
-    assert aggregate(['generated', 'assisted']) == ('ai_edited', 'ai_with_author_edits')
-    assert aggregate(['assisted', 'assisted']) == ('ai_edited', 'ai_with_author_edits')
+    assert aggregate(['ai_edited']) == ('ai_edited', 'ai_with_author_edits')
+    assert aggregate(['ai_edited', 'generated']) == ('ai_edited', 'ai_with_author_edits')
+    assert aggregate(['ai_edited', 'manual']) == ('assisted', 'mixed')
+    assert aggregate(['assisted']) == ('assisted', 'author_with_ai_edits')
+    assert aggregate(['assisted', 'assisted']) == ('assisted', 'author_with_ai_edits')
+    assert aggregate(['generated', 'assisted']) == ('assisted', 'mixed')
+    assert aggregate(['ai_edited', 'assisted']) == ('assisted', 'mixed')
     assert aggregate(['manual', 'assisted']) == ('assisted', 'mixed')
     assert aggregate(['manual', 'assisted', 'generated']) == ('assisted', 'mixed')
 
@@ -154,3 +161,23 @@ def test_hint_reads_each_scene_with_its_own_drafts():
                       scene_ref('p2', 'manual', 's2', sha=SHA_B)])
     assert ai_involvement_hint(Repo(view), 'story') == {'value': 'assisted', 'reason': 'mixed',
                                                         'scenes': {'generated': 1, 'manual': 1}}
+
+
+def test_hint_ghost_rewrite_scene_is_ai_edited():
+    # The author rewrote a model draft in Ghost Mode and took the rewrite as prose.
+    view = StoryView([scene('s1', {'prose': 'p1'})],
+                     [scene_ref('m', 'draft', 's1', sha=SHA_B, source_run_id='run1'),
+                      scene_ref('g', 'draft', 's1', at=2, ghost_rewrite=GHOST), scene_ref('p1', 'manual', 's1', at=3)])
+    assert ai_involvement_hint(Repo(view), 'story') == {'value': 'ai_edited', 'reason': 'ai_with_author_edits',
+                                                        'scenes': {'ai_edited': 1}}
+
+
+def test_hint_book_of_author_drafts_edited_by_obscura_is_assisted():
+    # Every scene is the author's own draft under the Obscura editor: the author's text edited by AI, not ai_edited.
+    view = StoryView([scene('s1', {'prose': 'e1'}), scene('s2', {'prose': 'e2'})],
+                     [scene_ref('a1', 'draft', 's1'), scene_ref('e1', 'edited', 's1', sha=SHA_B, at=2, inputs=['a1'],
+                                                              source_run_id='run1'),
+                      scene_ref('a2', 'draft', 's2', sha=SHA_C), scene_ref('e2', 'edited', 's2', at=2, inputs=['a2'],
+                                                                       source_run_id='run2')])
+    assert ai_involvement_hint(Repo(view), 'story') == {'value': 'assisted', 'reason': 'author_with_ai_edits',
+                                                        'scenes': {'assisted': 2}}

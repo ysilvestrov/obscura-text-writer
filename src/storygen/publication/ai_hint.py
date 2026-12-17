@@ -7,7 +7,8 @@ from typing import Iterable, Literal
 from ..domain import VersionRef
 from ..publication_models import AiInvolvement
 
-HintReason = Literal['no_prose', 'imported_or_unknown', 'all_manual', 'all_generated', 'mixed', 'ai_with_author_edits']
+HintReason = Literal['no_prose', 'imported_or_unknown', 'all_manual', 'all_generated', 'mixed', 'ai_with_author_edits',
+                     'author_with_ai_edits']
 
 # A read failure in storage (missing row or file, unparsable payload, StorageCorruption) — the hint degrades, the card
 # read does not fail. pydantic's ValidationError and StorageCorruption are both ValueError.
@@ -34,9 +35,10 @@ def _model_drafts(versions: list[VersionRef]) -> frozenset[str]:
 
 
 def _draft_value(draft: VersionRef, author: AiInvolvement, models: frozenset[str]) -> AiInvolvement:
-    """What the draft a prose head came from says: Ghost Mode is an author rewrite of a model draft."""
+    """What the draft a prose head came from says: Ghost Mode is the author's rewrite of a model draft, so the model's
+    text with the author's edits."""
     if draft.ghost_rewrite is not None:
-        return 'assisted'
+        return 'ai_edited'
     return 'generated' if draft.id in models else author
 
 
@@ -78,9 +80,11 @@ def classify_scene(head: VersionRef, versions: list[VersionRef]) -> AiInvolvemen
     kept = _same_text(head, drafts, models)
     if kept is not None:
         return _draft_value(kept, 'manual', models)
-    # The author's own text over a model: any model draft or any Obscura edit of the scene's prose.
-    touched = bool(models) or any(v.kind == 'edited' for v in versions)
-    return 'assisted' if touched else 'manual'
+    # The author changed the text over a model draft: the model's text with the author's edits. Without a model draft,
+    # an Obscura edit of the scene's prose makes it the author's text edited by AI.
+    if models:
+        return 'ai_edited'
+    return 'assisted' if any(v.kind == 'edited' for v in versions) else 'manual'
 
 
 def aggregate(values: list[AiInvolvement]) -> tuple[AiInvolvement, HintReason]:
@@ -94,11 +98,12 @@ def aggregate(values: list[AiInvolvement]) -> tuple[AiInvolvement, HintReason]:
         return 'manual', 'all_manual'
     if present == {'generated'}:
         return 'generated', 'all_generated'
-    # Mixed only when hand-written scenes sit next to scenes with AI; otherwise every scene is AI text, some of it
-    # with the author's edits.
-    if 'manual' in present:
-        return 'assisted', 'mixed'
-    return 'ai_edited', 'ai_with_author_edits'
+    # The model's text, some of it with the author's edits; the author's text edited by AI; anything else is mixed.
+    if present <= {'ai_edited', 'generated'}:
+        return 'ai_edited', 'ai_with_author_edits'
+    if present == {'assisted'}:
+        return 'assisted', 'author_with_ai_edits'
+    return 'assisted', 'mixed'
 
 
 def _scene_value(view, head_id: str, versions: list[VersionRef]) -> AiInvolvement:
