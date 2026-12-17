@@ -86,10 +86,14 @@ def create_app(settings: AppSettings, *, gateway_factory=None,evaluator_factory=
         # STORE-MCP-001 S07: the Store form preselects «the chat writes».
         from .. import build_edition
         return build_edition.current().edition
+    def evaluator_available():
+        # BUILD-EDITION-001-S11: the Store build renders no evaluator settings or preset checkbox.
+        from .. import build_edition
+        return build_edition.current().evaluator
     def app_window():
         # DESKTOP-001-S08: only the desktop window sends external links to the browser.
         return getattr(app.state,'app_window',None) is not None
-    app.state.templates.env.globals.update(t=ui_translate,ui_locale=request_locale,app_links=app_links,long_prose=long_prose,series_screen=series_screen,series_open=series_open,edition=edition,app_window=app_window,roles=ROLES,role_label_keys=ROLE_LABEL_KEYS)
+    app.state.templates.env.globals.update(t=ui_translate,ui_locale=request_locale,app_links=app_links,long_prose=long_prose,series_screen=series_screen,series_open=series_open,edition=edition,evaluator_available=evaluator_available,app_window=app_window,roles=ROLES,role_label_keys=ROLE_LABEL_KEYS)
     app.mount("/static",StaticFiles(directory=str(root.joinpath("static"))),name="static")
 
     def error_response(request,detail,status_code):

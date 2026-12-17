@@ -130,3 +130,26 @@ def test_store_readiness_names_no_evaluator(tmp_path, store_edition):
     story, scene = ready_story(repo)
     result = preview(repo, RunRequest(story_id=story.id, mode='scene', scene_id=scene.id))
     assert (result['ready'], result['evaluator'], result['calls']) == (True, None, 4)
+
+
+SETTINGS_MARKERS = ('data-settings-nav="evaluator"', '<option value="evaluator"', 'data-settings-section="evaluator"',
+                    'name="include_evaluator"', 'data-evaluator="on"')
+
+
+@pytest.mark.req('BUILD-EDITION-001')
+def test_store_settings_page_renders_no_evaluator(tmp_path, store_edition):
+    app = create_app(AppSettings(data_dir=tmp_path))
+    story, _ = configured(app.state.repo)
+    with TestClient(app, base_url='http://127.0.0.1:8765') as client:
+        page = client.get(f'/stories/{story.id}/settings').text
+    assert [marker in page for marker in SETTINGS_MARKERS] == [False] * 5
+    assert 'data-evaluator="off"' in page
+
+
+@pytest.mark.req('BUILD-EDITION-001')
+def test_full_settings_page_renders_the_evaluator(tmp_path):
+    app = create_app(AppSettings(data_dir=tmp_path))
+    story, _ = configured(app.state.repo)
+    with TestClient(app, base_url='http://127.0.0.1:8765') as client:
+        page = client.get(f'/stories/{story.id}/settings').text
+    assert [marker in page for marker in SETTINGS_MARKERS] == [True] * 5

@@ -148,8 +148,15 @@
         "tests/generation/test_accepted_resume.py::test_store_continue_ignores_evaluator_block",
         "tests/authoring/test_role_profiles.py::test_store_previews_and_applies_preset_without_its_evaluator",
         "tests/authoring/test_role_profiles.py::test_store_refuses_to_capture_the_evaluator",
-        "tests/authoring/test_role_profiles.py::test_full_lists_preset_with_its_evaluator"
-      ]
+        "tests/authoring/test_role_profiles.py::test_full_lists_preset_with_its_evaluator",
+        "tests/web/test_evaluation_store.py::test_store_settings_page_renders_no_evaluator",
+        "tests/web/test_evaluation_store.py::test_full_settings_page_renders_the_evaluator",
+        "tests/web/test_role_profile_ui.py::test_store_preset_preview_and_capture_without_evaluator"
+      ],
+      "manual": {
+        "procedure": "docs/verification/manual.md#evaluator-store-browser",
+        "reason": "Робочий простір (evaluation.js) і перехід за посиланням на розділ налаштувань перевіряє браузерна специфікація, яку gate не запускає."
+      }
     }
   ]
 }

@@ -13,4 +13,7 @@ drafts.register('evaluation',{value:0});drafts.setError('evaluation','network');
 assert.equal(settingsSignature({b:null,a:0}),settingsSignature({a:0,b:null}));assert.notEqual(settingsSignature({a:null}),settingsSignature({a:0}));
 assert.deepEqual(settingsRoute('?section=other&role=editor'),{section:'models',role:'editor'});
 assert.deepEqual(settingsRoute('?section=budget&role=bad'),{section:'budget',role:'planner'});
+// BUILD-EDITION-001-S11: a section the page does not render (the Store build has no evaluator) opens the models.
+assert.deepEqual(settingsRoute('?section=evaluator',['writing','models','budget','profiles']),{section:'models',role:'planner'});
+assert.deepEqual(settingsRoute('?section=evaluator',['writing','models','evaluator','budget','profiles']),{section:'evaluator',role:'planner'});
 console.log('Settings draft registry regressions passed');

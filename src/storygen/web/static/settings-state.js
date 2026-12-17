@@ -4,9 +4,10 @@ export function settingsSignature(value){
   if(value&&typeof value==='object')return '{'+Object.keys(value).sort().map(k=>JSON.stringify(k)+':'+settingsSignature(value[k])).join(',')+'}';
   return JSON.stringify(value);
 }
-export function settingsRoute(search){
+// sections: the settings sections the page has (BUILD-EDITION-001-S11: the Store build renders no evaluator section).
+export function settingsRoute(search,sections=['writing','models','evaluator','budget','profiles']){
   const query=new URLSearchParams(search),role=ROLES.includes(query.get('role'))?query.get('role'):'planner';
-  const section=['writing','models','evaluator','budget','profiles'].includes(query.get('section'))?query.get('section'):'models';
+  const section=sections.includes(query.get('section'))?query.get('section'):'models';
   return {section,role};
 }
 export class SettingsDrafts{
