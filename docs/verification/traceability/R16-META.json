@@ -34,6 +34,7 @@
         "tests/storage/test_publication.py::test_ai_involvement_roundtrip_and_old_payload",
         "tests/web/test_publication_api.py::test_publication_page_ai_involvement_radios",
         "tests/web/test_publication_api.py::test_publication_ai_involvement_labels_in_both_languages",
+        "tests/web/test_workspace_toolbar_css.py::test_ai_involvement_radio_sits_in_a_row_with_its_caption",
         "tests/storage/test_publication.py::test_ai_involvement_accepts_each_declared_value",
         "tests/storage/test_publication.py::test_ai_involvement_refuses_near_misses"
       ]

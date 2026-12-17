@@ -11,8 +11,12 @@ SHA_A = 'a' * 64
 SHA_B = 'b' * 64
 SHA_C = 'c' * 64
 CHAT = ExternalOrigin(client='Claude', model=None)
-GHOST = GhostRewriteStats(source_draft_id='d0', blocks=3, blocks_written=3, blocks_skipped=0, peeks=0, peek_ms=0,
-    pastes_blocked=0, min_block_chars=200)
+def ghost(source):
+    return GhostRewriteStats(source_draft_id=source, blocks=3, blocks_written=3, blocks_skipped=0, peeks=0, peek_ms=0,
+                             pastes_blocked=0, min_block_chars=200)
+
+
+GHOST = ghost('d0')  # its source is not among the scene's versions
 IMPORT = ManuscriptImportOrigin(file_name='book.docx', file_sha256='c' * 64,
     imported_at=datetime(2026, 12, 1, tzinfo=timezone.utc))
 
@@ -72,6 +76,20 @@ def head_and(head, *others):
     # Equal created_at: the version saved later in storage order is the later one.
     (ref('h', 'manual', at=1), [ref('h', 'manual', at=1), ref('copy', 'draft', at=1, source_run_id='loop')], 'manual'),
     (ref('h', 'manual', at=1), [ref('m', 'draft', at=1, source_run_id='run1'), ref('h', 'manual', at=1)], 'generated'),
+    # A Ghost Mode rewrite is the model's text only when its source is the model's prose; an outline is not.
+    head_and(ref('h', 'manual', at=5), ref('m', 'draft', sha=SHA_C, at=1, source_run_id='run1'),
+             ref('g', 'draft', at=2, ghost_rewrite=ghost('m'))) + ('ai_edited',),
+    head_and(ref('h', 'manual', at=5), ref('o', 'draft', sha=SHA_C, at=1, source_run_id='run1', draft_form='outline'),
+             ref('g', 'draft', at=2, ghost_rewrite=ghost('o'))) + ('assisted',),
+    head_and(ref('h', 'manual', at=5), ref('a', 'draft', sha=SHA_C, at=1),
+             ref('g', 'draft', at=2, ghost_rewrite=ghost('a'))) + ('assisted',),
+    head_and(ref('h', 'manual', at=5), ref('g', 'draft', at=2, ghost_rewrite=ghost('gone'))) + ('ai_edited',),
+    head_and(ref('h', 'edited', sha=SHA_B, at=5, inputs=['g']),
+             ref('o', 'draft', sha=SHA_C, at=1, source_run_id='run1', draft_form='outline'),
+             ref('g', 'draft', at=2, ghost_rewrite=ghost('o'))) + ('assisted',),
+    # A model outline is AI involvement but not the model's prose: the author's text over it is assisted.
+    head_and(ref('h', 'manual', sha=SHA_B, at=5),
+             ref('o', 'draft', sha=SHA_C, at=1, source_run_id='run1', draft_form='outline')) + ('assisted',),
     # An imported manuscript anywhere in the scene's prose: unknown.
     head_and(ref('h', 'manual', at=5, manuscript_import=IMPORT)) + ('unknown',),
     head_and(ref('h', 'manual', sha=SHA_B, at=5), ref('old', 'manual', at=1, manuscript_import=IMPORT),
@@ -81,7 +99,9 @@ def head_and(head, *others):
         'edited_named_model', 'edited_named_author', 'edited_named_ghost', 'edited_newest_before_is_model',
         'edited_newest_before_is_author', 'edited_only_later_draft', 'edited_without_drafts', 'copy_of_manual_head',
         'copy_of_earlier_manual_then_changed', 'chat_copy_of_author_draft', 'copy_of_ghost_draft', 'edited_over_copy',
-        'copy_same_time_after_prose', 'model_draft_same_time_before_prose', 'manuscript_head',
+        'copy_same_time_after_prose', 'model_draft_same_time_before_prose', 'ghost_of_model_prose',
+        'ghost_of_model_outline', 'ghost_of_author_draft', 'ghost_with_missing_source', 'edited_over_ghost_of_outline',
+        'manual_over_outline_only', 'manuscript_head',
         'manuscript_earlier_prose'])
 def test_classify_scene(head, versions, expected):
     assert classify_scene(head, versions) == expected
@@ -167,7 +187,7 @@ def test_hint_ghost_rewrite_scene_is_ai_edited():
     # The author rewrote a model draft in Ghost Mode and took the rewrite as prose.
     view = StoryView([scene('s1', {'prose': 'p1'})],
                      [scene_ref('m', 'draft', 's1', sha=SHA_B, source_run_id='run1'),
-                      scene_ref('g', 'draft', 's1', at=2, ghost_rewrite=GHOST), scene_ref('p1', 'manual', 's1', at=3)])
+                      scene_ref('g', 'draft', 's1', at=2, ghost_rewrite=ghost('m')), scene_ref('p1', 'manual', 's1', at=3)])
     assert ai_involvement_hint(Repo(view), 'story') == {'value': 'ai_edited', 'reason': 'ai_with_author_edits',
                                                         'scenes': {'ai_edited': 1}}
 

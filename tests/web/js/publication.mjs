@@ -130,7 +130,7 @@ aiApply.onclick();assert.equal(fields.ai_involvement.value,'generated');
 await form.onsubmit({preventDefault(){}});
 assert.equal(lastSave.data.ai_involvement,'generated');assert.equal(nodes['#publication-save'].disabled,true);
 // R16-META-S05: AI text with the author's edits (no hand-written scene) has its own reason.
-aiHint={value:'ai_edited',reason:'ai_with_author_edits',scenes:{assisted:1,generated:2}};
+aiHint={value:'ai_edited',reason:'ai_with_author_edits',scenes:{ai_edited:1,generated:2}};
 await nodes['#publication-reload'].onclick();await tick();await tick();
 assert.equal(aiHintText.textContent,'Підказка: текст ШІ з правками автора');
 setLocale('en');assert.equal(aiHintText.textContent,'Suggestion: AI text with the author\'s edits');setLocale('uk');
@@ -145,6 +145,10 @@ setLocale('en');assert.equal(aiHintText.textContent,'Suggestion: the author\'s t
 aiApply.onclick();assert.equal(fields.ai_involvement.value,'assisted');
 await form.onsubmit({preventDefault(){}});
 assert.equal(lastSave.data.ai_involvement,'assisted');
+aiHint={value:'assisted',reason:'mixed',scenes:{manual:1,ai_edited:1}};
+await nodes['#publication-reload'].onclick();await tick();await tick();
+assert.equal(aiHintText.textContent,'Підказка: у сценах різна участь ШІ');
+setLocale('en');assert.equal(aiHintText.textContent,'Suggestion: AI involvement differs between scenes');setLocale('uk');
 aiHint={value:'generated',reason:'all_generated',scenes:{generated:3}};
 await nodes['#publication-reload'].onclick();await tick();await tick();
 // R16-COVER-S04: generating from a clean card alone makes it dirty, and Save sends the generated cover_id.
