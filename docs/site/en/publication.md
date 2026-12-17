@@ -32,6 +32,10 @@ Next to it Obscura shows a **suggestion**: it only advises and never writes anyt
 
 If a long book does not fit the model window whole, the model reads the idea and the beginning of the book in whole scenes. The line under the button shows which scenes: “the model will read the story idea and scenes 1–14 of 31”. The suggestion then shows “Read: …”, and the history shows “Selected: …”. If the Belletrist's character limit is what stops it, you can raise it in the model settings (the “Input limit, characters” field), and the model will read more. Check a synopsis written from the beginning of the book before you save it.
 
+## Obscura library
+
+A saved card can be published on the Obscura library site with the button in the **Obscura library** block at the bottom of the card page. How to get the token, what readers see and how to remove a story is on the [Obscura library](library.md) page.
+
 ## Export
 
 Open **☰ Story actions → Export…** and choose a format: MD, TXT, FB2, EPUB, PDF, a Word manuscript (DOCX) or an RTF manuscript. The file is created on your computer.

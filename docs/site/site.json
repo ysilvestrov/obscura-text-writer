@@ -143,6 +143,13 @@
       }
     },
     {
+      "slug": "library",
+      "title": {
+        "uk": "Бібліотека Obscura",
+        "en": "Obscura library"
+      }
+    },
+    {
       "slug": "mcp",
       "title": {
         "uk": "Чат-клієнти (MCP)",

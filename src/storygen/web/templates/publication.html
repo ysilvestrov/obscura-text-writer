@@ -46,6 +46,10 @@
 <div class="actions"><button id="publication-cover-upload" class="secondary"><span data-i18n="m_b701e9fff8ad">{{ t('m_b701e9fff8ad') }}</span></button><button type="button" id="publication-cover-remove" class="secondary" disabled><span data-i18n="m_791ba7a33c5f">{{ t('m_791ba7a33c5f') }}</span></button></div></form>
 <div class="actions cover-generate"><label><span data-i18n="m_11194c5fa564">{{ t('m_11194c5fa564') }}</span><select id="publication-cover-palette"><option value="ink" selected data-i18n="m_23192497278e">{{ t('m_23192497278e') }}</option><option value="paper" data-i18n="m_63b57bfc164f">{{ t('m_63b57bfc164f') }}</option><option value="wine" data-i18n="m_5a635d506e1f">{{ t('m_5a635d506e1f') }}</option><option value="forest" data-i18n="m_9c00e83cc5b5">{{ t('m_9c00e83cc5b5') }}</option></select></label><button type="button" id="publication-cover-generate" class="secondary"><span data-i18n="m_0e7dbd5e75e3">{{ t('m_0e7dbd5e75e3') }}</span></button></div>
 </section>
+<section class="panel" id="publication-library" aria-labelledby="publication-library-title"><h2 id="publication-library-title"><span data-i18n="library_publish.title">{{ t('library_publish.title') }}</span></h2>
+<p class="muted"><span data-i18n="library_publish.intro">{{ t('library_publish.intro') }}</span></p>
+<div id="publication-library-block"></div>
+</section>
 <details class="panel"><summary><span data-i18n="m_166d37bd461a">{{ t('m_166d37bd461a') }}</span></summary>
 <p class="muted"><span data-i18n="m_f71e9b3e217e">{{ t('m_f71e9b3e217e') }}</span></p>
 <form id="publication-signature-create"><label><span data-i18n="m_6e2fd1325a69">{{ t('m_6e2fd1325a69') }}</span><input name="display_name" maxlength="300" required placeholder="{{ t('m_efa718b668cf') }}" data-i18n-attrs='{"placeholder": "m_efa718b668cf"}'></label><button class="secondary"><span data-i18n="m_43582e0b7ea1">{{ t('m_43582e0b7ea1') }}</span></button></form>
