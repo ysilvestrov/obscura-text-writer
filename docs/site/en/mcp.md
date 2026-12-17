@@ -33,7 +33,7 @@ The chat gets thirty-six tools:
 - **role preset**: a preview and, with your consent in the chat, applying a saved preset;
 - **stage task**: the instructions and material for the scene brief, editing or memory — the same as an Obscura model would get;
 - **stage result**: the chat's answer to a stage task, which Obscura checks the same way as its own model's answer;
-- **run**: in an "Obscura writes" story, a preview and, with your consent in the chat, an Obscura model run of one scene stage, the book memory build or a publication card suggestion; in any story, an Inspector check of a scene or of the whole book, a character search in the book's prose, the [memory supplement and the fact check](fact-check.md#from-a-chat) the same way;
+- **run**: in an "Obscura writes" story, a preview and, with your consent in the chat, an Obscura model run of one scene stage, the book memory build or a publication card suggestion; in any story, a Continuity Reader check of a scene or of the whole book, a character search in the book's prose, the [memory supplement and the fact check](fact-check.md#from-a-chat) the same way;
 - **keep a scene's memory**: with your consent, the same as **Keep the earlier memory** in the panel below the text, when the prose changed but the memory's facts stayed the same; only for the prose and memory the chat has read;
 - **accepting a character proposal**: a preview and, with your consent in the chat, the write of what was selected from a character search proposal;
 - **character search by the chat itself**: a preview and, with your consent in the chat, a character search by the chat's model instead of an Obscura model (see [Character search and memory by the chat itself](#character-search-and-memory-by-the-chat-itself));
@@ -147,7 +147,7 @@ Skills are ready-made instructions for Claude that lead the conversation step by
 
 Character card edits (for example, a new name or age) are also rows of the table: after your consent the chat writes them first, before the plans (see [Character cards from the chat](#character-cards-from-the-chat)). On a rename the old name stays in the "Other name:" line. If the change affects scenes with a brief, whether to mark them unchecked is also a row of the table.
 
-In a story where Obscura writes ("Obscura writes"), after your consent to the table the chat writes the character cards, the plan preamble and the scene plans. You make the prose replacements yourself in the "Prose" tab. The same applies to a story where the chat writes but the Redactor works in patches (patches/diff mode). In "Obscura writes" mode, memory and check runs are paid: each has its own cost preview and needs your consent. In a story where the chat writes (including patches/diff mode), the chat saves the memory itself after your "done".
+In a story where Obscura writes ("Obscura writes"), after your consent to the table the chat writes the character cards, the plan preamble and the scene plans. You make the prose replacements yourself in the "Prose" tab. The same applies to a story where the chat writes but the Copyeditor works in patches (patches/diff mode). In "Obscura writes" mode, memory and check runs are paid: each has its own cost preview and needs your consent. In a story where the chat writes (including patches/diff mode), the chat saves the memory itself after your "done".
 
 **Claude Code.** The “Connect Claude Code” button in the library installs the skills together with the bridge (see [The button in the library](#the-button-in-the-library)). Obscura copies them into the stories folder, under `claude\marketplace`, so an Obscura update does not break them. Do not put your own files in that folder: a folder without Obscura's marker is left unchanged, and Obscura shows its path.
 
@@ -255,7 +255,7 @@ The chat can read the [character cards](characters.md) and change them: rename a
 
 ## Settings from the chat
 
-The chat can change the genre, tone, point of view, style rules and story length, choose a provider and a model for a role, change the context, temperature or Redactor mode, and apply a saved role preset.
+The chat can change the genre, tone, point of view, style rules and story length, choose a provider and a model for a role, change the context, temperature or Copyeditor mode, and apply a saved role preset.
 
 - The chat changes only the named fields of one section: the writing profile or one role. If you changed that section after the chat read it, the write is refused with code 409, and the chat has to read the settings again. New scenes or a title change do not get in the way.
 - The chat does not see keys: only whether a key exists and where it is (an environment variable or the key store). Only you change the key variable name. When the chat switches the provider, the role takes the new provider's standard key and address.
@@ -270,8 +270,8 @@ Each story has a mode: **The chat writes**, **Obscura writes** or **I write myse
 
 - **The chat writes**: the chat writes drafts and goes through the scene stages itself, as described below.
 - **Obscura writes**: Obscura models write the texts. The chat still reads the story, imports the plan and characters, changes the settings and the publication, but Obscura refuses a draft or a stage result from it with the message: The story is in the "Obscura writes" mode: start the stage with start_run. Instead, the chat can start the stage with an Obscura model (see below).
-- In the **The chat writes** mode it is the other way round: the chat does not start stages with Obscura models, it writes itself. The exception is the Inspector check (see below): it writes no text, so it is available in both modes.
-- **I write myself**: you write the prose ([the "I write myself" mode](workspace.md#the-i-write-myself-mode)). The chat can produce the scene brief and memory (stages from the chat), start an Inspector check and mark memory entities (the `memory_entities` run and the stage from the chat), but Obscura refuses a draft, an edit or an Obscura model run that writes prose with the message: The story is in the "I write myself" mode: the author writes the prose. The next steps the chat suggests contain no draft or edit either.
+- In the **The chat writes** mode it is the other way round: the chat does not start stages with Obscura models, it writes itself. The exception is the Continuity Reader check (see below): it writes no text, so it is available in both modes.
+- **I write myself**: you write the prose ([the "I write myself" mode](workspace.md#the-i-write-myself-mode)). The chat can produce the scene brief and memory (stages from the chat), start a Continuity Reader check and mark memory entities (the `memory_entities` run and the stage from the chat), but Obscura refuses a draft, an edit or an Obscura model run that writes prose with the message: The story is in the "I write myself" mode: the author writes the prose. The next steps the chat suggests contain no draft or edit either.
 - Only you change the mode: in the story settings, **Writing** section, the **Who writes the texts** field. The chat cannot change it. Changing the mode does not touch texts already written or stages already started.
 
 ## Obscura runs from the chat
@@ -295,10 +295,10 @@ The chat can also start the [book memory build](memory.md#building-the-book-memo
 - Before the run Obscura fills the scene participants from the names in the prose, as the **Build** button does. If the run is refused after that (for example, by the budget), the written participants stay.
 - In a "Chat writes" story Obscura does not start the memory build: the chat goes through the scenes one by one itself (the memory stage from the chat), or you switch the story mode.
 
-In either mode the chat can also start an [Inspector check](workspace.md#validating-the-book): of one scene or of the whole book.
+In either mode the chat can also start a [Continuity Reader check](workspace.md#validating-the-book): of one scene or of the whole book.
 
 - The preview shows which scenes and links will be checked, the maximum number of calls and the upper bound on the cost (for a cloud model with a current price). The chat starts the check only after your consent in the chat and only with the plan you were shown. If the book changed in the meantime, Obscura refuses with “The check plan has changed. Review it again”, and the chat has to show you the new preview.
-- When the Inspector stops at a discrepancy, the chat sees in which scene. You make the decision and continue the check in Obscura.
+- When the Continuity Reader stops at a discrepancy, the chat sees in which scene. You make the decision and continue the check in Obscura.
 - A new book check from the chat cancels only stopped checks the chat started; it does not touch yours.
 
 In either mode the chat can also start a **character search in the prose**: the model of the “Archivist” role reads the book's prose in groups of scenes and proposes character cards with verbatim quotes, new names for existing cards, the main character, the cast of each scene and the places of scenes. This is useful for a book imported from a manuscript that has no cards yet.
@@ -320,11 +320,11 @@ In either mode the chat can also start the **marking of participants and locatio
 
 ## Scene stages from the chat
 
-The chat can go through every stage of a scene itself: write the scene brief, write the draft, edit it and update the memory. For each stage it gets the same instructions as an Obscura model: the standard prompts or your own, the role settings, the story language, the rating and the memory of earlier scenes. For the draft, the Belletrist's instructions come with the scene context.
+The chat can go through every stage of a scene itself: write the scene brief, write the draft, edit it and update the memory. For each stage it gets the same instructions as an Obscura model: the standard prompts or your own, the role settings, the story language, the rating and the memory of earlier scenes. For the draft, the Scribe's instructions come with the scene context.
 
 - Obscura checks the chat's answer with the same code as its own model's answer. It does not save a wrong answer even in part, and returns all the violations to the chat at once. After three refusals in a row the chat should stop and show you the violations.
 - If the scene, the role settings or the prompt changed between the task and the answer, the answer is refused, and the chat takes the task again.
-- A result from the chat behaves like a model result: a brief with significant changes waits for your decision, editing in the edit-selection mode goes to "Redactor changes", and the memory becomes current. An edit that keeps fewer than 60% of the words of the text is treated as an excerpt and is not saved. You confirm the memory core, as for a model.
+- A result from the chat behaves like a model result: a brief with significant changes waits for your decision, editing in the edit-selection mode goes to "Copyeditor changes", and the memory becomes current. An edit that keeps fewer than 60% of the words of the text is treated as an excerpt and is not saved. You confirm the memory core, as for a model.
 - If the previous prose changed after its memory, the chat does not get the memory task: you confirm the use of the previous memory in Obscura.
 - In the version history such versions are marked "External client: <name>". Prose edited by the chat is an editing version with this mark.
 - These tools cost no money and are not counted in the budget. If a role is not configured, Obscura uses the chat's typical context limits; it does not know the chat's own window.

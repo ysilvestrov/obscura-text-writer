@@ -26,9 +26,9 @@ If the book is already written, press **Import manuscript (DOCX, Markdown, TXT)�
 
 Every scene has six tabs: **Outline → Brief → Draft → Editing → Prose → Memory**. A tab only opens the material; the primary button above the text starts the action.
 
-1. **Brief.** The Dramaturg drafts a brief for the scene. Review and edit it if needed, then **Accept brief**.
-2. **Draft.** The Belletrist writes the text from the brief. You can edit it by hand; **Save** creates a new version without erasing earlier ones.
-3. **Editing.** The Redactor suggests sentence-level changes. Pick the ones you want and accept the assembled text.
+1. **Brief.** The Plotter drafts a brief for the scene. Review and edit it if needed, then **Accept brief**.
+2. **Draft.** The Scribe writes the text from the brief. You can edit it by hand; **Save** creates a new version without erasing earlier ones.
+3. **Editing.** The Copyeditor suggests sentence-level changes. Pick the ones you want and accept the assembled text.
 4. **Prose.** The accepted text of the scene. This is what goes into the export.
 5. **Memory.** The Archivist records what happened in the scene, with references to quotations. Later scenes rely on this record.
 
