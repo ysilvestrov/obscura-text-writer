@@ -140,8 +140,10 @@ def continue_after_acceptance(repo, id, version_id, expected_cursor, expected_sc
         if (acceptance.id if acceptance else None)!=acceptance_id:
             raise RevisionConflict('Авторське рішення змінилося або не підтверджене')
         # Repeat refusal protection inside the same transaction as cursor publication.
+        from .. import build_edition
         evaluation_row=db.execute('SELECT payload FROM app_settings WHERE key=?',('evaluation:'+run.story_id,)).fetchone()
-        if evaluation_row:
+        # BUILD-EDITION-001-S11: without the evaluator its steps are skipped, so its block refuses nothing.
+        if evaluation_row and build_edition.current().evaluator:
             import json
             evaluation=json.loads(evaluation_row[0])
             if evaluation['policy']=='pause_on_failure' and any(t['stage']=='evaluate' for t in run.tasks[run.cursor+1:]):
