@@ -113,10 +113,10 @@ def test_editor_over_an_author_draft_counts_only_its_new_words():
     assert words(ref('h', 'edited', EDITED, at=5, inputs=['a'], source_run_id='run2'), draft) == (3, 9)
 
 
-def test_editor_short_runs_of_the_author_draft_count_as_its_change():
-    # «Анна» and «відчинила скриньку» are runs shorter than MIN_RUN: under the editor they are its words too.
+def test_editor_keeps_the_authors_short_runs():
+    # MIN_RUN guards attribution to the AI only: «Анна» and «відчинила скриньку» stay the author's; «тихо» is the editor's.
     draft = ref('a', 'draft', 'Анна відчинила скриньку.', at=1)
-    assert words(ref('h', 'edited', 'Анна тихо відчинила скриньку.', at=5, inputs=['a']), draft) == (4, 4)
+    assert words(ref('h', 'edited', 'Анна тихо відчинила скриньку.', at=5, inputs=['a']), draft) == (1, 4)
 
 
 def test_editor_over_a_model_draft_is_all_ai():

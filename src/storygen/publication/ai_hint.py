@@ -32,8 +32,8 @@ WORD = re.compile(r"\w+(?:[’']\w+)*")
 Words = tuple[int, int]  # (AI words, all words) of a scene's final text
 
 # Two unrelated texts in one language share a few percent of single words by chance: a shared run shorter than this
-# does not carry the source's marks and counts as new words (the author's in prose and Ghost Mode, the AI's under the
-# editor).
+# never makes a word the AI's. It guards attribution to the AI only: a word matched with the author's text, in a run of
+# any length, stays the author's.
 MIN_RUN = 3
 
 
@@ -98,12 +98,12 @@ def matched_blocks(source: list[str], final: list[str]) -> tuple[tuple[int, int,
 
 
 def inherit(source: list[str], marks: list[bool], final: list[str], new_word_is_ai: bool) -> list[bool]:
-    """The final text's marks: a word in a shared run of at least MIN_RUN words keeps the source word's mark, the others
-    get new_word_is_ai."""
+    """The final text's marks: a word in a shared run of at least MIN_RUN words keeps the source word's mark; in a
+    shorter run an author's word stays the author's and an AI word counts as new; unmatched words get new_word_is_ai."""
     result = [new_word_is_ai] * len(final)
     for i, j, size in matched_blocks(source, final):
-        if size >= MIN_RUN:
-            result[j:j + size] = marks[i:i + size]
+        kept = marks[i:i + size]
+        result[j:j + size] = kept if size >= MIN_RUN else [mark and new_word_is_ai for mark in kept]
     return result
 
 
