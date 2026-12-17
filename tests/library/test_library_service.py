@@ -2,6 +2,7 @@
 import hashlib
 import json
 import logging
+from uuid import uuid5
 
 import httpx
 import pytest
@@ -10,8 +11,6 @@ from storygen.domain import ContentRating
 from storygen.library import service
 from storygen.library.client import LibraryClient, LibraryError
 from storygen.library.package import Confirmations
-from uuid import uuid5
-
 from storygen.publication import book as book_module
 from storygen.publication.book import EDITION_NAMESPACE
 from storygen.storage import library_settings
@@ -354,7 +353,6 @@ def counted_captures(monkeypatch, *effects):
         next(pending, lambda: None)()
         return result
     monkeypatch.setattr('storygen.library.package.capture', capture)
-    monkeypatch.setattr('storygen.library.service.capture', capture, raising=False)
     return calls
 
 

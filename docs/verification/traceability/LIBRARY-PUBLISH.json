@@ -1,0 +1,176 @@
+{
+  "version": 1,
+  "scenarios": [
+    {
+      "id": "LIBRARY-PUBLISH-S01",
+      "requirement": "LIBRARY-PUBLISH",
+      "scope": "Перевірки пакета на знімку твору, ворота віку без запиту до бібліотеки, 422 маршруту й показ перевірок і галочок у блоці; підставний транспорт замість сервера.",
+      "tests": [
+        "tests/library/test_package.py::test_ready_book_passes_preflight",
+        "tests/library/test_package.py::test_preflight_of_an_empty_card_lists_every_message_in_order",
+        "tests/library/test_package.py::test_adult_book_with_cover_confirmation_still_needs_the_erotica_confirmation",
+        "tests/library/test_package.py::test_adult_book_with_both_confirmations_passes",
+        "tests/library/test_package.py::test_sixteen_plus_book_without_confirmations_needs_only_the_cover_confirmation",
+        "tests/library/test_package.py::test_scene_without_prose_is_named",
+        "tests/library/test_package.py::test_stale_prose_is_allowed",
+        "tests/library/test_package.py::test_annotation_over_the_limit",
+        "tests/library/test_package.py::test_annotation_at_the_limit_passes",
+        "tests/library/test_package.py::test_annotation_limit_counts_utf16_units_like_the_server",
+        "tests/library/test_package.py::test_title_over_the_limit_in_utf16_units",
+        "tests/library/test_package.py::test_story_without_scenes",
+        "tests/library/test_package.py::test_language_tag_outside_the_library_format",
+        "tests/library/test_library_service.py::test_age_gate_stops_before_any_request",
+        "tests/library/test_library_service.py::test_publication_without_a_token_is_a_preflight_issue",
+        "tests/library/test_library_service.py::test_state_lists_issues_without_the_confirmations",
+        "tests/library/test_library_service.py::test_publication_judges_and_sends_one_snapshot",
+        "tests/web/test_routes_library.py::test_age_gate_answers_422_and_sends_nothing",
+        "tests/web/test_routes_library.py::test_publish_without_a_token_answers_422",
+        "tests/web/test_library_ui.py::test_adult_book_needs_both_confirmations_before_publishing",
+        "tests/web/test_library_ui.py::test_book_for_everyone_has_no_confirmations",
+        "tests/web/test_library_ui.py::test_sixteen_plus_book_needs_only_the_cover_confirmation",
+        "tests/web/test_library_ui.py::test_issues_are_listed_and_block_publishing",
+        "tests/web/test_library_ui.py::test_refusal_lists_the_server_issues",
+        "tests/web/test_library_ui.py::test_refusal_reads_the_state_again_and_shows_checkboxes_for_a_raised_rating",
+        "tests/web/test_library_ui.py::test_server_messages_are_translated_by_their_exact_ukrainian_text"
+      ]
+    },
+    {
+      "id": "LIBRARY-PUBLISH-S02",
+      "requirement": "LIBRARY-PUBLISH",
+      "scope": "Пакет (маніфест рівно за схемою, байти й відбиток), запит клієнта, запис стану після відповіді й показ у блоці; живий сервер — ручна перевірка задачі 5.",
+      "tests": [
+        "tests/library/test_package.py::test_manifest_is_exactly_the_server_schema",
+        "tests/library/test_package.py::test_manifest_bytes_are_compact_utf8_and_carry_no_internal_ids",
+        "tests/library/test_package.py::test_package_fields",
+        "tests/library/test_package.py::test_edition_id_matches_the_epub_export",
+        "tests/library/test_package.py::test_flat_book_has_one_part_without_title",
+        "tests/library/test_package.py::test_book_outside_a_cycle_has_no_cycle_keys",
+        "tests/library/test_package.py::test_book_in_a_series_takes_its_cycle",
+        "tests/library/test_package.py::test_build_without_cover_is_refused",
+        "tests/library/test_client.py::test_publish_sends_exact_manifest_bytes_and_all_parts",
+        "tests/library/test_client.py::test_publish_names_a_jpeg_cover",
+        "tests/library/test_client.py::test_publish_success",
+        "tests/library/test_client.py::test_edition_id_is_escaped_in_the_path",
+        "tests/library/test_library_service.py::test_first_publication_records_the_answer",
+        "tests/library/test_library_service.py::test_confirmed_adult_book_is_sent_and_recorded_with_its_rating",
+        "tests/library/test_library_service.py::test_state_shows_the_record",
+        "tests/library/test_library_service.py::test_state_of_an_unpublished_ready_book",
+        "tests/library/test_library_service.py::test_state_captures_once",
+        "tests/web/test_routes_library.py::test_publish_returns_the_state_with_the_book_address",
+        "tests/web/test_routes_library.py::test_publish_body_rejects_unknown_fields",
+        "tests/web/test_routes_library.py::test_state_of_an_unknown_story_is_404",
+        "tests/web/test_routes_library.py::test_publish_and_unpublish_of_an_unknown_story_are_404",
+        "tests/web/test_library_ui.py::test_adult_book_needs_both_confirmations_before_publishing",
+        "tests/web/test_library_ui.py::test_publication_page_has_the_block_in_both_languages",
+        "tests/web/test_library_ui.py::test_block_keys_exist_in_both_languages"
+      ]
+    },
+    {
+      "id": "LIBRARY-PUBLISH-S03",
+      "requirement": "LIBRARY-PUBLISH",
+      "scope": "Повтор: published_at зі старого запису, updated_at і відбиток з нової відповіді, частковий запис.",
+      "tests": [
+        "tests/library/test_library_service.py::test_republication_keeps_published_at_and_moves_updated_at",
+        "tests/library/test_library_service.py::test_republication_over_an_earlier_record_keeps_its_published_at",
+        "tests/library/test_library_service.py::test_publication_over_a_partial_record_starts_published_at_again"
+      ]
+    },
+    {
+      "id": "LIBRARY-PUBLISH-S04",
+      "requirement": "LIBRARY-PUBLISH",
+      "scope": "Відповіді бібліотеки на підставному транспорті й маршрут 502; показ error у блоці обома мовами.",
+      "tests": [
+        "tests/library/test_client.py::test_publish_errors",
+        "tests/library/test_client.py::test_publish_unexpected_success_body",
+        "tests/library/test_client.py::test_publish_non_json_success_body",
+        "tests/library/test_client.py::test_retry_after_missing_or_invalid",
+        "tests/library/test_client.py::test_retry_after_one_is_accepted",
+        "tests/library/test_client.py::test_unpublish_errors",
+        "tests/library/test_client.py::test_unicode_error_while_sending_is_unavailable",
+        "tests/library/test_client.py::test_422_without_a_field_names_no_field",
+        "tests/library/test_library_service.py::test_failed_publication_leaves_the_earlier_record_byte_for_byte",
+        "tests/web/test_routes_library.py::test_library_error_answers_502_and_keeps_the_record",
+        "tests/web/test_routes_library.py::test_delete_with_a_rejected_token_answers_502_and_keeps_the_record",
+        "tests/web/test_library_ui.py::test_library_error_is_shown_in_the_status_line_and_the_state_is_kept",
+        "tests/web/test_library_ui.py::test_server_messages_are_translated_by_their_exact_ukrainian_text"
+      ]
+    },
+    {
+      "id": "LIBRARY-PUBLISH-S05",
+      "requirement": "LIBRARY-PUBLISH",
+      "scope": "DELETE клієнта (204 і 404), видалення запису, відмови без запиту й підтвердження в блоці.",
+      "tests": [
+        "tests/library/test_client.py::test_unpublish_sends_delete_with_the_token",
+        "tests/library/test_client.py::test_unpublish_results",
+        "tests/library/test_library_service.py::test_unpublish_removes_the_record",
+        "tests/library/test_library_service.py::test_unpublish_without_a_record_still_asks_the_library",
+        "tests/library/test_library_service.py::test_unpublish_without_a_token_sends_nothing",
+        "tests/library/test_library_service.py::test_unpublish_of_an_unknown_story_is_missing",
+        "tests/library/test_library_service.py::test_unpublish_log",
+        "tests/library/test_library_service.py::test_unpublish_over_a_partial_record",
+        "tests/web/test_routes_library.py::test_delete_removes_the_record",
+        "tests/web/test_routes_library.py::test_delete_without_a_token_answers_422",
+        "tests/web/test_library_ui.py::test_unpublish_asks_first"
+      ]
+    },
+    {
+      "id": "LIBRARY-PUBLISH-S06",
+      "requirement": "LIBRARY-PUBLISH",
+      "scope": "Запис library:<story_id> після кожного виду невдачі публікації й зняття.",
+      "tests": [
+        "tests/library/test_library_service.py::test_failed_publication_leaves_the_earlier_record_byte_for_byte",
+        "tests/library/test_library_service.py::test_failed_first_publication_writes_no_record",
+        "tests/library/test_library_service.py::test_failed_unpublish_keeps_the_record",
+        "tests/web/test_routes_library.py::test_library_error_answers_502_and_keeps_the_record",
+        "tests/web/test_routes_library.py::test_delete_with_a_rejected_token_answers_502_and_keeps_the_record",
+        "tests/web/test_library_ui.py::test_library_error_is_shown_in_the_status_line_and_the_state_is_kept"
+      ]
+    },
+    {
+      "id": "LIBRARY-PUBLISH-S07",
+      "requirement": "LIBRARY-PUBLISH",
+      "scope": "Токен у відповідях, помилках і логах; сховище й змінна середовища; блок токена в інтерфейсі.",
+      "tests": [
+        "tests/library/test_connection.py::test_token_name_is_a_valid_secret_name",
+        "tests/library/test_client.py::test_network_error_text_with_the_token_never_reaches_the_message",
+        "tests/library/test_client.py::test_token_outside_printable_ascii_is_refused_before_any_request",
+        "tests/library/test_client.py::test_refused_token_is_not_in_the_error",
+        "tests/library/test_library_service.py::test_token_from_the_environment_wins",
+        "tests/library/test_library_service.py::test_token_with_non_ascii_characters_is_refused_before_any_request",
+        "tests/library/test_library_service.py::test_publication_log_names_story_status_and_fingerprint_only",
+        "tests/library/test_library_service.py::test_refused_token_is_logged",
+        "tests/web/test_routes_library.py::test_connection_defaults_without_the_token",
+        "tests/web/test_routes_library.py::test_story_state_has_no_token",
+        "tests/web/test_routes_library.py::test_token_is_never_in_bodies_or_logs",
+        "tests/web/test_library_ui.py::test_connection_address_and_token_block"
+      ]
+    },
+    {
+      "id": "LIBRARY-PUBLISH-S08",
+      "requirement": "LIBRARY-PUBLISH",
+      "scope": "Нормалізація й збереження адреси, маршрут підключення й поле адреси в блоці.",
+      "tests": [
+        "tests/library/test_connection.py::test_default_url",
+        "tests/library/test_connection.py::test_normalize_accepts",
+        "tests/library/test_connection.py::test_normalize_rejects",
+        "tests/library/test_connection.py::test_get_url_without_record_is_default",
+        "tests/library/test_connection.py::test_set_url_stores_normalized_value",
+        "tests/library/test_connection.py::test_set_url_empty_returns_to_default_and_removes_record",
+        "tests/library/test_connection.py::test_set_url_invalid_keeps_previous",
+        "tests/library/test_library_service.py::test_publication_goes_to_the_configured_library",
+        "tests/web/test_routes_library.py::test_connection_address_is_normalized_and_kept",
+        "tests/web/test_routes_library.py::test_empty_connection_address_returns_to_the_default",
+        "tests/web/test_routes_library.py::test_plain_http_address_is_refused_with_the_address_message",
+        "tests/web/test_library_ui.py::test_connection_address_and_token_block"
+      ]
+    },
+    {
+      "id": "LIBRARY-PUBLISH-S09",
+      "requirement": "LIBRARY-PUBLISH",
+      "scope": "Вимкнені кнопки й рядок стану блоку під час запиту, на фейковому DOM.",
+      "tests": [
+        "tests/web/test_library_ui.py::test_buttons_are_disabled_while_a_request_runs"
+      ]
+    }
+  ]
+}
