@@ -41,7 +41,7 @@ let putCalls=0,generateCalls=0,generateBody=null,generateFailure=false,holdGener
 const initialReady=new Promise(resolve=>initialRelease=resolve);
 let card={title:'',language:'uk',annotation:'',cycle_title:'',publication_date:'',publisher:'',isbn:'',rights:'',source_language:'',cycle_number:null,ai_involvement:null,keywords:[],genres:[],author_ids:[],translator_ids:[],cover_id:null,story_id:'story',revision};
 const person={id:'person',display_name:'Тінь <img>',revision:0};
-let aiHint={value:'generated',reason:'all_generated',scenes:{generated:3}};
+let aiHint={value:'generated',reason:'all_generated',scenes:{generated:3},ai_share:1};
 function current(){return{card:{...card,revision},effective_title:'Книга',authors:[],translators:[],cover:null,ai_involvement_hint:aiHint};}
 // The PUT response carries no hint (R16-META-S05).
 function saved(){const {ai_involvement_hint,...rest}=current();return rest;}
@@ -104,7 +104,7 @@ assert.equal(aiHintText.textContent,'Підказка: усі сцени зге�
 assert.equal(nodes['#publication-save'].disabled,true);
 // A book without prose: the server's hint is {value:'unknown', reason:'no_prose'}; the reason is shown and taking it
 // applies 'unknown' to the choice only.
-aiHint={value:'unknown',reason:'no_prose',scenes:{}};card={...card,ai_involvement:null};
+aiHint={value:'unknown',reason:'no_prose',scenes:{},ai_share:null};card={...card,ai_involvement:null};
 await nodes['#publication-reload'].onclick();await tick();await tick();
 assert.equal(fields.ai_involvement.value,'');
 assert.equal(aiHintText.textContent,'Підказка: у книзі ще немає прози');assert.equal(aiApply.hidden,false);
@@ -118,7 +118,7 @@ assert.equal(lastSave.data.ai_involvement,'unknown');assert.equal(nodes['#public
 // and neither the form nor the author's unsaved choice is touched.
 fields.ai_involvement.value='manual';form.handlers.change({target:{name:'ai_involvement'}});
 assert.equal(nodes['#publication-save'].disabled,false);
-aiHint={value:'generated',reason:'all_generated',scenes:{generated:3}};
+aiHint={value:'generated',reason:'all_generated',scenes:{generated:3},ai_share:1};
 const putsBeforeFocus=putCalls;
 windowEvents.focus();await tick();await tick();await tick();
 assert.equal(aiHintText.textContent,'Підказка: усі сцени згенеровано ШІ');
@@ -129,27 +129,23 @@ assert.equal(putCalls,putsBeforeFocus);
 aiApply.onclick();assert.equal(fields.ai_involvement.value,'generated');
 await form.onsubmit({preventDefault(){}});
 assert.equal(lastSave.data.ai_involvement,'generated');assert.equal(nodes['#publication-save'].disabled,true);
-// R16-META-S05: AI text with the author's edits (no hand-written scene) has its own reason.
-aiHint={value:'ai_edited',reason:'ai_with_author_edits',scenes:{ai_edited:1,generated:2}};
+// R16-META-S05: more than half of the words by AI: the hint shows the share and advises ai_edited.
+aiHint={value:'ai_edited',reason:'mostly_ai',scenes:{ai_edited:1,generated:2},ai_share:0.72};
 await nodes['#publication-reload'].onclick();await tick();await tick();
-assert.equal(aiHintText.textContent,'Підказка: текст ШІ з правками автора');
-setLocale('en');assert.equal(aiHintText.textContent,'Suggestion: AI text with the author\'s edits');setLocale('uk');
+assert.equal(aiHintText.textContent,'Підказка: ≈ 72% тексту написав ШІ');
+setLocale('en');assert.equal(aiHintText.textContent,'Suggestion: AI wrote about 72% of the text');setLocale('uk');
 aiApply.onclick();assert.equal(fields.ai_involvement.value,'ai_edited');
 await form.onsubmit({preventDefault(){}});
 assert.equal(lastSave.data.ai_involvement,'ai_edited');
-// R16-META-S05: the author's text edited by AI (every scene assisted) has its own reason and advises assisted.
-aiHint={value:'assisted',reason:'author_with_ai_edits',scenes:{assisted:2}};
+// R16-META-S05: half of the words or fewer by AI: the share and assisted; 0.29 is 29%, not 28.999….
+aiHint={value:'assisted',reason:'mostly_author',scenes:{manual:1,assisted:1},ai_share:0.29};
 await nodes['#publication-reload'].onclick();await tick();await tick();
-assert.equal(aiHintText.textContent,'Підказка: текст автора з правками ШІ');
-setLocale('en');assert.equal(aiHintText.textContent,'Suggestion: the author\'s text with AI edits');setLocale('uk');
+assert.equal(aiHintText.textContent,'Підказка: ≈ 29% тексту написав ШІ');
+setLocale('en');assert.equal(aiHintText.textContent,'Suggestion: AI wrote about 29% of the text');setLocale('uk');
 aiApply.onclick();assert.equal(fields.ai_involvement.value,'assisted');
 await form.onsubmit({preventDefault(){}});
 assert.equal(lastSave.data.ai_involvement,'assisted');
-aiHint={value:'assisted',reason:'mixed',scenes:{manual:1,ai_edited:1}};
-await nodes['#publication-reload'].onclick();await tick();await tick();
-assert.equal(aiHintText.textContent,'Підказка: у сценах різна участь ШІ');
-setLocale('en');assert.equal(aiHintText.textContent,'Suggestion: AI involvement differs between scenes');setLocale('uk');
-aiHint={value:'generated',reason:'all_generated',scenes:{generated:3}};
+aiHint={value:'generated',reason:'all_generated',scenes:{generated:3},ai_share:1};
 await nodes['#publication-reload'].onclick();await tick();await tick();
 // R16-COVER-S04: generating from a clean card alone makes it dirty, and Save sends the generated cover_id.
 await nodes['#publication-cover-generate'].onclick();

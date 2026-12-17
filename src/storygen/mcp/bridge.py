@@ -970,7 +970,7 @@ def build_server(http: httpx.Client | None, client_name: str | None = None, *, c
         """Картка публікації твору (назва, автори, жанри, анотація, обкладинка…) з її revision і довідник підписів
         (авторів і перекладачів). genres_language (uk чи en) додає каталог жанрів FB2: коди однакові для обох мов.
         card.ai_involvement — заява автора про участь ШІ (manual, assisted, ai_edited, generated, unknown або null — не вибрано);
-        ai_involvement_hint (value, reason, scenes) лише радить за походженням прози й нічого не записує в картку."""
+        ai_involvement_hint (value, reason, scenes, ai_share — частка слів ШІ в тексті, 0..1) лише радить і нічого не записує в картку."""
         identifier(story_id)
         if genres_language is not None and genres_language not in LANGUAGES:
             raise ToolError(f'genres_language: одне з {", ".join(LANGUAGES)}')

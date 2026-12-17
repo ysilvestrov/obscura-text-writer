@@ -103,7 +103,7 @@ def test_generate_cover_strips_text_before_limits(client):
 
 
 CHAT_ORIGIN={'client':'Claude Desktop','model':'test-model'}
-NO_PROSE={'value':'unknown','reason':'no_prose','scenes':{}}
+NO_PROSE={'value':'unknown','reason':'no_prose','scenes':{},'ai_share':None}
 
 
 def hint_workspace(tmp_path,titles=('Ранок',)):
@@ -153,7 +153,7 @@ def test_card_hint_chat_draft_taken_as_prose_is_generated(tmp_path):
         draft=chat_draft(client,scene.id,'Анна відчинила скриньку.')
         prose=take_prose(client,scene.id,'Анна відчинила скриньку.',draft['id'])
         assert (prose['kind'],prose['sha256'])==('manual',draft['sha256'])
-        assert hint(client,story.id)=={'value':'generated','reason':'all_generated','scenes':{'generated':1}}
+        assert hint(client,story.id)=={'value':'generated','reason':'all_generated','scenes':{'generated':1},'ai_share':1.0}
 
 
 def test_card_hint_author_draft_edited_by_author_is_manual(tmp_path):
@@ -163,17 +163,17 @@ def test_card_hint_author_draft_edited_by_author_is_manual(tmp_path):
         draft=author_draft(client,scene.id,'Анна відчинила скриньку.')
         take_prose(client,scene.id,'Анна відчинила скриньку.',draft['id'])
         take_prose(client,scene.id,'Анна повільно відчинила скриньку.')
-        assert hint(client,story.id)=={'value':'manual','reason':'all_manual','scenes':{'manual':1}}
+        assert hint(client,story.id)=={'value':'manual','reason':'all_manual','scenes':{'manual':1},'ai_share':0.0}
 
 
-def test_card_hint_model_draft_changed_by_author_is_ai_edited(tmp_path):
-    """R16-META-S05: prose the author changed after a model draft is the model's text with the author's edits."""
+def test_card_hint_model_draft_changed_by_author_counts_kept_words(tmp_path):
+    """R16-META-S05: the author changed a model draft and kept 4 of its words in 7 (≈ 0.57): more than half is the AI's."""
     app,repo,story,(scene,)=hint_workspace(tmp_path)
     with TestClient(app,base_url='http://127.0.0.1:8765') as client:
-        draft=chat_draft(client,scene.id,'Анна відчинила скриньку.')
-        take_prose(client,scene.id,'Анна відчинила скриньку.',draft['id'])
-        take_prose(client,scene.id,'Анна обережно відчинила стару скриньку.')
-        assert hint(client,story.id)=={'value':'ai_edited','reason':'ai_with_author_edits','scenes':{'ai_edited':1}}
+        draft=chat_draft(client,scene.id,'Анна повільно відчинила стару скриньку біля вікна.')
+        take_prose(client,scene.id,'Анна повільно відчинила стару скриньку біля вікна.',draft['id'])
+        take_prose(client,scene.id,'Анна обережно відчинила стару скриньку під вікном.')
+        assert hint(client,story.id)=={'value':'ai_edited','reason':'mostly_ai','scenes':{'ai_edited':1},'ai_share':0.57}
 
 
 def test_card_hint_story_without_prose(tmp_path):
@@ -185,19 +185,19 @@ def test_card_hint_story_without_prose(tmp_path):
 
 
 def test_card_hint_edited_over_author_draft_is_assisted(tmp_path):
-    """R16-META-S05: the Obscura editor (a model) over the author's own draft is assisted; the edit stage names the draft
-    in input_refs, as build_context does."""
+    """R16-META-S05: the Obscura editor (a model) over the author's own draft: its 2 new words of 5 are the AI's; the edit
+    stage names the draft in input_refs, as build_context does."""
     app,repo,story,(scene,)=hint_workspace(tmp_path)
     with TestClient(app,base_url='http://127.0.0.1:8765') as client:
         draft=author_draft(client,scene.id,'Анна відчинила скриньку.')
         edited=repo.save_version(story.id,scene.id,'edited','Анна відчинила скриньку й завмерла.',[draft['id']],source_run_id='run1')
         repo.set_head(scene.id,'prose',edited.id,repo.get_scene(scene.id).revision)
-        assert hint(client,story.id)=={'value':'assisted','reason':'author_with_ai_edits','scenes':{'assisted':1}}
+        assert hint(client,story.id)=={'value':'assisted','reason':'mostly_author','scenes':{'assisted':1},'ai_share':0.4}
 
 
 def test_card_hint_author_tweak_of_edited_prose_is_assisted(tmp_path):
-    """R16-META-S05: the author's draft, edited by Obscura, then tweaked by the author: no model draft, but the
-    scene's prose has an Obscura edit, so the manual head is assisted."""
+    """R16-META-S05: the author's draft, edited by Obscura, then tweaked by the author: the editor's «й», «завмерла» stay
+    the AI's, «надовго» is the author's: 2 of 6."""
     app,repo,story,(scene,)=hint_workspace(tmp_path)
     with TestClient(app,base_url='http://127.0.0.1:8765') as client:
         draft=author_draft(client,scene.id,'Анна відчинила скриньку.')
@@ -205,7 +205,7 @@ def test_card_hint_author_tweak_of_edited_prose_is_assisted(tmp_path):
         repo.set_head(scene.id,'prose',edited.id,repo.get_scene(scene.id).revision)
         prose=take_prose(client,scene.id,'Анна відчинила скриньку й надовго завмерла.')
         assert prose['kind']=='manual'
-        assert hint(client,story.id)=={'value':'assisted','reason':'author_with_ai_edits','scenes':{'assisted':1}}
+        assert hint(client,story.id)=={'value':'assisted','reason':'mostly_author','scenes':{'assisted':1},'ai_share':0.33}
 
 
 def test_card_hint_editor_loop_copy_of_hand_written_prose_is_manual(tmp_path):
@@ -233,17 +233,17 @@ def test_card_hint_editor_loop_copy_of_hand_written_prose_is_manual(tmp_path):
         assert (current.state,current.editor_loop['source_version_id'])==('cancelled',prose['id'])
         assert (copy.kind,copy.source_run_id,copy.sha256)==('draft',run.id,prose['sha256'])
         assert repo.get_scene(scene.id).heads['prose']==prose['id']
-        assert hint(client,story.id)=={'value':'manual','reason':'all_manual','scenes':{'manual':1}}
+        assert hint(client,story.id)=={'value':'manual','reason':'all_manual','scenes':{'manual':1},'ai_share':0.0}
 
 
 def test_card_hint_counts_scenes_and_skips_scenes_without_prose(tmp_path):
-    """R16-META-S05: the book from its scenes with prose: one generated and one manual is mixed."""
+    """R16-META-S05: the book sums words over its scenes with prose: 3 AI words of 3 and 0 of 2 give 0.6."""
     app,repo,story,(first,second,third)=hint_workspace(tmp_path,('Ранок','День','Ніч'))
     with TestClient(app,base_url='http://127.0.0.1:8765') as client:
         draft=chat_draft(client,first.id,'Анна відчинила скриньку.')
         take_prose(client,first.id,'Анна відчинила скриньку.',draft['id'])
         take_prose(client,second.id,'Ручна проза.')
-        assert hint(client,story.id)=={'value':'assisted','reason':'mixed','scenes':{'generated':1,'manual':1}}
+        assert hint(client,story.id)=={'value':'ai_edited','reason':'mostly_ai','scenes':{'generated':1,'manual':1},'ai_share':0.6}
 
 
 def test_card_hint_skips_trashed_scenes(tmp_path):
@@ -255,7 +255,7 @@ def test_card_hint_skips_trashed_scenes(tmp_path):
         take_prose(client,second.id,'Ручна проза.')
         trashed=client.post(f'/api/scenes/{second.id}/trash',json={'story_id':story.id,'expected_revision':repo.get_scene(second.id).revision})
         assert trashed.status_code==200,trashed.text
-        assert hint(client,story.id)=={'value':'generated','reason':'all_generated','scenes':{'generated':1}}
+        assert hint(client,story.id)=={'value':'generated','reason':'all_generated','scenes':{'generated':1},'ai_share':1.0}
 
 
 def test_card_hint_is_never_stored(tmp_path):
@@ -269,7 +269,7 @@ def test_card_hint_is_never_stored(tmp_path):
         assert saved.status_code==200
         assert 'ai_involvement_hint' not in saved.json() and 'ai_involvement' not in saved.json()['card']
         assert 'ai_involvement' not in client.get(base).json()['card']
-        assert hint(client,story.id)=={'value':'manual','reason':'all_manual','scenes':{'manual':1}}
+        assert hint(client,story.id)=={'value':'manual','reason':'all_manual','scenes':{'manual':1},'ai_share':0.0}
 
 
 def test_card_read_survives_missing_plan_file(tmp_path):
@@ -286,7 +286,7 @@ def test_card_read_survives_missing_plan_file(tmp_path):
     with TestClient(app,base_url='http://127.0.0.1:8765') as client:
         response=client.get(f"/api/stories/{story.id}/publication")
     assert response.status_code==200
-    assert response.json()['ai_involvement_hint']=={'value':'manual','reason':'all_manual','scenes':{'manual':1}}
+    assert response.json()['ai_involvement_hint']=={'value':'manual','reason':'all_manual','scenes':{'manual':1},'ai_share':0.0}
 
 
 
@@ -305,7 +305,7 @@ def test_card_hint_corrupt_version_payload_is_unknown(tmp_path):
     with TestClient(app,base_url='http://127.0.0.1:8765') as client:
         response=client.get(f"/api/stories/{story.id}/publication")
     assert response.status_code==200
-    assert response.json()['ai_involvement_hint']=={'value':'unknown','reason':'imported_or_unknown','scenes':{}}
+    assert response.json()['ai_involvement_hint']=={'value':'unknown','reason':'imported_or_unknown','scenes':{},'ai_share':None}
 
 
 class AiInvolvementFieldset(HTMLParser):
@@ -352,3 +352,15 @@ def test_publication_ai_involvement_labels_in_both_languages():
         'Власноруч','З допомогою ШІ','ШІ з правками людини','Згенеровано ШІ','Невідомо','Не вибрано']
     assert [catalog['en'][f'publication.ai_involvement.{key}'] for key in keys]==[
         'Written by hand','AI-assisted','AI with human edits','AI-generated','Unknown','Not set']
+
+
+def test_card_hint_unreadable_text_is_unknown_for_that_scene(tmp_path):
+    """R16-META-S05: the hint reads the texts of the scene's prose and drafts; a missing draft file makes that scene
+    `unknown` and the card GET stays 200."""
+    app,repo,story,(first,second)=hint_workspace(tmp_path,('Ранок','День'))
+    with TestClient(app,base_url='http://127.0.0.1:8765') as client:
+        draft=chat_draft(client,first.id,'Анна повільно відчинила стару скриньку біля вікна.')
+        take_prose(client,first.id,'Анна обережно відчинила стару скриньку під вікном.')
+        take_prose(client,second.id,'Ручна проза.')
+        repo.files.resolve(draft['relative_path']).unlink()
+        assert hint(client,story.id)=={'value':'unknown','reason':'imported_or_unknown','scenes':{'unknown':1,'manual':1},'ai_share':None}

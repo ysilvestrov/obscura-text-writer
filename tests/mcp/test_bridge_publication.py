@@ -249,7 +249,7 @@ def test_publication_ai_involvement_field_and_hint(tmp_path):
     server = build_server(http)
     before = ok(call(server, 'get_publication', {'story_id': story.id}))
     assert before['card']['ai_involvement'] is None
-    assert before['ai_involvement_hint'] == {'value': 'manual', 'reason': 'all_manual', 'scenes': {'manual': 1}}
+    assert before['ai_involvement_hint'] == {'value': 'manual', 'reason': 'all_manual', 'scenes': {'manual': 1}, 'ai_share': 0.0}
     saved = ok(call(server, 'update_publication', {'story_id': story.id, 'expected_revision': 0, 'fields': {'ai_involvement': 'assisted'}}))
     assert saved['card']['ai_involvement'] == 'assisted'
     assert 'ai_involvement_hint' not in saved, 'PUT has no hint: the result does not pretend to carry one'
