@@ -40,26 +40,48 @@ def png():
     return image.getvalue()
 
 
-def seeded(root, *, structured=True, annotation='Про один день.', language='uk', cover=True):
-    repo = Repository(root)
+def written(repo):
+    """A rated story with three scenes of prose: (story, scenes, version IDs)."""
     story = repo.create_story(StoryCreate(title='Робоча назва', content_rating=ZERO))
-    scenes, versions = [], []
-    for title, (text, content_format) in PROSE.items():
-        scene = repo.create_scene(story.id, SceneCreate(title=title))
-        versions.append(save_manual_prose(repo, scene.id, text, 0, content_format).id)
-        scenes.append(scene)
+    scenes = [repo.create_scene(story.id, SceneCreate(title=title)) for title in PROSE]
+    versions = [save_manual_prose(repo, scene.id, PROSE[scene.title][0], 0, PROSE[scene.title][1]).id for scene in scenes]
+    return story, scenes, versions
+
+
+def upload_cover(repo, story):
+    return repo.publication('upload_cover', story_id=story.id, content=png()).id
+
+
+def save_card(repo, story, cover_id, **fields):
+    """A full card; `fields` override its defaults. Returns the author's signature ID."""
     author = repo.publication('create_signature', display_name='Ліна Вітер')
-    cover_id = repo.publication('upload_cover', story_id=story.id, content=png()).id if cover else None
-    data = PublicationData(title='Публічна назва', author_ids=[author.id], language=language, genres=['short_story'],
-                           annotation=annotation, cover_id=cover_id, ai_involvement='assisted')
-    repo.publication('save_card', story_id=story.id, data=data, expected_revision=0,
+    values = {'title': 'Публічна назва', 'author_ids': [author.id], 'language': 'uk', 'genres': ['short_story'],
+              'annotation': 'Про один день.', 'cover_id': cover_id, 'ai_involvement': 'assisted', **fields}
+    repo.publication('save_card', story_id=story.id, data=PublicationData(**values), expected_revision=0,
                      expected_signature_revisions={author.id: 0})
-    if structured:
-        parts = [{'id': 'p1', 'title': 'Дім', 'arcs': [{'id': 'a1'}]},
-                 {'id': 'p2', 'title': 'Частина друга', 'arcs': [{'id': 'b1'}]}]
-        put_structure(repo, story.id, parts, {scenes[0].id: 'a1', scenes[1].id: 'a1', scenes[2].id: 'b1'},
-                      repo.get_story(story.id).revision)
-    ids = [story.id, author.id, *[s.id for s in scenes], *versions] + ([cover_id] if cover else [])
+    return author.id
+
+
+def put_parts(repo, story, scenes):
+    parts = [{'id': 'p1', 'title': 'Дім', 'arcs': [{'id': 'a1'}]},
+             {'id': 'p2', 'title': 'Частина друга', 'arcs': [{'id': 'b1'}]}]
+    put_structure(repo, story.id, parts, {scenes[0].id: 'a1', scenes[1].id: 'a1', scenes[2].id: 'b1'},
+                  repo.get_story(story.id).revision)
+
+
+def flat(root, **fields):
+    """A flat book ready to publish: (repo, story, scenes, every internal ID)."""
+    repo = Repository(root)
+    story, scenes, versions = written(repo)
+    cover_id = upload_cover(repo, story)
+    author_id = save_card(repo, story, cover_id, **fields)
+    return repo, story, scenes, [story.id, author_id, cover_id, *[s.id for s in scenes], *versions]
+
+
+def seeded(root, **fields):
+    """The same book in two parts, the second «Частина друга»."""
+    repo, story, scenes, ids = flat(root, **fields)
+    put_parts(repo, story, scenes)
     return repo, story, scenes, ids
 
 
@@ -106,7 +128,7 @@ def test_edition_id_matches_the_epub_export(tmp_path):
 
 
 def test_flat_book_has_one_part_without_title(tmp_path):
-    repo, story, _, _ = seeded(tmp_path, structured=False)
+    repo, story, _, _ = flat(tmp_path)
     assert json.loads(build_package(repo, story.id).manifest)['parts'] == [{'sections': SECTIONS}]
 
 
@@ -125,7 +147,9 @@ def test_book_in_a_series_takes_its_cycle(tmp_path):
 
 
 def test_build_without_cover_is_refused(tmp_path):
-    repo, story, _, _ = seeded(tmp_path, cover=False)
+    repo = Repository(tmp_path)
+    story, _, _ = written(repo)
+    save_card(repo, story, None)
     with pytest.raises(ValueError, match='^Додайте обкладинку$'):
         build_package(repo, story.id)
 
@@ -167,13 +191,13 @@ def test_sixteen_plus_book_without_confirmations_needs_only_the_cover_confirmati
 
 
 def test_scene_without_prose_is_named(tmp_path):
-    repo, story, _, _ = seeded(tmp_path, structured=False)
+    repo, story, _, _ = flat(tmp_path)
     repo.create_scene(story.id, SceneCreate(title='Ніч'))
     assert preflight(repo, story.id, Confirmations(), token_present=True) == ['Сцена «Ніч» ще без прози']
 
 
 def test_stale_prose_is_allowed(tmp_path):
-    repo, story, scenes, _ = seeded(tmp_path, structured=False)
+    repo, story, scenes, _ = flat(tmp_path)
     # A brief saved after the manual prose leaves that prose unchecked: it needs review, yet it is still prose.
     brief = json.dumps({'objective': 'Інше', 'beats': ['Студія'], 'constraints': [], 'proposed_changes': []}, ensure_ascii=False)
     ref = repo.save_version(story.id, scenes[1].id, 'brief', brief, [])
@@ -190,6 +214,33 @@ def test_annotation_over_the_limit(tmp_path):
 def test_annotation_at_the_limit_passes(tmp_path):
     repo, story, _, _ = seeded(tmp_path, annotation='а' * 5000)
     assert preflight(repo, story.id, Confirmations(), token_present=True) == []
+
+
+def test_annotation_limit_counts_utf16_units_like_the_server(tmp_path):
+    repo, story, _, _ = flat(tmp_path, annotation='а' * 4999 + '😀')
+    assert preflight(repo, story.id, Confirmations(), token_present=True) == ['Анотація довша за 5000 символів']
+
+
+def test_annotation_with_an_astral_character_at_the_limit_passes(tmp_path):
+    repo, story, _, _ = flat(tmp_path, annotation='а' * 4998 + '😀')
+    assert preflight(repo, story.id, Confirmations(), token_present=True) == []
+
+
+def test_title_over_the_limit_in_utf16_units(tmp_path):
+    repo, story, _, _ = flat(tmp_path, title='а' * 299 + '😀')
+    assert preflight(repo, story.id, Confirmations(), token_present=True) == ['Назва довша за 300 символів']
+
+
+def test_title_at_the_limit_passes(tmp_path):
+    repo, story, _, _ = flat(tmp_path, title='а' * 298 + '😀')
+    assert preflight(repo, story.id, Confirmations(), token_present=True) == []
+
+
+def test_story_without_scenes(tmp_path):
+    repo = Repository(tmp_path)
+    story = repo.create_story(StoryCreate(title='Робоча назва', content_rating=ZERO))
+    save_card(repo, story, upload_cover(repo, story))
+    assert preflight(repo, story.id, Confirmations(), token_present=True) == ['Твір без сцен']
 
 
 def test_language_tag_outside_the_library_format(tmp_path):

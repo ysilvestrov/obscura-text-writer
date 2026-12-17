@@ -10,17 +10,20 @@ from ..publication.genres import genre_catalog
 from ..publication.markup import chapter_paragraphs
 
 ANNOTATION_LIMIT = 5000
+TITLE_LIMIT = 300
 LANGUAGE_TAG = re.compile(r'[A-Za-z]{2,3}(-[A-Za-z0-9]{2,4})?')
 ADULT = {'16+', '18+'}
 
 RATING_MISSING = 'Задайте віковий рейтинг твору'
 TITLE_MISSING = 'Задайте назву твору'
+TITLE_TOO_LONG = f'Назва довша за {TITLE_LIMIT} символів'
 AUTHOR_MISSING = 'Додайте хоча б один підпис автора'
 ANNOTATION_MISSING = 'Додайте анотацію'
 COVER_MISSING = 'Додайте обкладинку'
 ANNOTATION_TOO_LONG = f'Анотація довша за {ANNOTATION_LIMIT} символів'
 LANGUAGE_INVALID = 'Мова картки має бути тегом на кшталт uk або en-US'
 AI_MISSING = 'Вкажіть участь ШІ'
+NO_SCENES = 'Твір без сцен'
 COVER_CONFIRMATION = 'Підтвердьте, що обкладинка й анотація без вікових обмежень'
 EROTICA_CONFIRMATION = 'Підтвердьте, що твір не присвячено еротиці'
 TOKEN_MISSING = 'Задайте токен публікації'
@@ -50,6 +53,11 @@ class Package:
     def package_sha256(self):return hashlib.sha256(self.manifest).hexdigest()
 
 
+def _units(text):
+    """Length in UTF-16 code units, as the server's zod limits count it."""
+    return len(text.encode('utf-16-le'))//2
+
+
 def _capture(repo,story_id):return capture(repo,story_id,'epub',allow_incomplete=True)
 
 
@@ -58,14 +66,16 @@ def _messages(book: Book,confirmations,token_present):
     messages=[]
     if book.age_rating is None:messages.append(RATING_MISSING)
     if not book.title:messages.append(TITLE_MISSING)
+    if _units(book.title)>TITLE_LIMIT:messages.append(TITLE_TOO_LONG)
     if not publication.authors:messages.append(AUTHOR_MISSING)
     if not card.annotation:messages.append(ANNOTATION_MISSING)
     if book.cover is None:messages.append(COVER_MISSING)
-    if len(card.annotation)>ANNOTATION_LIMIT:messages.append(ANNOTATION_TOO_LONG)
+    if _units(card.annotation)>ANNOTATION_LIMIT:messages.append(ANNOTATION_TOO_LONG)
     if not LANGUAGE_TAG.fullmatch(card.language):messages.append(LANGUAGE_INVALID)
     if card.ai_involvement is None:messages.append(AI_MISSING)
     # Stale or unchecked prose is publishable; only a scene with no prose at all is not.
     messages.extend(no_prose(chapter.title) for chapter in book.chapters if chapter.entry['version_id'] is None)
+    if not book.chapters:messages.append(NO_SCENES)
     if book.age_rating in ADULT and not confirmations.age_neutral_cover:messages.append(COVER_CONFIRMATION)
     if book.age_rating=='18+' and not confirmations.not_erotica:messages.append(EROTICA_CONFIRMATION)
     if not token_present:messages.append(TOKEN_MISSING)
