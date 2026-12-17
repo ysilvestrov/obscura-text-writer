@@ -1,0 +1,166 @@
+"""The library routes (PR 3, task 4): connection, state, publish and unpublish; the token never comes back."""
+import json
+import logging
+
+import httpx
+import pytest
+from fastapi.testclient import TestClient
+
+from storygen.application.settings import AppSettings
+from storygen.storage import library_settings
+from storygen.web.app import create_app
+from tests.library.test_library_service import (COVER_CONFIRMATION, EROTICA_CONFIRMATION, PRIOR, REJECTED_TOKEN, STORED_TOKEN,
+                                        TOKEN, TOKEN_MISSING, TOKEN_NAME, Server, accepted, rate, ready, status)
+
+
+@pytest.fixture
+def client(tmp_path, monkeypatch, secret_store):
+    monkeypatch.delenv(TOKEN_NAME, raising=False)
+    secret_store.items[TOKEN_NAME] = TOKEN
+    app = create_app(AppSettings(data_dir=tmp_path / 'data', env_file=tmp_path / 'absent.env'))
+    return TestClient(app, base_url='http://127.0.0.1')
+
+
+def serve(client, *answers):
+    server = Server(*answers)
+    client.app.state.library_client_factory = server.factory
+    return server
+
+
+def book(client):
+    story, scenes = ready(client.app.state.repo)
+    return story.id, scenes
+
+
+def test_connection_defaults_without_the_token(client):
+    response = client.get('/api/library/connection')
+    assert (response.status_code, response.json()) == (200, {'url': 'https://obscurabooks.com', 'token': STORED_TOKEN})
+    assert TOKEN not in response.text
+
+
+def test_connection_address_is_normalized_and_kept(client):
+    saved = client.put('/api/library/connection', json={'url': ' https://Lib.Example/ '})
+    assert (saved.status_code, saved.json()) == (200, {'url': 'https://lib.example', 'token': STORED_TOKEN})
+    assert client.get('/api/library/connection').json()['url'] == 'https://lib.example'
+
+
+def test_empty_connection_address_returns_to_the_default(client):
+    client.put('/api/library/connection', json={'url': 'https://lib.example'})
+    assert client.put('/api/library/connection', json={'url': ''}).json()['url'] == 'https://obscurabooks.com'
+
+
+def test_plain_http_address_is_refused_with_the_address_message(client):
+    response = client.put('/api/library/connection', json={'url': 'http://example.com'})
+    assert (response.status_code, response.json()['detail_original']) == (
+        400, 'Некоректні дані: Адреса бібліотеки має бути https://… без шляху')
+    assert client.get('/api/library/connection').json()['url'] == 'https://obscurabooks.com'
+
+
+def test_story_state_has_no_token(client):
+    story_id, _ = book(client)
+    response = client.get(f'/api/stories/{story_id}/library')
+    assert (response.status_code, response.json()) == (200, {
+        'connection': {'url': 'https://obscurabooks.com', 'token': STORED_TOKEN},
+        'published': None, 'age_rating': '0+', 'issues': []})
+    assert TOKEN not in response.text
+
+
+def test_state_of_an_unknown_story_is_404(client):
+    assert client.get('/api/stories/absent/library').status_code == 404
+
+
+def test_publish_returns_the_state_with_the_book_address(client):
+    story_id, _ = book(client)
+    server = serve(client, accepted(201, '2026-12-16T10:00:00Z'))
+    response = client.post(f'/api/stories/{story_id}/library', json={})
+    expected = {'url': 'https://obscurabooks.com/books/e1', 'published_at': '2026-12-16T10:00:00Z',
+                'updated_at': '2026-12-16T10:00:00Z', 'package_sha256': server.received_sha256(), 'age_rating': '0+'}
+    assert (response.status_code, response.json()['published']) == (200, expected)
+    assert json.loads(library_settings.read_payload(client.app.state.repo, f'library:{story_id}')) == expected
+    assert TOKEN not in response.text
+
+
+@pytest.mark.parametrize('sexual,body,issues', [
+    pytest.param(2, {}, [COVER_CONFIRMATION, EROTICA_CONFIRMATION], id='18-none'),
+    pytest.param(2, {'age_neutral_cover': True}, [EROTICA_CONFIRMATION], id='18-cover-only'),
+    pytest.param(1, {}, [COVER_CONFIRMATION], id='16-none'),
+])
+def test_age_gate_answers_422_and_sends_nothing(client, sexual, body, issues):
+    story_id, scenes = book(client)
+    rate(client.app.state.repo, scenes[1], sexual)
+    server = serve(client)
+    response = client.post(f'/api/stories/{story_id}/library', json=body)
+    assert (response.status_code, response.json(), server.requests) == (422, {'issues': issues}, [])
+
+
+def test_publish_without_a_token_answers_422(client, secret_store):
+    story_id, _ = book(client)
+    secret_store.items.clear()
+    server = serve(client)
+    response = client.post(f'/api/stories/{story_id}/library', json={'age_neutral_cover': False, 'not_erotica': False})
+    assert (response.status_code, response.json(), server.requests) == (422, {'issues': [TOKEN_MISSING]}, [])
+
+
+@pytest.mark.parametrize('answer,error,retry_after', [
+    pytest.param(status(401, {'error': 'unauthorized'}), REJECTED_TOKEN, None, id='401'),
+    pytest.param(lambda request: httpx.Response(429, json={'error': 'rate_limited'}, headers={'Retry-After': '7'}),
+                 'Забагато запитів до бібліотеки. Спробуйте через 7 с.', 7, id='429'),
+])
+def test_library_error_answers_502_and_keeps_the_record(client, answer, error, retry_after):
+    story_id, _ = book(client)
+    repo = client.app.state.repo
+    library_settings.write_payload(repo, f'library:{story_id}', PRIOR)
+    serve(client, answer)
+    response = client.post(f'/api/stories/{story_id}/library', json={})
+    assert (response.status_code, response.json()) == (502, {'error': error, 'retry_after': retry_after})
+    assert library_settings.read_payload(repo, f'library:{story_id}') == PRIOR
+    assert TOKEN not in response.text
+
+
+def test_publish_body_rejects_unknown_fields(client):
+    story_id, _ = book(client)
+    server = serve(client)
+    response = client.post(f'/api/stories/{story_id}/library', json={'token': 'x'})
+    assert (response.status_code, server.requests) == (422, [])
+
+
+@pytest.mark.parametrize('code', [204, 404])
+def test_delete_removes_the_record(client, code):
+    story_id, _ = book(client)
+    repo = client.app.state.repo
+    library_settings.write_payload(repo, f'library:{story_id}', PRIOR)
+    serve(client, status(code))
+    response = client.delete(f'/api/stories/{story_id}/library')
+    assert (response.status_code, response.json()['published']) == (200, None)
+    assert library_settings.read_payload(repo, f'library:{story_id}') is None
+
+
+def test_delete_with_a_rejected_token_answers_502_and_keeps_the_record(client):
+    story_id, _ = book(client)
+    repo = client.app.state.repo
+    library_settings.write_payload(repo, f'library:{story_id}', PRIOR)
+    serve(client, status(401, {'error': 'unauthorized'}))
+    response = client.delete(f'/api/stories/{story_id}/library')
+    assert (response.status_code, response.json()) == (502, {'error': REJECTED_TOKEN, 'retry_after': None})
+    assert library_settings.read_payload(repo, f'library:{story_id}') == PRIOR
+
+
+def test_delete_without_a_token_answers_422(client, secret_store):
+    story_id, _ = book(client)
+    secret_store.items.clear()
+    server = serve(client)
+    response = client.delete(f'/api/stories/{story_id}/library')
+    assert (response.status_code, response.json(), server.requests) == (422, {'issues': [TOKEN_MISSING]}, [])
+
+
+def test_token_is_never_in_bodies_or_logs(client, caplog):
+    story_id, _ = book(client)
+    server = serve(client, accepted(201, '2026-12-16T10:00:00Z'), status(401, {'error': 'unauthorized'}), status(204))
+    with caplog.at_level(logging.DEBUG):
+        bodies = [client.get('/api/library/connection').text, client.get(f'/api/stories/{story_id}/library').text,
+                  client.post(f'/api/stories/{story_id}/library', json={}).text,
+                  client.post(f'/api/stories/{story_id}/library', json={}).text,
+                  client.delete(f'/api/stories/{story_id}/library').text]
+    assert [request.headers['authorization'] for request in server.requests] == [f'Bearer {TOKEN}'] * 3
+    assert [TOKEN in body for body in bodies] == [False] * 5
+    assert TOKEN not in caplog.text

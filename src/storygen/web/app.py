@@ -230,4 +230,6 @@ def create_app(settings: AppSettings, *, gateway_factory=None,evaluator_factory=
     app.include_router(statistics_router)
     from .routes_model_policy import router as model_policy_router
     app.include_router(model_policy_router)
+    from .routes_library import router as library_router
+    app.include_router(library_router)
     return app
