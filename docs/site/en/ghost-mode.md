@@ -1,6 +1,6 @@
 # Rewriting from memory
 
-This mode helps you rewrite a scene's AI draft in your own words instead of editing it mechanically. At any moment you either read the original or write, never both at once. The result becomes your manual draft, which you can proofread with the Redactor as usual or accept as prose right away.
+This mode helps you rewrite a scene's AI draft in your own words instead of editing it mechanically. At any moment you either read the original or write, never both at once. The result becomes your manual draft, which you can proofread with the Copyeditor as usual or accept as prose right away.
 
 ## Getting started
 
@@ -23,7 +23,7 @@ The draft is split into blocks of about two lines: a paragraph, with short parag
 
 ## Saving
 
-**Save as draft** becomes available once every block is written or explicitly skipped; skipped blocks need a confirmation. Saving creates a new manual draft; the AI draft stays in history unchanged. After saving, the scene switches to the Redactor mode **Errors only**: the Redactor fixes grammar, spelling and typography without rewriting your text, and shows the corrections for review. Then follow the usual path: run the Redactor or accept the draft as prose. If you want the Redactor to edit style too, switch the menu button next to editing to **Style and errors** (see [Workspace](workspace.md)). The batch runs **Whole scene** and **Run remaining scenes** still write a new draft over the rewrite, so run the stages one by one for such a scene.
+**Save as draft** becomes available once every block is written or explicitly skipped; skipped blocks need a confirmation. Saving creates a new manual draft; the AI draft stays in history unchanged. After saving, the scene switches to the Copyeditor mode **Errors only**: the Copyeditor fixes grammar, spelling and typography without rewriting your text, and shows the corrections for review. Then follow the usual path: run the Copyeditor or accept the draft as prose. If you want the Copyeditor to edit style too, switch the menu button next to editing to **Style and errors** (see [Workspace](workspace.md)). The batch runs **Whole scene** and **Run remaining scenes** still write a new draft over the rewrite, so run the stages one by one for such a scene.
 
 Under such a version in the history you see statistics: blocks rewritten and skipped, the share of your text that matches the draft verbatim (by four-word fragments), the number of peeks and of blocked pastes. Nothing is sent to models or anywhere else.
 
@@ -35,16 +35,16 @@ If the draft changed after you started, the mode warns you: you keep rewriting t
 
 ## Writing from an outline
 
-Instead of a finished draft you can ask the Writer for an **outline**, a step-by-step plan of the scene, and write the prose yourself in this mode.
+Instead of a finished draft you can ask the Scribe for an **outline**, a step-by-step plan of the scene, and write the prose yourself in this mode.
 
 1. On the **Brief** step, open the menu next to the main button and choose **Outline** instead of **Draft**. The choice is remembered for the scene in this browser.
-2. Press **Save and write outline**. The Writer writes short points (what happens, what to show) without ready-made sentences. The number of points depends on the target length of the scene: about 20 per 1000 words.
-3. A draft with an outline carries the **Outline** badge, and the main button on the **Draft** step is **Open Ghost Mode**. An outline cannot be taken as prose or given to the Stylist.
+2. Press **Save and write outline**. The Scribe writes short points (what happens, what to show) without ready-made sentences. The number of points depends on the target length of the scene: about 20 per 1000 words.
+3. A draft with an outline carries the **Outline** badge, and the main button on the **Draft** step is **Open Ghost Mode**. An outline cannot be taken as prose or given to the Copyeditor.
 4. In the mode every point of the outline is a block of its own, even a short one. Write the scene block by block as usual; the saved text becomes your draft.
 
 If you pasted your own text into the outline and want to treat it as a draft, select this draft in the **History and alternative versions** list and press **This is already my text** (the button is there while the outline is the current draft of the scene): the outline mark is removed and the text becomes an ordinary author draft.
 
-The Stylist only proofreads a scene written from an outline: it fixes errors and typography (quotes, dashes, apostrophes) without rewriting your text, even if another mode or a custom prompt is chosen in the settings. The corrections come for review.
+The Copyeditor only proofreads a scene written from an outline: it fixes errors and typography (quotes, dashes, apostrophes) without rewriting your text, even if another mode or a custom prompt is chosen in the settings. The corrections come for review.
 
 The batch runs **Whole scene** and **Run remaining scenes** (in the **Additional actions and automatic mode** section) stop before a scene whose outline has not been rewritten yet, and a scene with your text goes straight to editing and memory: its brief and draft are not written again. If earlier scenes changed after you wrote the text, the run also stops: review the text and save it with changes or, if there is nothing to change, press **Review and accept text** in the **History and alternative versions** list (the Microsoft Store version does not have this button). Saving without changes does not clear the stop. The check before the run shows these stops and skips in advance.
 

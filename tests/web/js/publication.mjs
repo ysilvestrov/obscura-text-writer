@@ -219,7 +219,7 @@ assert.ok(nodes['#publication-suggestions'].children[0].children.some(node=>node
 await nodes['#publication-suggest'].onclick();
 assert.equal(suggestionBody.request.expected_selection,key,'The run carries the key of the selection shown');
 setLocale('en');
-assert.equal(selectionLine.textContent,'The book does not fit the model window whole: the model will read the story idea and scenes 1–14 of 31 (up to “Шторм”). The limit is the Belletrist\'s character limit; you can raise it in the model settings.');
+assert.equal(selectionLine.textContent,'The book does not fit the model window whole: the model will read the story idea and scenes 1–14 of 31 (up to “Шторм”). The limit is the Scribe\'s character limit; you can raise it in the model settings.');
 assert.ok(nodes['#publication-suggestions'].children[0].children.some(node=>node.textContent==='Read: the idea and scenes 1–14 of 31'));
 setLocale('uk');
 readinessSelection={...readinessSelection,idea:false,bound_by:'tokens'};

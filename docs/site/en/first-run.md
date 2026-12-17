@@ -26,7 +26,7 @@ The wizard offers three model bundles for the four roles ([Models, roles and bud
 
 - **Cheapest**: the lowest price, good for memory and first tries;
 - **Balanced**: better prose at a moderate price;
-- **Best**: the best prose; you pay mostly for the writer.
+- **Best**: the best prose; you pay mostly for the Scribe.
 
 Each bundle shows an approximate price of 10,000 words at the current OpenRouter rates. The wizard takes the prices from the live OpenRouter catalog, so there is no screenshot of this step here. A bundle with no suitable model in the catalog is unavailable, and the wizard explains why.
 
