@@ -10,6 +10,7 @@ import httpx
 
 UNEXPECTED = 'Бібліотека повернула неочікувану відповідь'
 UNAVAILABLE = "Бібліотека недоступна. Перевірте з'єднання."
+BAD_TOKEN = 'Токен публікації містить недопустимі символи. Скопіюйте його ще раз.'
 _REJECTED = 'Бібліотека відхилила пакет: '
 _ISSUES_SHOWN = 3
 
@@ -77,7 +78,8 @@ def _error(response: httpx.Response) -> LibraryError:
         return LibraryError('Твір завеликий для бібліотеки (понад 32 МБ).', status)
     if status == 422:
         field = body.get('field') if isinstance(body, dict) else None
-        return LibraryError(f'Файл пакета не збігся з маніфестом ({field}). Спробуйте ще раз.', status)
+        named = f' ({field})' if isinstance(field, str) and field else ''
+        return LibraryError(f'Файл пакета не збігся з маніфестом{named}. Спробуйте ще раз.', status)
     if status == 429:
         seconds = _retry_after(response)
         text = 'Забагато запитів до бібліотеки. Спробуйте пізніше.' if seconds is None else f'Забагато запитів до бібліотеки. Спробуйте через {seconds} с.'
@@ -87,6 +89,9 @@ def _error(response: httpx.Response) -> LibraryError:
 
 class LibraryClient:
     def __init__(self, base_url: str, token: str, *, transport: httpx.BaseTransport | None = None, timeout: float = 120.0):
+        # A header carries only printable ASCII: anything else would fail inside httpx with the token in the exception.
+        if not (isinstance(token, str) and token and token.isascii() and token.isprintable()):
+            raise LibraryError(BAD_TOKEN)
         self._base_url = base_url
         self._token = token
         self._transport = transport
@@ -97,7 +102,7 @@ class LibraryClient:
         try:
             with httpx.Client(transport=self._transport, timeout=self._timeout) as http:
                 return http.request(method, url, headers={'Authorization': f'Bearer {self._token}'}, **kwargs)
-        except (httpx.HTTPError, httpx.InvalidURL):
+        except (httpx.HTTPError, httpx.InvalidURL, UnicodeError):
             raise LibraryError(UNAVAILABLE) from None
 
     def publish(self, package) -> Published:

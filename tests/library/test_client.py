@@ -188,3 +188,44 @@ def test_unpublish_errors(handler, status, message):
     with pytest.raises(LibraryError) as error:
         client_for(handler).unpublish(EDITION)
     assert (error.value.message, error.value.status) == (message, status)
+
+
+BAD_TOKEN = 'Токен публікації містить недопустимі символи. Скопіюйте його ще раз.'
+
+
+@pytest.mark.parametrize('token', ['ток', 'tok-123\n', 'tok\t123', ''], ids=['cyrillic', 'newline', 'tab', 'empty'])
+def test_token_outside_printable_ascii_is_refused_before_any_request(token):
+    seen = []
+    with pytest.raises(LibraryError) as error:
+        LibraryClient(BASE, token, transport=httpx.MockTransport(seen.append)).publish(make_package())
+    assert (error.value.message, error.value.status, seen) == (BAD_TOKEN, None, [])
+
+
+def test_refused_token_is_not_in_the_error():
+    with pytest.raises(LibraryError) as error:
+        LibraryClient(BASE, 'секрет-токен')
+    assert ('секрет-токен' in repr(error.value.args), error.value.__cause__) == (False, None)
+
+
+def test_unicode_error_while_sending_is_unavailable():
+    with pytest.raises(LibraryError) as error:
+        client_for(fail(UnicodeEncodeError('ascii', 'ї', 0, 1, 'ordinal not in range'))).publish(make_package())
+    assert (str(error.value), error.value.__cause__) == (UNAVAILABLE, None)
+
+
+@pytest.mark.parametrize('body', [{'error': 'file'}, {'error': 'file', 'field': ''}, ['epub'], None], ids=['no-field', 'empty-field', 'list', 'no-body'])
+def test_422_without_a_field_names_no_field(body):
+    with pytest.raises(LibraryError) as error:
+        client_for(answer(422, body)).publish(make_package())
+    assert (error.value.message, error.value.status) == ('Файл пакета не збігся з маніфестом. Спробуйте ще раз.', 422)
+
+
+def test_edition_id_is_escaped_in_the_path():
+    seen = []
+
+    def handler(request):
+        seen.append(request)
+        return httpx.Response(204)
+
+    client_for(handler).unpublish('a/b')
+    assert seen[0].url.raw_path == b'/api/books/a%2Fb'
