@@ -10,7 +10,10 @@ from storygen.domain import ContentRating
 from storygen.library import service
 from storygen.library.client import LibraryClient, LibraryError
 from storygen.library.package import Confirmations
-from storygen.publication.book import capture
+from uuid import uuid5
+
+from storygen.publication import book as book_module
+from storygen.publication.book import EDITION_NAMESPACE
 from storygen.storage import library_settings
 from storygen.storage.repository import Repository
 from tests.library.test_client import parts_of
@@ -286,7 +289,7 @@ def test_unpublish_removes_the_record(tmp_path, code):
     assert service.unpublish_story(repo, story.id, client_factory=server.factory) is None
     request = server.requests[0]
     assert (request.method, request.url.path, request.headers['authorization']) == (
-        'DELETE', f'/api/books/{capture(repo, story.id, "epub", True).edition_id}', f'Bearer {TOKEN}')
+        'DELETE', f'/api/books/{uuid5(EDITION_NAMESPACE, story.id)}', f'Bearer {TOKEN}')
     assert record(repo, story) is None
 
 
@@ -337,3 +340,77 @@ def test_unpublish_log(tmp_path, caplog):
         service.unpublish_story(repo, story.id, client_factory=Server(status(404)).factory)
     assert service_records(caplog) == [(logging.INFO, f'library_unpublish story_id={story.id} status=404 package_sha256=old')]
     assert TOKEN not in caplog.text
+
+
+def counted_captures(monkeypatch, *effects):
+    """Replaces the capture in the package and the service; the n-th effect runs right after the n-th capture."""
+    calls = []
+    real = book_module.capture
+    pending = iter(effects)
+
+    def capture(*args, **kwargs):
+        result = real(*args, **kwargs)
+        calls.append(args[1])
+        next(pending, lambda: None)()
+        return result
+    monkeypatch.setattr('storygen.library.package.capture', capture)
+    monkeypatch.setattr('storygen.library.service.capture', capture, raising=False)
+    return calls
+
+
+def test_publication_judges_and_sends_one_snapshot(tmp_path, monkeypatch):
+    repo = Repository(tmp_path)
+    story, scenes = ready(repo)
+    # The book turns 18+ right after the first capture; the judged 0+ snapshot is the one sent. The second capture is
+    # the state returned after the publication, which already sees 18+.
+    calls = counted_captures(monkeypatch, lambda: rate(repo, scenes[1], 2))
+    server = Server(accepted(201, '2026-12-16T10:00:00Z'))
+    state = service.publish_story(repo, story.id, Confirmations(), client_factory=server.factory)
+    assert (calls, json.loads(parts_of(server.requests[0])[0][3])['age_rating'], state['published']['age_rating'],
+            state['age_rating']) == ([story.id, story.id], '0+', '0+', '18+')
+
+
+def test_state_captures_once(tmp_path, monkeypatch):
+    repo = Repository(tmp_path)
+    story, _ = ready(repo)
+    calls = counted_captures(monkeypatch)
+    service.library_state(repo, story.id)
+    assert calls == [story.id]
+
+
+@pytest.mark.parametrize('action,event,sha', [
+    pytest.param(lambda repo, story, factory: service.publish_story(repo, story.id, Confirmations(), client_factory=factory),
+                 'library_publish', 'None', id='publish'),
+    pytest.param(lambda repo, story, factory: service.unpublish_story(repo, story.id, client_factory=factory),
+                 'library_unpublish', 'old', id='unpublish'),
+])
+def test_refused_token_is_logged(tmp_path, token, caplog, action, event, sha):
+    repo = Repository(tmp_path)
+    story, _ = ready(repo)
+    library_settings.write_payload(repo, f'library:{story.id}', PRIOR)
+    token.items[TOKEN_NAME] = 'токен'
+    with caplog.at_level(logging.DEBUG), pytest.raises(LibraryError):
+        action(repo, story, Server().factory)
+    assert service_records(caplog) == [(logging.WARNING, f'{event} story_id={story.id} status=None package_sha256={sha}')]
+    assert 'токен' not in caplog.text
+
+
+PARTIAL = '{"url":"https://obscurabooks.com/books/old"}'
+
+
+def test_publication_over_a_partial_record_starts_published_at_again(tmp_path):
+    repo = Repository(tmp_path)
+    story, _ = ready(repo)
+    library_settings.write_payload(repo, f'library:{story.id}', PARTIAL)
+    state = service.publish_story(repo, story.id, Confirmations(), client_factory=Server(accepted(200, '2026-12-17T08:30:00Z')).factory)
+    assert (state['published']['published_at'], state['published']['updated_at']) == ('2026-12-17T08:30:00Z', '2026-12-17T08:30:00Z')
+
+
+def test_unpublish_over_a_partial_record(tmp_path, caplog):
+    repo = Repository(tmp_path)
+    story, _ = ready(repo)
+    library_settings.write_payload(repo, f'library:{story.id}', PARTIAL)
+    with caplog.at_level(logging.DEBUG):
+        service.unpublish_story(repo, story.id, client_factory=Server(status(204)).factory)
+    assert (record(repo, story), service_records(caplog)) == (
+        None, [(logging.INFO, f'library_unpublish story_id={story.id} status=204 package_sha256=None')])

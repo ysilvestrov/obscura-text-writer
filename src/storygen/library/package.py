@@ -82,9 +82,18 @@ def _messages(book: Book,confirmations,token_present):
     return messages
 
 
+def snapshot(repo,story_id) -> Book:
+    """The one capture that is judged and sent: `issues` and `package_from` take the same Book."""
+    return _capture(repo,story_id)
+
+
+def issues(book: Book,confirmations,*,token_present: bool) -> list[str]:
+    """Every reason this snapshot cannot be sent yet, in a fixed order; [] means it is ready."""
+    return _messages(book,confirmations,token_present)
+
+
 def preflight(repo,story_id,confirmations,*,token_present: bool) -> list[str]:
-    """Every reason the book cannot be sent yet, in a fixed order; [] means it is ready."""
-    return _messages(_capture(repo,story_id),confirmations,token_present)
+    return issues(snapshot(repo,story_id),confirmations,token_present=token_present)
 
 
 def _runs(paragraph):
@@ -118,7 +127,10 @@ def _file(content):return {'sha256':hashlib.sha256(content).hexdigest(),'size':l
 
 
 def build_package(repo,story_id) -> Package:
-    book=_capture(repo,story_id)
+    return package_from(snapshot(repo,story_id))
+
+
+def package_from(book: Book) -> Package:
     publication=book.snapshot.publication;card=publication.card
     if book.age_rating is None:raise ValueError(RATING_MISSING)
     if book.cover is None:raise ValueError(COVER_MISSING)

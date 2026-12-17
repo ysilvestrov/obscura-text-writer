@@ -164,3 +164,10 @@ def test_token_is_never_in_bodies_or_logs(client, caplog):
     assert [request.headers['authorization'] for request in server.requests] == [f'Bearer {TOKEN}'] * 3
     assert [TOKEN in body for body in bodies] == [False] * 5
     assert TOKEN not in caplog.text
+
+
+@pytest.mark.parametrize('method', ['POST', 'DELETE'])
+def test_publish_and_unpublish_of_an_unknown_story_are_404(client, method):
+    server = serve(client)
+    response = client.request(method, '/api/stories/absent/library', json={})
+    assert (response.status_code, server.requests) == (404, [])
