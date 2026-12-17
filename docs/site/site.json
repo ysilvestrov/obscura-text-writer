@@ -129,13 +129,6 @@
       }
     },
     {
-      "slug": "evaluator",
-      "title": {
-        "uk": "Оцінювач",
-        "en": "Evaluator"
-      }
-    },
-    {
       "slug": "publication",
       "title": {
         "uk": "Публікація й експорт",

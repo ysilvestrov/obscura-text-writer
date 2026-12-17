@@ -27,8 +27,10 @@ def operation(repo,action,**data):
         if action=='list':
             rows=db.execute("SELECT payload FROM app_settings WHERE key LIKE 'role_profile:%' ORDER BY key")
             items=[json.loads(row[0]) for row in rows]
+            from .. import build_edition
+            evaluator=build_edition.current().evaluator  # BUILD-EDITION-001-S11: the edition ignores a preset's evaluator
             return sorted([{'id':x['id'],'version':x['version'],'name':x['document']['name'],'created_at':x['created_at'],
-                            'has_evaluator':x['document'].get('evaluator') is not None} for x in items],key=lambda x:(x['name'].casefold(),x['id'],-x['version']))
+                            'has_evaluator':evaluator and x['document'].get('evaluator') is not None} for x in items],key=lambda x:(x['name'].casefold(),x['id'],-x['version']))
         if action=='read':return _read(db,f"role_profile:{data['profile_id']}:{data['version']}")
         db.execute('BEGIN IMMEDIATE')
         if action=='save':

@@ -54,7 +54,7 @@ When exporting FB2 or EPUB, the highest level among the story rating and the exp
 
 In the build installed from the Microsoft Store, the highest sexual content level is 1: level 2 cannot be selected for a story or a scene. Violence and hard themes levels are not limited. A hint under the rating form states this limit.
 
-A story with level 2 brought from another build opens as it is: you can read it, edit it by hand and export it, and the form shows its real rating. The model does not write for such a story or scene: story plan preparation, scene plan, draft, editing, rewriting, memory, publication metadata suggestions and writing through an external client are blocked until you lower the rating. Evaluation and checks of text that already exists keep working.
+A story with level 2 brought from another build opens as it is: you can read it, edit it by hand and export it, and the form shows its real rating. The model does not write for such a story or scene: story plan preparation, scene plan, draft, editing, rewriting, memory, publication metadata suggestions and writing through an external client are blocked until you lower the rating. Checks of text that already exists keep working.
 
 If the model wrote something unacceptable, use the "Report a result" link in the application header. It opens a page in your browser; the application itself sends nothing there.
 
