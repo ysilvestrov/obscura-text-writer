@@ -4,7 +4,7 @@ The token is sent only in the Authorization header. No message carries the token
 network failures are reduced to one fixed sentence, and the exception chain is cut.
 """
 from dataclasses import dataclass
-from urllib.parse import quote
+from urllib.parse import quote, urlsplit
 
 import httpx
 
@@ -60,6 +60,15 @@ def _rejected(body) -> str:
     if body.get('error') in ('edition_id', 'manifest'):
         return _REJECTED + body['error']
     return _REJECTED + 'невідома помилка'
+
+
+def _web_address(value: str) -> bool:
+    """The book address becomes a link in the interface: only http(s) with a host, never `javascript:` or `data:`."""
+    try:
+        parts = urlsplit(value)
+    except ValueError:
+        return False
+    return parts.scheme in ('http', 'https') and bool(parts.netloc)
 
 
 def _retry_after(response: httpx.Response) -> int | None:
@@ -118,7 +127,7 @@ class LibraryClient:
             raise _error(response)
         body = _json(response)
         keys = ('url', 'updated_at', 'package_sha256')
-        if not isinstance(body, dict) or not all(isinstance(body.get(key), str) for key in keys):
+        if not isinstance(body, dict) or not all(isinstance(body.get(key), str) for key in keys) or not _web_address(body['url']):
             raise LibraryError(UNEXPECTED, response.status_code)
         return Published(body['url'], body['updated_at'], body['package_sha256'], created=response.status_code == 201)
 

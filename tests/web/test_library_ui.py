@@ -11,6 +11,8 @@ from fastapi.testclient import TestClient
 from storygen.application.settings import AppSettings
 from storygen.domain import StoryCreate
 from storygen.library import client, connection, package, service
+from storygen.web import routes_library
+from storygen.web.localization import diagnostic
 from storygen.web.app import create_app
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -76,12 +78,22 @@ def test_unpublish_asks_first():
 
 
 @pytest.mark.req('LIBRARY-PUBLISH')
+def test_unpublish_without_a_token_names_the_reason_in_the_status_line():
+    run_scenario('unpublish_without_a_token_names_the_reason')
+
+
+@pytest.mark.req('LIBRARY-PUBLISH')
+def test_book_the_export_cannot_capture_can_still_be_unpublished():
+    run_scenario('book_the_export_cannot_capture_can_still_be_unpublished')
+
+
+@pytest.mark.req('LIBRARY-PUBLISH')
 def test_connection_address_and_token_block():
     run_scenario('connection_address_and_token')
 
 
 SERVER_TEXTS = {
-    'library_publish.server.rating_missing': (package.RATING_MISSING, 'Set the age rating of the story'),
+    'library_publish.server.rating_missing': (package.RATING_MISSING, 'Set the story’s age rating'),
     'library_publish.server.title_missing': (package.TITLE_MISSING, 'Set the title of the story'),
     'library_publish.server.title_too_long': (package.TITLE_TOO_LONG, 'The title is longer than 300 characters'),
     'library_publish.server.author_missing': (package.AUTHOR_MISSING, 'Add at least one author signature'),
@@ -108,6 +120,7 @@ SERVER_TEXTS = {
     'library_publish.server.mismatch_field': ('Файл пакета не збігся з маніфестом ({p0}). Спробуйте ще раз.', 'A package file did not match the manifest ({p0}). Try again.'),
     'library_publish.server.rate_limited': ('Забагато запитів до бібліотеки. Спробуйте через {p0} с.', 'Too many requests to the library. Try again in {p0} s.'),
     'library_publish.server.rate_limited_later': ('Забагато запитів до бібліотеки. Спробуйте пізніше.', 'Too many requests to the library. Try again later.'),
+    'library_publish.server.owner_only': (routes_library.LIBRARY_OWNER_ONLY, 'Only the author publishes to the library, in Obscura'),
     'library_publish.server.failed': ('Бібліотека відповіла помилкою ({p0}). Спробуйте пізніше.', 'The library answered with an error ({p0}). Try again later.'),
 }
 
@@ -121,6 +134,14 @@ def catalog():
 def test_server_messages_are_translated_by_their_exact_ukrainian_text(key):
     texts = catalog()
     assert (texts['uk'][key], texts['en'][key]) == SERVER_TEXTS[key]
+
+
+@pytest.mark.req('LIBRARY-PUBLISH')
+def test_missing_rating_reads_the_same_in_english_for_the_library_and_the_welcome_wizard():
+    # Both keys hold the same Ukrainian text, so the catalog translates it by one of them: their English must agree.
+    texts = catalog()
+    assert (texts['en']['onboarding.server.unrated'], texts['en']['library_publish.server.rating_missing'],
+            diagnostic('Задайте віковий рейтинг твору', 'en')) == ('Set the story’s age rating',) * 3
 
 
 @pytest.mark.req('LIBRARY-PUBLISH')

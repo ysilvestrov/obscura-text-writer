@@ -31,7 +31,9 @@
         "tests/web/test_library_ui.py::test_issues_are_listed_and_block_publishing",
         "tests/web/test_library_ui.py::test_refusal_lists_the_server_issues",
         "tests/web/test_library_ui.py::test_refusal_reads_the_state_again_and_shows_checkboxes_for_a_raised_rating",
-        "tests/web/test_library_ui.py::test_server_messages_are_translated_by_their_exact_ukrainian_text"
+        "tests/web/test_library_ui.py::test_server_messages_are_translated_by_their_exact_ukrainian_text",
+        "tests/library/test_library_service.py::test_state_of_a_book_the_export_cannot_capture_lists_the_reason",
+        "tests/web/test_library_ui.py::test_missing_rating_reads_the_same_in_english_for_the_library_and_the_welcome_wizard"
       ]
     },
     {
@@ -92,7 +94,8 @@
         "tests/web/test_routes_library.py::test_library_error_answers_502_and_keeps_the_record",
         "tests/web/test_routes_library.py::test_delete_with_a_rejected_token_answers_502_and_keeps_the_record",
         "tests/web/test_library_ui.py::test_library_error_is_shown_in_the_status_line_and_the_state_is_kept",
-        "tests/web/test_library_ui.py::test_server_messages_are_translated_by_their_exact_ukrainian_text"
+        "tests/web/test_library_ui.py::test_server_messages_are_translated_by_their_exact_ukrainian_text",
+        "tests/library/test_client.py::test_publish_accepts_a_plain_http_book_address_of_a_local_library"
       ]
     },
     {
@@ -110,7 +113,11 @@
         "tests/library/test_library_service.py::test_unpublish_over_a_partial_record",
         "tests/web/test_routes_library.py::test_delete_removes_the_record",
         "tests/web/test_routes_library.py::test_delete_without_a_token_answers_422",
-        "tests/web/test_library_ui.py::test_unpublish_asks_first"
+        "tests/web/test_library_ui.py::test_unpublish_asks_first",
+        "tests/library/test_library_service.py::test_unpublish_of_a_book_the_export_cannot_capture_still_removes_it",
+        "tests/web/test_routes_library.py::test_delete_of_a_book_the_export_cannot_capture_answers_its_state",
+        "tests/web/test_library_ui.py::test_unpublish_without_a_token_names_the_reason_in_the_status_line",
+        "tests/web/test_library_ui.py::test_book_the_export_cannot_capture_can_still_be_unpublished"
       ]
     },
     {
@@ -142,7 +149,8 @@
         "tests/web/test_routes_library.py::test_connection_defaults_without_the_token",
         "tests/web/test_routes_library.py::test_story_state_has_no_token",
         "tests/web/test_routes_library.py::test_token_is_never_in_bodies_or_logs",
-        "tests/web/test_library_ui.py::test_connection_address_and_token_block"
+        "tests/web/test_library_ui.py::test_connection_address_and_token_block",
+        "tests/web/test_routes_library.py::test_token_saved_through_the_key_route_is_sent_trimmed"
       ]
     },
     {
@@ -170,6 +178,16 @@
       "scope": "Вимкнені кнопки й рядок стану блоку під час запиту, на фейковому DOM.",
       "tests": [
         "tests/web/test_library_ui.py::test_buttons_are_disabled_while_a_request_runs"
+      ]
+    },
+    {
+      "id": "LIBRARY-PUBLISH-S10",
+      "requirement": "LIBRARY-PUBLISH",
+      "scope": "Відмова MCP-мосту в записах бібліотеки (адреса, публікація, зняття) без запиту й без зміни стану, переклад відмови й читання стану мостом.",
+      "tests": [
+        "tests/web/test_routes_library.py::test_bridge_cannot_publish_unpublish_or_move_the_library",
+        "tests/web/test_routes_library.py::test_bridge_refusal_is_translated",
+        "tests/web/test_routes_library.py::test_bridge_still_reads_the_library_state"
       ]
     }
   ]

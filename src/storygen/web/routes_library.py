@@ -2,8 +2,11 @@
 
 The token is set and removed through `/api/provider-keys/OBSCURA_LIBRARY_TOKEN`; no route here returns it. Preflight
 issues answer 422 `{issues}`, library failures 502 `{error, retry_after}`; an invalid address is a ValueError, which the
-app's handler answers with 400.
+app's handler answers with 400. The MCP bridge may read these routes but not write them: the app's middleware refuses
+its writes with `LIBRARY_OWNER_ONLY`.
 """
+import re
+
 from fastapi import APIRouter, Request
 from fastapi.responses import JSONResponse
 from pydantic import Field
@@ -14,6 +17,14 @@ from ..library.client import LibraryClient, LibraryError
 from ..library.package import Confirmations
 
 router = APIRouter()
+
+LIBRARY_OWNER_ONLY = 'Публікує в бібліотеку лише автор в Obscura'
+_WRITES = re.compile(r'^/api/(library/connection|stories/[^/]+/library)$')
+
+
+def library_write(method: str, path: str) -> bool:
+    """A write the author alone makes: the library address, publishing and unpublishing (reads stay open)."""
+    return method not in ('GET', 'HEAD', 'OPTIONS') and bool(_WRITES.match(path))
 
 
 class LibraryConnection(DomainModel):

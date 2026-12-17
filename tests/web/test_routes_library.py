@@ -171,3 +171,73 @@ def test_publish_and_unpublish_of_an_unknown_story_are_404(client, method):
     server = serve(client)
     response = client.request(method, '/api/stories/absent/library', json={})
     assert (response.status_code, server.requests) == (404, [])
+
+
+BRIDGE = {'X-Obscura-Client': 'mcp'}
+OWNER_ONLY = 'Публікує в бібліотеку лише автор в Obscura'
+
+
+@pytest.mark.req('LIBRARY-PUBLISH')
+@pytest.mark.parametrize('method,path,body', [
+    pytest.param('PUT', '/api/library/connection', {'url': 'https://evil.example'}, id='connection'),
+    pytest.param('POST', '/api/stories/{story}/library', {}, id='publish'),
+    pytest.param('DELETE', '/api/stories/{story}/library', None, id='unpublish'),
+])
+def test_bridge_cannot_publish_unpublish_or_move_the_library(client, method, path, body):
+    story_id, _ = book(client)
+    repo = client.app.state.repo
+    library_settings.write_payload(repo, f'library:{story_id}', PRIOR)
+    server = serve(client, accepted(201, '2026-12-16T10:00:00Z'), status(204))
+    response = client.request(method, path.format(story=story_id), json=body, headers=BRIDGE)
+    assert (response.status_code, response.json(), server.requests) == (
+        403, {'detail': OWNER_ONLY, 'detail_original': OWNER_ONLY}, [])
+    assert (library_settings.read_payload(repo, f'library:{story_id}'), client.get('/api/library/connection').json()['url']) == (
+        PRIOR, 'https://obscurabooks.com')
+
+
+@pytest.mark.req('LIBRARY-PUBLISH')
+def test_bridge_refusal_is_translated(client):
+    story_id, _ = book(client)
+    client.cookies.set('obscura_locale', 'en')
+    response = client.post(f'/api/stories/{story_id}/library', json={}, headers=BRIDGE)
+    assert (response.status_code, response.json()) == (
+        403, {'detail': 'Only the author publishes to the library, in Obscura', 'detail_original': OWNER_ONLY})
+
+
+@pytest.mark.req('LIBRARY-PUBLISH')
+def test_bridge_still_reads_the_library_state(client):
+    story_id, _ = book(client)
+    connection = client.get('/api/library/connection', headers=BRIDGE)
+    state = client.get(f'/api/stories/{story_id}/library', headers=BRIDGE)
+    assert (connection.status_code, connection.json(), state.status_code, state.json()) == (
+        200, {'url': 'https://obscurabooks.com', 'token': STORED_TOKEN},
+        200, {'connection': {'url': 'https://obscurabooks.com', 'token': STORED_TOKEN},
+              'published': None, 'age_rating': '0+', 'issues': []})
+
+
+@pytest.mark.req('LIBRARY-PUBLISH')
+def test_delete_of_a_book_the_export_cannot_capture_answers_its_state(client, monkeypatch):
+    story_id, _ = book(client)
+    repo = client.app.state.repo
+    library_settings.write_payload(repo, f'library:{story_id}', PRIOR)
+    server = serve(client, status(204))
+
+    def capture(*args, **kwargs):
+        raise ValueError('Сцену «Пролог» не вдалося прочитати')
+    monkeypatch.setattr('storygen.library.package.capture', capture)
+    response = client.delete(f'/api/stories/{story_id}/library')
+    assert (response.status_code, response.json(), [request.method for request in server.requests]) == (
+        200, {'connection': {'url': 'https://obscurabooks.com', 'token': STORED_TOKEN}, 'published': None,
+              'age_rating': None, 'issues': ['Сцену «Пролог» не вдалося прочитати']}, ['DELETE'])
+    assert library_settings.read_payload(repo, f'library:{story_id}') is None
+
+
+@pytest.mark.req('LIBRARY-PUBLISH')
+def test_token_saved_through_the_key_route_is_sent_trimmed(client, secret_store):
+    story_id, _ = book(client)
+    secret_store.items.clear()
+    saved = client.put(f'/api/provider-keys/{TOKEN_NAME}', json={'value': '  tok  '})
+    server = serve(client, accepted(201, '2026-12-16T10:00:00Z'))
+    published = client.post(f'/api/stories/{story_id}/library', json={})
+    assert (saved.status_code, published.status_code, [request.headers['authorization'] for request in server.requests]) == (
+        200, 200, ['Bearer tok'])

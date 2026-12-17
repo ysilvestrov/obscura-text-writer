@@ -51,9 +51,14 @@ def connection_state(repo) -> dict:
 
 
 def library_state(repo, story_id: str) -> dict:
-    book = snapshot(repo, story_id)
-    return {'connection': connection_state(repo), 'published': _record(repo, story_id), 'age_rating': book.age_rating,
-            'issues': issues(book, _CONFIRMED, token_present=_token() is not None)}
+    """The block's state. A book the export cannot capture lists the export's reason as its one issue, so the record and
+    «Зняти з бібліотеки» stay reachable; an unknown story is still a KeyError."""
+    state = {'connection': connection_state(repo), 'published': _record(repo, story_id)}
+    try:
+        book = snapshot(repo, story_id)
+    except ValueError as error:
+        return {**state, 'age_rating': None, 'issues': [str(error)]}
+    return {**state, 'age_rating': book.age_rating, 'issues': issues(book, _CONFIRMED, token_present=_token() is not None)}
 
 
 def _log(event: str, story_id: str, status, package_sha256, level=logging.INFO) -> None:

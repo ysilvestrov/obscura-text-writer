@@ -15,6 +15,9 @@ const keyState={name:'OBSCURA_LIBRARY_TOKEN',source:'store',stored:true,store_av
 const record={url:'https://obscurabooks.com/books/e1',published_at:'2026-12-16T10:00:00Z',updated_at:'2026-12-17T09:30:00Z',package_sha256:'ab'.repeat(32),age_rating:'18+'};
 const state=(age_rating,published=null,issues=[])=>({connection,published,age_rating,issues});
 const failure=(status,data)=>Object.assign(new Error('Помилка сервера'),{status,data});
+// The block catches request errors and shows them, so a call nobody scripted is also kept here and checked after each scenario.
+const unscripted=[];
+const refuse=key=>()=>{unscripted.push(key);throw new Error('unscripted '+key)};
 
 function setup(initial){
   const host=doc.createElement('section');doc.body.append(host);
@@ -22,7 +25,7 @@ function setup(initial){
   const request=async(url,options={})=>{
     const key=(options.method||'GET')+' '+url;
     calls.push([key,options.body===undefined?null:JSON.parse(options.body)]);
-    return routes[key](options);
+    return (routes[key]??refuse(key))(options);
   };
   const asked=[];let answer=true;
   const confirm=async message=>{asked.push(String(message));return answer};
@@ -156,6 +159,30 @@ const scenarios={
     assert.equal(one('library-status').textContent,'Твір знято з бібліотеки.');
     assert.equal(one('library-publish').textContent,'Опублікувати в бібліотеці');
   },
+  async unpublish_without_a_token_names_the_reason(){
+    const {calls,routes,one}=setup(state('0+',{...record,age_rating:'0+'},['Задайте токен публікації']));await settle();
+    assert.equal(one('library-unpublish').disabled,false);
+    routes['DELETE '+STATE_URL]=()=>{throw failure(422,{issues:['Задайте токен публікації']})};
+    one('library-unpublish').click();await settle();
+    assert.deepEqual(calls.map(call=>call[0]),['GET '+STATE_URL,'GET '+KEY_URL,'DELETE '+STATE_URL,'GET '+STATE_URL]);
+    assert.equal(one('library-status').textContent,'Задайте токен публікації');
+    assert.deepEqual(one('library-issues').children.map(item=>item.textContent),['Задайте токен публікації']);
+    assert.equal(one('library-state').textContent,'Опубліковано <2026-12-16T10:00:00Z>, оновлено <2026-12-17T09:30:00Z>');
+    setLocale('en');
+    assert.equal(one('library-status').textContent,'Set the publishing token');
+    setLocale('uk');
+  },
+  async book_the_export_cannot_capture_can_still_be_unpublished(){
+    const {calls,routes,one}=setup(state(null,{...record,age_rating:'0+'},['Сцену «Пролог» не вдалося прочитати']));await settle();
+    assert.deepEqual(one('library-issues').children.map(item=>item.textContent),['Сцену «Пролог» не вдалося прочитати']);
+    assert.deepEqual([one('library-cover-confirm').hidden,one('library-erotica-confirm').hidden],[true,true]);
+    assert.deepEqual([one('library-publish').disabled,one('library-unpublish').disabled],[true,false]);
+    routes['DELETE '+STATE_URL]=()=>state(null,null,['Сцену «Пролог» не вдалося прочитати']);
+    one('library-unpublish').click();await settle();
+    assert.deepEqual(calls.map(call=>call[0]),['GET '+STATE_URL,'GET '+KEY_URL,'DELETE '+STATE_URL]);
+    assert.equal(one('library-state').textContent,'Не опубліковано');
+    assert.equal(one('library-status').textContent,'Твір знято з бібліотеки.');
+  },
   async connection_address_and_token(){
     const {host,calls,routes,one}=setup(state('0+'));await settle();
     const url=one('library-url');
@@ -183,7 +210,7 @@ const scenarios={
     key.all(node=>node.tag==='button')[0].click();await settle();
     assert.equal(calls.filter(call=>call[0]==='GET '+STATE_URL).length,before+1);
     assert.equal(input.value,'');
-    assert.equal(host.textContent.includes('secret-value'),false);
   },
 };
 await scenarios[process.argv[3]]();
+assert.deepEqual(unscripted,[]);

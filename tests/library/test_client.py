@@ -92,11 +92,22 @@ UNEXPECTED = 'Бібліотека повернула неочікувану в�
     (200, {'url': 'u', 'package_sha256': 'h'}),
     (200, ['not', 'an', 'object']),
     (200, {'url': 1, 'updated_at': 't', 'package_sha256': 'h'}),
+    # The book address becomes a link in the interface: only an http(s) address with a host is accepted.
+    (201, {'url': 'javascript:alert(1)', 'updated_at': '2026-12-16T10:00:00Z', 'package_sha256': 'ab' * 32}),
+    (200, {'url': 'data:text/html,x', 'updated_at': '2026-12-16T10:00:00Z', 'package_sha256': 'ab' * 32}),
+    (201, {'url': 'https:///b/x', 'updated_at': '2026-12-16T10:00:00Z', 'package_sha256': 'ab' * 32}),
+    (201, {'url': 'http://[x/b', 'updated_at': '2026-12-16T10:00:00Z', 'package_sha256': 'ab' * 32}),
+    (201, {'url': '/books/x', 'updated_at': '2026-12-16T10:00:00Z', 'package_sha256': 'ab' * 32}),
 ])
 def test_publish_unexpected_success_body(status, body):
     with pytest.raises(LibraryError) as error:
         client_for(answer(status, body)).publish(make_package())
     assert (error.value.message, error.value.status, error.value.retry_after) == (UNEXPECTED, status, None)
+
+
+def test_publish_accepts_a_plain_http_book_address_of_a_local_library():
+    body = {'url': 'http://127.0.0.1:8797/books/x', 'updated_at': '2026-12-16T10:00:00Z', 'package_sha256': 'ab' * 32}
+    assert client_for(answer(201, body)).publish(make_package()).url == 'http://127.0.0.1:8797/books/x'
 
 
 def test_publish_non_json_success_body():

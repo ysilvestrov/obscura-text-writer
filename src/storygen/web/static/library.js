@@ -81,7 +81,10 @@ export function mountLibrary(host,{storyId,request,ask,i18n}){
       show(await request(base,{method,...(body?{headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}:{})}));
       report(()=>t(doneKey));
     }catch(error){
-      if(Array.isArray(error?.data?.issues)){refused=true;view={...view,issues:error.data.issues};showIssues(error.data.issues);report(()=>t('library_publish.refused'))}
+      const issues=error?.data?.issues;
+      // A refused removal is not about the book being ready: its one reason (no token) goes to the status line.
+      if(Array.isArray(issues)&&method==='DELETE'){refused=true;report(()=>diagnostic(issues[0]))}
+      else if(Array.isArray(issues)){refused=true;view={...view,issues};showIssues(issues);report(()=>t('library_publish.refused'))}
       else failed(error);
     }finally{busy=false;draw()}
     // A refusal may come from a book changed elsewhere (a higher rating asks for checkboxes this view does not show yet).

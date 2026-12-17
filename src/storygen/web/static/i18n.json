@@ -3543,6 +3543,7 @@
     "library_publish.server.mismatch_field": "Файл пакета не збігся з маніфестом ({p0}). Спробуйте ще раз.",
     "library_publish.server.rate_limited": "Забагато запитів до бібліотеки. Спробуйте через {p0} с.",
     "library_publish.server.rate_limited_later": "Забагато запитів до бібліотеки. Спробуйте пізніше.",
+    "library_publish.server.owner_only": "Публікує в бібліотеку лише автор в Obscura",
     "library_publish.server.failed": "Бібліотека відповіла помилкою ({p0}). Спробуйте пізніше."
   },
   "en": {
@@ -7062,7 +7063,7 @@
     "library_publish.token.status.env": "The token comes from the OBSCURA_LIBRARY_TOKEN environment variable.",
     "library_publish.token.status.env_and_store": "The token comes from the OBSCURA_LIBRARY_TOKEN environment variable; the saved one is not used.",
     "library_publish.token.status.unavailable": "The credential store is unavailable; set the token in the OBSCURA_LIBRARY_TOKEN environment variable.",
-    "library_publish.server.rating_missing": "Set the age rating of the story",
+    "library_publish.server.rating_missing": "Set the story’s age rating",
     "library_publish.server.title_missing": "Set the title of the story",
     "library_publish.server.title_too_long": "The title is longer than 300 characters",
     "library_publish.server.author_missing": "Add at least one author signature",
@@ -7089,6 +7090,7 @@
     "library_publish.server.mismatch_field": "A package file did not match the manifest ({p0}). Try again.",
     "library_publish.server.rate_limited": "Too many requests to the library. Try again in {p0} s.",
     "library_publish.server.rate_limited_later": "Too many requests to the library. Try again later.",
+    "library_publish.server.owner_only": "Only the author publishes to the library, in Obscura",
     "library_publish.server.failed": "The library answered with an error ({p0}). Try again later."
   }
 }

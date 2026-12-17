@@ -19,10 +19,10 @@ The same place has the **Library address** field. The default address is `https:
 The library takes the **saved** card, so press **Save card** first. Before publishing, Obscura checks the story and lists everything that is missing at once:
 
 - the story has an [age rating](content-rating.md);
-- there is a title, at least one author, a synopsis (up to 5000 characters) and a cover;
+- there is a title (up to 300 characters), at least one author, a synopsis (up to 5000 characters) and a cover;
 - the card language is a tag such as `uk` or `en-US`;
 - the [AI involvement](publication.md#ai-involvement) is chosen;
-- every scene has prose (unchecked or outdated prose is fine);
+- the story has scenes, and every scene has prose (unchecked or outdated prose is fine);
 - the token is set.
 
 Stories rated 16+ and 18+ also need checkboxes. For 16+ — **The cover and synopsis have no age restrictions**: every visitor of the site and search engines see them. For 18+ — also **The story is not devoted to erotica**: the library does not publish explicit erotica.

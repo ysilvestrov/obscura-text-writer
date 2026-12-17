@@ -412,3 +412,35 @@ def test_unpublish_over_a_partial_record(tmp_path, caplog):
         service.unpublish_story(repo, story.id, client_factory=Server(status(204)).factory)
     assert (record(repo, story), service_records(caplog)) == (
         None, [(logging.INFO, f'library_unpublish story_id={story.id} status=204 package_sha256=None')])
+
+
+BROKEN_SNAPSHOT = 'Сцену «Пролог» не вдалося прочитати'
+
+
+def broken_capture(monkeypatch):
+    """A book the export cannot capture: every capture raises the ValueError the export raises for it."""
+    def capture(*args, **kwargs):
+        raise ValueError(BROKEN_SNAPSHOT)
+    monkeypatch.setattr('storygen.library.package.capture', capture)
+
+
+def test_state_of_a_book_the_export_cannot_capture_lists_the_reason(tmp_path, monkeypatch):
+    repo = Repository(tmp_path)
+    story, _ = ready(repo)
+    library_settings.write_payload(repo, f'library:{story.id}', PRIOR)
+    broken_capture(monkeypatch)
+    assert service.library_state(repo, story.id) == {
+        'connection': {'url': 'https://obscurabooks.com', 'token': STORED_TOKEN},
+        'published': {'url': 'https://obscurabooks.com/books/old', 'published_at': '2026-01-01T00:00:00Z',
+                      'updated_at': '2026-01-02T00:00:00Z', 'package_sha256': 'old', 'age_rating': '0+'},
+        'age_rating': None, 'issues': [BROKEN_SNAPSHOT]}
+
+
+def test_unpublish_of_a_book_the_export_cannot_capture_still_removes_it(tmp_path, monkeypatch):
+    repo = Repository(tmp_path)
+    story, _ = ready(repo)
+    library_settings.write_payload(repo, f'library:{story.id}', PRIOR)
+    broken_capture(monkeypatch)
+    server = Server(status(204))
+    service.unpublish_story(repo, story.id, client_factory=server.factory)
+    assert ([request.method for request in server.requests], record(repo, story)) == (['DELETE'], None)

@@ -14,6 +14,7 @@ from fastapi.templating import Jinja2Templates
 from ..application.settings import AppSettings
 from ..domain import RevisionConflict, StorageCorruption
 from .bridge_marker import RUN_OWNER_ONLY, BridgeForbidden, author_only_path, from_bridge
+from .routes_library import LIBRARY_OWNER_ONLY, library_write
 from ..storage.repository import Repository
 from ..book.lineage import lineage_scope
 from ..generation.worker import RunCoordinator
@@ -119,6 +120,9 @@ def create_app(settings: AppSettings, *, gateway_factory=None,evaluator_factory=
             return error_response(request,CLAUDE_OPEN_OWNER_ONLY,403)
         if from_bridge(request) and request.url.path == '/api/onboarding/codex/open':
             return error_response(request,'Відкрити Codex може лише автор в Obscura',403)
+        if from_bridge(request) and library_write(request.method,request.url.path):
+            # LIBRARY-PUBLISH: the chat may read the library state, but publishing, unpublishing and the address are the author's.
+            return error_response(request,LIBRARY_OWNER_ONLY,403)
         from .long_prose_guard import blocked
         # PERF-001: lineage maps are memoised for this request only; the scope closes with the response.
         with lineage_scope():
