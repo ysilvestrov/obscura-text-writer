@@ -28,6 +28,7 @@ def test_default_url():
     ('https://lib.example:8443', 'https://lib.example:8443'),
     ('http://127.0.0.1:8789', 'http://127.0.0.1:8789'),
     ('http://localhost:8789/', 'http://localhost:8789'),
+    ('HTTPS://ObscuraBooks.com/', 'https://obscurabooks.com'),
 ])
 def test_normalize_accepts(value, expected):
     assert normalize_url(value) == expected
@@ -40,6 +41,9 @@ def test_normalize_accepts(value, expected):
     'https://obscurabooks.com/x',
     'https://obscurabooks.com?a=1',
     'https://obscurabooks.com#f',
+    'https://obscurabooks.com?',
+    'https://obscurabooks.com#',
+    'https://obscurabooks.com:0',
     'https://user@obscurabooks.com',
     'https://obscurabooks.com:abc',
     'ftp://x',

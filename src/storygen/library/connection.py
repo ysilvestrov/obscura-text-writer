@@ -24,12 +24,15 @@ def normalize_url(value: str) -> str:
         host, port = parts.hostname, parts.port
     except ValueError:
         raise ValueError(_MESSAGE) from None
-    if parts.path or parts.query or parts.fragment or parts.username is not None or not host or not _HOST.fullmatch(host):
+    if '?' in text or '#' in text or parts.path or parts.query or parts.fragment or parts.username is not None or not host or not _HOST.fullmatch(host):
         raise ValueError(_MESSAGE)
+    if port == 0:
+        raise ValueError(_MESSAGE)
+    origin = f'{parts.scheme}://{host}' + (f':{port}' if port is not None else '')
     if parts.scheme == 'https':
-        return text
+        return origin
     if parts.scheme == 'http' and host in _LOCAL_HOSTS and port is not None:
-        return text
+        return origin
     raise ValueError(_MESSAGE)
 
 
