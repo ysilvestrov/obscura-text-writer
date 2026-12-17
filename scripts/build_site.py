@@ -329,7 +329,7 @@ def page_html(template,manifest,lang,slug,content,scripts=''):
     # data-lang: site.js remembers a language picked here, so it wins over the browser languages.
     switch=f'<span>{LABELS[lang]["name"]}</span><a href="{switch_href}" hreflang="{other}" lang="{other}" data-lang="{other}">{LABELS[other]["name"]}</a>'
     home='index.html' if 'index' in titles else f'{pages[0]["slug"]}.html'
-    values={'lang':lang,'title':html.escape(titles[slug]),'base':base,'home':home,'switch':switch,'nav':nav,'alt':switch_href,
+    values={'lang':lang,'title':html.escape(titles[slug]),'base':base,'home':home,'switch':switch,'alt':switch_href,
             'meta':head_meta(manifest,lang,slug,f'{titles[slug]} · Obscura Text Writer'),
             'scripts':scripts,'consent':consent_button(ads,lang),'sidebar':sidebar,'guide':guide,
             'layout':'site-layout site-landing' if is_landing else 'site-layout','content':content,'lang_label':LABELS[lang]['lang']}
