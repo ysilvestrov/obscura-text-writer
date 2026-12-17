@@ -74,7 +74,8 @@ def test_publish_returns_the_state_with_the_book_address(client):
     server = serve(client, accepted(201, '2026-12-16T10:00:00Z'))
     response = client.post(f'/api/stories/{story_id}/library', json={})
     expected = {'url': 'https://obscurabooks.com/books/e1', 'published_at': '2026-12-16T10:00:00Z',
-                'updated_at': '2026-12-16T10:00:00Z', 'package_sha256': server.received_sha256(), 'age_rating': '0+'}
+                'updated_at': '2026-12-16T10:00:00Z', 'package_sha256': server.received_sha256(), 'age_rating': '0+',
+                'library_url': 'https://obscurabooks.com'}
     assert (response.status_code, response.json()['published']) == (200, expected)
     assert json.loads(library_settings.read_payload(client.app.state.repo, f'library:{story_id}')) == expected
     assert TOKEN not in response.text

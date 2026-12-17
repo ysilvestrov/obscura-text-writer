@@ -189,6 +189,27 @@
         "tests/web/test_routes_library.py::test_bridge_refusal_is_translated",
         "tests/web/test_routes_library.py::test_bridge_still_reads_the_library_state"
       ]
+    },
+    {
+      "id": "LIBRARY-PUBLISH-S11",
+      "requirement": "LIBRARY-PUBLISH",
+      "scope": "library_url у записі публікації; DELETE на адресу запису після зміни адреси, запасна збережена адреса для запису без неї, повторна публікація на нову адресу.",
+      "tests": [
+        "tests/library/test_library_service.py::test_unpublish_goes_to_the_library_the_book_was_published_to",
+        "tests/library/test_library_service.py::test_failed_unpublish_from_the_earlier_library_keeps_the_record",
+        "tests/library/test_library_service.py::test_unpublish_of_a_record_without_its_library_goes_to_the_current_address",
+        "tests/library/test_library_service.py::test_republication_after_switching_goes_to_the_current_library_and_moves_the_record",
+        "tests/library/test_library_service.py::test_first_publication_records_the_answer",
+        "tests/web/test_routes_library.py::test_publish_returns_the_state_with_the_book_address"
+      ]
+    },
+    {
+      "id": "LIBRARY-PUBLISH-S12",
+      "requirement": "LIBRARY-PUBLISH",
+      "scope": "Черга одного твору: детермінована переплетеність через threading.Event у підставному транспорті (PUT тримається, DELETE не йде до його завершення).",
+      "tests": [
+        "tests/library/test_library_service.py::test_unpublish_waits_for_a_publication_of_the_same_story_in_flight"
+      ]
     }
   ]
 }

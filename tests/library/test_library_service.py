@@ -2,6 +2,7 @@
 import hashlib
 import json
 import logging
+import threading
 from uuid import uuid5
 
 import httpx
@@ -94,7 +95,7 @@ def test_first_publication_records_the_answer(tmp_path):
     server = Server(accepted(201, '2026-12-16T10:00:00Z'))
     state = service.publish_story(repo, story.id, Confirmations(), client_factory=server.factory)
     expected = {'url': BOOK_URL, 'published_at': '2026-12-16T10:00:00Z', 'updated_at': '2026-12-16T10:00:00Z',
-                'package_sha256': server.received_sha256(), 'age_rating': '0+'}
+                'package_sha256': server.received_sha256(), 'age_rating': '0+', 'library_url': 'https://obscurabooks.com'}
     assert state['published'] == expected
     assert json.loads(record(repo, story)) == expected
     request = server.requests[0]
@@ -119,7 +120,7 @@ def test_republication_keeps_published_at_and_moves_updated_at(tmp_path):
     state = service.publish_story(repo, story.id, Confirmations(), client_factory=server.factory)
     assert state['published'] == {'url': BOOK_URL, 'published_at': '2026-12-16T10:00:00Z',
                                   'updated_at': '2026-12-17T08:30:00Z', 'package_sha256': server.received_sha256(1),
-                                  'age_rating': '0+'}
+                                  'age_rating': '0+', 'library_url': 'https://obscurabooks.com'}
 
 
 def test_republication_over_an_earlier_record_keeps_its_published_at(tmp_path):
@@ -444,3 +445,99 @@ def test_unpublish_of_a_book_the_export_cannot_capture_still_removes_it(tmp_path
     server = Server(status(204))
     service.unpublish_story(repo, story.id, client_factory=server.factory)
     assert ([request.method for request in server.requests], record(repo, story)) == (['DELETE'], None)
+
+
+LIBRARY_A = 'http://127.0.0.1:8787'
+
+
+def test_unpublish_goes_to_the_library_the_book_was_published_to(tmp_path):
+    repo = Repository(tmp_path)
+    story, _ = ready(repo)
+    service.connection.set_url(repo, 'http://127.0.0.1:8787/')
+    server = Server(accepted(201, '2026-12-16T10:00:00Z'), status(204))
+    state = service.publish_story(repo, story.id, Confirmations(), client_factory=server.factory)
+    service.connection.set_url(repo, 'https://lib-b.example')
+    service.unpublish_story(repo, story.id, client_factory=server.factory)
+    assert state['published']['library_url'] == LIBRARY_A
+    assert [(request.method, request.url.host, request.url.port) for request in server.requests] == [
+        ('PUT', '127.0.0.1', 8787), ('DELETE', '127.0.0.1', 8787)]
+    assert record(repo, story) is None
+
+
+def test_failed_unpublish_from_the_earlier_library_keeps_the_record(tmp_path):
+    repo = Repository(tmp_path)
+    story, _ = ready(repo)
+    service.connection.set_url(repo, 'http://127.0.0.1:8787/')
+    server = Server(accepted(201, '2026-12-16T10:00:00Z'), unreachable)
+    service.publish_story(repo, story.id, Confirmations(), client_factory=server.factory)
+    published = record(repo, story)
+    service.connection.set_url(repo, 'https://lib-b.example')
+    with pytest.raises(LibraryError):
+        service.unpublish_story(repo, story.id, client_factory=server.factory)
+    assert (server.requests[1].url.host, record(repo, story)) == ('127.0.0.1', published)
+
+
+def test_unpublish_of_a_record_without_its_library_goes_to_the_current_address(tmp_path):
+    repo = Repository(tmp_path)
+    story, _ = ready(repo)
+    library_settings.write_payload(repo, f'library:{story.id}', PRIOR)
+    service.connection.set_url(repo, 'https://lib-b.example')
+    server = Server(status(204))
+    service.unpublish_story(repo, story.id, client_factory=server.factory)
+    assert ([(request.method, request.url.host) for request in server.requests], record(repo, story)) == (
+        [('DELETE', 'lib-b.example')], None)
+
+
+def test_republication_after_switching_goes_to_the_current_library_and_moves_the_record(tmp_path):
+    repo = Repository(tmp_path)
+    story, _ = ready(repo)
+    service.connection.set_url(repo, 'http://127.0.0.1:8787/')
+    server = Server(accepted(201, '2026-12-16T10:00:00Z'), accepted(201, '2026-12-17T08:30:00Z'))
+    service.publish_story(repo, story.id, Confirmations(), client_factory=server.factory)
+    service.connection.set_url(repo, 'https://lib-b.example')
+    state = service.publish_story(repo, story.id, Confirmations(), client_factory=server.factory)
+    assert [request.url.host for request in server.requests] == ['127.0.0.1', 'lib-b.example']
+    assert (state['published']['library_url'], json.loads(record(repo, story))['library_url']) == (
+        'https://lib-b.example', 'https://lib-b.example')
+
+
+def test_unpublish_waits_for_a_publication_of_the_same_story_in_flight(tmp_path):
+    """The PUT answer is held until the test releases it; without per-story serialization DELETE would go out (and
+    clear the record) first, and the late publish answer would then write a record the library no longer has."""
+    repo = Repository(tmp_path)
+    story, _ = ready(repo)
+    put_arrived, release_put, delete_sent = threading.Event(), threading.Event(), threading.Event()
+    finished, errors = [], []
+    publish_answer = accepted(201, '2026-12-16T10:00:00Z')
+
+    def handle(request):
+        if request.method == 'PUT':
+            put_arrived.set()
+            release_put.wait(timeout=10)
+            finished.append('PUT')
+            return publish_answer(request)
+        delete_sent.set()
+        finished.append('DELETE')
+        return httpx.Response(204)
+
+    def factory(url, token):
+        return LibraryClient(url, token, transport=httpx.MockTransport(handle))
+
+    def run(action):
+        try:
+            action()
+        except Exception as error:  # noqa: BLE001 — the thread hands any failure to the assertion below
+            errors.append(error)
+
+    publisher = threading.Thread(target=run, args=(
+        lambda: service.publish_story(repo, story.id, Confirmations(), client_factory=factory),))
+    remover = threading.Thread(target=run, args=(
+        lambda: service.unpublish_story(repo, story.id, client_factory=factory),))
+    publisher.start()
+    assert put_arrived.wait(timeout=10) is True
+    remover.start()
+    assert delete_sent.wait(timeout=0.5) is False
+    release_put.set()
+    publisher.join(timeout=10)
+    remover.join(timeout=10)
+    assert (finished, errors, record(repo, story)) == (['PUT', 'DELETE'], [], None)
