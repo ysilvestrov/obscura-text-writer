@@ -103,8 +103,9 @@ def test_hint_aggregate():
     assert aggregate(['generated', 'unknown']) == ('unknown', 'imported_or_unknown')
     assert aggregate([]) == ('unknown', 'no_prose')
     assert aggregate(['generated', 'generated']) == ('generated', 'all_generated')
-    assert aggregate(['assisted']) == ('assisted', 'ai_with_author_edits')
-    assert aggregate(['generated', 'assisted']) == ('assisted', 'ai_with_author_edits')
+    assert aggregate(['assisted']) == ('ai_edited', 'ai_with_author_edits')
+    assert aggregate(['generated', 'assisted']) == ('ai_edited', 'ai_with_author_edits')
+    assert aggregate(['assisted', 'assisted']) == ('ai_edited', 'ai_with_author_edits')
     assert aggregate(['manual', 'assisted']) == ('assisted', 'mixed')
     assert aggregate(['manual', 'assisted', 'generated']) == ('assisted', 'mixed')
 

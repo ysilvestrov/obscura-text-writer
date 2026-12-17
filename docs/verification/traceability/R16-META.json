@@ -29,16 +29,19 @@
     {
       "id": "R16-META-S04",
       "requirement": "R16-META",
-      "scope": "R-16a: поле ai_involvement картки (manual, assisted, generated, unknown або не вибрано): збереження, стара картка без ключа, радіокнопки сторінки. Перевірка зазначеного сценарію; не є доказом усієї вимоги.",
+      "scope": "R-16a: поле ai_involvement картки (manual, assisted, ai_edited, generated, unknown або не вибрано): збереження, стара картка без ключа, радіокнопки сторінки в цьому порядку з підписами uk/en. Перевірка зазначеного сценарію; не є доказом усієї вимоги.",
       "tests": [
         "tests/storage/test_publication.py::test_ai_involvement_roundtrip_and_old_payload",
-        "tests/web/test_publication_api.py::test_publication_page_ai_involvement_radios"
+        "tests/web/test_publication_api.py::test_publication_page_ai_involvement_radios",
+        "tests/web/test_publication_api.py::test_publication_ai_involvement_labels_in_both_languages",
+        "tests/storage/test_publication.py::test_ai_involvement_accepts_each_declared_value",
+        "tests/storage/test_publication.py::test_ai_involvement_refuses_near_misses"
       ]
     },
     {
       "id": "R16-META-S05",
       "requirement": "R16-META",
-      "scope": "R-16a: підказка ai_involvement_hint за головою прози й чернетками кожної сцени, лише в GET, ніколи не записується в картку; копія авторського тексту з run id — авторська чернетка; причини mixed і ai_with_author_edits; сторінка оновлює підказку за кожної перевірки після повернення; збій читання не ламає картку. Перевірка зазначеного сценарію; не є доказом усієї вимоги.",
+      "scope": "R-16a: підказка ai_involvement_hint за головою прози й чернетками кожної сцени, лише в GET, ніколи не записується в картку; копія авторського тексту з run id — авторська чернетка; причини mixed (значення assisted) і ai_with_author_edits (значення ai_edited); сторінка оновлює підказку за кожної перевірки після повернення; збій читання не ламає картку. Перевірка зазначеного сценарію; не є доказом усієї вимоги.",
       "tests": [
         "tests/publication/test_ai_hint.py::test_classify_scene",
         "tests/publication/test_ai_hint.py::test_classify_scene_reads_only_drafts_named_in_the_scene",

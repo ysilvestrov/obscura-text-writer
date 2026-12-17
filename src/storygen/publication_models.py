@@ -8,7 +8,7 @@ from .domain import DomainModel, Scene, Story, VersionRef, now
 Identifier = Annotated[str, Field(pattern=r'^[0-9a-f]{32}$')]
 
 
-AiInvolvement = Literal['manual','assisted','generated','unknown']
+AiInvolvement = Literal['manual','assisted','ai_edited','generated','unknown']
 
 
 class PublicationData(DomainModel):

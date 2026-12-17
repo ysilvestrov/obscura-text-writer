@@ -46,6 +46,7 @@
         "tests/library/test_package.py::test_package_fields",
         "tests/library/test_package.py::test_edition_id_matches_the_epub_export",
         "tests/library/test_package.py::test_flat_book_has_one_part_without_title",
+        "tests/library/test_package.py::test_manifest_carries_ai_edited_as_chosen",
         "tests/library/test_package.py::test_book_outside_a_cycle_has_no_cycle_keys",
         "tests/library/test_package.py::test_book_in_a_series_takes_its_cycle",
         "tests/library/test_package.py::test_build_without_cover_is_refused",

@@ -1,9 +1,12 @@
 import io
+import json
+from pathlib import Path
 from html.parser import HTMLParser
 from PIL import Image
 from fastapi.testclient import TestClient
 import pytest
 
+import storygen.web
 from storygen.application.settings import AppSettings
 from storygen.web.app import create_app
 
@@ -170,7 +173,7 @@ def test_card_hint_model_draft_changed_by_author_is_assisted(tmp_path):
         draft=chat_draft(client,scene.id,'Анна відчинила скриньку.')
         take_prose(client,scene.id,'Анна відчинила скриньку.',draft['id'])
         take_prose(client,scene.id,'Анна обережно відчинила стару скриньку.')
-        assert hint(client,story.id)=={'value':'assisted','reason':'ai_with_author_edits','scenes':{'assisted':1}}
+        assert hint(client,story.id)=={'value':'ai_edited','reason':'ai_with_author_edits','scenes':{'assisted':1}}
 
 
 def test_card_hint_story_without_prose(tmp_path):
@@ -189,7 +192,7 @@ def test_card_hint_edited_over_author_draft_is_assisted(tmp_path):
         draft=author_draft(client,scene.id,'Анна відчинила скриньку.')
         edited=repo.save_version(story.id,scene.id,'edited','Анна відчинила скриньку й завмерла.',[draft['id']],source_run_id='run1')
         repo.set_head(scene.id,'prose',edited.id,repo.get_scene(scene.id).revision)
-        assert hint(client,story.id)=={'value':'assisted','reason':'ai_with_author_edits','scenes':{'assisted':1}}
+        assert hint(client,story.id)=={'value':'ai_edited','reason':'ai_with_author_edits','scenes':{'assisted':1}}
 
 
 def test_card_hint_author_tweak_of_edited_prose_is_assisted(tmp_path):
@@ -202,7 +205,7 @@ def test_card_hint_author_tweak_of_edited_prose_is_assisted(tmp_path):
         repo.set_head(scene.id,'prose',edited.id,repo.get_scene(scene.id).revision)
         prose=take_prose(client,scene.id,'Анна відчинила скриньку й надовго завмерла.')
         assert prose['kind']=='manual'
-        assert hint(client,story.id)=={'value':'assisted','reason':'ai_with_author_edits','scenes':{'assisted':1}}
+        assert hint(client,story.id)=={'value':'ai_edited','reason':'ai_with_author_edits','scenes':{'assisted':1}}
 
 
 def test_card_hint_editor_loop_copy_of_hand_written_prose_is_manual(tmp_path):
@@ -308,29 +311,44 @@ def test_card_hint_corrupt_version_payload_is_unknown(tmp_path):
 class AiInvolvementFieldset(HTMLParser):
     """The radios and legend inside fieldset#publication-ai-involvement of the rendered page."""
     def __init__(self):
-        super().__init__();self.depth=0;self.values=[];self.legend=''
-        self.in_legend=False
+        super().__init__();self.depth=0;self.values=[];self.legend='';self.captions=[]
+        self.in_legend=False;self.in_label=False
 
     def handle_starttag(self,tag,attrs):
         attrs=dict(attrs)
         if tag=='fieldset' and (self.depth or attrs.get('id')=='publication-ai-involvement'):self.depth+=1
         if not self.depth:return
         if tag=='legend':self.in_legend=True
+        if tag=='label':self.in_label=True;self.captions.append('')
         if tag=='input' and attrs.get('name')=='ai_involvement':self.values.append((attrs.get('type'),attrs.get('value')))
 
     def handle_endtag(self,tag):
         if tag=='fieldset' and self.depth:self.depth-=1
         if tag=='legend':self.in_legend=False
+        if tag=='label' and self.in_label:self.in_label=False;self.captions[-1]=self.captions[-1].strip()
 
     def handle_data(self,data):
         if self.in_legend:self.legend+=data
+        if self.in_label and self.depth:self.captions[-1]+=data
 
 
 def test_publication_page_ai_involvement_radios(client):
-    """R16-META-S04: the page offers exactly the four declared values and «not set» (empty), under a legend."""
+    """R16-META-S04: the page offers exactly the five declared values and «not set» (empty), in this order, under a
+    legend."""
     story=client.post('/api/stories',json={'title':'Сторінка'}).json()
     page=client.get(f"/stories/{story['id']}/publication")
     assert page.status_code==200
     fieldset=AiInvolvementFieldset();fieldset.feed(page.text)
-    assert fieldset.values==[('radio','manual'),('radio','assisted'),('radio','generated'),('radio','unknown'),('radio','')]
+    assert fieldset.values==[('radio','manual'),('radio','assisted'),('radio','ai_edited'),('radio','generated'),('radio','unknown'),('radio','')]
     assert fieldset.legend=='Участь ШІ'
+    assert fieldset.captions==['Власноруч','З допомогою ШІ','ШІ з правками людини','Згенеровано ШІ','Невідомо','Не вибрано']
+
+
+def test_publication_ai_involvement_labels_in_both_languages():
+    """R16-META-S04: every radio has its label in uk and en (the page switches language on the client)."""
+    catalog=json.loads((Path(storygen.web.__file__).parent/'static'/'i18n.json').read_text(encoding='utf-8'))
+    keys=['manual','assisted','ai_edited','generated','unknown','none']
+    assert [catalog['uk'][f'publication.ai_involvement.{key}'] for key in keys]==[
+        'Власноруч','З допомогою ШІ','ШІ з правками людини','Згенеровано ШІ','Невідомо','Не вибрано']
+    assert [catalog['en'][f'publication.ai_involvement.{key}'] for key in keys]==[
+        'Written by hand','AI-assisted','AI with human edits','AI-generated','Unknown','Not set']

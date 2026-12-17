@@ -98,7 +98,7 @@ def aggregate(values: list[AiInvolvement]) -> tuple[AiInvolvement, HintReason]:
     # with the author's edits.
     if 'manual' in present:
         return 'assisted', 'mixed'
-    return 'assisted', 'ai_with_author_edits'
+    return 'ai_edited', 'ai_with_author_edits'
 
 
 def _scene_value(view, head_id: str, versions: list[VersionRef]) -> AiInvolvement:

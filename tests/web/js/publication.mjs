@@ -130,10 +130,13 @@ aiApply.onclick();assert.equal(fields.ai_involvement.value,'generated');
 await form.onsubmit({preventDefault(){}});
 assert.equal(lastSave.data.ai_involvement,'generated');assert.equal(nodes['#publication-save'].disabled,true);
 // R16-META-S05: AI text with the author's edits (no hand-written scene) has its own reason.
-aiHint={value:'assisted',reason:'ai_with_author_edits',scenes:{assisted:1,generated:2}};
+aiHint={value:'ai_edited',reason:'ai_with_author_edits',scenes:{assisted:1,generated:2}};
 await nodes['#publication-reload'].onclick();await tick();await tick();
 assert.equal(aiHintText.textContent,'Підказка: текст ШІ з правками автора');
 setLocale('en');assert.equal(aiHintText.textContent,'Suggestion: AI text with the author\'s edits');setLocale('uk');
+aiApply.onclick();assert.equal(fields.ai_involvement.value,'ai_edited');
+await form.onsubmit({preventDefault(){}});
+assert.equal(lastSave.data.ai_involvement,'ai_edited');
 aiHint={value:'generated',reason:'all_generated',scenes:{generated:3}};
 await nodes['#publication-reload'].onclick();await tick();await tick();
 // R16-COVER-S04: generating from a clean card alone makes it dirty, and Save sends the generated cover_id.

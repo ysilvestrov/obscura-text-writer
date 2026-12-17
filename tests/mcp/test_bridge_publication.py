@@ -257,5 +257,8 @@ def test_publication_ai_involvement_field_and_hint(tmp_path):
     after = ok(call(server, 'get_publication', {'story_id': story.id}))
     assert after['ai_involvement_hint'] == before['ai_involvement_hint']
     refused = call(server, 'update_publication', {'story_id': story.id, 'expected_revision': saved['revision'], 'fields': {'ai_involvement': 'robot'}})
-    assert refused.is_error and '422' in text(refused) and 'manual, assisted, generated, unknown' in text(refused)
+    assert refused.is_error and '422' in text(refused) and 'manual, assisted, ai_edited, generated, unknown' in text(refused)
     assert http.get(f'/api/stories/{story.id}/publication').json()['card']['ai_involvement'] == 'assisted'
+    edited = ok(call(server, 'update_publication', {'story_id': story.id, 'expected_revision': saved['revision'], 'fields': {'ai_involvement': 'ai_edited'}}))
+    assert edited['card']['ai_involvement'] == 'ai_edited'
+    assert http.get(f'/api/stories/{story.id}/publication').json()['card']['ai_involvement'] == 'ai_edited'
