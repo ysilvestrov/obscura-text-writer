@@ -167,13 +167,14 @@ def test_card_hint_author_draft_edited_by_author_is_manual(tmp_path):
 
 
 def test_card_hint_model_draft_changed_by_author_counts_kept_words(tmp_path):
-    """R16-META-S05: the author changed a model draft and kept 4 of its words in 7 (≈ 0.57): more than half is the AI's."""
+    """R16-META-S05: the author changed a model draft and kept the run «відчинила стару скриньку», 3 words of 7 (≈ 0.43);
+    «Анна» alone is shorter than MIN_RUN and counts as the author's."""
     app,repo,story,(scene,)=hint_workspace(tmp_path)
     with TestClient(app,base_url='http://127.0.0.1:8765') as client:
         draft=chat_draft(client,scene.id,'Анна повільно відчинила стару скриньку біля вікна.')
         take_prose(client,scene.id,'Анна повільно відчинила стару скриньку біля вікна.',draft['id'])
         take_prose(client,scene.id,'Анна обережно відчинила стару скриньку під вікном.')
-        assert hint(client,story.id)=={'value':'ai_edited','reason':'mostly_ai','scenes':{'ai_edited':1},'ai_share':0.57}
+        assert hint(client,story.id)=={'value':'assisted','reason':'mostly_author','scenes':{'assisted':1},'ai_share':0.43}
 
 
 def test_card_hint_story_without_prose(tmp_path):
@@ -196,8 +197,9 @@ def test_card_hint_edited_over_author_draft_is_assisted(tmp_path):
 
 
 def test_card_hint_author_tweak_of_edited_prose_is_assisted(tmp_path):
-    """R16-META-S05: the author's draft, edited by Obscura, then tweaked by the author: the editor's «й», «завмерла» stay
-    the AI's, «надовго» is the author's: 2 of 6."""
+    """R16-META-S05: the author's draft, edited by Obscura, then tweaked by the author: the editor's «й» stays the AI's
+    inside the kept run «Анна відчинила скриньку й»; «надовго» is the author's, and «завмерла», kept alone (shorter than
+    MIN_RUN), counts as the author's too: 1 of 6."""
     app,repo,story,(scene,)=hint_workspace(tmp_path)
     with TestClient(app,base_url='http://127.0.0.1:8765') as client:
         draft=author_draft(client,scene.id,'Анна відчинила скриньку.')
@@ -205,7 +207,7 @@ def test_card_hint_author_tweak_of_edited_prose_is_assisted(tmp_path):
         repo.set_head(scene.id,'prose',edited.id,repo.get_scene(scene.id).revision)
         prose=take_prose(client,scene.id,'Анна відчинила скриньку й надовго завмерла.')
         assert prose['kind']=='manual'
-        assert hint(client,story.id)=={'value':'assisted','reason':'mostly_author','scenes':{'assisted':1},'ai_share':0.33}
+        assert hint(client,story.id)=={'value':'assisted','reason':'mostly_author','scenes':{'assisted':1},'ai_share':0.17}
 
 
 def test_card_hint_editor_loop_copy_of_hand_written_prose_is_manual(tmp_path):

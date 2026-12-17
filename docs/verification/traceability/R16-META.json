@@ -42,11 +42,13 @@
     {
       "id": "R16-META-S05",
       "requirement": "R16-META",
-      "scope": "R-16a: підказка ai_involvement_hint за часткою слів ШІ в кінцевому тексті кожної сцени (поправка власника 2026-12-17), лише в GET, ніколи не записується в картку; позначки слів ШІ/автора переходять через вирівнювання по словах: проза моделі — ШІ, чернетка автора й конспект — автор, Ghost Mode і ручна проза додають слова автора, редактор Obscura — слова ШІ; копія авторського тексту з run id — авторська чернетка; пороги 0 / ≤ 50% / < 100% / 100% (all_manual, mostly_author, mostly_ai, all_generated); ai_share із двома знаками; текст підказки з відсотком uk/en; 500 сцен — швидко; сторінка оновлює підказку за кожної перевірки після повернення; збій читання не ламає картку. Перевірка зазначеного сценарію; не є доказом усієї вимоги.",
+      "scope": "R-16a: підказка ai_involvement_hint за часткою слів ШІ в кінцевому тексті кожної сцени (поправка власника 2026-12-17), лише в GET, ніколи не записується в картку; позначки слів ШІ/автора переходять через вирівнювання по словах лише в спільних відрізках від 3 слів (MIN_RUN): проза моделі — ШІ, чернетка автора й конспект — автор, Ghost Mode і ручна проза додають слова автора, редактор Obscura — слова ШІ; копія авторського тексту з run id — авторська чернетка; пороги 0 / ≤ 50% / < 100% / 100% (all_manual, mostly_author, mostly_ai, all_generated); ai_share із двома знаками; текст підказки з відсотком uk/en; 500 сцен — швидко; сторінка оновлює підказку за кожної перевірки після повернення; збій читання не ламає картку. Перевірка зазначеного сценарію; не є доказом усієї вимоги.",
       "tests": [
         "tests/publication/test_ai_hint.py::test_pure_manual_scene_has_no_ai_words",
         "tests/publication/test_ai_hint.py::test_manual_identical_to_a_model_draft_is_all_ai",
-        "tests/publication/test_ai_hint.py::test_manual_tweak_of_a_model_draft_counts_the_kept_words",
+        "tests/publication/test_ai_hint.py::test_manual_tweak_of_a_model_draft_counts_the_kept_runs",
+        "tests/publication/test_ai_hint.py::test_from_scratch_manual_next_to_an_unrelated_model_draft_has_no_ai_words",
+        "tests/publication/test_ai_hint.py::test_a_three_word_run_is_ai_and_a_two_word_run_is_not",
         "tests/publication/test_ai_hint.py::test_manual_head_takes_the_model_draft_it_matches_best",
         "tests/publication/test_ai_hint.py::test_words_compare_with_case",
         "tests/publication/test_ai_hint.py::test_ghost_over_a_model_draft_keeps_only_the_matched_words",
@@ -54,6 +56,7 @@
         "tests/publication/test_ai_hint.py::test_ghost_over_an_author_draft_is_the_authors",
         "tests/publication/test_ai_hint.py::test_ghost_with_a_missing_source_compares_with_the_scenes_model_prose",
         "tests/publication/test_ai_hint.py::test_editor_over_an_author_draft_counts_only_its_new_words",
+        "tests/publication/test_ai_hint.py::test_editor_short_runs_of_the_author_draft_count_as_its_change",
         "tests/publication/test_ai_hint.py::test_editor_over_a_model_draft_is_all_ai",
         "tests/publication/test_ai_hint.py::test_editor_over_a_ghost_rewrite_keeps_its_marks_and_adds_its_words",
         "tests/publication/test_ai_hint.py::test_editor_source_is_the_named_draft_else_the_newest_before",

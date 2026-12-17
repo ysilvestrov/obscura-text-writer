@@ -31,6 +31,11 @@ WORD = re.compile(r"\w+(?:[’']\w+)*")
 
 Words = tuple[int, int]  # (AI words, all words) of a scene's final text
 
+# Two unrelated texts in one language share a few percent of single words by chance: a shared run shorter than this
+# does not carry the source's marks and counts as new words (the author's in prose and Ghost Mode, the AI's under the
+# editor).
+MIN_RUN = 3
+
 
 def is_model_draft(draft: VersionRef) -> bool:
     """Obscura stages carry source_run_id; chat text through MCP carries external_origin, even without a model name."""
@@ -93,11 +98,12 @@ def matched_blocks(source: list[str], final: list[str]) -> tuple[tuple[int, int,
 
 
 def inherit(source: list[str], marks: list[bool], final: list[str], new_word_is_ai: bool) -> list[bool]:
-    """The final text's marks: a word shared with the source keeps the source word's mark, the others get
-    new_word_is_ai."""
+    """The final text's marks: a word in a shared run of at least MIN_RUN words keeps the source word's mark, the others
+    get new_word_is_ai."""
     result = [new_word_is_ai] * len(final)
     for i, j, size in matched_blocks(source, final):
-        result[j:j + size] = marks[i:i + size]
+        if size >= MIN_RUN:
+            result[j:j + size] = marks[i:i + size]
     return result
 
 

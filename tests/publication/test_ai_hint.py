@@ -14,11 +14,11 @@ IMPORT = ManuscriptImportOrigin(file_name='book.docx', file_sha256='c' * 64,
     imported_at=datetime(2026, 12, 1, tzinfo=timezone.utc))
 TEXTS: dict[str, str] = {}
 
-# Hand-written texts without repeated words, so the alignment has one answer.
+# Hand-written texts without repeated words, so the alignment has one answer. A shared run counts from MIN_RUN = 3 words.
 MODEL = 'Анна повільно відчинила стару скриньку біля вікна.'        # 7 words
-TWEAK = 'Анна обережно відчинила стару скриньку під вікном.'        # 7 words; shares «Анна», «відчинила стару скриньку»
-AUTHOR = 'Анна відчинила скриньку.'                                 # 3 words
-EDITED = 'Анна тихо відчинила скриньку й завмерла.'                 # 6 words; AUTHOR plus «тихо», «й», «завмерла»
+TWEAK = 'Анна обережно відчинила стару скриньку під вікном.'        # 7 words; runs «Анна» (1), «відчинила стару скриньку» (3)
+AUTHOR = 'Анна відчинила стару скриньку біля вікна.'                # 6 words
+EDITED = 'Анна відчинила стару скриньку біля вікна й тихо завмерла.' # 9 words; AUTHOR plus «й тихо завмерла»
 OUTLINE = 'Анна знаходить скриньку; лист.'                          # 4 words
 
 
@@ -52,27 +52,41 @@ def test_manual_identical_to_a_model_draft_is_all_ai():
     assert words(ref('h', 'manual', MODEL, at=5), ref('m', 'draft', MODEL, external_origin=CHAT)) == (7, 7)
 
 
-def test_manual_tweak_of_a_model_draft_counts_the_kept_words():
-    # Kept: «Анна» and «відчинила стару скриньку»; the author's: «обережно», «під», «вікном».
-    assert words(ref('h', 'manual', TWEAK, at=5), ref('m', 'draft', MODEL, source_run_id='run1')) == (4, 7)
+def test_manual_tweak_of_a_model_draft_counts_the_kept_runs():
+    # Kept run «відчинила стару скриньку»; «Анна» alone is shorter than MIN_RUN and counts as the author's.
+    assert words(ref('h', 'manual', TWEAK, at=5), ref('m', 'draft', MODEL, source_run_id='run1')) == (3, 7)
+
+
+def test_from_scratch_manual_next_to_an_unrelated_model_draft_has_no_ai_words():
+    # «Анна» and «вікна» are shared only as single words.
+    head = ref('h', 'manual', 'Вранці Анна пішла до вікна і довго мовчала.', at=5)
+    assert words(head, ref('m', 'draft', MODEL, source_run_id='run1')) == (0, 8)
+
+
+def test_a_three_word_run_is_ai_and_a_two_word_run_is_not():
+    model = ref('m', 'draft', MODEL, source_run_id='run1')
+    assert words(ref('h', 'manual', 'Вранці відчинила стару скриньку вона.', at=5), model) == (3, 5)
+    assert words(ref('h', 'manual', 'Вранці стару скриньку винесли.', at=5), model) == (0, 4)
 
 
 def test_manual_head_takes_the_model_draft_it_matches_best():
-    # The second draft keeps all four words («Анна мовчки зачинила», «двері»); the first one shares only «Анна».
+    # The second draft shares the run «Анна мовчки зачинила» (and «двері» alone); the first one shares only «Анна».
     head = ref('h', 'manual', 'Анна мовчки зачинила двері.', at=5)
     first = ref('m1', 'draft', 'Анна відчинила вікно.', at=1, source_run_id='run1')
     second = ref('m2', 'draft', 'Тоді Анна мовчки зачинила важкі двері.', at=2, external_origin=CHAT)
-    assert words(head, first, second) == (4, 4)
+    assert words(head, first, second) == (3, 4)
 
 
 def test_words_compare_with_case():
-    assert words(ref('h', 'manual', 'анна відчинила скриньку.', at=5), ref('m', 'draft', AUTHOR, source_run_id='run1')) == (2, 3)
+    # Case-blind, all four words would match.
+    model = ref('m', 'draft', 'Анна тихо відчинила скриньку.', source_run_id='run1')
+    assert words(ref('h', 'manual', 'анна тихо відчинила скриньку.', at=5), model) == (3, 4)
 
 
 def test_ghost_over_a_model_draft_keeps_only_the_matched_words():
     model = ref('m', 'draft', MODEL, at=1, source_run_id='run1')
     rewrite = ref('g', 'draft', TWEAK, at=2, ghost_rewrite=ghost('m'))
-    assert words(ref('h', 'manual', TWEAK, at=5), model, rewrite) == (4, 7)
+    assert words(ref('h', 'manual', TWEAK, at=5), model, rewrite) == (3, 7)
 
 
 def test_ghost_over_an_outline_is_the_authors():
@@ -84,52 +98,58 @@ def test_ghost_over_an_outline_is_the_authors():
 def test_ghost_over_an_author_draft_is_the_authors():
     draft = ref('a', 'draft', AUTHOR, at=1)
     rewrite = ref('g', 'draft', EDITED, at=2, ghost_rewrite=ghost('a'))
-    assert words(ref('h', 'manual', EDITED, at=5), draft, rewrite) == (0, 6)
+    assert words(ref('h', 'manual', EDITED, at=5), draft, rewrite) == (0, 9)
 
 
 def test_ghost_with_a_missing_source_compares_with_the_scenes_model_prose():
     model = ref('m', 'draft', MODEL, at=1, source_run_id='run1')
     rewrite = ref('g', 'draft', TWEAK, at=2, ghost_rewrite=ghost('gone'))
-    assert words(ref('h', 'manual', TWEAK, at=5), model, rewrite) == (4, 7)
+    assert words(ref('h', 'manual', TWEAK, at=5), model, rewrite) == (3, 7)
     assert words(ref('h', 'manual', TWEAK, at=5), ref('g', 'draft', TWEAK, at=2, ghost_rewrite=ghost('gone'))) == (0, 7)
 
 
 def test_editor_over_an_author_draft_counts_only_its_new_words():
     draft = ref('a', 'draft', AUTHOR, at=1)
-    assert words(ref('h', 'edited', EDITED, at=5, inputs=['a'], source_run_id='run2'), draft) == (3, 6)
+    assert words(ref('h', 'edited', EDITED, at=5, inputs=['a'], source_run_id='run2'), draft) == (3, 9)
+
+
+def test_editor_short_runs_of_the_author_draft_count_as_its_change():
+    # «Анна» and «відчинила скриньку» are runs shorter than MIN_RUN: under the editor they are its words too.
+    draft = ref('a', 'draft', 'Анна відчинила скриньку.', at=1)
+    assert words(ref('h', 'edited', 'Анна тихо відчинила скриньку.', at=5, inputs=['a']), draft) == (4, 4)
 
 
 def test_editor_over_a_model_draft_is_all_ai():
     model = ref('m', 'draft', AUTHOR, at=1, source_run_id='run1')
-    assert words(ref('h', 'edited', EDITED, at=5, inputs=['m'], source_run_id='run2'), model) == (6, 6)
+    assert words(ref('h', 'edited', EDITED, at=5, inputs=['m'], source_run_id='run2'), model) == (9, 9)
 
 
 def test_editor_over_a_ghost_rewrite_keeps_its_marks_and_adds_its_words():
-    # Ghost kept «Анна», «відчинила стару скриньку» of MODEL; the editor adds «зранку».
+    # Ghost kept the run «відчинила стару скриньку» of MODEL; the editor adds «зранку».
     model = ref('m', 'draft', MODEL, at=1, source_run_id='run1')
     rewrite = ref('g', 'draft', TWEAK, at=2, ghost_rewrite=ghost('m'))
     head = ref('h', 'edited', 'Анна обережно відчинила стару скриньку під вікном зранку.', at=5, inputs=['g'])
-    assert words(head, model, rewrite) == (5, 8)
+    assert words(head, model, rewrite) == (4, 8)
 
 
 def test_editor_source_is_the_named_draft_else_the_newest_before():
     author = ref('a', 'draft', AUTHOR, at=1)
     model = ref('m', 'draft', AUTHOR + ' ', at=3, source_run_id='run1')  # the same words, saved by a model later
-    assert words(ref('h', 'edited', EDITED, at=5, inputs=['a']), author, model) == (3, 6)
-    assert words(ref('h', 'edited', EDITED, at=5), author, model) == (6, 6)
-    assert words(ref('h', 'edited', EDITED, at=5), author, ref('later', 'draft', AUTHOR + '  ', at=7, source_run_id='r')) == (3, 6)
+    assert words(ref('h', 'edited', EDITED, at=5, inputs=['a']), author, model) == (3, 9)
+    assert words(ref('h', 'edited', EDITED, at=5), author, model) == (9, 9)
+    assert words(ref('h', 'edited', EDITED, at=5), author, ref('later', 'draft', AUTHOR + '  ', at=7, source_run_id='r')) == (3, 9)
 
 
 def test_editor_without_a_draft_is_all_ai():
-    assert words(ref('h', 'edited', EDITED, at=5)) == (6, 6)
+    assert words(ref('h', 'edited', EDITED, at=5)) == (9, 9)
 
 
 def test_author_tweak_of_edited_prose_keeps_the_editors_words():
-    # EDITED over AUTHOR gave «тихо», «й», «завмерла» to the AI; the author adds «надовго».
+    # EDITED over AUTHOR gave «й тихо завмерла» to the AI; the author adds «надовго».
     draft = ref('a', 'draft', AUTHOR, at=1)
     edited = ref('e', 'edited', EDITED, at=3, inputs=['a'], source_run_id='run2')
-    head = ref('h', 'manual', 'Анна тихо відчинила скриньку й надовго завмерла.', at=5)
-    assert words(head, draft, edited) == (3, 7)
+    head = ref('h', 'manual', 'Анна відчинила стару скриньку біля вікна й тихо завмерла надовго.', at=5)
+    assert words(head, draft, edited) == (3, 10)
 
 
 def test_outline_only_and_manual_prose_has_no_ai_words():
@@ -141,7 +161,7 @@ def test_model_copy_of_the_authors_text_is_the_authors():
     # The editor loop starts with a copy of the selected prose that carries the run id.
     prose = ref('p', 'manual', AUTHOR, at=1)
     copy = ref('copy', 'draft', AUTHOR, at=3, source_run_id='loop')
-    assert words(ref('h', 'manual', EDITED, at=5), prose, copy) == (0, 6)
+    assert words(ref('h', 'manual', EDITED, at=5), prose, copy) == (0, 9)
 
 
 def test_author_draft_restored_from_a_model_draft_is_the_models():
@@ -243,12 +263,12 @@ def test_hint_unreadable_draft_text_is_unknown_for_that_scene():
 
 
 def test_hint_reads_each_scene_with_its_own_drafts_and_sums_words():
-    # A model draft of another scene does not count for an author's scene: 7 AI words of 7 + 3 = 10.
+    # A model draft of another scene does not count for an author's scene: 7 AI words of 7 + 6 = 13 (≈ 0.538).
     view = StoryView([scene('s1', {'prose': 'p1'}), scene('s2', {'prose': 'p2'})],
                      [ref('d1', 'draft', MODEL, scene_id='s1', external_origin=CHAT),
                       ref('p1', 'manual', MODEL, at=2, scene_id='s1'), ref('p2', 'manual', AUTHOR, at=2, scene_id='s2')])
     assert ai_involvement_hint(Repo(view), 'story') == {'value': 'ai_edited', 'reason': 'mostly_ai',
-                                                        'scenes': {'generated': 1, 'manual': 1}, 'ai_share': 0.7}
+                                                        'scenes': {'generated': 1, 'manual': 1}, 'ai_share': 0.54}
 
 
 def test_hint_of_a_large_book_stays_fast():
