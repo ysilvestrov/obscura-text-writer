@@ -1,8 +1,9 @@
 import {confirmDialog} from './dialogs.js';
-import {live,t,msg,labelEntries,getLocale,uiText,uiAttr,uiHTML,diagnostic} from './i18n.js';
+import {live,t,msg,labelEntries,getLocale,uiText,uiAttr,uiHTML,diagnostic,formatDate} from './i18n.js';
 import {api,json,notice} from './api.js';
 import {externalPublicationChange,withLibraryRevisions} from './publication-sync.js';
 import {showDiagnostic} from './role-settings-link.js';
+import {mountLibrary} from './library.js';
 
 const page=document.querySelector('#publication-page');
 const storyId=page.dataset.storyId;
@@ -17,6 +18,9 @@ let view=null,library=[],authors=[],translators=[],coverId=null,signatureRevisio
 let dirty=false,busy=false,loading=false,edits=0;
 let acceptance=null;
 const touched=new Set();
+// LIBRARY-PUBLISH: the library sends the saved card, so its issues are read again after each save of the card.
+const libraryHost=document.querySelector('#publication-library-block');
+const libraryBlock=libraryHost&&mountLibrary(libraryHost,{storyId,request:api,ask:message=>confirmDialog(message,{accept:t('library_publish.unpublish')}),i18n:{t,uiText,diagnostic,formatDate}});
 
 function libraryDirty(){
   return [...document.querySelectorAll('.signature-row input')].some(input=>input.value!==input.dataset.saved)
@@ -151,6 +155,7 @@ form.onsubmit=async event=>{
     const suggestion=acceptance&&{...acceptance,fields:acceptance.fields.filter(key=>Array.isArray(data[key])?data[key].length:!!data[key]?.trim())};
     view=await api(base,json('PUT',{expected_revision:view.card.revision,data,expected_signature_revisions:expected,...(suggestion?.fields.length?{suggestion}:{})}));
     acceptance=null;
+    void libraryBlock?.refresh();
     if(sequence===edits)fill();
     void refreshSuggestions(true);
     notice(sequence===edits?t("m_aaf45dc4267a"):t("m_1c03b9a2dfb8"));
@@ -309,6 +314,8 @@ async function syncFromOutside(){
     if(!view)return;
     // R16-META-S05: prose changes elsewhere move the hint, not the card revision; only the hint line follows them.
     aiHint=current.ai_involvement_hint??null;renderAiHint();
+    // LIBRARY-PUBLISH: the rating, prose and token may have changed elsewhere too.
+    void libraryBlock?.refresh();
     const decision=externalPublicationChange({loadedRevision:view.card.revision,freshRevision:current.card.revision,formDirty:dirty,busy,
       loadedLibrary:library,freshLibrary:people.signatures,libraryDirty:libraryDirty()});
     if(decision.reloadCard){await load();return;}

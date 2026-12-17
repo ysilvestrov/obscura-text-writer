@@ -11,8 +11,10 @@ export function keyStatusKey(state){
   if(state.source==='store')return 'keys.status.store';
   return state.store_available?'keys.status.none':'keys.status.unavailable';
 }
-export function mountProviderKey(host,{nameField,providerField,i18n,request}){
-  const {t,uiText,diagnostic}=i18n;
+// providerField: the block shows only for a cloud provider; without it (a fixed name such as OBSCURA_LIBRARY_TOKEN) it always shows.
+// texts: catalog keys that replace the `keys.*` ones, for a secret that is not a provider key.
+export function mountProviderKey(host,{nameField,providerField=null,i18n,request,texts={}}){
+  const {diagnostic,uiText}=i18n,t=(key,params)=>i18n.t(texts[key]??key,params);
   const block=document.createElement('div'),status=document.createElement('p'),label=document.createElement('label'),caption=document.createElement('span');
   const input=document.createElement('input'),hint=document.createElement('small'),actions=document.createElement('div');
   const save=document.createElement('button'),remove=document.createElement('button');
@@ -43,7 +45,7 @@ export function mountProviderKey(host,{nameField,providerField,i18n,request}){
   }
   async function refresh(){
     const ticket=++current;
-    block.hidden=!needsKey(providerField.value);
+    block.hidden=providerField?!needsKey(providerField.value):false;
     if(block.hidden)return;
     state=null;draw();
     if(!validKeyName(keyName(nameField.value))){say(()=>t('keys.name_hint'));return}
@@ -68,6 +70,6 @@ export function mountProviderKey(host,{nameField,providerField,i18n,request}){
   remove.onclick=()=>send('DELETE',null,'keys.deleted');
   let timer=null;
   nameField.addEventListener('input',()=>{clearTimeout(timer);timer=setTimeout(refresh,300)});
-  providerField.addEventListener('change',()=>setTimeout(refresh,0));
+  providerField?.addEventListener('change',()=>setTimeout(refresh,0));
   return {block,refresh};
 }
