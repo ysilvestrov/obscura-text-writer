@@ -5,6 +5,7 @@ import time
 import webbrowser
 from pathlib import Path
 
+from . import paths
 from .application.settings import AppSettings
 
 
@@ -22,7 +23,7 @@ def main(argv: list[str] | None = None) -> int:
     args=parser.parse_args(argv)
     from .web.app import create_app
     import uvicorn
-    settings=AppSettings(data_dir=args.data_dir.resolve(),env_file=args.env_file.resolve(),port=args.port)
+    settings=AppSettings(data_dir=paths.resolved(args.data_dir),env_file=paths.resolved(args.env_file),port=args.port)
     app=create_app(settings)
     server=uvicorn.Server(uvicorn.Config(app,host='127.0.0.1',port=settings.port,workers=1,log_level='info'))
     done=threading.Event()

@@ -1,6 +1,7 @@
 import json
 from pathlib import Path
 
+from .. import paths
 from .models import EvaluationCase
 
 
@@ -30,8 +31,8 @@ def contained_file(root: Path, relative: str) -> Path:
     candidate = Path(relative)
     if candidate.is_absolute():
         raise ValueError("Потрібен відносний шлях у каталозі прикладу")
-    resolved = (root / candidate).resolve()
-    if not resolved.is_relative_to(root.resolve()) or not resolved.is_file():
+    resolved = paths.resolved(root / candidate)
+    if not resolved.is_relative_to(paths.resolved(root)) or not resolved.is_file():
         raise ValueError("Файл відсутній або виходить за межі прикладу")
     return resolved
 

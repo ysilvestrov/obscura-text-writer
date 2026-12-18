@@ -7,6 +7,7 @@ from contextlib import closing
 from pathlib import Path
 
 from ..domain import now
+from ..paths import resolved
 from .files import FileStore
 from .integrity import NOT_DATA, check_integrity, contained_path, readonly_database, regular_files
 from .locking import AppInstanceLock
@@ -26,7 +27,7 @@ def new_destination(source: Path, destination: Path) -> Path:
     destination = Path(destination).absolute()
     if destination.exists() or destination.is_symlink():
         raise DestinationTaken('The destination folder already exists')
-    destination = destination.resolve()
+    destination = resolved(destination)
     if destination.is_relative_to(source) or source.is_relative_to(destination):
         raise ValueError('Source and destination must not be nested')
     if not destination.parent.is_dir():
@@ -52,7 +53,7 @@ def write_manifest(root, manifest):
 
 
 def create_backup(source: Path, destination: Path) -> Path:
-    source = Path(source).resolve()
+    source = resolved(source)
     if not (source / 'storygen.sqlite3').is_file():
         raise ValueError('The database is missing')
     if (source / '.restore-incomplete.json').exists():
@@ -88,7 +89,7 @@ def create_backup(source: Path, destination: Path) -> Path:
 
 
 def verified_backup(backup: Path) -> tuple[Path, dict]:
-    backup = Path(backup).resolve()
+    backup = resolved(backup)
     try:
         files = regular_files(backup)
         if any(p.relative_to(backup).as_posix() != 'manifest.json' and p.relative_to(backup).parts[0] != 'data' for p in files):
@@ -113,7 +114,7 @@ def verified_backup(backup: Path) -> tuple[Path, dict]:
 
 
 def restore_backup(backup: Path, destination: Path) -> Path:
-    backup = Path(backup).resolve()
+    backup = resolved(backup)
     destination = new_destination(backup, destination)
     data, manifest = verified_backup(backup)
     destination.mkdir()

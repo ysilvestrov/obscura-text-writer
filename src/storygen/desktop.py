@@ -15,6 +15,8 @@ import time
 from logging.handlers import RotatingFileHandler
 from pathlib import Path
 
+from . import paths
+
 RECORD = 'server.json'
 LOOPBACK = 'http://127.0.0.1:'
 PREFERRED_PORT = 8765
@@ -200,7 +202,7 @@ def main(argv=None, *, opener=None, window=None, tray=None, serve=None, alert=No
         args.self_check.write_text(json.dumps(report, ensure_ascii=False, indent=2), encoding='utf-8')
         return 0 if report['ok'] else 5
     alert = alert or _default_alert
-    data_dir = (args.data_dir or default_data_dir()).resolve()
+    data_dir = paths.resolved(args.data_dir or default_data_dir())
     try:
         log = configure_logging(data_dir)
     except OSError as error:
@@ -224,7 +226,7 @@ def _refresh_skills(data_dir: Path) -> None:
         from . import claude_connect, skill_bundles
         from .build_manifest import project_version
         source = skill_bundles.marketplace_source(frozen=getattr(sys, 'frozen', False), executable=Path(sys.executable),
-                                                  checkout=Path(__file__).resolve().parents[2])
+                                                  checkout=paths.resolved(__file__).parents[2])
         claude_connect.refresh_marketplace(source, claude_connect.marketplace_target(data_dir), project_version())
     except Exception:  # noqa: BLE001 - a background helper: the log is the only place for it
         logger.exception('Claude skills: updating the copy failed')
@@ -287,7 +289,7 @@ def _run(args, data_dir: Path, make_window, tray, serve) -> tuple[int, str | Non
     if copy is not None:
         logger.info('A backup was created before the database upgrade: %s', copy)
     port = choose_port()
-    env_file = args.env_file.resolve() if args.env_file else data_dir / '.env'
+    env_file = paths.resolved(args.env_file) if args.env_file else data_dir / '.env'
     app = create_app(AppSettings(data_dir=data_dir, env_file=env_file, port=port))
     window = make_window(f'{LOOPBACK}{port}')
     app.state.app_window = window  # DESKTOP-001-S08: the page sends external links here
