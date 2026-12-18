@@ -46,7 +46,7 @@ Stories are stored on your computer, and saving or typing sends nothing anywhere
 
 The app in the Microsoft Store is free.
 
-AI is paid to the provider you choose. **TODO (cost run): the measured price per 100,000 words, the model and the date of the measurement.** You set a dollar limit for each story, and without it no cloud model receives a request. Before every run Obscura shows the upper bound of its price.
+AI is paid to the provider you choose. On 18 December 2026 we measured it on a novel of 54,726 words with the Balanced model bundle on OpenRouter (DeepSeek V4 Flash and Gemma 4 31B): character search, book memory and the fact check together cost $0.17, about $0.31 per 100,000 words. You set a dollar limit for each story, and without it no cloud model receives a request. Before every run Obscura shows the upper bound of its price.
 
 Or use the subscription of the chat app you already have. Codex signs in with your ChatGPT account, and Codex is included in ChatGPT plans, Free among them. Claude Desktop and Claude Code work under your Claude account. Then Obscura pays nothing extra for the model, and the limits of your plan apply.
 
