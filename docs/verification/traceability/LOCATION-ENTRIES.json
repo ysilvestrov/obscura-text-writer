@@ -44,7 +44,7 @@
         "tests/test_location_entries.py::test_lines_and_limit",
         "tests/test_location_entries.py::test_lines_english_and_path_without_entries",
         "tests/test_location_entries.py::test_limit_counts_only_the_entry_text",
-        "tests/test_location_entries.py::test_entry_past_the_limit_is_skipped_and_later_ones_that_fit_are_shown",
+        "tests/test_location_entries.py::test_general_over_the_limit_is_removed_wherever_it_stands_and_the_other_entries_stay",
         "tests/test_location_entries.py::test_long_ancestor_entry_does_not_hide_the_scene_place",
         "tests/generation/test_location_context.py::test_section_lists_scene_locations_with_ancestors_and_entries",
         "tests/generation/test_location_context.py::test_rewrite_shows_the_entries_section",

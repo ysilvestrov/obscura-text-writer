@@ -138,7 +138,7 @@ def test_limit_counts_only_the_entry_text():
     assert location_lines([('Кухня',[e('general','х'*2000)])],'uk')==['— Кухня','  · загальне: '+'х'*2000]
 
 
-def test_entry_past_the_limit_is_skipped_and_later_ones_that_fit_are_shown():
+def test_general_over_the_limit_is_removed_wherever_it_stands_and_the_other_entries_stay():
     assert location_lines([('Кухня',[e('floor','п'),e('general','х'*2000)])],'uk')==[
         '— Кухня','  · покриття підлоги: п','…ще 1 (сторінка «Локації»)']
     assert location_lines([('Кухня',[e('general','х'*2000),e('floor','п')])],'uk')==[
@@ -220,3 +220,13 @@ def test_ancestor_entries_are_removed_from_the_end_of_the_display_order():
 def test_exactly_the_limit_removes_nothing():
     rows=[('Дім',[e('general','х'*1990)]),('Дім / кухня',[e('floor','плитка'),e('furniture','стіл')])]
     assert location_lines(rows,'uk')==['— Дім','  · загальне: '+'х'*1990,'— Дім / кухня','  · покриття підлоги: плитка','  · меблі: стіл']
+
+
+def test_ancestor_general_goes_before_own_general_that_comes_later():
+    rows=[('Дім',[e('general','а'*1000)]),('Дім / кухня',[e('general','б'*1000),e('floor','плитка')])]
+    assert location_lines(rows,'uk')==['— Дім','— Дім / кухня','  · загальне: '+'б'*1000,'  · покриття підлоги: плитка',MORE_1]
+
+
+def test_ancestor_general_goes_before_ancestor_other_entry_that_comes_later():
+    rows=[('Дім',[e('general','а'*1995),e('walls','сірі')]),('Дім / кухня',[e('floor','плитка')])]
+    assert location_lines(rows,'uk')==['— Дім','  · стіни: сірі','— Дім / кухня','  · покриття підлоги: плитка',MORE_1]
