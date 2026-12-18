@@ -3,13 +3,16 @@ from dataclasses import dataclass
 
 UNMARKED_SOURCE_WARNING='Описи персонажів не розмічено. Через це текст сцени може містити спойлери.'
 EMPTY_CAST_WARNING='Склад сцени порожній; описи персонажів не передаються. Додайте учасників у план або параметри сцени.'
-UNMARKED_NAMES_SHOWN=10  # keeps the warning under the 6000-character limit of diagnostic() translation
+UNMARKED_NAMES_SHOWN=10  # with the name cap, keeps the warning under the 6000-character limit of diagnostic() translation
+UNMARKED_NAME_CHARS=100
 
 
 def unmarked_warning(names):
-    """Names the characters whose unmarked (unclassified) details reach the request; at most ten, then the count."""
-    shown=', '.join(names[:UNMARKED_NAMES_SHOWN]);rest=len(names)-UNMARKED_NAMES_SHOWN
-    more=f' і ще {rest}' if rest>0 else ''
+    """Names the characters whose unmarked (unclassified) details reach the request: at most ten names of at most
+    100 characters, then a language-neutral «(+N)», so one catalog pattern translates every list."""
+    shown=', '.join(name if len(name)<=UNMARKED_NAME_CHARS else name[:UNMARKED_NAME_CHARS]+'…' for name in names[:UNMARKED_NAMES_SHOWN])
+    rest=len(names)-UNMARKED_NAMES_SHOWN
+    more=f' (+{rest})' if rest>0 else ''
     return f'Не розмічено відомості про персонажів: {shown}{more}. Через це текст сцени може містити спойлери.'
 
 

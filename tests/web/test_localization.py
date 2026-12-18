@@ -105,5 +105,15 @@ def test_long_unmarked_list_stays_translatable():
     from storygen.web.localization import diagnostic
     names=[f'{i:02d}'+'я'*58 for i in range(100)]
     assert diagnostic(unmarked_warning(names),'en')==('Details about these characters are not marked: '+', '.join(names[:10])+
-        ' and 90 more. The scene text may contain spoilers.')
+        ' (+90). The scene text may contain spoilers.')
+
+
+def test_unmarked_warning_translation_keeps_names_and_stays_bounded():
+    # A name that looks like a count stays a name; a 6000-character name is cut, so the warning still translates.
+    from storygen.characters.projection import unmarked_warning
+    from storygen.web.localization import diagnostic
+    assert diagnostic(unmarked_warning(['Anna і ще 1']),'en')==\
+        'Details about these characters are not marked: Anna і ще 1. The scene text may contain spoilers.'
+    assert diagnostic(unmarked_warning(['A'*6000]),'en')==\
+        'Details about these characters are not marked: '+'A'*100+'…. The scene text may contain spoilers.'
     # The page itself (load and preview, with a locale switch) is checked in tests/web/browser/characters-page.spec.mjs.

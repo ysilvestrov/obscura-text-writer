@@ -8,18 +8,18 @@
 
 - `characters/projection.py`: `unmarked_warning(names)` — до 10 імен:
   `Не розмічено відомості про персонажів: {names}. Через це текст сцени може містити спойлери.`; більше —
-  `… {перші 10} і ще {решта}. …`. `UNMARKED_SOURCE_WARNING` для твору без карток. `project_characters` збирає
+  `… {перші 10} (+{решта}). …`, кожне ім'я до 100 символів. `UNMARKED_SOURCE_WARNING` для твору без карток. `project_characters` збирає
   поточні імена карток сцени з включеним `unclassified` записом. `TEMPORAL_WARNING`, `OTHER_MATERIAL_WARNING`
   видалено.
 - `characters/service.py`: сторінка — `unmarked_warning(card.name …)` або `UNMARKED_SOURCE_WARNING`.
 - `generation/context.py`: прибрати три додавання й імпорт.
-- Тести: `tests/characters/test_character_projection.py` (перелік, межі 10/11, поза складом, поточне ім'я),
+- Тести: `tests/characters/test_character_projection.py` (перелік, межі 10/11 і 100 символів імені, поза складом, поточне ім'я),
   `tests/generation/test_character_context.py` (точний текст; канон/преамбула/промпт без попередження),
   сервіс сторінки.
 
 ## Задача 2. Каталог і довідки
 
-- `i18n.json` uk/en: `characters.unmarked`, `characters.unmarked_more`, `characters.unmarked_source`,
+- `i18n.json` uk/en: `characters.unmarked`, `characters.unmarked_source`,
   `settings.prompt_spoiler_hint`; доповнити `plan_preamble.help`, `m_7f8d04e5c78c`.
 - `settings.js`: підказка після `prompt_text` для planner, writer, editor.
 - Тести: `tests/web/test_localization.py` (en двох шаблонів і 100 довгих імен; старий текст перекладається),

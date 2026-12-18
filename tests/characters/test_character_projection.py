@@ -71,4 +71,10 @@ def test_unmarked_warning_lists_ten_names_then_the_rest_count():
     assert unmarked_warning(ten)==('Не розмічено відомості про персонажів: '+', '.join(ten)+
         '. Через це текст сцени може містити спойлери.')
     assert unmarked_warning(ten+['Зайвий'])==('Не розмічено відомості про персонажів: '+', '.join(ten)+
-        ' і ще 1. Через це текст сцени може містити спойлери.')
+        ' (+1). Через це текст сцени може містити спойлери.')
+
+
+def test_unmarked_warning_caps_each_shown_name_at_100_characters():
+    from storygen.characters.projection import unmarked_warning
+    assert unmarked_warning(['А'*101,'Б'*100])==('Не розмічено відомості про персонажів: '+'А'*100+'…, '+'Б'*100+
+        '. Через це текст сцени може містити спойлери.')
