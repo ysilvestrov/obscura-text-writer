@@ -6,6 +6,8 @@ from storygen.providers.models import RoleSettings,ProviderSettings
 from storygen.generation.context import build_context
 from tests.link_helpers import approve_links
 
+UNMARKED_ANNA='Не розмічено відомості про персонажів: Анна. Через це текст сцени може містити спойлери.'
+
 
 def prepared(tmp_path):
     repo=Repository(tmp_path);story=repo.create_story(StoryCreate(title='Час відомостей'))
@@ -28,7 +30,7 @@ def test_each_literary_stage_excludes_future_character_facts_and_warns(tmp_path,
     ctx=build_context(repo,scenes[0].id,stage,RoleSettings(provider=ProviderSettings(model='fake')))
     assert 'ПРИХОВАНИЙ МАЙБУТНІЙ ФАКТ' not in ctx.user_text
     assert 'Неперевірений опис' in ctx.user_text
-    assert ctx.context_warnings and 'не перевірено' in ctx.context_warnings[0]
+    assert ctx.context_warnings==[UNMARKED_ANNA]
 
 
 def test_context_warning_persists_without_api_call_or_prose_buffer_changes(tmp_path):
@@ -45,7 +47,7 @@ def test_context_warning_persists_without_api_call_or_prose_buffer_changes(tmp_p
     run=worker.enqueue(RunRequest(story_id=story.id,scene_id=scenes[0].id,mode='stage',stage='brief'),'warning')
     worker._execute(run.id)
     assert worker.get_run(run.id).state=='completed'
-    assert 'не перевірено' in worker.get_run(run.id).warning
+    assert worker.get_run(run.id).warning==UNMARKED_ANNA
     assert any(e.type=='context_warning' for e in worker.list_events(run.id))
     assert Repository(tmp_path).get_run(run.id).warning==worker.get_run(run.id).warning
 
@@ -67,3 +69,23 @@ def test_evaluator_error_preserves_existing_context_warning(tmp_path):
     worker._evaluate(run)
     assert 'Попередження контексту' in worker.get_run(run.id).warning
     assert 'Технічна причина' in worker.get_run(run.id).warning
+
+
+@pytest.mark.parametrize('stage,mode',[('brief','brief'),('draft','prose'),('edit','prose')])
+def test_canon_preamble_and_custom_prompt_add_no_context_warning(tmp_path,stage,mode):
+    from storygen.domain import PromptContract
+    from storygen.authoring.imports import import_sources,SourceFile
+    repo,story,scenes=prepared(tmp_path)
+    marked=[{'schema_version':2,'id':'A','name':'Анна','entries':[
+        {'id':'known','text':'Фотографка','availability':'timeless','available_from_scene_id':None,'origin':'author','sources':[]}]}]
+    ref=repo.save_version(story.id,None,'character_cards',json.dumps(marked),[])
+    repo.publish_story_material(story.id,'characters_version_id',ref.id,repo.get_story(story.id).revision)
+    canon=repo.save_version(story.id,None,'canon','Канон: фінал відомий.',[])
+    with repo.db.connection() as db:
+        db.execute('UPDATE stories SET payload=? WHERE id=?',(repo.get_story(story.id).model_copy(update={'canon_version_id':canon.id}).model_dump_json(),story.id))
+    import_sources(repo,story.id,[SourceFile(name='plan.md',raw='Преамбула: таємниця фіналу.\n\n## 0\nПлан'.encode(),kind='source_plan')])
+    prompt=repo.save_version(story.id,None,'prompt','Власний промпт.',[],prompt_contract=PromptContract(stage=stage,mode=mode,schema_version=1))
+    approve_links(repo,story.id)
+    ctx=build_context(repo,scenes[0].id,stage,RoleSettings(provider=ProviderSettings(model='fake'),prompt_version_id=prompt.id))
+    assert 'Канон: фінал відомий.' in ctx.user_text and 'Преамбула: таємниця фіналу.' in ctx.user_text
+    assert ctx.context_warnings==[]
