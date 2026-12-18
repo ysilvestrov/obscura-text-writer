@@ -207,14 +207,22 @@ assert.equal(descendants(historicalHost).find(e=>e.tagName==='input').indetermin
   const panel=mountCopyeditReview({host:variantHost,state:variantState,api:variantApi,json:(method,value)=>({method,body:JSON.stringify(value)}),notice:(...m)=>notices.push(m),onApplied:async()=>{}});
   await panel.reload();
   const nodes=()=>descendants(variantHost);
-  const button=text=>nodes().find(e=>e.tagName==='button'&&e.textContent===text);
+  // Text buttons by their text, icon buttons by their accessible name.
+  const button=text=>nodes().find(e=>e.tagName==='button'&&(e.textContent===text||e['aria-label']===text));
+  assert.equal(button('Свій варіант').className,'copyedit-icon-button');
+  assert.equal(button('Свій варіант').title,'Свій варіант');
+  assert.equal(button('Свій варіант').children[0].className,'icon icon-pencil');
   button('Свій варіант').onclick();
   const field=nodes().find(e=>e.tagName==='textarea');
   assert.equal(field.value,'Вона йшла додому.','the field starts from the proposed sentence');
   field.value='Вона пішла додому.';button('Готово').onclick();
   assert.equal(nodes().filter(e=>e.tagName==='input').length,0,'a replaced group has no checkbox');
   assert.ok(nodes().some(e=>e.textContent==='Ваш варіант: '));
-  assert.ok(nodes().some(e=>e.tagName==='ins'&&e.textContent==='Вона пішла додому.'));
+  // Only the words the variant changes are marked, on both lines.
+  const variantLines=nodes().filter(e=>e.className==='copyedit-sentence');
+  assert.deepEqual(variantLines[0].children.map(e=>[e.tagName,e.textContent]),[['span','Було: '],['span','Вона '],['del','йшов до дома'],['span','.']]);
+  assert.deepEqual(variantLines[1].children.map(e=>[e.tagName,e.textContent]),[['span','Ваш варіант: '],['span','Вона '],['ins','пішла додому'],['span','.']]);
+  assert.equal(button('Повернути пропозицію').children[0].className,'icon icon-undo');
   assert.equal(button('Застосувати вибрані правки').disabled,true,'the variant needs the assembled preview first');
   await button('Переглянути виправлений текст').onclick();
   assert.deepEqual(bodies.at(-1)[1],{expected_revision:7,proposal_fingerprint:'hash',selected_indices:[],author_variants:{0:'Вона пішла додому.'}});
@@ -253,5 +261,20 @@ assert.equal(descendants(historicalHost).find(e=>e.tagName==='input').indetermin
   const rewriteApi=async url=>url.endsWith('/rewrites')?{attempts:[{id:'r1',created_at:'2026-12-18T10:00:00',state:'needs_review'}]}:{...groupedPreview,attempt_id:'r1',decisions:[],groups:[{...groupedPreview.groups[0],location:'inside'}]};
   const panel=mountChangeReview({host:rewriteHost,state:{scene:{id:'r'},dirty:false,saving:false,bufferEpoch:0},api:rewriteApi,json:()=>({}),notice:()=>{},onApplied:async()=>{},adapter:{kind:'rewrite'}});
   await panel.reload();
-  assert.equal(descendants(rewriteHost).filter(e=>e.tagName==='button'&&e.textContent==='Свій варіант').length,0);
+  assert.equal(descendants(rewriteHost).filter(e=>e.tagName==='button'&&e['aria-label']==='Свій варіант').length,0);
+}
+// EDIT-SENTENCE-GROUPS-S06: the word diff behind the variant card.
+{
+  const {wordDiff}=await import(pathToFileURL(root+'/src/storygen/web/static/change-review.js'));
+  const marks=parts=>parts.map(p=>[p.text,p.changed]);
+  const [was,mine]=wordDiff("Микола відклав ручку, вклав її у прес-пап'є і підвівся.",'Микола відклав ручку, поклав її поряд з прес-пап’є й підвівся.');
+  assert.deepEqual(marks(was),[['Микола відклав ручку, ',false],['вклав',true],[' її ',false],["у прес-пап'є і",true],[' підвівся.',false]]);
+  assert.deepEqual(marks(mine),[['Микола відклав ручку, ',false],['поклав',true],[' її ',false],['поряд з прес-пап’є й',true],[' підвівся.',false]]);
+  assert.deepEqual(wordDiff('Так.','Так.').map(marks),[[['Так.',false]],[['Так.',false]]],'no change: nothing marked');
+  assert.deepEqual(wordDiff('','Нове речення.').map(marks),[[],[['Нове речення.',true]]],'empty original');
+  assert.deepEqual(wordDiff('Він сказав: ‘так’.','Він сказав: так.').map(marks),[[['Він сказав: ',false],['‘',true],['так',false],['’',true],['.',false]],[['Він сказав: так.',false]]],'quotes around a word are not the word');
+  assert.deepEqual(wordDiff("п'ять днів",'п’ять днів').map(marks),[[["п'ять",true],[' днів',false]],[['п’ять',true],[' днів',false]]],'an apostrophe inside a word stays with it');
+  assert.deepEqual(wordDiff('будь-що тут','будь що тут').map(marks),[[['будь-що',true],[' тут',false]],[['будь що',true],[' тут',false]]],'a hyphen inside a word stays with it');
+  assert.deepEqual(wordDiff('Він пішов.','Він пішов!').map(marks),[[['Він пішов',false],['.',true]],[['Він пішов',false],['!',true]]],'punctuation alone');
+  assert.deepEqual(wordDiff('Перший рядок\nдругий.','Перший рядок\nтретій.').map(marks),[[['Перший рядок\n',false],['другий',true],['.',false]],[['Перший рядок\n',false],['третій',true],['.',false]]],'line break kept as text');
 }

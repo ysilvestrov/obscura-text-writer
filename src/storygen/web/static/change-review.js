@@ -10,6 +10,27 @@ export function typographicEdit(edit){
   const before=words(edit.original),after=words(edit.replacement);
   return before.length===after.length&&before.every((word,i)=>word===after[i]);
 }
+// EDIT-SENTENCE-GROUPS-S06: the author's sentence against the original, word by word (LCS over words, spaces and
+// punctuation), so «Було» and «Ваш варіант» mark only what changed. A space between two changed tokens joins them.
+// An apostrophe or hyphen belongs to a word only between letters: quotes around a word are tokens of their own.
+const TOKENS=/[\p{L}\p{M}\p{N}]+(?:['’ʼ-][\p{L}\p{M}\p{N}]+)*|\s+|[^\s\p{L}\p{M}\p{N}]/gu;
+export function wordDiff(before,after){
+  const a=before.match(TOKENS)||[],b=after.match(TOKENS)||[];
+  const lcs=Array.from({length:a.length+1},()=>new Array(b.length+1).fill(0));
+  for(let i=a.length-1;i>=0;i--)for(let j=b.length-1;j>=0;j--)lcs[i][j]=a[i]===b[j]?lcs[i+1][j+1]+1:Math.max(lcs[i+1][j],lcs[i][j+1]);
+  const left=[],right=[];let i=0,j=0;
+  while(i<a.length||j<b.length){
+    if(i<a.length&&j<b.length&&a[i]===b[j]){left.push([a[i++],false]);right.push([b[j++],false])}
+    else if(j<b.length&&(i===a.length||lcs[i][j+1]>=lcs[i+1][j]))right.push([b[j++],true]);
+    else left.push([a[i++],true]);
+  }
+  const parts=side=>{
+    side.forEach(([text,changed],k)=>{if(!changed&&/^\s+$/.test(text)&&side[k-1]?.[1]&&side[k+1]?.[1])side[k][1]=true});
+    const merged=[];for(const [text,changed] of side){const last=merged.at(-1);if(last&&last.changed===changed)last.text+=text;else merged.push({text,changed})}
+    return merged;
+  };
+  return [parts(left),parts(right)];
+}
 export function mountChangeReview({host,state,api,json,notice,onApplied,onQueued=()=>{},onAvailability=()=>{},adapter={}}){
   const rewrite=adapter.kind==='rewrite';
   const url=(scene,attempt='',suffix='')=>`/api/scenes/${scene}/${rewrite?'rewrites':'copyedits'}${attempt?'/'+attempt:''}${suffix}`;
@@ -57,6 +78,8 @@ export function mountChangeReview({host,state,api,json,notice,onApplied,onQueued
   const chosen=()=>new Set(choices.flatMap(c=>c.checked?c.editIndices:c.indeterminate?c.partial:[]));
   function toggleSplit(group,on){if(reason().trim())return;const keep=chosen();on?split.add(group):split.delete(group);render(current,keep)}
   function selectionChanged(){selectionEpoch++;if(!selectionReady())uiText(selectedText,"textContent",()=>(t("m_94bbf9a6cf09")));updateAvailability()}
+  // A borderless icon button: its name is the tooltip and the accessible label.
+  function iconButton(key,icon,onclick){const button=document.createElement('button');button.type='button';button.className='copyedit-icon-button';uiAttr(button,'aria-label',key);uiAttr(button,'title',key);const glyph=document.createElement('span');glyph.className='icon icon-'+icon;glyph.setAttribute('aria-hidden','true');button.append(glyph);button.onclick=event=>{event?.preventDefault();event?.stopPropagation();onclick()};toggles.push(button);return button}
   function splitButton(key,onclick,className='copyedit-split-toggle'){const button=document.createElement('button');button.type='button';button.className='secondary '+className;uiText(button,'textContent',key);button.onclick=event=>{event?.preventDefault();event?.stopPropagation();onclick()};toggles.push(button);return button}
   function clearSelection(){proposalNote.hidden=true;assembled=null;selectionEpoch++;selectionLoading=false;uiText(selectedText,"textContent",()=>(''));uiText(warnings,"textContent",()=>(''));uiText(classificationInfo,"textContent",()=>(''))}
   const indices=()=>choices.flatMap(c=>c.checked?c.editIndices:[]).sort((a,b)=>a-b);
@@ -127,7 +150,9 @@ export function mountChangeReview({host,state,api,json,notice,onApplied,onQueued
         const kind=document.createElement('strong');uiText(kind,'textContent',()=>kindText(edit));head.append(kind);
         const was=document.createElement('p');was.className='copyedit-sentence';
         const caption=document.createElement('span');caption.className='copyedit-line-label';uiText(caption,'textContent',()=>msg("m_d3481e5cb0ae"));was.append(caption);
-        for(const part of edit.before_parts){const span=document.createElement(part.changed?'del':'span');uiText(span,'textContent',()=>part.text);was.append(span)}
+        // While editing: the editor's own marks; with a saved variant: what the author's sentence changes.
+        const [wasParts,mineParts]=variants.has(group)&&editing!==group?wordDiff(sentenceOf(edit.before_parts),variants.get(group)):[edit.before_parts,null];
+        for(const part of wasParts){const span=document.createElement(part.changed?'del':'span');uiText(span,'textContent',()=>part.text);was.append(span)}
         block.append(head,was);
         if(editing===group){
           const field=document.createElement('textarea');field.className='copyedit-variant-field';field.rows=3;field.value=variants.get(group)??sentenceOf(edit.after_parts);uiAttr(field,'aria-label',()=>t('author_variant.field'));
@@ -135,10 +160,11 @@ export function mountChangeReview({host,state,api,json,notice,onApplied,onQueued
           actions.append(splitButton(()=>t('author_variant.done'),()=>setVariant(group,field.value),'copyedit-variant-toggle'),splitButton(()=>t('author_variant.cancel'),stopVariant,'copyedit-variant-toggle'));
           block.append(field,actions);
         }else{
-          head.append(splitButton(()=>t('author_variant.revert'),()=>setVariant(group,null),'copyedit-variant-toggle'));
+          head.append(iconButton(()=>t('author_variant.revert'),'undo',()=>setVariant(group,null)));
           const mine=document.createElement('p');mine.className='copyedit-sentence';
-          const label=document.createElement('span');label.className='copyedit-line-label';uiText(label,'textContent',()=>t('author_variant.label'));
-          const text=document.createElement('ins');uiText(text,'textContent',()=>variants.get(group));mine.append(label,text);block.append(mine);
+          const label=document.createElement('span');label.className='copyedit-line-label';uiText(label,'textContent',()=>t('author_variant.label'));mine.append(label);
+          for(const part of mineParts){const span=document.createElement(part.changed?'ins':'span');uiText(span,'textContent',()=>part.text);mine.append(span)}
+          block.append(mine);
         }
         edits.append(block);continue;
       }
@@ -150,7 +176,7 @@ export function mountChangeReview({host,state,api,json,notice,onApplied,onQueued
       if(splittable||canVary(edit)){
         const head=document.createElement('div');head.className='copyedit-item-head';head.append(kind);
         const buttons=document.createElement('span');buttons.className='copyedit-item-actions';
-        if(canVary(edit))buttons.append(splitButton(()=>t('author_variant.edit'),()=>startVariant(group),'copyedit-variant-toggle'));
+        if(canVary(edit))buttons.append(iconButton(()=>t('author_variant.edit'),'pencil',()=>startVariant(group)));
         if(splittable)buttons.append(splitButton(()=>t('edit_split.split',{p0:edit.units.length}),()=>toggleSplit(group,true)));
         head.append(buttons);content.append(head)
       }
