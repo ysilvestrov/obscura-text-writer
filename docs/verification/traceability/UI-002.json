@@ -16,6 +16,18 @@
       "tests": [
         "tests/web/test_editor_buffers.py::test_editor_buffers_keep_revision_and_typing_during_save"
       ]
+    },
+    {
+      "id": "UI-002-S03",
+      "requirement": "UI-002",
+      "scope": "Правило перенесення незбережених одиниць форм сцени: запис, блокування планом, зниклий варіант, перехід на іншу сцену, часткове тіло й прибирання після збереження.",
+      "tests": [
+        "tests/web/test_scene_form_pending_ui.py::test_scene_form_keeps_unsaved_units_across_refresh"
+      ],
+      "manual": {
+        "procedure": "docs/verification/manual.md#scene-settings-keep",
+        "reason": "check_docs.py індексує лише pytest; Playwright cases tests/web/browser/scene-settings.spec.mjs перелічено в процедурі й виконуються окремим runner, цей зв’язок не є доказом виконання."
+      }
     }
   ]
 }

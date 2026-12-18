@@ -1,7 +1,7 @@
 # Незбережені параметри сцени переживають оновлення твору
 
 Дата: 2026-12-18
-Статус: чекає на затвердження
+Статус: затверджено 2026-12-18
 Spec-review: agy/gemini-4-neon @ 26a2c9f (author: claude) — 6 findings: 6 fixed, 0 rejected (fallback: codex — git worktree add --detach … snapshot 26a2c9f…)
 
 Діагноз і проби: [2026-12-18-scene-settings-reset-probe](../../notes/2026-12-18-scene-settings-reset-probe.md).
