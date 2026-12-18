@@ -73,14 +73,24 @@
 - [ ] Перевірка: `pytest -q -p no:cacheprovider tests/test_verification_report.py tests/test_requirements_lock.py tests/test_spec_traceability.py` і `python scripts/check_docs.py`.
 - [ ] Коміт.
 
-### Задача 3: бюджети часу й гонка виконавців
+### Задача 3 (поправка 1): тести бюджетів — окремим послідовним проходом
 
-**Файли:** `tests/storage/test_location_glue.py`, `docs/spec-sections/MEMORY-LOCATIONS.md`, `tests/web/test_publication_api.py`.
+**Файли:** `scripts/verify.py`, `tests/test_verification_report.py`, `tests/conftest.py`, `tests/storage/test_location_glue.py`, `detent.json`, `docs/spec-sections/DOCS-STATUS.md`, `docs/verification/traceability/DOCS-STATUS.json`, `docs/verification/README.md`, `CONTRIBUTING.md`. Гонку виконавців уже виправлено окремим комітом.
 
-- [ ] `test_location_glue.py`: три заміри `time.perf_counter()` → `time.process_time()` (рядки ~215–217, ~272–277). Пороги ті самі (`< 1.0`).
-- [ ] MEMORY-LOCATIONS: «500 правил на 500 сценах — менше 1 с процесорного часу на зміну й на перелік».
-- [ ] `test_card_hint_editor_loop_copy_of_hand_written_prose_is_manual`: перший рядок у `with TestClient(...)` — `app.state.coordinator.stop()` з коментарем, як у `tests/web/test_memory_build_route.py:43`: «виконавець застосунку не забирає запуск тесту».
-- [ ] Перевірка: `pytest -q -p no:cacheprovider tests/storage/test_location_glue.py tests/web/test_publication_api.py` і `python scripts/check_docs.py`.
+- [ ] Тести:
+  - `test_full_run_is_parallel` → дві команди: `['-q','-n','auto','-m','not serial']` і `['-q','-m','serial']` у такому порядку;
+  - `test_full_run_sums_both_passes`: два XML по одному тесту, лічильник `passed==2`, `state=='passed'`, у STATUS обидва argv;
+  - `test_failed_serial_pass_fails_the_run` (S06): другий прохід повертає код 1 із `<failure/>` → `state=='failed'`, `exit_code==1`;
+  - `test_empty_serial_pass_is_not_passed` (S06): другий прохід з кодом 5 і `<testsuite tests="0"/>` → не `passed`;
+  - `test_status_names_snapshot_command_and_actual_execution`: дані з `commands`.
+- [ ] `verify.py`:
+  - `FULL_RUN=[['-q','-n','auto','-m','not serial'],['-q','-m','serial']]`; явні аргументи — `[args]`;
+  - XML для повного запуску: `junit-parallel.xml` і `junit-serial.xml`, для явних аргументів — `junit.xml`; лог дописується;
+  - `combine(results)`: лічильники — сума, якщо всі відомі, інакше `None`; стан `failed`, якщо хоч один `failed`; `passed` — лише коли всі `passed`; інакше `unconfirmed`;
+  - `exit_code` — перший ненульовий; у даних `commands` (список argv); STATUS друкує кожен argv.
+- [ ] `conftest.py`: позначка `serial` — «тест міряє настінний час; повний запуск виконує його окремим послідовним проходом». `test_location_glue.py`: `@pytest.mark.serial` на двох тестах склейок.
+- [ ] Гейт: `python scripts/check_docs.py && python -m pytest -q -n auto -m "not serial" && python -m pytest -q -m serial`. DOCS-STATUS: речення про два проходи й Scenario S06, трасування S06. Документація.
+- [ ] Перевірка: `pytest tests/test_verification_report.py tests/test_spec_traceability.py`, `check_docs.py`; `pytest -n auto -m "not serial" tests/storage tests/generation` і `pytest -m serial tests/storage` зелені.
 - [ ] Коміт.
 
 ### Задача 4: стабільність
