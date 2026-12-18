@@ -75,3 +75,9 @@ def test_server_messages_match_the_catalog():
         assert translate(key, 'uk') in source, key
     assert translate('locations.error.glue_length', 'uk').replace('{p0}', '{GLUE_MIN}').replace('{p1}', '{GLUE_MAX}') in source
     assert translate('locations.error.glue_limit', 'uk').replace('{p0}', '{GLUE_LIMIT}') in source
+    # LOCATION-ENTRIES: refusals of the entries API.
+    for key in ('locations.error.entry_aspect', 'locations.error.entry_empty', 'locations.error.entry_line',
+                'locations.error.entry_long', 'locations.error.entry_scene', 'locations.error.entry_missing',
+                'locations.error.entry_merged'):
+        assert translate(key, 'uk') in source, key
+    assert translate('locations.error.entry_count', 'uk').replace('{p0}', '{ENTRIES_PER_CARD}') in source

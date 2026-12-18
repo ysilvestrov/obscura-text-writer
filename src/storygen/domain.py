@@ -122,7 +122,7 @@ class Story(StoryCreate):
     memory_kind_overrides: dict[str,Literal['core','atmosphere']] = Field(default_factory=dict,max_length=10000)
     # MEMORY-ENTITIES: overlay of participants and locations by claim_id; empty is not serialised (old payloads unchanged).
     memory_entities: dict[str,MemoryEntityMark] = Field(default_factory=dict,max_length=20000,exclude_if=lambda value: not value)
-    # LOCATION-DETAILS (removed): the field is read only, so books saved by an older version open; nothing writes it any more. Empty is not serialised.
+    # LOCATION-DETAILS (removed): kept only so books saved by an older version still parse; nothing reads or writes it any more. Empty is not serialised.
     location_detail_marks: dict[str,LocationDetailMark] = Field(default_factory=dict,max_length=10000,exclude_if=lambda value: not value)
     # BOOK-STRUCTURE: parts and arcs, and the arc of each scene; None is one implicit part and arc.
     book_structure: BookStructure | None = None

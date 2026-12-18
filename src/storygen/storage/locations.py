@@ -4,7 +4,8 @@ import json
 from pydantic import Field
 
 from ..domain import DomainModel, now
-from ..location_entries import ENTRIES_PER_CARD, LocationConflict, LocationEntry
+from ..location_entries import (ASPECTS, ENTRIES_PER_CARD, ENTRY_TEXT_LIMIT, GENERAL_TEXT_LIMIT, LocationConflict,
+                               LocationEntry, anchor_position, merge_disagreements)
 from ..locations import DESCRIPTION_LIMIT, Place, canonical, location_id, normalize, parse_locations, prefixes, similar
 
 
@@ -358,8 +359,7 @@ def locations_view(repo, story_id: str) -> dict:
             if id in scenes:scenes[id].append({'id':scene.id,'position':scene.position,'title':scene.title,
                                                'source':scene.location_source})
     from ..locations import glue_key
-    from .location_memory import location_memory
-    memory=location_memory(view,story,cards)
+    positions={scene.id:scene.position for scene in view.peek_scenes(story_id)}
     with repo.db.connection() as db:
         pairs=suggestions(db,story_id);candidates=glue_candidates(db,story_id)
     return {'story_revision':story.revision,
@@ -367,9 +367,84 @@ def locations_view(repo, story_id: str) -> dict:
             'glue_candidates':candidates,
             'locations':[{'id':c.id,'path':c.path,'parent_id':c.parent_id,'merged_into':c.merged_into,
                           'target_path':cards[canonical(merged,c.id)].path if c.merged_into else None,
-                          'description':c.description,'scenes':scenes[c.id],
-                          'memory':memory[c.id][0],'memory_more':memory[c.id][1]} for c in cards.values()],
+                          'scenes':scenes[c.id],'entries':_entry_view(c,positions),
+                          'conflicts':[{'id':x.id,'aspect':x.aspect,'entry_id':x.entry_id,'text':x.text,'quote':x.quote,
+                                        'origin':x.origin} for x in c.conflicts if x.status=='open'],
+                          'disagreements':[] if c.merged_into else sorted(merge_disagreements(cards,c.id))}
+                         for c in cards.values()],
             'suggestions':[{'a':a,'b':b,'a_path':cards[a].path,'b_path':cards[b].path} for a,b in pairs]}
+
+
+def _entry_view(card: StoryLocation, positions: dict[str,int]) -> list[dict]:
+    """The card's own entries in ASPECTS order, then by anchor (timeless first, an anchor in the trash or gone last),
+    then by id; `anchor_trashed` marks a from_scene entry whose anchor is not an active scene of the story."""
+    def key(entry):
+        anchor=anchor_position(entry,positions)
+        return (ASPECTS.index(entry.aspect),anchor is None,anchor or 0,entry.id)
+    return [{'id':e.id,'aspect':e.aspect,'text':e.text,'availability':e.availability,
+             'available_from_scene_id':e.available_from_scene_id,'origin':e.origin,
+             'anchor_trashed':anchor_position(e,positions) is None} for e in sorted(card.entries,key=key)]
+
+
+class EntryRefused(ValueError):
+    """A refused entry change (LOCATION-ENTRIES): the route answers `status` with the text as it is in the catalog."""
+    def __init__(self, text: str, status: int = 400):
+        super().__init__(text);self.status=status
+
+
+def _entry_fields(db, story_id: str, aspect: str, text: str, availability: str, scene_id: str | None) -> dict:
+    """Checked fields of an entry the author writes; raises EntryRefused before anything is written."""
+    text=(text or '').strip()
+    if not text:raise EntryRefused('Порожня відомість')
+    if len(text.splitlines())>1:raise EntryRefused('Відомість — один рядок')
+    if aspect not in ASPECTS:raise EntryRefused('Невідомий аспект')
+    if len(text)>(GENERAL_TEXT_LIMIT if aspect=='general' else ENTRY_TEXT_LIMIT):raise EntryRefused('Відомість задовга')
+    if availability=='timeless':
+        scene_id=None   # a timeless entry has no anchor; a sent one is dropped
+    else:
+        from ..domain import Scene
+        row=db.execute('SELECT payload FROM scenes WHERE id=? AND story_id=?',(scene_id or '',story_id)).fetchone()
+        if row is None or Scene.model_validate_json(row[0]).trashed_at:raise EntryRefused('Сцена недоступна')
+    return {'aspect':aspect,'text':text,'availability':availability,'available_from_scene_id':scene_id}
+
+
+def _entry_card(db, story_id: str, card_id: str) -> StoryLocation:
+    cards=load_locations(db,story_id)
+    if card_id not in cards:raise ValueError('Невідома локація')
+    return cards[card_id]
+
+
+def add_entry(db, story_id: str, card_id: str, aspect: str, text: str, availability: str, scene_id: str | None) -> str:
+    """LOCATION-ENTRIES: a new author entry without sources on an unmerged card; returns its id."""
+    import secrets
+    card=_entry_card(db,story_id,card_id)
+    if card.merged_into:raise EntryRefused('Картку злито')
+    fields=_entry_fields(db,story_id,aspect,text,availability,scene_id)
+    if len(card.entries)>=ENTRIES_PER_CARD:raise EntryRefused(f'У картці вже {ENTRIES_PER_CARD} відомостей')
+    entry=LocationEntry(id='le_'+secrets.token_hex(12),origin='author',**fields)
+    _write(db,card.model_copy(update={'entries':[*card.entries,entry]}))
+    return entry.id
+
+
+def _entry_index(card: StoryLocation, entry_id: str) -> int:
+    for index,entry in enumerate(card.entries):
+        if entry.id==entry_id:return index
+    raise EntryRefused('Відомість не знайдено',404)
+
+
+def edit_entry(db, story_id: str, card_id: str, entry_id: str, aspect: str, text: str, availability: str,
+               scene_id: str | None):
+    """The author's edit keeps the entry's id and sources and makes it the author's."""
+    card=_entry_card(db,story_id,card_id);index=_entry_index(card,entry_id)
+    old=card.entries[index]
+    fields=_entry_fields(db,story_id,aspect,text,availability,scene_id)
+    entries=list(card.entries);entries[index]=LocationEntry(id=old.id,origin='author',sources=old.sources,**fields)
+    _write(db,card.model_copy(update={'entries':entries}))
+
+
+def delete_entry(db, story_id: str, card_id: str, entry_id: str):
+    card=_entry_card(db,story_id,card_id);index=_entry_index(card,entry_id)
+    _write(db,card.model_copy(update={'entries':[e for i,e in enumerate(card.entries) if i!=index]}))
 
 
 def change_locations(repo, story_id: str, expected_revision: int, action) -> dict:

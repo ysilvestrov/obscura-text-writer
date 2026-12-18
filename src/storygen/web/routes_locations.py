@@ -1,5 +1,7 @@
 """MEMORY-LOCATIONS API (#67): location cards of a story, merge, split, dismissed suggestions, the author's description
-removing a model's place from a scene (R-51) and glued place names."""
+removing a model's place from a scene (R-51), glued place names and the setting entries of a card (LOCATION-ENTRIES)."""
+from typing import Literal
+
 from fastapi import APIRouter, HTTPException, Request
 from pydantic import Field
 
@@ -40,8 +42,24 @@ class Description(Change):
     description: str
 
 
+class EntryBody(Change):
+    # Plain strings: an unknown aspect or a long text is the store's 400 with the catalog text, not a 422.
+    aspect: str = Field(max_length=64)
+    text: str
+    availability: Literal['timeless','from_scene']
+    available_from_scene_id: str | None = Field(default=None, max_length=64)
+
+
 def change(request, story_id, body, action):
     return store.change_locations(request.app.state.repo, story_id, body.expected_revision, action)
+
+
+def entry_change(request, story_id, body, action):
+    """An entry refusal raised inside the transaction rolls it back and answers with the catalog text as it is."""
+    try:
+        return change(request, story_id, body, action)
+    except store.EntryRefused as refused:
+        raise HTTPException(refused.status, str(refused)) from None
 
 
 @router.get('/api/stories/{story_id}/locations')
@@ -90,3 +108,20 @@ def remove_from_scene(story_id: str, location_id: str, body: SceneChange, reques
 @router.put('/api/stories/{story_id}/locations/{location_id}')
 def describe(story_id: str, location_id: str, body: Description, request: Request):
     raise HTTPException(400, 'Опис локації замінено відомостями')
+
+
+@router.post('/api/stories/{story_id}/locations/{location_id}/entries')
+def add_entry(story_id: str, location_id: str, body: EntryBody, request: Request):
+    return entry_change(request, story_id, body, lambda db: store.add_entry(
+        db, story_id, location_id, body.aspect, body.text, body.availability, body.available_from_scene_id))
+
+
+@router.put('/api/stories/{story_id}/locations/{location_id}/entries/{entry_id}')
+def edit_entry(story_id: str, location_id: str, entry_id: str, body: EntryBody, request: Request):
+    return entry_change(request, story_id, body, lambda db: store.edit_entry(
+        db, story_id, location_id, entry_id, body.aspect, body.text, body.availability, body.available_from_scene_id))
+
+
+@router.delete('/api/stories/{story_id}/locations/{location_id}/entries/{entry_id}')
+def delete_entry(story_id: str, location_id: str, entry_id: str, body: Change, request: Request):
+    return entry_change(request, story_id, body, lambda db: store.delete_entry(db, story_id, location_id, entry_id))

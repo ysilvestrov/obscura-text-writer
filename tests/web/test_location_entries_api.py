@@ -1,0 +1,304 @@
+"""LOCATION-ENTRIES (spec 2, 6): the entries API of a location card — add, edit, delete under the story revision, the
+400/404/409 refusals that write nothing, and the card view (`entries`, `conflicts`, `disagreements`)."""
+import json
+import re
+
+import pytest
+from fastapi.testclient import TestClient
+
+from storygen.application.settings import AppSettings
+from storygen.domain import SceneCreate, StoryCreate
+from storygen.generation.context import build_context
+from storygen.generation.models import StyleProfile
+from storygen.location_entries import EntrySource, LocationConflict, LocationEntry
+from storygen.locations import location_id, normalize
+from storygen.storage import locations as store
+from storygen.web.app import create_app
+from tests.generation.test_location_context import role, section, with_brief
+
+
+def book(tmp_path, first='Дім / Кухня', second='Ліс'):
+    """Story with scene s1 «Ранок» (with a brief head) in `first` and scene s2 «Вечір» in `second`."""
+    app = create_app(AppSettings(data_dir=tmp_path / 'data', env_file=tmp_path / 'absent.env'))
+    repo = app.state.repo
+    story = repo.create_story(StoryCreate(title='Пристань'))
+    cards = [{'schema_version': 2, 'id': 'j', 'name': 'Юлія', 'entries': []}]
+    ref = repo.save_version(story.id, None, 'character_cards', json.dumps(cards, ensure_ascii=False), [])
+    repo.publish_story_material(story.id, 'characters_version_id', ref.id, repo.get_story(story.id).revision)
+    style = repo.save_version(story.id, None, 'style', StyleProfile().model_dump_json(), [])
+    repo.publish_story_material(story.id, 'style_version_id', style.id, repo.get_story(story.id).revision)
+    s1 = repo.create_scene(story.id, SceneCreate(title='Ранок', beats=f'Хто бере участь: Юлія\nЛокація: {first}\nЮлія чекає.',
+                                                 character_ids=['j']))
+    s2 = repo.create_scene(story.id, SceneCreate(title='Вечір', beats=f'Локація: {second}', character_ids=[]))
+    s1 = with_brief(repo, story, s1)
+    return TestClient(app, base_url='http://127.0.0.1'), repo, repo.get_story(story.id), s1, repo.get_scene(s2.id)
+
+
+def lid(story, *parts):
+    return location_id(story.id, normalize(parts))
+
+
+def entries(story, card):
+    return f'/api/stories/{story.id}/locations/{card}/entries'
+
+
+def entry(story, card, eid):
+    return f'{entries(story, card)}/{eid}'
+
+
+def revision(repo, story):
+    return repo.get_story(story.id).revision
+
+
+def card_of(data, card):
+    return next(c for c in data['locations'] if c['id'] == card)
+
+
+def entry_rows_of(data, card):
+    return [(e['aspect'], e['text'], e['availability'], e['available_from_scene_id'], e['origin'])
+            for e in card_of(data, card)['entries']]
+
+
+def seed(repo, story, card, made, conflicts=()):
+    """Writes entries (and conflicts) onto a card directly, as an import or a model run would."""
+    with repo.db.connection() as db:
+        stored = store.load_locations(db, story.id)[card]
+        store._write(db, stored.model_copy(update={'entries': list(made), 'conflicts': list(conflicts)}))
+    repo.db.bump_generation()
+
+
+def timeless(n, aspect='furniture', text=None, origin='author', sources=()):
+    return LocationEntry(id=f'e{n:03d}', aspect=aspect, text=text or f'річ {n}', availability='timeless',
+                         origin=origin, sources=list(sources))
+
+
+def stored_cards(repo, story):
+    with repo.db.connection() as db:
+        return dict(db.execute('SELECT id, payload FROM story_locations WHERE story_id=?', (story.id,)).fetchall())
+
+
+def brief_section(repo, scene):
+    return section(build_context(repo, scene.id, 'brief', role()).user_text).split('\n')
+
+
+@pytest.mark.req('LOCATION-ENTRIES')
+def test_add_edit_delete_entry_moves_the_revision_and_lists_dependents(tmp_path):
+    client, repo, story, s1, s2 = book(tmp_path)
+    kitchen, rev = lid(story, 'Дім', 'Кухня'), story.revision
+    r = client.post(entries(story, kitchen), json={'aspect': 'floor', 'text': ' плитка ', 'availability': 'timeless',
+                                                   'expected_revision': rev}).json()
+    assert entry_rows_of(r, kitchen) == [('floor', 'плитка', 'timeless', None, 'author')]
+    assert (r['dependent_scene_ids'], r['story_revision']) == ([s1.id], rev + 1)
+    eid = card_of(r, kitchen)['entries'][0]['id']
+    assert re.fullmatch('le_[0-9a-f]{24}', eid)
+    r = client.put(entry(story, kitchen, eid), json={'aspect': 'floor', 'text': 'плитка', 'availability': 'timeless',
+                                                     'expected_revision': rev + 1}).json()
+    assert (r['dependent_scene_ids'], r['story_revision']) == ([], rev + 2)
+    r = client.put(entry(story, kitchen, eid), json={'aspect': 'floor', 'text': 'лінолеум', 'availability': 'from_scene',
+                                                     'available_from_scene_id': s1.id, 'expected_revision': rev + 2}).json()
+    assert card_of(r, kitchen)['entries'] == [{'id': eid, 'aspect': 'floor', 'text': 'лінолеум', 'availability': 'from_scene',
+                                              'available_from_scene_id': s1.id, 'origin': 'author', 'anchor_trashed': False}]
+    assert (r['dependent_scene_ids'], r['story_revision']) == ([s1.id], rev + 3)
+    r = client.request('DELETE', entry(story, kitchen, eid), json={'expected_revision': rev + 3}).json()
+    assert (entry_rows_of(r, kitchen), r['dependent_scene_ids'], r['story_revision']) == ([], [s1.id], rev + 4)
+
+
+@pytest.mark.req('LOCATION-ENTRIES')
+def test_entry_on_a_place_no_scene_shows_lists_no_dependents(tmp_path):
+    client, repo, story, s1, s2 = book(tmp_path)
+    forest = lid(story, 'Ліс')  # s2 holds it, but has no brief
+    r = client.post(entries(story, forest), json={'aspect': 'general', 'text': 'сосни', 'availability': 'timeless',
+                                                  'expected_revision': story.revision}).json()
+    assert (entry_rows_of(r, forest), r['dependent_scene_ids']) == ([('general', 'сосни', 'timeless', None, 'author')], [])
+
+
+def post_case(body):
+    """A POST on the kitchen card with the given body fields."""
+    return lambda client, repo, story, s1, s2: ('POST', entries(story, lid(story, 'Дім', 'Кухня')),
+                                                {'aspect': 'floor', 'text': 'плитка', 'availability': 'timeless', **body})
+
+
+def trashed_anchor(client, repo, story, s1, s2):
+    repo.set_scene_trashed(story.id, s2.id, s2.revision, False)
+    return post_case({'availability': 'from_scene', 'available_from_scene_id': s2.id})(client, repo, story, s1, s2)
+
+
+def foreign_anchor(client, repo, story, s1, s2):
+    other = repo.create_story(StoryCreate(title='Інший'))
+    scene = repo.create_scene(other.id, SceneCreate(title='Чужа', beats='', character_ids=[]))
+    return post_case({'availability': 'from_scene', 'available_from_scene_id': scene.id})(client, repo, story, s1, s2)
+
+
+def full_card(client, repo, story, s1, s2):
+    seed(repo, story, lid(story, 'Дім', 'Кухня'), [timeless(n) for n in range(200)])
+    return post_case({})(client, repo, story, s1, s2)
+
+
+def merged_card(client, repo, story, s1, s2):
+    kitchen, forest = lid(story, 'Дім', 'Кухня'), lid(story, 'Ліс')
+    assert client.post(f'/api/stories/{story.id}/locations/{kitchen}/merge',
+                       json={'into': forest, 'expected_revision': story.revision}).status_code == 200
+    return post_case({})(client, repo, story, s1, s2)
+
+
+def edit_with_newline(client, repo, story, s1, s2):
+    kitchen = lid(story, 'Дім', 'Кухня')
+    seed(repo, story, kitchen, [timeless(1)])
+    return ('PUT', entry(story, kitchen, 'e001'), {'aspect': 'furniture', 'text': 'стіл\nстілець', 'availability': 'timeless'})
+
+
+ERRORS = {
+    'unknown_aspect': (post_case({'aspect': 'roof'}), 'Невідомий аспект'),
+    'blank': (post_case({'text': '  '}), 'Порожня відомість'),
+    'newline': (post_case({'text': 'a\nb'}), 'Відомість — один рядок'),
+    'carriage_return': (post_case({'text': 'a\rb'}), 'Відомість — один рядок'),
+    'floor_301': (post_case({'text': 'x' * 301}), 'Відомість задовга'),
+    'general_2001': (post_case({'aspect': 'general', 'text': 'x' * 2001}), 'Відомість задовга'),
+    'trashed_anchor': (trashed_anchor, 'Сцена недоступна'),
+    'foreign_anchor': (foreign_anchor, 'Сцена недоступна'),
+    'missing_anchor': (post_case({'availability': 'from_scene'}), 'Сцена недоступна'),
+    'unknown_anchor': (post_case({'availability': 'from_scene', 'available_from_scene_id': 'sc_missing'}), 'Сцена недоступна'),
+    'entry_201': (full_card, 'У картці вже 200 відомостей'),
+    'merged_card': (merged_card, 'Картку злито'),
+    'edit_newline': (edit_with_newline, 'Відомість — один рядок'),
+}
+
+
+@pytest.mark.req('LOCATION-ENTRIES')
+@pytest.mark.parametrize('case', list(ERRORS))
+def test_entry_errors_write_nothing(tmp_path, case):
+    client, repo, story, s1, s2 = book(tmp_path)
+    build, detail = ERRORS[case]
+    method, url, body = build(client, repo, story, s1, s2)
+    rev, before = revision(repo, story), stored_cards(repo, story)
+    response = client.request(method, url, json={**body, 'expected_revision': rev})
+    assert (response.status_code, response.json(), revision(repo, story), stored_cards(repo, story)) == (
+        400, {'detail': detail}, rev, before)
+
+
+@pytest.mark.req('LOCATION-ENTRIES')
+@pytest.mark.parametrize('aspect,text,count', [
+    pytest.param('floor', 'x' * 300, 0, id='floor_300'),
+    pytest.param('general', 'x' * 2000, 0, id='general_2000'),
+    pytest.param('furniture', 'стіл', 199, id='entry_200'),
+])
+def test_entry_at_the_limits_is_accepted(tmp_path, aspect, text, count):
+    client, repo, story, s1, s2 = book(tmp_path)
+    kitchen = lid(story, 'Дім', 'Кухня')
+    seed(repo, story, kitchen, [timeless(n, 'general') for n in range(count)])
+    r = client.post(entries(story, kitchen), json={'aspect': aspect, 'text': text, 'availability': 'timeless',
+                                                   'expected_revision': story.revision})
+    assert (r.status_code, len(card_of(r.json(), kitchen)['entries']), r.json()['story_revision']) == (
+        200, count + 1, story.revision + 1)
+
+
+@pytest.mark.req('LOCATION-ENTRIES')
+def test_timeless_entry_drops_a_sent_scene(tmp_path):
+    client, repo, story, s1, s2 = book(tmp_path)
+    kitchen = lid(story, 'Дім', 'Кухня')
+    r = client.post(entries(story, kitchen), json={'aspect': 'walls', 'text': 'сірі', 'availability': 'timeless',
+                                                   'available_from_scene_id': s1.id, 'expected_revision': story.revision})
+    assert entry_rows_of(r.json(), kitchen) == [('walls', 'сірі', 'timeless', None, 'author')]
+
+
+@pytest.mark.req('LOCATION-ENTRIES')
+@pytest.mark.parametrize('method,url,body', [
+    pytest.param('POST', lambda story, card: entries(story, card), {'aspect': 'floor', 'text': 'плитка', 'availability': 'timeless'}, id='POST'),
+    pytest.param('PUT', lambda story, card: entry(story, card, 'e001'), {'aspect': 'floor', 'text': 'плитка', 'availability': 'timeless'}, id='PUT'),
+    pytest.param('DELETE', lambda story, card: entry(story, card, 'e001'), {}, id='DELETE'),
+])
+def test_stale_revision_is_409(tmp_path, method, url, body):
+    client, repo, story, s1, s2 = book(tmp_path)
+    kitchen = lid(story, 'Дім', 'Кухня')
+    seed(repo, story, kitchen, [timeless(1)])
+    rev, before = revision(repo, story), stored_cards(repo, story)
+    response = client.request(method, url(story, kitchen), json={**body, 'expected_revision': rev - 1})
+    assert (response.status_code, response.json()['detail'], revision(repo, story), stored_cards(repo, story)) == (
+        409, 'Твір уже змінено. Оновіть локації; зміну не збережено.', rev, before)
+
+
+@pytest.mark.req('LOCATION-ENTRIES')
+@pytest.mark.parametrize('method,body', [
+    pytest.param('PUT', {'aspect': 'floor', 'text': 'плитка', 'availability': 'timeless'}, id='PUT'),
+    pytest.param('DELETE', {}, id='DELETE'),
+])
+def test_unknown_entry_is_404(tmp_path, method, body):
+    client, repo, story, s1, s2 = book(tmp_path)
+    kitchen = lid(story, 'Дім', 'Кухня')
+    seed(repo, story, kitchen, [timeless(1)])
+    rev, before = revision(repo, story), stored_cards(repo, story)
+    response = client.request(method, entry(story, kitchen, 'le_missing'), json={**body, 'expected_revision': rev})
+    assert (response.status_code, response.json(), revision(repo, story), stored_cards(repo, story)) == (
+        404, {'detail': 'Відомість не знайдено'}, rev, before)
+
+
+@pytest.mark.req('LOCATION-ENTRIES')
+@pytest.mark.parametrize('origin,sources', [
+    pytest.param('imported', [], id='imported'),
+    pytest.param('model', [EntrySource(scene_id='sc_1', quote='Плитка блищала.')], id='model'),
+])
+def test_author_edit_of_an_imported_entry_keeps_id_and_marks_author(tmp_path, origin, sources):
+    client, repo, story, s1, s2 = book(tmp_path)
+    kitchen = lid(story, 'Дім', 'Кухня')
+    seed(repo, story, kitchen, [timeless(7, 'floor', 'плитка', origin, sources)])
+    client.put(entry(story, kitchen, 'e007'), json={'aspect': 'floor', 'text': 'лінолеум', 'availability': 'timeless',
+                                                    'expected_revision': story.revision})
+    with repo.db.connection() as db:
+        e = store.load_locations(db, story.id)[kitchen].entries[0]
+    assert (e.id, e.origin, e.text, e.sources) == ('e007', 'author', 'лінолеум', sources)
+
+
+@pytest.mark.req('LOCATION-ENTRIES')
+def test_view_shows_merge_disagreement_on_the_target_and_scene_sees_the_target(tmp_path):
+    client, repo, story, s1, s2 = book(tmp_path, first='Кухня', second='Кухонька')
+    target, other = lid(story, 'Кухня'), lid(story, 'Кухонька')
+    rev = client.post(entries(story, target), json={'aspect': 'floor', 'text': 'плитка', 'availability': 'timeless',
+                                                    'expected_revision': story.revision}).json()['story_revision']
+    rev = client.post(entries(story, other), json={'aspect': 'floor', 'text': 'лінолеум', 'availability': 'timeless',
+                                                   'expected_revision': rev}).json()['story_revision']
+    data = client.post(f'/api/stories/{story.id}/locations/{other}/merge', json={'into': target, 'expected_revision': rev}).json()
+    assert (card_of(data, target)['disagreements'], card_of(data, other)['disagreements']) == (['floor'], [])
+    assert brief_section(repo, s1) == ['— Кухня', '  · покриття підлоги: плитка']
+
+
+@pytest.mark.req('LOCATION-ENTRIES')
+def test_entry_with_trashed_anchor_is_marked_and_listed_last_in_its_aspect(tmp_path):
+    client, repo, story, s1, s2 = book(tmp_path)
+    kitchen = lid(story, 'Дім', 'Кухня')
+    rev = story.revision
+    for availability, scene, text in (('from_scene', s2.id, 'лінолеум'), ('timeless', None, 'плитка')):
+        rev = client.post(entries(story, kitchen), json={'aspect': 'floor', 'text': text, 'availability': availability,
+                                                         'available_from_scene_id': scene, 'expected_revision': rev}).json()['story_revision']
+    repo.set_scene_trashed(story.id, s2.id, repo.get_scene(s2.id).revision, False)
+    rows = card_of(client.get(f'/api/stories/{story.id}/locations').json(), kitchen)['entries']
+    assert [(e['text'], e['anchor_trashed']) for e in rows] == [('плитка', False), ('лінолеум', True)]
+
+
+@pytest.mark.req('LOCATION-ENTRIES')
+def test_view_lists_entries_by_aspect_then_anchor(tmp_path):
+    client, repo, story, s1, s2 = book(tmp_path)
+    kitchen = lid(story, 'Дім', 'Кухня')
+    rev = story.revision
+    for aspect, text, availability, scene in (
+            ('general', 'тісно', 'timeless', None), ('floor', 'лінолеум', 'from_scene', s2.id),
+            ('floor', 'дошки', 'from_scene', s1.id), ('layout', 'вузька', 'timeless', None), ('floor', 'плитка', 'timeless', None)):
+        rev = client.post(entries(story, kitchen), json={
+            'aspect': aspect, 'text': text, 'availability': availability,
+            'available_from_scene_id': scene, 'expected_revision': rev}).json()['story_revision']
+    rows = card_of(client.get(f'/api/stories/{story.id}/locations').json(), kitchen)['entries']
+    assert [(e['aspect'], e['text']) for e in rows] == [
+        ('layout', 'вузька'), ('floor', 'плитка'), ('floor', 'дошки'), ('floor', 'лінолеум'), ('general', 'тісно')]
+
+
+@pytest.mark.req('LOCATION-ENTRIES')
+def test_view_shows_only_open_conflicts(tmp_path):
+    client, repo, story, s1, s2 = book(tmp_path)
+    kitchen = lid(story, 'Дім', 'Кухня')
+    seed(repo, story, kitchen, [timeless(1, 'floor', 'плитка', 'imported')], [
+        LocationConflict(id='c1', aspect='floor', entry_id='e001', text='лінолеум', quote='покриття підлоги: лінолеум',
+                         origin='imported'),
+        LocationConflict(id='c2', aspect='floor', entry_id='e001', text='дошки', quote='дошки', scene_id=s1.id,
+                         origin='model', status='kept')])
+    data = client.get(f'/api/stories/{story.id}/locations').json()
+    assert card_of(data, kitchen)['conflicts'] == [{'id': 'c1', 'aspect': 'floor', 'entry_id': 'e001', 'text': 'лінолеум',
+                                                    'quote': 'покриття підлоги: лінолеум', 'origin': 'imported'}]

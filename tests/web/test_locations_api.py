@@ -29,6 +29,12 @@ def card(data, id):
     return next(c for c in data['locations'] if c['id'] == id)
 
 
+def card_payloads(repo, story):
+    """Every stored card payload of the story: a refusal leaves them byte for byte."""
+    with repo.db.connection() as db:
+        return dict(db.execute('SELECT id, payload FROM story_locations WHERE story_id=?', (story.id,)).fetchall())
+
+
 @pytest.mark.req('MEMORY-LOCATIONS')
 def test_list_has_cards_with_their_scenes_and_suggestions(tmp_path):
     client, repo, story, first, second = setup(tmp_path)
@@ -36,7 +42,9 @@ def test_list_has_cards_with_their_scenes_and_suggestions(tmp_path):
     assert data['story_revision'] == story.revision
     assert [c['path'] for c in data['locations']] == ['Квартира Джорджа', 'Квартира Джорджа / вітальня', 'Квартира Джоржа', 'двір']
     room = card(data, lid(story, 'Квартира Джорджа', 'вітальня'))
-    assert room['parent_id'] == lid(story, 'Квартира Джорджа') and room['description'] == '' and room['merged_into'] is None
+    assert room['parent_id'] == lid(story, 'Квартира Джорджа') and room['merged_into'] is None
+    assert (room['entries'], room['conflicts'], room['disagreements']) == ([], [], [])
+    assert {'description', 'memory', 'memory_more'} & set(room) == set()  # LOCATION-ENTRIES: the old card fields are gone
     assert room['scenes'] == [{'id': first.id, 'position': 0, 'title': 'Ранок', 'source': 'plan'}]
     assert card(data, lid(story, 'Квартира Джорджа'))['scenes'] == []  # only scenes that name the card itself
     assert data['suggestions'] == [{'a': lid(story, 'Квартира Джорджа'), 'b': lid(story, 'Квартира Джоржа'),
@@ -88,21 +96,21 @@ def test_dismissed_pair_is_not_suggested_again(tmp_path):
 def test_put_description_is_refused(tmp_path):
     client, repo, story, *_ = setup(tmp_path)
     yard = lid(story, 'двір')
+    before = card_payloads(repo, story)
     response = client.put(f'{base(story)}/{yard}', json={'description': 'x', 'expected_revision': story.revision})
     assert response.status_code == 400
     assert response.json() == {'detail': 'Опис локації замінено відомостями'}
-    data = client.get(base(story)).json()
-    assert card(data, yard)['description'] == '' and data['story_revision'] == story.revision
+    assert (card_payloads(repo, story), repo.get_story(story.id).revision) == (before, story.revision)
 
 
 @pytest.mark.req('MEMORY-LOCATIONS')
 def test_stale_revision_is_a_conflict_and_changes_nothing(tmp_path):
     client, repo, story, *_ = setup(tmp_path)
     yard = lid(story, 'двір')
+    before = card_payloads(repo, story)
     response = client.post(f'{base(story)}/{yard}/split', json={'expected_revision': story.revision - 1})
     assert response.status_code == 409
-    data = client.get(base(story)).json()
-    assert card(data, yard)['description'] == '' and data['story_revision'] == story.revision
+    assert (card_payloads(repo, story), repo.get_story(story.id).revision) == (before, story.revision)
 
 
 @pytest.mark.req('MEMORY-LOCATIONS')

@@ -133,13 +133,7 @@
         "tests/web/test_locations_ui.py::test_both_languages_have_the_texts",
         "tests/web/test_locations_ui.py::test_server_messages_match_the_catalog",
         "tests/generation/test_location_context.py::test_memory_view_rows_name_their_locations_as_the_merge_target",
-        "tests/web/test_memory_table_ui.py::test_memory_table_selection_conflict_and_async_save",
-        "tests/storage/test_location_memory.py::test_card_lists_book_records_with_its_place_newest_first_without_timeline_and_core",
-        "tests/storage/test_location_memory.py::test_merged_card_records_stand_under_the_target",
-        "tests/storage/test_location_memory.py::test_memory_capped_at_100_with_more_count",
-        "tests/storage/test_location_memory.py::test_series_start_record_has_scene_zero_and_no_link",
-        "tests/storage/test_location_memory.py::test_scene_text_memory_is_unchanged_and_skips_the_book_walk",
-        "tests/storage/test_location_memory.py::test_multiline_record_is_in_description_when_every_line_is"
+        "tests/web/test_memory_table_ui.py::test_memory_table_selection_conflict_and_async_save"
       ],
       "manual": {
         "procedure": "docs/verification/manual.md#locations-panel",

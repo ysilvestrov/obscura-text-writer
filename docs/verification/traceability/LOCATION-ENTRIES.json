@@ -4,7 +4,7 @@
     {
       "id": "LOCATION-ENTRIES-S01",
       "requirement": "LOCATION-ENTRIES",
-      "scope": "Модель відомості й межі за аспектом, джерела й доступність, ремонт однозначного аспекту найпізнішим якорем, відомість у кошику, розбіжність злиття незалежно від позиції сцени (власні відомості цілі, найраніший якір групи, згода текстів, транзитивне злиття), порожній payload без змін, міграція 008 (повний опис у `general`, порожній не переписується, лише з пробілів стає порожнім без відомості, версія 8), відмова запису опису.",
+      "scope": "Модель відомості й межі за аспектом, джерела й доступність, ремонт однозначного аспекту найпізнішим якорем, відомість у кошику, розбіжність злиття незалежно від позиції сцени (власні відомості цілі, найраніший якір групи, згода текстів, транзитивне злиття), порожній payload без змін, міграція 008 (повний опис у `general`, порожній не переписується, лише з пробілів стає порожнім без відомості, версія 8), відмова запису опису; API відомостей (додати, змінити, видалити під ревізією твору, відмови 400/404/409 без запису, правка автора зберігає id і джерела) і вигляд картки (`entries`, відкриті `conflicts`, `disagreements` цілі злиття).",
       "tests": [
         "tests/test_location_entries.py::test_entry_text_limit_by_aspect",
         "tests/test_location_entries.py::test_from_scene_needs_scene_and_timeless_has_none",
@@ -33,7 +33,19 @@
         "tests/storage/test_story_locations.py::test_migration_moves_a_full_description_losslessly",
         "tests/storage/test_story_locations.py::test_migration_leaves_an_empty_description_card_byte_identical",
         "tests/storage/test_story_locations.py::test_migration_clears_a_whitespace_only_description_without_an_entry",
-        "tests/web/test_locations_api.py::test_put_description_is_refused"
+        "tests/web/test_locations_api.py::test_put_description_is_refused",
+        "tests/web/test_location_entries_api.py::test_add_edit_delete_entry_moves_the_revision_and_lists_dependents",
+        "tests/web/test_location_entries_api.py::test_entry_on_a_place_no_scene_shows_lists_no_dependents",
+        "tests/web/test_location_entries_api.py::test_entry_errors_write_nothing",
+        "tests/web/test_location_entries_api.py::test_entry_at_the_limits_is_accepted",
+        "tests/web/test_location_entries_api.py::test_timeless_entry_drops_a_sent_scene",
+        "tests/web/test_location_entries_api.py::test_stale_revision_is_409",
+        "tests/web/test_location_entries_api.py::test_unknown_entry_is_404",
+        "tests/web/test_location_entries_api.py::test_author_edit_of_an_imported_entry_keeps_id_and_marks_author",
+        "tests/web/test_location_entries_api.py::test_view_shows_merge_disagreement_on_the_target_and_scene_sees_the_target",
+        "tests/web/test_location_entries_api.py::test_entry_with_trashed_anchor_is_marked_and_listed_last_in_its_aspect",
+        "tests/web/test_location_entries_api.py::test_view_lists_entries_by_aspect_then_anchor",
+        "tests/web/test_location_entries_api.py::test_view_shows_only_open_conflicts"
       ]
     },
     {
