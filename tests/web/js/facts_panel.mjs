@@ -20,7 +20,8 @@ assert.equal(stateText({...clear,state:'partial',reasons:['no_memory','untagged'
 assert.equal(stateText({...clear,findings:[found('a')]}),'Можливих суперечностей: 1');
 for(const [code,uk,en] of [['no_memory','немає чинної пам’яті','no valid memory'],['quote_lost','цитати записів зникли з прози','record quotes are gone from the prose'],
   ['untagged','частину записів не розмічено','some records are not labelled'],['names_not_merged','імена не зведено','names are not merged'],
-  ['arbiter_failed','модель не дала відповіді','the model gave no answer'],['arbiter_too_large','запит завеликий','the request is too large'],
+  ['arbiter_failed','модель не дала відповіді','the model gave no answer'],
+  ['arbiter_output_limit','вичерпано ліміт відповіді (міркування моделі теж його витрачають)','the answer limit ran out (the model\'s reasoning spends it too)'],['arbiter_too_large','запит завеликий','the request is too large'],
   ['judge_too_large','запит завеликий','the request is too large'],['too_many_facts','забагато фактів для однієї сцени','too many facts for one scene']]){
   assert.equal(reasonText(code),uk);setLocale('en');assert.equal(reasonText(code),en);setLocale('uk');
 }

@@ -5,7 +5,7 @@ import {t,uiText,diagnostic} from './i18n.js';
 
 const ACTIVE=new Set(['queued','running','pause_requested','cancellation_requested']);
 const MODES=new Set(['fact_check','memory_facts']);
-const REASONS=new Set(['no_memory','quote_lost','untagged','names_not_merged','arbiter_failed','arbiter_too_large','judge_too_large','too_many_facts']);
+const REASONS=new Set(['no_memory','quote_lost','untagged','names_not_merged','arbiter_failed','arbiter_output_limit','arbiter_too_large','judge_too_large','too_many_facts']);
 
 // A reason is a code, or a code with a diagnostic after «: » (the limit a request did not fit).
 export function reasonText(reason){
