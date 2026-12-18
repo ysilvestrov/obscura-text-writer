@@ -118,6 +118,36 @@ _FRAGMENT_ID=re.compile(r'f?(\d+)')
 _JOINERS=' \t\r\n,;._-–—/|+'
 
 
+ADD_LIMIT_WARNING='Пам’ять: у {category} модель дала більше додавань, ніж дозволено; враховано {limit} з {given}.'
+
+
+def add_limit_of(category,bounds):
+    """The add limit of a category, as check_v4 applies it: the fact limit of a flashback catalog, otherwise 3."""
+    return bounds.get('fact_limit',FLASHBACK_FACT_LIMIT) if bounds.get('flashback') and category=='facts' else 3
+
+
+def trim_adds(data,bounds):
+    """MEMORY-002-S20: keep the first `add_limit_of` adds of each category, in answer order.
+
+    Returns (data, dropped) with dropped = [(category, limit, given)] in CATEGORIES order. Dropped records are not
+    checked: they never reach the journal. A malformed answer or group stays as is for check_v4. The input is never
+    mutated."""
+    if not isinstance(data,dict):return data,[]
+    trimmed=dict(data);dropped=[]
+    for category in CATEGORIES:
+        group=data.get(category)
+        if not isinstance(group,dict) or not isinstance(group.get('add'),list):continue
+        limit=add_limit_of(category,bounds);given=len(group['add'])
+        if given>limit:
+            trimmed[category]={**group,'add':group['add'][:limit]};dropped.append((category,limit,given))
+    return (trimmed if dropped else data),dropped
+
+
+def add_limit_warnings(dropped):
+    """One author warning per trimmed category; counts only, never model text."""
+    return [ADD_LIMIT_WARNING.format(category=c,limit=limit,given=given) for c,limit,given in dropped]
+
+
 def empty_sections(data):
     """MEMORY-002-S14: read an empty list in `core` or `threads` as an empty object ("no decisions").
 
