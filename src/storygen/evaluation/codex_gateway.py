@@ -5,6 +5,7 @@ import time
 from pathlib import Path
 from types import SimpleNamespace
 
+from .. import paths
 from .gateway import GatewayFailure
 from .models import EvaluationRequest, EvaluatorConfig, GatewayResult, FailureDetail
 from .failures import api_failure, is_text_refusal, refusal_detail
@@ -16,7 +17,7 @@ class CodexGateway:
     def __init__(self, config: EvaluatorConfig, *, run=None, temp_root: Path | None = None):
         self.config = config
         self.run = run or subprocess.run
-        self.temp_root = temp_root or Path("artifacts/tmp").resolve()
+        self.temp_root = temp_root or paths.resolved("artifacts/tmp")
         self.accounting = None
 
     def bind_accounting(self, accounting):

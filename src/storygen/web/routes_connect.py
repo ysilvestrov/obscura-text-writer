@@ -9,6 +9,7 @@ from fastapi import APIRouter, Request
 from fastapi.responses import JSONResponse
 
 from .. import claude_connect as cc
+from .. import paths
 from .. import skill_bundles
 from .localization import diagnostic, request_locale
 
@@ -40,7 +41,7 @@ def _launcher(command: list[str]) -> Path:
 
 def _marketplace_source() -> Path | None:
     return skill_bundles.marketplace_source(frozen=getattr(sys, 'frozen', False), executable=Path(sys.executable),
-                                            checkout=Path(__file__).resolve().parents[3])
+                                            checkout=paths.resolved(__file__).parents[3])
 
 
 def _refusal(request: Request, text: str, status: int, **extra) -> JSONResponse:

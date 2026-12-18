@@ -17,6 +17,22 @@
         "tests/test_requirements_lock.py::test_lock_covers_core_and_documented_extras",
         "tests/test_requirements_lock.py::test_install_guides_use_lock_then_no_deps_with_documented_extras"
       ]
+    },
+    {
+      "id": "RUNTIME-001-S03",
+      "requirement": "RUNTIME-001",
+      "scope": "Однакова форма шляху після тимчасової помилки другої перевірки realpath (replay на Windows) і правило «лише через storygen.paths». Не доводить поведінки за помилки, що триває довше трьох спроб.",
+      "tests": [
+        "tests/test_paths.py::test_a_transient_error_leaves_an_existing_path_plain",
+        "tests/test_paths.py::test_a_true_difference_keeps_realpaths_prefix",
+        "tests/test_paths.py::test_a_prefix_the_caller_gave_stays_without_retry",
+        "tests/storage/test_realpath_prefix.py::test_a_stored_file_stays_inside_the_directory",
+        "tests/storage/test_realpath_prefix.py::test_a_backup_nested_in_its_source_is_still_refused",
+        "tests/storage/test_realpath_prefix.py::test_one_database_file_keeps_one_generation",
+        "tests/test_realpath_prefix_sites.py::test_the_live_data_dir_is_still_refused_to_the_bench",
+        "tests/test_realpath_prefix_sites.py::test_the_same_path_is_still_the_same",
+        "tests/test_paths_scanner.py::test_no_bare_path_resolution_outside_the_paths_module"
+      ]
     }
   ]
 }
