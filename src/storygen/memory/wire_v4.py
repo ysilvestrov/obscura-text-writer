@@ -143,6 +143,26 @@ def trim_adds(data,bounds):
     return (trimmed if dropped else data),dropped
 
 
+def fill_retire_text(data,previous,bounds):
+    """MEMORY-002-S21: a state retire with a blank text takes the text of the state it ends.
+
+    Only for `character_states.retire` whose claim_id is an active state of the captured mutable list; any other element
+    (update, unknown or foreign claim, missing or non-string text) stays as is for check_v4. Never raises, never mutates
+    the input."""
+    group=data.get('character_states') if isinstance(data,dict) else None
+    retire=group.get('retire') if isinstance(group,dict) else None
+    if not isinstance(retire,list):return data
+    mutable=(bounds.get('mutable') or {}).get('character_states',()) if isinstance(bounds,dict) else ()
+    active=replay_memory(previous)
+    def blank(item):
+        claim_id=item.get('claim_id') if isinstance(item,dict) else None
+        return (isinstance(claim_id,str) and claim_id in mutable and isinstance(item.get('text'),str) and not item['text'].strip()
+            and claim_id in active and active[claim_id].category=='character_states')
+    if not any(blank(item) for item in retire):return data
+    filled=[{**item,'text':active[item['claim_id']].text} if blank(item) else item for item in retire]
+    return {**data,'character_states':{**group,'retire':filled}}
+
+
 def add_limit_warnings(dropped):
     """One author warning per trimmed category; counts only, never model text."""
     return [ADD_LIMIT_WARNING.format(category=c,limit=limit,given=given) for c,limit,given in dropped]

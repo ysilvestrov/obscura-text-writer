@@ -110,6 +110,11 @@ Wire v4 (`schema_version=4`, модуль `memory/wire_v4.py`) — v3 плюс �
 `trimmed`) лишається суворим і дає `add_limit`: на нього спирається прохід фактів зі своїм лімітом. Перегляд
 ядра (`captured_wire`) обрізає збережену відповідь тим самим правилом до валідації, тож його база збігається з
 опублікованою пам’яттю.
+Так само етап пам’яті (wire v4 і v5) не відкидає `retire` стану з порожнім або пробільним `text`: після обрізання
+`fill_retire_text(data, previous, bounds)` підставляє в нього текст стану, що знімається, якщо `claim_id` — активний
+стан із `bounds.mutable.character_states`; попередження немає, бо нічого не відкинуто. `update` з порожнім текстом,
+відсутній чи нерядковий `text` і `retire` невідомого стану лишаються `schema`; `check_v4` і `check_v5` без `trimmed`
+лишаються суворими, а перегляд ядра заповнює збережену відповідь тим самим правилом (MEMORY-002-S21).
 Відповідь v3, v2 або legacy дає `wire_version`.
 
 Підключення до конвеєра. `build_context` для етапу memory бере відстежуваних персонажів як
@@ -301,6 +306,7 @@ Wire v5 (`schema_version=5`, модуль `memory/wire_v5.py`, #365) — wire н
   учасників і локацій ([MEMORY-ENTITIES](MEMORY-ENTITIES.md#memory-entities), [MEMORY-LOCATIONS](MEMORY-LOCATIONS.md#memory-locations));
 - `change` — `{action: update|retire, claim_id, text, evidence_ids}` лише для
   `bounds.mutable.character_states`, як update/retire станів у v4; лінія змінюється лише рішенням `threads`.
+  Порожній `text` у `retire` етап пам’яті замінює текстом стану, як у v4 (MEMORY-002-S21).
 
 Схема `memory_wire_v5_schema(bounds)` будується з тих самих captured меж `schema_bounds_v4` (ключі
 fragments `memory_schema_bounds` і `memory_tracked` ті самі) і тих самих ключових слів, що у v3/v4.
@@ -441,3 +447,11 @@ fragments `memory_schema_bounds` і `memory_tracked` ті самі) і тих с
 - THEN публікуються перші три події й записи інших категорій, спроба `completed`, а в `memory_warnings` рівно одне попередження з `timeline`, 3 і 5
 - AND `check_v4` тієї ж відповіді дає `add_limit`, а лишений запис з порушенням дає його з міткою v5 `add[i]`
 - AND перегляд ядра читає збережену відповідь і будує базу з тих самих трьох подій.
+
+<a id="memory-002-s21"></a>
+#### Scenario: MEMORY-002-S21 — Зняття стану без тексту
+- GIVEN відповідь v4 чи v5 з `retire` активного стану з `bounds.mutable`, де `text` порожній, і валідними доказами
+- WHEN виконується етап пам’яті
+- THEN спроба `completed`, журнал має `retire` цього стану з його власним текстом, а `memory_warnings` порожні
+- AND `update` з порожнім текстом і `retire` невідомого стану з порожнім текстом дають `schema` з міткою `change[i]` (v4 — `character_states.retire[i]`)
+- AND `check_v4` і `check_v5` без `trimmed` дають `schema`, а перегляд ядра читає збережену відповідь тим самим правилом.
