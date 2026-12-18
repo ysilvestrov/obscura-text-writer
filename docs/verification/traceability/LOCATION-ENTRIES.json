@@ -38,7 +38,7 @@
     {
       "id": "LOCATION-ENTRIES-S02",
       "requirement": "LOCATION-ENTRIES",
-      "scope": "Розділ «ЛОКАЦІЇ СЦЕНИ» з відомостями (uk/en, предки, пізніша сцена, межа 2000 символів тексту з пропуском і рядок «…ще N»), незмінений запит без відомостей, пам’ять з місцем у відборі, MCP `locations[{path, entries}]` і відбиток, селектор `scene/location_entries` (відсортовані пари), застарілість не-поточних версій, залежні сцени, старі селектори не порівнюються.",
+      "scope": "Розділ «ЛОКАЦІЇ СЦЕНИ» з відомостями (uk/en, предки, пізніша сцена, межа 2000 символів тексту з пропуском і рядок «…ще N»), незмінений запит без відомостей, пам’ять з місцем у відборі, MCP `locations[{path, entries}]` і відбиток, селектор `scene/location_entries` (відсортовані пари, `[]` для картки без відомостей), застарілість не-поточних версій, залежні сцени, старі селектори не порівнюються.",
       "tests": [
         "tests/test_location_entries.py::test_lines_and_limit",
         "tests/test_location_entries.py::test_lines_english_and_path_without_entries",
@@ -61,6 +61,7 @@
         "tests/generation/test_memory_request_seam.py::test_memory_bundle_is_pinned",
         "tests/generation/test_memory_request_seam.py::test_location_ids_header_has_no_setting_sentence",
         "tests/storage/test_location_entries_snapshot.py::test_snapshot_records_sorted_aspect_text_pairs_per_shown_path",
+        "tests/storage/test_location_entries_snapshot.py::test_snapshot_records_an_empty_list_for_a_shown_card_without_entries",
         "tests/storage/test_location_entries_snapshot.py::test_new_entry_stales_a_non_current_brief_but_not_the_head",
         "tests/storage/test_location_entries_snapshot.py::test_entry_of_a_place_the_scene_does_not_show_stales_nothing",
         "tests/storage/test_location_entries_snapshot.py::test_old_location_context_selector_is_not_compared",

@@ -39,6 +39,14 @@ def test_snapshot_records_sorted_aspect_text_pairs_per_shown_path(tmp_path):
 
 
 @pytest.mark.req('MEMORY-LOCATIONS')
+def test_snapshot_records_an_empty_list_for_a_shown_card_without_entries(tmp_path):
+    repo, story, scene, _ = setup(tmp_path)
+    bundle = build_context(repo, scene.id, 'brief', role())
+    recorded = {s.field: s.expected for s in bundle.dependency_snapshot.selectors if s.field == 'location_entries'}
+    assert recorded == {'location_entries': {'Дім': [], 'Дім / кухня': []}}
+
+
+@pytest.mark.req('MEMORY-LOCATIONS')
 def test_new_entry_stales_a_non_current_brief_but_not_the_head(tmp_path):
     repo, story, scene, _ = setup(tmp_path)
     old = brief_version(repo, story, scene)
