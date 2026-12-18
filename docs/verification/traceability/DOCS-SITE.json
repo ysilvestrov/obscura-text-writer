@@ -135,6 +135,23 @@
         "procedure": "docs/verification/manual.md#site-consent",
         "reason": "Справжні запити до Google, стан згоди в Tag Assistant і конверсія видні лише на живому сайті з ID власника."
       }
+    },
+    {
+      "id": "DOCS-SITE-S13",
+      "requirement": "DOCS-SITE",
+      "scope": "Поле layout маніфесту (лише landing, лише index, потребує guide), лендинг без меню з посиланням на guide у шапці, кнопка Store після першого абзацу, клас actions для списку внутрішніх посилань, меню документації без index. Перевірка збірки; не доказ вигляду в браузері.",
+      "tests": [
+        "tests/test_docs_site.py::test_landing_has_no_menu_and_links_the_guide_in_the_header",
+        "tests/test_docs_site.py::test_landing_puts_the_store_badge_after_the_first_paragraph",
+        "tests/test_docs_site.py::test_landing_without_store_has_no_badge",
+        "tests/test_docs_site.py::test_landing_list_of_internal_links_becomes_actions",
+        "tests/test_docs_site.py::test_list_with_text_outside_the_link_or_external_link_is_not_actions",
+        "tests/test_docs_site.py::test_actions_only_on_the_landing",
+        "tests/test_docs_site.py::test_docs_menu_starts_with_the_guide_and_omits_the_landing",
+        "tests/test_docs_site.py::test_layout_on_another_page_stops_the_build",
+        "tests/test_docs_site.py::test_unknown_layout_stops_the_build",
+        "tests/test_docs_site.py::test_landing_without_guide_stops_the_build"
+      ]
     }
   ]
 }

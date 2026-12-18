@@ -185,10 +185,10 @@ def test_author_mode_refusals_in_english(tmp_path):
     app, repo, story, scene, client = author_scene(tmp_path)
     en = {'Accept-Language': 'en'}
     refused = draft(client, scene, {**BRIDGE, **en})
-    assert refused.json()['detail'] == 'The story is in the "I write myself" mode: the author writes the prose'
+    assert refused.json()['detail'] == 'The story is in the "I write the prose" mode: the author writes the prose'
     refused = client.post('/api/runs', json={'request_id': 'e1', 'request': {'story_id': story.id, 'scene_id': scene.id, 'mode': 'scene'}},
                           headers=en)
-    assert refused.json()['detail'] == ('The story is in the "I write myself" mode: models do not write prose. '
+    assert refused.json()['detail'] == ('The story is in the "I write the prose" mode: models do not write prose. '
                                         'Change the mode in the story settings')
 
 

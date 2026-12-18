@@ -50,7 +50,29 @@ def markdown():
     return MarkdownIt('commonmark',{'html':False}).enable('table')
 
 
-def render(root,lang,slug,slugs):
+def is_action_item(tokens,start):
+    """A list item that is one paragraph holding exactly one internal link and nothing else."""
+    if [t.type for t in tokens[start:start+5]]!=['list_item_open','paragraph_open','inline','paragraph_close','list_item_close']:return False
+    children=[c for c in tokens[start+2].children or []]
+    if len(children)<3 or children[0].type!='link_open' or children[-1].type!='link_close':return False
+    if any(c.type in ('link_open','link_close') for c in children[1:-1]):return False
+    return not is_external(children[0].attrGet('href') or '')
+
+
+def mark_actions(tokens):
+    """DOCS-SITE-S13: on the landing a bullet list whose every item is one internal link becomes a row of buttons."""
+    for index,token in enumerate(tokens):
+        if token.type!='bullet_list_open':continue
+        items=[];depth=0;cursor=index+1
+        while not (tokens[cursor].type=='bullet_list_close' and depth==0):
+            if tokens[cursor].type=='list_item_open' and depth==0:items.append(cursor)
+            if tokens[cursor].type in ('bullet_list_open','ordered_list_open'):depth+=1
+            if tokens[cursor].type in ('bullet_list_close','ordered_list_close'):depth-=1
+            cursor+=1
+        if items and all(is_action_item(tokens,item) for item in items):token.attrSet('class','actions')
+
+
+def render(root,lang,slug,slugs,landing=False):
     md=markdown()
     source=page_path(root,lang,slug)
     tokens=md.parse(source.read_text(encoding='utf-8'))
@@ -60,6 +82,7 @@ def render(root,lang,slug,slugs):
         for child in token.children or []:
             if child.type=='link_open':child.attrSet('href',rewrite_href(child.attrGet('href') or '',slugs))
             elif child.type=='image':child.attrSet('src',image_target(root,source,child.attrGet('src') or '',lang))
+    if landing:mark_actions(tokens)
     return md.renderer.render(tokens,md.options,{})
 
 
@@ -260,6 +283,25 @@ def head_meta(manifest,lang,slug,title):
     return ''.join(line+'\n' for line in lines)
 
 
+def landing_slug(manifest):
+    """DOCS-SITE-S13: None without `layout`; 'index' when only the index page has `layout: "landing"`; else the build stops."""
+    marked=[page for page in manifest['pages'] if 'layout' in page]
+    for page in marked:
+        if page['layout']!='landing':raise ValueError(f'site.json: сторінка {page["slug"]}: layout може бути лише "landing"')
+        if page['slug']!='index':raise ValueError(f'site.json: сторінка {page["slug"]}: layout "landing" може мати лише index')
+    if not marked:return None
+    if 'guide' not in {page['slug'] for page in manifest['pages']}:raise ValueError('site.json: layout "landing" потребує сторінки guide')
+    return 'index'
+
+
+def after_first_paragraph(content,fragment):
+    """Insert fragment after the first paragraph that follows the page heading."""
+    heading=content.find('</h1>');end=content.find('</p>',max(heading,0))
+    if end<0:return fragment+content
+    end+=len('</p>\n') if content.startswith('</p>\n',end) else len('</p>')
+    return content[:end]+fragment+content[end:]
+
+
 def nav_icons(manifest):
     """{slug: icon} from `nav_icon`: one short symbol (an emoji), and on one menu item only, so it stands out."""
     icons={page['slug']:page['nav_icon'] for page in manifest['pages'] if 'nav_icon' in page}
@@ -275,16 +317,22 @@ def page_html(template,manifest,lang,slug,content,scripts=''):
     ads=ads_settings(manifest)
     if ads:scripts=consent_script(ads,base)+scripts
     titles={page['slug']:page['title'][lang] for page in pages};icons=nav_icons(manifest)
+    landing=landing_slug(manifest);is_landing=slug==landing
     label=lambda name:(f'<span class="nav-icon" aria-hidden="true">{icons[name]}</span> ' if name in icons else '')+html.escape(titles[name])
-    nav='\n'.join(f'<li><a href="{page["slug"]}.html"'+(' aria-current="page"' if page['slug']==slug else '')+f'>{label(page["slug"])}</a></li>' for page in pages)
+    nav='\n'.join(f'<li><a href="{page["slug"]}.html"'+(' aria-current="page"' if page['slug']==slug else '')+f'>{label(page["slug"])}</a></li>' for page in pages if page['slug']!=landing)
+    store=store_badge(manifest,lang,base)
+    sidebar='' if is_landing else f'<nav class="site-nav" aria-label="{LABELS[lang]["nav"]}"><ul>\n{nav}\n</ul>\n{store}</nav>\n'
+    if is_landing:content=after_first_paragraph(content,store)
+    guide=f'<a class="site-guide" href="guide.html">{html.escape(titles["guide"])}</a>\n' if is_landing else ''
     other='en' if lang=='uk' else 'uk'
     switch_href=f'en/{slug}.html' if lang=='uk' else f'../{slug}.html'
     # data-lang: site.js remembers a language picked here, so it wins over the browser languages.
     switch=f'<span>{LABELS[lang]["name"]}</span><a href="{switch_href}" hreflang="{other}" lang="{other}" data-lang="{other}">{LABELS[other]["name"]}</a>'
     home='index.html' if 'index' in titles else f'{pages[0]["slug"]}.html'
-    values={'lang':lang,'title':html.escape(titles[slug]),'base':base,'home':home,'switch':switch,'nav':nav,'alt':switch_href,
+    values={'lang':lang,'title':html.escape(titles[slug]),'base':base,'home':home,'switch':switch,'alt':switch_href,
             'meta':head_meta(manifest,lang,slug,f'{titles[slug]} · Obscura Text Writer'),
-            'scripts':scripts,'consent':consent_button(ads,lang),'store':store_badge(manifest,lang,base),'content':content,'nav_label':LABELS[lang]['nav'],'lang_label':LABELS[lang]['lang']}
+            'scripts':scripts,'consent':consent_button(ads,lang),'sidebar':sidebar,'guide':guide,
+            'layout':'site-layout site-landing' if is_landing else 'site-layout','content':content,'lang_label':LABELS[lang]['lang']}
     content=values.pop('content');out=template
     for key,value in values.items():out=out.replace('{'+key+'}',value)
     return out.replace('{content}',content)  # last: page text may contain literal {placeholders}
@@ -295,13 +343,13 @@ def build(root=ROOT,out=None):
     if out.resolve()==root.resolve() or (out/'.git').exists():raise ValueError(f'не той каталог виходу: {out}')
     manifest=load_manifest(root);slugs={page['slug'] for page in manifest['pages']}
     template=(root/SITE/'template.html').read_text(encoding='utf-8')
-    written=[];price_settings(manifest);survey_settings(manifest);forms=False
+    written=[];price_settings(manifest);survey_settings(manifest);forms=False;landing=landing_slug(manifest)
     for lang in manifest['languages']:
         folder=out if lang=='uk' else out/lang
         folder.mkdir(parents=True,exist_ok=True)
         for page in manifest['pages']:
             target=folder/f'{page["slug"]}.html'
-            content=render(root,lang,page['slug'],slugs);scripts=''
+            content=render(root,lang,page['slug'],slugs,landing=page['slug']==landing);scripts=''
             if page_form(page):
                 content+=price_line(manifest,lang)+waitlist_form(manifest,lang);forms=True
                 scripts=TURNSTILE_SCRIPT+'\n'+f'<script src="{"" if lang=="uk" else "../"}{WAITLIST_SCRIPT}" defer></script>\n'

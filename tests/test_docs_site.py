@@ -428,3 +428,102 @@ def test_packaging_doc_uses_the_store_label():
     assert 'paid.html\'' not in workflow
     guide=(ROOT/'docs/packaging.md').read_text(encoding='utf-8')
     assert guide.count("--waitlist-url 'https://obscurawriter.com/paid.html?utm_source=store_app'")==1
+
+
+LANDING_UK='# Тримайте серію\n\nПерший абзац.\n\n- [Маю книжки](install.md)\n- [Нова книжка](first-story.md)\n- [Перевірка](#перевірка)\n\n## Перевірка\n\n- [Посібник](guide.md) і ще текст\n- [Інше](install.md)\n\nАбзац.\n\n- [Зовнішнє](https://example.com/)\n- [Встановлення](install.md)\n'
+LANDING_EN='# Keep your series\n\nFirst paragraph.\n\n- [I have books](install.md)\n- [New book](first-story.md)\n- [The check](#the-check)\n\n## The check\n\nText.\n'
+
+
+def landing_site(root,store=True,layout=None):
+    site=make_site(root)
+    manifest=json.loads((site/'site.json').read_text(encoding='utf-8'))
+    manifest['pages'][:0]=[{'slug':'index','title':{'uk':'Про','en':'About'},**(layout or {'layout':'landing'})},{'slug':'guide','title':{'uk':'Посібник','en':'Guide'}}]
+    if store:manifest['store']={'product_id':'9NQBVZW2SW2X'}
+    for lang,text in (('uk',LANDING_UK),('en',LANDING_EN)):
+        (site/lang/'index.md').write_text(text,encoding='utf-8');(site/lang/'guide.md').write_text('# Guide\n',encoding='utf-8')
+    (site/'site.json').write_text(json.dumps(manifest,ensure_ascii=False),encoding='utf-8')
+    return site,manifest
+
+
+@pytest.mark.req('DOCS-SITE')
+def test_landing_has_no_menu_and_links_the_guide_in_the_header(tmp_path):
+    landing_site(tmp_path);out=tmp_path/'_site'
+    build(tmp_path,out)
+    en=(out/'en/index.html').read_text(encoding='utf-8')
+    assert 'site-nav' not in en
+    assert '<div class="site-layout site-landing">' in en
+    assert '<a class="site-guide" href="guide.html">Guide</a>\n<nav class="site-lang"' in en
+
+
+@pytest.mark.req('DOCS-SITE')
+def test_landing_puts_the_store_badge_after_the_first_paragraph(tmp_path):
+    landing_site(tmp_path);out=tmp_path/'_site'
+    build(tmp_path,out)
+    en=(out/'en/index.html').read_text(encoding='utf-8')
+    assert '<p>First paragraph.</p>\n<p class="store-badge"><a href="https://apps.microsoft.com/detail/9NQBVZW2SW2X?hl=en-US">' in en
+    assert en.count('class="store-badge"')==1
+
+
+@pytest.mark.req('DOCS-SITE')
+def test_landing_without_store_has_no_badge(tmp_path):
+    landing_site(tmp_path,store=False);out=tmp_path/'_site'
+    build(tmp_path,out)
+    en=(out/'en/index.html').read_text(encoding='utf-8')
+    assert 'store-badge' not in en
+    assert '<p>First paragraph.</p>\n<ul class="actions">' in en
+
+
+@pytest.mark.req('DOCS-SITE')
+def test_landing_list_of_internal_links_becomes_actions(tmp_path):
+    landing_site(tmp_path);out=tmp_path/'_site'
+    build(tmp_path,out)
+    assert (out/'index.html').read_text(encoding='utf-8').count('<ul class="actions">')==1
+    en=(out/'en/index.html').read_text(encoding='utf-8')
+    assert '<ul class="actions">\n<li><a href="install.html">I have books</a></li>\n<li><a href="first-story.html">New book</a></li>\n<li><a href="#the-check">The check</a></li>\n</ul>' in en
+
+
+@pytest.mark.req('DOCS-SITE')
+def test_list_with_text_outside_the_link_or_external_link_is_not_actions(tmp_path):
+    landing_site(tmp_path);out=tmp_path/'_site'
+    build(tmp_path,out)
+    uk=(out/'index.html').read_text(encoding='utf-8')
+    assert '<ul>\n<li><a href="guide.html">Посібник</a> і ще текст</li>' in uk
+    assert '<ul>\n<li><a href="https://example.com/">Зовнішнє</a></li>' in uk
+
+
+@pytest.mark.req('DOCS-SITE')
+def test_actions_only_on_the_landing(tmp_path):
+    site,_=landing_site(tmp_path);out=tmp_path/'_site'
+    (site/'uk/guide.md').write_text('# Посібник\n\n- [Встановлення](install.md)\n',encoding='utf-8')
+    build(tmp_path,out)
+    assert '<ul>\n<li><a href="install.html">Встановлення</a></li>\n</ul>' in (out/'guide.html').read_text(encoding='utf-8')
+
+
+@pytest.mark.req('DOCS-SITE')
+def test_docs_menu_starts_with_the_guide_and_omits_the_landing(tmp_path):
+    landing_site(tmp_path);out=tmp_path/'_site'
+    build(tmp_path,out)
+    en=(out/'en/install.html').read_text(encoding='utf-8')
+    assert '<nav class="site-nav" aria-label="Sections"><ul>\n<li><a href="guide.html">Guide</a></li>\n<li><a href="install.html" aria-current="page">install</a></li>' in en
+    assert 'href="index.html">About' not in en
+    assert '<a class="site-brand" href="index.html">' in en
+
+
+@pytest.mark.req('DOCS-SITE')
+def test_layout_on_another_page_stops_the_build(tmp_path):
+    site,manifest=landing_site(tmp_path)
+    manifest['pages'][2]['layout']='landing';(site/'site.json').write_text(json.dumps(manifest,ensure_ascii=False),encoding='utf-8')
+    with pytest.raises(ValueError,match='сторінка install: layout "landing" може мати лише index'):build(tmp_path,tmp_path/'_site')
+
+
+@pytest.mark.req('DOCS-SITE')
+def test_unknown_layout_stops_the_build(tmp_path):
+    landing_site(tmp_path,layout={'layout':'hero'})
+    with pytest.raises(ValueError,match='сторінка index: layout може бути лише "landing"'):build(tmp_path,tmp_path/'_site')
+
+
+@pytest.mark.req('DOCS-SITE')
+def test_landing_without_guide_stops_the_build(tmp_path):
+    site,manifest=landing_site(tmp_path)
+    manifest['pages']=[page for page in manifest['pages'] if page['slug']!='guide'];(site/'site.json').write_text(json.dumps(manifest,ensure_ascii=False),encoding='utf-8')
+    with pytest.raises(ValueError,match='layout "landing" потребує сторінки guide'):build(tmp_path,tmp_path/'_site')

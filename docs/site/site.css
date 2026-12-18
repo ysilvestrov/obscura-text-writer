@@ -34,4 +34,12 @@ a { color: var(--accent); }
 .consent-banner[hidden] { display: none; }
 .consent-banner p { flex: 1 1 320px; margin: 0; }
 .consent-choice { min-width: 120px; padding: 8px 18px; font: inherit; color: var(--surface); background: var(--accent); border: 0; border-radius: 6px; cursor: pointer; }
-@media (max-width: 760px) { .site-layout { display: block; } .site-nav ul { padding: 12px 16px; display: flex; flex-wrap: wrap; gap: 4px 14px; } .site-main { padding: 16px; border-left: 0; } .site-header { padding: 12px 16px; } .store-badge { padding: 0 16px 12px; } }
+.site-guide { margin-left: auto; font-weight: 600; }
+.site-landing { display: block; max-width: 880px; }
+.site-landing .site-main { border-left: 0; }
+.site-landing .store-badge { padding: 8px 0 16px; }
+.site-main ul.actions { list-style: none; padding: 0; margin: 24px 0; display: flex; flex-wrap: wrap; gap: 12px; }
+.site-main ul.actions p { margin: 0; }
+.site-main ul.actions a { display: inline-block; padding: 10px 18px; border: 1px solid var(--accent); border-radius: 6px; text-decoration: none; font-weight: 600; }
+.site-main ul.actions li:first-child a { color: var(--surface); background: var(--accent); }
+@media (max-width: 760px) { .site-layout { display: block; } .site-nav ul { padding: 12px 16px; display: flex; flex-wrap: wrap; gap: 4px 14px; } .site-main { padding: 16px; border-left: 0; } .site-header { padding: 12px 16px; } .store-badge { padding: 0 16px 12px; } .site-main ul.actions { flex-direction: column; } .site-main ul.actions a { display: block; text-align: center; } }

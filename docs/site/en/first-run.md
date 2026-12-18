@@ -34,7 +34,7 @@ The default budget is **$5** per story and **$1** per run. The run budget cannot
 
 ## Mode
 
-**I write with AI**: the Obscura models write the texts. **I write myself**: you write the prose, and the models keep the memory and check consistency ([the «I write myself» mode](workspace.md#the-i-write-myself-mode)). After this step the wizard saves the way: new stories get this bundle, budget and mode right when they are created. If the library already has stories, the wizard offers **Apply to existing books too** and names the stories it will skip, with the reason.
+**I write with AI**: the Obscura models write the texts. **I write the prose**: the models keep the memory and check consistency ([the «I write the prose» mode](workspace.md#the-i-write-the-prose-mode)). After this step the wizard saves the way: new stories get this bundle, budget and mode right when they are created. If the library already has stories, the wizard offers **Apply to existing books too** and names the stories it will skip, with the reason.
 
 ## Manuscript and age rating
 
@@ -89,7 +89,7 @@ Whether local apps work on the free Claude plan is not guaranteed. If Claude doe
 
 ### Mode and manuscript
 
-The mode step has **Claude writes** (Claude drafts the scenes in a conversation with you) and **I write myself**. The manuscript and the age rating work as on the OpenRouter way, but there is no consent for models here. If the book has sexual content, the wizard warns: Claude may refuse to work with explicit content, and then the OpenRouter way will help. The import is not blocked by this.
+The mode step has **Claude writes** (Claude drafts the scenes in a conversation with you) and **I write the prose**. The manuscript and the age rating work as on the OpenRouter way, but there is no consent for models here. If the book has sexual content, the wizard warns: Claude may refuse to work with explicit content, and then the OpenRouter way will help. The import is not blocked by this.
 
 ### Characters and memory in Claude
 
@@ -123,6 +123,6 @@ If a story could not get the models of the way (for example, the saved bundle is
 
 Install the [ChatGPT app for Windows](https://chatgpt.com/download/), sign in and select local Codex. In the wizard, choose **ChatGPT through Codex** and **Save connection to profile**. Obscura saves the `obscura` entry and backs up the existing file before changing it. In Codex, reload the profile through **Settings → MCP servers → Restart** or restart the app, then check `/mcp`. For a different profile, use **Manual connection**. [Chat clients (MCP)](mcp.md)
 
-Choose **Codex writes** or **I write myself**, then import a manuscript or open the sample. Run character search and memory building in turn. Codex opens a new chat with the prompt in the input field. Send it yourself and return to the wizard to follow progress and accept the cards. If the input is empty or the app did not open, select **Copy prompt** and paste the text in a local chat. Stop the previous Codex request before retrying. For a longer manuscript, the wizard offers to process the rest after the first chapters.
+Choose **Codex writes** or **I write the prose**, then import a manuscript or open the sample. Run character search and memory building in turn. Codex opens a new chat with the prompt in the input field. Send it yourself and return to the wizard to follow progress and accept the cards. If the input is empty or the app did not open, select **Copy prompt** and paste the text in a local chat. Stop the previous Codex request before retrying. For a longer manuscript, the wizard offers to process the rest after the first chapters.
 
 Codex processes task material under your account terms and limits. If you switch to OpenRouter, the wizard keeps your book. Configure that book’s memory role and limits separately, then return to the wizard and give consent if prompted.
