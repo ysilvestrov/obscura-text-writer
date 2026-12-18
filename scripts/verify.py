@@ -13,7 +13,8 @@ from xml.etree import ElementTree as ET
 
 
 ROOT=Path(__file__).resolve().parents[1]
-FULL_RUN=['-q','-n','auto']
+# The full run: everything but wall-clock budget tests in parallel, then those tests alone (marker `serial`).
+FULL_RUN=[('parallel',['-q','-n','auto','-m','not serial']),('serial',['-q','-m','serial'])]
 
 
 class MissingPlugin(ValueError):
@@ -56,6 +57,16 @@ def summarize(exit_code,xml):
     except (ET.ParseError,ValueError,TypeError):return unknown
 
 
+def combine(results):
+    """One verdict for several passes: passed only if every pass passed; any failed pass fails the run."""
+    if len(results)==1:return results[0]
+    states={r['state'] for r in results}
+    state='failed' if 'failed' in states else 'passed' if states=={'passed'} else 'unconfirmed'
+    keys=['passed','failed','errors','skipped','reported']
+    sums={key:None if any(r[key] is None for r in results) else sum(r[key] for r in results) for key in keys}
+    return dict(state=state,**sums)
+
+
 def source_identity(root):
     def git(*args):
         return subprocess.run(['git',*args],cwd=root,capture_output=True,check=True).stdout
@@ -75,7 +86,7 @@ def source_identity(root):
 def render_status(data):
     result=data['result'];labels={'passed':'ПЕРЕВІРКА ПРОЙШЛА','failed':'ПЕРЕВІРКА НЕ ПРОЙШЛА','unconfirmed':'РЕЗУЛЬТАТ НЕ ПІДТВЕРДЖЕНО'}
     counts=' · '.join(f'{key}: {result[key] if result[key] is not None else "невідомо"}' for key in ['passed','failed','errors','skipped'])
-    command=json.dumps(data['command'],ensure_ascii=False)
+    command='\n'.join(json.dumps(argv,ensure_ascii=False) for argv in data['commands'])
     return f'''# Стан перевірки проєкту
 
 **{labels[result['state']]}** — свідчення конкретного запуску, не поточного довільного стану.
@@ -90,7 +101,7 @@ def render_status(data):
 - Фактичні testcase результати JUnit: {counts}
 - Тривалість: {data['duration_seconds']:.2f} с
 
-Точний argv (JSON, не shell-команда):
+Точні argv по одному на рядок, у порядку запуску (JSON, не shell-команди):
 
 ```json
 {command}
@@ -106,30 +117,40 @@ def render_status(data):
 
 def run_verification(root,args,*,runner=subprocess.run,identity=None,xdist_available=None):
     validate_args(args)
-    if not args:
+    if args:
+        passes=[(None,list(args))]
+    else:
         if not (xdist_available or _xdist_available)():
             raise MissingPlugin('Повний запуск паралельний (-n auto), а pytest-xdist не встановлено. Оновіть середовище: '
                                 'pip install -r requirements-lock.txt, потім pip install --no-deps -e ".[web,dev]"')
-        args=FULL_RUN
+        passes=FULL_RUN
     root=Path(root).resolve()
     inspect_after=identity is None
     identity=identity or source_identity(root)
     artifacts=root/'artifacts';artifacts.mkdir(exist_ok=True)
     output=Path(tempfile.mkdtemp(prefix='verification-',dir=artifacts))
-    xml=output/'junit.xml'
-    command=[sys.executable,'-m','pytest',*args,f'--junitxml={xml}']
     started=datetime.now(timezone.utc).isoformat();clock=time.monotonic()
     env=os.environ.copy();env['PYTHONUTF8']='1';env.pop('PYTEST_ADDOPTS',None)
+    commands=[];codes=[];results=[]
     with (output/'pytest.log').open('w',encoding='utf-8') as log:
-        try:code=runner(command,cwd=root,stdout=log,stderr=subprocess.STDOUT,env=env).returncode
-        except KeyboardInterrupt:code=130
-        except OSError as exc:code=127;log.write(type(exc).__name__+': '+str(exc))
-    try:raw=xml.read_text(encoding='utf-8')
-    except (OSError,UnicodeError):raw=None
+        for name,pass_args in passes:
+            xml=output/('junit.xml' if name is None else f'junit-{name}.xml')
+            command=[sys.executable,'-m','pytest',*pass_args,f'--junitxml={xml}']
+            commands.append(command)
+            log.flush()
+            try:code=runner(command,cwd=root,stdout=log,stderr=subprocess.STDOUT,env=env).returncode
+            except KeyboardInterrupt:code=130
+            except OSError as exc:code=127;log.write(type(exc).__name__+': '+str(exc)+'\n')
+            try:raw=xml.read_text(encoding='utf-8')
+            except (OSError,UnicodeError):raw=None
+            codes.append(code);results.append(summarize(code,raw))
+            if code==130:break
+    exit_code=next((code for code in codes if code),0)
+    result=combine(results) if len(results)==len(passes) else dict(state='unconfirmed',passed=None,failed=None,errors=None,skipped=None,reported=None)
     after=source_identity(root) if inspect_after else identity
     changed=after['snapshot_sha256']!=identity['snapshot_sha256'] or after['commit']!=identity['commit']
     data=dict(**identity,started_at=started,finished_at=datetime.now(timezone.utc).isoformat(),duration_seconds=time.monotonic()-clock,
-              command=command,exit_code=code,result=summarize(code,raw),snapshot_after_sha256=after['snapshot_sha256'],source_changed_during_run=changed)
+              commands=commands,exit_code=exit_code,result=result,snapshot_after_sha256=after['snapshot_sha256'],source_changed_during_run=changed)
     if changed:data['result']['state']='unconfirmed'
     (output/'result.json').write_text(json.dumps(data,ensure_ascii=False,indent=2)+'\n',encoding='utf-8')
     (root/'docs').mkdir(exist_ok=True)

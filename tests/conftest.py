@@ -70,6 +70,7 @@ def no_network(request,monkeypatch):
 
 def pytest_configure(config):
     config.addinivalue_line("markers","loopback: тест відкриває з’єднання лише з 127.0.0.1 (локальний сервер запуску)")
+    config.addinivalue_line("markers","serial: тест міряє настінний час; повний запуск (verify.py, гейт) виконує його окремим послідовним проходом")
     config.addinivalue_line("markers","unrated_stories: нові твори в тесті створюються без вікового рейтингу (як у застосунку)")
 
 

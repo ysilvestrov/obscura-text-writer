@@ -34,7 +34,7 @@ def test_contradictory_suite_outcomes_are_not_success(counter):
 
 
 def test_status_names_snapshot_command_and_actual_execution():
-    data=dict(commit='abc123',dirty=True,snapshot_sha256='hash',started_at='2026-10-21T12:00:00+00:00',finished_at='2026-10-21T12:01:00+00:00',duration_seconds=60,command=['python','-m','pytest','tests/one.py'],exit_code=0,result=summarize(0,'<testsuite tests="1"><testcase name="ok"/></testsuite>'))
+    data=dict(commit='abc123',dirty=True,snapshot_sha256='hash',started_at='2026-10-21T12:00:00+00:00',finished_at='2026-10-21T12:01:00+00:00',duration_seconds=60,commands=[['python','-m','pytest','tests/one.py']],exit_code=0,result=summarize(0,'<testsuite tests="1"><testcase name="ok"/></testsuite>'))
     text=render_status(data)
     for value in ['abc123','hash','tests/one.py','passed: 1','skipped: 0','UTC']:assert value in text
     assert 'літературної' in text and 'collection' in text
@@ -95,26 +95,55 @@ def test_verify_does_not_pass_basetemp(tmp_path):
 IDENTITY=dict(commit='test',dirty=False,snapshot_sha256='test')
 
 
-def _recording_runner(seen):
+OK_XML='<testsuite tests="1"><testcase name="ok"/></testsuite>'
+
+
+def _recording_runner(commands,outcomes=((0,OK_XML),(0,OK_XML))):
+    """Each call takes the next (exit code, JUnit XML), records argv and writes the XML where --junitxml points."""
     def runner(command,**kwargs):
-        seen['command']=list(command)
-        Path(next(arg.split('=',1)[1] for arg in command if arg.startswith('--junitxml='))).write_text('<testsuite tests="1"><testcase name="ok"/></testsuite>')
-        class Result:returncode=0
+        code,xml=outcomes[len(commands)]
+        commands.append(list(command))
+        Path(next(arg.split('=',1)[1] for arg in command if arg.startswith('--junitxml='))).write_text(xml)
+        class Result:returncode=code
         return Result()
     return runner
 
 
-def test_full_run_is_parallel(tmp_path):
-    seen={}
-    run_verification(tmp_path,[],runner=_recording_runner(seen),identity=IDENTITY,xdist_available=lambda:True)
-    assert seen['command'][1:6]==['-m','pytest','-q','-n','auto']
+def test_full_run_is_parallel_then_serial(tmp_path):
+    commands=[]
+    run_verification(tmp_path,[],runner=_recording_runner(commands),identity=IDENTITY,xdist_available=lambda:True)
+    assert [c[3:-1] for c in commands]==[['-q','-n','auto','-m','not serial'],['-q','-m','serial']]
+    assert [Path(c[-1].split('=',1)[1]).name for c in commands]==['junit-parallel.xml','junit-serial.xml']
+
+
+def test_full_run_sums_both_passes(tmp_path):
+    commands=[]
+    data=run_verification(tmp_path,[],runner=_recording_runner(commands),identity=IDENTITY,xdist_available=lambda:True)
+    assert data['result']==dict(state='passed',passed=2,failed=0,errors=0,skipped=0,reported=2)
+    assert data['commands']==commands
+    status=(tmp_path/'docs/STATUS.md').read_text(encoding='utf-8')
+    assert '"not serial"' in status and '"serial", "--junitxml=' in status
+
+
+@pytest.mark.req('DOCS-STATUS')
+def test_failed_serial_pass_fails_the_run(tmp_path):
+    failed='<testsuite tests="1"><testcase name="slow"><failure/></testcase></testsuite>'
+    data=run_verification(tmp_path,[],runner=_recording_runner([],((0,OK_XML),(1,failed))),identity=IDENTITY,xdist_available=lambda:True)
+    assert (data['result']['state'],data['result']['passed'],data['result']['failed'],data['exit_code'])==('failed',1,1,1)
+
+
+@pytest.mark.req('DOCS-STATUS')
+def test_empty_serial_pass_is_not_passed(tmp_path):
+    data=run_verification(tmp_path,[],runner=_recording_runner([],((0,OK_XML),(5,'<testsuite tests="0"/>'))),identity=IDENTITY,xdist_available=lambda:True)
+    assert (data['result']['state'],data['result']['passed'],data['exit_code'])==('unconfirmed',None,5)
 
 
 def test_explicit_args_are_kept_as_given(tmp_path):
-    seen={}
-    run_verification(tmp_path,['tests/synthetic.py'],runner=_recording_runner(seen),identity=IDENTITY,xdist_available=lambda:False)
-    assert seen['command'][1:4]==['-m','pytest','tests/synthetic.py']
-    assert '-n' not in seen['command']
+    commands=[]
+    data=run_verification(tmp_path,['tests/synthetic.py'],runner=_recording_runner(commands),identity=IDENTITY,xdist_available=lambda:False)
+    assert [c[1:-1] for c in commands]==[['-m','pytest','tests/synthetic.py']]
+    assert Path(commands[0][-1].split('=',1)[1]).name=='junit.xml'
+    assert data['result']['passed']==1
 
 
 @pytest.mark.req('DOCS-STATUS')

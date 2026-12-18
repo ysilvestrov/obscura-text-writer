@@ -202,6 +202,7 @@ def test_candidates_join_every_occurrence(tmp_path):
 
 
 @pytest.mark.req('MEMORY-LOCATIONS')
+@pytest.mark.serial  # wall-clock budget: runs in the serial pass, not under parallel load
 def test_glue_recompute_500_scenes_within_a_second(tmp_path):
     import time
     repo, story, (first,) = book(tmp_path, 'Бар, в якому пахне кавою, вулиця')
@@ -258,6 +259,7 @@ def test_candidates_name_only_existing_cards(tmp_path):
 
 
 @pytest.mark.req('MEMORY-LOCATIONS')
+@pytest.mark.serial  # wall-clock budget: runs in the serial pass, not under parallel load
 def test_500_glues_on_500_scenes_within_a_second(tmp_path):
     import time
     repo, story, (first,) = book(tmp_path, 'Бар, в якому пахне кавою, вулиця, місце 7, двір')
