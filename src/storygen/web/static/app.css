@@ -250,7 +250,7 @@ pre { white-space: pre-wrap; overflow-wrap: anywhere; font: 14px/1.7 var(--font-
 .copyedit-review .copyedit-bulk button { margin-block: 0; }
 .copyedit-review .copyedit-bulk[hidden] { display: none; }
 .copyedit-item { display: flex; align-items: flex-start; gap: 12px; padding-block: 16px; border-bottom: 1px solid var(--border-color); }
-.copyedit-item input[type="checkbox"] { width: 1rem; height: 1rem; flex: 0 0 1rem; margin: 6px 0 0; padding: 0; }
+.copyedit-item input[type="checkbox"] { width: 1rem; height: 1rem; flex: 0 0 1rem; margin: 0.15rem 0 0; padding: 0; }  /* centred on the title line */
 .copyedit-item span { min-width: 0; }
 .copyedit-item strong { display: block; }
 .copyedit-item del, .copyedit-item ins { display: inline; white-space: pre-wrap; overflow-wrap: anywhere; }
@@ -260,7 +260,11 @@ pre { white-space: pre-wrap; overflow-wrap: anywhere; font: 14px/1.7 var(--font-
 .copyedit-line-label { color: var(--text-secondary); }
 .copyedit-item-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 12px; }
 .copyedit-review .copyedit-item-head button { margin-block: 0; }
-.copyedit-item-actions { display: flex; flex-wrap: wrap; gap: 4px; }
+.copyedit-item-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
+/* EDIT-SENTENCE-GROUPS-S06: borderless icon actions; the head keeps the title's line height so it lines up with the checkbox. */
+.copyedit-review button.copyedit-icon-button { display: inline-flex; align-items: center; justify-content: center; width: 2rem; height: 2rem; min-height: 0; padding: 0; margin-block: -0.375rem; border: 0; border-radius: var(--radius-control); background: transparent; color: var(--text-secondary); box-shadow: none; }
+.copyedit-review button.copyedit-icon-button:hover:not(:disabled), .copyedit-review button.copyedit-icon-button:focus-visible { background: var(--bg-subtle); color: var(--text-primary); }
+.copyedit-review .copyedit-item-head button.copyedit-split-toggle { min-height: 0; padding: 0.25rem 0.625rem; margin-block: -0.375rem; font-size: 0.875rem; }
 .copyedit-item.copyedit-variant { flex-direction: column; align-items: stretch; gap: 4px; padding-inline-start: calc(1rem + 12px); }
 .copyedit-review textarea.copyedit-variant-field { box-sizing: border-box; width: 100%; height: auto; min-height: 4.5em; resize: vertical; }
 .copyedit-variant-actions { display: flex; gap: 4px; margin-block: 4px 8px; }
@@ -648,6 +652,8 @@ body.ghost-open #notice { z-index: 70; }
 .icon-plus { --icon: url(/static/icons/plus.svg); }
 .icon-menu { --icon: url(/static/icons/menu.svg); }
 .icon-trash { --icon: url(/static/icons/trash.svg); }
+.icon-pencil { --icon: url(/static/icons/pencil.svg); }
+.icon-undo { --icon: url(/static/icons/undo.svg); }
 /* #104: delete action laid over the right edge of the selected scene row. */
 #scene-list .scene-item.active { padding-right: 3rem; }
 .scene-row-actions { position: relative; height: 0; }
