@@ -78,6 +78,7 @@ def test_the_whole_answer_gets_a_300_second_read_timeout_and_errors_stay_generat
     assert events[-1].type == 'error' and events[-1].failure['http_status'] == 503
 
 
+@pytest.mark.serial  # wall-clock latency (cancel < 2 s, late answer in 5 s): runs in the serial pass
 def test_cancel_returns_at_once_and_the_late_answer_closes_the_budget_record(monkeypatch, accounted_call):
     monkeypatch.setenv('VENICE_API_KEY', 'test')
     release = threading.Event()
