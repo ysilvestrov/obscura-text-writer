@@ -4,6 +4,7 @@ import json
 from pydantic import Field
 
 from ..domain import DomainModel, now
+from ..location_entries import ENTRIES_PER_CARD, LocationConflict, LocationEntry
 from ..locations import DESCRIPTION_LIMIT, Place, canonical, location_id, normalize, parse_locations, prefixes, similar
 
 
@@ -16,6 +17,9 @@ class StoryLocation(DomainModel):
     merged_into: str | None = None
     description: str = Field(default='', max_length=DESCRIPTION_LIMIT)
     created_at: str
+    # LOCATION-ENTRIES: stable setting of the place; empty lists stay out of the payload (older cards unchanged).
+    entries: list[LocationEntry] = Field(default_factory=list,max_length=ENTRIES_PER_CARD,exclude_if=lambda value: not value)
+    conflicts: list[LocationConflict] = Field(default_factory=list,exclude_if=lambda value: not value)
 
 
 def place(card: StoryLocation) -> Place:
