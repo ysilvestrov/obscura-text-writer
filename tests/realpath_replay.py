@@ -33,10 +33,10 @@ def _replace_check(monkeypatch, check):
     return checked
 
 
-def transient_once(monkeypatch, winerror=1450):
-    """The first prefix check meets a transient OS error; later checks are real."""
+def transient_once(monkeypatch, winerror=1450, at=1):
+    """Prefix check number `at` meets a transient OS error; every other check is real."""
     def check(path, real, number):
-        if number == 1:
+        if number == at:
             raise OSError(0, 'тимчасова помилка', None, winerror)
         return real(path)
     return _replace_check(monkeypatch, check)

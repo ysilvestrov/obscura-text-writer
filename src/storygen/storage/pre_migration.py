@@ -4,6 +4,7 @@ from contextlib import closing
 from datetime import datetime
 from pathlib import Path
 
+from ..paths import resolved
 from .backup import DestinationTaken, create_backup
 from .database import SCHEMA_VERSION
 
@@ -37,7 +38,7 @@ def stored_schema_version(data_dir: Path) -> int | None:
     path = Path(data_dir) / DATABASE
     if not path.is_file():
         return None
-    with closing(sqlite3.connect(path.resolve().as_uri() + '?mode=ro', uri=True)) as db:
+    with closing(sqlite3.connect(resolved(path).as_uri() + '?mode=ro', uri=True)) as db:
         return db.execute('PRAGMA user_version').fetchone()[0]
 
 
