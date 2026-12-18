@@ -347,12 +347,14 @@ def _parse_memory_data(data,previous,prose_id,prose,mode,allowed_character_ids,w
     if wire_version==4:
         # v4 checks need the captured bounds (tracked core, threads, fragments) of the attempt, never recomputed ones.
         from .violations import MemoryViolations
-        from .wire_v4 import (JOINED_EVIDENCE_WARNING,MemoryWireV4,add_limit_warnings,check_v4,empty_sections,split_joined_evidence,
-            trim_adds,wire_v4_events)
+        from .wire_v4 import (JOINED_EVIDENCE_WARNING,MemoryWireV4,add_limit_warnings,check_v4,empty_sections,fill_retire_text,
+            split_joined_evidence,trim_adds,wire_v4_events)
         if bounds is None:raise ValueError('Для пам’яті v4 потрібні зафіксовані межі схеми')
         data,split=split_joined_evidence(empty_sections(data),bounds)
         # MEMORY-002-S20: extra adds of a category are cut before the check, with a warning, not a refusal.
         data,dropped=trim_adds(data,bounds)
+        # MEMORY-002-S21: a state retire without text closes the state with its own text.
+        data=fill_retire_text(data,previous,bounds)
         violations=check_v4(data,previous,bounds)
         if violations:raise MemoryViolations(violations)
         if split and warnings is not None:warnings.append(JOINED_EVIDENCE_WARNING)

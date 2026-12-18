@@ -216,6 +216,16 @@
         "tests/memory/test_add_limit_trim.py::test_v5_answer_with_five_timeline_adds_publishes_the_first_three",
         "tests/memory/test_core_review.py::test_captured_wire_trims_extra_adds_before_validation"
       ]
+    },
+    {
+      "id": "MEMORY-002-S21",
+      "requirement": "MEMORY-002",
+      "scope": "Зняття стану з порожнім текстом закриває стан його власним текстом без попередження: розбір v4 і v5 дає подію retire з текстом стану, а перегляд ядра читає збережену відповідь тим самим правилом. Порожній update, невідомий стан і сувора перевірка — у test_retire_empty_text.py. Перевірка зазначеного сценарію; не є доказом усієї вимоги або літературного допуску.",
+      "tests": [
+        "tests/memory/test_retire_empty_text.py::test_v4_retire_without_text_closes_the_state_with_its_text",
+        "tests/memory/test_retire_empty_text.py::test_v5_retire_without_text_closes_the_state_with_its_text",
+        "tests/memory/test_core_review.py::test_captured_wire_fills_a_blank_state_retire_before_validation"
+      ]
     }
   ]
 }

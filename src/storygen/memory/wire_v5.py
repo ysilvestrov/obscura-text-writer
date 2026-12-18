@@ -4,8 +4,8 @@ The server translates a v5 answer into the v4 form and reuses check_v4 and wire_
 from .journal import CATEGORIES, MemoryJournal
 from .violations import Violation
 from .wire_v3 import _object, _other_wire, _scope
-from .wire_v4 import (FLASHBACK_FACT_LIMIT, GROUP_ACTIONS, USED, MemoryWireV4, check_v4, split_joined_evidence, trim_adds,
-    wire_v4_events)
+from .wire_v4 import (FLASHBACK_FACT_LIMIT, GROUP_ACTIONS, USED, MemoryWireV4, check_v4, fill_retire_text, split_joined_evidence,
+    trim_adds, wire_v4_events)
 
 SECTIONS=('core','threads','add','change')
 # v5 has no static schema and no reading without the captured bounds: request and parsing refuse instead of guessing.
@@ -120,18 +120,21 @@ def check_v5(data,previous,bounds,*,trimmed=None) -> tuple[list[Violation],bool]
 
     The second value says whether joined evidence IDs were split (the caller warns, as for v4). With a `trimmed` list
     (the memory stage, MEMORY-002-S20) extra adds of a category are cut by trim_adds before the check and the cut is
-    appended there; without it (the fact pass) the check stays strict. Cutting a group's tail keeps the labels of the
+    appended there, and a state retire with a blank text takes the state's text (MEMORY-002-S21); without it (the fact
+    pass) the check stays strict. Cutting a group's tail keeps the labels of the
     remaining elements."""
     v4,found,labels=wire_v5_to_v4(data,bounds)
     if not v4:return found,False
     v4,split=split_joined_evidence(v4,bounds)
     if trimmed is not None:
         v4,dropped=trim_adds(v4,bounds);trimmed.extend(dropped)
+        v4=fill_retire_text(v4,previous,bounds)
     return found+[Violation(labels.get(v.operation,v.operation),v.code) for v in check_v4(v4,previous,bounds)],split
 
 
 def wire_v5_events(data,previous,prose_id,prose,bounds,*,scene_id=None,trim=False) -> MemoryJournal:
-    # For an answer check_v5 accepted: the same translation, split and (with `trim`) cut, then the v4 journal translation.
+    # For an answer check_v5 accepted: the same translation, split and (with `trim`) cut and retire fill, then the v4
+    # journal translation.
     v4=split_joined_evidence(wire_v5_to_v4(data,bounds)[0],bounds)[0]
-    if trim:v4=trim_adds(v4,bounds)[0]
+    if trim:v4=fill_retire_text(trim_adds(v4,bounds)[0],previous,bounds)
     return wire_v4_events(MemoryWireV4.model_validate(v4),previous,prose_id,prose,bounds,scene_id=scene_id)
