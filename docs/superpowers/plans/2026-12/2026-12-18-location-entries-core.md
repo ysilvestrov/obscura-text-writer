@@ -100,7 +100,7 @@ def test_renovation_latest_anchor_wins():   # timeless 'плитка', from s3 '
     assert texts(current_entries(cards,['loc_k'],POS,2))=={'loc_k':[('floor','мармур')]}
 
 def test_entry_of_a_later_scene_is_not_shown_earlier():   # furniture from s4
-    assert texts(current_entries(cards,['loc_k'],POS,2))=={'loc_k':[('floor','плитка')]}
+    assert texts(current_entries(cards,['loc_k'],POS,1))=={'loc_k':[('floor','плитка')]}
 
 def test_trashed_anchor_hides_the_entry():   # anchor scene id absent from POS
     assert texts(current_entries(cards,['loc_k'],POS_WITHOUT_S3,4))=={'loc_k':[('floor','плитка'),('furniture','стіл')]}
@@ -165,12 +165,14 @@ def test_put_description_is_refused(client):
 - Modify: `src/storygen/generation/memory_request.py:54` (без `place_setting_rule`: `place_head=label('allowed_location_ids'+v5,language)`)
 - Modify: `src/storygen/generation/context_labels.py` (вилучити `place_detail`, `place_details_more`, `place_setting_rule*`; додати `location_entries_more` uk/en з Global Constraints)
 - Modify: `src/storygen/web/routes_locations.py:115,121,128` (маршрути деталей вилучаються), `src/storygen/domain.py:126` (коментар: поле лише для читання; `set_detail_mark` більше не пише)
+- Modify: `src/storygen/storage/snapshots.py:19-30` (лише вилучити селектор `location_details`)
+- Delete: `docs/spec-sections/LOCATION-DETAILS.md`, `docs/verification/traceability/LOCATION-DETAILS.json`, рядок LOCATION-DETAILS у `SPEC.MD:61` і рядок LOCATION-DETAILS-S03 у `docs/verification/manual.md` (трасування вилучених тестів інакше ламає `check_docs`)
 - Delete: `src/storygen/memory/place_details.py`, `src/storygen/storage/location_details.py`, `tests/memory/test_place_details.py`, `tests/storage/test_location_details_store.py`, `tests/generation/test_location_details_context.py`, `tests/generation/test_location_details_parity.py`, `tests/generation/test_location_details_staleness.py`, `tests/web/test_location_details_api.py` (видалення по одному файлу через `git rm`, без рекурсивних команд)
 - Test: `tests/generation/test_location_context.py`, `tests/generation/test_memory_request_seam.py`
 
 **Interfaces:**
 - Consumes: задачі 1–2 (`current_entries`, `location_lines`).
-- Produces: `def scene_entry_rows(view, scene) -> list[tuple[str, list[LocationEntry]]]` у `storage/locations.py` — `(path, entries)` для `scene_cards(cards, scene.location_ids)` з позиціями активних сцен книги; цим користуються запит, MCP і знімок (задача 5). `shown_locations` вилучається.
+- Produces: `def scene_entry_rows(view, scene) -> list[tuple[str, list[LocationEntry]]]` у `storage/locations.py` — `(path, entries)` для `scene_cards(cards, scene.location_ids)` з позиціями активних сцен книги; цим користуються запит, MCP і знімок (задача 5). `shown_locations` і селектор `location_context` лишаються до задачі 5; з `storage/snapshots.py` ця задача вилучає лише запис і читання `location_details`.
 
 - [ ] **Step 1: Write the failing tests** (у `tests/generation/test_location_context.py`):
 
@@ -231,8 +233,7 @@ def test_entry_change_lists_dependent_scenes():
 **Files:**
 - Create: `docs/spec-sections/LOCATION-ENTRIES.md` (вимога й сценарії S01 «Доступність і ремонт», S02 «Запит, MCP і межа»; S03–S08 додасть план обв'язки й PR 2–3)
 - Create: `docs/verification/traceability/LOCATION-ENTRIES.json` (S01 → тести задач 1–3, S02 → тести задач 4–5)
-- Modify: `SPEC.MD:61` (рядок LOCATION-DETAILS замінюється на LOCATION-ENTRIES), `docs/spec-sections/MEMORY-LOCATIONS.md` (дані: опис → відомості; S06 посилається на LOCATION-ENTRIES-S02)
-- Delete: `docs/spec-sections/LOCATION-DETAILS.md`, `docs/verification/traceability/LOCATION-DETAILS.json`; рядок LOCATION-DETAILS-S03 у `docs/verification/manual.md`
+- Modify: `SPEC.MD` (рядок LOCATION-ENTRIES на місці колишнього LOCATION-DETAILS), `docs/spec-sections/MEMORY-LOCATIONS.md` (дані: опис → відомості; S06 посилається на LOCATION-ENTRIES-S02)
 
 - [ ] **Step 1: Run** `python scripts/check_docs.py` після правок — Expected: exit 0 без висячих посилань на LOCATION-DETAILS.
 - [ ] **Step 2: Commit** `docs: LOCATION-ENTRIES замість LOCATION-DETAILS`.
