@@ -122,3 +122,13 @@ def test_lines_english_and_path_without_entries():
         '— Hall','— Kitchen','…1 more (Locations page)']
     assert location_lines([('Hall',[]),('Kitchen',[e('floor','tile')])],'en')==[
         '— Hall','— Kitchen','  · floor covering: tile']
+
+
+def test_merge_disagreement_keeps_the_target_entry_even_when_a_merged_anchor_is_later():
+    cs={'t':card('t',[e('floor','плитка')]),'a':card('a',[e('floor','лінолеум','s4')],'t')}
+    assert texts(current_entries(cs,['t'],POS,4))=={'t':[('floor','плитка')]}
+
+
+def test_merge_disagreement_keeps_the_latest_own_entry_of_the_target():
+    cs={'t':card('t',[e('floor','плитка'),e('floor','мармур','s2')]),'a':card('a',[e('floor','лінолеум','s5')],'t')}
+    assert texts(current_entries(cs,['t'],{**POS,'s5':5},5))=={'t':[('floor','мармур')]}
