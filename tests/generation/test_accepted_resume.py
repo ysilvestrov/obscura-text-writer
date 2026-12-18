@@ -88,3 +88,31 @@ def test_fresh_selected_alternative_continues_without_acceptance_record(tmp_path
     resumed=RunCoordinator(repo).continue_after_acceptance(run.id,fresh.id,0,selected.revision)
     assert resumed.cursor==1 and resumed.state=='queued'
     assert repo.list_acceptances(run.story_id,fresh.id)==[]
+
+
+def blocked_evaluation_after(repo,run):
+    """A paused run with an evaluate step ahead and a blocked pause_on_failure evaluator (written directly, uncalibrated)."""
+    from storygen.evaluation.blocks import block_evaluator
+    from storygen.evaluation.models import EvaluatorConfig, FailureDetail
+    from storygen.evaluation.story_adapter import EvaluationSettings
+    run.tasks.append({'scene_id':run.tasks[0]['scene_id'],'stage':'evaluate','evaluation_mode':'edit_pair'});repo.save_run(run)
+    config=EvaluatorConfig(provider='local',model='judge',max_input_chars=100000)
+    repo.write_evaluator_settings(run.story_id,EvaluationSettings(config=config,policy='pause_on_failure').model_dump())
+    block_evaluator(repo,run.story_id,config,FailureDetail(category='refusal_unknown',message='Refusal'),None,None)
+
+
+@pytest.mark.req('BUILD-EDITION-001')
+def test_blocked_evaluator_refuses_continue_in_full(tmp_path):
+    repo,run,scene,ref,attempt,result=setup(tmp_path)
+    blocked_evaluation_after(repo,run)
+    with pytest.raises(ValueError) as refusal:
+        RunCoordinator(repo).continue_after_acceptance(run.id,ref.id,0,result.scene.revision,result.acceptance.id)
+    assert str(refusal.value)=='Оцінювач заблоковано для цього оповідання після відмови. Refusal'
+
+
+@pytest.mark.req('BUILD-EDITION-001')
+def test_store_continue_ignores_evaluator_block(tmp_path,store_edition):
+    repo,run,scene,ref,attempt,result=setup(tmp_path)
+    blocked_evaluation_after(repo,run)
+    resumed=RunCoordinator(repo,lambda _:None).continue_after_acceptance(run.id,ref.id,0,result.scene.revision,result.acceptance.id)
+    assert (resumed.cursor,resumed.state)==(1,'queued')

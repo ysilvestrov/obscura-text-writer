@@ -131,6 +131,32 @@
       "tests": [
         "tests/web/test_long_prose_guard.py::test_store_exports_a_level_two_story"
       ]
+    },
+    {
+      "id": "BUILD-EDITION-001-S11",
+      "requirement": "BUILD-EDITION-001",
+      "scope": "Видання store ховає Оцінювача: маршрути 400, запуски без оцінювання, комплекти без Оцінювача; збережені налаштування не змінюються.",
+      "tests": [
+        "tests/web/test_evaluation_store.py::test_store_refuses_every_evaluator_route_and_keeps_settings",
+        "tests/web/test_evaluation_store.py::test_full_edition_still_serves_the_evaluator",
+        "tests/web/test_evaluation_store.py::test_store_run_plans_no_evaluation",
+        "tests/web/test_evaluation_store.py::test_store_refuses_evaluate_mode_run",
+        "tests/web/test_evaluation_store.py::test_store_skips_evaluate_step_of_saved_run",
+        "tests/web/test_evaluation_store.py::test_full_readiness_names_the_evaluator",
+        "tests/web/test_evaluation_store.py::test_store_readiness_names_no_evaluator",
+        "tests/generation/test_accepted_resume.py::test_blocked_evaluator_refuses_continue_in_full",
+        "tests/generation/test_accepted_resume.py::test_store_continue_ignores_evaluator_block",
+        "tests/authoring/test_role_profiles.py::test_store_previews_and_applies_preset_without_its_evaluator",
+        "tests/authoring/test_role_profiles.py::test_store_refuses_to_capture_the_evaluator",
+        "tests/authoring/test_role_profiles.py::test_full_lists_preset_with_its_evaluator",
+        "tests/web/test_evaluation_store.py::test_store_settings_page_renders_no_evaluator",
+        "tests/web/test_evaluation_store.py::test_full_settings_page_renders_the_evaluator",
+        "tests/web/test_role_profile_ui.py::test_store_preset_preview_and_capture_without_evaluator"
+      ],
+      "manual": {
+        "procedure": "docs/verification/manual.md#evaluator-store-browser",
+        "reason": "Робочий простір (evaluation.js) і перехід за посиланням на розділ налаштувань перевіряє браузерна специфікація, яку gate не запускає."
+      }
     }
   ]
 }

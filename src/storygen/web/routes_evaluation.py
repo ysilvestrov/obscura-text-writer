@@ -1,14 +1,15 @@
 import json
 from typing import Literal
 
-from fastapi import APIRouter, Request
+from fastapi import APIRouter, Depends, Request
 
 from ..domain import DomainModel
-from ..evaluation.story_adapter import EvaluationSettings, get_evaluation_settings, save_evaluation_settings, queue_evaluation, install_calibration
+from ..evaluation.story_adapter import EvaluationSettings, get_evaluation_settings, require_evaluator, save_evaluation_settings, queue_evaluation, install_calibration
 from ..evaluation.models import EvaluationOutcome
 from ..evaluation.models import EvaluatorConfig
 
-router=APIRouter()
+# BUILD-EDITION-001-S11: every evaluator route is refused (400) in an edition without the evaluator, before reading data.
+router=APIRouter(dependencies=[Depends(require_evaluator)])
 
 
 class EvaluateRequest(DomainModel):

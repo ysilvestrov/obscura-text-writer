@@ -214,6 +214,9 @@ pre { white-space: pre-wrap; overflow-wrap: anywhere; font: 14px/1.7 var(--font-
 .publication-cover { display: block; max-width: min(100%, 220px); max-height: 320px; object-fit: contain; margin: 16px 0; }
 #publication-page ol li { margin: 10px 0; overflow-wrap: anywhere; }
 #publication-page .signature-row { margin-top: 18px; border-top: 1px solid var(--border-color); padding-top: 12px; }
+#publication-ai-involvement .checkbox { display: flex; align-items: center; gap: 8px; margin: 8px 0; color: var(--text-primary); }
+#publication-ai-involvement .checkbox input { width: auto; margin: 0; flex: none; }
+@media (max-width: 650px) { #publication-ai-involvement .checkbox { min-height: 42px; margin: 0; } }
 #publication-links > div { display: grid; gap: 8px; margin-top: 12px; overflow-wrap: anywhere; }
 
 

@@ -249,7 +249,7 @@ def test_publication_ai_involvement_field_and_hint(tmp_path):
     server = build_server(http)
     before = ok(call(server, 'get_publication', {'story_id': story.id}))
     assert before['card']['ai_involvement'] is None
-    assert before['ai_involvement_hint'] == {'value': 'manual', 'reason': 'all_manual', 'scenes': {'manual': 1}}
+    assert before['ai_involvement_hint'] == {'value': 'manual', 'reason': 'all_manual', 'scenes': {'manual': 1}, 'ai_share': 0.0}
     saved = ok(call(server, 'update_publication', {'story_id': story.id, 'expected_revision': 0, 'fields': {'ai_involvement': 'assisted'}}))
     assert saved['card']['ai_involvement'] == 'assisted'
     assert 'ai_involvement_hint' not in saved, 'PUT has no hint: the result does not pretend to carry one'
@@ -257,5 +257,8 @@ def test_publication_ai_involvement_field_and_hint(tmp_path):
     after = ok(call(server, 'get_publication', {'story_id': story.id}))
     assert after['ai_involvement_hint'] == before['ai_involvement_hint']
     refused = call(server, 'update_publication', {'story_id': story.id, 'expected_revision': saved['revision'], 'fields': {'ai_involvement': 'robot'}})
-    assert refused.is_error and '422' in text(refused) and 'manual, assisted, generated, unknown' in text(refused)
+    assert refused.is_error and '422' in text(refused) and 'manual, assisted, ai_edited, generated, unknown' in text(refused)
     assert http.get(f'/api/stories/{story.id}/publication').json()['card']['ai_involvement'] == 'assisted'
+    edited = ok(call(server, 'update_publication', {'story_id': story.id, 'expected_revision': saved['revision'], 'fields': {'ai_involvement': 'ai_edited'}}))
+    assert edited['card']['ai_involvement'] == 'ai_edited'
+    assert http.get(f'/api/stories/{story.id}/publication').json()['card']['ai_involvement'] == 'ai_edited'

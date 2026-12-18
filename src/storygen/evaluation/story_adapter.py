@@ -19,6 +19,26 @@ class EvaluationSettings(DomainModel):
     policy: Literal['off','report','pause_on_failure'] = 'report'
 
 
+EVALUATOR_UNAVAILABLE='Оцінювач недоступний у цій збірці'
+
+
+def require_evaluator():
+    """BUILD-EDITION-001-S11: the build edition without the evaluator refuses before any data is read."""
+    from .. import build_edition
+    if not build_edition.current().evaluator:
+        raise ValueError(EVALUATOR_UNAVAILABLE)
+
+
+def runtime_evaluation_settings(repo,story_id):
+    """What runs see: the stored settings, or a copy with policy 'off' in an edition without the evaluator.
+    Never saved back: routes that read, change and save use get_evaluation_settings and are refused first."""
+    from .. import build_edition
+    settings=get_evaluation_settings(repo,story_id)
+    if not build_edition.current().evaluator:
+        settings=settings.model_copy(update={'policy':'off'})
+    return settings
+
+
 def save_evaluation_settings(repo,story_id,settings):
     repo.get_story(story_id)
     validate_evaluation_settings(repo,settings)
@@ -176,7 +196,7 @@ def queue_evaluation(coordinator,story_id,scene_id,mode,request_id):
 
 def execute_evaluation(coordinator,run):
     repo=coordinator.repo
-    settings=get_evaluation_settings(repo,run.story_id)
+    settings=runtime_evaluation_settings(repo,run.story_id)
     if settings.policy=='off':raise ValueError('Оцінювання вимкнено')
     existing_block = get_block(repo, run.story_id, settings.config)
     if existing_block:
@@ -210,7 +230,7 @@ def execute_evaluation(coordinator,run):
                 blocked = True
                 coordinator.event(run.id, 'evaluation_skipped', {'reason': blocked_message(current_block), 'unchecked_windows': len(cases)-index})
                 break
-            if get_evaluation_settings(repo,run.story_id).policy=='off':
+            if runtime_evaluation_settings(repo,run.story_id).policy=='off':
                 disabled=True
                 coordinator.event(run.id,'evaluation_skipped',{'reason':'Оцінювач вимкнено; наступні вікна не надсилаються','completed_windows':len(outcomes)})
                 break

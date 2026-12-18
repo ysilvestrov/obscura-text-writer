@@ -43,6 +43,12 @@ class BuildEdition(DomainModel):
         # Long prose (books, parts, arcs) is a product tier: the paid build and a source checkout have it, Store does not.
         return self.edition != 'store'
 
+    @property
+    def evaluator(self) -> bool:
+        # The evaluator is calibrated for Ukrainian prose only: hidden in the Store build for now (owner decision 17.12.2026).
+        # Settings, blocks and reports stay stored; flipping this rule brings the feature back.
+        return self.edition != 'store'
+
 
 def _clean_https(url: str) -> bool:
     # The interface renders these as links: lowercase https, a host, no whitespace or control characters.

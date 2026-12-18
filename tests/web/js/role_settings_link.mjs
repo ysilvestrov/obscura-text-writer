@@ -31,7 +31,7 @@ const link=showDiagnostic(status,'Налаштуйте модель Белетр
 assert.equal(status.children.length,1);assert.equal(status.children[0],link);
 assert.equal(link.href,'/stories/story-1/settings?role=writer');assert.equal(link.textContent,'Налаштуйте модель Белетриста');
 await setLocale('en');
-assert.equal(status.children[0],link,'a locale change keeps the link');assert.equal(link.textContent,'Configure the Belletrist model');
+assert.equal(status.children[0],link,'a locale change keeps the link');assert.equal(link.textContent,'Configure the Scribe model');
 
 // Another diagnostic in the same element replaces the link with plain text, and the link's old text binding is gone.
 assert.equal(showDiagnostic(status,'Матеріал не знайдено','story-1',document),null);

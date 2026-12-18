@@ -129,6 +129,8 @@ def capture_profile(repo,story_id,name,expected_revision,include_evaluator=False
                           'prompt':prompt,'prepare_prompt':prepare,'stage_prompts':stage_prompts}
     evaluator=None
     if include_evaluator:
+        from .evaluation.story_adapter import require_evaluator
+        require_evaluator()
         evaluator=repo.read_evaluator_settings(story_id)
         if evaluator is None:raise ValueError('Оцінювач не налаштовано')
         evaluator=EvaluationSettings.model_validate(evaluator).model_dump()
@@ -137,6 +139,12 @@ def capture_profile(repo,story_id,name,expected_revision,include_evaluator=False
     document=checked_document(dict(schema_version=version,name=name,language=story.language,roles=roles,evaluator=evaluator))
     return repo.role_profiles('save',document=document.model_dump(),profile_id=profile_id,expected_version=expected_version,
                               source_story_id=story_id,source_revision=expected_revision)
+
+
+def effective_document(doc):
+    """BUILD-EDITION-001-S11: an edition without the evaluator previews and applies a preset without it."""
+    from . import build_edition
+    return doc if build_edition.current().evaluator else doc.model_copy(update={'evaluator':None})
 
 
 def export_profile(repo,profile_id,version):
@@ -149,7 +157,7 @@ def preview_profile(repo,story_id,profile_id,version,expected_revision):
     story=repo.get_story(story_id)
     if story.revision!=expected_revision:raise RevisionConflict('Налаштування твору вже змінено')
     item=repo.role_profiles('read',profile_id=profile_id,version=version)
-    doc=checked_document(item['document'])
+    doc=effective_document(checked_document(item['document']))
     warnings=[]
     if doc.language and doc.language!=story.language:
         warnings.append(f'Комплект зроблено для твору мовою {doc.language}, а цей твір має мову {story.language}; власні промпти не перекладаються.')
@@ -169,7 +177,7 @@ def preview_profile(repo,story_id,profile_id,version,expected_revision):
 
 def apply_profile(repo,story_id,profile_id,version,expected_revision):
     preview_profile(repo,story_id,profile_id,version,expected_revision)
-    doc=checked_document(repo.role_profiles('read',profile_id=profile_id,version=version)['document'])
+    doc=effective_document(checked_document(repo.role_profiles('read',profile_id=profile_id,version=version)['document']))
     updates={}
     for key,item in doc.roles.items():
         role=item.settings.model_copy(deep=True)

@@ -244,3 +244,46 @@ def test_profile_variant_on_other_role_is_rejected(tmp_path):
     data['roles']['editor']['settings']['low_rating_variant']=data['roles']['writer']['settings']['low_rating_variant']
     with pytest.raises(ValueError,match=VARIANT_WRITER_ONLY):
         ProfileDocument.model_validate(data)
+
+
+def with_evaluator(repo,story,provider):
+    from storygen.evaluation.models import EvaluatorConfig
+    from storygen.evaluation.story_adapter import EvaluationSettings
+    repo.write_evaluator_settings(story.id,EvaluationSettings(config=EvaluatorConfig(provider=provider,model='judge',max_input_chars=1000)).model_dump())
+
+
+@pytest.mark.req('BUILD-EDITION-001')
+def test_store_previews_and_applies_preset_without_its_evaluator(tmp_path,monkeypatch):
+    from storygen import build_edition
+    repo,source,_=seeded(tmp_path)
+    with_evaluator(repo,source,'local')
+    saved=capture_profile(repo,source.id,'З оцінювачем',repo.get_story(source.id).revision,include_evaluator=True)
+    target=repo.create_story(StoryCreate(title='Ціль'))
+    with_evaluator(repo,target,'codex_cli')
+    before=repo.read_evaluator_settings(target.id)
+    edition=build_edition.BuildEdition(edition='store',report_url='https://example.test/report')
+    monkeypatch.setattr(build_edition,'current',lambda:edition)
+    assert [item['has_evaluator'] for item in repo.role_profiles('list')]==[False]
+    revision=repo.get_story(target.id).revision
+    preview=preview_profile(repo,target.id,saved['id'],1,revision)
+    assert (preview['evaluator'],preview['warnings'])==(None,[])
+    apply_profile(repo,target.id,saved['id'],1,revision)
+    assert repo.read_evaluator_settings(target.id)==before
+
+
+@pytest.mark.req('BUILD-EDITION-001')
+def test_store_refuses_to_capture_the_evaluator(tmp_path,store_edition):
+    repo,source,_=seeded(tmp_path)
+    with_evaluator(repo,source,'local')
+    with pytest.raises(ValueError) as refusal:
+        capture_profile(repo,source.id,'З оцінювачем',repo.get_story(source.id).revision,include_evaluator=True)
+    assert str(refusal.value)=='Оцінювач недоступний у цій збірці'
+    assert repo.role_profiles('list')==[]
+
+
+@pytest.mark.req('BUILD-EDITION-001')
+def test_full_lists_preset_with_its_evaluator(tmp_path):
+    repo,source,_=seeded(tmp_path)
+    with_evaluator(repo,source,'local')
+    capture_profile(repo,source.id,'З оцінювачем',repo.get_story(source.id).revision,include_evaluator=True)
+    assert [item['has_evaluator'] for item in repo.role_profiles('list')]==[True]

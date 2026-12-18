@@ -128,9 +128,9 @@ class RunCoordinator:
                     if task['stage']=='edit':
                         task['editor_loop']=True
             if request.mode in {'scene','remaining'}:
-                from ..evaluation.story_adapter import get_evaluation_settings
+                from ..evaluation.story_adapter import runtime_evaluation_settings
                 try:
-                    evaluation=get_evaluation_settings(self.repo,request.story_id)
+                    evaluation=runtime_evaluation_settings(self.repo,request.story_id)
                 except ValueError:
                     evaluation=None
                 if evaluation and evaluation.policy!='off':
@@ -199,9 +199,10 @@ class RunCoordinator:
                 self._refuse_parallel_check(request.story_id)
             readiness=None
             if request.mode == 'evaluate':
-                from ..evaluation.story_adapter import get_evaluation_settings
+                from ..evaluation.story_adapter import require_evaluator, runtime_evaluation_settings
                 from ..evaluation.blocks import require_available
-                evaluation = get_evaluation_settings(self.repo, request.story_id)
+                require_evaluator()
+                evaluation = runtime_evaluation_settings(self.repo, request.story_id)
                 if evaluation.policy == 'off':
                     raise ValueError('Оцінювання вимкнено')
                 require_available(self.repo, request.story_id, evaluation.config)
@@ -924,8 +925,8 @@ class RunCoordinator:
                 self._save(current)
 
     def _evaluate(self, run: Run) -> None:
-        from ..evaluation.story_adapter import execute_evaluation, get_evaluation_settings
-        if get_evaluation_settings(self.repo,run.story_id).policy=='off':
+        from ..evaluation.story_adapter import execute_evaluation, runtime_evaluation_settings
+        if runtime_evaluation_settings(self.repo,run.story_id).policy=='off':
             with self.condition:
                 current=self.get_run(run.id)
                 current.cursor+=1

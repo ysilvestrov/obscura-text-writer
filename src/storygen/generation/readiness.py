@@ -175,9 +175,9 @@ def preview(repo, request, view=None):
                 if prompt.story_id!=story.id or prompt.kind!='prompt' or prompt.stale or not prompt.complete:
                     raise ValueError('Промпт ролі потребує оновлення: '+name)
         if request.mode in {'scene','remaining'}:
-            from ..evaluation.story_adapter import get_evaluation_settings
+            from ..evaluation.story_adapter import runtime_evaluation_settings
             try:
-                evaluation=get_evaluation_settings(repo,story.id)
+                evaluation=runtime_evaluation_settings(repo,story.id)
             except ValueError:
                 evaluation=None
             if evaluation and evaluation.policy!='off':
@@ -380,8 +380,8 @@ def pending_preview(repo,run):
         result.update(roles={},calls=0,evaluator=None)
         for task in tasks:
             if task['stage']=='evaluate':
-                from ..evaluation.story_adapter import get_evaluation_settings, build_evaluation_case
-                evaluation=get_evaluation_settings(repo,run.story_id)
+                from ..evaluation.story_adapter import runtime_evaluation_settings, build_evaluation_case
+                evaluation=runtime_evaluation_settings(repo,run.story_id)
                 if evaluation.policy=='off':continue
                 from ..evaluation.blocks import get_block, blocked_message
                 block = get_block(repo, run.story_id, evaluation.config)

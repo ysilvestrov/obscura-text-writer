@@ -51,7 +51,8 @@ previewButton.onclick=()=>action(async()=>{
     list.append(name,value);
   }
   summary.append(list);
-  const evaluator=document.createElement('p');uiText(evaluator,"textContent",()=>(data.evaluator?t("m_c809605baab4",{p0:(data.evaluator.config.provider),p1:(data.evaluator.config.model||t("m_eff175374c74")),p2:(data.evaluator.policy)}):t("m_836364365ba3")));summary.append(evaluator);
+  // BUILD-EDITION-001-S11: the Store build says nothing about the evaluator.
+  if(summary.dataset.evaluator!=='off'){const evaluator=document.createElement('p');uiText(evaluator,"textContent",()=>(data.evaluator?t("m_c809605baab4",{p0:(data.evaluator.config.provider),p1:(data.evaluator.config.model||t("m_eff175374c74")),p2:(data.evaluator.policy)}):t("m_836364365ba3")));summary.append(evaluator)}
   for(const text of data.warnings){const warning=document.createElement('p');uiText(warning,"textContent",()=>(diagnostic(text)));summary.append(warning)}
   const details=document.createElement('details'),caption=document.createElement('summary'),raw=document.createElement('pre');uiText(caption,"textContent",()=>(t("m_edc6ecf1fe8c")));uiText(raw,"textContent",()=>(JSON.stringify(data,null,2)));details.append(caption,raw);summary.append(details);
 });
@@ -67,7 +68,7 @@ applyButton.onclick=()=>action(()=>withSettingsSave('profiles',async()=>{
 exportButton.onclick=()=>{const item=selected();if(item)location.href=`/api/role-profiles/${encodeURIComponent(item.id)}/versions/${item.version}/export`};
 form.onsubmit=event=>{event.preventDefault();action(()=>withSettingsSave('profiles',async()=>{
   if(hasUnsavedSettings(['profiles'])&&!await confirmDialog(t("m_d2cbce67c72d")))return;
-  const body={name:form.elements.name.value,include_evaluator:form.elements.include_evaluator.checked,expected_revision:await revision()};
+  const body={name:form.elements.name.value,include_evaluator:form.elements.include_evaluator?.checked===true,expected_revision:await revision()};
   if(form.elements.new_version.checked){const item=selected();if(!item)throw new Error(t("m_a7068ca31456"));body.profile_id=item.id;body.expected_version=item.version}
   const saved=await api(`/api/stories/${storyId}/role-profiles/capture`,json('POST',body));await load(saved);settingsSaved('profiles');notice(msg("m_ff6b04a6519d"));
 }))};

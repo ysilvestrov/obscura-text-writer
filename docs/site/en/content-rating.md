@@ -42,9 +42,9 @@ Generation is blocked by an empty scene cast, missing cards, a minor participant
 
 The request rating (the highest level on each axis among the story and the scenes that go into the request) decides whether a model without the Uncensored mark needs consent: at 0/0/0 it does not, with any axis above 0 it does. If a model refused because of the content, the application blocks that model at the same or a higher rating until you clear the mark. See [Models](models.md#consent-for-a-model-without-uncensored) and [Refusal mark](models.md#refusal-mark) for details. There is no automatic switch to another model.
 
-## Scene rating and the Belletrist model
+## Scene rating and the Scribe model
 
-The rating of a scene (or of the story, when the scene has none of its own) also picks the Belletrist model. If you set a [separate model for scenes 0-1](models.md#a-separate-belletrist-model-for-scenes-0-1), it writes scenes where no axis is 2; scenes with an axis at 2 are written by the main model.
+The rating of a scene (or of the story, when the scene has none of its own) also picks the Scribe model. If you set a [separate model for scenes 0-1](models.md#a-separate-scribe-model-for-scenes-0-1), it writes scenes where no axis is 2; scenes with an axis at 2 are written by the main model.
 
 ## Label in FB2 and EPUB
 
@@ -54,7 +54,7 @@ When exporting FB2 or EPUB, the highest level among the story rating and the exp
 
 In the build installed from the Microsoft Store, the highest sexual content level is 1: level 2 cannot be selected for a story or a scene. Violence and hard themes levels are not limited. A hint under the rating form states this limit.
 
-A story with level 2 brought from another build opens as it is: you can read it, edit it by hand and export it, and the form shows its real rating. The model does not write for such a story or scene: story plan preparation, scene plan, draft, editing, rewriting, memory, publication metadata suggestions and writing through an external client are blocked until you lower the rating. Evaluation and checks of text that already exists keep working.
+A story with level 2 brought from another build opens as it is: you can read it, edit it by hand and export it, and the form shows its real rating. The model does not write for such a story or scene: story plan preparation, scene plan, draft, editing, rewriting, memory, publication metadata suggestions and writing through an external client are blocked until you lower the rating. Checks of text that already exists keep working.
 
 If the model wrote something unacceptable, use the "Report a result" link in the application header. It opens a page in your browser; the application itself sends nothing there.
 

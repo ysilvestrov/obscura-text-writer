@@ -19,3 +19,11 @@ def test_material_label_keeps_a_few_letters_to_hover():
     """R20-WORKSPACE: on a narrow toolbar the label is cut, never squeezed to an unreachable 1 px."""
     css = (STATIC / 'app.css').read_text(encoding='utf-8')
     assert 'min-width: 3em' in rule(css, '.workspace-sticky .material-label')
+
+
+def test_ai_involvement_radio_sits_in_a_row_with_its_caption():
+    """R16-META-S04: each radio of «Участь ШІ» is on one line with its caption, not a full-width input above it."""
+    css = (STATIC / 'app.css').read_text(encoding='utf-8')
+    row = rule(css, '#publication-ai-involvement .checkbox')
+    assert ('display: flex' in row, 'align-items: center' in row) == (True, True)
+    assert 'width: auto' in rule(css, '#publication-ai-involvement .checkbox input')
