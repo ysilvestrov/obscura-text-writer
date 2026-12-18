@@ -14,6 +14,7 @@ from pathlib import Path
 from pydantic import BaseModel
 
 from ..authoring.blueprints import get_role_settings, save_role_settings
+from .. import paths
 from ..domain import ContentRating, SceneCreate, StoryCreate
 from ..generation.dependencies import save_manual_prose
 from ..generation.pipeline import STAGES
@@ -25,7 +26,7 @@ from ..storage.repository import Repository
 from ..roles import ROLES
 
 # Package location: src/storygen/application/workspace_bench.py -> repository root.
-REPO_ROOT = Path(__file__).resolve().parents[3]
+REPO_ROOT = paths.resolved(__file__).parents[3]
 OPERATIONS = ('prepare', *STAGES, 'scene', 'remaining', 'rebuild_memory', 'edit_loop')
 SYNTHETIC_TITLE = 'Synthetic workspace bench'
 # PERF-001-S05: a separate workload with character cards and memory selection; the plain one keeps its S03 digests.
@@ -303,7 +304,7 @@ def _scene_select(repo, story_id, scene_id):
 
 def _live_data_dirs():
     """The working data directories: <repo root>/data and, from a git worktree, the main checkout's data."""
-    dirs = {(REPO_ROOT / 'data').resolve()}
+    dirs = {paths.resolved(REPO_ROOT / 'data')}
     marker = REPO_ROOT / '.git'
     if marker.is_file():
         text = marker.read_text(encoding='utf-8', errors='replace').strip()
@@ -312,13 +313,13 @@ def _live_data_dirs():
             gitdir = gitdir if gitdir.is_absolute() else REPO_ROOT / gitdir
             # <main>/.git/worktrees/<name> -> <main>/data
             if gitdir.parent.name == 'worktrees':
-                dirs.add((gitdir.parent.parent.parent / 'data').resolve())
+                dirs.add(paths.resolved(gitdir.parent.parent.parent / 'data'))
     return dirs
 
 
 def _check_data_dir(path, require_database):
     """Refuse the working database and (for --data) a directory that holds no storygen.sqlite3, before any open."""
-    resolved = Path(path).resolve()
+    resolved = paths.resolved(path)
     if resolved in _live_data_dirs():
         raise ValueError('live_data: refusing to benchmark the working data directory; use a copy')
     if require_database and not (resolved / 'storygen.sqlite3').is_file():

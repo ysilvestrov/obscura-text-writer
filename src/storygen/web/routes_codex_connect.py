@@ -9,6 +9,7 @@ from fastapi.encoders import jsonable_encoder
 from fastapi.responses import JSONResponse
 
 from .. import build_edition, claude_connect as cc
+from .. import paths
 from ..codex_connect import CodexConfigError, config_path, config_status, powershell_command, write_config
 from ..codex_skill_install import inspect_skills, install_skills
 from ..codex_skills import GenerationError, NAMES, generate_skills
@@ -37,7 +38,7 @@ def _command(request: Request, roots: cc.Roots) -> list[str]:
 def _skill_source() -> Path | None:
     if build_edition.current().edition == 'store' or getattr(sys, 'frozen', False):
         return None
-    source = Path(__file__).resolve().parents[3]/'integrations/claude/obscura'
+    source = paths.resolved(__file__).parents[3]/'integrations/claude/obscura'
     return source if source.is_dir() else None
 
 

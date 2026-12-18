@@ -24,6 +24,7 @@ from mcp.server.mcpserver import Context, MCPServer
 from mcp.server.mcpserver.exceptions import ToolError
 
 from .. import skill_bundles
+from .. import paths
 from ..characters.extract_plan import EXTRACT_PLAN_CHANGED, EXTRACT_PROSE_CHANGED
 from ..generation.entities_plan import ENTITIES_PLAN_CHANGED
 from ..generation.memory_build import MEMORY_PLAN_CHANGED
@@ -251,7 +252,7 @@ def local_cover_path(file_path: str) -> str:
     absolute = re.match(r'[A-Za-z]:[\\/]', raw) if os.name == 'nt' else os.path.isabs(raw)
     if not absolute:
         raise ToolError('Вкажіть повний шлях до файла обкладинки' + (' з літерою диска' if os.name == 'nt' else ''))
-    real = os.path.realpath(raw)
+    real = paths.real(raw)
     if real.replace('/', '\\').startswith('\\\\') or _remote_drive(real):
         raise network
     try:
@@ -288,7 +289,7 @@ def local_manuscript_path(file_path: str) -> tuple[str, os.stat_result]:
         raise ToolError(f'Рукопис має бути звичайним файлом, а не каталогом чи пристроєм: {raw}')
     if info.st_size > MANUSCRIPT_MAX_BYTES:
         raise ToolError('Рукопис має бути до 20 MiB')
-    if _remote_drive(os.path.realpath(raw)):
+    if _remote_drive(paths.real(raw)):
         raise ToolError('Рукопис лежить на мережевому диску: скопіюйте його на локальний диск')
     return raw, info
 
@@ -375,7 +376,7 @@ def story_series(data: dict) -> dict | None:
 def guide_plugin() -> Path | None:
     """The Obscura plugin next to the packaged bridge, or in the source checkout."""
     source = skill_bundles.marketplace_source(frozen=getattr(sys, 'frozen', False), executable=Path(sys.executable),
-                                              checkout=Path(__file__).resolve().parents[3])
+                                              checkout=paths.resolved(__file__).parents[3])
     return skill_bundles.plugin_root(source)
 
 
@@ -1847,7 +1848,7 @@ def connection_for(url: str | None, data_dir: Path | None) -> Connection:
     if data_dir is None:
         from ..desktop import default_data_dir
         data_dir = default_data_dir()
-    return Connection(Path(data_dir).resolve(), None, client_factory=build_client)
+    return Connection(paths.resolved(data_dir), None, client_factory=build_client)
 
 
 def _utf8_streams() -> None:
