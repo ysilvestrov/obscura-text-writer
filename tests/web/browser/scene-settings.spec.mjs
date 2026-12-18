@@ -172,3 +172,21 @@ test('an unsaved own scene rating survives a refresh with all three axes',async(
   await expect(page.locator('#notice')).toContainText('Рейтинг сцени збережено');
   expect((await view(request,story_id)).scene_ratings[scene_id]).toEqual({effective:{sexual:0,violence:2,themes:0},source:'scene'});
 });
+
+// #516: the scene section shows only the scene settings and rating; its empty-state line says so and is gone once a
+// scene's forms are drawn.
+test('the scene section names what it shows and hides its empty-state line while a scene is selected',async({page,request})=>{
+  const {story_id,scene_id}=await(await request.post('/test-fixture')).json();
+  await page.goto(`/stories/${story_id}?scene=${scene_id}`);
+  await openPanel(page);
+  const empty=page.locator('#context-content');
+  await expect(empty).toBeHidden();
+  await expect(empty).toHaveText('Виберіть сцену — тут з’являться її параметри й рейтинг.');
+  const scene=await sceneOf(request,story_id,scene_id);
+  expect((await request.post(`/api/scenes/${scene_id}/trash`,{data:{story_id,expected_revision:scene.revision}})).ok()).toBe(true);
+  await page.goto(`/stories/${story_id}`);
+  await page.locator('.tool-section[data-section=scene]').evaluate(details=>{details.open=true});
+  await expect(empty).toBeVisible();
+  await expect(page.locator('#scene-settings')).toHaveCount(0);
+  await expect(page.locator('#scene-rating')).toHaveCount(0);
+});
