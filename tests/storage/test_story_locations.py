@@ -219,7 +219,7 @@ def test_migration_moves_a_full_description_losslessly(tmp_path):
     root,story,card_id=at_version_7(tmp_path,'а'*2000)
     with Repository(root).db.connection() as db:
         card=store.load_locations(db,story.id)[card_id]
-        assert db.execute('PRAGMA user_version').fetchone()[0]==8
+        assert db.execute('PRAGMA user_version').fetchone()[0]==SCHEMA_VERSION
     assert card.description==''
     assert [(e.aspect,e.text,e.availability,e.origin) for e in card.entries]==[('general','а'*2000,'timeless','author')]
     assert card.entries[0].id=='le_'+hashlib.sha256((card_id+':description').encode('utf-8')).hexdigest()[:24]
