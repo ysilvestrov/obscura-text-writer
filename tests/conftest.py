@@ -1,3 +1,4 @@
+import gc
 import os
 import socket
 import sys
@@ -66,6 +67,19 @@ def no_network(request,monkeypatch):
     monkeypatch.setattr(socket,"socketpair",internal_pair)
     monkeypatch.setattr(socket.socket,"connect",guard(socket.socket.connect))
     monkeypatch.setattr(socket.socket,"connect_ex",guard(socket.socket.connect_ex))
+
+
+def pytest_runtest_setup(item):
+    # A `serial` test measures wall-clock time of the code under test. With the whole suite collected, cyclic GC
+    # passes over every collected object add ~0.2 s to a 1 s budget; the app has no such heap. Freeze it for the test.
+    if item.get_closest_marker("serial") is not None:
+        gc.collect()
+        gc.freeze()
+
+
+def pytest_runtest_teardown(item):
+    if item.get_closest_marker("serial") is not None:
+        gc.unfreeze()
 
 
 def pytest_configure(config):
