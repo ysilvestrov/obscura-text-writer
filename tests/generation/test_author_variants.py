@@ -30,7 +30,7 @@ def test_variant_alone_with_nothing_selected():
 
 
 def test_string_keys_from_json_are_accepted():
-    assert apply_author_variants(ORIGINAL, proposal(), [], {'0': VARIANT}) == apply_author_variants(ORIGINAL, proposal(), [], {0: VARIANT})
+    assert apply_author_variants(ORIGINAL, proposal(), [], {'0': VARIANT}) == 'Було тихо. Микола Іванович відклав ручку, поклав її під прес-пап’є й підвівся. Двері рипнули - хтось зайшов.'
 
 
 def test_no_variants_is_the_plain_selection():

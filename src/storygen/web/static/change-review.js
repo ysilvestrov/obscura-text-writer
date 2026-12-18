@@ -41,7 +41,7 @@ export function mountChangeReview({host,state,api,json,notice,onApplied,onQueued
   const splitGroups=()=>(current?.groups||[]).filter(g=>g.units?.length>1&&split.has(g.indices[0])).map(g=>g.indices[0]);
   const splitBody=()=>{const groups=splitGroups();return groups.length?{split_groups:groups}:{}};
   // EDIT-SENTENCE-GROUPS-S06: the author's own sentence for a group (smallest index → text); not in the rewrite panel.
-  let variants=new Map(),editing=null;
+  let variants=new Map(),editing=null,beforeEditing=null;  // the selection when the field opened: Cancel restores it
   const variantBody=()=>variants.size?{author_variants:Object.fromEntries(variants)}:{};
   const sentenceOf=parts=>(parts||[]).map(part=>part.text).join('');
   const canVary=edit=>!rewrite&&!!edit.before_parts;
@@ -52,8 +52,8 @@ export function mountChangeReview({host,state,api,json,notice,onApplied,onQueued
     else{row.indices.forEach(index=>keep.delete(index));if(text!==null&&text!==sentenceOf(row.before_parts))variants.set(group,text)}
     assembled=null;render(current,keep)
   }
-  function startVariant(group){if(reason().trim())return;const keep=chosen();editing=group;render(current,keep)}
-  function stopVariant(){const keep=chosen();editing=null;render(current,keep)}
+  function startVariant(group){if(reason().trim())return;const keep=chosen();beforeEditing=new Set(keep);editing=group;render(current,keep)}
+  function stopVariant(){const keep=beforeEditing||chosen();editing=null;beforeEditing=null;render(current,keep)}
   const chosen=()=>new Set(choices.flatMap(c=>c.checked?c.editIndices:c.indeterminate?c.partial:[]));
   function toggleSplit(group,on){if(reason().trim())return;const keep=chosen();on?split.add(group):split.delete(group);render(current,keep)}
   function selectionChanged(){selectionEpoch++;if(!selectionReady())uiText(selectedText,"textContent",()=>(t("m_94bbf9a6cf09")));updateAvailability()}

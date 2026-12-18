@@ -231,6 +231,10 @@ assert.equal(descendants(historicalHost).find(e=>e.tagName==='input').indetermin
   assert.deepEqual(nodes().filter(e=>e.tagName==='input').map(e=>e.checked),[false],'the original sentence is the rejected edit');
   button('Свій варіант').onclick();button('Скасувати').onclick();
   assert.equal(nodes().filter(e=>e.tagName==='textarea').length,0);
+  // Cancel keeps a selection made before the field opened.
+  {const box=nodes().find(e=>e.tagName==='input');box.checked=true;box.onchange();}
+  button('Свій варіант').onclick();button('Скасувати').onclick();
+  assert.deepEqual(nodes().filter(e=>e.tagName==='input').map(e=>e.checked),[true],'Cancel restores the selected edit');
   // A failed author step: the accepted edits stay, the author's sentence comes back in the notice.
   button('Свій варіант').onclick();nodes().find(e=>e.tagName==='textarea').value='Вона пішла додому.';button('Готово').onclick();
   await button('Переглянути виправлений текст').onclick();
