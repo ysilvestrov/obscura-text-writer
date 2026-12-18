@@ -272,6 +272,9 @@ assert.equal(descendants(historicalHost).find(e=>e.tagName==='input').indetermin
   assert.deepEqual(marks(mine),[['Микола відклав ручку, ',false],['поклав',true],[' її ',false],['поряд з прес-пап’є й',true],[' підвівся.',false]]);
   assert.deepEqual(wordDiff('Так.','Так.').map(marks),[[['Так.',false]],[['Так.',false]]],'no change: nothing marked');
   assert.deepEqual(wordDiff('','Нове речення.').map(marks),[[],[['Нове речення.',true]]],'empty original');
+  assert.deepEqual(wordDiff('Він сказав: ‘так’.','Він сказав: так.').map(marks),[[['Він сказав: ',false],['‘',true],['так',false],['’',true],['.',false]],[['Він сказав: так.',false]]],'quotes around a word are not the word');
+  assert.deepEqual(wordDiff("п'ять днів",'п’ять днів').map(marks),[[["п'ять",true],[' днів',false]],[['п’ять',true],[' днів',false]]],'an apostrophe inside a word stays with it');
+  assert.deepEqual(wordDiff('будь-що тут','будь що тут').map(marks),[[['будь-що',true],[' тут',false]],[['будь що',true],[' тут',false]]],'a hyphen inside a word stays with it');
   assert.deepEqual(wordDiff('Він пішов.','Він пішов!').map(marks),[[['Він пішов',false],['.',true]],[['Він пішов',false],['!',true]]],'punctuation alone');
   assert.deepEqual(wordDiff('Перший рядок\nдругий.','Перший рядок\nтретій.').map(marks),[[['Перший рядок\n',false],['другий',true],['.',false]],[['Перший рядок\n',false],['третій',true],['.',false]]],'line break kept as text');
 }

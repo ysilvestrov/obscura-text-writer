@@ -12,7 +12,8 @@ export function typographicEdit(edit){
 }
 // EDIT-SENTENCE-GROUPS-S06: the author's sentence against the original, word by word (LCS over words, spaces and
 // punctuation), so «Було» and «Ваш варіант» mark only what changed. A space between two changed tokens joins them.
-const TOKENS=/[\p{L}\p{M}\p{N}'’ʼ-]+|\s+|[^\s\p{L}\p{M}\p{N}]/gu;
+// An apostrophe or hyphen belongs to a word only between letters: quotes around a word are tokens of their own.
+const TOKENS=/[\p{L}\p{M}\p{N}]+(?:['’ʼ-][\p{L}\p{M}\p{N}]+)*|\s+|[^\s\p{L}\p{M}\p{N}]/gu;
 export function wordDiff(before,after){
   const a=before.match(TOKENS)||[],b=after.match(TOKENS)||[];
   const lcs=Array.from({length:a.length+1},()=>new Array(b.length+1).fill(0));
