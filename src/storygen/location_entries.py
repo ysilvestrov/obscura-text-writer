@@ -76,31 +76,54 @@ def anchor_position(entry: LocationEntry, positions: Mapping[str,int]) -> int | 
     return positions.get(entry.available_from_scene_id)
 
 
+def merge_group(cards: Mapping[str,'StoryLocation'], card_id: str) -> list[str]:
+    """The canonical card first, then the cards merged into it (also through other merged cards), by id."""
+    merged={c.id:c.merged_into for c in cards.values()}
+    return [card_id]+sorted(i for i in cards if i!=card_id and canonical(merged,i)==card_id)
+
+
+def merge_disagreements(cards: Mapping[str,'StoryLocation'], card_id: str) -> set[str]:
+    """Single-valued aspects with a merge disagreement under the canonical card `card_id`: two cards of the merge group
+    have entries of the aspect with different normalized texts. Every entry counts whatever its anchor (also one in the
+    trash), so the answer does not depend on scenes or their positions."""
+    texts={}   # aspect -> card id -> normalized texts
+    for gid in merge_group(cards,card_id):
+        for entry in (cards[gid].entries if gid in cards else ()):
+            if entry.aspect in SINGLE_ASPECTS:texts.setdefault(entry.aspect,{}).setdefault(gid,set()).add(norm(entry.text))
+    return {aspect for aspect,per_card in texts.items() if len(per_card)>1 and len(set().union(*per_card.values()))>1}
+
+
 def current_entries(cards: Mapping[str,'StoryLocation'], card_ids: Sequence[str], positions: Mapping[str,int],
                     position: int) -> dict[str,list[LocationEntry]]:
     """Entries available to a scene at `position` for each canonical card (its own and those of cards merged into it).
-    A single-valued aspect keeps one entry: the latest anchor; on a merge disagreement the target's own, else the earliest."""
-    merged={c.id:c.merged_into for c in cards.values()}
+    A single-valued aspect keeps one entry: the available one with the latest anchor. While the aspect has a merge
+    disagreement (`merge_disagreements`): when the target has its own entries of the aspect, only they count (the latest
+    available one; none available yet means nothing); otherwise the group entry with the earliest anchor among all of
+    them, shown only once it is available. Ties on an anchor go by entry id (arbitrary but stable); an entry whose anchor
+    is in the trash is never picked."""
     result={}
     for cid in card_ids:
-        group=[cid]+sorted(i for i in cards if i!=cid and canonical(merged,i)==cid)
-        found=[]   # (aspect index, anchor, entry id, entry, card id)
+        group=merge_group(cards,cid);split=merge_disagreements(cards,cid)
+        every=[]   # (aspect index, anchor, entry id, entry, card id); anchors of trashed scenes are left out
         for gid in group:
-            card=cards.get(gid)
-            for entry in (card.entries if card else ()):
+            for entry in (cards[gid].entries if gid in cards else ()):
                 anchor=anchor_position(entry,positions)
-                if anchor is not None and anchor<=position:
-                    found.append((ASPECTS.index(entry.aspect),anchor,entry.id,entry,gid))
-        found.sort(key=lambda f:f[:3])
+                if anchor is not None:every.append((ASPECTS.index(entry.aspect),anchor,entry.id,entry,gid))
+        every.sort(key=lambda f:f[:3])
+        found=[f for f in every if f[1]<=position]
         kept=[f for f in found if ASPECTS[f[0]] not in SINGLE_ASPECTS]
         for aspect in SINGLE_ASPECTS:
             items=[f for f in found if ASPECTS[f[0]]==aspect]
-            if not items:continue
-            latest_per_card=[[f for f in items if f[4]==gid][-1] for gid in group if any(f[4]==gid for f in items)]
-            if len({norm(f[3].text) for f in latest_per_card})<=1:kept.append(items[-1])
-            else:
+            if aspect not in split:
+                if items:kept.append(items[-1])
+                continue
+            own_card=any(e.aspect==aspect for e in (cards[cid].entries if cid in cards else ()))
+            if own_card:
                 own=[f for f in items if f[4]==cid]
-                kept.append(own[-1] if own else items[0])
+                if own:kept.append(own[-1])
+                continue
+            earliest=next((f for f in every if ASPECTS[f[0]]==aspect),None)
+            if earliest is not None and earliest[1]<=position:kept.append(earliest)
         kept.sort(key=lambda f:f[:3])
         result[cid]=[f[3] for f in kept]
     return result
@@ -121,3 +144,4 @@ def location_lines(rows: Sequence[tuple[str,list[LocationEntry]]], language: str
         from .generation.context_labels import label
         lines.append(label('location_entries_more','en' if language=='en' else 'uk',count=omitted))
     return lines
+

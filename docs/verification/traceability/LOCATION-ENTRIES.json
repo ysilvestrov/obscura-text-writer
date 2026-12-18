@@ -4,7 +4,7 @@
     {
       "id": "LOCATION-ENTRIES-S01",
       "requirement": "LOCATION-ENTRIES",
-      "scope": "Модель відомості й межі за аспектом, джерела й доступність, ремонт однозначного аспекту найпізнішим якорем, відомість у кошику, розбіжність злиття (ціль, найраніший якір, згода текстів), порожній payload без змін, міграція 008 (повний опис у `general`, порожній не переписується, версія 8), відмова запису опису.",
+      "scope": "Модель відомості й межі за аспектом, джерела й доступність, ремонт однозначного аспекту найпізнішим якорем, відомість у кошику, розбіжність злиття незалежно від позиції сцени (власні відомості цілі, найраніший якір групи, згода текстів, транзитивне злиття), порожній payload без змін, міграція 008 (повний опис у `general`, порожній не переписується, версія 8), відмова запису опису.",
       "tests": [
         "tests/test_location_entries.py::test_entry_text_limit_by_aspect",
         "tests/test_location_entries.py::test_from_scene_needs_scene_and_timeless_has_none",
@@ -24,6 +24,11 @@
         "tests/test_location_entries.py::test_anchor_position",
         "tests/test_location_entries.py::test_merge_disagreement_keeps_the_target_entry_even_when_a_merged_anchor_is_later",
         "tests/test_location_entries.py::test_merge_disagreement_keeps_the_latest_own_entry_of_the_target",
+        "tests/test_location_entries.py::test_merge_disagreement_does_not_depend_on_the_scene_position",
+        "tests/test_location_entries.py::test_target_own_entry_anchored_later_than_the_scene_hides_the_aspect",
+        "tests/test_location_entries.py::test_merge_disagreement_without_target_entry_takes_the_earliest_anchor_of_the_group_even_when_a_later_one_is_available",
+        "tests/test_location_entries.py::test_merge_disagreements_are_the_single_aspects_with_different_texts_across_cards",
+        "tests/test_location_entries.py::test_transitive_merge_shows_entries_of_all_cards_under_the_target",
         "tests/storage/test_story_locations.py::test_schema_version_is_8",
         "tests/storage/test_story_locations.py::test_migration_moves_a_full_description_losslessly",
         "tests/storage/test_story_locations.py::test_migration_leaves_an_empty_description_card_byte_identical",

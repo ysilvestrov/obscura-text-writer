@@ -2,7 +2,7 @@ import pytest
 from pydantic import ValidationError
 
 from storygen.location_entries import (LocationConflict, LocationEntry, anchor_position, current_entries,
-                                      location_lines, norm)
+                                      location_lines, merge_disagreements, norm)
 from storygen.storage.locations import StoryLocation
 
 
@@ -149,3 +149,31 @@ def test_long_ancestor_entry_does_not_hide_the_scene_place():
     rows=[('Дім',[e('walls','сірі'),e('general','х'*2000)]),('Дім / кухня',[e('floor','плитка')])]
     assert location_lines(rows,'uk')==[
         '— Дім','  · стіни: сірі','— Дім / кухня','  · покриття підлоги: плитка','…ще 1 (сторінка «Локації»)']
+
+
+def test_merge_disagreement_does_not_depend_on_the_scene_position():
+    shown=[texts(current_entries(merged_cards,['loc_target'],POS,position))['loc_target'] for position in range(5)]
+    assert shown==[[],[],[],[('floor','плитка')],[('floor','плитка')]]
+
+
+def test_target_own_entry_anchored_later_than_the_scene_hides_the_aspect():
+    cs={'t':card('t',[e('floor','плитка','s4'),e('walls','сірі')]),'a':card('a',[e('floor','лінолеум')],'t')}
+    assert texts(current_entries(cs,['t'],POS,1))=={'t':[('walls','сірі')]}
+
+
+def test_merge_disagreement_without_target_entry_takes_the_earliest_anchor_of_the_group_even_when_a_later_one_is_available():
+    cs={'t':card('t',[]),'a':card('a',[e('floor','паркет'),e('floor','лінолеум','s2')],'t'),'b':card('b',[e('floor','лінолеум','s4')],'t')}
+    assert texts(current_entries(cs,['t'],POS,1))=={'t':[('floor','паркет')]}
+
+
+def test_merge_disagreements_are_the_single_aspects_with_different_texts_across_cards():
+    cs={'t':card('t',[e('floor','плитка','s4'),e('walls','сірі'),e('furniture','стіл')]),
+        'a':card('a',[e('floor','лінолеум'),e('walls','Сірі.'),e('furniture','шафа')],'t'),
+        'b':card('b',[e('ceiling','біла')],'t')}
+    assert merge_disagreements(cs,'t')=={'floor'}
+    assert merge_disagreements({'t':card('t',[e('floor','плитка'),e('floor','мармур','s3')])},'t')==set()
+
+
+def test_transitive_merge_shows_entries_of_all_cards_under_the_target():
+    cs={'z':card('z',[e('furniture','стіл')]),'y':card('y',[e('furniture','шафа')],'z'),'x':card('x',[e('furniture','ліжко')],'y')}
+    assert texts(current_entries(cs,['z'],POS,0))=={'z':[('furniture','ліжко'),('furniture','стіл'),('furniture','шафа')]}
