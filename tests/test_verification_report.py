@@ -164,3 +164,22 @@ def test_main_reports_missing_xdist_with_exit_2(monkeypatch,capsys):
     monkeypatch.setattr(verify,'source_identity',lambda root:pytest.fail('verify must refuse before reading the snapshot'))
     assert verify.main([])==2
     assert 'pip install --no-deps -e ".[web,dev]"' in capsys.readouterr().err
+
+
+def test_failed_parallel_pass_fails_the_run_even_if_serial_passes(tmp_path):
+    failed='<testsuite tests="1"><testcase name="bad"><failure/></testcase></testsuite>'
+    data=run_verification(tmp_path,[],runner=_recording_runner([],((1,failed),(0,OK_XML))),identity=IDENTITY,xdist_available=lambda:True)
+    assert (data['result']['state'],data['result']['passed'],data['result']['failed'],data['exit_code'])==('failed',1,1,1)
+
+
+def test_exit_code_is_the_first_nonzero_pass(tmp_path):
+    failed='<testsuite tests="1"><testcase name="bad"><failure/></testcase></testsuite>'
+    data=run_verification(tmp_path,[],runner=_recording_runner([],((1,failed),(5,'<testsuite tests="0"/>'))),identity=IDENTITY,xdist_available=lambda:True)
+    assert (data['result']['state'],data['exit_code'])==('failed',1)
+
+
+def test_interrupted_parallel_pass_skips_the_serial_pass(tmp_path):
+    commands=[]
+    data=run_verification(tmp_path,[],runner=_recording_runner(commands,((130,OK_XML),(0,OK_XML))),identity=IDENTITY,xdist_available=lambda:True)
+    assert len(commands)==1
+    assert (data['result']['state'],data['result']['passed'],data['exit_code'])==('unconfirmed',None,130)

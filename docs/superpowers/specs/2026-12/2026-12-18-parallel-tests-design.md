@@ -97,7 +97,7 @@ pytest -q -p no:cacheprovider -n auto        # 32 процеси (os.cpu_count)
 
 **Настінний бюджет.** `tests/storage/test_location_glue.py:280`: `assert changed < 1.0 and shown < 1.0` за `time.perf_counter()`. Послідовно проходить. Під 16 процесами не вкладається. Те саме в рядку 219 (`elapsed < 1.0`).
 
-**Цикл редактора.** `tests/web/test_publication_api.py:234`: `current.editor_loop` — `None`. Тест відкриває `TestClient(app)`; його lifespan викликає `app.state.coordinator.start()` (`src/storygen/web/app.py:43`), і потік виконавця застосунку опитує ту саму базу. Тест ставить запуск у чергу власного `RunCoordinator` і сам викликає `_execute`. Під навантаженням запуск може забрати потік застосунку, і чекпойнт циклу пише не той виконавець. П'ять повторів `-n 16 tests/web/test_publication_api.py tests/generation` пройшли: 1647 passed, 92–111 с. Тож механізм виведено з коду, а не відтворено. Виправлення: тест ставить запуск у чергу й виконує його поза `with TestClient`, коли потік застосунку вже зупинено.
+**Цикл редактора.** `tests/web/test_publication_api.py:234`: `current.editor_loop` — `None`. Тест відкриває `TestClient(app)`; його lifespan викликає `app.state.coordinator.start()` (`src/storygen/web/app.py:43`), і потік виконавця застосунку опитує ту саму базу. Тест ставить запуск у чергу власного `RunCoordinator` і сам викликає `_execute`. Під навантаженням запуск може забрати потік застосунку, і чекпойнт циклу пише не той виконавець. П'ять повторів `-n 16 tests/web/test_publication_api.py tests/generation` пройшли: 1647 passed, 92–111 с. Тож механізм виведено з коду, а не відтворено. Виправлення: першим рядком у `with TestClient` тест зупиняє виконавця застосунку (`app.state.coordinator.stop()`, як у `tests/web/test_memory_build_route.py`); так само в сусідньому `test_card_hint_editor_loop_over_an_author_draft_then_an_author_tweak`, що має ту саму будову.
 
 ### Проба 4 — JUnit паралельного прогону
 
@@ -122,7 +122,7 @@ suites 1 testcases 1625 unique 1625 suite tests attr ['1625']
 - `tests/conftest.py`: автофікстура, що знімає копію `os.environ` перед тестом і відновлює її після.
 - `tests/providers/test_secret_consumers.py::test_evaluator_gateway_takes_the_key_from_the_store`: `monkeypatch.chdir(tmp_path)`.
 - `tests/storage/test_location_glue.py`: позначка `@pytest.mark.serial` на двох тестах склейок. Замір лишається `time.perf_counter()`.
-- `tests/web/test_publication_api.py::test_card_hint_editor_loop_copy_of_hand_written_prose_is_manual`: запуск поза `with TestClient`.
+- `tests/web/test_publication_api.py`: у двох тестах циклу редактора — `app.state.coordinator.stop()` першим рядком у `with TestClient`.
 - Специфікація: MEMORY-LOCATIONS не змінюється. DOCS-STATUS — повний запуск `verify.py` двома проходами (паралельний без `serial`, послідовний із `serial`), STATUS з двома командами; явні аргументи — одна команда як є; новий Scenario DOCS-STATUS-S06: стан «пройшло» лише коли обидва проходи пройшли. CONTRIBUTING і `docs/verification/README.md` — команда з `-n auto` і порада `-n 0` для налагодження. CI-SMOKE не змінюється: димовий набір і далі послідовний.
 - Тести: `tests/test_verification_report.py` пінить дві команди повного запуску, зведення лічильників, невдачу одного з проходів (S06) і незмінність явних аргументів. Тест фікстури середовища: значення, записане в `os.environ` напряму, після тесту зникає. Тест lock-файлу: `pytest-xdist` закріплено.
 
