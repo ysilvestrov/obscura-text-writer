@@ -1,8 +1,9 @@
 """Executors, limits and requests of the fact check stages (FACT-CHECK-S03).
 
 Tags, merged names and contradictions are read by the Archivist's model, the judge is the Auditor's. Merging names and
-judging run at low effort, as measured. Custom prompts are not read. A request over a limit is never truncated: the run
-splits it or leaves the scene partial with the reason given here."""
+judging run at low effort, as measured; the arbiter's retry after a cut answer runs without reasoning where the provider
+has such a level (`quiet_settings`, FACT-CHECK-S12). Custom prompts are not read. A request over a limit is never
+truncated: the run splits it or leaves the scene partial with the reason given here."""
 import hashlib
 import json
 from collections.abc import Iterable, Mapping
@@ -53,6 +54,18 @@ def resolve_executor(roles: Mapping[str, RoleSettings], stage: str) -> RoleSetti
     # model_copy skips the role's output/context check: a small context is reported per request, not by an exception here.
     return role.model_copy(update={'provider': provider, 'max_output_tokens': min(role.max_output_tokens, LIMITS[stage].output_tokens),
                                    'prompt_version_id': None, 'prepare_prompt_version_id': None, 'stage_prompt_version_ids': {}})
+
+
+def quiet_settings(settings: RoleSettings) -> RoleSettings | None:
+    """The stage's settings without reasoning, for the arbiter's retry after a cut answer; None where the provider has no
+    such level (Anthropic). The output limit and everything else stay."""
+    provider = settings.provider
+    update = {'openrouter': {'openrouter_reasoning_effort': 'none'}, 'openai': {'openai_reasoning_effort': 'none'},
+              'venice': {'venice_disable_thinking': True, 'venice_reasoning_effort': None},
+              'local': {'local_disable_thinking': True}}.get(provider.provider)
+    if update is None:
+        return None
+    return settings.model_copy(update={'provider': provider.model_copy(update=update)})
 
 
 def _scenes(repo, scene_id: str | None, refs: list[str]) -> list:

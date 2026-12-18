@@ -210,6 +210,22 @@
       ]
     },
     {
+      "id": "FACT-CHECK-S12",
+      "requirement": "FACT-CHECK",
+      "scope": "Повтор арбітра без міркування після обрізаної відповіді, причина arbiter_output_limit",
+      "tests": [
+        "tests/generation/test_fact_check_stage.py::test_quiet_settings_send_no_reasoning",
+        "tests/generation/test_fact_check_stage.py::test_anthropic_has_no_quiet_settings",
+        "tests/generation/test_fact_check_run.py::test_arbiter_retry_after_a_cut_answer_goes_without_reasoning",
+        "tests/generation/test_fact_check_run.py::test_anthropic_retry_is_the_same_request",
+        "tests/generation/test_fact_check_run.py::test_quiet_retry_without_an_answer_is_partial_with_its_reason",
+        "tests/generation/test_fact_check_run.py::test_other_arbiter_failures_still_stop_the_run",
+        "tests/generation/test_fact_check_run.py::test_resume_after_a_refused_quiet_retry_buys_nothing_twice",
+        "tests/generation/test_fact_check_run.py::test_scene_without_an_arbiter_answer_is_asked_again",
+        "tests/web/test_facts_panel_ui.py::test_panel_states_findings_and_decisions"
+      ]
+    },
+    {
       "id": "FACT-CHECK-S04",
       "requirement": "FACT-CHECK",
       "scope": "Вхід сцени, стан, показані й відхилені знахідки; Ф1, Ф3–Ф5",
