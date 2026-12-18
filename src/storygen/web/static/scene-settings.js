@@ -9,6 +9,8 @@ const settingsPending=createPending(),ratingPending=createPending();
 let drawnScene=null;
 function draw(){
   // Without a selected scene (e.g. the last one was trashed) no scene form may stay actionable.
+  // #516: the empty-state line stands in for the scene forms, so it shows only while no scene is selected.
+  target.hidden=!!state.scene;
   if(!state.scene){forScene(settingsPending,null);forScene(ratingPending,null);drawnScene=null;document.querySelector('#scene-rating')?.remove();return}
   drawnScene={id:state.scene.id,revision:state.scene.revision};
   const old=document.querySelector('#scene-settings');old?.remove();
