@@ -8,7 +8,7 @@ from ..paths import resolved
 
 
 # The schema version a start brings every database to (DESKTOP-001-S03 backs up older ones first).
-SCHEMA_VERSION = 7
+SCHEMA_VERSION = 8
 
 
 class _Generation:
@@ -84,6 +84,15 @@ class Database:
                 from .locations import backfill
                 backfill(db)
                 db.execute('PRAGMA user_version=7')
+            if db.execute("PRAGMA user_version").fetchone()[0] == 7:
+                sql=files("storygen.storage").joinpath("migrations/008_location_entries.sql").read_text(encoding="utf-8")
+                if not db.in_transaction:db.execute('BEGIN IMMEDIATE')  # a database coming from 6 is still in 007's transaction
+                # LOCATION-ENTRIES: the description of every card becomes one entry, in the same transaction as the version.
+                for statement in sql.split(';'):
+                    if statement.strip():db.execute(statement)
+                from .locations import backfill_entries
+                backfill_entries(db)
+                db.execute('PRAGMA user_version=8')
             if db.execute("PRAGMA user_version").fetchone()[0] != SCHEMA_VERSION:
                 raise ValueError("Непідтримувана версія бази даних")
 

@@ -4,6 +4,7 @@ from importlib.resources import files
 import pytest
 
 from storygen.domain import Story,StoryCreate
+from storygen.storage.database import SCHEMA_VERSION
 from storygen.storage.repository import Repository
 from storygen.storage.integrity import check_integrity
 from storygen.storage.backup import create_backup,restore_backup
@@ -21,7 +22,7 @@ def test_schema3_migration_retains_original_payload_and_blobs(tmp_path):
     assert check_integrity(root).ok
     repo=Repository(root)
     with repo.db.connection() as db:
-        assert db.execute('PRAGMA user_version').fetchone()[0]==7
+        assert db.execute('PRAGMA user_version').fetchone()[0]==SCHEMA_VERSION
         assert db.execute('SELECT payload FROM stories').fetchone()[0]==story.model_dump_json()
         assert db.execute('SELECT COUNT(*) FROM authoring_comment_sets').fetchone()[0]==0
     assert check_integrity(root).ok

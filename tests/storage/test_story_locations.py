@@ -1,4 +1,5 @@
 """MEMORY-LOCATIONS-S02/S03: saving a plan creates location cards and Scene.location_ids; migration 007 backfills."""
+import hashlib
 import json
 import sqlite3
 
@@ -90,9 +91,6 @@ def test_merge_split_description_and_dismissed_pairs(tmp_path):
         with pytest.raises(ValueError):store.merge_location(db,story.id,a,a)
         store.split_location(db,story.id,b)
         assert store.load_locations(db,story.id)[b].merged_into is None
-        store.set_description(db,story.id,a,'  Тісна кухня з вікном у двір.  ')
-        assert store.load_locations(db,story.id)[a].description=='Тісна кухня з вікном у двір.'
-        with pytest.raises(ValueError):store.set_description(db,story.id,a,'х'*2001)
         assert store.suggestions(db,story.id)==[(a,b)]
         store.dismiss_pair(db,story.id,b,a)
         assert store.suggestions(db,story.id)==[]
@@ -113,7 +111,7 @@ def test_migration_from_6_backfills_every_scene_without_new_revisions(tmp_path):
     before={s.id:s.revision for s in [scene,trashed]}
     again=Repository(repo.root)
     with again.db.connection() as db:
-        assert db.execute('PRAGMA user_version').fetchone()[0]==SCHEMA_VERSION==7
+        assert db.execute('PRAGMA user_version').fetchone()[0]==SCHEMA_VERSION
         rows={r[0]:json.loads(r[1]) for r in db.execute('SELECT id,payload FROM scenes')}
         assert rows[scene.id]['location_ids']==[lid(story,'Дім','кухня')]
         assert rows[trashed.id]['location_ids']==[lid(story,'Ліс')]
@@ -198,3 +196,40 @@ def test_plan_source_stays_out_of_the_payload(tmp_path):
     set_model_places(repo,scene.id,[lid(story,'Дім')])
     saved=repo.update_scene_plan(scene.id,'Дії: тиша.',repo.get_scene(scene.id).revision)
     assert json.loads(saved.model_dump_json())['location_source']=='model'
+
+
+def at_version_7(tmp_path,description):
+    """A database file at version 7 with the card «Дім» holding `description`; returns (root, story, card id)."""
+    repo,story,scene=make(tmp_path)
+    repo.update_scene_plan(scene.id,'Локація: Дім',scene.revision)
+    card=lid(story,'Дім')
+    with repo.db.connection() as db:
+        stored=store.load_locations(db,story.id)[card]
+        store._write(db,stored.model_copy(update={'description':description}))
+    with sqlite3.connect(repo.root/'storygen.sqlite3') as raw:
+        raw.execute('PRAGMA user_version=7')
+    return repo.root,story,card
+
+
+def test_schema_version_is_8():
+    assert SCHEMA_VERSION==8
+
+
+def test_migration_moves_a_full_description_losslessly(tmp_path):
+    root,story,card_id=at_version_7(tmp_path,'а'*2000)
+    with Repository(root).db.connection() as db:
+        card=store.load_locations(db,story.id)[card_id]
+        assert db.execute('PRAGMA user_version').fetchone()[0]==8
+    assert card.description==''
+    assert [(e.aspect,e.text,e.availability,e.origin) for e in card.entries]==[('general','а'*2000,'timeless','author')]
+    assert card.entries[0].id=='le_'+hashlib.sha256((card_id+':description').encode('utf-8')).hexdigest()[:24]
+
+
+def test_migration_leaves_an_empty_description_card_byte_identical(tmp_path):
+    root,story,card_id=at_version_7(tmp_path,'')
+    with sqlite3.connect(root/'storygen.sqlite3') as raw:
+        before=raw.execute('SELECT payload FROM story_locations WHERE id=?',(card_id,)).fetchone()[0]
+    Repository(root)
+    with sqlite3.connect(root/'storygen.sqlite3') as raw:
+        after=raw.execute('SELECT payload FROM story_locations WHERE id=?',(card_id,)).fetchone()[0]
+    assert after==before

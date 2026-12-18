@@ -8,7 +8,7 @@ from storygen.storage import locations as store
 from storygen.storage.location_details import DETAIL_CORE, DETAIL_UNKNOWN, _check_record, move_detail_to_description, set_detail_mark
 from storygen.storage.location_memory import LOCATION_MEMORY_LIMIT
 from storygen.storage.memory_entities import book_claims
-from tests.generation.test_location_context import lid, write
+from tests.generation.test_location_context import legacy_description, lid, write
 from tests.storage.test_location_details_store import prepared, revision
 
 
@@ -304,7 +304,7 @@ def test_multiline_record_is_in_description_when_every_line_is(tmp_path):
     prose = repo.get_scene(first.id).heads['prose']
     put_memory(repo, story, first, [*head_events(repo, first), state(prose, 'Вікно навпроти\n  Двері зліва  \n', 30, kitchen)])
     text = by_text(rows_of(repo, story, kitchen), 'Вікно навпроти\n  Двері зліва  \n')['text']
-    write(repo, lambda db: store.set_description(db, story.id, kitchen, 'Тісна.\nДвері зліва\nВікно навпроти'))
+    write(repo, lambda db: legacy_description(db, story.id, kitchen, 'Тісна.\nДвері зліва\nВікно навпроти'))
     assert by_text(rows_of(repo, story, kitchen), text)['in_description'] is True
-    write(repo, lambda db: store.set_description(db, story.id, kitchen, 'Тісна.\nВікно навпроти'))
+    write(repo, lambda db: legacy_description(db, story.id, kitchen, 'Тісна.\nВікно навпроти'))
     assert by_text(rows_of(repo, story, kitchen), text)['in_description'] is False

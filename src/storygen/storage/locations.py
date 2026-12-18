@@ -156,10 +156,16 @@ def split_location(db, story_id: str, id: str):
     _write(db,_card(db,story_id,id).model_copy(update={'merged_into':None}))
 
 
-def set_description(db, story_id: str, id: str, text: str):
-    text=text.strip()
-    if len(text)>DESCRIPTION_LIMIT:raise ValueError(f'Опис локації довший за {DESCRIPTION_LIMIT} знаків')
-    _write(db,_card(db,story_id,id).model_copy(update={'description':text}))
+def backfill_entries(db):
+    """Migration 008: a non-empty description becomes one `general` entry (timeless, the author's) and the description
+    is emptied; a card without a description is not rewritten."""
+    import hashlib
+    for row in db.execute('SELECT payload FROM story_locations ORDER BY rowid').fetchall():
+        card=StoryLocation.model_validate_json(row[0])
+        if not card.description:continue
+        id='le_'+hashlib.sha256((card.id+':description').encode('utf-8')).hexdigest()[:24]
+        entry=LocationEntry(id=id,aspect='general',text=card.description,availability='timeless',origin='author')
+        _write(db,card.model_copy(update={'description':'','entries':[entry,*card.entries]}))
 
 
 GLUE_LIMIT, GLUE_MIN, GLUE_MAX = 500, 3, 200

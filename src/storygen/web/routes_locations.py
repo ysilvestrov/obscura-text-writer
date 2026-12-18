@@ -3,7 +3,7 @@ removing a model's place from a scene (R-51), glued place names and LOCATION-DET
 details (mode, hidden at a place, move to the description)."""
 from typing import Literal
 
-from fastapi import APIRouter, Request
+from fastapi import APIRouter, HTTPException, Request
 from pydantic import Field
 
 from ..domain import DomainModel
@@ -40,7 +40,7 @@ class Unglue(Change):
 
 
 class Description(Change):
-    description: str = Field(max_length=DESCRIPTION_LIMIT)
+    description: str
 
 
 def change(request, story_id, body, action):
@@ -92,7 +92,7 @@ def remove_from_scene(story_id: str, location_id: str, body: SceneChange, reques
 
 @router.put('/api/stories/{story_id}/locations/{location_id}')
 def describe(story_id: str, location_id: str, body: Description, request: Request):
-    return change(request, story_id, body, lambda db: store.set_description(db, story_id, location_id, body.description))
+    raise HTTPException(400, 'Опис локації замінено відомостями')
 
 
 class DetailMode(Change):

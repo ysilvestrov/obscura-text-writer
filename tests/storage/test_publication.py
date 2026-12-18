@@ -9,6 +9,7 @@ from PIL import Image
 from storygen.domain import RevisionConflict, SceneCreate, Story, StoryCreate, StorageCorruption
 from storygen.generation.dependencies import save_manual_prose
 from storygen.publication_models import PublicationCard, PublicationData
+from storygen.storage.database import SCHEMA_VERSION
 from storygen.storage.repository import Repository
 from storygen.storage.integrity import check_integrity
 
@@ -34,7 +35,7 @@ def test_schema2_migration_defaults_and_old_export(tmp_path,story_id):
     assert view.card.revision==0 and view.effective_title=='Стара книга'
     assert view.card.language=='uk' and not view.authors
     with repo.db.connection() as db:
-        assert db.execute('PRAGMA user_version').fetchone()[0]==7
+        assert db.execute('PRAGMA user_version').fetchone()[0]==SCHEMA_VERSION
         assert db.execute('SELECT COUNT(*) FROM story_publications').fetchone()[0]==0
         assert db.execute('SELECT payload FROM stories').fetchone()[0]==story.model_dump_json()
 

@@ -1,4 +1,4 @@
-"""MEMORY-LOCATIONS-S07: the locations API — cards with scenes and suggestions, merge, split, dismiss and description with CAS."""
+"""MEMORY-LOCATIONS-S07: the locations API — cards with scenes and suggestions, merge, split, dismiss and the refused description with CAS."""
 import pytest
 from fastapi.testclient import TestClient
 
@@ -85,21 +85,21 @@ def test_dismissed_pair_is_not_suggested_again(tmp_path):
 
 
 @pytest.mark.req('MEMORY-LOCATIONS')
-def test_description_is_saved_trimmed_and_limited(tmp_path):
+def test_put_description_is_refused(tmp_path):
     client, repo, story, *_ = setup(tmp_path)
     yard = lid(story, 'двір')
-    data = client.put(f'{base(story)}/{yard}', json={'description': '  Тісний, з липою.  ', 'expected_revision': story.revision}).json()
-    assert card(data, yard)['description'] == 'Тісний, з липою.'
-    response = client.put(f'{base(story)}/{yard}', json={'description': 'х' * 2001, 'expected_revision': data['story_revision']})
-    assert response.status_code == 422
-    assert card(client.get(base(story)).json(), yard)['description'] == 'Тісний, з липою.'
+    response = client.put(f'{base(story)}/{yard}', json={'description': 'x', 'expected_revision': story.revision})
+    assert response.status_code == 400
+    assert response.json() == {'detail': 'Опис локації замінено відомостями'}
+    data = client.get(base(story)).json()
+    assert card(data, yard)['description'] == '' and data['story_revision'] == story.revision
 
 
 @pytest.mark.req('MEMORY-LOCATIONS')
 def test_stale_revision_is_a_conflict_and_changes_nothing(tmp_path):
     client, repo, story, *_ = setup(tmp_path)
     yard = lid(story, 'двір')
-    response = client.put(f'{base(story)}/{yard}', json={'description': 'Тісний.', 'expected_revision': story.revision - 1})
+    response = client.post(f'{base(story)}/{yard}/split', json={'expected_revision': story.revision - 1})
     assert response.status_code == 409
     data = client.get(base(story)).json()
     assert card(data, yard)['description'] == '' and data['story_revision'] == story.revision
@@ -135,12 +135,12 @@ def test_writes_through_the_api_make_shown_versions_stale(tmp_path):
     snap = build_dependency_snapshot(repo.context_view(story.id), first.id, 'brief', role, [])
     brief = repo.save_version(story.id, first.id, 'brief', '{}', [], dependency_snapshot=snap)
     assert client.get(f'/api/versions/{brief.id}').json()['version']['stale'] is False
-    data = client.put(f'{base(story)}/{lid(story, "Квартира Джорджа")}', json={'description': 'Старий дім.', 'expected_revision': story.revision}).json()
+    data = client.post(f'{base(story)}/{lid(story, "Квартира Джоржа")}/merge',
+                       json={'into': lid(story, 'Квартира Джорджа'), 'expected_revision': story.revision}).json()
     assert client.get(f'/api/versions/{brief.id}').json()['version']['stale'] is True
     snap = build_dependency_snapshot(repo.context_view(story.id), first.id, 'memory', role, [])
     memory = repo.save_version(story.id, first.id, 'memory', '{}', [], dependency_snapshot=snap)
-    client.post(f'{base(story)}/{lid(story, "Квартира Джоржа")}/merge',
-                json={'into': lid(story, 'Квартира Джорджа', 'вітальня'), 'expected_revision': data['story_revision']})
+    client.post(f'{base(story)}/{lid(story, "Квартира Джоржа")}/split', json={'expected_revision': data['story_revision']})
     assert client.get(f'/api/versions/{memory.id}').json()['version']['stale'] is True
 
 

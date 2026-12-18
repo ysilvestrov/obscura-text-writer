@@ -119,13 +119,8 @@ def test_location_change_reports_dependent(tmp_path):
             response = client.request(method, base + path, json={**body, 'expected_revision': revision})
             assert response.status_code == 200, response.text
             return response.json()['dependent_scene_ids']
-        assert change('PUT', '/' + lid('двір'), description='Тісний двір') == [yard.id]
-        assert change('PUT', '/' + lid('двір'), description='Тісний двір ') == []  # same text after strip
-        # A parent card is shown to the scenes of the places inside it.
-        assert change('PUT', '/' + lid('Квартира Джорджа'), description='Третій поверх') == [room.id]
         # The merged card's scene shows another path; the target's scenes see its memory as nearby (neighbourhood).
         assert change('POST', f'/{lid("Квартира Джоржа")}/merge', into=lid('Квартира Джорджа')) == [room.id, yard.id]
         assert change('POST', f'/{lid("Квартира Джоржа")}/split') == [room.id, yard.id]
         assert change('POST', '/dismiss', a=lid('Квартира Джорджа'), b=lid('Квартира Джоржа')) == []
-        assert change('PUT', '/' + lid('Сад'), description='Яблуні') == []  # the garden scene has no brief yet
         assert 'dependent_scene_ids' not in client.get(base).json()

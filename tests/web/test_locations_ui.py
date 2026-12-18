@@ -67,7 +67,10 @@ def test_server_messages_match_the_catalog():
     for key in ('locations.error.unknown', 'locations.error.self', 'locations.error.conflict', 'locations.error.unknown_scene',
                 'locations.error.plan_place', 'locations.error.not_in_scene'):
         assert translate(key, 'uk') in source, key
-    assert translate('locations.error.long', 'uk').replace('{p0}', '{DESCRIPTION_LIMIT}') in source
+    details = (ROOT / 'src/storygen/storage/location_details.py').read_text(encoding='utf-8')
+    assert translate('locations.error.long', 'uk').replace('{p0}', '{DESCRIPTION_LIMIT}') in details
+    routes = (ROOT / 'src/storygen/web/routes_locations.py').read_text(encoding='utf-8')
+    assert translate('locations.error.description_replaced', 'uk') in routes
     # MEMORY-LOCATIONS-S11: glue refusals.
     for key in ('locations.error.glue_slash', 'locations.error.glue_repeat', 'locations.error.glue_no_cut',
                 'locations.error.glue_unknown'):

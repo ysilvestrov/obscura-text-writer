@@ -63,9 +63,14 @@ def seed(data_dir,languages=('uk','en')):
         scenes=[repo.create_scene(story.id,SceneCreate(title=title,beats=f'{spec["hero"]}: {title.lower()}.\n{spec["location_label"]}: {place}'))
                 for title,place in zip(spec['scenes'],spec['locations'])]
         from storygen.locations import location_id,normalize
-        from storygen.storage.locations import change_locations,set_description
+        from storygen.location_entries import LocationEntry
+        from storygen.storage.locations import _write,change_locations,load_locations
         path,text=spec['location_description'];card=location_id(story.id,normalize((path,)))
-        change_locations(repo,story.id,repo.get_story(story.id).revision,lambda db:set_description(db,story.id,card,text))
+        def describe(db):
+            held=load_locations(db,story.id)[card]
+            entry=LocationEntry(id='le_'+card[4:],aspect='general',text=text,availability='timeless',origin='author')
+            _write(db,held.model_copy(update={'entries':[entry]}))
+        change_locations(repo,story.id,repo.get_story(story.id).revision,describe)
         first,scene=scenes[0],scenes[1]
         first_brief=repo.save_version(story.id,first.id,'brief',spec['brief1'],[])
         repo.set_head(first.id,'brief',first_brief.id,repo.get_scene(first.id).revision)

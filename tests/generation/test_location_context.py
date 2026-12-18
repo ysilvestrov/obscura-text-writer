@@ -45,6 +45,12 @@ def write(repo, action):
     repo.db.bump_generation()
 
 
+def legacy_description(db, story_id, id, text):
+    """Seeds an old-style description on a card (read-only legacy field until the shown places read entries)."""
+    card = store.load_locations(db, story_id)[id]
+    store._write(db, card.model_copy(update={'description': text.strip()}))
+
+
 def section(text):
     return text.split(HEAD + '\n')[1].split('\n\n')[0] if HEAD + '\n' in text else None
 
@@ -60,7 +66,7 @@ def with_brief(repo, story, scene):
 def test_section_lists_scene_locations_with_ancestors_and_descriptions(tmp_path):
     repo, story, scene, _ = setup(tmp_path)
     assert section(build_context(repo, scene.id, 'brief', role()).user_text) == '— Дім\n— Дім / кухня'
-    write(repo, lambda db: store.set_description(db, story.id, lid(story, 'Дім', 'кухня'), 'Тісна, вікно у двір.'))
+    write(repo, lambda db: legacy_description(db, story.id, lid(story, 'Дім', 'кухня'), 'Тісна, вікно у двір.'))
     brief = build_context(repo, scene.id, 'brief', role()).user_text
     assert section(brief) == '— Дім\n— Дім / кухня: Тісна, вікно у двір.'
     scene = with_brief(repo, story, scene)
@@ -105,9 +111,9 @@ def memory_version(repo, story, scene):
 def test_description_change_stales_brief_of_scenes_that_show_it_only(tmp_path):
     repo, story, scene, second = setup(tmp_path)
     brief = saved(repo, story, scene, 'brief', build_context(repo, scene.id, 'brief', role()))
-    write(repo, lambda db: store.set_description(db, story.id, lid(story, 'Ліс'), 'Темний ліс.'))
+    write(repo, lambda db: legacy_description(db, story.id, lid(story, 'Ліс'), 'Темний ліс.'))
     assert stale_fields(repo, story, brief) == set()
-    write(repo, lambda db: store.set_description(db, story.id, lid(story, 'Дім'), 'Старий дім.'))
+    write(repo, lambda db: legacy_description(db, story.id, lid(story, 'Дім'), 'Старий дім.'))
     assert 'location_context' in stale_fields(repo, story, brief)
 
 
@@ -184,7 +190,7 @@ def test_writing_context_lists_locations_and_a_description_changes_the_fingerpri
     repo, story, scene, _ = setup(tmp_path)
     before = writing_context(repo, scene.id)
     assert before['locations'] == [{'path': 'Дім', 'description': ''}, {'path': 'Дім / кухня', 'description': ''}]
-    write(repo, lambda db: store.set_description(db, story.id, lid(story, 'Дім', 'кухня'), 'Тісна.'))
+    write(repo, lambda db: legacy_description(db, story.id, lid(story, 'Дім', 'кухня'), 'Тісна.'))
     after = writing_context(repo, scene.id)
     assert after['locations'][1] == {'path': 'Дім / кухня', 'description': 'Тісна.'}
     assert after['context_fingerprint'] != before['context_fingerprint']
@@ -196,7 +202,7 @@ def test_writing_context_lists_locations_and_a_description_changes_the_fingerpri
 def test_manual_snapshot_has_the_location_selectors(tmp_path):
     from storygen.generation.dependencies import _manual_snapshot
     repo, story, scene, _ = setup(tmp_path)
-    write(repo, lambda db: store.set_description(db, story.id, lid(story, 'Дім'), 'Старий дім.'))
+    write(repo, lambda db: legacy_description(db, story.id, lid(story, 'Дім'), 'Старий дім.'))
     scene = repo.get_scene(scene.id)
     author = {s.field for s in _manual_snapshot(repo, scene, 'prose').selectors}
     mcp = {s.field for s in _manual_snapshot(repo, scene, 'draft', day_selectors=True).selectors}

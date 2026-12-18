@@ -1,8 +1,8 @@
 """LOCATION-DETAILS-S01: CAS of the author's place-detail marks and «move to description»; no journal, prose or claim_id changes."""
 from ..domain import LocationDetailMark, RevisionConflict, Story
-from ..locations import canonical
+from ..locations import DESCRIPTION_LIMIT, canonical
 from .context_view import ContextView
-from .locations import change_locations, load_locations, set_description
+from .locations import _write, change_locations, load_locations
 
 MAX_MARKS = 10000
 DETAIL_UNKNOWN = 'Запису немає серед активних записів пам’яті твору'
@@ -99,7 +99,11 @@ def move_detail_action(repo, db, story_id: str, location_id: str, claim_id: str,
     if not text:
         raise ValueError('Порожній текст деталі')
     old = load_locations(db, story_id)[target].description
-    set_description(db, story_id, target, old + '\n' + text if old else text)
+    # Legacy until LOCATION-DETAILS is removed: appends to the read-only description (the old limit stays).
+    joined = old + '\n' + text if old else text
+    if len(joined) > DESCRIPTION_LIMIT:
+        raise ValueError(f'Опис локації довший за {DESCRIPTION_LIMIT} знаків')
+    _write(db, load_locations(db, story_id)[target].model_copy(update={'description': joined}))
     mark = story.location_detail_marks.get(claim_id) or LocationDetailMark()
     if all(canonical(merged, h) != target for h in mark.hidden_at):
         marks = {**story.location_detail_marks, claim_id: _updated(mark, hidden_at=[*mark.hidden_at, target])}

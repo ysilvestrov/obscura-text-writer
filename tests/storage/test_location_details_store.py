@@ -10,14 +10,14 @@ from storygen.storage import locations as store
 from storygen.storage.location_details import (
     DETAIL_CORE, DETAIL_NO_PLACE, DETAIL_OTHER_PLACE, DETAIL_TIMELINE, DETAIL_UNKNOWN,
     move_detail_to_description, set_detail_mark)
-from tests.generation.test_location_context import lid, setup, write
+from tests.generation.test_location_context import legacy_description, lid, setup, write
 
 
 def prepared(tmp_path):
     """A story with the card «Дім / кухня» and scene 1 whose memory holds the records of the brief."""
     repo, story, first, second = setup(tmp_path)
     kitchen = lid(story, 'Дім', 'кухня')
-    write(repo, lambda db: store.set_description(db, story.id, kitchen, 'Тісна.'))
+    write(repo, lambda db: legacy_description(db, story.id, kitchen, 'Тісна.'))
     prose = repo.save_version(story.id, first.id, 'manual', 'Юлія чекала у кухні.', [])
     repo.set_head(first.id, 'prose', prose.id, repo.get_scene(first.id).revision)
     events = [
@@ -130,7 +130,7 @@ def test_move_to_description_appends_and_hides_in_one_transaction(tmp_path):
 @pytest.mark.req('LOCATION-DETAILS')
 def test_move_over_the_description_limit_changes_nothing(tmp_path):
     repo, story, _, kitchen, ids = prepared(tmp_path)
-    write(repo, lambda db: store.set_description(db, story.id, kitchen, 'х' * 1995))
+    write(repo, lambda db: legacy_description(db, story.id, kitchen, 'х' * 1995))
     rev, before = revision(repo, story), repo.get_story(story.id)
     with pytest.raises(ValueError):
         move_detail_to_description(repo, story.id, kitchen, ids['Один монітор'], 'ДесятьЗнаків', rev)
