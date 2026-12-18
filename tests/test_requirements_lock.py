@@ -44,4 +44,5 @@ def test_install_guides_use_lock_then_no_deps_with_documented_extras() -> None:
 
 
 def test_lock_pins_xdist_for_the_parallel_gate() -> None:
-    assert {'pytest-xdist', 'execnet'} <= _locked()
+    lines = {line.strip() for line in (ROOT / 'requirements-lock.txt').read_text(encoding='utf-8').splitlines()}
+    assert {'pytest-xdist==3.9.0', 'execnet==2.1.2'} <= lines
