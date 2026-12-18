@@ -59,7 +59,7 @@ def sentence_groups(original,proposal,content_format='plain'):
         if suffix:before.append(dict(text=suffix,changed=False));after.append(dict(text=suffix,changed=False))
         categories={item['category'] for item in group['units']}
         indices=sorted(item['index'] for item in group['units'])
-        groups.append(dict(indices=indices,units=_units(indices,dependencies),before_parts=before,after_parts=after,
+        groups.append(dict(indices=indices,units=_units(indices,dependencies),before_parts=before,after_parts=after,left=group['left'],right=group['right'],
                            category=next(iter(categories)) if len(categories)==1 else 'mixed'))
     return groups
 
@@ -91,3 +91,41 @@ def validate_group_selection(original,proposal,indices,content_format='plain',sp
         for members in map(set,group['units'] if group['indices'][0] in split else [group['indices']]):
             if selected & members and not members<=selected:
                 raise ValueError('Взаємозалежні правки речення або форматування потрібно приймати чи відхиляти разом; відкрийте перегляд знову')
+
+
+VARIANT_ERROR='Свій варіант можна дати лише для цілого речення з тими самими переносами рядка; відкрийте перегляд знову'
+VARIANT_SAME_ERROR='Варіант збігається з вихідним текстом або пропозицією; позначте або зніміть правку'
+_BREAKS=re.compile(r'[\r\n]+')
+
+
+def author_variant_keys(variants):
+    """JSON object keys are strings: '0' → 0; anything else is not a group."""
+    try:return {int(key):text for key,text in (variants or {}).items()}
+    except (TypeError,ValueError):raise ValueError(VARIANT_ERROR) from None
+
+
+def apply_author_variants(original,proposal,indices,variants,content_format='plain',split=()):
+    """EDIT-SENTENCE-GROUPS-S06: the text of `indices` with each group in `variants` (keyed by its smallest edit index)
+    replaced by the author's sentence. A variant keeps the group's line breaks and differs from both the original and
+    the proposed sentence; its group is neither selected nor split. No variants: the plain selection."""
+    from .copyediting import apply_proposal
+    variants=author_variant_keys(variants)
+    if not variants:return apply_proposal(original,proposal,indices)
+    groups={group['indices'][0]:group for group in sentence_groups(original,proposal,content_format)}
+    selected=set(indices)
+    for key,text in variants.items():
+        group=groups.get(key)
+        if (group is None or not isinstance(text,str) or key in split or selected & set(group['indices'])
+                or _BREAKS.findall(text)!=_BREAKS.findall(original[group['left']:group['right']])):
+            raise ValueError(VARIANT_ERROR)
+        if text in {original[group['left']:group['right']],''.join(part['text'] for part in group['after_parts'])}:
+            raise ValueError(VARIANT_SAME_ERROR)
+    pieces=[];cursor=0
+    for key,group in sorted(groups.items(),key=lambda item:item[1]['left']):
+        pieces.append(original[cursor:group['left']])
+        if key in variants:pieces.append(variants[key])
+        else:pieces.extend(after['text'] if before['changed'] and before['index'] in selected else before['text']
+                           for before,after in zip(group['before_parts'],group['after_parts']))
+        cursor=group['right']
+    pieces.append(original[cursor:])
+    return ''.join(pieces)
