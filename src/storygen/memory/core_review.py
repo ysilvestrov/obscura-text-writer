@@ -15,7 +15,7 @@ from .core import SLOTS
 from .journal import MemoryJournal, _add_event, _change_event, decode_memory, load_memory, replay_memory
 from .replay import strip_wrapper
 from .story_time import day_change
-from .wire_v4 import MemoryWireV4, empty_sections, split_joined_evidence, wire_v4_events
+from .wire_v4 import MemoryWireV4, empty_sections, split_joined_evidence, trim_adds, wire_v4_events
 from .wire_v5 import wire_v5_to_v4
 
 
@@ -37,6 +37,8 @@ def captured_wire(repo, memory_version_id: str) -> tuple[dict, dict] | None:
             data=wire_v5_to_v4(decode_memory(raw),bounds)[0]
         # Same reading of an empty decisions list as the parser (MEMORY-002-S14).
         else:data=empty_sections(decode_memory(raw))
+        # MEMORY-002-S20: cut extra adds as the parser did, before validation: a dropped record may be invalid.
+        data=trim_adds(data,bounds)[0]
         MemoryWireV4.model_validate(data)
         if not isinstance(bounds,dict) or not isinstance(bounds.get('tracked'),dict):return None
         # Same reading of joined evidence strings as the parser that published this head.

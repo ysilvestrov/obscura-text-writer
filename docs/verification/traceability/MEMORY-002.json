@@ -206,6 +206,16 @@
         "tests/authoring/test_role_profiles.py::test_profile_import_v4",
         "tests/generation/test_memory_v4_pipeline.py::test_upgrade_flag_assigns_v5"
       ]
+    },
+    {
+      "id": "MEMORY-002-S20",
+      "requirement": "MEMORY-002",
+      "scope": "Зайві додавання категорії обрізаються до ліміту з попередженням: розбір v4 і v5 публікує перші три події, етап пам'яті завершується з точним попередженням, відкинутий запис з порожнім текстом не перевіряється, а перегляд ядра читає збережену відповідь тим самим правилом. Сувора перевірка й мітки v5 — у test_add_limit_trim.py. Перевірка зазначеного сценарію; не є доказом усієї вимоги або літературного допуску.",
+      "tests": [
+        "tests/memory/test_add_limit_trim.py::test_v4_answer_with_five_timeline_adds_publishes_the_first_three",
+        "tests/memory/test_add_limit_trim.py::test_v5_answer_with_five_timeline_adds_publishes_the_first_three",
+        "tests/memory/test_core_review.py::test_captured_wire_trims_extra_adds_before_validation"
+      ]
     }
   ]
 }
