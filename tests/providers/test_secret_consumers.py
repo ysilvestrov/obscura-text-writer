@@ -37,7 +37,8 @@ def test_environment_key_still_wins_for_the_client(secret_store, monkeypatch):
     assert build_openai_client(ProviderSettings(provider='openrouter', model='m')).api_key == 'from-env'
 
 
-def test_evaluator_gateway_takes_the_key_from_the_store(secret_store):
+def test_evaluator_gateway_takes_the_key_from_the_store(secret_store, tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)  # the gateway loads ./.env: never the developer's real keys
     from storygen.evaluation.gateway import OpenAICompatibleGateway
     from storygen.evaluation.models import EvaluatorConfig
     secret_store.set('VENICE_API_KEY', STORED)

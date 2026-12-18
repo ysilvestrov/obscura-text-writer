@@ -33,6 +33,16 @@ if _temproot is not None:
 
 
 @pytest.fixture(autouse=True)
+def restore_environ():
+    """Direct os.environ writes (load_dotenv, code under test) do not leak into later tests; monkeypatch undoes only its own.
+    Spec 2026-12/2026-12-18-parallel-tests-design.md, key decision 4."""
+    saved=dict(os.environ)
+    yield
+    os.environ.clear()
+    os.environ.update(saved)
+
+
+@pytest.fixture(autouse=True)
 def no_network(request,monkeypatch):
     # Tests marked `loopback` start a real local server (the desktop launcher); only 127.0.0.1 is opened for them.
     loopback=request.node.get_closest_marker("loopback") is not None
