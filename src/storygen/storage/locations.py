@@ -443,8 +443,11 @@ def edit_entry(db, story_id: str, card_id: str, entry_id: str, aspect: str, text
 
 
 def delete_entry(db, story_id: str, card_id: str, entry_id: str):
+    """Removes the entry and every conflict of the card on it, open or kept (spec 4.2: a conflict whose entry is gone
+    is dropped)."""
     card=_entry_card(db,story_id,card_id);index=_entry_index(card,entry_id)
-    _write(db,card.model_copy(update={'entries':[e for i,e in enumerate(card.entries) if i!=index]}))
+    _write(db,card.model_copy(update={'entries':[e for i,e in enumerate(card.entries) if i!=index],
+                                      'conflicts':[c for c in card.conflicts if c.entry_id!=entry_id]}))
 
 
 def change_locations(repo, story_id: str, expected_revision: int, action) -> dict:

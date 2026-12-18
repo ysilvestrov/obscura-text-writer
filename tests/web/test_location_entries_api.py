@@ -302,3 +302,18 @@ def test_view_shows_only_open_conflicts(tmp_path):
     data = client.get(f'/api/stories/{story.id}/locations').json()
     assert card_of(data, kitchen)['conflicts'] == [{'id': 'c1', 'aspect': 'floor', 'entry_id': 'e001', 'text': 'лінолеум',
                                                     'quote': 'покриття підлоги: лінолеум', 'origin': 'imported'}]
+
+
+@pytest.mark.req('LOCATION-ENTRIES')
+def test_deleting_an_entry_drops_its_conflicts_and_keeps_the_others(tmp_path):
+    client, repo, story, s1, s2 = book(tmp_path)
+    kitchen = lid(story, 'Дім', 'Кухня')
+    seed(repo, story, kitchen, [timeless(1, 'floor', 'плитка', 'imported'), timeless(2, 'walls', 'сірі', 'imported')], [
+        LocationConflict(id='c1', aspect='floor', entry_id='e001', text='лінолеум', quote='лінолеум', origin='imported'),
+        LocationConflict(id='c2', aspect='floor', entry_id='e001', text='дошки', quote='дошки', scene_id=s1.id,
+                         origin='model', status='kept'),
+        LocationConflict(id='c3', aspect='walls', entry_id='e002', text='білі', quote='білі', origin='imported')])
+    data = client.request('DELETE', entry(story, kitchen, 'e001'), json={'expected_revision': story.revision}).json()
+    with repo.db.connection() as db:
+        stored = store.load_locations(db, story.id)[kitchen].conflicts
+    assert ([c['id'] for c in card_of(data, kitchen)['conflicts']], [c.id for c in stored]) == (['c3'], ['c3'])

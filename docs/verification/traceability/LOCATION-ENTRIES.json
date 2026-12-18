@@ -45,7 +45,8 @@
         "tests/web/test_location_entries_api.py::test_view_shows_merge_disagreement_on_the_target_and_scene_sees_the_target",
         "tests/web/test_location_entries_api.py::test_entry_with_trashed_anchor_is_marked_and_listed_last_in_its_aspect",
         "tests/web/test_location_entries_api.py::test_view_lists_entries_by_aspect_then_anchor",
-        "tests/web/test_location_entries_api.py::test_view_shows_only_open_conflicts"
+        "tests/web/test_location_entries_api.py::test_view_shows_only_open_conflicts",
+        "tests/web/test_location_entries_api.py::test_deleting_an_entry_drops_its_conflicts_and_keeps_the_others"
       ]
     },
     {
