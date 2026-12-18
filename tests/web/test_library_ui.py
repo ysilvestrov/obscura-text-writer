@@ -101,7 +101,7 @@ SERVER_TEXTS = {
     'library_publish.server.cover_missing': (package.COVER_MISSING, 'Add a cover'),
     'library_publish.server.annotation_too_long': (package.ANNOTATION_TOO_LONG, 'The synopsis is longer than 5000 characters'),
     'library_publish.server.language_invalid': (package.LANGUAGE_INVALID, 'The card language must be a tag such as uk or en-US'),
-    'library_publish.server.ai_missing': (package.AI_MISSING, 'Choose the AI involvement'),
+    'library_publish.server.ai_missing': (package.AI_MISSING, 'Set the AI involvement and save the card'),
     'library_publish.server.no_scenes': (package.NO_SCENES, 'The story has no scenes'),
     'library_publish.server.cover_confirmation': (package.COVER_CONFIRMATION, 'Confirm that the cover and synopsis have no age restrictions'),
     'library_publish.server.erotica_confirmation': (package.EROTICA_CONFIRMATION, 'Confirm that the story is not devoted to erotica'),

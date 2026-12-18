@@ -31,7 +31,7 @@ SECTIONS = [
     {'title': 'Вечір', 'paragraphs': [[{'text': 'Ніч прийшла.'}], [{'text': 'Зорі світили.'}]]},
 ]
 EMPTY_CARD = ['Задайте віковий рейтинг твору', 'Додайте хоча б один підпис автора', 'Додайте анотацію',
-              'Додайте обкладинку', 'Вкажіть участь ШІ', 'Сцена «Пролог» ще без прози', 'Задайте токен публікації']
+              'Додайте обкладинку', 'Вкажіть участь ШІ та збережіть картку', 'Сцена «Пролог» ще без прози', 'Задайте токен публікації']
 
 
 def png():
@@ -130,6 +130,11 @@ def test_edition_id_matches_the_epub_export(tmp_path):
 def test_flat_book_has_one_part_without_title(tmp_path):
     repo, story, _, _ = flat(tmp_path)
     assert json.loads(build_package(repo, story.id).manifest)['parts'] == [{'sections': SECTIONS}]
+
+
+def test_manifest_carries_ai_edited_as_chosen(tmp_path):
+    repo, story, _, _ = flat(tmp_path, ai_involvement='ai_edited')
+    assert json.loads(build_package(repo, story.id).manifest)['ai_involvement'] == 'ai_edited'
 
 
 def test_book_outside_a_cycle_has_no_cycle_keys(tmp_path):

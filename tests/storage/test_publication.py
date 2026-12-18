@@ -238,3 +238,14 @@ def test_ai_involvement_roundtrip_and_old_payload(tmp_path):
     assert '"ai_involvement"' not in payload
     with pytest.raises(ValidationError,match='ai_involvement'):
         PublicationData(ai_involvement='robot')
+
+
+@pytest.mark.parametrize('value',['manual','assisted','ai_edited','generated','unknown'])
+def test_ai_involvement_accepts_each_declared_value(value):
+    assert PublicationData(ai_involvement=value).ai_involvement==value
+
+
+@pytest.mark.parametrize('value',['ai-edited','AI_EDITED','edited','',' ai_edited'])
+def test_ai_involvement_refuses_near_misses(value):
+    with pytest.raises(ValidationError,match='ai_involvement'):
+        PublicationData(ai_involvement=value)

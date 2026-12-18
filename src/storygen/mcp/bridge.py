@@ -969,8 +969,8 @@ def build_server(http: httpx.Client | None, client_name: str | None = None, *, c
     def get_publication(story_id: str, genres_language: str | None = None) -> dict[str, Any]:
         """Картка публікації твору (назва, автори, жанри, анотація, обкладинка…) з її revision і довідник підписів
         (авторів і перекладачів). genres_language (uk чи en) додає каталог жанрів FB2: коди однакові для обох мов.
-        card.ai_involvement — заява автора про участь ШІ (manual, assisted, generated, unknown або null — не вибрано);
-        ai_involvement_hint (value, reason, scenes) лише радить за походженням прози й нічого не записує в картку."""
+        card.ai_involvement — заява автора про участь ШІ (manual, assisted, ai_edited, generated, unknown або null — не вибрано);
+        ai_involvement_hint (value, reason, scenes, ai_share — частка слів ШІ в тексті, 0..1) лише радить і нічого не записує в картку."""
         identifier(story_id)
         if genres_language is not None and genres_language not in LANGUAGES:
             raise ToolError(f'genres_language: одне з {", ".join(LANGUAGES)}')
@@ -986,7 +986,7 @@ def build_server(http: httpx.Client | None, client_name: str | None = None, *, c
         """Змінює лише передані поля картки публікації поверх прочитаної (revision з get_publication); інші поля лишаються.
         Поля: title, author_ids, language, genres, annotation, keywords, cover_id, cycle_title, cycle_number,
         publication_date, publisher, isbn, rights, translator_ids, source_language, ai_involvement (manual, assisted,
-        generated, unknown або null; ставте лише за словами автора, не з ai_involvement_hint). author_ids/translator_ids — id з
+        ai_edited, generated, unknown або null; ставте лише за словами автора, не з ai_involvement_hint). author_ids/translator_ids — id з
         довідника підписів (add_signature), cover_id — з upload_cover, genres — коди з get_publication(genres_language).
         Повертає збережену картку, як get_publication, але без ai_involvement_hint: підказку дає лише get_publication."""
         identifier(story_id)
@@ -1020,7 +1020,7 @@ def build_server(http: httpx.Client | None, client_name: str | None = None, *, c
             hint = ('Перевірте значення полів: коди жанрів — з get_publication(genres_language), мова — код на кшталт uk чи en, '
                     'дата — РРРР-ММ-ДД, ключові слова й списки без повторів і порожніх значень')
             if 'ai_involvement' in fields:
-                hint += '; ai_involvement — одне з manual, assisted, generated, unknown або null'
+                hint += '; ai_involvement — одне з manual, assisted, ai_edited, generated, unknown або null'
             raise ToolError(f'Obscura відповіла 422: {_detail(response)}. {hint}')
         if response.status_code >= 400:
             edition_check(response)
