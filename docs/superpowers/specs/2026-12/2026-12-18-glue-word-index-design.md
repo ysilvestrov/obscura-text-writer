@@ -1,7 +1,7 @@
 # Склеєні назви: індекс слів правил замість перебору 500 виразів на рядок
 
 Дата: 2026-12-18
-Статус: чекає на затвердження
+Статус: затверджено 2026-12-18
 Spec-review: codex/gpt-6.1-sol @ 4ca8794 (author: claude) — 2 findings: 2 fixed, 0 rejected
 
 Issue: #505. Стосується MEMORY-LOCATIONS (склеювання, MEMORY-LOCATIONS-S10).
