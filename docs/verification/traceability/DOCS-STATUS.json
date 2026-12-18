@@ -36,6 +36,15 @@
         "tests/test_tmp_root.py::test_short_root_on_windows",
         "tests/test_verification_report.py::test_verify_does_not_pass_basetemp"
       ]
+    },
+    {
+      "id": "DOCS-STATUS-S05",
+      "requirement": "DOCS-STATUS",
+      "scope": "Повний запуск без xdist. Перевірка зазначеного сценарію; не є доказом усієї вимоги або літературного допуску.",
+      "tests": [
+        "tests/test_verification_report.py::test_full_run_without_xdist_is_refused",
+        "tests/test_verification_report.py::test_main_reports_missing_xdist_with_exit_2"
+      ]
     }
   ]
 }

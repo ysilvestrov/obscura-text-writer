@@ -90,3 +90,48 @@ def test_verify_does_not_pass_basetemp(tmp_path):
         return Result()
     run_verification(tmp_path,['tests/synthetic.py'],runner=runner,identity=dict(commit='test',dirty=False,snapshot_sha256='test'))
     assert not any(a.startswith('--basetemp') for a in seen['command'])
+
+
+IDENTITY=dict(commit='test',dirty=False,snapshot_sha256='test')
+
+
+def _recording_runner(seen):
+    def runner(command,**kwargs):
+        seen['command']=list(command)
+        Path(next(arg.split('=',1)[1] for arg in command if arg.startswith('--junitxml='))).write_text('<testsuite tests="1"><testcase name="ok"/></testsuite>')
+        class Result:returncode=0
+        return Result()
+    return runner
+
+
+def test_full_run_is_parallel(tmp_path):
+    seen={}
+    run_verification(tmp_path,[],runner=_recording_runner(seen),identity=IDENTITY,xdist_available=lambda:True)
+    assert seen['command'][1:6]==['-m','pytest','-q','-n','auto']
+
+
+def test_explicit_args_are_kept_as_given(tmp_path):
+    seen={}
+    run_verification(tmp_path,['tests/synthetic.py'],runner=_recording_runner(seen),identity=IDENTITY,xdist_available=lambda:False)
+    assert seen['command'][1:4]==['-m','pytest','tests/synthetic.py']
+    assert '-n' not in seen['command']
+
+
+@pytest.mark.req('DOCS-STATUS')
+def test_full_run_without_xdist_is_refused(tmp_path):
+    from scripts.verify import MissingPlugin
+    calls=[]
+    with pytest.raises(MissingPlugin,match='pip install -r requirements-lock.txt'):
+        run_verification(tmp_path,[],runner=lambda command,**kwargs:calls.append(command),identity=IDENTITY,xdist_available=lambda:False)
+    assert calls==[]
+    assert not (tmp_path/'docs/STATUS.md').exists()
+    assert not (tmp_path/'artifacts').exists()
+
+
+@pytest.mark.req('DOCS-STATUS')
+def test_main_reports_missing_xdist_with_exit_2(monkeypatch,capsys):
+    from scripts import verify
+    monkeypatch.setattr(verify,'_xdist_available',lambda:False)
+    monkeypatch.setattr(verify,'source_identity',lambda root:pytest.fail('verify must refuse before reading the snapshot'))
+    assert verify.main([])==2
+    assert 'pip install --no-deps -e ".[web,dev]"' in capsys.readouterr().err

@@ -41,3 +41,7 @@ def test_install_guides_use_lock_then_no_deps_with_documented_extras() -> None:
         text = (ROOT / path).read_text(encoding='utf-8')
         assert 'pip install -r requirements-lock.txt' in text, path
         assert f'pip install --no-deps -e ".[{extras}]"' in text, path
+
+
+def test_lock_pins_xdist_for_the_parallel_gate() -> None:
+    assert {'pytest-xdist', 'execnet'} <= _locked()

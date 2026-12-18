@@ -3,6 +3,6 @@
   "specFile": "SPEC.MD",
   "specsDir": "docs/superpowers/specs",
   "plansDir": "docs/superpowers/plans",
-  "gate": "python scripts/check_docs.py && python -m pytest -q",
+  "gate": "python scripts/check_docs.py && python -m pytest -q -n auto",
   "tmpDir": "tmp"
 }

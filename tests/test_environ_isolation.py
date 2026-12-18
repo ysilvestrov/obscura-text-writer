@@ -20,7 +20,6 @@ def test_b():
 '''
 
 
-@pytest.mark.req('DOCS-STATUS')
 def test_environment_written_by_a_test_is_restored(pytester,monkeypatch):
     shutil.copy(Path(__file__).with_name('conftest.py'),pytester.path/'conftest.py')
     pytester.makepyfile(test_inner=INNER)

@@ -8,7 +8,7 @@
 python -m venv .venv
 ./.venv/Scripts/python.exe -m pip install -r requirements-lock.txt
 ./.venv/Scripts/python.exe -m pip install --no-deps -e ".[web,dev]"
-./.venv/Scripts/python.exe -m pytest -q
+./.venv/Scripts/python.exe -m pytest -q -n auto
 ./.venv/Scripts/python.exe scripts/check_docs.py
 ```
 
@@ -22,7 +22,7 @@ CI-SMOKE у SPEC): на Windows він ставить залежності та�
 
 ```bash
 nix develop
-python -m pytest -q
+python -m pytest -q -n auto
 python scripts/check_docs.py
 ```
 
@@ -48,7 +48,8 @@ Worker списку очікування (`tests/test_waitlist_worker.py`) па�
 `@pytest.mark.req("ID")` допускається на конкретній test-функції та має
 відповідати матриці; загальний module marker не доводить всю вимогу.
 Підсумок фактичного запуску створює `python scripts/verify.py` у
-[STATUS](docs/STATUS.md). `--collect-only` не є результатом виконання.
+[STATUS](docs/STATUS.md). Повний набір іде паралельно (`-n auto`, pytest-xdist); упалий тест
+повторюйте послідовно з `-n 0`. `--collect-only` не є результатом виконання.
 
 Перед комітом перегляньте `git diff --cached`, включно з новими файлами.
 Під час роботи AI-інструментів окремо перевіряйте вкладення й доступний контекст:

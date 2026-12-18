@@ -1,5 +1,6 @@
 """Execute pytest once and record fresh results, never collection counts."""
 import hashlib
+import importlib.util
 import json
 import os
 import subprocess
@@ -12,6 +13,15 @@ from xml.etree import ElementTree as ET
 
 
 ROOT=Path(__file__).resolve().parents[1]
+FULL_RUN=['-q','-n','auto']
+
+
+class MissingPlugin(ValueError):
+    """The full run is parallel (pytest-xdist); without the plugin it is refused before pytest starts."""
+
+
+def _xdist_available():
+    return importlib.util.find_spec('xdist') is not None
 
 
 def validate_args(args):
@@ -94,14 +104,20 @@ def render_status(data):
 '''
 
 
-def run_verification(root,args,*,runner=subprocess.run,identity=None):
-    validate_args(args);root=Path(root).resolve()
+def run_verification(root,args,*,runner=subprocess.run,identity=None,xdist_available=None):
+    validate_args(args)
+    if not args:
+        if not (xdist_available or _xdist_available)():
+            raise MissingPlugin('Повний запуск паралельний (-n auto), а pytest-xdist не встановлено. Оновіть середовище: '
+                                'pip install -r requirements-lock.txt, потім pip install --no-deps -e ".[web,dev]"')
+        args=FULL_RUN
+    root=Path(root).resolve()
     inspect_after=identity is None
     identity=identity or source_identity(root)
     artifacts=root/'artifacts';artifacts.mkdir(exist_ok=True)
     output=Path(tempfile.mkdtemp(prefix='verification-',dir=artifacts))
     xml=output/'junit.xml'
-    command=[sys.executable,'-m','pytest',*(args or ['-q']),f'--junitxml={xml}']
+    command=[sys.executable,'-m','pytest',*args,f'--junitxml={xml}']
     started=datetime.now(timezone.utc).isoformat();clock=time.monotonic()
     env=os.environ.copy();env['PYTHONUTF8']='1';env.pop('PYTEST_ADDOPTS',None)
     with (output/'pytest.log').open('w',encoding='utf-8') as log:
