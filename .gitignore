@@ -72,3 +72,30 @@ result-*
 
 # user-guide site build output (#29)
 _site/
+
+# detent:codex-config-ignore begin
+/.codex/config.toml
+# detent:codex-config-ignore end
+
+# Local working material of the owner (notes, probes, Store builds); kept on disk, never committed
+/docs/superpowers/notes/*.local.md
+/docs/superpowers/notes/2026-11-15-obscura-chat-writing-gaps.md
+/docs/superpowers/notes/2026-11-15-obscura-story-skills-proposal.md
+/docs/superpowers/notes/2026-11-17-codex-integration-brief.md
+/docs/superpowers/notes/2026-11-18-codex-206-split-brief.md
+/docs/superpowers/notes/2026-11-24-obscura-rag-brief.md
+/docs/superpowers/notes/2026-11-24-rag-test-pairs.json
+/docs/superpowers/notes/2026-11-30-ghost-mode-metrics.md
+/docs/superpowers/notes/2026-12-08-codex-onboarding-cross-review-report.md
+/docs/superpowers/notes/2026-12-08-codex-onboarding-review-handoff.md
+/docs/superpowers/notes/2026-12-08-detent-review-payload-brief.md
+/docs/superpowers/notes/2026-12-08-large-files-review.md
+/docs/superpowers/notes/2026-12-09-ghost-mode-detection-brief.md
+/docs/superpowers/notes/2026-12-15-scene-drafts/
+/docs/superpowers/notes/ghost-mode-images/
+/docs/superpowers/notes/pangram/
+/docs/superpowers/notes/research/
+/docs/superpowers/specs/2026-11/2026-11-24-rag-vector-bench-design.md
+/docs/superpowers/specs/2026-12/2026-12-18-location-entries-probe/
+/store_listing/
+/workers/waitlist/.wrangler/

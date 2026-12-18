@@ -23,6 +23,7 @@ from pathlib import Path
 from typing import Callable, Literal
 
 from .skill_bundles import desktop_zip, skill_names, user_files
+from . import paths
 
 ALIAS = 'obscura-mcp.exe'
 CHECKOUT_BRIDGE = 'storygen-mcp.exe'
@@ -76,7 +77,7 @@ def bridge_command(roots: Roots, *, frozen: bool, executable: Path, data_dir: Pa
     if frozen:
         alias = alias_path(roots)
         command = str(alias) if os.path.lexists(alias) else str(Path(executable).with_name(ALIAS))
-        same = Path(data_dir).resolve() == Path(default_data_dir).resolve()
+        same = paths.resolved(data_dir) == paths.resolved(default_data_dir)
         return [command] if same else [command, '--data-dir', str(data_dir)]
     command = str(Path(executable).with_name(CHECKOUT_BRIDGE))
     return [command, '--data-dir', str(data_dir)] if desktop_launched else [command, '--url', base_url]
@@ -195,7 +196,7 @@ def _is_desktop(path: Path, roots: Roots) -> bool:
     if 'windowsapps' in parts and any(part.startswith('claude_') and '__' in part for part in parts):
         return True
     try:
-        Path(path).resolve().relative_to((roots.local_appdata / 'AnthropicClaude').resolve())
+        paths.resolved(path).relative_to(paths.resolved(roots.local_appdata / 'AnthropicClaude'))
         return True
     except ValueError:
         return False
@@ -371,7 +372,7 @@ def refresh_marketplace(source: Path | None, target: Path, version: str, log: lo
 
 def _same_path(a: str, b: Path) -> bool:
     try:
-        return os.path.normcase(str(Path(a).resolve())) == os.path.normcase(str(Path(b).resolve()))
+        return os.path.normcase(str(paths.resolved(a))) == os.path.normcase(str(paths.resolved(b)))
     except (OSError, ValueError):
         return False
 

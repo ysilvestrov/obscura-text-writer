@@ -3,7 +3,7 @@ import copy
 import json
 from ..domain import RevisionConflict,new_id
 from .models import load_characters
-from .projection import project_characters,TEMPORAL_WARNING
+from .projection import project_characters,unmarked_warning,UNMARKED_SOURCE_WARNING
 from .names import name_warnings
 
 # CHARACTER-EXTRACT: scene prose (`manual`, `edited`) is a quotable source of a card entry, but never a dependency of the cards.
@@ -50,7 +50,8 @@ def _normalize(view,story,payload):
 def read_character_material(repo,story_id,scene_id=None):
     view=repo.context_view(story_id);story=view.get_story(story_id);cards=_cards(view,story)
     source=view.active_source(story_id,'source_characters') if not story.characters_version_id else None
-    warnings=[TEMPORAL_WARNING] if source or any(e.availability=='unclassified' for c in cards for e in c.entries) else []
+    unmarked=[c.name for c in cards if any(e.availability=='unclassified' for e in c.entries)]
+    warnings=[UNMARKED_SOURCE_WARNING] if source else [unmarked_warning(unmarked)] if unmarked else []
     warnings+=name_warnings(cards)  # CHARACTER-NAMES-S03
     result={'story_id':story_id,'revision':story.revision,'version_id':story.characters_version_id,
         'cards':[c.model_dump() for c in cards],

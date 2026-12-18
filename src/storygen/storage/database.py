@@ -4,6 +4,8 @@ from contextlib import contextmanager
 from importlib.resources import files
 from pathlib import Path
 
+from ..paths import resolved
+
 
 # The schema version a start brings every database to (DESKTOP-001-S03 backs up older ones first).
 SCHEMA_VERSION = 7
@@ -23,7 +25,7 @@ _GENERATIONS_LOCK = threading.Lock()
 
 
 def _generation_of(path: Path) -> _Generation:
-    key = path.resolve()
+    key = resolved(path)
     with _GENERATIONS_LOCK:
         return _GENERATIONS.setdefault(key, _Generation())
 

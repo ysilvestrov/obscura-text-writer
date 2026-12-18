@@ -4,6 +4,7 @@ import json
 from pathlib import Path
 
 from ..domain import MemoryConfirmation, RevisionConflict, now, Scene, SceneCreate, Story, StoryCreate, VersionRef, StageAttempt, new_id
+from ..paths import resolved
 from .database import Database
 from .files import FileStore
 
@@ -311,7 +312,7 @@ class Repository:
         return continue_after_acceptance(self,id,version_id,expected_cursor,expected_scene_revision,acceptance_id)
 
     def __init__(self,data_dir: Path):
-        self.root=data_dir.resolve()
+        self.root=resolved(data_dir)
         if (self.root / '.restore-incomplete.json').exists():
             raise ValueError('Каталог містить незавершене відновлення. Відновіть резерв у новий каталог.')
         self.db=Database(self.root/"storygen.sqlite3")

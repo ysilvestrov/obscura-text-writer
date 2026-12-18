@@ -4,14 +4,15 @@ import os
 from pathlib import Path
 
 from ..domain import StorageCorruption, new_id
+from ..paths import resolved
 
 
 class FileStore:
     def __init__(self,root: Path):
-        self.root=root.resolve()
+        self.root=resolved(root)
 
     def resolve(self,relative: str) -> Path:
-        path=(self.root/relative).resolve()
+        path=resolved(self.root/relative)
         if not path.is_relative_to(self.root):
             raise StorageCorruption("Шлях поза сховищем")
         return path
@@ -48,3 +49,4 @@ class FileStore:
         # Concurrent append (or a crash) may leave only the first bytes of the
         # last character. Ignore that incomplete tail, not invalid inner bytes.
         return codecs.getincrementaldecoder('utf-8')().decode(path.read_bytes(), final=False)
+

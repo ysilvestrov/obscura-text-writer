@@ -7,6 +7,7 @@ from dataclasses import asdict, dataclass, field
 from pathlib import Path
 
 from ..domain import Scene, Story, VersionRef
+from ..paths import resolved
 
 
 @dataclass
@@ -40,7 +41,7 @@ def contained_path(root: Path, relative: str) -> Path:
     if not relative or path.is_absolute() or '..' in path.parts or path.drive or ':' in relative:
         raise ValueError('Unsafe relative path')
     candidate = root / path
-    if not candidate.resolve().is_relative_to(root.resolve()):
+    if not resolved(candidate).is_relative_to(resolved(root)):
         raise ValueError('Path outside the directory')
     for part in [candidate, *candidate.parents]:
         if part == root:
@@ -87,11 +88,11 @@ def readonly_database(path: Path):
     # A closed, checkpointed WAL database otherwise creates SHM/WAL on a read.
     wal = path.with_name(path.name + '-wal')
     immutable = '&immutable=1' if not wal.exists() or wal.stat().st_size == 0 else ''
-    return sqlite3.connect(path.resolve().as_uri() + '?mode=ro' + immutable, uri=True, timeout=5)
+    return sqlite3.connect(resolved(path).as_uri() + '?mode=ro' + immutable, uri=True, timeout=5)
 
 
 def check_integrity(root: Path) -> IntegrityReport:
-    root = Path(root).resolve()
+    root = resolved(root)
     report = IntegrityReport()
     database = root / 'storygen.sqlite3'
     if not database.is_file():
