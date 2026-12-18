@@ -396,7 +396,7 @@ fragments `memory_schema_bounds` і `memory_tracked` ті самі) і тих с
   типовим бюджетом може не вміститися в ліміт контексту;
 - заголовки розділів контексту (`ДОЗВОЛЕНІ LOCATION_IDS`, `ДОЗВОЛЕНІ PARTICIPANT_IDS`, `ДОЗВОЛЕНІ CHARACTER_IDS
   ДЛЯ НОВИХ СТАНІВ`) і далі називають списки ID словами v4, бо спільні з власними промптами `/4`. Інструкції в
-  них для wire v5 окремі (`context_labels.py`: `allowed_location_ids_v5`, `place_setting_rule_v5`,
+  них для wire v5 окремі (`context_labels.py`: `allowed_location_ids_v5`,
   `allowed_participant_ids_v5`) і просять `entity_ids` та `change`; власний `/4` отримує речення v4. Усунене
   відхилення: інструкції радили ключі v4 і для v5, а такий ключ у закритому `add[i]` відхиляється як `schema`;
 - оцінка вартості імпорту рукопису (`prose_memory_request` без `wire`) рахує запит v5 і для книги з власним
