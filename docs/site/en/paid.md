@@ -7,7 +7,7 @@ A paid version of Obscura Text Writer is in preparation. It gives what the sourc
 - **book series:** the next book continues the previous one with a snapshot of memory and characters, so book two knows what happened in book one — see [Book series](series.md);
 - **long prose:** books with parts and arcs and the Book structure panel — see [Parts and arcs](book-structure.md).
 
-Books of the series you have already written can be brought in with the [manuscript import](manuscript-import.md). If you write the prose yourself, in [the "I write myself" mode](workspace.md#the-i-write-myself-mode) the models keep the memory and check consistency but write no text.
+Books of the series you have already written can be brought in with the [manuscript import](manuscript-import.md). If you write the prose yourself, in [the "I write the prose" mode](workspace.md#the-i-write-the-prose-mode) the models keep the memory and check consistency but write no text.
 
 There is no release date yet.
 

@@ -112,24 +112,24 @@ To check the whole book, open the **☰ Story actions → Book validation (N)** 
 - A new book validation cancels the stopped checks of this story (of a scene or of the book), so an old plan is not continued. The dialog does not warn about this.
 - Pause, cancel, failure and repeat work the same as for a scene check.
 
-## The "I write myself" mode
+## The "I write the prose" mode
 
-In a story with the **I write myself** mode you write the prose. Models can draft the scene brief, keep the memory and check consistency with the Continuity Reader, but never write or rewrite the prose. You choose the mode in the new story form (**Who writes the texts**) or change it at any time in the story settings; texts already written do not change.
+In a story with the **I write the prose** mode the prose is yours. Models can draft the scene brief, keep the memory and check consistency with the Continuity Reader, but never write or rewrite the prose. You choose the mode in the new story form (**Who writes the texts**) or change it at any time in the story settings; texts already written do not change.
 
-![The workspace of a story in the "I write myself" mode: the main button "Write the prose"](../../images/site/en/workspace-author-desktop.png)
+![The workspace of a story in the "I write the prose" mode: the main button "Write the prose"](../../images/site/en/workspace-author-desktop.png)
 
 - On the **Plan**, **Brief** and **Draft** tabs the main button is **Write the prose**: it opens the **Prose** tab, where you write the scene. If the scene already has a draft (for example, one written before the mode change), the main button on the **Draft** tab is **Use as prose**.
 - There are no buttons that start a draft or an edit by a model: no **Edit current prose**, no runs of the whole scene or the rest of the story, no rewriting the draft from comments.
 - On the **Prose** tab the main button updates the scene memory, as in the other modes. Its tooltip shows what the Archivist's model receives ([what the model receives](memory.md#what-the-model-receives)).
 - Proposals of the Copyeditor model made before the mode change cannot be applied; a human editor's edits imported from a file can.
-- Obscura also checks the mode on its side: a run that writes prose is refused with the message: The story is in the "I write myself" mode: models do not write prose. Change the mode in the story settings. If you change the mode while a model is writing a draft, its answer is not saved, and the run stops with this reason.
+- Obscura also checks the mode on its side: a run that writes prose is refused with the message: The story is in the "I write the prose" mode: models do not write prose. Change the mode in the story settings. If you change the mode while a model is writing a draft, its answer is not saved, and the run stops with this reason.
 - A chat client in such a story can produce the scene brief and memory, but not a draft or an edit ([Chat clients (MCP)](mcp.md#who-writes-the-texts)).
 
 The mode does not prove authorship to third parties: it only keeps Obscura models and the chat from writing the prose of this story. Versions written by models before the mode change stay in the history.
 
 ## A story without Obscura models
 
-In a story whose texts the chat writes (**The chat writes**) or you write (**I write myself**), Obscura models may not be set up at all, as with stories on the Claude route. Then for a step without a role the main button is inactive, and instead of "Role is not configured" it says: "The chat does this step through MCP." The note under the material adds: "To run it here with an Obscura model, set up the role in the story settings." Such a story shows no model and call count line while there is no model to name, and a **The chat writes** story without a Scribe model has no rewrite of the draft from comments either. Once the role is set, the step works as usual. The Continuity Reader check is needed in every mode, so without its role it still says "Role is not configured: Continuity Reader".
+In a story whose texts the chat writes (**The chat writes**) or you write (**I write the prose**), Obscura models may not be set up at all, as with stories on the Claude route. Then for a step without a role the main button is inactive, and instead of "Role is not configured" it says: "The chat does this step through MCP." The note under the material adds: "To run it here with an Obscura model, set up the role in the story settings." Such a story shows no model and call count line while there is no model to name, and a **The chat writes** story without a Scribe model has no rewrite of the draft from comments either. Once the role is set, the step works as usual. The Continuity Reader check is needed in every mode, so without its role it still says "Role is not configured: Continuity Reader".
 
 ## Editor
 

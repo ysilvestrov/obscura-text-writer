@@ -64,7 +64,7 @@ Show one summary:
 **Writing mode:**
 - **`chat`** (default) — you write the texts;
 - **`obscura`** — Obscura's own models write them, and the author pays the provider;
-- **`author`** («Пишу сам» / "I write myself") — the author writes the prose; models (yours or Obscura's) only produce the brief and the memory and check consistency, never the draft or the edit.
+- **`author`** («Пишу сам» / "I write the prose") — the author writes the prose; models (yours or Obscura's) only produce the brief and the memory and check consistency, never the draft or the edit.
 
 If the author has not said, recommend `chat` and say why in one line.
 
