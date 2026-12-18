@@ -355,6 +355,26 @@ test('an entry from a scene in the trash is marked and keeps no silent anchor',a
   await expect(yard.locator('.location-entry[data-trashed="true"] p')).toHaveText('лавка під липою сцена в кошику · автор');
 });
 
+test('a migrated two-line entry is shown on one line and saved only after the author changes it',async({page,request})=>{
+  const fixture=await(await request.post('/test-locations?entries=true')).json();
+  await page.goto(`/stories/${fixture.story_id}/locations`);
+  const panel=page.locator('#locations-page #story-locations');
+  const general=()=>row(panel,'двір').locator('.location-entry-group[data-aspect="general"]');
+  await general().getByRole('button',{name:'Змінити'}).click();
+  const form=general().locator('form');
+  await expect(form.getByLabel('Текст відомості')).toHaveValue('Тісний двір. Липа біля воріт.');
+  // Untouched, the entry is never rewritten.
+  await expect(form.getByRole('button',{name:'Зберегти'})).toBeDisabled();
+  await form.getByLabel('Доступність').selectOption('from_scene');
+  await form.getByLabel('Сцена').selectOption({label:'2. Вечір'});
+  await expect(form.getByRole('button',{name:'Зберегти'})).toBeEnabled();
+  await form.getByRole('button',{name:'Зберегти'}).click();
+  await expect(page.locator('#notice')).toContainText('Відомість збережено.');
+  await expect(general().locator('.location-entry p')).toHaveText(['Тісний двір. Липа біля воріт. зі сцени 2. Вечір · автор']);
+  const data=await(await request.get(`/api/stories/${fixture.story_id}/locations`)).json();
+  expect(data.locations.find(card=>card.path==='двір').entries.filter(e=>e.aspect==='general').map(e=>e.text)).toEqual(['Тісний двір. Липа біля воріт.']);
+});
+
 test('a merge target names the single aspects its merged cards disagree on',async({page,request})=>{
   const fixture=await(await request.post('/test-locations')).json();
   await addElsewhere(request,fixture.story_id,'Квартира Джорджа','плитка','floor');

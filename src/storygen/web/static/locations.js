@@ -65,15 +65,19 @@ export function memoryLinkHref(storyId,sceneId,mode){
   return sceneId&&mode?base+'?'+new URLSearchParams({scene:sceneId,material:mode}):base;
 }
 
+// The line breaks of Python's str.splitlines(), which the server refuses in an entry.
+const LINE_BREAK=/\r\n|[\n\r\x0b\x0c\x1c\x1d\x1e\x85\u2028\u2029]/;
 // LOCATION-ENTRIES: the values of an entry form — a new entry (entry null) or the saved entry it edits. An entry is one
 // line; a description migrated into a `general` entry may still hold line breaks, which the one-line field would drop
-// and so glue the words: they become spaces.
+// and so glue the words: each break, with the spaces around it, becomes one space. The page saves that form only after
+// the author changes something (see the panel), so an untouched entry is never rewritten.
+const oneLine=text=>LINE_BREAK.test(text)?text.split(LINE_BREAK).map(line=>line.trim()).filter(Boolean).join(' '):text;
 export function entryDraft(cardId,entry){
-  return entry?{card:cardId,entry:entry.id,aspect:entry.aspect,text:entry.text.replace(/[^\S\r\n]*(?:\r\n|[\r\n])\s*/g,' '),
+  return entry?{card:cardId,entry:entry.id,aspect:entry.aspect,text:oneLine(entry.text),
     availability:entry.availability,scene:entry.available_from_scene_id||''}
     :{card:cardId,entry:null,aspect:'general',text:'',availability:'timeless',scene:''};
 }
-const sameValues=(a,b)=>a.aspect===b.aspect&&a.text===b.text&&a.availability===b.availability
+export const sameValues=(a,b)=>a.aspect===b.aspect&&a.text===b.text&&a.availability===b.availability
   &&(a.availability!=='from_scene'||a.scene===b.scene);
 
 // Typed entries still worth keeping after a change: a new entry with text on an unmerged card that exists (a merge or

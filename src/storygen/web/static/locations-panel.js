@@ -9,7 +9,7 @@ import {confirmDialog} from './dialogs.js';
 import {offerInvalidation} from './link-invalidation.js';
 import {returnLink} from './workspace-links.js';
 import {ASPECTS,aspectLabel,conflictRows,disagreementLabels,entryAnchor,entryBody,entryDraft,entryGroups,glueOptions,glueRows,hasDrafts,
-  liveDrafts,locationRows,mergeTargets,suggestionRows} from './locations.js';
+  liveDrafts,locationRows,mergeTargets,sameValues,suggestionRows} from './locations.js';
 
 const page=document.querySelector('#locations-page');
 const storyId=page?.dataset.storyId||null;
@@ -45,15 +45,24 @@ function entryForm(row,entry){
   for(const item of scenes){const o=node('option',()=>`${item.position+1}. ${item.title}`);o.value=item.id;scene.append(o)}
   scene.value=scenes.some(item=>item.id===values.scene)?values.scene:'';  // a scene in the trash is not offered: the author picks again
   const sceneField=field(()=>t('locations.entry.scene'),scene);
-  const sync=()=>{
+  // An edit is saved only after the author changes the form as it was shown (a scene in the trash already shows as none):
+  // a migrated multi-line entry is shown on one line, and an untouched one is never rewritten.
+  const shown=entry?{...entryDraft(row.id,entry)}:null;
+  if(shown)shown.scene=scenes.some(item=>item.id===shown.scene)?shown.scene:'';
+  const typedValues=()=>({card:row.id,entry:entry?entry.id:null,aspect:aspect.value,text:text.value,availability:availability.value,scene:scene.value});
+  const submit=node('button',()=>t(entry?'locations.entry.save':'locations.entry.add_do'));submit.type='submit';
+  const showState=()=>{
     text.maxLength=aspect.value==='general'?2000:300;sceneField.hidden=availability.value!=='from_scene';
-    const typed={card:row.id,entry:entry?entry.id:null,aspect:aspect.value,text:text.value,availability:availability.value,scene:scene.value};
-    if(liveDrafts(new Map([[key,typed]]),data).size)drafts.set(key,typed);else drafts.delete(key);
+    submit.disabled=busy||!!shown&&sameValues(typedValues(),shown);
   };
-  text.maxLength=aspect.value==='general'?2000:300;sceneField.hidden=availability.value!=='from_scene';
+  const sync=()=>{
+    const typed=typedValues();
+    if(liveDrafts(new Map([[key,typed]]),data).size)drafts.set(key,typed);else drafts.delete(key);
+    showState();
+  };
+  showState();
   aspect.onchange=sync;text.oninput=sync;availability.onchange=sync;scene.onchange=sync;
-  const actions=node('div',null,'actions');
-  const submit=node('button',()=>t(entry?'locations.entry.save':'locations.entry.add_do'));submit.type='submit';submit.disabled=busy;actions.append(submit);
+  const actions=node('div',null,'actions');actions.append(submit);
   if(entry)actions.append(button(()=>t('locations.cancel'),()=>{editing.delete(key);drafts.delete(key);draw()}));
   form.onsubmit=event=>{event.preventDefault();void saveEntry(row,entry,key,entryBody({aspect,text,availability,scene}))};
   form.append(field(()=>t('locations.entry.aspect'),aspect),field(()=>t('locations.entry.text')+' — '+row.path,text),

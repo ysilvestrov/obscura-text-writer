@@ -413,7 +413,8 @@ def main():
             # search gave it (`location_source='model'`).
             # `entries` (LOCATION-ENTRIES): «Квартира Джорджа / вітальня» holds «покриття підлоги: плитка» with an open
             # conflict «лінолеум» and an entry whose text carries markup; «двір» holds an entry «зі сцени» of a third scene
-            # «Ніч», which then goes to the trash.
+            # «Ніч», which then goes to the trash, and the two-line description «Тісний двір. / Липа біля воріт.» moved into
+            # `general` by migration 008.
             from storygen.domain import SceneCreate, StoryCreate
             from storygen.memory.journal import MemoryJournal, _add_event
             story = repo.create_story(StoryCreate(title='Пристань'))
@@ -450,6 +451,10 @@ def main():
                     store._write(db, card.model_copy(update={'conflicts': [LocationConflict(
                         id='lc_floor', aspect='floor', entry_id=floor, text='лінолеум', quote='на лінолеумі',
                         scene_id=first.id, origin='memory')]}))
+                    # A description written before LOCATION-ENTRIES, two lines, which migration 008 moves into `general`.
+                    store._write(db, store.load_locations(db, story.id)[yard].model_copy(
+                        update={'description': 'Тісний двір.\nЛипа біля воріт.'}))
+                    store.backfill_entries(db)
                 store.change_locations(repo, story.id, repo.get_story(story.id).revision, seed)
                 repo.set_scene_trashed(story.id, night.id, repo.get_scene(night.id).revision, restore=False)
             if glue:

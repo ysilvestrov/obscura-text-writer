@@ -87,6 +87,11 @@ console.log('page ok');
   assert.deepEqual(m.entryDraft('a',null),{card:'a',entry:null,aspect:'general',text:'',availability:'timeless',scene:''});
   // A description migrated into a `general` entry may hold line breaks; the one-line field gets spaces, not glued words.
   assert.deepEqual(m.entryDraft('a',{...saved,aspect:'general',text:'Тісна.\r\n  Один монітор\nі лампа'}).text,'Тісна. Один монітор і лампа');
+  // Every separator Python's str.splitlines() splits on is a line break here too.
+  assert.deepEqual(['\n','\r','\r\n','\x0b','\x0c','\x1c','\x1d','\x1e','\x85','\u2028','\u2029']
+    .map(separator=>m.entryDraft('a',{...saved,aspect:'general',text:'а '+separator+' б'}).text),
+    ['а б','а б','а б','а б','а б','а б','а б','а б','а б','а б','а б']);
+  assert.equal(m.entryDraft('a',{...saved,text:'одна  лінія\tз табом'}).text,'одна  лінія\tз табом','a one-line text is left as it is');
   assert.deepEqual(m.entryDraft('a',{...saved,availability:'from_scene',available_from_scene_id:'s3'}),
     {card:'a',entry:'e1',aspect:'floor',text:'плитка',availability:'from_scene',scene:'s3'});
   console.log('drafts ok');
