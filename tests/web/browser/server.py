@@ -406,26 +406,23 @@ def main():
             return {'story_id': story.id, 'scene_id': scenes[21].id}
 
         @app.post('/test-locations')
-        def locations_fixture(model: bool = False, glue: bool = False, detail: bool = False):
+        def locations_fixture(model: bool = False, glue: bool = False, entries: bool = False):
             # MEMORY-LOCATIONS-S07: two scenes with a typo look-alike («Квартира Джорджа» / «Квартира Джоржа») and a nested
             # room; scene 1 has prose and a memory fact, so the memory table can change an entry type (neutral text).
             # `model` (MEMORY-LOCATIONS-S08): a third scene «Ніч» without a plan place holds «двір», a place a prose
             # search gave it (`location_source='model'`).
-            # `detail` (LOCATION-DETAILS-S04): scene 1 also holds a state without characters «Чайник на плиті» and a fact
-            # whose text carries markup («Напис <img> на дверях»), both with the places of the scene.
+            # `entries` (LOCATION-ENTRIES): «Квартира Джорджа / вітальня» holds «покриття підлоги: плитка» with an open
+            # conflict «лінолеум» and an entry whose text carries markup; «двір» holds an entry «зі сцени» of a third scene
+            # «Ніч», which then goes to the trash.
             from storygen.domain import SceneCreate, StoryCreate
             from storygen.memory.journal import MemoryJournal, _add_event
             story = repo.create_story(StoryCreate(title='Пристань'))
             first = repo.create_scene(story.id, SceneCreate(title='Ранок', beats='Локація: Квартира Джорджа / вітальня', character_ids=[]))
             repo.create_scene(story.id, SceneCreate(title='Вечір', beats='Локація: Квартира Джоржа, двір', character_ids=[]))
-            text = 'Чайник закипів на плиті.' + (' Чайник на плиті. Напис <img> на дверях.' if detail else '')
-            prose = repo.save_version(story.id, first.id, 'manual', text, [])
+            prose = repo.save_version(story.id, first.id, 'manual', 'Чайник закипів на плиті.', [])
             repo.set_head(first.id, 'prose', prose.id, repo.get_scene(first.id).revision)
             places = repo.get_scene(first.id).location_ids
             events = [_add_event('facts', 'Чайник закипів', prose.id, 'Чайник закипів на плиті.', 0, location_ids=places)]
-            if detail:
-                events += [_add_event('character_states', 'Чайник на плиті', prose.id, 'Чайник на плиті.', 0, location_ids=places),
-                           _add_event('facts', 'Напис <img> на дверях', prose.id, 'Напис <img> на дверях.', 0, location_ids=places)]
             journal = MemoryJournal(schema_version=3, source_prose_ids=[prose.id], events=events)
             memory = repo.save_version(story.id, first.id, 'memory', journal.model_dump_json(), [prose.id])
             repo.set_head(first.id, 'memory', memory.id, repo.get_scene(first.id).revision)
@@ -438,6 +435,23 @@ def main():
                     row.update(location_ids=[location_id(story.id, normalize(('двір',)))], location_source='model')
                     db.execute('UPDATE scenes SET payload=? WHERE id=?', (_json.dumps(row, ensure_ascii=False), night.id))
                 repo.db.bump_generation()
+            if entries:
+                from storygen.location_entries import LocationConflict
+                from storygen.storage import locations as store
+                night = repo.create_scene(story.id, SceneCreate(title='Ніч', beats='Дії: тиша.', character_ids=[]))
+                cards = {c['path']: c['id'] for c in store.locations_view(repo, story.id)['locations']}
+                room, yard = cards['Квартира Джорджа / вітальня'], cards['двір']
+                def seed(db):
+                    floor = store.add_entry(db, story.id, room, 'floor', 'плитка', 'timeless', None)
+                    store.add_entry(db, story.id, room, 'general', 'Напис <img> на дверях', 'timeless', None)
+                    store.add_entry(db, story.id, yard, 'furniture', 'лавка під липою', 'from_scene', night.id)
+                    # PR 1 has no writer of conflicts (place_setting comes in PR 2): one is written as the store keeps it.
+                    card = store.load_locations(db, story.id)[room]
+                    store._write(db, card.model_copy(update={'conflicts': [LocationConflict(
+                        id='lc_floor', aspect='floor', entry_id=floor, text='лінолеум', quote='на лінолеумі',
+                        scene_id=first.id, origin='memory')]}))
+                store.change_locations(repo, story.id, repo.get_story(story.id).revision, seed)
+                repo.set_scene_trashed(story.id, night.id, repo.get_scene(night.id).revision, restore=False)
             if glue:
                 # MEMORY-LOCATIONS-S11: scene «Кава» names one place with a comma inside, which the parse cuts in two.
                 repo.create_scene(story.id, SceneCreate(title='Кава', beats='Локація: Бар, в якому пахне кавою, вулиця', character_ids=[]))
