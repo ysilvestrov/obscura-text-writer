@@ -168,7 +168,7 @@ def test_scene_without_locations_has_no_section_and_no_new_selectors(tmp_path):
     bundle = build_context(repo, scene.id, 'brief', role())
     assert HEAD not in bundle.user_text
     fields = {s.field for s in bundle.dependency_snapshot.selectors}
-    assert not fields & {'location_neighbourhood', 'location_context', 'location_ids'}
+    assert not fields & {'location_neighbourhood', 'location_entries', 'location_ids'}
 
 
 def saved(repo, story, scene, kind, bundle):
@@ -185,13 +185,13 @@ def memory_version(repo, story, scene):
 
 
 @pytest.mark.req('MEMORY-LOCATIONS')
-def test_description_change_stales_brief_of_scenes_that_show_it_only(tmp_path):
+def test_entry_change_stales_brief_of_scenes_that_show_it_only(tmp_path):
     repo, story, scene, second = setup(tmp_path)
     brief = saved(repo, story, scene, 'brief', build_context(repo, scene.id, 'brief', role()))
-    write(repo, lambda db: legacy_description(db, story.id, lid(story, 'Ліс'), 'Темний ліс.'))
+    write(repo, lambda db: put_entries(db, story.id, lid(story, 'Ліс'), ('walls', 'мох', None)))
     assert stale_fields(repo, story, brief) == set()
-    write(repo, lambda db: legacy_description(db, story.id, lid(story, 'Дім'), 'Старий дім.'))
-    assert 'location_context' in stale_fields(repo, story, brief)
+    write(repo, lambda db: put_entries(db, story.id, lid(story, 'Дім'), ('walls', 'сірі', None)))
+    assert stale_fields(repo, story, brief) == {'location_entries'}
 
 
 @pytest.mark.req('MEMORY-LOCATIONS')
@@ -300,12 +300,12 @@ def test_mcp_locations_entries(tmp_path):
 def test_manual_snapshot_has_the_location_selectors(tmp_path):
     from storygen.generation.dependencies import _manual_snapshot
     repo, story, scene, _ = setup(tmp_path)
-    write(repo, lambda db: legacy_description(db, story.id, lid(story, 'Дім'), 'Старий дім.'))
+    write(repo, lambda db: put_entries(db, story.id, lid(story, 'Дім'), ('walls', 'сірі', None)))
     scene = repo.get_scene(scene.id)
     author = {s.field for s in _manual_snapshot(repo, scene, 'prose').selectors}
     mcp = {s.field for s in _manual_snapshot(repo, scene, 'draft', day_selectors=True).selectors}
-    assert 'location_neighbourhood' in author and 'location_context' not in author
-    assert {'location_neighbourhood', 'location_context'} <= mcp
+    assert 'location_neighbourhood' in author and 'location_entries' not in author
+    assert {'location_neighbourhood', 'location_entries'} <= mcp
 
 
 @pytest.mark.req('MEMORY-LOCATIONS')

@@ -462,10 +462,10 @@ def build_context(repo,scene_id: str,stage: str,settings: RoleSettings,*,editor_
         add(label('canon',language),story.canon_version_id)
     character_text,character_warnings,character_refs=character_material(repo,story,scene)
     if character_text:sections.append(character_text)
-    from ..storage.locations import scene_entry_rows, shown_locations, view_locations
+    from ..storage.locations import scene_entry_rows
     # MEMORY-LOCATIONS-S06: author descriptions of the scene's places for the planner and the writer (never memory).
-    shown=shown_locations(view_locations(repo),scene.location_ids)
-    if shown:sections.append(label('scene_locations',language)+'\n'+'\n'.join(location_lines(scene_entry_rows(repo,scene),language)))
+    rows=scene_entry_rows(repo,scene)
+    if rows:sections.append(label('scene_locations',language)+'\n'+'\n'.join(location_lines(rows,language)))
     warnings.extend(character_warnings);refs.extend(character_refs)
     from ..characters.acquaintance import acquaintance_material
     acquaintance_text,acquaintance_warnings=acquaintance_material(repo,story,scene,stage)

@@ -90,12 +90,12 @@
     {
       "id": "MEMORY-LOCATIONS-S06",
       "requirement": "MEMORY-LOCATIONS",
-      "scope": "Розділ «ЛОКАЦІЇ СЦЕНИ» в brief/draft/повному edit, без нього в memory й edit латками, англійська мітка, сцена без локацій, застарілість за описом, поле locations у MCP writing-context і його відбиток, селектори локацій знімка ручного збереження.",
+      "scope": "Розділ «ЛОКАЦІЇ СЦЕНИ» в brief/draft/повному edit, без нього в memory й edit латками, англійська мітка, сцена без локацій, застарілість за відомостями, `scene/location_entries` у знімку, поле locations у MCP writing-context і його відбиток, селектори локацій знімка ручного збереження.",
       "tests": [
         "tests/generation/test_location_context.py::test_section_lists_scene_locations_with_ancestors_and_entries",
         "tests/generation/test_location_context.py::test_memory_and_patches_get_no_section_and_english_label",
         "tests/generation/test_location_context.py::test_scene_without_locations_has_no_section_and_no_new_selectors",
-        "tests/generation/test_location_context.py::test_description_change_stales_brief_of_scenes_that_show_it_only",
+        "tests/generation/test_location_context.py::test_entry_change_stales_brief_of_scenes_that_show_it_only",
         "tests/generation/test_location_context.py::test_writing_context_lists_locations_and_an_entry_changes_the_fingerprint",
         "tests/generation/test_location_context.py::test_manual_snapshot_has_the_location_selectors",
         "tests/generation/test_location_context.py::test_brief_shows_entries_under_places",
@@ -104,7 +104,11 @@
         "tests/generation/test_location_context.py::test_scene_without_entries_has_the_old_request",
         "tests/generation/test_location_context.py::test_memory_records_with_a_place_stay_in_memory",
         "tests/generation/test_location_context.py::test_version_saved_with_the_retired_location_details_selector_stays_fresh",
-        "tests/generation/test_location_context.py::test_mcp_locations_entries"
+        "tests/generation/test_location_context.py::test_mcp_locations_entries",
+        "tests/storage/test_location_entries_snapshot.py::test_snapshot_records_sorted_aspect_text_pairs_per_shown_path",
+        "tests/storage/test_location_entries_snapshot.py::test_new_entry_stales_a_non_current_brief_but_not_the_head",
+        "tests/storage/test_location_entries_snapshot.py::test_entry_of_a_place_the_scene_does_not_show_stales_nothing",
+        "tests/storage/test_location_entries_snapshot.py::test_old_location_context_selector_is_not_compared"
       ]
     },
     {

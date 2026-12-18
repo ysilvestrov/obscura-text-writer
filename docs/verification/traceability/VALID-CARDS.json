@@ -46,9 +46,13 @@
     {
       "id": "VALID-CARDS-S05",
       "requirement": "VALID-CARDS",
-      "scope": "Зміни локацій: dependent_scene_ids за показаними локаціями й околицею до/після; dismiss і незмінний опис — порожньо.",
+      "scope": "Зміни локацій: dependent_scene_ids за показаними відомостями місць і околицею до/після; відомість батьківської картки зачіпає вкладені місця; сцена без завдання, dismiss і незмінна відомість — порожньо.",
       "tests": [
-        "tests/web/test_card_invalidation.py::test_location_change_reports_dependent"
+        "tests/web/test_card_invalidation.py::test_location_change_reports_dependent",
+        "tests/storage/test_location_entries_snapshot.py::test_entry_change_lists_dependent_scenes",
+        "tests/storage/test_location_entries_snapshot.py::test_entry_change_on_a_parent_card_reaches_the_scenes_of_places_inside_it",
+        "tests/storage/test_location_entries_snapshot.py::test_entry_change_on_a_card_whose_scene_has_no_brief_lists_nothing",
+        "tests/storage/test_location_entries_snapshot.py::test_rewriting_an_entry_with_the_same_aspect_and_text_lists_nothing"
       ],
       "manual": {
         "procedure": "docs/verification/manual.md#card-invalidation-browser",

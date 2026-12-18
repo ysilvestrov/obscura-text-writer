@@ -315,19 +315,22 @@ def scene_cards(cards: dict[str,StoryLocation], location_ids) -> list[str]:
     return out
 
 
-def shown_locations(cards: dict[str,StoryLocation], location_ids) -> list[list[str]]:
-    """[path, description] of scene_cards: what «ЛОКАЦІЇ СЦЕНИ» shows."""
-    return [[cards[id].path,cards[id].description] for id in scene_cards(cards,location_ids)]
+def entry_rows(cards: dict[str,StoryLocation], scenes, scene):
+    """[(path, entries)] of scene_cards: the setting entries available to the scene (LOCATION-ENTRIES) under each place.
+    `scenes` are the active scenes of the book: their positions place the anchors of entries."""
+    from ..location_entries import current_entries
+    ids=scene_cards(cards,scene.location_ids)
+    entries=current_entries(cards,ids,{s.id:s.position for s in scenes},scene.position)
+    return [(cards[id].path,entries[id]) for id in ids]
 
 
 def scene_entry_rows(view, scene):
-    """[(path, entries)] of scene_cards: the setting entries available to the scene (LOCATION-ENTRIES) under each place.
-    Positions are those of the active scenes of the book."""
-    from ..location_entries import current_entries
-    cards=view_locations(view);ids=scene_cards(cards,scene.location_ids)
-    positions={s.id:s.position for s in view.list_scenes(scene.story_id)}
-    entries=current_entries(cards,ids,positions,scene.position)
-    return [(cards[id].path,entries[id]) for id in ids]
+    return entry_rows(view_locations(view),view.list_scenes(scene.story_id),scene)
+
+
+def entries_value(rows) -> dict[str,list[list[str]]]:
+    """The `scene/location_entries` selector value: path -> sorted [aspect, text] of the shown entries."""
+    return {path:sorted([entry.aspect,entry.text] for entry in entries) for path,entries in rows}
 
 
 def backfill(db):
@@ -383,7 +386,7 @@ def change_locations(repo, story_id: str, expected_revision: int, action) -> dic
 
 
 def _shown_by_scene(db, story_id: str) -> dict[str,tuple]:
-    """{scene id: («ЛОКАЦІЇ СЦЕНИ» rows, location neighbourhood)} of the active scenes in book order: a scene depends on
+    """{scene id: («ЛОКАЦІЇ СЦЕНИ» entries per place, location neighbourhood)} of the active scenes in book order: a scene depends on
     a location change when what its context shows changes (its own card, a merge target or an ancestor's description)
     or the neighbourhood that selects nearby memory changes (a card merged into one of its places). Only scenes with a
     brief: without one Z1 and Z2 are missing and the invalidation would write nothing."""
@@ -391,5 +394,6 @@ def _shown_by_scene(db, story_id: str) -> dict[str,tuple]:
     cards=load_locations(db,story_id)
     scenes=[Scene.model_validate_json(r[0]) for r in db.execute(
         'SELECT payload FROM scenes WHERE story_id=? ORDER BY position,id',(story_id,))]
-    return {scene.id:(shown_locations(cards,scene.location_ids),sorted(scene_neighbourhood(cards,scene.location_ids)))
-            for scene in scenes if not scene.trashed_at and scene.heads.get('brief')}
+    active=[scene for scene in scenes if not scene.trashed_at]
+    return {scene.id:(entries_value(entry_rows(cards,active,scene)),sorted(scene_neighbourhood(cards,scene.location_ids)))
+            for scene in active if scene.heads.get('brief')}
