@@ -157,14 +157,18 @@ def split_location(db, story_id: str, id: str):
 
 
 def backfill_entries(db):
-    """Migration 008: a non-empty description becomes one `general` entry (timeless, the author's) and the description
-    is emptied; a card without a description is not rewritten."""
+    """Migration 008: a description becomes one `general` entry (timeless, the author's, its text stripped) and the
+    description is emptied; a whitespace-only description is only emptied (no entry); a card without a description
+    is not rewritten."""
     import hashlib
     for row in db.execute('SELECT payload FROM story_locations ORDER BY rowid').fetchall():
         card=StoryLocation.model_validate_json(row[0])
         if not card.description:continue
+        text=card.description.strip()
+        if not text:
+            _write(db,card.model_copy(update={'description':''}));continue
         id='le_'+hashlib.sha256((card.id+':description').encode('utf-8')).hexdigest()[:24]
-        entry=LocationEntry(id=id,aspect='general',text=card.description,availability='timeless',origin='author')
+        entry=LocationEntry(id=id,aspect='general',text=text,availability='timeless',origin='author')
         _write(db,card.model_copy(update={'description':'','entries':[entry,*card.entries]}))
 
 
@@ -325,7 +329,7 @@ def entry_rows(cards: dict[str,StoryLocation], scenes, scene):
 
 
 def scene_entry_rows(view, scene):
-    return entry_rows(view_locations(view),view.list_scenes(scene.story_id),scene)
+    return entry_rows(view_locations(view),view.peek_scenes(scene.story_id),scene)
 
 
 def entries_value(rows) -> dict[str,list[list[str]]]:

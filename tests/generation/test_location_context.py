@@ -110,6 +110,18 @@ def test_section_lists_scene_locations_with_ancestors_and_entries(tmp_path):
 
 
 @pytest.mark.req('MEMORY-LOCATIONS')
+def test_rewrite_shows_the_entries_section(tmp_path):
+    repo, story, scene, _ = setup(tmp_path)
+    write(repo, lambda db: put_entries(db, story.id, lid(story, 'Дім'), ('walls', 'сірі', None)))
+    write(repo, lambda db: put_entries(db, story.id, lid(story, 'Дім', 'кухня'), ('furniture', 'стіл', None)))
+    scene = with_brief(repo, story, scene)
+    draft = repo.save_version(story.id, scene.id, 'draft', 'Юлія чекала.', [])
+    repo.set_head(scene.id, 'draft', draft.id, repo.get_scene(scene.id).revision)
+    text = build_context(repo, scene.id, 'rewrite', role(), editor_source_id=draft.id).user_text
+    assert section(text) == '— Дім\n  · стіни: сірі\n— Дім / кухня\n  · меблі: стіл'
+
+
+@pytest.mark.req('MEMORY-LOCATIONS')
 def test_brief_shows_entries_under_places(tmp_path):
     repo, story, first, second, kitchen = kitchen_book(tmp_path)
     write(repo, lambda db: put_entries(db, story.id, lid(story, 'Дім'), ('walls', 'сірі', None)))

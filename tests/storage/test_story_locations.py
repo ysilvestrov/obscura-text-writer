@@ -233,3 +233,11 @@ def test_migration_leaves_an_empty_description_card_byte_identical(tmp_path):
     with sqlite3.connect(root/'storygen.sqlite3') as raw:
         after=raw.execute('SELECT payload FROM story_locations WHERE id=?',(card_id,)).fetchone()[0]
     assert after==before
+
+
+def test_migration_clears_a_whitespace_only_description_without_an_entry(tmp_path):
+    root,story,card_id=at_version_7(tmp_path,'   ')
+    with Repository(root).db.connection() as db:
+        card=store.load_locations(db,story.id)[card_id]
+        assert db.execute('PRAGMA user_version').fetchone()[0]==SCHEMA_VERSION
+    assert (card.description,card.entries)==('',[])

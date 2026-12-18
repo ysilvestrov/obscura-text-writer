@@ -90,9 +90,10 @@
     {
       "id": "MEMORY-LOCATIONS-S06",
       "requirement": "MEMORY-LOCATIONS",
-      "scope": "Розділ «ЛОКАЦІЇ СЦЕНИ» в brief/draft/повному edit, без нього в memory й edit латками, англійська мітка, сцена без локацій, застарілість за відомостями, `scene/location_entries` у знімку, поле locations у MCP writing-context і його відбиток, селектори локацій знімка ручного збереження.",
+      "scope": "Розділ «ЛОКАЦІЇ СЦЕНИ» в brief/draft/повному edit/rewrite, без нього в memory й edit латками, англійська мітка, сцена без локацій, застарілість за відомостями, `scene/location_entries` у знімку, поле locations у MCP writing-context і його відбиток, селектори локацій знімка ручного збереження.",
       "tests": [
         "tests/generation/test_location_context.py::test_section_lists_scene_locations_with_ancestors_and_entries",
+        "tests/generation/test_location_context.py::test_rewrite_shows_the_entries_section",
         "tests/generation/test_location_context.py::test_memory_and_patches_get_no_section_and_english_label",
         "tests/generation/test_location_context.py::test_scene_without_locations_has_no_section_and_no_new_selectors",
         "tests/generation/test_location_context.py::test_entry_change_stales_brief_of_scenes_that_show_it_only",

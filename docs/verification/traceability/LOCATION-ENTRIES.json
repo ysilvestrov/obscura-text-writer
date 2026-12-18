@@ -4,7 +4,7 @@
     {
       "id": "LOCATION-ENTRIES-S01",
       "requirement": "LOCATION-ENTRIES",
-      "scope": "Модель відомості й межі за аспектом, джерела й доступність, ремонт однозначного аспекту найпізнішим якорем, відомість у кошику, розбіжність злиття незалежно від позиції сцени (власні відомості цілі, найраніший якір групи, згода текстів, транзитивне злиття), порожній payload без змін, міграція 008 (повний опис у `general`, порожній не переписується, версія 8), відмова запису опису.",
+      "scope": "Модель відомості й межі за аспектом, джерела й доступність, ремонт однозначного аспекту найпізнішим якорем, відомість у кошику, розбіжність злиття незалежно від позиції сцени (власні відомості цілі, найраніший якір групи, згода текстів, транзитивне злиття), порожній payload без змін, міграція 008 (повний опис у `general`, порожній не переписується, лише з пробілів стає порожнім без відомості, версія 8), відмова запису опису.",
       "tests": [
         "tests/test_location_entries.py::test_entry_text_limit_by_aspect",
         "tests/test_location_entries.py::test_from_scene_needs_scene_and_timeless_has_none",
@@ -32,13 +32,14 @@
         "tests/storage/test_story_locations.py::test_schema_version_is_8",
         "tests/storage/test_story_locations.py::test_migration_moves_a_full_description_losslessly",
         "tests/storage/test_story_locations.py::test_migration_leaves_an_empty_description_card_byte_identical",
+        "tests/storage/test_story_locations.py::test_migration_clears_a_whitespace_only_description_without_an_entry",
         "tests/web/test_locations_api.py::test_put_description_is_refused"
       ]
     },
     {
       "id": "LOCATION-ENTRIES-S02",
       "requirement": "LOCATION-ENTRIES",
-      "scope": "Розділ «ЛОКАЦІЇ СЦЕНИ» з відомостями (uk/en, предки, пізніша сцена, межа 2000 символів тексту з пропуском і рядок «…ще N»), незмінений запит без відомостей, пам’ять з місцем у відборі, MCP `locations[{path, entries}]` і відбиток, селектор `scene/location_entries` (відсортовані пари, `[]` для картки без відомостей), застарілість не-поточних версій, залежні сцени, старі селектори не порівнюються.",
+      "scope": "Розділ «ЛОКАЦІЇ СЦЕНИ» з відомостями в brief, draft, повному edit і rewrite (uk/en, предки, пізніша сцена, межа 2000 символів тексту з пропуском і рядок «…ще N»), незмінений запит без відомостей, пам’ять з місцем у відборі, MCP `locations[{path, entries}]` і відбиток, селектор `scene/location_entries` (відсортовані пари, `[]` для картки без відомостей), застарілість не-поточних версій, залежні сцени, старі селектори не порівнюються.",
       "tests": [
         "tests/test_location_entries.py::test_lines_and_limit",
         "tests/test_location_entries.py::test_lines_english_and_path_without_entries",
@@ -46,6 +47,7 @@
         "tests/test_location_entries.py::test_entry_past_the_limit_is_skipped_and_later_ones_that_fit_are_shown",
         "tests/test_location_entries.py::test_long_ancestor_entry_does_not_hide_the_scene_place",
         "tests/generation/test_location_context.py::test_section_lists_scene_locations_with_ancestors_and_entries",
+        "tests/generation/test_location_context.py::test_rewrite_shows_the_entries_section",
         "tests/generation/test_location_context.py::test_brief_shows_entries_under_places",
         "tests/generation/test_location_context.py::test_entry_from_a_later_scene_is_not_shown_to_an_earlier_one",
         "tests/generation/test_location_context.py::test_english_request_labels_entries_and_the_closing_line",
