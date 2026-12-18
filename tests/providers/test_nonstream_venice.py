@@ -81,9 +81,17 @@ def test_the_whole_answer_gets_a_300_second_read_timeout_and_errors_stay_generat
 def test_cancel_returns_at_once_and_the_late_answer_closes_the_budget_record(monkeypatch, accounted_call):
     monkeypatch.setenv('VENICE_API_KEY', 'test')
     release = threading.Event()
+    cancel = threading.Event()
+    posts = []
+    cancelled_at = []
     def handler(request):
         if request.method == 'GET':
             return httpx.Response(200, json={'data': [model()]})
+        # Cancel only once the whole-answer request is in flight: a wall-clock timer raced the cold import of the
+        # SDK's resources in a fresh process and cancelled before the request was sent.
+        posts.append(request.url.path)
+        cancelled_at.append(time.monotonic())
+        cancel.set()
         release.wait(5)
         return httpx.Response(200, json=completion())
     accounting = accounted_call('venice', 'qwen-test')
@@ -93,13 +101,11 @@ def test_cancel_returns_at_once_and_the_late_answer_closes_the_budget_record(mon
         finished.append(kwargs)
         return original(*args, **kwargs)
     accounting.finish = spy
-    cancel = threading.Event()
-    threading.Timer(0.3, cancel.set).start()
     with httpx.Client(transport=httpx.MockTransport(handler)) as client:
-        started = time.monotonic()
         events = list(build_generation_gateway(context().settings.provider, client, accounting).stream(context(), cancel))
-        elapsed = time.monotonic()-started
-        assert events[-1].type == 'cancelled' and elapsed < 2
+        returned_at = time.monotonic()
+        assert posts == ['/api/v1/chat/completions']
+        assert events[-1].type == 'cancelled' and returned_at-cancelled_at[0] < 2
         assert finished == []
         release.set()
         deadline = time.monotonic()+3
