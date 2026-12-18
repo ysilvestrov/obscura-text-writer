@@ -57,7 +57,7 @@ export function mountChangeReview({host,state,api,json,notice,onApplied,onQueued
   const chosen=()=>new Set(choices.flatMap(c=>c.checked?c.editIndices:c.indeterminate?c.partial:[]));
   function toggleSplit(group,on){if(reason().trim())return;const keep=chosen();on?split.add(group):split.delete(group);render(current,keep)}
   function selectionChanged(){selectionEpoch++;if(!selectionReady())uiText(selectedText,"textContent",()=>(t("m_94bbf9a6cf09")));updateAvailability()}
-  function splitButton(key,onclick){const button=document.createElement('button');button.type='button';button.className='secondary copyedit-split-toggle';uiText(button,'textContent',key);button.onclick=event=>{event?.preventDefault();event?.stopPropagation();onclick()};toggles.push(button);return button}
+  function splitButton(key,onclick,className='copyedit-split-toggle'){const button=document.createElement('button');button.type='button';button.className='secondary '+className;uiText(button,'textContent',key);button.onclick=event=>{event?.preventDefault();event?.stopPropagation();onclick()};toggles.push(button);return button}
   function clearSelection(){proposalNote.hidden=true;assembled=null;selectionEpoch++;selectionLoading=false;uiText(selectedText,"textContent",()=>(''));uiText(warnings,"textContent",()=>(''));uiText(classificationInfo,"textContent",()=>(''))}
   const indices=()=>choices.flatMap(c=>c.checked?c.editIndices:[]).sort((a,b)=>a-b);
   const selectionKey=()=>JSON.stringify([indices(),[...variants].sort((a,b)=>a[0]-b[0])]);
@@ -132,10 +132,10 @@ export function mountChangeReview({host,state,api,json,notice,onApplied,onQueued
         if(editing===group){
           const field=document.createElement('textarea');field.className='copyedit-variant-field';field.rows=3;field.value=variants.get(group)??sentenceOf(edit.after_parts);uiAttr(field,'aria-label',()=>t('author_variant.field'));
           const actions=document.createElement('div');actions.className='copyedit-variant-actions';
-          actions.append(splitButton(()=>t('author_variant.done'),()=>setVariant(group,field.value)),splitButton(()=>t('author_variant.cancel'),stopVariant));
+          actions.append(splitButton(()=>t('author_variant.done'),()=>setVariant(group,field.value),'copyedit-variant-toggle'),splitButton(()=>t('author_variant.cancel'),stopVariant,'copyedit-variant-toggle'));
           block.append(field,actions);
         }else{
-          head.append(splitButton(()=>t('author_variant.revert'),()=>setVariant(group,null)));
+          head.append(splitButton(()=>t('author_variant.revert'),()=>setVariant(group,null),'copyedit-variant-toggle'));
           const mine=document.createElement('p');mine.className='copyedit-sentence';
           const label=document.createElement('span');label.className='copyedit-line-label';uiText(label,'textContent',()=>t('author_variant.label'));
           const text=document.createElement('ins');uiText(text,'textContent',()=>variants.get(group));mine.append(label,text);block.append(mine);
@@ -150,7 +150,7 @@ export function mountChangeReview({host,state,api,json,notice,onApplied,onQueued
       if(splittable||canVary(edit)){
         const head=document.createElement('div');head.className='copyedit-item-head';head.append(kind);
         const buttons=document.createElement('span');buttons.className='copyedit-item-actions';
-        if(canVary(edit))buttons.append(splitButton(()=>t('author_variant.edit'),()=>startVariant(group)));
+        if(canVary(edit))buttons.append(splitButton(()=>t('author_variant.edit'),()=>startVariant(group),'copyedit-variant-toggle'));
         if(splittable)buttons.append(splitButton(()=>t('edit_split.split',{p0:edit.units.length}),()=>toggleSplit(group,true)));
         head.append(buttons);content.append(head)
       }
