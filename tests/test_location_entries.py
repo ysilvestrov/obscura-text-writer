@@ -1,7 +1,8 @@
 import pytest
 from pydantic import ValidationError
 
-from storygen.location_entries import LocationConflict, LocationEntry, norm
+from storygen.location_entries import (LocationConflict, LocationEntry, anchor_position, current_entries,
+                                      location_lines, norm)
 from storygen.storage.locations import StoryLocation
 
 
@@ -41,3 +42,83 @@ def test_entries_round_trip_and_empty_sources_are_not_written():
 def test_norm():
     assert norm(' «Світла»  плитка… ')=='світла плитка'
     assert norm('Двері — з табличкою.')=='двері - з табличкою'
+
+
+POS={'s1':0,'s2':1,'s3':2,'s4':3,'s5':4}
+POS_WITHOUT_S3={k:v for k,v in POS.items() if k!='s3'}
+
+
+def e(aspect,text,scene=None,id=None):
+    return LocationEntry(id=id or f'e_{aspect}_{text}',aspect=aspect,text=text,origin='author',
+                         availability='from_scene' if scene else 'timeless',available_from_scene_id=scene)
+
+
+def card(id,entries,merged_into=None):
+    return StoryLocation(id=id,story_id='s',path=id,key=id,merged_into=merged_into,created_at='t',entries=entries)
+
+
+def texts(result):
+    return {cid:[(x.aspect,x.text) for x in items] for cid,items in result.items()}
+
+
+cards={'loc_k':card('loc_k',[e('floor','плитка'),e('floor','мармур','s3'),e('furniture','стіл','s4')])}
+merged_cards={
+    'loc_target':card('loc_target',[e('floor','плитка','s4')]),
+    'loc_old':card('loc_old',[e('floor','лінолеум')],merged_into='loc_target'),
+}
+
+
+def test_renovation_latest_anchor_wins():
+    assert texts(current_entries(cards,['loc_k'],POS,1))=={'loc_k':[('floor','плитка')]}
+    assert texts(current_entries(cards,['loc_k'],POS,2))=={'loc_k':[('floor','мармур')]}
+
+
+def test_entry_of_a_later_scene_is_not_shown_earlier():
+    assert texts(current_entries(cards,['loc_k'],POS,1))=={'loc_k':[('floor','плитка')]}
+
+
+def test_trashed_anchor_hides_the_entry():
+    assert texts(current_entries(cards,['loc_k'],POS_WITHOUT_S3,4))=={'loc_k':[('floor','плитка'),('furniture','стіл')]}
+
+
+def test_merge_disagreement_keeps_the_target_entry():
+    assert texts(current_entries(merged_cards,['loc_target'],POS,4))=={'loc_target':[('floor','плитка')]}
+
+
+def test_merge_disagreement_without_target_entry_takes_the_earliest_anchor():
+    cs={'t':card('t',[]),'a':card('a',[e('floor','лінолеум','s2')],'t'),'b':card('b',[e('floor','паркет','s1')],'t')}
+    assert texts(current_entries(cs,['t'],POS,4))=={'t':[('floor','паркет')]}
+
+
+def test_merge_agreement_takes_the_latest_anchor():
+    cs={'t':card('t',[e('floor','Плитка.','s1')]),'a':card('a',[e('floor','плитка','s3')],'t')}
+    assert [(x.id,x.text) for x in current_entries(cs,['t'],POS,4)['t']]==[('e_floor_плитка','плитка')]
+
+
+def test_multi_aspect_entries_all_stay_in_aspect_order():
+    cs={'t':card('t',[e('furniture','стіл',id='b'),e('layout','відкрите',id='z'),e('furniture','шафа','s2',id='a')])}
+    assert texts(current_entries(cs,['t'],POS,4))=={'t':[('layout','відкрите'),('furniture','стіл'),('furniture','шафа')]}
+
+
+def test_card_without_entries_is_present_and_empty():
+    assert current_entries({'t':card('t',[])},['t'],POS,0)=={'t':[]}
+
+
+def test_anchor_position():
+    assert anchor_position(e('floor','а'),POS)==-1
+    assert anchor_position(e('floor','а','s3'),POS)==2
+    assert anchor_position(e('floor','а','s3'),POS_WITHOUT_S3) is None
+
+
+def test_lines_and_limit():
+    assert location_lines([('Пентхаус / Кухня',[e('floor','плитка'),e('furniture','довга стільниця')])],'uk')==[
+        '— Пентхаус / Кухня','  · покриття підлоги: плитка','  · меблі: довга стільниця']
+    lines=location_lines([('Кухня',[e('furniture','х'*290) for _ in range(8)])],'uk')
+    assert lines[-1]=='…ще 2 (сторінка «Локації»)' and len(lines)==8
+
+
+def test_lines_english_and_path_without_entries():
+    assert location_lines([('Hall',[]),('Kitchen',[e('floor','tile')])],'en',limit=10)==[
+        '— Hall','— Kitchen','…1 more (Locations page)']
+    assert location_lines([('Hall',[]),('Kitchen',[e('floor','tile')])],'en')==[
+        '— Hall','— Kitchen','  · floor covering: tile']

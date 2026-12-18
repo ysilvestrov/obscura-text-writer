@@ -1,11 +1,16 @@
 """LOCATION-ENTRIES: the stable setting of a place (aspect + text + availability + origin) on a location card."""
 import re
 import unicodedata
-from typing import Literal
+from collections.abc import Mapping, Sequence
+from typing import TYPE_CHECKING, Literal
 
 from pydantic import Field, model_validator
 
 from .domain import DomainModel
+from .locations import canonical
+
+if TYPE_CHECKING:
+    from .storage.locations import StoryLocation
 
 ASPECTS = ('layout','floor','walls','ceiling','windows','doors','furniture','appliances','lighting','finish',
            'smell_sound','general')
@@ -63,3 +68,54 @@ def norm(text: str) -> str:
     text=unicodedata.normalize('NFC',text or '')
     text=re.sub(r'[‐-―−-]','-',text);text=re.sub(r"[’ʼ'`]","'",text);text=re.sub(r'[«»„“”"*_#]','',text)
     return re.sub(r'\s+',' ',text).strip().strip(' .…').lower()
+
+
+def anchor_position(entry: LocationEntry, positions: Mapping[str,int]) -> int | None:
+    """-1 for a timeless entry; the position of the anchor scene; None when it is not among the active scenes."""
+    if entry.availability=='timeless':return -1
+    return positions.get(entry.available_from_scene_id)
+
+
+def current_entries(cards: Mapping[str,'StoryLocation'], card_ids: Sequence[str], positions: Mapping[str,int],
+                    position: int) -> dict[str,list[LocationEntry]]:
+    """Entries available to a scene at `position` for each canonical card (its own and those of cards merged into it).
+    A single-valued aspect keeps one entry: the latest anchor; on a merge disagreement the target's own, else the earliest."""
+    merged={c.id:c.merged_into for c in cards.values()}
+    result={}
+    for cid in card_ids:
+        group=[cid]+sorted(i for i in cards if i!=cid and canonical(merged,i)==cid)
+        found=[]   # (aspect index, anchor, entry id, entry, card id)
+        for gid in group:
+            card=cards.get(gid)
+            for entry in (card.entries if card else ()):
+                anchor=anchor_position(entry,positions)
+                if anchor is not None and anchor<=position:
+                    found.append((ASPECTS.index(entry.aspect),anchor,entry.id,entry,gid))
+        found.sort(key=lambda f:f[:3])
+        kept=[f for f in found if ASPECTS[f[0]] not in SINGLE_ASPECTS]
+        for aspect in SINGLE_ASPECTS:
+            items=[f for f in found if ASPECTS[f[0]]==aspect]
+            if not items:continue
+            latest_per_card=[[f for f in items if f[4]==gid][-1] for gid in group if any(f[4]==gid for f in items)]
+            if len({norm(f[3].text) for f in latest_per_card})<=1:kept.append(items[-1])
+            else:
+                own=[f for f in items if f[4]==cid]
+                kept.append(own[-1] if own else items[0])
+        kept.sort(key=lambda f:f[:3])
+        result[cid]=[f[3] for f in kept]
+    return result
+
+
+def location_lines(rows: Sequence[tuple[str,list[LocationEntry]]], language: str, limit: int = 2000) -> list[str]:
+    """"— path" lines with "  · label: text" entry lines under them; entry lines past `limit` characters are dropped
+    (the headers do not count) and summed up in one closing line."""
+    labels=ASPECT_LABELS['en' if language=='en' else 'uk']
+    lines=[];used=0;omitted=0;full=False
+    for path,entries in rows:
+        lines.append(f'— {path}')
+        for entry in entries:
+            line=f'  · {labels[entry.aspect]}: {entry.text}'
+            if full or used+len(line)>limit:full=True;omitted+=1;continue
+            used+=len(line);lines.append(line)
+    if omitted:lines.append(f'…ще {omitted} (сторінка «Локації»)' if language!='en' else f'…{omitted} more (Locations page)')
+    return lines
