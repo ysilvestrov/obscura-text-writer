@@ -253,3 +253,55 @@ def test_captured_wire_v5_unreadable_and_v4_unchanged(tmp_path):
     repo4, story, scene4, claims4, _ = v4_scene(tmp_path / 'v4')
     wire, _ = captured_wire(repo4, scene4.heads['memory'])
     assert wire['schema_version'] == 4 and wire['core']['A']['clothing']['status'] == 'changed'
+
+
+@pytest.mark.req('MEMORY-002')
+def test_captured_wire_trims_extra_adds_before_validation(tmp_path):
+    # MEMORY-002-S20: the dropped fourth record has an empty text; the review still reads the answer and sees only
+    # the three records that were published.
+    import threading
+    from storygen.generation.stages import execute_stage
+    from storygen.providers.streaming import GenerationEvent
+    from tests.memory.wire_helpers import v5_response
+    repo, story, s1, s2, journal, claims = two_scenes(tmp_path)
+    core = [{'character_id': 'A', 'slot': s.name, 'status': 'unchanged', 'text': '', 'evidence_ids': [], 'reason': ''} for s in SLOTS]
+    threads = [{'claim_id': claims['thread'].claim_id, 'status': 'open', 'resolution': '', 'evidence_ids': []}]
+    adds = [{'category': 'timeline', 'text': f'Подія {i}', 'evidence_ids': ['f000001'], 'entity_ids': []} for i in range(3)]
+    adds.append({'category': 'timeline', 'text': '', 'evidence_ids': ['f000002'], 'entity_ids': []})
+
+    class Gateway:
+        def stream(self, *_):
+            yield GenerationEvent(type='delta', text=v5_response(core, threads, adds))
+            yield GenerationEvent(type='terminal', finish_reason='stop')
+    context = build_context(repo, s2.id, 'memory', role())
+    context.fragments['memory_wire_version'] = '5'
+    attempt = execute_stage(repo, s2.id, 'memory', context, Gateway(), threading.Event(), lambda _: None)
+    assert (attempt.state, attempt.error) == ('completed', None)
+    assert attempt.context['memory_warnings'] == ['Пам’ять: у timeline модель дала більше додавань, ніж дозволено; враховано 3 з 4.']
+    head = repo.get_scene(s2.id).heads['memory']
+    wire, _ = captured_wire(repo, head)
+    assert [x['text'] for x in wire['timeline']['add']] == ['Подія 0', 'Подія 1', 'Подія 2']
+    assert core_review(repo, s2.id)['has_wire'] is True
+
+
+@pytest.mark.req('MEMORY-002')
+def test_captured_wire_fills_a_blank_state_retire_before_validation(tmp_path):
+    # MEMORY-002-S21: a state retire without text is read by the review as the parser read it, so the review keeps
+    # the model's decisions and its base journal closes the state with its own text.
+    from tests.memory.wire_helpers import v5_response
+    repo, story, s1, s2, journal, claims = two_scenes(tmp_path)
+    p1 = s1.heads['prose']
+    dusk = _add_event('character_states', 'Сутінки', p1, 'Хто стукав у двері?', 0, ['A'])
+    extended = MemoryJournal(schema_version=3, source_prose_ids=journal.source_prose_ids, events=[*journal.events, dusk])
+    memory = repo.save_version(story.id, s1.id, 'memory', extended.model_dump_json(), [p1])
+    repo.set_head(s1.id, 'memory', memory.id, repo.get_scene(s1.id).revision)
+    approve_links(repo, story.id)
+    core = [{'character_id': 'A', 'slot': s.name, 'status': 'unchanged', 'text': '', 'evidence_ids': [], 'reason': ''} for s in SLOTS]
+    threads = [{'claim_id': claims['thread'].claim_id, 'status': 'open', 'resolution': '', 'evidence_ids': []}]
+    change = [{'action': 'retire', 'claim_id': dusk.claim_id, 'text': '', 'evidence_ids': ['f000001']}]
+    attempt = run_memory(repo, repo.get_scene(s2.id), v5_response(core, threads, [], change))
+    assert attempt.context['memory_warnings'] == []
+    head = repo.get_scene(s2.id).heads['memory']
+    wire, _ = captured_wire(repo, head)
+    assert wire['character_states']['retire'] == [{'claim_id': dusk.claim_id, 'text': 'Сутінки', 'evidence_ids': ['f000001']}]
+    assert core_review(repo, s2.id)['has_wire'] is True

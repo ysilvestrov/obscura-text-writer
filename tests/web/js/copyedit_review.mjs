@@ -194,3 +194,64 @@ assert.equal(descendants(historicalHost).find(e=>e.tagName==='input').indetermin
   nodes().find(e=>e['data-review-select-all']==='').onclick();
   assert.equal(result(),'Вийде так: Вона йшла додому.');
 }
+// EDIT-SENTENCE-GROUPS-S06: the author's own sentence replaces the group's proposal and travels as author_variants.
+{
+  const variantHost=new Element('div'),variantState={scene:{id:'s'},dirty:false,saving:false,bufferEpoch:0};
+  const bodies=[],notices=[];let reply={version:{id:'m'},editor_version:{id:'v'},scene:{id:'s'}};
+  const variantPreview={...groupedPreview,decisions:[],default_selected_indices:[]};
+  const variantApi=async(url,options)=>{
+    if(options){const sent=JSON.parse(options.body);bodies.push([url,sent]);return url.endsWith('/selection-preview')?{text:'Вона пішла додому.',warnings:[]}:reply}
+    if(url.endsWith('/copyedits'))return {attempts:[{id:'a',created_at:'2026-12-18',state:'needs_review'}]};
+    return variantPreview;
+  };
+  const panel=mountCopyeditReview({host:variantHost,state:variantState,api:variantApi,json:(method,value)=>({method,body:JSON.stringify(value)}),notice:(...m)=>notices.push(m),onApplied:async()=>{}});
+  await panel.reload();
+  const nodes=()=>descendants(variantHost);
+  const button=text=>nodes().find(e=>e.tagName==='button'&&e.textContent===text);
+  button('Свій варіант').onclick();
+  const field=nodes().find(e=>e.tagName==='textarea');
+  assert.equal(field.value,'Вона йшла додому.','the field starts from the proposed sentence');
+  field.value='Вона пішла додому.';button('Готово').onclick();
+  assert.equal(nodes().filter(e=>e.tagName==='input').length,0,'a replaced group has no checkbox');
+  assert.ok(nodes().some(e=>e.textContent==='Ваш варіант: '));
+  assert.ok(nodes().some(e=>e.tagName==='ins'&&e.textContent==='Вона пішла додому.'));
+  assert.equal(button('Застосувати вибрані правки').disabled,true,'the variant needs the assembled preview first');
+  await button('Переглянути виправлений текст').onclick();
+  assert.deepEqual(bodies.at(-1)[1],{expected_revision:7,proposal_fingerprint:'hash',selected_indices:[],author_variants:{0:'Вона пішла додому.'}});
+  await button('Застосувати вибрані правки').onclick();
+  assert.deepEqual(bodies.at(-1),['/api/scenes/s/copyedits/a',{expected_revision:7,proposal_fingerprint:'hash',selected_indices:[],author_variants:{0:'Вона пішла додому.'}}]);
+  assert.deepEqual(notices.at(-1),['Вибрані правки збережено новою версією. Для зупиненого workflow використайте продовження після прийнятого етапу.']);
+  // Back to the suggestion: the checkbox returns unselected; a variant equal to the proposal is just the selected edit.
+  button('Свій варіант').onclick();nodes().find(e=>e.tagName==='textarea').value='Вона пішла додому.';button('Готово').onclick();
+  button('Повернути пропозицію').onclick();
+  assert.deepEqual(nodes().filter(e=>e.tagName==='input').map(e=>e.checked),[false]);
+  button('Свій варіант').onclick();button('Готово').onclick();
+  assert.deepEqual(nodes().filter(e=>e.tagName==='input').map(e=>e.checked),[true]);
+  button('Свій варіант').onclick();nodes().find(e=>e.tagName==='textarea').value='Вона йшов до дома.';button('Готово').onclick();
+  assert.deepEqual(nodes().filter(e=>e.tagName==='input').map(e=>e.checked),[false],'the original sentence is the rejected edit');
+  button('Свій варіант').onclick();button('Скасувати').onclick();
+  assert.equal(nodes().filter(e=>e.tagName==='textarea').length,0);
+  // Cancel keeps a selection made before the field opened.
+  {const box=nodes().find(e=>e.tagName==='input');box.checked=true;box.onchange();}
+  button('Свій варіант').onclick();button('Скасувати').onclick();
+  assert.deepEqual(nodes().filter(e=>e.tagName==='input').map(e=>e.checked),[true],'Cancel restores the selected edit');
+  // A failed author step: the accepted edits stay, the author's sentence comes back in the notice.
+  button('Свій варіант').onclick();nodes().find(e=>e.tagName==='textarea').value='Вона пішла додому.';button('Готово').onclick();
+  await button('Переглянути виправлений текст').onclick();
+  reply={version:{id:'v'},scene:{id:'s'},author_variant_error:'Сцену змінено.',author_variants:{0:'Вона пішла додому.'}};
+  await button('Застосувати вибрані правки').onclick();
+  assert.deepEqual(notices.at(-1),['Правки редактора прийнято, але ваш варіант не збережено: Сцену змінено. Вставте його вручну: Вона пішла додому.','error']);
+  // Guards: a dirty buffer disables the button and a programmatic click changes nothing.
+  variantState.dirty=true;panel.updateAvailability();
+  assert.equal(button('Свій варіант').disabled,true);
+  button('Свій варіант').onclick();assert.equal(nodes().filter(e=>e.tagName==='textarea').length,0);
+}
+// The rewrite panel publishes a draft, not prose: no author variant there.
+{
+  const {mountChangeReview}=await import(pathToFileURL(root+'/src/storygen/web/static/change-review.js'));
+  const rewriteHost=new Element('div');
+  const rewriteApi=async url=>url.endsWith('/rewrites')?{attempts:[{id:'r1',created_at:'2026-12-18T10:00:00',state:'needs_review'}]}:{...groupedPreview,attempt_id:'r1',decisions:[],groups:[{...groupedPreview.groups[0],location:'inside'}]};
+  const panel=mountChangeReview({host:rewriteHost,state:{scene:{id:'r'},dirty:false,saving:false,bufferEpoch:0},api:rewriteApi,json:()=>({}),notice:()=>{},onApplied:async()=>{},adapter:{kind:'rewrite'}});
+  await panel.reload();
+  assert.equal(descendants(rewriteHost).filter(e=>e.tagName==='button'&&e.textContent==='Свій варіант').length,0);
+}

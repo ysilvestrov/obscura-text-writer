@@ -56,6 +56,28 @@
         "tests/web/test_edit_split_selection.py::test_rewrite_partial_sentence_needs_split_groups",
         "tests/web/test_edit_split_selection.py::test_rewrite_storage_recheck_uses_split"
       ]
+    },
+    {
+      "id": "EDIT-SENTENCE-GROUPS-S06",
+      "requirement": "EDIT-SENTENCE-GROUPS",
+      "scope": "Свій варіант речення: склейка й перевірки apply_author_variants, preview і прийняття copyedits (версія edited + ручна проза, збій другого кроку), кнопка й поле в change-review.js.",
+      "tests": [
+        "tests/generation/test_author_variants.py::test_groups_carry_their_span",
+        "tests/generation/test_author_variants.py::test_variant_replaces_its_sentence_and_keeps_other_selected_edits",
+        "tests/generation/test_author_variants.py::test_variant_alone_with_nothing_selected",
+        "tests/generation/test_author_variants.py::test_string_keys_from_json_are_accepted",
+        "tests/generation/test_author_variants.py::test_no_variants_is_the_plain_selection",
+        "tests/generation/test_author_variants.py::test_repeated_sentence_is_spliced_by_span_not_by_search",
+        "tests/generation/test_author_variants.py::test_multiline_group_keeps_its_line_breaks",
+        "tests/generation/test_author_variants.py::test_added_line_break_is_refused",
+        "tests/generation/test_author_variants.py::test_variant_equal_to_original_or_proposal_is_refused",
+        "tests/generation/test_author_variants.py::test_invalid_variant_target_is_refused",
+        "tests/generation/test_author_variants.py::test_key_must_be_the_smallest_index_of_its_group",
+        "tests/web/test_author_variants_web.py::test_preview_and_acceptance_publish_the_editor_version_then_the_author_version",
+        "tests/web/test_author_variants_web.py::test_invalid_variant_is_refused_before_any_write",
+        "tests/web/test_author_variants_web.py::test_failed_author_step_keeps_the_accepted_edits_and_reports_the_variant",
+        "tests/web/test_copyedit_review_ui.py::test_copyedit_panel_selection_and_dirty_guards"
+      ]
     }
   ]
 }

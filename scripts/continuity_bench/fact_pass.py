@@ -44,22 +44,31 @@ def pass_system(base: str) -> str:
 
 @contextlib.contextmanager
 def pass_limit():
-    """The product check drops its facts.add add_limit violation while the answer has at most PASS_FACTS_LIMIT facts."""
-    from storygen.memory import wire_v5
-    original = wire_v5.check_v5
+    """The product check drops its facts.add add_limit violation while the answer has at most PASS_FACTS_LIMIT facts.
 
-    def patched(data, previous, bounds):
-        found, split = original(data, previous, bounds)
+    The memory stage trims extra adds to the category limit (MEMORY-002-S20); inside the pass the facts limit is
+    PASS_FACTS_LIMIT, so the stage keeps up to that many facts and the check below decides as before."""
+    from storygen.memory import wire_v4, wire_v5
+    original = wire_v5.check_v5
+    original_limit = wire_v4.add_limit_of
+
+    def patched(data, previous, bounds, **options):
+        found, split = original(data, previous, bounds, **options)
         facts = sum(1 for item in (data.get('add') or []) if isinstance(item, dict) and item.get('category') == 'facts')
         if facts <= PASS_FACTS_LIMIT:
             found = [v for v in found if not (v.code == 'add_limit' and v.operation == 'facts.add')]
         return found, split
 
+    def limit(category, bounds):
+        return PASS_FACTS_LIMIT if category == 'facts' else original_limit(category, bounds)
+
     wire_v5.check_v5 = patched
+    wire_v4.add_limit_of = limit
     try:
         yield
     finally:
         wire_v5.check_v5 = original
+        wire_v4.add_limit_of = original_limit
 
 
 def kept_facts(new_events: list, reply: str) -> list:
