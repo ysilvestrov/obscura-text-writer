@@ -83,9 +83,11 @@ assert.equal(memory.active(),false,'Typing JSON must not reload the table');
 assert.equal(nodes['#editor'].hidden,false);assert.equal(nodes['#editor'].value,'{"author_edit":true}');
 assert.equal(state.dirty,true);
 state.dirty=false;state.mode='memory';state.bufferOrigin='current';state.scene={id:'s2',story_id:'st',position:1,heads:{memory:'m'},revision:0};state.bufferEpoch++;document.dispatchEvent(new CustomEvent('editor-state-changed'));await tick();assert.equal(sceneFilter.value,'s2','Changing scene resets the filter to the current scene');
-// LOCATION-ENTRIES: the place-detail marks are gone; a record row has no mark button and no place-detail line.
+// LOCATION-ENTRIES: the place-detail marks are gone; a row that still carries old place_detail fields has no mark
+// button and no place-detail line.
 assert.equal(Object.hasOwn(tableModule,'placeDetailAction'),false);
-response.rows=[{claim_id:'PLAIN',text:'Без місця',quote:'Цитата',category:'facts',category_label:'Факт',forward:true,source_scene:2,source_title:'Друга'}];
+response.rows=[{claim_id:'DET',text:'Напис на дверях',quote:'Цитата',category:'facts',category_label:'Факт',forward:true,source_scene:2,source_title:'Друга',
+  place_detail:'auto',place_detail_rule:true,place_detail_markable:true,place_detail_hidden_at:['Дім / кухня']}];
 state.bufferEpoch++;document.dispatchEvent(new CustomEvent('editor-state-changed'));await tick();
 assert.equal(body.children.length,1);
 assert.deepEqual(body.children[0].children[1].children.filter(c=>c.tag==='button'||/memory-place-detail/.test(c.className||'')),[]);

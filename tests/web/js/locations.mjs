@@ -85,6 +85,8 @@ console.log('page ok');
   assert.deepEqual([...m.liveDrafts(drafts,fresh).keys()],['a/new','a/e1','c/e2']);
   assert.deepEqual([...m.liveDrafts(drafts,null).keys()],[...drafts.keys()]);
   assert.deepEqual(m.entryDraft('a',null),{card:'a',entry:null,aspect:'general',text:'',availability:'timeless',scene:''});
+  // A description migrated into a `general` entry may hold line breaks; the one-line field gets spaces, not glued words.
+  assert.deepEqual(m.entryDraft('a',{...saved,aspect:'general',text:'Тісна.\r\n  Один монітор\nі лампа'}).text,'Тісна. Один монітор і лампа');
   assert.deepEqual(m.entryDraft('a',{...saved,availability:'from_scene',available_from_scene_id:'s3'}),
     {card:'a',entry:'e1',aspect:'floor',text:'плитка',availability:'from_scene',scene:'s3'});
   console.log('drafts ok');

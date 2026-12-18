@@ -65,9 +65,12 @@ export function memoryLinkHref(storyId,sceneId,mode){
   return sceneId&&mode?base+'?'+new URLSearchParams({scene:sceneId,material:mode}):base;
 }
 
-// LOCATION-ENTRIES: the values of an entry form — a new entry (entry null) or the saved entry it edits.
+// LOCATION-ENTRIES: the values of an entry form — a new entry (entry null) or the saved entry it edits. An entry is one
+// line; a description migrated into a `general` entry may still hold line breaks, which the one-line field would drop
+// and so glue the words: they become spaces.
 export function entryDraft(cardId,entry){
-  return entry?{card:cardId,entry:entry.id,aspect:entry.aspect,text:entry.text,availability:entry.availability,scene:entry.available_from_scene_id||''}
+  return entry?{card:cardId,entry:entry.id,aspect:entry.aspect,text:entry.text.replace(/[^\S\r\n]*(?:\r\n|[\r\n])\s*/g,' '),
+    availability:entry.availability,scene:entry.available_from_scene_id||''}
     :{card:cardId,entry:null,aspect:'general',text:'',availability:'timeless',scene:''};
 }
 const sameValues=(a,b)=>a.aspect===b.aspect&&a.text===b.text&&a.availability===b.availability

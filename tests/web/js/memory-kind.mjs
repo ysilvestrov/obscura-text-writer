@@ -21,7 +21,8 @@ const state={scene:{id:'s',story_id:'st',position:1,heads:{memory:'m'},revision:
 const rows=()=>[
   {claim_id:'SLOT',text:'Синій халат',quote:'q',category:'character_states',category_label:'Стан персонажа',forward:true,source_scene:2,source_title:'Друга',kind:null,slot:true},
   {claim_id:'FACT',text:'Маяк на карті',quote:'q',category:'facts',category_label:'Факт',forward:true,source_scene:2,source_title:'Друга',kind:'atmosphere',slot:false},
-  {claim_id:'DET',text:'Напис на дверях',quote:'q',category:'facts',category_label:'Факт',forward:true,source_scene:2,source_title:'Друга',kind:null,slot:false}];
+  {claim_id:'DET',text:'Напис на дверях',quote:'q',category:'facts',category_label:'Факт',forward:true,source_scene:2,source_title:'Друга',kind:null,slot:false,
+    place_detail:'auto',place_detail_rule:true,place_detail_markable:true,place_detail_hidden_at:['Дім / кухня']}];
 let revision=3,loads=0,sent=null,fail=false,gate=null;const notices=[];
 const api=async(url,options)=>{
   if(url.endsWith('/memory-kind')){
@@ -68,6 +69,7 @@ assert.equal(document.activeElement,search,'A save in flight does not steal focu
 fail=true;const before=loads;({button,menu}=control());button.onclick();await menu.children[2].onclick({stopPropagation(){}});await tick();
 assert.equal(notices.at(-1)[1],'error');assert.equal(loads,before+1,'A failed change reloads the table');
 assert.equal(JSON.stringify(panel).includes('"FACT"'),false,'Claim IDs are not visible DOM text');
-// LOCATION-ENTRIES: the place-detail marks are gone; a record row holds only its texts and the type control.
-assert.deepEqual(body.children[2].children[1].children.filter(c=>c.tag==='button').length,0);
+// LOCATION-ENTRIES: the place-detail marks are gone; a row that still carries old place_detail fields holds only its
+// texts and the type control.
+assert.deepEqual(body.children[2].children[1].children.filter(c=>c.tag==='button'||/memory-place-detail/.test(c.className||'')),[]);
 console.log('memory kind column passed');

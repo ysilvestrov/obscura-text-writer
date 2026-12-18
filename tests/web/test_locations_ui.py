@@ -84,3 +84,14 @@ def test_server_messages_match_the_catalog():
                 'locations.error.entry_merged'):
         assert translate(key, 'uk') in source, key
     assert translate('locations.error.entry_count', 'uk').replace('{p0}', '{ENTRIES_PER_CARD}') in source
+
+
+@pytest.mark.req('LOCATION-ENTRIES')
+def test_page_aspects_follow_the_core():
+    # The page's aspect labels and order are copies of location_entries.ASPECTS / ASPECT_LABELS.
+    from storygen.location_entries import ASPECTS, ASPECT_LABELS
+    catalog = json.loads((STATIC / 'i18n.json').read_text(encoding='utf-8'))
+    for language in ('uk', 'en'):
+        assert {aspect: catalog[language]['locations.aspect.' + aspect] for aspect in ASPECTS} == ASPECT_LABELS[language]
+    page = (STATIC / 'locations.js').read_text(encoding='utf-8')
+    assert 'export const ASPECTS=[' + ','.join(f"'{aspect}'" for aspect in ASPECTS) + '];' in page
