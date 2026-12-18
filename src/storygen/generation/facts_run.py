@@ -12,7 +12,9 @@ mechanics of `extract_run`, whose helpers it imports).
 - A scene whose layer is already fresh (saved right before a crash, or by another run when this one reads the book) is not asked.
 - A layer is saved only while the prose head is the one the request read; otherwise the answer stays in its attempt. Claims
   the scene's own memory already has are left out. Nothing but the layer is written.
-- Cancel completes the run with a partial summary; pause leaves it `paused` with its checkpoint."""
+- Cancel completes the run with a partial summary; pause leaves it `paused` with its checkpoint.
+- #486: a scene skipped after its two answers names the category of the last one (`SKIP_REASONS`), and a run completed with
+  scenes skipped during the run gets a warning (`skipped_warning`); the skips of the plan were shown in the preview."""
 from pydantic import ValidationError
 
 from ..characters.extract import SKIP_NO_ANSWER
@@ -27,6 +29,11 @@ RETRIED_FAILURES = CALL_FAILURES | {'broken_output'}
 PROSE_CHANGED = 'проза сцени змінилася під час виклику; відповідь збережено у спробі'
 SCENE_GONE = 'сцену видалено'
 LAYER_CONFLICT = 'твір змінювали під час збереження; відповідь збережено у спробі'
+SKIP_OUTPUT_LIMIT = 'вичерпано ліміт відповіді (міркування моделі теж його витрачають)'
+SKIP_PROTOCOL = 'відповідь не пройшла перевірку проходу'
+SKIP_REASONS = {'output_limit': SKIP_OUTPUT_LIMIT, 'protocol': SKIP_PROTOCOL}
+SKIPPED_WARNING = 'Доповнення пам’яті: сцен пропущено під час запуску — {skipped} із {total}'
+SKIPPED_REASON = '{reason} — сцен: {count}'
 
 
 def _start(repo, run) -> dict | str:
@@ -46,7 +53,8 @@ def _start(repo, run) -> dict | str:
     per_call, _ = call_price(repo, settings)
     return {'phase': 'reading', 'pending': plan['scenes'], 'calls': 0, 'calls_bound': plan['calls_bound'], 'retried': False,
             'cost_nanos': 0, 'per_call_usd': None if per_call is None else usd(per_call), 'done': 0, 'facts': 0,
-            'skipped': [[item['scene_id'], item['reason']] for item in plan['skipped']]}
+            'skipped': [[item['scene_id'], item['reason']] for item in plan['skipped']],
+            'planned_skips': len(plan['skipped']), 'scenes': len(plan['scenes'])}
 
 
 def publish(run, partial: bool, exhausted: bool = False) -> dict:
@@ -63,8 +71,28 @@ def publish(run, partial: bool, exhausted: bool = False) -> dict:
         'partial': partial, 'calls': checkpoint['calls'], 'cost_usd': usd(checkpoint['cost_nanos'])}}
 
 
+def skipped_warning(checkpoint: dict) -> list[str]:
+    """The warning lines of a completed run: how many of its scenes were skipped during the run, then one line per reason in
+    order of first appearance. None for a checkpoint made before #486: it cannot tell the skips of the plan apart."""
+    if 'planned_skips' not in checkpoint:
+        return []
+    reasons = [reason for _, reason in checkpoint['skipped'][checkpoint['planned_skips']:]]
+    if not reasons:
+        return []
+    counts = {reason: reasons.count(reason) for reason in reasons}
+    return [SKIPPED_WARNING.format(skipped=len(reasons), total=checkpoint['scenes']),
+            *(SKIPPED_REASON.format(reason=reason, count=count) for reason, count in counts.items())]
+
+
 def _close(coordinator, run, state, partial, exhausted=False):
-    run.checkpoint = publish(run, partial, exhausted)
+    from ..run_models import merge_warnings
+    if exhausted:  # the scenes still to ask count as skipped during the run
+        run.checkpoint['skipped'] += [[scene_id, SKIP_BOUND] for scene_id in run.checkpoint['pending']]
+        run.checkpoint['pending'] = []
+    lines = skipped_warning(run.checkpoint) if state == 'completed' else []
+    run.checkpoint = publish(run, partial)
+    if lines:
+        run.warning = merge_warnings(run.warning, lines)
     _finish(coordinator, run, state)
 
 
@@ -220,7 +248,7 @@ def execute(coordinator, run_id: str) -> None:
                 return _close(coordinator, current, 'cancelled', True)
             elif category in RETRIED_FAILURES:
                 if checkpoint['retried']:
-                    _skip(checkpoint, SKIP_NO_ANSWER)
+                    _skip(checkpoint, SKIP_REASONS.get(category, SKIP_NO_ANSWER))
                 else:
                     checkpoint['retried'] = True
             else:  # a provider or network error, a refusal: the run stops and can be resumed

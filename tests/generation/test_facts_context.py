@@ -213,13 +213,39 @@ def test_custom_prompts_are_not_read(tmp_path):
     assert build_facts_context(repo, s2.id, auditor).api_request == build_facts_context(repo, s2.id, cards()).api_request
 
 
-@pytest.mark.parametrize('provider, field', fc.EFFORT_FIELDS.items())
+@pytest.mark.parametrize('provider, field, sent', [('anthropic', 'anthropic_effort', 'medium'),
+                                                   ('openai', 'openai_reasoning_effort', None),
+                                                   ('openrouter', 'openrouter_reasoning_effort', None),
+                                                   ('venice', 'venice_reasoning_effort', None)])
 @pytest.mark.req('MEMORY-FACTS')
-def test_effort_of_the_provider(provider, field):
+def test_effort_of_an_auditor_without_one(provider, field, sent):
     settings = resolve_facts_model({'auditor': cards(provider=provider, max_output_tokens=8000)})
-    assert getattr(settings.provider, field) == 'medium' == fc.pass_effort(settings)
+    assert getattr(settings.provider, field) == sent == fc.pass_effort(settings)
     assert ProviderSettings.model_validate(settings.provider.model_dump()) == settings.provider
     assert settings.max_output_tokens == 4000
+
+
+@pytest.mark.parametrize('provider, field', fc.EFFORT_FIELDS.items())
+@pytest.mark.req('MEMORY-FACTS')
+def test_effort_of_the_auditor_is_kept(provider, field):
+    own = RoleSettings(provider=ProviderSettings(provider=provider, model='m', **{field: 'low'}), context_tokens=64000)
+    assert fc.pass_effort(resolve_facts_model({'auditor': own})) == 'low'
+
+
+@pytest.mark.req('MEMORY-FACTS')
+def test_none_is_sent_as_none_and_no_effort_sends_no_reasoning(tmp_path):
+    repo, story, s1, s2 = book(tmp_path)
+    off = RoleSettings(provider=ProviderSettings(provider='openrouter', model='m', openrouter_reasoning_effort='none'),
+                       context_tokens=64000)
+    assert build_facts_context(repo, s2.id, resolve_facts_model({'auditor': off})).api_request['reasoning'] == {'effort': 'none'}
+    plain = build_facts_context(repo, s2.id, resolve_facts_model({'auditor': cards(provider='openrouter')})).api_request
+    assert 'reasoning' not in plain
+
+
+@pytest.mark.req('MEMORY-FACTS')
+def test_derived_auditor_takes_the_editor_effort():
+    editor = RoleSettings(provider=ProviderSettings(provider='openrouter', model='e', openrouter_reasoning_effort='high'))
+    assert fc.pass_effort(resolve_facts_model({'editor': editor})) == 'high'
 
 
 @pytest.mark.req('MEMORY-FACTS')
