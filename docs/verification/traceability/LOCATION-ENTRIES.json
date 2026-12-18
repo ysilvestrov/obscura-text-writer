@@ -1,0 +1,66 @@
+{
+  "version": 1,
+  "scenarios": [
+    {
+      "id": "LOCATION-ENTRIES-S01",
+      "requirement": "LOCATION-ENTRIES",
+      "scope": "Модель відомості й межі за аспектом, джерела й доступність, ремонт однозначного аспекту найпізнішим якорем, відомість у кошику, розбіжність злиття (ціль, найраніший якір, згода текстів), порожній payload без змін, міграція 008 (повний опис у `general`, порожній не переписується, версія 8), відмова запису опису.",
+      "tests": [
+        "tests/test_location_entries.py::test_entry_text_limit_by_aspect",
+        "tests/test_location_entries.py::test_from_scene_needs_scene_and_timeless_has_none",
+        "tests/test_location_entries.py::test_model_and_memory_entries_need_a_source",
+        "tests/test_location_entries.py::test_conflict_only_for_single_aspects",
+        "tests/test_location_entries.py::test_empty_entries_keep_the_old_payload",
+        "tests/test_location_entries.py::test_entries_round_trip_and_empty_sources_are_not_written",
+        "tests/test_location_entries.py::test_norm",
+        "tests/test_location_entries.py::test_renovation_latest_anchor_wins",
+        "tests/test_location_entries.py::test_entry_of_a_later_scene_is_not_shown_earlier",
+        "tests/test_location_entries.py::test_trashed_anchor_hides_the_entry",
+        "tests/test_location_entries.py::test_merge_disagreement_keeps_the_target_entry",
+        "tests/test_location_entries.py::test_merge_disagreement_without_target_entry_takes_the_earliest_anchor",
+        "tests/test_location_entries.py::test_merge_agreement_takes_the_latest_anchor",
+        "tests/test_location_entries.py::test_multi_aspect_entries_all_stay_in_aspect_order",
+        "tests/test_location_entries.py::test_card_without_entries_is_present_and_empty",
+        "tests/test_location_entries.py::test_anchor_position",
+        "tests/test_location_entries.py::test_merge_disagreement_keeps_the_target_entry_even_when_a_merged_anchor_is_later",
+        "tests/test_location_entries.py::test_merge_disagreement_keeps_the_latest_own_entry_of_the_target",
+        "tests/storage/test_story_locations.py::test_schema_version_is_8",
+        "tests/storage/test_story_locations.py::test_migration_moves_a_full_description_losslessly",
+        "tests/storage/test_story_locations.py::test_migration_leaves_an_empty_description_card_byte_identical",
+        "tests/web/test_locations_api.py::test_put_description_is_refused"
+      ]
+    },
+    {
+      "id": "LOCATION-ENTRIES-S02",
+      "requirement": "LOCATION-ENTRIES",
+      "scope": "Розділ «ЛОКАЦІЇ СЦЕНИ» з відомостями (uk/en, предки, пізніша сцена, межа 2000 і рядок «…ще N»), незмінений запит без відомостей, пам’ять з місцем у відборі, MCP `locations[{path, entries}]` і відбиток, селектор `scene/location_entries` (відсортовані пари), застарілість не-поточних версій, залежні сцени, старі селектори не порівнюються.",
+      "tests": [
+        "tests/test_location_entries.py::test_lines_and_limit",
+        "tests/test_location_entries.py::test_lines_english_and_path_without_entries",
+        "tests/generation/test_location_context.py::test_section_lists_scene_locations_with_ancestors_and_entries",
+        "tests/generation/test_location_context.py::test_brief_shows_entries_under_places",
+        "tests/generation/test_location_context.py::test_entry_from_a_later_scene_is_not_shown_to_an_earlier_one",
+        "tests/generation/test_location_context.py::test_english_request_labels_entries_and_the_closing_line",
+        "tests/generation/test_location_context.py::test_scene_without_entries_has_the_old_request",
+        "tests/generation/test_location_context.py::test_memory_records_with_a_place_stay_in_memory",
+        "tests/generation/test_location_context.py::test_memory_and_patches_get_no_section_and_english_label",
+        "tests/generation/test_location_context.py::test_scene_without_locations_has_no_section_and_no_new_selectors",
+        "tests/generation/test_location_context.py::test_entry_change_stales_brief_of_scenes_that_show_it_only",
+        "tests/generation/test_location_context.py::test_version_saved_with_the_retired_location_details_selector_stays_fresh",
+        "tests/generation/test_location_context.py::test_writing_context_lists_locations_and_an_entry_changes_the_fingerprint",
+        "tests/generation/test_location_context.py::test_mcp_locations_entries",
+        "tests/generation/test_location_context.py::test_manual_snapshot_has_the_location_selectors",
+        "tests/generation/test_memory_request_seam.py::test_memory_bundle_is_pinned",
+        "tests/generation/test_memory_request_seam.py::test_location_ids_header_has_no_setting_sentence",
+        "tests/storage/test_location_entries_snapshot.py::test_snapshot_records_sorted_aspect_text_pairs_per_shown_path",
+        "tests/storage/test_location_entries_snapshot.py::test_new_entry_stales_a_non_current_brief_but_not_the_head",
+        "tests/storage/test_location_entries_snapshot.py::test_entry_of_a_place_the_scene_does_not_show_stales_nothing",
+        "tests/storage/test_location_entries_snapshot.py::test_old_location_context_selector_is_not_compared",
+        "tests/storage/test_location_entries_snapshot.py::test_entry_change_lists_dependent_scenes",
+        "tests/storage/test_location_entries_snapshot.py::test_entry_change_on_a_parent_card_reaches_the_scenes_of_places_inside_it",
+        "tests/storage/test_location_entries_snapshot.py::test_entry_change_on_a_card_whose_scene_has_no_brief_lists_nothing",
+        "tests/storage/test_location_entries_snapshot.py::test_rewriting_an_entry_with_the_same_aspect_and_text_lists_nothing"
+      ]
+    }
+  ]
+}
