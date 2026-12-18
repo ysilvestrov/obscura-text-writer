@@ -130,7 +130,7 @@ export function mountChangeReview({host,state,api,json,notice,onApplied,onQueued
         for(const part of edit.before_parts){const span=document.createElement(part.changed?'del':'span');uiText(span,'textContent',()=>part.text);was.append(span)}
         block.append(head,was);
         if(editing===group){
-          const field=document.createElement('textarea');field.className='copyedit-variant-field';field.value=variants.get(group)??sentenceOf(edit.after_parts);uiAttr(field,'aria-label',()=>t('author_variant.field'));
+          const field=document.createElement('textarea');field.className='copyedit-variant-field';field.rows=3;field.value=variants.get(group)??sentenceOf(edit.after_parts);uiAttr(field,'aria-label',()=>t('author_variant.field'));
           const actions=document.createElement('div');actions.className='copyedit-variant-actions';
           actions.append(splitButton(()=>t('author_variant.done'),()=>setVariant(group,field.value)),splitButton(()=>t('author_variant.cancel'),stopVariant));
           block.append(field,actions);
