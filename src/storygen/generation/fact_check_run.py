@@ -142,8 +142,6 @@ class _Check:
             if attempt.stage not in FACT_CHECK_STAGES:
                 continue
             quiet_refused = attempt.stage == ARBITER and attempt.scene_id in cut and _rejected(attempt)
-            if attempt.stage == ARBITER:
-                (cut.add if _category(attempt) == 'output_limit' else cut.discard)(attempt.scene_id)
             if attempt.state == 'completed':
                 answer = attempt.context['fact_check_answer']
             elif attempt.state == 'failed' and (_category(attempt) in RETRIED_FAILURES or quiet_refused):
@@ -153,6 +151,8 @@ class _Check:
                     cost += self._cost(attempt)
                 continue
             cost += self._cost(attempt)
+            if attempt.stage == ARBITER:  # only tries the run keeps: a failure that stopped it (a 500) is no try of the queue
+                (cut.add if _category(attempt) == 'output_limit' else cut.discard)(attempt.scene_id)
             self.answers.setdefault(attempt.context['fingerprint'], []).append((answer, attempt.id))
         self.checkpoint['cost_nanos'] = max(cost, self.checkpoint['cost_nanos'])  # a crash may have lost the last one
 

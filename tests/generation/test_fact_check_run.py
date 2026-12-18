@@ -785,6 +785,30 @@ def test_partial_scene_with_all_arbiter_answers_is_not_asked_again(tmp_path):
 
 
 @pytest.mark.req('FACT-CHECK')
+def test_resume_after_a_stopped_then_refused_quiet_retry_buys_nothing_twice(tmp_path, monkeypatch):
+    repo, story, scenes = cloud_book(tmp_path)
+    worker, run = start(repo, story, gateway := Checker(fact_arbiter=[CUT, PROVIDER_DOWN, REJECTED]))
+    assert drive(worker, run.id).state == 'failed'  # the quiet retry met a provider outage
+    real, done = stages.execute_stage, []
+
+    def dies(*args, **kwargs):
+        attempt = real(*args, **kwargs)
+        done.append(attempt)
+        if len(done) == 1:  # the resumed quiet retry is refused, then the process dies
+            raise Crash()
+        return attempt
+    monkeypatch.setattr(stages, 'execute_stage', dies)
+    worker.resume(run.id)
+    with pytest.raises(Crash):
+        drive(worker, run.id)
+    worker.recover_interrupted()
+    worker.resume(run.id)
+    run = drive(worker, run.id)
+    assert run.state == 'completed' and asked(gateway) == [TAGS, CANON, ARBITER, ARBITER, ARBITER, ARBITER, JUDGE]
+    assert outcome(repo, story, scenes[1]) == ('partial', ['arbiter_output_limit'])
+
+
+@pytest.mark.req('FACT-CHECK')
 @pytest.mark.parametrize('bad, reason', [(BAD, 'arbiter_failed'), (CUT, 'arbiter_output_limit')], ids=['unreadable', 'cut'])
 def test_scene_without_an_arbiter_answer_is_asked_again(tmp_path, bad, reason):
     repo, story, scenes = book(tmp_path, 2)

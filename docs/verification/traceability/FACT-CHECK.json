@@ -221,6 +221,7 @@
         "tests/generation/test_fact_check_run.py::test_quiet_retry_without_an_answer_is_partial_with_its_reason",
         "tests/generation/test_fact_check_run.py::test_other_arbiter_failures_still_stop_the_run",
         "tests/generation/test_fact_check_run.py::test_resume_after_a_refused_quiet_retry_buys_nothing_twice",
+        "tests/generation/test_fact_check_run.py::test_resume_after_a_stopped_then_refused_quiet_retry_buys_nothing_twice",
         "tests/generation/test_fact_check_run.py::test_scene_without_an_arbiter_answer_is_asked_again",
         "tests/web/test_facts_panel_ui.py::test_panel_states_findings_and_decisions"
       ]
