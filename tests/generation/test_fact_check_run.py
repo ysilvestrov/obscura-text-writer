@@ -5,6 +5,7 @@ import re
 import pytest
 
 from storygen.billing.models import BudgetError
+from storygen.billing.service import set_limit
 from storygen.domain import RevisionConflict, now
 from storygen.factcheck.prompts import prompt_id
 from storygen.generation import fact_check_context as fcc
@@ -28,6 +29,7 @@ from tests.storage.test_memory_facts_store import layer, set_prose, world
 TAGS, CANON, ARBITER, JUDGE = fcc.FACT_CHECK_STAGES
 AUTO = object()
 FULL = [TAGS, CANON, ARBITER, JUDGE, ARBITER, JUDGE]  # three scenes: the first has nothing before it
+REJECTED = ('rejected', 'HTTP 400: reasoning is mandatory for this model')  # the provider refuses the request itself
 
 
 def labels(user, entities=('Том',)):
@@ -67,6 +69,10 @@ class Checker:
         reply = queue.pop(0) if queue else AUTO
         if isinstance(reply, BaseException):
             raise reply
+        if reply == REJECTED:
+            yield GenerationEvent(type='error', message=reply[1],
+                                  failure={'category': 'provider_error', 'http_status': 400, 'message': reply[1]})
+            return
         if reply in (PROVIDER_DOWN, UNSENT):
             category = 'budget' if reply == UNSENT else 'technical'
             yield GenerationEvent(type='error', message=reply[1], failure={'category': category, 'message': reply[1]})
@@ -270,13 +276,81 @@ def test_more_than_ten_requests_is_partial(tmp_path, monkeypatch):
     assert outcome(repo, story, scenes[10]) == ('complete', [])
 
 
-@pytest.mark.parametrize('bad', [BAD, CUT, '', '{"pairs": [{"scene_fact": 1}]}'], ids=['json', 'cut', 'empty', 'schema'])
+@pytest.mark.parametrize('bad, reason', [(BAD, 'arbiter_failed'), (CUT, 'arbiter_output_limit'), ('', 'arbiter_failed'),
+                                         ('{"pairs": [{"scene_fact": 1}]}', 'arbiter_failed')], ids=['json', 'cut', 'empty', 'schema'])
 @pytest.mark.req('FACT-CHECK')
-def test_bad_answer_retried_once_then_partial(tmp_path, bad):
+def test_bad_answer_retried_once_then_partial(tmp_path, bad, reason):
     repo, story, scenes = book(tmp_path)
     run, gateway = check(repo, story, Checker(fact_arbiter=[bad, AUTO, bad, bad]))
     assert asked(gateway) == [TAGS, CANON, ARBITER, ARBITER, JUDGE, ARBITER, ARBITER]
-    assert [outcome(repo, story, s) for s in scenes[1:]] == [('complete', []), ('partial', ['arbiter_failed'])]
+    assert [outcome(repo, story, s) for s in scenes[1:]] == [('complete', []), ('partial', [reason])]
+
+
+def arbiter_bodies(gateway):
+    return [{k: c.api_request[k] for k in ('reasoning', 'reasoning_effort') if k in c.api_request}
+            for c in gateway.contexts if c.stage == ARBITER]
+
+
+@pytest.mark.parametrize('first, quiet', [(CUT, {'reasoning': {'effort': 'none'}}), (BAD, {})], ids=['cut', 'unreadable'])
+@pytest.mark.req('FACT-CHECK')
+def test_arbiter_retry_after_a_cut_answer_goes_without_reasoning(tmp_path, first, quiet):
+    repo, story, scenes = cloud_book(tmp_path)
+    run, gateway = check(repo, story, Checker(fact_arbiter=[first]))
+    assert asked(gateway) == [TAGS, CANON, ARBITER, ARBITER, JUDGE, ARBITER, JUDGE]
+    assert arbiter_bodies(gateway) == [{}, quiet, {}]
+    assert run.state == 'completed' and [outcome(repo, story, s) for s in scenes[1:]] == [('complete', [])] * 2
+
+
+@pytest.mark.req('FACT-CHECK')
+def test_anthropic_retry_is_the_same_request(tmp_path):
+    claude = role('anthropic', 'claude')
+    repo, story, scenes = book(tmp_path, memory=claude.model_copy(update={'provider': claude.provider.model_copy(update={'anthropic_effort': 'high'})}))
+    set_limit(repo, 'story:' + story, '10', 0)
+    run, gateway = check(repo, story, Checker(fact_arbiter=[CUT]))
+    first, second = [c for c in gateway.contexts if c.stage == ARBITER][:2]
+    assert first.api_request == second.api_request and first.fingerprint == second.fingerprint
+    assert outcome(repo, story, scenes[1]) == ('complete', [])
+
+
+@pytest.mark.parametrize('second, reason', [(CUT, 'arbiter_output_limit'), (REJECTED, 'arbiter_output_limit'), (BAD, 'arbiter_failed')],
+                         ids=['cut', 'refused', 'unreadable'])
+@pytest.mark.req('FACT-CHECK')
+def test_quiet_retry_without_an_answer_is_partial_with_its_reason(tmp_path, second, reason):
+    repo, story, scenes = cloud_book(tmp_path)
+    run, gateway = check(repo, story, Checker(fact_arbiter=[CUT, second]))
+    assert run.state == 'completed' and asked(gateway) == [TAGS, CANON, ARBITER, ARBITER, ARBITER, JUDGE]
+    assert [outcome(repo, story, s) for s in scenes[1:]] == [('partial', [reason]), ('complete', [])]
+    assert (summary(run)['calls'], summary(run)['partial_scenes']) == (6, 1)
+
+
+@pytest.mark.parametrize('replies', [[REJECTED], [CUT, PROVIDER_DOWN]], ids=['first-refused', 'quiet-down'])
+@pytest.mark.req('FACT-CHECK')
+def test_other_arbiter_failures_still_stop_the_run(tmp_path, replies):
+    repo, story, _ = cloud_book(tmp_path)
+    run, gateway = check(repo, story, Checker(fact_arbiter=replies))
+    assert (run.state, run.error, len(gateway.contexts)) == ('failed', replies[-1][1], 2 + len(replies))
+
+
+@pytest.mark.req('FACT-CHECK')
+def test_resume_after_a_refused_quiet_retry_buys_nothing_twice(tmp_path, monkeypatch):
+    repo, story, scenes = cloud_book(tmp_path)
+    worker, run = start(repo, story, gateway := Checker(fact_arbiter=[CUT, REJECTED]))
+    real, done = stages.execute_stage, []
+
+    def dies(*args, **kwargs):
+        attempt = real(*args, **kwargs)
+        done.append(attempt)
+        if len(done) == 4:  # tags, canon, the cut try and the refused quiet one
+            raise Crash()
+        return attempt
+    monkeypatch.setattr(stages, 'execute_stage', dies)
+    with pytest.raises(Crash):
+        drive(worker, run.id)
+    worker.recover_interrupted()
+    worker.resume(run.id)
+    run = drive(worker, run.id)
+    assert run.state == 'completed' and asked(gateway) == [TAGS, CANON, ARBITER, ARBITER, ARBITER, JUDGE]
+    assert summary(run)['calls'] == 6 and outcome(repo, story, scenes[1]) == ('partial', ['arbiter_output_limit'])
 
 
 @pytest.mark.req('FACT-CHECK')
@@ -711,10 +785,35 @@ def test_partial_scene_with_all_arbiter_answers_is_not_asked_again(tmp_path):
 
 
 @pytest.mark.req('FACT-CHECK')
-def test_scene_without_an_arbiter_answer_is_asked_again(tmp_path):
+def test_resume_after_a_stopped_then_refused_quiet_retry_buys_nothing_twice(tmp_path, monkeypatch):
+    repo, story, scenes = cloud_book(tmp_path)
+    worker, run = start(repo, story, gateway := Checker(fact_arbiter=[CUT, PROVIDER_DOWN, REJECTED]))
+    assert drive(worker, run.id).state == 'failed'  # the quiet retry met a provider outage
+    real, done = stages.execute_stage, []
+
+    def dies(*args, **kwargs):
+        attempt = real(*args, **kwargs)
+        done.append(attempt)
+        if len(done) == 1:  # the resumed quiet retry is refused, then the process dies
+            raise Crash()
+        return attempt
+    monkeypatch.setattr(stages, 'execute_stage', dies)
+    worker.resume(run.id)
+    with pytest.raises(Crash):
+        drive(worker, run.id)
+    worker.recover_interrupted()
+    worker.resume(run.id)
+    run = drive(worker, run.id)
+    assert run.state == 'completed' and asked(gateway) == [TAGS, CANON, ARBITER, ARBITER, ARBITER, ARBITER, JUDGE]
+    assert outcome(repo, story, scenes[1]) == ('partial', ['arbiter_output_limit'])
+
+
+@pytest.mark.req('FACT-CHECK')
+@pytest.mark.parametrize('bad, reason', [(BAD, 'arbiter_failed'), (CUT, 'arbiter_output_limit')], ids=['unreadable', 'cut'])
+def test_scene_without_an_arbiter_answer_is_asked_again(tmp_path, bad, reason):
     repo, story, scenes = book(tmp_path, 2)
-    check(repo, story, Checker(fact_arbiter=[BAD, BAD]))
-    assert outcome(repo, story, scenes[1]) == ('partial', ['arbiter_failed'])
+    check(repo, story, Checker(fact_arbiter=[bad, bad]))
+    assert outcome(repo, story, scenes[1]) == ('partial', [reason])
     run, gateway = check(repo, story, request_id='r2')
     assert asked(gateway) == [ARBITER, JUDGE] and outcome(repo, story, scenes[1]) == ('complete', [])
 

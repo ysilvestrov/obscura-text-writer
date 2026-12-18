@@ -8,7 +8,7 @@ from storygen.domain import ContentRating, SceneCreate, StoryCreate
 from storygen.factcheck import prompts
 from storygen.generation.broken_text import failure_message, stage_category
 from storygen.generation.fact_check_context import (
-    FACT_CHECK_REFUSED, FACT_CHECK_STAGES, LIMITS, StageLimit, TooLarge, build_fact_context, resolve_executor)
+    FACT_CHECK_REFUSED, FACT_CHECK_STAGES, LIMITS, StageLimit, TooLarge, build_fact_context, quiet_settings, resolve_executor)
 from storygen.generation.stages import execute_stage
 from storygen.providers.models import ProviderSettings, RoleSettings
 from storygen.providers.policy import MULTI_SCENE_STAGES, STAGE_POLICY_ROLE, context_rating
@@ -106,6 +106,34 @@ def test_effort_low_for_canon_and_judge_role_effort_for_the_rest(provider):
 def test_venice_without_thinking_keeps_no_effort():
     roles = {'memory': role('venice', venice_disable_thinking=True)}
     assert resolve_executor(roles, 'fact_canon').provider.venice_reasoning_effort is None
+
+
+def reasoning(settings):
+    """The reasoning fields of the arbiter's request body."""
+    from storygen.providers.requests import generation_request
+    body = generation_request('fact_arbiter', settings, 'system', 'user', {})
+    return {key: body[key] for key in ('reasoning', 'reasoning_effort') if key in body}
+
+
+@pytest.mark.parametrize('settings, sent, quiet', [
+    (role('openrouter'), {}, {'reasoning': {'effort': 'none'}}),
+    (role('openrouter', effort='high'), {'reasoning': {'effort': 'high'}}, {'reasoning': {'effort': 'none'}}),
+    (role('openrouter', effort='none'), {'reasoning': {'effort': 'none'}}, {'reasoning': {'effort': 'none'}}),
+    (role('openai', effort='high'), {'reasoning_effort': 'high'}, {'reasoning_effort': 'none'}),
+    (role('venice', effort='high'), {'reasoning': {'effort': 'high'}}, {'reasoning': {'enabled': False}}),
+    (role('venice', venice_disable_thinking=True), {'reasoning': {'enabled': False}}, {'reasoning': {'enabled': False}}),
+    (role('local'), {}, {'reasoning_effort': 'none'})],
+    ids=['openrouter', 'openrouter-high', 'openrouter-none', 'openai', 'venice', 'venice-off', 'local'])
+@pytest.mark.req('FACT-CHECK')
+def test_quiet_settings_send_no_reasoning(settings, sent, quiet):
+    found = quiet_settings(settings)
+    assert (reasoning(settings), reasoning(found)) == (sent, quiet)
+    assert found.max_output_tokens == settings.max_output_tokens == 32000 and found.provider.model == 'fake'
+
+
+@pytest.mark.req('FACT-CHECK')
+def test_anthropic_has_no_quiet_settings():
+    assert quiet_settings(role('anthropic', effort='high')) is None
 
 
 @pytest.mark.req('FACT-CHECK')

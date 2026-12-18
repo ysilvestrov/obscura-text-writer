@@ -7,8 +7,9 @@ never makes more than `calls_bound` calls, after a resume or a restart too.
 - Nothing inside a step is kept in the checkpoint: a step interrupted anywhere is simply done again, and every request the
   run has an answer for already (its own attempts, by request fingerprint, in order) takes that answer instead of a call.
   So an answer is never bought twice, and a retry is told from a first try by its place in the queue.
-- A rejected, empty, cut or damaged answer is asked again once. Any other failure (provider, refusal, budget) stops the run
-  `failed`; resuming continues within the bound.
+- A rejected, empty, cut or damaged answer is asked again once; the arbiter's retry after a cut answer goes without
+  reasoning (FACT-CHECK-S12), and a provider's HTTP 400 on that retry leaves the request without an answer. Any other
+  failure (provider, refusal, budget) stops the run `failed`; resuming continues within the bound.
 - A scene is saved in one transaction after its judge, only while its facts are the ones the requests had. Nothing but the
   rows of `storage.fact_check` is written."""
 import hashlib
@@ -25,7 +26,7 @@ from ..storage import fact_check as rows
 from . import stages
 from .entities_run import SKIP_BOUND
 from .extract_run import UNSENT_FAILURES, _Announced, _cancelling, _cost_nanos, _finish, _save_checkpoint, _unsent
-from .fact_check_context import FACT_CHECK_STAGES, TooLarge, build_fact_context
+from .fact_check_context import FACT_CHECK_STAGES, TooLarge, build_fact_context, quiet_settings
 from .fact_check_input import NO_MEMORY, SERIES_START, has_input, prose_text, records_sha, scene_input, story_inputs
 from .fact_check_plan import NOT_FOR_SCENE, executors, no_role, stage_calls, stage_prices, story_records, tag_batch_size, untagged_keys
 from .fact_check_view import is_pending, scene_state, source_paragraph, text_sha
@@ -37,6 +38,8 @@ ACTIVE_PHASES = frozenset({'tagging', 'canon', 'arbiter', 'judge'})
 MAX_REQUESTS = 10  # of the arbiter, per scene
 UNTAGGED, NAMES_NOT_MERGED, TOO_MANY_FACTS = 'untagged', 'names_not_merged', 'too_many_facts'
 ARBITER_FAILED, ARBITER_TOO_LARGE, JUDGE_TOO_LARGE = 'arbiter_failed', 'arbiter_too_large', 'judge_too_large'
+ARBITER_OUTPUT_LIMIT = 'arbiter_output_limit'  # both tries cut, or the retry without reasoning refused (FACT-CHECK-S12)
+NO_ARBITER_ANSWER = frozenset({ARBITER_FAILED, ARBITER_OUTPUT_LIMIT})
 MATERIAL_CHANGED = 'матеріал сцени змінився під час перевірки; відповіді збережено у спробах'
 ORIGIN = {'uk': ('сцена {}', 'попередня книга'), 'en': ('scene {}', 'earlier book')}
 
@@ -122,25 +125,34 @@ def _category(attempt) -> str | None:
     return (attempt.context.get('fact_check_failure') or {}).get('category')
 
 
+def _rejected(attempt) -> bool:
+    """The provider refused the request itself (HTTP 400): a model with mandatory reasoning refuses `none` so."""
+    failure = attempt.context.get('fact_check_failure') or {}
+    return attempt.state == 'failed' and failure.get('category') == 'provider_error' and failure.get('http_status') == 400
+
+
 class _Check:
     def __init__(self, coordinator, run):
         self.coordinator, self.repo, self.run_id, self.story_id = coordinator, coordinator.repo, run.id, run.story_id
         self.again, self.cursor, self.checkpoint = run.request.fact_check_again, run.cursor, run.checkpoint
         self.language = self.repo.get_story(run.story_id).language
         self.answers: dict[str, list[tuple[str | None, str]]] = {}
-        cost = 0
+        cost, cut = 0, set()  # scenes whose last arbiter try was cut: a 400 after it is the quiet retry's
         for attempt in self.repo.list_attempts(run.story_id, run.id):
             if attempt.stage not in FACT_CHECK_STAGES:
                 continue
+            quiet_refused = attempt.stage == ARBITER and attempt.scene_id in cut and _rejected(attempt)
             if attempt.state == 'completed':
                 answer = attempt.context['fact_check_answer']
-            elif attempt.state == 'failed' and _category(attempt) in RETRIED_FAILURES:
+            elif attempt.state == 'failed' and (_category(attempt) in RETRIED_FAILURES or quiet_refused):
                 answer = None  # paid for and unreadable: the next try is the retry
             else:
                 if attempt.state != 'failed' or _category(attempt) not in UNSENT_FAILURES:
                     cost += self._cost(attempt)
                 continue
             cost += self._cost(attempt)
+            if attempt.stage == ARBITER:  # only tries the run keeps: a failure that stopped it (a 500) is no try of the queue
+                (cut.add if _category(attempt) == 'output_limit' else cut.discard)(attempt.scene_id)
             self.answers.setdefault(attempt.context['fingerprint'], []).append((answer, attempt.id))
         self.checkpoint['cost_nanos'] = max(cost, self.checkpoint['cost_nanos'])  # a crash may have lost the last one
 
@@ -188,8 +200,8 @@ class _Check:
             self.failed(reason)
         return found[stage]
 
-    def build(self, stage, scene_id, user, refs):
-        settings = self.settings(stage)
+    def build(self, stage, scene_id, user, refs, settings=None):
+        settings = settings or self.settings(stage)
         try:
             return build_fact_context(self.repo, self.story_id, scene_id, stage, settings, user, refs)
         except ValidationError:
@@ -197,8 +209,9 @@ class _Check:
         except ValueError as exc:  # the edition limit
             self.failed(str(exc))
 
-    def ask(self, stage, scene_id, bundle) -> tuple[str | None, str]:
-        """(answer, attempt id); None for an answer that cannot be read. An answer the run has already costs nothing."""
+    def ask(self, stage, scene_id, bundle, quiet=False) -> tuple[str | None, str]:
+        """(answer, attempt id); None for an answer that cannot be read, and for a `quiet` retry the provider refused with
+        HTTP 400. An answer the run has already costs nothing."""
         checkpoint, known = self.checkpoint, self.answers.get(bundle.fingerprint)
         if known:
             return known.pop(0)
@@ -235,7 +248,7 @@ class _Check:
             return attempt.context['fact_check_answer'], attempt.id
         if attempt.state == 'cancelled':
             self.end('cancelled', partial=True)
-        if category in RETRIED_FAILURES:
+        if category in RETRIED_FAILURES or (quiet and _rejected(attempt)):
             return None, attempt.id
         self.failed(attempt.error)  # a provider or network error, a refusal: the run stops and can be resumed
 
@@ -256,6 +269,28 @@ class _Check:
                 except ValueError:
                     pass
         return None
+
+    def arbitrate(self, scene_id, bundle, parse) -> tuple[tuple | None, str | None]:
+        """((parsed answer, attempt id), None), or (None, the scene's reason) when neither try can be read. After a cut
+        answer the retry goes without reasoning where the provider has such a level (FACT-CHECK-S12)."""
+        quiet = False
+        for n in range(2):
+            answer, attempt_id = self.ask(ARBITER, scene_id, bundle, quiet)
+            if answer is not None:
+                try:
+                    return (parse(answer), attempt_id), None
+                except ValueError:
+                    pass
+            attempt = self.repo.get_attempt(attempt_id)
+            if n == 1:
+                return None, ARBITER_OUTPUT_LIMIT if _category(attempt) == 'output_limit' or _rejected(attempt) else ARBITER_FAILED
+            settings = quiet_settings(bundle.settings) if _category(attempt) == 'output_limit' else None
+            if settings is not None:
+                built = self.build(ARBITER, scene_id, bundle.user_text, bundle.input_refs, settings)
+                if isinstance(built, TooLarge):
+                    return None, ARBITER_OUTPUT_LIMIT
+                if built.api_request != bundle.api_request:
+                    bundle, quiet = built, True
 
     @staticmethod
     def refs(view, sources) -> list[str]:
@@ -377,15 +412,15 @@ class _Check:
             reasons.append(f'{ARBITER_TOO_LARGE}: {too_large}')
         fingerprint = self.input_fingerprint(ready, labels)
         old = rows.load_coverage(self.repo, self.story_id, scene_id).get(scene_id)
-        if old is not None and not self.again and ARBITER_FAILED not in old.reasons and old.input_fingerprint == fingerprint:
+        if old is not None and not self.again and not NO_ARBITER_ANSWER & set(old.reasons) and old.input_fingerprint == fingerprint:
             return fingerprint, rows.load_findings(self.repo, self.story_id, old.finding_keys)
         pairs: dict[Pair, str] = {}
         for n, (request, bundle) in enumerate(ready):
             self.checkpoint.update(phase='arbiter', scene={'scene_id': scene_id, 'arbiter_left': len(ready) - n})
-            answer = self.twice(ARBITER, scene_id, bundle, lambda raw: parse_pairs(raw, request))
+            answer, reason = self.arbitrate(scene_id, bundle, lambda raw: parse_pairs(raw, request))
             if answer is None:
-                if ARBITER_FAILED not in reasons:
-                    reasons.append(ARBITER_FAILED)
+                if reason not in reasons:
+                    reasons.append(reason)
                 continue
             for pair in answer[0]:
                 pairs.setdefault(pair, answer[1])
