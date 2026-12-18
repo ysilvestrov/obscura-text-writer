@@ -69,33 +69,70 @@ def glue_key(phrase: str) -> str:
 
 @functools.lru_cache(maxsize=8192)
 def _glue_pattern(phrase: str):
-    """(compiled pattern, needle) of a glued phrase: any case, any of ’ ʼ ', spaces between words (at least one) and
-    around punctuation (any), whole words at both ends. The needle — the longest apostrophe-free word, case-folded —
-    lets a value without it skip the pattern (500 glues × 500 scenes stay within the spec's second)."""
-    parts=[];prev_word=False;words=[]
+    """The compiled pattern of a glued phrase: any case, any of ’ ʼ ', spaces between words (at least one) and around
+    punctuation (any), whole words at both ends; None for a phrase without tokens."""
+    parts=[];prev_word=False
     for token in _tokens(phrase):
         word=bool(re.match(r"[\w’ʼ']",token))
-        if word:words+=[w for w in re.split(r"[’ʼ']",token) if w]
         if parts:parts.append(r'\s+' if word and prev_word else r'\s*')
         parts.append(''.join(f'[{_APOS}]' if c in _APOS else re.escape(c) for c in token));prev_word=word
-    if not parts:return None
-    return (re.compile(r"(?<![\w’ʼ'])"+''.join(parts)+r"(?![\w’ʼ'])",re.IGNORECASE),
-            _fold(max(words,key=len)) if words else '')
+    return re.compile(r"(?<![\w’ʼ'])"+''.join(parts)+r"(?![\w’ʼ'])",re.IGNORECASE) if parts else None
 
 
-def _fold(text: str) -> str:
-    """Case-folded text without combining marks: a superset test for what re.IGNORECASE matches («İ» folds to «i̇»)."""
-    return ''.join(c for c in unicodedata.normalize('NFKD',text.casefold()) if not unicodedata.combining(c))
+@functools.lru_cache(maxsize=None)
+def _glue_char(char: str) -> str:
+    return ''.join(c for c in unicodedata.normalize('NFKD',char.upper().casefold()) if not unicodedata.combining(c))
+
+
+def _glue_fold(text: str) -> str:
+    """The text folded character by character so that two characters re.IGNORECASE takes as equal fold alike («ı» and
+    «I», «İ» and «i»): a word of a phrase the pattern matches is a substring of the folded line."""
+    return ''.join(map(_glue_char,text))
+
+
+@functools.lru_cache(maxsize=8192)
+def _glue_words(phrase: str) -> frozenset[str]:
+    """The apostrophe-free words of a glued phrase, folded by _glue_fold."""
+    return frozenset(_glue_fold(w) for t in _tokens(phrase) if re.match(r"[\w’ʼ']",t) for w in re.split(r"[’ʼ']",t) if w)
+
+
+@functools.lru_cache(maxsize=64)
+def _glue_index(glued: tuple[str,...]):
+    """The word index of a rule set (MEMORY-LOCATIONS): one regex of every word of every rule, longest first, finds in
+    a folded line the longest word starting at each position; the words that are its prefixes start there too, so the
+    words of the line are found exactly, with no loop over the rules. A rule is filed under its rarest word; a rule
+    without words (punctuation only) is always tried."""
+    rules=[phrase for phrase in dict.fromkeys(glued) if _tokens(phrase)]
+    count={}
+    for phrase in rules:
+        for word in _glue_words(phrase):count[word]=count.get(word,0)+1
+    every=sorted(count,key=lambda w:(-len(w),w))
+    finder=re.compile('(?=('+'|'.join(map(re.escape,every))+'))') if every else None
+    prefixes={w:frozenset(w[:n] for n in range(1,len(w)+1) if w[:n] in count) for w in every}
+    by_word={};always=[]
+    for phrase in rules:
+        words=_glue_words(phrase)
+        if words:by_word.setdefault(min(words,key=lambda w:(count[w],-len(w),w)),[]).append(phrase)
+        else:always.append(phrase)
+    return rules,finder,prefixes,by_word,always
+
+
+def glue_rules_in(line: str, glued) -> list[str]:
+    """The glued phrases whose every word is in the line, in rule order: the only ones whose pattern is tried."""
+    rules,finder,prefixes,by_word,always=_glue_index(tuple(glued))
+    present=set()
+    if finder is not None:
+        for found in finder.finditer(_glue_fold(line)):present|=prefixes[found.group(1)]
+    tried={*always,*(phrase for word in present for phrase in by_word.get(word,()) if _glue_words(phrase)<=present)}
+    return [phrase for phrase in rules if phrase in tried]
 
 
 def _glued_spans(line: str, glued) -> list[tuple[int,int]]:
-    """Every occurrence of every glued phrase, overlapping ones too (a search restarts one character after a match)."""
-    folded=None;spans=[]
-    for compiled in filter(None,map(_glue_pattern,glued)):
-        pattern,needle=compiled
-        if folded is None:folded=_fold(line)
-        if needle not in folded:continue
-        found=pattern.search(line)
+    """Every occurrence of every glued phrase, overlapping ones too (a search restarts one character after a match).
+    Only the rules of glue_rules_in compile and run their pattern."""
+    spans=[]
+    for phrase in glue_rules_in(line,glued):
+        pattern=_glue_pattern(phrase);found=pattern.search(line)
         while found:
             spans.append(found.span());found=pattern.search(line,found.start()+1)
     return spans
