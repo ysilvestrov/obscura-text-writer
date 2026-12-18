@@ -107,16 +107,16 @@ def current_entries(cards: Mapping[str,'StoryLocation'], card_ids: Sequence[str]
 
 
 def location_lines(rows: Sequence[tuple[str,list[LocationEntry]]], language: str, limit: int = 2000) -> list[str]:
-    """"— path" lines with "  · label: text" entry lines under them; entry lines past `limit` characters are dropped
-    (the headers do not count) and summed up in one closing line."""
+    """"— path" lines with "  · label: text" entry lines under them. Only the entry texts count towards `limit`
+    (not the headers, labels or prefixes); an entry whose text does not fit in what is left is skipped, later entries
+    that fit are still shown, and all skipped ones are summed up in one closing line."""
     labels=ASPECT_LABELS['en' if language=='en' else 'uk']
-    lines=[];used=0;omitted=0;full=False
+    lines=[];used=0;omitted=0
     for path,entries in rows:
         lines.append(f'— {path}')
         for entry in entries:
-            line=f'  · {labels[entry.aspect]}: {entry.text}'
-            if full or used+len(line)>limit:full=True;omitted+=1;continue
-            used+=len(line);lines.append(line)
+            if used+len(entry.text)>limit:omitted+=1;continue
+            used+=len(entry.text);lines.append(f'  · {labels[entry.aspect]}: {entry.text}')
     if omitted:
         from .generation.context_labels import label
         lines.append(label('location_entries_more','en' if language=='en' else 'uk',count=omitted))

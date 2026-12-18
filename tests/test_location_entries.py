@@ -118,7 +118,7 @@ def test_lines_and_limit():
 
 
 def test_lines_english_and_path_without_entries():
-    assert location_lines([('Hall',[]),('Kitchen',[e('floor','tile')])],'en',limit=10)==[
+    assert location_lines([('Hall',[]),('Kitchen',[e('floor','tile')])],'en',limit=3)==[
         '— Hall','— Kitchen','…1 more (Locations page)']
     assert location_lines([('Hall',[]),('Kitchen',[e('floor','tile')])],'en')==[
         '— Hall','— Kitchen','  · floor covering: tile']
@@ -132,3 +132,20 @@ def test_merge_disagreement_keeps_the_target_entry_even_when_a_merged_anchor_is_
 def test_merge_disagreement_keeps_the_latest_own_entry_of_the_target():
     cs={'t':card('t',[e('floor','плитка'),e('floor','мармур','s2')]),'a':card('a',[e('floor','лінолеум','s5')],'t')}
     assert texts(current_entries(cs,['t'],{**POS,'s5':5},5))=={'t':[('floor','мармур')]}
+
+
+def test_limit_counts_only_the_entry_text():
+    assert location_lines([('Кухня',[e('general','х'*2000)])],'uk')==['— Кухня','  · загальне: '+'х'*2000]
+
+
+def test_entry_past_the_limit_is_skipped_and_later_ones_that_fit_are_shown():
+    assert location_lines([('Кухня',[e('floor','п'),e('general','х'*2000)])],'uk')==[
+        '— Кухня','  · покриття підлоги: п','…ще 1 (сторінка «Локації»)']
+    assert location_lines([('Кухня',[e('general','х'*2000),e('floor','п')])],'uk')==[
+        '— Кухня','  · загальне: '+'х'*2000,'…ще 1 (сторінка «Локації»)']
+
+
+def test_long_ancestor_entry_does_not_hide_the_scene_place():
+    rows=[('Дім',[e('walls','сірі'),e('general','х'*2000)]),('Дім / кухня',[e('floor','плитка')])]
+    assert location_lines(rows,'uk')==[
+        '— Дім','  · стіни: сірі','— Дім / кухня','  · покриття підлоги: плитка','…ще 1 (сторінка «Локації»)']

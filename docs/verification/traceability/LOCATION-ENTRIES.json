@@ -33,10 +33,13 @@
     {
       "id": "LOCATION-ENTRIES-S02",
       "requirement": "LOCATION-ENTRIES",
-      "scope": "Розділ «ЛОКАЦІЇ СЦЕНИ» з відомостями (uk/en, предки, пізніша сцена, межа 2000 і рядок «…ще N»), незмінений запит без відомостей, пам’ять з місцем у відборі, MCP `locations[{path, entries}]` і відбиток, селектор `scene/location_entries` (відсортовані пари), застарілість не-поточних версій, залежні сцени, старі селектори не порівнюються.",
+      "scope": "Розділ «ЛОКАЦІЇ СЦЕНИ» з відомостями (uk/en, предки, пізніша сцена, межа 2000 символів тексту з пропуском і рядок «…ще N»), незмінений запит без відомостей, пам’ять з місцем у відборі, MCP `locations[{path, entries}]` і відбиток, селектор `scene/location_entries` (відсортовані пари), застарілість не-поточних версій, залежні сцени, старі селектори не порівнюються.",
       "tests": [
         "tests/test_location_entries.py::test_lines_and_limit",
         "tests/test_location_entries.py::test_lines_english_and_path_without_entries",
+        "tests/test_location_entries.py::test_limit_counts_only_the_entry_text",
+        "tests/test_location_entries.py::test_entry_past_the_limit_is_skipped_and_later_ones_that_fit_are_shown",
+        "tests/test_location_entries.py::test_long_ancestor_entry_does_not_hide_the_scene_place",
         "tests/generation/test_location_context.py::test_section_lists_scene_locations_with_ancestors_and_entries",
         "tests/generation/test_location_context.py::test_brief_shows_entries_under_places",
         "tests/generation/test_location_context.py::test_entry_from_a_later_scene_is_not_shown_to_an_earlier_one",
