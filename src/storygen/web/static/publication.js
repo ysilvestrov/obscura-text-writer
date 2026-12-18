@@ -81,7 +81,7 @@ function renderAiHint(){
   const line=document.querySelector('#publication-ai-hint'),apply=document.querySelector('#publication-ai-hint-apply');
   line.hidden=!aiHint;apply.hidden=!aiHint?.value;
   // R16-META-S05: the share of AI words, two decimals from the server, as a whole percentage.
-  uiText(line,'textContent',()=>(aiHint?t(`publication.ai_hint.${aiHint.reason}`,{p0:Math.round((aiHint.ai_share??0)*100)}):''));
+  uiText(line,'textContent',()=>(aiHint?t(`publication.ai_hint.${aiHint.reason}`,{p0:Math.round((aiHint.ai_share??0)*100),p1:t(`publication.ai_involvement.${aiHint.value}`)}):''));
 }
 function fill(){
   for(const key of scalar)form.elements.namedItem(key).value=view.card[key]||'';

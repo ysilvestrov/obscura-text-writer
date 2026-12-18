@@ -238,6 +238,42 @@ def test_card_hint_editor_loop_copy_of_hand_written_prose_is_manual(tmp_path):
         assert hint(client,story.id)=={'value':'manual','reason':'all_manual','scenes':{'manual':1},'ai_share':0.0}
 
 
+def test_card_hint_editor_loop_over_an_author_draft_then_an_author_tweak(tmp_path):
+    """R16-META-S05: the real editor loop over the author's draft: the copy, the pass draft and the accepted result keep
+    the author's words; only the editor's «тихо» is the AI's (1 of 7). The author then adds «і завмерла»: 1 of 9."""
+    import json as _json
+    from storygen.authoring.blueprints import save_role_settings
+    from storygen.generation.copyedit_review import copyedit_preview, select_copyedits
+    from storygen.generation.worker import RunCoordinator
+    from storygen.providers.models import ProviderSettings, RoleSettings
+    from storygen.providers.streaming import GenerationEvent
+    from storygen.run_models import RunRequest
+    app,repo,story,(scene,)=hint_workspace(tmp_path)
+    with TestClient(app,base_url='http://127.0.0.1:8765') as client:
+        draft=author_draft(client,scene.id,'Анна відчинила стару скриньку біля вікна.')
+        save_role_settings(repo,story.id,'editor',RoleSettings(provider=ProviderSettings(model='synthetic'),edit_mode='patches'),
+                           repo.get_story(story.id).revision)
+        responses=[_json.dumps({'edits':[dict(fragment_id='f000001',original='відчинила',replacement='тихо відчинила',
+                                              category='grammar')]},ensure_ascii=False),'{"edits":[]}']
+        class Gateway:
+            def stream(self,ctx,cancel):
+                yield GenerationEvent(type='delta',text=responses.pop(0))
+                yield GenerationEvent(type='terminal',finish_reason='stop')
+        worker=RunCoordinator(repo,lambda _:Gateway())
+        run=worker.enqueue(RunRequest(story_id=story.id,scene_id=scene.id,mode='edit_loop',edit_pass_limit=2),'loop')
+        worker._execute(run.id)
+        current=worker.get_run(run.id)
+        preview=copyedit_preview(repo,scene.id,current.editor_loop['proposal_attempt_id'])
+        result=select_copyedits(repo,scene.id,current.editor_loop['proposal_attempt_id'],list(range(len(preview['edits']))),
+                                preview['expected_revision'],preview['proposal_fingerprint'])
+        assert (result['version'].kind,repo.read_text(result['version'].id))==('edited','Анна тихо відчинила стару скриньку біля вікна.')
+        assert current.editor_loop['source_version_id']==draft['id']
+        assert repo.get_scene(scene.id).heads['prose']==result['version'].id
+        assert hint(client,story.id)=={'value':'assisted','reason':'mostly_author','scenes':{'assisted':1},'ai_share':0.14}
+        take_prose(client,scene.id,'Анна тихо відчинила стару скриньку біля вікна і завмерла.')
+        assert hint(client,story.id)=={'value':'assisted','reason':'mostly_author','scenes':{'assisted':1},'ai_share':0.11}
+
+
 def test_card_hint_counts_scenes_and_skips_scenes_without_prose(tmp_path):
     """R16-META-S05: the book sums words over its scenes with prose: 3 AI words of 3 and 0 of 2 give 0.6."""
     app,repo,story,(first,second,third)=hint_workspace(tmp_path,('Ранок','День','Ніч'))

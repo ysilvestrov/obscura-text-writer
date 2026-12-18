@@ -1,9 +1,10 @@
 """R16-META-S05: a hint for the card's AI involvement from the share of the final text's words that the AI wrote.
 
-Each word of a version carries a mark: written by AI or by the author. The model's prose is all AI; the author's draft
-and an outline are all the author's. A version made from another one keeps the marks of the words it shares with it
-(a word-level alignment); its own new words are the author's (a manual head, a Ghost Mode rewrite) or the AI's (the
-Obscura editor). The hint is only shown to the author; it is never written to the card."""
+Each word of a version carries a mark: written by AI or by the author. The model's prose from a plan or an outline is
+all AI; the author's draft and an outline are all the author's. A version made from another one keeps the marks of the
+words it shares with it (a word-level alignment); its own new words are the author's (manual prose, a Ghost Mode
+rewrite) or the AI's (the Obscura editor, a model draft made from the scene's own text). A model's copy of an earlier
+text keeps that text's marks. The hint is only shown to the author; it is never written to the card."""
 import difflib
 import hashlib
 import re
@@ -23,6 +24,8 @@ READ_FAILURES = (KeyError, ValueError, OSError)
 UNKNOWN_HINT = {'value': 'unknown', 'reason': 'imported_or_unknown', 'scenes': {}, 'ai_share': None}
 
 PROSE_KINDS = frozenset({'manual', 'edited'})
+TEXT_KINDS = PROSE_KINDS | {'draft'}
+SHOWN_RANGE = {'assisted': (0.01, 0.5), 'ai_edited': (0.51, 0.99)}
 REASONS: dict[AiInvolvement, HintReason] = {'manual': 'all_manual', 'assisted': 'mostly_author', 'ai_edited': 'mostly_ai',
                                             'generated': 'all_generated'}
 
@@ -43,11 +46,11 @@ def is_model_draft(draft: VersionRef) -> bool:
 
 
 def _model_drafts(versions: list[VersionRef]) -> frozenset[str]:
-    """Ids of the scene's drafts that hold a model's prose: a model-origin draft whose sha256 equals no earlier
-    author-made version (manual prose or an author draft) is the model's; one that does is a copy of the author's text
-    (the editor loop's initial draft) and counts as an author draft. Earlier is the smaller created_at, on a tie the
-    earlier position in storage order (`versions` comes in rowid order). An outline is not the model's prose, and a
-    Ghost Mode rewrite is the author's text; neither is in the set (storage/outline.py::_model_prose)."""
+    """Ids of the scene's model drafts a manual head is compared with: a model-origin draft whose sha256 equals no
+    earlier author-made version (manual prose or an author draft); one that does is a copy of the author's text (the
+    editor loop's initial draft). Earlier is the smaller created_at, on a tie the earlier position in storage order
+    (`versions` comes in rowid order). An outline is not the model's prose, and a Ghost Mode rewrite is the author's
+    text; neither is in the set (storage/outline.py::_model_prose). The marks of a model draft are `_Scene._mark`'s."""
     order = {v.id: (v.created_at, i) for i, v in enumerate(versions)}
     author = [v for v in versions if v.kind == 'manual' or (v.kind == 'draft' and not is_model_draft(v))]
     return frozenset(d.id for d in versions if d.kind == 'draft' and is_model_draft(d) and not is_outline(d)
@@ -60,9 +63,9 @@ def _newest(drafts) -> VersionRef | None:
     return ordered[-1] if ordered else None
 
 
-def _edited_source(head: VersionRef, drafts: list[VersionRef]) -> VersionRef | None:
-    """The draft the Obscura editor worked on: named in the head's input_refs, else the newest one created before it."""
-    named = [d for d in drafts if d.id in head.input_refs]
+def _edited_source(head: VersionRef, named: list[VersionRef], drafts: list[VersionRef]) -> VersionRef | None:
+    """The text the Obscura editor worked on: the newest of the scene's texts named in the head's input_refs (a draft
+    or the selected prose), else the newest draft created before it."""
     if named:
         return _newest(named)
     return _newest(d for d in drafts if d.created_at < head.created_at)
@@ -114,6 +117,7 @@ class _Scene:
         self.drafts = [v for v in versions if v.kind == 'draft']
         self.edited = [v for v in versions if v.kind == 'edited']
         self.by_id = {v.id: v for v in versions}
+        self.order = {v.id: (v.created_at, i) for i, v in enumerate(versions)}
         self.models = _model_drafts(versions)
         self.words: dict[str, list[str]] = {}
         self.marks: dict[str, list[bool]] = {}
@@ -128,14 +132,35 @@ class _Scene:
             self.marks[version.id] = self._mark(version, seen | {version.id})
         return self.marks[version.id]
 
+    def earlier(self, version: VersionRef) -> list[VersionRef]:
+        """The scene's texts (drafts and prose, outlines included) created before the version: the smaller created_at,
+        on a tie the earlier position in storage order."""
+        return [v for v in self.by_id.values() if v.kind in TEXT_KINDS and self.order[v.id] < self.order[version.id]]
+
+    def named(self, version: VersionRef) -> list[VersionRef]:
+        """The scene's earlier non-outline texts named in the version's input_refs (which also name the brief, the
+        cards, the memory and other scenes' prose)."""
+        return [v for v in self.earlier(version) if v.id in version.input_refs and not is_outline(v)]
+
     def _mark(self, version: VersionRef, seen: frozenset[str]) -> list[bool]:
         words = self.text(version)
-        if version.id in self.models:
+        if version.kind == 'draft' and is_model_draft(version) and not is_outline(version) and version.ghost_rewrite is None:
+            # A model's copy keeps the marks of the earliest text it equals; a model draft made from the scene's own
+            # text keeps the marks of what it shares with it and its new words are the AI's; any other is all AI.
+            # Every source is strictly earlier, so the lookups never loop.
+            same = [v for v in self.earlier(version) if v.sha256 == version.sha256]
+            if same:
+                return list(self.mark(min(same, key=lambda v: self.order[v.id]), seen))
+            named = self.named(version)
+            if named:
+                source = _newest(named)
+                return inherit(self.text(source), self.mark(source, seen), words, True)
             return [True] * len(words)
         if version.kind == 'edited':
-            # The editor is a model: its new words are the AI's; without a draft to compare with, all of them are.
-            source = _edited_source(version, self.drafts)
-            if source is None or source.id in seen:
+            # The editor is a model: its new words are the AI's; without a text to compare with, all of them are. The
+            # source is strictly earlier, so the head it may name is marked as a source, not skipped.
+            source = _edited_source(version, self.named(version), self.drafts)
+            if source is None:
                 return [True] * len(words)
             return inherit(self.text(source), self.mark(source, seen), words, True)
         if version.ghost_rewrite is not None:
@@ -145,7 +170,12 @@ class _Scene:
             if source is None or source.id in seen:
                 return self.best(version, [self.by_id[id] for id in self.models], seen)
             return inherit(self.text(source), self.mark(source, seen), words, False)
-        # The author's draft or prose, an outline, a model's copy of the author's text: the author's.
+        if version.kind == 'manual':
+            # Manual prose that is not the head, as the source of a copy or an edit: compared with the scene's model
+            # drafts, Ghost rewrites and edits created before it, as the head is with all of them.
+            return self.best(version, [v for v in self.earlier(version) if v.id in self.models or v.kind == 'edited'
+                                       or (v.kind == 'draft' and v.ghost_rewrite is not None)], seen)
+        # The author's draft, an outline: the author's.
         return [False] * len(words)
 
     def best(self, version: VersionRef, candidates: list[VersionRef], seen: frozenset[str]) -> list[bool]:
@@ -214,11 +244,11 @@ def aggregate(scenes: list[Words | None]) -> tuple[AiInvolvement, HintReason, fl
 
 
 def shown_share(value: AiInvolvement, share: float | None) -> float | None:
-    """Two decimals; a share strictly between 0 and 1 stays strictly between them (0.01..0.99), as its value says."""
+    """Two decimals that stay inside the value's range: assisted 0.01..0.50, ai_edited 0.51..0.99."""
     if share is None:
         return None
-    rounded = round(share, 2)
-    return min(max(rounded, 0.01), 0.99) if value in ('assisted', 'ai_edited') else rounded
+    low, high = SHOWN_RANGE.get(value, (0.0, 1.0))
+    return min(max(round(share, 2), low), high)
 
 
 def _scene(view, head_id: str, versions: list[VersionRef]) -> Words | None:
@@ -243,5 +273,6 @@ def ai_involvement_hint(repo, story_id: str) -> dict:
         if head_id:
             scenes.append(_scene(view, head_id, by_scene[scene.id]))
     value, reason, share = aggregate(scenes)
-    counts = Counter('unknown' if s is None else share_value(*s) for s in scenes)
+    # A scene whose prose has no words is left out of the counts (it still counts as prose for no_prose).
+    counts = Counter('unknown' if s is None else share_value(*s) for s in scenes if s != (0, 0))
     return {'value': value, 'reason': reason, 'scenes': dict(counts), 'ai_share': shown_share(value, share)}

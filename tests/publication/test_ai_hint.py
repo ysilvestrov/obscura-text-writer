@@ -209,7 +209,7 @@ def test_scene_value_uses_the_same_thresholds():
 
 @pytest.mark.parametrize('value,share,shown', [
     ('manual', 0.0, 0.0), ('generated', 1.0, 1.0), ('unknown', None, None), ('assisted', 0.001, 0.01),
-    ('assisted', 0.5, 0.5), ('ai_edited', 4 / 7, 0.57), ('ai_edited', 0.996, 0.99),
+    ('assisted', 0.5, 0.5), ('ai_edited', 0.501, 0.51), ('ai_edited', 4 / 7, 0.57), ('ai_edited', 0.996, 0.99),
 ])
 def test_shown_share_has_two_decimals_and_stays_inside_its_value(value, share, shown):
     assert shown_share(value, share) == shown
@@ -262,6 +262,16 @@ def test_hint_unreadable_draft_text_is_unknown_for_that_scene():
                                                         'scenes': {'unknown': 1}, 'ai_share': None}
 
 
+def test_hint_leaves_a_scene_with_empty_prose_out_of_the_counts():
+    view = StoryView([scene('s1', {'prose': 'p1'}), scene('s2', {'prose': 'p2'})],
+                     [ref('p1', 'manual', '…', scene_id='s1'), ref('p2', 'manual', AUTHOR, scene_id='s2')])
+    assert ai_involvement_hint(Repo(view), 'story') == {'value': 'manual', 'reason': 'all_manual',
+                                                        'scenes': {'manual': 1}, 'ai_share': 0.0}
+    only_empty = StoryView([scene('s1', {'prose': 'p1'})], [ref('p1', 'manual', '…', scene_id='s1')])
+    assert ai_involvement_hint(Repo(only_empty), 'story') == {'value': 'unknown', 'reason': 'no_prose', 'scenes': {},
+                                                              'ai_share': None}
+
+
 def test_hint_reads_each_scene_with_its_own_drafts_and_sums_words():
     # A model draft of another scene does not count for an author's scene: 7 AI words of 7 + 6 = 13 (≈ 0.538).
     view = StoryView([scene('s1', {'prose': 'p1'}), scene('s2', {'prose': 'p2'})],
@@ -288,3 +298,115 @@ def test_hint_of_a_large_book_stays_fast():
     elapsed = time.perf_counter() - started
     assert (hint['value'], hint['ai_share'], hint['scenes']) == ('ai_edited', 0.93, {'ai_edited': 500})
     assert elapsed < 15.0, elapsed
+
+
+# A model draft made from the scene's own text (the editor loop's copy and passes, an accepted rewrite proposal) keeps
+# the marks of what it shares with that text; only its new words are the AI's. Each version names its source in
+# input_refs, as the real paths do: the loop's copy names the selected text, each pass the draft it edited, the accepted
+# loop result the copy (the first pass's context), a rewrite proposal the author's draft.
+LOOP = 'Анна відчинила стару скриньку біля вікна тихо.'  # AUTHOR plus the editor's «тихо», 7 words
+
+
+def test_editor_loop_over_an_author_draft_then_an_author_word():
+    draft = ref('a', 'draft', AUTHOR, at=1)
+    copy = ref('b', 'draft', AUTHOR, at=2, inputs=['a'], source_run_id='loop')
+    passed = ref('p', 'draft', LOOP, at=3, inputs=['b'], source_run_id='loop')
+    edited = ref('e', 'edited', LOOP, at=4, inputs=['b'], source_run_id='loop')
+    assert words(edited, draft, copy, passed) == (1, 7)
+    # The author appends «зранку»: the editor's «тихо» stays the AI's, nothing else.
+    head = ref('h', 'manual', 'Анна відчинила стару скриньку біля вікна тихо зранку.', at=5)
+    assert words(head, draft, copy, passed, edited) == (1, 8)
+
+
+def test_editor_loop_copy_of_manual_prose_keeps_its_ai_runs():
+    # The prose kept the model's run «повільно відчинила стару скриньку біля вікна» (6 AI words) and «Вранці» is the
+    # author's; the editor adds «тихо».
+    model = ref('m', 'draft', MODEL, at=1, source_run_id='run1')
+    prose = ref('pr', 'manual', 'Вранці повільно відчинила стару скриньку біля вікна.', at=2)
+    assert words(prose, model) == (6, 7)
+    copy = ref('b', 'draft', 'Вранці повільно відчинила стару скриньку біля вікна.', at=3, inputs=['pr'], source_run_id='loop')
+    text = 'Вранці повільно відчинила стару скриньку біля вікна тихо.'
+    passed = ref('p', 'draft', text, at=4, inputs=['b'], source_run_id='loop')
+    assert words(ref('e', 'edited', text, at=5, inputs=['b'], source_run_id='loop'), model, prose, copy, passed) == (7, 8)
+
+
+def test_unaccepted_editor_loop_leaves_hand_written_prose_the_authors():
+    prose = ref('pr', 'manual', AUTHOR, at=1)
+    copy = ref('b', 'draft', AUTHOR, at=2, inputs=['pr'], source_run_id='loop')
+    passed = ref('p', 'draft', LOOP, at=3, inputs=['b'], source_run_id='loop')
+    assert words(prose, copy, passed) == (0, 6)
+
+
+def test_accepted_rewrite_proposal_over_an_author_draft_counts_only_the_changed_words():
+    # The proposal replaced «знайшла» with «раптом побачила»: 2 AI words of 12.
+    draft = ref('a', 'draft', 'Анна відчинила стару скриньку біля вікна і знайшла лист від брата.', at=1)
+    text = 'Анна відчинила стару скриньку біля вікна і раптом побачила лист від брата.'
+    rewrite = ref('r', 'draft', text, at=2, inputs=['a'], source_run_id='rewrite')
+    assert words(ref('h', 'manual', text, at=3), draft, rewrite) == (2, 12)
+
+
+def test_second_editor_loop_over_edited_prose_stays_mostly_the_authors():
+    # The first edit gave «й тихо завмерла» to the AI (3 of 9); the second loop adds «надовго».
+    draft = ref('a', 'draft', AUTHOR, at=1)
+    first = ref('e1', 'edited', EDITED, at=2, inputs=['a'], source_run_id='run1')
+    copy = ref('b', 'draft', EDITED, at=3, inputs=['e1'], source_run_id='loop')
+    text = 'Анна відчинила стару скриньку біля вікна й тихо завмерла надовго.'
+    passed = ref('p', 'draft', text, at=4, inputs=['b'], source_run_id='loop')
+    second = ref('e2', 'edited', text, at=5, inputs=['b'], source_run_id='loop')
+    assert words(second, draft, first, copy, passed) == (4, 10)
+
+
+def test_ghost_rewrite_copied_into_the_editor_loop_keeps_its_ai_runs():
+    # Ghost kept the run «відчинила стару скриньку» of MODEL (3 of 7); the editor adds «зранку».
+    model = ref('m', 'draft', MODEL, at=1, source_run_id='run1')
+    rewrite = ref('g', 'draft', TWEAK, at=2, ghost_rewrite=ghost('m'))
+    copy = ref('b', 'draft', TWEAK, at=3, inputs=['g'], source_run_id='loop')
+    text = 'Анна обережно відчинила стару скриньку під вікном зранку.'
+    passed = ref('p', 'draft', text, at=4, inputs=['b'], source_run_id='loop')
+    assert words(ref('e', 'edited', text, at=5, inputs=['b'], source_run_id='loop'), model, rewrite, copy, passed) == (4, 8)
+
+
+def test_editor_over_named_manual_prose_counts_only_its_new_words():
+    # A single edit of the prose names the prose, not the scene's older unrelated model draft.
+    old = ref('o', 'draft', 'Тоді Анна мовчки зачинила важкі двері.', at=0, source_run_id='run0')
+    prose = ref('pr', 'manual', AUTHOR, at=1)
+    assert words(ref('e', 'edited', LOOP, at=4, inputs=['pr'], source_run_id='run1'), old, prose) == (1, 7)
+
+
+def test_copy_of_a_text_saved_several_times_takes_the_earliest_marks():
+    # The model wrote MODEL; the author restored it as an author draft; the loop copied it. The copy is the model's.
+    model = ref('m', 'draft', MODEL, at=1, source_run_id='run1')
+    restored = ref('r', 'draft', MODEL, at=2)
+    copy = ref('b', 'draft', MODEL, at=3, inputs=['r'], source_run_id='loop')
+    head = ref('e', 'edited', 'Анна повільно відчинила стару скриньку біля вікна тихо.', at=5, inputs=['b'], source_run_id='loop')
+    assert words(head, model, restored, copy) == (8, 8)
+
+
+def test_model_draft_named_only_by_an_outline_or_another_scene_is_all_ai():
+    outline = ref('o', 'draft', OUTLINE, at=1, source_run_id='run1', draft_form='outline')
+    other = ref('x', 'manual', AUTHOR, at=1, scene_id='other')
+    writer = ref('w', 'draft', AUTHOR, at=2, inputs=['o', 'x'], source_run_id='run2')
+    assert words(ref('h', 'manual', AUTHOR, at=5), outline, writer) == (6, 6)
+
+
+def test_model_draft_named_by_its_newest_source_inherits_from_it():
+    model = ref('m', 'draft', MODEL, at=1, source_run_id='run1')
+    draft = ref('a', 'draft', AUTHOR, at=2)
+    # Both are named; the newer one is the author's draft, so only the editor's «тихо» is AI (from the model draft,
+    # «Анна» alone would be new and all 7 words the AI's).
+    passed = ref('p', 'draft', LOOP, at=3, inputs=['m', 'a'], source_run_id='loop')
+    assert words(ref('e', 'edited', LOOP, at=4, inputs=['p'], source_run_id='loop'), model, draft, passed) == (1, 7)
+
+
+def test_rejected_rewrite_proposal_does_not_make_the_authors_own_text_ai():
+    text = 'Анна відчинила стару скриньку біля вікна і знайшла лист від брата.'
+    draft = ref('a', 'draft', text, at=1)
+    rewrite = ref('r', 'draft', 'Анна відчинила стару скриньку біля вікна і раптом побачила лист від брата.', at=2,
+                  inputs=['a'], source_run_id='rewrite')
+    assert words(ref('h', 'manual', text, at=3), draft, rewrite) == (0, 11)
+
+
+def test_hand_written_prose_taken_back_after_an_edit_stays_the_authors():
+    # The edit named the prose; the author made the older prose the head again.
+    prose = ref('pr', 'manual', AUTHOR, at=1)
+    assert words(prose, ref('e', 'edited', LOOP, at=2, inputs=['pr'], source_run_id='run1')) == (0, 6)

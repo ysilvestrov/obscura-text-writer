@@ -132,16 +132,16 @@ assert.equal(lastSave.data.ai_involvement,'generated');assert.equal(nodes['#publ
 // R16-META-S05: more than half of the words by AI: the hint shows the share and advises ai_edited.
 aiHint={value:'ai_edited',reason:'mostly_ai',scenes:{ai_edited:1,generated:2},ai_share:0.72};
 await nodes['#publication-reload'].onclick();await tick();await tick();
-assert.equal(aiHintText.textContent,'Підказка: ≈ 72% тексту написав ШІ');
-setLocale('en');assert.equal(aiHintText.textContent,'Suggestion: AI wrote about 72% of the text');setLocale('uk');
+assert.equal(aiHintText.textContent,'Підказка: ≈ 72% тексту написав ШІ — «ШІ з правками людини»');
+setLocale('en');assert.equal(aiHintText.textContent,'Suggestion: AI wrote about 72% of the text — “AI with human edits”');setLocale('uk');
 aiApply.onclick();assert.equal(fields.ai_involvement.value,'ai_edited');
 await form.onsubmit({preventDefault(){}});
 assert.equal(lastSave.data.ai_involvement,'ai_edited');
 // R16-META-S05: half of the words or fewer by AI: the share and assisted; 0.29 is 29%, not 28.999….
 aiHint={value:'assisted',reason:'mostly_author',scenes:{manual:1,assisted:1},ai_share:0.29};
 await nodes['#publication-reload'].onclick();await tick();await tick();
-assert.equal(aiHintText.textContent,'Підказка: ≈ 29% тексту написав ШІ');
-setLocale('en');assert.equal(aiHintText.textContent,'Suggestion: AI wrote about 29% of the text');setLocale('uk');
+assert.equal(aiHintText.textContent,'Підказка: ≈ 29% тексту написав ШІ — «З допомогою ШІ»');
+setLocale('en');assert.equal(aiHintText.textContent,'Suggestion: AI wrote about 29% of the text — “AI-assisted”');setLocale('uk');
 aiApply.onclick();assert.equal(fields.ai_involvement.value,'assisted');
 await form.onsubmit({preventDefault(){}});
 assert.equal(lastSave.data.ai_involvement,'assisted');
