@@ -4,6 +4,17 @@ from ..locations import canonical
 LOCATION_MEMORY_LIMIT = 100
 
 
+def record_rule(category, character_ids, mark) -> bool:
+    """Whether a record counts as a place detail by the record alone (the marks are read only and never written any more);
+    kept for the memory block of the locations page until it is removed."""
+    if category in {'core', 'timeline'}:
+        return False
+    mode = mark.mode if mark else 'auto'
+    if mode == 'hidden':
+        return False
+    return mode == 'shown' or (category == 'character_states' and not character_ids)
+
+
 def _scene_number(view, numbers: dict[str, int], version_id: str | None) -> tuple[int | None, str | None]:
     """(scene number, scene id) of the source of a record: the start snapshot of a series book is scene 0 without a link."""
     from ..memory.series_start import SERIES_START_KIND
@@ -23,7 +34,6 @@ def location_memory(view, story, cards: dict) -> dict[str, tuple[list[dict], int
     """{card id: (rows, memory_more)}: the active records of the book (Р18: the set `_check_record` accepts) standing under
     each unmerged card, newest scene first, capped at LOCATION_MEMORY_LIMIT. `cards` are the cards of the story."""
     from ..memory.kinds import is_core_slot, tracked_anywhere
-    from ..memory.place_details import record_rule
     from .memory_entities import book_claims, entity_resolver
     merged = {c.id: c.merged_into for c in cards.values()}
     numbers = {s.id: s.position + 1 for s in view.peek_scenes(story.id) if not s.trashed_at}

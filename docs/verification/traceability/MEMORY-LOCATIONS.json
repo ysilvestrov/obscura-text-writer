@@ -92,12 +92,19 @@
       "requirement": "MEMORY-LOCATIONS",
       "scope": "Розділ «ЛОКАЦІЇ СЦЕНИ» в brief/draft/повному edit, без нього в memory й edit латками, англійська мітка, сцена без локацій, застарілість за описом, поле locations у MCP writing-context і його відбиток, селектори локацій знімка ручного збереження.",
       "tests": [
-        "tests/generation/test_location_context.py::test_section_lists_scene_locations_with_ancestors_and_descriptions",
+        "tests/generation/test_location_context.py::test_section_lists_scene_locations_with_ancestors_and_entries",
         "tests/generation/test_location_context.py::test_memory_and_patches_get_no_section_and_english_label",
         "tests/generation/test_location_context.py::test_scene_without_locations_has_no_section_and_no_new_selectors",
         "tests/generation/test_location_context.py::test_description_change_stales_brief_of_scenes_that_show_it_only",
-        "tests/generation/test_location_context.py::test_writing_context_lists_locations_and_a_description_changes_the_fingerprint",
-        "tests/generation/test_location_context.py::test_manual_snapshot_has_the_location_selectors"
+        "tests/generation/test_location_context.py::test_writing_context_lists_locations_and_an_entry_changes_the_fingerprint",
+        "tests/generation/test_location_context.py::test_manual_snapshot_has_the_location_selectors",
+        "tests/generation/test_location_context.py::test_brief_shows_entries_under_places",
+        "tests/generation/test_location_context.py::test_entry_from_a_later_scene_is_not_shown_to_an_earlier_one",
+        "tests/generation/test_location_context.py::test_english_request_labels_entries_and_the_closing_line",
+        "tests/generation/test_location_context.py::test_scene_without_entries_has_the_old_request",
+        "tests/generation/test_location_context.py::test_memory_records_with_a_place_stay_in_memory",
+        "tests/generation/test_location_context.py::test_version_saved_with_the_retired_location_details_selector_stays_fresh",
+        "tests/generation/test_location_context.py::test_mcp_locations_entries"
       ]
     },
     {
@@ -120,7 +127,13 @@
         "tests/web/test_locations_ui.py::test_both_languages_have_the_texts",
         "tests/web/test_locations_ui.py::test_server_messages_match_the_catalog",
         "tests/generation/test_location_context.py::test_memory_view_rows_name_their_locations_as_the_merge_target",
-        "tests/web/test_memory_table_ui.py::test_memory_table_selection_conflict_and_async_save"
+        "tests/web/test_memory_table_ui.py::test_memory_table_selection_conflict_and_async_save",
+        "tests/storage/test_location_memory.py::test_card_lists_book_records_with_its_place_newest_first_without_timeline_and_core",
+        "tests/storage/test_location_memory.py::test_merged_card_records_stand_under_the_target",
+        "tests/storage/test_location_memory.py::test_memory_capped_at_100_with_more_count",
+        "tests/storage/test_location_memory.py::test_series_start_record_has_scene_zero_and_no_link",
+        "tests/storage/test_location_memory.py::test_scene_text_memory_is_unchanged_and_skips_the_book_walk",
+        "tests/storage/test_location_memory.py::test_multiline_record_is_in_description_when_every_line_is"
       ],
       "manual": {
         "procedure": "docs/verification/manual.md#locations-panel",

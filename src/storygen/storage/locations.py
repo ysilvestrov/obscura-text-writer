@@ -320,6 +320,16 @@ def shown_locations(cards: dict[str,StoryLocation], location_ids) -> list[list[s
     return [[cards[id].path,cards[id].description] for id in scene_cards(cards,location_ids)]
 
 
+def scene_entry_rows(view, scene):
+    """[(path, entries)] of scene_cards: the setting entries available to the scene (LOCATION-ENTRIES) under each place.
+    Positions are those of the active scenes of the book."""
+    from ..location_entries import current_entries
+    cards=view_locations(view);ids=scene_cards(cards,scene.location_ids)
+    positions={s.id:s.position for s in view.list_scenes(scene.story_id)}
+    entries=current_entries(cards,ids,positions,scene.position)
+    return [(cards[id].path,entries[id]) for id in ids]
+
+
 def backfill(db):
     """Migration 007: location cards and Scene.location_ids of every scene, the trashed ones too; no revision moves."""
     for row in db.execute('SELECT id,story_id,payload FROM scenes').fetchall():

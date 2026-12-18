@@ -117,5 +117,7 @@ def location_lines(rows: Sequence[tuple[str,list[LocationEntry]]], language: str
             line=f'  · {labels[entry.aspect]}: {entry.text}'
             if full or used+len(line)>limit:full=True;omitted+=1;continue
             used+=len(line);lines.append(line)
-    if omitted:lines.append(f'…ще {omitted} (сторінка «Локації»)' if language!='en' else f'…{omitted} more (Locations page)')
+    if omitted:
+        from .generation.context_labels import label
+        lines.append(label('location_entries_more','en' if language=='en' else 'uk',count=omitted))
     return lines
