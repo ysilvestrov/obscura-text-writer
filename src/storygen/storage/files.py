@@ -25,7 +25,11 @@ def _plain(path: str) -> str:
 
 
 def _resolved(path: Path) -> Path:
-    return Path(_plain(str(path.resolve())))
+    """Path.resolve; the extended-length prefix goes only when realpath added it, never when the caller gave it."""
+    resolved=path.resolve()
+    if str(path).startswith(_EXTENDED):
+        return resolved
+    return Path(_plain(str(resolved)))
 
 
 class FileStore:

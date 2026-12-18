@@ -2,6 +2,7 @@
 import itertools
 import ntpath
 import sys
+from pathlib import Path
 
 import pytest
 
@@ -35,6 +36,14 @@ def test_transient_error_in_realpath_keeps_a_stored_file_inside(tmp_path, monkey
 def test_transient_error_in_realpath_leaves_the_root_plain(tmp_path, monkeypatch):
     second_call_fails(monkeypatch, 1450)
     assert str(FileStore(tmp_path).root) == str(tmp_path)
+
+
+@windows_only
+def test_root_given_with_the_extended_prefix_keeps_it(tmp_path):
+    """A prefix the caller gave stays: without it \\\\?\\C:\\data. would become another directory, C:\\data."""
+    given = '\\\\?\\' + str(tmp_path)
+    store = FileStore(Path(given))
+    assert (str(store.root), str(store.resolve('v.txt'))) == (given, given + '\\v.txt')
 
 
 def test_path_outside_the_store_is_still_rejected(tmp_path):
