@@ -1,35 +1,57 @@
-# Obscura Text Writer
+# Keep your book series consistent
 
-Obscura is a local application for writing prose from your own outline. You work through the story scene by scene, and four model roles (Plotter, Scribe, Copyeditor and Archivist) help you draft a brief, write a draft, edit it and remember what happened, and a fifth, the Continuity Reader, checks on request that these texts still match.
+Somewhere between scene four and book three a boat changes colour, a cousin becomes a sister, and a heroine knows a secret two chapters before she hears it. Obscura is a Windows app that keeps the memory of your book: who is who, who knows what, and what happened where. It looks for places where a scene contradicts what came before. You write the prose yourself or together with AI.
 
-There are three ways to work. **I write myself**: you write the prose, and models keep the book memory and check consistency without touching the text ([the "I write myself" mode](workspace.md#the-i-write-myself-mode)). **Obscura writes**: the models of your roles write the draft and the edit, and you revise and accept. **The chat writes**: Claude or Codex writes the texts over [MCP](mcp.md). You can change the mode at any time in the story settings.
+- [I already have books](manuscript-import.md)
+- [I am starting a new book](first-story.md)
+- [Show me the check](#what-the-check-finds)
 
-The application runs on your computer. Stories are stored locally; a cloud provider, if you choose one, receives only the context of the action you start.
+## What the check finds
 
-## Where to start
+![A finding in the Facts panel: the statement of this scene and the earlier one, each with its quotation, the score and the explanation](../../images/site/en/fact-check-desktop.png)
 
-1. [Installation and launch](install.md): what you need, how to install and where your data lives. The quickest way is [Obscura Text Writer in the Microsoft Store](https://apps.microsoft.com/detail/9NQBVZW2SW2X?hl=en-US).
-2. [Your first story](first-story.md): from an empty library to the first finished scene.
+A finding puts two statements side by side, each with a quotation from your text. Earlier in the book: “Peter’s blue boat stood by the pier.” In this scene: “Anna knew Peter’s red boat from afar.” You decide whether it is a mistake. The check never changes your text or the memory.
 
-## Topics
+What to expect:
 
-- [Workspace](workspace.md): the top row, scene stages, the status row and the editor.
-- [Characters](characters.md): cards, appearance in the plot and acquaintances.
-- [Importing materials](imports.md): outline and characters from files.
-- [Rewriting from memory](ghost-mode.md): your own text based on an AI draft.
-- [Memory](memory.md): what the model remembers between scenes.
-- [Comments, prompts and horizon](writing-tools.md): draft comments, Copyeditor modes, custom prompts, horizon and statistics.
-- [Editing](revision.md): Copyeditor changes and accepting all prose as the author's.
-- [Age rating](content-rating.md): explicitness levels and character age.
-- [Models and budget](models.md): roles, providers, costs and local models.
-- [Publication and export](publication.md): the story card, FB2, EPUB, PDF, a DOCX manuscript.
-- [Chat clients (MCP)](mcp.md): drafts from Claude or Codex without an API key of your own.
-- [Story language and length](story-language.md): Ukrainian and English stories.
-- [Troubleshooting](troubleshooting.md): what to do when something does not work.
-- [Terms, license and name](legal.md): legal texts.
+- In our measurement the check found about half of the errors. An empty list does not prove there are none.
+- It was measured on English prose. For Ukrainian stories it is experimental.
+- It compares the records of the book memory, not every sentence with every other. What the memory did not record, the check does not see.
 
-## Good to know
+The details are on the [Fact check](fact-check.md) page.
 
-- The model helps, but it does not guarantee literary quality. The author checks the final text.
-- Cloud model calls may cost money. Before each run you see the model and the maximum number of calls, and you can set a budget in the settings.
-- The application is meant for a single local user and has no password sign-in.
+## Series
+
+The next book starts from a snapshot of the previous one: the memory of what happened and the character cards. The snapshot is a copy taken when the new book begins, not a live link, so later edits to book one do not reach book two by themselves.
+
+Books you have already written come in with the [manuscript import](manuscript-import.md): chapters become scenes, and Obscura then builds the memory from your prose. The import itself costs nothing.
+
+The free Microsoft Store version lets you try one series of two books. Full series are in the paid version.
+
+- [About the paid version](paid.md)
+
+## Three ways to work
+
+- **You write the prose.** Obscura keeps the memory and checks consistency, and never writes or rewrites your text.
+- **Obscura drafts from your outline.** AI models write scene drafts and edits, and you revise and accept them.
+- **Your chat app writes.** Claude or Codex writes the scenes in a conversation with you, taking the outline, the characters and the memory of the book from Obscura. See [how to connect a chat app](mcp.md).
+
+You can change the way you work at any time in the story settings.
+
+## Your books stay on your computer
+
+Stories are stored on your computer, and saving or typing sends nothing anywhere. Text leaves your computer only when you start an action with a cloud model, and then only the part of the story that action needs. A local model sends nothing at all. See [Privacy](privacy.md).
+
+## What it costs
+
+The app in the Microsoft Store is free.
+
+AI is paid to the provider you choose. On 18 December 2026 we measured it on a novel of 54,726 words with the Balanced model bundle on OpenRouter (DeepSeek V4 Flash and Gemma 4 31B): character search, book memory and the fact check together cost $0.17, about $0.31 per 100,000 words. You set a dollar limit for each story, and without it no cloud model receives a request. Before it searches for characters, builds the memory or checks facts, Obscura shows the upper bound of the price.
+
+Or use the subscription of the chat app you already have. Codex signs in with your ChatGPT account, and Codex is included in ChatGPT plans, Free among them. Claude Desktop and Claude Code work under your Claude account. Then Obscura pays nothing extra for the model, and the limits of your plan apply.
+
+The [paid version](paid.md) adds full book series and long books with parts and arcs.
+
+## Everything else
+
+Installation, the workspace, memory, models and the rest are in the [Guide](guide.md).

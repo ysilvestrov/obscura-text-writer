@@ -220,6 +220,7 @@ def test_card_hint_editor_loop_copy_of_hand_written_prose_is_manual(tmp_path):
     from storygen.run_models import RunRequest
     app,repo,story,(scene,)=hint_workspace(tmp_path)
     with TestClient(app,base_url='http://127.0.0.1:8765') as client:
+        app.state.coordinator.stop()  # the app's worker must not claim the run this test executes itself
         prose=take_prose(client,scene.id,'Анна відчинила скриньку.')
         save_role_settings(repo,story.id,'editor',RoleSettings(provider=ProviderSettings(model='synthetic'),edit_mode='patches'),
                            repo.get_story(story.id).revision)
@@ -250,6 +251,7 @@ def test_card_hint_editor_loop_over_an_author_draft_then_an_author_tweak(tmp_pat
     from storygen.run_models import RunRequest
     app,repo,story,(scene,)=hint_workspace(tmp_path)
     with TestClient(app,base_url='http://127.0.0.1:8765') as client:
+        app.state.coordinator.stop()  # the app's worker must not claim the run this test executes itself
         draft=author_draft(client,scene.id,'Анна відчинила стару скриньку біля вікна.')
         save_role_settings(repo,story.id,'editor',RoleSettings(provider=ProviderSettings(model='synthetic'),edit_mode='patches'),
                            repo.get_story(story.id).revision)

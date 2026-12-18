@@ -1,3 +1,4 @@
+import gc
 import os
 import socket
 import sys
@@ -33,6 +34,16 @@ if _temproot is not None:
 
 
 @pytest.fixture(autouse=True)
+def restore_environ():
+    """Direct os.environ writes (load_dotenv, code under test) do not leak into later tests; monkeypatch undoes only its own.
+    Spec 2026-12/2026-12-18-parallel-tests-design.md, key decision 4."""
+    saved=dict(os.environ)
+    yield
+    os.environ.clear()
+    os.environ.update(saved)
+
+
+@pytest.fixture(autouse=True)
 def no_network(request,monkeypatch):
     # Tests marked `loopback` start a real local server (the desktop launcher); only 127.0.0.1 is opened for them.
     loopback=request.node.get_closest_marker("loopback") is not None
@@ -58,8 +69,22 @@ def no_network(request,monkeypatch):
     monkeypatch.setattr(socket.socket,"connect_ex",guard(socket.socket.connect_ex))
 
 
+def pytest_runtest_setup(item):
+    # A `serial` test measures wall-clock time of the code under test. With the whole suite collected, cyclic GC
+    # passes over every collected object add ~0.2 s to a 1 s budget; the app has no such heap. Freeze it for the test.
+    if item.get_closest_marker("serial") is not None:
+        gc.collect()
+        gc.freeze()
+
+
+def pytest_runtest_teardown(item):
+    if item.get_closest_marker("serial") is not None:
+        gc.unfreeze()
+
+
 def pytest_configure(config):
     config.addinivalue_line("markers","loopback: тест відкриває з’єднання лише з 127.0.0.1 (локальний сервер запуску)")
+    config.addinivalue_line("markers","serial: тест міряє настінний час; повний запуск (verify.py, гейт) виконує його окремим послідовним проходом")
     config.addinivalue_line("markers","unrated_stories: нові твори в тесті створюються без вікового рейтингу (як у застосунку)")
 
 

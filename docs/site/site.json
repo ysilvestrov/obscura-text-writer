@@ -5,8 +5,8 @@
   ],
   "base_url": "https://obscurawriter.com/",
   "description": {
-    "uk": "Obscura Text Writer — локальний застосунок для написання художніх творів із мовними моделями: план, чернетка, редактура й пам’ять сюжету.",
-    "en": "Obscura Text Writer is a local application for writing fiction with language models: plan, draft, editing and story memory."
+    "uk": "Obscura — програма для Windows, яка тримає пам’ять вашої книжки чи серії й шукає місця, де сцена суперечить написаному раніше. Прозу пишете ви самі або разом із ШІ.",
+    "en": "Obscura is a Windows app that keeps the memory of your book or series and finds where a scene contradicts what came before. You write the prose yourself or together with AI."
   },
   "pages": [
     {
@@ -14,6 +14,14 @@
       "title": {
         "uk": "Про Obscura",
         "en": "About Obscura"
+      },
+      "layout": "landing"
+    },
+    {
+      "slug": "guide",
+      "title": {
+        "uk": "Посібник",
+        "en": "Guide"
       }
     },
     {
