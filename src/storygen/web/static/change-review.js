@@ -40,13 +40,27 @@ export function mountChangeReview({host,state,api,json,notice,onApplied,onQueued
   let split=new Set(),toggles=[];
   const splitGroups=()=>(current?.groups||[]).filter(g=>g.units?.length>1&&split.has(g.indices[0])).map(g=>g.indices[0]);
   const splitBody=()=>{const groups=splitGroups();return groups.length?{split_groups:groups}:{}};
+  // EDIT-SENTENCE-GROUPS-S06: the author's own sentence for a group (smallest index → text); not in the rewrite panel.
+  let variants=new Map(),editing=null;
+  const variantBody=()=>variants.size?{author_variants:Object.fromEntries(variants)}:{};
+  const sentenceOf=parts=>(parts||[]).map(part=>part.text).join('');
+  const canVary=edit=>!rewrite&&!!edit.before_parts;
+  function setVariant(group,text){
+    if(reason().trim())return;
+    const row=current.groups.find(g=>g.indices[0]===group),keep=chosen();editing=null;variants.delete(group);
+    if(text===sentenceOf(row.after_parts))row.indices.forEach(index=>keep.add(index));  // the proposal itself: the edit, selected
+    else{row.indices.forEach(index=>keep.delete(index));if(text!==null&&text!==sentenceOf(row.before_parts))variants.set(group,text)}
+    assembled=null;render(current,keep)
+  }
+  function startVariant(group){if(reason().trim())return;const keep=chosen();editing=group;render(current,keep)}
+  function stopVariant(){const keep=chosen();editing=null;render(current,keep)}
   const chosen=()=>new Set(choices.flatMap(c=>c.checked?c.editIndices:c.indeterminate?c.partial:[]));
   function toggleSplit(group,on){if(reason().trim())return;const keep=chosen();on?split.add(group):split.delete(group);render(current,keep)}
   function selectionChanged(){selectionEpoch++;if(!selectionReady())uiText(selectedText,"textContent",()=>(t("m_94bbf9a6cf09")));updateAvailability()}
-  function splitButton(key,onclick){const button=document.createElement('button');button.type='button';button.className='secondary copyedit-split-toggle';uiText(button,'textContent',key);button.onclick=event=>{event.preventDefault();event.stopPropagation();onclick()};toggles.push(button);return button}
+  function splitButton(key,onclick){const button=document.createElement('button');button.type='button';button.className='secondary copyedit-split-toggle';uiText(button,'textContent',key);button.onclick=event=>{event?.preventDefault();event?.stopPropagation();onclick()};toggles.push(button);return button}
   function clearSelection(){proposalNote.hidden=true;assembled=null;selectionEpoch++;selectionLoading=false;uiText(selectedText,"textContent",()=>(''));uiText(warnings,"textContent",()=>(''));uiText(classificationInfo,"textContent",()=>(''))}
   const indices=()=>choices.flatMap(c=>c.checked?c.editIndices:[]).sort((a,b)=>a-b);
-  const selectionKey=()=>JSON.stringify(indices());
+  const selectionKey=()=>JSON.stringify([indices(),[...variants].sort((a,b)=>a[0]-b[0])]);
   const unresolved=()=>choices.some(c=>c.indeterminate);
   const selectionReady=()=>!unresolved()&&(current?.protocol_version!==2||(assembled?.fingerprint===current.proposal_fingerprint&&assembled?.key===selectionKey()));
   const hasChanges=()=>!!current&&(current.has_changes??current.edits.some(e=>e.original!==e.replacement));
@@ -63,7 +77,7 @@ export function mountChangeReview({host,state,api,json,notice,onApplied,onQueued
   selectAll.onclick=()=>{if(reason().trim()||!choices.length)return;setChecked(choices,!allSelected())};
   selectTypography.onclick=()=>{if(reason().trim())return;const pending=typographyPending();if(pending.length)setChecked(pending,true)};
   function render(data,preserved=null){
-    if(!preserved){clearSelection();split=new Set(data.decisions?.at(-1)?.split_groups||[])}
+    if(!preserved){clearSelection();split=new Set(data.decisions?.at(-1)?.split_groups||[]);variants=new Map();editing=null}
     adapter.onReview?.(data);
     current=data;choices=[];toggles=[];edits.replaceChildren();
     const selected=preserved||new Set(data.decisions.length?data.decisions.at(-1).selected_indices:(data.default_selected_indices??data.edits.map((_,i)=>i)));
@@ -106,12 +120,40 @@ export function mountChangeReview({host,state,api,json,notice,onApplied,onQueued
         if(rewrite){const location=document.createElement('small');location.className='copyedit-split-location';uiText(location,'textContent',()=>t('rewrite.location.'+edit.location));block.append(location)}
         edits.append(block);continue;
       }
+      if(canVary(edit)&&(variants.has(group)||editing===group)){
+        // The author's sentence replaces the proposal: no checkbox, the original stays visible.
+        const block=document.createElement('div');block.className='copyedit-item copyedit-variant';block.dataset.variantGroup=group;
+        const head=document.createElement('div');head.className='copyedit-item-head';
+        const kind=document.createElement('strong');uiText(kind,'textContent',()=>kindText(edit));head.append(kind);
+        const was=document.createElement('p');was.className='copyedit-sentence';
+        const caption=document.createElement('span');caption.className='copyedit-line-label';uiText(caption,'textContent',()=>msg("m_d3481e5cb0ae"));was.append(caption);
+        for(const part of edit.before_parts){const span=document.createElement(part.changed?'del':'span');uiText(span,'textContent',()=>part.text);was.append(span)}
+        block.append(head,was);
+        if(editing===group){
+          const field=document.createElement('textarea');field.className='copyedit-variant-field';field.value=variants.get(group)??sentenceOf(edit.after_parts);uiAttr(field,'aria-label',()=>t('author_variant.field'));
+          const actions=document.createElement('div');actions.className='copyedit-variant-actions';
+          actions.append(splitButton(()=>t('author_variant.done'),()=>setVariant(group,field.value)),splitButton(()=>t('author_variant.cancel'),stopVariant));
+          block.append(field,actions);
+        }else{
+          head.append(splitButton(()=>t('author_variant.revert'),()=>setVariant(group,null)));
+          const mine=document.createElement('p');mine.className='copyedit-sentence';
+          const label=document.createElement('span');label.className='copyedit-line-label';uiText(label,'textContent',()=>t('author_variant.label'));
+          const text=document.createElement('ins');uiText(text,'textContent',()=>variants.get(group));mine.append(label,text);block.append(mine);
+        }
+        edits.append(block);continue;
+      }
       const item=document.createElement('label');item.className='copyedit-item';
       const input=document.createElement('input');input.type='checkbox';input.editIndices=edit.indices;input.partial=edit.indices.filter(index=>selected.has(index));input.checked=edit.indices.every(index=>selected.has(index));input.indeterminate=!input.checked&&input.partial.length>0;input.onchange=()=>{input.indeterminate=false;selectionChanged()};choices.push(input);
       const content=document.createElement('span'),kind=document.createElement('strong');uiText(kind,"textContent",()=>kindText(edit));
       const original=document.createElement('del');uiText(original,"textContent",()=>(edit.original));
       const replacement=document.createElement('ins');uiText(replacement,"textContent",()=>(edit.replacement));
-      if(splittable){const head=document.createElement('div');head.className='copyedit-item-head';head.append(kind,splitButton(()=>t('edit_split.split',{p0:edit.units.length}),()=>toggleSplit(group,true)));content.append(head)}
+      if(splittable||canVary(edit)){
+        const head=document.createElement('div');head.className='copyedit-item-head';head.append(kind);
+        const buttons=document.createElement('span');buttons.className='copyedit-item-actions';
+        if(canVary(edit))buttons.append(splitButton(()=>t('author_variant.edit'),()=>startVariant(group)));
+        if(splittable)buttons.append(splitButton(()=>t('edit_split.split',{p0:edit.units.length}),()=>toggleSplit(group,true)));
+        head.append(buttons);content.append(head)
+      }
       else content.append(kind);
       for(const [caption,change,parts,tag]of [[msg("m_d3481e5cb0ae"),original,edit.before_parts,'del'],[msg("m_729db2d9951b"),replacement,edit.after_parts,'ins']]){
         const sentence=document.createElement('p');sentence.className='copyedit-sentence';
@@ -128,7 +170,7 @@ export function mountChangeReview({host,state,api,json,notice,onApplied,onQueued
     }
     if(!hasChanges())for(const option of select.children){if(option.value===data.attempt_id)uiText(option,"textContent",()=>option.dataset.createdAt+(option.dataset.source==='editor_import'?t('editor_import.proposal_label'):'')+t("m_d0e75138d549"))}
     if(!hasChanges()){const empty=document.createElement('p');uiText(empty,"textContent",()=>(t("m_9dff3d6086f5")));edits.append(empty)}
-    if(!indices().length){assembled={fingerprint:data.proposal_fingerprint,key:selectionKey(),text:data.original,warnings:[]};uiText(selectedText,"textContent",()=>(data.original))}
+    if(!indices().length&&!variants.size){assembled={fingerprint:data.proposal_fingerprint,key:selectionKey(),text:data.original,warnings:[]};uiText(selectedText,"textContent",()=>(data.original))}
     else uiText(selectedText,"textContent",()=>(selectionReady()?assembled?.text||data.preview:t("m_3470cfbe73cc")));
     if(selectionReady()&&assembled)uiText(warnings,"textContent",()=>warningText(assembled.warnings));
     updateAvailability();
@@ -167,7 +209,7 @@ export function mountChangeReview({host,state,api,json,notice,onApplied,onQueued
     const captured={sceneId:state.scene.id,attemptId:current.attempt_id,fingerprint:current.proposal_fingerprint,key:selectionKey(),epoch:++selectionEpoch};
     selectionLoading=true;updateAvailability();
     try{
-      const result=await api(url(captured.sceneId,captured.attemptId,'/selection-preview'),json('POST',{expected_revision:current.expected_revision,proposal_fingerprint:captured.fingerprint,selected_indices:indices(),...splitBody(),...extra()}));
+      const result=await api(url(captured.sceneId,captured.attemptId,'/selection-preview'),json('POST',{expected_revision:current.expected_revision,proposal_fingerprint:captured.fingerprint,selected_indices:indices(),...splitBody(),...variantBody(),...extra()}));
       if(captured.epoch!==selectionEpoch||state.scene?.id!==captured.sceneId||current?.attempt_id!==captured.attemptId||selectionKey()!==captured.key)return;
       assembled={fingerprint:captured.fingerprint,key:captured.key,text:result.text,warnings:result.warnings||[]};uiText(selectedText,"textContent",()=>(result.text));uiText(warnings,"textContent",()=>warningText(assembled.warnings));
     }catch(error){notice(error.message,'error')}
@@ -187,11 +229,14 @@ export function mountChangeReview({host,state,api,json,notice,onApplied,onQueued
   apply.onclick=async()=>{
     if(reason().trim()||!selectionReady())return;
     const captured={sceneId:state.scene.id,epoch:state.bufferEpoch};
-    const body={expected_revision:current.expected_revision,proposal_fingerprint:current.proposal_fingerprint,selected_indices:indices(),...splitBody(),...extra()};
+    const body={expected_revision:current.expected_revision,proposal_fingerprint:current.proposal_fingerprint,selected_indices:indices(),...splitBody(),...variantBody(),...extra()};
     const attemptId=current.attempt_id;busy=true;updateAvailability();
     try{
       const result=await api(url(captured.sceneId,attemptId,rewrite?'/apply':''),json('POST',body));
-      current=null;await onApplied(result,captured);if(result.run)onQueued(result.run);await reload();notice(result.run?.request.mode==='edit_loop'?t("m_24c5f6514ee7"):t("m_99a2b5aeacca"));
+      current=null;await onApplied(result,captured);if(result.run)onQueued(result.run);await reload();
+      // EDIT-SENTENCE-GROUPS-S06: the edits are accepted, the author's sentences were not saved: hand them back.
+      if(result.author_variant_error)notice(t('author_variant.failed',{p0:diagnostic(result.author_variant_error),p1:Object.values(result.author_variants||{}).join(' ')}),'error');
+      else notice(result.run?.request.mode==='edit_loop'?t("m_24c5f6514ee7"):t("m_99a2b5aeacca"));
     }catch(error){notice(error.message,'error');uiText(info,"textContent",()=>(diagnostic(error.message)))}
     finally{busy=false;updateAvailability()}
   };

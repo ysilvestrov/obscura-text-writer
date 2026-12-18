@@ -72,8 +72,8 @@ def select_copyedits(repo, scene_id, attempt_id, selected_indices, expected_revi
         # author's manual prose on top of it. A failure here keeps the accepted edits and hands the variants back.
         from . import dependencies
         try:
-            result['author_variant_version_id'] = dependencies.save_manual_prose(repo, scene_id, author_text, result['scene'].revision, content_format).id
-            result['scene'] = repo.get_scene(scene_id)
+            manual = dependencies.save_manual_prose(repo, scene_id, author_text, result['scene'].revision, content_format)
+            result.update(editor_version=result['version'], version=manual, scene=repo.get_scene(scene_id))  # `version`: the prose head
         except ValueError as exc:
             result['author_variant_error'] = str(exc)
             result['author_variants'] = {str(key): value for key, value in variants.items()}

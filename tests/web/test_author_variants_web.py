@@ -29,15 +29,15 @@ def test_preview_and_acceptance_publish_the_editor_version_then_the_author_versi
         applied = client.post(url, json=body)
         assert applied.status_code == 200, applied.text
         result = applied.json()
-        assert repo.read_text(result['version']['id']) == SOURCE and result['version']['kind'] == 'edited'
-        manual = repo.get_version(result['author_variant_version_id'])
+        assert repo.read_text(result['editor_version']['id']) == SOURCE and result['editor_version']['kind'] == 'edited'
+        manual = repo.get_version(result['version']['id'])
         assert manual.kind == 'manual' and repo.read_text(manual.id) == VARIANT
         assert repo.get_scene(scene.id).heads['prose'] == manual.id
         assert 'author_variant_error' not in result
         again = client.post(url, json={**body, 'expected_revision': repo.get_scene(scene.id).revision})
         assert again.status_code == 400 and 'змінилася поза цією пропозицією' in again.json()['detail']
     decision = repo.get_attempt(attempt.id).context['copyedit_decisions'][-1]
-    assert decision['selected_indices'] == [] and decision['result_version_id'] == result['version']['id']
+    assert decision['selected_indices'] == [] and decision['result_version_id'] == result['editor_version']['id']
 
 
 def test_invalid_variant_is_refused_before_any_write(tmp_path):
@@ -73,5 +73,5 @@ def test_failed_author_step_keeps_the_accepted_edits_and_reports_the_variant(tmp
     result = applied.json()
     assert result['author_variant_error'] == 'Сцену змінено'
     assert result['author_variants'] == {'0': VARIANT}
-    assert 'author_variant_version_id' not in result
+    assert 'editor_version' not in result and result['version']['kind'] == 'edited'
     assert repo.get_scene(scene.id).heads['prose'] == result['version']['id']

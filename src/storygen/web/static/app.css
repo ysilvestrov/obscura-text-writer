@@ -260,6 +260,9 @@ pre { white-space: pre-wrap; overflow-wrap: anywhere; font: 14px/1.7 var(--font-
 .copyedit-line-label { color: var(--text-secondary); }
 .copyedit-item-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 12px; }
 .copyedit-review .copyedit-item-head button { margin-block: 0; }
+.copyedit-item-actions { display: flex; flex-wrap: wrap; gap: 4px; }
+.copyedit-variant-field { box-sizing: border-box; width: 100%; min-height: 3.5em; font: inherit; }
+.copyedit-variant-actions { display: flex; gap: 4px; margin-block: 4px 8px; }
 .copyedit-split { padding-block: 16px 8px; border-bottom: 1px solid var(--border-color); }
 .copyedit-split > .copyedit-item { padding-block: 8px; border-bottom: 0; }
 .copyedit-split del, .copyedit-split ins { white-space: pre-wrap; overflow-wrap: anywhere; }
