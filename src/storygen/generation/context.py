@@ -21,7 +21,6 @@ from .prompts import default_prompt, role_prompt, validate_role_prompt
 from .context_labels import label, prose_language_directive
 from ..prompt_contracts import memory_wire_version
 from ..characters.context import character_material
-from ..characters.projection import OTHER_MATERIAL_WARNING
 OUTLINE_CUSTOM_PROMPT_WARNING='Конспект пише вбудований промпт: власний промпт Белетриста розрахований на прозу, тому для конспекту його не використано.'
 from ..story_horizon import selected_plan_scenes,horizon_future_count,horizon_instructions,HORIZON_LIMIT_WARNING,MISSING_ENDING_WARNING
 
@@ -155,8 +154,6 @@ def make_context(repo,story,scene,stage,settings,sections,refs,fragments=None,ac
         if note:warnings.append(note)
     if prompt_id and stage=='draft' and fragments.get('draft_variant')=='outline':
         warnings.append(OUTLINE_CUSTOM_PROMPT_WARNING)
-    elif prompt_id and stage in {'brief','draft','edit'} and OTHER_MATERIAL_WARNING not in warnings:
-        warnings.append(OTHER_MATERIAL_WARNING)
     return _finish_context(repo,story,scene,stage,settings,sections,refs,fragments,system,warnings,accepted_prose_ids,memory_metrics,memory_provenance,accepted_memory_ids,memory_selector,memory_narrower)
 
 
@@ -476,7 +473,6 @@ def build_context(repo,scene_id: str,stage: str,settings: RoleSettings,*,editor_
     warnings.extend(narrator_warnings)
     if story.canon_version_id:
         add(label('canon',language),story.canon_version_id)
-        warnings.append(OTHER_MATERIAL_WARNING)
     character_text,character_warnings,character_refs=character_material(repo,story,scene)
     if character_text:sections.append(character_text)
     from ..storage.locations import shown_locations, view_locations
@@ -495,7 +491,6 @@ def build_context(repo,scene_id: str,stage: str,settings: RoleSettings,*,editor_
         from ..plan_sections import split_plan
         preamble=split_plan(text)[0].strip()
         if preamble:
-            warnings.append(OTHER_MATERIAL_WARNING)
             refs.append(source_plan.id)
             sections.append(label('global_notes',language)+f' [version_id={source_plan.id}]\n'+preamble)
     # Author plans are explicitly future intentions, never evidence of completed events.

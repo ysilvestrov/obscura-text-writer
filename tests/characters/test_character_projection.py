@@ -34,3 +34,41 @@ def test_empty_projection_never_falls_back_and_bad_anchor_rejects():
     with pytest.raises(ValueError):project_characters(value,removed,'0')
     only_b=scenes();only_b[0].character_ids=['B']
     assert 'ТАЄМНИЦЯ ФІНАЛУ' not in project_characters(value,only_b,'0').text
+
+
+def unmarked_card(id,name,availability='unclassified',extra=()):
+    from storygen.characters.models import CharacterRecord,CharacterEntry
+    return CharacterRecord(id=id,name=name,entries=[CharacterEntry(id=id+'-e',text='Опис '+name,availability=availability,origin='author'),*extra])
+
+
+def cast_scene(ids):
+    return [Scene(id='s',story_id='story',title='s',position=0,character_ids=list(ids))]
+
+
+def test_unmarked_warning_names_scene_characters_with_unclassified_entries():
+    from storygen.characters.projection import project_characters
+    cards=[unmarked_card('a','Дарина'),unmarked_card('b','Гліб','timeless'),unmarked_card('c','Микола Іванович'),unmarked_card('d','Поза сценою')]
+    assert project_characters(cards,cast_scene('abc'),'s').warnings==[
+        'Не розмічено відомості про персонажів: Дарина, Микола Іванович. Через це текст сцени може містити спойлери.']
+
+
+def test_unmarked_warning_uses_the_name_current_in_the_scene():
+    from storygen.characters.models import CharacterEntry
+    from storygen.characters.projection import project_characters
+    renamed=CharacterEntry(id='n',text='Інше ім’я: Ліна',availability='from_scene',available_from_scene_id='s',origin='author')
+    assert project_characters([unmarked_card('a','Анна',extra=[renamed])],cast_scene('a'),'s').warnings==[
+        'Не розмічено відомості про персонажів: Ліна. Через це текст сцени може містити спойлери.']
+
+
+def test_no_unmarked_warning_when_every_entry_is_marked():
+    from storygen.characters.projection import project_characters
+    assert project_characters([unmarked_card('a','Анна','timeless')],cast_scene('a'),'s').warnings==[]
+
+
+def test_unmarked_warning_lists_ten_names_then_the_rest_count():
+    from storygen.characters.projection import unmarked_warning
+    ten=[f'Ім{i}' for i in range(10)]
+    assert unmarked_warning(ten)==('Не розмічено відомості про персонажів: '+', '.join(ten)+
+        '. Через це текст сцени може містити спойлери.')
+    assert unmarked_warning(ten+['Зайвий'])==('Не розмічено відомості про персонажів: '+', '.join(ten)+
+        ' і ще 1. Через це текст сцени може містити спойлери.')

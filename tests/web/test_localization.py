@@ -88,10 +88,22 @@ def test_text_cover_refusals_are_translated():
 
 
 def test_character_availability_warning_is_translated():
-    # The characters page shows the server warning through diagnostic(); it must be in the catalog in both languages.
-    from storygen.characters.projection import TEMPORAL_WARNING
+    # The characters page and run warnings go through diagnostic(); runs saved before the change keep the old text.
+    from storygen.characters.projection import unmarked_warning,UNMARKED_SOURCE_WARNING
     from storygen.web.localization import diagnostic
-    assert diagnostic(TEMPORAL_WARNING, 'uk') == TEMPORAL_WARNING
-    assert diagnostic(TEMPORAL_WARNING, 'en') == ('The timing of this description has not been checked; '
-                                                 'it may contain details from future scenes.')
+    old='Часову доступність опису не перевірено; він може містити відомості з майбутніх сцен.'
+    assert diagnostic(old,'en')=='The timing of this description has not been checked; it may contain details from future scenes.'
+    assert diagnostic(unmarked_warning(['Дарина','Микола Іванович']),'uk')==unmarked_warning(['Дарина','Микола Іванович'])
+    assert diagnostic(unmarked_warning(['Дарина','Микола Іванович']),'en')==\
+        'Details about these characters are not marked: Дарина, Микола Іванович. The scene text may contain spoilers.'
+    assert diagnostic(UNMARKED_SOURCE_WARNING,'en')=='Character descriptions are not marked. The scene text may contain spoilers.'
+
+
+def test_long_unmarked_list_stays_translatable():
+    # 100 cards with 60-character names: only ten names reach the text, under the 6000-character pattern limit.
+    from storygen.characters.projection import unmarked_warning
+    from storygen.web.localization import diagnostic
+    names=[f'{i:02d}'+'я'*58 for i in range(100)]
+    assert diagnostic(unmarked_warning(names),'en')==('Details about these characters are not marked: '+', '.join(names[:10])+
+        ' and 90 more. The scene text may contain spoilers.')
     # The page itself (load and preview, with a locale switch) is checked in tests/web/browser/characters-page.spec.mjs.

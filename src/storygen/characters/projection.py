@@ -1,9 +1,16 @@
 """Scene scoped character directions, never a source of proven memory facts."""
 from dataclasses import dataclass
 
-TEMPORAL_WARNING='Часову доступність опису не перевірено; він може містити відомості з майбутніх сцен.'
+UNMARKED_SOURCE_WARNING='Описи персонажів не розмічено. Через це текст сцени може містити спойлери.'
 EMPTY_CAST_WARNING='Склад сцени порожній; описи персонажів не передаються. Додайте учасників у план або параметри сцени.'
-OTHER_MATERIAL_WARNING='Часові мітки перевіряють лише відомості персонажів. Канон, авторські промпти й інші нерозмічені вказівки можуть містити майбутні відомості.'
+UNMARKED_NAMES_SHOWN=10  # keeps the warning under the 6000-character limit of diagnostic() translation
+
+
+def unmarked_warning(names):
+    """Names the characters whose unmarked (unclassified) details reach the request; at most ten, then the count."""
+    shown=', '.join(names[:UNMARKED_NAMES_SHOWN]);rest=len(names)-UNMARKED_NAMES_SHOWN
+    more=f' і ще {rest}' if rest>0 else ''
+    return f'Не розмічено відомості про персонажів: {shown}{more}. Через це текст сцени може містити спойлери.'
 
 
 @dataclass(frozen=True)
@@ -27,7 +34,7 @@ def project_characters(cards,scenes,scene_id,language='uk'):
     active={scene.id:scene for scene in scenes if not scene.trashed_at}
     scene=active.get(scene_id)
     if scene is None:raise ValueError('Сцена проєкції недоступна')
-    warnings=[EMPTY_CAST_WARNING] if cards and not scene.character_ids else [];included=[];excluded=0;sections=[]
+    warnings=[EMPTY_CAST_WARNING] if cards and not scene.character_ids else [];included=[];excluded=0;sections=[];unmarked=[]
     labels={key:label('character_'+key,language) for key in ('timeless','from_scene','unclassified')}
     for card in cards:
         if card.id not in scene.character_ids:continue
@@ -35,8 +42,6 @@ def project_characters(cards,scenes,scene_id,language='uk'):
         for entry in card.entries:
             if not entry_available(entry,active,scene):
                 excluded+=1;continue
-            if entry.availability=='unclassified' and TEMPORAL_WARNING not in warnings:
-                warnings.append(TEMPORAL_WARNING)
             groups[entry.availability].append('— '+entry.text)
             included.append(entry.id)
         body='\n\n'.join(labels[key]+'\n'+'\n'.join(lines) for key,lines in groups.items() if lines)
@@ -44,8 +49,10 @@ def project_characters(cards,scenes,scene_id,language='uk'):
             # CHARACTER-NAMES: the name current in this scene and the earlier names available here.
             from .names import scene_name
             current,earlier=scene_name(card,active,scene)
+            if groups['unclassified']:unmarked.append(current)
             also=label('character_also',language,names=', '.join(earlier)) if earlier else ''
             sections.append(label('character',language)+current+also+'\n'+body)
+    if unmarked:warnings.append(unmarked_warning(unmarked))
     missing=set(scene.character_ids)-{card.id for card in cards}
     if missing:warnings.append('Для частини персонажів сцени немає карток; перевірте список персонажів.')
     return CharacterProjection('\n\n'.join(sections),warnings,included,excluded)

@@ -82,9 +82,9 @@ test('word target recommendation permits larger values',async({page,request})=>{
   await expect(page.locator('#scene-target-help')).toContainText(/15.?000/);
 });
 
-test('timing warning follows the interface language on load and in preview',async({page,request})=>{
-  const UK='Часову доступність опису не перевірено; він може містити відомості з майбутніх сцен.';
-  const EN='The timing of this description has not been checked; it may contain details from future scenes.';
+test('unmarked warning names the character and follows the interface language on load and in preview',async({page,request})=>{
+  const UK='Не розмічено відомості про персонажів: Anna. Через це текст сцени може містити спойлери.';
+  const EN='Details about these characters are not marked: Anna. The scene text may contain spoilers.';
   const f=await(await request.post('/test-fixture')).json();
   const imported=await request.post(`/api/stories/${f.story_id}/sources`,{multipart:{characters:{name:'characters.md',mimeType:'text/plain',buffer:Buffer.from('## Anna'+String.fromCharCode(10)+'The lighthouse keeper.'+String.fromCharCode(10))}}});
   expect(imported.ok()).toBeTruthy();

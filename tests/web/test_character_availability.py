@@ -76,3 +76,21 @@ def test_character_page_is_independent_and_linked_from_story(tmp_path):
         assert 'id="workspace-characters"' in workspace
         assert '/static/characters.js' not in workspace
         assert client.get('/stories/missing/characters').status_code==404
+
+
+def test_characters_page_warning_names_cards_with_unmarked_details(tmp_path):
+    from storygen.authoring.imports import import_sources,SourceFile
+    app=create_app(AppSettings(data_dir=tmp_path))
+    with TestClient(app,base_url='http://127.0.0.1:8765') as client:
+        story=client.post('/api/stories',json={'title':'Попередження'}).json();url=f"/api/stories/{story['id']}/characters"
+        import_sources(app.state.repo,story['id'],[SourceFile(name='cast.md',raw='Анна — фотографка.'.encode(),kind='source_characters')])
+        assert client.get(url).json()['warnings']==['Описи персонажів не розмічено. Через це текст сцени може містити спойлери.']
+        cards=payload()+[{'id':None,'name':'Гліб','entries':[{'id':None,'text':'Сталий факт','origin':'author','sources':[],
+            'availability':'timeless','available_from_scene_id':None}]}]
+        saved=client.put(url,json={'expected_revision':client.get(url).json()['revision'],'cards':cards})
+        assert saved.status_code==200,saved.text
+        assert client.get(url).json()['warnings']==['Не розмічено відомості про персонажів: Анна. Через це текст сцени може містити спойлери.']
+        cards=saved.json()['cards'];cards[0]['entries'][0]['availability']='timeless'
+        marked=client.put(url,json={'expected_revision':saved.json()['revision'],'cards':cards})
+        assert marked.status_code==200,marked.text
+        assert client.get(url).json()['warnings']==[]
