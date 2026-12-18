@@ -43,10 +43,10 @@ function draw(){
   syncNarrator();person.addEventListener('change',syncNarrator);
   uiText(form.querySelector('#scene-narrator-notes'),'textContent',()=>[fromPlan?t('scene.narrator_from_plan'):'',...(cast.narrator_problems||[]).map(text=>diagnostic(text))].filter(Boolean).join(' '));
   const narratorValue=()=>person.value==='story'?null:{person:person.value,character_id:person.value==='third_omniscient'?null:(hero.value||null)};
-  const units={title:()=>form.elements.title.value,target_words:()=>Number(form.elements.target_words.value),prose_language:()=>form.elements.prose_language.value,flashback:()=>flashback.checked,narrator:narratorValue};
+  const units={title:()=>form.elements.title.value,target_words:()=>form.elements.target_words.value,prose_language:()=>form.elements.prose_language.value,flashback:()=>flashback.checked,narrator:narratorValue};
   const unitOf={title:'title',target_words:'target_words',prose_language:'prose_language',flashback:'flashback',narrator_person:'narrator',narrator_hero:'narrator'};
-  const put={title:value=>{form.elements.title.value=value},target_words:value=>{form.elements.target_words.value=String(value)},prose_language:value=>{form.elements.prose_language.value=value},flashback:value=>{flashback.checked=value},
-    narrator:value=>{person.value=value?.person||'story';syncNarrator();if(value?.character_id)hero.value=value.character_id}};
+  const put={title:value=>{form.elements.title.value=value},target_words:value=>{form.elements.target_words.value=value},prose_language:value=>{form.elements.prose_language.value=value},flashback:value=>{flashback.checked=value},
+    narrator:value=>{person.value=value?.person||'story';syncNarrator();if(value?.person&&value.person!=='third_omniscient')hero.value=value.character_id||''}};
   const heroIds=[...hero.options].map(option=>option.value);
   for(const [unit,value] of restorable(settingsPending,state.scene.id,{locked:[...(marked?['flashback']:[]),...(fromPlan?['narrator']:[])],available:(unit,value)=>unit!=='narrator'||!value?.character_id||heroIds.includes(value.character_id)}))put[unit](value);
   const track=event=>{const unit=unitOf[event.target.name];if(unit)record(settingsPending,state.scene.id,unit,units[unit]())};
@@ -57,7 +57,9 @@ function draw(){
   // Only the units the author changed are sent: an untouched field from an older copy of the scene must not overwrite a newer one.
   form.onsubmit=async event=>{event.preventDefault();try{if(state.dirty)throw new Error(t("m_7b803d601f5d"));const scene=state.scene;const sent=changedFields(forScene(settingsPending,scene.id));
     if(!Object.keys(sent).length){notice(msg("m_0117849a201e"));return}
-    const saved=await api(`/api/scenes/${scene.id}`,json('PATCH',{story_id:state.storyId,expected_revision:scene.revision,...sent}));settle(settingsPending,scene.id,sent);
+    // The word target is kept as typed (an emptied field stays empty over a refresh) and becomes a number only here.
+    const body={...sent,...('target_words' in sent?{target_words:Number(sent.target_words)}:{})};
+    const saved=await api(`/api/scenes/${scene.id}`,json('PATCH',{story_id:state.storyId,expected_revision:scene.revision,...body}));settle(settingsPending,scene.id,sent);
     // A slow response must not switch the selection back if the author has moved to another scene meanwhile.
     if(state.scene?.id===scene.id)state.scene=saved;await refresh();notice(msg("m_3912c755e566"))}catch(e){notice(e.message,'error')}};
   for(const [offset,label]of[[-1,msg("m_fbece07fa4b9")],[1,msg("m_64e67f3cc069")]]){const b=document.createElement('button');b.type='button';b.className='secondary';uiText(b,"textContent",()=>(label));b.onclick=async()=>{try{if(state.dirty)throw new Error(t("m_7b803d601f5d"));const ids=state.view.scenes.map(s=>s.id),index=ids.indexOf(state.scene.id),next=index+offset;if(next<0||next>=ids.length)return;[ids[index],ids[next]]=[ids[next],ids[index]];await api(`/api/stories/${state.storyId}/scene-order`,json('PUT',{scene_ids:ids,expected_revision:state.view.story.revision}));await refresh();notice(msg("m_fdf76ffdf76d"))}catch(e){notice(e.message,'error')}};form.append(b)}

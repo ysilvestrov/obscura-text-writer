@@ -108,6 +108,16 @@ test('a refresh without any save keeps typed scene fields and switching scenes d
   await expect(form.locator('input[name="target_words"]')).toHaveValue('1000');
 });
 
+test('an emptied word target stays empty over a refresh',async({page,request})=>{
+  const {story_id,scene_id}=await(await request.post('/test-fixture')).json();
+  await page.goto(`/stories/${story_id}?scene=${scene_id}`);
+  await openPanel(page);
+  const words=page.locator('#scene-settings input[name="target_words"]');
+  await words.fill('');
+  await refreshNow(page);
+  await expect(words).toHaveValue('');
+});
+
 test('saving the word target sends only it and keeps a title changed elsewhere',async({page,request})=>{
   const {story_id,scene_id}=await(await request.post('/test-fixture')).json();
   await page.goto(`/stories/${story_id}?scene=${scene_id}`);
