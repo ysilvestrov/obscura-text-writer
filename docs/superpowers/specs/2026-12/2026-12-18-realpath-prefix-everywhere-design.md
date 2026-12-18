@@ -1,7 +1,7 @@
 # Шлях, який дав realpath, однаковий у всіх місцях застосунку (продовження #504)
 
 Дата: 2026-12-18
-Статус: чекає на затвердження
+Статус: затверджено 2026-12-18
 Spec-review: codex/gpt-6.1-sol @ abba362 (author: claude) — 2 findings: 2 fixed, 0 rejected
 
 Попередня зміна: [#504](https://github.com/ysilvestrov/obscura-text-writer/issues/504), PR #506 (лише `FileStore`).
