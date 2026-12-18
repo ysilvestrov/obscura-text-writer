@@ -98,14 +98,19 @@ VARIANT_SAME_ERROR='Варіант збігається з вихідним те
 _BREAKS=re.compile(r'[\r\n]+')
 
 
+def author_variant_keys(variants):
+    """JSON object keys are strings: '0' → 0; anything else is not a group."""
+    try:return {int(key):text for key,text in (variants or {}).items()}
+    except (TypeError,ValueError):raise ValueError(VARIANT_ERROR) from None
+
+
 def apply_author_variants(original,proposal,indices,variants,content_format='plain',split=()):
     """EDIT-SENTENCE-GROUPS-S06: the text of `indices` with each group in `variants` (keyed by its smallest edit index)
     replaced by the author's sentence. A variant keeps the group's line breaks and differs from both the original and
     the proposed sentence; its group is neither selected nor split. No variants: the plain selection."""
     from .copyediting import apply_proposal
+    variants=author_variant_keys(variants)
     if not variants:return apply_proposal(original,proposal,indices)
-    try:variants={int(key):text for key,text in variants.items()}
-    except (TypeError,ValueError):raise ValueError(VARIANT_ERROR) from None
     groups={group['indices'][0]:group for group in sentence_groups(original,proposal,content_format)}
     selected=set(indices)
     for key,text in variants.items():
