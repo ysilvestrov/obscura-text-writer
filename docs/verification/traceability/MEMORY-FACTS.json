@@ -85,7 +85,7 @@
         "tests/generation/test_facts_context.py::test_narrowed_bounds_go_with_the_narrowed_request",
         "tests/generation/test_facts_context.py::test_role_limit_reason_names_window_and_need",
         "tests/generation/test_facts_context.py::test_custom_prompts_are_not_read",
-        "tests/generation/test_facts_context.py::test_effort_of_the_provider",
+        "tests/generation/test_facts_context.py::test_effort_of_the_auditor_is_kept",
         "tests/generation/test_facts_context.py::test_no_effort_for_local_and_venice_without_thinking",
         "tests/generation/test_facts_context.py::test_model_is_the_auditor_then_the_editor",
         "tests/generation/test_facts_context.py::test_request_rating_counts_earlier_scenes",
@@ -200,6 +200,24 @@
       "scope": "Діалог запуску доповнення пам’яті",
       "tests": [
         "tests/web/test_fact_run_ui.py::test_dialog_previews_and_starts_both_modes"
+      ]
+    },
+    {
+      "id": "MEMORY-FACTS-S10",
+      "requirement": "MEMORY-FACTS",
+      "scope": "Зусилля ролі Ревізора й видимий пропуск сцени",
+      "tests": [
+        "tests/generation/test_facts_context.py::test_effort_of_an_auditor_without_one",
+        "tests/generation/test_facts_context.py::test_none_is_sent_as_none_and_no_effort_sends_no_reasoning",
+        "tests/generation/test_facts_run.py::test_rejected_answer_retried_once_then_skipped",
+        "tests/generation/test_facts_run.py::test_skips_of_the_plan_and_an_old_checkpoint_give_no_warning",
+        "tests/generation/test_facts_run.py::test_cancel_publishes_partial_summary",
+        "tests/generation/test_facts_context.py::test_effort_of_the_auditor_is_kept",
+        "tests/generation/test_facts_context.py::test_derived_auditor_takes_the_editor_effort",
+        "tests/generation/test_facts_run.py::test_skip_reason_is_the_category_of_the_last_answer",
+        "tests/generation/test_facts_run.py::test_warning_counts_each_reason_in_order_of_first_appearance",
+        "tests/generation/test_facts_run.py::test_run_without_skips_has_no_warning",
+        "tests/generation/test_facts_run.py::test_skip_reasons_and_warning_are_translated"
       ]
     }
   ]

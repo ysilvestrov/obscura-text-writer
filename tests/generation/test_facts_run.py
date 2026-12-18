@@ -137,16 +137,62 @@ def test_empty_answer_list_is_saved_and_not_asked_again(tmp_path):
     assert facts_plan(repo, story)['scenes'] == []
 
 
-@pytest.mark.parametrize('reply', [BAD, '', CUT, v5_response(add=[add('Бл�к')])], ids=['protocol', 'empty', 'cut', 'broken'])
+@pytest.mark.parametrize('reply, reason', [(BAD, fr.SKIP_PROTOCOL), ('', SKIP_NO_ANSWER), (CUT, fr.SKIP_OUTPUT_LIMIT),
+                                           (v5_response(add=[add('Бл�к')]), SKIP_NO_ANSWER)],
+                         ids=['protocol', 'empty', 'cut', 'broken'])
 @pytest.mark.req('MEMORY-FACTS')
-def test_rejected_answer_retried_once_then_skipped(tmp_path, reply):
+def test_rejected_answer_retried_once_then_skipped(tmp_path, reply, reason):
     repo, story, scenes = book(tmp_path)
     worker, run = start(repo, story, gateway := Reader(reply, reply, reply))
     run = drive(worker, run.id)
     assert run.state == 'completed', run.error
     assert asked(gateway) == [scenes[0], scenes[0], scenes[1], scenes[1], scenes[2]]
-    assert skipped(run) == [(scenes[0], SKIP_NO_ANSWER)] and set(layers(repo, story)) == set(scenes[1:])
+    assert skipped(run) == [(scenes[0], reason)] and set(layers(repo, story)) == set(scenes[1:])
     assert (summary(run)['calls'], summary(run)['partial']) == (5, False)
+    assert run.warning == f'Доповнення пам’яті: сцен пропущено під час запуску — 1 із 3\n{reason} — сцен: 1'
+
+
+@pytest.mark.req('MEMORY-FACTS')
+def test_skip_reason_is_the_category_of_the_last_answer(tmp_path):
+    repo, story, scenes = book(tmp_path, 1)
+    worker, run = start(repo, story, Reader(CUT, BAD))
+    run = drive(worker, run.id)
+    assert skipped(run) == [(scenes[0], fr.SKIP_PROTOCOL)]
+
+
+@pytest.mark.req('MEMORY-FACTS')
+def test_warning_counts_each_reason_in_order_of_first_appearance(tmp_path):
+    repo, story, scenes = book(tmp_path)
+    worker, run = start(repo, story, Reader(CUT, CUT, BAD, BAD, CUT, CUT))
+    run = drive(worker, run.id)
+    assert run.state == 'completed' and versions(repo, story) == []
+    assert run.warning == ('Доповнення пам’яті: сцен пропущено під час запуску — 3 із 3\n'
+                           f'{fr.SKIP_OUTPUT_LIMIT} — сцен: 2\n{fr.SKIP_PROTOCOL} — сцен: 1')
+
+
+@pytest.mark.req('MEMORY-FACTS')
+def test_run_without_skips_has_no_warning(tmp_path):
+    repo, story, scenes = book(tmp_path)
+    worker, run = start(repo, story, Reader())
+    assert drive(worker, run.id).warning is None
+
+
+@pytest.mark.req('MEMORY-FACTS')
+def test_skips_of_the_plan_and_an_old_checkpoint_give_no_warning():
+    planned = {'skipped': [['a', 'x'], ['b', SKIP_NO_ANSWER]], 'planned_skips': 1, 'scenes': 3}
+    assert fr.skipped_warning(planned) == ['Доповнення пам’яті: сцен пропущено під час запуску — 1 із 3',
+                                            f'{SKIP_NO_ANSWER} — сцен: 1']
+    assert fr.skipped_warning({'skipped': [['a', 'x']], 'planned_skips': 1, 'scenes': 2}) == []
+    assert fr.skipped_warning({'skipped': [['a', SKIP_NO_ANSWER]]}) == []
+
+
+@pytest.mark.req('MEMORY-FACTS')
+def test_skip_reasons_and_warning_are_translated():
+    from storygen.web.localization import diagnostic
+    lines = fr.skipped_warning({'skipped': [['a', fr.SKIP_OUTPUT_LIMIT]], 'planned_skips': 0, 'scenes': 4})
+    assert [diagnostic(line, 'en') for line in lines] == [
+        'Memory supplement: scenes skipped during the run — 1 of 4',
+        "the answer limit ran out (the model's reasoning spends it too) — scenes: 1"]
 
 
 @pytest.mark.req('MEMORY-FACTS')
@@ -155,7 +201,7 @@ def test_calls_never_exceed_bound(tmp_path):
     worker, run = start(repo, story, gateway := Reader(*[BAD] * 20))
     run = drive(worker, run.id)
     assert len(gateway.contexts) == 6 == summary(run)['calls'] == 2 * len(scenes)
-    assert skipped(run) == [(s, SKIP_NO_ANSWER) for s in scenes] and versions(repo, story) == []
+    assert skipped(run) == [(s, fr.SKIP_PROTOCOL) for s in scenes] and versions(repo, story) == []
 
 
 @pytest.mark.req('MEMORY-FACTS')
@@ -181,6 +227,7 @@ def test_spent_bound_is_a_partial_summary(tmp_path):
     run = drive(worker, run.id)
     assert run.state == 'completed' and len(gateway.contexts) == 2
     assert summary(run)['partial'] is True and skipped(run) == [(scenes[0], SKIP_BOUND)]
+    assert run.warning == f'Доповнення пам’яті: сцен пропущено під час запуску — 1 із 1\n{SKIP_BOUND} — сцен: 1'
 
 
 @pytest.mark.req('MEMORY-FACTS')
@@ -342,7 +389,7 @@ def test_server_messages_have_both_languages():
     for module, names in ((fc, ('NO_AUDITOR', 'NO_PAST', 'NO_PROSE', 'NOT_FOR_SCENE', 'BAD_OVERLAY', 'TOO_LARGE', 'ROLE_LIMIT_TOKENS',
                                 'ROLE_LIMIT_CHARS', 'FACTS_REFUSED')),
                           (fp, ('FACTS_PLAN_CHANGED', 'FACTS_RUNNING', 'FACTS_DONE', 'NOTHING_TO_DO')),
-                          (fr, ('PROSE_CHANGED', 'SCENE_GONE', 'LAYER_CONFLICT')), (store, ('CONFLICT', 'UNKNOWN', 'WRONG_VERSION', 'WRONG_PROSE', 'TOO_MANY'))):
+                          (fr, ('PROSE_CHANGED', 'SCENE_GONE', 'LAYER_CONFLICT', 'SKIP_OUTPUT_LIMIT', 'SKIP_PROTOCOL')), (store, ('CONFLICT', 'UNKNOWN', 'WRONG_VERSION', 'WRONG_PROSE', 'TOO_MANY'))):
         for name in names:
             text = getattr(module, name).format(need=5, have=3)
             assert not any('а' <= c <= 'я' for c in diagnostic(text, 'en').lower()), name
@@ -475,6 +522,7 @@ def test_cancel_publishes_partial_summary(tmp_path):
     run = drive(worker, run.id)
     assert run.state == 'cancelled' and set(layers(repo, story)) == {scenes[0]}
     assert (summary(run)['scenes'], summary(run)['partial'], summary(run)['skipped']) == (1, True, [])
+    assert run.warning is None
     with pytest.raises(ValueError, match=FACTS_DONE):
         worker.resume(run.id)
 
