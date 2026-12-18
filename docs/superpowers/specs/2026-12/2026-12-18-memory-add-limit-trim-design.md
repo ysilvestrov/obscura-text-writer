@@ -1,7 +1,7 @@
 # Пам'ять обрізає зайві додавання замість зупинки
 
 Дата: 2026-12-18
-Статус: чекає на затвердження
+Статус: затверджено 2026-12-18
 Spec-review: codex/gpt-6.1-sol @ b1909c5 (author: claude) — 1 findings: 1 fixed, 0 rejected
 
 Issue: #479.
@@ -134,8 +134,9 @@ wire_version=5, bounds=BOUNDS)`:
 ### Дизайн
 
 - `memory/wire_v4.py`: чиста функція `trim_adds(v4_data, bounds) -> (data, dropped)`, де `dropped` — список
-  `(category, given, limit)` у порядку `CATEGORIES`. Ліміт категорії — та сама формула, що в `check_v4` (виносимо в
-  спільну функцію, щоб правило жило в одному місці). Вхід не змінюється. Не-список `add` чи категорія з неправильною
+  `(category, given, limit)` у порядку `CATEGORIES`. Ліміт категорії — та сама формула, що в `check_v4`: нова функція
+  `add_limit_of(category, bounds)`. `check_v4` у цьому PR не змінюється (рефакторинг — окремим PR за `detent-pr-slicing`);
+  збіг меж закріплюють тести на межі 3/4 і `fact_limit`/`fact_limit`+1 для обох функцій. Вхід не змінюється. Не-список `add` чи категорія з неправильною
   формою лишаються як є — їх звітує `check_v4`.
 - `journal._parse_memory_data`, гілка v4: `split_joined_evidence` → `trim_adds` → `check_v4` → `wire_v4_events` з
   обрізаними даними.
