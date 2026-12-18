@@ -15,7 +15,7 @@ The chat gets thirty-six tools:
 - **outline preamble**: the title and general notes before the first scene, only over the version the chat has read;
 - **new scene** at the chosen place in the story, with a plan or modelled on the previous scene;
 - **scene plan and properties**: the plan (only over the plan the chat has read), the title, the length, the cast and the prose language;
-- **scene context**: the plan, the brief, the cast's cards, the scene's locations with descriptions and memory details (`locations[].details`), the memory of earlier scenes, the age rating, the language and the target length;
+- **scene context**: the plan, the brief, the cast's cards, the scene's locations with place entries (`locations[{path, entries:[{aspect,text}]}]`), the memory of earlier scenes, the age rating, the language and the target length;
 - **scene text**: the scene's current plan, brief, draft, prose or memory together with the ID of the current version; the chat reads a long text in parts;
 - **import a plan and characters**: the same as the [import](imports.md) form;
 - **character cards**: reading all cards and, with your consent in the chat, renaming, new cards and entries, changing and removing entries (see [Character cards from the chat](#character-cards-from-the-chat));

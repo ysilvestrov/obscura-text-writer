@@ -84,20 +84,21 @@ def merge_group(cards: Mapping[str,'StoryLocation'], card_id: str) -> list[str]:
 
 def merge_disagreements(cards: Mapping[str,'StoryLocation'], card_id: str) -> set[str]:
     """Single-valued aspects with a merge disagreement under the canonical card `card_id`: two cards of the merge group
-    have entries of the aspect with different normalized texts. Every entry counts whatever its anchor (also one in the
+    have entries of the aspect and the sets of their normalized texts are not all equal (identical histories do not
+    disagree). Every entry counts whatever its anchor (also one in the
     trash), so the answer does not depend on scenes or their positions."""
     texts={}   # aspect -> card id -> normalized texts
     for gid in merge_group(cards,card_id):
         for entry in (cards[gid].entries if gid in cards else ()):
             if entry.aspect in SINGLE_ASPECTS:texts.setdefault(entry.aspect,{}).setdefault(gid,set()).add(norm(entry.text))
-    return {aspect for aspect,per_card in texts.items() if len(per_card)>1 and len(set().union(*per_card.values()))>1}
+    return {aspect for aspect,per_card in texts.items() if len(per_card)>1 and len({frozenset(v) for v in per_card.values()})>1}
 
 
 def current_entries(cards: Mapping[str,'StoryLocation'], card_ids: Sequence[str], positions: Mapping[str,int],
                     position: int) -> dict[str,list[LocationEntry]]:
     """Entries available to a scene at `position` for each canonical card (its own and those of cards merged into it).
     A single-valued aspect keeps one entry: the available one with the latest anchor. While the aspect has a merge
-    disagreement (`merge_disagreements`): when the target has its own entries of the aspect, only they count (the latest
+    disagreement (`merge_disagreements`): when the target has its own entries of the aspect with an active anchor, only they count (the latest
     available one; none available yet means nothing); otherwise the group entry with the earliest anchor among all of
     them, shown only once it is available. Ties on an anchor go by entry id (arbitrary but stable); an entry whose anchor
     is in the trash is never picked."""
@@ -117,7 +118,8 @@ def current_entries(cards: Mapping[str,'StoryLocation'], card_ids: Sequence[str]
             if aspect not in split:
                 if items:kept.append(items[-1])
                 continue
-            own_card=any(e.aspect==aspect for e in (cards[cid].entries if cid in cards else ()))
+            own_card=any(e.aspect==aspect and anchor_position(e,positions) is not None
+                         for e in (cards[cid].entries if cid in cards else ()))
             if own_card:
                 own=[f for f in items if f[4]==cid]
                 if own:kept.append(own[-1])

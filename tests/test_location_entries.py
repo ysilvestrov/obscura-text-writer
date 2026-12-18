@@ -177,3 +177,17 @@ def test_merge_disagreements_are_the_single_aspects_with_different_texts_across_
 def test_transitive_merge_shows_entries_of_all_cards_under_the_target():
     cs={'z':card('z',[e('furniture','стіл')]),'y':card('y',[e('furniture','шафа')],'z'),'x':card('x',[e('furniture','ліжко')],'y')}
     assert texts(current_entries(cs,['z'],POS,0))=={'z':[('furniture','ліжко'),('furniture','стіл'),('furniture','шафа')]}
+
+
+def test_identical_histories_are_not_a_disagreement():
+    cs={'t':card('t',[]),
+        'a':card('a',[e('floor','лінолеум',id='a1'),e('floor','паркет','s3',id='a2')],'t'),
+        'b':card('b',[e('floor','лінолеум',id='b1'),e('floor','паркет','s3',id='b2')],'t')}
+    assert merge_disagreements(cs,'t')==set()
+    assert [texts(current_entries(cs,['t'],POS,p))['t'] for p in range(5)]==[
+        [('floor','лінолеум')],[('floor','лінолеум')],[('floor','паркет')],[('floor','паркет')],[('floor','паркет')]]
+
+
+def test_target_entry_anchored_in_trash_does_not_hide_the_aspect():
+    cs={'t':card('t',[e('floor','плитка','s3',id='t1')]),'a':card('a',[e('floor','лінолеум',id='a1')],'t')}
+    assert texts(current_entries(cs,['t'],POS_WITHOUT_S3,4))=={'t':[('floor','лінолеум')]}
