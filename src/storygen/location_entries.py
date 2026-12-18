@@ -133,17 +133,30 @@ def current_entries(cards: Mapping[str,'StoryLocation'], card_ids: Sequence[str]
 
 def location_lines(rows: Sequence[tuple[str,list[LocationEntry]]], language: str, limit: int = 2000) -> list[str]:
     """"— path" lines with "  · label: text" entry lines under them. Only the entry texts count towards `limit`
-    (not the headers, labels or prefixes); an entry whose text does not fit in what is left is skipped, later entries
-    that fit are still shown, and all skipped ones are summed up in one closing line."""
+    (not the headers, labels or prefixes). Over the limit entries are removed one by one until the rest fits, in the
+    order: `general` of ancestor rows, `general` of own rows, other entries of ancestor rows, non-single-valued
+    entries of own rows, single-valued entries of own rows; within a tier from the end of the display order. A row is
+    an ancestor when the path of another shown row starts with its path and " / ". The rest is shown in the usual
+    order, and the removed ones are summed up in one closing line."""
     labels=ASPECT_LABELS['en' if language=='en' else 'uk']
-    lines=[];used=0;omitted=0
-    for path,entries in rows:
+    paths=[path for path,_ in rows]
+    ancestor=[any(other.startswith(path+' / ') for other in paths) for path in paths]
+    def tier(r,entry):
+        if ancestor[r]:return 1 if entry.aspect=='general' else 3
+        if entry.aspect=='general':return 2
+        return 5 if entry.aspect in SINGLE_ASPECTS else 4
+    shown=[(r,k) for r,(_,entries) in enumerate(rows) for k in range(len(entries))]   # display order
+    used=sum(len(rows[r][1][k].text) for r,k in shown)
+    removed=set()
+    while used>limit:
+        r,k=max((x for x in shown if x not in removed),key=lambda x:(-tier(x[0],rows[x[0]][1][x[1]]),shown.index(x)))
+        removed.add((r,k));used-=len(rows[r][1][k].text)
+    lines=[]
+    for r,(path,entries) in enumerate(rows):
         lines.append(f'— {path}')
-        for entry in entries:
-            if used+len(entry.text)>limit:omitted+=1;continue
-            used+=len(entry.text);lines.append(f'  · {labels[entry.aspect]}: {entry.text}')
-    if omitted:
+        for k,entry in enumerate(entries):
+            if (r,k) not in removed:lines.append(f'  · {labels[entry.aspect]}: {entry.text}')
+    if removed:
         from .generation.context_labels import label
-        lines.append(label('location_entries_more','en' if language=='en' else 'uk',count=omitted))
+        lines.append(label('location_entries_more','en' if language=='en' else 'uk',count=len(removed)))
     return lines
-
