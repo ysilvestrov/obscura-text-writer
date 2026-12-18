@@ -272,6 +272,17 @@ def test_hint_leaves_a_scene_with_empty_prose_out_of_the_counts():
                                                               'ai_share': None}
 
 
+class NestingView(StoryView):
+    def read_blob(self, path, sha):
+        raise RecursionError('maximum recursion depth exceeded')
+
+
+def test_hint_scene_that_nests_too_deep_is_unknown():
+    view = NestingView([scene('s1', {'prose': 'p1'})], [ref('p1', 'manual', AUTHOR, scene_id='s1')])
+    assert ai_involvement_hint(Repo(view), 'story') == {'value': 'unknown', 'reason': 'imported_or_unknown',
+                                                        'scenes': {'unknown': 1}, 'ai_share': None}
+
+
 def test_hint_reads_each_scene_with_its_own_drafts_and_sums_words():
     # A model draft of another scene does not count for an author's scene: 7 AI words of 7 + 6 = 13 (≈ 0.538).
     view = StoryView([scene('s1', {'prose': 'p1'}), scene('s2', {'prose': 'p2'})],
@@ -410,3 +421,28 @@ def test_hand_written_prose_taken_back_after_an_edit_stays_the_authors():
     # The edit named the prose; the author made the older prose the head again.
     prose = ref('pr', 'manual', AUTHOR, at=1)
     assert words(prose, ref('e', 'edited', LOOP, at=2, inputs=['pr'], source_run_id='run1')) == (0, 6)
+
+
+def test_three_hundred_editor_loop_rounds_mark_without_deep_recursion():
+    # Each round: the loop copies the prose, one pass adds the word «сNNN», the result is accepted. Every added word is
+    # the editor's: 300 AI words; AUTHOR's 6 stay the author's.
+    def at(n, version):
+        return version.model_copy(update={'created_at': f'2026-12-16T{10 + n // 60:02d}:{n % 60:02d}:00+00:00'})
+    text = AUTHOR
+    versions = [at(0, ref('a', 'draft', text))]
+    previous = 'a'
+    for r in range(300):
+        copy = at(3 * r + 1, ref(f'b{r}', 'draft', text, inputs=[previous], source_run_id=f'loop{r}'))
+        text = text[:-1] + f' с{r:03d}.'
+        passed = at(3 * r + 2, ref(f'p{r}', 'draft', text, inputs=[copy.id], source_run_id=f'loop{r}'))
+        edited = at(3 * r + 3, ref(f'e{r}', 'edited', text, inputs=[copy.id], source_run_id=f'loop{r}'))
+        versions += [copy, passed, edited]
+        previous = edited.id
+    assert scene_words(versions[-1], versions, read) == (300, 306)
+
+
+def test_model_draft_equal_to_an_earlier_outline_is_all_ai():
+    # The writer's draft has the outline's exact text: an outline is never a source of marks.
+    outline = ref('o', 'draft', AUTHOR, at=1, source_run_id='run1', draft_form='outline')
+    writer = ref('w', 'draft', AUTHOR, at=2, inputs=['o'], source_run_id='run2')
+    assert words(ref('h', 'manual', AUTHOR, at=3), outline, writer) == (6, 6)

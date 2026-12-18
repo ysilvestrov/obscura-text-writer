@@ -148,7 +148,7 @@ class _Scene:
             # A model's copy keeps the marks of the earliest text it equals; a model draft made from the scene's own
             # text keeps the marks of what it shares with it and its new words are the AI's; any other is all AI.
             # Every source is strictly earlier, so the lookups never loop.
-            same = [v for v in self.earlier(version) if v.sha256 == version.sha256]
+            same = [v for v in self.earlier(version) if v.sha256 == version.sha256 and not is_outline(v)]
             if same:
                 return list(self.mark(min(same, key=lambda v: self.order[v.id]), seen))
             named = self.named(version)
@@ -210,6 +210,10 @@ def scene_words(head: VersionRef, versions: list[VersionRef], read: Callable[[Ve
     if head.manuscript_import is not None or any(v.manuscript_import is not None for v in versions if v.kind in PROSE_KINDS):
         return None
     scene = _Scene(versions, read)
+    # Bottom-up: every source of a copy, a named draft, an edit or manual prose is strictly earlier, so marking the
+    # scene's texts oldest first finds it memoised and recursion stays shallow however long the chain of edits.
+    for version in sorted((v for v in versions if v.kind in TEXT_KINDS), key=lambda v: scene.order[v.id]):
+        scene.mark(version)
     if head.kind == 'edited':
         marks = scene.mark(head)
     elif head.kind == 'manual':
@@ -256,7 +260,7 @@ def _scene(view, head_id: str, versions: list[VersionRef]) -> Words | None:
         return view.read_blob(ref.relative_path, ref.sha256).decode('utf-8')
     try:
         return scene_words(view.versions[head_id], versions, read)
-    except READ_FAILURES:
+    except (*READ_FAILURES, RecursionError):  # RecursionError: a backstop for a source chain that still nests deeply
         return None
 
 
