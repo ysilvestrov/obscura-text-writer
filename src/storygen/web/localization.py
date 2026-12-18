@@ -60,6 +60,7 @@ _LIST_PARAMS={'rating.guard.participants':('p1',r'; (?=персонаж «|ві�
 def _nested_params(key):
     if key.startswith('editor_import.server.reader.at.'):return ('p0',)
     if key=='editor_import.server.scene.not_imported':return ('p1',)
+    if key=='memory_facts.server.skipped_reason':return ('p0',)
     return ()
 
 

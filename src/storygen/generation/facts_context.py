@@ -1,7 +1,8 @@
 """Executor and context of the `memory_facts` stage (MEMORY-FACTS-S04).
 
 The request is the memory-stage request of the scene with the facts overlay as its previous memory and the pass head on the
-built-in memory prompt; the Auditor's model answers it with a fixed effort. Custom prompts are not read. A scene whose request
+built-in memory prompt; the Auditor's model answers it with the Auditor's own effort (#486), `medium` only for an Anthropic
+Auditor without one. Custom prompts are not read. A scene whose request
 cannot be built gives the reason to skip it, never a truncated request."""
 import hashlib
 import json
@@ -10,6 +11,7 @@ from collections.abc import Mapping
 from ..providers.models import RoleSettings
 from .context import ContextBundle
 
+# The pass was measured on Sonnet 5.5 at medium: an Anthropic Auditor without an effort keeps it. Others send none of their own.
 PASS_EFFORT = 'medium'
 PASS_OUTPUT_TOKENS = 4000
 # Owner, 2026-12-02: a body of at most 96 000 bytes, priced as 40 000 tokens.
@@ -29,14 +31,15 @@ EFFORT_FIELDS = {'anthropic': 'anthropic_effort', 'openai': 'openai_reasoning_ef
 
 
 def resolve_facts_model(roles: Mapping[str, RoleSettings]) -> RoleSettings | None:
-    """The Auditor of the book with the pass effort and output; None while the book has no usable one."""
+    """The Auditor of the book with the pass output; None while the book has no usable one. The Auditor's own effort is
+    kept; only an Anthropic Auditor without one gets the measured PASS_EFFORT."""
     from .auditor_settings import resolve_auditor
     role = resolve_auditor(dict(roles))
     if role is None or not role.provider.model.strip():
         return None
-    provider, field = role.provider, EFFORT_FIELDS.get(role.provider.provider)
-    if field and not (field == 'venice_reasoning_effort' and provider.venice_disable_thinking):
-        provider = provider.model_copy(update={field: PASS_EFFORT})
+    provider = role.provider
+    if provider.provider == 'anthropic' and provider.anthropic_effort is None:
+        provider = provider.model_copy(update={'anthropic_effort': PASS_EFFORT})
     # model_copy skips the role's output/context check: a small context is reported per scene, not by an exception here.
     return role.model_copy(update={'provider': provider, 'max_output_tokens': min(role.max_output_tokens, PASS_OUTPUT_TOKENS),
                                    'prompt_version_id': None, 'prepare_prompt_version_id': None, 'stage_prompt_version_ids': {}})
