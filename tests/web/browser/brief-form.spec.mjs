@@ -81,7 +81,7 @@ test.describe('brief form',()=>{
     await page.locator('#brief-form [data-list="beats"] li').nth(1).getByRole('button',{name:'Видалити'}).click();
     await page.locator('#brief-form [data-list="beats"] li').nth(0).getByRole('button',{name:'Видалити'}).click();
     await expect(page.locator('#save-text')).toBeDisabled();
-    await expect(page.locator('#save-text')).toHaveAttribute('title','Додайте хоча б один біт');
+    await expect(page.locator('#save-text')).toHaveAttribute('title','Зберегти\nДодайте хоча б один біт');
     await page.locator('#brief-form [data-add="beats"]').click();
     await beats(page).nth(0).fill('Вечір');
     await expect(page.locator('#save-text')).toBeEnabled();

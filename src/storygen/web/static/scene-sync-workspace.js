@@ -62,8 +62,9 @@ function render(){
   uiText(text,'textContent',()=>kind==='gone'?t('sync.trashed'):kind?t('sync.changed'):'');
   button.hidden=kind!=='changed';
   uiText(button,'textContent',()=>t('sync.open_newer'));
-  if(kind==='gone'){saveButton.disabled=true;uiText(saveButton,'title',()=>t('sync.trashed'))}
-  else{uiText(saveButton,'title',()=>'');if(lastKind==='gone')saveButton.disabled=state.saving||['history','blueprint','review'].includes(state.mode)}
+  // R20-WORKSPACE-ICONS: Save is an icon; its title keeps the name and adds why it is off.
+  if(kind==='gone'){saveButton.disabled=true;uiText(saveButton,'title',()=>`${t('m_bf610d493cb4')}\n${t('sync.trashed')}`)}
+  else{uiText(saveButton,'title',()=>t('m_bf610d493cb4'));if(lastKind==='gone')saveButton.disabled=state.saving||['history','blueprint','review'].includes(state.mode)}
   lastKind=kind;
 }
 // Blueprint and history buffers are not materials of their own: the newer version opens in the plan.

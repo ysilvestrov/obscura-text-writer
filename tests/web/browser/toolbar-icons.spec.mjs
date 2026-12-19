@@ -59,3 +59,33 @@ test('a pending run turns the primary button into Stop with the x icon and no do
   await expect(primary(page)).not.toHaveClass(/has-unsaved/);
   release();
 });
+
+test('secondary actions are icons named by their full label, with their own hint after the name',async({page,request})=>{
+  const f=await(await request.post('/test-fixture')).json();  // draft and prose heads
+  await page.goto(`/stories/${f.story_id}?scene=${f.scene_id}&material=plan`);
+  const save=page.locator('#save-text'),renumber=page.locator('#plan-renumber');
+  await expect(save).toHaveAccessibleName('Зберегти');await expect(save).toHaveText('');await expect(save).toHaveAttribute('title','Зберегти');
+  await expect(renumber).toBeVisible();await expect(renumber).toHaveAccessibleName('Перенумерувати');await expect(renumber).toHaveText('');
+  await expect(renumber).toHaveAttribute('title','Перенумерувати\nВирівняти номери всіх нумерованих списків плану');
+  await page.locator('#mode-tabs [data-mode="draft"]').click();
+  const take=page.locator('#workspace-use-draft');
+  await expect(take).toBeVisible();await expect(take).toHaveAccessibleName('Взяти як прозу');await expect(take).toHaveText('');
+  await page.locator('#mode-tabs [data-mode="prose"]').click();
+  const again=page.locator('#workspace-edit-prose');
+  await expect(again).toBeVisible();await expect(again).toHaveAccessibleName('Редагувати поточну прозу');await expect(again).toHaveText('');
+});
+
+test('at 1280×800 every stage keeps its toolbar on one line',async({page,request})=>{
+  test.skip(test.info().project.name!=='desktop','the one-line promise is for the desktop window (R20-WORKSPACE-ICONS)');
+  await page.setViewportSize({width:1280,height:800});
+  const f=await(await request.post('/test-fixture')).json();
+  await page.goto(`/stories/${f.story_id}?scene=${f.scene_id}&material=plan`);
+  for(const mode of ['plan','brief','draft','review','prose','memory']){
+    await page.locator(`#mode-tabs [data-mode="${mode}"]`).click();
+    await expect(page.locator(`#mode-tabs [data-mode="${mode}"]`)).toHaveAttribute('aria-selected','true');
+    // One line: every shown item crosses one horizontal line (the lowest top is above the highest bottom).
+    const boxes=await page.locator('.editor-toolbar > :not(#current-kind)').evaluateAll(nodes=>nodes
+      .map(node=>node.getBoundingClientRect()).filter(r=>r.height>0).map(r=>[Math.round(r.top),Math.round(r.bottom)]));
+    expect(Math.max(...boxes.map(b=>b[0]))<Math.min(...boxes.map(b=>b[1])),`${mode}: ${JSON.stringify(boxes)}`).toBe(true);
+  }
+});

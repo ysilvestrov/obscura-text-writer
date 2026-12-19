@@ -10,7 +10,7 @@ test('the author switches the mode on the draft step and it survives a reload',a
   const f=await(await request.post('/test-author-mode?mode=obscura')).json();
   await page.goto(`/stories/${f.story_id}?scene=${f.scene_id}&material=draft`);
   await expect(toggle(page)).toBeVisible();
-  await expect(toggle(page)).toContainText('Стиль і помилки');
+  await expect(toggle(page)).toHaveAccessibleName('Режим Стиліста: Стиль і помилки');
   await expect(toggle(page)).toHaveAttribute('aria-haspopup','menu');
   await toggle(page).focus();await page.keyboard.press('Enter');
   await expect(menu(page).getByRole('menuitemradio',{name:'Стиль і помилки'})).toBeFocused();
@@ -22,13 +22,13 @@ test('the author switches the mode on the draft step and it survives a reload',a
   await toggle(page).click();
   await menu(page).getByRole('menuitemradio',{name:'Тільки помилки'}).click();
   expect((await put).postDataJSON().stylist_mode).toBe('errors');
-  await expect(toggle(page)).toContainText('Тільки помилки');
+  await expect(toggle(page)).toHaveAccessibleName('Режим Стиліста: Тільки помилки');
   expect((await scene(request,f)).stylist_mode).toBe('errors');
   await page.reload();
-  await expect(toggle(page)).toContainText('Тільки помилки');
+  await expect(toggle(page)).toHaveAccessibleName('Режим Стиліста: Тільки помилки');
   await toggle(page).click();
   await menu(page).getByRole('menuitemradio',{name:'Стиль і помилки'}).click();
-  await expect(toggle(page)).toContainText('Стиль і помилки');
+  await expect(toggle(page)).toHaveAccessibleName('Режим Стиліста: Стиль і помилки');
   expect((await scene(request,f)).stylist_mode).toBeUndefined();
 });
 
@@ -39,7 +39,7 @@ test('a Ghost Mode save turns «Тільки помилки» on',async({page,re
     content_format:'plain',expected_revision:current.revision}});
   expect(saved.ok(),await saved.text()).toBeTruthy();
   await page.goto(`/stories/${f.story_id}?scene=${f.scene_id}&material=draft`);
-  await expect(toggle(page)).toContainText('Тільки помилки');
+  await expect(toggle(page)).toHaveAccessibleName('Режим Стиліста: Тільки помилки');
 });
 
 test('hidden for an outline head and in «Пишу сам»',async({page,request})=>{
@@ -61,8 +61,10 @@ test('locked to «Тільки помилки» once the author wrote the scene 
   expect(saved.ok(),await saved.text()).toBeTruthy();
   await page.goto(`/stories/${f.story_id}?scene=${f.scene_id}&material=draft`);
   await expect(toggle(page)).toBeVisible();
-  await expect(toggle(page)).toContainText('Тільки помилки');
+  await expect(toggle(page)).toHaveAccessibleName('Режим Стиліста: Тільки помилки');
   await expect(toggle(page)).toHaveAttribute('aria-disabled','true');
+  // R20-WORKSPACE-ICONS: the icon button keeps why it is locked, after its name.
+  await expect(toggle(page)).toHaveAttribute('title','Режим Стиліста: Тільки помилки\nСцену пишуть із конспекту: Стиліст лише виправляє помилки');
   // Playwright does not click an aria-disabled control by itself; the click must still reach the button and open nothing.
   await toggle(page).click({force:true});
   await expect(menu(page)).toBeHidden();

@@ -165,6 +165,8 @@ document.querySelector('#workspace-edit-prose').onclick=async()=>{
   }catch(error){notice(error.message,'error')}finally{busy=false;render()}
 };
 document.querySelector('#plan-renumber')?.addEventListener('click',()=>{textEditor.focus();planNumbering.renumberAll();});
+// R20-WORKSPACE-ICONS: an icon button's title is its name, then its own hint.
+{const renumber=document.querySelector('#plan-renumber');if(renumber)uiAttr(renumber,'title',()=>`${t('plan.renumber')}\n${t('plan.renumber_hint')}`)}
 async function takeDraft(){
   if(state.dirty||state.saving||isActive())return;
   const scene=state.scene,id=scene?.heads.draft,epoch=state.bufferEpoch;

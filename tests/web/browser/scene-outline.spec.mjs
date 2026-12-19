@@ -15,7 +15,7 @@ test('choosing «Конспект» changes the action, the readiness and the ru
   const f=await(await request.post('/test-draft-writer')).json();
   await openBrief(page,f);
   await expect(toggle(page)).toBeVisible();
-  await expect(toggle(page)).toContainText('Чернетка');
+  await expect(toggle(page)).toHaveAccessibleName('Варіант чернетки: Чернетка');
   await expect(toggle(page)).toHaveAttribute('aria-haspopup','menu');
   await expect(toggle(page)).toHaveAttribute('aria-expanded','false');
   await expect(primary(page)).toHaveAccessibleName('Зберегти й написати чернетку');
@@ -33,7 +33,7 @@ test('choosing «Конспект» changes the action, the readiness and the ru
   await toggle(page).click();
   await menu(page).getByRole('menuitemradio',{name:'Конспект'}).click();
   await expect(menu(page)).toBeHidden();
-  await expect(toggle(page)).toContainText('Конспект');
+  await expect(toggle(page)).toHaveAccessibleName('Варіант чернетки: Конспект');
   await expect(primary(page)).toHaveAccessibleName('Зберегти й написати конспект');
   await readiness;
   await expect(primary(page)).toBeEnabled();
@@ -53,7 +53,7 @@ test('the choice is remembered for the scene after a reload',async({page,request
   await menu(page).getByRole('menuitemradio',{name:'Конспект'}).click();
   expect(await page.evaluate(id=>localStorage.getItem('obscura.draftVariant.'+id),f.scene_id)).toBe('outline');
   await page.reload();
-  await expect(toggle(page)).toContainText('Конспект');
+  await expect(toggle(page)).toHaveAccessibleName('Варіант чернетки: Конспект');
   await expect(primary(page)).toHaveAccessibleName('Зберегти й написати конспект');
   await toggle(page).click();
   await expect(menu(page).getByRole('menuitemradio',{name:'Конспект'})).toHaveAttribute('aria-checked','true');
@@ -71,7 +71,7 @@ test('a throwing storage gives «Чернетка» and a plain draft run withou
   });
   const f=await(await request.post('/test-draft-writer')).json();
   await openBrief(page,f);
-  await expect(toggle(page)).toContainText('Чернетка');
+  await expect(toggle(page)).toHaveAccessibleName('Варіант чернетки: Чернетка');
   await expect(primary(page)).toHaveAccessibleName('Зберегти й написати чернетку');
   const run=page.waitForRequest(r=>r.url().endsWith('/api/runs')&&r.method()==='POST');
   await primary(page).click();
@@ -91,7 +91,7 @@ test('a choice made while the storage throws lives in memory until reload',async
   await menu(page).getByRole('menuitemradio',{name:'Конспект'}).click();
   await expect(primary(page)).toHaveAccessibleName('Зберегти й написати конспект');
   await page.reload();
-  await expect(toggle(page)).toContainText('Чернетка');
+  await expect(toggle(page)).toHaveAccessibleName('Варіант чернетки: Чернетка');
   await expect(page.locator('#notice[data-kind="error"]')).toHaveCount(0);
 });
 
@@ -177,7 +177,7 @@ test('a choice of this page wins over a value the storage could not replace',asy
   await toggle(page).click();
   await menu(page).getByRole('menuitemradio',{name:'Конспект'}).click();
   await expect(primary(page)).toHaveAccessibleName('Зберегти й написати конспект');
-  await expect(toggle(page)).toContainText('Конспект');
+  await expect(toggle(page)).toHaveAccessibleName('Варіант чернетки: Конспект');
 });
 
 test('the outline guards hold while the version history cannot be loaded',async({page,request})=>{
