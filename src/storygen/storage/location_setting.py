@@ -99,8 +99,8 @@ def apply_scene_setting(repo, story_id: str, scene_id: str, items: Sequence[Sett
     rule ignores for it), as is one whose place card is gone. The changed cards and
     `Scene.place_setting_key` are written. The story revision moves on by one only when a card changed; the scene's
     revision and heads stay, nothing is staled and no journal, prose or plan is written. `dependent_scene_ids` as in
-    `change_locations`. A changed card over ENTRIES_PER_CARD (the rule never makes one) is refused with RuntimeError and
-    nothing is written."""
+    `change_locations`. A changed card over ENTRIES_PER_CARD (the rule never makes one) is refused with ValueError, so
+    the stage fails its attempt, and nothing is written."""
     from ..domain import VersionRef
     with repo.db.connection() as db:
         db.execute('BEGIN IMMEDIATE')
@@ -128,7 +128,7 @@ def apply_scene_setting(repo, story_id: str, scene_id: str, items: Sequence[Sett
         changed=[card for card in outcome.cards if card!=fresh[card.id]]
         over=next((card for card in changed if len(card.entries)>ENTRIES_PER_CARD),None)
         if over is not None:   # a defence behind the rule's cap: nothing is written, the transaction rolls back
-            raise RuntimeError(f'Картка {over.id} перевищила б межу {ENTRIES_PER_CARD} відомостей')
+            raise ValueError(f'Картка {over.id} перевищила б межу {ENTRIES_PER_CARD} відомостей')
         before=_shown_by_scene(db,story_id)
         for card in changed:_write(db,card)
         after=_shown_by_scene(db,story_id)

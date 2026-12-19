@@ -138,8 +138,9 @@ def rerun_setting(cards: Sequence['StoryLocation'], scene_id: str, positions: Ma
     entry (before the current entry of a single aspect is looked at): it takes the source back and keeps its id, its
     place on the card and its conflicts; where the rule would raise a conflict with the aspect, `norm(text)` and entry
     of a withdrawn one, that conflict comes back with its id and place; and a source this scene had on an entry that
-    kept others goes back to its index. An identical answer therefore leaves the cards equal to the input. Without an
-    earlier run it equals `apply_setting`."""
+    kept others goes back to its index. An identical answer therefore leaves the cards equal to the input when they
+    give the same decisions as when it was first applied (a superseded entry is not a repeat). Without an earlier run
+    it equals `apply_setting`."""
     return _apply(_retract(cards,scene_id,positions),scene_id,positions,prose,places,refs,items,new_id)
 
 

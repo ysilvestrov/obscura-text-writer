@@ -296,7 +296,7 @@ def test_store_refuses_a_card_over_the_cap(tmp_path, monkeypatch):
     monkeypatch.setattr('storygen.storage.location_setting.rerun_setting',
                         lambda *args: SettingOutcome([overfull], 201, 0, 0, 0, 0))
     revision = repo.get_story(story.id).revision
-    with pytest.raises(RuntimeError, match=f'^Картка {living} перевищила б межу 200 відомостей$'):
+    with pytest.raises(ValueError, match=f'^Картка {living} перевищила б межу 200 відомостей$'):
         apply(repo, story, scene, [floor()], captured)
     assert repo.get_story(story.id).revision == revision
     assert repo.get_scene(scene.id).place_setting_key is None
