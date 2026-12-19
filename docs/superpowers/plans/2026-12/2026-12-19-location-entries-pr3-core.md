@@ -2,7 +2,7 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** запуск `character_extract` зі `scope='places'` читає прозу й плани сцен і пропонує відомості місць і розбіжності, які автор приймає поштучно; перед читанням він проходить етап `place_setting` для сцен, що чекають на обстановку.
+**Goal:** запуск `character_extract` зі `scope='places'` читає прозу й плани сцен і пропонує відомості місць і розбіжності, які автор приймає поштучно; окремий запуск `place_setting` записує обстановку сцен, що чекають на неї (рішення власника 2026-12-19, «Окрема дія»).
 
 **Architecture:** правило §4.2 (`location_setting.py::_apply`) параметризується походженням (`memory`|`model`) і текстом-джерелом (проза чи план), а джерело відомості пам'ятає `by` і `kind`. Пропозиція рахується цим правилом на копії карток у порядку сцен (`extract_run.publish`), прийняття — ще раз на свіжому стані в транзакції (`extract_accept`). Режим `places` іде тим самим конвеєром `character_extract` (план, контекст, виконання, публікація), з іншою схемою відповіді й промптом.
 
@@ -30,7 +30,7 @@
 2. Розбіжність у пропозиції проти відомості, запропонованої тут же, прийнята без неї — пропуск із причиною, а не відомість чи 500 (Task 4).
 3. Між публікацією й прийняттям автор змінив чинну відомість — запропонована розбіжність стала додаванням чи повтором: пропуск із причиною (Task 4).
 4. Сцена лише з планом (без прози) і сцена лише з прозою (без плану) обидві читаються в `places`; сцена без обох — у пропущених (Task 2).
-5. Сцена, що чекає на обстановку, але стала флешбеком між переглядом і запуском — етап її пропускає, прохід іде далі (Task 5).
+5. Сцена, що чекає на обстановку, але стала флешбеком між переглядом і запуском — запуск `place_setting` її пропускає без виклику й іде далі (Task 5).
 
 ---
 
@@ -74,20 +74,17 @@
 **Interfaces:**
 - Produces:
   - `RunRequest.extract_scope: Literal['all','places'] = 'all'` (не пишеться, коли `'all'`; заборонене поза `character_extract`, як інші `extract_*`).
-  - `extract_plan(repo, story_id, group_words=…, view=None, scene_range=None, executor='model', scope='all') -> dict`; для `places` додає `plan['setting_scene_ids']: list[str]` (сцени діапазону, для яких `storage.location_setting.setting_skip(view, story, scene) is None`, у порядку сцен; лише `executor='model'`, у чаті `[]`) і `plan['setting_calls']`.
+  - `extract_plan(repo, story_id, group_words=…, view=None, scene_range=None, executor='model', scope='all') -> dict`.
   - `SceneProse(scene_id, version_id, text, plan_version_id=None, plan='')` — для `all` план порожній.
 - Рішення:
   - `places` читає сцену, якщо є готова проза (як зараз, `PROSE_KINDS`) **або** непорожній текст голови `plan`; сцена без обох — `skipped` з `NO_FINISHED_PROSE`. `version_id` прози може бути `None` для сцени лише з планом.
   - Відбиток (`_digest(payload)`) для `places` додає `scope` і `plan_version_id` кожної сцени; для `all` payload не змінюється (тест: відбиток `all` дорівнює зафіксованому значенню до зміни — візьми його з чинного тесту або обчисли один раз і пінни).
-  - `calls_bound` для `places` = `2*len(groups)+2+setting_calls`; вартість = `upper_bound(...)` груп + `memory_cost(repo, memory_settings, [], setting_calls)['total_usd']` (обидва округлені вгору, як зараз); локальна модель — без USD, як зараз.
   - Ліміт виходу `places` — `EXTRACT_PLACES_OUTPUT_TOKENS`; потрапляє у відбиток через `max_output_tokens`, як зараз.
 
 - [ ] **Step 1: Тести:**
   - `test_places_plan_reads_plan_only_scene`: сцена з планом без прози й сцена з прозою без плану → обидві в групах; сцена без обох — у `skipped` з `NO_FINISHED_PROSE`.
   - `test_places_fingerprint_changes_with_plan_head`: нова версія плану → інший `plan_fingerprint`; для `all` — той самий.
-  - `test_all_fingerprint_unchanged`: відбиток `all` на фікстурі дорівнює пінованому рядку.
-  - `test_places_setting_scene_ids`: сцена з місцями й прозою без ключа — у списку; з ключем, що дорівнює `setting_key` — ні; флешбек — ні; `executor='chat'` → `[]`.
-  - `test_places_calls_bound_counts_setting_calls`: 1 група + 2 сцени, що чекають → `calls_bound == 2*1+2+2`.
+  - `test_all_fingerprint_unchanged`: відбиток `all` на фікстурі дорівнює пінованому рядку — значення обчисли на базовому коміті 0e5d5bf7 (до змін), не на зміненому коді.
   - `test_places_output_limit`: `resolve_extractor(roles,'places').max_output_tokens == 16000`, `'all'` — 24000 (якщо роль дає більше — мінімум, як зараз).
   - `test_preview_route_accepts_scope` / `test_preview_route_rejects_unknown_scope` (422/400 за чинним стилем).
   - `test_run_request_scope_only_for_extract`: `RunRequest(mode='memory', extract_scope='places')` → помилка валідації; `extract_scope='all'` не в `model_dump(mode='json')`.
@@ -158,32 +155,42 @@
 - [ ] **Step 2–4:** червоне → реалізація → `pytest -q tests/characters tests/generation/test_extract_run.py` зелене.
 - [ ] **Step 5:** commit `feat: прохід по місцях — пропозиція й прийняття відомостей і розбіжностей`.
 
-### Task 5: Сцени, що чекають на обстановку, на початку проходу
+### Task 5: Окремий запуск `place_setting` для сцен, що чекають на обстановку
 
 **Files:**
-- Modify: `src/storygen/generation/extract_run.py` (`_start`, `execute`: фаза `setting` перед `reading`)
-- Modify: `src/storygen/generation/worker.py` (винеси виконання одного `place_setting` сцени — той код, що зараз після memory, ~рядки 960–1030 — у функцію, яку викликають обидва місця)
-- Modify: `src/storygen/generation/run_progress.py` (прогрес фази: `stage_place_setting`)
-- Test: `tests/generation/test_extract_places_setting.py` (новий)
+- Modify: `src/storygen/run_models.py` (режим `place_setting`, `RunRequest.setting_plan_fingerprint`)
+- Create: `src/storygen/generation/setting_plan.py` (`setting_plan`, `readiness`)
+- Modify: `src/storygen/generation/readiness.py` (`pending_preview` / перегляд для режиму)
+- Modify: `src/storygen/generation/worker.py` (винеси виконання одного `place_setting` сцени — той код, що зараз після memory, ~рядки 960–1030 — у функцію, яку викликають і конвеєр пам'яті, і новий режим; виконання режиму, зупинка й відновлення)
+- Modify: `src/storygen/generation/run_progress.py` (прогрес: `stage_place_setting`)
+- Modify: `src/storygen/web/routes_locations.py` чи де маршрути локацій (`POST /api/stories/{id}/place-setting/preview`)
+- Test: `tests/generation/test_place_setting_batch.py` (новий), `tests/web/test_place_setting_batch_routes.py` (новий)
 
 **Interfaces:**
-- Consumes: `plan['setting_scene_ids']` (Task 2).
-- Produces: `run_place_setting(coordinator, run, scene_id) -> str | None` (у worker; повертає попередження «Сцена «…»: …» або `None`) — одна реалізація для конвеєра пам'яті й проходу.
+- Produces:
+  - `setting_plan(repo, story_id, view=None) -> dict` з `scene_ids: list[str]` (сцени, для яких `storage.location_setting.setting_skip(view, story, scene) is None`, у порядку сцен), `calls`, `cost` (`memory_build.memory_cost(repo, settings, [], setting_calls=len(scene_ids))`), `ready`, `reason`, `plan_fingerprint` (sha256 від списку `(scene_id, setting_key(scene))` і налаштувань ролі «Пам'ять», як відбитки сусідніх планів).
+  - `run_place_setting(coordinator, run, scene_id) -> str | None` (у worker; повертає попередження «Сцена «…»: …» або `None`) — одна реалізація для конвеєра пам'яті й нового режиму.
+  - `RunRequest(mode='place_setting', setting_plan_fingerprint=<64 hex>)`; поле заборонене поза режимом.
 - Рішення:
-  - Чекпоінт `places`: `{'phase':'setting', 'setting_pending':[…], …}` → після останньої сцени (успіх, пропуск чи збій) — `reading_checkpoint` як зараз. Відновлення після зупинки продовжує з першої необробленої сцени.
+  - Режим дозволений у будь-якому режимі твору (не пише тексту твору); роль «Пам'ять»; хмарний провайдер вимагає бюджету (`NO_BUDGET_LIMIT`, як у `character_extract`); один активний запуск на книгу, як сусідні.
+  - Постановка: свіжий `setting_plan`, відбиток інший → `RevisionConflict` (409) з повідомленням у стилі `EXTRACT_PLAN_CHANGED`; `scene_ids` пінуються в чекпоінті (`{'pending':[…]}`); відновлення продовжує з першої необробленої, нового плану не рахує.
   - Перед кожною сценою `setting_skip` перевіряється знову: сцена, яка вже не потребує етапу (флешбек, без місць, той самий ключ), пропускається без виклику.
-  - Збій етапу сцени — попередження в `run.warning` (формат PR 2), прохід іде далі; помилка провайдера чи бюджету зупиняє запуск `failed`, як у фазі читання.
-  - Кожен виклик рахується в `state.calls` і вартості, як виклики груп.
+  - Збій етапу сцени — попередження в `run.warning` (формат PR 2), запуск іде далі; помилка провайдера чи бюджету зупиняє запуск `failed`.
+  - Порожній список → `ready=False` з причиною «Немає сцен, що чекають на обстановку».
 
 - [ ] **Step 1: Тести:**
-  - `test_places_run_sets_pending_scenes_before_reading` — фейковий провайдер: порядок викликів `place_setting(s1)`, `place_setting(s2)`, потім групи; картки після етапу містять відомість `memory`, а пропозиція її не пропонує вдруге.
-  - `test_places_run_skips_scene_that_became_flashback`.
-  - `test_places_run_setting_failure_warns_and_continues` — точний `run.warning`.
-  - `test_places_run_resume_continues_setting_phase`.
-  - `test_memory_pipeline_place_setting_unchanged` — чинні `tests/generation/test_place_setting_run.py` зелені без змін.
-- [ ] **Step 2–4:** червоне → реалізація → `pytest -q tests/generation` зелене.
-- [ ] **Step 5:** commit `feat: прохід по місцях — сцени, що чекають на обстановку`.
+  - `test_setting_plan_lists_waiting_scenes`: сцена з місцями й прозою без ключа — у списку; з ключем, що дорівнює `setting_key` — ні; флешбек — ні; без прози — ні; порядок — порядок сцен.
+  - `test_setting_plan_fingerprint_changes_with_key`.
+  - `test_place_setting_run_calls_each_scene_in_order` — фейковий провайдер: виклики `s1`, `s2`; картки містять відомості `memory`; ключі записано.
+  - `test_place_setting_run_skips_scene_that_became_flashback` — без виклику.
+  - `test_place_setting_run_failure_warns_and_continues` — точний `run.warning`.
+  - `test_place_setting_run_resume_uses_pinned_list` — через справжній шлях відновлення.
+  - `test_place_setting_run_stale_fingerprint_409`.
+  - `test_place_setting_preview_route` — точний перегляд (`scene_ids`, `calls`).
+  - чинні `tests/generation/test_place_setting_run.py` зелені без змін.
+- [ ] **Step 2–4:** червоне → реалізація → `pytest -q tests/generation tests/web` зелене.
+- [ ] **Step 5:** commit `feat: відомості місця — окремий запуск обстановки сцен, що чекають`.
 
 ---
 
-Обв'язка (окремий план після рев'ю ядра): веб-сторінки «Персонажі» й «Локації» (вибір режиму, показ пропозиції), MCP `start_run`/`open_character_search` зі `scope`, чат-сесія проходу з `place_setting_scene_ids`, підказка чату для сцен із ключем, що пропускають етап (`no_places`, `flashback`, `bible`), `merge_disagreements` без власних відомостей цілі з якорем у кошику, `actions` розбіжності з сервера, англійські тексти «Вичерпано ліміт відповіді» й «Модель не дала відповіді», SPEC (LOCATION-ENTRIES S07–S08, CHARACTER-EXTRACT S12), сайт uk/en, PLAN.md.
+Обв'язка (окремий план після рев'ю ядра): веб-сторінки «Персонажі» й «Локації» (вибір режиму, показ пропозиції, кнопка «Записати обстановку сцен (N)»), MCP `start_run(action=place_setting)`, MCP `start_run`/`open_character_search` зі `scope`, чат-сесія проходу з `place_setting_scene_ids`, підказка чату для сцен із ключем, що пропускають етап (`no_places`, `flashback`, `bible`), `merge_disagreements` без власних відомостей цілі з якорем у кошику, `actions` розбіжності з сервера, англійські тексти «Вичерпано ліміт відповіді» й «Модель не дала відповіді», SPEC (LOCATION-ENTRIES S07–S08, CHARACTER-EXTRACT S12), сайт uk/en, PLAN.md.
