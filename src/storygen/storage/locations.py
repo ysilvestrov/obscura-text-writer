@@ -121,6 +121,43 @@ def apply_places_in_transaction(repo, db, story_id: str, items) -> tuple[dict[st
     return outcome,[id for id in load_locations(db,story_id) if id not in before]
 
 
+def entries_material_in_transaction(repo, db, story_id: str):
+    """LOCATION-ENTRIES §5 (accepting entries and conflicts of a proposal), read on the caller's write transaction:
+    (positions of the active scenes, the location cards, texts(scene id) -> {'prose': …, 'plan': …} of the scene's
+    current heads, an empty text for a missing one)."""
+    from ..domain import Scene,VersionRef
+    scenes={s.id:s for s in (Scene.model_validate_json(r[0]) for r in db.execute(
+        'SELECT payload FROM scenes WHERE story_id=?',(story_id,)))}
+
+    def texts(scene_id: str) -> dict[str,str]:
+        result={}
+        for kind in ('prose','plan'):
+            version_id=scenes[scene_id].heads.get(kind)
+            ref=repo._get(db,'versions',version_id,VersionRef) if version_id else None
+            result[kind]=repo.files.read(ref.relative_path,ref.sha256).decode('utf-8') if ref is not None else ''
+        return result
+    return ({s.id:s.position for s in scenes.values() if not s.trashed_at},list(load_locations(db,story_id).values()),
+            texts)
+
+
+def write_cards_in_transaction(repo, db, story_id: str, cards) -> tuple[list[str], list[str]]:
+    """LOCATION-ENTRIES §5 (accepting entries and conflicts of a proposal): the cards that differ from the stored ones
+    are written on the caller's write transaction, as `apply_scene_setting` writes them. Returns (the changed card
+    ids in the given order, `dependent_scene_ids` as in `change_locations`). The story revision moves on by one only
+    when a card changed. A card over ENTRIES_PER_CARD is refused with ValueError (the caller's transaction rolls back)."""
+    stored=load_locations(db,story_id)
+    changed=[card for card in cards if card!=stored.get(card.id)]
+    if not changed:return [],[]
+    over=next((card for card in changed if len(card.entries)>ENTRIES_PER_CARD),None)
+    if over is not None:
+        raise ValueError(f'Картка «{over.path}»: понад {ENTRIES_PER_CARD} відомостей; пропозицію не прийнято')
+    before=_shown_by_scene(db,story_id)
+    for card in changed:_write(db,card)
+    after=_shown_by_scene(db,story_id)
+    repo._touch_story(db,story_id)
+    return [card.id for card in changed],[id for id in after if after[id]!=before.get(id)]
+
+
 def remove_scene_place(repo, db, story_id: str, id: str, scene_id: str):
     """MEMORY-LOCATIONS-S08: the author removes a place a model gave the scene (R-51, spec 2, amendment 2), on the
     transaction of `change_locations`, which moves the story revision. Every scene id whose card leads to the same

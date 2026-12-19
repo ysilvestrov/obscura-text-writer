@@ -623,9 +623,16 @@ def _locations(state: ExtractState, scenes_meta: Mapping[str, SceneMeta], place_
 
 
 def finalize(state: ExtractState, scenes_meta: Mapping[str, SceneMeta], has_author_protagonist: bool,
-             place_ids: Mapping[str, str] | None = None) -> dict:
+             place_ids: Mapping[str, str] | None = None, scope: str = 'all') -> dict:
     """The proposal of CHARACTER-EXTRACT (spec 4.1) without `source`, `fingerprint`, `partial` and `cost_usd`.
-    `place_ids` maps a catalogue location ref to the canonical card it stands for (the ref itself by default)."""
+    `place_ids` maps a catalogue location ref to the canonical card it stands for (the ref itself by default).
+    `scope='places'` (LOCATION-ENTRIES §5) proposes no cards, names, protagonist or casts: only the places of scenes
+    (its entries and conflicts are `propose_entries`, added by the caller)."""
+    if scope == 'places':
+        return {'cards': [], 'name_updates': [], 'protagonist': None, 'casts': [],
+                'locations': _locations(state, scenes_meta, place_ids or {}),
+                'skipped_scenes': [{'scene_id': scene_id, 'reason': reason} for scene_id, reason in state.skipped],
+                'calls': state.calls}
     names = lambda card: [item.model_dump() for item in card.added_names]
     cards = [{'key': card.ref, 'name': card.name, 'other_names': names(card),
               'quotes': [quote.model_dump() for quote in card.quotes], 'first_scene_id': card.first_scene_id}
@@ -651,3 +658,105 @@ def finalize(state: ExtractState, scenes_meta: Mapping[str, SceneMeta], has_auth
             'locations': _locations(state, scenes_meta, place_ids or {}),
             'skipped_scenes': [{'scene_id': scene_id, 'reason': reason} for scene_id, reason in state.skipped],
             'calls': state.calls}
+
+
+# ---------------------------------------------------------------- entries of the pass over places
+
+def _proposal_ids():
+    """Scratch ids of the proposal: `pe<N>` for a new entry, `pc<N>` for a new conflict (deterministic, so the
+    proposal's fingerprint does not move between two publications of one state)."""
+    counts = {'le_': 0, 'lc_': 0}
+
+    def new_id(prefix: str) -> str:
+        counts[prefix] += 1
+        return f"{'pe' if prefix == 'le_' else 'pc'}{counts[prefix]}"
+    return new_id
+
+
+def _holder(cards, entry_or_conflict_id: str, conflicts: bool = False):
+    for card in cards:
+        for item in (card.conflicts if conflicts else card.entries):
+            if item.id == entry_or_conflict_id:
+                return card, item
+    raise KeyError(entry_or_conflict_id)
+
+
+def propose_entries(state: ExtractState, cards: list['StoryLocation'], positions: Mapping[str, int],
+                    texts: Mapping[str, Mapping[str, str]]) -> dict:
+    """LOCATION-ENTRIES §5: the entries and conflicts of a proposal of `scope='places'`.
+
+    `state.entries`, grouped by scene in scene order (`positions`: the active scenes) and, within a scene, those quoted
+    from prose before those quoted from the plan (so a plan item the prose of the same scene confirms is a repeat of
+    the prose one), go through the rule of §4.2 with the origin `model` (`propose_item`) one by one on a copy of `cards`:
+    each sees what the earlier ones added. `texts` maps a scene id to `{'prose': …, 'plan': …}` as the run read them.
+    `same_as` `pr<N>` is the entry the earlier proposal `pr<N>` gave or repeated (none: no `same_as`).
+    - A new entry is a row `{id: 'pe<N>', scene_id, card_id, path, aspect, text, quote, source, sources, selected}`;
+      a later item that repeats it adds `{scene_id, quote, kind}` to its `sources` (one per scene and kind), and it is
+      `selected` when any of them is prose (a plan quote mixes the stable with the passing).
+    - A new conflict is a row `{id: 'pc<N>', scene_id, card_id (the card holding it), path, aspect, text, quote, source,
+      against, selected: source == 'prose'}`; `against` is `{proposal_entry: 'pe<N>'}` on an entry of this proposal,
+      else `{entry_id, text}`.
+    - Repeats are not proposed: `entries_repeats` counts them. `entries_dropped` counts the items dropped in the run
+      (`state.dropped`), for a place that is not a card of the book (`newloc<N>`, or gone), for a scene no longer active,
+      by the rule, or over the card's limit."""
+    from ..location_entries import merge_group, norm
+    from ..location_setting import propose_item
+    from ..locations import canonical
+    new_id = _proposal_ids()
+    current = list(cards)
+    keys = {item['key'] for item in state.entries}
+    given: dict[str, str] = {}  # `pr<N>` -> the entry it gave or repeated
+    rows: dict[str, dict] = {}
+    conflicts: list[dict] = []
+    repeats, dropped = 0, state.dropped
+    scenes = sorted({item['scene'] for item in state.entries if item['scene'] in positions}, key=positions.__getitem__)
+    dropped += sum(item['scene'] not in positions for item in state.entries)
+    for scene_id in scenes:
+        items = sorted((item for item in state.entries if item['scene'] == scene_id), key=lambda item: item['source'] != 'prose')
+        for item in items:
+            by_id = {card.id: card for card in current}
+            if item['place'] not in by_id:
+                dropped += 1
+                continue
+            same_as = item['same_as']
+            if same_as in keys:
+                same_as = given.get(same_as)
+            evidence = {'scene_id': scene_id, 'quote': item['quote'], 'kind': item['source']}
+            kind, outcome = propose_item(current, scene_id, positions, texts[scene_id], item['place'], item['aspect'],
+                                         item['text'], item['quote'], item['source'], same_as, new_id)
+            if kind in ('dropped', 'over_cap'):
+                dropped += 1
+                continue
+            before = {entry.id: entry.sources for card in current for entry in card.entries}
+            current = outcome.cards
+            if kind == 'added':
+                card, entry = _holder(current, outcome.added_ids[0])
+                given[item['key']] = entry.id
+                rows[entry.id] = {'id': entry.id, 'scene_id': scene_id, 'card_id': card.id, 'path': card.path,
+                                  'aspect': entry.aspect, 'text': entry.text, 'quote': item['quote'],
+                                  'source': item['source'], 'sources': [evidence]}
+            elif kind == 'conflict':
+                card, conflict = _holder(current, outcome.conflict_ids[0], conflicts=True)
+                _, against = _holder(current, conflict.entry_id)
+                conflicts.append({'id': conflict.id, 'scene_id': scene_id, 'card_id': card.id, 'path': card.path,
+                                  'aspect': conflict.aspect, 'text': conflict.text, 'quote': item['quote'],
+                                  'source': item['source'],
+                                  'against': ({'proposal_entry': against.id} if against.id in rows
+                                              else {'entry_id': against.id, 'text': against.text}),
+                                  'selected': item['source'] == 'prose'})
+            else:
+                repeats += 1
+                merged = {card.id: card.merged_into for card in current}
+                group = set(merge_group({card.id: card for card in current}, canonical(merged, item['place'])))
+                moved = [entry.id for card in current for entry in card.entries
+                         if entry.id in before and entry.sources != before[entry.id]]
+                target = next(iter(moved), None) or (same_as if same_as in rows else None) or next(
+                    (row['id'] for row in rows.values() if row['card_id'] in group and row['aspect'] == item['aspect']
+                     and norm(row['text']) == norm(item['text'])), None)
+                if target is not None:
+                    given[item['key']] = target
+                if target in rows and all((known['scene_id'], known['kind']) != (scene_id, item['source'])
+                                          for known in rows[target]['sources']):
+                    rows[target]['sources'].append(evidence)
+    entries = [{**row, 'selected': any(source['kind'] == 'prose' for source in row['sources'])} for row in rows.values()]
+    return {'entries': entries, 'conflicts': conflicts, 'entries_repeats': repeats, 'entries_dropped': dropped}

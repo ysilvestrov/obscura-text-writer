@@ -24,8 +24,8 @@ import json
 from pydantic import ValidationError
 
 from ..characters.extract import (
-    SKIP_CALLS_EXHAUSTED, SKIP_NO_ANSWER, CatalogueCard, CatalogueLocation, ExtractResponse, ExtractState, SceneMeta,
-    SceneProse, apply_group, finalize, short_ids)
+    SKIP_CALLS_EXHAUSTED, SKIP_NO_ANSWER, CatalogueCard, CatalogueLocation, ExtractResponse, ExtractState, PlacesResponse,
+    SceneMeta, SceneProse, apply_group, finalize, propose_entries, short_ids)
 from .extract_context import build_extract_context
 
 STAGE = 'character_extract'
@@ -55,9 +55,21 @@ def _finish(coordinator, run, state, error=None):
     coordinator.event(run.id, 'state', {'state': state, 'error': error})
 
 
-def _source(view, scene_id) -> dict | None:
+def _source(view, scene_id, scope: str = 'all') -> dict | None:
+    """The pinned material of a scene to read: its prose head (`all`). `scope='places'` (LOCATION-ENTRIES §5) pins what
+    `extract_plan` reads: the finished prose head (None for a scene read by its plan only) and the plan head, each with
+    its sha256. None for a scene gone or in the trash (and, for `all`, without prose)."""
     scene = view.scenes.get(scene_id)
-    prose_id = scene.heads.get('prose') if scene is not None and not scene.trashed_at else None
+    if scene is None or scene.trashed_at:
+        return None
+    prose_id = scene.heads.get('prose')
+    if scope == 'places':
+        from ..storage.link_records import PROSE_KINDS
+        ref = view.peek_version(prose_id) if prose_id else None
+        finished = ref is not None and ref.complete and ref.kind in PROSE_KINDS
+        plan = view.peek_version(scene.heads['plan']) if scene.heads.get('plan') else None
+        return {'version_id': ref.id if finished else None, 'sha256': ref.sha256 if finished else None,
+                'plan_version_id': plan.id if plan else None, 'plan_sha256': plan.sha256 if plan else None}
     if not prose_id:
         return None
     ref = view.peek_version(prose_id)
@@ -65,14 +77,30 @@ def _source(view, scene_id) -> dict | None:
 
 
 def unread_prose_changed(repo, run) -> bool:
-    """A scene still to read has another prose head than the one pinned at start (spec 3.7: resume refuses)."""
+    """A scene still to read has another prose head than the one pinned at start (spec 3.7: resume refuses); for
+    `scope='places'` also another plan head (LOCATION-ENTRIES §5)."""
+    from ..characters.extract_plan import request_scope
     checkpoint = run.checkpoint or {}
     if checkpoint.get('phase') != 'reading':
         return False
     view = repo.context_view(run.story_id)
     pinned = checkpoint['source']
+    if request_scope(run.request) == 'places':
+        return any(_source(view, scene_id, 'places') != pinned[scene_id]
+                   for group in checkpoint['pending'] for scene_id in group)
     return any((_source(view, scene_id) or {}).get('sha256') != pinned[scene_id]['sha256']
                for group in checkpoint['pending'] for scene_id in group)
+
+
+def _group(repo, checkpoint: dict, ids: list[str]) -> list[SceneProse]:
+    """The scenes of a group as pinned at start: the prose (empty for a scene read by its plan only) and, for
+    `scope='places'`, the plan."""
+    def text(version_id):
+        return repo.read_text(version_id) if version_id else ''
+    pinned = checkpoint['source']
+    return [SceneProse(scene_id, pinned[scene_id]['version_id'], text(pinned[scene_id]['version_id']),
+                       pinned[scene_id].get('plan_version_id'), text(pinned[scene_id].get('plan_version_id')))
+            for scene_id in ids]
 
 
 def _book_locations(view) -> list[CatalogueLocation]:
@@ -80,9 +108,10 @@ def _book_locations(view) -> list[CatalogueLocation]:
     return [CatalogueLocation(ref=card.id, path=card.path, existing=True) for card in catalogue_cards(view.locations)]
 
 
-def reading_checkpoint(repo, story_id: str, view, plan: dict, group_words: int) -> dict:
-    """The phase `reading` checkpoint of a ready plan: the running state, the groups to read and the pinned prose. The queue
-    run adds its cost fields; the chat session (ONBOARDING-CLAUDE §3) keeps it as is."""
+def reading_checkpoint(repo, story_id: str, view, plan: dict, group_words: int, scope: str = 'all') -> dict:
+    """The phase `reading` checkpoint of a ready plan: the running state, the groups to read and the pinned prose (and,
+    for `scope='places'`, plans: `_source`). The queue run adds its cost fields; the chat session (ONBOARDING-CLAUDE §3)
+    keeps it as is."""
     from ..characters.names import card_names
     from ..storage.locations import cards_digest
     from ..storage.scene_cast import view_cards
@@ -92,7 +121,7 @@ def reading_checkpoint(repo, story_id: str, view, plan: dict, group_words: int) 
         catalogue=[CatalogueCard(ref=card.id, name=card.name, names=card_names(card), existing=True) for card in cards],
         locations=_book_locations(view), glued=list(view.get_story(story_id).location_glues), skipped=[(item['scene_id'], item['reason']) for item in plan['skipped']], scene_order=order)
     return {'phase': 'reading', 'state': state.model_dump(mode='json'), 'pending': plan['groups'], 'retried': False,
-            'source': {scene_id: _source(view, scene_id) for scene_id in order},
+            'source': {scene_id: _source(view, scene_id, scope) for scene_id in order},
             'start_cards_version_id': view.get_story(story_id).characters_version_id, 'group_words': group_words,
             'start_locations': cards_digest(view.locations), 'calls_bound': plan['calls_bound']}
 
@@ -115,13 +144,14 @@ def _start(repo, run) -> dict | str:
         return plan['reason']
     extractor = resolve_extractor(get_role_settings(repo, run.story_id), scope)
     per_call = upper_bound(repo, extractor, 1)['per_call_usd'] if extractor.provider.provider in CLOUD else None
-    return {**reading_checkpoint(repo, run.story_id, view, plan, group_words), 'cost_nanos': 0, 'per_call_usd': per_call}
+    return {**reading_checkpoint(repo, run.story_id, view, plan, group_words, scope), 'cost_nanos': 0,
+            'per_call_usd': per_call}
 
 
 def publish(repo, run, partial: bool, exhausted: bool = False) -> dict:
     """The phase `done` checkpoint with the proposal of the groups read so far (spec 4.1). `exhausted`: the calls bound
     is spent, and the scenes still to read are skipped with that reason; on cancel they are simply not read."""
-    from ..characters.extract_plan import _has_author_protagonist
+    from ..characters.extract_plan import _has_author_protagonist, request_scope
     from ..locations import canonical, location_id, normalize
     from ..scene_plan_template import plan_fields
     from ..storage.scene_cast import AUTHOR_PROSE, _planned, view_cards
@@ -154,7 +184,16 @@ def publish(repo, run, partial: bool, exhausted: bool = False) -> dict:
         cards = view_cards(view)
     except (ValueError, KeyError, OSError):
         cards = []
-    proposal = finalize(state, meta, _has_author_protagonist(cards), place_ids)
+    scope = request_scope(run.request)
+    proposal = finalize(state, meta, _has_author_protagonist(cards), place_ids, scope)
+    if scope == 'places':  # LOCATION-ENTRIES §5: the entries and conflicts, on the cards of the book as they are now
+        positions = {scene.id: scene.position for scene in view.scenes.values() if not scene.trashed_at}
+        texts = {}
+        for scene_id in dict.fromkeys(item['scene'] for item in state.entries):
+            pinned = checkpoint['source'].get(scene_id) or {}
+            texts[scene_id] = {kind: repo.read_text(pinned[key]) if pinned.get(key) else ''
+                               for kind, key in (('prose', 'version_id'), ('plan', 'plan_version_id'))}
+        proposal.update(propose_entries(state, list(view.locations.values()), positions, texts))
     # «new»: accepting the place creates a card; a path of a merged card or of a card made during the run creates none.
     card_of = {item.ref: item.ref if item.existing else location_id(run.story_id, normalize(item.path.split('/')))
                for item in state.locations}
@@ -273,10 +312,10 @@ def execute(coordinator, run_id: str) -> None:
         if settings is None:
             with coordinator.condition:
                 return _finish(coordinator, coordinator.get_run(run_id), 'failed', NO_MEMORY_ROLE)
-        group = [SceneProse(scene_id, checkpoint['source'][scene_id]['version_id'],
-                            repo.read_text(checkpoint['source'][scene_id]['version_id'])) for scene_id in ids]
+        scope = request_scope(run.request)
+        group = _group(repo, checkpoint, ids)
         card_numbers, scene_numbers = short_ids(state, ids)
-        built = build_extract_context(repo, run.story_id, settings, state, group, scene_numbers, card_numbers)
+        built = build_extract_context(repo, run.story_id, settings, state, group, scene_numbers, card_numbers, scope=scope)
         if isinstance(built, str):  # the catalogue grew: halve before the call, skip a single scene; no call is made
             if len(ids) > 1:
                 _halve(checkpoint, ids)
@@ -319,8 +358,13 @@ def execute(coordinator, run_id: str) -> None:
             if attempt.state == 'cancelled' or (attempt.state != 'completed' and _cancelling(coordinator, current)):
                 return _close(coordinator, current, 'cancelled', True)
             if attempt.state == 'completed':
-                response = ExtractResponse.model_validate(attempt.context['extract_response'])
-                state = apply_group(state, response, group, scene_numbers=scene_numbers, card_numbers=card_numbers)
+                if scope == 'places':  # LOCATION-ENTRIES §5: the answer of the places schema with its `e<N>` map
+                    state = apply_group(state, PlacesResponse.model_validate(attempt.context['extract_response']), group,
+                                        scene_numbers=scene_numbers, card_numbers=card_numbers,
+                                        entry_numbers=json.loads(built.fragments['extract_entries']))
+                else:
+                    state = apply_group(state, ExtractResponse.model_validate(attempt.context['extract_response']), group,
+                                        scene_numbers=scene_numbers, card_numbers=card_numbers)
                 checkpoint['state'] = state.model_dump(mode='json')
                 checkpoint['pending'].pop(0)
                 checkpoint['retried'] = False

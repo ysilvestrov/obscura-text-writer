@@ -1,0 +1,277 @@
+"""LOCATION-ENTRIES §5 (PR 3): the entries and conflicts of a proposal of the pass over places and their acceptance."""
+import pytest
+
+from storygen.characters.extract_accept import (
+    SKIP_CONFLICT_WITHOUT_ENTRY, SKIP_ENTRY_CHANGED, SKIP_SCENE_TRASHED, AcceptRequest, accept_proposal)
+from storygen.domain import RevisionConflict, new_id
+from storygen.generation import extract_run
+from storygen.location_entries import EntrySource, LocationConflict, LocationEntry
+from storygen.run_models import Run, RunRequest
+from storygen.storage import locations as store
+from tests.characters.test_extract_accept import item, snapshot, table_counts
+from tests.characters.test_extract_plan import local_role
+from tests.generation.test_memory_build import written_book
+from tests.storage.test_story_locations import set_model_places
+
+TEXTS = ['На кухні плитка на підлозі. Оля пішла.', 'Тиша в домі.', 'На кухні лінолеум на підлозі.']
+
+
+def kitchen_book(tmp_path, texts=TEXTS):
+    repo, story, scenes = written_book(tmp_path, texts, memory_role=local_role())
+    with repo.write_transaction() as db:
+        (kitchen,) = store.ensure_locations(db, story.id, [('Кухня',)])
+    return repo, story, scenes, kitchen
+
+
+def found(key, scene, place, aspect, text, quote, source='prose', same_as=None):
+    """An entry of `ExtractState.entries` as `apply_group` leaves it."""
+    return {'key': key, 'scene': scene.id, 'place': place, 'aspect': aspect, 'text': text, 'quote': quote,
+            'source': source, 'same_as': same_as}
+
+
+def published(repo, story, scenes, entries, dropped=0, **state):
+    """A finished run of `scope='places'` whose reading left `entries`; its proposal published by `extract_run.publish`."""
+    view = repo.context_view(story.id)
+    plan = {'groups': [[s.id for s in scenes]], 'skipped': [], 'calls_bound': 4}
+    checkpoint = extract_run.reading_checkpoint(repo, story.id, view, plan, 1000, 'places')
+    checkpoint['state'].update(entries=entries, dropped=dropped, **state)
+    checkpoint['pending'] = []
+    run = Run(id=new_id(), story_id=story.id, request_id='extract', state='completed', tasks=[], checkpoint=checkpoint,
+              request=RunRequest(story_id=story.id, mode='character_extract', group_words=1000, extract_scope='places'))
+    run.checkpoint = extract_run.publish(repo, run, False)
+    repo.enqueue_run(run)
+    return run
+
+
+def accept(repo, story, run, **choice):
+    request = AcceptRequest(run_id=run.id, fingerprint=run.checkpoint['proposal']['fingerprint'], **choice)
+    return accept_proposal(repo, story.id, request)
+
+
+def card(repo, story, card_id):
+    with repo.db.connection() as db:
+        return store.load_locations(db, story.id)[card_id]
+
+
+def evidence(scene, quote, kind='prose'):
+    return {'scene_id': scene.id, 'quote': quote, 'kind': kind}
+
+
+def tile_and_linoleum(tmp_path):
+    repo, story, (s1, s2, s3), kitchen = kitchen_book(tmp_path)
+    run = published(repo, story, [s1, s2, s3], [
+        found('pr1', s1, kitchen, 'floor', 'плитка', 'плитка на підлозі'),
+        found('pr2', s3, kitchen, 'floor', 'лінолеум', 'лінолеум на підлозі')])
+    return repo, story, (s1, s2, s3), kitchen, run
+
+
+def test_publish_places_proposal_entries_and_conflict(tmp_path):
+    repo, story, (s1, s2, s3), kitchen = kitchen_book(tmp_path)
+    before = card(repo, story, kitchen)
+    run = published(repo, story, [s1, s2, s3], [
+        found('pr1', s1, kitchen, 'floor', 'плитка', 'плитка на підлозі'),
+        found('pr2', s3, kitchen, 'floor', 'лінолеум', 'лінолеум на підлозі')])
+    proposal = run.checkpoint['proposal']
+    assert proposal['entries'] == [{
+        'id': 'pe1', 'scene_id': s1.id, 'card_id': kitchen, 'path': 'Кухня', 'aspect': 'floor', 'text': 'плитка',
+        'quote': 'плитка на підлозі', 'source': 'prose', 'sources': [evidence(s1, 'плитка на підлозі')], 'selected': True}]
+    assert proposal['conflicts'] == [{
+        'id': 'pc1', 'scene_id': s3.id, 'card_id': kitchen, 'path': 'Кухня', 'aspect': 'floor', 'text': 'лінолеум',
+        'quote': 'лінолеум на підлозі', 'source': 'prose', 'against': {'proposal_entry': 'pe1'}, 'selected': True}]
+    assert (proposal['cards'], proposal['name_updates'], proposal['protagonist'], proposal['casts']) == ([], [], None, [])
+    assert (proposal['entries_repeats'], proposal['entries_dropped']) == (0, 0)
+    assert card(repo, story, kitchen) == before  # publishing writes no card
+
+
+def test_publish_conflict_with_a_book_entry_names_its_text(tmp_path):
+    repo, story, (s1, s2, s3), kitchen = kitchen_book(tmp_path)
+    with repo.write_transaction() as db:
+        tile = store.add_entry(db, story.id, kitchen, 'floor', 'плитка', 'timeless', None)
+    run = published(repo, story, [s1, s2, s3], [found('pr1', s3, kitchen, 'floor', 'лінолеум', 'лінолеум на підлозі')])
+    proposal = run.checkpoint['proposal']
+    assert proposal['entries'] == []
+    assert proposal['conflicts'][0]['against'] == {'entry_id': tile, 'text': 'плитка'}
+
+
+def test_publish_counts_repeats_and_dropped_and_keeps_the_evidence(tmp_path):
+    texts = ['На кухні плитка на підлозі.', 'Тиша в домі.', 'Знову плитка на підлозі кухні.']
+    repo, story, (s1, s2, s3), kitchen = kitchen_book(tmp_path, texts)
+    repo.set_scene_trashed(story.id, s2.id, repo.get_scene(s2.id).revision, False)
+    run = published(repo, story, [s1, s3], [
+        found('pr1', s1, kitchen, 'floor', 'плитка', 'плитка на підлозі'),
+        found('pr2', s3, kitchen, 'floor', 'плитка', 'плитка на підлозі кухні'),  # a repeat: s3 is evidence of pe1
+        found('pr3', s1, 'newloc1', 'walls', 'білі', 'На кухні'),  # a place that is not a card of the book
+        found('pr4', s2, kitchen, 'walls', 'білі', 'Тиша'),  # a scene in the trash
+        found('pr5', s3, kitchen, 'walls', 'зелені', 'зелені стіни')], dropped=2)  # the quote is not in the prose
+    proposal = run.checkpoint['proposal']
+    assert proposal['entries'] == [{
+        'id': 'pe1', 'scene_id': s1.id, 'card_id': kitchen, 'path': 'Кухня', 'aspect': 'floor', 'text': 'плитка',
+        'quote': 'плитка на підлозі', 'source': 'prose', 'selected': True,
+        'sources': [evidence(s1, 'плитка на підлозі'), evidence(s3, 'плитка на підлозі кухні')]}]
+    assert proposal['conflicts'] == []
+    assert (proposal['entries_repeats'], proposal['entries_dropped']) == (1, 5)
+
+
+def test_publish_plan_entry_unselected(tmp_path):
+    repo, story, (s1, s2, s3), kitchen = kitchen_book(tmp_path, ['Оля пішла.', '', 'Тиша.'])
+    repo.update_scene_plan(s2.id, 'Кухня: дубовий стіл біля вікна.', repo.get_scene(s2.id).revision)
+    run = published(repo, story, [s1, s2, s3], [
+        found('pr1', s2, kitchen, 'furniture', 'дубовий стіл', 'дубовий стіл біля вікна', source='plan')])
+    proposal = run.checkpoint['proposal']
+    assert proposal['entries'] == [{
+        'id': 'pe1', 'scene_id': s2.id, 'card_id': kitchen, 'path': 'Кухня', 'aspect': 'furniture',
+        'text': 'дубовий стіл', 'quote': 'дубовий стіл біля вікна', 'source': 'plan',
+        'sources': [evidence(s2, 'дубовий стіл біля вікна', 'plan')], 'selected': False}]
+    plan = repo.get_version(repo.get_scene(s2.id).heads['plan'])
+    assert proposal['source']['scenes'][s2.id] == {'version_id': None, 'sha256': None, 'plan_version_id': plan.id,
+                                                   'plan_sha256': plan.sha256}
+
+
+def test_publish_prose_confirmation_selects_a_plan_entry(tmp_path):
+    texts = ['Під ногами плитка на підлозі.', 'Тиша.', 'На кухні та сама плитка.']
+    repo, story, (s1, s2, s3), kitchen = kitchen_book(tmp_path, texts)
+    repo.update_scene_plan(s1.id, 'Кухня: плитка, дубовий стіл.', repo.get_scene(s1.id).revision)
+    run = published(repo, story, [s1, s2, s3], [
+        found('pr1', s1, kitchen, 'furniture', 'дубовий стіл', 'дубовий стіл', source='plan'),
+        found('pr2', s1, kitchen, 'floor', 'плитка', 'Кухня: плитка', source='plan'),
+        # The same scene's prose, given after its plan in the answer, is proposed first: the plan item repeats it.
+        found('pr3', s1, kitchen, 'floor', 'плитка', 'плитка на підлозі'),
+        found('pr4', s3, kitchen, 'furniture', 'дубовий стіл', 'та сама плитка', same_as='pr1')])
+    entries = {row['aspect']: row for row in run.checkpoint['proposal']['entries']}
+    assert entries['floor']['sources'] == [evidence(s1, 'плитка на підлозі'), evidence(s1, 'Кухня: плитка', 'plan')]
+    assert (entries['floor']['id'], entries['floor']['source'], entries['floor']['selected']) == ('pe1', 'prose', True)
+    # A later scene's prose confirms the plan entry through `same_as` `pr1`: it is selected, its first source kept.
+    assert entries['furniture']['sources'] == [evidence(s1, 'дубовий стіл', 'plan'), evidence(s3, 'та сама плитка')]
+    assert (entries['furniture']['id'], entries['furniture']['source'], entries['furniture']['selected']) == (
+        'pe2', 'plan', True)
+    assert run.checkpoint['proposal']['entries_repeats'] == 2
+
+
+def test_accept_entry_writes_model_entry(tmp_path):
+    repo, story, (s1, s2, s3), kitchen, run = tile_and_linoleum(tmp_path)
+    scene = set_model_places(repo, s2.id, [kitchen])
+    brief = repo.save_version(story.id, s2.id, 'brief', 'Завдання сцени.', [])
+    repo.set_head(s2.id, 'brief', brief.id, scene.revision)
+    revision = repo.get_story(story.id).revision
+    result = accept(repo, story, run, entries=['pe1'])
+    (entry,) = card(repo, story, kitchen).entries
+    assert entry == LocationEntry(id=entry.id, aspect='floor', text='плитка', availability='from_scene',
+                                  available_from_scene_id=s1.id, origin='model',
+                                  sources=[EntrySource(scene_id=s1.id, quote='плитка на підлозі', by='model')])
+    assert card(repo, story, kitchen).conflicts == []
+    assert result['applied'] == [item('entry', id='pe1')] and result['skipped'] == []
+    assert result['changed_location_ids'] == [kitchen]
+    assert result['dependent_scene_ids'] == [s2.id]  # s2 holds the kitchen and has a brief
+    assert repo.get_story(story.id).revision == revision + 1
+
+
+def test_accept_conflict_without_its_entry_is_skipped(tmp_path):
+    repo, story, _, kitchen, run = tile_and_linoleum(tmp_path)
+    before, revision = card(repo, story, kitchen), repo.get_story(story.id).revision
+    result = accept(repo, story, run, conflicts=['pc1'])
+    assert result['skipped'] == [{'item': item('conflict', id='pc1'), 'reason': SKIP_CONFLICT_WITHOUT_ENTRY}]
+    assert result['applied'] == [] and result['changed_location_ids'] == [] and result['dependent_scene_ids'] == []
+    assert card(repo, story, kitchen) == before and repo.get_story(story.id).revision == revision
+
+
+def test_accept_conflict_with_its_entry(tmp_path):
+    repo, story, (s1, s2, s3), kitchen, run = tile_and_linoleum(tmp_path)
+    revision = repo.get_story(story.id).revision
+    result = accept(repo, story, run, entries=['pe1'], conflicts=['pc1'])
+    saved = card(repo, story, kitchen)
+    (entry,) = saved.entries
+    (conflict,) = saved.conflicts
+    assert conflict == LocationConflict(id=conflict.id, aspect='floor', entry_id=entry.id, text='лінолеум',
+                                        quote='лінолеум на підлозі', scene_id=s3.id, origin='model', status='open')
+    assert result['applied'] == [item('entry', id='pe1'), item('conflict', id='pc1')] and result['skipped'] == []
+    assert repo.get_story(story.id).revision == revision + 1
+
+
+def test_accept_conflict_on_a_book_entry_checks_its_text(tmp_path):
+    repo, story, (s1, s2, s3), kitchen = kitchen_book(tmp_path)
+    with repo.write_transaction() as db:
+        tile = store.add_entry(db, story.id, kitchen, 'floor', 'плитка', 'timeless', None)
+    run = published(repo, story, [s1, s2, s3], [found('pr1', s3, kitchen, 'floor', 'лінолеум', 'лінолеум на підлозі')])
+    preview = accept(repo, story, run, conflicts=['pc1'], dry_run=True)
+    assert preview['applied'] == [item('conflict', id='pc1')] and preview['changed_location_ids'] == [kitchen]
+    assert card(repo, story, kitchen).conflicts == []  # a dry run writes nothing
+    with repo.write_transaction() as db:
+        store.edit_entry(db, story.id, kitchen, tile, 'floor', 'камінь', 'timeless', None)
+    revision = repo.get_story(story.id).revision
+    result = accept(repo, story, run, conflicts=['pc1'])
+    assert result['skipped'] == [{'item': item('conflict', id='pc1'), 'reason': SKIP_ENTRY_CHANGED}]
+    assert card(repo, story, kitchen).conflicts == [] and repo.get_story(story.id).revision == revision
+
+
+def test_accept_skips_changed_entry(tmp_path):
+    repo, story, (s1, s2, s3), kitchen, run = tile_and_linoleum(tmp_path)
+    with repo.write_transaction() as db:  # between the search and the accept the author adds the same entry
+        store.add_entry(db, story.id, kitchen, 'floor', 'плитка', 'from_scene', s1.id)
+    before, revision = card(repo, story, kitchen), repo.get_story(story.id).revision
+    result = accept(repo, story, run, entries=['pe1'], conflicts=['pc1'])
+    assert result['skipped'] == [{'item': item('entry', id='pe1'), 'reason': SKIP_ENTRY_CHANGED},
+                                 {'item': item('conflict', id='pc1'), 'reason': SKIP_CONFLICT_WITHOUT_ENTRY}]
+    assert result['applied'] == [] and result['changed_location_ids'] == []
+    assert card(repo, story, kitchen) == before and repo.get_story(story.id).revision == revision
+
+
+def test_accept_skips_an_entry_whose_quote_left_the_prose(tmp_path):
+    from storygen.generation.dependencies import save_manual_prose
+    repo, story, (s1, s2, s3), kitchen, run = tile_and_linoleum(tmp_path)
+    save_manual_prose(repo, s1.id, 'На кухні тихо.', repo.get_scene(s1.id).revision)
+    result = accept(repo, story, run, entries=['pe1'])
+    assert result['skipped'] == [{'item': item('entry', id='pe1'), 'reason': SKIP_ENTRY_CHANGED}]
+    assert card(repo, story, kitchen).entries == []
+
+
+def test_accept_skips_an_entry_of_a_trashed_scene(tmp_path):
+    repo, story, (s1, s2, s3), kitchen, run = tile_and_linoleum(tmp_path)
+    repo.set_scene_trashed(story.id, s1.id, repo.get_scene(s1.id).revision, False)
+    result = accept(repo, story, run, entries=['pe1'], conflicts=['pc1'])
+    assert result['skipped'] == [{'item': item('entry', id='pe1'), 'reason': SKIP_SCENE_TRASHED},
+                                 {'item': item('conflict', id='pc1'), 'reason': SKIP_CONFLICT_WITHOUT_ENTRY}]
+    assert card(repo, story, kitchen).entries == []
+
+
+def test_accept_over_cap_refuses_whole_request(tmp_path):
+    from storygen.characters.extract import CatalogueLocation, SceneLocation
+    repo, story, (s1, s2, s3), kitchen = kitchen_book(tmp_path)
+    run = published(repo, story, [s1, s2, s3], [found('pr1', s1, kitchen, 'furniture', 'стіл', 'На кухні')],
+                    locations=[CatalogueLocation(ref=kitchen, path='Кухня', existing=True).model_dump(),
+                               CatalogueLocation(ref='newloc1', path='Двір').model_dump()],
+                    scene_locations={s1.id: [SceneLocation(ref='newloc1').model_dump()]})
+    assert [place['path'] for place in run.checkpoint['proposal']['locations'][0]['places']] == ['Двір']
+    full = card(repo, story, kitchen).model_copy(update={'entries': [
+        LocationEntry(id=f'le_{n}', aspect='furniture', text=f'річ {n}', availability='timeless', origin='author')
+        for n in range(200)]})
+    with repo.write_transaction() as db:
+        store._write(db, full)
+    before, counts, places = snapshot(repo, story), table_counts(repo), repo.get_scene(s1.id).location_ids
+    with pytest.raises(ValueError) as refused:
+        accept(repo, story, run, entries=['pe1'], locations=[{'scene_id': s1.id, 'places': ['Двір']}])
+    assert str(refused.value) == 'Картка «Кухня»: понад 200 відомостей; пропозицію не прийнято'
+    assert not isinstance(refused.value, RevisionConflict)  # 400, not 409
+    assert card(repo, story, kitchen) == full and repo.get_scene(s1.id).location_ids == places
+    assert snapshot(repo, story) == before and table_counts(repo) == counts
+
+
+@pytest.mark.parametrize('choice', [{'entries': ['pe9']}, {'entries': ['pe1', 'pe1']}, {'conflicts': ['pc2']},
+                                    {'conflicts': ['pe1']}], ids=['unknown', 'twice', 'unknown_conflict', 'entry_as_conflict'])
+def test_accept_unknown_entry_or_conflict_is_refused(tmp_path, choice):
+    repo, story, _, kitchen, run = tile_and_linoleum(tmp_path)
+    with pytest.raises(ValueError) as refused:
+        accept(repo, story, run, **choice)
+    assert not isinstance(refused.value, RevisionConflict)
+    assert card(repo, story, kitchen).entries == []
+
+
+def test_accept_all_scope_unchanged(tmp_path):
+    """A proposal of `scope='all'` offers no entries: choosing one is refused; its accept result has the new keys empty."""
+    from tests.characters.test_extract_accept import finished_run
+    repo, story, (s1, s2, s3), kitchen = kitchen_book(tmp_path)
+    run = finished_run(repo, story, [s1, s2, s3])
+    assert 'entries' not in run.checkpoint['proposal'] and 'conflicts' not in run.checkpoint['proposal']
+    with pytest.raises(ValueError):
+        accept(repo, story, run, entries=['pe1'])
+    result = accept(repo, story, run)
+    assert (result['changed_location_ids'], result['dependent_scene_ids'], result['applied']) == ([], [], [])

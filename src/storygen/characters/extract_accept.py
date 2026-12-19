@@ -34,6 +34,8 @@ SKIP_NOT_AUTHOR_PROSE = 'проза сцени не авторська'
 SKIP_NOTHING_TO_ADD = 'немає кого додати до складу'
 SKIP_PLAN_PLACE = 'план сцени називає місце'
 SKIP_PLACE_NOTHING_TO_ADD = 'немає чого додати'
+SKIP_ENTRY_CHANGED = 'Відомість чи розбіжність змінилась після пошуку'
+SKIP_CONFLICT_WITHOUT_ENTRY = 'Розбіжність приймається лише разом із запропонованою відомістю'
 
 # The marker lines the readers of cards recognise (characters.acquaintance.PROTAGONIST, characters.names.OTHER_NAMES).
 MARKERS = {'uk': {'quote': '«{}»', 'other_names': "Інше ім'я: {}", 'protagonist': 'Головний герой'},
@@ -63,6 +65,9 @@ class AcceptRequest(DomainModel):
     protagonist: bool = False
     casts: list[str] = Field(default_factory=list)
     locations: list[LocationChoice] = Field(default_factory=list)
+    # LOCATION-ENTRIES §5: ids of the proposal's entries (`pe<N>`) and conflicts (`pc<N>`).
+    entries: list[str] = Field(default_factory=list)
+    conflicts: list[str] = Field(default_factory=list)
     dry_run: bool = False
 
 
@@ -140,6 +145,18 @@ def _choice(proposal, request) -> tuple[dict, dict, set]:
     if len(casts) != len(request.casts) or casts - {item['scene_id'] for item in proposal['casts']}:
         raise ValueError('Невідома або повторена сцена пропозиції')
     return chosen_cards, chosen_updates, casts
+
+
+def _entry_choice(proposal, request) -> tuple[list[dict], list[dict]]:
+    """The chosen entry and conflict rows in proposal order; an id the proposal does not offer, or one given twice, is
+    an invalid request. A proposal without entries (`scope='all'`, or written before them) offers none."""
+    def chosen(ids, rows, what):
+        offered = {row['id'] for row in rows}
+        if len(set(ids)) != len(ids) or set(ids) - offered:
+            raise ValueError(what)
+        return [row for row in rows if row['id'] in set(ids)]
+    return (chosen(request.entries, proposal.get('entries') or [], 'Невідома або повторена відомість пропозиції'),
+            chosen(request.conflicts, proposal.get('conflicts') or [], 'Невідома або повторена розбіжність пропозиції'))
 
 
 def _item(kind, **key) -> dict:
@@ -306,6 +323,83 @@ def _apply_places(repo, db, story_id, proposal, chosen, outcome) -> tuple[list[s
     return changed, created
 
 
+def _apply_entries(repo, db, story_id, entries, conflicts, outcome) -> tuple[list[str], list[str]]:
+    """(changed location card ids, dependent scene ids) — LOCATION-ENTRIES §5. The chosen rows, scene by scene in book
+    order (within a scene the entries, then the conflicts, each in proposal order), go through the rule of §4.2 again
+    (`propose_item`) on the fresh cards, each seeing what the earlier ones added. A row is taken only when it gives the
+    same kind of decision: an entry is added (then the other sources of its row are replayed as repeats; one that is
+    no longer a repeat is left out), a conflict is raised against the same entry — the entry of this proposal accepted
+    just before, or an entry of the book with the same text. Otherwise it is skipped with SKIP_ENTRY_CHANGED (also a
+    quote gone from the scene's current prose or plan, a card gone); a conflict on an entry of the proposal that was
+    not accepted with it — SKIP_CONFLICT_WITHOUT_ENTRY; a scene in the trash or removed — SKIP_SCENE_TRASHED. An entry
+    over the card's limit refuses the whole request (ValueError naming the card): nothing is written."""
+    import secrets
+
+    from ..location_entries import ENTRIES_PER_CARD, norm
+    from ..location_setting import propose_item
+    from ..locations import canonical
+    from ..storage import locations as store
+    positions, current, scene_texts = store.entries_material_in_transaction(repo, db, story_id)
+    texts: dict[str, dict[str, str]] = {}
+
+    def new_id(prefix):
+        return prefix + secrets.token_hex(12)
+
+    def one(scene_id, card_id, row, quote, kind):
+        if scene_id not in texts:
+            texts[scene_id] = scene_texts(scene_id)
+        return propose_item(current, scene_id, positions, texts[scene_id], card_id, row['aspect'], row['text'], quote,
+                            kind, None, new_id)
+    rows = [('entry', row) for row in entries] + [('conflict', row) for row in conflicts]
+    for kind, row in rows:
+        if row['scene_id'] not in positions:
+            outcome.skip(_item(kind, id=row['id']), SKIP_SCENE_TRASHED)
+    accepted: dict[str, str] = {}  # `pe<N>` -> the id of the entry accepted for it
+    order = [scene_id for scene_id in sorted(positions, key=positions.__getitem__)]
+    for scene_id in order:
+        for row in (row for row in entries if row['scene_id'] == scene_id):
+            item = _item('entry', id=row['id'])
+            if row['card_id'] not in {card.id for card in current}:
+                outcome.skip(item, SKIP_ENTRY_CHANGED)
+                continue
+            decision, result = one(scene_id, row['card_id'], row, row['quote'], row['source'])
+            if decision == 'over_cap':
+                merged = {card.id: card.merged_into for card in current}
+                path = next(card.path for card in current if card.id == canonical(merged, row['card_id']))
+                raise ValueError(f'Картка «{path}»: понад {ENTRIES_PER_CARD} відомостей; пропозицію не прийнято')
+            if decision != 'added':
+                outcome.skip(item, SKIP_ENTRY_CHANGED)
+                continue
+            current, accepted[row['id']] = result.cards, result.added_ids[0]
+            outcome.apply(item)
+            for source in row['sources'][1:]:  # the other evidence of the proposal: kept while it is still a repeat
+                if source['scene_id'] in positions:
+                    decision, result = one(source['scene_id'], row['card_id'], row, source['quote'], source['kind'])
+                    if decision == 'repeat':
+                        current = result.cards
+        for row in (row for row in conflicts if row['scene_id'] == scene_id):
+            item, against = _item('conflict', id=row['id']), row['against']
+            if 'proposal_entry' in against and against['proposal_entry'] not in accepted:
+                outcome.skip(item, SKIP_CONFLICT_WITHOUT_ENTRY)
+                continue
+            expected = accepted[against['proposal_entry']] if 'proposal_entry' in against else against['entry_id']
+            if row['card_id'] not in {card.id for card in current}:
+                outcome.skip(item, SKIP_ENTRY_CHANGED)
+                continue
+            decision, result = one(scene_id, row['card_id'], row, row['quote'], row['source'])
+            raised = next((conflict for card in result.cards for conflict in card.conflicts
+                           if conflict.id in result.conflict_ids), None)
+            entry = next((entry for card in result.cards for entry in card.entries
+                          if raised is not None and entry.id == raised.entry_id), None)
+            if (decision != 'conflict' or raised.entry_id != expected
+                    or ('entry_id' in against and norm(entry.text) != norm(against['text']))):
+                outcome.skip(item, SKIP_ENTRY_CHANGED)
+                continue
+            current = result.cards
+            outcome.apply(item)
+    return store.write_cards_in_transaction(repo, db, story_id, current)
+
+
 def _accept(repo, db, story_id, request, written):
     from ..storage.scene_cast import apply_cast_in_transaction, view_cards
     from .service import changed_character_ids, save_cards_in_transaction
@@ -314,6 +408,7 @@ def _accept(repo, db, story_id, request, written):
     proposal = run.checkpoint['proposal']
     chosen_cards, chosen_updates, chosen_casts = _choice(proposal, request)
     chosen_places = _location_choice(proposal, request)
+    chosen_entries, chosen_conflicts = _entry_choice(proposal, request)
     view = repo.view_in_transaction(db, story_id)
     current = view_cards(view)
     valid_memory = _valid_memory_scenes(view)
@@ -332,16 +427,19 @@ def _accept(repo, db, story_id, request, written):
     changed_scenes = apply_cast_in_transaction(repo, db, story_id, plan, 'add') if plan else []
     place_outcome = _Outcome()
     changed_places, created_places = _apply_places(repo, db, story_id, proposal, chosen_places, place_outcome)
+    entry_outcome = _Outcome()
+    changed_cards, dependent = _apply_entries(repo, db, story_id, chosen_entries, chosen_conflicts, entry_outcome)
     # Measured, not predicted: the new cards version (the first one of a book stales all its material), a changed cast
     # and everything downstream of the invalidation, read back from the transaction.
     still_valid = set(_valid_memory_scenes(repo.view_in_transaction(db, story_id)))
     run.checkpoint = {**run.checkpoint, 'accepted_at': now()}
     repo.save_run_in_transaction(db, run)
-    return {'applied': outcome.applied + cast_outcome.applied + place_outcome.applied,
-            'skipped': outcome.skipped + cast_outcome.skipped + place_outcome.skipped,
+    return {'applied': outcome.applied + cast_outcome.applied + place_outcome.applied + entry_outcome.applied,
+            'skipped': outcome.skipped + cast_outcome.skipped + place_outcome.skipped + entry_outcome.skipped,
             'changed_card_ids': changed_character_ids(current, saved),
             'changed_scene_ids': list(dict.fromkeys(changed_scenes + changed_places)),
-            'changed_location_ids': created_places,
+            'changed_location_ids': list(dict.fromkeys(created_places + changed_cards)),
+            'dependent_scene_ids': dependent,
             'stale_memory_scenes': [scene_id for scene_id in valid_memory if scene_id not in still_valid]}
 
 
@@ -352,7 +450,8 @@ class _DryRun(Exception):
 
 
 def accept_proposal(repo, story_id: str, request: AcceptRequest) -> dict:
-    """{applied, skipped [{item, reason}], changed_card_ids, changed_scene_ids, changed_location_ids, stale_memory_scenes}.
+    """{applied, skipped [{item, reason}], changed_card_ids, changed_scene_ids, changed_location_ids, dependent_scene_ids,
+    stale_memory_scenes}.
     A dry run answers the same and rolls the transaction back; the cards file it wrote is removed (an unlisted file fails
     fsck)."""
     written = []

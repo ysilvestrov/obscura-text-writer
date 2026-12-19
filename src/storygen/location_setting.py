@@ -301,3 +301,18 @@ def _apply(retraction: _Retraction, scene_id, positions, texts, places, refs, it
     reopened=_reopened(list(state.values()),pending,withdrawn,scene_id,watchers)
     return SettingOutcome(_purge(list(state.values()),pending,withdrawn),added,repeats,conflicts,dropped,over_cap,reopened,
                           added_ids,conflict_ids)
+
+
+def propose_item(cards: Sequence['StoryLocation'], scene_id: str, positions: Mapping[str,int], texts: Mapping[str,str],
+                 card_id: str, aspect: str, text: str, quote: str, source: str, same_as: str | None,
+                 new_id: Callable[[str],str]) -> tuple[str, SettingOutcome]:
+    """`propose_setting` for one item of the pass on the card `card_id` (`same_as` an entry id or None), with the kind of
+    decision it gave: 'added', 'repeat', 'conflict', 'over_cap' or 'dropped' (design §5: the proposal and its acceptance
+    feed the items one by one and keep the cards of a decision they take)."""
+    item=PlaceItem(place='l',aspect=aspect,text=text,quote=quote,same_as=None if same_as is None else 'e',scene=scene_id,
+                   source=source)
+    outcome=propose_setting(cards,scene_id,positions,texts,{'l':card_id},{} if same_as is None else {'e':same_as},[item],
+                            new_id)
+    kind=('added' if outcome.added else 'conflict' if outcome.conflicts else 'repeat' if outcome.repeats
+          else 'over_cap' if outcome.over_cap else 'dropped')
+    return kind,outcome
