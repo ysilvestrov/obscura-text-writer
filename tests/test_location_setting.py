@@ -135,6 +135,54 @@ def early_conflict_cards():
     return [card('kitchen',[entry('e1','floor','лінолеум',scene='s5')],[own])]
 
 
+def test_rerun_that_purges_an_entry_reports_the_other_scenes_whose_open_conflicts_went():
+    """Memory «лінолеум» only from s4 with open conflicts of s1 and s4 and a kept one of s2; s4 now says «паркет»: the
+    linoleum goes with its conflicts, and s1 (open, not the rerun scene) must run its stage again."""
+    lino=entry('e1','floor','лінолеум',scene='s4')
+    known=[conflict('c1','e1','світла плитка',scene='s1'),conflict('c2','e1','бетон',status='kept',scene='s2'),
+           conflict('c3','e1','дошки',scene='s4')]
+    outcome=rerun_setting([card('kitchen',[lino],known)],'s4',POS,PROSE,{'l1':'kitchen'},{},[item('паркет')],ids())
+    assert rows(outcome.cards)==[('kitchen','le_1','floor','паркет','memory','s4',[('s4','світла плитка')])]
+    assert conflict_rows(outcome.cards)==[]
+    assert outcome.reopened_scene_ids==['s1']
+
+
+def test_apply_without_a_purge_reopens_no_scene():
+    lino=entry('e1','floor','лінолеум',scene='s4')
+    outcome=run([card('kitchen',[lino],[conflict('c1','e1','бетон',scene='s1')])],[item('паркет')],scene='s5')
+    assert outcome.reopened_scene_ids==[]
+
+
+def test_later_memory_entry_behind_the_nearest_one_is_not_a_repeat():
+    """Memory «лінолеум» from s3, memory «світла плитка» from s5: s1 «світла плитка» conflicts with the linoleum the
+    scenes read first, it does not repeat the tile."""
+    lino=entry('e1','floor','лінолеум',scene='s3');tile=entry('e2','floor','світла плитка',scene='s5')
+    outcome=run([card('kitchen',[lino,tile])],[item('світла плитка')],scene='s1')
+    assert rows(outcome.cards)==[('kitchen','e1','floor','лінолеум','memory','s3',[('s3','q')]),
+                                 ('kitchen','e2','floor','світла плитка','memory','s5',[('s5','q')])]
+    assert conflict_rows(outcome.cards)==[('kitchen','lc_1','floor','e1','світла плитка','світла плитка','s1','memory','open')]
+    assert counts(outcome)==(0,0,1,0,0)
+
+
+def test_nearest_later_memory_entry_with_same_text_is_a_repeat():
+    """Memory «світла плитка» from s3, then memory «лінолеум» from s5: s1 «світла плитка» repeats the tile, which now
+    starts at s1."""
+    tile=entry('e1','floor','світла плитка',scene='s3');lino=entry('e2','floor','лінолеум',scene='s5')
+    outcome=run([card('kitchen',[tile,lino])],[item('світла плитка')],scene='s1')
+    assert rows(outcome.cards)==[('kitchen','e1','floor','світла плитка','memory','s1',[('s3','q'),('s1','світла плитка')]),
+                                 ('kitchen','e2','floor','лінолеум','memory','s5',[('s5','q')])]
+    assert counts(outcome)==(0,1,0,0,0)
+
+
+def test_later_memory_entry_of_a_non_single_aspect_is_a_repeat_behind_another():
+    """Non-single aspects keep the Task 1 rule: any later model/memory entry with the text is a repeat."""
+    stool=entry('e1','furniture','табурет',scene='s3');sofa=entry('e2','furniture','диван',scene='s5')
+    outcome=run([card('kitchen',[stool,sofa])],[item('диван',aspect='furniture',quote='диван')],scene='s1')
+    assert rows(outcome.cards)==[('kitchen','e1','furniture','табурет','memory','s3',[('s3','q')]),
+                                 ('kitchen','e2','furniture','диван','memory','s1',[('s5','q'),('s1','диван')])]
+    assert counts(outcome)==(0,1,0,0,0)
+
+
 def test_identical_rerun_keeps_own_earlier_conflict_id():
     outcome=rerun_setting(early_conflict_cards(),'s3',POS,PROSE,{'l1':'kitchen'},{},[item('світла плитка')],ids())
     assert outcome.cards==early_conflict_cards()

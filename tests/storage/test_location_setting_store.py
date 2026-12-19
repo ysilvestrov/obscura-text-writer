@@ -410,3 +410,33 @@ def test_earlier_text_before_a_later_author_entry_is_added(tmp_path):
     assert (rows(repo, story, living), conflicts_of(repo, story, living)) == (
         [('floor', 'лінолеум', 'author', 'from_scene', kitchen.id, []),
          ('floor', 'світлий паркет', 'memory', 'from_scene', scene.id, [(scene.id, 'світлий паркет')])], [])
+
+
+def test_rerun_that_purges_an_entry_resets_the_key_of_scenes_whose_open_conflicts_went(tmp_path):
+    """«Ранок» once gave memory «лінолеум» of the living room; «Ліс» raised an open «плитка» against it. «Ранок» now
+    says «світлий паркет»: the linoleum and the conflict go, so «Ліс» loses its key and its stage runs again; «Сад»
+    keeps its key."""
+    repo, story, scene, kitchen = book(tmp_path)
+    living = lid(story, 'Дім', 'Вітальня')
+    garden = next(s for s in repo.list_scenes(story.id) if s.title == 'Сад')
+    prose = repo.save_version(story.id, kitchen.id, 'manual', 'На кухні плитка.', [])
+    repo.set_head(kitchen.id, 'prose', prose.id, repo.get_scene(kitchen.id).revision)
+    kitchen = repo.get_scene(kitchen.id)
+    def seed(db):
+        card = store.load_locations(db, story.id)[living]
+        lino = LocationEntry(id='le_lino', aspect='floor', text='лінолеум', availability='from_scene',
+                             available_from_scene_id=scene.id, origin='memory',
+                             sources=[EntrySource(scene_id=scene.id, quote='лінолеум')])
+        store._write(db, card.model_copy(update={'entries': [lino], 'conflicts': [
+            LocationConflict(id='lc_tile', aspect='floor', entry_id='le_lino', text='плитка', quote='плитка',
+                             scene_id=kitchen.id, origin='memory')]}))
+        repo._save_scene(db, kitchen.model_copy(update={'place_setting_key': setting_key(kitchen)}))
+        repo._save_scene(db, garden.model_copy(update={'place_setting_key': 'ключ саду'}))
+    write(repo, seed)
+    assert setting_skip(repo.context_view(story.id), story, repo.get_scene(kitchen.id)) == 'unchanged'
+    assert apply(repo, story, scene, [floor()], capture(repo, story, scene)) == result(added=1, changed=True)
+    assert (rows(repo, story, living), conflicts_of(repo, story, living)) == (
+        [('floor', 'світлий паркет', 'memory', 'from_scene', scene.id, [(scene.id, 'світлий паркет')])], [])
+    assert ([repo.get_scene(id).place_setting_key for id in (kitchen.id, garden.id)],
+            repo.get_scene(scene.id).place_setting_key) == ([None, 'ключ саду'], setting_key(scene))
+    assert setting_skip(repo.context_view(story.id), story, repo.get_scene(kitchen.id)) is None

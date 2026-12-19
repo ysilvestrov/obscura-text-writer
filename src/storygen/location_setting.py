@@ -47,6 +47,8 @@ class SettingOutcome(NamedTuple):
     conflicts: int
     dropped: int
     over_cap: int
+    # Scenes (not this one) whose open conflicts went with an entry the rerun purged: their stage must run again.
+    reopened_scene_ids: list[str] = []
 
 
 def _reanchor(entry: LocationEntry, positions: Mapping[str,int]):
@@ -113,7 +115,8 @@ def apply_setting(cards: Sequence['StoryLocation'], scene_id: str, positions: Ma
     Dropped: unknown place, aspect outside SETTING_ASPECTS, empty text, a text over ENTRY_TEXT_LIMIT or with a line
     break, a quote that is empty or not a substring of the prose after `norm`.
     Repeat, for any aspect: an entry of the place's merge group with the item's aspect and `norm(text)` that is current
-    for the scene (`current_entries`) or is a `model`/`memory` entry anchored later than the scene; for a non-single
+    for the scene (`current_entries`) or is a `model`/`memory` entry anchored later than the scene — for a single
+    aspect only the nearest later entry the scenes read (see below), for the other aspects any; for a non-single
     aspect also one `same_as` names in the group with the item's aspect. A same-text entry anchored earlier but
     superseded at the scene, or an `author`/`imported` one anchored later, is not a repeat. A repeat adds the scene as a
     source of a `model`/`memory` entry (at most SOURCES_PER_ENTRY, one per scene) and re-anchors it on the earliest
@@ -143,29 +146,38 @@ def rerun_setting(cards: Sequence['StoryLocation'], scene_id: str, positions: Ma
     of a withdrawn one, that conflict comes back with its id and place; and a source this scene had on an entry that
     kept others goes back to its index. An identical answer therefore leaves the cards equal to the input when they
     give the same decisions as when it was first applied (a superseded entry is not a repeat). Without an earlier run
-    it equals `apply_setting`."""
+    it equals `apply_setting`. `reopened_scene_ids`: the other scenes whose open conflicts went with a purged entry
+    (in card and conflict order), so their stage can run again."""
     return _apply(_retract(cards,scene_id,positions),scene_id,positions,prose,places,refs,items,new_id)
 
 
-def _repeatable(entry: LocationEntry, now: set[str], positions: Mapping[str,int], position: int) -> bool:
-    """A same-text entry the item repeats: one current for the scene, or a `model`/`memory` entry anchored later."""
+def _repeatable(entry: LocationEntry, now: set[str], positions: Mapping[str,int], position: int,
+                nearest: LocationEntry | None) -> bool:
+    """A same-text entry the item repeats: one current for the scene, or a `model`/`memory` entry anchored later —
+    for a single aspect only the nearest later one the scenes read (`nearest`)."""
     if entry.id in now:return True
+    if entry.aspect in SINGLE_ASPECTS and (nearest is None or entry.id!=nearest.id):return False
     anchor=anchor_position(entry,positions)
     return entry.origin in ('model','memory') and anchor is not None and anchor>position
 
 
-def _against(view: Mapping[str,'StoryLocation'], card_id: str, aspect: str, positions: Mapping[str,int],
-             position: int) -> LocationEntry | None:
-    """The entry a different text of the single aspect conflicts with: the one current for the scene; with none, the
-    nearest later one the scenes read (`current_entries` at the next anchor position where the aspect has an entry)
-    when it is `model`/`memory` — no renovation is recorded; a later `author`/`imported` one is an explicit start."""
+def _reading(view: Mapping[str,'StoryLocation'], card_id: str, aspect: str, positions: Mapping[str,int],
+             position: int) -> tuple[LocationEntry | None, LocationEntry | None]:
+    """(current, nearest) of a single aspect: the entry current for the scene, and the nearest later entry of any
+    origin the scenes read after it (`current_entries` at the next anchor positions, the first other entry)."""
     def at(p):
         return next((e for e in current_entries(view,[card_id],positions,p)[card_id] if e.aspect==aspect),None)
     current=at(position)
-    if current is not None:return current
     later=sorted({a for gid in merge_group(view,card_id) for e in view[gid].entries if e.aspect==aspect
                   for a in [anchor_position(e,positions)] if a is not None and a>position})
-    nearest=next((e for e in map(at,later) if e is not None),None)
+    nearest=next((e for e in map(at,later) if e is not None and (current is None or e.id!=current.id)),None)
+    return current,nearest
+
+
+def _against(current: LocationEntry | None, nearest: LocationEntry | None) -> LocationEntry | None:
+    """The entry a different text of the single aspect conflicts with: the current one; with none, the nearest later
+    one when it is `model`/`memory` — no renovation is recorded; a later `author`/`imported` one is an explicit start."""
+    if current is not None:return current
     return nearest if nearest is not None and nearest.origin in ('model','memory') else None
 
 
@@ -183,9 +195,10 @@ def _apply(retraction: _Retraction, scene_id, positions, prose, places, refs, it
         group=[(entry,gid) for gid in merge_group(view,card_id) for entry in view[gid].entries]
         now={e.id for e in current_entries(view,[card_id],positions,position)[card_id]}
         target=refs.get(item.same_as) if item.same_as is not None and item.aspect not in SINGLE_ASPECTS else None
+        reading=_reading(view,card_id,item.aspect,positions,position) if item.aspect in SINGLE_ASPECTS else (None,None)
         same=next((e for e,_ in group if e.id==target and e.aspect==item.aspect),None) or next(
-            (e for e,_ in group if e.aspect==item.aspect and norm(e.text)==norm(text) and _repeatable(e,now,positions,position)),
-            None)
+            (e for e,_ in group if e.aspect==item.aspect and norm(e.text)==norm(text)
+             and _repeatable(e,now,positions,position,reading[1])),None)
         if same is not None:
             repeats+=1
             if (same.origin in ('model','memory') and len(same.sources)<SOURCES_PER_ENTRY
@@ -200,7 +213,7 @@ def _apply(retraction: _Retraction, scene_id, positions, prose, places, refs, it
             revived.sources=[EntrySource(scene_id=scene_id,quote=item.quote)];_reanchor(revived,positions)
             continue
         if item.aspect in SINGLE_ASPECTS:
-            current=_against(view,card_id,item.aspect,positions,position)
+            current=_against(*reading)
             if current is not None:
                 raised=[c for gid in merge_group(state,card_id) for c in state[gid].conflicts if c.entry_id not in pending]
                 if any(c.aspect==item.aspect and norm(c.text)==norm(text) for c in raised if c.id not in withdrawn):
@@ -220,4 +233,7 @@ def _apply(retraction: _Retraction, scene_id, positions, prose, places, refs, it
             id=new_id('le_'),aspect=item.aspect,text=text,availability='from_scene',available_from_scene_id=scene_id,
             origin='memory',sources=[EntrySource(scene_id=scene_id,quote=item.quote)]))
         added+=1
-    return SettingOutcome(_purge(list(state.values()),pending,withdrawn),added,repeats,conflicts,dropped,over_cap)
+    reopened=list(dict.fromkeys(c.scene_id for card in state.values() for c in card.conflicts
+                                if c.entry_id in pending and c.status=='open' and c.id not in withdrawn
+                                and c.scene_id is not None and c.scene_id!=scene_id))
+    return SettingOutcome(_purge(list(state.values()),pending,withdrawn),added,repeats,conflicts,dropped,over_cap,reopened)

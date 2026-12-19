@@ -97,7 +97,8 @@ def apply_scene_setting(repo, story_id: str, scene_id: str, items: Sequence[Sett
     earlier run (`rerun_setting`) with the captured maps, never a re-numbering: an item of a non-single aspect whose
     `same_as` names a captured entry gone since is dropped (a single-aspect item goes on without `same_as`, which the
     rule ignores for it), as is one whose place card is gone. The changed cards and
-    `Scene.place_setting_key` are written. The story revision moves on by one only when a card changed; the scene's
+    `Scene.place_setting_key` are written; a scene whose open conflict went with an entry the rerun purged
+    (`reopened_scene_ids`) gets `place_setting_key=None`, so its stage runs again. The story revision moves on by one only when a card changed; the scene's
     revision and heads stay, nothing is staled and no journal, prose or plan is written. `dependent_scene_ids` as in
     `change_locations`. A changed card over ENTRIES_PER_CARD (the rule never makes one) is refused with ValueError, so
     the stage fails its attempt, and nothing is written."""
@@ -133,6 +134,11 @@ def apply_scene_setting(repo, story_id: str, scene_id: str, items: Sequence[Sett
         for card in changed:_write(db,card)
         after=_shown_by_scene(db,story_id)
         repo._save_scene(db,scene.model_copy(update={'place_setting_key':key}))
+        # A scene whose open conflict went with a purged entry loses its key, so its stage runs again (fix round 1).
+        by_id={s.id:s for s in scenes}
+        for id in outcome.reopened_scene_ids:
+            if id in by_id and by_id[id].place_setting_key is not None:
+                repo._save_scene(db,by_id[id].model_copy(update={'place_setting_key':None}))
         if changed:repo._save_story(db,story.model_copy(update={'revision':story.revision+1}))
     return {'added':outcome.added,'repeats':outcome.repeats,'conflicts':outcome.conflicts,
             'dropped':outcome.dropped+len(items)-len(kept),'over_cap':outcome.over_cap,

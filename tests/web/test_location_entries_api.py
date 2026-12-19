@@ -803,3 +803,49 @@ def test_view_shows_an_earlier_conflict_with_its_scene_and_the_later_entry(tmp_p
     row = card_of(client.get(f'/api/stories/{story.id}/locations').json(), kitchen)
     assert ([(c['entry_id'], c['text'], c['scene_id'], c['scene_title']) for c in row['conflicts']], entry_rows_of({'locations': [row]}, kitchen)) == (
         [('e001', 'плитка', s1.id, 'Ранок')], [('floor', 'лінолеум', 'from_scene', s4.id, 'memory')])
+
+
+def early_conflict_on(repo, story, kitchen, scene_id):
+    """Replaces the conflicts of the kitchen with an open «плитка» of `scene_id` against the s4 linoleum."""
+    with repo.db.connection() as db:
+        stored = store.load_locations(db, story.id)[kitchen]
+        store._write(db, stored.model_copy(update={'conflicts': [LocationConflict(
+            id='c2', aspect='floor', entry_id='e001', text='плитка', quote='плитка', scene_id=scene_id, origin='memory')]}))
+    repo.db.bump_generation()
+
+
+@pytest.mark.req('LOCATION-ENTRIES')
+def test_replace_of_a_conflict_whose_scene_is_trashed_keeps_the_anchor(tmp_path):
+    client, repo, story, scenes, kitchen = early_kitchen(tmp_path)
+    s1, s2, s3, s4 = scenes
+    early_conflict_on(repo, story, kitchen, s2.id)
+    repo.set_scene_trashed(story.id, s2.id, repo.get_scene(s2.id).revision, False)
+    data = client.post(resolve(story, kitchen, 'c2'), json={'action': 'replace', 'expected_revision': revision(repo, story)}).json()
+    assert (entry_rows_of(data, kitchen), stored_conflicts(repo, story, kitchen)) == (
+        [('floor', 'плитка', 'from_scene', s4.id, 'author')], [])
+
+
+@pytest.mark.req('LOCATION-ENTRIES')
+def test_replace_of_a_conflict_whose_scene_is_gone_keeps_the_anchor(tmp_path):
+    client, repo, story, scenes, kitchen = early_kitchen(tmp_path)
+    s1, s2, s3, s4 = scenes
+    early_conflict_on(repo, story, kitchen, 'sc_gone')
+    data = client.post(resolve(story, kitchen, 'c2'), json={'action': 'replace', 'expected_revision': story.revision}).json()
+    assert (entry_rows_of(data, kitchen), stored_conflicts(repo, story, kitchen)) == (
+        [('floor', 'плитка', 'from_scene', s4.id, 'author')], [])
+
+
+@pytest.mark.req('LOCATION-ENTRIES')
+def test_replace_of_an_earlier_conflict_onto_a_taken_start_is_refused(tmp_path):
+    """The card already has a floor entry from s1 (the conflict is stale): moving the linoleum there is refused."""
+    client, repo, story, scenes, kitchen = early_kitchen(tmp_path)
+    s1, s2, s3, s4 = scenes
+    with repo.db.connection() as db:
+        stored = store.load_locations(db, story.id)[kitchen]
+        store._write(db, stored.model_copy(update={'entries': [*stored.entries, LocationEntry(
+            id='e002', aspect='floor', text='бетон', availability='from_scene', available_from_scene_id=s1.id, origin='author')]}))
+    repo.db.bump_generation()
+    rev, before = revision(repo, story), stored_cards(repo, story)
+    response = client.post(resolve(story, kitchen, 'c1'), json={'action': 'replace', 'expected_revision': rev})
+    assert (response.status_code, response.json(), revision(repo, story), stored_cards(repo, story)) == (
+        400, {'detail': 'Для цього аспекту вже є відомість із тим самим початком; змініть її'}, rev, before)

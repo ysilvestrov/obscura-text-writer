@@ -128,7 +128,16 @@
         "tests/web/test_location_entries_api.py::test_from_scene_of_an_earlier_conflict_adds_the_entry_and_makes_the_later_one_the_authors",
         "tests/web/test_location_entries_api.py::test_replace_of_an_earlier_conflict_moves_the_entry_to_the_conflict_scene",
         "tests/web/test_location_entries_api.py::test_keep_of_an_earlier_conflict_changes_no_scene",
-        "tests/web/test_location_entries_api.py::test_view_shows_an_earlier_conflict_with_its_scene_and_the_later_entry"
+        "tests/web/test_location_entries_api.py::test_view_shows_an_earlier_conflict_with_its_scene_and_the_later_entry",
+        "tests/test_location_setting.py::test_rerun_that_purges_an_entry_reports_the_other_scenes_whose_open_conflicts_went",
+        "tests/test_location_setting.py::test_apply_without_a_purge_reopens_no_scene",
+        "tests/test_location_setting.py::test_later_memory_entry_behind_the_nearest_one_is_not_a_repeat",
+        "tests/test_location_setting.py::test_nearest_later_memory_entry_with_same_text_is_a_repeat",
+        "tests/test_location_setting.py::test_later_memory_entry_of_a_non_single_aspect_is_a_repeat_behind_another",
+        "tests/storage/test_location_setting_store.py::test_rerun_that_purges_an_entry_resets_the_key_of_scenes_whose_open_conflicts_went",
+        "tests/web/test_location_entries_api.py::test_replace_of_a_conflict_whose_scene_is_trashed_keeps_the_anchor",
+        "tests/web/test_location_entries_api.py::test_replace_of_a_conflict_whose_scene_is_gone_keeps_the_anchor",
+        "tests/web/test_location_entries_api.py::test_replace_of_an_earlier_conflict_onto_a_taken_start_is_refused"
       ]
     },
     {
