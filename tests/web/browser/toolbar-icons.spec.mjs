@@ -40,15 +40,15 @@ test('switching the interface to English redraws the word, the name and the titl
   await expect(primary(page)).toHaveText('Завдання');
   await page.evaluate(async()=>{const i=await import('/static/i18n.js');i.setLocale('en')});
   await expect(primary(page)).toHaveText('Brief');
-  await expect(primary(page)).toHaveAccessibleName(/^Create a new/);
-  await expect(primary(page)).toHaveAttribute('title',/^Create a new/);
+  await expect(primary(page)).toHaveAccessibleName('Create a new version of brief');
+  await expect(primary(page)).toHaveAttribute('title',/^Create a new version of brief(\n|$)/);
 });
 
 test('a pending run turns the primary button into Stop with the x icon and no dot',async({page,request})=>{
   const f=await(await request.post('/test-editor-no-changes')).json();
   let release,posted;const gate=new Promise(resolve=>release=resolve),sent=new Promise(resolve=>posted=resolve);
+  // The page only POSTs to this exact path (reads carry a run id or a query), so every request held here is the run start.
   await page.route('**/api/runs',async route=>{
-    if(route.request().method()!=='POST')return route.continue();
     posted();await gate;await route.fulfill({status:503,json:{detail:'Synthetic dispatch captured; no model called'}});
   });
   await page.goto(`/stories/${f.story_id}?scene=${f.scene_id}&material=draft`);
@@ -73,6 +73,26 @@ test('secondary actions are icons named by their full label, with their own hint
   await page.locator('#mode-tabs [data-mode="prose"]').click();
   const again=page.locator('#workspace-edit-prose');
   await expect(again).toBeVisible();await expect(again).toHaveAccessibleName('Редагувати поточну прозу');await expect(again).toHaveText('');
+});
+
+test('Save names the trashed scene while it is gone and goes back to plain Save after the restore',async({page,request})=>{
+  const f=await(await request.post('/test-fixture')).json();
+  await page.clock.install();  // the return-to-page check runs at most once per 2 s; the test moves the clock past it
+  await page.goto(`/stories/${f.story_id}?scene=${f.scene_id}&material=plan`);
+  const save=page.locator('#save-text');
+  await expect(save).toHaveAttribute('title','Зберегти');
+  // Unsaved typing keeps the buffer, so the page names the deletion instead of closing the scene.
+  await page.locator('#editor').focus();await page.keyboard.type(' ще рядок');
+  const before=(await(await request.get(`/api/stories/${f.story_id}`)).json()).scenes.find(s=>s.id===f.scene_id);
+  const trashed=await request.post(`/api/scenes/${f.scene_id}/trash`,{data:{story_id:f.story_id,expected_revision:before.revision}});
+  expect(trashed.status()).toBe(200);
+  await page.evaluate(()=>window.dispatchEvent(new Event('focus')));
+  await expect(save).toHaveAttribute('title','Зберегти\nСцену перенесено в кошик в іншому вікні — скопіюйте текст');
+  const restored=await request.post(`/api/scenes/${f.scene_id}/restore`,{data:{story_id:f.story_id,expected_revision:(await trashed.json()).revision}});
+  expect(restored.status()).toBe(200);
+  await page.clock.fastForward(2500);
+  await page.evaluate(()=>window.dispatchEvent(new Event('focus')));
+  await expect(save).toHaveAttribute('title','Зберегти');
 });
 
 test('at 1280×800 every stage keeps its toolbar on one line',async({page,request})=>{
