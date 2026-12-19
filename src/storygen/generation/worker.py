@@ -972,6 +972,9 @@ class RunCoordinator:
                 'stage_started',
                 {'stage':'place_setting','scene_id':scene_id,'model':context.settings.provider.model,'provider':context.settings.provider.provider,'estimated_tokens':context.estimated_tokens,'streaming':streams('place_setting',context.settings,context)}
             )
+            def own_attempts():
+                return [a.id for a in self.repo.list_attempts(run.story_id,id) if a.stage=='place_setting' and a.scene_id==scene_id]
+            earlier=set(own_attempts())  # a resume may follow a failed attempt of this scene: its error is not this call's
             try:
                 attempt=execute_stage(
                     self.repo,
@@ -989,9 +992,10 @@ class RunCoordinator:
                     return  # the cursor stays: the loop cancels the run
                 if isinstance(exc,ValueError):  # ModelPolicyBlocked and other refusals before the call
                     error=str(exc)
-                else:  # a broken stream or provider: the attempt is saved failed with its error before the raise
-                    failed=[a for a in self.repo.list_attempts(run.story_id,id) if a.stage=='place_setting' and a.scene_id==scene_id]
-                    error=(failed[-1].error if failed else None) or 'Обстановку місць не записано'
+                else:  # a broken stream or provider saves its attempt failed with its error before the raise
+                    logging.getLogger(__name__).exception('Етап place_setting сцени %s запуску %s перервано',scene_id,id)
+                    saved=[self.repo.get_attempt(a) for a in own_attempts() if a not in earlier]
+                    error=(saved[-1].error if saved else None) or 'Обстановку місць не записано'
         with self.condition:
             current=self.get_run(id)
             warnings=[]

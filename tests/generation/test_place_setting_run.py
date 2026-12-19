@@ -267,3 +267,45 @@ def test_resumed_run_starts_at_place_setting(tmp_path):
     assert (worker.get_run(run.id).state, gateway.calls) == ('paused', [('memory', living.id), ('place_setting', living.id),
                                                                         ('memory', kitchen.id)])
     assert repo.get_scene(living.id).place_setting_key == setting_key(repo.get_scene(living.id))
+
+
+def boom():
+    raise RuntimeError('зламано')
+
+
+def exploding(repo, gateway):
+    """A coordinator whose memory call goes to `gateway` and whose next gateway cannot even be created."""
+    makers = iter([lambda: gateway, boom])
+    return RunCoordinator(repo, lambda _: next(makers)())
+
+
+@pytest.mark.req('LOCATION-ENTRIES')
+def test_unexpected_error_before_the_attempt_is_logged_and_run_goes_on(tmp_path, caplog):
+    repo, story, (living, _, _) = three(tmp_path)
+    gateway = Gateway()
+    worker = exploding(repo, gateway)
+    run = worker.enqueue(rebuild(story, living, memory_until_scene_id=living.id), 'boom')
+    worker._execute(run.id)
+    run = worker.get_run(run.id)
+    assert (run.state, run.error, run.warning, run.cursor) == ('completed', None, 'Обстановку місць не записано', 2)
+    assert gateway.calls == [('memory', living.id)]
+    logged = [r for r in caplog.records if r.exc_info]
+    assert [(r.name, r.levelname, r.exc_info[0], str(r.exc_info[1])) for r in logged] == [
+        ('storygen.generation.worker', 'ERROR', RuntimeError, 'зламано')]
+
+
+@pytest.mark.req('LOCATION-ENTRIES')
+def test_old_failed_attempt_of_the_scene_is_not_reported_for_a_new_failure(tmp_path):
+    from storygen.domain import StageAttempt
+    repo, story, (living, _, _) = three(tmp_path)
+    gateway = Gateway()
+    worker = exploding(repo, gateway)
+    run = worker.enqueue(rebuild(story, living, memory_until_scene_id=living.id, pause_after=['memory']), 'old')
+    worker._execute(run.id)
+    repo.save_attempt(StageAttempt(id='old-attempt', run_id=run.id, story_id=story.id, scene_id=living.id,
+                                   stage='place_setting', context={}, partial_path='old.txt', state='failed',
+                                   error='Стара помилка'))
+    worker.resume(run.id, repeat_interrupted=True)  # the author repeats the failed step
+    worker._execute(run.id)
+    run = worker.get_run(run.id)
+    assert (run.state, run.warning, run.cursor) == ('completed', 'Обстановку місць не записано', 2)
