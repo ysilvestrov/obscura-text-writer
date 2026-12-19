@@ -67,6 +67,14 @@ def test_server_env_has_no_provider_keys(monkeypatch):
 
 
 @pytest.mark.req('DOCS-SITE')
+def test_server_env_hides_the_os_key_store(monkeypatch):
+    # A key in this computer's credential store would skip the key step of the first-run wizard.
+    from scripts.capture_screenshots import server_env
+    monkeypatch.setenv('PYTHON_KEYRING_BACKEND','keyring.backends.Windows.WinVaultKeyring')
+    assert server_env()['PYTHON_KEYRING_BACKEND']=='keyring.backends.null.Keyring'
+
+
+@pytest.mark.req('DOCS-SITE')
 def test_server_command_uses_an_isolated_env_file(tmp_path):
     from scripts.capture_screenshots import server_command,ROOT
     command=server_command(tmp_path/'data',8811,tmp_path/'empty.env')
