@@ -161,10 +161,10 @@ def _reopen(repo, db, scenes: Sequence[Scene], scene_ids: Sequence[str]):
 
 def clear_scene_setting(repo, story_id: str, scene_id: str) -> dict:
     """LOCATION-ENTRIES (design §4.2): a scene that had the stage applied (`place_setting_key`) and now skips it with
-    `no_places`, `flashback` or `bible` loses its traces as at the start of a rerun (`retract_scene`: its sources, its
-    open conflicts, entries left without sources with their conflicts). One BEGIN IMMEDIATE transaction on fresh state:
+    `no_places`, `flashback` or `bible` loses its traces as at the start of a rerun (`retract_scene`: its stage sources
+    and open stage conflicts — those accepted from the pass stay — entries left without sources with their conflicts). One BEGIN IMMEDIATE transaction on fresh state:
     the changed cards and `place_setting_key=None` are written, also for the other scenes whose open conflicts went with
-    a purged entry and the active keyed scenes in the merge group of a withdrawn open conflict of this scene
+    a purged entry and the active keyed scenes in the merge group of a withdrawn open stage conflict of this scene
     (`retract_reopened`), so their stage runs again; the story revision moves on by one only when a card
     changed; the scene's revision and heads stay. `dependent_scene_ids` as in `change_locations`."""
     with repo.db.connection() as db:

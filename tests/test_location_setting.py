@@ -690,3 +690,48 @@ def test_rerun_reports_a_conflict_raised_again_by_its_id():
 def test_apply_writes_memory_sources_with_default_by_and_kind():
     outcome=run([card('kitchen')],[item('світла плитка')])
     assert outcome.cards[0].entries[0].sources==[EntrySource(scene_id='s3',quote='світла плитка',by='memory',kind='prose')]
+
+
+# Round 1: the stage keeps what was accepted from the pass; the pass takes over the stage's source of its scene.
+
+def pass_conflict():
+    return LocationConflict(id='lc_pass',aspect='floor',entry_id='e1',text='лінолеум',quote='лінолеум',scene_id='s1',
+                            origin='model',status='open')
+
+
+def test_rerun_keeps_an_open_pass_conflict_of_the_scene():
+    cards=[card('kitchen',[entry('e1','floor','плитка',scene='s1',sources=[('s2','q')])],[pass_conflict()])]
+    outcome=rerun_setting(cards,'s1',POS,PROSE,{'l1':'kitchen'},{},[],ids())
+    assert conflict_rows(outcome.cards)==[('kitchen','lc_pass','floor','e1','лінолеум','лінолеум','s1','model','open')]
+    assert outcome.reopened_scene_ids==[]
+
+
+def test_retract_scene_withdraws_an_open_stage_conflict_but_keeps_a_pass_one():
+    stage=conflict('lc_stage','e1','бетон',scene='s1')
+    cards=[card('kitchen',[entry('e1','floor','плитка',scene='s1',sources=[('s2','q')])],[stage,pass_conflict()])]
+    assert [c.id for c in retract_scene(cards,'s1',POS)[0].conflicts]==['lc_pass']
+
+
+def test_propose_repeat_replaces_the_stage_source_of_the_scene_in_place():
+    memory=entry('e1','floor','плитка',scene='s1',sources=[('s1','q'),('s2','q2')])
+    outcome=propose([card('kitchen',[memory])],[place('плитка','плитка на підлозі','plan')])
+    assert outcome.cards[0].entries[0].sources==[MODEL_PLAN,EntrySource(scene_id='s2',quote='q2')]
+    assert counts(outcome)==(0,1,0,0,0)
+
+
+def test_rerun_after_the_pass_took_over_the_source_keeps_the_entry():
+    memory=entry('e1','floor','плитка',scene='s1')
+    taken=propose([card('kitchen',[memory])],[place('плитка','плитка на підлозі','plan')]).cards
+    outcome=rerun_setting(taken,'s1',POS,PROSE,{'l1':'kitchen'},{},[],ids())
+    assert rows(outcome.cards)==[('kitchen','e1','floor','плитка','memory','s1',[('s1','плитка на підлозі')])]
+    assert outcome.cards[0].entries[0].sources==[MODEL_PLAN]
+
+
+def test_place_item_accepts_an_unknown_source():
+    assert PlaceItem(place='l1',aspect='floor',text='плитка',quote='q',scene='s1',source='note').source=='note'
+
+
+def test_propose_drops_an_item_with_an_unknown_source():
+    outcome=propose([card('kitchen')],[place('плитка','плитка на підлозі','note'),place('плитка','плитка на підлозі','plan')])
+    assert counts(outcome)==(1,0,0,1,0)
+    assert outcome.added_ids==['le_1']

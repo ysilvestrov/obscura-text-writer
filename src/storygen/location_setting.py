@@ -1,7 +1,7 @@
 """LOCATION-ENTRIES (stage `place_setting`): the model's answer about the stable setting of a scene's places and the
 pure rule that applies it to location cards (design §4.2; no IO)."""
 from collections.abc import Callable, Mapping, Sequence
-from typing import TYPE_CHECKING, Literal, NamedTuple
+from typing import TYPE_CHECKING, NamedTuple
 
 from pydantic import Field, ValidationError
 
@@ -31,8 +31,9 @@ class SettingItem(DomainModel):
 
 class PlaceItem(SettingItem):
     """An item of the pass's answer (design §5): the scene it is about and where its quote is."""
+    # Plain strings, as in SettingItem: a source other than 'prose'/'plan' drops the item, not the whole answer.
     scene: str
-    source: Literal['prose','plan'] = 'prose'
+    source: str = 'prose'
 
 
 class SettingResponse(DomainModel):
@@ -72,15 +73,16 @@ def _reanchor(entry: LocationEntry, positions: Mapping[str,int]):
 class _Retraction(NamedTuple):
     cards: list['StoryLocation']
     emptied: set[str]           # entries left without sources: in place, hidden until the apply revives them
-    withdrawn: set[str]         # this scene's open conflicts: in place, hidden until the apply raises them again
+    withdrawn: set[str]         # this scene's open stage conflicts: in place, hidden until the apply raises them again
     slots: dict[str,int]        # entry id -> index of this scene's removed source on an entry that kept others
 
 
 def _retract(cards: Sequence['StoryLocation'], scene_id: str, positions: Mapping[str,int]) -> _Retraction:
     """Copies of the cards without this scene's sources given by the stage (`by='memory'`) on `model`/`memory` entries
     (the others re-anchored; a source accepted from the pass stays), with what
-    `_purge` or the rerun's apply decides later: the entries left without sources and this scene's open conflicts stay in
-    place, by id, and the index each removed source had."""
+    `_purge` or the rerun's apply decides later: the entries left without sources and this scene's open conflicts written
+    by the stage (`origin='memory'`; an accepted pass conflict stays) stay in place, by id, and the index each removed
+    source had."""
     result=[];emptied=set();withdrawn=set();slots={}
     for card in cards:
         card=card.model_copy(deep=True)
@@ -90,7 +92,7 @@ def _retract(cards: Sequence['StoryLocation'], scene_id: str, positions: Mapping
                 entry.sources=[s for s in entry.sources if s.scene_id!=scene_id or s.by!='memory']
                 if entry.sources:slots[entry.id]=index;_reanchor(entry,positions)
                 else:emptied.add(entry.id)
-        withdrawn|={c.id for c in card.conflicts if c.status=='open' and c.scene_id==scene_id}
+        withdrawn|={c.id for c in card.conflicts if c.status=='open' and c.scene_id==scene_id and c.origin=='memory'}
         result.append(card)
     return _Retraction(result,emptied,withdrawn,slots)
 
@@ -126,9 +128,10 @@ def retract_reopened(cards: Sequence['StoryLocation'], scene_id: str, positions:
 
 
 def retract_scene(cards: Sequence['StoryLocation'], scene_id: str, positions: Mapping[str,int]) -> list['StoryLocation']:
-    """Removes the traces of an earlier run of the stage for `scene_id`: its sources on `model`/`memory` entries (an
-    entry left without sources goes, the others are re-anchored), its open conflicts, and every conflict whose entry
-    went. `author`/`imported` entries and kept conflicts of the scene stay. A card with nothing to retract comes back
+    """Removes the traces of an earlier run of the stage for `scene_id`: its sources given by the stage (`by='memory'`)
+    on `model`/`memory` entries (an entry left without sources goes, the others are re-anchored), its open conflicts
+    written by the stage (`origin='memory'`), and every conflict whose entry went. Sources and conflicts accepted from
+    the pass (`by='model'`, `origin='model'`), `author`/`imported` entries and kept conflicts of the scene stay. A card with nothing to retract comes back
     equal to the input. This is what the model is shown before a rerun (`rerun_setting` applies on the same view)."""
     retraction=_retract(cards,scene_id,positions)
     return _purge(retraction.cards,retraction.emptied,retraction.withdrawn)
@@ -144,7 +147,7 @@ def _usable(item: SettingItem, places: Mapping[str,str], cards: Mapping[str,'Sto
     text=item.text.strip();quote=norm(item.quote)
     return (places.get(item.place) in cards and item.aspect in SETTING_ASPECTS and bool(text)
             and len(text)<=ENTRY_TEXT_LIMIT and '\n' not in text and '\r' not in text and bool(quote)
-            and quote in texts[_kind(item)])
+            and _kind(item) in ('prose','plan') and quote in texts[_kind(item)])
 
 
 def apply_setting(cards: Sequence['StoryLocation'], scene_id: str, positions: Mapping[str,int], prose: str,
@@ -177,8 +180,9 @@ def propose_setting(cards: Sequence['StoryLocation'], scene_id: str, positions: 
                     items: Sequence[PlaceItem], new_id: Callable[[str],str]) -> SettingOutcome:
     """`apply_setting` for the pass's items of the scene `scene_id` (design §5), with the origin `model`: `texts` is
     `{'prose': …, 'plan': …}` (an empty string for a missing one) and an item's quote is looked for in the text of its
-    `source`; a new entry and a repeat write the source `by='model'`, `kind=item.source`; a conflict has
-    `origin='model'`."""
+    `source` (any other `source` drops the item); a new entry and a repeat write the source `by='model'`,
+    `kind=item.source`, and a repeat on an entry that already has a stage source of this scene (`by='memory'`) replaces
+    it in place; a conflict has `origin='model'`."""
     return _apply(_Retraction(list(cards),set(),set(),{}),scene_id,positions,texts,places,refs,items,new_id,{},'model')
 
 
@@ -186,7 +190,8 @@ def rerun_setting(cards: Sequence['StoryLocation'], scene_id: str, positions: Ma
                   places: Mapping[str,str], refs: Mapping[str,str], items: Sequence[SettingItem],
                   new_id: Callable[[str],str], *, watchers: Mapping[str,Sequence[str]] | None = None) -> SettingOutcome:
     """`apply_setting` after an earlier run of the stage for `scene_id` (design §4.2 «Повторний запуск»): this scene's
-    sources and open conflicts are retracted first, the items are applied, and only then does an entry still without
+    sources and open conflicts written by the stage (`by='memory'`, `origin='memory'`; those accepted from the pass
+    stay) are retracted first, the items are applied, and only then does an entry still without
     sources go, with every conflict on it, and an open conflict of this scene not raised again. While the items are
     applied, an entry the retraction left without sources and a withdrawn conflict are not seen by the rule (not current,
     not matched, not known), so the decisions equal those on `retract_scene`'s cards, except that such an entry still
@@ -257,7 +262,10 @@ def _apply(retraction: _Retraction, scene_id, positions, texts, places, refs, it
              and _repeatable(e,now,positions,position,reading[1])),None)
         if same is not None:
             repeats+=1
-            if (same.origin in ('model','memory') and len(same.sources)<SOURCES_PER_ENTRY
+            stage=next((n for n,s in enumerate(same.sources) if s.scene_id==scene_id and s.by=='memory'),None)
+            if origin=='model' and same.origin in ('model','memory') and stage is not None:
+                same.sources[stage]=source   # the pass takes over the stage's source of this scene (design §4.2)
+            elif (same.origin in ('model','memory') and len(same.sources)<SOURCES_PER_ENTRY
                     and all(s.scene_id!=scene_id for s in same.sources)):
                 same.sources.insert(slots.pop(same.id,len(same.sources)),source)
                 _reanchor(same,positions)
