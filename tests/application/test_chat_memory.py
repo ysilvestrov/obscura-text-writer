@@ -49,7 +49,8 @@ def test_limit_stops_at_until(tmp_path):
     assert out['until_scene_id'] == scenes[1].id and out['revision'] == 1
     keep(repo, story, scenes[0])
     keep(repo, story, scenes[1])
-    assert memory_task(repo, story.id) == {'story_id': story.id, 'stage': 'memory', 'done': True, 'remaining': 0, 'total': 2}
+    assert memory_task(repo, story.id) == {'story_id': story.id, 'stage': 'memory', 'done': True, 'remaining': 0, 'total': 2,
+                                           'place_setting_scene_ids': []}
 
 
 @pytest.mark.req('CHARACTER-EXTRACT')
@@ -193,3 +194,19 @@ def test_same_limit_keeps_rejections(tmp_path):
     assert load_limit(repo, story.id).rejected_in_row == 2
     set_limit(repo, story.id, None, 2)
     assert load_limit(repo, story.id).rejected_in_row == 0
+
+
+@pytest.mark.req('LOCATION-ENTRIES')
+def test_memory_done_lists_place_setting_scenes(tmp_path):
+    """LOCATION-ENTRIES (design §4.1): `done` carries the scenes up to the limit whose `place_setting` would run, in book
+    order: «Ранок» (places, prose) is listed; «Ліс» (its setting already saved) is not; «Сад» lies past the limit."""
+    from tests.storage.test_location_setting_store import PROSE as ROOM, apply, book, capture
+    repo, story, living, kitchen = book(tmp_path)
+    prose = repo.save_version(story.id, kitchen.id, 'manual', ROOM, [])
+    repo.set_head(kitchen.id, 'prose', prose.id, repo.get_scene(kitchen.id).revision)
+    set_limit(repo, story.id, kitchen.id, 0)
+    keep(repo, story, living)
+    keep(repo, story, kitchen)
+    apply(repo, story, kitchen, [], capture(repo, story, kitchen))
+    assert memory_task(repo, story.id) == {'story_id': story.id, 'stage': 'memory', 'done': True, 'remaining': 0, 'total': 2,
+                                           'place_setting_scene_ids': [living.id]}

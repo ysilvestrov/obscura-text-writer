@@ -237,3 +237,198 @@ def test_no_provider_call_and_no_token_observation(tmp_path, monkeypatch):
     assert calls == [] and not hasattr(ExternalTextGateway('x'), 'bind_accounting')
     attempt = [a for a in repo.list_attempts(story.id) if a.stage == 'memory'][-1]
     assert attempt.context['external_origin']['client'] == 'claude-ai' and 'accounting' not in attempt.context
+
+
+# LOCATION-ENTRIES (design §4.1): the stage `place_setting` from the chat, in the modes «чат» and «Пишу сам».
+PARQUET = '{"entries":[{"place":"l2","aspect":"floor","text":"світлий паркет","quote":"світлий паркет","same_as":null}]}'
+BRIDGE = {'X-Obscura-Client': 'mcp'}
+
+
+def place_app(tmp_path):
+    """The location book of the stage tests («Ранок» in Дім / Вітальня with prose, «Ліс» in Дім / Кухня, «Сад» in Ліс),
+    served by the app; only the app's repository is used after it starts."""
+    from tests.storage.test_location_setting_store import book
+    book(tmp_path / 'data')
+    app = create_app(AppSettings(data_dir=tmp_path / 'data', env_file=tmp_path / 'absent.env'))
+    repo = app.state.repo
+    (story,) = repo.list_stories()
+    living, kitchen, garden = sorted(repo.list_scenes(story.id), key=lambda s: s.position)
+    return app, repo, story, living, kitchen, TestClient(app, base_url='http://127.0.0.1:8765')
+
+
+def living_rows(repo, story):
+    from tests.generation.test_location_context import lid
+    from tests.storage.test_location_setting_store import rows
+    return rows(repo, story, lid(story, 'Дім', 'Вітальня'))
+
+
+def place_result(added=0, conflicts=0, dependent=(), revision=None):
+    return {'state': 'completed', 'revision': revision, 'added': added, 'repeats': 0, 'conflicts': conflicts, 'dropped': 0,
+            'over_cap': 0, 'stale': False, 'dependent_scene_ids': list(dependent), 'warnings': []}
+
+
+@pytest.mark.req('LOCATION-ENTRIES')
+def test_place_setting_task_matches_pipeline_context(tmp_path):
+    app, repo, story, living, kitchen, client = place_app(tmp_path)
+    from storygen.application.chat_stages import chat_role_settings
+    data = task(client, living.id, 'place_setting', max_chars=1000)
+    bundle = build_context(repo, living.id, 'place_setting', chat_role_settings(repo, story.id, 'place_setting'))
+    assert data['material'] == bundle.user_text and data['instructions'] == bundle.system_text
+    assert bundle.user_text.startswith('МІСЦЯ (місця сцени: Дім / Вітальня):\nl1: Дім\nl2: Дім / Вітальня\n')
+    assert (data['stage'], data['result_format'], data['revision'], data['next_offset']) == ('place_setting', 'json', living.revision, None)
+    assert data['content_sha256'] == hashlib.sha256(bundle.user_text.encode('utf-8')).hexdigest()
+
+
+@pytest.mark.req('LOCATION-ENTRIES')
+def test_place_setting_uses_the_memory_role(tmp_path):
+    from storygen.application.chat_stages import chat_role_settings
+    from storygen.authoring.blueprints import save_role_settings
+    app, repo, story, living, kitchen, client = place_app(tmp_path)
+    role = RoleSettings(provider=ProviderSettings(provider='openrouter', model='memory/model'), context_tokens=65536,
+                        max_output_tokens=16000)
+    save_role_settings(repo, story.id, 'memory', role, repo.get_story(story.id).revision)
+    assert chat_role_settings(repo, story.id, 'place_setting').provider.model == 'memory/model'
+
+
+@pytest.mark.req('LOCATION-ENTRIES')
+def test_place_setting_result_applies_entries(tmp_path):
+    app, repo, story, living, kitchen, client = place_app(tmp_path)
+    from storygen.storage.location_setting import setting_key
+    data = task(client, living.id, 'place_setting')
+    versions = [v.id for v in repo.list_versions(story.id, living.id)]
+    revision = repo.get_story(story.id).revision
+    response = save(client, living.id, 'place_setting', data['task_fingerprint'], PARQUET)
+    assert response.status_code == 200, response.text
+    assert response.json() == place_result(added=1, revision=living.revision)
+    assert living_rows(repo, story) == [('floor', 'світлий паркет', 'memory', 'from_scene', living.id, [(living.id, 'світлий паркет')])]
+    assert repo.get_story(story.id).revision == revision + 1
+    assert [v.id for v in repo.list_versions(story.id, living.id)] == versions
+    assert repo.get_scene(living.id).place_setting_key == setting_key(living)
+
+
+def bare_scene(repo, story):
+    """A scene with prose and no places."""
+    from tests.storage.test_location_setting_store import PROSE as ROOM
+    scene = repo.create_scene(story.id, SceneCreate(title='Ніде', beats='Хто бере участь: Юлія', character_ids=['j']))
+    prose = repo.save_version(story.id, scene.id, 'manual', ROOM, [])
+    repo.set_head(scene.id, 'prose', prose.id, repo.get_scene(scene.id).revision)
+    return scene.id
+
+
+def applied_living(repo, story, client):
+    """«Ранок» after the chat saved its setting: the key holds."""
+    (living,) = [s for s in repo.list_scenes(story.id) if s.title == 'Ранок']
+    data = task(client, living.id, 'place_setting')
+    assert save(client, living.id, 'place_setting', data['task_fingerprint'], PARQUET).status_code == 200
+    return living.id
+
+
+@pytest.mark.req('LOCATION-ENTRIES')
+@pytest.mark.parametrize('prepare, reason, message', [
+    (lambda repo, story, client: bare_scene(repo, story), 'no_places', 'Сцена не має місць: обстановку місць записувати нічого'),
+    (applied_living, 'unchanged', 'Обстановку місць уже записано для поточної прози й місць сцени')], ids=['no_places', 'unchanged'])
+def test_place_setting_skipped_scene_has_no_task(tmp_path, prepare, reason, message):
+    app, repo, story, living, kitchen, client = place_app(tmp_path)
+    scene_id = prepare(repo, story, client)
+    before = living_rows(repo, story)
+    revision = repo.get_story(story.id).revision
+    assert task(client, scene_id, 'place_setting') == {'scene_id': scene_id, 'stage': 'place_setting', 'skipped': reason,
+                                                        'message': message}
+    response = save(client, scene_id, 'place_setting', 'a' * 64, PARQUET)
+    assert response.status_code == 409 and response.json()['detail_original'] == STALE, response.text
+    assert living_rows(repo, story) == before and repo.get_story(story.id).revision == revision
+
+
+STALE = 'Завдання застаріло — візьміть його знову (get_stage_task)'
+
+
+@pytest.mark.req('LOCATION-ENTRIES')
+def test_place_setting_task_of_a_scene_that_lost_its_places_clears_its_traces(tmp_path):
+    """Controller ruling 1: the GET clears a keyed scene that now skips with `no_places`, as the worker does."""
+    app, repo, story, living, kitchen, client = place_app(tmp_path)
+    applied_living(repo, story, client)
+    repo.update_scene_plan(living.id, 'Хто бере участь: Юлія\nЮлія чекає.', repo.get_scene(living.id).revision)
+    revision = repo.get_story(story.id).revision
+    skipped = {'scene_id': living.id, 'stage': 'place_setting', 'skipped': 'no_places',
+               'message': 'Сцена не має місць: обстановку місць записувати нічого'}
+    assert task(client, living.id, 'place_setting') == skipped
+    assert living_rows(repo, story) == [] and repo.get_scene(living.id).place_setting_key is None
+    assert repo.get_story(story.id).revision == revision + 1
+    assert task(client, living.id, 'place_setting') == skipped
+    assert repo.get_story(story.id).revision == revision + 1
+
+
+@pytest.mark.req('LOCATION-ENTRIES')
+def test_place_setting_stale_result_is_409(tmp_path):
+    """Review focus: the author edited the scene's prose while the chat was answering; the cards stay."""
+    app, repo, story, living, kitchen, client = place_app(tmp_path)
+    from tests.storage.test_location_setting_store import new_prose_head
+    data = task(client, living.id, 'place_setting')
+    new_prose_head(repo, living)
+    revision = repo.get_story(story.id).revision
+    response = save(client, living.id, 'place_setting', data['task_fingerprint'], PARQUET)
+    assert response.status_code == 409 and response.json()['detail_original'] == STALE, response.text
+    assert living_rows(repo, story) == [] and repo.get_story(story.id).revision == revision
+
+
+@pytest.mark.req('LOCATION-ENTRIES')
+def test_place_setting_prose_changed_during_the_answer_is_409(tmp_path, monkeypatch):
+    """Controller ruling 2: the key moved between the fingerprint check and the apply; `stale` from apply is 409."""
+    import storygen.application.chat_stages as chat_stages
+    from tests.storage.test_location_setting_store import new_prose_head
+    app, repo, story, living, kitchen, client = place_app(tmp_path)
+
+    class Moving(chat_stages.ExternalTextGateway):
+        def stream(self, context, cancel):
+            new_prose_head(repo, living)
+            yield from super().stream(context, cancel)
+    monkeypatch.setattr(chat_stages, 'ExternalTextGateway', Moving)
+    data = task(client, living.id, 'place_setting')
+    response = save(client, living.id, 'place_setting', data['task_fingerprint'], PARQUET)
+    assert response.status_code == 409 and response.json()['detail_original'] == STALE, response.text
+    assert living_rows(repo, story) == []
+    assert repo.get_scene(living.id).place_setting_key is None
+
+
+@pytest.mark.req('LOCATION-ENTRIES')
+def test_place_setting_schema_error_is_422_with_violations(tmp_path):
+    app, repo, story, living, kitchen, client = place_app(tmp_path)
+    data = task(client, living.id, 'place_setting')
+    response = save(client, living.id, 'place_setting', data['task_fingerprint'], '{"entries": 5}')
+    assert response.status_code == 422, response.text
+    assert response.json() == {'detail': 'Відповідь етапу обстановки не відповідає схемі',
+                               'violations': ['Відповідь етапу обстановки не відповідає схемі'], 'warnings': []}
+    assert living_rows(repo, story) == [] and repo.get_scene(living.id).place_setting_key is None
+
+
+def switch_mode(client, repo, story, mode):
+    response = client.put(f'/api/stories/{story.id}/writing-mode',
+                          json={'writing_mode': mode, 'expected_revision': repo.get_story(story.id).revision})
+    assert response.status_code == 200, response.text
+
+
+@pytest.mark.req('LOCATION-ENTRIES')
+@pytest.mark.parametrize('mode', ['chat', 'author'])
+def test_place_setting_modes(tmp_path, mode):
+    app, repo, story, living, kitchen, client = place_app(tmp_path)
+    switch_mode(client, repo, story, mode)
+    bridge = TestClient(app, base_url='http://127.0.0.1:8765', headers=BRIDGE)
+    data = bridge.get(f'/api/scenes/{living.id}/chat-task/place_setting')
+    assert data.status_code == 200, data.text
+    response = bridge.post(f'/api/scenes/{living.id}/chat-result/place_setting',
+                           json={'task_fingerprint': data.json()['task_fingerprint'], 'text': PARQUET, 'external_origin': ORIGIN})
+    assert response.status_code == 200, response.text
+    assert response.json() == place_result(added=1, revision=living.revision)
+
+
+@pytest.mark.req('LOCATION-ENTRIES')
+def test_place_setting_is_refused_in_obscura_mode(tmp_path):
+    app, repo, story, living, kitchen, client = place_app(tmp_path)
+    switch_mode(client, repo, story, 'obscura')
+    bridge = TestClient(app, base_url='http://127.0.0.1:8765', headers=BRIDGE)
+    refused = bridge.get(f'/api/scenes/{living.id}/chat-task/place_setting')
+    assert refused.status_code == 409 and refused.json()['detail_original'] == 'Твір у режимі «пише Obscura»: запустіть етап через start_run'
+    refused = bridge.post(f'/api/scenes/{living.id}/chat-result/place_setting',
+                          json={'task_fingerprint': 'a' * 64, 'text': PARQUET, 'external_origin': ORIGIN})
+    assert refused.status_code == 409 and refused.json()['detail_original'] == 'Твір у режимі «пише Obscura»: запустіть етап через start_run'
+    assert living_rows(repo, story) == [] and repo.get_scene(living.id).place_setting_key is None
