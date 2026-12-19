@@ -9,6 +9,7 @@ from storygen.billing.models import Tariff
 from storygen.billing.service import save_tariff, set_limit
 from storygen.characters.extract_plan import (
     EXTRACT_PLAN_CHANGED, EXTRACT_RUNNING, NO_FINISHED_PROSE, NO_PROSE, PENDING_PROPOSAL, extract_plan)
+from storygen.characters.extract import SKIP_INPUT_LIMIT
 from storygen.domain import RevisionConflict
 from storygen.generation.audit_cost import upper_bound
 from storygen.generation.dependencies import save_manual_prose
@@ -378,6 +379,34 @@ def test_places_fit_counts_the_plan(tmp_path):
     repo, story, scenes = written_book(tmp_path, ['Мала.'], memory_role=local_role(max_input_chars=8000))
     with_plan(repo, story, scenes[0], ' '.join(['план'] * 2000))  # 10 000 characters: only the plan is over the limit
     plan = extract_plan(repo, story.id, scope='places')
-    assert (plan['groups'], plan['reason']) == ([], 'не вміщується в ліміт входу Архіваріуса')
-    assert plan['skipped'] == [{'scene_id': scenes[0].id, 'reason': 'не вміщується в ліміт входу Архіваріуса'}]
+    assert (plan['groups'], plan['reason']) == ([], SKIP_INPUT_LIMIT)
+    assert plan['skipped'] == [{'scene_id': scenes[0].id, 'reason': SKIP_INPUT_LIMIT}]
     assert extract_plan(repo, story.id)['groups'] == [[scenes[0].id]]  # `all` does not read the plan
+
+
+def test_places_fit_counts_the_entries_of_the_book(tmp_path):
+    from storygen.authoring.blueprints import save_role_settings
+    from storygen.characters.extract import CatalogueLocation, ExtractState, SceneProse, short_ids
+    from storygen.generation.extract_context import build_extract_context
+    from storygen.storage.locations import catalogue_cards
+    from tests.generation.test_location_context import lid, setup
+    from tests.storage.test_location_setting_store import author, put
+    repo, story, scene, other = setup(tmp_path, beats='Локація: Дім / Кухня')
+    role = local_role(max_input_chars=12000)  # the reserve is 600 characters
+    save_role_settings(repo, story.id, 'memory', role, repo.get_story(story.id).revision)
+    save_manual_prose(repo, scene.id, 'На кухні світла плитка.', repo.get_scene(scene.id).revision)
+    assert extract_plan(repo, story.id, scope='places')['groups'] == [[scene.id]]
+    # 40 entries of 250 characters: the book's catalogue alone is far over the reserve
+    put(repo, story, lid(story, 'Дім', 'Кухня'), *[author(f'le_{n}', 'furniture', f'{n:03d}' + 'м' * 247) for n in range(40)])
+    plan = extract_plan(repo, story.id, scope='places')
+    assert (plan['groups'], plan['skipped']) == ([], [{'scene_id': other.id, 'reason': NO_FINISHED_PROSE},
+                                                       {'scene_id': scene.id, 'reason': SKIP_INPUT_LIMIT}])
+    # the run starts with the same catalogue and refuses the scene too
+    view = repo.context_view(story.id)
+    state = ExtractState(scene_order=[scene.id], locations=[CatalogueLocation(ref=card.id, path=card.path, existing=True)
+                                                            for card in catalogue_cards(view.locations)])
+    prose = repo.get_scene(scene.id).heads['prose']
+    cards, scenes = short_ids(state, [scene.id])
+    built = build_extract_context(repo, story.id, resolve_extractor({'memory': role}, 'places'), state,
+                                  [SceneProse(scene.id, prose, 'На кухні світла плитка.')], scenes, cards, scope='places')
+    assert built == SKIP_INPUT_LIMIT

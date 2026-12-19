@@ -208,7 +208,7 @@ def places_case(tmp_path, role=None, language='uk', prose=PLACES_PROSE, catalogu
     return repo, story, group, state, scenes, cards
 
 
-PLACES_USER = ('Каталог локацій:\nl1: Дім\nl2: Дім / Кухня\n  e1: floor: світла плитка\n  e2: furniture: дубовий стіл\n\n'
+PLACES_USER = ('Каталог локацій:\nl1: Дім\nl2: Дім / Кухня\n  e1: floor: світла плитка\n  e2: furniture: дубовий стіл (з плану)\n\n'
                'Сцени:\n[s1]\nПроза:\nНа кухні світла плитка.\nПлан:\nКухня: дубовий стіл.')
 
 
@@ -234,14 +234,16 @@ def test_places_context_leaves_out_missing_prose_in_english(tmp_path):
     c = places_case(tmp_path, language='en', prose='')
     bundle = build(c, scope='places')
     assert bundle.user_text == ('Location catalogue:\nl1: Дім\nl2: Дім / Кухня\n  e1: floor: світла плитка\n'
-                                '  e2: furniture: дубовий стіл\n\nScenes:\n[s1]\nPlan:\nКухня: дубовий стіл.')
+                                '  e2: furniture: дубовий стіл (from plan)\n\nScenes:\n[s1]\nPlan:\nКухня: дубовий стіл.')
     assert bundle.system_text == load_prompt('character_places_v1', 'en')
     assert bundle.input_refs == [c[2][0].plan_version_id]  # a scene read by its plan only
 
 
-def test_places_reserve_replaces_the_location_catalogue(tmp_path):
+def test_places_reserve_adds_to_the_book_catalogue(tmp_path):
     bundle = build(places_case(tmp_path), scope='places', reserve_chars=12)
-    assert bundle.user_text == ('Каталог локацій:\n' + 'а' * 12 + '\n\nСцени:\n[s1]\nПроза:\nНа кухні світла плитка.\n'
+    # the book's cards with their entries as the run starts them (no proposals yet), then the reserve for what it adds
+    assert bundle.user_text == ('Каталог локацій:\nl1: Дім\nl2: Дім / Кухня\n  e1: floor: світла плитка\nl3: Ліс\n'
+                                + 'а' * 12 + '\n\nСцени:\n[s1]\nПроза:\nНа кухні світла плитка.\n'
                                 'План:\nКухня: дубовий стіл.')
     assert bundle.fragments['extract_entries'] == '{}'
 

@@ -8,8 +8,8 @@ import json
 from collections.abc import Mapping
 
 from ..characters.extract import (
-    CATALOGUE_LABELS, SKIP_CONTEXT_LIMIT, SKIP_INPUT_LIMIT, ExtractState, SceneProse, catalogue_text, location_text,
-    places_catalogue)
+    CATALOGUE_LABELS, SKIP_CONTEXT_LIMIT, SKIP_INPUT_LIMIT, CatalogueLocation, ExtractState, SceneProse, catalogue_text,
+    location_text, places_catalogue)
 from ..providers.models import RoleSettings
 from .context import ContextBundle
 
@@ -70,7 +70,8 @@ def build_extract_context(repo, story_id: str, settings: RoleSettings, state: Ex
 
     `scope='places'` (LOCATION-ENTRIES §5): the prompt `character_places_v1`, the location catalogue with the entries of
     the book's cards and those proposed earlier in the run (`characters.extract.places_catalogue`; with `reserve_chars`
-    the filler stands for it), the prose and plan of each scene and the places schema. `fragments` carry
+    the catalogue of the book's cards with their entries, as the run starts, plus the filler for what the run adds),
+    the prose and plan of each scene and the places schema. `fragments` carry
     `extract_scope` (the stage parses by it) and `extract_entries`, the `e<N>` map `apply_group` takes."""
     from ..authoring.blueprints import get_role_settings
     from ..language import load_prompt
@@ -80,11 +81,15 @@ def build_extract_context(repo, story_id: str, settings: RoleSettings, state: Ex
     short_by_scene = {scene_id: short for short, scene_id in scene_numbers.items()}
     fragments = {'extract_scene_ids': json.dumps([scene.scene_id for scene in group])}
     if scope == 'places':
-        if reserve_chars is not None:
-            locations, numbers = RESERVE_FILLERS.get(story.language, 'a') * reserve_chars, {}
+        view = repo.context_view(story_id)
+        positions = {scene.id: scene.position for scene in view.peek_scenes(story_id)}
+        if reserve_chars is not None:  # the book's catalogue as the run starts it, and the reserve for what it adds
+            from ..storage.locations import catalogue_cards
+            book = ExtractState(locations=[CatalogueLocation(ref=card.id, path=card.path, existing=True)
+                                           for card in catalogue_cards(view.locations)])
+            locations = places_catalogue(book, view.locations, positions, story.language)[0]
+            locations, numbers = locations + '\n' + RESERVE_FILLERS.get(story.language, 'a') * reserve_chars, {}
         else:
-            view = repo.context_view(story_id)
-            positions = {scene.id: scene.position for scene in view.peek_scenes(story_id)}
             locations, numbers = places_catalogue(state, view.locations, positions, story.language)
         system = load_prompt('character_places_v1', story.language)
         user = _places_text(story.language, locations, group, short_by_scene)

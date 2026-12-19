@@ -349,6 +349,7 @@ def _others(card: CatalogueCard) -> list[str]:
 
 
 CATALOGUE_LABELS = {'uk': ('інші імена', '(порожньо)'), 'en': ('other names', '(empty)')}
+PLAN_MARKS = {'uk': '(з плану)', 'en': '(from plan)'}  # LOCATION-ENTRIES §5: a proposal quoted only from a plan
 
 
 def location_text(state: ExtractState, language: str) -> str:
@@ -362,20 +363,23 @@ def places_catalogue(state: ExtractState, cards: Mapping[str, 'StoryLocation'], 
     """The location catalogue of the pass over places (LOCATION-ENTRIES §5) and its `e<N>` map. `l<N>: path` per
     catalogue location, as `location_text`; under a card of the book every entry of its merge group whose anchor is an
     active scene or none (all of them, not only those current for one scene), then the entries earlier groups of this
-    run proposed for the location (`state.entries`), each as `  e<N>: aspect: text`. `e<N>` runs through the whole
+    run proposed for the location (`state.entries`), each as `  e<N>: aspect: text`; a proposed entry quoted from a
+    plan ends with PLAN_MARKS, so the model can confirm it from prose (`same_as`). `e<N>` runs through the whole
     catalogue and maps to an entry id or to a proposed entry's `key`."""
     from ..location_entries import anchor_position, merge_group
+    mark = ' ' + PLAN_MARKS.get(language, PLAN_MARKS['uk'])
     lines, numbers = [], {}
     for number, location in enumerate(state.locations, 1):
         lines.append(f'l{number}: {location.path}')
-        known = ([(entry.id, entry.aspect, entry.text) for gid in merge_group(cards, location.ref)
+        known = ([(entry.id, entry.aspect, entry.text, '') for gid in merge_group(cards, location.ref)
                   for entry in cards[gid].entries if anchor_position(entry, positions) is not None]
                  if location.existing and location.ref in cards else [])
-        proposed = [(item['key'], item['aspect'], item['text']) for item in state.entries if item['place'] == location.ref]
-        for ref, aspect, text in known + proposed:
+        proposed = [(item['key'], item['aspect'], item['text'], mark if item['source'] == 'plan' else '')
+                    for item in state.entries if item['place'] == location.ref]
+        for ref, aspect, text, suffix in known + proposed:
             short = f'e{len(numbers) + 1}'
             numbers[short] = ref
-            lines.append(f"  {short}: {aspect}: {' '.join(text.split())}")
+            lines.append(f"  {short}: {aspect}: {' '.join(text.split())}{suffix}")
     return '\n'.join(lines) or CATALOGUE_LABELS.get(language, CATALOGUE_LABELS['uk'])[1], numbers
 
 
@@ -498,13 +502,22 @@ def _apply_locations(state: ExtractState, response: 'ExtractResponse | PlacesRes
 def _apply_entries(state: ExtractState, response: 'PlacesResponse', group: list[SceneProse],
                    scene_numbers: Mapping[str, str], places: Mapping[str, str], entry_numbers: Mapping[str, str]) -> None:
     """LOCATION-ENTRIES §5: the answer's entries with their short ids resolved, appended to `state.entries` in order.
-    An entry with an unknown `s<N>` (or one outside the group), `l<N>` or `e<N>` in `same_as` is counted in `dropped`;
-    its other values are checked when the proposal is computed (`location_setting.propose_setting`)."""
-    group_ids = {scene.scene_id for scene in group}
+    Counted in `dropped` and never shown to later groups: an entry with an unknown `s<N>` (or one outside the group),
+    `l<N>` or `e<N>` in `same_as`, and one the rule of §4.2 drops without looking at cards — an aspect outside
+    SETTING_ASPECTS, a text empty, over ENTRY_TEXT_LIMIT or with a line break, a `source` other than prose/plan, a quote
+    empty or not a substring of that text of its scene after `norm`. Repeats and conflicts need the cards: the proposal
+    decides them (`location_setting.propose_setting`)."""
+    from ..location_entries import ENTRY_TEXT_LIMIT, norm
+    from ..location_setting import SETTING_ASPECTS
+    texts = {scene.scene_id: {'prose': norm(scene.text), 'plan': norm(scene.plan)} for scene in group}
     for item in response.entries:
         scene_id, place = scene_numbers.get(item.scene), places.get(item.place)
         same_as = None if item.same_as is None else entry_numbers.get(item.same_as)
-        if scene_id not in group_ids or place is None or (item.same_as is not None and same_as is None):
+        text, quote = item.text.strip(), norm(item.quote)
+        usable = (scene_id in texts and item.aspect in SETTING_ASPECTS and 0 < len(text) <= ENTRY_TEXT_LIMIT
+                  and '\n' not in text and '\r' not in text and item.source in ('prose', 'plan') and bool(quote)
+                  and quote in texts[scene_id][item.source])
+        if not usable or place is None or (item.same_as is not None and same_as is None):
             state.dropped += 1
             continue
         state.entries.append({'key': f'pr{len(state.entries) + 1}', 'scene': scene_id, 'place': place,

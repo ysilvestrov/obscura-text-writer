@@ -20,8 +20,9 @@ Rules:
 - Only what the text of the scene says directly; invent nothing and do not generalise. An empty list is a normal answer.
 - scene — the ID of the scene (s<N>) whose text has the detail.
 - place — an ID from the location catalogue (the narrowest place where the detail really is: tiles in the kitchen — the kitchen, not the whole house).
-- text — short, without the name of the place or the aspect: for floor write "light tiles", for furniture — "grey sofa".
+- text — short (at most 300 characters, one line), without the name of the place or the aspect: for floor write "light tiles", for furniture — "grey sofa".
 - If the detail is already among the place's entries in the catalogue (the same thing, even in other words), do not add it; if the scene only refines an existing entry, give same_as with its ID (e<N>). same_as names only an entry of the same aspect.
+- An entry marked "(from plan)" comes only from a plan. If the prose of a scene confirms it, return an item with source: prose, a quote from the prose and same_as with the ID of that entry.
 - If the scene describes differently something already in the entries (another floor covering, other walls), still record what the scene says, WITHOUT same_as: the author must see the discrepancy.
 - source — where the quote is: prose (the scene's prose) or plan (the scene's plan).
 - quote — a VERBATIM substring of the text of its source (the prose or the plan) of this scene: from the prose 5-25 words, from the plan it may be shorter.

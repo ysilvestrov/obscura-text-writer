@@ -287,35 +287,78 @@ def test_parse_places_trims_scene_places_like_all():
     assert parsed.scenes == [PlaceScene(scene='s1', locations=['l1', 'Сад', 'Ліс'])]
 
 
+PLACES_GROUP = [SceneProse('sc1', 'v1', 'На кухні «Світла» плитка.', 'p1', 'Кухня: стіл.'),
+                SceneProse('sc2', None, '', 'p2', 'Сад: лампа над входом.')]
+PROPOSED = {'key': 'pr1', 'scene': 'sc1', 'place': 'loc_k', 'aspect': 'furniture', 'text': 'стіл', 'quote': 'стіл',
+            'source': 'plan', 'same_as': None}
+
+
+def places_state():
+    return ExtractState(locations=[CatalogueLocation(ref='loc_k', path='Дім / Кухня', existing=True),
+                                   CatalogueLocation(ref='newloc1', path='Сад')],
+                        catalogue=[ANNA], scene_order=['sc1', 'sc2'], entries=[PROPOSED])
+
+
+def apply_places(st, *entries, scenes=()):
+    response = PlacesResponse.model_validate({'scenes': list(scenes), 'entries': list(entries)})
+    # s3 is a scene of the book outside this group
+    return apply_group(st, response, PLACES_GROUP, scene_numbers={'s1': 'sc1', 's2': 'sc2', 's3': 'sc3'},
+                       card_numbers={}, entry_numbers={'e1': 'le_tile', 'e2': 'pr1'})
+
+
+def item(**change):
+    return {**ENTRY, 'same_as': None, 'source': 'prose', **change}
+
+
 def test_apply_group_places_maps_short_ids():
-    st = ExtractState(locations=[CatalogueLocation(ref='loc_k', path='Дім / Кухня', existing=True),
-                                 CatalogueLocation(ref='newloc1', path='Сад')],
-                      catalogue=[ANNA], scene_order=['sc1', 'sc2'],
-                      entries=[{'key': 'pr1', 'scene': 'sc1', 'place': 'loc_k', 'aspect': 'furniture', 'text': 'стіл',
-                                'quote': 'стіл', 'source': 'prose', 'same_as': None}])
-    item = lambda **change: {**ENTRY, 'same_as': None, 'source': 'prose', **change}
-    response = PlacesResponse.model_validate({
-        'scenes': [{'scene': 's1', 'locations': ['l1', 'Ліс']}],
-        'entries': [item(), item(scene='s2', place='l2', aspect='lighting', text='лампа', quote='лампа',
-                                 source='plan', same_as='e2'),
-                    item(place='l9'), item(scene='s9'), item(same_as='e7'),
-                    item(place='l3')]})  # l3 is «Ліс», new in this very answer: the model did not see it
-    card_numbers, scene_numbers = short_ids(st, ['sc1', 'sc2'])
-    result = apply_group(st, response, GROUP, scene_numbers=scene_numbers, card_numbers=card_numbers,
-                         entry_numbers={'e1': 'le_tile', 'e2': 'pr1'})
+    st = places_state()
+    result = apply_places(st, item(), item(scene='s2', place='l2', aspect='lighting', text='лампа', quote='лампа над входом',
+                                           source='plan', same_as='e2'),
+                          item(place='l9'), item(scene='s9'), item(scene='s3'), item(same_as='e7'),
+                          item(place='l3'),  # l3 is «Ліс», new in this very answer: the model did not see it
+                          scenes=[{'scene': 's1', 'locations': ['l1', 'Ліс']}])
     assert result.entries == [
-        st.entries[0],
+        PROPOSED,
         {'key': 'pr2', 'scene': 'sc1', 'place': 'loc_k', 'aspect': 'floor', 'text': 'світла плитка',
          'quote': 'світла плитка', 'source': 'prose', 'same_as': None},
-        {'key': 'pr3', 'scene': 'sc2', 'place': 'newloc1', 'aspect': 'lighting', 'text': 'лампа', 'quote': 'лампа',
-         'source': 'plan', 'same_as': 'pr1'}]
-    assert result.dropped == 4
+        {'key': 'pr3', 'scene': 'sc2', 'place': 'newloc1', 'aspect': 'lighting', 'text': 'лампа',
+         'quote': 'лампа над входом', 'source': 'plan', 'same_as': 'pr1'}]
+    assert result.dropped == 5
     assert [(location.ref, location.path) for location in result.locations] == [
         ('loc_k', 'Дім / Кухня'), ('newloc1', 'Сад'), ('newloc2', 'Ліс')]
     assert {scene_id: [item.ref for item in places] for scene_id, places in result.scene_locations.items()} == {
         'sc1': ['loc_k', 'newloc2']}
     assert (result.catalogue, result.casts, result.scores, result.groups_done) == ([ANNA], {}, {}, 1)
-    assert (len(st.entries), st.dropped, st.groups_done) == (1, 0, 0)  # the input state is not changed
+    assert (st.entries, st.dropped, st.groups_done) == ([PROPOSED], 0, 0)  # the input state is not changed
+
+
+@pytest.mark.parametrize('bad', [
+    {'aspect': 'general'}, {'aspect': 'кольори'}, {'text': ''}, {'text': '   '}, {'text': 'а' * 301},
+    {'text': 'світла\nплитка'}, {'text': 'світла\rплитка'}, {'source': 'memory'}, {'quote': ''}, {'quote': ' … '},
+    {'quote': 'темна плитка'},  # not in the prose
+    {'quote': 'Кухня: стіл'},  # in the plan, not in the prose it names
+    {'quote': 'світла плитка', 'source': 'plan'},  # in the prose, not in the plan it names
+])
+def test_apply_group_places_drops_what_the_rule_drops_without_cards(bad):
+    result = apply_places(places_state(), item(**bad))
+    assert (result.entries, result.dropped) == ([PROPOSED], 1)
+
+
+def test_apply_group_places_keeps_the_limits():
+    result = apply_places(places_state(), item(text='а' * 300, quote=' «світла» ПЛИТКА. '))
+    assert result.entries[1:] == [{'key': 'pr2', 'scene': 'sc1', 'place': 'loc_k', 'aspect': 'floor', 'text': 'а' * 300,
+                                   'quote': ' «світла» ПЛИТКА. ', 'source': 'prose', 'same_as': None}]
+    assert result.dropped == 0
+
+
+def test_dropped_item_is_not_shown_to_the_next_group():
+    result = apply_places(places_state(), item(quote='темна плитка'),
+                          item(aspect='walls', text='сірі', quote='Кухня: стіл', source='plan'))
+    assert places_catalogue(result, {}, {}, 'uk') == (
+        'l1: Дім / Кухня\n  e1: furniture: стіл (з плану)\n  e2: walls: сірі (з плану)\nl2: Сад',
+        {'e1': 'pr1', 'e2': 'pr2'})
+    assert places_catalogue(result, {}, {}, 'en')[0] == (
+        'l1: Дім / Кухня\n  e1: furniture: стіл (from plan)\n  e2: walls: сірі (from plan)\nl2: Сад')
 
 
 def test_places_state_writes_no_empty_entries():
