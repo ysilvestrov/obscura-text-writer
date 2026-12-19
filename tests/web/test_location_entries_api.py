@@ -498,7 +498,7 @@ def test_replace_changes_the_entry_text(tmp_path):
 
 
 @pytest.mark.req('LOCATION-ENTRIES')
-def test_replace_keeps_id_start_and_sources_and_drops_open_conflicts_with_the_same_text(tmp_path):
+def test_replace_keeps_id_start_and_sources_and_drops_open_and_kept_conflicts_with_the_same_text(tmp_path):
     client, repo, story, s1, s2 = book(tmp_path)
     kitchen = lid(story, 'Дім', 'Кухня')
     source = EntrySource(scene_id=s1.id, quote='Плитка блищала.')
@@ -507,7 +507,9 @@ def test_replace_keeps_id_start_and_sources_and_drops_open_conflicts_with_the_sa
     seed(repo, story, kitchen, [made], [
         LocationConflict(id='c1', aspect='floor', entry_id='e001', text='лінолеум', quote='лінолеум', scene_id=s2.id, origin='model'),
         LocationConflict(id='c2', aspect='floor', entry_id='e001', text='Лінолеум.', quote='Лінолеум', scene_id=s2.id, origin='memory'),
-        LocationConflict(id='c3', aspect='floor', entry_id='e001', text='дошки', quote='дошки', scene_id=s2.id, origin='model')])
+        LocationConflict(id='c3', aspect='floor', entry_id='e001', text='дошки', quote='дошки', scene_id=s2.id, origin='model'),
+        LocationConflict(id='c4', aspect='floor', entry_id='e001', text='ЛІНОЛЕУМ', quote='ЛІНОЛЕУМ', scene_id=s2.id, origin='memory',
+                         status='kept')])
     client.post(resolve(story, kitchen, 'c1'), json={'action': 'replace', 'expected_revision': story.revision})
     with repo.db.connection() as db:
         e = store.load_locations(db, story.id)[kitchen].entries[0]

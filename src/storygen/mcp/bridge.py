@@ -1335,7 +1335,8 @@ def build_server(http: httpx.Client | None, client_name: str | None = None, *, c
     def get_stage_task(scene_id: str | None = None, stage: str | None = None, offset: int = 0, max_chars: int = 20000,
                        story_id: str | None = None, after: str | None = None) -> dict[str, Any]:
         """Завдання етапу сцени — brief, edit, memory або place_setting (зі scene_id) — таким, яким його отримала б модель Obscura: instructions
-        (системний текст ролі) і material (матеріал). Нічого не змінює й не коштує грошей. Довгий матеріал приходить частинами: читайте
+        (системний текст ролі) і material (матеріал). Нічого не змінює (крім place_setting: сцена, що вже мала цей етап і втратила місця
+        чи стала флешбеком, спершу втрачає записане з неї в картках локацій) і не коштує грошей. Довгий матеріал приходить частинами: читайте
         далі з next_offset, доки він не стане null; content_sha256 однаковий для всіх частин одного завдання. Відповідайте у форматі
         result_format (json; для edit — prose, patches або diff) і передайте task_fingerprint у save_stage_result.
         Етап memory_entities (зі story_id, без scene_id, у будь-якому режимі твору) — розмітка учасників і локацій старих записів

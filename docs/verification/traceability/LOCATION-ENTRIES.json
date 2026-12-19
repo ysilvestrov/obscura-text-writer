@@ -331,7 +331,7 @@
         "tests/storage/test_location_setting_store.py::test_rerun_retracts_this_scene_first",
         "tests/web/test_location_entries_api.py::test_keep_closes_the_conflict_and_hides_it",
         "tests/web/test_location_entries_api.py::test_replace_changes_the_entry_text",
-        "tests/web/test_location_entries_api.py::test_replace_keeps_id_start_and_sources_and_drops_open_conflicts_with_the_same_text",
+        "tests/web/test_location_entries_api.py::test_replace_keeps_id_start_and_sources_and_drops_open_and_kept_conflicts_with_the_same_text",
         "tests/web/test_location_entries_api.py::test_from_scene_adds_an_entry_and_keeps_the_existing",
         "tests/web/test_location_entries_api.py::test_resolve_refusals",
         "tests/web/test_location_entries_api.py::test_resolve_stale_revision_is_409_and_changes_nothing",

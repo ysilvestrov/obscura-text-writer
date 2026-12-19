@@ -332,7 +332,7 @@ The chat can go through every stage of a scene itself: write the scene brief, wr
 
 ### Place setting from the chat
 
-After the memory of a scene with places, the chat can record the lasting setting of its places in the location cards, the same thing the Archivist does in an "Obscura writes" story ([Setting from the scene prose](memory.md#setting-from-the-scene-prose)). It is a separate task of the `place_setting` stage in "The chat writes" and "I write the prose" stories; the next steps the chat suggests name it after the scene memory. Without it the location cards are not filled in, and the scene memory does not depend on it.
+After the memory of a scene with places, the chat can record the lasting setting of its places in the location cards, the same thing the Archivist does when an Obscura model builds the scene memory ([Setting from the scene prose](memory.md#setting-from-the-scene-prose)). When the chat writes the memory (in "The chat writes" and "I write the prose" stories), it is a separate task of the `place_setting` stage; the next steps the chat suggests name it after the scene memory. Without it the location cards are not filled in, and the scene memory does not depend on it.
 
 - The chat gets the same scene prose, places with their entries and instructions as the Archivist model, and answers with a list of entries with verbatim quotes from the prose.
 - The answer does not become a scene version: Obscura applies it to the cards by the same rules as its own model's answer and returns how many entries were added, how many repeats, conflicts, dropped items and items skipped at the card limit there were. Conflicts wait for your decision on the **Locations** page.
