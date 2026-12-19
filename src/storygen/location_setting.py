@@ -1,0 +1,131 @@
+"""LOCATION-ENTRIES (stage `place_setting`): the model's answer about the stable setting of a scene's places and the
+pure rule that applies it to location cards (design §4.2; no IO)."""
+from collections.abc import Callable, Mapping, Sequence
+from typing import TYPE_CHECKING, NamedTuple
+
+from pydantic import Field, ValidationError
+
+from .domain import DomainModel
+from .location_entries import (ASPECTS, ENTRIES_PER_CARD, ENTRY_TEXT_LIMIT, SINGLE_ASPECTS, SOURCES_PER_ENTRY,
+                               EntrySource, LocationConflict, LocationEntry, current_entries, merge_group, norm)
+from .locations import canonical
+
+if TYPE_CHECKING:
+    from .storage.locations import StoryLocation
+
+SETTING_ENTRIES_LIMIT = 30
+SETTING_ASPECTS = tuple(aspect for aspect in ASPECTS if aspect!='general')
+
+
+class SettingItem(DomainModel):
+    # Plain strings: an unknown place or aspect, or a text over the limit, drops one item in `apply_setting` rather
+    # than the whole answer.
+    place: str
+    aspect: str
+    text: str
+    quote: str
+    same_as: str | None = None
+
+
+class SettingResponse(DomainModel):
+    entries: list[SettingItem] = Field(max_length=SETTING_ENTRIES_LIMIT)
+
+
+def parse_setting(text: str) -> SettingResponse:
+    try:return SettingResponse.model_validate_json(text)
+    except ValidationError as error:raise ValueError('Відповідь етапу обстановки не відповідає схемі') from error
+
+
+class SettingOutcome(NamedTuple):
+    cards: list['StoryLocation']   # every card, in the order given; unchanged cards compare equal to the input
+    added: int
+    repeats: int
+    conflicts: int
+    dropped: int
+    over_cap: int
+
+
+def _reanchor(entry: LocationEntry, positions: Mapping[str,int]):
+    """The anchor of a from_scene entry with sources: the earliest active source scene; with none active, the first
+    remaining source (the page shows it as a scene in the trash)."""
+    if entry.availability!='from_scene' or not entry.sources:return
+    active=[s.scene_id for s in entry.sources if s.scene_id in positions]
+    entry.available_from_scene_id=min(active,key=positions.__getitem__) if active else entry.sources[0].scene_id
+
+
+def retract_scene(cards: Sequence['StoryLocation'], scene_id: str, positions: Mapping[str,int]) -> list['StoryLocation']:
+    """Removes the traces of an earlier run of the stage for `scene_id`: its sources on `model`/`memory` entries (an
+    entry left without sources goes, the others are re-anchored), its open conflicts, and every conflict whose entry
+    went. `author`/`imported` entries and kept conflicts of the scene stay. A card with nothing to retract comes back
+    equal to the input."""
+    result=[];gone=set()
+    for card in cards:
+        card=card.model_copy(deep=True);entries=[]
+        for entry in card.entries:
+            if entry.origin in ('model','memory') and any(s.scene_id==scene_id for s in entry.sources):
+                entry.sources=[s for s in entry.sources if s.scene_id!=scene_id]
+                if not entry.sources:gone.add(entry.id);continue
+                _reanchor(entry,positions)
+            entries.append(entry)
+        card.entries=entries;result.append(card)
+    for card in result:
+        card.conflicts=[c for c in card.conflicts
+                        if c.entry_id not in gone and not (c.status=='open' and c.scene_id==scene_id)]
+    return result
+
+
+def _usable(item: SettingItem, places: Mapping[str,str], cards: Mapping[str,'StoryLocation'], prose: str) -> bool:
+    text=item.text.strip();quote=norm(item.quote)
+    return (places.get(item.place) in cards and item.aspect in SETTING_ASPECTS and bool(text)
+            and len(text)<=ENTRY_TEXT_LIMIT and '\n' not in text and '\r' not in text and bool(quote) and quote in prose)
+
+
+def apply_setting(cards: Sequence['StoryLocation'], scene_id: str, positions: Mapping[str,int], prose: str,
+                  places: Mapping[str,str], refs: Mapping[str,str], items: Sequence[SettingItem],
+                  new_id: Callable[[str],str]) -> SettingOutcome:
+    """Applies the model's items for the scene `scene_id` one by one (each sees what the earlier ones added).
+    `places` maps `l<N>` to a card id (its canonical card takes new entries), `refs` maps `e<N>` to an entry id.
+    Dropped: unknown place, aspect outside SETTING_ASPECTS, empty text, a text over ENTRY_TEXT_LIMIT or with a line
+    break, a quote that is empty or not a substring of the prose after `norm`.
+    Single-valued aspect: the entry current for the scene (`current_entries` over the place's merge group) decides —
+    none: add; same `norm(text)`: repeat; other text: an open conflict on the card holding that entry, whatever
+    `same_as` says, unless the group has a conflict of the aspect and text already (open or kept; counted as a repeat).
+    Other aspects: `same_as` naming an entry of the group, or a group entry of the aspect with the same `norm(text)`,
+    is a repeat; otherwise add. A repeat adds the scene as a source of a `model`/`memory` entry (at most
+    SOURCES_PER_ENTRY, one per scene) and re-anchors it. A canonical card with ENTRIES_PER_CARD entries takes no new
+    one: the item counts in `over_cap`."""
+    state={card.id:card.model_copy(deep=True) for card in cards}
+    merged={card.id:card.merged_into for card in state.values()}
+    prose=norm(prose);position=positions[scene_id]
+    added=repeats=conflicts=dropped=over_cap=0
+    for item in items:
+        if not _usable(item,places,state,prose):dropped+=1;continue
+        text=item.text.strip();card_id=canonical(merged,places[item.place])
+        group=[(entry,gid) for gid in merge_group(state,card_id) for entry in state[gid].entries]
+        if item.aspect in SINGLE_ASPECTS:
+            current=next((e for e in current_entries(state,[card_id],positions,position)[card_id] if e.aspect==item.aspect),None)
+            same=current if current is not None and norm(current.text)==norm(text) else None
+            if current is not None and same is None:
+                known=[c for gid in merge_group(state,card_id) for c in state[gid].conflicts]
+                if any(c.aspect==item.aspect and norm(c.text)==norm(text) for c in known):repeats+=1;continue
+                holder=next(gid for entry,gid in group if entry.id==current.id)
+                state[holder].conflicts.append(LocationConflict(
+                    id=new_id('lc_'),aspect=item.aspect,entry_id=current.id,text=text,quote=item.quote,scene_id=scene_id,
+                    origin='memory',status='open'))
+                conflicts+=1;continue
+        else:
+            target=refs.get(item.same_as) if item.same_as is not None else None
+            same=next((e for e,_ in group if e.id==target),None) or next(
+                (e for e,_ in group if e.aspect==item.aspect and norm(e.text)==norm(text)),None)
+        if same is not None:
+            repeats+=1
+            if (same.origin in ('model','memory') and len(same.sources)<SOURCES_PER_ENTRY
+                    and all(s.scene_id!=scene_id for s in same.sources)):
+                same.sources.append(EntrySource(scene_id=scene_id,quote=item.quote));_reanchor(same,positions)
+            continue
+        if len(state[card_id].entries)>=ENTRIES_PER_CARD:over_cap+=1;continue
+        state[card_id].entries.append(LocationEntry(
+            id=new_id('le_'),aspect=item.aspect,text=text,availability='from_scene',available_from_scene_id=scene_id,
+            origin='memory',sources=[EntrySource(scene_id=scene_id,quote=item.quote)]))
+        added+=1
+    return SettingOutcome(list(state.values()),added,repeats,conflicts,dropped,over_cap)

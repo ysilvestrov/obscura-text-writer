@@ -1,0 +1,275 @@
+import itertools
+
+import pytest
+
+from storygen.location_entries import EntrySource, LocationConflict, LocationEntry
+from storygen.location_setting import SettingItem, apply_setting, parse_setting, retract_scene
+from storygen.storage.locations import StoryLocation
+
+POS={'s1':0,'s2':1,'s3':2,'s4':3,'s5':4}
+PROSE='Кухня мала. На підлозі «світла» плитка, стеля низька. На стінах — зелені шпалери. Біля вікна стоїть диван.'
+
+
+def ids():
+    n=itertools.count(1)
+    return lambda prefix:f'{prefix}{next(n)}'
+
+
+def entry(id,aspect,text,origin='memory',scene='s1',sources=None):
+    if sources is None:sources=[(scene,'q')] if origin in ('model','memory') else []
+    return LocationEntry(id=id,aspect=aspect,text=text,origin=origin,availability='from_scene' if scene else 'timeless',
+                         available_from_scene_id=scene,sources=[EntrySource(scene_id=s,quote=q) for s,q in sources])
+
+
+def conflict(id,entry_id,text,status='open',scene='s2',aspect='floor'):
+    return LocationConflict(id=id,aspect=aspect,entry_id=entry_id,text=text,quote='q',scene_id=scene,origin='memory',
+                            status=status)
+
+
+def card(id,entries=(),conflicts=(),merged_into=None):
+    return StoryLocation(id=id,story_id='s',path=id,key=id,merged_into=merged_into,created_at='t',entries=list(entries),
+                         conflicts=list(conflicts))
+
+
+def item(text,aspect='floor',quote='світла плитка',place='l1',same_as=None):
+    return SettingItem(place=place,aspect=aspect,text=text,quote=quote,same_as=same_as)
+
+
+def rows(cards):
+    return [(c.id,e.id,e.aspect,e.text,e.origin,e.available_from_scene_id,[(s.scene_id,s.quote) for s in e.sources])
+            for c in cards for e in c.entries]
+
+
+def conflict_rows(cards):
+    return [(c.id,x.id,x.aspect,x.entry_id,x.text,x.quote,x.scene_id,x.origin,x.status) for c in cards for x in c.conflicts]
+
+
+def counts(outcome):
+    return (outcome.added,outcome.repeats,outcome.conflicts,outcome.dropped,outcome.over_cap)
+
+
+def run(cards,items,scene='s3',places=None,refs=None):
+    return apply_setting(cards,scene,POS,PROSE,places or {'l1':'kitchen'},refs or {},items,ids())
+
+
+def test_single_aspect_without_current_entry_is_added():
+    outcome=run([card('kitchen')],[item('світла плитка')])
+    assert rows(outcome.cards)==[('kitchen','le_1','floor','світла плитка','memory','s3',[('s3','світла плитка')])]
+    assert conflict_rows(outcome.cards)==[]
+    assert counts(outcome)==(1,0,0,0,0)
+
+
+def test_single_aspect_whose_entries_are_all_anchored_later_is_added():
+    later=entry('e1','floor','лінолеум',scene='s5')
+    outcome=run([card('kitchen',[later])],[item('світла плитка')])
+    assert rows(outcome.cards)==[('kitchen','e1','floor','лінолеум','memory','s5',[('s5','q')]),
+                                 ('kitchen','le_1','floor','світла плитка','memory','s3',[('s3','світла плитка')])]
+    assert counts(outcome)==(1,0,0,0,0)
+
+
+def test_same_text_of_single_aspect_adds_this_scene_as_source():
+    memory=entry('e1','floor','Світла плитка.',scene='s1')
+    outcome=run([card('kitchen',[memory])],[item('світла  плитка')])
+    assert rows(outcome.cards)==[('kitchen','e1','floor','Світла плитка.','memory','s1',[('s1','q'),('s3','світла плитка')])]
+    assert counts(outcome)==(0,1,0,0,0)
+
+
+def test_same_text_of_single_aspect_leaves_an_imported_entry_unchanged():
+    imported=entry('e1','floor','світла плитка',origin='imported',scene=None)
+    cards=[card('kitchen',[imported])]
+    outcome=run(cards,[item('Світла плитка')])
+    assert outcome.cards==[card('kitchen',[entry('e1','floor','світла плитка',origin='imported',scene=None)])]
+    assert counts(outcome)==(0,1,0,0,0)
+
+
+def test_same_as_with_other_text_of_single_aspect_writes_a_conflict():
+    old=entry('e1','floor','лінолеум',scene='s1')
+    outcome=run([card('kitchen',[old])],[item('світла плитка',same_as='e1')],refs={'e1':'e1'})
+    assert rows(outcome.cards)==[('kitchen','e1','floor','лінолеум','memory','s1',[('s1','q')])]
+    assert conflict_rows(outcome.cards)==[('kitchen','lc_1','floor','e1','світла плитка','світла плитка','s3','memory','open')]
+    assert counts(outcome)==(0,0,1,0,0)
+
+
+def test_conflict_names_the_current_entry_after_a_renovation():
+    old=entry('e1','floor','лінолеум',origin='author',scene=None)
+    renovated=entry('e2','floor','паркет',scene='s2')
+    outcome=run([card('kitchen',[old,renovated])],[item('світла плитка')])
+    assert conflict_rows(outcome.cards)==[('kitchen','lc_1','floor','e2','світла плитка','світла плитка','s3','memory','open')]
+    assert counts(outcome)==(0,0,1,0,0)
+
+
+@pytest.mark.parametrize('status',['open','kept'])
+def test_open_or_kept_conflict_with_same_text_is_not_written_again(status):
+    old=entry('e1','floor','лінолеум',scene='s1')
+    known=conflict('c1','e1','Світла плитка',status=status,scene='s2')
+    outcome=run([card('kitchen',[old],[known])],[item('світла плитка')])
+    assert conflict_rows(outcome.cards)==[('kitchen','c1','floor','e1','Світла плитка','q','s2','memory',status)]
+    assert rows(outcome.cards)==[('kitchen','e1','floor','лінолеум','memory','s1',[('s1','q')])]
+    assert counts(outcome)==(0,1,0,0,0)
+
+
+def test_other_aspect_same_as_is_a_repeat_and_moves_the_anchor_earlier():
+    sofa=entry('e1','furniture','шкіряний диван',scene='s5')
+    outcome=run([card('kitchen',[sofa])],[item('диван',aspect='furniture',quote='стоїть диван',same_as='e7')],
+                refs={'e7':'e1'})
+    assert rows(outcome.cards)==[('kitchen','e1','furniture','шкіряний диван','memory','s3',[('s5','q'),('s3','стоїть диван')])]
+    assert counts(outcome)==(0,1,0,0,0)
+
+
+def test_other_aspect_same_text_is_a_repeat():
+    walls=entry('e1','furniture','Диван.',scene='s1')
+    outcome=run([card('kitchen',[walls])],[item('диван',aspect='furniture',quote='стоїть диван')])
+    assert rows(outcome.cards)==[('kitchen','e1','furniture','Диван.','memory','s1',[('s1','q'),('s3','стоїть диван')])]
+    assert counts(outcome)==(0,1,0,0,0)
+
+
+def test_other_aspect_new_text_is_added():
+    sofa=entry('e1','furniture','шкіряний диван',scene='s1')
+    outcome=run([card('kitchen',[sofa])],[item('зелені шпалери',aspect='finish',quote='зелені шпалери',same_as='e9')],
+                refs={'e9':'missing'})
+    assert rows(outcome.cards)==[('kitchen','e1','furniture','шкіряний диван','memory','s1',[('s1','q')]),
+                                 ('kitchen','le_1','finish','зелені шпалери','memory','s3',[('s3','зелені шпалери')])]
+    assert counts(outcome)==(1,0,0,0,0)
+
+
+def test_later_items_see_entries_added_by_earlier_ones():
+    outcome=run([card('kitchen')],[item('світла плитка'),item('Світла плитка.',quote='плитка'),item('лінолеум')])
+    assert rows(outcome.cards)==[('kitchen','le_1','floor','світла плитка','memory','s3',[('s3','світла плитка')])]
+    assert conflict_rows(outcome.cards)==[('kitchen','lc_2','floor','le_1','лінолеум','світла плитка','s3','memory','open')]
+    assert counts(outcome)==(1,1,1,0,0)
+
+
+@pytest.mark.parametrize('dropped',[
+    item('світла плитка',place='l9'),
+    item('світла плитка',aspect='general'),
+    item('світла плитка',aspect='carpet'),
+    item('світла плитка',quote='темна плитка'),
+    item('світла плитка',quote=' … '),
+    item('   '),
+    item('п'*301),
+    item('світла\nплитка'),
+],ids=['unknown_place','general','unknown_aspect','quote_not_in_prose','empty_quote','empty_text','text_301','line_break'])
+def test_dropped_items(dropped):
+    cards=[card('kitchen',[entry('e1','floor','лінолеум')])]
+    outcome=run(cards,[dropped])
+    assert outcome.cards==[card('kitchen',[entry('e1','floor','лінолеум')])]
+    assert counts(outcome)==(0,0,0,1,0)
+
+
+def test_text_of_300_characters_is_added():
+    outcome=run([card('kitchen')],[item('п'*300,aspect='finish')])
+    assert rows(outcome.cards)==[('kitchen','le_1','finish','п'*300,'memory','s3',[('s3','світла плитка')])]
+    assert counts(outcome)==(1,0,0,0,0)
+
+
+def test_full_card_counts_over_cap():
+    full=[entry(f'e{n}','furniture',f'річ {n}') for n in range(200)]
+    outcome=run([card('kitchen',full)],[item('світла плитка'),item('річ 7',aspect='furniture',quote='диван')])
+    expected=[entry(f'e{n}','furniture',f'річ {n}') for n in range(200)]
+    expected[7]=entry('e7','furniture','річ 7',sources=[('s1','q'),('s3','диван')])
+    assert outcome.cards==[card('kitchen',expected)]
+    assert counts(outcome)==(0,1,0,0,1)
+
+
+def test_sources_stop_at_twenty():
+    many=[(f'x{n}','q') for n in range(19)]
+    sofa=entry('e1','furniture','диван',scene='s1',sources=[('s1','q')]+many)
+    outcome=apply_setting([card('kitchen',[sofa])],'s3',POS,PROSE,{'l1':'kitchen'},{},
+                          [item('диван',aspect='furniture',quote='диван')],ids())
+    assert [s.scene_id for s in outcome.cards[0].entries[0].sources]==['s1']+[f'x{n}' for n in range(19)]
+    assert counts(outcome)==(0,1,0,0,0)
+
+
+def test_source_of_the_same_scene_is_not_added_twice():
+    sofa=entry('e1','furniture','диван',scene='s3',sources=[('s3','стоїть диван')])
+    outcome=run([card('kitchen',[sofa])],[item('диван',aspect='furniture',quote='диван')])
+    assert rows(outcome.cards)==[('kitchen','e1','furniture','диван','memory','s3',[('s3','стоїть диван')])]
+    assert counts(outcome)==(0,1,0,0,0)
+
+
+def test_entry_goes_to_canonical_card_and_repeat_sees_merge_group():
+    target=card('kitchen')
+    merged=card('cuisine',[entry('e1','furniture','диван',scene='s1')],merged_into='kitchen')
+    outcome=run([target,merged],[item('світла плитка',place='l2'),item('Диван',aspect='furniture',quote='диван',place='l2')],
+                places={'l2':'cuisine'})
+    assert rows(outcome.cards)==[('kitchen','le_1','floor','світла плитка','memory','s3',[('s3','світла плитка')]),
+                                 ('cuisine','e1','furniture','диван','memory','s1',[('s1','q'),('s3','диван')])]
+    assert counts(outcome)==(1,1,0,0,0)
+
+
+def test_conflict_goes_to_the_card_holding_the_current_entry():
+    target=card('kitchen')
+    merged=card('cuisine',[entry('e1','floor','лінолеум',scene='s1')],merged_into='kitchen')
+    outcome=run([target,merged],[item('світла плитка')])
+    assert conflict_rows(outcome.cards)==[('cuisine','lc_1','floor','e1','світла плитка','світла плитка','s3','memory','open')]
+    assert counts(outcome)==(0,0,1,0,0)
+
+
+def test_apply_leaves_the_input_cards_unchanged():
+    cards=[card('kitchen',[entry('e1','furniture','диван')])]
+    run(cards,[item('диван',aspect='furniture',quote='диван'),item('світла плитка')])
+    assert cards==[card('kitchen',[entry('e1','furniture','диван')])]
+
+
+def test_retract_keeps_entry_confirmed_by_another_scene():
+    tile=entry('e1','floor','плитка',scene='s1',sources=[('s1','a'),('s5','b')])
+    result=retract_scene([card('kitchen',[tile])],'s1',POS)
+    assert rows(result)==[('kitchen','e1','floor','плитка','memory','s5',[('s5','b')])]
+
+
+def test_retract_anchors_on_the_earliest_active_source():
+    tile=entry('e1','floor','плитка',scene='s1',sources=[('s1','a'),('s5','b'),('s9','c'),('s2','d')])
+    result=retract_scene([card('kitchen',[tile])],'s1',POS)
+    assert rows(result)==[('kitchen','e1','floor','плитка','memory','s2',[('s5','b'),('s9','c'),('s2','d')])]
+
+
+def test_retract_without_an_active_source_anchors_on_the_first_remaining_one():
+    tile=entry('e1','floor','плитка',scene='s1',sources=[('s1','a'),('s9','b'),('s8','c')])
+    result=retract_scene([card('kitchen',[tile])],'s1',POS)
+    assert rows(result)==[('kitchen','e1','floor','плитка','memory','s9',[('s9','b'),('s8','c')])]
+
+
+def test_retract_drops_entry_without_sources_and_its_conflicts():
+    tile=entry('e1','floor','плитка',scene='s1')
+    other=entry('e2','walls','шпалери',scene='s2')
+    result=retract_scene([card('kitchen',[tile,other],[conflict('c1','e1','лінолеум',scene='s4'),
+                                                       conflict('c2','e1','паркет',status='kept',scene='s4'),
+                                                       conflict('c3','e2','фарба',aspect='walls',scene='s4'),
+                                                       conflict('c4','e2','цегла',aspect='walls',scene='s1')])],'s1',POS)
+    assert rows(result)==[('kitchen','e2','walls','шпалери','memory','s2',[('s2','q')])]
+    assert conflict_rows(result)==[('kitchen','c3','walls','e2','фарба','q','s4','memory','open')]
+
+
+def test_retract_keeps_author_imported_and_kept():
+    author=entry('e1','floor','плитка',origin='author',scene='s1')
+    imported=entry('e2','walls','шпалери',origin='imported',scene=None)
+    kept=conflict('c1','e1','лінолеум',status='kept',scene='s1')
+    cards=[card('kitchen',[author,imported],[kept])]
+    assert retract_scene(cards,'s1',POS)==[card('kitchen',[entry('e1','floor','плитка',origin='author',scene='s1'),
+                                                           entry('e2','walls','шпалери',origin='imported',scene=None)],
+                                                [conflict('c1','e1','лінолеум',status='kept',scene='s1')])]
+
+
+def test_retract_leaves_cards_of_other_scenes_unchanged():
+    tile=entry('e1','floor','плитка',scene='s2',sources=[('s2','a'),('s9','b')])
+    result=retract_scene([card('kitchen',[tile])],'s1',POS)
+    assert result==[card('kitchen',[entry('e1','floor','плитка',scene='s2',sources=[('s2','a'),('s9','b')])])]
+
+
+@pytest.mark.parametrize('text',[
+    'не json',
+    '{"entries":['+','.join(['{"place":"l1","aspect":"floor","text":"т","quote":"ц","same_as":null}']*31)+']}',
+    '{"entries":[{"place":"l1","aspect":"floor","text":"т","quote":"ц","same_as":null,"why":"x"}]}',
+    '{"entries":[],"note":"x"}',
+    '{"entries":[{"place":"l1","aspect":"floor","text":"т","quote":"ц","same_as":7}]}',
+],ids=['not_json','31_entries','extra_item_field','extra_top_field','same_as_number'])
+def test_parse_setting_rejects(text):
+    with pytest.raises(ValueError,match='^Відповідь етапу обстановки не відповідає схемі$'):parse_setting(text)
+
+
+def test_parse_setting_accepts_thirty_entries_and_null_same_as():
+    one='{"place":"l1","aspect":"general","text":"'+'т'*301+'","quote":"ц","same_as":null}'
+    response=parse_setting('{"entries":['+','.join([one]*29+['{"place":"l2","aspect":"floor","text":"т","quote":"ц","same_as":"e1"}'])+']}')
+    assert len(response.entries)==30
+    assert response.entries[0]==SettingItem(place='l1',aspect='general',text='т'*301,quote='ц',same_as=None)
+    assert response.entries[29]==SettingItem(place='l2',aspect='floor',text='т',quote='ц',same_as='e1')
