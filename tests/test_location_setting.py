@@ -347,6 +347,18 @@ def test_rerun_with_another_text_drops_own_open_conflict():
     assert counts(outcome)==(0,0,1,0,0)
 
 
+def test_identical_rerun_revives_own_entry_before_the_current_one():
+    """The scene's own tile, alone in its sources, comes back as a repeat: the author's «лінолеум», current for the
+    scene once the tile is retracted, gets no conflict."""
+    def cards():
+        lino=entry('le_lino','floor','лінолеум',origin='author',scene=None)
+        tile=entry('le_tile','floor','світла плитка',scene='s1',sources=[('s1','світла плитка')])
+        return [card('kitchen',[lino,tile])]
+    outcome=rerun_setting(cards(),'s1',POS,PROSE,{'l1':'kitchen'},{},[item('світла плитка')],ids())
+    assert outcome.cards==cards()
+    assert counts(outcome)==(0,1,0,0,0)
+
+
 def test_revival_on_a_full_card():
     def full():
         entries=[entry(f'e{n}','furniture',f'річ {n}') for n in range(200)]

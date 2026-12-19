@@ -81,6 +81,7 @@
         "tests/test_location_setting.py::test_rerun_same_text_with_a_later_source_keeps_one_entry",
         "tests/test_location_setting.py::test_same_text_anchored_later_is_a_repeat_for_any_aspect",
         "tests/test_location_setting.py::test_identical_rerun_keeps_own_open_conflict_id",
+        "tests/test_location_setting.py::test_identical_rerun_revives_own_entry_before_the_current_one",
         "tests/test_location_setting.py::test_rerun_with_another_text_drops_own_open_conflict",
         "tests/test_location_setting.py::test_revival_on_a_full_card",
         "tests/test_location_setting.py::test_revival_across_merge_group",

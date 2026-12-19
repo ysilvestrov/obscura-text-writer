@@ -12,6 +12,7 @@ from storygen.domain import SceneCreate
 from storygen.generation.dependencies import save_manual_prose
 from storygen.generation.readiness import pending_preview, preview
 from storygen.generation.worker import RunCoordinator
+from storygen.location_entries import LocationEntry
 from storygen.location_setting import SETTING_SCHEMA
 from storygen.providers.models import ProviderSettings, RoleSettings
 from storygen.providers.streaming import GenerationEvent
@@ -19,7 +20,7 @@ from storygen.run_models import RunRequest
 from storygen.storage.location_setting import setting_key
 from tests.generation.test_location_context import lid, setup
 from tests.memory.wire_helpers import memory_answer
-from tests.storage.test_location_setting_store import PROSE, rows
+from tests.storage.test_location_setting_store import PROSE, put, rows
 
 PARQUET = '{"entries":[{"place":"l2","aspect":"floor","text":"світлий паркет","quote":"світлий паркет","same_as":null}]}'
 OPENROUTER = 'https://openrouter.ai/api/v1'
@@ -178,11 +179,19 @@ def make_flashback(repo, scene):
     repo.update_scene_metadata(scene.id, {'flashback': True}, repo.get_scene(scene.id).revision)
 
 
+def make_bible(repo, scene):
+    with repo.db.connection() as db:
+        story = repo._active_story(db, scene.story_id)
+        repo._save_story(db, story.model_copy(update={'series_id': story.id, 'series_bible': True}))
+    repo.db.bump_generation()
+
+
 @pytest.mark.req('LOCATION-ENTRIES')
-@pytest.mark.parametrize('change,reason', [(remove_places, 'no_places'), (make_flashback, 'flashback')],
-                         ids=['no_places', 'flashback'])
+@pytest.mark.parametrize('change,reason', [(remove_places, 'no_places'), (make_flashback, 'flashback'),
+                                           (make_bible, 'bible')],
+                         ids=['no_places', 'flashback', 'bible'])
 def test_scene_without_places_clears_its_traces(tmp_path, change, reason):
-    """The author removed the places of a scene (or made it a flashback) after its stage: the next run removes its
+    """The author removed the places of a scene (made it a flashback, the book a world bible) after its stage: the next run removes its
     traces and clears its key, with no model call."""
     repo, story, (living, _, _) = three(tmp_path)
     first = RunCoordinator(repo, lambda _: Gateway())
@@ -214,6 +223,10 @@ def test_scene_without_places_and_key_is_skipped_without_change(tmp_path):
     run = worker.enqueue(rebuild(story, living, memory_until_scene_id=living.id, pause_after=['memory']), 'planned')
     worker._execute(run.id)
     remove_places(repo, living)
+    # A trace of the scene without its key: only a scene with a key is cleared.
+    put(repo, story, lid(story, 'Дім', 'Вітальня'), LocationEntry(
+        id='le_lamp', aspect='lighting', text='лампа', availability='from_scene', available_from_scene_id=living.id,
+        origin='memory', sources=[{'scene_id': living.id, 'quote': 'лампа'}]))
     revision = repo.get_story(story.id).revision
     worker.resume(run.id)
     worker._execute(run.id)
@@ -222,6 +235,8 @@ def test_scene_without_places_and_key_is_skipped_without_change(tmp_path):
     assert run.tasks[1] == {'scene_id': living.id, 'stage': 'place_setting', 'skipped': 'no_places'}
     assert repo.get_scene(living.id).place_setting_key is None
     assert repo.get_story(story.id).revision == revision
+    assert rows(repo, story, lid(story, 'Дім', 'Вітальня')) == [
+        ('lighting', 'лампа', 'memory', 'from_scene', living.id, [(living.id, 'лампа')])]
 
 
 @pytest.mark.req('LOCATION-ENTRIES')
