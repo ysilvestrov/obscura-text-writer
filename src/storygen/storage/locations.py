@@ -502,7 +502,7 @@ def resolve_conflict(db, story_id: str, card_id: str, conflict_id: str, action: 
     merged={c.id:c.merged_into for c in cards.values()}
     owner=next((cards[id] for id in dict.fromkeys([card_id,*merge_group(cards,canonical(merged,card_id))])
                 if any(e.id==conflict.entry_id for e in cards[id].entries)),None)
-    if owner is None:raise EntryRefused("Розбіжність уже розв'язано або видалено",404)
+    if owner is None:raise EntryRefused('Відомість не знайдено',404)
     index=_entry_index(owner,conflict.entry_id);old=owner.entries[index]
     if action=='replace':
         fields={'aspect':old.aspect,'text':conflict.text,'availability':old.availability,
@@ -510,6 +510,11 @@ def resolve_conflict(db, story_id: str, card_id: str, conflict_id: str, action: 
         _entry_unique(owner,fields,old.id)
         entries=list(owner.entries);entries[index]=LocationEntry(id=old.id,origin='author',sources=old.sources,**fields)
         settled=lambda c:c.id==conflict_id or (c.entry_id==old.id and norm(c.text)==norm(conflict.text))
+        if owner.id==card_id:
+            _write(db,card.model_copy(update={'entries':entries,'conflicts':[c for c in card.conflicts if not settled(c)]}))
+        else:
+            _write(db,owner.model_copy(update={'entries':entries,'conflicts':[c for c in owner.conflicts if not settled(c)]}))
+            _write(db,card.model_copy(update={'conflicts':[c for c in card.conflicts if c.id!=conflict_id]}))
     else:
         if conflict.scene_id is None:raise EntryRefused('Для розбіжності з файлу немає сцени')
         row=db.execute('SELECT payload FROM scenes WHERE id=? AND story_id=?',(conflict.scene_id,story_id)).fetchone()
@@ -523,14 +528,16 @@ def resolve_conflict(db, story_id: str, card_id: str, conflict_id: str, action: 
             raise EntryRefused('Сцена розбіжності не пізніша за наявну відомість')
         fields={'aspect':conflict.aspect,'text':conflict.text,'availability':'from_scene',
                 'available_from_scene_id':conflict.scene_id}
-        _entry_unique(owner,fields)
-        if len(owner.entries)>=ENTRIES_PER_CARD:raise EntryRefused(f'У картці вже {ENTRIES_PER_CARD} відомостей')
-        entries=[*owner.entries,LocationEntry(id='le_'+secrets.token_hex(12),origin='author',**fields)]
-        settled=lambda c:c.id==conflict_id
-    if owner.id==card_id:
-        _write(db,card.model_copy(update={'entries':entries,'conflicts':[c for c in card.conflicts if not settled(c)]}))
-    else:
-        _write(db,owner.model_copy(update={'entries':entries,'conflicts':[c for c in owner.conflicts if not settled(c)]}))
+        # A new entry goes to the canonical card of the group, the only one a scene reads in a split group.
+        target=cards[canonical(merged,card_id)]
+        _entry_unique(target,fields)
+        for gid in merge_group(cards,target.id):
+            if any(e.aspect==fields['aspect'] and e.available_from_scene_id==fields['available_from_scene_id']
+                   and norm(e.text)==norm(fields['text']) for e in cards[gid].entries):raise EntryRefused('Така відомість уже є')
+        if len(target.entries)>=ENTRIES_PER_CARD:raise EntryRefused(f'У картці вже {ENTRIES_PER_CARD} відомостей')
+        _write(db,target.model_copy(update={'entries':[*target.entries,
+                                                        LocationEntry(id='le_'+secrets.token_hex(12),origin='author',**fields)]}))
+        card=load_locations(db,story_id)[card_id]
         _write(db,card.model_copy(update={'conflicts':[c for c in card.conflicts if c.id!=conflict_id]}))
 
 

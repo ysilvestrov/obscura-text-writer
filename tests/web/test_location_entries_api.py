@@ -523,9 +523,9 @@ def test_from_scene_adds_an_entry_and_keeps_the_existing(tmp_path):
         LocationConflict(id='c1', aspect='floor', entry_id='e001', text='лінолеум', quote='Лінолеум блищав.', scene_id=s2.id,
                          origin='model')])
     data = client.post(resolve(story, kitchen, 'c1'), json={'action': 'from_scene', 'expected_revision': story.revision}).json()
-    assert (entry_rows_of(data, kitchen), card_of(data, kitchen)['conflicts'], stored_conflicts(repo, story, kitchen),
-            re.fullmatch('le_[0-9a-f]{24}', card_of(data, kitchen)['entries'][1]['id']) is not None) == (
-        [('floor', 'плитка', 'timeless', None, 'imported'), ('floor', 'лінолеум', 'from_scene', s2.id, 'author')],
+    assert (data['dependent_scene_ids'], entry_rows_of(data, kitchen), card_of(data, kitchen)['conflicts'],
+            stored_conflicts(repo, story, kitchen), re.fullmatch('le_[0-9a-f]{24}', card_of(data, kitchen)['entries'][1]['id']) is not None) == (
+        [], [('floor', 'плитка', 'timeless', None, 'imported'), ('floor', 'лінолеум', 'from_scene', s2.id, 'author')],
         [], [], True)
 
 
@@ -593,3 +593,61 @@ def test_view_conflict_names_its_scene(tmp_path):
         LocationConflict(id='c2', aspect='floor', entry_id='e001', text='дошки', quote='дошки', scene_id=s2.id, origin='model')])
     rows = card_of(client.get(f'/api/stories/{story.id}/locations').json(), kitchen)['conflicts']
     assert [(c['id'], c['scene_id'], c['scene_title']) for c in rows] == [('c1', None, None), ('c2', s2.id, 'Вечір')]
+
+
+@pytest.mark.req('LOCATION-ENTRIES')
+def test_from_scene_on_a_merged_group_adds_to_the_canonical_card(tmp_path):
+    client, repo, story, s1, s2 = book(tmp_path, first='Кухня', second='Кухонька')
+    target, other = lid(story, 'Кухня'), lid(story, 'Кухонька')
+    rev = client.post(f'/api/stories/{story.id}/locations/{other}/merge',
+                      json={'into': target, 'expected_revision': story.revision}).json()['story_revision']
+    seed(repo, story, target, [timeless(2, 'floor', 'дошки', 'imported')])
+    with repo.db.connection() as db:
+        merged_card = store.load_locations(db, story.id)[other]
+        store._write(db, merged_card.model_copy(update={'entries': [timeless(1, 'floor', 'плитка', 'imported')], 'conflicts': [
+            LocationConflict(id='c1', aspect='floor', entry_id='e001', text='лінолеум', quote='лінолеум', scene_id=s2.id,
+                             origin='model')]}))
+    repo.db.bump_generation()
+    data = client.post(resolve(story, other, 'c1'), json={'action': 'from_scene', 'expected_revision': rev}).json()
+    assert (entry_rows_of(data, target), entry_rows_of(data, other), stored_conflicts(repo, story, other),
+            data['dependent_scene_ids'], data['story_revision']) == (
+        [('floor', 'дошки', 'timeless', None, 'imported'), ('floor', 'лінолеум', 'from_scene', s2.id, 'author')],
+        [('floor', 'плитка', 'timeless', None, 'imported')], [], [], rev + 1)
+
+
+@pytest.mark.req('LOCATION-ENTRIES')
+def test_resolve_of_a_conflict_whose_entry_is_gone_is_404(tmp_path):
+    client, repo, story, s1, s2 = book(tmp_path)
+    kitchen = lid(story, 'Дім', 'Кухня')
+    seed(repo, story, kitchen, [], [
+        LocationConflict(id='c1', aspect='floor', entry_id='e001', text='лінолеум', quote='лінолеум', origin='imported')])
+    rev, before = revision(repo, story), stored_cards(repo, story)
+    response = client.post(resolve(story, kitchen, 'c1'), json={'action': 'replace', 'expected_revision': rev})
+    assert (response.status_code, response.json(), revision(repo, story), stored_cards(repo, story)) == (
+        404, {'detail': 'Відомість не знайдено'}, rev, before)
+
+
+@pytest.mark.req('LOCATION-ENTRIES')
+def test_from_scene_with_a_trashed_conflict_scene_is_400(tmp_path):
+    client, repo, story, s1, s2 = book(tmp_path)
+    kitchen = lid(story, 'Дім', 'Кухня')
+    seed(repo, story, kitchen, [timeless(1, 'floor', 'плитка', 'imported')], [
+        LocationConflict(id='c1', aspect='floor', entry_id='e001', text='лінолеум', quote='лінолеум', scene_id=s2.id, origin='model')])
+    repo.set_scene_trashed(story.id, s2.id, repo.get_scene(s2.id).revision, False)
+    rev, before = revision(repo, story), stored_cards(repo, story)
+    response = client.post(resolve(story, kitchen, 'c1'), json={'action': 'from_scene', 'expected_revision': rev})
+    assert (response.status_code, response.json(), revision(repo, story), stored_cards(repo, story)) == (
+        400, {'detail': 'Сцени розбіжності немає'}, rev, before)
+
+
+@pytest.mark.req('LOCATION-ENTRIES')
+def test_from_scene_after_a_trashed_anchor_is_allowed(tmp_path):
+    client, repo, story, s1, s2 = book(tmp_path)
+    kitchen = lid(story, 'Дім', 'Кухня')
+    anchored = LocationEntry(id='e001', aspect='floor', text='плитка', availability='from_scene',
+                             available_from_scene_id='sc_gone', origin='imported')
+    seed(repo, story, kitchen, [anchored], [
+        LocationConflict(id='c1', aspect='floor', entry_id='e001', text='лінолеум', quote='лінолеум', scene_id=s1.id, origin='model')])
+    data = client.post(resolve(story, kitchen, 'c1'), json={'action': 'from_scene', 'expected_revision': story.revision}).json()
+    assert (entry_rows_of(data, kitchen), data['dependent_scene_ids']) == (
+        [('floor', 'лінолеум', 'from_scene', s1.id, 'author'), ('floor', 'плитка', 'from_scene', 'sc_gone', 'imported')], [s1.id])

@@ -236,7 +236,11 @@
         "tests/web/test_location_entries_api.py::test_resolve_refusals",
         "tests/web/test_location_entries_api.py::test_resolve_stale_revision_is_409_and_changes_nothing",
         "tests/web/test_location_entries_api.py::test_resolve_on_a_merged_group",
-        "tests/web/test_location_entries_api.py::test_view_conflict_names_its_scene"
+        "tests/web/test_location_entries_api.py::test_view_conflict_names_its_scene",
+        "tests/web/test_location_entries_api.py::test_from_scene_on_a_merged_group_adds_to_the_canonical_card",
+        "tests/web/test_location_entries_api.py::test_resolve_of_a_conflict_whose_entry_is_gone_is_404",
+        "tests/web/test_location_entries_api.py::test_from_scene_with_a_trashed_conflict_scene_is_400",
+        "tests/web/test_location_entries_api.py::test_from_scene_after_a_trashed_anchor_is_allowed"
       ],
       "manual": {
         "procedure": "docs/verification/manual.md#locations-panel",
