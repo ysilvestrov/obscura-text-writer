@@ -2,21 +2,21 @@
 
 **ПЕРЕВІРКА ПРОЙШЛА** — свідчення конкретного запуску, не поточного довільного стану.
 
-- Початок (UTC): 2026-12-19T12:11:51.206776+00:00
-- Завершення (UTC): 2026-12-19T12:17:33.772136+00:00
-- Базовий commit: `e223424243ca3c07a79a4b4f753c78d532240cb5`
+- Початок (UTC): 2026-12-19T23:06:59.286377+00:00
+- Завершення (UTC): 2026-12-19T23:14:00.941127+00:00
+- Базовий commit: `d4a1e3c59f648c0fdff094a80814518bb4d622f9`
 - Незакомічені зміни під час перевірки: `false`
-- SHA-256 вихідного знімка: `04d98db12784eb6d372aca77e0d888737e769441c8247b96e4a15a59e53f5484`
+- SHA-256 вихідного знімка: `0feb1cc933bef224a232db8e70f9ad224994c9e245c199c7fa786d59bedbb3b2`
 - Зміна знімка під час прогону: `false`
 - Exit code: `0`
-- Фактичні testcase результати JUnit: passed: 7952 · failed: 0 · errors: 0 · skipped: 4
-- Тривалість: 342.56 с
+- Фактичні testcase результати JUnit: passed: 8176 · failed: 0 · errors: 0 · skipped: 4
+- Тривалість: 421.66 с
 
 Точні argv по одному на рядок, у порядку запуску (JSON, не shell-команди):
 
 ```json
-["C:\\Projects\\text-generator\\.claude\\worktrees\\bold-austin-51394a\\.venv\\Scripts\\python.exe", "-m", "pytest", "-q", "-n", "auto", "-m", "not serial", "--junitxml=C:\\Projects\\text-generator\\.claude\\worktrees\\bold-austin-51394a\\artifacts\\verification-z76k4v09\\junit-parallel.xml"]
-["C:\\Projects\\text-generator\\.claude\\worktrees\\bold-austin-51394a\\.venv\\Scripts\\python.exe", "-m", "pytest", "-q", "-m", "serial", "--junitxml=C:\\Projects\\text-generator\\.claude\\worktrees\\bold-austin-51394a\\artifacts\\verification-z76k4v09\\junit-serial.xml"]
+["C:\\Projects\\text-generator\\.venv\\Scripts\\python.exe", "-m", "pytest", "-q", "-n", "auto", "-m", "not serial", "--junitxml=C:\\Projects\\text-generator\\.claude\\worktrees\\prototype-flow-wait\\artifacts\\verification-21kcru0b\\junit-parallel.xml"]
+["C:\\Projects\\text-generator\\.venv\\Scripts\\python.exe", "-m", "pytest", "-q", "-m", "serial", "--junitxml=C:\\Projects\\text-generator\\.claude\\worktrees\\prototype-flow-wait\\artifacts\\verification-21kcru0b\\junit-serial.xml"]
 ```
 
 Результат стосується лише наведеної команди й вихідного знімка. Якщо в argv зазначено окремі файли або фільтри, це часткова перевірка. Збір (collection) не є виконанням; skipped не зараховано до passed. Відсутній або непридатний XML позначається непідтвердженим. Після зміни вихідних файлів звіт історичний. Власний STATUS і artifacts виключено зі знімка; початкова ревізія може мати dirty=true, оскільки звіт створюється до коміту.
