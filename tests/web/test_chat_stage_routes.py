@@ -397,6 +397,26 @@ def test_place_setting_prose_changed_during_the_answer_is_409(tmp_path, monkeypa
 
 
 @pytest.mark.req('LOCATION-ENTRIES')
+def test_place_setting_scene_turned_flashback_during_the_answer_is_409(tmp_path, monkeypatch):
+    """Cross-review: the scene became a flashback between the skip check and the apply; `stale` from apply is 409."""
+    import storygen.application.chat_stages as chat_stages
+    from tests.storage.test_location_setting_store import turn_flashback
+    app, repo, story, living, kitchen, client = place_app(tmp_path)
+
+    class Turning(chat_stages.ExternalTextGateway):
+        def stream(self, context, cancel):
+            turn_flashback(repo, story, living)
+            yield from super().stream(context, cancel)
+    monkeypatch.setattr(chat_stages, 'ExternalTextGateway', Turning)
+    data = task(client, living.id, 'place_setting')
+    revision = repo.get_story(story.id).revision
+    response = save(client, living.id, 'place_setting', data['task_fingerprint'], PARQUET)
+    assert (response.status_code, response.json()['detail_original']) == (409, STALE), response.text
+    assert (living_rows(repo, story), repo.get_story(story.id).revision, repo.get_scene(living.id).place_setting_key) == (
+        [], revision, None)
+
+
+@pytest.mark.req('LOCATION-ENTRIES')
 def test_place_setting_schema_error_is_422_with_violations(tmp_path):
     app, repo, story, living, kitchen, client = place_app(tmp_path)
     data = task(client, living.id, 'place_setting')

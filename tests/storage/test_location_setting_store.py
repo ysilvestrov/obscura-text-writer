@@ -294,7 +294,7 @@ def test_store_refuses_a_card_over_the_cap(tmp_path, monkeypatch):
         card = store.load_locations(db, story.id)[living]
     overfull = card.model_copy(update={'entries': [author(f'le_{n}', 'furniture', f'річ {n}') for n in range(201)]})
     monkeypatch.setattr('storygen.storage.location_setting.rerun_setting',
-                        lambda *args: SettingOutcome([overfull], 201, 0, 0, 0, 0))
+                        lambda *args, **kwargs: SettingOutcome([overfull], 201, 0, 0, 0, 0))
     revision = repo.get_story(story.id).revision
     with pytest.raises(ValueError, match=f'^Картка {living} перевищила б межу 200 відомостей$'):
         apply(repo, story, scene, [floor()], captured)
@@ -464,3 +464,69 @@ def test_clearing_a_scene_that_purges_an_entry_resets_the_key_of_scenes_whose_op
     assert clear_scene_setting(repo, story.id, scene.id) == {'changed': True, 'dependent_scene_ids': []}
     assert (rows(repo, story, living), conflicts_of(repo, story, living)) == ([], [])
     assert [repo.get_scene(id).place_setting_key for id in (scene.id, kitchen.id, garden.id)] == [None, None, 'ключ саду']
+
+
+def turn_flashback(repo, story, scene):
+    """The scene became a flashback (its key does not move)."""
+    write(repo, lambda db: repo._save_scene(db, repo.get_scene(scene.id).model_copy(update={'flashback': True})))
+
+
+def turn_bible(repo, story, scene):
+    """The story became a series bible (no key moves)."""
+    write(repo, lambda db: repo._save_story(db, repo.get_story(story.id).model_copy(update={'series_bible': True})))
+
+
+@pytest.mark.parametrize('change', [turn_flashback, turn_bible], ids=['flashback', 'bible'])
+def test_scene_that_stopped_taking_the_stage_after_the_context_is_stale(tmp_path, change):
+    repo, story, scene, _ = book(tmp_path)
+    captured = capture(repo, story, scene)
+    change(repo, story, scene)
+    revision = repo.get_story(story.id).revision
+    assert apply(repo, story, scene, [floor()], captured) == result(stale=True)
+    assert (rows(repo, story, lid(story, 'Дім', 'Вітальня')), repo.get_scene(scene.id).place_setting_key,
+            repo.get_story(story.id).revision) == ([], None, revision)
+
+
+def watched_book(tmp_path):
+    """The book with the author's «лінолеум» in the living room, «Вечір» there too with a key, and keys on «Ліс» (kitchen)
+    and «Сад»; «Ранок» says «світлий паркет», an open conflict of «Ранок»."""
+    repo, story, scene, kitchen = book(tmp_path)
+    living = lid(story, 'Дім', 'Вітальня')
+    evening = repo.create_scene(story.id, SceneCreate(title='Вечір', beats='Локація: Дім / Вітальня', character_ids=['j']))
+    garden = next(s for s in repo.list_scenes(story.id) if s.title == 'Сад')
+    put(repo, story, living, author('le_lino', 'floor', 'лінолеум'))
+    def keys(db):
+        for other, key in ((evening, 'ключ вечора'), (repo.get_scene(kitchen.id), 'ключ лісу'), (garden, 'ключ саду')):
+            repo._save_scene(db, repo.get_scene(other.id).model_copy(update={'place_setting_key': key}))
+    write(repo, keys)
+    assert apply(repo, story, scene, [floor()], capture(repo, story, scene)) == result(conflicts=1, changed=True)
+    return repo, repo.get_story(story.id), scene, (evening, kitchen, garden), living
+
+
+def watched_keys(repo, scenes):
+    return [repo.get_scene(s.id).place_setting_key for s in scenes]
+
+
+def test_rerun_that_withdraws_own_conflict_resets_the_keys_of_scenes_in_the_place(tmp_path):
+    """«Вечір» may have repeated «Ранок»'s conflict (a repeat keeps no provenance): when «Ранок» stops saying it, «Вечір»
+    runs again; «Ліс» and «Сад» are in other places and keep their keys."""
+    repo, story, scene, others, living = watched_book(tmp_path)
+    scene = new_prose_head(repo, scene)
+    assert apply(repo, story, scene, [lamp()], capture(repo, story, scene)) == result(added=1, changed=True)
+    assert (conflicts_of(repo, story, living), watched_keys(repo, others)) == ([], [None, 'ключ лісу', 'ключ саду'])
+
+
+def test_identical_rerun_with_own_conflict_resets_no_key(tmp_path):
+    repo, story, scene, others, living = watched_book(tmp_path)
+    scene = new_prose_head(repo, scene)
+    revision = repo.get_story(story.id).revision
+    assert apply(repo, story, scene, [floor()], capture(repo, story, scene)) == result(conflicts=1)
+    assert (repo.get_story(story.id).revision, watched_keys(repo, others)) == (
+        revision, ['ключ вечора', 'ключ лісу', 'ключ саду'])
+
+
+def test_clearing_a_scene_with_own_conflict_resets_the_keys_of_scenes_in_the_place(tmp_path):
+    repo, story, scene, others, living = watched_book(tmp_path)
+    repo.update_scene_plan(scene.id, 'Хто бере участь: Юлія\nЮлія чекає.', repo.get_scene(scene.id).revision)
+    assert clear_scene_setting(repo, story.id, scene.id) == {'changed': True, 'dependent_scene_ids': []}
+    assert (conflicts_of(repo, story, living), watched_keys(repo, others)) == ([], [None, 'ключ лісу', 'ключ саду'])

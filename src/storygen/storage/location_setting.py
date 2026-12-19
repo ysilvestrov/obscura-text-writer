@@ -92,13 +92,14 @@ def setting_material(view, scene: Scene) -> SettingMaterial:
 def apply_scene_setting(repo, story_id: str, scene_id: str, items: Sequence[SettingItem], key: str,
                         places: Mapping[str,str], refs: Mapping[str,str]) -> dict:
     """One BEGIN IMMEDIATE transaction on fresh state. `key`, `places` and `refs` are those captured when the stage's
-    context was built (`setting_key`, `setting_material`): a scene whose key moved since (new prose head or places) is
-    stale — nothing is written and the result says `stale: True`. Otherwise the items are applied over the scene's
+    context was built (`setting_key`, `setting_material`): a scene whose key moved since (new prose head or places), or
+    that `setting_skip` now skips for another reason than `unchanged` (a flashback, a series bible), is stale — nothing is written and the result says `stale: True`. Otherwise the items are applied over the scene's
     earlier run (`rerun_setting`) with the captured maps, never a re-numbering: an item of a non-single aspect whose
     `same_as` names a captured entry gone since is dropped (a single-aspect item goes on without `same_as`, which the
     rule ignores for it), as is one whose place card is gone. The changed cards and
     `Scene.place_setting_key` are written; a scene whose open conflict went with an entry the rerun purged
-    (`reopened_scene_ids`) gets `place_setting_key=None`, so its stage runs again. The story revision moves on by one only when a card changed; the scene's
+    (`reopened_scene_ids`), or an active keyed scene in the merge group of this scene's withdrawn conflict that was not
+    raised again (it may have repeated that conflict), gets `place_setting_key=None`, so its stage runs again. The story revision moves on by one only when a card changed; the scene's
     revision and heads stay, nothing is staled and no journal, prose or plan is written. `dependent_scene_ids` as in
     `change_locations`. A changed card over ENTRIES_PER_CARD (the rule never makes one) is refused with ValueError, so
     the stage fails its attempt, and nothing is written."""
@@ -109,7 +110,9 @@ def apply_scene_setting(repo, story_id: str, scene_id: str, items: Sequence[Sett
         try:scene=repo._active_scene(db,scene_id)
         except KeyError as error:raise SceneGone(*error.args) from None
         if scene.story_id!=story_id:raise KeyError('Сцена належить іншому твору')
-        if setting_key(scene)!=key:
+        # Stale also when the scene stopped taking the stage since the context (flashback, series bible, no places):
+        # the same predicates as `setting_skip` (`unchanged` is not a reason here: the key is checked above it).
+        if setting_key(scene)!=key or setting_skip(None,story,scene) not in (None,SKIP_UNCHANGED):
             return {'added':0,'repeats':0,'conflicts':0,'dropped':0,'over_cap':0,'dependent_scene_ids':[],'changed':False,
                     'stale':True}
         ref=repo._get(db,'versions',scene.heads['prose'],VersionRef)
@@ -125,7 +128,7 @@ def apply_scene_setting(repo, story_id: str, scene_id: str, items: Sequence[Sett
                 item=item.model_copy(update={'same_as':None})
             kept.append(item)
         outcome=rerun_setting(list(fresh.values()),scene_id,positions,prose,places,refs,kept,
-                              lambda prefix:prefix+secrets.token_hex(12))
+                              lambda prefix:prefix+secrets.token_hex(12),watchers=_watchers(scenes))
         changed=[card for card in outcome.cards if card!=fresh[card.id]]
         over=next((card for card in changed if len(card.entries)>ENTRIES_PER_CARD),None)
         if over is not None:   # a defence behind the rule's cap: nothing is written, the transaction rolls back
@@ -139,6 +142,12 @@ def apply_scene_setting(repo, story_id: str, scene_id: str, items: Sequence[Sett
     return {'added':outcome.added,'repeats':outcome.repeats,'conflicts':outcome.conflicts,
             'dropped':outcome.dropped+len(items)-len(kept),'over_cap':outcome.over_cap,
             'dependent_scene_ids':[id for id in after if after[id]!=before.get(id)],'changed':bool(changed),'stale':False}
+
+
+def _watchers(scenes: Sequence[Scene]) -> dict[str,list[str]]:
+    """Scene id -> place ids of the active scenes with a key, in book order: the scenes a withdrawn conflict may reopen."""
+    return {s.id:list(s.location_ids) for s in sorted(scenes,key=lambda s:(s.position,s.id))
+            if not s.trashed_at and s.place_setting_key is not None}
 
 
 def _reopen(repo, db, scenes: Sequence[Scene], scene_ids: Sequence[str]):
@@ -155,7 +164,8 @@ def clear_scene_setting(repo, story_id: str, scene_id: str) -> dict:
     `no_places`, `flashback` or `bible` loses its traces as at the start of a rerun (`retract_scene`: its sources, its
     open conflicts, entries left without sources with their conflicts). One BEGIN IMMEDIATE transaction on fresh state:
     the changed cards and `place_setting_key=None` are written, also for the other scenes whose open conflicts went with
-    a purged entry (`retract_reopened`), so their stage runs again; the story revision moves on by one only when a card
+    a purged entry and the active keyed scenes in the merge group of a withdrawn open conflict of this scene
+    (`retract_reopened`), so their stage runs again; the story revision moves on by one only when a card
     changed; the scene's revision and heads stay. `dependent_scene_ids` as in `change_locations`."""
     with repo.db.connection() as db:
         db.execute('BEGIN IMMEDIATE')
@@ -171,6 +181,6 @@ def clear_scene_setting(repo, story_id: str, scene_id: str) -> dict:
         for card in changed:_write(db,card)
         after=_shown_by_scene(db,story_id)
         if scene.place_setting_key is not None:repo._save_scene(db,scene.model_copy(update={'place_setting_key':None}))
-        _reopen(repo,db,scenes,retract_reopened(list(fresh.values()),scene_id,positions))
+        _reopen(repo,db,scenes,retract_reopened(list(fresh.values()),scene_id,positions,watchers=_watchers(scenes)))
         if changed:repo._save_story(db,story.model_copy(update={'revision':story.revision+1}))
     return {'changed':bool(changed),'dependent_scene_ids':[id for id in after if after[id]!=before.get(id)]}

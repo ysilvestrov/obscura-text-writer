@@ -255,7 +255,10 @@
         "tests/storage/test_location_setting_store.py::test_place_gone_since_the_context_drops_its_items",
         "tests/storage/test_location_setting_store.py::test_prose_changed_since_the_context_is_stale_and_writes_nothing",
         "tests/test_location_setting.py::test_other_aspect_same_as_is_a_repeat_and_moves_the_anchor_earlier",
-        "tests/test_location_setting.py::test_later_items_see_entries_added_by_earlier_ones"
+        "tests/test_location_setting.py::test_later_items_see_entries_added_by_earlier_ones",
+        "tests/storage/test_location_setting_store.py::test_scene_that_stopped_taking_the_stage_after_the_context_is_stale",
+        "tests/generation/test_place_setting_stage.py::test_scene_that_stopped_taking_the_stage_after_the_context_completes_stale",
+        "tests/web/test_chat_stage_routes.py::test_place_setting_scene_turned_flashback_during_the_answer_is_409"
       ]
     },
     {
@@ -344,7 +347,13 @@
         "tests/web/test_location_entries_api.py::test_from_scene_in_a_split_group_is_read_by_the_scene_after_the_anchor",
         "tests/web/test_location_entries_api.py::test_from_scene_refuses_a_repeat_on_another_card_of_the_group",
         "tests/web/test_location_entries_api.py::test_from_scene_on_a_full_target_card_is_refused",
-        "tests/web/test_location_entries_api.py::test_from_scene_ignores_a_target_entry_anchored_in_the_trash"
+        "tests/web/test_location_entries_api.py::test_from_scene_ignores_a_target_entry_anchored_in_the_trash",
+        "tests/test_location_setting.py::test_rerun_that_withdraws_own_conflict_reopens_the_scenes_of_its_merge_group",
+        "tests/test_location_setting.py::test_identical_rerun_that_raises_own_conflict_again_reopens_nothing",
+        "tests/test_location_setting.py::test_retract_that_withdraws_own_conflict_reopens_the_scenes_of_its_merge_group",
+        "tests/storage/test_location_setting_store.py::test_rerun_that_withdraws_own_conflict_resets_the_keys_of_scenes_in_the_place",
+        "tests/storage/test_location_setting_store.py::test_identical_rerun_with_own_conflict_resets_no_key",
+        "tests/storage/test_location_setting_store.py::test_clearing_a_scene_with_own_conflict_resets_the_keys_of_scenes_in_the_place"
       ],
       "manual": {
         "procedure": "docs/verification/manual.md#locations-panel",

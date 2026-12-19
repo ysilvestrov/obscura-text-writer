@@ -286,3 +286,19 @@ def test_refusal_in_words_fails_with_the_refusal_text(tmp_path):
                              "не записано")
     assert attempt.context['place_setting_failure'] == {'category': 'refusal_unknown', 'message': attempt.error}
     assert rows(repo, story, lid(story, 'Дім', 'Вітальня')) == []
+
+
+@pytest.mark.req('LOCATION-ENTRIES')
+@pytest.mark.parametrize('change', ['flashback', 'bible'])
+def test_scene_that_stopped_taking_the_stage_after_the_context_completes_stale(tmp_path, change):
+    from tests.storage.test_location_setting_store import turn_bible, turn_flashback
+    repo, story, scene, _ = book(tmp_path)
+    context = build_context(repo, scene.id, 'place_setting', memory_role())
+    {'flashback': turn_flashback, 'bible': turn_bible}[change](repo, story, scene)
+    revision = repo.get_story(story.id).revision
+    attempt = run(repo, scene, FakeGateway(), context)
+    assert (attempt.state, attempt.context['place_setting']) == ('completed', {
+        'added': 0, 'repeats': 0, 'conflicts': 0, 'dropped': 0, 'over_cap': 0, 'dependent_scene_ids': [], 'changed': False,
+        'stale': True})
+    assert (repo.get_scene(scene.id).place_setting_key, repo.get_story(story.id).revision,
+            rows(repo, story, lid(story, 'Дім', 'Вітальня'))) == (None, revision, [])

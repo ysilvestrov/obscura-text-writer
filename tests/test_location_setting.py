@@ -3,7 +3,8 @@ import itertools
 import pytest
 
 from storygen.location_entries import EntrySource, LocationConflict, LocationEntry
-from storygen.location_setting import SettingItem, apply_setting, parse_setting, rerun_setting, retract_scene
+from storygen.location_setting import (SettingItem, apply_setting, parse_setting, rerun_setting, retract_reopened,
+                                       retract_scene)
 from storygen.storage.locations import StoryLocation
 
 POS={'s1':0,'s2':1,'s3':2,'s4':3,'s5':4}
@@ -454,6 +455,31 @@ def own_conflict_cards():
     own=LocationConflict(id='lc_own',aspect='floor',entry_id='le_lino',text='світла плитка',quote='світла плитка',
                          scene_id='s3',origin='memory',status='open')
     return [card('kitchen',[lino],[own,conflict('lc_other','le_lino','паркет',scene='s5')])]
+
+
+def watched_cards():
+    """`own_conflict_cards` plus «cuisine» merged into the kitchen and an unrelated «hall»."""
+    return [*own_conflict_cards(),card('cuisine',merged_into='kitchen'),card('hall')]
+
+
+WATCHERS={'s1':['kitchen'],'s2':['hall','cuisine'],'s3':['kitchen'],'s4':['hall']}
+
+
+def test_rerun_that_withdraws_own_conflict_reopens_the_scenes_of_its_merge_group():
+    """s3 no longer says «світла плитка»: its conflict goes, and another scene may have repeated it, so the scenes of
+    the kitchen's group (not s3 itself, not the hall's) run again."""
+    outcome=rerun_setting(watched_cards(),'s3',POS,PROSE,{'l1':'kitchen'},{},[],ids(),watchers=WATCHERS)
+    assert conflict_rows(outcome.cards)==[('kitchen','lc_other','floor','le_lino','паркет','q','s5','memory','open')]
+    assert outcome.reopened_scene_ids==['s1','s2']
+
+
+def test_identical_rerun_that_raises_own_conflict_again_reopens_nothing():
+    outcome=rerun_setting(watched_cards(),'s3',POS,PROSE,{'l1':'kitchen'},{},[item('світла плитка')],ids(),watchers=WATCHERS)
+    assert (outcome.cards,outcome.reopened_scene_ids)==(watched_cards(),[])
+
+
+def test_retract_that_withdraws_own_conflict_reopens_the_scenes_of_its_merge_group():
+    assert retract_reopened(watched_cards(),'s3',POS,watchers=WATCHERS)==['s1','s2']
 
 
 def test_identical_rerun_keeps_own_open_conflict_id():
