@@ -149,7 +149,7 @@ class RunCoordinator:
             # the scene's evaluation; the other skips (unchanged key, no prose, flashback, bible) are decided when it runs.
             # A scene with the stage applied (a key) and no places now gets the task too: it clears its traces, no call.
             from .memory_build import setting_scene_ids
-            places=setting_scene_ids(targets)|{s.id for s in targets if s.place_setting_key is not None}
+            places=setting_scene_ids(targets,self.repo.get_story(request.story_id))|{s.id for s in targets if s.place_setting_key is not None}
             tasks=[item for task in tasks for item in ([task,{'scene_id':task['scene_id'],'stage':'place_setting'}]
                    if task['stage']=='memory' and task['scene_id'] in places else [task])]
         with self.condition:
@@ -1024,6 +1024,11 @@ class RunCoordinator:
             if error is not None:
                 warnings.append(error)
             if warnings:
+                # The stage's warnings name their scene, as the other scene warnings do («Сцена «<назва>»: <текст>»); the UI
+                # translates the text after the title through the catalog (`place_setting.server.scene_warning`).
+                try:title=self.repo.get_scene(scene_id).title
+                except KeyError:title=None
+                if title is not None:warnings=[f'Сцена «{title}»: {line}' for warning in warnings for line in warning.splitlines() if line]
                 current.warning=merge_warnings(current.warning,warnings)
                 self.event(id,'context_warning',{'warnings':warnings,'stage':'place_setting','scene_id':scene_id})
             current.cursor+=1

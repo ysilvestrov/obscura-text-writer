@@ -147,10 +147,14 @@ def input_tokens(settings) -> int:
     return settings.max_input_chars * CHARS_TO_TOKENS + INPUT_OVERHEAD
 
 
-def setting_scene_ids(scenes) -> set[str]:
-    """LOCATION-ENTRIES (design §4.1): the scenes whose memory a `place_setting` call follows — those with places. The
-    run's tasks and the preview's count both come from here; the other skips are decided when the task runs."""
-    return {scene.id for scene in scenes if scene.location_ids}
+def setting_scene_ids(scenes, story) -> set[str]:
+    """LOCATION-ENTRIES (design §4.1): the scenes whose memory a `place_setting` call follows — those with places, but no
+    flashback and no scene of a series bible, which never run the stage (`setting_skip`). The run's tasks and the
+    preview's count both come from here; the other skips (no prose, unchanged) are decided when the task runs."""
+    from ..memory.story_time import is_flashback
+    if story.series_bible:
+        return set()
+    return {scene.id for scene in scenes if scene.location_ids and not is_flashback(scene)}
 
 
 def memory_cost(repo, settings, prose_chars: list[int], setting_calls: int = 0) -> dict:
@@ -229,7 +233,7 @@ def unfit_scenes(repo, view, settings, scene_ids) -> list[str]:
     return unfit
 
 
-def plan_fingerprint(scene_id, targets, settings, cast=None, cost=None, repo=None) -> str:
+def plan_fingerprint(scene_id, targets, settings, cast=None, cost=None, repo=None, *, story) -> str:
     """sha256 of the plan the author saw: the start scene, each target scene with its prose head, the memory role fields
     that decide what the run costs and which scenes fit (model, endpoint, input, output and context limits), `cast` —
     every scene's cast with the proposal applied, and the cards it comes from (design §5.1) —, the target scenes with places
@@ -247,7 +251,7 @@ def plan_fingerprint(scene_id, targets, settings, cast=None, cost=None, repo=Non
     shown = None if cost is None else {key: cost.get(key) for key in ('per_call_usd', 'total_usd', 'reason')}
     # LOCATION-ENTRIES: the scenes a `place_setting` call follows, so new places change the plan without a price too.
     payload = {'scene_id': scene_id, 'scenes': [[scene.id, scene.heads.get('prose')] for scene in targets],
-               'place_setting': sorted(setting_scene_ids(targets)),
+               'place_setting': sorted(setting_scene_ids(targets, story)),
                'memory': {'provider': provider.provider, 'model': provider.model, 'base_url': provider.base_url,
                           'max_input_chars': settings.max_input_chars, 'max_output_tokens': settings.max_output_tokens,
                           'context_tokens': settings.context_tokens},

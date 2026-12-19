@@ -158,7 +158,7 @@ def preview(repo, request, view=None):
         # places, an upper bound: an unchanged scene is skipped when the task runs. Its rating and model checks are those of
         # the memory stage of the same scene (same role; `place_setting` is not a scene stage of the rating guard).
         from .memory_build import setting_scene_ids
-        setting_calls=len(setting_scene_ids([t for t in targets if t is not None])) if 'memory' in stages else 0
+        setting_calls=len(setting_scene_ids([t for t in targets if t is not None],story)) if 'memory' in stages else 0
         result['calls']+=setting_calls
         if skipped:  # roles that no scene of the run calls are neither checked nor listed
             stages=[stage for stage in stages if any(stage in scene_stages(target) for target in targets)]
@@ -276,7 +276,7 @@ def preview(repo, request, view=None):
         if request.mode=='rebuild_memory' and result['ready']:
             cast=None if proposal is None else {'cards':view.get_story(story.id).characters_version_id,
                                                 'scenes':sorted([s.id,proposal.get(s.id,s.character_ids)] for s in scenes if not s.trashed_at)}
-            result['plan_fingerprint']=memory_build.plan_fingerprint(scene.id,targets,settings['memory'],cast,result.get('cost'),repo)
+            result['plan_fingerprint']=memory_build.plan_fingerprint(scene.id,targets,settings['memory'],cast,result.get('cost'),repo,story=story)
     except (ValueError,KeyError) as exc:
         result['reason']=str(exc) if isinstance(exc,ValueError) else 'Матеріал не знайдено; оновіть сторінку'
         from ..memory.previous import MergeRequired
@@ -402,6 +402,11 @@ def pending_preview(repo,run):
             elif task['stage']=='place_setting':  # LOCATION-ENTRIES: the memory role with the built-in prompt
                 if 'memory' not in settings or not settings['memory'].provider.model.strip():raise ValueError('Роль не налаштовано: memory')
                 result['roles']['memory']=settings['memory'].provider.model_dump(include={'provider','model'})
+                # The task of a scene that lost its places, became a flashback or sits in a series bible only clears its traces: no call.
+                from .memory_build import setting_scene_ids
+                try:scene=repo.get_scene(task['scene_id'])
+                except KeyError:continue  # a scene that is gone: the task ends with a warning, no call
+                if scene.id not in setting_scene_ids([scene],repo.get_story(run.story_id)):continue
             else:
                 name=STAGE_ROLES[task['stage']]
                 if name not in settings or not settings[name].provider.model.strip():raise ValueError('Роль не налаштовано: '+name)

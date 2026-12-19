@@ -159,7 +159,9 @@ def test_unchanged_scene_is_skipped_without_a_call(tmp_path):
 
 
 @pytest.mark.req('LOCATION-ENTRIES')
-def test_flashback_scene_is_skipped_without_a_call(tmp_path):
+def test_flashback_scene_gets_no_place_setting_task(tmp_path):
+    """A flashback never runs the stage and had no traces: the run plans no task for it, so the preview and the
+    progress count no call (design §4.1, the harness plan's «Запуск»)."""
     repo, story, (living, _, _) = three(tmp_path)
     repo.update_scene_metadata(living.id, {'flashback': True}, repo.get_scene(living.id).revision)
     gateway = Gateway()
@@ -167,7 +169,7 @@ def test_flashback_scene_is_skipped_without_a_call(tmp_path):
     run = worker.enqueue(RunRequest(story_id=story.id, scene_id=living.id, mode='stage', stage='memory'), 'flashback')
     worker._execute(run.id)
     run = worker.get_run(run.id)
-    assert (run.state, setting_calls(gateway), run.tasks[1].get('skipped')) == ('completed', [], 'flashback')
+    assert (run.state, run.tasks, setting_calls(gateway)) == ('completed', [{'scene_id': living.id, 'stage': 'memory'}], [])
     assert repo.get_scene(living.id).place_setting_key is None
 
 
@@ -251,7 +253,8 @@ def test_failed_place_setting_keeps_memory_and_run_goes_on(tmp_path, gateway, er
     run = worker.enqueue(rebuild(story, living), 'broken')
     worker._execute(run.id)
     run = worker.get_run(run.id)
-    assert (run.state, run.error, run.warning, run.cursor) == ('completed', None, error, 5)
+    assert (run.state, run.error, run.warning, run.cursor) == (
+        'completed', None, f'Сцена «Ранок»: {error}\nСцена «Ліс»: {error}', 5)
     assert gateway.calls == [('memory', living.id), ('place_setting', living.id), ('memory', kitchen.id),
                              ('place_setting', kitchen.id), ('memory', bare.id)]
     memory = [a for a in repo.list_attempts(story.id, run.id) if a.stage == 'memory']
@@ -356,7 +359,7 @@ def test_unexpected_error_before_the_attempt_is_logged_and_run_goes_on(tmp_path,
     run = worker.enqueue(rebuild(story, living, memory_until_scene_id=living.id), 'boom')
     worker._execute(run.id)
     run = worker.get_run(run.id)
-    assert (run.state, run.error, run.warning, run.cursor) == ('completed', None, 'Обстановку місць не записано', 2)
+    assert (run.state, run.error, run.warning, run.cursor) == ('completed', None, 'Сцена «Ранок»: Обстановку місць не записано', 2)
     assert gateway.calls == [('memory', living.id)]
     logged = [r for r in caplog.records if r.exc_info]
     assert [(r.name, r.levelname, r.exc_info[0], str(r.exc_info[1])) for r in logged] == [
@@ -376,7 +379,7 @@ def test_unexpected_error_while_building_the_context_is_logged_and_run_goes_on(t
     run = worker.enqueue(rebuild(story, living, memory_until_scene_id=living.id), 'unreadable')
     worker._execute(run.id)
     run = worker.get_run(run.id)
-    assert (run.state, run.error, run.warning, run.cursor) == ('completed', None, 'Обстановку місць не записано', 2)
+    assert (run.state, run.error, run.warning, run.cursor) == ('completed', None, 'Сцена «Ранок»: Обстановку місць не записано', 2)
     assert gateway.calls == [('memory', living.id)]
     assert repo.get_scene(living.id).place_setting_key is None
     logged = [r for r in caplog.records if r.exc_info]
@@ -398,4 +401,55 @@ def test_old_failed_attempt_of_the_scene_is_not_reported_for_a_new_failure(tmp_p
     worker.resume(run.id, repeat_interrupted=True)  # the author repeats the failed step
     worker._execute(run.id)
     run = worker.get_run(run.id)
-    assert (run.state, run.warning, run.cursor) == ('completed', 'Обстановку місць не записано', 2)
+    assert (run.state, run.warning, run.cursor) == ('completed', 'Сцена «Ранок»: Обстановку місць не записано', 2)
+
+
+@pytest.mark.req('LOCATION-ENTRIES')
+def test_preview_does_not_count_place_setting_of_a_flashback(tmp_path):
+    repo, story, (living, _, _) = three(tmp_path)
+    make_flashback(repo, living)
+    result = preview(repo, rebuild(story, living))
+    assert (result['ready'], result['calls']) == (True, 4)
+
+
+@pytest.mark.req('LOCATION-ENTRIES')
+def test_preview_does_not_count_place_setting_in_a_series_bible(tmp_path):
+    repo, story, (living, _, _) = three(tmp_path)
+    make_bible(repo, living)
+    result = preview(repo, rebuild(story, living))
+    assert (result['ready'], result['calls']) == (True, 3)
+
+
+@pytest.mark.req('LOCATION-ENTRIES')
+def test_fingerprint_changes_when_a_scene_becomes_a_flashback(tmp_path):
+    repo, story, (living, _, _) = three(tmp_path)
+    before = preview(repo, rebuild(story, living))
+    make_flashback(repo, living)
+    after = preview(repo, rebuild(story, living))
+    assert after['plan_fingerprint'] != before['plan_fingerprint']
+
+
+@pytest.mark.req('LOCATION-ENTRIES')
+def test_resume_preview_does_not_count_the_clearing_task(tmp_path):
+    """A scene that had the stage applied and lost its places keeps its task to clear the traces: no model call."""
+    repo, story, (living, _, _) = three(tmp_path)
+    first = RunCoordinator(repo, lambda _: Gateway())
+    first._execute(first.enqueue(rebuild(story, living, memory_until_scene_id=living.id), 'first').id)
+    remove_places(repo, living)
+    worker = RunCoordinator(repo, lambda _: Gateway())
+    run = worker.enqueue(rebuild(story, living, pause_after=['memory']), 'again')
+    worker._execute(run.id)
+    run = worker.get_run(run.id)
+    assert (run.state, run.tasks[run.cursor]) == ('paused', {'scene_id': living.id, 'stage': 'place_setting'})
+    assert pending_preview(repo, run)['calls'] == 3
+
+
+@pytest.mark.req('LOCATION-ENTRIES')
+def test_resume_preview_does_not_count_a_flashback_made_after_the_plan(tmp_path):
+    repo, story, (living, _, _) = three(tmp_path)
+    worker = RunCoordinator(repo, lambda _: Gateway())
+    run = worker.enqueue(rebuild(story, living, pause_after=['memory']), 'later')
+    worker._execute(run.id)
+    make_flashback(repo, living)
+    run = worker.get_run(run.id)
+    assert pending_preview(repo, run)['calls'] == 3
