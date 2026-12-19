@@ -551,3 +551,28 @@ def test_all_scope_proposal_has_no_entries(tmp_path):
     result = proposal(drive(worker, run.id))
     assert sorted(result) == ['calls', 'cards', 'casts', 'cost_usd', 'fingerprint', 'locations', 'name_updates',
                               'partial', 'protagonist', 'skipped_scenes', 'source']
+
+
+def test_places_run_translates_same_as_of_an_earlier_group(tmp_path):
+    repo, story, scenes = written_book(tmp_path, [prose(600, 'Оля сиділа на кухні.'),
+                                                  prose(600, 'Біля вікна стояв стіл з дуба.')], memory_role=local_role())
+    repo.update_scene_plan(scenes[0].id, 'Кухня: дубовий стіл.', repo.get_scene(scenes[0].id).revision)
+    with repo.write_transaction() as db:
+        (kitchen,) = store.ensure_locations(db, story.id, [('Кухня',)])
+    s1, s2 = (repo.get_scene(s.id) for s in scenes)
+    first = json.dumps({'entries': [{'scene': 's1', 'place': 'l1', 'aspect': 'furniture', 'text': 'дубовий стіл',
+                                     'quote': 'дубовий стіл', 'same_as': None, 'source': 'plan'}]}, ensure_ascii=False)
+    second = json.dumps({'entries': [{'scene': 's2', 'place': 'l1', 'aspect': 'furniture', 'text': 'стіл з дуба',
+                                      'quote': 'стояв стіл з дуба', 'same_as': 'e1', 'source': 'prose'}]},
+                        ensure_ascii=False)
+    gateway = Script(first, second)
+    worker, run = start_places(repo, story, gateway)
+    result = proposal(drive(worker, run.id))
+    assert groups(gateway) == [[s1.id], [s2.id]]
+    assert 'l1: Кухня\n  e1: furniture: дубовий стіл (з плану)' in gateway.contexts[1].user_text
+    assert result['entries'] == [{
+        'id': 'pe1', 'scene_id': s1.id, 'card_id': kitchen, 'path': 'Кухня', 'aspect': 'furniture',
+        'text': 'дубовий стіл', 'quote': 'дубовий стіл', 'source': 'plan', 'selected': True,
+        'sources': [{'scene_id': s1.id, 'quote': 'дубовий стіл', 'kind': 'plan'},
+                    {'scene_id': s2.id, 'quote': 'стояв стіл з дуба', 'kind': 'prose'}]}]
+    assert (result['entries_repeats'], result['entries_dropped']) == (1, 0)

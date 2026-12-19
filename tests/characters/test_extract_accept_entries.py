@@ -271,7 +271,59 @@ def test_accept_all_scope_unchanged(tmp_path):
     repo, story, (s1, s2, s3), kitchen = kitchen_book(tmp_path)
     run = finished_run(repo, story, [s1, s2, s3])
     assert 'entries' not in run.checkpoint['proposal'] and 'conflicts' not in run.checkpoint['proposal']
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError) as refused:
         accept(repo, story, run, entries=['pe1'])
+    assert not isinstance(refused.value, RevisionConflict)
     result = accept(repo, story, run)
     assert (result['changed_location_ids'], result['dependent_scene_ids'], result['applied']) == ([], [], [])
+
+
+def test_publish_same_as_of_a_dropped_proposal_is_no_same_as(tmp_path):
+    repo, story, (s1, s2, s3), kitchen = kitchen_book(tmp_path)
+    run = published(repo, story, [s1, s2, s3], [
+        found('pr1', s1, 'newloc1', 'furniture', 'стіл', 'На кухні'),  # dropped: not a card of the book
+        found('pr2', s3, kitchen, 'furniture', 'стілець', 'На кухні', same_as='pr1')])
+    proposal = run.checkpoint['proposal']
+    assert [(row['id'], row['scene_id'], row['text']) for row in proposal['entries']] == [('pe1', s3.id, 'стілець')]
+    assert (proposal['entries_repeats'], proposal['entries_dropped']) == (0, 1)
+
+
+def test_accept_entry_keeps_the_other_evidence_of_its_row(tmp_path):
+    texts = ['На кухні плитка на підлозі.', 'Тиша в домі.', 'Знову плитка на підлозі кухні.']
+    repo, story, (s1, s2, s3), kitchen = kitchen_book(tmp_path, texts)
+    run = published(repo, story, [s1, s2, s3], [
+        found('pr1', s1, kitchen, 'floor', 'плитка', 'плитка на підлозі'),
+        found('pr2', s3, kitchen, 'floor', 'плитка', 'плитка на підлозі кухні')])
+    accept(repo, story, run, entries=['pe1'])
+    (entry,) = card(repo, story, kitchen).entries
+    assert (entry.available_from_scene_id, entry.sources) == (s1.id, [
+        EntrySource(scene_id=s1.id, quote='плитка на підлозі', by='model'),
+        EntrySource(scene_id=s3.id, quote='плитка на підлозі кухні', by='model')])
+
+
+def test_accept_plan_entry_confirmed_by_later_prose(tmp_path):
+    texts = ['Оля пішла.', 'Тиша в домі.', 'Біля вікна стояв стіл з дуба.']
+    repo, story, (s1, s2, s3), kitchen = kitchen_book(tmp_path, texts)
+    repo.update_scene_plan(s1.id, 'Кухня: дубовий стіл.', repo.get_scene(s1.id).revision)
+    run = published(repo, story, [s1, s2, s3], [
+        found('pr1', s1, kitchen, 'furniture', 'дубовий стіл', 'дубовий стіл', source='plan'),
+        found('pr2', s3, kitchen, 'furniture', 'стіл з дуба', 'стояв стіл з дуба', same_as='pr1')])
+    assert run.checkpoint['proposal']['entries'][0]['selected'] is True
+    accept(repo, story, run, entries=['pe1'])
+    (entry,) = card(repo, story, kitchen).entries
+    assert (entry.text, entry.available_from_scene_id, entry.sources) == ('дубовий стіл', s1.id, [
+        EntrySource(scene_id=s1.id, quote='дубовий стіл', by='model', kind='plan'),
+        EntrySource(scene_id=s3.id, quote='стояв стіл з дуба', by='model')])
+
+
+def test_entry_on_a_merged_card_goes_to_its_target(tmp_path):
+    repo, story, (s1, s2, s3), kitchen = kitchen_book(tmp_path)
+    with repo.write_transaction() as db:
+        hall, nook = store.ensure_locations(db, story.id, [('Сіни',), ('Куток',)])
+        store.merge_location(db, story.id, nook, kitchen)
+    run = published(repo, story, [s1, s2, s3], [found('pr1', s1, nook, 'floor', 'плитка', 'плитка на підлозі')])
+    (row,) = run.checkpoint['proposal']['entries']
+    assert (row['card_id'], row['path']) == (kitchen, 'Кухня')
+    accept(repo, story, run, entries=['pe1'])
+    assert [entry.text for entry in card(repo, story, kitchen).entries] == ['плитка']
+    assert card(repo, story, nook).entries == [] and card(repo, story, hall).entries == []

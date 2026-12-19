@@ -308,11 +308,17 @@ def propose_item(cards: Sequence['StoryLocation'], scene_id: str, positions: Map
                  new_id: Callable[[str],str]) -> tuple[str, SettingOutcome]:
     """`propose_setting` for one item of the pass on the card `card_id` (`same_as` an entry id or None), with the kind of
     decision it gave: 'added', 'repeat', 'conflict', 'over_cap' or 'dropped' (design §5: the proposal and its acceptance
-    feed the items one by one and keep the cards of a decision they take)."""
+    feed the items one by one and keep the cards of a decision they take). Only the merge group of the card is given to
+    the rule (it reads no other card), so one call does not copy the whole book; `outcome.cards` is every card again,
+    in the given order. A card not among `cards` drops the item."""
     item=PlaceItem(place='l',aspect=aspect,text=text,quote=quote,same_as=None if same_as is None else 'e',scene=scene_id,
                    source=source)
-    outcome=propose_setting(cards,scene_id,positions,texts,{'l':card_id},{} if same_as is None else {'e':same_as},[item],
-                            new_id)
+    by_id={card.id:card for card in cards}
+    group=set(merge_group(by_id,canonical({card.id:card.merged_into for card in cards},card_id))) if card_id in by_id else set()
+    outcome=propose_setting([card for card in cards if card.id in group],scene_id,positions,texts,{'l':card_id},
+                            {} if same_as is None else {'e':same_as},[item],new_id)
+    changed={card.id:card for card in outcome.cards}
+    outcome=outcome._replace(cards=[changed.get(card.id,card) for card in cards])
     kind=('added' if outcome.added else 'conflict' if outcome.conflicts else 'repeat' if outcome.repeats
           else 'over_cap' if outcome.over_cap else 'dropped')
     return kind,outcome
