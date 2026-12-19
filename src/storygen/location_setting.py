@@ -7,7 +7,8 @@ from pydantic import Field, ValidationError
 
 from .domain import DomainModel
 from .location_entries import (ASPECTS, ENTRIES_PER_CARD, ENTRY_TEXT_LIMIT, SINGLE_ASPECTS, SOURCES_PER_ENTRY,
-                               EntrySource, LocationConflict, LocationEntry, current_entries, merge_group, norm)
+                               EntrySource, LocationConflict, LocationEntry, anchor_position, current_entries,
+                               merge_group, norm)
 from .locations import canonical
 
 if TYPE_CHECKING:
@@ -111,10 +112,12 @@ def apply_setting(cards: Sequence['StoryLocation'], scene_id: str, positions: Ma
     `places` maps `l<N>` to a card id (its canonical card takes new entries), `refs` maps `e<N>` to an entry id.
     Dropped: unknown place, aspect outside SETTING_ASPECTS, empty text, a text over ENTRY_TEXT_LIMIT or with a line
     break, a quote that is empty or not a substring of the prose after `norm`.
-    Repeat, for any aspect and wherever its anchor is: an entry of the place's merge group with the item's aspect and
-    `norm(text)`; for a non-single aspect also one `same_as` names in the group with the item's aspect. A repeat adds
-    the scene as a source of a `model`/`memory` entry (at most SOURCES_PER_ENTRY, one per scene) and re-anchors it on
-    the earliest source.
+    Repeat, for any aspect: an entry of the place's merge group with the item's aspect and `norm(text)` that is current
+    for the scene (`current_entries`) or is a `model`/`memory` entry anchored later than the scene; for a non-single
+    aspect also one `same_as` names in the group with the item's aspect. A same-text entry anchored earlier but
+    superseded at the scene, or an `author`/`imported` one anchored later, is not a repeat. A repeat adds the scene as a
+    source of a `model`/`memory` entry (at most SOURCES_PER_ENTRY, one per scene) and re-anchors it on the earliest
+    source.
     Otherwise, a single-valued aspect looks at the entry current for the scene (`current_entries` over the merge group):
     none — add; one (its text differs) — an open conflict on the card holding it, whatever `same_as` says, unless the
     group has a conflict of the aspect and text already (open or kept; counted as a repeat). Other aspects: add.
@@ -129,7 +132,8 @@ def rerun_setting(cards: Sequence['StoryLocation'], scene_id: str, positions: Ma
     sources and open conflicts are retracted first, the items are applied, and only then does an entry still without
     sources go, with every conflict on it, and an open conflict of this scene not raised again. While the items are
     applied, an entry the retraction left without sources and a withdrawn conflict are not seen by the rule (not current,
-    not matched, not counted towards the cap, not known), so the decisions equal those on `retract_scene`'s cards; but
+    not matched, not known), so the decisions equal those on `retract_scene`'s cards, except that such an entry still
+    counts towards the cap until it is purged (a revival never takes a card over ENTRIES_PER_CARD); and
     an item with the aspect and `norm(text)` of such an entry of the group, and no visible repeat, is a repeat of that
     entry (before the current entry of a single aspect is looked at): it takes the source back and keeps its id, its
     place on the card and its conflicts; where the rule would raise a conflict with the aspect, `norm(text)` and entry
@@ -137,6 +141,13 @@ def rerun_setting(cards: Sequence['StoryLocation'], scene_id: str, positions: Ma
     kept others goes back to its index. An identical answer therefore leaves the cards equal to the input. Without an
     earlier run it equals `apply_setting`."""
     return _apply(_retract(cards,scene_id,positions),scene_id,positions,prose,places,refs,items,new_id)
+
+
+def _repeatable(entry: LocationEntry, now: set[str], positions: Mapping[str,int], position: int) -> bool:
+    """A same-text entry the item repeats: one current for the scene, or a `model`/`memory` entry anchored later."""
+    if entry.id in now:return True
+    anchor=anchor_position(entry,positions)
+    return entry.origin in ('model','memory') and anchor is not None and anchor>position
 
 
 def _apply(retraction: _Retraction, scene_id, positions, prose, places, refs, items, new_id) -> SettingOutcome:
@@ -151,9 +162,11 @@ def _apply(retraction: _Retraction, scene_id, positions, prose, places, refs, it
         view=state if not pending else {id:card.model_copy(update={'entries':[e for e in card.entries if e.id not in pending]})
                                         for id,card in state.items()}
         group=[(entry,gid) for gid in merge_group(view,card_id) for entry in view[gid].entries]
+        now={e.id for e in current_entries(view,[card_id],positions,position)[card_id]}
         target=refs.get(item.same_as) if item.same_as is not None and item.aspect not in SINGLE_ASPECTS else None
         same=next((e for e,_ in group if e.id==target and e.aspect==item.aspect),None) or next(
-            (e for e,_ in group if e.aspect==item.aspect and norm(e.text)==norm(text)),None)
+            (e for e,_ in group if e.aspect==item.aspect and norm(e.text)==norm(text) and _repeatable(e,now,positions,position)),
+            None)
         if same is not None:
             repeats+=1
             if (same.origin in ('model','memory') and len(same.sources)<SOURCES_PER_ENTRY
@@ -183,7 +196,7 @@ def _apply(retraction: _Retraction, scene_id, positions, prose, places, refs, it
                         id=new_id('lc_'),aspect=item.aspect,entry_id=current.id,text=text,quote=item.quote,scene_id=scene_id,
                         origin='memory',status='open'))
                 conflicts+=1;continue
-        if len(view[card_id].entries)>=ENTRIES_PER_CARD:over_cap+=1;continue
+        if len(state[card_id].entries)>=ENTRIES_PER_CARD:over_cap+=1;continue   # emptied entries count until purged
         state[card_id].entries.append(LocationEntry(
             id=new_id('le_'),aspect=item.aspect,text=text,availability='from_scene',available_from_scene_id=scene_id,
             origin='memory',sources=[EntrySource(scene_id=scene_id,quote=item.quote)]))

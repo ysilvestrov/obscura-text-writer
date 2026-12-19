@@ -4,7 +4,7 @@
     {
       "id": "LOCATION-ENTRIES-S01",
       "requirement": "LOCATION-ENTRIES",
-      "scope": "Модель відомості й межі за аспектом, джерела й доступність, ремонт однозначного аспекту найпізнішим якорем, відомість у кошику, розбіжність злиття незалежно від позиції сцени (власні відомості цілі, найраніший якір групи, згода текстів, однакові історії, транзитивне злиття), порожній payload без змін, міграція 008 (повний опис у `general`, порожній не переписується, лише з пробілів стає порожнім без відомості, версія 8); етап place_setting: повторний запуск сцени лишає підтверджену знову відомість з її id і розбіжностями інших сцен (зокрема «Лишити наявне»), а без джерел знімає її після застосування; `same_as` неоднозначного аспекту діє лише для відомості того самого аспекту; зниклий `same_as` однозначного аспекту не відкидає запису; несподіваний збій збирання контексту — у журнал, запуск іде далі; повтор за текстом — незалежно від якоря, для будь-якого аспекту (якір — найраніше джерело, джерело сцени повертається на своє місце); однаковий повторний запуск лишає власну розбіжність сцени з її id і не рухає ревізії; сцена з ключем, що втратила місця чи стала флешбеком, знімає свої сліди й ключ.",
+      "scope": "Модель відомості й межі за аспектом, джерела й доступність, ремонт однозначного аспекту найпізнішим якорем, відомість у кошику, розбіжність злиття незалежно від позиції сцени (власні відомості цілі, найраніший якір групи, згода текстів, однакові історії, транзитивне злиття), порожній payload без змін, міграція 008 (повний опис у `general`, порожній не переписується, лише з пробілів стає порожнім без відомості, версія 8); етап place_setting: повторний запуск сцени лишає підтверджену знову відомість з її id і розбіжностями інших сцен (зокрема «Лишити наявне»), а без джерел знімає її після застосування; `same_as` неоднозначного аспекту діє лише для відомості того самого аспекту; зниклий `same_as` однозначного аспекту не відкидає запису; несподіваний збій збирання контексту — у журнал, запуск іде далі; повтор за текстом — чинна для сцени відомість або пізніше заякорена `model`/`memory`, для будь-якого аспекту (якір — найраніше джерело, джерело сцени повертається на своє місце); витіснена раніша чи пізніша авторська відомість — не повтор; знята відомість рахується в межу 200 до очищення, а сховище не пише картки понад межу; однаковий повторний запуск лишає власну розбіжність сцени з її id і не рухає ревізії; сцена з ключем, що втратила місця чи стала флешбеком, знімає свої сліди й ключ.",
       "tests": [
         "tests/test_location_entries.py::test_entry_text_limit_by_aspect",
         "tests/test_location_entries.py::test_from_scene_needs_scene_and_timeless_has_none",
@@ -89,7 +89,12 @@
         "tests/storage/test_location_setting_store.py::test_scene_without_places_clears_its_traces",
         "tests/storage/test_location_setting_store.py::test_clearing_a_scene_without_traces_changes_nothing",
         "tests/generation/test_place_setting_run.py::test_scene_without_places_clears_its_traces",
-        "tests/generation/test_place_setting_run.py::test_scene_without_places_and_key_is_skipped_without_change"
+        "tests/generation/test_place_setting_run.py::test_scene_without_places_and_key_is_skipped_without_change",
+        "tests/test_location_setting.py::test_new_item_on_a_full_card_with_an_emptied_entry_is_over_cap",
+        "tests/test_location_setting.py::test_superseded_text_of_single_aspect_is_compared_with_the_current_entry",
+        "tests/test_location_setting.py::test_later_author_entry_with_same_text_is_not_a_repeat",
+        "tests/storage/test_location_setting_store.py::test_full_card_with_a_revived_entry_reads_back",
+        "tests/storage/test_location_setting_store.py::test_store_refuses_a_card_over_the_cap"
       ]
     },
     {

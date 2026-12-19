@@ -265,6 +265,44 @@ def test_clearing_a_scene_without_traces_changes_nothing(tmp_path):
     assert rows(repo, story, lid(story, 'Дім', 'Вітальня')) == [('floor', 'лінолеум', 'author', 'timeless', None, [])]
 
 
+def full_living(scene):
+    """199 author entries and the scene's own lamp, sourced by the scene alone: a card at the cap."""
+    lamp_entry = LocationEntry(id='le_lamp', aspect='lighting', text='настільна лампа', availability='from_scene',
+                               available_from_scene_id=scene.id, origin='memory',
+                               sources=[{'scene_id': scene.id, 'quote': 'На вікні стоїть лампа'}])
+    return [author(f'le_{n}', 'furniture', f'річ {n}') for n in range(199)] + [lamp_entry]
+
+
+def test_full_card_with_a_revived_entry_reads_back(tmp_path):
+    repo, story, scene, _ = book(tmp_path)
+    living = lid(story, 'Дім', 'Вітальня')
+    put(repo, story, living, *full_living(scene))
+    revision = repo.get_story(story.id).revision
+    assert apply(repo, story, scene, [floor(), lamp()], capture(repo, story, scene)) == result(repeats=1, over_cap=1)
+    assert repo.get_story(story.id).revision == revision
+    with repo.db.connection() as db:
+        assert store.load_locations(db, story.id)[living].entries == full_living(scene)
+
+
+def test_store_refuses_a_card_over_the_cap(tmp_path, monkeypatch):
+    """A defence behind the rule: an outcome with a card over ENTRIES_PER_CARD is never written."""
+    from storygen.location_setting import SettingOutcome
+    repo, story, scene, _ = book(tmp_path)
+    living = lid(story, 'Дім', 'Вітальня')
+    captured = capture(repo, story, scene)
+    with repo.db.connection() as db:
+        card = store.load_locations(db, story.id)[living]
+    overfull = card.model_copy(update={'entries': [author(f'le_{n}', 'furniture', f'річ {n}') for n in range(201)]})
+    monkeypatch.setattr('storygen.storage.location_setting.rerun_setting',
+                        lambda *args: SettingOutcome([overfull], 201, 0, 0, 0, 0))
+    revision = repo.get_story(story.id).revision
+    with pytest.raises(RuntimeError, match=f'^Картка {living} перевищила б межу 200 відомостей$'):
+        apply(repo, story, scene, [floor()], captured)
+    assert repo.get_story(story.id).revision == revision
+    assert repo.get_scene(scene.id).place_setting_key is None
+    assert rows(repo, story, living) == []
+
+
 def test_single_aspect_item_naming_an_entry_gone_since_the_context_goes_on(tmp_path):
     repo, story, scene, _ = book(tmp_path)
     put(repo, story, lid(story, 'Дім', 'Вітальня'), author('le_rug', 'floor', 'сірий килим'))

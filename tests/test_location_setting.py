@@ -369,6 +369,42 @@ def test_revival_on_a_full_card():
     assert counts(outcome)==(0,1,0,0,0)
 
 
+def test_new_item_on_a_full_card_with_an_emptied_entry_is_over_cap():
+    """The emptied «диван» still counts towards the cap until it is purged: the new «стіл» does not fit, the revived
+    «диван» keeps the card at 200."""
+    def full():
+        entries=[entry(f'e{n}','furniture',f'річ {n}') for n in range(200)]
+        entries[7]=entry('e7','furniture','диван',scene='s3',sources=[('s3','диван')])
+        return [card('kitchen',entries)]
+    outcome=rerun_setting(full(),'s3',POS,PROSE,{'l1':'kitchen'},{},
+                          [item('стіл',aspect='furniture',quote='диван'),item('диван',aspect='furniture',quote='диван')],ids())
+    assert outcome.cards==full()
+    assert counts(outcome)==(0,1,0,0,1)
+
+
+def test_superseded_text_of_single_aspect_is_compared_with_the_current_entry():
+    """Tile from s1, linoleum from s4 (a renovation); scene 6 says tile: a conflict against the linoleum."""
+    tile=entry('e1','floor','світла плитка',scene='s1')
+    lino=entry('e2','floor','лінолеум',scene='s4')
+    outcome=apply_setting([card('kitchen',[tile,lino])],'s6',{**POS,'s6':5},PROSE,{'l1':'kitchen'},{},
+                          [item('світла плитка')],ids())
+    assert rows(outcome.cards)==[('kitchen','e1','floor','світла плитка','memory','s1',[('s1','q')]),
+                                 ('kitchen','e2','floor','лінолеум','memory','s4',[('s4','q')])]
+    assert conflict_rows(outcome.cards)==[('kitchen','lc_1','floor','e2','світла плитка','світла плитка','s6','memory','open')]
+    assert counts(outcome)==(0,0,1,0,0)
+
+
+@pytest.mark.parametrize('aspect',['floor','furniture'])
+def test_later_author_entry_with_same_text_is_not_a_repeat(aspect):
+    """The author's tile from s5; scene 1 says tile: a new entry from s1, the author's stays as it is."""
+    later=entry('e1',aspect,'світла плитка',origin='author',scene='s5')
+    outcome=apply_setting([card('kitchen',[later])],'s1',POS,PROSE,{'l1':'kitchen'},{},[item('світла плитка',aspect=aspect)],
+                          ids())
+    assert rows(outcome.cards)==[('kitchen','e1',aspect,'світла плитка','author','s5',[]),
+                                 ('kitchen','le_1',aspect,'світла плитка','memory','s1',[('s1','світла плитка')])]
+    assert counts(outcome)==(1,0,0,0,0)
+
+
 def test_revival_across_merge_group():
     def cards():
         return [card('kitchen'),card('cuisine',[entry('e1','furniture','диван',scene='s3',sources=[('s3','диван')])],
