@@ -121,7 +121,8 @@
         "tests/mcp/test_bridge_story_start.py::test_import_sends_no_locations_part_when_it_is_blank",
         "tests/authoring/test_location_import.py::test_heading_without_a_path_names_the_line",
         "tests/authoring/test_location_import.py::test_deeper_heading_is_an_entry_line",
-        "tests/web/test_locations_ui.py::test_panel_rows"
+        "tests/web/test_locations_ui.py::test_panel_rows",
+        "tests/authoring/test_location_import.py::test_file_text_equal_to_a_kept_conflict_is_a_repeat"
       ],
       "manual": {
         "procedure": "docs/verification/manual.md#locations-panel",

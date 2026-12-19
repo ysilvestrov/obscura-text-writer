@@ -32,7 +32,7 @@ The `Location:` line of a scene plan names where the scene happens: `Location: L
 
 The Archivist marks records with the scene's places. When memory does not fit, a later scene in the same place, in a place that contains it or in one inside it gets those records, including the state of a character who is not in the scene. Records made before this change have no places.
 
-![The «Locations» page with a similar-name suggestion](../../images/site/en/locations-desktop.png)
+![The «Locations» page with a similar-name suggestion and place entries](../../images/site/en/locations-desktop.png)
 
 The cards are on the **Locations** page: open it with the map-pin button in the story header or with the **Story locations →** line at the bottom of the **Memory** tab of any scene. **← Return to scene** returns to the same scene. If you typed an entry and did not save it, Obscura asks before you leave the page. The page also has:
 
@@ -57,7 +57,7 @@ An entry is a short note about the lasting setting of a place: the floor, walls,
 - **The page** groups a card's entries by aspect and shows availability and origin ("author" or "from file"). **Add an entry** is on an unmerged card; **Change** and **Delete** (after confirmation) are on every entry, also on a merged card. An entry you change becomes the author's. The description of a place from an older Obscura became a "general" entry; if it had several lines, the edit field shows it on one line, **Save** stays disabled until you change something, and the first save turns line breaks into spaces.
 - **Conflicts.** If a `locations.md` file brought a different text for the floor, walls or ceiling than the place already has, the new proposal stands in the **Conflicts** section next to the existing entry: "Existing: … · New: …". For now they are read-only: actions on conflicts come in a later version, and until then the model sees the existing entry.
 - **Merge disagreement.** When merged cards have different texts for the floor, walls or ceiling, the merge target shows the line "Merge disagreement: …". The entries stay in their own cards; while the disagreement lasts, a scene sees the target's own entry (or, without one, the earliest), so resolve it by deleting the extra one.
-- **Compatibility.** A book with place entries cannot be opened by an older Obscura: going back to an older version is possible only from a backup.
+- **Irreversible.** Once this version of Obscura has opened your library, an older version cannot open the data folder. The only way back is a [backup](install.md#backup).
 
 #### The locations.md file
 
@@ -73,13 +73,13 @@ The window opens onto the yard.
 - The aspect is a key or a label in Ukrainian or English, case does not matter (`walls`, `Walls`, `стіни`). A line with an unknown prefix, a `###` line or any other line under a place becomes a "general" entry as a whole line; blank lines and an aspect without text are skipped.
 - Entries from the file apply from the start of the story. Add a change of setting from a particular scene on the Locations page.
 - Importing again does not duplicate entries with the same aspect and text. A file that adds nothing does not change the story and does not reach the journal.
-- A different text for the floor, walls or ceiling, when the place already has an entry of that aspect, becomes a conflict (see above); the same text as a conflict you already kept is a repeat.
-- The whole file is refused, with a line number, for an empty `##` heading without a path, an entry longer than 300 characters (2000 for "general"), or a card that would hold more than 200 entries (the message names the card).
+- A different text for the floor, walls or ceiling, when the place already has an entry of that aspect, becomes a conflict (see above); the same text as in an already recorded conflict is a repeat.
+- The whole file is refused: an empty `##` heading without a path or an entry longer than 300 characters (2000 for "general") with a line number; a card that would hold more than 200 entries with the card's name, without a line number.
 - The import does not ask about dependent scenes: drafts whose shown entries changed become outdated by themselves.
 
 The file result shows "New location entries: N. Conflicts: N. Repeats skipped: N."
 
-In the `Location:` line of the plan, separate places with a comma and nest a place with "/" from wider to narrower: `Location: House / Kitchen, Yard`. Write a place the same way every time: Obscura recognises the card and its entries by this path.
+In the `Location:` line of the plan, separate places with a comma and nest a place with "/" from wider to narrower: `Location: House / Kitchen, Garden / Gazebo`. Write a place the same way every time: Obscura recognises the card and its entries by this path.
 
 ## Timeline summaries
 

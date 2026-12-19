@@ -8,7 +8,7 @@ from storygen.application.settings import AppSettings
 from storygen.authoring.imports import ImportBatchFailure, SourceFile, import_sources
 from storygen.domain import StoryCreate
 from storygen.generation.context import build_context
-from storygen.location_entries import LocationEntry
+from storygen.location_entries import LocationConflict, LocationEntry
 from storygen.locations import location_id, normalize
 from storygen.locations_import import parse_locations
 from storygen.storage import locations as store
@@ -139,6 +139,24 @@ def test_file_against_an_existing_entry_gives_a_conflict_once(tmp_path):
     assert counts(again.files[0]) == ('imported', 0, 0, 1)
     assert conflicts(repo, story.id, 'Дім') == [('walls', 'білі', 'Стіни: білі', 'imported', None, 'open')]
     assert repo.get_story(story.id).revision == revision
+
+
+@pytest.mark.req('LOCATION-ENTRIES')
+def test_file_text_equal_to_a_kept_conflict_is_a_repeat(tmp_path):
+    repo, story = new_story(tmp_path)
+    import_sources(repo, story.id, [locations_file('## Дім\nстіни: сірі\n')])
+    card = cards(repo, story.id)[lid(story.id, 'Дім')]
+    kept = LocationConflict(id='lc_kept', aspect='walls', entry_id=card.entries[0].id, text='білі', quote='стіни: білі',
+                            origin='model', status='kept', scene_id=None)
+    with repo.db.connection() as db:
+        db.execute('BEGIN IMMEDIATE')
+        store._write(db, card.model_copy(update={'conflicts': [kept]}))
+    repo.db.bump_generation()
+    result = import_sources(repo, story.id, [locations_file('## Дім\nСтіни:  Білі.\n', 'second.md')])
+    assert counts(result.files[0]) == ('imported', 0, 0, 1)
+    held = cards(repo, story.id)[lid(story.id, 'Дім')]
+    assert ([(e.aspect, e.text) for e in held.entries], [(c.id, c.status) for c in held.conflicts]) == (
+        [('walls', 'сірі')], [('lc_kept', 'kept')])
 
 
 @pytest.mark.req('LOCATION-ENTRIES')

@@ -26,7 +26,7 @@ STORIES={
           'draft':'Анна відчинила скриньку на пристані й побачила конверт без підпису. Вітер з моря шарпав папір.',
           'characters':'## Анна\nДоглядачка маяка, уважна до дрібниць.\n\n## Петро\nРибалка, давній друг родини.\n',
           'location_label':'Локація','locations':['Маяк / ліхтарна','Пристань','Пристань біля маяка','Маяк'],
-          'location_description':('Маяк','Білий маяк на скелі; гвинтові сходи ведуть до ліхтарної.'),
+          'location_description':('Маяк',[('walls','Білений камінь, вологі від солоного вітру.'),('general','Білий маяк на скелі; гвинтові сходи ведуть до ліхтарної.')]),
           # VALID-LINKS-S15: the first scene's own brief, the author's prose of both scenes and the Auditor's verdicts.
           'brief1':'{"objective":"Анна оглядає маяк перед світанком","beats":["Анна піднімається до ліхтарної","Петро махає їй з пристані"],"constraints":[],"proposed_changes":[]}',
           'prose1':'Анна піднялася гвинтовими сходами до ліхтарної. Унизу, на пристані, Петро махав їй рукою.',
@@ -40,7 +40,7 @@ STORIES={
           'draft':'Anna opened the box on the pier and found an envelope with no signature. The sea wind tugged at the paper.',
           'characters':'## Anna\nThe lighthouse keeper, attentive to small things.\n\n## Peter\nA fisherman and an old friend of the family.\n',
           'location_label':'Location','locations':['Lighthouse / lamp room','Pier','Pier by the lighthouse','Lighthouse'],
-          'location_description':('Lighthouse','A white lighthouse on the rock; a spiral stair leads to the lamp room.'),
+          'location_description':('Lighthouse',[('walls','Whitewashed stone, damp with salt wind.'),('general','A white lighthouse on the rock; a spiral stair leads to the lamp room.')]),
           'brief1':'{"objective":"Anna inspects the lighthouse before dawn","beats":["Anna climbs to the lamp room","Peter waves to her from the pier"],"constraints":[],"proposed_changes":[]}',
           'prose1':'Anna climbed the spiral stair to the lamp room. Down on the pier, Peter waved to her.',
           'prose2':'Anna opened the box on the pier and found an envelope with no signature. She put it in her pocket and went home without reading it.',
@@ -63,13 +63,10 @@ def seed(data_dir,languages=('uk','en')):
         scenes=[repo.create_scene(story.id,SceneCreate(title=title,beats=f'{spec["hero"]}: {title.lower()}.\n{spec["location_label"]}: {place}'))
                 for title,place in zip(spec['scenes'],spec['locations'])]
         from storygen.locations import location_id,normalize
-        from storygen.location_entries import LocationEntry
-        from storygen.storage.locations import _write,change_locations,load_locations
-        path,text=spec['location_description'];card=location_id(story.id,normalize((path,)))
-        def describe(db):
-            held=load_locations(db,story.id)[card]
-            entry=LocationEntry(id='le_'+card[4:],aspect='general',text=text,availability='timeless',origin='author')
-            _write(db,held.model_copy(update={'entries':[entry]}))
+        from storygen.storage.locations import add_entry,change_locations
+        path,entries=spec['location_description'];card=location_id(story.id,normalize((path,)))
+        def describe(db):  # LOCATION-ENTRIES: the setting entries of the place, written the way the page writes them
+            for aspect,text in entries:add_entry(db,story.id,card,aspect,text,'timeless',None)
         change_locations(repo,story.id,repo.get_story(story.id).revision,describe)
         first,scene=scenes[0],scenes[1]
         first_brief=repo.save_version(story.id,first.id,'brief',spec['brief1'],[])
@@ -260,11 +257,11 @@ def capture(base,ids,languages):
                         page.goto(f'{base}/stories/{story}?scene={scene}&material=brief');page.wait_for_load_state('networkidle')
                         page.locator('#brief-form').wait_for(state='visible');shot(page,folder/'brief-form-desktop.png',shots)
                     if suffix=='desktop':
-                        # MEMORY-LOCATIONS-S12: the «Locations» page with a suggestion and a description.
+                        # MEMORY-LOCATIONS-S12: the «Locations» page with a suggestion and the entries of a place.
                         page.set_viewport_size({'width':1280,'height':2400})  # the whole page in one shot
                         page.goto(f'{base}/stories/{story}/locations?scene={scene}&material=memory');page.wait_for_load_state('networkidle')
                         section=page.locator('#locations-page')
-                        section.locator('.location-row').first.wait_for();section.locator('.location-description').first.locator('summary').click()
+                        section.locator('.location-row').first.wait_for();section.locator('.location-entry').first.wait_for()
                         page.wait_for_timeout(300)
                         section.screenshot(path=str(folder/'locations-desktop.png'));shots.append(folder/'locations-desktop.png')
                         page.set_viewport_size(viewport);page.goto(f'{base}/stories/{story}?scene={scene}&material=draft');page.wait_for_load_state('networkidle')
