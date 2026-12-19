@@ -11,7 +11,7 @@ export function stylistMode(scene){
 export function installStylistModeMenu(document,state,{api,json,notice,refresh}){
   const wrap=document.querySelector('#workspace-stylist-mode-wrap'),toggle=document.querySelector('#workspace-stylist-mode'),menu=document.querySelector('#workspace-stylist-mode-menu');
   if(!wrap||!toggle||!menu)return ()=>{};
-  const label=toggle.querySelector('.stylist-mode-label')||toggle,items=[...menu.querySelectorAll('[role="menuitemradio"]')];
+  const glyph=toggle.querySelector('.stylist-mode-icon'),items=[...menu.querySelectorAll('[role="menuitemradio"]')];
   let saving=false;
   const scene=()=>liveScene(state.scene,state.view?.scenes)||state.scene;
   const locked=()=>!!scene()?.outline_mode;
@@ -20,11 +20,12 @@ export function installStylistModeMenu(document,state,{api,json,notice,refresh})
   function sync(visible){
     if(visible!==undefined){wrap.hidden=!visible;if(!visible&&!menu.hidden)setOpen(false)}
     const current=stylistMode(scene()),name=()=>t(current==='errors'?'stylist.mode_errors':'stylist.mode_style');
-    uiText(label,'textContent',name);
+    // R20-WORKSPACE-ICONS: the chosen mode's icon and ▾; the title is the name, then the hint (or why it is locked).
+    if(glyph)glyph.className=`icon stylist-mode-icon icon-${current==='errors'?'spell-check':'wand-sparkles'}`;
     uiAttr(toggle,'aria-label',()=>t('stylist.mode_aria',{p0:name()}));
     const blocked=locked()||saving||state.dirty||state.saving;
     toggle.setAttribute('aria-disabled',String(blocked));
-    uiAttr(toggle,'title',()=>locked()?t('stylist.locked_outline'):t('stylist.mode_hint'));
+    uiAttr(toggle,'title',()=>`${t('stylist.mode_aria',{p0:name()})}\n${locked()?t('stylist.locked_outline'):t('stylist.mode_hint')}`);
     for(const item of items)item.setAttribute('aria-checked',String(item.dataset.mode===current));
   }
   async function choose(mode){

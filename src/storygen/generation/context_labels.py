@@ -25,21 +25,16 @@ LABELS: dict[str, dict[str, str]] = {
                            'en': 'DAY CHANGED: {before} → {after} ({name})\n'
                                  'Clothing, items carried and bodily state in "CORE STATE" are from the previous day and may no longer hold.'},
     'scene_locations': {'uk': 'ЛОКАЦІЇ СЦЕНИ', 'en': 'SCENE LOCATIONS'},
-    # LOCATION-DETAILS: what memory says about a place, under its line in the scene locations section.
-    'place_detail': {'uk': '  · у пам’яті: {text}', 'en': '  · in memory: {text}'},
-    'place_details_more': {'uk': '  · …ще {count} (сторінка «Локації»)', 'en': '  · …{count} more (Locations page)'},
+    # LOCATION-ENTRIES: the closing line when entries do not fit the limit of the scene locations section.
+    'location_entries_more': {'uk': '…ще {count} (сторінка «Локації»)', 'en': '…{count} more (Locations page)'},
     'allowed_location_ids': {'uk': 'ДОЗВОЛЕНІ LOCATION_IDS: додайте до нового запису location_ids місць цієї сцени, яких він стосується (порожній список — запис не про місце)',
                              'en': 'ALLOWED LOCATION_IDS: give a new record the location_ids of the places of this scene it is about (an empty list — not about a place)'},
-    'place_setting_rule': {'uk': 'Обстановку місця, що може змінитися (речі, меблі, освітлення, стан дверей), записуй станом без персонажів (character_ids []) з location_ids; зміну обстановки — update цього стану, а не новий запис.',
-                           'en': 'Record the setting of a place that may change (objects, furniture, lighting, the state of doors) as a state without characters (character_ids []) with location_ids; a change of the setting is an update of that state, not a new record.'},
     'allowed_participant_ids': {'uk': 'ДОЗВОЛЕНІ PARTICIPANT_IDS: додайте до нового факту, лінії чи події хронології participant_ids усіх персонажів, які діють у записі чи про яких у ньому йдеться (порожній список — якщо таких немає). Словник ID → ім’я:',
                                 'en': 'ALLOWED PARTICIPANT_IDS: give a new fact, thread or timeline event the participant_ids of every character who acts in it or whom it is about (an empty list if there are none). ID → name:'},
     # Wire v5 (the built-in prompt): one entity_ids list replaces the v4 tag fields, and a v4 key in add[i] is refused, so the
     # instructions name entity_ids; the v4 sentences above stay for custom /4 prompts.
     'allowed_location_ids_v5': {'uk': 'ДОЗВОЛЕНІ LOCATION_IDS: додайте до entity_ids нового запису ID місць цієї сцени, яких він стосується (жодного — запис не про місце)',
                                 'en': 'ALLOWED LOCATION_IDS: put into the entity_ids of a new record the IDs of the places of this scene it is about (none — not about a place)'},
-    'place_setting_rule_v5': {'uk': 'Обстановку місця, що може змінитися (речі, меблі, освітлення, стан дверей), записуй станом (category character_states), у якого в entity_ids лише ID місць; зміну обстановки — change з action update цього стану, а не новий запис.',
-                              'en': 'Record the setting of a place that may change (objects, furniture, lighting, the state of doors) as a state (category character_states) whose entity_ids hold only place IDs; a change of the setting is a change with action update of that state, not a new record.'},
     'allowed_participant_ids_v5': {'uk': 'ДОЗВОЛЕНІ PARTICIPANT_IDS: додайте до entity_ids нового факту, лінії чи події хронології ID усіх персонажів, які діють у записі чи про яких у ньому йдеться (жодного — якщо таких немає). Словник ID → ім’я:',
                                    'en': 'ALLOWED PARTICIPANT_IDS: put into the entity_ids of a new fact, thread or timeline event the IDs of every character who acts in it or whom it is about (none if there are none). ID → name:'},
     'allowed_ids': {'uk': 'ДОЗВОЛЕНІ CHARACTER_IDS ДЛЯ НОВИХ СТАНІВ', 'en': 'ALLOWED CHARACTER_IDS FOR NEW STATES'},

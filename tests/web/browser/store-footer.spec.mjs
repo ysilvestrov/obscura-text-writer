@@ -6,7 +6,7 @@ test('use as prose sits left of the primary action on the draft tab',async({page
   await page.goto(`/stories/${fixture.story_id}?scene=${fixture.scene_id}&material=draft`);
   const take=page.locator('#workspace-use-draft'),primary=page.locator('#workspace-primary');
   await expect(take).toBeVisible();
-  await expect(take).toHaveText(/Use as prose|Взяти як прозу/);
+  await expect(take).toHaveAccessibleName(/Use as prose|Взяти як прозу/);
   expect(await take.evaluate(el=>!!(el.compareDocumentPosition(document.querySelector('#workspace-primary'))&Node.DOCUMENT_POSITION_FOLLOWING))).toBe(true);
   expect(await take.evaluate(el=>el.closest('.editor-toolbar')!==null)).toBe(true);
   await page.locator('[data-mode="plan"]').click();

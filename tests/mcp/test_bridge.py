@@ -90,7 +90,7 @@ def test_import_without_plan_or_characters_is_refused(tmp_path):
     app, http = obscura(tmp_path)
     story = app.state.repo.create_story(StoryCreate(title='Маяк'))
     result = call(build_server(http), 'import_plan_and_characters', {'story_id': story.id, 'plan_markdown': '  '})
-    assert result.is_error and 'план або персонажів' in text(result)
+    assert result.is_error and 'Передайте план, персонажів або локації' in text(result)
     assert app.state.repo.context_view(story.id).list_scenes(story.id) == []
 
 

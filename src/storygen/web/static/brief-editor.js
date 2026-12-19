@@ -102,10 +102,10 @@ export function installBriefEditor({state,textEditor}){
       if(blocked)saveButton.disabled=true;
       else if(saveButton.dataset.briefBlocked)saveButton.disabled=false;
       if(blocked)saveButton.dataset.briefBlocked='1';else delete saveButton.dataset.briefBlocked;
-      uiAttr(saveButton,'title',()=>blocked?t('brief_form.need_beat'):'');
+      uiAttr(saveButton,'title',()=>blocked?`${t('m_bf610d493cb4')}\n${t('brief_form.need_beat')}`:t('m_bf610d493cb4'));  // R20-WORKSPACE-ICONS: the name first
     }else if(saveButton.dataset.briefBlocked){
       // Leaving the form (advanced JSON, another tab) gives Save back the state the workspace would give it.
-      delete saveButton.dataset.briefBlocked;uiAttr(saveButton,'title',()=>'');
+      delete saveButton.dataset.briefBlocked;uiAttr(saveButton,'title',()=>t('m_bf610d493cb4'));
       saveButton.disabled=!!state.saving||state.bufferOrigin==='history'||['history','blueprint','review'].includes(state.mode);
     }
   }

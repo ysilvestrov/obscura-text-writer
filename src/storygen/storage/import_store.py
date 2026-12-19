@@ -23,7 +23,7 @@ def publish_import(repo,story_id,expected_revision,publication):
         story=repo._active_story(db,story_id)
         if story.revision!=expected_revision:raise RevisionConflict('Матеріали вже змінено; імпорт файла не застосовано')
         metadata=dict(publication.metadata)
-        if metadata.get('kind') not in {'source_plan','source_characters'}:raise ValueError('Невірний тип джерела')
+        if metadata.get('kind') not in {'source_plan','source_characters','source_locations'}:raise ValueError('Невірний тип джерела')
         _material(repo,db,story_id,metadata['version_id'],metadata['kind'])
         repo.files.read(metadata['relative_path'],metadata['sha256'])
         protected={metadata['version_id']}
@@ -87,8 +87,14 @@ def publish_import(repo,story_id,expected_revision,publication):
             placed_story,pending,structure_warnings=place_imported(current,active,placed,publication.structured,known)
             repo._save_story(db,placed_story)
         else:pending,structure_warnings=[],[]
-        metadata.update(created_scene_count=len(created),created_character_count=created_cards)
+        counts={}
+        if publication.locations_markdown is not None:
+            # LOCATION-ENTRIES: cards of the paths and the file's entries, in this transaction (a refusal rolls it back).
+            from .locations import import_entries
+            merge=import_entries(db,story_id,publication.locations_markdown)
+            counts=dict(added_entries=merge.added_entries,conflicts=merge.added_conflicts,skipped_repeats=merge.skipped_repeats)
+        metadata.update(created_scene_count=len(created),created_character_count=created_cards,**counts)
         db.execute('INSERT INTO source_files VALUES(?,?,?)',(metadata['id'],story_id,json.dumps(metadata,ensure_ascii=False)))
         if cards:sync_story_cast(repo,db,story_id)
         story=repo._touch_story(db,story_id)
-        return ImportPublicationResult(revision=story.revision,created_scene_ids=created,pending_protagonists=pending,warnings=structure_warnings)
+        return ImportPublicationResult(revision=story.revision,created_scene_ids=created,pending_protagonists=pending,warnings=structure_warnings,**counts)

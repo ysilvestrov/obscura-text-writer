@@ -62,7 +62,30 @@ def test_templates_match_static_files(tmp_path, language, suffix):
     data = ok(call(build_server(http), 'get_templates', {'language': language}))
     assert data['plan_markdown'] == (TEMPLATES / f'story-plan{suffix}.md').read_text(encoding='utf-8')
     assert data['characters_markdown'] == (TEMPLATES / f'characters{suffix}.md').read_text(encoding='utf-8')
+    assert data['locations_markdown'] == (TEMPLATES / f'locations{suffix}.md').read_text(encoding='utf-8')
     assert 'import_plan_and_characters' in data['hint']
+
+
+@pytest.mark.req('LOCATION-ENTRIES')
+def test_import_locations_markdown_matches_the_form(tmp_path):
+    app, http = obscura(tmp_path)
+    story = app.state.repo.create_story(StoryCreate(title='Маяк'))
+    data = ok(call(build_server(http), 'import_plan_and_characters', {'story_id': story.id, 'locations_markdown': '## Маяк\nстіни: білі\n'}))
+    assert [(f['name'], f['kind'], f['status'], f['added_entries'], f['conflicts'], f['skipped_repeats']) for f in data['files']] == [
+        ('locations.md', 'source_locations', 'imported', 1, 0, 0)]
+
+
+@pytest.mark.req('LOCATION-ENTRIES')
+def test_import_sends_no_locations_part_when_it_is_blank():
+    seen = []
+
+    def record(request):
+        seen.append((request.url.path, request.read()))
+        return httpx.Response(200, json={})
+    server = build_server(httpx.Client(base_url='http://127.0.0.1:8765', transport=httpx.MockTransport(record)))
+    call(server, 'import_plan_and_characters', {'story_id': 'story1', 'plan_markdown': 'Сцена 1: Лист', 'locations_markdown': ' \n'})
+    assert [path for path, _ in seen] == ['/api/stories/story1/sources']
+    assert (b'name="locations"' in seen[0][1], b'name="plan"' in seen[0][1]) == (False, True)
 
 
 @pytest.mark.req('MCP-BRIDGE')

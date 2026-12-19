@@ -27,3 +27,24 @@ def test_ai_involvement_radio_sits_in_a_row_with_its_caption():
     row = rule(css, '#publication-ai-involvement .checkbox')
     assert ('display: flex' in row, 'align-items: center' in row) == (True, True)
     assert 'width: auto' in rule(css, '#publication-ai-involvement .checkbox input')
+
+
+TOOLBAR_ICONS = ['save', 'refresh-cw', 'list-ordered', 'clipboard-list', 'feather', 'list-tree', 'sparkles', 'file-check-2',
+                 'wand-sparkles', 'spell-check', 'file-pen-line', 'ghost', 'check-check', 'brain', 'arrow-right', 'book-up-2',
+                 'x', 'pencil']
+
+
+def test_toolbar_icon_classes_point_at_shipped_files():
+    """R20-WORKSPACE-ICONS: every toolbar icon class names a stroke SVG that ships in static/icons."""
+    css = (STATIC / 'app.css').read_text(encoding='utf-8')
+    for name in TOOLBAR_ICONS:
+        assert f'.icon-{name} {{ --icon: url(/static/icons/{name}.svg); }}' in css, name
+        svg = (STATIC / 'icons' / f'{name}.svg').read_text(encoding='utf-8')
+        assert ('viewBox="0 0 24 24"' in svg, 'stroke="currentColor"' in svg, '<script' in svg) == (True, True, False), name
+
+
+def test_unsaved_dot_sits_on_the_primary_button():
+    """R20-WORKSPACE-ICONS: «Зберегти й …» is a dot in the primary button's corner, not words."""
+    css = (STATIC / 'app.css').read_text(encoding='utf-8')
+    dot = rule(css, '#workspace-primary.has-unsaved::after')
+    assert ('position: absolute' in dot, 'border-radius: 50%' in dot, 'var(--unsaved-dot)' in dot) == (True, True, True)

@@ -1,9 +1,8 @@
 """MEMORY-LOCATIONS API (#67): location cards of a story, merge, split, dismissed suggestions, the author's description
-removing a model's place from a scene (R-51), glued place names and LOCATION-DETAILS marks of memory records as place
-details (mode, hidden at a place, move to the description)."""
+removing a model's place from a scene (R-51), glued place names and the setting entries of a card (LOCATION-ENTRIES)."""
 from typing import Literal
 
-from fastapi import APIRouter, Request
+from fastapi import APIRouter, HTTPException, Request
 from pydantic import Field
 
 from ..domain import DomainModel
@@ -40,11 +39,27 @@ class Unglue(Change):
 
 
 class Description(Change):
-    description: str = Field(max_length=DESCRIPTION_LIMIT)
+    description: str
+
+
+class EntryBody(Change):
+    # Plain strings: an unknown aspect or a long text is the store's 400 with the catalog text, not a 422.
+    aspect: str = Field(max_length=64)
+    text: str
+    availability: Literal['timeless','from_scene']
+    available_from_scene_id: str | None = Field(default=None, max_length=64)
 
 
 def change(request, story_id, body, action):
     return store.change_locations(request.app.state.repo, story_id, body.expected_revision, action)
+
+
+def entry_change(request, story_id, body, action):
+    """An entry refusal raised inside the transaction rolls it back and answers with the catalog text as it is."""
+    try:
+        return change(request, story_id, body, action)
+    except store.EntryRefused as refused:
+        raise HTTPException(refused.status, str(refused)) from None
 
 
 @router.get('/api/stories/{story_id}/locations')
@@ -92,39 +107,21 @@ def remove_from_scene(story_id: str, location_id: str, body: SceneChange, reques
 
 @router.put('/api/stories/{story_id}/locations/{location_id}')
 def describe(story_id: str, location_id: str, body: Description, request: Request):
-    return change(request, story_id, body, lambda db: store.set_description(db, story_id, location_id, body.description))
+    raise HTTPException(400, 'Опис локації замінено відомостями')
 
 
-class DetailMode(Change):
-    mode: Literal['auto', 'shown', 'hidden']
+@router.post('/api/stories/{story_id}/locations/{location_id}/entries')
+def add_entry(story_id: str, location_id: str, body: EntryBody, request: Request):
+    return entry_change(request, story_id, body, lambda db: store.add_entry(
+        db, story_id, location_id, body.aspect, body.text, body.availability, body.available_from_scene_id))
 
 
-class DetailHidden(Change):
-    hidden: bool
+@router.put('/api/stories/{story_id}/locations/{location_id}/entries/{entry_id}')
+def edit_entry(story_id: str, location_id: str, entry_id: str, body: EntryBody, request: Request):
+    return entry_change(request, story_id, body, lambda db: store.edit_entry(
+        db, story_id, location_id, entry_id, body.aspect, body.text, body.availability, body.available_from_scene_id))
 
 
-class DetailMove(Change):
-    text: str | None = Field(None, max_length=DESCRIPTION_LIMIT)
-
-
-def mark_response(story, claim_id):
-    mark = story.location_detail_marks.get(claim_id)
-    return {'story_revision': story.revision, 'claim_id': claim_id, 'mark': mark.model_dump() if mark else None}
-
-
-@router.put('/api/stories/{story_id}/location-details/{claim_id}')
-def put_detail_mode(story_id: str, claim_id: str, body: DetailMode, request: Request):
-    story = request.app.state.repo.set_location_detail_mark(story_id, claim_id, body.mode, body.expected_revision)
-    return mark_response(story, claim_id)
-
-
-@router.put('/api/stories/{story_id}/locations/{location_id}/details/{claim_id}')
-def put_detail_hidden(story_id: str, location_id: str, claim_id: str, body: DetailHidden, request: Request):
-    story = request.app.state.repo.set_location_detail_mark(story_id, claim_id, None, body.expected_revision,
-                                                            location_id=location_id, hidden=body.hidden)
-    return mark_response(story, claim_id)
-
-
-@router.post('/api/stories/{story_id}/locations/{location_id}/details/{claim_id}/to-description')
-def detail_to_description(story_id: str, location_id: str, claim_id: str, body: DetailMove, request: Request):
-    return request.app.state.repo.move_location_detail(story_id, location_id, claim_id, body.text, body.expected_revision)
+@router.delete('/api/stories/{story_id}/locations/{location_id}/entries/{entry_id}')
+def delete_entry(story_id: str, location_id: str, entry_id: str, body: Change, request: Request):
+    return entry_change(request, story_id, body, lambda db: store.delete_entry(db, story_id, location_id, entry_id))

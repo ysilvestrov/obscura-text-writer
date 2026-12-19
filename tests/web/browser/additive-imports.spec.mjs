@@ -194,3 +194,25 @@ test('journal retains actual import counts after reload and marks old counts unk
   await expect(first).toContainText('Кількість для цього імпорту невідома');
   await expect(first).not.toContainText('Нові сцени: 0');
 });
+
+// LOCATION-ENTRIES: a locations.md file goes through the same form; its counts, its journal row and a refusal naming the line.
+test('locations file imports entries, reports repeats and a refused line',async({page,request})=>{
+  const f=await(await request.post('/test-fixture')).json();
+  await page.goto(`/stories/${f.story_id}`);
+  await page.locator('[data-ui-locale="en"]').click();
+  await expect(page.locator('.import-template-links a[download="obscura-locations.md"]')).toHaveText('Locations (.md)');
+  const file='## Дім / Кухня\nстіни: сірі\nстіни: білі\nмеблі: стіл\n';
+  await uploadFile(page,'locations','places.md',file);
+  await expect(page.locator('#import-results .import-file-result')).toHaveText(/places\.md.*New location entries: 2\. Conflicts: 1\. Repeats skipped: 0\./);
+  expect(await page.locator('#import-sources [name=locations]').evaluate(e=>e.files.length)).toBe(0);
+  const row=page.locator('.source-record').filter({hasText:'places.md'});
+  await expect(row.locator('span').first()).toHaveText('Locations');
+  await expect(row.locator('.source-counts')).toHaveText('New location entries: 2. Conflicts: 1. Repeats skipped: 0.');
+  await uploadFile(page,'locations','again.md',file);
+  await expect(page.locator('#import-results .import-file-result')).toHaveText(/again\.md.*New location entries: 0\. Conflicts: 0\. Repeats skipped: 3\./);
+  await expect(page.locator('.source-record').filter({hasText:'again.md'})).toHaveCount(0);
+  await uploadFile(page,'locations','long.md','## Дім\n\nстіни: '+'с'.repeat(301)+'\n');
+  await expect(page.locator('#import-results .import-file-result')).toContainText('Line 3: the entry is longer than 300 characters');
+  await page.locator('[data-ui-locale="uk"]').click();
+  await expect(page.locator('#import-results .import-file-result')).toContainText('Рядок 3: відомість довша за 300 знаків');
+});

@@ -13,29 +13,24 @@ PROSE_LANGUAGE_SCOPES = frozenset({'draft', 'prose_edit', 'patches', 'author_rew
 # stay byte for byte the same; a missing selector is never compared.
 LOCATION_SCOPES = frozenset({'memory', 'brief', 'draft', 'prose_edit', 'author_text', 'author_rewrite'})
 LOCATION_CONTEXT_SCOPES = frozenset({'brief', 'draft', 'prose_edit', 'author_rewrite'})
-# LOCATION-DETAILS: the same scopes also carry scene/location_details (the «у пам’яті» lines under the places), written also as {} for a scene with shown locations but no details yet (§4).
+# A snapshot saved before LOCATION-ENTRIES may carry scene/location_details or scene/location_context; they are never
+# written or compared any more.
 
 
 def location_selectors(view, scene, scope, select):
-    from .locations import scene_neighbourhood, shown_locations, view_locations
-    cards=view_locations(view)
-    near=scene_neighbourhood(cards,scene.location_ids)
+    from .locations import entries_value, scene_entry_rows, scene_neighbourhood, view_locations
+    near=scene_neighbourhood(view_locations(view),scene.location_ids)
     if near:select('scene',scene.id,'location_neighbourhood',near)
-    shown=shown_locations(cards,scene.location_ids) if scope in LOCATION_CONTEXT_SCOPES else []
-    if shown:
-        select('scene',scene.id,'location_context',dict(shown))  # path -> description
-        # LOCATION-DETAILS: the details shown under those places; {} too (a detail may appear later). Compared only for
-        # non-current versions (a draft follows location_context), a snapshot without it is never compared.
-        from .location_details import location_details_value
-        select('scene',scene.id,'location_details',location_details_value(view,scene.id))
+    shown=entries_value(scene_entry_rows(view,scene)) if scope in LOCATION_CONTEXT_SCOPES else {}
+    if shown:select('scene',scene.id,'location_entries',shown)  # path -> sorted [aspect, text]
 
 
 def location_value(view, owner, field):
-    from .locations import scene_neighbourhood, shown_locations, view_locations
-    scene=view.peek_scene(owner);cards=view_locations(view)
+    from .locations import entries_value, scene_entry_rows, scene_neighbourhood, view_locations
+    scene=view.peek_scene(owner)
     if field=='location_ids':return list(scene.location_ids)
-    if field=='location_neighbourhood':return scene_neighbourhood(cards,scene.location_ids)
-    return dict(shown_locations(cards,scene.location_ids))
+    if field=='location_neighbourhood':return scene_neighbourhood(view_locations(view),scene.location_ids)
+    return entries_value(scene_entry_rows(view,scene))
 
 
 # SCENE-NARRATOR: the scopes whose request carries «ОПОВІДАЧ СЦЕНИ» (an external MCP draft adds it in _manual_snapshot).
@@ -343,11 +338,8 @@ def selector_value(view, selector: DependencySelector):
     if kind=='scene' and field=='narrator':
         from ..narration import effective_narrator, narrator_value
         return narrator_value(effective_narrator(view.peek_scene(owner), core_cards(view, view.peek_story(view.story.id)))[0])
-    if kind=='scene' and field in {'location_ids','location_neighbourhood','location_context'}:
+    if kind=='scene' and field in {'location_ids','location_neighbourhood','location_entries'}:
         return location_value(view, owner, field)
-    if kind=='scene' and field=='location_details':
-        from .location_details import location_details_value
-        return location_details_value(view, owner)
     if kind=='scene' and field=='prose_language':
         from ..language import prose_language
         return prose_language(view.peek_story(view.story.id), view.peek_scene(owner))
@@ -401,8 +393,9 @@ def rating_fallback(view, snapshot: DependencySnapshot) -> tuple[bool, Dependenc
 
 
 def legacy_selectors(snapshot: DependencySnapshot, selectors: list) -> list:
-    """Implicit selectors of snapshots recorded before a selector existed (STORY-LANGUAGE-S04 for prose language)."""
-    selectors=list(selectors)
+    """Implicit selectors of snapshots recorded before a selector existed (STORY-LANGUAGE-S04 for prose language); a retired
+    selector (scene/location_details of LOCATION-DETAILS, scene/location_context) is dropped, so an old version is not made stale by it."""
+    selectors=[s for s in selectors if not (s.kind=='scene' and s.field in {'location_details','location_context'})]
     if snapshot.scope in PROSE_LANGUAGE_SCOPES and not any(s.field=='prose_language' for s in selectors):
         # Snapshots from before #32 were all built for Ukrainian prose; patches record only the scene's draft head.
         owner=next((s.owner_id for s in selectors if s.kind=='scene' and s.field=='title'),None) or next(

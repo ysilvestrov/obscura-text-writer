@@ -4,6 +4,8 @@ import json
 from pydantic import Field
 
 from ..domain import DomainModel, now
+from ..location_entries import (ASPECTS, ENTRIES_PER_CARD, ENTRY_TEXT_LIMIT, GENERAL_TEXT_LIMIT, SINGLE_ASPECTS,
+                               LocationConflict, LocationEntry, anchor_position, kept_rows, merge_disagreements, norm)
 from ..locations import DESCRIPTION_LIMIT, Place, canonical, location_id, normalize, parse_locations, prefixes, similar
 
 
@@ -16,6 +18,9 @@ class StoryLocation(DomainModel):
     merged_into: str | None = None
     description: str = Field(default='', max_length=DESCRIPTION_LIMIT)
     created_at: str
+    # LOCATION-ENTRIES: stable setting of the place; empty lists stay out of the payload (older cards unchanged).
+    entries: list[LocationEntry] = Field(default_factory=list,max_length=ENTRIES_PER_CARD,exclude_if=lambda value: not value)
+    conflicts: list[LocationConflict] = Field(default_factory=list,exclude_if=lambda value: not value)
 
 
 def place(card: StoryLocation) -> Place:
@@ -46,6 +51,21 @@ def ensure_locations(db, story_id: str, paths) -> list[str]:
             parent=id
         leaves.append(parent)
     return leaves
+
+
+def import_entries(db, story_id: str, markdown: str):
+    """LOCATION-ENTRIES (import): the cards of the file's paths (`ensure_locations`) and its entries and conflicts on
+    their canonical cards and its conflicts on the cards holding their entries (`merge_places`), on the caller's write
+    transaction. Returns the `ImportMerge`."""
+    from ..locations_import import merge_places, parse_locations, place_parts
+    merge=merge_places(load_locations(db,story_id),story_id,markdown)
+    ensure_locations(db,story_id,[parts for parts in (place_parts(p.path) for p in parse_locations(markdown)) if parts])
+    cards=load_locations(db,story_id)
+    for card_id in sorted(merge.entries.keys()|merge.conflicts.keys()):
+        card=cards[card_id]
+        _write(db,card.model_copy(update={'entries':[*card.entries,*merge.entries.get(card_id,[])],
+                                          'conflicts':[*card.conflicts,*merge.conflicts.get(card_id,[])]}))
+    return merge
 
 
 def catalogue_cards(cards: dict[str,StoryLocation]) -> list[StoryLocation]:
@@ -152,10 +172,20 @@ def split_location(db, story_id: str, id: str):
     _write(db,_card(db,story_id,id).model_copy(update={'merged_into':None}))
 
 
-def set_description(db, story_id: str, id: str, text: str):
-    text=text.strip()
-    if len(text)>DESCRIPTION_LIMIT:raise ValueError(f'Опис локації довший за {DESCRIPTION_LIMIT} знаків')
-    _write(db,_card(db,story_id,id).model_copy(update={'description':text}))
+def backfill_entries(db):
+    """Migration 008: a description becomes one `general` entry (timeless, the author's, its text stripped) and the
+    description is emptied; a whitespace-only description is only emptied (no entry); a card without a description
+    is not rewritten."""
+    import hashlib
+    for row in db.execute('SELECT payload FROM story_locations ORDER BY rowid').fetchall():
+        card=StoryLocation.model_validate_json(row[0])
+        if not card.description:continue
+        text=card.description.strip()
+        if not text:
+            _write(db,card.model_copy(update={'description':''}));continue
+        id='le_'+hashlib.sha256((card.id+':description').encode('utf-8')).hexdigest()[:24]
+        entry=LocationEntry(id=id,aspect='general',text=text,availability='timeless',origin='author')
+        _write(db,card.model_copy(update={'description':'','entries':[entry,*card.entries]}))
 
 
 GLUE_LIMIT, GLUE_MIN, GLUE_MAX = 500, 3, 200
@@ -305,9 +335,23 @@ def scene_cards(cards: dict[str,StoryLocation], location_ids) -> list[str]:
     return out
 
 
-def shown_locations(cards: dict[str,StoryLocation], location_ids) -> list[list[str]]:
-    """[path, description] of scene_cards: what «ЛОКАЦІЇ СЦЕНИ» shows."""
-    return [[cards[id].path,cards[id].description] for id in scene_cards(cards,location_ids)]
+def entry_rows(cards: dict[str,StoryLocation], scenes, scene):
+    """[(path, entries)] of scene_cards: the setting entries available to the scene (LOCATION-ENTRIES) under each place.
+    `scenes` are the active scenes of the book: their positions place the anchors of entries."""
+    from ..location_entries import current_entries
+    ids=scene_cards(cards,scene.location_ids)
+    entries=current_entries(cards,ids,{s.id:s.position for s in scenes},scene.position)
+    return [(cards[id].path,entries[id]) for id in ids]
+
+
+def scene_entry_rows(view, scene):
+    return entry_rows(view_locations(view),view.peek_scenes(scene.story_id),scene)
+
+
+def entries_value(rows) -> dict[str,list[list[str]]]:
+    """The `scene/location_entries` selector value: path -> sorted [aspect, text] of the shown entries, those the
+    prompt keeps under its 2000-character limit (`kept_rows`); a card whose entries were all cut is `path: []`."""
+    return {path:sorted([entry.aspect,entry.text] for entry in entries) for path,entries in kept_rows(rows)}
 
 
 def backfill(db):
@@ -331,8 +375,7 @@ def locations_view(repo, story_id: str) -> dict:
             if id in scenes:scenes[id].append({'id':scene.id,'position':scene.position,'title':scene.title,
                                                'source':scene.location_source})
     from ..locations import glue_key
-    from .location_memory import location_memory
-    memory=location_memory(view,story,cards)
+    positions={scene.id:scene.position for scene in view.peek_scenes(story_id)}
     with repo.db.connection() as db:
         pairs=suggestions(db,story_id);candidates=glue_candidates(db,story_id)
     return {'story_revision':story.revision,
@@ -340,9 +383,102 @@ def locations_view(repo, story_id: str) -> dict:
             'glue_candidates':candidates,
             'locations':[{'id':c.id,'path':c.path,'parent_id':c.parent_id,'merged_into':c.merged_into,
                           'target_path':cards[canonical(merged,c.id)].path if c.merged_into else None,
-                          'description':c.description,'scenes':scenes[c.id],
-                          'memory':memory[c.id][0],'memory_more':memory[c.id][1]} for c in cards.values()],
+                          'scenes':scenes[c.id],'entries':_entry_view(c,positions),
+                          'conflicts':[{'id':x.id,'aspect':x.aspect,'entry_id':x.entry_id,'text':x.text,'quote':x.quote,
+                                        'origin':x.origin} for x in c.conflicts if x.status=='open'],
+                          'disagreements':[] if c.merged_into else sorted(merge_disagreements(cards,c.id))}
+                         for c in cards.values()],
             'suggestions':[{'a':a,'b':b,'a_path':cards[a].path,'b_path':cards[b].path} for a,b in pairs]}
+
+
+def _entry_view(card: StoryLocation, positions: dict[str,int]) -> list[dict]:
+    """The card's own entries in ASPECTS order, then by anchor (timeless first, an anchor in the trash or gone last),
+    then by id; `anchor_trashed` marks a from_scene entry whose anchor is not an active scene of the story."""
+    def key(entry):
+        anchor=anchor_position(entry,positions)
+        return (ASPECTS.index(entry.aspect),anchor is None,anchor or 0,entry.id)
+    return [{'id':e.id,'aspect':e.aspect,'text':e.text,'availability':e.availability,
+             'available_from_scene_id':e.available_from_scene_id,'origin':e.origin,
+             'anchor_trashed':anchor_position(e,positions) is None} for e in sorted(card.entries,key=key)]
+
+
+class EntryRefused(ValueError):
+    """A refused entry change (LOCATION-ENTRIES): the route answers `status` with the text as it is in the catalog."""
+    def __init__(self, text: str, status: int = 400):
+        super().__init__(text);self.status=status
+
+
+def _entry_fields(db, story_id: str, aspect: str, text: str, availability: str, scene_id: str | None) -> dict:
+    """Checked fields of an entry the author writes; raises EntryRefused before anything is written."""
+    text=(text or '').strip()
+    if not text:raise EntryRefused('Порожня відомість')
+    if len(text.splitlines())>1:raise EntryRefused('Відомість — один рядок')
+    if aspect not in ASPECTS:raise EntryRefused('Невідомий аспект')
+    if len(text)>(GENERAL_TEXT_LIMIT if aspect=='general' else ENTRY_TEXT_LIMIT):raise EntryRefused('Відомість задовга')
+    if availability=='timeless':
+        scene_id=None   # a timeless entry has no anchor; a sent one is dropped
+    else:
+        from ..domain import Scene
+        row=db.execute('SELECT payload FROM scenes WHERE id=? AND story_id=?',(scene_id or '',story_id)).fetchone()
+        if row is None or Scene.model_validate_json(row[0]).trashed_at:raise EntryRefused('Сцена недоступна')
+    return {'aspect':aspect,'text':text,'availability':availability,'available_from_scene_id':scene_id}
+
+
+def _entry_card(db, story_id: str, card_id: str) -> StoryLocation:
+    cards=load_locations(db,story_id)
+    if card_id not in cards:raise EntryRefused('Невідома локація',404)
+    return cards[card_id]
+
+
+def _entry_unique(card: StoryLocation, fields: dict, entry_id: str | None = None):
+    """Refuses an entry that repeats another of the card (same aspect, `norm(text)` and start) and a single-valued
+    aspect the card already has from the same start: one of the two would win only by its id."""
+    same=[e for e in card.entries if e.id!=entry_id and e.aspect==fields['aspect']
+          and e.available_from_scene_id==fields['available_from_scene_id']]
+    if any(norm(e.text)==norm(fields['text']) for e in same):raise EntryRefused('Така відомість уже є')
+    if same and fields['aspect'] in SINGLE_ASPECTS:
+        raise EntryRefused('Для цього аспекту вже є відомість із тим самим початком; змініть її')
+
+
+def add_entry(db, story_id: str, card_id: str, aspect: str, text: str, availability: str, scene_id: str | None) -> str:
+    """LOCATION-ENTRIES: a new author entry without sources on an unmerged card; returns its id."""
+    import secrets
+    card=_entry_card(db,story_id,card_id)
+    if card.merged_into:raise EntryRefused('Картку злито')
+    fields=_entry_fields(db,story_id,aspect,text,availability,scene_id);_entry_unique(card,fields)
+    if len(card.entries)>=ENTRIES_PER_CARD:raise EntryRefused(f'У картці вже {ENTRIES_PER_CARD} відомостей')
+    entry=LocationEntry(id='le_'+secrets.token_hex(12),origin='author',**fields)
+    _write(db,card.model_copy(update={'entries':[*card.entries,entry]}))
+    return entry.id
+
+
+def _entry_index(card: StoryLocation, entry_id: str) -> int:
+    for index,entry in enumerate(card.entries):
+        if entry.id==entry_id:return index
+    raise EntryRefused('Відомість не знайдено',404)
+
+
+def edit_entry(db, story_id: str, card_id: str, entry_id: str, aspect: str, text: str, availability: str,
+               scene_id: str | None):
+    """The author's edit keeps the entry's id and sources and makes it the author's; it drops the entry's conflicts on
+    another aspect or with the new text."""
+    card=_entry_card(db,story_id,card_id);index=_entry_index(card,entry_id)
+    old=card.entries[index]
+    fields=_entry_fields(db,story_id,aspect,text,availability,scene_id);_entry_unique(card,fields,entry_id)
+    entries=list(card.entries);entries[index]=LocationEntry(id=old.id,origin='author',sources=old.sources,**fields)
+    # A conflict of the entry on another aspect no longer applies to it, and one with the new text is settled by the
+    # author's edit: both are dropped, open or kept. Conflicts on other entries stay.
+    conflicts=[c for c in card.conflicts if c.entry_id!=entry_id
+               or (c.aspect==fields['aspect'] and norm(c.text)!=norm(fields['text']))]
+    _write(db,card.model_copy(update={'entries':entries,'conflicts':conflicts}))
+
+
+def delete_entry(db, story_id: str, card_id: str, entry_id: str):
+    """Removes the entry and every conflict of the card on it, open or kept (spec 4.2: a conflict whose entry is gone
+    is dropped)."""
+    card=_entry_card(db,story_id,card_id);index=_entry_index(card,entry_id)
+    _write(db,card.model_copy(update={'entries':[e for i,e in enumerate(card.entries) if i!=index],
+                                      'conflicts':[c for c in card.conflicts if c.entry_id!=entry_id]}))
 
 
 def change_locations(repo, story_id: str, expected_revision: int, action) -> dict:
@@ -363,7 +499,7 @@ def change_locations(repo, story_id: str, expected_revision: int, action) -> dic
 
 
 def _shown_by_scene(db, story_id: str) -> dict[str,tuple]:
-    """{scene id: («ЛОКАЦІЇ СЦЕНИ» rows, location neighbourhood)} of the active scenes in book order: a scene depends on
+    """{scene id: («ЛОКАЦІЇ СЦЕНИ» entries per place, location neighbourhood)} of the active scenes in book order: a scene depends on
     a location change when what its context shows changes (its own card, a merge target or an ancestor's description)
     or the neighbourhood that selects nearby memory changes (a card merged into one of its places). Only scenes with a
     brief: without one Z1 and Z2 are missing and the invalidation would write nothing."""
@@ -371,5 +507,6 @@ def _shown_by_scene(db, story_id: str) -> dict[str,tuple]:
     cards=load_locations(db,story_id)
     scenes=[Scene.model_validate_json(r[0]) for r in db.execute(
         'SELECT payload FROM scenes WHERE story_id=? ORDER BY position,id',(story_id,))]
-    return {scene.id:(shown_locations(cards,scene.location_ids),sorted(scene_neighbourhood(cards,scene.location_ids)))
-            for scene in scenes if not scene.trashed_at and scene.heads.get('brief')}
+    active=[scene for scene in scenes if not scene.trashed_at]
+    return {scene.id:(entries_value(entry_rows(cards,active,scene)),sorted(scene_neighbourhood(cards,scene.location_ids)))
+            for scene in active if scene.heads.get('brief')}

@@ -64,4 +64,4 @@ def test_view_without_a_memory_head(tmp_path):
 def test_mcp_view_has_no_fact_rows(tmp_path):
     repo, story, s1, s2 = book(tmp_path)
     layer(repo, s1)
-    assert 'fact_rows' not in memory_view(repo, s1.id, place_details=False)
+    assert 'fact_rows' not in memory_view(repo, s1.id, fact_rows=False)

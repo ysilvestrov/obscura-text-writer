@@ -1,7 +1,12 @@
 // MEMORY-LOCATIONS-S07: rows of the «Locations» panel from GET /api/stories/{id}/locations (pure).
 // Nested cards follow their parent; a merged card is shown under its final target and can only be split back.
 // Parents and targets are followed through merges, so a chain А→Б→В or a parent merged into its own child keeps the tree.
+import catalogs from './i18n.json' with {type:'json'};
 const label=scene=>`${scene.position+1}. ${scene.title}`;
+// LOCATION-ENTRIES: the closed list of aspects in the server's order (location_entries.ASPECTS); labels are the catalog's
+// `locations.aspect.<aspect>`, word for word ASPECT_LABELS.
+export const ASPECTS=['layout','floor','walls','ceiling','windows','doors','furniture','appliances','lighting','finish','smell_sound','general'];
+export const aspectLabel=(aspect,language)=>(catalogs[language]||catalogs.uk)['locations.aspect.'+aspect]??aspect;
 
 export function locationRows(data){
   const cards=data?.locations||[],byId=new Map(cards.map(c=>[c.id,c])),rows=[],seen=new Set();
@@ -18,7 +23,8 @@ export function locationRows(data){
   const visit=(card,depth)=>{
     if(seen.has(card.id))return;seen.add(card.id);
     const merged=!!card.merged_into;
-    rows.push({id:card.id,path:card.path,depth,merged,targetPath:card.target_path||null,description:card.description||'',
+    rows.push({id:card.id,path:card.path,depth,merged,targetPath:card.target_path||null,
+      entries:card.entries||[],conflicts:card.conflicts||[],disagreements:card.disagreements||[],
       scenes:(card.scenes||[]).map(label).join(', '),
       // R-51: places a model gave a scene can be removed here; a plan's place is changed in the plan.
       modelScenes:merged?[]:(card.scenes||[]).filter(s=>s.source==='model').map(s=>({id:s.id,label:label(s)})),
@@ -50,7 +56,7 @@ export function glueRows(data){
   return (data?.glues||[]).map(g=>({key:g.key,phrase:g.phrase}));
 }
 
-// MEMORY-LOCATIONS-S12: typed descriptions not saved yet keep the author on the page («beforeunload»).
+// MEMORY-LOCATIONS-S12: typed entries not saved yet keep the author on the page («beforeunload»).
 export function hasDrafts(drafts){return !!drafts&&drafts.size>0}
 
 // The «Story locations →» link of a scene's memory tab: the page returns to the same scene and material.
@@ -59,34 +65,63 @@ export function memoryLinkHref(storyId,sceneId,mode){
   return sceneId&&mode?base+'?'+new URLSearchParams({scene:sceneId,material:mode}):base;
 }
 
-// Typed descriptions still worth keeping after a change: of an unmerged card that exists and differs from the saved
-// text (a merge or glue can take the card away, and a stale draft would keep the page asking before leaving).
+// The line breaks of Python's str.splitlines(), which the server refuses in an entry.
+const LINE_BREAK=/\r\n|[\n\r\x0b\x0c\x1c\x1d\x1e\x85\u2028\u2029]/;
+// LOCATION-ENTRIES: the values of an entry form — a new entry (entry null) or the saved entry it edits. An entry is one
+// line; a description migrated into a `general` entry may still hold line breaks, which the one-line field would drop
+// and so glue the words: each break, with the spaces around it, becomes one space. The page saves that form only after
+// the author changes something (see the panel), so an untouched entry is never rewritten.
+const oneLine=text=>LINE_BREAK.test(text)?text.split(LINE_BREAK).map(line=>line.trim()).filter(Boolean).join(' '):text;
+export function entryDraft(cardId,entry){
+  return entry?{card:cardId,entry:entry.id,aspect:entry.aspect,text:oneLine(entry.text),
+    availability:entry.availability,scene:entry.available_from_scene_id||''}
+    :{card:cardId,entry:null,aspect:'general',text:'',availability:'timeless',scene:''};
+}
+export const sameValues=(a,b)=>a.aspect===b.aspect&&a.text===b.text&&a.availability===b.availability
+  &&(a.availability!=='from_scene'||a.scene===b.scene);
+
+// Typed entries still worth keeping after a change: a new entry with text on an unmerged card that exists (a merge or
+// glue can take the card away), or an edit of an entry that still exists and differs from what the server holds; a
+// stale draft would keep the page asking before leaving.
 export function liveDrafts(drafts,data){
   if(!data?.locations)return new Map(drafts);
   const cards=new Map(data.locations.map(card=>[card.id,card]));
-  return new Map([...drafts].filter(([id,text])=>{const card=cards.get(id);return card&&!card.merged_into&&text!==card.description}));
+  return new Map([...drafts].filter(([,draft])=>{
+    const card=cards.get(draft.card);if(!card)return false;
+    if(!draft.entry)return !card.merged_into&&draft.text!=='';
+    const entry=(card.entries||[]).find(e=>e.id===draft.entry);
+    return !!entry&&!sameValues(draft,entryDraft(card.id,entry));
+  }));
 }
 
-// LOCATION-DETAILS-S04: what memory knows about a card, in three groups (place details, removed from guidance, other
-// records). Paths are relative to /api/stories/{id}; bodies carry no revision (the page adds the one it just read).
-export function memoryRows(storyId,card,hasDraft){
-  const out={details:[],hidden:[],others:[],more:card?.memory_more||0};
-  for(const r of card?.memory||[]){
-    const moved=r.hidden_here&&r.in_description,removed=r.mark?.mode==='hidden'||r.hidden_here;
-    const state=moved?'moved':removed?'hidden':r.detail?'detail':'other';
-    const mark=(kind,mode)=>({kind,method:'PUT',path:`/location-details/${r.claim_id}`,body:{mode},disabled:false});
-    const hide={kind:'hide',method:'PUT',path:`/locations/${card.id}/details/${r.claim_id}`,body:{hidden:true},disabled:false};
-    const move={kind:'move',method:'POST',path:`/locations/${card.id}/details/${r.claim_id}/to-description`,body:{},disabled:!!hasDraft};
-    // «Return»: a record the author removed in the table comes back through its mode, one removed here through this card.
-    const restore=r.mark?.mode==='hidden'?mark('restore',r.rule?'auto':'shown')
-      :{kind:'restore',method:'PUT',path:`/locations/${card.id}/details/${r.claim_id}`,body:{hidden:false},disabled:false};
-    // Clearing hidden_at leaves a fact the auto rule does not take (a record removed in the table as «auto») as no guidance
-    // at all: a second step marks it shown (sent after the first, with the revision it moved).
-    if(!r.rule&&r.hidden_here&&r.mark?.mode!=='hidden'&&r.mark?.mode!=='shown')restore.then=mark('restore','shown');
-    const actions=state==='detail'?[hide,move]:state==='moved'?[restore]:state==='hidden'?[restore,move]:[mark('mark','shown')];
-    out[state==='detail'?'details':state==='other'?'others':'hidden'].push({claimId:r.claim_id,text:r.text,
-      source:r.source_scene>0?String(r.source_scene):null,
-      href:r.source_scene_id?`/stories/${encodeURIComponent(storyId)}?`+new URLSearchParams({scene:r.source_scene_id,material:'memory'}):null,state,actions});
-  }
-  return out;
+// The entries of a card grouped by aspect in ASPECTS order; empty groups are left out.
+export function entryGroups(row,language){
+  const entries=row?.entries||[];
+  return ASPECTS.map(aspect=>({aspect,label:aspectLabel(aspect,language),entries:entries.filter(e=>e.aspect===aspect)}))
+    .filter(group=>group.entries.length);
 }
+
+// The body an entry form sends (the page adds expected_revision); the scene goes only with «from a scene».
+export function entryBody(form){
+  const body={aspect:form.aspect.value,text:form.text.value,availability:form.availability.value};
+  if(body.availability==='from_scene')body.available_from_scene_id=form.scene.value;
+  return body;
+}
+
+// Where an entry is available from: the beginning, an active scene of the story (label from the story's scene list),
+// or a scene in the trash (the entry stays on the page, marked, and never silently disappears).
+export function entryAnchor(entry,scenes){
+  if(entry.availability!=='from_scene')return {kind:'timeless',label:''};
+  if(entry.anchor_trashed)return {kind:'trashed',label:''};
+  const scene=(scenes||[]).find(s=>s.id===entry.available_from_scene_id);
+  return {kind:'from_scene',label:scene?label(scene):''};
+}
+
+// Open conflicts of a card (read-only in this version): the existing entry next to the new text and its quote.
+export function conflictRows(row,language){
+  const entries=new Map((row?.entries||[]).map(e=>[e.id,e.text]));
+  return (row?.conflicts||[]).map(c=>({id:c.id,label:aspectLabel(c.aspect,language),existing:entries.get(c.entry_id)??'',text:c.text,quote:c.quote||''}));
+}
+
+// Single aspects whose texts differ across the cards merged into this target.
+export function disagreementLabels(row,language){return (row?.disagreements||[]).map(aspect=>aspectLabel(aspect,language))}

@@ -58,7 +58,7 @@ Storygen автоматизує створення українського оп
 - [MEMORY-ENTITIES — Учасники записів пам’яті](docs/spec-sections/MEMORY-ENTITIES.md)
 - [MEMORY-FACTS — Доповнення пам’яті сталими фактами](docs/spec-sections/MEMORY-FACTS.md)
 - [FACT-CHECK — Перевірка фактів](docs/spec-sections/FACT-CHECK.md)
-- [LOCATION-DETAILS — Деталі місця з пам’яті](docs/spec-sections/LOCATION-DETAILS.md)
+- [LOCATION-ENTRIES — Відомості місця в картці локації](docs/spec-sections/LOCATION-ENTRIES.md)
 - [MEMORY-SUMMARY — Підсумки хронології](docs/spec-sections/MEMORY-SUMMARY.md)
 - [CONTEXT-005 — Горизонт майбутніх планів](docs/spec-sections/CONTEXT-005.md)
 - [STYLE-SAMPLE-001 — Зразок звучання твору](docs/spec-sections/STYLE-SAMPLE-001.md)

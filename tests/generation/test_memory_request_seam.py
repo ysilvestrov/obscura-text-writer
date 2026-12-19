@@ -11,11 +11,12 @@ import pytest
 
 from storygen.generation import context as context_module
 from storygen.generation.context import build_context
-from storygen.memory.journal import MemoryJournal
+from storygen.memory.journal import MemoryJournal, _add_event
 from storygen.memory.reuse import MemoryApprovalRequired
-from tests.generation import test_location_details_context as places
 from tests.generation import test_memory_stage_narrow as narrow
 from tests.generation import test_memory_v4_pipeline as pipeline
+from tests.generation.test_location_context import lid, role as places_role, setup, with_brief
+from tests.link_helpers import approve_links
 from tests.memory.merge_helpers import arc_book
 from tests.memory.test_author_reuse import workspace as reuse_workspace
 from tests.memory.test_core_review import role as review_role
@@ -24,6 +25,34 @@ from tests.series.helpers import card, publish_cards
 from tests.series.test_series_memory import second_book
 
 GOLDEN = Path(__file__).parent / 'golden'
+
+
+def prepared(tmp_path, filler=0):
+    """The second scene of a book whose first scene's memory holds states and facts at «Дім / кухня» (the places cases)."""
+    repo, story, first, second = setup(tmp_path, other='Локація: Дім / кухня')
+    kitchen = lid(story, 'Дім', 'кухня')
+    prose = repo.save_version(story.id, first.id, 'manual', 'Юлія чекала у кухні.', [])
+    repo.set_head(first.id, 'prose', prose.id, repo.get_scene(first.id).revision)
+    events = [_add_event('character_states', 'Юлія в синьому', prose.id, 'Юлія чекала у кухні.', 3, ['j']),
+              _add_event('character_states', 'Один монітор', prose.id, 'Юлія чекала у кухні.', 0, location_ids=[kitchen]),
+              _add_event('facts', 'Маяк видно', prose.id, 'Юлія чекала у кухні.', 1, location_ids=[kitchen])]
+    events += [_add_event('facts', f'Подія номер {n}: ' + 'довгий опис ' * 8, prose.id, 'Юлія чекала у кухні.', 10 + n) for n in range(filler)]
+    journal = MemoryJournal(schema_version=3, source_prose_ids=[prose.id], events=events)
+    memory = repo.save_version(story.id, first.id, 'memory', journal.model_dump_json(), [prose.id])
+    repo.set_head(first.id, 'memory', memory.id, repo.get_scene(first.id).revision)
+    approve_links(repo, story.id)
+    return repo, story, second
+
+
+def memory_ready(tmp_path, **kwargs):
+    repo, story, second = prepared(tmp_path, **kwargs)
+    scene = with_brief(repo, story, second)
+    draft = repo.save_version(story.id, scene.id, 'draft', 'Юлія чекала.', [])
+    repo.set_head(scene.id, 'draft', draft.id, repo.get_scene(scene.id).revision)
+    prose = repo.save_version(story.id, scene.id, 'manual', 'Юлія чекала.', [])
+    repo.set_head(scene.id, 'prose', prose.id, repo.get_scene(scene.id).revision)
+    approve_links(repo, story.id)
+    return repo, story, repo.get_scene(scene.id)
 
 
 def first(root):
@@ -64,20 +93,20 @@ def series_start(root):
 
 
 def bible(root):
-    repo, story, scene = places.memory_ready(root)
+    repo, story, scene = memory_ready(root)
     with repo.db.connection() as db:
         db.execute('BEGIN IMMEDIATE')
         repo._save_story(db, repo._active_story(db, story.id).model_copy(update={'series_id': story.id, 'series_bible': True}))
-    return build_context(repo, scene.id, 'memory', places.role())
+    return build_context(repo, scene.id, 'memory', places_role())
 
 
 def places_and_cards(root):
-    repo, _, scene = places.memory_ready(root)
-    return build_context(repo, scene.id, 'memory', places.role())
+    repo, _, scene = memory_ready(root)
+    return build_context(repo, scene.id, 'memory', places_role())
 
 
 def narrowed_places(root):
-    repo, _, scene = places.memory_ready(root, filler=40)
+    repo, _, scene = memory_ready(root, filler=40)
     full = build_context(repo, scene.id, 'memory', narrow.role())
     return build_context(repo, scene.id, 'memory', narrow.role(max_input_chars=narrow.chars(full) - 500))
 
@@ -96,7 +125,7 @@ def custom_v4_prompt(root):
 
 
 def custom_v4_places(root):
-    repo, story, scene = places.memory_ready(root)
+    repo, story, scene = memory_ready(root)
     return build_context(repo, scene.id, 'memory', pipeline.v4_role(repo, story))
 
 
@@ -166,3 +195,12 @@ def test_only_a_flashback_of_short_prose_has_no_narrower(tmp_path):
     assert parts_of(repo, scene.id, journal).narrower is None
     repo, scene = narrow.story(tmp_path / 'plain')
     assert parts_of(repo, scene.id, MemoryJournal()).narrower is not None
+
+
+def test_location_ids_header_has_no_setting_sentence(tmp_path):
+    repo, _, scene = memory_ready(tmp_path)
+    request = build_context(repo, scene.id, 'memory', places_role()).user_text
+    header = next(part for part in request.split('\n\n') if part.startswith('ДОЗВОЛЕНІ LOCATION_IDS')).split('\n')[0]
+    assert 'Обстановку місця' not in request
+    assert header == ('ДОЗВОЛЕНІ LOCATION_IDS: додайте до entity_ids нового запису ID місць цієї сцени, '
+                      'яких він стосується (жодного — запис не про місце)')

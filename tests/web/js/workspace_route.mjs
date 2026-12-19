@@ -43,3 +43,29 @@ await performPrimary({state:{...author,mode:'plan'},save:async()=>{},run:async s
 await performPrimary({state:{...author,mode:'draft'},save:async()=>{},run:async spec=>seen.push(['run',spec]),show:async mode=>seen.push(['show',mode]),useDraft:async()=>seen.push(['use']),accept:async()=>{},next:async()=>{}});
 assert.deepEqual(seen,[['show','prose'],['use']]);
 assert.equal(authorMode(author),true);assert.equal(authorMode({view:{story:{writing_mode:'obscura'}}}),false);assert.equal(authorMode({}),false);}
+// R20-WORKSPACE-ICONS: one short word for all three forms of a label; ↻ only for a new version; the dot follows dirty.
+{const {setDraftVariant}=await import('../../../src/storygen/web/static/draft-variant.js');
+const pick=a=>[a.short,a.icon,a.saves];
+const plan=heads=>({scene:{id:'p',heads},mode:'plan',dirty:false});
+assert.deepEqual(pick(primaryAction(plan({}))),['Завдання','clipboard-list',false]);
+assert.deepEqual(pick(primaryAction({...plan({}),dirty:true})),['Завдання','clipboard-list',true]);
+assert.deepEqual(pick(primaryAction(plan({brief:'b'}))),['Завдання','refresh-cw',false]);
+assert.deepEqual(pick(primaryAction({...plan({brief:'b'}),dirty:true})),['Завдання','refresh-cw',true]);
+assert.equal(primaryAction({...plan({brief:'b'}),dirty:true}).label,'Зберегти й створити новий варіант завдання');
+assert.deepEqual(pick(primaryAction({scene:{id:'b1',heads:{}},mode:'brief',dirty:false})),['Чернетка','sparkles',false]);
+assert.deepEqual(pick(primaryAction({scene:{id:'b1',heads:{draft:'d'}},mode:'brief',dirty:false})),['Чернетка','refresh-cw',false]);
+setDraftVariant('b2','outline');
+assert.deepEqual(pick(primaryAction({scene:{id:'b2',heads:{}},mode:'brief',dirty:true})),['Конспект','sparkles',true]);
+assert.deepEqual(pick(primaryAction({scene:{id:'b2',heads:{draft:'d'}},mode:'brief',dirty:false})),['Конспект','refresh-cw',false]);
+assert.deepEqual(pick(primaryAction({scene:{id:'c',heads:{draft:'d'}},mode:'draft',dirty:true})),['Редагувати','file-pen-line',true]);
+assert.deepEqual(pick(primaryAction({scene:{id:'c',heads:{draft:'d',prose:'p'}},mode:'draft',dirty:false})),['Редагувати','file-pen-line',false]);
+assert.deepEqual(pick(primaryAction({scene:{id:'o',heads:{draft:'d'}},mode:'draft',dirty:false,workspaceMaterials:{draft:{id:'d',draft_form:'outline'}}})),['Ghost Mode','ghost',false]);
+assert.deepEqual(pick(primaryAction({scene:{id:'c',heads:{}},mode:'review',dirty:false})),['Прийняти','check-check',false]);
+assert.deepEqual(pick(primaryAction({scene:{id:'c',heads:{}},mode:'prose',dirty:false})),['Пам’ять','brain',false]);
+assert.deepEqual(pick(primaryAction({scene:{id:'c',heads:{memory:'m'}},mode:'prose',dirty:false})),['Пам’ять','refresh-cw',false]);
+const memory=last=>({scene:{id:'c',heads:{memory:'m'}},mode:'memory',dirty:true,view:{scenes:last?[{id:'a'},{id:'c'}]:[{id:'c'},{id:'z'}]}});
+assert.deepEqual([primaryAction(memory(false)).label,...pick(primaryAction(memory(false)))],['Зберегти вибір і перейти до наступної сцени','Далі','arrow-right',true]);
+assert.deepEqual([primaryAction(memory(true)).label,...pick(primaryAction(memory(true)))],['Зберегти вибір і перейти до публікації','Публікація','book-up-2',true]);
+const author={view:{story:{writing_mode:'author'}},dirty:false};
+assert.deepEqual(pick(primaryAction({...author,mode:'plan',scene:{id:'c',heads:{}}})),['Писати','pencil',false]);
+assert.deepEqual(pick(primaryAction({...author,mode:'draft',scene:{id:'c',heads:{draft:'d'}}})),['Взяти','file-check-2',false]);}
