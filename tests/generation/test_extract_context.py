@@ -214,14 +214,14 @@ PLACES_USER = ('Каталог локацій:\nl1: Дім\nl2: Дім / Кух�
 
 def test_places_context_shows_plan_and_entries(tmp_path):
     c = places_case(tmp_path)
-    bundle = build(c, scope='places')
+    bundle = build(c, resolve_extractor(get_role_settings(c[0], c[1].id), 'places'), scope='places')
     group = c[2]
     assert bundle.user_text == PLACES_USER
     assert bundle.system_text == load_prompt('character_places_v1', 'uk')
     assert bundle.fragments == {'extract_scene_ids': json.dumps([group[0].scene_id]), 'extract_scope': 'places',
                                 'extract_entries': json.dumps({'e1': 'le_tile', 'e2': 'pr1'})}
     assert bundle.input_refs == [group[0].version_id, group[0].plan_version_id]
-    assert (bundle.stage, bundle.policy_role, bundle.settings.max_output_tokens) == ('character_extract', 'memory', 24000)
+    assert (bundle.stage, bundle.policy_role, bundle.settings.max_output_tokens) == ('character_extract', 'memory', 16000)
 
 
 def test_places_context_has_no_character_catalogue(tmp_path):
