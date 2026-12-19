@@ -117,13 +117,13 @@ test('sections work when storage throws',async({page,request})=>{
 
 // #89 documentation screenshots (neutral synthetic fixture): the workspace with the story menu open.
 test('workspace screenshots for the user guide',async({page,request})=>{
-  const f=await(await request.post('/test-book')).json(),name=test.info().project.name;
+  const f=await(await request.post('/test-book')).json();
   await page.goto(`/stories/${f.story_id}?scene=${f.scene_id}&material=prose`);
   await expect(page.locator('#workspace-scene-status')).not.toBeEmpty();
   await page.locator('#story-menu-toggle').click();await expect(page.locator('#story-menu')).toBeVisible();
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBeTruthy();
   const box=await page.locator('#story-menu').boundingBox(),width=await page.evaluate(()=>innerWidth);
   expect(box.x).toBeGreaterThanOrEqual(0);expect(box.x+box.width).toBeLessThanOrEqual(width);  // final review #2: no clipping on either side
-  await page.screenshot({path:`docs/images/workspace-menu-${name}.png`});
+  await page.screenshot({path:test.info().outputPath('workspace-menu.png')});
 });
 

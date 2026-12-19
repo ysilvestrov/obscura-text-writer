@@ -15,7 +15,7 @@ test('writing target saves, resets, switches language and detects remote target 
   await expect.poll(async()=>(await(await request.get(`/api/stories/${f.story_id}/settings`)).json()).story.target_words).toBe(25000);
   await target.fill('26000');await page.addLocatorHandler(page.locator('.app-dialog'),async dialog=>{await dialog.locator('.app-dialog-actions button').last().click()});await page.locator('#settings-reset').click();await expect(target).toHaveValue('25000');
   await page.evaluate(()=>import('/static/api.js').then(m=>m.dismissNotice()));
-  await page.screenshot({path:`docs/images/writing-target-${test.info().project.name}.png`,fullPage:true});
+  await page.screenshot({path:test.info().outputPath('writing-target.png'),fullPage:true});
   await target.fill('27000');
   const latest=await(await request.get(`/api/stories/${f.story_id}/settings`)).json();
   await request.put(`/api/stories/${f.story_id}/settings`,{data:{expected_revision:latest.story.revision,target_words:28000}});
@@ -60,8 +60,8 @@ test('dated import journal, duplicate results and selected material survive addi
   await expect(page.locator('#import-results')).toContainText('Пропущені номери сцен: 2');
   await expect(page.locator('#mode-tabs [data-mode="prose"]')).toHaveAttribute('aria-selected','true');
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBeTruthy();
-  await page.locator('#import-journal').screenshot({path:`docs/images/import-journal-${test.info().project.name}.png`});
-  await page.locator('#import-results').screenshot({path:`docs/images/import-results-${test.info().project.name}.png`});
+  await page.locator('#import-journal').screenshot({path:test.info().outputPath('import-journal.png')});
+  await page.locator('#import-results').screenshot({path:test.info().outputPath('import-results.png')});
 });
 
 test('partial and409 results stay visible, pending blocks repeats and invalid dates are unknown',async({page,request})=>{
@@ -188,7 +188,7 @@ test('journal retains actual import counts after reload and marks old counts unk
   await expect(first).toContainText('New scenes: 0. New character cards: 1.');
   await page.locator('[data-ui-locale=uk]').click();await expect(first).toContainText('Нові сцени: 0. Нові картки персонажів: 1.');
   await page.locator('.importer > summary').click();
-  await page.locator('#import-journal').screenshot({path:`docs/images/import-journal-counts-${test.info().project.name}.png`});
+  await page.locator('#import-journal').screenshot({path:test.info().outputPath('import-journal-counts.png')});
   await page.route(`**/api/stories/${f.story_id}`,async route=>{const response=await route.fetch(),body=await response.json();for(const file of body.source_files){delete file.created_scene_count;delete file.created_character_count;}await route.fulfill({response,json:body});});
   await page.evaluate(()=>import('/static/editor.js').then(m=>m.refresh()));
   await expect(first).toContainText('Кількість для цього імпорту невідома');

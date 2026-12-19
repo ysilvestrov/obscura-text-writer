@@ -31,7 +31,7 @@ test('memory kind is saved at once and slots stay core',async({page,request})=>{
   await expect(menu.getByRole('menuitemradio')).toHaveText(['Авто','Ядро','Атмосфера'].map(name=>new RegExp(`^${name}`)));
   await expect(menu.getByRole('menuitemradio',{name:/^Авто/})).toHaveAttribute('aria-checked','true');
   await inside(page,menu);
-  await page.screenshot({path:`docs/images/memory-kind-menu-${test.info().project.name}.png`});
+  await page.screenshot({path:test.info().outputPath('memory-kind-menu.png')});
   await menu.getByRole('menuitemradio',{name:/^Ядро/}).click();
   await expect(menu).toBeHidden();
   await expect.poll(async()=>Object.values((await(await request.get(`/api/stories/${fixture.story_id}`)).json()).story.memory_kind_overrides)).toEqual(['core']);
@@ -60,7 +60,7 @@ test('memory kind is saved at once and slots stay core',async({page,request})=>{
   await expect(menu).toBeHidden();await expect(workspace).toHaveClass(/focus-mode/);
   await page.keyboard.press('Escape');await expect(workspace).not.toHaveClass(/focus-mode/);
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBeTruthy();
-  await page.screenshot({path:`docs/images/memory-kind-${test.info().project.name}.png`,fullPage:true});
+  await page.screenshot({path:test.info().outputPath('memory-kind.png'),fullPage:true});
 });
 
 // MEMORY-SELECT-S08: a window just above the phone layout, and a short one, keep the menu whole and usable.

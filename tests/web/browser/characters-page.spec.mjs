@@ -31,7 +31,7 @@ test('characters page saves, previews and returns to the same material',async({p
   await expect(page.locator('#characters-preview-text')).toContainText('Працює у бібліотеці.');
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBeTruthy();
   await page.evaluate(()=>scrollTo(0,0));
-  await page.screenshot({path:`docs/images/characters-page-${test.info().project.name}.png`,fullPage:true});
+  await page.screenshot({path:test.info().outputPath('characters-page.png'),fullPage:true});
   await page.locator('#characters-return').click();
   await expect(page.locator('#mode-tabs [data-mode="prose"]')).toHaveAttribute('aria-selected','true');
 });
