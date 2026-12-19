@@ -41,14 +41,20 @@ def fixture(tmp_path):
     return repo,story,repo.list_scenes(story.id)
 
 
+STALL_SECONDS=30
+
+
 def wait(worker,id,states):
-    # 28 persisted stages can exceed 10s on Windows; this tests completion, not latency.
-    deadline=time.monotonic()+30
-    while time.monotonic()<deadline:
+    # This tests completion, not latency (#537): the whole run scales with machine load (28 stages took 3 s alone and
+    # 32–35 s beside 63 copies), so the bound is on a stall, a cursor that has not moved for STALL_SECONDS, and a stuck
+    # worker still fails instead of hanging the gate.
+    cursor=None;stalled=time.monotonic()+STALL_SECONDS
+    while True:
         run=worker.get_run(id)
         if run.state in states:return run
+        if run.cursor!=cursor:cursor=run.cursor;stalled=time.monotonic()+STALL_SECONDS
+        elif time.monotonic()>stalled:raise AssertionError(run)
         time.sleep(.01)
-    raise AssertionError(worker.get_run(id))
 
 
 def test_seven_scene_flow_to_export(tmp_path):
