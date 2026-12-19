@@ -72,7 +72,7 @@ def test_planning_and_scene_routing_use_current_session():
 @pytest.mark.req('CODEX-SKILLS')
 def test_provider_recipes_are_preserved():
     bundle = generate_skills(SOURCE)
-    original = (SOURCE/'skills/setup-models/references/recipes.md').read_text()
+    original = (SOURCE/'skills/setup-models/references/recipes.md').read_text(encoding='utf-8')
     emitted = bundle.files['obscura-setup-models/references/recipes.md'].decode()
     assert [line for line in original.splitlines() if line.startswith('|')] == [
         line for line in emitted.splitlines() if line.startswith('|')]
@@ -84,7 +84,7 @@ def test_provider_recipes_are_preserved():
 def test_source_drift_refuses_the_whole_bundle(tmp_path, old, new):
     source = copy_source(tmp_path)
     skill = source/'skills/start-story/SKILL.md'
-    skill.write_text(skill.read_text().replace(old,new),encoding='utf-8')
+    skill.write_text(skill.read_text(encoding='utf-8').replace(old,new),encoding='utf-8')
     with pytest.raises(GenerationError):
         generate_skills(source)
 
@@ -102,7 +102,7 @@ def test_external_reference_is_rejected(tmp_path):
     source = copy_source(tmp_path)
     skill = source/'skills/start-story/SKILL.md'
     token = chr(36)+'{CLAUDE_PLUGIN_ROOT}'
-    skill.write_text(skill.read_text().replace(token+'/skills/start-story/references/interview.md',
+    skill.write_text(skill.read_text(encoding='utf-8').replace(token+'/skills/start-story/references/interview.md',
                                                token+'/../../outside.md'),encoding='utf-8')
     with pytest.raises(GenerationError):
         generate_skills(source)
@@ -113,7 +113,7 @@ def test_symlink_source_is_rejected(tmp_path):
     source = copy_source(tmp_path)
     target = source/'skills/start-story/references/interview.md'
     outside = tmp_path/'outside.md'
-    outside.write_text(target.read_text(),encoding='utf-8')
+    outside.write_text(target.read_text(encoding='utf-8'),encoding='utf-8')
     target.unlink()
     try:
         target.symlink_to(outside)
@@ -130,7 +130,7 @@ def test_unknown_mcp_tool_is_reported(tmp_path):
     source=copy_source(tmp_path)
     skill=source/'skills/start-story/SKILL.md'
     tick=chr(96)
-    skill.write_text(skill.read_text()+'\nCall '+tick+'get_unknown_test_tool(story_id)'+tick+'.\n',encoding='utf-8')
+    skill.write_text(skill.read_text(encoding='utf-8')+'\nCall '+tick+'get_unknown_test_tool(story_id)'+tick+'.\n',encoding='utf-8')
     bundle=generate_skills(source)
     mentions=set().union(*(tool_mentions(raw.decode()) for raw in bundle.files.values()))
     assert {'get_story','get_stage_task','save_draft'} <= mentions
@@ -152,7 +152,7 @@ def test_model_adaptation_preserves_other_sections(tmp_path,skill,position):
     source=copy_source(tmp_path)
     path=source/'skills'/skill
     extra='## Additional requirement\n\nKeep the neutral editorial checklist.\n\n'
-    text=path.read_text()
+    text=path.read_text(encoding='utf-8')
     text=text+extra if position=='end' else text.replace('## Gates\n',extra+'## Gates\n')
     path.write_text(text,encoding='utf-8')
     result=generate_skills(source)
@@ -164,7 +164,7 @@ def test_model_adaptation_preserves_other_sections(tmp_path,skill,position):
 def test_lowercase_advisor_instruction_is_not_emitted(tmp_path):
     source=copy_source(tmp_path)
     path=source/'skills/start-story/SKILL.md'
-    path.write_text(path.read_text()+'\nConsult the advisor before continuing.\n',encoding='utf-8')
+    path.write_text(path.read_text(encoding='utf-8')+'\nConsult the advisor before continuing.\n',encoding='utf-8')
     with pytest.raises(GenerationError):
         generate_skills(source)
 
@@ -174,7 +174,7 @@ def test_lowercase_advisor_instruction_is_not_emitted(tmp_path):
 def test_entire_frontmatter_is_validated(tmp_path,mutation):
     source=copy_source(tmp_path)
     path=source/'skills/start-story/SKILL.md'
-    text=path.read_text()
+    text=path.read_text(encoding='utf-8')
     if mutation=='invalid_scalar':
         text=text.replace('description: ','description: invalid: ',1)
     else:
@@ -188,6 +188,6 @@ def test_entire_frontmatter_is_validated(tmp_path,mutation):
 def test_markdown_fragment_does_not_hide_missing_reference(tmp_path):
     source=copy_source(tmp_path)
     path=source/'skills/start-story/SKILL.md'
-    path.write_text(path.read_text()+'\n[chapter](references/missing.md#introduction)\n',encoding='utf-8')
+    path.write_text(path.read_text(encoding='utf-8')+'\n[chapter](references/missing.md#introduction)\n',encoding='utf-8')
     with pytest.raises(GenerationError):
         generate_skills(source)
