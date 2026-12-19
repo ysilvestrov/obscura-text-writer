@@ -3,7 +3,7 @@ import itertools
 import pytest
 
 from storygen.location_entries import EntrySource, LocationConflict, LocationEntry
-from storygen.location_setting import SettingItem, apply_setting, parse_setting, retract_scene
+from storygen.location_setting import SettingItem, apply_setting, parse_setting, rerun_setting, retract_scene
 from storygen.storage.locations import StoryLocation
 
 POS={'s1':0,'s2':1,'s3':2,'s4':3,'s5':4}
@@ -132,6 +132,26 @@ def test_other_aspect_new_text_is_added():
     assert counts(outcome)==(1,0,0,0,0)
 
 
+def test_other_aspect_same_as_naming_an_entry_of_another_aspect_is_not_a_repeat():
+    floor=entry('e1','floor','лінолеум',scene='s1')
+    outcome=run([card('kitchen',[floor])],[item('зелені шпалери',aspect='finish',quote='зелені шпалери',same_as='e7')],
+                refs={'e7':'e1'})
+    assert rows(outcome.cards)==[('kitchen','e1','floor','лінолеум','memory','s1',[('s1','q')]),
+                                 ('kitchen','le_1','finish','зелені шпалери','memory','s3',[('s3','зелені шпалери')])]
+    assert counts(outcome)==(1,0,0,0,0)
+
+
+def test_other_aspect_same_as_naming_a_general_entry_falls_through_to_the_text_match():
+    general=entry('e1','general','кухня мала',origin='author',scene=None)
+    finish=entry('e2','finish','Зелені шпалери.',scene='s1')
+    outcome=run([card('kitchen',[general,finish])],
+                [item('зелені шпалери',aspect='finish',quote='зелені шпалери',same_as='e7')],refs={'e7':'e1'})
+    assert rows(outcome.cards)==[('kitchen','e1','general','кухня мала','author',None,[]),
+                                 ('kitchen','e2','finish','Зелені шпалери.','memory','s1',
+                                  [('s1','q'),('s3','зелені шпалери')])]
+    assert counts(outcome)==(0,1,0,0,0)
+
+
 def test_later_items_see_entries_added_by_earlier_ones():
     outcome=run([card('kitchen')],[item('світла плитка'),item('Світла плитка.',quote='плитка'),item('лінолеум')])
     assert rows(outcome.cards)==[('kitchen','le_1','floor','світла плитка','memory','s3',[('s3','світла плитка')])]
@@ -254,6 +274,43 @@ def test_retract_leaves_cards_of_other_scenes_unchanged():
     tile=entry('e1','floor','плитка',scene='s2',sources=[('s2','a'),('s9','b')])
     result=retract_scene([card('kitchen',[tile])],'s1',POS)
     assert result==[card('kitchen',[entry('e1','floor','плитка',scene='s2',sources=[('s2','a'),('s9','b')])])]
+
+
+def rerun_cards():
+    """Scene s1 recorded the tile (its only source); s4 raised «лінолеум», which the author kept; s5's «паркет» is open."""
+    tile=entry('le_tile','floor','світла плитка',scene='s1',sources=[('s1','світла плитка')])
+    return [card('kitchen',[tile],[conflict('lc_k','le_tile','лінолеум',status='kept',scene='s4'),
+                                   conflict('lc_o','le_tile','паркет',scene='s5')])]
+
+
+def test_rerun_with_the_same_answer_keeps_the_entry_and_the_conflicts_of_other_scenes():
+    outcome=rerun_setting(rerun_cards(),'s1',POS,PROSE,{'l1':'kitchen'},{},[item('світла плитка')],ids())
+    assert outcome.cards==rerun_cards()
+    assert counts(outcome)==(0,1,0,0,0)
+
+
+def test_rerun_with_another_text_drops_the_entry_without_other_sources_and_its_conflicts():
+    outcome=rerun_setting(rerun_cards(),'s1',POS,PROSE,{'l1':'kitchen'},{},[item('темна плитка',quote='плитка')],ids())
+    assert rows(outcome.cards)==[('kitchen','le_1','floor','темна плитка','memory','s1',[('s1','плитка')])]
+    assert conflict_rows(outcome.cards)==[]
+    assert counts(outcome)==(1,0,0,0,0)
+
+
+def test_rerun_does_not_write_a_conflict_on_the_retracted_entry():
+    """The retracted tile is not current for the scene: the author's earlier «лінолеум» is, as without the earlier run."""
+    lino=entry('le_lino','floor','лінолеум',origin='author',scene=None)
+    tile=entry('le_tile','floor','світла плитка',scene='s1',sources=[('s1','світла плитка')])
+    outcome=rerun_setting([card('kitchen',[lino,tile])],'s1',POS,PROSE,{'l1':'kitchen'},{},[item('темна плитка',quote='плитка')],
+                          ids())
+    assert rows(outcome.cards)==[('kitchen','le_lino','floor','лінолеум','author',None,[])]
+    assert conflict_rows(outcome.cards)==[('kitchen','lc_1','floor','le_lino','темна плитка','плитка','s1','memory','open')]
+    assert counts(outcome)==(0,0,1,0,0)
+
+
+def test_rerun_without_an_earlier_run_equals_apply():
+    cards=[card('kitchen',[entry('e1','furniture','диван',scene='s2')])]
+    items=[item('диван',aspect='furniture',quote='диван'),item('світла плитка')]
+    assert rerun_setting(cards,'s3',POS,PROSE,{'l1':'kitchen'},{},items,ids())==run(cards,items)
 
 
 @pytest.mark.parametrize('text',[

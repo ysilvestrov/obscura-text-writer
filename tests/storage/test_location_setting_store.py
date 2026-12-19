@@ -5,7 +5,7 @@ import json
 import pytest
 
 from storygen.domain import Scene, SceneCreate
-from storygen.location_entries import LocationEntry
+from storygen.location_entries import LocationConflict, LocationEntry
 from storygen.location_setting import SettingItem
 from storygen.storage import locations as store
 from storygen.storage.location_setting import SceneGone, apply_scene_setting, setting_key, setting_material, setting_skip
@@ -186,6 +186,44 @@ def test_rerun_retracts_this_scene_first(tmp_path):
     assert repo.get_scene(scene.id).place_setting_key == setting_key(scene)
     assert rows(repo, story, lid(story, 'Дім', 'Вітальня')) == [
         ('lighting', 'настільна лампа', 'memory', 'from_scene', scene.id, [(scene.id, 'На вікні стоїть лампа')])]
+
+
+def test_identical_rerun_keeps_the_entry_its_conflicts_and_the_revision(tmp_path):
+    repo, story, scene, kitchen = book(tmp_path)
+    apply(repo, story, scene, [floor()], capture(repo, story, scene))
+    living = lid(story, 'Дім', 'Вітальня')
+    def raise_conflicts(db):
+        card = store.load_locations(db, story.id)[living]
+        tile = card.entries[0].id
+        store._write(db, card.model_copy(update={'conflicts': [
+            LocationConflict(id='lc_kept', aspect='floor', entry_id=tile, text='лінолеум', quote='q', scene_id=kitchen.id,
+                             origin='memory', status='kept'),
+            LocationConflict(id='lc_open', aspect='floor', entry_id=tile, text='плитка', quote='q', scene_id=kitchen.id,
+                             origin='memory')]}))
+    write(repo, raise_conflicts)
+    with repo.db.connection() as db:
+        before = store.load_locations(db, story.id)[living]
+    prose = repo.save_version(story.id, scene.id, 'manual', PROSE, [])   # a new prose head with the same text: a new key
+    repo.set_head(scene.id, 'prose', prose.id, repo.get_scene(scene.id).revision)
+    scene = repo.get_scene(scene.id)
+    revision = repo.get_story(story.id).revision
+    assert apply(repo, story, scene, [floor()], capture(repo, story, scene)) == result(repeats=1)
+    assert repo.get_story(story.id).revision == revision
+    assert repo.get_scene(scene.id).place_setting_key == setting_key(scene)
+    with repo.db.connection() as db:
+        assert store.load_locations(db, story.id)[living] == before
+
+
+def test_single_aspect_item_naming_an_entry_gone_since_the_context_goes_on(tmp_path):
+    repo, story, scene, _ = book(tmp_path)
+    put(repo, story, lid(story, 'Дім', 'Вітальня'), author('le_rug', 'floor', 'сірий килим'))
+    captured = capture(repo, story, scene)
+    assert captured[1] == {'e1': 'le_rug'}
+    put(repo, story, lid(story, 'Дім', 'Вітальня'))
+    named = SettingItem(place='l2', aspect='floor', text='світлий паркет', quote='світлий паркет', same_as='e1')
+    assert apply(repo, story, scene, [named], captured) == result(added=1, changed=True)
+    assert rows(repo, story, lid(story, 'Дім', 'Вітальня')) == [
+        ('floor', 'світлий паркет', 'memory', 'from_scene', scene.id, [(scene.id, 'світлий паркет')])]
 
 
 def test_apply_to_a_trashed_scene_is_refused(tmp_path):

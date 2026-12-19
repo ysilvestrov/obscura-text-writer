@@ -6,8 +6,8 @@ from collections.abc import Mapping, Sequence
 from typing import NamedTuple
 
 from ..domain import Scene
-from ..location_entries import current_entries
-from ..location_setting import SettingItem, apply_setting, retract_scene
+from ..location_entries import SINGLE_ASPECTS, current_entries
+from ..location_setting import SettingItem, rerun_setting, retract_scene
 from ..locations import canonical
 from .locations import StoryLocation, _shown_by_scene, _write, load_locations, view_locations
 
@@ -93,9 +93,10 @@ def apply_scene_setting(repo, story_id: str, scene_id: str, items: Sequence[Sett
                         places: Mapping[str,str], refs: Mapping[str,str]) -> dict:
     """One BEGIN IMMEDIATE transaction on fresh state. `key`, `places` and `refs` are those captured when the stage's
     context was built (`setting_key`, `setting_material`): a scene whose key moved since (new prose head or places) is
-    stale — nothing is written and the result says `stale: True`. Otherwise the scene's earlier run is retracted and the
-    items are applied (`apply_setting`) with the captured maps, never a re-numbering: an item whose `same_as` names a
-    captured entry gone since is dropped, as is one whose place card is gone. The changed cards and
+    stale — nothing is written and the result says `stale: True`. Otherwise the items are applied over the scene's
+    earlier run (`rerun_setting`) with the captured maps, never a re-numbering: an item of a non-single aspect whose
+    `same_as` names a captured entry gone since is dropped (a single-aspect item goes on without `same_as`, which the
+    rule ignores for it), as is one whose place card is gone. The changed cards and
     `Scene.place_setting_key` are written. The story revision moves on by one only when a card changed; the scene's
     revision and heads stay, nothing is staled and no journal, prose or plan is written. `dependent_scene_ids` as in
     `change_locations`."""
@@ -114,10 +115,14 @@ def apply_scene_setting(repo, story_id: str, scene_id: str, items: Sequence[Sett
         scenes=[Scene.model_validate_json(r[0]) for r in db.execute('SELECT payload FROM scenes WHERE story_id=?',(story_id,))]
         positions={s.id:s.position for s in scenes if not s.trashed_at}
         fresh=load_locations(db,story_id)
-        cards=_retracted(fresh,scene_id,positions)
-        present={entry.id for card in cards.values() for entry in card.entries}
-        kept=[item for item in items if item.same_as not in refs or refs[item.same_as] in present]
-        outcome=apply_setting(list(cards.values()),scene_id,positions,prose,places,refs,kept,
+        present={entry.id for card in _retracted(fresh,scene_id,positions).values() for entry in card.entries}
+        kept=[]
+        for item in items:
+            if item.same_as in refs and refs[item.same_as] not in present:
+                if item.aspect not in SINGLE_ASPECTS:continue
+                item=item.model_copy(update={'same_as':None})
+            kept.append(item)
+        outcome=rerun_setting(list(fresh.values()),scene_id,positions,prose,places,refs,kept,
                               lambda prefix:prefix+secrets.token_hex(12))
         changed=[card for card in outcome.cards if card!=fresh[card.id]]
         before=_shown_by_scene(db,story_id)

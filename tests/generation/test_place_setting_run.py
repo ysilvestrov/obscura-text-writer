@@ -294,6 +294,27 @@ def test_unexpected_error_before_the_attempt_is_logged_and_run_goes_on(tmp_path,
         ('storygen.generation.worker', 'ERROR', RuntimeError, 'зламано')]
 
 
+def unreadable(view, scene):
+    raise OSError('диск недоступний')
+
+
+@pytest.mark.req('LOCATION-ENTRIES')
+def test_unexpected_error_while_building_the_context_is_logged_and_run_goes_on(tmp_path, caplog, monkeypatch):
+    repo, story, (living, _, _) = three(tmp_path)
+    monkeypatch.setattr('storygen.storage.location_setting.setting_material', unreadable)
+    gateway = Gateway()
+    worker = RunCoordinator(repo, lambda _: gateway)
+    run = worker.enqueue(rebuild(story, living, memory_until_scene_id=living.id), 'unreadable')
+    worker._execute(run.id)
+    run = worker.get_run(run.id)
+    assert (run.state, run.error, run.warning, run.cursor) == ('completed', None, 'Обстановку місць не записано', 2)
+    assert gateway.calls == [('memory', living.id)]
+    assert repo.get_scene(living.id).place_setting_key is None
+    logged = [r for r in caplog.records if r.exc_info]
+    assert [(r.name, r.levelname, r.exc_info[0], str(r.exc_info[1])) for r in logged] == [
+        ('storygen.generation.worker', 'ERROR', OSError, 'диск недоступний')]
+
+
 @pytest.mark.req('LOCATION-ENTRIES')
 def test_old_failed_attempt_of_the_scene_is_not_reported_for_a_new_failure(tmp_path):
     from storygen.domain import StageAttempt

@@ -958,6 +958,9 @@ class RunCoordinator:
                 context=build_context(self.repo,scene_id,'place_setting',roles['memory'],view=view)
         except ValueError as exc:  # a trashed scene, ContextOverflow, the rating guard, an unset role
             error=str(exc)
+        except Exception:  # an unreadable prose file or card: the scene's memory stays and the run goes on
+            logging.getLogger(__name__).exception('Контекст place_setting сцени %s запуску %s не зібрано',scene_id,id)
+            error='Обстановку місць не записано'
         if reason is not None:
             with self.condition:
                 current=self.get_run(id)
