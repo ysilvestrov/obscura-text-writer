@@ -267,8 +267,9 @@ def execute_stage(
             return finish_summary(repo,attempt,context,text,run_id)
         if stage=='character_extract':
             # CHARACTER-EXTRACT: the run (generation/extract_run) applies the answer; no version is written here.
-            from ..characters.extract import parse_extract
-            attempt.context['extract_response']=parse_extract(text).model_dump()
+            from ..characters.extract import parse_extract, parse_places
+            parse=parse_places if context.fragments.get('extract_scope')=='places' else parse_extract  # LOCATION-ENTRIES §5
+            attempt.context['extract_response']=parse(text).model_dump()
             attempt.state='completed'
             return repo.save_attempt(attempt)
         if stage=='memory_entities':
@@ -534,7 +535,7 @@ def execute_stage(
                 attempt.error=EXTRACT_REFUSED
                 attempt.context['extract_failure']={'category':'refusal_unknown','message':attempt.error}
             else:
-                attempt.error=str(exc)  # Only trusted parse_extract messages reach this branch.
+                attempt.error=str(exc)  # Only trusted parse_extract/parse_places messages reach this branch.
                 attempt.context['extract_failure']={'category':'protocol','message':attempt.error}
         elif stage=='memory_entities':
             if terminal and terminal.refusal:  # a refusal in words is not a malformed answer: the run stops on it

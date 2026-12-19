@@ -31,6 +31,7 @@ PROMPTS: dict[str, tuple[str, str, frozenset]] = {
     'publication_metadata_v2': ('storygen.generation', 'publication_metadata', BOTH),
     'character_extract_v1': ('storygen.generation', 'character_extract', BOTH),
     'character_extract_v2': ('storygen.generation', 'character_extract', BOTH),
+    'character_places_v1': ('storygen.generation', 'character_places', BOTH),  # LOCATION-ENTRIES §5
     'timeline_summary_v1': ('storygen.generation', 'timeline_summary', BOTH),
     'memory_entities_v1': ('storygen.generation', 'memory_entities', BOTH),
     'place_setting_v1': ('storygen.generation', 'place_setting', BOTH),  # LOCATION-ENTRIES

@@ -5,8 +5,12 @@ from pathlib import Path
 import pytest
 
 from storygen.characters.extract import (
-    ExtractState, CatalogueCard, SceneMeta, SceneProse, apply_group, catalogue_text, find_quote, finalize,
-    normalize_with_map, parse_extract, plan_groups, short_ids, SKIP_INPUT_LIMIT)
+    EXTRACT_SCHEMA, ExtractState, CatalogueCard, CatalogueLocation, PlaceScene, PlacesResponse, SceneMeta, SceneProse,
+    apply_group, catalogue_text, find_quote, finalize, normalize_with_map, parse_extract, parse_places, places_catalogue,
+    plan_groups, short_ids, SKIP_INPUT_LIMIT)
+from storygen.location_entries import LocationEntry
+from storygen.location_setting import PlaceItem
+from storygen.storage.locations import StoryLocation
 
 DATA = Path(__file__).parent.parent / 'fixtures' / 'character_extract'
 P1 = ('Іванка йшла лісом і насвистувала.\n\nАнничка сміялася: «Ходімо додому — вже пізно, мамо!» Стара мовчки\n'
@@ -247,3 +251,100 @@ def test_catalogue_labels_follow_the_story_language():
     assert catalogue_text(state(ANNA), 'uk') == 'c1: Анна (інші імена: Анничка)'
     assert catalogue_text(state(ANNA), 'en') == 'c1: Анна (other names: Анничка)'
     assert (catalogue_text(state(), 'uk'), catalogue_text(state(), 'en')) == ('(порожньо)', '(empty)')
+
+
+# ---------------------------------------------------------------- LOCATION-ENTRIES §5: the pass over places
+
+ENTRY = {'scene': 's1', 'place': 'l1', 'aspect': 'floor', 'text': 'світла плитка', 'quote': 'світла плитка'}
+
+
+def test_parse_places_accepts_minimal():
+    assert parse_places('{}') == PlacesResponse(scenes=[], entries=[])
+    parsed = parse_places(json.dumps({'entries': [ENTRY] * 120}, ensure_ascii=False))
+    assert parsed.entries == [PlaceItem(**ENTRY, source='prose', same_as=None)] * 120
+
+
+def test_parse_places_keeps_an_unknown_source_for_the_rule():
+    parsed = parse_places(json.dumps({'entries': [{**ENTRY, 'source': 'memory'}]}, ensure_ascii=False))
+    assert parsed.entries == [PlaceItem(**ENTRY, source='memory')]  # `propose_setting` drops the item, not the answer
+
+
+@pytest.mark.parametrize('payload', [
+    'Ось обстановка: плитка.',
+    '{"entries": [], "new_cards": []}',
+    json.dumps({'entries': [{**ENTRY, 'extra': 1}]}),
+    json.dumps({'entries': [{key: value for key, value in ENTRY.items() if key != 'quote'}]}),
+    json.dumps({'entries': [ENTRY] * 121}),
+    '{"entries": [], "entries": []}',
+])
+def test_parse_places_rejects_extra_and_bad_json(payload):
+    with pytest.raises(ValueError, match=f'^{EXTRACT_SCHEMA}$'):
+        parse_places(payload)
+
+
+def test_parse_places_trims_scene_places_like_all():
+    parsed = parse_places('{"scenes": [{"scene": "s1", "locations": ["l1", "", "Сад", "Ліс", "Поле"]}]}')
+    assert parsed.scenes == [PlaceScene(scene='s1', locations=['l1', 'Сад', 'Ліс'])]
+
+
+def test_apply_group_places_maps_short_ids():
+    st = ExtractState(locations=[CatalogueLocation(ref='loc_k', path='Дім / Кухня', existing=True),
+                                 CatalogueLocation(ref='newloc1', path='Сад')],
+                      catalogue=[ANNA], scene_order=['sc1', 'sc2'],
+                      entries=[{'key': 'pr1', 'scene': 'sc1', 'place': 'loc_k', 'aspect': 'furniture', 'text': 'стіл',
+                                'quote': 'стіл', 'source': 'prose', 'same_as': None}])
+    item = lambda **change: {**ENTRY, 'same_as': None, 'source': 'prose', **change}
+    response = PlacesResponse.model_validate({
+        'scenes': [{'scene': 's1', 'locations': ['l1', 'Ліс']}],
+        'entries': [item(), item(scene='s2', place='l2', aspect='lighting', text='лампа', quote='лампа',
+                                 source='plan', same_as='e2'),
+                    item(place='l9'), item(scene='s9'), item(same_as='e7'),
+                    item(place='l3')]})  # l3 is «Ліс», new in this very answer: the model did not see it
+    card_numbers, scene_numbers = short_ids(st, ['sc1', 'sc2'])
+    result = apply_group(st, response, GROUP, scene_numbers=scene_numbers, card_numbers=card_numbers,
+                         entry_numbers={'e1': 'le_tile', 'e2': 'pr1'})
+    assert result.entries == [
+        st.entries[0],
+        {'key': 'pr2', 'scene': 'sc1', 'place': 'loc_k', 'aspect': 'floor', 'text': 'світла плитка',
+         'quote': 'світла плитка', 'source': 'prose', 'same_as': None},
+        {'key': 'pr3', 'scene': 'sc2', 'place': 'newloc1', 'aspect': 'lighting', 'text': 'лампа', 'quote': 'лампа',
+         'source': 'plan', 'same_as': 'pr1'}]
+    assert result.dropped == 4
+    assert [(location.ref, location.path) for location in result.locations] == [
+        ('loc_k', 'Дім / Кухня'), ('newloc1', 'Сад'), ('newloc2', 'Ліс')]
+    assert {scene_id: [item.ref for item in places] for scene_id, places in result.scene_locations.items()} == {
+        'sc1': ['loc_k', 'newloc2']}
+    assert (result.catalogue, result.casts, result.scores, result.groups_done) == ([ANNA], {}, {}, 1)
+    assert (len(st.entries), st.dropped, st.groups_done) == (1, 0, 0)  # the input state is not changed
+
+
+def test_places_state_writes_no_empty_entries():
+    assert ExtractState().model_dump(mode='json') == {
+        'catalogue': [], 'locations': [], 'scene_locations': {}, 'casts': {}, 'scores': {}, 'skipped': [],
+        'groups_done': 0, 'calls': 0, 'scene_order': [], 'glued': []}
+
+
+def card(id, path, *entries, merged_into=None):
+    return StoryLocation(id=id, story_id='st', path=path, key=path.lower(), merged_into=merged_into,
+                         created_at='2026-12-19T00:00:00Z', entries=list(entries))
+
+
+def entry(id, aspect, text, anchor=None):
+    return LocationEntry(id=id, aspect=aspect, text=text, availability='from_scene' if anchor else 'timeless',
+                         available_from_scene_id=anchor, origin='author')
+
+
+def test_places_catalogue_shows_group_entries_and_proposed():
+    cards = {'loc_k': card('loc_k', 'Дім / Кухня', entry('le_1', 'floor', 'плитка', 'sc2'),
+                           entry('le_2', 'walls', 'сірі', 'sc_gone')),
+             'loc_old': card('loc_old', 'Кухня', entry('le_3', 'general', 'Стара\nкухня'), merged_into='loc_k')}
+    st = ExtractState(locations=[CatalogueLocation(ref='loc_k', path='Дім / Кухня', existing=True),
+                                 CatalogueLocation(ref='newloc1', path='Сад')],
+                      entries=[{'key': 'pr1', 'scene': 'sc1', 'place': 'newloc1', 'aspect': 'layout', 'text': 'стежка',
+                                'quote': 'стежка', 'source': 'prose', 'same_as': None}])
+    text, numbers = places_catalogue(st, cards, {'sc1': 0, 'sc2': 1}, 'uk')
+    # every entry of the merge group, also one anchored after the group's scenes; not one anchored in the trash
+    assert text == ('l1: Дім / Кухня\n  e1: floor: плитка\n  e2: general: Стара кухня\nl2: Сад\n'
+                    '  e3: layout: стежка')
+    assert numbers == {'e1': 'le_1', 'e2': 'le_3', 'e3': 'pr1'}
+    assert places_catalogue(ExtractState(), cards, {}, 'en') == ('(empty)', {})

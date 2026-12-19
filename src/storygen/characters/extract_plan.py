@@ -126,7 +126,8 @@ def extract_plan(repo, story_id: str, group_words: int = DEFAULT_GROUP_WORDS, vi
     def fits(ids: list[str]) -> bool:
         group = [by_id[scene_id] for scene_id in ids]
         card_numbers, scene_numbers = short_ids(state, ids)
-        built = build_extract_context(repo, story_id, extractor, state, group, scene_numbers, card_numbers, reserve_chars=reserve)
+        built = build_extract_context(repo, story_id, extractor, state, group, scene_numbers, card_numbers, reserve_chars=reserve,
+                                      scope=scope)
         if isinstance(built, str) and len(ids) == 1:
             why[ids[0]] = built
         return not isinstance(built, str)

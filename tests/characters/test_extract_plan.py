@@ -372,3 +372,12 @@ def test_run_request_scope_only_for_extract():
                                              extract_scope='all').model_dump(mode='json')
     assert RunRequest(story_id='s', mode='character_extract',
                       extract_scope='places').model_dump(mode='json')['extract_scope'] == 'places'
+
+
+def test_places_fit_counts_the_plan(tmp_path):
+    repo, story, scenes = written_book(tmp_path, ['Мала.'], memory_role=local_role(max_input_chars=8000))
+    with_plan(repo, story, scenes[0], ' '.join(['план'] * 2000))  # 10 000 characters: only the plan is over the limit
+    plan = extract_plan(repo, story.id, scope='places')
+    assert (plan['groups'], plan['reason']) == ([], 'не вміщується в ліміт входу Архіваріуса')
+    assert plan['skipped'] == [{'scene_id': scenes[0].id, 'reason': 'не вміщується в ліміт входу Архіваріуса'}]
+    assert extract_plan(repo, story.id)['groups'] == [[scenes[0].id]]  # `all` does not read the plan

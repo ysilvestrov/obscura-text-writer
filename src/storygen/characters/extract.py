@@ -9,14 +9,18 @@ import re
 import unicodedata
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
-from typing import Annotated
+from typing import TYPE_CHECKING, Annotated
 
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints, field_validator
 
+from ..location_setting import PlaceItem
 from ..locations import normalize, parse_locations
 from ..memory.selection import _WORD, _norm, MentionIndex, name_stems
 from ..model_json import unwrap_model_json
 from ..scene_description import name_key
+
+if TYPE_CHECKING:
+    from ..storage.locations import StoryLocation
 
 SKIP_INPUT_LIMIT = 'не вміщується в ліміт входу Архіваріуса'
 SKIP_CONTEXT_LIMIT = 'не вміщується в контекст Архіваріуса'
@@ -224,7 +228,30 @@ def _fitting(items, low, high, limit):
     return kept[:limit]
 
 
-def parse_extract(text: str) -> ExtractResponse:
+PLACES_ENTRIES_LIMIT = 120  # LOCATION-ENTRIES §5: entries of one answer of the pass over places
+EXTRACT_SCHEMA = 'Відповідь пошуку персонажів не відповідає JSON чи схемі'
+
+
+class PlaceScene(_Part):
+    """A scene of the pass over places: its places only (`SceneCast` without participants)."""
+    scene: str
+    locations: list[str] = Field(default_factory=list)
+
+    @field_validator('locations', mode='before')
+    @classmethod
+    def _trim_locations(cls, value):
+        return _fitting(value, 1, PLACE_CHARS, SCENE_PLACES)
+
+
+class PlacesResponse(_Part):
+    """The answer of the pass over places (LOCATION-ENTRIES §5): the places of each scene and the stable setting of
+    places. An unknown top-level key rejects it (an answer of the other schema); an item's values are checked later."""
+    model_config = ConfigDict(extra='forbid', strict=True, allow_inf_nan=False)
+    scenes: list[PlaceScene] = Field(default_factory=list)
+    entries: list[PlaceItem] = Field(default_factory=list, max_length=PLACES_ENTRIES_LIMIT)
+
+
+def _load(model, text: str):
     def pairs(items):
         result = {}
         for key, value in items:
@@ -236,10 +263,19 @@ def parse_extract(text: str) -> ExtractResponse:
     def invalid_constant(value):
         raise ValueError('Нечислова константа JSON')
     try:
-        return ExtractResponse.model_validate(
+        return model.model_validate(
             json.loads(unwrap_model_json(text), object_pairs_hook=pairs, parse_constant=invalid_constant))
     except (ValueError, TypeError, RecursionError) as exc:
-        raise ValueError('Відповідь пошуку персонажів не відповідає JSON чи схемі') from exc
+        raise ValueError(EXTRACT_SCHEMA) from exc
+
+
+def parse_extract(text: str) -> ExtractResponse:
+    return _load(ExtractResponse, text)
+
+
+def parse_places(text: str) -> PlacesResponse:
+    """The answer of `scope='places'`, with the same JSON rules and error text as `parse_extract`."""
+    return _load(PlacesResponse, text)
 
 
 # ---------------------------------------------------------------- state
@@ -287,6 +323,11 @@ class ExtractState(BaseModel):
     calls: int = 0
     scene_order: list[str] = Field(default_factory=list)  # every scene to read, in reading order: `s<N>` numbers
     glued: list[str] = Field(default_factory=list)  # Story.location_glues at the start: glued names stay one place
+    # LOCATION-ENTRIES §5 (`scope='places'`): the answers' entries in order of arrival, ids already resolved
+    # (`apply_group`), and the count of those dropped for an unknown short id. Empty values are not written, so a
+    # checkpoint of `scope='all'` stays as it was.
+    entries: list[dict] = Field(default_factory=list, exclude_if=lambda value: not value)
+    dropped: int = Field(default=0, exclude_if=lambda value: value == 0)
 
 
 @dataclass(frozen=True)
@@ -314,6 +355,28 @@ def location_text(state: ExtractState, language: str) -> str:
     """The location catalogue the model sees: `l<N>: path` in catalogue order."""
     empty = CATALOGUE_LABELS.get(language, CATALOGUE_LABELS['uk'])[1]
     return '\n'.join(f'l{number}: {location.path}' for number, location in enumerate(state.locations, 1)) or empty
+
+
+def places_catalogue(state: ExtractState, cards: Mapping[str, 'StoryLocation'], positions: Mapping[str, int],
+                     language: str) -> tuple[str, dict[str, str]]:
+    """The location catalogue of the pass over places (LOCATION-ENTRIES §5) and its `e<N>` map. `l<N>: path` per
+    catalogue location, as `location_text`; under a card of the book every entry of its merge group whose anchor is an
+    active scene or none (all of them, not only those current for one scene), then the entries earlier groups of this
+    run proposed for the location (`state.entries`), each as `  e<N>: aspect: text`. `e<N>` runs through the whole
+    catalogue and maps to an entry id or to a proposed entry's `key`."""
+    from ..location_entries import anchor_position, merge_group
+    lines, numbers = [], {}
+    for number, location in enumerate(state.locations, 1):
+        lines.append(f'l{number}: {location.path}')
+        known = ([(entry.id, entry.aspect, entry.text) for gid in merge_group(cards, location.ref)
+                  for entry in cards[gid].entries if anchor_position(entry, positions) is not None]
+                 if location.existing and location.ref in cards else [])
+        proposed = [(item['key'], item['aspect'], item['text']) for item in state.entries if item['place'] == location.ref]
+        for ref, aspect, text in known + proposed:
+            short = f'e{len(numbers) + 1}'
+            numbers[short] = ref
+            lines.append(f"  {short}: {aspect}: {' '.join(text.split())}")
+    return '\n'.join(lines) or CATALOGUE_LABELS.get(language, CATALOGUE_LABELS['uk'])[1], numbers
 
 
 def catalogue_text(state: ExtractState, language: str) -> str:
@@ -403,7 +466,7 @@ def _named(path: str, words: set[str]) -> bool:
     return False
 
 
-def _apply_locations(state: ExtractState, response: ExtractResponse, group: list[SceneProse],
+def _apply_locations(state: ExtractState, response: 'ExtractResponse | PlacesResponse', group: list[SceneProse],
                      scene_numbers: Mapping[str, str]) -> None:
     numbers = {f'l{number}': location for number, location in enumerate(state.locations, 1)}  # as the model saw them
     by_key = {_key(location.path): location for location in state.locations}
@@ -432,11 +495,39 @@ def _apply_locations(state: ExtractState, response: ExtractResponse, group: list
                     chosen.append(SceneLocation(ref=location.ref, suggested=_named(location.path, words[scene_id])))
 
 
-def apply_group(state: ExtractState, response: ExtractResponse, group: list[SceneProse], *,
-                scene_numbers: Mapping[str, str], card_numbers: Mapping[str, str]) -> ExtractState:
+def _apply_entries(state: ExtractState, response: 'PlacesResponse', group: list[SceneProse],
+                   scene_numbers: Mapping[str, str], places: Mapping[str, str], entry_numbers: Mapping[str, str]) -> None:
+    """LOCATION-ENTRIES §5: the answer's entries with their short ids resolved, appended to `state.entries` in order.
+    An entry with an unknown `s<N>` (or one outside the group), `l<N>` or `e<N>` in `same_as` is counted in `dropped`;
+    its other values are checked when the proposal is computed (`location_setting.propose_setting`)."""
+    group_ids = {scene.scene_id for scene in group}
+    for item in response.entries:
+        scene_id, place = scene_numbers.get(item.scene), places.get(item.place)
+        same_as = None if item.same_as is None else entry_numbers.get(item.same_as)
+        if scene_id not in group_ids or place is None or (item.same_as is not None and same_as is None):
+            state.dropped += 1
+            continue
+        state.entries.append({'key': f'pr{len(state.entries) + 1}', 'scene': scene_id, 'place': place,
+                              'aspect': item.aspect, 'text': item.text, 'quote': item.quote, 'source': item.source,
+                              'same_as': same_as})
+
+
+def apply_group(state: ExtractState, response: 'ExtractResponse | PlacesResponse', group: list[SceneProse], *,
+                scene_numbers: Mapping[str, str], card_numbers: Mapping[str, str],
+                entry_numbers: Mapping[str, str] | None = None) -> ExtractState:
     """The state after one group's response (CHARACTER-EXTRACT validation); `state` itself is not changed.
-    `scene_numbers` maps `s<N>` to scene ids and `card_numbers` maps `c<N>` to card refs (see `short_ids`)."""
+    `scene_numbers` maps `s<N>` to scene ids and `card_numbers` maps `c<N>` to card refs (see `short_ids`).
+    A `PlacesResponse` (LOCATION-ENTRIES §5) changes no cards or casts: it gives the scenes' places, as an answer of
+    `all` does, and its entries (`_apply_entries`) with `l<N>` as the model saw the catalogue (before this answer's new
+    places) and `entry_numbers` mapping `e<N>` as the context showed them (`places_catalogue`); never renumbered here.
+    A place maps to its catalogue ref: a card id, or `newloc<N>` for a place this run found."""
     result = state.model_copy(deep=True)
+    if isinstance(response, PlacesResponse):
+        places = {f'l{number}': location.ref for number, location in enumerate(result.locations, 1)}
+        _apply_locations(result, response, group, scene_numbers)
+        _apply_entries(result, response, group, scene_numbers, places, entry_numbers or {})
+        result.groups_done += 1
+        return result
     prepared = _prepare(group)
     index = MentionIndex('\n\n'.join(scene.text for scene in group))
     by_ref = {card.ref: card for card in result.catalogue}
