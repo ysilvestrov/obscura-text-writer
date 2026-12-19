@@ -25,6 +25,12 @@ class ImportPublication(DomainModel):
     # LOCATION-ENTRIES: the text of a `locations.md` file, merged into the location cards at publication.
     locations_markdown: str | None=None
 
+class ChangedLocation(DomainModel):
+    """A card whose entries an import added (spec 2026-12-19 §2): the subject of the dependent-scenes dialog."""
+    id: str
+    path: str
+
+
 class ImportPublicationResult(DomainModel):
     revision: int
     created_scene_ids: list[str]=Field(default_factory=list)
@@ -34,6 +40,10 @@ class ImportPublicationResult(DomainModel):
     added_entries: int=0
     conflicts: int=0
     skipped_repeats: int=0
+    # VALID-CARDS (import): scenes with a brief whose shown entries this file changed, and the cards it changed. Response only:
+    # never written to the import journal.
+    dependent_scene_ids: list[str]=Field(default_factory=list)
+    changed_locations: list[ChangedLocation]=Field(default_factory=list)
 
 
 class ImportFileResult(DomainModel):
@@ -51,5 +61,7 @@ class ImportFileResult(DomainModel):
     added_entries: int=0
     conflicts: int=0
     skipped_repeats: int=0
+    dependent_scene_ids: list[str]=Field(default_factory=list)
+    changed_locations: list[ChangedLocation]=Field(default_factory=list)
     warnings: list[str]=Field(default_factory=list)
     error: str | None=None

@@ -192,6 +192,7 @@ def import_sources(repo: Repository,story_id: str,files: list[SourceFile]) -> Im
             item.created_character_cards=0;item.created_scene_ids=[]
             item.warnings=[];item.skipped_character_names=[];item.skipped_scene_numbers=[]
             item.added_entries=item.conflicts=item.skipped_repeats=0
+            item.dependent_scene_ids=[];item.changed_locations=[]
             from ..locations_import import LocationImportError
             item.error=('Матеріали вже змінено; файл не застосовано' if isinstance(error,RevisionConflict)
                         else str(error) if isinstance(error,LocationImportError)
@@ -204,6 +205,7 @@ def import_sources(repo: Repository,story_id: str,files: list[SourceFile]) -> Im
             break
         item.status='imported';item.source_id=id;item.version_id=version.id;item.created_scene_ids=published.created_scene_ids
         item.added_entries=published.added_entries;item.conflicts=published.conflicts;item.skipped_repeats=published.skipped_repeats
+        item.dependent_scene_ids=published.dependent_scene_ids;item.changed_locations=published.changed_locations
         item.warnings.extend(series_notes.get(index,[]))
         item.warnings.extend(published.warnings)
         if published.pending_protagonists:pending.append((item,published.pending_protagonists))
