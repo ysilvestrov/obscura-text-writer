@@ -1,0 +1,115 @@
+"""LOCATION-ENTRIES (stage `place_setting`, design §4.1–§4.3): the stage key of a scene, the reasons to skip the stage,
+the material the model sees and the one-transaction write of its answer into the location cards."""
+import hashlib
+import secrets
+from collections.abc import Mapping, Sequence
+from typing import NamedTuple
+
+from ..domain import Scene
+from ..location_entries import current_entries
+from ..location_setting import SettingItem, apply_setting, retract_scene
+from ..locations import canonical
+from .locations import StoryLocation, _shown_by_scene, _write, load_locations, view_locations
+
+SKIP_NO_PLACES, SKIP_NO_PROSE, SKIP_FLASHBACK, SKIP_SERIES_START, SKIP_UNCHANGED = (
+    'no_places', 'no_prose', 'flashback', 'series_start', 'unchanged')
+
+
+def setting_key(scene: Scene) -> str | None:
+    """sha256 of the prose head and the sorted place ids; None without a prose head or places."""
+    prose_id=scene.heads.get('prose')
+    if not prose_id or not scene.location_ids:return None
+    return hashlib.sha256((prose_id+'\n'+','.join(sorted(scene.location_ids))).encode('utf-8')).hexdigest()
+
+
+def setting_skip(view, story, scenes, scene: Scene) -> str | None:
+    """Why the stage does not run for the scene, checked in this order, or None when it runs. A flashback and a world
+    bible scene are told apart as the `memory` stage does (`is_flashback`, `story.series_bible`)."""
+    from ..memory.story_time import is_flashback
+    if not scene.location_ids:return SKIP_NO_PLACES
+    if not scene.heads.get('prose'):return SKIP_NO_PROSE
+    if is_flashback(scene):return SKIP_FLASHBACK
+    if story.series_bible:return SKIP_SERIES_START
+    if scene.place_setting_key==setting_key(scene):return SKIP_UNCHANGED
+    return None
+
+
+class SettingMaterial(NamedTuple):
+    places: dict[str,str]   # l<N> -> canonical card id
+    refs: dict[str,str]     # e<N> -> entry id
+    places_text: str
+    prose: str
+
+
+def _subtree(cards: Mapping[str,StoryLocation], location_ids) -> list[str]:
+    """Canonical cards under the top places of the scene (the roots of its places, through merges), by path."""
+    merged={c.id:c.merged_into for c in cards.values()}
+    def chain(id):
+        seen=[];id=canonical(merged,id)
+        while id in cards and id not in seen:
+            seen.append(id);parent=cards[id].parent_id
+            id=canonical(merged,parent) if parent else None
+        return seen
+    roots={chain(id)[-1] for id in location_ids if chain(id)}
+    found=[c for c in cards.values() if not c.merged_into and any(id in roots for id in chain(c.id))]
+    return [c.id for c in sorted(found,key=lambda c:(c.path,c.id))]
+
+
+def _numbered(cards: Mapping[str,StoryLocation], positions: Mapping[str,int], scene: Scene):
+    """(places, refs, text) of the scene's subtree: `l<N> — path` per place and `  e<N> aspect: text` for each entry
+    current for the scene under it, in the order of `location_lines`; e<N> runs through all places."""
+    ids=_subtree(cards,scene.location_ids)
+    entries=current_entries(cards,ids,positions,scene.position)
+    places={};refs={};lines=[]
+    for id in ids:
+        label=f'l{len(places)+1}';places[label]=id;lines.append(f'{label} — {cards[id].path}')
+        for entry in entries[id]:
+            ref=f'e{len(refs)+1}';refs[ref]=entry.id;lines.append(f'  {ref} {entry.aspect}: {entry.text}')
+    return places,refs,'\n'.join(lines)
+
+
+def _retracted(cards: Mapping[str,StoryLocation], scene_id: str, positions: Mapping[str,int]) -> dict[str,StoryLocation]:
+    """The cards as a rerun for the scene sees them: without the traces of its earlier run."""
+    return {card.id:card for card in retract_scene(list(cards.values()),scene_id,positions)}
+
+
+def setting_material(view, scene: Scene) -> SettingMaterial:
+    """What the model sees: the scene's prose head and its places' subtree with current entries, numbered on the cards
+    without this scene's earlier run (`apply_scene_setting` numbers them the same way)."""
+    positions={s.id:s.position for s in view.peek_scenes(scene.story_id)}
+    cards=_retracted(view_locations(view),scene.id,positions)
+    places,refs,text=_numbered(cards,positions,scene)
+    return SettingMaterial(places,refs,text,view.read_text(scene.heads['prose']))
+
+
+def apply_scene_setting(repo, story_id: str, scene_id: str, items: Sequence[SettingItem], key: str) -> dict:
+    """One BEGIN IMMEDIATE transaction on fresh state: the scene's earlier run is retracted, the items are applied
+    (`apply_setting`), the changed cards and `Scene.place_setting_key` are written. The story revision moves on by one
+    only when a card changed; the scene's revision and heads stay, nothing is staled and no journal, prose or plan is
+    written. `dependent_scene_ids` as in `change_locations`."""
+    from ..domain import VersionRef
+    with repo.db.connection() as db:
+        db.execute('BEGIN IMMEDIATE')
+        story=repo._active_story(db,story_id)
+        scene=repo._active_scene(db,scene_id)
+        if scene.story_id!=story_id:raise KeyError('Сцена належить іншому твору')
+        prose_id=scene.heads.get('prose')
+        if not prose_id:raise ValueError('Сцена не має прози')
+        ref=repo._get(db,'versions',prose_id,VersionRef)
+        prose=repo.files.read(ref.relative_path,ref.sha256).decode('utf-8')
+        scenes=[Scene.model_validate_json(r[0]) for r in db.execute('SELECT payload FROM scenes WHERE story_id=?',(story_id,))]
+        positions={s.id:s.position for s in scenes if not s.trashed_at}
+        fresh=load_locations(db,story_id)
+        cards=_retracted(fresh,scene_id,positions)
+        places,refs,_=_numbered(cards,positions,scene)
+        outcome=apply_setting(list(cards.values()),scene_id,positions,prose,places,refs,items,
+                              lambda prefix:prefix+secrets.token_hex(12))
+        changed=[card for card in outcome.cards if card!=fresh[card.id]]
+        before=_shown_by_scene(db,story_id)
+        for card in changed:_write(db,card)
+        after=_shown_by_scene(db,story_id)
+        repo._save_scene(db,scene.model_copy(update={'place_setting_key':key}))
+        if changed:repo._save_story(db,story.model_copy(update={'revision':story.revision+1}))
+    return {'added':outcome.added,'repeats':outcome.repeats,'conflicts':outcome.conflicts,'dropped':outcome.dropped,
+            'over_cap':outcome.over_cap,'dependent_scene_ids':[id for id in after if after[id]!=before.get(id)],
+            'changed':bool(changed)}

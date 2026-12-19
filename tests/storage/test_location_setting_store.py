@@ -1,0 +1,186 @@
+"""LOCATION-ENTRIES (stage `place_setting`): the stage key on the scene, the skip reasons, the material the model sees
+and the one-transaction write of the stage's answer into location cards (design §4.1–§4.3)."""
+import json
+
+import pytest
+
+from storygen.domain import Scene, SceneCreate
+from storygen.location_entries import LocationEntry
+from storygen.location_setting import SettingItem
+from storygen.storage import locations as store
+from storygen.storage.location_setting import apply_scene_setting, setting_key, setting_material, setting_skip
+from tests.generation.test_location_context import lid, setup, with_brief, write
+
+PROSE = 'У вітальні сірі стіни й світлий паркет. На вікні стоїть лампа.'
+
+
+def book(tmp_path):
+    """«Ранок» in Дім / Вітальня with prose, «Ліс» in Дім / Кухня, «Сад» in Ліс."""
+    repo, story, living, kitchen = setup(tmp_path, beats='Хто бере участь: Юлія\nЛокація: Дім / Вітальня\nЮлія чекає.',
+                                         other='Локація: Дім / Кухня')
+    repo.create_scene(story.id, SceneCreate(title='Сад', beats='Локація: Ліс', character_ids=['j']))
+    prose = repo.save_version(story.id, living.id, 'manual', PROSE, [])
+    repo.set_head(living.id, 'prose', prose.id, repo.get_scene(living.id).revision)
+    return repo, repo.get_story(story.id), repo.get_scene(living.id), repo.get_scene(kitchen.id)
+
+
+def put(repo, story, card_id, *entries):
+    def action(db):
+        card = store.load_locations(db, story.id)[card_id]
+        store._write(db, card.model_copy(update={'entries': list(entries)}))
+    write(repo, action)
+
+
+def author(id, aspect, text, anchor=None, origin='author'):
+    return LocationEntry(id=id, aspect=aspect, text=text, availability='from_scene' if anchor else 'timeless',
+                         available_from_scene_id=anchor, origin=origin)
+
+
+def rows(repo, story, card_id):
+    with repo.db.connection() as db:
+        card = store.load_locations(db, story.id)[card_id]
+    return [(e.aspect, e.text, e.origin, e.availability, e.available_from_scene_id, [(s.scene_id, s.quote) for s in e.sources])
+            for e in card.entries]
+
+
+def floor(text='світлий паркет', place='l2'):
+    return SettingItem(place=place, aspect='floor', text=text, quote='світлий паркет')
+
+
+def test_payload_without_key_is_unchanged(tmp_path):
+    repo, story, scene, _ = setup(tmp_path)
+    with repo.db.connection() as db:
+        payload = db.execute('SELECT payload FROM scenes WHERE id=?', (scene.id,)).fetchone()[0]
+    assert 'place_setting_key' not in json.loads(payload)
+    assert Scene.model_validate_json(payload).model_dump_json() == payload
+    keyed = Scene.model_validate({**json.loads(payload), 'place_setting_key': 'k'})
+    assert json.loads(keyed.model_dump_json()) == {**json.loads(payload), 'place_setting_key': 'k'}
+
+
+def test_key_changes_with_prose_head_or_places_only():
+    base = Scene(id='s1', story_id='t', position=0, title='A', heads={'prose': 'p1', 'brief': 'b1'}, location_ids=['b', 'a'])
+    expected = '1db65c4c6f0f8e9c01964b863f72d3867e30b9ebe33475feb8f1f53cb8edb0e9'   # sha256('p1\na,b')
+    assert setting_key(base) == expected
+    other = base.model_copy(update={'title': 'B', 'heads': {'prose': 'p1', 'brief': 'b2'}, 'location_ids': ['a', 'b'],
+                                    'revision': 7})
+    assert setting_key(other) == expected
+    assert setting_key(base.model_copy(update={'heads': {'prose': 'p2', 'brief': 'b1'}})) != expected
+    assert setting_key(base.model_copy(update={'location_ids': ['a']})) != expected
+    assert setting_key(base.model_copy(update={'heads': {'brief': 'b1'}})) is None
+    assert setting_key(base.model_copy(update={'location_ids': []})) is None
+
+
+@pytest.mark.parametrize('scene_update, story_update, expected', [
+    (lambda s: {'location_ids': []}, {}, 'no_places'),
+    (lambda s: {'heads': {k: v for k, v in s.heads.items() if k != 'prose'}}, {}, 'no_prose'),
+    (lambda s: {'flashback': True}, {}, 'flashback'),
+    (lambda s: {'beats': 'Початок: 3 травня, 08:00 (спогад)\n' + s.beats}, {}, 'flashback'),
+    (lambda s: {}, {'series_bible': True}, 'series_start'),
+    (lambda s: {'place_setting_key': setting_key(s)}, {}, 'unchanged'),
+    (lambda s: {'place_setting_key': 'старий ключ'}, {}, None),
+    (lambda s: {}, {}, None),
+])
+def test_skip_reasons(tmp_path, scene_update, story_update, expected):
+    repo, story, scene, _ = book(tmp_path)
+    view = repo.context_view(story.id)
+    scene = scene.model_copy(update=scene_update(scene))
+    assert setting_skip(view, story.model_copy(update=story_update), view.list_scenes(story.id), scene) == expected
+
+
+def test_no_prose_is_reported_before_flashback(tmp_path):
+    repo, story, scene, _ = book(tmp_path)
+    view = repo.context_view(story.id)
+    scene = scene.model_copy(update={'heads': {}, 'flashback': True})
+    assert setting_skip(view, story, view.list_scenes(story.id), scene) == 'no_prose'
+
+
+def test_material_lists_subtree_with_current_entries(tmp_path):
+    repo, story, scene, kitchen = book(tmp_path)
+    put(repo, story, lid(story, 'Дім'), author('le_home', 'walls', 'сірі'))
+    put(repo, story, lid(story, 'Дім', 'Кухня'), author('le_tile', 'floor', 'плитка'), author('le_table', 'furniture', 'стіл'),
+        author('le_lino', 'floor', 'лінолеум', anchor=kitchen.id))
+    put(repo, story, lid(story, 'Дім', 'Вітальня'), author('le_lamp', 'lighting', 'лампа', anchor=kitchen.id))
+    put(repo, story, lid(story, 'Ліс'), author('le_moss', 'floor', 'мох'))
+    material = setting_material(repo.context_view(story.id), scene)
+    assert material.places_text == ('l1 — Дім\n'
+                                     '  e1 walls: сірі\n'
+                                     'l2 — Дім / Вітальня\n'
+                                     'l3 — Дім / Кухня\n'
+                                     '  e2 floor: плитка\n'
+                                     '  e3 furniture: стіл')
+    assert material.places == {'l1': lid(story, 'Дім'), 'l2': lid(story, 'Дім', 'Вітальня'), 'l3': lid(story, 'Дім', 'Кухня')}
+    assert material.refs == {'e1': 'le_home', 'e2': 'le_tile', 'e3': 'le_table'}
+    assert material.prose == PROSE
+
+
+def test_material_of_a_scene_without_entries_lists_only_places(tmp_path):
+    repo, story, scene, _ = book(tmp_path)
+    material = setting_material(repo.context_view(story.id), scene)
+    assert material.places_text == 'l1 — Дім\nl2 — Дім / Вітальня\nl3 — Дім / Кухня'
+    assert material.refs == {}
+
+
+def test_apply_writes_cards_key_and_revision(tmp_path):
+    repo, story, scene, _ = book(tmp_path)
+    result = apply_scene_setting(repo, story.id, scene.id, [floor()], 'k1')
+    assert result == {'added': 1, 'repeats': 0, 'conflicts': 0, 'dropped': 0, 'over_cap': 0, 'dependent_scene_ids': [],
+                      'changed': True}
+    assert repo.get_story(story.id).revision == story.revision + 1
+    after = repo.get_scene(scene.id)
+    assert after.place_setting_key == 'k1'
+    assert (after.revision, after.heads, after.head_revisions) == (scene.revision, scene.heads, scene.head_revisions)
+    assert rows(repo, story, lid(story, 'Дім', 'Вітальня')) == [
+        ('floor', 'світлий паркет', 'memory', 'from_scene', scene.id, [(scene.id, 'світлий паркет')])]
+
+
+def test_apply_without_card_changes_keeps_revision(tmp_path):
+    repo, story, scene, _ = book(tmp_path)
+    put(repo, story, lid(story, 'Дім', 'Вітальня'), author('le_parquet', 'floor', 'світлий паркет', origin='imported'))
+    revision = repo.get_story(story.id).revision
+    result = apply_scene_setting(repo, story.id, scene.id, [floor()], 'k1')
+    assert result == {'added': 0, 'repeats': 1, 'conflicts': 0, 'dropped': 0, 'over_cap': 0, 'dependent_scene_ids': [],
+                      'changed': False}
+    assert repo.get_story(story.id).revision == revision
+    assert repo.get_scene(scene.id).place_setting_key == 'k1'
+    assert rows(repo, story, lid(story, 'Дім', 'Вітальня')) == [('floor', 'світлий паркет', 'imported', 'timeless', None, [])]
+
+
+def test_apply_with_only_dropped_items_writes_the_key(tmp_path):
+    repo, story, scene, _ = book(tmp_path)
+    result = apply_scene_setting(repo, story.id, scene.id, [floor(place='l9'), floor(text='')], 'k1')
+    assert result == {'added': 0, 'repeats': 0, 'conflicts': 0, 'dropped': 2, 'over_cap': 0, 'dependent_scene_ids': [],
+                      'changed': False}
+    assert repo.get_story(story.id).revision == story.revision
+    assert repo.get_scene(scene.id).place_setting_key == 'k1'
+
+
+def test_apply_returns_dependent_scenes(tmp_path):
+    repo, story, scene, kitchen = book(tmp_path)
+    scene = with_brief(repo, story, scene)
+    with_brief(repo, story, kitchen)
+    result = apply_scene_setting(repo, story.id, scene.id, [floor()], 'k1')
+    assert result['dependent_scene_ids'] == [scene.id]
+
+
+def test_rerun_retracts_this_scene_first(tmp_path):
+    repo, story, scene, _ = book(tmp_path)
+    apply_scene_setting(repo, story.id, scene.id, [floor()], 'k1')
+    material = setting_material(repo.context_view(story.id), repo.get_scene(scene.id))
+    assert material.places_text == 'l1 — Дім\nl2 — Дім / Вітальня\nl3 — Дім / Кухня'
+    lamp = SettingItem(place='l2', aspect='lighting', text='лампа на вікні', quote='На вікні стоїть лампа')
+    result = apply_scene_setting(repo, story.id, scene.id, [lamp], 'k2')
+    assert result == {'added': 1, 'repeats': 0, 'conflicts': 0, 'dropped': 0, 'over_cap': 0, 'dependent_scene_ids': [],
+                      'changed': True}
+    assert repo.get_scene(scene.id).place_setting_key == 'k2'
+    assert rows(repo, story, lid(story, 'Дім', 'Вітальня')) == [
+        ('lighting', 'лампа на вікні', 'memory', 'from_scene', scene.id, [(scene.id, 'На вікні стоїть лампа')])]
+
+
+def test_apply_to_a_trashed_scene_is_refused(tmp_path):
+    repo, story, scene, _ = book(tmp_path)
+    repo.set_scene_trashed(story.id, scene.id, scene.revision, restore=False)
+    revision = repo.get_story(story.id).revision
+    with pytest.raises(KeyError):
+        apply_scene_setting(repo, story.id, scene.id, [floor()], 'k1')
+    assert repo.get_story(story.id).revision == revision
+    assert rows(repo, story, lid(story, 'Дім', 'Вітальня')) == []
