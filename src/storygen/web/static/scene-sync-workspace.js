@@ -1,6 +1,6 @@
 // MCP-BRIDGE (#105): on return to the page, notice scene changes made elsewhere (a chat client, another window).
 // A clean buffer is replaced by the story-refreshed handler in versions.js; otherwise the author gets a notice.
-import {t,uiText} from './i18n.js';
+import {t,uiText,uiAttr} from './i18n.js';
 import {api,notice} from './api.js';
 import {state,refresh,clearSceneBuffer} from './editor.js';
 import {invokeWorkspaceCommand} from './workspace-commands.js';
@@ -63,8 +63,10 @@ function render(){
   button.hidden=kind!=='changed';
   uiText(button,'textContent',()=>t('sync.open_newer'));
   // R20-WORKSPACE-ICONS: Save is an icon; its title keeps the name and adds why it is off.
-  if(kind==='gone'){saveButton.disabled=true;uiText(saveButton,'title',()=>`${t('m_bf610d493cb4')}\n${t('sync.trashed')}`)}
-  else{uiText(saveButton,'title',()=>t('m_bf610d493cb4'));if(lastKind==='gone')saveButton.disabled=state.saving||['history','blueprint','review'].includes(state.mode)}
+  // One attr:title binding with the template and brief-editor (uiAttr), so a language switch keeps the last writer;
+  // a brief form that blocks Save owns the title (brief-editor.js) and is not overwritten here.
+  if(kind==='gone'){saveButton.disabled=true;uiAttr(saveButton,'title',()=>`${t('m_bf610d493cb4')}\n${t('sync.trashed')}`)}
+  else{if(!saveButton.dataset.briefBlocked)uiAttr(saveButton,'title',()=>t('m_bf610d493cb4'));if(lastKind==='gone')saveButton.disabled=state.saving||['history','blueprint','review'].includes(state.mode)}
   lastKind=kind;
 }
 // Blueprint and history buffers are not materials of their own: the newer version opens in the plan.
