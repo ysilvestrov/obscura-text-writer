@@ -12,7 +12,7 @@ async function controls(page){
 test('the author mode hides prose runs and the primary action leads to the prose',async({page,request})=>{
   const f=await(await request.post('/test-author-mode')).json();
   await page.goto(`/stories/${f.story_id}?scene=${f.scene_id}&material=plan`);
-  await expect(page.locator('#workspace-primary')).toHaveText('Писати прозу');
+  await expect(page.locator('#workspace-primary')).toHaveAccessibleName('Писати прозу');
   const panel=await controls(page);
   for(const label of PROSE_RUNS)await expect(panel.getByRole('button',{name:label,exact:true})).toBeHidden();
   await expect(panel.getByRole('button',{name:'Створити завдання',exact:true})).toBeVisible();
@@ -24,7 +24,7 @@ test('the author mode hides prose runs and the primary action leads to the prose
 test('the draft tab offers taking the draft as prose, not editing it',async({page,request})=>{
   const f=await(await request.post('/test-author-mode')).json();
   await page.goto(`/stories/${f.story_id}?scene=${f.scene_id}&material=draft`);
-  await expect(page.locator('#workspace-primary')).toHaveText('Взяти як прозу');
+  await expect(page.locator('#workspace-primary')).toHaveAccessibleName('Взяти як прозу');
   await expect(page.locator('#workspace-use-draft')).toBeHidden();
   await expect(page.locator('#assisted-writing')).toBeHidden();
 });
@@ -38,7 +38,7 @@ test('a mode switch in another window redraws the actions on return',async({page
   expect((await request.put(`/api/stories/${f.story_id}/writing-mode`,{data:{writing_mode:'author',expected_revision:story.revision}})).ok()).toBe(true);
   await page.evaluate(()=>window.dispatchEvent(new Event('focus')));
   await expect(panel.getByRole('button',{name:'Уся сцена',exact:true})).toBeHidden();
-  await expect(page.locator('#workspace-primary')).toHaveText('Писати прозу');
+  await expect(page.locator('#workspace-primary')).toHaveAccessibleName('Писати прозу');
 });
 
 test('a mode switch together with deleting the open scene elsewhere still warns about the deletion',async({page,request})=>{

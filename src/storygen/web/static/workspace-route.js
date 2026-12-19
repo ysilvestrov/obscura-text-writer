@@ -14,7 +14,7 @@ import {installWorkspaceFocus} from './workspace-focus.js';
 import {installDraftVariantMenu,outlineHead} from './draft-variant.js';
 import {installStylistModeMenu} from './stylist-mode.js';
 
-const primary=document.querySelector('#workspace-primary'),hint=document.querySelector('#workspace-hint'),hintInfo=document.querySelector('#workspace-hint-info');
+const primary=document.querySelector('#workspace-primary'),primaryIcon=primary.querySelector('.primary-icon'),primaryShort=primary.querySelector('.primary-short'),hint=document.querySelector('#workspace-hint'),hintInfo=document.querySelector('#workspace-hint-info');
 const primaryWrap=document.createElement('span');primaryWrap.className='workspace-primary-wrap';
 primary.before(primaryWrap);primaryWrap.append(primary);
 const telemetry=document.createElement('small');telemetry.id='workspace-telemetry';
@@ -73,16 +73,21 @@ function render(){
   telemetry.hidden=detailsCard.hidden=!modelAction||quiet;
   if(!reason&&!state.dirty&&action.mode)reason=operation?.ready||operation?.can_confirm?'':chatStep||operation?.reason||t("m_a8900573fc3e");
   const canStop=!!primaryController||!!state.workspacePending||(primaryRun&&activeStates.has(state.workspaceRun?.state)&&state.workspaceRun?.id===primaryRun);
-  uiText(primary,"textContent",()=>(canStop?t('workspace.stop'):(primaryAction(state).label||t("m_b31265827ca7"))));primary.disabled=canStop?cancelRequested:!!reason;
-  const scenes=state.view?.scenes||[],last=scenes.at(-1)?.id===state.scene?.id;
-  if(state.mode==='memory'&&!canStop)uiText(primary,"textContent",()=>(last?t("m_0471f5c4220f"):t("m_58a98c56a879")));
+  primary.disabled=canStop?cancelRequested:!!reason;
+  // R20-WORKSPACE-ICONS: the button shows an icon and one short word; the full name is its aria-label and the title's first line.
+  const iconName=canStop?'x':action.label?action.icon:'';
+  primaryIcon.hidden=!iconName;primaryIcon.className=`icon primary-icon${iconName?` icon-${iconName}`:''}`;
+  const fullName=()=>canStop?t('toolbar.short.stop'):(primaryAction(state).label||t("m_b31265827ca7"));
+  uiText(primaryShort,"textContent",()=>canStop?t('toolbar.short.stop'):(primaryAction(state).label?primaryAction(state).short:t("m_b31265827ca7")));
+  uiAttr(primary,'aria-label',fullName);
+  primary.classList.toggle('has-unsaved',!canStop&&!!action.label&&!!action.saves);
   // The blocked-action reason stays pinned above the editor; the general consequence note scrolls under the material.
   hint.hidden=!diagnostic(reason);uiText(hint,"textContent",()=>(diagnostic(reason)));
   uiText(hintInfo,"textContent",()=>(action.target&&state.scene?.heads[action.target]?t("m_44df09bb6ff6"):state.mode==='review'?t("m_34c3cc998162"):state.mode==='memory'?t("m_e310e34e8865"):t("m_93abd76dba4c")));
   // WRITING-MODE-S11: the pinned hint stays one short line; how to run the step here goes to the note under the material.
   const chatHint=!!chatStep&&reason===chatStep;
   if(chatHint)uiText(hintInfo,"textContent",()=>t('workspace.chat_step_role'));
-  uiText(primary,"title",()=>(chatHint?`${t("workspace.chat_step")} ${t("workspace.chat_step_role")}`:diagnostic(reason)));
+  uiText(primary,"title",()=>[fullName(),chatHint?`${t("workspace.chat_step")} ${t("workspace.chat_step_role")}`:diagnostic(reason)].filter(Boolean).join('\n'));
   const author=authorMode(state);
   if(author&&state.mode==='review')uiText(hintInfo,"textContent",()=>t('workspace.author_proposal'));
   const repeat=document.querySelector('#workspace-edit-prose');repeat.hidden=state.mode!=='prose'||author;repeat.disabled=busy||isActive()||state.saving;

@@ -677,6 +677,7 @@ body.ghost-open #notice { z-index: 70; }
 .icon-book-up-2 { --icon: url(/static/icons/book-up-2.svg); }
 .icon-x { --icon: url(/static/icons/x.svg); }
 #workspace-primary { position: relative; }
+.primary-icon[hidden] { display: none; }
 #workspace-primary.has-unsaved::after { content: ""; position: absolute; top: -4px; right: -4px; width: 8px; height: 8px; border-radius: 50%; background: var(--unsaved-dot); border: 2px solid var(--bg-surface); }
 /* #104: delete action laid over the right edge of the selected scene row. */
 #scene-list .scene-item.active { padding-right: 3rem; }
