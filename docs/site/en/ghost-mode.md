@@ -38,8 +38,8 @@ If the draft changed after you started, the mode warns you: you keep rewriting t
 Instead of a finished draft you can ask the Scribe for an **outline**, a step-by-step plan of the scene, and write the prose yourself in this mode.
 
 1. On the **Brief** step, open the menu next to the main button and choose **Outline** instead of **Draft**. The choice is remembered for the scene in this browser.
-2. Press **Save and write outline**. The Scribe writes short points (what happens, what to show) without ready-made sentences. The number of points depends on the target length of the scene: about 20 per 1000 words.
-3. A draft with an outline carries the **Outline** badge, and the main button on the **Draft** step is **Open Ghost Mode**. An outline cannot be taken as prose or given to the Copyeditor.
+2. Press the main button **Outline** (its tooltip reads **Save and write outline**). The Scribe writes short points (what happens, what to show) without ready-made sentences. The number of points depends on the target length of the scene: about 20 per 1000 words.
+3. A draft with an outline carries the **Outline** badge, and the main button on the **Draft** step is **Ghost Mode** (**Open Ghost Mode**). An outline cannot be taken as prose or given to the Copyeditor.
 4. In the mode every point of the outline is a block of its own, even a short one. Write the scene block by block as usual; the saved text becomes your draft.
 
 If you pasted your own text into the outline and want to treat it as a draft, select this draft in the **History and alternative versions** list and press **This is already my text** (the button is there while the outline is the current draft of the scene): the outline mark is removed and the text becomes an ordinary author draft.

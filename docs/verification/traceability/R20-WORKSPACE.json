@@ -140,6 +140,16 @@
         "tests/web/test_material_label.py::test_server_rendered_label_has_the_same_title",
         "tests/web/test_workspace_toolbar_css.py::test_material_label_keeps_a_few_letters_to_hover"
       ]
+    },
+    {
+      "id": "R20-WORKSPACE-ICONS",
+      "requirement": "R20-WORKSPACE",
+      "scope": "Файли іконок і класи, крапка незбережених змін у CSS; коротке слово, іконка й ознака Save для кожного стану основної дії (node). Ширина в трьох станах, назва й title, зміна мови, «Зупинити», вторинні кнопки й один рядок у 1280×800 — Playwright tests/web/browser/toolbar-icons.spec.mjs.",
+      "tests": [
+        "tests/web/test_workspace_toolbar_css.py::test_toolbar_icon_classes_point_at_shipped_files",
+        "tests/web/test_workspace_toolbar_css.py::test_unsaved_dot_sits_on_the_primary_button",
+        "tests/web/test_workspace_route.py::test_workspace_route_save_and_source_regressions"
+      ]
     }
   ]
 }

@@ -13,23 +13,30 @@ export function authorMode(state){return state?.view?.story?.writing_mode==='aut
 export function primaryAction(state){
   const save=state.dirty?t("m_f83e2d5dbe77"):'';
   // SCENE-OUTLINE-S11: an outline is written in Ghost Mode; it is never edited or taken as prose (in any writing mode).
-  if(state.mode==='draft'&&outlineHead(state))return {action:'ghost',get label(){return t('outline.open_ghost')}};
+  // R20-WORKSPACE-ICONS: `label` is the full name (aria-label, title); `short` and `icon` are what the button shows; `saves`
+  // marks the dot: performPrimary saves a dirty buffer before any action.
+  const saves=!!state.dirty;
+  if(state.mode==='draft'&&outlineHead(state))return {action:'ghost',icon:'ghost',saves,get label(){return t('outline.open_ghost')},get short(){return t('toolbar.short.ghost')}};
   if(authorMode(state)&&['plan','brief','draft'].includes(state.mode)){
-    if(state.mode==='draft'&&state.scene?.heads.draft)return {action:'use_draft',get label(){return t('workspace.take_as_prose')}};
-    return {action:'write',get label(){return t('workspace.write_prose')}};
+    if(state.mode==='draft'&&state.scene?.heads.draft)return {action:'use_draft',icon:'file-check-2',saves,get label(){return t('workspace.take_as_prose')},get short(){return t('toolbar.short.use')}};
+    return {action:'write',icon:'pencil',saves,get label(){return t('workspace.write_prose')},get short(){return t('toolbar.short.write')}};
   }
-  const definitions={plan:{mode:'stage',stage:'brief',target:'brief',get name(){return t("m_680822e95b88")},get label(){return t("m_ff65b517b118")}},
-    brief:{mode:'stage',stage:'draft',target:'draft',get name(){return t("m_a94fb4b9179e")},get label(){return t("m_bd2f8a0a0fd1")}},
-    draft:{mode:'edit_loop',target:'prose',get name(){return t("m_b1062b0054e5")},get label(){return t("m_71957284c5de")}},
-    review:{action:'accept',get label(){return t("m_ae6ae32555fd")}},
-    prose:{mode:'stage',stage:'memory',target:'memory',get name(){return t("m_d84ffc519180")},get label(){return t("m_a87ddd66760f")}},
-    memory:{action:'next',get label(){return t("m_c37ec3213bd7")}}};
-  const result={...definitions[state.mode]};
+  const last=(state.view?.scenes||[]).at(-1)?.id===state.scene?.id;
+  const definitions={plan:{mode:'stage',stage:'brief',target:'brief',icon:'clipboard-list',short:'toolbar.short.brief',get name(){return t("m_680822e95b88")},get label(){return t("m_ff65b517b118")}},
+    brief:{mode:'stage',stage:'draft',target:'draft',icon:'sparkles',short:'toolbar.short.draft',get name(){return t("m_a94fb4b9179e")},get label(){return t("m_bd2f8a0a0fd1")}},
+    draft:{mode:'edit_loop',target:'prose',icon:'file-pen-line',short:'toolbar.short.edit',get name(){return t("m_b1062b0054e5")},get label(){return t("m_71957284c5de")}},
+    review:{action:'accept',icon:'check-check',short:'toolbar.short.accept',get label(){return t("m_ae6ae32555fd")}},
+    prose:{mode:'stage',stage:'memory',target:'memory',icon:'brain',short:'toolbar.short.memory',get name(){return t("m_d84ffc519180")},get label(){return t("m_a87ddd66760f")}},
+    memory:last?{action:'next',icon:'book-up-2',short:'toolbar.short.publish',get label(){return t("m_0471f5c4220f")}}
+      :{action:'next',icon:'arrow-right',short:'toolbar.short.next',get label(){return t("m_58a98c56a879")}}};
+  const definition=definitions[state.mode];
+  const result={...definition};
+  if(definition){const key=definition.short;Object.defineProperty(result,'short',{get(){return t(key)},enumerable:true});result.saves=saves;}
   // R20-WORKSPACE: the repeat on the draft tab is a short «Редагувати».
   if(state.mode==='draft'&&state.scene?.heads.prose)result.label=state.dirty?t("m_71957284c5de"):t('workspace.edit_again');
-  else if(result.target&&state.scene?.heads[result.target])result.label=save+(state.dirty?t("m_7375d1ec2b7c"):t("m_0a68d6b25fce"))+t("m_85718479f450")+result.name;
+  else if(result.target&&state.scene?.heads[result.target]){result.label=save+(state.dirty?t("m_7375d1ec2b7c"):t("m_0a68d6b25fce"))+t("m_85718479f450")+result.name;result.icon='refresh-cw'}
   // SCENE-OUTLINE-S01: «Конспект» chosen in the menu button of the brief step.
-  if(state.mode==='brief'&&draftVariant(state.scene?.id)==='outline'){result.draft_variant='outline';
+  if(state.mode==='brief'&&draftVariant(state.scene?.id)==='outline'){result.draft_variant='outline';Object.defineProperty(result,'short',{get(){return t('toolbar.short.outline')},enumerable:true});
     // like the prose label: a scene that already has a draft gets a new version, the old one stays in history
     result.label=state.scene?.heads.draft?save+(state.dirty?t("m_7375d1ec2b7c"):t("m_0a68d6b25fce"))+t("m_85718479f450")+t('outline.name'):t('outline.save_and_write')}
   return result;

@@ -15,10 +15,10 @@ test('choosing «Конспект» changes the action, the readiness and the ru
   const f=await(await request.post('/test-draft-writer')).json();
   await openBrief(page,f);
   await expect(toggle(page)).toBeVisible();
-  await expect(toggle(page)).toContainText('Чернетка');
+  await expect(toggle(page)).toHaveAccessibleName('Варіант чернетки: Чернетка');
   await expect(toggle(page)).toHaveAttribute('aria-haspopup','menu');
   await expect(toggle(page)).toHaveAttribute('aria-expanded','false');
-  await expect(primary(page)).toHaveText('Зберегти й написати чернетку');
+  await expect(primary(page)).toHaveAccessibleName('Зберегти й написати чернетку');
   // Keyboard: the menu opens, arrows move between the items, Escape closes and returns focus.
   await toggle(page).focus();await page.keyboard.press('Enter');
   await expect(menu(page)).toBeVisible();
@@ -33,8 +33,8 @@ test('choosing «Конспект» changes the action, the readiness and the ru
   await toggle(page).click();
   await menu(page).getByRole('menuitemradio',{name:'Конспект'}).click();
   await expect(menu(page)).toBeHidden();
-  await expect(toggle(page)).toContainText('Конспект');
-  await expect(primary(page)).toHaveText('Зберегти й написати конспект');
+  await expect(toggle(page)).toHaveAccessibleName('Варіант чернетки: Конспект');
+  await expect(primary(page)).toHaveAccessibleName('Зберегти й написати конспект');
   await readiness;
   await expect(primary(page)).toBeEnabled();
   const run=page.waitForRequest(r=>r.url().endsWith('/api/runs')&&r.method()==='POST');
@@ -43,7 +43,7 @@ test('choosing «Конспект» changes the action, the readiness and the ru
   // The finished outline opens on the draft tab with its badge and the Ghost Mode action.
   await expect(page.locator('#mode-tabs [data-mode="draft"]')).toHaveAttribute('aria-selected','true');
   await expect(page.locator('#workspace-outline-badge')).toBeVisible();
-  await expect(primary(page)).toHaveText('Відкрити Ghost Mode');
+  await expect(primary(page)).toHaveAccessibleName('Відкрити Ghost Mode');
 });
 
 test('the choice is remembered for the scene after a reload',async({page,request})=>{
@@ -53,12 +53,12 @@ test('the choice is remembered for the scene after a reload',async({page,request
   await menu(page).getByRole('menuitemradio',{name:'Конспект'}).click();
   expect(await page.evaluate(id=>localStorage.getItem('obscura.draftVariant.'+id),f.scene_id)).toBe('outline');
   await page.reload();
-  await expect(toggle(page)).toContainText('Конспект');
-  await expect(primary(page)).toHaveText('Зберегти й написати конспект');
+  await expect(toggle(page)).toHaveAccessibleName('Варіант чернетки: Конспект');
+  await expect(primary(page)).toHaveAccessibleName('Зберегти й написати конспект');
   await toggle(page).click();
   await expect(menu(page).getByRole('menuitemradio',{name:'Конспект'})).toHaveAttribute('aria-checked','true');
   await menu(page).getByRole('menuitemradio',{name:'Чернетка'}).click();
-  await expect(primary(page)).toHaveText('Зберегти й написати чернетку');
+  await expect(primary(page)).toHaveAccessibleName('Зберегти й написати чернетку');
   expect(await page.evaluate(id=>localStorage.getItem('obscura.draftVariant.'+id),f.scene_id)).toBe('prose');
 });
 
@@ -71,8 +71,8 @@ test('a throwing storage gives «Чернетка» and a plain draft run withou
   });
   const f=await(await request.post('/test-draft-writer')).json();
   await openBrief(page,f);
-  await expect(toggle(page)).toContainText('Чернетка');
-  await expect(primary(page)).toHaveText('Зберегти й написати чернетку');
+  await expect(toggle(page)).toHaveAccessibleName('Варіант чернетки: Чернетка');
+  await expect(primary(page)).toHaveAccessibleName('Зберегти й написати чернетку');
   const run=page.waitForRequest(r=>r.url().endsWith('/api/runs')&&r.method()==='POST');
   await primary(page).click();
   expect('draft_variant' in (await run).postDataJSON().request).toBe(false);
@@ -89,9 +89,9 @@ test('a choice made while the storage throws lives in memory until reload',async
   await openBrief(page,f);
   await toggle(page).click();
   await menu(page).getByRole('menuitemradio',{name:'Конспект'}).click();
-  await expect(primary(page)).toHaveText('Зберегти й написати конспект');
+  await expect(primary(page)).toHaveAccessibleName('Зберегти й написати конспект');
   await page.reload();
-  await expect(toggle(page)).toContainText('Чернетка');
+  await expect(toggle(page)).toHaveAccessibleName('Варіант чернетки: Чернетка');
   await expect(page.locator('#notice[data-kind="error"]')).toHaveCount(0);
 });
 
@@ -100,7 +100,7 @@ test('an outline head: badge, «Відкрити Ghost Mode», no taking as pros
   await page.goto(`/stories/${f.story_id}?scene=${f.scene_id}&material=draft`);
   await expect(page.locator('#workspace-outline-badge')).toBeVisible();
   await expect(page.locator('#workspace-outline-badge')).toHaveText('Конспект');
-  await expect(primary(page)).toHaveText('Відкрити Ghost Mode');
+  await expect(primary(page)).toHaveAccessibleName('Відкрити Ghost Mode');
   await expect(page.locator('#workspace-use-draft')).toBeHidden();
   await expect(toggle(page)).toBeHidden();
   // The scene list names the outline.
@@ -126,7 +126,7 @@ test('«Це вже мій текст» removes the outline mark after a confirm
   expect((await call).postDataJSON().version_id).toBe(f.draft_id);
   await expect(page.locator('#workspace-outline-badge')).toBeHidden();
   // The author's text in outline mode is edited again (errors only on the server).
-  await expect(primary(page)).toHaveText('Зберегти й редагувати');
+  await expect(primary(page)).toHaveAccessibleName('Зберегти й редагувати');
   await expect(page.locator('#workspace-use-draft')).toBeVisible();
   await expect(page.locator('#history-version option').first()).not.toContainText('Конспект');
   await expect(unmark).toBeHidden();
@@ -135,7 +135,7 @@ test('«Це вже мій текст» removes the outline mark after a confirm
 test('an edited outline is saved and still opens Ghost Mode',async({page,request})=>{
   const f=await(await request.post('/test-scene-outline')).json();
   await page.goto(`/stories/${f.story_id}?scene=${f.scene_id}&material=draft`);
-  await expect(primary(page)).toHaveText('Відкрити Ghost Mode');
+  await expect(primary(page)).toHaveAccessibleName('Відкрити Ghost Mode');
   await page.locator('#editor').focus();
   await page.keyboard.type('Вечір теплий.');await page.keyboard.press('Enter');
   await expect(page.locator('#save-text')).toBeEnabled();
@@ -162,7 +162,7 @@ test('with a draft already there, «Конспект» offers a new outline vers
   await expect(toggle(page)).toBeVisible();
   await toggle(page).click();
   await menu(page).getByRole('menuitemradio',{name:'Конспект'}).click();
-  await expect(primary(page)).toHaveText('Створити новий варіант конспекту');
+  await expect(primary(page)).toHaveAccessibleName('Створити новий варіант конспекту');
 });
 
 test('a choice of this page wins over a value the storage could not replace',async({page,request})=>{
@@ -176,8 +176,8 @@ test('a choice of this page wins over a value the storage could not replace',asy
   await openBrief(page,f);
   await toggle(page).click();
   await menu(page).getByRole('menuitemradio',{name:'Конспект'}).click();
-  await expect(primary(page)).toHaveText('Зберегти й написати конспект');
-  await expect(toggle(page)).toContainText('Конспект');
+  await expect(primary(page)).toHaveAccessibleName('Зберегти й написати конспект');
+  await expect(toggle(page)).toHaveAccessibleName('Варіант чернетки: Конспект');
 });
 
 test('the outline guards hold while the version history cannot be loaded',async({page,request})=>{
@@ -186,7 +186,7 @@ test('the outline guards hold while the version history cannot be loaded',async(
   await page.route(/\/api\/scenes\/[^/]+\/versions/,route=>{hits++;return route.fulfill({status:500,contentType:'application/json',body:'{"detail":"down"}'})});
   await page.goto(`/stories/${f.story_id}?scene=${f.scene_id}&material=draft`);
   await expect.poll(()=>hits).toBeGreaterThan(0);
-  await expect(primary(page)).toHaveText('Відкрити Ghost Mode');
+  await expect(primary(page)).toHaveAccessibleName('Відкрити Ghost Mode');
   await expect(page.locator('#workspace-use-draft')).toBeHidden();
   await expect(page.locator('#workspace-outline-badge')).toBeVisible();
 });

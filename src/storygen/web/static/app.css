@@ -14,6 +14,7 @@
   --success: #31634C;
   --error: #A12E36;
   --warning: #86520D;
+  --unsaved-dot: #D97706;
   --info: #345A75;
   --notice-text: #FFFFFF;
   /* Notice fills stay dark in both themes: white text on them keeps >= 6.5:1. */
@@ -42,6 +43,7 @@
   --success: #90BEA4;
   --error: #EF9DA4;
   --warning: #E8BA77;
+  --unsaved-dot: #F59E0B;
   --info: #A8C6DF;
 }
 * { box-sizing: border-box; scrollbar-width: thin; scrollbar-color: var(--text-muted) var(--bg-subtle); }
@@ -656,6 +658,27 @@ body.ghost-open #notice { z-index: 70; }
 .icon-trash { --icon: url(/static/icons/trash.svg); }
 .icon-pencil { --icon: url(/static/icons/pencil.svg); }
 .icon-undo { --icon: url(/static/icons/undo.svg); }
+/* R20-WORKSPACE-ICONS: stage toolbar icons (Lucide, licenses/lucide-ISC.txt) and the unsaved-changes dot. */
+.icon-save { --icon: url(/static/icons/save.svg); }
+.icon-refresh-cw { --icon: url(/static/icons/refresh-cw.svg); }
+.icon-list-ordered { --icon: url(/static/icons/list-ordered.svg); }
+.icon-clipboard-list { --icon: url(/static/icons/clipboard-list.svg); }
+.icon-feather { --icon: url(/static/icons/feather.svg); }
+.icon-list-tree { --icon: url(/static/icons/list-tree.svg); }
+.icon-sparkles { --icon: url(/static/icons/sparkles.svg); }
+.icon-file-check-2 { --icon: url(/static/icons/file-check-2.svg); }
+.icon-wand-sparkles { --icon: url(/static/icons/wand-sparkles.svg); }
+.icon-spell-check { --icon: url(/static/icons/spell-check.svg); }
+.icon-file-pen-line { --icon: url(/static/icons/file-pen-line.svg); }
+.icon-ghost { --icon: url(/static/icons/ghost.svg); }
+.icon-check-check { --icon: url(/static/icons/check-check.svg); }
+.icon-brain { --icon: url(/static/icons/brain.svg); }
+.icon-arrow-right { --icon: url(/static/icons/arrow-right.svg); }
+.icon-book-up-2 { --icon: url(/static/icons/book-up-2.svg); }
+.icon-x { --icon: url(/static/icons/x.svg); }
+#workspace-primary { position: relative; }
+.primary-icon[hidden] { display: none; }
+#workspace-primary.has-unsaved::after { content: ""; position: absolute; top: -4px; right: -4px; width: 8px; height: 8px; border-radius: 50%; background: var(--unsaved-dot); border: 2px solid var(--bg-surface); }
 /* #104: delete action laid over the right edge of the selected scene row. */
 #scene-list .scene-item.active { padding-right: 3rem; }
 .scene-row-actions { position: relative; height: 0; }
@@ -680,6 +703,9 @@ body.ghost-open #notice { z-index: 70; }
 .draft-variant-menu button:hover, .draft-variant-menu button:focus-visible { background: var(--accent-soft); }
 .draft-variant-menu button::before { content: ''; width: 1.25rem; }
 .draft-variant-menu button[aria-checked="true"]::before { content: '✓'; }
+/* R20-WORKSPACE-ICONS: menu items carry the same icon as the menu button. */
+.draft-variant-menu button { align-items: center; gap: 0.5rem; }
+.draft-variant-wrap > button { display: inline-flex; align-items: center; gap: 0.35rem; }
 .outline-badge { flex: 0 0 auto; padding: 0.125rem 0.5rem; border-radius: 999px; background: var(--accent-soft); color: var(--text-primary); font-size: 0.75rem; }
 .export-dialog { max-width: min(32rem, calc(100vw - 32px)); border: 1px solid var(--border-color); border-radius: 10px; padding: 1.25rem; }
 .export-dialog::backdrop { background: rgb(0 0 0 / 0.35); }

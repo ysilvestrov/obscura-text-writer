@@ -28,15 +28,17 @@ export function outlineHead(state){
 export function installDraftVariantMenu(document,state){
   const wrap=document.querySelector('#workspace-draft-variant-wrap'),toggle=document.querySelector('#workspace-draft-variant'),menu=document.querySelector('#workspace-draft-variant-menu');
   if(!wrap||!toggle||!menu)return ()=>{};
-  const label=toggle.querySelector('.draft-variant-label')||toggle,items=[...menu.querySelectorAll('[role="menuitemradio"]')];
+  const glyph=toggle.querySelector('.draft-variant-icon'),items=[...menu.querySelectorAll('[role="menuitemradio"]')];
   const setOpen=(open,focus)=>{menu.hidden=!open;toggle.setAttribute('aria-expanded',String(open));if(open)(items.find(i=>i.getAttribute('aria-checked')==='true')||items[0])?.focus();else if(focus)toggle.focus()};
   const move=(from,step)=>{const index=items.indexOf(from);items[(index+step+items.length)%items.length].focus()};
   function sync(visible){
     if(visible!==undefined){wrap.hidden=!visible;if(!visible&&!menu.hidden)setOpen(false)}
     const current=draftVariant(state.scene?.id);
     const name=()=>t(current==='outline'?'outline.variant_outline':'outline.variant_draft');
-    uiText(label,'textContent',name);
+    // R20-WORKSPACE-ICONS: the button shows the chosen item's icon and ▾; its name is the aria-label and the title.
+    if(glyph)glyph.className=`icon draft-variant-icon icon-${current==='outline'?'list-tree':'feather'}`;
     uiAttr(toggle,'aria-label',()=>t('outline.variant_aria',{p0:name()}));  // the ▾ is hidden; «Чернетка» alone is a stage tab too
+    uiAttr(toggle,'title',()=>t('outline.variant_aria',{p0:name()}));
     for(const item of items)item.setAttribute('aria-checked',String(item.dataset.variant===current));
   }
   toggle.addEventListener('click',()=>setOpen(menu.hidden));

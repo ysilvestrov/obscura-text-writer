@@ -81,7 +81,11 @@ test.describe('brief form',()=>{
     await page.locator('#brief-form [data-list="beats"] li').nth(1).getByRole('button',{name:'Видалити'}).click();
     await page.locator('#brief-form [data-list="beats"] li').nth(0).getByRole('button',{name:'Видалити'}).click();
     await expect(page.locator('#save-text')).toBeDisabled();
-    await expect(page.locator('#save-text')).toHaveAttribute('title','Додайте хоча б один біт');
+    await expect(page.locator('#save-text')).toHaveAttribute('title','Зберегти\nДодайте хоча б один біт');
+    // R20-WORKSPACE-ICONS: a language switch keeps why Save is off after its name.
+    await page.evaluate(async()=>{const i=await import('/static/i18n.js');i.setLocale('en')});
+    await expect(page.locator('#save-text')).toHaveAttribute('title','Save\nAdd at least one beat');
+    await page.evaluate(async()=>{const i=await import('/static/i18n.js');i.setLocale('uk')});
     await page.locator('#brief-form [data-add="beats"]').click();
     await beats(page).nth(0).fill('Вечір');
     await expect(page.locator('#save-text')).toBeEnabled();

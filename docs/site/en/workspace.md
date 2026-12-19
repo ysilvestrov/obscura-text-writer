@@ -44,11 +44,13 @@ The **Brief** tab shows the Scribe's brief as a form: the objective, numbered be
 
 If the Plotter reports "Significant changes require the author’s decision", the **Brief** tab opens a new proposal with a list of changes. Review it, save your manual edits and press **Accept brief**; **Save** keeps the proposal without accepting it.
 
+The buttons in the row above the scene text are icons: the tooltip shows each one's full name when you hover over it or reach it with Tab. The primary button has an icon and one word, the next step: **Brief**, **Draft** (or **Outline**), **Edit**, **Accept**, **Memory**, **Next** or **Publish**. A ↻ icon instead of the step's icon means a new version will be created and the previous one stays in the history. An amber dot in the button's corner means Obscura will save your unsaved edits before the step.
+
 Before you press it, the primary button shows the model and the maximum number of calls. Hover over it or reach it with Tab to see details and warnings. If a role is not configured, a button next to it takes you to that role in the settings.
 
-On the **Draft** tab the primary button starts editing: the first time it reads **Save and edit**, and once there is prose it reads **Edit**. To its left, **Use as prose** saves the draft as prose without editing, just as if you copied it into the **Prose** tab. On the **Prose** tab the same place has the **Edit current prose** button.
+On the **Draft** tab the primary button **Edit** starts editing: the first time its tooltip reads **Save and edit**, and once there is prose it reads **Edit**. To its left, the **Use as prose** icon saves the draft as prose without editing, just as if you copied it into the **Prose** tab. On the **Prose** tab the same place has the **Edit current prose** icon.
 
-Next to it on both tabs there is a menu button **Style and errors ▾**. It sets what the Copyeditor does in this scene: **Style and errors** edits style and fixes errors as usual; **Errors only** only fixes grammar, spelling, wording and typography without rewriting sentences, and the corrections come for review. The choice is stored for the scene and also applies to batch runs and to the chat; your custom editing prompt is not used in **Errors only**. After you save a rewrite in [Ghost Mode](ghost-mode.md), the scene switches to **Errors only** on its own; you can bring back **Style and errors** in the same menu. In a scene written from an outline the button is locked to **Errors only**.
+Next to it on both tabs there is a menu button **Copyeditor mode**: the icon of the chosen mode and ▾. It sets what the Copyeditor does in this scene: **Style and errors** edits style and fixes errors as usual; **Errors only** only fixes grammar, spelling, wording and typography without rewriting sentences, and the corrections come for review. The choice is stored for the scene and also applies to batch runs and to the chat; your custom editing prompt is not used in **Errors only**. After you save a rewrite in [Ghost Mode](ghost-mode.md), the scene switches to **Errors only** on its own; you can bring back **Style and errors** in the same menu. In a scene written from an outline the button is locked to **Errors only**.
 
 ## Status row
 
@@ -118,7 +120,7 @@ In a story with the **I write the prose** mode the prose is yours. Models can dr
 
 ![The workspace of a story in the "I write the prose" mode: the main button "Write the prose"](../../images/site/en/workspace-author-desktop.png)
 
-- On the **Plan**, **Brief** and **Draft** tabs the main button is **Write the prose**: it opens the **Prose** tab, where you write the scene. If the scene already has a draft (for example, one written before the mode change), the main button on the **Draft** tab is **Use as prose**.
+- On the **Plan**, **Brief** and **Draft** tabs the main button is **Write** (its tooltip reads **Write the prose**): it opens the **Prose** tab, where you write the scene. If the scene already has a draft (for example, one written before the mode change), the main button on the **Draft** tab is **Use** (**Use as prose**).
 - There are no buttons that start a draft or an edit by a model: no **Edit current prose**, no runs of the whole scene or the rest of the story, no rewriting the draft from comments.
 - On the **Prose** tab the main button updates the scene memory, as in the other modes. Its tooltip shows what the Archivist's model receives ([what the model receives](memory.md#what-the-model-receives)).
 - Proposals of the Copyeditor model made before the mode change cannot be applied; a human editor's edits imported from a file can.
