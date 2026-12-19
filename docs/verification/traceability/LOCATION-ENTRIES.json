@@ -137,7 +137,8 @@
         "tests/storage/test_location_setting_store.py::test_rerun_that_purges_an_entry_resets_the_key_of_scenes_whose_open_conflicts_went",
         "tests/web/test_location_entries_api.py::test_replace_of_a_conflict_whose_scene_is_trashed_keeps_the_anchor",
         "tests/web/test_location_entries_api.py::test_replace_of_a_conflict_whose_scene_is_gone_keeps_the_anchor",
-        "tests/web/test_location_entries_api.py::test_replace_of_an_earlier_conflict_onto_a_taken_start_is_refused"
+        "tests/web/test_location_entries_api.py::test_replace_of_an_earlier_conflict_onto_a_taken_start_is_refused",
+        "tests/storage/test_location_setting_store.py::test_clearing_a_scene_that_purges_an_entry_resets_the_key_of_scenes_whose_open_conflicts_went"
       ]
     },
     {

@@ -92,6 +92,19 @@ def _purge(cards: list['StoryLocation'], gone: set[str], withdrawn: set[str]) ->
     return cards
 
 
+def _reopened(cards: Sequence['StoryLocation'], gone: set[str], withdrawn: set[str], scene_id: str) -> list[str]:
+    """The other scenes whose open conflicts go with the entries `gone` (in card and conflict order)."""
+    return list(dict.fromkeys(c.scene_id for card in cards for c in card.conflicts
+                              if c.entry_id in gone and c.status=='open' and c.id not in withdrawn
+                              and c.scene_id is not None and c.scene_id!=scene_id))
+
+
+def retract_reopened(cards: Sequence['StoryLocation'], scene_id: str, positions: Mapping[str,int]) -> list[str]:
+    """The scenes whose open conflicts `retract_scene` drops with an entry it purges (not `scene_id` itself)."""
+    retraction=_retract(cards,scene_id,positions)
+    return _reopened(retraction.cards,retraction.emptied,retraction.withdrawn,scene_id)
+
+
 def retract_scene(cards: Sequence['StoryLocation'], scene_id: str, positions: Mapping[str,int]) -> list['StoryLocation']:
     """Removes the traces of an earlier run of the stage for `scene_id`: its sources on `model`/`memory` entries (an
     entry left without sources goes, the others are re-anchored), its open conflicts, and every conflict whose entry
@@ -233,7 +246,5 @@ def _apply(retraction: _Retraction, scene_id, positions, prose, places, refs, it
             id=new_id('le_'),aspect=item.aspect,text=text,availability='from_scene',available_from_scene_id=scene_id,
             origin='memory',sources=[EntrySource(scene_id=scene_id,quote=item.quote)]))
         added+=1
-    reopened=list(dict.fromkeys(c.scene_id for card in state.values() for c in card.conflicts
-                                if c.entry_id in pending and c.status=='open' and c.id not in withdrawn
-                                and c.scene_id is not None and c.scene_id!=scene_id))
+    reopened=_reopened(list(state.values()),pending,withdrawn,scene_id)
     return SettingOutcome(_purge(list(state.values()),pending,withdrawn),added,repeats,conflicts,dropped,over_cap,reopened)

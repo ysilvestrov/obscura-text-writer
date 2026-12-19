@@ -7,7 +7,7 @@ from typing import NamedTuple
 
 from ..domain import Scene
 from ..location_entries import ENTRIES_PER_CARD, SINGLE_ASPECTS, current_entries
-from ..location_setting import SettingItem, rerun_setting, retract_scene
+from ..location_setting import SettingItem, rerun_setting, retract_reopened, retract_scene
 from ..locations import canonical
 from .locations import StoryLocation, _shown_by_scene, _write, load_locations, view_locations
 
@@ -134,22 +134,28 @@ def apply_scene_setting(repo, story_id: str, scene_id: str, items: Sequence[Sett
         for card in changed:_write(db,card)
         after=_shown_by_scene(db,story_id)
         repo._save_scene(db,scene.model_copy(update={'place_setting_key':key}))
-        # A scene whose open conflict went with a purged entry loses its key, so its stage runs again (fix round 1).
-        by_id={s.id:s for s in scenes}
-        for id in outcome.reopened_scene_ids:
-            if id in by_id and by_id[id].place_setting_key is not None:
-                repo._save_scene(db,by_id[id].model_copy(update={'place_setting_key':None}))
+        _reopen(repo,db,scenes,outcome.reopened_scene_ids)
         if changed:repo._save_story(db,story.model_copy(update={'revision':story.revision+1}))
     return {'added':outcome.added,'repeats':outcome.repeats,'conflicts':outcome.conflicts,
             'dropped':outcome.dropped+len(items)-len(kept),'over_cap':outcome.over_cap,
             'dependent_scene_ids':[id for id in after if after[id]!=before.get(id)],'changed':bool(changed),'stale':False}
 
 
+def _reopen(repo, db, scenes: Sequence[Scene], scene_ids: Sequence[str]):
+    """A scene whose open conflict went with a purged entry loses its key, so its stage runs again (gone scenes and
+    those without a key are left as they are)."""
+    by_id={s.id:s for s in scenes}
+    for id in scene_ids:
+        if id in by_id and by_id[id].place_setting_key is not None:
+            repo._save_scene(db,by_id[id].model_copy(update={'place_setting_key':None}))
+
+
 def clear_scene_setting(repo, story_id: str, scene_id: str) -> dict:
     """LOCATION-ENTRIES (design §4.2): a scene that had the stage applied (`place_setting_key`) and now skips it with
     `no_places`, `flashback` or `bible` loses its traces as at the start of a rerun (`retract_scene`: its sources, its
     open conflicts, entries left without sources with their conflicts). One BEGIN IMMEDIATE transaction on fresh state:
-    the changed cards and `place_setting_key=None` are written; the story revision moves on by one only when a card
+    the changed cards and `place_setting_key=None` are written, also for the other scenes whose open conflicts went with
+    a purged entry (`retract_reopened`), so their stage runs again; the story revision moves on by one only when a card
     changed; the scene's revision and heads stay. `dependent_scene_ids` as in `change_locations`."""
     with repo.db.connection() as db:
         db.execute('BEGIN IMMEDIATE')
@@ -165,5 +171,6 @@ def clear_scene_setting(repo, story_id: str, scene_id: str) -> dict:
         for card in changed:_write(db,card)
         after=_shown_by_scene(db,story_id)
         if scene.place_setting_key is not None:repo._save_scene(db,scene.model_copy(update={'place_setting_key':None}))
+        _reopen(repo,db,scenes,retract_reopened(list(fresh.values()),scene_id,positions))
         if changed:repo._save_story(db,story.model_copy(update={'revision':story.revision+1}))
     return {'changed':bool(changed),'dependent_scene_ids':[id for id in after if after[id]!=before.get(id)]}
