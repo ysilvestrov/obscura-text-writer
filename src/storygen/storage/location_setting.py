@@ -22,7 +22,7 @@ def setting_key(scene: Scene) -> str | None:
     return hashlib.sha256((prose_id+'\n'+','.join(sorted(scene.location_ids))).encode('utf-8')).hexdigest()
 
 
-def setting_skip(view, story, scenes, scene: Scene) -> str | None:
+def setting_skip(view, story, scene: Scene) -> str | None:
     """Why the stage does not run for the scene, checked in this order, or None when it runs. A flashback and a world
     bible scene are told apart as the `memory` stage does (`is_flashback`, `story.series_bible`)."""
     from ..memory.story_time import is_flashback
@@ -133,3 +133,27 @@ def apply_scene_setting(repo, story_id: str, scene_id: str, items: Sequence[Sett
     return {'added':outcome.added,'repeats':outcome.repeats,'conflicts':outcome.conflicts,
             'dropped':outcome.dropped+len(items)-len(kept),'over_cap':outcome.over_cap,
             'dependent_scene_ids':[id for id in after if after[id]!=before.get(id)],'changed':bool(changed),'stale':False}
+
+
+def clear_scene_setting(repo, story_id: str, scene_id: str) -> dict:
+    """LOCATION-ENTRIES (design §4.2): a scene that had the stage applied (`place_setting_key`) and now skips it with
+    `no_places`, `flashback` or `bible` loses its traces as at the start of a rerun (`retract_scene`: its sources, its
+    open conflicts, entries left without sources with their conflicts). One BEGIN IMMEDIATE transaction on fresh state:
+    the changed cards and `place_setting_key=None` are written; the story revision moves on by one only when a card
+    changed; the scene's revision and heads stay. `dependent_scene_ids` as in `change_locations`."""
+    with repo.db.connection() as db:
+        db.execute('BEGIN IMMEDIATE')
+        story=repo._active_story(db,story_id)
+        try:scene=repo._active_scene(db,scene_id)
+        except KeyError as error:raise SceneGone(*error.args) from None
+        if scene.story_id!=story_id:raise KeyError('Сцена належить іншому твору')
+        scenes=[Scene.model_validate_json(r[0]) for r in db.execute('SELECT payload FROM scenes WHERE story_id=?',(story_id,))]
+        positions={s.id:s.position for s in scenes if not s.trashed_at}
+        fresh=load_locations(db,story_id)
+        changed=[card for card in _retracted(fresh,scene_id,positions).values() if card!=fresh[card.id]]
+        before=_shown_by_scene(db,story_id)
+        for card in changed:_write(db,card)
+        after=_shown_by_scene(db,story_id)
+        if scene.place_setting_key is not None:repo._save_scene(db,scene.model_copy(update={'place_setting_key':None}))
+        if changed:repo._save_story(db,story.model_copy(update={'revision':story.revision+1}))
+    return {'changed':bool(changed),'dependent_scene_ids':[id for id in after if after[id]!=before.get(id)]}

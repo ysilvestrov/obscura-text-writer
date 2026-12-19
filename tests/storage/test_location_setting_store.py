@@ -8,7 +8,8 @@ from storygen.domain import Scene, SceneCreate
 from storygen.location_entries import LocationConflict, LocationEntry
 from storygen.location_setting import SettingItem
 from storygen.storage import locations as store
-from storygen.storage.location_setting import SceneGone, apply_scene_setting, setting_key, setting_material, setting_skip
+from storygen.storage.location_setting import (SceneGone, apply_scene_setting, clear_scene_setting, setting_key, setting_material,
+                                              setting_skip)
 from tests.generation.test_location_context import lid, setup, with_brief, write
 
 PROSE = 'У вітальні сірі стіни й світлий паркет. На вікні стоїть лампа.'
@@ -105,14 +106,14 @@ def test_skip_reasons(tmp_path, scene_update, story_update, expected):
     repo, story, scene, _ = book(tmp_path)
     view = repo.context_view(story.id)
     scene = scene.model_copy(update=scene_update(scene))
-    assert setting_skip(view, story.model_copy(update=story_update), view.list_scenes(story.id), scene) == expected
+    assert setting_skip(view, story.model_copy(update=story_update), scene) == expected
 
 
 def test_no_prose_is_reported_before_flashback(tmp_path):
     repo, story, scene, _ = book(tmp_path)
     view = repo.context_view(story.id)
     scene = scene.model_copy(update={'heads': {}, 'flashback': True})
-    assert setting_skip(view, story, view.list_scenes(story.id), scene) == 'no_prose'
+    assert setting_skip(view, story, scene) == 'no_prose'
 
 
 def test_material_lists_subtree_with_current_entries(tmp_path):
@@ -212,6 +213,56 @@ def test_identical_rerun_keeps_the_entry_its_conflicts_and_the_revision(tmp_path
     assert repo.get_scene(scene.id).place_setting_key == setting_key(scene)
     with repo.db.connection() as db:
         assert store.load_locations(db, story.id)[living] == before
+
+
+def new_prose_head(repo, scene):
+    """A new prose head with the same text: a new key, the same answer."""
+    prose = repo.save_version(scene.story_id, scene.id, 'manual', PROSE, [])
+    repo.set_head(scene.id, 'prose', prose.id, repo.get_scene(scene.id).revision)
+    return repo.get_scene(scene.id)
+
+
+def test_identical_rerun_with_own_conflict_keeps_revision(tmp_path):
+    repo, story, scene, _ = book(tmp_path)
+    living = lid(story, 'Дім', 'Вітальня')
+    put(repo, story, living, author('le_lino', 'floor', 'лінолеум'))
+    assert apply(repo, story, scene, [floor()], capture(repo, story, scene)) == result(conflicts=1, changed=True)
+    with repo.db.connection() as db:
+        before = store.load_locations(db, story.id)[living]
+    scene = new_prose_head(repo, scene)
+    revision = repo.get_story(story.id).revision
+    assert apply(repo, story, scene, [floor()], capture(repo, story, scene)) == result(conflicts=1)
+    assert repo.get_story(story.id).revision == revision
+    with repo.db.connection() as db:
+        assert store.load_locations(db, story.id)[living] == before
+
+
+def test_scene_without_places_clears_its_traces(tmp_path):
+    """The scene's source goes: an entry it alone confirmed goes, one the kitchen confirms too is re-anchored there."""
+    repo, story, scene, kitchen = book(tmp_path)
+    living = lid(story, 'Дім', 'Вітальня')
+    shared = LocationEntry(id='le_lamp', aspect='lighting', text='лампа', availability='from_scene',
+                           available_from_scene_id=scene.id, origin='memory',
+                           sources=[{'scene_id': scene.id, 'quote': 'лампа'}, {'scene_id': kitchen.id, 'quote': 'лампа'}])
+    put(repo, story, living, shared)
+    apply(repo, story, scene, [floor()], capture(repo, story, scene))
+    repo.update_scene_plan(scene.id, 'Хто бере участь: Юлія\nЮлія чекає.', repo.get_scene(scene.id).revision)
+    revision = repo.get_story(story.id).revision
+    assert clear_scene_setting(repo, story.id, scene.id) == {'changed': True, 'dependent_scene_ids': []}
+    assert repo.get_story(story.id).revision == revision + 1
+    assert repo.get_scene(scene.id).place_setting_key is None
+    assert rows(repo, story, living) == [('lighting', 'лампа', 'memory', 'from_scene', kitchen.id, [(kitchen.id, 'лампа')])]
+
+
+def test_clearing_a_scene_without_traces_changes_nothing(tmp_path):
+    repo, story, scene, _ = book(tmp_path)
+    put(repo, story, lid(story, 'Дім', 'Вітальня'), author('le_lino', 'floor', 'лінолеум'))
+    revision = repo.get_story(story.id).revision
+    before = repo.get_scene(scene.id)
+    assert clear_scene_setting(repo, story.id, scene.id) == {'changed': False, 'dependent_scene_ids': []}
+    assert repo.get_story(story.id).revision == revision
+    assert repo.get_scene(scene.id) == before
+    assert rows(repo, story, lid(story, 'Дім', 'Вітальня')) == [('floor', 'лінолеум', 'author', 'timeless', None, [])]
 
 
 def test_single_aspect_item_naming_an_entry_gone_since_the_context_goes_on(tmp_path):

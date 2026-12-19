@@ -170,6 +170,60 @@ def test_flashback_scene_is_skipped_without_a_call(tmp_path):
     assert repo.get_scene(living.id).place_setting_key is None
 
 
+def remove_places(repo, scene):
+    repo.update_scene_plan(scene.id, 'Хто бере участь: Юлія\nЮлія чекає.', repo.get_scene(scene.id).revision)
+
+
+def make_flashback(repo, scene):
+    repo.update_scene_metadata(scene.id, {'flashback': True}, repo.get_scene(scene.id).revision)
+
+
+@pytest.mark.req('LOCATION-ENTRIES')
+@pytest.mark.parametrize('change,reason', [(remove_places, 'no_places'), (make_flashback, 'flashback')],
+                         ids=['no_places', 'flashback'])
+def test_scene_without_places_clears_its_traces(tmp_path, change, reason):
+    """The author removed the places of a scene (or made it a flashback) after its stage: the next run removes its
+    traces and clears its key, with no model call."""
+    repo, story, (living, _, _) = three(tmp_path)
+    first = RunCoordinator(repo, lambda _: Gateway())
+    first._execute(first.enqueue(rebuild(story, living, memory_until_scene_id=living.id), 'first').id)
+    change(repo, living)
+    gateway = Gateway()
+    worker = RunCoordinator(repo, lambda _: gateway)
+    run = worker.enqueue(rebuild(story, living, memory_until_scene_id=living.id, pause_after=['memory']), 'again')
+    worker._execute(run.id)
+    revision = repo.get_story(story.id).revision   # after the scene's memory: only the stage is measured
+    worker.resume(run.id)
+    worker._execute(run.id)
+    run = worker.get_run(run.id)
+    assert (run.state, run.warning, setting_calls(gateway)) == ('completed', None, [])
+    assert run.tasks[1] == {'scene_id': living.id, 'stage': 'place_setting', 'skipped': reason}
+    assert [e.data for e in worker.list_events(run.id) if e.type == 'reused' and e.data['stage'] == 'place_setting'] == [
+        {'stage': 'place_setting', 'scene_id': living.id, 'skipped': reason}]
+    assert rows(repo, story, lid(story, 'Дім', 'Вітальня')) == []
+    assert repo.get_scene(living.id).place_setting_key is None
+    assert repo.get_story(story.id).revision == revision + 1
+
+
+@pytest.mark.req('LOCATION-ENTRIES')
+def test_scene_without_places_and_key_is_skipped_without_change(tmp_path):
+    """Places removed while the run waits after the memory, before the stage ever ran for the scene: a plain skip."""
+    repo, story, (living, _, _) = three(tmp_path)
+    gateway = Gateway()
+    worker = RunCoordinator(repo, lambda _: gateway)
+    run = worker.enqueue(rebuild(story, living, memory_until_scene_id=living.id, pause_after=['memory']), 'planned')
+    worker._execute(run.id)
+    remove_places(repo, living)
+    revision = repo.get_story(story.id).revision
+    worker.resume(run.id)
+    worker._execute(run.id)
+    run = worker.get_run(run.id)
+    assert (run.state, run.warning, setting_calls(gateway)) == ('completed', None, [])
+    assert run.tasks[1] == {'scene_id': living.id, 'stage': 'place_setting', 'skipped': 'no_places'}
+    assert repo.get_scene(living.id).place_setting_key is None
+    assert repo.get_story(story.id).revision == revision
+
+
 @pytest.mark.req('LOCATION-ENTRIES')
 @pytest.mark.parametrize('gateway,error', [
     (Gateway('не JSON'), SETTING_SCHEMA),

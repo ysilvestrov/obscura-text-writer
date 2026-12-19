@@ -147,8 +147,9 @@ class RunCoordinator:
                     tasks=expanded
             # LOCATION-ENTRIES (design §4.1): the memory of a scene with places is followed by its `place_setting`, before
             # the scene's evaluation; the other skips (unchanged key, no prose, flashback, bible) are decided when it runs.
+            # A scene with the stage applied (a key) and no places now gets the task too: it clears its traces, no call.
             from .memory_build import setting_scene_ids
-            places=setting_scene_ids(targets)
+            places=setting_scene_ids(targets)|{s.id for s in targets if s.place_setting_key is not None}
             tasks=[item for task in tasks for item in ([task,{'scene_id':task['scene_id'],'stage':'place_setting'}]
                    if task['stage']=='memory' and task['scene_id'] in places else [task])]
         with self.condition:
@@ -935,10 +936,12 @@ class RunCoordinator:
 
     def _place_setting(self, run: Run, scene_id: str) -> None:
         """LOCATION-ENTRIES (design §4.1): the stable setting of the scene's places after its memory. A scene `setting_skip`
-        names is skipped with no model call: the reason is written onto the task and a `reused` event carries it. A failure
+        names is skipped with no model call: the reason is written onto the task and a `reused` event carries it; a scene
+        with a key skipped for `no_places`, `flashback` or `bible` first loses its traces (`clear_scene_setting`). A failure
         (context, provider, schema, budget) keeps the scene's memory, leaves the attempt failed and the run goes on with the
         error as its warning, as for the evaluation after memory; a stale answer is a completed attempt."""
-        from ..storage.location_setting import setting_skip
+        from ..storage.location_setting import (SKIP_BIBLE, SKIP_FLASHBACK, SKIP_NO_PLACES, SceneGone, clear_scene_setting,
+                                                setting_skip)
         from .setting_context import SCENE_GONE
         id=run.id
         error=None
@@ -950,7 +953,12 @@ class RunCoordinator:
                 scene=view.get_scene(scene_id)
             except KeyError:
                 raise ValueError(SCENE_GONE) from None
-            reason=setting_skip(view,view.get_story(run.story_id),view.list_scenes(run.story_id),scene)
+            reason=setting_skip(view,view.get_story(run.story_id),scene)
+            if reason in (SKIP_NO_PLACES,SKIP_FLASHBACK,SKIP_BIBLE) and scene.place_setting_key is not None:
+                try:
+                    clear_scene_setting(self.repo,run.story_id,scene_id)
+                except SceneGone:
+                    raise ValueError(SCENE_GONE) from None
             if reason is None:
                 roles=get_role_settings(self.repo,run.story_id)
                 if 'memory' not in roles:
@@ -961,7 +969,7 @@ class RunCoordinator:
         except Exception:  # an unreadable prose file or card: the scene's memory stays and the run goes on
             logging.getLogger(__name__).exception('Контекст place_setting сцени %s запуску %s не зібрано',scene_id,id)
             error='Обстановку місць не записано'
-        if reason is not None:
+        if reason is not None and error is None:
             with self.condition:
                 current=self.get_run(id)
                 current.tasks[current.cursor]['skipped']=reason

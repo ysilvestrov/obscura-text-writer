@@ -4,7 +4,7 @@
     {
       "id": "LOCATION-ENTRIES-S01",
       "requirement": "LOCATION-ENTRIES",
-      "scope": "Модель відомості й межі за аспектом, джерела й доступність, ремонт однозначного аспекту найпізнішим якорем, відомість у кошику, розбіжність злиття незалежно від позиції сцени (власні відомості цілі, найраніший якір групи, згода текстів, однакові історії, транзитивне злиття), порожній payload без змін, міграція 008 (повний опис у `general`, порожній не переписується, лише з пробілів стає порожнім без відомості, версія 8); етап place_setting: повторний запуск сцени лишає підтверджену знову відомість з її id і розбіжностями інших сцен (зокрема «Лишити наявне»), а без джерел знімає її після застосування; `same_as` неоднозначного аспекту діє лише для відомості того самого аспекту; зниклий `same_as` однозначного аспекту не відкидає запису; несподіваний збій збирання контексту — у журнал, запуск іде далі.",
+      "scope": "Модель відомості й межі за аспектом, джерела й доступність, ремонт однозначного аспекту найпізнішим якорем, відомість у кошику, розбіжність злиття незалежно від позиції сцени (власні відомості цілі, найраніший якір групи, згода текстів, однакові історії, транзитивне злиття), порожній payload без змін, міграція 008 (повний опис у `general`, порожній не переписується, лише з пробілів стає порожнім без відомості, версія 8); етап place_setting: повторний запуск сцени лишає підтверджену знову відомість з її id і розбіжностями інших сцен (зокрема «Лишити наявне»), а без джерел знімає її після застосування; `same_as` неоднозначного аспекту діє лише для відомості того самого аспекту; зниклий `same_as` однозначного аспекту не відкидає запису; несподіваний збій збирання контексту — у журнал, запуск іде далі; повтор за текстом — незалежно від якоря, для будь-якого аспекту (якір — найраніше джерело, джерело сцени повертається на своє місце); однаковий повторний запуск лишає власну розбіжність сцени з її id і не рухає ревізії; сцена з ключем, що втратила місця чи стала флешбеком, знімає свої сліди й ключ.",
       "tests": [
         "tests/test_location_entries.py::test_entry_text_limit_by_aspect",
         "tests/test_location_entries.py::test_from_scene_needs_scene_and_timeless_has_none",
@@ -77,7 +77,18 @@
         "tests/test_location_setting.py::test_rerun_does_not_write_a_conflict_on_the_retracted_entry",
         "tests/test_location_setting.py::test_rerun_without_an_earlier_run_equals_apply",
         "tests/storage/test_location_setting_store.py::test_identical_rerun_keeps_the_entry_its_conflicts_and_the_revision",
-        "tests/storage/test_location_setting_store.py::test_single_aspect_item_naming_an_entry_gone_since_the_context_goes_on"
+        "tests/storage/test_location_setting_store.py::test_single_aspect_item_naming_an_entry_gone_since_the_context_goes_on",
+        "tests/test_location_setting.py::test_rerun_same_text_with_a_later_source_keeps_one_entry",
+        "tests/test_location_setting.py::test_same_text_anchored_later_is_a_repeat_for_any_aspect",
+        "tests/test_location_setting.py::test_identical_rerun_keeps_own_open_conflict_id",
+        "tests/test_location_setting.py::test_rerun_with_another_text_drops_own_open_conflict",
+        "tests/test_location_setting.py::test_revival_on_a_full_card",
+        "tests/test_location_setting.py::test_revival_across_merge_group",
+        "tests/storage/test_location_setting_store.py::test_identical_rerun_with_own_conflict_keeps_revision",
+        "tests/storage/test_location_setting_store.py::test_scene_without_places_clears_its_traces",
+        "tests/storage/test_location_setting_store.py::test_clearing_a_scene_without_traces_changes_nothing",
+        "tests/generation/test_place_setting_run.py::test_scene_without_places_clears_its_traces",
+        "tests/generation/test_place_setting_run.py::test_scene_without_places_and_key_is_skipped_without_change"
       ]
     },
     {

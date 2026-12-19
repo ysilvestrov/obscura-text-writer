@@ -231,7 +231,9 @@ def test_policy_role_is_memory(tmp_path):
     with pytest.raises(ModelPolicyBlocked) as error:
         run(repo, scene, gateway, context)
     assert (error.value.kind, gateway.calls) == ('consent', [])
-    assert 'Архіваріус' in str(error.value)
+    assert str(error.value) == ('Модель «x/y» не має позначки Uncensored, а рейтинг цього запиту 1/0/0. Підтвердьте в '
+                                'налаштуваннях ролі «Архіваріус», що погоджуєтеся на виклики цієї моделі для дорослого змісту, '
+                                'або виберіть іншу модель.')
     assert rows(repo, story, lid(story, 'Дім', 'Вітальня')) == []
     consent(repo, 'memory')
     attempt = run(repo, scene, gateway, context)
