@@ -201,3 +201,22 @@ def test_location_entry_id_is_unique_per_entry(tmp_path):
     import_sources(repo, story.id, [locations_file('## Дім\nстіни: сірі\nмеблі: стіл\n')])
     entries: list[LocationEntry] = cards(repo, story.id)[lid(story.id, 'Дім')].entries
     assert [len(e.id) for e in entries] == [27, 27] and entries[0].id != entries[1].id and entries[0].id.startswith('le_')
+
+
+@pytest.mark.req('LOCATION-ENTRIES')
+@pytest.mark.parametrize('heading', ['## ', '##', '## /', '## / /'])
+def test_heading_without_a_path_names_the_line(tmp_path, heading):
+    with pytest.raises(ValueError) as error:
+        parse_locations('## Дім\nстіни: сірі\n\n' + heading + '\nмеблі: стіл\n')
+    assert str(error.value) == 'Рядок 4: заголовок без шляху місця'
+    repo, story = new_story(tmp_path)
+    with pytest.raises(ImportBatchFailure) as failure:
+        import_sources(repo, story.id, [locations_file('## Дім\nстіни: сірі\n\n' + heading + '\n')])
+    item = failure.value.result.files[0]
+    assert (item.status, item.error, card_paths(repo, story.id), repo.get_story(story.id).revision) == (
+        'failed', 'Рядок 4: заголовок без шляху місця', [], story.revision)
+
+
+@pytest.mark.req('LOCATION-ENTRIES')
+def test_deeper_heading_is_an_entry_line():
+    assert parse_locations('## Дім\n### кімнати\n') == [('Дім', [('general', '### кімнати', 2)])]

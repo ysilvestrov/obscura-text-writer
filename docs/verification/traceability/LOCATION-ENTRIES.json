@@ -65,7 +65,9 @@
         "tests/authoring/test_location_import.py::test_location_entry_id_is_unique_per_entry",
         "tests/web/test_author_templates.py::test_locations_template_imports_without_warnings",
         "tests/mcp/test_bridge_story_start.py::test_import_locations_markdown_matches_the_form",
-        "tests/mcp/test_bridge_story_start.py::test_import_sends_no_locations_part_when_it_is_blank"
+        "tests/mcp/test_bridge_story_start.py::test_import_sends_no_locations_part_when_it_is_blank",
+        "tests/authoring/test_location_import.py::test_heading_without_a_path_names_the_line",
+        "tests/authoring/test_location_import.py::test_deeper_heading_is_an_entry_line"
       ]
     },
     {

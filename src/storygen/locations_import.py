@@ -26,12 +26,15 @@ _NAMES={name.lower():aspect for aspect in ASPECTS for name in (aspect,ASPECT_LAB
 def parse_locations(markdown: str) -> list[ImportedPlace]:
     """«## path» starts a place; under it each non-empty line is one entry. «Aspect: text» with a known aspect (its key or
     its uk/en label, case ignored) gives that aspect; a known aspect without text is skipped; any other line goes to
-    `general` whole. Lines before the first heading are skipped. A text over the aspect limit raises with the line."""
+    `general` whole. Lines before the first heading are skipped. A heading without a path («##», «## /») raises with
+    its line, as does a text over the aspect limit."""
     places=[]
     for number,raw in enumerate((markdown or '').splitlines(),1):
         line=raw.strip()
-        if line.startswith('## '):
-            places.append(ImportedPlace(line[3:].strip(),[]));continue
+        if line=='##' or line.startswith('## '):
+            path=line[2:].strip()
+            if not place_parts(path):raise LocationImportError(f'Рядок {number}: заголовок без шляху місця')
+            places.append(ImportedPlace(path,[]));continue
         if not line or not places:continue
         name,colon,rest=line.partition(':')
         aspect=_NAMES.get(name.strip().lower()) if colon else None
