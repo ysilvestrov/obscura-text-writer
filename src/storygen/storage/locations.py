@@ -53,6 +53,20 @@ def ensure_locations(db, story_id: str, paths) -> list[str]:
     return leaves
 
 
+def import_entries(db, story_id: str, markdown: str):
+    """LOCATION-ENTRIES (import): the cards of the file's paths (`ensure_locations`) and its entries and conflicts on
+    their canonical cards (`merge_places`), on the caller's write transaction. Returns the `ImportMerge`."""
+    from ..locations_import import merge_places, parse_locations, place_parts
+    merge=merge_places(load_locations(db,story_id),story_id,markdown)
+    ensure_locations(db,story_id,[parts for parts in (place_parts(p.path) for p in parse_locations(markdown)) if parts])
+    cards=load_locations(db,story_id)
+    for card_id in sorted(merge.entries.keys()|merge.conflicts.keys()):
+        card=cards[card_id]
+        _write(db,card.model_copy(update={'entries':[*card.entries,*merge.entries.get(card_id,[])],
+                                          'conflicts':[*card.conflicts,*merge.conflicts.get(card_id,[])]}))
+    return merge
+
+
 def catalogue_cards(cards: dict[str,StoryLocation]) -> list[StoryLocation]:
     """Canonical (unmerged) cards in creation order: the location catalogue of CHARACTER-EXTRACT (R-51, spec 2, 3.1)."""
     return [card for card in cards.values() if not card.merged_into]

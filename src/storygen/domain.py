@@ -203,7 +203,7 @@ class Scene(SceneCreate):
     stylist_mode: Literal['style','errors'] = Field(default='style', exclude_if=lambda value: value=='style')
 
 
-VersionKind = Literal["source_plan","source_characters","character_cards","scene_plan","canon","style","prompt","brief","draft","edited","manual","memory","evaluation","timeline_summary","memory_merge","series_start","memory_facts"]
+VersionKind = Literal["source_plan","source_characters","character_cards","scene_plan","canon","style","prompt","brief","draft","edited","manual","memory","evaluation","timeline_summary","memory_merge","series_start","memory_facts","source_locations"]
 
 
 class PromptContract(DomainModel):

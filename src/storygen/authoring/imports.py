@@ -13,7 +13,7 @@ from .import_sections import split_plan
 class SourceFile(DomainModel):
     name: str
     raw: bytes
-    kind: Literal['source_plan','source_characters']='source_plan'
+    kind: Literal['source_plan','source_characters','source_locations']='source_plan'
 
 
 class ImportResult(DomainModel):
@@ -148,6 +148,17 @@ def _enter_series(repo,story_id,prepared):
     return {index:enter_series_from_plan(repo,story_id,lines,invalid)}
 
 
+def _locations_unchanged(repo,story_id,text,item):
+    """LOCATION-ENTRIES: a `locations.md` file is checked against the cards before anything is saved. A refusal (a text
+    over its limit, a card over the cap) raises; a file that adds no card, entry or conflict is imported as a no-op:
+    nothing is written, the revision does not move, only its repeats are counted."""
+    from ..locations_import import merge_places
+    merge=merge_places(repo.context_view(story_id).locations,story_id,text)
+    if merge.new_cards or merge.added_entries or merge.added_conflicts:return False
+    item.status='imported';item.skipped_repeats=merge.skipped_repeats
+    return True
+
+
 def import_sources(repo: Repository,story_id: str,files: list[SourceFile]) -> ImportResult:
     repo.get_story(story_id)
     prepared=[]
@@ -165,6 +176,7 @@ def import_sources(repo: Repository,story_id: str,files: list[SourceFile]) -> Im
         item=result.files[index]
         try:
             view=repo.context_view(story_id);story=view.get_story(story_id)
+            if file.kind=='source_locations' and _locations_unchanged(repo,story_id,text,item):continue
             id=new_id();relative=f'stories/{story_id}/sources/{id}.bin'
             repo.files.write(relative,file.raw)
             version=repo.save_version(story_id,None,file.kind,text,[])
@@ -172,13 +184,18 @@ def import_sources(repo: Repository,story_id: str,files: list[SourceFile]) -> Im
             publication=ImportPublication(metadata=metadata)
             proposals=[]
             if file.kind=='source_characters':_characters(repo,view,story,text,version,item,publication)
+            elif file.kind=='source_locations':publication.locations_markdown=text
             else:proposals=_plan(repo,view,story,text,version,item,publication)
             published=repo.publish_import(story_id,story.revision,publication)
         except Exception as error:
             item.status='failed'
             item.created_character_cards=0;item.created_scene_ids=[]
             item.warnings=[];item.skipped_character_names=[];item.skipped_scene_numbers=[]
-            item.error='Матеріали вже змінено; файл не застосовано' if isinstance(error,RevisionConflict) else 'Не вдалося застосувати файл; попередні успішні імпорти збережено'
+            item.added_entries=item.conflicts=item.skipped_repeats=0
+            from ..locations_import import LocationImportError
+            item.error=('Матеріали вже змінено; файл не застосовано' if isinstance(error,RevisionConflict)
+                        else str(error) if isinstance(error,LocationImportError)
+                        else 'Не вдалося застосувати файл; попередні успішні імпорти збережено')
             result.partial=any(f.status=='imported' for f in result.files)
             if not result.partial:
                 result.warnings=[item.error]
@@ -186,6 +203,7 @@ def import_sources(repo: Repository,story_id: str,files: list[SourceFile]) -> Im
                 raise (ImportBatchConflict(result) if isinstance(error,RevisionConflict) else ImportBatchFailure(result)) from error
             break
         item.status='imported';item.source_id=id;item.version_id=version.id;item.created_scene_ids=published.created_scene_ids
+        item.added_entries=published.added_entries;item.conflicts=published.conflicts;item.skipped_repeats=published.skipped_repeats
         item.warnings.extend(series_notes.get(index,[]))
         item.warnings.extend(published.warnings)
         if published.pending_protagonists:pending.append((item,published.pending_protagonists))

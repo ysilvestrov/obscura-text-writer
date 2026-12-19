@@ -22,6 +22,8 @@ class ImportPublication(DomainModel):
     character_cards_version_id: str | None=None
     scenes: list[ImportedScene]=Field(default_factory=list)
     structured: bool=False
+    # LOCATION-ENTRIES: the text of a `locations.md` file, merged into the location cards at publication.
+    locations_markdown: str | None=None
 
 class ImportPublicationResult(DomainModel):
     revision: int
@@ -29,12 +31,15 @@ class ImportPublicationResult(DomainModel):
     # BOOK-LINEAGE-S04: (arc_id, name) not resolved at publication — retried at the end of the batch.
     pending_protagonists: list[tuple[str,str]]=Field(default_factory=list)
     warnings: list[str]=Field(default_factory=list)
+    added_entries: int=0
+    conflicts: int=0
+    skipped_repeats: int=0
 
 
 class ImportFileResult(DomainModel):
     client_index: int
     name: str
-    kind: Literal['source_plan','source_characters']
+    kind: Literal['source_plan','source_characters','source_locations']
     status: Literal['imported','failed','not_processed']='not_processed'
     source_id: str | None=None
     version_id: str | None=None
@@ -42,5 +47,9 @@ class ImportFileResult(DomainModel):
     created_character_cards: int=0
     skipped_character_names: list[str]=Field(default_factory=list)
     skipped_scene_numbers: list[int]=Field(default_factory=list)
+    # LOCATION-ENTRIES: a `locations.md` file — entries added, conflicts written, repeats skipped.
+    added_entries: int=0
+    conflicts: int=0
+    skipped_repeats: int=0
     warnings: list[str]=Field(default_factory=list)
     error: str | None=None

@@ -136,7 +136,7 @@ INSTRUCTIONS = ('Obscura — локальний редактор історій.
                 '(get_scene_text з material=draft), напишіть чернетку мовою сцени й збережіть її через save_draft з revision і '
                 'context_fingerprint з контексту та draft_version_id з прочитаної чернетки. Переписуючи чернетку, беріть саме '
                 'прочитаний текст: у ньому можуть бути правки автора. Конфлікт 409 означає, що сцена чи чернетка змінилася: '
-                'прочитайте їх знову. Новий твір: create_story → get_templates → import_plan_and_characters (план і персонажі за шаблоном) '
+                'прочитайте їх знову. Новий твір: create_story → get_templates → import_plan_and_characters (план, персонажі й, за бажанням, локації за шаблоном) '
                 '→ get_story. План сцени переписуйте лише поверх прочитаного: plan_version_id з get_scene_text(material=plan). '
                 'Публікація: get_publication → update_publication (лише змінені поля, revision з прочитаного) → export_book. '
                 'Налаштування: get_settings → update_settings (один розділ, fingerprint з прочитаного). '
@@ -179,8 +179,8 @@ INSTRUCTIONS = ('Obscura — локальний редактор історій.
                 'викличте get_guide з назвою задачі й дотримуйтеся отриманих кроків; якщо підключено — не викликайте. Скіл revise — правка вже написаного твору (зміна факту, локальна правка).')
 START_STORY = ('Допоможіть людині написати історію з Obscura. Задум: {idea}\n'
                '1. Розпитайте про задум коротко й створіть твір: create_story з writing_mode="chat" (тексти пишете ви).\n'
-               '2. Візьміть шаблони плану й персонажів (get_templates), заповніть їх разом із людиною.\n'
-               '3. Імпортуйте план і персонажів (import_plan_and_characters) і перевірте сцени (get_story).\n'
+               '2. Візьміть шаблони плану, персонажів і локацій (get_templates), заповніть їх разом із людиною; локації — за бажанням.\n'
+               '3. Імпортуйте план, персонажів і локації (import_plan_and_characters) і перевірте сцени (get_story).\n'
                '4. Для кожної сцени: get_scene_context і get_scene_text(material=draft), напишіть чернетку мовою сцени, '
                'збережіть її через save_draft.\n'
                '5. Після сцени чи всього твору викличте next_steps і запропонуйте людині відкрити посилання: у вікні Obscura '
@@ -535,16 +535,22 @@ def build_server(http: httpx.Client | None, client_name: str | None = None, *, c
         return request('GET', f'/api/scenes/{identifier(scene_id)}/text/{material}', params={'offset': offset, 'max_chars': max_chars})
 
     @server.tool()
-    def import_plan_and_characters(story_id: str, plan_markdown: str | None = None, characters_markdown: str | None = None) -> dict[str, Any]:
-        """Імпортувати план і/або персонажів у Markdown — так само, як форма «Імпорт» в Obscura. Повтор не робиться автоматично.
-        proposed_scenes[].character_ids — склад, збережений у створених сценах (також із карток цього самого виклику)."""
+    def import_plan_and_characters(story_id: str, plan_markdown: str | None = None, characters_markdown: str | None = None,
+                                   locations_markdown: str = '') -> dict[str, Any]:
+        """Імпортувати план, персонажів і/або локації в Markdown — так само, як форма «Імпорт» в Obscura. Повтор не робиться
+        автоматично. proposed_scenes[].character_ids — склад, збережений у створених сценах (також із карток цього самого
+        виклику). locations_markdown — файл локацій за шаблоном (get_templates): «## Шлях / Місце», далі рядки «Аспект: текст»;
+        відомості діють від початку історії, повтор не дублюється, інший текст підлоги, стін чи стелі стає розбіжністю
+        (files[].added_entries, conflicts, skipped_repeats)."""
         files = []
         if plan_markdown and plan_markdown.strip():
             files.append(('plan', ('plan.md', plan_markdown.encode('utf-8'), 'text/markdown')))
         if characters_markdown and characters_markdown.strip():
             files.append(('characters', ('characters.md', characters_markdown.encode('utf-8'), 'text/markdown')))
+        if locations_markdown and locations_markdown.strip():
+            files.append(('locations', ('locations.md', locations_markdown.encode('utf-8'), 'text/markdown')))
         if not files:
-            raise ToolError('Передайте план або персонажів')
+            raise ToolError('Передайте план, персонажів або локації')
         return request('POST', f'/api/stories/{identifier(story_id)}/sources', files=files)
 
     @server.tool()
@@ -790,12 +796,12 @@ def build_server(http: httpx.Client | None, client_name: str | None = None, *, c
 
     @server.tool()
     def get_templates(language: str) -> dict[str, str]:
-        """Шаблони плану й персонажів (uk або en) — ті самі файли, що дає сторінка твору. Нічого не змінює."""
+        """Шаблони плану, персонажів і локацій (uk або en) — ті самі файли, що дає сторінка твору. Нічого не змінює."""
         if language not in LANGUAGES:
             raise ToolError(f'Невідома мова {str(language)[:20]!r}: оберіть uk або en')
         suffix = '' if language == 'uk' else '-en'
         files = {}
-        for key, name in (('plan_markdown', 'story-plan'), ('characters_markdown', 'characters')):
+        for key, name in (('plan_markdown', 'story-plan'), ('characters_markdown', 'characters'), ('locations_markdown', 'locations')):
             response = send('GET', f'/static/templates/{name}{suffix}.md')
             if response.status_code >= 400:
                 raise ToolError(f'Obscura відповіла {response.status_code}: шаблон {name}{suffix}.md недоступний')

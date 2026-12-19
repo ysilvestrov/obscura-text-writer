@@ -47,7 +47,25 @@
         "tests/web/test_location_entries_api.py::test_view_lists_entries_by_aspect_then_anchor",
         "tests/web/test_location_entries_api.py::test_view_shows_only_open_conflicts",
         "tests/web/test_location_entries_api.py::test_deleting_an_entry_drops_its_conflicts_and_keeps_the_others",
-        "tests/web/test_locations_ui.py::test_page_aspects_follow_the_core"
+        "tests/web/test_locations_ui.py::test_page_aspects_follow_the_core",
+        "tests/authoring/test_location_import.py::test_parse_locations",
+        "tests/authoring/test_location_import.py::test_parse_skips_preamble_and_blank_lines_and_reads_keys_and_labels_without_case",
+        "tests/authoring/test_location_import.py::test_parse_of_empty_text_and_heading_only",
+        "tests/authoring/test_location_import.py::test_text_over_the_aspect_limit_names_the_line",
+        "tests/authoring/test_location_import.py::test_import_adds_timeless_imported_entries_and_cards",
+        "tests/authoring/test_location_import.py::test_repeat_in_the_file_is_not_duplicated_and_other_aspects_keep_both_texts",
+        "tests/authoring/test_location_import.py::test_reimport_changes_nothing",
+        "tests/authoring/test_location_import.py::test_single_aspect_with_other_text_becomes_an_imported_conflict",
+        "tests/authoring/test_location_import.py::test_file_against_an_existing_entry_gives_a_conflict_once",
+        "tests/authoring/test_location_import.py::test_entries_go_to_the_merge_target",
+        "tests/authoring/test_location_import.py::test_200_entries_on_a_card_are_imported",
+        "tests/authoring/test_location_import.py::test_over_200_entries_writes_nothing",
+        "tests/authoring/test_location_import.py::test_text_over_limit_fails_the_file_naming_the_line",
+        "tests/authoring/test_location_import.py::test_form_field_locations_is_a_locations_file",
+        "tests/authoring/test_location_import.py::test_location_entry_id_is_unique_per_entry",
+        "tests/web/test_author_templates.py::test_locations_template_imports_without_warnings",
+        "tests/mcp/test_bridge_story_start.py::test_import_locations_markdown_matches_the_form",
+        "tests/mcp/test_bridge_story_start.py::test_import_sends_no_locations_part_when_it_is_blank"
       ]
     },
     {
