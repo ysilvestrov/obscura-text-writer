@@ -32,39 +32,54 @@ The `Location:` line of a scene plan names where the scene happens: `Location: L
 
 The Archivist marks records with the scene's places. When memory does not fit, a later scene in the same place, in a place that contains it or in one inside it gets those records, including the state of a character who is not in the scene. Records made before this change have no places.
 
-![The «Locations» page with a similar-name suggestion and a place description](../../images/site/en/locations-desktop.png)
+![The «Locations» page with a similar-name suggestion](../../images/site/en/locations-desktop.png)
 
-The cards are on the **Locations** page: open it with the map-pin button in the story header or with the **Story locations →** line at the bottom of the **Memory** tab of any scene. **← Return to scene** returns to the same scene. If you typed a description and did not save it, Obscura asks before you leave the page:
+The cards are on the **Locations** page: open it with the map-pin button in the story header or with the **Story locations →** line at the bottom of the **Memory** tab of any scene. **← Return to scene** returns to the same scene. If you typed an entry and did not save it, Obscura asks before you leave the page. The page also has:
 
-- **Location description** is optional text of up to 2000 characters. The Plotter and the Scribe see it (also through MCP); the Archivist does not. Changing it makes the drafts of scenes in that place and the places inside it outdated.
 - **Similar names** suggests possible duplicates, such as the typo "Pier" / "Peir". **Merge** makes the later card part of the first one; **Not alike** hides the suggestion for good.
 - **Merge into…** merges a card with any other. Plan texts stay as they are; drafts of the scenes the merge affects become outdated. **Split** undoes the merge.
 - **Glue with…** appears on a card the parse cut off from its neighbour, such as "Bar" from the line `Location: Bar, where it smells of coffee`. Choose the phrase and confirm: in every scene of the story the phrase becomes one name at once, plan texts stay as they are, and drafts of the affected scenes become outdated. The former parts stay as cards without these scenes; if memory records were marked with such a part, merge it into the glued card with **Merge into…**. Glued phrases are listed under **Glued names**; **Unglue** splits the phrase again, and your merges stay, so bring a merged part back with **Split**.
 - **Remove from «N. Title»** is offered only for a scene whose place the prose search proposed. After you confirm, the place is removed from the scene; material built with it (brief, memory) may become outdated, and your prose is not changed. A new search or a `Location:` line in the plan brings the place back. Change a place from a `Location:` line in the scene plan.
 
-After you save a description, merge, split, glue, unglue or remove a place, Obscura asks: “Locations changed: … Mark the dependent scenes as unchecked? Scenes: N.” Dependent scenes are the scenes with a brief whose shown places or memory of nearby places changed. **Yes** makes the brief and prose of these scenes “Unchecked” until you approve or regenerate them; **No** changes nothing.
+After you add, change or delete an entry, or merge, split, glue, unglue or remove a place, Obscura asks: “Locations changed: … Mark the dependent scenes as unchecked? Scenes: N.” Dependent scenes are the scenes with a brief whose shown entries of places or memory of nearby places changed. **Yes** makes the brief and prose of these scenes “Unchecked” until you approve or regenerate them; **No** changes nothing.
 
-Nothing is merged without your decision. If the story was changed in another tab, saving is refused and the typed description stays in the field. The memory table shows each record's places as "Locations: …" and the participants of a fact, thread or timeline event as "Participants: …" (the character names current in that scene). Search finds a record by a place name and by a participant's name. Records added to memory after this update have participants; older records can get participants and locations by marking from the chat (MCP), and the result shows in the memory table as the "Participants" and "Locations" lines. Until they are marked, older records show no such lines.
+Nothing is merged without your decision. If the story was changed in another tab, saving is refused and the typed entry stays in the field. The memory table shows each record's places as "Locations: …" and the participants of a fact, thread or timeline event as "Participants: …" (the character names current in that scene). Search finds a record by a place name and by a participant's name. Records added to memory after this update have participants; older records can get participants and locations by marking from the chat (MCP), and the result shows in the memory table as the "Participants" and "Locations" lines. Until they are marked, older records show no such lines.
 
-### Place details
+### Place entries
 
-A place detail is a memory record about a place's setting (objects, furniture, light, the state of doors) that Obscura passes on to later scenes in the same place. It goes into the brief, the draft, the edit and the rewrite as an "in memory: …" line under the place description in the "Scene locations" section, not in the memory section, so it is not repeated.
+An entry is a short note about the lasting setting of a place: the floor, walls, furniture, appliances, the view from the window. The Plotter and the Scribe see it (also through MCP) in the "Scene locations" section, as a line under the place name, so the model does not invent the setting anew; the Archivist does not see entries. An entry of the place "House" also applies in places inside it, such as "House / Kitchen".
 
-Under the description of an unmerged card on the **Locations** page there is a **What memory knows** block with the memory records of this place, newest first (timeline events and the character core are not in it). Records marked **Place detail** are the ones that fit the guidance:
+- **Aspect** is one of: layout, floor covering, walls, ceiling, windows, doors, furniture, appliances, lighting, finish, smell and sound, general. The text is one line of up to 300 characters, up to 2000 for "general"; one card holds up to 200 entries.
+- **Availability.** "From the start" applies in every scene of the place. "From scene N" applies from that scene on; the model is not shown it for earlier scenes.
+- **Floor, walls and ceiling** have one current entry per place: a new "from scene N" entry of the same aspect replaces the old one from scene N (a renovation), while earlier scenes still see the old one. For the other aspects all available entries apply.
+- **Scene in the trash.** If the scene an entry starts from is moved to the trash, the entry does not reach the request and the page marks it "scene in the trash". Pick another scene or delete the entry.
+- **Request limit.** A scene request carries up to 2000 characters of entries. When there are more, Obscura removes them one at a time and the rest does not go to the model: first the "general" entries of wider places, then the "general" entries of the scene's own places, then the other entries of wider places, then the entries of the scene's places that may hold several, and last the floor, walls and ceiling of the scene's places; within each step from the end of the display order. The last line of the section says "…N more (Locations page)".
+- **The page** groups a card's entries by aspect and shows availability and origin ("author" or "from file"). **Add an entry** is on an unmerged card; **Change** and **Delete** (after confirmation) are on every entry, also on a merged card. An entry you change becomes the author's. The description of a place from an older Obscura became a "general" entry; if it had several lines, the edit field shows it on one line, **Save** stays disabled until you change something, and the first save turns line breaks into spaces.
+- **Conflicts.** If a `locations.md` file brought a different text for the floor, walls or ceiling than the place already has, the new proposal stands in the **Conflicts** section next to the existing entry: "Existing: … · New: …". For now they are read-only: actions on conflicts come in a later version, and until then the model sees the existing entry.
+- **Merge disagreement.** When merged cards have different texts for the floor, walls or ceiling, the merge target shows the line "Merge disagreement: …". The entries stay in their own cards; while the disagreement lasts, a scene sees the target's own entry (or, without one, the earliest), so resolve it by deleting the extra one.
+- **Compatibility.** A book with place entries cannot be opened by an older Obscura: going back to an older version is possible only from a backup.
 
-- A state with no characters and this place becomes a detail by itself. A fact, thread or character state becomes one only after **Mark as place detail**. A timeline event and a character's clothing and looks cannot be marked.
-- **Remove from guidance** hides the record at this place only; in the memory table the same button hides it at all places. The record stays in memory and in the memory of later scenes, so the model may still use it. The row gets the **Removed from guidance** mark, and **Return to guidance** undoes it. If a record was removed both in the memory table and on this card, you need to return it twice: the first click undoes the removal in the table, the second the one on the card. For a record the automatic rule does not pick up (an ordinary fact, for example), the button on the card does both steps at once and returns the record to guidance.
-- **Move to description** appends the record's text to the place description as a new line and removes it from the guidance (the **Moved to description** mark), so it is not duplicated. While the description is unsaved, the button is disabled. If memory later changes the record, the old text stays in the description and the record shows as **Removed from guidance**: remove the old line from the description yourself if needed.
-- The "Place detail" mark on the page only says that a record fits. Whether it reaches a particular scene depends on **Share forward**, on whether the character is in the scene, and on the limits: up to 12 details per place and 2000 characters per scene, newest first. The rest stays in the memory section, and in the request to the model a "…N more" line stands under the place. The Locations page itself shows up to 100 records and a "…N more records" line.
-- The memory table has the same button in the record's row. It is disabled for a record that no scene's memory holds as current (the reason is in the tooltip), which happens for a thread opened and closed in the same scene. A state removed in a later scene and a thread closed in a later scene stay on the page and in the table of the earlier scene and can be marked. The requests of later scenes no longer contain such records, so the mark has no effect on them, but **Move to description** for such a record appends outdated text to the description, which later scenes then receive: check that the record is still current.
+#### The locations.md file
 
-Every mark change makes the current drafts of scenes in that place outdated, and Obscura warns about it. If a mark is changed while a stage is running, its result does not become current: run the stage again. The Archivist writes a setting as a state with no characters and a change as an update of the same record, but it may write it as a fact instead: then mark it by hand.
+Entries can be loaded from a file, like the outline and the characters: in the **Add materials** block (template **Locations (.md)**) or from the chat through [MCP](mcp.md). For each place write a second-level heading with a path separated by "/", as in the `Location:` line; the cards of all parts of the path are created on their own. Under the heading each line is one entry:
 
-Limits and compatibility:
+```
+## House / Kitchen
+walls: grey
+furniture: a table and two chairs
+The window opens onto the yard.
+```
 
-- If a card with a removed detail was merged, the detail may reappear under the separated card after a split.
-- When a scene's memory is rebuilt, the model may word a record differently, and the old mark no longer applies to it: a hidden detail returns to the guidance and moved text appears a second time. After a rebuild, check the **Locations** page.
-- An older Obscura cannot open a book that has marks or new versions of scenes in places. You can go back to an older version only from a backup.
+- The aspect is a key or a label in Ukrainian or English, case does not matter (`walls`, `Walls`, `стіни`). A line with an unknown prefix, a `###` line or any other line under a place becomes a "general" entry as a whole line; blank lines and an aspect without text are skipped.
+- Entries from the file apply from the start of the story. Add a change of setting from a particular scene on the Locations page.
+- Importing again does not duplicate entries with the same aspect and text. A file that adds nothing does not change the story and does not reach the journal.
+- A different text for the floor, walls or ceiling, when the place already has an entry of that aspect, becomes a conflict (see above); the same text as a conflict you already kept is a repeat.
+- The whole file is refused, with a line number, for an empty `##` heading without a path, an entry longer than 300 characters (2000 for "general"), or a card that would hold more than 200 entries (the message names the card).
+- The import does not ask about dependent scenes: drafts whose shown entries changed become outdated by themselves.
+
+The file result shows "New location entries: N. Conflicts: N. Repeats skipped: N."
+
+In the `Location:` line of the plan, separate places with a comma and nest a place with "/" from wider to narrower: `Location: House / Kitchen, Yard`. Write a place the same way every time: Obscura recognises the card and its entries by this path.
 
 ## Timeline summaries
 

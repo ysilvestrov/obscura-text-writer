@@ -5,8 +5,8 @@ You can load the outline and the characters from UTF-8 TXT or Markdown files.
 ## How to import
 
 1. In the scene list expand **Add materials**.
-2. If needed, download the **Outline with timing (.md)** and **Characters (.md)** templates and fill them in.
-3. Choose an outline file, a characters file or both, and press **Import**.
+2. If needed, download the **Outline with timing (.md)**, **Characters (.md)** and **Locations (.md)** templates and fill them in.
+3. Choose an outline file, a characters file, a locations file or several of them, and press **Import**.
 
 The result appears next to the form: how many new scenes and cards were created, what was skipped and the state of each file. The current scene stays open.
 
@@ -14,6 +14,7 @@ The result appears next to the form: how many new scenes and cards were created,
 
 - **Characters:** only new names are added. Existing cards do not change; edit them on the [Characters](characters.md) page.
 - **Scenes:** a duplicate is identified by the author's explicit number: "Scene 2. The meeting" and "Scene 2: Friends" count as one scene. Titles and list positions do not identify duplicates. Sections without a number are added as new scenes every time.
+- **Locations:** entries from the file are added to the place cards; a repeat of the same aspect and text is skipped, and a different text for the floor, walls or ceiling becomes a conflict. The file format is on the [Memory](memory.md#the-locationsmd-file) page.
 - New scenes go to the end; the existing outline keeps its text.
 
 ## Outline format

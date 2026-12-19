@@ -56,7 +56,7 @@
       ],
       "manual": {
         "procedure": "docs/verification/manual.md#card-invalidation-browser",
-        "reason": "check_docs.py індексує лише pytest; Playwright case tests/web/browser/card-invalidation.spec.mjs (діалог після збереження опису локації й «Так») виконується окремим runner, цей зв’язок не є доказом виконання."
+        "reason": "check_docs.py індексує лише pytest; Playwright case tests/web/browser/card-invalidation.spec.mjs (діалог після додавання, правки й видалення відомості локації та «Так») виконується окремим runner, цей зв’язок не є доказом виконання."
       }
     },
     {

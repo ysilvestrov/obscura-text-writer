@@ -10,14 +10,14 @@ The chat gets thirty-six tools:
 
 - **story list** and **story overview**: scenes, their order and their state, in the same words as the scene list, plus the story's rating, target length and characters;
 - **new story**: a title, a language, a target length, the story mode and, optionally, an age rating;
-- **plan and character templates**: the same files the story page offers;
+- **plan, character and location templates** (`get_templates`): the same files the story page offers;
 - **story properties**: the title, the language and the age rating;
 - **outline preamble**: the title and general notes before the first scene, only over the version the chat has read;
 - **new scene** at the chosen place in the story, with a plan or modelled on the previous scene;
 - **scene plan and properties**: the plan (only over the plan the chat has read), the title, the length, the cast and the prose language;
 - **scene context**: the plan, the brief, the cast's cards, the scene's locations with place entries (`locations[{path, entries:[{aspect,text}]}]`), the memory of earlier scenes, the age rating, the language and the target length;
 - **scene text**: the scene's current plan, brief, draft, prose or memory together with the ID of the current version; the chat reads a long text in parts;
-- **import a plan and characters**: the same as the [import](imports.md) form;
+- **import a plan, characters and locations** (`import_plan_and_characters` with `plan_markdown`, `characters_markdown` and `locations_markdown`): the same as the [import](imports.md) form; the locations file gives place entries ([Memory](memory.md#the-locationsmd-file));
 - **character cards**: reading all cards and, with your consent in the chat, renaming, new cards and entries, changing and removing entries (see [Character cards from the chat](#character-cards-from-the-chat));
 - **import a manuscript**: a new book from a finished DOCX, Markdown or TXT file — a scene preview first, the book is created only after your consent (see [Importing a manuscript from the chat](#importing-a-manuscript-from-the-chat));
 - **save a draft**: a new version of the scene's draft, only over the draft the chat has read;
@@ -218,7 +218,7 @@ This method is available from source. Installing skills from the Microsoft Store
 
 ## Start a story from the chat
 
-Ask the chat to create a story: a title, a language (Ukrainian or English) and, if you like, an age rating. The chat then takes the plan and character templates, fills them in with you and imports them. After that it can add scenes, rewrite a scene plan, and change the story's title, language or rating.
+Ask the chat to create a story: a title, a language (Ukrainian or English) and, if you like, an age rating. The chat then takes the plan, character and location templates, fills them in with you and imports them. After that it can add scenes, rewrite a scene plan, and change the story's title, language or rating.
 
 - Creating a story does not fix its language. The language can be changed while the story has no text from a model or the chat. Plans, titles and characters written from the chat do not fix it either.
 - In the Microsoft Store edition a rating above the edition limit is refused, and the story is then not created.
@@ -364,7 +364,7 @@ The free version does not write long prose (books, parts, arcs), series or scene
 
 - Obscura must be running. Otherwise the chat gets the error "Obscura не запущено за адресою …" (Obscura is not running at …).
 - The next scene's context can be read only after the previous scene's memory is updated, just as for generation in Obscura.
-- If the scene was changed after the context was read, the save is refused with "Сцену вже змінено" (the scene has already been changed). If the cards, a location description, the rating, the story language or the memory of earlier scenes changed, it is refused with "Контекст сцени змінився — прочитайте його знову" (the scene context changed, read it again). Either way, ask the chat to read the context again.
+- If the scene was changed after the context was read, the save is refused with "Сцену вже змінено" (the scene has already been changed). If the cards, the entries of a location, the rating, the story language or the memory of earlier scenes changed, it is refused with "Контекст сцени змінився — прочитайте його знову" (the scene context changed, read it again). Either way, ask the chat to read the context again.
 - After updating Obscura, the first draft save for a scene with locations may get "Контекст сцени змінився — прочитайте його знову" (the scene context changed, read it again) once: read the context again. Changing place-detail marks also changes the context.
 - If the draft was changed after the chat read it (by you in Obscura or by another conversation), the save is refused with "Чернетку змінено після того, як її прочитали" (the draft was changed after it was read). Ask the chat to read the draft again and repeat its change over it.
 - The chat sees only saved texts. It does not see unsaved edits in an open editor: save them before asking the chat to change anything.
