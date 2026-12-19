@@ -4,7 +4,7 @@ from collections.abc import Mapping
 from typing import TYPE_CHECKING, NamedTuple
 
 from .location_entries import (ASPECT_LABELS, ASPECTS, ENTRIES_PER_CARD, ENTRY_TEXT_LIMIT, GENERAL_TEXT_LIMIT,
-                               SINGLE_ASPECTS, LocationConflict, LocationEntry, norm)
+                               SINGLE_ASPECTS, LocationConflict, LocationEntry, merge_group, norm)
 from .locations import canonical, location_id, normalize
 
 if TYPE_CHECKING:
@@ -62,10 +62,13 @@ class ImportMerge(NamedTuple):
 
 def merge_places(cards: Mapping[str,'StoryLocation'], story_id: str, markdown: str) -> ImportMerge:
     """The import rules of `markdown` (parsed by `parse_locations`; a conflict quotes its file line) over the cards as
-    they are: entries go to the canonical card of each path (a card not created yet is its own canonical card). A repeat (same aspect and `norm(text)` among the card's entries, also ones added from this
-    file) is skipped. A single-valued aspect the card already has with another text gives an imported conflict on the
-    last entry of that aspect, unless the card has a conflict of that aspect and text already (open or kept). A card
-    that would hold more than ENTRIES_PER_CARD entries refuses the whole file."""
+    they are: entries go to the canonical card of each path (a card not created yet is its own canonical card). The
+    checks below look at the whole merge group (`merge_group`: the canonical card and the cards merged into it). A
+    repeat (same aspect and `norm(text)` among the group's entries, also ones added from this file) is skipped. A
+    single-valued aspect the group already has with another text gives an imported conflict on the last entry of that
+    aspect in group order, kept on the card that holds that entry, unless a card of the group has a conflict of that
+    aspect and text already (open or kept). A card that would hold more than ENTRIES_PER_CARD entries of its own
+    refuses the whole file."""
     lines=(markdown or '').splitlines()
     merged={card.id:card.merged_into for card in cards.values()}
     entries={};conflicts={};new_cards=False;repeats=0
@@ -76,20 +79,23 @@ def merge_places(cards: Mapping[str,'StoryLocation'], story_id: str, markdown: s
         new_cards=new_cards or any(location_id(story_id,key) not in cards for key in keys)
         card_id=canonical(merged,location_id(story_id,keys[-1]))
         card=cards.get(card_id)
-        existing=list(card.entries) if card else []
-        added=entries.setdefault(card_id,[]);opened=conflicts.setdefault(card_id,[])
+        ids=merge_group(cards,card_id);group=[cards[gid] for gid in ids if gid in cards]
+        existing=[(e,c.id) for c in group for e in c.entries]   # (entry, id of the card that holds it)
+        added=entries.setdefault(card_id,[])
         for aspect,text,number in place.items:
-            same=[e for e in existing+added if e.aspect==aspect]
-            if any(norm(e.text)==norm(text) for e in same):repeats+=1;continue
+            same=[(e,holder) for e,holder in existing+[(e,card_id) for e in added] if e.aspect==aspect]
+            if any(norm(e.text)==norm(text) for e,_ in same):repeats+=1;continue
             if aspect in SINGLE_ASPECTS and same:
-                known=(list(card.conflicts) if card else [])+opened
+                known=[c for g in group for c in g.conflicts]+[c for gid in ids for c in conflicts.get(gid,())]
                 if any(c.aspect==aspect and norm(c.text)==norm(text) for c in known):repeats+=1;continue
-                opened.append(LocationConflict(id='lc_'+secrets.token_hex(12),aspect=aspect,entry_id=same[-1].id,text=text,
-                                               quote=lines[number-1].strip(),origin='imported'))
+                last,holder=same[-1]
+                conflicts.setdefault(holder,[]).append(LocationConflict(
+                    id='lc_'+secrets.token_hex(12),aspect=aspect,entry_id=last.id,text=text,
+                    quote=lines[number-1].strip(),origin='imported'))
                 continue
             added.append(LocationEntry(id='le_'+secrets.token_hex(12),aspect=aspect,text=text,availability='timeless',
                                        origin='imported'))
-        if len(existing)+len(added)>ENTRIES_PER_CARD:
+        if len(card.entries if card else ())+len(added)>ENTRIES_PER_CARD:
             raise LocationImportError(f'Картка «{card.path if card else place.path}»: понад {ENTRIES_PER_CARD} відомостей; '
                                       'файл не застосовано')
     entries={k:v for k,v in entries.items() if v};conflicts={k:v for k,v in conflicts.items() if v}

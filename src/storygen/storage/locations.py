@@ -4,8 +4,8 @@ import json
 from pydantic import Field
 
 from ..domain import DomainModel, now
-from ..location_entries import (ASPECTS, ENTRIES_PER_CARD, ENTRY_TEXT_LIMIT, GENERAL_TEXT_LIMIT, LocationConflict,
-                               LocationEntry, anchor_position, merge_disagreements)
+from ..location_entries import (ASPECTS, ENTRIES_PER_CARD, ENTRY_TEXT_LIMIT, GENERAL_TEXT_LIMIT, SINGLE_ASPECTS,
+                               LocationConflict, LocationEntry, anchor_position, merge_disagreements, norm)
 from ..locations import DESCRIPTION_LIMIT, Place, canonical, location_id, normalize, parse_locations, prefixes, similar
 
 
@@ -55,7 +55,8 @@ def ensure_locations(db, story_id: str, paths) -> list[str]:
 
 def import_entries(db, story_id: str, markdown: str):
     """LOCATION-ENTRIES (import): the cards of the file's paths (`ensure_locations`) and its entries and conflicts on
-    their canonical cards (`merge_places`), on the caller's write transaction. Returns the `ImportMerge`."""
+    their canonical cards and its conflicts on the cards holding their entries (`merge_places`), on the caller's write
+    transaction. Returns the `ImportMerge`."""
     from ..locations_import import merge_places, parse_locations, place_parts
     merge=merge_places(load_locations(db,story_id),story_id,markdown)
     ensure_locations(db,story_id,[parts for parts in (place_parts(p.path) for p in parse_locations(markdown)) if parts])
@@ -424,8 +425,18 @@ def _entry_fields(db, story_id: str, aspect: str, text: str, availability: str, 
 
 def _entry_card(db, story_id: str, card_id: str) -> StoryLocation:
     cards=load_locations(db,story_id)
-    if card_id not in cards:raise ValueError('Невідома локація')
+    if card_id not in cards:raise EntryRefused('Невідома локація',404)
     return cards[card_id]
+
+
+def _entry_unique(card: StoryLocation, fields: dict, entry_id: str | None = None):
+    """Refuses an entry that repeats another of the card (same aspect, `norm(text)` and start) and a single-valued
+    aspect the card already has from the same start: one of the two would win only by its id."""
+    same=[e for e in card.entries if e.id!=entry_id and e.aspect==fields['aspect']
+          and e.available_from_scene_id==fields['available_from_scene_id']]
+    if any(norm(e.text)==norm(fields['text']) for e in same):raise EntryRefused('Така відомість уже є')
+    if same and fields['aspect'] in SINGLE_ASPECTS:
+        raise EntryRefused('Для цього аспекту вже є відомість із тим самим початком; змініть її')
 
 
 def add_entry(db, story_id: str, card_id: str, aspect: str, text: str, availability: str, scene_id: str | None) -> str:
@@ -433,7 +444,7 @@ def add_entry(db, story_id: str, card_id: str, aspect: str, text: str, availabil
     import secrets
     card=_entry_card(db,story_id,card_id)
     if card.merged_into:raise EntryRefused('Картку злито')
-    fields=_entry_fields(db,story_id,aspect,text,availability,scene_id)
+    fields=_entry_fields(db,story_id,aspect,text,availability,scene_id);_entry_unique(card,fields)
     if len(card.entries)>=ENTRIES_PER_CARD:raise EntryRefused(f'У картці вже {ENTRIES_PER_CARD} відомостей')
     entry=LocationEntry(id='le_'+secrets.token_hex(12),origin='author',**fields)
     _write(db,card.model_copy(update={'entries':[*card.entries,entry]}))
@@ -451,7 +462,7 @@ def edit_entry(db, story_id: str, card_id: str, entry_id: str, aspect: str, text
     """The author's edit keeps the entry's id and sources and makes it the author's."""
     card=_entry_card(db,story_id,card_id);index=_entry_index(card,entry_id)
     old=card.entries[index]
-    fields=_entry_fields(db,story_id,aspect,text,availability,scene_id)
+    fields=_entry_fields(db,story_id,aspect,text,availability,scene_id);_entry_unique(card,fields,entry_id)
     entries=list(card.entries);entries[index]=LocationEntry(id=old.id,origin='author',sources=old.sources,**fields)
     _write(db,card.model_copy(update={'entries':entries}))
 

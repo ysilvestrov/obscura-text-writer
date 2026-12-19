@@ -101,10 +101,14 @@ function entriesBlock(row){
       const item=node('div',null,'location-entry');item.dataset.entry=entry.id;
       if(entry.anchor_trashed)item.dataset.trashed='true';
       const line=node('p');
-      line.append(node('span',()=>entry.text,'location-entry-text'),document.createTextNode(' '),
+      line.append(node('span',()=>entry.text,'location-entry-text'),document.createTextNode(' · '),
         node('span',()=>anchorText(entry)+' · '+t('locations.entry.origin.'+entry.origin),'hint location-entry-meta'));
-      const actions=node('div',null,'actions');
-      actions.append(button(()=>t('locations.entry.edit'),()=>{editing.add(key);draw()}),button(()=>t('locations.entry.delete'),()=>deleteEntry(row,entry)));
+      // Every entry has the same two buttons: their names say which entry they act on.
+      const edit=button(()=>t('locations.entry.edit'),()=>{editing.add(key);draw()});
+      uiAttr(edit,'aria-label',()=>t('locations.entry.edit_named',{p0:entry.text}));
+      const remove=button(()=>t('locations.entry.delete'),()=>deleteEntry(row,entry));
+      uiAttr(remove,'aria-label',()=>t('locations.entry.delete_named',{p0:entry.text}));
+      const actions=node('div',null,'actions');actions.append(edit,remove);
       item.append(line,actions);box.append(item);
     }
     wrap.append(box);

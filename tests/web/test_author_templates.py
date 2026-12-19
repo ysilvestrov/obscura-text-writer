@@ -88,6 +88,7 @@ def test_locations_template_imports_without_warnings(tmp_path,name,language,path
         story=repo.create_story(StoryCreate(title='Шаблон локацій',language=language))
         result=import_sources(repo,story.id,[SourceFile(name=name,kind='source_locations',raw=response.content)])
         item=result.files[0]
+        # The 7 bracket lines become entries when the template is imported unedited; its first bullet says so.
         assert (item.status,item.warnings,item.added_entries,item.conflicts,item.skipped_repeats)==('imported',[],7,0,0)
         with repo.db.connection() as db:
             cards=list(load_locations(db,story.id).values())

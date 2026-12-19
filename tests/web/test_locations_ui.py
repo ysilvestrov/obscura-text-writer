@@ -81,7 +81,7 @@ def test_server_messages_match_the_catalog():
     # LOCATION-ENTRIES: refusals of the entries API.
     for key in ('locations.error.entry_aspect', 'locations.error.entry_empty', 'locations.error.entry_line',
                 'locations.error.entry_long', 'locations.error.entry_scene', 'locations.error.entry_missing',
-                'locations.error.entry_merged'):
+                'locations.error.entry_merged', 'locations.error.entry_same_start', 'locations.error.entry_repeat'):
         assert translate(key, 'uk') in source, key
     assert translate('locations.error.entry_count', 'uk').replace('{p0}', '{ENTRIES_PER_CARD}') in source
 

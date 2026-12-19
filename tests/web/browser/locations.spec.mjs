@@ -65,7 +65,7 @@ test('an entry is added and a revision conflict keeps the typed text',async({pag
   await expect(page.locator('#notice')).toContainText('Відомість додано.');
   const group=row(panel,'двір').locator('.location-entry-group[data-aspect="furniture"]');
   await expect(group.locator('h3')).toHaveText('меблі');
-  await expect(group.locator('.location-entry p')).toHaveText(['Лавка під липою. з початку · автор']);
+  await expect(group.locator('.location-entry p')).toHaveText(['Лавка під липою. · з початку · автор']);
   await expect(row(panel,'двір').locator('details.location-entry-add')).toHaveJSProperty('open',false);
   await expect(row(panel,'Квартира Джорджа / вітальня').locator('.location-entry-text')).toHaveText(['Інша вкладка.']);
 });
@@ -311,7 +311,11 @@ test('an entry is edited and deleted; a conflict and markup are shown as text',a
   const room=()=>row(panel,'Квартира Джорджа / вітальня');
   const floor=()=>room().locator('.location-entry-group[data-aspect="floor"]');
   await expect(room().locator('.location-entry-group h3')).toHaveText(['покриття підлоги','загальне']);
-  await expect(floor().locator('.location-entry p')).toHaveText(['плитка з початку · автор']);
+  await expect(floor().locator('.location-entry p')).toHaveText(['плитка · з початку · автор']);
+  // Each entry's buttons name the entry they act on.
+  await expect(floor().locator('.location-entry button')).toHaveCount(2);
+  await expect(floor().locator('.location-entry button').nth(0)).toHaveAttribute('aria-label','Змінити: плитка');
+  await expect(floor().locator('.location-entry button').nth(1)).toHaveAttribute('aria-label','Видалити: плитка');
   await expect(room().locator('.location-conflict')).toHaveText(['покриття підлоги. Наявне: плитка · Нове: лінолеум (на лінолеумі)']);
   await expect(room().locator('.location-conflicts')).toContainText('Дії над розбіжностями — у наступній версії');
   // The text of an entry is text, never markup.
@@ -326,7 +330,7 @@ test('an entry is edited and deleted; a conflict and markup are shown as text',a
   await form.getByLabel('Сцена').selectOption({label:'2. Вечір'});
   await form.getByRole('button',{name:'Зберегти'}).click();
   await expect(page.locator('#notice')).toContainText('Відомість збережено.');
-  await expect(floor().locator('.location-entry p')).toHaveText(['дубовий паркет зі сцени 2. Вечір · автор']);
+  await expect(floor().locator('.location-entry p')).toHaveText(['дубовий паркет · зі сцени 2. Вечір · автор']);
   await expect(room().locator('.location-conflict')).toHaveText(['покриття підлоги. Наявне: дубовий паркет · Нове: лінолеум (на лінолеумі)']);
   // Delete: confirmed first; the conflict on the entry goes with it.
   await floor().getByRole('button',{name:'Видалити'}).click();
@@ -345,14 +349,14 @@ test('an entry from a scene in the trash is marked and keeps no silent anchor',a
   const panel=page.locator('#locations-page #story-locations');
   const yard=row(panel,'двір');
   const bench=yard.locator('.location-entry[data-trashed="true"]');
-  await expect(bench.locator('p')).toHaveText('лавка під липою сцена в кошику · автор');
+  await expect(bench.locator('p')).toHaveText('лавка під липою · сцена в кошику · автор');
   await bench.getByRole('button',{name:'Змінити'}).click();
   const form=yard.locator('.location-entry-group[data-aspect="furniture"] form');
   // The trashed scene is not offered and nothing else is picked for the author.
   await expect(form.getByLabel('Сцена').locator('option')).toHaveText(['— оберіть сцену —','1. Ранок','2. Вечір']);
   await expect(form.getByLabel('Сцена')).toHaveValue('');
   await form.getByRole('button',{name:'Скасувати'}).click();
-  await expect(yard.locator('.location-entry[data-trashed="true"] p')).toHaveText('лавка під липою сцена в кошику · автор');
+  await expect(yard.locator('.location-entry[data-trashed="true"] p')).toHaveText('лавка під липою · сцена в кошику · автор');
 });
 
 test('a migrated two-line entry is shown on one line and saved only after the author changes it',async({page,request})=>{
@@ -370,7 +374,7 @@ test('a migrated two-line entry is shown on one line and saved only after the au
   await expect(form.getByRole('button',{name:'Зберегти'})).toBeEnabled();
   await form.getByRole('button',{name:'Зберегти'}).click();
   await expect(page.locator('#notice')).toContainText('Відомість збережено.');
-  await expect(general().locator('.location-entry p')).toHaveText(['Тісний двір. Липа біля воріт. зі сцени 2. Вечір · автор']);
+  await expect(general().locator('.location-entry p')).toHaveText(['Тісний двір. Липа біля воріт. · зі сцени 2. Вечір · автор']);
   const data=await(await request.get(`/api/stories/${fixture.story_id}/locations`)).json();
   expect(data.locations.find(card=>card.path==='двір').entries.filter(e=>e.aspect==='general').map(e=>e.text)).toEqual(['Тісний двір. Липа біля воріт.']);
 });

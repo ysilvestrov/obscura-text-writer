@@ -149,7 +149,8 @@ def location_lines(rows: Sequence[tuple[str,list[LocationEntry]]], language: str
     used=sum(len(rows[r][1][k].text) for r,k in shown)
     removed=set()
     while used>limit:
-        r,k=max((x for x in shown if x not in removed),key=lambda x:(-tier(x[0],rows[x[0]][1][x[1]]),shown.index(x)))
+        _,(r,k)=max(((i,x) for i,x in enumerate(shown) if x not in removed),
+                    key=lambda p:(-tier(p[1][0],rows[p[1][0]][1][p[1][1]]),p[0]))
         removed.add((r,k));used-=len(rows[r][1][k].text)
     lines=[]
     for r,(path,entries) in enumerate(rows):

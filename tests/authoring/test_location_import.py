@@ -171,6 +171,27 @@ def test_entries_go_to_the_merge_target(tmp_path):
 
 
 @pytest.mark.req('LOCATION-ENTRIES')
+def test_repeat_and_conflict_look_at_the_whole_merge_group(tmp_path):
+    # «Хата» (merged into «Дім») holds «плитка»: the same text on «Дім» is a repeat, another text a conflict on that
+    # entry (on the card that holds it), and a new aspect still goes to the target.
+    repo, story = new_story(tmp_path)
+    import_sources(repo, story.id, [locations_file('## Дім\n## Хата\nпокриття підлоги: плитка\n')])
+    with repo.db.connection() as db:
+        store.merge_location(db, story.id, lid(story.id, 'Хата'), lid(story.id, 'Дім'))
+    repo.db.bump_generation()
+    result = import_sources(repo, story.id, [locations_file(
+        '## Дім\nпокриття підлоги: Плитка.\nпокриття підлоги: лінолеум\nмеблі: стіл\n', 'second.md')])
+    assert counts(result.files[0]) == ('imported', 1, 1, 1)
+    held = cards(repo, story.id)
+    tile = held[lid(story.id, 'Хата')].entries[0]
+    assert (rows(repo, story.id, 'Дім'), rows(repo, story.id, 'Хата')) == (
+        [('furniture', 'стіл', 'timeless', 'imported', [])], [('floor', 'плитка', 'timeless', 'imported', [])])
+    assert (conflicts(repo, story.id, 'Дім'), conflicts(repo, story.id, 'Хата')) == (
+        [], [('floor', 'лінолеум', 'покриття підлоги: лінолеум', 'imported', None, 'open')])
+    assert held[lid(story.id, 'Хата')].conflicts[0].entry_id == tile.id
+
+
+@pytest.mark.req('LOCATION-ENTRIES')
 def test_200_entries_on_a_card_are_imported(tmp_path):
     repo, story = new_story(tmp_path)
     result = import_sources(repo, story.id, [locations_file('## Дім / Кухня\n' + ''.join(f'річ {n}\n' for n in range(200)))])

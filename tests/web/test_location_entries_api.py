@@ -147,7 +147,70 @@ def edit_with_newline(client, repo, story, s1, s2):
     return ('PUT', entry(story, kitchen, 'e001'), {'aspect': 'furniture', 'text': 'стіл\nстілець', 'availability': 'timeless'})
 
 
+def from_scene(n, aspect, text, scene):
+    return LocationEntry(id=f'e{n:03d}', aspect=aspect, text=text, availability='from_scene',
+                         available_from_scene_id=scene.id, origin='author')
+
+
+def to_card(story, kitchen):
+    return entries(story, kitchen)
+
+
+def to_entry(eid):
+    return lambda story, kitchen: entry(story, kitchen, eid)
+
+
+def on_kitchen(made, method, url, body):
+    """Seeds the kitchen card with made(s1, s2) and sends body(s1, s2) to url(story, kitchen)."""
+    def build(client, repo, story, s1, s2):
+        kitchen = lid(story, 'Дім', 'Кухня')
+        seed(repo, story, kitchen, made(s1, s2))
+        return method, url(story, kitchen), body(s1, s2)
+    return build
+
+
+def floor_body(text):
+    """A timeless floor entry body."""
+    return lambda s1, s2: {'aspect': 'floor', 'text': text, 'availability': 'timeless'}
+
+
+def floor_from(text, pick):
+    return lambda s1, s2: {'aspect': 'floor', 'text': text, 'availability': 'from_scene',
+                           'available_from_scene_id': pick(s1, s2).id}
+
+
+def first(s1, s2):
+    return s1
+
+
+def second(s1, s2):
+    return s2
+
+
+SAME_START = 'Для цього аспекту вже є відомість із тим самим початком; змініть її'
+REPEAT = 'Така відомість уже є'
+
+
 ERRORS = {
+    'single_add_timeless': (on_kitchen(lambda s1, s2: [timeless(1, 'floor', 'плитка')], 'POST', to_card,
+                                       floor_body('паркет')), SAME_START),
+    'single_add_from_scene': (on_kitchen(lambda s1, s2: [from_scene(1, 'floor', 'плитка', s1)], 'POST', to_card,
+                                         floor_from('паркет', first)), SAME_START),
+    'single_edit_timeless': (on_kitchen(lambda s1, s2: [timeless(1, 'floor', 'плитка'), timeless(2, 'furniture', 'стіл')],
+                                        'PUT', to_entry('e002'), floor_body('паркет')), SAME_START),
+    'single_edit_from_scene': (on_kitchen(lambda s1, s2: [from_scene(1, 'floor', 'плитка', s1), timeless(2, 'floor', 'бетон')],
+                                          'PUT', to_entry('e002'), floor_from('паркет', first)), SAME_START),
+    'repeat_add_timeless': (on_kitchen(lambda s1, s2: [timeless(1, 'furniture', 'Старий «стіл».')], 'POST', to_card,
+                                       lambda s1, s2: {'aspect': 'furniture', 'text': 'старий стіл', 'availability': 'timeless'}),
+                            REPEAT),
+    'repeat_add_from_scene': (on_kitchen(lambda s1, s2: [from_scene(1, 'furniture', 'стіл', s2)], 'POST', to_card,
+                                         lambda s1, s2: {'aspect': 'furniture', 'text': 'Стіл', 'availability': 'from_scene',
+                                                         'available_from_scene_id': s2.id}), REPEAT),
+    'repeat_edit': (on_kitchen(lambda s1, s2: [timeless(1, 'furniture', 'стіл'), timeless(2, 'furniture', 'шафа')], 'PUT',
+                               to_entry('e002'),
+                               lambda s1, s2: {'aspect': 'furniture', 'text': 'стіл', 'availability': 'timeless'}), REPEAT),
+    'repeat_edit_single': (on_kitchen(lambda s1, s2: [timeless(1, 'floor', 'плитка'), timeless(2, 'furniture', 'шафа')],
+                                      'PUT', to_entry('e002'), floor_body('Плитка.')), REPEAT),
     'unknown_aspect': (post_case({'aspect': 'roof'}), 'Невідомий аспект'),
     'blank': (post_case({'text': '  '}), 'Порожня відомість'),
     'newline': (post_case({'text': 'a\nb'}), 'Відомість — один рядок'),
@@ -174,6 +237,63 @@ def test_entry_errors_write_nothing(tmp_path, case):
     response = client.request(method, url, json={**body, 'expected_revision': rev})
     assert (response.status_code, response.json(), revision(repo, story), stored_cards(repo, story)) == (
         400, {'detail': detail}, rev, before)
+
+
+ALLOWED = {
+    # A single-valued aspect with another start is a renovation; another text or another aspect is not a repeat.
+    'single_add_other_start': (
+        on_kitchen(lambda s1, s2: [from_scene(1, 'floor', 'плитка', s1)], 'POST', to_card, floor_body('паркет')),
+        lambda s1, s2: [('floor', 'паркет', 'timeless', None, 'author'), ('floor', 'плитка', 'from_scene', s1.id, 'author')]),
+    'single_add_later_scene': (
+        on_kitchen(lambda s1, s2: [from_scene(1, 'floor', 'плитка', s1)], 'POST', to_card, floor_from('паркет', second)),
+        lambda s1, s2: [('floor', 'плитка', 'from_scene', s1.id, 'author'), ('floor', 'паркет', 'from_scene', s2.id, 'author')]),
+    'single_edit_other_start': (
+        on_kitchen(lambda s1, s2: [from_scene(1, 'floor', 'плитка', s1), timeless(2, 'floor', 'бетон')],
+                   'PUT', to_entry('e002'), floor_from('паркет', second)),
+        lambda s1, s2: [('floor', 'плитка', 'from_scene', s1.id, 'author'), ('floor', 'паркет', 'from_scene', s2.id, 'author')]),
+    'repeat_text_other_start': (
+        on_kitchen(lambda s1, s2: [timeless(1, 'furniture', 'стіл')], 'POST', to_card,
+                   lambda s1, s2: {'aspect': 'furniture', 'text': 'стіл', 'availability': 'from_scene',
+                                   'available_from_scene_id': s1.id}),
+        lambda s1, s2: [('furniture', 'стіл', 'timeless', None, 'author'), ('furniture', 'стіл', 'from_scene', s1.id, 'author')]),
+    'same_text_other_aspect': (
+        on_kitchen(lambda s1, s2: [timeless(1, 'floor', 'плитка')], 'POST', to_card,
+                   lambda s1, s2: {'aspect': 'walls', 'text': 'плитка', 'availability': 'timeless'}),
+        lambda s1, s2: [('floor', 'плитка', 'timeless', None, 'author'), ('walls', 'плитка', 'timeless', None, 'author')]),
+    'other_text_same_start': (
+        on_kitchen(lambda s1, s2: [timeless(1, 'furniture', 'стіл')], 'POST', to_card,
+                   lambda s1, s2: {'aspect': 'furniture', 'text': 'шафа', 'availability': 'timeless'}),
+        lambda s1, s2: [('furniture', 'стіл', 'timeless', None, 'author'), ('furniture', 'шафа', 'timeless', None, 'author')]),
+}
+
+
+@pytest.mark.req('LOCATION-ENTRIES')
+@pytest.mark.parametrize('case', list(ALLOWED))
+def test_entry_with_another_start_text_or_aspect_is_accepted(tmp_path, case):
+    client, repo, story, s1, s2 = book(tmp_path)
+    build, rows = ALLOWED[case]
+    method, url, body = build(client, repo, story, s1, s2)
+    rev = revision(repo, story)
+    response = client.request(method, url, json={**body, 'expected_revision': rev})
+    assert (response.status_code, entry_rows_of(response.json(), lid(story, 'Дім', 'Кухня')),
+            response.json()['story_revision']) == (200, rows(s1, s2), rev + 1)
+
+
+@pytest.mark.req('LOCATION-ENTRIES')
+@pytest.mark.parametrize('method,url,body', [
+    pytest.param('POST', lambda story: entries(story, 'loc_missing'),
+                 {'aspect': 'floor', 'text': 'плитка', 'availability': 'timeless'}, id='POST'),
+    pytest.param('PUT', lambda story: entry(story, 'loc_missing', 'e001'),
+                 {'aspect': 'floor', 'text': 'плитка', 'availability': 'timeless'}, id='PUT'),
+    pytest.param('DELETE', lambda story: entry(story, 'loc_missing', 'e001'), {}, id='DELETE'),
+])
+def test_unknown_card_is_404(tmp_path, method, url, body):
+    client, repo, story, s1, s2 = book(tmp_path)
+    seed(repo, story, lid(story, 'Дім', 'Кухня'), [timeless(1)])
+    rev, before = revision(repo, story), stored_cards(repo, story)
+    response = client.request(method, url(story), json={**body, 'expected_revision': rev})
+    assert (response.status_code, response.json(), revision(repo, story), stored_cards(repo, story)) == (
+        404, {'detail': 'Невідома локація'}, rev, before)
 
 
 @pytest.mark.req('LOCATION-ENTRIES')

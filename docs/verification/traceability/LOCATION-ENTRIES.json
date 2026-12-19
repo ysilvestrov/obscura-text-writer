@@ -84,7 +84,7 @@
     {
       "id": "LOCATION-ENTRIES-S03",
       "requirement": "LOCATION-ENTRIES",
-      "scope": "API відомостей (додати, змінити, видалити під ревізією твору, відмови 400/404/409 без запису, `timeless` без сцени, правка автора зберігає id і джерела, видалення знімає розбіжності відомості), відмова запису опису, вигляд картки (`entries` за аспектом і якорем, сцена в кошику, відкриті `conflicts`, `disagreements` цілі злиття), підписи аспектів сторінки з ядра й рядки сторінки (node); імпорт `locations.md` (формат, аспекти за ключем чи підписом, невідомий префікс і заголовок під місцем у `general`, порожній заголовок, текст понад межу з номером рядка, 200 відомостей на картку, повтор, розбіжність без сцени, ціль злиття, повторний імпорт без змін, шаблон, форма й MCP). Playwright locations.spec.mjs, card-invalidation.spec.mjs і additive-imports.spec.mjs запускаються вручну (verify.py їх не виконує).",
+      "scope": "API відомостей (додати, змінити, видалити під ревізією твору, відмови 400/404/409 без запису (також повтор і друга однозначна відомість з тим самим початком; інший початок дозволено; невідома картка — 404), `timeless` без сцени, правка автора зберігає id і джерела, видалення знімає розбіжності відомості), відмова запису опису, вигляд картки (`entries` за аспектом і якорем, сцена в кошику, відкриті `conflicts`, `disagreements` цілі злиття), підписи аспектів сторінки з ядра й рядки сторінки (node); імпорт `locations.md` (формат, аспекти за ключем чи підписом, невідомий префікс і заголовок під місцем у `general`, порожній заголовок, текст понад межу з номером рядка, 200 відомостей на картку, повтор, розбіжність без сцени, ціль злиття, повтор і розбіжність за групою злиття, повторний імпорт без змін, шаблон, форма й MCP). Playwright locations.spec.mjs, card-invalidation.spec.mjs і additive-imports.spec.mjs запускаються вручну (verify.py їх не виконує).",
       "tests": [
         "tests/web/test_locations_api.py::test_put_description_is_refused",
         "tests/web/test_location_entries_api.py::test_add_edit_delete_entry_moves_the_revision_and_lists_dependents",
@@ -94,6 +94,8 @@
         "tests/web/test_location_entries_api.py::test_timeless_entry_drops_a_sent_scene",
         "tests/web/test_location_entries_api.py::test_stale_revision_is_409",
         "tests/web/test_location_entries_api.py::test_unknown_entry_is_404",
+        "tests/web/test_location_entries_api.py::test_unknown_card_is_404",
+        "tests/web/test_location_entries_api.py::test_entry_with_another_start_text_or_aspect_is_accepted",
         "tests/web/test_location_entries_api.py::test_author_edit_of_an_imported_entry_keeps_id_and_marks_author",
         "tests/web/test_location_entries_api.py::test_view_shows_merge_disagreement_on_the_target_and_scene_sees_the_target",
         "tests/web/test_location_entries_api.py::test_entry_with_trashed_anchor_is_marked_and_listed_last_in_its_aspect",
@@ -111,6 +113,7 @@
         "tests/authoring/test_location_import.py::test_single_aspect_with_other_text_becomes_an_imported_conflict",
         "tests/authoring/test_location_import.py::test_file_against_an_existing_entry_gives_a_conflict_once",
         "tests/authoring/test_location_import.py::test_entries_go_to_the_merge_target",
+        "tests/authoring/test_location_import.py::test_repeat_and_conflict_look_at_the_whole_merge_group",
         "tests/authoring/test_location_import.py::test_200_entries_on_a_card_are_imported",
         "tests/authoring/test_location_import.py::test_over_200_entries_writes_nothing",
         "tests/authoring/test_location_import.py::test_text_over_limit_fails_the_file_naming_the_line",

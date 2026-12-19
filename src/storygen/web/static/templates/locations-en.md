@@ -1,7 +1,7 @@
 # Locations
 
 How to use this template:
-- Replace the examples and the text in square brackets. Give every place a second-level heading with its path from the larger to the smaller part, separated by “ / ”, as in the “Location:” line of a scene plan. Cards for every part of the path appear on their own.
+- Replace the examples and the text in square brackets with your own, or delete such lines: a bracketed line imported as it is becomes an entry too. Give every place a second-level heading with its path from the larger to the smaller part, separated by “ / ”, as in the “Location:” line of a scene plan. Cards for every part of the path appear on their own.
 - Under a heading every line is one entry about the stable setting of the place, written as “Aspect: text”. Aspects: layout, floor covering, walls, ceiling, windows, doors, furniture, appliances, lighting, finish, smell and sound, general. Case does not matter, and the Ukrainian names work too.
 - A line without a known aspect becomes a “general” entry as a whole line. Empty lines and lines with an aspect but no text are skipped.
 - An entry holds up to 300 characters, a “general” one up to 2000; a place holds up to 200 entries.
