@@ -96,7 +96,8 @@ function entriesBlock(row){
         const existing=c.anchor?`${c.existing} (${conflictAnchorText(c.anchor)})`:c.existing;
         return t(c.quote?'locations.conflict.row':'locations.conflict.row_plain',{p0:c.label,p1:existing,p2:c.text,p3:c.quote})},'location-conflict');
       const found=rowOf();
-      if(found.sceneHref){
+      if(found.sceneGone)line.append(document.createTextNode(' · '),node('span',()=>t('locations.conflict.scene_gone')));
+      else if(found.sceneHref){
         const link=node('a',()=>rowOf().sceneTitle);link.href=found.sceneHref;
         line.append(document.createTextNode(' · '),node('span',()=>t('locations.conflict.new_scene')),document.createTextNode(' '),link);
       }
@@ -105,7 +106,7 @@ function entriesBlock(row){
       for(const action of ['keep','replace','from_scene']){
         if(action==='from_scene'&&!found.canFromScene)continue;
         const act=button(()=>t('locations.conflict.'+action),()=>resolveConflict(row,conflict,action));
-        uiAttr(act,'aria-label',()=>`${t('locations.conflict.'+action)}: ${rowOf().text}`);
+        uiAttr(act,'aria-label',()=>{const c=rowOf();return t(`locations.conflict.${action}_named`,{p0:c.label,p1:c.text})});
         actions.append(act);
       }
       item.append(line,actions);box.append(item);

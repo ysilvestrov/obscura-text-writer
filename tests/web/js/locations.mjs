@@ -137,15 +137,18 @@ const conflicted={entries:[e('floor','плитка',{id:'e1'}),e('walls','біл
   {id:'c1',aspect:'floor',entry_id:'e1',text:'лінолеум',quote:'на лінолеумі',origin:'memory',scene_id:'s3',scene_title:'Ніч'},
   {id:'c2',aspect:'walls',entry_id:'e2',text:'жовті',quote:'',origin:'imported',scene_id:null,scene_title:null},
   {id:'c3',aspect:'ceiling',entry_id:'e3',text:'висока',quote:'',origin:'model',scene_id:'s3',scene_title:'Ніч'},
-  {id:'c4',aspect:'floor',entry_id:'gone',text:'бетон',quote:'',origin:'imported',scene_id:null,scene_title:null}],disagreements:['floor','ceiling']};
+  {id:'c4',aspect:'floor',entry_id:'gone',text:'бетон',quote:'',origin:'imported',scene_id:null,scene_title:null},
+  {id:'c5',aspect:'walls',entry_id:'e1',text:'сірі',quote:'',origin:'memory',scene_id:'s9',scene_title:null}],disagreements:['floor','ceiling']};
 assert.deepEqual(m.conflictRows(conflicted,'uk',sceneList,'st 1'),[
   {id:'c1',label:'покриття підлоги',existing:'плитка',anchor:{kind:'timeless',label:''},text:'лінолеум',quote:'на лінолеумі',
-    sceneTitle:'Ніч',sceneHref:'/stories/st%201?scene=s3&material=prose',canFromScene:true},
+    sceneTitle:'Ніч',sceneHref:'/stories/st%201?scene=s3&material=prose',canFromScene:true,sceneGone:false},
   {id:'c2',label:'стіни',existing:'білі',anchor:{kind:'from_scene',label:'1. Ранок'},text:'жовті',quote:'',
-    sceneTitle:'',sceneHref:'',canFromScene:false},
+    sceneTitle:'',sceneHref:'',canFromScene:false,sceneGone:false},
   {id:'c3',label:'стеля',existing:'низька',anchor:{kind:'trashed',label:''},text:'висока',quote:'',
-    sceneTitle:'Ніч',sceneHref:'/stories/st%201?scene=s3&material=prose',canFromScene:true},
-  {id:'c4',label:'покриття підлоги',existing:'',anchor:null,text:'бетон',quote:'',sceneTitle:'',sceneHref:'',canFromScene:false}]);
+    sceneTitle:'Ніч',sceneHref:'/stories/st%201?scene=s3&material=prose',canFromScene:true,sceneGone:false},
+  {id:'c4',label:'покриття підлоги',existing:'',anchor:null,text:'бетон',quote:'',sceneTitle:'',sceneHref:'',canFromScene:false,sceneGone:false},
+  {id:'c5',label:'стіни',existing:'плитка',anchor:{kind:'timeless',label:''},text:'сірі',quote:'',
+    sceneTitle:'',sceneHref:'',canFromScene:false,sceneGone:true}]);
 assert.deepEqual(m.conflictRows({},'uk',[],'st'),[]);
 assert.deepEqual(m.disagreementLabels(conflicted,'en'),['floor covering','ceiling']);
 assert.deepEqual(m.disagreementLabels({},'uk'),[]);

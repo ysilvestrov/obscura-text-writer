@@ -118,15 +118,16 @@ export function entryAnchor(entry,scenes){
 }
 
 // Open conflicts of a card: the existing entry (text and where it starts) next to the new text, its quote and the scene
-// it was found in (title and link to its prose; none for a conflict from a file, which cannot be taken «from the scene»).
+// it was found in (title and link to its prose; none for a conflict from a file or a scene that is gone, which cannot be taken «from the scene»).
 export function conflictRows(row,language,scenes=[],storyId=''){
   const entries=new Map((row?.entries||[]).map(e=>[e.id,e]));
   return (row?.conflicts||[]).map(c=>{
-    const entry=entries.get(c.entry_id),sceneId=c.scene_id||null;
+    const entry=entries.get(c.entry_id),sceneId=c.scene_id||null,title=sceneId?(c.scene_title||''):'';
+    // A scene the server no longer names (deleted or in the trash) gets no link and cannot give the new text.
     return {id:c.id,label:aspectLabel(c.aspect,language),existing:entry?.text??'',anchor:entry?entryAnchor(entry,scenes):null,
-      text:c.text,quote:c.quote||'',sceneTitle:sceneId?(c.scene_title||''):'',
-      sceneHref:sceneId?`/stories/${encodeURIComponent(storyId)}?${new URLSearchParams({scene:sceneId,material:'prose'})}`:'',
-      canFromScene:c.origin!=='imported'&&!!sceneId};
+      text:c.text,quote:c.quote||'',sceneTitle:title,
+      sceneHref:title?`/stories/${encodeURIComponent(storyId)}?${new URLSearchParams({scene:sceneId,material:'prose'})}`:'',
+      canFromScene:c.origin!=='imported'&&!!title,sceneGone:!!sceneId&&!title};
   });
 }
 
