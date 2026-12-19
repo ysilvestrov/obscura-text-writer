@@ -378,15 +378,18 @@ def test_place_setting_prose_changed_during_the_answer_is_409(tmp_path, monkeypa
     from tests.storage.test_location_setting_store import new_prose_head
     app, repo, story, living, kitchen, client = place_app(tmp_path)
 
+    moved = []
+
     class Moving(chat_stages.ExternalTextGateway):
         def stream(self, context, cancel):
             new_prose_head(repo, living)
+            moved.append(repo.get_story(story.id).revision)
             yield from super().stream(context, cancel)
     monkeypatch.setattr(chat_stages, 'ExternalTextGateway', Moving)
     data = task(client, living.id, 'place_setting')
     response = save(client, living.id, 'place_setting', data['task_fingerprint'], PARQUET)
     assert response.status_code == 409 and response.json()['detail_original'] == STALE, response.text
-    assert living_rows(repo, story) == []
+    assert living_rows(repo, story) == [] and moved == [repo.get_story(story.id).revision]
     assert repo.get_scene(living.id).place_setting_key is None
 
 
