@@ -29,7 +29,7 @@ test('long scene list collapses above imports without losing dirty text or selec
   await expect(page.locator('.ProseMirror')).toHaveText('Незбережений авторський текст.');
   await page.evaluate(()=>scrollTo(0,0));
   const panel=await page.locator('.scene-panel').boundingBox();
-  await page.screenshot({path:`docs/images/collapsed-scenes-${test.info().project.name}.png`,clip:{x:panel.x,y:panel.y,width:panel.width,height:Math.min(220,panel.height)}});
+  await page.screenshot({path:test.info().outputPath('collapsed-scenes.png'),clip:{x:panel.x,y:panel.y,width:panel.width,height:Math.min(220,panel.height)}});
   await list.locator(':scope > summary').focus();await page.keyboard.press('Enter');
   await expect(list).toHaveAttribute('open','');
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBeTruthy();

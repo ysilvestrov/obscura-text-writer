@@ -19,7 +19,7 @@ test('selected model shows tariff units, caps and unknown without changing other
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBeTruthy();
   await expect(model).toHaveAccessibleName('Model ID');
   await page.evaluate(()=>import('/static/api.js').then(m=>m.dismissNotice()));
-  await info.scrollIntoViewIfNeeded();await page.screenshot({path:`docs/images/model-tariff-${test.info().project.name}.png`});
+  await info.scrollIntoViewIfNeeded();await page.screenshot({path:test.info().outputPath('model-tariff.png')});
   await model.fill('unknown-price');await expect(info).toContainText('Тариф невідомий');await expect(info).not.toContainText('0.07');
   await form.locator('[name=provider]').selectOption('openrouter');await expect(info).toContainText('Тариф невідомий');
 });

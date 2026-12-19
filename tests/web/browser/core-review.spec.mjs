@@ -23,7 +23,7 @@ test('changes are expanded, unchanged rows collapsed, confirm without edits',asy
   await expect(row(quiet(panel),'Анна · місце')).toBeHidden();
   await expect(panel.locator('.core-review-state')).toHaveText('Не підтверджено');
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBeTruthy();
-  await page.screenshot({path:`docs/images/core-review-${test.info().project.name}.png`,fullPage:true});
+  await page.screenshot({path:test.info().outputPath('core-review.png'),fullPage:true});
   const before=(await(await request.get(`/api/scenes/${fixture.scene_id}/core-review`)).json()).memory_version_id;
   await panel.getByRole('button',{name:'Підтвердити',exact:true}).click();
   await expect(panel.locator('.core-review-state')).toContainText('Підтверджено');

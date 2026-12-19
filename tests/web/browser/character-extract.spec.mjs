@@ -155,7 +155,7 @@ test('the proposal is chosen item by item; the dry run says what goes stale; «�
   await expect(proposal.getByRole('button',{name:/^Зняти все: Нові імена/})).toBeFocused();
   await proposal.getByRole('button',{name:/^Вибрати все: Нові імена/}).click();
   await expect(proposal.getByRole('checkbox',{name:'Оленка'})).toBeChecked();
-  await page.locator('#character-extract').screenshot({path:`docs/images/character-proposal-${test.info().project.name}.png`});
+  await page.locator('#character-extract').screenshot({path:test.info().outputPath('character-proposal.png')});
   // Unsaved card edits hold the acceptance back.
   await page.locator('#characters-add').click();
   await expect(page.locator('#character-proposal-accept')).toBeDisabled();
