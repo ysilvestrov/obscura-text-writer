@@ -526,7 +526,8 @@ def build_server(http: httpx.Client | None, client_name: str | None = None, *, c
     def get_scene_context(scene_id: str) -> dict[str, Any]:
         """Усе потрібне для чернетки сцени: план, бриф, картки персонажів, пам’ять попередніх сцен, рейтинг, мова,
         цільова довжина, локації сцени з відомостями місця (locations[{path, entries:[{aspect, text}]}]: aspect — зі закритого списку аспектів, підпис не надсилається; лише відомості, що вміщаються в межу 2000 знаків запиту; локація без показаних відомостей має лише path; сцена без місць не має поля locations), revision і context_fingerprint (обидва передайте
-        в save_draft)."""
+        в save_draft). place_setting_skip — чому етап place_setting для сцени зараз не потрібен (no_places, no_prose, flashback,
+        bible, unchanged), або null, коли його можна пройти."""
         return request('GET', f'/api/scenes/{identifier(scene_id)}/writing-context')
 
     @server.tool()
@@ -1382,6 +1383,7 @@ def build_server(http: httpx.Client | None, client_name: str | None = None, *, c
         marked, nothing_found, skipped і next_after; наявну розмітку автора й моделі вона не стирає.
         Для character_extract передайте story_id: відповідь дає наступну групу або done=true і run_id.
         place_setting версії не пише: відповідь повертає added, repeats, conflicts, dropped, over_cap і dependent_scene_ids;
+        revision — сцени; картки локацій книги змінюються, тож ревізію книги беріть з get_story;
         неправильна відповідь — 422 з violations; 409 — прозу чи місця сцени змінено: візьміть завдання знову."""
         stage = stage_scope(scene_id, stage, story_id, after)
         if stage == 'memory' and scene_id is None:

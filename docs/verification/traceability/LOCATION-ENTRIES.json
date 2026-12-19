@@ -112,7 +112,8 @@
         "tests/mcp/test_bridge_chat_stages.py::test_next_steps_has_no_place_setting_once_it_is_saved",
         "tests/mcp/test_bridge_chat_stages.py::test_next_steps_has_no_place_setting_in_obscura_mode",
         "tests/application/test_chat_memory.py::test_memory_done_lists_place_setting_scenes",
-        "tests/generation/test_author_mode_stages.py::test_place_setting_stage_is_not_refused_in_author_mode"
+        "tests/generation/test_author_mode_stages.py::test_place_setting_stage_is_not_refused_in_author_mode",
+        "tests/web/test_writing_context.py::test_writing_context_says_why_place_setting_is_not_needed"
       ]
     },
     {

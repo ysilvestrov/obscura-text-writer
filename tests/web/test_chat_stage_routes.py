@@ -326,7 +326,10 @@ def applied_living(repo, story, client):
 @pytest.mark.req('LOCATION-ENTRIES')
 @pytest.mark.parametrize('prepare, reason, message', [
     (lambda repo, story, client: bare_scene(repo, story), 'no_places', 'Сцена не має місць: обстановку місць записувати нічого'),
-    (applied_living, 'unchanged', 'Обстановку місць уже записано для поточної прози й місць сцени')], ids=['no_places', 'unchanged'])
+    (lambda repo, story, client: [s for s in repo.list_scenes(story.id) if s.title == 'Ліс'][0].id, 'no_prose',
+     'Спершу затвердіть прозу: обстановку місць пишуть із прози сцени'),
+    (applied_living, 'unchanged', 'Обстановку місць уже записано для поточної прози й місць сцени')],
+    ids=['no_places', 'no_prose', 'unchanged'])
 def test_place_setting_skipped_scene_has_no_task(tmp_path, prepare, reason, message):
     app, repo, story, living, kitchen, client = place_app(tmp_path)
     scene_id = prepare(repo, story, client)
@@ -426,12 +429,19 @@ def test_place_setting_modes(tmp_path, mode):
 
 @pytest.mark.req('LOCATION-ENTRIES')
 def test_place_setting_is_refused_in_obscura_mode(tmp_path):
+    """The mode guard comes before the clear of ruling 1: a keyed scene that lost its places keeps its traces."""
+    from storygen.storage.location_setting import setting_key
     app, repo, story, living, kitchen, client = place_app(tmp_path)
+    applied_living(repo, story, client)
     switch_mode(client, repo, story, 'obscura')
+    repo.update_scene_plan(living.id, 'Хто бере участь: Юлія\nЮлія чекає.', repo.get_scene(living.id).revision)
+    rows, revision = living_rows(repo, story), repo.get_story(story.id).revision
     bridge = TestClient(app, base_url='http://127.0.0.1:8765', headers=BRIDGE)
     refused = bridge.get(f'/api/scenes/{living.id}/chat-task/place_setting')
     assert refused.status_code == 409 and refused.json()['detail_original'] == 'Твір у режимі «пише Obscura»: запустіть етап через start_run'
     refused = bridge.post(f'/api/scenes/{living.id}/chat-result/place_setting',
                           json={'task_fingerprint': 'a' * 64, 'text': PARQUET, 'external_origin': ORIGIN})
     assert refused.status_code == 409 and refused.json()['detail_original'] == 'Твір у режимі «пише Obscura»: запустіть етап через start_run'
-    assert living_rows(repo, story) == [] and repo.get_scene(living.id).place_setting_key is None
+    assert rows == [('floor', 'світлий паркет', 'memory', 'from_scene', living.id, [(living.id, 'світлий паркет')])]
+    assert living_rows(repo, story) == rows and repo.get_story(story.id).revision == revision
+    assert repo.get_scene(living.id).place_setting_key == setting_key(living)

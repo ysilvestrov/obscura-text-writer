@@ -79,3 +79,15 @@ def test_store_edition_checks_the_rating_of_the_returned_context(tmp_path, store
     monkeypatch.setattr(module, '_read', raised_meanwhile)
     with pytest.raises(ValueError, match='найвищий дозволений рівень — 1'):
         module.writing_context(repo, scene.id)
+
+
+@pytest.mark.req('LOCATION-ENTRIES')
+def test_writing_context_says_why_place_setting_is_not_needed(tmp_path):
+    """LOCATION-ENTRIES (design §4.1): `next_steps` reads `place_setting_skip`; None while the stage would run."""
+    from tests.web.test_chat_stage_routes import place_app
+    app, repo, story, living, kitchen, client = place_app(tmp_path / 'places')
+    assert client.get(f'/api/scenes/{living.id}/writing-context').json()['place_setting_skip'] is None
+    app, repo, story, scene = story_with_memory(tmp_path / 'plain')
+    (first,) = [s for s in repo.list_scenes(story.id) if s.title == 'Вдома']  # prose, no places
+    with TestClient(app, base_url='http://127.0.0.1:8765') as client:
+        assert client.get(f'/api/scenes/{first.id}/writing-context').json()['place_setting_skip'] == 'no_places'
