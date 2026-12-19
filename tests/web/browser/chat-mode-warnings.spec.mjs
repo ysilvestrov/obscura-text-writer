@@ -15,7 +15,7 @@ test('a chat book without roles shows the chat path, not role or model warnings'
   const hint=page.locator('#workspace-hint'),telemetry=page.locator('#workspace-telemetry'),primary=page.locator('#workspace-primary');
   await expect(hint).toHaveText(CHAT_UK);
   await expect(page.locator('#workspace-hint-info')).toHaveText(ROLE_UK);
-  await expect(primary).toHaveAttribute('title',`${CHAT_UK} ${ROLE_UK}`);
+  await expect(primary).toHaveAttribute('title',`Створити новий варіант завдання\n${CHAT_UK} ${ROLE_UK}`);
   await expect(telemetry).toBeHidden();
   await expect(primary).toBeDisabled();
   expect(await visible(page)).not.toMatch(NOISE);
