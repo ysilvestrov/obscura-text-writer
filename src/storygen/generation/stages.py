@@ -284,10 +284,11 @@ def execute_stage(
             from ..storage.location_setting import apply_scene_setting
             from .setting_context import SCENE_GONE
             items=parse_setting(text).entries
+            key=context.fragments['place_setting_key']
+            places=json.loads(context.fragments['place_setting_places'])
+            refs=json.loads(context.fragments['place_setting_refs'])
             try:
-                attempt.context['place_setting']=apply_scene_setting(repo,context.story_id,scene_id,items,
-                    context.fragments['place_setting_key'],json.loads(context.fragments['place_setting_places']),
-                    json.loads(context.fragments['place_setting_refs']))
+                attempt.context['place_setting']=apply_scene_setting(repo,context.story_id,scene_id,items,key,places,refs)
             except KeyError:
                 raise ValueError(SCENE_GONE) from None
             attempt.state='completed'

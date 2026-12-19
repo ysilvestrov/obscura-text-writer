@@ -8,7 +8,7 @@ from importlib.resources import files
 
 import pytest
 
-from storygen.generation.context import build_context
+from storygen.generation.context import ContextOverflow, build_context
 from storygen.generation.stages import execute_stage
 from storygen.location_entries import ASPECT_LABELS
 from storygen.location_setting import SETTING_ASPECTS
@@ -24,19 +24,19 @@ PARQUET = '{"entries":[{"place":"l2","aspect":"floor","text":"світлий п�
 
 
 class FakeGateway:
-    def __init__(self, text=PARQUET, finish_reason='stop'):
-        self.text, self.finish_reason = text, finish_reason
+    def __init__(self, text=PARQUET, finish_reason='stop', refusal=False):
+        self.text, self.finish_reason, self.refusal = text, finish_reason, refusal
         self.calls = []
 
     def stream(self, context, cancel):
         self.calls.append(context)
         yield GenerationEvent(type='delta', text=self.text)
-        yield GenerationEvent(type='terminal', finish_reason=self.finish_reason)
+        yield GenerationEvent(type='terminal', finish_reason=self.finish_reason, refusal=self.refusal)
 
 
-def memory_role(response_mode='prompt_json'):
+def memory_role(response_mode='prompt_json', max_input_chars=80000):
     return RoleSettings(provider=ProviderSettings(provider='openrouter', model='x/y', response_mode=response_mode),
-                        context_tokens=65536, max_output_tokens=16000)
+                        context_tokens=65536, max_output_tokens=16000, max_input_chars=max_input_chars)
 
 
 def run(repo, scene, gateway, context=None):
@@ -45,7 +45,7 @@ def run(repo, scene, gateway, context=None):
 
 
 def versions(repo, story, scene):
-    return [ref.id for ref in repo.list_versions(story.id) if ref.scene_id == scene.id]
+    return [ref.id for ref in repo.list_versions(story.id, scene.id)]
 
 
 @pytest.mark.req('LOCATION-ENTRIES')
@@ -110,13 +110,13 @@ def test_context_needs_places(tmp_path):
 @pytest.mark.req('LOCATION-ENTRIES')
 def test_stage_applies_response_and_writes_no_version(tmp_path):
     repo, story, scene, _ = book(tmp_path)
-    before = versions(repo, story, scene)
+    assert versions(repo, story, scene) == [scene.heads['prose']]
     attempt = run(repo, scene, FakeGateway())
     assert attempt.state == 'completed'
     assert attempt.result_version_id is None
     assert attempt.context['place_setting'] == {'added': 1, 'repeats': 0, 'conflicts': 0, 'dropped': 0, 'over_cap': 0,
                                                 'dependent_scene_ids': [], 'changed': True, 'stale': False}
-    assert versions(repo, story, scene) == before
+    assert versions(repo, story, scene) == [scene.heads['prose']]
     assert rows(repo, story, lid(story, 'Дім', 'Вітальня')) == [
         ('floor', 'світлий паркет', 'memory', 'from_scene', scene.id, [(scene.id, 'світлий паркет')])]
     after = repo.get_scene(scene.id)
@@ -227,3 +227,32 @@ def test_prompts_uk_en_list_the_same_aspect_keys():
     assert [key for key, _ in aspect_lines('en')] == list(SETTING_ASPECTS)
     assert dict(aspect_lines('uk')) == {key: ASPECT_LABELS['uk'][key] for key in SETTING_ASPECTS}
     assert dict(aspect_lines('en')) == {key: ASPECT_LABELS['en'][key] for key in SETTING_ASPECTS}
+
+
+@pytest.mark.req('LOCATION-ENTRIES')
+def test_request_over_the_input_limit_is_refused_uncut(tmp_path):
+    repo, story, scene, _ = book(tmp_path)
+    with pytest.raises(ContextOverflow, match='^Перевищено операційний ліміт входу: '):
+        build_context(repo, scene.id, 'place_setting', memory_role(max_input_chars=500))
+
+
+@pytest.mark.req('LOCATION-ENTRIES')
+def test_answer_with_new_broken_letters_fails_without_changes(tmp_path):
+    repo, story, scene, _ = book(tmp_path)
+    answer = PARQUET.replace('"text":"світлий паркет"', '"text":"світлий парк\ufffdт"')
+    attempt = run(repo, scene, FakeGateway(answer))
+    assert attempt.state == 'failed'
+    assert attempt.context['place_setting_failure']['category'] == 'broken_output'
+    assert 'place_setting' not in attempt.context
+    assert rows(repo, story, lid(story, 'Дім', 'Вітальня')) == []
+
+
+@pytest.mark.req('LOCATION-ENTRIES')
+def test_refusal_in_words_fails_with_the_refusal_text(tmp_path):
+    repo, story, scene, _ = book(tmp_path)
+    attempt = run(repo, scene, FakeGateway('Я не можу допомогти з цим.', refusal=True))
+    assert attempt.state == 'failed'
+    assert attempt.error == ("Модель Архіваріуса відмовилася відповідати через зміст; обстановку місць цієї сцени "
+                             "не записано")
+    assert attempt.context['place_setting_failure'] == {'category': 'refusal_unknown', 'message': attempt.error}
+    assert rows(repo, story, lid(story, 'Дім', 'Вітальня')) == []

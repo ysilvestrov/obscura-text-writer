@@ -47,7 +47,10 @@
         "tests/generation/test_place_setting_stage.py::test_output_limit_fails_without_changes",
         "tests/generation/test_place_setting_stage.py::test_scene_trashed_before_the_apply_fails_the_attempt",
         "tests/generation/test_place_setting_stage.py::test_policy_role_is_memory",
-        "tests/generation/test_place_setting_stage.py::test_prompts_uk_en_list_the_same_aspect_keys"
+        "tests/generation/test_place_setting_stage.py::test_prompts_uk_en_list_the_same_aspect_keys",
+        "tests/generation/test_place_setting_stage.py::test_request_over_the_input_limit_is_refused_uncut",
+        "tests/generation/test_place_setting_stage.py::test_answer_with_new_broken_letters_fails_without_changes",
+        "tests/generation/test_place_setting_stage.py::test_refusal_in_words_fails_with_the_refusal_text"
       ]
     },
     {

@@ -58,8 +58,8 @@ def capture(repo, story, scene):
     return material.places, material.refs, setting_key(scene)
 
 
-def apply(repo, story, scene, items, captured=None):
-    places, refs, key = captured or capture(repo, story, scene)
+def apply(repo, story, scene, items, captured):
+    places, refs, key = captured
     return apply_scene_setting(repo, story.id, scene.id, items, key, places, refs)
 
 
@@ -143,7 +143,7 @@ def test_material_of_a_scene_without_entries_lists_only_places(tmp_path):
 
 def test_apply_writes_cards_key_and_revision(tmp_path):
     repo, story, scene, _ = book(tmp_path)
-    assert apply(repo, story, scene, [floor()]) == result(added=1, changed=True)
+    assert apply(repo, story, scene, [floor()], capture(repo, story, scene)) == result(added=1, changed=True)
     assert repo.get_story(story.id).revision == story.revision + 1
     after = repo.get_scene(scene.id)
     assert after.place_setting_key == setting_key(scene)
@@ -156,7 +156,7 @@ def test_apply_without_card_changes_keeps_revision(tmp_path):
     repo, story, scene, _ = book(tmp_path)
     put(repo, story, lid(story, 'Дім', 'Вітальня'), author('le_parquet', 'floor', 'світлий паркет', origin='imported'))
     revision = repo.get_story(story.id).revision
-    assert apply(repo, story, scene, [floor()]) == result(repeats=1)
+    assert apply(repo, story, scene, [floor()], capture(repo, story, scene)) == result(repeats=1)
     assert repo.get_story(story.id).revision == revision
     assert repo.get_scene(scene.id).place_setting_key == setting_key(scene)
     assert rows(repo, story, lid(story, 'Дім', 'Вітальня')) == [('floor', 'світлий паркет', 'imported', 'timeless', None, [])]
@@ -164,7 +164,7 @@ def test_apply_without_card_changes_keeps_revision(tmp_path):
 
 def test_apply_with_only_dropped_items_writes_the_key(tmp_path):
     repo, story, scene, _ = book(tmp_path)
-    assert apply(repo, story, scene, [floor(place='l9'), floor(text='')]) == result(dropped=2)
+    assert apply(repo, story, scene, [floor(place='l9'), floor(text='')], capture(repo, story, scene)) == result(dropped=2)
     assert repo.get_story(story.id).revision == story.revision
     assert repo.get_scene(scene.id).place_setting_key == setting_key(scene)
 
@@ -173,15 +173,15 @@ def test_apply_returns_dependent_scenes(tmp_path):
     repo, story, scene, kitchen = book(tmp_path)
     scene = with_brief(repo, story, scene)
     with_brief(repo, story, kitchen)
-    assert apply(repo, story, scene, [floor()]) == result(added=1, dependent=[scene.id], changed=True)
+    assert apply(repo, story, scene, [floor()], capture(repo, story, scene)) == result(added=1, dependent=[scene.id], changed=True)
 
 
 def test_rerun_retracts_this_scene_first(tmp_path):
     repo, story, scene, _ = book(tmp_path)
-    apply(repo, story, scene, [floor()])
+    apply(repo, story, scene, [floor()], capture(repo, story, scene))
     material = setting_material(repo.context_view(story.id), repo.get_scene(scene.id))
     assert material.places_text == 'l1 — Дім\nl2 — Дім / Вітальня\nl3 — Дім / Кухня'
-    assert apply(repo, story, scene, [lamp()]) == result(added=1, changed=True)
+    assert apply(repo, story, scene, [lamp()], capture(repo, story, scene)) == result(added=1, changed=True)
     assert repo.get_scene(scene.id).place_setting_key == setting_key(scene)
     assert rows(repo, story, lid(story, 'Дім', 'Вітальня')) == [
         ('lighting', 'настільна лампа', 'memory', 'from_scene', scene.id, [(scene.id, 'На вікні стоїть лампа')])]
