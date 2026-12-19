@@ -487,7 +487,10 @@ def resolve_conflict(db, story_id: str, card_id: str, conflict_id: str, action: 
     """LOCATION-ENTRIES: the author settles an open conflict of the card. `keep` closes it (it stays stored as kept);
     `replace` makes its text the entry's text (the entry becomes the author's, as in `edit_entry`); `from_scene` adds
     an author entry of the conflict's text that starts at the conflict's scene and keeps the existing one. The entry
-    is looked for on the card and then in its merge group; the conflict is dropped by `replace` and `from_scene`."""
+    is looked for on the card and then in its merge group; the conflict is dropped by `replace` and `from_scene`.
+    An earlier conflict (its scene active and before the existing entry's active anchor; owner 2026-12-19): `replace`
+    also moves the entry's anchor to the conflict's scene, and `from_scene` also makes the existing entry the author's
+    (the renovation is now the author's record), anchors unchanged. `from_scene` is refused for the anchor's own scene."""
     import secrets
     from ..domain import Scene
     cards=load_locations(db,story_id)
@@ -504,9 +507,15 @@ def resolve_conflict(db, story_id: str, card_id: str, conflict_id: str, action: 
                 if any(e.id==conflict.entry_id for e in cards[id].entries)),None)
     if owner is None:raise EntryRefused('Відомість не знайдено',404)
     index=_entry_index(owner,conflict.entry_id);old=owner.entries[index]
+    active={x.id:x for x in (Scene.model_validate_json(p[0]) for p in db.execute(
+        'SELECT payload FROM scenes WHERE story_id=?',(story_id,))) if not x.trashed_at}
+    positions={x.id:x.position for x in active.values()}
+    scene=active.get(conflict.scene_id) if conflict.scene_id is not None else None
+    anchor=anchor_position(old,positions)
+    earlier=scene is not None and anchor is not None and scene.position<anchor
     if action=='replace':
         fields={'aspect':old.aspect,'text':conflict.text,'availability':old.availability,
-                'available_from_scene_id':old.available_from_scene_id}
+                'available_from_scene_id':conflict.scene_id if earlier else old.available_from_scene_id}
         _entry_unique(owner,fields,old.id)
         entries=list(owner.entries);entries[index]=LocationEntry(id=old.id,origin='author',sources=old.sources,**fields)
         settled=lambda c:c.id==conflict_id or (c.entry_id==old.id and norm(c.text)==norm(conflict.text))
@@ -517,14 +526,8 @@ def resolve_conflict(db, story_id: str, card_id: str, conflict_id: str, action: 
             _write(db,card.model_copy(update={'conflicts':[c for c in card.conflicts if c.id!=conflict_id]}))
     else:
         if conflict.scene_id is None:raise EntryRefused('Для розбіжності з файлу немає сцени')
-        row=db.execute('SELECT payload FROM scenes WHERE id=? AND story_id=?',(conflict.scene_id,story_id)).fetchone()
-        scene=Scene.model_validate_json(row[0]) if row else None
-        if scene is None or scene.trashed_at:raise EntryRefused('Сцени розбіжності немає')
-        active=[x for x in (Scene.model_validate_json(p[0]) for p in db.execute(
-            'SELECT payload FROM scenes WHERE story_id=?',(story_id,))) if not x.trashed_at]
-        positions={x.id:x.position for x in active}
-        anchor=anchor_position(old,positions)
-        if scene.position<=(-1 if anchor is None else anchor):
+        if scene is None:raise EntryRefused('Сцени розбіжності немає')
+        if anchor is not None and scene.position==anchor:
             raise EntryRefused('Сцена розбіжності не пізніша за наявну відомість')
         fields={'aspect':conflict.aspect,'text':conflict.text,'availability':'from_scene',
                 'available_from_scene_id':conflict.scene_id}
@@ -540,6 +543,10 @@ def resolve_conflict(db, story_id: str, card_id: str, conflict_id: str, action: 
         if len(target.entries)>=ENTRIES_PER_CARD:raise EntryRefused(f'У картці вже {ENTRIES_PER_CARD} відомостей')
         _write(db,target.model_copy(update={'entries':[*target.entries,
                                                         LocationEntry(id='le_'+secrets.token_hex(12),origin='author',**fields)]}))
+        if earlier:   # each step re-reads its card: target, owner and card may be one card
+            holder=load_locations(db,story_id)[owner.id]
+            _write(db,holder.model_copy(update={'entries':[e.model_copy(update={'origin':'author'}) if e.id==old.id else e
+                                                           for e in holder.entries]}))
         card=load_locations(db,story_id)[card_id]
         _write(db,card.model_copy(update={'conflicts':[c for c in card.conflicts if c.id!=conflict_id]}))
 

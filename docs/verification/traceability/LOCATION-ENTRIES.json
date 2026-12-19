@@ -114,7 +114,21 @@
         "tests/application/test_chat_memory.py::test_memory_done_lists_place_setting_scenes",
         "tests/generation/test_author_mode_stages.py::test_place_setting_stage_is_not_refused_in_author_mode",
         "tests/web/test_writing_context.py::test_writing_context_says_why_place_setting_is_not_needed",
-        "tests/web/test_locations_ui.py::test_conflict_actions_have_texts_and_the_read_only_hint_is_gone"
+        "tests/web/test_locations_ui.py::test_conflict_actions_have_texts_and_the_read_only_hint_is_gone",
+        "tests/test_location_setting.py::test_single_aspect_before_a_later_memory_entry_writes_a_conflict_against_it",
+        "tests/test_location_setting.py::test_single_aspect_before_a_later_author_or_imported_entry_is_added",
+        "tests/test_location_setting.py::test_earlier_text_conflicts_with_the_nearest_later_entry_only",
+        "tests/test_location_setting.py::test_a_nearer_author_entry_ends_the_search_for_a_later_one",
+        "tests/test_location_setting.py::test_earlier_conflict_goes_to_the_merged_card_holding_the_later_entry",
+        "tests/test_location_setting.py::test_earlier_text_in_a_split_group_looks_at_the_entries_the_scenes_read",
+        "tests/test_location_setting.py::test_earlier_conflict_with_same_text_is_not_written_again",
+        "tests/test_location_setting.py::test_identical_rerun_keeps_own_earlier_conflict_id",
+        "tests/storage/test_location_setting_store.py::test_earlier_text_before_a_later_memory_entry_is_a_conflict_and_a_kept_one_is_not_raised_again",
+        "tests/storage/test_location_setting_store.py::test_earlier_text_before_a_later_author_entry_is_added",
+        "tests/web/test_location_entries_api.py::test_from_scene_of_an_earlier_conflict_adds_the_entry_and_makes_the_later_one_the_authors",
+        "tests/web/test_location_entries_api.py::test_replace_of_an_earlier_conflict_moves_the_entry_to_the_conflict_scene",
+        "tests/web/test_location_entries_api.py::test_keep_of_an_earlier_conflict_changes_no_scene",
+        "tests/web/test_location_entries_api.py::test_view_shows_an_earlier_conflict_with_its_scene_and_the_later_entry"
       ]
     },
     {

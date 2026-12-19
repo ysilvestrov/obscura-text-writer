@@ -5,7 +5,7 @@ import json
 import pytest
 
 from storygen.domain import Scene, SceneCreate
-from storygen.location_entries import LocationConflict, LocationEntry
+from storygen.location_entries import EntrySource, LocationConflict, LocationEntry
 from storygen.location_setting import SettingItem
 from storygen.storage import locations as store
 from storygen.storage.location_setting import (SceneGone, apply_scene_setting, clear_scene_setting, setting_key, setting_material,
@@ -369,3 +369,44 @@ def test_prose_changed_since_the_context_is_stale_and_writes_nothing(tmp_path):
     assert before.place_setting_key is None
     assert rows(repo, story, lid(story, 'Дім', 'Вітальня')) == []
 
+
+
+def lino_later(kitchen, origin='memory'):
+    """«лінолеум» of the living room from the kitchen scene (after «Ранок»)."""
+    sources = [EntrySource(scene_id=kitchen.id, quote='лінолеум')] if origin == 'memory' else []
+    return LocationEntry(id='le_lino', aspect='floor', text='лінолеум', availability='from_scene',
+                         available_from_scene_id=kitchen.id, origin=origin, sources=sources)
+
+
+def conflicts_of(repo, story, card_id):
+    with repo.db.connection() as db:
+        card = store.load_locations(db, story.id)[card_id]
+    return [(c.aspect, c.entry_id, c.text, c.scene_id, c.status) for c in card.conflicts]
+
+
+def test_earlier_text_before_a_later_memory_entry_is_a_conflict_and_a_kept_one_is_not_raised_again(tmp_path):
+    repo, story, scene, kitchen = book(tmp_path)
+    living = lid(story, 'Дім', 'Вітальня')
+    put(repo, story, living, lino_later(kitchen))
+    assert apply(repo, story, scene, [floor()], capture(repo, story, scene)) == result(conflicts=1, changed=True)
+    assert rows(repo, story, living) == [('floor', 'лінолеум', 'memory', 'from_scene', kitchen.id, [(kitchen.id, 'лінолеум')])]
+    assert conflicts_of(repo, story, living) == [('floor', 'le_lino', 'світлий паркет', scene.id, 'open')]
+    def keep(db):
+        card = store.load_locations(db, story.id)[living]
+        store._write(db, card.model_copy(update={'conflicts': [c.model_copy(update={'status': 'kept'}) for c in card.conflicts]}))
+    write(repo, keep)
+    scene = new_prose_head(repo, scene)
+    revision = repo.get_story(story.id).revision
+    assert apply(repo, story, scene, [floor()], capture(repo, story, scene)) == result(repeats=1)
+    assert (repo.get_story(story.id).revision, conflicts_of(repo, story, living)) == (
+        revision, [('floor', 'le_lino', 'світлий паркет', scene.id, 'kept')])
+
+
+def test_earlier_text_before_a_later_author_entry_is_added(tmp_path):
+    repo, story, scene, kitchen = book(tmp_path)
+    living = lid(story, 'Дім', 'Вітальня')
+    put(repo, story, living, lino_later(kitchen, origin='author'))
+    assert apply(repo, story, scene, [floor()], capture(repo, story, scene)) == result(added=1, changed=True)
+    assert (rows(repo, story, living), conflicts_of(repo, story, living)) == (
+        [('floor', 'лінолеум', 'author', 'from_scene', kitchen.id, []),
+         ('floor', 'світлий паркет', 'memory', 'from_scene', scene.id, [(scene.id, 'світлий паркет')])], [])

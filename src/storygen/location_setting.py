@@ -118,9 +118,12 @@ def apply_setting(cards: Sequence['StoryLocation'], scene_id: str, positions: Ma
     superseded at the scene, or an `author`/`imported` one anchored later, is not a repeat. A repeat adds the scene as a
     source of a `model`/`memory` entry (at most SOURCES_PER_ENTRY, one per scene) and re-anchors it on the earliest
     source.
-    Otherwise, a single-valued aspect looks at the entry current for the scene (`current_entries` over the merge group):
-    none — add; one (its text differs) — an open conflict on the card holding it, whatever `same_as` says, unless the
-    group has a conflict of the aspect and text already (open or kept; counted as a repeat). Other aspects: add.
+    Otherwise, a single-valued aspect looks at the entry current for the scene (`current_entries` over the merge group)
+    and, with none, at the nearest later entry the scenes read (`current_entries` at the next anchor of the aspect):
+    a current one, or a later `model`/`memory` one (no renovation is recorded; owner 2026-12-19), with another text gets
+    an open conflict on the card holding it, whatever `same_as` says, unless the group has a conflict of the aspect and
+    text already (open or kept; counted as a repeat); otherwise (none, or the nearest later one is `author`/`imported`,
+    an explicit start) — add. Other aspects: add.
     A canonical card with ENTRIES_PER_CARD entries takes no new one: the item counts in `over_cap`."""
     return _apply(_Retraction(list(cards),set(),set(),{}),scene_id,positions,prose,places,refs,items,new_id)
 
@@ -149,6 +152,21 @@ def _repeatable(entry: LocationEntry, now: set[str], positions: Mapping[str,int]
     if entry.id in now:return True
     anchor=anchor_position(entry,positions)
     return entry.origin in ('model','memory') and anchor is not None and anchor>position
+
+
+def _against(view: Mapping[str,'StoryLocation'], card_id: str, aspect: str, positions: Mapping[str,int],
+             position: int) -> LocationEntry | None:
+    """The entry a different text of the single aspect conflicts with: the one current for the scene; with none, the
+    nearest later one the scenes read (`current_entries` at the next anchor position where the aspect has an entry)
+    when it is `model`/`memory` — no renovation is recorded; a later `author`/`imported` one is an explicit start."""
+    def at(p):
+        return next((e for e in current_entries(view,[card_id],positions,p)[card_id] if e.aspect==aspect),None)
+    current=at(position)
+    if current is not None:return current
+    later=sorted({a for gid in merge_group(view,card_id) for e in view[gid].entries if e.aspect==aspect
+                  for a in [anchor_position(e,positions)] if a is not None and a>position})
+    nearest=next((e for e in map(at,later) if e is not None),None)
+    return nearest if nearest is not None and nearest.origin in ('model','memory') else None
 
 
 def _apply(retraction: _Retraction, scene_id, positions, prose, places, refs, items, new_id) -> SettingOutcome:
@@ -182,7 +200,7 @@ def _apply(retraction: _Retraction, scene_id, positions, prose, places, refs, it
             revived.sources=[EntrySource(scene_id=scene_id,quote=item.quote)];_reanchor(revived,positions)
             continue
         if item.aspect in SINGLE_ASPECTS:
-            current=next((e for e in current_entries(view,[card_id],positions,position)[card_id] if e.aspect==item.aspect),None)
+            current=_against(view,card_id,item.aspect,positions,position)
             if current is not None:
                 raised=[c for gid in merge_group(state,card_id) for c in state[gid].conflicts if c.entry_id not in pending]
                 if any(c.aspect==item.aspect and norm(c.text)==norm(text) for c in raised if c.id not in withdrawn):

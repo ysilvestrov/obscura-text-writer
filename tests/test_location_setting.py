@@ -59,12 +59,86 @@ def test_single_aspect_without_current_entry_is_added():
     assert counts(outcome)==(1,0,0,0,0)
 
 
-def test_single_aspect_whose_entries_are_all_anchored_later_is_added():
+def test_single_aspect_before_a_later_memory_entry_writes_a_conflict_against_it():
+    """Owner 2026-12-19: no renovation is recorded, so «плитка» in s3 before «лінолеум» from s5 contradicts it (this
+    replaces the old pin that added the tile and let the linoleum read as a silent renovation)."""
     later=entry('e1','floor','лінолеум',scene='s5')
     outcome=run([card('kitchen',[later])],[item('світла плитка')])
-    assert rows(outcome.cards)==[('kitchen','e1','floor','лінолеум','memory','s5',[('s5','q')]),
+    assert rows(outcome.cards)==[('kitchen','e1','floor','лінолеум','memory','s5',[('s5','q')])]
+    assert conflict_rows(outcome.cards)==[('kitchen','lc_1','floor','e1','світла плитка','світла плитка','s3','memory','open')]
+    assert counts(outcome)==(0,0,1,0,0)
+
+
+@pytest.mark.parametrize('origin',['author','imported'])
+def test_single_aspect_before_a_later_author_or_imported_entry_is_added(origin):
+    """A later author/imported entry is an explicit record of where it starts: the earlier text is added."""
+    later=entry('e1','floor','лінолеум',origin=origin,scene='s5')
+    outcome=run([card('kitchen',[later])],[item('світла плитка')])
+    assert rows(outcome.cards)==[('kitchen','e1','floor','лінолеум',origin,'s5',[]),
+                                 ('kitchen','le_1','floor','світла плитка','memory','s3',[('s3','світла плитка')])]
+    assert conflict_rows(outcome.cards)==[]
+    assert counts(outcome)==(1,0,0,0,0)
+
+
+def test_earlier_text_conflicts_with_the_nearest_later_entry_only():
+    """Memory «лінолеум» from s4, then the author's «паркет» from s5: s3 «плитка» conflicts with the linoleum."""
+    lino=entry('e1','floor','лінолеум',scene='s4');parquet=entry('e2','floor','паркет',origin='author',scene='s5')
+    outcome=run([card('kitchen',[lino,parquet])],[item('світла плитка')])
+    assert conflict_rows(outcome.cards)==[('kitchen','lc_1','floor','e1','світла плитка','світла плитка','s3','memory','open')]
+    assert counts(outcome)==(0,0,1,0,0)
+
+
+def test_a_nearer_author_entry_ends_the_search_for_a_later_one():
+    """The author's «паркет» from s4, then memory «лінолеум» from s5: the author's start record comes first, s3 adds."""
+    parquet=entry('e1','floor','паркет',origin='author',scene='s4');lino=entry('e2','floor','лінолеум',scene='s5')
+    outcome=run([card('kitchen',[parquet,lino])],[item('світла плитка')])
+    assert rows(outcome.cards)==[('kitchen','e1','floor','паркет','author','s4',[]),
+                                 ('kitchen','e2','floor','лінолеум','memory','s5',[('s5','q')]),
                                  ('kitchen','le_1','floor','світла плитка','memory','s3',[('s3','світла плитка')])]
     assert counts(outcome)==(1,0,0,0,0)
+
+
+def test_earlier_conflict_goes_to_the_merged_card_holding_the_later_entry():
+    merged=card('cuisine',[entry('e1','floor','лінолеум',scene='s5')],merged_into='kitchen')
+    outcome=run([card('kitchen'),merged],[item('світла плитка')])
+    assert conflict_rows(outcome.cards)==[('cuisine','lc_1','floor','e1','світла плитка','світла плитка','s3','memory','open')]
+    assert counts(outcome)==(0,0,1,0,0)
+
+
+def test_earlier_text_in_a_split_group_looks_at_the_entries_the_scenes_read():
+    """Split group: the target's own «паркет» (author, s5) is what later scenes read, not the merged card's «лінолеум»
+    from s4, so s3 «плитка» is added."""
+    target=card('kitchen',[entry('e1','floor','паркет',origin='author',scene='s5')])
+    merged=card('cuisine',[entry('e2','floor','лінолеум',scene='s4')],merged_into='kitchen')
+    outcome=run([target,merged],[item('світла плитка')])
+    assert rows(outcome.cards)==[('kitchen','e1','floor','паркет','author','s5',[]),
+                                 ('kitchen','le_1','floor','світла плитка','memory','s3',[('s3','світла плитка')]),
+                                 ('cuisine','e2','floor','лінолеум','memory','s4',[('s4','q')])]
+    assert conflict_rows(outcome.cards)==[]
+    assert counts(outcome)==(1,0,0,0,0)
+
+
+@pytest.mark.parametrize('status',['open','kept'])
+def test_earlier_conflict_with_same_text_is_not_written_again(status):
+    lino=entry('e1','floor','лінолеум',scene='s5')
+    known=conflict('c1','e1','Світла плитка',status=status,scene='s2')
+    outcome=run([card('kitchen',[lino],[known])],[item('світла плитка')])
+    assert rows(outcome.cards)==[('kitchen','e1','floor','лінолеум','memory','s5',[('s5','q')])]
+    assert conflict_rows(outcome.cards)==[('kitchen','c1','floor','e1','Світла плитка','q','s2','memory',status)]
+    assert counts(outcome)==(0,1,0,0,0)
+
+
+def early_conflict_cards():
+    """Memory «лінолеум» from s5; s3 raised «світла плитка» against it."""
+    own=LocationConflict(id='lc_own',aspect='floor',entry_id='e1',text='світла плитка',quote='світла плитка',
+                         scene_id='s3',origin='memory',status='open')
+    return [card('kitchen',[entry('e1','floor','лінолеум',scene='s5')],[own])]
+
+
+def test_identical_rerun_keeps_own_earlier_conflict_id():
+    outcome=rerun_setting(early_conflict_cards(),'s3',POS,PROSE,{'l1':'kitchen'},{},[item('світла плитка')],ids())
+    assert outcome.cards==early_conflict_cards()
+    assert counts(outcome)==(0,0,1,0,0)
 
 
 def test_same_text_of_single_aspect_adds_this_scene_as_source():
