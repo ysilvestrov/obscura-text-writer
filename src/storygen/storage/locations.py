@@ -140,17 +140,22 @@ def entries_material_in_transaction(repo, db, story_id: str):
             texts)
 
 
-def write_cards_in_transaction(repo, db, story_id: str, cards) -> tuple[list[str], list[str]]:
-    """LOCATION-ENTRIES §5 (accepting entries and conflicts of a proposal): the cards that differ from the stored ones
-    are written on the caller's write transaction, as `apply_scene_setting` writes them. Returns (the changed card
-    ids in the given order, `dependent_scene_ids` as in `change_locations`). The story revision moves on by one only
-    when a card changed. A card over ENTRIES_PER_CARD is refused with ValueError (the caller's transaction rolls back)."""
+def _over_cap(card: StoryLocation) -> str:
+    return f'Картка «{card.path}»: понад {ENTRIES_PER_CARD} відомостей; пропозицію не прийнято'
+
+
+def write_cards_in_transaction(repo, db, story_id: str, cards, refused=_over_cap) -> tuple[list[str], list[str]]:
+    """LOCATION-ENTRIES: the cards that differ from the stored ones are written on the caller's write transaction (the
+    stage `place_setting`, accepting entries and conflicts of a proposal). Returns (the changed card ids in the given
+    order, `dependent_scene_ids` as in `change_locations`). The story revision moves on by one only when a card
+    changed. A changed card over ENTRIES_PER_CARD is refused with ValueError(`refused(card)`) before anything is
+    written (the caller's transaction rolls back)."""
     stored=load_locations(db,story_id)
     changed=[card for card in cards if card!=stored.get(card.id)]
     if not changed:return [],[]
     over=next((card for card in changed if len(card.entries)>ENTRIES_PER_CARD),None)
     if over is not None:
-        raise ValueError(f'Картка «{over.path}»: понад {ENTRIES_PER_CARD} відомостей; пропозицію не прийнято')
+        raise ValueError(refused(over))
     before=_shown_by_scene(db,story_id)
     for card in changed:_write(db,card)
     after=_shown_by_scene(db,story_id)

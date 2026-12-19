@@ -255,13 +255,17 @@ def test_accept_over_cap_refuses_whole_request(tmp_path):
     assert snapshot(repo, story) == before and table_counts(repo) == counts
 
 
-@pytest.mark.parametrize('choice', [{'entries': ['pe9']}, {'entries': ['pe1', 'pe1']}, {'conflicts': ['pc2']},
-                                    {'conflicts': ['pe1']}], ids=['unknown', 'twice', 'unknown_conflict', 'entry_as_conflict'])
-def test_accept_unknown_entry_or_conflict_is_refused(tmp_path, choice):
+@pytest.mark.parametrize('choice, message', [
+    ({'entries': ['pe9']}, 'Невідома або повторена відомість пропозиції'),
+    ({'entries': ['pe1', 'pe1']}, 'Невідома або повторена відомість пропозиції'),
+    ({'conflicts': ['pc2']}, 'Невідома або повторена розбіжність пропозиції'),
+    ({'conflicts': ['pe1']}, 'Невідома або повторена розбіжність пропозиції')],
+    ids=['unknown', 'twice', 'unknown_conflict', 'entry_as_conflict'])
+def test_accept_unknown_entry_or_conflict_is_refused(tmp_path, choice, message):
     repo, story, _, kitchen, run = tile_and_linoleum(tmp_path)
     with pytest.raises(ValueError) as refused:
         accept(repo, story, run, **choice)
-    assert not isinstance(refused.value, RevisionConflict)
+    assert str(refused.value) == message and not isinstance(refused.value, RevisionConflict)
     assert card(repo, story, kitchen).entries == []
 
 
@@ -327,3 +331,17 @@ def test_entry_on_a_merged_card_goes_to_its_target(tmp_path):
     accept(repo, story, run, entries=['pe1'])
     assert [entry.text for entry in card(repo, story, kitchen).entries] == ['плитка']
     assert card(repo, story, nook).entries == [] and card(repo, story, hall).entries == []
+
+
+def test_accept_without_entries_reads_no_scene_or_card(tmp_path, monkeypatch):
+    """Nothing chosen (an accept of `scope='all'`): the material of entries is never read, so a reader that would
+    fail does not stop the accept."""
+    from tests.characters.test_extract_accept import finished_run
+
+    def unreadable(*_args):
+        raise OSError('прочитано матеріал відомостей')
+    repo, story, (s1, s2, s3), kitchen = kitchen_book(tmp_path)
+    run = finished_run(repo, story, [s1, s2, s3])
+    monkeypatch.setattr(store, 'entries_material_in_transaction', unreadable)
+    result = accept(repo, story, run)
+    assert (result['applied'], result['changed_location_ids'], result['dependent_scene_ids']) == ([], [], [])

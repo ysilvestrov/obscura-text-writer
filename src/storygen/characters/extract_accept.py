@@ -339,6 +339,8 @@ def _apply_entries(repo, db, story_id, entries, conflicts, outcome) -> tuple[lis
     from ..location_setting import propose_item
     from ..locations import canonical
     from ..storage import locations as store
+    if not entries and not conflicts:  # nothing chosen (always so for `scope='all'`): no scene or card is read
+        return [], []
     positions, current, scene_texts = store.entries_material_in_transaction(repo, db, story_id)
     texts: dict[str, dict[str, str]] = {}
 
