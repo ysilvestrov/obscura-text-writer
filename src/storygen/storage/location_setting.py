@@ -11,8 +11,8 @@ from ..location_setting import SettingItem, apply_setting, retract_scene
 from ..locations import canonical
 from .locations import StoryLocation, _shown_by_scene, _write, load_locations, view_locations
 
-SKIP_NO_PLACES, SKIP_NO_PROSE, SKIP_FLASHBACK, SKIP_SERIES_START, SKIP_UNCHANGED = (
-    'no_places', 'no_prose', 'flashback', 'series_start', 'unchanged')
+SKIP_NO_PLACES, SKIP_NO_PROSE, SKIP_FLASHBACK, SKIP_BIBLE, SKIP_UNCHANGED = (
+    'no_places', 'no_prose', 'flashback', 'bible', 'unchanged')
 
 
 def setting_key(scene: Scene) -> str | None:
@@ -29,7 +29,7 @@ def setting_skip(view, story, scenes, scene: Scene) -> str | None:
     if not scene.location_ids:return SKIP_NO_PLACES
     if not scene.heads.get('prose'):return SKIP_NO_PROSE
     if is_flashback(scene):return SKIP_FLASHBACK
-    if story.series_bible:return SKIP_SERIES_START
+    if story.series_bible:return SKIP_BIBLE
     if scene.place_setting_key==setting_key(scene):return SKIP_UNCHANGED
     return None
 
@@ -75,34 +75,41 @@ def _retracted(cards: Mapping[str,StoryLocation], scene_id: str, positions: Mapp
 
 def setting_material(view, scene: Scene) -> SettingMaterial:
     """What the model sees: the scene's prose head and its places' subtree with current entries, numbered on the cards
-    without this scene's earlier run (`apply_scene_setting` numbers them the same way)."""
+    without this scene's earlier run. The stage keeps `places` and `refs` for `apply_scene_setting`."""
     positions={s.id:s.position for s in view.peek_scenes(scene.story_id)}
     cards=_retracted(view_locations(view),scene.id,positions)
     places,refs,text=_numbered(cards,positions,scene)
     return SettingMaterial(places,refs,text,view.read_text(scene.heads['prose']))
 
 
-def apply_scene_setting(repo, story_id: str, scene_id: str, items: Sequence[SettingItem], key: str) -> dict:
-    """One BEGIN IMMEDIATE transaction on fresh state: the scene's earlier run is retracted, the items are applied
-    (`apply_setting`), the changed cards and `Scene.place_setting_key` are written. The story revision moves on by one
-    only when a card changed; the scene's revision and heads stay, nothing is staled and no journal, prose or plan is
-    written. `dependent_scene_ids` as in `change_locations`."""
+def apply_scene_setting(repo, story_id: str, scene_id: str, items: Sequence[SettingItem], key: str,
+                        places: Mapping[str,str], refs: Mapping[str,str]) -> dict:
+    """One BEGIN IMMEDIATE transaction on fresh state. `key`, `places` and `refs` are those captured when the stage's
+    context was built (`setting_key`, `setting_material`): a scene whose key moved since (new prose head or places) is
+    stale — nothing is written and the result says `stale: True`. Otherwise the scene's earlier run is retracted and the
+    items are applied (`apply_setting`) with the captured maps, never a re-numbering: an item whose `same_as` names a
+    captured entry gone since is dropped, as is one whose place card is gone. The changed cards and
+    `Scene.place_setting_key` are written. The story revision moves on by one only when a card changed; the scene's
+    revision and heads stay, nothing is staled and no journal, prose or plan is written. `dependent_scene_ids` as in
+    `change_locations`."""
     from ..domain import VersionRef
     with repo.db.connection() as db:
         db.execute('BEGIN IMMEDIATE')
         story=repo._active_story(db,story_id)
         scene=repo._active_scene(db,scene_id)
         if scene.story_id!=story_id:raise KeyError('Сцена належить іншому твору')
-        prose_id=scene.heads.get('prose')
-        if not prose_id:raise ValueError('Сцена не має прози')
-        ref=repo._get(db,'versions',prose_id,VersionRef)
+        if setting_key(scene)!=key:
+            return {'added':0,'repeats':0,'conflicts':0,'dropped':0,'over_cap':0,'dependent_scene_ids':[],'changed':False,
+                    'stale':True}
+        ref=repo._get(db,'versions',scene.heads['prose'],VersionRef)
         prose=repo.files.read(ref.relative_path,ref.sha256).decode('utf-8')
         scenes=[Scene.model_validate_json(r[0]) for r in db.execute('SELECT payload FROM scenes WHERE story_id=?',(story_id,))]
         positions={s.id:s.position for s in scenes if not s.trashed_at}
         fresh=load_locations(db,story_id)
         cards=_retracted(fresh,scene_id,positions)
-        places,refs,_=_numbered(cards,positions,scene)
-        outcome=apply_setting(list(cards.values()),scene_id,positions,prose,places,refs,items,
+        present={entry.id for card in cards.values() for entry in card.entries}
+        kept=[item for item in items if item.same_as not in refs or refs[item.same_as] in present]
+        outcome=apply_setting(list(cards.values()),scene_id,positions,prose,places,refs,kept,
                               lambda prefix:prefix+secrets.token_hex(12))
         changed=[card for card in outcome.cards if card!=fresh[card.id]]
         before=_shown_by_scene(db,story_id)
@@ -110,6 +117,6 @@ def apply_scene_setting(repo, story_id: str, scene_id: str, items: Sequence[Sett
         after=_shown_by_scene(db,story_id)
         repo._save_scene(db,scene.model_copy(update={'place_setting_key':key}))
         if changed:repo._save_story(db,story.model_copy(update={'revision':story.revision+1}))
-    return {'added':outcome.added,'repeats':outcome.repeats,'conflicts':outcome.conflicts,'dropped':outcome.dropped,
-            'over_cap':outcome.over_cap,'dependent_scene_ids':[id for id in after if after[id]!=before.get(id)],
-            'changed':bool(changed)}
+    return {'added':outcome.added,'repeats':outcome.repeats,'conflicts':outcome.conflicts,
+            'dropped':outcome.dropped+len(items)-len(kept),'over_cap':outcome.over_cap,
+            'dependent_scene_ids':[id for id in after if after[id]!=before.get(id)],'changed':bool(changed),'stale':False}

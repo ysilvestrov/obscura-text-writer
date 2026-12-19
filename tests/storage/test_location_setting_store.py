@@ -47,6 +47,27 @@ def floor(text='світлий паркет', place='l2'):
     return SettingItem(place=place, aspect='floor', text=text, quote='світлий паркет')
 
 
+def lamp(same_as=None):
+    return SettingItem(place='l2', aspect='lighting', text='настільна лампа', quote='На вікні стоїть лампа', same_as=same_as)
+
+
+def capture(repo, story, scene):
+    """What the stage captures when its context is built: the material maps and the key."""
+    scene = repo.get_scene(scene.id)
+    material = setting_material(repo.context_view(story.id), scene)
+    return material.places, material.refs, setting_key(scene)
+
+
+def apply(repo, story, scene, items, captured=None):
+    places, refs, key = captured or capture(repo, story, scene)
+    return apply_scene_setting(repo, story.id, scene.id, items, key, places, refs)
+
+
+def result(added=0, repeats=0, conflicts=0, dropped=0, over_cap=0, dependent=(), changed=False, stale=False):
+    return {'added': added, 'repeats': repeats, 'conflicts': conflicts, 'dropped': dropped, 'over_cap': over_cap,
+            'dependent_scene_ids': list(dependent), 'changed': changed, 'stale': stale}
+
+
 def test_payload_without_key_is_unchanged(tmp_path):
     repo, story, scene, _ = setup(tmp_path)
     with repo.db.connection() as db:
@@ -75,7 +96,7 @@ def test_key_changes_with_prose_head_or_places_only():
     (lambda s: {'heads': {k: v for k, v in s.heads.items() if k != 'prose'}}, {}, 'no_prose'),
     (lambda s: {'flashback': True}, {}, 'flashback'),
     (lambda s: {'beats': 'Початок: 3 травня, 08:00 (спогад)\n' + s.beats}, {}, 'flashback'),
-    (lambda s: {}, {'series_bible': True}, 'series_start'),
+    (lambda s: {}, {'series_bible': True}, 'bible'),
     (lambda s: {'place_setting_key': setting_key(s)}, {}, 'unchanged'),
     (lambda s: {'place_setting_key': 'старий ключ'}, {}, None),
     (lambda s: {}, {}, None),
@@ -122,12 +143,10 @@ def test_material_of_a_scene_without_entries_lists_only_places(tmp_path):
 
 def test_apply_writes_cards_key_and_revision(tmp_path):
     repo, story, scene, _ = book(tmp_path)
-    result = apply_scene_setting(repo, story.id, scene.id, [floor()], 'k1')
-    assert result == {'added': 1, 'repeats': 0, 'conflicts': 0, 'dropped': 0, 'over_cap': 0, 'dependent_scene_ids': [],
-                      'changed': True}
+    assert apply(repo, story, scene, [floor()]) == result(added=1, changed=True)
     assert repo.get_story(story.id).revision == story.revision + 1
     after = repo.get_scene(scene.id)
-    assert after.place_setting_key == 'k1'
+    assert after.place_setting_key == setting_key(scene)
     assert (after.revision, after.heads, after.head_revisions) == (scene.revision, scene.heads, scene.head_revisions)
     assert rows(repo, story, lid(story, 'Дім', 'Вітальня')) == [
         ('floor', 'світлий паркет', 'memory', 'from_scene', scene.id, [(scene.id, 'світлий паркет')])]
@@ -137,50 +156,88 @@ def test_apply_without_card_changes_keeps_revision(tmp_path):
     repo, story, scene, _ = book(tmp_path)
     put(repo, story, lid(story, 'Дім', 'Вітальня'), author('le_parquet', 'floor', 'світлий паркет', origin='imported'))
     revision = repo.get_story(story.id).revision
-    result = apply_scene_setting(repo, story.id, scene.id, [floor()], 'k1')
-    assert result == {'added': 0, 'repeats': 1, 'conflicts': 0, 'dropped': 0, 'over_cap': 0, 'dependent_scene_ids': [],
-                      'changed': False}
+    assert apply(repo, story, scene, [floor()]) == result(repeats=1)
     assert repo.get_story(story.id).revision == revision
-    assert repo.get_scene(scene.id).place_setting_key == 'k1'
+    assert repo.get_scene(scene.id).place_setting_key == setting_key(scene)
     assert rows(repo, story, lid(story, 'Дім', 'Вітальня')) == [('floor', 'світлий паркет', 'imported', 'timeless', None, [])]
 
 
 def test_apply_with_only_dropped_items_writes_the_key(tmp_path):
     repo, story, scene, _ = book(tmp_path)
-    result = apply_scene_setting(repo, story.id, scene.id, [floor(place='l9'), floor(text='')], 'k1')
-    assert result == {'added': 0, 'repeats': 0, 'conflicts': 0, 'dropped': 2, 'over_cap': 0, 'dependent_scene_ids': [],
-                      'changed': False}
+    assert apply(repo, story, scene, [floor(place='l9'), floor(text='')]) == result(dropped=2)
     assert repo.get_story(story.id).revision == story.revision
-    assert repo.get_scene(scene.id).place_setting_key == 'k1'
+    assert repo.get_scene(scene.id).place_setting_key == setting_key(scene)
 
 
 def test_apply_returns_dependent_scenes(tmp_path):
     repo, story, scene, kitchen = book(tmp_path)
     scene = with_brief(repo, story, scene)
     with_brief(repo, story, kitchen)
-    result = apply_scene_setting(repo, story.id, scene.id, [floor()], 'k1')
-    assert result['dependent_scene_ids'] == [scene.id]
+    assert apply(repo, story, scene, [floor()]) == result(added=1, dependent=[scene.id], changed=True)
 
 
 def test_rerun_retracts_this_scene_first(tmp_path):
     repo, story, scene, _ = book(tmp_path)
-    apply_scene_setting(repo, story.id, scene.id, [floor()], 'k1')
+    apply(repo, story, scene, [floor()])
     material = setting_material(repo.context_view(story.id), repo.get_scene(scene.id))
     assert material.places_text == 'l1 — Дім\nl2 — Дім / Вітальня\nl3 — Дім / Кухня'
-    lamp = SettingItem(place='l2', aspect='lighting', text='лампа на вікні', quote='На вікні стоїть лампа')
-    result = apply_scene_setting(repo, story.id, scene.id, [lamp], 'k2')
-    assert result == {'added': 1, 'repeats': 0, 'conflicts': 0, 'dropped': 0, 'over_cap': 0, 'dependent_scene_ids': [],
-                      'changed': True}
-    assert repo.get_scene(scene.id).place_setting_key == 'k2'
+    assert apply(repo, story, scene, [lamp()]) == result(added=1, changed=True)
+    assert repo.get_scene(scene.id).place_setting_key == setting_key(scene)
     assert rows(repo, story, lid(story, 'Дім', 'Вітальня')) == [
-        ('lighting', 'лампа на вікні', 'memory', 'from_scene', scene.id, [(scene.id, 'На вікні стоїть лампа')])]
+        ('lighting', 'настільна лампа', 'memory', 'from_scene', scene.id, [(scene.id, 'На вікні стоїть лампа')])]
 
 
 def test_apply_to_a_trashed_scene_is_refused(tmp_path):
     repo, story, scene, _ = book(tmp_path)
+    captured = capture(repo, story, scene)
     repo.set_scene_trashed(story.id, scene.id, scene.revision, restore=False)
     revision = repo.get_story(story.id).revision
     with pytest.raises(KeyError):
-        apply_scene_setting(repo, story.id, scene.id, [floor()], 'k1')
+        apply(repo, story, scene, [floor()], captured)
     assert repo.get_story(story.id).revision == revision
     assert rows(repo, story, lid(story, 'Дім', 'Вітальня')) == []
+
+
+def test_entry_added_after_the_context_does_not_repoint_a_ref(tmp_path):
+    """The `e<N>` the model saw keeps naming the entry it named then: a new author entry that sorts before it does not
+    shift the numbering of the apply."""
+    repo, story, scene, _ = book(tmp_path)
+    put(repo, story, lid(story, 'Дім', 'Вітальня'), author('le_lamp', 'lighting', 'лампа'))
+    captured = capture(repo, story, scene)
+    assert captured[1] == {'e1': 'le_lamp'}
+    put(repo, story, lid(story, 'Дім'), author('le_home', 'walls', 'сірі'))
+    assert apply(repo, story, scene, [lamp(same_as='e1')], captured) == result(repeats=1)
+    assert rows(repo, story, lid(story, 'Дім', 'Вітальня')) == [('lighting', 'лампа', 'author', 'timeless', None, [])]
+
+
+def test_item_naming_an_entry_gone_since_the_context_is_dropped(tmp_path):
+    repo, story, scene, _ = book(tmp_path)
+    put(repo, story, lid(story, 'Дім', 'Вітальня'), author('le_lamp', 'lighting', 'лампа'))
+    captured = capture(repo, story, scene)
+    put(repo, story, lid(story, 'Дім', 'Вітальня'))
+    assert apply(repo, story, scene, [lamp(same_as='e1'), lamp(same_as='e7')], captured) == result(added=1, dropped=1,
+                                                                                                 changed=True)
+    assert rows(repo, story, lid(story, 'Дім', 'Вітальня')) == [
+        ('lighting', 'настільна лампа', 'memory', 'from_scene', scene.id, [(scene.id, 'На вікні стоїть лампа')])]
+
+
+def test_place_gone_since_the_context_drops_its_items(tmp_path):
+    repo, story, scene, _ = book(tmp_path)
+    places, refs, key = capture(repo, story, scene)
+    assert apply(repo, story, scene, [floor()], ({**places, 'l2': 'loc_gone'}, refs, key)) == result(dropped=1)
+    assert rows(repo, story, lid(story, 'Дім', 'Вітальня')) == []
+
+
+def test_prose_changed_since_the_context_is_stale_and_writes_nothing(tmp_path):
+    repo, story, scene, _ = book(tmp_path)
+    captured = capture(repo, story, scene)
+    prose = repo.save_version(story.id, scene.id, 'manual', PROSE + ' Нове речення.', [])
+    repo.set_head(scene.id, 'prose', prose.id, repo.get_scene(scene.id).revision)
+    revision = repo.get_story(story.id).revision
+    before = repo.get_scene(scene.id)
+    assert apply(repo, story, scene, [floor()], captured) == result(stale=True)
+    assert repo.get_story(story.id).revision == revision
+    assert repo.get_scene(scene.id) == before
+    assert before.place_setting_key is None
+    assert rows(repo, story, lid(story, 'Дім', 'Вітальня')) == []
+
