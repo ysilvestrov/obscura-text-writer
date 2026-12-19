@@ -65,7 +65,8 @@
         "tests/generation/test_place_setting_run.py::test_preview_of_a_memory_stage_counts_its_place_setting",
         "tests/generation/test_place_setting_run.py::test_fingerprint_changes_with_place_setting_cost",
         "tests/generation/test_place_setting_run.py::test_fingerprint_changes_with_place_setting_scenes_without_a_price",
-        "tests/generation/test_place_setting_run.py::test_resume_at_place_setting_previews_the_memory_role"
+        "tests/generation/test_place_setting_run.py::test_resume_at_place_setting_previews_the_memory_role",
+        "tests/generation/test_place_setting_run.py::test_resumed_run_starts_at_place_setting"
       ]
     },
     {

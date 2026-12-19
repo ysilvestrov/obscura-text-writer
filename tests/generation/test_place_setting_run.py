@@ -12,6 +12,7 @@ from storygen.domain import SceneCreate
 from storygen.generation.dependencies import save_manual_prose
 from storygen.generation.readiness import pending_preview, preview
 from storygen.generation.worker import RunCoordinator
+from storygen.location_setting import SETTING_SCHEMA
 from storygen.providers.models import ProviderSettings, RoleSettings
 from storygen.providers.streaming import GenerationEvent
 from storygen.run_models import RunRequest
@@ -45,16 +46,23 @@ def three(tmp_path, role=None):
 
 
 class Gateway:
-    """Answers the memory stage from its captured bounds and `place_setting` with `setting`; records (stage, scene)."""
+    """Answers the memory stage from its captured bounds and `place_setting` with `setting` (ending with `finish`, or
+    raising `broken` mid-stream); records (stage, scene)."""
 
-    def __init__(self, setting=PARQUET):
-        self.setting = setting
+    def __init__(self, setting=PARQUET, finish='stop', broken=None):
+        self.setting, self.finish, self.broken = setting, finish, broken
         self.calls = []
 
     def stream(self, context, cancel):
         self.calls.append((context.stage, context.scene_id))
-        yield GenerationEvent(type='delta', text=memory_answer(context) if context.stage == 'memory' else self.setting)
-        yield GenerationEvent(type='terminal', finish_reason='stop')
+        if context.stage == 'memory':
+            yield GenerationEvent(type='delta', text=memory_answer(context))
+            yield GenerationEvent(type='terminal', finish_reason='stop')
+            return
+        yield GenerationEvent(type='delta', text=self.setting)
+        if self.broken is not None:
+            raise self.broken
+        yield GenerationEvent(type='terminal', finish_reason=self.finish)
 
 
 def rebuild(story, scene, **extra):
@@ -163,20 +171,25 @@ def test_flashback_scene_is_skipped_without_a_call(tmp_path):
 
 
 @pytest.mark.req('LOCATION-ENTRIES')
-def test_failed_place_setting_keeps_memory_and_run_goes_on(tmp_path):
+@pytest.mark.parametrize('gateway,error', [
+    (Gateway('не JSON'), SETTING_SCHEMA),
+    (Gateway(finish='length'), 'Вичерпано ліміт відповіді'),
+    (Gateway(broken=ConnectionError('обрив')), 'Потік або збереження checkpoint перервано. Автоматичного повтору немає.'),
+], ids=['schema', 'output_limit', 'provider'])
+def test_failed_place_setting_keeps_memory_and_run_goes_on(tmp_path, gateway, error):
     repo, story, (living, kitchen, bare) = three(tmp_path)
-    gateway = Gateway('не JSON')
     worker = RunCoordinator(repo, lambda _: gateway)
     run = worker.enqueue(rebuild(story, living), 'broken')
     worker._execute(run.id)
     run = worker.get_run(run.id)
-    assert (run.state, run.error) == ('completed', None)
+    assert (run.state, run.error, run.warning, run.cursor) == ('completed', None, error, 5)
     assert gateway.calls == [('memory', living.id), ('place_setting', living.id), ('memory', kitchen.id),
                              ('place_setting', kitchen.id), ('memory', bare.id)]
-    assert all(repo.get_scene(s.id).heads.get('memory') for s in (living, kitchen, bare))
+    memory = [a for a in repo.list_attempts(story.id, run.id) if a.stage == 'memory']
+    assert [(a.scene_id, a.state) for a in memory] == [(living.id, 'completed'), (kitchen.id, 'completed'), (bare.id, 'completed')]
+    assert [repo.get_scene(s.id).heads['memory'] for s in (living, kitchen, bare)] == [a.result_version_id for a in memory]
     failed = [a for a in repo.list_attempts(story.id, run.id) if a.stage == 'place_setting']
-    assert [(a.scene_id, a.state) for a in failed] == [(living.id, 'failed'), (kitchen.id, 'failed')]
-    assert run.warning == failed[0].error
+    assert [(a.scene_id, a.state, a.error) for a in failed] == [(living.id, 'failed', error), (kitchen.id, 'failed', error)]
     assert [repo.get_scene(s.id).place_setting_key for s in (living, kitchen)] == [None, None]
     assert rows(repo, story, lid(story, 'Дім', 'Вітальня')) == []
 
@@ -239,3 +252,18 @@ def test_resume_at_place_setting_previews_the_memory_role(tmp_path):
     result = pending_preview(repo, run)
     assert (result['ready'], result['reason'], result['calls']) == (True, None, 4)
     assert result['roles'] == {'memory': {'provider': 'local', 'model': 'memory'}}
+
+
+@pytest.mark.req('LOCATION-ENTRIES')
+def test_resumed_run_starts_at_place_setting(tmp_path):
+    repo, story, (living, kitchen, bare) = three(tmp_path)
+    gateway = Gateway()
+    worker = RunCoordinator(repo, lambda _: gateway)
+    run = worker.enqueue(rebuild(story, living, pause_after=['memory']), 'paused')
+    worker._execute(run.id)
+    assert (worker.get_run(run.id).state, gateway.calls) == ('paused', [('memory', living.id)])
+    assert (worker.resume(run.id).state, worker.get_run(run.id).cursor) == ('queued', 1)
+    worker._execute(run.id)
+    assert (worker.get_run(run.id).state, gateway.calls) == ('paused', [('memory', living.id), ('place_setting', living.id),
+                                                                        ('memory', kitchen.id)])
+    assert repo.get_scene(living.id).place_setting_key == setting_key(repo.get_scene(living.id))

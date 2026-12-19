@@ -946,15 +946,17 @@ class RunCoordinator:
         reason=None
         try:
             view=self.repo.context_view(run.story_id)
-            reason=setting_skip(view,view.get_story(run.story_id),view.list_scenes(run.story_id),view.get_scene(scene_id))
+            try:
+                scene=view.get_scene(scene_id)
+            except KeyError:
+                raise ValueError(SCENE_GONE) from None
+            reason=setting_skip(view,view.get_story(run.story_id),view.list_scenes(run.story_id),scene)
             if reason is None:
                 roles=get_role_settings(self.repo,run.story_id)
                 if 'memory' not in roles:
                     raise ValueError('Роль не налаштовано')
                 context=build_context(self.repo,scene_id,'place_setting',roles['memory'],view=view)
-        except KeyError:
-            error=SCENE_GONE
-        except ValueError as exc:  # ContextOverflow, the rating guard, an unset role
+        except ValueError as exc:  # a trashed scene, ContextOverflow, the rating guard, an unset role
             error=str(exc)
         if reason is not None:
             with self.condition:
@@ -982,8 +984,14 @@ class RunCoordinator:
                     id,
                     task_cursor=run.cursor
                 )
-            except ValueError as exc:  # ModelPolicyBlocked and other refusals before the call
-                error=str(exc)
+            except Exception as exc:
+                if self.cancel_event.is_set():
+                    return  # the cursor stays: the loop cancels the run
+                if isinstance(exc,ValueError):  # ModelPolicyBlocked and other refusals before the call
+                    error=str(exc)
+                else:  # a broken stream or provider: the attempt is saved failed with its error before the raise
+                    failed=[a for a in self.repo.list_attempts(run.story_id,id) if a.stage=='place_setting' and a.scene_id==scene_id]
+                    error=(failed[-1].error if failed else None) or 'Обстановку місць не записано'
         with self.condition:
             current=self.get_run(id)
             warnings=[]
