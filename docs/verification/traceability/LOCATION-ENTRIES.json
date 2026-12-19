@@ -114,6 +114,7 @@
         "tests/authoring/test_location_import.py::test_file_against_an_existing_entry_gives_a_conflict_once",
         "tests/authoring/test_location_import.py::test_entries_go_to_the_merge_target",
         "tests/authoring/test_location_import.py::test_repeat_and_conflict_look_at_the_whole_merge_group",
+        "tests/authoring/test_location_import.py::test_conflict_goes_to_the_target_own_entry_when_the_target_has_one",
         "tests/authoring/test_location_import.py::test_200_entries_on_a_card_are_imported",
         "tests/authoring/test_location_import.py::test_over_200_entries_writes_nothing",
         "tests/authoring/test_location_import.py::test_text_over_limit_fails_the_file_naming_the_line",

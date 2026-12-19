@@ -66,7 +66,7 @@ def merge_places(cards: Mapping[str,'StoryLocation'], story_id: str, markdown: s
     checks below look at the whole merge group (`merge_group`: the canonical card and the cards merged into it). A
     repeat (same aspect and `norm(text)` among the group's entries, also ones added from this file) is skipped. A
     single-valued aspect the group already has with another text gives an imported conflict on the last entry of that
-    aspect in group order, kept on the card that holds that entry, unless a card of the group has a conflict of that
+    aspect of the canonical card (when it has none, the last one in group order), kept on the card that holds it, unless a card of the group has a conflict of that
     aspect and text already (open or kept). A card that would hold more than ENTRIES_PER_CARD entries of its own
     refuses the whole file."""
     lines=(markdown or '').splitlines()
@@ -88,7 +88,8 @@ def merge_places(cards: Mapping[str,'StoryLocation'], story_id: str, markdown: s
             if aspect in SINGLE_ASPECTS and same:
                 known=[c for g in group for c in g.conflicts]+[c for gid in ids for c in conflicts.get(gid,())]
                 if any(c.aspect==aspect and norm(c.text)==norm(text) for c in known):repeats+=1;continue
-                last,holder=same[-1]
+                own=[x for x in same if x[1]==card_id]   # the target's own entry is the one a scene sees
+                last,holder=(own or same)[-1]
                 conflicts.setdefault(holder,[]).append(LocationConflict(
                     id='lc_'+secrets.token_hex(12),aspect=aspect,entry_id=last.id,text=text,
                     quote=lines[number-1].strip(),origin='imported'))

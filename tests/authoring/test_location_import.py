@@ -192,6 +192,22 @@ def test_repeat_and_conflict_look_at_the_whole_merge_group(tmp_path):
 
 
 @pytest.mark.req('LOCATION-ENTRIES')
+def test_conflict_goes_to_the_target_own_entry_when_the_target_has_one(tmp_path):
+    # During a merge disagreement the scene sees the target's own entry, so the conflict stands next to it.
+    repo, story = new_story(tmp_path)
+    import_sources(repo, story.id, [locations_file('## Дім\nпокриття підлоги: плитка\n## Хата\nпокриття підлоги: паркет\n')])
+    with repo.db.connection() as db:
+        store.merge_location(db, story.id, lid(story.id, 'Хата'), lid(story.id, 'Дім'))
+    repo.db.bump_generation()
+    result = import_sources(repo, story.id, [locations_file('## Дім\nпокриття підлоги: лінолеум\n', 'second.md')])
+    assert counts(result.files[0]) == ('imported', 0, 1, 0)
+    held = cards(repo, story.id)
+    assert (conflicts(repo, story.id, 'Дім'), conflicts(repo, story.id, 'Хата')) == (
+        [('floor', 'лінолеум', 'покриття підлоги: лінолеум', 'imported', None, 'open')], [])
+    assert held[lid(story.id, 'Дім')].conflicts[0].entry_id == held[lid(story.id, 'Дім')].entries[0].id
+
+
+@pytest.mark.req('LOCATION-ENTRIES')
 def test_200_entries_on_a_card_are_imported(tmp_path):
     repo, story = new_story(tmp_path)
     result = import_sources(repo, story.id, [locations_file('## Дім / Кухня\n' + ''.join(f'річ {n}\n' for n in range(200)))])
