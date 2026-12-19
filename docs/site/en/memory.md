@@ -75,7 +75,7 @@ The window opens onto the yard.
 - Importing again does not duplicate entries with the same aspect and text. A file that adds nothing does not change the story and does not reach the journal.
 - A different text for the floor, walls or ceiling, when the place already has an entry of that aspect, becomes a conflict (see above); the same text as in an already recorded conflict is a repeat.
 - The whole file is refused: an empty `##` heading without a path or an entry longer than 300 characters (2000 for "general") with a line number; a card that would hold more than 200 entries with the card's name, without a line number.
-- The import does not ask about dependent scenes and does not mark them: the current brief and prose stay as they are, and only older versions that showed the changed entries become outdated. If the change matters for a written scene, regenerate it.
+- If the file changed entries that scenes with a brief see, after the import Obscura asks the same question as the Locations page: “Locations changed: … Mark the dependent scenes as unchecked? Scenes: N.” “Yes” marks these scenes “Unchecked”, “No” leaves them as they are. A repeated import without changes and a file that brought only conflicts ask nothing.
 
 The file result shows "New location entries: N. Conflicts: N. Repeats skipped: N."
 
