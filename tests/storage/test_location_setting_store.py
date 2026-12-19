@@ -8,7 +8,7 @@ from storygen.domain import Scene, SceneCreate
 from storygen.location_entries import LocationEntry
 from storygen.location_setting import SettingItem
 from storygen.storage import locations as store
-from storygen.storage.location_setting import apply_scene_setting, setting_key, setting_material, setting_skip
+from storygen.storage.location_setting import SceneGone, apply_scene_setting, setting_key, setting_material, setting_skip
 from tests.generation.test_location_context import lid, setup, with_brief, write
 
 PROSE = 'У вітальні сірі стіни й світлий паркет. На вікні стоїть лампа.'
@@ -123,12 +123,13 @@ def test_material_lists_subtree_with_current_entries(tmp_path):
     put(repo, story, lid(story, 'Дім', 'Вітальня'), author('le_lamp', 'lighting', 'лампа', anchor=kitchen.id))
     put(repo, story, lid(story, 'Ліс'), author('le_moss', 'floor', 'мох'))
     material = setting_material(repo.context_view(story.id), scene)
-    assert material.places_text == ('l1 — Дім\n'
-                                     '  e1 walls: сірі\n'
-                                     'l2 — Дім / Вітальня\n'
-                                     'l3 — Дім / Кухня\n'
-                                     '  e2 floor: плитка\n'
-                                     '  e3 furniture: стіл')
+    assert material.places_text == ('l1: Дім\n'
+                                     '  e1 [walls] сірі\n'
+                                     'l2: Дім / Вітальня\n'
+                                     'l3: Дім / Кухня\n'
+                                     '  e2 [floor] плитка\n'
+                                     '  e3 [furniture] стіл')
+    assert material.scene_places == ['Дім / Вітальня']
     assert material.places == {'l1': lid(story, 'Дім'), 'l2': lid(story, 'Дім', 'Вітальня'), 'l3': lid(story, 'Дім', 'Кухня')}
     assert material.refs == {'e1': 'le_home', 'e2': 'le_tile', 'e3': 'le_table'}
     assert material.prose == PROSE
@@ -137,7 +138,7 @@ def test_material_lists_subtree_with_current_entries(tmp_path):
 def test_material_of_a_scene_without_entries_lists_only_places(tmp_path):
     repo, story, scene, _ = book(tmp_path)
     material = setting_material(repo.context_view(story.id), scene)
-    assert material.places_text == 'l1 — Дім\nl2 — Дім / Вітальня\nl3 — Дім / Кухня'
+    assert material.places_text == 'l1: Дім\nl2: Дім / Вітальня\nl3: Дім / Кухня'
     assert material.refs == {}
 
 
@@ -180,7 +181,7 @@ def test_rerun_retracts_this_scene_first(tmp_path):
     repo, story, scene, _ = book(tmp_path)
     apply(repo, story, scene, [floor()], capture(repo, story, scene))
     material = setting_material(repo.context_view(story.id), repo.get_scene(scene.id))
-    assert material.places_text == 'l1 — Дім\nl2 — Дім / Вітальня\nl3 — Дім / Кухня'
+    assert material.places_text == 'l1: Дім\nl2: Дім / Вітальня\nl3: Дім / Кухня'
     assert apply(repo, story, scene, [lamp()], capture(repo, story, scene)) == result(added=1, changed=True)
     assert repo.get_scene(scene.id).place_setting_key == setting_key(scene)
     assert rows(repo, story, lid(story, 'Дім', 'Вітальня')) == [
@@ -192,7 +193,7 @@ def test_apply_to_a_trashed_scene_is_refused(tmp_path):
     captured = capture(repo, story, scene)
     repo.set_scene_trashed(story.id, scene.id, scene.revision, restore=False)
     revision = repo.get_story(story.id).revision
-    with pytest.raises(KeyError):
+    with pytest.raises(SceneGone):
         apply(repo, story, scene, [floor()], captured)
     assert repo.get_story(story.id).revision == revision
     assert rows(repo, story, lid(story, 'Дім', 'Вітальня')) == []

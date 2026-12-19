@@ -281,15 +281,15 @@ def execute_stage(
             # LOCATION-ENTRIES: the answer goes into the location cards with the key and maps captured with the context;
             # no version is written. A stale key completes with `stale: True` and writes nothing.
             from ..location_setting import parse_setting
-            from ..storage.location_setting import apply_scene_setting
+            from ..storage import location_setting as setting_store
             from .setting_context import SCENE_GONE
             items=parse_setting(text).entries
             key=context.fragments['place_setting_key']
             places=json.loads(context.fragments['place_setting_places'])
             refs=json.loads(context.fragments['place_setting_refs'])
             try:
-                attempt.context['place_setting']=apply_scene_setting(repo,context.story_id,scene_id,items,key,places,refs)
-            except KeyError:
+                attempt.context['place_setting']=setting_store.apply_scene_setting(repo,context.story_id,scene_id,items,key,places,refs)
+            except setting_store.SceneGone:
                 raise ValueError(SCENE_GONE) from None
             attempt.state='completed'
             return repo.save_attempt(attempt)
@@ -550,7 +550,10 @@ def execute_stage(
                 attempt.error=SETTING_REFUSED
                 attempt.context['place_setting_failure']={'category':'refusal_unknown','message':attempt.error}
             else:
-                attempt.error=str(exc)  # Only trusted parse_setting / SCENE_GONE messages reach this branch.
+                from ..location_setting import SETTING_SCHEMA
+                from .setting_context import SCENE_GONE, SETTING_FAILED
+                # Only the known texts are shown; any other error could carry prose, so it gets a fixed message.
+                attempt.error=str(exc) if str(exc) in {SETTING_SCHEMA,SCENE_GONE} else SETTING_FAILED
                 attempt.context['place_setting_failure']={'category':'protocol','message':attempt.error}
         elif stage=='memory_facts':
             if terminal and terminal.refusal:  # a refusal in words is not a malformed answer: the run stops on it

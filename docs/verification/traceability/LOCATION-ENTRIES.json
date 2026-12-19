@@ -50,7 +50,9 @@
         "tests/generation/test_place_setting_stage.py::test_prompts_uk_en_list_the_same_aspect_keys",
         "tests/generation/test_place_setting_stage.py::test_request_over_the_input_limit_is_refused_uncut",
         "tests/generation/test_place_setting_stage.py::test_answer_with_new_broken_letters_fails_without_changes",
-        "tests/generation/test_place_setting_stage.py::test_refusal_in_words_fails_with_the_refusal_text"
+        "tests/generation/test_place_setting_stage.py::test_refusal_in_words_fails_with_the_refusal_text",
+        "tests/generation/test_place_setting_stage.py::test_unexpected_apply_error_gets_a_fixed_message",
+        "tests/generation/test_place_setting_stage.py::test_other_lookup_error_is_not_reported_as_a_trashed_scene"
       ]
     },
     {

@@ -15,6 +15,7 @@ if TYPE_CHECKING:
 
 SETTING_ENTRIES_LIMIT = 30
 SETTING_ASPECTS = tuple(aspect for aspect in ASPECTS if aspect!='general')
+SETTING_SCHEMA = 'Відповідь етапу обстановки не відповідає схемі'
 
 
 class SettingItem(DomainModel):
@@ -35,7 +36,7 @@ def parse_setting(text: str) -> SettingResponse:
     """The answer as JSON (one model-only code fence is unwrapped, as in the sibling stages)."""
     from .model_json import unwrap_model_json
     try:return SettingResponse.model_validate_json(unwrap_model_json(text))
-    except ValidationError as error:raise ValueError('Відповідь етапу обстановки не відповідає схемі') from error
+    except ValidationError as error:raise ValueError(SETTING_SCHEMA) from error
 
 
 class SettingOutcome(NamedTuple):

@@ -11,7 +11,6 @@ import pytest
 from storygen.generation.context import ContextOverflow, build_context
 from storygen.generation.stages import execute_stage
 from storygen.location_entries import ASPECT_LABELS
-from storygen.location_setting import SETTING_ASPECTS
 from storygen.domain import ContentRating, SceneCreate
 from storygen.providers.models import ProviderSettings, RoleSettings
 from storygen.providers.policy import ModelPolicyBlocked, endpoint
@@ -53,8 +52,8 @@ def test_context_has_places_and_prose(tmp_path):
     repo, story, scene, _ = book(tmp_path)
     put(repo, story, lid(story, 'Дім', 'Вітальня'), author('le_lamp', 'lighting', 'лампа'))
     context = build_context(repo, scene.id, 'place_setting', memory_role())
-    assert context.user_text == ('МІСЦЯ:\nl1 — Дім\nl2 — Дім / Вітальня\n  e1 lighting: лампа\nl3 — Дім / Кухня\n\n'
-                                 'ПРОЗА СЦЕНИ:\n' + PROSE)
+    assert context.user_text == ('МІСЦЯ (місця сцени: Дім / Вітальня):\nl1: Дім\nl2: Дім / Вітальня\n'
+                                 '  e1 [lighting] лампа\nl3: Дім / Кухня\n\nПРОЗА СЦЕНИ:\n' + PROSE)
     assert context.system_text == files('storygen.generation').joinpath(
         'resources', 'place_setting_uk_v1.txt').read_text(encoding='utf-8')
     assert (context.stage, context.scene_id, context.input_refs) == ('place_setting', scene.id, [scene.heads['prose']])
@@ -85,7 +84,8 @@ def test_english_story_gets_english_prompt_and_headers(tmp_path):
     prose = repo.save_version(story.id, scene.id, 'manual', 'Grey walls.', [])
     repo.set_head(scene.id, 'prose', prose.id, repo.get_scene(scene.id).revision)
     context = build_context(repo, scene.id, 'place_setting', memory_role())
-    assert context.user_text == 'PLACES:\nl1 — House\nl2 — House / Hall\nl3 — House / Kitchen\n\nSCENE PROSE:\nGrey walls.'
+    assert context.user_text == ('PLACES (scene places: House / Hall):\nl1: House\nl2: House / Hall\nl3: House / Kitchen\n\n'
+                                 'SCENE PROSE:\nGrey walls.')
     assert context.system_text == files('storygen.generation').joinpath(
         'resources', 'place_setting_en_v1.txt').read_text(encoding='utf-8')
 
@@ -189,6 +189,32 @@ def test_scene_trashed_before_the_apply_fails_the_attempt(tmp_path):
     assert rows(repo, story, lid(story, 'Дім', 'Вітальня')) == []
 
 
+@pytest.mark.req('LOCATION-ENTRIES')
+def test_unexpected_apply_error_gets_a_fixed_message(tmp_path, monkeypatch):
+    repo, story, scene, _ = book(tmp_path)
+    context = build_context(repo, scene.id, 'place_setting', memory_role())
+
+    def broken(*args):
+        raise ValueError('текст прози, який не має потрапити в помилку')
+    monkeypatch.setattr('storygen.storage.location_setting.apply_scene_setting', broken)
+    attempt = run(repo, scene, FakeGateway(), context)
+    assert attempt.state == 'failed'
+    assert attempt.error == 'Обстановку місць не записано: результат не відповідає правилам збереження'
+    assert attempt.context['place_setting_failure'] == {'category': 'protocol', 'message': attempt.error}
+
+
+@pytest.mark.req('LOCATION-ENTRIES')
+def test_other_lookup_error_is_not_reported_as_a_trashed_scene(tmp_path, monkeypatch):
+    repo, story, scene, _ = book(tmp_path)
+    context = build_context(repo, scene.id, 'place_setting', memory_role())
+
+    def broken(*args):
+        raise KeyError('інше')
+    monkeypatch.setattr('storygen.storage.location_setting.apply_scene_setting', broken)
+    with pytest.raises(KeyError, match='інше'):
+        run(repo, scene, FakeGateway(), context)
+
+
 def consent(repo, role):
     settings = ProviderSettings(provider='openrouter', model='x/y')
     repo.model_policy('set_consent', role=role, provider='openrouter', base_url=endpoint(settings), model='x/y')
@@ -223,10 +249,12 @@ def aspect_lines(language):
 
 @pytest.mark.req('LOCATION-ENTRIES')
 def test_prompts_uk_en_list_the_same_aspect_keys():
-    assert [key for key, _ in aspect_lines('uk')] == list(SETTING_ASPECTS)
-    assert [key for key, _ in aspect_lines('en')] == list(SETTING_ASPECTS)
-    assert dict(aspect_lines('uk')) == {key: ASPECT_LABELS['uk'][key] for key in SETTING_ASPECTS}
-    assert dict(aspect_lines('en')) == {key: ASPECT_LABELS['en'][key] for key in SETTING_ASPECTS}
+    keys = ['layout', 'floor', 'walls', 'ceiling', 'windows', 'doors', 'furniture', 'appliances', 'lighting', 'finish',
+            'smell_sound']
+    assert [key for key, _ in aspect_lines('uk')] == keys
+    assert [key for key, _ in aspect_lines('en')] == keys
+    assert dict(aspect_lines('uk')) == {key: ASPECT_LABELS['uk'][key] for key in keys}
+    assert dict(aspect_lines('en')) == {key: ASPECT_LABELS['en'][key] for key in keys}
 
 
 @pytest.mark.req('LOCATION-ENTRIES')

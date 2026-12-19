@@ -10,10 +10,12 @@ from ..providers.models import RoleSettings
 from .context import ContextBundle, ContextOverflow
 
 PLACE_SETTING_OUTPUT_TOKENS = 4000
-HEADERS = {'uk': ('МІСЦЯ:', 'ПРОЗА СЦЕНИ:'), 'en': ('PLACES:', 'SCENE PROSE:')}
+# The user text of probe3b (design §1.3): the scene's own places in the header, then the numbered subtree and the prose.
+HEADERS = {'uk': ('МІСЦЯ (місця сцени: {places}):', 'ПРОЗА СЦЕНИ:'), 'en': ('PLACES (scene places: {places}):', 'SCENE PROSE:')}
 NO_PLACES = 'Сцена не має місць'
 NO_PROSE = 'Спершу виберіть завершену прозу'
 SCENE_GONE = 'Сцену видалено; обстановку місць не записано'
+SETTING_FAILED = 'Обстановку місць не записано: результат не відповідає правилам збереження'
 SETTING_REFUSED = 'Модель Архіваріуса відмовилася відповідати через зміст; обстановку місць цієї сцени не записано'
 
 
@@ -33,7 +35,7 @@ def build_setting_context(view, story, scene, settings: RoleSettings) -> Context
     material=setting_material(view,scene)
     places,prose=HEADERS[story.language]
     system=load_prompt('place_setting_v1',story.language)
-    user=f'{places}\n{material.places_text}\n\n{prose}\n{material.prose}'
+    user=f'{places.format(places=", ".join(material.scene_places))}\n{material.places_text}\n\n{prose}\n{material.prose}'
     body=generation_request('place_setting',settings,system,user,{})
     prediction=token_estimate(view,settings.provider.provider,settings.provider.base_url,body)
     limit=settings.context_tokens-settings.max_output_tokens

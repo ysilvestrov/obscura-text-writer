@@ -34,11 +34,16 @@ def setting_skip(view, story, scenes, scene: Scene) -> str | None:
     return None
 
 
+class SceneGone(KeyError):
+    """The scene of the stage is in the trash or gone by the time its answer is applied."""
+
+
 class SettingMaterial(NamedTuple):
     places: dict[str,str]   # l<N> -> canonical card id
     refs: dict[str,str]     # e<N> -> entry id
     places_text: str
     prose: str
+    scene_places: list[str]   # paths of the scene's own places (canonical cards), in the scene's order
 
 
 def _subtree(cards: Mapping[str,StoryLocation], location_ids) -> list[str]:
@@ -56,15 +61,15 @@ def _subtree(cards: Mapping[str,StoryLocation], location_ids) -> list[str]:
 
 
 def _numbered(cards: Mapping[str,StoryLocation], positions: Mapping[str,int], scene: Scene):
-    """(places, refs, text) of the scene's subtree: `l<N> — path` per place and `  e<N> aspect: text` for each entry
-    current for the scene under it, in the order of `location_lines`; e<N> runs through all places."""
+    """(places, refs, text) of the scene's subtree in the form the probe measured (probe3b): `l<N>: path` per place
+    and `  e<N> [aspect key] text` for each entry current for the scene under it; e<N> runs through all places."""
     ids=_subtree(cards,scene.location_ids)
     entries=current_entries(cards,ids,positions,scene.position)
     places={};refs={};lines=[]
     for id in ids:
-        label=f'l{len(places)+1}';places[label]=id;lines.append(f'{label} — {cards[id].path}')
+        label=f'l{len(places)+1}';places[label]=id;lines.append(f'{label}: {cards[id].path}')
         for entry in entries[id]:
-            ref=f'e{len(refs)+1}';refs[ref]=entry.id;lines.append(f'  {ref} {entry.aspect}: {entry.text}')
+            ref=f'e{len(refs)+1}';refs[ref]=entry.id;lines.append(f'  {ref} [{entry.aspect}] {entry.text}')
     return places,refs,'\n'.join(lines)
 
 
@@ -79,7 +84,9 @@ def setting_material(view, scene: Scene) -> SettingMaterial:
     positions={s.id:s.position for s in view.peek_scenes(scene.story_id)}
     cards=_retracted(view_locations(view),scene.id,positions)
     places,refs,text=_numbered(cards,positions,scene)
-    return SettingMaterial(places,refs,text,view.read_text(scene.heads['prose']))
+    merged={c.id:c.merged_into for c in cards.values()}
+    own=dict.fromkeys(canonical(merged,id) for id in scene.location_ids)
+    return SettingMaterial(places,refs,text,view.read_text(scene.heads['prose']),[cards[id].path for id in own if id in cards])
 
 
 def apply_scene_setting(repo, story_id: str, scene_id: str, items: Sequence[SettingItem], key: str,
@@ -96,7 +103,8 @@ def apply_scene_setting(repo, story_id: str, scene_id: str, items: Sequence[Sett
     with repo.db.connection() as db:
         db.execute('BEGIN IMMEDIATE')
         story=repo._active_story(db,story_id)
-        scene=repo._active_scene(db,scene_id)
+        try:scene=repo._active_scene(db,scene_id)
+        except KeyError as error:raise SceneGone(*error.args) from None
         if scene.story_id!=story_id:raise KeyError('Сцена належить іншому твору')
         if setting_key(scene)!=key:
             return {'added':0,'repeats':0,'conflicts':0,'dropped':0,'over_cap':0,'dependent_scene_ids':[],'changed':False,
