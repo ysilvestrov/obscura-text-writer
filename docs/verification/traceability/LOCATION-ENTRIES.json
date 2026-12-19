@@ -52,7 +52,20 @@
         "tests/generation/test_place_setting_stage.py::test_answer_with_new_broken_letters_fails_without_changes",
         "tests/generation/test_place_setting_stage.py::test_refusal_in_words_fails_with_the_refusal_text",
         "tests/generation/test_place_setting_stage.py::test_unexpected_apply_error_gets_a_fixed_message",
-        "tests/generation/test_place_setting_stage.py::test_other_lookup_error_is_not_reported_as_a_trashed_scene"
+        "tests/generation/test_place_setting_stage.py::test_other_lookup_error_is_not_reported_as_a_trashed_scene",
+        "tests/generation/test_place_setting_run.py::test_rebuild_memory_tasks_have_place_setting_after_memory_for_scenes_with_places",
+        "tests/generation/test_place_setting_run.py::test_memory_stage_run_is_followed_by_place_setting",
+        "tests/generation/test_place_setting_run.py::test_other_stage_run_has_no_place_setting",
+        "tests/generation/test_place_setting_run.py::test_remaining_run_puts_place_setting_between_memory_and_evaluation",
+        "tests/generation/test_place_setting_run.py::test_rebuild_memory_writes_the_setting_of_each_scene",
+        "tests/generation/test_place_setting_run.py::test_unchanged_scene_is_skipped_without_a_call",
+        "tests/generation/test_place_setting_run.py::test_flashback_scene_is_skipped_without_a_call",
+        "tests/generation/test_place_setting_run.py::test_failed_place_setting_keeps_memory_and_run_goes_on",
+        "tests/generation/test_place_setting_run.py::test_preview_counts_place_setting_calls",
+        "tests/generation/test_place_setting_run.py::test_preview_of_a_memory_stage_counts_its_place_setting",
+        "tests/generation/test_place_setting_run.py::test_fingerprint_changes_with_place_setting_cost",
+        "tests/generation/test_place_setting_run.py::test_fingerprint_changes_with_place_setting_scenes_without_a_price",
+        "tests/generation/test_place_setting_run.py::test_resume_at_place_setting_previews_the_memory_role"
       ]
     },
     {

@@ -147,14 +147,23 @@ def input_tokens(settings) -> int:
     return settings.max_input_chars * CHARS_TO_TOKENS + INPUT_OVERHEAD
 
 
-def memory_cost(repo, settings, prose_chars: list[int]) -> dict:
+def setting_scene_ids(scenes) -> set[str]:
+    """LOCATION-ENTRIES (design §4.1): the scenes whose memory a `place_setting` call follows — those with places. The
+    run's tasks and the preview's count both come from here; the other skips are decided when the task runs."""
+    return {scene.id for scene in scenes if scene.location_ids}
+
+
+def memory_cost(repo, settings, prose_chars: list[int], setting_calls: int = 0) -> dict:
     """Upper bound in USD of one memory call per scene (`prose_chars` — the prose length of each; only their number decides
-    the bound, see `input_tokens`), rounded up.
+    the bound, see `input_tokens`) and of `setting_calls` `place_setting` calls (LOCATION-ENTRIES), rounded up. A
+    `place_setting` call is priced at the same input bound (its request, the prose and the places, is refused above the
+    role's `max_input_chars` too) and its own output limit, `PLACE_SETTING_OUTPUT_TOKENS`.
     No USD for a local model; an unknown or stale cloud price leaves the totals None with the reason."""
-    result = {'per_call_usd': None, 'total_usd': None, 'calls': len(prose_chars), 'reason': None}
+    from .setting_context import PLACE_SETTING_OUTPUT_TOKENS
+    result = {'per_call_usd': None, 'total_usd': None, 'calls': len(prose_chars) + setting_calls, 'reason': None}
     if settings is None or settings.provider.provider not in CLOUD:
         return result
-    if not prose_chars:
+    if not result['calls']:
         result['total_usd'] = usd(0)
         return result
     tariff, reason = current_tariff(repo, settings)
@@ -162,7 +171,8 @@ def memory_cost(repo, settings, prose_chars: list[int]) -> dict:
         result['reason'] = reason
         return result
     try:
-        prices = [tariff.price(input_tokens(settings), settings.max_output_tokens) for _ in prose_chars]
+        prices = [tariff.price(input_tokens(settings), settings.max_output_tokens) for _ in prose_chars] + \
+                 [tariff.price(input_tokens(settings), PLACE_SETTING_OUTPUT_TOKENS) for _ in range(setting_calls)]
     except Exception:  # a broken stored row is an unknown price, not a refused preview
         result['reason'] = NO_PRICE
         return result
@@ -222,7 +232,8 @@ def unfit_scenes(repo, view, settings, scene_ids) -> list[str]:
 def plan_fingerprint(scene_id, targets, settings, cast=None, cost=None, repo=None) -> str:
     """sha256 of the plan the author saw: the start scene, each target scene with its prose head, the memory role fields
     that decide what the run costs and which scenes fit (model, endpoint, input, output and context limits), `cast` —
-    every scene's cast with the proposal applied, and the cards it comes from (design §5.1) —, the shown `cost` (total, per
+    every scene's cast with the proposal applied, and the cards it comes from (design §5.1) —, the target scenes with places
+    (their `place_setting` calls, LOCATION-ENTRIES), the shown `cost` (total, per
     call, reason) and the prices of the role's current tariff (cross-review P1: a price changed after the preview refuses
     the old fingerprint). That cast stays the same once `apply_cast` writes it, so the fingerprint the author saw still
     matches; new cards in between change it."""
@@ -234,7 +245,9 @@ def plan_fingerprint(scene_id, targets, settings, cast=None, cost=None, repo=Non
             'input_per_million': str(current.input_per_million), 'output_per_million': str(current.output_per_million),
             'request_usd': str(current.request_usd), 'kind': current.kind, 'source': current.source}
     shown = None if cost is None else {key: cost.get(key) for key in ('per_call_usd', 'total_usd', 'reason')}
+    # LOCATION-ENTRIES: the scenes a `place_setting` call follows, so new places change the plan without a price too.
     payload = {'scene_id': scene_id, 'scenes': [[scene.id, scene.heads.get('prose')] for scene in targets],
+               'place_setting': sorted(setting_scene_ids(targets)),
                'memory': {'provider': provider.provider, 'model': provider.model, 'base_url': provider.base_url,
                           'max_input_chars': settings.max_input_chars, 'max_output_tokens': settings.max_output_tokens,
                           'context_tokens': settings.context_tokens},

@@ -145,6 +145,12 @@ class RunCoordinator:
                         if task['stage']=='memory' and task['scene_id'] not in english:
                             expanded.append({'scene_id':task['scene_id'],'stage':'evaluate','evaluation_mode':'edit_pair'})
                     tasks=expanded
+            # LOCATION-ENTRIES (design §4.1): the memory of a scene with places is followed by its `place_setting`, before
+            # the scene's evaluation; the other skips (unchanged key, no prose, flashback, bible) are decided when it runs.
+            from .memory_build import setting_scene_ids
+            places=setting_scene_ids(targets)
+            tasks=[item for task in tasks for item in ([task,{'scene_id':task['scene_id'],'stage':'place_setting'}]
+                   if task['stage']=='memory' and task['scene_id'] in places else [task])]
         with self.condition:
             existing=self.repo.find_run_by_request_id(request_id)
             if existing:
@@ -760,6 +766,9 @@ class RunCoordinator:
                 if self.get_run(id).state=='running':
                     continue
                 return
+            if stage=='place_setting':
+                self._place_setting(run,scene_id)
+                continue  # never stops the run: a cancel or pause is taken at the top of the loop
             if stage in {'classify','publication_suggest','rewrite','timeline_summary'}:
                 if stage=='rewrite':
                     from .assisted_writing import build_rewrite_context
@@ -923,6 +932,81 @@ class RunCoordinator:
                 elif current.state=='pause_requested' or stage in current.request.pause_after:
                     current.state='pause_requested'
                 self._save(current)
+
+    def _place_setting(self, run: Run, scene_id: str) -> None:
+        """LOCATION-ENTRIES (design §4.1): the stable setting of the scene's places after its memory. A scene `setting_skip`
+        names is skipped with no model call: the reason is written onto the task and a `reused` event carries it. A failure
+        (context, provider, schema, budget) keeps the scene's memory, leaves the attempt failed and the run goes on with the
+        error as its warning, as for the evaluation after memory; a stale answer is a completed attempt."""
+        from ..storage.location_setting import setting_skip
+        from .setting_context import SCENE_GONE
+        id=run.id
+        error=None
+        attempt=None
+        reason=None
+        try:
+            view=self.repo.context_view(run.story_id)
+            reason=setting_skip(view,view.get_story(run.story_id),view.list_scenes(run.story_id),view.get_scene(scene_id))
+            if reason is None:
+                roles=get_role_settings(self.repo,run.story_id)
+                if 'memory' not in roles:
+                    raise ValueError('Роль не налаштовано')
+                context=build_context(self.repo,scene_id,'place_setting',roles['memory'],view=view)
+        except KeyError:
+            error=SCENE_GONE
+        except ValueError as exc:  # ContextOverflow, the rating guard, an unset role
+            error=str(exc)
+        if reason is not None:
+            with self.condition:
+                current=self.get_run(id)
+                current.tasks[current.cursor]['skipped']=reason
+                current.cursor+=1
+                self._save(current)
+                self.event(id,'reused',{'stage':'place_setting','scene_id':scene_id,'skipped':reason})
+            return
+        if error is None:
+            self.event(
+                id,
+                'stage_started',
+                {'stage':'place_setting','scene_id':scene_id,'model':context.settings.provider.model,'provider':context.settings.provider.provider,'estimated_tokens':context.estimated_tokens,'streaming':streams('place_setting',context.settings,context)}
+            )
+            try:
+                attempt=execute_stage(
+                    self.repo,
+                    scene_id,
+                    'place_setting',
+                    context,
+                    self.gateway_factory(context.settings.provider),
+                    self.cancel_event,
+                    lambda text:self.event(id,'delta',{'text':text,'stage':'place_setting','scene_id':scene_id}),
+                    id,
+                    task_cursor=run.cursor
+                )
+            except ValueError as exc:  # ModelPolicyBlocked and other refusals before the call
+                error=str(exc)
+        with self.condition:
+            current=self.get_run(id)
+            warnings=[]
+            if attempt is not None:
+                warnings=attempt.context.get('broken_text_warnings',[])+attempt.context.get('model_retirement_warnings',[])
+                self.event(
+                    id,
+                    'stage_finished',
+                    {'attempt_id':attempt.id,'state':attempt.state,'usage':attempt.usage,'finish_reason':attempt.finish_reason}
+                )
+                if attempt.state=='cancelled' and self.cancel_event.is_set():
+                    return  # the cursor stays: the loop cancels the run
+                if attempt.state!='completed':
+                    error=attempt.error or 'Обстановку місць не записано'
+            if error is not None:
+                warnings.append(error)
+            if warnings:
+                current.warning=merge_warnings(current.warning,warnings)
+                self.event(id,'context_warning',{'warnings':warnings,'stage':'place_setting','scene_id':scene_id})
+            current.cursor+=1
+            if self.cancel_event.is_set():
+                current.state='cancellation_requested'
+            self._save(current)
 
     def _evaluate(self, run: Run) -> None:
         from ..evaluation.story_adapter import execute_evaluation, runtime_evaluation_settings
