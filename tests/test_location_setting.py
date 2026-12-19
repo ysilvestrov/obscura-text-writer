@@ -273,3 +273,8 @@ def test_parse_setting_accepts_thirty_entries_and_null_same_as():
     assert len(response.entries)==30
     assert response.entries[0]==SettingItem(place='l1',aspect='general',text='т'*301,quote='ц',same_as=None)
     assert response.entries[29]==SettingItem(place='l2',aspect='floor',text='т',quote='ц',same_as='e1')
+
+
+def test_parse_setting_unwraps_one_model_fence():
+    response=parse_setting('```json\n{"entries":[{"place":"l1","aspect":"floor","text":"т","quote":"ц","same_as":null}]}\n```')
+    assert response.entries==[SettingItem(place='l1',aspect='floor',text='т',quote='ц',same_as=None)]

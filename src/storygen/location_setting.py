@@ -32,7 +32,9 @@ class SettingResponse(DomainModel):
 
 
 def parse_setting(text: str) -> SettingResponse:
-    try:return SettingResponse.model_validate_json(text)
+    """The answer as JSON (one model-only code fence is unwrapped, as in the sibling stages)."""
+    from .model_json import unwrap_model_json
+    try:return SettingResponse.model_validate_json(unwrap_model_json(text))
     except ValidationError as error:raise ValueError('Відповідь етапу обстановки не відповідає схемі') from error
 
 

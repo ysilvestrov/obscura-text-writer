@@ -219,6 +219,17 @@ def execute_stage(
             attempt.error=attempt.error or {'empty_output':'Модель не дала відповіді','output_limit':'Вичерпано ліміт відповіді',
                 'refusal_content':ENTITIES_REFUSED,'refusal_unknown':ENTITIES_REFUSED}.get(category,'Розмітку сутностей не завершено')
             attempt.context['entities_failure']={**(terminal.failure if terminal else {}),'category':category,'message':attempt.error}
+        if stage=='place_setting':
+            category=('cancelled' if attempt.state=='cancelled' else
+                'output_limit' if attempt.finish_reason=='length' else
+                'refusal_content' if attempt.finish_reason=='content_filter' else
+                'refusal_unknown' if terminal and terminal.refusal else
+                'empty_output' if terminal and terminal.finish_reason=='stop' and not text.strip() else
+                (terminal.failure.get('category','technical') if terminal else 'incomplete'))
+            from .setting_context import SETTING_REFUSED
+            attempt.error={'empty_output':'Модель не дала відповіді','output_limit':'Вичерпано ліміт відповіді',
+                'refusal_content':SETTING_REFUSED,'refusal_unknown':SETTING_REFUSED}.get(category,attempt.error or 'Обстановку місць не записано')
+            attempt.context['place_setting_failure']={**(terminal.failure if terminal else {}),'category':category,'message':attempt.error}
         if stage=='memory_facts':
             category=('cancelled' if attempt.state=='cancelled' else
                 'output_limit' if attempt.finish_reason=='length' else
@@ -264,6 +275,21 @@ def execute_stage(
             # MEMORY-ENTITIES-S08: the run (generation/entities_run) applies the answer; no version is written here.
             from ..memory.entity_marking import parse_entity_response
             attempt.context['entities_response']=parse_entity_response(text).model_dump()
+            attempt.state='completed'
+            return repo.save_attempt(attempt)
+        if stage=='place_setting':
+            # LOCATION-ENTRIES: the answer goes into the location cards with the key and maps captured with the context;
+            # no version is written. A stale key completes with `stale: True` and writes nothing.
+            from ..location_setting import parse_setting
+            from ..storage.location_setting import apply_scene_setting
+            from .setting_context import SCENE_GONE
+            items=parse_setting(text).entries
+            try:
+                attempt.context['place_setting']=apply_scene_setting(repo,context.story_id,scene_id,items,
+                    context.fragments['place_setting_key'],json.loads(context.fragments['place_setting_places']),
+                    json.loads(context.fragments['place_setting_refs']))
+            except KeyError:
+                raise ValueError(SCENE_GONE) from None
             attempt.state='completed'
             return repo.save_attempt(attempt)
         if stage=='memory_facts':
@@ -517,6 +543,14 @@ def execute_stage(
             else:
                 attempt.error=str(exc)  # Only trusted parse_entity_response messages reach this branch.
                 attempt.context['entities_failure']={'category':'protocol','message':attempt.error}
+        elif stage=='place_setting':
+            if terminal and terminal.refusal:  # a refusal in words is not a malformed answer
+                from .setting_context import SETTING_REFUSED
+                attempt.error=SETTING_REFUSED
+                attempt.context['place_setting_failure']={'category':'refusal_unknown','message':attempt.error}
+            else:
+                attempt.error=str(exc)  # Only trusted parse_setting / SCENE_GONE messages reach this branch.
+                attempt.context['place_setting_failure']={'category':'protocol','message':attempt.error}
         elif stage=='memory_facts':
             if terminal and terminal.refusal:  # a refusal in words is not a malformed answer: the run stops on it
                 from .facts_context import FACTS_REFUSED

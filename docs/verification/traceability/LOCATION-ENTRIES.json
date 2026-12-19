@@ -34,7 +34,20 @@
         "tests/storage/test_story_locations.py::test_migration_leaves_an_empty_description_card_byte_identical",
         "tests/storage/test_story_locations.py::test_migration_clears_a_whitespace_only_description_without_an_entry",
         "tests/test_location_entries.py::test_identical_histories_are_not_a_disagreement",
-        "tests/test_location_entries.py::test_target_entry_anchored_in_trash_does_not_hide_the_aspect"
+        "tests/test_location_entries.py::test_target_entry_anchored_in_trash_does_not_hide_the_aspect",
+        "tests/generation/test_place_setting_stage.py::test_context_has_places_and_prose",
+        "tests/generation/test_place_setting_stage.py::test_request_is_structured_with_output_limit_4000",
+        "tests/generation/test_place_setting_stage.py::test_english_story_gets_english_prompt_and_headers",
+        "tests/generation/test_place_setting_stage.py::test_context_needs_prose",
+        "tests/generation/test_place_setting_stage.py::test_context_needs_places",
+        "tests/generation/test_place_setting_stage.py::test_stage_applies_response_and_writes_no_version",
+        "tests/generation/test_place_setting_stage.py::test_stage_uses_refs_captured_with_the_context",
+        "tests/generation/test_place_setting_stage.py::test_prose_changed_after_the_context_completes_stale_without_changes",
+        "tests/generation/test_place_setting_stage.py::test_invalid_response_fails_without_changes",
+        "tests/generation/test_place_setting_stage.py::test_output_limit_fails_without_changes",
+        "tests/generation/test_place_setting_stage.py::test_scene_trashed_before_the_apply_fails_the_attempt",
+        "tests/generation/test_place_setting_stage.py::test_policy_role_is_memory",
+        "tests/generation/test_place_setting_stage.py::test_prompts_uk_en_list_the_same_aspect_keys"
       ]
     },
     {
