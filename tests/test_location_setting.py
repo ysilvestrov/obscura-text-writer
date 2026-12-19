@@ -3,8 +3,8 @@ import itertools
 import pytest
 
 from storygen.location_entries import EntrySource, LocationConflict, LocationEntry
-from storygen.location_setting import (SettingItem, apply_setting, parse_setting, rerun_setting, retract_reopened,
-                                       retract_scene)
+from storygen.location_setting import (PlaceItem, SettingItem, apply_setting, parse_setting, propose_setting,
+                                       rerun_setting, retract_reopened, retract_scene)
 from storygen.storage.locations import StoryLocation
 
 POS={'s1':0,'s2':1,'s3':2,'s4':3,'s5':4}
@@ -590,3 +590,103 @@ def test_parse_setting_accepts_thirty_entries_and_null_same_as():
 def test_parse_setting_unwraps_one_model_fence():
     response=parse_setting('```json\n{"entries":[{"place":"l1","aspect":"floor","text":"т","quote":"ц","same_as":null}]}\n```')
     assert response.entries==[SettingItem(place='l1',aspect='floor',text='т',quote='ц',same_as=None)]
+
+
+# PR 3: a source remembers who gave it (`by`) and where its quote is (`kind`); the pass applies the rule as `model`.
+
+def accepted(sources):
+    """A `model` floor entry «плитка» accepted from the pass, anchored at its earliest source."""
+    return LocationEntry(id='e1',aspect='floor',text='плитка',origin='model',availability='from_scene',
+                         available_from_scene_id=sources[0].scene_id,sources=sources)
+
+
+MODEL_PLAN=EntrySource(scene_id='s1',quote='плитка на підлозі',by='model',kind='plan')
+TEXTS={'prose':'','plan':'Кухня: плитка на підлозі'}
+
+
+def place(text,quote,source,aspect='floor'):
+    return PlaceItem(place='l1',aspect=aspect,text=text,quote=quote,scene='s1',source=source)
+
+
+def propose(cards,items,scene='s1',texts=TEXTS):
+    return propose_setting(cards,scene,POS,texts,{'l1':'kitchen'},{},items,ids())
+
+
+def test_rerun_keeps_model_sources():
+    cards=[card('kitchen',[accepted([MODEL_PLAN])])]
+    outcome=rerun_setting(cards,'s1',POS,PROSE,{'l1':'kitchen'},{},[],ids())
+    assert outcome.cards==[card('kitchen',[accepted([MODEL_PLAN])])]
+    assert outcome.reopened_scene_ids==[]
+
+
+def test_rerun_drops_memory_source_on_model_entry():
+    memory=EntrySource(scene_id='s2',quote='плитка')
+    outcome=rerun_setting([card('kitchen',[accepted([MODEL_PLAN,memory])])],'s2',POS,PROSE,{'l1':'kitchen'},{},[],ids())
+    assert outcome.cards==[card('kitchen',[accepted([MODEL_PLAN])])]
+
+
+def test_retract_scene_keeps_a_model_source_of_the_scene():
+    assert retract_scene([card('kitchen',[accepted([MODEL_PLAN])])],'s1',POS)==[card('kitchen',[accepted([MODEL_PLAN])])]
+
+
+def test_rerun_repeat_of_an_accepted_entry_adds_no_second_source_of_the_scene():
+    outcome=rerun_setting([card('kitchen',[accepted([MODEL_PLAN])])],'s1',POS,'На підлозі плитка.',{'l1':'kitchen'},{},
+                          [item('плитка',quote='плитка')],ids())
+    assert outcome.cards==[card('kitchen',[accepted([MODEL_PLAN])])]
+    assert counts(outcome)==(0,1,0,0,0)
+
+
+def test_propose_plan_quote_adds_model_entry():
+    outcome=propose([card('kitchen')],[place('плитка','плитка на підлозі','plan')])
+    assert counts(outcome)==(1,0,0,0,0)
+    assert outcome.added_ids==['le_1']
+    assert outcome.cards==[card('kitchen',[LocationEntry(
+        id='le_1',aspect='floor',text='плитка',origin='model',availability='from_scene',available_from_scene_id='s1',
+        sources=[MODEL_PLAN])])]
+
+
+def test_propose_plan_quote_not_in_prose_is_dropped_for_prose_source():
+    outcome=propose([card('kitchen')],[place('плитка','плитка на підлозі','prose')])
+    assert counts(outcome)==(0,0,0,1,0)
+    assert outcome.cards==[card('kitchen')]
+
+
+def test_propose_prose_quote_not_in_plan_is_dropped_for_plan_source():
+    outcome=propose([card('kitchen')],[place('плитка','світла плитка','plan')],
+                    texts={'prose':PROSE,'plan':''})
+    assert counts(outcome)==(0,0,0,1,0)
+
+
+def test_propose_repeat_writes_a_model_source():
+    memory=entry('e1','floor','плитка',scene='s1')
+    outcome=propose([card('kitchen',[memory])],[place('плитка','світла плитка','prose')],scene='s2',
+                    texts={'prose':PROSE,'plan':''})
+    assert rows(outcome.cards)==[('kitchen','e1','floor','плитка','memory','s1',[('s1','q'),('s2','світла плитка')])]
+    assert [(s.by,s.kind) for s in outcome.cards[0].entries[0].sources]==[('memory','prose'),('model','prose')]
+    assert (outcome.added_ids,outcome.conflict_ids)==([],[])
+
+
+def test_propose_conflict_has_model_origin():
+    memory=entry('e1','floor','плитка',scene='s1')
+    outcome=propose([card('kitchen',[memory])],[place('лінолеум','лінолеум','prose')],scene='s2',
+                    texts={'prose':'На підлозі лінолеум.','plan':''})
+    assert counts(outcome)==(0,0,1,0,0)
+    assert conflict_rows(outcome.cards)==[('kitchen','lc_1','floor','e1','лінолеум','лінолеум','s2','model','open')]
+    assert outcome.conflict_ids==['lc_1']
+
+
+def test_apply_reports_the_ids_of_added_entries_in_item_order():
+    outcome=run([card('kitchen')],[item('диван',aspect='furniture',quote='диван'),item('світла плитка')])
+    assert outcome.added_ids==['le_1','le_2']
+    assert outcome.conflict_ids==[]
+
+
+def test_rerun_reports_a_conflict_raised_again_by_its_id():
+    outcome=rerun_setting(early_conflict_cards(),'s3',POS,PROSE,{'l1':'kitchen'},{},[item('світла плитка')],ids())
+    assert outcome.conflict_ids==['lc_own']
+    assert outcome.added_ids==[]
+
+
+def test_apply_writes_memory_sources_with_default_by_and_kind():
+    outcome=run([card('kitchen')],[item('світла плитка')])
+    assert outcome.cards[0].entries[0].sources==[EntrySource(scene_id='s3',quote='світла плитка',by='memory',kind='prose')]

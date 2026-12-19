@@ -1,7 +1,7 @@
 import pytest
 from pydantic import ValidationError
 
-from storygen.location_entries import (LocationConflict, LocationEntry, anchor_position, current_entries,
+from storygen.location_entries import (EntrySource, LocationConflict, LocationEntry, anchor_position, current_entries,
                                       location_lines, merge_disagreements, norm)
 from storygen.storage.locations import StoryLocation
 
@@ -37,6 +37,25 @@ def test_entries_round_trip_and_empty_sources_are_not_written():
     raw=card.model_dump_json()
     assert '"sources"' not in raw
     assert StoryLocation.model_validate_json(raw).entries==[entry]
+
+
+def test_entry_source_defaults_are_not_written():
+    assert EntrySource(scene_id='s1',quote='q').model_dump(mode='json')=={'scene_id':'s1','quote':'q'}
+
+
+def test_entry_source_by_model_and_plan_kind_are_written():
+    source=EntrySource(scene_id='s1',quote='q',by='model',kind='plan')
+    assert source.model_dump(mode='json')=={'scene_id':'s1','quote':'q','by':'model','kind':'plan'}
+
+
+def test_old_source_payload_loads_with_defaults():
+    source=EntrySource.model_validate_json('{"scene_id":"s1","quote":"q"}')
+    assert (source.by,source.kind)==('memory','prose')
+
+
+@pytest.mark.parametrize('field',[{'by':'author'},{'kind':'note'}])
+def test_entry_source_rejects_an_unknown_by_or_kind(field):
+    with pytest.raises(ValidationError):EntrySource(scene_id='s1',quote='q',**field)
 
 
 def test_norm():

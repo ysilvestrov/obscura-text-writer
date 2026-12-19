@@ -30,6 +30,10 @@ SOURCES_PER_ENTRY = 20
 class EntrySource(DomainModel):
     scene_id: str
     quote: str
+    # Who gave the source (the stage `place_setting` — `memory`; accepted from the pass — `model`) and where its quote
+    # is (the scene's prose or plan); the defaults are not written, so old payloads stay as they were.
+    by: Literal['memory','model'] = Field(default='memory',exclude_if=lambda value: value=='memory')
+    kind: Literal['prose','plan'] = Field(default='prose',exclude_if=lambda value: value=='prose')
 
 
 class LocationEntry(DomainModel):
