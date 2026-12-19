@@ -529,9 +529,10 @@ def resolve_conflict(db, story_id: str, card_id: str, conflict_id: str, action: 
         fields={'aspect':conflict.aspect,'text':conflict.text,'availability':'from_scene',
                 'available_from_scene_id':conflict.scene_id}
         # The entry goes where `current_entries` reads the aspect: the canonical card when it has its own entry of the
-        # aspect (split group), else the card holding the existing entry, so the existing one stays for earlier scenes.
+        # aspect (split group; an anchor in the trash does not count), else the card holding the existing entry, so the existing one stays for earlier scenes.
         canon=cards[canonical(merged,card_id)]
-        target=canon if any(e.aspect==fields['aspect'] for e in canon.entries) else owner
+        target=canon if any(e.aspect==fields['aspect'] and anchor_position(e,positions) is not None
+                           for e in canon.entries) else owner
         _entry_unique(target,fields)
         for gid in merge_group(cards,canon.id):
             if any(e.aspect==fields['aspect'] and e.available_from_scene_id==fields['available_from_scene_id']

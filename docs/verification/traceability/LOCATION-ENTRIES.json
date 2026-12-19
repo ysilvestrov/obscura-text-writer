@@ -244,7 +244,8 @@
         "tests/web/test_location_entries_api.py::test_from_scene_keeps_the_existing_entry_for_earlier_scenes_when_the_target_has_none",
         "tests/web/test_location_entries_api.py::test_from_scene_in_a_split_group_is_read_by_the_scene_after_the_anchor",
         "tests/web/test_location_entries_api.py::test_from_scene_refuses_a_repeat_on_another_card_of_the_group",
-        "tests/web/test_location_entries_api.py::test_from_scene_on_a_full_target_card_is_refused"
+        "tests/web/test_location_entries_api.py::test_from_scene_on_a_full_target_card_is_refused",
+        "tests/web/test_location_entries_api.py::test_from_scene_ignores_a_target_entry_anchored_in_the_trash"
       ],
       "manual": {
         "procedure": "docs/verification/manual.md#locations-panel",

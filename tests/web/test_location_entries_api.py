@@ -661,10 +661,6 @@ def merged_pair(tmp_path):
     return client, repo, story, s1, s2, target, other, rev
 
 
-def seed_card(repo, story, card, made, conflicts=()):
-    seed(repo, story, card, made, conflicts)
-
-
 def shown(repo, story, scene):
     """The (aspect, text) entries the scene's context shows, across its places."""
     rows = store.scene_entry_rows(repo.context_view(story.id), repo.get_scene(scene.id))
@@ -723,3 +719,24 @@ def test_from_scene_on_a_full_target_card_is_refused(tmp_path):
     response = client.post(resolve(story, kitchen, 'c1'), json={'action': 'from_scene', 'expected_revision': rev})
     assert (response.status_code, response.json(), revision(repo, story), stored_cards(repo, story)) == (
         400, {'detail': 'У картці вже 200 відомостей'}, rev, before)
+
+
+@pytest.mark.req('LOCATION-ENTRIES')
+def test_from_scene_ignores_a_target_entry_anchored_in_the_trash(tmp_path):
+    client, repo, story, s1, s2, target, other, rev = merged_pair(tmp_path)
+    s3 = repo.create_scene(story.id, SceneCreate(title='Ніч', beats='Локація: Кухня'))
+    trashed = LocationEntry(id='e002', aspect='floor', text='дошки', availability='from_scene', available_from_scene_id=s3.id,
+                            origin='imported')
+    seed(repo, story, target, [trashed])
+    with repo.db.connection() as db:
+        store._write(db, store.load_locations(db, story.id)[other].model_copy(update={
+            'entries': [timeless(1, 'floor', 'плитка', 'imported')], 'conflicts': [
+                LocationConflict(id='c1', aspect='floor', entry_id='e001', text='лінолеум', quote='лінолеум', scene_id=s2.id,
+                                 origin='model')]}))
+    repo.db.bump_generation()
+    repo.set_scene_trashed(story.id, s3.id, repo.get_scene(s3.id).revision, False)
+    data = client.post(resolve(story, other, 'c1'), json={'action': 'from_scene', 'expected_revision': revision(repo, story)}).json()
+    assert (entry_rows_of(data, target), entry_rows_of(data, other), shown(repo, story, s1)) == (
+        [('floor', 'дошки', 'from_scene', s3.id, 'imported')],
+        [('floor', 'плитка', 'timeless', None, 'imported'), ('floor', 'лінолеум', 'from_scene', s2.id, 'author')],
+        [('floor', 'плитка')])
