@@ -8,7 +8,7 @@ from storygen.application.settings import AppSettings
 from storygen.domain import RevisionConflict, Story, StoryCreate
 from storygen.series_models import SeriesStart
 from storygen.storage import series as store
-from storygen.storage.database import Database
+from storygen.storage.database import SCHEMA_VERSION, Database
 from storygen.storage.repository import Repository
 from storygen.web.app import create_app
 
@@ -95,12 +95,12 @@ def test_migration_from_5_creates_the_table(tmp_path):
     path = tmp_path / 'db.sqlite'
     Database(path)
     with sqlite3.connect(path) as db:
-        assert db.execute('PRAGMA user_version').fetchone()[0] == 7
+        assert db.execute('PRAGMA user_version').fetchone()[0] == SCHEMA_VERSION
         db.execute('DROP TABLE series');db.execute('DROP TABLE location_dismissals');db.execute('DROP TABLE story_locations')
         db.execute('PRAGMA user_version=5')
     Database(path)
     with sqlite3.connect(path) as db:
-        assert db.execute('PRAGMA user_version').fetchone()[0] == 7
+        assert db.execute('PRAGMA user_version').fetchone()[0] == SCHEMA_VERSION
         assert db.execute("SELECT name FROM sqlite_master WHERE name='series'").fetchone()
 
 

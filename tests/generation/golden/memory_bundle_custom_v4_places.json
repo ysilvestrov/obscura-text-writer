@@ -153,7 +153,7 @@
   "low_rating_variant": null
  },
  "system_text": "SYSTEM",
- "user_text": "ЯДРО СТАНУ ВІДСТЕЖУВАНИХ ПЕРСОНАЖІВ — УСІ СЛОТИ ОБОВ’ЯЗКОВІ\n{\"names\":{\"j\":\"Юлія\"},\"core\":{\"j\":{\"clothing\":{\"value\":null,\"source\":null,\"reader_unknown\":false},\"carried\":{\"value\":null,\"source\":null,\"reader_unknown\":false},\"location\":{\"value\":null,\"source\":null,\"reader_unknown\":false},\"body\":{\"value\":null,\"source\":null,\"reader_unknown\":false},\"company\":{\"value\":null,\"source\":null,\"reader_unknown\":false}}}}\n\nАКТИВНІ ЛІНІЇ — ДЛЯ КОЖНОЇ ОБОВ’ЯЗКОВЕ open/closed\n[]\n\nЧИННІ ТВЕРДЖЕННЯ — MUTABLE ДЛЯ UPDATE/RETIRE, IMMUTABLE ЛИШЕ ДЛЯ УНИКНЕННЯ ПОВТОРІВ\n{\"mutable\":[{\"claim_id\":\"mc_0bf4db24bb1212fd67cd69f8\",\"category\":\"character_states\",\"text\":\"Юлія в синьому\",\"character_ids\":[\"j\"]},{\"claim_id\":\"mc_262082d5f683409fbc7412ed\",\"category\":\"character_states\",\"text\":\"Один монітор\",\"character_ids\":[]}],\"immutable\":[{\"category\":\"facts\",\"text\":\"Маяк видно\"}]}\n\nДОЗВОЛЕНІ CHARACTER_IDS ДЛЯ НОВИХ СТАНІВ\n[\"j\"]\n\nДОЗВОЛЕНІ LOCATION_IDS: додайте до нового запису location_ids місць цієї сцени, яких він стосується (порожній список — запис не про місце) Обстановку місця, що може змінитися (речі, меблі, освітлення, стан дверей), записуй станом без персонажів (character_ids []) з location_ids; зміну обстановки — update цього стану, а не новий запис.\n{\"loc_8c3c6e4783254f22\":\"Дім\",\"loc_5ba87bb5bf1244d9\":\"Дім / кухня\"}\n\nДОЗВОЛЕНІ PARTICIPANT_IDS: додайте до нового факту, лінії чи події хронології participant_ids усіх персонажів, які діють у записі чи про яких у ньому йдеться (порожній список — якщо таких немає). Словник ID → ім’я:\n{\"j\":\"Юлія\"}\n\nПОТОЧНА ПРОЗА [version_id=00000000000000120000000000abcdef] — НУМЕРОВАНІ ФРАГМЕНТИ\n[f000001]\nЮлія чекала.",
+ "user_text": "ЯДРО СТАНУ ВІДСТЕЖУВАНИХ ПЕРСОНАЖІВ — УСІ СЛОТИ ОБОВ’ЯЗКОВІ\n{\"names\":{\"j\":\"Юлія\"},\"core\":{\"j\":{\"clothing\":{\"value\":null,\"source\":null,\"reader_unknown\":false},\"carried\":{\"value\":null,\"source\":null,\"reader_unknown\":false},\"location\":{\"value\":null,\"source\":null,\"reader_unknown\":false},\"body\":{\"value\":null,\"source\":null,\"reader_unknown\":false},\"company\":{\"value\":null,\"source\":null,\"reader_unknown\":false}}}}\n\nАКТИВНІ ЛІНІЇ — ДЛЯ КОЖНОЇ ОБОВ’ЯЗКОВЕ open/closed\n[]\n\nЧИННІ ТВЕРДЖЕННЯ — MUTABLE ДЛЯ UPDATE/RETIRE, IMMUTABLE ЛИШЕ ДЛЯ УНИКНЕННЯ ПОВТОРІВ\n{\"mutable\":[{\"claim_id\":\"mc_0bf4db24bb1212fd67cd69f8\",\"category\":\"character_states\",\"text\":\"Юлія в синьому\",\"character_ids\":[\"j\"]},{\"claim_id\":\"mc_262082d5f683409fbc7412ed\",\"category\":\"character_states\",\"text\":\"Один монітор\",\"character_ids\":[]}],\"immutable\":[{\"category\":\"facts\",\"text\":\"Маяк видно\"}]}\n\nДОЗВОЛЕНІ CHARACTER_IDS ДЛЯ НОВИХ СТАНІВ\n[\"j\"]\n\nДОЗВОЛЕНІ LOCATION_IDS: додайте до нового запису location_ids місць цієї сцени, яких він стосується (порожній список — запис не про місце)\n{\"loc_8c3c6e4783254f22\":\"Дім\",\"loc_5ba87bb5bf1244d9\":\"Дім / кухня\"}\n\nДОЗВОЛЕНІ PARTICIPANT_IDS: додайте до нового факту, лінії чи події хронології participant_ids усіх персонажів, які діють у записі чи про яких у ньому йдеться (порожній список — якщо таких немає). Словник ID → ім’я:\n{\"j\":\"Юлія\"}\n\nПОТОЧНА ПРОЗА [version_id=00000000000000120000000000abcdef] — НУМЕРОВАНІ ФРАГМЕНТИ\n[f000001]\nЮлія чекала.",
  "input_refs": [
   "00000000000000080000000000abcdef",
   "000000000000000a0000000000abcdef",
@@ -161,8 +161,8 @@
   "00000000000000150000000000abcdef"
  ],
  "accepted_stale_prose_ids": [],
- "fingerprint": "c62438bcd58a72c488f2ecab5660e6af4e3a9fd4c918cc625fe751f046a2273e",
- "estimated_tokens": 2779,
+ "fingerprint": "16578dfa5d1215003e10624453c79ddd39f5ab9277e56198f086e3cbd6320bcc",
+ "estimated_tokens": 2455,
  "estimate_method": "utf8_body_conservative",
  "api_request": {
   "model": "fake",
@@ -173,7 +173,7 @@
    },
    {
     "role": "user",
-    "content": "ЯДРО СТАНУ ВІДСТЕЖУВАНИХ ПЕРСОНАЖІВ — УСІ СЛОТИ ОБОВ’ЯЗКОВІ\n{\"names\":{\"j\":\"Юлія\"},\"core\":{\"j\":{\"clothing\":{\"value\":null,\"source\":null,\"reader_unknown\":false},\"carried\":{\"value\":null,\"source\":null,\"reader_unknown\":false},\"location\":{\"value\":null,\"source\":null,\"reader_unknown\":false},\"body\":{\"value\":null,\"source\":null,\"reader_unknown\":false},\"company\":{\"value\":null,\"source\":null,\"reader_unknown\":false}}}}\n\nАКТИВНІ ЛІНІЇ — ДЛЯ КОЖНОЇ ОБОВ’ЯЗКОВЕ open/closed\n[]\n\nЧИННІ ТВЕРДЖЕННЯ — MUTABLE ДЛЯ UPDATE/RETIRE, IMMUTABLE ЛИШЕ ДЛЯ УНИКНЕННЯ ПОВТОРІВ\n{\"mutable\":[{\"claim_id\":\"mc_0bf4db24bb1212fd67cd69f8\",\"category\":\"character_states\",\"text\":\"Юлія в синьому\",\"character_ids\":[\"j\"]},{\"claim_id\":\"mc_262082d5f683409fbc7412ed\",\"category\":\"character_states\",\"text\":\"Один монітор\",\"character_ids\":[]}],\"immutable\":[{\"category\":\"facts\",\"text\":\"Маяк видно\"}]}\n\nДОЗВОЛЕНІ CHARACTER_IDS ДЛЯ НОВИХ СТАНІВ\n[\"j\"]\n\nДОЗВОЛЕНІ LOCATION_IDS: додайте до нового запису location_ids місць цієї сцени, яких він стосується (порожній список — запис не про місце) Обстановку місця, що може змінитися (речі, меблі, освітлення, стан дверей), записуй станом без персонажів (character_ids []) з location_ids; зміну обстановки — update цього стану, а не новий запис.\n{\"loc_8c3c6e4783254f22\":\"Дім\",\"loc_5ba87bb5bf1244d9\":\"Дім / кухня\"}\n\nДОЗВОЛЕНІ PARTICIPANT_IDS: додайте до нового факту, лінії чи події хронології participant_ids усіх персонажів, які діють у записі чи про яких у ньому йдеться (порожній список — якщо таких немає). Словник ID → ім’я:\n{\"j\":\"Юлія\"}\n\nПОТОЧНА ПРОЗА [version_id=00000000000000120000000000abcdef] — НУМЕРОВАНІ ФРАГМЕНТИ\n[f000001]\nЮлія чекала."
+    "content": "ЯДРО СТАНУ ВІДСТЕЖУВАНИХ ПЕРСОНАЖІВ — УСІ СЛОТИ ОБОВ’ЯЗКОВІ\n{\"names\":{\"j\":\"Юлія\"},\"core\":{\"j\":{\"clothing\":{\"value\":null,\"source\":null,\"reader_unknown\":false},\"carried\":{\"value\":null,\"source\":null,\"reader_unknown\":false},\"location\":{\"value\":null,\"source\":null,\"reader_unknown\":false},\"body\":{\"value\":null,\"source\":null,\"reader_unknown\":false},\"company\":{\"value\":null,\"source\":null,\"reader_unknown\":false}}}}\n\nАКТИВНІ ЛІНІЇ — ДЛЯ КОЖНОЇ ОБОВ’ЯЗКОВЕ open/closed\n[]\n\nЧИННІ ТВЕРДЖЕННЯ — MUTABLE ДЛЯ UPDATE/RETIRE, IMMUTABLE ЛИШЕ ДЛЯ УНИКНЕННЯ ПОВТОРІВ\n{\"mutable\":[{\"claim_id\":\"mc_0bf4db24bb1212fd67cd69f8\",\"category\":\"character_states\",\"text\":\"Юлія в синьому\",\"character_ids\":[\"j\"]},{\"claim_id\":\"mc_262082d5f683409fbc7412ed\",\"category\":\"character_states\",\"text\":\"Один монітор\",\"character_ids\":[]}],\"immutable\":[{\"category\":\"facts\",\"text\":\"Маяк видно\"}]}\n\nДОЗВОЛЕНІ CHARACTER_IDS ДЛЯ НОВИХ СТАНІВ\n[\"j\"]\n\nДОЗВОЛЕНІ LOCATION_IDS: додайте до нового запису location_ids місць цієї сцени, яких він стосується (порожній список — запис не про місце)\n{\"loc_8c3c6e4783254f22\":\"Дім\",\"loc_5ba87bb5bf1244d9\":\"Дім / кухня\"}\n\nДОЗВОЛЕНІ PARTICIPANT_IDS: додайте до нового факту, лінії чи події хронології participant_ids усіх персонажів, які діють у записі чи про яких у ньому йдеться (порожній список — якщо таких немає). Словник ID → ім’я:\n{\"j\":\"Юлія\"}\n\nПОТОЧНА ПРОЗА [version_id=00000000000000120000000000abcdef] — НУМЕРОВАНІ ФРАГМЕНТИ\n[f000001]\nЮлія чекала."
    }
   ],
   "max_tokens": 2048,
@@ -181,15 +181,15 @@
   "stream": true
  },
  "token_estimate": {
-  "input_tokens": 2779,
+  "input_tokens": 2455,
   "method": "utf8_body_conservative",
   "confidence": "heuristic",
   "profile_id": null,
   "reasons": [
    "no_active_profile"
   ],
-  "request_hash": "79225a5cca5f7ae4a46694b24bd2fab42e6ff8c6f23eddafe600a966fbb735ac",
-  "body_bytes": 2523,
+  "request_hash": "3ce4c23398dfb7f33549c032beed70b5c8196241441eb4f3dd5a45843ce9d40e",
+  "body_bytes": 2199,
   "identity": "f61918b7765fa8dbbeef2ecb83ddfd507969cea9ab6175dce525ff873411d366"
  },
  "fragments": {
@@ -217,9 +217,9 @@
    },
    {
     "kind": "other",
-    "characters": 1136,
-    "request_bytes": 1700,
-    "estimated_tokens": 1700
+    "characters": 938,
+    "request_bytes": 1376,
+    "estimated_tokens": 1376
    },
    {
     "kind": "memory",
@@ -240,15 +240,15 @@
     "estimated_tokens": 419
    }
   ],
-  "request_bytes": 2523,
-  "estimated_input_tokens": 2779,
+  "request_bytes": 2199,
+  "estimated_input_tokens": 2455,
   "method": "utf8_body_conservative",
   "confidence": "heuristic",
   "context_tokens": 32768,
   "output_reserve": 2048,
   "input_budget": 30720,
   "max_input_chars": 80000,
-  "input_characters": 1644,
+  "input_characters": 1446,
   "allocation": "proportional_json_bytes_not_tokenizer"
  },
  "policy_role": null,

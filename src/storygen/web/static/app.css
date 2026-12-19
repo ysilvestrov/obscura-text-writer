@@ -782,11 +782,15 @@ body.ghost-open #notice { z-index: 70; }
 .memory-locations-link{margin-top:1.5rem;border-top:1px solid var(--border-color);padding-top:1rem}
 .location-row{margin:.75rem 0}
 .location-row>p{margin:.25rem 0}
-.location-description textarea{width:100%;box-sizing:border-box;min-height:4.5rem;height:auto}
-.location-description[open]>summary .location-preview{display:none}
-.location-memory{margin-top:.5rem}
-.location-memory-row{margin:.35rem 0;overflow-wrap:anywhere}
-.location-memory-row p{margin:0}
+.location-entries{margin-top:.5rem}
+.location-entries h3{font-size:1rem;margin:.5rem 0 .25rem}
+.location-entry{margin:.35rem 0;overflow-wrap:anywhere}
+.location-entry p,.location-conflict{margin:0;overflow-wrap:anywhere}
+.location-entry-form{display:flex;flex-wrap:wrap;gap:.5rem;align-items:flex-end;margin:.35rem 0}
+.location-entry-field{display:flex;flex-direction:column;gap:.15rem;min-width:0}
+.location-entry-field input{width:min(28rem,100%);box-sizing:border-box}
+.location-entry-form .location-entry-field:has(input){flex:1 1 16rem}
+.location-entry-field[hidden]{display:none}
 .location-suggestion{margin:.5rem 0}
 
 /* SERIES-S07: series screen (variant B) */

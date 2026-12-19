@@ -1,0 +1,171 @@
+"""LOCATION-ENTRIES: the stable setting of a place (aspect + text + availability + origin) on a location card."""
+import re
+import unicodedata
+from collections.abc import Mapping, Sequence
+from typing import TYPE_CHECKING, Literal
+
+from pydantic import Field, model_validator
+
+from .domain import DomainModel
+from .locations import canonical
+
+if TYPE_CHECKING:
+    from .storage.locations import StoryLocation
+
+ASPECTS = ('layout','floor','walls','ceiling','windows','doors','furniture','appliances','lighting','finish',
+           'smell_sound','general')
+SINGLE_ASPECTS = frozenset({'floor','walls','ceiling'})
+ASPECT_LABELS = {
+    'uk':dict(zip(ASPECTS,('планування','покриття підлоги','стіни','стеля','вікна','двері','меблі','техніка',
+                           'освітлення','оздоблення','запах і звук','загальне'))),
+    'en':dict(zip(ASPECTS,('layout','floor covering','walls','ceiling','windows','doors','furniture','appliances',
+                           'lighting','finish','smell and sound','general'))),
+}
+ENTRY_TEXT_LIMIT = 300
+GENERAL_TEXT_LIMIT = 2000
+ENTRIES_PER_CARD = 200
+SOURCES_PER_ENTRY = 20
+
+
+class EntrySource(DomainModel):
+    scene_id: str
+    quote: str
+
+
+class LocationEntry(DomainModel):
+    id: str = Field(min_length=1)
+    aspect: Literal[*ASPECTS]
+    text: str = Field(min_length=1)
+    availability: Literal['timeless','from_scene']
+    available_from_scene_id: str | None = None
+    origin: Literal['imported','author','model','memory']
+    sources: list[EntrySource] = Field(default_factory=list,max_length=SOURCES_PER_ENTRY,exclude_if=lambda value: not value)
+
+    @model_validator(mode='after')
+    def valid_entry(self):
+        if not self.id.strip() or not self.text.strip():raise ValueError('Порожня відомість місця')
+        limit=GENERAL_TEXT_LIMIT if self.aspect=='general' else ENTRY_TEXT_LIMIT
+        if len(self.text)>limit:raise ValueError(f'Відомість місця довша за {limit} знаків')
+        if (self.availability=='from_scene')!=bool(self.available_from_scene_id):
+            raise ValueError('Оберіть першу сцену лише для from_scene')
+        if self.origin in ('model','memory') and not self.sources:
+            raise ValueError('Відомість моделі чи пам’яті потребує джерела')
+        return self
+
+
+class LocationConflict(DomainModel):
+    id: str = Field(min_length=1)
+    aspect: Literal['floor','walls','ceiling']
+    entry_id: str = Field(min_length=1)
+    text: str
+    quote: str
+    scene_id: str | None = None
+    origin: Literal['imported','model','memory']
+    status: Literal['open','kept'] = 'open'
+
+
+def norm(text: str) -> str:
+    text=unicodedata.normalize('NFC',text or '')
+    text=re.sub(r'[‐-―−-]','-',text);text=re.sub(r"[’ʼ'`]","'",text);text=re.sub(r'[«»„“”"*_#]','',text)
+    return re.sub(r'\s+',' ',text).strip().strip(' .…').lower()
+
+
+def anchor_position(entry: LocationEntry, positions: Mapping[str,int]) -> int | None:
+    """-1 for a timeless entry; the position of the anchor scene; None when it is not among the active scenes."""
+    if entry.availability=='timeless':return -1
+    return positions.get(entry.available_from_scene_id)
+
+
+def merge_group(cards: Mapping[str,'StoryLocation'], card_id: str) -> list[str]:
+    """The canonical card first, then the cards merged into it (also through other merged cards), by id."""
+    merged={c.id:c.merged_into for c in cards.values()}
+    return [card_id]+sorted(i for i in cards if i!=card_id and canonical(merged,i)==card_id)
+
+
+def merge_disagreements(cards: Mapping[str,'StoryLocation'], card_id: str) -> set[str]:
+    """Single-valued aspects with a merge disagreement under the canonical card `card_id`: two cards of the merge group
+    have entries of the aspect and the sets of their normalized texts are not all equal (identical histories do not
+    disagree). Every entry counts whatever its anchor (also one in the
+    trash), so the answer does not depend on scenes or their positions."""
+    texts={}   # aspect -> card id -> normalized texts
+    for gid in merge_group(cards,card_id):
+        for entry in (cards[gid].entries if gid in cards else ()):
+            if entry.aspect in SINGLE_ASPECTS:texts.setdefault(entry.aspect,{}).setdefault(gid,set()).add(norm(entry.text))
+    return {aspect for aspect,per_card in texts.items() if len(per_card)>1 and len({frozenset(v) for v in per_card.values()})>1}
+
+
+def current_entries(cards: Mapping[str,'StoryLocation'], card_ids: Sequence[str], positions: Mapping[str,int],
+                    position: int) -> dict[str,list[LocationEntry]]:
+    """Entries available to a scene at `position` for each canonical card (its own and those of cards merged into it).
+    A single-valued aspect keeps one entry: the available one with the latest anchor. While the aspect has a merge
+    disagreement (`merge_disagreements`): when the target has its own entries of the aspect with an active anchor, only they count (the latest
+    available one; none available yet means nothing); otherwise the group entry with the earliest anchor among all of
+    them, shown only once it is available. Ties on an anchor go by entry id (arbitrary but stable); an entry whose anchor
+    is in the trash is never picked."""
+    result={}
+    for cid in card_ids:
+        group=merge_group(cards,cid);split=merge_disagreements(cards,cid)
+        every=[]   # (aspect index, anchor, entry id, entry, card id); anchors of trashed scenes are left out
+        for gid in group:
+            for entry in (cards[gid].entries if gid in cards else ()):
+                anchor=anchor_position(entry,positions)
+                if anchor is not None:every.append((ASPECTS.index(entry.aspect),anchor,entry.id,entry,gid))
+        every.sort(key=lambda f:f[:3])
+        found=[f for f in every if f[1]<=position]
+        kept=[f for f in found if ASPECTS[f[0]] not in SINGLE_ASPECTS]
+        for aspect in SINGLE_ASPECTS:
+            items=[f for f in found if ASPECTS[f[0]]==aspect]
+            if aspect not in split:
+                if items:kept.append(items[-1])
+                continue
+            own_card=any(e.aspect==aspect and anchor_position(e,positions) is not None
+                         for e in (cards[cid].entries if cid in cards else ()))
+            if own_card:
+                own=[f for f in items if f[4]==cid]
+                if own:kept.append(own[-1])
+                continue
+            earliest=next((f for f in every if ASPECTS[f[0]]==aspect),None)
+            if earliest is not None and earliest[1]<=position:kept.append(earliest)
+        kept.sort(key=lambda f:f[:3])
+        result[cid]=[f[3] for f in kept]
+    return result
+
+
+def kept_rows(rows: Sequence[tuple[str,list[LocationEntry]]], limit: int = 2000) -> list[tuple[str,list[LocationEntry]]]:
+    """The entries shown under `limit`, as the same (path, entries) rows (a row whose entries were all removed keeps
+    its path with an empty list). Only the entry texts count towards `limit` (not the headers, labels or prefixes).
+    Over the limit entries are removed one by one until the rest fits, in the order: `general` of ancestor rows,
+    `general` of own rows, other entries of ancestor rows, non-single-valued entries of own rows, single-valued
+    entries of own rows; within a tier from the end of the display order. A row is an ancestor when the path of
+    another shown row starts with its path and " / ". The prompt, the snapshot selector, the dependent scenes and MCP
+    all read this one set."""
+    paths=[path for path,_ in rows]
+    ancestor=[any(other.startswith(path+' / ') for other in paths) for path in paths]
+    def tier(r,entry):
+        if ancestor[r]:return 1 if entry.aspect=='general' else 3
+        if entry.aspect=='general':return 2
+        return 5 if entry.aspect in SINGLE_ASPECTS else 4
+    shown=[(r,k) for r,(_,entries) in enumerate(rows) for k in range(len(entries))]   # display order
+    used=sum(len(rows[r][1][k].text) for r,k in shown)
+    removed=set()
+    while used>limit:
+        _,(r,k)=max(((i,x) for i,x in enumerate(shown) if x not in removed),
+                    key=lambda p:(-tier(p[1][0],rows[p[1][0]][1][p[1][1]]),p[0]))
+        removed.add((r,k));used-=len(rows[r][1][k].text)
+    return [(path,[entry for k,entry in enumerate(entries) if (r,k) not in removed]) for r,(path,entries) in enumerate(rows)]
+
+
+def location_lines(rows: Sequence[tuple[str,list[LocationEntry]]], language: str, limit: int = 2000) -> list[str]:
+    """"— path" lines with "  · label: text" entry lines of `kept_rows` under them, in the usual order; the entries
+    removed by the limit are summed up in one closing line."""
+    labels=ASPECT_LABELS['en' if language=='en' else 'uk']
+    kept=kept_rows(rows,limit)
+    lines=[]
+    for path,entries in kept:
+        lines.append(f'— {path}')
+        lines+=[f'  · {labels[entry.aspect]}: {entry.text}' for entry in entries]
+    removed=sum(len(entries) for _,entries in rows)-sum(len(entries) for _,entries in kept)
+    if removed:
+        from .generation.context_labels import label
+        lines.append(label('location_entries_more','en' if language=='en' else 'uk',count=removed))
+    return lines

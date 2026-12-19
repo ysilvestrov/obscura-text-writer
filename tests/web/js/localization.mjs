@@ -14,6 +14,13 @@ const labels={get name(){return t('ui.save')}};let tuple=labelEntries(labels)[0]
 uiText(output,'textContent',()=>tuple);await setLocale('en');assert.equal(output.textContent,'Save');
 assert.equal(diagnostic('Матеріал не знайдено'),'Material not found');
 assert.equal(diagnostic('<b>Рукопис автора</b>'),'<b>Рукопис автора</b>');
+// LOCATION-ENTRIES: refusals of the entries API arrive in Ukrainian and show in the page's language.
+assert.deepEqual(['Невідомий аспект','Порожня відомість','Відомість — один рядок','Відомість задовга','У картці вже 200 відомостей',
+  'Сцена недоступна','Відомість не знайдено','Картку злито','Для цього аспекту вже є відомість із тим самим початком; змініть її',
+  'Така відомість уже є','Невідома локація'].map(diagnostic),['Unknown aspect','The entry is empty',
+  'An entry is a single line','The entry is too long','The card already has 200 entries','The scene is not available',
+  'Entry not found','The card has been merged','This aspect already has an entry with the same start; change that one',
+  'This entry already exists','Unknown location']);
 
 const catalog=(await import('../../../src/storygen/web/static/i18n.json',{with:{type:'json'}})).default;
 const paramKey=Object.keys(catalog.uk).find(k=>catalog.uk[k]==='{p0}: {p1} · було: {p2}; тепер: {p3}');

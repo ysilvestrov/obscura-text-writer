@@ -2,6 +2,7 @@ import json
 import sqlite3
 import pytest
 from storygen.domain import StoryCreate, SceneCreate, RevisionConflict
+from storygen.storage.database import SCHEMA_VERSION
 from storygen.storage.repository import Repository
 
 
@@ -79,4 +80,4 @@ def test_existing_database_migrates_without_changing_content(tmp_path):
     repo=Repository(tmp_path)
     assert repo.get_story('old').revision==7
     assert repo.get_story('old').trashed_at is None
-    with repo.db.connection() as db:assert db.execute('PRAGMA user_version').fetchone()[0]==7
+    with repo.db.connection() as db:assert db.execute('PRAGMA user_version').fetchone()[0]==SCHEMA_VERSION

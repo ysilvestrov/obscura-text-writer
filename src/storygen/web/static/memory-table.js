@@ -3,16 +3,6 @@ import {createTextEditor} from './text-editor.js';
 import {installCoreReview,confirmUnsaved} from './core-review.js';
 import {kindMenu,kindLegend} from './memory-kind-menu.js';
 import {live,t,msg,labelEntries,getLocale,uiText,uiAttr,uiHTML,diagnostic} from './i18n.js';
-// LOCATION-DETAILS-S04 (Р24): the one button of a row for the place-detail mark; null when the record has no place detail.
-export function placeDetailAction(row){
-  if(row.place_detail==null)return null;
-  const mode=row.place_detail,rule=!!row.place_detail_rule;
-  let label,next,detail;
-  if(mode==='hidden'){label='location_details.restore';next=rule||!row.place_detail_markable?'auto':'shown';detail=false;}
-  else if(mode==='shown'||rule){label='location_details.hide';next=rule?'hidden':'auto';detail=true;}
-  else{label='location_details.mark';next='shown';detail=false;}
-  return {label,mode:next,disabled:!row.place_detail_markable&&next!=='auto',detail};
-}
 export function installMemoryTable({state,api,json,notice,refresh,loadBuffer}){
   const panel=document.querySelector('#memory-view');
   if(!panel)return {active:()=>false,save:async()=>{}};
@@ -87,34 +77,13 @@ export function installMemoryTable({state,api,json,notice,refresh,loadBuffer}){
     if(visible&&!advanced)saveButton.disabled=loading||state.saving||!data?.can_save||!state.dirty;
     else if(visible&&advanced)saveButton.disabled=loading||state.saving;
   }
-  let kindBusy=false,detailBusy=false,factBusy=false,refocusClaim=null,refocusFact=null;
-  function placeDetailControls(row,content){
-    // LOCATION-DETAILS-S04: the mark is saved at once with CAS on the story revision, like the type mark (not via Save).
-    const action=placeDetailAction(row);if(!action)return;
-    if(action.detail){const flag=node('p',live(()=>t('location_details.detail')));flag.className='hint memory-place-detail';content.append(flag);}
-    if(row.place_detail_hidden_at?.length){const gone=node('p',live(()=>t('memory.place_detail_hidden_at',{p0:row.place_detail_hidden_at.join('; ')})));gone.className='hint memory-place-detail-hidden';content.append(gone);}
-    const button=node('button',live(()=>t(action.label)));button.type='button';button.className='secondary';
-    button.disabled=action.disabled||state.saving||detailBusy||kindBusy||factBusy||data?.story_revision==null;
-    if(action.disabled)uiAttr(button,'title',()=>t('memory.place_detail_closed'));
-    button.onclick=async()=>{
-      if(detailBusy||kindBusy||factBusy||state.saving||action.disabled)return;
-      const snapshot=data,captured=currentKey();detailBusy=true;draw();
-      try{
-        const res=await api(`/api/stories/${snapshot.scene.story_id}/location-details/${row.claim_id}`,json('PUT',{mode:action.mode,expected_revision:snapshot.story_revision}));
-        snapshot.story_revision=res.story_revision;row.place_detail=res.mark?.mode??'auto';notice(t('location_details.saved'));void refresh();
-      }catch(error){
-        notice(diagnostic(error.message),'error');
-        if(currentKey()===captured&&!state.dirty){detailBusy=false;void load();return;}
-      }finally{detailBusy=false;if(data===snapshot)draw();}
-    };
-    content.append(button);
-  }
+  let kindBusy=false,factBusy=false,refocusClaim=null,refocusFact=null;
   function kindControl(row){
     // MEMORY-SELECT-S08: the author's selection mark, saved at once with CAS on the story revision (not via Save).
     const cell=node('td');
     if(row.slot){cell.append(node('span',msg('memory.kind_slot')));return cell;}
-    const control=kindMenu({value:row.kind||'',text:row.text,disabled:state.saving||kindBusy||detailBusy||factBusy||data?.story_revision==null,onPick:async picked=>{
-      if(kindBusy||detailBusy||factBusy||state.saving)return;
+    const control=kindMenu({value:row.kind||'',text:row.text,disabled:state.saving||kindBusy||factBusy||data?.story_revision==null,onPick:async picked=>{
+      if(kindBusy||factBusy||state.saving)return;
       const snapshot=data,captured=currentKey(),kind=picked||null;kindBusy=true;refocusClaim=row.claim_id;draw();
       try{
         const story=await api(`/api/stories/${snapshot.scene.story_id}/memory-kind`,json('PUT',{claim_id:row.claim_id,kind,expected_revision:snapshot.story_revision,scene_id:snapshot.scene.id}));
@@ -142,9 +111,9 @@ export function installMemoryTable({state,api,json,notice,refresh,loadBuffer}){
     const label=()=>t(row.removed?'memory.fact_restore':'memory.fact_remove');
     const button=node('button',live(label));button.type='button';button.className='secondary';
     uiAttr(button,'aria-label',()=>`${label()}: ${row.text}`);
-    button.disabled=state.saving||kindBusy||detailBusy||factBusy||data?.story_revision==null;
+    button.disabled=state.saving||kindBusy||factBusy||data?.story_revision==null;
     button.onclick=async()=>{
-      if(factBusy||kindBusy||detailBusy||state.saving)return;
+      if(factBusy||kindBusy||state.saving)return;
       const snapshot=data,captured=currentKey(),removed=!row.removed;factBusy=true;refocusFact=row.claim_id;draw();
       try{
         const story=await api(`/api/stories/${snapshot.scene.story_id}/memory-facts/${row.claim_id}`,json('PUT',{scene_id:row.scene_id,removed,expected_revision:snapshot.story_revision}));
@@ -184,7 +153,6 @@ export function installMemoryTable({state,api,json,notice,refresh,loadBuffer}){
       if(row.participants?.length){const who=node('p',live(()=>t('memory.participants',{p0:row.participants.join('; ')})));who.className='hint memory-participants';content.append(who);}
       // MEMORY-LOCATIONS-S07: the record's locations, shown only.
       if(row.locations?.length){const where=node('p',live(()=>t('memory.locations',{p0:row.locations.join('; ')})));where.className='hint memory-locations';content.append(where);}
-      placeDetailControls(row,content);
       const kindCell=kindControl(row);
       [choice,content,category,source,kindCell].forEach((td,i)=>uiAttr(td,'data-label',()=>[msg("m_6cf9b3a4b307"),msg("m_461437b0662b"),msg("m_7f3e53d4d224"),msg("m_aca3cc594690"),msg("memory.kind")][i]));
       tr.append(choice,content,category,source,kindCell);body.append(tr);
@@ -214,7 +182,7 @@ export function installMemoryTable({state,api,json,notice,refresh,loadBuffer}){
     const editingSameJson=advanced&&state.scene.id===loadedSceneId&&state.scene.heads.memory===loadedMemoryId;
     // MEMORY-LOCATIONS-S07: a story-level change (locations, summaries, settings) moved the story revision; reload the
     // clean table so its locations, freshness and the revision for type marks are current.
-    const storyMoved=data&&!advanced&&!state.dirty&&!loading&&!kindBusy&&!detailBusy&&!factBusy&&state.view?.story?.revision!=null
+    const storyMoved=data&&!advanced&&!state.dirty&&!loading&&!kindBusy&&!factBusy&&state.view?.story?.revision!=null
       &&data.story_revision!=null&&state.view.story.revision!==data.story_revision;
     if((currentKey()!==key&&!editingSameJson)||storyMoved)void load();
   }

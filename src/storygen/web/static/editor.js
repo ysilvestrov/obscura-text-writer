@@ -170,12 +170,12 @@ document.querySelector('#import-sources').onsubmit=async event=>{
     if(!Array.isArray(result.files))throw new Error(t('imports.unknown'));
     renderImportResults(host,result,{charactersHref:charactersHref()});
     for(const file of result.files||[])if(file.status==='imported'){
-      const input=formElement.elements[file.kind==='source_plan'?'plan':'characters'];if(input)input.value='';
+      const input=formElement.elements[{source_plan:'plan',source_characters:'characters',source_locations:'locations'}[file.kind]];if(input)input.value='';
     }
     try{await refresh();}catch{showImportRefreshWarning(host,refresh);}
   }catch(error){
     const uncertain=sent&&!Array.isArray(error.data?.files)&&(!error.status||error.status>=500);
-    if(uncertain)for(const name of ['plan','characters'])formElement.elements[name].value='';
+    if(uncertain)for(const name of ['plan','characters','locations'])formElement.elements[name].value='';
     renderImportResults(host,error.data||{},{failed:true,uncertain,onRefresh:refresh,error,charactersHref:charactersHref()});
     notice(error.message,'error');
   }finally{
@@ -188,6 +188,6 @@ installSceneTrash(state,refresh,clearSceneBuffer);
 refresh().catch(error=>notice(error.message,'error'));
 
 const importForm=document.querySelector('#import-sources'),importButton=importForm.querySelector?.('button');
-function importAvailability(){if(importButton){importButton.disabled=!(importForm.elements?.plan?.files?.length||importForm.elements?.characters?.files?.length)||state.saving||state.dirty||importBusy;uiText(importButton,"title",()=>(importButton.disabled?t("m_4b050af78972"):''))}}
+function importAvailability(){if(importButton){importButton.disabled=!(importForm.elements?.plan?.files?.length||importForm.elements?.characters?.files?.length||importForm.elements?.locations?.files?.length)||state.saving||state.dirty||importBusy;uiText(importButton,"title",()=>(importButton.disabled?t("m_4b050af78972"):''))}}
 document.querySelector('.importer > summary')?.addEventListener('click',()=>{document.querySelector('.importer').dataset.userOpened='true'});
 importForm.addEventListener('change',importAvailability);document.addEventListener('editor-state-changed',importAvailability);importAvailability();

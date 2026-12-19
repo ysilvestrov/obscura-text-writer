@@ -10,7 +10,7 @@ from ..rating.levels import effective_rating
 def _content(view,story,scene,writer) -> dict:
     scenes=view.list_scenes(story.id)
     characters,character_warnings,_=character_material(view,story,scene)
-    *_,tracked,names,projection=memory_projection(view,story,scene,scenes,story.language,place_details=True)
+    *_,tracked,names,projection=memory_projection(view,story,scene,scenes,story.language)
     from ..generation.context import writer_day_change
     plan=view.read_text(scene.heads['plan']) if scene.heads.get('plan') else scene.beats
     brief=view.read_text(scene.heads['brief']) if scene.heads.get('brief') else None
@@ -23,14 +23,12 @@ def _content(view,story,scene,writer) -> dict:
     from ..narration import narrator_section
     from ..characters.models import load_characters
     narrator,narrator_warnings=narrator_section(scene,load_characters(view.read_text(story.characters_version_id)) if story.characters_version_id else [],story.language,scenes)
-    from ..memory.place_details import SceneDetails
-    from ..storage.locations import scene_cards, view_locations
-    # LOCATION-DETAILS (Р14): the shown details under their places; the omitted ones stay in `memory`.
-    details=projection.place_details or SceneDetails.EMPTY
-    cards=view_locations(view)
-    places=[{'path':cards[id].path,'description':cards[id].description,
-             **({'details':[d.text for d in details.shown[id]]} if details.shown.get(id) else {})}
-            for id in scene_cards(cards,scene.location_ids)]
+    from ..location_entries import kept_rows
+    from ..storage.locations import scene_entry_rows
+    # LOCATION-ENTRIES: the setting entries shown to the scene (those the prompt keeps under its limit) under their
+    # places; a card without shown entries has only its path.
+    places=[{'path':path,**({'entries':[{'aspect':e.aspect,'text':e.text} for e in entries]} if entries else {})}
+            for path,entries in kept_rows(scene_entry_rows(view,scene))]
     return {'instructions':instructions,'instructions_error':instructions_error,'story_id':story.id,'scene_id':scene.id,'title':scene.title,'position':scene.position,'scene_count':len(scenes),
             'plan':plan,'brief':brief,'characters':characters,'character_warnings':list(character_warnings),'memory':projection.text,
             'day_change':writer_day_change(scene,scenes,tracked,names,story.language,story),
@@ -121,7 +119,7 @@ def scene_text(repo,scene_id: str,material: str,offset: int=0,max_chars: int=200
     head=scene.heads.get(material)
     ref=view.get_version(head) if head else None
     if material=='memory':
-        rows=memory_view_from_view(view,scene_id,place_details=False)['rows'] if head else []
+        rows=memory_view_from_view(view,scene_id,fact_rows=False)['rows'] if head else []
         text=json.dumps([{key:row[key] for key in MEMORY_FIELDS} for row in rows],ensure_ascii=False,sort_keys=True) if head else ''
     elif material=='plan' and not head:
         text=scene.beats or ''

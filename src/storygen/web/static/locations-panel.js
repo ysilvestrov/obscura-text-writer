@@ -1,21 +1,24 @@
 // MEMORY-LOCATIONS-S07, S12: the «Locations» page of a story (/stories/{id}/locations, like the characters page; the
 // scene's memory tab only links here). Cards come from «Локація:» lines of scene plans;
-// the author merges look-alikes, splits them back, hides a suggestion, writes a description for the planner and the
-// writer, removes a place a model gave a scene (R-51) and glues a name the parse cut into one (MEMORY-LOCATIONS-S11). Every change is CAS on the story revision; a refused save
-// keeps the typed description.
-import {t,msg,uiText,uiAttr,diagnostic} from './i18n.js';
+// the author merges look-alikes, splits them back, hides a suggestion, adds, edits and deletes the setting entries of a
+// card for the planner and the writer (LOCATION-ENTRIES), removes a place a model gave a scene (R-51) and glues a name the
+// parse cut into one (MEMORY-LOCATIONS-S11). Every change is CAS on the story revision; a refused save keeps the typed entry.
+import {t,msg,uiText,uiAttr,diagnostic,getLocale} from './i18n.js';
 import {api,json,notice} from './api.js';
 import {confirmDialog} from './dialogs.js';
 import {offerInvalidation} from './link-invalidation.js';
 import {returnLink} from './workspace-links.js';
-import {glueOptions,glueRows,hasDrafts,liveDrafts,locationRows,memoryRows,mergeTargets,suggestionRows} from './locations.js';
+import {ASPECTS,aspectLabel,conflictRows,disagreementLabels,entryAnchor,entryBody,entryDraft,entryGroups,glueOptions,glueRows,hasDrafts,
+  liveDrafts,locationRows,mergeTargets,sameValues,suggestionRows} from './locations.js';
 
 const page=document.querySelector('#locations-page');
 const storyId=page?.dataset.storyId||null;
 let data=null,choosing=null,gluing=null,busy=false;
 let epoch=0;  // bumped by every change: a list read before it is stale and dropped
-const drafts=new Map();  // card id -> typed description not saved yet
-const memoryOpen=new Map();  // card id -> the author's own choice for its memory block (acting in it opens it); otherwise open while it has details
+const drafts=new Map();  // '<card>/<entry>' or '<card>/new' -> typed entry values not saved yet (entryDraft shape)
+const editing=new Set();  // '<card>/<entry>': entries whose edit form is open
+const adding=new Set();  // card ids whose «Add an entry» form the author opened
+let scenes=[];  // active scenes of the story, for «from scene N» and the scene picker
 
 const node=(tag,render,className)=>{const n=document.createElement(tag);if(className)n.className=className;if(render)uiText(n,'textContent',render);return n};
 function button(render,onclick,primary=false){const b=node('button',render,primary?'':'secondary');b.type='button';b.disabled=busy;b.onclick=onclick;return b}
@@ -23,56 +26,105 @@ function box(){
   return page?.querySelector('#story-locations')||null;
 }
 
-function description(row){
-  const wrap=node('details',null,'location-description');
-  if(drafts.has(row.id))wrap.open=true;
-  const summary=node('summary',()=>t('locations.description'));
-  if(row.description)summary.append(node('span',()=>': '+row.description,'location-preview'));  // hidden while open
-  wrap.append(summary);
-  const area=document.createElement('textarea');area.rows=3;area.maxLength=2000;area.value=drafts.get(row.id)??row.description;
-  uiAttr(area,'aria-label',()=>t('locations.description')+' — '+row.path);
-  const counter=node('p',()=>t('locations.counter',{p0:area.value.length}),'hint');
-  area.oninput=()=>{
-    if(area.value===row.description)drafts.delete(row.id);else drafts.set(row.id,area.value);counter.textContent=t('locations.counter',{p0:area.value.length});
-    // Р23: moving a detail while a description is unsaved would lose one of the two texts.
-    for(const b of area.closest('.location-row')?.querySelectorAll('.location-memory button[data-kind="move"]')||[]){b.disabled=busy||drafts.has(row.id);uiAttr(b,'title',()=>drafts.has(row.id)?t('location_details.move_draft'):'')}
+function field(render,control){const label=node('label',null,'location-entry-field');label.append(node('span',render),control);return label}
+
+// LOCATION-ENTRIES: the form of a new entry (entry null) or of an edit. Typed values live in `drafts`, so a redraw, a
+// refused save or a 409 reload keeps them.
+function entryForm(row,entry){
+  const key=`${row.id}/${entry?entry.id:'new'}`,values=drafts.get(key)??entryDraft(row.id,entry);
+  const form=node('form',null,'location-entry-form');form.dataset.key=key;
+  const aspect=document.createElement('select');
+  for(const value of ASPECTS){const o=node('option',()=>aspectLabel(value,getLocale()));o.value=value;aspect.append(o)}
+  aspect.value=values.aspect;
+  const text=document.createElement('input');text.type='text';text.value=values.text;
+  const availability=document.createElement('select');
+  for(const value of ['timeless','from_scene']){const o=node('option',()=>t('locations.entry.'+value));o.value=value;availability.append(o)}
+  availability.value=values.availability;
+  const scene=document.createElement('select');
+  const none=node('option',()=>t('locations.entry.scene_none'));none.value='';scene.append(none);
+  for(const item of scenes){const o=node('option',()=>`${item.position+1}. ${item.title}`);o.value=item.id;scene.append(o)}
+  scene.value=scenes.some(item=>item.id===values.scene)?values.scene:'';  // a scene in the trash is not offered: the author picks again
+  const sceneField=field(()=>t('locations.entry.scene'),scene);
+  // An edit is saved only after the author changes the form as it was shown (a scene in the trash already shows as none):
+  // a migrated multi-line entry is shown on one line, and an untouched one is never rewritten.
+  const shown=entry?{...entryDraft(row.id,entry)}:null;
+  if(shown)shown.scene=scenes.some(item=>item.id===shown.scene)?shown.scene:'';
+  const typedValues=()=>({card:row.id,entry:entry?entry.id:null,aspect:aspect.value,text:text.value,availability:availability.value,scene:scene.value});
+  const submit=node('button',()=>t(entry?'locations.entry.save':'locations.entry.add_do'));submit.type='submit';
+  const showState=()=>{
+    text.maxLength=aspect.value==='general'?2000:300;sceneField.hidden=availability.value!=='from_scene';
+    submit.disabled=busy||!!shown&&sameValues(typedValues(),shown);
   };
-  const actions=node('div',null,'actions');actions.append(button(()=>t('locations.save'),()=>save(row,area.value),true));
-  wrap.append(area,counter,actions);
-  return wrap;
+  const sync=()=>{
+    const typed=typedValues();
+    if(liveDrafts(new Map([[key,typed]]),data).size)drafts.set(key,typed);else drafts.delete(key);
+    showState();
+  };
+  showState();
+  aspect.onchange=sync;text.oninput=sync;availability.onchange=sync;scene.onchange=sync;
+  const actions=node('div',null,'actions');actions.append(submit);
+  if(entry)actions.append(button(()=>t('locations.cancel'),()=>{editing.delete(key);drafts.delete(key);draw()}));
+  form.onsubmit=event=>{event.preventDefault();void saveEntry(row,entry,key,entryBody({aspect,text,availability,scene}))};
+  form.append(field(()=>t('locations.entry.aspect'),aspect),field(()=>t('locations.entry.text')+' — '+row.path,text),
+    field(()=>t('locations.entry.availability'),availability),sceneField,actions);
+  return form;
 }
 
-// LOCATION-DETAILS-S04: what memory knows about the card. Record text and the source come as text, never as HTML.
-function memoryBlock(row){
-  const card=data?.locations?.find(c=>c.id===row.id);
-  const blocks=memoryRows(storyId,card,drafts.has(row.id));
-  const rows=[...blocks.details,...blocks.hidden,...blocks.others];
-  if(!rows.length)return null;
-  const wrap=node('details',null,'location-memory');const byDefault=blocks.details.length>0;
-  wrap.open=memoryOpen.has(row.id)?memoryOpen.get(row.id):byDefault;
-  // The toggle event also follows our own `open` above: only a change from the state it was drawn in is the author's.
-  let known=wrap.open;
-  wrap.addEventListener('toggle',()=>{if(wrap.open!==known){known=wrap.open;memoryOpen.set(row.id,known)}});
-  wrap.append(node('summary',()=>t('locations.memory',{p0:rows.length})));
-  const labels={detail:'location_details.detail',moved:'location_details.moved_label',hidden:'location_details.hidden'};
-  for(const record of rows){
-    const entry=node('div',null,'location-memory-row');entry.dataset.claim=record.claimId;entry.dataset.state=record.state;
-    const line=node('p');line.append(node('span',()=>record.text,'location-memory-text'));
-    if(labels[record.state])line.append(document.createTextNode(' '),node('span',()=>t(labels[record.state]),'hint location-memory-state'));
-    if(record.source){
-      line.append(document.createTextNode(' '));
-      const link=node('a',()=>t('locations.memory_source',{p0:record.source}),'hint');if(record.href)link.href=record.href;line.append(link);
-    }
-    entry.append(line);
-    const actions=node('div',null,'actions');
-    for(const action of record.actions){
-      const b=button(()=>t('location_details.'+action.kind),()=>act(row,action));
-      if(action.kind==='move'){b.dataset.kind='move';b.disabled=busy||action.disabled;uiAttr(b,'title',()=>drafts.has(row.id)?t('location_details.move_draft'):'')}
-      actions.append(b);
-    }
-    entry.append(actions);wrap.append(entry);
+function anchorText(entry){
+  const anchor=entryAnchor(entry,scenes);
+  if(anchor.kind==='from_scene')return anchor.label?t('locations.entry.from_scene_n',{p0:anchor.label}):t('locations.entry.from_scene');
+  return t(anchor.kind==='trashed'?'locations.entry.trashed':'locations.entry.timeless');
+}
+
+// LOCATION-ENTRIES: the entries of a card by aspect, the merge disagreement of a target and the open conflicts (shown
+// only; their actions come with PR 2). Entry text comes as text, never as HTML.
+function entriesBlock(row){
+  const wrap=node('div',null,'location-entries');
+  if(row.disagreements.length)wrap.append(node('p',()=>t('locations.disagreement',{p0:disagreementLabels(row,getLocale()).join(', ')}),'location-disagreement'));
+  if(row.conflicts.length){
+    const box=node('div',null,'location-conflicts');box.append(node('h3',()=>t('locations.conflict.title')));
+    row.conflicts.forEach((conflict,index)=>{
+      const line=node('p',()=>{const c=conflictRows(row,getLocale())[index];
+        return t(c.quote?'locations.conflict.row':'locations.conflict.row_plain',{p0:c.label,p1:c.existing,p2:c.text,p3:c.quote})},'location-conflict');
+      line.dataset.conflict=conflict.id;box.append(line);
+    });
+    box.append(node('p',()=>t('locations.conflict.later'),'hint'));wrap.append(box);
   }
-  if(blocks.more>0)wrap.append(node('p',()=>t('locations.memory_more',{p0:blocks.more}),'hint'));
+  const groups=entryGroups(row,getLocale());
+  if(!groups.length)wrap.append(node('p',()=>t('locations.entries_none'),'hint'));
+  for(const group of groups){
+    const box=node('div',null,'location-entry-group');box.dataset.aspect=group.aspect;
+    box.append(node('h3',()=>aspectLabel(group.aspect,getLocale())));
+    for(const entry of group.entries){
+      const key=`${row.id}/${entry.id}`;
+      if(editing.has(key)){box.append(entryForm(row,entry));continue}
+      const item=node('div',null,'location-entry');item.dataset.entry=entry.id;
+      if(entry.anchor_trashed)item.dataset.trashed='true';
+      const line=node('p');
+      line.append(node('span',()=>entry.text,'location-entry-text'),document.createTextNode(' · '),
+        node('span',()=>anchorText(entry)+' · '+t('locations.entry.origin.'+entry.origin),'hint location-entry-meta'));
+      // Every entry has the same two buttons: their names say which entry they act on.
+      const edit=button(()=>t('locations.entry.edit'),()=>{editing.add(key);draw()});
+      uiAttr(edit,'aria-label',()=>t('locations.entry.edit_named',{p0:entry.text}));
+      const remove=button(()=>t('locations.entry.delete'),()=>deleteEntry(row,entry));
+      uiAttr(remove,'aria-label',()=>t('locations.entry.delete_named',{p0:entry.text}));
+      const actions=node('div',null,'actions');actions.append(edit,remove);
+      item.append(line,actions);box.append(item);
+    }
+    wrap.append(box);
+  }
+  if(row.editable){
+    // The form (with a picker of every scene) is built only while open: a long book has many cards.
+    const add=node('details',null,'location-entry-add');add.open=adding.has(row.id)||drafts.has(`${row.id}/new`);
+    add.append(node('summary',()=>t('locations.entry.add')));if(add.open)add.append(entryForm(row,null));
+    // The toggle event also follows our own `open` above: only a change from the state it was drawn in is the author's.
+    let known=add.open;
+    add.addEventListener('toggle',()=>{
+      if(add.open===known)return;known=add.open;
+      if(known){adding.add(row.id);if(!add.querySelector('form'))add.append(entryForm(row,null))}else adding.delete(row.id);
+    });
+    wrap.append(add);
+  }
   return wrap;
 }
 
@@ -139,7 +191,7 @@ function draw(){
       for(const scene of row.modelScenes)places.append(button(()=>t('locations.remove_from_scene',{p0:scene.label}),()=>removeFromScene(row,scene)));
       item.append(places);
     }
-    if(row.editable){item.append(description(row));const memory=memoryBlock(row);if(memory)item.append(memory)}
+    item.append(entriesBlock(row));
     if(choosing===row.id)item.append(chooser(row));
     else if(gluing===row.id)item.append(glueChooser(row));
     else{
@@ -154,27 +206,33 @@ function draw(){
   if(glueRows(data).length)section.append(glues());
 }
 
-function keepLiveDrafts(){const keep=liveDrafts(drafts,data);drafts.clear();for(const [id,text] of keep)drafts.set(id,text)}
+function keepLiveDrafts(){const keep=liveDrafts(drafts,data);drafts.clear();for(const [key,draft] of keep)drafts.set(key,draft)}
 
 async function load(){
   if(!storyId)return;
   const at=epoch;
   let fresh;
-  try{fresh=await api(`/api/stories/${storyId}/locations`)}catch(e){if(at===epoch){data=null;notice(diagnostic(e.message),'error');draw()}return}
+  let view;
+  // The story's active scenes (as the workspace reads them) name an entry's anchor and fill the scene picker; a card
+  // lists only the scenes of its own place, while an anchor may be any active scene of the story.
+  try{[fresh,view]=await Promise.all([api(`/api/stories/${storyId}/locations`),api(`/api/stories/${storyId}`)])}
+  catch(e){if(at===epoch){data=null;notice(diagnostic(e.message),'error');draw()}return}
   if(at!==epoch)return;  // a change answered meanwhile holds a newer list
+  scenes=(view?.scenes||[]).map(s=>({id:s.id,position:s.position,title:s.title})).sort((a,b)=>a.position-b.position);
   data=fresh;keepLiveDrafts();  // a card merged elsewhere takes its draft away
   draw();
 }
 
 // subject {ids, names} (or a function of the new data giving it): the cards a change touches; the author then decides
-// on the dependent scenes.
-async function change(path,method,body,done,subject=null){
+// on the dependent scenes. saved(): what the page forgets once the server took the change (before the redraw).
+async function change(path,method,body,done,subject=null,saved=null){
   if(busy||!data)return false;
   const before=data.story_revision,story=storyId;busy=true;epoch++;draw();
   let dependent=[];
   try{
     data=await api(`/api/stories/${story}/locations${path}`,json(method,{...body,expected_revision:before}));
     dependent=data.dependent_scene_ids||[];
+    if(saved)saved();
     keepLiveDrafts();
     notice(msg(done));
   }catch(e){notice(diagnostic(e.message),'error');await load();return false}  // drafts survive the reload
@@ -183,27 +241,6 @@ async function change(path,method,body,done,subject=null){
   // The workspace notices the moved story revision when the author returns to it (MCP-BRIDGE).
   if(subject)await offerInvalidation(story,'location',subject.ids,subject.names,dependent);
   return true;
-}
-
-// LOCATION-DETAILS-S04: a mark answers {story_revision, claim_id, mark}, not the list, so the page reloads it and the next
-// action reads the new revision from the reloaded list (never from this answer).
-async function markDetail(path,method,body,done,then=null){
-  if(busy||!data)return false;
-  const story=storyId;busy=true;epoch++;draw();
-  try{
-    let revision=data.story_revision;
-    const first=await api(`/api/stories/${story}${path}`,json(method,{...body,expected_revision:revision}));
-    // A second step (restore of a fact the auto rule does not take) reads the revision the first one moved.
-    if(then)await api(`/api/stories/${story}${then.path}`,json(then.method,{...then.body,expected_revision:first.story_revision}));
-    notice(msg(done));
-  }catch(e){notice(diagnostic(e.message),'error');busy=false;await load();return false}
-  busy=false;await load();return true;
-}
-
-function act(row,action){
-  memoryOpen.set(row.id,true);
-  if(action.kind==='move')return change(action.path.slice('/locations'.length),'POST',{},'location_details.moved',{ids:[row.id],names:[row.path]});
-  return markDetail(action.path,action.method,action.body,'location_details.saved',action.then||null);
 }
 
 async function merge(id,path,into,intoPath){
@@ -232,9 +269,18 @@ async function unglue(item){
     fresh=>({ids:(fresh?.glue_candidates||[]).find(c=>c.key===item.key)?.card_ids||['glue:'+item.key],names:[item.phrase]}));
 }
 
-async function save(row,text){
-  if(await change(`/${row.id}`,'PUT',{description:text},'locations.saved',{ids:[row.id],names:[row.path]}))drafts.delete(row.id);
-  draw();
+// LOCATION-ENTRIES: an entry is saved through change(), so the dependent scenes are offered as for any card change.
+async function saveEntry(row,entry,key,body){
+  const path=entry?`/${row.id}/entries/${entry.id}`:`/${row.id}/entries`;
+  await change(path,entry?'PUT':'POST',body,entry?'locations.entry.saved':'locations.entry.added',{ids:[row.id],names:[row.path]},
+    ()=>{drafts.delete(key);editing.delete(key);if(!entry)adding.delete(row.id)});
+}
+
+async function deleteEntry(row,entry){
+  if(!await confirmDialog(t('locations.entry.delete_confirm',{p0:entry.text}),{accept:t('locations.entry.delete')}))return;
+  const key=`${row.id}/${entry.id}`;
+  await change(`/${row.id}/entries/${entry.id}`,'DELETE',{},'locations.entry.deleted',{ids:[row.id],names:[row.path]},
+    ()=>{drafts.delete(key);editing.delete(key)});
 }
 
 if(page){

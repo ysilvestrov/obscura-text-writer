@@ -1,4 +1,5 @@
 from importlib.resources import files
+import pytest
 
 from fastapi.testclient import TestClient
 from storygen.application.settings import AppSettings
@@ -72,3 +73,26 @@ def test_character_template_age_line_matches_the_minors_guard(tmp_path):
     assert verdicts==[['unknown','unknown'],['adult','adult'],['adult','adult'],['minor','minor']]
     plan=files('storygen.web').joinpath('static','templates','story-plan.md').read_text('utf8')
     assert 'рейтинг' in plan and 'налаштуваннях твору' in plan
+
+
+@pytest.mark.req('LOCATION-ENTRIES')
+@pytest.mark.parametrize('name,language,paths',[('locations.md','uk',['Дім','Дім / Кухня']),('locations-en.md','en',['Home','Home / Kitchen'])])
+def test_locations_template_imports_without_warnings(tmp_path,name,language,paths):
+    from storygen.storage.locations import load_locations
+    app=create_app(AppSettings(data_dir=tmp_path))
+    assets=files('storygen.web').joinpath('static','templates')
+    with TestClient(app,base_url='http://127.0.0.1:8765') as client:
+        response=client.get('/static/templates/'+name)
+        assert (response.status_code,response.content)==(200,assets.joinpath(name).read_bytes())
+        repo=app.state.repo
+        story=repo.create_story(StoryCreate(title='Шаблон локацій',language=language))
+        result=import_sources(repo,story.id,[SourceFile(name=name,kind='source_locations',raw=response.content)])
+        item=result.files[0]
+        # The 7 bracket lines become entries when the template is imported unedited; its first bullet says so.
+        assert (item.status,item.warnings,item.added_entries,item.conflicts,item.skipped_repeats)==('imported',[],7,0,0)
+        with repo.db.connection() as db:
+            cards=list(load_locations(db,story.id).values())
+        assert [(c.path,[e.aspect for e in c.entries]) for c in cards]==[
+            (paths[0],['walls','smell_sound']),(paths[1],['layout','floor','furniture','appliances','windows'])]
+        page=client.get('/stories/'+story.id).text
+        assert f'href="/static/templates/{name}" download="obscura-locations.md"' in page

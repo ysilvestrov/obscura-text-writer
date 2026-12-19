@@ -18,6 +18,9 @@ export function renderImportResults(host,data={},options={}){
   const scenes=data.created_scene_ids?.length??imported.reduce((n,f)=>n+(f.created_scene_ids?.length||0),0);
   const cards=data.created_character_cards??imported.reduce((n,f)=>n+(f.created_character_cards||0),0);
   paragraph(host,()=>t('imports.counts',{p0:scenes,p1:cards}));
+  // LOCATION-ENTRIES: a locations.md file reports its own counts.
+  const places=imported.filter(f=>f.kind==='source_locations');
+  if(places.length)paragraph(host,()=>t('imports.location_counts',{p0:places.reduce((n,f)=>n+(f.added_entries||0),0),p1:places.reduce((n,f)=>n+(f.conflicts||0),0),p2:places.reduce((n,f)=>n+(f.skipped_repeats||0),0)}));
   if(cards)paragraph(host,()=>t('imports.temporal'));
   if(data.partial)paragraph(host,()=>t('imports.no_retry'));
   for(const file of files){
@@ -30,7 +33,8 @@ export function renderImportResults(host,data={},options={}){
     }
     if(file.skipped_scene_numbers?.length)paragraph(item,()=>t('imports.skipped_scenes',{p0:file.skipped_scene_numbers.join(', ')}));
     if(file.status==='failed'){paragraph(item,()=>t('imports.failed_file'));if(typeof file.error==='string')paragraph(item,()=>diagnostic(file.error));}
-    if(file.status==='imported'&&!file.created_character_cards&&!file.created_scene_ids?.length&&!file.skipped_character_names?.length&&!file.skipped_scene_numbers?.length)paragraph(item,()=>t('imports.no_changes'));
+    if(file.status==='imported'&&file.kind==='source_locations')paragraph(item,()=>t('imports.location_counts',{p0:file.added_entries||0,p1:file.conflicts||0,p2:file.skipped_repeats||0}));
+    else if(file.status==='imported'&&!file.created_character_cards&&!file.created_scene_ids?.length&&!file.skipped_character_names?.length&&!file.skipped_scene_numbers?.length)paragraph(item,()=>t('imports.no_changes'));
     for(const warning of file.warnings||[]){
       const mixed=warning.match(/^Ім’я «(.+)» містить латинські й кириличні літери/);
       if(mixed)paragraph(item,()=>t('imports.mixed',{p0:mixed[1]}));

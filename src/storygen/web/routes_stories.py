@@ -208,7 +208,7 @@ async def sources(id: str,request: Request):
     uploads=[]
     for name,item in form.multi_items():
         if hasattr(item,"read"):
-            uploads.append(SourceFile(name=item.filename or "source.txt",raw=await item.read(2*1024*1024+1),kind="source_characters" if name=="characters" else "source_plan"))
+            uploads.append(SourceFile(name=item.filename or "source.txt",raw=await item.read(2*1024*1024+1),kind={"characters":"source_characters","locations":"source_locations"}.get(name,"source_plan")))
             await item.close()
     if not uploads:
         raise ValueError("Виберіть план або персонажів")

@@ -3,11 +3,11 @@ import {pathToFileURL} from 'node:url';
 const m=await import(pathToFileURL(process.argv[2]+'/src/storygen/web/static/locations.js'));
 
 // MEMORY-LOCATIONS-S07: rows of the «Locations» panel from GET /api/stories/{id}/locations (pure).
-const card=(id,path,extra={})=>({id,path,parent_id:null,merged_into:null,target_path:null,description:'',scenes:[],...extra});
+const card=(id,path,extra={})=>({id,path,parent_id:null,merged_into:null,target_path:null,scenes:[],entries:[],conflicts:[],disagreements:[],...extra});
 const data={story_revision:4,locations:[
   card('house','Дім'),
   card('yard','двір',{scenes:[{id:'s2',position:1,title:'Вечір'}]}),
-  card('kitchen','Дім / кухня',{parent_id:'house',description:'Тісна.',scenes:[{id:'s1',position:0,title:'Ранок'},{id:'s2',position:1,title:'Вечір'}]}),
+  card('kitchen','Дім / кухня',{parent_id:'house',entries:[{id:'e1',aspect:'general',text:'Тісна.'}],scenes:[{id:'s1',position:0,title:'Ранок'},{id:'s2',position:1,title:'Вечір'}]}),
   card('pantry','Дім / кухня / комора',{parent_id:'kitchen'}),
   card('typo','Дiм',{merged_into:'house',target_path:'Дім'}),
 ],suggestions:[{a:'house',b:'yard',a_path:'Дім',b_path:'двір'}]};
@@ -21,7 +21,8 @@ assert.deepEqual(rows.map(r=>[r.id,r.merged,r.canMerge,r.canSplit,r.editable]),[
 assert.equal(rows[1].scenes,'1. Ранок, 2. Вечір');
 assert.equal(rows[0].scenes,'');
 assert.equal(rows[3].targetPath,'Дім');
-assert.equal(rows[1].description,'Тісна.');
+assert.deepEqual(rows[1].entries,[{id:'e1',aspect:'general',text:'Тісна.'}]);
+assert.deepEqual([rows[0].entries,rows[0].conflicts,rows[0].disagreements],[[],[],[]]);
 assert.deepEqual(m.mergeTargets(data,'kitchen').map(t=>t.id),['house','pantry','yard'],'only unmerged cards, never itself');
 assert.deepEqual(m.suggestionRows(data),[{a:'house',b:'yard',aPath:'Дім',bPath:'двір'}]);
 assert.deepEqual(m.locationRows(undefined),[]);
@@ -70,39 +71,72 @@ assert.equal(m.memoryLinkHref('s1','sc1',null),'/stories/s1/locations');
 assert.equal(m.memoryLinkHref('s1','sc1','memory'),'/stories/s1/locations?scene=sc1&material=memory');
 console.log('page ok');
 
-// Final review: a draft of a card that was merged away, or whose text the server now holds, no longer keeps the page.
+// LOCATION-ENTRIES: a typed entry not saved yet keeps the page asking; it is dropped once its card is merged away (an
+// unsaved new entry), its entry is gone, or the server holds the same values.
 {
-  const fresh={locations:[card('a','А'),card('b','Б',{description:'Збережено.'}),card('c','В',{merged_into:'a',target_path:'А'})]};
-  const drafts=new Map([['a','нове'],['b','Збережено.'],['c','злита'],['gone','зникла']]);
-  assert.deepEqual([...m.liveDrafts(drafts,fresh)],[['a','нове']]);
-  assert.deepEqual([...m.liveDrafts(drafts,null)],[...drafts]);
+  const saved={id:'e1',aspect:'floor',text:'плитка',availability:'timeless',available_from_scene_id:null};
+  const fresh={locations:[card('a','А',{entries:[saved]}),card('c','В',{merged_into:'a',target_path:'А',entries:[{...saved,id:'e2'}]})]};
+  const draft=(cardId,entry,values)=>({card:cardId,entry,aspect:'floor',text:'плитка',availability:'timeless',scene:'',...values});
+  const drafts=new Map([
+    ['a/new',draft('a',null,{text:'нове'})],['a/new2',draft('a',null,{text:''})],
+    ['a/e1',draft('a','e1',{text:'лінолеум'})],['a/e1same',draft('a','e1',{})],
+    ['c/new',draft('c',null,{text:'злита'})],['c/e2',draft('c','e2',{availability:'from_scene',scene:'s2'})],
+    ['a/gone',draft('a','gone',{text:'х'})],['x/new',draft('x',null,{text:'зникла'})]]);
+  assert.deepEqual([...m.liveDrafts(drafts,fresh).keys()],['a/new','a/e1','c/e2']);
+  assert.deepEqual([...m.liveDrafts(drafts,null).keys()],[...drafts.keys()]);
+  assert.deepEqual(m.entryDraft('a',null),{card:'a',entry:null,aspect:'general',text:'',availability:'timeless',scene:''});
+  // A description migrated into a `general` entry may hold line breaks; the one-line field gets spaces, not glued words.
+  assert.deepEqual(m.entryDraft('a',{...saved,aspect:'general',text:'Тісна.\r\n  Один монітор\nі лампа'}).text,'Тісна. Один монітор і лампа');
+  // Every separator Python's str.splitlines() splits on is a line break here too.
+  assert.deepEqual(['\n','\r','\r\n','\x0b','\x0c','\x1c','\x1d','\x1e','\x85','\u2028','\u2029']
+    .map(separator=>m.entryDraft('a',{...saved,aspect:'general',text:'а '+separator+' б'}).text),
+    ['а б','а б','а б','а б','а б','а б','а б','а б','а б','а б','а б']);
+  assert.equal(m.entryDraft('a',{...saved,text:'одна  лінія\tз табом'}).text,'одна  лінія\tз табом','a one-line text is left as it is');
+  assert.deepEqual(m.entryDraft('a',{...saved,availability:'from_scene',available_from_scene_id:'s3'}),
+    {card:'a',entry:'e1',aspect:'floor',text:'плитка',availability:'from_scene',scene:'s3'});
   console.log('drafts ok');
 }
 
-// LOCATION-DETAILS-S04: the «What memory knows» block of a card (pure rows).
-const mem=(id,extra={})=>({claim_id:id,text:'Т '+id,category:'character_states',source_scene:2,source_scene_id:'s2',detail:false,rule:true,mark:null,hidden_here:false,in_description:false,...extra});
-const kitchen=card('kitchen','Дім / кухня',{description:'Тісна.\nОдин монітор',memory:[
-  mem('d',{detail:true}), mem('m',{hidden_here:true,in_description:true,mark:{mode:'auto',hidden_at:['kitchen']}}),
-  mem('h',{mark:{mode:'hidden',hidden_at:[]}}), mem('f',{category:'facts',rule:false})],memory_more:3});
-const blocks=m.memoryRows('st',kitchen,false);
-assert.deepEqual([blocks.details,blocks.hidden,blocks.others].map(rs=>rs.map(r=>[r.claimId,r.state])),[[['d','detail']],[['m','moved'],['h','hidden']],[['f','other']]]);
-assert.deepEqual(blocks.details[0].actions.map(a=>[a.kind,a.method,a.path,a.body]),[
-  ['hide','PUT','/locations/kitchen/details/d',{hidden:true}],['move','POST','/locations/kitchen/details/d/to-description',{}]]);
-assert.deepEqual(blocks.hidden[0].actions.map(a=>a.kind),['restore'],'moved: no second move');
-assert.deepEqual(blocks.hidden[1].actions[0],{kind:'restore',method:'PUT',path:'/location-details/h',body:{mode:'auto'},disabled:false});
-assert.deepEqual(blocks.others[0].actions[0].body,{mode:'shown'});
-assert.equal(blocks.details[0].href,'/stories/st?scene=s2&material=memory');assert.equal(blocks.more,3);
-assert.equal(m.memoryRows('st',kitchen,true).details[0].actions[1].disabled,true,'Р23: unsaved description');
-// a record the auto rule does not take (a fact, a character's state) comes back as shown
-assert.deepEqual(m.memoryRows('st',card('k','К',{memory:[mem('x',{rule:false,mark:{mode:'hidden',hidden_at:[]}})]}),false).hidden[0].actions[0].body,{mode:'shown'});
-// F2: removed in the table as «auto» (no rule), then hidden here: clearing hidden_at alone would leave no guidance, so
-// the restore carries a second step marking it shown; with a rule, a shown mark, or a table removal it does not.
-const restoreOf=extra=>m.memoryRows('st',card('k','К',{memory:[mem('x',extra)]}),false).hidden[0].actions[0];
-const two=restoreOf({rule:false,hidden_here:true,mark:{mode:'auto',hidden_at:['k']}});
-assert.deepEqual([two.path,two.body,two.then],['/locations/k/details/x',{hidden:false},{kind:'restore',method:'PUT',path:'/location-details/x',body:{mode:'shown'},disabled:false}]);
-assert.deepEqual(restoreOf({rule:false,hidden_here:true,mark:null}).then?.body,{mode:'shown'},'no mark at all is auto too');
-assert.equal(restoreOf({rule:true,hidden_here:true,mark:{mode:'auto',hidden_at:['k']}}).then,undefined,'a rule keeps it a detail');
-assert.equal(restoreOf({rule:false,hidden_here:true,mark:{mode:'shown',hidden_at:['k']}}).then,undefined,'already shown');
-assert.equal(restoreOf({rule:false,hidden_here:true,mark:{mode:'hidden',hidden_at:['k']}}).then,undefined,'Р21: the table removal wins');
-assert.deepEqual(m.memoryRows('st',card('k','К'),false),{details:[],hidden:[],others:[],more:0});
-console.log('memory rows ok');
+// LOCATION-ENTRIES: the entries of a card grouped by aspect in ASPECTS order with the catalog labels; empty groups are
+// not returned.
+const e=(aspect,text,extra={})=>({id:aspect+':'+text,aspect,text,availability:'timeless',available_from_scene_id:null,origin:'author',anchor_trashed:false,...extra});
+assert.deepEqual(m.entryGroups({entries:[e('walls','сірі'),e('floor','плитка')]},'uk').map(g=>[g.aspect,g.label,g.entries.length]),
+  [['floor','покриття підлоги',1],['walls','стіни',1]]);
+assert.deepEqual(m.entryGroups({entries:[e('general','тісно'),e('smell_sound','кава'),e('general','темно'),e('layout','вузька')]},'en')
+  .map(g=>[g.aspect,g.label,g.entries.map(x=>x.text)]),
+  [['layout','layout',['вузька']],['smell_sound','smell and sound',['кава']],['general','general',['тісно','темно']]]);
+assert.deepEqual(m.entryGroups({entries:[]},'uk'),[]);
+assert.deepEqual(m.entryGroups({},'uk'),[]);
+assert.deepEqual(m.ASPECTS,['layout','floor','walls','ceiling','windows','doors','furniture','appliances','lighting','finish','smell_sound','general']);
+console.log('entry groups ok');
+
+// The body of an entry form: the scene goes only with «from a scene».
+const form=values=>Object.fromEntries(Object.entries(values).map(([name,value])=>[name,{value}]));
+assert.deepEqual(m.entryBody(form({aspect:'floor',text:'плитка',availability:'from_scene',scene:'s3'})),
+  {aspect:'floor',text:'плитка',availability:'from_scene',available_from_scene_id:'s3'});
+assert.deepEqual(m.entryBody(form({aspect:'general',text:'x',availability:'timeless',scene:'s3'})),
+  {aspect:'general',text:'x',availability:'timeless'});
+assert.deepEqual(m.entryBody(form({aspect:'floor',text:'плитка',availability:'from_scene',scene:''})),
+  {aspect:'floor',text:'плитка',availability:'from_scene',available_from_scene_id:''},'no scene picked: the server refuses, nothing falls to a first scene');
+console.log('entry body ok');
+
+// Where an entry is available from: the beginning, an active scene of the story, or a scene in the trash.
+const scenes=[{id:'s1',position:0,title:'Ранок'},{id:'s3',position:2,title:'Ніч'}];
+assert.deepEqual(m.entryAnchor(e('floor','плитка'),scenes),{kind:'timeless',label:''});
+assert.deepEqual(m.entryAnchor(e('floor','плитка',{availability:'from_scene',available_from_scene_id:'s3'}),scenes),{kind:'from_scene',label:'3. Ніч'});
+assert.deepEqual(m.entryAnchor(e('floor','плитка',{availability:'from_scene',available_from_scene_id:'s9',anchor_trashed:true}),scenes),{kind:'trashed',label:''});
+assert.deepEqual(m.entryAnchor(e('floor','плитка',{availability:'from_scene',available_from_scene_id:'s3'}),[]),{kind:'from_scene',label:''});
+console.log('entry anchor ok');
+
+// Open conflicts of a card, read-only: the existing entry next to the new text and its quote; disagreements of a merge
+// target as aspect labels.
+const conflicted={entries:[e('floor','плитка',{id:'e1'})],conflicts:[
+  {id:'c1',aspect:'floor',entry_id:'e1',text:'лінолеум',quote:'на лінолеумі',origin:'memory'},
+  {id:'c2',aspect:'walls',entry_id:'gone',text:'білі',quote:'',origin:'imported'}],disagreements:['floor','ceiling']};
+assert.deepEqual(m.conflictRows(conflicted,'uk'),[
+  {id:'c1',label:'покриття підлоги',existing:'плитка',text:'лінолеум',quote:'на лінолеумі'},
+  {id:'c2',label:'стіни',existing:'',text:'білі',quote:''}]);
+assert.deepEqual(m.conflictRows({},'uk'),[]);
+assert.deepEqual(m.disagreementLabels(conflicted,'en'),['floor covering','ceiling']);
+assert.deepEqual(m.disagreementLabels({},'uk'),[]);
+console.log('conflicts ok');
