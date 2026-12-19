@@ -336,3 +336,16 @@ def test_memory_view_rows_name_their_locations_as_the_merge_target(tmp_path):
     assert rows == {'Плита гаряча': ['Хата'], 'Надворі ніч': []}
     write(repo, lambda db: store.merge_location(db, story.id, lid(story, 'Хата'), lid(story, 'Дім', 'кухня')))
     assert {r['text']: r['locations'] for r in memory_view(repo, first.id)['rows']}['Плита гаряча'] == ['Дім / кухня']
+
+
+@pytest.mark.req('LOCATION-ENTRIES')
+def test_mcp_locations_hold_only_the_entries_kept_under_the_limit(tmp_path):
+    from storygen.application.writing_context import writing_context
+    repo, story, scene, _ = setup(tmp_path)
+    write(repo, lambda db: put_entries(db, story.id, lid(story, 'Дім'), ('general', 'x' * 2000, None)))
+    write(repo, lambda db: put_entries(db, story.id, lid(story, 'Дім', 'кухня'),
+                                       ('floor', 'плитка', None), ('general', 'y' * 1995, None)))
+    assert section(build_context(repo, scene.id, 'brief', role()).user_text) == \
+        '— Дім\n— Дім / кухня\n  · покриття підлоги: плитка\n…ще 2 (сторінка «Локації»)'
+    assert writing_context(repo, scene.id)['locations'] == [
+        {'path': 'Дім'}, {'path': 'Дім / кухня', 'entries': [{'aspect': 'floor', 'text': 'плитка'}]}]

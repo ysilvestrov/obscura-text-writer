@@ -23,10 +23,12 @@ def _content(view,story,scene,writer) -> dict:
     from ..narration import narrator_section
     from ..characters.models import load_characters
     narrator,narrator_warnings=narrator_section(scene,load_characters(view.read_text(story.characters_version_id)) if story.characters_version_id else [],story.language,scenes)
+    from ..location_entries import kept_rows
     from ..storage.locations import scene_entry_rows
-    # LOCATION-ENTRIES: the setting entries available to the scene under their places; a card without entries has only its path.
+    # LOCATION-ENTRIES: the setting entries shown to the scene (those the prompt keeps under its limit) under their
+    # places; a card without shown entries has only its path.
     places=[{'path':path,**({'entries':[{'aspect':e.aspect,'text':e.text} for e in entries]} if entries else {})}
-            for path,entries in scene_entry_rows(view,scene)]
+            for path,entries in kept_rows(scene_entry_rows(view,scene))]
     return {'instructions':instructions,'instructions_error':instructions_error,'story_id':story.id,'scene_id':scene.id,'title':scene.title,'position':scene.position,'scene_count':len(scenes),
             'plan':plan,'brief':brief,'characters':characters,'character_warnings':list(character_warnings),'memory':projection.text,
             'day_change':writer_day_change(scene,scenes,tracked,names,story.language,story),

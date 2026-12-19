@@ -131,14 +131,14 @@ def current_entries(cards: Mapping[str,'StoryLocation'], card_ids: Sequence[str]
     return result
 
 
-def location_lines(rows: Sequence[tuple[str,list[LocationEntry]]], language: str, limit: int = 2000) -> list[str]:
-    """"— path" lines with "  · label: text" entry lines under them. Only the entry texts count towards `limit`
-    (not the headers, labels or prefixes). Over the limit entries are removed one by one until the rest fits, in the
-    order: `general` of ancestor rows, `general` of own rows, other entries of ancestor rows, non-single-valued
-    entries of own rows, single-valued entries of own rows; within a tier from the end of the display order. A row is
-    an ancestor when the path of another shown row starts with its path and " / ". The rest is shown in the usual
-    order, and the removed ones are summed up in one closing line."""
-    labels=ASPECT_LABELS['en' if language=='en' else 'uk']
+def kept_rows(rows: Sequence[tuple[str,list[LocationEntry]]], limit: int = 2000) -> list[tuple[str,list[LocationEntry]]]:
+    """The entries shown under `limit`, as the same (path, entries) rows (a row whose entries were all removed keeps
+    its path with an empty list). Only the entry texts count towards `limit` (not the headers, labels or prefixes).
+    Over the limit entries are removed one by one until the rest fits, in the order: `general` of ancestor rows,
+    `general` of own rows, other entries of ancestor rows, non-single-valued entries of own rows, single-valued
+    entries of own rows; within a tier from the end of the display order. A row is an ancestor when the path of
+    another shown row starts with its path and " / ". The prompt, the snapshot selector, the dependent scenes and MCP
+    all read this one set."""
     paths=[path for path,_ in rows]
     ancestor=[any(other.startswith(path+' / ') for other in paths) for path in paths]
     def tier(r,entry):
@@ -152,12 +152,20 @@ def location_lines(rows: Sequence[tuple[str,list[LocationEntry]]], language: str
         _,(r,k)=max(((i,x) for i,x in enumerate(shown) if x not in removed),
                     key=lambda p:(-tier(p[1][0],rows[p[1][0]][1][p[1][1]]),p[0]))
         removed.add((r,k));used-=len(rows[r][1][k].text)
+    return [(path,[entry for k,entry in enumerate(entries) if (r,k) not in removed]) for r,(path,entries) in enumerate(rows)]
+
+
+def location_lines(rows: Sequence[tuple[str,list[LocationEntry]]], language: str, limit: int = 2000) -> list[str]:
+    """"— path" lines with "  · label: text" entry lines of `kept_rows` under them, in the usual order; the entries
+    removed by the limit are summed up in one closing line."""
+    labels=ASPECT_LABELS['en' if language=='en' else 'uk']
+    kept=kept_rows(rows,limit)
     lines=[]
-    for r,(path,entries) in enumerate(rows):
+    for path,entries in kept:
         lines.append(f'— {path}')
-        for k,entry in enumerate(entries):
-            if (r,k) not in removed:lines.append(f'  · {labels[entry.aspect]}: {entry.text}')
+        lines+=[f'  · {labels[entry.aspect]}: {entry.text}' for entry in entries]
+    removed=sum(len(entries) for _,entries in rows)-sum(len(entries) for _,entries in kept)
     if removed:
         from .generation.context_labels import label
-        lines.append(label('location_entries_more','en' if language=='en' else 'uk',count=len(removed)))
+        lines.append(label('location_entries_more','en' if language=='en' else 'uk',count=removed))
     return lines

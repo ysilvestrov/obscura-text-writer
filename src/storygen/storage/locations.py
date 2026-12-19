@@ -5,7 +5,7 @@ from pydantic import Field
 
 from ..domain import DomainModel, now
 from ..location_entries import (ASPECTS, ENTRIES_PER_CARD, ENTRY_TEXT_LIMIT, GENERAL_TEXT_LIMIT, SINGLE_ASPECTS,
-                               LocationConflict, LocationEntry, anchor_position, merge_disagreements, norm)
+                               LocationConflict, LocationEntry, anchor_position, kept_rows, merge_disagreements, norm)
 from ..locations import DESCRIPTION_LIMIT, Place, canonical, location_id, normalize, parse_locations, prefixes, similar
 
 
@@ -349,8 +349,9 @@ def scene_entry_rows(view, scene):
 
 
 def entries_value(rows) -> dict[str,list[list[str]]]:
-    """The `scene/location_entries` selector value: path -> sorted [aspect, text] of the shown entries."""
-    return {path:sorted([entry.aspect,entry.text] for entry in entries) for path,entries in rows}
+    """The `scene/location_entries` selector value: path -> sorted [aspect, text] of the shown entries, those the
+    prompt keeps under its 2000-character limit (`kept_rows`); a card whose entries were all cut is `path: []`."""
+    return {path:sorted([entry.aspect,entry.text] for entry in entries) for path,entries in kept_rows(rows)}
 
 
 def backfill(db):
@@ -459,12 +460,17 @@ def _entry_index(card: StoryLocation, entry_id: str) -> int:
 
 def edit_entry(db, story_id: str, card_id: str, entry_id: str, aspect: str, text: str, availability: str,
                scene_id: str | None):
-    """The author's edit keeps the entry's id and sources and makes it the author's."""
+    """The author's edit keeps the entry's id and sources and makes it the author's; it drops the entry's conflicts on
+    another aspect or with the new text."""
     card=_entry_card(db,story_id,card_id);index=_entry_index(card,entry_id)
     old=card.entries[index]
     fields=_entry_fields(db,story_id,aspect,text,availability,scene_id);_entry_unique(card,fields,entry_id)
     entries=list(card.entries);entries[index]=LocationEntry(id=old.id,origin='author',sources=old.sources,**fields)
-    _write(db,card.model_copy(update={'entries':entries}))
+    # A conflict of the entry on another aspect no longer applies to it, and one with the new text is settled by the
+    # author's edit: both are dropped, open or kept. Conflicts on other entries stay.
+    conflicts=[c for c in card.conflicts if c.entry_id!=entry_id
+               or (c.aspect==fields['aspect'] and norm(c.text)!=norm(fields['text']))]
+    _write(db,card.model_copy(update={'entries':entries,'conflicts':conflicts}))
 
 
 def delete_entry(db, story_id: str, card_id: str, entry_id: str):

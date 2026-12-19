@@ -437,3 +437,30 @@ def test_deleting_an_entry_drops_its_conflicts_and_keeps_the_others(tmp_path):
     with repo.db.connection() as db:
         stored = store.load_locations(db, story.id)[kitchen].conflicts
     assert ([c['id'] for c in card_of(data, kitchen)['conflicts']], [c.id for c in stored]) == (['c3'], ['c3'])
+
+
+def conflicted_kitchen(client, repo, story, s1):
+    """Kitchen with e001 floor «плитка» (open c1 «лінолеум», kept c2 «дошки») and e002 walls «сірі» (open c3 «білі»)."""
+    kitchen = lid(story, 'Дім', 'Кухня')
+    seed(repo, story, kitchen, [timeless(1, 'floor', 'плитка', 'imported'), timeless(2, 'walls', 'сірі', 'imported')], [
+        LocationConflict(id='c1', aspect='floor', entry_id='e001', text='лінолеум', quote='лінолеум', origin='imported'),
+        LocationConflict(id='c2', aspect='floor', entry_id='e001', text='дошки', quote='дошки', scene_id=s1.id,
+                         origin='model', status='kept'),
+        LocationConflict(id='c3', aspect='walls', entry_id='e002', text='білі', quote='білі', origin='imported')])
+    return kitchen
+
+
+@pytest.mark.req('LOCATION-ENTRIES')
+@pytest.mark.parametrize('aspect,text,shown,kept', [
+    pytest.param('ceiling', 'біла', ['c3'], ['c3'], id='other_aspect'),
+    pytest.param('floor', 'Лінолеум.', ['c3'], ['c2', 'c3'], id='conflict_text'),
+    pytest.param('floor', 'паркет', ['c1', 'c3'], ['c1', 'c2', 'c3'], id='same_aspect_other_text'),
+])
+def test_editing_an_entry_drops_the_conflicts_it_no_longer_has(tmp_path, aspect, text, shown, kept):
+    client, repo, story, s1, s2 = book(tmp_path)
+    kitchen = conflicted_kitchen(client, repo, story, s1)
+    data = client.put(entry(story, kitchen, 'e001'), json={'aspect': aspect, 'text': text, 'availability': 'timeless',
+                                                           'expected_revision': story.revision}).json()
+    with repo.db.connection() as db:
+        stored = store.load_locations(db, story.id)[kitchen].conflicts
+    assert ([c['id'] for c in card_of(data, kitchen)['conflicts']], [c.id for c in stored]) == (shown, kept)

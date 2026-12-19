@@ -40,7 +40,7 @@
     {
       "id": "LOCATION-ENTRIES-S02",
       "requirement": "LOCATION-ENTRIES",
-      "scope": "Розділ «ЛОКАЦІЇ СЦЕНИ» з відомостями в brief, draft, повному edit і rewrite (uk/en, предки, пізніша сцена, межа 2000 символів тексту з пропуском, порядок вилучення за рівнями (також коли ширша відомість стоїть раніше за вужчу, що йде далі) і рядок «…ще N»), незмінений запит без відомостей, пам’ять з місцем у відборі, MCP `locations[{path, entries}]` і відбиток, селектор `scene/location_entries` (відсортовані пари, `[]` для картки без відомостей), застарілість не-поточних версій, залежні сцени, старі селектори не порівнюються.",
+      "scope": "Розділ «ЛОКАЦІЇ СЦЕНИ» з відомостями в brief, draft, повному edit і rewrite (uk/en, предки, пізніша сцена, межа 2000 символів тексту з пропуском, порядок вилучення за рівнями (також коли ширша відомість стоїть раніше за вужчу, що йде далі) і рядок «…ще N»), незмінений запит без відомостей, пам’ять з місцем у відборі, MCP `locations[{path, entries}]` після межі і відбиток, селектор `scene/location_entries` після межі (відсортовані пари, `[]` для картки без відомостей чи з усіма вилученими; зміна вилученої відомості нічого не застарює, виштовхнута за межу — змінює селектор), застарілість не-поточних версій, залежні сцени, старі селектори не порівнюються.",
       "tests": [
         "tests/test_location_entries.py::test_lines_and_limit",
         "tests/test_location_entries.py::test_lines_english_and_path_without_entries",
@@ -78,13 +78,17 @@
         "tests/test_location_entries.py::test_ancestor_entries_are_removed_from_the_end_of_the_display_order",
         "tests/test_location_entries.py::test_exactly_the_limit_removes_nothing",
         "tests/test_location_entries.py::test_ancestor_general_goes_before_own_general_that_comes_later",
-        "tests/test_location_entries.py::test_ancestor_general_goes_before_ancestor_other_entry_that_comes_later"
+        "tests/test_location_entries.py::test_ancestor_general_goes_before_ancestor_other_entry_that_comes_later",
+        "tests/storage/test_location_entries_snapshot.py::test_entry_cut_by_the_limit_is_not_shown_so_its_change_stales_nothing",
+        "tests/storage/test_location_entries_snapshot.py::test_edit_that_pushes_another_entry_out_of_the_limit_changes_the_selector",
+        "tests/storage/test_location_entries_snapshot.py::test_card_whose_entries_were_all_cut_keeps_its_path_with_an_empty_list",
+        "tests/generation/test_location_context.py::test_mcp_locations_hold_only_the_entries_kept_under_the_limit"
       ]
     },
     {
       "id": "LOCATION-ENTRIES-S03",
       "requirement": "LOCATION-ENTRIES",
-      "scope": "API відомостей (додати, змінити, видалити під ревізією твору, відмови 400/404/409 без запису (також повтор і друга однозначна відомість з тим самим початком; інший початок дозволено; невідома картка — 404), `timeless` без сцени, правка автора зберігає id і джерела, видалення знімає розбіжності відомості), відмова запису опису, вигляд картки (`entries` за аспектом і якорем, сцена в кошику, відкриті `conflicts`, `disagreements` цілі злиття), підписи аспектів сторінки з ядра й рядки сторінки (node); імпорт `locations.md` (формат, аспекти за ключем чи підписом, невідомий префікс і заголовок під місцем у `general`, порожній заголовок, текст понад межу з номером рядка, 200 відомостей на картку, повтор, розбіжність без сцени, ціль злиття, повтор і розбіжність за групою злиття, повторний імпорт без змін, шаблон, форма й MCP). Playwright locations.spec.mjs, card-invalidation.spec.mjs і additive-imports.spec.mjs запускаються вручну (verify.py їх не виконує).",
+      "scope": "API відомостей (додати, змінити, видалити під ревізією твору, відмови 400/404/409 без запису (також повтор і друга однозначна відомість з тим самим початком; інший початок дозволено; невідома картка — 404), `timeless` без сцени, правка автора зберігає id і джерела й знімає розбіжності відомості з іншим аспектом чи з новим текстом, видалення знімає розбіжності відомості), відмова запису опису, вигляд картки (`entries` за аспектом і якорем, сцена в кошику, відкриті `conflicts`, `disagreements` цілі злиття), підписи аспектів сторінки з ядра й рядки сторінки (node); імпорт `locations.md` (формат, аспекти за ключем чи підписом, невідомий префікс і заголовок під місцем у `general`, порожній заголовок, текст понад межу з номером рядка, 200 відомостей на картку, повтор, розбіжність без сцени, ціль злиття, повтор і розбіжність за групою злиття, повторний імпорт без змін, шаблон, форма й MCP). Playwright locations.spec.mjs, card-invalidation.spec.mjs і additive-imports.spec.mjs запускаються вручну (verify.py їх не виконує).",
       "tests": [
         "tests/web/test_locations_api.py::test_put_description_is_refused",
         "tests/web/test_location_entries_api.py::test_add_edit_delete_entry_moves_the_revision_and_lists_dependents",
@@ -126,7 +130,8 @@
         "tests/authoring/test_location_import.py::test_heading_without_a_path_names_the_line",
         "tests/authoring/test_location_import.py::test_deeper_heading_is_an_entry_line",
         "tests/web/test_locations_ui.py::test_panel_rows",
-        "tests/authoring/test_location_import.py::test_file_text_equal_to_a_kept_conflict_is_a_repeat"
+        "tests/authoring/test_location_import.py::test_file_text_equal_to_a_kept_conflict_is_a_repeat",
+        "tests/web/test_location_entries_api.py::test_editing_an_entry_drops_the_conflicts_it_no_longer_has"
       ],
       "manual": {
         "procedure": "docs/verification/manual.md#locations-panel",

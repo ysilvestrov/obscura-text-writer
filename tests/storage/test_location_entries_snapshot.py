@@ -101,3 +101,44 @@ def test_rewriting_an_entry_with_the_same_aspect_and_text_lists_nothing(tmp_path
     repo, story, *_ = three_scenes(tmp_path)
     write(repo, lambda db: put_entries(db, story.id, lid(story, 'Дім'), ('walls', 'сірі', None)))
     assert change(repo, story, lambda db: put_entries(db, story.id, lid(story, 'Дім'), ('walls', 'сірі', None))) == []
+
+
+def kitchen_entries(story, *entries):
+    """Writes (aspect, text) timeless entries onto the kitchen card, replacing its entries (ids e0, e1, …)."""
+    return lambda db: put_entries(db, story.id, lid(story, 'Дім', 'кухня'), *[(a, t, None) for a, t in entries])
+
+
+def selector_of(repo, scene):
+    bundle = build_context(repo, scene.id, 'brief', role())
+    return next(s.expected for s in bundle.dependency_snapshot.selectors if s.field == 'location_entries')
+
+
+@pytest.mark.req('LOCATION-ENTRIES')
+def test_entry_cut_by_the_limit_is_not_shown_so_its_change_stales_nothing(tmp_path):
+    repo, story, kitchen, yard, _ = three_scenes(tmp_path)
+    write(repo, kitchen_entries(story, ('floor', 'плитка'), ('general', 'x' * 2000)))
+    old = brief_version(repo, story, kitchen)
+    assert selector_of(repo, kitchen) == {'Дім': [], 'Дім / кухня': [['floor', 'плитка']]}
+    assert change(repo, story, kitchen_entries(story, ('floor', 'плитка'), ('general', 'y' * 2000))) == []
+    assert stale_fields(repo, story, old) == set()
+    assert change(repo, story, kitchen_entries(story, ('floor', 'лінолеум'), ('general', 'y' * 2000))) == [kitchen.id]
+    assert stale_fields(repo, story, old) == {'location_entries'}
+
+
+@pytest.mark.req('LOCATION-ENTRIES')
+def test_edit_that_pushes_another_entry_out_of_the_limit_changes_the_selector(tmp_path):
+    repo, story, kitchen, yard, _ = three_scenes(tmp_path)
+    write(repo, kitchen_entries(story, ('floor', 'плитка'), ('general', 'x' * 1994)))
+    assert selector_of(repo, kitchen) == {'Дім': [], 'Дім / кухня': [['floor', 'плитка'], ['general', 'x' * 1994]]}
+    old = brief_version(repo, story, kitchen)
+    assert change(repo, story, kitchen_entries(story, ('floor', 'плитка й килим'), ('general', 'x' * 1994))) == [kitchen.id]
+    assert selector_of(repo, kitchen) == {'Дім': [], 'Дім / кухня': [['floor', 'плитка й килим']]}
+    assert stale_fields(repo, story, old) == {'location_entries'}
+
+
+@pytest.mark.req('LOCATION-ENTRIES')
+def test_card_whose_entries_were_all_cut_keeps_its_path_with_an_empty_list(tmp_path):
+    repo, story, scene, _ = setup(tmp_path)
+    write(repo, lambda db: put_entries(db, story.id, lid(story, 'Дім'), ('general', 'x' * 2000, None)))
+    write(repo, kitchen_entries(story, ('floor', 'плитка')))
+    assert selector_of(repo, scene) == {'Дім': [], 'Дім / кухня': [['floor', 'плитка']]}

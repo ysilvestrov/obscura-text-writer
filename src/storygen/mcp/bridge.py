@@ -520,7 +520,7 @@ def build_server(http: httpx.Client | None, client_name: str | None = None, *, c
     @server.tool()
     def get_scene_context(scene_id: str) -> dict[str, Any]:
         """Усе потрібне для чернетки сцени: план, бриф, картки персонажів, пам’ять попередніх сцен, рейтинг, мова,
-        цільова довжина, локації сцени з відомостями місця (locations[{path, entries:[{aspect, text}]}]: aspect — зі закритого списку аспектів, підпис не надсилається; локація без відомостей має лише path; сцена без місць не має поля locations), revision і context_fingerprint (обидва передайте
+        цільова довжина, локації сцени з відомостями місця (locations[{path, entries:[{aspect, text}]}]: aspect — зі закритого списку аспектів, підпис не надсилається; лише відомості, що вміщаються в межу 2000 знаків запиту; локація без показаних відомостей має лише path; сцена без місць не має поля locations), revision і context_fingerprint (обидва передайте
         в save_draft)."""
         return request('GET', f'/api/scenes/{identifier(scene_id)}/writing-context')
 
