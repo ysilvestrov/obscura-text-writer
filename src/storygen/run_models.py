@@ -56,6 +56,9 @@ class RunRequest(DomainModel):
     # ONBOARDING (spec 2026-12-05 §5): the scene range of the search, both ends inclusive, or neither (the whole book).
     extract_from_scene_id: str | None = Field(default=None,min_length=1,exclude_if=lambda value: value is None)
     extract_until_scene_id: str | None = Field(default=None,min_length=1,exclude_if=lambda value: value is None)
+    # LOCATION-ENTRIES §5: 'places' reads prose and scene plans for setting entries only. Not written while 'all', so
+    # ordinary runs stay readable for an older build.
+    extract_scope: Literal['all','places'] = Field(default='all',exclude_if=lambda value: value=='all')
     # CHARACTER-EXTRACT-S18 (ONBOARDING-CLAUDE §3): the chat client that read the groups of a completed chat search; only the
     # chat session writes it (Worker.enqueue refuses it). Not written while empty, so ordinary runs stay readable.
     external_origin: ExternalOrigin | None = Field(default=None,exclude_if=lambda value: value is None)
@@ -134,6 +137,8 @@ class RunRequest(DomainModel):
             raise ValueError(RANGE_ONLY_EXTRACT)
         if (self.extract_from_scene_id is None)!=(self.extract_until_scene_id is None):
             raise ValueError(RANGE_BOTH_ENDS)
+        if self.extract_scope!='all' and self.mode!='character_extract':
+            raise ValueError('Прохід по місцях дозволений лише для пошуку персонажів')
         if self.mode=='character_extract' and self.scene_id is not None:
             raise ValueError('Пошук персонажів належить усьому твору, не окремій сцені')
         if self.entities_plan_fingerprint is not None and self.mode!='memory_entities':

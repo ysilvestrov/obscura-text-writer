@@ -64,6 +64,8 @@ class ExtractPreview(DomainModel):
     # ONBOARDING (spec 2026-12-05 §5): both ends of the scene range, or neither.
     from_scene_id: str | None = Field(default=None,min_length=1)
     until_scene_id: str | None = Field(default=None,min_length=1)
+    # LOCATION-ENTRIES §5: the pass over places only reads scene plans too.
+    scope: Literal['all','places'] = 'all'
 
     @model_validator(mode='after')
     def both_ends(self):
@@ -79,7 +81,7 @@ def character_extract_preview(story_id: str,body: ExtractPreview,request: Reques
     from ..characters.extract_plan import extract_plan
     span=(body.from_scene_id,body.until_scene_id) if body.from_scene_id else None
     repo=request.app.state.repo
-    plan=extract_plan(repo,story_id,body.group_words,scene_range=span,executor=body.executor)
+    plan=extract_plan(repo,story_id,body.group_words,scene_range=span,executor=body.executor,scope=body.scope)
     if body.executor=='chat':
         from ..application.chat_extract import session_summary
         plan['chat_session']=session_summary(repo,story_id)

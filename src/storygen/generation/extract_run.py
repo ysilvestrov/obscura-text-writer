@@ -99,19 +99,21 @@ def reading_checkpoint(repo, story_id: str, view, plan: dict, group_words: int) 
 
 def _start(repo, run) -> dict | str:
     """The checkpoint of a fresh plan, or the reason the run cannot start."""
-    from ..characters.extract_plan import DEFAULT_GROUP_WORDS, EXTRACT_PLAN_CHANGED, extract_plan, request_range
+    from ..characters.extract_plan import (
+        DEFAULT_GROUP_WORDS, EXTRACT_PLAN_CHANGED, extract_plan, request_range, request_scope)
     from .audit_cost import CLOUD, upper_bound
     from .extract_context import resolve_extractor
     from ..authoring.blueprints import get_role_settings
     group_words = run.request.group_words or DEFAULT_GROUP_WORDS
     view = repo.context_view(run.story_id)
-    plan = extract_plan(repo, run.story_id, group_words, view, request_range(run.request))
+    scope = request_scope(run.request)
+    plan = extract_plan(repo, run.story_id, group_words, view, request_range(run.request), scope=scope)
     expected = run.request.extract_plan_fingerprint
     if expected is not None and plan['plan_fingerprint'] != expected:
         return EXTRACT_PLAN_CHANGED
     if not plan['ready']:
         return plan['reason']
-    extractor = resolve_extractor(get_role_settings(repo, run.story_id))
+    extractor = resolve_extractor(get_role_settings(repo, run.story_id), scope)
     per_call = upper_bound(repo, extractor, 1)['per_call_usd'] if extractor.provider.provider in CLOUD else None
     return {**reading_checkpoint(repo, run.story_id, view, plan, group_words), 'cost_nanos': 0, 'per_call_usd': per_call}
 
@@ -266,7 +268,8 @@ def execute(coordinator, run_id: str) -> None:
             if state.calls >= checkpoint['calls_bound']:  # spec 3.7: the bound is spent; no resume would stay within it
                 return _close(coordinator, run, 'completed', True, exhausted=True)
         ids = checkpoint['pending'][0]
-        settings = resolve_extractor(get_role_settings(repo, run.story_id))
+        from ..characters.extract_plan import request_scope
+        settings = resolve_extractor(get_role_settings(repo, run.story_id), request_scope(run.request))
         if settings is None:
             with coordinator.condition:
                 return _finish(coordinator, coordinator.get_run(run_id), 'failed', NO_MEMORY_ROLE)

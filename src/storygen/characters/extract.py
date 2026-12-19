@@ -75,8 +75,10 @@ def normalize_with_map(text: str) -> tuple[str, list[int]]:
 @dataclass(frozen=True)
 class SceneProse:
     scene_id: str
-    version_id: str
+    version_id: str | None  # LOCATION-ENTRIES §5: None for a scene `places` reads by its plan only
     text: str
+    plan_version_id: str | None = None  # the head `plan` a `places` pass reads; `all` reads no plan
+    plan: str = ''
 
 
 @dataclass(frozen=True)

@@ -14,20 +14,23 @@ from .context import ContextBundle
 
 EXTRACT_TEMPERATURE = 0.2
 EXTRACT_MIN_OUTPUT_TOKENS = 24000  # spec 2, 3.2: probe 3 spent up to 14 231 of 16 000 with places
+EXTRACT_PLACES_OUTPUT_TOKENS = 16000  # LOCATION-ENTRIES §5: the output limit of a pass over places only
 NO_MEMORY_ROLE = 'Налаштуйте Архіваріуса: пошук персонажів читає прозу його моделлю'
 RESERVE_FILLERS = {'uk': 'а', 'en': 'a'}  # the catalogue is in the language of the book: the estimator counts bytes
 LABELS = {'uk': ('Каталог персонажів:', 'Каталог локацій:', 'Сцени:'),
           'en': ('Character catalogue:', 'Location catalogue:', 'Scenes:')}
 
 
-def resolve_extractor(roles: Mapping[str, RoleSettings]) -> RoleSettings | None:
-    """The memory role as an extractor; None while the book has no usable memory role."""
+def resolve_extractor(roles: Mapping[str, RoleSettings], scope: str = 'all') -> RoleSettings | None:
+    """The memory role as an extractor; None while the book has no usable memory role. The output limit is at least
+    EXTRACT_MIN_OUTPUT_TOKENS, or EXTRACT_PLACES_OUTPUT_TOKENS for `scope='places'`."""
     role = roles.get('memory')
     if role is None or not role.provider.model.strip():
         return None
     # model_copy skips the role's output/context check: a small context is reported per group, not by an exception here.
+    floor = EXTRACT_PLACES_OUTPUT_TOKENS if scope == 'places' else EXTRACT_MIN_OUTPUT_TOKENS
     return role.model_copy(update={'temperature': EXTRACT_TEMPERATURE,
-                                   'max_output_tokens': max(role.max_output_tokens, EXTRACT_MIN_OUTPUT_TOKENS)})
+                                   'max_output_tokens': max(role.max_output_tokens, floor)})
 
 
 def _user_text(language: str, catalogue: str, locations: str, group: list[SceneProse],
@@ -71,7 +74,8 @@ def build_extract_context(repo, story_id: str, settings: RoleSettings, state: Ex
         return SKIP_CONTEXT_LIMIT
     narrowed = settings.model_copy(update={'max_output_tokens': min(settings.max_output_tokens, room)})
     body = generation_request('character_extract', narrowed, system, user, {})
-    refs = list(dict.fromkeys(scene.version_id for scene in group))
+    # LOCATION-ENTRIES §5: a `places` scene may be read by its plan only (no prose version); `all` has no plan version.
+    refs = list(dict.fromkeys(ref for scene in group for ref in (scene.version_id, scene.plan_version_id) if ref is not None))
     fingerprint = hashlib.sha256(json.dumps({'request': body, 'refs': refs}, ensure_ascii=False, sort_keys=True).encode()).hexdigest()
     return ContextBundle(story_id=story.id, scene_id=group[0].scene_id, stage='character_extract', scene_revision=None,
                          story_revision=story.revision, settings=narrowed, system_text=system, user_text=user, input_refs=refs,
