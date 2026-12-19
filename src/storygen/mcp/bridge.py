@@ -142,6 +142,8 @@ INSTRUCTIONS = ('Obscura — локальний редактор історій.
                 'Налаштування: get_settings → update_settings (один розділ, fingerprint з прочитаного). '
                 'Картки персонажів: get_characters → update_characters без confirm (перегляд) → показати авторові → той самий виклик '
                 'з confirm=true; залежні сцени позначає неперевіреними лише mark_unchecked=true за відповіддю автора. '
+                'Імпорт локацій (import_plan_and_characters з locations_markdown): спершу спитайте автора, чи позначити '
+                'неперевіреними сцени, яким файл змінить показані відомості, і передайте відповідь як mark_unchecked. '
                 'Етапи brief, edit і memory: get_stage_task (інструкції й матеріал, як для моделі Obscura) → відповідь у форматі '
                 'result_format → save_stage_result з task_fingerprint; інструкції чернетки — поле instructions у get_scene_context. '
                 'Режим твору (writing_mode у get_story): «chat» — тексти пише чат; «obscura» — тексти пишуть моделі Obscura, '
@@ -536,12 +538,17 @@ def build_server(http: httpx.Client | None, client_name: str | None = None, *, c
 
     @server.tool()
     def import_plan_and_characters(story_id: str, plan_markdown: str | None = None, characters_markdown: str | None = None,
-                                   locations_markdown: str = '') -> dict[str, Any]:
+                                   locations_markdown: str = '', mark_unchecked: bool | None = None) -> dict[str, Any]:
         """Імпортувати план, персонажів і/або локації в Markdown — так само, як форма «Імпорт» в Obscura. Повтор не робиться
         автоматично. proposed_scenes[].character_ids — склад, збережений у створених сценах (також із карток цього самого
         виклику). locations_markdown — файл локацій за шаблоном (get_templates): «## Шлях / Місце», далі рядки «Аспект: текст»;
         відомості діють від початку історії, повтор не дублюється, інший текст підлоги, стін чи стелі стає розбіжністю
-        (files[].added_entries, conflicts, skipped_repeats)."""
+        (files[].added_entries, conflicts, skipped_repeats). Сцени із завданням, яким файл локацій змінить показані
+        відомості, — dependent_scenes [{id, title}]. Передаючи locations_markdown, спершу спитайте автора, чи позначити такі
+        сцени неперевіреними, і передайте відповідь як mark_unchecked (true чи false): після імпорту позначити їх з чату вже
+        не можна. marked — кількість позначених сцен."""
+        if mark_unchecked is not None and not isinstance(mark_unchecked, bool):
+            raise ToolError('mark_unchecked — true або false')
         files = []
         if plan_markdown and plan_markdown.strip():
             files.append(('plan', ('plan.md', plan_markdown.encode('utf-8'), 'text/markdown')))
@@ -551,7 +558,36 @@ def build_server(http: httpx.Client | None, client_name: str | None = None, *, c
             files.append(('locations', ('locations.md', locations_markdown.encode('utf-8'), 'text/markdown')))
         if not files:
             raise ToolError('Передайте план, персонажів або локації')
-        return request('POST', f'/api/stories/{identifier(story_id)}/sources', files=files)
+        result = request('POST', f'/api/stories/{identifier(story_id)}/sources', files=files)
+        # VALID-CARDS (import), spec 2026-12-19 §4: the union over the imported locations files, as the import form takes it.
+        scenes, cards = [], []
+        for file in result.get('files') or []:
+            if file.get('status') == 'imported':
+                scenes += [id for id in file.get('dependent_scene_ids') or [] if id not in scenes]
+                cards += [c['id'] for c in file.get('changed_locations') or [] if c['id'] not in cards]
+        if not scenes or not cards:
+            return result
+        # The import is already written: a failed read of the titles must not hide it.
+        story = send('GET', f'/api/stories/{identifier(story_id)}')
+        titles = ({scene['id']: scene.get('title', '') for scene in story.json().get('scenes') or []}
+                  if story.status_code < 400 else {})
+        result = {**result, 'dependent_scenes': [{'id': id, 'title': titles.get(id, '')} for id in scenes], 'marked': False}
+        if story.status_code >= 400:
+            result['titles_unavailable'] = True
+        if not mark_unchecked:
+            if mark_unchecked is None:
+                result['message'] = ('Файл змінив відомості, які бачать сцени із завданням (dependent_scenes); їх не позначено '
+                                     'неперевіреними, бо автор не відповів (mark_unchecked)')
+            return result
+        # VALID-CARDS: only the author's answer marks scenes; the reason names at most 1000 cards (InvalidationReason).
+        answer = send('POST', f'/api/stories/{identifier(story_id)}/links/invalidate',
+                      json={'scene_ids': scenes, 'reason': {'kind': 'location', 'ids': cards[:1000]}})
+        if answer.status_code >= 400:
+            result['message'] = (f'Файл імпортовано, але сцени не позначено (Obscura відповіла {answer.status_code}: '
+                                 f'{_detail(answer)})')
+        else:
+            result['marked'] = len(answer.json().get('scene_ids') or [])
+        return result
 
     @server.tool()
     def get_characters(story_id: str) -> dict[str, Any]:
