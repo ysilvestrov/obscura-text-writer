@@ -51,7 +51,7 @@ test('reading, writing and Tab peek; save creates an author draft',async({page,r
   await page.keyboard.type('Вона піднялася нагору й подивилася на затоку.');
   await mode(page).evaluate(node=>node.scrollTo(0,0));
   await page.keyboard.down('Tab');
-  await mode(page).screenshot({path:`../docs/images/ghost-mode-${test.info().project.name}.png`});
+  await mode(page).screenshot({path:test.info().outputPath('ghost-mode.png')});
   await page.keyboard.up('Tab');
   // Ctrl+Enter on the last block saves, like the button.
   await expect(author(page)).toBeFocused();

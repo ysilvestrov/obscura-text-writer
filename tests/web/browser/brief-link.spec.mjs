@@ -15,7 +15,7 @@ test('author confirms the brief with introductions and moves to the next scene',
   await expect(panel.locator('input[type=checkbox]')).toHaveCount(2);
   await panel.locator('input[value="nina"]').check();
   await panel.evaluate(node=>node.scrollIntoView({block:'end'}));
-  await panel.screenshot({path:`../docs/images/brief-link-${test.info().project.name}.png`});
+  await panel.screenshot({path:test.info().outputPath('brief-link.png')});
   await panel.locator('.brief-link-confirm').click();
   await expect(panel).toContainText('Ніна');
   await expect(panel.locator('.brief-link-confirm')).toHaveCount(0);
