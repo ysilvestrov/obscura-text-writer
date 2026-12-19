@@ -83,6 +83,9 @@ def test_server_messages_match_the_catalog():
                 'locations.error.entry_long', 'locations.error.entry_scene', 'locations.error.entry_missing',
                 'locations.error.entry_merged', 'locations.error.entry_same_start', 'locations.error.entry_repeat'):
         assert translate(key, 'uk') in source, key
+    for key in ('locations.error.conflict_missing', 'locations.error.conflict_no_file_scene',
+                'locations.error.conflict_not_later', 'locations.error.conflict_no_scene'):
+        assert translate(key, 'uk') in source, key
     assert translate('locations.error.entry_count', 'uk').replace('{p0}', '{ENTRIES_PER_CARD}') in source
 
 
