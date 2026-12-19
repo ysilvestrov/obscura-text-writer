@@ -78,7 +78,7 @@ def generation_request(stage, settings, system, user, fragments):
     if provider.provider == 'openrouter':
         body.update(openrouter_reasoning(provider))
     structured = stage in {'prepare', 'brief', 'memory','classify','publication_suggest','audit_brief','audit_prose','audit_memory','character_extract','memory_entities',
-        'fact_tags','fact_canon','fact_arbiter','fact_judge'} or (stage == 'edit' and settings.edit_mode == 'patches')
+        'place_setting','fact_tags','fact_canon','fact_arbiter','fact_judge'} or (stage == 'edit' and settings.edit_mode == 'patches')
     if provider.response_mode == 'json_schema' and stage.startswith('fact_'):  # FACT-CHECK: the schemas the bench measured
         from ..factcheck.prompts import SCHEMAS
         body['response_format'] = {'type': 'json_schema', 'json_schema': {'name': stage, 'strict': True, 'schema': SCHEMAS[stage]}}
@@ -93,6 +93,9 @@ def generation_request(stage, settings, system, user, fragments):
         elif stage=='memory_entities':
             from ..memory.entity_marking import EntityResponse
             model=EntityResponse
+        elif stage=='place_setting':
+            from ..location_setting import SettingResponse
+            model=SettingResponse
         elif stage=='publication_suggest':
             from ..publication_suggestions import PublicationSuggestions
             model=PublicationSuggestions

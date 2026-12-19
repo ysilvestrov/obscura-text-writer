@@ -5,7 +5,8 @@ from pydantic import Field
 
 from ..domain import DomainModel, now
 from ..location_entries import (ASPECTS, ENTRIES_PER_CARD, ENTRY_TEXT_LIMIT, GENERAL_TEXT_LIMIT, SINGLE_ASPECTS,
-                               LocationConflict, LocationEntry, anchor_position, kept_rows, merge_disagreements, norm)
+                               LocationConflict, LocationEntry, anchor_position, kept_rows, merge_disagreements, merge_group,
+                               norm)
 from ..locations import DESCRIPTION_LIMIT, Place, canonical, location_id, normalize, parse_locations, prefixes, similar
 
 
@@ -376,6 +377,7 @@ def locations_view(repo, story_id: str) -> dict:
                                                'source':scene.location_source})
     from ..locations import glue_key
     positions={scene.id:scene.position for scene in view.peek_scenes(story_id)}
+    titles={scene.id:scene.title for scene in view.peek_scenes(story_id)}
     with repo.db.connection() as db:
         pairs=suggestions(db,story_id);candidates=glue_candidates(db,story_id)
     return {'story_revision':story.revision,
@@ -385,7 +387,7 @@ def locations_view(repo, story_id: str) -> dict:
                           'target_path':cards[canonical(merged,c.id)].path if c.merged_into else None,
                           'scenes':scenes[c.id],'entries':_entry_view(c,positions),
                           'conflicts':[{'id':x.id,'aspect':x.aspect,'entry_id':x.entry_id,'text':x.text,'quote':x.quote,
-                                        'origin':x.origin} for x in c.conflicts if x.status=='open'],
+                                        'origin':x.origin,'scene_id':x.scene_id,'scene_title':titles.get(x.scene_id)} for x in c.conflicts if x.status=='open'],
                           'disagreements':[] if c.merged_into else sorted(merge_disagreements(cards,c.id))}
                          for c in cards.values()],
             'suggestions':[{'a':a,'b':b,'a_path':cards[a].path,'b_path':cards[b].path} for a,b in pairs]}
@@ -479,6 +481,74 @@ def delete_entry(db, story_id: str, card_id: str, entry_id: str):
     card=_entry_card(db,story_id,card_id);index=_entry_index(card,entry_id)
     _write(db,card.model_copy(update={'entries':[e for i,e in enumerate(card.entries) if i!=index],
                                       'conflicts':[c for c in card.conflicts if c.entry_id!=entry_id]}))
+
+
+def resolve_conflict(db, story_id: str, card_id: str, conflict_id: str, action: str):
+    """LOCATION-ENTRIES: the author settles an open conflict of the card. `keep` closes it (it stays stored as kept);
+    `replace` makes its text the entry's text (the entry becomes the author's, as in `edit_entry`); `from_scene` adds
+    an author entry of the conflict's text that starts at the conflict's scene and keeps the existing one. The entry
+    is looked for on the card and then in its merge group; the conflict is dropped by `replace` and `from_scene`.
+    An earlier conflict (its scene active and before the existing entry's active anchor; owner 2026-12-19): `replace`
+    also moves the entry's anchor to the conflict's scene, and `from_scene` also makes the existing entry the author's
+    (the renovation is now the author's record), anchors unchanged. `from_scene` is refused for the anchor's own scene."""
+    import secrets
+    from ..domain import Scene
+    cards=load_locations(db,story_id)
+    if card_id not in cards:raise EntryRefused('Невідома локація',404)
+    card=cards[card_id]
+    conflict=next((c for c in card.conflicts if c.id==conflict_id and c.status=='open'),None)
+    if conflict is None:raise EntryRefused("Розбіжність уже розв'язано або видалено",404)
+    if action=='keep':
+        _write(db,card.model_copy(update={'conflicts':[c.model_copy(update={'status':'kept'}) if c.id==conflict_id else c
+                                                       for c in card.conflicts]}))
+        return
+    merged={c.id:c.merged_into for c in cards.values()}
+    owner=next((cards[id] for id in dict.fromkeys([card_id,*merge_group(cards,canonical(merged,card_id))])
+                if any(e.id==conflict.entry_id for e in cards[id].entries)),None)
+    if owner is None:raise EntryRefused('Відомість не знайдено',404)
+    index=_entry_index(owner,conflict.entry_id);old=owner.entries[index]
+    active={x.id:x for x in (Scene.model_validate_json(p[0]) for p in db.execute(
+        'SELECT payload FROM scenes WHERE story_id=?',(story_id,))) if not x.trashed_at}
+    positions={x.id:x.position for x in active.values()}
+    scene=active.get(conflict.scene_id) if conflict.scene_id is not None else None
+    anchor=anchor_position(old,positions)
+    earlier=scene is not None and anchor is not None and scene.position<anchor
+    if action=='replace':
+        fields={'aspect':old.aspect,'text':conflict.text,'availability':old.availability,
+                'available_from_scene_id':conflict.scene_id if earlier else old.available_from_scene_id}
+        _entry_unique(owner,fields,old.id)
+        entries=list(owner.entries);entries[index]=LocationEntry(id=old.id,origin='author',sources=old.sources,**fields)
+        settled=lambda c:c.id==conflict_id or (c.entry_id==old.id and norm(c.text)==norm(conflict.text))
+        if owner.id==card_id:
+            _write(db,card.model_copy(update={'entries':entries,'conflicts':[c for c in card.conflicts if not settled(c)]}))
+        else:
+            _write(db,owner.model_copy(update={'entries':entries,'conflicts':[c for c in owner.conflicts if not settled(c)]}))
+            _write(db,card.model_copy(update={'conflicts':[c for c in card.conflicts if c.id!=conflict_id]}))
+    else:
+        if conflict.scene_id is None:raise EntryRefused('Для розбіжності з файлу немає сцени')
+        if scene is None:raise EntryRefused('Сцени розбіжності немає')
+        if anchor is not None and scene.position==anchor:
+            raise EntryRefused('Сцена розбіжності не пізніша за наявну відомість')
+        fields={'aspect':conflict.aspect,'text':conflict.text,'availability':'from_scene',
+                'available_from_scene_id':conflict.scene_id}
+        # The entry goes where `current_entries` reads the aspect: the canonical card when it has its own entry of the
+        # aspect (split group; an anchor in the trash does not count), else the card holding the existing entry, so the existing one stays for earlier scenes.
+        canon=cards[canonical(merged,card_id)]
+        target=canon if any(e.aspect==fields['aspect'] and anchor_position(e,positions) is not None
+                           for e in canon.entries) else owner
+        _entry_unique(target,fields)
+        for gid in merge_group(cards,canon.id):
+            if any(e.aspect==fields['aspect'] and e.available_from_scene_id==fields['available_from_scene_id']
+                   and norm(e.text)==norm(fields['text']) for e in cards[gid].entries):raise EntryRefused('Така відомість уже є')
+        if len(target.entries)>=ENTRIES_PER_CARD:raise EntryRefused(f'У картці вже {ENTRIES_PER_CARD} відомостей')
+        _write(db,target.model_copy(update={'entries':[*target.entries,
+                                                        LocationEntry(id='le_'+secrets.token_hex(12),origin='author',**fields)]}))
+        if earlier:   # each step re-reads its card: target, owner and card may be one card
+            holder=load_locations(db,story_id)[owner.id]
+            _write(db,holder.model_copy(update={'entries':[e.model_copy(update={'origin':'author'}) if e.id==old.id else e
+                                                           for e in holder.entries]}))
+        card=load_locations(db,story_id)[card_id]
+        _write(db,card.model_copy(update={'conflicts':[c for c in card.conflicts if c.id!=conflict_id]}))
 
 
 def change_locations(repo, story_id: str, expected_revision: int, action) -> dict:

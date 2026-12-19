@@ -61,6 +61,7 @@ def _nested_params(key):
     if key.startswith('editor_import.server.reader.at.'):return ('p0',)
     if key=='editor_import.server.scene.not_imported':return ('p1',)
     if key=='memory_facts.server.skipped_reason':return ('p0',)
+    if key=='place_setting.server.scene_warning':return ('p1',)  # the stage's failure text after the scene title
     return ()
 
 

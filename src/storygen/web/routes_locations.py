@@ -50,6 +50,10 @@ class EntryBody(Change):
     available_from_scene_id: str | None = Field(default=None, max_length=64)
 
 
+class Resolve(Change):
+    action: Literal['keep','replace','from_scene']
+
+
 def change(request, story_id, body, action):
     return store.change_locations(request.app.state.repo, story_id, body.expected_revision, action)
 
@@ -125,3 +129,9 @@ def edit_entry(story_id: str, location_id: str, entry_id: str, body: EntryBody, 
 @router.delete('/api/stories/{story_id}/locations/{location_id}/entries/{entry_id}')
 def delete_entry(story_id: str, location_id: str, entry_id: str, body: Change, request: Request):
     return entry_change(request, story_id, body, lambda db: store.delete_entry(db, story_id, location_id, entry_id))
+
+
+@router.post('/api/stories/{story_id}/locations/{location_id}/conflicts/{conflict_id}/resolve')
+def resolve_conflict(story_id: str, location_id: str, conflict_id: str, body: Resolve, request: Request):
+    return entry_change(request, story_id, body, lambda db: store.resolve_conflict(
+        db, story_id, location_id, conflict_id, body.action))

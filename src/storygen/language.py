@@ -33,6 +33,7 @@ PROMPTS: dict[str, tuple[str, str, frozenset]] = {
     'character_extract_v2': ('storygen.generation', 'character_extract', BOTH),
     'timeline_summary_v1': ('storygen.generation', 'timeline_summary', BOTH),
     'memory_entities_v1': ('storygen.generation', 'memory_entities', BOTH),
+    'place_setting_v1': ('storygen.generation', 'place_setting', BOTH),  # LOCATION-ENTRIES
     'stable_facts_pass_v1': ('storygen.generation', 'stable_facts_pass', BOTH),  # MEMORY-FACTS
     'fact_tags_v1': ('storygen.generation', 'fact_tags', BOTH),  # FACT-CHECK
     'fact_canon_v1': ('storygen.generation', 'fact_canon', BOTH),  # FACT-CHECK

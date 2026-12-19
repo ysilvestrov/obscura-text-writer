@@ -412,7 +412,7 @@ def main():
             # `model` (MEMORY-LOCATIONS-S08): a third scene «Ніч» without a plan place holds «двір», a place a prose
             # search gave it (`location_source='model'`).
             # `entries` (LOCATION-ENTRIES): «Квартира Джорджа / вітальня» holds «покриття підлоги: плитка» with an open
-            # conflict «лінолеум» and an entry whose text carries markup; «двір» holds an entry «зі сцени» of a third scene
+            # conflicts «лінолеум» (from scene 1) and «кахель» (imported) and an entry whose text carries markup; «двір» holds an entry «зі сцени» of a third scene
             # «Ніч», which then goes to the trash, and the two-line description «Тісний двір. / Липа біля воріт.» moved into
             # `general` by migration 008.
             from storygen.domain import SceneCreate, StoryCreate
@@ -446,11 +446,14 @@ def main():
                     floor = store.add_entry(db, story.id, room, 'floor', 'плитка', 'timeless', None)
                     store.add_entry(db, story.id, room, 'general', 'Напис <img> на дверях', 'timeless', None)
                     store.add_entry(db, story.id, yard, 'furniture', 'лавка під липою', 'from_scene', night.id)
-                    # PR 1 has no writer of conflicts (place_setting comes in PR 2): one is written as the store keeps it.
+                    # Conflicts are written as the store keeps them: one from a scene's memory, one from an imported file.
                     card = store.load_locations(db, story.id)[room]
                     store._write(db, card.model_copy(update={'conflicts': [LocationConflict(
                         id='lc_floor', aspect='floor', entry_id=floor, text='лінолеум', quote='на лінолеумі',
-                        scene_id=first.id, origin='memory')]}))
+                        scene_id=first.id, origin='memory'),
+                        # The same entry also has a conflict from an imported file, which has no scene.
+                        LocationConflict(id='lc_file', aspect='floor', entry_id=floor, text='кахель', quote='',
+                                         scene_id=None, origin='imported')]}))
                     # A description written before LOCATION-ENTRIES, two lines, which migration 008 moves into `general`.
                     store._write(db, store.load_locations(db, story.id)[yard].model_copy(
                         update={'description': 'Тісний двір.\nЛипа біля воріт.'}))

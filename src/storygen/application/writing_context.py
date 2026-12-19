@@ -89,7 +89,12 @@ def writing_context(repo,scene_id: str) -> dict:
     from ..domain import ContentRating
     from ..rating.guard import enforce_rating_limit
     enforce_rating_limit(ContentRating(**content['rating']) if content['rating'] else None)
-    return {**content,'revision':scene.revision,'context_fingerprint':fingerprint}
+    # LOCATION-ENTRIES (design §4.1): why the scene has no `place_setting` task now (`setting_skip`), None when it has
+    # one; outside the fingerprint, as the revision: `next_steps` reads it and a saved setting does not stale a draft.
+    from ..storage.location_setting import setting_skip
+    view=repo.context_view(scene.story_id)
+    skip=setting_skip(view,view.get_story(scene.story_id),scene)
+    return {**content,'revision':scene.revision,'context_fingerprint':fingerprint,'place_setting_skip':skip}
 
 
 def story_list(repo) -> list[dict]:

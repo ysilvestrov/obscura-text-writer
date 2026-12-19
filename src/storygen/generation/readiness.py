@@ -154,6 +154,12 @@ def preview(repo, request, view=None):
                 raise ValueError(carry_refusal(view,waiting.id))
         # SCENE-OUTLINE-S07: a skipped scene sends neither its brief nor its draft
         result['calls']=sum(len(scene_stages(target)) for target in targets)
+        # LOCATION-ENTRIES (design §4.1): a `place_setting` call (role «Пам'ять») after the memory of every target scene with
+        # places, an upper bound: an unchanged scene is skipped when the task runs. Its rating and model checks are those of
+        # the memory stage of the same scene (same role; `place_setting` is not a scene stage of the rating guard).
+        from .memory_build import setting_scene_ids
+        setting_calls=len(setting_scene_ids([t for t in targets if t is not None],story)) if 'memory' in stages else 0
+        result['calls']+=setting_calls
         if skipped:  # roles that no scene of the run calls are neither checked nor listed
             stages=[stage for stage in stages if any(stage in scene_stages(target) for target in targets)]
             result['roles']={name:role for name,role in result['roles'].items() if name in {STAGE_ROLES[stage] for stage in stages}}
@@ -217,7 +223,8 @@ def preview(repo, request, view=None):
                     if not memory_build.finished_prose(view,target):
                         raise ValueError(f'Спершу виберіть завершену прозу сцени {target.position+1}')
                 # Priced before the refusals below, so a run refused for its budget still shows what it may cost.
-                result['cost']=memory_build.memory_cost(repo,settings['memory'],[len(view.read_text(t.heads['prose'])) for t in targets])
+                result['cost']=memory_build.memory_cost(repo,settings['memory'],[len(view.read_text(t.heads['prose'])) for t in targets],
+                                                        setting_calls)
                 result['unfit_scenes']=memory_build.unfit_scenes(repo,view,settings['memory'],[t.id for t in targets])
             # Every target scene passes the rating guard before the run starts, not only the first.
             from ..rating.guard import enforce_rating
@@ -269,7 +276,7 @@ def preview(repo, request, view=None):
         if request.mode=='rebuild_memory' and result['ready']:
             cast=None if proposal is None else {'cards':view.get_story(story.id).characters_version_id,
                                                 'scenes':sorted([s.id,proposal.get(s.id,s.character_ids)] for s in scenes if not s.trashed_at)}
-            result['plan_fingerprint']=memory_build.plan_fingerprint(scene.id,targets,settings['memory'],cast,result.get('cost'),repo)
+            result['plan_fingerprint']=memory_build.plan_fingerprint(scene.id,targets,settings['memory'],cast,result.get('cost'),repo,story=story)
     except (ValueError,KeyError) as exc:
         result['reason']=str(exc) if isinstance(exc,ValueError) else 'Матеріал не знайдено; оновіть сторінку'
         from ..memory.previous import MergeRequired
@@ -372,7 +379,7 @@ def pending_preview(repo,run):
             from .editor_loop import readiness
             result=readiness(repo,run.request,run)
             if not result['ready']:return result
-        elif first['stage']!='evaluate':
+        elif first['stage'] not in {'evaluate','place_setting'}:  # LOCATION-ENTRIES: place_setting is checked in the loop
             request=run.request.model_copy(update={'mode':'prepare' if first['stage']=='prepare' else 'stage','stage':None if first['stage']=='prepare' else first['stage'],'scene_id':first.get('scene_id')})
             result=preview(repo,request)
             if not result['ready']:return result
@@ -392,6 +399,14 @@ def pending_preview(repo,run):
                     continue
                 if task is first:build_evaluation_case(repo,run.story_id,task.get('scene_id'),task.get('evaluation_mode',run.request.evaluation_mode))
                 result['evaluator']=evaluation.config.model_dump(include={'provider','model'})
+            elif task['stage']=='place_setting':  # LOCATION-ENTRIES: the memory role with the built-in prompt
+                if 'memory' not in settings or not settings['memory'].provider.model.strip():raise ValueError('Роль не налаштовано: memory')
+                result['roles']['memory']=settings['memory'].provider.model_dump(include={'provider','model'})
+                # The task of a scene that lost its places, became a flashback or sits in a series bible only clears its traces: no call.
+                from .memory_build import setting_scene_ids
+                try:scene=repo.get_scene(task['scene_id'])
+                except KeyError:continue  # a scene that is gone: the task ends with a warning, no call
+                if scene.id not in setting_scene_ids([scene],repo.get_story(run.story_id)):continue
             else:
                 name=STAGE_ROLES[task['stage']]
                 if name not in settings or not settings[name].provider.model.strip():raise ValueError('Роль не налаштовано: '+name)

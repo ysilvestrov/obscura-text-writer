@@ -185,9 +185,10 @@ class ChatStageResult(DomainModel):
 
 
 @router.get('/api/scenes/{scene_id}/chat-task/{stage}')
-def chat_stage_task(scene_id: str,stage: Literal['brief','edit','memory'],request: Request,
+def chat_stage_task(scene_id: str,stage: Literal['brief','edit','memory','place_setting'],request: Request,
                     offset: int=Query(default=0,ge=0),max_chars: int=Query(default=20000,ge=1000,le=50000)):
-    """MCP-BRIDGE-S40: a stage's instructions and material as the model sees them, for a chat client."""
+    """MCP-BRIDGE-S40: a stage's instructions and material as the model sees them, for a chat client. For `place_setting`
+    this GET may clear the traces of a scene that lost its places (`chat_stages.stage_task`), after the guard."""
     from ..application.chat_stages import stage_task
     from .bridge_marker import guard_scene_write
     guard_scene_write(request,scene_id,stage)
@@ -195,7 +196,7 @@ def chat_stage_task(scene_id: str,stage: Literal['brief','edit','memory'],reques
 
 
 @router.post('/api/scenes/{scene_id}/chat-result/{stage}')
-def chat_stage_result(scene_id: str,stage: Literal['brief','edit','memory'],body: ChatStageResult,request: Request):
+def chat_stage_result(scene_id: str,stage: Literal['brief','edit','memory','place_setting'],body: ChatStageResult,request: Request):
     """MCP-BRIDGE-S41–S44: the chat's answer through the pipeline's own parsing and commit; 422 lists every violation."""
     from fastapi.responses import JSONResponse
     from ..application.chat_stages import ChatStageRejected, stage_result
