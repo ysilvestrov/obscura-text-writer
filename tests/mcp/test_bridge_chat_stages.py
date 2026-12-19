@@ -102,3 +102,82 @@ def test_chat_memory_claims_are_bound_to_the_scene(tmp_path):
     second_prose, second = memory_ids()
     assert first and (first_prose, second_prose) == (scene.heads['prose'], version.id)
     assert second == first
+
+
+def place_book(tmp_path, mode='chat'):
+    """The location book of the stage tests behind the bridge: «Ранок» (Дім / Вітальня, prose), «Ліс», «Сад»."""
+    from tests.storage.test_location_setting_store import book
+    book(tmp_path / 'data')
+    app, http = obscura(tmp_path)
+    repo = app.state.repo
+    (story,) = repo.list_stories()
+    repo.update_writing_mode(story.id, mode, repo.get_story(story.id).revision)
+    living, kitchen, garden = sorted(repo.list_scenes(story.id), key=lambda s: s.position)
+    return app, http, repo, story, living
+
+
+PARQUET = {'entries': [{'place': 'l2', 'aspect': 'floor', 'text': 'світлий паркет', 'quote': 'світлий паркет', 'same_as': None}]}
+
+
+@pytest.mark.req('LOCATION-ENTRIES')
+def test_place_setting_round_trip_through_bridge(tmp_path):
+    app, http, repo, story, living = place_book(tmp_path)
+    server = build_server(http, client_name='Claude Desktop')
+    task = ok(call(server, 'get_stage_task', {'scene_id': living.id, 'stage': 'place_setting'}))
+    assert task['material'].startswith('МІСЦЯ (місця сцени: Дім / Вітальня):') and task['result_format'] == 'json'
+    saved = ok(call(server, 'save_stage_result', {'scene_id': living.id, 'stage': 'place_setting',
+                                                  'task_fingerprint': task['task_fingerprint'], 'result': PARQUET}))
+    assert saved == {'state': 'completed', 'revision': living.revision, 'added': 1, 'repeats': 0, 'conflicts': 0, 'dropped': 0,
+                     'over_cap': 0, 'stale': False, 'dependent_scene_ids': [], 'warnings': []}
+
+
+@pytest.mark.req('LOCATION-ENTRIES')
+def test_place_setting_violations_reach_the_chat(tmp_path):
+    app, http, repo, story, living = place_book(tmp_path)
+    server = build_server(http)
+    task = ok(call(server, 'get_stage_task', {'scene_id': living.id, 'stage': 'place_setting'}))
+    result = call(server, 'save_stage_result', {'scene_id': living.id, 'stage': 'place_setting',
+                                                'task_fingerprint': task['task_fingerprint'], 'result': {'entries': 5}})
+    assert result.is_error and text(result) == ('Error executing tool save_stage_result: Obscura відповіла 422: '
+                                                'Відповідь етапу обстановки не відповідає схемі\n'
+                                                '{"violations": ["Відповідь етапу обстановки не відповідає схемі"]}')
+
+
+def place_step(number, scene_id):
+    return (f"{number}. Після пам’яті сцени запишіть сталу обстановку її місць у картки локацій: "
+            f"get_stage_task(stage='place_setting', scene_id='{scene_id}') і save_stage_result.")
+
+
+@pytest.mark.req('LOCATION-ENTRIES')
+@pytest.mark.parametrize('mode, memory_line, number', [('chat', 5, 5), ('author', 2, 3)])
+def test_next_steps_suggests_place_setting_after_memory(tmp_path, mode, memory_line, number):
+    app, http, repo, story, living = place_book(tmp_path, mode)
+    writes = spy_writes(http)
+    lines = text(call(build_server(http), 'next_steps', {'scene_id': living.id})).splitlines()
+    assert "get_stage_task(stage='memory')" in lines[memory_line]
+    assert lines[memory_line + 1:] == [place_step(number, living.id)]
+    assert writes == []
+
+
+@pytest.mark.req('LOCATION-ENTRIES')
+def test_next_steps_has_no_place_setting_for_a_scene_without_places(tmp_path):
+    app, http, repo, story, scene = scene_with_prose(tmp_path)
+    steps = text(call(build_server(http), 'next_steps', {'scene_id': scene.id}))
+    assert "get_stage_task(stage='memory')" in steps.splitlines()[-1] and 'place_setting' not in steps
+
+
+@pytest.mark.req('LOCATION-ENTRIES')
+def test_next_steps_has_no_place_setting_once_it_is_saved(tmp_path):
+    app, http, repo, story, living = place_book(tmp_path)
+    server = build_server(http)
+    task = ok(call(server, 'get_stage_task', {'scene_id': living.id, 'stage': 'place_setting'}))
+    ok(call(server, 'save_stage_result', {'scene_id': living.id, 'stage': 'place_setting',
+                                          'task_fingerprint': task['task_fingerprint'], 'result': PARQUET}))
+    assert 'place_setting' not in text(call(server, 'next_steps', {'scene_id': living.id}))
+
+
+@pytest.mark.req('LOCATION-ENTRIES')
+def test_next_steps_has_no_place_setting_in_obscura_mode(tmp_path):
+    app, http, repo, story, living = place_book(tmp_path, 'obscura')
+    steps = text(call(build_server(http), 'next_steps', {'scene_id': living.id}))
+    assert 'start_run' in steps and 'place_setting' not in steps

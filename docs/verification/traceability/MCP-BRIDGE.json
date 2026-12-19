@@ -626,6 +626,32 @@
         "tests/mcp/test_bridge_chat_extract.py::test_memory_of_a_range_by_the_chat",
         "tests/mcp/test_bridge_chat_extract.py::test_memory_scene_task_unchanged"
       ]
+    },
+    {
+      "id": "MCP-BRIDGE-S61",
+      "requirement": "MCP-BRIDGE",
+      "scope": "Етап place_setting з чату: завдання дорівнює запиту моделі, роль «Пам’ять», результат без версії з лічильниками, пропуск без завдання (також зі зняттям слідів сцени без місць), застаріле — 409, схема — 422 з violations у мосту, режими chat/author/obscura, next_steps після пам’яті, place_setting_scene_ids у done пам’яті до межі, place_setting_skip у контексті сцени.",
+      "tests": [
+        "tests/web/test_chat_stage_routes.py::test_place_setting_task_matches_pipeline_context",
+        "tests/web/test_chat_stage_routes.py::test_place_setting_uses_the_memory_role",
+        "tests/web/test_chat_stage_routes.py::test_place_setting_result_applies_entries",
+        "tests/web/test_chat_stage_routes.py::test_place_setting_skipped_scene_has_no_task",
+        "tests/web/test_chat_stage_routes.py::test_place_setting_task_of_a_scene_that_lost_its_places_clears_its_traces",
+        "tests/web/test_chat_stage_routes.py::test_place_setting_stale_result_is_409",
+        "tests/web/test_chat_stage_routes.py::test_place_setting_prose_changed_during_the_answer_is_409",
+        "tests/web/test_chat_stage_routes.py::test_place_setting_schema_error_is_422_with_violations",
+        "tests/web/test_chat_stage_routes.py::test_place_setting_modes",
+        "tests/web/test_chat_stage_routes.py::test_place_setting_is_refused_in_obscura_mode",
+        "tests/mcp/test_bridge_chat_stages.py::test_place_setting_round_trip_through_bridge",
+        "tests/mcp/test_bridge_chat_stages.py::test_place_setting_violations_reach_the_chat",
+        "tests/mcp/test_bridge_chat_stages.py::test_next_steps_suggests_place_setting_after_memory",
+        "tests/mcp/test_bridge_chat_stages.py::test_next_steps_has_no_place_setting_for_a_scene_without_places",
+        "tests/mcp/test_bridge_chat_stages.py::test_next_steps_has_no_place_setting_once_it_is_saved",
+        "tests/mcp/test_bridge_chat_stages.py::test_next_steps_has_no_place_setting_in_obscura_mode",
+        "tests/application/test_chat_memory.py::test_memory_done_lists_place_setting_scenes",
+        "tests/generation/test_author_mode_stages.py::test_place_setting_stage_is_not_refused_in_author_mode",
+        "tests/web/test_writing_context.py::test_writing_context_says_why_place_setting_is_not_needed"
+      ]
     }
   ]
 }

@@ -97,3 +97,17 @@ def test_queued_edit_loop_stops_before_copying_the_source(tmp_path):
     current = worker.get_run(run.id)
     assert current.state == 'failed' and current.error == AUTHOR_WRITES and calls == []
     assert [v.id for v in repo.list_versions(scene.story_id, scene.id, 'draft')] == [draft_ref.id]
+
+
+@pytest.mark.req('LOCATION-ENTRIES')
+def test_place_setting_stage_is_not_refused_in_author_mode(tmp_path):
+    """LOCATION-ENTRIES (design §4.1): the stage writes location cards, not prose, so «Пишу сам» lets it through."""
+    from tests.generation.test_place_setting_stage import FakeGateway as SettingGateway, memory_role
+    from tests.storage.test_location_setting_store import book
+    repo, story, scene, _ = book(tmp_path)
+    switch(repo, story.id, 'author')
+    context = build_context(repo, scene.id, 'place_setting', memory_role())
+    attempt = execute_stage(repo, scene.id, 'place_setting', context, SettingGateway(), threading.Event(), noop)
+    assert (attempt.state, attempt.error) == ('completed', None)
+    assert attempt.context['place_setting'] == {'added': 1, 'repeats': 0, 'conflicts': 0, 'dropped': 0, 'over_cap': 0,
+                                                'dependent_scene_ids': [], 'changed': True, 'stale': False}

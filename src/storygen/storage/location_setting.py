@@ -1,0 +1,186 @@
+"""LOCATION-ENTRIES (stage `place_setting`, design §4.1–§4.3): the stage key of a scene, the reasons to skip the stage,
+the material the model sees and the one-transaction write of its answer into the location cards."""
+import hashlib
+import secrets
+from collections.abc import Mapping, Sequence
+from typing import NamedTuple
+
+from ..domain import Scene
+from ..location_entries import ENTRIES_PER_CARD, SINGLE_ASPECTS, current_entries
+from ..location_setting import SettingItem, rerun_setting, retract_reopened, retract_scene
+from ..locations import canonical
+from .locations import StoryLocation, _shown_by_scene, _write, load_locations, view_locations
+
+SKIP_NO_PLACES, SKIP_NO_PROSE, SKIP_FLASHBACK, SKIP_BIBLE, SKIP_UNCHANGED = (
+    'no_places', 'no_prose', 'flashback', 'bible', 'unchanged')
+
+
+def setting_key(scene: Scene) -> str | None:
+    """sha256 of the prose head and the sorted place ids; None without a prose head or places."""
+    prose_id=scene.heads.get('prose')
+    if not prose_id or not scene.location_ids:return None
+    return hashlib.sha256((prose_id+'\n'+','.join(sorted(scene.location_ids))).encode('utf-8')).hexdigest()
+
+
+def setting_skip(view, story, scene: Scene) -> str | None:
+    """Why the stage does not run for the scene, checked in this order, or None when it runs. A flashback and a world
+    bible scene are told apart as the `memory` stage does (`is_flashback`, `story.series_bible`)."""
+    from ..memory.story_time import is_flashback
+    if not scene.location_ids:return SKIP_NO_PLACES
+    if not scene.heads.get('prose'):return SKIP_NO_PROSE
+    if is_flashback(scene):return SKIP_FLASHBACK
+    if story.series_bible:return SKIP_BIBLE
+    if scene.place_setting_key==setting_key(scene):return SKIP_UNCHANGED
+    return None
+
+
+class SceneGone(KeyError):
+    """The scene of the stage is in the trash or gone by the time its answer is applied."""
+
+
+class SettingMaterial(NamedTuple):
+    places: dict[str,str]   # l<N> -> canonical card id
+    refs: dict[str,str]     # e<N> -> entry id
+    places_text: str
+    prose: str
+    scene_places: list[str]   # paths of the scene's own places (canonical cards), in the scene's order
+
+
+def _subtree(cards: Mapping[str,StoryLocation], location_ids) -> list[str]:
+    """Canonical cards under the top places of the scene (the roots of its places, through merges), by path."""
+    merged={c.id:c.merged_into for c in cards.values()}
+    def chain(id):
+        seen=[];id=canonical(merged,id)
+        while id in cards and id not in seen:
+            seen.append(id);parent=cards[id].parent_id
+            id=canonical(merged,parent) if parent else None
+        return seen
+    roots={chain(id)[-1] for id in location_ids if chain(id)}
+    found=[c for c in cards.values() if not c.merged_into and any(id in roots for id in chain(c.id))]
+    return [c.id for c in sorted(found,key=lambda c:(c.path,c.id))]
+
+
+def _numbered(cards: Mapping[str,StoryLocation], positions: Mapping[str,int], scene: Scene):
+    """(places, refs, text) of the scene's subtree in the form the probe measured (probe3b): `l<N>: path` per place
+    and `  e<N> [aspect key] text` for each entry current for the scene under it; e<N> runs through all places."""
+    ids=_subtree(cards,scene.location_ids)
+    entries=current_entries(cards,ids,positions,scene.position)
+    places={};refs={};lines=[]
+    for id in ids:
+        label=f'l{len(places)+1}';places[label]=id;lines.append(f'{label}: {cards[id].path}')
+        for entry in entries[id]:
+            ref=f'e{len(refs)+1}';refs[ref]=entry.id;lines.append(f'  {ref} [{entry.aspect}] {entry.text}')
+    return places,refs,'\n'.join(lines)
+
+
+def _retracted(cards: Mapping[str,StoryLocation], scene_id: str, positions: Mapping[str,int]) -> dict[str,StoryLocation]:
+    """The cards as a rerun for the scene sees them: without the traces of its earlier run."""
+    return {card.id:card for card in retract_scene(list(cards.values()),scene_id,positions)}
+
+
+def setting_material(view, scene: Scene) -> SettingMaterial:
+    """What the model sees: the scene's prose head and its places' subtree with current entries, numbered on the cards
+    without this scene's earlier run. The stage keeps `places` and `refs` for `apply_scene_setting`."""
+    positions={s.id:s.position for s in view.peek_scenes(scene.story_id)}
+    cards=_retracted(view_locations(view),scene.id,positions)
+    places,refs,text=_numbered(cards,positions,scene)
+    merged={c.id:c.merged_into for c in cards.values()}
+    own=dict.fromkeys(canonical(merged,id) for id in scene.location_ids)
+    return SettingMaterial(places,refs,text,view.read_text(scene.heads['prose']),[cards[id].path for id in own if id in cards])
+
+
+def apply_scene_setting(repo, story_id: str, scene_id: str, items: Sequence[SettingItem], key: str,
+                        places: Mapping[str,str], refs: Mapping[str,str]) -> dict:
+    """One BEGIN IMMEDIATE transaction on fresh state. `key`, `places` and `refs` are those captured when the stage's
+    context was built (`setting_key`, `setting_material`): a scene whose key moved since (new prose head or places), or
+    that `setting_skip` now skips for another reason than `unchanged` (a flashback, a series bible), is stale — nothing is written and the result says `stale: True`. Otherwise the items are applied over the scene's
+    earlier run (`rerun_setting`) with the captured maps, never a re-numbering: an item of a non-single aspect whose
+    `same_as` names a captured entry gone since is dropped (a single-aspect item goes on without `same_as`, which the
+    rule ignores for it), as is one whose place card is gone. The changed cards and
+    `Scene.place_setting_key` are written; a scene whose open conflict went with an entry the rerun purged
+    (`reopened_scene_ids`), or an active keyed scene in the merge group of this scene's withdrawn conflict that was not
+    raised again (it may have repeated that conflict), gets `place_setting_key=None`, so its stage runs again. The story revision moves on by one only when a card changed; the scene's
+    revision and heads stay, nothing is staled and no journal, prose or plan is written. `dependent_scene_ids` as in
+    `change_locations`. A changed card over ENTRIES_PER_CARD (the rule never makes one) is refused with ValueError, so
+    the stage fails its attempt, and nothing is written."""
+    from ..domain import VersionRef
+    with repo.db.connection() as db:
+        db.execute('BEGIN IMMEDIATE')
+        story=repo._active_story(db,story_id)
+        try:scene=repo._active_scene(db,scene_id)
+        except KeyError as error:raise SceneGone(*error.args) from None
+        if scene.story_id!=story_id:raise KeyError('Сцена належить іншому твору')
+        # Stale also when the scene stopped taking the stage since the context (flashback, series bible, no places):
+        # the same predicates as `setting_skip` (`unchanged` is not a reason here: the key is checked above it).
+        if setting_key(scene)!=key or setting_skip(None,story,scene) not in (None,SKIP_UNCHANGED):
+            return {'added':0,'repeats':0,'conflicts':0,'dropped':0,'over_cap':0,'dependent_scene_ids':[],'changed':False,
+                    'stale':True}
+        ref=repo._get(db,'versions',scene.heads['prose'],VersionRef)
+        prose=repo.files.read(ref.relative_path,ref.sha256).decode('utf-8')
+        scenes=[Scene.model_validate_json(r[0]) for r in db.execute('SELECT payload FROM scenes WHERE story_id=?',(story_id,))]
+        positions={s.id:s.position for s in scenes if not s.trashed_at}
+        fresh=load_locations(db,story_id)
+        present={entry.id for card in _retracted(fresh,scene_id,positions).values() for entry in card.entries}
+        kept=[]
+        for item in items:
+            if item.same_as in refs and refs[item.same_as] not in present:
+                if item.aspect not in SINGLE_ASPECTS:continue
+                item=item.model_copy(update={'same_as':None})
+            kept.append(item)
+        outcome=rerun_setting(list(fresh.values()),scene_id,positions,prose,places,refs,kept,
+                              lambda prefix:prefix+secrets.token_hex(12),watchers=_watchers(scenes))
+        changed=[card for card in outcome.cards if card!=fresh[card.id]]
+        over=next((card for card in changed if len(card.entries)>ENTRIES_PER_CARD),None)
+        if over is not None:   # a defence behind the rule's cap: nothing is written, the transaction rolls back
+            raise ValueError(f'Картка {over.id} перевищила б межу {ENTRIES_PER_CARD} відомостей')
+        before=_shown_by_scene(db,story_id)
+        for card in changed:_write(db,card)
+        after=_shown_by_scene(db,story_id)
+        repo._save_scene(db,scene.model_copy(update={'place_setting_key':key}))
+        _reopen(repo,db,scenes,outcome.reopened_scene_ids)
+        if changed:repo._save_story(db,story.model_copy(update={'revision':story.revision+1}))
+    return {'added':outcome.added,'repeats':outcome.repeats,'conflicts':outcome.conflicts,
+            'dropped':outcome.dropped+len(items)-len(kept),'over_cap':outcome.over_cap,
+            'dependent_scene_ids':[id for id in after if after[id]!=before.get(id)],'changed':bool(changed),'stale':False}
+
+
+def _watchers(scenes: Sequence[Scene]) -> dict[str,list[str]]:
+    """Scene id -> place ids of the active scenes with a key, in book order: the scenes a withdrawn conflict may reopen."""
+    return {s.id:list(s.location_ids) for s in sorted(scenes,key=lambda s:(s.position,s.id))
+            if not s.trashed_at and s.place_setting_key is not None}
+
+
+def _reopen(repo, db, scenes: Sequence[Scene], scene_ids: Sequence[str]):
+    """A scene whose open conflict went with a purged entry loses its key, so its stage runs again (gone scenes and
+    those without a key are left as they are)."""
+    by_id={s.id:s for s in scenes}
+    for id in scene_ids:
+        if id in by_id and by_id[id].place_setting_key is not None:
+            repo._save_scene(db,by_id[id].model_copy(update={'place_setting_key':None}))
+
+
+def clear_scene_setting(repo, story_id: str, scene_id: str) -> dict:
+    """LOCATION-ENTRIES (design §4.2): a scene that had the stage applied (`place_setting_key`) and now skips it with
+    `no_places`, `flashback` or `bible` loses its traces as at the start of a rerun (`retract_scene`: its sources, its
+    open conflicts, entries left without sources with their conflicts). One BEGIN IMMEDIATE transaction on fresh state:
+    the changed cards and `place_setting_key=None` are written, also for the other scenes whose open conflicts went with
+    a purged entry and the active keyed scenes in the merge group of a withdrawn open conflict of this scene
+    (`retract_reopened`), so their stage runs again; the story revision moves on by one only when a card
+    changed; the scene's revision and heads stay. `dependent_scene_ids` as in `change_locations`."""
+    with repo.db.connection() as db:
+        db.execute('BEGIN IMMEDIATE')
+        story=repo._active_story(db,story_id)
+        try:scene=repo._active_scene(db,scene_id)
+        except KeyError as error:raise SceneGone(*error.args) from None
+        if scene.story_id!=story_id:raise KeyError('Сцена належить іншому твору')
+        scenes=[Scene.model_validate_json(r[0]) for r in db.execute('SELECT payload FROM scenes WHERE story_id=?',(story_id,))]
+        positions={s.id:s.position for s in scenes if not s.trashed_at}
+        fresh=load_locations(db,story_id)
+        changed=[card for card in _retracted(fresh,scene_id,positions).values() if card!=fresh[card.id]]
+        before=_shown_by_scene(db,story_id)
+        for card in changed:_write(db,card)
+        after=_shown_by_scene(db,story_id)
+        if scene.place_setting_key is not None:repo._save_scene(db,scene.model_copy(update={'place_setting_key':None}))
+        _reopen(repo,db,scenes,retract_reopened(list(fresh.values()),scene_id,positions,watchers=_watchers(scenes)))
+        if changed:repo._save_story(db,story.model_copy(update={'revision':story.revision+1}))
+    return {'changed':bool(changed),'dependent_scene_ids':[id for id in after if after[id]!=before.get(id)]}

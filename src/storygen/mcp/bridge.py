@@ -50,7 +50,7 @@ KEEP_REFUSALS = {
     None: 'У сцени немає пам’яті й прози, яку можна залишити: спершу створіть пам’ять сцени',
 }
 MATERIALS = ('plan', 'brief', 'draft', 'prose', 'memory')
-STAGES = ('brief', 'edit', 'memory', 'memory_entities', 'character_extract')
+STAGES = ('brief', 'edit', 'memory', 'place_setting', 'memory_entities', 'character_extract')
 STORY_STAGES = ('memory_entities', 'character_extract')  # walk a story: story_id, never scene_id
 RUN_ACTIONS = ('brief', 'draft', 'edit', 'memory', 'publication_suggest', 'audit', 'rebuild_memory', 'character_extract',
                'memory_entities', 'memory_facts', 'fact_check')
@@ -144,14 +144,16 @@ INSTRUCTIONS = ('Obscura — локальний редактор історій.
                 'з confirm=true; залежні сцени позначає неперевіреними лише mark_unchecked=true за відповіддю автора. '
                 'Імпорт локацій (import_plan_and_characters з locations_markdown): спершу спитайте автора, чи позначити '
                 'неперевіреними сцени, яким файл змінить показані відомості, і передайте відповідь як mark_unchecked. '
-                'Етапи brief, edit і memory: get_stage_task (інструкції й матеріал, як для моделі Obscura) → відповідь у форматі '
+                'Етапи brief, edit, memory і place_setting: get_stage_task (інструкції й матеріал, як для моделі Obscura) → відповідь у форматі '
                 'result_format → save_stage_result з task_fingerprint; інструкції чернетки — поле instructions у get_scene_context. '
+                'place_setting — стала обстановка місць сцени (підлога, стіни, меблі) з її прози в картки локацій; це окреме завдання '
+                'після пам’яті сцени, яке пропонує next_steps; skipped у завданні — етап для сцени не потрібен (message каже чому). '
                 'Режим твору (writing_mode у get_story): «chat» — тексти пише чат; «obscura» — тексти пишуть моделі Obscura, '
                 'і save_draft та етапи з чату відхиляються, а етап чи пропозицію картки запускає start_run (спершу перегляд без confirm, '
                 'запуск — лише після згоди автора; стан — get_run). Перевірку зв’язків Ревізором (start_run з action=audit: сцена зі '
                 'scene_id або вся книга без нього) можна запускати в будь-якому режимі, бо Ревізор не пише тексту твору. '
                 '«author» («Пишу сам») — прозу пише автор: чат читає контекст, проходить з чату завдання й пам’ять сцени '
-                '(get_stage_task і save_stage_result для brief і memory) і запускає перевірку зв’язків, пошук персонажів, розмітку сутностей пам’яті, доповнення пам’яті й перевірку фактів, '
+                '(get_stage_task і save_stage_result для brief, memory і place_setting) і запускає перевірку зв’язків, пошук персонажів, розмітку сутностей пам’яті, доповнення пам’яті й перевірку фактів, '
                 'але save_draft, редактура й інші запуски start_run відхиляються. '
                 'Режим змінює лише автор у налаштуваннях твору. '
                 'Готовий рукопис (.docx, .md, .txt): import_manuscript без confirm — перегляд сцен, показати авторові, потім з confirm=true '
@@ -171,7 +173,8 @@ INSTRUCTIONS = ('Obscura — локальний редактор історій.
                 'result_format → save_stage_result(stage=character_extract, story_id, task_fingerprint), доки done не стане true; '
                 'далі пропозиція — у get_run(run_id) і accept_character_proposal, як після start_run. Пам’ять до межі будує чат так само: '
                 'set_memory_limit (перегляд, згода автора, confirm=true) → get_stage_task(stage=memory, story_id) → '
-                'save_stage_result(stage=memory, scene_id із завдання), доки done не стане true. '
+                'save_stage_result(stage=memory, scene_id із завдання), доки done не стане true; done=true дає place_setting_scene_ids — '
+                'сцени, для яких далі можна пройти get_stage_task(stage=place_setting, scene_id). '
                 'Доповнення пам’яті сталими фактами (start_run(action=memory_facts)) і перевірка фактів на суперечності '
                 '(start_run(action=fact_check)) — у будь-якому режимі, для сцени зі scene_id або всієї книги: перегляд без confirm, '
                 'згода автора, запуск із plan_fingerprint, підсумок у get_run; знахідки — get_fact_findings (лише читання). '
@@ -523,7 +526,8 @@ def build_server(http: httpx.Client | None, client_name: str | None = None, *, c
     def get_scene_context(scene_id: str) -> dict[str, Any]:
         """Усе потрібне для чернетки сцени: план, бриф, картки персонажів, пам’ять попередніх сцен, рейтинг, мова,
         цільова довжина, локації сцени з відомостями місця (locations[{path, entries:[{aspect, text}]}]: aspect — зі закритого списку аспектів, підпис не надсилається; лише відомості, що вміщаються в межу 2000 знаків запиту; локація без показаних відомостей має лише path; сцена без місць не має поля locations), revision і context_fingerprint (обидва передайте
-        в save_draft)."""
+        в save_draft). place_setting_skip — чому етап place_setting для сцени зараз не потрібен (no_places, no_prose, flashback,
+        bible, unchanged), або null, коли його можна пройти."""
         return request('GET', f'/api/scenes/{identifier(scene_id)}/writing-context')
 
     @server.tool()
@@ -1330,8 +1334,9 @@ def build_server(http: httpx.Client | None, client_name: str | None = None, *, c
     @server.tool()
     def get_stage_task(scene_id: str | None = None, stage: str | None = None, offset: int = 0, max_chars: int = 20000,
                        story_id: str | None = None, after: str | None = None) -> dict[str, Any]:
-        """Завдання етапу сцени — brief, edit або memory (зі scene_id) — таким, яким його отримала б модель Obscura: instructions
-        (системний текст ролі) і material (матеріал). Нічого не змінює й не коштує грошей. Довгий матеріал приходить частинами: читайте
+        """Завдання етапу сцени — brief, edit, memory або place_setting (зі scene_id) — таким, яким його отримала б модель Obscura: instructions
+        (системний текст ролі) і material (матеріал). Нічого не змінює (крім place_setting: сцена, що вже мала цей етап і втратила місця
+        чи стала флешбеком, спершу втрачає записане з неї в картках локацій) і не коштує грошей. Довгий матеріал приходить частинами: читайте
         далі з next_offset, доки він не стане null; content_sha256 однаковий для всіх частин одного завдання. Відповідайте у форматі
         result_format (json; для edit — prose, patches або diff) і передайте task_fingerprint у save_stage_result.
         Етап memory_entities (зі story_id, без scene_id, у будь-якому режимі твору) — розмітка учасників і локацій старих записів
@@ -1340,7 +1345,11 @@ def build_server(http: httpx.Client | None, client_name: str | None = None, *, c
         немає, дає 409: почніть без after.
         Етап character_extract (зі story_id, після open_character_search) — пошук персонажів самим чатом: завдання першої групи сцен
         (group з groups_total); done=true і run_id — пошук завершено, пропозиція в get_run. Етап memory зі story_id без scene_id —
-        пам'ять наступної сцени до межі (set_memory_limit): scene_id, remaining, total; done=true — будувати більше нічого."""
+        пам'ять наступної сцени до межі (set_memory_limit): scene_id, remaining, total; done=true — будувати більше нічого,
+        place_setting_scene_ids — сцени, для яких далі можна пройти place_setting.
+        Етап place_setting (зі scene_id, у режимах «chat» і «author») — стала обстановка місць сцени з її прози в картки локацій;
+        skipped і message замість завдання — етап для сцени зараз не потрібен (немає місць чи прози, флешбек, біблія світу або
+        обстановку вже записано для цієї прози й місць)."""
         stage = stage_scope(scene_id, stage, story_id, after)
         if stage == 'memory_entities':
             params: dict[str, Any] = {'offset': offset, 'max_chars': max_chars}
@@ -1373,7 +1382,10 @@ def build_server(http: httpx.Client | None, client_name: str | None = None, *, c
         застаріло або потрібне підтвердження автора: візьміть завдання знову. state=needs_review — результат чекає рішення автора.
         Для memory_entities передайте story_id замість scene_id і той самий after, з яким брали завдання: відповідь повертає
         marked, nothing_found, skipped і next_after; наявну розмітку автора й моделі вона не стирає.
-        Для character_extract передайте story_id: відповідь дає наступну групу або done=true і run_id."""
+        Для character_extract передайте story_id: відповідь дає наступну групу або done=true і run_id.
+        place_setting версії не пише: відповідь повертає added, repeats, conflicts, dropped, over_cap і dependent_scene_ids;
+        revision — сцени; картки локацій книги змінюються, тож ревізію книги беріть з get_story;
+        неправильна відповідь — 422 з violations; 409 — прозу чи місця сцени змінено: візьміть завдання знову."""
         stage = stage_scope(scene_id, stage, story_id, after)
         if stage == 'memory' and scene_id is None:
             raise ToolError(MEMORY_RESULT_SCENE)
@@ -1864,11 +1876,18 @@ def build_server(http: httpx.Client | None, client_name: str | None = None, *, c
         url = f"{base()}/stories/{story_id}?scene={scene_id}&material=draft"
         mode = request('GET', f'/api/stories/{story_id}')['story'].get('writing_mode')
         obscura_writes = mode == 'obscura'
+
+        def place_setting(number: int) -> str:
+            # LOCATION-ENTRIES (design §4.1): a scene with places whose stage would run (`place_setting_skip` is None).
+            if context['place_setting_skip'] is not None:
+                return ''
+            return (f"\n{number}. Після пам’яті сцени запишіть сталу обстановку її місць у картки локацій: "
+                    f"get_stage_task(stage='place_setting', scene_id='{scene_id}') і save_stage_result.")
         if mode == 'author':
             return (f'Відкрийте сцену в Obscura: {url}\n'
                     '1. Твір у режимі «Пишу сам»: прозу пише автор у редакторі Obscura або в режимі Ghost Mode (open_ghost_mode).\n'
                     '2. Коли проза готова, пам’ять сцени можна пройти з чату: get_stage_task(stage=\'memory\') і save_stage_result; '
-                    'або автор будує її в Obscura.')
+                    'або автор будує її в Obscura.' + place_setting(3))
         stages = ("4. Твір у режимі «пише Obscura»: етапи запускає start_run(action='brief'|'draft'|'edit'|'memory') — спершу "
                   "перегляд без confirm, запуск лише після згоди автора (коштує грошей); стан і результат — get_run.") if obscura_writes else (
                   "4. Етапи можна пройти й з чату: get_stage_task(stage='brief') — завдання, get_stage_task(stage='edit') — редактура "
@@ -1877,7 +1896,8 @@ def build_server(http: httpx.Client | None, client_name: str | None = None, *, c
                 '0. Щоб доопрацювати чернетку з чату, спершу прочитайте її (get_scene_text) і пишіть поверх прочитаного.\n'
                 '1. Перегляньте чернетку в редакторі; попередня версія лишається в історії версій.\n'
                 '2. За потреби доопрацюйте текст у режимі Ghost Mode: open_ghost_mode дасть посилання, що відкриє його одразу.\n'
-                '3. Коли текст готовий, затвердіть прозу й оновіть пам’ять сцени, щоб наступні сцени її бачили.\n' + stages)
+                '3. Коли текст готовий, затвердіть прозу й оновіть пам’ять сцени, щоб наступні сцени її бачили.\n' + stages +
+                ('' if obscura_writes else place_setting(5)))
 
     return server
 
