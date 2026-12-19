@@ -568,11 +568,14 @@ def build_server(http: httpx.Client | None, client_name: str | None = None, *, c
         if not scenes or not cards:
             return result
         # The import is already written: a failed read of the titles must not hide it.
-        story = send('GET', f'/api/stories/{identifier(story_id)}')
+        try:
+            story = send('GET', f'/api/stories/{identifier(story_id)}')
+        except ToolError:  # the connection failed: the same as a refusal here
+            story = None
         titles = ({scene['id']: scene.get('title', '') for scene in story.json().get('scenes') or []}
-                  if story.status_code < 400 else {})
+                  if story is not None and story.status_code < 400 else {})
         result = {**result, 'dependent_scenes': [{'id': id, 'title': titles.get(id, '')} for id in scenes], 'marked': False}
-        if story.status_code >= 400:
+        if story is None or story.status_code >= 400:
             result['titles_unavailable'] = True
         if not mark_unchecked:
             if mark_unchecked is None:
@@ -580,8 +583,12 @@ def build_server(http: httpx.Client | None, client_name: str | None = None, *, c
                                      'неперевіреними, бо автор не відповів (mark_unchecked)')
             return result
         # VALID-CARDS: only the author's answer marks scenes; the reason names at most 1000 cards (InvalidationReason).
-        answer = send('POST', f'/api/stories/{identifier(story_id)}/links/invalidate',
-                      json={'scene_ids': scenes, 'reason': {'kind': 'location', 'ids': cards[:1000]}})
+        try:
+            answer = send('POST', f'/api/stories/{identifier(story_id)}/links/invalidate',
+                          json={'scene_ids': scenes, 'reason': {'kind': 'location', 'ids': cards[:1000]}})
+        except ToolError as error:
+            result['message'] = f'Файл імпортовано, але сцени не позначено ({error})'
+            return result
         if answer.status_code >= 400:
             result['message'] = (f'Файл імпортовано, але сцени не позначено (Obscura відповіла {answer.status_code}: '
                                  f'{_detail(answer)})')

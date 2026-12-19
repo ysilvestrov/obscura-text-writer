@@ -86,3 +86,21 @@ def test_a_failed_title_read_keeps_the_written_import():
         [imported_file], [{'id': 's1', 'title': ''}], True, 1)
     assert seen == [('POST', '/api/stories/story1/sources'), ('GET', '/api/stories/story1'),
                     ('POST', '/api/stories/story1/links/invalidate')]
+
+
+@pytest.mark.req('LOCATION-ENTRIES')
+def test_a_lost_connection_after_the_import_keeps_the_written_import():
+    imported_file = {'status': 'imported', 'dependent_scene_ids': ['s1'], 'changed_locations': [{'id': 'l1', 'path': 'Дім'}]}
+
+    def answer(request):
+        if request.url.path.endswith('/sources'):
+            return httpx.Response(200, json={'files': [imported_file]})
+        raise httpx.ConnectError('з’єднання втрачено', request=request)
+    server = build_server(httpx.Client(base_url='http://127.0.0.1:8765', transport=httpx.MockTransport(answer)))
+    result = call(server, 'import_plan_and_characters', {'story_id': 'story1', 'locations_markdown': KITCHEN,
+                                                         'mark_unchecked': True})
+    data = result.structured_content
+    assert not result.is_error, text(result)
+    assert (data['files'], data['dependent_scenes'], data['titles_unavailable'], data['marked']) == (
+        [imported_file], [{'id': 's1', 'title': ''}], True, False)
+    assert data['message'].startswith('Файл імпортовано, але сцени не позначено')
