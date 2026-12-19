@@ -204,6 +204,8 @@ test('locations file imports entries, reports repeats and a refused line',async(
   const file='## Дім / Кухня\nстіни: сірі\nстіни: білі\nмеблі: стіл\n';
   await uploadFile(page,'locations','places.md',file);
   await expect(page.locator('#import-results .import-file-result')).toHaveText(/places\.md.*New location entries: 2\. Conflicts: 1\. Repeats skipped: 0\./);
+  // VALID-CARDS (import): the fixture's scene has no brief, so no scene depends on the kitchen and no dialog opens.
+  await expect(page.locator('.app-dialog')).toHaveCount(0);
   expect(await page.locator('#import-sources [name=locations]').evaluate(e=>e.files.length)).toBe(0);
   const row=page.locator('.source-record').filter({hasText:'places.md'});
   await expect(row.locator('span').first()).toHaveText('Locations');

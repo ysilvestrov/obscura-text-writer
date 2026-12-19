@@ -11,6 +11,7 @@ import {installSceneTrash} from './trash.js';
 import {createTextEditor} from './text-editor.js';
 import {setMaterialLabel} from './material-label.js';
 import {confirmUnsaved} from './core-review.js';
+import {offerImportInvalidation} from './link-invalidation.js';
 import {readWorkspacePosition,rememberWorkspacePosition,resolveWorkspacePosition,updateWorkspaceUrl} from './workspace-position.js';
 import {registerWorkspaceCommand,invokeWorkspaceCommand} from './workspace-commands.js';
 import {externalNotice} from './scene-sync.js';
@@ -172,6 +173,7 @@ document.querySelector('#import-sources').onsubmit=async event=>{
     for(const file of result.files||[])if(file.status==='imported'){
       const input=formElement.elements[{source_plan:'plan',source_characters:'characters',source_locations:'locations'}[file.kind]];if(input)input.value='';
     }
+    await offerImportInvalidation(state.storyId,result.files);  // before the refresh, so «Так» shows on the scene list
     try{await refresh();}catch{showImportRefreshWarning(host,refresh);}
   }catch(error){
     const uncertain=sent&&!Array.isArray(error.data?.files)&&(!error.status||error.status>=500);
