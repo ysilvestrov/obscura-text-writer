@@ -62,6 +62,9 @@ test('new proposal refreshes an open brief without changing the head or overwrit
 test('acceptance follows refreshed run state without switching tabs',async({page,request})=>{
   const f=await(await request.post('/test-brief-proposal')).json();await page.goto(`/stories/${f.story_id}`);await page.locator('#mode-tabs [data-mode="brief"]').click();
   const accept=page.locator('#brief-proposal button');await expect(accept).toBeEnabled();
+  // Opening the tab schedules a readiness load, and its answer replaces state.workspaceRuns: inject only after it has landed.
+  await page.evaluate(async()=>{window.workspaceState=(await import('/static/editor.js')).state});
+  await page.waitForFunction(()=>window.workspaceState.workspaceReadiness!==null);
   await page.evaluate(async()=>{const {state}=await import('/static/editor.js');state.workspaceRuns=[{state:'running'}];document.dispatchEvent(new CustomEvent('workspace-run-state'))});
   await expect(accept).toBeDisabled();
   await page.evaluate(async()=>{const {state}=await import('/static/editor.js');state.workspaceRuns=[{state:'needs_review'}];document.dispatchEvent(new CustomEvent('workspace-readiness'))});
