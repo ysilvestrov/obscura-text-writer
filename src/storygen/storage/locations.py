@@ -528,10 +528,12 @@ def resolve_conflict(db, story_id: str, card_id: str, conflict_id: str, action: 
             raise EntryRefused('Сцена розбіжності не пізніша за наявну відомість')
         fields={'aspect':conflict.aspect,'text':conflict.text,'availability':'from_scene',
                 'available_from_scene_id':conflict.scene_id}
-        # A new entry goes to the canonical card of the group, the only one a scene reads in a split group.
-        target=cards[canonical(merged,card_id)]
+        # The entry goes where `current_entries` reads the aspect: the canonical card when it has its own entry of the
+        # aspect (split group), else the card holding the existing entry, so the existing one stays for earlier scenes.
+        canon=cards[canonical(merged,card_id)]
+        target=canon if any(e.aspect==fields['aspect'] for e in canon.entries) else owner
         _entry_unique(target,fields)
-        for gid in merge_group(cards,target.id):
+        for gid in merge_group(cards,canon.id):
             if any(e.aspect==fields['aspect'] and e.available_from_scene_id==fields['available_from_scene_id']
                    and norm(e.text)==norm(fields['text']) for e in cards[gid].entries):raise EntryRefused('Така відомість уже є')
         if len(target.entries)>=ENTRIES_PER_CARD:raise EntryRefused(f'У картці вже {ENTRIES_PER_CARD} відомостей')
