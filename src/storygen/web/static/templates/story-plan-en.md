@@ -6,6 +6,7 @@ Premise: [What the story is about and what changes for the main character.]
 How to use this template:
 - Replace the examples and the text in square brackets with your own; add as many scenes as you need.
 - Keep headings in the form “Scene N: Title”. Numbers follow the reading order.
+- In the “Location:” line, separate places with commas and nest a place with “/”, from wider to narrower: “House / Kitchen, Yard”. Write a place the same way every time: the app finds the location card and its entries by this path.
 - In the “Characters:” (or “Participants:”) line, list names separated by commas, exactly as in the headings of the characters file. Leave the line empty for a scene without characters.
 - Day 1 is the starting point you choose. When a scene crosses midnight, give the new day in “End”. A calendar date can replace the day number.
 - Time is the time of events in the story world. For a flashback, state the day of its events explicitly; the scene order stays the reading order.
