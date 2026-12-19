@@ -82,7 +82,7 @@ def test_cli_generation_failure_does_not_install(tmp_path,monkeypatch,capsys):
     source=tmp_path/'fixture'
     shutil.copytree(ROOT/'integrations/claude/obscura',source/'integrations/claude/obscura')
     path=source/'integrations/claude/obscura/skills/start-story/SKILL.md'
-    path.write_text(path.read_text().replace('## Model','## Changed'),encoding='utf-8')
+    path.write_text(path.read_text(encoding='utf-8').replace('## Model','## Changed'),encoding='utf-8')
     spec=importlib.util.spec_from_file_location('codex_installer_test',SCRIPT)
     module=importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
@@ -109,7 +109,7 @@ def test_core_config_and_install_sequence(tmp_path):
     author=tmp_path/'.agents/skills/obscura-start-story/SKILL.md'
     author.write_text('author edit')
     assert install_skills(bundle,tmp_path).result == 'conflict'
-    assert author.read_text() == 'author edit'
+    assert author.read_text(encoding='utf-8') == 'author edit'
 
 
 @pytest.mark.req('CODEX-SKILLS')
