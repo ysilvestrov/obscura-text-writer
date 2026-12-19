@@ -76,19 +76,41 @@ function anchorText(entry){
   return t(anchor.kind==='trashed'?'locations.entry.trashed':'locations.entry.timeless');
 }
 
-// LOCATION-ENTRIES: the entries of a card by aspect, the merge disagreement of a target and the open conflicts (shown
-// only; their actions come with PR 2). Entry text comes as text, never as HTML.
+// Where the existing entry of a conflict starts.
+function conflictAnchorText(anchor){
+  if(anchor.kind==='from_scene')return anchor.label?t('locations.conflict.existing_scene',{p0:anchor.label}):t('locations.entry.from_scene');
+  return t(anchor.kind==='trashed'?'locations.entry.trashed':'locations.conflict.existing_start');
+}
+
+// LOCATION-ENTRIES: the entries of a card by aspect, the merge disagreement of a target and the open conflicts with their
+// three actions. Entry text comes as text, never as HTML.
 function entriesBlock(row){
   const wrap=node('div',null,'location-entries');
   if(row.disagreements.length)wrap.append(node('p',()=>t('locations.disagreement',{p0:disagreementLabels(row,getLocale()).join(', ')}),'location-disagreement'));
   if(row.conflicts.length){
     const box=node('div',null,'location-conflicts');box.append(node('h3',()=>t('locations.conflict.title')));
     row.conflicts.forEach((conflict,index)=>{
-      const line=node('p',()=>{const c=conflictRows(row,getLocale())[index];
-        return t(c.quote?'locations.conflict.row':'locations.conflict.row_plain',{p0:c.label,p1:c.existing,p2:c.text,p3:c.quote})},'location-conflict');
-      line.dataset.conflict=conflict.id;box.append(line);
+      const rowOf=()=>conflictRows(row,getLocale(),scenes,storyId)[index];
+      const item=node('div',null,'location-conflict-item');item.dataset.conflict=conflict.id;
+      const line=node('p',()=>{const c=rowOf();
+        const existing=c.anchor?`${c.existing} (${conflictAnchorText(c.anchor)})`:c.existing;
+        return t(c.quote?'locations.conflict.row':'locations.conflict.row_plain',{p0:c.label,p1:existing,p2:c.text,p3:c.quote})},'location-conflict');
+      const found=rowOf();
+      if(found.sceneHref){
+        const link=node('a',()=>rowOf().sceneTitle);link.href=found.sceneHref;
+        line.append(document.createTextNode(' · '),node('span',()=>t('locations.conflict.new_scene')),document.createTextNode(' '),link);
+      }
+      // Every button names the conflict it settles, as the buttons of an entry do.
+      const actions=node('div',null,'actions');
+      for(const action of ['keep','replace','from_scene']){
+        if(action==='from_scene'&&!found.canFromScene)continue;
+        const act=button(()=>t('locations.conflict.'+action),()=>resolveConflict(row,conflict,action));
+        uiAttr(act,'aria-label',()=>`${t('locations.conflict.'+action)}: ${rowOf().text}`);
+        actions.append(act);
+      }
+      item.append(line,actions);box.append(item);
     });
-    box.append(node('p',()=>t('locations.conflict.later'),'hint'));wrap.append(box);
+    wrap.append(box);
   }
   const groups=entryGroups(row,getLocale());
   if(!groups.length)wrap.append(node('p',()=>t('locations.entries_none'),'hint'));
@@ -274,6 +296,12 @@ async function saveEntry(row,entry,key,body){
   const path=entry?`/${row.id}/entries/${entry.id}`:`/${row.id}/entries`;
   await change(path,entry?'PUT':'POST',body,entry?'locations.entry.saved':'locations.entry.added',{ids:[row.id],names:[row.path]},
     ()=>{drafts.delete(key);editing.delete(key);if(!entry)adding.delete(row.id)});
+}
+
+// LOCATION-ENTRIES: the author settles an open conflict (keep, replace, from the scene); same CAS change and offer of the
+// dependent scenes as for an entry.
+async function resolveConflict(row,conflict,action){
+  await change(`/${row.id}/conflicts/${conflict.id}/resolve`,'POST',{action},`locations.conflict.${action}_done`,{ids:[row.id],names:[row.path]});
 }
 
 async function deleteEntry(row,entry){

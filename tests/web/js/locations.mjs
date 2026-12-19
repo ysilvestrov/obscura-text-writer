@@ -128,15 +128,25 @@ assert.deepEqual(m.entryAnchor(e('floor','плитка',{availability:'from_scen
 assert.deepEqual(m.entryAnchor(e('floor','плитка',{availability:'from_scene',available_from_scene_id:'s3'}),[]),{kind:'from_scene',label:''});
 console.log('entry anchor ok');
 
-// Open conflicts of a card, read-only: the existing entry next to the new text and its quote; disagreements of a merge
+// Open conflicts of a card: the existing entry (text and where it starts) next to the new text, its quote and its scene
+// (title and link; none for a conflict from a file, which has no «from the scene» action); disagreements of a merge
 // target as aspect labels.
-const conflicted={entries:[e('floor','плитка',{id:'e1'})],conflicts:[
-  {id:'c1',aspect:'floor',entry_id:'e1',text:'лінолеум',quote:'на лінолеумі',origin:'memory'},
-  {id:'c2',aspect:'walls',entry_id:'gone',text:'білі',quote:'',origin:'imported'}],disagreements:['floor','ceiling']};
-assert.deepEqual(m.conflictRows(conflicted,'uk'),[
-  {id:'c1',label:'покриття підлоги',existing:'плитка',text:'лінолеум',quote:'на лінолеумі'},
-  {id:'c2',label:'стіни',existing:'',text:'білі',quote:''}]);
-assert.deepEqual(m.conflictRows({},'uk'),[]);
+const sceneList=[{id:'s1',position:0,title:'Ранок'},{id:'s3',position:2,title:'Ніч'}];
+const conflicted={entries:[e('floor','плитка',{id:'e1'}),e('walls','білі',{id:'e2',availability:'from_scene',available_from_scene_id:'s1'}),
+  e('ceiling','низька',{id:'e3',availability:'from_scene',available_from_scene_id:'s9',anchor_trashed:true})],conflicts:[
+  {id:'c1',aspect:'floor',entry_id:'e1',text:'лінолеум',quote:'на лінолеумі',origin:'memory',scene_id:'s3',scene_title:'Ніч'},
+  {id:'c2',aspect:'walls',entry_id:'e2',text:'жовті',quote:'',origin:'imported',scene_id:null,scene_title:null},
+  {id:'c3',aspect:'ceiling',entry_id:'e3',text:'висока',quote:'',origin:'model',scene_id:'s3',scene_title:'Ніч'},
+  {id:'c4',aspect:'floor',entry_id:'gone',text:'бетон',quote:'',origin:'imported',scene_id:null,scene_title:null}],disagreements:['floor','ceiling']};
+assert.deepEqual(m.conflictRows(conflicted,'uk',sceneList,'st 1'),[
+  {id:'c1',label:'покриття підлоги',existing:'плитка',anchor:{kind:'timeless',label:''},text:'лінолеум',quote:'на лінолеумі',
+    sceneTitle:'Ніч',sceneHref:'/stories/st%201?scene=s3&material=prose',canFromScene:true},
+  {id:'c2',label:'стіни',existing:'білі',anchor:{kind:'from_scene',label:'1. Ранок'},text:'жовті',quote:'',
+    sceneTitle:'',sceneHref:'',canFromScene:false},
+  {id:'c3',label:'стеля',existing:'низька',anchor:{kind:'trashed',label:''},text:'висока',quote:'',
+    sceneTitle:'Ніч',sceneHref:'/stories/st%201?scene=s3&material=prose',canFromScene:true},
+  {id:'c4',label:'покриття підлоги',existing:'',anchor:null,text:'бетон',quote:'',sceneTitle:'',sceneHref:'',canFromScene:false}]);
+assert.deepEqual(m.conflictRows({},'uk',[],'st'),[]);
 assert.deepEqual(m.disagreementLabels(conflicted,'en'),['floor covering','ceiling']);
 assert.deepEqual(m.disagreementLabels({},'uk'),[]);
 console.log('conflicts ok');
