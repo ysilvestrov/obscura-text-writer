@@ -6,6 +6,7 @@ from storygen.domain import StoryCreate, SceneCreate
 from storygen.authoring.blueprints import save_role_settings
 from storygen.providers.models import RoleSettings, ProviderSettings
 from storygen.providers.streaming import GenerationEvent
+from tests.generation.run_waits import wait_for
 
 
 def test_cancel_request_fences_a_late_enqueue(tmp_path):
@@ -49,23 +50,24 @@ def test_run_returns_id_without_waiting_for_model(tmp_path):
     entered=threading.Event();release=threading.Event()
     class Gateway:
         def stream(self,context,cancel):
-            entered.set();release.wait(3)
+            entered.set();release.wait()
             yield GenerationEvent(type='cancelled')
     app=create_app(AppSettings(data_dir=tmp_path),gateway_factory=lambda _:Gateway())
     repo=app.state.repo;story=repo.create_story(StoryCreate(title='Веб'));scene=repo.create_scene(story.id,SceneCreate(title='Сцена',beats='Ранок у бібліотеки'))
     save_role_settings(repo,story.id,'planner',RoleSettings(provider=ProviderSettings(model='actual-id')),repo.get_story(story.id).revision)
     with TestClient(app,base_url='http://127.0.0.1:8765') as client:
-        response=client.post('/api/runs',json={'request_id':'web','request':{'story_id':story.id,'scene_id':scene.id,'mode':'stage','stage':'brief'}})
-        assert response.status_code==200 and response.json()['id']
-        assert entered.wait(2)
-        run_id=response.json()['id']
-        events=app.state.coordinator.list_events(run_id)
-        replay=client.get(f'/api/runs/{run_id}/events?once=true',headers={'Last-Event-ID':str(events[0].seq)}).text
-        assert 'id: 1\n' not in replay and 'stage_started' in replay
-        assert app.state.coordinator.get_run(run_id).state=='running'
-        client.post(f'/api/runs/{run_id}/cancel',json={})
-        assert client.get(f'/api/runs/{run_id}').json()['run']['state']=='cancellation_requested'
-        release.set()
+        try:
+            response=client.post('/api/runs',json={'request_id':'web','request':{'story_id':story.id,'scene_id':scene.id,'mode':'stage','stage':'brief'}})
+            assert response.status_code==200 and response.json()['id']
+            run_id=response.json()['id']
+            wait_for(app.state.coordinator,run_id,entered.is_set)
+            events=app.state.coordinator.list_events(run_id)
+            replay=client.get(f'/api/runs/{run_id}/events?once=true',headers={'Last-Event-ID':str(events[0].seq)}).text
+            assert 'id: 1\n' not in replay and 'stage_started' in replay
+            assert app.state.coordinator.get_run(run_id).state=='running'
+            client.post(f'/api/runs/{run_id}/cancel',json={})
+            assert client.get(f'/api/runs/{run_id}').json()['run']['state']=='cancellation_requested'
+        finally:release.set()
 
 
 def test_readiness_and_queue_share_prerequisite_reasons(tmp_path):
