@@ -113,14 +113,3 @@ def test_mcp_draft_goes_stale_when_the_source_scene_changes_day(tmp_path):
     assert reasons(repo, story, external) == []
     repo.update_scene_plan(s1.id, 'Початок: день 1, 09:00', repo.get_scene(s1.id).revision)
     assert ('selector_changed', 'memory_day_key', s1.id) in reasons(repo, story, external)
-
-
-@pytest.mark.req('MEMORY-002')
-def test_builtin_memory_prompt_asks_for_a_word_for_an_emptied_slot():
-    # MEMORY-002-S22: an emptied carried/company slot is written as a word, never a blank changed value.
-    from storygen.generation.prompts import role_prompt
-    uk, en = role_prompt('memory', role(), 'uk'), role_prompt('memory', role(), 'en')
-    assert ('carried і company: коли персонаж уже нічого не несе чи лишився без товариства, це changed зі словом у text: '
-            '"нічого", "нікого" або точніше ("сама в кімнаті"); порожній text для changed відхиляється.') in uk
-    assert ('carried and company: when a character no longer carries anything or is left without company, that is changed '
-            'with a word in text: "nothing", "no one" or more precisely ("alone in her room"); a blank text for changed is rejected.') in en

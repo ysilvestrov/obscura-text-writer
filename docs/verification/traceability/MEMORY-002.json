@@ -228,14 +228,6 @@
       ]
     },
     {
-      "id": "MEMORY-002-S22",
-      "requirement": "MEMORY-002",
-      "scope": "Правило про спорожнілий carried/company у вбудованому промпті пам’яті uk/en. Перевіряє наявність інструкції, а не виконання моделлю.",
-      "tests": [
-        "tests/generation/test_clothing_same_day.py::test_builtin_memory_prompt_asks_for_a_word_for_an_emptied_slot"
-      ]
-    },
-    {
       "id": "MEMORY-002-S23",
       "requirement": "MEMORY-002",
       "scope": "Порожній changed у carried/company стає словом мовою твору з попередженням: розбір v4 і v5 дає «нічого»/«нікого» (en — «nothing»/«no one»), етап пам’яті завершується з точними попередженнями для творів uk і en, а перегляд ядра читає збережену відповідь тим самим правилом. Інші слоти, докази й сувора перевірка — у test_empty_core_slot.py. Перевірка зазначеного сценарію; не є доказом усієї вимоги або літературного допуску.",

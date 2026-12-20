@@ -21,7 +21,7 @@
 
 `memory/core_review.py::captured_wire`: те саме правило з мовою твору. Тест у `tests/memory/test_core_review.py`.
 
-## Задача 3 — промпт і MEMORY-002
+## Задача 3 — MEMORY-002
 
-Речення в `memory_delta_{uk,en}_v5.txt`; абзаци й сценарії S22, S23 у `docs/spec-sections/MEMORY-002.md`, довжина промпту
-у відомих обмеженнях; `@pytest.mark.req('MEMORY-002')`. Платна проба промпту (дозвіл власника). Гейт, cross-review, PR.
+Абзаци й сценарій S23 у `docs/spec-sections/MEMORY-002.md`; `@pytest.mark.req('MEMORY-002')`. Гейт, cross-review, PR.
+Речення промпту й S22 вилучено поправкою 1 до спеки (типовий бюджет ролі).
