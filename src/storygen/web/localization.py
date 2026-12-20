@@ -62,6 +62,7 @@ def _nested_params(key):
     if key=='editor_import.server.scene.not_imported':return ('p1',)
     if key=='memory_facts.server.skipped_reason':return ('p0',)
     if key=='place_setting.server.scene_warning':return ('p1',)  # the stage's failure text after the scene title
+    if key in {'generation.no_retry_tail','generation.retry_failed_tail','generation.original_kept'}:return ('p0',)  # RUN-AUTO-RETRY: a stage error before its tail
     return ()
 
 
@@ -127,7 +128,7 @@ def diagnostic(text,locale='uk'):
                 return translate(key,locale,**params)
     suffixed=_suffixed(text,locale) if len(text)<=6000 else None
     if suffixed is not None:return suffixed
-    for prefix,translated in [('Некоректні дані: ','Invalid data: '),('Помилка Стиліста: ','Copyeditor error: '),('Помилка Драматурга: ','Plotter error: ')]:
+    for prefix,translated in [('Некоректні дані: ','Invalid data: '),('Помилка Стиліста: ','Copyeditor error: '),('Помилка Драматурга: ','Plotter error: '),('Помилка пам’яті: ','Memory error: ')]:
         if text.startswith(prefix):
             return translated+diagnostic(text[len(prefix):],locale)
     return text

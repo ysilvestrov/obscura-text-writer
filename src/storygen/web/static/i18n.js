@@ -26,7 +26,7 @@ for(const key of Object.keys(catalogs.uk))for(const value of [catalogs.uk[key],c
 }
 diagnosticPatterns.sort((a,b)=>b.weight-a.weight);
 // Catalog parameters that hold another application diagnostic (a place in the editor DOCX, a scene's failure reason); as in localization.py.
-const nestedParams=key=>key.startsWith('editor_import.server.reader.at.')?['p0']:key==='editor_import.server.scene.not_imported'?['p1']:key==='memory_facts.server.skipped_reason'?['p0']:key==='place_setting.server.scene_warning'?['p1']:[];
+const nestedParams=key=>key.startsWith('editor_import.server.reader.at.')?['p0']:key==='editor_import.server.scene.not_imported'?['p1']:key==='memory_facts.server.skipped_reason'?['p0']:key==='place_setting.server.scene_warning'?['p1']:['generation.no_retry_tail','generation.retry_failed_tail','generation.original_kept'].includes(key)?['p0']:[];
 // `{p0}: {p1}` keys, too short for the patterns: p0 is author text, p1 one of the listed exact diagnostics; as in localization.py.
 const suffixParams={'manuscript_import.server.scene_warning':['manuscript_import.server.long_paragraph','manuscript_import.server.does_not_fit']};
 function suffixed(text){
@@ -58,7 +58,7 @@ export function diagnostic(text){
   if(text.length<=6000)for(const entry of diagnosticPatterns){const match=entry.pattern.exec(text);if(match){const params=Object.fromEntries(entry.names.map((name,index)=>[name,match[index+1]]));for(const name of nestedParams(entry.key))params[name]=diagnostic(params[name]);return t(entry.key,params)}}
   const suffix=text.length<=6000?suffixed(text):null;
   if(suffix!==null)return suffix;
-  for(const[uk,en]of [['Некоректні дані: ','Invalid data: '],['Помилка Стиліста: ','Copyeditor error: '],['Помилка Драматурга: ','Plotter error: ']])for(const prefix of [uk,en])if(text.startsWith(prefix))return (getLocale()==='en'?en:uk)+diagnostic(text.slice(prefix.length));
+  for(const[uk,en]of [['Некоректні дані: ','Invalid data: '],['Помилка Стиліста: ','Copyeditor error: '],['Помилка Драматурга: ','Plotter error: '],['Помилка пам’яті: ','Memory error: ']])for(const prefix of [uk,en])if(text.startsWith(prefix))return (getLocale()==='en'?en:uk)+diagnostic(text.slice(prefix.length));
   return text;
 }
 // A run warning holds one warning per line (merge_warnings): translate each line alone, so two warnings never match one pattern.
