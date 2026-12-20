@@ -140,4 +140,4 @@ Role settings and the writing profile can also be changed from a [chat client](m
 
 A local model costs nothing, but large books need many calls and time. Tested profile for an 8 GB GPU: **Huihui-Qwen3.5-9B-abliterated Q4_K_M** with a 131072 context in Bionic, the **Plotter** role, address `http://localhost:1235/v1`, response reserve 12288, temperature 0.1, JSON Schema and **Disable thinking (reasoning_effort=none)** enabled. Other roles can keep using cloud models.
 
-The context estimate is conservative. If an answer does not fit its reserve or a quotation is not found in the text, the stage stops and keeps the finished parts. Obscura retries a run stage that failed this way once by itself; the editing loop has no automatic retry ([while working](troubleshooting.md#while-working)).
+The context estimate is conservative. If an answer does not fit its reserve or a quotation is not found in the text, the stage stops and keeps the finished parts. Obscura retries a run stage that failed this way by itself once per scene: a later stage of the same scene gets no retry; the editing loop has no automatic retry ([while working](troubleshooting.md#while-working)).
