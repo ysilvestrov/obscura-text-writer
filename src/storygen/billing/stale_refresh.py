@@ -30,8 +30,9 @@ def _role_endpoints(repo, story_id: str) -> list:
     try:
         from ..evaluation.story_adapter import runtime_evaluation_settings
         from ..providers.models import ProviderSettings
-        config = runtime_evaluation_settings(repo, story_id).config
-        if config.model and config.provider in CLOUD_PROVIDERS:
+        evaluation = runtime_evaluation_settings(repo, story_id)
+        config = evaluation.config
+        if evaluation.policy != 'off' and config.model and config.provider in CLOUD_PROVIDERS:
             found.append(ProviderSettings(provider=config.provider, model=config.model,
                                           base_url=config.base_url or ENDPOINTS[config.provider], key_env=config.api_key_env))
     except Exception:  # no evaluator is no evaluator tariff

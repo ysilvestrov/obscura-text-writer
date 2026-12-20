@@ -16,13 +16,13 @@ from tests.web.test_impact_runs_removed import saved_impact_run
 STALE = 'Ціна моделі застаріла; оновіть ціни в налаштуваннях'
 
 
-def cloud_memory_app(tmp_path, monkeypatch, factory, stale=True):
+def cloud_memory_app(tmp_path, factory):
     repo, story, (scene,) = unchecked_scene(tmp_path)
     repo.update_story_rating(story.id, ContentRating(sexual=0, violence=0, themes=0), repo.get_story(story.id).revision)
     memory = RoleSettings(provider=ProviderSettings(provider='openrouter', model='cloud-model', base_url=OPENROUTER),
                           memory_mode='snapshot', max_input_chars=1000, max_output_tokens=1000)
     save_role_settings(repo, story.id, 'memory', memory, repo.get_story(story.id).revision)
-    store(repo, monkeypatch if stale else None)
+    store(repo)
     app = create_app(AppSettings(data_dir=tmp_path))
     app.state.catalog_client_factory = factory
     return app, story, scene
@@ -34,7 +34,8 @@ def preview(client, story, scene, operation):
 
 
 def test_stale_tariff_is_refreshed_and_the_preview_is_priced(tmp_path, monkeypatch):
-    app, story, scene = cloud_memory_app(tmp_path, monkeypatch, Factory())
+    app, story, scene = cloud_memory_app(tmp_path, Factory())
+    two_days_later(monkeypatch)
     with TestClient(app, base_url='http://127.0.0.1:8765') as client:
         cost = preview(client, story, scene, 'memory')['cost']
     # catalog $3/M in, $4/M out: (1000*4+256)*3/M + 1000*4/M = $0.016768 per call.
@@ -42,14 +43,15 @@ def test_stale_tariff_is_refreshed_and_the_preview_is_priced(tmp_path, monkeypat
 
 
 def test_dead_catalog_leaves_the_stale_price_reason(tmp_path, monkeypatch):
-    app, story, scene = cloud_memory_app(tmp_path, monkeypatch, Factory(fail=True))
+    app, story, scene = cloud_memory_app(tmp_path, Factory(fail=True))
+    two_days_later(monkeypatch)
     with TestClient(app, base_url='http://127.0.0.1:8765') as client:
         cost = preview(client, story, scene, 'memory')['cost']
     assert cost == {'per_call_usd': None, 'total_usd': None, 'reason': STALE}
 
 
 def test_rebuild_memory_fingerprint_does_not_move_when_prices_do_not(tmp_path, monkeypatch):
-    app, story, scene = cloud_memory_app(tmp_path, monkeypatch, Factory(prices=('0.000001', '0.000002')), stale=False)
+    app, story, scene = cloud_memory_app(tmp_path, Factory(prices=('0.000001', '0.000002')))
     with TestClient(app, base_url='http://127.0.0.1:8765') as client:
         before = preview(client, story, scene, 'rebuild_memory')
         two_days_later(monkeypatch)  # the stored $1/$2 tariff is now stale; the catalog repeats $1/$2
@@ -60,7 +62,8 @@ def test_rebuild_memory_fingerprint_does_not_move_when_prices_do_not(tmp_path, m
 
 def test_run_readiness_refreshes_the_tariff_of_the_runs_story(tmp_path, monkeypatch):
     factory = Factory()
-    app, story, scene = cloud_memory_app(tmp_path, monkeypatch, factory)
+    app, story, scene = cloud_memory_app(tmp_path, factory)
+    two_days_later(monkeypatch)
     with TestClient(app, base_url='http://127.0.0.1:8765') as client:
         run = saved_impact_run(app.state.repo, story, scene)
         assert client.get(f'/api/runs/{run.id}/readiness').status_code == 200
