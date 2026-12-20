@@ -21,6 +21,8 @@
         "tests/generation/test_stage_auto_retry.py::test_a_retry_cancelled_by_the_gateway_keeps_the_cancel_text",
         "tests/generation/test_stage_auto_retry.py::test_a_retry_that_returns_edits_for_review_keeps_the_review_text",
         "tests/generation/test_stage_auto_retry.py::test_a_retry_that_raises_says_the_retry_failed_too",
+        "tests/generation/test_stage_auto_retry.py::test_a_retry_blocked_by_an_overflowing_context_says_the_retry_failed_too",
+        "tests/generation/test_stage_auto_retry.py::test_an_overflowing_context_without_a_granted_retry_keeps_its_own_text",
         "tests/generation/test_stage_auto_retry.py::test_a_later_stage_that_raises_after_a_spent_retry_keeps_the_plain_text",
         "tests/generation/test_stage_auto_retry.py::test_a_save_that_raises_after_a_completed_retry_keeps_the_plain_text",
         "tests/generation/test_stage_auto_retry.py::test_a_save_that_raises_after_a_cancelled_retry_keeps_the_plain_text",

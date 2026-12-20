@@ -699,18 +699,18 @@ class RunCoordinator:
     def _failure_message(self,run,exc):
         from ..providers.policy import ModelPolicyBlocked
         from ..writing_mode import AuthorWritesBlocked
-        if isinstance(exc,(ContextOverflow,ModelPolicyBlocked,AuthorWritesBlocked)):  # MODEL-003/MODEL-004: the author sees why the call is blocked.
-            return str(exc)
         task=run.tasks[run.cursor] if run.cursor<len(run.tasks) else None
+        # Spec §2: the retry this call granted raised; a target that spent its retry earlier keeps the plain text.
+        failed_retry=(run.state=='failed' and self.retrying==run.cursor and task is not None
+                      and (task.get('scene_id') or 'prepare') in run.auto_retried)
+        if isinstance(exc,(ContextOverflow,ModelPolicyBlocked,AuthorWritesBlocked)):  # MODEL-003/MODEL-004: the author sees why the call is blocked.
+            return retry_failed_text(str(exc)) if failed_retry else str(exc)
         if task and task.get('stage') in {'publication_suggest','timeline_summary'}:
             attempts=self.repo.list_attempts(run.story_id,run.id)
             if attempts:return attempts[-1].error
             return str(exc) if isinstance(exc,ValueError) else 'Технічна помилка пропозиції; автоматичного повтору немає.'
         if not task or task.get('stage')!='evaluate':
             message='Етап зупинено. Перевірте контекст, конфігурацію й збережені спроби; автоматичного повтору немає.'
-            # Spec §2: the retry this call granted raised; a target that spent its retry earlier keeps the plain text.
-            failed_retry=(run.state=='failed' and self.retrying==run.cursor and task is not None
-                          and (task.get('scene_id') or 'prepare') in run.auto_retried)
             return retry_failed_text(message) if failed_retry else message
 
         # The evaluator normally converts provider failures into a structured outcome.

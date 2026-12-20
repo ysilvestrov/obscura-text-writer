@@ -8,6 +8,7 @@ from storygen.authoring.blueprints import save_role_settings
 from storygen.authoring.imports import SourceFile, import_sources
 from storygen.domain import SceneCreate, StoryCreate
 from storygen.generation import worker as worker_module
+from storygen.generation.context import ContextOverflow
 from storygen.generation.worker import RunCoordinator, retry_failed_text
 from storygen.providers.models import ProviderSettings, RoleSettings
 from storygen.providers.streaming import GenerationEvent
@@ -364,6 +365,29 @@ def test_a_retry_that_raises_says_the_retry_failed_too(tmp_path, monkeypatch):
     run = coordinator.get_run(id)
     run.state = 'failed'  # as `_loop` sets it before it asks for the message
     assert (coordinator._failure_message(run, OSError()), run.auto_retried) == (STOPPED_AFTER_RETRY, [scene])
+
+
+def test_a_retry_blocked_by_an_overflowing_context_says_the_retry_failed_too(tmp_path, monkeypatch):
+    raising_on_call(monkeypatch, 2)
+    repo, story, [scene] = book(tmp_path)
+    coordinator, id, script = started(repo, brief_request(story, scene), [cut])
+    with pytest.raises(OSError):
+        coordinator._execute(id)
+    run = coordinator.get_run(id)
+    run.state = 'failed'
+    overflow = ContextOverflow(9000, 8000, 30000)
+    assert coordinator._failure_message(run, overflow) == (
+        'Контекст завеликий: приблизно 9000 токенів, доступно 8000; 30000 символів. Текст не обрізано. '
+        'Повтор після паузи теж не вдався.')
+
+
+def test_an_overflowing_context_without_a_granted_retry_keeps_its_own_text(tmp_path):
+    repo, story, [scene] = book(tmp_path)
+    coordinator, id, script = started(repo, brief_request(story, scene), [])
+    run = coordinator.get_run(id)
+    run.state = 'failed'
+    assert coordinator._failure_message(run, ContextOverflow(9000, 8000, 30000)) == (
+        'Контекст завеликий: приблизно 9000 токенів, доступно 8000; 30000 символів. Текст не обрізано.')
 
 
 def test_a_save_that_raises_after_a_completed_retry_keeps_the_plain_text(tmp_path, monkeypatch):
