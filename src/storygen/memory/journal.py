@@ -332,46 +332,48 @@ def unwrap_model_memory(raw):
     return unwrap_model_json(raw)
 
 
-def parse_memory_result(raw,previous,prose_id,prose,mode,allowed_character_ids,*,warnings=None,wire_version=2,bounds=None,scene_id=None):
+def parse_memory_result(raw,previous,prose_id,prose,mode,allowed_character_ids,*,warnings=None,wire_version=2,bounds=None,scene_id=None,language='uk'):
     normalized=unwrap_model_memory(raw)
-    result=_parse_memory_data(decode_memory(normalized),previous,prose_id,prose,mode,allowed_character_ids,warnings,wire_version,bounds,scene_id)
+    result=_parse_memory_data(decode_memory(normalized),previous,prose_id,prose,mode,allowed_character_ids,warnings,wire_version,bounds,scene_id,language)
     if warnings is not None and normalized!=raw:
         warnings.append('Пам’ять: прибрано зовнішню обгортку JSON; вміст і докази не змінено.')
     return result
 
 
-def _parse_memory_data(data,previous,prose_id,prose,mode,allowed_character_ids,warnings,wire_version,bounds=None,scene_id=None):
+def _parse_memory_data(data,previous,prose_id,prose,mode,allowed_character_ids,warnings,wire_version,bounds=None,scene_id=None,language='uk'):
     from .models import MemoryDelta
     if mode=='snapshot':
         return merge_legacy_snapshot(previous,MemorySnapshot.model_validate(data),prose_id,prose,scene_id=scene_id)
     if wire_version==4:
         # v4 checks need the captured bounds (tracked core, threads, fragments) of the attempt, never recomputed ones.
         from .violations import MemoryViolations
-        from .wire_v4 import (JOINED_EVIDENCE_WARNING,MemoryWireV4,add_limit_warnings,check_v4,empty_sections,fill_retire_text,
-            split_joined_evidence,trim_adds,wire_v4_events)
+        from .wire_v4 import (JOINED_EVIDENCE_WARNING,MemoryWireV4,add_limit_warnings,check_v4,empty_sections,empty_slot_warnings,
+            fill_empty_slots,fill_retire_text,split_joined_evidence,trim_adds,wire_v4_events)
         if bounds is None:raise ValueError('Для пам’яті v4 потрібні зафіксовані межі схеми')
         data,split=split_joined_evidence(empty_sections(data),bounds)
         # MEMORY-002-S20: extra adds of a category are cut before the check, with a warning, not a refusal.
         data,dropped=trim_adds(data,bounds)
         # MEMORY-002-S21: a state retire without text closes the state with its own text.
         data=fill_retire_text(data,previous,bounds)
+        # MEMORY-002-S23: a blank new value of `carried`/`company` is the slot's word, with a warning.
+        data,filled=fill_empty_slots(data,bounds,language)
         violations=check_v4(data,previous,bounds)
         if violations:raise MemoryViolations(violations)
         if split and warnings is not None:warnings.append(JOINED_EVIDENCE_WARNING)
-        if warnings is not None:warnings.extend(add_limit_warnings(dropped))
+        if warnings is not None:warnings.extend(add_limit_warnings(dropped)+empty_slot_warnings(filled,language))
         return wire_v4_events(MemoryWireV4.model_validate(data),previous,prose_id,prose,bounds,scene_id=scene_id)
     if wire_version==5:
         # v5 is translated into the v4 form on the server; bounds are the captured ones, as for v4.
         from .violations import MemoryViolations
-        from .wire_v4 import JOINED_EVIDENCE_WARNING,add_limit_warnings
+        from .wire_v4 import JOINED_EVIDENCE_WARNING,add_limit_warnings,empty_slot_warnings
         from .wire_v5 import V5_BOUNDS_REQUIRED,check_v5,wire_v5_events
         if bounds is None:raise ValueError(V5_BOUNDS_REQUIRED)
-        dropped=[]
-        violations,split=check_v5(data,previous,bounds,trimmed=dropped)
+        dropped=[];filled=[]
+        violations,split=check_v5(data,previous,bounds,trimmed=dropped,language=language,filled=filled)
         if violations:raise MemoryViolations(violations)
         if split and warnings is not None:warnings.append(JOINED_EVIDENCE_WARNING)
-        if warnings is not None:warnings.extend(add_limit_warnings(dropped))
-        return wire_v5_events(data,previous,prose_id,prose,bounds,scene_id=scene_id,trim=True)
+        if warnings is not None:warnings.extend(add_limit_warnings(dropped)+empty_slot_warnings(filled,language))
+        return wire_v5_events(data,previous,prose_id,prose,bounds,scene_id=scene_id,trim=True,language=language)
     if wire_version==3:
         from .violations import MemoryViolations
         from .wire_v3 import MemoryWireV3,check_v3,wire_v3_events

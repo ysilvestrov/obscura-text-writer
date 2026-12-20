@@ -305,3 +305,29 @@ def test_captured_wire_fills_a_blank_state_retire_before_validation(tmp_path):
     wire, _ = captured_wire(repo, head)
     assert wire['character_states']['retire'] == [{'claim_id': dusk.claim_id, 'text': 'Сутінки', 'evidence_ids': ['f000001']}]
     assert core_review(repo, s2.id)['has_wire'] is True
+
+
+@pytest.mark.req('MEMORY-002')
+@pytest.mark.parametrize('language,words,warning', [
+    ('uk', ('нічого', 'нікого'), ['Пам’ять: модель не назвала нове значення слота «при собі»; записано «нічого».',
+        'Пам’ять: модель не назвала нове значення слота «з ким»; записано «нікого».']),
+    ('en', ('nothing', 'no one'), ['Пам’ять: модель не назвала нове значення слота «при собі»; записано «nothing».',
+        'Пам’ять: модель не назвала нове значення слота «з ким»; записано «no one».']),
+])
+def test_blank_carried_and_company_are_written_in_the_story_language(tmp_path, language, words, warning):
+    # MEMORY-002-S23: the memory stage writes the slot's word in the story language with a warning, and the review
+    # reads the saved answer by the same rule, so its base keeps the model's decisions.
+    from storygen.storage.authoring import update_story_language
+    from tests.memory.wire_helpers import v5_response
+    repo, story, s1, s2, journal, claims = two_scenes(tmp_path)
+    update_story_language(repo, story.id, language, repo.get_story(story.id).revision)
+    core = [{'character_id': 'A', 'slot': s.name, 'status': 'unchanged', 'text': '', 'evidence_ids': [], 'reason': ''} for s in SLOTS]
+    core[1] = {**core[1], 'status': 'changed', 'evidence_ids': ['f000001']}
+    core[4] = {**core[4], 'status': 'changed', 'text': ' ', 'evidence_ids': ['f000002']}
+    threads = [{'claim_id': claims['thread'].claim_id, 'status': 'open', 'resolution': '', 'evidence_ids': []}]
+    attempt = run_memory(repo, repo.get_scene(s2.id), v5_response(core, threads, []))
+    assert attempt.context['memory_warnings'] == warning
+    head = repo.get_scene(s2.id).heads['memory']
+    wire, _ = captured_wire(repo, head)
+    assert (wire['core']['A']['carried']['text'], wire['core']['A']['company']['text']) == words
+    assert core_review(repo, s2.id)['has_wire'] is True
