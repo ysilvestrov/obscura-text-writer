@@ -372,7 +372,8 @@ test('a conflict has its buttons named after it, a link to its scene and no thir
 test('a conflict whose scene is gone names it in words and has no link and no scene button',async({page,request})=>{
   await page.route('**/api/stories/*/locations',async route=>{
     const answer=await(await route.fetch()).json();
-    for(const card of answer.locations)for(const item of card.conflicts)if(item.id==='lc_floor')item.scene_title=null;
+    // As the server gives a conflict whose scene is gone: no title and no «from the scene» among its actions.
+    for(const card of answer.locations)for(const item of card.conflicts)if(item.id==='lc_floor')Object.assign(item,{scene_title:null,actions:['keep','replace']});
     await route.fulfill({json:answer});
   });
   const {room}=await openConflicts(page,request);
@@ -471,4 +472,101 @@ test('a merge target names the single aspects its merged cards disagree on',asyn
   // A merged card keeps its own entries, editable, and offers no new one.
   await expect(row(panel,'Квартира Джоржа').locator('.location-entry-text')).toHaveText(['лінолеум']);
   await expect(row(panel,'Квартира Джоржа').locator('details.location-entry-add')).toHaveCount(0);
+});
+
+test('a conflict shows only the actions the server offers for it',async({page,request})=>{
+  await page.route('**/api/stories/*/locations',async route=>{
+    const answer=await(await route.fetch()).json();
+    for(const card of answer.locations)for(const item of card.conflicts)if(item.id==='lc_floor')item.actions=['keep'];
+    await route.fulfill({json:answer});
+  });
+  const {room}=await openConflicts(page,request);
+  // The scene still has a title and a link; the page does not offer what the server would refuse.
+  await expect(conflict(room,'lc_floor').locator('a')).toHaveText('Ранок');
+  await expect(conflict(room,'lc_floor').locator('button')).toHaveText(['Лишити наявне']);
+  await expect(conflict(room,'lc_file').locator('button')).toHaveText(['Лишити наявне','Замінити']);
+});
+
+// LOCATION-ENTRIES (design §4.1, «Окрема дія»): the scenes waiting for their setting are written by a separate run.
+// Scene 1 of the fixture has a place and prose and no stage key, so it waits.
+const FINGERPRINT_A='a'.repeat(64),FINGERPRINT_B='b'.repeat(64);
+const settingPlan=(fixture,fingerprint)=>({ready:true,reason:null,scene_ids:[fixture.scene_id],calls:1,
+  cost:{per_call_usd:'0.0100',total_usd:'0.0100',calls:1,reason:null},plan_fingerprint:fingerprint,roles:{},evaluator:null,warnings:[]});
+
+test('the setting of waiting scenes is previewed and started with the fingerprint of the preview',async({page,request})=>{
+  const fixture=await(await request.post('/test-locations')).json();
+  await page.route(`**/api/stories/${fixture.story_id}/place-setting/preview`,route=>route.fulfill({json:settingPlan(fixture,FINGERPRINT_A)}));
+  const bodies=[];
+  await page.route('**/api/runs',route=>{bodies.push(route.request().postDataJSON());return route.fulfill({json:{id:'run_setting',state:'queued',request:bodies[0].request}})});
+  await page.route('**/api/runs/run_setting',route=>route.fulfill({json:{run:{id:'run_setting',state:'completed',error:null}}}));
+  await page.goto(`/stories/${fixture.story_id}/locations`);
+  const open=page.locator('#place-setting-open');
+  await expect(open).toHaveText('Записати обстановку сцен (1)');
+  await open.click();
+  const dialog=page.locator('#place-setting-dialog');
+  await expect(dialog.locator('#place-setting-summary')).toHaveText('Сцен: 1; викликів моделі: 1');
+  await expect(dialog.locator('#place-setting-scenes li')).toHaveText(['1. Ранок']);
+  await expect(dialog.locator('#place-setting-cost')).toHaveText('Вартість — не більше 0.0100 $');
+  await expect(dialog.locator('#place-setting-reason')).toBeHidden();
+  await dialog.getByRole('button',{name:'Запустити'}).click();
+  await expect(dialog).toBeHidden();
+  await expect(page.locator('#notice')).toContainText('Запис обстановки сцен запущено.');
+  expect(bodies.length).toBe(1);
+  expect(bodies[0].request).toEqual({story_id:fixture.story_id,mode:'place_setting',setting_plan_fingerprint:FINGERPRINT_A});
+  expect(bodies[0].request_id).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/);
+  // The run row of the workspace shows its progress; the page reloads the list once it ends.
+  await expect(page.locator('#notice')).toContainText('Запис обстановки сцен завершено.');
+});
+
+test('a plan changed after the preview reads the preview again and the next start sends the new fingerprint',async({page,request})=>{
+  const fixture=await(await request.post('/test-locations')).json();
+  let previews=0;
+  await page.route(`**/api/stories/${fixture.story_id}/place-setting/preview`,route=>{
+    previews++;return route.fulfill({json:settingPlan(fixture,previews===1?FINGERPRINT_A:FINGERPRINT_B)});
+  });
+  const bodies=[];
+  await page.route('**/api/runs',route=>{
+    bodies.push(route.request().postDataJSON());
+    return bodies.length===1?route.fulfill({status:409,json:{detail:'План обстановки змінився; перегляньте знову'}})
+      :route.fulfill({json:{id:'run_setting',state:'queued',request:bodies[1].request}});
+  });
+  await page.route('**/api/runs/run_setting',route=>route.fulfill({json:{run:{id:'run_setting',state:'running',error:null}}}));
+  await page.goto(`/stories/${fixture.story_id}/locations`);
+  await page.locator('#place-setting-open').click();
+  const dialog=page.locator('#place-setting-dialog');
+  await expect(dialog.locator('#place-setting-summary')).toHaveText('Сцен: 1; викликів моделі: 1');
+  await dialog.getByRole('button',{name:'Запустити'}).click();
+  await expect(dialog.locator('#place-setting-status')).toHaveText('План змінився: перевірте перегляд і запустіть знову');
+  await expect(dialog).toBeVisible();
+  expect(previews).toBe(2);
+  await dialog.getByRole('button',{name:'Запустити'}).click();
+  await expect(dialog).toBeHidden();
+  expect(bodies.map(body=>body.request.setting_plan_fingerprint)).toEqual([FINGERPRINT_A,FINGERPRINT_B]);
+  // While the run goes, the page says so and offers no second run.
+  await expect(page.locator('#place-setting-run')).toHaveText('Записую обстановку сцен…');
+  await expect(page.locator('#place-setting-open')).toBeHidden();
+});
+
+test('a preview that cannot start names the reason and keeps «Запустити» disabled',async({page,request})=>{
+  // The fixture has no Archivist model: the server's own preview is not ready.
+  const fixture=await(await request.post('/test-locations')).json();
+  await page.goto(`/stories/${fixture.story_id}/locations`);
+  await page.locator('#place-setting-open').click();
+  const dialog=page.locator('#place-setting-dialog');
+  await expect(dialog.locator('#place-setting-summary')).toHaveText('Сцен: 1; викликів моделі: 1');
+  await expect(dialog.locator('#place-setting-cost')).toHaveText('Вартість невідома');
+  await expect(dialog.locator('#place-setting-reason')).toHaveText('Роль не налаштовано: memory');
+  await expect(dialog.getByRole('button',{name:'Запустити'})).toBeDisabled();
+});
+
+test('with no scene waiting for its setting there is no button',async({page,request})=>{
+  const fixture=await(await request.post('/test-locations')).json();
+  await page.route('**/api/stories/*/locations',async route=>{
+    const answer=await(await route.fetch()).json();
+    await route.fulfill({json:{...answer,waiting_scenes:0}});
+  });
+  await page.goto(`/stories/${fixture.story_id}/locations`);
+  await expect(page.locator('#locations-page .location-row')).toHaveCount(4);
+  await expect(page.locator('#place-setting')).toBeHidden();
+  await expect(page.locator('#place-setting-open')).toBeHidden();
 });

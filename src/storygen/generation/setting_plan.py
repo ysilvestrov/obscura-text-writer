@@ -7,19 +7,11 @@ import hashlib
 import json
 
 from ..authoring.blueprints import get_role_settings
+from ..storage.location_setting import waiting_scene_ids
 
 NO_WAITING = 'Немає сцен, що чекають на обстановку'
 SETTING_PLAN_CHANGED = 'План обстановки змінився; перегляньте знову'
 SETTING_RUNNING = 'Запис обстановки сцен уже виконується'
-
-
-def waiting_scene_ids(view, story, scene_ids=None) -> list[str]:
-    """Active scenes of the book, in book order, whose `place_setting` runs now (`setting_skip` gives None); with
-    `scene_ids`, only those of them (a gone or trashed one is left out)."""
-    from ..storage.location_setting import setting_skip
-    scenes = view.list_scenes(story.id)
-    wanted = None if scene_ids is None else set(scene_ids)
-    return [s.id for s in scenes if (wanted is None or s.id in wanted) and setting_skip(view, story, s) is None]
 
 
 def setting_plan(repo, story_id: str, view=None, pending=None) -> dict:

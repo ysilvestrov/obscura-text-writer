@@ -19,6 +19,7 @@ from storygen.providers.policy import ModelPolicyBlocked
 from storygen.providers.streaming import GenerationEvent
 from storygen.run_models import SETTING_FINGERPRINT_ONLY, SETTING_WHOLE_BOOK, RunRequest
 from storygen.storage.location_setting import setting_key
+from storygen.storage.locations import locations_view
 from tests.generation.test_audit_run import drive
 from tests.generation.test_location_context import lid, setup
 from tests.generation.test_memory_build import tariff
@@ -167,6 +168,16 @@ def test_place_setting_run_calls_each_scene_in_order(tmp_path):
     assert [repo.get_scene(s.id).place_setting_key for s in (living, kitchen, bare)] == [
         setting_key(repo.get_scene(living.id)), setting_key(repo.get_scene(kitchen.id)), None]
     assert [e.data['stage'] for e in worker.list_events(run.id) if e.type == 'stage_started'] == ['place_setting', 'place_setting']
+
+
+def test_locations_view_counts_the_waiting_scenes_and_none_after_a_run_that_wrote_them_all(tmp_path):
+    """The «Локації» page's «Записати обстановку сцен (N)» (design §4.1): N is the plan's scene count; after a run that
+    wrote every waiting scene N is 0 and the page offers no button."""
+    repo, story, _ = three(tmp_path)
+    assert locations_view(repo, story.id)['waiting_scenes'] == 2
+    worker = RunCoordinator(repo, lambda _: Gateway())
+    run = drive(worker, worker.enqueue(request(story, setting_plan(repo, story.id)['plan_fingerprint']), 'setting').id)
+    assert (run.state, locations_view(repo, story.id)['waiting_scenes']) == ('completed', 0)
 
 
 @pytest.mark.parametrize('mode', ['obscura', 'chat', 'author'])

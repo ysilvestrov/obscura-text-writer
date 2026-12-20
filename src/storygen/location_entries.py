@@ -86,14 +86,16 @@ def merge_group(cards: Mapping[str,'StoryLocation'], card_id: str) -> list[str]:
     return [card_id]+sorted(i for i in cards if i!=card_id and canonical(merged,i)==card_id)
 
 
-def merge_disagreements(cards: Mapping[str,'StoryLocation'], card_id: str) -> set[str]:
+def merge_disagreements(cards: Mapping[str,'StoryLocation'], card_id: str, positions: Mapping[str,int]) -> set[str]:
     """Single-valued aspects with a merge disagreement under the canonical card `card_id`: two cards of the merge group
     have entries of the aspect and the sets of their normalized texts are not all equal (identical histories do not
-    disagree). Every entry counts whatever its anchor (also one in the
-    trash), so the answer does not depend on scenes or their positions."""
+    disagree). An entry of another card of the group counts whatever its anchor (also one in the trash); an entry of
+    the target itself counts only with an active anchor (`positions` are the active scenes; design §2, PR 3 amendment),
+    so a target entry left in the trash does not hide a later entry of another card."""
     texts={}   # aspect -> card id -> normalized texts
     for gid in merge_group(cards,card_id):
         for entry in (cards[gid].entries if gid in cards else ()):
+            if gid==card_id and anchor_position(entry,positions) is None:continue
             if entry.aspect in SINGLE_ASPECTS:texts.setdefault(entry.aspect,{}).setdefault(gid,set()).add(norm(entry.text))
     return {aspect for aspect,per_card in texts.items() if len(per_card)>1 and len({frozenset(v) for v in per_card.values()})>1}
 
@@ -108,7 +110,7 @@ def current_entries(cards: Mapping[str,'StoryLocation'], card_ids: Sequence[str]
     is in the trash is never picked."""
     result={}
     for cid in card_ids:
-        group=merge_group(cards,cid);split=merge_disagreements(cards,cid)
+        group=merge_group(cards,cid);split=merge_disagreements(cards,cid,positions)
         every=[]   # (aspect index, anchor, entry id, entry, card id); anchors of trashed scenes are left out
         for gid in group:
             for entry in (cards[gid].entries if gid in cards else ()):

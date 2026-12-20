@@ -6,7 +6,9 @@
 <main id="locations-page" class="characters-page locations-page" data-story-id="{{story.id}}">
 <a id="locations-return" href="/stories/{{story.id}}" data-i18n="m_b38276cdf9d4">{{ t('m_b38276cdf9d4') }}</a>
 <header class="characters-heading"><h1 data-i18n="locations.nav">{{ t('locations.nav') }}</h1><p>{{story.title}}</p></header>
+<section id="place-setting" class="place-setting" hidden><div class="actions"><button id="place-setting-open" type="button" class="secondary" aria-haspopup="dialog" aria-expanded="false" aria-controls="place-setting-dialog"></button></div><p id="place-setting-run" role="status" aria-live="polite" hidden></p></section>
 <section id="story-locations" class="story-locations"></section>
 </main>
+<dialog id="place-setting-dialog" class="export-dialog place-setting-dialog" aria-labelledby="place-setting-title" aria-describedby="place-setting-intro"><h2 id="place-setting-title"><span data-i18n="locations.setting.title">{{ t('locations.setting.title') }}</span></h2><p id="place-setting-intro" class="muted"><span data-i18n="locations.setting.intro">{{ t('locations.setting.intro') }}</span></p><p id="place-setting-summary"></p><ul id="place-setting-scenes"></ul><p id="place-setting-cost"></p><p id="place-setting-reason" class="warning" aria-live="polite" hidden></p><p id="place-setting-status" role="status" aria-live="polite"></p><div class="actions"><button id="place-setting-submit" type="button" disabled><span data-i18n="locations.setting.start">{{ t('locations.setting.start') }}</span></button><button id="place-setting-cancel" type="button" class="secondary"><span data-i18n="m_8b4c2025378a">{{ t('m_8b4c2025378a') }}</span></button></div></dialog>
 {% endblock %}
 {% block scripts %}<script type="module" src="/static/locations-panel.js"></script>{% endblock %}

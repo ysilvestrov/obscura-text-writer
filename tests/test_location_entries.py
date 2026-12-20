@@ -189,8 +189,8 @@ def test_merge_disagreements_are_the_single_aspects_with_different_texts_across_
     cs={'t':card('t',[e('floor','плитка','s4'),e('walls','сірі'),e('furniture','стіл')]),
         'a':card('a',[e('floor','лінолеум'),e('walls','Сірі.'),e('furniture','шафа')],'t'),
         'b':card('b',[e('ceiling','біла')],'t')}
-    assert merge_disagreements(cs,'t')=={'floor'}
-    assert merge_disagreements({'t':card('t',[e('floor','плитка'),e('floor','мармур','s3')])},'t')==set()
+    assert merge_disagreements(cs,'t',POS)=={'floor'}
+    assert merge_disagreements({'t':card('t',[e('floor','плитка'),e('floor','мармур','s3')])},'t',POS)==set()
 
 
 def test_transitive_merge_shows_entries_of_all_cards_under_the_target():
@@ -202,7 +202,7 @@ def test_identical_histories_are_not_a_disagreement():
     cs={'t':card('t',[]),
         'a':card('a',[e('floor','лінолеум',id='a1'),e('floor','паркет','s3',id='a2')],'t'),
         'b':card('b',[e('floor','лінолеум',id='b1'),e('floor','паркет','s3',id='b2')],'t')}
-    assert merge_disagreements(cs,'t')==set()
+    assert merge_disagreements(cs,'t',POS)==set()
     assert [texts(current_entries(cs,['t'],POS,p))['t'] for p in range(5)]==[
         [('floor','лінолеум')],[('floor','лінолеум')],[('floor','паркет')],[('floor','паркет')],[('floor','паркет')]]
 
@@ -210,6 +210,34 @@ def test_identical_histories_are_not_a_disagreement():
 def test_target_entry_anchored_in_trash_does_not_hide_the_aspect():
     cs={'t':card('t',[e('floor','плитка','s3',id='t1')]),'a':card('a',[e('floor','лінолеум',id='a1')],'t')}
     assert texts(current_entries(cs,['t'],POS_WITHOUT_S3,4))=={'t':[('floor','лінолеум')]}
+
+
+def test_target_entry_anchored_in_trash_does_not_make_a_disagreement_that_hides_a_later_entry():
+    # The PR 1 corner (design §2, PR 3 amendment): the target's only floor entry is anchored in the trash; card b has a
+    # timeless floor and a later renovation. Only b counts, so there is no disagreement and the renovation shows from s4.
+    cs={'t':card('t',[e('floor','плитка','s3',id='t1')]),
+        'b':card('b',[e('floor','лінолеум',id='b1'),e('floor','паркет','s4',id='b2')],'t')}
+    assert merge_disagreements(cs,'t',POS_WITHOUT_S3)==set()
+    assert [texts(current_entries(cs,['t'],POS_WITHOUT_S3,p))['t'] for p in (0,3,4)]==[
+        [('floor','лінолеум')],[('floor','паркет')],[('floor','паркет')]]
+
+
+def test_target_entry_with_an_active_anchor_still_disagrees():
+    cs={'t':card('t',[e('floor','плитка','s3',id='t1')]),'b':card('b',[e('floor','лінолеум',id='b1')],'t')}
+    assert merge_disagreements(cs,'t',POS)=={'floor'}
+
+
+def test_entry_of_another_card_anchored_in_trash_still_disagrees():
+    cs={'t':card('t',[]),'a':card('a',[e('floor','плитка',id='a1')],'t'),'b':card('b',[e('floor','лінолеум','s3',id='b1')],'t')}
+    assert merge_disagreements(cs,'t',POS_WITHOUT_S3)=={'floor'}
+
+
+def test_target_with_an_active_and_a_trashed_entry_counts_only_the_active_text():
+    # The target's active «лінолеум» equals card b's only text; its «плитка» in the trash is left out.
+    cs={'t':card('t',[e('floor','лінолеум',id='t1'),e('floor','плитка','s3',id='t2')]),
+        'b':card('b',[e('floor','лінолеум',id='b1')],'t')}
+    assert merge_disagreements(cs,'t',POS_WITHOUT_S3)==set()
+    assert merge_disagreements(cs,'t',POS)=={'floor'}
 
 
 MORE_1='…ще 1 (сторінка «Локації»)'
