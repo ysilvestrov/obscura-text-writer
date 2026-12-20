@@ -8,7 +8,9 @@ import pytest
 
 pytest.importorskip('mcp')
 
-from storygen.generation.setting_plan import NO_WAITING, setting_plan  # noqa: E402
+from storygen.domain import SceneCreate  # noqa: E402
+from storygen.generation.dependencies import save_manual_prose  # noqa: E402
+from storygen.generation.setting_plan import NO_WAITING, SETTING_PLAN_CHANGED, setting_plan  # noqa: E402
 from storygen.mcp.bridge import (  # noqa: E402
     BRIDGE_HEADERS, SCOPE_EXTRACT_ONLY, SETTING_FINGERPRINT, SETTING_PLAN_STALE, build_server)
 from storygen.storage import series  # noqa: E402
@@ -72,7 +74,7 @@ def test_confirm_without_the_fingerprint_starts_nothing(tmp_path):
     assert direct.status_code == 409 and direct.json()['detail_original'] == SETTING_PLAN_REQUIRED
     old = http.post('/api/runs', json={'request_id': 'mcp-y', 'request': {
         'story_id': story.id, 'mode': 'place_setting', 'setting_plan_fingerprint': 'a' * 64}})
-    assert old.status_code == 409 and runs(app) == []
+    assert (old.status_code, old.json()['detail_original'], runs(app)) == (409, SETTING_PLAN_CHANGED, [])
 
 
 @pytest.mark.req('LOCATION-ENTRIES')
@@ -115,6 +117,14 @@ def own_line(number, scene_id):
             f"get_stage_task(stage='place_setting', scene_id='{scene_id}') і save_stage_result.")
 
 
+STAGES = {  # the line of `next_steps` before the place setting lines, by the writing mode
+    'chat': ("4. Етапи можна пройти й з чату: get_stage_task(stage='brief') — завдання, get_stage_task(stage='edit') — "
+             "редактура чернетки, get_stage_task(stage='memory') — пам’ять затвердженої прози; відповідь зберігає "
+             "save_stage_result."),
+    'author': ("2. Коли проза готова, пам’ять сцени можна пройти з чату: get_stage_task(stage='memory') і save_stage_result; "
+               "або автор будує її в Obscura.")}
+
+
 def steps(server, scene):
     return text(call(server, 'next_steps', {'scene_id': scene.id})).splitlines()
 
@@ -126,11 +136,24 @@ def test_next_steps_names_the_other_waiting_scenes_to_the_chat(tmp_path, mode, f
     writes = spy_writes(http)
     assert steps(server, living)[-2:] == [own_line(first, living.id), waiting_line(first + 1, [kitchen.id])]
     keyed(repo, living)  # its own stage is done: no own line, the other scene still waits
-    lines = steps(server, living)
-    assert lines[-1] == waiting_line(first, [kitchen.id]) and "get_stage_task(stage='memory')" in lines[-2]
+    assert steps(server, living)[-2:] == [STAGES[mode], waiting_line(first, [kitchen.id])]
     keyed(repo, kitchen)
     assert 'place_setting' not in '\n'.join(steps(server, living))
     assert writes == []
+
+
+@pytest.mark.req('LOCATION-ENTRIES')
+def test_next_steps_names_at_most_ten_waiting_scenes(tmp_path):
+    """Twelve other scenes wait: the first ten are named in book order, the last two are counted."""
+    app, http, server, repo, story, (living, kitchen, _) = setup(tmp_path)
+    more = [repo.create_scene(story.id, SceneCreate(title=f'Кухня {n}', beats='Хто бере участь: Юлія\nЛокація: Дім / Кухня',
+                                                    character_ids=['j'])) for n in range(11)]
+    for scene in more:
+        save_manual_prose(repo, scene.id, 'На кухні білі стіни.', repo.get_scene(scene.id).revision)
+    shown = [kitchen.id, *(scene.id for scene in more[:9])]
+    assert steps(server, living)[-1] == (
+        "6. Сцени, що чекають на обстановку місць (12): для кожної get_stage_task(stage='place_setting', scene_id) і "
+        f"save_stage_result; scene_id: {', '.join(shown)} і ще 2.")
 
 
 def make_bible(repo, scene):
@@ -163,8 +186,7 @@ def test_next_steps_offers_the_task_that_removes_the_traces_in_a_series_bible(tm
     app, http, server, repo, story, (living, kitchen, _) = setup(tmp_path)
     keyed(repo, living)
     make_bible(repo, living)
-    lines = steps(server, living)
-    assert lines[-1] == traces_line('Твір тепер біблія серії', living.id) and "get_stage_task(stage='memory')" in lines[-2]
+    assert steps(server, living)[-2:] == [STAGES['chat'], traces_line('Твір тепер біблія серії', living.id)]
     ok(call(server, 'get_stage_task', {'scene_id': living.id, 'stage': 'place_setting'}))
     assert repo.get_scene(living.id).place_setting_key is None
     assert 'place_setting' not in '\n'.join(steps(server, living))
@@ -173,12 +195,31 @@ def test_next_steps_offers_the_task_that_removes_the_traces_in_a_series_bible(tm
 @pytest.mark.req('LOCATION-ENTRIES')
 def test_next_steps_in_obscura_offers_the_separate_run(tmp_path):
     app, http, server, repo, story, (living, kitchen, _) = setup(tmp_path, 'obscura')
-    run_line = ("5. Сцени, що чекають на обстановку місць (2): start_run(action='place_setting') — спершу перегляд без "
+    run_line = ("Сцени, що чекають на обстановку місць ({count}): start_run(action='place_setting') — спершу перегляд без "
                 "confirm, запуск із plan_fingerprint лише після згоди автора (коштує грошей).")
     lines = steps(server, living)
-    assert lines[-1] == run_line and "get_stage_task(stage='place_setting'" not in '\n'.join(lines)
-    keyed(repo, living)
-    remove_places(repo, living)  # a keyed scene that skips: the chat may not take its task in «obscura»
-    assert steps(server, living)[-1] == run_line.replace('(2)', '(1)')
+    assert lines[-1] == '5. ' + run_line.format(count=2) and "get_stage_task(stage='place_setting'" not in '\n'.join(lines)
     keyed(repo, kitchen)
+    assert steps(server, living)[-1] == '5. ' + run_line.format(count=1)
+    keyed(repo, living)
     assert 'place_setting' not in '\n'.join(steps(server, living))
+
+
+@pytest.mark.req('LOCATION-ENTRIES')
+def test_next_steps_in_obscura_offers_the_memory_that_removes_the_traces(tmp_path):
+    """The bridge refuses the chat's stage task in «obscura»: a keyed scene that now skips the stage is named with the
+    memory stage of the scene, which is followed by its `place_setting` and so removes the traces."""
+    app, http, server, repo, story, (living, kitchen, _) = setup(tmp_path, 'obscura')
+    keyed(repo, living)
+    remove_places(repo, living)
+    assert steps(server, living)[-2:] == [
+        f"5. Сцена тепер без місць, а обстановка, записана з неї раніше, лишилася в картках локацій: її зніме пам’ять сцени, "
+        f"побудована знову, — start_run(action='memory', scene_id='{living.id}'): спершу перегляд без confirm, запуск лише "
+        "після згоди автора (коштує грошей).",
+        "6. Сцени, що чекають на обстановку місць (1): start_run(action='place_setting') — спершу перегляд без confirm, "
+        "запуск із plan_fingerprint лише після згоди автора (коштує грошей)."]
+    args = {'story_id': story.id, 'scene_id': living.id, 'action': 'memory'}
+    assert ok(call(server, 'start_run', args))['preview']['ready'] is True
+    started = ok(call(server, 'start_run', {**args, 'confirm': True}))
+    assert app.state.coordinator.get_run(started['run_id']).tasks == [
+        {'scene_id': living.id, 'stage': 'memory'}, {'scene_id': living.id, 'stage': 'place_setting'}]

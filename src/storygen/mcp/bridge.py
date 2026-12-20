@@ -67,8 +67,8 @@ CHAT_EXTRACT_FINGERPRINT = ('Для відкриття пошуку переда
                             '(open_character_search без confirm)')
 CHAT_EXTRACT_STALE = ('План пошуку змінився після перегляду: викличте open_character_search без confirm, покажіть авторові '
                       'новий перегляд і повторіть з його plan_fingerprint')
-CHAT_EXTRACT_PROSE = ('Проза сцени, яку пошук ще не прочитав, змінилася: відкрийте пошук заново — open_character_search без '
-                      'confirm, згода автора, потім з confirm=true, plan_fingerprint і restart=true')
+CHAT_EXTRACT_PROSE = ('Проза сцени, яку пошук ще не прочитав, змінилася: відкрийте пошук заново — open_character_search(scope={scope}) '
+                      'без confirm, згода автора, потім з confirm=true, plan_fingerprint і restart=true')
 MEMORY_RESULT_SCENE = 'Зберігайте пам’ять зі scene_id із завдання (get_stage_task дає його в scene_id)'
 EXTRACT_PLAN_STALE = ('План пошуку персонажів змінився після перегляду: викличте start_run без confirm, покажіть авторові новий '
                       'перегляд і дочекайтеся згоди')
@@ -77,6 +77,7 @@ SETTING_FINGERPRINT = 'Для запуску place_setting передайте pl
 SETTING_PLAN_STALE = ('План запису обстановки змінився після перегляду: викличте start_run без confirm, покажіть авторові новий '
                       'перегляд і дочекайтеся згоди')
 # LOCATION-ENTRIES §4.1: the skips whose task removes what an earlier `place_setting` of the scene wrote.
+WAITING_SHOWN = 10  # LOCATION-ENTRIES: the waiting scene ids `next_steps` names; the rest are counted («і ще N»)
 SETTING_TRACES = {'no_places': 'Сцена тепер без місць', 'flashback': 'Сцена тепер флешбек',
                   'bible': 'Твір тепер біблія серії'}
 ENTITIES_FINGERPRINT = 'Для запуску memory_entities передайте plan_fingerprint із показаного авторові перегляду (start_run без confirm)'
@@ -1375,7 +1376,10 @@ def build_server(http: httpx.Client | None, client_name: str | None = None, *, c
             task = send('GET', f'/api/stories/{identifier(story_id)}/character-extract/chat-task',
                         params={'offset': offset, 'max_chars': max_chars})
             if task.status_code == 409 and EXTRACT_PROSE_CHANGED in _original(task):
-                raise ToolError(CHAT_EXTRACT_PROSE)  # not start_run: that is the paid model search
+                # not start_run: that is the paid model search; the session is reopened with its own scope (LOCATION-ENTRIES §5)
+                session = request('POST', f'/api/stories/{identifier(story_id)}/character-extract/preview',
+                                  json={'executor': 'chat'}).get('chat_session') or {}
+                raise ToolError(CHAT_EXTRACT_PROSE.format(scope=repr(session.get('scope', 'all'))))
             if task.status_code >= 400:
                 edition_check(task)
                 raise ToolError(f'Obscura відповіла {task.status_code}: {_detail(task)}')
@@ -1933,7 +1937,7 @@ def build_server(http: httpx.Client | None, client_name: str | None = None, *, c
         лишає; name_updates — [{card_id, names}]: нові імена наявних карток; protagonist=true — позначити головного героя;
         casts — scene_id сцен, чий склад із пропозиції приймаємо; locations — [{scene_id, places}]: місця сцени за шляхами
         (path) з пункту proposal.locations цієї сцени; entries — id відомостей обстановки (pe<N>) і conflicts — id
-        розбіжностей (pc<N>) з пропозиції scope='places' (типово вибрані ті, де selected=true; розбіжність із відомістю цієї
+        розбіжностей (pc<N>) з пропозиції scope='places' (передайте id, які вибрав автор, — типово ті, де selected=true; без них нічого не приймається; розбіжність із відомістю цієї
         самої пропозиції приймається лише разом із нею). Усе, що не вибрано, лишається не прийнятим. Без confirm нічого не пише:
         повертає, що буде застосовано й пропущено (applied, skipped, changed_card_ids, changed_scene_ids,
         changed_location_ids, stale_memory_scenes) — покажіть це авторові; запис — лише після його згоди, викликом з
@@ -1962,25 +1966,36 @@ def build_server(http: httpx.Client | None, client_name: str | None = None, *, c
         def place_setting(number: int) -> str:
             """LOCATION-ENTRIES (design §4.1): the place setting of this scene and of the scenes waiting for it. The chat
             («chat», «Пишу сам») takes the tasks itself, and the task of a keyed scene that now skips the stage as
-            `no_places`, `flashback` or `bible` removes its traces; in «obscura» the separate run writes the waiting ones."""
+            `no_places`, `flashback` or `bible` removes its traces; in «obscura» the separate run writes the waiting ones, and the
+            memory stage of such a keyed scene, followed by its `place_setting`, removes its traces."""
             waiting = request('GET', f'/api/stories/{story_id}/locations')['waiting_scene_ids']
-            if obscura_writes:
-                return '' if not waiting else (
-                    f"\n{number}. Сцени, що чекають на обстановку місць ({len(waiting)}): start_run(action='place_setting') — "
-                    "спершу перегляд без confirm, запуск із plan_fingerprint лише після згоди автора (коштує грошей).")
             lines = []
             skip = context['place_setting_skip']
             keyed = next((item.get('place_setting_key') for item in story['scenes'] if item['id'] == scene_id), None)
+            traces = skip in SETTING_TRACES and keyed is not None
+            if obscura_writes:
+                # The bridge refuses the chat's stage task here; the memory stage of the scene is followed by its
+                # `place_setting`, which removes the traces of a keyed scene that now skips it.
+                if traces:
+                    lines.append(f"{SETTING_TRACES[skip]}, а обстановка, записана з неї раніше, лишилася в картках локацій: її "
+                                 f"зніме пам’ять сцени, побудована знову, — start_run(action='memory', scene_id='{scene_id}'): "
+                                 "спершу перегляд без confirm, запуск лише після згоди автора (коштує грошей).")
+                if waiting:
+                    lines.append(f"Сцени, що чекають на обстановку місць ({len(waiting)}): start_run(action='place_setting') — "
+                                 "спершу перегляд без confirm, запуск із plan_fingerprint лише після згоди автора (коштує грошей).")
+                return ''.join(f'\n{number + index}. {line}' for index, line in enumerate(lines))
             if skip is None:
                 lines.append("Після пам’яті сцени запишіть сталу обстановку її місць у картки локацій: "
                              f"get_stage_task(stage='place_setting', scene_id='{scene_id}') і save_stage_result.")
-            elif skip in SETTING_TRACES and keyed is not None:
+            elif traces:
                 lines.append(f"{SETTING_TRACES[skip]}, а обстановка, записана з неї раніше, лишилася в картках локацій: "
                              f"get_stage_task(stage='place_setting', scene_id='{scene_id}') зніме її.")
             others = [item for item in waiting if item != scene_id]
-            if others:
+            if others:  # the first WAITING_SHOWN ids: a long book does not fill the answer with them
+                more = f' і ще {len(others) - WAITING_SHOWN}' if len(others) > WAITING_SHOWN else ''
                 lines.append(f"Сцени, що чекають на обстановку місць ({len(others)}): для кожної get_stage_task(stage="
-                             "'place_setting', scene_id) і save_stage_result; scene_id: " + ', '.join(others) + '.')
+                             "'place_setting', scene_id) і save_stage_result; scene_id: "
+                             + ', '.join(others[:WAITING_SHOWN]) + more + '.')
             return ''.join(f'\n{number + index}. {line}' for index, line in enumerate(lines))
         if mode == 'author':
             return (f'Відкрийте сцену в Obscura: {url}\n'

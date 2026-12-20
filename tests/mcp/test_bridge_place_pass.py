@@ -12,7 +12,7 @@ from storygen.mcp.bridge import BRIDGE_HEADERS, build_server  # noqa: E402
 from storygen.storage.locations import locations_view  # noqa: E402
 
 from tests.generation.test_extract_run import PLACES, places_book  # noqa: E402
-from tests.mcp.test_bridge import call, obscura  # noqa: E402
+from tests.mcp.test_bridge import call, obscura, text  # noqa: E402
 from tests.mcp.test_bridge_settings import ok  # noqa: E402
 
 
@@ -49,6 +49,7 @@ def test_start_run_of_all_is_the_search_of_before(tmp_path, scope):
     started = ok(call(server, 'start_run', {**args, 'confirm': True, 'plan_fingerprint': every}))
     run = app.state.coordinator.get_run(started['run_id'])
     assert 'extract_scope' not in run.request.model_dump() and run.request.extract_scope == 'all'
+    assert ok(call(server, 'get_run', {'run_id': run.id}))['character_extract']['scope'] == 'all'
 
 
 @pytest.mark.req('LOCATION-ENTRIES')
@@ -110,3 +111,19 @@ def test_a_conflict_of_the_pass_is_shown_and_accepted_with_its_entry(tmp_path):
     assert [(row['aspect'], row['text']) for row in card['entries']] == [('floor', 'плитка')]
     assert [(row['aspect'], row['text'], row['origin'], row['scene_id'], row['entry_id']) for row in card['conflicts']] == [
         ('floor', 'лінолеум', 'model', s2.id, card['entries'][0]['id'])]
+
+
+@pytest.mark.req('LOCATION-ENTRIES')
+def test_a_moved_places_session_is_reopened_with_its_scope(tmp_path):
+    """The refusal of a session whose unread scene moved names the scope to open it with again: a plain
+    `open_character_search` would open the character search, not the pass over places."""
+    app, server, repo, story, (_, s2), _ = setup(tmp_path)
+    args = {'story_id': story.id, 'group_words': 1000, 'scope': 'places'}
+    preview = ok(call(server, 'open_character_search', args))['preview']
+    ok(call(server, 'open_character_search', {**args, 'confirm': True, 'plan_fingerprint': preview['plan_fingerprint']}))
+    repo.update_scene_plan(s2.id, 'Кухня: сосновий стіл.', repo.get_scene(s2.id).revision)
+    result = call(server, 'get_stage_task', {'stage': 'character_extract', 'story_id': story.id})
+    assert result.is_error
+    assert text(result) == (
+        "Error executing tool get_stage_task: Проза сцени, яку пошук ще не прочитав, змінилася: відкрийте пошук заново — "
+        "open_character_search(scope='places') без confirm, згода автора, потім з confirm=true, plan_fingerprint і restart=true")

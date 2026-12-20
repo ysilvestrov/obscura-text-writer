@@ -157,19 +157,38 @@ def test_proposal_scope_of_a_places_pass(client):
     assert (first['proposal_pending'], first['proposal_scope'], first['next']) == (False, 'places', 'build')
 
 
+def places_run(repo, story, state):
+    run = Run(id=new_id(), story_id=story.id, request_id='places-' + new_id(), state=state, tasks=[],
+              request=RunRequest(story_id=story.id, mode='character_extract', extract_scope='places'))
+    repo.enqueue_run(run)
+    return run
+
+
 @pytest.mark.req('LOCATION-ENTRIES')
-@pytest.mark.parametrize('state', ['running', 'completed', 'failed'])
+@pytest.mark.parametrize('state', ['completed', 'failed'])
 def test_a_places_run_is_not_the_wizards_search(client, state):
-    """LOCATION-ENTRIES §5: a pass over places is a `character_extract` run that proposes no cards; the wizard neither
-    waits for it nor takes it for its finished or stopped search."""
+    """LOCATION-ENTRIES §5: a finished or stopped pass over places is a `character_extract` run that proposes no cards;
+    the wizard does not take it for its finished or stopped search."""
     with_route(client)
     repo = client.app.state.repo
     story, _ = imported_book(repo, PIER)
-    repo.enqueue_run(Run(id=new_id(), story_id=story.id, request_id='places-' + new_id(), state=state, tasks=[],
-                         request=RunRequest(story_id=story.id, mode='character_extract', extract_scope='places')))
+    places_run(repo, story, state)
     put(client, story_id=story.id)
     first = wizard_state(repo)['first']
     assert (first['extract'], first['next']) == (None, 'extract')
+
+
+@pytest.mark.req('LOCATION-ENTRIES')
+def test_the_wizard_waits_for_an_active_places_run(client):
+    """LOCATION-ENTRIES §5: the queue refuses a second `character_extract` while a pass over places runs
+    (`EXTRACT_RUNNING`), so the wizard waits for it instead of offering a search."""
+    with_route(client)
+    repo = client.app.state.repo
+    story, _ = imported_book(repo, PIER)
+    run = places_run(repo, story, 'running')
+    put(client, story_id=story.id)
+    first = wizard_state(repo)['first']
+    assert (first['extract'], first['next']) == ({'run_id': run.id, 'state': 'running', 'quota': False}, 'wait')
 
 
 def test_memory_current_is_result(client):

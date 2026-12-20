@@ -153,3 +153,28 @@ def test_codex_accepted_remainder_can_rebuild_memory_to_end(client):
                            json={'story_id': story.id, 'action': 'rest_memory', 'launch': False})
     assert prepared.status_code == 200, prepared.text
     assert prepared.json()['limit']['until_scene_id'] is None
+
+
+@pytest.mark.req('LOCATION-ENTRIES')
+def test_an_active_places_run_waits_and_keeps_the_accepted_rest_search(client):
+    """LOCATION-ENTRIES §5: on a chat route an active pass over places makes step 6 wait (the queue refuses a second
+    `character_extract`), and the accepted search of the rest still opens its memory on step 7."""
+    from tests.onboarding.test_wizard_state import places_run
+    assert save(client).status_code == 200
+    repo = client.app.state.repo
+    story, scenes = imported_book(repo, [(*BOOK[0][:2], 8000), BOOK[1]])
+    assert select(client, story_id=story.id, step='first').status_code == 200
+    open_search(repo, story, scenes[1].id, scenes[1].id)
+    task = extract_task(repo, story.id)
+    out = extract_result(repo, story.id, task['task_fingerprint'],
+                         answer(task, quote='Марко запалив маяк'), ExternalOrigin(client='Codex'))
+    proposal = repo.get_run(out['run_id']).checkpoint['proposal']
+    accepted = client.post(f'/api/stories/{story.id}/character-proposal/accept', json={
+        'run_id': out['run_id'], 'fingerprint': proposal['fingerprint'],
+        'cards': [{'key': proposal['cards'][0]['key']}], 'casts': [scenes[1].id]})
+    assert accepted.status_code == 200, accepted.text
+    run = places_run(repo, story, 'running')
+
+    state = client.get('/api/onboarding/state').json()
+    assert (state['first']['extract'], state['first']['next']) == ({'run_id': run.id, 'state': 'running', 'quota': False}, 'wait')
+    assert (state['step'], state['rest']['chat']['memory']) == ('result', {'done': 0, 'total': 1})

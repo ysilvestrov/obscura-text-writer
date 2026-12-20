@@ -113,13 +113,16 @@ def quota_stopped(repo, run) -> bool:
     return isinstance(failure, dict) and failure.get('category') == 'quota'
 
 
-def _latest_run(repo, story_id, mode):
+def _latest_run(repo, story_id, mode, *, searches_only=False):
     """The book's newest run of `mode` from the run table (final review I-4): a run whose id the record never stored —
     the window closed before the PUT, a 409, a start from the workspace — still counts. The record's run ids stay
     the page's own memo; the facts never depend on them. LOCATION-ENTRIES §5: a pass over places is a `character_extract`
-    run too, but not the wizard's character search: it proposes no cards."""
+    run too, but not the wizard's character search: it proposes no cards, so a finished or stopped one is left out. An
+    active one counts, because the queue refuses a second search while it runs (`EXTRACT_RUNNING`) and the wizard
+    waits. `searches_only` leaves out every pass over places (the accepted search of the rest)."""
     from ..characters.extract_plan import request_scope
-    runs = [run for run in repo.list_runs(story_id) if run.request.mode == mode and request_scope(run.request) == 'all']
+    runs = [run for run in repo.list_runs(story_id) if run.request.mode == mode and (
+        request_scope(run.request) == 'all' or (not searches_only and run.state in ACTIVE))]
     return runs[-1] if runs else None
 
 
@@ -252,7 +255,8 @@ def _first(repo, story, chat_route: bool) -> tuple[dict, dict | None, bool]:
         rest_words = sum(scene.target_words for scene in after)
         after_ids = [scene.id for scene in after]
         # Wizard polish #17: what the runs over the rest will still ask, so step 7 can say so before they stop on it.
-        accepted_search_id = extract_run.id if extract_run and (extract_run.checkpoint or {}).get('accepted_at') else None
+        search = _latest_run(repo, story.id, 'character_extract', searches_only=True)
+        accepted_search_id = search.id if search and (search.checkpoint or {}).get('accepted_at') else None
         rest_progress, rest_flags = (_chat_progress(repo, view, story, after_ids, None, accepted_search_id=accepted_search_id)
                                      if chat_route else (None, None))
         rest_memory_pending = bool(
