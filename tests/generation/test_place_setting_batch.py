@@ -4,22 +4,26 @@ checked again before each scene, the scene failure as a warning, the stop on a p
 import pytest
 from pydantic import ValidationError
 
+from storygen.billing.models import BudgetError
 from storygen.billing.service import set_limit
 from storygen.characters.extract_plan import NO_BUDGET_LIMIT
 from storygen.domain import RevisionConflict, SceneCreate
 from storygen.generation.dependencies import save_manual_prose
-from storygen.generation.readiness import pending_preview, preview
+from storygen.generation.readiness import missing_role, pending_preview, preview
+from storygen.generation.run_progress import run_progress
+from storygen.generation.setting_context import SETTING_REFUSED
 from storygen.generation.setting_plan import NO_WAITING, SETTING_PLAN_CHANGED, SETTING_RUNNING, setting_plan
 from storygen.generation.worker import RunCoordinator
 from storygen.location_setting import SETTING_SCHEMA
+from storygen.providers.policy import ModelPolicyBlocked
 from storygen.providers.streaming import GenerationEvent
 from storygen.run_models import SETTING_FINGERPRINT_ONLY, SETTING_WHOLE_BOOK, RunRequest
 from storygen.storage.location_setting import setting_key
 from tests.generation.test_audit_run import drive
-from tests.generation.test_location_context import lid
+from tests.generation.test_location_context import lid, setup
 from tests.generation.test_memory_build import tariff
 from tests.generation.test_place_setting_run import PARQUET, Gateway, cloud_role, make_flashback, three
-from tests.storage.test_location_setting_store import rows
+from tests.storage.test_location_setting_store import PROSE, rows
 
 PROVIDER_STOP = 'Потік або збереження checkpoint перервано. Автоматичного повтору немає.'
 
@@ -41,15 +45,24 @@ def setting_calls(gateway):
 
 
 class Hooked(Gateway):
-    """A `Gateway` that runs `during(index)` inside call `index` before its answer."""
+    """A `Gateway` that runs `during[i]` inside call `i` before its answer."""
 
     def __init__(self, during, **kwargs):
         super().__init__(**kwargs)
         self.during = during
 
     def stream(self, context, cancel):
-        self.during(len(self.calls))
+        self.during.get(len(self.calls), lambda: None)()
         yield from super().stream(context, cancel)
+
+
+class Refusing(Gateway):
+    """The model refuses in words: not JSON, flagged as a refusal."""
+
+    def stream(self, context, cancel):
+        self.calls.append((context.stage, context.scene_id))
+        yield GenerationEvent(type='delta', text='Не можу допомогти з цим.')
+        yield GenerationEvent(type='terminal', finish_reason='stop', refusal=True)
 
 
 class Failing(Gateway):
@@ -190,7 +203,8 @@ def test_place_setting_run_failure_warns_and_continues(tmp_path):
     (Gateway(broken=ConnectionError('обрив')), PROVIDER_STOP),
     (Failing('technical', 'Провайдер недоступний'), 'Провайдер недоступний'),
     (Failing('budget', 'Ліміт бюджету вичерпано'), 'Ліміт бюджету вичерпано'),
-], ids=['broken_stream', 'provider', 'budget'])
+    (Gateway(broken=BudgetError('Ліміт бюджету вичерпано')), 'Ліміт бюджету вичерпано'),
+], ids=['broken_stream', 'provider', 'budget', 'budget_raised'])
 def test_place_setting_run_stops_on_provider_or_budget_failure_and_resume_asks_the_scene_again(tmp_path, gateway, error):
     repo, story, (living, kitchen, _) = three(tmp_path)
     gateways = [gateway]
@@ -212,7 +226,7 @@ def test_place_setting_run_resume_uses_pinned_list(tmp_path):
     only the pinned scene left, with no plan conflict."""
     repo, story, (living, kitchen, bare) = three(tmp_path)
     holder = {}
-    gateway = Hooked(lambda index: holder['worker'].pause(holder['run']) if index == 0 else None)
+    gateway = Hooked({0: lambda: holder['worker'].pause(holder['run'])})
     worker = RunCoordinator(repo, lambda _: gateway)
     run = worker.enqueue(request(story, setting_plan(repo, story.id)['plan_fingerprint']), 'setting')
     holder.update(worker=worker, run=run.id)
@@ -231,7 +245,7 @@ def test_place_setting_run_resume_uses_pinned_list(tmp_path):
 def test_resume_with_no_pinned_scene_left_waiting_completes_without_a_call(tmp_path):
     repo, story, (living, kitchen, _) = three(tmp_path)
     holder = {}
-    gateway = Hooked(lambda index: holder['worker'].pause(holder['run']) if index == 0 else None)
+    gateway = Hooked({0: lambda: holder['worker'].pause(holder['run'])})
     worker = RunCoordinator(repo, lambda _: gateway)
     run = worker.enqueue(request(story), 'setting')
     holder.update(worker=worker, run=run.id)
@@ -249,7 +263,7 @@ def test_resume_with_no_pinned_scene_left_waiting_completes_without_a_call(tmp_p
 def test_cancel_during_a_call_leaves_the_scene_pending(tmp_path):
     repo, story, (living, kitchen, _) = three(tmp_path)
     holder = {}
-    gateway = Hooked(lambda index: holder['worker'].cancel(holder['run']))
+    gateway = Hooked({0: lambda: holder['worker'].cancel(holder['run'])})
     worker = RunCoordinator(repo, lambda _: gateway)
     run = worker.enqueue(request(story), 'setting')
     holder.update(worker=worker, run=run.id)
@@ -293,3 +307,72 @@ def test_failed_place_setting_run_can_be_cancelled(tmp_path):
     run = drive(worker, worker.enqueue(request(story), 'setting').id)
     assert run.state == 'failed'
     assert worker.cancel(run.id).state == 'cancelled'
+
+
+
+@pytest.mark.parametrize('gateway,error', [
+    (Failing('model_policy', 'Модель не приймає сцени з таким рейтингом'), 'Модель не приймає сцени з таким рейтингом'),
+    (Gateway(broken=ModelPolicyBlocked('Модель не приймає сцени з таким рейтингом', 'refusal')),
+     'Модель не приймає сцени з таким рейтингом'),
+], ids=['model_policy', 'model_policy_raised'])
+def test_place_setting_run_scene_failures_warn_and_continue(tmp_path, gateway, error):
+    """The failures that belong to the scene (its rating, a refusal through its content) do not stop the run."""
+    repo, story, (living, kitchen, _) = three(tmp_path)
+    worker = RunCoordinator(repo, lambda _: gateway)
+    run = drive(worker, worker.enqueue(request(story), 'setting').id)
+    assert (run.state, run.error, run.checkpoint) == ('completed', None, {'pending': []})
+    assert run.warning == f'Сцена «Ранок»: {error}\nСцена «Ліс»: {error}'
+    assert setting_calls(gateway) == [living.id, kitchen.id]
+
+
+def test_setting_plan_leaves_out_a_trashed_scene(tmp_path):
+    repo, story, (living, kitchen, _) = three(tmp_path)
+    repo.set_scene_trashed(story.id, living.id, repo.get_scene(living.id).revision, False)
+    plan = setting_plan(repo, story.id)
+    assert (plan['scene_ids'], plan['calls']) == ([kitchen.id], 1)
+
+
+def test_setting_plan_without_the_memory_role_names_it(tmp_path):
+    repo, story, living, _ = setup(tmp_path, beats='Хто бере участь: Юлія\nЛокація: Дім / Вітальня')
+    save_manual_prose(repo, living.id, PROSE, repo.get_scene(living.id).revision)
+    plan = setting_plan(repo, story.id)
+    assert (plan['scene_ids'], plan['ready'], plan['reason']) == ([living.id], False, 'Роль не налаштовано: memory')
+    assert missing_role(plan['reason']) == 'memory'
+
+
+def test_resume_next_to_an_active_run_is_refused(tmp_path):
+    repo, story, _ = three(tmp_path)
+    holder = {}
+    gateway = Hooked({0: lambda: holder['worker'].pause(holder['run'])})
+    worker = RunCoordinator(repo, lambda _: gateway)
+    first = worker.enqueue(request(story), 'first')
+    holder.update(worker=worker, run=first.id)
+    assert drive(worker, first.id).state == 'paused'
+    second = worker.enqueue(request(story), 'second')  # a paused run is not active
+    with pytest.raises(RevisionConflict, match=SETTING_RUNNING):
+        worker.resume(first.id)
+    assert (worker.get_run(first.id).state, worker.get_run(second.id).state) == ('paused', 'queued')
+
+
+def test_progress_of_the_run_names_the_stage_and_counts_the_calls(tmp_path):
+    repo, story, _ = three(tmp_path)
+    worker = RunCoordinator(repo, lambda _: Gateway())
+    run = drive(worker, worker.enqueue(request(story), 'setting').id)
+    progress = run_progress(repo, run)
+    assert (progress['step'], progress['calls'], progress['scene']) == (
+        {'stage': 'place_setting'}, {'done': 2, 'planned': 2}, None)
+
+
+def test_place_setting_run_refusal_warns_and_the_next_scene_is_blocked_without_a_call(tmp_path):
+    """A refusal through the content is the scene's: the run goes on. The refusal is remembered for the role's model
+    (MODEL-003), so the next scene at the same rating is blocked before its call, again only with a warning."""
+    repo, story, (living, kitchen, _) = three(tmp_path)
+    gateway = Refusing()
+    worker = RunCoordinator(repo, lambda _: gateway)
+    run = drive(worker, worker.enqueue(request(story), 'setting').id)
+    assert (run.state, run.error, run.checkpoint) == ('completed', None, {'pending': []})
+    assert run.warning == (
+        f'Сцена «Ранок»: {SETTING_REFUSED}\n'
+        'Сцена «Ліс»: Модель «memory» уже відмовила ролі «Архіваріус» через зміст на запиті з рейтингом 0/0/0. '
+        'Виклики з рейтингом 0/0/0 заблоковано: зніміть позначку в налаштуваннях ролі або виберіть іншу модель.')
+    assert setting_calls(gateway) == [living.id]

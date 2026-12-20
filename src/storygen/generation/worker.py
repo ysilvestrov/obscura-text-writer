@@ -416,7 +416,7 @@ class RunCoordinator:
             if checking and run.state == 'failed':
                 target = 'cancelled'  # FACT-CHECK: the same
             if run.request.mode == 'place_setting' and run.state == 'failed':
-                target = 'cancelled'  # LOCATION-ENTRIES §4.1: a failed run is resumable; cancelling it closes it
+                target = 'cancelled'  # LOCATION-ENTRIES §4.1: a failed run keeps its pending scenes; cancelled, it leaves the panel (still resumable)
             if target is None:
                 return run
             if extracting and target == 'cancelled':
