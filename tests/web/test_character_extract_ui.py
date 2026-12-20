@@ -96,7 +96,61 @@ def test_selection_helpers():
     # A not-suggested place starts unchosen; a scene with no chosen place is not sent; places keep the proposal's order.
     assert data['default'] == {'cards': [{'key': 'n1', 'names': ['Марк']}],
                                'name_updates': [{'card_id': 'A', 'names': ['Оленка']}], 'protagonist': True, 'casts': ['s1'],
-                               'locations': [{'scene_id': 's1', 'places': ['Пірс']}, {'scene_id': 's2', 'places': ['Маяк']}]}
+                               'locations': [{'scene_id': 's1', 'places': ['Пірс']}, {'scene_id': 's2', 'places': ['Маяк']}],
+                               'entries': [], 'conflicts': []}
     assert data['without_card'] == {'cards': [], 'name_updates': [], 'protagonist': False, 'casts': [],
-                                    'locations': [{'scene_id': 's1', 'places': ['Пірс', 'Маяк / ліхтарна']}]}
+                                    'locations': [{'scene_id': 's1', 'places': ['Пірс', 'Маяк / ліхтарна']}],
+                                    'entries': [], 'conflicts': []}
     assert data['old'] == []
+
+
+@pytest.mark.req('LOCATION-ENTRIES')
+def test_places_proposal_helpers():
+    node = shutil.which('node')
+    if not node:
+        pytest.skip('Node потрібен для перевірки ES module')
+    result = subprocess.run([node, str(ROOT/'tests/web/js/character_extract_places.mjs'), str(ROOT)],
+                            capture_output=True, encoding='utf-8', errors='replace', timeout=15)
+    assert result.returncode == 0, result.stderr
+    data = json.loads(result.stdout)
+    places = [{'scene_id': 's3', 'places': ['Маяк']}]
+    # The default choice is the server's `selected`: the prose-confirmed entry and the prose conflict with it.
+    assert data['default'] == {'cards': [], 'name_updates': [], 'protagonist': False, 'casts': [], 'locations': places,
+                               'entries': ['pe1'], 'conflicts': ['pc1']}
+    # The ids go in the proposal's order, whatever order the author chose them in.
+    assert data['changed'] == {'cards': [], 'name_updates': [], 'protagonist': False, 'casts': [], 'locations': places,
+                               'entries': ['pe2'], 'conflicts': ['pc1', 'pc2']}
+    # «зі сцени» is the earliest scene of the sources (here a plan, before the prose the row's text comes from).
+    assert data['rows']['entries'] == [
+        {'id': 'pe1', 'cardId': 'l1', 'path': 'Маяк', 'aspect': 'floor', 'text': 'Плитка.', 'fromScene': 's1',
+         'sources': [{'sceneId': 's1', 'quote': 'підлога з плитки', 'plan': True},
+                     {'sceneId': 's3', 'quote': 'плитка', 'plan': False}]},
+        {'id': 'pe2', 'cardId': 'l1', 'path': 'Маяк', 'aspect': 'walls', 'text': 'Білі.', 'fromScene': 's2',
+         'sources': [{'sceneId': 's2', 'quote': 'білі стіни', 'plan': True}]}]
+    # «Наявне» is the proposal's own entry or the existing entry's text; a conflict's one source is its own.
+    assert data['rows']['conflicts'] == [
+        {'id': 'pc1', 'cardId': 'l1', 'path': 'Маяк', 'aspect': 'floor', 'text': 'Лінолеум.', 'existing': 'Плитка.',
+         'fromScene': 's2', 'sources': [{'sceneId': 's2', 'quote': 'лінолеум', 'plan': False}]},
+        {'id': 'pc2', 'cardId': 'l1', 'path': 'Маяк', 'aspect': 'lighting', 'text': 'Тьмяне.', 'existing': 'Яскраве.',
+         'fromScene': 's3', 'sources': [{'sceneId': 's3', 'quote': 'тьмяно', 'plan': True}]}]
+    # A scene no longer active goes last; within a scene prose comes before plan; a proposal of `all` has no rows.
+    assert data['gone'] == [{'sceneId': 's2', 'quote': 'б', 'plan': True}, {'sceneId': 's9', 'quote': 'а', 'plan': False}]
+    assert data['same'] == [{'sceneId': 's1', 'quote': 'р', 'plan': False}, {'sceneId': 's1', 'quote': 'п', 'plan': True}]
+    assert data['empty'] == {'entries': [], 'conflicts': []}
+    # The other scope is named with a link to its page; a proposal from before scopes is of `all`.
+    assert data['other'] == {
+        'places_on_characters': {'key': 'character_extract.ui.proposal_other_scope_places', 'linkKey': 'locations.nav',
+                                 'href': '/stories/a%20b/locations'},
+        'all_on_locations': {'key': 'character_extract.ui.proposal_other_scope_all', 'linkKey': 'characters.nav',
+                             'href': '/stories/st1/characters'},
+        'unscoped_on_locations': {'key': 'character_extract.ui.proposal_other_scope_all', 'linkKey': 'characters.nav',
+                                  'href': '/stories/st1/characters'},
+        'own': None, 'none': None}
+    assert {key: (CATALOG['uk'][key], CATALOG['en'][key]) for key in
+            ('character_extract.ui.proposal_other_scope_places', 'character_extract.ui.proposal_other_scope_all')} == {
+        'character_extract.ui.proposal_other_scope_places': (
+            'Остання пропозиція пошуку — обстановка місць; переглянути й прийняти її можна на сторінці',
+            'The latest search proposal is about place settings; review and accept it on the page'),
+        'character_extract.ui.proposal_other_scope_all': (
+            'Остання пропозиція пошуку — персонажі й місця сцен; переглянути й прийняти її можна на сторінці',
+            'The latest search proposal is about characters and scene places; review and accept it on the page')}

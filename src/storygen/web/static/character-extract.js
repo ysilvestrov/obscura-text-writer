@@ -28,23 +28,65 @@ export function acceptBody(proposal,selection,runId,dryRun){
   // A proposal from before places has none; a scene with no chosen place is not sent (it would come back as nothing to add).
   const locations=(proposal.locations||[]).map(item=>({scene_id:item.scene_id,
     places:item.places.map(place=>place.path).filter(path=>selection.places.has(placeKey(item.scene_id,path)))})).filter(item=>item.places.length);
-  return {run_id:runId,fingerprint:proposal.fingerprint,cards,name_updates,protagonist:!!proposal.protagonist&&selection.protagonist,casts,locations,dry_run:dryRun};
+  // LOCATION-ENTRIES §5: the chosen entries (`pe<N>`) and conflicts (`pc<N>`) in the proposal's order; a proposal of
+  // `scope='all'` has none and sends two empty lists.
+  const entries=(proposal.entries||[]).map(row=>row.id).filter(id=>selection.entries.has(id));
+  const conflicts=(proposal.conflicts||[]).map(row=>row.id).filter(id=>selection.conflicts.has(id));
+  return {run_id:runId,fingerprint:proposal.fingerprint,cards,name_updates,protagonist:!!proposal.protagonist&&selection.protagonist,casts,locations,
+    entries,conflicts,dry_run:dryRun};
 }
 
 const placeKey=(sceneId,path)=>`${sceneId}\n${path}`;
 
 // Everything is chosen except the names the server marks as not suggested (descriptions written in lower case) and the
-// places the scene's prose does not name.
+// places the scene's prose does not name. Entries and conflicts start as the server's `selected` says (LOCATION-ENTRIES
+// §5: a row is chosen when any of its sources is prose); the page never works it out again.
 export function defaultSelection(proposal){
   const names=new Set();
   for(const card of proposal.cards)for(const item of card.other_names)if(item.suggested)names.add(`n:${card.key}:${item.name}`);
   for(const update of proposal.name_updates)for(const item of update.names)if(item.suggested)names.add(`u:${update.card_id}:${item.name}`);
   const places=new Set();
   for(const item of proposal.locations||[])for(const place of item.places)if(place.suggested)places.add(placeKey(item.scene_id,place.path));
-  return {cards:new Set(proposal.cards.map(card=>card.key)),names,protagonist:!!proposal.protagonist,casts:new Set(proposal.casts.map(cast=>cast.scene_id)),places};
+  const chosen=rows=>new Set((rows||[]).filter(row=>row.selected).map(row=>row.id));
+  return {cards:new Set(proposal.cards.map(card=>card.key)),names,protagonist:!!proposal.protagonist,casts:new Set(proposal.casts.map(cast=>cast.scene_id)),places,
+    entries:chosen(proposal.entries),conflicts:chosen(proposal.conflicts)};
 }
 
-export function installCharacterExtract({storyId,api,json,notice,onAccepted,isDirty,document=globalThis.document}){
+// LOCATION-ENTRIES §5: the rows of a places proposal as the page shows them. `positions` maps an active scene to its
+// position. The sources of a row go in scene order (prose before plan within a scene; a scene no longer active last), so
+// «зі сцени» is the earliest scene of its sources, not the `scene_id` of the row (its first prose source). A conflict
+// carries no `sources`: its one source is its own scene, quote and kind. «Наявне» of a conflict with an entry of this
+// proposal is that entry's text.
+export function settingRows(proposal,positions){
+  const at=id=>positions.has(id)?positions.get(id):Infinity;
+  const ordered=sources=>sources.map(source=>({sceneId:source.scene_id,quote:source.quote,plan:source.kind==='plan'}))
+    .sort((a,b)=>at(a.sceneId)-at(b.sceneId)||Number(a.plan)-Number(b.plan));
+  const entries=(proposal.entries||[]).map(row=>{
+    const sources=ordered(row.sources||[]);
+    return {id:row.id,cardId:row.card_id,path:row.path,aspect:row.aspect,text:row.text,fromScene:sources[0]?.sceneId??row.scene_id,sources};
+  });
+  const texts=new Map((proposal.entries||[]).map(row=>[row.id,row.text]));
+  const conflicts=(proposal.conflicts||[]).map(row=>{
+    const sources=ordered(row.sources||[{scene_id:row.scene_id,quote:row.quote,kind:row.source}]);
+    const against=row.against||{};
+    return {id:row.id,cardId:row.card_id,path:row.path,aspect:row.aspect,text:row.text,
+      existing:'proposal_entry' in against?texts.get(against.proposal_entry)??'':against.text??'',
+      fromScene:sources[0]?.sceneId??row.scene_id,sources};
+  });
+  return {entries,conflicts};
+}
+
+// LOCATION-ENTRIES §5: one proposal per book for both scopes; a page shows only its own. The proposal of the other scope
+// is named with a link to the page that shows it (null: the page's own).
+const SCOPE_PAGES={all:{page:'characters',nav:'characters.nav'},places:{page:'locations',nav:'locations.nav'}};
+export function otherScope(found,scope,storyId){
+  const own=found?.scope??'all';
+  if(!found||own===scope||!SCOPE_PAGES[own])return null;
+  return {key:`character_extract.ui.proposal_other_scope_${own}`,linkKey:SCOPE_PAGES[own].nav,
+    href:`/stories/${encodeURIComponent(storyId)}/${SCOPE_PAGES[own].page}`};
+}
+
+export function installCharacterExtract({storyId,api,json,notice,onAccepted,isDirty,scope='all',document=globalThis.document}){
   const section=document.querySelector('#character-extract'),dialog=document.querySelector('#character-extract-dialog');
   if(!section||!dialog||!storyId)return null;
   const $=id=>document.querySelector('#character-extract-'+id);
@@ -56,17 +98,25 @@ export function installCharacterExtract({storyId,api,json,notice,onAccepted,isDi
   const element=(tag,className='')=>{const node=document.createElement(tag);if(className)node.className=className;return node};
   const say=(node,render)=>{if(render)uiText(node,'textContent',render);else node.textContent=''};
   let scenes=new Map(),cards=new Map(),plan=null,previewEpoch=0,loading=false,starting=false,run=null,pollTimer=null,runEpoch=0;
-  let pollFailed=false,proposal=null,selection=null,dryEpoch=0,dryReady=false,accepting=false,acceptedSummary=null;
+  let pollFailed=false,proposal=null,selection=null,dryEpoch=0,dryReady=false,accepting=false,acceptedSummary=null,other=null,readable=false;
   const sceneLabel=id=>{const scene=scenes.get(id);return scene?`${scene.position+1}. ${scene.title}`:id};  // author text, never localized
   const runActive=()=>!!run&&ACTIVE.has(run.state);
+  // LOCATION-ENTRIES §5: the scope goes with the preview and the run only for places, so the requests of `all` stay as
+  // they were.
+  const scopeField=name=>scope==='all'?{}:{[name]:scope};
+  const positions=()=>new Map([...scenes.values()].map(scene=>[scene.id,scene.position]));
 
   async function readContext(){
     const [view,material]=await Promise.all([api(storyPath),api(`${storyPath}/characters`)]);
     scenes=new Map((view.scenes||[]).filter(scene=>!scene.trashed_at).map(scene=>[scene.id,scene]));
     cards=new Map((material.cards||[]).map(card=>[card.id,card.name]));
-    // §6: the action is offered once some scene has finished prose; the preview says what it will read and skip.
-    section.hidden=![...scenes.values()].some(scene=>scene.heads?.prose);
+    // §6: the action is offered once some scene has finished prose (LOCATION-ENTRIES §5: the places pass reads plans
+    // too); the preview says what it will read and skip.
+    readable=[...scenes.values()].some(scene=>scene.heads?.prose||scope==='places'&&scene.heads?.plan);
+    syncSection();
   }
+  // A proposal (or the note of one of the other scope) is shown even when nothing is left to read.
+  function syncSection(){section.hidden=!readable&&!proposal&&!other&&!acceptedSummary}
 
   // ---- the dialog ----
   function syncDialog(){
@@ -107,7 +157,7 @@ export function installCharacterExtract({storyId,api,json,notice,onAccepted,isDi
     if(size===null){loading=false;say(status,()=>t('character_extract.ui.words_range'));syncDialog();return}
     loading=true;say(status,message||(()=>t('character_extract.ui.loading')));syncDialog();
     try{
-      const result=await api(`${storyPath}/character-extract/preview`,json('POST',{group_words:size}));
+      const result=await api(`${storyPath}/character-extract/preview`,json('POST',{group_words:size,...scopeField('scope')}));
       if(ask!==previewEpoch)return;
       plan={...result,group_words:size};renderPreview();
       if(!message)say(status,null);
@@ -124,7 +174,7 @@ export function installCharacterExtract({storyId,api,json,notice,onAccepted,isDi
     const current=plan;starting=true;say(status,null);syncDialog();
     try{
       const created=await api('/api/runs',json('POST',{request_id:crypto.randomUUID(),request:{story_id:storyId,
-        mode:'character_extract',group_words:current.group_words,extract_plan_fingerprint:current.plan_fingerprint}}));
+        mode:'character_extract',group_words:current.group_words,extract_plan_fingerprint:current.plan_fingerprint,...scopeField('extract_scope')}}));
       dialog.close();
       proposal=null;acceptedSummary=null;renderProposal();
       track(created);
@@ -213,14 +263,14 @@ export function installCharacterExtract({storyId,api,json,notice,onAccepted,isDi
     wrap.append(input,label);return wrap;
   }
   function text(value,className=''){const node=element('span',className);node.textContent=value;return node}  // author text
-  function group(titleKey,items,setAll){
+  function group(titleKey,items,setAll,count=items.length){
     const box=element('section','character-proposal-group'),head=element('div','character-proposal-head'),title=element('h3');
-    uiText(title,'textContent',()=>t(titleKey,{p0:items.length}));
+    uiText(title,'textContent',()=>t(titleKey,{p0:count}));
     const all=element('button','link-button'),none=element('button','link-button');all.type=none.type='button';
     const name=titleKey.split('.').pop();all.id=`character-proposal-all-${name}`;none.id=`character-proposal-none-${name}`;
     uiText(all,'textContent',()=>t('character_extract.ui.select_all'));uiText(none,'textContent',()=>t('character_extract.ui.select_none'));
-    uiAttr(all,'aria-label',()=>t('character_extract.ui.select_all_in',{p0:t(titleKey,{p0:items.length})}));
-    uiAttr(none,'aria-label',()=>t('character_extract.ui.select_none_in',{p0:t(titleKey,{p0:items.length})}));
+    uiAttr(all,'aria-label',()=>t('character_extract.ui.select_all_in',{p0:t(titleKey,{p0:count})}));
+    uiAttr(none,'aria-label',()=>t('character_extract.ui.select_none_in',{p0:t(titleKey,{p0:count})}));
     const choose=(on,id)=>{setAll(on);renderProposal();document.getElementById(id)?.focus();void dryRun()};
     all.onclick=()=>choose(true,all.id);none.onclick=()=>choose(false,none.id);
     head.append(title,all,none);box.append(head);
@@ -235,16 +285,50 @@ export function installCharacterExtract({storyId,api,json,notice,onAccepted,isDi
     }
     return row;
   }
+  // LOCATION-ENTRIES §5: the scene of a source, linked to its prose or plan; author text, never localized.
+  function sceneLink(sceneId,plan){
+    if(!scenes.has(sceneId))return text(sceneLabel(sceneId));
+    const link=element('a');link.textContent=sceneLabel(sceneId);
+    link.href=`/stories/${encodeURIComponent(storyId)}?${new URLSearchParams({scene:sceneId,material:plan?'plan':'prose'})}`;
+    return link;
+  }
+  const quoted=value=>getLocale()==='en'?`“${value}”`:`«${value}»`;
+  // «зі сцени N» and every source: its quote, its scene and «з плану» for a plan's text.
+  function sourcesBlock(row){
+    const box=element('div','character-proposal-sources'),from=element('small','muted'),label=element('span');
+    uiText(label,'textContent',()=>t('character_extract.ui.entry_from')+' ');
+    from.append(label,sceneLink(row.fromScene,row.sources[0]?.plan));box.append(from);
+    const list=element('ul','character-proposal-quotes');
+    for(const source of row.sources){
+      const item=element('li'),words=element('span'),where=element('small','muted');
+      uiText(words,'textContent',()=>quoted(source.quote));
+      where.append(' — ',sceneLink(source.sceneId,source.plan));
+      item.append(words,where);
+      if(source.plan){const badge=element('small','character-proposal-badge');uiText(badge,'textContent',()=>t('character_extract.ui.from_plan'));item.append(' ',badge)}
+      list.append(item);
+    }
+    box.append(list);return box;
+  }
+  function renderOther(){
+    const line=element('p'),words=element('span'),link=element('a');line.id='character-proposal-other';
+    const current=other;
+    uiText(words,'textContent',()=>t(current.key)+' ');
+    uiText(link,'textContent',()=>t(current.linkKey));link.href=current.href;
+    line.append(words,link);proposalNode.append(line);
+  }
   function renderProposal(){
     proposalNode.replaceChildren();
     if(acceptedSummary)proposalNode.append(acceptedSummary);
-    if(!proposal){proposalNode.hidden=!acceptedSummary;return}
+    if(other)renderOther();
+    syncSection();
+    if(!proposal){proposalNode.hidden=!acceptedSummary&&!other;return}
     proposalNode.hidden=false;
     const heading=element('h3');
     uiText(heading,'textContent',()=>proposal.partial?t('character_extract.ui.proposal_partial'):t('character_extract.ui.proposal'));
     proposalNode.append(heading);
-    const placeItems=proposal.locations||[];
-    const empty=!proposal.cards.length&&!proposal.name_updates.length&&!proposal.protagonist&&!proposal.casts.length&&!placeItems.length;
+    const placeItems=proposal.locations||[],setting=settingRows(proposal,positions());
+    const empty=!proposal.cards.length&&!proposal.name_updates.length&&!proposal.protagonist&&!proposal.casts.length&&!placeItems.length
+      &&!setting.entries.length&&!setting.conflicts.length;
     const unread=proposal.skipped_scenes||[];
     if(unread.length){
       const box=element('div','character-proposal-unread'),label=element('p'),list=element('ul');box.id='character-proposal-unread';
@@ -292,6 +376,29 @@ export function installCharacterExtract({storyId,api,json,notice,onAccepted,isDi
       body.append(row);
       return body;
     }),on=>{selection.places=new Set(on?placeItems.flatMap(item=>item.places.map(place=>placeKey(item.scene_id,place.path))):[])}));
+    // LOCATION-ENTRIES §5: the entries by place (in the proposal's order), then the conflicts.
+    if(setting.entries.length){
+      const byPlace=new Map();
+      for(const row of setting.entries){if(!byPlace.has(row.cardId))byPlace.set(row.cardId,[]);byPlace.get(row.cardId).push(row)}
+      proposalNode.append(group('character_extract.ui.entries',[...byPlace.values()].map(rows=>{
+        const body=element('div','character-proposal-card'),list=element('ul');
+        body.append(text(rows[0].path,'character-proposal-name'));
+        for(const row of rows){
+          const item=element('li','character-proposal-entry'),label=element('span');
+          uiText(label,'textContent',()=>t('character_extract.ui.entry_item',{p0:t('locations.aspect.'+row.aspect),p1:row.text}));
+          item.append(checkbox(selection.entries.has(row.id),label,on=>{if(on)selection.entries.add(row.id);else selection.entries.delete(row.id)}),sourcesBlock(row));
+          list.append(item);
+        }
+        body.append(list);
+        return body;
+      }),on=>{selection.entries=new Set(on?setting.entries.map(row=>row.id):[])},setting.entries.length));
+    }
+    if(setting.conflicts.length)proposalNode.append(group('character_extract.ui.conflicts',setting.conflicts.map(row=>{
+      const body=element('div','character-proposal-card'),label=element('span');
+      uiText(label,'textContent',()=>t('character_extract.ui.conflict_item',{p0:row.path,p1:t('locations.aspect.'+row.aspect),p2:row.existing,p3:row.text}));
+      body.append(checkbox(selection.conflicts.has(row.id),label,on=>{if(on)selection.conflicts.add(row.id);else selection.conflicts.delete(row.id)}),sourcesBlock(row));
+      return body;
+    }),on=>{selection.conflicts=new Set(on?setting.conflicts.map(row=>row.id):[])}));
     const stale=element('p','character-proposal-stale');stale.id='character-proposal-stale';stale.setAttribute('role','status');
     const actions=element('div','actions'),accept=element('button');accept.type='button';accept.id='character-proposal-accept';
     uiText(accept,'textContent',()=>t('character_extract.ui.accept'));
@@ -333,6 +440,10 @@ export function installCharacterExtract({storyId,api,json,notice,onAccepted,isDi
     if(item.kind==='name_update')return cards.get(item.card_id)||item.card_id;
     if(item.kind==='protagonist')return refName(item.ref,from);
     if(item.kind==='cast'||item.kind==='location')return sceneLabel(item.scene_id);
+    if(item.kind==='entry'||item.kind==='conflict'){  // LOCATION-ENTRIES §5: the place, aspect and text of the row
+      const row=(item.kind==='entry'?from?.entries:from?.conflicts)?.find(found=>found.id===item.id);
+      return row?`${row.path} — ${t('locations.aspect.'+row.aspect)}: ${row.text}`:item.id;
+    }
     return item.kind;
   }
   async function acceptSelected(){
@@ -349,7 +460,7 @@ export function installCharacterExtract({storyId,api,json,notice,onAccepted,isDi
       if(labels.length){const list=element('ul');for(const entry of labels){const row=element('li'),why=element('span','muted');row.append(text(entry.label));uiText(why,'textContent',()=>' — '+diagnostic(entry.reason));row.append(why);list.append(row)}box.append(list)}
       const count=result.stale_memory_scenes.length;
       if(count){const stale=element('p','warning');uiText(stale,'textContent',()=>t('character_extract.ui.stale_memory_done',{p0:count}));box.append(stale)}
-      acceptedSummary=box;proposal=null;selection=null;renderProposal();
+      acceptedSummary=box;proposal=null;selection=null;other=null;renderProposal();
       await onAccepted?.();
       await readContext().catch(()=>{});
     }catch(error){
@@ -362,7 +473,9 @@ export function installCharacterExtract({storyId,api,json,notice,onAccepted,isDi
     try{found=await api(`${storyPath}/character-proposal`,{fresh:true})}
     catch(error){if(error.status!==404)notice(error.message,'error')}
     try{await readContext()}catch{/* names fall back to IDs */}
-    dryEpoch++;proposal=found?{...found.proposal,run_id:found.run_id}:null;
+    // LOCATION-ENTRIES §5: a proposal of the other scope is only named, with a link to its page.
+    other=otherScope(found,scope,storyId);
+    dryEpoch++;proposal=found&&!other?{...found.proposal,run_id:found.run_id}:null;
     selection=proposal?defaultSelection(proposal):null;
     renderProposal();
     if(proposal)void dryRun();

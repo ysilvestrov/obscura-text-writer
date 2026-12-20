@@ -233,3 +233,20 @@ test('a proposal superseded meanwhile is refused (409) and nothing is written',a
   expect(cards.map(card=>card.name)).toEqual(['Олена']);
   expect(cards[0].entries).toHaveLength(0);
 });
+
+test('a places proposal is named on the characters page with a link to «Локації», not shown as an empty one',async({page,request})=>{
+  // LOCATION-ENTRIES §5: one proposal per book; the characters page shows no groups of a `scope='places'` proposal.
+  const fixture=await seed(request);
+  await page.route(new RegExp(`/api/stories/${fixture.story_id}/character-proposal$`),route=>route.fulfill({json:{run_id:'run_places',state:'completed',
+    scope:'places',proposal:{fingerprint:'f',scope:'places',cards:[],name_updates:[],protagonist:null,casts:[],
+      locations:[{scene_id:fixture.scene_ids[0],mode:'add',places:[{ref:'l1',path:'Пірс',new:false,suggested:true}]}],entries:[],conflicts:[]}}}));
+  let dryRuns=0;
+  await page.route(/character-proposal\/accept$/,route=>{dryRuns++;return route.abort()});
+  await page.goto(`/stories/${fixture.story_id}/characters`);
+  const note=page.locator('#character-proposal-other');
+  await expect(note).toHaveText('Остання пропозиція пошуку — обстановка місць; переглянути й прийняти її можна на сторінці Локації');
+  await expect(note.getByRole('link',{name:'Локації'})).toHaveAttribute('href',`/stories/${fixture.story_id}/locations`);
+  await expect(page.locator('#character-proposal .character-proposal-group')).toHaveCount(0);
+  await expect(page.locator('#character-proposal-accept')).toHaveCount(0);
+  expect(dryRuns).toBe(0);
+});

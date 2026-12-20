@@ -9,6 +9,7 @@ import {confirmDialog} from './dialogs.js';
 import {showDiagnostic} from './role-settings-link.js';
 import {offerInvalidation} from './link-invalidation.js';
 import {returnLink} from './workspace-links.js';
+import {installCharacterExtract} from './character-extract.js';
 import {ASPECTS,aspectLabel,conflictRows,disagreementLabels,entryAnchor,entryBody,entryDraft,entryGroups,glueOptions,glueRows,hasDrafts,
   liveDrafts,locationRows,mergeTargets,sameValues,settingRunRequest,suggestionRows,waitingScenes} from './locations.js';
 
@@ -437,4 +438,8 @@ if(page){
   // «Back» can restore this page from the browser cache with an old story revision: reload the list (drafts stay).
   globalThis.addEventListener('pageshow',event=>{if(event.persisted&&!busy)void load()});
   void load();
+  // LOCATION-ENTRIES §5: «Шукати обстановку місць» — the same preview, run and proposal as the characters page, with
+  // `scope='places'`; an accepted proposal moves the story revision, so the list is read again. Typed entries do not
+  // hold the acceptance back: they stay drafts and a refused save keeps them.
+  installCharacterExtract({storyId,api,json,notice,scope:'places',onAccepted:()=>load(),isDirty:()=>false});
 }
