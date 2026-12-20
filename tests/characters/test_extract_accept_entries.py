@@ -433,14 +433,26 @@ def test_proposal_published_before_scope_reads_as_all(tmp_path):
     assert current['proposal'] == run.checkpoint['proposal']  # the stored body is not changed
 
 
-def test_publish_two_prose_confirmations_of_one_plan_item_are_one_row(tmp_path):
-    texts = ['Оля пішла.', 'Біля вікна стояв стіл з дуба.', 'Дубовий стіл скрипів.']
-    repo, story, (s1, s2, s3), kitchen = kitchen_book(tmp_path, texts)
-    repo.update_scene_plan(s1.id, 'Кухня: дубовий стіл.', repo.get_scene(s1.id).revision)
+TABLE_TEXTS = ['Оля пішла.', 'Біля вікна стояв стіл з дуба.', 'Дубовий стіл скрипів.']
+
+
+def table_book(tmp_path):
+    """s1 plans «дубовий стіл»; s2 and s3 describe it in their prose in other words."""
+    repo, story, scenes, kitchen = kitchen_book(tmp_path, TABLE_TEXTS)
+    repo.update_scene_plan(scenes[0].id, 'Кухня: дубовий стіл.', repo.get_scene(scenes[0].id).revision)
+    return repo, story, scenes, kitchen
+
+
+@pytest.mark.parametrize('answer_order', [(1, 2), (2, 1)], ids=['scene_order', 'later_scene_first'])
+def test_publish_two_prose_confirmations_of_one_plan_item_are_one_row(tmp_path, answer_order):
+    """Whatever order the answer lists them in, the prose items are processed in scene order: the first gives the
+    entry, the second and the plan item they both name repeat it."""
+    repo, story, (s1, s2, s3), kitchen = table_book(tmp_path)
+    prose = [found('pr2', s2, kitchen, 'furniture', 'стіл з дуба', 'стояв стіл з дуба', same_as='pr1'),
+             found('pr3', s3, kitchen, 'furniture', 'скрипучий стіл', 'стіл скрипів', same_as='pr1')]
     run = published(repo, story, [s1, s2, s3], [
         found('pr1', s1, kitchen, 'furniture', 'дубовий стіл', 'дубовий стіл', source='plan'),
-        found('pr2', s2, kitchen, 'furniture', 'стіл з дуба', 'стояв стіл з дуба', same_as='pr1'),
-        found('pr3', s3, kitchen, 'furniture', 'скрипучий стіл', 'стіл скрипів', same_as='pr1')])
+        *(prose[index - 1] for index in answer_order)])
     proposal = run.checkpoint['proposal']
     assert proposal['entries'] == [{
         'id': 'pe1', 'scene_id': s2.id, 'card_id': kitchen, 'path': 'Кухня', 'aspect': 'furniture',
@@ -448,3 +460,33 @@ def test_publish_two_prose_confirmations_of_one_plan_item_are_one_row(tmp_path):
         'sources': [evidence(s2, 'стояв стіл з дуба'), evidence(s3, 'стіл скрипів'),
                     evidence(s1, 'дубовий стіл', 'plan')]}]
     assert (proposal['conflicts'], proposal['entries_repeats']) == ([], 2)
+
+
+def test_publish_a_dropped_first_namer_names_nothing(tmp_path):
+    """The earliest prose item naming the plan item is dropped (its quote is not in the prose): the next namer gives
+    the entry and the plan item repeats it."""
+    repo, story, (s1, s2, s3), kitchen = table_book(tmp_path)
+    run = published(repo, story, [s1, s2, s3], [
+        found('pr1', s1, kitchen, 'furniture', 'дубовий стіл', 'дубовий стіл', source='plan'),
+        found('pr2', s2, kitchen, 'furniture', 'стіл з дуба', 'стіл з горіха', same_as='pr1'),
+        found('pr3', s3, kitchen, 'furniture', 'скрипучий стіл', 'стіл скрипів', same_as='pr1')])
+    proposal = run.checkpoint['proposal']
+    assert proposal['entries'] == [{
+        'id': 'pe1', 'scene_id': s3.id, 'card_id': kitchen, 'path': 'Кухня', 'aspect': 'furniture',
+        'text': 'скрипучий стіл', 'quote': 'стіл скрипів', 'source': 'prose', 'selected': True,
+        'sources': [evidence(s3, 'стіл скрипів'), evidence(s1, 'дубовий стіл', 'plan')]}]
+    assert (proposal['conflicts'], proposal['entries_repeats'], proposal['entries_dropped']) == ([], 1, 1)
+
+
+def test_accept_two_prose_confirmations_anchors_on_the_earliest_source(tmp_path):
+    repo, story, (s1, s2, s3), kitchen = table_book(tmp_path)
+    run = published(repo, story, [s1, s2, s3], [
+        found('pr1', s1, kitchen, 'furniture', 'дубовий стіл', 'дубовий стіл', source='plan'),
+        found('pr3', s3, kitchen, 'furniture', 'скрипучий стіл', 'стіл скрипів', same_as='pr1'),
+        found('pr2', s2, kitchen, 'furniture', 'стіл з дуба', 'стояв стіл з дуба', same_as='pr1')])
+    accept(repo, story, run, entries=['pe1'])
+    (entry,) = card(repo, story, kitchen).entries
+    assert (entry.text, entry.available_from_scene_id, entry.sources) == ('стіл з дуба', s1.id, [
+        EntrySource(scene_id=s2.id, quote='стояв стіл з дуба', by='model'),
+        EntrySource(scene_id=s3.id, quote='стіл скрипів', by='model'),
+        EntrySource(scene_id=s1.id, quote='дубовий стіл', by='model', kind='plan')])

@@ -691,8 +691,9 @@ def propose_entries(state: ExtractState, cards: list['StoryLocation'], positions
     `model` (`propose_item`) one by one on a copy of `cards`: each sees what the earlier ones added. `texts` maps a scene
     id to `{'prose': …, 'plan': …}` as the run read them. `same_as` `pr<N>` is the entry the earlier proposal `pr<N>`
     gave or repeated (none: no `same_as`). A plan item comes after the prose items that confirm it: an item with no
-    such `same_as` takes the entry given by the first proposal that named it in its own `same_as`, or that named the
-    same `pr<N>` as it does (another prose item confirming the same plan item).
+    such `same_as` takes the entry of the first item, in the order processed, that named it in its own `same_as` and
+    gave or repeated an entry, or that named the same `pr<N>` as it does (another prose item confirming the same plan
+    item); a namer that was dropped names nothing.
     - A new entry is a row `{id: 'pe<N>', scene_id, card_id, path, aspect, text, quote, source, sources, selected}`;
       a later item that repeats it adds `{scene_id, quote, kind}` to its `sources` (one per scene and kind), and it is
       `selected` when any of them is prose (a plan quote mixes the stable with the passing).
@@ -715,7 +716,7 @@ def propose_entries(state: ExtractState, cards: list['StoryLocation'], positions
     dropped += sum(item['scene'] not in positions for item in state.entries)
     items = sorted((item for item in state.entries if item['scene'] in positions),
                    key=lambda item: (item['source'] != 'prose', positions[item['scene']]))
-    named = {item['same_as']: item['key'] for item in reversed(state.entries) if item['same_as'] in keys}
+    named: dict[str, str] = {}  # `pr<N>` -> the entry of the first processed item that named it and gave or repeated one
     for item in items:
         scene_id = item['scene']
         by_id = {card.id: card for card in current}
@@ -726,9 +727,9 @@ def propose_entries(state: ExtractState, cards: list['StoryLocation'], positions
         if same_as in keys:
             same_as = given.get(same_as)
         if same_as is None and item['key'] in named:
-            same_as = given.get(named[item['key']])
+            same_as = named[item['key']]
         if same_as is None and item['same_as'] in named:  # another prose item confirming the same plan item
-            same_as = given.get(named[item['same_as']])
+            same_as = named[item['same_as']]
         evidence = {'scene_id': scene_id, 'quote': item['quote'], 'kind': item['source']}
         kind, outcome = propose_item(current, scene_id, positions, texts[scene_id], item['place'], item['aspect'],
                                      item['text'], item['quote'], item['source'], same_as, new_id)
@@ -766,5 +767,7 @@ def propose_entries(state: ExtractState, cards: list['StoryLocation'], positions
             if target in rows and all((known['scene_id'], known['kind']) != (scene_id, item['source'])
                                       for known in rows[target]['sources']):
                 rows[target]['sources'].append(evidence)
+        if item['same_as'] in keys and item['key'] in given:
+            named.setdefault(item['same_as'], given[item['key']])
     entries = [{**row, 'selected': any(source['kind'] == 'prose' for source in row['sources'])} for row in rows.values()]
     return {'entries': entries, 'conflicts': conflicts, 'entries_repeats': repeats, 'entries_dropped': dropped}
