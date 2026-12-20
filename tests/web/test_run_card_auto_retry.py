@@ -24,6 +24,10 @@ def test_carry_poll_keeps_the_shown_refusal_until_its_answer():_card('keeps')
 
 
 @pytest.mark.req('RUN-AUTO-RETRY')
+def test_a_failed_carry_tick_keeps_the_refusal_and_polls_on():_card('tick_error')
+
+
+@pytest.mark.req('RUN-AUTO-RETRY')
 def test_blocked_carry_is_not_polled():_card('blocked')
 
 

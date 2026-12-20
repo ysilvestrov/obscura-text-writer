@@ -58,8 +58,9 @@ export function progressText(run,progress,scenes){
 }
 
 // RUN-AUTO-RETRY: the line shown while a run waits for its automatic retry (`auto_retry_wait`, or `auto_retry_pending` of
-// GET /api/runs/{id} after a reload). The scene is its number in the book; `prepare` has none, so the line names the stage only.
-export function autoRetryText(wait,scenes){
-  const index=wait.scene_id?(scenes||[]).findIndex(scene=>scene.id===wait.scene_id):-1;
+// GET /api/runs/{id} after a reload). The scene is numbered by its place among the run's scenes, as the progress title
+// numbers it (`run_progress.py::_generation_position`); `prepare` has none, so the line names the stage only.
+export function autoRetryText(wait,run){
+  const scenes=[...new Set((run?.tasks||[]).map(task=>task.scene_id).filter(Boolean))],index=wait.scene_id?scenes.indexOf(wait.scene_id):-1;
   return index<0?t('run.auto_retry_wait',{p0:stageLabel(wait.stage)}):t('run.auto_retry_wait_scene',{p0:stageLabel(wait.stage),p1:index+1});
 }

@@ -9,16 +9,17 @@ class Element{
   value='';textContent='';disabled=false;hidden=false;dataset={storyId:'s'};children=[];handlers={};classList={toggle(){}};
   setAttribute(name,value){this[name]=value}
   addEventListener(name,handler){this.handlers[name]=handler}
-  replaceChildren(){this.children=[]}
-  append(...items){this.children.push(...items)}
+  replaceChildren(){for(const child of this.children)child.parent=null;this.children=[]}
+  append(...items){for(const item of items)item.parent=this;this.children.push(...items)}
   focus(){}
-  remove(){}
+  get isConnected(){return !!this.parent}
+  remove(){if(this.parent)this.parent.children.splice(this.parent.children.indexOf(this),1);this.parent=null}
   showModal(){}
   close(){this.handlers.close?.()}
   // The progress block looks up its own parts by class; the stub never reorders nodes.
   querySelector(selector){const find=node=>{for(const child of node.children){if(String(child.className).split(' ').includes(selector.slice(1)))return child;const found=find(child);if(found)return found}return null};return find(this)}
   after(){}
-  before(){}
+  before(item){item.parent=this.parent;this.parent.children.splice(this.parent.children.indexOf(this),0,item)}
 }
 function element(id){if(!elements.has(id))elements.set(id,new Element());return elements.get(id)}
 globalThis.document={body:new Element(),activeElement:null,querySelector:element,querySelectorAll:()=>[],createElement:()=>{const e=new Element();created.push(e);return e},
@@ -38,16 +39,16 @@ const CARRY={ready:false,reason:'Пам’ять переноситься',reaso
 const BLOCKED={ready:false,reason:'Перенос зупинився',reason_code:'carry_blocked',roles:{}};
 const READY={ready:true,reason:null,roles:{planner:{provider:'p',model:'m'}},calls:2,auto_retries:1};
 const scene={id:'c',story_id:'s',position:0,revision:3,title:'Сцена',beats:'План',target_words:400,heads:{brief:'v1'},character_ids:[]};
-const server={state:'failed',pending:null,answer:null,gate:null,posted:[]};
+const server={state:'failed',pending:null,answer:null,gate:null,fail:false,posted:[],tasks:[{stage:'brief',scene_id:'c'}]};
 const reads=()=>log.filter(url=>url==='/api/runs/r/readiness').length;
 const log=[];
 const runOf=(id,state)=>({id,story_id:'s',request_id:'q-'+id,state,created_at:'2026-12-20T10:00:00+00:00',request:{story_id:'s',mode:'stage',stage:'brief',scene_id:'c'},
-  tasks:[{stage:'brief',scene_id:'c'}],cursor:0,error:null,warning:null,planned_telemetry:{roles:{planner:{provider:'p',model:'m'}},calls:2},auto_retried:[]});
+  tasks:server.tasks,cursor:0,error:null,warning:null,planned_telemetry:{roles:{planner:{provider:'p',model:'m'}},calls:2},auto_retried:[]});
 const response=data=>({ok:true,json:async()=>structuredClone(data)});
 globalThis.fetch=async(url,options)=>{
   log.push(url);
   if(options?.method==='POST'){server.posted.push(url);if(url.endsWith('/pause'))return response(runOf('r','pause_requested'));server.state='running';return response(runOf('r','running'))}
-  if(url==='/api/runs/r/readiness'){if(server.gate)await server.gate;return response(server.answer)}
+  if(url==='/api/runs/r/readiness'){if(server.gate)await server.gate;if(server.fail)return {ok:false,status:500,json:async()=>({detail:'Сервер недоступний'})};return response(server.answer)}
   if(url==='/api/runs/r')return response({run:runOf('r',server.state),attempts:[{stage:'brief',scene_id:'c',state:server.state,result_version_id:'v1',created_at:'2026-12-20T10:00:01+00:00'}],partial:'',progress:null,auto_retry_pending:server.pending});
   if(url==='/api/runs/r2')return response({run:runOf('r2','running'),attempts:[],partial:'',progress:null,auto_retry_pending:null});
   if(url==='/api/scenes/c/versions')return response({scene,versions:[{id:'v1',complete:true,stale:false}],acceptances:[]});
@@ -61,11 +62,13 @@ element('#live-text').closest=()=>null;
 const setups={
   unlock:()=>{server.answer=CARRY},
   keeps:()=>{server.answer=CARRY},
+  tick_error:()=>{server.answer=CARRY},
   blocked:()=>{server.answer=BLOCKED},
   cap:()=>{server.answer=CARRY},
   run_change:()=>{server.answer=CARRY},
   dialog:()=>{server.state='needs_review';server.answer=CARRY},
-  wait:()=>{server.state='running';server.pending={scene_id:'c',stage:'brief'};server.answer=READY},
+  // The waiting scene is the run's second (the progress title says «Сцена 2 з 2»), though it is the book's first.
+  wait:()=>{server.state='running';server.tasks=[{stage:'brief',scene_id:'b'},{stage:'brief',scene_id:'c'}];server.pending={scene_id:'c',stage:'brief'};server.answer=READY},
   wait_prepare:()=>{server.state='running';server.pending={scene_id:null,stage:'prepare'};server.answer=READY},
 };
 setups[mode]();
@@ -96,6 +99,12 @@ if(mode==='unlock'){
   assert.deepEqual([reads(),resume().disabled,hintOf(resume()).textContent],[1,true,'Пам’ять переноситься']);
   open();await tick();
   assert.deepEqual([reads(),resume().disabled,hintOf(resume()).textContent],[1,false,'']);
+}else if(mode==='tick_error'){
+  // A failed tick keeps the shown refusal, counts and arms the next tick, which unlocks the button.
+  server.fail=true;await fire();
+  assert.deepEqual([reads(),armed(),resume().disabled,hintOf(resume()).textContent],[1,1,true,'Пам’ять переноситься']);
+  server.fail=false;server.answer=READY;await fire();
+  assert.deepEqual([reads(),armed(),resume().disabled],[2,0,false]);
 }else if(mode==='blocked'){
   // A blocked carry does not end by itself: no timer.
   assert.deepEqual([reads(),armed(),resume().disabled],[0,0,true]);
@@ -109,8 +118,11 @@ if(mode==='unlock'){
 }else if(mode==='run_change'){
   // A new active run cancels the timer of the stopped one.
   assert.equal(armed(),1);
-  document.dispatchEvent(new CustomEvent('run-enqueued',{detail:runOf('r2','running')}));await tick();
-  await fire();
+  // A short run from the list (no plan yet) is drawn by drawPending before its details come.
+  const {planned_telemetry,...short}=runOf('r2','running');
+  document.dispatchEvent(new CustomEvent('run-enqueued',{detail:short}));
+  assert.deepEqual([armed(),state.workspaceRun.id,'planned_telemetry' in state.workspaceRun],[0,'r2',false]);
+  await tick();await fire();
   assert.deepEqual([reads(),armed(),state.workspaceRun.id],[0,0,'r2']);
 }else if(mode==='dialog'){
   // «Продовжити після прийнятого етапу» holds the poll while its dialog is open and re-arms it when the dialog closes.
@@ -130,19 +142,21 @@ if(mode==='unlock'){
   // After a reload the server's auto_retry_pending shows the line; the events keep it in step.
   const source=globalThis.EventSource.last;
   const push=async(seq,type,data={})=>{await source.onmessage({data:JSON.stringify({seq,type,data})});await tick()};
-  assert.deepEqual(lines(),['Повтор після збою: завдання, сцена 1']);
-  setLocale('en');assert.deepEqual(lines(),['Retry after a failure: brief, scene 1']);setLocale('uk');
+  assert.deepEqual(lines(),['Повтор після збою: завдання, сцена 2']);
+  setLocale('en');assert.deepEqual(lines(),['Retry after a failure: brief, scene 2']);setLocale('uk');
   await push(1,'progress',{calls:{done:1,planned:2}});
-  assert.deepEqual(lines(),['Повтор після збою: завдання, сцена 1']);
+  assert.deepEqual(lines(),['Повтор після збою: завдання, сцена 2']);
   await push(2,'auto_retry',{scene_id:'c',stage:'brief'});
   assert.deepEqual(lines(),[]);
-  await push(3,'auto_retry_wait',{scene_id:'c',stage:'draft',attempt_id:'a2',wait_s:15});
-  assert.deepEqual(lines(),['Повтор після збою: чернетка, сцена 1']);
-  await push(4,'stage_started',{stage:'draft',scene_id:'c',model:'m',provider:'p'});
+  // The failed attempt's «no usage» line stays when the wait line comes: the line is placed, not the card redrawn.
+  await push(3,'stage_finished',{attempt_id:'a2',state:'failed',usage:{},finish_reason:null});
+  await push(4,'auto_retry_wait',{scene_id:'c',stage:'draft',attempt_id:'a2',wait_s:15});
+  assert.deepEqual([lines(),element('#run-status').children.filter(e=>e.textContent===t('m_59303d743463')).length],[['Повтор після збою: чернетка, сцена 2'],1]);
+  await push(5,'stage_started',{stage:'draft',scene_id:'c',model:'m',provider:'p'});
   assert.deepEqual(lines(),[]);
-  await push(5,'auto_retry_wait',{scene_id:'c',stage:'edit',attempt_id:'a3',wait_s:15});
-  assert.deepEqual(lines(),['Повтор після збою: редактура, сцена 1']);
-  server.state='cancelled';await push(6,'state',{state:'cancelled'});
+  await push(6,'auto_retry_wait',{scene_id:'c',stage:'edit',attempt_id:'a3',wait_s:15});
+  assert.deepEqual(lines(),['Повтор після збою: редактура, сцена 2']);
+  server.state='cancelled';await push(7,'state',{state:'cancelled'});
   assert.deepEqual(lines(),[]);
 }else if(mode==='wait_prepare'){
   // `prepare` has no scene: the line names the stage only; a pause drawn from this tab hides it.
