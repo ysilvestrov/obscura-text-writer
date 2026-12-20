@@ -73,6 +73,9 @@ def preview(repo, request, view=None):
     if request.mode=='fact_check':  # FACT-CHECK-S05: the fact check of one scene or the book
         from .fact_check_plan import readiness
         return readiness(repo,request,view=view)
+    if request.mode=='place_setting':  # LOCATION-ENTRIES §4.1: the stage of every scene waiting for its setting
+        from .setting_plan import readiness
+        return readiness(repo,request,view=view)
     if request.mode=='audit':  # VALID-LINKS: carry-pending links count (no call), never refuse the run
         from .audit_run import readiness
         return readiness(repo,request,view=view)
@@ -339,6 +342,11 @@ def pending_preview(repo,run):
     if run.request.mode=='fact_check':
         from .fact_check_plan import readiness
         return readiness(repo,run.request,checkpoint=run.checkpoint)
+    if run.request.mode=='place_setting':
+        # LOCATION-ENTRIES §4.1: a resume calls only the scenes pinned when the run was queued and not handled yet, those
+        # that still wait for their setting; no new plan is counted, and nothing left ends the run.
+        from .setting_plan import readiness
+        return readiness(repo,run.request,pending=(run.checkpoint or {}).get('pending',[]))
     if run.request.mode=='audit':
         from .audit_run import readiness
         return readiness(repo,run.request,resume=True)
