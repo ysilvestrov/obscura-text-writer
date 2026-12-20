@@ -4,6 +4,7 @@ A read-only preview never fetches a catalog: a cloud model without a current sto
 Local models have no USD at all. Any failure here leaves the price unknown and never refuses the run.
 """
 from ..providers.cloud import CLOUD_PROVIDERS
+from dataclasses import dataclass
 from decimal import ROUND_CEILING, Decimal
 
 CLOUD = CLOUD_PROVIDERS
@@ -25,10 +26,14 @@ def usd(nanos: int) -> str:
 
 def current_tariff(repo, settings):
     """(tariff, None) for the role's current stored tariff, else (None, NO_PRICE | STALE_PRICE); never raises."""
-    from ..billing.models import Tariff
     provider = settings.provider
+    return _stored_tariff(repo, provider.provider, provider.model, provider.base_url)
+
+
+def _stored_tariff(repo, provider: str, model: str, base_url: str | None):
+    from ..billing.models import Tariff
     try:
-        raw = repo.billing('tariff_get', provider=provider.provider, model=provider.model, base_url=provider.base_url)
+        raw = repo.billing('tariff_get', provider=provider, model=model, base_url=base_url)
         if not raw:
             return None, NO_PRICE
         tariff = Tariff.model_validate(raw)
@@ -64,4 +69,59 @@ def upper_bound(repo, settings, calls: int) -> dict:
         result['reason'] = reason
         return result
     result['total_usd'] = usd(per_call * calls)
+    return result
+
+
+@dataclass(frozen=True)
+class PlannedCall:
+    """One kind of model call a run may make: the endpoint priced, the input limit and the output cap of the request."""
+    provider: str
+    model: str
+    base_url: str | None
+    max_input_chars: int
+    output_tokens: int
+    count: int
+
+
+def role_calls(settings, count: int, output_tokens: int | None = None) -> PlannedCall:
+    """`count` calls of a role (`RoleSettings`, `RoleVariant`, `ClassificationSettings`); `output_tokens` replaces the
+    role's own output cap for a stage that sends another one (`place_setting`)."""
+    provider = settings.provider
+    return PlannedCall(provider.provider, provider.model, provider.base_url, settings.max_input_chars,
+                       settings.max_output_tokens if output_tokens is None else output_tokens, count)
+
+
+def evaluator_calls(config, count: int) -> PlannedCall:
+    from ..providers.cloud import ENDPOINTS
+    return PlannedCall(config.provider, config.model or '', config.base_url or ENDPOINTS.get(config.provider),
+                       config.max_input_chars, config.max_output_tokens, count)
+
+
+def plan_bound(repo, calls: list[PlannedCall]) -> dict:
+    """BUDGET-001 (design 2026-12-20 resume-cost, amendment 1): the upper bound of the calls a run plans, each priced at
+    `tariff.price(max_input_chars·4 + 256, output_tokens)` of its own endpoint. Local calls cost nothing; with no cloud
+    call there is no USD and no reason; one cloud call without a current price leaves the total None with its reason."""
+    result = empty()
+    calls = [call for call in calls if call.count > 0]
+    if not calls:
+        result['total_usd'] = usd(0)
+        return result
+    total, highest = 0, 0
+    for call in calls:
+        if call.provider not in CLOUD:
+            continue
+        tariff, reason = _stored_tariff(repo, call.provider, call.model, call.base_url)
+        if tariff is None:
+            result['reason'] = reason
+            return result
+        try:
+            price = tariff.price(call.max_input_chars * CHARS_TO_TOKENS + INPUT_OVERHEAD, call.output_tokens)
+        except Exception:  # a broken stored row is an unknown price
+            result['reason'] = NO_PRICE
+            return result
+        total += price * call.count
+        highest = max(highest, price)
+    if not any(call.provider in CLOUD for call in calls):
+        return result
+    result.update(per_call_usd=usd(highest), total_usd=usd(total))
     return result
