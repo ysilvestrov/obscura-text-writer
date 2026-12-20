@@ -97,8 +97,9 @@ def test_run_readiness_refreshes_the_tariff_of_the_runs_story(tmp_path, monkeypa
     ('get', '/api/stories/{story}/timeline-summaries/readiness?block_key=range:1-10', None),
     ('post', '/api/scenes/{scene}/rewrites/preflight',
      {'source_version_id': 'none', 'comment_set_id': 'none', 'comment_fingerprint': 'none'}),
+    ('get', '/api/stories/{story}/evaluate/readiness?mode=story', None),
 ], ids=['readiness', 'audit', 'run', 'character_extract', 'fact_check', 'place_setting', 'memory_entities',
-        'memory_facts', 'publication', 'timeline_summary', 'rewrite'])
+        'memory_facts', 'publication', 'timeline_summary', 'rewrite', 'evaluate'])
 def test_every_preview_route_refreshes_the_stale_tariff_first(tmp_path, monkeypatch, method, path, body):
     factory = Factory()
     app, story, scene = cloud_memory_app(tmp_path, factory)

@@ -45,10 +45,13 @@ assert.doesNotMatch(text,/0\.0309/);  // the per-call price is never shown or mu
 text=auditConfirmationText({...book,cost:{per_call_usd:null,total_usd:null,reason:'Ціна моделі застаріла; оновіть ціни в налаштуваннях'}});
 assert.match(text,/Суму не пораховано: Ціна моделі застаріла/);
 assert.doesNotMatch(text,/\$/);
-// A local auditor: no USD line at all.
+// A local auditor: no dollars, and the dialog says why.
 text=auditConfirmationText({...book,roles:{auditor:{provider:'local',model:'m'}},cost:{per_call_usd:null,total_usd:null,reason:null}});
 assert.doesNotMatch(text,/\$|Суму не пораховано/);
+assert.match(text,/\(local \/ m\)\.\nБез оплати провайдеру за виклики\.\n/);
 assert.match(text,/Сцен до перевірки: 2\./);
+// A preview without `cost` claims nothing about the price.
+assert.doesNotMatch(auditConfirmationText({...book,cost:undefined}),/\$|Суму не пораховано|Без оплати/);
 // Warnings keep their header.
 assert.match(auditConfirmationText({...book,warnings:['Увага']}),/Попередження:\nУвага/);
 

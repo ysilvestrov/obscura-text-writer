@@ -4,7 +4,7 @@ from typing import Literal
 from fastapi import APIRouter, Depends, Request
 
 from ..domain import DomainModel
-from ..evaluation.story_adapter import EvaluationSettings, get_evaluation_settings, require_evaluator, save_evaluation_settings, queue_evaluation, install_calibration
+from ..evaluation.story_adapter import EvaluationSettings, get_evaluation_settings, require_evaluator, save_evaluation_settings, queue_evaluation, evaluation_calls, install_calibration
 from ..evaluation.models import EvaluationOutcome
 from ..evaluation.models import EvaluatorConfig
 
@@ -66,6 +66,23 @@ def configure(id: str,body: EvaluationSettingsUpdate,request: Request):
     settings = EvaluationSettings.model_validate(body.model_dump(exclude={'block'}))
     save_evaluation_settings(request.app.state.repo,id,settings)
     return settings
+
+
+@router.get('/api/stories/{id}/evaluate/readiness')
+def evaluate_readiness(id: str,request: Request,mode: Literal['scene','edit_pair','story'],scene_id: str | None = None):
+    # BUDGET-001: read-only; the calls the evaluation would make and their upper bound. An evaluation that cannot start
+    # (it is off or blocked, nothing to evaluate) is refused here as in the queue, so it has no price.
+    from ..billing.stale_refresh import refresh_for_request
+    from ..evaluation.blocks import require_available
+    from ..generation.audit_cost import evaluator_calls, plan_bound
+    refresh_for_request(request,id)
+    repo=request.app.state.repo
+    settings=get_evaluation_settings(repo,id)
+    if settings.policy=='off':raise ValueError('Оцінювання вимкнено')
+    require_available(repo,id,settings.config)
+    calls=evaluation_calls(repo,id,scene_id,mode,settings.config)
+    return {'calls':calls,'evaluator':settings.config.model_dump(include={'provider','model'}),
+            'cost':plan_bound(repo,[evaluator_calls(settings.config,calls)])}
 
 
 @router.post('/api/stories/{id}/evaluate')

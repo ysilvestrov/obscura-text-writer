@@ -34,7 +34,13 @@ for(const line of ['Викликів не більше 22, верхня межа
 assert.ok(uk.some(line=>line.includes('Архіваріус')&&line.includes('11000')&&line.includes('2048')));
 assert.ok(uk.some(line=>line.includes('p / mem'))&&uk.some(line=>line.includes('q / aud')));
 assert.ok(!uk.includes('Експериментально: для мови цього твору не міряли.'));
-assert.ok(texts('fact_check',{...check,cost:{total_usd:null,typical_usd:null,reason:null}}).includes('Викликів не більше 22. Вартість невідома.'));
+const noSum={total_usd:null,typical_usd:null,reason:null},local={provider:'local',model:'m'},priced=list=>list.filter(line=>/викликів/i.test(line));
+assert.deepEqual(priced(texts('fact_check',{...check,models:{tags:local,canon:local,arbiter:local,judge:local},cost:noSum})),['Заплановано до 22 модельних викликів. Без оплати провайдеру за виклики.']);
+assert.deepEqual(priced(texts('memory_facts',{...facts,model:local,cost:noSum})),['Заплановано до 4 модельних викликів. Без оплати провайдеру за виклики.']);
+// A resume of a supplement started without a price has no sum and no reason, though its model is paid: never called free.
+assert.deepEqual(priced(texts('memory_facts',{...facts,cost:noSum})),['Викликів не більше 4. Вартість невідома.']);
+// A preview without `cost` claims nothing about a free run.
+assert.deepEqual(priced(texts('memory_facts',{...facts,model:local,cost:undefined})),['Викликів не більше 4. Вартість невідома.']);
 assert.ok(texts('fact_check',{...check,cost:{total_usd:null,reason:'ціну не задано'}}).includes('Викликів не більше 22. Вартість невідома: ціну не задано'));
 assert.deepEqual(texts('fact_check',{...check,models:null,warning:null,limits_hint:[],calls_bound:0}).filter(line=>line.includes('undefined')),[]);
 setLocale('en');

@@ -1,5 +1,5 @@
 import {t,uiText,diagnostic} from './i18n.js';
-import {operationReason} from './run-readiness.js';
+import {operationReason,freeRun,freeCallsText} from './run-readiness.js';
 import {showDiagnostic} from './role-settings-link.js';
 // FACT-CHECK-S09, MEMORY-FACTS-S09: one dialog previews and starts the memory supplement (`memory_facts`) and the fact check
 // (`fact_check`), for the book or the open scene. The preview is read when the dialog opens and calls no model; nothing
@@ -20,7 +20,8 @@ export function previewLines(mode,plan){
   const lines=[],say=(key,params={})=>lines.push(()=>t(key,params)),cost=plan.cost||{};
   if(plan.scenes?.length)say('fact_run.ui.scenes',{p0:plan.scenes.length});
   if(plan.calls_bound){
-    if(cost.total_usd==null)lines.push(()=>cost.reason?t('fact_run.ui.cost_unknown_reason',{p0:plan.calls_bound,p1:diagnostic(cost.reason)}):t('fact_run.ui.cost_unknown',{p0:plan.calls_bound}));
+    if(freeRun(plan.cost,[plan.model,...Object.values(plan.models||{})]))lines.push(()=>freeCallsText(plan.calls_bound));
+    else if(cost.total_usd==null)lines.push(()=>cost.reason?t('fact_run.ui.cost_unknown_reason',{p0:plan.calls_bound,p1:diagnostic(cost.reason)}):t('fact_run.ui.cost_unknown',{p0:plan.calls_bound}));
     else if(cost.typical_usd==null)say('fact_run.ui.cost_bound',{p0:plan.calls_bound,p1:cost.total_usd});
     else say('fact_run.ui.cost',{p0:plan.calls_bound,p1:cost.total_usd,p2:cost.typical_usd});
   }

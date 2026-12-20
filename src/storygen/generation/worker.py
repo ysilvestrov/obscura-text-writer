@@ -567,17 +567,14 @@ class RunCoordinator:
         expected_scene_revision: int,
         acceptance_id: str | None = None,
     ) -> Run:
-        from .readiness import pending_preview
+        from .readiness import after_acceptance_preview
         with self.condition:
             run=self.get_run(id)
             if run.state not in {'alternative','needs_review'} or run.cursor!=expected_cursor:
                 raise RevisionConflict('Стан або етап запуску змінено')
-            next_run=run.model_copy(deep=True)
-            next_run.cursor+=1
-            if next_run.cursor<len(next_run.tasks):
-                result=pending_preview(self.repo,next_run)
-                if not result['ready']:
-                    raise ValueError(result['reason'])
+            result=after_acceptance_preview(self.repo,run)
+            if result is not None and not result['ready']:
+                raise ValueError(result['reason'])
             current=self.repo.continue_after_acceptance(
                 id,
                 version_id,

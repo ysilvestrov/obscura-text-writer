@@ -429,7 +429,7 @@ def pending_preview(repo,run):
         planned=[];evaluated_calls=0;priced_story=repo.get_story(run.story_id)  # BUDGET-001: priced from the same tasks as `calls`
         for task in tasks:
             if task['stage']=='evaluate':
-                from ..evaluation.story_adapter import runtime_evaluation_settings, build_evaluation_case
+                from ..evaluation.story_adapter import runtime_evaluation_settings, evaluation_calls
                 evaluation=runtime_evaluation_settings(repo,run.story_id)
                 if evaluation.policy=='off':continue
                 from ..evaluation.blocks import get_block, blocked_message
@@ -439,9 +439,10 @@ def pending_preview(repo,run):
                         raise ValueError(blocked_message(block))
                     result['warning'] = blocked_message(block)
                     continue
-                if task is first:build_evaluation_case(repo,run.story_id,task.get('scene_id'),task.get('evaluation_mode',run.request.evaluation_mode))
+                # the first task is checked and counted as it will run (a story takes a call per window); a later one reads text that is not written yet
+                added=evaluation_calls(repo,run.story_id,task.get('scene_id'),task.get('evaluation_mode',run.request.evaluation_mode),evaluation.config) if task is first else 1
                 result['evaluator']=evaluation.config.model_dump(include={'provider','model'})
-                evaluated_calls+=1;evaluator_config=evaluation.config
+                evaluated_calls+=added;evaluator_config=evaluation.config
             elif task['stage']=='place_setting':  # LOCATION-ENTRIES: the memory role with the built-in prompt
                 if 'memory' not in settings or not settings['memory'].provider.model.strip():raise ValueError('Роль не налаштовано: memory')
                 result['roles']['memory']=settings['memory'].provider.model_dump(include={'provider','model'})
@@ -469,7 +470,7 @@ def pending_preview(repo,run):
             if task.get('editor_loop'):
                 from .editor_loop import model_attempts
                 added=max(0,run.request.edit_pass_limit-len(model_attempts(repo,run))) if task is first else run.request.edit_pass_limit
-            else:added=1
+            elif task['stage']!='evaluate':added=1
             result['calls']+=added
             if task['stage'] not in {'evaluate','place_setting'}:
                 try:scene=repo.get_scene(task['scene_id']) if task.get('scene_id') else None
@@ -486,6 +487,14 @@ def pending_preview(repo,run):
     except (ValueError,KeyError) as exc:
         result.update(ready=False,reason=str(exc) if isinstance(exc,ValueError) else 'Матеріал не знайдено; оновіть сторінку')
     return result
+
+
+def after_acceptance_preview(repo,run):
+    """The preview of what a run does once the author continues it after the accepted result of its current task
+    (`continue_after_acceptance`): the tasks behind the cursor, or None when there are none."""
+    following=run.model_copy(deep=True)
+    following.cursor+=1
+    return pending_preview(repo,following) if following.cursor<len(following.tasks) else None
 
 
 def _outline_resume_tasks(repo,tasks,notes):

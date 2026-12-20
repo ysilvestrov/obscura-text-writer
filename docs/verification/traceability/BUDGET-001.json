@@ -43,7 +43,8 @@
         "tests/generation/test_readiness_resume_cost.py::test_refused_resume_for_the_missing_limit_prices_the_whole_tail",
         "tests/generation/test_readiness_resume_cost.py::test_character_extract_resume_keeps_the_price_of_the_checkpoint",
         "tests/generation/test_readiness_resume_cost.py::test_memory_entities_resume_keeps_the_price_of_the_checkpoint",
-        "tests/generation/test_facts_run.py::test_pause_and_resume"
+        "tests/generation/test_facts_run.py::test_pause_and_resume",
+        "tests/generation/test_continuation_and_evaluation_cost.py::test_repeat_of_a_story_evaluation_prices_every_window"
       ]
     },
     {
@@ -73,8 +74,24 @@
       "scope": "Діалог згоди називає межу вартості. Перевірка зазначеного сценарію; не є доказом усієї вимоги або літературного допуску.",
       "tests": [
         "tests/web/test_editor_loop_ui.py::test_loop_limit_and_confirmation_only_name_editor",
-        "tests/web/test_book_validation_ui.py::test_book_validation_helpers"
-      ]
+        "tests/web/test_book_validation_ui.py::test_book_validation_helpers",
+        "tests/generation/test_continuation_and_evaluation_cost.py::test_continuation_after_the_last_task_is_finished",
+        "tests/generation/test_continuation_and_evaluation_cost.py::test_a_run_that_does_not_wait_for_a_decision_has_no_continuation",
+        "tests/generation/test_continuation_and_evaluation_cost.py::test_a_broken_continuation_preview_leaves_the_readiness_without_it",
+        "tests/generation/test_continuation_and_evaluation_cost.py::test_evaluation_that_cannot_start_has_no_price",
+        "tests/web/test_fact_run_ui.py::test_dialog_previews_and_starts_both_modes",
+        "tests/generation/test_continuation_and_evaluation_cost.py::test_story_evaluation_that_fits_one_request_is_one_call",
+        "tests/generation/test_continuation_and_evaluation_cost.py::test_scene_evaluation_is_one_call",
+        "tests/generation/test_continuation_and_evaluation_cost.py::test_edit_pair_evaluation_is_one_call",
+        "tests/generation/test_continuation_and_evaluation_cost.py::test_long_story_is_priced_per_window_that_is_sent",
+        "tests/generation/test_continuation_and_evaluation_cost.py::test_long_story_evaluation_really_makes_the_calls_of_its_preview",
+        "tests/generation/test_continuation_and_evaluation_cost.py::test_codex_evaluation_has_no_usd_and_no_reason",
+        "tests/generation/test_continuation_and_evaluation_cost.py::test_continuation_prices_the_tasks_after_the_accepted_one"
+      ],
+      "manual": {
+        "procedure": "docs/verification/manual.md#run-cost-browser",
+        "reason": "check_docs.py індексує лише pytest; Playwright cases tests/web/browser/run-cost.spec.mjs виконуються окремим runner, цей зв’язок не є доказом виконання."
+      }
     }
   ]
 }

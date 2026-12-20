@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 // The application serves ES modules directly, without a Node package manifest.
-const source=readFileSync(new URL('../../../src/storygen/web/static/run-readiness.js',import.meta.url),'utf8').replace("'./i18n.js'",JSON.stringify(new URL('../../../src/storygen/web/static/i18n.js',import.meta.url).href));
+const source=readFileSync(new URL('../../../src/storygen/web/static/run-readiness.js',import.meta.url),'utf8').replace("'./i18n.js'",JSON.stringify(new URL('../../../src/storygen/web/static/i18n.js',import.meta.url).href)).replace("'./provider-key.js'",JSON.stringify(new URL('../../../src/storygen/web/static/provider-key.js',import.meta.url).href));
 const {setLocale}=await import(new URL('../../../src/storygen/web/static/i18n.js',import.meta.url).href);
-const {operationReason,confirmationText,costLine,runKind,controlReason,materialReason,editorLoopOperation}=await import('data:text/javascript;base64,'+Buffer.from(source).toString('base64'));
+const {operationReason,confirmationText,continuationText,costLine,runKind,controlReason,materialReason,editorLoopOperation}=await import('data:text/javascript;base64,'+Buffer.from(source).toString('base64'));
 assert.match(operationReason({dirty:true},{ready:true}),/збережіть/);
 assert.match(operationReason({saving:true},{ready:true}),/збереження/);
 assert.equal(operationReason({},{ready:false,reason:'Немає чернетки'}),'Немає чернетки');
@@ -93,7 +93,15 @@ assert.doesNotMatch(confirmation,/Зв’язки до перевірки/);
   const text=confirmationText(plan);
   assert.equal(text,'Викликів не більше 3, верхня межа ціни $0.0300.\nАрхіваріус: venice / memory-model\nПопередження:\nУвага\nПродовжити запуск?');
   assert.match(confirmationText({...plan,cost:{per_call_usd:null,total_usd:null,reason:'Ціни немає'}}),/не більше 3\. Вартість невідома: Ціни немає/);
-  assert.match(confirmationText({...plan,cost:{per_call_usd:null,total_usd:null,reason:null}}),/не більше 3\. Вартість невідома\./);
+  const none={per_call_usd:null,total_usd:null,reason:null},tail='Попередження:\nУвага\nПродовжити запуск?';
+  // No cloud call: nothing is paid to a provider.
+  assert.equal(confirmationText({...plan,roles:{memory:{provider:'local',model:'memory-model'}},cost:none}),
+    'Заплановано до 3 модельних викликів. Без оплати провайдеру за виклики.\nАрхіваріус: local / memory-model\n'+tail);
+  // A resume of a run started without a price has no sum and no reason either, though its model is paid: never called free.
+  assert.equal(confirmationText({...plan,cost:none}),'Викликів не більше 3. Вартість невідома.\nАрхіваріус: venice / memory-model\n'+tail);
+  // A preview without `cost` claims nothing about a free run.
+  assert.equal(confirmationText({...plan,roles:{memory:{provider:'local',model:'memory-model'}},cost:null}),
+    'Викликів не більше 3. Вартість невідома.\nАрхіваріус: local / memory-model\n'+tail);
   // A failed run can be cancelled (it publishes what is done); a published one can be neither repeated nor cancelled.
   for(const [mode,phase] of [['character_extract','reading'],['memory_entities','marking']]){
     const run=(state,checkpoint)=>({state,request:{mode},checkpoint});
@@ -105,4 +113,18 @@ assert.doesNotMatch(confirmation,/Зв’язки до перевірки/);
     for(const state of ['failed','cancelled','interrupted'])assert.notEqual(controlReason('repeat',run(state,{phase:'done'})),'',mode+state);
     assert.notEqual(controlReason('resume',run('paused',{phase:'done'})),'');
   }
+}
+
+// BUDGET-001-S06: «continue after the accepted stage» names the bound of the stages behind the accepted one.
+{
+  const ask='Продовжити після вибраного результату без повтору цього етапу? Наступні етапи можуть викликати налаштовані моделі.';
+  const after=extra=>({ready:false,reason:'Потрібне рішення',cost:{total_usd:'9.0000'},after_acceptance:{finished:false,ready:true,calls:2,...extra}});
+  assert.equal(continuationText(after({cost:{per_call_usd:'0.0403',total_usd:'0.0806',reason:null}})),ask+'\nВартість: до $0.0806 (верхня межа).');
+  assert.equal(continuationText(after({cost:{per_call_usd:null,total_usd:null,reason:null}})),ask+'\nБез оплати провайдеру за виклики.');
+  assert.equal(continuationText({after_acceptance:{finished:true}}),
+    'Продовжити після вибраного результату без повтору цього етапу? Наступних етапів немає, тож моделі не викликатимуться.');
+  // No preview, or one the server would refuse: the question as before and no claim about the price.
+  assert.equal(continuationText({ready:false,cost:{total_usd:'9.0000'}}),ask);
+  assert.equal(continuationText(null),ask);
+  assert.equal(continuationText(after({ready:false,cost:{total_usd:'0.0403'}})),ask);
 }

@@ -162,7 +162,24 @@ def run_readiness(id: str,request: Request):
         story_id=None
     if story_id is not None:
         refresh_for_request(request,story_id)
-    return request.app.state.coordinator.run_readiness(id)
+    result=request.app.state.coordinator.run_readiness(id)
+    following=_after_acceptance(request.app.state.coordinator,id)
+    return result if following is None else {**result,'after_acceptance':following}
+
+
+def _after_acceptance(worker,id: str) -> dict | None:
+    """BUDGET-001: what «continue after the accepted stage» would run, for its consent dialog; None when the run does not
+    wait for such a decision. Information only: a broken preview leaves the readiness without it."""
+    from ..generation import readiness as previews
+    try:
+        run=worker.get_run(id)
+        if run.state not in {'alternative','needs_review'} or run.cursor>=len(run.tasks):return None
+        following=previews.after_acceptance_preview(worker.repo,run)
+    except Exception:
+        logging.getLogger(__name__).exception('Не вдалося переглянути продовження запуску %s',id)
+        return None
+    if following is None:return {'finished':True}
+    return {'finished':False,**{key:following[key] for key in ('ready','calls','cost') if key in following}}
 
 
 @router.post('/api/runs/{id}/pause')
