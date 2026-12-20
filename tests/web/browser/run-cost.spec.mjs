@@ -9,13 +9,21 @@ function watchStarts(page){
   return posts;
 }
 
+// The workspace opens a scene on its plan and only then loads the material the address names (a deferred
+// restorePosition → show). That load moves the run buttons and starts a new buffer epoch, so a click before it can miss
+// the button or be discarded as stale; a test acts only once the material's tab is selected.
+async function openScene(page,f,material){
+  await page.goto(`/stories/${f.story_id}?scene=${f.scene_id}&material=${material}`);
+  await expect(page.locator(`#mode-tabs [data-mode="${material}"]`)).toHaveAttribute('aria-selected','true');
+}
+
 async function stoppedRun(page,request,state,fields,attempts=()=>[]){
   const f=await(await request.post('/test-book')).json();
   const run={id:'cost-run',story_id:f.story_id,state,error:'Synthetic cost stop',created_at:new Date().toISOString(),cursor:0,tasks:[{stage:'memory',scene_id:f.scene_id}],request:{mode:'stage',stage:'memory',scene_id:f.scene_id}};
   await page.route(`**/api/stories/${f.story_id}/runs`,route=>route.fulfill({json:{runs:[run]}}));
   await page.route('**/api/runs/cost-run',route=>route.fulfill({json:{run,attempts:attempts(f),partial:''}}));
   await page.route('**/api/runs/cost-run/readiness',route=>route.fulfill({json:{ready:true,calls:1,roles:{memory:{provider:'synthetic-provider',model:'synthetic-memory'}},...fields}}));
-  await page.goto(`/stories/${f.story_id}?scene=${f.scene_id}&material=prose`);
+  await openScene(page,f,'prose');
   await expect(page.locator('#run-status')).toContainText('Synthetic cost stop');
   return {run,f};
 }
@@ -38,7 +46,7 @@ test('a stage button names the cost bound and cancelling starts nothing',async({
     await route.fulfill({response,json:data});
   });
   try{
-    await page.goto(`/stories/${f.story_id}?scene=${f.scene_id}&material=draft`);
+    await openScene(page,f,'draft');
     await page.locator('.workspace-extra summary').click();
     const button=page.locator('#generation-controls button',{hasText:/^Написати$/});
     await button.click();
@@ -114,7 +122,7 @@ async function acceptedRun(page,request,after_acceptance){
   await page.route(`**/api/stories/${f.story_id}/runs`,route=>route.fulfill({json:{runs:[run]}}));
   await page.route('**/api/runs/accepted-run',route=>route.fulfill({json:{run,attempts:[{stage:'draft',scene_id:f.scene_id,result_version_id:scene.heads.draft}],partial:''}}));
   await page.route('**/api/runs/accepted-run/readiness',route=>route.fulfill({json:{ready:true,calls:2,roles:{},cost:{total_usd:'9.0000'},...after_acceptance}}));
-  await page.goto(`/stories/${f.story_id}?scene=${f.scene_id}&material=draft`);
+  await openScene(page,f,'draft');
   await expect(page.locator('#run-status')).toContainText('Synthetic accepted stop');
 }
 for(const [name,after_acceptance,text] of [
@@ -170,7 +178,7 @@ async function evaluationDialog(page,request,previewed){
   const saved=await request.put(`/api/stories/${f.story_id}/evaluator`,{data:{config:{provider:'local',model:'synthetic-judge',max_input_chars:100000},context_tokens:128000,policy:'report'}});
   expect(saved.status()).toBe(200);
   await previewed(page,f);
-  await page.goto(`/stories/${f.story_id}?scene=${f.scene_id}&material=prose`);
+  await openScene(page,f,'prose');
   const button=page.locator('#evaluation-panel button',{hasText:/^Оцінити сцену$/});
   await page.locator('#evaluation-section').evaluate(details=>{details.open=true});
   await button.click();
@@ -201,7 +209,7 @@ test('the timeline summary dialog names the bound before «Продовжити?
   const starts=watchStarts(page);
   await page.route('**/timeline-summaries/readiness*',route=>route.fulfill({json:{ready:true,roles:{memory:{provider:'synthetic-provider',model:'synthetic-memory'}},estimated_tokens:1200,cost:{total_usd:'0.0150'}}}));
   try{
-    await page.goto(`/stories/${fixture.story_id}?scene=${fixture.scene_id}&material=memory`);
+    await openScene(page,fixture,'memory');
     const second=page.locator('#timeline-summaries .timeline-summary-row').nth(1);
     await second.getByRole('button',{name:'Створити підсумок'}).click();
     const dialog=page.locator('dialog[open]');
