@@ -1,6 +1,6 @@
 """Upper bound on the cost of an audit run (R-44 PR 4, design §9), priced from the stored tariff only.
 
-A read-only preview never fetches a catalog: a cloud model without a current stored tariff shows its calls without USD.
+Pricing here never fetches a catalog; the preview routes refresh a stale official tariff first (`billing/stale_refresh.py`). A cloud model without a current stored tariff shows its calls without USD.
 Local models have no USD at all. Any failure here leaves the price unknown and never refuses the run.
 """
 from ..providers.cloud import CLOUD_PROVIDERS

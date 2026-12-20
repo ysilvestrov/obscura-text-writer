@@ -55,6 +55,9 @@ def create_app(settings: AppSettings, *, gateway_factory=None,evaluator_factory=
     app.state.repo=Repository(settings.data_dir)
     app.state.gateway_factory=gateway_factory
     app.state.openrouter_client=None  # ONBOARDING-WIZARD: a factory of httpx.Client for OpenRouter (tests); None = real
+    app.state.tariff_refresh_misses={}  # in-memory negative cache of failed catalog refreshes (billing/stale_refresh.py)
+    from ..providers.client import build_openai_client
+    app.state.catalog_client_factory=build_openai_client  # tests replace it
     app.state.coordinator=RunCoordinator(app.state.repo,gateway_factory,evaluator_factory)
     root=files("storygen.web")
     app.state.templates=Jinja2Templates(directory=str(root.joinpath("templates")))

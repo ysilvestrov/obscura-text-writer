@@ -32,6 +32,8 @@ def clear_memory_entities(story_id: str,change: MemoryEntitiesClear,request: Req
 @router.post('/api/stories/{story_id}/memory-entities/preview')
 def preview_memory_entities(story_id: str,request: Request):
     from ..generation.entities_plan import readiness
+    from ..billing.stale_refresh import refresh_for_request
+    refresh_for_request(request,story_id)
     from ..run_models import RunRequest
     return readiness(request.app.state.repo,RunRequest(story_id=story_id,mode='memory_entities'))
 

@@ -142,5 +142,7 @@ def preview_place_setting(story_id: str, request: Request):
     """LOCATION-ENTRIES (design §4.1): the scenes waiting for their setting, the calls, the cost and the plan fingerprint
     of the separate `place_setting` run; read-only."""
     from ..generation.setting_plan import readiness
+    from ..billing.stale_refresh import refresh_for_request
+    refresh_for_request(request, story_id)
     from ..run_models import RunRequest
     return readiness(request.app.state.repo, RunRequest(story_id=story_id, mode='place_setting'))

@@ -62,6 +62,8 @@ def readiness(story_id: str,request: Request,scene_id: str | None = None,
               operation: Literal['prepare','brief','draft','edit','memory','scene','remaining','rebuild_memory','edit_loop','audit','audit_story'] | None = None,
               draft_variant: Literal['prose','outline'] | None = None,memory_until_scene_id: str | None = None):
     # SCENE-OUTLINE-S09: the variant applies to the draft operation only; ONBOARDING §5: the range to rebuild_memory only.
+    from ..billing.stale_refresh import refresh_for_request
+    refresh_for_request(request,story_id)
     return request.app.state.coordinator.readiness(story_id,scene_id,editor_source_head,editor_source_version_id,operation,draft_variant,
                                                    memory_until_scene_id)
 
@@ -80,6 +82,8 @@ class AuditPreview(DomainModel):
 @router.post('/api/stories/{story_id}/audit/preview')
 def audit_preview(story_id: str,body: AuditPreview,request: Request):
     # Design §9: read-only; the readiness of the audit run with its plan fingerprint and upper bound on cost.
+    from ..billing.stale_refresh import refresh_for_request
+    refresh_for_request(request,story_id)
     operation='audit' if body.scope=='scene' else 'audit_story'
     return request.app.state.coordinator.readiness(story_id,body.scene_id,operation=operation)['operations'][operation]
 
@@ -151,6 +155,13 @@ def get_run(id: str,request: Request):
 
 @router.get('/api/runs/{id}/readiness')
 def run_readiness(id: str,request: Request):
+    from ..billing.stale_refresh import refresh_for_request
+    try:
+        story_id=request.app.state.coordinator.get_run(id).story_id
+    except Exception:  # the readiness below reports an unknown run itself
+        story_id=None
+    if story_id is not None:
+        refresh_for_request(request,story_id)
     return request.app.state.coordinator.run_readiness(id)
 
 
