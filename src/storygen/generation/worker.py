@@ -965,11 +965,17 @@ class RunCoordinator:
         outcome=run_place_setting(self,run,scene_id)
         if outcome.cancelled:
             return  # the cursor stays: the loop cancels the run
+        if outcome.skipped is not None:
+            with self.condition:
+                current=self.get_run(run.id)
+                current.tasks[current.cursor]['skipped']=outcome.skipped
+                current.cursor+=1
+                self._save(current)
+                self.event(run.id,'reused',{'stage':'place_setting','scene_id':scene_id,'skipped':outcome.skipped})
+            return
         with self.condition:
             current=self.get_run(run.id)
-            if outcome.skipped is not None:
-                current.tasks[current.cursor]['skipped']=outcome.skipped
-            self._setting_warnings(current,scene_id,outcome.warnings+([outcome.error] if outcome.error else []))
+            self._setting_warnings(current,scene_id,[*outcome.warnings,*([outcome.error] if outcome.error else [])])
             current.cursor+=1
             if self.cancel_event.is_set():
                 current.state='cancellation_requested'
@@ -1019,7 +1025,7 @@ class SettingOutcome(NamedTuple):
     `error`: lines «Сцена «<назва>»: <текст>» (the stage's warnings, and the failure). `stop`: the failure is not the
     scene's (provider, network, budget). `cancelled`: a cancel interrupted the call, the scene is not handled."""
     skipped: str | None = None
-    warnings: list[str] = []
+    warnings: tuple[str, ...] = ()
     error: str | None = None
     stop: bool = False
     cancelled: bool = False
@@ -1036,8 +1042,8 @@ def _scene_lines(repo, scene_id: str, texts: list[str]) -> list[str]:
 
 def run_place_setting(coordinator, run: Run, scene_id: str) -> SettingOutcome:
     """LOCATION-ENTRIES (design §4.1): the `place_setting` of one scene — the one implementation for the memory pipeline
-    and the separate `place_setting` run. A scene `setting_skip` names is skipped with no model call and a `reused` event
-    carrying the reason; a scene with a key skipped for `no_places`, `flashback` or `bible` first loses its traces
+    and the separate `place_setting` run. A scene `setting_skip` names is skipped with no model call (the caller saves its
+    progress, then emits the `reused` event with the reason); a scene with a key skipped for `no_places`, `flashback` or `bible` first loses its traces
     (`clear_scene_setting`). Nothing of the run is saved here: the caller moves its cursor or its pending list."""
     from ..billing.models import BudgetError
     from ..storage.location_setting import (SKIP_BIBLE, SKIP_FLASHBACK, SKIP_NO_PLACES, SceneGone, clear_scene_setting,
@@ -1072,8 +1078,7 @@ def run_place_setting(coordinator, run: Run, scene_id: str) -> SettingOutcome:
         logging.getLogger(__name__).exception('Контекст place_setting сцени %s запуску %s не зібрано',scene_id,id)
         error=SETTING_NOT_RECORDED
     if reason is not None and error is None:
-        coordinator.event(id,'reused',{'stage':'place_setting','scene_id':scene_id,'skipped':reason})
-        return SettingOutcome(skipped=reason)
+        return SettingOutcome(skipped=reason)  # the caller saves its progress, then emits the `reused` event
     if error is None:
         coordinator.event(
             id,
@@ -1119,7 +1124,7 @@ def run_place_setting(coordinator, run: Run, scene_id: str) -> SettingOutcome:
         if attempt.state!='completed':
             error=attempt.error or SETTING_NOT_RECORDED
             stop=(attempt.context.get('place_setting_failure') or {}).get('category') not in SCENE_SETTING_FAILURES
-    return SettingOutcome(warnings=_scene_lines(repo,scene_id,warnings),
+    return SettingOutcome(warnings=tuple(_scene_lines(repo,scene_id,warnings)),
                           error='\n'.join(_scene_lines(repo,scene_id,[error])) if error is not None else None,stop=stop)
 
 
@@ -1148,8 +1153,10 @@ def execute_setting_run(coordinator, run_id: str) -> None:
             if outcome.cancelled:
                 return _finish(coordinator,current,'cancelled')
             if outcome.stop:
-                coordinator._setting_warnings(current,scene_id,outcome.warnings)
+                coordinator._setting_warnings(current,scene_id,list(outcome.warnings))
                 return _finish(coordinator,current,'failed',outcome.error)
-            coordinator._setting_warnings(current,scene_id,outcome.warnings+([outcome.error] if outcome.error else []))
+            coordinator._setting_warnings(current,scene_id,[*outcome.warnings,*([outcome.error] if outcome.error else [])])
             current.checkpoint={**current.checkpoint,'pending':current.checkpoint['pending'][1:]}
             coordinator._save(current)
+            if outcome.skipped is not None:
+                coordinator.event(run_id,'reused',{'stage':'place_setting','scene_id':scene_id,'skipped':outcome.skipped})

@@ -376,3 +376,55 @@ def test_place_setting_run_refusal_warns_and_the_next_scene_is_blocked_without_a
         'Сцена «Ліс»: Модель «memory» уже відмовила ролі «Архіваріус» через зміст на запиті з рейтингом 0/0/0. '
         'Виклики з рейтингом 0/0/0 заблоковано: зніміть позначку в налаштуваннях ролі або виберіть іншу модель.')
     assert setting_calls(gateway) == [living.id]
+
+
+def test_resume_of_a_cancelled_run_goes_on_from_the_first_unhandled_pinned_scene(tmp_path):
+    repo, story, (living, kitchen, _) = three(tmp_path)
+    holder = {}
+    gateway = Hooked({1: lambda: holder['worker'].cancel(holder['run'])})
+    worker = RunCoordinator(repo, lambda _: gateway)
+    run = worker.enqueue(request(story), 'setting')
+    holder.update(worker=worker, run=run.id)
+    run = drive(worker, run.id)
+    assert (run.state, run.checkpoint, setting_calls(gateway)) == ('cancelled', {'pending': [kitchen.id]}, [living.id, kitchen.id])
+    assert worker.resume(run.id).state == 'queued'
+    worker.cancel_event.clear()  # the worker loop clears it before it runs the next queued run
+    run = drive(worker, run.id)
+    assert (run.state, run.checkpoint, setting_calls(gateway)) == (
+        'completed', {'pending': []}, [living.id, kitchen.id, kitchen.id])
+    assert [repo.get_scene(s.id).place_setting_key for s in (living, kitchen)] == [
+        setting_key(repo.get_scene(living.id)), setting_key(repo.get_scene(kitchen.id))]
+
+
+class Recording(RunCoordinator):
+    """Remembers, for every `reused` event of `place_setting`, the run as it is stored when the event is emitted."""
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.stored_at_reused = []
+
+    def event(self, id, type, data):
+        if (type, data.get('stage')) == ('reused', 'place_setting'):
+            stored = self.repo.get_run(id)
+            self.stored_at_reused.append((stored.cursor, stored.tasks, stored.checkpoint))
+        return super().event(id, type, data)
+
+
+def test_reused_event_of_a_skipped_scene_follows_the_saved_progress(tmp_path):
+    """The memory pipeline saves the skip onto its task and moves its cursor before the `reused` event; the separate
+    run saves its pending list first too."""
+    repo, story, (living, kitchen, _) = three(tmp_path)
+    first = RunCoordinator(repo, lambda _: Gateway())
+    first._execute(first.enqueue(RunRequest(story_id=story.id, scene_id=living.id, mode='rebuild_memory',
+                                            memory_until_scene_id=living.id), 'first').id)
+    pipeline = Recording(repo, lambda _: Gateway())
+    run = pipeline.enqueue(RunRequest(story_id=story.id, scene_id=living.id, mode='rebuild_memory',
+                                      memory_until_scene_id=living.id), 'again')
+    pipeline._execute(run.id)
+    assert pipeline.stored_at_reused == [(2, [{'scene_id': living.id, 'stage': 'memory'},
+                                              {'scene_id': living.id, 'stage': 'place_setting', 'skipped': 'unchanged'}], None)]
+    batch = Recording(repo, lambda _: Gateway())
+    run = batch.enqueue(request(story), 'setting')
+    keyed(repo, kitchen)
+    drive(batch, run.id)
+    assert batch.stored_at_reused == [(0, [], {'pending': []})]
