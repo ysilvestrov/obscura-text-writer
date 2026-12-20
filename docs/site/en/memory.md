@@ -172,7 +172,7 @@ When a book already has prose but no memory yet (for example after a [manuscript
 
 The item opens a preview, and nothing starts until you press **Build**. The preview shows:
 
-- how many scenes and Archivist calls there will be, from which scene, and which model;
+- how many scenes and Archivist calls there will be (including at most one automatic retry per scene after a failure: “up to N, including automatic retries after a failure: up to K”), from which scene, and which model;
 - **Cost: up to $X (upper bound)** for a cloud model with a known price. For a local model it simply says "Cost unknown": it is not paid by a price list. For a cloud model without a price it says "Cost unknown" with the reason. This does not block the run. Each scene is priced at the largest request and the longest answer the Archivist role allows, so the real price is usually much lower. If the model's price changed after the preview, Obscura starts nothing and shows a new preview;
 - the scenes that do not fit the Archivist's limits, with links: the run will stop on them, because the text is not truncated. Split such a scene or raise the role limit;
 - how many character cards there are, who the protagonist is and how many scenes get participants from the names in the prose (see [Importing a manuscript](manuscript-import.md#characters-before-memory)). Without cards the preview warns "No character cards: the memory will have no hero state" with links to **Characters**, **Import characters from Markdown** and **Find characters and places in the prose…** ([search by a model](characters.md#character-and-place-search-in-the-prose)); the run is still possible;
