@@ -42,7 +42,7 @@
         "tests/generation/test_readiness_resume_cost.py::test_scene_resume_at_the_edit_prices_edit_and_memory",
         "tests/generation/test_readiness_resume_cost.py::test_refused_resume_for_the_missing_limit_prices_the_whole_tail",
         "tests/generation/test_readiness_resume_cost.py::test_character_extract_resume_keeps_the_price_of_the_checkpoint",
-        "tests/generation/test_entities_run.py::test_run_paused_after_its_last_group_resumes_to_its_summary",
+        "tests/generation/test_readiness_resume_cost.py::test_memory_entities_resume_keeps_the_price_of_the_checkpoint",
         "tests/generation/test_facts_run.py::test_pause_and_resume"
       ]
     },
@@ -63,6 +63,7 @@
         "tests/billing/test_stale_refresh.py::test_failed_listing_remembers_every_model_of_the_provider",
         "tests/billing/test_stale_refresh.py::test_model_missing_from_the_listing_is_a_miss_for_that_model_only",
         "tests/billing/test_stale_refresh.py::test_failed_staleness_check_is_not_cached_as_a_catalog_miss",
+        "tests/billing/test_stale_refresh.py::test_failed_save_is_not_cached_as_a_catalog_miss",
         "tests/web/test_preview_refreshes_tariff.py::test_every_preview_route_refreshes_the_stale_tariff_first"
       ]
     }

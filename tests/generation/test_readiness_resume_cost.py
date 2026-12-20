@@ -185,6 +185,18 @@ def test_character_extract_resume_keeps_the_price_of_the_checkpoint(tmp_path):
     assert (result['calls'], result['cost']) == (2, {'per_call_usd': '0.5000', 'total_usd': '1.0000', 'reason': None})
 
 
+def test_memory_entities_resume_keeps_the_price_of_the_checkpoint(tmp_path):
+    from tests.generation.test_entities_plan import book
+    repo, story, _, _ = book(tmp_path, extract.cloud_role())
+    extract.tariff(repo)
+    set_limit(repo, 'story:' + story.id, '10', 0)
+    run = stored_run(repo, story, RunRequest(story_id=story.id, mode='memory_entities'), [], 0)
+    run.checkpoint = {'phase': 'marking', 'calls': 1, 'calls_bound': 3, 'pending': [['claim']], 'per_call_usd': '0.5000'}
+    result = pending_preview(repo, run)
+    # two calls left at the price the run counts: 2 * 0.5000
+    assert (result['calls'], result['cost']) == (2, {'per_call_usd': '0.5000', 'total_usd': '1.0000', 'reason': None})
+
+
 def cloud_editor(repo, story):
     price(repo)
     save_role_settings(repo, story.id, 'editor', big().model_copy(update={'edit_mode': 'patches'}), repo.get_story(story.id).revision)

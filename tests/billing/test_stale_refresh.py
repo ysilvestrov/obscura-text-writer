@@ -268,6 +268,22 @@ def test_failed_staleness_check_is_not_cached_as_a_catalog_miss(tmp_path, caplog
     assert caplog.messages == ['Не вдалося перевірити тариф openrouter/cloud-model: OperationalError']
 
 
+def test_failed_save_is_not_cached_as_a_catalog_miss(tmp_path, monkeypatch, caplog):
+    import logging
+    import sqlite3
+    repo, story = setup(tmp_path, base_url=OPENROUTER)
+    store_and_age(repo, monkeypatch)
+
+    def locked(*args, **kwargs):
+        raise sqlite3.OperationalError('database is locked')
+    monkeypatch.setattr('storygen.billing.service.save_tariff', locked)
+    factory, cache = Factory(), {}
+    with caplog.at_level(logging.INFO, logger='storygen.billing.stale_refresh'):
+        run(repo, story, factory, cache, Clock())
+    assert (cache, factory.catalog.calls, stored(repo).input_per_million) == ({}, 1, Decimal('1'))
+    assert caplog.messages == ['Не вдалося зберегти тариф openrouter/cloud-model: OperationalError']
+
+
 def test_failure_log_names_the_error_type(tmp_path, monkeypatch, caplog):
     import logging
     repo, story = setup(tmp_path, base_url=OPENROUTER)

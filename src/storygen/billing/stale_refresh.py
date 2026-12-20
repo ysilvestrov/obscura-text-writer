@@ -73,11 +73,16 @@ def _refresh_provider(repo, group: list, client_factory, now, cache: dict) -> No
             row = rows.get(provider.model)
             if row is None:
                 raise LookupError('missing model')
-            save_tariff(repo, pricing.from_catalog(provider.provider, provider.model, row.model_dump()))
-            cache.pop(_key(provider), None)
+            tariff = pricing.from_catalog(provider.provider, provider.model, row.model_dump())
         except Exception as exc:  # absent from the listing or an unreadable row: a miss of this model only
             cache[_key(provider)] = now() + MISS_SECONDS
             log.info('Не вдалося оновити тариф %s/%s: %s', provider.provider, provider.model, type(exc).__name__)
+            continue
+        cache.pop(_key(provider), None)
+        try:
+            save_tariff(repo, tariff)
+        except Exception as exc:  # a database error is not a catalog miss: nothing is cached
+            log.info('Не вдалося зберегти тариф %s/%s: %s', provider.provider, provider.model, type(exc).__name__)
 
 
 def refresh_stale_tariffs(repo, story_id: str, *, client_factory=build_openai_client, now=time.monotonic, cache: dict) -> None:

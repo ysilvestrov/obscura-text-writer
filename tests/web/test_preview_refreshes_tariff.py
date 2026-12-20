@@ -104,7 +104,7 @@ def test_every_preview_route_refreshes_the_stale_tariff_first(tmp_path, monkeypa
     app, story, scene = cloud_memory_app(tmp_path, factory)
     run = saved_impact_run(app.state.repo, story, scene)
     two_days_later(monkeypatch)
-    with TestClient(app, base_url='http://127.0.0.1:8765', raise_server_exceptions=False) as client:
+    with TestClient(app, base_url='http://127.0.0.1:8765') as client:
         client.request(method, path.format(story=story.id, run=run.id, scene=scene.id), json=body)
     stored = Tariff.model_validate(app.state.repo.billing('tariff_get', provider='openrouter', model='cloud-model',
                                                           base_url=OPENROUTER))
