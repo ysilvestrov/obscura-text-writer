@@ -48,6 +48,11 @@ def refused(category, finish_reason=None, message='Відмова провайд
     return answer
 
 
+def flagged_refusal(context):
+    """A refusal the OpenAI-compatible gateway marks only by its flag: no failure category, no content_filter."""
+    yield GenerationEvent(type='error', finish_reason='stop', refusal=True, message='Відповідь відхилено моделлю')
+
+
 def content_filter(context):
     yield GenerationEvent(type='error', finish_reason='content_filter', message='Відповідь відхилено фільтром')
 
@@ -108,6 +113,22 @@ def test_invalid_answer_is_retried_once_and_the_run_completes(tmp_path):
     assert events(coordinator, id, 'auto_retry') == [{'scene_id': scene, 'stage': 'brief'}]
 
 
+def test_the_failed_attempt_and_its_retry_count_as_two_calls(tmp_path):
+    from storygen.generation.run_progress import run_progress
+    repo, story, [scene] = book(tmp_path)
+    coordinator, id, script = started(repo, brief_request(story, scene), [invalid, ok])
+    coordinator._execute(id)
+    assert run_progress(repo, coordinator.get_run(id))['calls']['done'] == 2
+
+
+def test_a_flagged_refusal_is_recorded_as_a_refusal(tmp_path):
+    repo, story, [scene] = book(tmp_path)
+    coordinator, id, script = started(repo, brief_request(story, scene), [flagged_refusal])
+    coordinator._execute(id)
+    [attempt] = repo.list_attempts(story.id, id)
+    assert attempt.context['generation_failure'] == {'category': 'refusal_unknown', 'message': 'Відповідь відхилено моделлю'}
+
+
 def test_a_failed_retry_stops_the_run_with_the_retry_text(tmp_path):
     repo, story, [scene] = book(tmp_path)
     coordinator, id, script = started(repo, brief_request(story, scene), [cut, cut])
@@ -146,6 +167,7 @@ def test_a_scene_that_spent_its_retry_stops_on_a_later_stage_with_the_text_as_be
     (refused('configuration', message='Ліміт моделі перевищено'), 'Ліміт моделі перевищено'),
     (refused('refusal_content', message='Відповідь відхилено моделлю'), 'Відповідь відхилено моделлю'),
     (content_filter, 'Відповідь відхилено фільтром'),
+    (flagged_refusal, 'Відповідь відхилено моделлю'),
 ])
 def test_a_refusal_is_not_retried(tmp_path, answer, error):
     repo, story, [scene] = book(tmp_path)
@@ -250,6 +272,8 @@ def test_a_retry_refused_by_the_budget_stops_with_the_budget_text(tmp_path):
     ('Помилка пам’яті: поле. Оригінальну відповідь збережено; автоматичного повтору немає.',
      'Помилка пам’яті: поле. Оригінальну відповідь збережено; повтор після паузи теж не вдався.'),
     ('Ліміт бюджету вичерпано', 'Ліміт бюджету вичерпано Повтор після паузи теж не вдався.'),
+    ('Стиліст повернув порожню відповідь. Автоматичного повтору немає. Прийняття недоступне; поточний текст не змінено.',
+     'Стиліст повернув порожню відповідь. Повтор після паузи теж не вдався. Прийняття недоступне; поточний текст не змінено.'),
     ('', 'Повтор після паузи теж не вдався.'),
     (None, 'Повтор після паузи теж не вдався.'),
 ])

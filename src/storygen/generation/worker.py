@@ -46,10 +46,10 @@ def _retryable(attempt) -> bool:
 
 
 def retry_failed_text(error: str | None) -> str:
-    """The run error after the automatic retry of a target failed too: the closing 'no retry' sentence says so instead."""
+    """The run error after the automatic retry of a target failed too: the 'no retry' sentence says so instead."""
     error=error or ''
-    if error.endswith('Автоматичного повтору немає.'):
-        return error.removesuffix('Автоматичного повтору немає.')+RETRY_FAILED
+    if 'Автоматичного повтору немає.' in error:
+        return error.replace('Автоматичного повтору немає.',RETRY_FAILED,1)
     if '; автоматичного повтору немає' in error:
         return error.replace('; автоматичного повтору немає','; повтор після паузи теж не вдався')
     return f'{error} {RETRY_FAILED}' if error else RETRY_FAILED
