@@ -40,6 +40,14 @@ def test_a_new_active_run_cancels_the_carry_poll():_card('run_change')
 
 
 @pytest.mark.req('RUN-AUTO-RETRY')
+def test_a_tick_answered_after_a_run_change_is_dropped():_card('stale')
+
+
+@pytest.mark.req('RUN-AUTO-RETRY')
+def test_a_failed_loud_read_does_not_restart_the_carry_count():_card('refresh_error')
+
+
+@pytest.mark.req('RUN-AUTO-RETRY')
 def test_the_consent_dialog_holds_the_carry_poll():_card('dialog')
 
 

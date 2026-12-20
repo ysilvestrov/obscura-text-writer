@@ -209,24 +209,42 @@ def test_get_run_survives_a_failing_progress(tmp_path,monkeypatch):
 
 
 
-def _waiting_run(tmp_path,state='running',prepare=False):
-    """A run of the app (the worker is not started) in `state`, with the events of a failed first stage and its retry wait."""
+def _retry_book(tmp_path):
+    """An app (the worker is not started) with a one-scene book whose planner is set and whose plan prepare reads."""
     from storygen.authoring.imports import SourceFile, import_sources
-    from storygen.generation.worker import RunRequest
     app=create_app(AppSettings(data_dir=tmp_path))
     repo=app.state.repo; story=repo.create_story(StoryCreate(title='Приклад')); scene=repo.create_scene(story.id,SceneCreate(title='Сцена',beats='Ранок'))
     save_role_settings(repo,story.id,'planner',RoleSettings(provider=ProviderSettings(model='planned-model')),repo.get_story(story.id).revision)
-    import_sources(repo,story.id,[SourceFile(name='plan.md',raw='Іва чекає на пристані.'.encode(),kind='source_plan')])  # what prepare reads
-    request,stage,scene_id=({True:(RunRequest(story_id=story.id,mode='prepare'),'prepare',None),
-                             False:(RunRequest(story_id=story.id,scene_id=scene.id,mode='stage',stage='brief'),'brief',scene.id)})[prepare]
+    import_sources(repo,story.id,[SourceFile(name='plan.md',raw='Іва чекає на пристані.'.encode(),kind='source_plan')])
+    return app,story,scene
+
+
+def _wait_events(app,request,stage,scene_id,state):
+    """Enqueues `request` in `state` with the events of a failed first stage and its retry wait; returns the run id."""
     coordinator=app.state.coordinator
     run=coordinator.enqueue(request,'retry-wait')
-    run.state=state; repo.save_run(run)
+    run.state=state; app.state.repo.save_run(run)
     coordinator.event(run.id,'state',{'state':'running'})
     coordinator.event(run.id,'stage_started',{'stage':stage,'scene_id':scene_id})
     coordinator.event(run.id,'stage_finished',{'attempt_id':'a1','state':'failed','usage':{},'finish_reason':None})
     coordinator.event(run.id,'auto_retry_wait',{'scene_id':scene_id,'stage':stage,'attempt_id':'a1','wait_s':15})
-    return app,coordinator,run.id,scene.id
+    return run.id
+
+
+def _waiting_run(tmp_path,state='running'):
+    """A `brief` stage run of the scene in `state`, waiting for its automatic retry."""
+    from storygen.generation.worker import RunRequest
+    app,story,scene=_retry_book(tmp_path)
+    id=_wait_events(app,RunRequest(story_id=story.id,scene_id=scene.id,mode='stage',stage='brief'),'brief',scene.id,state)
+    return app,app.state.coordinator,id,scene.id
+
+
+def _waiting_prepare(tmp_path):
+    """A running `prepare` run, waiting for its automatic retry; prepare has no scene."""
+    from storygen.generation.worker import RunRequest
+    app,story,_=_retry_book(tmp_path)
+    id=_wait_events(app,RunRequest(story_id=story.id,mode='prepare'),'prepare',None,'running')
+    return app,id
 
 
 @pytest.mark.req('RUN-AUTO-RETRY')
@@ -242,7 +260,7 @@ def test_get_run_shows_the_wait_for_an_automatic_retry(tmp_path):
 
 @pytest.mark.req('RUN-AUTO-RETRY')
 def test_get_run_shows_the_wait_of_prepare_without_a_scene(tmp_path):
-    app,coordinator,id,_=_waiting_run(tmp_path,prepare=True)
+    app,id=_waiting_prepare(tmp_path)
     body=TestClient(app,base_url='http://127.0.0.1:8765').get(f'/api/runs/{id}').json()
     assert body['auto_retry_pending']=={'scene_id':None,'stage':'prepare'}
 

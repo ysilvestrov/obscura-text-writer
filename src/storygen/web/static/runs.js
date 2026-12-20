@@ -70,6 +70,8 @@ function armCarryPoll(){
 // The consent flows of the card (resume, continue after the accepted stage) hold the poll and re-arm it when they end.
 async function holdingPending(flow){pendingHold++;try{return await flow()}finally{pendingHold--;if(!pendingHold)armCarryPoll()}}
 // A silent read keeps the previous preview and continuation until its answer comes; a failed one keeps them and counts.
+// An answer for a run that is no longer active is dropped. A failed loud read shows its error and arms nothing, and the
+// count stays: a transport error is neither another code nor another run.
 async function loadPending({silent=false}={}){
   const epoch=++pendingEpoch;stopCarryPoll();
   if(!silent){pendingReadiness=null;continuation=null;sharePending(null);updateControls()}
@@ -84,8 +86,8 @@ async function loadPending({silent=false}={}){
       candidate=acceptedContinuation(details.run,details.attempts,history.scene,history.versions,history.acceptances||[]);
     }
     // VALID-RUN-S16: the author's decisions since the stop change what is left, so the progress is read again with the preview.
-    if(epoch===pendingEpoch){pendingReadiness=result;continuation=candidate;sharePending(runId);if(active?.id===runId&&'progress' in details){setProgress(runId,details.progress);if(progressNode?.isConnected)fillProgress(progressNode,active,details.progress)}updateControls();armCarryPoll()}
-  }catch(error){if(epoch===pendingEpoch){if(!silent){pendingReadiness={ready:false,reason:error.message};updateControls()}armCarryPoll()}}
+    if(epoch===pendingEpoch&&active?.id===runId){pendingReadiness=result;continuation=candidate;sharePending(runId);if(active?.id===runId&&'progress' in details){setProgress(runId,details.progress);if(progressNode?.isConnected)fillProgress(progressNode,active,details.progress)}updateControls();armCarryPoll()}
+  }catch(error){if(epoch===pendingEpoch&&active?.id===runId){if(!silent){pendingReadiness={ready:false,reason:error.message};updateControls()}else armCarryPoll()}}
 }
 function selectedSource(options={}){
   if(options.editor_source_head)return {editor_source_head:options.editor_source_head,editor_source_version_id:options.editor_source_version_id};

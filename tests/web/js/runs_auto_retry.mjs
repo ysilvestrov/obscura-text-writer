@@ -66,6 +66,8 @@ const setups={
   blocked:()=>{server.answer=BLOCKED},
   cap:()=>{server.answer=CARRY},
   run_change:()=>{server.answer=CARRY},
+  stale:()=>{server.answer=CARRY},
+  refresh_error:()=>{server.answer=CARRY},
   dialog:()=>{server.state='needs_review';server.answer=CARRY},
   // The waiting scene is the run's second (the progress title says «Сцена 2 з 2»), though it is the book's first.
   wait:()=>{server.state='running';server.tasks=[{stage:'brief',scene_id:'b'},{stage:'brief',scene_id:'c'}];server.pending={scene_id:'c',stage:'brief'};server.answer=READY},
@@ -124,6 +126,25 @@ if(mode==='unlock'){
   assert.deepEqual([armed(),state.workspaceRun.id,'planned_telemetry' in state.workspaceRun],[0,'r2',false]);
   await tick();await fire();
   assert.deepEqual([reads(),armed(),state.workspaceRun.id],[0,0,'r2']);
+}else if(mode==='stale'){
+  // A tick answered after another run became active is dropped: it neither writes the old run's preview nor arms a timer.
+  let open;server.gate=new Promise(resolve=>{open=resolve});
+  await fire();
+  const {planned_telemetry,...short}=runOf('r2','running');
+  document.dispatchEvent(new CustomEvent('run-enqueued',{detail:short}));await tick();
+  assert.deepEqual([reads(),armed(),state.workspaceRun.id],[1,0,'r2']);
+  open();await tick();
+  assert.deepEqual([reads(),armed(),state.workspaceRun.id],[1,0,'r2']);
+}else if(mode==='refresh_error'){
+  // A failed loud read is neither another code nor another run: the count goes on from where it was.
+  for(let i=0;i<39;i++)await fire();
+  assert.deepEqual([reads(),armed()],[39,1]);
+  server.fail=true;document.dispatchEvent(new CustomEvent('story-refreshed'));await tick();
+  assert.deepEqual([reads(),armed(),hintOf(resume()).textContent],[40,0,'Сервер недоступний']);
+  server.fail=false;document.dispatchEvent(new CustomEvent('story-refreshed'));await tick();
+  assert.deepEqual([reads(),armed()],[41,1]);
+  await fire();
+  assert.deepEqual([reads(),armed()],[42,0]);
 }else if(mode==='dialog'){
   // «Продовжити після прийнятого етапу» holds the poll while its dialog is open and re-arms it when the dialog closes.
   const accepted=byLabel('m_387c0a3209b9');
