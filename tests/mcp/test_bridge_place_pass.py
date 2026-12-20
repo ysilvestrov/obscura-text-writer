@@ -1,0 +1,80 @@
+"""LOCATION-ENTRIES §5: the pass over places from the chat — `start_run(action=character_extract, scope=…)`,
+`open_character_search(scope=…)`, the proposal's scope, entries and conflicts in `get_run`, and accepting chosen entries
+with `accept_character_proposal(entries, conflicts)`, through the real Obscura app."""
+import pytest
+
+pytest.importorskip('mcp')
+
+from storygen.characters.extract_plan import extract_plan  # noqa: E402
+from storygen.mcp.bridge import BRIDGE_HEADERS, build_server  # noqa: E402
+from storygen.storage.locations import locations_view  # noqa: E402
+
+from tests.generation.test_extract_run import PLACES, places_book  # noqa: E402
+from tests.mcp.test_bridge import call, obscura  # noqa: E402
+from tests.mcp.test_bridge_settings import ok  # noqa: E402
+
+
+def setup(tmp_path):
+    """`places_book`: s1 with prose in the kitchen, s2 with no prose and a plan about the kitchen; the card «Кухня»."""
+    _, story, scenes, kitchen = places_book(tmp_path / 'data')
+    app, http = obscura(tmp_path)
+    http.headers.update(BRIDGE_HEADERS)
+    return app, build_server(http), app.state.repo, story, scenes, kitchen
+
+
+@pytest.mark.req('LOCATION-ENTRIES')
+def test_start_run_of_the_pass_over_places(tmp_path):
+    app, server, repo, story, scenes, _ = setup(tmp_path)
+    args = {'story_id': story.id, 'action': 'character_extract', 'group_words': 1000, 'scope': 'places'}
+    preview = ok(call(server, 'start_run', args))['preview']
+    assert (preview['ready'], preview['scope'], preview['scenes_count']) == (True, 'places', 2)
+    assert preview['plan_fingerprint'] == extract_plan(repo, story.id, 1000, scope='places')['plan_fingerprint']
+    started = ok(call(server, 'start_run', {**args, 'confirm': True, 'plan_fingerprint': preview['plan_fingerprint']}))
+    run = app.state.coordinator.get_run(started['run_id'])
+    assert (run.request.extract_scope, run.request.extract_plan_fingerprint) == ('places', preview['plan_fingerprint'])
+    assert ok(call(server, 'get_run', {'run_id': run.id}))['character_extract']['scope'] == 'places'
+
+
+@pytest.mark.req('LOCATION-ENTRIES')
+@pytest.mark.parametrize('scope', [{}, {'scope': 'all'}], ids=['none', 'all'])
+def test_start_run_of_all_is_the_search_of_before(tmp_path, scope):
+    """`scope='all'` and no scope both send no scope: the plan, the request and the preview of before LOCATION-ENTRIES."""
+    app, server, repo, story, _, _ = setup(tmp_path)
+    every = extract_plan(repo, story.id, 1000)['plan_fingerprint']
+    args = {'story_id': story.id, 'action': 'character_extract', 'group_words': 1000, **scope}
+    preview = ok(call(server, 'start_run', args))['preview']
+    assert (preview['scope'], preview['plan_fingerprint'], preview['scenes_count']) == ('all', every, 1)
+    started = ok(call(server, 'start_run', {**args, 'confirm': True, 'plan_fingerprint': every}))
+    run = app.state.coordinator.get_run(started['run_id'])
+    assert 'extract_scope' not in run.request.model_dump() and run.request.extract_scope == 'all'
+
+
+@pytest.mark.req('LOCATION-ENTRIES')
+def test_pass_over_places_by_the_chat_from_preview_to_acceptance(tmp_path):
+    app, server, repo, story, (s1, s2), kitchen = setup(tmp_path)
+    args = {'story_id': story.id, 'group_words': 1000, 'scope': 'places'}
+    preview = ok(call(server, 'open_character_search', args))['preview']
+    assert (preview['scope'], preview['scenes_count'], preview['chat_session']) == ('places', 2, None)
+    opened = ok(call(server, 'open_character_search', {**args, 'confirm': True, 'plan_fingerprint': preview['plan_fingerprint']}))
+    assert opened['session']['groups_left'] == 1
+    shown = ok(call(server, 'open_character_search', args))['preview']['chat_session']
+    assert (shown['scope'], shown['session_id']) == ('places', opened['session']['session_id'])
+    task = ok(call(server, 'get_stage_task', {'stage': 'character_extract', 'story_id': story.id}))
+    assert task['scene_ids'] == [s1.id, s2.id] and 'Кухня: дубовий стіл біля вікна.' in task['material']
+    saved = ok(call(server, 'save_stage_result', {'stage': 'character_extract', 'story_id': story.id,
+                                                  'task_fingerprint': task['task_fingerprint'], 'result': PLACES}))
+    block = ok(call(server, 'get_run', {'run_id': saved['run_id']}))['character_extract']
+    assert (block['scope'], block['proposal_scope'], block['proposal']['scope']) == ('places', 'places', 'places')
+    proposal = block['proposal']
+    assert [(row['id'], row['aspect'], row['text'], row['source'], row['selected']) for row in proposal['entries']] == [
+        ('pe1', 'floor', 'плитка', 'prose', True), ('pe2', 'furniture', 'дубовий стіл', 'plan', False)]
+    assert (proposal['conflicts'], proposal['cards'], proposal['casts']) == ([], [], [])
+    accept = {'story_id': story.id, 'run_id': saved['run_id'], 'fingerprint': proposal['fingerprint'], 'entries': ['pe1'],
+              'conflicts': []}
+    dry = ok(call(server, 'accept_character_proposal', accept))
+    assert dry['accepted'] is False and dry['preview']['changed_location_ids'] == [kitchen]
+    assert locations_view(repo, story.id)['locations'][0]['entries'] == []  # the dry run wrote nothing
+    done = ok(call(server, 'accept_character_proposal', {**accept, 'confirm': True}))
+    assert done['accepted'] is True and done['result']['changed_location_ids'] == [kitchen]
+    card, = locations_view(repo, story.id)['locations']
+    assert [(row['aspect'], row['text'], row['origin']) for row in card['entries']] == [('floor', 'плитка', 'model')]

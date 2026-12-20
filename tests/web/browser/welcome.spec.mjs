@@ -521,3 +521,30 @@ test('the review sends no setting entries or conflicts, which it never shows',as
   const body=(await sent).postDataJSON();
   expect([body.entries,body.conflicts]).toEqual([[],[]]);
 });
+
+test('a pending proposal of the pass over places is not reviewed here: steps 6 and 7 link to «Локації»',async({page,request})=>{
+  // LOCATION-ENTRIES §5: the wizard reviews only a character proposal; one of places waits on the locations page.
+  await withRoute(request);
+  const book=await (await request.post('/test-welcome-first',{data:{state:'ages',places:true}})).json();
+  await page.goto('/welcome');
+  await expect(page.locator('#welcome-first-action')).toHaveAttribute('data-kind','ages');
+  const note=page.locator('#welcome-first-places');
+  await expect(note).toBeVisible();
+  await expect(note).toContainText('Пропозиція проходу по місцях чекає на перегляд на сторінці «Локації».');
+  await expect(page.locator('#welcome-first-places-link')).toHaveAttribute('href',`/stories/${book.story_id}/locations`);
+  await expect(page.locator('#welcome-first-places-link')).toHaveText('Відкрити «Локації»');
+  await withRoute(request);
+  const done=await (await request.post('/test-welcome-first',{data:{state:'result',places:true}})).json();
+  await page.goto('/welcome');
+  await expect(page.locator('#welcome')).toHaveAttribute('data-step','result');
+  await expect(page.locator('#welcome-result-places')).toBeVisible();
+  await expect(page.locator('#welcome-result-places-link')).toHaveAttribute('href',`/stories/${done.story_id}/locations`);
+});
+
+test('without a proposal of places the notes stay hidden',async({page,request})=>{
+  await withRoute(request);
+  await request.post('/test-welcome-first',{data:{state:'review'}});
+  await page.goto('/welcome');
+  await expect(page.locator('#welcome-first-action')).toHaveAttribute('data-kind','review');
+  await expect(page.locator('#welcome-first-places')).toBeHidden();
+});

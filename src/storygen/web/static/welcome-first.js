@@ -5,7 +5,7 @@
 // the actions open Claude through the server instead of starting runs, and the page follows Claude's answers in the facts.
 import {t,uiText,diagnostic,getLocale} from "/static/i18n.js";
 import {acceptBody,defaultSelection} from "/static/character-extract.js";
-import {firstAction,progressLine,memoryRows,chatProgress,chatAction,REJECTED_LIMIT,restChatAction,queryFor,routeKind} from "/static/welcome-state.js";
+import {firstAction,progressLine,memoryRows,chatProgress,chatAction,REJECTED_LIMIT,restChatAction,queryFor,routeKind,placesProposalHref} from "/static/welcome-state.js";
 
 const POLL_MS=2000;  // as run-progress.js
 const CHAT_POLL_MS=3000,REST_POLL_MS=5000;  // ONBOARDING-WIZARD-S17: Claude saves its answers through the bridge
@@ -85,10 +85,18 @@ export function installFirst({document,api,json,state,refresh,putState,show,fail
   }
   const chatKey=first=>JSON.stringify([first?.next,first?.chat]);
 
+  // LOCATION-ENTRIES §5: a pending proposal of the pass over places is reviewed on «Локації»; steps 6 and 7 link there.
+  function placesNote(id){
+    const href=placesProposalHref(state()),note=$(id);
+    note.hidden=!href;
+    if(href)$(`${id}-link`).href=href;
+  }
+
   function draw(){
     clearTimeout(timer);
     const ask=++epoch,first=state().first;
     if(!first)return;
+    placesNote('welcome-first-places');
     say($('welcome-first-range'),()=>t('welcome.first.range',{p0:first.words}));
     $('welcome-first-scenes').replaceChildren(...first.titles.map(name=>{const row=document.createElement('li');row.textContent=name;return row}));
     if(codexWay()&&chatWay())say($('welcome-first-progress'),()=>codexProgressText(first.chat));
@@ -323,6 +331,7 @@ export function installFirst({document,api,json,state,refresh,putState,show,fail
     clearTimeout(timer);
     const ask=++epoch,current=state(),first=current.first,rest=current.rest;
     if(!current.story||!first)return;
+    placesNote('welcome-result-places');
     const open=$('welcome-result-open'),restButton=$('welcome-result-rest');
     // Live run 06.12.2026: the prose of the first scene — an imported book has no plan to open on.
     open.href=first.scene_ids[0]?`/stories/${encodeURIComponent(current.story.id)}?scene=${encodeURIComponent(first.scene_ids[0])}&material=prose`

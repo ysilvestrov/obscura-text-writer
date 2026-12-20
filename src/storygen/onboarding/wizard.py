@@ -116,8 +116,10 @@ def quota_stopped(repo, run) -> bool:
 def _latest_run(repo, story_id, mode):
     """The book's newest run of `mode` from the run table (final review I-4): a run whose id the record never stored —
     the window closed before the PUT, a 409, a start from the workspace — still counts. The record's run ids stay
-    the page's own memo; the facts never depend on them."""
-    runs = [run for run in repo.list_runs(story_id) if run.request.mode == mode]
+    the page's own memo; the facts never depend on them. LOCATION-ENTRIES §5: a pass over places is a `character_extract`
+    run too, but not the wizard's character search: it proposes no cards."""
+    from ..characters.extract_plan import request_scope
+    runs = [run for run in repo.list_runs(story_id) if run.request.mode == mode and request_scope(run.request) == 'all']
     return runs[-1] if runs else None
 
 
@@ -195,7 +197,9 @@ def _chat_progress(repo, view, story, scene_ids: list[str], memory_until: str | 
     session = read_session(repo, story.id)
     limit = load_limit(repo, story.id)
     extract = None
-    ours = session is not None and bool(scene_ids) and (session.from_scene_id, session.until_scene_id) == (scene_ids[0], scene_ids[-1])
+    # LOCATION-ENTRIES §5: a pass over places (from «Локації» or the chat) is not the wizard's character search.
+    ours = (session is not None and session.scope == 'all' and bool(scene_ids)
+            and (session.from_scene_id, session.until_scene_id) == (scene_ids[0], scene_ids[-1]))
     stale = False
     if ours:
         from ..application.chat_extract import prose_moved
@@ -233,7 +237,9 @@ def _first(repo, story, chat_route: bool) -> tuple[dict, dict | None, bool]:
     chat, flags = _chat_progress(repo, view, story, chosen, chosen[-1] if chosen else None) if chat_route else (None, None)
     facts = {'consent_missing': [] if chat_route else consent_missing(repo, story, chosen), 'extract': runs['character_extract'],
              'memory': runs['rebuild_memory'], 'cards_count': _cards_count(view), 'chat': flags,
-             'proposal_pending': proposal is not None, 'proposal_scope': None if proposal is None else proposal['scope'],
+             # LOCATION-ENTRIES §5: the wizard reviews a character proposal; one of places is reviewed on «Локації».
+             'proposal_pending': proposal is not None and proposal['scope'] == 'all',
+             'proposal_scope': None if proposal is None else proposal['scope'],
              'ages': range_ages(view, story, chosen),
              'memory_current': bool(chosen) and memory_build_target(view, until_scene_id=until)[1] == 0}
     first = {**facts, 'consent_models': consent_models(repo, story, facts['consent_missing']), 'scene_ids': chosen, 'titles': [by_id[id].title for id in chosen], 'words': words,

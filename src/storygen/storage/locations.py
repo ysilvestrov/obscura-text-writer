@@ -423,9 +423,11 @@ def locations_view(repo, story_id: str) -> dict:
     from .location_setting import waiting_scene_ids  # lazy: location_setting imports this module
     with repo.db.connection() as db:
         pairs=suggestions(db,story_id);candidates=glue_candidates(db,story_id)
+    waiting=waiting_scene_ids(view,story)
     return {'story_revision':story.revision,
-            # LOCATION-ENTRIES (§4.1): the scenes the separate `place_setting` run would write now, as its plan lists them.
-            'waiting_scenes':len(waiting_scene_ids(view,story)),
+            # LOCATION-ENTRIES (§4.1): the scenes the separate `place_setting` run would write now, as its plan lists them;
+            # the ids are what MCP `next_steps` names to a chat that writes them task by task.
+            'waiting_scenes':len(waiting),'waiting_scene_ids':waiting,
             'glues':[{'key':glue_key(phrase),'phrase':phrase} for phrase in story.location_glues],
             'glue_candidates':candidates,
             'locations':[{'id':c.id,'path':c.path,'parent_id':c.parent_id,'merged_into':c.merged_into,

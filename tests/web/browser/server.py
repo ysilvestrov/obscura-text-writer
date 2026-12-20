@@ -894,7 +894,8 @@ def main():
             ONBOARDING-WIZARD-S16: {"route": "claude"} saves the Claude route (mode «Пише Claude») and the wizard's choice of it
             first; {"rating": 1} gives the book sexual content without the OpenRouter consent. ONBOARDING-WIZARD-S17 states of
             the Claude way: "chat" — the search session over the first chapters is open; "build" — the cards and the casts;
-            "rejected" — "build", the memory limit and three rejected answers; "obscura_mode" — "build" in «пише Obscura»."""
+            "rejected" — "build", the memory limit and three rejected answers; "obscura_mode" — "build" in «пише Obscura».
+            LOCATION-ENTRIES §5: {"places": true} adds the book's pending proposal of a pass over places."""
             from storygen.domain import StageAttempt, new_id
             from storygen.onboarding.wizard import load_record, save_record
             from storygen.run_models import Run, RunRequest
@@ -947,6 +948,8 @@ def main():
             run_id = None
             if state == 'review':
                 run_id = proposal_run(repo, repo.get_story(story.id), scenes).id
+            if body.get('places'):
+                proposal_run(repo, repo.get_story(story.id), scenes, cards=[], casts=[], scope='places')
             if state == 'topup':
                 run, _ = repo.enqueue_run(Run(id=new_id(), story_id=story.id, request_id='memory-'+new_id(), state='failed', tasks=[],
                                               request=RunRequest(story_id=story.id, mode='rebuild_memory', scene_id=scenes[0].id)))

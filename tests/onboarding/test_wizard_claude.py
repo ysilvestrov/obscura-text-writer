@@ -173,3 +173,22 @@ def test_rest_memory_progress_counts_only_the_rest(client):
     state = wizard_state(repo)
     assert state['rest']['chat']['memory'] == {'done': 1, 'total': 1}
     assert state['first']['chat']['memory'] == {'done': 0, 'total': 2}
+
+
+def open_places(repo, story, from_id, until_id):
+    plan = extract_plan(repo, story.id, DEFAULT_GROUP_WORDS, repo.context_view(story.id), (from_id, until_id), executor='chat',
+                        scope='places')
+    return open_session(repo, story.id, from_scene_id=from_id, until_scene_id=until_id, plan_fingerprint=plan['plan_fingerprint'],
+                        scope='places')
+
+
+@pytest.mark.req('LOCATION-ENTRIES')
+def test_a_chat_pass_over_places_is_not_the_wizards_search(client):
+    """LOCATION-ENTRIES §5: a `places` session over the very range of the first chapters or of the rest is not the
+    character search of the wizard: its progress and «Claude is working» are not shown."""
+    repo, story, scenes = claude_book(client)
+    open_places(repo, story, scenes[0].id, scenes[1].id)
+    state = wizard_state(repo)
+    assert (state['first']['next'], state['first']['chat']['extract']) == ('extract', None)
+    open_places(repo, story, scenes[2].id, scenes[2].id)
+    assert wizard_state(repo)['rest']['chat']['extract'] is None
