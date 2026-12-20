@@ -544,10 +544,11 @@ test('a plan changed after the preview reads the preview again and the next star
   expect(bodies.map(body=>body.request.setting_plan_fingerprint)).toEqual([FINGERPRINT_A,FINGERPRINT_B]);
   // While the run goes, the page says so and offers no second run.
   await expect(page.locator('#place-setting-run')).toHaveText('Записую обстановку сцен…');
+  await expect(page.locator('#place-setting-run')).toBeFocused();
   await expect(page.locator('#place-setting-open')).toBeHidden();
 });
 
-test('a preview that cannot start names the reason and keeps «Запустити» disabled',async({page,request})=>{
+test('a preview without the Archivist links to its settings and keeps «Запустити» disabled',async({page,request})=>{
   // The fixture has no Archivist model: the server's own preview is not ready.
   const fixture=await(await request.post('/test-locations')).json();
   await page.goto(`/stories/${fixture.story_id}/locations`);
@@ -555,7 +556,9 @@ test('a preview that cannot start names the reason and keeps «Запустит�
   const dialog=page.locator('#place-setting-dialog');
   await expect(dialog.locator('#place-setting-summary')).toHaveText('Сцен: 1; викликів моделі: 1');
   await expect(dialog.locator('#place-setting-cost')).toHaveText('Вартість невідома');
-  await expect(dialog.locator('#place-setting-reason')).toHaveText('Роль не налаштовано: memory');
+  const link=dialog.locator('#place-setting-reason a.role-settings-link');
+  await expect(link).toHaveText('Налаштуйте Архіваріуса: обстановку сцен записує його модель');
+  await expect(link).toHaveAttribute('href',`/stories/${fixture.story_id}/settings?role=memory`);
   await expect(dialog.getByRole('button',{name:'Запустити'})).toBeDisabled();
 });
 
@@ -569,4 +572,20 @@ test('with no scene waiting for its setting there is no button',async({page,requ
   await expect(page.locator('#locations-page .location-row')).toHaveCount(4);
   await expect(page.locator('#place-setting')).toBeHidden();
   await expect(page.locator('#place-setting-open')).toBeHidden();
+});
+
+test('a run cancelled from the run row ends with a neutral notice and the list is read again',async({page,request})=>{
+  const fixture=await(await request.post('/test-locations')).json();
+  await page.route(`**/api/stories/${fixture.story_id}/place-setting/preview`,route=>route.fulfill({json:settingPlan(fixture,FINGERPRINT_A)}));
+  await page.route('**/api/runs',route=>route.fulfill({json:{id:'run_setting',state:'queued',request:{}}}));
+  await page.route('**/api/runs/run_setting',route=>route.fulfill({json:{run:{id:'run_setting',state:'cancelled',error:null}}}));
+  await page.goto(`/stories/${fixture.story_id}/locations`);
+  await page.locator('#place-setting-open').click();
+  await expect(page.locator('#place-setting-summary')).toHaveText('Сцен: 1; викликів моделі: 1');
+  const reloaded=page.waitForResponse(response=>response.url().endsWith(`/api/stories/${fixture.story_id}/locations`));
+  await page.locator('#place-setting-dialog').getByRole('button',{name:'Запустити'}).click();
+  await expect(page.locator('#notice')).toContainText('Запуск скасовано.');
+  await expect(page.locator('#notice')).not.toContainText('причину не вказано');
+  await reloaded;
+  await expect(page.locator('#place-setting-open')).toHaveText('Записати обстановку сцен (1)');
 });

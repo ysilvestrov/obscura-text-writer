@@ -12,6 +12,7 @@ from ..storage.location_setting import waiting_scene_ids
 NO_WAITING = 'Немає сцен, що чекають на обстановку'
 SETTING_PLAN_CHANGED = 'План обстановки змінився; перегляньте знову'
 SETTING_RUNNING = 'Запис обстановки сцен уже виконується'
+NO_MEMORY_ROLE = 'Налаштуйте Архіваріуса: обстановку сцен записує його модель'
 
 
 def setting_plan(repo, story_id: str, view=None, pending=None) -> dict:
@@ -22,7 +23,6 @@ def setting_plan(repo, story_id: str, view=None, pending=None) -> dict:
     from ..storage.location_setting import setting_key
     from .audit_cost import CLOUD
     from .memory_build import memory_cost
-    from .readiness import ROLE_NOT_CONFIGURED
     story = repo.get_story(story_id)
     view = view if view is not None else repo.context_view(story_id)
     settings = get_role_settings(repo, story_id).get('memory')
@@ -33,7 +33,7 @@ def setting_plan(repo, story_id: str, view=None, pending=None) -> dict:
               'cost': memory_cost(repo, settings, [], setting_calls=len(scene_ids)), 'plan_fingerprint': None}
     limit = repo.billing('summary', scope='story:' + story.id)['limit_nanos']
     if settings is None:
-        result['reason'] = ROLE_NOT_CONFIGURED + ': memory'
+        result['reason'] = NO_MEMORY_ROLE  # the page links it to the Archivist's settings, as its sibling previews
     elif not scene_ids:
         result['reason'] = None if pending is not None else NO_WAITING  # a resume with nothing left ends the run
     elif settings.provider.provider in CLOUD and limit is None:

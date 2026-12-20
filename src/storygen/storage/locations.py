@@ -543,9 +543,10 @@ def _conflict_entry(cards: dict[str,StoryLocation], card_id: str, entry_id: str)
 
 
 def _from_scene_refusal(conflict: LocationConflict, entry: LocationEntry, positions: dict[str,int]) -> str | None:
-    """Why «Змінилось зі сцени» is refused for the conflict (design §6), or None: a conflict from a file has no scene,
+    """Why «Змінилось зі сцени» is refused for the conflict (design §6), or None: a conflict from a file (the import
+    writes it with `origin='imported'` and no scene; either one refuses) has no scene,
     its scene is in the trash or gone (not among the active `positions`), or it is the anchor scene of the existing entry."""
-    if conflict.scene_id is None:return 'Для розбіжності з файлу немає сцени'
+    if conflict.origin=='imported' or conflict.scene_id is None:return 'Для розбіжності з файлу немає сцени'
     if conflict.scene_id not in positions:return 'Сцени розбіжності немає'
     if positions[conflict.scene_id]==anchor_position(entry,positions):return 'Сцена розбіжності не пізніша за наявну відомість'
     return None

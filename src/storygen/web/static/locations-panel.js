@@ -261,7 +261,7 @@ async function change(path,method,body,done,subject=null,saved=null){
     keepLiveDrafts();
     notice(msg(done));
   }catch(e){notice(diagnostic(e.message),'error');await load();return false}  // drafts survive the reload
-  finally{busy=false;draw()}
+  finally{busy=false;draw();if(reloadAfterChange){reloadAfterChange=false;void load()}}
   if(typeof subject==='function')subject=subject(data);
   // The workspace notices the moved story revision when the author returns to it (MCP-BRIDGE).
   if(subject)await offerInvalidation(story,'location',subject.ids,subject.names,dependent);
@@ -326,6 +326,8 @@ const setting={section:document.querySelector('#place-setting'),open:document.qu
   status:document.querySelector('#place-setting-status'),submit:document.querySelector('#place-setting-submit'),
   cancel:document.querySelector('#place-setting-cancel')};
 let plan=null,planEpoch=0,planLoading=false,starting=false,settingRun=null,settingTimer=null;
+let pollFailed=false;  // a failing poll says so once, until a poll succeeds again
+let reloadAfterChange=false;  // a run that ended during a change reloads the list once the change is done
 const say=(target,render)=>{if(render)uiText(target,'textContent',render);else target.textContent=''};
 
 function syncSetting(){
@@ -370,9 +372,9 @@ async function startSetting(){
   starting=true;say(setting.status,null);syncSettingDialog();
   try{
     const created=await api('/api/runs',json('POST',{request_id:crypto.randomUUID(),request:settingRunRequest(storyId,plan)}));
+    followSetting(created);  // first: the button hides, so closing the dialog moves focus to the run's status line
     setting.dialog.close();
     notice(t('locations.setting.started'));
-    followSetting(created);
   }catch(error){
     if(error.status===409&&diagnostic(error.message)===t('place_setting.server.plan_changed')){
       // The plan changed after the preview: read it again; the author starts after checking it.
@@ -390,8 +392,10 @@ function showSettingRun(){
 async function settingEnded(run){
   settingRun=null;showSettingRun();
   if(run.state==='completed')notice(t('locations.setting.done'));
+  else if(run.state==='cancelled')notice(t('locations.setting.cancelled'));
   else notice(t('locations.setting.failed',{p0:run.error?diagnostic(run.error):t('locations.setting.no_reason')}),'error');
-  if(!busy)await load();  // the scenes it wrote no longer wait; their entries and conflicts are new
+  // The scenes it wrote no longer wait; their entries and conflicts are new.
+  if(busy)reloadAfterChange=true;else await load();
 }
 function followSetting(run){
   clearTimeout(settingTimer);
@@ -400,8 +404,11 @@ function followSetting(run){
   settingTimer=setTimeout(async()=>{
     let fresh;
     try{fresh=(await api(`/api/runs/${encodeURIComponent(run.id)}`,{fresh:true})).run}
-    catch(error){notice(diagnostic(error.message),'error');settingTimer=setTimeout(()=>followSetting(run),6000);return}
-    followSetting(fresh);
+    catch(error){
+      if(!pollFailed)notice(diagnostic(error.message),'error');
+      pollFailed=true;settingTimer=setTimeout(()=>followSetting(run),6000);return;
+    }
+    pollFailed=false;followSetting(fresh);
   },2000);
 }
 async function findSettingRun(){
@@ -419,7 +426,7 @@ if(page&&setting.section&&setting.dialog){
   setting.submit.addEventListener('click',()=>void startSetting());
   setting.cancel.addEventListener('click',()=>setting.dialog.close());
   setting.dialog.addEventListener('close',()=>{planEpoch++;plan=null;planLoading=false;clearSettingPreview();syncSettingDialog();
-    setting.open.setAttribute('aria-expanded','false');if(!setting.open.hidden)setting.open.focus()});
+    setting.open.setAttribute('aria-expanded','false');(setting.open.hidden?setting.run:setting.open).focus()});
   findSettingRun().catch(error=>notice(diagnostic(error.message),'error'));
 }
 

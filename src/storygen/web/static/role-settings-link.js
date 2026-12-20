@@ -10,6 +10,7 @@ export const ROLE_DIAGNOSTICS=Object.freeze({
   'character_extract.server.no_memory_role':'memory',
   'memory_entities.server.no_memory_role':'memory',
   'fact_check.server.no_memory_role':'memory',
+  'place_setting.server.no_memory_role':'memory',
   'memory_facts.server.no_auditor':STAGE_ROLE.audit_prose,
 });
 export function diagnosticRole(text){

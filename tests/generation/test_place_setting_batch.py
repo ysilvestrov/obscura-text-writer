@@ -9,7 +9,7 @@ from storygen.billing.service import set_limit
 from storygen.characters.extract_plan import NO_BUDGET_LIMIT
 from storygen.domain import RevisionConflict, SceneCreate
 from storygen.generation.dependencies import save_manual_prose
-from storygen.generation.readiness import missing_role, pending_preview, preview
+from storygen.generation.readiness import pending_preview, preview
 from storygen.generation.run_progress import run_progress
 from storygen.generation.setting_context import SETTING_REFUSED
 from storygen.generation.setting_plan import NO_WAITING, SETTING_PLAN_CHANGED, SETTING_RUNNING, setting_plan
@@ -352,8 +352,8 @@ def test_setting_plan_without_the_memory_role_names_it(tmp_path):
     repo, story, living, _ = setup(tmp_path, beats='Хто бере участь: Юлія\nЛокація: Дім / Вітальня')
     save_manual_prose(repo, living.id, PROSE, repo.get_scene(living.id).revision)
     plan = setting_plan(repo, story.id)
-    assert (plan['scene_ids'], plan['ready'], plan['reason']) == ([living.id], False, 'Роль не налаштовано: memory')
-    assert missing_role(plan['reason']) == 'memory'
+    assert (plan['scene_ids'], plan['ready'], plan['reason']) == (
+        [living.id], False, 'Налаштуйте Архіваріуса: обстановку сцен записує його модель')
 
 
 def test_resume_next_to_an_active_run_is_refused(tmp_path):
