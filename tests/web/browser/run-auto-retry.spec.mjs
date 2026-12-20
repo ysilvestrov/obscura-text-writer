@@ -11,7 +11,7 @@ function watchStarts(page){
   return posts;
 }
 const ROLES={memory:{provider:'synthetic-provider',model:'synthetic-memory'}};
-const CARRY={ready:false,reason:'Пам’ять переноситься: синтетичний перенос',reason_code:'carry_pending',roles:ROLES};
+const CARRY={ready:false,reason:'Пам’ять переноситься',reason_code:'carry_pending',roles:ROLES};
 const READY={ready:true,calls:2,auto_retries:1,roles:ROLES,cost:{total_usd:'0.0806'}};
 
 test('a repeat refused by the memory carry unlocks by itself and its consent names the automatic retry',async({page,request})=>{
@@ -29,7 +29,7 @@ test('a repeat refused by the memory carry unlocks by itself and its consent nam
     const button=page.getByRole('button',{name:'Повторити перерваний етап'});
     const hint=page.locator('#'+await button.getAttribute('aria-describedby'));
     await expect(button).toBeDisabled();
-    await expect(hint).toHaveText('Пам’ять переноситься: синтетичний перенос');
+    await expect(hint).toHaveText('Пам’ять переноситься');
     carried=true;
     // The card reads the readiness again every 3 s; nothing on the page is touched meanwhile.
     await expect(button).toBeEnabled({timeout:10000});
