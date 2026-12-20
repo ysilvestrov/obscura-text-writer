@@ -4,6 +4,7 @@ from ..providers.cloud import CLOUD_PROVIDERS
 import re
 
 from ..authoring.blueprints import get_role_settings
+from .audit_cost import PlannedCall, evaluator_calls, plan_bound, role_calls
 from ..memory.journal import load_memory
 from .context import build_context, make_context
 from .pipeline import STAGES, STAGE_ROLES
@@ -22,6 +23,22 @@ def missing_role(reason):
     rest=reason[len(ROLE_NOT_CONFIGURED):]
     if rest and not rest.startswith(': '):return None
     return rest[2:].strip()
+
+
+def planned_call(settings,stage,story,scene,count=1) -> PlannedCall:
+    """BUDGET-001: `count` calls of one planned task, as the worker makes them: the settings of the model the task is sent to.
+    `settings` is the story's role settings by role name; `story` and `scene` pick the writer's model for scenes rated 0–1
+    (None for the scene of `prepare`). `brief`, `draft`, `memory`, `prepare` run their stage role (`STAGE_ROLES`); `edit`
+    the editor's settings of the scene (errors-only changes prompt and mode, not the priced limits); `place_setting` the
+    memory role with its own output limit. Raises KeyError for a role that is not configured: the caller checks roles first."""
+    if stage=='place_setting':
+        from .setting_context import PLACE_SETTING_OUTPUT_TOKENS
+        return role_calls(settings['memory'],count,output_tokens=PLACE_SETTING_OUTPUT_TOKENS)
+    role=STAGE_ROLES[stage]
+    if stage=='edit':
+        from .outline_edit import editor_settings_for
+        return role_calls(editor_settings_for(scene,settings[role]),count)
+    return role_calls(settings_for(settings[role],role,story,scene),count)
 
 
 def _check_model_policy(repo,role,provider,rating):
@@ -205,6 +222,17 @@ def preview(repo, request, view=None):
                 else:
                     result['evaluator']=evaluation.config.model_dump(include={'provider','model'})
                     result['calls']+=len(evaluated)
+        if request.mode!='rebuild_memory':
+            # BUDGET-001: the bound of the calls counted above, priced before the checks below, so a refused run shows it too.
+            priced_story=view.get_story(story.id) if view is not None else story
+            planned=[planned_call(settings,stage,priced_story,view.get_scene(target.id) if target is not None and view is not None else None)
+                     for target in targets for stage in scene_stages(target)]
+            if setting_calls:planned.append(planned_call(settings,'place_setting',priced_story,None,setting_calls))
+            if request.mode in {'scene','remaining'}:
+                if request.edit_workflow=='loop':  # the further passes of the editor loop
+                    planned.extend(planned_call(settings,'edit',priced_story,view.get_scene(target.id),request.edit_pass_limit-1) for target in targets)
+                if result['evaluator']:planned.append(evaluator_calls(evaluation.config,len(evaluated)))
+            result['cost']=plan_bound(repo,planned)
         if request.mode=='prepare':
             if view is None:view=repo.context_view(story.id)
             story=view.get_story(story.id)

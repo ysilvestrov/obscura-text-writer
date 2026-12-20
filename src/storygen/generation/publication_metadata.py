@@ -120,6 +120,8 @@ def readiness(repo,request,enforce_selection=True):
         warning=selection_warning(result['selection'])
         if warning:result['warnings'].append(warning)
         result['roles']={'writer':context.settings.provider.model_dump(include={'provider','model'})}
+        from .audit_cost import plan_bound,role_calls
+        result['cost']=plan_bound(repo,[role_calls(context.settings,1)])  # BUDGET-001: the one call, priced before the budget refusal
         if context.settings.provider.provider in CLOUD_PROVIDERS and repo.billing('summary',scope='story:'+request.story_id)['limit_nanos'] is None:
             raise ValueError('Спершу задайте явний ліміт бюджету оповідання')
         result.update(ready=True,calls=1,eligible_fields=json.loads(context.fragments['publication_eligible']),
