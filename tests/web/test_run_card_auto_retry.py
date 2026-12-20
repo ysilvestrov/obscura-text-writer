@@ -1,0 +1,47 @@
+"""RUN-AUTO-RETRY §4, §5 on the run card (`static/runs.js`, tests/web/js/runs_auto_retry.mjs): the quiet readiness poll
+while the memory carry runs, and the line «Повтор після збою» while a run waits for its automatic retry."""
+import shutil
+import subprocess
+from pathlib import Path
+
+import pytest
+
+ROOT = Path(__file__).resolve().parents[2]
+
+
+def _card(scenario):
+    result = subprocess.run([shutil.which('node') or 'node', str(ROOT / 'tests/web/js/runs_auto_retry.mjs'), scenario, str(ROOT)],
+                            capture_output=True, encoding='utf-8', errors='replace', timeout=30)
+    assert (result.returncode, result.stdout.strip()) == (0, f'run card auto retry passed ({scenario})'), result.stderr
+
+
+@pytest.mark.req('RUN-AUTO-RETRY')
+def test_carry_poll_unlocks_the_repeat_without_a_scene_switch():_card('unlock')
+
+
+@pytest.mark.req('RUN-AUTO-RETRY')
+def test_carry_poll_keeps_the_shown_refusal_until_its_answer():_card('keeps')
+
+
+@pytest.mark.req('RUN-AUTO-RETRY')
+def test_blocked_carry_is_not_polled():_card('blocked')
+
+
+@pytest.mark.req('RUN-AUTO-RETRY')
+def test_carry_poll_stops_after_forty_reads_per_run():_card('cap')
+
+
+@pytest.mark.req('RUN-AUTO-RETRY')
+def test_a_new_active_run_cancels_the_carry_poll():_card('run_change')
+
+
+@pytest.mark.req('RUN-AUTO-RETRY')
+def test_the_consent_dialog_holds_the_carry_poll():_card('dialog')
+
+
+@pytest.mark.req('RUN-AUTO-RETRY')
+def test_the_retry_wait_line_follows_the_server_and_the_events():_card('wait')
+
+
+@pytest.mark.req('RUN-AUTO-RETRY')
+def test_the_retry_wait_line_of_prepare_has_no_scene_and_a_pause_hides_it():_card('wait_prepare')

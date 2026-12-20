@@ -13,7 +13,7 @@
     {
       "id": "RUN-AUTO-RETRY-S02",
       "requirement": "RUN-AUTO-RETRY",
-      "scope": "Друга невдача, зокрема відмова бюджету, зупиняє запуск із текстом повтору; тексти спроб не змінено; заміни, дописування й прибирання кінцевого пробілу retry_failed_text; повтор, що закінчився cancelled чи needs_review, лишає свій текст; повтор, що вийшов винятком, змінює загальний текст зупинки, а виняток пізнішого етапу чи збереження після вдалого повтору — ні. Перевірка зазначеного сценарію; не є доказом усієї вимоги.",
+      "scope": "Друга невдача, зокрема відмова бюджету, зупиняє запуск із текстом повтору; тексти спроб не змінено; заміни, дописування й прибирання кінцевого пробілу retry_failed_text; повтор, що закінчився cancelled чи needs_review, лишає свій текст; повтор, що вийшов винятком, змінює загальний текст зупинки, а виняток пізнішого етапу чи збереження після повтору, що закінчився completed, cancelled чи needs_review, — ні. Перевірка зазначеного сценарію; не є доказом усієї вимоги.",
       "tests": [
         "tests/generation/test_stage_auto_retry.py::test_a_failed_retry_stops_the_run_with_the_retry_text",
         "tests/generation/test_stage_auto_retry.py::test_a_retry_refused_by_the_budget_stops_with_the_budget_text",
@@ -22,7 +22,9 @@
         "tests/generation/test_stage_auto_retry.py::test_a_retry_that_returns_edits_for_review_keeps_the_review_text",
         "tests/generation/test_stage_auto_retry.py::test_a_retry_that_raises_says_the_retry_failed_too",
         "tests/generation/test_stage_auto_retry.py::test_a_later_stage_that_raises_after_a_spent_retry_keeps_the_plain_text",
-        "tests/generation/test_stage_auto_retry.py::test_a_save_that_raises_after_a_completed_retry_keeps_the_plain_text"
+        "tests/generation/test_stage_auto_retry.py::test_a_save_that_raises_after_a_completed_retry_keeps_the_plain_text",
+        "tests/generation/test_stage_auto_retry.py::test_a_save_that_raises_after_a_cancelled_retry_keeps_the_plain_text",
+        "tests/generation/test_stage_auto_retry.py::test_a_save_that_raises_after_a_retry_for_review_keeps_the_plain_text"
       ]
     },
     {
@@ -82,6 +84,34 @@
         "tests/generation/test_readiness.py::test_resume_preview_counts_a_retry_for_each_target_not_yet_spent",
         "tests/generation/test_readiness_resume_cost.py::test_first_task_refusal_leaves_out_the_retry_its_scene_has_spent",
         "tests/generation/test_readiness_resume_cost.py::test_resume_preview_of_a_run_outside_the_main_loop_has_no_automatic_retry"
+      ]
+    },
+    {
+      "id": "RUN-AUTO-RETRY-S09",
+      "requirement": "RUN-AUTO-RETRY",
+      "scope": "runs.js з підставними таймерами: carry_pending перечитується через 3 с і розблоковує «Повторити перерваний етап» без scene-selected; тик лишає показану відмову до відповіді; carry_blocked без опитування; 40 читань на запуск і без скидання лічильника за того самого коду; новий запуск скасовує таймер; діалог «Продовжити після прийнятого етапу» тримає опитування й поновлює його після скасування. Браузерної перевірки тут немає. Перевірка зазначеного сценарію; не є доказом усієї вимоги.",
+      "tests": [
+        "tests/web/test_run_card_auto_retry.py::test_carry_poll_unlocks_the_repeat_without_a_scene_switch",
+        "tests/web/test_run_card_auto_retry.py::test_carry_poll_keeps_the_shown_refusal_until_its_answer",
+        "tests/web/test_run_card_auto_retry.py::test_blocked_carry_is_not_polled",
+        "tests/web/test_run_card_auto_retry.py::test_carry_poll_stops_after_forty_reads_per_run",
+        "tests/web/test_run_card_auto_retry.py::test_a_new_active_run_cancels_the_carry_poll",
+        "tests/web/test_run_card_auto_retry.py::test_the_consent_dialog_holds_the_carry_poll"
+      ]
+    },
+    {
+      "id": "RUN-AUTO-RETRY-S10",
+      "requirement": "RUN-AUTO-RETRY",
+      "scope": "GET /api/runs/{id}: auto_retry_pending для running з останньою подією auto_retry_wait (зокрема prepare без сцени), null після auto_retry, stage_started, state, поза running і без подій; MCP get_run передає його; runs.js: рядок із перезавантаження й подій, переклад, зникнення після подій і паузи. Перевірка зазначеного сценарію; не є доказом усієї вимоги.",
+      "tests": [
+        "tests/web/test_runs.py::test_get_run_shows_the_wait_for_an_automatic_retry",
+        "tests/web/test_runs.py::test_get_run_shows_the_wait_of_prepare_without_a_scene",
+        "tests/web/test_runs.py::test_get_run_ends_the_wait_with_the_retry_a_new_stage_or_a_state",
+        "tests/web/test_runs.py::test_get_run_shows_no_wait_for_a_run_that_is_not_running",
+        "tests/web/test_runs.py::test_get_run_of_a_running_run_without_events_shows_no_wait",
+        "tests/mcp/test_bridge_runs.py::test_get_run_passes_the_wait_for_an_automatic_retry",
+        "tests/web/test_run_card_auto_retry.py::test_the_retry_wait_line_follows_the_server_and_the_events",
+        "tests/web/test_run_card_auto_retry.py::test_the_retry_wait_line_of_prepare_has_no_scene_and_a_pause_hides_it"
       ]
     }
   ]

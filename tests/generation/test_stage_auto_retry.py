@@ -392,3 +392,39 @@ def test_a_later_stage_that_raises_after_a_spent_retry_keeps_the_plain_text(tmp_
     run = coordinator.get_run(id)
     run.state = 'failed'
     assert (coordinator._failure_message(run, OSError()), run.cursor, run.auto_retried) == (STOPPED, 1, [scene])
+
+
+def saves_until(coordinator, monkeypatch, real_saves):
+    """`_save` as in the app for the first `real_saves` calls; the next one raises, as a broken disk would."""
+    real = coordinator._save
+    def boom(_run):
+        raise OSError('Диск недоступний')
+    saves = iter([real] * real_saves + [boom])
+    monkeypatch.setattr(coordinator, '_save', lambda run: next(saves)(run))
+
+
+def test_a_save_that_raises_after_a_cancelled_retry_keeps_the_plain_text(tmp_path, monkeypatch):
+    """Review of task 1, Minor 2: the granted retry ended `cancelled`, so the stop is no failed retry."""
+    repo, story, [scene] = book(tmp_path)
+    coordinator, id, script = started(repo, brief_request(story, scene), [cut, cancelled])
+    saves_until(coordinator, monkeypatch, 1)  # the spent retry, then the stop behind the cancelled retry
+    with pytest.raises(OSError, match='Диск недоступний'):
+        coordinator._execute(id)
+    run = coordinator.get_run(id)
+    run.state = 'failed'  # as `_loop` sets it before it asks for the message
+    assert [a.state for a in repo.list_attempts(story.id, id)] == ['failed', 'cancelled']
+    assert (coordinator._failure_message(run, OSError()), run.auto_retried) == (STOPPED, [scene])
+
+
+def test_a_save_that_raises_after_a_retry_for_review_keeps_the_plain_text(tmp_path, monkeypatch):
+    """Review of task 1, Minor 2: the granted retry ended `needs_review`, so the stop is no failed retry."""
+    repo, story, [scene] = book(tmp_path, edit_review='review')
+    request = RunRequest(story_id=story.id, scene_id=scene, mode='scene')
+    coordinator, id, script = started(repo, request, [ok, ok, invalid, ok])
+    saves_until(coordinator, monkeypatch, 3)  # brief and draft move the cursor, the edit spends its retry; then the review stop
+    with pytest.raises(OSError, match='Диск недоступний'):
+        coordinator._execute(id)
+    run = coordinator.get_run(id)
+    run.state = 'failed'
+    assert [a.state for a in repo.list_attempts(story.id, id)] == ['completed', 'completed', 'failed', 'needs_review']
+    assert (coordinator._failure_message(run, OSError()), run.cursor, run.auto_retried) == (STOPPED, 2, [scene])

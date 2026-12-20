@@ -1620,7 +1620,8 @@ def build_server(http: httpx.Client | None, client_name: str | None = None, *, c
         series_refresh_hint: оновлення з попередньої книги робить автор в Obscura), cast і plan_fingerprint;
         запуск — лише з plan_fingerprint із показаного перегляду, а склад сцен за іменами в прозі Obscura проставляє перед стартом.
         Якщо відповідь каже, що план змінився, покажіть новий перегляд (start_run без confirm). КОШТУЄ ГРОШЕЙ за тарифами моделей ролей.
-        Без confirm нічого не запускає й повертає перегляд: готовність, моделі, кількість викликів, попередження, бюджет твору
+        Без confirm нічого не запускає й повертає перегляд: готовність, моделі, кількість викликів (calls; з них auto_retries —
+        до одного автоматичного повтору етапу на сцену після збою), попередження, бюджет твору
         і cost (верхня межа вартості: total_usd, інакше пояснення в cost.reason; обидва порожні у готовому перегляді — без оплати
         провайдеру; у перегляді, відхиленому до підрахунку викликів, cost немає — null, а порожні поля оплати не означають);
         для audit ще зв'язки до перевірки (links), кількість невалідних сцен, plan_fingerprint і cost — верхню межу вартості
@@ -1716,8 +1717,10 @@ def build_server(http: httpx.Client | None, client_name: str | None = None, *, c
         # STORE-MCP-001 S05: readiness answers 200 with the edition limit as its reason.
         reason = ready.get('reason')
         hint = edition_hint(reason) if isinstance(reason, str) and edition_refusal(reason, '') else None
+        # RUN-AUTO-RETRY: `calls` already holds up to one automatic retry per target; a preview without the count has none.
         preview = {'ready': ready.get('ready'), 'reason': hint or reason, 'roles': ready.get('roles') or {},
-                   'calls': ready.get('calls'), 'warnings': ready.get('warnings') or [], 'cost': ready.get('cost'),
+                   'calls': ready.get('calls'), 'auto_retries': ready.get('auto_retries') or 0,
+                   'warnings': ready.get('warnings') or [], 'cost': ready.get('cost'),
                    'budget': {'limit_usd': usd(budget.get('limit_nanos')), 'spent_usd': usd(budget.get('exposure_nanos')),
                               'available_usd': usd(budget.get('available_nanos')),
                               'default_run_limit_usd': usd(policy.get('default_run_limit_nanos'))}}
@@ -1800,7 +1803,9 @@ def build_server(http: httpx.Client | None, client_name: str | None = None, *, c
         скільки сцен перевірено не повністю: не кажіть «перевірено повністю», якщо їх більше за 0), для publication_suggest — актуальні пропозиції картки, для audit — область (audit_scope) і
         checkpoint зупинки: state=needs_review і checkpoint.scene_id — сцена, де Ревізор знайшов розбіжність чи не зміг
         перевірити зв'язок; рішення ухвалює й перевірку продовжує автор у вікні Obscura. Грошей не коштує. Довгий запуск не
-        чекайте в одному виклику: перевіряйте стан повторно. cancel=true спершу скасовує запуск — лише той, що почав чат."""
+        чекайте в одному виклику: перевіряйте стан повторно. auto_retry_pending {scene_id, stage} — запуск чекає на
+        автоматичний повтор етапу після збою: остання спроба failed тоді не є зупинкою запуску, перевірте стан пізніше.
+        cancel=true спершу скасовує запуск — лише той, що почав чат."""
         run_path = f'/api/runs/{identifier(run_id)}'
         if cancel:
             request('POST', f'{run_path}/cancel', json={})
@@ -1811,6 +1816,7 @@ def build_server(http: httpx.Client | None, client_name: str | None = None, *, c
             'run_id': run['id'], 'story_id': run['story_id'], 'state': run['state'], 'error': run.get('error'),
             'warning': run.get('warning'), 'action': run['request'].get('stage') if mode == 'stage' else mode,
             'scene_id': run['request'].get('scene_id'), 'origin': run.get('origin'),
+            'auto_retry_pending': data.get('auto_retry_pending'),
             'attempts': [{'stage': a.get('stage'), 'state': a.get('state'), 'error': a.get('error'),
                           'result_version_id': a.get('result_version_id')} for a in data.get('attempts') or []]}
         if mode == 'audit':

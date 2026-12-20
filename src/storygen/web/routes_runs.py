@@ -150,7 +150,20 @@ def get_run(id: str,request: Request):
     try:progress=progress_module.run_progress(worker.repo,run)
     except Exception:  # progress is advisory: a broken computation never fails the run's GET
         logging.getLogger(__name__).exception('Не вдалося обчислити прогрес запуску %s',run.id);progress=None
-    return {'run':run,'attempts':public,'partial':partial,'progress':progress}
+    return {'run':run,'attempts':public,'partial':partial,'progress':progress,'auto_retry_pending':_auto_retry_pending(worker,run)}
+
+
+# RUN-AUTO-RETRY: the events that start or end the wait before an automatic retry.
+RETRY_WAIT_EVENTS=('auto_retry_wait','auto_retry','stage_started','state')
+
+
+def _auto_retry_pending(worker,run) -> dict | None:
+    """RUN-AUTO-RETRY: `{scene_id, stage}` while a running run waits for its automatic retry (its last event of
+    RETRY_WAIT_EVENTS is `auto_retry_wait`), so a reloaded page or the chat does not read the failed attempt as a stop."""
+    if run.state!='running':return None
+    events=worker.repo.list_run_events(run.id,types=RETRY_WAIT_EVENTS)
+    if not events or events[-1].type!='auto_retry_wait':return None
+    return {'scene_id':events[-1].data.get('scene_id'),'stage':events[-1].data.get('stage')}
 
 
 @router.get('/api/runs/{id}/readiness')

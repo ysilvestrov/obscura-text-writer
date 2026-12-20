@@ -1,4 +1,5 @@
 import threading
+import pytest
 from fastapi.testclient import TestClient
 from storygen.application.settings import AppSettings
 from storygen.web.app import create_app
@@ -205,3 +206,72 @@ def test_get_run_survives_a_failing_progress(tmp_path,monkeypatch):
     monkeypatch.setattr(module,'run_progress',lambda *_: (_ for _ in ()).throw(RuntimeError('boom')))
     response=TestClient(app,base_url='http://127.0.0.1:8765').get(f'/api/runs/{run.id}')
     assert response.status_code==200 and response.json()['progress'] is None and response.json()['run']['id']==run.id
+
+
+
+def _waiting_run(tmp_path,state='running',prepare=False):
+    """A run of the app (the worker is not started) in `state`, with the events of a failed first stage and its retry wait."""
+    from storygen.authoring.imports import SourceFile, import_sources
+    from storygen.generation.worker import RunRequest
+    app=create_app(AppSettings(data_dir=tmp_path))
+    repo=app.state.repo; story=repo.create_story(StoryCreate(title='Приклад')); scene=repo.create_scene(story.id,SceneCreate(title='Сцена',beats='Ранок'))
+    save_role_settings(repo,story.id,'planner',RoleSettings(provider=ProviderSettings(model='planned-model')),repo.get_story(story.id).revision)
+    import_sources(repo,story.id,[SourceFile(name='plan.md',raw='Іва чекає на пристані.'.encode(),kind='source_plan')])  # what prepare reads
+    request,stage,scene_id=({True:(RunRequest(story_id=story.id,mode='prepare'),'prepare',None),
+                             False:(RunRequest(story_id=story.id,scene_id=scene.id,mode='stage',stage='brief'),'brief',scene.id)})[prepare]
+    coordinator=app.state.coordinator
+    run=coordinator.enqueue(request,'retry-wait')
+    run.state=state; repo.save_run(run)
+    coordinator.event(run.id,'state',{'state':'running'})
+    coordinator.event(run.id,'stage_started',{'stage':stage,'scene_id':scene_id})
+    coordinator.event(run.id,'stage_finished',{'attempt_id':'a1','state':'failed','usage':{},'finish_reason':None})
+    coordinator.event(run.id,'auto_retry_wait',{'scene_id':scene_id,'stage':stage,'attempt_id':'a1','wait_s':15})
+    return app,coordinator,run.id,scene.id
+
+
+@pytest.mark.req('RUN-AUTO-RETRY')
+def test_get_run_shows_the_wait_for_an_automatic_retry(tmp_path):
+    """A running run whose last wait event is auto_retry_wait gives {scene_id, stage}; events that neither start nor end
+    the wait (context warnings, progress) leave it."""
+    app,coordinator,id,scene_id=_waiting_run(tmp_path)
+    coordinator.event(id,'context_warning',{'warnings':['Контекст'],'stage':'brief','scene_id':scene_id})
+    coordinator.event(id,'progress',{'calls':{'done':1,'planned':2}})
+    body=TestClient(app,base_url='http://127.0.0.1:8765').get(f'/api/runs/{id}').json()
+    assert body['auto_retry_pending']=={'scene_id':scene_id,'stage':'brief'}
+
+
+@pytest.mark.req('RUN-AUTO-RETRY')
+def test_get_run_shows_the_wait_of_prepare_without_a_scene(tmp_path):
+    app,coordinator,id,_=_waiting_run(tmp_path,prepare=True)
+    body=TestClient(app,base_url='http://127.0.0.1:8765').get(f'/api/runs/{id}').json()
+    assert body['auto_retry_pending']=={'scene_id':None,'stage':'prepare'}
+
+
+@pytest.mark.req('RUN-AUTO-RETRY')
+@pytest.mark.parametrize('event,data',[('auto_retry',{'scene_id':'x','stage':'brief'}),('stage_started',{'stage':'brief','scene_id':'x'}),
+                                       ('state',{'state':'running'})])
+def test_get_run_ends_the_wait_with_the_retry_a_new_stage_or_a_state(tmp_path,event,data):
+    app,coordinator,id,_=_waiting_run(tmp_path)
+    coordinator.event(id,event,data)
+    body=TestClient(app,base_url='http://127.0.0.1:8765').get(f'/api/runs/{id}').json()
+    assert body['auto_retry_pending'] is None
+
+
+@pytest.mark.req('RUN-AUTO-RETRY')
+@pytest.mark.parametrize('state',['pause_requested','cancellation_requested','failed','queued'])
+def test_get_run_shows_no_wait_for_a_run_that_is_not_running(tmp_path,state):
+    app,coordinator,id,_=_waiting_run(tmp_path,state=state)
+    body=TestClient(app,base_url='http://127.0.0.1:8765').get(f'/api/runs/{id}').json()
+    assert (body['run']['state'],body['auto_retry_pending'])==(state,None)
+
+
+@pytest.mark.req('RUN-AUTO-RETRY')
+def test_get_run_of_a_running_run_without_events_shows_no_wait(tmp_path):
+    from storygen.generation.worker import RunRequest
+    app=create_app(AppSettings(data_dir=tmp_path))
+    repo=app.state.repo; story=repo.create_story(StoryCreate(title='Приклад')); scene=repo.create_scene(story.id,SceneCreate(title='Сцена',beats='Ранок'))
+    save_role_settings(repo,story.id,'planner',RoleSettings(provider=ProviderSettings(model='planned-model')),repo.get_story(story.id).revision)
+    run=app.state.coordinator.enqueue(RunRequest(story_id=story.id,scene_id=scene.id,mode='stage',stage='brief'),'no-events')
+    run.state='running'; repo.save_run(run)
+    body=TestClient(app,base_url='http://127.0.0.1:8765').get(f'/api/runs/{run.id}').json()
+    assert body['auto_retry_pending'] is None
