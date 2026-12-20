@@ -498,3 +498,53 @@ test('polish #22: a book the runs would refuse keeps the manuscript step with th
   await expect(page.locator('#welcome-manuscript-blocked')).toContainText('У творі немає сцен для обробки');
   await expect(page.locator('#welcome-manuscript-next')).toBeHidden();
 });
+
+test('the review sends no setting entries or conflicts, which it never shows',async({page,request})=>{
+  // LOCATION-ENTRIES §5: a proposal with server-selected entries and conflicts; the wizard shows neither, so sends neither.
+  await withRoute(request);
+  await request.post('/test-welcome-first',{data:{state:'review'}});
+  await page.route('**/character-proposal',async route=>{
+    const response=await route.fetch();const body=await response.json();
+    body.proposal.entries=[{id:'pe1',scene_id:'s',card_id:'l',path:'Пірс',aspect:'floor',text:'дошки',quote:'дошки',source:'prose',
+      sources:[{scene_id:'s',quote:'дошки',kind:'prose'}],selected:true}];
+    body.proposal.conflicts=[{id:'pc1',scene_id:'s',card_id:'l',path:'Пірс',aspect:'floor',text:'бетон',quote:'бетон',source:'prose',
+      against:{proposal_entry:'pe1'},selected:true}];
+    await route.fulfill({response,json:body});
+  });
+  await page.goto('/welcome');
+  const action=page.locator('#welcome-first-action');
+  await expect(action).toHaveAttribute('data-kind','review');
+  await expect(action).not.toContainText('дошки');
+  const sent=page.waitForRequest(req=>req.method()==='POST'&&req.url().endsWith('/character-proposal/accept'));
+  await page.route('**/character-proposal/accept',route=>route.abort());
+  await action.locator('#welcome-first-go').click();
+  const body=(await sent).postDataJSON();
+  expect([body.entries,body.conflicts]).toEqual([[],[]]);
+});
+
+test('a pending proposal of the pass over places is not reviewed here: steps 6 and 7 link to «Локації»',async({page,request})=>{
+  // LOCATION-ENTRIES §5: the wizard reviews only a character proposal; one of places waits on the locations page.
+  await withRoute(request);
+  const book=await (await request.post('/test-welcome-first',{data:{state:'ages',places:true}})).json();
+  await page.goto('/welcome');
+  await expect(page.locator('#welcome-first-action')).toHaveAttribute('data-kind','ages');
+  const note=page.locator('#welcome-first-places');
+  await expect(note).toBeVisible();
+  await expect(note).toContainText('Пропозиція проходу по місцях чекає на перегляд на сторінці «Локації».');
+  await expect(page.locator('#welcome-first-places-link')).toHaveAttribute('href',`/stories/${book.story_id}/locations`);
+  await expect(page.locator('#welcome-first-places-link')).toHaveText('Відкрити «Локації»');
+  await withRoute(request);
+  const done=await (await request.post('/test-welcome-first',{data:{state:'result',places:true}})).json();
+  await page.goto('/welcome');
+  await expect(page.locator('#welcome')).toHaveAttribute('data-step','result');
+  await expect(page.locator('#welcome-result-places')).toBeVisible();
+  await expect(page.locator('#welcome-result-places-link')).toHaveAttribute('href',`/stories/${done.story_id}/locations`);
+});
+
+test('without a proposal of places the notes stay hidden',async({page,request})=>{
+  await withRoute(request);
+  await request.post('/test-welcome-first',{data:{state:'review'}});
+  await page.goto('/welcome');
+  await expect(page.locator('#welcome-first-action')).toHaveAttribute('data-kind','review');
+  await expect(page.locator('#welcome-first-places')).toBeHidden();
+});

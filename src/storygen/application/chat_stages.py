@@ -1,20 +1,21 @@
-"""MCP-BRIDGE package 3: a chat client writes the brief, edit and memory stages with the pipeline's own instructions,
+"""MCP-BRIDGE package 3: a chat client writes the brief, edit, memory and place_setting stages with the pipeline's own instructions,
 and its answer goes through the same `execute_stage` as a model answer. No provider is called and nothing is billed."""
 from ..generation.pipeline import STAGE_ROLES
 from ..providers.models import ProviderSettings, RoleSettings
 
-CHAT_STAGES=('brief','edit','memory')
+CHAT_STAGES=('brief','edit','memory','place_setting')
 # A typical chat window: the standard role default (8192 tokens) would not hold the edit of a long scene.
 CHAT_CONTEXT_TOKENS=131072
 CHAT_MAX_OUTPUT_TOKENS=8192
 
 
 def chat_role_settings(repo,story_id: str,stage: str) -> RoleSettings:
-    """The role settings the pipeline would use for this scene stage, or chat defaults for a role nobody configured."""
-    if stage not in {'brief','draft','edit','memory'}:
+    """The role settings the pipeline would use for this scene stage, or chat defaults for a role nobody configured.
+    LOCATION-ENTRIES: `place_setting` runs with the role «Пам'ять», as in a model run (`worker._place_setting`)."""
+    if stage not in {'brief','draft','edit','memory','place_setting'}:
         raise ValueError(f'Невідомий етап сцени: {stage}')
     from ..authoring.blueprints import get_role_settings
-    role=get_role_settings(repo,story_id).get(STAGE_ROLES[stage])
+    role=get_role_settings(repo,story_id).get('memory' if stage=='place_setting' else STAGE_ROLES[stage])
     if role is not None:
         return role
     return RoleSettings(provider=ProviderSettings(model='external-chat'),memory_mode='evidence_delta',
@@ -23,6 +24,13 @@ def chat_role_settings(repo,story_id: str,stage: str) -> RoleSettings:
 STALE_TASK='Завдання застаріло — візьміть його знову (get_stage_task)'
 ALTERNATIVE='Сцену змінено під час запису; версія збережена в історії непоточною'
 APPROVAL_REQUIRED='Попередня пам’ять потребує вашого підтвердження в Obscura: відкрийте сцену й підтвердьте використання пам’яті'
+# LOCATION-ENTRIES (design §4.1): why a scene has no `place_setting` task (`setting_skip`), for the chat.
+SETTING_SKIPPED={'no_places':'Сцена не має місць: обстановку місць записувати нічого',
+                 'no_prose':'Спершу затвердіть прозу: обстановку місць пишуть із прози сцени',
+                 'flashback':'Сцена — флешбек: обстановку місць із неї не записують',
+                 'bible':'Твір — біблія світу: обстановку місць із його сцен не записують',
+                 'unchanged':'Обстановку місць уже записано для поточної прози й місць сцени'}
+SETTING_COUNTS=('added','repeats','conflicts','dropped','over_cap','stale','dependent_scene_ids')
 WARNING_KEYS=('memory_warnings','planner_warnings','editor_warnings','language_warnings','broken_text_warnings')
 
 
@@ -60,6 +68,19 @@ def _context(repo,scene_id: str,stage: str):
         raise RevisionConflict(APPROVAL_REQUIRED) from exc
 
 
+def _setting_skip(repo,scene_id: str,clear: bool) -> str | None:
+    """`setting_skip` of the scene on a fresh context view; with `clear`, a keyed scene that skips with `no_places`,
+    `flashback` or `bible` loses its traces first (design §4.2), as `worker._place_setting` does."""
+    from ..storage.location_setting import SKIP_BIBLE, SKIP_FLASHBACK, SKIP_NO_PLACES, clear_scene_setting, setting_skip
+    story_id=repo.get_scene(scene_id).story_id
+    view=repo.context_view(story_id)
+    scene=view.get_scene(scene_id)
+    reason=setting_skip(view,view.get_story(story_id),scene)
+    if clear and reason in (SKIP_NO_PLACES,SKIP_FLASHBACK,SKIP_BIBLE) and scene.place_setting_key is not None:
+        clear_scene_setting(repo,story_id,scene_id)
+    return reason
+
+
 def task_fingerprint(context) -> str:
     """The context fingerprint plus the target head (CAS): a second answer to the same task after the head moved is stale."""
     import hashlib
@@ -68,8 +89,15 @@ def task_fingerprint(context) -> str:
 
 
 def stage_task(repo,scene_id: str,stage: str,offset: int=0,max_chars: int=20000) -> dict:
-    """MCP-BRIDGE-S40: the instructions and material of a stage exactly as the model would get them, in parts."""
+    """MCP-BRIDGE-S40: the instructions and material of a stage exactly as the model would get them, in parts.
+    LOCATION-ENTRIES: a scene `setting_skip` names has no `place_setting` task: the answer is `skipped` with the reason.
+    This GET may write: a scene with a `place_setting_key` that now skips with `no_places`, `flashback` or `bible` first
+    loses its traces (`clear_scene_setting`), as in a model run. It is idempotent: the key is None afterwards."""
     import hashlib
+    if stage=='place_setting':
+        reason=_setting_skip(repo,scene_id,clear=True)
+        if reason is not None:
+            return {'scene_id':scene_id,'stage':stage,'skipped':reason,'message':SETTING_SKIPPED[reason]}
     context=_context(repo,scene_id,stage)
     material=context.user_text
     if offset<0 or offset>len(material):
@@ -89,6 +117,8 @@ def stage_result(repo,scene_id: str,stage: str,expected_fingerprint: str,text: s
     from ..generation.stages import execute_stage
     from ..memory.carry import require_not_carrying
     require_not_carrying(repo,scene_id)  # MEMORY-CARRY: a chat stage result waits like a model stage
+    if stage=='place_setting' and _setting_skip(repo,scene_id,clear=False) is not None:
+        raise RevisionConflict(STALE_TASK)  # the scene skips the stage now: its task is gone (get_stage_task says why)
     context=_context(repo,scene_id,stage)
     if task_fingerprint(context)!=expected_fingerprint:
         raise RevisionConflict(STALE_TASK)
@@ -100,10 +130,17 @@ def stage_result(repo,scene_id: str,stage: str,expected_fingerprint: str,text: s
         details={'warnings':warnings}
         for key in ('memory_violations','editor_failure','planner_failure'):
             if attempt.context.get(key):details[key]=attempt.context[key]
+        if stage=='place_setting':details['violations']=[attempt.error]  # one trusted text (`execute_stage`)
         raise ChatStageRejected(attempt.error or 'Відповідь не прийнято',details)
     if attempt.state=='alternative':
         raise RevisionConflict(ALTERNATIVE)
     scene=repo.get_scene(scene_id)
+    if stage=='place_setting':
+        # LOCATION-ENTRIES: no version; the counts of the apply. A key that moved since the context (new prose head or
+        # places) wrote nothing: the chat takes the task again. `revision` is the scene's, as for the other stages.
+        counts=attempt.context['place_setting']
+        if counts['stale']:raise RevisionConflict(STALE_TASK)
+        return {'state':attempt.state,'revision':scene.revision,**{key:counts[key] for key in SETTING_COUNTS},'warnings':warnings}
     result={'state':attempt.state,'version_id':attempt.result_version_id,'revision':scene.revision,'warnings':warnings}
     if attempt.state=='needs_review':
         result['message']=attempt.error

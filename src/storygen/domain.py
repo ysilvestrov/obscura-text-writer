@@ -196,6 +196,9 @@ class Scene(SceneCreate):
     # The default stays out of the payload: an older build forbids unknown fields and still reads every scene without
     # model places.
     location_source: Literal['plan','model'] = Field(default='plan', exclude_if=lambda value: value=='plan')
+    # LOCATION-ENTRIES: the key (prose head + places) the `place_setting` stage was last applied for; its write moves no
+    # revision and stales nothing. None stays out of the payload for the same reason as location_source.
+    place_setting_key: str | None = Field(default=None, exclude_if=lambda value: value is None)
     # SCENE-OUTLINE: the scene is written from an outline (storage.outline.outline_mode_after); the default stays out of
     # the payload for the same reason as location_source.
     outline_mode: bool = Field(default=False, exclude_if=lambda value: value is False)

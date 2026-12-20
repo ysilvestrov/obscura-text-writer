@@ -43,6 +43,9 @@ assert.equal(diagnostic('Некоректні дані: unknown cause'),'Нек�
 assert.equal(diagnostic('Copyeditor error: unknown cause'),'Помилка Стиліста: unknown cause');
 setLocale('en');
 assert.equal(diagnostic('Некоректні дані: unknown cause'),'Invalid data: unknown cause');
+// The stage place_setting names its scene: the title stays, the text after it is translated.
+assert.equal(diagnostic('Сцена «Ранок»: Обстановку місць не записано: результат не відповідає правилам збереження'),'Scene “Ранок”: Place setting not recorded: the result does not follow the saving rules');
+assert.equal(diagnostic('Сцена «Ліс»: Роль не налаштовано'),'Scene “Ліс”: Role is not configured');
 
 const {live}=await import('../../../src/storygen/web/static/i18n.js');
 const {createTextEditor}=await import('../../../src/storygen/web/static/text-editor.js');

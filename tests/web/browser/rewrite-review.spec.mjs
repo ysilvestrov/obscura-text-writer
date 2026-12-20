@@ -140,7 +140,7 @@ test('select all rewrite changes is local and still requires matching assembled 
   await review.getByRole('button',{name:'Переглянути виправлений текст',exact:true}).click();
   await page.evaluate(()=>import('/static/api.js').then(m=>m.dismissNotice()));
   await all.evaluate(e=>e.scrollIntoView({block:'center'}));
-  await page.screenshot({path:`docs/images/rewrite-select-all-${test.info().project.name}.png`});
+  await page.screenshot({path:test.info().outputPath('rewrite-select-all.png')});
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBeTruthy();
   await review.locator('[data-review-accept]').click();
   await expect(page.locator('.ProseMirror')).toHaveAttribute('contenteditable','true');

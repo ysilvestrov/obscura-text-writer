@@ -81,12 +81,13 @@ def set_limit(repo, story_id: str, until_scene_id: str | None, expected_revision
 
 def memory_task(repo, story_id: str, offset: int = 0, max_chars: int = 20000) -> dict:
     """The memory task of the first scene up to the limit without valid memory, with `remaining` (scenes from it to the
-    limit) and `total` (scenes up to the limit); `done` when there is none."""
+    limit) and `total` (scenes up to the limit); `done` when there is none, with `place_setting_scene_ids`."""
     from ..generation.memory_build import memory_build_target
     from .chat_stages import stage_task
     until = load_limit(repo, story_id).until_scene_id
     view = repo.context_view(story_id)
-    total = len(_range(repo, story_id, view, until))
+    scenes = _range(repo, story_id, view, until)
+    total = len(scenes)
     from ..storage.scene_cast import propose_cast, view_cards
     try:
         proposal = propose_cast(view, view_cards(view))
@@ -94,7 +95,13 @@ def memory_task(repo, story_id: str, offset: int = 0, max_chars: int = 20000) ->
         proposal = {}
     target, remaining = memory_build_target(view, proposal, until_scene_id=until)
     if target is None:
-        return {'story_id': story_id, 'stage': STAGE, 'done': True, 'remaining': 0, 'total': total}
+        # LOCATION-ENTRIES (design §4.1): the setting of the places is a task of its own after the memory and never
+        # holds `done`; the chat gets the scenes up to the limit whose `place_setting` would run, in book order.
+        from ..storage.location_setting import setting_skip
+        story = view.get_story(story_id)
+        setting = [s.id for s in scenes if setting_skip(view, story, s) is None]
+        return {'story_id': story_id, 'stage': STAGE, 'done': True, 'remaining': 0, 'total': total,
+                'place_setting_scene_ids': setting}
     cast = view.scenes[target].character_ids
     if proposal.get(target, cast) != cast:  # a saved memory would not make it valid: the scene would stay the target
         raise RevisionConflict(CAST_FIRST)

@@ -95,3 +95,41 @@ test('a deleted location entry asks, and «Так» unchecks the scene',async({p
   await page.locator('.app-dialog').getByRole('button',{name:'Видалити'}).click();
   await acceptAndReturn(page);
 });
+
+// VALID-CARDS (import), spec 2026-12-19 §3: a locations.md file that changes what the scene shows asks the same question
+// once the import is done; a repeat of the file changes nothing shown and asks nothing.
+async function importLocations(page,name,text){
+  await page.locator('.importer').evaluate(e=>e.open=true);
+  await page.locator('#import-sources [name="locations"]').setInputFiles({name,mimeType:'text/plain',buffer:Buffer.from(text)});
+  await page.locator('#import-sources button').click();
+}
+
+test('an imported locations file asks, «Так» unchecks the scene, and a repeat asks nothing',async({page,request})=>{
+  const fixture=await(await request.post('/test-card-invalidation')).json();
+  await page.goto(`/stories/${fixture.story_id}?scene=${fixture.scene_id}&material=memory`);
+  await expect(page.locator('#workspace-scene-status')).toContainText('Валідна');
+  const file='## Пагорб\nЗагальне: Вітряний пагорб над морем.\n';
+  await importLocations(page,'hill.md',file);
+  const dialog=page.locator('.app-dialog');
+  await expect(dialog.locator('#app-dialog-message')).toHaveText('Змінено локації: Пагорб. Позначити залежні сцени як неперевірені? Сцен: 1.');
+  await dialog.getByRole('button',{name:'Так'}).click();
+  await expect(dialog).toBeHidden();
+  await expect(page.locator('#workspace-scene-status')).toContainText('Не перевірено');
+  await expect(page.locator('#import-sources')).not.toHaveAttribute('aria-busy','true');
+  await importLocations(page,'again.md',file);
+  await expect(page.locator('#import-results .import-file-result')).toContainText('again.md');
+  await expect(page.locator('#import-sources')).not.toHaveAttribute('aria-busy','true');
+  await expect(dialog).toHaveCount(0);
+});
+
+test('an imported file naming seven places shows five paths and the rest as a count',async({page,request})=>{
+  const fixture=await(await request.post('/test-card-invalidation')).json();
+  await page.goto(`/stories/${fixture.story_id}?scene=${fixture.scene_id}&material=memory`);
+  const places=['Пагорб','Сад','Ліс','Поле','Річка','Міст','Вежа'];
+  await importLocations(page,'many.md',places.map(p=>`## ${p}\nЗагальне: ${p} вдень.\n`).join(''));
+  const dialog=page.locator('.app-dialog');
+  await expect(dialog.locator('#app-dialog-message')).toHaveText('Змінено локації: Пагорб, Сад, Ліс, Поле, Річка, та ще 2. Позначити залежні сцени як неперевірені? Сцен: 1.');
+  await dialog.getByRole('button',{name:'Ні'}).click();
+  await expect(dialog).toBeHidden();
+  await expect(page.locator('#workspace-scene-status')).toContainText('Валідна');
+});

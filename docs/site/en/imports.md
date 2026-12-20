@@ -14,7 +14,7 @@ The result appears next to the form: how many new scenes and cards were created,
 
 - **Characters:** only new names are added. Existing cards do not change; edit them on the [Characters](characters.md) page.
 - **Scenes:** a duplicate is identified by the author's explicit number: "Scene 2. The meeting" and "Scene 2: Friends" count as one scene. Titles and list positions do not identify duplicates. Sections without a number are added as new scenes every time.
-- **Locations:** entries from the file are added to the place cards; a repeat of the same aspect and text is skipped, and a different text for the floor, walls or ceiling becomes a conflict. The file format is on the [Memory](memory.md#the-locationsmd-file) page.
+- **Locations:** entries from the file are added to the place cards; a repeat of the same aspect and text is skipped, and a different text for the floor, walls or ceiling becomes a conflict. If the file changed what written scenes see, Obscura offers to mark them unchecked. The file format is on the [Memory](memory.md#the-locationsmd-file) page.
 - New scenes go to the end; the existing outline keeps its text.
 
 ## Outline format

@@ -208,9 +208,14 @@ def ensure_port_free(port):
 
 
 def server_env():
-    """Environment for the seed server: our sources first, no provider keys."""
+    """Environment for the seed server: our sources first, no provider keys.
+
+    The OS credential store is replaced with an empty one (null backend): a key stored on this computer would
+    otherwise skip the key step of the first-run wizard. An empty store still reads as available, so the key
+    field looks as it does for a new user, unlike the fail backend that shows "store unavailable".
+    """
     env={k:v for k,v in os.environ.items() if not k.upper().endswith('_API_KEY')}
-    env['PYTHONPATH']=str(ROOT/'src');return env
+    env['PYTHONPATH']=str(ROOT/'src');env['PYTHON_KEYRING_BACKEND']='keyring.backends.null.Keyring';return env
 
 
 def server_command(data,port,env_file):

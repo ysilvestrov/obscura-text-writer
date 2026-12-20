@@ -476,3 +476,109 @@ def test_a_path_of_a_merged_card_is_not_shown_as_new(tmp_path):
     result = proposal(drive(worker, run.id))
     assert 'Хатина' not in gateway.contexts[0].user_text  # a merged card is not in the catalogue
     assert result['locations'][0]['places'] == [{'ref': 'newloc1', 'path': 'Хатина', 'new': False, 'suggested': True}]
+
+
+def start_places(repo, story, gateway, group_words=1000):
+    """A queue run of `scope='places'` (LOCATION-ENTRIES §5) by the plan the author saw."""
+    worker = RunCoordinator(repo, gateway_factory=lambda _: gateway)
+    seen = extract_plan(repo, story.id, group_words, scope='places')['plan_fingerprint']
+    run = worker.enqueue(RunRequest(story_id=story.id, mode='character_extract', group_words=group_words,
+                                    extract_plan_fingerprint=seen, extract_scope='places'), 'extract-places')
+    return worker, run
+
+
+def places_book(tmp_path, plan_words=0):
+    """s1 with prose in the kitchen, s2 with no prose and a plan about the kitchen; the card «Кухня»."""
+    repo, story, scenes = written_book(tmp_path, [prose(600, 'Оля сиділа на кухні. Плитка на підлозі блищала.'), ''],
+                                       memory_role=local_role())
+    plan = 'Кухня: дубовий стіл біля вікна.' + ''.join(' слово' for _ in range(plan_words))
+    repo.update_scene_plan(scenes[1].id, plan, repo.get_scene(scenes[1].id).revision)
+    with repo.write_transaction() as db:
+        (kitchen,) = store.ensure_locations(db, story.id, [('Кухня',)])
+    return repo, story, [repo.get_scene(s.id) for s in scenes], kitchen
+
+
+PLACES = json.dumps({'scenes': [{'scene': 's1', 'locations': ['l1']}], 'entries': [
+    {'scene': 's1', 'place': 'l1', 'aspect': 'floor', 'text': 'плитка', 'quote': 'Плитка на підлозі блищала',
+     'same_as': None, 'source': 'prose'},
+    {'scene': 's2', 'place': 'l1', 'aspect': 'furniture', 'text': 'дубовий стіл', 'quote': 'дубовий стіл біля вікна',
+     'same_as': None, 'source': 'plan'}]}, ensure_ascii=False)
+
+
+@pytest.mark.req('LOCATION-ENTRIES')
+def test_places_run_reads_a_plan_only_scene_end_to_end(tmp_path):
+    repo, story, (s1, s2), kitchen = places_book(tmp_path)
+    gateway = Script(PLACES)
+    worker, run = start_places(repo, story, gateway)
+    run = drive(worker, run.id)
+    assert run.state == 'completed', run.error
+    assert groups(gateway) == [[s1.id, s2.id]]
+    assert 'Кухня: дубовий стіл біля вікна.' in gateway.contexts[0].user_text
+    result = proposal(run)
+    plan = repo.get_version(s2.heads['plan'])
+    assert result['source']['scenes'][s2.id] == {'version_id': None, 'sha256': None, 'plan_version_id': plan.id,
+                                                 'plan_sha256': plan.sha256}
+    assert result['source']['scenes'][s1.id] == {
+        'version_id': s1.heads['prose'], 'sha256': repo.get_version(s1.heads['prose']).sha256,
+        'plan_version_id': None, 'plan_sha256': None}
+    assert [(row['id'], row['scene_id'], row['card_id'], row['aspect'], row['source'], row['selected'])
+            for row in result['entries']] == [('pe1', s1.id, kitchen, 'floor', 'prose', True),
+                                              ('pe2', s2.id, kitchen, 'furniture', 'plan', False)]
+    assert (result['conflicts'], result['entries_repeats'], result['entries_dropped']) == ([], 0, 0)
+    assert (result['cards'], result['casts'], result['protagonist']) == ([], [], None)
+
+
+@pytest.mark.req('LOCATION-ENTRIES')
+def test_places_run_resume_after_unread_plan_change_409(tmp_path):
+    repo, story, (s1, s2), _ = places_book(tmp_path, plan_words=600)
+    holder = {}
+    gateway = Script(EMPTY, EMPTY, during={0: lambda: holder['worker'].pause(holder['run'])})
+    worker, run = start_places(repo, story, gateway)
+    holder.update(worker=worker, run=run.id)
+    assert drive(worker, run.id).state == 'paused'
+    assert run_pending(worker, run.id) == [[s2.id]]
+    repo.update_scene_plan(s2.id, 'Кухня: сосновий стіл.', repo.get_scene(s2.id).revision)
+    with pytest.raises(RevisionConflict, match=EXTRACT_PROSE_CHANGED):
+        worker.resume(run.id)
+    assert worker.get_run(run.id).state == 'paused'
+
+
+def run_pending(worker, run_id):
+    return worker.get_run(run_id).checkpoint['pending']
+
+
+@pytest.mark.req('LOCATION-ENTRIES')
+def test_all_scope_proposal_has_no_entries(tmp_path):
+    repo, story, scenes = book(tmp_path, 600)
+    worker, run = start(repo, story, Script(EMPTY))
+    result = proposal(drive(worker, run.id))
+    assert sorted(result) == ['calls', 'cards', 'casts', 'cost_usd', 'fingerprint', 'locations', 'name_updates',
+                              'partial', 'protagonist', 'scope', 'skipped_scenes', 'source']
+    assert result['scope'] == 'all'
+
+
+@pytest.mark.req('LOCATION-ENTRIES')
+def test_places_run_translates_same_as_of_an_earlier_group(tmp_path):
+    repo, story, scenes = written_book(tmp_path, [prose(600, 'Оля сиділа на кухні.'),
+                                                  prose(600, 'Біля вікна стояв стіл з дуба.')], memory_role=local_role())
+    repo.update_scene_plan(scenes[0].id, 'Кухня: дубовий стіл.', repo.get_scene(scenes[0].id).revision)
+    with repo.write_transaction() as db:
+        (kitchen,) = store.ensure_locations(db, story.id, [('Кухня',)])
+    s1, s2 = (repo.get_scene(s.id) for s in scenes)
+    first = json.dumps({'entries': [{'scene': 's1', 'place': 'l1', 'aspect': 'furniture', 'text': 'дубовий стіл',
+                                     'quote': 'дубовий стіл', 'same_as': None, 'source': 'plan'}]}, ensure_ascii=False)
+    second = json.dumps({'entries': [{'scene': 's2', 'place': 'l1', 'aspect': 'furniture', 'text': 'стіл з дуба',
+                                      'quote': 'стояв стіл з дуба', 'same_as': 'e1', 'source': 'prose'}]},
+                        ensure_ascii=False)
+    gateway = Script(first, second)
+    worker, run = start_places(repo, story, gateway)
+    result = proposal(drive(worker, run.id))
+    assert groups(gateway) == [[s1.id], [s2.id]]
+    assert 'l1: Кухня\n  e1: furniture: дубовий стіл (з плану)' in gateway.contexts[1].user_text
+    # The prose of s2 is proposed before the plan of s1, so it gives the entry and the plan item it named repeats it.
+    assert result['entries'] == [{
+        'id': 'pe1', 'scene_id': s2.id, 'card_id': kitchen, 'path': 'Кухня', 'aspect': 'furniture',
+        'text': 'стіл з дуба', 'quote': 'стояв стіл з дуба', 'source': 'prose', 'selected': True,
+        'sources': [{'scene_id': s2.id, 'quote': 'стояв стіл з дуба', 'kind': 'prose'},
+                    {'scene_id': s1.id, 'quote': 'дубовий стіл', 'kind': 'plan'}]}]
+    assert (result['entries_repeats'], result['entries_dropped']) == (1, 0)

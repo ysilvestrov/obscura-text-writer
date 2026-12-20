@@ -51,7 +51,7 @@ def test_proposal_routes_preview_accept_and_conflicts(tmp_path):
         run = finished_run(repo, story, scenes, cards=[new_card('new1', 'Оля', quote(s1, 'Оля пішла додому'))],
                            casts=[cast(s1, 'new1')])
         body = client.get(url).json()
-        assert body['run_id'] == run.id and body['state'] == 'completed'
+        assert (body['run_id'], body['state'], body['scope']) == (run.id, 'completed', 'all')
         fingerprint = body['proposal']['fingerprint']
         choice = {'run_id': run.id, 'fingerprint': fingerprint, 'cards': [{'key': 'new1', 'names': []}],
                   'casts': [s1.id]}
@@ -68,3 +68,36 @@ def test_proposal_routes_preview_accept_and_conflicts(tmp_path):
         assert client.post(url + '/accept', json=choice).status_code == 409
         assert client.get(url).status_code == 404
         assert [card['name'] for card in client.get(f'/api/stories/{story.id}/characters').json()['cards']] == ['Оля']
+
+
+def plan_only_book(tmp_path):
+    """Scene 1 has a plan and no prose, scene 2 prose and no plan."""
+    repo, story, scenes = written_book(tmp_path, ['', WORDS], memory_role=RoleSettings(
+        provider=ProviderSettings(model='memory'), context_tokens=32768))
+    version = repo.save_version(story.id, scenes[0].id, 'scene_plan', 'Кухня: плитка на підлозі.', [])
+    repo.set_head(scenes[0].id, 'plan', version.id, repo.get_scene(scenes[0].id).revision)
+    return story, scenes
+
+
+@pytest.mark.req('LOCATION-ENTRIES')
+def test_preview_route_accepts_scope(tmp_path):
+    story, scenes = plan_only_book(tmp_path)
+    app = create_app(AppSettings(data_dir=tmp_path))
+    url = f'/api/stories/{story.id}/character-extract/preview'
+    with TestClient(app, base_url='http://127.0.0.1:8765') as client:
+        places = client.post(url, json={'scope': 'places'})
+        assert places.status_code == 200, places.text
+        assert places.json()['groups'] == [[scenes[0].id, scenes[1].id]] and places.json()['skipped'] == []
+        every = client.post(url, json={'scope': 'all'}).json()
+        assert every['groups'] == [[scenes[1].id]]
+        assert every['skipped'] == [{'scene_id': scenes[0].id, 'reason': 'немає завершеної прози'}]
+        assert client.post(url, json={}).json()['plan_fingerprint'] == every['plan_fingerprint']
+
+
+@pytest.mark.req('LOCATION-ENTRIES')
+def test_preview_route_rejects_unknown_scope(tmp_path):
+    story, _ = plan_only_book(tmp_path)
+    app = create_app(AppSettings(data_dir=tmp_path))
+    with TestClient(app, base_url='http://127.0.0.1:8765') as client:
+        response = client.post(f'/api/stories/{story.id}/character-extract/preview', json={'scope': 'people'})
+        assert response.status_code == 422

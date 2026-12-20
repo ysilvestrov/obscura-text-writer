@@ -32,13 +32,17 @@ RANGE_STRANGER = 'Сцена діапазону не належить цьому
 RANGE_TRASHED = 'Кінець діапазону в кошику'
 RANGE_ONLY_EXTRACT = 'Межі діапазону пошуку дозволені лише для пошуку персонажів'
 RANGE_BOTH_ENDS = 'Задайте обидві межі діапазону пошуку'
+PLACES_ONLY_EXTRACT = 'Прохід по місцях дозволений лише для пошуку персонажів'  # LOCATION-ENTRIES §5
+# LOCATION-ENTRIES §4.1: the separate `place_setting` run.
+SETTING_FINGERPRINT_ONLY = 'Відбиток плану обстановки дозволений лише для запису обстановки сцен'
+SETTING_WHOLE_BOOK = 'Запис обстановки сцен належить усьому твору, не окремій сцені'
 IMPACT_REMOVED = 'Перевірку впливу вилучено; скористайтеся валідацією книги'
 
 
 class RunRequest(DomainModel):
     story_id: str
     scene_id: str | None = None
-    mode: Literal['stage','scene','remaining','prepare','rebuild_memory','evaluate','classify','edit_loop','publication_suggest','rewrite','impact','timeline_summary','memory_carry','audit','character_extract','memory_entities','memory_facts','fact_check'] = 'scene'
+    mode: Literal['stage','scene','remaining','prepare','rebuild_memory','evaluate','classify','edit_loop','publication_suggest','rewrite','impact','timeline_summary','memory_carry','audit','character_extract','memory_entities','memory_facts','fact_check','place_setting'] = 'scene'
     # 'audit' (VALID-LINKS): the auditor checks the links of scene_id ('scene', R-44 PR 3) or of the whole book in
     # reading order ('story', R-44 PR 4, scene_id None). The plan fingerprint is that of the preview the author saw:
     # required for 'story', optional for 'scene' (the scene button of PR 3); Worker.enqueue compares a given one.
@@ -56,6 +60,9 @@ class RunRequest(DomainModel):
     # ONBOARDING (spec 2026-12-05 §5): the scene range of the search, both ends inclusive, or neither (the whole book).
     extract_from_scene_id: str | None = Field(default=None,min_length=1,exclude_if=lambda value: value is None)
     extract_until_scene_id: str | None = Field(default=None,min_length=1,exclude_if=lambda value: value is None)
+    # LOCATION-ENTRIES §5: 'places' reads prose and scene plans for setting entries only. Not written while 'all', so
+    # ordinary runs stay readable for an older build.
+    extract_scope: Literal['all','places'] = Field(default='all',exclude_if=lambda value: value=='all')
     # CHARACTER-EXTRACT-S18 (ONBOARDING-CLAUDE §3): the chat client that read the groups of a completed chat search; only the
     # chat session writes it (Worker.enqueue refuses it). Not written while empty, so ordinary runs stay readable.
     external_origin: ExternalOrigin | None = Field(default=None,exclude_if=lambda value: value is None)
@@ -68,6 +75,9 @@ class RunRequest(DomainModel):
     # 'fact_check' (FACT-CHECK): the check of scene_id or of the whole book; `fact_check_again` also asks for scenes checked already.
     fact_check_plan_fingerprint: str | None = Field(default=None,pattern=r'^[a-f0-9]{64}$',exclude_if=lambda value: value is None)
     fact_check_again: bool = Field(default=False,strict=True,exclude_if=lambda value: not value)
+    # 'place_setting' (LOCATION-ENTRIES §4.1, owner decision 2026-12-19): the stage of every scene waiting for its setting;
+    # scene_id None. The plan the author saw; not written while empty, so ordinary runs stay readable for an older build.
+    setting_plan_fingerprint: str | None = Field(default=None,pattern=r'^[a-f0-9]{64}$',exclude_if=lambda value: value is None)
     # 'memory_carry': the model-free carry of a new memory into later journals; scene_id is the first scene to carry.
     # 'impact' (R-28) stays readable for saved runs; Worker.enqueue refuses it (IMPACT_REMOVED, R-44 PR 1).
     impact_plan_fingerprint: str | None = Field(default=None,pattern=r'^[a-f0-9]{64}$')
@@ -134,6 +144,8 @@ class RunRequest(DomainModel):
             raise ValueError(RANGE_ONLY_EXTRACT)
         if (self.extract_from_scene_id is None)!=(self.extract_until_scene_id is None):
             raise ValueError(RANGE_BOTH_ENDS)
+        if self.extract_scope!='all' and self.mode!='character_extract':
+            raise ValueError(PLACES_ONLY_EXTRACT)
         if self.mode=='character_extract' and self.scene_id is not None:
             raise ValueError('Пошук персонажів належить усьому твору, не окремій сцені')
         if self.entities_plan_fingerprint is not None and self.mode!='memory_entities':
@@ -144,6 +156,10 @@ class RunRequest(DomainModel):
             raise ValueError('Відбиток плану доповнення дозволений лише для доповнення пам’яті')
         if (self.fact_check_plan_fingerprint is not None or self.fact_check_again) and self.mode!='fact_check':
             raise ValueError('Відбиток плану й повторна перевірка дозволені лише для перевірки фактів')
+        if self.setting_plan_fingerprint is not None and self.mode!='place_setting':
+            raise ValueError(SETTING_FINGERPRINT_ONLY)
+        if self.mode=='place_setting' and self.scene_id is not None:
+            raise ValueError(SETTING_WHOLE_BOOK)
         if self.audit_scope=='story':
             if self.scene_id is not None:
                 raise ValueError('Валідація книги належить усьому твору, не окремій сцені')

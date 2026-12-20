@@ -46,3 +46,5 @@
   .characters-page .characters-tools { position: static; }
   .characters-page textarea { min-height: 16rem; }
 }
+.locations-page .place-setting { margin-block: 0 24px; }
+.place-setting-dialog ul { padding-left: 1.25rem; }

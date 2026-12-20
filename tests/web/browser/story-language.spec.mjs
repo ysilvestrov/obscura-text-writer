@@ -8,7 +8,7 @@ test('story and scene language in the interface',async({page,request})=>{
   const form=page.locator('#new-story');
   await form.getByLabel('Title').fill('Pier lighthouse');
   await form.getByLabel('Story language').selectOption('en');
-  await form.screenshot({path:`docs/images/story-language-new-${test.info().project.name}.png`});
+  await form.screenshot({path:test.info().outputPath('story-language-new.png')});
   await form.getByRole('button').click();
   await expect(page).toHaveURL(/\/stories\//);
   const storyId=page.url().split('/stories/')[1].split(/[?/#]/)[0];
@@ -40,7 +40,7 @@ test('story and scene language in the interface',async({page,request})=>{
   await expect(page.locator('#story-language-help')).toContainText('is fixed');
   await openWriting();
   await expect(page.locator('#story-language-form')).toBeVisible();
-  await page.screenshot({path:`docs/images/story-language-settings-${test.info().project.name}.png`});
+  await page.screenshot({path:test.info().outputPath('story-language-settings.png')});
 
   await page.goto(`/stories/${storyId}`);
   // Scene settings live in a collapsed panel: open it the way the author does.
@@ -52,7 +52,7 @@ test('story and scene language in the interface',async({page,request})=>{
   await expect(evaluate).toBeDisabled();
   await expect(evaluate).toHaveAttribute('title',/English scenes are not evaluated/);
   await page.evaluate(()=>document.querySelector('#scene-settings select[name=prose_language]')?.scrollIntoView({block:'center'}));
-  await page.screenshot({path:`docs/images/story-language-scene-${test.info().project.name}.png`});
+  await page.screenshot({path:test.info().outputPath('story-language-scene.png')});
   await prose.selectOption('uk');
   await page.locator('#scene-settings').getByRole('button',{name:'Save'}).first().click();
   await expect.poll(async()=>(await(await request.get(`/api/stories/${storyId}`)).json()).scenes[0].prose_language).toBe('uk');

@@ -87,14 +87,20 @@ def publish_import(repo,story_id,expected_revision,publication):
             placed_story,pending,structure_warnings=place_imported(current,active,placed,publication.structured,known)
             repo._save_story(db,placed_story)
         else:pending,structure_warnings=[],[]
-        counts={}
+        counts={};dependents={}
         if publication.locations_markdown is not None:
             # LOCATION-ENTRIES: cards of the paths and the file's entries, in this transaction (a refusal rolls it back).
-            from .locations import import_entries
+            from .locations import _shown_by_scene,import_entries,load_locations
+            before=_shown_by_scene(db,story_id)
             merge=import_entries(db,story_id,publication.locations_markdown)
+            after=_shown_by_scene(db,story_id)
             counts=dict(added_entries=merge.added_entries,conflicts=merge.added_conflicts,skipped_repeats=merge.skipped_repeats)
+            # VALID-CARDS (import), spec 2026-12-19 §2: the same rule as `change_locations`; the cards in file order.
+            places=load_locations(db,story_id)  # not `cards`: that name holds the character cards version above
+            dependents=dict(dependent_scene_ids=[id for id in after if after[id]!=before.get(id)],
+                            changed_locations=[{'id':id,'path':places[id].path} for id in merge.entries])
         metadata.update(created_scene_count=len(created),created_character_count=created_cards,**counts)
         db.execute('INSERT INTO source_files VALUES(?,?,?)',(metadata['id'],story_id,json.dumps(metadata,ensure_ascii=False)))
         if cards:sync_story_cast(repo,db,story_id)
         story=repo._touch_story(db,story_id)
-        return ImportPublicationResult(revision=story.revision,created_scene_ids=created,pending_protagonists=pending,warnings=structure_warnings,**counts)
+        return ImportPublicationResult(revision=story.revision,created_scene_ids=created,pending_protagonists=pending,warnings=structure_warnings,**counts,**dependents)

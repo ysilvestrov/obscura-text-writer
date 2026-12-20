@@ -86,11 +86,11 @@ def test_worker_reports_envelope_warning_without_another_call(tmp_path):
             yield GenerationEvent(type='delta',text='```json\n{"objective":"Мета","beats":["Подія"]}\n```')
             yield GenerationEvent(type='terminal',finish_reason='stop')
     gateway=Gateway();worker=RunCoordinator(repo,lambda _:gateway)
-    from tests.generation.test_worker import wait_until
+    from tests.generation.run_waits import wait_for
     worker.start()
     try:
         run=worker.enqueue(RunRequest(story_id=scene.story_id,scene_id=scene.id,mode='stage',stage='brief'),'fenced')
-        wait_until(lambda:worker.get_run(run.id).state in {'completed','failed'})
+        wait_for(worker,run.id,lambda:worker.get_run(run.id).state in {'completed','failed'})
         current=worker.get_run(run.id)
     finally:worker.stop()
     expected='Знято одну зовнішню обгортку JSON Драматурга; оригінальну відповідь збережено без змін.'

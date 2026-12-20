@@ -103,6 +103,12 @@ export const chatAction=first=>unfinished(first?.chat?.extract)?'extract':'memor
 // Rejected answers in a row after which the page explains the refusals and offers the OpenRouter way.
 export const REJECTED_LIMIT=3;
 
+// LOCATION-ENTRIES §5: the book's one proposal is of the pass over places — the wizard does not review it (no
+// `proposal_pending`) and links to «Локації», where it is reviewed; null otherwise.
+export function placesProposalHref(state){
+  return state?.first?.proposal_scope==='places'&&state?.story?.id?`/stories/${encodeURIComponent(state.story.id)}/locations`:null;
+}
+
 // Step 7 of the Claude way: the rest of the book in Claude, by the same order as step 6 (search, review, ages, memory).
 export function restChatAction(state){
   const chat=state?.rest?.chat;

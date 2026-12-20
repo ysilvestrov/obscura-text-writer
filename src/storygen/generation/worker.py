@@ -1,6 +1,7 @@
 from ..providers.cloud import CLOUD_PROVIDERS
 import logging
 import threading
+from typing import NamedTuple
 
 
 from ..authoring.blueprints import get_role_settings
@@ -111,6 +112,8 @@ class RunCoordinator:
             tasks=[]  # the run is a loop of its own over scenes (facts_run), not a list of scene stages
         elif request.mode=='fact_check':
             tasks=[]  # the run is a loop of its own over scenes (fact_check_run), not a list of scene stages
+        elif request.mode=='place_setting':
+            tasks=[]  # the run is a loop of its own over the pinned scenes (execute_setting_run), not a list of scene stages
         elif request.mode=='memory_carry':
             start=next(s for s in scenes if s.id==request.scene_id)
             tasks=[{'scene_id':s.id,'stage':'memory_carry'} for s in scenes if s.position>=start.position]
@@ -145,6 +148,13 @@ class RunCoordinator:
                         if task['stage']=='memory' and task['scene_id'] not in english:
                             expanded.append({'scene_id':task['scene_id'],'stage':'evaluate','evaluation_mode':'edit_pair'})
                     tasks=expanded
+            # LOCATION-ENTRIES (design §4.1): the memory of a scene with places is followed by its `place_setting`, before
+            # the scene's evaluation; the other skips (unchanged key, no prose, flashback, bible) are decided when it runs.
+            # A scene with the stage applied (a key) and no places now gets the task too: it clears its traces, no call.
+            from .memory_build import setting_scene_ids
+            places=setting_scene_ids(targets,self.repo.get_story(request.story_id))|{s.id for s in targets if s.place_setting_key is not None}
+            tasks=[item for task in tasks for item in ([task,{'scene_id':task['scene_id'],'stage':'place_setting'}]
+                   if task['stage']=='memory' and task['scene_id'] in places else [task])]
         with self.condition:
             existing=self.repo.find_run_by_request_id(request_id)
             if existing:
@@ -193,6 +203,8 @@ class RunCoordinator:
             ):
                 from .entities_plan import ENTITIES_RUNNING
                 raise RevisionConflict(ENTITIES_RUNNING)  # a paused run is not active: it does not block a new one
+            if request.mode == 'place_setting':
+                self._refuse_parallel_setting(request.story_id)
             if request.mode == 'memory_facts':
                 self._refuse_parallel_facts(request.story_id)
             if request.mode == 'fact_check':
@@ -235,6 +247,10 @@ class RunCoordinator:
                         request.fact_check_plan_fingerprint!=readiness.get('plan_fingerprint'):
                     from .fact_check_plan import PLAN_CHANGED as CHECK_PLAN_CHANGED
                     raise RevisionConflict(CHECK_PLAN_CHANGED)
+                if request.mode=='place_setting' and request.setting_plan_fingerprint is not None and \
+                        request.setting_plan_fingerprint!=readiness.get('plan_fingerprint'):
+                    from .setting_plan import SETTING_PLAN_CHANGED
+                    raise RevisionConflict(SETTING_PLAN_CHANGED)
             telemetry={'roles':readiness.get('roles',{}),'calls':readiness.get('calls')} if readiness is not None else None
             if telemetry is not None and readiness.get('evaluator'):
                 telemetry['evaluator']=readiness['evaluator']
@@ -242,7 +258,9 @@ class RunCoordinator:
                 telemetry['cost_bound_usd']=(readiness.get('cost') or {}).get('total_usd')
                 if request.audit_scope=='story':
                     telemetry['scenes']=readiness.get('invalid_scenes')
-            candidate=Run(id=new_id(),story_id=request.story_id,request_id=request_id,request=request,tasks=tasks,planned_telemetry=telemetry,origin=origin)
+            # LOCATION-ENTRIES §4.1: the scenes of the plan the author saw are pinned; a resume goes on with those left.
+            pinned={'pending':readiness['scene_ids']} if request.mode=='place_setting' else None
+            candidate=Run(id=new_id(),story_id=request.story_id,request_id=request_id,request=request,tasks=tasks,planned_telemetry=telemetry,origin=origin,checkpoint=pinned)
             run,created=self.repo.enqueue_run(candidate)
             if created:
                 self.event(run.id,'state',{'state':'queued'})
@@ -367,6 +385,12 @@ class RunCoordinator:
             from .memory_build import MEMORY_BUILD_RUNNING
             raise RevisionConflict(MEMORY_BUILD_RUNNING)
 
+    def _refuse_parallel_setting(self, story_id: str, own_id: str | None = None):
+        """LOCATION-ENTRIES §4.1: one active `place_setting` run per book; a paused run is not active."""
+        if any(r.request.mode == 'place_setting' and r.id != own_id and r.state in MEMORY_BUILD_ACTIVE for r in self.list_runs(story_id)):
+            from .setting_plan import SETTING_RUNNING
+            raise RevisionConflict(SETTING_RUNNING)
+
     def _refuse_parallel_check(self, story_id: str, own_id: str | None = None):
         """FACT-CHECK-S07: one active check per book; a paused run is not active."""
         if any(r.request.mode == 'fact_check' and r.id != own_id and r.state in MEMORY_BUILD_ACTIVE for r in self.list_runs(story_id)):
@@ -391,6 +415,8 @@ class RunCoordinator:
             checking = run.request.mode == 'fact_check' and (run.checkpoint or {}).get('phase') not in {None, 'done'}
             if checking and run.state == 'failed':
                 target = 'cancelled'  # FACT-CHECK: the same
+            if run.request.mode == 'place_setting' and run.state == 'failed':
+                target = 'cancelled'  # LOCATION-ENTRIES §4.1: a failed run keeps its pending scenes; cancelled, it leaves the panel (still resumable)
             if target is None:
                 return run
             if extracting and target == 'cancelled':
@@ -471,6 +497,8 @@ class RunCoordinator:
                 if (run.checkpoint or {}).get('phase') == 'done':
                     raise ValueError(FACTS_DONE)
                 self._refuse_parallel_facts(run.story_id, run.id)
+            if run.request.mode == 'place_setting':
+                self._refuse_parallel_setting(run.story_id, run.id)  # LOCATION-ENTRIES §4.1: the pinned scenes go on
             if run.request.mode == 'fact_check':
                 # FACT-CHECK-S07: a published summary ends the run; an interrupted step is done again from the saved answers.
                 from .fact_check_plan import DONE
@@ -725,6 +753,8 @@ class RunCoordinator:
         if self.get_run(id).request.mode=='fact_check':
             from .fact_check_run import execute
             return execute(self,id)
+        if self.get_run(id).request.mode=='place_setting':
+            return execute_setting_run(self,id)
         while True:
             with self.condition:
                 run=self.get_run(id)
@@ -760,6 +790,9 @@ class RunCoordinator:
                 if self.get_run(id).state=='running':
                     continue
                 return
+            if stage=='place_setting':
+                self._place_setting(run,scene_id)
+                continue  # never stops the run: a cancel or pause is taken at the top of the loop
             if stage in {'classify','publication_suggest','rewrite','timeline_summary'}:
                 if stage=='rewrite':
                     from .assisted_writing import build_rewrite_context
@@ -924,6 +957,37 @@ class RunCoordinator:
                     current.state='pause_requested'
                 self._save(current)
 
+    def _place_setting(self, run: Run, scene_id: str) -> None:
+        """LOCATION-ENTRIES (design §4.1): the stable setting of the scene's places after its memory (`run_place_setting`).
+        A skipped scene's reason is written onto the task. Every failure (context, provider, schema, budget) keeps the
+        scene's memory, leaves the attempt failed and the run goes on with the error as its warning, as for the evaluation
+        after memory; a stale answer is a completed attempt. A cancel during the call leaves the cursor for the loop."""
+        outcome=run_place_setting(self,run,scene_id)
+        if outcome.cancelled:
+            return  # the cursor stays: the loop cancels the run
+        if outcome.skipped is not None:
+            with self.condition:
+                current=self.get_run(run.id)
+                current.tasks[current.cursor]['skipped']=outcome.skipped
+                current.cursor+=1
+                self._save(current)
+                self.event(run.id,'reused',{'stage':'place_setting','scene_id':scene_id,'skipped':outcome.skipped})
+            return
+        with self.condition:
+            current=self.get_run(run.id)
+            self._setting_warnings(current,scene_id,[*outcome.warnings,*([outcome.error] if outcome.error else [])])
+            current.cursor+=1
+            if self.cancel_event.is_set():
+                current.state='cancellation_requested'
+            self._save(current)
+
+    def _setting_warnings(self, current: Run, scene_id: str, lines: list[str]) -> None:
+        """The scene's `place_setting` warnings go into the run's warning and a `context_warning` event (not saved here)."""
+        lines=[line for text in lines for line in text.splitlines() if line]
+        if lines:
+            current.warning=merge_warnings(current.warning,lines)
+            self.event(current.id,'context_warning',{'warnings':lines,'stage':'place_setting','scene_id':scene_id})
+
     def _evaluate(self, run: Run) -> None:
         from ..evaluation.story_adapter import execute_evaluation, runtime_evaluation_settings
         if runtime_evaluation_settings(self.repo,run.story_id).policy=='off':
@@ -946,3 +1010,153 @@ class RunCoordinator:
                     self.event(run.id,'evaluation_skipped',{'scene_id':task['scene_id'],'reason':ENGLISH_NOT_EVALUATED})
                 return
         execute_evaluation(self,run)
+
+
+# LOCATION-ENTRIES (design §4.1): the failures of a `place_setting` call that belong to its scene — the answer (schema,
+# empty, cut, degenerate), a refusal through the content and a model policy block over the scene's rating. Any other
+# failure of the call (the provider, the network, the budget, the configuration) is not the scene's: the separate run stops on it.
+SCENE_SETTING_FAILURES=frozenset({'protocol','empty_output','output_limit','degenerate_output','refusal_content',
+                                  'refusal_unknown','model_policy'})
+SETTING_NOT_RECORDED='Обстановку місць не записано'
+
+
+class SettingOutcome(NamedTuple):
+    """What one `place_setting` of a scene did. `skipped`: the `setting_skip` reason, no call was made. `warnings` and
+    `error`: lines «Сцена «<назва>»: <текст>» (the stage's warnings, and the failure). `stop`: the failure is not the
+    scene's (provider, network, budget). `cancelled`: a cancel interrupted the call, the scene is not handled."""
+    skipped: str | None = None
+    warnings: tuple[str, ...] = ()
+    error: str | None = None
+    stop: bool = False
+    cancelled: bool = False
+
+
+def _scene_lines(repo, scene_id: str, texts: list[str]) -> list[str]:
+    """The stage's warnings name their scene, as the other scene warnings do («Сцена «<назва>»: <текст>»); the UI
+    translates the text after the title through the catalog (`place_setting.server.scene_warning`)."""
+    try:title=repo.get_scene(scene_id).title
+    except KeyError:title=None
+    if title is None:return [line for text in texts for line in text.splitlines() if line]
+    return [f'Сцена «{title}»: {line}' for text in texts for line in text.splitlines() if line]
+
+
+def run_place_setting(coordinator, run: Run, scene_id: str) -> SettingOutcome:
+    """LOCATION-ENTRIES (design §4.1): the `place_setting` of one scene — the one implementation for the memory pipeline
+    and the separate `place_setting` run. A scene `setting_skip` names is skipped with no model call (the caller saves its
+    progress, then emits the `reused` event with the reason); a scene with a key skipped for `no_places`, `flashback` or `bible` first loses its traces
+    (`clear_scene_setting`). Nothing of the run is saved here: the caller moves its cursor or its pending list."""
+    from ..billing.models import BudgetError
+    from ..storage.location_setting import (SKIP_BIBLE, SKIP_FLASHBACK, SKIP_NO_PLACES, SceneGone, clear_scene_setting,
+                                            setting_skip)
+    from .setting_context import SCENE_GONE
+    repo=coordinator.repo
+    id=run.id
+    error=None
+    attempt=None
+    reason=None
+    stop=False
+    try:
+        view=repo.context_view(run.story_id)
+        try:
+            scene=view.get_scene(scene_id)
+        except KeyError:
+            raise ValueError(SCENE_GONE) from None
+        reason=setting_skip(view,view.get_story(run.story_id),scene)
+        if reason in (SKIP_NO_PLACES,SKIP_FLASHBACK,SKIP_BIBLE) and scene.place_setting_key is not None:
+            try:
+                clear_scene_setting(repo,run.story_id,scene_id)
+            except SceneGone:
+                raise ValueError(SCENE_GONE) from None
+        if reason is None:
+            roles=get_role_settings(repo,run.story_id)
+            if 'memory' not in roles:
+                raise ValueError('Роль не налаштовано')
+            context=build_context(repo,scene_id,'place_setting',roles['memory'],view=view)
+    except ValueError as exc:  # a trashed scene, ContextOverflow, the rating guard, an unset role
+        error=str(exc)
+    except Exception:  # an unreadable prose file or card: the scene's memory stays and the run goes on
+        logging.getLogger(__name__).exception('Контекст place_setting сцени %s запуску %s не зібрано',scene_id,id)
+        error=SETTING_NOT_RECORDED
+    if reason is not None and error is None:
+        return SettingOutcome(skipped=reason)  # the caller saves its progress, then emits the `reused` event
+    if error is None:
+        coordinator.event(
+            id,
+            'stage_started',
+            {'stage':'place_setting','scene_id':scene_id,'model':context.settings.provider.model,'provider':context.settings.provider.provider,'estimated_tokens':context.estimated_tokens,'streaming':streams('place_setting',context.settings,context)}
+        )
+        def own_attempts():
+            return [a.id for a in repo.list_attempts(run.story_id,id) if a.stage=='place_setting' and a.scene_id==scene_id]
+        earlier=set(own_attempts())  # a resume may follow a failed attempt of this scene: its error is not this call's
+        try:
+            attempt=execute_stage(
+                repo,
+                scene_id,
+                'place_setting',
+                context,
+                coordinator.gateway_factory(context.settings.provider),
+                coordinator.cancel_event,
+                lambda text:coordinator.event(id,'delta',{'text':text,'stage':'place_setting','scene_id':scene_id}),
+                id,
+                task_cursor=run.cursor
+            )
+        except Exception as exc:
+            if coordinator.cancel_event.is_set():
+                return SettingOutcome(cancelled=True)
+            if isinstance(exc,ValueError):  # ModelPolicyBlocked, a budget refusal and other refusals before the call
+                error=str(exc)
+                stop=isinstance(exc,BudgetError)
+            else:  # a broken stream or provider saves its attempt failed with its error before the raise
+                logging.getLogger(__name__).exception('Етап place_setting сцени %s запуску %s перервано',scene_id,id)
+                saved=[repo.get_attempt(a) for a in own_attempts() if a not in earlier]
+                error=(saved[-1].error if saved else None) or SETTING_NOT_RECORDED
+                stop=True
+    warnings=[]
+    if attempt is not None:
+        warnings=attempt.context.get('broken_text_warnings',[])+attempt.context.get('model_retirement_warnings',[])
+        coordinator.event(
+            id,
+            'stage_finished',
+            {'attempt_id':attempt.id,'state':attempt.state,'usage':attempt.usage,'finish_reason':attempt.finish_reason}
+        )
+        if attempt.state=='cancelled' and coordinator.cancel_event.is_set():
+            return SettingOutcome(cancelled=True)
+        if attempt.state!='completed':
+            error=attempt.error or SETTING_NOT_RECORDED
+            stop=(attempt.context.get('place_setting_failure') or {}).get('category') not in SCENE_SETTING_FAILURES
+    return SettingOutcome(warnings=tuple(_scene_lines(repo,scene_id,warnings)),
+                          error='\n'.join(_scene_lines(repo,scene_id,[error])) if error is not None else None,stop=stop)
+
+
+def execute_setting_run(coordinator, run_id: str) -> None:
+    """LOCATION-ENTRIES (design §4.1 «Окремий запуск `place_setting`»): the `place_setting` of every scene pinned in the
+    checkpoint when the run was queued (`pending`), in book order. Before each scene `setting_skip` is checked again: a
+    scene that no longer takes the stage is skipped with no call. A scene's failure is a warning «Сцена «<назва>»: …» and
+    the run goes on; a failure that is not the scene's (provider, network, budget) stops the run `failed` with the scene
+    still pending, so a resume asks it again. A cancel or a pause is taken between scenes; a cancelled call leaves its
+    scene pending."""
+    from .extract_run import _cancelling, _finish
+    while True:
+        with coordinator.condition:
+            run=coordinator.get_run(run_id)
+            if _cancelling(coordinator,run):
+                return _finish(coordinator,run,'cancelled')
+            if run.state in {'pause_requested','paused'}:
+                return _finish(coordinator,run,'paused')
+            pending=(run.checkpoint or {}).get('pending',[])
+            if not pending:
+                return _finish(coordinator,run,'completed')
+        scene_id=pending[0]
+        outcome=run_place_setting(coordinator,run,scene_id)
+        with coordinator.condition:
+            current=coordinator.get_run(run_id)
+            if outcome.cancelled:
+                return _finish(coordinator,current,'cancelled')
+            if outcome.stop:
+                coordinator._setting_warnings(current,scene_id,list(outcome.warnings))
+                return _finish(coordinator,current,'failed',outcome.error)
+            coordinator._setting_warnings(current,scene_id,[*outcome.warnings,*([outcome.error] if outcome.error else [])])
+            current.checkpoint={**current.checkpoint,'pending':current.checkpoint['pending'][1:]}
+            coordinator._save(current)
+            if outcome.skipped is not None:
+                coordinator.event(run_id,'reused',{'stage':'place_setting','scene_id':scene_id,'skipped':outcome.skipped})

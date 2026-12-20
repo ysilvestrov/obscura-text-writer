@@ -33,7 +33,7 @@ view=progressText(gen,{...base,bound_usd:null,scene:{id:'s5',index:3,total:10},s
 assert.equal(view.title,'Сцена 3 з 10, етап: чернетка');assert.equal(view.step,'');
 // Every task stage of the server has a label; an unknown id keeps its raw name.
 for(const [stage,label] of [['prepare','підготовка структури'],['rewrite','переписування за коментарями'],['classify','класифікація змін'],
-  ['publication_suggest','пропозиція картки публікації'],['timeline_summary','підсумок хронології']])
+  ['publication_suggest','пропозиція картки публікації'],['timeline_summary','підсумок хронології'],['place_setting','Обстановка місць']])
   assert.equal(progressText(gen,{...base,scene:null,step:{stage}},scenes).title,`Етап: ${label}`);
 for(const [mode,label] of [['memory_facts','Доповнити пам’ять'],['fact_check','Перевірити факти']])assert.equal(progressText({request:{mode}},{...base,scene:null,step:null},scenes).title,label);
 // A run without tasks is named before its first call too, never «Етап: ».

@@ -15,6 +15,7 @@ RUN_MODE_WRITES: dict[str,bool|None]={
     'stage':None,'scene':True,'remaining':True,'edit_loop':True,'rewrite':True,
     'prepare':False,'rebuild_memory':False,'memory_carry':False,'evaluate':False,'classify':False,'publication_suggest':False,
     'timeline_summary':False,'audit':False,'character_extract':False,'memory_entities':False,'memory_facts':False,'fact_check':False,
+    'place_setting':False,  # LOCATION-ENTRIES §4.1: writes setting entries into the location cards, no prose
     'impact':False,  # removed (R-44 PR 1): Worker.enqueue refuses it anyway
 }
 

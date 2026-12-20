@@ -1,18 +1,24 @@
 """CHARACTER-EXTRACT (R-51): executor settings, context bundle and the `character_extract` stage."""
 import json
 import threading
+from importlib.resources import files
 
 import pytest
 
 from storygen.authoring.blueprints import get_role_settings, save_role_settings
 from storygen.characters.extract import (
-    CatalogueCard, ExtractState, SKIP_CONTEXT_LIMIT, SKIP_INPUT_LIMIT, SceneProse, catalogue_text, short_ids)
+    EXTRACT_SCHEMA, CatalogueCard, CatalogueLocation, ExtractResponse, ExtractState, SKIP_CONTEXT_LIMIT, SKIP_INPUT_LIMIT,
+    SceneProse, catalogue_text, short_ids)
 from storygen.domain import SceneCreate, StoryCreate
 from storygen.generation.extract_context import NO_MEMORY_ROLE, build_extract_context, resolve_extractor
 from storygen.generation.stages import execute_stage
+from storygen.language import load_prompt
 from storygen.providers.models import ProviderSettings, RoleSettings
 from storygen.providers.streaming import GenerationEvent
+from storygen.providers.requests import strict_schema
 from storygen.storage.repository import Repository
+from tests.generation.test_location_context import lid, setup
+from tests.storage.test_location_setting_store import author, put
 
 PROSE = ['Іванка йшла лісом. Анничка сміялася: «Ходімо додому, мамо!»', 'Мирон приніс воду з колодязя.']
 
@@ -176,3 +182,137 @@ def test_empty_stop_fails_attempt(tmp_path):
 def test_truncated_output_fails_attempt(tmp_path):
     attempt = run_stage(tmp_path, '{"new_cards": [', finish_reason='length')
     assert attempt.state == 'failed' and attempt.context['extract_failure']['category'] == 'output_limit'
+
+
+# ---------------------------------------------------------------- LOCATION-ENTRIES §5: the pass over places
+
+PLACES_PROSE = 'На кухні світла плитка.'
+PLACES_PLAN = 'Кухня: дубовий стіл.'
+
+
+def places_case(tmp_path, role=None, language='uk', prose=PLACES_PROSE, catalogue=()):
+    """«Ранок» in Дім / Кухня with prose and plan; the kitchen card has one entry, a run proposed another."""
+    repo, story, scene, _ = setup(tmp_path, beats='Локація: Дім / Кухня', language=language)
+    kitchen = lid(story, 'Дім', 'Кухня')
+    put(repo, story, kitchen, author('le_tile', 'floor', 'світла плитка'))
+    save_role_settings(repo, story.id, 'memory', role or memory_role(), repo.get_story(story.id).revision)
+    prose_id = repo.save_version(story.id, scene.id, 'manual', prose, []).id if prose else None
+    plan = repo.save_version(story.id, scene.id, 'scene_plan', PLACES_PLAN, [])
+    group = [SceneProse(scene.id, prose_id, prose, plan.id, PLACES_PLAN)]
+    state = ExtractState(catalogue=list(catalogue), scene_order=[scene.id],
+                         locations=[CatalogueLocation(ref=lid(story, 'Дім'), path='Дім', existing=True),
+                                    CatalogueLocation(ref=kitchen, path='Дім / Кухня', existing=True)],
+                         entries=[{'key': 'pr1', 'scene': scene.id, 'place': kitchen, 'aspect': 'furniture',
+                                   'text': 'дубовий стіл', 'quote': 'дубовий стіл', 'source': 'plan', 'same_as': None}])
+    cards, scenes = short_ids(state, [scene.id])
+    return repo, story, group, state, scenes, cards
+
+
+PLACES_USER = ('Каталог локацій:\nl1: Дім\nl2: Дім / Кухня\n  e1: floor: світла плитка\n  e2: furniture: дубовий стіл (з плану)\n\n'
+               'Сцени:\n[s1]\nПроза:\nНа кухні світла плитка.\nПлан:\nКухня: дубовий стіл.')
+
+
+@pytest.mark.req('LOCATION-ENTRIES')
+def test_places_context_shows_plan_and_entries(tmp_path):
+    c = places_case(tmp_path)
+    bundle = build(c, resolve_extractor(get_role_settings(c[0], c[1].id), 'places'), scope='places')
+    group = c[2]
+    assert bundle.user_text == PLACES_USER
+    assert bundle.system_text == load_prompt('character_places_v1', 'uk')
+    assert bundle.fragments == {'extract_scene_ids': json.dumps([group[0].scene_id]), 'extract_scope': 'places',
+                                'extract_entries': json.dumps({'e1': 'le_tile', 'e2': 'pr1'})}
+    assert bundle.input_refs == [group[0].version_id, group[0].plan_version_id]
+    assert (bundle.stage, bundle.policy_role, bundle.settings.max_output_tokens) == ('character_extract', 'memory', 16000)
+
+
+@pytest.mark.req('LOCATION-ENTRIES')
+def test_places_context_has_no_character_catalogue(tmp_path):
+    bundle = build(places_case(tmp_path, catalogue=[CatalogueCard(ref='card-1', name='Анна', existing=True)]),
+                   scope='places')
+    assert bundle.user_text == PLACES_USER
+
+
+@pytest.mark.req('LOCATION-ENTRIES')
+def test_places_context_leaves_out_missing_prose_in_english(tmp_path):
+    c = places_case(tmp_path, language='en', prose='')
+    bundle = build(c, scope='places')
+    assert bundle.user_text == ('Location catalogue:\nl1: Дім\nl2: Дім / Кухня\n  e1: floor: світла плитка\n'
+                                '  e2: furniture: дубовий стіл (from plan)\n\nScenes:\n[s1]\nPlan:\nКухня: дубовий стіл.')
+    assert bundle.system_text == load_prompt('character_places_v1', 'en')
+    assert bundle.input_refs == [c[2][0].plan_version_id]  # a scene read by its plan only
+
+
+@pytest.mark.req('LOCATION-ENTRIES')
+def test_places_reserve_adds_to_the_book_catalogue(tmp_path):
+    bundle = build(places_case(tmp_path), scope='places', reserve_chars=12)
+    # the book's cards with their entries as the run starts them (no proposals yet), then the reserve for what it adds
+    assert bundle.user_text == ('Каталог локацій:\nl1: Дім\nl2: Дім / Кухня\n  e1: floor: світла плитка\nl3: Ліс\n'
+                                + 'а' * 12 + '\n\nСцени:\n[s1]\nПроза:\nНа кухні світла плитка.\n'
+                                'План:\nКухня: дубовий стіл.')
+    assert bundle.fragments['extract_entries'] == '{}'
+
+
+@pytest.mark.req('LOCATION-ENTRIES')
+def test_places_request_uses_the_places_schema(tmp_path):
+    role = RoleSettings(provider=ProviderSettings(provider='local', model='fake', response_mode='json_schema'),
+                        context_tokens=65536)
+    c = places_case(tmp_path, role)
+    schema = build(c, scope='places').api_request['response_format']['json_schema']
+    assert (schema['name'], schema['strict']) == ('character_extract', True)
+    assert schema['schema']['required'] == ['scenes', 'entries']
+    assert schema['schema']['properties']['entries']['maxItems'] == 120
+    assert schema['schema']['$defs']['PlaceItem']['required'] == [
+        'place', 'aspect', 'text', 'quote', 'same_as', 'scene', 'source']
+    assert schema['schema']['$defs']['PlaceScene']['required'] == ['scene', 'locations']
+    every = build(c).api_request['response_format']['json_schema']['schema']
+    assert every == strict_schema(ExtractResponse)
+
+
+def run_places_stage(tmp_path, text):
+    c = places_case(tmp_path)
+    return execute_stage(c[0], c[2][0].scene_id, 'character_extract', build(c, scope='places'), Gateway(text),
+                         threading.Event(), lambda _: None)
+
+
+@pytest.mark.req('LOCATION-ENTRIES')
+def test_places_stage_parses_places_response(tmp_path):
+    answer = {'scenes': [{'scene': 's1', 'locations': ['l2']}],
+              'entries': [{'place': 'l2', 'aspect': 'floor', 'text': 'світла плитка', 'quote': 'світла плитка',
+                           'same_as': 'e1', 'scene': 's1', 'source': 'prose'}]}
+    attempt = run_places_stage(tmp_path, json.dumps(answer, ensure_ascii=False))
+    assert (attempt.state, attempt.error, attempt.result_version_id) == ('completed', None, None)
+    assert attempt.context['extract_response'] == answer
+
+
+@pytest.mark.req('LOCATION-ENTRIES')
+def test_places_stage_rejects_an_answer_of_all(tmp_path):
+    answer = {'new_cards': [], 'card_updates': [], 'scenes': [], 'protagonist_candidates': []}
+    attempt = run_places_stage(tmp_path, json.dumps(answer))
+    assert (attempt.state, attempt.error) == ('failed', EXTRACT_SCHEMA)
+    assert attempt.context['extract_failure'] == {'category': 'protocol', 'message': EXTRACT_SCHEMA}
+
+
+@pytest.mark.req('LOCATION-ENTRIES')
+@pytest.mark.parametrize('language, example', [('uk', '"Нове місце / Вужче"'), ('en', '"New place / Narrower"')])
+def test_places_prompt_files_exist_uk_en(language, example):
+    text = load_prompt('character_places_v1', language)
+    assert text == files('storygen.generation').joinpath(
+        'resources', f'character_places_{language}_v1.txt').read_text(encoding='utf-8')
+    assert text.splitlines()[-2:] == [
+        f'{{"scenes":[{{"scene":"s3","locations":["l2",{example}]}}],',
+        ' "entries":[{"place":"l1","aspect":"floor","text":"...","quote":"...","same_as":null,"scene":"s3",'
+        '"source":"prose"}]}']
+
+
+@pytest.mark.req('LOCATION-ENTRIES')
+def test_places_fingerprint_covers_the_entry_map(tmp_path):
+    """The same request with `e2` standing for another proposed entry is another task: a chat answer's `same_as` would
+    resolve differently."""
+    c = places_case(tmp_path)
+    first = build(c, scope='places')
+    c[3].entries[0]['key'] = 'pr7'
+    second = build(c, scope='places')
+    assert second.api_request == first.api_request
+    assert (first.fragments['extract_entries'], second.fragments['extract_entries']) == (
+        json.dumps({'e1': 'le_tile', 'e2': 'pr1'}), json.dumps({'e1': 'le_tile', 'e2': 'pr7'}))
+    assert second.fingerprint != first.fingerprint

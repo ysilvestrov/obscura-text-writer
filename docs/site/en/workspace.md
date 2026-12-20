@@ -125,7 +125,8 @@ In a story with the **I write the prose** mode the prose is yours. Models can dr
 - On the **Prose** tab the main button updates the scene memory, as in the other modes. Its tooltip shows what the Archivist's model receives ([what the model receives](memory.md#what-the-model-receives)).
 - Proposals of the Copyeditor model made before the mode change cannot be applied; a human editor's edits imported from a file can.
 - Obscura also checks the mode on its side: a run that writes prose is refused with the message: The story is in the "I write the prose" mode: models do not write prose. Change the mode in the story settings. If you change the mode while a model is writing a draft, its answer is not saved, and the run stops with this reason.
-- A chat client in such a story can produce the scene brief and memory, but not a draft or an edit ([Chat clients (MCP)](mcp.md#who-writes-the-texts)).
+- A chat client in such a story can produce the scene brief, the memory and the place setting ([Memory](memory.md#setting-from-the-scene-prose)), but not a draft or an edit ([Chat clients (MCP)](mcp.md#who-writes-the-texts)).
+- The [place settings search](memory.md#searching-for-place-settings) and the [**Record the setting of scenes**](memory.md#recording-the-setting-of-scenes) button on the **Locations** page work in this mode too: the Archivist model writes only the location cards, not the prose.
 
 The mode does not prove authorship to third parties: it only keeps Obscura models and the chat from writing the prose of this story. Versions written by models before the mode change stay in the history.
 
