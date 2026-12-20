@@ -16,6 +16,42 @@
       "tests": [
         "tests/billing/test_ledger.py::test_expired_tariff_and_manual_source_required"
       ]
+    },
+    {
+      "id": "BUDGET-001-S03",
+      "requirement": "BUDGET-001",
+      "scope": "Перегляд етапу й пакета має межу. Перевірка зазначеного сценарію; не є доказом усієї вимоги або літературного допуску.",
+      "tests": [
+        "tests/generation/test_audit_cost.py::test_plan_bound_sums_each_call_at_its_role_limits",
+        "tests/generation/test_audit_cost.py::test_plan_bound_local_calls_cost_nothing_and_give_no_reason",
+        "tests/generation/test_audit_cost.py::test_plan_bound_of_no_calls_is_zero",
+        "tests/generation/test_run_preview_cost.py::test_memory_stage_is_one_call",
+        "tests/generation/test_run_preview_cost.py::test_remaining_prices_every_scene_of_the_batch",
+        "tests/generation/test_run_preview_cost.py::test_local_roles_have_no_usd_and_no_reason"
+      ]
+    },
+    {
+      "id": "BUDGET-001-S04",
+      "requirement": "BUDGET-001",
+      "scope": "Повтор рахує решту від курсора. Перевірка зазначеного сценарію; не є доказом усієї вимоги або літературного допуску.",
+      "tests": [
+        "tests/generation/test_readiness_resume_cost.py::test_rebuild_memory_repeat_prices_the_memory_calls_left",
+        "tests/generation/test_readiness_resume_cost.py::test_scene_resume_at_the_edit_prices_edit_and_memory",
+        "tests/generation/test_readiness_resume_cost.py::test_refused_resume_for_the_missing_limit_prices_the_whole_tail",
+        "tests/generation/test_readiness_resume_cost.py::test_character_extract_resume_keeps_the_price_of_the_checkpoint"
+      ]
+    },
+    {
+      "id": "BUDGET-001-S05",
+      "requirement": "BUDGET-001",
+      "scope": "Застарілий тариф оновлюється на перегляді. Перевірка зазначеного сценарію; не є доказом усієї вимоги або літературного допуску.",
+      "tests": [
+        "tests/billing/test_stale_refresh.py::test_stale_official_tariff_gets_catalog_prices_for_24_hours",
+        "tests/billing/test_stale_refresh.py::test_failure_is_remembered_for_600_seconds",
+        "tests/billing/test_stale_refresh.py::test_stale_manual_tariff_is_not_replaced",
+        "tests/web/test_preview_refreshes_tariff.py::test_stale_tariff_is_refreshed_and_the_preview_is_priced",
+        "tests/web/test_preview_refreshes_tariff.py::test_dead_catalog_leaves_the_stale_price_reason"
+      ]
     }
   ]
 }
