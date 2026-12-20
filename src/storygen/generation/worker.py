@@ -52,7 +52,9 @@ def retry_failed_text(error: str | None) -> str:
         return error.replace('Автоматичного повтору немає.',RETRY_FAILED,1)
     if '; автоматичного повтору немає' in error:
         return error.replace('; автоматичного повтору немає','; повтор після паузи теж не вдався')
-    return f'{error} {RETRY_FAILED}' if error else RETRY_FAILED
+    if not error:
+        return RETRY_FAILED
+    return f'{error} {RETRY_FAILED}' if error.endswith(('.','!','?')) else f'{error}. {RETRY_FAILED}'
 
 
 class RunCoordinator:

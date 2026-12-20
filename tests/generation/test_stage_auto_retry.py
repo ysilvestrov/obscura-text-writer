@@ -2,6 +2,7 @@
 
 TODO(spec 2026-12-20-stage-auto-retry §6): requirement IDs and req markers come with the spec text (plan task 4)."""
 import json
+import threading
 
 import pytest
 
@@ -258,12 +259,47 @@ def test_pause_during_the_wait_keeps_the_retry_for_the_repeat_the_author_asks(tm
     assert events(coordinator, id, 'auto_retry') == [{'scene_id': scene, 'stage': 'brief'}]
 
 
+class SliceWatch(threading.Event):
+    """The coordinator's cancel event: records every timed wait and calls `act(id)` inside it, as the author's click
+    during the retry pause would."""
+    def __init__(self, act, id):
+        super().__init__()
+        self.act, self.id, self.timeouts = act, id, []
+
+    def wait(self, timeout=None):
+        self.timeouts.append(timeout)
+        self.act(self.id)
+        return super().wait(timeout)
+
+
+def test_pause_inside_a_slice_of_the_wait_ends_the_wait_after_that_slice(tmp_path):
+    repo, story, [scene] = book(tmp_path)
+    coordinator, id, script = started(repo, brief_request(story, scene), [cut, ok], wait=30.0)
+    coordinator.cancel_event = watch = SliceWatch(coordinator.pause, id)
+    coordinator._execute(id)
+    run = coordinator.get_run(id)
+    assert (run.state, run.error, run.auto_retried) == ('paused', None, [])
+    assert watch.timeouts == [0.5]
+    assert len(script.calls) == 1
+
+
+def test_cancel_inside_a_slice_of_the_wait_stops_without_a_second_call(tmp_path):
+    repo, story, [scene] = book(tmp_path)
+    coordinator, id, script = started(repo, brief_request(story, scene), [cut, ok], wait=30.0)
+    coordinator.cancel_event = watch = SliceWatch(coordinator.cancel, id)
+    coordinator._execute(id)
+    run = coordinator.get_run(id)
+    assert (run.state, run.auto_retried) == ('cancelled', [])
+    assert watch.timeouts == [0.5]
+    assert [a.state for a in repo.list_attempts(story.id, id)] == ['failed']
+
+
 def test_a_retry_refused_by_the_budget_stops_with_the_budget_text(tmp_path):
     repo, story, [scene] = book(tmp_path)
     coordinator, id, script = started(repo, brief_request(story, scene), [invalid, refused('budget', message=BUDGET)])
     coordinator._execute(id)
     run = coordinator.get_run(id)
-    assert (run.state, run.error, run.auto_retried) == ('failed', BUDGET + ' Повтор після паузи теж не вдався.', [scene])
+    assert (run.state, run.error, run.auto_retried) == ('failed', BUDGET + '. Повтор після паузи теж не вдався.', [scene])
     assert len(script.calls) == 2
 
 
@@ -271,7 +307,8 @@ def test_a_retry_refused_by_the_budget_stops_with_the_budget_text(tmp_path):
     ('Обрив потоку. Автоматичного повтору немає.', 'Обрив потоку. Повтор після паузи теж не вдався.'),
     ('Помилка пам’яті: поле. Оригінальну відповідь збережено; автоматичного повтору немає.',
      'Помилка пам’яті: поле. Оригінальну відповідь збережено; повтор після паузи теж не вдався.'),
-    ('Ліміт бюджету вичерпано', 'Ліміт бюджету вичерпано Повтор після паузи теж не вдався.'),
+    ('Немає повної відповіді з finish_reason=stop', 'Немає повної відповіді з finish_reason=stop. Повтор після паузи теж не вдався.'),
+    ('Модель недоступна!', 'Модель недоступна! Повтор після паузи теж не вдався.'),
     ('Стиліст повернув порожню відповідь. Автоматичного повтору немає. Прийняття недоступне; поточний текст не змінено.',
      'Стиліст повернув порожню відповідь. Повтор після паузи теж не вдався. Прийняття недоступне; поточний текст не змінено.'),
     ('', 'Повтор після паузи теж не вдався.'),
