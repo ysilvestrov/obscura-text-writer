@@ -121,7 +121,8 @@ def readiness(repo,request,run=None,view=None):
             completed=next((a for a in reversed(attempts) if completed_pass(a,run)),None)
             local_stop=completed and (completed.context.get('edit_loop_stop') or repo.get_version(completed.result_version_id).sha256 in progress(run)['seen_hashes'])
             if progress(run).get('stop_reason') or len(attempts)>=request.edit_pass_limit or local_stop or recoverable_failed_pass(repo,run):
-                result.update(ready=True,calls=0)
+                from .audit_cost import plan_bound
+                result.update(ready=True,calls=0,cost=plan_bound(repo,[]))  # BUDGET-001: no call left, nothing to price
                 return result
         settings=role(repo,request.story_id)
         result['roles']={'editor':settings.provider.model_dump(include={'provider','model'})}

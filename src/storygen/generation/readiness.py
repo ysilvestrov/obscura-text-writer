@@ -424,6 +424,7 @@ def pending_preview(repo,run):
             if not result['ready']:return result
         settings=get_role_settings(repo,run.story_id)
         result.update(roles={},calls=0,evaluator=None)
+        planned=[];evaluated_calls=0;priced_story=repo.get_story(run.story_id)  # BUDGET-001: priced from the same tasks as `calls`
         for task in tasks:
             if task['stage']=='evaluate':
                 from ..evaluation.story_adapter import runtime_evaluation_settings, build_evaluation_case
@@ -438,6 +439,7 @@ def pending_preview(repo,run):
                     continue
                 if task is first:build_evaluation_case(repo,run.story_id,task.get('scene_id'),task.get('evaluation_mode',run.request.evaluation_mode))
                 result['evaluator']=evaluation.config.model_dump(include={'provider','model'})
+                evaluated_calls+=1;evaluator_config=evaluation.config
             elif task['stage']=='place_setting':  # LOCATION-ENTRIES: the memory role with the built-in prompt
                 if 'memory' not in settings or not settings['memory'].provider.model.strip():raise ValueError('Роль не налаштовано: memory')
                 result['roles']['memory']=settings['memory'].provider.model_dump(include={'provider','model'})
@@ -446,6 +448,7 @@ def pending_preview(repo,run):
                 try:scene=repo.get_scene(task['scene_id'])
                 except KeyError:continue  # a scene that is gone: the task ends with a warning, no call
                 if scene.id not in setting_scene_ids([scene],repo.get_story(run.story_id)):continue
+                planned.append(planned_call(settings,'place_setting',priced_story,None))
             else:
                 name=STAGE_ROLES[task['stage']]
                 if name not in settings or not settings[name].provider.model.strip():raise ValueError('Роль не налаштовано: '+name)
@@ -463,8 +466,15 @@ def pending_preview(repo,run):
                     result['roles']['writer_low_rating']=role.low_rating_variant.provider.model_dump(include={'provider','model'})
             if task.get('editor_loop'):
                 from .editor_loop import model_attempts
-                result['calls']+=max(0,run.request.edit_pass_limit-len(model_attempts(repo,run))) if task is first else run.request.edit_pass_limit
-            else:result['calls']+=1
+                added=max(0,run.request.edit_pass_limit-len(model_attempts(repo,run))) if task is first else run.request.edit_pass_limit
+            else:added=1
+            result['calls']+=added
+            if task['stage'] not in {'evaluate','place_setting'}:
+                try:scene=repo.get_scene(task['scene_id']) if task.get('scene_id') else None
+                except KeyError:scene=None  # a gone scene: priced at the role's own settings
+                planned.append(planned_call(settings,task['stage'],priced_story,scene,added))
+        if evaluated_calls:planned.append(evaluator_calls(evaluator_config,evaluated_calls))
+        result['cost']=plan_bound(repo,planned)
         providers=[role.get('provider') for role in result['roles'].values()]
         if result.get('evaluator'):providers.append(result['evaluator'].get('provider'))
         if any(p in CLOUD_PROVIDERS for p in providers) and repo.billing('summary',scope='story:'+run.story_id)['limit_nanos'] is None:
