@@ -62,14 +62,17 @@ def configure_logging(data_dir: Path) -> Path:
     return path
 
 
-def choose_port(preferred: int = PREFERRED_PORT) -> int:
+def choose_port(preferred: int = PREFERRED_PORT) -> socket.socket:
+    """The socket bound to `preferred` on 127.0.0.1, else to a free port. It stays bound until the server listens on it:
+    a probe that closed at once let another launch take the same port before the server bound it (DESKTOP-001)."""
     for candidate in (preferred, 0):
-        with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as probe:
-            try:
-                probe.bind(('127.0.0.1', candidate))
-            except OSError:
-                continue
-            return probe.getsockname()[1]
+        sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+        try:
+            sock.bind(('127.0.0.1', candidate))
+        except OSError:
+            sock.close()
+            continue
+        return sock
     raise OSError('No free port on 127.0.0.1')
 
 
@@ -288,14 +291,19 @@ def _run(args, data_dir: Path, make_window, tray, serve) -> tuple[int, str | Non
         return 3, 'desktop.alert.backup'
     if copy is not None:
         logger.info('A backup was created before the database upgrade: %s', copy)
-    port = choose_port()
-    env_file = paths.resolved(args.env_file) if args.env_file else data_dir / '.env'
-    app = create_app(AppSettings(data_dir=data_dir, env_file=env_file, port=port))
-    window = make_window(f'{LOOPBACK}{port}')
-    app.state.app_window = window  # DESKTOP-001-S08: the page sends external links here
-    server = serve(app, port)
-    thread = threading.Thread(target=_serve, args=(server,), name='obscura-server', daemon=True)
-    thread.start()
+    sock = choose_port()
+    port = sock.getsockname()[1]
+    try:
+        env_file = paths.resolved(args.env_file) if args.env_file else data_dir / '.env'
+        app = create_app(AppSettings(data_dir=data_dir, env_file=env_file, port=port))
+        window = make_window(f'{LOOPBACK}{port}')
+        app.state.app_window = window  # DESKTOP-001-S08: the page sends external links here
+        server = serve(app, port)
+        thread = threading.Thread(target=_serve, args=(server, sock), name='obscura-server', daemon=True)
+        thread.start()
+    except BaseException:
+        sock.close()  # the server never took the socket
+        raise
     wrote_record = False
 
     def stop():
@@ -350,11 +358,13 @@ def _run(args, data_dir: Path, make_window, tray, serve) -> tuple[int, str | Non
             logger.info('Server stopped')
 
 
-def _serve(server) -> None:
+def _serve(server, sock) -> None:
     try:
-        server.run()
-    except BaseException:  # uvicorn exits the thread with SystemExit when it cannot bind
+        server.run(sockets=[sock])  # the port chosen before create_app, still bound: no other launch can take it
+    except BaseException:  # uvicorn exits the thread with SystemExit when it cannot start
         logger.exception('The server exited with an error')
+    finally:
+        sock.close()
 
 
 if __name__ == '__main__':
