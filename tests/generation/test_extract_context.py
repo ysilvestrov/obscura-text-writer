@@ -285,12 +285,25 @@ def test_places_stage_rejects_an_answer_of_all(tmp_path):
     assert attempt.context['extract_failure'] == {'category': 'protocol', 'message': EXTRACT_SCHEMA}
 
 
-def test_places_prompt_files_exist_uk_en():
-    for language, example in (('uk', '"Нове місце / Вужче"'), ('en', '"New place / Narrower"')):
-        text = load_prompt('character_places_v1', language)
-        assert text == files('storygen.generation').joinpath(
-            'resources', f'character_places_{language}_v1.txt').read_text(encoding='utf-8')
-        assert text.splitlines()[-2:] == [
-            f'{{"scenes":[{{"scene":"s3","locations":["l2",{example}]}}],',
-            ' "entries":[{"place":"l1","aspect":"floor","text":"...","quote":"...","same_as":null,"scene":"s3",'
-            '"source":"prose"}]}']
+@pytest.mark.parametrize('language, example', [('uk', '"Нове місце / Вужче"'), ('en', '"New place / Narrower"')])
+def test_places_prompt_files_exist_uk_en(language, example):
+    text = load_prompt('character_places_v1', language)
+    assert text == files('storygen.generation').joinpath(
+        'resources', f'character_places_{language}_v1.txt').read_text(encoding='utf-8')
+    assert text.splitlines()[-2:] == [
+        f'{{"scenes":[{{"scene":"s3","locations":["l2",{example}]}}],',
+        ' "entries":[{"place":"l1","aspect":"floor","text":"...","quote":"...","same_as":null,"scene":"s3",'
+        '"source":"prose"}]}']
+
+
+def test_places_fingerprint_covers_the_entry_map(tmp_path):
+    """The same request with `e2` standing for another proposed entry is another task: a chat answer's `same_as` would
+    resolve differently."""
+    c = places_case(tmp_path)
+    first = build(c, scope='places')
+    c[3].entries[0]['key'] = 'pr7'
+    second = build(c, scope='places')
+    assert second.api_request == first.api_request
+    assert (first.fragments['extract_entries'], second.fragments['extract_entries']) == (
+        json.dumps({'e1': 'le_tile', 'e2': 'pr1'}), json.dumps({'e1': 'le_tile', 'e2': 'pr7'}))
+    assert second.fingerprint != first.fingerprint

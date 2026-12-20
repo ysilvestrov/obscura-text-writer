@@ -32,6 +32,7 @@ RANGE_STRANGER = 'Сцена діапазону не належить цьому
 RANGE_TRASHED = 'Кінець діапазону в кошику'
 RANGE_ONLY_EXTRACT = 'Межі діапазону пошуку дозволені лише для пошуку персонажів'
 RANGE_BOTH_ENDS = 'Задайте обидві межі діапазону пошуку'
+PLACES_ONLY_EXTRACT = 'Прохід по місцях дозволений лише для пошуку персонажів'  # LOCATION-ENTRIES §5
 # LOCATION-ENTRIES §4.1: the separate `place_setting` run.
 SETTING_FINGERPRINT_ONLY = 'Відбиток плану обстановки дозволений лише для запису обстановки сцен'
 SETTING_WHOLE_BOOK = 'Запис обстановки сцен належить усьому твору, не окремій сцені'
@@ -144,7 +145,7 @@ class RunRequest(DomainModel):
         if (self.extract_from_scene_id is None)!=(self.extract_until_scene_id is None):
             raise ValueError(RANGE_BOTH_ENDS)
         if self.extract_scope!='all' and self.mode!='character_extract':
-            raise ValueError('Прохід по місцях дозволений лише для пошуку персонажів')
+            raise ValueError(PLACES_ONLY_EXTRACT)
         if self.mode=='character_extract' and self.scene_id is not None:
             raise ValueError('Пошук персонажів належить усьому твору, не окремій сцені')
         if self.entities_plan_fingerprint is not None and self.mode!='memory_entities':

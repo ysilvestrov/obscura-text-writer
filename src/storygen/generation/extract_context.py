@@ -116,7 +116,10 @@ def build_extract_context(repo, story_id: str, settings: RoleSettings, state: Ex
     body = generation_request('character_extract', narrowed, system, user, request_fragments)
     # LOCATION-ENTRIES §5: a `places` scene may be read by its plan only (no prose version); `all` has no plan version.
     refs = list(dict.fromkeys(ref for scene in group for ref in (scene.version_id, scene.plan_version_id) if ref is not None))
-    fingerprint = hashlib.sha256(json.dumps({'request': body, 'refs': refs}, ensure_ascii=False, sort_keys=True).encode()).hexdigest()
+    # LOCATION-ENTRIES §5: the `e<N>` map is what the answer's `same_as` resolves by, so it is part of what a chat answer
+    # is checked against; `all` hashes what it always did.
+    covered = {'request': body, 'refs': refs} | ({'entries': fragments['extract_entries']} if scope == 'places' else {})
+    fingerprint = hashlib.sha256(json.dumps(covered, ensure_ascii=False, sort_keys=True).encode()).hexdigest()
     return ContextBundle(story_id=story.id, scene_id=group[0].scene_id, stage='character_extract', scene_revision=None,
                          story_revision=story.revision, settings=narrowed, system_text=system, user_text=user, input_refs=refs,
                          fingerprint=fingerprint, estimated_tokens=prediction['input_tokens'], estimate_method=prediction['method'],

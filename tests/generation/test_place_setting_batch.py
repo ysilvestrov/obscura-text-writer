@@ -28,12 +28,17 @@ from tests.storage.test_location_setting_store import PROSE, rows
 PROVIDER_STOP = 'Потік або збереження checkpoint перервано. Автоматичного повтору немає.'
 
 
-def keyed(repo, scene, key=None):
-    """Writes the scene's stage key: its own current `setting_key`, or `key`."""
+def write_key(repo, scene, key):
+    """Writes `key` as the scene's stage key."""
     current = repo.get_scene(scene.id)
     with repo.db.connection() as db:
-        repo._save_scene(db, current.model_copy(update={'place_setting_key': key or setting_key(current)}))
+        repo._save_scene(db, current.model_copy(update={'place_setting_key': key}))
     repo.db.bump_generation()
+
+
+def keyed(repo, scene):
+    """Writes the scene's own current `setting_key` as its stage key: the stage is done for it."""
+    write_key(repo, scene, setting_key(repo.get_scene(scene.id)))
 
 
 def request(story, fingerprint=None):
@@ -88,7 +93,7 @@ def test_setting_plan_lists_waiting_scenes(tmp_path):
     porch = repo.create_scene(story.id, SceneCreate(title='Ґанок', beats='Хто бере участь: Юлія\nЛокація: Дім / Ґанок', character_ids=['j']))
     save_manual_prose(repo, porch.id, 'На ґанку стоїть лава.', repo.get_scene(porch.id).revision)
     keyed(repo, living)
-    keyed(repo, kitchen, 'a' * 64)
+    write_key(repo, kitchen, 'a' * 64)  # an older key: the scene waits again
     order = [porch.id, living.id, kitchen.id, bare.id, garden.id, memory.id]
     repo.reorder_scenes(story.id, order, repo.get_story(story.id).revision)
     plan = setting_plan(repo, story.id)
@@ -397,16 +402,15 @@ def test_resume_of_a_cancelled_run_goes_on_from_the_first_unhandled_pinned_scene
 
 
 class Recording(RunCoordinator):
-    """Remembers, for every `reused` event of `place_setting`, the run as it is stored when the event is emitted."""
+    """Remembers, for every event, its type and stage with the run as it is stored when the event is emitted."""
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
-        self.stored_at_reused = []
+        self.events = []
 
     def event(self, id, type, data):
-        if (type, data.get('stage')) == ('reused', 'place_setting'):
-            stored = self.repo.get_run(id)
-            self.stored_at_reused.append((stored.cursor, stored.tasks, stored.checkpoint))
+        stored = self.repo.get_run(id)
+        self.events.append((type, data.get('stage'), (stored.cursor, stored.tasks, stored.checkpoint)))
         return super().event(id, type, data)
 
 
@@ -421,10 +425,12 @@ def test_reused_event_of_a_skipped_scene_follows_the_saved_progress(tmp_path):
     run = pipeline.enqueue(RunRequest(story_id=story.id, scene_id=living.id, mode='rebuild_memory',
                                       memory_until_scene_id=living.id), 'again')
     pipeline._execute(run.id)
-    assert pipeline.stored_at_reused == [(2, [{'scene_id': living.id, 'stage': 'memory'},
-                                              {'scene_id': living.id, 'stage': 'place_setting', 'skipped': 'unchanged'}], None)]
+    reused = [stored for kind, stage, stored in pipeline.events if (kind, stage) == ('reused', 'place_setting')]
+    assert reused == [(2, [{'scene_id': living.id, 'stage': 'memory'},
+                           {'scene_id': living.id, 'stage': 'place_setting', 'skipped': 'unchanged'}], None)]
     batch = Recording(repo, lambda _: Gateway())
     run = batch.enqueue(request(story), 'setting')
     keyed(repo, kitchen)
     drive(batch, run.id)
-    assert batch.stored_at_reused == [(0, [], {'pending': []})]
+    reused = [stored for kind, stage, stored in batch.events if (kind, stage) == ('reused', 'place_setting')]
+    assert reused == [(0, [], {'pending': []})]

@@ -54,4 +54,15 @@ def test_refusals_of_the_run_are_translated():
     keys = [next(key for key, value in uk.items() if value == message) for message in messages]
     assert keys == ['place_setting.server.no_waiting', 'place_setting.server.plan_changed', 'place_setting.server.running',
                     'place_setting.server.fingerprint_only', 'place_setting.server.whole_book']
-    assert [key in en for key in keys] == [True] * 5
+    assert [en[key] for key in keys] == [
+        'No scenes are waiting for their place setting', 'The place setting plan changed; preview it again',
+        'The place setting of scenes is already running',
+        'A place setting plan fingerprint is allowed only for the place setting of scenes',
+        'The place setting of scenes belongs to the whole book, not to one scene']
+
+
+def test_places_scope_refusal_is_translated():
+    uk, en = CATALOG['uk'], CATALOG['en']
+    assert [key for key, value in uk.items() if value == run_models.PLACES_ONLY_EXTRACT] == [
+        'character_extract.server.places_only']
+    assert en['character_extract.server.places_only'] == 'The pass over places is allowed only for the character search'

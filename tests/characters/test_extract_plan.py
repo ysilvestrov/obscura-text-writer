@@ -17,7 +17,7 @@ from storygen.generation.extract_context import NO_MEMORY_ROLE, resolve_extracto
 from storygen.generation.readiness import pending_preview, preview
 from storygen.generation.worker import RunCoordinator
 from storygen.providers.models import ProviderSettings, RoleSettings
-from storygen.run_models import RunRequest
+from storygen.run_models import PLACES_ONLY_EXTRACT, RunRequest
 from tests.generation.test_memory_build import OPENROUTER, tariff, with_cards, written_book
 
 WORDS = ' '.join(['слово'] * 600) + '.'
@@ -364,9 +364,9 @@ def test_places_output_limit():
 
 
 def test_run_request_scope_only_for_extract():
-    with pytest.raises(ValueError, match='лише для пошуку персонажів'):
+    with pytest.raises(ValueError, match=PLACES_ONLY_EXTRACT):
         RunRequest(story_id='s', mode='rebuild_memory', scene_id='x', extract_scope='places')
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match=r"extract_scope\n  Input should be 'all' or 'places' \[type=literal_error"):
         RunRequest(story_id='s', mode='character_extract', extract_scope='people')
     assert 'extract_scope' not in RunRequest(story_id='s', mode='character_extract').model_dump(mode='json')
     assert 'extract_scope' not in RunRequest(story_id='s', mode='rebuild_memory', scene_id='x',
