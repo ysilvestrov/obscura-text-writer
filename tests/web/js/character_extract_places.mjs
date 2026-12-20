@@ -17,11 +17,10 @@ const proposal={fingerprint:'f',scope:'places',cards:[],name_updates:[],protagon
       against:{proposal_entry:'pe1'},selected:true},
     {id:'pc2',scene_id:'s3',card_id:'l1',path:'Маяк',aspect:'lighting',text:'Тьмяне.',quote:'тьмяно',source:'plan',
       against:{entry_id:'e9',text:'Яскраве.'},selected:false}]};
-const strip=body=>{const {run_id,fingerprint,dry_run,...rest}=body;if(run_id!=='r'||fingerprint!=='f'||dry_run!==false)throw new Error('envelope');return rest};
 const selection=defaultSelection(proposal);
-const result={default:strip(acceptBody(proposal,selection,'r',false))};
+const result={default:acceptBody(proposal,selection,'r',false)};
 selection.entries.delete('pe1');selection.entries.add('pe2');selection.conflicts.add('pc2');
-result.changed=strip(acceptBody(proposal,selection,'r',false));
+result.changed=acceptBody(proposal,selection,'r',false);
 // A scene no longer active (s9) sorts last; a row of it keeps its sources.
 result.rows=settingRows(proposal,new Map([['s1',0],['s2',1],['s3',2]]));
 result.gone=settingRows({entries:[{id:'pe3',scene_id:'s9',card_id:'l1',path:'Маяк',aspect:'general',text:'Т.',

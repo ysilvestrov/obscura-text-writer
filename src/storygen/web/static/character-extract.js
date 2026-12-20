@@ -99,8 +99,13 @@ export function installCharacterExtract({storyId,api,json,notice,onAccepted,isDi
   const say=(node,render)=>{if(render)uiText(node,'textContent',render);else node.textContent=''};
   let scenes=new Map(),cards=new Map(),plan=null,previewEpoch=0,loading=false,starting=false,run=null,pollTimer=null,runEpoch=0;
   let pollFailed=false,proposal=null,selection=null,dryEpoch=0,dryReady=false,accepting=false,acceptedSummary=null,other=null,readable=false;
+  let pendingScope=scope;  // the scope of the book's current proposal, as loadProposal last read it
   const sceneLabel=id=>{const scene=scenes.get(id);return scene?`${scene.position+1}. ${scene.title}`:id};  // author text, never localized
   const runActive=()=>!!run&&ACTIVE.has(run.state);
+  // LOCATION-ENTRIES §5: the run row and the dialog name what the run is — the run's own `extract_scope` (the row follows
+  // the book's latest search of either scope), and the pending proposal's own scope for the preview's warning.
+  const scoped=(name,ofScope)=>`character_extract.ui.${ofScope==='places'?'places_':''}${name}`;
+  const runKey=name=>scoped(name,run?.request?.extract_scope);
   // LOCATION-ENTRIES §5: the scope goes with the preview and the run only for places, so the requests of `all` stay as
   // they were.
   const scopeField=name=>scope==='all'?{}:{[name]:scope};
@@ -120,12 +125,12 @@ export function installCharacterExtract({storyId,api,json,notice,onAccepted,isDi
 
   // ---- the dialog ----
   function syncDialog(){
-    const reason=plan&&!plan.ready?diagnostic(plan.reason||''):runActive()?t('character_extract.ui.run_active'):'';
+    const reason=plan&&!plan.ready?diagnostic(plan.reason||''):runActive()?t(runKey('run_active')):'';
     submit.disabled=loading||starting||!plan||!!reason;
     reasonNode.hidden=!reason;
     // ROLE-SETTINGS-LINK: «Налаштуйте Архіваріуса: …» links to the memory role's settings.
     if(reason&&plan&&!plan.ready)showDiagnostic(reasonNode,plan.reason||'',storyId,document);
-    else if(reason)uiText(reasonNode,'textContent',()=>t('character_extract.ui.run_active'));
+    else if(reason){const key=runKey('run_active');uiText(reasonNode,'textContent',()=>t(key))}
     dialog.setAttribute('aria-busy',String(loading||starting));
   }
   function clearPreview(){
@@ -146,6 +151,7 @@ export function installCharacterExtract({storyId,api,json,notice,onAccepted,isDi
     }
     skipped.hidden=!list.children.length;
     pending.hidden=!current.pending_proposal;
+    uiText(pending,'textContent',()=>t(scoped('pending',pendingScope)));
   }
   function groupWords(){
     const value=Number(words.value);
@@ -176,7 +182,7 @@ export function installCharacterExtract({storyId,api,json,notice,onAccepted,isDi
       const created=await api('/api/runs',json('POST',{request_id:crypto.randomUUID(),request:{story_id:storyId,
         mode:'character_extract',group_words:current.group_words,extract_plan_fingerprint:current.plan_fingerprint,...scopeField('extract_scope')}}));
       dialog.close();
-      proposal=null;acceptedSummary=null;renderProposal();
+      proposal=null;acceptedSummary=null;other=null;renderProposal();  // the new run supersedes any proposal
       track(created);
     }catch(error){
       if(error.status===409&&diagnostic(error.message)===t('character_extract.server.plan_changed')){
@@ -202,15 +208,15 @@ export function installCharacterExtract({storyId,api,json,notice,onAccepted,isDi
     if(!run){runRow.hidden=true;return}
     const checkpoint=run.checkpoint||{},reading=checkpoint.phase==='reading',resumable=RESUMABLE.has(run.state)&&checkpoint.phase!=='done';
     const calls=(checkpoint.state||checkpoint.proposal||{}).calls??0,left=Array.isArray(checkpoint.pending)?checkpoint.pending.length:null;
-    const current=run;
+    const current=run,key=runKey;
     let render=null;
-    const failed=()=>t('character_extract.ui.failed',{p0:current.error?diagnostic(current.error):t('character_extract.ui.no_reason')});
-    if(current.state==='queued')render=()=>t('character_extract.ui.queued');
-    else if(current.state==='pause_requested')render=()=>t('character_extract.ui.pausing');
-    else if(current.state==='cancellation_requested')render=()=>t('character_extract.ui.cancelling');
-    else if(ACTIVE.has(current.state))render=()=>left===null?t('character_extract.ui.starting'):t('character_extract.ui.progress',{p0:left,p1:calls});
+    const failed=()=>t(key('failed'),{p0:current.error?diagnostic(current.error):t('character_extract.ui.no_reason')});
+    if(current.state==='queued')render=()=>t(key('queued'));
+    else if(current.state==='pause_requested')render=()=>t(key('pausing'));
+    else if(current.state==='cancellation_requested')render=()=>t(key('cancelling'));
+    else if(ACTIVE.has(current.state))render=()=>left===null?t(key('starting')):t(key('progress'),{p0:left,p1:calls});
     else if(resumable&&current.state!=='paused')render=failed;  // failed or interrupted: the reason, and «Продовжити»
-    else if(resumable)render=()=>reading?t('character_extract.ui.paused',{p0:left??0,p1:calls}):t('character_extract.ui.stopped_before_start');
+    else if(resumable)render=()=>reading?t(key('paused'),{p0:left??0,p1:calls}):t(key('stopped_before_start'));
     else if(current.state==='failed')render=failed;
     runRow.hidden=!render;
     say(runStatus,render);
@@ -385,7 +391,7 @@ export function installCharacterExtract({storyId,api,json,notice,onAccepted,isDi
         body.append(text(rows[0].path,'character-proposal-name'));
         for(const row of rows){
           const item=element('li','character-proposal-entry'),label=element('span');
-          uiText(label,'textContent',()=>t('character_extract.ui.entry_item',{p0:t('locations.aspect.'+row.aspect),p1:row.text}));
+          uiText(label,'textContent',()=>t('character_extract.ui.entry_item',{p0:row.path,p1:t('locations.aspect.'+row.aspect),p2:row.text}));
           item.append(checkbox(selection.entries.has(row.id),label,on=>{if(on)selection.entries.add(row.id);else selection.entries.delete(row.id)}),sourcesBlock(row));
           list.append(item);
         }
@@ -474,7 +480,7 @@ export function installCharacterExtract({storyId,api,json,notice,onAccepted,isDi
     catch(error){if(error.status!==404)notice(error.message,'error')}
     try{await readContext()}catch{/* names fall back to IDs */}
     // LOCATION-ENTRIES §5: a proposal of the other scope is only named, with a link to its page.
-    other=otherScope(found,scope,storyId);
+    other=otherScope(found,scope,storyId);pendingScope=found?(found.scope??'all'):scope;
     dryEpoch++;proposal=found&&!other?{...found.proposal,run_id:found.run_id}:null;
     selection=proposal?defaultSelection(proposal):null;
     renderProposal();

@@ -192,7 +192,8 @@ export function installFirst({document,api,json,state,refresh,putState,show,fail
     if(ask!==epoch)return;
     const proposal={...found.proposal,run_id:found.run_id};  // as the characters page's loadProposal
     const names=new Map([...(material.cards||[]).map(card=>[card.id,card.name]),...proposal.cards.map(card=>[card.key,card.name])]);
-    const selection=defaultSelection(proposal);
+    // LOCATION-ENTRIES §5: the wizard shows no setting entries or conflicts, so it sends none.
+    const selection={...defaultSelection(proposal),entries:new Set(),conflicts:new Set()};
     const tick=(on,label,toggle,data={})=>{
       const wrap=el('label','checkbox'),input=document.createElement('input');input.type='checkbox';input.checked=on;
       for(const [key,value] of Object.entries(data))input.dataset[key]=value;

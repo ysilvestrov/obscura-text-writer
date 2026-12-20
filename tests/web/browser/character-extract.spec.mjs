@@ -249,4 +249,11 @@ test('a places proposal is named on the characters page with a link to «Лок�
   await expect(page.locator('#character-proposal .character-proposal-group')).toHaveCount(0);
   await expect(page.locator('#character-proposal-accept')).toHaveCount(0);
   expect(dryRuns).toBe(0);
+  // The preview warns about the pending proposal by its own scope: here the places one.
+  await page.route(new RegExp(`/api/stories/${fixture.story_id}/character-extract/preview$`),async route=>{
+    const body=await(await route.fetch()).json();
+    await route.fulfill({json:{...body,pending_proposal:true}});
+  });
+  await page.locator('#character-extract-open').click();
+  await expect(page.locator('#character-extract-pending')).toHaveText('Є неприйнята пропозиція обстановки місць: після нового пошуку її вже не можна буде прийняти.');
 });

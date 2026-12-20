@@ -115,11 +115,12 @@ def test_places_proposal_helpers():
     data = json.loads(result.stdout)
     places = [{'scene_id': 's3', 'places': ['Маяк']}]
     # The default choice is the server's `selected`: the prose-confirmed entry and the prose conflict with it.
-    assert data['default'] == {'cards': [], 'name_updates': [], 'protagonist': False, 'casts': [], 'locations': places,
-                               'entries': ['pe1'], 'conflicts': ['pc1']}
+    assert data['default'] == {'run_id': 'r', 'fingerprint': 'f', 'cards': [], 'name_updates': [], 'protagonist': False,
+                               'casts': [], 'locations': places, 'entries': ['pe1'], 'conflicts': ['pc1'], 'dry_run': False}
     # The ids go in the proposal's order, whatever order the author chose them in.
-    assert data['changed'] == {'cards': [], 'name_updates': [], 'protagonist': False, 'casts': [], 'locations': places,
-                               'entries': ['pe2'], 'conflicts': ['pc1', 'pc2']}
+    assert data['changed'] == {'run_id': 'r', 'fingerprint': 'f', 'cards': [], 'name_updates': [], 'protagonist': False,
+                               'casts': [], 'locations': places, 'entries': ['pe2'], 'conflicts': ['pc1', 'pc2'],
+                               'dry_run': False}
     # «зі сцени» is the earliest scene of the sources (here a plan, before the prose the row's text comes from).
     assert data['rows']['entries'] == [
         {'id': 'pe1', 'cardId': 'l1', 'path': 'Маяк', 'aspect': 'floor', 'text': 'Плитка.', 'fromScene': 's1',
