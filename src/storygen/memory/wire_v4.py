@@ -7,7 +7,7 @@ from typing import Literal
 from pydantic import ValidationError
 from ..domain import DomainModel
 from ..evidence import fragment_text
-from .core import SLOT_REGISTRY_VERSION, SLOTS
+from .core import SLOT_REGISTRY_VERSION, SLOTS, slot_def
 from .journal import CATEGORIES, MemoryJournal, _add_event, _change_event, _extend, duplicate_key, replay_memory
 from .violations import Violation, scope_unknown
 from .wire_v3 import (ACTIONS, WireAdd, WireChange, WireStateAdd, _adds, _changes, _envelope, _object, _other_wire, _scope)
@@ -161,6 +161,38 @@ def fill_retire_text(data,previous,bounds):
     if not any(blank(item) for item in retire):return data
     filled=[{**item,'text':active[item['claim_id']].text} if blank(item) else item for item in retire]
     return {**data,'character_states':{**group,'retire':filled}}
+
+
+# MEMORY-002-S23: the word a blank `changed` value of these slots means, in the story language (the memory prompt's).
+EMPTY_SLOT_TEXT={'uk':{'carried':'нічого','company':'нікого'},'en':{'carried':'nothing','company':'no one'}}
+EMPTY_SLOT_WARNING='Пам’ять: модель не назвала нове значення слота «{label}»; записано «{word}».'
+
+
+def fill_empty_slots(data,bounds,language):
+    """MEMORY-002-S23: a `changed` decision of `carried` or `company` with a blank text takes the slot's fixed word.
+
+    Only for a tracked character's decision whose text is a blank or whitespace string; any other decision, status,
+    slot or malformed answer stays as is for check_v4. Returns (data, filled slot names in `tracked` and registry
+    order); never raises, never mutates the input."""
+    words=EMPTY_SLOT_TEXT[language];core=data.get('core') if isinstance(data,dict) else None
+    if not isinstance(core,dict):return data,[]
+    found=[]
+    for cid,names in bounds['tracked'].items():
+        person=core.get(cid)
+        if not isinstance(person,dict):continue
+        for name in names:
+            decision=person.get(name)
+            if (name in words and isinstance(decision,dict) and decision.get('status')=='changed'
+                    and isinstance(decision.get('text'),str) and not decision['text'].strip()):found.append((cid,name))
+    if not found:return data,[]
+    filled=copy.deepcopy(data)
+    for cid,name in found:filled['core'][cid][name]['text']=words[name]
+    return filled,[name for _,name in found]
+
+
+def empty_slot_warnings(filled,language):
+    """One author warning per filled decision; the slot label and the written word, never model text."""
+    return [EMPTY_SLOT_WARNING.format(label=slot_def(name).label_uk,word=EMPTY_SLOT_TEXT[language][name]) for name in filled]
 
 
 def add_limit_warnings(dropped):

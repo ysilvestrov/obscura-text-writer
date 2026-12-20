@@ -4,8 +4,8 @@ The server translates a v5 answer into the v4 form and reuses check_v4 and wire_
 from .journal import CATEGORIES, MemoryJournal
 from .violations import Violation
 from .wire_v3 import _object, _other_wire, _scope
-from .wire_v4 import (FLASHBACK_FACT_LIMIT, GROUP_ACTIONS, USED, MemoryWireV4, check_v4, fill_retire_text, split_joined_evidence,
-    trim_adds, wire_v4_events)
+from .wire_v4 import (FLASHBACK_FACT_LIMIT, GROUP_ACTIONS, USED, MemoryWireV4, check_v4, fill_empty_slots, fill_retire_text,
+    split_joined_evidence, trim_adds, wire_v4_events)
 
 SECTIONS=('core','threads','add','change')
 # v5 has no static schema and no reading without the captured bounds: request and parsing refuse instead of guessing.
@@ -115,7 +115,7 @@ def wire_v5_to_v4(data,bounds) -> tuple[dict,list[Violation],dict[str,str]]:
     return v4,found,labels
 
 
-def check_v5(data,previous,bounds,*,trimmed=None) -> tuple[list[Violation],bool]:
+def check_v5(data,previous,bounds,*,trimmed=None,language='uk',filled=None) -> tuple[list[Violation],bool]:
     """Translation, then split_joined_evidence and check_v4 on the v4 form; labels come back as v5 paths.
 
     The second value says whether joined evidence IDs were split (the caller warns, as for v4). With a `trimmed` list
@@ -129,12 +129,14 @@ def check_v5(data,previous,bounds,*,trimmed=None) -> tuple[list[Violation],bool]
     if trimmed is not None:
         v4,dropped=trim_adds(v4,bounds);trimmed.extend(dropped)
         v4=fill_retire_text(v4,previous,bounds)
+        v4,slots=fill_empty_slots(v4,bounds,language)
+        if filled is not None:filled.extend(slots)
     return found+[Violation(labels.get(v.operation,v.operation),v.code) for v in check_v4(v4,previous,bounds)],split
 
 
-def wire_v5_events(data,previous,prose_id,prose,bounds,*,scene_id=None,trim=False) -> MemoryJournal:
-    # For an answer check_v5 accepted: the same translation, split and (with `trim`) cut and retire fill, then the v4
-    # journal translation.
+def wire_v5_events(data,previous,prose_id,prose,bounds,*,scene_id=None,trim=False,language='uk') -> MemoryJournal:
+    # For an answer check_v5 accepted: the same translation, split and (with `trim`) cut, retire fill and empty slot
+    # fill, then the v4 journal translation.
     v4=split_joined_evidence(wire_v5_to_v4(data,bounds)[0],bounds)[0]
-    if trim:v4=fill_retire_text(trim_adds(v4,bounds)[0],previous,bounds)
+    if trim:v4=fill_empty_slots(fill_retire_text(trim_adds(v4,bounds)[0],previous,bounds),bounds,language)[0]
     return wire_v4_events(MemoryWireV4.model_validate(v4),previous,prose_id,prose,bounds,scene_id=scene_id)

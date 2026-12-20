@@ -7,6 +7,7 @@ core: one decision for every ID in "CORE STATE" and each of its slots clothing, 
 - unknown: reason is a short explanation of why the value is no longer certain; without a reason choose unchanged;
 - introduced: evidence_ids is the evidence; only for a slot with reader_unknown: true, when the prose shows this value to the reader for the first time.
 clothing: when a character takes clothes off or changes, and the prose shows where the removed clothes are, add that to the value: "naked; the dress and sandals are left on the shore".
+carried and company: when a character no longer carries anything or is left without company, that is changed with a word in text: "nothing", "no one" or more precisely ("alone in her room"); a blank text for changed is rejected.
 threads: one decision for every claim_id in "ACTIVE THREADS", the fields claim_id, status, resolution, evidence_ids: open (the rest empty) or closed (resolution: how it was resolved, evidence_ids). Close a thread only on evidence of its resolution, direct or indirect; a character's absence or the prose's silence does not close a thread. Different IDs are different people, even with similar names; close a thread only on evidence about its participants (participant_ids or the characters in its text).
 
 Items:

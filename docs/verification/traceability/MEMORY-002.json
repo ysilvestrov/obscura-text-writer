@@ -226,6 +226,25 @@
         "tests/memory/test_retire_empty_text.py::test_v5_retire_without_text_closes_the_state_with_its_text",
         "tests/memory/test_core_review.py::test_captured_wire_fills_a_blank_state_retire_before_validation"
       ]
+    },
+    {
+      "id": "MEMORY-002-S22",
+      "requirement": "MEMORY-002",
+      "scope": "Правило про спорожнілий carried/company у вбудованому промпті пам’яті uk/en. Перевіряє наявність інструкції, а не виконання моделлю.",
+      "tests": [
+        "tests/generation/test_clothing_same_day.py::test_builtin_memory_prompt_asks_for_a_word_for_an_emptied_slot"
+      ]
+    },
+    {
+      "id": "MEMORY-002-S23",
+      "requirement": "MEMORY-002",
+      "scope": "Порожній changed у carried/company стає словом мовою твору з попередженням: розбір v4 і v5 дає «нічого»/«нікого» (en — «nothing»/«no one»), етап пам’яті завершується з точними попередженнями для творів uk і en, а перегляд ядра читає збережену відповідь тим самим правилом. Інші слоти, докази й сувора перевірка — у test_empty_core_slot.py. Перевірка зазначеного сценарію; не є доказом усієї вимоги або літературного допуску.",
+      "tests": [
+        "tests/memory/test_empty_core_slot.py::test_v4_blank_carried_and_company_are_written_as_words",
+        "tests/memory/test_empty_core_slot.py::test_v5_blank_carried_and_company_are_written_as_words",
+        "tests/memory/test_empty_core_slot.py::test_v5_english_story_gets_english_words",
+        "tests/memory/test_core_review.py::test_blank_carried_and_company_are_written_in_the_story_language"
+      ]
     }
   ]
 }
