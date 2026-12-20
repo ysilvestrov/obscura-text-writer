@@ -13,11 +13,15 @@
     {
       "id": "RUN-AUTO-RETRY-S02",
       "requirement": "RUN-AUTO-RETRY",
-      "scope": "Друга невдача, зокрема відмова бюджету, зупиняє запуск із текстом повтору; тексти спроб не змінено; заміни й дописування retry_failed_text. Перевірка зазначеного сценарію; не є доказом усієї вимоги.",
+      "scope": "Друга невдача, зокрема відмова бюджету, зупиняє запуск із текстом повтору; тексти спроб не змінено; заміни, дописування й прибирання кінцевого пробілу retry_failed_text; повтор, що закінчився cancelled чи needs_review, лишає свій текст; повтор, що вийшов винятком, змінює загальний текст зупинки, а виняток пізнішого етапу — ні. Перевірка зазначеного сценарію; не є доказом усієї вимоги.",
       "tests": [
         "tests/generation/test_stage_auto_retry.py::test_a_failed_retry_stops_the_run_with_the_retry_text",
         "tests/generation/test_stage_auto_retry.py::test_a_retry_refused_by_the_budget_stops_with_the_budget_text",
-        "tests/generation/test_stage_auto_retry.py::test_retry_failed_text"
+        "tests/generation/test_stage_auto_retry.py::test_retry_failed_text",
+        "tests/generation/test_stage_auto_retry.py::test_a_retry_cancelled_by_the_gateway_keeps_the_cancel_text",
+        "tests/generation/test_stage_auto_retry.py::test_a_retry_that_returns_edits_for_review_keeps_the_review_text",
+        "tests/generation/test_stage_auto_retry.py::test_a_retry_that_raises_says_the_retry_failed_too",
+        "tests/generation/test_stage_auto_retry.py::test_a_later_stage_that_raises_after_a_spent_retry_keeps_the_plain_text"
       ]
     },
     {

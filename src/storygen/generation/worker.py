@@ -47,7 +47,7 @@ def _retryable(attempt) -> bool:
 
 def retry_failed_text(error: str | None) -> str:
     """The run error after the automatic retry of a target failed too: the 'no retry' sentence says so instead."""
-    error=error or ''
+    error=(error or '').rstrip()
     if 'Автоматичного повтору немає.' in error:
         return error.replace('Автоматичного повтору немає.',RETRY_FAILED,1)
     if '; автоматичного повтору немає' in error:
@@ -61,6 +61,7 @@ class RunCoordinator:
     def __init__(self,repo,gateway_factory=None,evaluator_factory=None,retry_wait_s: float = 15.0):
         self.repo=repo
         self.retry_wait_s=retry_wait_s  # STAGE-AUTO-RETRY: the pause before the automatic retry; tests pass 0
+        self.retrying=None  # STAGE-AUTO-RETRY: the cursor whose automatic retry the current `_execute` call granted
         self.gateway_factory=gateway_factory or build_generation_gateway
         from ..evaluation.gateway import build_gateway
         self.evaluator_factory=evaluator_factory or build_gateway
@@ -706,7 +707,11 @@ class RunCoordinator:
             if attempts:return attempts[-1].error
             return str(exc) if isinstance(exc,ValueError) else 'Технічна помилка пропозиції; автоматичного повтору немає.'
         if not task or task.get('stage')!='evaluate':
-            return 'Етап зупинено. Перевірте контекст, конфігурацію й збережені спроби; автоматичного повтору немає.'
+            message='Етап зупинено. Перевірте контекст, конфігурацію й збережені спроби; автоматичного повтору немає.'
+            # Spec §2: the retry this call granted raised; a target that spent its retry earlier keeps the plain text.
+            failed_retry=(run.state=='failed' and self.retrying==run.cursor and task is not None
+                          and (task.get('scene_id') or 'prepare') in run.auto_retried)
+            return retry_failed_text(message) if failed_retry else message
 
         # The evaluator normally converts provider failures into a structured outcome.
         # This path is for unexpected exceptions that escaped that boundary.
@@ -753,6 +758,7 @@ class RunCoordinator:
         return message
 
     def _execute(self, id: str) -> None:
+        self.retrying=None  # every run, resumed ones too, starts without a granted retry (spec §2)
         if self.get_run(id).request.mode=='impact':
             raise ValueError(IMPACT_REMOVED)
         if self.get_run(id).request.mode=='edit_loop':
@@ -778,7 +784,6 @@ class RunCoordinator:
             return execute(self,id)
         if self.get_run(id).request.mode=='place_setting':
             return execute_setting_run(self,id)
-        retrying=None  # STAGE-AUTO-RETRY: the cursor whose automatic retry this call granted
         while True:
             with self.condition:
                 run=self.get_run(id)
@@ -975,8 +980,10 @@ class RunCoordinator:
                     self.event(id,'auto_retry_wait',{'scene_id':scene_id,'stage':stage,'attempt_id':attempt.id,'wait_s':self.retry_wait_s})
                 elif attempt.state!='completed':
                     current.state=attempt.state
-                    # Spec §2: only the failed retry itself says so; a target that spent its retry earlier stops as before.
-                    current.error=retry_failed_text(attempt.error) if retrying==current.cursor and key in current.auto_retried else attempt.error
+                    # Spec §2: only a retry that ends `failed` says so; a cancelled, review or alternative stop keeps its
+                    # own text, and a target that spent its retry earlier stops as before.
+                    failed_retry=attempt.state=='failed' and self.retrying==current.cursor and key in current.auto_retried
+                    current.error=retry_failed_text(attempt.error) if failed_retry else attempt.error
                     self._save(current)
                     self.event(id,'state',{'state':current.state,'error':current.error})
                     return
@@ -990,7 +997,7 @@ class RunCoordinator:
                     current.auto_retried.append(key)
                     self._save(current)
                     self.event(id,'auto_retry',{'scene_id':scene_id,'stage':stage})
-                    retrying=current.cursor
+                    self.retrying=current.cursor
                 continue  # the same task again, with a fresh context and a new attempt
             with self.condition:
                 current=self.get_run(id)

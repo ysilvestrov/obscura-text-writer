@@ -1,6 +1,4 @@
-"""Spec 2026-12-20-stage-auto-retry §2, §7: one automatic retry per scene (or 'prepare') in the main run loop.
-
-TODO(spec 2026-12-20-stage-auto-retry §6): requirement IDs and req markers come with the spec text (plan task 4)."""
+"""Spec 2026-12-20-stage-auto-retry §2, §7: one automatic retry per scene (or 'prepare') in the main run loop."""
 import json
 import threading
 
@@ -73,12 +71,13 @@ class Script:
         yield from self.answers.pop(0)(context)
 
 
-def book(tmp_path, scenes=1):
+def book(tmp_path, scenes=1, edit_review='auto'):
     repo = Repository(tmp_path)
     story = repo.create_story(StoryCreate(title='Повтор'))
     made = [repo.create_scene(story.id, SceneCreate(title=f'Сцена {i}', beats=f'Подія {i}')) for i in range(scenes)]
     for role in ('planner', 'writer', 'editor', 'memory'):
-        settings = RoleSettings(provider=ProviderSettings(model=role), edit_mode='patches', memory_mode='evidence_delta', context_tokens=32768)
+        settings = RoleSettings(provider=ProviderSettings(model=role), edit_mode='patches', edit_review=edit_review,
+                                memory_mode='evidence_delta', context_tokens=32768)
         save_role_settings(repo, story.id, role, settings, repo.get_story(story.id).revision)
     return repo, story, [s.id for s in made]
 
@@ -218,14 +217,12 @@ def test_prepare_retries_under_its_own_key(tmp_path):
 
 
 def acting_on(coordinator, act):
-    """Calls `act(id)` when the retry wait begins, as the author's click would from the app."""
-    original = coordinator.event
-    actions = {'auto_retry_wait': act}
-    def event(id, type, data):
-        recorded = original(id, type, data)
-        actions.get(type, lambda _id: None)(id)
-        return recorded
-    coordinator.event = event
+    """Calls `act(id)` as the retry wait begins, before its first check, as the author's click would from the app."""
+    original = coordinator._retry_wait
+    def retry_wait(id):
+        act(id)
+        return original(id)
+    coordinator._retry_wait = retry_wait
 
 
 def test_cancel_during_the_wait_stops_without_a_second_call(tmp_path):
@@ -246,7 +243,7 @@ def test_pause_during_the_wait_keeps_the_retry_for_the_repeat_the_author_asks(tm
     coordinator._execute(id)
     paused = coordinator.get_run(id)
     assert (paused.state, paused.error, paused.auto_retried) == ('paused', None, [])
-    del coordinator.event
+    del coordinator._retry_wait
     coordinator.retry_wait_s = 0.0
     coordinator.resume(id, repeat_interrupted=True)
     run = coordinator.get_run(id)
@@ -311,8 +308,71 @@ def test_a_retry_refused_by_the_budget_stops_with_the_budget_text(tmp_path):
     ('Модель недоступна!', 'Модель недоступна! Повтор після паузи теж не вдався.'),
     ('Стиліст повернув порожню відповідь. Автоматичного повтору немає. Прийняття недоступне; поточний текст не змінено.',
      'Стиліст повернув порожню відповідь. Повтор після паузи теж не вдався. Прийняття недоступне; поточний текст не змінено.'),
+    ('Чому модель мовчить?', 'Чому модель мовчить? Повтор після паузи теж не вдався.'),
+    ('Текст. ', 'Текст. Повтор після паузи теж не вдався.'),
+    ('Текст.\n', 'Текст. Повтор після паузи теж не вдався.'),
+    ('Текст\n', 'Текст. Повтор після паузи теж не вдався.'),
+    ('Обрив потоку. Автоматичного повтору немає.\n', 'Обрив потоку. Повтор після паузи теж не вдався.'),
+    (' \n', 'Повтор після паузи теж не вдався.'),
     ('', 'Повтор після паузи теж не вдався.'),
     (None, 'Повтор після паузи теж не вдався.'),
 ])
 def test_retry_failed_text(error, text):
     assert retry_failed_text(error) == text
+
+
+REVIEW = 'Оберіть точкові правки в панелі «Правки Стиліста» та застосуйте вибір. Поточну прозу не змінено.'
+STOPPED = 'Етап зупинено. Перевірте контекст, конфігурацію й збережені спроби; автоматичного повтору немає.'
+STOPPED_AFTER_RETRY = 'Етап зупинено. Перевірте контекст, конфігурацію й збережені спроби; повтор після паузи теж не вдався.'
+
+
+def test_a_retry_cancelled_by_the_gateway_keeps_the_cancel_text(tmp_path):
+    repo, story, [scene] = book(tmp_path)
+    coordinator, id, script = started(repo, brief_request(story, scene), [cut, cancelled])
+    coordinator._execute(id)
+    run = coordinator.get_run(id)
+    assert (run.state, run.error, run.auto_retried) == ('cancelled', None, [scene])
+    assert [a.state for a in repo.list_attempts(story.id, id)] == ['failed', 'cancelled']
+
+
+def test_a_retry_that_returns_edits_for_review_keeps_the_review_text(tmp_path):
+    repo, story, [scene] = book(tmp_path, edit_review='review')
+    request = RunRequest(story_id=story.id, scene_id=scene, mode='scene')
+    coordinator, id, script = started(repo, request, [ok, ok, invalid, ok])
+    coordinator._execute(id)
+    run = coordinator.get_run(id)
+    assert (run.state, run.error, run.auto_retried) == ('needs_review', REVIEW, [scene])
+    assert script.calls == [('brief', scene), ('draft', scene), ('edit', scene), ('edit', scene)]
+    assert [a.state for a in repo.list_attempts(story.id, id)] == ['completed', 'completed', 'failed', 'needs_review']
+
+
+def raising_on_call(monkeypatch, call):
+    """`execute_stage` as in the app, except that call number `call` (from 1) raises, as a broken checkpoint write would."""
+    real = worker_module.execute_stage
+    def boom(*_args, **_kwargs):
+        raise OSError('Диск недоступний')
+    behaviours = iter([real] * (call - 1) + [boom])
+    monkeypatch.setattr(worker_module, 'execute_stage', lambda *args, **kwargs: next(behaviours)(*args, **kwargs))
+
+
+def test_a_retry_that_raises_says_the_retry_failed_too(tmp_path, monkeypatch):
+    raising_on_call(monkeypatch, 2)
+    repo, story, [scene] = book(tmp_path)
+    coordinator, id, script = started(repo, brief_request(story, scene), [cut])
+    with pytest.raises(OSError, match='Диск недоступний'):
+        coordinator._execute(id)
+    run = coordinator.get_run(id)
+    run.state = 'failed'  # as `_loop` sets it before it asks for the message
+    assert (coordinator._failure_message(run, OSError()), run.auto_retried) == (STOPPED_AFTER_RETRY, [scene])
+
+
+def test_a_later_stage_that_raises_after_a_spent_retry_keeps_the_plain_text(tmp_path, monkeypatch):
+    raising_on_call(monkeypatch, 3)
+    repo, story, [scene] = book(tmp_path)
+    request = RunRequest(story_id=story.id, scene_id=scene, mode='scene')
+    coordinator, id, script = started(repo, request, [invalid, ok])
+    with pytest.raises(OSError, match='Диск недоступний'):
+        coordinator._execute(id)
+    run = coordinator.get_run(id)
+    run.state = 'failed'
+    assert (coordinator._failure_message(run, OSError()), run.cursor, run.auto_retried) == (STOPPED, 1, [scene])
