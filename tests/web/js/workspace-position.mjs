@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {readWorkspacePosition,rememberWorkspacePosition,resolveWorkspacePosition,updateWorkspaceUrl} from '../../../src/storygen/web/static/workspace-position.js';
+import {readWorkspacePosition,rememberWorkspacePosition,resolveWorkspacePosition,updateWorkspaceUrl,sceneSwitchMaterial} from '../../../src/storygen/web/static/workspace-position.js';
 const values=new Map(),storage={getItem:k=>values.get(k),setItem:(k,v)=>values.set(k,v)};
 rememberWorkspacePosition('storyA',{scene_id:'s2',material:'draft'},storage);
 assert.deepEqual(readWorkspacePosition('storyA','',storage),{scene_id:'s2',material:'draft'});
@@ -13,4 +13,14 @@ const denied={getItem(){throw Error('denied')},setItem(){throw Error('denied')}}
 assert.equal(readWorkspacePosition('storyA','',denied),null);assert.equal(rememberWorkspacePosition('storyA',{scene_id:'s1',material:'plan'},denied),false);
 let url;updateWorkspaceUrl({scene_id:'s2',material:'memory'},{href:'http://localhost/stories/storyA?scene=s1&material=draft'},{state:null,replaceState:(_s,_t,next)=>url=next});
 assert.equal(new URL(url).search,'?scene=s2&material=memory');
+// WORKSPACE-TRANSITION: a manual scene choice keeps the material tab, else the furthest filled one.
+const heads=h=>({heads:h});
+assert.equal(sceneSwitchMaterial('draft',heads({draft:'d2',prose:'p2'})),'draft');
+assert.equal(sceneSwitchMaterial('draft',heads({prose:'p2',memory:'m2'})),'memory');
+assert.equal(sceneSwitchMaterial('draft',heads({brief:'b2'})),'brief');
+assert.equal(sceneSwitchMaterial('memory',heads({})),'plan');
+assert.equal(sceneSwitchMaterial('plan',heads({draft:'d2',memory:'m2'})),'plan');
+assert.equal(sceneSwitchMaterial(null,heads({draft:'d2',memory:'m2'})),'plan');
+assert.equal(sceneSwitchMaterial('review',heads({prose:'p2'})),'plan');
+assert.equal(sceneSwitchMaterial('prose',heads({review:'r2',prose:null,draft:'d2'})),'draft');
 console.log('Workspace position ownership/fallback/storage/URL passed');

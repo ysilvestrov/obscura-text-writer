@@ -25,3 +25,11 @@ export function updateWorkspaceUrl(position,location=globalThis.location,history
     history.replaceState(history.state,'',url.href);
   }catch{/* A restricted browser must still allow editing. */}
 }
+// WORKSPACE-TRANSITION: a manual scene choice keeps the material tab when the new scene has it, else the furthest filled.
+const SWITCH_ORDER=['plan','brief','draft','prose','memory'];
+export function sceneSwitchMaterial(source,scene){
+  const filled=mode=>mode==='plan'||!!scene?.heads?.[mode];
+  if(!SWITCH_ORDER.includes(source))return 'plan';
+  if(filled(source))return source;
+  return [...SWITCH_ORDER].reverse().find(filled);
+}
