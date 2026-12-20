@@ -89,6 +89,14 @@ def _list_item(item,locale):
     return diagnostic(item,locale)
 
 
+def _retried_body(text,locale):
+    """The text before «Повтор після паузи теж не вдався.»: `retry_failed_text` ends a diagnostic without a stop with one."""
+    translated=diagnostic(text,locale)
+    if translated==text and text.endswith('.') and len(text)>1:
+        return diagnostic(text[:-1],locale)+'.'
+    return translated
+
+
 def diagnostic(text,locale='uk'):
     """Only call for application diagnostics, never author fields/documents."""
     if locale=='uk' or not isinstance(text,str):
@@ -97,6 +105,11 @@ def diagnostic(text,locale='uk'):
     if http:return translate('generation.http_failure',locale,p0=http[1],p1=diagnostic(http[2],locale))
     retry=re.fullmatch(r'([\s\S]+) Автоматичного повтору немає\.',text) if len(text)<=6000 else None
     if retry:return translate('generation.no_retry',locale,p0=diagnostic(retry[1],locale))
+    # RUN-AUTO-RETRY: a failed automatic retry ends the run error with its own sentence (`worker.py::retry_failed_text`).
+    http=re.fullmatch(r'HTTP (\d{3}): ([\s\S]+) Повтор після паузи теж не вдався\.',text) if len(text)<=6000 else None
+    if http:return translate('generation.http_retry_failed',locale,p0=http[1],p1=_retried_body(http[2],locale))
+    retry=re.fullmatch(r'([\s\S]+) Повтор після паузи теж не вдався\.',text) if len(text)<=6000 else None
+    if retry:return translate('generation.retry_failed_after',locale,p0=_retried_body(retry[1],locale))
     exact,patterns=_diagnostic_catalog()
     if text in exact:
         return translate(exact[text],locale)

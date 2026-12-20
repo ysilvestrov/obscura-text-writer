@@ -93,3 +93,21 @@ assert.equal(diagnostic('Перенос пам’яті зупинено на с
   'The memory carry stopped at scene “Ранок”: Пам’ять сцени не має власного джерела — create a new memory for this scene');
 setLocale('uk');
 console.log('Memory carry warnings passed');
+// RUN-AUTO-RETRY: `Run.error` after a failed automatic retry; the text before the sentence is translated on its own.
+setLocale('en');
+assert.equal(diagnostic('Повтор після паузи теж не вдався.'),'The retry after a pause failed too.');
+assert.equal(diagnostic('Матеріал не знайдено Повтор після паузи теж не вдався.'),'Material not found The retry after a pause failed too.');
+assert.equal(diagnostic('Матеріал не знайдено. Повтор після паузи теж не вдався.'),'Material not found. The retry after a pause failed too.');
+assert.equal(diagnostic('HTTP 504: Перевищено час очікування відповіді провайдера. Повтор після паузи теж не вдався.'),
+  'HTTP 504: Provider response timed out. The retry after a pause failed too.');
+assert.equal(diagnostic('HTTP 503: Джерело <b>x</b>. Повтор після паузи теж не вдався.'),'HTTP 503: Джерело <b>x</b>. The retry after a pause failed too.');
+assert.equal(diagnostic('Матеріал не знайдено Повтор після паузи теж не вдався'),'Матеріал не знайдено Повтор після паузи теж не вдався');
+assert.equal(diagnostic('Етап зупинено. Перевірте контекст, конфігурацію й збережені спроби; повтор після паузи теж не вдався.'),
+  'Stage stopped. Check context, configuration and saved attempts; the retry after a pause failed too.');
+assert.equal(diagnostic('Контекст 9 перевищує ліміт вибраної моделі 8 токенів. Змініть налаштування; повтор після паузи теж не вдався.'),
+  'Context 9 exceeds the selected model limit of 8 tokens. Change the settings; the retry after a pause failed too.');
+setLocale('uk');
+assert.equal(diagnostic('HTTP 504: Provider response timed out. The retry after a pause failed too.'),'HTTP 504: Перевищено час очікування відповіді провайдера. Повтор після паузи теж не вдався.');
+assert.equal(diagnostic('Material not found. The retry after a pause failed too.'),'Матеріал не знайдено. Повтор після паузи теж не вдався.');
+assert.equal(diagnostic('The retry after a pause failed too.'),'Повтор після паузи теж не вдався.');
+console.log('Failed retry diagnostics passed');
