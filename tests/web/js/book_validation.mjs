@@ -45,10 +45,13 @@ assert.doesNotMatch(text,/0\.0309/);  // the per-call price is never shown or mu
 text=auditConfirmationText({...book,cost:{per_call_usd:null,total_usd:null,reason:'Ціна моделі застаріла; оновіть ціни в налаштуваннях'}});
 assert.match(text,/Суму не пораховано: Ціна моделі застаріла/);
 assert.doesNotMatch(text,/\$/);
-// A local auditor: no USD line at all.
+// A local auditor: no dollars, and the dialog says why.
 text=auditConfirmationText({...book,roles:{auditor:{provider:'local',model:'m'}},cost:{per_call_usd:null,total_usd:null,reason:null}});
 assert.doesNotMatch(text,/\$|Суму не пораховано/);
+assert.match(text,/\(local \/ m\)\.\nБез оплати провайдеру за виклики\.\n/);
 assert.match(text,/Сцен до перевірки: 2\./);
+// A preview without `cost` claims nothing about the price.
+assert.doesNotMatch(auditConfirmationText({...book,cost:undefined}),/\$|Суму не пораховано|Без оплати/);
 // Warnings keep their header.
 assert.match(auditConfirmationText({...book,warnings:['Увага']}),/Попередження:\nУвага/);
 
@@ -65,7 +68,8 @@ assert.match(confirmationText({...scene,cost:{per_call_usd:'0.01',total_usd:'0.0
 // A resumed book run (its readiness) reads as a book: counts, not a list of links without scenes.
 assert.match(confirmationText(book),/Сцен до перевірки: 2\./);
 // Other operations keep the usual text.
-assert.match(confirmationText({calls:1,roles:{memory:{provider:'local',model:'memory-model'}}}),/оцінки ціни немає/);
+assert.equal(confirmationText({calls:1,roles:{memory:{provider:'local',model:'memory-model'}},cost:{per_call_usd:null,total_usd:null,reason:null}}),
+  'Заплановано до 1 модельних викликів.\nmemory: local / memory-model\nБез оплати провайдеру за виклики.\nЗапустити?');
 
 // The run summary names a book run and leads from its stop to the scene.
 assert.equal(runModeKey({request:{mode:'audit',audit_scope:'story'}}),'run.mode_audit_book');

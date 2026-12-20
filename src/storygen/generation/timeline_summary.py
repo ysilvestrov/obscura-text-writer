@@ -156,6 +156,8 @@ def readiness(repo, request) -> dict:
     try:
         context = build_summary_context(repo, request.story_id, request.summary_block_key)
         result['roles'] = {'memory': context.settings.provider.model_dump(include={'provider', 'model'})}
+        from .audit_cost import plan_bound, role_calls
+        result['cost'] = plan_bound(repo, [role_calls(context.settings, 1)])  # BUDGET-001: the one call, priced before the budget refusal
         if context.settings.provider.provider in CLOUD_PROVIDERS and repo.billing('summary', scope='story:' + request.story_id)['limit_nanos'] is None:
             raise ValueError('Спершу задайте явний ліміт бюджету оповідання')
         result.update(ready=True, calls=1, estimated_tokens=context.estimated_tokens,

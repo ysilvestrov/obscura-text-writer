@@ -79,6 +79,8 @@ class ExtractPreview(DomainModel):
 def character_extract_preview(story_id: str,body: ExtractPreview,request: Request):
     # CHARACTER-EXTRACT (R-51): read-only; the plan of the run — groups, calls bound, cost, fingerprint.
     from ..characters.extract_plan import extract_plan
+    from ..billing.stale_refresh import refresh_for_request
+    refresh_for_request(request,story_id)
     span=(body.from_scene_id,body.until_scene_id) if body.from_scene_id else None
     repo=request.app.state.repo
     plan=extract_plan(repo,story_id,body.group_words,scene_range=span,executor=body.executor,scope=body.scope)

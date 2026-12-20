@@ -46,6 +46,8 @@ def readiness(repo,request):
         ctx=build_rewrite_context(repo,request)
         result['roles']={'writer':ctx.settings.provider.model_dump(include={'provider','model'})}
         result['warnings']=ctx.context_warnings
+        from .audit_cost import plan_bound,role_calls
+        result['cost']=plan_bound(repo,[role_calls(ctx.settings,result['calls'])])  # BUDGET-001: priced before the budget refusal
         if ctx.settings.provider.provider in CLOUD_PROVIDERS and repo.billing('summary',scope='story:'+request.story_id)['limit_nanos'] is None:
             raise ValueError('Спершу задайте явний ліміт бюджету в налаштуваннях')
         result['ready']=True

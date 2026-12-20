@@ -16,6 +16,84 @@
       "tests": [
         "tests/billing/test_ledger.py::test_expired_tariff_and_manual_source_required"
       ]
+    },
+    {
+      "id": "BUDGET-001-S03",
+      "requirement": "BUDGET-001",
+      "scope": "Перегляд етапу й пакета має межу. Перевірка зазначеного сценарію; не є доказом усієї вимоги або літературного допуску.",
+      "tests": [
+        "tests/generation/test_audit_cost.py::test_plan_bound_sums_each_call_at_its_role_limits",
+        "tests/generation/test_audit_cost.py::test_plan_bound_local_calls_cost_nothing_and_give_no_reason",
+        "tests/generation/test_audit_cost.py::test_plan_bound_of_no_calls_is_zero",
+        "tests/generation/test_run_preview_cost.py::test_memory_stage_is_one_call",
+        "tests/generation/test_run_preview_cost.py::test_remaining_prices_every_scene_of_the_batch",
+        "tests/generation/test_run_preview_cost.py::test_local_roles_have_no_usd_and_no_reason",
+        "tests/generation/test_run_preview_cost.py::test_editor_loop_adds_the_further_passes_of_the_editor",
+        "tests/generation/test_run_preview_cost.py::test_evaluator_calls_are_priced_at_the_evaluator_limits",
+        "tests/generation/test_run_preview_cost.py::test_writer_variant_prices_a_scene_rated_below_two"
+      ]
+    },
+    {
+      "id": "BUDGET-001-S04",
+      "requirement": "BUDGET-001",
+      "scope": "Повтор рахує решту від курсора. Перевірка зазначеного сценарію; не є доказом усієї вимоги або літературного допуску.",
+      "tests": [
+        "tests/generation/test_readiness_resume_cost.py::test_rebuild_memory_repeat_prices_the_memory_calls_left",
+        "tests/generation/test_readiness_resume_cost.py::test_scene_resume_at_the_edit_prices_edit_and_memory",
+        "tests/generation/test_readiness_resume_cost.py::test_refused_resume_for_the_missing_limit_prices_the_whole_tail",
+        "tests/generation/test_readiness_resume_cost.py::test_character_extract_resume_keeps_the_price_of_the_checkpoint",
+        "tests/generation/test_readiness_resume_cost.py::test_memory_entities_resume_keeps_the_price_of_the_checkpoint",
+        "tests/generation/test_facts_run.py::test_pause_and_resume",
+        "tests/generation/test_continuation_and_evaluation_cost.py::test_repeat_of_a_story_evaluation_prices_every_window"
+      ]
+    },
+    {
+      "id": "BUDGET-001-S05",
+      "requirement": "BUDGET-001",
+      "scope": "Застарілий тариф оновлюється на перегляді. Перевірка зазначеного сценарію; не є доказом усієї вимоги або літературного допуску.",
+      "tests": [
+        "tests/billing/test_stale_refresh.py::test_stale_official_tariff_gets_catalog_prices_for_24_hours",
+        "tests/billing/test_stale_refresh.py::test_failure_is_remembered_for_600_seconds",
+        "tests/billing/test_stale_refresh.py::test_stale_manual_tariff_is_not_replaced",
+        "tests/billing/test_stale_refresh.py::test_manual_tariff_saved_during_the_listing_is_kept",
+        "tests/billing/test_stale_refresh.py::test_classifier_tariff_is_refreshed",
+        "tests/web/test_preview_refreshes_tariff.py::test_stale_tariff_is_refreshed_and_the_preview_is_priced",
+        "tests/web/test_preview_refreshes_tariff.py::test_dead_catalog_leaves_the_stale_price_reason",
+        "tests/billing/test_stale_refresh.py::test_catalog_client_gets_a_ten_second_timeout",
+        "tests/billing/test_stale_refresh.py::test_evaluator_that_is_off_is_not_refreshed",
+        "tests/billing/test_stale_refresh.py::test_enabled_evaluator_gets_its_tariff_from_the_catalog",
+        "tests/billing/test_stale_refresh.py::test_two_stale_models_of_one_provider_list_the_catalog_once",
+        "tests/billing/test_stale_refresh.py::test_failed_listing_remembers_every_model_of_the_provider",
+        "tests/billing/test_stale_refresh.py::test_model_missing_from_the_listing_is_a_miss_for_that_model_only",
+        "tests/billing/test_stale_refresh.py::test_failed_staleness_check_is_not_cached_as_a_catalog_miss",
+        "tests/billing/test_stale_refresh.py::test_failed_save_is_not_cached_as_a_catalog_miss",
+        "tests/web/test_preview_refreshes_tariff.py::test_every_preview_route_refreshes_the_stale_tariff_first"
+      ]
+    },
+    {
+      "id": "BUDGET-001-S06",
+      "requirement": "BUDGET-001",
+      "scope": "Діалог згоди називає межу вартості. Перевірка зазначеного сценарію; не є доказом усієї вимоги або літературного допуску.",
+      "tests": [
+        "tests/web/test_editor_loop_ui.py::test_loop_limit_and_confirmation_only_name_editor",
+        "tests/web/test_book_validation_ui.py::test_book_validation_helpers",
+        "tests/generation/test_continuation_and_evaluation_cost.py::test_continuation_after_the_last_task_is_finished",
+        "tests/generation/test_continuation_and_evaluation_cost.py::test_a_run_that_does_not_wait_for_a_decision_has_no_continuation",
+        "tests/generation/test_continuation_and_evaluation_cost.py::test_a_broken_continuation_preview_leaves_the_readiness_without_it",
+        "tests/generation/test_continuation_and_evaluation_cost.py::test_evaluation_that_cannot_start_has_no_price",
+        "tests/web/test_fact_run_ui.py::test_dialog_previews_and_starts_both_modes",
+        "tests/generation/test_continuation_and_evaluation_cost.py::test_story_evaluation_that_fits_one_request_is_one_call",
+        "tests/generation/test_continuation_and_evaluation_cost.py::test_scene_evaluation_is_one_call",
+        "tests/generation/test_continuation_and_evaluation_cost.py::test_edit_pair_evaluation_is_one_call",
+        "tests/generation/test_continuation_and_evaluation_cost.py::test_long_story_is_priced_per_window_that_is_sent",
+        "tests/generation/test_continuation_and_evaluation_cost.py::test_long_story_evaluation_really_makes_the_calls_of_its_preview",
+        "tests/generation/test_continuation_and_evaluation_cost.py::test_codex_evaluation_has_no_usd_and_no_reason",
+        "tests/generation/test_continuation_and_evaluation_cost.py::test_continuation_prices_the_tasks_after_the_accepted_one"
+      ],
+      "manual": {
+        "procedure": "docs/verification/manual.md#run-cost-browser",
+        "reason": "check_docs.py індексує лише pytest; Playwright cases tests/web/browser/run-cost.spec.mjs виконуються окремим runner, цей зв’язок не є доказом виконання."
+      }
     }
   ]
 }

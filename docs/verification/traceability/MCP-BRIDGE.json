@@ -476,9 +476,11 @@
     {
       "id": "MCP-BRIDGE-S47",
       "requirement": "MCP-BRIDGE",
-      "scope": "Перегляд без confirm: готовність, моделі, виклики, бюджет; черга порожня. Перевірка зазначеного сценарію; не є доказом усієї вимоги.",
+      "scope": "Перегляд без confirm: готовність, моделі, виклики, бюджет і cost сервера; черга порожня. Перевірка зазначеного сценарію; не є доказом усієї вимоги.",
       "tests": [
-        "tests/mcp/test_bridge_runs.py::test_start_run_without_confirm_only_previews"
+        "tests/mcp/test_bridge_runs.py::test_start_run_without_confirm_only_previews",
+        "tests/mcp/test_bridge_runs.py::test_stage_preview_carries_the_servers_cost_as_is",
+        "tests/mcp/test_bridge_runs.py::test_publication_suggestion_preview_carries_the_servers_cost"
       ]
     },
     {

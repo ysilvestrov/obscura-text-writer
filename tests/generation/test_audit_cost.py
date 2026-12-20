@@ -120,3 +120,72 @@ def test_readiness_without_a_configured_auditor_has_an_empty_cost(tmp_path):
     result = readiness(Repository(tmp_path), RunRequest.model_construct(story_id='missing', scene_id='x', mode='audit',
                                                                         audit_scope='scene'))
     assert result['ready'] is False and result['cost'] == {'per_call_usd': None, 'total_usd': None, 'reason': None}
+
+
+# Design 2026-12-20 resume-cost, amendment 1: one call bound for every run, `tariff.price(max_input_chars·4 + 256, output)`.
+# At $1/M input and $2/M output with limits 1000/1000 one call is (4256 + 2000)/10⁶ = $0.006256.
+def test_plan_bound_sums_each_call_at_its_role_limits(tmp_path):
+    from storygen.generation.audit_cost import plan_bound, role_calls
+    repo = Repository(tmp_path)
+    tariff(repo)
+    # 3 × $0.006256 = $0.018768; (4256 + 2000·2)/10⁶ = $0.008256; together $0.027024, rounded up.
+    assert plan_bound(repo, [role_calls(cloud(), 3), role_calls(cloud(max_output_tokens=2000), 1)]) == \
+        {'per_call_usd': '0.0083', 'total_usd': '0.0271', 'reason': None}
+
+
+def test_plan_bound_output_override_prices_place_setting_output(tmp_path):
+    from storygen.generation.audit_cost import plan_bound, role_calls
+    repo = Repository(tmp_path)
+    tariff(repo)
+    # (4256 + 500·2)/10⁶ = $0.005256
+    assert plan_bound(repo, [role_calls(cloud(), 1, output_tokens=500)]) == \
+        {'per_call_usd': '0.0053', 'total_usd': '0.0053', 'reason': None}
+
+
+def test_plan_bound_local_calls_cost_nothing_and_give_no_reason(tmp_path):
+    from storygen.generation.audit_cost import plan_bound, role_calls
+    local = RoleSettings(provider=ProviderSettings(provider='local', model='m'))
+    assert plan_bound(Repository(tmp_path), [role_calls(local, 2)]) == \
+        {'per_call_usd': None, 'total_usd': None, 'reason': None}
+
+
+def test_plan_bound_mixed_local_and_cloud_sums_only_cloud(tmp_path):
+    from storygen.generation.audit_cost import plan_bound, role_calls
+    repo = Repository(tmp_path)
+    tariff(repo)
+    local = RoleSettings(provider=ProviderSettings(provider='local', model='m'))
+    assert plan_bound(repo, [role_calls(local, 2), role_calls(cloud(), 1)]) == \
+        {'per_call_usd': '0.0063', 'total_usd': '0.0063', 'reason': None}
+
+
+def test_plan_bound_without_a_tariff_names_the_reason(tmp_path):
+    from storygen.generation.audit_cost import plan_bound, role_calls
+    assert plan_bound(Repository(tmp_path), [role_calls(cloud(), 1)]) == \
+        {'per_call_usd': None, 'total_usd': None, 'reason': NO_PRICE}
+
+
+def test_plan_bound_with_a_stale_tariff_names_the_reason(tmp_path, monkeypatch):
+    from storygen.generation.audit_cost import plan_bound, role_calls
+    repo = Repository(tmp_path)
+    tariff(repo)
+    later = utcnow() + timedelta(days=2)
+    monkeypatch.setattr('storygen.billing.models.utcnow', lambda: later)
+    assert plan_bound(repo, [role_calls(cloud(), 1)]) == {'per_call_usd': None, 'total_usd': None, 'reason': STALE_PRICE}
+
+
+def test_plan_bound_of_no_calls_is_zero(tmp_path):
+    from storygen.generation.audit_cost import plan_bound, role_calls
+    repo = Repository(tmp_path)
+    assert plan_bound(repo, []) == {'per_call_usd': None, 'total_usd': '0.0000', 'reason': None}
+    assert plan_bound(repo, [role_calls(cloud(), 0)]) == {'per_call_usd': None, 'total_usd': '0.0000', 'reason': None}
+
+
+def test_evaluator_calls_use_the_provider_endpoint(tmp_path):
+    from storygen.evaluation.models import EvaluatorConfig
+    from storygen.generation.audit_cost import evaluator_calls, plan_bound
+    repo = Repository(tmp_path)
+    tariff(repo)
+    config = EvaluatorConfig(provider='openrouter', model='cloud-model', max_input_chars=1000, max_output_tokens=1000)
+    assert plan_bound(repo, [evaluator_calls(config, 2)]) == {'per_call_usd': '0.0063', 'total_usd': '0.0126', 'reason': None}
+    codex = EvaluatorConfig(provider='codex_cli', max_input_chars=1000)
+    assert plan_bound(repo, [evaluator_calls(codex, 2)]) == {'per_call_usd': None, 'total_usd': None, 'reason': None}

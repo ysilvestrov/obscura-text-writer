@@ -19,6 +19,7 @@ ROUTES = [
     ('GET', '/evaluator', None),
     ('PUT', '/evaluator', {'config': {'provider': 'codex_cli', 'max_input_chars': 100000}, 'context_tokens': 128000}),
     ('POST', '/evaluate', {'scene_id': None, 'mode': 'scene', 'request_id': 'store'}),
+    ('GET', '/evaluate/readiness?mode=story', None),
     ('GET', '/evaluations', None),
 ]
 
@@ -63,7 +64,7 @@ def test_store_refuses_every_evaluator_route_and_keeps_settings(tmp_path, store_
     with TestClient(app, base_url='http://127.0.0.1:8765') as client:
         answers = [client.request(method, f'/api/stories/{story.id}{path}', json=body) for method, path, body in ROUTES]
         english = client.get(f'/api/stories/{story.id}/evaluator', headers={'Accept-Language': 'en'})
-    assert [(r.status_code, r.json()['detail_original']) for r in answers] == [(400, REFUSAL)] * 6
+    assert [(r.status_code, r.json()['detail_original']) for r in answers] == [(400, REFUSAL)] * 7
     assert english.json()['detail'] == 'Invalid data: The evaluator is not available in this build'
     assert raw_settings(app.state.repo, story.id) == before
 

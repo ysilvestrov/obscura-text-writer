@@ -14,6 +14,8 @@ class MemoryFactsPreview(DomainModel):
 @router.post('/api/stories/{story_id}/memory-facts/preview')
 def preview_memory_facts(story_id: str, body: MemoryFactsPreview, request: Request):
     from ..generation.facts_plan import readiness
+    from ..billing.stale_refresh import refresh_for_request
+    refresh_for_request(request, story_id)
     from ..run_models import RunRequest
     return readiness(request.app.state.repo, RunRequest(story_id=story_id, mode='memory_facts', scene_id=body.scene_id))
 

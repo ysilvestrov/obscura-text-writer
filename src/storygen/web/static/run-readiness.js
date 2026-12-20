@@ -1,4 +1,5 @@
 import {t,msg,labelEntries,getLocale,uiText,uiAttr,uiHTML,diagnostic} from './i18n.js';
+import {needsKey} from './provider-key.js';
 export function operationReason(state,operation){
   if(state.assistedReview)return t("rewrite.resolve_first");
   if(state.saving)return t("m_cbac60d6d919");
@@ -19,18 +20,17 @@ export function editorLoopOperation(operation){
   return {...operation,warnings:[...(operation?.warnings||[]),msg("m_61c8ee57393c")]};
 }
 // VALID-LINKS §9, R-44: the consent text of an auditor run (scene check, book validation, resume). The sum is the server's
-// rounded-up `total_usd` shown as is; without it the server's reason; a local auditor has no USD line. The scene check
+// rounded-up `total_usd` shown as is; without it the server's reason; a local auditor costs nothing (`costLine`). The scene check
 // lists its links; the book names its scenes and says that edits during the run may change the work.
 export function auditConfirmationText(operation){
   const book=Number.isInteger(operation.invalid_scenes)||!!operation.links?.some(item=>item.scene_id);
   const auditor=operation.roles?.auditor,model=auditor?`${auditor.provider} / ${auditor.model}`:'—';
   const warnings=[...new Set([...(operation.warnings||[]),operation.warning].filter(Boolean))];
-  const cost=operation.cost||{};
   const lines=[
     book?t('audit.confirm_scenes',{p0:operation.invalid_scenes??new Set(operation.links.map(item=>item.scene_id)).size})
       :operation.links?.length?t('audit.confirm_links',{p0:operation.links.map(item=>t('audit.link_'+item.link)).join(', ')}):'',
     t('audit.confirm_calls',{p0:operation.calls,p1:model}),
-    cost.total_usd!=null?t('audit.cost_total',{p0:cost.total_usd}):cost.reason?t('audit.cost_unknown',{p0:diagnostic(cost.reason)}):'',
+    costLine(operation.cost),
     book?t('audit.book_bound'):t('audit.confirm_bound'),
     warnings.length?t('m_82ee1cb44ed7')+warnings.join('\n'):'',
     t('audit.confirm_start')];
@@ -51,11 +51,32 @@ function planConfirmationText(operation){
   const {calls,cost}=operation;
   const warnings=[...new Set([...(operation.warnings||[]),operation.warning].filter(Boolean))];
   const lines=[
-    cost?.total_usd!=null?t('fact_run.ui.cost_bound',{p0:calls,p1:cost.total_usd}):cost?.reason?t('fact_run.ui.cost_unknown_reason',{p0:calls,p1:diagnostic(cost.reason)}):t('fact_run.ui.cost_unknown',{p0:calls}),
+    cost?.total_usd!=null?t('fact_run.ui.cost_bound',{p0:calls,p1:cost.total_usd}):cost?.reason?t('fact_run.ui.cost_unknown_reason',{p0:calls,p1:diagnostic(cost.reason)}):freeRun(cost,Object.values(operation.roles))?freeCallsText(calls):t('fact_run.ui.cost_unknown',{p0:calls}),
     ...Object.entries(operation.roles).map(([role,c])=>`${t('role.'+role)}: ${c.provider} / ${c.model}`),
     warnings.length?t('m_82ee1cb44ed7')+warnings.map(item=>diagnostic(item)).join('\n'):'',
     t('fact_run.ui.continue')];
   return lines.filter(Boolean).join('\n');
+}
+// BUDGET-001-S06: the server's rounded-up bound as is; else its reason; a run with no cloud call costs nothing. A preview
+// refused before its calls are known has no `cost`, and then nothing is claimed about the price.
+export function costLine(cost){
+  if(!cost)return '';
+  if(cost.total_usd!=null)return t('audit.cost_total',{p0:cost.total_usd});
+  return cost.reason?t('audit.cost_unknown',{p0:diagnostic(cost.reason)}):t('run.cost_free');
+}
+// BUDGET-001-S06: a plan whose `cost` has neither a sum nor a reason calls no cloud model. The exception is a resume of a
+// run started without a price (character_extract, memory_entities, memory_facts): the checkpoint has no price and the fresh
+// plan has no reason, though the model is paid. So a cloud model among `models` keeps the price unknown.
+export function freeRun(cost,models){
+  return !!cost&&cost.total_usd==null&&!cost.reason&&!models.some(model=>needsKey(model?.provider));
+}
+export const freeCallsText=calls=>t('run.confirm_calls',{p0:calls})+' '+t('run.cost_free');
+// «Continue after the accepted stage»: the server previews the stages behind it (`after_acceptance` of the run's readiness).
+// Without that preview, or with one that is refused, the question stands as it is and claims no price.
+export function continuationText(operation){
+  const next=operation?.after_acceptance;
+  if(next?.finished)return t('run.continue_last');
+  return [t('m_371741f40974'),next?.ready?costLine(next.cost):''].filter(Boolean).join('\n');
 }
 export function confirmationText(operation){
   if(operation.roles?.auditor)return auditConfirmationText(operation);
@@ -66,8 +87,14 @@ export function confirmationText(operation){
   const review=operation.memory_review;
   const consent=review?t('memory.confirm',{p0:review.memory_scene_number,p1:review.changed_version_count,p2:review.changed_text_count})+'\n\n'+(review.risk?t('memory.confirm_risk'):t('memory.confirm_identical'))+'\n\n':'';
   // Information only (MEMORY-CONFIRM): the run never waits for the author's core confirmation.
-  const unconfirmed=operation.unconfirmed_core_scenes?t('memory.unconfirmed_core',{p0:operation.unconfirmed_core_scenes})+'\n':'';
-  return consent+t("m_03d8a244e7c2",{p0:(operation.calls),p1:(roles.join('\n')),p2:(warnings.length?t("m_82ee1cb44ed7")+warnings.join('\n')+'\n':'')+unconfirmed});
+  const lines=[
+    t('run.confirm_calls',{p0:operation.calls}),
+    ...roles,
+    warnings.length?t("m_82ee1cb44ed7")+warnings.join('\n'):'',
+    operation.unconfirmed_core_scenes?t('memory.unconfirmed_core',{p0:operation.unconfirmed_core_scenes}):'',
+    costLine(operation.cost),
+    t('run.confirm_start')];
+  return consent+lines.filter(Boolean).join('\n');
 }
 export function runKind(state){return state==='completed'?'success':state==='failed'?'error':['interrupted','needs_review','alternative','cancelled','paused'].includes(state)?'warning':'info'}
 export function controlReason(action,run){

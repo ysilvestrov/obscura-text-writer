@@ -105,7 +105,7 @@ For Venice, OpenRouter, Anthropic and OpenAI open the story settings → **Call 
 
 1. Set **Total story limit, USD** and press **Save limits**. Without it no cloud model receives a request.
 2. Optionally set a default per-run limit; on the workspace page you can change it for the next run.
-3. For pricing choose the provider and the exact model ID and press **Update from catalog**. This request carries none of your text; the tariff is valid for 24 hours. You can also save manual pricing with a source and an end date. Anthropic and OpenAI have no **Update from catalog** button: enter the input and output prices from the provider's official pricing page, a link to it as the source and the date the tariff is valid until. A manual tariff does not count caching discounts, so the estimate comes out slightly above the bill.
+3. For pricing choose the provider and the exact model ID and press **Update from catalog**. This request carries none of your text; the tariff is valid for 24 hours, and when it has gone stale the run preview refreshes it from the catalog itself (it does not replace a manual tariff). The consent dialog shows the upper bound on the cost, usually much larger than the actual spending. You can also save manual pricing with a source and an end date. Anthropic and OpenAI have no **Update from catalog** button: enter the input and output prices from the provider's official pricing page, a link to it as the source and the date the tariff is valid until. A manual tariff does not count caching discounts, so the estimate comes out slightly above the bill.
 
 The limit is cumulative: restarts, the bin and new attempts do not reset it. To allow more spending, raise the total.
 
