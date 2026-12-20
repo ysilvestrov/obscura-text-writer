@@ -431,3 +431,20 @@ def test_proposal_published_before_scope_reads_as_all(tmp_path):
     current = current_proposal(repo, story.id)
     assert (current['run_id'], current['scope']) == (run.id, 'all')
     assert current['proposal'] == run.checkpoint['proposal']  # the stored body is not changed
+
+
+def test_publish_two_prose_confirmations_of_one_plan_item_are_one_row(tmp_path):
+    texts = ['Оля пішла.', 'Біля вікна стояв стіл з дуба.', 'Дубовий стіл скрипів.']
+    repo, story, (s1, s2, s3), kitchen = kitchen_book(tmp_path, texts)
+    repo.update_scene_plan(s1.id, 'Кухня: дубовий стіл.', repo.get_scene(s1.id).revision)
+    run = published(repo, story, [s1, s2, s3], [
+        found('pr1', s1, kitchen, 'furniture', 'дубовий стіл', 'дубовий стіл', source='plan'),
+        found('pr2', s2, kitchen, 'furniture', 'стіл з дуба', 'стояв стіл з дуба', same_as='pr1'),
+        found('pr3', s3, kitchen, 'furniture', 'скрипучий стіл', 'стіл скрипів', same_as='pr1')])
+    proposal = run.checkpoint['proposal']
+    assert proposal['entries'] == [{
+        'id': 'pe1', 'scene_id': s2.id, 'card_id': kitchen, 'path': 'Кухня', 'aspect': 'furniture',
+        'text': 'стіл з дуба', 'quote': 'стояв стіл з дуба', 'source': 'prose', 'selected': True,
+        'sources': [evidence(s2, 'стояв стіл з дуба'), evidence(s3, 'стіл скрипів'),
+                    evidence(s1, 'дубовий стіл', 'plan')]}]
+    assert (proposal['conflicts'], proposal['entries_repeats']) == ([], 2)

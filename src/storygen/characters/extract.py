@@ -690,8 +690,9 @@ def propose_entries(state: ExtractState, cards: list['StoryLocation'], positions
     way round; a plan item the prose confirms is a repeat of the prose one), go through the rule of §4.2 with the origin
     `model` (`propose_item`) one by one on a copy of `cards`: each sees what the earlier ones added. `texts` maps a scene
     id to `{'prose': …, 'plan': …}` as the run read them. `same_as` `pr<N>` is the entry the earlier proposal `pr<N>`
-    gave or repeated (none: no `same_as`); an item with no such `same_as` that an earlier proposal named in its own
-    `same_as` (a prose item confirming a plan item, which now comes after it) takes the entry that proposal gave.
+    gave or repeated (none: no `same_as`). A plan item comes after the prose items that confirm it: an item with no
+    such `same_as` takes the entry given by the first proposal that named it in its own `same_as`, or that named the
+    same `pr<N>` as it does (another prose item confirming the same plan item).
     - A new entry is a row `{id: 'pe<N>', scene_id, card_id, path, aspect, text, quote, source, sources, selected}`;
       a later item that repeats it adds `{scene_id, quote, kind}` to its `sources` (one per scene and kind), and it is
       `selected` when any of them is prose (a plan quote mixes the stable with the passing).
@@ -726,6 +727,8 @@ def propose_entries(state: ExtractState, cards: list['StoryLocation'], positions
             same_as = given.get(same_as)
         if same_as is None and item['key'] in named:
             same_as = given.get(named[item['key']])
+        if same_as is None and item['same_as'] in named:  # another prose item confirming the same plan item
+            same_as = given.get(named[item['same_as']])
         evidence = {'scene_id': scene_id, 'quote': item['quote'], 'kind': item['source']}
         kind, outcome = propose_item(current, scene_id, positions, texts[scene_id], item['place'], item['aspect'],
                                      item['text'], item['quote'], item['source'], same_as, new_id)
