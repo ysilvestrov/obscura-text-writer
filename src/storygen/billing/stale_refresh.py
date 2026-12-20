@@ -17,7 +17,7 @@ log = logging.getLogger(__name__)
 
 
 def _role_endpoints(repo, story_id: str) -> list:
-    """ProviderSettings of every endpoint a run of the story may call: writer (and its variant), auditor, evaluator."""
+    """ProviderSettings of every endpoint a run of the story may call: writer (and its variant), classifier, auditor, evaluator."""
     from ..authoring.blueprints import get_role_settings
     from ..generation.auditor_settings import resolve_auditor
     roles = get_role_settings(repo, story_id)
@@ -25,6 +25,9 @@ def _role_endpoints(repo, story_id: str) -> list:
     writer = roles.get('writer')
     if writer is not None and writer.low_rating_variant is not None:
         found.append(writer.low_rating_variant.provider)
+    editor = roles.get('editor')
+    if editor is not None and editor.classification is not None:
+        found.append(editor.classification.provider)
     auditor = resolve_auditor(roles)
     if auditor is not None:
         found.append(auditor.provider)
@@ -80,7 +83,7 @@ def _refresh_provider(repo, group: list, client_factory, now, cache: dict) -> No
             continue
         cache.pop(_key(provider), None)
         try:
-            save_tariff(repo, tariff)
+            save_tariff(repo, tariff, keep_manual=True)
         except Exception as exc:  # a database error is not a catalog miss: nothing is cached
             log.info('Не вдалося зберегти тариф %s/%s: %s', provider.provider, provider.model, type(exc).__name__)
 

@@ -83,6 +83,9 @@ def _operation(repo, action, **data):
         if action == 'tariff_set':
             tariff = Tariff.model_validate(data['tariff'])
             if not tariff.current(): raise ValueError('Тариф прострочений або ще не чинний')
+            if data.get('keep_manual'):  # a background refresh: the author may have saved a manual tariff meanwhile
+                saved = read(db, tariff_key(tariff.provider, tariff.model, tariff.base_url))
+                if saved and saved['kind'] == 'manual': return saved
             write(db, tariff_key(tariff.provider, tariff.model, tariff.base_url), tariff.model_dump(mode='json'))
             return tariff.model_dump(mode='json')
         if action == 'limit':

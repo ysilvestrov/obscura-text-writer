@@ -4,7 +4,8 @@ from decimal import Decimal
 
 from storygen.billing.models import Tariff, utcnow
 from storygen.billing.stale_refresh import refresh_stale_tariffs
-from storygen.providers.models import ProviderSettings
+from storygen.authoring.blueprints import save_role_settings
+from storygen.providers.models import ClassificationSettings, ProviderSettings, RoleSettings
 from storygen.storage.repository import Repository
 from tests.generation.test_audit_context import auditor
 from tests.generation.test_audit_verdict import unchecked_scene
@@ -68,6 +69,13 @@ def store_and_age(repo, monkeypatch, model='cloud-model', kind='official'):
     return two_days_later(monkeypatch)
 
 
+def store_current_manual(repo):
+    """A manual tariff of $7/$8, valid on both the real and the shifted clock."""
+    tariff = Tariff(provider='openrouter', model='cloud-model', base_url=OPENROUTER, input_per_million='7', output_per_million='8',
+                    source='https://example.test/prices', kind='manual', expires_at=(utcnow() + timedelta(days=30)).isoformat())
+    repo.billing('tariff_set', tariff=tariff.model_dump(mode='json'))
+
+
 def two_days_later(monkeypatch):
     later = utcnow() + timedelta(days=2)
     monkeypatch.setattr('storygen.billing.models.utcnow', lambda: later)
@@ -122,6 +130,30 @@ def test_stale_manual_tariff_is_not_replaced(tmp_path, monkeypatch):
     factory = Factory()
     run(repo, story, factory, {}, Clock())
     assert (stored(repo).input_per_million, stored(repo).kind, factory.catalog.calls) == (Decimal('1'), 'manual', 0)
+
+
+def test_manual_tariff_saved_during_the_listing_is_kept(tmp_path, monkeypatch):
+    repo, story = setup(tmp_path, base_url=OPENROUTER)
+    store_and_age(repo, monkeypatch)
+
+    class SlowCatalog(Catalog):
+        """The author saves a manual tariff in another tab while the listing is on its way."""
+        def list(self, **query):
+            store_current_manual(repo)
+            return super().list(**query)
+    factory = Factory(SlowCatalog)
+    run(repo, story, factory, {}, Clock())
+    assert (stored(repo).kind, stored(repo).input_per_million, factory.catalog.calls) == ('manual', Decimal('7'), 1)
+
+
+def test_classifier_tariff_is_refreshed(tmp_path):
+    repo, story = setup(tmp_path, provider='local')
+    cloud = ProviderSettings(provider='openrouter', model='other-model', base_url=OPENROUTER)
+    editor = RoleSettings(provider=ProviderSettings(model='editor'), classification=ClassificationSettings(provider=cloud))
+    save_role_settings(repo, story.id, 'editor', editor, repo.get_story(story.id).revision)
+    factory = Factory()
+    run(repo, story, factory, {}, Clock())
+    assert (stored(repo, 'other-model').input_per_million, factory.catalog.calls) == (Decimal('3'), 1)
 
 
 def test_direct_provider_is_never_asked(tmp_path):

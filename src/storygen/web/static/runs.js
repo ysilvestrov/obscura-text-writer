@@ -270,8 +270,12 @@ button(liveLabel(()=>(t("m_387c0a3209b9"))),async()=>{
   await loadPending();
   const reason=operationReason(state,{ready:!!continuation,reason:t("m_46e01b57161e")});if(reason)throw new Error(reason);
   const runId=active.id,body=continuation,sceneId=state.scene?.id,epoch=state.bufferEpoch,mode=state.mode;
-  if(!await confirmDialog(continuationText(pendingReadiness)))return;
+  const shown=continuationText(pendingReadiness);
+  if(!await confirmDialog(shown))return;
   if(active?.id!==runId||continuation!==body||state.scene?.id!==sceneId||state.bufferEpoch!==epoch||state.mode!==mode||state.dirty||state.saving)return;
+  await loadPending();
+  if(active?.id!==runId||operationReason(state,{ready:!!continuation})||JSON.stringify(continuation)!==JSON.stringify(body))return;
+  if(continuationText(pendingReadiness)!==shown){notice(msg('run.preview_changed'),'warning');return}
   await follow(await api(`/api/runs/${runId}/continue-after-acceptance`,json('POST',body)),{reveal:true});
 },null,'accepted');
 button(liveLabel(()=>(t("m_a50d268827d2"))),()=>resumeRun(false),null,'resume');

@@ -134,6 +134,35 @@ for(const [name,after_acceptance,text] of [
   }finally{await page.unrouteAll({behavior:'wait'});}
 });
 
+test('a continuation whose price changed behind the open dialog is said aloud and starts nothing',async({page,request})=>{
+  const starts=watchStarts(page);
+  try{
+    await acceptedRun(page,request,{after_acceptance:{finished:false,ready:true,calls:1,cost:{total_usd:'0.0823'}}});
+    const button=page.getByRole('button',{name:'Продовжити після прийнятого етапу'});
+    await button.click();
+    const dialog=page.locator('dialog[open]');
+    await expect(dialog).toContainText('$0.0823');
+    await page.route('**/api/runs/accepted-run/readiness',route=>route.fulfill({json:{ready:true,calls:2,roles:{},cost:{total_usd:'9.0000'},after_acceptance:{finished:false,ready:true,calls:1,cost:{total_usd:'0.9000'}}}}));
+    await dialog.getByRole('button',{name:'Підтвердити'}).click();
+    await expect(page.locator('#notice .notice-message')).toHaveText('Перегляд змінився, поки діалог був відкритий. Перевірте його ще раз.');
+    await expect(button).toBeEnabled();
+    expect(starts).toEqual([]);
+  }finally{await page.unrouteAll({behavior:'wait'});}
+});
+
+test('a confirmed continuation with the same price starts once',async({page,request})=>{
+  const starts=watchStarts(page);
+  try{
+    await acceptedRun(page,request,{after_acceptance:{finished:false,ready:true,calls:1,cost:{total_usd:'0.0823'}}});
+    await page.route('**/api/runs/accepted-run/continue-after-acceptance',route=>route.fulfill({status:409,json:{detail:'Synthetic refusal'}}));
+    const button=page.getByRole('button',{name:'Продовжити після прийнятого етапу'});
+    await button.click();
+    await page.locator('dialog[open]').getByRole('button',{name:'Підтвердити'}).click();
+    await expect(page.locator('#notice .notice-message')).toHaveText('Synthetic refusal');
+    expect(starts).toEqual(['/api/runs/accepted-run/continue-after-acceptance']);
+  }finally{await page.unrouteAll({behavior:'wait'});}
+});
+
 // The evaluation buttons are never busy, so the order of the page's own requests is the barrier: the handler ends in the
 // microtasks after the dialog closes, and a request sent later from the page cannot overtake a wrong POST.
 async function evaluationDialog(page,request,previewed){

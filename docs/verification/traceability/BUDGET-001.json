@@ -55,6 +55,8 @@
         "tests/billing/test_stale_refresh.py::test_stale_official_tariff_gets_catalog_prices_for_24_hours",
         "tests/billing/test_stale_refresh.py::test_failure_is_remembered_for_600_seconds",
         "tests/billing/test_stale_refresh.py::test_stale_manual_tariff_is_not_replaced",
+        "tests/billing/test_stale_refresh.py::test_manual_tariff_saved_during_the_listing_is_kept",
+        "tests/billing/test_stale_refresh.py::test_classifier_tariff_is_refreshed",
         "tests/web/test_preview_refreshes_tariff.py::test_stale_tariff_is_refreshed_and_the_preview_is_priced",
         "tests/web/test_preview_refreshes_tariff.py::test_dead_catalog_leaves_the_stale_price_reason",
         "tests/billing/test_stale_refresh.py::test_catalog_client_gets_a_ten_second_timeout",
