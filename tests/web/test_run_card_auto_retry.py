@@ -48,6 +48,10 @@ def test_a_failed_loud_read_does_not_restart_the_carry_count():_card('refresh_er
 
 
 @pytest.mark.req('RUN-AUTO-RETRY')
+def test_a_failed_read_of_a_consent_flow_does_not_restart_the_carry_count():_card('held_error')
+
+
+@pytest.mark.req('RUN-AUTO-RETRY')
 def test_the_consent_dialog_holds_the_carry_poll():_card('dialog')
 
 

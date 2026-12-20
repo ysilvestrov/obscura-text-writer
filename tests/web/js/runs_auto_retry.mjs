@@ -68,6 +68,7 @@ const setups={
   run_change:()=>{server.answer=CARRY},
   stale:()=>{server.answer=CARRY},
   refresh_error:()=>{server.answer=CARRY},
+  held_error:()=>{server.state='needs_review';server.answer=CARRY},
   dialog:()=>{server.state='needs_review';server.answer=CARRY},
   // The waiting scene is the run's second (the progress title says «Сцена 2 з 2»), though it is the book's first.
   wait:()=>{server.state='running';server.tasks=[{stage:'brief',scene_id:'b'},{stage:'brief',scene_id:'c'}];server.pending={scene_id:'c',stage:'brief'};server.answer=READY},
@@ -141,6 +142,16 @@ if(mode==='unlock'){
   assert.deepEqual([reads(),armed()],[39,1]);
   server.fail=true;document.dispatchEvent(new CustomEvent('story-refreshed'));await tick();
   assert.deepEqual([reads(),armed(),hintOf(resume()).textContent],[40,0,'Сервер недоступний']);
+  server.fail=false;document.dispatchEvent(new CustomEvent('story-refreshed'));await tick();
+  assert.deepEqual([reads(),armed()],[41,1]);
+  await fire();
+  assert.deepEqual([reads(),armed()],[42,0]);
+}else if(mode==='held_error'){
+  // The same holds when the failed loud read is the first read of a consent flow: its end does not restart the count.
+  for(let i=0;i<39;i++)await fire();
+  assert.deepEqual([reads(),armed()],[39,1]);
+  server.fail=true;await byLabel('m_387c0a3209b9').onclick();await tick();
+  assert.deepEqual([reads(),armed(),server.posted],[40,0,[]]);
   server.fail=false;document.dispatchEvent(new CustomEvent('story-refreshed'));await tick();
   assert.deepEqual([reads(),armed()],[41,1]);
   await fire();

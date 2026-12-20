@@ -57,12 +57,13 @@ function sharePending(runId){const finishable=runId!==null&&auditFinishable(pend
 // read, another run or another code stops the timer; while a consent dialog of this card is open (`pendingHold`) no
 // tick runs, so the preview and the continuation it compares stay those it read.
 const CARRY_POLL_MS=3000,CARRY_POLLS=40;
-let carryTimer=null,carryPolls={runId:null,count:0},pendingHold=0;
+// `pendingFailed`: the shown readiness is a failed loud read, not an answer: it stops the poll but keeps the count.
+let carryTimer=null,carryPolls={runId:null,count:0},pendingHold=0,pendingFailed=false;
 function stopCarryPoll(){clearTimeout(carryTimer);carryTimer=null}
 function armCarryPoll(){
   stopCarryPoll();
   const runId=active?.id??null;
-  if(!runId||pendingReadiness?.reason_code!=='carry_pending'){carryPolls={runId:null,count:0};return}
+  if(!runId||pendingReadiness?.reason_code!=='carry_pending'){if(!pendingFailed)carryPolls={runId:null,count:0};return}
   if(carryPolls.runId!==runId)carryPolls={runId,count:0};
   if(pendingHold||carryPolls.count>=CARRY_POLLS)return;
   carryTimer=setTimeout(()=>{carryTimer=null;if(pendingHold||active?.id!==runId||!terminal.has(active.state))return;carryPolls.count++;void loadPending({silent:true})},CARRY_POLL_MS);
@@ -86,8 +87,8 @@ async function loadPending({silent=false}={}){
       candidate=acceptedContinuation(details.run,details.attempts,history.scene,history.versions,history.acceptances||[]);
     }
     // VALID-RUN-S16: the author's decisions since the stop change what is left, so the progress is read again with the preview.
-    if(epoch===pendingEpoch&&active?.id===runId){pendingReadiness=result;continuation=candidate;sharePending(runId);if(active?.id===runId&&'progress' in details){setProgress(runId,details.progress);if(progressNode?.isConnected)fillProgress(progressNode,active,details.progress)}updateControls();armCarryPoll()}
-  }catch(error){if(epoch===pendingEpoch&&active?.id===runId){if(!silent){pendingReadiness={ready:false,reason:error.message};updateControls()}else armCarryPoll()}}
+    if(epoch===pendingEpoch&&active?.id===runId){pendingFailed=false;pendingReadiness=result;continuation=candidate;sharePending(runId);if(active?.id===runId&&'progress' in details){setProgress(runId,details.progress);if(progressNode?.isConnected)fillProgress(progressNode,active,details.progress)}updateControls();armCarryPoll()}
+  }catch(error){if(epoch===pendingEpoch&&active?.id===runId){if(!silent){pendingFailed=true;pendingReadiness={ready:false,reason:error.message};updateControls()}else armCarryPoll()}}
 }
 function selectedSource(options={}){
   if(options.editor_source_head)return {editor_source_head:options.editor_source_head,editor_source_version_id:options.editor_source_version_id};
