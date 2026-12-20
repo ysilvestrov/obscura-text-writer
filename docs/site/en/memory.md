@@ -93,7 +93,7 @@ For a book that is already written, the lasting setting can be gathered in one p
 Some scenes wait for their setting: the step after memory has not run for them yet or has to run again (for example after new prose). Then the **Locations** page has the button **Record the setting of scenes (N)**, where N is the number of such scenes.
 
 - The button opens a preview: the scenes, the number of model calls and the cost. Nothing starts without **Start**. If the scenes changed in the meantime, Obscura shows a new preview.
-- The run goes through the scenes one by one with the same step as after memory. A failure of one scene only adds a warning with its title; a provider or budget failure stops the run, and you can resume it.
+- The run goes through the scenes one by one with the same step as after memory. A failure of one scene only adds a warning with its title; a provider or budget failure stops the run, and the scenes it did not record keep waiting, so the button offers them again.
 - It works in any story mode: the step writes no prose. While the run is going there is no button; when all scenes are recorded, it disappears.
 
 #### The locations.md file
