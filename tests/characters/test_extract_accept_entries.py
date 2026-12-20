@@ -140,10 +140,11 @@ def test_publish_prose_confirmation_selects_a_plan_entry(tmp_path):
     entries = {row['aspect']: row for row in run.checkpoint['proposal']['entries']}
     assert entries['floor']['sources'] == [evidence(s1, 'плитка на підлозі'), evidence(s1, 'Кухня: плитка', 'plan')]
     assert (entries['floor']['id'], entries['floor']['source'], entries['floor']['selected']) == ('pe1', 'prose', True)
-    # A later scene's prose confirms the plan entry through `same_as` `pr1`: it is selected, its first source kept.
-    assert entries['furniture']['sources'] == [evidence(s1, 'дубовий стіл', 'plan'), evidence(s3, 'та сама плитка')]
-    assert (entries['furniture']['id'], entries['furniture']['source'], entries['furniture']['selected']) == (
-        'pe2', 'plan', True)
+    # The prose of every scene comes before any plan: the later scene's prose gives the entry, and the plan item it
+    # named in `same_as` is its other source.
+    assert entries['furniture']['sources'] == [evidence(s3, 'та сама плитка'), evidence(s1, 'дубовий стіл', 'plan')]
+    assert (entries['furniture']['id'], entries['furniture']['scene_id'], entries['furniture']['source'],
+            entries['furniture']['selected']) == ('pe2', s3.id, 'prose', True)
     assert run.checkpoint['proposal']['entries_repeats'] == 2
 
 
@@ -312,12 +313,16 @@ def test_accept_plan_entry_confirmed_by_later_prose(tmp_path):
     run = published(repo, story, [s1, s2, s3], [
         found('pr1', s1, kitchen, 'furniture', 'дубовий стіл', 'дубовий стіл', source='plan'),
         found('pr2', s3, kitchen, 'furniture', 'стіл з дуба', 'стояв стіл з дуба', same_as='pr1')])
-    assert run.checkpoint['proposal']['entries'][0]['selected'] is True
+    # The prose item comes first and gives the entry; the plan item it named in `same_as` (another text) repeats it.
+    assert run.checkpoint['proposal']['entries'] == [{
+        'id': 'pe1', 'scene_id': s3.id, 'card_id': kitchen, 'path': 'Кухня', 'aspect': 'furniture',
+        'text': 'стіл з дуба', 'quote': 'стояв стіл з дуба', 'source': 'prose', 'selected': True,
+        'sources': [evidence(s3, 'стояв стіл з дуба'), evidence(s1, 'дубовий стіл', 'plan')]}]
     accept(repo, story, run, entries=['pe1'])
     (entry,) = card(repo, story, kitchen).entries
-    assert (entry.text, entry.available_from_scene_id, entry.sources) == ('дубовий стіл', s1.id, [
-        EntrySource(scene_id=s1.id, quote='дубовий стіл', by='model', kind='plan'),
-        EntrySource(scene_id=s3.id, quote='стояв стіл з дуба', by='model')])
+    assert (entry.text, entry.available_from_scene_id, entry.sources) == ('стіл з дуба', s1.id, [
+        EntrySource(scene_id=s3.id, quote='стояв стіл з дуба', by='model'),
+        EntrySource(scene_id=s1.id, quote='дубовий стіл', by='model', kind='plan')])
 
 
 def test_entry_on_a_merged_card_goes_to_its_target(tmp_path):
@@ -345,3 +350,84 @@ def test_accept_without_entries_reads_no_scene_or_card(tmp_path, monkeypatch):
     monkeypatch.setattr(store, 'entries_material_in_transaction', unreadable)
     result = accept(repo, story, run)
     assert (result['applied'], result['changed_location_ids'], result['dependent_scene_ids']) == ([], [], [])
+
+
+def plan_tile_prose_linoleum(tmp_path):
+    """The reviewer's probe: s1 says «плитка» only in its plan, s3 says «лінолеум» in its prose; the model gives the
+    plan item first."""
+    repo, story, (s1, s2, s3), kitchen = kitchen_book(tmp_path, ['Оля пішла.', 'Тиша в домі.', TEXTS[2]])
+    repo.update_scene_plan(s1.id, 'Кухня: плитка на підлозі.', repo.get_scene(s1.id).revision)
+    run = published(repo, story, [s1, s2, s3], [
+        found('pr1', s1, kitchen, 'floor', 'плитка', 'плитка на підлозі', source='plan'),
+        found('pr2', s3, kitchen, 'floor', 'лінолеум', 'лінолеум на підлозі')])
+    return repo, story, (s1, s2, s3), kitchen, run
+
+
+def test_publish_prose_of_a_later_scene_is_the_entry_and_an_earlier_plan_its_conflict(tmp_path):
+    repo, story, (s1, s2, s3), kitchen, run = plan_tile_prose_linoleum(tmp_path)
+    proposal = run.checkpoint['proposal']
+    assert proposal['entries'] == [{
+        'id': 'pe1', 'scene_id': s3.id, 'card_id': kitchen, 'path': 'Кухня', 'aspect': 'floor', 'text': 'лінолеум',
+        'quote': 'лінолеум на підлозі', 'source': 'prose', 'sources': [evidence(s3, 'лінолеум на підлозі')],
+        'selected': True}]
+    assert proposal['conflicts'] == [{
+        'id': 'pc1', 'scene_id': s1.id, 'card_id': kitchen, 'path': 'Кухня', 'aspect': 'floor', 'text': 'плитка',
+        'quote': 'плитка на підлозі', 'source': 'plan', 'against': {'proposal_entry': 'pe1'}, 'selected': False}]
+
+
+def test_accept_default_selection_writes_the_prose_fact(tmp_path):
+    repo, story, (s1, s2, s3), kitchen, run = plan_tile_prose_linoleum(tmp_path)
+    result = accept(repo, story, run, entries=['pe1'])  # the selected rows of the proposal
+    saved = card(repo, story, kitchen)
+    (entry,) = saved.entries
+    assert entry == LocationEntry(id=entry.id, aspect='floor', text='лінолеум', availability='from_scene',
+                                  available_from_scene_id=s3.id, origin='model',
+                                  sources=[EntrySource(scene_id=s3.id, quote='лінолеум на підлозі', by='model')])
+    assert saved.conflicts == []
+    assert (result['applied'], result['skipped']) == ([item('entry', id='pe1')], [])
+
+
+def test_accept_conflict_of_an_earlier_scene_with_its_later_entry(tmp_path):
+    repo, story, (s1, s2, s3), kitchen, run = plan_tile_prose_linoleum(tmp_path)
+    result = accept(repo, story, run, entries=['pe1'], conflicts=['pc1'])
+    saved = card(repo, story, kitchen)
+    (entry,) = saved.entries
+    (conflict,) = saved.conflicts
+    assert conflict == LocationConflict(id=conflict.id, aspect='floor', entry_id=entry.id, text='плитка',
+                                        quote='плитка на підлозі', scene_id=s1.id, origin='model', status='open')
+    assert (result['applied'], result['skipped']) == ([item('entry', id='pe1'), item('conflict', id='pc1')], [])
+
+
+def test_accept_conflict_whose_scene_moved_before_its_entry(tmp_path):
+    """Task 4 M3: after a reorder the conflict's scene comes first; the chosen entry is still taken before it."""
+    from storygen.authoring.service import reorder_scenes
+    repo, story, (s1, s2, s3), kitchen, run = tile_and_linoleum(tmp_path)
+    reorder_scenes(repo, story.id, [s3.id, s2.id, s1.id], repo.get_story(story.id).revision)
+    result = accept(repo, story, run, entries=['pe1'], conflicts=['pc1'])
+    saved = card(repo, story, kitchen)
+    (entry,) = saved.entries
+    (conflict,) = saved.conflicts
+    assert (entry.text, entry.available_from_scene_id) == ('плитка', s1.id)
+    assert conflict == LocationConflict(id=conflict.id, aspect='floor', entry_id=entry.id, text='лінолеум',
+                                        quote='лінолеум на підлозі', scene_id=s3.id, origin='model', status='open')
+    assert (result['applied'], result['skipped']) == ([item('entry', id='pe1'), item('conflict', id='pc1')], [])
+
+
+def test_places_proposal_names_its_scope(tmp_path):
+    from storygen.characters.extract_accept import current_proposal
+    repo, story, _, _, run = tile_and_linoleum(tmp_path)
+    assert run.checkpoint['proposal']['scope'] == 'places'
+    current = current_proposal(repo, story.id)
+    assert (current['run_id'], current['state'], current['scope']) == (run.id, 'completed', 'places')
+    assert current['proposal'] == run.checkpoint['proposal']
+
+
+def test_proposal_published_before_scope_reads_as_all(tmp_path):
+    from storygen.characters.extract_accept import current_proposal
+    from tests.characters.test_extract_accept import finished_run
+    repo, story, scenes, _ = kitchen_book(tmp_path)
+    run = finished_run(repo, story, scenes)
+    assert 'scope' not in run.checkpoint['proposal']
+    current = current_proposal(repo, story.id)
+    assert (current['run_id'], current['scope']) == (run.id, 'all')
+    assert current['proposal'] == run.checkpoint['proposal']  # the stored body is not changed

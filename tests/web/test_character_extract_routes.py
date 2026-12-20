@@ -51,7 +51,7 @@ def test_proposal_routes_preview_accept_and_conflicts(tmp_path):
         run = finished_run(repo, story, scenes, cards=[new_card('new1', 'Оля', quote(s1, 'Оля пішла додому'))],
                            casts=[cast(s1, 'new1')])
         body = client.get(url).json()
-        assert body['run_id'] == run.id and body['state'] == 'completed'
+        assert (body['run_id'], body['state'], body['scope']) == (run.id, 'completed', 'all')
         fingerprint = body['proposal']['fingerprint']
         choice = {'run_id': run.id, 'fingerprint': fingerprint, 'cards': [{'key': 'new1', 'names': []}],
                   'casts': [s1.id]}

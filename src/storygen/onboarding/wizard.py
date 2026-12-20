@@ -233,7 +233,8 @@ def _first(repo, story, chat_route: bool) -> tuple[dict, dict | None, bool]:
     chat, flags = _chat_progress(repo, view, story, chosen, chosen[-1] if chosen else None) if chat_route else (None, None)
     facts = {'consent_missing': [] if chat_route else consent_missing(repo, story, chosen), 'extract': runs['character_extract'],
              'memory': runs['rebuild_memory'], 'cards_count': _cards_count(view), 'chat': flags,
-             'proposal_pending': proposal is not None, 'ages': range_ages(view, story, chosen),
+             'proposal_pending': proposal is not None, 'proposal_scope': None if proposal is None else proposal['scope'],
+             'ages': range_ages(view, story, chosen),
              'memory_current': bool(chosen) and memory_build_target(view, until_scene_id=until)[1] == 0}
     first = {**facts, 'consent_models': consent_models(repo, story, facts['consent_missing']), 'scene_ids': chosen, 'titles': [by_id[id].title for id in chosen], 'words': words,
              'until_scene_id': until, 'expected_usd': _prices(repo, role, words, len(chosen), story.language), 'next': next_action(facts),

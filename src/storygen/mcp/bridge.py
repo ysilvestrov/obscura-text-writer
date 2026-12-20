@@ -1741,15 +1741,15 @@ def build_server(http: httpx.Client | None, client_name: str | None = None, *, c
         if mode == 'character_extract':
             # R-51: the proposal belongs to this run only while it is the book's current one; a newer run supersedes it.
             checkpoint = run.get('checkpoint') or {}
-            proposal = None
+            proposal = scope = None
             found = send('GET', f"/api/stories/{identifier(run['story_id'])}/character-proposal")
             if found.status_code == 200 and found.json().get('run_id') == run['id']:
-                proposal = found.json().get('proposal')
+                proposal, scope = found.json().get('proposal'), found.json().get('scope')
             # Phase `done` keeps no running state: the calls are those of the published proposal.
             calls_made = (checkpoint.get('state') or checkpoint.get('proposal') or {}).get('calls')
             result['character_extract'] = {'phase': checkpoint.get('phase'), 'calls_made': calls_made,
                                            'groups_pending': len(checkpoint['pending']) if 'pending' in checkpoint else None,
-                                           'proposal': proposal}
+                                           'proposal': proposal, 'proposal_scope': scope}
         if mode == 'memory_entities':
             # MEMORY-ENTITIES-S08: phase `marking` counts calls in the checkpoint, phase `done` keeps them in the summary.
             checkpoint = run.get('checkpoint') or {}

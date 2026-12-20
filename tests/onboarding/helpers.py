@@ -23,8 +23,9 @@ def imported_book(repo, scenes, rating=0, title='Пірс на світанку'
     return repo.get_story(story.id), [repo.get_scene(scene.id) for scene in made]
 
 
-def proposal_run(repo, story, scenes, cards=None, casts=None):
-    """A finished character search whose proposal still matches the book (the wizard's `review`)."""
+def proposal_run(repo, story, scenes, cards=None, casts=None, **extra):
+    """A finished character search whose proposal still matches the book (the wizard's `review`); `extra` adds keys
+    to the proposal (a proposal published before `scope` has none)."""
     from storygen.domain import new_id
     from storygen.generation.extract_run import proposal_fingerprint
     from storygen.run_models import Run, RunRequest
@@ -37,7 +38,8 @@ def proposal_run(repo, story, scenes, cards=None, casts=None):
                 'locations': [{'scene_id': scenes[0].id, 'mode': 'set', 'places': [{'ref': 'l1', 'path': 'Пірс', 'new': True, 'suggested': True}]}],
                 'skipped_scenes': [], 'calls': 1, 'partial': False, 'cost_usd': None,
                 'source': {'scenes': {s.id: {'version_id': s.heads['prose'], 'sha256': repo.get_version(s.heads['prose']).sha256} for s in scenes},
-                           'start_cards_version_id': repo.get_story(story.id).characters_version_id, 'group_words': 5000}}
+                           'start_cards_version_id': repo.get_story(story.id).characters_version_id, 'group_words': 5000},
+                **extra}
     proposal['fingerprint'] = proposal_fingerprint(proposal)
     run, _ = repo.enqueue_run(Run(id=new_id(), story_id=story.id, request_id='extract-' + new_id(), state='completed', tasks=[],
                                   request=RunRequest(story_id=story.id, mode='character_extract', group_words=5000),

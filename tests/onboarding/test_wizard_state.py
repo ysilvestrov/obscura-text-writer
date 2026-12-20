@@ -125,6 +125,7 @@ def test_quota_stop(client):
     quota = stopped_run(repo, story, 'memory', {'category': 'quota', 'http_status': 402})
     put(client, story_id=story.id, memory_run_id=quota.id)
     assert wizard_state(repo)['first']['memory'] == {'run_id': quota.id, 'state': 'failed', 'quota': True}
+    assert wizard_state(repo)['first']['proposal_scope'] is None  # no proposal
     assert wizard_state(repo)['first']['next'] == 'topup'
     other = stopped_run(repo, story, 'memory', {'category': 'timeout'})
     put(client, memory_run_id=other.id)
@@ -140,6 +141,19 @@ def test_reopened_mid_chain(client):
     put(client, story_id=story.id, extract_run_id=done.id, step='result')
     state = wizard_state(repo)
     assert state['step'] == 'first' and state['first']['next'] == 'review'
+    assert state['first']['proposal_scope'] == 'all'  # published before the proposal named its scope
+
+
+def test_proposal_scope_of_a_places_pass(client):
+    """LOCATION-ENTRIES §5: one proposal per book for both scopes; the wizard names which one is pending."""
+    with_route(client)
+    repo = client.app.state.repo
+    story, scenes = imported_book(repo, PIER)
+    publish_cards(repo, story, [card('A', 'Олена', [])])
+    done = proposal_run(repo, repo.get_story(story.id), scenes, cards=[], casts=[], scope='places')
+    put(client, story_id=story.id, extract_run_id=done.id, step='result')
+    first = wizard_state(repo)['first']
+    assert (first['proposal_pending'], first['proposal_scope']) == (True, 'places')
 
 
 def test_memory_current_is_result(client):

@@ -83,8 +83,14 @@ def _current_run(runs):
 
 
 def current_proposal(repo, story_id: str) -> dict | None:
+    """`{run_id, state, scope, proposal}` of the book's current proposal (`_current_run`), or None. LOCATION-ENTRIES §5:
+    one proposal per book for both scopes, so `scope` ('all' or 'places') tells the pages and MCP which one it is; a
+    proposal published before it carried `scope` is of `all`."""
     run = _current_run(repo.list_runs(story_id))
-    return None if run is None else {'run_id': run.id, 'state': run.state, 'proposal': run.checkpoint['proposal']}
+    if run is None:
+        return None
+    proposal = run.checkpoint['proposal']
+    return {'run_id': run.id, 'state': run.state, 'scope': proposal.get('scope', 'all'), 'proposal': proposal}
 
 
 def _proposal_run(runs, request):
@@ -324,12 +330,13 @@ def _apply_places(repo, db, story_id, proposal, chosen, outcome) -> tuple[list[s
 
 
 def _apply_entries(repo, db, story_id, entries, conflicts, outcome) -> tuple[list[str], list[str]]:
-    """(changed location card ids, dependent scene ids) — LOCATION-ENTRIES §5. The chosen rows, scene by scene in book
-    order (within a scene the entries, then the conflicts, each in proposal order), go through the rule of §4.2 again
-    (`propose_item`) on the fresh cards, each seeing what the earlier ones added. A row is taken only when it gives the
+    """(changed location card ids, dependent scene ids) — LOCATION-ENTRIES §5. The chosen entries, scene by scene in the
+    current scene order (within a scene in proposal order), then the chosen conflicts in the same order, go through the
+    rule of §4.2 again (`propose_item`) on the fresh cards, each seeing what the earlier ones added: a conflict whose
+    scene comes before the scene of its proposal entry still finds that entry. A row is taken only when it gives the
     same kind of decision: an entry is added (then the other sources of its row are replayed as repeats; one that is
     no longer a repeat is left out), a conflict is raised against the same entry — the entry of this proposal accepted
-    just before, or an entry of the book with the same text. Otherwise it is skipped with SKIP_ENTRY_CHANGED (also a
+    for it, or an entry of the book with the same text. Otherwise it is skipped with SKIP_ENTRY_CHANGED (also a
     quote gone from the scene's current prose or plan, a card gone); a conflict on an entry of the proposal that was
     not accepted with it — SKIP_CONFLICT_WITHOUT_ENTRY; a scene in the trash or removed — SKIP_SCENE_TRASHED. An entry
     over the card's limit refuses the whole request (ValueError naming the card): nothing is written."""
@@ -379,6 +386,7 @@ def _apply_entries(repo, db, story_id, entries, conflicts, outcome) -> tuple[lis
                     decision, result = one(source['scene_id'], row['card_id'], row, source['quote'], source['kind'])
                     if decision == 'repeat':
                         current = result.cards
+    for scene_id in order:
         for row in (row for row in conflicts if row['scene_id'] == scene_id):
             item, against = _item('conflict', id=row['id']), row['against']
             if 'proposal_entry' in against and against['proposal_entry'] not in accepted:

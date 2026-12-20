@@ -204,6 +204,7 @@ def publish(repo, run, partial: bool, exhausted: bool = False) -> dict:
         source={'scenes': {scene_id: checkpoint['source'][scene_id] for scene_id in read},
                 'start_cards_version_id': checkpoint['start_cards_version_id'], 'group_words': checkpoint['group_words'],
                 'locations': checkpoint.get('start_locations')},
+        scope=scope,  # LOCATION-ENTRIES §5: one proposal per book for both scopes; it names its own
         partial=partial, calls=state.calls,  # a chat session (CHARACTER-EXTRACT-S18) has no cost
         cost_usd=usd(checkpoint['cost_nanos']) if 'cost_nanos' in checkpoint else None)
     proposal['fingerprint'] = proposal_fingerprint(proposal)

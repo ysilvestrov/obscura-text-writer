@@ -106,12 +106,22 @@ def test_get_run_reports_proposal(tmp_path):
     run = finished_run(app.state.repo, story, scenes, cards=[new_card('new1', 'Оля', quote(s1, 'Оля пішла додому'))], casts=[cast(s1, 'new1')])
     data = ok(call(server, 'get_run', {'run_id': run.id}))
     block = data['character_extract']
-    assert data['action'] == 'character_extract' and block['phase'] == 'done'
+    assert data['action'] == 'character_extract' and block['phase'] == 'done' and block['proposal_scope'] == 'all'
     assert block['proposal']['fingerprint'] == run.checkpoint['proposal']['fingerprint']
     assert [card['key'] for card in block['proposal']['cards']] == ['new1']
     older = finished_run(app.state.repo, story, scenes, request_id='extract-2')
-    assert ok(call(server, 'get_run', {'run_id': run.id}))['character_extract']['proposal'] is None
+    superseded = ok(call(server, 'get_run', {'run_id': run.id}))['character_extract']
+    assert (superseded['proposal'], superseded['proposal_scope']) == (None, None)
     assert ok(call(server, 'get_run', {'run_id': older.id}))['character_extract']['proposal']['fingerprint']
+
+
+def test_get_run_names_the_scope_of_a_places_proposal(tmp_path):
+    """LOCATION-ENTRIES §5: the book's one proposal names its scope, so the chat shows and accepts it by scope."""
+    app, http, server, story, scenes = setup(tmp_path)
+    run = finished_run(app.state.repo, story, scenes, scope='places', locations=[], entries=[], conflicts=[])
+    block = ok(call(server, 'get_run', {'run_id': run.id}))['character_extract']
+    assert (block['proposal_scope'], block['proposal']['scope']) == ('places', 'places')
+    assert block['proposal']['fingerprint'] == run.checkpoint['proposal']['fingerprint']
 
 
 @pytest.mark.req('CHARACTER-EXTRACT')

@@ -550,7 +550,8 @@ def test_all_scope_proposal_has_no_entries(tmp_path):
     worker, run = start(repo, story, Script(EMPTY))
     result = proposal(drive(worker, run.id))
     assert sorted(result) == ['calls', 'cards', 'casts', 'cost_usd', 'fingerprint', 'locations', 'name_updates',
-                              'partial', 'protagonist', 'skipped_scenes', 'source']
+                              'partial', 'protagonist', 'scope', 'skipped_scenes', 'source']
+    assert result['scope'] == 'all'
 
 
 def test_places_run_translates_same_as_of_an_earlier_group(tmp_path):
@@ -570,9 +571,10 @@ def test_places_run_translates_same_as_of_an_earlier_group(tmp_path):
     result = proposal(drive(worker, run.id))
     assert groups(gateway) == [[s1.id], [s2.id]]
     assert 'l1: Кухня\n  e1: furniture: дубовий стіл (з плану)' in gateway.contexts[1].user_text
+    # The prose of s2 is proposed before the plan of s1, so it gives the entry and the plan item it named repeats it.
     assert result['entries'] == [{
-        'id': 'pe1', 'scene_id': s1.id, 'card_id': kitchen, 'path': 'Кухня', 'aspect': 'furniture',
-        'text': 'дубовий стіл', 'quote': 'дубовий стіл', 'source': 'plan', 'selected': True,
-        'sources': [{'scene_id': s1.id, 'quote': 'дубовий стіл', 'kind': 'plan'},
-                    {'scene_id': s2.id, 'quote': 'стояв стіл з дуба', 'kind': 'prose'}]}]
+        'id': 'pe1', 'scene_id': s2.id, 'card_id': kitchen, 'path': 'Кухня', 'aspect': 'furniture',
+        'text': 'стіл з дуба', 'quote': 'стояв стіл з дуба', 'source': 'prose', 'selected': True,
+        'sources': [{'scene_id': s2.id, 'quote': 'стояв стіл з дуба', 'kind': 'prose'},
+                    {'scene_id': s1.id, 'quote': 'дубовий стіл', 'kind': 'plan'}]}]
     assert (result['entries_repeats'], result['entries_dropped']) == (1, 0)
