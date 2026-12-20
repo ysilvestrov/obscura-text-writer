@@ -128,7 +128,7 @@ Spec-review: codex/gpt-6.1-sol @ 2e7963b (author: claude) — 3 findings: 3 fixe
 
 `generation/readiness.py`: відмова через перенос зараз — `raise ValueError(carry_refusal(...))` (`readiness.py:160`, текст із `memory/carry.py:146-158`), спіймана загально (`:286`). Нова `CarryRefused(ValueError)` з полем `code` (`'carry_pending'` для `CARRY_PENDING`, `'carry_blocked'` для `CARRY_BLOCKED`); обробник додає `reason_code` до результату, як для `MergeRequired` (`:288-290`). `/api/runs/{id}/readiness` повертає звичайний dict без моделі відповіді (`routes_runs.py:152-154`); наявні тести порівнюють лише `(ready, reason)`.
 
-`static/runs.js`: після `loadPending()`, якщо `pendingReadiness.reason_code==='carry_pending'`, перечитати готовність через 3 с, не більше 40 разів на запуск (як `link-decision.js::scheduleCarry`); лічильник скидається, коли код інший або змінився активний запуск. `carry_blocked` не опитується: він не знімається сам.
+`static/runs.js`: після `loadPending()`, якщо `pendingReadiness.reason_code==='carry_pending'`, перечитати готовність через 3 с, не більше 40 разів на зупинку запуску (як `link-decision.js::scheduleCarry`; поправка 2: лічильник прив'язано до зупинки — кількості спроб запуску, — бо продовження з чату з тим самим запуском лишало його вичерпаним); лічильник скидається, коли код інший, змінився активний запуск або зупинка. `carry_blocked` не опитується: він не знімається сам.
 
 ## 6. Спека й довідка
 
