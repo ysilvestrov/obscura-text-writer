@@ -304,9 +304,11 @@ def test_hint_of_a_large_book_stays_fast():
         scenes.append(scene(f's{n}', {'prose': f'p{n}'}))
         versions += [ref(f'm{n}', 'draft', ' '.join(model), scene_id=f's{n}', source_run_id='run'),
                      ref(f'p{n}', 'manual', ' '.join(final), at=2, scene_id=f's{n}')]
-    started = time.perf_counter()
+    # The cost is this thread's CPU time, not wall time (#508): beside other busy processes the thread waits for a core,
+    # and wall time grew to 24–53 s while CPU time stayed 4.3–5.4 s. The hint runs in the calling thread only.
+    started = time.thread_time()
     hint = ai_involvement_hint(Repo(StoryView(scenes, versions)), 'story')
-    elapsed = time.perf_counter() - started
+    elapsed = time.thread_time() - started
     assert (hint['value'], hint['ai_share'], hint['scenes']) == ('ai_edited', 0.93, {'ai_edited': 500})
     assert elapsed < 15.0, elapsed
 
