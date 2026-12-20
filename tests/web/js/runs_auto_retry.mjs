@@ -175,6 +175,8 @@ if(mode==='unlock'){
   const source=globalThis.EventSource.last;
   const push=async(seq,type,data={})=>{await source.onmessage({data:JSON.stringify({seq,type,data})});await tick()};
   assert.deepEqual(lines(),['Повтор після збою: завдання, сцена 2']);
+  // Not a detail: the collapsed card hides `.run-detail`, and the wait has to show there too (S10).
+  assert.deepEqual(element('#run-status').children.filter(e=>String(e.className).includes('run-auto-retry')).map(e=>e.className),['run-auto-retry']);
   setLocale('en');assert.deepEqual(lines(),['Retry after a failure: brief, scene 2']);setLocale('uk');
   await push(1,'progress',{calls:{done:1,planned:2}});
   assert.deepEqual(lines(),['Повтор після збою: завдання, сцена 2']);

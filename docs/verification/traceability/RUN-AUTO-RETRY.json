@@ -122,7 +122,7 @@
     {
       "id": "RUN-AUTO-RETRY-S10",
       "requirement": "RUN-AUTO-RETRY",
-      "scope": "GET /api/runs/{id}: auto_retry_pending для running з останньою подією auto_retry_wait (зокрема prepare без сцени), null після auto_retry, stage_started, state, поза running і без подій; MCP get_run передає його; runs.js: рядок із перезавантаження й подій із номером сцени серед сцен запуску, переклад, зникнення після подій і паузи; браузер: рядок на картці з auto_retry_pending першого читання. Перевірка зазначеного сценарію; не є доказом усієї вимоги.",
+      "scope": "GET /api/runs/{id}: auto_retry_pending для running з останньою подією auto_retry_wait (зокрема prepare без сцени), null після auto_retry, stage_started, state, поза running і без подій; MCP get_run передає його; runs.js: рядок із перезавантаження й подій із номером сцени серед сцен запуску, переклад, зникнення після подій і паузи; рядок не має класу run-detail; браузер: рядок на розгорнутій і згорнутій картці з auto_retry_pending першого читання, на згорнутій — окремим рядком під підсумком із таймером. Перевірка зазначеного сценарію; не є доказом усієї вимоги.",
       "tests": [
         "tests/web/test_runs.py::test_get_run_shows_the_wait_for_an_automatic_retry",
         "tests/web/test_runs.py::test_get_run_shows_the_wait_of_prepare_without_a_scene",

@@ -56,15 +56,18 @@ async function waitingRun(page,request,pendingOf,eventsOf){
   await page.goto(`/stories/${f.story_id}?scene=${f.scene_id}&material=plan`);
   const status=page.locator('#run-status');
   await expect(status.locator('.run-summary')).toBeVisible();
-  // The card of a running run is collapsed: its lines show once the author opens it.
+  return status;
+}
+// The card of a running run is collapsed: its details show once the author opens it.
+async function expand(status){
   await status.locator('.run-summary').click();
   await expect(status).toHaveClass(/expanded/);
-  return status;
 }
 
 test('after a reload the card of a waiting run shows the wait from the server',async({page,request})=>{
   try{
     const status=await waitingRun(page,request,scene=>({scene_id:scene,stage:'brief'}),()=>[]);
+    await expand(status);
     await expect(status.locator('.run-auto-retry')).toHaveText('Повтор після збою: завдання, сцена 1');
   }finally{await page.unrouteAll({behavior:'wait'});}
 });
@@ -72,6 +75,23 @@ test('after a reload the card of a waiting run shows the wait from the server',a
 test('the wait event of the stream shows the line with the scene of the run',async({page,request})=>{
   try{
     const status=await waitingRun(page,request,()=>null,scene=>[{seq:1,type:'auto_retry_wait',data:{scene_id:scene,stage:'draft',attempt_id:'a1',wait_s:15}}]);
+    await expand(status);
     await expect(status.locator('.run-auto-retry')).toHaveText('Повтор після збою: чернетка, сцена 1');
+  }finally{await page.unrouteAll({behavior:'wait'});}
+});
+
+// RUN-AUTO-RETRY-S10: the wait is not a detail; the collapsed card (a running run, or any card after a reload) shows it on
+// its own row under the summary, and the summary keeps its timer on the first row, on a phone too (both projects).
+test('the collapsed card of a waiting run shows the wait under its one summary row',async({page,request})=>{
+  try{
+    const status=await waitingRun(page,request,scene=>({scene_id:scene,stage:'brief'}),()=>[]);
+    await expect(status).not.toHaveClass(/expanded/);
+    const line=status.locator('.run-auto-retry');
+    await expect(line).toBeVisible();
+    await expect(line).toHaveText('Повтор після збою: завдання, сцена 1');
+    const [summary,elapsed,wait]=await Promise.all([status.locator('.run-summary'),status.locator('.run-elapsed'),line].map(item=>item.boundingBox()));
+    // Row 1 holds the summary and its timer (same middle); the wait sits below it and inside the screen (the mobile project: 375 px).
+    const middle=box=>box.y+box.height/2;
+    expect([Math.abs(middle(elapsed)-middle(summary))<2,wait.y>=summary.y+summary.height,wait.x+wait.width<=page.viewportSize().width]).toEqual([true,true,true]);
   }finally{await page.unrouteAll({behavior:'wait'});}
 });
