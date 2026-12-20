@@ -40,6 +40,30 @@ def test_start_run_without_confirm_only_previews(tmp_path, ready):
 
 
 @pytest.mark.req('MCP-BRIDGE')
+def test_stage_preview_carries_the_servers_cost_as_is(tmp_path, monkeypatch):
+    """MCP-BRIDGE-S47: a stage preview passes the server's `cost` unchanged; one refused early has none, so `cost` is null."""
+    cost = {'per_call_usd': '0.0403', 'total_usd': '0.0806', 'reason': None}
+    app, repo, story, scene, server = setup(tmp_path)
+    monkeypatch.setattr(readiness, 'preview', lambda *_a, **_k: dict(READY, cost=cost))
+    priced = ok(call(server, 'start_run', {'story_id': story.id, 'action': 'brief', 'scene_id': scene.id}))['preview']
+    assert priced['cost'] == cost
+    monkeypatch.setattr(readiness, 'preview', lambda *_a, **_k: {'ready': False, 'reason': 'Немає викликів', 'roles': {}})
+    refused = ok(call(server, 'start_run', {'story_id': story.id, 'action': 'brief', 'scene_id': scene.id}))['preview']
+    assert refused['cost'] is None
+
+
+@pytest.mark.req('MCP-BRIDGE')
+def test_publication_suggestion_preview_carries_the_servers_cost(tmp_path, monkeypatch):
+    """MCP-BRIDGE-S47: the card-suggestion preview passes `cost` as is, including a reason with no sum."""
+    from storygen.generation import publication_metadata
+    cost = {'per_call_usd': None, 'total_usd': None, 'reason': 'Ціна моделі застаріла; оновіть ціни в налаштуваннях'}
+    monkeypatch.setattr(publication_metadata, 'readiness', lambda *_a, **_k: dict(READY, cost=cost))
+    app, repo, story, scene, server = setup(tmp_path)
+    preview = ok(call(server, 'start_run', {'story_id': story.id, 'action': 'publication_suggest'}))['preview']
+    assert preview['cost'] == cost
+
+
+@pytest.mark.req('MCP-BRIDGE')
 def test_start_run_with_confirm_queues_a_marked_run(tmp_path, ready):
     app, repo, story, scene, server = setup(tmp_path)
     data = ok(call(server, 'start_run', {'story_id': story.id, 'action': 'brief', 'scene_id': scene.id, 'confirm': True, 'budget_limit_usd': '0.50'}))

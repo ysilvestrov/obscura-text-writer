@@ -66,6 +66,15 @@
         "tests/billing/test_stale_refresh.py::test_failed_save_is_not_cached_as_a_catalog_miss",
         "tests/web/test_preview_refreshes_tariff.py::test_every_preview_route_refreshes_the_stale_tariff_first"
       ]
+    },
+    {
+      "id": "BUDGET-001-S06",
+      "requirement": "BUDGET-001",
+      "scope": "Діалог згоди називає межу вартості. Перевірка зазначеного сценарію; не є доказом усієї вимоги або літературного допуску.",
+      "tests": [
+        "tests/web/test_editor_loop_ui.py::test_loop_limit_and_confirmation_only_name_editor",
+        "tests/web/test_book_validation_ui.py::test_book_validation_helpers"
+      ]
     }
   ]
 }
