@@ -17,6 +17,7 @@ from storygen.evaluation.story_adapter import EvaluationSettings, save_evaluatio
 from storygen.generation.audit_cost import NO_PRICE
 from storygen.generation.readiness import preview
 from storygen.providers.models import ProviderSettings, RoleSettings, RoleVariant
+from storygen.rating.guard import UNSET
 from storygen.run_models import RunRequest
 from tests.generation import test_outline_batch as outline
 from tests.generation.test_location_context import setup as places_book
@@ -137,21 +138,24 @@ def test_local_roles_have_no_usd_and_no_reason(tmp_path):
     assert (result['calls'], result['cost']) == (4, {'per_call_usd': None, 'total_usd': None, 'reason': None})
 
 
+@pytest.mark.unrated_stories
 def test_missing_tariff_names_the_price_reason_in_a_refused_preview(tmp_path):
     repo, story, scenes, _, _ = outline.book(tmp_path, 1)
     roles(repo, story)
     result = preview(repo, request(story, scenes[0], mode='stage', stage='brief'))
-    # refused: the 1000-char input limit is below the brief's request
-    assert (result['ready'], result['cost']) == (False, {'per_call_usd': None, 'total_usd': None, 'reason': NO_PRICE})
+    # refused on purpose: the story has no content rating
+    assert (result['ready'], result['reason'], result['cost']) == (
+        False, UNSET, {'per_call_usd': None, 'total_usd': None, 'reason': NO_PRICE})
 
 
+@pytest.mark.unrated_stories
 def test_a_refused_preview_still_shows_the_price(tmp_path):
     repo, story, scenes, _, _ = outline.book(tmp_path, 1)
     price(repo)
     roles(repo, story)
     result = preview(repo, request(story, scenes[0], mode='stage', stage='brief'))
-    # refused: the 1000-char input limit is below the brief's request
-    assert (result['ready'], result['cost']) == (False, ONE_CALL)
+    # refused on purpose: the story has no content rating
+    assert (result['ready'], result['reason'], result['cost']) == (False, UNSET, ONE_CALL)
 
 
 def test_prepare_is_one_call_of_the_planner(tmp_path):

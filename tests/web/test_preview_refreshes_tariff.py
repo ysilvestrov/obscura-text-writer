@@ -1,15 +1,18 @@
 """BUDGET-001: the preview routes refresh a stale official tariff before pricing; pricing itself stays offline."""
-from datetime import timedelta
+import re
+
+import pytest
 
 from fastapi.testclient import TestClient
 
 from storygen.application.settings import AppSettings
 from storygen.authoring.blueprints import save_role_settings
-from storygen.billing.models import Tariff, utcnow
+from storygen.billing.models import Tariff
+from storygen.billing.service import set_limit
 from storygen.domain import ContentRating
 from storygen.providers.models import ProviderSettings, RoleSettings
 from storygen.web.app import create_app
-from tests.billing.test_stale_refresh import Factory, OPENROUTER, store, two_days_later
+from tests.billing.test_stale_refresh import DeadCatalog, Factory, OPENROUTER, store, two_days_later
 from tests.generation.test_audit_verdict import unchecked_scene
 from tests.web.test_impact_runs_removed import saved_impact_run
 
@@ -20,8 +23,9 @@ def cloud_memory_app(tmp_path, factory):
     repo, story, (scene,) = unchecked_scene(tmp_path)
     repo.update_story_rating(story.id, ContentRating(sexual=0, violence=0, themes=0), repo.get_story(story.id).revision)
     memory = RoleSettings(provider=ProviderSettings(provider='openrouter', model='cloud-model', base_url=OPENROUTER),
-                          memory_mode='snapshot', max_input_chars=1000, max_output_tokens=1000)
+                          memory_mode='snapshot', max_input_chars=4000, max_output_tokens=1000)
     save_role_settings(repo, story.id, 'memory', memory, repo.get_story(story.id).revision)
+    set_limit(repo, 'story:' + story.id, '10', 0)
     store(repo)
     app = create_app(AppSettings(data_dir=tmp_path))
     app.state.catalog_client_factory = factory
@@ -37,27 +41,35 @@ def test_stale_tariff_is_refreshed_and_the_preview_is_priced(tmp_path, monkeypat
     app, story, scene = cloud_memory_app(tmp_path, Factory())
     two_days_later(monkeypatch)
     with TestClient(app, base_url='http://127.0.0.1:8765') as client:
-        cost = preview(client, story, scene, 'memory')['cost']
-    # catalog $3/M in, $4/M out: (1000*4+256)*3/M + 1000*4/M = $0.016768 per call.
-    assert cost == {'per_call_usd': '0.0168', 'total_usd': '0.0168', 'reason': None}
+        result = preview(client, story, scene, 'memory')
+    # catalog $3/M in, $4/M out: (4000*4+256)*3/M + 1000*4/M = 0.048768 + 0.004 = $0.052768 per call.
+    assert (result['ready'], result['reason'], result['cost']) == (
+        True, None, {'per_call_usd': '0.0528', 'total_usd': '0.0528', 'reason': None})
 
 
 def test_dead_catalog_leaves_the_stale_price_reason(tmp_path, monkeypatch):
-    app, story, scene = cloud_memory_app(tmp_path, Factory(fail=True))
+    app, story, scene = cloud_memory_app(tmp_path, Factory(DeadCatalog))
     two_days_later(monkeypatch)
     with TestClient(app, base_url='http://127.0.0.1:8765') as client:
-        cost = preview(client, story, scene, 'memory')['cost']
-    assert cost == {'per_call_usd': None, 'total_usd': None, 'reason': STALE}
+        result = preview(client, story, scene, 'memory')
+    # the stale price does not refuse the preview; only `cost` names it
+    assert (result['ready'], result['reason'], result['cost']) == (
+        True, None, {'per_call_usd': None, 'total_usd': None, 'reason': STALE})
 
 
 def test_rebuild_memory_fingerprint_does_not_move_when_prices_do_not(tmp_path, monkeypatch):
-    app, story, scene = cloud_memory_app(tmp_path, Factory(prices=('0.000001', '0.000002')))
+    factory = Factory(prices=('0.000001', '0.000002'))
+    app, story, scene = cloud_memory_app(tmp_path, factory)
     with TestClient(app, base_url='http://127.0.0.1:8765') as client:
         before = preview(client, story, scene, 'rebuild_memory')
-        two_days_later(monkeypatch)  # the stored $1/$2 tariff is now stale; the catalog repeats $1/$2
+        two_days_later(monkeypatch)  # the stored $1/$2 catalog tariff is now stale; the catalog repeats $1/$2
         after = preview(client, story, scene, 'rebuild_memory')
-    assert after['plan_fingerprint'] == before['plan_fingerprint']
-    assert after['cost'] == before['cost']
+    # (4000*4+256) * $1/M + 1000 * $2/M = 0.016256 + 0.002 = $0.018256 per call.
+    assert (before['ready'], before['reason'], before['cost']) == (
+        True, None, {'per_call_usd': '0.0183', 'total_usd': '0.0183', 'calls': 1, 'reason': None})
+    assert re.fullmatch('[0-9a-f]{64}', before['plan_fingerprint']) is not None
+    assert factory.catalog.calls == 1  # the second preview really refreshed the tariff
+    assert (after['ready'], after['plan_fingerprint'], after['cost']) == (True, before['plan_fingerprint'], before['cost'])
 
 
 def test_run_readiness_refreshes_the_tariff_of_the_runs_story(tmp_path, monkeypatch):
@@ -70,3 +82,30 @@ def test_run_readiness_refreshes_the_tariff_of_the_runs_story(tmp_path, monkeypa
     stored = Tariff.model_validate(app.state.repo.billing('tariff_get', provider='openrouter', model='cloud-model',
                                                           base_url=OPENROUTER))
     assert (str(stored.input_per_million), str(stored.output_per_million), factory.catalog.calls) == ('3.000000', '4.000000', 1)
+
+
+@pytest.mark.parametrize('method,path,body', [
+    ('get', '/api/stories/{story}/readiness', None),
+    ('post', '/api/stories/{story}/audit/preview', {'scope': 'story'}),
+    ('get', '/api/runs/{run}/readiness', None),
+    ('post', '/api/stories/{story}/character-extract/preview', {}),
+    ('post', '/api/stories/{story}/fact-check/preview', {}),
+    ('post', '/api/stories/{story}/place-setting/preview', None),
+    ('post', '/api/stories/{story}/memory-entities/preview', None),
+    ('post', '/api/stories/{story}/memory-facts/preview', {}),
+    ('get', '/api/stories/{story}/publication/suggestions/readiness', None),
+    ('get', '/api/stories/{story}/timeline-summaries/readiness?block_key=range:1-10', None),
+    ('post', '/api/scenes/{scene}/rewrites/preflight',
+     {'source_version_id': 'none', 'comment_set_id': 'none', 'comment_fingerprint': 'none'}),
+], ids=['readiness', 'audit', 'run', 'character_extract', 'fact_check', 'place_setting', 'memory_entities',
+        'memory_facts', 'publication', 'timeline_summary', 'rewrite'])
+def test_every_preview_route_refreshes_the_stale_tariff_first(tmp_path, monkeypatch, method, path, body):
+    factory = Factory()
+    app, story, scene = cloud_memory_app(tmp_path, factory)
+    run = saved_impact_run(app.state.repo, story, scene)
+    two_days_later(monkeypatch)
+    with TestClient(app, base_url='http://127.0.0.1:8765', raise_server_exceptions=False) as client:
+        client.request(method, path.format(story=story.id, run=run.id, scene=scene.id), json=body)
+    stored = Tariff.model_validate(app.state.repo.billing('tariff_get', provider='openrouter', model='cloud-model',
+                                                          base_url=OPENROUTER))
+    assert (factory.catalog.calls, str(stored.input_per_million)) == (1, '3.000000')

@@ -21,19 +21,26 @@ class Row:
 
 
 class Catalog:
-    def __init__(self, fail=False, prices=('0.000003', '0.000004')):
-        self.fail, self.calls, self.models, self.prices = fail, 0, self, prices
+    """The provider catalog: one listing returns every model of the provider at the same prices."""
+    def __init__(self, prices=('0.000003', '0.000004')):
+        self.calls, self.queries, self.models, self.prices = 0, [], self, prices
 
     def list(self, **query):
         self.calls += 1
-        if self.fail:
-            raise RuntimeError('catalog down')
-        return [Row(model, self.prices) for model in ('cloud-model', 'eval-model')]
+        self.queries.append(query)
+        return [Row(model, self.prices) for model in ('cloud-model', 'eval-model', 'other-model')]
+
+
+class DeadCatalog(Catalog):
+    """A catalog that cannot be reached: every listing fails."""
+    def list(self, **query):
+        self.calls += 1
+        raise RuntimeError('catalog down')
 
 
 class Factory:
-    def __init__(self, fail=False, prices=('0.000003', '0.000004')):
-        self.catalog, self.settings = Catalog(fail, prices), []
+    def __init__(self, catalog=Catalog, prices=('0.000003', '0.000004')):
+        self.catalog, self.settings = catalog(prices), []
 
     def __call__(self, settings):
         self.settings.append(settings)
@@ -49,9 +56,9 @@ class Clock:
 
 
 def store(repo, provider='openrouter', model='cloud-model', kind='official'):
-    """A tariff of $1/$2 stored now, valid for a day."""
-    tariff = Tariff(provider=provider, model=model, base_url=OPENROUTER, input_per_million='1', output_per_million='2',
-                    source='old', kind=kind, expires_at=(utcnow() + timedelta(days=1)).isoformat())
+    """A tariff of $1/$2 stored now, valid for a day, written as `pricing.from_catalog` writes it."""
+    tariff = Tariff(provider=provider, model=model, base_url=OPENROUTER, input_per_million='1.000000', output_per_million='2.000000',
+                    source=OPENROUTER + '/models', kind=kind, expires_at=(utcnow() + timedelta(days=1)).isoformat())
     repo.billing('tariff_set', tariff=tariff.model_dump(mode='json'))
 
 
@@ -127,7 +134,7 @@ def test_direct_provider_is_never_asked(tmp_path):
 def test_failure_is_remembered_for_600_seconds(tmp_path, monkeypatch):
     repo, story = setup(tmp_path, base_url=OPENROUTER)
     store_and_age(repo, monkeypatch)
-    factory, cache, clock = Factory(fail=True), {}, Clock()
+    factory, cache, clock = Factory(DeadCatalog), {}, Clock()
     run(repo, story, factory, cache, clock)
     assert (factory.catalog.calls, stored(repo).input_per_million) == (1, Decimal('1'))
     clock.value += 599.0
@@ -198,3 +205,73 @@ def test_enabled_evaluator_gets_its_tariff_from_the_catalog(tmp_path, monkeypatc
     assert [s.model for s in factory.settings] == ['eval-model']
     assert (tariff.kind, tariff.input_per_million, tariff.output_per_million) == ('official', Decimal('3'), Decimal('4'))
     assert datetime.fromisoformat(tariff.expires_at) == later + timedelta(hours=24)
+
+
+def two_stale_models(tmp_path, monkeypatch, other='other-model'):
+    """The auditor on cloud-model and the editor on `other`, one provider and endpoint; both stored tariffs are stale."""
+    repo, story = setup(tmp_path, base_url=OPENROUTER)
+    from storygen.authoring.blueprints import get_role_settings, save_role_settings
+    editor = get_role_settings(repo, story.id)['auditor'].model_copy(deep=True)
+    editor.provider.model = other
+    save_role_settings(repo, story.id, 'editor', editor, repo.get_story(story.id).revision)
+    store(repo, model=other)
+    store_and_age(repo, monkeypatch)
+    return repo, story
+
+
+def test_two_stale_models_of_one_provider_list_the_catalog_once(tmp_path, monkeypatch):
+    repo, story = two_stale_models(tmp_path, monkeypatch)
+    factory = Factory()
+    run(repo, story, factory, {}, Clock())
+    first, second = stored(repo), stored(repo, model='other-model')
+    assert (factory.catalog.calls, len(factory.settings)) == (1, 1)
+    assert (first.input_per_million, first.output_per_million) == (Decimal('3'), Decimal('4'))
+    assert (second.input_per_million, second.output_per_million) == (Decimal('3'), Decimal('4'))
+
+
+def test_failed_listing_remembers_every_model_of_the_provider(tmp_path, monkeypatch):
+    repo, story = two_stale_models(tmp_path, monkeypatch)
+    factory, cache = Factory(DeadCatalog), {}
+    run(repo, story, factory, cache, Clock())
+    assert factory.catalog.calls == 1
+    assert cache == {('openrouter', 'cloud-model', OPENROUTER): 1600.0, ('openrouter', 'other-model', OPENROUTER): 1600.0}
+
+
+def test_model_missing_from_the_listing_is_a_miss_for_that_model_only(tmp_path, monkeypatch):
+    repo, story = two_stale_models(tmp_path, monkeypatch, other='gone-model')
+    factory, cache = Factory(), {}
+    run(repo, story, factory, cache, Clock())
+    assert (factory.catalog.calls, stored(repo).input_per_million) == (1, Decimal('3'))
+    assert stored(repo, model='gone-model').input_per_million == Decimal('1')
+    assert cache == {('openrouter', 'gone-model', OPENROUTER): 1600.0}
+
+
+def test_venice_listing_asks_for_text_models(tmp_path):
+    repo, story = setup(tmp_path, provider='venice', base_url='https://api.venice.ai/api/v1')
+    factory = Factory()
+    run(repo, story, factory, {}, Clock())
+    assert factory.catalog.queries == [{'extra_query': {'type': 'text'}}]
+
+
+def test_failed_staleness_check_is_not_cached_as_a_catalog_miss(tmp_path, caplog):
+    import logging
+    import sqlite3
+    repo, story = setup(tmp_path, base_url=OPENROUTER)
+
+    def locked(*args, **kwargs):
+        raise sqlite3.OperationalError('database is locked')
+    repo.billing = locked
+    factory, cache = Factory(), {}
+    with caplog.at_level(logging.INFO, logger='storygen.billing.stale_refresh'):
+        run(repo, story, factory, cache, Clock())
+    assert (cache, factory.catalog.calls) == ({}, 0)
+    assert caplog.messages == ['Не вдалося перевірити тариф openrouter/cloud-model: OperationalError']
+
+
+def test_failure_log_names_the_error_type(tmp_path, monkeypatch, caplog):
+    import logging
+    repo, story = setup(tmp_path, base_url=OPENROUTER)
+    store_and_age(repo, monkeypatch)
+    with caplog.at_level(logging.INFO, logger='storygen.billing.stale_refresh'):
+        run(repo, story, Factory(DeadCatalog), {}, Clock())
+    assert caplog.messages == ['Не вдалося оновити тариф openrouter/cloud-model: RuntimeError']

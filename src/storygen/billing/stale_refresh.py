@@ -2,7 +2,8 @@
 
 Pricing code (`generation/audit_cost.py`) never touches the network; the preview routes call this first, outside
 `coordinator.condition` and outside any transaction. A failed refresh is remembered in memory for `MISS_SECONDS`
-so a preview does not retry a dead catalog on every request. Nothing here ever raises.
+so a preview does not retry a dead catalog on every request. The catalog is listed once per provider endpoint, however
+many of its models are stale. Nothing here ever raises.
 """
 import logging
 import time
@@ -49,26 +50,58 @@ def _needs_refresh(repo, provider) -> bool:
     return tariff.kind != 'manual' and not tariff.current()
 
 
+def _key(provider) -> tuple:
+    return provider.provider, provider.model, provider.base_url
+
+
+def _refresh_provider(repo, group: list, client_factory, now, cache: dict) -> None:
+    """One catalog listing for every stale model of one provider endpoint, saved as `pricing.refresh` saves a tariff."""
+    from . import pricing
+    from .service import save_tariff
+    first = group[0]
+    try:
+        query = {'extra_query': {'type': 'text'}} if first.provider == 'venice' else {}
+        client = client_factory(first.model_copy(update={'timeout': CATALOG_TIMEOUT}))
+        rows = {row.id: row for row in client.models.list(**query)}
+    except Exception as exc:  # the listing failed: every model of this provider is a miss
+        for provider in group:
+            cache[_key(provider)] = now() + MISS_SECONDS
+            log.info('Не вдалося оновити тариф %s/%s: %s', provider.provider, provider.model, type(exc).__name__)
+        return
+    for provider in group:
+        try:
+            row = rows.get(provider.model)
+            if row is None:
+                raise LookupError('missing model')
+            save_tariff(repo, pricing.from_catalog(provider.provider, provider.model, row.model_dump()))
+            cache.pop(_key(provider), None)
+        except Exception as exc:  # absent from the listing or an unreadable row: a miss of this model only
+            cache[_key(provider)] = now() + MISS_SECONDS
+            log.info('Не вдалося оновити тариф %s/%s: %s', provider.provider, provider.model, type(exc).__name__)
+
+
 def refresh_stale_tariffs(repo, story_id: str, *, client_factory=build_openai_client, now=time.monotonic, cache: dict) -> None:
     try:
         endpoints = _role_endpoints(repo, story_id)
     except Exception:
         return
-    seen = set()
+    seen, stale = set(), {}
     for provider in endpoints:
-        key = (provider.provider, provider.model, provider.base_url)
+        key = _key(provider)
         if key in seen or provider.provider not in CLOUD_PROVIDERS or provider.provider in MANUAL_TARIFF_ONLY:
             continue
         seen.add(key)
+        if cache.get(key, 0) > now():
+            continue
         try:
-            if cache.get(key, 0) > now() or not _needs_refresh(repo, provider):
-                continue
-            from . import pricing
-            pricing.refresh(repo, provider, client_factory(provider.model_copy(update={'timeout': CATALOG_TIMEOUT})))
-            cache.pop(key, None)
-        except Exception:
-            cache[key] = now() + MISS_SECONDS
-            log.info('Не вдалося оновити тариф %s/%s', provider.provider, provider.model)
+            needed = _needs_refresh(repo, provider)
+        except Exception as exc:  # a database or validation error is not a catalog miss: nothing is cached
+            log.info('Не вдалося перевірити тариф %s/%s: %s', provider.provider, provider.model, type(exc).__name__)
+            continue
+        if needed:
+            stale.setdefault((provider.provider, provider.base_url), []).append(provider)
+    for group in stale.values():
+        _refresh_provider(repo, group, client_factory, now, cache)
 
 
 def refresh_for_request(request, story_id: str) -> None:

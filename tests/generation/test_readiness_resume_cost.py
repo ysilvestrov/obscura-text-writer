@@ -204,11 +204,12 @@ def test_edit_loop_resume_with_passes_left_prices_what_is_left(tmp_path):
         1, True, 2, {'per_call_usd': '0.0823', 'total_usd': '0.1646', 'reason': None})
 
 
-def test_edit_loop_resume_with_every_pass_used_costs_nothing(tmp_path, monkeypatch):
+def test_edit_loop_recovering_a_failed_pass_plans_no_calls_and_costs_nothing(tmp_path, monkeypatch):
     from storygen.generation import editor_loop
     from storygen.providers.streaming import GenerationEvent
     from tests.generation.test_editor_loop import patch, seeded
     repo, scene, _, worker, run, calls = seeded(tmp_path, [patch('йшов', 'йшла'), GenerationEvent(type='error', message='timeout')])
+    # the second pass fails and the save of the stop crashes: the resume only records the recoverable failure, no call
     monkeypatch.setattr(editor_loop, 'stop_after_failure', lambda *args: (_ for _ in ()).throw(RuntimeError('crash before stop save')))
     worker._execute(run.id)
     cloud_editor(repo, repo.get_story(run.story_id))

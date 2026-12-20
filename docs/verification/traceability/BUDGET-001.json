@@ -27,7 +27,10 @@
         "tests/generation/test_audit_cost.py::test_plan_bound_of_no_calls_is_zero",
         "tests/generation/test_run_preview_cost.py::test_memory_stage_is_one_call",
         "tests/generation/test_run_preview_cost.py::test_remaining_prices_every_scene_of_the_batch",
-        "tests/generation/test_run_preview_cost.py::test_local_roles_have_no_usd_and_no_reason"
+        "tests/generation/test_run_preview_cost.py::test_local_roles_have_no_usd_and_no_reason",
+        "tests/generation/test_run_preview_cost.py::test_editor_loop_adds_the_further_passes_of_the_editor",
+        "tests/generation/test_run_preview_cost.py::test_evaluator_calls_are_priced_at_the_evaluator_limits",
+        "tests/generation/test_run_preview_cost.py::test_writer_variant_prices_a_scene_rated_below_two"
       ]
     },
     {
@@ -38,7 +41,9 @@
         "tests/generation/test_readiness_resume_cost.py::test_rebuild_memory_repeat_prices_the_memory_calls_left",
         "tests/generation/test_readiness_resume_cost.py::test_scene_resume_at_the_edit_prices_edit_and_memory",
         "tests/generation/test_readiness_resume_cost.py::test_refused_resume_for_the_missing_limit_prices_the_whole_tail",
-        "tests/generation/test_readiness_resume_cost.py::test_character_extract_resume_keeps_the_price_of_the_checkpoint"
+        "tests/generation/test_readiness_resume_cost.py::test_character_extract_resume_keeps_the_price_of_the_checkpoint",
+        "tests/generation/test_entities_run.py::test_run_paused_after_its_last_group_resumes_to_its_summary",
+        "tests/generation/test_facts_run.py::test_pause_and_resume"
       ]
     },
     {
@@ -50,7 +55,15 @@
         "tests/billing/test_stale_refresh.py::test_failure_is_remembered_for_600_seconds",
         "tests/billing/test_stale_refresh.py::test_stale_manual_tariff_is_not_replaced",
         "tests/web/test_preview_refreshes_tariff.py::test_stale_tariff_is_refreshed_and_the_preview_is_priced",
-        "tests/web/test_preview_refreshes_tariff.py::test_dead_catalog_leaves_the_stale_price_reason"
+        "tests/web/test_preview_refreshes_tariff.py::test_dead_catalog_leaves_the_stale_price_reason",
+        "tests/billing/test_stale_refresh.py::test_catalog_client_gets_a_ten_second_timeout",
+        "tests/billing/test_stale_refresh.py::test_evaluator_that_is_off_is_not_refreshed",
+        "tests/billing/test_stale_refresh.py::test_enabled_evaluator_gets_its_tariff_from_the_catalog",
+        "tests/billing/test_stale_refresh.py::test_two_stale_models_of_one_provider_list_the_catalog_once",
+        "tests/billing/test_stale_refresh.py::test_failed_listing_remembers_every_model_of_the_provider",
+        "tests/billing/test_stale_refresh.py::test_model_missing_from_the_listing_is_a_miss_for_that_model_only",
+        "tests/billing/test_stale_refresh.py::test_failed_staleness_check_is_not_cached_as_a_catalog_miss",
+        "tests/web/test_preview_refreshes_tariff.py::test_every_preview_route_refreshes_the_stale_tariff_first"
       ]
     }
   ]
