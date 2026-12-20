@@ -3,7 +3,7 @@ import {readFileSync} from 'node:fs';
 // The application serves ES modules directly, without a Node package manifest.
 const source=readFileSync(new URL('../../../src/storygen/web/static/run-readiness.js',import.meta.url),'utf8').replace("'./i18n.js'",JSON.stringify(new URL('../../../src/storygen/web/static/i18n.js',import.meta.url).href)).replace("'./provider-key.js'",JSON.stringify(new URL('../../../src/storygen/web/static/provider-key.js',import.meta.url).href));
 const {setLocale}=await import(new URL('../../../src/storygen/web/static/i18n.js',import.meta.url).href);
-const {operationReason,confirmationText,continuationText,costLine,runKind,controlReason,materialReason,editorLoopOperation,memoryBuildSummary}=await import('data:text/javascript;base64,'+Buffer.from(source).toString('base64'));
+const {operationReason,confirmationText,continuationText,costLine,runKind,controlReason,materialReason,editorLoopOperation}=await import('data:text/javascript;base64,'+Buffer.from(source).toString('base64'));
 assert.match(operationReason({dirty:true},{ready:true}),/збережіть/);
 assert.match(operationReason({saving:true},{ready:true}),/збереження/);
 assert.equal(operationReason({},{ready:false,reason:'Немає чернетки'}),'Немає чернетки');

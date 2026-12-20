@@ -90,7 +90,7 @@ test('the collapsed card of a waiting run shows the wait under its one summary r
     await expect(line).toBeVisible();
     await expect(line).toHaveText('Повтор після збою: завдання, сцена 1');
     const [summary,elapsed,wait]=await Promise.all([status.locator('.run-summary'),status.locator('.run-elapsed'),line].map(item=>item.boundingBox()));
-    // Row 1 holds the summary and its timer (same middle); the wait sits below it and inside the screen (the mobile project: 375 px).
+    // Row 1 holds the summary and its timer (same middle); the wait sits below it and inside the screen (the mobile project: Pixel 7).
     const middle=box=>box.y+box.height/2;
     expect([Math.abs(middle(elapsed)-middle(summary))<2,wait.y>=summary.y+summary.height,wait.x+wait.width<=page.viewportSize().width]).toEqual([true,true,true]);
   }finally{await page.unrouteAll({behavior:'wait'});}

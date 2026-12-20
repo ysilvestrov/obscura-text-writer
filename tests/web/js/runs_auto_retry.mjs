@@ -113,7 +113,7 @@ if(mode==='unlock'){
   // A blocked carry does not end by itself: no timer.
   assert.deepEqual([reads(),armed(),resume().disabled],[0,0,true]);
 }else if(mode==='cap'){
-  // 40 quiet reads per run, then the poll stops.
+  // 40 quiet reads per stop of a run, then the poll stops.
   for(let i=0;i<45;i++)await fire();
   assert.deepEqual([reads(),armed()],[40,0]);
   // Another read of the same refusal (story refreshed) does not start the count again.
