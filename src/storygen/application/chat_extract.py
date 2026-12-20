@@ -188,8 +188,6 @@ def _task_fingerprint(session: ChatExtractSession, checkpoint: dict, group, buil
     import json
     payload = {'session': session.id, 'accepted': session.groups_done, 'scenes': [item.scene_id for item in group],
                'source': {item.scene_id: checkpoint['source'][item.scene_id] for item in group}, 'request': built.api_request}
-    if session.scope == 'places':  # the `e<N>` map the answer is applied with, as the context fingerprint covers it
-        payload['entries'] = built.fragments['extract_entries']
     return hashlib.sha256(json.dumps(payload, sort_keys=True, ensure_ascii=False, separators=(',', ':'),
                                      default=str).encode('utf-8')).hexdigest()
 

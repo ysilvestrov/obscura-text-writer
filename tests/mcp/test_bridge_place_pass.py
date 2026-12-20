@@ -1,6 +1,8 @@
 """LOCATION-ENTRIES §5: the pass over places from the chat — `start_run(action=character_extract, scope=…)`,
 `open_character_search(scope=…)`, the proposal's scope, entries and conflicts in `get_run`, and accepting chosen entries
 with `accept_character_proposal(entries, conflicts)`, through the real Obscura app."""
+import json
+
 import pytest
 
 pytest.importorskip('mcp')
@@ -78,3 +80,33 @@ def test_pass_over_places_by_the_chat_from_preview_to_acceptance(tmp_path):
     assert done['accepted'] is True and done['result']['changed_location_ids'] == [kitchen]
     card, = locations_view(repo, story.id)['locations']
     assert [(row['aspect'], row['text'], row['origin']) for row in card['entries']] == [('floor', 'плитка', 'model')]
+
+
+@pytest.mark.req('LOCATION-ENTRIES')
+def test_a_conflict_of_the_pass_is_shown_and_accepted_with_its_entry(tmp_path):
+    """A plan of s2 says the kitchen floor is linoleum, the prose of s1 says tiles: the plan item is a conflict with the
+    prose entry of the same proposal, accepted only together with it."""
+    app, server, repo, story, (s1, s2), kitchen = setup(tmp_path)
+    repo.update_scene_plan(s2.id, 'Кухня: на підлозі лінолеум.', repo.get_scene(s2.id).revision)
+    answer = json.dumps({'scenes': [{'scene': 's1', 'locations': ['l1']}], 'entries': [
+        {'scene': 's1', 'place': 'l1', 'aspect': 'floor', 'text': 'плитка', 'quote': 'Плитка на підлозі блищала',
+         'same_as': None, 'source': 'prose'},
+        {'scene': 's2', 'place': 'l1', 'aspect': 'floor', 'text': 'лінолеум', 'quote': 'на підлозі лінолеум',
+         'same_as': None, 'source': 'plan'}]}, ensure_ascii=False)
+    args = {'story_id': story.id, 'group_words': 1000, 'scope': 'places'}
+    seen = ok(call(server, 'open_character_search', args))['preview']['plan_fingerprint']
+    ok(call(server, 'open_character_search', {**args, 'confirm': True, 'plan_fingerprint': seen}))
+    task = ok(call(server, 'get_stage_task', {'stage': 'character_extract', 'story_id': story.id}))
+    saved = ok(call(server, 'save_stage_result', {'stage': 'character_extract', 'story_id': story.id,
+                                                  'task_fingerprint': task['task_fingerprint'], 'result': answer}))
+    proposal = ok(call(server, 'get_run', {'run_id': saved['run_id']}))['character_extract']['proposal']
+    assert [(row['id'], row['text']) for row in proposal['entries']] == [('pe1', 'плитка')]
+    assert [(row['id'], row['scene_id'], row['aspect'], row['text'], row['source']) for row in proposal['conflicts']] == [
+        ('pc1', s2.id, 'floor', 'лінолеум', 'plan')]
+    accept = {'story_id': story.id, 'run_id': saved['run_id'], 'fingerprint': proposal['fingerprint'], 'confirm': True}
+    done = ok(call(server, 'accept_character_proposal', {**accept, 'entries': ['pe1'], 'conflicts': ['pc1']}))
+    assert done['result']['changed_location_ids'] == [kitchen]
+    card, = locations_view(repo, story.id)['locations']
+    assert [(row['aspect'], row['text']) for row in card['entries']] == [('floor', 'плитка')]
+    assert [(row['aspect'], row['text'], row['origin'], row['scene_id'], row['entry_id']) for row in card['conflicts']] == [
+        ('floor', 'лінолеум', 'model', s2.id, card['entries'][0]['id'])]

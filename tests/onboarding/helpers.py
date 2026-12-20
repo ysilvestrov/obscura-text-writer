@@ -25,7 +25,7 @@ def imported_book(repo, scenes, rating=0, title='Пірс на світанку'
 
 def proposal_run(repo, story, scenes, cards=None, casts=None, **extra):
     """A finished character search whose proposal still matches the book (the wizard's `review`); `extra` adds keys
-    to the proposal (a proposal published before `scope` has none)."""
+    to the proposal (a proposal published before `scope` has none); `scope='places'` is a pass over places, as its run says."""
     from storygen.domain import new_id
     from storygen.generation.extract_run import proposal_fingerprint
     from storygen.run_models import Run, RunRequest
@@ -42,7 +42,8 @@ def proposal_run(repo, story, scenes, cards=None, casts=None, **extra):
                 **extra}
     proposal['fingerprint'] = proposal_fingerprint(proposal)
     run, _ = repo.enqueue_run(Run(id=new_id(), story_id=story.id, request_id='extract-' + new_id(), state='completed', tasks=[],
-                                  request=RunRequest(story_id=story.id, mode='character_extract', group_words=5000),
+                                  request=RunRequest(story_id=story.id, mode='character_extract', group_words=5000,
+                                                     extract_scope=extra.get('scope', 'all')),
                                   checkpoint={'phase': 'done', 'proposal': proposal}))
     return run
 
