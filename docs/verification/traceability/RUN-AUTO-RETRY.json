@@ -13,7 +13,7 @@
     {
       "id": "RUN-AUTO-RETRY-S02",
       "requirement": "RUN-AUTO-RETRY",
-      "scope": "Друга невдача, зокрема відмова бюджету, зупиняє запуск із текстом повтору; тексти спроб не змінено; заміни, дописування й прибирання кінцевого пробілу retry_failed_text; повтор, що закінчився cancelled чи needs_review, лишає свій текст; повтор, що вийшов винятком, змінює загальний текст зупинки, а виняток пізнішого етапу — ні. Перевірка зазначеного сценарію; не є доказом усієї вимоги.",
+      "scope": "Друга невдача, зокрема відмова бюджету, зупиняє запуск із текстом повтору; тексти спроб не змінено; заміни, дописування й прибирання кінцевого пробілу retry_failed_text; повтор, що закінчився cancelled чи needs_review, лишає свій текст; повтор, що вийшов винятком, змінює загальний текст зупинки, а виняток пізнішого етапу чи збереження після вдалого повтору — ні. Перевірка зазначеного сценарію; не є доказом усієї вимоги.",
       "tests": [
         "tests/generation/test_stage_auto_retry.py::test_a_failed_retry_stops_the_run_with_the_retry_text",
         "tests/generation/test_stage_auto_retry.py::test_a_retry_refused_by_the_budget_stops_with_the_budget_text",
@@ -21,7 +21,8 @@
         "tests/generation/test_stage_auto_retry.py::test_a_retry_cancelled_by_the_gateway_keeps_the_cancel_text",
         "tests/generation/test_stage_auto_retry.py::test_a_retry_that_returns_edits_for_review_keeps_the_review_text",
         "tests/generation/test_stage_auto_retry.py::test_a_retry_that_raises_says_the_retry_failed_too",
-        "tests/generation/test_stage_auto_retry.py::test_a_later_stage_that_raises_after_a_spent_retry_keeps_the_plain_text"
+        "tests/generation/test_stage_auto_retry.py::test_a_later_stage_that_raises_after_a_spent_retry_keeps_the_plain_text",
+        "tests/generation/test_stage_auto_retry.py::test_a_save_that_raises_after_a_completed_retry_keeps_the_plain_text"
       ]
     },
     {
@@ -74,11 +75,13 @@
     {
       "id": "RUN-AUTO-RETRY-S07",
       "requirement": "RUN-AUTO-RETRY",
-      "scope": "pending_preview і run_readiness рахують повтор лише для цілей без запису в auto_retried. Перевірка зазначеного сценарію; не є доказом усієї вимоги.",
+      "scope": "pending_preview і run_readiness рахують повтор лише для цілей без запису в auto_retried; ранні повернення — 0. Перевірка зазначеного сценарію; не є доказом усієї вимоги.",
       "tests": [
         "tests/generation/test_readiness.py::test_resume_preview_leaves_out_the_retry_a_scene_has_spent",
         "tests/generation/test_readiness.py::test_run_readiness_counts_no_retry_when_every_target_left_has_spent_it",
-        "tests/generation/test_readiness.py::test_resume_preview_counts_a_retry_for_each_target_not_yet_spent"
+        "tests/generation/test_readiness.py::test_resume_preview_counts_a_retry_for_each_target_not_yet_spent",
+        "tests/generation/test_readiness_resume_cost.py::test_first_task_refusal_leaves_out_the_retry_its_scene_has_spent",
+        "tests/generation/test_readiness_resume_cost.py::test_resume_preview_of_a_run_outside_the_main_loop_has_no_automatic_retry"
       ]
     }
   ]

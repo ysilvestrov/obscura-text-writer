@@ -366,6 +366,22 @@ def test_a_retry_that_raises_says_the_retry_failed_too(tmp_path, monkeypatch):
     assert (coordinator._failure_message(run, OSError()), run.auto_retried) == (STOPPED_AFTER_RETRY, [scene])
 
 
+def test_a_save_that_raises_after_a_completed_retry_keeps_the_plain_text(tmp_path, monkeypatch):
+    repo, story, [scene] = book(tmp_path)
+    coordinator, id, script = started(repo, brief_request(story, scene), [cut, ok])
+    real = coordinator._save
+    def boom(_run):
+        raise OSError('Диск недоступний')
+    saves = iter([real, boom])  # the spent retry, then the cursor behind the completed retry
+    monkeypatch.setattr(coordinator, '_save', lambda run: next(saves)(run))
+    with pytest.raises(OSError, match='Диск недоступний'):
+        coordinator._execute(id)
+    run = coordinator.get_run(id)
+    run.state = 'failed'  # as `_loop` sets it before it asks for the message
+    assert [a.state for a in repo.list_attempts(story.id, id)] == ['failed', 'completed']
+    assert (coordinator._failure_message(run, OSError()), run.cursor, run.auto_retried) == (STOPPED, 0, [scene])
+
+
 def test_a_later_stage_that_raises_after_a_spent_retry_keeps_the_plain_text(tmp_path, monkeypatch):
     raising_on_call(monkeypatch, 3)
     repo, story, [scene] = book(tmp_path)

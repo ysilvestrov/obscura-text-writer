@@ -1,5 +1,6 @@
 """BUDGET-001 (design 2026-12-20 resume-cost, §2): the preview of a repeat or resume of a run carries the upper bound
-`cost` of the calls left in `run.tasks[run.cursor:]`, each at the limits of the model it is sent to.
+`cost` of the calls left in `run.tasks[run.cursor:]`, each at the limits of the model it is sent to, and of one automatic
+retry at the dearest stage left of each target that has not spent its own (RUN-AUTO-RETRY).
 
 Tariff $1/M input, $2/M output; every role takes 20000 chars, so a call costs
 (20000*4+256) * $1/M + N * $2/M = $0.080256 + N * $0.000002 for N output tokens."""
@@ -12,7 +13,9 @@ from storygen.evaluation.models import EvaluatorConfig
 from storygen.generation.dependencies import save_manual_prose
 from storygen.evaluation.story_adapter import EvaluationSettings, save_evaluation_settings
 from storygen.generation.audit_cost import NO_PRICE
-from storygen.generation.readiness import pending_preview
+from storygen.generation.memory_build import memory_cost
+from storygen.generation.readiness import pending_preview, preview
+from storygen.generation.worker import RunCoordinator
 from storygen.providers.models import ProviderSettings, RoleSettings
 from storygen.run_models import Run, RunRequest
 from tests.characters import test_extract_plan as extract
@@ -67,9 +70,51 @@ def test_rebuild_memory_repeat_prices_the_memory_calls_left(tmp_path):
     request = RunRequest(story_id=story.id, scene_id=scenes[0].id, mode='rebuild_memory')
     run = stored_run(repo, story, request, [task('memory', scene) for scene in scenes], 1, 'failed')
     result = pending_preview(repo, run)
-    # two memory calls left, 0.080256 + 1000 * 0.000002 = 0.082256 each: 0.164512, rounded up
+    # two scenes left, a memory call and a retry each, 0.080256 + 1000 * 0.000002 = 0.082256: 4 * 0.082256 = 0.329024, rounded up
     assert (result['ready'], result['calls'], result['cost']) == (
-        True, 2, {'per_call_usd': '0.0823', 'total_usd': '0.1646', 'reason': None})
+        True, 4, {'per_call_usd': '0.0823', 'total_usd': '0.3291', 'reason': None})
+
+
+def test_rebuild_memory_repeat_costs_the_memory_cost_of_its_scenes_less_the_spent_retry(tmp_path):
+    repo, story, scenes = written_book(tmp_path, ['Тиша.', 'Шум.', 'Спокій.'])
+    price(repo)
+    roles(repo, story)
+    set_limit(repo, 'story:' + story.id, '10', 0)
+    valid_first_memory(repo, story, scenes[0])
+    request = RunRequest(story_id=story.id, scene_id=scenes[0].id, mode='rebuild_memory')
+    run = stored_run(repo, story, request, [task('memory', scene) for scene in scenes], 1, 'failed')
+    # the two scenes left, a memory call and a retry each: 4 * 0.082256 = 0.329024, the same from both
+    assert memory_cost(repo, big(), [len('Шум.'), len('Спокій.')])['total_usd'] == '0.3291'
+    assert pending_preview(repo, run)['cost']['total_usd'] == '0.3291'
+    run.auto_retried = [scenes[1].id]
+    spent = pending_preview(repo, run)
+    # scene 2 has spent its retry, one memory call less: 3 * 0.082256 = 0.246768
+    assert (spent['calls'], spent['auto_retries'], spent['cost']) == (
+        3, 1, {'per_call_usd': '0.0823', 'total_usd': '0.2468', 'reason': None})
+
+
+# roles at 0.082256 a call, the editor at 0.080256 + 3000 * 0.000002 = 0.086256
+@pytest.mark.parametrize('fields, calls, total', [
+    # brief, draft, memory 3 * 0.082256 and the edit 0.086256: 0.333024; a retry of the edit: 0.41928
+    ({'mode': 'scene'}, 5, '0.4193'),
+    # a second pass 0.086256: 0.41928; the edit of the loop has no retry, another stage does: + 0.082256 = 0.501536
+    ({'mode': 'scene', 'edit_workflow': 'loop', 'edit_pass_limit': 2}, 6, '0.5016'),
+    # a single edit stage never runs the loop, so it has its retry: 2 * 0.086256 = 0.172512
+    ({'mode': 'stage', 'stage': 'edit', 'edit_workflow': 'loop', 'edit_pass_limit': 2}, 2, '0.1726'),
+], ids=['single', 'loop', 'edit-stage'])
+def test_first_preview_and_the_queued_run_agree_on_the_price_of_a_retry(tmp_path, fields, calls, total):
+    repo, story, scenes, _, _ = outline.book(tmp_path, 1)
+    price(repo)
+    roles(repo, story, editor=big(3000))
+    set_limit(repo, 'story:' + story.id, '10', 0)
+    briefed(repo, scenes[0])
+    drafted(repo, scenes[0])
+    request = RunRequest(story_id=story.id, scene_id=scenes[0].id, **fields)
+    expected = (calls, 1, {'per_call_usd': '0.0863', 'total_usd': total, 'reason': None})
+    first = preview(repo, request)
+    assert (first['calls'], first['auto_retries'], first['cost']) == expected
+    queued = pending_preview(repo, RunCoordinator(repo).enqueue(request, 'agree'))
+    assert (queued['calls'], queued['auto_retries'], queued['cost']) == expected
 
 
 def test_rebuild_memory_repeat_adds_the_place_setting_of_a_scene_with_places(tmp_path):
@@ -80,7 +125,7 @@ def test_rebuild_memory_repeat_adds_the_place_setting_of_a_scene_with_places(tmp
     request = RunRequest(story_id=story.id, scene_id=living.id, mode='rebuild_memory')
     run = stored_run(repo, story, request, [task('memory', living), task('place_setting', living)], 1, 'failed')
     result = pending_preview(repo, run)
-    # place_setting only: 0.080256 + 4000 * 0.000002 = 0.088256
+    # place_setting only, which has no retry: 0.080256 + 4000 * 0.000002 = 0.088256
     assert (result['ready'], result['calls'], result['cost']) == (
         True, 1, {'per_call_usd': '0.0883', 'total_usd': '0.0883', 'reason': None})
 
@@ -108,9 +153,9 @@ def test_scene_resume_at_the_edit_prices_edit_and_memory(tmp_path):
     request = RunRequest(story_id=story.id, scene_id=scenes[0].id, mode='scene')
     tasks = [task('brief', scenes[0]), task('draft', scenes[0]), task('edit', scenes[0]), task('memory', scenes[0])]
     result = pending_preview(repo, stored_run(repo, story, request, tasks, 2))
-    # edit 0.080256 + 3000 * 0.000002 = 0.086256; memory 0.082256: 0.168512, rounded up
+    # edit 0.080256 + 3000 * 0.000002 = 0.086256; memory 0.082256; a retry of the edit 0.086256: 0.254768, rounded up
     assert (result['ready'], result['calls'], result['cost']) == (
-        True, 2, {'per_call_usd': '0.0863', 'total_usd': '0.1686', 'reason': None})
+        True, 3, {'per_call_usd': '0.0863', 'total_usd': '0.2548', 'reason': None})
 
 
 def test_scene_resume_with_an_editor_loop_task_prices_its_passes(tmp_path):
@@ -124,9 +169,10 @@ def test_scene_resume_with_an_editor_loop_task_prices_its_passes(tmp_path):
     request = RunRequest(story_id=story.id, scene_id=scenes[0].id, mode='scene', edit_workflow='loop', edit_pass_limit=3)
     tasks = [task('edit', scenes[0], editor_loop=True), task('memory', scenes[0])]
     result = pending_preview(repo, stored_run(repo, story, request, tasks, 0))
-    # three passes 3 * 0.086256 = 0.258768 and memory 0.082256: 0.341024, rounded up
+    # three passes 3 * 0.086256 = 0.258768 and memory 0.082256: 0.341024; the loop has no retry, the memory has one:
+    # 0.341024 + 0.082256 = 0.42328, rounded up
     assert (result['ready'], result['calls'], result['cost']) == (
-        True, 4, {'per_call_usd': '0.0863', 'total_usd': '0.3411', 'reason': None})
+        True, 5, {'per_call_usd': '0.0863', 'total_usd': '0.4233', 'reason': None})
 
 
 def test_evaluation_task_is_priced_at_the_evaluator_limits(tmp_path):
@@ -141,9 +187,10 @@ def test_evaluation_task_is_priced_at_the_evaluator_limits(tmp_path):
     request = RunRequest(story_id=story.id, scene_id=scenes[0].id, mode='scene')
     tasks = [task('memory', scenes[0]), task('evaluate', scenes[0])]
     result = pending_preview(repo, stored_run(repo, story, request, tasks, 0))
-    # memory 0.082256 and one evaluation 0.004256 + 3000 * 0.000002 = 0.010256: 0.092512, rounded up
+    # memory 0.082256 and one evaluation 0.004256 + 3000 * 0.000002 = 0.010256: 0.092512;
+    # a retry of the memory, none of the evaluation: 0.092512 + 0.082256 = 0.174768, rounded up
     assert (result['calls'], result['evaluator'], result['cost']) == (
-        2, {'provider': 'openrouter', 'model': 'judge-model'}, {'per_call_usd': '0.0823', 'total_usd': '0.0926', 'reason': None})
+        3, {'provider': 'openrouter', 'model': 'judge-model'}, {'per_call_usd': '0.0823', 'total_usd': '0.1748', 'reason': None})
 
 
 def test_resume_refused_for_the_missing_story_limit_still_shows_the_price(tmp_path):
@@ -154,8 +201,9 @@ def test_resume_refused_for_the_missing_story_limit_still_shows_the_price(tmp_pa
     request = RunRequest(story_id=story.id, scene_id=scenes[0].id, mode='scene')
     tasks = [task('memory', scenes[0])]
     result = pending_preview(repo, stored_run(repo, story, request, tasks, 0))
+    # the memory call and its retry: 2 * 0.082256 = 0.164512, rounded up
     assert (result['ready'], result['reason'], result['cost']) == (
-        False, LIMIT_REFUSAL, {'per_call_usd': '0.0823', 'total_usd': '0.0823', 'reason': None})
+        False, LIMIT_REFUSAL, {'per_call_usd': '0.0823', 'total_usd': '0.1646', 'reason': None})
 
 
 def test_resume_without_a_tariff_names_the_price_reason(tmp_path):
@@ -173,7 +221,13 @@ def test_finished_run_is_refused_without_a_cost(tmp_path):
     prosed(repo, scenes[0])
     request = RunRequest(story_id=story.id, scene_id=scenes[0].id, mode='scene')
     result = pending_preview(repo, stored_run(repo, story, request, [task('memory', scenes[0])], 1))
-    assert (result['ready'], result['reason'], 'cost' in result) == (False, 'Усі етапи запуску завершено', False)
+    assert (result['ready'], result['reason'], result['auto_retries'], 'cost' in result) == (False, 'Усі етапи запуску завершено', 0, False)
+
+
+def test_resume_preview_of_a_run_outside_the_main_loop_has_no_automatic_retry(tmp_path):
+    repo, story, scenes, _, _ = outline.book(tmp_path, 1)
+    run = stored_run(repo, story, RunRequest(story_id=story.id, scene_id=scenes[0].id, mode='memory_carry'), [task('memory_carry', scenes[0])], 0)
+    assert pending_preview(repo, run) == {'ready': True, 'reason': None, 'roles': {}, 'calls': 0, 'evaluator': None, 'auto_retries': 0}
 
 
 def test_character_extract_resume_keeps_the_price_of_the_checkpoint(tmp_path):
@@ -240,9 +294,9 @@ def test_refused_resume_for_the_missing_limit_prices_the_whole_tail(tmp_path):
     request = RunRequest(story_id=story.id, scene_id=scenes[0].id, mode='scene')
     tasks = [task('edit', scenes[0]), task('memory', scenes[0])]
     result = pending_preview(repo, stored_run(repo, story, request, tasks, 0))
-    # edit 0.080256 + 3000 * 0.000002 = 0.086256; memory 0.082256: 0.168512, rounded up
+    # edit 0.080256 + 3000 * 0.000002 = 0.086256; memory 0.082256; a retry of the edit 0.086256: 0.254768, rounded up
     assert (result['ready'], result['reason'], result['calls'], result['cost']) == (
-        False, LIMIT_REFUSAL, 2, {'per_call_usd': '0.0863', 'total_usd': '0.1686', 'reason': None})
+        False, LIMIT_REFUSAL, 3, {'per_call_usd': '0.0863', 'total_usd': '0.2548', 'reason': None})
 
 
 def test_refused_editor_loop_resume_for_the_missing_limit_prices_the_whole_tail(tmp_path):
@@ -255,9 +309,10 @@ def test_refused_editor_loop_resume_for_the_missing_limit_prices_the_whole_tail(
     request = RunRequest(story_id=story.id, scene_id=scenes[0].id, mode='scene', edit_workflow='loop', edit_pass_limit=2)
     tasks = [task('edit', scenes[0], editor_loop=True), task('memory', scenes[0])]
     result = pending_preview(repo, stored_run(repo, story, request, tasks, 0))
-    # two passes 2 * 0.086256 = 0.172512 and memory 0.082256: 0.254768, rounded up
+    # two passes 2 * 0.086256 = 0.172512 and memory 0.082256: 0.254768; the loop has no retry, the memory has one:
+    # 0.254768 + 0.082256 = 0.337024, rounded up
     assert (result['ready'], result['reason'], result['calls'], result['cost']) == (
-        False, LIMIT_REFUSAL, 3, {'per_call_usd': '0.0863', 'total_usd': '0.2548', 'reason': None})
+        False, LIMIT_REFUSAL, 4, {'per_call_usd': '0.0863', 'total_usd': '0.3371', 'reason': None})
 
 
 def test_another_first_task_refusal_still_returns_early(tmp_path):
@@ -269,6 +324,21 @@ def test_another_first_task_refusal_still_returns_early(tmp_path):
     request = RunRequest(story_id=story.id, scene_id=scenes[0].id, mode='scene')
     tasks = [task('edit', scenes[0]), task('memory', scenes[0])]
     result = pending_preview(repo, stored_run(repo, story, request, tasks, 0))
-    # no brief yet: the edit's own refusal, priced as the one edit call (0.082256 rounded up), not the tail
+    # no brief yet: the edit's own refusal, priced as the edit call and its retry (2 * 0.082256 = 0.164512), not the tail
     assert (result['ready'], result['reason'], result['calls'], result['cost']) == (
-        False, 'Спершу завершіть попередній етап: brief', 1, {'per_call_usd': '0.0823', 'total_usd': '0.0823', 'reason': None})
+        False, 'Спершу завершіть попередній етап: brief', 2, {'per_call_usd': '0.0823', 'total_usd': '0.1646', 'reason': None})
+
+
+def test_first_task_refusal_leaves_out_the_retry_its_scene_has_spent(tmp_path):
+    repo, story, scenes, _, _ = outline.book(tmp_path, 1)
+    prosed(repo, scenes[0])
+    price(repo)
+    roles(repo, story)
+    set_limit(repo, 'story:' + story.id, '10', 0)
+    request = RunRequest(story_id=story.id, scene_id=scenes[0].id, mode='scene')
+    run = stored_run(repo, story, request, [task('edit', scenes[0]), task('memory', scenes[0])], 0)
+    run.auto_retried = [scenes[0].id]
+    result = pending_preview(repo, run)
+    # the edit call alone: 0.082256, rounded up
+    assert (result['reason'], result['calls'], result['auto_retries'], result['cost']) == (
+        'Спершу завершіть попередній етап: brief', 1, 0, {'per_call_usd': '0.0823', 'total_usd': '0.0823', 'reason': None})

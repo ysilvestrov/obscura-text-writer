@@ -189,3 +189,47 @@ def test_evaluator_calls_use_the_provider_endpoint(tmp_path):
     assert plan_bound(repo, [evaluator_calls(config, 2)]) == {'per_call_usd': '0.0063', 'total_usd': '0.0126', 'reason': None}
     codex = EvaluatorConfig(provider='codex_cli', max_input_chars=1000)
     assert plan_bound(repo, [evaluator_calls(codex, 2)]) == {'per_call_usd': None, 'total_usd': None, 'reason': None}
+
+
+# Stage auto-retry, amendment 1: `retries` is one group of candidate stages per target; a group adds one call at its dearest.
+def test_plan_bound_adds_one_call_per_retry_group_at_its_dearest_candidate(tmp_path):
+    from storygen.generation.audit_cost import plan_bound, role_calls
+    repo = Repository(tmp_path)
+    tariff(repo)
+    dearest_in_the_middle = [role_calls(cloud(), 1), role_calls(cloud(max_output_tokens=3000), 5), role_calls(cloud(max_output_tokens=2000), 1)]
+    # calls 2 × $0.006256 = $0.012512; group 1: (4256 + 3000·2)/10⁶ = $0.010256 once, whatever its count; group 2: $0.006256;
+    # the empty group nothing; together $0.029024, rounded up. The dearest single call is the retry at $0.010256.
+    assert plan_bound(repo, [role_calls(cloud(), 2)], [dearest_in_the_middle, [role_calls(cloud(), 1)], []]) == \
+        {'per_call_usd': '0.0103', 'total_usd': '0.0291', 'reason': None}
+
+
+def test_plan_bound_retry_group_of_local_and_cloud_candidates_costs_the_cloud_one(tmp_path):
+    from storygen.generation.audit_cost import plan_bound, role_calls
+    repo = Repository(tmp_path)
+    tariff(repo)
+    local = RoleSettings(provider=ProviderSettings(provider='local', model='m'))
+    mixed = [role_calls(local, 1), role_calls(cloud(), 1), role_calls(local, 1)]
+    # one cloud call and the retry of the mixed group, 2 × $0.006256 = $0.012512; the all-local group costs nothing
+    assert plan_bound(repo, [role_calls(local, 2), role_calls(cloud(), 1)], [mixed, [role_calls(local, 1)]]) == \
+        {'per_call_usd': '0.0063', 'total_usd': '0.0126', 'reason': None}
+
+
+def test_plan_bound_retry_candidate_without_a_tariff_names_the_reason(tmp_path):
+    from storygen.generation.audit_cost import plan_bound, role_calls
+    repo = Repository(tmp_path)
+    tariff(repo)
+    unpriced = role_calls(cloud(model='unpriced-model'), 1)
+    assert plan_bound(repo, [role_calls(cloud(), 1)], [[role_calls(cloud(), 1), unpriced]]) == \
+        {'per_call_usd': None, 'total_usd': None, 'reason': NO_PRICE}
+
+
+def test_plan_bound_local_retries_give_no_usd_and_no_reason(tmp_path):
+    from storygen.generation.audit_cost import plan_bound, role_calls
+    local = RoleSettings(provider=ProviderSettings(provider='local', model='m'))
+    assert plan_bound(Repository(tmp_path), [role_calls(local, 1)], [[role_calls(local, 1)]]) == \
+        {'per_call_usd': None, 'total_usd': None, 'reason': None}
+
+
+def test_plan_bound_of_empty_retry_groups_is_zero(tmp_path):
+    from storygen.generation.audit_cost import plan_bound
+    assert plan_bound(Repository(tmp_path), [], [[], []]) == {'per_call_usd': None, 'total_usd': '0.0000', 'reason': None}

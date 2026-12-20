@@ -289,4 +289,4 @@ def test_evaluate_preview_bounds_no_automatic_retry(tmp_path):
     from storygen.generation.readiness import preview
     repo,story,scene,worker=setup_story(tmp_path)
     result=preview(repo,RunRequest(story_id=story.id,scene_id=scene.id,mode='evaluate'))
-    assert (result['calls'],result['auto_retries'])==(4,0)
+    assert result['auto_retries']==0

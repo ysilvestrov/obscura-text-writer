@@ -961,6 +961,8 @@ class RunCoordinator:
                 id,
                 task_cursor=run.cursor
             )
+            if attempt.state!='failed':
+                self.retrying=None  # the granted retry did not fail: a save or event that raises before the next cursor is no failed retry
             with self.condition:
                 current=self.get_run(id)
                 warnings=attempt.context.get('memory_warnings',[])+attempt.context.get('editor_warnings',[])+attempt.context.get('planner_warnings',[])+attempt.context.get('broken_text_warnings',[])+attempt.context.get('model_retirement_warnings',[])
