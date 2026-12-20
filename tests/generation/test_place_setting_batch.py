@@ -83,6 +83,7 @@ class Failing(Gateway):
         yield GenerationEvent(type='error', message=self.message, failure={'category': self.category, 'message': self.message})
 
 
+@pytest.mark.req('LOCATION-ENTRIES')
 def test_setting_plan_lists_waiting_scenes(tmp_path):
     """Waiting: places and prose, no key or another key than `setting_key`. Not waiting: the same key, a flashback, no
     prose, no places. The order is the book's order, not the order of creation."""
@@ -102,6 +103,7 @@ def test_setting_plan_lists_waiting_scenes(tmp_path):
     assert plan['cost'] == {'per_call_usd': None, 'total_usd': None, 'calls': 2, 'reason': None}
 
 
+@pytest.mark.req('LOCATION-ENTRIES')
 def test_setting_plan_without_waiting_scenes_is_not_ready(tmp_path):
     repo, story, (living, kitchen, _) = three(tmp_path)
     keyed(repo, living)
@@ -110,6 +112,7 @@ def test_setting_plan_without_waiting_scenes_is_not_ready(tmp_path):
     assert (plan['scene_ids'], plan['calls'], plan['ready'], plan['reason']) == ([], 0, False, NO_WAITING)
 
 
+@pytest.mark.req('LOCATION-ENTRIES')
 def test_setting_plan_fingerprint_changes_with_key(tmp_path):
     """A new prose head moves the scene's key: the same waiting scenes, another plan."""
     repo, story, (living, kitchen, _) = three(tmp_path)
@@ -121,6 +124,7 @@ def test_setting_plan_fingerprint_changes_with_key(tmp_path):
     assert after['plan_fingerprint'] != before['plan_fingerprint']
 
 
+@pytest.mark.req('LOCATION-ENTRIES')
 def test_setting_plan_of_a_cloud_role_needs_a_budget_limit_and_prices_the_calls(tmp_path):
     repo, story, _ = three(tmp_path, cloud_role())
     tariff(repo)
@@ -134,6 +138,7 @@ def test_setting_plan_of_a_cloud_role_needs_a_budget_limit_and_prices_the_calls(
     assert plan['plan_fingerprint'] != unlimited['plan_fingerprint']
 
 
+@pytest.mark.req('LOCATION-ENTRIES')
 def test_preview_of_the_mode_has_the_readiness_shape(tmp_path):
     repo, story, (living, kitchen, _) = three(tmp_path)
     result = preview(repo, request(story))
@@ -142,6 +147,7 @@ def test_preview_of_the_mode_has_the_readiness_shape(tmp_path):
     assert result['roles'] == {'memory': {'provider': 'local', 'model': 'memory'}}
 
 
+@pytest.mark.req('LOCATION-ENTRIES')
 def test_request_fields_of_the_mode():
     with pytest.raises(ValidationError, match=SETTING_FINGERPRINT_ONLY):
         RunRequest(story_id='s', mode='memory_entities', setting_plan_fingerprint='a' * 64)
@@ -153,6 +159,7 @@ def test_request_fields_of_the_mode():
     assert 'setting_plan_fingerprint' not in RunRequest(story_id='s', mode='memory_entities').model_dump(mode='json')
 
 
+@pytest.mark.req('LOCATION-ENTRIES')
 def test_place_setting_run_calls_each_scene_in_order(tmp_path):
     repo, story, (living, kitchen, bare) = three(tmp_path)
     gateway = Gateway()
@@ -170,6 +177,7 @@ def test_place_setting_run_calls_each_scene_in_order(tmp_path):
     assert [e.data['stage'] for e in worker.list_events(run.id) if e.type == 'stage_started'] == ['place_setting', 'place_setting']
 
 
+@pytest.mark.req('LOCATION-ENTRIES')
 def test_locations_view_counts_the_waiting_scenes_and_none_after_a_run_that_wrote_them_all(tmp_path):
     """The «Локації» page's «Записати обстановку сцен (N)» (design §4.1): N is the plan's scene count; after a run that
     wrote every waiting scene N is 0 and the page offers no button."""
@@ -180,6 +188,7 @@ def test_locations_view_counts_the_waiting_scenes_and_none_after_a_run_that_wrot
     assert (run.state, locations_view(repo, story.id)['waiting_scenes']) == ('completed', 0)
 
 
+@pytest.mark.req('LOCATION-ENTRIES')
 @pytest.mark.parametrize('mode', ['obscura', 'chat', 'author'])
 def test_place_setting_run_is_allowed_in_every_writing_mode(tmp_path, mode):
     repo, story, (living, kitchen, _) = three(tmp_path)
@@ -190,6 +199,7 @@ def test_place_setting_run_is_allowed_in_every_writing_mode(tmp_path, mode):
     assert (run.state, setting_calls(gateway)) == ('completed', [living.id, kitchen.id])
 
 
+@pytest.mark.req('LOCATION-ENTRIES')
 def test_place_setting_run_skips_scene_that_became_flashback(tmp_path):
     repo, story, (living, kitchen, _) = three(tmp_path)
     gateway = Gateway()
@@ -204,6 +214,7 @@ def test_place_setting_run_skips_scene_that_became_flashback(tmp_path):
     assert repo.get_scene(living.id).place_setting_key is None
 
 
+@pytest.mark.req('LOCATION-ENTRIES')
 def test_place_setting_run_failure_warns_and_continues(tmp_path):
     repo, story, (living, kitchen, _) = three(tmp_path)
     gateway = Gateway('не JSON')
@@ -215,6 +226,7 @@ def test_place_setting_run_failure_warns_and_continues(tmp_path):
     assert [repo.get_scene(s.id).place_setting_key for s in (living, kitchen)] == [None, None]
 
 
+@pytest.mark.req('LOCATION-ENTRIES')
 @pytest.mark.parametrize('gateway,error', [
     (Gateway(broken=ConnectionError('обрив')), PROVIDER_STOP),
     (Failing('technical', 'Провайдер недоступний'), 'Провайдер недоступний'),
@@ -237,6 +249,7 @@ def test_place_setting_run_stops_on_provider_or_budget_failure_and_resume_asks_t
     assert setting_calls(gateways[-1]) == [living.id, kitchen.id]
 
 
+@pytest.mark.req('LOCATION-ENTRIES')
 def test_place_setting_run_resume_uses_pinned_list(tmp_path):
     """Paused after its first scene; a scene that starts waiting afterwards is not in the run, and the resume asks
     only the pinned scene left, with no plan conflict."""
@@ -258,6 +271,7 @@ def test_place_setting_run_resume_uses_pinned_list(tmp_path):
     assert repo.get_scene(bare.id).place_setting_key is None
 
 
+@pytest.mark.req('LOCATION-ENTRIES')
 def test_resume_with_no_pinned_scene_left_waiting_completes_without_a_call(tmp_path):
     repo, story, (living, kitchen, _) = three(tmp_path)
     holder = {}
@@ -276,6 +290,7 @@ def test_resume_with_no_pinned_scene_left_waiting_completes_without_a_call(tmp_p
         {'stage': 'place_setting', 'scene_id': kitchen.id, 'skipped': 'unchanged'}]
 
 
+@pytest.mark.req('LOCATION-ENTRIES')
 def test_cancel_during_a_call_leaves_the_scene_pending(tmp_path):
     repo, story, (living, kitchen, _) = three(tmp_path)
     holder = {}
@@ -288,6 +303,7 @@ def test_cancel_during_a_call_leaves_the_scene_pending(tmp_path):
     assert repo.get_scene(living.id).place_setting_key is None
 
 
+@pytest.mark.req('LOCATION-ENTRIES')
 def test_place_setting_run_stale_fingerprint_409(tmp_path):
     repo, story, (living, _, _) = three(tmp_path)
     seen = setting_plan(repo, story.id)['plan_fingerprint']
@@ -298,6 +314,7 @@ def test_place_setting_run_stale_fingerprint_409(tmp_path):
     assert worker.list_runs(story.id) == []
 
 
+@pytest.mark.req('LOCATION-ENTRIES')
 def test_place_setting_run_without_waiting_scenes_is_refused(tmp_path):
     repo, story, (living, kitchen, _) = three(tmp_path)
     keyed(repo, living)
@@ -308,6 +325,7 @@ def test_place_setting_run_without_waiting_scenes_is_refused(tmp_path):
     assert worker.list_runs(story.id) == []
 
 
+@pytest.mark.req('LOCATION-ENTRIES')
 def test_one_active_place_setting_run_per_book(tmp_path):
     repo, story, _ = three(tmp_path)
     worker = RunCoordinator(repo, lambda _: Gateway())
@@ -317,6 +335,7 @@ def test_one_active_place_setting_run_per_book(tmp_path):
     assert [r.id for r in worker.list_runs(story.id)] == [first.id]
 
 
+@pytest.mark.req('LOCATION-ENTRIES')
 def test_failed_place_setting_run_can_be_cancelled(tmp_path):
     repo, story, (living, kitchen, _) = three(tmp_path)
     worker = RunCoordinator(repo, lambda _: Failing('technical', 'Провайдер недоступний'))
@@ -326,6 +345,7 @@ def test_failed_place_setting_run_can_be_cancelled(tmp_path):
 
 
 
+@pytest.mark.req('LOCATION-ENTRIES')
 @pytest.mark.parametrize('gateway,error', [
     (Failing('model_policy', 'Модель не приймає сцени з таким рейтингом'), 'Модель не приймає сцени з таким рейтингом'),
     (Gateway(broken=ModelPolicyBlocked('Модель не приймає сцени з таким рейтингом', 'refusal')),
@@ -341,6 +361,7 @@ def test_place_setting_run_scene_failures_warn_and_continue(tmp_path, gateway, e
     assert setting_calls(gateway) == [living.id, kitchen.id]
 
 
+@pytest.mark.req('LOCATION-ENTRIES')
 def test_setting_plan_leaves_out_a_trashed_scene(tmp_path):
     repo, story, (living, kitchen, _) = three(tmp_path)
     repo.set_scene_trashed(story.id, living.id, repo.get_scene(living.id).revision, False)
@@ -348,6 +369,7 @@ def test_setting_plan_leaves_out_a_trashed_scene(tmp_path):
     assert (plan['scene_ids'], plan['calls']) == ([kitchen.id], 1)
 
 
+@pytest.mark.req('LOCATION-ENTRIES')
 def test_setting_plan_without_the_memory_role_names_it(tmp_path):
     repo, story, living, _ = setup(tmp_path, beats='Хто бере участь: Юлія\nЛокація: Дім / Вітальня')
     save_manual_prose(repo, living.id, PROSE, repo.get_scene(living.id).revision)
@@ -356,6 +378,7 @@ def test_setting_plan_without_the_memory_role_names_it(tmp_path):
         [living.id], False, 'Налаштуйте Архіваріуса: обстановку сцен записує його модель')
 
 
+@pytest.mark.req('LOCATION-ENTRIES')
 def test_resume_next_to_an_active_run_is_refused(tmp_path):
     repo, story, _ = three(tmp_path)
     holder = {}
@@ -370,6 +393,7 @@ def test_resume_next_to_an_active_run_is_refused(tmp_path):
     assert (worker.get_run(first.id).state, worker.get_run(second.id).state) == ('paused', 'queued')
 
 
+@pytest.mark.req('LOCATION-ENTRIES')
 def test_progress_of_the_run_names_the_stage_and_counts_the_calls(tmp_path):
     repo, story, _ = three(tmp_path)
     worker = RunCoordinator(repo, lambda _: Gateway())
@@ -379,6 +403,7 @@ def test_progress_of_the_run_names_the_stage_and_counts_the_calls(tmp_path):
         {'stage': 'place_setting'}, {'done': 2, 'planned': 2}, None)
 
 
+@pytest.mark.req('LOCATION-ENTRIES')
 def test_place_setting_run_refusal_warns_and_the_next_scene_is_blocked_without_a_call(tmp_path):
     """A refusal through the content is the scene's: the run goes on. The refusal is remembered for the role's model
     (MODEL-003), so the next scene at the same rating is blocked before its call, again only with a warning."""
@@ -394,6 +419,7 @@ def test_place_setting_run_refusal_warns_and_the_next_scene_is_blocked_without_a
     assert setting_calls(gateway) == [living.id]
 
 
+@pytest.mark.req('LOCATION-ENTRIES')
 def test_resume_of_a_cancelled_run_goes_on_from_the_first_unhandled_pinned_scene(tmp_path):
     repo, story, (living, kitchen, _) = three(tmp_path)
     holder = {}
@@ -425,6 +451,7 @@ class Recording(RunCoordinator):
         return super().event(id, type, data)
 
 
+@pytest.mark.req('LOCATION-ENTRIES')
 def test_reused_event_of_a_skipped_scene_follows_the_saved_progress(tmp_path):
     """The memory pipeline saves the skip onto its task and moves its cursor before the `reused` event; the separate
     run saves its pending list first too."""

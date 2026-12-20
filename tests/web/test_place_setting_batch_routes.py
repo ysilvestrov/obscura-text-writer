@@ -3,6 +3,7 @@ the queue's refusals of the run translated by their exact Ukrainian text."""
 import json
 from pathlib import Path
 
+import pytest
 from fastapi.testclient import TestClient
 
 from storygen.application.settings import AppSettings
@@ -30,6 +31,7 @@ def book(tmp_path):
     return TestClient(app, base_url='http://127.0.0.1'), repo, story, scenes
 
 
+@pytest.mark.req('LOCATION-ENTRIES')
 def test_place_setting_preview_route(tmp_path):
     client, repo, story, (morning, forest, _) = book(tmp_path)
     revision = repo.get_story(story.id).revision
@@ -42,11 +44,13 @@ def test_place_setting_preview_route(tmp_path):
     assert repo.get_story(story.id).revision == revision  # read-only
 
 
+@pytest.mark.req('LOCATION-ENTRIES')
 def test_place_setting_preview_route_of_a_missing_story_is_404(tmp_path):
     client, _, _, _ = book(tmp_path)
     assert client.post('/api/stories/absent/place-setting/preview').status_code == 404
 
 
+@pytest.mark.req('LOCATION-ENTRIES')
 def test_refusals_of_the_run_are_translated():
     uk, en = CATALOG['uk'], CATALOG['en']
     messages = [setting_plan.NO_WAITING, setting_plan.SETTING_PLAN_CHANGED, setting_plan.SETTING_RUNNING,
@@ -61,6 +65,7 @@ def test_refusals_of_the_run_are_translated():
         'The place setting of scenes belongs to the whole book, not to one scene']
 
 
+@pytest.mark.req('LOCATION-ENTRIES')
 def test_places_scope_refusal_is_translated():
     uk, en = CATALOG['uk'], CATALOG['en']
     assert [key for key, value in uk.items() if value == run_models.PLACES_ONLY_EXTRACT] == [

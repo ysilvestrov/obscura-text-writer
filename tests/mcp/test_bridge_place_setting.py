@@ -100,6 +100,7 @@ def test_scene_id_and_scope_are_refused_before_any_request(tmp_path):
     assert writes == [] and runs(app) == []
 
 
+@pytest.mark.req('LOCATION-ENTRIES')
 def test_bridge_refusal_is_translated():
     uk, en = CATALOG['uk'], CATALOG['en']
     assert [key for key, value in uk.items() if value == SETTING_PLAN_REQUIRED] == ['place_setting.server.bridge_plan_required']

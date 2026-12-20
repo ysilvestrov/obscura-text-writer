@@ -39,20 +39,24 @@ def test_entries_round_trip_and_empty_sources_are_not_written():
     assert StoryLocation.model_validate_json(raw).entries==[entry]
 
 
+@pytest.mark.req('LOCATION-ENTRIES')
 def test_entry_source_defaults_are_not_written():
     assert EntrySource(scene_id='s1',quote='q').model_dump(mode='json')=={'scene_id':'s1','quote':'q'}
 
 
+@pytest.mark.req('LOCATION-ENTRIES')
 def test_entry_source_by_model_and_plan_kind_are_written():
     source=EntrySource(scene_id='s1',quote='q',by='model',kind='plan')
     assert source.model_dump(mode='json')=={'scene_id':'s1','quote':'q','by':'model','kind':'plan'}
 
 
+@pytest.mark.req('LOCATION-ENTRIES')
 def test_old_source_payload_loads_with_defaults():
     source=EntrySource.model_validate_json('{"scene_id":"s1","quote":"q"}')
     assert (source.by,source.kind)==('memory','prose')
 
 
+@pytest.mark.req('LOCATION-ENTRIES')
 @pytest.mark.parametrize('field',[{'by':'author'},{'kind':'note'}])
 def test_entry_source_rejects_an_unknown_by_or_kind(field):
     with pytest.raises(ValidationError):EntrySource(scene_id='s1',quote='q',**field)
@@ -212,6 +216,7 @@ def test_target_entry_anchored_in_trash_does_not_hide_the_aspect():
     assert texts(current_entries(cs,['t'],POS_WITHOUT_S3,4))=={'t':[('floor','лінолеум')]}
 
 
+@pytest.mark.req('LOCATION-ENTRIES')
 def test_target_entry_anchored_in_trash_does_not_make_a_disagreement_that_hides_a_later_entry():
     # The PR 1 corner (design §2, PR 3 amendment): the target's only floor entry is anchored in the trash; card b has a
     # timeless floor and a later renovation. Only b counts, so there is no disagreement and the renovation shows from s4.
@@ -222,16 +227,19 @@ def test_target_entry_anchored_in_trash_does_not_make_a_disagreement_that_hides_
         [('floor','лінолеум')],[('floor','паркет')],[('floor','паркет')]]
 
 
+@pytest.mark.req('LOCATION-ENTRIES')
 def test_target_entry_with_an_active_anchor_still_disagrees():
     cs={'t':card('t',[e('floor','плитка','s3',id='t1')]),'b':card('b',[e('floor','лінолеум',id='b1')],'t')}
     assert merge_disagreements(cs,'t',POS)=={'floor'}
 
 
+@pytest.mark.req('LOCATION-ENTRIES')
 def test_entry_of_another_card_anchored_in_trash_still_disagrees():
     cs={'t':card('t',[]),'a':card('a',[e('floor','плитка',id='a1')],'t'),'b':card('b',[e('floor','лінолеум','s3',id='b1')],'t')}
     assert merge_disagreements(cs,'t',POS_WITHOUT_S3)=={'floor'}
 
 
+@pytest.mark.req('LOCATION-ENTRIES')
 def test_target_with_an_active_and_a_trashed_entry_counts_only_the_active_text():
     # The target's active «лінолеум» equals card b's only text; its «плитка» in the trash is left out.
     cs={'t':card('t',[e('floor','лінолеум',id='t1'),e('floor','плитка','s3',id='t2')]),

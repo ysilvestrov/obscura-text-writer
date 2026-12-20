@@ -65,6 +65,7 @@ def tile_and_linoleum(tmp_path):
     return repo, story, (s1, s2, s3), kitchen, run
 
 
+@pytest.mark.req('LOCATION-ENTRIES')
 def test_publish_places_proposal_entries_and_conflict(tmp_path):
     repo, story, (s1, s2, s3), kitchen = kitchen_book(tmp_path)
     before = card(repo, story, kitchen)
@@ -83,6 +84,7 @@ def test_publish_places_proposal_entries_and_conflict(tmp_path):
     assert card(repo, story, kitchen) == before  # publishing writes no card
 
 
+@pytest.mark.req('LOCATION-ENTRIES')
 def test_publish_conflict_with_a_book_entry_names_its_text(tmp_path):
     repo, story, (s1, s2, s3), kitchen = kitchen_book(tmp_path)
     with repo.write_transaction() as db:
@@ -93,6 +95,7 @@ def test_publish_conflict_with_a_book_entry_names_its_text(tmp_path):
     assert proposal['conflicts'][0]['against'] == {'entry_id': tile, 'text': 'плитка'}
 
 
+@pytest.mark.req('LOCATION-ENTRIES')
 def test_publish_counts_repeats_and_dropped_and_keeps_the_evidence(tmp_path):
     texts = ['На кухні плитка на підлозі.', 'Тиша в домі.', 'Знову плитка на підлозі кухні.']
     repo, story, (s1, s2, s3), kitchen = kitchen_book(tmp_path, texts)
@@ -112,6 +115,7 @@ def test_publish_counts_repeats_and_dropped_and_keeps_the_evidence(tmp_path):
     assert (proposal['entries_repeats'], proposal['entries_dropped']) == (1, 5)
 
 
+@pytest.mark.req('LOCATION-ENTRIES')
 def test_publish_plan_entry_unselected(tmp_path):
     repo, story, (s1, s2, s3), kitchen = kitchen_book(tmp_path, ['Оля пішла.', '', 'Тиша.'])
     repo.update_scene_plan(s2.id, 'Кухня: дубовий стіл біля вікна.', repo.get_scene(s2.id).revision)
@@ -127,6 +131,7 @@ def test_publish_plan_entry_unselected(tmp_path):
                                                    'plan_sha256': plan.sha256}
 
 
+@pytest.mark.req('LOCATION-ENTRIES')
 def test_publish_prose_confirmation_selects_a_plan_entry(tmp_path):
     texts = ['Під ногами плитка на підлозі.', 'Тиша.', 'На кухні та сама плитка.']
     repo, story, (s1, s2, s3), kitchen = kitchen_book(tmp_path, texts)
@@ -148,6 +153,7 @@ def test_publish_prose_confirmation_selects_a_plan_entry(tmp_path):
     assert run.checkpoint['proposal']['entries_repeats'] == 2
 
 
+@pytest.mark.req('LOCATION-ENTRIES')
 def test_accept_entry_writes_model_entry(tmp_path):
     repo, story, (s1, s2, s3), kitchen, run = tile_and_linoleum(tmp_path)
     scene = set_model_places(repo, s2.id, [kitchen])
@@ -166,6 +172,7 @@ def test_accept_entry_writes_model_entry(tmp_path):
     assert repo.get_story(story.id).revision == revision + 1
 
 
+@pytest.mark.req('LOCATION-ENTRIES')
 def test_accept_conflict_without_its_entry_is_skipped(tmp_path):
     repo, story, _, kitchen, run = tile_and_linoleum(tmp_path)
     before, revision = card(repo, story, kitchen), repo.get_story(story.id).revision
@@ -175,6 +182,7 @@ def test_accept_conflict_without_its_entry_is_skipped(tmp_path):
     assert card(repo, story, kitchen) == before and repo.get_story(story.id).revision == revision
 
 
+@pytest.mark.req('LOCATION-ENTRIES')
 def test_accept_conflict_with_its_entry(tmp_path):
     repo, story, (s1, s2, s3), kitchen, run = tile_and_linoleum(tmp_path)
     revision = repo.get_story(story.id).revision
@@ -188,6 +196,7 @@ def test_accept_conflict_with_its_entry(tmp_path):
     assert repo.get_story(story.id).revision == revision + 1
 
 
+@pytest.mark.req('LOCATION-ENTRIES')
 def test_accept_conflict_on_a_book_entry_checks_its_text(tmp_path):
     repo, story, (s1, s2, s3), kitchen = kitchen_book(tmp_path)
     with repo.write_transaction() as db:
@@ -204,6 +213,7 @@ def test_accept_conflict_on_a_book_entry_checks_its_text(tmp_path):
     assert card(repo, story, kitchen).conflicts == [] and repo.get_story(story.id).revision == revision
 
 
+@pytest.mark.req('LOCATION-ENTRIES')
 def test_accept_skips_changed_entry(tmp_path):
     repo, story, (s1, s2, s3), kitchen, run = tile_and_linoleum(tmp_path)
     with repo.write_transaction() as db:  # between the search and the accept the author adds the same entry
@@ -216,6 +226,7 @@ def test_accept_skips_changed_entry(tmp_path):
     assert card(repo, story, kitchen) == before and repo.get_story(story.id).revision == revision
 
 
+@pytest.mark.req('LOCATION-ENTRIES')
 def test_accept_skips_an_entry_whose_quote_left_the_prose(tmp_path):
     from storygen.generation.dependencies import save_manual_prose
     repo, story, (s1, s2, s3), kitchen, run = tile_and_linoleum(tmp_path)
@@ -225,6 +236,7 @@ def test_accept_skips_an_entry_whose_quote_left_the_prose(tmp_path):
     assert card(repo, story, kitchen).entries == []
 
 
+@pytest.mark.req('LOCATION-ENTRIES')
 def test_accept_skips_an_entry_of_a_trashed_scene(tmp_path):
     repo, story, (s1, s2, s3), kitchen, run = tile_and_linoleum(tmp_path)
     repo.set_scene_trashed(story.id, s1.id, repo.get_scene(s1.id).revision, False)
@@ -234,6 +246,7 @@ def test_accept_skips_an_entry_of_a_trashed_scene(tmp_path):
     assert card(repo, story, kitchen).entries == []
 
 
+@pytest.mark.req('LOCATION-ENTRIES')
 def test_accept_over_cap_refuses_whole_request(tmp_path):
     from storygen.characters.extract import CatalogueLocation, SceneLocation
     repo, story, (s1, s2, s3), kitchen = kitchen_book(tmp_path)
@@ -256,6 +269,7 @@ def test_accept_over_cap_refuses_whole_request(tmp_path):
     assert snapshot(repo, story) == before and table_counts(repo) == counts
 
 
+@pytest.mark.req('LOCATION-ENTRIES')
 @pytest.mark.parametrize('choice, message', [
     ({'entries': ['pe9']}, 'Невідома або повторена відомість пропозиції'),
     ({'entries': ['pe1', 'pe1']}, 'Невідома або повторена відомість пропозиції'),
@@ -270,6 +284,7 @@ def test_accept_unknown_entry_or_conflict_is_refused(tmp_path, choice, message):
     assert card(repo, story, kitchen).entries == []
 
 
+@pytest.mark.req('LOCATION-ENTRIES')
 def test_accept_all_scope_unchanged(tmp_path):
     """A proposal of `scope='all'` offers no entries: choosing one is refused; its accept result has the new keys empty."""
     from tests.characters.test_extract_accept import finished_run
@@ -283,6 +298,7 @@ def test_accept_all_scope_unchanged(tmp_path):
     assert (result['changed_location_ids'], result['dependent_scene_ids'], result['applied']) == ([], [], [])
 
 
+@pytest.mark.req('LOCATION-ENTRIES')
 def test_publish_same_as_of_a_dropped_proposal_is_no_same_as(tmp_path):
     repo, story, (s1, s2, s3), kitchen = kitchen_book(tmp_path)
     run = published(repo, story, [s1, s2, s3], [
@@ -293,6 +309,7 @@ def test_publish_same_as_of_a_dropped_proposal_is_no_same_as(tmp_path):
     assert (proposal['entries_repeats'], proposal['entries_dropped']) == (0, 1)
 
 
+@pytest.mark.req('LOCATION-ENTRIES')
 def test_accept_entry_keeps_the_other_evidence_of_its_row(tmp_path):
     texts = ['На кухні плитка на підлозі.', 'Тиша в домі.', 'Знову плитка на підлозі кухні.']
     repo, story, (s1, s2, s3), kitchen = kitchen_book(tmp_path, texts)
@@ -306,6 +323,7 @@ def test_accept_entry_keeps_the_other_evidence_of_its_row(tmp_path):
         EntrySource(scene_id=s3.id, quote='плитка на підлозі кухні', by='model')])
 
 
+@pytest.mark.req('LOCATION-ENTRIES')
 def test_accept_plan_entry_confirmed_by_later_prose(tmp_path):
     texts = ['Оля пішла.', 'Тиша в домі.', 'Біля вікна стояв стіл з дуба.']
     repo, story, (s1, s2, s3), kitchen = kitchen_book(tmp_path, texts)
@@ -325,6 +343,7 @@ def test_accept_plan_entry_confirmed_by_later_prose(tmp_path):
         EntrySource(scene_id=s1.id, quote='дубовий стіл', by='model', kind='plan')])
 
 
+@pytest.mark.req('LOCATION-ENTRIES')
 def test_entry_on_a_merged_card_goes_to_its_target(tmp_path):
     repo, story, (s1, s2, s3), kitchen = kitchen_book(tmp_path)
     with repo.write_transaction() as db:
@@ -338,6 +357,7 @@ def test_entry_on_a_merged_card_goes_to_its_target(tmp_path):
     assert card(repo, story, nook).entries == [] and card(repo, story, hall).entries == []
 
 
+@pytest.mark.req('LOCATION-ENTRIES')
 def test_accept_without_entries_reads_no_scene_or_card(tmp_path, monkeypatch):
     """Nothing chosen (an accept of `scope='all'`): the material of entries is never read, so a reader that would
     fail does not stop the accept."""
@@ -363,6 +383,7 @@ def plan_tile_prose_linoleum(tmp_path):
     return repo, story, (s1, s2, s3), kitchen, run
 
 
+@pytest.mark.req('LOCATION-ENTRIES')
 def test_publish_prose_of_a_later_scene_is_the_entry_and_an_earlier_plan_its_conflict(tmp_path):
     repo, story, (s1, s2, s3), kitchen, run = plan_tile_prose_linoleum(tmp_path)
     proposal = run.checkpoint['proposal']
@@ -375,6 +396,7 @@ def test_publish_prose_of_a_later_scene_is_the_entry_and_an_earlier_plan_its_con
         'quote': 'плитка на підлозі', 'source': 'plan', 'against': {'proposal_entry': 'pe1'}, 'selected': False}]
 
 
+@pytest.mark.req('LOCATION-ENTRIES')
 def test_accept_default_selection_writes_the_prose_fact(tmp_path):
     repo, story, (s1, s2, s3), kitchen, run = plan_tile_prose_linoleum(tmp_path)
     result = accept(repo, story, run, entries=['pe1'])  # the selected rows of the proposal
@@ -387,6 +409,7 @@ def test_accept_default_selection_writes_the_prose_fact(tmp_path):
     assert (result['applied'], result['skipped']) == ([item('entry', id='pe1')], [])
 
 
+@pytest.mark.req('LOCATION-ENTRIES')
 def test_accept_conflict_of_an_earlier_scene_with_its_later_entry(tmp_path):
     repo, story, (s1, s2, s3), kitchen, run = plan_tile_prose_linoleum(tmp_path)
     result = accept(repo, story, run, entries=['pe1'], conflicts=['pc1'])
@@ -398,6 +421,7 @@ def test_accept_conflict_of_an_earlier_scene_with_its_later_entry(tmp_path):
     assert (result['applied'], result['skipped']) == ([item('entry', id='pe1'), item('conflict', id='pc1')], [])
 
 
+@pytest.mark.req('LOCATION-ENTRIES')
 def test_accept_conflict_whose_scene_moved_before_its_entry(tmp_path):
     """Task 4 M3: after a reorder the conflict's scene comes first; the chosen entry is still taken before it."""
     from storygen.authoring.service import reorder_scenes
@@ -413,6 +437,7 @@ def test_accept_conflict_whose_scene_moved_before_its_entry(tmp_path):
     assert (result['applied'], result['skipped']) == ([item('entry', id='pe1'), item('conflict', id='pc1')], [])
 
 
+@pytest.mark.req('LOCATION-ENTRIES')
 def test_places_proposal_names_its_scope(tmp_path):
     from storygen.characters.extract_accept import current_proposal
     repo, story, _, _, run = tile_and_linoleum(tmp_path)
@@ -422,6 +447,7 @@ def test_places_proposal_names_its_scope(tmp_path):
     assert current['proposal'] == run.checkpoint['proposal']
 
 
+@pytest.mark.req('LOCATION-ENTRIES')
 def test_proposal_published_before_scope_reads_as_all(tmp_path):
     from storygen.characters.extract_accept import current_proposal
     from tests.characters.test_extract_accept import finished_run
@@ -443,6 +469,7 @@ def table_book(tmp_path):
     return repo, story, scenes, kitchen
 
 
+@pytest.mark.req('LOCATION-ENTRIES')
 @pytest.mark.parametrize('answer_order', [(1, 2), (2, 1)], ids=['scene_order', 'later_scene_first'])
 def test_publish_two_prose_confirmations_of_one_plan_item_are_one_row(tmp_path, answer_order):
     """Whatever order the answer lists them in, the prose items are processed in scene order: the first gives the
@@ -462,6 +489,7 @@ def test_publish_two_prose_confirmations_of_one_plan_item_are_one_row(tmp_path, 
     assert (proposal['conflicts'], proposal['entries_repeats']) == ([], 2)
 
 
+@pytest.mark.req('LOCATION-ENTRIES')
 def test_publish_a_dropped_first_namer_names_nothing(tmp_path):
     """The earliest prose item naming the plan item is dropped (its quote is not in the prose): the next namer gives
     the entry and the plan item repeats it."""
@@ -478,6 +506,7 @@ def test_publish_a_dropped_first_namer_names_nothing(tmp_path):
     assert (proposal['conflicts'], proposal['entries_repeats'], proposal['entries_dropped']) == ([], 1, 1)
 
 
+@pytest.mark.req('LOCATION-ENTRIES')
 def test_accept_two_prose_confirmations_anchors_on_the_earliest_source(tmp_path):
     repo, story, (s1, s2, s3), kitchen = table_book(tmp_path)
     run = published(repo, story, [s1, s2, s3], [

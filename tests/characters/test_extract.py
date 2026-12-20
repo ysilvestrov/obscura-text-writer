@@ -258,17 +258,20 @@ def test_catalogue_labels_follow_the_story_language():
 ENTRY = {'scene': 's1', 'place': 'l1', 'aspect': 'floor', 'text': 'світла плитка', 'quote': 'світла плитка'}
 
 
+@pytest.mark.req('LOCATION-ENTRIES')
 def test_parse_places_accepts_minimal():
     assert parse_places('{}') == PlacesResponse(scenes=[], entries=[])
     parsed = parse_places(json.dumps({'entries': [ENTRY] * 120}, ensure_ascii=False))
     assert parsed.entries == [PlaceItem(**ENTRY, source='prose', same_as=None)] * 120
 
 
+@pytest.mark.req('LOCATION-ENTRIES')
 def test_parse_places_keeps_an_unknown_source_for_the_rule():
     parsed = parse_places(json.dumps({'entries': [{**ENTRY, 'source': 'memory'}]}, ensure_ascii=False))
     assert parsed.entries == [PlaceItem(**ENTRY, source='memory')]  # `propose_setting` drops the item, not the answer
 
 
+@pytest.mark.req('LOCATION-ENTRIES')
 @pytest.mark.parametrize('payload', [
     'Ось обстановка: плитка.',
     '{"entries": [], "new_cards": []}',
@@ -282,6 +285,7 @@ def test_parse_places_rejects_extra_and_bad_json(payload):
         parse_places(payload)
 
 
+@pytest.mark.req('LOCATION-ENTRIES')
 def test_parse_places_trims_scene_places_like_all():
     parsed = parse_places('{"scenes": [{"scene": "s1", "locations": ["l1", "", "Сад", "Ліс", "Поле"]}]}')
     assert parsed.scenes == [PlaceScene(scene='s1', locations=['l1', 'Сад', 'Ліс'])]
@@ -310,6 +314,7 @@ def item(**change):
     return {**ENTRY, 'same_as': None, 'source': 'prose', **change}
 
 
+@pytest.mark.req('LOCATION-ENTRIES')
 def test_apply_group_places_maps_short_ids():
     st = places_state()
     result = apply_places(st, item(), item(scene='s2', place='l2', aspect='lighting', text='лампа', quote='лампа над входом',
@@ -332,6 +337,7 @@ def test_apply_group_places_maps_short_ids():
     assert (st.entries, st.dropped, st.groups_done) == ([PROPOSED], 0, 0)  # the input state is not changed
 
 
+@pytest.mark.req('LOCATION-ENTRIES')
 @pytest.mark.parametrize('bad', [
     {'aspect': 'general'}, {'aspect': 'кольори'}, {'text': ''}, {'text': '   '}, {'text': 'а' * 301},
     {'text': 'світла\nплитка'}, {'text': 'світла\rплитка'}, {'source': 'memory'}, {'quote': ''}, {'quote': ' … '},
@@ -344,6 +350,7 @@ def test_apply_group_places_drops_what_the_rule_drops_without_cards(bad):
     assert (result.entries, result.dropped) == ([PROPOSED], 1)
 
 
+@pytest.mark.req('LOCATION-ENTRIES')
 def test_apply_group_places_keeps_the_limits():
     result = apply_places(places_state(), item(text='а' * 300, quote=' «світла» ПЛИТКА. '))
     assert result.entries[1:] == [{'key': 'pr2', 'scene': 'sc1', 'place': 'loc_k', 'aspect': 'floor', 'text': 'а' * 300,
@@ -351,6 +358,7 @@ def test_apply_group_places_keeps_the_limits():
     assert result.dropped == 0
 
 
+@pytest.mark.req('LOCATION-ENTRIES')
 def test_dropped_item_is_not_shown_to_the_next_group():
     result = apply_places(places_state(), item(quote='темна плитка'),
                           item(aspect='walls', text='сірі', quote='Кухня: стіл', source='plan'))
@@ -361,6 +369,7 @@ def test_dropped_item_is_not_shown_to_the_next_group():
         'l1: Дім / Кухня\n  e1: furniture: стіл (from plan)\n  e2: walls: сірі (from plan)\nl2: Сад')
 
 
+@pytest.mark.req('LOCATION-ENTRIES')
 def test_places_state_writes_no_empty_entries():
     assert ExtractState().model_dump(mode='json') == {
         'catalogue': [], 'locations': [], 'scene_locations': {}, 'casts': {}, 'scores': {}, 'skipped': [],
@@ -377,6 +386,7 @@ def entry(id, aspect, text, anchor=None):
                          available_from_scene_id=anchor, origin='author')
 
 
+@pytest.mark.req('LOCATION-ENTRIES')
 def test_places_catalogue_shows_group_entries_and_proposed():
     cards = {'loc_k': card('loc_k', 'Дім / Кухня', entry('le_1', 'floor', 'плитка', 'sc2'),
                            entry('le_2', 'walls', 'сірі', 'sc_gone')),

@@ -115,6 +115,7 @@ def test_get_run_reports_proposal(tmp_path):
     assert ok(call(server, 'get_run', {'run_id': older.id}))['character_extract']['proposal']['fingerprint']
 
 
+@pytest.mark.req('LOCATION-ENTRIES')
 def test_get_run_names_the_scope_of_a_places_proposal(tmp_path):
     """LOCATION-ENTRIES §5: the book's one proposal names its scope, so the chat shows and accepts it by scope."""
     app, http, server, story, scenes = setup(tmp_path)

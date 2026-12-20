@@ -296,6 +296,7 @@ def fixed_ids(monkeypatch):
 ALL_FINGERPRINT = '51259725b803c909362f9d36c16c1d399b0520035bd186bf99ea138784025595'
 
 
+@pytest.mark.req('LOCATION-ENTRIES')
 def test_all_fingerprint_unchanged(tmp_path, fixed_ids):
     repo, story, scenes = written_book(tmp_path, [WORDS, '', ''], memory_role=local_role())
     with_plan(repo, story, scenes[2], 'Кухня: плитка на підлозі.')  # a plan does not enter the `all` plan
@@ -303,6 +304,7 @@ def test_all_fingerprint_unchanged(tmp_path, fixed_ids):
     assert extract_plan(repo, story.id, scope='all')['plan_fingerprint'] == ALL_FINGERPRINT
 
 
+@pytest.mark.req('LOCATION-ENTRIES')
 def test_places_plan_reads_plan_only_scene(tmp_path):
     repo, story, scenes = written_book(tmp_path, ['', WORDS, '', ''], memory_role=local_role())
     with_plan(repo, story, scenes[0], 'Кухня: плитка на підлозі.')
@@ -320,6 +322,7 @@ def test_places_plan_reads_plan_only_scene(tmp_path):
                                 for scene in (scenes[0], scenes[2], scenes[3])]
 
 
+@pytest.mark.req('LOCATION-ENTRIES')
 def test_places_without_prose_or_plan_has_nothing_to_read(tmp_path):
     repo, story, scenes = written_book(tmp_path, ['', ''], memory_role=local_role())
     plan = extract_plan(repo, story.id, scope='places')
@@ -327,6 +330,7 @@ def test_places_without_prose_or_plan_has_nothing_to_read(tmp_path):
     assert plan['skipped'] == [{'scene_id': scene.id, 'reason': NO_FINISHED_PROSE} for scene in scenes]
 
 
+@pytest.mark.req('LOCATION-ENTRIES')
 def test_places_groups_count_plan_words(tmp_path):
     repo, story, scenes = written_book(tmp_path, [WORDS, WORDS], memory_role=local_role())
     assert extract_plan(repo, story.id, 1300, scope='places')['groups'] == [[scenes[0].id, scenes[1].id]]
@@ -335,6 +339,7 @@ def test_places_groups_count_plan_words(tmp_path):
     assert extract_plan(repo, story.id, 1300)['groups'] == [[scenes[0].id, scenes[1].id]]
 
 
+@pytest.mark.req('LOCATION-ENTRIES')
 def test_places_fingerprint_changes_with_plan_head(tmp_path):
     repo, story, scenes = written_book(tmp_path, [WORDS, WORDS], memory_role=local_role())
     with_plan(repo, story, scenes[0], 'Кухня: плитка.')
@@ -350,6 +355,7 @@ def test_places_fingerprint_changes_with_plan_head(tmp_path):
     assert extract_plan(repo, story.id, executor='chat')['plan_fingerprint'] == chat_every
 
 
+@pytest.mark.req('LOCATION-ENTRIES')
 def test_places_output_limit():
     from storygen.generation.extract_context import EXTRACT_PLACES_OUTPUT_TOKENS
     roles = {'memory': local_role()}  # the role's own limit is 4096
@@ -363,6 +369,7 @@ def test_places_output_limit():
     assert resolve_extractor({}, 'places') is None
 
 
+@pytest.mark.req('LOCATION-ENTRIES')
 def test_run_request_scope_only_for_extract():
     with pytest.raises(ValueError, match=PLACES_ONLY_EXTRACT):
         RunRequest(story_id='s', mode='rebuild_memory', scene_id='x', extract_scope='places')
@@ -375,6 +382,7 @@ def test_run_request_scope_only_for_extract():
                       extract_scope='places').model_dump(mode='json')['extract_scope'] == 'places'
 
 
+@pytest.mark.req('LOCATION-ENTRIES')
 def test_places_fit_counts_the_plan(tmp_path):
     repo, story, scenes = written_book(tmp_path, ['Мала.'], memory_role=local_role(max_input_chars=8000))
     with_plan(repo, story, scenes[0], ' '.join(['план'] * 2000))  # 10 000 characters: only the plan is over the limit
@@ -384,6 +392,7 @@ def test_places_fit_counts_the_plan(tmp_path):
     assert extract_plan(repo, story.id)['groups'] == [[scenes[0].id]]  # `all` does not read the plan
 
 
+@pytest.mark.req('LOCATION-ENTRIES')
 def test_places_fit_counts_the_entries_of_the_book(tmp_path):
     from storygen.authoring.blueprints import save_role_settings
     from storygen.characters.extract import CatalogueLocation, ExtractState, SceneProse, short_ids

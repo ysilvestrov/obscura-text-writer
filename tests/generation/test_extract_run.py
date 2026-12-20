@@ -505,6 +505,7 @@ PLACES = json.dumps({'scenes': [{'scene': 's1', 'locations': ['l1']}], 'entries'
      'same_as': None, 'source': 'plan'}]}, ensure_ascii=False)
 
 
+@pytest.mark.req('LOCATION-ENTRIES')
 def test_places_run_reads_a_plan_only_scene_end_to_end(tmp_path):
     repo, story, (s1, s2), kitchen = places_book(tmp_path)
     gateway = Script(PLACES)
@@ -527,6 +528,7 @@ def test_places_run_reads_a_plan_only_scene_end_to_end(tmp_path):
     assert (result['cards'], result['casts'], result['protagonist']) == ([], [], None)
 
 
+@pytest.mark.req('LOCATION-ENTRIES')
 def test_places_run_resume_after_unread_plan_change_409(tmp_path):
     repo, story, (s1, s2), _ = places_book(tmp_path, plan_words=600)
     holder = {}
@@ -545,6 +547,7 @@ def run_pending(worker, run_id):
     return worker.get_run(run_id).checkpoint['pending']
 
 
+@pytest.mark.req('LOCATION-ENTRIES')
 def test_all_scope_proposal_has_no_entries(tmp_path):
     repo, story, scenes = book(tmp_path, 600)
     worker, run = start(repo, story, Script(EMPTY))
@@ -554,6 +557,7 @@ def test_all_scope_proposal_has_no_entries(tmp_path):
     assert result['scope'] == 'all'
 
 
+@pytest.mark.req('LOCATION-ENTRIES')
 def test_places_run_translates_same_as_of_an_earlier_group(tmp_path):
     repo, story, scenes = written_book(tmp_path, [prose(600, 'Оля сиділа на кухні.'),
                                                   prose(600, 'Біля вікна стояв стіл з дуба.')], memory_role=local_role())

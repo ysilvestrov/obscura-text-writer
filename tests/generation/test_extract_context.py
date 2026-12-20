@@ -212,6 +212,7 @@ PLACES_USER = ('Каталог локацій:\nl1: Дім\nl2: Дім / Кух�
                'Сцени:\n[s1]\nПроза:\nНа кухні світла плитка.\nПлан:\nКухня: дубовий стіл.')
 
 
+@pytest.mark.req('LOCATION-ENTRIES')
 def test_places_context_shows_plan_and_entries(tmp_path):
     c = places_case(tmp_path)
     bundle = build(c, resolve_extractor(get_role_settings(c[0], c[1].id), 'places'), scope='places')
@@ -224,12 +225,14 @@ def test_places_context_shows_plan_and_entries(tmp_path):
     assert (bundle.stage, bundle.policy_role, bundle.settings.max_output_tokens) == ('character_extract', 'memory', 16000)
 
 
+@pytest.mark.req('LOCATION-ENTRIES')
 def test_places_context_has_no_character_catalogue(tmp_path):
     bundle = build(places_case(tmp_path, catalogue=[CatalogueCard(ref='card-1', name='Анна', existing=True)]),
                    scope='places')
     assert bundle.user_text == PLACES_USER
 
 
+@pytest.mark.req('LOCATION-ENTRIES')
 def test_places_context_leaves_out_missing_prose_in_english(tmp_path):
     c = places_case(tmp_path, language='en', prose='')
     bundle = build(c, scope='places')
@@ -239,6 +242,7 @@ def test_places_context_leaves_out_missing_prose_in_english(tmp_path):
     assert bundle.input_refs == [c[2][0].plan_version_id]  # a scene read by its plan only
 
 
+@pytest.mark.req('LOCATION-ENTRIES')
 def test_places_reserve_adds_to_the_book_catalogue(tmp_path):
     bundle = build(places_case(tmp_path), scope='places', reserve_chars=12)
     # the book's cards with their entries as the run starts them (no proposals yet), then the reserve for what it adds
@@ -248,6 +252,7 @@ def test_places_reserve_adds_to_the_book_catalogue(tmp_path):
     assert bundle.fragments['extract_entries'] == '{}'
 
 
+@pytest.mark.req('LOCATION-ENTRIES')
 def test_places_request_uses_the_places_schema(tmp_path):
     role = RoleSettings(provider=ProviderSettings(provider='local', model='fake', response_mode='json_schema'),
                         context_tokens=65536)
@@ -269,6 +274,7 @@ def run_places_stage(tmp_path, text):
                          threading.Event(), lambda _: None)
 
 
+@pytest.mark.req('LOCATION-ENTRIES')
 def test_places_stage_parses_places_response(tmp_path):
     answer = {'scenes': [{'scene': 's1', 'locations': ['l2']}],
               'entries': [{'place': 'l2', 'aspect': 'floor', 'text': 'світла плитка', 'quote': 'світла плитка',
@@ -278,6 +284,7 @@ def test_places_stage_parses_places_response(tmp_path):
     assert attempt.context['extract_response'] == answer
 
 
+@pytest.mark.req('LOCATION-ENTRIES')
 def test_places_stage_rejects_an_answer_of_all(tmp_path):
     answer = {'new_cards': [], 'card_updates': [], 'scenes': [], 'protagonist_candidates': []}
     attempt = run_places_stage(tmp_path, json.dumps(answer))
@@ -285,6 +292,7 @@ def test_places_stage_rejects_an_answer_of_all(tmp_path):
     assert attempt.context['extract_failure'] == {'category': 'protocol', 'message': EXTRACT_SCHEMA}
 
 
+@pytest.mark.req('LOCATION-ENTRIES')
 @pytest.mark.parametrize('language, example', [('uk', '"Нове місце / Вужче"'), ('en', '"New place / Narrower"')])
 def test_places_prompt_files_exist_uk_en(language, example):
     text = load_prompt('character_places_v1', language)
@@ -296,6 +304,7 @@ def test_places_prompt_files_exist_uk_en(language, example):
         '"source":"prose"}]}']
 
 
+@pytest.mark.req('LOCATION-ENTRIES')
 def test_places_fingerprint_covers_the_entry_map(tmp_path):
     """The same request with `e2` standing for another proposed entry is another task: a chat answer's `same_as` would
     resolve differently."""

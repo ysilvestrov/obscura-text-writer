@@ -79,6 +79,7 @@ def plan_only_book(tmp_path):
     return story, scenes
 
 
+@pytest.mark.req('LOCATION-ENTRIES')
 def test_preview_route_accepts_scope(tmp_path):
     story, scenes = plan_only_book(tmp_path)
     app = create_app(AppSettings(data_dir=tmp_path))
@@ -93,6 +94,7 @@ def test_preview_route_accepts_scope(tmp_path):
         assert client.post(url, json={}).json()['plan_fingerprint'] == every['plan_fingerprint']
 
 
+@pytest.mark.req('LOCATION-ENTRIES')
 def test_preview_route_rejects_unknown_scope(tmp_path):
     story, _ = plan_only_book(tmp_path)
     app = create_app(AppSettings(data_dir=tmp_path))

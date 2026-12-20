@@ -612,6 +612,7 @@ def propose(cards,items,scene='s1',texts=TEXTS):
     return propose_setting(cards,scene,POS,texts,{'l1':'kitchen'},{},items,ids())
 
 
+@pytest.mark.req('LOCATION-ENTRIES')
 def test_rerun_keeps_model_sources():
     cards=[card('kitchen',[accepted([MODEL_PLAN])])]
     outcome=rerun_setting(cards,'s1',POS,PROSE,{'l1':'kitchen'},{},[],ids())
@@ -619,16 +620,19 @@ def test_rerun_keeps_model_sources():
     assert outcome.reopened_scene_ids==[]
 
 
+@pytest.mark.req('LOCATION-ENTRIES')
 def test_rerun_drops_memory_source_on_model_entry():
     memory=EntrySource(scene_id='s2',quote='плитка')
     outcome=rerun_setting([card('kitchen',[accepted([MODEL_PLAN,memory])])],'s2',POS,PROSE,{'l1':'kitchen'},{},[],ids())
     assert outcome.cards==[card('kitchen',[accepted([MODEL_PLAN])])]
 
 
+@pytest.mark.req('LOCATION-ENTRIES')
 def test_retract_scene_keeps_a_model_source_of_the_scene():
     assert retract_scene([card('kitchen',[accepted([MODEL_PLAN])])],'s1',POS)==[card('kitchen',[accepted([MODEL_PLAN])])]
 
 
+@pytest.mark.req('LOCATION-ENTRIES')
 def test_rerun_repeat_of_an_accepted_entry_adds_no_second_source_of_the_scene():
     outcome=rerun_setting([card('kitchen',[accepted([MODEL_PLAN])])],'s1',POS,'На підлозі плитка.',{'l1':'kitchen'},{},
                           [item('плитка',quote='плитка')],ids())
@@ -636,6 +640,7 @@ def test_rerun_repeat_of_an_accepted_entry_adds_no_second_source_of_the_scene():
     assert counts(outcome)==(0,1,0,0,0)
 
 
+@pytest.mark.req('LOCATION-ENTRIES')
 def test_propose_plan_quote_adds_model_entry():
     outcome=propose([card('kitchen')],[place('плитка','плитка на підлозі','plan')])
     assert counts(outcome)==(1,0,0,0,0)
@@ -645,18 +650,21 @@ def test_propose_plan_quote_adds_model_entry():
         sources=[MODEL_PLAN])])]
 
 
+@pytest.mark.req('LOCATION-ENTRIES')
 def test_propose_plan_quote_not_in_prose_is_dropped_for_prose_source():
     outcome=propose([card('kitchen')],[place('плитка','плитка на підлозі','prose')])
     assert counts(outcome)==(0,0,0,1,0)
     assert outcome.cards==[card('kitchen')]
 
 
+@pytest.mark.req('LOCATION-ENTRIES')
 def test_propose_prose_quote_not_in_plan_is_dropped_for_plan_source():
     outcome=propose([card('kitchen')],[place('плитка','світла плитка','plan')],
                     texts={'prose':PROSE,'plan':''})
     assert counts(outcome)==(0,0,0,1,0)
 
 
+@pytest.mark.req('LOCATION-ENTRIES')
 def test_propose_repeat_writes_a_model_source():
     memory=entry('e1','floor','плитка',scene='s1')
     outcome=propose([card('kitchen',[memory])],[place('плитка','світла плитка','prose')],scene='s2',
@@ -666,6 +674,7 @@ def test_propose_repeat_writes_a_model_source():
     assert (outcome.added_ids,outcome.conflict_ids)==([],[])
 
 
+@pytest.mark.req('LOCATION-ENTRIES')
 def test_propose_conflict_has_model_origin():
     memory=entry('e1','floor','плитка',scene='s1')
     outcome=propose([card('kitchen',[memory])],[place('лінолеум','лінолеум','prose')],scene='s2',
@@ -675,18 +684,21 @@ def test_propose_conflict_has_model_origin():
     assert outcome.conflict_ids==['lc_1']
 
 
+@pytest.mark.req('LOCATION-ENTRIES')
 def test_apply_reports_the_ids_of_added_entries_in_item_order():
     outcome=run([card('kitchen')],[item('диван',aspect='furniture',quote='диван'),item('світла плитка')])
     assert outcome.added_ids==['le_1','le_2']
     assert outcome.conflict_ids==[]
 
 
+@pytest.mark.req('LOCATION-ENTRIES')
 def test_rerun_reports_a_conflict_raised_again_by_its_id():
     outcome=rerun_setting(early_conflict_cards(),'s3',POS,PROSE,{'l1':'kitchen'},{},[item('світла плитка')],ids())
     assert outcome.conflict_ids==['lc_own']
     assert outcome.added_ids==[]
 
 
+@pytest.mark.req('LOCATION-ENTRIES')
 def test_apply_writes_memory_sources_with_default_by_and_kind():
     outcome=run([card('kitchen')],[item('світла плитка')])
     assert outcome.cards[0].entries[0].sources==[EntrySource(scene_id='s3',quote='світла плитка',by='memory',kind='prose')]
@@ -699,6 +711,7 @@ def pass_conflict():
                             origin='model',status='open')
 
 
+@pytest.mark.req('LOCATION-ENTRIES')
 def test_rerun_keeps_an_open_pass_conflict_of_the_scene():
     cards=[card('kitchen',[entry('e1','floor','плитка',scene='s1',sources=[('s2','q')])],[pass_conflict()])]
     outcome=rerun_setting(cards,'s1',POS,PROSE,{'l1':'kitchen'},{},[],ids())
@@ -706,12 +719,14 @@ def test_rerun_keeps_an_open_pass_conflict_of_the_scene():
     assert outcome.reopened_scene_ids==[]
 
 
+@pytest.mark.req('LOCATION-ENTRIES')
 def test_retract_scene_withdraws_an_open_stage_conflict_but_keeps_a_pass_one():
     stage=conflict('lc_stage','e1','бетон',scene='s1')
     cards=[card('kitchen',[entry('e1','floor','плитка',scene='s1',sources=[('s2','q')])],[stage,pass_conflict()])]
     assert [c.id for c in retract_scene(cards,'s1',POS)[0].conflicts]==['lc_pass']
 
 
+@pytest.mark.req('LOCATION-ENTRIES')
 def test_propose_repeat_replaces_the_stage_source_of_the_scene_in_place():
     memory=entry('e1','floor','плитка',scene='s1',sources=[('s1','q'),('s2','q2')])
     outcome=propose([card('kitchen',[memory])],[place('плитка','плитка на підлозі','plan')])
@@ -719,6 +734,7 @@ def test_propose_repeat_replaces_the_stage_source_of_the_scene_in_place():
     assert counts(outcome)==(0,1,0,0,0)
 
 
+@pytest.mark.req('LOCATION-ENTRIES')
 def test_rerun_after_the_pass_took_over_the_source_keeps_the_entry():
     memory=entry('e1','floor','плитка',scene='s1')
     taken=propose([card('kitchen',[memory])],[place('плитка','плитка на підлозі','plan')]).cards
@@ -727,10 +743,12 @@ def test_rerun_after_the_pass_took_over_the_source_keeps_the_entry():
     assert outcome.cards[0].entries[0].sources==[MODEL_PLAN]
 
 
+@pytest.mark.req('LOCATION-ENTRIES')
 def test_place_item_accepts_an_unknown_source():
     assert PlaceItem(place='l1',aspect='floor',text='плитка',quote='q',scene='s1',source='note').source=='note'
 
 
+@pytest.mark.req('LOCATION-ENTRIES')
 def test_propose_drops_an_item_with_an_unknown_source():
     outcome=propose([card('kitchen')],[place('плитка','плитка на підлозі','note'),place('плитка','плитка на підлозі','plan')])
     assert counts(outcome)==(1,0,0,1,0)

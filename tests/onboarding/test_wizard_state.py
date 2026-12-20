@@ -144,6 +144,7 @@ def test_reopened_mid_chain(client):
     assert state['first']['proposal_scope'] == 'all'  # published before the proposal named its scope
 
 
+@pytest.mark.req('LOCATION-ENTRIES')
 def test_proposal_scope_of_a_places_pass(client):
     """LOCATION-ENTRIES §5: one proposal per book for both scopes; the wizard names which one is pending and reviews only
     a character proposal: one of places is reviewed on «Локації»."""
