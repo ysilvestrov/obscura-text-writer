@@ -109,10 +109,11 @@ def _preview(repo, request, view=None):
         from .audit_run import readiness
         return readiness(repo,request,view=view)
     if request.mode in {'rewrite','edit_loop'} and request.scene_id:
-        from ..memory.carry import carry_blocks, carry_refusal
+        from ..memory.carry import carry_blocks, carry_refused
         carry_view=view if view is not None else repo.context_view(request.story_id)
         if carry_blocks(carry_view,request.scene_id):
-            return dict(ready=False,reason=carry_refusal(carry_view,request.scene_id),roles={},calls=0,evaluator=None)
+            refused=carry_refused(carry_view,request.scene_id)
+            return dict(ready=False,reason=str(refused),reason_code=refused.code,roles={},calls=0,evaluator=None)
     if request.mode=='rewrite':
         from .assisted_writing import readiness
         return readiness(repo,request)
@@ -180,13 +181,13 @@ def _preview(repo, request, view=None):
                     outline_notes.append(f'Сцена {target.position+1}: текст автора — завдання й чернетку пропущено')
         if view is not None:
             # MEMORY-CARRY: model stages wait while the memory of the scene, or the one it extends, is still to be carried.
-            from ..memory.carry import carry_blocks, carry_refusal, carry_waits_outside
+            from ..memory.carry import carry_blocks, carry_refused, carry_waits_outside
             if request.mode=='rebuild_memory':  # design 2026-12-20 carry-rebuild: a wait on an earlier target is no wait
                 waiting=carry_waits_outside(view,[target.id for target in targets if target is not None])
             else:
                 waiting=next((target.id for target in targets if target is not None and carry_blocks(view,target.id)),None)
             if waiting is not None:
-                raise ValueError(carry_refusal(view,waiting))
+                raise carry_refused(view,waiting)
         # SCENE-OUTLINE-S07: a skipped scene sends neither its brief nor its draft
         result['calls']=sum(len(scene_stages(target)) for target in targets)
         # LOCATION-ENTRIES (design §4.1): a `place_setting` call (role «Пам'ять») after the memory of every target scene with
@@ -331,9 +332,12 @@ def _preview(repo, request, view=None):
             result['plan_fingerprint']=memory_build.plan_fingerprint(scene.id,targets,settings['memory'],cast,result.get('cost'),repo,story=story)
     except (ValueError,KeyError) as exc:
         result['reason']=str(exc) if isinstance(exc,ValueError) else 'Матеріал не знайдено; оновіть сторінку'
+        from ..memory.carry import CarryRefused
         from ..memory.previous import MergeRequired
         if isinstance(exc,MergeRequired):
             result.update(reason_code='memory_merge_required',merge_key=exc.merge_key)
+        if isinstance(exc,CarryRefused):
+            result['reason_code']=exc.code
     return result
 
 

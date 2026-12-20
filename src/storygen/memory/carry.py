@@ -143,6 +143,21 @@ def carry_blocker(view, scene_id: str) -> str | None:
     return _computed(view)['blockers'].get(scene_id)
 
 
+class CarryRefused(ValueError):
+    """A model stage refused while the memory is carried; `code` tells a waiting carry from a stopped one."""
+
+    def __init__(self, text: str, code: str):
+        super().__init__(text)
+        self.code = code
+
+
+def carry_refused(view, scene_id: str) -> CarryRefused:
+    """The refusal for a waiting scene: `carry_pending` clears by itself when the carry reaches it, `carry_blocked` waits
+    for the author (stage auto-retry spec §5)."""
+    text = carry_refusal(view, scene_id)
+    return CarryRefused(text, 'carry_pending' if text == CARRY_PENDING else 'carry_blocked')
+
+
 def carry_refusal(view, scene_id: str) -> str:
     """The refusal text for a scene that waits: the failed scene it waits for, or «Пам’ять переноситься»."""
     states = carry_states(view)

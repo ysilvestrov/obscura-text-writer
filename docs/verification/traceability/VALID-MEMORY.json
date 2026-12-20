@@ -71,7 +71,9 @@
         "tests/memory/test_memory_carry.py::test_rebuild_is_refused_when_a_target_waits_outside_the_run",
         "tests/memory/test_memory_carry.py::test_rebuild_from_an_earlier_scene_is_ready",
         "tests/memory/test_memory_carry.py::test_rebuild_up_to_the_stop_is_ready",
-        "tests/memory/test_memory_carry.py::test_rebuild_waits_for_a_running_carry"
+        "tests/memory/test_memory_carry.py::test_rebuild_waits_for_a_running_carry",
+        "tests/memory/test_memory_carry.py::test_edit_loop_refusal_names_the_carry_code",
+        "tests/memory/test_memory_carry.py::test_resume_preview_names_the_carry_code"
       ]
     },
     {
