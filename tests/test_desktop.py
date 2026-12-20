@@ -83,12 +83,13 @@ def test_choose_port_falls_back_when_the_preferred_one_is_busy():
         busy.bind(('127.0.0.1', 0))
         busy.listen()
         taken = busy.getsockname()[1]
-        chosen = desktop.choose_port(taken)
-        assert chosen != taken
-        with socket.socket() as probe:
-            probe.bind(('127.0.0.1', chosen))
+        with desktop.choose_port(taken) as chosen:
+            assert chosen.getsockname()[1] != taken
     spare = free_port()
-    assert desktop.choose_port(spare) == spare
+    # A port chosen by one launch stays taken until its server listens: a second launch at the same moment falls back
+    # instead of failing to bind (two launches racing for 8765).
+    with desktop.choose_port(spare) as first, desktop.choose_port(spare) as second:
+        assert (first.getsockname()[1], second.getsockname()[1] != spare) == (spare, True)
 
 
 class _Reply(BaseHTTPRequestHandler):
@@ -206,7 +207,7 @@ def test_server_that_never_starts_is_exit_code_4(tmp_path):
     class Dead:
         started, should_exit = False, False
 
-        def run(self):
+        def run(self, sockets):
             raise RuntimeError('cannot bind')
     assert desktop.main(['--data-dir', str(tmp_path / 'data'), '--no-browser', '--no-tray'], serve=lambda app, port: Dead()) == 4
     assert not (tmp_path / 'data' / 'server.json').exists()
@@ -376,7 +377,7 @@ def test_a_refused_start_tells_the_user_where_the_log_is(tmp_path, monkeypatch, 
         class Dead:
             started, should_exit = False, False
 
-            def run(self):
+            def run(self, sockets):
                 raise RuntimeError('cannot bind')
         serve = lambda app, port: Dead()
     alerts = []
