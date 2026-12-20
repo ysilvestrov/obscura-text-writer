@@ -1,5 +1,4 @@
 import threading
-import time
 import pytest
 from storygen.domain import StoryCreate, SceneCreate, RevisionConflict
 from storygen.storage.repository import Repository
@@ -7,6 +6,7 @@ from storygen.authoring.blueprints import save_role_settings
 from storygen.providers.models import ProviderSettings, RoleSettings
 from storygen.providers.streaming import GenerationEvent
 from storygen.generation.worker import RunCoordinator, RunRequest, AppInstanceLock
+from tests.generation.run_waits import wait_for
 
 
 def ready(tmp_path):
@@ -16,19 +16,11 @@ def ready(tmp_path):
     return repo,story,scene
 
 
-def wait_until(predicate):
-    end=time.monotonic()+5
-    while time.monotonic()<end:
-        if predicate(): return
-        time.sleep(.01)
-    raise AssertionError('worker did not reach expected state')
-
-
 class BlockingGateway:
     def __init__(self):self.entered=threading.Event();self.release=threading.Event();self.calls=0;self.active=0;self.maximum=0
     def stream(self,context,cancel):
         self.calls+=1;self.active+=1;self.maximum=max(self.maximum,self.active);self.entered.set()
-        self.release.wait(3)
+        self.release.wait()
         self.active-=1
         if cancel.is_set(): yield GenerationEvent(type='cancelled');return
         yield GenerationEvent(type='delta',text='{"objective":"Ранок","beats":["Студія"]}')
@@ -49,13 +41,13 @@ def test_global_queue_has_one_active_model_request(tmp_path):
     worker.start()
     try:
         a=worker.enqueue(RunRequest(story_id=story.id,scene_id=scene.id,mode='stage',stage='brief'),'a')
-        assert gateway.entered.wait(2)
+        wait_for(worker,a.id,gateway.entered.is_set)
         b=worker.enqueue(RunRequest(story_id=story.id,scene_id=scene.id,mode='stage',stage='brief'),'b')
         assert worker.get_run(b.id).state=='queued'
         worker.cancel(a.id)
         assert worker.get_run(a.id).state=='cancellation_requested'
         gateway.release.set()
-        wait_until(lambda:worker.get_run(b.id).state=='completed')
+        wait_for(worker,b.id,lambda:worker.get_run(b.id).state=='completed')
         assert gateway.maximum==1 and gateway.calls==2
         assert worker.get_run(a.id).state=='cancelled'
     finally:gateway.release.set();worker.stop()
@@ -66,7 +58,7 @@ def test_pause_after_brief_stops_before_writer(tmp_path):
     worker.start()
     try:
         run=worker.enqueue(RunRequest(story_id=story.id,scene_id=scene.id,mode='scene',pause_after=['brief']),'pause')
-        wait_until(lambda:worker.get_run(run.id).state=='paused')
+        wait_for(worker,run.id,lambda:worker.get_run(run.id).state=='paused')
         assert gateway.calls==1 and repo.get_scene(scene.id).heads.get('brief')
     finally:worker.stop()
 
@@ -96,11 +88,11 @@ def test_resume_reuses_completed_steps_only_if_inputs_match(tmp_path):
     first=RunCoordinator(repo,lambda _:gateway);first.start()
     try:
         run=first.enqueue(RunRequest(story_id=story.id,scene_id=scene.id,mode='scene',pause_after=['brief']),'reuse')
-        wait_until(lambda:first.get_run(run.id).state=='paused')
+        wait_for(first,run.id,lambda:first.get_run(run.id).state=='paused')
         # Simulate crash between stage commit and cursor update.
         stored=first.get_run(run.id);stored.cursor=0;first._save(stored)
         first.resume(run.id)
-        wait_until(lambda:first.get_run(run.id).cursor>1)
+        wait_for(first,run.id,lambda:first.get_run(run.id).cursor>1)
         assert any(e.type=='reused' for e in first.list_events(run.id))
     finally:first.stop()
 
