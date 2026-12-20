@@ -1620,7 +1620,9 @@ def build_server(http: httpx.Client | None, client_name: str | None = None, *, c
         series_refresh_hint: оновлення з попередньої книги робить автор в Obscura), cast і plan_fingerprint;
         запуск — лише з plan_fingerprint із показаного перегляду, а склад сцен за іменами в прозі Obscura проставляє перед стартом.
         Якщо відповідь каже, що план змінився, покажіть новий перегляд (start_run без confirm). КОШТУЄ ГРОШЕЙ за тарифами моделей ролей.
-        Без confirm нічого не запускає й повертає перегляд: готовність, моделі, кількість викликів, попередження й бюджет твору;
+        Без confirm нічого не запускає й повертає перегляд: готовність, моделі, кількість викликів, попередження, бюджет твору
+        і cost (верхня межа вартості: total_usd, інакше пояснення в cost.reason; обидва порожні у готовому перегляді — без оплати
+        провайдеру; у перегляді, відхиленому до підрахунку викликів, cost немає — null, а порожні поля оплати не означають);
         для audit ще зв'язки до перевірки (links), кількість невалідних сцен, plan_fingerprint і cost — верхню межу вартості
         (total_usd; якщо суми немає — пояснення в cost.reason). Покажіть перегляд авторові й дочекайтеся його згоди в чаті; лише
         тоді викличте з confirm=true, а для audit передайте plan_fingerprint із показаного перегляду: якщо план змінився,
@@ -1715,7 +1717,7 @@ def build_server(http: httpx.Client | None, client_name: str | None = None, *, c
         reason = ready.get('reason')
         hint = edition_hint(reason) if isinstance(reason, str) and edition_refusal(reason, '') else None
         preview = {'ready': ready.get('ready'), 'reason': hint or reason, 'roles': ready.get('roles') or {},
-                   'calls': ready.get('calls'), 'warnings': ready.get('warnings') or [],
+                   'calls': ready.get('calls'), 'warnings': ready.get('warnings') or [], 'cost': ready.get('cost'),
                    'budget': {'limit_usd': usd(budget.get('limit_nanos')), 'spent_usd': usd(budget.get('exposure_nanos')),
                               'available_usd': usd(budget.get('available_nanos')),
                               'default_run_limit_usd': usd(policy.get('default_run_limit_nanos'))}}
@@ -1723,7 +1725,7 @@ def build_server(http: httpx.Client | None, client_name: str | None = None, *, c
             preview['selection'] = ready.get('selection')
         if action == 'rebuild_memory':
             preview.update({'scene_id': scene, 'scenes_count': build.get('count') if scene == build.get('scene_id') else None,
-                            'cost': ready.get('cost'), 'unfit_scenes': ready.get('unfit_scenes') or [],
+                            'unfit_scenes': ready.get('unfit_scenes') or [],
                             'series_refresh': ready.get('series_refresh'), 'cast': ready.get('cast'),
                             'plan_fingerprint': ready.get('plan_fingerprint')})
             if ready.get('series_refresh'):

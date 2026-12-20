@@ -175,11 +175,16 @@ def build_evaluation_case(repo,story_id: str,scene_id: str | None,mode: str) -> 
     return EvaluationCase(id='story-'+identity,mode={'edit_pair':'revision'}.get(mode,mode),documents=docs,target_ids=targets,coverage=Coverage(expected_scene_ids=expected,unchecked_links=unchecked))
 
 
+def _fits(case: EvaluationCase,config: EvaluatorConfig) -> bool:
+    """The limit `runner.evaluate` applies: a longer request is reported incomplete without a call."""
+    return sum(len(m['content']) for m in build_request(case,load_rubric(),config).messages)<=config.max_input_chars
+
+
 def plan_evaluation_windows(repo,story_id: str,config: EvaluatorConfig):
     if hasattr(repo,'context_view'):
         repo=repo.context_view(story_id)
     whole=build_evaluation_case(repo,story_id,None,'story')
-    if sum(len(m['content']) for m in build_request(whole,load_rubric(),config).messages)<=config.max_input_chars:
+    if _fits(whole,config):
         return [whole]
     windows=[]
     for scene in repo.list_scenes(story_id):
@@ -188,6 +193,16 @@ def plan_evaluation_windows(repo,story_id: str,config: EvaluatorConfig):
         case.coverage.unchecked_links.append('Перевірено вікно: далекі міжсценові зв’язки й увесь твір разом не перевірено')
         windows.append(case)
     return windows
+
+
+def evaluation_cases(repo,story_id,scene_id,mode,config):
+    """The cases one evaluation goes through, one request each: the windows of a story, else the scene or its edit pair."""
+    return plan_evaluation_windows(repo,story_id,config) if mode=='story' else [build_evaluation_case(repo,story_id,scene_id,mode)]
+
+
+def evaluation_calls(repo,story_id,scene_id,mode,config) -> int:
+    """BUDGET-001: the model calls an evaluation makes. Raises ValueError when there is nothing to evaluate."""
+    return sum(_fits(case,config) for case in evaluation_cases(repo,story_id,scene_id,mode,config))
 
 
 def queue_evaluation(coordinator,story_id,scene_id,mode,request_id):
@@ -217,7 +232,7 @@ def execute_evaluation(coordinator,run):
     scene_id=task.get('scene_id')
     mode=task.get('evaluation_mode',run.request.evaluation_mode)
     view=repo.context_view(run.story_id)
-    cases=plan_evaluation_windows(view,run.story_id,settings.config) if mode=='story' else [build_evaluation_case(view,run.story_id,scene_id,mode)]
+    cases=evaluation_cases(view,run.story_id,scene_id,mode,settings.config)
     refs=[];outcomes=[]
     disabled=False
     blocked=False

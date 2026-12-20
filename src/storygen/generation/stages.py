@@ -397,7 +397,8 @@ def execute_stage(
                 # Attempts captured before wire v3 have no key and keep the v2 parser; v4 checks against captured bounds.
                 wire_version=int(context.fragments.get('memory_wire_version','2')),
                 bounds=json.loads(context.fragments['memory_schema_bounds']) if context.fragments.get('memory_wire_version') in ('4','5') else None,
-                scene_id=scene_id)
+                # MEMORY-002-S23: the story language is the memory prompt's (locked once the story has model material).
+                scene_id=scene_id,language=repo.get_story(context.story_id).language)
             validate_memory_journal(snapshot,sources,previous)
             try:
                 # MEMORY-ENTITIES-S09: a thread closed outside its people is a warning for the author, never a rejection.

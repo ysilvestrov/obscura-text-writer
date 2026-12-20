@@ -121,7 +121,8 @@ def readiness(repo,request,run=None,view=None):
             completed=next((a for a in reversed(attempts) if completed_pass(a,run)),None)
             local_stop=completed and (completed.context.get('edit_loop_stop') or repo.get_version(completed.result_version_id).sha256 in progress(run)['seen_hashes'])
             if progress(run).get('stop_reason') or len(attempts)>=request.edit_pass_limit or local_stop or recoverable_failed_pass(repo,run):
-                result.update(ready=True,calls=0)
+                from .audit_cost import plan_bound
+                result.update(ready=True,calls=0,cost=plan_bound(repo,[]))  # BUDGET-001: no call left, nothing to price
                 return result
         settings=role(repo,request.story_id)
         result['roles']={'editor':settings.provider.model_dump(include={'provider','model'})}
@@ -135,8 +136,11 @@ def readiness(repo,request,run=None,view=None):
             result['editor_source_version_id']=ref.id
             result['warnings'].append('Джерело: чернетка.' if ref.id==scene.heads.get('draft') else 'Джерело: поточна проза.')
         context(reader,scene_id(run) if run else request.scene_id,settings,version_id)
+        from .audit_cost import plan_bound,role_calls
+        from ..characters.extract_plan import NO_BUDGET_LIMIT
+        result['cost']=plan_bound(repo,[role_calls(settings,result['calls'])])  # BUDGET-001: priced before the budget refusal
         if settings.provider.provider in CLOUD_PROVIDERS and repo.billing('summary',scope='story:'+request.story_id)['limit_nanos'] is None:
-            raise ValueError('Спершу задайте явний ліміт бюджету в налаштуваннях')
+            raise ValueError(NO_BUDGET_LIMIT)
         result['ready']=True
     except (ValueError,KeyError) as exc:
         result['reason']=str(exc) if isinstance(exc,ValueError) else 'Оберіть доступну сцену'

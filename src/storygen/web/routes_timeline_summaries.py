@@ -46,7 +46,9 @@ def list_summaries(story_id: str, request: Request):
 @router.get('/api/stories/{story_id}/timeline-summaries/readiness')
 def summary_readiness(story_id: str, block_key: str, request: Request):
     from ..generation.readiness import preview
+    from ..billing.stale_refresh import refresh_for_request
     from ..run_models import RunRequest
+    refresh_for_request(request, story_id)
     return preview(request.app.state.repo, RunRequest(story_id=story_id, mode='timeline_summary', summary_block_key=block_key))
 
 

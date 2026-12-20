@@ -106,7 +106,9 @@ def suggestions(story_id: str,request: Request):
 @router.get('/api/stories/{story_id}/publication/suggestions/readiness')
 def suggestion_readiness(story_id: str,request: Request):
     from ..generation.publication_metadata import readiness
+    from ..billing.stale_refresh import refresh_for_request
     from ..run_models import RunRequest
+    refresh_for_request(request,story_id)
     return readiness(request.app.state.repo,RunRequest(story_id=story_id,mode='publication_suggest'),enforce_selection=False)
 
 

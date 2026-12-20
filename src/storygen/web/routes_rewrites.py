@@ -20,7 +20,9 @@ class RewriteSource(DomainModel):
 @router.post('/api/scenes/{scene_id}/rewrites/preflight')
 def preflight(scene_id:str,body:RewriteSource,request:Request):
     from ..generation.assisted_writing import readiness
+    from ..billing.stale_refresh import refresh_for_request
     repo=request.app.state.repo;scene=repo.get_scene(scene_id)
+    refresh_for_request(request,scene.story_id)
     return readiness(repo,RunRequest(story_id=scene.story_id,scene_id=scene.id,mode='rewrite',**body.model_dump()))
 
 @router.get('/api/scenes/{scene_id}/rewrites')

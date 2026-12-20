@@ -31,6 +31,8 @@ def _refuse_bridge(request) -> None:
 @router.post('/api/stories/{story_id}/fact-check/preview')
 def preview_fact_check(story_id: str, body: FactCheckPreview, request: Request):
     from ..generation.fact_check_plan import readiness
+    from ..billing.stale_refresh import refresh_for_request
+    refresh_for_request(request, story_id)
     from ..run_models import RunRequest
     return readiness(request.app.state.repo, RunRequest(story_id=story_id, mode='fact_check', scene_id=body.scene_id,
                                                         fact_check_again=body.again))
