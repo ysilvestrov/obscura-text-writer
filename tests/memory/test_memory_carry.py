@@ -479,3 +479,66 @@ def test_scenes_after_a_failed_carry_wait_for_it(tmp_path):
     memory_on_previous(repo, scenes[1], keep=lambda event: event.operation == 'add')
     run_carries(repo, story.id)
     assert all(state(repo, story, s) == 'current' for s in scenes[1:])
+
+
+def rebuild_ready(repo, story, scene, **extra):
+    from tests.generation.test_place_setting_run import local_role
+    from storygen.authoring.blueprints import save_role_settings
+    save_role_settings(repo, story.id, 'memory', local_role(), repo.get_story(story.id).revision)
+    return preview(repo, RunRequest(story_id=story.id, scene_id=scene.id, mode='rebuild_memory', **extra))
+
+
+@pytest.mark.req('VALID-MEMORY')
+def test_rebuild_from_the_failed_scene_is_ready_and_carries_to_the_end(tmp_path):
+    from storygen.generation.worker import RunCoordinator
+    from tests.generation.test_place_setting_run import Gateway
+    repo, story, scenes = failed_book(tmp_path, 4)
+    run_carries(repo, story.id)
+    result = rebuild_ready(repo, story, scenes[1])
+    assert (result['ready'], result['reason']) == (True, None)
+    gateway = Gateway()
+    worker = RunCoordinator(repo, lambda _: gateway)
+    run = worker.enqueue(RunRequest(story_id=story.id, scene_id=scenes[1].id, mode='rebuild_memory',
+                                    memory_plan_fingerprint=result['plan_fingerprint']), 'rebuild')
+    worker._execute(run.id)
+    assert worker.get_run(run.id).state == 'completed'
+    assert gateway.calls == [('memory', s.id) for s in scenes[1:]]
+    run_carries(repo, story.id)
+    assert [state(repo, story, s) for s in scenes[1:]] == ['current'] * 3
+
+
+@pytest.mark.req('VALID-MEMORY')
+@pytest.mark.parametrize('start, mode, extra', [(3, 'stage', {'stage': 'memory'}), (2, 'rebuild_memory', {}),
+                                               (1, 'remaining', {})])
+def test_rebuild_is_refused_when_a_target_waits_outside_the_run(tmp_path, start, mode, extra):
+    from storygen.memory.carry import CARRY_BLOCKED
+    repo, story, scenes = failed_book(tmp_path, 4)
+    run_carries(repo, story.id)
+    rebuild_ready(repo, story, scenes[0])  # the memory role, so the refusal is the carry's own
+    result = preview(repo, RunRequest(story_id=story.id, scene_id=scenes[start].id, mode=mode, **extra))
+    assert (result['ready'], result['reason']) == (False, CARRY_BLOCKED.replace('{p0}', scenes[1].title))
+
+
+@pytest.mark.req('VALID-MEMORY')
+def test_rebuild_from_an_earlier_scene_is_ready(tmp_path):
+    repo, story, scenes = failed_book(tmp_path, 4)
+    run_carries(repo, story.id)
+    result = rebuild_ready(repo, story, scenes[0])
+    assert (result['ready'], result['reason']) == (True, None)
+
+
+@pytest.mark.req('VALID-MEMORY')
+def test_rebuild_up_to_the_stop_is_ready(tmp_path):
+    repo, story, scenes = failed_book(tmp_path, 4)
+    run_carries(repo, story.id)
+    result = rebuild_ready(repo, story, scenes[1], memory_until_scene_id=scenes[1].id)
+    assert (result['ready'], result['reason']) == (True, None)
+
+
+@pytest.mark.req('VALID-MEMORY')
+def test_rebuild_waits_for_a_running_carry(tmp_path):
+    from storygen.memory.carry import CARRY_PENDING
+    repo, story, scenes = book(tmp_path, 3)
+    new_memory(repo, scenes[0])
+    result = rebuild_ready(repo, story, scenes[0])
+    assert (result['ready'], result['reason']) == (False, CARRY_PENDING)

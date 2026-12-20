@@ -188,6 +188,23 @@ def carry_blocks(view, scene_id: str) -> bool:
     return states.get(_predecessor(previous_memory(view, scene, peek=True, require=False))) == 'pending'
 
 
+def carry_waits_outside(view, target_ids: list[str]) -> str | None:
+    """MEMORY-CARRY (design 2026-12-20 carry-rebuild §2): the first target of a memory rebuild whose model stages wait
+    for a scene the run does not rebuild before it; None when every wait is on an earlier target of the run."""
+    for index, scene_id in enumerate(target_ids):
+        if not carry_blocks(view, scene_id):
+            continue
+        blocker = carry_blocker(view, scene_id)
+        scene = view.scenes.get(scene_id)
+        if blocker is None and scene is not None:
+            from .previous import previous_memory
+            predecessor = _predecessor(previous_memory(view, scene, peek=True, require=False))
+            blocker = carry_blocker(view, predecessor) if predecessor else None
+        if blocker is None or blocker not in target_ids[:index]:
+            return scene_id
+    return None
+
+
 def require_not_carrying(repo, scene_id: str) -> None:
     """MCP-BRIDGE: a chat stage result or chat draft waits for the carry like a model stage (409)."""
     from ..domain import RevisionConflict
