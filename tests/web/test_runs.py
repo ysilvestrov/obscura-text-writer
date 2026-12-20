@@ -32,7 +32,8 @@ def test_run_preserves_planned_model_metadata_across_settings_changes(tmp_path):
     run=app.state.coordinator.enqueue(RunRequest(story_id=story.id,scene_id=scene.id,mode='stage',stage='brief'),'planned-metadata')
     save_role_settings(repo,story.id,'planner',RoleSettings(provider=ProviderSettings(model='later-model')),repo.get_story(story.id).revision)
     saved=repo.get_run(run.id)
-    assert saved.planned_telemetry == {'roles':{'planner':{'provider':'local','model':'planned-model'}},'calls':1}
+    # the brief and its possible automatic retry
+    assert saved.planned_telemetry == {'roles':{'planner':{'provider':'local','model':'planned-model'}},'calls':2}
 
 
 def test_planned_telemetry_includes_evaluator_when_count_includes_it(tmp_path,monkeypatch):
@@ -189,7 +190,7 @@ def test_get_run_includes_progress(tmp_path):
     save_role_settings(repo,story.id,'planner',RoleSettings(provider=ProviderSettings(model='planned-model')),repo.get_story(story.id).revision)
     run=app.state.coordinator.enqueue(RunRequest(story_id=story.id,scene_id=scene.id,mode='stage',stage='brief'),'progress-field')
     body=TestClient(app,base_url='http://127.0.0.1:8765').get(f'/api/runs/{run.id}').json()
-    assert body['progress']['calls']=={'done':0,'planned':1}
+    assert body['progress']['calls']=={'done':0,'planned':2}  # the brief and its possible automatic retry
     assert body['progress']['step']=={'stage':'brief'} and body['progress']['stopped'] is None
 
 

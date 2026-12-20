@@ -274,10 +274,11 @@ def test_preview_counts_place_setting_calls(tmp_path):
                              expires_at=(utcnow() + timedelta(days=1)).isoformat()))
     set_limit(repo, 'story:' + story.id, '10', 0)
     result = preview(repo, rebuild(story, living))
-    assert (result['ready'], result['reason'], result['calls']) == (True, None, 5)
+    # 3 memory calls, 2 place_setting calls and up to one automatic retry of each memory call (stage auto-retry §3).
+    assert (result['ready'], result['reason'], result['calls']) == (True, None, 8)
     # Input of every call: 80000 * 4 + 256 tokens at $1/M. Memory: 1000 output tokens at $2/M → 0.322256;
-    # place_setting: 4000 output tokens → 0.328256. 3 · 0.322256 + 2 · 0.328256 = 1.62328, rounded up.
-    assert result['cost'] == {'per_call_usd': '0.3283', 'total_usd': '1.6233', 'calls': 5, 'reason': None}
+    # place_setting: 4000 output tokens → 0.328256. 6 · 0.322256 + 2 · 0.328256 = 2.590048, rounded up.
+    assert result['cost'] == {'per_call_usd': '0.3283', 'total_usd': '2.5901', 'calls': 8, 'reason': None}
     assert result['roles'] == {'memory': {'provider': 'openrouter', 'model': 'cloud-model'}}
 
 
@@ -285,7 +286,8 @@ def test_preview_counts_place_setting_calls(tmp_path):
 def test_preview_of_a_memory_stage_counts_its_place_setting(tmp_path):
     repo, story, (living, _, bare) = three(tmp_path)
     request = lambda scene: RunRequest(story_id=story.id, scene_id=scene.id, mode='stage', stage='memory')
-    assert (preview(repo, request(living))['calls'], preview(repo, request(bare))['calls']) == (2, 1)
+    # the memory call, its possible automatic retry and, for a scene with places, its place_setting call
+    assert (preview(repo, request(living))['calls'], preview(repo, request(bare))['calls']) == (3, 2)
 
 
 @pytest.mark.req('LOCATION-ENTRIES')
@@ -298,7 +300,8 @@ def test_fingerprint_changes_with_place_setting_cost(tmp_path):
     before = preview(repo, rebuild(story, living))
     repo.update_scene_plan(bare.id, 'Хто бере участь: Юлія\nЛокація: Ліс', repo.get_scene(bare.id).revision)
     after = preview(repo, rebuild(story, living))
-    assert (before['cost']['total_usd'], after['cost']['total_usd']) == ('1.6233', '1.9516')
+    # 6 · 0.322256 + 2 · 0.328256 = 2.590048 and 6 · 0.322256 + 3 · 0.328256 = 2.918304, rounded up
+    assert (before['cost']['total_usd'], after['cost']['total_usd']) == ('2.5901', '2.9184')
     assert after['plan_fingerprint'] != before['plan_fingerprint']
 
 
@@ -308,8 +311,8 @@ def test_fingerprint_changes_with_place_setting_scenes_without_a_price(tmp_path)
     before = preview(repo, rebuild(story, living))
     repo.update_scene_plan(bare.id, 'Хто бере участь: Юлія\nЛокація: Ліс', repo.get_scene(bare.id).revision)
     after = preview(repo, rebuild(story, living))
-    assert (before['cost'], after['cost']) == ({'per_call_usd': None, 'total_usd': None, 'calls': 5, 'reason': None},
-                                               {'per_call_usd': None, 'total_usd': None, 'calls': 6, 'reason': None})
+    assert (before['cost'], after['cost']) == ({'per_call_usd': None, 'total_usd': None, 'calls': 8, 'reason': None},
+                                               {'per_call_usd': None, 'total_usd': None, 'calls': 9, 'reason': None})
     assert after['plan_fingerprint'] != before['plan_fingerprint']
 
 
@@ -322,7 +325,9 @@ def test_resume_at_place_setting_previews_the_memory_role(tmp_path):
     run = worker.get_run(run.id)
     assert (run.state, run.tasks[run.cursor]) == ('paused', {'scene_id': living.id, 'stage': 'place_setting'})
     result = pending_preview(repo, run)
-    assert (result['ready'], result['reason'], result['calls']) == (True, None, 4)
+    # 4 tasks left (the place_setting of scene 1, then the memory of scenes 2 and 3 with one place_setting) and a retry
+    # of each memory; place_setting has no retry, so scene 1 adds none.
+    assert (result['ready'], result['reason'], result['calls'], result['auto_retries']) == (True, None, 6, 2)
     assert result['roles'] == {'memory': {'provider': 'local', 'model': 'memory'}}
 
 
@@ -409,7 +414,7 @@ def test_preview_does_not_count_place_setting_of_a_flashback(tmp_path):
     repo, story, (living, _, _) = three(tmp_path)
     make_flashback(repo, living)
     result = preview(repo, rebuild(story, living))
-    assert (result['ready'], result['calls']) == (True, 4)
+    assert (result['ready'], result['calls']) == (True, 4 + 3)  # and up to one automatic retry of each memory call
 
 
 @pytest.mark.req('LOCATION-ENTRIES')
@@ -417,7 +422,7 @@ def test_preview_does_not_count_place_setting_in_a_series_bible(tmp_path):
     repo, story, (living, _, _) = three(tmp_path)
     make_bible(repo, living)
     result = preview(repo, rebuild(story, living))
-    assert (result['ready'], result['calls']) == (True, 3)
+    assert (result['ready'], result['calls']) == (True, 3 + 3)  # and up to one automatic retry of each memory call
 
 
 @pytest.mark.req('LOCATION-ENTRIES')
@@ -441,7 +446,7 @@ def test_resume_preview_does_not_count_the_clearing_task(tmp_path):
     worker._execute(run.id)
     run = worker.get_run(run.id)
     assert (run.state, run.tasks[run.cursor]) == ('paused', {'scene_id': living.id, 'stage': 'place_setting'})
-    assert pending_preview(repo, run)['calls'] == 3
+    assert pending_preview(repo, run)['calls'] == 3 + 2  # and a retry of each memory left
 
 
 @pytest.mark.req('LOCATION-ENTRIES')
@@ -452,4 +457,4 @@ def test_resume_preview_does_not_count_a_flashback_made_after_the_plan(tmp_path)
     worker._execute(run.id)
     make_flashback(repo, living)
     run = worker.get_run(run.id)
-    assert pending_preview(repo, run)['calls'] == 3
+    assert pending_preview(repo, run)['calls'] == 3 + 2  # and a retry of each memory left

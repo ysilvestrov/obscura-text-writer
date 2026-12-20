@@ -114,7 +114,8 @@ def test_stage_run_emits_progress_after_the_cursor_moves(tmp_path):
     events = worker.list_events(run.id)
     finished = next(i for i, e in enumerate(events) if e.type == 'stage_finished')
     progress = events[finished + 1]
-    assert progress.type == 'progress' and progress.data['calls'] == {'done': 1, 'planned': 1}
+    # The plan bounds the stage and its possible automatic retry; a call that succeeded spends one of the two.
+    assert progress.type == 'progress' and progress.data['calls'] == {'done': 1, 'planned': 2}
     assert events[-1].type == 'state'  # the closing state event stays last
 
 

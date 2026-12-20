@@ -184,8 +184,9 @@ def test_rebuild_memory_preview_has_cost_and_fingerprint(tmp_path):
     assert data['started'] is False
     shown = data['preview']
     assert shown['ready'] is True, shown['reason']
-    assert shown['scene_id'] == scenes[0].id and shown['scenes_count'] == 3 and shown['calls'] == 3
-    assert shown['cost']['calls'] == 3 and isinstance(shown['unfit_scenes'], list) and len(shown['plan_fingerprint']) == 64
+    # three memory calls and up to one automatic retry of each, in the plan and in its price
+    assert shown['scene_id'] == scenes[0].id and shown['scenes_count'] == 3 and shown['calls'] == 6
+    assert shown['cost']['calls'] == 6 and isinstance(shown['unfit_scenes'], list) and len(shown['plan_fingerprint']) == 64
     assert {'series_refresh', 'cast', 'budget'} <= set(shown)
     assert app.state.coordinator.list_runs() == []
 
@@ -355,9 +356,9 @@ def test_confirm_without_scenes_after_a_bridge_restart_is_refused(tmp_path):
 def test_rebuild_memory_with_an_explicit_scene_id(tmp_path):
     app, http, server, story, scenes = obscura_book(tmp_path, ['Перша.', 'Друга.', 'Третя.'])
     shown = ok(call(server, 'start_run', {'story_id': story.id, 'action': 'rebuild_memory', 'scene_id': scenes[0].id}))['preview']
-    assert shown['scene_id'] == scenes[0].id and shown['calls'] == 3
+    assert shown['scene_id'] == scenes[0].id and shown['calls'] == 6  # three memory calls and a retry of each
     other = ok(call(server, 'start_run', {'story_id': story.id, 'action': 'rebuild_memory', 'scene_id': scenes[2].id}))['preview']
-    assert other['scene_id'] == scenes[2].id and other['calls'] == 1 and other['scenes_count'] is None
+    assert other['scene_id'] == scenes[2].id and other['calls'] == 2 and other['scenes_count'] is None
 
 
 def test_enqueue_conflict_asks_for_a_new_preview(tmp_path, monkeypatch):

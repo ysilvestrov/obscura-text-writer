@@ -69,7 +69,19 @@ def unconfirmed_core_scenes(view, scenes) -> int:
     return count
 
 
+# Stage auto-retry spec §3: the main loop retries these stages once per target (`scene_id or 'prepare'`).
+RETRIED_STAGES=frozenset({'prepare','brief','draft','edit','memory'})
+RETRIED_MODES=frozenset({'stage','scene','remaining','rebuild_memory','prepare'})  # the modes whose tasks are those stages
+
+
 def preview(repo, request, view=None):
+    """The run preflight; `auto_retries` — the automatic retries its `calls` bound includes (0 outside the main loop)."""
+    result=_preview(repo,request,view)
+    result.setdefault('auto_retries',0)
+    return result
+
+
+def _preview(repo, request, view=None):
     if getattr(request,'edit_pass_limit',None) is None:
         from .edit_pass import resolve_edit_pass_limit
         request=resolve_edit_pass_limit(repo,request)
@@ -186,6 +198,11 @@ def preview(repo, request, view=None):
         if skipped:  # roles that no scene of the run calls are neither checked nor listed
             stages=[stage for stage in stages if any(stage in scene_stages(target) for target in targets)]
             result['roles']={name:role for name,role in result['roles'].items() if name in {STAGE_ROLES[stage] for stage in stages}}
+        # Stage auto-retry spec §3: up to one retry for each target with a main-loop stage (the edit loop has none of its
+        # own, but the brief, draft and memory of its scene do); prepare is one target.
+        if request.mode in RETRIED_MODES:
+            result['auto_retries']=1 if request.mode=='prepare' else sum(1 for t in targets if t is not None and scene_stages(t))
+            result['calls']+=result['auto_retries']
         if request.mode in {'scene','remaining'} and request.edit_workflow=='loop':
             result.update(edit_loop_scenes=len(targets),edit_pass_limit=request.edit_pass_limit)
             result['calls']+=(request.edit_pass_limit-1)*len(targets)
@@ -427,6 +444,10 @@ def pending_preview(repo,run):
         settings=get_role_settings(repo,run.story_id)
         result.update(roles={},calls=0,evaluator=None)
         planned=[];evaluated_calls=0;priced_story=repo.get_story(run.story_id)  # BUDGET-001: priced from the same tasks as `calls`
+        # Stage auto-retry spec §3: one retry for each target left with a main-loop stage, unless the run spent it already.
+        result['auto_retries']=len({task.get('scene_id') or 'prepare' for task in tasks
+                                    if task['stage'] in RETRIED_STAGES and not task.get('editor_loop')}-set(run.auto_retried))
+        result['calls']+=result['auto_retries']
         for task in tasks:
             if task['stage']=='evaluate':
                 from ..evaluation.story_adapter import runtime_evaluation_settings, evaluation_calls
