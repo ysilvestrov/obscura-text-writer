@@ -125,6 +125,7 @@ def test_quota_stop(client):
     quota = stopped_run(repo, story, 'memory', {'category': 'quota', 'http_status': 402})
     put(client, story_id=story.id, memory_run_id=quota.id)
     assert wizard_state(repo)['first']['memory'] == {'run_id': quota.id, 'state': 'failed', 'quota': True}
+    assert wizard_state(repo)['first']['proposal_scope'] is None  # no proposal
     assert wizard_state(repo)['first']['next'] == 'topup'
     other = stopped_run(repo, story, 'memory', {'category': 'timeout'})
     put(client, memory_run_id=other.id)
@@ -140,6 +141,55 @@ def test_reopened_mid_chain(client):
     put(client, story_id=story.id, extract_run_id=done.id, step='result')
     state = wizard_state(repo)
     assert state['step'] == 'first' and state['first']['next'] == 'review'
+    assert state['first']['proposal_scope'] == 'all'  # published before the proposal named its scope
+
+
+@pytest.mark.req('LOCATION-ENTRIES')
+def test_proposal_scope_of_a_places_pass(client):
+    """LOCATION-ENTRIES §5: one proposal per book for both scopes; the wizard names which one is pending and reviews only
+    a character proposal: one of places is reviewed on «Локації»."""
+    with_route(client)
+    repo = client.app.state.repo
+    story, scenes = imported_book(repo, PIER)
+    publish_cards(repo, story, [card('A', 'Олена', [])])
+    done = proposal_run(repo, repo.get_story(story.id), scenes, cards=[], casts=[], scope='places')
+    put(client, story_id=story.id, extract_run_id=done.id, step='result')
+    first = wizard_state(repo)['first']
+    assert (first['proposal_pending'], first['proposal_scope'], first['next']) == (False, 'places', 'build')
+
+
+def places_run(repo, story, state):
+    run = Run(id=new_id(), story_id=story.id, request_id='places-' + new_id(), state=state, tasks=[],
+              request=RunRequest(story_id=story.id, mode='character_extract', extract_scope='places'))
+    repo.enqueue_run(run)
+    return run
+
+
+@pytest.mark.req('LOCATION-ENTRIES')
+@pytest.mark.parametrize('state', ['completed', 'failed'])
+def test_a_places_run_is_not_the_wizards_search(client, state):
+    """LOCATION-ENTRIES §5: a finished or stopped pass over places is a `character_extract` run that proposes no cards;
+    the wizard does not take it for its finished or stopped search."""
+    with_route(client)
+    repo = client.app.state.repo
+    story, _ = imported_book(repo, PIER)
+    places_run(repo, story, state)
+    put(client, story_id=story.id)
+    first = wizard_state(repo)['first']
+    assert (first['extract'], first['next']) == (None, 'extract')
+
+
+@pytest.mark.req('LOCATION-ENTRIES')
+def test_the_wizard_waits_for_an_active_places_run(client):
+    """LOCATION-ENTRIES §5: the queue refuses a second `character_extract` while a pass over places runs
+    (`EXTRACT_RUNNING`), so the wizard waits for it instead of offering a search."""
+    with_route(client)
+    repo = client.app.state.repo
+    story, _ = imported_book(repo, PIER)
+    run = places_run(repo, story, 'running')
+    put(client, story_id=story.id)
+    first = wizard_state(repo)['first']
+    assert (first['extract'], first['next']) == ({'run_id': run.id, 'state': 'running', 'quota': False}, 'wait')
 
 
 def test_memory_current_is_result(client):

@@ -422,7 +422,7 @@ def test_view_shows_only_open_conflicts(tmp_path):
     data = client.get(f'/api/stories/{story.id}/locations').json()
     assert card_of(data, kitchen)['conflicts'] == [{'id': 'c1', 'aspect': 'floor', 'entry_id': 'e001', 'text': 'лінолеум',
                                                     'quote': 'покриття підлоги: лінолеум', 'origin': 'imported',
-                                                    'scene_id': None, 'scene_title': None}]
+                                                    'scene_id': None, 'scene_title': None, 'actions': ['keep', 'replace']}]
 
 
 @pytest.mark.req('LOCATION-ENTRIES')
@@ -555,6 +555,69 @@ def test_resolve_refusals(tmp_path, action, cid, status, detail):
     response = client.post(resolve(story, kitchen, cid), json={'action': action, 'expected_revision': rev})
     assert (response.status_code, response.json(), revision(repo, story), stored_cards(repo, story)) == (
         status, {'detail': detail}, rev, before)
+
+
+def refusal_book(tmp_path):
+    """The conflicts of `test_resolve_refusals` and more: c6 from a scene in the trash, c7 whose entry is gone, c8 an
+    imported conflict that names a scene (the import never writes one; the refusal goes by `origin` too)."""
+    client, repo, story, s1, s2 = book(tmp_path)
+    kitchen = lid(story, 'Дім', 'Кухня')
+    s3 = repo.create_scene(story.id, SceneCreate(title='Ніч', beats='Локація: Дім / Кухня', character_ids=[]))
+    anchored = LocationEntry(id='e002', aspect='floor', text='дошки', availability='from_scene', available_from_scene_id=s2.id,
+                             origin='imported')
+    seed(repo, story, kitchen, [timeless(1, 'floor', 'плитка', 'imported'), anchored], [
+        LocationConflict(id='c1', aspect='floor', entry_id='e001', text='лінолеум', quote='лінолеум', origin='imported'),
+        LocationConflict(id='c3', aspect='floor', entry_id='e002', text='лінолеум', quote='лінолеум', scene_id=s1.id, origin='model'),
+        LocationConflict(id='c4', aspect='floor', entry_id='e002', text='мармур', quote='мармур', scene_id=s2.id, origin='model'),
+        LocationConflict(id='c5', aspect='floor', entry_id='e001', text='глина', quote='глина', scene_id='sc_gone', origin='model'),
+        LocationConflict(id='c6', aspect='floor', entry_id='e001', text='килим', quote='килим', scene_id=s3.id, origin='memory'),
+        LocationConflict(id='c7', aspect='floor', entry_id='e009', text='бетон', quote='бетон', scene_id=s1.id, origin='memory'),
+        LocationConflict(id='c8', aspect='floor', entry_id='e001', text='камінь', quote='камінь', scene_id=s1.id, origin='imported')])
+    repo.set_scene_trashed(story.id, s3.id, repo.get_scene(s3.id).revision, False)
+    return client, repo, story, kitchen
+
+
+@pytest.mark.req('LOCATION-ENTRIES')
+def test_view_offers_the_actions_resolve_takes(tmp_path):
+    """Design §6 (PR 3): the view's `actions` follow the refusals of «Змінилось зі сцени» — a conflict from a file, the
+    anchor scene of the existing entry, a scene that is gone or in the trash — and a conflict whose entry is gone keeps
+    only «Лишити наявне»."""
+    client, repo, story, kitchen = refusal_book(tmp_path)
+    data = client.get(f'/api/stories/{story.id}/locations').json()
+    assert {c['id']: c['actions'] for c in card_of(data, kitchen)['conflicts']} == {
+        'c1': ['keep', 'replace'], 'c3': ['keep', 'replace', 'from_scene'], 'c4': ['keep', 'replace'],
+        'c5': ['keep', 'replace'], 'c6': ['keep', 'replace'], 'c7': ['keep'], 'c8': ['keep', 'replace']}
+
+
+@pytest.mark.req('LOCATION-ENTRIES')
+@pytest.mark.parametrize('cid,action,status,detail', [
+    pytest.param('c1', 'from_scene', 400, 'Для розбіжності з файлу немає сцени', id='file'),
+    pytest.param('c8', 'from_scene', 400, 'Для розбіжності з файлу немає сцени', id='file_naming_a_scene'),
+    pytest.param('c4', 'from_scene', 400, 'Сцена розбіжності не пізніша за наявну відомість', id='anchor_scene'),
+    pytest.param('c5', 'from_scene', 400, 'Сцени розбіжності немає', id='gone_scene'),
+    pytest.param('c6', 'from_scene', 400, 'Сцени розбіжності немає', id='trashed_scene'),
+    pytest.param('c7', 'replace', 404, 'Відомість не знайдено', id='gone_entry_replace'),
+    pytest.param('c7', 'from_scene', 404, 'Відомість не знайдено', id='gone_entry_from_scene'),
+])
+def test_an_action_the_view_does_not_offer_is_refused(tmp_path, cid, action, status, detail):
+    client, repo, story, kitchen = refusal_book(tmp_path)
+    rev, before = revision(repo, story), stored_cards(repo, story)
+    response = client.post(resolve(story, kitchen, cid), json={'action': action, 'expected_revision': rev})
+    assert (response.status_code, response.json(), revision(repo, story), stored_cards(repo, story)) == (
+        status, {'detail': detail}, rev, before)
+
+
+@pytest.mark.req('LOCATION-ENTRIES')
+def test_the_offered_from_scene_is_taken(tmp_path):
+    client, repo, story, kitchen = refusal_book(tmp_path)
+    first, second = [scene.id for scene in repo.list_scenes(story.id)][:2]
+    response = client.post(resolve(story, kitchen, 'c3'), json={'action': 'from_scene', 'expected_revision': revision(repo, story)})
+    data = response.json()
+    assert (response.status_code, [c['id'] for c in card_of(data, kitchen)['conflicts']]) == (
+        200, ['c1', 'c4', 'c5', 'c6', 'c7', 'c8'])
+    assert entry_rows_of(data, kitchen) == [('floor', 'плитка', 'timeless', None, 'imported'),
+                                            ('floor', 'лінолеум', 'from_scene', first, 'author'),
+                                            ('floor', 'дошки', 'from_scene', second, 'author')]
 
 
 @pytest.mark.req('LOCATION-ENTRIES')

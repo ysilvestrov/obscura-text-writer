@@ -9,7 +9,7 @@ from ..domain import Scene
 from ..location_entries import ENTRIES_PER_CARD, SINGLE_ASPECTS, current_entries
 from ..location_setting import SettingItem, rerun_setting, retract_reopened, retract_scene
 from ..locations import canonical
-from .locations import StoryLocation, _shown_by_scene, _write, load_locations, view_locations
+from .locations import StoryLocation, load_locations, view_locations, write_cards_in_transaction
 
 SKIP_NO_PLACES, SKIP_NO_PROSE, SKIP_FLASHBACK, SKIP_BIBLE, SKIP_UNCHANGED = (
     'no_places', 'no_prose', 'flashback', 'bible', 'unchanged')
@@ -20,6 +20,15 @@ def setting_key(scene: Scene) -> str | None:
     prose_id=scene.heads.get('prose')
     if not prose_id or not scene.location_ids:return None
     return hashlib.sha256((prose_id+'\n'+','.join(sorted(scene.location_ids))).encode('utf-8')).hexdigest()
+
+
+def waiting_scene_ids(view, story, scene_ids=None) -> list[str]:
+    """Active scenes of the book, in book order, whose `place_setting` runs now (`setting_skip` gives None); with
+    `scene_ids`, only those of them (a gone or trashed one is left out). The plan of the separate run
+    (`generation.setting_plan`) and the count on the «Локації» page (`locations_view`) both read this list."""
+    scenes = view.list_scenes(story.id)
+    wanted = None if scene_ids is None else set(scene_ids)
+    return [s.id for s in scenes if (wanted is None or s.id in wanted) and setting_skip(view, story, s) is None]
 
 
 def setting_skip(view, story, scene: Scene) -> str | None:
@@ -129,19 +138,15 @@ def apply_scene_setting(repo, story_id: str, scene_id: str, items: Sequence[Sett
             kept.append(item)
         outcome=rerun_setting(list(fresh.values()),scene_id,positions,prose,places,refs,kept,
                               lambda prefix:prefix+secrets.token_hex(12),watchers=_watchers(scenes))
-        changed=[card for card in outcome.cards if card!=fresh[card.id]]
-        over=next((card for card in changed if len(card.entries)>ENTRIES_PER_CARD),None)
-        if over is not None:   # a defence behind the rule's cap: nothing is written, the transaction rolls back
-            raise ValueError(f'Картка {over.id} перевищила б межу {ENTRIES_PER_CARD} відомостей')
-        before=_shown_by_scene(db,story_id)
-        for card in changed:_write(db,card)
-        after=_shown_by_scene(db,story_id)
+        # A changed card over the cap is a defence behind the rule's cap: nothing is written, the transaction rolls back.
+        changed,dependent=write_cards_in_transaction(
+            repo,db,story_id,outcome.cards,
+            refused=lambda card:f'Картка {card.id} перевищила б межу {ENTRIES_PER_CARD} відомостей')
         repo._save_scene(db,scene.model_copy(update={'place_setting_key':key}))
         _reopen(repo,db,scenes,outcome.reopened_scene_ids)
-        if changed:repo._save_story(db,story.model_copy(update={'revision':story.revision+1}))
     return {'added':outcome.added,'repeats':outcome.repeats,'conflicts':outcome.conflicts,
             'dropped':outcome.dropped+len(items)-len(kept),'over_cap':outcome.over_cap,
-            'dependent_scene_ids':[id for id in after if after[id]!=before.get(id)],'changed':bool(changed),'stale':False}
+            'dependent_scene_ids':dependent,'changed':bool(changed),'stale':False}
 
 
 def _watchers(scenes: Sequence[Scene]) -> dict[str,list[str]]:
@@ -161,26 +166,22 @@ def _reopen(repo, db, scenes: Sequence[Scene], scene_ids: Sequence[str]):
 
 def clear_scene_setting(repo, story_id: str, scene_id: str) -> dict:
     """LOCATION-ENTRIES (design §4.2): a scene that had the stage applied (`place_setting_key`) and now skips it with
-    `no_places`, `flashback` or `bible` loses its traces as at the start of a rerun (`retract_scene`: its sources, its
-    open conflicts, entries left without sources with their conflicts). One BEGIN IMMEDIATE transaction on fresh state:
+    `no_places`, `flashback` or `bible` loses its traces as at the start of a rerun (`retract_scene`: its stage sources
+    and open stage conflicts — those accepted from the pass stay — entries left without sources with their conflicts). One BEGIN IMMEDIATE transaction on fresh state:
     the changed cards and `place_setting_key=None` are written, also for the other scenes whose open conflicts went with
-    a purged entry and the active keyed scenes in the merge group of a withdrawn open conflict of this scene
+    a purged entry and the active keyed scenes in the merge group of a withdrawn open stage conflict of this scene
     (`retract_reopened`), so their stage runs again; the story revision moves on by one only when a card
     changed; the scene's revision and heads stay. `dependent_scene_ids` as in `change_locations`."""
     with repo.db.connection() as db:
         db.execute('BEGIN IMMEDIATE')
-        story=repo._active_story(db,story_id)
+        repo._active_story(db,story_id)
         try:scene=repo._active_scene(db,scene_id)
         except KeyError as error:raise SceneGone(*error.args) from None
         if scene.story_id!=story_id:raise KeyError('Сцена належить іншому твору')
         scenes=[Scene.model_validate_json(r[0]) for r in db.execute('SELECT payload FROM scenes WHERE story_id=?',(story_id,))]
         positions={s.id:s.position for s in scenes if not s.trashed_at}
         fresh=load_locations(db,story_id)
-        changed=[card for card in _retracted(fresh,scene_id,positions).values() if card!=fresh[card.id]]
-        before=_shown_by_scene(db,story_id)
-        for card in changed:_write(db,card)
-        after=_shown_by_scene(db,story_id)
+        changed,dependent=write_cards_in_transaction(repo,db,story_id,list(_retracted(fresh,scene_id,positions).values()))
         if scene.place_setting_key is not None:repo._save_scene(db,scene.model_copy(update={'place_setting_key':None}))
         _reopen(repo,db,scenes,retract_reopened(list(fresh.values()),scene_id,positions,watchers=_watchers(scenes)))
-        if changed:repo._save_story(db,story.model_copy(update={'revision':story.revision+1}))
-    return {'changed':bool(changed),'dependent_scene_ids':[id for id in after if after[id]!=before.get(id)]}
+    return {'changed':bool(changed),'dependent_scene_ids':dependent}

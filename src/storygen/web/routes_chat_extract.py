@@ -1,4 +1,6 @@
 """CHARACTER-EXTRACT-S17–S19 (ONBOARDING-CLAUDE §3, §3а): the chat runs the character search and the memory of a range."""
+from typing import Literal
+
 from fastapi import APIRouter, Query, Request
 from fastapi.responses import JSONResponse
 from pydantic import Field, model_validator
@@ -14,6 +16,7 @@ class ChatSessionOpen(DomainModel):
     group_words: int | None = Field(default=None, ge=1000, le=20000, strict=True)
     extract_plan_fingerprint: str = Field(pattern=r'^[0-9a-f]{64}$')
     restart: bool = False
+    scope: Literal['all', 'places'] = 'all'  # LOCATION-ENTRIES §5: the pass over places only
 
     @model_validator(mode='after')
     def both_ends(self):
@@ -25,10 +28,11 @@ class ChatSessionOpen(DomainModel):
 
 @router.post('/api/stories/{story_id}/character-extract/chat-session')
 def open_chat_session(story_id: str, body: ChatSessionOpen, request: Request):
-    """Open the chat search over the plan the author saw, or continue the unfinished one over the same range."""
+    """Open the chat search over the plan the author saw, or continue the unfinished one over the same range and scope."""
     from ..application.chat_extract import open_session
     return open_session(request.app.state.repo, story_id, from_scene_id=body.from_scene_id, until_scene_id=body.until_scene_id,
-                        group_words=body.group_words, plan_fingerprint=body.extract_plan_fingerprint, restart=body.restart)
+                        group_words=body.group_words, plan_fingerprint=body.extract_plan_fingerprint, restart=body.restart,
+                        scope=body.scope)
 
 
 class ChatExtractResult(DomainModel):

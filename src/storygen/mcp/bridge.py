@@ -28,6 +28,7 @@ from .. import paths
 from ..characters.extract_plan import EXTRACT_PLAN_CHANGED, EXTRACT_PROSE_CHANGED
 from ..generation.entities_plan import ENTITIES_PLAN_CHANGED
 from ..generation.memory_build import MEMORY_PLAN_CHANGED
+from ..generation.setting_plan import SETTING_PLAN_CHANGED
 from ..publication_models import PublicationData
 from . import character_changes
 from .edition import edition_refusal
@@ -53,7 +54,7 @@ MATERIALS = ('plan', 'brief', 'draft', 'prose', 'memory')
 STAGES = ('brief', 'edit', 'memory', 'place_setting', 'memory_entities', 'character_extract')
 STORY_STAGES = ('memory_entities', 'character_extract')  # walk a story: story_id, never scene_id
 RUN_ACTIONS = ('brief', 'draft', 'edit', 'memory', 'publication_suggest', 'audit', 'rebuild_memory', 'character_extract',
-               'memory_entities', 'memory_facts', 'fact_check')
+               'memory_entities', 'memory_facts', 'fact_check', 'place_setting')
 CHAT_WRITES = 'Твір у режимі «пише чат»: напишіть текст самі (get_stage_task, save_draft)'
 AUDIT_FINGERPRINT = 'Для запуску audit передайте plan_fingerprint із показаного авторові перегляду (start_run без confirm)'
 UNTIL_REBUILD_ONLY = 'until_scene_id задається лише для rebuild_memory і character_extract'
@@ -66,11 +67,19 @@ CHAT_EXTRACT_FINGERPRINT = ('Для відкриття пошуку переда
                             '(open_character_search без confirm)')
 CHAT_EXTRACT_STALE = ('План пошуку змінився після перегляду: викличте open_character_search без confirm, покажіть авторові '
                       'новий перегляд і повторіть з його plan_fingerprint')
-CHAT_EXTRACT_PROSE = ('Проза сцени, яку пошук ще не прочитав, змінилася: відкрийте пошук заново — open_character_search без '
-                      'confirm, згода автора, потім з confirm=true, plan_fingerprint і restart=true')
+CHAT_EXTRACT_PROSE = ('Проза сцени, яку пошук ще не прочитав, змінилася: відкрийте пошук заново — open_character_search(scope={scope}) '
+                      'без confirm, згода автора, потім з confirm=true, plan_fingerprint і restart=true')
 MEMORY_RESULT_SCENE = 'Зберігайте пам’ять зі scene_id із завдання (get_stage_task дає його в scene_id)'
 EXTRACT_PLAN_STALE = ('План пошуку персонажів змінився після перегляду: викличте start_run без confirm, покажіть авторові новий '
                       'перегляд і дочекайтеся згоди')
+SCOPE_EXTRACT_ONLY = 'scope задається лише для character_extract'
+SETTING_FINGERPRINT = 'Для запуску place_setting передайте plan_fingerprint із показаного авторові перегляду (start_run без confirm)'
+SETTING_PLAN_STALE = ('План запису обстановки змінився після перегляду: викличте start_run без confirm, покажіть авторові новий '
+                      'перегляд і дочекайтеся згоди')
+# LOCATION-ENTRIES §4.1: the skips whose task removes what an earlier `place_setting` of the scene wrote.
+WAITING_SHOWN = 10  # LOCATION-ENTRIES: the waiting scene ids `next_steps` names; the rest are counted («і ще N»)
+SETTING_TRACES = {'no_places': 'Сцена тепер без місць', 'flashback': 'Сцена тепер флешбек',
+                  'bible': 'Твір тепер біблія серії'}
 ENTITIES_FINGERPRINT = 'Для запуску memory_entities передайте plan_fingerprint із показаного авторові перегляду (start_run без confirm)'
 ENTITIES_PLAN_STALE = ('План розмітки сутностей змінився після перегляду: викличте start_run без confirm, покажіть авторові новий '
                        'перегляд і дочекайтеся згоди')
@@ -90,7 +99,7 @@ NOT_PROOF = 'Порожній список не доводить, що супе�
 MEMORY_NOTHING = 'Усі сцени вже мають чинну пам’ять: будувати нічого'
 OUTLINE_DRAFT_ONLY = 'Варіант конспекту — лише для етапу чернетки'
 AUTHOR_RUNS = ('Твір у режимі «Пишу сам»: прозу пише автор, а з чату Obscura запускає лише перевірку зв’язків, пошук '
-               'персонажів, розмітку сутностей пам’яті, доповнення пам’яті й перевірку фактів. Завдання й пам’ять сцени проходьте з чату: get_stage_task(stage=brief) чи get_stage_task(stage=memory) '
+               'персонажів, розмітку сутностей пам’яті, запис обстановки сцен, доповнення пам’яті й перевірку фактів. Завдання й пам’ять сцени проходьте з чату: get_stage_task(stage=brief) чи get_stage_task(stage=memory) '
                'і save_stage_result; або автор перемикає режим твору в налаштуваннях Obscura')
 MEMORY_CHAT_PATH = ('Твір у режимі «пише чат»: Obscura не запускає побудову пам’яті. Проходьте сцени по черзі з чату: '
                     'get_stage_task(stage=memory) і save_stage_result; або автор перемикає режим твору в налаштуваннях Obscura')
@@ -148,12 +157,15 @@ INSTRUCTIONS = ('Obscura — локальний редактор історій.
                 'result_format → save_stage_result з task_fingerprint; інструкції чернетки — поле instructions у get_scene_context. '
                 'place_setting — стала обстановка місць сцени (підлога, стіни, меблі) з її прози в картки локацій; це окреме завдання '
                 'після пам’яті сцени, яке пропонує next_steps; skipped у завданні — етап для сцени не потрібен (message каже чому). '
+                'Сцени, що чекають на обстановку (етап ще не проходив або має пройти знову), записує start_run(action=place_setting): '
+                'без scene_id, у будь-якому режимі, перегляд без confirm, згода автора, запуск із plan_fingerprint; у режимах «chat» і '
+                '«author» чат може пройти їх і сам завданнями get_stage_task(stage=place_setting) — їх називає next_steps. '
                 'Режим твору (writing_mode у get_story): «chat» — тексти пише чат; «obscura» — тексти пишуть моделі Obscura, '
                 'і save_draft та етапи з чату відхиляються, а етап чи пропозицію картки запускає start_run (спершу перегляд без confirm, '
                 'запуск — лише після згоди автора; стан — get_run). Перевірку зв’язків Ревізором (start_run з action=audit: сцена зі '
                 'scene_id або вся книга без нього) можна запускати в будь-якому режимі, бо Ревізор не пише тексту твору. '
                 '«author» («Пишу сам») — прозу пише автор: чат читає контекст, проходить з чату завдання й пам’ять сцени '
-                '(get_stage_task і save_stage_result для brief, memory і place_setting) і запускає перевірку зв’язків, пошук персонажів, розмітку сутностей пам’яті, доповнення пам’яті й перевірку фактів, '
+                '(get_stage_task і save_stage_result для brief, memory і place_setting) і запускає перевірку зв’язків, пошук персонажів, розмітку сутностей пам’яті, запис обстановки сцен, доповнення пам’яті й перевірку фактів, '
                 'але save_draft, редактура й інші запуски start_run відхиляються. '
                 'Режим змінює лише автор у налаштуваннях твору. '
                 'Готовий рукопис (.docx, .md, .txt): import_manuscript без confirm — перегляд сцен, показати авторові, потім з confirm=true '
@@ -163,6 +175,10 @@ INSTRUCTIONS = ('Obscura — локальний редактор історій.
                 'start_run(action=character_extract) — перегляд без confirm, згода автора, запуск із plan_fingerprint (у будь-якому режимі); '
                 'коли запуск завершено, перегляньте пропозицію в get_run і прийміть вибране через accept_character_proposal '
                 '(спершу без confirm, потім з confirm=true). '
+                'Прохід лише по місцях — start_run(action=character_extract, scope=places) або open_character_search(scope=places): '
+                'модель чи чат читає прозу й плани сцен і пропонує місця сцен, відомості обстановки місць (entries) і розбіжності '
+                '(conflicts), без карток персонажів; вибране приймає accept_character_proposal(entries, conflicts). Пропозиція одна на '
+                'книгу: get_run показує її proposal_scope. '
                 'Старі записи пам’яті без учасників і локацій розмічає start_run(action=memory_entities): без scene_id, у будь-якому '
                 'режимі, перегляд без confirm, згода автора, запуск із plan_fingerprint, результат у get_run (memory_entities.summary); '
                 'розмітку можна зробити й самим чатом: get_stage_task(stage=memory_entities, story_id, after?) → відповідь у '
@@ -1360,7 +1376,10 @@ def build_server(http: httpx.Client | None, client_name: str | None = None, *, c
             task = send('GET', f'/api/stories/{identifier(story_id)}/character-extract/chat-task',
                         params={'offset': offset, 'max_chars': max_chars})
             if task.status_code == 409 and EXTRACT_PROSE_CHANGED in _original(task):
-                raise ToolError(CHAT_EXTRACT_PROSE)  # not start_run: that is the paid model search
+                # not start_run: that is the paid model search; the session is reopened with its own scope (LOCATION-ENTRIES §5)
+                session = request('POST', f'/api/stories/{identifier(story_id)}/character-extract/preview',
+                                  json={'executor': 'chat'}).get('chat_session') or {}
+                raise ToolError(CHAT_EXTRACT_PROSE.format(scope=repr(session.get('scope', 'all'))))
             if task.status_code >= 400:
                 edition_check(task)
                 raise ToolError(f'Obscura відповіла {task.status_code}: {_detail(task)}')
@@ -1419,14 +1438,16 @@ def build_server(http: httpx.Client | None, client_name: str | None = None, *, c
         return None if nanos is None else f'{int(nanos) / 1_000_000_000:.4f}'
 
     def extract_run(story: str, scene_id: str | None, confirm: bool, budget_limit_usd: str | None, plan_fingerprint: str | None,
-                    group_words: int | None, scene_range: tuple[str, str] | None = None) -> dict[str, Any]:
+                    group_words: int | None, scene_range: tuple[str, str] | None = None, scope: str = 'all') -> dict[str, Any]:
         """R-51: the preview of a character search and, with consent, its launch; the plan fingerprint is the consent.
-        ONBOARDING §5: `scene_range` (from, until) limits the search to those scenes."""
+        ONBOARDING §5: `scene_range` (from, until) limits the search to those scenes. LOCATION-ENTRIES §5: `scope='places'`
+        is the pass over places only; `all` sends no scope, as before it."""
         if scene_id is not None:
             raise ToolError('character_extract стосується твору: не передавайте scene_id')
         span = {'from_scene_id': scene_range[0], 'until_scene_id': scene_range[1]} if scene_range else {}
+        scoped = {'scope': scope} if scope != 'all' else {}
         ready = request('POST', f'/api/stories/{story}/character-extract/preview',
-                        json={**({} if group_words is None else {'group_words': group_words}), **span})
+                        json={**({} if group_words is None else {'group_words': group_words}), **span, **scoped})
         budget = request('GET', f'/api/stories/{story}/budget')
         policy = budget.get('policy') or {}
         reason = ready.get('reason')
@@ -1436,7 +1457,7 @@ def build_server(http: httpx.Client | None, client_name: str | None = None, *, c
                    'scenes_count': ready.get('scenes_count'), 'skipped': ready.get('skipped') or [],
                    'calls_bound': ready.get('calls_bound'), 'cost': ready.get('cost'), 'cards_count': ready.get('cards_count'),
                    'has_protagonist': ready.get('has_protagonist'), 'pending_proposal': ready.get('pending_proposal'),
-                   'plan_fingerprint': ready.get('plan_fingerprint'),
+                   'plan_fingerprint': ready.get('plan_fingerprint'), 'scope': scope,
                    'budget': {'limit_usd': usd(budget.get('limit_nanos')), 'spent_usd': usd(budget.get('exposure_nanos')),
                               'available_usd': usd(budget.get('available_nanos')),
                               'default_run_limit_usd': usd(policy.get('default_run_limit_nanos'))}}
@@ -1450,6 +1471,8 @@ def build_server(http: httpx.Client | None, client_name: str | None = None, *, c
         if plan_fingerprint != ready.get('plan_fingerprint'):
             raise ToolError(EXTRACT_PLAN_STALE)
         body: dict[str, Any] = {'story_id': story, 'mode': 'character_extract', 'extract_plan_fingerprint': plan_fingerprint}
+        if scope != 'all':
+            body['extract_scope'] = scope
         if scene_range:
             body.update(extract_from_scene_id=scene_range[0], extract_until_scene_id=scene_range[1])
         if group_words is not None:
@@ -1505,6 +1528,45 @@ def build_server(http: httpx.Client | None, client_name: str | None = None, *, c
         run = queued.json()
         return {'started': True, 'run_id': run['id'], 'state': run['state'], 'preview': preview}
 
+    def setting_run(story: str, scene_id: str | None, confirm: bool, budget_limit_usd: str | None,
+                    plan_fingerprint: str | None) -> dict[str, Any]:
+        """LOCATION-ENTRIES §4.1 «Окремий запуск»: the preview of the place setting of the scenes waiting for it and, with
+        consent, its launch; the plan fingerprint is the consent. The stage writes no text of the book, so any mode."""
+        if scene_id is not None:
+            raise ToolError('place_setting стосується твору: не передавайте scene_id')
+        ready = request('POST', f'/api/stories/{story}/place-setting/preview')
+        budget = request('GET', f'/api/stories/{story}/budget')
+        policy = budget.get('policy') or {}
+        reason = ready.get('reason')
+        hint = edition_hint(reason) if isinstance(reason, str) and edition_refusal(reason, '') else None
+        scene_ids = ready.get('scene_ids') or []
+        preview = {'ready': ready.get('ready'), 'reason': hint or reason, 'roles': ready.get('roles') or {},
+                   'warnings': ready.get('warnings') or [], 'scene_ids': scene_ids, 'scenes_count': len(scene_ids),
+                   'calls': ready.get('calls'), 'cost': ready.get('cost'), 'plan_fingerprint': ready.get('plan_fingerprint'),
+                   'budget': {'limit_usd': usd(budget.get('limit_nanos')), 'spent_usd': usd(budget.get('exposure_nanos')),
+                              'available_usd': usd(budget.get('available_nanos')),
+                              'default_run_limit_usd': usd(policy.get('default_run_limit_nanos'))}}
+        if not confirm:
+            return {'started': False, 'preview': preview,
+                    'message': 'Покажіть перегляд авторові; запуск — лише після його згоди, викликом з confirm=true і plan_fingerprint'}
+        if not plan_fingerprint:
+            raise ToolError(SETTING_FINGERPRINT)
+        if not ready.get('ready'):
+            raise ToolError(hint or f"Запуск не готовий: {reason}")
+        if plan_fingerprint != ready.get('plan_fingerprint'):
+            raise ToolError(SETTING_PLAN_STALE)
+        body: dict[str, Any] = {'story_id': story, 'mode': 'place_setting', 'setting_plan_fingerprint': plan_fingerprint}
+        if budget_limit_usd is not None:
+            body['budget_limit_usd'] = budget_limit_usd
+        queued = send('POST', '/api/runs', json={'request_id': 'mcp-' + uuid.uuid4().hex, 'request': body})
+        if queued.status_code == 409 and SETTING_PLAN_CHANGED in _original(queued):
+            raise ToolError(SETTING_PLAN_STALE)
+        if queued.status_code >= 400:
+            edition_check(queued)
+            raise ToolError(f'Obscura відповіла {queued.status_code}: {_detail(queued)}')
+        run = queued.json()
+        return {'started': True, 'run_id': run['id'], 'state': run['state'], 'preview': preview}
+
     def fact_run(action: str, story: str, scene_id: str | None, confirm: bool, budget_limit_usd: str | None,
                  plan_fingerprint: str | None) -> dict[str, Any]:
         """The preview of a memory supplement or a fact check and, with consent, its launch; the plan fingerprint is the
@@ -1547,7 +1609,8 @@ def build_server(http: httpx.Client | None, client_name: str | None = None, *, c
                   budget_limit_usd: str | None = None, plan_fingerprint: str | None = None,
                   selection_key: str | None = None, group_words: int | None = None,
                   draft_variant: Literal['prose', 'outline'] | None = None,
-                  until_scene_id: str | None = None, from_scene_id: str | None = None) -> dict[str, Any]:
+                  until_scene_id: str | None = None, from_scene_id: str | None = None,
+                  scope: Literal['all', 'places'] | None = None) -> dict[str, Any]:
         """Запустити моделлю Obscura один етап сцени (brief, draft, edit, memory), побудову пам'яті книги (rebuild_memory),
         пропозицію картки публікації
         (publication_suggest, без scene_id) або перевірку зв'язків Ревізором (audit: зі scene_id — одна сцена, без нього —
@@ -1572,7 +1635,14 @@ def build_server(http: httpx.Client | None, client_name: str | None = None, *, c
         scenes_count, skipped, calls_bound, cost, cards_count, has_protagonist, pending_proposal і plan_fingerprint; запуск —
         лише з plan_fingerprint (і тим самим group_words, 1000–20000 слів на групу, якщо його задано) із показаного перегляду.
         from_scene_id і until_scene_id (обидва) обмежують пошук цими сценами включно, напр. першими розділами.
-        Результат — get_run, прийняття — accept_character_proposal.
+        Результат — get_run, прийняття — accept_character_proposal. scope='places' — прохід лише по місцях: модель читає прозу
+        й плани сцен і пропонує місця сцен, відомості обстановки місць (entries) і розбіжності з наявними (conflicts), без
+        карток персонажів і складу сцен; scope='all' (типово) — пошук персонажів і місць, як раніше. Пропозиція одна на книгу:
+        новий пошук будь-якого scope робить попередню неприйнятою (pending_proposal у перегляді).
+        place_setting (без scene_id; у будь-якому режимі твору, бо обстановка не пише тексту книги): модель ролі «Пам'ять»
+        записує сталу обстановку місць у картки локацій для сцен, що чекають на неї (етап після пам'яті ще не проходив або має
+        пройти знову). Перегляд має scene_ids, scenes_count, calls, cost і plan_fingerprint; запуск — лише з plan_fingerprint
+        із показаного перегляду й згодою автора. Збій сцени — попередження в get_run (warning), запуск іде далі.
         memory_entities (без scene_id; у будь-якому режимі твору, бо розмітка не пише тексту книги): модель ролі «Пам'ять» читає
         тексти й цитати старих записів пам'яті, імена карток і назви локацій та ставить записам учасників і локації; наявну
         розмітку не стирає. Перегляд має records_count, groups_count, skipped, calls_bound, cost, cards_count, locations_count і
@@ -1597,11 +1667,15 @@ def build_server(http: httpx.Client | None, client_name: str | None = None, *, c
             raise ToolError(FROM_EXTRACT_ONLY)
         if action == 'character_extract' and (from_scene_id is None) != (until_scene_id is None):
             raise ToolError(EXTRACT_BOTH_ENDS)
+        if scope is not None and action != 'character_extract':
+            raise ToolError(SCOPE_EXTRACT_ONLY)  # LOCATION-ENTRIES §5
         until = identifier(until_scene_id) if until_scene_id is not None else None
         story = identifier(story_id)
         if action == 'character_extract':
             return extract_run(story, scene_id, confirm, budget_limit_usd, plan_fingerprint, group_words,
-                               (identifier(from_scene_id), until) if from_scene_id is not None else None)
+                               (identifier(from_scene_id), until) if from_scene_id is not None else None, scope or 'all')
+        if action == 'place_setting':
+            return setting_run(story, scene_id, confirm, budget_limit_usd, plan_fingerprint)
         if action == 'memory_entities':
             return entities_run(story, scene_id, confirm, budget_limit_usd, plan_fingerprint)
         if action in FACT_RUNS:
@@ -1715,8 +1789,10 @@ def build_server(http: httpx.Client | None, client_name: str | None = None, *, c
     @server.tool()
     def get_run(run_id: str, cancel: bool = False) -> dict[str, Any]:
         """Стан запуску Obscura: state (queued, running, completed, failed, cancelled…), помилка, спроби (state, error,
-        result_version_id), для character_extract — блок character_extract (phase, calls_made, groups_pending і пропозиція
-        персонажів і місць сцен, поки її можна прийняти), для memory_entities — блок memory_entities (phase, calls_made,
+        result_version_id), для character_extract — блок character_extract (scope запуску, phase, calls_made, groups_pending
+        і пропозиція персонажів і місць сцен, поки її можна прийняти; proposal_scope — її scope: для places пропозиція має
+        entries — відомості обстановки місць (id pe<N>, scene_id, path, aspect, text, quote, source prose|plan, sources,
+        selected — чи вибрана типово) і conflicts — розбіжності з наявними відомостями (id pc<N>)), для memory_entities — блок memory_entities (phase, calls_made,
         groups_pending і summary: marked, nothing_found, skipped, partial, calls, cost_usd), для memory_facts і
         fact_check — блок із тією самою назвою (phase, calls_made, summary; partial — запуск зупинено раніше, partial_scenes —
         скільки сцен перевірено не повністю: не кажіть «перевірено повністю», якщо їх більше за 0), для publication_suggest — актуальні пропозиції картки, для audit — область (audit_scope) і
@@ -1741,15 +1817,16 @@ def build_server(http: httpx.Client | None, client_name: str | None = None, *, c
         if mode == 'character_extract':
             # R-51: the proposal belongs to this run only while it is the book's current one; a newer run supersedes it.
             checkpoint = run.get('checkpoint') or {}
-            proposal = None
+            proposal = scope = None
             found = send('GET', f"/api/stories/{identifier(run['story_id'])}/character-proposal")
             if found.status_code == 200 and found.json().get('run_id') == run['id']:
-                proposal = found.json().get('proposal')
+                proposal, scope = found.json().get('proposal'), found.json().get('scope')
             # Phase `done` keeps no running state: the calls are those of the published proposal.
             calls_made = (checkpoint.get('state') or checkpoint.get('proposal') or {}).get('calls')
-            result['character_extract'] = {'phase': checkpoint.get('phase'), 'calls_made': calls_made,
+            result['character_extract'] = {'scope': run['request'].get('extract_scope', 'all'),
+                                           'phase': checkpoint.get('phase'), 'calls_made': calls_made,
                                            'groups_pending': len(checkpoint['pending']) if 'pending' in checkpoint else None,
-                                           'proposal': proposal}
+                                           'proposal': proposal, 'proposal_scope': scope}
         if mode == 'memory_entities':
             # MEMORY-ENTITIES-S08: phase `marking` counts calls in the checkpoint, phase `done` keeps them in the summary.
             checkpoint = run.get('checkpoint') or {}
@@ -1771,23 +1848,27 @@ def build_server(http: httpx.Client | None, client_name: str | None = None, *, c
     @server.tool()
     def open_character_search(story_id: str, from_scene_id: str | None = None, until_scene_id: str | None = None,
                               group_words: int | None = None, restart: bool = False, plan_fingerprint: str | None = None,
-                              confirm: bool = False) -> dict[str, Any]:
+                              confirm: bool = False, scope: Literal['all', 'places'] = 'all') -> dict[str, Any]:
         """Пошук персонажів самим чатом (без моделі Obscura й без грошей), у будь-якому режимі твору. Без confirm — перегляд:
         групи сцен, пропущені сцени, межа завдань, plan_fingerprint і наявна сесія chat_session; покажіть його авторові. З його
         згоди — той самий виклик з confirm=true і plan_fingerprint відкриває сесію; незавершена сесія над тим самим діапазоном
-        продовжується з місця зупинки, restart=true починає заново. Діапазон — обидві межі from_scene_id і until_scene_id або
-        жодної (уся книга). Далі: get_stage_task(stage=character_extract, story_id) і save_stage_result, доки done не стане true."""
+        і scope продовжується з місця зупинки, restart=true починає заново. Діапазон — обидві межі from_scene_id і until_scene_id або
+        жодної (уся книга). scope='places' — прохід лише по місцях (проза й плани сцен; місця, відомості обстановки й
+        розбіжності, без карток персонажів), як start_run(action=character_extract, scope='places'). Далі:
+        get_stage_task(stage=character_extract, story_id) і save_stage_result, доки done не стане true."""
         story = identifier(story_id)
         if (from_scene_id is None) != (until_scene_id is None):
             raise ToolError(EXTRACT_BOTH_ENDS)
         span = {'from_scene_id': from_scene_id, 'until_scene_id': until_scene_id} if from_scene_id else {}
         words = {} if group_words is None else {'group_words': group_words}
-        ready = request('POST', f'/api/stories/{story}/character-extract/preview', json={**words, **span, 'executor': 'chat'})
+        scoped = {'scope': scope} if scope != 'all' else {}  # `all` sends no scope, as before LOCATION-ENTRIES
+        ready = request('POST', f'/api/stories/{story}/character-extract/preview',
+                        json={**words, **span, **scoped, 'executor': 'chat'})
         preview = {'ready': ready.get('ready'), 'reason': ready.get('reason'), 'groups_count': len(ready.get('groups') or []),
                    'scenes_count': ready.get('scenes_count'), 'skipped': ready.get('skipped') or [],
                    'calls_bound': ready.get('calls_bound'), 'cards_count': ready.get('cards_count'),
                    'has_protagonist': ready.get('has_protagonist'), 'pending_proposal': ready.get('pending_proposal'),
-                   'plan_fingerprint': ready.get('plan_fingerprint'), 'chat_session': ready.get('chat_session')}
+                   'plan_fingerprint': ready.get('plan_fingerprint'), 'scope': scope, 'chat_session': ready.get('chat_session')}
         if not confirm:
             return {'opened': False, 'preview': preview,
                     'message': 'Покажіть перегляд авторові; відкриття — лише після його згоди, викликом з confirm=true і plan_fingerprint'}
@@ -1798,7 +1879,7 @@ def build_server(http: httpx.Client | None, client_name: str | None = None, *, c
         if plan_fingerprint != ready.get('plan_fingerprint'):
             raise ToolError(CHAT_EXTRACT_STALE)
         response = send('POST', f'/api/stories/{story}/character-extract/chat-session',
-                        json={**words, **span, 'extract_plan_fingerprint': plan_fingerprint, 'restart': restart})
+                        json={**words, **span, **scoped, 'extract_plan_fingerprint': plan_fingerprint, 'restart': restart})
         if response.status_code == 409 and EXTRACT_PLAN_CHANGED in _original(response):
             raise ToolError(CHAT_EXTRACT_STALE)
         if response.status_code >= 400:
@@ -1849,19 +1930,23 @@ def build_server(http: httpx.Client | None, client_name: str | None = None, *, c
     def accept_character_proposal(story_id: str, run_id: str, fingerprint: str, cards: list[dict[str, Any]] | None = None,
                                   name_updates: list[dict[str, Any]] | None = None, protagonist: bool = False,
                                   casts: list[str] | None = None, locations: list[dict[str, Any]] | None = None,
+                                  entries: list[str] | None = None, conflicts: list[str] | None = None,
                                   confirm: bool = False) -> dict[str, Any]:
         """Прийняти вибране з пропозиції персонажів і місць завершеного запуску character_extract (run_id і
         proposal.fingerprint — з get_run). cards — [{key, names}]: нові картки за key із пропозиції, names — імена, які автор
         лишає; name_updates — [{card_id, names}]: нові імена наявних карток; protagonist=true — позначити головного героя;
         casts — scene_id сцен, чий склад із пропозиції приймаємо; locations — [{scene_id, places}]: місця сцени за шляхами
-        (path) з пункту proposal.locations цієї сцени. Усе, що не вибрано, лишається не прийнятим. Без confirm нічого не пише:
+        (path) з пункту proposal.locations цієї сцени; entries — id відомостей обстановки (pe<N>) і conflicts — id
+        розбіжностей (pc<N>) з пропозиції scope='places' (передайте id, які вибрав автор, — типово ті, де selected=true; без них нічого не приймається; розбіжність із відомістю цієї
+        самої пропозиції приймається лише разом із нею). Усе, що не вибрано, лишається не прийнятим. Без confirm нічого не пише:
         повертає, що буде застосовано й пропущено (applied, skipped, changed_card_ids, changed_scene_ids,
         changed_location_ids, stale_memory_scenes) — покажіть це авторові; запис — лише після його згоди, викликом з
         confirm=true. Прийняття одне, однією транзакцією; пам'ять сцен зі зміненим складом чи місцями (stale_memory_scenes)
         після цього варто перебудувати. Грошей не коштує."""
         story = identifier(story_id)
         body = {'run_id': identifier(run_id), 'fingerprint': fingerprint, 'cards': cards or [], 'name_updates': name_updates or [],
-                'protagonist': protagonist, 'casts': casts or [], 'locations': locations or []}
+                'protagonist': protagonist, 'casts': casts or [], 'locations': locations or [],
+                'entries': entries or [], 'conflicts': conflicts or []}
         result = request('POST', f'/api/stories/{story}/character-proposal/accept', json={**body, 'dry_run': not confirm})
         if not confirm:
             return {'accepted': False, 'preview': result,
@@ -1874,15 +1959,44 @@ def build_server(http: httpx.Client | None, client_name: str | None = None, *, c
         context = request('GET', f'/api/scenes/{identifier(scene_id)}/writing-context')
         story_id = identifier(context['story_id'])
         url = f"{base()}/stories/{story_id}?scene={scene_id}&material=draft"
-        mode = request('GET', f'/api/stories/{story_id}')['story'].get('writing_mode')
+        story = request('GET', f'/api/stories/{story_id}')
+        mode = story['story'].get('writing_mode')
         obscura_writes = mode == 'obscura'
 
         def place_setting(number: int) -> str:
-            # LOCATION-ENTRIES (design §4.1): a scene with places whose stage would run (`place_setting_skip` is None).
-            if context['place_setting_skip'] is not None:
-                return ''
-            return (f"\n{number}. Після пам’яті сцени запишіть сталу обстановку її місць у картки локацій: "
-                    f"get_stage_task(stage='place_setting', scene_id='{scene_id}') і save_stage_result.")
+            """LOCATION-ENTRIES (design §4.1): the place setting of this scene and of the scenes waiting for it. The chat
+            («chat», «Пишу сам») takes the tasks itself, and the task of a keyed scene that now skips the stage as
+            `no_places`, `flashback` or `bible` removes its traces; in «obscura» the separate run writes the waiting ones, and the
+            memory stage of such a keyed scene, followed by its `place_setting`, removes its traces."""
+            waiting = request('GET', f'/api/stories/{story_id}/locations')['waiting_scene_ids']
+            lines = []
+            skip = context['place_setting_skip']
+            keyed = next((item.get('place_setting_key') for item in story['scenes'] if item['id'] == scene_id), None)
+            traces = skip in SETTING_TRACES and keyed is not None
+            if obscura_writes:
+                # The bridge refuses the chat's stage task here; the memory stage of the scene is followed by its
+                # `place_setting`, which removes the traces of a keyed scene that now skips it.
+                if traces:
+                    lines.append(f"{SETTING_TRACES[skip]}, а обстановка, записана з неї раніше, лишилася в картках локацій: її "
+                                 f"зніме пам’ять сцени, побудована знову, — start_run(action='memory', scene_id='{scene_id}'): "
+                                 "спершу перегляд без confirm, запуск лише після згоди автора (коштує грошей).")
+                if waiting:
+                    lines.append(f"Сцени, що чекають на обстановку місць ({len(waiting)}): start_run(action='place_setting') — "
+                                 "спершу перегляд без confirm, запуск із plan_fingerprint лише після згоди автора (коштує грошей).")
+                return ''.join(f'\n{number + index}. {line}' for index, line in enumerate(lines))
+            if skip is None:
+                lines.append("Після пам’яті сцени запишіть сталу обстановку її місць у картки локацій: "
+                             f"get_stage_task(stage='place_setting', scene_id='{scene_id}') і save_stage_result.")
+            elif traces:
+                lines.append(f"{SETTING_TRACES[skip]}, а обстановка, записана з неї раніше, лишилася в картках локацій: "
+                             f"get_stage_task(stage='place_setting', scene_id='{scene_id}') зніме її.")
+            others = [item for item in waiting if item != scene_id]
+            if others:  # the first WAITING_SHOWN ids: a long book does not fill the answer with them
+                more = f' і ще {len(others) - WAITING_SHOWN}' if len(others) > WAITING_SHOWN else ''
+                lines.append(f"Сцени, що чекають на обстановку місць ({len(others)}): для кожної get_stage_task(stage="
+                             "'place_setting', scene_id) і save_stage_result; scene_id: "
+                             + ', '.join(others[:WAITING_SHOWN]) + more + '.')
+            return ''.join(f'\n{number + index}. {line}' for index, line in enumerate(lines))
         if mode == 'author':
             return (f'Відкрийте сцену в Obscura: {url}\n'
                     '1. Твір у режимі «Пишу сам»: прозу пише автор у редакторі Obscura або в режимі Ghost Mode (open_ghost_mode).\n'
@@ -1897,7 +2011,7 @@ def build_server(http: httpx.Client | None, client_name: str | None = None, *, c
                 '1. Перегляньте чернетку в редакторі; попередня версія лишається в історії версій.\n'
                 '2. За потреби доопрацюйте текст у режимі Ghost Mode: open_ghost_mode дасть посилання, що відкриє його одразу.\n'
                 '3. Коли текст готовий, затвердіть прозу й оновіть пам’ять сцени, щоб наступні сцени її бачили.\n' + stages +
-                ('' if obscura_writes else place_setting(5)))
+                place_setting(5))
 
     return server
 

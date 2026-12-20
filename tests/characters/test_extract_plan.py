@@ -1,5 +1,6 @@
 """CHARACTER-EXTRACT (R-51): the run preview, its fingerprint and the queue guards of the `character_extract` mode."""
 from decimal import Decimal
+from uuid import UUID
 
 import pytest
 
@@ -8,6 +9,7 @@ from storygen.billing.models import Tariff
 from storygen.billing.service import save_tariff, set_limit
 from storygen.characters.extract_plan import (
     EXTRACT_PLAN_CHANGED, EXTRACT_RUNNING, NO_FINISHED_PROSE, NO_PROSE, PENDING_PROPOSAL, extract_plan)
+from storygen.characters.extract import SKIP_INPUT_LIMIT
 from storygen.domain import RevisionConflict
 from storygen.generation.audit_cost import upper_bound
 from storygen.generation.dependencies import save_manual_prose
@@ -15,7 +17,7 @@ from storygen.generation.extract_context import NO_MEMORY_ROLE, resolve_extracto
 from storygen.generation.readiness import pending_preview, preview
 from storygen.generation.worker import RunCoordinator
 from storygen.providers.models import ProviderSettings, RoleSettings
-from storygen.run_models import RunRequest
+from storygen.run_models import PLACES_ONLY_EXTRACT, RunRequest
 from tests.generation.test_memory_build import OPENROUTER, tariff, with_cards, written_book
 
 WORDS = ' '.join(['слово'] * 600) + '.'
@@ -270,3 +272,150 @@ def test_fingerprint_changes_with_location_cards_and_merges(tmp_path):
         store.merge_location(db, story.id, b, a)
     seen.append(extract_plan(repo, story.id)['plan_fingerprint'])
     assert len(set(seen)) == len(seen)
+
+
+def with_plan(repo, story, scene, text):
+    """A new head `plan` of the scene with `text`."""
+    version = repo.save_version(story.id, scene.id, 'scene_plan', text, [])
+    repo.set_head(scene.id, 'plan', version.id, repo.get_scene(scene.id).revision)
+    return version
+
+
+@pytest.fixture
+def fixed_ids(monkeypatch):
+    """Ids are a counter, so the fingerprint of a fresh book is the same in every run."""
+    count = [0]
+
+    def uuid4():
+        count[0] += 1
+        return UUID(int=count[0] << 64 | 0xABCDEF)
+    monkeypatch.setattr('storygen.domain.uuid4', uuid4)
+
+
+# Computed once at 0e5d5bf7, before `scope` existed: the `all` plan stays the one the author saw before.
+ALL_FINGERPRINT = '51259725b803c909362f9d36c16c1d399b0520035bd186bf99ea138784025595'
+
+
+@pytest.mark.req('LOCATION-ENTRIES')
+def test_all_fingerprint_unchanged(tmp_path, fixed_ids):
+    repo, story, scenes = written_book(tmp_path, [WORDS, '', ''], memory_role=local_role())
+    with_plan(repo, story, scenes[2], 'Кухня: плитка на підлозі.')  # a plan does not enter the `all` plan
+    assert extract_plan(repo, story.id)['plan_fingerprint'] == ALL_FINGERPRINT
+    assert extract_plan(repo, story.id, scope='all')['plan_fingerprint'] == ALL_FINGERPRINT
+
+
+@pytest.mark.req('LOCATION-ENTRIES')
+def test_places_plan_reads_plan_only_scene(tmp_path):
+    repo, story, scenes = written_book(tmp_path, ['', WORDS, '', ''], memory_role=local_role())
+    with_plan(repo, story, scenes[0], 'Кухня: плитка на підлозі.')
+    with_plan(repo, story, scenes[3], '  \n ')  # a blank plan is no plan
+    plan = extract_plan(repo, story.id, scope='places')
+    assert (plan['ready'], plan['reason'], plan['scenes_count'], plan['calls_bound']) == (True, None, 2, 4)
+    assert plan['groups'] == [[scenes[0].id, scenes[1].id]]
+    assert plan['skipped'] == [{'scene_id': scenes[2].id, 'reason': NO_FINISHED_PROSE},
+                               {'scene_id': scenes[3].id, 'reason': NO_FINISHED_PROSE}]
+    shown = preview(repo, request(story, extract_scope='places'))
+    assert (shown['groups'], shown['plan_fingerprint']) == (plan['groups'], plan['plan_fingerprint'])
+    every = extract_plan(repo, story.id)  # `all` reads prose only, as before
+    assert every['groups'] == [[scenes[1].id]]
+    assert every['skipped'] == [{'scene_id': scene.id, 'reason': NO_FINISHED_PROSE}
+                                for scene in (scenes[0], scenes[2], scenes[3])]
+
+
+@pytest.mark.req('LOCATION-ENTRIES')
+def test_places_without_prose_or_plan_has_nothing_to_read(tmp_path):
+    repo, story, scenes = written_book(tmp_path, ['', ''], memory_role=local_role())
+    plan = extract_plan(repo, story.id, scope='places')
+    assert (plan['ready'], plan['reason'], plan['groups']) == (False, NO_PROSE, [])
+    assert plan['skipped'] == [{'scene_id': scene.id, 'reason': NO_FINISHED_PROSE} for scene in scenes]
+
+
+@pytest.mark.req('LOCATION-ENTRIES')
+def test_places_groups_count_plan_words(tmp_path):
+    repo, story, scenes = written_book(tmp_path, [WORDS, WORDS], memory_role=local_role())
+    assert extract_plan(repo, story.id, 1300, scope='places')['groups'] == [[scenes[0].id, scenes[1].id]]
+    with_plan(repo, story, scenes[1], ' '.join(['план'] * 200))  # 600 + 800 words exceed 1300
+    assert extract_plan(repo, story.id, 1300, scope='places')['groups'] == [[scenes[0].id], [scenes[1].id]]
+    assert extract_plan(repo, story.id, 1300)['groups'] == [[scenes[0].id, scenes[1].id]]
+
+
+@pytest.mark.req('LOCATION-ENTRIES')
+def test_places_fingerprint_changes_with_plan_head(tmp_path):
+    repo, story, scenes = written_book(tmp_path, [WORDS, WORDS], memory_role=local_role())
+    with_plan(repo, story, scenes[0], 'Кухня: плитка.')
+    every = extract_plan(repo, story.id)['plan_fingerprint']
+    places = extract_plan(repo, story.id, scope='places')['plan_fingerprint']
+    chat_every = extract_plan(repo, story.id, executor='chat')['plan_fingerprint']
+    chat_places = extract_plan(repo, story.id, executor='chat', scope='places')['plan_fingerprint']
+    assert len({every, places, chat_every, chat_places}) == 4
+    with_plan(repo, story, scenes[0], 'Кухня: лінолеум.')
+    assert extract_plan(repo, story.id, scope='places')['plan_fingerprint'] not in (places, every)
+    assert extract_plan(repo, story.id, executor='chat', scope='places')['plan_fingerprint'] != chat_places
+    assert extract_plan(repo, story.id)['plan_fingerprint'] == every
+    assert extract_plan(repo, story.id, executor='chat')['plan_fingerprint'] == chat_every
+
+
+@pytest.mark.req('LOCATION-ENTRIES')
+def test_places_output_limit():
+    from storygen.generation.extract_context import EXTRACT_PLACES_OUTPUT_TOKENS
+    roles = {'memory': local_role()}  # the role's own limit is 4096
+    assert EXTRACT_PLACES_OUTPUT_TOKENS == 16000
+    assert resolve_extractor(roles, 'places').max_output_tokens == 16000
+    assert resolve_extractor(roles, 'all').max_output_tokens == 24000
+    assert resolve_extractor(roles).max_output_tokens == 24000
+    large = {'memory': local_role(max_output_tokens=20000)}  # a larger limit of the role stays
+    assert resolve_extractor(large, 'places').max_output_tokens == 20000
+    assert resolve_extractor(large).max_output_tokens == 24000
+    assert resolve_extractor({}, 'places') is None
+
+
+@pytest.mark.req('LOCATION-ENTRIES')
+def test_run_request_scope_only_for_extract():
+    with pytest.raises(ValueError, match=PLACES_ONLY_EXTRACT):
+        RunRequest(story_id='s', mode='rebuild_memory', scene_id='x', extract_scope='places')
+    with pytest.raises(ValueError, match=r"extract_scope\n  Input should be 'all' or 'places' \[type=literal_error"):
+        RunRequest(story_id='s', mode='character_extract', extract_scope='people')
+    assert 'extract_scope' not in RunRequest(story_id='s', mode='character_extract').model_dump(mode='json')
+    assert 'extract_scope' not in RunRequest(story_id='s', mode='rebuild_memory', scene_id='x',
+                                             extract_scope='all').model_dump(mode='json')
+    assert RunRequest(story_id='s', mode='character_extract',
+                      extract_scope='places').model_dump(mode='json')['extract_scope'] == 'places'
+
+
+@pytest.mark.req('LOCATION-ENTRIES')
+def test_places_fit_counts_the_plan(tmp_path):
+    repo, story, scenes = written_book(tmp_path, ['Мала.'], memory_role=local_role(max_input_chars=8000))
+    with_plan(repo, story, scenes[0], ' '.join(['план'] * 2000))  # 10 000 characters: only the plan is over the limit
+    plan = extract_plan(repo, story.id, scope='places')
+    assert (plan['groups'], plan['reason']) == ([], SKIP_INPUT_LIMIT)
+    assert plan['skipped'] == [{'scene_id': scenes[0].id, 'reason': SKIP_INPUT_LIMIT}]
+    assert extract_plan(repo, story.id)['groups'] == [[scenes[0].id]]  # `all` does not read the plan
+
+
+@pytest.mark.req('LOCATION-ENTRIES')
+def test_places_fit_counts_the_entries_of_the_book(tmp_path):
+    from storygen.authoring.blueprints import save_role_settings
+    from storygen.characters.extract import CatalogueLocation, ExtractState, SceneProse, short_ids
+    from storygen.generation.extract_context import build_extract_context
+    from storygen.storage.locations import catalogue_cards
+    from tests.generation.test_location_context import lid, setup
+    from tests.storage.test_location_setting_store import author, put
+    repo, story, scene, other = setup(tmp_path, beats='Локація: Дім / Кухня')
+    role = local_role(max_input_chars=12000)  # the reserve is 600 characters
+    save_role_settings(repo, story.id, 'memory', role, repo.get_story(story.id).revision)
+    save_manual_prose(repo, scene.id, 'На кухні світла плитка.', repo.get_scene(scene.id).revision)
+    assert extract_plan(repo, story.id, scope='places')['groups'] == [[scene.id]]
+    # 40 entries of 250 characters: the book's catalogue alone is far over the reserve
+    put(repo, story, lid(story, 'Дім', 'Кухня'), *[author(f'le_{n}', 'furniture', f'{n:03d}' + 'м' * 247) for n in range(40)])
+    plan = extract_plan(repo, story.id, scope='places')
+    assert (plan['groups'], plan['skipped']) == ([], [{'scene_id': other.id, 'reason': NO_FINISHED_PROSE},
+                                                       {'scene_id': scene.id, 'reason': SKIP_INPUT_LIMIT}])
+    # the run starts with the same catalogue and refuses the scene too
+    view = repo.context_view(story.id)
+    state = ExtractState(scene_order=[scene.id], locations=[CatalogueLocation(ref=card.id, path=card.path, existing=True)
+                                                            for card in catalogue_cards(view.locations)])
+    prose = repo.get_scene(scene.id).heads['prose']
+    cards, scenes = short_ids(state, [scene.id])
+    built = build_extract_context(repo, story.id, resolve_extractor({'memory': role}, 'places'), state,
+                                  [SceneProse(scene.id, prose, 'На кухні світла плитка.')], scenes, cards, scope='places')
+    assert built == SKIP_INPUT_LIMIT

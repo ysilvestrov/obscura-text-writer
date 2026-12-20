@@ -64,3 +64,18 @@ def test_place_setting_stage_labels_and_scene_warning():
              'Обстановку місць не записано': 'Place setting not recorded',
              'Роль не налаштовано': 'Role is not configured'}
     assert {uk: diagnostic(f'Сцена «Ранок»: {uk}', 'en') for uk in texts} == {uk: f'Scene “Ранок”: {en}' for uk, en in texts.items()}
+
+
+@pytest.mark.parametrize(('uk', 'en'), [
+    ('Драматург повернув порожню відповідь', 'The Plotter returned an empty answer'),
+    ('Вичерпано ліміт відповіді', 'The answer limit was reached'),
+    ('Пропозицію не завершено', 'The proposal was not finished'),
+    ('Модель не дала відповіді', 'The model gave no answer'),
+    ('Пошук персонажів не завершено', 'The character search was not finished'),
+    ('Розмітку сутностей не завершено', 'Entity marking was not finished'),
+    ('Підсумок не завершено; автоматичного повтору немає', 'The summary was not finished; there is no automatic retry'),
+    ('Потік не має підтвердженого завершення', 'The stream has no confirmed end'),
+])
+def test_stage_failure_texts_are_translated(uk, en):
+    from storygen.web.localization import diagnostic
+    assert (diagnostic(uk, 'en'), diagnostic(f'Сцена «Ранок»: {uk}', 'en')) == (en, f'Scene “Ранок”: {en}')

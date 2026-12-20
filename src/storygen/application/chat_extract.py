@@ -2,9 +2,12 @@
 
 The session lives in `app_settings['chat_extract:<story>']` and keeps the same `reading` checkpoint a queue run keeps
 (`extract_run.reading_checkpoint`), without the cost fields: no provider is called and nothing is billed. One session per
-book. Opening the same range again while an unfinished session's plan still matches continues it; `restart`, another
-range, a changed plan or a finished session start a new one. A finished session stays with `done` and the `run_id` of the
+book. Opening the same range and scope again while an unfinished session's plan still matches continues it; `restart`,
+another range or scope, a changed plan or a finished session start a new one. LOCATION-ENTRIES §5: a session of
+`scope='places'` reads, pins, parses and publishes as the queue run of that scope does. A finished session stays with `done` and the `run_id` of the
 completed `character_extract` run it published, until a new one replaces it."""
+from typing import Literal
+
 from pydantic import Field
 
 from ..domain import DomainModel, ExternalOrigin, RevisionConflict, new_id
@@ -26,6 +29,7 @@ class ChatExtractSession(DomainModel):
     from_scene_id: str | None = None
     until_scene_id: str | None = None
     group_words: int
+    scope: Literal['all', 'places'] = 'all'  # LOCATION-ENTRIES §5; a session stored before it is of `all`
     plan_fingerprint: str
     checkpoint: dict
     groups_done: int = 0
@@ -71,25 +75,27 @@ def _range(from_scene_id, until_scene_id):
 
 
 def open_session(repo, story_id: str, *, from_scene_id: str | None = None, until_scene_id: str | None = None,
-                 group_words: int | None = None, plan_fingerprint: str, restart: bool = False) -> dict:
-    """Open or continue the chat search over the range by the chat plan the author saw (`plan_fingerprint`)."""
+                 group_words: int | None = None, plan_fingerprint: str, restart: bool = False,
+                 scope: Literal['all', 'places'] = 'all') -> dict:
+    """Open or continue the chat search over the range and scope by the chat plan the author saw (`plan_fingerprint`)."""
     from ..characters.extract_plan import DEFAULT_GROUP_WORDS, EXTRACT_PLAN_CHANGED, extract_plan
     from ..generation.extract_run import reading_checkpoint
     words = group_words or DEFAULT_GROUP_WORDS
     view = repo.context_view(story_id)
-    plan = extract_plan(repo, story_id, words, view, _range(from_scene_id, until_scene_id), executor='chat')
+    plan = extract_plan(repo, story_id, words, view, _range(from_scene_id, until_scene_id), executor='chat', scope=scope)
     if not plan['ready']:
         raise ValueError(plan['reason'])
     if plan['plan_fingerprint'] != plan_fingerprint:
         raise RevisionConflict(EXTRACT_PLAN_CHANGED)
     existing = read_session(repo, story_id)
     same = (existing is not None and not restart and not existing.done and existing.plan_fingerprint == plan_fingerprint
-            and (existing.from_scene_id, existing.until_scene_id, existing.group_words) == (from_scene_id, until_scene_id, words))
+            and (existing.from_scene_id, existing.until_scene_id, existing.group_words, existing.scope)
+            == (from_scene_id, until_scene_id, words, scope))
     if same:
         return _summary(existing, True)
     session = ChatExtractSession(id=new_id(), story_id=story_id, from_scene_id=from_scene_id, until_scene_id=until_scene_id,
-                                 group_words=words, plan_fingerprint=plan_fingerprint,
-                                 checkpoint=reading_checkpoint(repo, story_id, view, plan, words))
+                                 group_words=words, scope=scope, plan_fingerprint=plan_fingerprint,
+                                 checkpoint=reading_checkpoint(repo, story_id, view, plan, words, scope))
     with repo.write_transaction() as db:
         saved = save_session(db, session, existing.revision if existing else None)
     return _summary(saved, False)
@@ -110,11 +116,15 @@ def _save(repo, session: ChatExtractSession, **update) -> ChatExtractSession:
         return save_session(db, session.model_copy(update=update), session.revision)
 
 
-def prose_moved(view, checkpoint: dict) -> bool:
+def prose_moved(view, checkpoint: dict, scope: str = 'all') -> bool:
     """A scene still to read has another prose head than the one pinned when the session opened (as
-    `extract_run.unread_prose_changed`): its groups would describe prose the book no longer has."""
+    `extract_run.unread_prose_changed`): its groups would describe prose the book no longer has. For `scope='places'`
+    also another plan head, or prose finished or gone since (LOCATION-ENTRIES §5)."""
     from ..generation.extract_run import _source
     pinned = checkpoint['source']
+    if scope == 'places':
+        return any(_source(view, scene_id, 'places') != pinned[scene_id]
+                   for group in checkpoint['pending'] for scene_id in group)
     return any((_source(view, scene_id) or {}).get('sha256') != pinned[scene_id]['sha256']
                for group in checkpoint['pending'] for scene_id in group)
 
@@ -127,7 +137,7 @@ def _publish(repo, session: ChatExtractSession, partial: bool, exhausted: bool =
     from ..run_models import Run, RunRequest
     request = RunRequest(story_id=session.story_id, mode=STAGE, group_words=session.group_words,
                          extract_from_scene_id=session.from_scene_id, extract_until_scene_id=session.until_scene_id,
-                         external_origin=origin or session.last_origin)
+                         extract_scope=session.scope, external_origin=origin or session.last_origin)
     run = Run(id=new_id(), story_id=session.story_id, request_id='chat-extract-' + session.id, request=request,
               state='completed', tasks=[], checkpoint=update.get('checkpoint', session.checkpoint))
     run.checkpoint = publish(repo, run, partial, exhausted)
@@ -142,13 +152,13 @@ def _ready(repo, session: ChatExtractSession):
     single scene skipped, as the queue run does; a spent calls bound publishes the partial proposal."""
     import copy
 
-    from ..characters.extract import ExtractState, SceneProse, short_ids
+    from ..characters.extract import ExtractState, short_ids
     from ..characters.extract_plan import EXTRACT_PROSE_CHANGED, chat_extractor
     from ..generation.extract_context import build_extract_context
-    from ..generation.extract_run import _halve, _skip
+    from ..generation.extract_run import _group, _halve, _skip
     while not session.done:
         checkpoint = copy.deepcopy(session.checkpoint)
-        if prose_moved(repo.context_view(session.story_id), checkpoint):
+        if prose_moved(repo.context_view(session.story_id), checkpoint, session.scope):
             raise RevisionConflict(EXTRACT_PROSE_CHANGED)
         state = ExtractState.model_validate(checkpoint['state'])
         if not checkpoint['pending']:
@@ -158,11 +168,10 @@ def _ready(repo, session: ChatExtractSession):
             session = _publish(repo, session, True, exhausted=True)
             continue
         ids = checkpoint['pending'][0]
-        group = [SceneProse(scene_id, checkpoint['source'][scene_id]['version_id'],
-                            repo.read_text(checkpoint['source'][scene_id]['version_id'])) for scene_id in ids]
+        group = _group(repo, checkpoint, ids)  # the pinned prose and, for `places`, the pinned plan
         card_numbers, scene_numbers = short_ids(state, ids)
-        built = build_extract_context(repo, session.story_id, chat_extractor(repo, session.story_id), state, group,
-                                      scene_numbers, card_numbers)
+        built = build_extract_context(repo, session.story_id, chat_extractor(repo, session.story_id, session.scope), state,
+                                      group, scene_numbers, card_numbers, scope=session.scope)
         if isinstance(built, str):
             if len(ids) > 1:
                 _halve(checkpoint, ids)
@@ -218,9 +227,12 @@ def _violations(error: ValueError) -> list[str]:
 
 def extract_result(repo, story_id: str, expected_fingerprint: str, text: str, external_origin) -> dict:
     """The chat's answer for the task of `extract_task`. A stale task (the group was taken, the session changed) is a
-    `RevisionConflict`; an answer that fails `parse_extract` is a `ChatStageRejected` that counts the rejection and the
-    call and changes nothing else. The answer to the last group publishes the proposal."""
-    from ..characters.extract import apply_group, parse_extract
+    `RevisionConflict`; an answer that fails `parse_extract` (`parse_places` for `scope='places'`) is a
+    `ChatStageRejected` that counts the rejection and the call and changes nothing else. The answer to the last group
+    publishes the proposal."""
+    import json
+
+    from ..characters.extract import apply_group, parse_extract, parse_places
     from .chat_stages import STALE_TASK, ChatStageRejected
     session = _load(repo, story_id)
     if session.done:
@@ -235,12 +247,14 @@ def extract_result(repo, story_id: str, expected_fingerprint: str, text: str, ex
         raise RevisionConflict(STALE_TASK)
     state.calls += 1
     try:
-        response = parse_extract(text)
+        response = parse_places(text) if session.scope == 'places' else parse_extract(text)
     except ValueError as error:
         checkpoint['state'] = state.model_dump(mode='json')
         _save(repo, session, checkpoint=checkpoint, rejected_in_row=session.rejected_in_row + 1)
         raise ChatStageRejected(str(error), {'violations': _violations(error)}) from None
-    state = apply_group(state, response, group, scene_numbers=scene_numbers, card_numbers=card_numbers)
+    # LOCATION-ENTRIES §5: the `e<N>` map of the context the task was built from, as the queue run applies it.
+    entries = {'entry_numbers': json.loads(built.fragments['extract_entries'])} if session.scope == 'places' else {}
+    state = apply_group(state, response, group, scene_numbers=scene_numbers, card_numbers=card_numbers, **entries)
     checkpoint['state'] = state.model_dump(mode='json')
     checkpoint['pending'].pop(0)
     checkpoint['retried'] = False
@@ -261,4 +275,4 @@ def session_summary(repo, story_id: str) -> dict | None:
         return None
     summary = {key: value for key, value in _summary(session, False).items() if key != 'continued'}
     return {**summary, 'from_scene_id': session.from_scene_id, 'until_scene_id': session.until_scene_id,
-            'rejected_in_row': session.rejected_in_row}
+            'scope': session.scope, 'rejected_in_row': session.rejected_in_row}

@@ -310,6 +310,12 @@ In either mode the chat can also start a **character search in the prose**: the 
 - Accepting is a separate tool, `accept_character_proposal`: without `confirm` it only shows what will be applied and skipped and how many scenes with built memory will have to build their memory again; the write comes after your consent, with `confirm`. Only what you selected is accepted, in one transaction, once. Entries added by the model carry the origin “from model” in the cards, and you edit them like any other. This changes the data files so that the previous version of Obscura will not read such cards.
 - Places are proposed only for scenes with your prose whose plan has no “Location:” line with a value: up to three places a scene, nested as “Village / Hut”. A place whose name is not in the scene's prose is proposed unselected. Accepted places create location cards (you see them in the “Locations” panel) and are written into the scene; a “Location:” line in the plan, if you add one later, always wins.
 - The search is allowed in either story mode, because it writes no text of the book until you accept the proposal.
+- **The place settings search** is the same run with `scope='places'`: the model reads the prose and plans of scenes and proposes scene places, setting entries and conflicts, with no character cards ([Searching for place settings](memory.md#searching-for-place-settings)). The chat accepts the selected entries and conflicts with the same `accept_character_proposal`. There is one proposal per book, and the chat sees which kind it is.
+
+In any mode the chat can also start **recording the setting of the scenes waiting for it** (`start_run` with the action `place_setting`, without a scene), the same as the [**Record the setting of scenes**](memory.md#recording-the-setting-of-scenes) button.
+
+- The preview (without `confirm`) shows the scenes, the number of calls and the cost. The chat starts the run only after your consent and only with the plan you were shown; without it Obscura starts nothing, and if the scenes changed in the meantime, the chat has to show you the new preview. **The run costs money** at the price of the "Archivist" model.
+- A failure of one scene is a warning in the run status; the run goes on.
 
 In either mode the chat can also start the **marking of participants and locations of old memory records** (`start_run` with the action `memory_entities`). The model of the “Archivist” role gets the texts and quotes of memory records, the names of the character cards and the names of the locations, and gives the records that lack them participants and places.
 
@@ -338,6 +344,7 @@ After the memory of a scene with places, the chat can record the lasting setting
 - The answer does not become a scene version: Obscura applies it to the cards by the same rules as its own model's answer and returns how many entries were added, how many repeats, conflicts, dropped items and items skipped at the card limit there were. Conflicts wait for your decision on the **Locations** page.
 - If the scene does not need this step (no places or prose, a flashback, a world bible, or the setting is already recorded for this prose and these places), the chat gets an explanation instead of a task.
 - If the scene prose or places changed between the task and the answer, the answer is refused and the chat takes the task again. Obscura does not apply a wrong answer and returns the violations.
+- The next steps also name other scenes waiting for their setting (up to ten), and for a scene that lost its places or became a flashback, the task that removes what was recorded from it before. In an "Obscura writes" story they suggest the `place_setting` run instead, and for such a scene, building its memory again.
 
 ## Character search and memory by the chat itself
 
@@ -346,6 +353,7 @@ The chat can run the character search and the scene memory with its own model, w
 - **Character search.** The chat first shows a preview: how many groups of scenes it will read, which scenes it will skip and the most tasks there will be. After your consent it opens the search and goes through the groups one by one: it takes a task, answers and saves the answer. It works in any story mode.
 - Obscura does not accept a wrong answer and returns all the violations to the chat. If the chat stopped, for example at a subscription limit, opening the same search again continues it where it stopped. A separate command starts it over.
 - If you change the prose of a scene the search has not read yet, Obscura stops the search and asks to start it again.
+- The chat can go through the [place settings search](memory.md#searching-for-place-settings) the same way: it also reads the scene plans, so it stops when you change the plan of a scene it has not read yet too, and opens again as the same place settings search.
 - When the groups are done, the character proposal appears just as after a search by an Obscura model: you review it and accept it item by item on the "Characters" page or from the chat.
 - **Memory.** The chat first shows the scene up to which it will build the memory. After your consent Obscura remembers this limit and fills the scene casts from the character names in the prose. Then each time the chat takes the task of the next scene without valid memory, until no such scenes are left up to the limit. At the end it gets the list of scenes whose [place setting](#place-setting-from-the-chat) can still be recorded. In an "Obscura writes" story the memory is built by an Obscura model, not by the chat.
 - These tools cost no money and are not counted in the budget. If the Memory role is not configured, Obscura uses the chat's typical context limits.

@@ -177,7 +177,10 @@ def test_next_steps_has_no_place_setting_once_it_is_saved(tmp_path):
 
 
 @pytest.mark.req('LOCATION-ENTRIES')
-def test_next_steps_has_no_place_setting_in_obscura_mode(tmp_path):
+def test_next_steps_has_no_place_setting_task_in_obscura_mode(tmp_path):
+    """The bridge refuses the chat's stage tasks in «obscura»: the waiting scene goes to the separate run instead."""
     app, http, repo, story, living = place_book(tmp_path, 'obscura')
     steps = text(call(build_server(http), 'next_steps', {'scene_id': living.id}))
-    assert 'start_run' in steps and 'place_setting' not in steps
+    assert "get_stage_task(stage='place_setting'" not in steps
+    assert steps.splitlines()[-1] == ("5. Сцени, що чекають на обстановку місць (1): start_run(action='place_setting') — спершу "
+                                      "перегляд без confirm, запуск із plan_fingerprint лише після згоди автора (коштує грошей).")

@@ -6,10 +6,12 @@
 import {t,msg,uiText,uiAttr,diagnostic,getLocale} from './i18n.js';
 import {api,json,notice} from './api.js';
 import {confirmDialog} from './dialogs.js';
+import {showDiagnostic} from './role-settings-link.js';
 import {offerInvalidation} from './link-invalidation.js';
 import {returnLink} from './workspace-links.js';
+import {installCharacterExtract} from './character-extract.js';
 import {ASPECTS,aspectLabel,conflictRows,disagreementLabels,entryAnchor,entryBody,entryDraft,entryGroups,glueOptions,glueRows,hasDrafts,
-  liveDrafts,locationRows,mergeTargets,sameValues,suggestionRows} from './locations.js';
+  liveDrafts,locationRows,mergeTargets,sameValues,settingRunRequest,suggestionRows,waitingScenes} from './locations.js';
 
 const page=document.querySelector('#locations-page');
 const storyId=page?.dataset.storyId||null;
@@ -103,8 +105,8 @@ function entriesBlock(row){
       }
       // Every button names the conflict it settles, as the buttons of an entry do.
       const actions=node('div',null,'actions');
-      for(const action of ['keep','replace','from_scene']){
-        if(action==='from_scene'&&!found.canFromScene)continue;
+      // Only the actions the server offers for this conflict (design §6): a refused one never shows as a button.
+      for(const action of found.actions){
         const act=button(()=>t('locations.conflict.'+action),()=>resolveConflict(row,conflict,action));
         uiAttr(act,'aria-label',()=>{const c=rowOf();return t(`locations.conflict.${action}_named`,{p0:c.label,p1:c.text})});
         actions.append(act);
@@ -181,6 +183,7 @@ function glues(){
 }
 
 function draw(){
+  syncSetting();
   const section=box();if(!section)return;
   section.replaceChildren(node('p',()=>t('locations.hint'),'hint'));
   if(!data)return;
@@ -259,7 +262,7 @@ async function change(path,method,body,done,subject=null,saved=null){
     keepLiveDrafts();
     notice(msg(done));
   }catch(e){notice(diagnostic(e.message),'error');await load();return false}  // drafts survive the reload
-  finally{busy=false;draw()}
+  finally{busy=false;draw();if(reloadAfterChange){reloadAfterChange=false;void load()}}
   if(typeof subject==='function')subject=subject(data);
   // The workspace notices the moved story revision when the author returns to it (MCP-BRIDGE).
   if(subject)await offerInvalidation(story,'location',subject.ids,subject.names,dependent);
@@ -312,6 +315,122 @@ async function deleteEntry(row,entry){
     ()=>{drafts.delete(key);editing.delete(key)});
 }
 
+// LOCATION-ENTRIES (design §4.1, «Окрема дія»): «Записати обстановку сцен (N)» while N > 0. The dialog reads the
+// read-only preview (scenes, calls, cost, why it cannot start) and nothing runs without «Запустити»; the run starts with
+// the fingerprint of the preview shown, and a 409 for a changed plan reads the preview again. The run's progress is the
+// story's run row in the workspace; this page only says that a run is going and reloads the list when it ends.
+const SETTING_ACTIVE=new Set(['queued','running','pause_requested','cancellation_requested']);
+const setting={section:document.querySelector('#place-setting'),open:document.querySelector('#place-setting-open'),
+  run:document.querySelector('#place-setting-run'),dialog:document.querySelector('#place-setting-dialog'),
+  summary:document.querySelector('#place-setting-summary'),scenes:document.querySelector('#place-setting-scenes'),
+  cost:document.querySelector('#place-setting-cost'),reason:document.querySelector('#place-setting-reason'),
+  status:document.querySelector('#place-setting-status'),submit:document.querySelector('#place-setting-submit'),
+  cancel:document.querySelector('#place-setting-cancel')};
+let plan=null,planEpoch=0,planLoading=false,starting=false,settingRun=null,settingTimer=null;
+let pollFailed=false;  // a failing poll says so once, until a poll succeeds again
+let reloadAfterChange=false;  // a run that ended during a change reloads the list once the change is done
+const say=(target,render)=>{if(render)uiText(target,'textContent',render);else target.textContent=''};
+
+function syncSetting(){
+  if(!setting.section)return;
+  const count=waitingScenes(data);
+  setting.section.hidden=!count&&!settingRun;
+  setting.open.hidden=!count||!!settingRun;  // one run at a time: the button comes back when it ends
+  uiText(setting.open,'textContent',()=>t('locations.setting.open',{p0:count}));
+}
+function settingCost(cost){
+  if(cost?.total_usd!=null)return t('locations.setting.cost_total',{p0:cost.total_usd});
+  return cost?.reason?t('locations.setting.cost_unknown_reason',{p0:diagnostic(cost.reason)}):t('locations.setting.cost_unknown');
+}
+function syncSettingDialog(){
+  setting.submit.disabled=planLoading||starting||!plan||!plan.ready;
+  setting.reason.hidden=!plan||plan.ready;
+  setting.reason.replaceChildren();
+  // ROLE-SETTINGS-LINK: «Налаштуйте Архіваріуса: …» links to the memory role's settings.
+  if(plan&&!plan.ready)showDiagnostic(setting.reason,plan.reason||'',storyId,document);
+  setting.dialog.setAttribute('aria-busy',String(planLoading||starting));
+}
+function clearSettingPreview(){say(setting.summary,null);say(setting.cost,null);setting.scenes.replaceChildren()}
+async function loadSettingPreview(message=null){
+  const ask=++planEpoch;plan=null;clearSettingPreview();planLoading=true;
+  say(setting.status,message||(()=>t('locations.setting.loading')));syncSettingDialog();
+  try{
+    const result=await api(`/api/stories/${encodeURIComponent(storyId)}/place-setting/preview`,json('POST',{}));
+    if(ask!==planEpoch)return;
+    plan=result;
+    uiText(setting.summary,'textContent',()=>t('locations.setting.summary',{p0:result.scene_ids.length,p1:result.calls}));
+    for(const id of result.scene_ids){
+      const scene=scenes.find(item=>item.id===id);  // author text, never localized
+      const item=document.createElement('li');item.textContent=scene?`${scene.position+1}. ${scene.title}`:id;setting.scenes.append(item);
+    }
+    if(result.calls)uiText(setting.cost,'textContent',()=>settingCost(result.cost));
+    if(!message)say(setting.status,null);
+  }catch(error){if(ask===planEpoch)say(setting.status,()=>diagnostic(error.message))}
+  finally{if(ask===planEpoch){planLoading=false;syncSettingDialog()}}
+}
+async function startSetting(){
+  if(!plan||setting.submit.disabled)return;
+  starting=true;say(setting.status,null);syncSettingDialog();
+  try{
+    const created=await api('/api/runs',json('POST',{request_id:crypto.randomUUID(),request:settingRunRequest(storyId,plan)}));
+    followSetting(created);  // first: the button hides, so closing the dialog moves focus to the run's status line
+    setting.dialog.close();
+    notice(t('locations.setting.started'));
+  }catch(error){
+    if(error.status===409&&diagnostic(error.message)===t('place_setting.server.plan_changed')){
+      // The plan changed after the preview: read it again; the author starts after checking it.
+      starting=false;await loadSettingPreview(()=>t('locations.setting.stale'));return;
+    }
+    say(setting.status,()=>diagnostic(error.message));
+  }finally{starting=false;syncSettingDialog()}
+}
+function showSettingRun(){
+  const active=!!settingRun&&SETTING_ACTIVE.has(settingRun.state);
+  setting.run.hidden=!active;
+  say(setting.run,active?()=>t('locations.setting.running'):null);
+  syncSetting();
+}
+async function settingEnded(run){
+  settingRun=null;showSettingRun();
+  if(run.state==='completed')notice(t('locations.setting.done'));
+  else if(run.state==='cancelled')notice(t('locations.setting.cancelled'));
+  else notice(t('locations.setting.failed',{p0:run.error?diagnostic(run.error):t('locations.setting.no_reason')}),'error');
+  // The scenes it wrote no longer wait; their entries and conflicts are new.
+  if(busy)reloadAfterChange=true;else await load();
+}
+function followSetting(run){
+  clearTimeout(settingTimer);
+  if(!SETTING_ACTIVE.has(run.state)){void settingEnded(run);return}
+  settingRun=run;showSettingRun();
+  settingTimer=setTimeout(async()=>{
+    let fresh;
+    try{fresh=(await api(`/api/runs/${encodeURIComponent(run.id)}`,{fresh:true})).run}
+    catch(error){
+      if(!pollFailed)notice(diagnostic(error.message),'error');
+      pollFailed=true;settingTimer=setTimeout(()=>followSetting(run),6000);return;
+    }
+    pollFailed=false;followSetting(fresh);
+  },2000);
+}
+async function findSettingRun(){
+  const {runs}=await api(`/api/stories/${encodeURIComponent(storyId)}/runs`);
+  const latest=(runs||[]).filter(item=>item.request?.mode==='place_setting'&&SETTING_ACTIVE.has(item.state))
+    .sort((a,b)=>String(b.created_at).localeCompare(String(a.created_at)))[0];
+  if(latest)followSetting(latest);
+}
+if(page&&setting.section&&setting.dialog){
+  setting.open.addEventListener('click',()=>{
+    if(setting.dialog.open)return;
+    say(setting.status,null);setting.dialog.showModal();setting.open.setAttribute('aria-expanded','true');
+    void loadSettingPreview();
+  });
+  setting.submit.addEventListener('click',()=>void startSetting());
+  setting.cancel.addEventListener('click',()=>setting.dialog.close());
+  setting.dialog.addEventListener('close',()=>{planEpoch++;plan=null;planLoading=false;clearSettingPreview();syncSettingDialog();
+    setting.open.setAttribute('aria-expanded','false');(setting.open.hidden?setting.run:setting.open).focus()});
+  findSettingRun().catch(error=>notice(diagnostic(error.message),'error'));
+}
+
 if(page){
   const back=document.querySelector('#locations-return');
   if(back)back.href=returnLink(storyId,location.search);
@@ -319,4 +438,8 @@ if(page){
   // «Back» can restore this page from the browser cache with an old story revision: reload the list (drafts stay).
   globalThis.addEventListener('pageshow',event=>{if(event.persisted&&!busy)void load()});
   void load();
+  // LOCATION-ENTRIES §5: «Шукати обстановку місць» — the same preview, run and proposal as the characters page, with
+  // `scope='places'`; an accepted proposal moves the story revision, so the list is read again. Typed entries do not
+  // hold the acceptance back: they stay drafts and a refused save keeps them.
+  installCharacterExtract({storyId,api,json,notice,scope:'places',onAccepted:()=>load(),isDirty:()=>false});
 }

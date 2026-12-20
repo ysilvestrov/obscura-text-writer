@@ -134,3 +134,13 @@ assert.deepEqual(visibleSteps('codex_chat'),['way','codex','mode','manuscript','
 assert.equal(modeChoice('codex_chat',null),'chat');
 assert.equal(modeChoice('codex_chat',{kind:'codex_chat',writing_mode:'author'}),'author');
 assert.deepEqual(chatRouteBody('codex_chat','author',3),{kind:'codex_chat',writing_mode:'author',expected_revision:3});
+
+// LOCATION-ENTRIES §5: a pending proposal of the pass over places is not the wizard's review (the server gives no
+// `proposal_pending` for it); steps 6 and 7 link to «Локації», where it is reviewed.
+const {placesProposalHref}=await import(pathToFileURL(process.argv[2]+'/src/storygen/web/static/welcome-state.js'));
+assert.equal(placesProposalHref({story:{id:'a b'},first:{proposal_pending:false,proposal_scope:'places'}}),'/stories/a%20b/locations');
+assert.equal(placesProposalHref({story:{id:'A'},first:{proposal_pending:true,proposal_scope:'all'}}),null);
+assert.equal(placesProposalHref({story:{id:'A'},first:{proposal_pending:false,proposal_scope:null}}),null);
+assert.equal(placesProposalHref({story:null,first:null}),null);
+const placesRest={first:{proposal_pending:false,proposal_scope:'places'},rest:{chat:restChat({done:2,total:2,stale:false}),ages:null}};
+assert.deepEqual(restChatAction(placesRest),{kind:'rest_memory'});

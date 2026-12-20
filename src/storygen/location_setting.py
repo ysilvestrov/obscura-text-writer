@@ -29,6 +29,13 @@ class SettingItem(DomainModel):
     same_as: str | None = None
 
 
+class PlaceItem(SettingItem):
+    """An item of the pass's answer (design §5): the scene it is about and where its quote is."""
+    # Plain strings, as in SettingItem: a source other than 'prose'/'plan' drops the item, not the whole answer.
+    scene: str
+    source: str = 'prose'
+
+
 class SettingResponse(DomainModel):
     entries: list[SettingItem] = Field(max_length=SETTING_ENTRIES_LIMIT)
 
@@ -49,6 +56,10 @@ class SettingOutcome(NamedTuple):
     over_cap: int
     # Scenes (not this one) whose open conflicts went with an entry the rerun purged: their stage must run again.
     reopened_scene_ids: list[str] = []
+    # New entry ids in item order; the conflicts the items raised (a conflict raised again keeps its id). Pass them
+    # explicitly: the defaults are shared lists.
+    added_ids: list[str] = []
+    conflict_ids: list[str] = []
 
 
 def _reanchor(entry: LocationEntry, positions: Mapping[str,int]):
@@ -62,24 +73,26 @@ def _reanchor(entry: LocationEntry, positions: Mapping[str,int]):
 class _Retraction(NamedTuple):
     cards: list['StoryLocation']
     emptied: set[str]           # entries left without sources: in place, hidden until the apply revives them
-    withdrawn: set[str]         # this scene's open conflicts: in place, hidden until the apply raises them again
+    withdrawn: set[str]         # this scene's open stage conflicts: in place, hidden until the apply raises them again
     slots: dict[str,int]        # entry id -> index of this scene's removed source on an entry that kept others
 
 
 def _retract(cards: Sequence['StoryLocation'], scene_id: str, positions: Mapping[str,int]) -> _Retraction:
-    """Copies of the cards without this scene's sources on `model`/`memory` entries (the others re-anchored), with what
-    `_purge` or the rerun's apply decides later: the entries left without sources and this scene's open conflicts stay in
-    place, by id, and the index each removed source had."""
+    """Copies of the cards without this scene's sources given by the stage (`by='memory'`) on `model`/`memory` entries
+    (the others re-anchored; a source accepted from the pass stays), with what
+    `_purge` or the rerun's apply decides later: the entries left without sources and this scene's open conflicts written
+    by the stage (`origin='memory'`; an accepted pass conflict stays) stay in place, by id, and the index each removed
+    source had."""
     result=[];emptied=set();withdrawn=set();slots={}
     for card in cards:
         card=card.model_copy(deep=True)
         for entry in card.entries:
-            index=next((n for n,s in enumerate(entry.sources) if s.scene_id==scene_id),None)
+            index=next((n for n,s in enumerate(entry.sources) if s.scene_id==scene_id and s.by=='memory'),None)
             if entry.origin in ('model','memory') and index is not None:
-                entry.sources=[s for s in entry.sources if s.scene_id!=scene_id]
+                entry.sources=[s for s in entry.sources if s.scene_id!=scene_id or s.by!='memory']
                 if entry.sources:slots[entry.id]=index;_reanchor(entry,positions)
                 else:emptied.add(entry.id)
-        withdrawn|={c.id for c in card.conflicts if c.status=='open' and c.scene_id==scene_id}
+        withdrawn|={c.id for c in card.conflicts if c.status=='open' and c.scene_id==scene_id and c.origin=='memory'}
         result.append(card)
     return _Retraction(result,emptied,withdrawn,slots)
 
@@ -115,18 +128,26 @@ def retract_reopened(cards: Sequence['StoryLocation'], scene_id: str, positions:
 
 
 def retract_scene(cards: Sequence['StoryLocation'], scene_id: str, positions: Mapping[str,int]) -> list['StoryLocation']:
-    """Removes the traces of an earlier run of the stage for `scene_id`: its sources on `model`/`memory` entries (an
-    entry left without sources goes, the others are re-anchored), its open conflicts, and every conflict whose entry
-    went. `author`/`imported` entries and kept conflicts of the scene stay. A card with nothing to retract comes back
+    """Removes the traces of an earlier run of the stage for `scene_id`: its sources given by the stage (`by='memory'`)
+    on `model`/`memory` entries (an entry left without sources goes, the others are re-anchored), its open conflicts
+    written by the stage (`origin='memory'`), and every conflict whose entry went. Sources and conflicts accepted from
+    the pass (`by='model'`, `origin='model'`), `author`/`imported` entries and kept conflicts of the scene stay. A card with nothing to retract comes back
     equal to the input. This is what the model is shown before a rerun (`rerun_setting` applies on the same view)."""
     retraction=_retract(cards,scene_id,positions)
     return _purge(retraction.cards,retraction.emptied,retraction.withdrawn)
 
 
-def _usable(item: SettingItem, places: Mapping[str,str], cards: Mapping[str,'StoryLocation'], prose: str) -> bool:
+def _kind(item: SettingItem) -> str:
+    """Where the item's quote is: the pass's `source`; the stage's items quote the prose."""
+    return getattr(item,'source','prose')
+
+
+def _usable(item: SettingItem, places: Mapping[str,str], cards: Mapping[str,'StoryLocation'],
+            texts: Mapping[str,str]) -> bool:
     text=item.text.strip();quote=norm(item.quote)
     return (places.get(item.place) in cards and item.aspect in SETTING_ASPECTS and bool(text)
-            and len(text)<=ENTRY_TEXT_LIMIT and '\n' not in text and '\r' not in text and bool(quote) and quote in prose)
+            and len(text)<=ENTRY_TEXT_LIMIT and '\n' not in text and '\r' not in text and bool(quote)
+            and _kind(item) in ('prose','plan') and quote in texts[_kind(item)])
 
 
 def apply_setting(cards: Sequence['StoryLocation'], scene_id: str, positions: Mapping[str,int], prose: str,
@@ -150,14 +171,27 @@ def apply_setting(cards: Sequence['StoryLocation'], scene_id: str, positions: Ma
     text already (open or kept; counted as a repeat); otherwise (none, or the nearest later one is `author`/`imported`,
     an explicit start) — add. Other aspects: add.
     A canonical card with ENTRIES_PER_CARD entries takes no new one: the item counts in `over_cap`."""
-    return _apply(_Retraction(list(cards),set(),set(),{}),scene_id,positions,prose,places,refs,items,new_id,{})
+    return _apply(_Retraction(list(cards),set(),set(),{}),scene_id,positions,{'prose':prose,'plan':''},places,refs,items,
+                  new_id,{},'memory')
+
+
+def propose_setting(cards: Sequence['StoryLocation'], scene_id: str, positions: Mapping[str,int],
+                    texts: Mapping[str,str], places: Mapping[str,str], refs: Mapping[str,str],
+                    items: Sequence[PlaceItem], new_id: Callable[[str],str]) -> SettingOutcome:
+    """`apply_setting` for the pass's items of the scene `scene_id` (design §5), with the origin `model`: `texts` is
+    `{'prose': …, 'plan': …}` (an empty string for a missing one) and an item's quote is looked for in the text of its
+    `source` (any other `source` drops the item); a new entry and a repeat write the source `by='model'`,
+    `kind=item.source`, and a repeat on an entry that already has a stage source of this scene (`by='memory'`) replaces
+    it in place; a conflict has `origin='model'`."""
+    return _apply(_Retraction(list(cards),set(),set(),{}),scene_id,positions,texts,places,refs,items,new_id,{},'model')
 
 
 def rerun_setting(cards: Sequence['StoryLocation'], scene_id: str, positions: Mapping[str,int], prose: str,
                   places: Mapping[str,str], refs: Mapping[str,str], items: Sequence[SettingItem],
                   new_id: Callable[[str],str], *, watchers: Mapping[str,Sequence[str]] | None = None) -> SettingOutcome:
     """`apply_setting` after an earlier run of the stage for `scene_id` (design §4.2 «Повторний запуск»): this scene's
-    sources and open conflicts are retracted first, the items are applied, and only then does an entry still without
+    sources and open conflicts written by the stage (`by='memory'`, `origin='memory'`; those accepted from the pass
+    stay) are retracted first, the items are applied, and only then does an entry still without
     sources go, with every conflict on it, and an open conflict of this scene not raised again. While the items are
     applied, an entry the retraction left without sources and a withdrawn conflict are not seen by the rule (not current,
     not matched, not known), so the decisions equal those on `retract_scene`'s cards, except that such an entry still
@@ -172,7 +206,8 @@ def rerun_setting(cards: Sequence['StoryLocation'], scene_id: str, positions: Ma
     conflicts went with a purged entry (in card and conflict order), then the `watchers` (scene id -> place ids; the
     caller passes the active scenes with a key) with a place in the merge group of a withdrawn conflict of this scene
     that was not raised again (they may have repeated it). A conflict raised again reopens nothing."""
-    return _apply(_retract(cards,scene_id,positions),scene_id,positions,prose,places,refs,items,new_id,watchers or {})
+    return _apply(_retract(cards,scene_id,positions),scene_id,positions,{'prose':prose,'plan':''},places,refs,items,new_id,
+                  watchers or {},'memory')
 
 
 def _repeatable(entry: LocationEntry, now: set[str], positions: Mapping[str,int], position: int,
@@ -205,14 +240,16 @@ def _against(current: LocationEntry | None, nearest: LocationEntry | None) -> Lo
     return nearest if nearest is not None and nearest.origin in ('model','memory') else None
 
 
-def _apply(retraction: _Retraction, scene_id, positions, prose, places, refs, items, new_id, watchers) -> SettingOutcome:
+def _apply(retraction: _Retraction, scene_id, positions, texts, places, refs, items, new_id, watchers,
+           origin) -> SettingOutcome:
     state={card.id:card.model_copy(deep=True) for card in retraction.cards}
     pending=set(retraction.emptied);withdrawn=set(retraction.withdrawn);slots=dict(retraction.slots)
     merged={card.id:card.merged_into for card in state.values()}
-    prose=norm(prose);position=positions[scene_id]
-    added=repeats=conflicts=dropped=over_cap=0
+    texts={kind:norm(text) for kind,text in texts.items()};position=positions[scene_id]
+    added=repeats=conflicts=dropped=over_cap=0;added_ids=[];conflict_ids=[]
     for item in items:
-        if not _usable(item,places,state,prose):dropped+=1;continue
+        if not _usable(item,places,state,texts):dropped+=1;continue
+        source=EntrySource(scene_id=scene_id,quote=item.quote,by=origin,kind=_kind(item))
         text=item.text.strip();card_id=canonical(merged,places[item.place])
         view=state if not pending else {id:card.model_copy(update={'entries':[e for e in card.entries if e.id not in pending]})
                                         for id,card in state.items()}
@@ -225,16 +262,19 @@ def _apply(retraction: _Retraction, scene_id, positions, prose, places, refs, it
              and _repeatable(e,now,positions,position,reading[1])),None)
         if same is not None:
             repeats+=1
-            if (same.origin in ('model','memory') and len(same.sources)<SOURCES_PER_ENTRY
+            stage=next((n for n,s in enumerate(same.sources) if s.scene_id==scene_id and s.by=='memory'),None)
+            if origin=='model' and same.origin in ('model','memory') and stage is not None:
+                same.sources[stage]=source   # the pass takes over the stage's source of this scene (design §4.2)
+            elif (same.origin in ('model','memory') and len(same.sources)<SOURCES_PER_ENTRY
                     and all(s.scene_id!=scene_id for s in same.sources)):
-                same.sources.insert(slots.pop(same.id,len(same.sources)),EntrySource(scene_id=scene_id,quote=item.quote))
+                same.sources.insert(slots.pop(same.id,len(same.sources)),source)
                 _reanchor(same,positions)
             continue
         revived=next((e for gid in merge_group(state,card_id) for e in state[gid].entries
                       if e.id in pending and e.aspect==item.aspect and norm(e.text)==norm(text)),None)
         if revived is not None:
             pending.discard(revived.id);repeats+=1
-            revived.sources=[EntrySource(scene_id=scene_id,quote=item.quote)];_reanchor(revived,positions)
+            revived.sources=[source];_reanchor(revived,positions)
             continue
         if item.aspect in SINGLE_ASPECTS:
             current=_against(*reading)
@@ -245,17 +285,40 @@ def _apply(retraction: _Retraction, scene_id, positions, prose, places, refs, it
                 again=next((c for c in raised if c.id in withdrawn and c.aspect==item.aspect and c.entry_id==current.id
                             and norm(c.text)==norm(text)),None)
                 if again is not None:
-                    withdrawn.discard(again.id);again.text=text;again.quote=item.quote
+                    withdrawn.discard(again.id);again.text=text;again.quote=item.quote;conflict_ids.append(again.id)
                 else:
                     holder=next(gid for entry,gid in group if entry.id==current.id)
                     state[holder].conflicts.append(LocationConflict(
                         id=new_id('lc_'),aspect=item.aspect,entry_id=current.id,text=text,quote=item.quote,scene_id=scene_id,
-                        origin='memory',status='open'))
+                        origin=origin,status='open'))
+                    conflict_ids.append(state[holder].conflicts[-1].id)
                 conflicts+=1;continue
         if len(state[card_id].entries)>=ENTRIES_PER_CARD:over_cap+=1;continue   # emptied entries count until purged
         state[card_id].entries.append(LocationEntry(
             id=new_id('le_'),aspect=item.aspect,text=text,availability='from_scene',available_from_scene_id=scene_id,
-            origin='memory',sources=[EntrySource(scene_id=scene_id,quote=item.quote)]))
-        added+=1
+            origin=origin,sources=[source]))
+        added+=1;added_ids.append(state[card_id].entries[-1].id)
     reopened=_reopened(list(state.values()),pending,withdrawn,scene_id,watchers)
-    return SettingOutcome(_purge(list(state.values()),pending,withdrawn),added,repeats,conflicts,dropped,over_cap,reopened)
+    return SettingOutcome(_purge(list(state.values()),pending,withdrawn),added,repeats,conflicts,dropped,over_cap,reopened,
+                          added_ids,conflict_ids)
+
+
+def propose_item(cards: Sequence['StoryLocation'], scene_id: str, positions: Mapping[str,int], texts: Mapping[str,str],
+                 card_id: str, aspect: str, text: str, quote: str, source: str, same_as: str | None,
+                 new_id: Callable[[str],str]) -> tuple[str, SettingOutcome]:
+    """`propose_setting` for one item of the pass on the card `card_id` (`same_as` an entry id or None), with the kind of
+    decision it gave: 'added', 'repeat', 'conflict', 'over_cap' or 'dropped' (design §5: the proposal and its acceptance
+    feed the items one by one and keep the cards of a decision they take). Only the merge group of the card is given to
+    the rule (it reads no other card), so one call does not copy the whole book; `outcome.cards` is every card again,
+    in the given order. A card not among `cards` drops the item."""
+    item=PlaceItem(place='l',aspect=aspect,text=text,quote=quote,same_as=None if same_as is None else 'e',scene=scene_id,
+                   source=source)
+    by_id={card.id:card for card in cards}
+    group=set(merge_group(by_id,canonical({card.id:card.merged_into for card in cards},card_id))) if card_id in by_id else set()
+    outcome=propose_setting([card for card in cards if card.id in group],scene_id,positions,texts,{'l':card_id},
+                            {} if same_as is None else {'e':same_as},[item],new_id)
+    changed={card.id:card for card in outcome.cards}
+    outcome=outcome._replace(cards=[changed.get(card.id,card) for card in cards])
+    kind=('added' if outcome.added else 'conflict' if outcome.conflicts else 'repeat' if outcome.repeats
+          else 'over_cap' if outcome.over_cap else 'dropped')
+    return kind,outcome

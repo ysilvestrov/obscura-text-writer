@@ -34,6 +34,8 @@ Every item has a checkbox, and every group has **Select all** and **Clear all**.
 
 **Accept selected** writes the selected items. While the cards have unsaved edits the button is unavailable: save or discard them first. An item that went stale (the scene was removed, the prose changed or a card with that name was added) is skipped, and the summary lists what was skipped with reasons. Quotes become entries marked "From model", available from the scene of the quote; you can edit them like any other. Accepted places become cards of the [Locations](memory.md#locations) section and places of the scene. A `Location:` line you add to the plan later takes precedence over them, and a wrong place can be removed from the scene in the same section. A proposal is accepted once: what you did not select is dropped, and a new selection needs a new search.
 
+This search does not propose the lasting setting of places (floor, walls, furniture): for that there is the [place settings search](memory.md#searching-for-place-settings) on the **Locations** page. There is one proposal per book, so if the latest search was for place settings, you see a link to **Locations** here instead of a proposal.
+
 ## When a character appears
 
 For each entry choose:

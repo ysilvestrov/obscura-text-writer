@@ -294,7 +294,7 @@ def test_store_refuses_a_card_over_the_cap(tmp_path, monkeypatch):
         card = store.load_locations(db, story.id)[living]
     overfull = card.model_copy(update={'entries': [author(f'le_{n}', 'furniture', f'річ {n}') for n in range(201)]})
     monkeypatch.setattr('storygen.storage.location_setting.rerun_setting',
-                        lambda *args, **kwargs: SettingOutcome([overfull], 201, 0, 0, 0, 0))
+                        lambda *args, **kwargs: SettingOutcome([overfull], 201, 0, 0, 0, 0, [], [], []))
     revision = repo.get_story(story.id).revision
     with pytest.raises(ValueError, match=f'^Картка {living} перевищила б межу 200 відомостей$'):
         apply(repo, story, scene, [floor()], captured)

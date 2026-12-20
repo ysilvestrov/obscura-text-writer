@@ -88,8 +88,8 @@ def generation_request(stage, settings, system, user, fragments):
             from ..generation.audit_output import AuditResponse
             model=AuditResponse
         elif stage=='character_extract':
-            from ..characters.extract import ExtractResponse
-            model=ExtractResponse
+            from ..characters.extract import ExtractResponse, PlacesResponse
+            model=PlacesResponse if fragments.get('extract_scope')=='places' else ExtractResponse  # LOCATION-ENTRIES §5
         elif stage=='memory_entities':
             from ..memory.entity_marking import EntityResponse
             model=EntityResponse

@@ -372,7 +372,8 @@ test('a conflict has its buttons named after it, a link to its scene and no thir
 test('a conflict whose scene is gone names it in words and has no link and no scene button',async({page,request})=>{
   await page.route('**/api/stories/*/locations',async route=>{
     const answer=await(await route.fetch()).json();
-    for(const card of answer.locations)for(const item of card.conflicts)if(item.id==='lc_floor')item.scene_title=null;
+    // As the server gives a conflict whose scene is gone: no title and no «from the scene» among its actions.
+    for(const card of answer.locations)for(const item of card.conflicts)if(item.id==='lc_floor')Object.assign(item,{scene_title:null,actions:['keep','replace']});
     await route.fulfill({json:answer});
   });
   const {room}=await openConflicts(page,request);
@@ -471,4 +472,243 @@ test('a merge target names the single aspects its merged cards disagree on',asyn
   // A merged card keeps its own entries, editable, and offers no new one.
   await expect(row(panel,'Квартира Джоржа').locator('.location-entry-text')).toHaveText(['лінолеум']);
   await expect(row(panel,'Квартира Джоржа').locator('details.location-entry-add')).toHaveCount(0);
+});
+
+test('a conflict shows only the actions the server offers for it',async({page,request})=>{
+  await page.route('**/api/stories/*/locations',async route=>{
+    const answer=await(await route.fetch()).json();
+    for(const card of answer.locations)for(const item of card.conflicts)if(item.id==='lc_floor')item.actions=['keep'];
+    await route.fulfill({json:answer});
+  });
+  const {room}=await openConflicts(page,request);
+  // The scene still has a title and a link; the page does not offer what the server would refuse.
+  await expect(conflict(room,'lc_floor').locator('a')).toHaveText('Ранок');
+  await expect(conflict(room,'lc_floor').locator('button')).toHaveText(['Лишити наявне']);
+  await expect(conflict(room,'lc_file').locator('button')).toHaveText(['Лишити наявне','Замінити']);
+});
+
+// LOCATION-ENTRIES (design §4.1, «Окрема дія»): the scenes waiting for their setting are written by a separate run.
+// Scene 1 of the fixture has a place and prose and no stage key, so it waits.
+const FINGERPRINT_A='a'.repeat(64),FINGERPRINT_B='b'.repeat(64);
+const settingPlan=(fixture,fingerprint)=>({ready:true,reason:null,scene_ids:[fixture.scene_id],calls:1,
+  cost:{per_call_usd:'0.0100',total_usd:'0.0100',calls:1,reason:null},plan_fingerprint:fingerprint,roles:{},evaluator:null,warnings:[]});
+
+test('the setting of waiting scenes is previewed and started with the fingerprint of the preview',async({page,request})=>{
+  const fixture=await(await request.post('/test-locations')).json();
+  await page.route(`**/api/stories/${fixture.story_id}/place-setting/preview`,route=>route.fulfill({json:settingPlan(fixture,FINGERPRINT_A)}));
+  const bodies=[];
+  await page.route('**/api/runs',route=>{bodies.push(route.request().postDataJSON());return route.fulfill({json:{id:'run_setting',state:'queued',request:bodies[0].request}})});
+  await page.route('**/api/runs/run_setting',route=>route.fulfill({json:{run:{id:'run_setting',state:'completed',error:null}}}));
+  await page.goto(`/stories/${fixture.story_id}/locations`);
+  const open=page.locator('#place-setting-open');
+  await expect(open).toHaveText('Записати обстановку сцен (1)');
+  await open.click();
+  const dialog=page.locator('#place-setting-dialog');
+  await expect(dialog.locator('#place-setting-summary')).toHaveText('Сцен: 1; викликів моделі: 1');
+  await expect(dialog.locator('#place-setting-scenes li')).toHaveText(['1. Ранок']);
+  await expect(dialog.locator('#place-setting-cost')).toHaveText('Вартість — не більше 0.0100 $');
+  await expect(dialog.locator('#place-setting-reason')).toBeHidden();
+  await dialog.getByRole('button',{name:'Запустити'}).click();
+  await expect(dialog).toBeHidden();
+  await expect(page.locator('#notice')).toContainText('Запис обстановки сцен запущено.');
+  expect(bodies.length).toBe(1);
+  expect(bodies[0].request).toEqual({story_id:fixture.story_id,mode:'place_setting',setting_plan_fingerprint:FINGERPRINT_A});
+  expect(bodies[0].request_id).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/);
+  // The run row of the workspace shows its progress; the page reloads the list once it ends.
+  await expect(page.locator('#notice')).toContainText('Запис обстановки сцен завершено.');
+});
+
+test('a plan changed after the preview reads the preview again and the next start sends the new fingerprint',async({page,request})=>{
+  const fixture=await(await request.post('/test-locations')).json();
+  let previews=0;
+  await page.route(`**/api/stories/${fixture.story_id}/place-setting/preview`,route=>{
+    previews++;return route.fulfill({json:settingPlan(fixture,previews===1?FINGERPRINT_A:FINGERPRINT_B)});
+  });
+  const bodies=[];
+  await page.route('**/api/runs',route=>{
+    bodies.push(route.request().postDataJSON());
+    return bodies.length===1?route.fulfill({status:409,json:{detail:'План обстановки змінився; перегляньте знову'}})
+      :route.fulfill({json:{id:'run_setting',state:'queued',request:bodies[1].request}});
+  });
+  await page.route('**/api/runs/run_setting',route=>route.fulfill({json:{run:{id:'run_setting',state:'running',error:null}}}));
+  await page.goto(`/stories/${fixture.story_id}/locations`);
+  await page.locator('#place-setting-open').click();
+  const dialog=page.locator('#place-setting-dialog');
+  await expect(dialog.locator('#place-setting-summary')).toHaveText('Сцен: 1; викликів моделі: 1');
+  await dialog.getByRole('button',{name:'Запустити'}).click();
+  await expect(dialog.locator('#place-setting-status')).toHaveText('План змінився: перевірте перегляд і запустіть знову');
+  await expect(dialog).toBeVisible();
+  expect(previews).toBe(2);
+  await dialog.getByRole('button',{name:'Запустити'}).click();
+  await expect(dialog).toBeHidden();
+  expect(bodies.map(body=>body.request.setting_plan_fingerprint)).toEqual([FINGERPRINT_A,FINGERPRINT_B]);
+  // While the run goes, the page says so and offers no second run.
+  await expect(page.locator('#place-setting-run')).toHaveText('Записую обстановку сцен…');
+  await expect(page.locator('#place-setting-run')).toBeFocused();
+  await expect(page.locator('#place-setting-open')).toBeHidden();
+});
+
+test('a preview without the Archivist links to its settings and keeps «Запустити» disabled',async({page,request})=>{
+  // The fixture has no Archivist model: the server's own preview is not ready.
+  const fixture=await(await request.post('/test-locations')).json();
+  await page.goto(`/stories/${fixture.story_id}/locations`);
+  await page.locator('#place-setting-open').click();
+  const dialog=page.locator('#place-setting-dialog');
+  await expect(dialog.locator('#place-setting-summary')).toHaveText('Сцен: 1; викликів моделі: 1');
+  await expect(dialog.locator('#place-setting-cost')).toHaveText('Вартість невідома');
+  const link=dialog.locator('#place-setting-reason a.role-settings-link');
+  await expect(link).toHaveText('Налаштуйте Архіваріуса: обстановку сцен записує його модель');
+  await expect(link).toHaveAttribute('href',`/stories/${fixture.story_id}/settings?role=memory`);
+  await expect(dialog.getByRole('button',{name:'Запустити'})).toBeDisabled();
+});
+
+test('with no scene waiting for its setting there is no button',async({page,request})=>{
+  const fixture=await(await request.post('/test-locations')).json();
+  await page.route('**/api/stories/*/locations',async route=>{
+    const answer=await(await route.fetch()).json();
+    await route.fulfill({json:{...answer,waiting_scenes:0}});
+  });
+  await page.goto(`/stories/${fixture.story_id}/locations`);
+  await expect(page.locator('#locations-page .location-row')).toHaveCount(4);
+  await expect(page.locator('#place-setting')).toBeHidden();
+  await expect(page.locator('#place-setting-open')).toBeHidden();
+});
+
+test('a run cancelled from the run row ends with a neutral notice and the list is read again',async({page,request})=>{
+  const fixture=await(await request.post('/test-locations')).json();
+  await page.route(`**/api/stories/${fixture.story_id}/place-setting/preview`,route=>route.fulfill({json:settingPlan(fixture,FINGERPRINT_A)}));
+  await page.route('**/api/runs',route=>route.fulfill({json:{id:'run_setting',state:'queued',request:{}}}));
+  await page.route('**/api/runs/run_setting',route=>route.fulfill({json:{run:{id:'run_setting',state:'cancelled',error:null}}}));
+  await page.goto(`/stories/${fixture.story_id}/locations`);
+  await page.locator('#place-setting-open').click();
+  await expect(page.locator('#place-setting-summary')).toHaveText('Сцен: 1; викликів моделі: 1');
+  const reloaded=page.waitForResponse(response=>response.url().endsWith(`/api/stories/${fixture.story_id}/locations`));
+  await page.locator('#place-setting-dialog').getByRole('button',{name:'Запустити'}).click();
+  await expect(page.locator('#notice')).toContainText('Запуск скасовано.');
+  await expect(page.locator('#notice')).not.toContainText('причину не вказано');
+  await reloaded;
+  await expect(page.locator('#place-setting-open')).toHaveText('Записати обстановку сцен (1)');
+});
+
+// LOCATION-ENTRIES §5: «Шукати обстановку місць» is the character search with `scope='places'` — the same preview, run
+// and proposal; the proposal adds the setting entries by place and the conflicts, chosen as the server's `selected` says.
+const placesPlan=fingerprint=>({ready:true,reason:null,scenes_count:2,groups:[['x']],calls_bound:2,skipped:[],pending_proposal:false,
+  cost:{total_usd:'0.0200',reason:null},plan_fingerprint:fingerprint});
+async function placesProposal(request,fixture){
+  const view=await(await request.get(`/api/stories/${fixture.story_id}`)).json();
+  const evening=view.scenes.find(scene=>scene.title==='Вечір').id;
+  const cards=(await(await request.get(`/api/stories/${fixture.story_id}/locations`)).json()).locations;
+  const room=cards.find(card=>card.path==='Квартира Джорджа / вітальня').id,yard=cards.find(card=>card.path==='двір').id;
+  return {evening,proposal:{fingerprint:'fp_places',scope:'places',cards:[],name_updates:[],protagonist:null,casts:[],calls:2,skipped_scenes:[],
+    locations:[{scene_id:evening,mode:'add',places:[{ref:yard,path:'двір',new:false,suggested:true}]}],
+    entries:[
+      // The prose of «Вечір» confirmed by the plan of «Ранок»: chosen, and «зі сцени» is «Ранок».
+      {id:'pe1',scene_id:evening,card_id:room,path:'Квартира Джорджа / вітальня',aspect:'floor',text:'плитка',quote:'по плитці',source:'prose',
+        sources:[{scene_id:evening,quote:'по плитці',kind:'prose'},{scene_id:fixture.scene_id,quote:'підлога — плитка',kind:'plan'}],selected:true},
+      // A plan alone: not chosen.
+      {id:'pe2',scene_id:fixture.scene_id,card_id:room,path:'Квартира Джорджа / вітальня',aspect:'walls',text:'білі',quote:'білі стіни',source:'plan',
+        sources:[{scene_id:fixture.scene_id,quote:'білі стіни',kind:'plan'}],selected:false}],
+    conflicts:[
+      {id:'pc1',scene_id:evening,card_id:yard,path:'двір',aspect:'lighting',text:'тьмяне',quote:'тьмяний ліхтар',source:'prose',
+        against:{entry_id:'e_light',text:'яскраве'},selected:true},
+      {id:'pc2',scene_id:fixture.scene_id,card_id:room,path:'Квартира Джорджа / вітальня',aspect:'floor',text:'лінолеум',quote:'лінолеум',source:'plan',
+        against:{proposal_entry:'pe1'},selected:false}]}};
+}
+
+test('«Шукати обстановку місць» previews and starts the places pass; its proposal is accepted as the server selected it',async({page,request})=>{
+  const fixture=await(await request.post('/test-locations')).json();
+  const {evening,proposal}=await placesProposal(request,fixture);
+  const previews=[],runs=[],accepts=[];
+  await page.route(`**/api/stories/${fixture.story_id}/character-extract/preview`,route=>{
+    previews.push(route.request().postDataJSON());return route.fulfill({json:placesPlan(FINGERPRINT_A)});
+  });
+  await page.route('**/api/runs',route=>{
+    runs.push(route.request().postDataJSON());
+    return route.fulfill({json:{id:'run_places',state:'queued',request:runs[0].request,checkpoint:null}});
+  });
+  // The run reads one group, then ends once `finished` is set.
+  let finished=false;
+  const placesRun=()=>finished?{id:'run_places',state:'completed',error:null,request:runs[0].request,checkpoint:{phase:'done'}}
+    :{id:'run_places',state:'running',error:null,request:runs[0].request,checkpoint:{phase:'reading',pending:[['x']],state:{calls:1}}};
+  await page.route('**/api/runs/run_places',route=>route.fulfill({json:{run:placesRun()}}));
+  await page.route(`**/api/stories/${fixture.story_id}/character-proposal`,route=>finished
+    ?route.fulfill({json:{run_id:'run_places',state:'completed',scope:'places',proposal}})
+    :route.fulfill({status:404,json:{detail:'Немає пропозиції'}}));
+  await page.route(`**/api/stories/${fixture.story_id}/character-proposal/accept`,route=>{
+    const body=route.request().postDataJSON();
+    if(body.dry_run)return route.fulfill({json:{applied:[],skipped:[],stale_memory_scenes:[]}});
+    accepts.push(body);
+    return route.fulfill({json:{applied:[{kind:'location',scene_id:evening},{kind:'entry',id:'pe1'}],
+      skipped:[{item:{kind:'conflict',id:'pc1'},reason:'Відомість змінилась після пошуку'}],stale_memory_scenes:[]}});
+  });
+  await page.goto(`/stories/${fixture.story_id}/locations`);
+  const open=page.getByRole('button',{name:'Шукати обстановку місць'});
+  await expect(open).toBeVisible();
+  // The setting of waiting scenes keeps its own button next to it.
+  await expect(page.locator('#place-setting-open')).toHaveText('Записати обстановку сцен (1)');
+  await open.click();
+  const dialog=page.locator('#character-extract-dialog');
+  await expect(dialog.locator('#character-extract-title')).toHaveText('Шукати обстановку місць');
+  await expect(dialog.locator('#character-extract-summary')).toHaveText('Буде прочитано сцен: 2, груп: 1; викликів моделі — не більше 2');
+  await expect(dialog.locator('#character-extract-cost')).toHaveText('Вартість — не більше 0.0200 $');
+  await expect(dialog.locator('small.muted')).toHaveText('Від 1 000 до 20 000. Більша група — менше викликів, але кожен виклик довший.');
+  expect(previews).toEqual([{group_words:5000,scope:'places'}]);
+  await dialog.getByRole('button',{name:'Запустити'}).click();
+  await expect(dialog).toBeHidden();
+  expect(runs.length).toBe(1);
+  expect(runs[0].request).toEqual({story_id:fixture.story_id,mode:'character_extract',group_words:5000,
+    extract_plan_fingerprint:FINGERPRINT_A,extract_scope:'places'});
+  // The run row and the dialog name the places search, not a character search.
+  await expect(page.locator('#character-extract-run-status')).toHaveText('Пошук обстановки місць: лишилося груп — 1, викликів зроблено — 1');
+  await open.click();
+  await expect(dialog.locator('#character-extract-reason')).toHaveText('Пошук обстановки місць уже йде');
+  await dialog.getByRole('button',{name:'Скасувати'}).click();
+  finished=true;
+  await expect(page.locator('#character-extract-run')).toBeHidden();
+  const shown=page.locator('#character-proposal');
+  await expect(shown.locator('.character-proposal-group h3')).toHaveText(['Місця сцен (1)','Обстановка місць (2)','Розбіжності (2)']);
+  const entries=shown.locator('.character-proposal-group').nth(1),conflicts=shown.locator('.character-proposal-group').nth(2);
+  await expect(entries.locator('.character-proposal-name')).toHaveText(['Квартира Джорджа / вітальня']);
+  await expect(entries.getByRole('checkbox',{name:'Квартира Джорджа / вітальня — покриття підлоги: плитка',exact:true})).toBeChecked();
+  await expect(entries.getByRole('checkbox',{name:'Квартира Джорджа / вітальня — стіни: білі',exact:true})).not.toBeChecked();
+  // «зі сцени» is the earliest scene of the sources, linked to its plan; each source has its quote, scene and «з плану».
+  const floor=entries.locator('li.character-proposal-entry').filter({has:page.getByRole('checkbox',{name:'Квартира Джорджа / вітальня — покриття підлоги: плитка'})});
+  await expect(floor.locator('.character-proposal-sources > small')).toHaveText('зі сцени 1. Ранок');
+  await expect(floor.locator('.character-proposal-sources > small a')).toHaveAttribute('href',
+    `/stories/${fixture.story_id}?scene=${fixture.scene_id}&material=plan`);
+  await expect(floor.locator('.character-proposal-quotes li')).toHaveText(['«підлога — плитка» — 1. Ранок з плану','«по плитці» — 2. Вечір']);
+  await expect(conflicts.getByRole('checkbox',{name:'двір — освітлення: Наявне: яскраве · Нове: тьмяне',exact:true})).toBeChecked();
+  await expect(conflicts.getByRole('checkbox',{name:'Квартира Джорджа / вітальня — покриття підлоги: Наявне: плитка · Нове: лінолеум',exact:true})).not.toBeChecked();
+  await expect(page.locator('#character-proposal-stale')).toHaveText('Пам\'ять жодної сцени не застаріє');
+  expect(await noSideScroll(page)).toBe(true);
+  const reloaded=page.waitForResponse(response=>response.url().endsWith(`/api/stories/${fixture.story_id}/locations`));
+  await page.locator('#character-proposal-accept').click();
+  const result=page.locator('#character-proposal-result');
+  await expect(result.locator('p').first()).toHaveText('Прийнято пунктів: 2, пропущено: 1');
+  await expect(result.locator('li')).toHaveText(['двір — освітлення: тьмяне — Відомість змінилась після пошуку']);
+  expect(accepts).toEqual([{run_id:'run_places',fingerprint:'fp_places',cards:[],name_updates:[],protagonist:false,casts:[],
+    locations:[{scene_id:evening,places:['двір']}],entries:['pe1'],conflicts:['pc1'],dry_run:false}]);
+  // The accepted proposal moved the story revision: the list is read again.
+  await reloaded;
+  await expect(page.locator('#character-proposal-accept')).toHaveCount(0);
+});
+
+test('a proposal of the characters page is named on the locations page with a link, not shown as an empty one',async({page,request})=>{
+  const fixture=await(await request.post('/test-locations')).json();
+  await page.route(`**/api/stories/${fixture.story_id}/character-proposal`,route=>route.fulfill({json:{run_id:'run_all',state:'completed',scope:'all',
+    proposal:{fingerprint:'f',scope:'all',cards:[{key:'n1',name:'Марко',other_names:[],quotes:[]}],name_updates:[],protagonist:null,casts:[],locations:[]}}}));
+  let dryRuns=0;
+  await page.route(`**/api/stories/${fixture.story_id}/character-proposal/accept`,route=>{dryRuns++;return route.abort()});
+  await page.route(`**/api/stories/${fixture.story_id}/character-extract/preview`,route=>route.fulfill({json:{...placesPlan(FINGERPRINT_A),pending_proposal:true}}));
+  await page.goto(`/stories/${fixture.story_id}/locations`);
+  const note=page.locator('#character-proposal-other');
+  await expect(note).toHaveText('Остання пропозиція пошуку — персонажі й місця сцен; переглянути й прийняти її можна на сторінці Персонажі');
+  await expect(note.getByRole('link',{name:'Персонажі'})).toHaveAttribute('href',`/stories/${fixture.story_id}/characters`);
+  await expect(page.locator('#character-proposal .character-proposal-group')).toHaveCount(0);
+  await expect(page.locator('#character-proposal-accept')).toHaveCount(0);
+  await expect(page.locator('#character-proposal')).not.toContainText('Марко');
+  expect(dryRuns).toBe(0);
+  // The preview warns about the pending proposal by its own scope: here the characters' one.
+  await page.getByRole('button',{name:'Шукати обстановку місць'}).click();
+  await expect(page.locator('#character-extract-pending')).toHaveText('Є неприйнята пропозиція персонажів: після нового пошуку її вже не можна буде прийняти.');
 });

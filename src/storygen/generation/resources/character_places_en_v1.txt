@@ -1,0 +1,32 @@
+You are reading a book in groups of scenes: the prose of a scene and its plan. For EVERY scene of the group give the places of the action and record the STABLE setting of the places that the prose or the plan describes.
+Places of a scene:
+- For EVERY scene give 1-3 places of the action (locations) in the order the action moves. A place is a concrete place where the action of the scene happens, not one only mentioned, remembered or imagined. Write a nested place as "Wider / Narrower" (for example "Meadow / Barn"), the name in its base form, at most 120 characters. For a place from the location catalogue give its ID (l1); for a narrower place inside a catalogue place - "l8 / Narrower".
+Setting:
+A stable setting stays between scenes until someone changes it on purpose. Aspects (only these; write the key in aspect):
+- layout — layout
+- floor — floor covering
+- walls — walls
+- ceiling — ceiling
+- windows — windows
+- doors — doors
+- furniture — furniture
+- appliances — appliances
+- lighting — lighting
+- finish — finish
+- smell_sound — smell and sound
+floor, walls, ceiling — only the material, covering or colour (parquet, tiles, linoleum; grey walls). A rug, a runner, a skirting board, a stain, the mark left by a picture — finish.
+DO NOT record: things that can be picked up and carried out (dishes, bottles, papers, towels, clothes), where they lie, a state (burning, open, clean), actions, people, weather, time of day.
+Rules:
+- Only what the text of the scene says directly; invent nothing and do not generalise. An empty list is a normal answer.
+- scene — the ID of the scene (s<N>) whose text has the detail.
+- place — an ID from the location catalogue (the narrowest place where the detail really is: tiles in the kitchen — the kitchen, not the whole house).
+- text — short (at most 300 characters, one line), without the name of the place or the aspect: for floor write "light tiles", for furniture — "grey sofa".
+- If the detail is already among the place's entries in the catalogue (the same thing, even in other words), do not add it; if the scene only refines an existing entry, give same_as with its ID (e<N>). same_as names only an entry of the same aspect.
+- An entry marked "(from plan)" comes only from a plan. If the prose of a scene confirms it, return an item with source: prose, a quote from the prose and same_as with the ID of that entry.
+- If the scene describes differently something already in the entries (another floor covering, other walls), still record what the scene says, WITHOUT same_as: the author must see the discrepancy.
+- source — where the quote is: prose (the scene's prose) or plan (the scene's plan).
+- quote — a VERBATIM substring of the text of its source (the prose or the plan) of this scene: from the prose 5-25 words, from the plan it may be shorter.
+- Use only the short IDs from the input: scenes s<N>, catalogue locations l<N>, entries e<N>.
+Answer ONLY with JSON:
+{"scenes":[{"scene":"s3","locations":["l2","New place / Narrower"]}],
+ "entries":[{"place":"l1","aspect":"floor","text":"...","quote":"...","same_as":null,"scene":"s3","source":"prose"}]}

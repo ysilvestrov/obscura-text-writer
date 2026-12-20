@@ -135,3 +135,12 @@ def delete_entry(story_id: str, location_id: str, entry_id: str, body: Change, r
 def resolve_conflict(story_id: str, location_id: str, conflict_id: str, body: Resolve, request: Request):
     return entry_change(request, story_id, body, lambda db: store.resolve_conflict(
         db, story_id, location_id, conflict_id, body.action))
+
+
+@router.post('/api/stories/{story_id}/place-setting/preview')
+def preview_place_setting(story_id: str, request: Request):
+    """LOCATION-ENTRIES (design §4.1): the scenes waiting for their setting, the calls, the cost and the plan fingerprint
+    of the separate `place_setting` run; read-only."""
+    from ..generation.setting_plan import readiness
+    from ..run_models import RunRequest
+    return readiness(request.app.state.repo, RunRequest(story_id=story_id, mode='place_setting'))
