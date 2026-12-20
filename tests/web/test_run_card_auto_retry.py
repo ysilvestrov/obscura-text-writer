@@ -1,5 +1,6 @@
 """RUN-AUTO-RETRY §4, §5 on the run card (`static/runs.js`, tests/web/js/runs_auto_retry.mjs): the quiet readiness poll
-while the memory carry runs, and the line «Повтор після збою» while a run waits for its automatic retry."""
+while the memory carry runs, and the line «Повтор після збою» while a run waits for its automatic retry; the consent texts
+(`static/run-readiness.js`, tests/web/js/run_readiness_auto_retry.mjs). Without Node these fail rather than skip."""
 import shutil
 import subprocess
 from pathlib import Path
@@ -61,3 +62,10 @@ def test_the_retry_wait_line_follows_the_server_and_the_events():_card('wait')
 
 @pytest.mark.req('RUN-AUTO-RETRY')
 def test_the_retry_wait_line_of_prepare_has_no_scene_and_a_pause_hides_it():_card('wait_prepare')
+
+
+@pytest.mark.req('RUN-AUTO-RETRY')
+def test_consent_names_the_automatic_retries_in_both_languages():
+    result = subprocess.run([shutil.which('node') or 'node', str(ROOT / 'tests/web/js/run_readiness_auto_retry.mjs')],
+                            capture_output=True, encoding='utf-8', errors='replace', timeout=30)
+    assert (result.returncode, result.stdout.strip()) == (0, 'run readiness auto retry passed'), result.stderr

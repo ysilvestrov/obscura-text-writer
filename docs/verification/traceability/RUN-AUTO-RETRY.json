@@ -13,7 +13,7 @@
     {
       "id": "RUN-AUTO-RETRY-S02",
       "requirement": "RUN-AUTO-RETRY",
-      "scope": "Друга невдача, зокрема відмова бюджету, зупиняє запуск із текстом повтору; тексти спроб не змінено; заміни, дописування й прибирання кінцевого пробілу retry_failed_text; повтор, що закінчився cancelled чи needs_review, лишає свій текст; повтор, що вийшов винятком, змінює загальний текст зупинки, а виняток пізнішого етапу чи збереження після повтору, що закінчився completed, cancelled чи needs_review, — ні. Перевірка зазначеного сценарію; не є доказом усієї вимоги.",
+      "scope": "Друга невдача, зокрема відмова бюджету, зупиняє запуск із текстом повтору; тексти спроб не змінено; заміни, дописування й прибирання кінцевого пробілу retry_failed_text; повтор, що закінчився cancelled чи needs_review, лишає свій текст; повтор, що вийшов винятком, змінює загальний текст зупинки, а виняток пізнішого етапу чи збереження після повтору, що закінчився completed, cancelled чи needs_review, — ні; англійський інтерфейс перекладає речення й вставку повтору в localization.py::diagnostic (pytest) та i18n.js::diagnostic (localization.mjs), а текст перед ними — окремо. Перевірка зазначеного сценарію; не є доказом усієї вимоги.",
       "tests": [
         "tests/generation/test_stage_auto_retry.py::test_a_failed_retry_stops_the_run_with_the_retry_text",
         "tests/generation/test_stage_auto_retry.py::test_a_retry_refused_by_the_budget_stops_with_the_budget_text",
@@ -24,7 +24,9 @@
         "tests/generation/test_stage_auto_retry.py::test_a_later_stage_that_raises_after_a_spent_retry_keeps_the_plain_text",
         "tests/generation/test_stage_auto_retry.py::test_a_save_that_raises_after_a_completed_retry_keeps_the_plain_text",
         "tests/generation/test_stage_auto_retry.py::test_a_save_that_raises_after_a_cancelled_retry_keeps_the_plain_text",
-        "tests/generation/test_stage_auto_retry.py::test_a_save_that_raises_after_a_retry_for_review_keeps_the_plain_text"
+        "tests/generation/test_stage_auto_retry.py::test_a_save_that_raises_after_a_retry_for_review_keeps_the_plain_text",
+        "tests/web/test_localization.py::test_failed_retry_run_errors_translate",
+        "tests/web/test_localization.py::test_live_locale_bindings"
       ]
     },
     {
@@ -89,9 +91,9 @@
     {
       "id": "RUN-AUTO-RETRY-S08",
       "requirement": "RUN-AUTO-RETRY",
-      "scope": "run-readiness.js (node): згода зі звичайного перегляду, перегляду з can_confirm і з відбитком плану й підсумок «Побудувати пам’ять» називають K, українською й англійською; без поля, з 0 і у відхиленому перегляді — текст без повторів; браузер: діалог «Повторити перерваний етап» з K, підсумок «Побудувати пам’ять» з даних сервера. Перевірка зазначеного сценарію; не є доказом усієї вимоги.",
+      "scope": "run-readiness.js (node, tests/web/js/run_readiness_auto_retry.mjs; без Node тест падає, а не пропускається): згода зі звичайного перегляду, перегляду з can_confirm і з відбитком плану й підсумок «Побудувати пам’ять» називають K, українською й англійською; без поля, з 0 і у відхиленому перегляді — текст без повторів; браузер: діалог «Повторити перерваний етап» з K, підсумок «Побудувати пам’ять» з даних сервера. Перевірка зазначеного сценарію; не є доказом усієї вимоги.",
       "tests": [
-        "tests/web/test_editor_loop_ui.py::test_loop_limit_and_confirmation_only_name_editor"
+        "tests/web/test_run_card_auto_retry.py::test_consent_names_the_automatic_retries_in_both_languages"
       ],
       "manual": {
         "procedure": "docs/verification/manual.md#run-auto-retry-browser",
