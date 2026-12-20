@@ -302,7 +302,8 @@ def preview(repo, request, view=None):
         if result.get('evaluator'):providers.append(result['evaluator'].get('provider'))
         if any(provider in CLOUD_PROVIDERS for provider in providers):
             if repo.billing('summary',scope='story:'+story.id)['limit_nanos'] is None:
-                raise ValueError('Спершу задайте явний ліміт бюджету в налаштуваннях')
+                from ..characters.extract_plan import NO_BUDGET_LIMIT
+                raise ValueError(NO_BUDGET_LIMIT)
         result['warnings']=list(dict.fromkeys([*result.get('warnings',[]),*outline_notes]))
         result['ready']=True
         if result.get('memory_review'):
@@ -414,14 +415,15 @@ def pending_preview(repo,run):
                 a.stage=='edit' and a.scene_id==first.get('scene_id') and a.context.get('run_cursor')==run.cursor and a.context.get('copyedit_proposal')
                 for a in repo.list_attempts(run.story_id,run.id)):
             raise ValueError('Спершу прийміть вибрані правки; далі використайте «Продовжити після прийнятого етапу», без повтору Стиліста')
+        from ..characters.extract_plan import NO_BUDGET_LIMIT
         if first.get('editor_loop'):
             from .editor_loop import readiness
             result=readiness(repo,run.request,run)
-            if not result['ready']:return result
+            if not result['ready'] and result['reason']!=NO_BUDGET_LIMIT:return result  # a missing limit is raised below, over the whole tail's price
         elif first['stage'] not in {'evaluate','place_setting'}:  # LOCATION-ENTRIES: place_setting is checked in the loop
             request=run.request.model_copy(update={'mode':'prepare' if first['stage']=='prepare' else 'stage','stage':None if first['stage']=='prepare' else first['stage'],'scene_id':first.get('scene_id')})
             result=preview(repo,request)
-            if not result['ready']:return result
+            if not result['ready'] and result['reason']!=NO_BUDGET_LIMIT:return result
         settings=get_role_settings(repo,run.story_id)
         result.update(roles={},calls=0,evaluator=None)
         planned=[];evaluated_calls=0;priced_story=repo.get_story(run.story_id)  # BUDGET-001: priced from the same tasks as `calls`
@@ -478,7 +480,7 @@ def pending_preview(repo,run):
         providers=[role.get('provider') for role in result['roles'].values()]
         if result.get('evaluator'):providers.append(result['evaluator'].get('provider'))
         if any(p in CLOUD_PROVIDERS for p in providers) and repo.billing('summary',scope='story:'+run.story_id)['limit_nanos'] is None:
-            raise ValueError('Спершу задайте явний ліміт бюджету в налаштуваннях')
+            raise ValueError(NO_BUDGET_LIMIT)
         if outline_notes:result['warnings']=list(dict.fromkeys([*result.get('warnings',[]),*outline_notes]))
         result['ready']=True
     except (ValueError,KeyError) as exc:

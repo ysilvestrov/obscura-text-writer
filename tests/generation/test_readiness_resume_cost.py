@@ -215,3 +215,47 @@ def test_edit_loop_resume_with_every_pass_used_costs_nothing(tmp_path, monkeypat
     result = pending_preview(repo, worker.get_run(run.id))
     assert (result['ready'], result['calls'], result['cost']) == (
         True, 0, {'per_call_usd': None, 'total_usd': '0.0000', 'reason': None})
+
+
+def test_refused_resume_for_the_missing_limit_prices_the_whole_tail(tmp_path):
+    repo, story, scenes, _, _ = outline.book(tmp_path, 1)
+    prosed(repo, scenes[0])
+    price(repo)
+    roles(repo, story, editor=big(3000))
+    briefed(repo, scenes[0])
+    drafted(repo, scenes[0])
+    request = RunRequest(story_id=story.id, scene_id=scenes[0].id, mode='scene')
+    tasks = [task('edit', scenes[0]), task('memory', scenes[0])]
+    result = pending_preview(repo, stored_run(repo, story, request, tasks, 0))
+    # edit 0.080256 + 3000 * 0.000002 = 0.086256; memory 0.082256: 0.168512, rounded up
+    assert (result['ready'], result['reason'], result['calls'], result['cost']) == (
+        False, LIMIT_REFUSAL, 2, {'per_call_usd': '0.0863', 'total_usd': '0.1686', 'reason': None})
+
+
+def test_refused_editor_loop_resume_for_the_missing_limit_prices_the_whole_tail(tmp_path):
+    repo, story, scenes, _, _ = outline.book(tmp_path, 1)
+    prosed(repo, scenes[0])
+    price(repo)
+    roles(repo, story, editor=big(3000))
+    briefed(repo, scenes[0])
+    drafted(repo, scenes[0])
+    request = RunRequest(story_id=story.id, scene_id=scenes[0].id, mode='scene', edit_workflow='loop', edit_pass_limit=2)
+    tasks = [task('edit', scenes[0], editor_loop=True), task('memory', scenes[0])]
+    result = pending_preview(repo, stored_run(repo, story, request, tasks, 0))
+    # two passes 2 * 0.086256 = 0.172512 and memory 0.082256: 0.254768, rounded up
+    assert (result['ready'], result['reason'], result['calls'], result['cost']) == (
+        False, LIMIT_REFUSAL, 3, {'per_call_usd': '0.0863', 'total_usd': '0.2548', 'reason': None})
+
+
+def test_another_first_task_refusal_still_returns_early(tmp_path):
+    repo, story, scenes, _, _ = outline.book(tmp_path, 1)
+    prosed(repo, scenes[0])
+    price(repo)
+    roles(repo, story)
+    set_limit(repo, 'story:' + story.id, '10', 0)
+    request = RunRequest(story_id=story.id, scene_id=scenes[0].id, mode='scene')
+    tasks = [task('edit', scenes[0]), task('memory', scenes[0])]
+    result = pending_preview(repo, stored_run(repo, story, request, tasks, 0))
+    # no brief yet: the edit's own refusal, priced as the one edit call (0.082256 rounded up), not the tail
+    assert (result['ready'], result['reason'], result['calls'], result['cost']) == (
+        False, 'Спершу завершіть попередній етап: brief', 1, {'per_call_usd': '0.0823', 'total_usd': '0.0823', 'reason': None})
