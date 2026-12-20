@@ -1,0 +1,81 @@
+{
+  "version": 1,
+  "scenarios": [
+    {
+      "id": "RUN-AUTO-RETRY-S01",
+      "requirement": "RUN-AUTO-RETRY",
+      "scope": "Невалідна відповідь повторюється один раз: події auto_retry_wait і auto_retry, друга спроба completed, auto_retried, прогрес — 2 виклики. Перевірка зазначеного сценарію; не є доказом усієї вимоги.",
+      "tests": [
+        "tests/generation/test_stage_auto_retry.py::test_invalid_answer_is_retried_once_and_the_run_completes",
+        "tests/generation/test_stage_auto_retry.py::test_the_failed_attempt_and_its_retry_count_as_two_calls"
+      ]
+    },
+    {
+      "id": "RUN-AUTO-RETRY-S02",
+      "requirement": "RUN-AUTO-RETRY",
+      "scope": "Друга невдача, зокрема відмова бюджету, зупиняє запуск із текстом повтору; тексти спроб не змінено; заміни й дописування retry_failed_text. Перевірка зазначеного сценарію; не є доказом усієї вимоги.",
+      "tests": [
+        "tests/generation/test_stage_auto_retry.py::test_a_failed_retry_stops_the_run_with_the_retry_text",
+        "tests/generation/test_stage_auto_retry.py::test_a_retry_refused_by_the_budget_stops_with_the_budget_text",
+        "tests/generation/test_stage_auto_retry.py::test_retry_failed_text"
+      ]
+    },
+    {
+      "id": "RUN-AUTO-RETRY-S03",
+      "requirement": "RUN-AUTO-RETRY",
+      "scope": "Власний повтор кожної сцени запуску remaining; сцена з витраченим повтором падає на пізнішому етапі з текстом як є; prepare під ключем prepare. Перевірка зазначеного сценарію; не є доказом усієї вимоги.",
+      "tests": [
+        "tests/generation/test_stage_auto_retry.py::test_every_scene_has_its_own_retry",
+        "tests/generation/test_stage_auto_retry.py::test_a_scene_that_spent_its_retry_stops_on_a_later_stage_with_the_text_as_before",
+        "tests/generation/test_stage_auto_retry.py::test_prepare_retries_under_its_own_key"
+      ]
+    },
+    {
+      "id": "RUN-AUTO-RETRY-S04",
+      "requirement": "RUN-AUTO-RETRY",
+      "scope": "NO_RETRY (budget, model_policy, configuration), refusal_content, content_filter, відмова лише з прапорцем (refusal_unknown), стани cancelled/needs_review/alternative і скасування шлюзом — без повтору. Перевірка зазначеного сценарію; не є доказом усієї вимоги.",
+      "tests": [
+        "tests/generation/test_stage_auto_retry.py::test_a_refusal_is_not_retried",
+        "tests/generation/test_stage_auto_retry.py::test_a_flagged_refusal_is_recorded_as_a_refusal",
+        "tests/generation/test_stage_auto_retry.py::test_a_stop_that_is_not_a_failure_is_not_retried",
+        "tests/generation/test_stage_auto_retry.py::test_a_gateway_cancel_is_not_retried"
+      ]
+    },
+    {
+      "id": "RUN-AUTO-RETRY-S05",
+      "requirement": "RUN-AUTO-RETRY",
+      "scope": "Скасування й пауза під час очікування, зокрема посеред відрізка 0,5 с, не витрачають повтору; «Повторити перерваний етап» після паузи ще має повтор. Перевірка зазначеного сценарію; не є доказом усієї вимоги.",
+      "tests": [
+        "tests/generation/test_stage_auto_retry.py::test_cancel_during_the_wait_stops_without_a_second_call",
+        "tests/generation/test_stage_auto_retry.py::test_pause_during_the_wait_keeps_the_retry_for_the_repeat_the_author_asks",
+        "tests/generation/test_stage_auto_retry.py::test_pause_inside_a_slice_of_the_wait_ends_the_wait_after_that_slice",
+        "tests/generation/test_stage_auto_retry.py::test_cancel_inside_a_slice_of_the_wait_stops_without_a_second_call"
+      ]
+    },
+    {
+      "id": "RUN-AUTO-RETRY-S06",
+      "requirement": "RUN-AUTO-RETRY",
+      "scope": "preview: calls і auto_retries для stage, remaining, prepare, rebuild_memory; memory_carry й evaluate без повтору; memory_cost — 2 виклики пам’яті на ціль у кількості й ціні, 0 цілей — 0 викликів. Перевірка зазначеного сценарію; не є доказом усієї вимоги.",
+      "tests": [
+        "tests/generation/test_readiness.py::test_stage_preview_bounds_one_automatic_retry_for_its_scene",
+        "tests/generation/test_readiness.py::test_remaining_preview_bounds_one_automatic_retry_per_scene",
+        "tests/generation/test_readiness.py::test_modes_outside_the_main_loop_bound_no_automatic_retry",
+        "tests/generation/test_readiness.py::test_prepare_preview_bounds_one_automatic_retry",
+        "tests/generation/test_readiness.py::test_evaluate_preview_bounds_no_automatic_retry",
+        "tests/generation/test_memory_build.py::test_rebuild_of_three_scenes_bounds_a_retry_of_each_memory_call",
+        "tests/generation/test_memory_build.py::test_memory_cost_prices_a_retry_of_each_scene",
+        "tests/generation/test_memory_build.py::test_memory_cost_of_no_scene_is_zero_calls"
+      ]
+    },
+    {
+      "id": "RUN-AUTO-RETRY-S07",
+      "requirement": "RUN-AUTO-RETRY",
+      "scope": "pending_preview і run_readiness рахують повтор лише для цілей без запису в auto_retried. Перевірка зазначеного сценарію; не є доказом усієї вимоги.",
+      "tests": [
+        "tests/generation/test_readiness.py::test_resume_preview_leaves_out_the_retry_a_scene_has_spent",
+        "tests/generation/test_readiness.py::test_run_readiness_counts_no_retry_when_every_target_left_has_spent_it",
+        "tests/generation/test_readiness.py::test_resume_preview_counts_a_retry_for_each_target_not_yet_spent"
+      ]
+    }
+  ]
+}

@@ -1,6 +1,6 @@
 ### Requirement: PLANNER-JSON — Обгортка JSON та конкретні помилки планувальника
 
-Етапи brief/prepare SHALL приймати plain JSON або одну повну зовнішню Markdown-обгортку з міткою json (без урахування регістру) чи без мітки, лише whitespace поза нею. Схема WritersBrief містить необов’язкове `introduced` (`list[str]|null`, див. PLANNER-ACQUAINTANCE). Схеми WritersBrief/StoryBlueprint, strict types, complete stream/stop, proposed_changes review та CAS/залежності SHALL залишатися незмінними. Автоматичного повтору/зміни моделі/довільного ремонту вмісту немає. Єдина додаткова model-only wire-нормалізація proposed_changes визначена у PLANNER-JSON-S03; ручна/domain схема незмінна.
+Етапи brief/prepare SHALL приймати plain JSON або одну повну зовнішню Markdown-обгортку з міткою json (без урахування регістру) чи без мітки, лише whitespace поза нею. Схема WritersBrief містить необов’язкове `introduced` (`list[str]|null`, див. PLANNER-ACQUAINTANCE). Схеми WritersBrief/StoryBlueprint, strict types, complete stream/stop, proposed_changes review та CAS/залежності SHALL залишатися незмінними. Зміни моделі й довільного ремонту вмісту немає; виклик усередині себе не повторюється, а етап `brief`/`prepare` у головному циклі запуску має один автоматичний повтор на ціль ([RUN-AUTO-RETRY](RUN-AUTO-RETRY.md#run-auto-retry)). Єдина додаткова model-only wire-нормалізація proposed_changes визначена у PLANNER-JSON-S03; ручна/domain схема незмінна.
 
 #### Scenario: PLANNER-JSON-S01 — Валідний об’єкт у Markdown
 
