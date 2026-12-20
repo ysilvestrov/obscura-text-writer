@@ -6,6 +6,7 @@ import {api,json,notice} from './api.js';
 import {createTextEditor} from './text-editor.js';
 import {state,refresh} from './editor.js';
 import {confirmDialog} from './dialogs.js';
+import {costLine} from './run-readiness.js';
 import {summaryRows} from './timeline-summaries.js';
 import {showDiagnostic} from './role-settings-link.js';
 
@@ -79,7 +80,7 @@ async function start(row){
   try{
     const ready=await api(`${base}/readiness?block_key=${encodeURIComponent(row.key)}`);
     if(!ready.ready){notice(diagnostic(ready.reason),'error');return}
-    if(!await confirmDialog(t('summaries.confirm',{p0:ready.roles.memory.model,p1:ready.estimated_tokens})))return;
+    if(!await confirmDialog([t('summaries.confirm',{p0:ready.roles.memory.model,p1:ready.estimated_tokens}),costLine(ready.cost),t('summaries.confirm_start')].filter(Boolean).join('\n')))return;
     busy.add(row.key);draw();
     const run=await api('/api/runs',json('POST',{request:{story_id:state.storyId,mode:'timeline_summary',summary_block_key:row.key},request_id:crypto.randomUUID()}));
     const done=await waitRun(run.id);

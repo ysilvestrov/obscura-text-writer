@@ -65,7 +65,8 @@ assert.match(confirmationText({...scene,cost:{per_call_usd:'0.01',total_usd:'0.0
 // A resumed book run (its readiness) reads as a book: counts, not a list of links without scenes.
 assert.match(confirmationText(book),/Сцен до перевірки: 2\./);
 // Other operations keep the usual text.
-assert.match(confirmationText({calls:1,roles:{memory:{provider:'local',model:'memory-model'}}}),/оцінки ціни немає/);
+assert.equal(confirmationText({calls:1,roles:{memory:{provider:'local',model:'memory-model'}},cost:{per_call_usd:null,total_usd:null,reason:null}}),
+  'Заплановано до 1 модельних викликів.\nmemory: local / memory-model\nБез оплати провайдеру за виклики.\nЗапустити?');
 
 // The run summary names a book run and leads from its stop to the scene.
 assert.equal(runModeKey({request:{mode:'audit',audit_scope:'story'}}),'run.mode_audit_book');

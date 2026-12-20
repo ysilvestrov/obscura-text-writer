@@ -2,7 +2,8 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 // The application serves ES modules directly, without a Node package manifest.
 const source=readFileSync(new URL('../../../src/storygen/web/static/run-readiness.js',import.meta.url),'utf8').replace("'./i18n.js'",JSON.stringify(new URL('../../../src/storygen/web/static/i18n.js',import.meta.url).href));
-const {operationReason,confirmationText,runKind,controlReason,materialReason,editorLoopOperation}=await import('data:text/javascript;base64,'+Buffer.from(source).toString('base64'));
+const {setLocale}=await import(new URL('../../../src/storygen/web/static/i18n.js',import.meta.url).href);
+const {operationReason,confirmationText,costLine,runKind,controlReason,materialReason,editorLoopOperation}=await import('data:text/javascript;base64,'+Buffer.from(source).toString('base64'));
 assert.match(operationReason({dirty:true},{ready:true}),/збережіть/);
 assert.match(operationReason({saving:true},{ready:true}),/збереження/);
 assert.equal(operationReason({},{ready:false,reason:'Немає чернетки'}),'Немає чернетки');
@@ -15,9 +16,26 @@ assert.match(risky,/Факти можуть не відповідати/);
 const confirmation=confirmationText({calls:1,roles:{memory:{provider:'local',model:'memory-model'}},evaluator:null});
 assert.match(confirmation,/memory-model/);assert.doesNotMatch(confirmation,/writer|editor|Оцінювач/);
 assert.doesNotMatch(confirmation,/непідтвердженим ядром/);
-const unconfirmed=confirmationText({calls:2,roles:{writer:{provider:'local',model:'w'}},warnings:['Увага'],unconfirmed_core_scenes:3});
+const unconfirmed=confirmationText({calls:2,roles:{writer:{provider:'local',model:'w'}},warnings:['Увага'],unconfirmed_core_scenes:3,cost:{per_call_usd:'0.0403',total_usd:'0.0806',reason:null}});
 assert.match(unconfirmed,/Увага\nСцен із непідтвердженим ядром пам’яті: 3\. Автоматичний режим не чекає підтвердження\.\nВартість/);
 assert.doesNotMatch(confirmationText({calls:1,roles:{},unconfirmed_core_scenes:0}),/ядром/);
+// BUDGET-001-S06: the consent dialog of a run names the server's bound, else its reason, else says nothing is paid; a preview
+// without `cost` (refused before its calls are known) claims nothing about the price.
+{
+  const base={calls:2,roles:{memory:{provider:'openrouter',model:'m'}}};
+  const head='Заплановано до 2 модельних викликів.\nmemory: openrouter / m\n';
+  assert.equal(confirmationText({...base,cost:{per_call_usd:'0.0403',total_usd:'0.0806',reason:null}}),head+'Вартість: до $0.0806 (верхня межа).\nЗапустити?');
+  assert.equal(confirmationText({...base,cost:{per_call_usd:null,total_usd:null,reason:'Ціна моделі застаріла; оновіть ціни в налаштуваннях'}}),
+    head+'Суму не пораховано: Ціна моделі застаріла; оновіть ціни в налаштуваннях\nЗапустити?');
+  assert.equal(confirmationText({...base,cost:{per_call_usd:null,total_usd:null,reason:null}}),head+'Без оплати провайдеру за виклики.\nЗапустити?');
+  assert.equal(confirmationText(base),head+'Запустити?');
+  assert.equal(costLine(undefined),'');
+  assert.equal(costLine({per_call_usd:null,total_usd:null,reason:null}),'Без оплати провайдеру за виклики.');
+  setLocale('en');
+  assert.equal(confirmationText({...base,cost:{per_call_usd:'0.0403',total_usd:'0.0806',reason:null}}),
+    'Up to 2 model calls planned.\nmemory: openrouter / m\nCost: up to $0.0806 (upper bound).\nStart?');
+  setLocale('uk');
+}
 assert.equal(runKind('failed'),'error');assert.equal(runKind('completed'),'success');assert.equal(runKind('interrupted'),'warning');
 assert.ok(controlReason('pause',null));assert.ok(controlReason('pause',{state:'completed'}));
 assert.equal(controlReason('pause',{state:'running'}),'');

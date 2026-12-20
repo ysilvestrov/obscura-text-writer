@@ -57,6 +57,13 @@ function planConfirmationText(operation){
     t('fact_run.ui.continue')];
   return lines.filter(Boolean).join('\n');
 }
+// BUDGET-001-S06: the server's rounded-up bound as is; else its reason; a run with no cloud call costs nothing. A preview
+// refused before its calls are known has no `cost`, and then nothing is claimed about the price.
+export function costLine(cost){
+  if(!cost)return '';
+  if(cost.total_usd!=null)return t('audit.cost_total',{p0:cost.total_usd});
+  return cost.reason?t('audit.cost_unknown',{p0:diagnostic(cost.reason)}):t('run.cost_free');
+}
 export function confirmationText(operation){
   if(operation.roles?.auditor)return auditConfirmationText(operation);
   if('plan_fingerprint' in operation)return planConfirmationText(operation);
@@ -66,8 +73,14 @@ export function confirmationText(operation){
   const review=operation.memory_review;
   const consent=review?t('memory.confirm',{p0:review.memory_scene_number,p1:review.changed_version_count,p2:review.changed_text_count})+'\n\n'+(review.risk?t('memory.confirm_risk'):t('memory.confirm_identical'))+'\n\n':'';
   // Information only (MEMORY-CONFIRM): the run never waits for the author's core confirmation.
-  const unconfirmed=operation.unconfirmed_core_scenes?t('memory.unconfirmed_core',{p0:operation.unconfirmed_core_scenes})+'\n':'';
-  return consent+t("m_03d8a244e7c2",{p0:(operation.calls),p1:(roles.join('\n')),p2:(warnings.length?t("m_82ee1cb44ed7")+warnings.join('\n')+'\n':'')+unconfirmed});
+  const lines=[
+    t('run.confirm_calls',{p0:operation.calls}),
+    ...roles,
+    warnings.length?t("m_82ee1cb44ed7")+warnings.join('\n'):'',
+    operation.unconfirmed_core_scenes?t('memory.unconfirmed_core',{p0:operation.unconfirmed_core_scenes}):'',
+    costLine(operation.cost),
+    t('run.confirm_start')];
+  return consent+lines.filter(Boolean).join('\n');
 }
 export function runKind(state){return state==='completed'?'success':state==='failed'?'error':['interrupted','needs_review','alternative','cancelled','paused'].includes(state)?'warning':'info'}
 export function controlReason(action,run){
