@@ -39,7 +39,7 @@ const CARRY={ready:false,reason:'Пам’ять переноситься',reaso
 const BLOCKED={ready:false,reason:'Перенос зупинився',reason_code:'carry_blocked',roles:{}};
 const READY={ready:true,reason:null,roles:{planner:{provider:'p',model:'m'}},calls:2,auto_retries:1};
 const scene={id:'c',story_id:'s',position:0,revision:3,title:'Сцена',beats:'План',target_words:400,heads:{brief:'v1'},character_ids:[]};
-const server={state:'failed',pending:null,answer:null,gate:null,fail:false,posted:[],tasks:[{stage:'brief',scene_id:'c'}]};
+const server={state:'failed',pending:null,answer:null,gate:null,fail:false,posted:[],tasks:[{stage:'brief',scene_id:'c'}],attempts:1};
 const reads=()=>log.filter(url=>url==='/api/runs/r/readiness').length;
 const log=[];
 const runOf=(id,state)=>({id,story_id:'s',request_id:'q-'+id,state,created_at:'2026-12-20T10:00:00+00:00',request:{story_id:'s',mode:'stage',stage:'brief',scene_id:'c'},
@@ -49,7 +49,7 @@ globalThis.fetch=async(url,options)=>{
   log.push(url);
   if(options?.method==='POST'){server.posted.push(url);if(url.endsWith('/pause'))return response(runOf('r','pause_requested'));server.state='running';return response(runOf('r','running'))}
   if(url==='/api/runs/r/readiness'){if(server.gate)await server.gate;if(server.fail)return {ok:false,status:500,json:async()=>({detail:'Сервер недоступний'})};return response(server.answer)}
-  if(url==='/api/runs/r')return response({run:runOf('r',server.state),attempts:[{stage:'brief',scene_id:'c',state:server.state,result_version_id:'v1',created_at:'2026-12-20T10:00:01+00:00'}],partial:'',progress:null,auto_retry_pending:server.pending});
+  if(url==='/api/runs/r')return response({run:runOf('r',server.state),attempts:Array.from({length:server.attempts},(_,i)=>({id:'a'+i,stage:'brief',scene_id:'c',state:server.state,result_version_id:'v1',created_at:'2026-12-20T10:00:01+00:00'})),partial:'',progress:null,auto_retry_pending:server.pending});
   if(url==='/api/runs/r2')return response({run:runOf('r2','running'),attempts:[],partial:'',progress:null,auto_retry_pending:null});
   if(url==='/api/scenes/c/versions')return response({scene,versions:[{id:'v1',complete:true,stale:false}],acceptances:[]});
   if(url.endsWith('/runs'))return response({runs:[runOf('r',server.state)]});
@@ -65,6 +65,7 @@ const setups={
   tick_error:()=>{server.answer=CARRY},
   blocked:()=>{server.answer=BLOCKED},
   cap:()=>{server.answer=CARRY},
+  elsewhere:()=>{server.answer=CARRY},
   run_change:()=>{server.answer=CARRY},
   stale:()=>{server.answer=CARRY},
   refresh_error:()=>{server.answer=CARRY},
@@ -118,6 +119,15 @@ if(mode==='unlock'){
   // Another read of the same refusal (story refreshed) does not start the count again.
   document.dispatchEvent(new CustomEvent('story-refreshed'));await tick();
   assert.deepEqual([reads(),armed()],[41,0]);
+}else if(mode==='elsewhere'){
+  // M-7: the poll spends its 40 reads; the run is then resumed from the chat (this card reads nothing meanwhile: its stream
+  // is closed) and stops on carry_pending again, with a new attempt. The new stop gets its own 40 reads.
+  for(let i=0;i<45;i++)await fire();
+  assert.deepEqual([reads(),armed()],[40,0]);
+  server.attempts=2;document.dispatchEvent(new CustomEvent('story-refreshed'));await tick();
+  assert.deepEqual([reads(),armed()],[41,1]);
+  for(let i=0;i<45;i++)await fire();
+  assert.deepEqual([reads(),armed()],[81,0]);
 }else if(mode==='run_change'){
   // A new active run cancels the timer of the stopped one.
   assert.equal(armed(),1);

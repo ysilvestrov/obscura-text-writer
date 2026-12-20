@@ -37,6 +37,10 @@ def test_carry_poll_stops_after_forty_reads_per_run():_card('cap')
 
 
 @pytest.mark.req('RUN-AUTO-RETRY')
+def test_a_new_stop_of_the_same_run_restarts_the_carry_count():_card('elsewhere')
+
+
+@pytest.mark.req('RUN-AUTO-RETRY')
 def test_a_new_active_run_cancels_the_carry_poll():_card('run_change')
 
 

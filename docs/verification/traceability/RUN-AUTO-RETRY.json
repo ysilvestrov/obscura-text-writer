@@ -103,13 +103,14 @@
     {
       "id": "RUN-AUTO-RETRY-S09",
       "requirement": "RUN-AUTO-RETRY",
-      "scope": "runs.js з підставними таймерами: carry_pending перечитується через 3 с і розблоковує «Повторити перерваний етап» без scene-selected; тик лишає показану відмову до відповіді, а невдалий тик лишає її й опитує далі; carry_blocked без опитування; 40 читань на запуск і без скидання лічильника за того самого коду; новий запуск скасовує таймер, а відповідь тику після зміни запуску відкидається; невдале нетихе читання, зокрема перше читання діалогу згоди, не скидає лічильника; діалог «Продовжити після прийнятого етапу» тримає опитування й поновлює його після скасування. Браузер: кнопка розблоковується сама, без зміни сцени. Перевірка зазначеного сценарію; не є доказом усієї вимоги.",
+      "scope": "runs.js з підставними таймерами: carry_pending перечитується через 3 с і розблоковує «Повторити перерваний етап» без scene-selected; тик лишає показану відмову до відповіді, а невдалий тик лишає її й опитує далі; carry_blocked без опитування; 40 читань на зупинку і без скидання лічильника за того самого коду, а нова зупинка того самого запуску з новою спробою (продовження з чату, якого картка не бачила) має власні 40; новий запуск скасовує таймер, а відповідь тику після зміни запуску відкидається; невдале нетихе читання, зокрема перше читання діалогу згоди, не скидає лічильника; діалог «Продовжити після прийнятого етапу» тримає опитування й поновлює його після скасування. Браузер: кнопка розблоковується сама, без зміни сцени. Перевірка зазначеного сценарію; не є доказом усієї вимоги.",
       "tests": [
         "tests/web/test_run_card_auto_retry.py::test_carry_poll_unlocks_the_repeat_without_a_scene_switch",
         "tests/web/test_run_card_auto_retry.py::test_carry_poll_keeps_the_shown_refusal_until_its_answer",
         "tests/web/test_run_card_auto_retry.py::test_a_failed_carry_tick_keeps_the_refusal_and_polls_on",
         "tests/web/test_run_card_auto_retry.py::test_blocked_carry_is_not_polled",
         "tests/web/test_run_card_auto_retry.py::test_carry_poll_stops_after_forty_reads_per_run",
+        "tests/web/test_run_card_auto_retry.py::test_a_new_stop_of_the_same_run_restarts_the_carry_count",
         "tests/web/test_run_card_auto_retry.py::test_a_new_active_run_cancels_the_carry_poll",
         "tests/web/test_run_card_auto_retry.py::test_a_tick_answered_after_a_run_change_is_dropped",
         "tests/web/test_run_card_auto_retry.py::test_a_failed_loud_read_does_not_restart_the_carry_count",

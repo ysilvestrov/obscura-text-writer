@@ -53,18 +53,20 @@ function updateControls(){for(const item of actions){let reason=item.operation?o
 // VALID-UI-S08: the book validation's jump and panel follow the same «nothing left to check» as the row's resume.
 function sharePending(runId){const finishable=runId!==null&&auditFinishable(pendingReadiness);if(state.workspaceFinishable?.runId===runId&&state.workspaceFinishable?.value===finishable)return;state.workspaceFinishable={runId,value:finishable};document.dispatchEvent(new CustomEvent('workspace-finishable'))}
 // RUN-AUTO-RETRY §5: a stopped run refused only because the memory carry still runs (`carry_pending`) is read again
-// quietly every 3 s, at most 40 times per run, so «Повторити перерваний етап» unlocks without a scene switch. Any other
+// quietly every 3 s, at most 40 times per stop of a run, so «Повторити перерваний етап» unlocks without a scene switch. Any other
 // read, another run or another code stops the timer; while a consent dialog of this card is open (`pendingHold`) no
 // tick runs, so the preview and the continuation it compares stay those it read.
 const CARRY_POLL_MS=3000,CARRY_POLLS=40;
 // `pendingFailed`: the shown readiness is a failed loud read, not an answer: it stops the poll but keeps the count.
-let carryTimer=null,carryPolls={runId:null,count:0},pendingHold=0,pendingFailed=false;
+// `pendingStop`: the stop the shown readiness was read for, as the number of the run's attempts. A run resumed elsewhere (the
+// chat, another tab) that stops on `carry_pending` again has more attempts: its new stop gets its own 40 reads (M-7).
+let carryTimer=null,carryPolls={runId:null,stop:null,count:0},pendingHold=0,pendingFailed=false,pendingStop=null;
 function stopCarryPoll(){clearTimeout(carryTimer);carryTimer=null}
 function armCarryPoll(){
   stopCarryPoll();
   const runId=active?.id??null;
-  if(!runId||pendingReadiness?.reason_code!=='carry_pending'){if(!pendingFailed)carryPolls={runId:null,count:0};return}
-  if(carryPolls.runId!==runId)carryPolls={runId,count:0};
+  if(!runId||pendingReadiness?.reason_code!=='carry_pending'){if(!pendingFailed)carryPolls={runId:null,stop:null,count:0};return}
+  if(carryPolls.runId!==runId||carryPolls.stop!==pendingStop)carryPolls={runId,stop:pendingStop,count:0};
   if(pendingHold||carryPolls.count>=CARRY_POLLS)return;
   carryTimer=setTimeout(()=>{carryTimer=null;if(pendingHold||active?.id!==runId||!terminal.has(active.state))return;carryPolls.count++;void loadPending({silent:true})},CARRY_POLL_MS);
 }
@@ -87,7 +89,7 @@ async function loadPending({silent=false}={}){
       candidate=acceptedContinuation(details.run,details.attempts,history.scene,history.versions,history.acceptances||[]);
     }
     // VALID-RUN-S16: the author's decisions since the stop change what is left, so the progress is read again with the preview.
-    if(epoch===pendingEpoch&&active?.id===runId){pendingFailed=false;pendingReadiness=result;continuation=candidate;sharePending(runId);if(active?.id===runId&&'progress' in details){setProgress(runId,details.progress);if(progressNode?.isConnected)fillProgress(progressNode,active,details.progress)}updateControls();armCarryPoll()}
+    if(epoch===pendingEpoch&&active?.id===runId){pendingFailed=false;pendingStop=details.attempts?.length??0;pendingReadiness=result;continuation=candidate;sharePending(runId);if(active?.id===runId&&'progress' in details){setProgress(runId,details.progress);if(progressNode?.isConnected)fillProgress(progressNode,active,details.progress)}updateControls();armCarryPoll()}
   }catch(error){if(epoch===pendingEpoch&&active?.id===runId){if(!silent){pendingFailed=true;pendingReadiness={ready:false,reason:error.message};updateControls()}else armCarryPoll()}}
 }
 function selectedSource(options={}){
