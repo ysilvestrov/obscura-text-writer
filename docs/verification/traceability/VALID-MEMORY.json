@@ -61,12 +61,17 @@
     {
       "id": "VALID-MEMORY-S06",
       "requirement": "VALID-MEMORY",
-      "scope": "Відмова «Пам’ять переноситься»: readiness, контекст, чернетка й результат етапу з чату 409; запуск, що виконується, не відмовляє.",
+      "scope": "Відмова «Пам’ять переноситься»: readiness, контекст, чернетка й результат етапу з чату 409; запуск, що виконується, не відмовляє; перебудова пам’яті не відмовляє через сцени, що чекають на її ж ранішу ціль.",
       "tests": [
         "tests/memory/test_memory_carry.py::test_model_stages_refused_while_carrying",
         "tests/memory/test_memory_carry.py::test_chat_stage_result_refused_while_carrying",
         "tests/memory/test_memory_carry.py::test_carry_reasons_name_the_scene_and_action",
-        "tests/generation/test_memory_carry_run.py::test_one_run_generates_three_scenes_without_refusal"
+        "tests/generation/test_memory_carry_run.py::test_one_run_generates_three_scenes_without_refusal",
+        "tests/memory/test_memory_carry.py::test_rebuild_from_the_failed_scene_is_ready_and_carries_to_the_end",
+        "tests/memory/test_memory_carry.py::test_rebuild_is_refused_when_a_target_waits_outside_the_run",
+        "tests/memory/test_memory_carry.py::test_rebuild_from_an_earlier_scene_is_ready",
+        "tests/memory/test_memory_carry.py::test_rebuild_up_to_the_stop_is_ready",
+        "tests/memory/test_memory_carry.py::test_rebuild_waits_for_a_running_carry"
       ]
     },
     {
