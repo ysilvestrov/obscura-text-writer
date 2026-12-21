@@ -28,9 +28,10 @@ def run_for(repo, story, scene, request_id):
     return run.id
 
 
-def book(tmp_path, count=1, **role_changes):
-    repo = Repository(tmp_path)
-    story = repo.create_story(StoryCreate(title='Твір'))
+def book(tmp_path, count=1, repo=None, story=None, **role_changes):
+    """`repo` and `story`: the browser server builds the book in its own repository, in a story it has rated."""
+    repo = repo or Repository(tmp_path)
+    story = story or repo.create_story(StoryCreate(title='Твір'))
     scenes = [repo.create_scene(story.id, SceneCreate(title=f'Сцена {i}', beats='Студія')) for i in range(count)]
     for scene in scenes:
         attempts = generate_scene(repo, scene.id, roles(**role_changes), lambda _: FakeGateway(repo, scene.id),

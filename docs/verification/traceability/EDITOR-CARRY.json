@@ -1,0 +1,247 @@
+{
+  "version": 1,
+  "scenarios": [
+    {
+      "id": "EDITOR-CARRY-S01",
+      "requirement": "EDITOR-CARRY",
+      "scope": "Редактор без пам’яті готовий під час переносу й за зупинкою; `prose` чекає; пакетні запуски чекають.",
+      "tests": [
+        "tests/memory/test_editor_during_carry.py::test_errors_only_editors_ignore_the_carry",
+        "tests/memory/test_editor_during_carry.py::test_the_prose_editor_still_waits_for_a_moving_carry",
+        "tests/memory/test_editor_during_carry.py::test_an_errors_only_scene_of_a_prose_story_ignores_the_carry",
+        "tests/memory/test_editor_during_carry.py::test_a_loop_behind_the_stop_without_an_editor_role_names_the_role",
+        "tests/memory/test_editor_during_carry.py::test_the_refusal_of_a_moving_carry_names_this_action",
+        "tests/memory/test_editor_during_carry.py::test_a_moving_carry_refuses_a_fitting_consent",
+        "tests/memory/test_editor_during_carry.py::test_a_moving_carry_refuses_a_fitting_consent_of_the_loop",
+        "tests/memory/test_editor_during_carry.py::test_the_prose_editor_waits_for_a_carry_run_that_can_be_resumed",
+        "tests/memory/test_editor_during_carry.py::test_an_editor_without_a_role_waits_for_a_moving_carry",
+        "tests/memory/test_editor_during_carry.py::test_batch_runs_wait_whatever_the_editor_mode",
+        "tests/memory/test_editor_during_carry.py::test_a_scene_run_already_at_its_edit_makes_the_call_without_the_memory"
+      ]
+    },
+    {
+      "id": "EDITOR-CARRY-S02",
+      "requirement": "EDITOR-CARRY",
+      "scope": "Готовність зі згодою для окремого етапу й циклу, порядок відмов, відбиток, діалог сторінки.",
+      "tests": [
+        "tests/memory/test_editor_during_carry.py::test_the_prose_editor_offers_the_old_memory_behind_a_stopped_carry",
+        "tests/memory/test_editor_during_carry.py::test_the_right_consent_makes_the_prose_editor_ready",
+        "tests/memory/test_editor_during_carry.py::test_other_refusals_come_before_the_consent",
+        "tests/memory/test_editor_during_carry.py::test_the_fingerprint_ignores_the_scene_itself_and_follows_earlier_prose",
+        "tests/memory/test_editor_during_carry.py::test_a_cloud_editor_without_a_limit_is_refused_before_the_consent",
+        "tests/memory/test_editor_during_carry.py::test_the_first_scene_of_an_arc_needs_no_consent",
+        "tests/memory/test_editor_during_carry.py::test_memory_approval_is_accepted_for_the_editor_and_memory",
+        "tests/memory/test_editor_during_carry.py::test_memory_approval_is_accepted_for_the_editor_only",
+        "tests/memory/test_editor_during_carry.py::test_the_prose_loop_offers_the_old_memory",
+        "tests/memory/test_editor_during_carry.py::test_a_cloud_loop_without_a_limit_is_refused_before_the_consent",
+        "tests/memory/test_editor_during_carry.py::test_an_unchecked_brief_comes_before_the_consent_of_the_loop",
+        "tests/memory/test_editor_during_carry.py::test_the_loop_of_the_first_scene_of_an_arc_needs_no_consent",
+        "tests/memory/test_editor_during_carry.py::test_the_refusal_of_a_misplaced_consent_names_the_editor",
+        "tests/memory/test_editor_during_carry.py::test_the_refusals_of_the_editor_have_an_english_text",
+        "tests/web/test_editor_consent_ui.py::test_editor_consent",
+        "tests/memory/test_editor_during_carry.py::test_a_short_prose_flashback_asks_for_the_consent_and_reads_no_memory"
+      ],
+      "manual": {
+        "procedure": "docs/verification/manual.md#editor-carry-browser",
+        "reason": "Діалог, відмову на екрані й наступне натискання перевіряє окремий браузерний прогін."
+      }
+    },
+    {
+      "id": "EDITOR-CARRY-S03",
+      "requirement": "EDITOR-CARRY",
+      "scope": "Чужий, зайвий чи застарілий відбиток відхилено під час постановки; сторінка питає знову.",
+      "tests": [
+        "tests/memory/test_editor_during_carry.py::test_a_wrong_consent_is_refused",
+        "tests/memory/test_editor_during_carry.py::test_an_unneeded_consent_is_refused",
+        "tests/memory/test_editor_during_carry.py::test_a_consent_outside_a_carry_is_refused_even_when_its_fingerprint_fits",
+        "tests/memory/test_editor_during_carry.py::test_a_consent_for_an_editor_without_memory_is_refused",
+        "tests/memory/test_editor_during_carry.py::test_a_wrong_consent_of_the_loop_is_refused",
+        "tests/memory/test_editor_during_carry.py::test_a_consent_for_a_loop_without_memory_is_refused",
+        "tests/memory/test_editor_during_carry.py::test_an_unneeded_consent_of_the_loop_is_refused",
+        "tests/memory/test_editor_during_carry.py::test_a_damaged_memory_is_not_reported_as_a_changed_consent",
+        "tests/web/test_editor_consent_ui.py::test_editor_consent"
+      ],
+      "manual": {
+        "procedure": "docs/verification/manual.md#editor-carry-browser",
+        "reason": "Діалог, відмову на екрані й наступне натискання перевіряє окремий браузерний прогін."
+      }
+    },
+    {
+      "id": "EDITOR-CARRY-S04",
+      "requirement": "EDITOR-CARRY",
+      "scope": "Відбиток перед кожним викликом: черга, автоматичний повтор, прохід циклу; перенос у черзі згоди не скасовує.",
+      "tests": [
+        "tests/memory/test_editor_during_carry.py::test_a_consent_overtaken_by_the_carry_calls_nothing",
+        "tests/memory/test_editor_during_carry.py::test_a_newly_queued_carry_does_not_void_the_consent",
+        "tests/memory/test_editor_during_carry.py::test_the_automatic_retry_checks_the_consent_again",
+        "tests/memory/test_editor_during_carry.py::test_a_scene_inserted_after_the_consent_calls_nothing",
+        "tests/memory/test_editor_during_carry.py::test_a_newly_queued_carry_does_not_stop_the_next_pass",
+        "tests/memory/test_editor_during_carry.py::test_a_carried_scene_stops_the_loop",
+        "tests/memory/test_editor_during_carry.py::test_a_loop_consent_overtaken_by_the_carry_calls_nothing",
+        "tests/memory/test_editor_during_carry.py::test_a_loop_consent_does_not_cover_new_earlier_prose"
+      ]
+    },
+    {
+      "id": "EDITOR-CARRY-S05",
+      "requirement": "EDITOR-CARRY",
+      "scope": "Продовження окремого етапу, циклу й пакетного запуску за зупинкою.",
+      "tests": [
+        "tests/memory/test_editor_during_carry.py::test_resuming_a_scene_run_at_its_editor_still_waits",
+        "tests/memory/test_editor_during_carry.py::test_resuming_a_diff_loop_ignores_the_carry",
+        "tests/memory/test_editor_during_carry.py::test_a_prose_loop_without_a_consent_is_not_resumed_behind_a_stopped_carry",
+        "tests/memory/test_editor_during_carry.py::test_a_prose_loop_with_a_waiting_proposal_keeps_its_own_refusal",
+        "tests/memory/test_editor_during_carry.py::test_a_finished_prose_loop_needs_no_carry",
+        "tests/memory/test_editor_during_carry.py::test_a_diff_loop_with_passes_left_ignores_a_stopped_carry",
+        "tests/memory/test_editor_during_carry.py::test_a_scene_run_at_a_finished_editor_loop_needs_no_carry",
+        "tests/memory/test_editor_during_carry.py::test_resume_without_a_matching_consent_refuses_plainly",
+        "tests/memory/test_editor_during_carry.py::test_resume_with_the_matching_consent_is_ready",
+        "tests/memory/test_editor_during_carry.py::test_resume_after_the_carry_refuses_plainly",
+        "tests/memory/test_editor_during_carry.py::test_resuming_an_approved_loop",
+        "tests/memory/test_editor_during_carry.py::test_resuming_an_approved_loop_after_new_earlier_prose_is_refused",
+        "tests/memory/test_editor_during_carry.py::test_resuming_a_started_loop_without_a_matching_consent_refuses_plainly"
+      ]
+    },
+    {
+      "id": "EDITOR-CARRY-S06",
+      "requirement": "EDITOR-CARRY",
+      "scope": "Чернетка й переписана чернетка свіжі, поки пам’ять чекає; справжні зміни застарюють.",
+      "tests": [
+        "tests/memory/test_editor_during_carry.py::test_draft_stays_fresh_while_its_memory_waits_for_the_carry",
+        "tests/memory/test_editor_during_carry.py::test_draft_with_a_changed_input_stays_stale_behind_the_carry",
+        "tests/memory/test_editor_during_carry.py::test_draft_goes_stale_when_the_previous_memory_is_new",
+        "tests/memory/test_editor_during_carry.py::test_new_prose_behind_the_stop_still_makes_the_next_draft_stale",
+        "tests/memory/test_editor_during_carry.py::test_a_rewritten_draft_stays_fresh_while_its_memory_waits_for_the_carry"
+      ]
+    },
+    {
+      "id": "EDITOR-CARRY-S07",
+      "requirement": "EDITOR-CARRY",
+      "scope": "Спогад іншої арки, що чекає переносу: запит, свіжість, спогад, якого немає в знімку, збереження.",
+      "tests": [
+        "tests/memory/test_editor_during_carry.py::test_a_waiting_flashback_stays_in_the_request_and_the_draft_fresh",
+        "tests/memory/test_editor_during_carry.py::test_a_request_with_a_waiting_flashback_has_no_changed_source",
+        "tests/memory/test_editor_during_carry.py::test_a_carried_flashback_keeps_the_draft_fresh",
+        "tests/memory/test_editor_during_carry.py::test_a_new_flashback_memory_makes_the_draft_stale",
+        "tests/memory/test_editor_during_carry.py::test_new_prose_of_a_waiting_flashback_makes_the_draft_stale",
+        "tests/memory/test_editor_during_carry.py::test_a_snapshot_without_the_waiting_flashback_is_stale",
+        "tests/memory/test_editor_during_carry.py::test_a_scene_marked_as_a_flashback_behind_the_stop_makes_the_draft_stale",
+        "tests/memory/test_editor_during_carry.py::test_a_prose_edit_with_a_waiting_flashback_becomes_the_prose",
+        "tests/memory/test_editor_during_carry.py::test_a_prose_loop_with_a_waiting_flashback_becomes_the_prose"
+      ]
+    },
+    {
+      "id": "EDITOR-CARRY-S08",
+      "requirement": "EDITOR-CARRY",
+      "scope": "Окремий етап, прийняття циклу й цикл без змін; зміни під час виклику й перед публікацією.",
+      "tests": [
+        "tests/memory/test_editor_during_carry.py::test_accepted_stale_memory_is_valid_for_a_prose_edit",
+        "tests/memory/test_editor_during_carry.py::test_stale_memory_without_provenance_is_refused_for_a_prose_edit",
+        "tests/memory/test_editor_during_carry.py::test_an_approved_edit_becomes_the_prose",
+        "tests/memory/test_editor_during_carry.py::test_a_memory_changed_during_the_call_makes_an_alternative",
+        "tests/memory/test_editor_during_carry.py::test_a_carry_that_reaches_the_scene_during_the_call_keeps_the_edit",
+        "tests/memory/test_editor_during_carry.py::test_a_consented_edit_tracks_the_day_of_the_earlier_clothing",
+        "tests/memory/test_editor_during_carry.py::test_an_approved_loop_ends_as_the_prose_after_acceptance",
+        "tests/memory/test_editor_during_carry.py::test_an_approved_loop_without_changes_publishes_the_prose",
+        "tests/memory/test_editor_during_carry.py::test_an_approved_loop_over_the_prose_without_changes_keeps_the_prose",
+        "tests/memory/test_editor_during_carry.py::test_a_diff_loop_behind_the_stop_becomes_the_prose",
+        "tests/memory/test_editor_during_carry.py::test_a_patches_loop_behind_the_stop_publishes_the_unchanged_draft",
+        "tests/memory/test_editor_during_carry.py::test_a_proposal_made_before_the_carry_can_still_be_accepted",
+        "tests/memory/test_editor_during_carry.py::test_accepting_an_approved_loop_after_a_real_change_is_refused",
+        "tests/memory/test_editor_during_carry.py::test_a_real_change_right_before_the_unchanged_prose_is_published_is_refused"
+      ],
+      "manual": {
+        "procedure": "docs/verification/manual.md#editor-carry-browser",
+        "reason": "Діалог, відмову на екрані й наступне натискання перевіряє окремий браузерний прогін."
+      }
+    },
+    {
+      "id": "EDITOR-CARRY-S09",
+      "requirement": "EDITOR-CARRY",
+      "scope": "Непридатне злиття за зупинкою для редактора в усіх режимах, продовження й інші етапи.",
+      "tests": [
+        "tests/memory/test_editor_during_carry.py::test_a_missing_merge_behind_the_stop_names_the_stop_scene",
+        "tests/memory/test_editor_during_carry.py::test_a_missing_merge_behind_the_stop_is_named_before_a_consent",
+        "tests/memory/test_editor_during_carry.py::test_a_scene_after_a_merge_names_the_stop_scene",
+        "tests/memory/test_editor_during_carry.py::test_an_author_draft_after_a_merge_names_the_stop_scene",
+        "tests/memory/test_editor_during_carry.py::test_resuming_an_editor_after_a_merge_names_the_stop_scene",
+        "tests/memory/test_editor_during_carry.py::test_other_stages_after_a_merge_without_a_memory_still_ask_for_the_merge",
+        "tests/memory/test_editor_during_carry.py::test_a_missing_merge_without_a_carry_asks_for_the_merge",
+        "tests/memory/test_editor_during_carry.py::test_a_missing_merge_without_a_carry_does_not_stop_an_editor_without_memory",
+        "tests/memory/test_editor_during_carry.py::test_other_stages_after_a_merge_with_a_memory_wait_for_the_stop"
+      ]
+    },
+    {
+      "id": "EDITOR-CARRY-S10",
+      "requirement": "EDITOR-CARRY",
+      "scope": "Сцена без власної пам’яті одразу після зупинки: згода, збереження, продовження, інші етапи.",
+      "tests": [
+        "tests/memory/test_editor_during_carry.py::test_the_scene_right_after_the_stop_offers_the_consent",
+        "tests/memory/test_editor_during_carry.py::test_errors_only_editors_of_the_scene_right_after_the_stop_are_ready",
+        "tests/memory/test_editor_during_carry.py::test_an_approved_edit_right_after_the_stop_becomes_the_prose",
+        "tests/memory/test_editor_during_carry.py::test_an_approved_loop_right_after_the_stop_becomes_the_prose",
+        "tests/memory/test_editor_during_carry.py::test_resuming_right_after_the_stop_without_a_consent_refuses_plainly",
+        "tests/memory/test_editor_during_carry.py::test_other_runs_right_after_the_stop_keep_their_refusal"
+      ]
+    },
+    {
+      "id": "EDITOR-CARRY-S11",
+      "requirement": "EDITOR-CARRY",
+      "scope": "Етап `edit` з чату за режимами, чернетка й завдання чату, перегляд і відмова `start_run`.",
+      "tests": [
+        "tests/memory/test_editor_during_carry.py::test_the_chat_edits_errors_only_during_a_carry",
+        "tests/memory/test_editor_during_carry.py::test_the_chat_saves_patches_behind_the_stop",
+        "tests/memory/test_editor_during_carry.py::test_the_chat_edits_an_errors_only_scene_of_a_prose_story",
+        "tests/memory/test_editor_during_carry.py::test_the_chat_prose_editor_is_refused_with_the_stop_scene",
+        "tests/memory/test_editor_during_carry.py::test_the_chat_prose_editor_right_after_the_stop_is_refused_with_the_stop_scene",
+        "tests/memory/test_editor_during_carry.py::test_the_chat_prose_editor_waits_for_a_moving_carry",
+        "tests/memory/test_editor_during_carry.py::test_the_chat_editor_after_a_merge_is_refused_with_the_stop_scene",
+        "tests/memory/test_editor_during_carry.py::test_the_chat_prose_editor_works_without_a_carry",
+        "tests/memory/test_editor_during_carry.py::test_the_chat_brief_keeps_its_refusals_behind_the_stop",
+        "tests/memory/test_editor_during_carry.py::test_a_chat_draft_still_waits_for_the_carry",
+        "tests/mcp/test_bridge_runs.py::test_the_prose_editor_behind_a_stopped_carry_is_sent_to_the_app",
+        "tests/mcp/test_bridge_runs.py::test_an_errors_only_editor_behind_a_stopped_carry_is_started",
+        "tests/mcp/test_bridge_runs.py::test_the_memory_stage_keeps_its_own_approval_text",
+        "tests/memory/test_editor_during_carry.py::test_the_chat_prose_editor_is_refused_in_the_first_scene_of_an_arc"
+      ]
+    },
+    {
+      "id": "EDITOR-CARRY-S12",
+      "requirement": "EDITOR-CARRY",
+      "scope": "Панель контексту міряє запит на старій пам’яті й показує відмови запуску.",
+      "tests": [
+        "tests/memory/test_editor_during_carry.py::test_the_context_panel_measures_the_request_over_the_old_memory",
+        "tests/memory/test_editor_during_carry.py::test_the_context_panel_measures_the_scene_right_after_the_stop",
+        "tests/memory/test_editor_during_carry.py::test_the_context_panel_of_an_errors_only_editor_needs_no_memory",
+        "tests/memory/test_editor_during_carry.py::test_the_context_panel_keeps_the_other_refusals",
+        "tests/memory/test_editor_during_carry.py::test_the_context_panel_at_a_blocked_merge_names_the_stop_scene",
+        "tests/memory/test_editor_during_carry.py::test_the_context_panel_names_the_unchecked_prose_of_a_stale_draft"
+      ]
+    },
+    {
+      "id": "EDITOR-CARRY-S13",
+      "requirement": "EDITOR-CARRY",
+      "scope": "Застаріла чернетка за зупинкою: затвердження по черзі або сцена зупинки й порядок; попередні тексти без зупинки.",
+      "tests": [
+        "tests/memory/test_editor_during_carry.py::test_a_stale_draft_behind_the_stop_names_the_stop_and_the_order",
+        "tests/memory/test_editor_during_carry.py::test_the_chat_names_the_stop_for_a_stale_draft",
+        "tests/memory/test_editor_during_carry.py::test_a_stale_draft_keeps_its_text_while_the_carry_moves",
+        "tests/memory/test_editor_during_carry.py::test_a_stale_draft_keeps_its_text_without_a_carry",
+        "tests/memory/test_editor_during_carry.py::test_an_unchecked_prose_behind_the_stop_keeps_its_text",
+        "tests/memory/test_editor_during_carry.py::test_a_resumed_scene_run_keeps_its_text_for_a_stale_draft",
+        "tests/memory/test_editor_during_carry.py::test_a_draft_stale_through_unchecked_prose_names_each_scene_in_turn",
+        "tests/memory/test_editor_during_carry.py::test_the_chat_names_the_unchecked_prose_of_a_stale_draft",
+        "tests/memory/test_editor_during_carry.py::test_a_draft_stale_through_its_own_unchecked_brief_names_the_brief",
+        "tests/memory/test_editor_during_carry.py::test_a_draft_stale_through_a_discrepancy_names_its_scene",
+        "tests/memory/test_editor_during_carry.py::test_an_unchecked_prose_beside_new_earlier_prose_names_the_stop",
+        "tests/memory/test_editor_during_carry.py::test_a_draft_stale_through_unchecked_prose_keeps_its_text_while_the_carry_moves",
+        "tests/memory/test_editor_during_carry.py::test_the_approvals_of_a_stale_draft_have_both_texts",
+        "tests/memory/test_editor_during_carry.py::test_an_outdated_draft_accepted_by_the_author_can_be_edited",
+        "tests/memory/test_editor_during_carry.py::test_a_draft_stale_through_an_unchecked_memory_keeps_the_text_of_that_memory"
+      ],
+      "manual": {
+        "procedure": "docs/verification/manual.md#editor-carry-browser",
+        "reason": "Діалог, відмову на екрані й наступне натискання перевіряє окремий браузерний прогін."
+      }
+    }
+  ]
+}

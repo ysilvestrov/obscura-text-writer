@@ -11,6 +11,7 @@ from storygen.web.bridge_marker import CHAT_WRITES, RUN_OWNER_ONLY  # noqa: E402
 
 from tests.mcp.test_bridge import call, obscura, text  # noqa: E402
 from tests.mcp.test_bridge_settings import ok  # noqa: E402
+from tests.memory.test_editor_during_carry import carry_book  # noqa: E402
 
 READY = {'ready': True, 'reason': None, 'roles': {'planner': {'provider': 'local', 'model': 'm'}}, 'calls': 1, 'warnings': []}
 
@@ -106,6 +107,54 @@ def test_memory_needing_author_approval_is_refused_with_advice(tmp_path, monkeyp
     refused = call(server, 'start_run', {'story_id': story.id, 'action': 'memory', 'scene_id': scene.id, 'confirm': True})
     assert refused.is_error and 'Obscura' in text(refused) and 'підтверд' in text(refused)
     assert app.state.coordinator.list_runs() == []
+
+
+EDITOR_APPROVAL = ('Перенос пам’яті зупинився на сцені «Сцена 1», і редактор потребує згоди автора на стару пам’ять: '
+                   'запустіть редактора цієї сцени в Obscura')
+
+
+def stopped_server(tmp_path, edit_mode):
+    """A real story behind a stopped memory carry, in the mode where Obscura writes, with the real readiness."""
+    repo, story, scenes = carry_book(tmp_path / 'data', True, edit_mode)
+    repo.update_writing_mode(story.id, 'obscura', repo.get_story(story.id).revision)
+    app, http = obscura(tmp_path)
+    http.headers.update(BRIDGE_HEADERS)
+    return app, story, scenes, build_server(http)
+
+
+@pytest.mark.req('EDITOR-CARRY')
+def test_the_prose_editor_behind_a_stopped_carry_is_sent_to_the_app(tmp_path):
+    app, story, scenes, server = stopped_server(tmp_path, 'prose')
+    before = len(app.state.coordinator.list_runs())
+    request = {'story_id': story.id, 'action': 'edit', 'scene_id': scenes[3].id}
+    shown = ok(call(server, 'start_run', request))
+    preview = shown['preview']
+    assert (shown['started'], shown['message']) == (False, EDITOR_APPROVAL)
+    assert (preview['ready'], preview['reason'], preview['carry_blocked_scene'], preview['calls']) == (False, EDITOR_APPROVAL, 'Сцена 1', 2)
+    refused = call(server, 'start_run', {**request, 'confirm': True})
+    assert (refused.is_error, text(refused).endswith(EDITOR_APPROVAL)) == (True, True)
+    assert len(app.state.coordinator.list_runs()) == before
+
+
+@pytest.mark.req('EDITOR-CARRY')
+def test_an_errors_only_editor_behind_a_stopped_carry_is_started(tmp_path):
+    app, story, scenes, server = stopped_server(tmp_path, 'diff')
+    request = {'story_id': story.id, 'action': 'edit', 'scene_id': scenes[3].id}
+    shown = ok(call(server, 'start_run', request))
+    assert (shown['preview']['ready'], shown['preview']['reason'], shown['preview']['carry_blocked_scene']) == (True, None, None)
+    assert ok(call(server, 'start_run', {**request, 'confirm': True}))['started'] is True
+
+
+@pytest.mark.req('EDITOR-CARRY')
+def test_the_memory_stage_keeps_its_own_approval_text(tmp_path, monkeypatch):
+    needs = 'Попередня пам’ять потребує авторського підтвердження'
+    monkeypatch.setattr(readiness, 'preview', lambda *_a, **_k: {**READY, 'ready': False, 'can_confirm': True, 'reason': needs})
+    app, repo, story, scene, server = setup(tmp_path)
+    request = {'story_id': story.id, 'action': 'memory', 'scene_id': scene.id}
+    shown = ok(call(server, 'start_run', request))['preview']
+    assert (shown['reason'], shown['carry_blocked_scene']) == (needs, None)
+    refused = call(server, 'start_run', {**request, 'confirm': True})
+    assert text(refused).endswith('Попередня пам’ять потребує вашого підтвердження в Obscura: відкрийте сцену й підтвердьте використання пам’яті')
 
 
 @pytest.mark.req('MCP-BRIDGE')

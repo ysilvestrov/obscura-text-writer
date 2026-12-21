@@ -32,6 +32,11 @@ def forbidden_gateway(*args, **kwargs):
                 yield GenerationEvent(type='delta',text='{"edits":[]}')
                 yield GenerationEvent(type='terminal',finish_reason='stop')
                 return
+            if context.stage=='edit' and context.settings.provider.model=='synthetic-prose-editor':
+                # The same answer on every pass: the first pass edits the text, the second finds nothing to change.
+                yield GenerationEvent(type='delta',text=EDITED_BEHIND_CARRY)
+                yield GenerationEvent(type='terminal',finish_reason='stop')
+                return
             if context.stage=='draft' and context.settings.provider.model=='synthetic-writer':
                 # A long draft: the page is taller than the window, so where the workspace scrolls is visible.
                 yield GenerationEvent(type='delta',text='\n\n'.join(f'Абзац {n}: Лєра йшла парком і рахувала ліхтарі, поки вечір густішав над озером.' for n in range(1,61)))
@@ -60,6 +65,7 @@ def forbidden_gateway(*args, **kwargs):
     return Fake()
 
 
+EDITED_BEHIND_CARRY='Олена тихо увійшла до нової бібліотеки.'
 CORE_PROSE1='Анна в халаті.\nУ кишені ключ.\nХто стукав у двері?'
 CORE_PROSE2='Анна вдягла пальто.\nСтукав сусід.'
 
@@ -389,6 +395,31 @@ def main():
             fixture=make_fixture()
             save_role_settings(repo,fixture['story_id'],'editor',RoleSettings(provider=ProviderSettings(model='synthetic-no-changes'),edit_mode='patches'),repo.get_story(fixture['story_id']).revision)
             return fixture
+
+        @app.post('/test-editor-carry')
+        def editor_carry_fixture(old_draft: bool = False):
+            """Five scenes «Сцена 0»…«Сцена 4»; the memory carry stopped at «Сцена 1» and the author approved the briefs and
+            prose behind it, so the prose editor of the last two scenes needs the consent to the old memory.
+            `old_draft`: the draft of «Сцена 3» was written before drafts recorded their sources, so earlier prose never
+            makes it stale (every draft of the story this feature was made for is like that)."""
+            from storygen.authoring.blueprints import save_role_settings
+            from storygen.providers.models import RoleSettings,ProviderSettings
+            from storygen.storage.link_decisions import decide_link
+            from storygen.storage.links import scene_links
+            from tests.memory.test_memory_carry import failed_book, run_carries
+            story=rated_story('Книжка на столі')
+            with app.state.coordinator.condition:  # the live worker must not take the carry runs this fixture executes
+                _,_,scenes=failed_book(None,5,repo=repo,story=story)
+                run_carries(repo,story.id)
+            if old_draft:
+                ref=repo.save_version(story.id,scenes[3].id,'draft','Олена прийшла у нову бібліотеку.',[])
+                repo.set_head(scenes[3].id,'draft',ref.id,repo.get_scene(scenes[3].id).revision)
+            for scene in scenes[1:4]:
+                for link in ('brief','prose'):
+                    decide_link(repo,scene.id,link,'approve',scene_links(repo.context_view(story.id),scene.id)[link].fingerprint)
+            save_role_settings(repo,story.id,'editor',RoleSettings(provider=ProviderSettings(model='synthetic-prose-editor'),
+                edit_mode='prose',edit_pass_limit=2),repo.get_story(story.id).revision)
+            return {'story_id':story.id,'scene_ids':[scene.id for scene in scenes]}
 
         @app.post('/test-timeline-summaries')
         def timeline_summaries_fixture():

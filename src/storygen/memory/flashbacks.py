@@ -27,9 +27,17 @@ def time_label(scene, language) -> str:
     return text
 
 
+def _waits_for_carry(view, scene_id, memory_id) -> bool:
+    """EDITOR-CARRY: the memory is intact and stale only through the carry."""
+    from ..storage.links import only_waits_for_carry
+    from ..storage.snapshots import freshness
+    return {r.reason for r in freshness(view,memory_id).reasons}=={'link_unavailable'} and only_waits_for_carry(view,scene_id)
+
+
 def foreign_flashbacks(view, story, scenes, scene, language) -> list[ForeignFlashback]:
-    """Active flashbacks above the scene in reading order, outside its lineage, with a selected fresh memory and a moment
-    earlier than the start of at least one of the scene's arcs; in reading order. A book without structure has none."""
+    """Active flashbacks above the scene in reading order, outside its lineage, with a selected memory that is fresh or only
+    waits for a carry, and a moment earlier than the start of at least one of the scene's arcs; in reading order. A book
+    without structure has none."""
     from ..book.lineage import previous_scenes
     from ..book.story_time import arc_start
     from ..book.structure import effective_structure
@@ -47,7 +55,7 @@ def foreign_flashbacks(view, story, scenes, scene, language) -> list[ForeignFlas
         moment=scene_moment(item.beats)
         if not any(before(moment,start) is True for start in starts):continue
         memory_id=item.heads['memory'];ref=view.peek_version(memory_id)
-        if not ref.complete or view.is_stale(memory_id):continue
+        if not ref.complete or (view.is_stale(memory_id) and not _waits_for_carry(view,item.id,memory_id)):continue
         journal=load_memory(view.read_blob(ref.relative_path,ref.sha256).decode('utf-8'))
         own=journal.source_prose_ids[-1] if journal.source_prose_ids else None
         facts=tuple(r.text for r in replay_memory(journal).values() if r.category=='facts' and r.source_version_id==own)
@@ -59,6 +67,17 @@ def flashback_facts_value(view, story, scenes, scene) -> list[str]:
     """Value of the scene/<id>/flashback_facts selector: sorted «scene id|memory version id|time label» strings (a selector
     holds a flat list of strings)."""
     return sorted(f'{f.scene_id}|{f.memory_id}|{f.time_label}' for f in foreign_flashbacks(view,story,scenes,scene,story.language))
+
+
+def same_flashback_facts(view, expected, current) -> bool:
+    """Whether two values of the flashback_facts selector name the same sources: the same scenes, each with the same time label
+    and the same memory or one that carries it."""
+    from .carry import carried_to
+    old={scene_id:rest for scene_id,*rest in (entry.split('|',2) for entry in expected or [])}
+    new={scene_id:rest for scene_id,*rest in (entry.split('|',2) for entry in current)}
+    return old.keys()==new.keys() and all(
+        label==old[scene_id][1] and (memory_id==old[scene_id][0] or carried_to(view,old[scene_id][0],memory_id))
+        for scene_id,(memory_id,label) in new.items())
 
 
 def foreign_section(items, language) -> tuple[str | None, str | None]:

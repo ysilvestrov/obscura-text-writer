@@ -48,7 +48,7 @@ def story_totals(view,story_id) -> dict:
 
 def scene_statistics(repo,scene_id,stage,editor_source_head=None,editor_source_version_id=None,*,details=True):
     from ..authoring.blueprints import get_role_settings
-    from ..generation.context import build_context,ContextOverflow
+    from ..generation.context import build_context,ContextOverflow,StaleMaterial
     from ..generation.editor_loop import context as edit_context
     # One SQL snapshot per request: the scene and all material reads come from one view.
     view=repo.scene_view(scene_id);scene=repo.get_scene(scene_id,view=view);roles=get_role_settings(repo,scene.story_id)
@@ -79,9 +79,11 @@ def scene_statistics(repo,scene_id,stage,editor_source_head=None,editor_source_v
         try:
             if stage=='edit':
                 from ..generation.editor_loop import source
+                from ..memory.carry import refuse_blocked_merge
+                refuse_blocked_merge(view,scene_id)
                 _,ref=source(view,scene_id,source_head=editor_source_head,version_id=editor_source_version_id)
                 id=ref.id
-                ctx=edit_context(view,scene_id,role,id)
+                ctx=edit_context(view,scene_id,role,id,memory_approval=_stopped_carry_consent(view,scene,role))
                 context['editor_source_version_id']=id
             else:
                 if editor_source_head or editor_source_version_id:raise ValueError('Явне джерело дозволено лише для редактури')
@@ -90,11 +92,24 @@ def scene_statistics(repo,scene_id,stage,editor_source_head=None,editor_source_v
             context.update(memory_summary(ctx.memory_metrics))
         except ContextOverflow as exc:
             context.update(available=True,within_limits=False,reason=str(exc),**(exc.breakdown or {}))
+        except StaleMaterial as stale:
+            from ..memory.carry import stale_draft_behind_stop
+            context['reason']=str(stale_draft_behind_stop(view,scene_id,stale) if stage=='edit' else stale)
         except ValueError as exc:context['reason']=str(exc)
     # The SQL scene filter returns the same attempts as filtering the story list by a.scene_id (tests/storage/test_attempt_filters.py).
     last=next((a for a in reversed(repo.list_attempts(scene.story_id,scene_id=scene.id)) if a.scene_id==scene.id and a.stage==stage and a.context.get('api_request') and a.usage),None)
     usage={'created_at':last.created_at,'model':last.context['api_request'].get('model'),'state':last.state,'usage':last.usage} if last else None
     return {**result,'memory':{'previous':prior,'through_scene':current},'context':context,'last_usage':usage}
+
+
+def _stopped_carry_consent(view,scene,role):
+    """EDITOR-CARRY: the consent an author could give to a prose edit behind a stopped carry, or None. The panel only measures
+    the request and sends nothing, so it reads the old memory without asking."""
+    from ..generation.outline_edit import editor_settings_for
+    from ..memory.carry import editor_stop_title
+    from ..memory.reuse import editor_consent
+    if editor_settings_for(scene,role).edit_mode!='prose':return None
+    return editor_consent(view,scene.id,None,editor_stop_title(view,scene.id))[0]
 
 
 def memory_summary(metrics) -> dict:

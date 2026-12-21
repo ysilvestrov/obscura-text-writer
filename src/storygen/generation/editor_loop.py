@@ -5,7 +5,7 @@ from ..authoring.blueprints import get_role_settings
 from ..domain import StageAttempt,new_id
 from ..dependency_models import TargetCAS
 from ..storage.snapshots import compare_snapshot
-from .context import make_context,ContextBundle,ContextOverflow
+from .context import make_context,ContextBundle,ContextOverflow,StaleMaterial
 
 
 def pipeline(run):
@@ -62,7 +62,7 @@ def source(repo,scene_id,prefer_draft=False,*,source_head=None,version_id=None,s
     from ..storage.outline import OUTLINE_NOT_PROSE,is_outline
     if is_outline(ref):raise ValueError(OUTLINE_NOT_PROSE)  # SCENE-OUTLINE-S04: the editor never takes an outline
     if ref.stale or not ref.complete or not read_text(id).strip():
-        raise ValueError('Вибрана проза або чернетка потребує оновлення')
+        raise StaleMaterial('Вибрана проза або чернетка потребує оновлення',ref)
     return scene,ref
 
 
@@ -72,7 +72,8 @@ def role(repo,story_id):
     return settings
 
 
-def context(repo,scene_id,settings,version_id,run_id=None,*,loop_task='',loop_pass=0):
+def context(repo,scene_id,settings,version_id,run_id=None,*,loop_task='',loop_pass=0,memory_approval=None):
+    """`memory_approval`: the author's consent to the old memory (EDITOR-CARRY), checked again for every pass."""
     from .context_labels import label
     from ..characters.context import validate_scene_participants
     from ..evidence import render_fragments
@@ -87,8 +88,11 @@ def context(repo,scene_id,settings,version_id,run_id=None,*,loop_task='',loop_pa
     text=view.read_text(ref.id)
     if settings.edit_mode=='prose':
         from .context import build_context
-        ctx=build_context(view,scene_id,'edit',settings,editor_source_id=version_id)
+        ctx=build_context(view,scene_id,'edit',settings,editor_source_id=version_id,memory_approval=memory_approval)
     else:
+        if memory_approval is not None:
+            from ..memory.reuse import EditorApprovalChanged
+            raise EditorApprovalChanged()  # this editor reads no memory, so there is nothing to consent to
         sections=[text] if settings.edit_mode=='diff' else [label('draft_fragments',story.language,id=ref.id)+'\n'+render_fragments(text)]
         ctx=make_context(view,story,scene,'edit',settings,sections,[ref.id],{'copyedit_draft_id':ref.id})
     fragments={'copyedit_draft_id':ref.id}
@@ -108,24 +112,51 @@ def check_base(repo,run):
         raise ValueError('Джерело або сцена змінилися під час редактури; збережені проходи не застосовано')
 
 
-def readiness(repo,request,run=None,view=None):
+def _blank_result(request):
+    return dict(ready=False,reason=None,roles={},calls=request.edit_pass_limit,edit_pass_limit=request.edit_pass_limit,evaluator=None,warnings=[])
+
+
+def settled_by_progress(repo,request,run):
+    """The readiness of a resumed loop when its saved progress alone settles it (a refused base, a proposal waiting for the
+    author, a loop that needs no further call); None when the loop would call the model again."""
+    result=_blank_result(request)
+    if not (run and progress(run)):return None
+    try:
+        check_base(repo,run)
+        if progress(run).get('proposal_attempt_id'):raise ValueError('Спершу прийміть підсумкові правки; нових викликів не потрібно')
+        attempts=model_attempts(repo,run)
+        completed=next((a for a in reversed(attempts) if completed_pass(a,run)),None)
+        local_stop=completed and (completed.context.get('edit_loop_stop') or repo.get_version(completed.result_version_id).sha256 in progress(run)['seen_hashes'])
+        if progress(run).get('stop_reason') or len(attempts)>=request.edit_pass_limit or local_stop or recoverable_failed_pass(repo,run):
+            from .audit_cost import plan_bound
+            result.update(ready=True,calls=0,cost=plan_bound(repo,[]))  # BUDGET-001: no call left, nothing to price
+            return result
+    except (ValueError,KeyError) as exc:
+        result['reason']=str(exc) if isinstance(exc,ValueError) else 'Оберіть доступну сцену'
+        return result
+    return None
+
+
+def readiness(repo,request,run=None,view=None,blocked_scene=None):
+    """`blocked_scene`: the title of the scene a memory carry stopped at when this loop reads the memory behind it: the
+    loop then needs the author's consent (EDITOR-CARRY)."""
     # A shared view serves the scene and version reads; role settings and billing stay on the repository.
     reader=view if view is not None else repo
     # edit_pass_limit: the number the author confirms and the UI sends with the run (EDIT-LOOP-REVIEW).
-    result=dict(ready=False,reason=None,roles={},calls=request.edit_pass_limit,edit_pass_limit=request.edit_pass_limit,evaluator=None,warnings=[])
+    settled=settled_by_progress(repo,request,run)
+    if settled is not None:return settled
+    result=_blank_result(request)
+    separate=not (run and pipeline(run))  # the edit task of a scene/remaining run keeps its own refusals
     try:
-        if run and progress(run):
-            check_base(repo,run)
-            if progress(run).get('proposal_attempt_id'):raise ValueError('Спершу прийміть підсумкові правки; нових викликів не потрібно')
-            attempts=model_attempts(repo,run)
-            completed=next((a for a in reversed(attempts) if completed_pass(a,run)),None)
-            local_stop=completed and (completed.context.get('edit_loop_stop') or repo.get_version(completed.result_version_id).sha256 in progress(run)['seen_hashes'])
-            if progress(run).get('stop_reason') or len(attempts)>=request.edit_pass_limit or local_stop or recoverable_failed_pass(repo,run):
-                from .audit_cost import plan_bound
-                result.update(ready=True,calls=0,cost=plan_bound(repo,[]))  # BUDGET-001: no call left, nothing to price
-                return result
         settings=role(repo,request.story_id)
         result['roles']={'editor':settings.provider.model_dump(include={'provider','model'})}
+        from ..memory.reuse import editor_consent,offer_editor_consent
+        approval,review=request.memory_approval,None
+        if separate:
+            from ..memory.carry import refuse_blocked_merge
+            refuse_blocked_merge(view if view is not None else repo.context_view(request.story_id),request.scene_id)
+        if blocked_scene is not None or approval is not None:
+            approval,review=editor_consent(view if view is not None else repo.context_view(request.story_id),request.scene_id,approval,blocked_scene)
         if run and progress(run):
             version_id=progress(run)['current_version_id']
             result['calls']=max(0,request.edit_pass_limit-len(model_attempts(repo,run)))
@@ -135,15 +166,23 @@ def readiness(repo,request,run=None,view=None):
             if scene.story_id!=request.story_id:raise ValueError('Сцена належить іншому твору')
             result['editor_source_version_id']=ref.id
             result['warnings'].append('Джерело: чернетка.' if ref.id==scene.heads.get('draft') else 'Джерело: поточна проза.')
-        context(reader,scene_id(run) if run else request.scene_id,settings,version_id)
+        context(reader,scene_id(run) if run else request.scene_id,settings,version_id,memory_approval=approval)
         from .audit_cost import plan_bound,role_calls
         from ..characters.extract_plan import NO_BUDGET_LIMIT
         result['cost']=plan_bound(repo,[role_calls(settings,result['calls'])])  # BUDGET-001: priced before the budget refusal
         if settings.provider.provider in CLOUD_PROVIDERS and repo.billing('summary',scope='story:'+request.story_id)['limit_nanos'] is None:
             raise ValueError(NO_BUDGET_LIMIT)
         result['ready']=True
+        if review is not None:offer_editor_consent(result,review,blocked_scene)
     except (ValueError,KeyError) as exc:
+        from ..memory.carry import CarryRefused,stale_draft_behind_stop
+        if separate and isinstance(exc,StaleMaterial):
+            exc=stale_draft_behind_stop(view if view is not None else repo.context_view(request.story_id),request.scene_id,exc)
         result['reason']=str(exc) if isinstance(exc,ValueError) else 'Оберіть доступну сцену'
+        from ..memory.previous import MergeRequired
+        if isinstance(exc,CarryRefused):result['reason_code']=exc.code
+        if isinstance(exc,MergeRequired) and separate:
+            result.update(reason_code='memory_merge_required',merge_key=exc.merge_key)
     return result
 
 
@@ -171,10 +210,14 @@ def model_attempts(repo,run):
 
 
 def initialize(worker,run):
-    repo=worker.repo;scene,ref=source(repo,scene_id(run),prefer_draft=pipeline(run),
+    repo=worker.repo;approval=run.request.memory_approval
+    if approval is not None:
+        from ..memory.reuse import memory_for_editor
+        memory_for_editor(repo.context_view(run.story_id),scene_id(run),approval)  # an outdated consent is named before its source
+    scene,ref=source(repo,scene_id(run),prefer_draft=pipeline(run),
         source_head=run.request.editor_source_head,version_id=run.request.editor_source_version_id)
     settings=role(repo,run.story_id)
-    ctx=context(repo,scene.id,settings,ref.id)
+    ctx=context(repo,scene.id,settings,ref.id,memory_approval=approval)
     base=repo.save_version(run.story_id,scene.id,'draft',repo.read_text(ref.id),ctx.input_refs,run.id,dependency_snapshot=ctx.dependency_snapshot,content_format=ref.content_format)
     with worker.condition:
         current=worker.get_run(run.id)
@@ -310,7 +353,8 @@ def _execute(worker,id):
             finish(worker,run,'limit');return
         if completed is None:
             settings=role(repo,run.story_id)
-            ctx=context(repo,scene_id(run),settings,progress(run)['current_version_id'],run.id,loop_task=task_key(run),loop_pass=pass_index(run))
+            ctx=context(repo,scene_id(run),settings,progress(run)['current_version_id'],run.id,loop_task=task_key(run),loop_pass=pass_index(run),
+                memory_approval=run.request.memory_approval)
             worker.event(id,'stage_started',dict(stage='edit',scene_id=scene_id(run),model=settings.provider.model,
                 provider=settings.provider.provider,estimated_tokens=ctx.estimated_tokens,edit_loop_pass=len(attempts)+1,edit_loop_limit=run.request.edit_pass_limit,
                 streaming=streams('edit',settings,ctx)))

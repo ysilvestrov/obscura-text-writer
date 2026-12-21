@@ -58,7 +58,7 @@ class ChatStageRejected(ValueError):
 def _context(repo,scene_id: str,stage: str):
     if stage not in CHAT_STAGES:
         raise ValueError(f'Невідомий етап для чату: {stage}; оберіть один із {", ".join(CHAT_STAGES)}')
-    from ..generation.context import build_context
+    from ..generation.context import StaleMaterial, build_context
     from ..memory.reuse import MemoryApprovalRequired
     from ..domain import RevisionConflict
     scene=repo.get_scene(scene_id)
@@ -66,6 +66,19 @@ def _context(repo,scene_id: str,stage: str):
         return build_context(repo,scene_id,stage,chat_role_settings(repo,scene.story_id,stage))
     except MemoryApprovalRequired as exc:
         raise RevisionConflict(APPROVAL_REQUIRED) from exc
+    except StaleMaterial as stale:
+        if stage!='edit':raise
+        from ..memory.carry import stale_draft_behind_stop
+        raise stale_draft_behind_stop(repo.context_view(scene.story_id),scene_id,stale)
+
+
+def _require_editor(repo,scene_id: str) -> None:
+    """EDITOR-CARRY §2: the chat's edit stage during a memory carry, the same for its task and its result (409)."""
+    from ..generation.outline_edit import editor_settings_for
+    from ..memory.carry import require_chat_editor
+    scene=repo.get_scene(scene_id)
+    settings=editor_settings_for(scene,chat_role_settings(repo,scene.story_id,'edit'))
+    require_chat_editor(repo.context_view(scene.story_id),scene_id,settings.edit_mode)
 
 
 def _setting_skip(repo,scene_id: str,clear: bool) -> str | None:
@@ -98,6 +111,7 @@ def stage_task(repo,scene_id: str,stage: str,offset: int=0,max_chars: int=20000)
         reason=_setting_skip(repo,scene_id,clear=True)
         if reason is not None:
             return {'scene_id':scene_id,'stage':stage,'skipped':reason,'message':SETTING_SKIPPED[reason]}
+    if stage=='edit':_require_editor(repo,scene_id)
     context=_context(repo,scene_id,stage)
     material=context.user_text
     if offset<0 or offset>len(material):
@@ -116,7 +130,8 @@ def stage_result(repo,scene_id: str,stage: str,expected_fingerprint: str,text: s
     from ..domain import RevisionConflict
     from ..generation.stages import execute_stage
     from ..memory.carry import require_not_carrying
-    require_not_carrying(repo,scene_id)  # MEMORY-CARRY: a chat stage result waits like a model stage
+    if stage=='edit':_require_editor(repo,scene_id)
+    else:require_not_carrying(repo,scene_id)  # MEMORY-CARRY: a chat stage result waits like a model stage
     if stage=='place_setting' and _setting_skip(repo,scene_id,clear=False) is not None:
         raise RevisionConflict(STALE_TASK)  # the scene skips the stage now: its task is gone (get_stage_task says why)
     context=_context(repo,scene_id,stage)

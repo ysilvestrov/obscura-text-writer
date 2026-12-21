@@ -8,9 +8,17 @@ from typing import Literal
 
 from .journal import MemoryJournal, _extend, validate_memory_journal
 
-CARRY_PENDING = 'Пам’ять переноситься: модельні етапи цієї сцени стануть доступні, коли перенос пам’яті дійде до неї'
+CARRY_PENDING = 'Пам’ять переноситься: ця дія стане доступна, коли перенос пам’яті дійде до сцени'
 CARRY_MISSING = 'Записи сцени посилаються на твердження, яких немає в новій пам’яті попередньої сцени'
-CARRY_BLOCKED = 'Перенос пам’яті зупинився на сцені «{p0}»: модельні етапи пізніших сцен чекають, доки ви створите нову пам’ять тієї сцени або перебудуєте пам’ять від неї'
+CARRY_BLOCKED = 'Перенос пам’яті зупинився на сцені «{p0}»: ця дія чекає, доки ви створите нову пам’ять тієї сцени або перебудуєте пам’ять від неї'
+STALE_DRAFT_BLOCKED = ('Чернетка застаріла, а нову не створити, поки перенос пам’яті стоїть на сцені «{p0}». Створіть нову пам’ять '
+                       'тієї сцени. Надалі редагуйте від останньої сцени до першої.')
+# A draft behind the stop that is stale only through an unchecked link: approving is the only action that keeps it.
+APPROVE_FOR_DRAFT = {
+    'brief': 'Сцена «{p0}»: завдання не перевірено, тому чернетка вважається застарілою — затвердьте завдання, не змінюючи його',
+    'prose': ('Сцена «{p0}»: прозу не перевірено, тому чернетка вважається застарілою — затвердьте відповідність прози завданню, '
+              'не змінюючи тексту'),
+}
 ACTIVE = frozenset({'queued', 'running', 'pause_requested', 'cancellation_requested'})
 STALLED = frozenset({'paused', 'failed', 'interrupted'})
 MAX_CHAIN = 200
@@ -158,8 +166,9 @@ def carry_refused(view, scene_id: str) -> CarryRefused:
     return CarryRefused(text, 'carry_pending' if text == CARRY_PENDING else 'carry_blocked')
 
 
-def carry_refusal(view, scene_id: str) -> str:
-    """The refusal text for a scene that waits: the failed scene it waits for, or «Пам’ять переноситься»."""
+def blocked_scene_title(view, scene_id: str) -> str | None:
+    """The title of the scene the carry stopped at, when the scene (or the one its memory extends) waits for it; None when
+    nothing waits or the carry still moves."""
     states = carry_states(view)
     scene = view.scenes.get(scene_id)
     candidates = [scene_id]
@@ -169,8 +178,108 @@ def carry_refusal(view, scene_id: str) -> str:
     for candidate in candidates:
         blocker = carry_blocker(view, candidate) if states.get(candidate) == 'pending' else None
         if blocker:
-            return CARRY_BLOCKED.replace('{p0}', view.scenes[blocker].title)
-    return CARRY_PENDING
+            return view.scenes[blocker].title
+    return None
+
+
+def editor_stop_title(view, scene_id: str) -> str | None:
+    """EDITOR-CARRY (amendment 1, points 3 and 4): the title of the stop scene a separate editor run waits for. Beyond
+    `blocked_scene_title` it sees the stop right before a scene that has no memory of its own, and a stop that keeps the
+    merge before the scene from being made; the other stages keep to `carry_blocks`."""
+    title = blocked_scene_title(view, scene_id)
+    states = carry_states(view)
+    scene = view.scenes.get(scene_id)
+    if title is not None or not states or scene is None or scene.trashed_at:
+        return title
+    from .previous import previous_memory
+    before = previous_memory(view, scene, peek=True, require=False)
+    if before.merge_key:
+        from ..storage.memory_merges import merge_point
+        story = view.peek_story(scene.story_id)
+        sources = merge_point(story, view.peek_scenes(story.id), scene_id=scene_id).heads if before.memory_id is None else ()
+    else:
+        sources = () if scene.heads.get('memory') or not before.ancestors else (before.ancestors[-1].id,)
+    stops = (source if states.get(source) == 'failed' else carry_blocker(view, source) for source in sources)
+    return next((view.scenes[stop].title for stop in stops if stop), None)
+
+
+def editor_stop(view, scene_id: str) -> str | None:
+    """EDITOR-CARRY §2, for an editor that reads the memory: the title of the stop scene its consent names, None when nothing
+    waits; CarryRefused while the carry still moves."""
+    title = editor_stop_title(view, scene_id)
+    if title is None and carry_blocks(view, scene_id):
+        raise carry_refused(view, scene_id)
+    return title
+
+
+def refuse_blocked_merge(view, scene_id: str) -> None:
+    """EDITOR-CARRY (amendment 1, point 3): the merge before the scene cannot be made while the carry is stopped, so an
+    editor of any mode is refused with the stop scene instead of a call for the merge or a stale draft."""
+    title = editor_stop_title(view, scene_id)
+    if title is None:
+        return
+    from .previous import previous_memory
+    before = previous_memory(view, view.scenes[scene_id], peek=True, require=False)
+    if before.merge_key and before.memory_id is None:
+        raise CarryRefused(CARRY_BLOCKED.replace('{p0}', title), 'carry_blocked')
+
+
+def _source_to_approve(view, reason):
+    """The source behind this reason of a stale version when approving its link is enough to cure it, else None."""
+    from ..storage.snapshots import freshness
+    source = view.versions.get(reason.version_id) if reason.reason == 'source_stale' else None
+    causes = {cause.reason for cause in freshness(view, source.id).reasons} if source is not None else set()
+    return source if causes and causes <= {'link_unchecked', 'link_discrepancy'} else None
+
+
+def stale_draft_behind_stop(view, scene_id: str, refused, draft_id: str | None = None) -> ValueError:
+    """EDITOR-CARRY (amendment 1, point 5): what a separate editor says instead of `refused` (a `StaleMaterial`) when it is
+    the scene's stale draft and the carry is stopped before the scene. No new draft can be made there, but a draft stale only
+    through links the author can approve needs none: the refusal then names the first such source in book order and only
+    its approval. `draft_id` — the draft a single edit works on: its prose mode reads the brief first, so an unchecked brief
+    is refused for that draft. Any other material keeps its own refusal."""
+    from ..generation.context import stale_material_message
+    from ..storage.link_records import LINKS
+    from ..storage.snapshots import HEAD_LINK, freshness
+    ref = refused.ref
+    draft = ref if ref.kind == 'draft' and ref.stale and ref.complete else None
+    if ref.kind == 'brief' and draft_id:
+        draft = view.versions.get(draft_id)
+    title = editor_stop_title(view, scene_id) if draft is not None else None
+    if title is None:
+        return refused
+    sources = [_source_to_approve(view, reason) for reason in freshness(view, draft.id).reasons]
+    if sources and None not in sources:
+        first = min(sources, key=lambda source: (view.scenes[source.scene_id].position, LINKS.index(HEAD_LINK[source.kind])))
+        discrepancy = any(cause.reason == 'link_discrepancy' for cause in freshness(view, first.id).reasons)
+        text = None if discrepancy else APPROVE_FOR_DRAFT.get(HEAD_LINK[first.kind])
+        return ValueError(text.replace('{p0}', view.scenes[first.scene_id].title) if text else stale_material_message(view, first))
+    if draft is not ref:
+        return refused
+    return ValueError(STALE_DRAFT_BLOCKED.replace('{p0}', title))
+
+
+def require_chat_editor(view, scene_id: str, edit_mode: str) -> None:
+    """EDITOR-CARRY §2: the chat's editor that reads no memory (`diff`, `patches`) does not wait for the carry; `prose` waits,
+    because the consent to the old memory is given only in the app. `edit_mode` is the effective mode of the scene."""
+    from ..domain import RevisionConflict
+    try:
+        refuse_blocked_merge(view, scene_id)
+    except CarryRefused as refused:
+        raise RevisionConflict(str(refused)) from refused
+    if edit_mode != 'prose':
+        return
+    title = editor_stop_title(view, scene_id)  # also the stop right before the scene, which `carry_blocks` does not see
+    if title is not None:
+        raise RevisionConflict(CARRY_BLOCKED.replace('{p0}', title))
+    if carry_blocks(view, scene_id):
+        raise RevisionConflict(carry_refusal(view, scene_id))
+
+
+def carry_refusal(view, scene_id: str) -> str:
+    """The refusal text for a scene that waits: the failed scene it waits for, or «Пам’ять переноситься»."""
+    title = blocked_scene_title(view, scene_id)
+    return CARRY_PENDING if title is None else CARRY_BLOCKED.replace('{p0}', title)
 
 
 def carry_state(view, scene_id: str) -> CarryState | None:

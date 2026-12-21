@@ -699,6 +699,8 @@ class RunCoordinator:
     def _failure_message(self,run,exc):
         from ..providers.policy import ModelPolicyBlocked
         from ..writing_mode import AuthorWritesBlocked
+        from ..memory.reuse import EditorApprovalChanged
+        if isinstance(exc,EditorApprovalChanged):return str(exc)  # EDITOR-CARRY: no call was made, a granted retry neither
         task=run.tasks[run.cursor] if run.cursor<len(run.tasks) else None
         # Spec §2: the retry this call granted raised; a target that spent its retry earlier keeps the plain text.
         failed_retry=(run.state=='failed' and self.retrying==run.cursor and task is not None
@@ -891,7 +893,7 @@ class RunCoordinator:
             else:
                 from ..memory.previous import MergeRequired
                 try:
-                    context=build_context(self.repo,scene_id,stage,role,memory_approval=run.request.memory_approval if stage=='memory' else None,draft_variant=run.request.draft_variant if stage=='draft' else None)
+                    context=build_context(self.repo,scene_id,stage,role,memory_approval=run.request.memory_approval if stage in {'memory','edit'} else None,draft_variant=run.request.draft_variant if stage=='draft' else None)
                 except MergeRequired as exc:
                     # MEMORY-MERGE-S02: stop before the scene, like a core review stop; the author confirms the merge.
                     with self.condition:

@@ -260,6 +260,7 @@ Storygen автоматизує створення українського оп
 - [Валідація книги (R-44)](docs/spec-sections/book-validation-intro.md)
 - [VALID-LINKS — Зв'язки сцени та їхня валідність](docs/spec-sections/VALID-LINKS.md)
 - [VALID-MEMORY — Рішення для пам'яті, рівноцінність прози й перенос пам'яті](docs/spec-sections/VALID-MEMORY.md)
+- [EDITOR-CARRY — Редактор сцени за зупиненим переносом пам’яті](docs/spec-sections/EDITOR-CARRY.md)
 - [VALID-CARDS — Інвалідація зв'язків після зміни карток і локацій](docs/spec-sections/VALID-CARDS.md)
 - [VALID-AUDITOR — Роль «Ревізор» і перевірка зв'язку](docs/spec-sections/VALID-AUDITOR.md)
 - [VALID-RUN — Перевірка сцени й валідація книги Ревізором](docs/spec-sections/VALID-RUN.md)
