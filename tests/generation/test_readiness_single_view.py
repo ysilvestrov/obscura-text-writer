@@ -209,7 +209,7 @@ def test_rebuild_memory_does_not_snapshot_per_scene(tmp_path, monkeypatch):
 
     monkeypatch.setattr(Repository, 'get_version', counting)
     result = preview(repo, _rebuild_request(story.id, scenes[0].id))
-    assert result['calls'] == 6
+    assert result['calls'] == 12  # six memory calls and up to one automatic retry of each
     assert spy == []
 
 
@@ -247,9 +247,10 @@ def _edit_loop_request(story_id, scene_id, version_id):
 def _assert_edit_loop_matches_repository_path(repo, story_id, request):
     from storygen.generation import editor_loop
     old = editor_loop.readiness(repo, request)
-    assert preview(repo, request, repo.context_view(story_id)) == old
+    # The edit loop is not a stage of the main loop: preview adds only its zero bound of automatic retries.
+    assert preview(repo, request, repo.context_view(story_id)) == {**old, 'auto_retries': 0}
     assert RunCoordinator(repo).readiness(story_id, request.scene_id, editor_source_head='draft',
-                                          editor_source_version_id=request.editor_source_version_id, operation='edit_loop')['operations']['edit_loop'] == old
+                                          editor_source_version_id=request.editor_source_version_id, operation='edit_loop')['operations']['edit_loop'] == {**old, 'auto_retries': 0}
     return old
 
 

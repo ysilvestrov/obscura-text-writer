@@ -1,0 +1,147 @@
+{
+  "version": 1,
+  "scenarios": [
+    {
+      "id": "RUN-AUTO-RETRY-S01",
+      "requirement": "RUN-AUTO-RETRY",
+      "scope": "Невалідна відповідь повторюється один раз: події auto_retry_wait і auto_retry, друга спроба completed, auto_retried, прогрес — 2 виклики. Перевірка зазначеного сценарію; не є доказом усієї вимоги.",
+      "tests": [
+        "tests/generation/test_stage_auto_retry.py::test_invalid_answer_is_retried_once_and_the_run_completes",
+        "tests/generation/test_stage_auto_retry.py::test_the_failed_attempt_and_its_retry_count_as_two_calls"
+      ]
+    },
+    {
+      "id": "RUN-AUTO-RETRY-S02",
+      "requirement": "RUN-AUTO-RETRY",
+      "scope": "Друга невдача, зокрема відмова бюджету, зупиняє запуск із текстом повтору; тексти спроб не змінено; заміни, дописування й прибирання кінцевого пробілу retry_failed_text; повтор, що закінчився cancelled чи needs_review, лишає свій текст; повтор, що вийшов винятком, змінює загальний текст зупинки, а виняток пізнішого етапу чи збереження після повтору, що закінчився completed, cancelled чи needs_review, — ні; англійський інтерфейс перекладає речення й вставку повтору в localization.py::diagnostic (pytest) та i18n.js::diagnostic (localization.mjs), а текст перед ними — окремо. Перевірка зазначеного сценарію; не є доказом усієї вимоги.",
+      "tests": [
+        "tests/generation/test_stage_auto_retry.py::test_a_failed_retry_stops_the_run_with_the_retry_text",
+        "tests/generation/test_stage_auto_retry.py::test_a_retry_refused_by_the_budget_stops_with_the_budget_text",
+        "tests/generation/test_stage_auto_retry.py::test_retry_failed_text",
+        "tests/generation/test_stage_auto_retry.py::test_a_retry_cancelled_by_the_gateway_keeps_the_cancel_text",
+        "tests/generation/test_stage_auto_retry.py::test_a_retry_that_returns_edits_for_review_keeps_the_review_text",
+        "tests/generation/test_stage_auto_retry.py::test_a_retry_that_raises_says_the_retry_failed_too",
+        "tests/generation/test_stage_auto_retry.py::test_a_retry_blocked_by_an_overflowing_context_says_the_retry_failed_too",
+        "tests/generation/test_stage_auto_retry.py::test_an_overflowing_context_without_a_granted_retry_keeps_its_own_text",
+        "tests/generation/test_stage_auto_retry.py::test_a_later_stage_that_raises_after_a_spent_retry_keeps_the_plain_text",
+        "tests/generation/test_stage_auto_retry.py::test_a_save_that_raises_after_a_completed_retry_keeps_the_plain_text",
+        "tests/generation/test_stage_auto_retry.py::test_a_save_that_raises_after_a_cancelled_retry_keeps_the_plain_text",
+        "tests/generation/test_stage_auto_retry.py::test_a_save_that_raises_after_a_retry_for_review_keeps_the_plain_text",
+        "tests/web/test_localization.py::test_failed_retry_run_errors_translate",
+        "tests/web/test_localization.py::test_live_locale_bindings"
+      ]
+    },
+    {
+      "id": "RUN-AUTO-RETRY-S03",
+      "requirement": "RUN-AUTO-RETRY",
+      "scope": "Власний повтор кожної сцени запуску remaining; сцена з витраченим повтором падає на пізнішому етапі з текстом як є; prepare під ключем prepare. Перевірка зазначеного сценарію; не є доказом усієї вимоги.",
+      "tests": [
+        "tests/generation/test_stage_auto_retry.py::test_every_scene_has_its_own_retry",
+        "tests/generation/test_stage_auto_retry.py::test_a_scene_that_spent_its_retry_stops_on_a_later_stage_with_the_text_as_before",
+        "tests/generation/test_stage_auto_retry.py::test_prepare_retries_under_its_own_key"
+      ]
+    },
+    {
+      "id": "RUN-AUTO-RETRY-S04",
+      "requirement": "RUN-AUTO-RETRY",
+      "scope": "NO_RETRY (budget, model_policy, configuration), refusal_content, content_filter, відмова лише з прапорцем (refusal_unknown), стани cancelled/needs_review/alternative і скасування шлюзом — без повтору. Перевірка зазначеного сценарію; не є доказом усієї вимоги.",
+      "tests": [
+        "tests/generation/test_stage_auto_retry.py::test_a_refusal_is_not_retried",
+        "tests/generation/test_stage_auto_retry.py::test_a_flagged_refusal_is_recorded_as_a_refusal",
+        "tests/generation/test_stage_auto_retry.py::test_a_stop_that_is_not_a_failure_is_not_retried",
+        "tests/generation/test_stage_auto_retry.py::test_a_gateway_cancel_is_not_retried"
+      ]
+    },
+    {
+      "id": "RUN-AUTO-RETRY-S05",
+      "requirement": "RUN-AUTO-RETRY",
+      "scope": "Скасування й пауза під час очікування, зокрема посеред відрізка 0,5 с, не витрачають повтору; «Повторити перерваний етап» після паузи ще має повтор. Перевірка зазначеного сценарію; не є доказом усієї вимоги.",
+      "tests": [
+        "tests/generation/test_stage_auto_retry.py::test_cancel_during_the_wait_stops_without_a_second_call",
+        "tests/generation/test_stage_auto_retry.py::test_pause_during_the_wait_keeps_the_retry_for_the_repeat_the_author_asks",
+        "tests/generation/test_stage_auto_retry.py::test_pause_inside_a_slice_of_the_wait_ends_the_wait_after_that_slice",
+        "tests/generation/test_stage_auto_retry.py::test_cancel_inside_a_slice_of_the_wait_stops_without_a_second_call"
+      ]
+    },
+    {
+      "id": "RUN-AUTO-RETRY-S06",
+      "requirement": "RUN-AUTO-RETRY",
+      "scope": "preview: calls і auto_retries для stage, remaining, prepare, rebuild_memory; memory_carry й evaluate без повтору; memory_cost — 2 виклики пам’яті на ціль у кількості й ціні, 0 цілей — 0 викликів. Перевірка зазначеного сценарію; не є доказом усієї вимоги.",
+      "tests": [
+        "tests/generation/test_readiness.py::test_stage_preview_bounds_one_automatic_retry_for_its_scene",
+        "tests/generation/test_readiness.py::test_remaining_preview_bounds_one_automatic_retry_per_scene",
+        "tests/generation/test_readiness.py::test_modes_outside_the_main_loop_bound_no_automatic_retry",
+        "tests/generation/test_readiness.py::test_prepare_preview_bounds_one_automatic_retry",
+        "tests/generation/test_readiness.py::test_evaluate_preview_bounds_no_automatic_retry",
+        "tests/generation/test_memory_build.py::test_rebuild_of_three_scenes_bounds_a_retry_of_each_memory_call",
+        "tests/generation/test_memory_build.py::test_memory_cost_prices_a_retry_of_each_scene",
+        "tests/generation/test_memory_build.py::test_memory_cost_of_no_scene_is_zero_calls"
+      ]
+    },
+    {
+      "id": "RUN-AUTO-RETRY-S07",
+      "requirement": "RUN-AUTO-RETRY",
+      "scope": "pending_preview і run_readiness рахують повтор лише для цілей без запису в auto_retried; ранні повернення — 0. Перевірка зазначеного сценарію; не є доказом усієї вимоги.",
+      "tests": [
+        "tests/generation/test_readiness.py::test_resume_preview_leaves_out_the_retry_a_scene_has_spent",
+        "tests/generation/test_readiness.py::test_run_readiness_counts_no_retry_when_every_target_left_has_spent_it",
+        "tests/generation/test_readiness.py::test_resume_preview_counts_a_retry_for_each_target_not_yet_spent",
+        "tests/generation/test_readiness_resume_cost.py::test_first_task_refusal_leaves_out_the_retry_its_scene_has_spent",
+        "tests/generation/test_readiness_resume_cost.py::test_resume_preview_of_a_run_outside_the_main_loop_has_no_automatic_retry"
+      ]
+    },
+    {
+      "id": "RUN-AUTO-RETRY-S08",
+      "requirement": "RUN-AUTO-RETRY",
+      "scope": "run-readiness.js (node, tests/web/js/run_readiness_auto_retry.mjs; без Node тест падає, а не пропускається): згода зі звичайного перегляду, перегляду з can_confirm і з відбитком плану й підсумок «Побудувати пам’ять» називають K, українською й англійською; без поля, з 0 і у відхиленому перегляді — текст без повторів; браузер: діалог «Повторити перерваний етап» з K, підсумок «Побудувати пам’ять» з даних сервера. Перевірка зазначеного сценарію; не є доказом усієї вимоги.",
+      "tests": [
+        "tests/web/test_run_card_auto_retry.py::test_consent_names_the_automatic_retries_in_both_languages"
+      ],
+      "manual": {
+        "procedure": "docs/verification/manual.md#run-auto-retry-browser",
+        "reason": "check_docs.py індексує лише pytest; Playwright cases tests/web/browser/run-auto-retry.spec.mjs перелічено в процедурі й виконуються окремим runner, цей зв’язок не є доказом виконання."
+      }
+    },
+    {
+      "id": "RUN-AUTO-RETRY-S09",
+      "requirement": "RUN-AUTO-RETRY",
+      "scope": "runs.js з підставними таймерами: carry_pending перечитується через 3 с і розблоковує «Повторити перерваний етап» без scene-selected; тик лишає показану відмову до відповіді, а невдалий тик лишає її й опитує далі; carry_blocked без опитування; 40 читань на зупинку і без скидання лічильника за того самого коду, а нова зупинка того самого запуску з новою спробою (продовження з чату, якого картка не бачила) має власні 40; новий запуск скасовує таймер, а відповідь тику після зміни запуску відкидається; невдале нетихе читання, зокрема перше читання діалогу згоди, не скидає лічильника; діалог «Продовжити після прийнятого етапу» тримає опитування й поновлює його після скасування. Браузер: кнопка розблоковується сама, без зміни сцени. Перевірка зазначеного сценарію; не є доказом усієї вимоги.",
+      "tests": [
+        "tests/web/test_run_card_auto_retry.py::test_carry_poll_unlocks_the_repeat_without_a_scene_switch",
+        "tests/web/test_run_card_auto_retry.py::test_carry_poll_keeps_the_shown_refusal_until_its_answer",
+        "tests/web/test_run_card_auto_retry.py::test_a_failed_carry_tick_keeps_the_refusal_and_polls_on",
+        "tests/web/test_run_card_auto_retry.py::test_blocked_carry_is_not_polled",
+        "tests/web/test_run_card_auto_retry.py::test_carry_poll_stops_after_forty_reads_per_stop",
+        "tests/web/test_run_card_auto_retry.py::test_a_new_stop_of_the_same_run_restarts_the_carry_count",
+        "tests/web/test_run_card_auto_retry.py::test_a_new_active_run_cancels_the_carry_poll",
+        "tests/web/test_run_card_auto_retry.py::test_a_tick_answered_after_a_run_change_is_dropped",
+        "tests/web/test_run_card_auto_retry.py::test_a_failed_loud_read_does_not_restart_the_carry_count",
+        "tests/web/test_run_card_auto_retry.py::test_a_failed_read_of_a_consent_flow_does_not_restart_the_carry_count",
+        "tests/web/test_run_card_auto_retry.py::test_the_consent_dialog_holds_the_carry_poll"
+      ],
+      "manual": {
+        "procedure": "docs/verification/manual.md#run-auto-retry-browser",
+        "reason": "check_docs.py індексує лише pytest; Playwright cases tests/web/browser/run-auto-retry.spec.mjs перелічено в процедурі й виконуються окремим runner, цей зв’язок не є доказом виконання."
+      }
+    },
+    {
+      "id": "RUN-AUTO-RETRY-S10",
+      "requirement": "RUN-AUTO-RETRY",
+      "scope": "GET /api/runs/{id}: auto_retry_pending для running з останньою подією auto_retry_wait (зокрема prepare без сцени), null після auto_retry, stage_started, state, поза running і без подій; MCP get_run передає його; runs.js: рядок із перезавантаження й подій із номером сцени серед сцен запуску, переклад, зникнення після подій і паузи; рядок не має класу run-detail; браузер: рядок на розгорнутій і згорнутій картці з auto_retry_pending першого читання, на згорнутій — окремим рядком під підсумком із таймером. Перевірка зазначеного сценарію; не є доказом усієї вимоги.",
+      "tests": [
+        "tests/web/test_runs.py::test_get_run_shows_the_wait_for_an_automatic_retry",
+        "tests/web/test_runs.py::test_get_run_shows_the_wait_of_prepare_without_a_scene",
+        "tests/web/test_runs.py::test_get_run_ends_the_wait_with_the_retry_a_new_stage_or_a_state",
+        "tests/web/test_runs.py::test_get_run_shows_no_wait_for_a_run_that_is_not_running",
+        "tests/web/test_runs.py::test_get_run_of_a_running_run_without_events_shows_no_wait",
+        "tests/mcp/test_bridge_runs.py::test_get_run_passes_the_wait_for_an_automatic_retry",
+        "tests/web/test_run_card_auto_retry.py::test_the_retry_wait_line_follows_the_server_and_the_events",
+        "tests/web/test_run_card_auto_retry.py::test_the_retry_wait_line_of_prepare_has_no_scene_and_a_pause_hides_it"
+      ],
+      "manual": {
+        "procedure": "docs/verification/manual.md#run-auto-retry-browser",
+        "reason": "check_docs.py індексує лише pytest; Playwright cases tests/web/browser/run-auto-retry.spec.mjs перелічено в процедурі й виконуються окремим runner, цей зв’язок не є доказом виконання."
+      }
+    }
+  ]
+}

@@ -16,7 +16,7 @@ const root=document.querySelector('[data-story-id]'),id=root.dataset.storyId;
 const names={get planner(){return t("m_38c94c25c4af")},get writer(){return t("m_75515c07207a")},get editor(){return t("m_19e99ed8f039")},get memory(){return t("role.memory")},get auditor(){return t("m_2a1a4e4b0a6f")}};
 // Roles come from the registry; `names` only gives each one its label here.
 const roleNames=Object.defineProperties({},Object.fromEntries(ROLES.map(role=>[role,{get:()=>names[role],enumerable:true}])));
-const defaults={provider:{provider:'local',base_url:'http://localhost:1235/v1',model:'',timeout:3600,key_env:'OPENROUTER_API_KEY',include_usage:false,response_mode:'prompt_json'},context_tokens:8192,max_output_tokens:2048,max_input_chars:80000,temperature:0.7,prompt_version_id:null,prepare_prompt_version_id:null};
+const defaults={provider:{provider:'local',base_url:'http://localhost:1235/v1',model:'',timeout:3600,key_env:'OPENROUTER_API_KEY',include_usage:false,response_mode:'prompt_json'},context_tokens:16384,max_output_tokens:2048,max_input_chars:80000,temperature:0.7,prompt_version_id:null,prepare_prompt_version_id:null};
 let snapshot,profileBaseline;
 const providerNames=['provider','base_url','model','timeout','key_env','response_mode','include_usage','local_disable_thinking','venice_include_system_prompt','venice_disable_thinking','venice_reasoning_effort','openrouter_reasoning_effort','anthropic_effort','openai_reasoning_effort'];
 const roleScope=(data,role)=>({settings:data.roles[role]||null,prompt:data.prompts[role]||'',prepare:role==='planner'?data.prepare_prompt:null,contract:data.prompt_contracts?.[role]||null,stages:data.stage_prompts?.[role]||null});

@@ -209,3 +209,84 @@ def test_resume_preview_rejects_empty_variant_model_for_a_later_draft_task(tmp_p
     save_role_settings(repo,story.id,'writer',_variant_writer('   '),repo.get_story(story.id).revision)
     result=pending_preview(repo,worker.get_run(run.id))
     assert not result['ready'] and result['reason']=='Не задано модель Белетриста для сцен 0–1'
+
+
+def setup_book(tmp_path,count):
+    repo,story,first,worker=setup_story(tmp_path)
+    scenes=[first]+[repo.create_scene(story.id,SceneCreate(title=f'Сцена {i+2}',beats=f'План сцени {i+2}')) for i in range(count-1)]
+    return repo,story,scenes,worker
+
+
+def test_stage_preview_bounds_one_automatic_retry_for_its_scene(tmp_path):
+    # Stage auto-retry spec §3: one model stage of one scene, plus at most one retry of that scene.
+    from storygen.generation.readiness import preview
+    repo,story,scene,worker=setup_story(tmp_path)
+    result=preview(repo,RunRequest(story_id=story.id,scene_id=scene.id,mode='stage',stage='brief'))
+    assert result['ready'] is True,result['reason']
+    assert (result['calls'],result['auto_retries'])==(2,1)
+
+
+def test_remaining_preview_bounds_one_automatic_retry_per_scene(tmp_path):
+    # Three scenes, four stages each, and one retry per scene: 12 + 3.
+    from storygen.generation.readiness import preview
+    repo,story,scenes,worker=setup_book(tmp_path,3)
+    result=preview(repo,RunRequest(story_id=story.id,scene_id=scenes[0].id,mode='remaining'))
+    assert result['ready'] is True,result['reason']
+    assert (result['calls'],result['auto_retries'])==(15,3)
+
+
+def test_modes_outside_the_main_loop_bound_no_automatic_retry(tmp_path):
+    from storygen.generation.readiness import preview
+    repo,story,scene,worker=setup_story(tmp_path)
+    result=preview(repo,RunRequest(story_id=story.id,scene_id=scene.id,mode='memory_carry'))
+    assert (result['calls'],result['auto_retries'])==(0,0)
+
+
+def test_resume_preview_leaves_out_the_retry_a_scene_has_spent(tmp_path):
+    # Spec §3: the resume counts the targets of the tasks left, without those in run.auto_retried.
+    from storygen.generation.readiness import pending_preview
+    repo,story,scenes,worker=setup_book(tmp_path,3)
+    run=worker.enqueue(RunRequest(story_id=story.id,scene_id=scenes[0].id,mode='remaining'),'spent')
+    # The first brief failed twice: the run stopped at its cursor with the retry of scene 1 spent.
+    run.state='failed';run.auto_retried=[scenes[0].id];worker._save(run)
+    result=pending_preview(repo,worker.get_run(run.id))
+    assert result['ready'] is True,result['reason']
+    assert (result['calls'],result['auto_retries'])==(14,2)
+
+
+def test_run_readiness_counts_no_retry_when_every_target_left_has_spent_it(tmp_path):
+    repo,story,scene,worker=setup_story(tmp_path)
+    run=worker.enqueue(RunRequest(story_id=story.id,scene_id=scene.id,mode='scene'),'all-spent')
+    run.state='failed';run.auto_retried=[scene.id];worker._save(run)
+    result=worker.run_readiness(run.id)
+    assert result['ready'] is True,result['reason']
+    assert (result['calls'],result['auto_retries'])==(4,0)
+
+
+def test_resume_preview_counts_a_retry_for_each_target_not_yet_spent(tmp_path):
+    from storygen.generation.readiness import pending_preview
+    repo,story,scenes,worker=setup_book(tmp_path,2)
+    run=worker.enqueue(RunRequest(story_id=story.id,scene_id=scenes[0].id,mode='remaining'),'none-spent')
+    run.state='paused';worker._save(run)
+    result=pending_preview(repo,worker.get_run(run.id))
+    assert result['ready'] is True,result['reason']
+    assert (result['calls'],result['auto_retries'])==(10,2)
+
+
+def test_prepare_preview_bounds_one_automatic_retry(tmp_path):
+    # Spec §3: prepare is one target, keyed 'prepare'.
+    from storygen.authoring.imports import SourceFile, import_sources
+    from storygen.generation.readiness import preview
+    repo,story,scene,worker=setup_story(tmp_path)
+    import_sources(repo,story.id,[SourceFile(name='plan.md',raw='Іва чекає на пристані.'.encode(),kind='source_plan')])
+    result=preview(repo,RunRequest(story_id=story.id,mode='prepare'))
+    assert result['ready'] is True,result['reason']
+    assert (result['calls'],result['auto_retries'])==(2,1)
+
+
+def test_evaluate_preview_bounds_no_automatic_retry(tmp_path):
+    # Spec §3: the evaluator is not a stage of the main loop; its preview falls through the scene checks unchanged.
+    from storygen.generation.readiness import preview
+    repo,story,scene,worker=setup_story(tmp_path)
+    result=preview(repo,RunRequest(story_id=story.id,scene_id=scene.id,mode='evaluate'))
+    assert result['auto_retries']==0

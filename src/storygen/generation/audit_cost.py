@@ -97,31 +97,42 @@ def evaluator_calls(config, count: int) -> PlannedCall:
                        config.max_input_chars, config.max_output_tokens, count)
 
 
-def plan_bound(repo, calls: list[PlannedCall]) -> dict:
+def _call_price(repo, call: PlannedCall) -> tuple[int | None, str | None]:
+    """(nanos of one call, None); a local call is 0; a cloud call without a current price is (None, reason)."""
+    if call.provider not in CLOUD:
+        return 0, None
+    tariff, reason = _stored_tariff(repo, call.provider, call.model, call.base_url)
+    if tariff is None:
+        return None, reason
+    try:
+        return tariff.price(call.max_input_chars * CHARS_TO_TOKENS + INPUT_OVERHEAD, call.output_tokens), None
+    except Exception:  # a broken stored row is an unknown price
+        return None, NO_PRICE
+
+
+def plan_bound(repo, calls: list[PlannedCall], retries=()) -> dict:
     """BUDGET-001 (design 2026-12-20 resume-cost, amendment 1): the upper bound of the calls a run plans, each priced at
     `tariff.price(max_input_chars·4 + 256, output_tokens)` of its own endpoint. Local calls cost nothing; with no cloud
-    call there is no USD and no reason; one cloud call without a current price leaves the total None with its reason."""
+    call there is no USD and no reason; one cloud call without a current price leaves the total None with its reason.
+    `retries` (stage auto-retry, amendment 1): per target with an unspent automatic retry, the stages it may be spent on;
+    a group adds one call at its dearest candidate (a candidate's `count` is ignored), an empty group nothing."""
     result = empty()
     calls = [call for call in calls if call.count > 0]
-    if not calls:
+    groups = [group for group in retries if group]
+    planned = calls + [call for group in groups for call in group]
+    if not planned:
         result['total_usd'] = usd(0)
         return result
-    total, highest = 0, 0
-    for call in calls:
-        if call.provider not in CLOUD:
+    prices = {}
+    for call in planned:
+        if call in prices:
             continue
-        tariff, reason = _stored_tariff(repo, call.provider, call.model, call.base_url)
-        if tariff is None:
+        prices[call], reason = _call_price(repo, call)
+        if reason is not None:
             result['reason'] = reason
             return result
-        try:
-            price = tariff.price(call.max_input_chars * CHARS_TO_TOKENS + INPUT_OVERHEAD, call.output_tokens)
-        except Exception:  # a broken stored row is an unknown price
-            result['reason'] = NO_PRICE
-            return result
-        total += price * call.count
-        highest = max(highest, price)
-    if not any(call.provider in CLOUD for call in calls):
+    if not any(call.provider in CLOUD for call in planned):
         return result
-    result.update(per_call_usd=usd(highest), total_usd=usd(total))
+    total = sum(prices[call] * call.count for call in calls) + sum(max(prices[call] for call in group) for group in groups)
+    result.update(per_call_usd=usd(max(prices.values())), total_usd=usd(total))
     return result

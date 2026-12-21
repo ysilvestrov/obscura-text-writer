@@ -45,9 +45,9 @@ def test_continuation_prices_the_tasks_after_the_accepted_one(tmp_path):
     repo.set_head(run.request.scene_id, 'brief', brief.id, repo.get_scene(run.request.scene_id).revision)
     before = repo.get_run(run.id).model_dump()
     result = run_readiness(tmp_path, run)
-    # the edit only: (20000*4+256) * $1/M + 1000 * $2/M = 0.080256 + 0.002 = 0.082256, rounded up
+    # the edit and its retry: (20000*4+256) * $1/M + 1000 * $2/M = 0.080256 + 0.002 = 0.082256 each, 0.164512, rounded up
     assert result['after_acceptance'] == {
-        'finished': False, 'ready': True, 'calls': 1, 'cost': {'per_call_usd': '0.0823', 'total_usd': '0.0823', 'reason': None}}
+        'finished': False, 'ready': True, 'calls': 2, 'cost': {'per_call_usd': '0.0823', 'total_usd': '0.1646', 'reason': None}}
     assert repo.get_run(run.id).model_dump() == before  # reading the preview moves nothing
 
 

@@ -35,7 +35,8 @@ UK_BASELINE = {
     'role:edit:diff': '0d9f42c6d2701e21',
     'rewrite_editor_v1': '5d1b6c79ae42a112',
     # MEMORY-002 (#365): the standard memory prompt is memory_delta_v5 (wire v5); v4 is no longer shipped.
-    'role:memory': '2a3e2f31b5df7bab',
+    # MEMORY-002-S23: plus the sentence on an emptied carried / company slot.
+    'role:memory': '17b5a2a7cd8a3d40',
     'assisted_writer_v1': '3922abece0145c4a',
     'publication_metadata_v1': '437acd9305806407',
     'publication_metadata_v2': 'ed83df328420932c',  # R16-SUGGEST-S07: the idea and the coverage of a long book
@@ -140,7 +141,7 @@ def test_custom_prompt_kept_in_english_story(tmp_path):
 # SHA-256 prefixes of composed Ukrainian system messages, computed on 3d53405 (before #32) for this exact world.
 # brief: brief_v3 (CONTEXT-002-S06); draft: writer_v3 (STORY-TIME-S08).
 UK_COMPOSED = {'brief': 'ac7c79fe465e7738', 'draft': 'd955c6a6c605749e', 'edit:prose': '0dc1fc7617be6fee',
-               'edit:patches': '6c75942798c4c7f9', 'edit:diff': '741b53530766c35b', 'memory': '2a3e2f31b5df7bab',
+               'edit:patches': '6c75942798c4c7f9', 'edit:diff': '741b53530766c35b', 'memory': '17b5a2a7cd8a3d40',
                'rewrite': 'e1fc4a0a52f7ad36'}
 
 

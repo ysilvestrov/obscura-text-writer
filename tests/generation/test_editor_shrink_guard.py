@@ -147,7 +147,7 @@ def single_edit(tmp_path,mode,response):
         def stream(self,ctx,cancel):
             yield GenerationEvent(type='delta',text=response)
             yield GenerationEvent(type='terminal',finish_reason='stop')
-    worker=RunCoordinator(repo,lambda _:Gateway())
+    worker=RunCoordinator(repo,lambda _:Gateway(),retry_wait_s=0)  # a rejected excerpt fails its automatic retry too
     run=worker.enqueue(RunRequest(story_id=scene.story_id,scene_id=scene.id,mode='stage',stage='edit'),'single')
     worker._execute(run.id)
     return repo,scene,worker.get_run(run.id),repo.list_attempts(scene.story_id,run.id)[-1]

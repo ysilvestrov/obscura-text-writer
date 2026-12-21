@@ -42,9 +42,10 @@ def test_stale_tariff_is_refreshed_and_the_preview_is_priced(tmp_path, monkeypat
     two_days_later(monkeypatch)
     with TestClient(app, base_url='http://127.0.0.1:8765') as client:
         result = preview(client, story, scene, 'memory')
-    # catalog $3/M in, $4/M out: (4000*4+256)*3/M + 1000*4/M = 0.048768 + 0.004 = $0.052768 per call.
+    # catalog $3/M in, $4/M out: (4000*4+256)*3/M + 1000*4/M = 0.048768 + 0.004 = $0.052768 per call;
+    # the memory call and its retry: $0.105536, rounded up.
     assert (result['ready'], result['reason'], result['cost']) == (
-        True, None, {'per_call_usd': '0.0528', 'total_usd': '0.0528', 'reason': None})
+        True, None, {'per_call_usd': '0.0528', 'total_usd': '0.1056', 'reason': None})
 
 
 def test_dead_catalog_leaves_the_stale_price_reason(tmp_path, monkeypatch):
@@ -64,9 +65,10 @@ def test_rebuild_memory_fingerprint_does_not_move_when_prices_do_not(tmp_path, m
         before = preview(client, story, scene, 'rebuild_memory')
         two_days_later(monkeypatch)  # the stored $1/$2 catalog tariff is now stale; the catalog repeats $1/$2
         after = preview(client, story, scene, 'rebuild_memory')
-    # (4000*4+256) * $1/M + 1000 * $2/M = 0.016256 + 0.002 = $0.018256 per call.
+    # (4000*4+256) * $1/M + 1000 * $2/M = 0.016256 + 0.002 = $0.018256 per call;
+    # the memory call of the one scene and its retry: $0.036512, rounded up.
     assert (before['ready'], before['reason'], before['cost']) == (
-        True, None, {'per_call_usd': '0.0183', 'total_usd': '0.0183', 'calls': 1, 'reason': None})
+        True, None, {'per_call_usd': '0.0183', 'total_usd': '0.0366', 'calls': 2, 'reason': None})
     assert re.fullmatch('[0-9a-f]{64}', before['plan_fingerprint']) is not None
     assert factory.catalog.calls == 1  # the second preview really refreshed the tariff
     assert (after['ready'], after['plan_fingerprint'], after['cost']) == (True, before['plan_fingerprint'], before['cost'])

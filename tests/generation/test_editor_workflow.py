@@ -97,7 +97,7 @@ def test_workflow_failed_second_pass_offers_first_and_waits_for_acceptance(tmp_p
 def test_workflow_limit_one_and_readiness_count(tmp_path):
     repo,scenes,worker,run,calls=setup_workflow(tmp_path,limit=1)
     preview=worker.readiness(run.story_id,scenes[0].id)['operations']['remaining']
-    assert preview['calls']==16 and preview['edit_loop_scenes']==2
+    assert preview['calls']==18 and preview['edit_loop_scenes']==2  # 2 × 8 calls and one automatic retry per scene
     worker._execute(run.id)
     current=worker.get_run(run.id)
     assert current.state=='needs_review'
@@ -143,7 +143,7 @@ def test_workflow_pause_between_passes_keeps_task_cursor(tmp_path):
     assert current.state=='paused' and current.cursor==2
     assert current.editor_loops['2']['pass_cursor']==1
     assert current.editor_loops['2']['attempt_count']==1
-    assert worker.run_readiness(run.id)['calls']==9
+    assert worker.run_readiness(run.id)['calls']==11  # 9 calls left and one automatic retry for each of the two scenes
     worker.resume(run.id);worker._execute(run.id)
     assert worker.get_run(run.id).state=='needs_review'
     assert len([c for c in calls if c.stage=='edit'])==2

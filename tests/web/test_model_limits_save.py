@@ -100,17 +100,17 @@ def test_unknown_caps_unknown_model_local_and_offline_catalog_do_not_block(clien
 
 @pytest.mark.req('MODEL-005')
 def test_shared_provider_checks_defaults_of_unsaved_roles_and_the_ui_payload(client, story_id, monkeypatch):
-    # A new story: only writer is sent; the other roles would be written with RoleSettings defaults (8192 / 2048).
-    catalog(monkeypatch, context=8192, output=1024)
+    # A new story: only writer is sent; the other roles would be written with RoleSettings defaults (16384 / 2048).
+    catalog(monkeypatch, context=16384, output=1024)
     repo = client.app.state.repo
     writer = RoleSettings(provider=venice(), context_tokens=4096, max_output_tokens=512).model_dump()
     body = {'expected_revision': revision(client, story_id), 'role': 'writer', 'settings': writer, 'provider': venice().model_dump()}
     response = client.put(f'/api/stories/{story_id}/settings/shared-provider', json=body)
     assert response.status_code == 400 and 'Вихідний ліміт 2048 перевищує ліміт вибраної моделі 1024 токенів' in response.text
     assert repo.read_role_settings(story_id) == {}
-    catalog(monkeypatch, context=4096, output=4096)
+    catalog(monkeypatch, context=8192, output=8192)
     response = client.put(f'/api/stories/{story_id}/settings/shared-provider', json={**body, 'expected_revision': revision(client, story_id)})
-    assert response.status_code == 400 and 'Контекст 8192 перевищує ліміт вибраної моделі 4096 токенів' in response.text
+    assert response.status_code == 400 and 'Контекст 16384 перевищує ліміт вибраної моделі 8192 токенів' in response.text
 
 
 @pytest.mark.req('MODEL-005')

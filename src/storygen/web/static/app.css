@@ -473,6 +473,8 @@ pre { white-space: pre-wrap; overflow-wrap: anywhere; font: 14px/1.7 var(--font-
 #run-status .run-summary::before { content: '▸'; flex: none; }
 #run-status.expanded .run-summary::before { content: '▾'; }
 /* Visible run progress: title, the current link, the bar of calls, calls and dollars, the planned models in small print. */
+/* RUN-AUTO-RETRY: the wait for an automatic retry is not a detail: it stays on the collapsed card, on its own row under the summary. */
+#run-status > .run-auto-retry { margin: 0; overflow-wrap: anywhere; }
 #run-status .run-progress { display: grid; gap: 0.25rem; margin-top: 0.25rem; }
 #run-status .run-progress > * { margin: 0; }
 #run-status .run-progress-title { font-weight: 600; color: var(--text-primary); }

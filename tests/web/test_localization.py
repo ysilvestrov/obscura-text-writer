@@ -117,3 +117,40 @@ def test_unmarked_warning_translation_keeps_names_and_stays_bounded():
     assert diagnostic(unmarked_warning(['A'*6000]),'en')==\
         'Details about these characters are not marked: '+'A'*100+'…. The scene text may contain spoilers.'
     # The page itself (load and preview, with a locale switch) is checked in tests/web/browser/characters-page.spec.mjs.
+
+
+def test_failed_retry_run_errors_translate():
+    # RUN-AUTO-RETRY: `Run.error` after a failed automatic retry; the text before the sentence is translated on its own.
+    from storygen.web.localization import diagnostic
+    from storygen.generation.worker import retry_failed_text
+    assert diagnostic('Повтор після паузи теж не вдався.','en') == 'The retry after a pause failed too.'
+    assert retry_failed_text('Матеріал не знайдено') == 'Матеріал не знайдено. Повтор після паузи теж не вдався.'
+    assert diagnostic('Матеріал не знайдено. Повтор після паузи теж не вдався.','en') == 'Material not found. The retry after a pause failed too.'
+    assert diagnostic('Матеріал не знайдено Повтор після паузи теж не вдався.','en') == 'Material not found The retry after a pause failed too.'
+    http=retry_failed_text('HTTP 504: Перевищено час очікування відповіді провайдера. Автоматичного повтору немає.')
+    assert http == 'HTTP 504: Перевищено час очікування відповіді провайдера. Повтор після паузи теж не вдався.'
+    assert diagnostic(http,'en') == 'HTTP 504: Provider response timed out. The retry after a pause failed too.'
+    assert diagnostic('HTTP 503: Джерело <b>x</b>. Повтор після паузи теж не вдався.','en') == 'HTTP 503: Джерело <b>x</b>. The retry after a pause failed too.'
+    assert diagnostic('Повтор після паузи теж не вдався.','uk') == 'Повтор після паузи теж не вдався.'
+    assert diagnostic('Матеріал не знайдено Повтор після паузи теж не вдався','en') == 'Матеріал не знайдено Повтор після паузи теж не вдався'  # no full stop: not the suffix
+    stopped=retry_failed_text('Етап зупинено. Перевірте контекст, конфігурацію й збережені спроби; автоматичного повтору немає.')
+    assert stopped == 'Етап зупинено. Перевірте контекст, конфігурацію й збережені спроби; повтор після паузи теж не вдався.'
+    assert diagnostic(stopped,'en') == 'Stage stopped. Check context, configuration and saved attempts; the retry after a pause failed too.'
+    assert diagnostic('Вичерпано вихідний ліміт (10 токенів): провайдер витратив 20 токенів на reasoning і не повернув тексту. '
+                      'Це не переповнення вхідного контексту. Для сумісної моделі вимкніть або зменште reasoning у налаштуваннях; '
+                      'повтор після паузи теж не вдався.','en') == (
+        'Output limit exhausted (10 tokens): the provider spent 20 tokens on reasoning and returned no text. This is not input '
+        'context overflow. For a compatible model, disable or reduce reasoning in settings; the retry after a pause failed too.')
+    assert diagnostic('Контекст 9 перевищує ліміт вибраної моделі 8 токенів. Змініть налаштування; повтор після паузи теж не вдався.','en') == \
+        'Context 9 exceeds the selected model limit of 8 tokens. Change the settings; the retry after a pause failed too.'
+    assert diagnostic('Вихідний ліміт 9 перевищує ліміт вибраної моделі 8 токенів. Змініть налаштування; повтор після паузи теж не вдався.','en') == \
+        'Output limit 9 exceeds the selected model limit of 8 tokens. Change the settings; the retry after a pause failed too.'
+    # The memory, copyeditor and plotter errors of stages.py: a failed retry changes their tail; the head is translated on its own.
+    assert retry_failed_text('Помилка пам’яті: Порушено схему пам’яті. Оригінальну відповідь збережено; автоматичного повтору немає.') == 'Помилка пам’яті: Порушено схему пам’яті. Оригінальну відповідь збережено; повтор після паузи теж не вдався.'
+    assert diagnostic('Помилка пам’яті: Порушено схему пам’яті. Оригінальну відповідь збережено; повтор після паузи теж не вдався.','en') == 'Memory error: Порушено схему пам’яті. The original response was kept; the retry after a pause failed too.'
+    assert diagnostic('Помилка пам’яті: Порушено схему пам’яті. Оригінальну відповідь збережено; автоматичного повтору немає.','en') == 'Memory error: Порушено схему пам’яті. The original response was kept; there is no automatic retry.'
+    assert diagnostic('Помилка Стиліста: JSON містить повтор ключа. Оригінальну відповідь збережено; повтор після паузи теж не вдався.','en') == 'Copyeditor error: JSON contains a duplicate key. The original response was kept; the retry after a pause failed too.'
+    assert diagnostic('Помилка Драматурга: Некоректний JSON: рядок 1, стовпець 2; потрібен один JSON-об’єкт без пояснень. Оригінальну відповідь збережено; повтор після паузи теж не вдався.','en') == \
+        'Plotter error: Invalid JSON: line 1, column 2; one JSON object without commentary is required. The original response was kept; the retry after a pause failed too.'
+    assert diagnostic('Помилка Драматурга: Некоректний JSON: рядок 1, стовпець 2; потрібен один JSON-об’єкт без пояснень. Оригінальну відповідь збережено; автоматичного повтору немає.','en') == \
+        'Plotter error: Invalid JSON: line 1, column 2; one JSON object without commentary is required. The original response was kept; there is no automatic retry.'

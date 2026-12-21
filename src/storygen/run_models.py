@@ -199,6 +199,8 @@ class Run(DomainModel):
     # MEMORY-CARRY: where a carry run stopped — failed_scene_id + memory_id (the memory head it could not carry), or
     # stopped_scene_id for a merge that must be confirmed; reason and detail for the author.
     checkpoint: dict | None = None
+    # STAGE-AUTO-RETRY (spec 2026-12-20 §2): the targets (scene_id, or 'prepare') that spent their one automatic retry.
+    auto_retried: list[str] = Field(default_factory=list)
     created_at: str = Field(default_factory=now)
 
 

@@ -125,8 +125,8 @@ def test_readiness_reports_stops_and_skips(tmp_path):
     outline_head(repo, scenes[2])
     later = worker.readiness(story.id, scenes[0].id)['operations']['remaining']
     # scene 1 skips its brief and draft; scene 3 is never reached, so its calls are not counted
-    # (the loop's passes included: 8 calls a scene)
-    assert plain['calls'] == 24 and later['calls'] == 6 + 8, (later['calls'], plain['calls'])
+    # (the loop's passes included: 8 calls a scene, plus up to one automatic retry of each scene the run reaches)
+    assert plain['calls'] == 27 and later['calls'] == 6 + 8 + 2, (later['calls'], plain['calls'])
     assert any('пропущено' in w for w in later['warnings']), later['warnings']
     assert any(OUTLINE_BATCH_STOP in w and '3' in w for w in later['warnings']), later['warnings']
 
@@ -191,7 +191,8 @@ def test_resume_readiness_follows_batch_decision(tmp_path):
     current = worker.get_run(run.id)
     left = len(current.tasks) - current.cursor
     assert resumed['ready'] is True, resumed['reason']
-    assert resumed['calls'] == left - 2 and any('пропущено' in w for w in resumed['warnings']), resumed
+    # the skipped brief and draft are not counted; the scene left keeps its one automatic retry
+    assert resumed['calls'] == left - 2 + 1 and any('пропущено' in w for w in resumed['warnings']), resumed
 
 
 def test_resume_readiness_of_loop_run_reads_the_skipped_scene(tmp_path):
@@ -273,11 +274,11 @@ def test_readiness_ignores_scenes_behind_a_predicted_stop(tmp_path, monkeypatch)
     monkeypatch.setattr(carry, 'carry_refusal', lambda view, scene_id: 'Пам’ять переноситься')
     shown = worker.readiness(story.id, scenes[0].id)['operations']['remaining']
     assert shown['ready'] is True, shown['reason']
-    assert shown['calls'] == 8 and any(OUTLINE_BATCH_STOP in w for w in shown['warnings'])
+    assert shown['calls'] == 8 + 1 and any(OUTLINE_BATCH_STOP in w for w in shown['warnings'])  # one retry of scene 1
     loop = preview(repo, RunRequest(story_id=story.id, scene_id=scenes[0].id, mode='remaining', edit_workflow='loop',
                                     edit_pass_limit=3), None)
     assert loop['ready'] is True, loop['reason']
-    assert loop['edit_loop_scenes'] == 1 and loop['calls'] == 6
+    assert loop['edit_loop_scenes'] == 1 and loop['calls'] == 6 + 1
 
 
 def test_readiness_checks_no_skipped_stages(tmp_path, monkeypatch):

@@ -92,6 +92,7 @@ def test_model_refusal_does_not_trigger_provider_fallback(tmp_path):
         run=worker.enqueue(RunRequest(story_id=story.id,scene_id=scenes[0].id,mode='scene'),'refusal')
         assert wait(worker,run.id,{'completed','failed'}).state=='failed'
         assert len(gateway.calls)==1
+        assert [e.type for e in worker.list_events(run.id) if e.type.startswith('auto_retry')]==[]  # a refusal is not retried
         assert not repo.get_scene(scenes[0].id).heads.get('brief')
         assert 'Відмова' in repo.files.resolve(repo.list_attempts(story.id)[-1].partial_path).read_text(encoding='utf-8')
     finally:worker.stop()
