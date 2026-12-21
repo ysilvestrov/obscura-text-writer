@@ -178,3 +178,184 @@ for(const [material,from,to,title,target,ownRead] of [
     }finally{release();releaseReady();await page.unrouteAll({behavior:'wait'})}
   });
 }
+
+// WORKSPACE-TRANSITION (spec §2 п. 2): the frames of the draft panels are known from the tab, the scene head and the
+// writing mode, so they stand at once, inert, while the draft loads: what is under them does not jump when it arrives.
+// The third scene has only a draft, so its consistency panel has no check to refuse and the run row itself stays; for the
+// first scene the reason of that check changes with the load (on a phone by a line), so there the panel's top is pinned.
+for(const [under,from,title,target] of [['#workspace-status-row','first','Третя сцена',2],['#scene-consistency','second','Ліхтарі',0]])
+test(`${under} keeps its place when the draft of the scene «${title}» arrives`,async({page,request})=>{
+  const book=await obscuraBook(request);
+  const third=await(await request.post(`/api/stories/${book.story}/scenes`,{data:{title:'Третя сцена',beats:'Повернення.'}})).json();
+  await saveMaterial(request,third.id,'draft','Третя чернетка.');
+  await page.goto(`/stories/${book.story}?scene=${book[from]}&material=draft`);await opened(page,'draft');
+  const waiting=new Set();
+  page.on('request',r=>waiting.add(r));for(const event of ['requestfinished','requestfailed'])page.on(event,r=>waiting.delete(r));
+  const others=()=>[...waiting].map(r=>new URL(r.url()).pathname).filter(path=>!/^\/api\/(versions\/[^/]+|stories\/[^/]+\/readiness)$/.test(path));
+  // The place of the run row in the very task that puts the material in, before any later answer can move it.
+  await page.evaluate(under=>{
+    const material=document.querySelector('#workspace-material'),row=document.querySelector(under);
+    window.__busy=[];
+    new MutationObserver(()=>window.__busy.push([material.getAttribute('aria-busy'),row.getBoundingClientRect().y+scrollY])).observe(material,{attributes:true,attributeFilter:['aria-busy']});
+  },under);
+  let release,releaseReady;const held=new Promise(resolve=>{release=resolve}),heldReady=new Promise(resolve=>{releaseReady=resolve});
+  // The line «Checking prerequisites…» goes away with the readiness answer: that later shift is not measured here.
+  await page.route('**/api/stories/*/readiness?*',async route=>{await heldReady;await route.continue()});
+  await page.route('**/api/versions/*',async route=>{await held;await route.continue()});
+  try{
+    await chooseScene(page,target);
+    await expect(page.locator('#scene-title')).toHaveText(title);
+    await expect(page.locator('#workspace-material')).toHaveAttribute('aria-busy','true');
+    // The version list, the statistics and the proposals of the target scene are in; only its draft is held.
+    await expect.poll(others).toEqual([]);
+    for(const frame of ['#author-comments','#ghost-entry','#assisted-writing','#assisted-review']){
+      await expect(page.locator(frame)).toBeVisible();
+      await expect(page.locator(frame)).toHaveJSProperty('inert',true);
+    }
+    await expect(page.locator('#author-general')).toBeDisabled();
+    await expect(page.locator('.ghost-start')).toBeDisabled();
+    await expect(page.locator('#assisted-writing button')).toBeDisabled();
+    const loading=await page.evaluate(under=>document.querySelector(under).getBoundingClientRect().y+scrollY,under);
+    release();
+    await opened(page,'draft');
+    expect(await page.evaluate(()=>window.__busy.find(([busy])=>busy==='false')[1])).toBe(loading);
+    await expect(page.locator('#author-general')).toBeEnabled();
+    await expect(page.locator('.ghost-start')).toBeEnabled();
+    await expect(page.locator('#assisted-review')).toHaveJSProperty('inert',false);
+  }finally{release();releaseReady();await page.unrouteAll({behavior:'wait'})}
+});
+
+test('the comments and the rewrite proposal of the previous scene are gone while the next draft loads',async({page,request})=>{
+  const fixture=await(await request.post('/test-fixture')).json();
+  const second=await(await request.post(`/api/stories/${fixture.story_id}/scenes`,{data:{title:'Друга сцена',beats:'Прогулянка.'}})).json();
+  await saveMaterial(request,second.id,'draft','Друга чернетка.');
+  await page.goto(`/stories/${fixture.story_id}?scene=${fixture.scene_id}&material=draft`);await opened(page,'draft');
+  const general=page.locator('#author-general'),comments=page.locator('#author-comments'),review=page.locator('#assisted-review');
+  await expect(general).toBeEnabled();
+  await page.locator('.ProseMirror').evaluate(element=>{
+    element.focus();const text=document.createTreeWalker(element.querySelector('strong'),NodeFilter.SHOW_TEXT).nextNode();
+    window.getSelection().setBaseAndExtent(text,0,text,4);document.dispatchEvent(new Event('selectionchange'));
+  });
+  await page.getByRole('button',{name:'Comment selection',exact:true}).click();
+  await page.locator('#author-comment-input').fill('Зробити опис емоційнішим.');
+  await page.getByRole('button',{name:'Save comment',exact:true}).click();
+  await general.fill('Скоротити вступ.');
+  await page.getByRole('button',{name:'Rewrite from comments',exact:true}).click();
+  await expect(review.locator('.copyedit-item')).toHaveCount(2);
+  await expect(comments.locator('.author-comment-row')).toHaveCount(1);
+  let release;const held=new Promise(resolve=>{release=resolve});
+  await page.route('**/api/versions/*',async route=>{await held;await route.continue()});
+  try{
+    await chooseScene(page,1);
+    await expect(page.locator('#scene-title')).toHaveText('Друга сцена');
+    await expect(page.locator('#workspace-material')).toHaveAttribute('aria-busy','true');
+    await expect(comments).toBeVisible();await expect(review).toBeVisible();
+    await expect(general).toHaveValue('');await expect(general).toBeDisabled();
+    await expect(comments.locator('.author-comment-row')).toHaveCount(0);
+    await expect(review.locator('.copyedit-item')).toHaveCount(0);
+    await expect(review.locator('option')).toHaveCount(0);
+    await expect(review.locator('.copyedit-selected-text')).toHaveText('');
+    await expect(review.locator('pre').first()).toHaveText('');
+    await expect(review.locator('[data-review-accept]')).toBeDisabled();
+    release();
+    await opened(page,'draft');
+    await expect(general).toBeEnabled();await expect(general).toHaveValue('');
+    await expect(comments.locator('.author-comment-row')).toHaveCount(0);
+  }finally{release();await page.unrouteAll({behavior:'wait'})}
+  // Back to the first scene: its own proposal may come before its draft, but nothing of it can be chosen or applied yet.
+  let releaseBack;const heldBack=new Promise(resolve=>{releaseBack=resolve});
+  await page.route('**/api/versions/*',async route=>{await heldBack;await route.continue()});
+  try{
+    await chooseScene(page,0);
+    await expect(page.locator('#workspace-material')).toHaveAttribute('aria-busy','true');
+    await expect(review.locator('.copyedit-item')).toHaveCount(2);
+    await expect(review.locator('.copyedit-item input:disabled')).toHaveCount(2);
+    await expect(review.locator('[data-review-select-all]')).toBeDisabled();
+    await expect(review.locator('[data-review-accept]')).toBeDisabled();
+    await expect(general).toHaveValue('');
+    releaseBack();
+    await opened(page,'draft');
+    await expect(general).toHaveValue('Скоротити вступ.');
+    await expect(comments.locator('.author-comment-row')).toHaveCount(1);
+    await expect(review.locator('[data-review-select-all]')).toBeEnabled();
+  }finally{releaseBack();await page.unrouteAll({behavior:'wait'})}
+});
+
+test('after a failed draft load the draft panels stand empty and inert',async({page,request})=>{
+  const book=await obscuraBook(request);
+  const comments=[];
+  page.on('request',r=>{const path=new URL(r.url()).pathname;if(path===`/api/scenes/${book.first}/comments`)comments.push(path)});
+  await page.route('**/api/versions/*',route=>route.fulfill({status:500,json:{detail:'Synthetic load failure'}}),{times:1});
+  try{
+    await page.goto(`/stories/${book.story}?scene=${book.first}&material=draft`);
+    const failure=page.locator('#workspace-material .material-load-failure');
+    await expect(failure.locator('p')).toHaveText('Synthetic load failure');
+    for(const frame of ['#author-comments','#ghost-entry','#assisted-writing','#assisted-review']){
+      await expect(page.locator(frame)).toBeVisible();
+      await expect(page.locator(frame)).toHaveJSProperty('inert',true);
+    }
+    await expect(page.locator('#author-comments [role="status"]')).toHaveText('The material did not load');
+    await expect(page.locator('#author-general')).toBeDisabled();
+    await expect(page.locator('#save-text')).toBeDisabled();
+    expect(comments).toEqual([]);
+    await failure.getByRole('button',{name:'Try again',exact:true}).click();
+    await opened(page,'draft');
+    await expect(page.locator('#author-general')).toBeEnabled();
+    expect(comments).toEqual([`/api/scenes/${book.first}/comments`]);
+  }finally{await page.unrouteAll({behavior:'wait'})}
+});
+
+// The other direction of the author's way: the draft of the second scene has a prose, so its edit stays off for its own reason.
+test('the primary button keeps its place when the draft of the next scene loads and its action stays off',async({page,request})=>{
+  const book=await obscuraBook(request);
+  await page.goto(`/stories/${book.story}?scene=${book.first}&material=draft`);await opened(page,'draft');
+  const primary=page.locator('#workspace-primary'),hint=page.locator('#workspace-hint');
+  const inFlight=new Set();
+  page.on('request',r=>inFlight.add(r));for(const event of ['requestfinished','requestfailed'])page.on(event,r=>inFlight.delete(r));
+  let release,releaseReady;const held=new Promise(resolve=>{release=resolve}),heldReady=new Promise(resolve=>{releaseReady=resolve});
+  await page.route('**/api/versions/*',async route=>{await held;await route.continue()});
+  await page.route('**/api/stories/*/readiness?*',async route=>{await heldReady;await route.continue()});
+  try{
+    await chooseScene(page,1);
+    await expect(page.locator('#scene-title')).toHaveText('Друга сцена');
+    await expect(hint).toHaveText('The material is loading');
+    const loading=await primary.boundingBox();
+    release();
+    await opened(page,'draft');
+    await expect(hint).toHaveText('Checking prerequisites…');
+    const enabled=await primary.boundingBox();
+    releaseReady();
+    await expect(hint).toHaveText('Selected prose or draft needs updating');
+    await expect.poll(()=>inFlight.size).toBe(0);
+    await expect(primary).toBeDisabled();
+    const settled=await primary.boundingBox();
+    expect([enabled.x,enabled.y]).toEqual([loading.x,loading.y]);
+    expect([settled.x,settled.y]).toEqual([loading.x,loading.y]);
+  }finally{release();releaseReady();await page.unrouteAll({behavior:'wait'})}
+});
+
+test('the Ghost Mode statistics of the previous scene are not shown while the next draft loads',async({page,request})=>{
+  const book=await obscuraBook(request);
+  const refs=await(await request.get(`/api/scenes/${book.first}/versions`)).json();
+  const ghost=await request.post(`/api/scenes/${book.first}/ghost-rewrite`,{data:{source_draft_id:refs.scene.heads.draft,text:'Лєра минула алею, рахуючи ліхтарі.',
+    expected_revision:refs.scene.revision,client_stats:{peeks:3,peek_ms:4200,pastes_blocked:1,blocks_skipped:0}}});
+  expect(ghost.status()).toBe(200);
+  await page.goto(`/stories/${book.story}?scene=${book.first}&material=draft`);await opened(page,'draft');
+  const stats=page.locator('.ghost-entry-stats');
+  await expect(stats).toBeVisible();
+  let release;const held=new Promise(resolve=>{release=resolve});
+  await page.route('**/api/versions/*',async route=>{await held;await route.continue()});
+  // The version list of the target scene names its draft; until it answers only the previous scene's is known.
+  await page.route(`**/api/scenes/${book.second}/versions`,async route=>{await held;await route.continue()});
+  await page.route(`**/api/scenes/${book.second}/statistics*`,async route=>{await held;await route.continue()});
+  try{
+    await chooseScene(page,1);
+    await expect(page.locator('#scene-title')).toHaveText('Друга сцена');
+    await expect(page.locator('#workspace-material')).toHaveAttribute('aria-busy','true');
+    await expect(page.locator('#ghost-entry')).toBeVisible();
+    await expect(stats).toBeHidden();
+    release();
+    await opened(page,'draft');
+    await expect(stats).toBeHidden();
+  }finally{release();await page.unrouteAll({behavior:'wait'})}
+});

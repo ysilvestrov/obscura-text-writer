@@ -150,6 +150,7 @@ test('a scene click over unsaved text asks once',async({page,request})=>{
 
 test('a refresh after a failed load does not start another load by itself',async({page,request})=>{
   const fixture=await(await request.post('/test-fixture')).json();
+  const inFlight=new Set();page.on('request',r=>inFlight.add(r));for(const event of ['requestfinished','requestfailed'])page.on(event,r=>inFlight.delete(r));
   const versionReads=[],listReads=[];
   page.on('request',r=>{const path=new URL(r.url()).pathname;if(/^\/api\/versions\/[^/]+$/.test(path))versionReads.push(path.split('/').pop());if(path===`/api/scenes/${fixture.scene_id}/versions`)listReads.push(path)});
   await page.route('**/api/versions/*',route=>route.fulfill({status:500,json:{detail:'Synthetic load failure'}}));
@@ -157,13 +158,14 @@ test('a refresh after a failed load does not start another load by itself',async
     const refs=await(await request.get(`/api/scenes/${fixture.scene_id}/versions`)).json();
     await page.goto(`/stories/${fixture.story_id}?scene=${fixture.scene_id}&material=prose`);
     await expect(page.locator('#workspace-material .material-load-failure')).toBeVisible();
-    await page.waitForLoadState('networkidle');
-    const lists=listReads.length;
+    // The page has read the version list of the scene once, and every request of the opening is over.
+    await expect.poll(()=>listReads.length).toBe(1);
+    await expect.poll(()=>inFlight.size).toBe(0);
     // A change made elsewhere moves the prose head; the return to the page refreshes the view (story-refreshed).
     const changed=await request.post(`/api/scenes/${fixture.scene_id}/prose`,{data:{text:'Проза ззовні.',expected_revision:refs.scene.revision}});
     expect(changed.status()).toBe(200);
     await page.evaluate(()=>window.dispatchEvent(new Event('focus')));
-    await expect.poll(()=>listReads.length).toBe(lists+1);
+    await expect.poll(()=>listReads.length).toBe(2);
     expect(versionReads).toEqual([refs.scene.heads.prose]);
     await expect(page.locator('#workspace-material .material-load-failure')).toBeVisible();
   }finally{await page.unrouteAll({behavior:'wait'})}
@@ -270,6 +272,7 @@ test('after a failed load the scene actions stay off and the history works',asyn
 // drawn at once and stays disabled while the material loads, so the primary button does not move when actions turn on.
 test('the prose chrome is drawn disabled while the prose loads and the primary button keeps its place',async({page,request})=>{
   const fixture=await(await request.post('/test-fixture')).json();
+  const inFlight=new Set();page.on('request',r=>inFlight.add(r));for(const event of ['requestfinished','requestfailed'])page.on(event,r=>inFlight.delete(r));
   await page.goto(`/stories/${fixture.story_id}?scene=${fixture.scene_id}&material=plan`);await opened(page,'plan');
   const repeat=page.locator('#workspace-edit-prose'),stylist=page.locator('#workspace-stylist-mode-wrap'),primary=page.locator('#workspace-primary');
   let release;const held=new Promise(resolve=>{release=resolve});
@@ -284,7 +287,9 @@ test('the prose chrome is drawn disabled while the prose loads and the primary b
     release();
     await opened(page,'prose');
     // The fixture story is written by the chat, so the primary action stays off for its own reason; the edit action turns on.
-    await page.waitForLoadState('networkidle');await expect(repeat).toBeEnabled();
+    await expect(page.locator('#workspace-hint')).toHaveText('The chat does this step through MCP.');
+    await expect.poll(()=>inFlight.size).toBe(0);
+    await expect(repeat).toBeEnabled();
     await expect(page.locator('#workspace-stylist-mode')).toHaveAttribute('aria-disabled','false');
     const loaded=await primary.boundingBox();
     expect([loaded.x,loaded.y]).toEqual([loading.x,loading.y]);
