@@ -500,7 +500,7 @@ def compare_snapshot(view, snapshot: DependencySnapshot | dict) -> list[Dependen
             actual_baseline=view.acceptances[id].id if id in view.acceptances else None
             if actual_baseline!=snapshot.ref_baselines.get(id):
                 changes.append(DependencyChange(version_id=id,expected=snapshot.ref_baselines.get(id),current=actual_baseline,reason="source_baseline_changed"))
-            approved_memory=(snapshot.scope=='memory' and ref.kind=='memory'
+            approved_memory=(snapshot.scope in {'memory','prose_edit'} and ref.kind=='memory'
                              and id in snapshot.accepted_stale_memory_ids
                              and any(p.memory_id==id for p in snapshot.memory_provenance))
             frozen=(snapshot.scope=='author_rewrite' and id==snapshot.frozen_author_source_id and ref.kind=='draft'
@@ -513,6 +513,12 @@ def compare_snapshot(view, snapshot: DependencySnapshot | dict) -> list[Dependen
                 successor=carry_successor(view, id)
                 if successor is not None:
                     stale=view.is_stale(successor)
+            if stale and snapshot.scope=='draft' and ref.kind=='memory' and ref.scene_id:
+                # EDITOR-CARRY: a memory that only waits for the carry (or that the carry could not apply) is not a changed
+                # input of the draft; the inputs themselves are still compared through the selectors above.
+                from .links import link_state
+                if link_state(view,ref.scene_id,'memory').reason in {'carry_pending','carry_failed'}:
+                    stale=False
             if stale and language_only(view.freshness_cache.get(id) or freshness(view,id)):
                 # STORY-LANGUAGE-S03: the source's facts are unchanged; only its own scene must be rewritten.
                 stale=False
