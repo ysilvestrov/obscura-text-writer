@@ -294,7 +294,7 @@ def test_the_prose_editor_offers_the_old_memory_behind_a_stopped_carry(tmp_path)
         False, True, NEEDS_CONSENT, scenes[1].title)
     assert result['memory_review']['memory_id'] == repo.get_scene(scenes[2].id).heads['memory']
     assert (result['calls'], result['auto_retries'], result.get('reason_code')) == (2, 1, None)
-    assert result['cost'] == preview(repo, approved_request(repo, story, scenes[3]))['cost']
+    assert result['cost'] == {'per_call_usd': None, 'total_usd': None, 'reason': None}  # a local model has no price
 
 
 def test_the_right_consent_makes_the_prose_editor_ready(tmp_path):
@@ -366,7 +366,9 @@ def test_an_approved_edit_becomes_the_prose(tmp_path):
     old_memory = repo.get_scene(scenes[2].id).heads['memory']
     editor = Editor(edited)
     coordinator = RunCoordinator(repo, lambda _: editor)
-    run = coordinator.enqueue(approved_request(repo, story, scenes[3]), 'approved')
+    request = editor_request(story, scenes[3], 'stage')
+    shown = preview(repo, request)['memory_review']['fingerprint']
+    run = coordinator.enqueue(request.model_copy(update={'memory_approval': shown}), 'approved')
     coordinator._execute(run.id)
     [attempt] = repo.list_attempts(story.id, run.id)
     assert (coordinator.get_run(run.id).state, attempt.state) == ('completed', 'completed')
