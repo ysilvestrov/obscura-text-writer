@@ -105,12 +105,14 @@ export function confirmationText(operation){
   if(operation.evaluator)roles.push(t("m_9336bc87f2cb",{p0:(operation.evaluator.provider),p1:(operation.evaluator.model||t("m_a83642f7025e"))}));
   const warnings=[...new Set([...(operation.warnings||[]),operation.warning].filter(Boolean))];
   const review=operation.memory_review;
-  const consent=review?t('memory.confirm',{p0:review.memory_scene_number,p1:review.changed_version_count,p2:review.changed_text_count})+'\n\n'+(review.risk?t('memory.confirm_risk'):t('memory.confirm_identical'))+'\n\n':'';
+  // EDITOR-CARRY: only the editor's preview names the scene the carry stopped at; the memory stage keeps its own consent.
+  const consent=review&&operation.carry_blocked_scene?t('memory.confirm_editor',{p0:operation.carry_blocked_scene,p1:review.memory_scene_number,p2:review.changed_version_count,p3:review.changed_text_count})+'\n'+t('memory.confirm_editor_order')+'\n\n'
+    :review?t('memory.confirm',{p0:review.memory_scene_number,p1:review.changed_version_count,p2:review.changed_text_count})+'\n\n'+(review.risk?t('memory.confirm_risk'):t('memory.confirm_identical'))+'\n\n':'';
   // Information only (MEMORY-CONFIRM): the run never waits for the author's core confirmation.
   const lines=[
     autoRetries(operation)?t('run.confirm_calls_retries',{p0:operation.calls,p1:autoRetries(operation)}):t('run.confirm_calls',{p0:operation.calls}),
     ...roles,
-    warnings.length?t("m_82ee1cb44ed7")+warnings.join('\n'):'',
+    warnings.length?t("m_82ee1cb44ed7")+warnings.map(diagnostic).join('\n'):'',
     operation.unconfirmed_core_scenes?t('memory.unconfirmed_core',{p0:operation.unconfirmed_core_scenes}):'',
     costLine(operation.cost),
     t('run.confirm_start')];

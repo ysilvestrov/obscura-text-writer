@@ -271,7 +271,8 @@ async function start(mode,stage,options={}){
   if(options.signal?.aborted)throw new DOMException('Cancelled','AbortError');
   assertReadyDispatch(state,captured);
   const request={story_id:state.storyId,scene_id:mode==='prepare'?null:state.scene.id,mode,stage:stage||null,pause_after:document.querySelector('#pause-each')?.checked?['brief','draft','edit','memory']:[]};
-  if(mode==='stage'&&stage==='memory'&&operation.memory_review)request.memory_approval=operation.memory_review.fingerprint;
+  // The consent is for the preview the dialog showed, never for a later one (`scene` and `remaining` have none).
+  if((mode==='edit_loop'||mode==='stage'&&stage==='memory')&&operation.memory_review)request.memory_approval=operation.memory_review.fingerprint;
   if(mode==='stage'&&stage==='draft'&&options.draft_variant==='outline')request.draft_variant='outline';  // SCENE-OUTLINE-S01
   // VALID-LINKS: the scene check names its scope; it has no stages to pause after.
   if(mode==='audit'){request.audit_scope=options.audit_scope||'scene';request.pause_after=[];if(operation.plan_fingerprint)request.audit_plan_fingerprint=operation.plan_fingerprint}
@@ -285,7 +286,7 @@ async function start(mode,stage,options={}){
   if(options.primary){if(!tabId||!setPendingPrimary({requestId,request,storageKey:key,cancelled:false}))throw new Error(t('workspace.storage_required'));options.signal?.addEventListener('abort',()=>{const pending=pendingPrimary();if(pending?.requestId===requestId)setPendingPrimary({...pending,cancelled:true})},{once:true})}
   let run;
   try{primaryPosting=!!options.primary;run=await api('/api/runs',json('POST',{request_id:requestId,request}))}
-  catch(error){if(options.primary){if(error.status>=400&&error.status<500&&error.status!==408){setPendingPrimary(null);storage.removeItem(key);throw error}const found=(state.workspaceRun?.request_id===requestId?state.workspaceRun:null)||await reconcilePrimary().catch(()=>null);if(found){storage.removeItem(key);return found}throw new Error(t('workspace.pending_unknown'))}throw error}
+  catch(error){if(request.memory_approval&&error.status>=400&&error.status<500)scheduleReadiness();/* a refused consent: the preview on the page is out of date */if(options.primary){if(error.status>=400&&error.status<500&&error.status!==408){setPendingPrimary(null);storage.removeItem(key);throw error}const found=(state.workspaceRun?.request_id===requestId?state.workspaceRun:null)||await reconcilePrimary().catch(()=>null);if(found){storage.removeItem(key);return found}throw new Error(t('workspace.pending_unknown'))}throw error}
   finally{primaryPosting=false}
   storage.removeItem(key);await options.onCreated?.(run);if(options.primary)setPendingPrimary(null);await follow(run,{reveal:true,scroll:!options.primary});return active;
 }

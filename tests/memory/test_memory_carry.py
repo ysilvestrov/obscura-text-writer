@@ -63,9 +63,10 @@ def memory_on_previous(repo, scene, keep=lambda event: True, extra=()):
     save_scene_memory(repo, scene.id, journal.model_dump_json(), scene.revision)
 
 
-def failed_book(tmp_path, count=3):
-    """Scene 2 resolves an open thread of scene 1; the author then renames that thread in a new memory of scene 1."""
-    repo, story, scenes = book(tmp_path, count)
+def failed_book(tmp_path, count=3, **made):
+    """Scene 2 resolves an open thread of scene 1; the author then renames that thread in a new memory of scene 1.
+    `made`: the repository and the story of the caller (see `book`)."""
+    repo, story, scenes = book(tmp_path, count, **made)
     first = repo.get_scene(scenes[0].id)
     thread = _add_event('open_threads', 'Хто залишив книжку?', first.heads['prose'], QUOTE, 0)
     journal = journal_of(repo, first)
