@@ -9,7 +9,7 @@ test('story and scene language in the interface',async({page,request})=>{
   await form.getByLabel('Title').fill('Pier lighthouse');
   await form.getByLabel('Story language').selectOption('en');
   await form.screenshot({path:test.info().outputPath('story-language-new.png')});
-  await form.getByRole('button').click();
+  await form.getByRole('button',{name:'Create story',exact:true}).click();
   await expect(page).toHaveURL(/\/stories\//);
   const storyId=page.url().split('/stories/')[1].split(/[?/#]/)[0];
   expect((await(await request.get(`/api/stories/${storyId}`)).json()).story.language).toBe('en');

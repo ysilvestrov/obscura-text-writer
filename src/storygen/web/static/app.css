@@ -91,7 +91,14 @@ h3 { font-size: 15px; font-weight: 650; }
 .panel-heading { display: flex; justify-content: space-between; gap: 12px; margin-bottom: 18px; font-size: 11px; font-weight: 650; letter-spacing: .12em; color: var(--text-secondary); }
 .muted { color: var(--text-secondary); }
 .new-story { display: grid; grid-template-columns: minmax(0, 1.2fr) 145px minmax(0, 1fr) minmax(0, 1fr); gap: 20px; align-items: start; margin: 32px 0 40px; padding: 24px; background: var(--bg-surface); border: 1px solid var(--border-color); border-radius: var(--radius-panel); }
-.new-story button { margin-top: 10px; grid-column: 1 / -1; justify-self: start; }
+.new-story > button { margin-top: 10px; grid-column: 1 / -1; justify-self: start; }
+.new-story .field-head { margin: 0; min-height: 24px; }
+/* The 24px circle keeps the 42px press area of DESIGN.md: shorter below, so it never covers the field. */
+.new-story .help-tip { position: relative; flex: none; }
+.new-story .help-tip::before { content: ""; position: absolute; inset: -13px -10px -7px; }
+.new-story .help-tip-text { min-width: 240px; }
+/* The last column opens its hint leftwards, or a narrow window would scroll sideways. */
+.new-story > :nth-child(4) .help-tip-text { left: auto; }
 .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(260px, 100%), 1fr)); gap: 20px; }
 .card { padding: 28px; border: 1px solid var(--border-color); border-radius: var(--radius-panel); background: var(--bg-surface); }
 .card h2 { margin-top: 0; }
@@ -211,7 +218,7 @@ pre { white-space: pre-wrap; overflow-wrap: anywhere; font: 14px/1.7 var(--font-
   h1 { font-size: 32px; }
   .new-story, .role-grid, .comparison { grid-template-columns: minmax(0, 1fr); }
   .new-story { gap: 10px; padding: 20px; }
-  .new-story button { margin-top: 0; }
+  .new-story > button { margin-top: 0; }
   .storybar { display: block; padding: 20px 18px; }
   .storybar .actions { margin-top: 18px; }
   .storybar h1 { font-size: 27px; }
