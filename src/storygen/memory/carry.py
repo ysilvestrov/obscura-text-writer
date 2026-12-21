@@ -8,7 +8,7 @@ from typing import Literal
 
 from .journal import MemoryJournal, _extend, validate_memory_journal
 
-CARRY_PENDING = 'Пам’ять переноситься: модельні етапи цієї сцени стануть доступні, коли перенос пам’яті дійде до неї'
+CARRY_PENDING = 'Пам’ять переноситься: ця дія стане доступна, коли перенос пам’яті дійде до сцени'
 CARRY_MISSING = 'Записи сцени посилаються на твердження, яких немає в новій пам’яті попередньої сцени'
 CARRY_BLOCKED = 'Перенос пам’яті зупинився на сцені «{p0}»: ця дія чекає, доки ви створите нову пам’ять тієї сцени або перебудуєте пам’ять від неї'
 STALE_DRAFT_BLOCKED = ('Чернетка застаріла, а нову не створити, поки перенос пам’яті стоїть на сцені «{p0}». Створіть нову пам’ять '
@@ -218,13 +218,31 @@ def refuse_blocked_merge(view, scene_id: str) -> None:
         raise CarryRefused(CARRY_BLOCKED.replace('{p0}', title), 'carry_blocked')
 
 
+def _source_to_approve(view, reason):
+    """The source behind this reason of a stale version when approving its link is enough to cure it, else None."""
+    from ..storage.snapshots import freshness
+    source = view.versions.get(reason.version_id) if reason.reason == 'source_stale' else None
+    causes = {cause.reason for cause in freshness(view, source.id).reasons} if source is not None else set()
+    return source if causes and causes <= {'link_unchecked', 'link_discrepancy'} else None
+
+
 def stale_draft_behind_stop(view, scene_id: str, refused) -> ValueError:
     """EDITOR-CARRY (amendment 1, point 5): what a separate editor says instead of `refused` (a `StaleMaterial`) when it is
-    the scene's stale draft and the carry is stopped before the scene: no new draft can be made there. Any other material
-    keeps its own refusal: an unchecked brief or prose can be approved during the stop."""
+    the scene's stale draft and the carry is stopped before the scene. No new draft can be made there, but a draft stale only
+    through links the author can approve needs none: the refusal then names the first such source in book order. Any other
+    material keeps its own refusal."""
+    from ..generation.context import stale_material_message
+    from ..storage.link_records import LINKS
+    from ..storage.snapshots import HEAD_LINK, freshness
     ref = refused.ref
     title = editor_stop_title(view, scene_id) if ref.kind == 'draft' and ref.stale and ref.complete else None
-    return refused if title is None else ValueError(STALE_DRAFT_BLOCKED.replace('{p0}', title))
+    if title is None:
+        return refused
+    sources = [_source_to_approve(view, reason) for reason in freshness(view, ref.id).reasons]
+    if sources and None not in sources:
+        first = min(sources, key=lambda source: (view.scenes[source.scene_id].position, LINKS.index(HEAD_LINK[source.kind])))
+        return ValueError(stale_material_message(view, first))
+    return ValueError(STALE_DRAFT_BLOCKED.replace('{p0}', title))
 
 
 def require_chat_editor(view, scene_id: str, edit_mode: str) -> None:

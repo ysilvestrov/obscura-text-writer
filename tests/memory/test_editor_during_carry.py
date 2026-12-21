@@ -12,7 +12,7 @@ from storygen.application.statistics import scene_statistics
 from storygen.authoring.blueprints import save_role_settings
 from storygen.characters.extract_plan import NO_BUDGET_LIMIT
 from storygen.dependency_models import DependencyChange, MemoryReuseApproval
-from storygen.domain import ExternalOrigin, RevisionConflict, SceneCreate, StorageCorruption, new_id
+from storygen.domain import ExternalOrigin, RevisionConflict, SceneCreate, StorageCorruption, new_id, now
 from storygen.generation.context import STALE_LINK, build_context
 from storygen.generation.copyedit_review import copyedit_preview, select_copyedits
 from storygen.generation.dependencies import save_manual_draft, save_manual_prose
@@ -30,7 +30,8 @@ from storygen.providers.streaming import GenerationEvent
 from storygen.run_models import Run, RunRequest
 from storygen.storage.book_structure import put_structure
 from storygen.storage.editor_loop_store import publish_unchanged_prose
-from storygen.storage.link_decisions import decide_link
+from storygen.storage.link_decisions import decide_link, invalidate_links
+from storygen.storage.link_records import InvalidationReason, LinkVerdict, write_verdict
 from storygen.storage.links import link_state, scene_links
 from storygen.storage.memory_merges import merge_point, merge_state, read_merge, save_merge
 from storygen.storage.repository import Repository
@@ -1365,12 +1366,20 @@ def test_the_context_panel_keeps_the_other_refusals(tmp_path):
     run_carries(repo, story.id)
     source = {'editor_source_head': 'draft', 'editor_source_version_id': repo.get_scene(scenes[2].id).heads['draft']}
     shown = panel(repo, scenes[2], **source)
-    assert (shown['available'], shown['reason']) == (False, STALE_SOURCE)
+    assert (shown['available'], shown['reason']) == (False, STALE_DRAFT_AT_THE_STOP)
 
 
-def stale_draft_request(repo, story, scene, way):
-    source = {'editor_source_head': 'draft', 'editor_source_version_id': repo.get_scene(scene.id).heads['draft']}
-    return editor_request(story, scene, way).model_copy(update=source if way == 'edit_loop' else {})
+@MODES
+def test_the_context_panel_at_a_blocked_merge_names_the_stop_scene(tmp_path, edit_mode):
+    repo, story, scenes, _ = merge_book(tmp_path, True, author_draft)
+    editor_role(repo, story, edit_mode)
+    shown = panel(repo, scenes[3])
+    assert (shown['available'], shown['reason']) == (False, CARRY_BLOCKED.replace('{p0}', scenes[1].title))
+
+
+def draft_edit(repo, story, scene, way):
+    """The request of a separate editor over the draft of the scene."""
+    return {'stage': editor_request(story, scene, 'stage'), 'edit_loop': loop_request(repo, story, scene, 'draft')}[way]
 
 
 @WAYS
@@ -1378,7 +1387,7 @@ def stale_draft_request(repo, story, scene, way):
 def test_a_stale_draft_behind_the_stop_names_the_stop_and_the_order(tmp_path, edit_mode, way):
     repo, story, scenes = loop_book(tmp_path, edit_mode)
     save_manual_prose(repo, scenes[2].id, 'Новий текст.', repo.get_scene(scenes[2].id).revision)
-    result = preview(repo, stale_draft_request(repo, story, scenes[3], way))
+    result = preview(repo, draft_edit(repo, story, scenes[3], way))
     assert (result['ready'], result['reason'], 'can_confirm' in result) == (False, STALE_DRAFT_AT_THE_STOP, False)
 
 
@@ -1396,7 +1405,7 @@ def test_the_chat_names_the_stop_for_a_stale_draft(tmp_path, edit_mode):
 def test_a_stale_draft_keeps_its_text_while_the_carry_moves(tmp_path, edit_mode, way, expected):
     repo, story, scenes = carry_book(tmp_path, False, edit_mode)
     save_manual_prose(repo, scenes[2].id, 'Новий текст.', repo.get_scene(scenes[2].id).revision)
-    assert preview(repo, stale_draft_request(repo, story, scenes[3], way))['reason'] == expected
+    assert preview(repo, draft_edit(repo, story, scenes[3], way))['reason'] == expected
 
 
 @pytest.mark.parametrize('way,expected', [('stage', STALE_MATERIAL), ('edit_loop', STALE_SOURCE)])
@@ -1407,7 +1416,7 @@ def test_a_stale_draft_keeps_its_text_without_a_carry(tmp_path, edit_mode, way, 
     new_memory(repo, scenes[0])
     run_carries(repo, story.id)
     approve_all(repo, story.id)
-    assert preview(repo, stale_draft_request(repo, story, scenes[1], way))['reason'] == expected
+    assert preview(repo, draft_edit(repo, story, scenes[1], way))['reason'] == expected
 
 
 @MODES
@@ -1419,16 +1428,109 @@ def test_an_unchecked_prose_behind_the_stop_keeps_its_text(tmp_path, edit_mode):
     assert preview(repo, loop_request(repo, story, scenes[2], 'prose'))['reason'] == STALE_SOURCE
 
 
-@pytest.mark.parametrize('editor_loop,expected', [(False, STALE_MATERIAL), (True, STALE_SOURCE)])
-def test_a_resumed_scene_run_keeps_its_text_for_a_stale_draft(tmp_path, editor_loop, expected):
+@pytest.mark.parametrize('workflow,marks,expected', [('single', {}, STALE_MATERIAL), ('loop', {'editor_loop': True}, STALE_SOURCE)])
+def test_a_resumed_scene_run_keeps_its_text_for_a_stale_draft(tmp_path, workflow, marks, expected):
     """Right after the stop, where the scene itself does not wait: the edit task gets as far as its stale draft."""
     repo, story, scenes = after_the_stop_book(tmp_path, 'diff')
     save_manual_prose(repo, scenes[1].id, 'Новий текст.', repo.get_scene(scenes[1].id).revision)
-    assert preview(repo, stale_draft_request(repo, story, scenes[2], 'stage'))['reason'] == STALE_DRAFT_AT_THE_STOP
+    assert preview(repo, draft_edit(repo, story, scenes[2], 'stage'))['reason'] == STALE_DRAFT_AT_THE_STOP
     request = RunRequest(story_id=story.id, scene_id=scenes[2].id, mode='scene', edit_pass_limit=2,
-                         edit_workflow='loop' if editor_loop else 'single')
-    run = stored_run(repo, story, request, [task('edit', scenes[2], **({'editor_loop': True} if editor_loop else {}))], 0, 'failed')
+                         edit_workflow=workflow)
+    run = stored_run(repo, story, request, [task('edit', scenes[2], **marks)], 0, 'failed')
     assert pending_preview(repo, run)['reason'] == expected
+
+
+PROSE_UNCHECKED = 'Сцена «{}»: прозу не перевірено — затвердьте відповідність завданню або прийміть прозу як авторську'
+
+
+def unapproved_book(tmp_path, edit_mode):
+    """The carry has just stopped and nothing is approved: the prose of scenes 2 and 3 is unchecked, and the draft of
+    scene 4 is stale only because of it."""
+    repo, story, scenes = failed_book(tmp_path, 4)
+    run_carries(repo, story.id)
+    editor_role(repo, story, edit_mode)
+    old = [repo.get_scene(scene.id).heads['prose'] for scene in scenes[1:3]]
+    assert sorted((r.reason, r.version_id) for r in draft_reasons(repo, story, scenes[3])) == sorted(('source_stale', id) for id in old)
+    return repo, story, scenes
+
+
+def approve_link(repo, story, scene, link):
+    state = scene_links(repo.context_view(story.id), scene.id)[link]
+    assert state.status == 'unchecked'
+    decide_link(repo, scene.id, link, 'approve', state.fingerprint)
+
+
+@WAYS
+@pytest.mark.parametrize('edit_mode,after', [('diff', (True, None)), ('patches', (True, None)), ('prose', (False, NEEDS_CONSENT))])
+def test_a_draft_stale_through_unchecked_prose_names_each_scene_in_turn(tmp_path, edit_mode, after, way):
+    repo, story, scenes = unapproved_book(tmp_path, edit_mode)
+    request = draft_edit(repo, story, scenes[3], way)
+    first = preview(repo, request)
+    assert (first['ready'], first['reason'], 'can_confirm' in first) == (False, PROSE_UNCHECKED.format('Сцена 1'), False)
+    approve_link(repo, story, scenes[1], 'prose')
+    assert preview(repo, request)['reason'] == PROSE_UNCHECKED.format('Сцена 2')
+    approve_link(repo, story, scenes[2], 'prose')
+    last = preview(repo, request)
+    assert (last['ready'], last['reason']) == after
+
+
+def test_the_chat_names_the_unchecked_prose_of_a_stale_draft(tmp_path):
+    repo, story, scenes = unapproved_book(tmp_path, 'diff')
+    with pytest.raises(ValueError) as refused:
+        stage_task(repo, scenes[3].id, 'edit')
+    assert str(refused.value) == PROSE_UNCHECKED.format('Сцена 1')
+
+
+def test_the_context_panel_names_the_unchecked_prose_of_a_stale_draft(tmp_path):
+    repo, story, scenes = unapproved_book(tmp_path, 'diff')
+    shown = panel(repo, scenes[3], editor_source_head='draft', editor_source_version_id=repo.get_scene(scenes[3].id).heads['draft'])
+    assert (shown['available'], shown['reason']) == (False, PROSE_UNCHECKED.format('Сцена 1'))
+
+
+@WAYS
+@pytest.mark.parametrize('edit_mode', ['diff', 'prose'])
+def test_a_draft_stale_through_its_own_unchecked_brief_names_the_brief(tmp_path, edit_mode, way):
+    repo, story, scenes = loop_book(tmp_path, edit_mode)
+    # The author confirmed a card change, so the links of the scene are to be checked again.
+    invalidate_links(repo, story.id, [scenes[3].id], InvalidationReason(kind='character', ids=['olena']))
+    assert [(r.reason, r.version_id) for r in draft_reasons(repo, story, scenes[3])] == [
+        ('source_stale', repo.get_scene(scenes[3].id).heads['brief'])]
+    request = draft_edit(repo, story, scenes[3], way)
+    assert preview(repo, request)['reason'] == BRIEF_UNCHECKED.replace('{p0}', 'Сцена 3')
+
+
+@WAYS
+def test_a_draft_stale_through_a_discrepancy_names_its_scene(tmp_path, way):
+    repo, story, scenes = unapproved_book(tmp_path, 'diff')
+    state = scene_links(repo.context_view(story.id), scenes[1].id)['prose']
+    with repo.db.connection() as db:
+        db.execute('BEGIN IMMEDIATE')
+        write_verdict(db, LinkVerdict(id=new_id(), story_id=story.id, scene_id=scenes[1].id, link='prose', inputs=state.inputs,
+                                      fingerprint=state.fingerprint, source='auditor', outcome='discrepancy', created_at=now()))
+    assert preview(repo, draft_edit(repo, story, scenes[3], way))['reason'] == (
+        'Сцена «Сцена 1»: у зв’язках знайдено розбіжність — перегляньте її перед запуском')
+
+
+@WAYS
+@MODES
+def test_an_unchecked_prose_beside_new_earlier_prose_names_the_stop(tmp_path, edit_mode, way):
+    repo, story, scenes = unapproved_book(tmp_path, edit_mode)
+    save_manual_prose(repo, scenes[2].id, 'Новий текст.', repo.get_scene(scenes[2].id).revision)
+    assert scene_links(repo.context_view(story.id), scenes[1].id)['prose'].status == 'unchecked'
+    assert preview(repo, draft_edit(repo, story, scenes[3], way))['reason'] == STALE_DRAFT_AT_THE_STOP
+
+
+@pytest.mark.parametrize('way,expected', [('stage', STALE_MATERIAL), ('edit_loop', STALE_SOURCE)])
+def test_a_draft_stale_through_unchecked_prose_keeps_its_text_while_the_carry_moves(tmp_path, way, expected):
+    repo, story, scenes = failed_book(tmp_path, 4)
+    editor_role(repo, story, 'diff')
+    assert preview(repo, draft_edit(repo, story, scenes[3], way))['reason'] == expected
+
+
+def test_the_refusal_of_a_moving_carry_names_this_action():
+    assert CARRY_PENDING == 'Пам’ять переноситься: ця дія стане доступна, коли перенос пам’яті дійде до сцени'
+    assert diagnostic(CARRY_PENDING, 'en') == (
+        'Memory is being carried: this action becomes available once the memory carry reaches the scene')
 
 
 APPROVAL_SCOPE = 'Підтвердження пам’яті дозволено лише для окремого етапу пам’яті або редактора'
