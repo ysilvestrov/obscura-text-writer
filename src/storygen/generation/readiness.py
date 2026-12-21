@@ -85,10 +85,10 @@ def _editor_waits(view, request, settings) -> bool:
     return editor_settings_for(scene,settings['editor']).edit_mode=='prose'
 
 
-def _carry_refusal(repo, story_id, scene_id):
+def _carry_refusal(repo, story_id, scene_id, view=None):
     """The refusal of a scene that waits for the memory carry (`reason_code` `carry_pending` or `carry_blocked`), else None."""
     from ..memory.carry import carry_blocks, carry_refused
-    view=repo.context_view(story_id)
+    view=view if view is not None else repo.context_view(story_id)
     if not carry_blocks(view,scene_id):return None
     refused=carry_refused(view,scene_id)
     return dict(ready=False,reason=str(refused),reason_code=refused.code,roles={},calls=0,evaluator=None)
@@ -134,7 +134,7 @@ def _preview(repo, request, view=None, spent=(), editor_waits=None):
     if request.mode in {'rewrite','edit_loop'} and request.scene_id:
         from ..memory.carry import carry_blocks, carry_refused
         carry_view=view if view is not None else repo.context_view(request.story_id)
-        if editor_waits is None:editor_waits=_editor_waits(carry_view,request,get_role_settings(repo,request.story_id))
+        if editor_waits is None:editor_waits=request.mode=='rewrite' or _editor_waits(carry_view,request,get_role_settings(repo,request.story_id))
         if editor_waits and carry_blocks(carry_view,request.scene_id):
             refused=carry_refused(carry_view,request.scene_id)
             return dict(ready=False,reason=str(refused),reason_code=refused.code,roles={},calls=0,evaluator=None)
@@ -452,11 +452,15 @@ def _pending_preview(repo,run):
         from .timeline_summary import readiness
         return readiness(repo,run.request)
     if run.request.mode=='edit_loop':
-        from .editor_loop import readiness
+        from .editor_loop import readiness, settled_by_progress
+        settled=settled_by_progress(repo,run.request,run)  # a refused base, a proposal or a finished loop come before the carry
+        if settled is not None:return settled
         scene_id=run.request.scene_id
-        if scene_id and _editor_waits(repo.context_view(run.story_id),run.request,get_role_settings(repo,run.story_id)):
-            refused=_carry_refusal(repo,run.story_id,scene_id)
-            if refused is not None:return refused
+        if scene_id:
+            view=repo.context_view(run.story_id)
+            if _editor_waits(view,run.request,get_role_settings(repo,run.story_id)):
+                refused=_carry_refusal(repo,run.story_id,scene_id,view)
+                if refused is not None:return refused
         return readiness(repo,run.request,run)
     if run.request.mode=='classify':
         from .edit_classification import readiness
@@ -479,11 +483,14 @@ def _pending_preview(repo,run):
             raise ValueError('Спершу прийміть вибрані правки; далі використайте «Продовжити після прийнятого етапу», без повтору Стиліста')
         from ..characters.extract_plan import NO_BUDGET_LIMIT
         if first.get('editor_loop'):
-            from .editor_loop import readiness
-            # The edit task of a scene/remaining run waits for the carry whatever the editor mode.
-            refused=_carry_refusal(repo,run.story_id,first['scene_id']) if first.get('scene_id') else None
-            if refused is not None:return refused
-            result=readiness(repo,run.request,run)
+            from .editor_loop import readiness, settled_by_progress
+            # The edit task of a scene/remaining run waits for the carry whatever the editor mode, unless the loop's saved
+            # progress settles it without a model call.
+            result=settled_by_progress(repo,run.request,run)
+            if result is None:
+                refused=_carry_refusal(repo,run.story_id,first['scene_id']) if first.get('scene_id') else None
+                if refused is not None:return refused
+                result=readiness(repo,run.request,run)
             if not result['ready'] and result['reason']!=NO_BUDGET_LIMIT:return result  # a missing limit is raised below, over the whole tail's price
         elif first['stage'] not in {'evaluate','place_setting'}:  # LOCATION-ENTRIES: place_setting is checked in the loop
             request=run.request.model_copy(update={'mode':'prepare' if first['stage']=='prepare' else 'stage','stage':None if first['stage']=='prepare' else first['stage'],'scene_id':first.get('scene_id')})

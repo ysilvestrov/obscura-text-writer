@@ -108,22 +108,39 @@ def check_base(repo,run):
         raise ValueError('Джерело або сцена змінилися під час редактури; збережені проходи не застосовано')
 
 
+def _blank_result(request):
+    return dict(ready=False,reason=None,roles={},calls=request.edit_pass_limit,edit_pass_limit=request.edit_pass_limit,evaluator=None,warnings=[])
+
+
+def settled_by_progress(repo,request,run):
+    """The readiness of a resumed loop when its saved progress alone settles it (a refused base, a proposal waiting for the
+    author, a loop that needs no further call); None when the loop would call the model again."""
+    result=_blank_result(request)
+    if not (run and progress(run)):return None
+    try:
+        check_base(repo,run)
+        if progress(run).get('proposal_attempt_id'):raise ValueError('Спершу прийміть підсумкові правки; нових викликів не потрібно')
+        attempts=model_attempts(repo,run)
+        completed=next((a for a in reversed(attempts) if completed_pass(a,run)),None)
+        local_stop=completed and (completed.context.get('edit_loop_stop') or repo.get_version(completed.result_version_id).sha256 in progress(run)['seen_hashes'])
+        if progress(run).get('stop_reason') or len(attempts)>=request.edit_pass_limit or local_stop or recoverable_failed_pass(repo,run):
+            from .audit_cost import plan_bound
+            result.update(ready=True,calls=0,cost=plan_bound(repo,[]))  # BUDGET-001: no call left, nothing to price
+            return result
+    except (ValueError,KeyError) as exc:
+        result['reason']=str(exc) if isinstance(exc,ValueError) else 'Оберіть доступну сцену'
+        return result
+    return None
+
+
 def readiness(repo,request,run=None,view=None):
     # A shared view serves the scene and version reads; role settings and billing stay on the repository.
     reader=view if view is not None else repo
     # edit_pass_limit: the number the author confirms and the UI sends with the run (EDIT-LOOP-REVIEW).
-    result=dict(ready=False,reason=None,roles={},calls=request.edit_pass_limit,edit_pass_limit=request.edit_pass_limit,evaluator=None,warnings=[])
+    settled=settled_by_progress(repo,request,run)
+    if settled is not None:return settled
+    result=_blank_result(request)
     try:
-        if run and progress(run):
-            check_base(repo,run)
-            if progress(run).get('proposal_attempt_id'):raise ValueError('Спершу прийміть підсумкові правки; нових викликів не потрібно')
-            attempts=model_attempts(repo,run)
-            completed=next((a for a in reversed(attempts) if completed_pass(a,run)),None)
-            local_stop=completed and (completed.context.get('edit_loop_stop') or repo.get_version(completed.result_version_id).sha256 in progress(run)['seen_hashes'])
-            if progress(run).get('stop_reason') or len(attempts)>=request.edit_pass_limit or local_stop or recoverable_failed_pass(repo,run):
-                from .audit_cost import plan_bound
-                result.update(ready=True,calls=0,cost=plan_bound(repo,[]))  # BUDGET-001: no call left, nothing to price
-                return result
         settings=role(repo,request.story_id)
         result['roles']={'editor':settings.provider.model_dump(include={'provider','model'})}
         if run and progress(run):

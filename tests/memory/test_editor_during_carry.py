@@ -4,11 +4,13 @@ from storygen.generation.dependencies import save_manual_prose
 import pytest
 
 from storygen.authoring.blueprints import save_role_settings
+from storygen.dependency_models import DependencyChange, MemoryReuseApproval
+from storygen.domain import new_id
+from storygen.generation.dependencies import save_manual_prose
 from storygen.generation.readiness import pending_preview, preview
 from storygen.memory.carry import CARRY_BLOCKED, CARRY_PENDING
 from storygen.providers.models import ProviderSettings, RoleSettings
-from storygen.run_models import RunRequest
-from storygen.dependency_models import DependencyChange, MemoryReuseApproval
+from storygen.run_models import Run, RunRequest
 from storygen.storage.link_decisions import decide_link
 from storygen.storage.links import link_state, scene_links
 from storygen.storage.snapshots import compare_snapshot, freshness
@@ -53,10 +55,10 @@ def test_draft_with_a_changed_input_stays_stale_behind_the_carry(tmp_path):
 
 def test_draft_goes_stale_when_the_previous_memory_is_new(tmp_path):
     repo, story, scenes = book(tmp_path, 4)
+    old_brief = repo.get_scene(scenes[3].id).heads['brief']
     new_memory(repo, scenes[2])
     reasons = draft_reasons(repo, story, scenes[3])
-    assert [(r.reason, getattr(r.selector, 'field', None)) for r in reasons] == [
-        ('selector_changed', 'memory'), ('source_stale', None)]
+    assert [(r.reason, r.version_id) for r in reasons] == [('selector_changed', None), ('source_stale', old_brief)]
 
 
 def test_new_prose_behind_the_stop_still_makes_the_next_draft_stale(tmp_path):
@@ -165,3 +167,61 @@ def test_resuming_a_diff_loop_ignores_the_carry(tmp_path):
     run = stored_run(repo, story, request, [], 0, 'failed')
     result = pending_preview(repo, run)
     assert (result['ready'], result['reason'], result.get('reason_code')) == (True, None, None)
+
+
+def loop_progress(repo, scene, **extra):
+    """The saved progress of an edit loop over the draft of the scene (a fresh base), no pass done yet."""
+    scene = repo.get_scene(scene.id)
+    draft, prose = scene.heads['draft'], scene.heads['prose']
+    return {'base_version_id': draft, 'current_version_id': draft, 'scene_revision': scene.revision, 'seen_hashes': [],
+            'candidate_version_ids': [], 'target_cas': {'scene_id': scene.id, 'head': 'prose', 'version_id': prose,
+                                                        'head_revision': scene.head_revisions.get('prose', 0)}, **extra}
+
+
+def loop_run(repo, story, scene, progress):
+    request = RunRequest(story_id=story.id, scene_id=scene.id, mode='edit_loop', edit_pass_limit=2)
+    run = Run(id=new_id(), story_id=story.id, request_id='resume', request=request, state='failed', tasks=[], editor_loop=progress)
+    repo.enqueue_run(run)
+    return run
+
+
+PROPOSAL_WAITS = 'Спершу прийміть підсумкові правки; нових викликів не потрібно'
+
+
+def test_a_prose_loop_with_passes_left_waits_for_a_stopped_carry(tmp_path):
+    repo, story, scenes = carry_book(tmp_path, True, 'prose')
+    run = loop_run(repo, story, scenes[3], loop_progress(repo, scenes[3]))
+    result = pending_preview(repo, run)
+    assert (result['ready'], result['reason'], result['reason_code']) == (
+        False, CARRY_BLOCKED.replace('{p0}', scenes[1].title), 'carry_blocked')
+
+
+def test_a_prose_loop_with_a_waiting_proposal_keeps_its_own_refusal(tmp_path):
+    repo, story, scenes = carry_book(tmp_path, True, 'prose')
+    run = loop_run(repo, story, scenes[3], loop_progress(repo, scenes[3], proposal_attempt_id='attempt'))
+    result = pending_preview(repo, run)
+    assert (result['ready'], result['reason'], result.get('reason_code')) == (False, PROPOSAL_WAITS, None)
+
+
+def test_a_finished_prose_loop_needs_no_carry(tmp_path):
+    repo, story, scenes = carry_book(tmp_path, True, 'prose')
+    run = loop_run(repo, story, scenes[3], loop_progress(repo, scenes[3], stop_reason='no_changes'))
+    result = pending_preview(repo, run)
+    assert (result['ready'], result['calls'], result.get('reason_code')) == (True, 0, None)
+
+
+def test_a_diff_loop_with_passes_left_ignores_a_stopped_carry(tmp_path):
+    repo, story, scenes = carry_book(tmp_path, True, 'diff')
+    run = loop_run(repo, story, scenes[3], loop_progress(repo, scenes[3]))
+    result = pending_preview(repo, run)
+    assert (result['ready'], result['reason'], result.get('reason_code')) == (True, None, None)
+
+
+def test_a_scene_run_at_a_finished_editor_loop_needs_no_carry(tmp_path):
+    repo, story, scenes = carry_book(tmp_path, True, 'diff')
+    request = RunRequest(story_id=story.id, scene_id=scenes[3].id, mode='scene', edit_workflow='loop', edit_pass_limit=2)
+    run = Run(id=new_id(), story_id=story.id, request_id='resume', request=request, state='failed',
+              tasks=[task('edit', scenes[3], editor_loop=True)], editor_loops={'0': loop_progress(repo, scenes[3], stop_reason='no_changes')})
+    repo.enqueue_run(run)
+    result = pending_preview(repo, run)
+    assert (result['ready'], result['reason'], result['calls'], result.get('reason_code')) == (True, None, 2, None)  # as before the carry rule: the tail is priced at the pass limit
