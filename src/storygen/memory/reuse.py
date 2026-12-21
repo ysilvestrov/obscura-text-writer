@@ -132,10 +132,11 @@ def editor_memory_review(view,scene_id):
 def memory_for_editor(view,scene_id,approval):
     """(journal, review, provenance with the review) for a prose edit the author consented to; only the fingerprint is
     compared, so a new carry in the queue does not void the consent. Earlier scenes rebuilt since (one inserted or moved, a
-    prose or memory head gone) no longer match the consent either; only a missing merge keeps its own refusal."""
+    prose or memory head gone) no longer match the consent either; a missing merge and a damaged file keep their refusal."""
+    from ..domain import StorageCorruption
     from .previous import MergeRequired
     try:journal,review,provenance=_editor_candidate(view,scene_id)
-    except MergeRequired:raise
+    except (MergeRequired,StorageCorruption):raise
     except ValueError as exc:raise EditorApprovalChanged() from exc
     if review is None or review['fingerprint']!=approval:raise EditorApprovalChanged()
     return journal,review,[*provenance,review]

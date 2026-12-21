@@ -1162,3 +1162,58 @@ def test_other_runs_right_after_the_stop_keep_their_refusal(tmp_path, fields):
     result = preview(repo, RunRequest(story_id=story.id, scene_id=scenes[2].id, **fields))
     assert (result['ready'], result['reason'], result.get('reason_code'), 'can_confirm' in result) == (
         False, STALE_LINK[('memory', 'carry_failed')].replace('{p0}', scenes[1].title), None, False)
+
+
+# Points of the task-4 review.
+def test_a_damaged_memory_is_not_reported_as_a_changed_consent(tmp_path):
+    repo, story, scenes = carry_book(tmp_path, True, 'prose')
+    request = approved_request(repo, story, scenes[3])
+    memory = repo.get_version(repo.get_scene(scenes[2].id).heads['memory'])
+    (repo.files.root / memory.relative_path).write_text('пошкоджено', encoding='utf-8')
+    repo = Repository(repo.files.root)  # nothing read before the damage
+    with pytest.raises(StorageCorruption, match='^Вміст версії не відповідає збереженому hash$'):
+        reuse.memory_for_editor(repo.context_view(story.id), scenes[3].id, request.memory_approval)
+    assert preview(repo, request)['reason'] == 'Вміст версії не відповідає збереженому hash'
+
+
+def new_earlier_prose(repo, story, scenes):
+    save_manual_prose(repo, scenes[2].id, 'Новий текст.', repo.get_scene(scenes[2].id).revision)
+
+
+def new_previous_memory(repo, story, scenes):
+    fix_the_stop(repo, story, scenes)  # behind the stop no memory of scene 3 can be saved
+    new_memory(repo, scenes[2])
+
+
+REAL_CHANGES = pytest.mark.parametrize('change', [new_earlier_prose, new_previous_memory])
+
+
+@REAL_CHANGES
+def test_accepting_an_approved_loop_after_a_real_change_is_refused(tmp_path, change):
+    repo, story, scenes = loop_book(tmp_path)
+    old_prose = repo.get_scene(scenes[3].id).heads['prose']
+    _, run = run_loop(repo, approved_loop(repo, story, scenes[3], 'draft'), Editor(says(PASS_ONE), says(PASS_ONE)))
+    shown = copyedit_preview(repo, scenes[3].id, run.editor_loop['proposal_attempt_id'])
+    change(repo, story, scenes)
+    revision = repo.get_scene(scenes[3].id).revision
+    with pytest.raises(ValueError, match='^Джерела пропозиції змінилися; створіть нову пропозицію Стиліста$'):
+        select_copyedits(repo, scenes[3].id, shown['attempt_id'], [0], revision, shown['proposal_fingerprint'])
+    assert repo.get_scene(scenes[3].id).heads['prose'] == old_prose
+
+
+@REAL_CHANGES
+def test_a_real_change_right_before_the_unchanged_prose_is_published_is_refused(tmp_path, monkeypatch, change):
+    repo, story, scenes = loop_book(tmp_path)
+    save_manual_draft(repo, scenes[3].id, PASS_ONE, repo.get_scene(scenes[3].id).revision)
+    old_prose = repo.get_scene(scenes[3].id).heads['prose']
+    published = []
+
+    def after_the_change(repo, run_id, key, attempt_id):
+        change(repo, story, scenes)
+        published.append(attempt_id)
+        return publish_unchanged_prose(repo, run_id, key, attempt_id)
+    monkeypatch.setattr('storygen.storage.editor_loop_store.publish_unchanged_prose', after_the_change)
+    _, run = run_loop(repo, approved_loop(repo, story, scenes[3], 'draft'), Editor(says(PASS_ONE)))
+    assert published == [model_attempts(repo, run)[0].id]
+    assert (run.state, run.error) == ('failed', 'Редактура не має валідованої повної відповіді без змін')
+    assert repo.get_scene(scenes[3].id).heads['prose'] == old_prose
