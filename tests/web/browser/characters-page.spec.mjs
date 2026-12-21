@@ -4,6 +4,7 @@ test('characters page saves, previews and returns to the same material',async({p
   const f=await(await request.post('/test-fixture')).json();
   await page.goto(`/stories/${f.story_id}?scene=${f.scene_id}&material=prose`);
   await expect(page.locator('#mode-tabs [data-mode="prose"]')).toHaveAttribute('aria-selected','true');
+  await expect(page.locator('#workspace-material')).toHaveAttribute('aria-busy','false');
   await page.locator('#workspace-characters').click();
   await expect(page.locator('#characters-page')).toBeVisible();
   await page.locator('#characters-add').click();

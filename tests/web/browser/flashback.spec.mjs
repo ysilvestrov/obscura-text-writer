@@ -3,14 +3,24 @@ import {test,expect} from '../../../frontend/browser-test.mjs';
 // STORY-TIME-S07 in the browser: the «Спогад» checkbox, the scene list mark and the structure panel hint (neutral book).
 test.use({locale:'uk-UA'});
 const view=async(request,id)=>(await request.get(`/api/stories/${id}`)).json();
+// WORKSPACE-TRANSITION: these tests open and click scenes from the Plan tab; the plan is always filled, so §3 keeps the
+// Plan. The material is in the editor once the Plan tab is selected and the material panel is no longer busy.
+const planLoaded=async page=>{
+  await expect(page.locator('#mode-tabs [data-mode="plan"]')).toHaveAttribute('aria-selected','true');
+  await expect(page.locator('#workspace-material')).toHaveAttribute('aria-busy','false');
+};
+// The scene panel is opened over the loaded material: the test's actions follow it.
 const openPanel=async page=>{
+  await planLoaded(page);
   await page.locator('.tool-section[data-section=scene]').evaluate(details=>{details.open=true});
   await expect(page.locator('#scene-settings')).toBeVisible();
 };
 const selectScene=async(page,index)=>{
-  if(test.info().project.name==='mobile'){
-    const option=await page.locator('#scene-select-mobile option').nth(index).getAttribute('value');await page.locator('#scene-select-mobile').selectOption(option);
-  }else await page.locator('#scene-list .scene-item').nth(index).click();
+  const option=await page.locator('#scene-select-mobile option').nth(index).getAttribute('value');
+  if(test.info().project.name==='mobile')await page.locator('#scene-select-mobile').selectOption(option);
+  else await page.locator('#scene-list .scene-item').nth(index).click();
+  await expect(page.locator('#scene-select-mobile')).toHaveValue(option);
+  await planLoaded(page);
 };
 
 test('the flashback checkbox is saved and marks the scene in the list',async({page,request})=>{

@@ -4,6 +4,9 @@ test.use({locale:'uk-UA'});
 async function openDraft(page,storyId){
   await page.goto(`/stories/${storyId}`);
   await page.locator('#mode-tabs [data-mode="draft"]').click();
+  // WORKSPACE-TRANSITION: the material is in the editor once its tab is selected and the material panel is no longer busy.
+  await expect(page.locator('#mode-tabs [data-mode="draft"]')).toHaveAttribute('aria-selected','true');
+  await expect(page.locator('#workspace-material')).toHaveAttribute('aria-busy','false');
   await expect(page.locator('#ghost-entry')).toBeVisible();
 }
 

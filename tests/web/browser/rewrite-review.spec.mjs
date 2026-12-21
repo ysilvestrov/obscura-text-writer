@@ -1,9 +1,15 @@
 import {test,expect} from '../../../frontend/browser-test.mjs';
 
+// WORKSPACE-TRANSITION: the draft is in the editor once its tab is selected and the material panel is no longer busy.
+const draftLoaded=async page=>{
+  await expect(page.locator('#mode-tabs [data-mode="draft"]')).toHaveAttribute('aria-selected','true');
+  await expect(page.locator('#workspace-material')).toHaveAttribute('aria-busy','false');
+};
+
 test('one saved rewrite, draft-only review, partial apply and cleared notes',async({page,request})=>{
   const fixture=await(await request.post('/test-fixture')).json();
   await page.goto(`/stories/${fixture.story_id}`);
-  await page.locator('#mode-tabs [data-mode="draft"]').click();
+  await page.locator('#mode-tabs [data-mode="draft"]').click();await draftLoaded(page);
   await expect(page.locator('#author-general')).toBeEnabled();
   await expect(page.getByRole('button',{name:/Переписати за коментарями|Rewrite from comments/,exact:true})).toBeDisabled();
   await page.locator('#author-general').fill('Скоротити й зробити виразнішим.');
@@ -27,7 +33,7 @@ test('one saved rewrite, draft-only review, partial apply and cleared notes',asy
   await review.locator('[data-review-accept]').click();
   await expect(page.locator('.ProseMirror')).toHaveAttribute('contenteditable','true');
   await expect(page.locator('#author-general')).toHaveValue('');
-  await expect(page.locator('#mode-tabs [data-mode="draft"]')).toHaveAttribute('aria-selected','true');
+  await draftLoaded(page);
   const sources=await(await request.get(`/api/scenes/${fixture.scene_id}/comments`)).json();
   expect(sources.comment_set.general).toBe('');
   const selectAll=review.locator('[data-review-select-all]');
@@ -40,7 +46,7 @@ test('one saved rewrite, draft-only review, partial apply and cleared notes',asy
 
 test('failed save keeps notes and makes no rewrite call',async({page,request})=>{
   const fixture=await(await request.post('/test-fixture')).json();
-  await page.goto(`/stories/${fixture.story_id}`);await page.locator('#mode-tabs [data-mode="draft"]').click();
+  await page.goto(`/stories/${fixture.story_id}`);await page.locator('#mode-tabs [data-mode="draft"]').click();await draftLoaded(page);
   await expect(page.locator('#author-general')).toBeEnabled();
   await page.locator('#author-general').fill('Моя вказівка.');
   let preflights=0,runPosts=0;page.on('request',r=>{if(r.method()==='POST'&&r.url().includes('/rewrites/preflight'))preflights++;if(r.method()==='POST'&&r.url().endsWith('/api/runs'))runPosts++});
@@ -56,7 +62,7 @@ test('failed save keeps notes and makes no rewrite call',async({page,request})=>
 
 test('failed preflight keeps saved notes and starts no run',async({page,request})=>{
   const fixture=await(await request.post('/test-fixture')).json();
-  await page.goto(`/stories/${fixture.story_id}`);await page.locator('#mode-tabs [data-mode="draft"]').click();
+  await page.goto(`/stories/${fixture.story_id}`);await page.locator('#mode-tabs [data-mode="draft"]').click();await draftLoaded(page);
   await page.locator('#author-general').fill('Моя вказівка.');
   await page.route('**/rewrites/preflight',route=>route.fulfill({status:200,contentType:'application/json',body:JSON.stringify({ready:false,reason:'Preflight failed'})}));
   let runPosts=0;page.on('request',r=>{if(r.method()==='POST'&&r.url().endsWith('/api/runs'))runPosts++});
@@ -68,7 +74,7 @@ test('failed preflight keeps saved notes and starts no run',async({page,request}
 
 test('preflight warnings remain visible without a dialog',async({page,request})=>{
   const fixture=await(await request.post('/test-fixture')).json();
-  await page.goto(`/stories/${fixture.story_id}`);await page.locator('#mode-tabs [data-mode="draft"]').click();
+  await page.goto(`/stories/${fixture.story_id}`);await page.locator('#mode-tabs [data-mode="draft"]').click();await draftLoaded(page);
   await page.locator('#author-general').fill('Моя вказівка.');
   await page.route('**/rewrites/preflight',async route=>{const response=await route.fetch();const data=await response.json();data.warnings=['Synthetic warning'];await route.fulfill({response,json:data})});
   await page.getByRole('button',{name:/Переписати за коментарями|Rewrite from comments/,exact:true}).click();
@@ -79,7 +85,7 @@ test('preflight warnings remain visible without a dialog',async({page,request})=
 
 test('reject all preserves comments and creates no duplicate draft',async({page,request})=>{
   const fixture=await(await request.post('/test-fixture')).json();
-  await page.goto(`/stories/${fixture.story_id}`);await page.locator('#mode-tabs [data-mode="draft"]').click();
+  await page.goto(`/stories/${fixture.story_id}`);await page.locator('#mode-tabs [data-mode="draft"]').click();await draftLoaded(page);
   await expect(page.locator('#author-general')).toBeEnabled();await page.locator('#author-general').fill('Моя вказівка.');
   await page.addLocatorHandler(page.locator('.app-dialog'),async dialog=>{await dialog.locator('.app-dialog-actions button').last().click()});
   await page.getByRole('button',{name:/Переписати за коментарями|Rewrite from comments/,exact:true}).click();
@@ -95,7 +101,7 @@ test('reject all preserves comments and creates no duplicate draft',async({page,
 
 test('rewrite never substitutes another tab notes for the locally reviewed set',async({page,request})=>{
   const fixture=await(await request.post('/test-fixture')).json();await page.goto(`/stories/${fixture.story_id}`);
-  await page.locator('#mode-tabs [data-mode="draft"]').click();await expect(page.locator('#author-general')).toBeEnabled();
+  await page.locator('#mode-tabs [data-mode="draft"]').click();await draftLoaded(page);await expect(page.locator('#author-general')).toBeEnabled();
   await page.locator('#author-general').fill('Моя збережена вказівка.');await page.locator('#save-text').click();
   await expect(page.locator('#save-state')).toHaveText(/Збережено|Saved/);
   const before=await(await request.get(`/api/scenes/${fixture.scene_id}/comments`)).json();
@@ -111,7 +117,7 @@ test('rewrite never substitutes another tab notes for the locally reviewed set',
 
 test('select all rewrite changes is local and still requires matching assembled preview',async({page,request})=>{
   const f=await(await request.post('/test-fixture')).json();
-  await page.goto(`/stories/${f.story_id}`);await page.locator('#mode-tabs [data-mode="draft"]').click();
+  await page.goto(`/stories/${f.story_id}`);await page.locator('#mode-tabs [data-mode="draft"]').click();await draftLoaded(page);
   await page.locator('[data-ui-locale="en"]').click();
   await page.locator('#author-general').fill('Make both sentences vivid.');
   await page.addLocatorHandler(page.locator('.app-dialog'),async dialog=>{await dialog.locator('.app-dialog-actions button').last().click()});
@@ -183,7 +189,7 @@ test('select all invalidates an in-flight subset preview and is blocked during a
 
 test('repeated activation during save queues only one rewrite',async({page,request})=>{
   const fixture=await(await request.post('/test-fixture')).json();
-  await page.goto(`/stories/${fixture.story_id}`);await page.locator('#mode-tabs [data-mode="draft"]').click();
+  await page.goto(`/stories/${fixture.story_id}`);await page.locator('#mode-tabs [data-mode="draft"]').click();await draftLoaded(page);
   await page.locator('#author-general').fill('Одна вказівка.');
   let release;const gate=new Promise(resolve=>release=resolve);let saves=0,runs=0;
   await page.route(`**/api/scenes/${fixture.scene_id}/draft`,async route=>{saves++;await gate;await route.continue()});

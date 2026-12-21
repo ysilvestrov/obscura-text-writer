@@ -6,6 +6,8 @@ test('long scene list collapses above imports without losing dirty text or selec
   const imported=await request.post(`/api/stories/${f.story_id}/sources`,{multipart:{plan:{name:'many-scenes.md',mimeType:'text/plain',buffer:Buffer.from(plan)}}});expect(imported.ok()).toBeTruthy();
   await page.goto(`/stories/${f.story_id}?scene=${f.scene_id}&material=draft`);
   await expect(page.locator('#scene-count')).toHaveText('65');
+  await expect(page.locator('#mode-tabs [data-mode=draft]')).toHaveAttribute('aria-selected','true');
+  await expect(page.locator('#workspace-material')).toHaveAttribute('aria-busy','false');
   const list=page.locator('#scene-list-section');
   await expect(list).toHaveAttribute('open','');
   await expect(page.locator('.ProseMirror')).toHaveAttribute('contenteditable','true');

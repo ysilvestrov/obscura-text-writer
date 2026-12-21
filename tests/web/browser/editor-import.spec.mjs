@@ -14,6 +14,9 @@ async function openWorkspace(page,fixture,scene=fixture.scene_ids[0],material='p
   await page.goto(`/stories/${fixture.story_id}?scene=${scene}&material=${material}`);
   // The template's placeholder is already non-empty: wait for the seeded scene title.
   await expect(page.locator('#scene-title')).toHaveText(SCENE_TITLES[fixture.scene_ids.indexOf(scene)]);
+  // WORKSPACE-TRANSITION: the book's actions are enabled once the material is in the editor.
+  await expect(page.locator(`#mode-tabs [data-mode="${material}"]`)).toHaveAttribute('aria-selected','true');
+  await expect(page.locator('#workspace-material')).toHaveAttribute('aria-busy','false');
 }
 async function openDialog(page){
   await page.locator('#story-menu-toggle').click();

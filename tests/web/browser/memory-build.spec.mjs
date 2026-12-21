@@ -9,7 +9,14 @@ async function seed(request,query=''){return (await request.post('/test-memory-b
 const runsOf=async(request,fixture)=>(await(await request.get(`/api/stories/${fixture.story_id}/runs`)).json()).runs;
 async function openWorkspace(page,fixture,material='plan',extra=''){
   await page.goto(`/stories/${fixture.story_id}?scene=${fixture.scene_ids[0]}&material=${material}${extra}`);
+  await materialLoaded(page,material);
+}
+// WORKSPACE-TRANSITION: the book's actions are enabled once the material is in the editor: its tab is selected and the
+// material panel is no longer busy.
+async function materialLoaded(page,material){
   await expect(page.locator('#scene-title')).toHaveText('Пірс');
+  await expect(page.locator(`#mode-tabs [data-mode="${material}"]`)).toHaveAttribute('aria-selected','true');
+  await expect(page.locator('#workspace-material')).toHaveAttribute('aria-busy','false');
 }
 async function openDialog(page){
   await page.locator('#story-menu-toggle').click();
@@ -283,7 +290,7 @@ test('an active memory build hidden behind a newer run disables «Побудув
   expect(infer).toEqual([]);
   buildState='paused';
   await page.reload();
-  await expect(page.locator('#scene-title')).toHaveText('Пірс');
+  await materialLoaded(page,'plan');
   dialog=await openDialog(page);
   await expect(dialog.locator('#memory-build-cost')).toHaveText('Вартість невідома');
   await expect(dialog.locator('#memory-build-submit')).toBeEnabled();
@@ -376,7 +383,7 @@ test('?build_memory=1 opens the dialog once after the page loads',async({page,re
   await noHorizontalScroll(page);
   await dialog.locator('#memory-build-cancel').click();
   await page.reload();
-  await expect(page.locator('#scene-title')).toHaveText('Пірс');
+  await materialLoaded(page,'plan');
   await expect(dialog).toBeHidden();
 });
 

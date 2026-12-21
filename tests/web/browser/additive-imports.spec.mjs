@@ -36,6 +36,7 @@ test('dated import journal, duplicate results and selected material survive addi
   const f=await(await request.post('/test-fixture')).json();
   await page.goto(`/stories/${f.story_id}?scene=${f.scene_id}&material=prose`);
   await expect(page.locator('#mode-tabs [data-mode="prose"]')).toHaveAttribute('aria-selected','true');
+  await expect(page.locator('#workspace-material')).toHaveAttribute('aria-busy','false');
   await page.locator('[data-ui-locale="en"]').click();
   await uploadFile(page,'characters','people-a.md','## Анна\nПрацює в бібліотеці.');
   await expect(page.locator('#import-results')).toContainText('New character cards: 1');
