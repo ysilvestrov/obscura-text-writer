@@ -25,6 +25,9 @@ export function installStylistModeMenu(document,state,{api,json,notice,refresh})
     uiAttr(toggle,'aria-label',()=>t('stylist.mode_aria',{p0:name()}));
     const blocked=locked()||saving||state.dirty||state.saving||!!state.loading||!!state.loadFailed;
     toggle.setAttribute('aria-disabled',String(blocked));
+    // WORKSPACE-TRANSITION §2 п. 2: a menu left open when the toggle turns off (a load starts from the mobile scene
+    // picker, which is no click outside the menu) would offer modes choose() refuses.
+    if(blocked&&!menu.hidden)setOpen(false);
     uiAttr(toggle,'title',()=>`${t('stylist.mode_aria',{p0:name()})}\n${locked()?t('stylist.locked_outline'):t('stylist.mode_hint')}`);
     for(const item of items)item.setAttribute('aria-checked',String(item.dataset.mode===current));
   }
