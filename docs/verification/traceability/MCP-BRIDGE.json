@@ -255,7 +255,11 @@
       "scope": "Причини відмови stale_link і old_session (node). Перевірка зазначеного сценарію; не є доказом усієї вимоги.",
       "tests": [
         "tests/web/test_ghost_mode_ui.py::test_ghost_link_parsing_and_refusals"
-      ]
+      ],
+      "manual": {
+        "procedure": "docs/verification/manual.md#named-refusals",
+        "reason": "check_docs.py індексує лише pytest; Playwright cases tests/web/browser/named-refusals.spec.mjs виконуються окремим runner, цей зв’язок не є доказом їх запуску."
+      }
     },
     {
       "id": "MCP-BRIDGE-S25",

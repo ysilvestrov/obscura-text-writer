@@ -9,6 +9,18 @@
         "tests/web/test_app_dialogs.py::test_app_dialogs",
         "tests/web/test_app_dialogs.py::test_app_uses_no_native_confirm_or_prompt"
       ]
+    },
+    {
+      "id": "UI-APP-DIALOGS-S02",
+      "requirement": "UI-APP-DIALOGS",
+      "scope": "Причини відмови, їх порядок і лічильник вибору автора; згода з причиною лишає чернетку ядра; таблиця пам'яті (node).",
+      "tests": [
+        "tests/web/test_action_refusal.py::test_action_refusal_reasons_and_silence"
+      ],
+      "manual": {
+        "procedure": "docs/verification/manual.md#named-refusals",
+        "reason": "check_docs.py індексує лише pytest; Playwright cases tests/web/browser/named-refusals.spec.mjs виконуються окремим runner, цей зв’язок не є доказом їх запуску."
+      }
     }
   ]
 }
