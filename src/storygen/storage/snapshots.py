@@ -479,6 +479,9 @@ def compare_snapshot(view, snapshot: DependencySnapshot | dict) -> list[Dependen
                 # MEMORY-CARRY: a carried memory is the same component (same own events and digest).
                 from ..memory.carry import carried_to
                 changed=not carried_to(view, selector.expected, current)
+            if changed and selector.field=='flashback_facts':
+                from ..memory.flashbacks import same_flashback_facts
+                changed=not same_flashback_facts(view, selector.expected, current)
             if (changed and selector.field=='style_version_id' and snapshot.scope in SAMPLE_BLIND_SCOPES
                     and sample_only_change(view.read_text, selector.expected, current)):
                 changed=False
@@ -486,6 +489,7 @@ def compare_snapshot(view, snapshot: DependencySnapshot | dict) -> list[Dependen
                 changes.append(DependencyChange(selector=selector, expected=selector.expected, current=current, reason='selector_changed'))
         except (KeyError, ValueError):
             changes.append(DependencyChange(selector=selector, expected=selector.expected, reason='selector_unavailable'))
+    foreign_memories={entry.split('|',2)[1] for s in selectors if s.field=='flashback_facts' for entry in s.expected or []}
     for id, sha in snapshot.refs.items():
         try:
             ref = view.peek_version(id)
@@ -517,11 +521,17 @@ def compare_snapshot(view, snapshot: DependencySnapshot | dict) -> list[Dependen
                 successor=carry_successor(view, id)
                 if successor is not None:
                     stale=view.is_stale(successor)
-            if stale and snapshot.scope=='draft' and ref.kind=='memory' and ref.scene_id:
+            if stale and snapshot.scope in {'draft','author_rewrite'} and ref.kind=='memory' and ref.scene_id:
                 # EDITOR-CARRY: a memory that only waits for the carry (or that the carry could not apply) is not a changed
                 # input of the draft; the inputs themselves are still compared through the selectors above.
-                from .links import link_state
-                if link_state(view,ref.scene_id,'memory').reason in {'carry_pending','carry_failed'}:
+                from .links import CARRY_REASONS, link_state
+                if link_state(view,ref.scene_id,'memory').reason in CARRY_REASONS:
+                    stale=False
+            if stale and id in foreign_memories:
+                # EDITOR-CARRY: «Минуле інших арок» keeps a memory that only waits for the carry, so in every scope that
+                # shows it the memory is no changed input either; the flashback_facts selector above tells a new one.
+                from .links import only_waits_for_carry
+                if only_waits_for_carry(view,ref.scene_id):
                     stale=False
             if stale and language_only(view.freshness_cache.get(id) or freshness(view,id)):
                 # STORY-LANGUAGE-S03: the source's facts are unchanged; only its own scene must be rewritten.

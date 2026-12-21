@@ -16,6 +16,7 @@ Status = Literal['valid', 'unchecked', 'discrepancy', 'unavailable', 'missing']
 MAX_CHAIN = 50
 EDIT_SCOPES = {'prose_edit', 'patches'}
 TEXT_KINDS = {'draft', 'edited', 'manual'}
+CARRY_REASONS = frozenset({'carry_pending', 'carry_failed'})  # the memory link of a scene a carry has not reached or could not apply
 
 
 @dataclass(frozen=True)
@@ -298,6 +299,18 @@ def scene_links(view, scene_id: str) -> dict:
 
 def link_state(view, scene_id: str, link: LinkName) -> LinkState:
     return scene_links(view, scene_id)[link]
+
+
+def only_waits_for_carry(view, scene_id: str) -> bool:
+    """EDITOR-CARRY: the scene's memory is stale only because a memory carry has not reached it or could not apply it: apart
+    from the carry its link holds, so a memory whose own prose changed as well does not count."""
+    state = link_state(view, scene_id, 'memory')
+    if state.reason not in CARRY_REASONS:
+        return False
+    invalidated = _invalidated(view, scene_id, 'memory', state.fingerprint)
+    if not invalidated and _memory_by_construction(view, view.scenes[scene_id]):
+        return True
+    return _from_verdicts(view, scene_id, 'memory', state.fingerprint, state.inputs, invalidated).status == 'valid'
 
 
 def scene_validity(view, scene_id: str) -> Literal['valid', 'unchecked', 'discrepancy', 'incomplete']:

@@ -6,23 +6,31 @@ from pydantic import ValidationError
 from storygen.authoring.blueprints import save_role_settings
 from storygen.characters.extract_plan import NO_BUDGET_LIMIT
 from storygen.dependency_models import DependencyChange, MemoryReuseApproval
-from storygen.domain import SceneCreate, new_id
-from storygen.generation.context import build_context
+from storygen.domain import SceneCreate, StorageCorruption, new_id
+from storygen.generation.context import STALE_LINK, build_context
 from storygen.generation.copyedit_review import copyedit_preview, select_copyedits
 from storygen.generation.dependencies import save_manual_draft, save_manual_prose
 from storygen.generation.editor_loop import context as loop_context
 from storygen.generation.readiness import pending_preview, preview
 from storygen.generation.worker import RunCoordinator
+from storygen.generation.editor_loop import model_attempts
 from storygen.memory import reuse
 from storygen.memory.carry import CARRY_BLOCKED, CARRY_PENDING, carry_blocks, carry_refused
+from storygen.memory.journal import MemoryJournal, _add_event, _change_event
 from storygen.memory.previous import MERGE_REQUIRED
+from storygen.memory.service import save_scene_memory
 from storygen.providers.models import ProviderSettings, RoleSettings
 from storygen.providers.streaming import GenerationEvent
 from storygen.run_models import Run, RunRequest
 from storygen.storage.book_structure import put_structure
+from storygen.storage.editor_loop_store import publish_unchanged_prose
 from storygen.storage.link_decisions import decide_link
 from storygen.storage.links import link_state, scene_links
+from storygen.storage.memory_merges import merge_point, merge_state, read_merge, save_merge
+from storygen.storage.repository import Repository
 from storygen.storage.snapshots import compare_snapshot, freshness
+from tests.memory.merge_helpers import QUOTE as ARC_QUOTE, arc_book, fact, save_scene_journal
+from tests.memory.test_core_review import role as writing_role
 from tests.memory.test_memory_carry import failed_book, journal_of, memory_on_previous, new_memory, run_carries
 from tests.generation.test_clothing_same_day import HINT, role as clothing_role, three_scenes, with_brief
 from tests.generation.test_readiness_resume_cost import stored_run, task
@@ -842,3 +850,171 @@ def test_a_loop_behind_the_stop_without_an_editor_role_names_the_role(tmp_path):
     result = preview(repo, loop_request(repo, story, scenes[3], 'draft'))
     assert (result['ready'], result['reason'], result.get('reason_code'), 'can_confirm' in result) == (
         False, 'Роль не налаштовано: editor', None, False)
+
+
+# Amendment 1 of the design (§9), points 1-4.
+WAYS = pytest.mark.parametrize('way', ['stage', 'edit_loop'])
+MODES = pytest.mark.parametrize('edit_mode', ['diff', 'patches', 'prose'])
+
+
+def editor_role(repo, story, edit_mode):
+    role = RoleSettings(provider=ProviderSettings(model='editor'), edit_mode=edit_mode)
+    save_role_settings(repo, story.id, 'editor', role, repo.get_story(story.id).revision)
+
+
+def test_a_rewritten_draft_stays_fresh_while_its_memory_waits_for_the_carry(tmp_path):
+    repo, story, scenes = carry_book(tmp_path, True, 'diff')
+    scene = repo.get_scene(scenes[3].id)
+    old = repo.context_view(story.id).peek_version(scene.heads['draft'])
+    snapshot = old.dependency_snapshot
+    rewritten = snapshot.model_copy(update={
+        'scope': 'author_rewrite', 'frozen_author_source_id': old.id, 'refs': {**snapshot.refs, old.id: old.sha256},
+        'ref_baselines': {**snapshot.ref_baselines, old.id: None},
+        'selectors': [s for s in snapshot.selectors if (s.kind, s.field) != ('head', 'brief')]})
+    draft = repo.save_version(story.id, scene.id, 'draft', 'Переписана чернетка.', list(rewritten.refs), None, dependency_snapshot=rewritten)
+    repo.set_head(scene.id, 'draft', draft.id, scene.revision)
+    versions = repo.context_view(story.id).versions
+    assert [versions[id].scene_id for id in rewritten.refs if versions[id].kind == 'memory'] == [scenes[2].id]
+    assert draft_reasons(repo, story, scenes[3]) == []
+    assert preview(repo, editor_request(story, scenes[3], 'stage'))['ready'] is True
+
+
+def thread_book(tmp_path, tokens, beats=None):
+    """Arcs A and B with memories saved as the author saves them: scene 1 opens a thread, scene 2 resolves it."""
+    repo, story, scenes = arc_book(tmp_path, tokens, [['A', 'B']], beats=beats)
+    approve_all(repo, story.id)
+    first, second = scenes[0], scenes[1]
+    thread = _add_event('open_threads', 'Хто йде?', first.heads['prose'], ARC_QUOTE, 0)
+    journal = journal_of(repo, first)
+    save_scene_memory(repo, first.id, journal.model_copy(update={'events': journal.events + [thread]}).model_dump_json(),
+                      repo.get_scene(first.id).revision)
+    run_carries(repo, story.id)
+    memory_on_previous(repo, second, extra=[
+        _change_event('update', thread.claim_id, 'Йде Анна', 'open_threads', [], second.heads['prose'], ARC_QUOTE)])
+    run_carries(repo, story.id)
+    approve_all(repo, story.id)
+    return repo, story, scenes
+
+
+def model_draft(repo, story, scene):
+    """A brief of the scene and a draft with the snapshot of the draft stage."""
+    brief = repo.save_version(story.id, scene.id, 'brief', '{"objective":"o","beats":["b"]}', [], None)
+    repo.set_head(scene.id, 'brief', brief.id, repo.get_scene(scene.id).revision)
+    context = build_context(repo, scene.id, 'draft', writing_role())
+    draft = repo.save_version(story.id, scene.id, 'draft', 'Анна йде.', context.input_refs, None, dependency_snapshot=context.dependency_snapshot)
+    repo.set_head(scene.id, 'draft', draft.id, repo.get_scene(scene.id).revision)
+
+
+def stop_at_scene_two(repo, story, scenes):
+    """The author renames the thread of scene 1, so the carry cannot apply the memory of scene 2 and stops there."""
+    new_memory(repo, scenes[0], 'Хто біжить?')
+    run_carries(repo, story.id)
+    approve_all(repo, story.id)
+    assert link_state(repo.context_view(story.id), scenes[1].id, 'memory').reason == 'carry_failed'
+
+
+def flashback_book(tmp_path):
+    """Arc A: scenes 1-3 and 5, scene 3 a flashback; scene 4 opens arc B with a draft that shows the flashback."""
+    beats = ['Початок: Рік 1', 'Початок: Рік 1', 'Початок: Рік -5 (спогад)', 'Початок: Рік 2', 'Анна.']
+    repo, story, scenes = thread_book(tmp_path, 'A A A B A', beats)
+    model_draft(repo, story, scenes[3])
+    approve_all(repo, story.id)
+    return repo, story, scenes
+
+
+def draft_snapshot(repo, scene):
+    return repo.get_version(repo.get_scene(scene.id).heads['draft']).dependency_snapshot
+
+
+def flashback_values(snapshot):
+    return [s.expected for s in snapshot.selectors if s.field == 'flashback_facts']
+
+
+def changed_fields(changes):
+    return [(c.reason, c.selector and c.selector.field) for c in changes]
+
+
+def test_a_waiting_flashback_stays_in_the_request_and_the_draft_fresh(tmp_path):
+    repo, story, scenes = flashback_book(tmp_path)
+    memory_id = repo.get_scene(scenes[2].id).heads['memory']
+    value = [f'{scenes[2].id}|{memory_id}|рік -5']
+    assert flashback_values(draft_snapshot(repo, scenes[3])) == [value]
+    stop_at_scene_two(repo, story, scenes)
+    assert link_state(repo.context_view(story.id), scenes[2].id, 'memory').reason == 'carry_pending'
+    assert draft_reasons(repo, story, scenes[3]) == []
+    context = build_context(repo, scenes[3].id, 'draft', writing_role())
+    assert 'МИНУЛЕ ІНШИХ АРОК' in context.user_text and '- Подія сцени 3' in context.user_text
+    assert flashback_values(context.dependency_snapshot) == [value]
+
+
+@pytest.mark.parametrize('stage', ['brief', 'draft', 'edit'])
+def test_a_request_with_a_waiting_flashback_has_no_changed_source(tmp_path, stage):
+    repo, story, scenes = flashback_book(tmp_path)
+    stop_at_scene_two(repo, story, scenes)
+    context = build_context(repo, scenes[3].id, stage, writing_role())
+    assert repo.get_scene(scenes[2].id).heads['memory'] in context.input_refs
+    assert compare_snapshot(repo.context_view(story.id), context.dependency_snapshot) == []
+
+
+def test_a_carried_flashback_keeps_the_draft_fresh(tmp_path):
+    repo, story, scenes = flashback_book(tmp_path)
+    old = repo.get_scene(scenes[2].id).heads['memory']
+    stop_at_scene_two(repo, story, scenes)
+    fix_the_stop(repo, story, scenes)
+    carried = repo.get_scene(scenes[2].id).heads['memory']
+    assert repo.get_version(carried).memory_carry_of == old
+    assert draft_reasons(repo, story, scenes[3]) == []
+
+
+def test_a_new_flashback_memory_makes_the_draft_stale(tmp_path):
+    repo, story, scenes = flashback_book(tmp_path)
+    stop_at_scene_two(repo, story, scenes)
+    fix_the_stop(repo, story, scenes)
+    new_memory(repo, scenes[2], 'Інша давня подія')
+    assert ('selector_changed', 'flashback_facts') in changed_fields(draft_reasons(repo, story, scenes[3]))
+
+
+def test_new_prose_of_a_waiting_flashback_makes_the_draft_stale(tmp_path):
+    repo, story, scenes = flashback_book(tmp_path)
+    stop_at_scene_two(repo, story, scenes)
+    save_manual_prose(repo, scenes[2].id, 'Анна йде містом уночі.', repo.get_scene(scenes[2].id).revision)
+    assert ('selector_changed', 'flashback_facts') in changed_fields(draft_reasons(repo, story, scenes[3]))
+
+
+@pytest.mark.parametrize('empty', [False, True])
+def test_a_snapshot_saved_without_the_waiting_flashback_keeps_its_freshness(tmp_path, empty):
+    """Before the amendment a waiting flashback was left out, so a snapshot of that time has no entry (or no selector)."""
+    repo, story, scenes = flashback_book(tmp_path)
+    memory_id = repo.get_scene(scenes[2].id).heads['memory']
+    snapshot = draft_snapshot(repo, scenes[3])
+    others = [s for s in snapshot.selectors if s.field != 'flashback_facts']
+    [own] = [s for s in snapshot.selectors if s.field == 'flashback_facts']
+    old = snapshot.model_copy(update={'selectors': others + [own.model_copy(update={'expected': []})] * empty,
+                                      'refs': {id: sha for id, sha in snapshot.refs.items() if id != memory_id}})
+    stop_at_scene_two(repo, story, scenes)
+    assert compare_snapshot(repo.context_view(story.id), old) == []
+    fix_the_stop(repo, story, scenes)
+    assert changed_fields(compare_snapshot(repo.context_view(story.id), old)) == [('selector_changed', 'flashback_facts')]
+
+
+def test_a_prose_edit_with_a_waiting_flashback_becomes_the_prose(tmp_path):
+    repo, story, scenes = flashback_book(tmp_path)
+    stop_at_scene_two(repo, story, scenes)
+    editor_role(repo, story, 'prose')
+    editor = Editor(edited)
+    coordinator = RunCoordinator(repo, lambda _: editor)
+    run = coordinator.enqueue(editor_request(story, scenes[3], 'stage'), 'flashback')
+    coordinator._execute(run.id)
+    [attempt] = repo.list_attempts(story.id, run.id)
+    assert (attempt.state, source_text(repo, scenes[3], 'prose')) == ('completed', EDITED)
+    assert '- Подія сцени 3' in editor.contexts[0].user_text
+
+
+def test_a_prose_loop_with_a_waiting_flashback_becomes_the_prose(tmp_path):
+    repo, story, scenes = flashback_book(tmp_path)
+    stop_at_scene_two(repo, story, scenes)
+    editor_role(repo, story, 'prose')
+    _, run = run_loop(repo, loop_request(repo, story, scenes[3], 'draft'), Editor(says(PASS_ONE), says(PASS_ONE)))
+    assert (run.state, run.error) == ('needs_review', None)
+    accept_all(repo, scenes[3], run)
+    assert source_text(repo, scenes[3], 'prose') == PASS_ONE
