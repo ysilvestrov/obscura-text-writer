@@ -116,7 +116,7 @@ def test_card_facts_name_the_cover_and_the_publication(tmp_path):
     save_card(repo, full, cover)
     library_settings.write_payload(repo, f'library:{full.id}', '{"url":"https://books.example/1"}')
     library_settings.write_payload(repo, f'library:{broken.id}', '{не JSON')
-    facts = card_facts(repo)
+    facts = card_facts(repo, repo.list_stories())
     assert facts[full.id] == CardFacts(cover_id=cover, published=True)
     assert facts[plain.id] == CardFacts(cover_id=None, published=False)
     assert facts[broken.id] == CardFacts(cover_id=None, published=False)

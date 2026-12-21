@@ -24,13 +24,13 @@ def _is_record(story_id: str, payload: str) -> bool:
         return False
 
 
-def card_facts(repo) -> dict[str, CardFacts]:
-    """Facts by story id for every active story; one query per table, whatever the number of books."""
+def card_facts(repo, stories) -> dict[str, CardFacts]:
+    """Facts by story id for `stories`, the list the page shows; one query per table, whatever the number of books."""
     covers = publication_store.cover_ids(repo)
     records = library_settings.story_payloads(repo)
     return {story.id: CardFacts(cover_id=covers.get(story.id),
                                 published=story.id in records and _is_record(story.id, records[story.id]))
-            for story in repo.list_stories()}
+            for story in stories}
 
 
 def _card(repo, story_id: str) -> dict:

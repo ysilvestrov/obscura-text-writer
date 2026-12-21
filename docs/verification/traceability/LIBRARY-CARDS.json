@@ -8,7 +8,8 @@
       "tests": [
         "tests/application/test_library_cards.py::test_card_facts_name_the_cover_and_the_publication",
         "tests/web/test_library_cards_ui.py::test_a_published_book_with_a_cover",
-        "tests/web/test_library_cards_ui.py::test_a_plain_card_waits_for_the_words_and_has_no_cover"
+        "tests/web/test_library_cards_ui.py::test_a_plain_card_waits_for_the_words_and_has_no_cover",
+        "tests/web/test_library_cards_ui.py::test_a_book_trashed_between_the_reads_of_one_page_does_not_break_it"
       ],
       "manual": {
         "procedure": "docs/verification/manual.md#library-cards-browser",

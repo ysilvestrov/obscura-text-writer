@@ -6,7 +6,7 @@ from fastapi.testclient import TestClient
 
 from storygen.application.settings import AppSettings
 from storygen.domain import StoryCreate
-from storygen.storage import library_settings
+from storygen.storage import library_settings, publication_store
 from storygen.web.app import create_app
 from storygen.web.localization import catalogs
 from tests.library.test_package import save_card, upload_cover
@@ -55,3 +55,21 @@ def test_every_text_of_the_card_has_both_languages():
     names = ['words', 'no_series', 'trash', 'mark.counting', 'mark.failed', *(f'mark.{prefix}{name}' for prefix in ('', 'not_')
                                                                             for name in ('published', 'complete', 'valid'))]
     assert [key for key in names for language in ('uk', 'en') if f'library.{key}' not in catalogs()[language]] == []
+
+
+@pytest.mark.req('LIBRARY-CARDS')
+def test_a_book_trashed_between_the_reads_of_one_page_does_not_break_it(tmp_path, monkeypatch):
+    app = create_app(AppSettings(data_dir=tmp_path))
+    repo = app.state.repo
+    kept = repo.create_story(StoryCreate(title='Лишається'))
+    gone = repo.create_story(StoryCreate(title='Зникає'))
+    real = publication_store.cover_ids
+
+    def trash_then_read(source):
+        repo.set_story_trashed(gone.id, gone.revision, False)
+        return real(source)
+    monkeypatch.setattr(publication_store, 'cover_ids', trash_then_read)
+    with TestClient(app, base_url='http://127.0.0.1:8765') as client:
+        page = client.get('/')
+    assert page.status_code == 200
+    assert re.findall(r'data-story-card="([^"]+)"', page.text) == [gone.id, kept.id]
