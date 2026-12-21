@@ -1,6 +1,7 @@
 import {confirmDialog} from './dialogs.js';
 import {createTextEditor} from './text-editor.js';
-import {installCoreReview,confirmUnsaved} from './core-review.js';
+import {installCoreReview,confirmUnsaved,discardCoreDraft} from './core-review.js';
+import {captureState,choseOther,countEdit,refusalReason} from './action-refusal.js';
 import {kindMenu,kindLegend} from './memory-kind-menu.js';
 import {live,t,msg,labelEntries,getLocale,uiText,uiAttr,uiHTML,diagnostic} from './i18n.js';
 export function installMemoryTable({state,api,json,notice,refresh,loadBuffer}){
@@ -57,7 +58,7 @@ export function installMemoryTable({state,api,json,notice,refresh,loadBuffer}){
     const text=latest.heads.memory?(await api(`/api/versions/${latest.heads.memory}`)).text:'';
     if(state.scene?.id===sceneId&&!state.dirty)loadBuffer(latest,'memory',text);
   }
-  const coreReview=installCoreReview({container:reviewBox,api,json,notice,refresh:reloadAfterReview});
+  const coreReview=installCoreReview({container:reviewBox,api,json,notice,refresh:reloadAfterReview,onEdit:()=>countEdit(state)});
   state.coreReview={dirty:coreReview.dirty,discard:coreReview.discard};
   let key=null,data=null,pending={},advanced=false,loading=false,rawText='',loadedSceneId=null,loadedMemoryId=null;
   const currentKey=()=>`${state.scene?.id}:${state.scene?.heads.memory||''}:${state.bufferEpoch}`;
@@ -145,6 +146,7 @@ export function installMemoryTable({state,api,json,notice,refresh,loadBuffer}){
       check.onchange=()=>{
         if(state.saving||!data.can_save)return;
         if(check.checked===row.forward)delete pending[row.claim_id];else pending[row.claim_id]=check.checked;
+        countEdit(state);
         state.dirty=Object.keys(pending).length>0;
         uiText(document.querySelector('#save-state'),"textContent",()=>(state.dirty?t("m_9279ff773392"):t("m_6a25073b2b9f")));
         emit();counts(rows.length);controls();
@@ -188,24 +190,30 @@ export function installMemoryTable({state,api,json,notice,refresh,loadBuffer}){
       &&data.story_revision!=null&&state.view.story.revision!==data.story_revision;
     if((currentKey()!==key&&!editingSameJson)||storyMoved)void load();
   }
+  // UI-APP-DIALOGS-S02: why the table changed behind the question about unsaved edits, or null.
+  function refusalAfter(){
+    const captured=captureState(state),before=currentKey();
+    return ()=>refusalReason(state,captured,{unsaved:'agreed',changed:loading||currentKey()!==before});
+  }
   toggle.onclick=async()=>{
     if(state.saving||loading)return;
-    const before=currentKey();
+    const refusal=refusalAfter();
     if(state.dirty&&!await confirmDialog(t("m_d02463e81890")))return;
-    if(state.saving||loading||currentKey()!==before||state.mode!=='memory')return;
+    const reason=refusal();if(reason){notice(msg(reason),'warning');return}
     if(state.dirty){pending={};editor.write(rawText,{material:'memory'});state.dirty=false;}
     advanced=!advanced;emit();draw();
   };
   reload.onclick=async()=>{
     if(state.saving||loading)return;
-    const before=currentKey();
-    if(!await confirmUnsaved(state,confirmDialog,t("m_4a84469cb5d2")))return;
-    if(state.saving||loading||currentKey()!==before||state.mode!=='memory')return;
-    const captured=currentKey();loading=true;controls();
+    if(!await confirmUnsaved(state,confirmDialog,t("m_4a84469cb5d2"),{refuse:refusalAfter(),notice}))return;
+    const captured=captureState(state),before=currentKey();loading=true;controls();
     try{
       const latest=await api(`/api/scenes/${state.scene.id}/memory-view`);
       const text=latest.memory_id?(await api(`/api/versions/${latest.memory_id}`)).text:'';
-      if(currentKey()===captured){loading=false;loadBuffer(latest.scene,'memory',text);}
+      if(choseOther(state,captured))return;
+      const reason=refusalReason(state,captured,{unsaved:'agreed',changed:currentKey()!==before});
+      if(reason){notice(msg(reason),'warning');return}
+      loading=false;discardCoreDraft(state);loadBuffer(latest.scene,'memory',text);
     }catch(error){notice(error.message,'error');}
     finally{loading=false;controls();}
   };

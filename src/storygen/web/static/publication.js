@@ -209,7 +209,9 @@ document.querySelector('#publication-reload').onclick=async()=>{
   if(busy)return;
   const before=edits;
   if((dirty||libraryDirty())&&!await confirmDialog(t("m_365ad153ac12")))return;
-  if(busy||edits!==before)return;
+  // UI-APP-DIALOGS-S02: the card changed behind the question.
+  const refused=busy?'m_1705600b6470':edits!==before?'action.material_changed':null;
+  if(refused){notice(t(refused),'warning');return}
   // Explicit discard also clears drafts in the shared dictionary.
   document.querySelector('#publication-signatures').replaceChildren();void load();
 };

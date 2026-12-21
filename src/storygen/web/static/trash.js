@@ -3,6 +3,8 @@ import {createTextEditor} from './text-editor.js';
 import {live,t,msg,labelEntries,getLocale,uiText,uiAttr,uiHTML,diagnostic} from './i18n.js';
 import {api,json,notice} from './api.js';
 import {materialLoadReason} from './run-readiness.js';
+import {liveScene} from './workspace-status.js';
+import {captureState,refusalReason} from './action-refusal.js';
 
 const CLOSED=new Set(['completed','failed','cancelled']),STOPPED=new Set(['paused','interrupted','needs_review','alternative']);
 // DATA-006: runs that wait for the author are offered for cancellation before a trash action; an active run blocks it.
@@ -27,13 +29,15 @@ export function installSceneTrash(state,refresh,clear){
     if(materialLoadReason(state)){notice(materialLoadReason(state),'error');return}
     if(state.dirty||state.saving){notice(msg("m_a4c2e86ecc1a"),'error');return}
     if(!state.scene){notice(msg("m_f0f1417db6de"),'error');return}
-    const sceneId=state.scene.id,revision=state.scene.revision;
+    // The newest known copy: the buffer's own may lag behind while a changed material loads.
+    const revision=()=>liveScene(state.scene,state.view?.scenes)?.revision,captured=captureState(state),before=revision();
     let pending;
     try{pending=await stoppedRuns(state.storyId,t("scenes.active_run"))}catch(error){notice(error.message,'error');return}
     if(!await confirmDialog(pending.length?t("scenes.delete_confirm_runs",{p0:pending.length}):t("scenes.delete_confirm")))return;
     // A tab chosen while the runs were read may have started a load behind the question.
     if(materialLoadReason(state)){notice(materialLoadReason(state),'error');return}
-    if(state.dirty||state.saving||state.scene?.id!==sceneId||state.scene.revision!==revision)return;
+    const refused=refusalReason(state,captured,{fields:['sceneId'],changed:revision()!==before});
+    if(refused){notice(msg(refused),'warning');return}
     trash.disabled=true;state.saving=true;
     const editor=createTextEditor(document.querySelector("#editor")),readOnly=editor.isReadOnly(),epoch=state.bufferEpoch;editor.readOnly(true);
     // The lock goes with the buffer it was put on: the next scene's buffer has its own state from loadBuffer, and with no

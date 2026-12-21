@@ -9,7 +9,8 @@ import {sceneStatus} from './workspace-status.js';
 import {renderImportResults,showImportPending,showImportRefreshWarning} from './import-results.js';
 import {installSceneTrash} from './trash.js';
 import {createTextEditor} from './text-editor.js';
-import {confirmUnsaved} from './core-review.js';
+import {confirmUnsaved,discardCoreDraft} from './core-review.js';
+import {captureState,countChoice,refusalReason} from './action-refusal.js';
 import {offerImportInvalidation} from './link-invalidation.js';
 import {readWorkspacePosition,rememberWorkspacePosition,resolveWorkspacePosition,updateWorkspaceUrl,sceneSwitchMaterial} from './workspace-position.js';
 import {openMaterial,markSaveState} from './workspace-transition.js';
@@ -139,9 +140,10 @@ async function loadView(options){
 // callers open the plan; resolves true once the material is in the editor.
 export async function selectScene(scene,{material='plan'}={}){
   if(state.saving){notice(msg("m_cbac60d6d919"));return false}
-  const captured={id:state.scene?.id,epoch:state.bufferEpoch,mode:state.mode};
-  if(!await confirmUnsaved(state,confirmDialog,t("m_98091834913e")))return false;
-  if(state.saving||state.scene?.id!==captured.id||state.bufferEpoch!==captured.epoch||state.mode!==captured.mode)return false;
+  const captured=captureState(state);
+  if(!await confirmUnsaved(state,confirmDialog,t("m_98091834913e"),{refuse:()=>refusalReason(state,captured,{unsaved:'agreed'}),notice}))return false;
+  if(state.scene)countChoice(state);
+  discardCoreDraft(state);
   uiText(document.querySelector('#scene-title'),"textContent",()=>(displaySceneTitle(scene.title)));
   const picker=document.querySelector('#scene-select-mobile');if(picker)picker.value=scene.id;
   // Before the transition announces scene-selected: listeners place row actions next to the active row (#104).
