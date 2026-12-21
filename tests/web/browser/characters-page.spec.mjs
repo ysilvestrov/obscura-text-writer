@@ -59,6 +59,9 @@ test('empty story, dirty navigation and failed save preserve edits',async({page,
 test('unsaved manuscript is protected before opening characters',async({page,request})=>{
   const f=await(await request.post('/test-fixture')).json();
   await page.goto(`/stories/${f.story_id}`);
+  // The template's editor accepts text before the page script runs; the plan tab exists only once the scene is opening.
+  await expect(page.locator('#mode-tabs [data-mode="plan"]')).toHaveAttribute('aria-selected','true');
+  await expect(page.locator('#workspace-material')).toHaveAttribute('aria-busy','false');
   await expect(page.locator('#editor')).toBeEditable();
   await page.locator('#editor').fill('Незбережений план.');
   page.once('dialog',dialog=>dialog.dismiss());
