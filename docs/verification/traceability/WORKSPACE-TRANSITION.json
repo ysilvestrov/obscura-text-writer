@@ -16,11 +16,12 @@
     {
       "id": "WORKSPACE-TRANSITION-S02",
       "requirement": "WORKSPACE-TRANSITION",
-      "scope": "Стан завантаження переходу (ціль, порожній редактор лише для читання, aria-busy, scene-selected лише при зміні сцени, один loadBuffer); «Матеріал завантажується» в operationReason; cleanBuffer хибне для loading.",
+      "scope": "Стан завантаження переходу (ціль, порожній редактор лише для читання, aria-busy, scene-selected лише при зміні сцени, один loadBuffer); «Матеріал завантажується» в operationReason, у перегляді й застосуванні пропозиції структури та у видаленні сцени; cleanBuffer хибне для loading.",
       "tests": [
         "tests/web/test_workspace_transition.py::test_workspace_transition_loading_failure_and_latest_wins",
         "tests/web/test_editor_loop_ui.py::test_loop_limit_and_confirmation_only_name_editor",
-        "tests/web/test_scene_sync_ui.py::test_scene_sync_rules"
+        "tests/web/test_scene_sync_ui.py::test_scene_sync_rules",
+        "tests/web/test_trash_api.py::test_trash_ui_preserves_unsaved_buffers"
       ],
       "manual": {
         "procedure": "docs/verification/manual.md#workspace-transition",
@@ -30,8 +31,9 @@
     {
       "id": "WORKSPACE-TRANSITION-S03",
       "requirement": "WORKSPACE-TRANSITION",
-      "scope": "Стан збою з причиною й «Спробувати ще», повтор знімає збій; «Матеріал не завантажено» лише для SCENE_OPERATIONS; cleanBuffer хибне для failed; Save вимкнене.",
+      "scope": "Стан збою з причиною й «Спробувати ще», повтор знімає збій; «Матеріал не завантажено» лише для SCENE_OPERATIONS; cleanBuffer хибне для failed; Save вимкнене; після збою сцену можна видалити, і редактор наступної сцени приймає введення; фокус зі «Спробувати ще» переходить на панель.",
       "tests": [
+        "tests/web/test_trash_api.py::test_trash_ui_preserves_unsaved_buffers",
         "tests/web/test_workspace_transition.py::test_workspace_transition_loading_failure_and_latest_wins",
         "tests/web/test_editor_loop_ui.py::test_loop_limit_and_confirmation_only_name_editor",
         "tests/web/test_scene_sync_ui.py::test_scene_sync_rules",
