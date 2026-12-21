@@ -130,8 +130,8 @@ test('the open Stylist menu closes when the prose of another scene starts to loa
 
 // WORKSPACE-TRANSITION (spec §2 п. 2, §6 «вимір зсуву»): in a book written by the Obscura models, where the primary
 // action turns on once its readiness answers, the primary button stays at one [x,y] from the held load through the
-// moment the material is in (`aria-busy="false"`) to the end of every request of the switch. The run row below still
-// moves when the «Checking prerequisites…» line goes away; its size is in the spec, not in this test.
+// moment the material is in (`aria-busy="false"`) to the end of every request of the switch. So does the top of the
+// material: the line above it is reserved, and «Checking prerequisites…» goes away without moving the editor.
 async function obscuraBook(request){
   const fixture=await(await request.post('/test-author-mode?mode=obscura&roles=true')).json();
   const firstProse=(await saveMaterial(request,fixture.scene_id,'prose','Перша проза.')).heads.prose;
@@ -150,6 +150,7 @@ for(const [material,from,to,title,target,ownRead] of [
     const book=await obscuraBook(request);
     await page.goto(`/stories/${book.story}?scene=${book[from]}&material=${material}`);await opened(page,material);
     const primary=page.locator('#workspace-primary');
+    const top=()=>page.locator('#workspace-material').evaluate(element=>element.getBoundingClientRect().y+scrollY);
     const inFlight=new Set(),paths=[];
     page.on('request',r=>{inFlight.add(r);paths.push(new URL(r.url()).pathname)});for(const event of ['requestfinished','requestfailed'])page.on(event,r=>inFlight.delete(r));
     let release,releaseReady;const held=new Promise(resolve=>{release=resolve}),heldReady=new Promise(resolve=>{releaseReady=resolve});
@@ -160,24 +161,41 @@ for(const [material,from,to,title,target,ownRead] of [
       await expect(page.locator('#scene-title')).toHaveText(title);
       await expect(page.locator('#workspace-material')).toHaveAttribute('aria-busy','true');
       await expect(primary).toBeDisabled();
-      const loading=await primary.boundingBox();
+      const loading=await primary.boundingBox(),loadingTop=await top();
       release();
       await opened(page,material);
       // The readiness of the primary action is still held: this is the moment the actions turn on.
       await expect(page.locator('#workspace-hint')).toHaveText('Checking prerequisites…');
-      const enabled=await primary.boundingBox();
+      const enabled=await primary.boundingBox(),enabledTop=await top();
       releaseReady();
       await expect(primary).toBeEnabled();
       await expect(page.locator('#workspace-hint')).toBeHidden();
       // The panel of the target material that waits for its own request has asked once, and every request is over.
       await expect.poll(()=>paths.filter(path=>path===`/api/scenes/${book[to]}/${ownRead}`).length).toBe(1);
       await expect.poll(()=>inFlight.size).toBe(0);
-      const settled=await primary.boundingBox();
+      const settled=await primary.boundingBox(),settledTop=await top();
       expect([enabled.x,enabled.y]).toEqual([loading.x,loading.y]);
       expect([settled.x,settled.y]).toEqual([loading.x,loading.y]);
+      expect([enabledTop,settledTop]).toEqual([loadingTop,loadingTop]);
     }finally{release();releaseReady();await page.unrouteAll({behavior:'wait'})}
   });
 }
+
+// R20-WORKSPACE: the notes line above the editor keeps one line of space with no note in it; full screen gives it back.
+test('the empty notes line stands above the editor, but not in full screen',async({page,request})=>{
+  const book=await obscuraBook(request);
+  await page.goto(`/stories/${book.story}?scene=${book.first}&material=draft`);await opened(page,'draft');
+  await expect(page.locator('#workspace-primary')).toBeEnabled();
+  await expect(page.locator('.workspace-pinned-notes > :not([hidden])')).toHaveCount(0);
+  const height=()=>page.locator('.workspace-pinned-notes').evaluate(element=>Math.round(element.getBoundingClientRect().height*10)/10);
+  expect(await height()).toBe(28.8);
+  await page.locator('#workspace-focus').click();
+  await expect(page.locator('#workspace-focus')).toHaveAttribute('aria-pressed','true');
+  expect(await height()).toBe(0);
+  await page.keyboard.press('Escape');
+  await expect(page.locator('#workspace-focus')).toHaveAttribute('aria-pressed','false');
+  expect(await height()).toBe(28.8);
+});
 
 // WORKSPACE-TRANSITION (spec §2 п. 2): the frames of the draft panels are known from the tab, the scene head and the
 // writing mode, so they stand at once, inert, while the draft loads: what is under them does not jump when it arrives.
