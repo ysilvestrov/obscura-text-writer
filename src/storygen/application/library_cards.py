@@ -4,7 +4,6 @@ import logging
 from dataclasses import dataclass
 
 from ..storage import library_settings, publication_store
-from ..storage.shared_snapshot import read_view
 
 logger = logging.getLogger(__name__)
 
@@ -37,9 +36,7 @@ def card_facts(repo) -> dict[str, CardFacts]:
 def _card(repo, story_id: str) -> dict:
     from ..generation.audit_run import book_pending
     from .statistics import story_totals
-    with repo.db.connection() as db:
-        db.execute('BEGIN')
-        view = read_view(repo, db, story_id, publish=False)
+    view = repo.context_view(story_id, publish=False)
     prose = [bool(scene.heads.get('prose')) for scene in view.list_scenes(story_id)]
     # An empty `book_pending` alone proves nothing: a book without prose has no links to check.
     return {'story_id': story_id, 'words': story_totals(view, story_id)['prose_words'],
