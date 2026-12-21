@@ -12,6 +12,7 @@ import {briefForSave} from './brief-form.js';
 import {confirmUnsaved} from './core-review.js';
 import {registerWorkspaceCommand} from './workspace-commands.js';
 import {loadBriefMaterial} from './brief-material.js';
+import {openMaterial,materialLabels} from './workspace-transition.js';
 import {activateStageTab,revealStageTab,setStageTabStops} from './workspace-tabs.js';
 import {ghostStatsText} from './ghost-session.js';
 import {newerScene,ghostOpen,cleanBuffer,externalNotice} from './scene-sync.js';
@@ -20,7 +21,7 @@ import {setMaterialLabel} from './material-label.js';
 const memoryTable=installMemoryTable({state,api,json,notice,refresh,loadBuffer});
 const briefEditor=installBriefEditor({state,textEditor});
 const editor=document.querySelector('#editor');
-const labels={get plan(){return t("m_3146141c9367")},get brief(){return t("m_5a2ec5eaf0a1")},get draft(){return t("m_e9d875d4120b")},get review(){return t("m_c2320838b6df")},get prose(){return t("m_9c685577453c")},get memory(){return t("m_aa1cfb48cc30")}};
+const labels=materialLabels;
 let versions=[],updateHistoryControls=()=>{};
 const storeEdition=isStoreEdition();
 // STORE-FOOTER: Store history lists only text versions; restoring makes a new author version of the same material.
@@ -46,6 +47,10 @@ async function show(mode,onlyIfChanged=false){
   const before={id:state.scene?.id,epoch:state.bufferEpoch,mode:state.mode};
   if(!await confirmUnsaved(state,confirmDialog,t("m_768dad0572f4")))return;
   if(state.saving||state.scene?.id!==before.id||state.bufferEpoch!==before.epoch||state.mode!==before.mode)return;
+  // WORKSPACE-TRANSITION: a reload of the material already in a current buffer (story-refreshed, UI-002-S02) stays
+  // quiet: no «Завантаження…», and typing during the read wins. Any other choice goes through the transition, which
+  // loads the material and sets the label and the save state on success.
+  if(mode!==state.mode||state.bufferOrigin!=='current')return void await openMaterial(state.scene,mode);
   // #105: the brief loader may already have put a newer scene into the buffer than the loaded view holds.
   let scene=newerScene(state.view.scenes.find(s=>s.id===state.scene.id),state.scene);
   const epoch=state.bufferEpoch;

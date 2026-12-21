@@ -18,7 +18,7 @@ import {externalNotice} from './scene-sync.js';
 import {groupScenes,sceneMarks} from './book-structure.js';
 import {installPlanNumbering} from './plan-numbering-editor.js';
 
-export const state={storyId:document.querySelector('#workspace')?.dataset.storyId,scene:null,view:null,mode:'plan',dirty:false,saving:false,bufferEpoch:0};
+export const state={storyId:document.querySelector('#workspace')?.dataset.storyId,scene:null,view:null,mode:'plan',dirty:false,saving:false,bufferEpoch:0,loading:null,loadFailed:null};
 export const initialWorkspacePosition=readWorkspacePosition(state.storyId,globalThis.location?.search||'');
 let authorComments=null;
 export function registerAuthorComments(controller){authorComments=controller;}
@@ -45,6 +45,8 @@ export function displaySceneTitle(title){
 // MCP-BRIDGE: the status row names the external client of the version in the buffer; an author save replaces the ref.
 function renderOrigin(ref){renderOriginInto(document.querySelector('#workspace-origin'),ref)}
 export function loadBuffer(scene,mode,text,origin='current',ref=null){
+  // WORKSPACE-TRANSITION: any other write into the buffer cancels an unfinished transition.
+  state.loading=null;state.loadFailed=null;
   textEditor.write(text,{material:mode,content_format:ref?.content_format||'plain',version_id:ref?.id,source_ref:ref});
   state.scene=scene;state.mode=mode;state.dirty=false;state.externalChange=false;state.bufferEpoch++;
   if(origin==='current'&&['plan','brief','draft','review','prose','memory'].includes(mode)){
@@ -63,6 +65,9 @@ export async function saveBuffer(send){
   if(!state.scene)throw new Error(t("m_f0f1417db6de"));
   // #105: the scene went to the trash in another window; the text stays on screen for copying, the save is refused.
   if(externalNotice(state)==='gone')throw new Error(t('sync.trashed'));
+  // WORKSPACE-TRANSITION: an empty buffer that is loading or failed to load never replaces the stored material.
+  if(state.bufferOrigin==='loading')throw new Error(t('workspace.loading_reason'));
+  if(state.bufferOrigin==='failed')throw new Error(t('workspace.load_failed'));
   const material=textEditor.snapshot();
   const authoring=state.mode==='draft'&&state.bufferOrigin!=='history'?authorComments:null;
   const authoringFields=authoring?.capture();
