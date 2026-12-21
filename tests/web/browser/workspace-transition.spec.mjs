@@ -536,3 +536,30 @@ test('two quick arrow keys on the tab list move two tabs from the draft',async({
     await expect(tab(page,'draft')).toBeFocused();
   }finally{release();await page.unrouteAll({behavior:'wait'})}
 });
+
+test('a scene removed elsewhere while its material loads does not come back with the late answer',async({page,request})=>{
+  const fixture=await(await request.post('/test-fixture')).json();
+  const second=await(await request.post(`/api/stories/${fixture.story_id}/scenes`,{data:{title:'Друга сцена',beats:'Прогулянка.'}})).json();
+  const written=await saveMaterial(request,second.id,'prose','Проза другої сцени.');
+  await page.goto(`/stories/${fixture.story_id}?scene=${fixture.scene_id}&material=prose`);await opened(page,'prose');
+  const reads=versionReads(page);
+  let release;const held=new Promise(resolve=>{release=resolve});
+  await page.route(`**/api/versions/${written.heads.prose}`,async route=>{const response=await route.fetch();await held;await route.fulfill({response})});
+  try{
+    await chooseScene(page,1);
+    await expect(page.locator('#scene-title')).toHaveText('Друга сцена');
+    await expect(page.locator('#workspace-material')).toHaveAttribute('aria-busy','true');
+    await expect.poll(()=>reads).toEqual([written.heads.prose]);
+    const trashed=await request.post(`/api/scenes/${second.id}/trash`,{data:{story_id:fixture.story_id,expected_revision:written.revision}});
+    expect(trashed.status()).toBe(200);
+    await page.evaluate(()=>window.dispatchEvent(new Event('focus')));
+    await expect(page.locator('#scene-title')).toHaveText('Зорі над парком');
+    await opened(page,'plan');
+    const late=page.waitForEvent('requestfinished',r=>r.url().endsWith(written.heads.prose));
+    release();await late;
+    await page.evaluate(()=>fetch('/test-fixture').then(response=>response.json()));
+    await expect(page.locator('#scene-title')).toHaveText('Зорі над парком');
+    await expect(page.locator('#editor')).toHaveValue('Сцена 1: Зорі над парком\nДії: Лєра дивиться на зорі.');
+    expect(new URL(page.url()).searchParams.get('scene')).toBe(fixture.scene_id);
+  }finally{release();await page.unrouteAll({behavior:'wait'})}
+});

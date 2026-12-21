@@ -266,6 +266,28 @@ test('an evaluator preview that changes behind the open dialog is said aloud and
   }finally{await page.unrouteAll({behavior:'wait'});}
 });
 
+// The consent is read again after «Підтвердити»; text typed during that read is unsaved work, so the evaluation is refused.
+test('text typed while the evaluator consent is read again is said aloud and starts nothing',async({page,request})=>{
+  const starts=watchStarts(page);
+  let release;const held=new Promise(resolve=>{release=resolve});
+  const preview={json:{calls:1,evaluator:{provider:'local',model:'synthetic-judge'},cost:{total_usd:'0.0100'}}};
+  try{
+    const dialog=await evaluationDialog(page,request,(page,f)=>page.route('**/evaluate/readiness*',route=>route.fulfill(preview)));
+    await expect(message(dialog)).toHaveText(JUDGE+'\nВартість: до $0.0100 (верхня межа).');
+    await page.route('**/evaluate/readiness*',async route=>{await held;await route.fulfill(preview)});
+    const reread=page.waitForRequest('**/evaluate/readiness*');
+    await dialog.getByRole('button',{name:'Підтвердити'}).click();
+    await reread;
+    await page.locator('.ProseMirror').press('End');
+    await page.keyboard.type(' Дописано.');
+    await expect.poll(()=>page.evaluate(async()=>(await import('/static/editor.js')).state.dirty)).toBe(true);
+    release();
+    await expect(page.locator('#notice .notice-message')).toHaveText('Спершу збережіть правки');
+    await page.evaluate(()=>fetch('/test-fixture').then(response=>response.json()));
+    expect(starts).toEqual([]);
+  }finally{release();await page.unrouteAll({behavior:'wait'});}
+});
+
 // A completed «prepare» run whose result is a structure proposal; «Переглянути пропозицію структури» opens it read-only.
 test('a blueprint proposal edited behind the open dialog is said aloud and applies nothing',async({page,request})=>{
   const f=await(await request.post('/test-editor-no-changes')).json();

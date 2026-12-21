@@ -4,7 +4,7 @@ import {t,uiText,uiAttr} from './i18n.js';
 import {api,notice} from './api.js';
 import {state,refresh,clearSceneBuffer} from './editor.js';
 import {invokeWorkspaceCommand} from './workspace-commands.js';
-import {revisionsChanged,externalNotice,cleanBuffer,createSceneSync,ghostOpen,storyChanged} from './scene-sync.js';
+import {revisionsChanged,externalNotice,cleanBuffer,droppableBuffer,createSceneSync,ghostOpen,storyChanged} from './scene-sync.js';
 
 const box=document.querySelector('#external-change'),text=box?.querySelector('span'),button=box?.querySelector('button');
 const saveButton=document.querySelector('#save-text');
@@ -25,7 +25,7 @@ async function check(){
   // A view refreshed by the author's own action can be current while the buffer is still behind: notice that once.
   if(!modeChanged&&!storyMoved&&!result.changed&&(state.externalChange||!(result.currentChanged||result.currentGone)))return;
   if(result.currentChanged||result.currentGone)state.externalChange=true;
-  if(result.currentGone&&cleanBuffer(state,ghostOpen()))clearSceneBuffer();
+  if(result.currentGone&&droppableBuffer(state,ghostOpen()))clearSceneBuffer();
   await refresh({fresh:true});
 }
 

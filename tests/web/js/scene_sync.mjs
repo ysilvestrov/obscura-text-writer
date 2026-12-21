@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import {pathToFileURL} from 'node:url';
 const root=process.argv[2];
-const {revisionsChanged,newerScene,externalNotice,cleanBuffer,createSceneSync,storyChanged}=await import(pathToFileURL(root+'/src/storygen/web/static/scene-sync.js'));
+const {revisionsChanged,newerScene,externalNotice,cleanBuffer,droppableBuffer,createSceneSync,storyChanged}=await import(pathToFileURL(root+'/src/storygen/web/static/scene-sync.js'));
 
 // revisionsChanged: the set of scenes and each revision against the loaded view; the current scene against the buffer.
 const view=[{id:'a',revision:2},{id:'b',revision:1}];
@@ -41,6 +41,12 @@ assert.equal(cleanBuffer(clean,true),false);
 // WORKSPACE-TRANSITION: an empty buffer that is loading or failed to load is not a material to reload quietly.
 assert.equal(cleanBuffer({...clean,bufferOrigin:'loading'},false),false);
 assert.equal(cleanBuffer({...clean,bufferOrigin:'failed'},false),false);
+// droppableBuffer (the scene was removed elsewhere): a clean, loading or failed buffer may go; the author's work may not.
+{
+  const loading={...clean,bufferOrigin:'loading',loading:{token:1}},failed={...clean,bufferOrigin:'failed',loadFailed:{reason:'404'}};
+  assert.deepEqual([droppableBuffer(clean,false),droppableBuffer(loading,false),droppableBuffer(failed,false)],[true,true,true]);
+  assert.deepEqual([droppableBuffer({...clean,dirty:true},false),droppableBuffer({...failed,saving:true},false),droppableBuffer(loading,true),droppableBuffer({...clean,bufferOrigin:'history'},false)],[false,false,false,false]);
+}
 
 // createSceneSync: throttled to 2 s; a trigger while busy is kept and run once the operation settles.
 let time=10_000,busy=false,calls=0,fail=false;
