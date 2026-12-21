@@ -24,7 +24,7 @@
       ],
       "manual": {
         "procedure": "docs/verification/manual.md#workspace-transition",
-        "reason": "check_docs.py індексує лише pytest; Playwright cases tests/web/browser/workspace-position.spec.mjs перелічено в процедурі й виконуються окремим runner, цей зв’язок не є доказом виконання."
+        "reason": "check_docs.py індексує лише pytest; Playwright cases tests/web/browser/workspace-position.spec.mjs і tests/web/browser/workspace-transition.spec.mjs перелічено в процедурі й виконуються окремим runner, цей зв’язок не є доказом виконання."
       }
     },
     {
@@ -39,7 +39,7 @@
       ],
       "manual": {
         "procedure": "docs/verification/manual.md#workspace-transition",
-        "reason": "check_docs.py індексує лише pytest; Playwright cases tests/web/browser/workspace-position.spec.mjs перелічено в процедурі й виконуються окремим runner, цей зв’язок не є доказом виконання."
+        "reason": "check_docs.py індексує лише pytest; Playwright cases tests/web/browser/workspace-position.spec.mjs і tests/web/browser/workspace-transition.spec.mjs перелічено в процедурі й виконуються окремим runner, цей зв’язок не є доказом виконання."
       }
     },
     {
@@ -51,7 +51,7 @@
       ],
       "manual": {
         "procedure": "docs/verification/manual.md#workspace-transition",
-        "reason": "check_docs.py індексує лише pytest; Playwright cases tests/web/browser/workspace-position.spec.mjs перелічено в процедурі й виконуються окремим runner, цей зв’язок не є доказом виконання."
+        "reason": "check_docs.py індексує лише pytest; Playwright cases tests/web/browser/workspace-position.spec.mjs і tests/web/browser/workspace-transition.spec.mjs перелічено в процедурі й виконуються окремим runner, цей зв’язок не є доказом виконання."
       }
     },
     {

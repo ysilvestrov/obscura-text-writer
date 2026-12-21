@@ -250,16 +250,19 @@ test('actions and Save stay off while the draft of another scene loads',async({p
 });
 
 test('after a failed load the scene actions stay off and the history works',async({page,request})=>{
-  const fixture=await(await request.post('/test-fixture')).json();
+  // A book with a synthetic auditor and two unchecked scenes, so «Book validation» has no reason of its own to stay off.
+  const fixture=await(await request.post('/test-book-validation')).json();
   await page.route('**/api/versions/*',route=>route.fulfill({status:500,json:{detail:'Synthetic load failure'}}));
   try{
-    await page.goto(`/stories/${fixture.story_id}?scene=${fixture.scene_id}&material=draft`);
-    await expect(page.locator('#workspace-material .material-load-failure')).toBeVisible();
-    await page.waitForLoadState('networkidle');
+    await page.goto(`/stories/${fixture.story_id}?scene=${fixture.second_id}&material=prose`);
+    await expect(page.locator('#workspace-material .material-load-failure p')).toHaveText('Synthetic load failure');
     await expect(page.locator('#save-text')).toBeDisabled();
     await expect(page.locator('#workspace-primary')).toBeDisabled();
     await expect(page.locator('#workspace-hint')).toHaveText('The material did not load');
     await expect(page.locator('#version-panel button').filter({hasText:/^View version$/})).toBeEnabled();
+    // An action over the book, not the scene, stays available (spec §2 п. 6).
+    await page.locator('#story-menu-toggle').click();
+    await expect(page.locator('#story-menu-validate')).toBeEnabled();
   }finally{await page.unrouteAll({behavior:'wait'})}
 });
 
