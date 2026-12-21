@@ -10,8 +10,11 @@ const HINTS={
 const helpButton=(form,id)=>form.locator(`button.help-tip[aria-describedby="${id}"]`);
 
 test('new story hints open on mouse hover, a press beside the circle and keyboard focus',async({page})=>{
+  const created=[];
+  await page.route('**/api/stories',route=>{created.push(route.request().method());return route.abort()});
   await page.goto('/');
   const form=page.locator('#new-story'),title=form.getByLabel('Назва нового твору',{exact:true});
+  await title.fill('Маяк');  // a valid form: only the button type keeps a "?" press from sending it
   for(const [id,text] of Object.entries(HINTS)){
     const tip=form.locator(`#${id}`),help=helpButton(form,id);
     await expect(tip).toBeHidden();
@@ -31,7 +34,7 @@ test('new story hints open on mouse hover, a press beside the circle and keyboar
     await title.focus();
     await expect(tip).toBeHidden();
   }
-  await expect(page).toHaveURL('/');  // the "?" buttons do not submit the form
+  expect(created).toEqual([]);
 });
 
 test('new story fields keep their names, one row and a 42px press area for the hints',async({page})=>{
