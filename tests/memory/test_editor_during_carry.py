@@ -1063,8 +1063,8 @@ def test_new_prose_of_a_waiting_flashback_makes_the_draft_stale(tmp_path):
 
 @pytest.mark.req('EDITOR-CARRY')
 @pytest.mark.parametrize('empty', [False, True])
-def test_a_snapshot_saved_without_the_waiting_flashback_keeps_its_freshness(tmp_path, empty):
-    """Before the amendment a waiting flashback was left out, so a snapshot of that time has no entry (or no selector)."""
+def test_a_snapshot_without_the_waiting_flashback_is_stale(tmp_path, empty):
+    """A flashback the snapshot does not name is a new source of the request, waiting for the carry or not."""
     repo, story, scenes = flashback_book(tmp_path)
     memory_id = repo.get_scene(scenes[2].id).heads['memory']
     snapshot = draft_snapshot(repo, scenes[3])
@@ -1073,9 +1073,23 @@ def test_a_snapshot_saved_without_the_waiting_flashback_keeps_its_freshness(tmp_
     old = snapshot.model_copy(update={'selectors': others + [own.model_copy(update={'expected': []})] * empty,
                                       'refs': {id: sha for id, sha in snapshot.refs.items() if id != memory_id}})
     stop_at_scene_two(repo, story, scenes)
-    assert compare_snapshot(repo.context_view(story.id), old) == []
+    assert changed_fields(compare_snapshot(repo.context_view(story.id), old)) == [('selector_changed', 'flashback_facts')]
     fix_the_stop(repo, story, scenes)
     assert changed_fields(compare_snapshot(repo.context_view(story.id), old)) == [('selector_changed', 'flashback_facts')]
+
+
+@pytest.mark.req('EDITOR-CARRY')
+def test_a_scene_marked_as_a_flashback_behind_the_stop_makes_the_draft_stale(tmp_path):
+    beats = ['Початок: Рік 1', 'Початок: Рік 1', 'Початок: Рік -5', 'Початок: Рік 2', 'Анна.']
+    repo, story, scenes = thread_book(tmp_path, 'A A A B A', beats)
+    model_draft(repo, story, scenes[3])
+    stop_at_scene_two(repo, story, scenes)
+    assert flashback_values(draft_snapshot(repo, scenes[3])) == []
+    assert draft_reasons(repo, story, scenes[3]) == []
+    repo.update_scene_metadata(scenes[2].id, {'flashback': True}, repo.get_scene(scenes[2].id).revision)
+    assert link_state(repo.context_view(story.id), scenes[2].id, 'memory').reason == 'carry_pending'
+    assert '- Подія сцени 3' in build_context(repo, scenes[3].id, 'draft', writing_role()).user_text
+    assert changed_fields(draft_reasons(repo, story, scenes[3])) == [('selector_changed', 'flashback_facts')]
 
 
 @pytest.mark.req('EDITOR-CARRY')

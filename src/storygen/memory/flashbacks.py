@@ -70,21 +70,14 @@ def flashback_facts_value(view, story, scenes, scene) -> list[str]:
 
 
 def same_flashback_facts(view, expected, current) -> bool:
-    """Whether two values of the flashback_facts selector name the same sources: a carried memory is the same source as the
-    one it carries. A snapshot saved while memories that wait for a carry were left out has no entry for them; such an entry
-    is no change until the carry reaches it."""
-    from ..storage.links import only_waits_for_carry
+    """Whether two values of the flashback_facts selector name the same sources: the same scenes, each with the same time label
+    and the same memory or one that carries it."""
     from .carry import carried_to
     old={scene_id:rest for scene_id,*rest in (entry.split('|',2) for entry in expected or [])}
     new={scene_id:rest for scene_id,*rest in (entry.split('|',2) for entry in current)}
-    if not old.keys()<=new.keys():return False
-    for scene_id,(memory_id,label) in new.items():
-        if scene_id not in old:
-            if not only_waits_for_carry(view,scene_id):return False
-            continue
-        old_id,old_label=old[scene_id]
-        if label!=old_label or (memory_id!=old_id and not carried_to(view,old_id,memory_id)):return False
-    return True
+    return old.keys()==new.keys() and all(
+        label==old[scene_id][1] and (memory_id==old[scene_id][0] or carried_to(view,old[scene_id][0],memory_id))
+        for scene_id,(memory_id,label) in new.items())
 
 
 def foreign_section(items, language) -> tuple[str | None, str | None]:

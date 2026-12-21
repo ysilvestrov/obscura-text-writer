@@ -116,14 +116,15 @@
     {
       "id": "EDITOR-CARRY-S07",
       "requirement": "EDITOR-CARRY",
-      "scope": "Спогад іншої арки, що чекає переносу: запит, свіжість, старі знімки, збереження.",
+      "scope": "Спогад іншої арки, що чекає переносу: запит, свіжість, спогад, якого немає в знімку, збереження.",
       "tests": [
         "tests/memory/test_editor_during_carry.py::test_a_waiting_flashback_stays_in_the_request_and_the_draft_fresh",
         "tests/memory/test_editor_during_carry.py::test_a_request_with_a_waiting_flashback_has_no_changed_source",
         "tests/memory/test_editor_during_carry.py::test_a_carried_flashback_keeps_the_draft_fresh",
         "tests/memory/test_editor_during_carry.py::test_a_new_flashback_memory_makes_the_draft_stale",
         "tests/memory/test_editor_during_carry.py::test_new_prose_of_a_waiting_flashback_makes_the_draft_stale",
-        "tests/memory/test_editor_during_carry.py::test_a_snapshot_saved_without_the_waiting_flashback_keeps_its_freshness",
+        "tests/memory/test_editor_during_carry.py::test_a_snapshot_without_the_waiting_flashback_is_stale",
+        "tests/memory/test_editor_during_carry.py::test_a_scene_marked_as_a_flashback_behind_the_stop_makes_the_draft_stale",
         "tests/memory/test_editor_during_carry.py::test_a_prose_edit_with_a_waiting_flashback_becomes_the_prose",
         "tests/memory/test_editor_during_carry.py::test_a_prose_loop_with_a_waiting_flashback_becomes_the_prose"
       ]
