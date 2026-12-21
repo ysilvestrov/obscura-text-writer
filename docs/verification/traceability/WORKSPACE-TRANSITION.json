@@ -1,0 +1,67 @@
+{
+  "version": 1,
+  "scenarios": [
+    {
+      "id": "WORKSPACE-TRANSITION-S01",
+      "requirement": "WORKSPACE-TRANSITION",
+      "scope": "Правило вкладки sceneSwitchMaterial: та сама заповнена, найдальша заповнена (приклад власника), План для джерела поза п'ятьма матеріалами й для сцени лише з Планом.",
+      "tests": [
+        "tests/web/test_workspace_position.py::test_workspace_position_preferences_and_fallbacks"
+      ],
+      "manual": {
+        "procedure": "docs/verification/manual.md#workspace-transition",
+        "reason": "check_docs.py індексує лише pytest; Playwright cases tests/web/browser/workspace-position.spec.mjs перелічено в процедурі й виконуються окремим runner, цей зв’язок не є доказом виконання."
+      }
+    },
+    {
+      "id": "WORKSPACE-TRANSITION-S02",
+      "requirement": "WORKSPACE-TRANSITION",
+      "scope": "Стан завантаження переходу (ціль, порожній редактор лише для читання, aria-busy, scene-selected лише при зміні сцени, один loadBuffer); «Матеріал завантажується» в operationReason; cleanBuffer хибне для loading.",
+      "tests": [
+        "tests/web/test_workspace_transition.py::test_workspace_transition_loading_failure_and_latest_wins",
+        "tests/web/test_editor_loop_ui.py::test_loop_limit_and_confirmation_only_name_editor",
+        "tests/web/test_scene_sync_ui.py::test_scene_sync_rules"
+      ],
+      "manual": {
+        "procedure": "docs/verification/manual.md#workspace-transition",
+        "reason": "check_docs.py індексує лише pytest; Playwright cases tests/web/browser/workspace-position.spec.mjs перелічено в процедурі й виконуються окремим runner, цей зв’язок не є доказом виконання."
+      }
+    },
+    {
+      "id": "WORKSPACE-TRANSITION-S03",
+      "requirement": "WORKSPACE-TRANSITION",
+      "scope": "Стан збою з причиною й «Спробувати ще», повтор знімає збій; «Матеріал не завантажено» лише для SCENE_OPERATIONS; cleanBuffer хибне для failed; Save вимкнене.",
+      "tests": [
+        "tests/web/test_workspace_transition.py::test_workspace_transition_loading_failure_and_latest_wins",
+        "tests/web/test_editor_loop_ui.py::test_loop_limit_and_confirmation_only_name_editor",
+        "tests/web/test_scene_sync_ui.py::test_scene_sync_rules",
+        "tests/web/test_scene_sync_ui.py::test_review_fixes_for_clean_buffers_and_saves"
+      ],
+      "manual": {
+        "procedure": "docs/verification/manual.md#workspace-transition",
+        "reason": "check_docs.py індексує лише pytest; Playwright cases tests/web/browser/workspace-position.spec.mjs перелічено в процедурі й виконуються окремим runner, цей зв’язок не є доказом виконання."
+      }
+    },
+    {
+      "id": "WORKSPACE-TRANSITION-S04",
+      "requirement": "WORKSPACE-TRANSITION",
+      "scope": "Новіший перехід перемагає, пізній збій старого відкидається, подвійний клік — один запит, чужий loadBuffer скасовує перехід, нова голова вантажиться тим самим переходом (до трьох спроб).",
+      "tests": [
+        "tests/web/test_workspace_transition.py::test_workspace_transition_loading_failure_and_latest_wins"
+      ],
+      "manual": {
+        "procedure": "docs/verification/manual.md#workspace-transition",
+        "reason": "check_docs.py індексує лише pytest; Playwright cases tests/web/browser/workspace-position.spec.mjs перелічено в процедурі й виконуються окремим runner, цей зв’язок не є доказом виконання."
+      }
+    },
+    {
+      "id": "WORKSPACE-TRANSITION-S05",
+      "requirement": "WORKSPACE-TRANSITION",
+      "scope": "«→ Наступна сцена» з Пам'яті відкриває План наступної сцени; браузерний тест desktop і mobile.",
+      "manual": {
+        "procedure": "docs/verification/manual.md#workspace-transition",
+        "reason": "Покрито лише Playwright case tests/web/browser/workspace-position.spec.mjs, переліченим у процедурі; check_docs.py індексує лише pytest, цей зв’язок не є доказом виконання."
+      }
+    }
+  ]
+}
