@@ -30,6 +30,22 @@ export function externalNotice(state){
   return latest.revision!==state.scene.revision?'changed':null;
 }
 
+// UI-002: the materials in the order they are made; each one is written from those before it.
+const ORDER=['plan','brief','draft','prose','memory'];
+const sameMaterial=(a,b,mode)=>(a.heads?.[mode]??null)===(b.heads?.[mode]??null)&&(mode!=='plan'||a.beats===b.beats);
+
+// UI-002-S04/S05: the scene moved on, but not in anything the open buffer rests on, so the buffer takes the new scene
+// copy (its revision) and keeps the text. A clean buffer rests on its own material only (a reload would give the same
+// text); unsaved text also rests on the materials before it, so a new brief still stops a draft written over the old one.
+export function adoptsScene(state,latest,ghostOpen){
+  if(!latest||!state.scene||latest.id!==state.scene.id||!(latest.revision>state.scene.revision))return false;
+  if(state.externalChange||state.saving||ghostOpen||state.bufferOrigin!=='current')return false;
+  if(state.mode==='review')return !state.dirty;
+  const own=ORDER.indexOf(state.mode);
+  if(own<0)return false;
+  return (state.dirty?ORDER.slice(0,own+1):[state.mode]).every(mode=>sameMaterial(state.scene,latest,mode));
+}
+
 // Rewrite from memory keeps its own session over the draft; the page marks it on <body> while it is open.
 export function ghostOpen(){return !!globalThis.document?.body?.classList?.contains('ghost-open')}
 

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import {pathToFileURL} from 'node:url';
 const root=process.argv[2];
-const {revisionsChanged,newerScene,externalNotice,cleanBuffer,droppableBuffer,createSceneSync,storyChanged}=await import(pathToFileURL(root+'/src/storygen/web/static/scene-sync.js'));
+const {revisionsChanged,newerScene,externalNotice,cleanBuffer,adoptsScene,droppableBuffer,createSceneSync,storyChanged}=await import(pathToFileURL(root+'/src/storygen/web/static/scene-sync.js'));
 
 // revisionsChanged: the set of scenes and each revision against the loaded view; the current scene against the buffer.
 const view=[{id:'a',revision:2},{id:'b',revision:1}];
@@ -86,3 +86,34 @@ assert.equal(storyChanged({story:{revision:3}},{story_revision:4}),true);
 assert.equal(storyChanged({story:{revision:3}},{}),false);
 assert.equal(storyChanged(null,{story_revision:4}),false);
 console.log('story ok');
+
+// UI-002-S04/S05: the buffer takes the new scene copy only when nothing it rests on has moved.
+{
+  const heads={plan:'p1',brief:'b1',draft:'d1',prose:'t1',memory:'m1'},scene={id:'a',revision:2,beats:'План',heads};
+  const buffer=(mode,over={})=>({mode,scene,dirty:false,saving:false,externalChange:false,bufferOrigin:'current',...over});
+  const moved=(head,over={})=>({...scene,revision:3,heads:{...heads,[head]:'new'},...over});
+  const modes=['plan','brief','draft','review','prose','memory'],materials=['plan','brief','draft','prose','memory'];
+  const table=dirty=>Object.fromEntries(modes.map(mode=>[mode,materials.filter(head=>adoptsScene(buffer(mode,{dirty}),moved(head),false))]));
+  assert.deepEqual(table(false),{plan:['brief','draft','prose','memory'],brief:['plan','draft','prose','memory'],draft:['plan','brief','prose','memory'],
+    review:['plan','brief','draft','prose','memory'],prose:['plan','brief','draft','memory'],memory:['plan','brief','draft','prose']});
+  assert.deepEqual(table(true),{plan:['brief','draft','prose','memory'],brief:['draft','prose','memory'],draft:['prose','memory'],
+    review:[],prose:['memory'],memory:[]});
+  const plan=buffer('plan'),next=moved('memory');
+  // A plan without a version has no head: its text is compared too, for the edits written over it as well.
+  assert.equal(adoptsScene(plan,{...next,beats:'Інший план'},false),false);
+  assert.equal(adoptsScene(buffer('draft',{dirty:true}),{...next,beats:'Інший план'},false),false);
+  // A first version of the material is a change of it; a missing head on both sides is not.
+  const bare={...scene,heads:{}};
+  assert.equal(adoptsScene(buffer('prose',{scene:bare}),{...bare,revision:3,heads:{prose:'t1'}},false),false);
+  assert.equal(adoptsScene(buffer('prose',{scene:bare}),{...bare,revision:3},false),true);
+  // The same or an older copy, another scene, no scene.
+  assert.deepEqual([{...next,revision:2},{...next,revision:1},{...next,id:'b'},undefined].map(latest=>adoptsScene(plan,latest,false)),[false,false,false,false]);
+  assert.equal(adoptsScene(buffer('plan',{scene:null}),next,false),false);
+  // A change made elsewhere, a save in flight, a rewrite from memory and any buffer that is not current keep their own rules.
+  assert.equal(adoptsScene(buffer('plan',{externalChange:true}),next,false),false);
+  assert.equal(adoptsScene(buffer('plan',{saving:true}),next,false),false);
+  assert.equal(adoptsScene(buffer('draft'),next,true),false);
+  assert.deepEqual(['history','loading','failed'].map(bufferOrigin=>adoptsScene(buffer('plan',{bufferOrigin}),next,false)),[false,false,false]);
+  assert.equal(adoptsScene(buffer('blueprint'),next,false),false);
+}
+console.log('adopts ok');

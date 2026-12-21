@@ -28,6 +28,30 @@
         "procedure": "docs/verification/manual.md#scene-settings-keep",
         "reason": "check_docs.py індексує лише pytest; Playwright cases tests/web/browser/scene-settings.spec.mjs перелічено в процедурі й виконуються окремим runner, цей зв’язок не є доказом виконання."
       }
+    },
+    {
+      "id": "UI-002-S04",
+      "requirement": "UI-002",
+      "scope": "Правило adoptsScene для буфера без правок: кожна вкладка проти зміни кожного матеріалу, план без версії, зміна ззовні, збереження, Ghost Mode, не поточний буфер.",
+      "tests": [
+        "tests/web/test_scene_sync_ui.py::test_scene_sync_rules"
+      ],
+      "manual": {
+        "procedure": "docs/verification/manual.md#own-run-revision",
+        "reason": "check_docs.py індексує лише pytest; Playwright cases tests/web/browser/own-run-revision.spec.mjs виконуються окремим runner, цей зв’язок не є доказом виконання."
+      }
+    },
+    {
+      "id": "UI-002-S05",
+      "requirement": "UI-002",
+      "scope": "Правило adoptsScene для незбереженої правки: свій і попередні матеріали зупиняють взяття нової ревізії, наступні — ні.",
+      "tests": [
+        "tests/web/test_scene_sync_ui.py::test_scene_sync_rules"
+      ],
+      "manual": {
+        "procedure": "docs/verification/manual.md#own-run-revision",
+        "reason": "check_docs.py індексує лише pytest; Playwright cases tests/web/browser/own-run-revision.spec.mjs виконуються окремим runner, цей зв’язок не є доказом виконання."
+      }
     }
   ]
 }

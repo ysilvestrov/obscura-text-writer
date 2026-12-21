@@ -156,7 +156,7 @@ document.addEventListener('story-refreshed',async()=>{
     // and a failed one waits for «Спробувати ще» (cleanBuffer is false for both).
     const clean=cleanBuffer(state,ghostOpen());
     if(state.mode==='brief'&&clean)await show('brief',true);
-    else if(['draft','prose','memory'].includes(state.mode)&&clean&&latest?.heads[state.mode]&&latest.heads[state.mode]!==state.scene?.heads[state.mode])await show(state.mode);
+    else if(['plan','draft','prose','memory'].includes(state.mode)&&clean&&latest?.heads[state.mode]&&latest.heads[state.mode]!==state.scene?.heads[state.mode])await show(state.mode);
     // #105: after a change made elsewhere a clean buffer is reloaded in every material, even when only another material moved.
     if(state.externalChange&&cleanBuffer(state,ghostOpen())&&['plan','brief','draft','review','prose','memory'].includes(state.mode)&&latest&&latest.revision!==state.scene?.revision)await show(state.mode);
     await render();

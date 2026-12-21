@@ -10,6 +10,7 @@ STATIC = ROOT / 'src/storygen/web/static'
 
 
 @pytest.mark.req('MCP-BRIDGE')
+@pytest.mark.req('UI-002')
 def test_scene_sync_rules():
     node = shutil.which('node')
     if not node:

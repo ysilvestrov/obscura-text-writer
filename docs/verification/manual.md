@@ -886,6 +886,11 @@ BUILD-EDITION-001-S11. Автоматична частина — Playwright `tes
 
 UI-002-S03. З теки `frontend` з `PYTHONPATH=<робоча копія>/src` запустити `npx playwright test ../tests/web/browser/scene-settings.spec.mjs ../tests/web/browser/scene-rating.spec.mjs ../tests/web/browser/flashback.spec.mjs ../tests/web/browser/scene-narrator.spec.mjs ../tests/web/browser/build-edition.spec.mjs`. Synthetic server (`POST /test-fixture`), без provider calls, локаль uk-UA, desktop і mobile. Cases `scene-settings.spec.mjs`: `saving the plan keeps the word target the author typed but could not save yet`; `a refresh without any save keeps typed scene fields and switching scenes drops them`; `an emptied word target stays empty over a refresh`; `saving the word target sends only it and keeps a title changed elsewhere`; `a flashback mark saved in the plan wins over the unchecked flashback field`; `an unsaved own scene rating survives a refresh with all three axes`. Решта перелічених файлів перевіряє, що спогад, оповідач, рейтинг і пізня відповідь `app-info` працюють як раніше. Наявність процедури не є фактичним PASS; результат запуску записується в журналі виконання.
 
+<a id="own-run-revision"></a>
+## Відкритий матеріал після етапу власного запуску
+
+UI-002-S04, UI-002-S05. З теки `frontend` запустити `npx playwright test own-run-revision`. Synthetic server (`POST /test-editor-no-changes`), без provider calls, локаль uk-UA, desktop і mobile. Етап запуску відтворено двома кроками, які бачить сторінка: нова версія на сервері, потім `refresh({fresh:true})`, як на `stage_finished`. S04: чистий буфер кожної вкладки бере нову ревізію без напису, чистий План показує новий план, правка після етапу зберігається. S05: незбережений План, Завдання й Чернетка зберігаються після зміни наступного матеріалу; після зміни свого чи попереднього — 409, правка лишається, збережений матеріал той самий. Наявність процедури не є фактичним PASS; результат запуску записується в журналі виконання.
+
 <a id="run-cost-browser"></a>
 ## Межа вартості в діалогах згоди
 

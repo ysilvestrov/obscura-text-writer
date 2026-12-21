@@ -14,7 +14,7 @@ import {offerImportInvalidation} from './link-invalidation.js';
 import {readWorkspacePosition,rememberWorkspacePosition,resolveWorkspacePosition,updateWorkspaceUrl,sceneSwitchMaterial} from './workspace-position.js';
 import {openMaterial} from './workspace-transition.js';
 import {registerWorkspaceCommand,invokeWorkspaceCommand} from './workspace-commands.js';
-import {externalNotice} from './scene-sync.js';
+import {externalNotice,adoptsScene,ghostOpen} from './scene-sync.js';
 import {groupScenes,sceneMarks} from './book-structure.js';
 import {installPlanNumbering} from './plan-numbering-editor.js';
 
@@ -103,8 +103,10 @@ export async function refresh(options){
 }
 async function loadView(options){
   state.view=await api('/api/stories/'+state.storyId,options?.fresh===true?{fresh:true}:undefined);
-  // The loaded buffer keeps its own revision until text and revision are explicitly reloaded together.
+  // The loaded buffer keeps its own revision until text and revision are explicitly reloaded together, or until the
+  // scene moved on in a material the buffer does not rest on (UI-002-S04).
   const latest=state.view.scenes.find(s=>s.id===state.scene?.id);
+  if(adoptsScene(state,latest,ghostOpen()))state.scene=latest;
   if(state.scene)uiText(document.querySelector('#scene-title'),"textContent",()=>(displaySceneTitle(state.scene.title)));
   if(latest&&latest.revision!==state.scene.revision&&!state.dirty)uiText(document.querySelector('#save-state'),"textContent",()=>(t("m_51e65512078d")));
   const list=document.querySelector('#scene-list');list.replaceChildren();
