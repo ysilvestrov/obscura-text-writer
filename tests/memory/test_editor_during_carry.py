@@ -1,22 +1,35 @@
 """Freshness of a draft and of accepted memory while a memory carry is stopped (the spec sections come with the harness plan)."""
 
 from storygen.generation.dependencies import save_manual_prose
+import pytest
+
+from storygen.authoring.blueprints import save_role_settings
+from storygen.generation.readiness import pending_preview, preview
+from storygen.memory.carry import CARRY_BLOCKED, CARRY_PENDING
+from storygen.providers.models import ProviderSettings, RoleSettings
+from storygen.run_models import RunRequest
 from storygen.dependency_models import DependencyChange, MemoryReuseApproval
 from storygen.storage.link_decisions import decide_link
 from storygen.storage.links import link_state, scene_links
 from storygen.storage.snapshots import compare_snapshot, freshness
 from tests.memory.test_memory_carry import failed_book, new_memory, run_carries
+from tests.generation.test_readiness_resume_cost import stored_run, task
 from tests.storage.test_links import book
+
+
+def approve_links(repo, story, scenes):
+    """The author approves the brief and prose links of scenes 2 and 3."""
+    for scene in scenes[1:3]:
+        for link in ('brief', 'prose'):
+            fingerprint = scene_links(repo.context_view(story.id), scene.id)[link].fingerprint
+            decide_link(repo, scene.id, link, 'approve', fingerprint)
 
 
 def stopped_book(tmp_path):
     """Four scenes; the carry has stopped; the author approved the brief and prose links of scenes 2 and 3."""
     repo, story, scenes = failed_book(tmp_path, 4)
     run_carries(repo, story.id)
-    for scene in scenes[1:3]:
-        for link in ('brief', 'prose'):
-            fingerprint = scene_links(repo.context_view(story.id), scene.id)[link].fingerprint
-            decide_link(repo, scene.id, link, 'approve', fingerprint)
+    approve_links(repo, story, scenes)
     return repo, story, scenes
 
 
@@ -83,3 +96,72 @@ def test_stale_memory_without_provenance_is_refused_for_a_prose_edit(tmp_path):
     memory_id, snapshot = stale_memory_snapshot(repo, story, scenes, [])
     assert compare_snapshot(repo.context_view(story.id), snapshot) == [
         DependencyChange(version_id=memory_id, reason='source_stale')]
+
+
+def carry_book(tmp_path, stopped, edit_mode):
+    """Four scenes with the carry queued (new memory of scene 1) or stopped; the editor role works in `edit_mode`."""
+    if stopped:
+        repo, story, scenes = stopped_book(tmp_path)
+    else:
+        repo, story, scenes = failed_book(tmp_path, 4)
+        approve_links(repo, story, scenes)
+    role = RoleSettings(provider=ProviderSettings(model='editor'), edit_mode=edit_mode)
+    save_role_settings(repo, story.id, 'editor', role, repo.get_story(story.id).revision)
+    return repo, story, scenes
+
+
+def editor_request(story, scene, way):
+    if way == 'edit_loop':
+        return RunRequest(story_id=story.id, scene_id=scene.id, mode='edit_loop')
+    return RunRequest(story_id=story.id, scene_id=scene.id, mode='stage', stage='edit')
+
+
+@pytest.mark.parametrize('stopped', [False, True])
+@pytest.mark.parametrize('way', ['stage', 'edit_loop'])
+@pytest.mark.parametrize('edit_mode', ['diff', 'patches'])
+def test_errors_only_editors_ignore_the_carry(tmp_path, edit_mode, way, stopped):
+    repo, story, scenes = carry_book(tmp_path, stopped, edit_mode)
+    result = preview(repo, editor_request(story, scenes[3], way))
+    assert (result['ready'], result['reason'], result.get('reason_code')) == (True, None, None)
+
+
+@pytest.mark.parametrize('way', ['stage', 'edit_loop'])
+def test_the_prose_editor_still_waits_for_a_moving_carry(tmp_path, way):
+    repo, story, scenes = carry_book(tmp_path, False, 'prose')
+    result = preview(repo, editor_request(story, scenes[3], way))
+    assert (result['ready'], result['reason'], result['reason_code']) == (False, CARRY_PENDING, 'carry_pending')
+
+
+@pytest.mark.parametrize('way', ['stage', 'edit_loop'])
+def test_the_prose_editor_still_waits_for_a_stopped_carry(tmp_path, way):
+    repo, story, scenes = carry_book(tmp_path, True, 'prose')
+    result = preview(repo, editor_request(story, scenes[3], way))
+    assert (result['ready'], result['reason'], result['reason_code']) == (
+        False, CARRY_BLOCKED.replace('{p0}', scenes[1].title), 'carry_blocked')
+
+
+@pytest.mark.parametrize('way', ['stage', 'edit_loop'])
+def test_an_errors_only_scene_of_a_prose_story_ignores_the_carry(tmp_path, way):
+    repo, story, scenes = carry_book(tmp_path, True, 'prose')
+    repo.update_scene_stylist_mode(scenes[3].id, 'errors', repo.get_scene(scenes[3].id).revision)
+    result = preview(repo, editor_request(story, scenes[3], way))
+    assert (result['ready'], result['reason'], result.get('reason_code')) == (True, None, None)
+
+
+@pytest.mark.parametrize('editor_loop', [False, True])
+def test_resuming_a_scene_run_at_its_editor_still_waits(tmp_path, editor_loop):
+    repo, story, scenes = carry_book(tmp_path, True, 'diff')
+    request = RunRequest(story_id=story.id, scene_id=scenes[3].id, mode='scene', edit_workflow='loop' if editor_loop else 'single')
+    extra = {'editor_loop': True} if editor_loop else {}
+    run = stored_run(repo, story, request, [task('edit', scenes[3], **extra)], 0, 'failed')
+    result = pending_preview(repo, run)
+    assert (result['ready'], result['reason'], result['reason_code']) == (
+        False, CARRY_BLOCKED.replace('{p0}', scenes[1].title), 'carry_blocked')
+
+
+def test_resuming_a_diff_loop_ignores_the_carry(tmp_path):
+    repo, story, scenes = carry_book(tmp_path, True, 'diff')
+    request = editor_request(story, scenes[3], 'edit_loop').model_copy(update={'edit_pass_limit': 2})
+    run = stored_run(repo, story, request, [], 0, 'failed')
+    result = pending_preview(repo, run)
+    assert (result['ready'], result['reason'], result.get('reason_code')) == (True, None, None)

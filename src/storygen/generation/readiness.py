@@ -74,15 +74,37 @@ RETRIED_STAGES=frozenset({'prepare','brief','draft','edit','memory'})
 RETRIED_MODES=frozenset({'stage','scene','remaining','rebuild_memory','prepare'})  # the modes whose tasks are those stages
 
 
-def preview(repo, request, view=None, spent=()):
+def _editor_waits(view, request, settings) -> bool:
+    """Editor-during-carry design §2: whether this editor run (`stage=edit` or `edit_loop`) waits for a memory carry, that is
+    reads the memory: only the effective mode `prose` does (errors-only and outline scenes go through `diff`). Every other
+    run waits; so does one whose editor role or scene is missing, for the checks that name that."""
+    if not (request.mode=='edit_loop' or (request.mode=='stage' and request.stage=='edit')):return True
+    scene=view.scenes.get(request.scene_id) if request.scene_id else None
+    if scene is None or 'editor' not in settings:return True
+    from .outline_edit import editor_settings_for
+    return editor_settings_for(scene,settings['editor']).edit_mode=='prose'
+
+
+def _carry_refusal(repo, story_id, scene_id):
+    """The refusal of a scene that waits for the memory carry (`reason_code` `carry_pending` or `carry_blocked`), else None."""
+    from ..memory.carry import carry_blocks, carry_refused
+    view=repo.context_view(story_id)
+    if not carry_blocks(view,scene_id):return None
+    refused=carry_refused(view,scene_id)
+    return dict(ready=False,reason=str(refused),reason_code=refused.code,roles={},calls=0,evaluator=None)
+
+
+def preview(repo, request, view=None, spent=(), editor_waits=None):
     """The run preflight; `auto_retries` — the automatic retries its `calls` bound includes (0 outside the main loop).
-    `spent` — the targets whose retry is gone (`Run.auto_retried`), for the first task of a resume."""
-    result=_preview(repo,request,view,spent)
+    `spent` — the targets whose retry is gone (`Run.auto_retried`), for the first task of a resume. `editor_waits` — True
+    for a resume of a `scene`/`remaining` run whose edit task is previewed as a stage: it keeps the carry wait whatever
+    the editor mode (the rule follows the original request mode)."""
+    result=_preview(repo,request,view,spent,editor_waits)
     result.setdefault('auto_retries',0)
     return result
 
 
-def _preview(repo, request, view=None, spent=()):
+def _preview(repo, request, view=None, spent=(), editor_waits=None):
     if getattr(request,'edit_pass_limit',None) is None:
         from .edit_pass import resolve_edit_pass_limit
         request=resolve_edit_pass_limit(repo,request)
@@ -112,7 +134,8 @@ def _preview(repo, request, view=None, spent=()):
     if request.mode in {'rewrite','edit_loop'} and request.scene_id:
         from ..memory.carry import carry_blocks, carry_refused
         carry_view=view if view is not None else repo.context_view(request.story_id)
-        if carry_blocks(carry_view,request.scene_id):
+        if editor_waits is None:editor_waits=_editor_waits(carry_view,request,get_role_settings(repo,request.story_id))
+        if editor_waits and carry_blocks(carry_view,request.scene_id):
             refused=carry_refused(carry_view,request.scene_id)
             return dict(ready=False,reason=str(refused),reason_code=refused.code,roles={},calls=0,evaluator=None)
     if request.mode=='rewrite':
@@ -180,7 +203,8 @@ def _preview(repo, request, view=None, spent=()):
                 if decision=='skip':
                     skipped.add(target.id)
                     outline_notes.append(f'Сцена {target.position+1}: текст автора — завдання й чернетку пропущено')
-        if view is not None:
+        if editor_waits is None:editor_waits=view is None or _editor_waits(view,request,settings)
+        if view is not None and editor_waits:
             # MEMORY-CARRY: model stages wait while the memory of the scene, or the one it extends, is still to be carried.
             from ..memory.carry import carry_blocks, carry_refused, carry_waits_outside
             if request.mode=='rebuild_memory':  # design 2026-12-20 carry-rebuild: a wait on an earlier target is no wait
@@ -429,6 +453,10 @@ def _pending_preview(repo,run):
         return readiness(repo,run.request)
     if run.request.mode=='edit_loop':
         from .editor_loop import readiness
+        scene_id=run.request.scene_id
+        if scene_id and _editor_waits(repo.context_view(run.story_id),run.request,get_role_settings(repo,run.story_id)):
+            refused=_carry_refusal(repo,run.story_id,scene_id)
+            if refused is not None:return refused
         return readiness(repo,run.request,run)
     if run.request.mode=='classify':
         from .edit_classification import readiness
@@ -452,11 +480,15 @@ def _pending_preview(repo,run):
         from ..characters.extract_plan import NO_BUDGET_LIMIT
         if first.get('editor_loop'):
             from .editor_loop import readiness
+            # The edit task of a scene/remaining run waits for the carry whatever the editor mode.
+            refused=_carry_refusal(repo,run.story_id,first['scene_id']) if first.get('scene_id') else None
+            if refused is not None:return refused
             result=readiness(repo,run.request,run)
             if not result['ready'] and result['reason']!=NO_BUDGET_LIMIT:return result  # a missing limit is raised below, over the whole tail's price
         elif first['stage'] not in {'evaluate','place_setting'}:  # LOCATION-ENTRIES: place_setting is checked in the loop
             request=run.request.model_copy(update={'mode':'prepare' if first['stage']=='prepare' else 'stage','stage':None if first['stage']=='prepare' else first['stage'],'scene_id':first.get('scene_id')})
-            result=preview(repo,request,spent=run.auto_retried)
+            # The carry rule follows the original request: the edit task of a scene/remaining run waits for the carry.
+            result=preview(repo,request,spent=run.auto_retried,editor_waits=True if run.request.mode in {'scene','remaining'} else None)
             if not result['ready'] and result['reason']!=NO_BUDGET_LIMIT:return result
         settings=get_role_settings(repo,run.story_id)
         result.update(roles={},calls=0,auto_retries=0,evaluator=None)
