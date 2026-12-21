@@ -10,6 +10,13 @@
             "shell": "bash",
             "timeout": 120,
             "statusMessage": "check_docs.py перед комітом"
+          },
+          {
+            "type": "command",
+            "command": "python \"$CLAUDE_PROJECT_DIR/.claude/hooks/gate_queue.py\"",
+            "shell": "bash",
+            "timeout": 2820,
+            "statusMessage": "черга гейта: чекаю на інший повний прогін"
           }
         ]
       }

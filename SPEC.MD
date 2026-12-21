@@ -195,6 +195,7 @@ Storygen автоматизує створення українського оп
 - [SPEC-SECTIONS — Специфікація розділами](docs/spec-sections/SPEC-SECTIONS.md)
 - [DOCS-STATUS — Датоване свідчення виконання](docs/spec-sections/DOCS-STATUS.md)
 - [DEV-TMP — Тимчасові файли розробки й щоденне прибирання](docs/spec-sections/DEV-TMP.md)
+- [DEV-GATE-QUEUE — Черга повних прогонів тестів у Claude Code](docs/spec-sections/DEV-GATE-QUEUE.md)
 - [CI-SMOKE — Базовий CI для гілок зі змінами коду](docs/spec-sections/CI-SMOKE.md)
 - [EDIT-SENTENCE-GROUPS — Одна група прийняття на речення](docs/spec-sections/EDIT-SENTENCE-GROUPS.md)
 - [REVIEW-BULK-SELECT — Пакетні позначки в перегляді правок](docs/spec-sections/REVIEW-BULK-SELECT.md)
