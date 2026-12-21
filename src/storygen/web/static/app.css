@@ -525,8 +525,11 @@ pre { white-space: pre-wrap; overflow-wrap: anywhere; font: 14px/1.7 var(--font-
 /* R20-WORKSPACE-S03: the status row and the consequence note scroll under the material. */
 .workspace-hint-info { margin: 0.75rem 0 0; color: var(--text-secondary); font-size: 0.8125rem; }
 #workspace-material ~ .workspace-status-row { margin-top: 0.75rem; padding-top: 0.75rem; border-top: 1px solid var(--border-color); }
-.workspace-pinned-notes { display: flex; flex-wrap: wrap; align-items: center; gap: 0.25rem 0.75rem; }
-.workspace-pinned-notes:not(:has(> :not([hidden]))) { display: none; }
+/* One line of #workspace-hint (its margin, font size and the body line height) is always reserved, so the editor does not
+   move when a one-line reason goes away; full screen gives the empty line back to the editor. */
+.workspace-pinned-notes { display: flex; flex-wrap: wrap; align-items: center; gap: 0.25rem 0.75rem; min-height: calc(0.5rem + 1.6 * 0.8125rem); }
+#workspace.focus-mode .workspace-pinned-notes { min-height: 0; }
+#workspace.focus-mode .workspace-pinned-notes:not(:has(> :not([hidden]))) { display: none; }
 .workspace-pinned-notes > p { margin: 0.5rem 0 0; }
 .run-jump { color: var(--warning); font-weight: 600; font-size: 0.875rem; white-space: nowrap; }
 .run-jump[hidden] { display: none; }
