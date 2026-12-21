@@ -568,7 +568,7 @@ def test_resume_preview_names_the_carry_code(tmp_path):
 
 
 @pytest.mark.req('VALID-MEMORY')
-def test_a_rewrite_behind_a_failed_carry_names_the_blocked_code(tmp_path):
+def test_author_runs_behind_a_failed_carry_name_the_blocked_code(tmp_path):
     from storygen.memory.carry import CARRY_BLOCKED
     repo, story, scenes = failed_book(tmp_path, 4)
     run_carries(repo, story.id)
