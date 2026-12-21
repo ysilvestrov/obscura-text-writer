@@ -32,14 +32,16 @@ export function externalNotice(state){
 
 // UI-002: the materials in the order they are made; each one is written from those before it.
 const ORDER=['plan','brief','draft','prose','memory'];
-const sameMaterial=(a,b,mode)=>(a.heads?.[mode]??null)===(b.heads?.[mode]??null)&&(mode!=='plan'||a.beats===b.beats);
+// A plan may have no version and so no head (renumbering changes its text alone), so its text is compared as well.
+export const sameMaterial=(a,b,mode)=>(a.heads?.[mode]??null)===(b.heads?.[mode]??null)&&(mode!=='plan'||a.beats===b.beats);
 
 // UI-002-S04/S05: the scene moved on, but not in anything the open buffer rests on, so the buffer takes the new scene
 // copy (its revision) and keeps the text. A clean buffer rests on its own material only (a reload would give the same
 // text); unsaved text also rests on the materials before it, so a new brief still stops a draft written over the old one.
 export function adoptsScene(state,latest,ghostOpen){
   if(!latest||!state.scene||latest.id!==state.scene.id||!(latest.revision>state.scene.revision))return false;
-  if(state.externalChange||state.saving||ghostOpen||state.bufferOrigin!=='current')return false;
+  // A save in flight does not matter: it has sent its own revision, and its answer replaces the scene copy anyway.
+  if(state.externalChange||ghostOpen||state.bufferOrigin!=='current')return false;
   if(state.mode==='review')return !state.dirty;
   const own=ORDER.indexOf(state.mode);
   if(own<0)return false;

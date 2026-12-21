@@ -109,9 +109,10 @@ console.log('story ok');
   // The same or an older copy, another scene, no scene.
   assert.deepEqual([{...next,revision:2},{...next,revision:1},{...next,id:'b'},undefined].map(latest=>adoptsScene(plan,latest,false)),[false,false,false,false]);
   assert.equal(adoptsScene(buffer('plan',{scene:null}),next,false),false);
-  // A change made elsewhere, a save in flight, a rewrite from memory and any buffer that is not current keep their own rules.
+  // A save in flight has sent its own revision: the refresh that ends it may already bring the run's next stage.
+  assert.equal(adoptsScene(buffer('plan',{saving:true}),next,false),true);
+  // A change made elsewhere, a rewrite from memory and any buffer that is not current keep their own rules.
   assert.equal(adoptsScene(buffer('plan',{externalChange:true}),next,false),false);
-  assert.equal(adoptsScene(buffer('plan',{saving:true}),next,false),false);
   assert.equal(adoptsScene(buffer('draft'),next,true),false);
   assert.deepEqual(['history','loading','failed'].map(bufferOrigin=>adoptsScene(buffer('plan',{bufferOrigin}),next,false)),[false,false,false]);
   assert.equal(adoptsScene(buffer('blueprint'),next,false),false);
