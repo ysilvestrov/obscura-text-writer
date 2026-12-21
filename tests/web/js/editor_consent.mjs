@@ -29,9 +29,10 @@ const stopped=fingerprint=>({ready:false,can_confirm:true,reason:'Поперед
   memory_review:review(fingerprint),carry_blocked_scene:'Ранок біля річки'});
 const plain=()=>({ready:true,calls:2,edit_pass_limit:2,roles:{editor:{provider:'local',model:'fake'}},warnings:[]});
 const server={operation:stopped(SHOWN),refusal:null};
-const posts=[];
+const posts=[],previews=[];
 const state={storyId:'s',scene:{id:'c',heads:{draft:'d'}},mode:'draft',bufferEpoch:1,dirty:false,saving:false,workspaceRuns:[]};
 globalThis.fixture={state,refresh:async()=>{},loadBuffer(){},textEditor:{onInput(){}},notice(){},json:(method,body)=>({method,body}),api:async(url,options)=>{
+  if(url.includes('/readiness'))previews.push(new URL(url,'http://obscura').searchParams);
   if(url.includes('/readiness'))return {operations:{edit_loop:server.operation,scene:server.operation,remaining:server.operation}};
   if(url.endsWith('/runs')&&url!=='/api/runs')return {runs:[]};
   assert.equal(url,'/api/runs');
@@ -47,7 +48,7 @@ source=source.replace(/from '(\.\/[^']+)'/g,(_,path)=>'from '+JSON.stringify(new
 await import('data:text/javascript;base64,'+Buffer.from(source).toString('base64'));
 const {invokeWorkspaceCommand}=await import(new URL('workspace-commands.js',base));
 const {confirmationText,editorLoopOperation}=await import(new URL('run-readiness.js',base));
-const {setLocale}=await import(new URL('i18n.js',base));
+const {setLocale,diagnostic}=await import(new URL('i18n.js',base));
 const run=options=>invokeWorkspaceCommand('run',options);
 
 const UK='Перенос пам’яті зупинився на сцені «Ранок біля річки». Редактор візьме стару пам’ять сцени 12: зміни в ранніх сценах він може не врахувати. Версії джерел відрізняються: 3. Тексти справді змінено: 1.\n'
@@ -66,7 +67,8 @@ const scenarios={
   text_en(){
     setLocale('en');
     assert.equal(confirmationText(editorLoopOperation(stopped(SHOWN))),EN);
-    assert.match(confirmationText({...plain(),warnings:['Джерело: поточна проза.']}),/\nWarnings:\nSource: current prose\.\n/);
+    assert.equal(confirmationText({...plain(),warnings:['Джерело: поточна проза.']}),
+      'Up to 2 model calls planned.\neditor: local / fake\nWarnings:\nSource: current prose.\nStart?');
   },
   text_memory(){
     // The memory stage has no stop scene: its consent is the one it had.
@@ -82,6 +84,23 @@ const scenarios={
     await run({mode:'edit_loop'});
     assert.deepEqual(prompts,[UK,UK]);
     assert.deepEqual(posts.map(post=>[post.mode,post.memory_approval,post.editor_source_head]),[['edit_loop',SHOWN,'draft'],['edit_loop',SHOWN,'draft']]);
+  },
+  async prose_button(){
+    // «Редагувати поточну прозу» (workspace-route.js, #workspace-edit-prose) starts the loop with these options, not as the
+    // main action: the same question, and the current prose as the source of the preview and of the run.
+    Object.assign(state,{mode:'prose',scene:{id:'c',heads:{draft:'d',prose:'p'}}});
+    server.operation={...stopped(SHOWN),warnings:['Джерело: поточна проза.']};
+    previews.length=0;
+    await run({mode:'edit_loop',editor_source_head:'prose',editor_source_version_id:'p'});
+    assert.deepEqual(prompts,[UK.replace('Джерело: чернетка.','Джерело: поточна проза.')]);
+    assert.deepEqual(previews.map(query=>[query.get('operation'),query.get('editor_source_head'),query.get('editor_source_version_id')]),[['edit_loop','prose','p']]);
+    assert.deepEqual(posts.map(post=>[post.mode,post.memory_approval,post.editor_source_head,post.editor_source_version_id]),[['edit_loop',SHOWN,'prose','p']]);
+  },
+  refusal_en(){
+    // The notice translates the server's refusal of a consent for other data (api.js::notice).
+    setLocale('en');
+    assert.equal(diagnostic('Некоректні дані: Дані змінилися після підтвердження пам’яті; перегляньте їх заново'),
+      'Invalid data: Data changed after memory approval; review it again');
   },
   async decline(){
     answer=()=>false;

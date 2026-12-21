@@ -77,7 +77,7 @@ test('data changed behind the open dialog is refused on the screen and asked aga
   expect((await request.post(`/api/scenes/${earlier.id}/prose`,{data:{text:'Олена стояла біля вікна.',expected_revision:earlier.revision}})).status()).toBe(200);
   const after=await fingerprint(request,f,scene);
   await answer(page,'Підтвердити');
-  await expect(page.locator('#notice')).toContainText('Дані змінилися після підтвердження пам’яті; перегляньте їх заново');
+  await expect(page.locator('#notice .notice-message')).toHaveText('Некоректні дані: Дані змінилися після підтвердження пам’яті; перегляньте їх заново');
   await expect(primary).toBeEnabled();
   expect(starts.map(start=>start.memory_approval)).toEqual([before]);
 
@@ -101,6 +101,7 @@ test('the runs panel asks the same question as the main action',async({page,requ
   await expect(dialogOf(page).locator('#app-dialog-message')).toHaveText(consent(0,0));
   await answer(page,'Скасувати');
   await expect(dialogOf(page)).toBeHidden();
+  await expect(button).toBeEnabled();
   expect(starts).toEqual([]);
 });
 

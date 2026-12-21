@@ -286,7 +286,12 @@ async function start(mode,stage,options={}){
   if(options.primary){if(!tabId||!setPendingPrimary({requestId,request,storageKey:key,cancelled:false}))throw new Error(t('workspace.storage_required'));options.signal?.addEventListener('abort',()=>{const pending=pendingPrimary();if(pending?.requestId===requestId)setPendingPrimary({...pending,cancelled:true})},{once:true})}
   let run;
   try{primaryPosting=!!options.primary;run=await api('/api/runs',json('POST',{request_id:requestId,request}))}
-  catch(error){if(request.memory_approval&&error.status>=400&&error.status<500)scheduleReadiness();/* a refused consent: the preview on the page is out of date */if(options.primary){if(error.status>=400&&error.status<500&&error.status!==408){setPendingPrimary(null);storage.removeItem(key);throw error}const found=(state.workspaceRun?.request_id===requestId?state.workspaceRun:null)||await reconcilePrimary().catch(()=>null);if(found){storage.removeItem(key);return found}throw new Error(t('workspace.pending_unknown'))}throw error}
+  catch(error){
+    const refused=error.status>=400&&error.status<500;
+    if(refused&&request.memory_approval)scheduleReadiness();  // a refused consent: the preview on the page is out of date
+    if(options.primary){if(refused&&error.status!==408){setPendingPrimary(null);storage.removeItem(key);throw error}const found=(state.workspaceRun?.request_id===requestId?state.workspaceRun:null)||await reconcilePrimary().catch(()=>null);if(found){storage.removeItem(key);return found}throw new Error(t('workspace.pending_unknown'))}
+    throw error;
+  }
   finally{primaryPosting=false}
   storage.removeItem(key);await options.onCreated?.(run);if(options.primary)setPendingPrimary(null);await follow(run,{reveal:true,scroll:!options.primary});return active;
 }
