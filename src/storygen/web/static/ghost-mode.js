@@ -1,6 +1,6 @@
 // Ghost Mode (#55): rewrite the current AI draft from memory, block by block.
 // At any moment the author either reads the AI block (before typing, or while holding Tab / the Peek button) or writes.
-import {t,uiText,uiAttr,diagnostic} from './i18n.js';
+import {t,msg,uiText,uiAttr,diagnostic} from './i18n.js';
 import {api,json,notice} from './api.js';
 import {state,refresh} from './editor.js';
 import {liveScene} from './workspace-status.js';
@@ -8,6 +8,7 @@ import {confirmDialog} from './dialogs.js';
 import {createTextEditor} from './text-editor.js';
 import {invokeWorkspaceCommand,registerWorkspaceCommand} from './workspace-commands.js';
 import * as model from './ghost-session.js';
+import {captureState,choseOther,refusalReason} from './action-refusal.js';
 import {startGhostLink,ghostLinkRefusal,clearGhostLink,sameDraftBuffer} from './ghost-link.js';
 
 const entry=document.querySelector('#ghost-entry'),root=document.querySelector('#ghost-mode');
@@ -179,13 +180,18 @@ if(entry&&root){
   registerWorkspaceCommand('open-ghost',()=>open());
   async function open(){
     if(!active()||state.dirty||state.saving)return;
-    const scene=state.scene;
+    const scene=state.scene,captured=captureState(state);
+    // The newest known head: the buffer may still hold the previous draft while a newer one loads.
+    const head=()=>liveScene(state.scene,state.view?.scenes)?.heads?.draft,source=head();
     try{
       const resumeId=model.findSession(storage,scene.id);
-      const draftId=resumeId||scene.heads.draft;
+      const draftId=resumeId||source;
       const material=await api('/api/versions/'+draftId);
       // The author may have moved to another scene or started editing while the version loaded.
-      if(!sameDraftBuffer(scene.id,state)||state.scene.heads?.draft!==scene.heads.draft)return;
+      // Their own newer choice, even back to this draft, drops this request in silence; any other change is named.
+      if(choseOther(state,captured))return;
+      const reason=refusalReason(state,captured,{fields:['sceneId','mode'],changed:!sameDraftBuffer(scene.id,state)||head()!==source});
+      if(reason){notice(msg(reason),'warning');return}
       if(!material.version.complete||material.version.kind!=='draft')throw new Error(t('ghost.invalid_source'));
       session=(resumeId&&model.loadSession(storage,scene.id,resumeId))||model.createSession({sceneId:scene.id,draftId,format:material.version.content_format,text:material.text,minChars:material.version.draft_form==='outline'?0:undefined});
       if(!session.blocks.some(b=>b.kind==='text'))throw new Error(t('ghost.empty_draft'));
@@ -236,16 +242,24 @@ if(entry&&root){
   const link=startGhostLink();
   if(link){
     clearGhostLink();
+    let opened=false;
+    const stop=()=>{for(const event of ['editor-state-changed','story-refreshed'])document.removeEventListener(event,waitForDraft);};
     const waitForDraft=()=>{
-      if(state.scene&&state.scene.id!==link.sceneId){document.removeEventListener('editor-state-changed',waitForDraft);return;}
+      // The page opens the scene of the address when the book has it; another scene first, or none, means it has not.
+      if(state.scene?.id===link.sceneId)opened=true;
+      else if(state.scene||state.view&&!state.view.scenes.length){
+        stop();
+        if(!opened&&!state.view?.scenes?.some(scene=>scene.id===link.sceneId))notice(t('ghost.link_refused',{p0:t('ghost.link_no_scene')}),'error');
+        return;
+      }
       if(state.scene?.id!==link.sceneId||state.mode!=='draft'||state.saving||state.loading||state.loadFailed)return;
-      document.removeEventListener('editor-state-changed',waitForDraft);
+      stop();
       const headDraft=state.scene.heads?.draft||null;
       const reason=ghostLinkRefusal({hasDraft:!!headDraft,history:state.bufferOrigin==='history',dirty:state.dirty,saving:state.saving,
         headDraft,expectedDraftId:link.draftId,resumeDraftId:model.findSession(storage,state.scene.id)});
       if(reason)notice(t('ghost.link_refused',{p0:t('ghost.link_'+reason)}),'error');
       else void open();
     };
-    document.addEventListener('editor-state-changed',waitForDraft);
+    for(const event of ['editor-state-changed','story-refreshed'])document.addEventListener(event,waitForDraft);
   }
 }

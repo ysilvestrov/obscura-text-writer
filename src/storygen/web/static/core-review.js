@@ -25,23 +25,27 @@ export function coreReviewModel(review,edits=[]){
 }
 
 // Navigation guard shared with the workspace: unsaved table edits or a core review draft need the same confirmation.
-export async function confirmUnsaved(state,ask,message){
+// `refuse` runs after the answer: its reason is shown and the navigation stops (UI-APP-DIALOGS-S02). The core draft stays:
+// the caller discards it only when the material is really replaced (discardCoreDraft), so a later refusal loses nothing.
+export async function confirmUnsaved(state,ask,message,{refuse,notice}={}){
   const core=!!state.coreReview?.dirty();
   // Name the core panel: its draft is easy to forget once the text or the memory selection is saved.
   const question=core?(state.dirty?message+'\n':'')+t('memory.core_draft_unsaved'):message;
   if((state.dirty||core)&&!await ask(question))return false;
-  if(core)state.coreReview.discard();
+  const reason=refuse?.()??null;
+  if(reason){notice(msg(reason),'warning');return false}
   return true;
 }
+export function discardCoreDraft(state){if(state.coreReview?.dirty())state.coreReview.discard()}
 
-export function installCoreReview({container,api,json,notice,refresh}){
+export function installCoreReview({container,api,json,notice,refresh,onEdit=()=>{}}){
   const node=(tag,render,className)=>{const n=document.createElement(tag);if(render)uiText(n,'textContent',render);if(className)n.className=className;return n;};
   const plain=(tag,text,className)=>{const n=document.createElement(tag);n.textContent=text;if(className)n.className=className;return n;};
   const action=(render,onclick,className='secondary')=>{const b=node('button',render,className);b.type='button';b.onclick=onclick;return b;};
   container.className='core-review';
   let sceneId=null,review=null,edits=[],quoteScenes=new Map(),busy=false,inflight=0,token=0,quietOpen=false,entry=null,scenes=null,message=null;
-  const setEdit=edit=>{edits=[...edits.filter(e=>editKey(e)!==editKey(edit)),edit];};
-  const dropEdit=key=>{edits=edits.filter(e=>editKey(e)!==key);quoteScenes.delete(key);};
+  const setEdit=edit=>{edits=[...edits.filter(e=>editKey(e)!==editKey(edit)),edit];onEdit();};
+  const dropEdit=key=>{edits=edits.filter(e=>editKey(e)!==key);quoteScenes.delete(key);onEdit();};
 
   function draftLine(row){
     const edit=row.edit;if(!edit)return null;
@@ -97,7 +101,7 @@ export function installCoreReview({container,api,json,notice,refresh}){
     const name=`core-quote-${current.id}`,options=[];
     const choice=(value,label,checked,onPick)=>{
       const wrap=node('label',null,'core-review-fragment'),input=document.createElement('input');
-      input.type='radio';input.name=name;input.value=value;input.checked=checked;input.onchange=()=>{if(input.checked){onPick();hint();}};
+      input.type='radio';input.name=name;input.value=value;input.checked=checked;input.onchange=()=>{if(input.checked){onPick();onEdit();hint();}};
       wrap.append(input,label);options.push(wrap);
     };
     const hint=()=>{current.hint.hidden=current.quote!==null;};
@@ -114,6 +118,7 @@ export function installCoreReview({container,api,json,notice,refresh}){
     const valueLabel=node('label',()=>t(row.kind==='slot'?"m_2178c46a2715":"m_50916ca6edb7"));
     const value=document.createElement('textarea');value.rows=2;
     value.value=row.edit&&row.edit.action!=='keep'?row.edit.text:(row.kind==='slot'?row.after:row.resolution)||'';
+    value.oninput=()=>onEdit();
     valueLabel.append(value);
     const sceneLabel=node('label',()=>t("m_2ad164570ac4")),scene=document.createElement('select');sceneLabel.append(scene);
     const search=document.createElement('input');search.type='search';

@@ -103,12 +103,18 @@ if(host){
     if(buffer.dirty&&!force)return;
     const before=buffer.epoch;
     if(buffer.dirty&&force&&!await confirmDialog(t("m_283c542f3d8f")))return;
-    if(buffer.saving||buffer.epoch!==before)return;
+    // UI-APP-DIALOGS-S02: the cards changed behind the question; only a forced reload asks one.
+    const refused=buffer.saving?'m_cbac60d6d919':buffer.epoch!==before?'action.material_changed':null;
+    if(refused){notice(msg(refused),'warning');return}
     const epoch=buffer.epoch,token=buffer.beginLoad();
     try{
       const data=await api(url());
       if(force&&epoch===buffer.epoch)buffer.dirty=false;
-      if(!buffer.loaded(data,token))return;
+      if(!buffer.loaded(data,token)){
+        // Edited while the forced reload was reading; an answer replaced by a newer load or a save stays silent.
+        if(force&&buffer.dirty&&!buffer.saving)notice(msg("m_185b792f5bf8"),'warning');
+        return;
+      }
       metadata=data;uiText(status,"textContent",()=>(data.warnings.map(diagnostic).join(' ')||t("m_32af7a849848")));source.hidden=!data.source;uiText(sourceText,"textContent",()=>(data.source?.text||''));
       const selected=previewScene.value;previewScene.replaceChildren();
       for(const scene of data.scenes){const opt=document.createElement('option');opt.value=scene.id;uiText(opt,"textContent",()=>(`${scene.position+1}. ${scene.title}`));previewScene.append(opt)}

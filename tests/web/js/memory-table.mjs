@@ -7,7 +7,7 @@ class Element{
   replaceChildren(...items){this.children=items;}
   setAttribute(k,v){this[k]=v;}
   addEventListener(name,fn){this.listeners[name]=fn}
-  showModal(){queueMicrotask(()=>this.children.at(-1).children[0].onclick())}
+  showModal(){queueMicrotask(()=>this.children.at(-1).children[globalThis.dialogAnswer||0].onclick())}
   close(){this.listeners.close?.()}
   remove(){}
   focus(){globalThis.focusedNode=this}
@@ -29,12 +29,13 @@ const factPuts=[],notices=[];let factGate=null,factFail=false;
 const api=async(url,options)=>{
   if(options&&url.includes('/memory-facts/')){factPuts.push({url,body:options.body});if(factGate)await factGate;if(factFail)throw Error('Конфлікт фактів');return {revision:options.body.expected_revision+1};}
   if(options){sent=options.body;if(hold)await new Promise(resolve=>release=resolve);if(fail)throw Error('Конфлікт');return {...response,rows:[{...response.rows[0],forward:false}]};}
+  if(readGate)await readGate;
   return {...response,scene:state.scene};
 };
 const tableModule=await import(pathToFileURL(process.argv[2]+'/src/storygen/web/static/memory-table.js'));
 const {installMemoryTable}=tableModule;
-let refreshed=0;
-const memory=installMemoryTable({state,api,json:(method,body)=>({method,body}),notice:text=>notices.push(String(text)),refresh:async()=>{refreshed++;},loadBuffer:()=>{}});
+let refreshed=0,readGate=null;const loads=[];
+const memory=installMemoryTable({state,api,json:(method,body)=>({method,body}),notice:text=>notices.push(String(text)),refresh:async()=>{refreshed++;},loadBuffer:scene=>loads.push(scene.id)});
 document.dispatchEvent(new CustomEvent('editor-state-changed'));await tick();
 const panel=nodes['#memory-view'],body=panel.children[6].children[0].children[2];
 assert.equal(nodes['#editor'].hidden,true);assert.equal(memory.active(),true);
@@ -147,6 +148,28 @@ for(const [n,failing] of [[1,false],[2,false],[2,true]]){
 const saved=state.view,savedScene=state.scene;state.view=null;state.scene={...state.scene,id:'s',position:0,title:'Початок'};state.bufferEpoch++;state.dirty=false;document.dispatchEvent(new CustomEvent('editor-state-changed'));await tick();
 assert.ok(sceneFilter.children.some(o=>o.value==='s2'&&String(o.textContent)==='2. Друга'),'A scene known only by its records is in the filter');
 sceneFilter.value='s2';sceneFilter.onchange();assert.ok(factTexts().includes('Млин'));state.view=saved;state.scene=savedScene;sceneFilter.value='';sceneFilter.onchange();
+// UI-APP-DIALOGS-S02: «Оновити таблицю» and the JSON switch name why they did nothing.
+{
+  const UNSAVED='Спершу збережіть правки',CHANGED='Матеріал змінився, поки дія готувалася. Дію не виконано.';
+  const [toggle,reload]=panel.children[1].children,pick=()=>factRow(0).children[0].children[0];
+  const gate=()=>{let open;readGate=new Promise(resolve=>{open=resolve});return ()=>{readGate=null;open();}};
+  state.dirty=false;state.bufferEpoch++;document.dispatchEvent(new CustomEvent('editor-state-changed'));await tick();
+  // A choice made while the reload reads survives it.
+  let open=gate(),reading=reload.onclick();await tick();
+  pick().checked=false;pick().onchange();assert.equal(state.dirty,true);
+  notices.length=0;open();await reading;
+  assert.deepEqual(notices,[UNSAVED]);assert.deepEqual(loads,[]);assert.equal(pick().checked,false);assert.equal(state.dirty,true);
+  // The author moved on: the late answer is dropped in silence.
+  globalThis.dialogAnswer=1;open=gate();reading=reload.onclick();await tick();await tick();state.choice=(state.choice||0)+1;
+  notices.length=0;open();await reading;assert.deepEqual(notices,[]);assert.deepEqual(loads,[]);
+  // The table moved behind the question of the JSON switch: nothing switches, the selection stays.
+  const answer=toggle.onclick();state.scene={...state.scene,heads:{...state.scene.heads,memory:'other'}};await answer;
+  assert.deepEqual(notices,[CHANGED]);assert.equal(memory.active(),true);assert.equal(state.dirty,true);
+  state.scene={...state.scene,heads:{...state.scene.heads,memory:'m'}};
+  // The agreed reload goes through.
+  notices.length=0;await reload.onclick();assert.deepEqual(notices,[]);assert.deepEqual(loads,[state.scene.id]);
+  globalThis.dialogAnswer=0;state.dirty=false;
+}
 const {setLocale:locale,diagnostic:shown}=await import(pathToFileURL(process.argv[2]+'/src/storygen/web/static/i18n.js').href);
 locale('en');assert.equal(shown('Факт'),'Fact');assert.equal(shown('Стан персонажа'),'Character state');assert.equal(shown('Сюжетна лінія'),'Plot thread');
 state.mode='plan';document.dispatchEvent(new CustomEvent('editor-state-changed'));

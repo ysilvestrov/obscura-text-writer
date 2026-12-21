@@ -9,7 +9,8 @@ import {renderLanguageWarnings} from './copyedits.js';
 import {installMemoryTable} from './memory-table.js';
 import {installBriefEditor} from './brief-editor.js';
 import {briefForSave} from './brief-form.js';
-import {confirmUnsaved} from './core-review.js';
+import {confirmUnsaved,discardCoreDraft} from './core-review.js';
+import {captureState,choseOther,countChoice,newEdits,refusalReason} from './action-refusal.js';
 import {registerWorkspaceCommand} from './workspace-commands.js';
 import {loadBriefMaterial} from './brief-material.js';
 import {openMaterial,materialLabels,fetchMaterial,labelMaterial,markSaveState} from './workspace-transition.js';
@@ -47,21 +48,29 @@ function updateTabs(){
 }
 document.addEventListener('editor-state-changed',updateTabs);
 globalThis.addEventListener?.('resize',()=>{const active=document.querySelector('#mode-tabs [aria-selected="true"]');if(active)revealStageTab(active)});
-async function show(mode,onlyIfChanged=false){
+// UI-APP-DIALOGS-S02: an action refused after the author's intent says why.
+const refuse=reason=>notice(msg(reason),'warning');
+// `chosen`: the author picked the tab; a programmatic show is no choice that would silence an earlier action.
+async function show(mode,onlyIfChanged=false,chosen=false){
   if(state.saving)throw new Error(t("m_cbac60d6d919"));
-  const before={id:state.scene?.id,epoch:state.bufferEpoch,mode:state.mode};
-  if(!await confirmUnsaved(state,confirmDialog,t("m_768dad0572f4")))return;
-  if(state.saving||state.scene?.id!==before.id||state.bufferEpoch!==before.epoch||state.mode!==before.mode)return;
+  const before=captureState(state),asked=state.dirty||!!state.coreReview?.dirty();
+  if(!await confirmUnsaved(state,confirmDialog,t("m_768dad0572f4"),{refuse:()=>refusalReason(state,before,{unsaved:'agreed'}),notice}))return;
+  if(chosen)countChoice(state);
   // WORKSPACE-TRANSITION: a reload of the material already in a current buffer (story-refreshed, UI-002-S02) stays
   // quiet: no «Завантаження…», and typing during the read wins. Any other choice goes through the transition, which
   // loads the material and sets the label and the save state on success.
-  if(mode!==state.mode||state.bufferOrigin!=='current')return void await openMaterial(state.scene,mode);
+  if(mode!==state.mode||state.bufferOrigin!=='current'){discardCoreDraft(state);return void await openMaterial(state.scene,mode)}
   // #105: the brief loader may already have put a newer scene into the buffer than the loaded view holds.
   let scene=newerScene(state.view.scenes.find(s=>s.id===state.scene.id),state.scene);
-  const epoch=state.bufferEpoch;
+  const captured=captureState(state);
   const material=await fetchMaterial(api,loadBriefMaterial,scene,mode);scene=material.scene;
-  if(epoch!==state.bufferEpoch)return;
+  if(state.bufferEpoch!==captured.epoch||newEdits(state,captured)){
+    // Silent unless the author agreed to discard edits for this reload and has chosen nothing else since.
+    if(asked&&!choseOther(state,captured))refuse(refusalReason(state,captured,{unsaved:'agreed'}));
+    return;
+  }
   if(onlyIfChanged&&textEditor.identity().version_id===(material.ref?.id??null))return;
+  discardCoreDraft(state);
   loadBuffer(scene,mode,material.text,'current',material.ref);
   labelMaterial(mode);markSaveState(scene,mode);
 }
@@ -71,7 +80,7 @@ document.querySelector('#mode-tabs').addEventListener('keydown',async event=>{
   const buttons=[...document.querySelectorAll('#mode-tabs button')],index=buttons.indexOf(event.target);
   if(index<0)return;event.preventDefault();
   const next=event.key==='Home'?0:event.key==='End'?buttons.length-1:(index+(event.key==='ArrowRight'?1:-1)+buttons.length)%buttons.length;
-  try{await show(buttons[next].dataset.mode);if(state.mode===buttons[next].dataset.mode)document.querySelector(`#mode-tabs [data-mode="${state.mode}"]`)?.focus?.()}
+  try{await show(buttons[next].dataset.mode,false,true);if(state.mode===buttons[next].dataset.mode)document.querySelector(`#mode-tabs [data-mode="${state.mode}"]`)?.focus?.()}
   catch(error){notice(error.message,'error')}
 });
 registerWorkspaceCommand('save-material',async()=>{
@@ -85,7 +94,7 @@ async function render(){
   if(!state.scene)return;
   closeAcceptancePreview();
   const tabs=document.querySelector('#mode-tabs');tabs.replaceChildren();
-  for(const [mode,label] of labelEntries(labels)){const button=document.createElement('button');button.className='secondary';button.dataset.mode=mode;button.dataset.label=label;uiText(button,"textContent",()=>(label));button.setAttribute('role','tab');button.onclick=()=>show(mode).catch(e=>notice(e.message,'error'));tabs.append(button)}
+  for(const [mode,label] of labelEntries(labels)){const button=document.createElement('button');button.className='secondary';button.dataset.mode=mode;button.dataset.label=label;uiText(button,"textContent",()=>(label));button.setAttribute('role','tab');button.onclick=()=>show(mode,false,true).catch(e=>notice(e.message,'error'));tabs.append(button)}
   updateTabs();
   const store=await storeEdition;
   const data=await api('/api/scenes/'+state.scene.id+'/versions');versions=data.versions;
@@ -101,13 +110,25 @@ async function render(){
   function updateHistory(){const ref=versions.find(v=>v.id===list.value);ghostStats.hidden=!ref?.ghost_rewrite;uiText(ghostStats,'textContent',()=>ghostStatsText(ref?.ghost_rewrite,t));for(const [b,kind]of historyActions){if(kind==='unmark')b.hidden=!unmarkable(ref);/* WORKSPACE-TRANSITION §4: history waits while the material loads */let reason=materialLoadReason(state)||(kind==='unmark'?(state.saving?t("m_1322882bbef7"):state.dirty?t("m_185b792f5bf8"):activeRun()?t("m_9fafcde1c64a"):''):kind==='review-acceptance'?acceptanceReason(state,ref):!ref?t("m_718d25e12548"):state.saving?t("m_1322882bbef7"):kind==='select'&&(ref.stale||!ref.complete||!['edited','manual'].includes(ref.kind))?t("m_63721412ce4c"):kind==='accept'&&(ref.stale||!ref.complete||ref.kind!=='brief')?t("m_90486d14b4ce"):kind==='accept-draft'&&(ref.stale||!ref.complete||ref.kind!=='draft')?t("m_38422659d255"):kind==='language'&&(!['draft','edited','manual'].includes(ref.kind)||state.dirty)?t("m_a2fd74d27993"):kind==='compare'&&!state.scene?.heads.draft?t("m_446a5894c84d"):kind==='compare-current'&&!state.scene?.heads[materialOf(ref)]?t('history.no_head'):kind==='restore'&&state.dirty?t("m_185b792f5bf8"):kind==='restore'&&activeRun()?t("m_9fafcde1c64a"):kind==='restore'&&!ref.complete?t("m_718d25e12548"):kind==='restore'&&state.scene?.heads[materialOf(ref)]===ref.id?t('history.is_current'):(['select','accept','accept-draft'].includes(kind)&&state.dirty)?t("m_185b792f5bf8"):'');b.disabled=!!reason;uiText(b,"title",()=>(diagnostic(reason)))}}
   list.onchange=updateHistory;updateHistoryControls=updateHistory;
   function action(label,handler,kind='view'){const b=document.createElement('button');b.className='secondary';uiText(b,"textContent",()=>(label));b.onclick=()=>handler().catch(e=>notice(e.message,'error'));historyActions.push([b,kind]);panel.append(b)}
-  const viewVersion=async()=>{if(state.saving)throw new Error(t("m_1322882bbef7"));const epoch=state.bufferEpoch,sceneId=state.scene?.id,previousMode=state.mode;if(!await confirmUnsaved(state,confirmDialog,t("m_1ab822828660")))return;if(state.saving||epoch!==state.bufferEpoch||sceneId!==state.scene?.id||previousMode!==state.mode)return;const v=await api('/api/versions/'+list.value);if(epoch!==state.bufferEpoch)return;const mode=v.version.kind==='memory'?'memory':v.version.kind==='brief'?'brief':v.version.kind==='scene_plan'?'plan':v.version.kind==='draft'?'draft':['edited','manual'].includes(v.version.kind)?'prose':'history';loadBuffer(state.scene,mode,v.text,'history',v.version);setMaterialLabel(()=>t("m_19f94fbf1144")+v.version.kind)};
+  const viewVersion=async()=>{
+    if(state.saving)throw new Error(t("m_1322882bbef7"));
+    const before=captureState(state);
+    if(!await confirmUnsaved(state,confirmDialog,t("m_1ab822828660"),{refuse:()=>refusalReason(state,before,{unsaved:'agreed'}),notice}))return;
+    countChoice(state);
+    const captured=captureState(state),v=await api('/api/versions/'+list.value);
+    // The author has picked another version, tab or scene since: the late answer is dropped in silence.
+    if(choseOther(state,captured))return;
+    const reason=refusalReason(state,captured,{unsaved:'agreed'});if(reason)return refuse(reason);
+    const mode=v.version.kind==='memory'?'memory':v.version.kind==='brief'?'brief':v.version.kind==='scene_plan'?'plan':v.version.kind==='draft'?'draft':['edited','manual'].includes(v.version.kind)?'prose':'history';
+    discardCoreDraft(state);loadBuffer(state.scene,mode,v.text,'history',v.version);setMaterialLabel(()=>t("m_19f94fbf1144")+v.version.kind);
+  };
   action(live(()=>(t("m_08ba5037418f"))),viewVersion);
   action(live(()=>t('outline.unmark')),async()=>{
-    const ref=versions.find(v=>v.id===list.value),sceneId=state.scene.id,epoch=state.bufferEpoch;
+    const ref=versions.find(v=>v.id===list.value),sceneId=state.scene.id,epoch=state.bufferEpoch,captured=captureState(state);
     if(!unmarkable(ref))throw new Error(t("m_718d25e12548"));
     if(!await confirmDialog(t('outline.unmark_confirm')))return;
-    if(state.saving||state.dirty||state.scene?.id!==sceneId||state.bufferEpoch!==epoch||activeRun())return;
+    // SCENE-OUTLINE-S08: a newer draft may already be the head while its text still loads into the editor.
+    const reason=refusalReason(state,captured,{fields:['sceneId','epoch'],running:activeRun(),changed:!unmarkable(ref)});if(reason)return refuse(reason);
     const result=await api(`/api/scenes/${sceneId}/draft/unmark-outline`,json('POST',{version_id:ref.id,expected_revision:liveScene(state.scene,state.view?.scenes).revision}));
     const same=state.scene?.id===sceneId&&state.bufferEpoch===epoch&&!state.dirty;
     if(same)state.scene=result.scene;await refresh();if(same&&state.mode==='draft')await show('draft');
@@ -116,13 +137,13 @@ async function render(){
     action(live(()=>t('history.compare_current')),async()=>{const ref=versions.find(v=>v.id===list.value),head=ref&&state.scene.heads[materialOf(ref)];if(!head)throw new Error(t('history.no_head'));const pair=await api(`/api/versions/compare?left=${head}&right=${ref.id}`);panel.querySelector('.comparison')?.remove();const container=document.createElement('div');container.className='comparison';for(const text of [pair.left,pair.right,pair.diff]){const pre=document.createElement('pre');uiText(pre,"textContent",()=>(text));container.append(pre)}panel.append(container)},'compare-current');
     action(live(()=>t('history.restore')),async()=>{
       const ref=versions.find(v=>v.id===list.value);if(!ref)throw new Error(t("m_718d25e12548"));
-      const material=materialOf(ref),sceneId=state.scene.id,epoch=state.bufferEpoch;
+      const material=materialOf(ref),sceneId=state.scene.id,epoch=state.bufferEpoch,captured=captureState(state);
+      const refusal=()=>refusalReason(state,captured,{fields:['sceneId','epoch'],running:activeRun()});
       if(!await confirmDialog(t('history.restore_confirm')))return;
-      if(state.saving||state.dirty||state.scene?.id!==sceneId||state.bufferEpoch!==epoch)return;
-      if(activeRun())throw new Error(t("m_9fafcde1c64a"));
+      let reason=refusal();if(reason)return refuse(reason);
       const v=await api('/api/versions/'+ref.id);
-      // The author may switch scenes or start typing while the version loads: send nothing then.
-      if(state.saving||state.dirty||state.scene?.id!==sceneId||state.bufferEpoch!==epoch||activeRun())return;
+      // The author may switch scenes or start typing while the version loads: send nothing then, and say so.
+      reason=refusal();if(reason)return refuse(reason);
       const before=state.scene.heads[material];
       const result=await api(`/api/scenes/${sceneId}/${material}`,json('POST',{text:v.text,expected_revision:state.scene.revision,content_format:v.version.content_format||'plain',...(material==='draft'?{restored_from_version_id:ref.id}:{})}));
       if(result.version.id===before){notice(t('history.already_same'));return}

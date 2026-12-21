@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {setImmediate as tick} from 'node:timers/promises';
 const root=new URL('../../../src/storygen/web/static/',import.meta.url);
-const {coreReviewModel,installCoreReview,confirmUnsaved}=await import(new URL('core-review.js',root));
+const {coreReviewModel,installCoreReview,confirmUnsaved,discardCoreDraft}=await import(new URL('core-review.js',root));
 const catalog=JSON.parse(readFileSync(new URL('i18n.json',root),'utf8'));
 
 const slot=(name,status,extra={})=>({character_id:'A',name:'Анна',slot:name,label:name,before:null,after:null,status,reason:null,reader_unknown:false,...extra});
@@ -67,7 +67,8 @@ const api=async(url,options)=>{
 };
 let refreshed=0;
 const container=new Element('section');
-const panel=installCoreReview({container,api,json:(method,body)=>({method,body:JSON.stringify(body)}),notice:(text,kind)=>notices.push([String(text),kind]),refresh:async()=>{refreshed++;}});
+let coreEdits=0;
+const panel=installCoreReview({container,api,json:(method,body)=>({method,body:JSON.stringify(body)}),notice:(text,kind)=>notices.push([String(text),kind]),refresh:async()=>{refreshed++;},onEdit:()=>{coreEdits++;}});
 await panel.load('s2');
 const confirmLabel=()=>String(all(container).find(n=>n.tag==='button'&&n.className.includes('core-review-confirm')).textContent);
 assert.equal(confirmLabel(),catalog.uk.m_6842aa7e5803);
@@ -107,13 +108,34 @@ assert.deepEqual(notices,[[catalog.uk.m_7016d90fae72,'error']],'A changed memory
 form=await openEntry();all(form).find(n=>n.tag==='textarea').value='Шарф';button(form,catalog.uk.m_387b53c52751).onclick();
 assert.equal(panel.dirty(),true);panel.discard();assert.equal(panel.dirty(),false);
 assert.equal(confirmLabel(),catalog.uk.m_6842aa7e5803,'Discard clears the draft');
-// The shared navigation guard asks for a core draft too; cancelling keeps it, confirming discards it.
+// UI-APP-DIALOGS-S02: every edit of the draft is counted, so one made while an agreed answer loads is not discarded.
+{
+  form=await openEntry();const scenes=all(form).find(n=>n.tag==='select');scenes.value='s1';await scenes.onchange();
+  const value=all(form).find(n=>n.tag==='textarea'),quotes=all(form).filter(n=>n.type==='radio');
+  coreEdits=0;value.value='Плед';value.oninput();assert.equal(coreEdits,1,'typing');
+  quotes[1].checked=true;quotes[1].onchange();assert.equal(coreEdits,2,'a chosen quote');
+  quotes[0].checked=true;quotes[0].onchange();assert.equal(coreEdits,3,'the quote taken back');
+  button(form,catalog.uk.m_387b53c52751).onclick();assert.equal(coreEdits,4,'an applied value');
+  panel.discard();assert.equal(coreEdits,4,'discarding is no edit');
+}
+// The shared navigation guard asks for a core draft too; the draft goes only when the caller replaces the material.
 {
   let draft=true,asked=0;const guarded={dirty:false,coreReview:{dirty:()=>draft,discard:()=>{draft=false;}}};
   assert.equal(await confirmUnsaved(guarded,async()=>{asked++;return false;},'?'),false);assert.equal(draft,true);
-  assert.equal(await confirmUnsaved(guarded,async()=>{asked++;return true;},'?'),true);assert.equal(draft,false);
+  assert.equal(await confirmUnsaved(guarded,async()=>{asked++;return true;},'?'),true);assert.equal(draft,true,'Consent alone discards nothing');
+  discardCoreDraft(guarded);assert.equal(draft,false);discardCoreDraft({dirty:false});
   assert.equal(await confirmUnsaved(guarded,async()=>{asked++;return false;},'?'),true,'Nothing unsaved: no question');assert.equal(asked,2);
   assert.equal(await confirmUnsaved({dirty:false},async()=>false,'?'),true,'Works before the panel is installed');
+}
+// UI-APP-DIALOGS-S02: a reason found after the consent stops the navigation, is named once and keeps the core draft.
+{
+  let draft=true,refused=0;const said=[],reasons=['action.material_changed',null];
+  const guarded={dirty:false,coreReview:{dirty:()=>draft,discard:()=>{draft=false;}}};
+  const options={refuse:()=>reasons[refused++],notice:(text,kind)=>said.push([String(text),kind])};
+  assert.equal(await confirmUnsaved(guarded,async()=>false,'?',options),false);assert.equal(refused,0,'A cancelled question asks no reason');
+  assert.equal(await confirmUnsaved(guarded,async()=>true,'?',options),false);assert.equal(draft,true);
+  assert.deepEqual(said,[[catalog.uk['action.material_changed'],'warning']]);
+  assert.equal(await confirmUnsaved(guarded,async()=>true,'?',options),true);assert.equal(said.length,1);
 }
 // The question names the core panel when only its draft is unsaved, and adds it when the text is unsaved too.
 {
