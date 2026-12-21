@@ -4,9 +4,12 @@ import json
 from .journal import MemoryJournal, load_memory, validate_memory_journal
 
 
+APPROVAL_NEEDED='Попередня пам’ять потребує авторського підтвердження'
+
+
 class MemoryApprovalRequired(ValueError):
     def __init__(self,review):
-        super().__init__('Попередня пам’ять потребує авторського підтвердження')
+        super().__init__(APPROVAL_NEEDED)
         self.review=review
 
 
@@ -128,8 +131,12 @@ def editor_memory_review(view,scene_id):
 
 def memory_for_editor(view,scene_id,approval):
     """(journal, review, provenance with the review) for a prose edit the author consented to; only the fingerprint is
-    compared, so a new carry in the queue does not void the consent."""
-    journal,review,provenance=_editor_candidate(view,scene_id)
+    compared, so a new carry in the queue does not void the consent. Earlier scenes rebuilt since (one inserted or moved, a
+    prose or memory head gone) no longer match the consent either; only a missing merge keeps its own refusal."""
+    from .previous import MergeRequired
+    try:journal,review,provenance=_editor_candidate(view,scene_id)
+    except MergeRequired:raise
+    except ValueError as exc:raise EditorApprovalChanged() from exc
     if review is None or review['fingerprint']!=approval:raise EditorApprovalChanged()
     return journal,review,[*provenance,review]
 

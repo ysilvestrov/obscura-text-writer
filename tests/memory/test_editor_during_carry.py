@@ -4,8 +4,9 @@ import pytest
 from pydantic import ValidationError
 
 from storygen.authoring.blueprints import save_role_settings
+from storygen.characters.extract_plan import NO_BUDGET_LIMIT
 from storygen.dependency_models import DependencyChange, MemoryReuseApproval
-from storygen.domain import new_id
+from storygen.domain import SceneCreate, new_id
 from storygen.generation.context import build_context
 from storygen.generation.dependencies import save_manual_draft, save_manual_prose
 from storygen.generation.readiness import pending_preview, preview
@@ -427,6 +428,55 @@ def test_a_memory_changed_during_the_call_makes_an_alternative(tmp_path):
     coordinator._execute(run.id)
     [attempt] = repo.list_attempts(story.id, run.id)
     assert (attempt.state, repo.get_scene(scenes[3].id).heads['prose']) == ('alternative', old_prose)
+
+
+def test_a_carry_that_reaches_the_scene_during_the_call_keeps_the_edit(tmp_path):
+    repo, story, scenes = carry_book(tmp_path, True, 'prose')
+    old_memory = repo.get_scene(scenes[3].id).heads['memory']
+    moved = []
+
+    def the_carry_arrives():
+        fix_the_stop(repo, story, scenes)
+        moved.append(repo.get_scene(scenes[3].id).heads['memory'])
+        yield from edited()
+    coordinator = RunCoordinator(repo, lambda _: Editor(the_carry_arrives))
+    run = coordinator.enqueue(approved_request(repo, story, scenes[3]), 'approved')
+    coordinator._execute(run.id)
+    [attempt] = repo.list_attempts(story.id, run.id)
+    assert moved != [old_memory]
+    assert (attempt.state, repo.get_scene(scenes[3].id).heads['prose']) == ('completed', attempt.result_version_id)
+    assert repo.read_text(attempt.result_version_id) == EDITED
+
+
+def insert_scene_before(repo, story, scenes, target):
+    """The author inserts an empty scene right before `target`, an index of `scenes`."""
+    added = repo.create_scene(story.id, SceneCreate(title='Вставлена', beats='Коридор'))
+    order = [scene.id for scene in scenes]
+    order.insert(target, added.id)
+    repo.reorder_scenes(story.id, order, repo.get_story(story.id).revision)
+
+
+def test_a_scene_inserted_after_the_consent_calls_nothing(tmp_path, monkeypatch):
+    repo, story, scenes = carry_book(tmp_path, True, 'prose')
+    editor = Editor()
+    coordinator = RunCoordinator(repo, lambda _: editor)
+    run = coordinator.enqueue(approved_request(repo, story, scenes[3]), 'approved')
+    insert_scene_before(repo, story, scenes, 3)
+    one_run(coordinator, monkeypatch)
+    current = coordinator.get_run(run.id)
+    assert (current.state, current.error, editor.contexts) == ('failed', CHANGED, [])
+    result = pending_preview(repo, current)
+    assert (result['ready'], result['reason'], 'can_confirm' in result) == (False, START_AGAIN, False)
+
+
+def test_a_cloud_editor_without_a_limit_is_refused_before_the_consent(tmp_path):
+    repo, story, scenes = carry_book(tmp_path, True, 'prose')
+    cloud = RoleSettings(provider=ProviderSettings(provider='openrouter', model='cloud-model'))
+    save_role_settings(repo, story.id, 'editor', cloud, repo.get_story(story.id).revision)
+    assert carry_refused(repo.context_view(story.id), scenes[3].id).code == 'carry_blocked'
+    result = preview(repo, editor_request(story, scenes[3], 'stage'))
+    assert (result['ready'], result['reason']) == (False, NO_BUDGET_LIMIT)
+    assert ('can_confirm' in result, 'memory_review' in result, 'carry_blocked_scene' in result) == (False, False, False)
 
 
 def arcs(repo, story, scenes, tokens, target):

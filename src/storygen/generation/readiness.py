@@ -326,7 +326,7 @@ def _preview(repo, request, view=None, spent=(), editor_waits=None):
                     policy_role=STAGE_POLICY_ROLE[stage]
                     _check_model_policy(repo,policy_role,settings_for(settings[policy_role],policy_role,rated_story,view.get_scene(target.id)).provider,request_rating(view,rated_story,[target.id]))
             # Later tasks may consume outputs that this run has not generated yet.
-            from ..memory.reuse import EditorApprovalChanged, MemoryApprovalRequired, editor_memory_review
+            from ..memory.reuse import APPROVAL_NEEDED, EditorApprovalChanged, MemoryApprovalRequired, editor_memory_review
             editor_review=None
             memory_approval=request.memory_approval
             if separate_edit and blocked_scene is None and memory_approval is not None:raise EditorApprovalChanged()  # no consent is needed any more
@@ -368,9 +368,9 @@ def _preview(repo, request, view=None, spent=(), editor_waits=None):
         result['warnings']=list(dict.fromkeys([*result.get('warnings',[]),*outline_notes]))
         result['ready']=True
         if result.get('memory_review'):
-            result.update(ready=False,can_confirm=True,reason='Попередня пам’ять потребує авторського підтвердження')
+            result.update(ready=False,can_confirm=True,reason=APPROVAL_NEEDED)
         if separate_edit and editor_review is not None:
-            result.update(ready=False,can_confirm=True,reason='Попередня пам’ять потребує авторського підтвердження',
+            result.update(ready=False,can_confirm=True,reason=APPROVAL_NEEDED,
                           memory_review=editor_review,carry_blocked_scene=blocked_scene)
         if request.mode=='rebuild_memory' and result['ready']:
             cast=None if proposal is None else {'cards':view.get_story(story.id).characters_version_id,
