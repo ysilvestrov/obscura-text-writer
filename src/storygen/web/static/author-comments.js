@@ -22,7 +22,9 @@ export function mountAuthorComments({host,state,editor,api,notice,document}){
   actions.append(save,cancel,remove);popup.append(title,quote,inputLabel,input,error,actions,node('p','comments.save_help'));document.body.append(popup);
   let context=null,loading=false,ready=false,locked=false,epoch=0,revision=0,baseline='',lastWorking='',instructions=new Map(),mutating=false;
   let popupId=null,candidate=null,popupChanged=false,popupOriginal='';
-  const active=()=>state.mode==='draft'&&!['history','loading','failed'].includes(state.bufferOrigin)&&!!state.scene;
+  // WORKSPACE-TRANSITION §2 п. 2: the frame stands from the start of the load (visible), empty and inert until the draft is in (active).
+  const visible=()=>state.mode==='draft'&&state.bufferOrigin!=='history'&&!!state.scene;
+  const active=()=>visible()&&!['loading','failed'].includes(state.bufferOrigin);
   const key=()=>state.scene?.id+':'+(editor.identity().version_id||'-');
   const capturePayload=()=>notePayload(general.value,instructions,editor.captureComments());
   function dirty(){return ready&&(editor.isDirty()||notesFingerprint(capturePayload())!==baseline||popupChanged);}
@@ -36,7 +38,7 @@ export function mountAuthorComments({host,state,editor,api,notice,document}){
   }
   function close(){if(popup.matches(':popover-open'))popup.hidePopover();popupChanged=false;popupId=null;candidate=null;editor.focus();}
   function controls(){
-    host.hidden=!active();general.disabled=loading||locked||!ready;
+    host.hidden=!visible();host.inert=!active();general.disabled=loading||locked||!ready;
     for(const button of [save,remove])button.disabled=locked||loading;
     if(active()&&(loading||locked))document.querySelector('#save-text').disabled=true;
   }
@@ -115,8 +117,10 @@ export function mountAuthorComments({host,state,editor,api,notice,document}){
   // ProseMirror handleClick runs during mouseup; open after native light-dismiss.
   editor.setCommentHandlers({onCreate:()=>open(),onClick:id=>setTimeout(()=>open(id),0),onChange:()=>{if(!mutating)changed();}});
   editor.onTransaction(()=>{if(ready&&!loading&&!locked)render();});
+  // Nothing of the previous scene stays in the frame: neither the notes nor the list of its fragments.
+  function clear(){instructions=new Map();general.value='';list.replaceChildren();details.hidden=true;}
   async function load(){
-    const captured=key(),requestEpoch=++epoch;context=captured;loading=true;ready=false;instructions=new Map();general.value='';
+    const captured=key(),requestEpoch=++epoch;context=captured;loading=true;ready=false;clear();
     close();
     editor.readOnly(true);controls();uiText(status,'textContent',()=>t('comments.loading'));
     try{
@@ -131,7 +135,9 @@ export function mountAuthorComments({host,state,editor,api,notice,document}){
     finally{if(requestEpoch===epoch&&active()&&captured===key()){loading=false;editor.readOnly(locked);if(ready){document.querySelector('#save-text').disabled=false;render();document.dispatchEvent(new CustomEvent('editor-state-changed'));}else controls();}}
   }
   function sync(){
-    if(!active()){if(context!==null){epoch++;context=null;ready=false;loading=false;close();}controls();return;}
+    if(!active()){if(context!==null){epoch++;context=null;ready=false;loading=false;clear();close();}
+      uiText(status,'textContent',()=>t(state.loadFailed?'workspace.load_failed':'comments.loading'));controls();return;
+    }
     if(context!==key()){void load();return;}
     controls();
   }

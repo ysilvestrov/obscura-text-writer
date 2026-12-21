@@ -2,6 +2,7 @@ import {t,uiText,diagnostic} from './i18n.js';
 import {state,textEditor,getAuthorComments,saveCurrentMaterial,loadBuffer,refresh} from './editor.js';
 import {api,json,notice} from './api.js';
 import {mountChangeReview} from './change-review.js';
+import {materialLoadReason} from './run-readiness.js';
 
 const host=document.querySelector('#assisted-writing'),reviewHost=document.querySelector('#assisted-review');
 if(host&&reviewHost){
@@ -20,9 +21,11 @@ if(host&&reviewHost){
   // R-49: a «Пишу сам» story has no rewrite by the writer model (the server refuses it, WRITING-MODE-S05).
   // WRITING-MODE-S11: a book the chat writes has no rewrite here until its writer model is set (no «model unknown» line).
   const chatOnly=()=>state.view?.story?.writing_mode==='chat'&&writerMissing;
-  const active=()=>state.mode==='draft'&&!['history','loading','failed'].includes(state.bufferOrigin)&&!!state.scene&&state.view?.story?.writing_mode!=='author'&&!chatOnly();
+  // WORKSPACE-TRANSITION §2 п. 2: the frames stand from the start of the load (visible), inert until the draft is in (active).
+  const visible=()=>state.mode==='draft'&&state.bufferOrigin!=='history'&&!!state.scene&&state.view?.story?.writing_mode!=='author'&&!chatOnly();
+  const active=()=>visible()&&!['loading','failed'].includes(state.bufferOrigin);
   function sync(){
-    host.hidden=reviewHost.hidden=!active();
+    host.hidden=reviewHost.hidden=!visible();host.inert=reviewHost.inert=!active();
     const warnings=rewriteWarnings;
     warning.hidden=!warnings.length;uiText(warning,'textContent',()=>warnings.length?t('workspace.warnings',{p0:warnings.map(diagnostic).join('; ')}):'');
     const model=writer?.provider&&writer?.model?`${writer.provider} / ${writer.model}`:'';
@@ -36,7 +39,7 @@ if(host&&reviewHost){
     const changed=state.assistedReview!==pending;state.assistedReview=pending;
     if(changed)document.dispatchEvent(new CustomEvent('editor-state-changed'));
   }
-  const component=mountChangeReview({host:reviewHost,state,api,json,notice,adapter:{kind:'rewrite',extraBody:data=>({expected_comments_revision:data.expected_comments_revision}),
+  const component=mountChangeReview({host:reviewHost,state,api,json,notice,adapter:{kind:'rewrite',blocked:()=>materialLoadReason(state,'primary'),extraBody:data=>({expected_comments_revision:data.expected_comments_revision}),
     panel:panel=>{panel.open=true;},onReview:data=>{
       current=data;noteText.textContent=data?.comments?[data.comments.general,...data.comments.comments.map(c=>c.anchor.display_quote+' — '+c.instruction)].filter(Boolean).join('\n\n'):'';
       noteHistory.hidden=!data;sync();

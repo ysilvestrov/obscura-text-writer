@@ -3,6 +3,7 @@
 import {t,uiText,uiAttr,diagnostic} from './i18n.js';
 import {api,json,notice} from './api.js';
 import {state,refresh} from './editor.js';
+import {liveScene} from './workspace-status.js';
 import {confirmDialog} from './dialogs.js';
 import {createTextEditor} from './text-editor.js';
 import {invokeWorkspaceCommand,registerWorkspaceCommand} from './workspace-commands.js';
@@ -17,17 +18,20 @@ if(entry&&root){
   const btn=(render,onclick,className='secondary')=>{const b=el('button',className,render);b.type='button';b.onclick=onclick;return b;};
 
   // Entry next to the draft.
-  const active=()=>state.mode==='draft'&&!['history','loading','failed'].includes(state.bufferOrigin)&&!!state.scene?.heads?.draft;
-  const headDraft=()=>state.workspaceMaterials?.draft;
+  // WORKSPACE-TRANSITION §2 п. 2: the entry stands from the start of the load (visible), inert until the draft is in (active).
+  const visible=()=>state.mode==='draft'&&state.bufferOrigin!=='history'&&!!state.scene?.heads?.draft;
+  const active=()=>visible()&&!['loading','failed'].includes(state.bufferOrigin);
+  // The history loader fills workspaceMaterials after a scene switch: until then the ref is of the previous scene.
+  const headDraft=()=>{const ref=state.workspaceMaterials?.draft;return ref&&ref.id===liveScene(state.scene,state.view?.scenes)?.heads?.draft?ref:null;};
   const resumable=()=>!!(state.scene&&model.findSession(storage,state.scene.id));
   const start=btn(()=>t(resumable()?'ghost.resume':'ghost.start'),()=>void open(),'secondary ghost-start');
   const entryStats=el('p','muted ghost-entry-stats');
   entry.append(start,entryStats);
   function syncEntry(){
-    entry.hidden=!active();
+    entry.hidden=!visible();entry.inert=!active();
     if(entry.hidden)return;
     const ref=headDraft();
-    start.disabled=state.dirty||state.saving||(ref&&!ref.complete);
+    start.disabled=!active()||state.dirty||state.saving||(ref&&!ref.complete);
     uiAttr(start,'title',()=>state.dirty?t('ghost.save_first'):'');
     uiText(start,'textContent',()=>t(resumable()?'ghost.resume':'ghost.start'));
     entryStats.hidden=!ref?.ghost_rewrite;
