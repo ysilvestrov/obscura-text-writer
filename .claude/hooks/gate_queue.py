@@ -241,15 +241,18 @@ class Process:
     pid: int
     created: float  # секунди epoch
     command: str  # лише для можливих прогонів, інакше порожній
+    ppid: int = 0
+    name: str = ""
 
 
+SHELLS = {"bash", "sh", "cmd", "powershell", "pwsh"}
 LISTING_SCRIPT = r"""
 $ProgressPreference='SilentlyContinue'
 [Console]::OutputEncoding=New-Object System.Text.UTF8Encoding $false
 $rows=Get-CimInstance Win32_Process -ErrorAction Stop | Where-Object { $_.CreationDate } | ForEach-Object {
   $line=''
   if ($_.Name -match '^(python[\d.]*w?|pyw?|pytest|node)\.exe$') { $line=[string]$_.CommandLine }
-  ,@([int64]$_.ProcessId, $_.CreationDate.ToFileTimeUtc(), $line)
+  ,@([int64]$_.ProcessId, $_.CreationDate.ToFileTimeUtc(), $line, [int64]$_.ParentProcessId, [string]$_.Name)
 }
 ConvertTo-Json -InputObject @($rows) -Compress -Depth 3
 """
@@ -267,9 +270,24 @@ def list_processes() -> list[Process] | None:
         if done.returncode != 0:
             return None
         rows = json.loads(done.stdout.decode("utf-8", errors="replace"))
-        return [Process(int(pid), (int(ticks) - 116444736000000000) / 1e7, line or "") for pid, ticks, line in rows] or None
+        return [Process(int(pid), (int(ticks) - 116444736000000000) / 1e7, line or "", int(ppid), name or "")
+                for pid, ticks, line, ppid, name in rows] or None
     except (OSError, subprocess.TimeoutExpired, ValueError, TypeError):
         return None
+
+
+def session_process(processes: list[Process], pid: int) -> Process | None:
+    """Процес сесії, що запустила хук: найближчий предок, який не є оболонкою. Оболонка може пережити сесію."""
+    by_pid = {process.pid: process for process in processes}
+    child = by_pid.get(pid)
+    while child is not None:
+        parent = by_pid.get(child.ppid)
+        if parent is None or parent.created > child.created:  # PID батька вже чужий
+            return None
+        if base_name(parent.name) not in SHELLS:
+            return parent
+        child = parent
+    return None
 
 
 # --- Черга ----------------------------------------------------------------------------------
@@ -356,7 +374,7 @@ def describe(process: Process) -> str:
 
 
 def wait_turn(
-    store: Store, *, session_id: str, cwd: str, pid: int, ppid: int,
+    store: Store, *, session_id: str, cwd: str, pid: int,
     listing: Callable[[], list[Process] | None] = list_processes,
     wall: Callable[[], float] = time.time, mono: Callable[[], float] = time.monotonic,
     sleep: Callable[[float], None] = time.sleep,
@@ -369,7 +387,8 @@ def wait_turn(
         state["tickets"].append(own)
     granted = False
     try:
-        listed, failures, parent_seen = False, 0, False
+        listed, failures = False, 0
+        owner: Process | None = None
         last_run: float | None = None  # монотонний час останнього баченого прогону
         clean_since: float | None = None  # перший чистий перелік поспіль
         holder = ""
@@ -387,9 +406,9 @@ def wait_turn(
             else:
                 alive = {process.pid: process.created for process in processes}
                 if not listed:
-                    parent_seen = ppid in alive
+                    owner = session_process(processes, pid)
                 listed = True
-                if parent_seen and ppid not in alive:
+                if owner is not None and alive.get(owner.pid) != owner.created:
                     return Outcome("orphan")
                 run = next((process for process in processes if is_full_run(split_windows(process.command))), None)
                 if run is not None:
@@ -441,7 +460,7 @@ def main() -> int:
             return 0
         outcome = wait_turn(
             Store(Path(tempfile.gettempdir()) / "obscura-gate-queue"), session_id=str(payload.get("session_id") or ""),
-            cwd=str(payload.get("cwd") or os.getcwd()), pid=os.getpid(), ppid=os.getppid(),
+            cwd=str(payload.get("cwd") or os.getcwd()), pid=os.getpid(),
         )
     except Exception as exc:  # вада хука не має зупиняти гейти
         message = f"Черга гейта не спрацювала: {exc}; прогін іде без черги."

@@ -73,9 +73,9 @@
     {
       "id": "DEV-GATE-QUEUE-S08",
       "requirement": "DEV-GATE-QUEUE",
-      "scope": "Перервана сесія. Перевірка зазначеного сценарію; не є доказом усієї вимоги.",
+      "scope": "Закрита сесія. Перевірка зазначеного сценарію; не є доказом усієї вимоги.",
       "tests": [
-        "tests/test_gate_queue_hook.py::test_missing_parent_drops_the_ticket"
+        "tests/test_gate_queue_hook.py::test_ended_session_drops_the_ticket_even_if_its_shell_lives"
       ]
     },
     {

@@ -12,7 +12,7 @@ import pytest
 ROOT = Path(__file__).resolve().parent.parent
 HOOK = ROOT / ".claude" / "hooks" / "gate_queue.py"
 GATE = json.loads((ROOT / "detent.json").read_text(encoding="utf-8"))["gate"]
-HOOK_PID, PARENT_PID, OTHER_PID = 100, 50, 200
+HOOK_PID, SHELL_PID, CLAUDE_PID, OTHER_PID = 100, 60, 50, 200
 T0 = 1_000_000.0
 
 
@@ -28,11 +28,12 @@ def load_hook():
 hook = load_hook()
 
 
-def proc(pid: int, command: str = "", created: float = T0 - 100):
-    return hook.Process(pid=pid, created=created, command=command)
+def proc(pid: int, command: str = "", created: float = T0 - 100, ppid: int = 0, name: str = "python.exe"):
+    return hook.Process(pid=pid, created=created, command=command, ppid=ppid, name=name)
 
 
-BASE = [proc(HOOK_PID), proc(PARENT_PID)]
+HOOK_PROC, SHELL = proc(HOOK_PID, ppid=SHELL_PID), proc(SHELL_PID, ppid=CLAUDE_PID, name="bash.exe")
+BASE = [HOOK_PROC, SHELL, proc(CLAUDE_PID, name="claude.exe")]
 RUN = proc(900, r"C:\repo\.venv\Scripts\python.exe -m pytest -q -n auto -m " + '"not serial"')
 
 
@@ -59,7 +60,7 @@ class World:
 
 def wait(world: World, state_dir: Path, pid: int = HOOK_PID, session: str = "s1"):
     return hook.wait_turn(
-        hook.Store(state_dir), session_id=session, cwd="C:/repo", pid=pid, ppid=PARENT_PID,
+        hook.Store(state_dir), session_id=session, cwd="C:/repo", pid=pid,
         listing=world.list, wall=world.clock, mono=world.clock, sleep=world.sleep,
     )
 
@@ -250,8 +251,9 @@ def test_failed_listing_after_a_good_one_means_busy(tmp_path: Path) -> None:
     assert world.now == T0 + 50
 
 
-def test_missing_parent_drops_the_ticket(tmp_path: Path) -> None:
-    world = World([[*BASE, RUN], [proc(HOOK_PID)]])
+@pytest.mark.parametrize("claude", [[], [proc(CLAUDE_PID, created=T0 + 1)]], ids=["gone", "pid-reused"])
+def test_ended_session_drops_the_ticket_even_if_its_shell_lives(tmp_path: Path, claude: list) -> None:
+    world = World([[*BASE, RUN], [HOOK_PROC, SHELL, *claude]])
     assert wait(world, tmp_path).kind == "orphan"
     assert tickets(tmp_path) == []
 
