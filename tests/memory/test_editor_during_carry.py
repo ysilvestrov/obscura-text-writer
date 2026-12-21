@@ -499,12 +499,12 @@ def test_the_first_scene_of_an_arc_needs_no_consent(tmp_path):
     assert (result['reason'], result['ready'], 'can_confirm' in result) == (None, True, False)
 
 
-def test_a_missing_merge_is_still_a_refusal(tmp_path):
+def test_a_missing_merge_behind_the_stop_names_the_stop_scene(tmp_path):
     repo, story, scenes = carry_book(tmp_path, True, 'prose')
     arcs(repo, story, scenes, ['A', 'A', 'B', ['A', 'B']], scenes[3])
     result = preview(repo, editor_request(story, scenes[3], 'stage'))
     assert (result['ready'], result['reason'], result['reason_code'], 'can_confirm' in result) == (
-        False, MERGE_REQUIRED, 'memory_merge_required', False)
+        False, CARRY_BLOCKED.replace('{p0}', scenes[1].title), 'carry_blocked', False)
 
 
 def stopped_edit(repo, story, scene, request):
@@ -835,14 +835,15 @@ def test_the_loop_of_the_first_scene_of_an_arc_needs_no_consent(tmp_path):
     assert (result['reason'], result['ready'], 'can_confirm' in result) == (None, True, False)
 
 
-@pytest.mark.parametrize('way, code', [('stage', 'memory_merge_required'), ('edit_loop', None)])
+@pytest.mark.parametrize('way', ['stage', 'edit_loop'])
 @pytest.mark.parametrize('approval', [None, '0' * 64])
-def test_a_missing_merge_keeps_its_own_refusal_with_a_consent(tmp_path, approval, way, code):
+def test_a_missing_merge_behind_the_stop_is_named_before_a_consent(tmp_path, approval, way):
     repo, story, scenes = carry_book(tmp_path, True, 'prose')
     arcs(repo, story, scenes, ['A', 'A', 'B', ['A', 'B']], scenes[3])
     request = editor_request(story, scenes[3], way).model_copy(update={'memory_approval': approval})
     result = preview(repo, request)
-    assert (result['ready'], result['reason'], result.get('reason_code'), 'can_confirm' in result) == (False, MERGE_REQUIRED, code, False)
+    assert (result['ready'], result['reason'], result.get('reason_code'), 'can_confirm' in result) == (
+        False, CARRY_BLOCKED.replace('{p0}', scenes[1].title), 'carry_blocked', False)
 
 
 def test_a_loop_behind_the_stop_without_an_editor_role_names_the_role(tmp_path):
@@ -1018,3 +1019,146 @@ def test_a_prose_loop_with_a_waiting_flashback_becomes_the_prose(tmp_path):
     assert (run.state, run.error) == ('needs_review', None)
     accept_all(repo, scenes[3], run)
     assert source_text(repo, scenes[3], 'prose') == PASS_ONE
+
+
+def author_draft(repo, story, scene):
+    save_manual_draft(repo, scene.id, 'Анна прийшла.', repo.get_scene(scene.id).revision)
+
+
+def merge_book(tmp_path, own_memory, write_draft=model_draft):
+    """Scene 4 joins the arcs A (scenes 1, 2) and B (scene 3) through a confirmed merge; it has a draft and, with
+    `own_memory`, a memory. Then the carry stops at scene 2, so the merge is stale."""
+    repo, story, scenes = thread_book(tmp_path, 'A A B A+B')
+    view = repo.context_view(story.id)
+    current = view.get_story(story.id)
+    point = merge_point(current, view.list_scenes(story.id), scene_id=scenes[3].id)
+    heads = merge_state(view, current, view.list_scenes(story.id), point)['heads']
+    _, merge_id = save_merge(repo, story.id, point.key, {}, current.revision, [head['memory_id'] for head in heads])
+    journal = MemoryJournal.model_validate(read_merge(repo, merge_id)['journal'])
+    for scene in [scenes[3]] * own_memory:
+        save_scene_journal(repo, scene, journal, [fact('Подія сцени 4', scene.heads['prose'])], [merge_id])
+    write_draft(repo, story, scenes[3])
+    assert draft_reasons(repo, story, scenes[3]) == []
+    stop_at_scene_two(repo, story, scenes)
+    return repo, story, scenes, point
+
+
+@pytest.mark.parametrize('own_memory', [False, True])
+@WAYS
+@MODES
+def test_a_scene_after_a_merge_names_the_stop_scene(tmp_path, edit_mode, way, own_memory):
+    repo, story, scenes, _ = merge_book(tmp_path, own_memory)
+    assert draft_reasons(repo, story, scenes[3]) != []  # refused by the stale draft as well
+    editor_role(repo, story, edit_mode)
+    result = preview(repo, editor_request(story, scenes[3], way))
+    assert (result['ready'], result['reason'], result['reason_code'], 'can_confirm' in result, 'merge_key' in result) == (
+        False, CARRY_BLOCKED.replace('{p0}', scenes[1].title), 'carry_blocked', False, False)
+
+
+@WAYS
+@MODES
+def test_an_author_draft_after_a_merge_names_the_stop_scene(tmp_path, edit_mode, way):
+    repo, story, scenes, _ = merge_book(tmp_path, True, author_draft)
+    assert draft_reasons(repo, story, scenes[3]) == []  # refused by the merge alone
+    editor_role(repo, story, edit_mode)
+    result = preview(repo, editor_request(story, scenes[3], way))
+    assert (result['ready'], result['reason'], result['reason_code'], 'can_confirm' in result) == (
+        False, CARRY_BLOCKED.replace('{p0}', scenes[1].title), 'carry_blocked', False)
+
+
+@WAYS
+@MODES
+def test_resuming_an_editor_after_a_merge_names_the_stop_scene(tmp_path, edit_mode, way):
+    repo, story, scenes, _ = merge_book(tmp_path, True)
+    editor_role(repo, story, edit_mode)
+    request = editor_request(story, scenes[3], way).model_copy(update={'edit_pass_limit': 2})
+    result = pending_preview(repo, stopped_edit(repo, story, scenes[3], request))
+    assert (result['ready'], result['reason'], result['reason_code'], 'can_confirm' in result) == (
+        False, CARRY_BLOCKED.replace('{p0}', scenes[1].title), 'carry_blocked', False)
+
+
+@pytest.mark.parametrize('stage', ['brief', 'draft'])
+def test_other_stages_after_a_merge_without_a_memory_still_ask_for_the_merge(tmp_path, stage):
+    repo, story, scenes, point = merge_book(tmp_path, False)
+    role = RoleSettings(provider=ProviderSettings(model='m'))
+    save_role_settings(repo, story.id, {'brief': 'planner', 'draft': 'writer'}[stage], role, repo.get_story(story.id).revision)
+    result = preview(repo, RunRequest(story_id=story.id, scene_id=scenes[3].id, mode='stage', stage=stage))
+    assert (result['ready'], result['reason'], result['reason_code'], result['merge_key']) == (
+        False, MERGE_REQUIRED, 'memory_merge_required', point.key)
+
+
+@WAYS
+def test_a_missing_merge_without_a_carry_asks_for_the_merge(tmp_path, way):
+    repo, story, scenes = thread_book(tmp_path, 'A A B A+B')
+    editor_role(repo, story, 'prose')
+    save_manual_draft(repo, scenes[3].id, 'Анна прийшла.', repo.get_scene(scenes[3].id).revision)
+    result = preview(repo, editor_request(story, scenes[3], way))
+    key = 'heads:' + ','.join(sorted([scenes[1].id, scenes[2].id]))
+    assert (result['ready'], result['reason'], result['reason_code'], result['merge_key']) == (
+        False, MERGE_REQUIRED, 'memory_merge_required', key)
+
+
+def after_the_stop_book(tmp_path, edit_mode='prose'):
+    """The book behind the stopped carry; scene 3, right after the stop, has an author draft and no memory of its own."""
+    repo, story, scenes = loop_book(tmp_path, edit_mode)
+    save_manual_draft(repo, scenes[2].id, 'Олена прийшла.', repo.get_scene(scenes[2].id).revision)
+    with repo.db.connection() as db:
+        db.execute('BEGIN IMMEDIATE')
+        scene = repo._active_scene(db, scenes[2].id)
+        scene.heads.pop('memory')
+        repo._save_scene(db, scene)
+    assert carry_blocks(repo.context_view(story.id), scenes[2].id) is False
+    return repo, story, scenes
+
+
+@WAYS
+def test_the_scene_right_after_the_stop_offers_the_consent(tmp_path, way):
+    repo, story, scenes = after_the_stop_book(tmp_path)
+    result = preview(repo, editor_request(story, scenes[2], way))
+    assert (result['ready'], result.get('can_confirm'), result['reason'], result.get('carry_blocked_scene')) == (
+        False, True, NEEDS_CONSENT, scenes[1].title)
+    assert result['memory_review']['memory_id'] == repo.get_scene(scenes[1].id).heads['memory']
+
+
+@WAYS
+@pytest.mark.parametrize('edit_mode', ['diff', 'patches'])
+def test_errors_only_editors_of_the_scene_right_after_the_stop_are_ready(tmp_path, edit_mode, way):
+    repo, story, scenes = after_the_stop_book(tmp_path, edit_mode)
+    result = preview(repo, editor_request(story, scenes[2], way))
+    assert (result['ready'], result['reason'], 'can_confirm' in result) == (True, None, False)
+
+
+def test_an_approved_edit_right_after_the_stop_becomes_the_prose(tmp_path):
+    repo, story, scenes = after_the_stop_book(tmp_path)
+    coordinator = RunCoordinator(repo, lambda _: Editor(edited))
+    run = coordinator.enqueue(approved_request(repo, story, scenes[2]), 'approved')
+    coordinator._execute(run.id)
+    [attempt] = repo.list_attempts(story.id, run.id)
+    assert (attempt.state, source_text(repo, scenes[2], 'prose')) == ('completed', EDITED)
+
+
+def test_an_approved_loop_right_after_the_stop_becomes_the_prose(tmp_path):
+    repo, story, scenes = after_the_stop_book(tmp_path)
+    _, run = run_loop(repo, approved_loop(repo, story, scenes[2], 'draft'), Editor(says(PASS_ONE), says(PASS_ONE)))
+    assert (run.state, run.error) == ('needs_review', None)
+    accept_all(repo, scenes[2], run)
+    assert source_text(repo, scenes[2], 'prose') == PASS_ONE
+
+
+@WAYS
+def test_resuming_right_after_the_stop_without_a_consent_refuses_plainly(tmp_path, way):
+    repo, story, scenes = after_the_stop_book(tmp_path)
+    request = editor_request(story, scenes[2], way).model_copy(update={'edit_pass_limit': 2})
+    result = pending_preview(repo, stopped_edit(repo, story, scenes[2], request))
+    assert (result['ready'], result['reason'], 'can_confirm' in result, 'memory_review' in result, 'carry_blocked_scene' in result) == (
+        False, START_AGAIN, False, False, False)
+
+
+@pytest.mark.parametrize('fields', [{'mode': 'stage', 'stage': 'brief'}, {'mode': 'stage', 'stage': 'memory'}, {'mode': 'scene'}])
+def test_other_runs_right_after_the_stop_keep_their_refusal(tmp_path, fields):
+    repo, story, scenes = after_the_stop_book(tmp_path)
+    for name in ('planner', 'writer', 'memory'):
+        save_role_settings(repo, story.id, name, RoleSettings(provider=ProviderSettings(model='m')), repo.get_story(story.id).revision)
+    result = preview(repo, RunRequest(story_id=story.id, scene_id=scenes[2].id, **fields))
+    assert (result['ready'], result['reason'], result.get('reason_code'), 'can_confirm' in result) == (
+        False, STALE_LINK[('memory', 'carry_failed')].replace('{p0}', scenes[1].title), None, False)

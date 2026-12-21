@@ -174,6 +174,48 @@ def blocked_scene_title(view, scene_id: str) -> str | None:
     return None
 
 
+def editor_stop_title(view, scene_id: str) -> str | None:
+    """EDITOR-CARRY (amendment 1, points 3 and 4): the title of the stop scene a separate editor run waits for. Beyond
+    `blocked_scene_title` it sees the stop right before a scene that has no memory of its own, and a stop that keeps the
+    merge before the scene from being made; the other stages keep to `carry_blocks`."""
+    title = blocked_scene_title(view, scene_id)
+    states = carry_states(view)
+    scene = view.scenes.get(scene_id)
+    if title is not None or not states or scene is None or scene.trashed_at:
+        return title
+    from .previous import previous_memory
+    before = previous_memory(view, scene, peek=True, require=False)
+    if before.merge_key:
+        from ..storage.memory_merges import merge_point
+        story = view.peek_story(scene.story_id)
+        sources = merge_point(story, view.peek_scenes(story.id), scene_id=scene_id).heads if before.memory_id is None else ()
+    else:
+        sources = () if scene.heads.get('memory') or not before.ancestors else (before.ancestors[-1].id,)
+    stops = (source if states.get(source) == 'failed' else carry_blocker(view, source) for source in sources)
+    return next((view.scenes[stop].title for stop in stops if stop), None)
+
+
+def editor_stop(view, scene_id: str) -> str | None:
+    """EDITOR-CARRY §2, for an editor that reads the memory: the title of the stop scene its consent names, None when nothing
+    waits; CarryRefused while the carry still moves."""
+    title = editor_stop_title(view, scene_id)
+    if title is None and carry_blocks(view, scene_id):
+        raise carry_refused(view, scene_id)
+    return title
+
+
+def refuse_blocked_merge(view, scene_id: str) -> None:
+    """EDITOR-CARRY (amendment 1, point 3): the merge before the scene cannot be made while the carry is stopped, so an
+    editor of any mode is refused with the stop scene instead of a call for the merge or a stale draft."""
+    title = editor_stop_title(view, scene_id)
+    if title is None:
+        return
+    from .previous import previous_memory
+    before = previous_memory(view, view.scenes[scene_id], peek=True, require=False)
+    if before.merge_key and before.memory_id is None:
+        raise CarryRefused(CARRY_BLOCKED.replace('{p0}', title), 'carry_blocked')
+
+
 def carry_refusal(view, scene_id: str) -> str:
     """The refusal text for a scene that waits: the failed scene it waits for, or «Пам’ять переноситься»."""
     title = blocked_scene_title(view, scene_id)

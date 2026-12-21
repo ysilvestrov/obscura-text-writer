@@ -90,23 +90,24 @@ def _carry_refusal(repo, story_id, scene_id, view=None):
     """The refusal of a scene that waits for the memory carry (`reason_code` `carry_pending` or `carry_blocked`), else None."""
     from ..memory.carry import carry_blocks, carry_refused
     view=view if view is not None else repo.context_view(story_id)
-    if not carry_blocks(view,scene_id):return None
-    refused=carry_refused(view,scene_id)
+    return _refused(carry_refused(view,scene_id)) if carry_blocks(view,scene_id) else None
+
+
+def _refused(refused):
     return dict(ready=False,reason=str(refused),reason_code=refused.code,roles={},calls=0,evaluator=None)
 
 
 def _edit_loop_preview(repo, request, run=None, view=None):
     """EDITOR-CARRY §2: a separate edit loop that reads the memory waits for a moving carry; behind a stopped one it needs
     the author's consent, which its own readiness checks or offers."""
-    from ..memory.carry import blocked_scene_title
+    from ..memory.carry import CarryRefused, editor_stop
     from .editor_loop import readiness
     blocked_scene=None
     if request.scene_id:
         carry_view=view if view is not None else repo.context_view(request.story_id)
         if _editor_waits(carry_view,request,get_role_settings(repo,request.story_id)):
-            blocked_scene=blocked_scene_title(carry_view,request.scene_id)
-            refused=_carry_refusal(repo,request.story_id,request.scene_id,carry_view) if blocked_scene is None else None
-            if refused is not None:return refused
+            try:blocked_scene=editor_stop(carry_view,request.scene_id)
+            except CarryRefused as refused:return _refused(refused)
     return readiness(repo,request,run,view=view,blocked_scene=blocked_scene)
 
 
@@ -217,16 +218,17 @@ def _preview(repo, request, view=None, spent=(), editor_waits=None):
         separate_edit=editor_waits is None and request.mode=='stage' and request.stage=='edit'
         blocked_scene=None
         if editor_waits is None:editor_waits=view is None or _editor_waits(view,request,settings)
-        if view is not None and editor_waits:
+        if separate_edit:
+            from ..memory.carry import editor_stop
+            if editor_waits:blocked_scene=editor_stop(view,scene.id)
+        elif view is not None and editor_waits:
             # MEMORY-CARRY: model stages wait while the memory of the scene, or the one it extends, is still to be carried.
-            from ..memory.carry import blocked_scene_title, carry_blocks, carry_refused, carry_waits_outside
+            from ..memory.carry import carry_blocks, carry_refused, carry_waits_outside
             if request.mode=='rebuild_memory':  # design 2026-12-20 carry-rebuild: a wait on an earlier target is no wait
                 waiting=carry_waits_outside(view,[target.id for target in targets if target is not None])
             else:
                 waiting=next((target.id for target in targets if target is not None and carry_blocks(view,target.id)),None)
-            if waiting is not None:
-                blocked_scene=blocked_scene_title(view,waiting) if separate_edit else None
-                if blocked_scene is None:raise carry_refused(view,waiting)
+            if waiting is not None:raise carry_refused(view,waiting)
         # SCENE-OUTLINE-S07: a skipped scene sends neither its brief nor its draft
         result['calls']=sum(len(scene_stages(target)) for target in targets)
         # LOCATION-ENTRIES (design §4.1): a `place_setting` call (role «Пам'ять») after the memory of every target scene with
@@ -337,7 +339,10 @@ def _preview(repo, request, view=None, spent=(), editor_waits=None):
             from ..memory.reuse import APPROVAL_NEEDED, MemoryApprovalRequired, editor_consent, offer_editor_consent
             editor_review=None
             memory_approval=request.memory_approval
-            if separate_edit:memory_approval,editor_review=editor_consent(view,scene.id,memory_approval,blocked_scene)
+            if separate_edit:
+                from ..memory.carry import refuse_blocked_merge
+                refuse_blocked_merge(view,scene.id)
+                memory_approval,editor_review=editor_consent(view,scene.id,memory_approval,blocked_scene)
             first=scene_stages(scene)[0]  # the first context the run builds: the edit when the brief and draft are skipped
             try:
                 context=build_context(repo,scene.id,first,settings[STAGE_ROLES[first]],memory_approval=memory_approval,view=view,draft_variant=getattr(request,'draft_variant',None) if first=='draft' else None)

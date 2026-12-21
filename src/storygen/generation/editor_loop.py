@@ -151,6 +151,10 @@ def readiness(repo,request,run=None,view=None,blocked_scene=None):
         result['roles']={'editor':settings.provider.model_dump(include={'provider','model'})}
         from ..memory.reuse import editor_consent,offer_editor_consent
         approval,review=request.memory_approval,None
+        separate=not (run and pipeline(run))  # the edit task of a scene/remaining run keeps its own refusals
+        if separate:
+            from ..memory.carry import refuse_blocked_merge
+            refuse_blocked_merge(view if view is not None else repo.context_view(request.story_id),request.scene_id)
         if blocked_scene is not None or approval is not None:
             approval,review=editor_consent(view if view is not None else repo.context_view(request.story_id),request.scene_id,approval,blocked_scene)
         if run and progress(run):
@@ -172,6 +176,11 @@ def readiness(repo,request,run=None,view=None,blocked_scene=None):
         if review is not None:offer_editor_consent(result,review,blocked_scene)
     except (ValueError,KeyError) as exc:
         result['reason']=str(exc) if isinstance(exc,ValueError) else 'Оберіть доступну сцену'
+        from ..memory.carry import CarryRefused
+        from ..memory.previous import MergeRequired
+        if isinstance(exc,CarryRefused):result['reason_code']=exc.code
+        if isinstance(exc,MergeRequired) and not (run and pipeline(run)):
+            result.update(reason_code='memory_merge_required',merge_key=exc.merge_key)
     return result
 
 
