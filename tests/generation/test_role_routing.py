@@ -47,11 +47,12 @@ def variant(low='openrouter/x', **extra):
 
 
 def writer_with_variant(main='venice/unc', low='openrouter/x', **extra):
-    return RoleSettings(provider=provider(main), low_rating_variant=variant(low, **extra))
+    # The main role's own limits (8192) differ from the variant's (16384), so a test sees which of them a context took.
+    return RoleSettings(provider=provider(main), context_tokens=8192, low_rating_variant=variant(low, **extra))
 
 
 def writer_without_variant(main='venice/unc'):
-    return RoleSettings(provider=provider(main))
+    return RoleSettings(provider=provider(main), context_tokens=8192)
 
 
 @pytest.mark.req('MODEL-001')

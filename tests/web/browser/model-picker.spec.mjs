@@ -129,8 +129,8 @@ test('rows are selectable from the keyboard',async({page,request})=>{
 });
 
 test('json schema mode keeps a local model with unknown support selectable and saveable',async({page,request})=>{
-  // The local provider never reports JSON Schema support: unknown is not "no".
-  const local=[{id:'syn-local',name:'Syn Local',context_tokens:8192,max_output_tokens:2048,tariff:null,uncensored:null,privacy:'unknown',tee:false,supports_schema:null}];
+  // The local provider never reports JSON Schema support or its caps: unknown is not "no", and an unknown cap never blocks.
+  const local=[{id:'syn-local',name:'Syn Local',context_tokens:null,max_output_tokens:null,tariff:null,uncensored:null,privacy:'unknown',tee:false,supports_schema:null}];
   const {form,picker,model}=await openWriter(page,request,{provider:'local',catalog:local});
   await setMode(form,'json_schema');await form.locator('.discover').click();
   const item=row(picker,'syn-local');
