@@ -1,0 +1,72 @@
+{
+  "version": 1,
+  "scenarios": [
+    {
+      "id": "LIBRARY-CARDS-S01",
+      "requirement": "LIBRARY-CARDS",
+      "scope": "Обкладинка й публікація до показу; нечитабельний запис. Незавантажена обкладинка — Playwright.",
+      "tests": [
+        "tests/application/test_library_cards.py::test_card_facts_name_the_cover_and_the_publication",
+        "tests/web/test_library_cards_ui.py::test_a_published_book_with_a_cover",
+        "tests/web/test_library_cards_ui.py::test_a_plain_card_waits_for_the_words_and_has_no_cover",
+        "tests/web/test_library_cards_ui.py::test_a_book_trashed_between_the_reads_of_one_page_does_not_break_it"
+      ],
+      "manual": {
+        "procedure": "docs/verification/manual.md#library-cards-browser",
+        "reason": "Поведінку в браузері перевіряє Playwright (library-cards.spec.mjs), який не входить у pytest; цей зв’язок не є доказом виконання."
+      }
+    },
+    {
+      "id": "LIBRARY-CARDS-S02",
+      "requirement": "LIBRARY-CARDS",
+      "scope": "Відповідь маршруту без записів і викликів моделей; знімок відкритого твору лишається. Смуга й висота — Playwright.",
+      "tests": [
+        "tests/application/test_library_cards.py::test_the_route_answers_the_cards_and_writes_nothing",
+        "tests/application/test_library_cards.py::test_counting_keeps_the_snapshot_of_the_open_book"
+      ],
+      "manual": {
+        "procedure": "docs/verification/manual.md#library-cards-browser",
+        "reason": "Поведінку в браузері перевіряє Playwright (library-cards.spec.mjs), який не входить у pytest; цей зв’язок не є доказом виконання."
+      }
+    },
+    {
+      "id": "LIBRARY-CARDS-S03",
+      "requirement": "LIBRARY-CARDS",
+      "scope": "Межі «завершена» й «валідна».",
+      "tests": [
+        "tests/application/test_library_cards.py::test_a_book_without_scenes_has_no_marks",
+        "tests/application/test_library_cards.py::test_a_book_without_prose_has_no_marks",
+        "tests/application/test_library_cards.py::test_a_partly_written_book_is_not_complete",
+        "tests/application/test_library_cards.py::test_prose_without_memory_is_not_valid",
+        "tests/application/test_library_cards.py::test_prose_in_every_active_scene_completes_the_book",
+        "tests/application/test_library_cards.py::test_an_unchecked_link_takes_the_valid_mark_until_it_is_approved"
+      ]
+    },
+    {
+      "id": "LIBRARY-CARDS-S04",
+      "requirement": "LIBRARY-CARDS",
+      "scope": "Пошкоджений твір і твір, викинутий під час підрахунку. Показ помилки — Playwright.",
+      "tests": [
+        "tests/application/test_library_cards.py::test_a_broken_book_does_not_stop_the_others",
+        "tests/application/test_library_cards.py::test_a_book_trashed_after_the_list_was_read_is_skipped"
+      ],
+      "manual": {
+        "procedure": "docs/verification/manual.md#library-cards-browser",
+        "reason": "Поведінку в браузері перевіряє Playwright (library-cards.spec.mjs), який не входить у pytest; цей зв’язок не є доказом виконання."
+      }
+    },
+    {
+      "id": "LIBRARY-CARDS-S05",
+      "requirement": "LIBRARY-CARDS",
+      "scope": "Кнопка кошика поза посиланням, підказки й тексти двома мовами. Клік, Tab і зміна мови — Playwright.",
+      "tests": [
+        "tests/web/test_library_cards_ui.py::test_the_trash_button_is_outside_the_link",
+        "tests/web/test_library_cards_ui.py::test_every_text_of_the_card_has_both_languages"
+      ],
+      "manual": {
+        "procedure": "docs/verification/manual.md#library-cards-browser",
+        "reason": "Поведінку в браузері перевіряє Playwright (library-cards.spec.mjs), який не входить у pytest; цей зв’язок не є доказом виконання."
+      }
+    }
+  ]
+}

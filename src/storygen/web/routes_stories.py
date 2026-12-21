@@ -64,20 +64,22 @@ def library(request: Request):
     from fastapi.responses import RedirectResponse
     from ..onboarding.route import readable_route
     from ..onboarding.wizard import entry
+    from ..application.library_cards import card_facts
     repo=request.app.state.repo
     way=entry(repo)
     if way=='welcome':
         return RedirectResponse('/welcome',status_code=303)
     route=readable_route(repo)
-    return request.app.state.templates.TemplateResponse(request=request,name="library.html",context={"entries":_library_entries(repo),
+    stories=repo.list_stories()  # one list for the groups and the facts: a book trashed meanwhile stays in both
+    return request.app.state.templates.TemplateResponse(request=request,name="library.html",context={"entries":_library_entries(repo,stories),"facts":card_facts(repo,stories),
         "invite":way=='invite',"route_mode":route.writing_mode if route else None})
 
 
-def _library_entries(repo):
-    # SERIES-LIBRARY: series books gathered into a group that stands where its newest book stands.
+def _library_entries(repo,stories):
+    # SERIES-LIBRARY: a group per series, newest first, then the books of no series.
     from ..book.library import library_entries
     from ..storage import series as series_store
-    return library_entries(repo.list_stories(),series_store.list_series(repo))
+    return library_entries(stories,series_store.list_series(repo))
 
 
 @router.get("/stories/{id}")

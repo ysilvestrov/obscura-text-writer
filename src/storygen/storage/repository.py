@@ -273,11 +273,11 @@ class Repository:
             db.execute('UPDATE versions SET payload=? WHERE id=?', (ref.model_dump_json(), ref.id))
             return ref
 
-    def context_view(self, story_id):
+    def context_view(self, story_id, *, publish=True):
         from .shared_snapshot import read_view
         with self.db.connection() as db:
             db.execute('BEGIN')
-            return read_view(self, db, story_id)
+            return read_view(self, db, story_id, publish=publish)
 
     def preview_acceptance(self, scene_id, version_id):
         from .acceptance import preview_acceptance

@@ -31,6 +31,13 @@ def view(db,story):
         cover=asset(db,story.id,item.cover_id) if item.cover_id else None)
 
 
+def cover_ids(repo) -> dict[str,str]:
+    """LIBRARY-CARDS: the chosen cover by story id, in one query; a story without one is left out."""
+    with repo.db.connection() as db:
+        rows=db.execute("SELECT story_id,json_extract(payload,'$.cover_id') FROM story_publications WHERE json_valid(payload)").fetchall()
+    return {story_id:cover_id for story_id,cover_id in rows if cover_id}
+
+
 def publication_snapshot(repo,story_id):
     with repo.db.connection() as db:
         db.execute('BEGIN')

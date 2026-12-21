@@ -8,6 +8,13 @@ def read_payload(repo, key: str) -> str | None:
     return row[0] if row else None
 
 
+def story_payloads(repo) -> dict[str, str]:
+    """Raw publication records by story id (`library:<story_id>`), in one query."""
+    with repo.db.connection() as db:
+        rows = db.execute("SELECT key, payload FROM app_settings WHERE key LIKE 'library:%'").fetchall()
+    return {key.removeprefix('library:'): payload for key, payload in rows}
+
+
 def write_payload(repo, key: str, payload: str) -> None:
     with repo.db.connection() as db:
         db.execute('BEGIN IMMEDIATE')
