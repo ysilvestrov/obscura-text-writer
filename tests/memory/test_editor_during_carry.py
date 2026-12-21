@@ -1,4 +1,4 @@
-"""Freshness of a draft and of accepted memory while a memory carry is stopped (the spec sections come with the harness plan)."""
+"""EDITOR-CARRY: the editor of a scene behind a moving or a stopped memory carry."""
 
 import json
 
@@ -68,6 +68,7 @@ def draft_reasons(repo, story, scene):
     return freshness(view, view.get_scene(scene.id).heads['draft']).reasons
 
 
+@pytest.mark.req('EDITOR-CARRY')
 def test_draft_stays_fresh_while_its_memory_waits_for_the_carry(tmp_path):
     repo, story, scenes = stopped_book(tmp_path)
     assert link_state(repo.context_view(story.id), scenes[2].id, 'memory').reason == 'carry_pending'
@@ -75,12 +76,14 @@ def test_draft_stays_fresh_while_its_memory_waits_for_the_carry(tmp_path):
     assert draft_reasons(repo, story, scenes[3]) == []
 
 
+@pytest.mark.req('EDITOR-CARRY')
 def test_draft_with_a_changed_input_stays_stale_behind_the_carry(tmp_path):
     repo, story, scenes = stopped_book(tmp_path)
     reasons = draft_reasons(repo, story, scenes[2])
     assert [(r.reason, r.selector.kind, r.selector.field) for r in reasons] == [('selector_changed', 'head', 'memory')]
 
 
+@pytest.mark.req('EDITOR-CARRY')
 def test_draft_goes_stale_when_the_previous_memory_is_new(tmp_path):
     repo, story, scenes = book(tmp_path, 4)
     old_brief = repo.get_scene(scenes[3].id).heads['brief']
@@ -89,6 +92,7 @@ def test_draft_goes_stale_when_the_previous_memory_is_new(tmp_path):
     assert [(r.reason, r.version_id) for r in reasons] == [('selector_changed', None), ('source_stale', old_brief)]
 
 
+@pytest.mark.req('EDITOR-CARRY')
 def test_new_prose_behind_the_stop_still_makes_the_next_draft_stale(tmp_path):
     repo, story, scenes = stopped_book(tmp_path)
     old_prose = repo.get_scene(scenes[2].id).heads['prose']
@@ -114,6 +118,7 @@ def reuse_approval(scenes, memory_id):
                                changed_text_count=0, risk=False)
 
 
+@pytest.mark.req('EDITOR-CARRY')
 def test_accepted_stale_memory_is_valid_for_a_prose_edit(tmp_path):
     repo, story, scenes = stopped_book(tmp_path)
     memory_id = repo.context_view(story.id).get_scene(scenes[2].id).heads['memory']
@@ -121,6 +126,7 @@ def test_accepted_stale_memory_is_valid_for_a_prose_edit(tmp_path):
     assert compare_snapshot(repo.context_view(story.id), snapshot) == []
 
 
+@pytest.mark.req('EDITOR-CARRY')
 def test_stale_memory_without_provenance_is_refused_for_a_prose_edit(tmp_path):
     repo, story, scenes = stopped_book(tmp_path)
     memory_id, snapshot = stale_memory_snapshot(repo, story, scenes, [])
@@ -146,6 +152,7 @@ def editor_request(story, scene, way):
     return RunRequest(story_id=story.id, scene_id=scene.id, mode='stage', stage='edit')
 
 
+@pytest.mark.req('EDITOR-CARRY')
 @pytest.mark.parametrize('stopped', [False, True])
 @pytest.mark.parametrize('way', ['stage', 'edit_loop'])
 @pytest.mark.parametrize('edit_mode', ['diff', 'patches'])
@@ -155,6 +162,7 @@ def test_errors_only_editors_ignore_the_carry(tmp_path, edit_mode, way, stopped)
     assert (result['ready'], result['reason'], result.get('reason_code')) == (True, None, None)
 
 
+@pytest.mark.req('EDITOR-CARRY')
 @pytest.mark.parametrize('way', ['stage', 'edit_loop'])
 def test_the_prose_editor_still_waits_for_a_moving_carry(tmp_path, way):
     repo, story, scenes = carry_book(tmp_path, False, 'prose')
@@ -162,6 +170,7 @@ def test_the_prose_editor_still_waits_for_a_moving_carry(tmp_path, way):
     assert (result['ready'], result['reason'], result['reason_code']) == (False, CARRY_PENDING, 'carry_pending')
 
 
+@pytest.mark.req('EDITOR-CARRY')
 @pytest.mark.parametrize('way', ['stage', 'edit_loop'])
 def test_an_errors_only_scene_of_a_prose_story_ignores_the_carry(tmp_path, way):
     repo, story, scenes = carry_book(tmp_path, True, 'prose')
@@ -170,6 +179,7 @@ def test_an_errors_only_scene_of_a_prose_story_ignores_the_carry(tmp_path, way):
     assert (result['ready'], result['reason'], result.get('reason_code')) == (True, None, None)
 
 
+@pytest.mark.req('EDITOR-CARRY')
 @pytest.mark.parametrize('edit_mode', ['diff', 'prose'])
 @pytest.mark.parametrize('editor_loop', [False, True])
 def test_resuming_a_scene_run_at_its_editor_still_waits(tmp_path, editor_loop, edit_mode):
@@ -182,6 +192,7 @@ def test_resuming_a_scene_run_at_its_editor_still_waits(tmp_path, editor_loop, e
         False, CARRY_BLOCKED.replace('{p0}', scenes[1].title), 'carry_blocked')
 
 
+@pytest.mark.req('EDITOR-CARRY')
 def test_resuming_a_diff_loop_ignores_the_carry(tmp_path):
     repo, story, scenes = carry_book(tmp_path, True, 'diff')
     request = editor_request(story, scenes[3], 'edit_loop').model_copy(update={'edit_pass_limit': 2})
@@ -209,6 +220,7 @@ def loop_run(repo, story, scene, progress):
 PROPOSAL_WAITS = 'Спершу прийміть підсумкові правки; нових викликів не потрібно'
 
 
+@pytest.mark.req('EDITOR-CARRY')
 def test_a_prose_loop_without_a_consent_is_not_resumed_behind_a_stopped_carry(tmp_path):
     repo, story, scenes = carry_book(tmp_path, True, 'prose')
     run = loop_run(repo, story, scenes[3], loop_progress(repo, scenes[3]))
@@ -216,6 +228,7 @@ def test_a_prose_loop_without_a_consent_is_not_resumed_behind_a_stopped_carry(tm
     assert (result['ready'], result['reason'], result.get('reason_code'), 'can_confirm' in result) == (False, START_AGAIN, None, False)
 
 
+@pytest.mark.req('EDITOR-CARRY')
 def test_a_prose_loop_with_a_waiting_proposal_keeps_its_own_refusal(tmp_path):
     repo, story, scenes = carry_book(tmp_path, True, 'prose')
     run = loop_run(repo, story, scenes[3], loop_progress(repo, scenes[3], proposal_attempt_id='attempt'))
@@ -223,6 +236,7 @@ def test_a_prose_loop_with_a_waiting_proposal_keeps_its_own_refusal(tmp_path):
     assert (result['ready'], result['reason'], result.get('reason_code')) == (False, PROPOSAL_WAITS, None)
 
 
+@pytest.mark.req('EDITOR-CARRY')
 def test_a_finished_prose_loop_needs_no_carry(tmp_path):
     repo, story, scenes = carry_book(tmp_path, True, 'prose')
     run = loop_run(repo, story, scenes[3], loop_progress(repo, scenes[3], stop_reason='no_changes'))
@@ -230,6 +244,7 @@ def test_a_finished_prose_loop_needs_no_carry(tmp_path):
     assert (result['ready'], result['calls'], result.get('reason_code')) == (True, 0, None)
 
 
+@pytest.mark.req('EDITOR-CARRY')
 def test_a_diff_loop_with_passes_left_ignores_a_stopped_carry(tmp_path):
     repo, story, scenes = carry_book(tmp_path, True, 'diff')
     run = loop_run(repo, story, scenes[3], loop_progress(repo, scenes[3]))
@@ -237,6 +252,7 @@ def test_a_diff_loop_with_passes_left_ignores_a_stopped_carry(tmp_path):
     assert (result['ready'], result['reason'], result.get('reason_code')) == (True, None, None)
 
 
+@pytest.mark.req('EDITOR-CARRY')
 def test_a_scene_run_at_a_finished_editor_loop_needs_no_carry(tmp_path):
     repo, story, scenes = carry_book(tmp_path, True, 'diff')
     request = RunRequest(story_id=story.id, scene_id=scenes[3].id, mode='scene', edit_workflow='loop', edit_pass_limit=2)
@@ -299,6 +315,7 @@ def one_run(coordinator, monkeypatch):
     coordinator._loop()
 
 
+@pytest.mark.req('EDITOR-CARRY')
 def test_the_prose_editor_offers_the_old_memory_behind_a_stopped_carry(tmp_path):
     repo, story, scenes = carry_book(tmp_path, True, 'prose')
     result = preview(repo, editor_request(story, scenes[3], 'stage'))
@@ -309,12 +326,14 @@ def test_the_prose_editor_offers_the_old_memory_behind_a_stopped_carry(tmp_path)
     assert result['cost'] == {'per_call_usd': None, 'total_usd': None, 'reason': None}  # a local model has no price
 
 
+@pytest.mark.req('EDITOR-CARRY')
 def test_the_right_consent_makes_the_prose_editor_ready(tmp_path):
     repo, story, scenes = carry_book(tmp_path, True, 'prose')
     result = preview(repo, approved_request(repo, story, scenes[3]))
     assert (result['ready'], result['reason'], 'can_confirm' in result) == (True, None, False)
 
 
+@pytest.mark.req('EDITOR-CARRY')
 def test_a_wrong_consent_is_refused(tmp_path):
     repo, story, scenes = carry_book(tmp_path, True, 'prose')
     request = editor_request(story, scenes[3], 'stage').model_copy(update={'memory_approval': '0' * 64})
@@ -322,6 +341,7 @@ def test_a_wrong_consent_is_refused(tmp_path):
     assert (result['ready'], result['reason'], 'can_confirm' in result) == (False, CHANGED, False)
 
 
+@pytest.mark.req('EDITOR-CARRY')
 def test_an_unneeded_consent_is_refused(tmp_path):
     repo, story, scenes = carry_book(tmp_path, True, 'prose')
     request = approved_request(repo, story, scenes[3])
@@ -330,6 +350,7 @@ def test_an_unneeded_consent_is_refused(tmp_path):
     assert (result['ready'], result['reason'], 'can_confirm' in result) == (False, CHANGED, False)
 
 
+@pytest.mark.req('EDITOR-CARRY')
 def test_a_consent_outside_a_carry_is_refused_even_when_its_fingerprint_fits(tmp_path):
     repo, story, scenes = book(tmp_path, 2)
     save_role_settings(repo, story.id, 'editor', RoleSettings(provider=ProviderSettings(model='editor')), repo.get_story(story.id).revision)
@@ -338,6 +359,7 @@ def test_a_consent_outside_a_carry_is_refused_even_when_its_fingerprint_fits(tmp
     assert (result['ready'], result['reason'], 'can_confirm' in result) == (False, CHANGED, False)
 
 
+@pytest.mark.req('EDITOR-CARRY')
 @pytest.mark.parametrize('edit_mode', ['diff', 'patches'])
 def test_a_consent_for_an_editor_without_memory_is_refused(tmp_path, edit_mode):
     repo, story, scenes = carry_book(tmp_path, True, edit_mode)
@@ -348,12 +370,14 @@ def test_a_consent_for_an_editor_without_memory_is_refused(tmp_path, edit_mode):
                       memory_approval=request.memory_approval)
 
 
+@pytest.mark.req('EDITOR-CARRY')
 def test_a_moving_carry_refuses_a_fitting_consent(tmp_path):
     repo, story, scenes = carry_book(tmp_path, False, 'prose')
     result = preview(repo, approved_request(repo, story, scenes[3]))
     assert (result['ready'], result['reason'], result['reason_code']) == (False, CARRY_PENDING, 'carry_pending')
 
 
+@pytest.mark.req('EDITOR-CARRY')
 def test_other_refusals_come_before_the_consent(tmp_path):
     repo, story, scenes = failed_book(tmp_path, 4)
     run_carries(repo, story.id)
@@ -364,6 +388,7 @@ def test_other_refusals_come_before_the_consent(tmp_path):
     assert ('can_confirm' in result, 'memory_review' in result, 'carry_blocked_scene' in result) == (False, False, False)
 
 
+@pytest.mark.req('EDITOR-CARRY')
 def test_the_fingerprint_ignores_the_scene_itself_and_follows_earlier_prose(tmp_path):
     repo, story, scenes = stopped_book(tmp_path)
     before = fingerprint_of(repo, story, scenes[3])
@@ -373,6 +398,7 @@ def test_the_fingerprint_ignores_the_scene_itself_and_follows_earlier_prose(tmp_
     assert fingerprint_of(repo, story, scenes[3]) != before
 
 
+@pytest.mark.req('EDITOR-CARRY')
 def test_an_approved_edit_becomes_the_prose(tmp_path):
     repo, story, scenes = carry_book(tmp_path, True, 'prose')
     old_memory = repo.get_scene(scenes[2].id).heads['memory']
@@ -390,6 +416,7 @@ def test_an_approved_edit_becomes_the_prose(tmp_path):
     assert prose.dependency_snapshot.accepted_stale_memory_ids == [old_memory]
 
 
+@pytest.mark.req('EDITOR-CARRY')
 def test_a_consent_overtaken_by_the_carry_calls_nothing(tmp_path, monkeypatch):
     repo, story, scenes = carry_book(tmp_path, True, 'prose')
     editor = Editor()
@@ -401,6 +428,7 @@ def test_a_consent_overtaken_by_the_carry_calls_nothing(tmp_path, monkeypatch):
     assert (current.state, current.error, editor.contexts) == ('failed', CHANGED, [])
 
 
+@pytest.mark.req('EDITOR-CARRY')
 def test_a_newly_queued_carry_does_not_void_the_consent(tmp_path):
     repo, story, scenes = carry_book(tmp_path, True, 'prose')
     editor = Editor(edited)
@@ -412,6 +440,7 @@ def test_a_newly_queued_carry_does_not_void_the_consent(tmp_path):
     assert (coordinator.get_run(run.id).state, len(editor.contexts)) == ('completed', 1)
 
 
+@pytest.mark.req('EDITOR-CARRY')
 def test_the_automatic_retry_checks_the_consent_again(tmp_path, monkeypatch):
     repo, story, scenes = carry_book(tmp_path, True, 'prose')
 
@@ -426,6 +455,7 @@ def test_the_automatic_retry_checks_the_consent_again(tmp_path, monkeypatch):
     assert (current.state, current.error, current.auto_retried, len(editor.contexts)) == ('failed', CHANGED, [scenes[3].id], 1)
 
 
+@pytest.mark.req('EDITOR-CARRY')
 def test_a_memory_changed_during_the_call_makes_an_alternative(tmp_path):
     repo, story, scenes = carry_book(tmp_path, True, 'prose')
     old_prose = repo.get_scene(scenes[3].id).heads['prose']
@@ -441,6 +471,7 @@ def test_a_memory_changed_during_the_call_makes_an_alternative(tmp_path):
     assert (attempt.state, repo.get_scene(scenes[3].id).heads['prose']) == ('alternative', old_prose)
 
 
+@pytest.mark.req('EDITOR-CARRY')
 def test_a_carry_that_reaches_the_scene_during_the_call_keeps_the_edit(tmp_path):
     repo, story, scenes = carry_book(tmp_path, True, 'prose')
     old_memory = repo.get_scene(scenes[3].id).heads['memory']
@@ -468,6 +499,7 @@ def insert_scene_before(repo, story, scenes, target):
     repo.reorder_scenes(story.id, order, repo.get_story(story.id).revision)
 
 
+@pytest.mark.req('EDITOR-CARRY')
 def test_a_scene_inserted_after_the_consent_calls_nothing(tmp_path, monkeypatch):
     repo, story, scenes = carry_book(tmp_path, True, 'prose')
     editor = Editor()
@@ -481,6 +513,7 @@ def test_a_scene_inserted_after_the_consent_calls_nothing(tmp_path, monkeypatch)
     assert (result['ready'], result['reason'], 'can_confirm' in result) == (False, START_AGAIN, False)
 
 
+@pytest.mark.req('EDITOR-CARRY')
 def test_a_cloud_editor_without_a_limit_is_refused_before_the_consent(tmp_path):
     repo, story, scenes = carry_book(tmp_path, True, 'prose')
     cloud = RoleSettings(provider=ProviderSettings(provider='openrouter', model='cloud-model'))
@@ -501,6 +534,7 @@ def arcs(repo, story, scenes, tokens, target):
     assert (carry_blocks(view, target.id), carry_refused(view, target.id).code) == (True, 'carry_blocked')
 
 
+@pytest.mark.req('EDITOR-CARRY')
 def test_the_first_scene_of_an_arc_needs_no_consent(tmp_path):
     repo, story, scenes = carry_book(tmp_path, True, 'prose')
     arcs(repo, story, scenes, ['A', 'A', 'B', 'A'], scenes[2])
@@ -508,6 +542,7 @@ def test_the_first_scene_of_an_arc_needs_no_consent(tmp_path):
     assert (result['reason'], result['ready'], 'can_confirm' in result) == (None, True, False)
 
 
+@pytest.mark.req('EDITOR-CARRY')
 def test_a_missing_merge_behind_the_stop_names_the_stop_scene(tmp_path):
     repo, story, scenes = carry_book(tmp_path, True, 'prose')
     arcs(repo, story, scenes, ['A', 'A', 'B', ['A', 'B']], scenes[3])
@@ -520,6 +555,7 @@ def stopped_edit(repo, story, scene, request):
     return stored_run(repo, story, request, [task('edit', scene)], 0, 'failed')
 
 
+@pytest.mark.req('EDITOR-CARRY')
 @pytest.mark.parametrize('approval', [None, '0' * 64])
 def test_resume_without_a_matching_consent_refuses_plainly(tmp_path, approval):
     repo, story, scenes = carry_book(tmp_path, True, 'prose')
@@ -529,12 +565,14 @@ def test_resume_without_a_matching_consent_refuses_plainly(tmp_path, approval):
     assert ('memory_review' in result, 'carry_blocked_scene' in result) == (False, False)
 
 
+@pytest.mark.req('EDITOR-CARRY')
 def test_resume_with_the_matching_consent_is_ready(tmp_path):
     repo, story, scenes = carry_book(tmp_path, True, 'prose')
     result = pending_preview(repo, stopped_edit(repo, story, scenes[3], approved_request(repo, story, scenes[3])))
     assert (result['ready'], result['reason'], result['calls']) == (True, None, 2)
 
 
+@pytest.mark.req('EDITOR-CARRY')
 def test_resume_after_the_carry_refuses_plainly(tmp_path):
     repo, story, scenes = carry_book(tmp_path, True, 'prose')
     run = stopped_edit(repo, story, scenes[3], approved_request(repo, story, scenes[3]))
@@ -543,11 +581,13 @@ def test_resume_after_the_carry_refuses_plainly(tmp_path):
     assert (result['ready'], result['reason'], 'can_confirm' in result) == (False, START_AGAIN, False)
 
 
+@pytest.mark.req('EDITOR-CARRY')
 @pytest.mark.parametrize('fields', [{'mode': 'stage', 'stage': 'edit'}, {'mode': 'edit_loop'}, {'mode': 'stage', 'stage': 'memory'}])
 def test_memory_approval_is_accepted_for_the_editor_and_memory(fields):
     assert RunRequest(story_id='s', scene_id='c', memory_approval='a' * 64, **fields).memory_approval == 'a' * 64
 
 
+@pytest.mark.req('EDITOR-CARRY')
 @pytest.mark.parametrize('fields', [{'mode': 'stage', 'stage': 'brief'}, {'mode': 'stage', 'stage': 'draft'}, {'mode': 'scene'},
                                     {'mode': 'remaining'}])
 def test_memory_approval_is_accepted_for_the_editor_only(fields):
@@ -555,6 +595,7 @@ def test_memory_approval_is_accepted_for_the_editor_only(fields):
         RunRequest(story_id='s', scene_id='c', memory_approval='a' * 64, **fields)
 
 
+@pytest.mark.req('EDITOR-CARRY')
 def test_a_consented_edit_tracks_the_day_of_the_earlier_clothing(tmp_path):
     repo, story, (first, _, third) = three_scenes(tmp_path)
     save_manual_prose(repo, first.id, 'Анна в сукні й сандалях стоїть.', repo.get_scene(first.id).revision)
@@ -620,6 +661,7 @@ def accept_all(repo, scene, run):
                             shown['proposal_fingerprint'])
 
 
+@pytest.mark.req('EDITOR-CARRY')
 @SOURCES
 def test_the_prose_loop_offers_the_old_memory(tmp_path, source):
     repo, story, scenes = loop_book(tmp_path)
@@ -636,6 +678,7 @@ def test_the_prose_loop_offers_the_old_memory(tmp_path, source):
         False, True, result['memory_review'], scenes[1].title)
 
 
+@pytest.mark.req('EDITOR-CARRY')
 def test_a_cloud_loop_without_a_limit_is_refused_before_the_consent(tmp_path):
     repo, story, scenes = loop_book(tmp_path)
     cloud = RoleSettings(provider=ProviderSettings(provider='openrouter', model='cloud-model'))
@@ -644,6 +687,7 @@ def test_a_cloud_loop_without_a_limit_is_refused_before_the_consent(tmp_path):
     assert (result['ready'], result['reason'], 'can_confirm' in result) == (False, NO_BUDGET_LIMIT, False)
 
 
+@pytest.mark.req('EDITOR-CARRY')
 def test_an_unchecked_brief_comes_before_the_consent_of_the_loop(tmp_path):
     repo, story, scenes = failed_book(tmp_path, 4)
     run_carries(repo, story.id)
@@ -654,6 +698,7 @@ def test_an_unchecked_brief_comes_before_the_consent_of_the_loop(tmp_path):
         False, BRIEF_UNCHECKED.replace('{p0}', scenes[2].title), False)
 
 
+@pytest.mark.req('EDITOR-CARRY')
 @SOURCES
 def test_an_approved_loop_ends_as_the_prose_after_acceptance(tmp_path, source):
     repo, story, scenes = loop_book(tmp_path)
@@ -670,6 +715,7 @@ def test_an_approved_loop_ends_as_the_prose_after_acceptance(tmp_path, source):
     assert prose.dependency_snapshot.accepted_stale_memory_ids == [old_memory]
 
 
+@pytest.mark.req('EDITOR-CARRY')
 def test_an_approved_loop_without_changes_publishes_the_prose(tmp_path):
     repo, story, scenes = loop_book(tmp_path)
     old_memory = repo.get_scene(scenes[2].id).heads['memory']
@@ -681,6 +727,7 @@ def test_an_approved_loop_without_changes_publishes_the_prose(tmp_path):
     assert prose.dependency_snapshot.accepted_stale_memory_ids == [old_memory]
 
 
+@pytest.mark.req('EDITOR-CARRY')
 def test_an_approved_loop_over_the_prose_without_changes_keeps_the_prose(tmp_path):
     repo, story, scenes = loop_book(tmp_path)
     prose_id = repo.get_scene(scenes[3].id).heads['prose']
@@ -690,6 +737,7 @@ def test_an_approved_loop_over_the_prose_without_changes_keeps_the_prose(tmp_pat
     assert repo.get_scene(scenes[3].id).heads['prose'] == prose_id
 
 
+@pytest.mark.req('EDITOR-CARRY')
 @SOURCES
 def test_a_diff_loop_behind_the_stop_becomes_the_prose(tmp_path, source):
     repo, story, scenes = loop_book(tmp_path, 'diff')
@@ -700,6 +748,7 @@ def test_a_diff_loop_behind_the_stop_becomes_the_prose(tmp_path, source):
     assert source_text(repo, scenes[3], 'prose') == PASS_ONE
 
 
+@pytest.mark.req('EDITOR-CARRY')
 def test_a_patches_loop_behind_the_stop_publishes_the_unchanged_draft(tmp_path):
     repo, story, scenes = loop_book(tmp_path, 'patches')
     save_manual_draft(repo, scenes[3].id, PASS_ONE, repo.get_scene(scenes[3].id).revision)
@@ -707,6 +756,7 @@ def test_a_patches_loop_behind_the_stop_publishes_the_unchanged_draft(tmp_path):
     assert (run.state, run.error, source_text(repo, scenes[3], 'prose')) == ('completed', None, PASS_ONE)
 
 
+@pytest.mark.req('EDITOR-CARRY')
 @SOURCES
 def test_a_newly_queued_carry_does_not_stop_the_next_pass(tmp_path, source):
     repo, story, scenes = loop_book(tmp_path)
@@ -719,6 +769,7 @@ def test_a_newly_queued_carry_does_not_stop_the_next_pass(tmp_path, source):
     assert (run.state, run.error, len(editor.contexts)) == ('needs_review', None, 2)
 
 
+@pytest.mark.req('EDITOR-CARRY')
 @pytest.mark.parametrize('edit_mode', ['diff', 'prose'])
 @SOURCES
 def test_a_carried_scene_stops_the_loop(tmp_path, source, edit_mode):
@@ -731,6 +782,7 @@ def test_a_carried_scene_stops_the_loop(tmp_path, source, edit_mode):
     assert repo.get_scene(scenes[3].id).heads['prose'] == old_prose
 
 
+@pytest.mark.req('EDITOR-CARRY')
 @SOURCES
 def test_a_proposal_made_before_the_carry_can_still_be_accepted(tmp_path, source):
     repo, story, scenes = loop_book(tmp_path)
@@ -740,6 +792,7 @@ def test_a_proposal_made_before_the_carry_can_still_be_accepted(tmp_path, source
     assert source_text(repo, scenes[3], 'prose') == PASS_ONE
 
 
+@pytest.mark.req('EDITOR-CARRY')
 @SOURCES
 def test_a_loop_consent_overtaken_by_the_carry_calls_nothing(tmp_path, source):
     repo, story, scenes = loop_book(tmp_path)
@@ -754,6 +807,7 @@ def test_a_loop_consent_overtaken_by_the_carry_calls_nothing(tmp_path, source):
     assert (result['ready'], result['reason'], 'can_confirm' in result) == (False, START_AGAIN, False)
 
 
+@pytest.mark.req('EDITOR-CARRY')
 @SOURCES
 def test_a_loop_consent_does_not_cover_new_earlier_prose(tmp_path, source):
     repo, story, scenes = loop_book(tmp_path)
@@ -775,6 +829,7 @@ def paused_loop(repo, story, scene, source, editor):
     return coordinator, run
 
 
+@pytest.mark.req('EDITOR-CARRY')
 @SOURCES
 def test_resuming_an_approved_loop(tmp_path, source):
     repo, story, scenes = loop_book(tmp_path)
@@ -787,6 +842,7 @@ def test_resuming_an_approved_loop(tmp_path, source):
     assert (coordinator.get_run(run.id).state, len(editor.contexts)) == ('needs_review', 2)
 
 
+@pytest.mark.req('EDITOR-CARRY')
 @SOURCES
 def test_resuming_an_approved_loop_after_new_earlier_prose_is_refused(tmp_path, source):
     repo, story, scenes = loop_book(tmp_path)
@@ -796,6 +852,7 @@ def test_resuming_an_approved_loop_after_new_earlier_prose_is_refused(tmp_path, 
     assert (result['ready'], result['reason'], 'can_confirm' in result) == (False, BASE_CHANGED, False)  # the saved base is checked first
 
 
+@pytest.mark.req('EDITOR-CARRY')
 @pytest.mark.parametrize('approval', [None, '0' * 64])
 def test_resuming_a_started_loop_without_a_matching_consent_refuses_plainly(tmp_path, approval):
     repo, story, scenes = loop_book(tmp_path)
@@ -806,12 +863,14 @@ def test_resuming_a_started_loop_without_a_matching_consent_refuses_plainly(tmp_
     assert ('memory_review' in result, 'carry_blocked_scene' in result) == (False, False)
 
 
+@pytest.mark.req('EDITOR-CARRY')
 def test_a_wrong_consent_of_the_loop_is_refused(tmp_path):
     repo, story, scenes = loop_book(tmp_path)
     result = preview(repo, loop_request(repo, story, scenes[3], 'draft', memory_approval='0' * 64))
     assert (result['ready'], result['reason'], 'can_confirm' in result) == (False, CHANGED, False)
 
 
+@pytest.mark.req('EDITOR-CARRY')
 @pytest.mark.parametrize('edit_mode', ['diff', 'patches'])
 def test_a_consent_for_a_loop_without_memory_is_refused(tmp_path, edit_mode):
     repo, story, scenes = loop_book(tmp_path, edit_mode)
@@ -822,6 +881,7 @@ def test_a_consent_for_a_loop_without_memory_is_refused(tmp_path, edit_mode):
         loop_context(repo, scenes[3].id, role, repo.get_scene(scenes[3].id).heads['draft'], memory_approval=approval)
 
 
+@pytest.mark.req('EDITOR-CARRY')
 def test_an_unneeded_consent_of_the_loop_is_refused(tmp_path):
     repo, story, scenes = loop_book(tmp_path)
     request = approved_loop(repo, story, scenes[3], 'draft')
@@ -830,6 +890,7 @@ def test_an_unneeded_consent_of_the_loop_is_refused(tmp_path):
     assert (result['ready'], result['reason'], 'can_confirm' in result) == (False, CHANGED, False)
 
 
+@pytest.mark.req('EDITOR-CARRY')
 def test_a_moving_carry_refuses_a_fitting_consent_of_the_loop(tmp_path):
     repo, story, scenes = carry_book(tmp_path, False, 'prose')
     request = loop_request(repo, story, scenes[3], 'draft', memory_approval=fingerprint_of(repo, story, scenes[3]))
@@ -837,6 +898,7 @@ def test_a_moving_carry_refuses_a_fitting_consent_of_the_loop(tmp_path):
     assert (result['ready'], result['reason'], result['reason_code']) == (False, CARRY_PENDING, 'carry_pending')
 
 
+@pytest.mark.req('EDITOR-CARRY')
 def test_the_loop_of_the_first_scene_of_an_arc_needs_no_consent(tmp_path):
     repo, story, scenes = carry_book(tmp_path, True, 'prose')
     arcs(repo, story, scenes, ['A', 'A', 'B', 'A'], scenes[2])
@@ -844,6 +906,7 @@ def test_the_loop_of_the_first_scene_of_an_arc_needs_no_consent(tmp_path):
     assert (result['reason'], result['ready'], 'can_confirm' in result) == (None, True, False)
 
 
+@pytest.mark.req('EDITOR-CARRY')
 @pytest.mark.parametrize('way', ['stage', 'edit_loop'])
 @pytest.mark.parametrize('approval', [None, '0' * 64])
 def test_a_missing_merge_behind_the_stop_is_named_before_a_consent(tmp_path, approval, way):
@@ -855,6 +918,7 @@ def test_a_missing_merge_behind_the_stop_is_named_before_a_consent(tmp_path, app
         False, CARRY_BLOCKED.replace('{p0}', scenes[1].title), 'carry_blocked', False)
 
 
+@pytest.mark.req('EDITOR-CARRY')
 def test_a_loop_behind_the_stop_without_an_editor_role_names_the_role(tmp_path):
     repo, story, scenes = stopped_book(tmp_path)
     result = preview(repo, loop_request(repo, story, scenes[3], 'draft'))
@@ -872,6 +936,7 @@ def editor_role(repo, story, edit_mode):
     save_role_settings(repo, story.id, 'editor', role, repo.get_story(story.id).revision)
 
 
+@pytest.mark.req('EDITOR-CARRY')
 def test_a_rewritten_draft_stays_fresh_while_its_memory_waits_for_the_carry(tmp_path):
     repo, story, scenes = carry_book(tmp_path, True, 'diff')
     scene = repo.get_scene(scenes[3].id)
@@ -944,6 +1009,7 @@ def changed_fields(changes):
     return [(c.reason, c.selector and c.selector.field) for c in changes]
 
 
+@pytest.mark.req('EDITOR-CARRY')
 def test_a_waiting_flashback_stays_in_the_request_and_the_draft_fresh(tmp_path):
     repo, story, scenes = flashback_book(tmp_path)
     memory_id = repo.get_scene(scenes[2].id).heads['memory']
@@ -957,6 +1023,7 @@ def test_a_waiting_flashback_stays_in_the_request_and_the_draft_fresh(tmp_path):
     assert flashback_values(context.dependency_snapshot) == [value]
 
 
+@pytest.mark.req('EDITOR-CARRY')
 @pytest.mark.parametrize('stage', ['brief', 'draft', 'edit'])
 def test_a_request_with_a_waiting_flashback_has_no_changed_source(tmp_path, stage):
     repo, story, scenes = flashback_book(tmp_path)
@@ -966,6 +1033,7 @@ def test_a_request_with_a_waiting_flashback_has_no_changed_source(tmp_path, stag
     assert compare_snapshot(repo.context_view(story.id), context.dependency_snapshot) == []
 
 
+@pytest.mark.req('EDITOR-CARRY')
 def test_a_carried_flashback_keeps_the_draft_fresh(tmp_path):
     repo, story, scenes = flashback_book(tmp_path)
     old = repo.get_scene(scenes[2].id).heads['memory']
@@ -976,6 +1044,7 @@ def test_a_carried_flashback_keeps_the_draft_fresh(tmp_path):
     assert draft_reasons(repo, story, scenes[3]) == []
 
 
+@pytest.mark.req('EDITOR-CARRY')
 def test_a_new_flashback_memory_makes_the_draft_stale(tmp_path):
     repo, story, scenes = flashback_book(tmp_path)
     stop_at_scene_two(repo, story, scenes)
@@ -984,6 +1053,7 @@ def test_a_new_flashback_memory_makes_the_draft_stale(tmp_path):
     assert ('selector_changed', 'flashback_facts') in changed_fields(draft_reasons(repo, story, scenes[3]))
 
 
+@pytest.mark.req('EDITOR-CARRY')
 def test_new_prose_of_a_waiting_flashback_makes_the_draft_stale(tmp_path):
     repo, story, scenes = flashback_book(tmp_path)
     stop_at_scene_two(repo, story, scenes)
@@ -991,6 +1061,7 @@ def test_new_prose_of_a_waiting_flashback_makes_the_draft_stale(tmp_path):
     assert ('selector_changed', 'flashback_facts') in changed_fields(draft_reasons(repo, story, scenes[3]))
 
 
+@pytest.mark.req('EDITOR-CARRY')
 @pytest.mark.parametrize('empty', [False, True])
 def test_a_snapshot_saved_without_the_waiting_flashback_keeps_its_freshness(tmp_path, empty):
     """Before the amendment a waiting flashback was left out, so a snapshot of that time has no entry (or no selector)."""
@@ -1007,6 +1078,7 @@ def test_a_snapshot_saved_without_the_waiting_flashback_keeps_its_freshness(tmp_
     assert changed_fields(compare_snapshot(repo.context_view(story.id), old)) == [('selector_changed', 'flashback_facts')]
 
 
+@pytest.mark.req('EDITOR-CARRY')
 def test_a_prose_edit_with_a_waiting_flashback_becomes_the_prose(tmp_path):
     repo, story, scenes = flashback_book(tmp_path)
     stop_at_scene_two(repo, story, scenes)
@@ -1020,6 +1092,7 @@ def test_a_prose_edit_with_a_waiting_flashback_becomes_the_prose(tmp_path):
     assert '- Подія сцени 3' in editor.contexts[0].user_text
 
 
+@pytest.mark.req('EDITOR-CARRY')
 def test_a_prose_loop_with_a_waiting_flashback_becomes_the_prose(tmp_path):
     repo, story, scenes = flashback_book(tmp_path)
     stop_at_scene_two(repo, story, scenes)
@@ -1052,6 +1125,7 @@ def merge_book(tmp_path, own_memory, write_draft=model_draft):
     return repo, story, scenes, point
 
 
+@pytest.mark.req('EDITOR-CARRY')
 @pytest.mark.parametrize('own_memory', [False, True])
 @WAYS
 @MODES
@@ -1064,6 +1138,7 @@ def test_a_scene_after_a_merge_names_the_stop_scene(tmp_path, edit_mode, way, ow
         False, CARRY_BLOCKED.replace('{p0}', scenes[1].title), 'carry_blocked', False, False)
 
 
+@pytest.mark.req('EDITOR-CARRY')
 @WAYS
 @MODES
 def test_an_author_draft_after_a_merge_names_the_stop_scene(tmp_path, edit_mode, way):
@@ -1075,6 +1150,7 @@ def test_an_author_draft_after_a_merge_names_the_stop_scene(tmp_path, edit_mode,
         False, CARRY_BLOCKED.replace('{p0}', scenes[1].title), 'carry_blocked', False)
 
 
+@pytest.mark.req('EDITOR-CARRY')
 @WAYS
 @MODES
 def test_resuming_an_editor_after_a_merge_names_the_stop_scene(tmp_path, edit_mode, way):
@@ -1086,6 +1162,7 @@ def test_resuming_an_editor_after_a_merge_names_the_stop_scene(tmp_path, edit_mo
         False, CARRY_BLOCKED.replace('{p0}', scenes[1].title), 'carry_blocked', False)
 
 
+@pytest.mark.req('EDITOR-CARRY')
 @pytest.mark.parametrize('stage', ['brief', 'draft'])
 def test_other_stages_after_a_merge_without_a_memory_still_ask_for_the_merge(tmp_path, stage):
     repo, story, scenes, point = merge_book(tmp_path, False)
@@ -1096,6 +1173,7 @@ def test_other_stages_after_a_merge_without_a_memory_still_ask_for_the_merge(tmp
         False, MERGE_REQUIRED, 'memory_merge_required', point.key)
 
 
+@pytest.mark.req('EDITOR-CARRY')
 @WAYS
 def test_a_missing_merge_without_a_carry_asks_for_the_merge(tmp_path, way):
     repo, story, scenes = thread_book(tmp_path, 'A A B A+B')
@@ -1120,6 +1198,7 @@ def after_the_stop_book(tmp_path, edit_mode='prose'):
     return repo, story, scenes
 
 
+@pytest.mark.req('EDITOR-CARRY')
 @WAYS
 def test_the_scene_right_after_the_stop_offers_the_consent(tmp_path, way):
     repo, story, scenes = after_the_stop_book(tmp_path)
@@ -1129,6 +1208,7 @@ def test_the_scene_right_after_the_stop_offers_the_consent(tmp_path, way):
     assert result['memory_review']['memory_id'] == repo.get_scene(scenes[1].id).heads['memory']
 
 
+@pytest.mark.req('EDITOR-CARRY')
 @WAYS
 @pytest.mark.parametrize('edit_mode', ['diff', 'patches'])
 def test_errors_only_editors_of_the_scene_right_after_the_stop_are_ready(tmp_path, edit_mode, way):
@@ -1137,6 +1217,7 @@ def test_errors_only_editors_of_the_scene_right_after_the_stop_are_ready(tmp_pat
     assert (result['ready'], result['reason'], 'can_confirm' in result) == (True, None, False)
 
 
+@pytest.mark.req('EDITOR-CARRY')
 def test_an_approved_edit_right_after_the_stop_becomes_the_prose(tmp_path):
     repo, story, scenes = after_the_stop_book(tmp_path)
     coordinator = RunCoordinator(repo, lambda _: Editor(edited))
@@ -1146,6 +1227,7 @@ def test_an_approved_edit_right_after_the_stop_becomes_the_prose(tmp_path):
     assert (attempt.state, source_text(repo, scenes[2], 'prose')) == ('completed', EDITED)
 
 
+@pytest.mark.req('EDITOR-CARRY')
 def test_an_approved_loop_right_after_the_stop_becomes_the_prose(tmp_path):
     repo, story, scenes = after_the_stop_book(tmp_path)
     _, run = run_loop(repo, approved_loop(repo, story, scenes[2], 'draft'), Editor(says(PASS_ONE), says(PASS_ONE)))
@@ -1154,6 +1236,7 @@ def test_an_approved_loop_right_after_the_stop_becomes_the_prose(tmp_path):
     assert source_text(repo, scenes[2], 'prose') == PASS_ONE
 
 
+@pytest.mark.req('EDITOR-CARRY')
 @WAYS
 def test_resuming_right_after_the_stop_without_a_consent_refuses_plainly(tmp_path, way):
     repo, story, scenes = after_the_stop_book(tmp_path)
@@ -1163,6 +1246,7 @@ def test_resuming_right_after_the_stop_without_a_consent_refuses_plainly(tmp_pat
         False, START_AGAIN, False, False, False)
 
 
+@pytest.mark.req('EDITOR-CARRY')
 @pytest.mark.parametrize('fields', [{'mode': 'stage', 'stage': 'brief'}, {'mode': 'stage', 'stage': 'memory'}, {'mode': 'scene'}])
 def test_other_runs_right_after_the_stop_keep_their_refusal(tmp_path, fields):
     repo, story, scenes = after_the_stop_book(tmp_path)
@@ -1174,6 +1258,7 @@ def test_other_runs_right_after_the_stop_keep_their_refusal(tmp_path, fields):
 
 
 # Points of the task-4 review.
+@pytest.mark.req('EDITOR-CARRY')
 def test_a_damaged_memory_is_not_reported_as_a_changed_consent(tmp_path):
     repo, story, scenes = carry_book(tmp_path, True, 'prose')
     request = approved_request(repo, story, scenes[3])
@@ -1197,6 +1282,7 @@ def new_previous_memory(repo, story, scenes):
 REAL_CHANGES = pytest.mark.parametrize('change', [new_earlier_prose, new_previous_memory])
 
 
+@pytest.mark.req('EDITOR-CARRY')
 @REAL_CHANGES
 def test_accepting_an_approved_loop_after_a_real_change_is_refused(tmp_path, change):
     repo, story, scenes = loop_book(tmp_path)
@@ -1210,6 +1296,7 @@ def test_accepting_an_approved_loop_after_a_real_change_is_refused(tmp_path, cha
     assert repo.get_scene(scenes[3].id).heads['prose'] == old_prose
 
 
+@pytest.mark.req('EDITOR-CARRY')
 @REAL_CHANGES
 def test_a_real_change_right_before_the_unchanged_prose_is_published_is_refused(tmp_path, monkeypatch, change):
     repo, story, scenes = loop_book(tmp_path)
@@ -1260,6 +1347,7 @@ def accept_chat_edit(repo, story, scene):
                      shown['proposal_fingerprint'])
 
 
+@pytest.mark.req('EDITOR-CARRY')
 @pytest.mark.parametrize('stopped', [False, True])
 def test_the_chat_edits_errors_only_during_a_carry(tmp_path, stopped):
     repo, story, scenes = carry_book(tmp_path, stopped, 'diff')
@@ -1269,6 +1357,7 @@ def test_the_chat_edits_errors_only_during_a_carry(tmp_path, stopped):
     assert source_text(repo, scenes[3], 'prose') == PASS_ONE
 
 
+@pytest.mark.req('EDITOR-CARRY')
 def test_the_chat_saves_patches_behind_the_stop(tmp_path):
     repo, story, scenes = carry_book(tmp_path, True, 'patches')
     save_manual_draft(repo, scenes[3].id, 'Олена тихо увійшла до парку.', repo.get_scene(scenes[3].id).revision)
@@ -1278,6 +1367,7 @@ def test_the_chat_saves_patches_behind_the_stop(tmp_path):
     assert source_text(repo, scenes[3], 'prose') == 'Олена тихо увійшла до саду.'
 
 
+@pytest.mark.req('EDITOR-CARRY')
 def test_the_chat_edits_an_errors_only_scene_of_a_prose_story(tmp_path):
     repo, story, scenes = carry_book(tmp_path, True, 'prose')
     repo.update_scene_stylist_mode(scenes[3].id, 'errors', repo.get_scene(scenes[3].id).revision)
@@ -1285,21 +1375,25 @@ def test_the_chat_edits_an_errors_only_scene_of_a_prose_story(tmp_path):
     assert (taken['result_format'], saved['state']) == ('diff', 'needs_review')
 
 
+@pytest.mark.req('EDITOR-CARRY')
 def test_the_chat_prose_editor_is_refused_with_the_stop_scene(tmp_path):
     repo, story, scenes = carry_book(tmp_path, True, 'prose')
     assert chat_refusals(repo, scenes[3]) == (WAITS_FOR_THE_STOP, WAITS_FOR_THE_STOP)
 
 
+@pytest.mark.req('EDITOR-CARRY')
 def test_the_chat_prose_editor_right_after_the_stop_is_refused_with_the_stop_scene(tmp_path):
     repo, story, scenes = after_the_stop_book(tmp_path)
     assert chat_refusals(repo, scenes[2]) == (WAITS_FOR_THE_STOP, WAITS_FOR_THE_STOP)
 
 
+@pytest.mark.req('EDITOR-CARRY')
 def test_the_chat_prose_editor_waits_for_a_moving_carry(tmp_path):
     repo, story, scenes = carry_book(tmp_path, False, 'prose')
     assert chat_refusals(repo, scenes[3]) == (CARRY_PENDING, CARRY_PENDING)
 
 
+@pytest.mark.req('EDITOR-CARRY')
 @MODES
 def test_the_chat_editor_after_a_merge_is_refused_with_the_stop_scene(tmp_path, edit_mode):
     repo, story, scenes, _ = merge_book(tmp_path, True, author_draft)
@@ -1308,6 +1402,7 @@ def test_the_chat_editor_after_a_merge_is_refused_with_the_stop_scene(tmp_path, 
     assert chat_refusals(repo, scenes[3]) == (expected, expected)
 
 
+@pytest.mark.req('EDITOR-CARRY')
 def test_the_chat_prose_editor_works_without_a_carry(tmp_path):
     repo, story, scenes = book(tmp_path, 2)
     editor_role(repo, story, 'prose')
@@ -1315,6 +1410,7 @@ def test_the_chat_prose_editor_works_without_a_carry(tmp_path):
     assert (taken['result_format'], saved['state'], source_text(repo, scenes[1], 'prose')) == ('prose', 'completed', EDITED)
 
 
+@pytest.mark.req('EDITOR-CARRY')
 def test_the_chat_brief_keeps_its_refusals_behind_the_stop(tmp_path):
     repo, story, scenes = carry_book(tmp_path, True, 'diff')
     with pytest.raises(ValueError) as task_refused:
@@ -1325,6 +1421,7 @@ def test_the_chat_brief_keeps_its_refusals_behind_the_stop(tmp_path):
     assert str(result_refused.value) == WAITS_FOR_THE_STOP
 
 
+@pytest.mark.req('EDITOR-CARRY')
 def test_a_chat_draft_still_waits_for_the_carry(tmp_path):
     repo, story, scenes = carry_book(tmp_path, True, 'diff')
     client = TestClient(create_app(AppSettings(data_dir=tmp_path)), base_url='http://127.0.0.1:8765')
@@ -1337,6 +1434,7 @@ def panel(repo, scene, **source):
     return scene_statistics(repo, scene.id, 'edit', **source)['context']
 
 
+@pytest.mark.req('EDITOR-CARRY')
 def test_the_context_panel_measures_the_request_over_the_old_memory(tmp_path):
     repo, story, scenes = carry_book(tmp_path, True, 'prose')
     approval = fingerprint_of(repo, story, scenes[3])
@@ -1347,18 +1445,21 @@ def test_the_context_panel_measures_the_request_over_the_old_memory(tmp_path):
     assert {key: shown[key] for key in expected.context_breakdown} == expected.context_breakdown
 
 
+@pytest.mark.req('EDITOR-CARRY')
 def test_the_context_panel_measures_the_scene_right_after_the_stop(tmp_path):
     repo, story, scenes = after_the_stop_book(tmp_path)
     shown = panel(repo, scenes[2])
     assert (shown['available'], shown['reason']) == (True, None)
 
 
+@pytest.mark.req('EDITOR-CARRY')
 def test_the_context_panel_of_an_errors_only_editor_needs_no_memory(tmp_path):
     repo, story, scenes = carry_book(tmp_path, True, 'diff')
     shown = panel(repo, scenes[3])
     assert (shown['available'], shown['reason']) == (True, None)
 
 
+@pytest.mark.req('EDITOR-CARRY')
 def test_the_context_panel_keeps_the_other_refusals(tmp_path):
     repo, story, scenes = carry_book(tmp_path, False, 'prose')
     moving = STALE_LINK[('memory', 'carry_pending')].replace('{p0}', scenes[2].title)
@@ -1369,6 +1470,7 @@ def test_the_context_panel_keeps_the_other_refusals(tmp_path):
     assert (shown['available'], shown['reason']) == (False, STALE_DRAFT_AT_THE_STOP)
 
 
+@pytest.mark.req('EDITOR-CARRY')
 @MODES
 def test_the_context_panel_at_a_blocked_merge_names_the_stop_scene(tmp_path, edit_mode):
     repo, story, scenes, _ = merge_book(tmp_path, True, author_draft)
@@ -1382,6 +1484,7 @@ def draft_edit(repo, story, scene, way):
     return {'stage': editor_request(story, scene, 'stage'), 'edit_loop': loop_request(repo, story, scene, 'draft')}[way]
 
 
+@pytest.mark.req('EDITOR-CARRY')
 @WAYS
 @MODES
 def test_a_stale_draft_behind_the_stop_names_the_stop_and_the_order(tmp_path, edit_mode, way):
@@ -1391,6 +1494,7 @@ def test_a_stale_draft_behind_the_stop_names_the_stop_and_the_order(tmp_path, ed
     assert (result['ready'], result['reason'], 'can_confirm' in result) == (False, STALE_DRAFT_AT_THE_STOP, False)
 
 
+@pytest.mark.req('EDITOR-CARRY')
 @pytest.mark.parametrize('edit_mode', ['diff', 'patches'])
 def test_the_chat_names_the_stop_for_a_stale_draft(tmp_path, edit_mode):
     repo, story, scenes = loop_book(tmp_path, edit_mode)
@@ -1400,6 +1504,7 @@ def test_the_chat_names_the_stop_for_a_stale_draft(tmp_path, edit_mode):
     assert str(refused.value) == STALE_DRAFT_AT_THE_STOP
 
 
+@pytest.mark.req('EDITOR-CARRY')
 @pytest.mark.parametrize('way,expected', [('stage', STALE_MATERIAL), ('edit_loop', STALE_SOURCE)])
 @pytest.mark.parametrize('edit_mode', ['diff', 'patches'])
 def test_a_stale_draft_keeps_its_text_while_the_carry_moves(tmp_path, edit_mode, way, expected):
@@ -1408,6 +1513,7 @@ def test_a_stale_draft_keeps_its_text_while_the_carry_moves(tmp_path, edit_mode,
     assert preview(repo, draft_edit(repo, story, scenes[3], way))['reason'] == expected
 
 
+@pytest.mark.req('EDITOR-CARRY')
 @pytest.mark.parametrize('way,expected', [('stage', STALE_MATERIAL), ('edit_loop', STALE_SOURCE)])
 @MODES
 def test_a_stale_draft_keeps_its_text_without_a_carry(tmp_path, edit_mode, way, expected):
@@ -1419,6 +1525,7 @@ def test_a_stale_draft_keeps_its_text_without_a_carry(tmp_path, edit_mode, way, 
     assert preview(repo, draft_edit(repo, story, scenes[1], way))['reason'] == expected
 
 
+@pytest.mark.req('EDITOR-CARRY')
 @MODES
 def test_an_unchecked_prose_behind_the_stop_keeps_its_text(tmp_path, edit_mode):
     repo, story, scenes = failed_book(tmp_path, 4)
@@ -1428,6 +1535,7 @@ def test_an_unchecked_prose_behind_the_stop_keeps_its_text(tmp_path, edit_mode):
     assert preview(repo, loop_request(repo, story, scenes[2], 'prose'))['reason'] == STALE_SOURCE
 
 
+@pytest.mark.req('EDITOR-CARRY')
 @pytest.mark.parametrize('workflow,marks,expected', [('single', {}, STALE_MATERIAL), ('loop', {'editor_loop': True}, STALE_SOURCE)])
 def test_a_resumed_scene_run_keeps_its_text_for_a_stale_draft(tmp_path, workflow, marks, expected):
     """Right after the stop, where the scene itself does not wait: the edit task gets as far as its stale draft."""
@@ -1463,6 +1571,7 @@ def approve_link(repo, story, scene, link):
     decide_link(repo, scene.id, link, 'approve', state.fingerprint)
 
 
+@pytest.mark.req('EDITOR-CARRY')
 @WAYS
 @pytest.mark.parametrize('edit_mode,after', [('diff', (True, None)), ('patches', (True, None)), ('prose', (False, NEEDS_CONSENT))])
 def test_a_draft_stale_through_unchecked_prose_names_each_scene_in_turn(tmp_path, edit_mode, after, way):
@@ -1477,6 +1586,7 @@ def test_a_draft_stale_through_unchecked_prose_names_each_scene_in_turn(tmp_path
     assert (last['ready'], last['reason']) == after
 
 
+@pytest.mark.req('EDITOR-CARRY')
 def test_the_chat_names_the_unchecked_prose_of_a_stale_draft(tmp_path):
     repo, story, scenes = unapproved_book(tmp_path, 'diff')
     with pytest.raises(ValueError) as refused:
@@ -1484,12 +1594,14 @@ def test_the_chat_names_the_unchecked_prose_of_a_stale_draft(tmp_path):
     assert str(refused.value) == APPROVE_PROSE.format('Сцена 1')
 
 
+@pytest.mark.req('EDITOR-CARRY')
 def test_the_context_panel_names_the_unchecked_prose_of_a_stale_draft(tmp_path):
     repo, story, scenes = unapproved_book(tmp_path, 'diff')
     shown = panel(repo, scenes[3], editor_source_head='draft', editor_source_version_id=repo.get_scene(scenes[3].id).heads['draft'])
     assert (shown['available'], shown['reason']) == (False, APPROVE_PROSE.format('Сцена 1'))
 
 
+@pytest.mark.req('EDITOR-CARRY')
 @WAYS
 @pytest.mark.parametrize('edit_mode', ['diff', 'prose'])
 def test_a_draft_stale_through_its_own_unchecked_brief_names_the_brief(tmp_path, edit_mode, way):
@@ -1504,6 +1616,7 @@ def test_a_draft_stale_through_its_own_unchecked_brief_names_the_brief(tmp_path,
     assert draft_reasons(repo, story, scenes[3]) == []
 
 
+@pytest.mark.req('EDITOR-CARRY')
 @WAYS
 def test_a_draft_stale_through_a_discrepancy_names_its_scene(tmp_path, way):
     repo, story, scenes = unapproved_book(tmp_path, 'diff')
@@ -1516,6 +1629,7 @@ def test_a_draft_stale_through_a_discrepancy_names_its_scene(tmp_path, way):
         'Сцена «Сцена 1»: у зв’язках знайдено розбіжність — перегляньте її перед запуском')
 
 
+@pytest.mark.req('EDITOR-CARRY')
 @WAYS
 @MODES
 def test_an_unchecked_prose_beside_new_earlier_prose_names_the_stop(tmp_path, edit_mode, way):
@@ -1525,6 +1639,7 @@ def test_an_unchecked_prose_beside_new_earlier_prose_names_the_stop(tmp_path, ed
     assert preview(repo, draft_edit(repo, story, scenes[3], way))['reason'] == STALE_DRAFT_AT_THE_STOP
 
 
+@pytest.mark.req('EDITOR-CARRY')
 @pytest.mark.parametrize('way,expected', [('stage', STALE_MATERIAL), ('edit_loop', STALE_SOURCE)])
 def test_a_draft_stale_through_unchecked_prose_keeps_its_text_while_the_carry_moves(tmp_path, way, expected):
     repo, story, scenes = failed_book(tmp_path, 4)
@@ -1532,6 +1647,7 @@ def test_a_draft_stale_through_unchecked_prose_keeps_its_text_while_the_carry_mo
     assert preview(repo, draft_edit(repo, story, scenes[3], way))['reason'] == expected
 
 
+@pytest.mark.req('EDITOR-CARRY')
 @pytest.mark.parametrize('text,expected', [
     (APPROVE_BRIEF.format('Ранок'), 'Scene “Ранок”: the brief has not been checked, so the draft counts as outdated — approve the brief '
                                     'without changing it'),
@@ -1542,6 +1658,7 @@ def test_the_approvals_of_a_stale_draft_have_both_texts(text, expected):
     assert (diagnostic(text, 'uk'), diagnostic(text, 'en')) == (text, expected)
 
 
+@pytest.mark.req('EDITOR-CARRY')
 def test_the_refusal_of_a_moving_carry_names_this_action():
     assert CARRY_PENDING == 'Пам’ять переноситься: ця дія стане доступна, коли перенос пам’яті дійде до сцени'
     assert diagnostic(CARRY_PENDING, 'en') == (
@@ -1551,6 +1668,7 @@ def test_the_refusal_of_a_moving_carry_names_this_action():
 APPROVAL_SCOPE = 'Підтвердження пам’яті дозволено лише для окремого етапу пам’яті або редактора'
 
 
+@pytest.mark.req('EDITOR-CARRY')
 def test_the_refusal_of_a_misplaced_consent_names_the_editor(tmp_path):
     with pytest.raises(ValidationError, match=APPROVAL_SCOPE):
         RunRequest(story_id='s', scene_id='x', mode='stage', stage='draft', memory_approval='0' * 64)
@@ -1559,6 +1677,7 @@ def test_the_refusal_of_a_misplaced_consent_names_the_editor(tmp_path):
         build_context(repo, scenes[1].id, 'brief', RoleSettings(provider=ProviderSettings(model='m')), memory_approval='0' * 64)
 
 
+@pytest.mark.req('EDITOR-CARRY')
 @pytest.mark.parametrize('text,expected', [
     (WAITS_FOR_THE_STOP, 'The memory carry stopped at scene “Сцена 1”: this action waits until you create a new memory for that '
                          'scene or rebuild memory from it'),

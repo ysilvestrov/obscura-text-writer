@@ -9,6 +9,7 @@ import pytest
 ROOT = Path(__file__).resolve().parents[2]
 
 
+@pytest.mark.req('EDITOR-CARRY')
 @pytest.mark.parametrize('scenario', ['text_uk', 'text_en', 'text_memory', 'same_dialog', 'prose_button', 'refusal_en',
                                       'decline', 'shown_fingerprint', 'no_review', 'other_modes'])
 def test_editor_consent(scenario):

@@ -152,13 +152,27 @@ If updating a scene's memory relies on an old journal of the previous scene, the
 
 The memory of each scene continues the memory of the previous one. When a scene gets a new memory — from the memory stage, a manual edit, a chat stage result or picking another version in the history — Obscura carries the records of later scenes over to the new memory on its own. The carry goes through the scenes in reading order, with no model and no cost; in the run summary it shows as **Memory carry**. The facts of later scenes do not change, so their briefs, prose and status stay as they were.
 
-Until the carry reaches a scene, model runs for it are refused with the explanation “Memory is being carried”; you can still read and edit the text by hand. If the application was closed during a carry, it continues on its own after the next launch.
+Until the carry reaches a scene, model runs for it are refused with the explanation “Memory is being carried”; you can still read and edit the text by hand. The exception is the Copyeditor in **Errors only** mode (and any targeted language edits or revision with change review): it does not need the memory, so it works right away. If the application was closed during a carry, it continues on its own after the next launch.
 
 The carry stops when a scene's records refer to a fact the new memory of the previous scene does not have. This happens almost every time the memory of an early scene is generated again: the model words the records differently, the new records get new labels, and the carry usually stops at the very next scene. Records that stay word for word the same in the new memory (the same text and the same quote from the prose) keep their labels even after the prose changes, so the carry does not stop on them. The run summary then shows a warning naming the scene, and its panel shows **The memory was not carried over** with **Create a new memory** and **Rebuild memory**. The new memory of that scene is built on the new memory of the previous one, and the carry continues, but it may stop again at the next scene. **Rebuild memory** has a model create the memory of this scene and of all later scenes in one run; like other model runs, it shows the number of calls and asks for your consent. The carry also stops before a scene that needs a memory merge: confirm the merge, and the carry continues from the scene after it.
 
 If the carry was paused, ended with an error, or the application was closed while it was being cancelled, the panel of a scene it has not reached shows **The memory carry stopped** with **Resume carry** and **Cancel carry**. Resuming costs nothing. After a cancel, model runs for these scenes are available again, but their memory stays built on the old memory of the previous scene.
 
 The scenes after the one where the carry failed wait too: their memory still relies on the old one. Their panel names the scene where the carry stopped and offers **Create a new memory** or **Rebuild memory** for it.
+
+### Editing while the carry is stopped
+
+You can edit the finished drafts of later scenes without waiting until you sort out the memory. A draft is not considered outdated only because the carry stopped.
+
+- **Errors only**, targeted language edits and revision with change review start as usual.
+- **Full literary revision** reads the memory, and there is no new one yet. So Obscura asks whether to use the old one: the dialog names the scene where the carry stopped and says how many texts have changed since. If you agree, the Copyeditor may miss changes in earlier scenes, so check the facts yourself. **Cancel** starts nothing. If the texts or the memory of earlier scenes change after your consent, Obscura stops the run or asks again.
+
+**Edit from the last scene to the first.** Accepted edits change the prose of a scene, and the drafts of later scenes written after it become outdated. If you go from the end, this does not happen.
+
+If a draft is already outdated, look at what the refusal says:
+
+- **The brief or the prose is unchecked.** Open the named scene and press **I checked it myself** in the “Scene consistency” panel if everything matches. Do not change the text and do not accept the prose as the author's: then the draft really becomes outdated. After that, go on editing; if the refusal names one more scene, do the same there.
+- **The draft is outdated, and a new one cannot be created.** Create a new memory for the scene where the carry stopped, and once the carry reaches your scene, a new draft. If the old draft suits you, open it in the version history and press **Review and accept text** — after that you can edit it.
 
 If you changed the prose but the facts stayed the same, press **Keep the earlier memory** in the panel below the text ([scene status](workspace.md#scene-status-valid-or-unchecked)). The next scene then does not ask for confirmation because of this prose change. A chat that works with Obscura can do the same with your consent (see [Chat clients (MCP)](mcp.md)): it compares the prose with the memory and keeps the memory instead of building a new one.
 

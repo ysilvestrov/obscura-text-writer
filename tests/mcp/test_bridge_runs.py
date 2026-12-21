@@ -122,6 +122,7 @@ def stopped_server(tmp_path, edit_mode):
     return app, story, scenes, build_server(http)
 
 
+@pytest.mark.req('EDITOR-CARRY')
 def test_the_prose_editor_behind_a_stopped_carry_is_sent_to_the_app(tmp_path):
     app, story, scenes, server = stopped_server(tmp_path, 'prose')
     before = len(app.state.coordinator.list_runs())
@@ -135,6 +136,7 @@ def test_the_prose_editor_behind_a_stopped_carry_is_sent_to_the_app(tmp_path):
     assert len(app.state.coordinator.list_runs()) == before
 
 
+@pytest.mark.req('EDITOR-CARRY')
 def test_an_errors_only_editor_behind_a_stopped_carry_is_started(tmp_path):
     app, story, scenes, server = stopped_server(tmp_path, 'diff')
     request = {'story_id': story.id, 'action': 'edit', 'scene_id': scenes[3].id}
@@ -143,6 +145,7 @@ def test_an_errors_only_editor_behind_a_stopped_carry_is_started(tmp_path):
     assert ok(call(server, 'start_run', {**request, 'confirm': True}))['started'] is True
 
 
+@pytest.mark.req('EDITOR-CARRY')
 def test_the_memory_stage_keeps_its_own_approval_text(tmp_path, monkeypatch):
     needs = 'Попередня пам’ять потребує авторського підтвердження'
     monkeypatch.setattr(readiness, 'preview', lambda *_a, **_k: {**READY, 'ready': False, 'can_confirm': True, 'reason': needs})
