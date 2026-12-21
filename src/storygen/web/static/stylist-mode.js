@@ -23,7 +23,7 @@ export function installStylistModeMenu(document,state,{api,json,notice,refresh})
     // R20-WORKSPACE-ICONS: the chosen mode's icon and ▾; the title is the name, then the hint (or why it is locked).
     if(glyph)glyph.className=`icon stylist-mode-icon icon-${current==='errors'?'spell-check':'wand-sparkles'}`;
     uiAttr(toggle,'aria-label',()=>t('stylist.mode_aria',{p0:name()}));
-    const blocked=locked()||saving||state.dirty||state.saving;
+    const blocked=locked()||saving||state.dirty||state.saving||!!state.loading||!!state.loadFailed;
     toggle.setAttribute('aria-disabled',String(blocked));
     uiAttr(toggle,'title',()=>`${t('stylist.mode_aria',{p0:name()})}\n${locked()?t('stylist.locked_outline'):t('stylist.mode_hint')}`);
     for(const item of items)item.setAttribute('aria-checked',String(item.dataset.mode===current));
@@ -32,7 +32,7 @@ export function installStylistModeMenu(document,state,{api,json,notice,refresh})
     // The mode is scene metadata, not text: the CAS uses the refreshed view's revision (a 409 refreshes it, so a retry
     // succeeds), and a buffer that sat on that same revision moves to the new one, typed text or not (cross-review 1, 2).
     const target=scene();
-    if(!target||saving||locked()||stylistMode(target)===mode)return;
+    if(!target||saving||locked()||state.loading||state.loadFailed||stylistMode(target)===mode)return;
     saving=true;sync();
     try{
       const result=await api(`/api/scenes/${encodeURIComponent(target.id)}/stylist-mode`,json('PUT',{stylist_mode:mode,expected_revision:target.revision}));

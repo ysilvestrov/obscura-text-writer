@@ -208,4 +208,20 @@ const s3={id:'s3',revision:1,beats:'план 3',heads:{prose:'q3'}};
   render({loading:null,loadFailed:null});
   assert.deepEqual([doc.material.getAttribute('aria-busy'),doc.material.children],['false',[]]);
 }
+// The failure block (role="alert") is rebuilt only for a new failure: a render over the same failure keeps the node,
+// so a screen reader does not announce it again and a focused «Спробувати ще» keeps its focus.
+{
+  const doc=fakeDocument(),render=createMaterialRender(doc,{onRetry:()=>{}});
+  const failed={sceneId:'s2',mode:'prose',reason:'404'};
+  render({loading:null,loadFailed:failed});
+  const first=doc.material.children[0];
+  render({loading:null,loadFailed:failed});
+  assert.deepEqual([doc.material.children.length,doc.material.children[0]===first],[1,true]);
+  render({loading:null,loadFailed:{...failed}});
+  assert.deepEqual([doc.material.children.length,doc.material.children[0]===first],[1,false]);
+  const second=doc.material.children[0];
+  render({loading:null,loadFailed:null});
+  render({loading:null,loadFailed:failed});
+  assert.deepEqual([doc.material.children.length,doc.material.children[0]===first,doc.material.children[0]===second],[1,false,false]);
+}
 console.log('workspace transition: loading, failure, retry, freshness and latest-wins passed');

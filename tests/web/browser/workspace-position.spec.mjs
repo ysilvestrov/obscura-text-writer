@@ -261,3 +261,28 @@ test('after a failed load the scene actions stay off and the history works',asyn
     await expect(page.locator('#version-panel button').filter({hasText:/^View version$/})).toBeEnabled();
   }finally{await page.unrouteAll({behavior:'wait'})}
 });
+
+// WORKSPACE-TRANSITION (spec §2 п. 2): the tab chrome that depends only on the tab («Edit prose», the Stylist mode) is
+// drawn at once and stays disabled while the material loads, so the primary button does not move when actions turn on.
+test('the prose chrome is drawn disabled while the prose loads and the primary button keeps its place',async({page,request})=>{
+  const fixture=await(await request.post('/test-fixture')).json();
+  await page.goto(`/stories/${fixture.story_id}?scene=${fixture.scene_id}&material=plan`);await opened(page,'plan');
+  const repeat=page.locator('#workspace-edit-prose'),stylist=page.locator('#workspace-stylist-mode-wrap'),primary=page.locator('#workspace-primary');
+  let release;const held=new Promise(resolve=>{release=resolve});
+  await page.route('**/api/versions/*',async route=>{await held;await route.continue()});
+  try{
+    await tab(page,'prose').click();
+    await expect(page.locator('#workspace-material')).toHaveAttribute('aria-busy','true');
+    await expect(repeat).toBeVisible();await expect(repeat).toBeDisabled();
+    await expect(stylist).toBeVisible();await expect(page.locator('#workspace-stylist-mode')).toHaveAttribute('aria-disabled','true');
+    await expect(primary).toBeDisabled();
+    const loading=await primary.boundingBox();
+    release();
+    await opened(page,'prose');
+    // The fixture story is written by the chat, so the primary action stays off for its own reason; the edit action turns on.
+    await page.waitForLoadState('networkidle');await expect(repeat).toBeEnabled();
+    await expect(page.locator('#workspace-stylist-mode')).toHaveAttribute('aria-disabled','false');
+    const loaded=await primary.boundingBox();
+    expect([loaded.x,loaded.y]).toEqual([loading.x,loading.y]);
+  }finally{release();await page.unrouteAll({behavior:'wait'})}
+});

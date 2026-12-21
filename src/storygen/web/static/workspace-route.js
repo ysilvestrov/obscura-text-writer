@@ -93,13 +93,13 @@ function render(){
   uiText(primary,"title",()=>[fullName(),chatHint?`${t("workspace.chat_step")} ${t("workspace.chat_step_role")}`:diagnostic(reason)].filter(Boolean).join('\n'));
   const author=authorMode(state);
   if(author&&state.mode==='review')uiText(hintInfo,"textContent",()=>t('workspace.author_proposal'));
-  const repeat=document.querySelector('#workspace-edit-prose');repeat.hidden=state.mode!=='prose'||author||materialPending;repeat.disabled=busy||isActive()||state.saving;
+  const repeat=document.querySelector('#workspace-edit-prose');repeat.hidden=state.mode!=='prose'||author;repeat.disabled=busy||isActive()||state.saving||!!materialLoadReason(state,'edit_loop');
   const renumberPlan=document.querySelector('#plan-renumber');if(renumberPlan){renumberPlan.hidden=state.mode!=='plan'||!state.scene;renumberPlan.disabled=state.saving||state.bufferOrigin==='history'||!!textEditor.isReadOnly?.();}
   // SCENE-OUTLINE-S01/S11: the variant menu belongs to the brief step's draft run; an outline head is marked and never taken as prose.
   syncDraftVariant(state.mode==='brief'&&!!state.scene&&!author&&!canStop&&state.bufferOrigin!=='history');
   const outline=outlineHead(state),badge=document.querySelector('#workspace-outline-badge');if(badge)badge.hidden=!(state.mode==='draft'&&outline&&state.bufferOrigin!=='history');
   // STYLIST-MODE-S01/S04: next to the edit action of the draft and prose steps; an outline head has no edit (SCENE-OUTLINE-S11).
-  syncStylistMode(!materialPending&&['draft','prose'].includes(state.mode)&&!!state.scene?.heads?.[state.mode]&&!author&&!canStop&&state.bufferOrigin!=='history'&&!(state.mode==='draft'&&outline));
+  syncStylistMode(['draft','prose'].includes(state.mode)&&!!state.scene?.heads?.[state.mode]&&!author&&!canStop&&state.bufferOrigin!=='history'&&!(state.mode==='draft'&&outline));
   const take=document.querySelector('#workspace-use-draft');take.hidden=state.mode!=='draft'||!state.scene?.heads.draft||state.bufferOrigin==='history'||author||outline;take.disabled=busy||isActive()||state.saving||state.dirty||!!materialLoadReason(state,'primary');  // R-49: in author mode the primary action itself
   // #105: tab statuses follow the refreshed view even while the buffer keeps the author's text and revision.
   const live=liveScene(state.scene,state.view?.scenes);

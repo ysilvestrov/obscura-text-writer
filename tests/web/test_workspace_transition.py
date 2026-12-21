@@ -15,3 +15,13 @@ def test_workspace_transition_loading_failure_and_latest_wins():
     result = subprocess.run([node, str(ROOT / 'tests/web/js/workspace_transition.mjs'), str(ROOT)],
                             capture_output=True, encoding='utf-8', errors='replace', timeout=20)
     assert result.returncode == 0, result.stdout + result.stderr
+
+
+def test_resume_after_consent_does_not_read_the_buffer():
+    """Claim → evidence (spec «Заявка → доказ»): the request of «Продовжити»/«Повторити» after «Підтвердити» does not
+    depend on the buffer, so `resumeRun` reads neither the editor nor the buffer epoch nor the open tab."""
+    source = (ROOT / 'src/storygen/web/static/runs.js').read_text(encoding='utf-8')
+    start = source.index('async function resumeRun(')
+    body = source[start:source.index('\n', start)]
+    assert body.endswith("json('POST',{repeat_interrupted:repeat})),{reveal:true})}")
+    assert [body.count(name) for name in ('textEditor', 'bufferEpoch', 'state.mode')] == [0, 0, 0]

@@ -78,19 +78,24 @@ export function createTransition({state,api,loadBuffer,textEditor,loadBriefMater
 }
 
 // The panel follows state.loading / state.loadFailed only, so any render after any loadBuffer leaves it right.
+// The failure block (role="alert") is rebuilt only for a new failure object, so a render over the same failure neither
+// re-announces it nor takes the focus off «Спробувати ще».
 export function createMaterialRender(doc,{onRetry}){
+  let shown=null,shownBox=null;
   return function render(state){
     const material=doc.querySelector('#workspace-material');if(!material)return;
     material.setAttribute('aria-busy',String(!!state.loading));
-    material.querySelector('.material-load-failure')?.remove();
     if(state.loading||state.loadFailed){const save=doc.querySelector('#save-text');if(save)save.disabled=true}
+    const current=material.querySelector('.material-load-failure');
+    if(state.loadFailed&&state.loadFailed===shown&&current&&current===shownBox)return;
+    current?.remove();shown=null;shownBox=null;
     if(!state.loadFailed)return;
     const reason=state.loadFailed.reason;
     const box=doc.createElement('div');box.className='material-load-failure';box.setAttribute('role','alert');
     const text=doc.createElement('p');uiText(text,'textContent',()=>diagnostic(t(reason)));
     const button=doc.createElement('button');button.type='button';button.className='secondary';
     uiText(button,'textContent',()=>t('workspace.load_retry'));button.onclick=()=>onRetry();
-    box.append(text,button);material.prepend(box);
+    box.append(text,button);material.prepend(box);shown=state.loadFailed;shownBox=box;
   };
 }
 
