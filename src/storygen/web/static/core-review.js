@@ -101,7 +101,7 @@ export function installCoreReview({container,api,json,notice,refresh,onEdit=()=>
     const name=`core-quote-${current.id}`,options=[];
     const choice=(value,label,checked,onPick)=>{
       const wrap=node('label',null,'core-review-fragment'),input=document.createElement('input');
-      input.type='radio';input.name=name;input.value=value;input.checked=checked;input.onchange=()=>{if(input.checked){onPick();hint();}};
+      input.type='radio';input.name=name;input.value=value;input.checked=checked;input.onchange=()=>{if(input.checked){onPick();onEdit();hint();}};
       wrap.append(input,label);options.push(wrap);
     };
     const hint=()=>{current.hint.hidden=current.quote!==null;};

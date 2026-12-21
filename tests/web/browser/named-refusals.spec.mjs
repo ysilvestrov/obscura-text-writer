@@ -25,6 +25,8 @@ async function open(page,f,mode){
     if(box)new MutationObserver(()=>{if(!box.hidden)globalThis.shownNotices.push(box.querySelector('.notice-message').textContent)}).observe(box,{attributes:true,attributeFilter:['hidden'],childList:true,subtree:true})})});
   await page.goto(`/stories/${f.story_id}?scene=${f.scene_id}&material=${mode}`);
   await opened(page,mode);
+  // The history is drawn again after the page's own refresh, which would reset a version chosen before it.
+  await page.waitForLoadState('networkidle');
   await expect(page.locator('#history-version option').first()).toBeAttached();
   page.on('request',r=>{if(r.method()!=='GET')writes.push(r.method()+' '+new URL(r.url()).pathname)});
   return writes;
@@ -35,10 +37,8 @@ async function chooseScene(page,index){
     const id=await page.locator('#scene-select-mobile option').nth(index).getAttribute('value');await page.locator('#scene-select-mobile').selectOption(id);
   }else await page.locator('#scene-list .scene-item').nth(index).click();
 }
-async function history(page,versionId){
-  await page.locator('#workspace-history summary').click();
-  if(versionId)await page.locator('#history-version').selectOption(versionId);
-}
+async function history(page){await page.locator('#workspace-history summary').click()}
+async function historyOf(page,versionId){await history(page);await page.locator('#history-version').selectOption(versionId)}
 const historyButton=(page,name)=>page.locator('#version-panel > button',{hasText:name});
 // Holds the reads of one address (`times`: only that many first ones); `hit` resolves when the page has sent one.
 async function hold(page,url,options={}){
@@ -60,7 +60,7 @@ test.describe('restore a version',()=>{
     const f=await post(request,'/test-fixture');await addScene(request,f);
     const old=(await sceneOf(request,f.scene_id)).heads.prose;
     await save(request,f.scene_id,'prose','Нова проза.');
-    const writes=await open(page,f,'prose');await history(page,old);
+    const writes=await open(page,f,'prose');await historyOf(page,old);
     return {f,old,writes};
   }
   test('a change made elsewhere behind the question',async({page,request})=>{
@@ -84,35 +84,35 @@ test.describe('restore a version',()=>{
   });
 });
 
-for(const loading of [false,true]){
-  const when=loading?'while the newer text still loads':'after the newer text is shown';
+// The moment of the answer: the newer text is in the editor, or the page knows of it and still loads it.
+const known=(page,kind,id)=>noticed(page,()=>page.evaluate(async([kind,id])=>(await import('/static/editor.js')).state.view.scenes.some(scene=>scene.heads[kind]===id),[kind,id]));
+const moments=[
+  ['after the newer text is shown',async page=>{await editorShows(page,'Ззовні.');return async()=>{}}],
+  ['while the newer text still loads',async(page,kind,id)=>{const read=await hold(page,`**/api/versions/${id}`);await known(page,kind,id);await read.hit;return read.release}],
+];
+for(const [when,reach] of moments){
   test(`deleting a scene changed elsewhere, ${when}`,async({page,request})=>{
     const f=await post(request,'/test-fixture');
     await page.route(`**/api/stories/${f.story_id}/runs`,route=>route.fulfill({json:{runs:[{id:'stopped-run',state:'paused',scene_id:f.scene_id,request:{mode:'prepare'}}]}}));
     const writes=await open(page,f,'prose');
-    const button=page.locator(test.info().project.name==='mobile'?'.scene-delete-mobile':'#scene-list .scene-delete');
-    await button.click();await asked(page);
+    await page.locator('#scene-list .scene-delete:visible, .scene-delete-mobile:visible').click();await asked(page);
     const newer=(await save(request,f.scene_id,'prose','Ззовні.')).version.id;
-    const read=loading?await hold(page,`**/api/versions/${newer}`):null;
-    await noticed(page,()=>page.evaluate(async id=>{const {state}=await import('/static/editor.js');return state.view.scenes.some(scene=>scene.heads.prose===id)},newer));
-    if(!loading)await editorShows(page,'Ззовні.');
+    const finish=await reach(page,'prose',newer);
     await confirm(page);
     await expect(message(page)).toHaveText(CHANGED);
     // The stopped run is not cancelled either.
     expect(writes).toEqual([]);
-    await read?.release();
+    await finish();
   });
   test(`«Це вже мій текст» over a draft changed elsewhere, ${when}`,async({page,request})=>{
     const f=await post(request,'/test-scene-outline'),writes=await open(page,f,'draft');
     await history(page);await historyButton(page,'Це вже мій текст').click();await asked(page);
     const newer=(await save(request,f.scene_id,'draft','Ззовні.')).version.id;
-    const read=loading?await hold(page,`**/api/versions/${newer}`):null;
-    await noticed(page,()=>page.evaluate(async id=>{const {state}=await import('/static/editor.js');return state.view.scenes[0].heads.draft===id},newer));
-    if(!loading)await editorShows(page,'Ззовні.');
+    const finish=await reach(page,'draft',newer);
     await confirm(page);
     await expect(message(page)).toHaveText(CHANGED);expect(writes).toEqual([]);
     expect((await sceneOf(request,f.scene_id)).heads.draft).toBe(newer);
-    await read?.release();
+    await finish();
   });
 }
 
@@ -120,7 +120,7 @@ test.describe('view a version',()=>{
   async function start(page,request){
     const f=await post(request,'/test-fixture');await addScene(request,f);
     const old=(await sceneOf(request,f.scene_id)).heads.prose,next=(await save(request,f.scene_id,'prose','Нова проза.')).version.id;
-    await open(page,f,'prose');await history(page,old);
+    await open(page,f,'prose');await historyOf(page,old);
     return {f,old,next,read:await hold(page,`**/api/versions/${old}`)};
   }
   const view=page=>historyButton(page,'Переглянути версію').click();
@@ -197,16 +197,21 @@ test.describe('open Ghost Mode',()=>{
   test('while a newer draft loads, the mode takes the newer one',async({page,request})=>{
     const f=await post(request,'/test-ghost-mode');await open(page,f,'draft');
     const newer=(await save(request,f.scene_id,'draft','Ззовні прийшов новий текст.')).version.id,read=await hold(page,`**/api/versions/${newer}`);
-    await noticed(page,()=>page.evaluate(async id=>{const {state}=await import('/static/editor.js');return state.view.scenes[0].heads.draft===id},newer));
+    await known(page,'draft',newer);
     await read.hit;await press(page);await read.release();
     await expect(mode(page).locator('.ghost-ai')).toContainText('Ззовні прийшов новий текст.');
   });
-  for(const others of [true,false])test(`a chat link to a deleted scene${others?'':' of a book without scenes'}`,async({page,request})=>{
-    const f=await post(request,'/test-ghost-mode');if(others)await addScene(request,f);
+  async function followsDeadLink(page,request,f){
     await post(request,`/api/scenes/${f.scene_id}/trash`,{story_id:f.story_id,expected_revision:(await sceneOf(request,f.scene_id)).revision});
     await page.goto(`/stories/${f.story_id}?scene=${f.scene_id}&material=draft&ghost=1`);
     await expect(message(page)).toHaveText('Ghost Mode не відкрито: сцени з посилання немає серед сцен твору.');
     await expect(mode(page)).toBeHidden();
+  }
+  test('a chat link to a deleted scene',async({page,request})=>{
+    const f=await post(request,'/test-ghost-mode');await addScene(request,f);await followsDeadLink(page,request,f);
+  });
+  test('a chat link to a deleted scene of a book without scenes',async({page,request})=>{
+    await followsDeadLink(page,request,await post(request,'/test-ghost-mode'));
   });
 });
 
@@ -223,7 +228,7 @@ test('a core draft survives a refused tab, scene or version and goes with the ma
     await page.locator('#notice-close').click();
   }
   // One more core edit while the agreed version loads: it was not part of the consent.
-  await history(page,(await sceneOf(request,f.scene_id)).heads.prose);
+  await historyOf(page,(await sceneOf(request,f.scene_id)).heads.prose);
   const read=await hold(page,/\/api\/versions\/[^/]+$/);
   await historyButton(page,'Переглянути версію').click();await confirm(page);await read.hit;await keep(1);await read.release();
   await expect(message(page)).toHaveText(UNSAVED);expect(await draft()).toBe(true);
