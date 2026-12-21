@@ -147,8 +147,11 @@ document.addEventListener('story-refreshed',async()=>{
   try{
     const latest=state.view.scenes.find(s=>s.id===state.scene?.id);
     // An open rewrite from memory works over the loaded draft; replacing it underneath would break that session.
-    if(state.mode==='brief'&&!state.dirty&&!state.saving&&!ghostOpen()&&state.bufferOrigin!=='history')await show('brief',true);
-    else if(['draft','prose','memory'].includes(state.mode)&&!state.dirty&&!state.saving&&!ghostOpen()&&state.bufferOrigin!=='history'&&latest?.heads[state.mode]&&latest.heads[state.mode]!==state.scene?.heads[state.mode])await show(state.mode);
+    // WORKSPACE-TRANSITION: only a current buffer is reloaded here; a loading one gets its material from the transition,
+    // and a failed one waits for «Спробувати ще» (cleanBuffer is false for both).
+    const clean=cleanBuffer(state,ghostOpen());
+    if(state.mode==='brief'&&clean)await show('brief',true);
+    else if(['draft','prose','memory'].includes(state.mode)&&clean&&latest?.heads[state.mode]&&latest.heads[state.mode]!==state.scene?.heads[state.mode])await show(state.mode);
     // #105: after a change made elsewhere a clean buffer is reloaded in every material, even when only another material moved.
     if(state.externalChange&&cleanBuffer(state,ghostOpen())&&['plan','brief','draft','review','prose','memory'].includes(state.mode)&&latest&&latest.revision!==state.scene?.revision)await show(state.mode);
     await render();

@@ -59,3 +59,152 @@ test('history viewing does not replace the remembered current material',async({p
   const saved=await page.evaluate(id=>JSON.parse(localStorage.getItem('obscura.workspace.v1.'+id)),fixture.story_id);
   expect(Object.keys(saved).sort()).toEqual(['material','scene_id']);
 });
+
+// WORKSPACE-TRANSITION (spec §2): the scene and tab chosen together open in one step, with «Завантаження…» until the
+// material arrives; a manual scene choice keeps the tab, or takes the furthest filled one.
+async function chooseScene(page,index){
+  if(test.info().project.name==='mobile'){
+    const option=await page.locator('#scene-select-mobile option').nth(index).getAttribute('value');await page.locator('#scene-select-mobile').selectOption(option);
+  }else await page.locator('#scene-list .scene-item').nth(index).click();
+}
+const tab=(page,mode)=>page.locator(`#mode-tabs [data-mode="${mode}"]`);
+async function opened(page,mode){
+  await expect(tab(page,mode)).toHaveAttribute('aria-selected','true');
+  await expect(page.locator('#workspace-material')).toHaveAttribute('aria-busy','false');
+}
+async function addDraft(request,sceneId,text){
+  const refs=await(await request.get(`/api/scenes/${sceneId}/versions`)).json();
+  const saved=await request.post(`/api/scenes/${sceneId}/draft`,{data:{text,expected_revision:refs.scene.revision}});
+  expect(saved.status()).toBe(200);
+}
+
+test('a linked material opens on its own tab and never shows the plan first',async({page,request})=>{
+  const fixture=await(await request.post('/test-fixture')).json();
+  // Every value written into the plain editor, including the programmatic ones that fire no input event.
+  await page.addInitScript(()=>{
+    window.__editorValues=[];
+    const own=Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype,'value');
+    Object.defineProperty(HTMLTextAreaElement.prototype,'value',{configurable:true,get(){return own.get.call(this)},
+      set(value){if(this.id==='editor')window.__editorValues.push(String(value));own.set.call(this,value)}});
+  });
+  let release;const held=new Promise(resolve=>{release=resolve});
+  await page.route('**/api/versions/*',async route=>{await held;await route.continue()});
+  try{
+    await page.goto(`/stories/${fixture.story_id}?scene=${fixture.scene_id}&material=prose`);
+    await expect(tab(page,'prose')).toHaveAttribute('aria-selected','true');
+    await expect(page.locator('#workspace-material')).toHaveAttribute('aria-busy','true');
+    expect([...new Set(await page.evaluate(()=>window.__editorValues))]).toEqual(['']);
+    release();
+    await opened(page,'prose');
+    await expect(page.locator('.ProseMirror')).toContainText('Літеральні');
+  }finally{release();await page.unrouteAll({behavior:'wait'})}
+});
+
+test('a scene click from the draft opens the draft of the next scene',async({page,request})=>{
+  const fixture=await(await request.post('/test-fixture')).json();
+  const second=await(await request.post(`/api/stories/${fixture.story_id}/scenes`,{data:{title:'Друга сцена',beats:'Прогулянка.'}})).json();
+  await addDraft(request,second.id,'Друга чернетка.');
+  await page.goto(`/stories/${fixture.story_id}?scene=${fixture.scene_id}&material=draft`);await opened(page,'draft');
+  await chooseScene(page,1);
+  await expect(page.locator('#scene-title')).toHaveText('Друга сцена');
+  await opened(page,'draft');
+  await expect(page.locator('.ProseMirror')).toHaveText('Друга чернетка.');
+});
+
+test('a scene click from the draft opens memory, the furthest filled, of a scene without a draft',async({page,request})=>{
+  const fixture=await(await request.post('/test-core-review')).json();
+  await addDraft(request,fixture.scene_id,'Чернетка гостя.');
+  await page.goto(`/stories/${fixture.story_id}?scene=${fixture.scene_id}&material=draft`);await opened(page,'draft');
+  await chooseScene(page,0);
+  await expect(page.locator('#scene-title')).toHaveText('Ранок');
+  await opened(page,'memory');
+});
+
+test('the next scene action from memory opens the plan of the next scene',async({page,request})=>{
+  const fixture=await(await request.post('/test-core-review')).json();
+  await page.goto(`/stories/${fixture.story_id}?scene=${fixture.first_scene_id}&material=memory`);await opened(page,'memory');
+  await page.locator('#workspace-primary').click();
+  await expect(page.locator('#scene-title')).toHaveText('Гість');
+  await opened(page,'plan');
+});
+
+test('a scene click over unsaved text asks once',async({page,request})=>{
+  const fixture=await(await request.post('/test-fixture')).json();
+  await request.post(`/api/stories/${fixture.story_id}/scenes`,{data:{title:'Друга сцена',beats:'Прогулянка.'}});
+  await page.addInitScript(()=>{
+    window.__dialogs=0;const own=HTMLDialogElement.prototype.showModal;
+    HTMLDialogElement.prototype.showModal=function(){window.__dialogs++;return own.call(this)};
+  });
+  await page.goto(`/stories/${fixture.story_id}?scene=${fixture.scene_id}&material=plan`);await opened(page,'plan');
+  await page.locator('#editor').fill('Новий план без збереження.');
+  await chooseScene(page,1);
+  const dialog=page.locator('dialog[open]');
+  await dialog.locator('.app-dialog-actions button').nth(1).click();
+  await expect(page.locator('#scene-title')).toHaveText('Друга сцена');
+  await opened(page,'plan');
+  await expect(page.locator('#editor')).toHaveValue('Прогулянка.');
+  expect(await page.evaluate(()=>window.__dialogs)).toBe(1);
+});
+
+test('a refresh after a failed load does not start another load by itself',async({page,request})=>{
+  const fixture=await(await request.post('/test-fixture')).json();
+  const versionReads=[],listReads=[];
+  page.on('request',r=>{const path=new URL(r.url()).pathname;if(/^\/api\/versions\/[^/]+$/.test(path))versionReads.push(path.split('/').pop());if(path===`/api/scenes/${fixture.scene_id}/versions`)listReads.push(path)});
+  await page.route('**/api/versions/*',route=>route.fulfill({status:500,json:{detail:'Synthetic load failure'}}));
+  try{
+    const refs=await(await request.get(`/api/scenes/${fixture.scene_id}/versions`)).json();
+    await page.goto(`/stories/${fixture.story_id}?scene=${fixture.scene_id}&material=prose`);
+    await expect(page.locator('#workspace-material .material-load-failure')).toBeVisible();
+    await page.waitForLoadState('networkidle');
+    const lists=listReads.length;
+    // A change made elsewhere moves the prose head; the return to the page refreshes the view (story-refreshed).
+    const changed=await request.post(`/api/scenes/${fixture.scene_id}/prose`,{data:{text:'Проза ззовні.',expected_revision:refs.scene.revision}});
+    expect(changed.status()).toBe(200);
+    await page.evaluate(()=>window.dispatchEvent(new Event('focus')));
+    await expect.poll(()=>listReads.length).toBe(lists+1);
+    expect(versionReads).toEqual([refs.scene.heads.prose]);
+    await expect(page.locator('#workspace-material .material-load-failure')).toBeVisible();
+  }finally{await page.unrouteAll({behavior:'wait'})}
+});
+
+test('a refresh during a load does not start a second load',async({page,request})=>{
+  const fixture=await(await request.post('/test-fixture')).json();
+  const second=await(await request.post(`/api/stories/${fixture.story_id}/scenes`,{data:{title:'Друга сцена',beats:'Прогулянка.'}})).json();
+  await addDraft(request,second.id,'Друга чернетка.');
+  const head=(await(await request.get(`/api/scenes/${second.id}/versions`)).json()).scene.heads.draft;
+  await page.goto(`/stories/${fixture.story_id}?scene=${fixture.scene_id}&material=draft`);await opened(page,'draft');
+  const versionReads=[],listReads=[];
+  page.on('request',r=>{const path=new URL(r.url()).pathname;if(/^\/api\/versions\/[^/]+$/.test(path))versionReads.push(path.split('/').pop());if(path===`/api/scenes/${second.id}/versions`)listReads.push(path)});
+  let release;const held=new Promise(resolve=>{release=resolve});
+  await page.route('**/api/versions/*',async route=>{await held;await route.continue()});
+  try{
+    await chooseScene(page,1);
+    await expect(page.locator('#workspace-material')).toHaveAttribute('aria-busy','true');
+    await expect.poll(()=>listReads.length).toBe(1);
+    // A change made elsewhere that leaves the loading head alone; the return to the page refreshes the view.
+    const added=await request.post(`/api/stories/${fixture.story_id}/scenes`,{data:{title:'Третя сцена'}});
+    expect(added.status()).toBe(200);
+    await page.evaluate(()=>window.dispatchEvent(new Event('focus')));
+    await expect.poll(()=>listReads.length).toBe(2);
+    expect(versionReads).toEqual([head]);
+    await expect(page.locator('#workspace-material')).toHaveAttribute('aria-busy','true');
+    release();
+    await opened(page,'draft');
+    await expect(page.locator('.ProseMirror')).toHaveText('Друга чернетка.');
+    expect(versionReads).toEqual([head]);
+  }finally{release();await page.unrouteAll({behavior:'wait'})}
+});
+
+test('a scene removed elsewhere falls back to the plan, not to the material the page opened with',async({page,request})=>{
+  const fixture=await(await request.post('/test-fixture')).json();
+  const second=await(await request.post(`/api/stories/${fixture.story_id}/scenes`,{data:{title:'Друга сцена',beats:'Прогулянка.'}})).json();
+  await page.goto(`/stories/${fixture.story_id}?scene=${fixture.scene_id}&material=prose`);await opened(page,'prose');
+  await chooseScene(page,1);
+  await expect(page.locator('#scene-title')).toHaveText('Друга сцена');await opened(page,'plan');
+  const trashed=await request.post(`/api/scenes/${second.id}/trash`,{data:{story_id:fixture.story_id,expected_revision:second.revision}});
+  expect(trashed.status()).toBe(200);
+  await page.evaluate(()=>window.dispatchEvent(new Event('focus')));
+  await expect(page.locator('#scene-title')).toHaveText('Зорі над парком');
+  await opened(page,'plan');
+  await expect(page.locator('#editor')).toHaveValue('Сцена 1: Зорі над парком\nДії: Лєра дивиться на зорі.');
+});

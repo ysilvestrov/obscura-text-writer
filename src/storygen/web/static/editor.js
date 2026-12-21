@@ -9,10 +9,10 @@ import {sceneStatus} from './workspace-status.js';
 import {renderImportResults,showImportPending,showImportRefreshWarning} from './import-results.js';
 import {installSceneTrash} from './trash.js';
 import {createTextEditor} from './text-editor.js';
-import {setMaterialLabel} from './material-label.js';
 import {confirmUnsaved} from './core-review.js';
 import {offerImportInvalidation} from './link-invalidation.js';
-import {readWorkspacePosition,rememberWorkspacePosition,resolveWorkspacePosition,updateWorkspaceUrl} from './workspace-position.js';
+import {readWorkspacePosition,rememberWorkspacePosition,resolveWorkspacePosition,updateWorkspaceUrl,sceneSwitchMaterial} from './workspace-position.js';
+import {openMaterial} from './workspace-transition.js';
 import {registerWorkspaceCommand,invokeWorkspaceCommand} from './workspace-commands.js';
 import {externalNotice} from './scene-sync.js';
 import {groupScenes,sceneMarks} from './book-structure.js';
@@ -20,7 +20,7 @@ import {installPlanNumbering} from './plan-numbering-editor.js';
 
 export const state={storyId:document.querySelector('#workspace')?.dataset.storyId,scene:null,view:null,mode:'plan',dirty:false,saving:false,bufferEpoch:0,loading:null,loadFailed:null};
 export const initialWorkspacePosition=readWorkspacePosition(state.storyId,globalThis.location?.search||'');
-let authorComments=null;
+let authorComments=null,positionRestored=false;
 export function registerAuthorComments(controller){authorComments=controller;}
 export const getAuthorComments=()=>authorComments;
 const editor=document.querySelector('#editor');
@@ -112,32 +112,39 @@ async function loadView(options){
   const picker=document.querySelector('#scene-select-mobile');
   // BOOK-STRUCTURE-S06: a structured book groups scenes under part and arc headings; numbering stays continuous.
   const rows=groupScenes(state.view.book_structure,state.view.scenes,(key,n)=>t(key,{p0:n}));
-  if(picker){picker.replaceChildren();let group=picker;for(const row of rows){if(row.type==='part'){group=document.createElement('optgroup');group.label=row.title;picker.append(group);continue}if(row.type!=='scene')continue;const scene=row.scene;const option=document.createElement('option');option.value=scene.id;uiText(option,"textContent",()=>((scene.position+1)+'. '+displaySceneTitle(scene.title)));group.append(option)}picker.value=state.scene?.id||'';picker.onchange=()=>{const scene=state.view.scenes.find(s=>s.id===picker.value);if(scene)void selectScene(scene)}}
+  if(picker){picker.replaceChildren();let group=picker;for(const row of rows){if(row.type==='part'){group=document.createElement('optgroup');group.label=row.title;picker.append(group);continue}if(row.type!=='scene')continue;const scene=row.scene;const option=document.createElement('option');option.value=scene.id;uiText(option,"textContent",()=>((scene.position+1)+'. '+displaySceneTitle(scene.title)));group.append(option)}picker.value=state.scene?.id||'';picker.onchange=()=>{const scene=state.view.scenes.find(s=>s.id===picker.value);if(scene)void chooseScene(scene).catch(error=>notice(error.message,'error'))}}
   for(const row of rows){
     if(row.type!=='scene'){const heading=document.createElement('div');heading.className='scene-group scene-group-'+row.type;heading.setAttribute('role','heading');heading.setAttribute('aria-level',row.type==='part'?'3':'4');heading.textContent=row.title;list.append(heading);continue}
     const scene=row.scene;
     const button=document.createElement('button');button.className='scene-item'+(state.scene?.id===scene.id?' active':'');uiText(button,"textContent",()=>((scene.position+1)+'. '+displaySceneTitle(scene.title)));
     button.setAttribute('aria-current',state.scene?.id===scene.id?'true':'false');
-    const small=document.createElement('small');uiText(small,"textContent",()=>[sceneStatus(scene,state.view.material_status).label,...sceneMarks(row).map(key=>t(key))].join(' · '));button.append(small);button.onclick=()=>selectScene(scene);list.append(button);
+    const small=document.createElement('small');uiText(small,"textContent",()=>[sceneStatus(scene,state.view.material_status).label,...sceneMarks(row).map(key=>t(key))].join(' · '));button.append(small);button.onclick=()=>chooseScene(scene).catch(error=>notice(error.message,'error'));list.append(button);
   }
-  if(!state.scene&&state.view.scenes.length)await selectScene(resolveWorkspacePosition(state.view.scenes,initialWorkspacePosition).scene);
+  // WORKSPACE-TRANSITION: the page opens the scene and material it remembers in one transition, never the plan first.
+  // Only the first open restores the material; a later fallback (the open scene went to the trash) opens the plan.
+  if(!state.scene&&state.view.scenes.length){const position=resolveWorkspacePosition(state.view.scenes,initialWorkspacePosition);const material=positionRestored?'plan':position.material;positionRestored=true;await selectScene(position.scene,{material})}
   renderImportJournal(document.querySelector('#import-journal')||document.querySelector('#context-content'),state.view.source_files||[],state.view.active_sources||{});
   const importer=document.querySelector('.importer');if(importer&&!importer.dataset.userOpened)importer.open=!(state.view.source_files?.length||state.view.sources?.length)&&state.view.scenes.length===0;
   document.dispatchEvent(new CustomEvent('story-refreshed'));
 }
 
-export async function selectScene(scene){
-  if(state.saving){notice(msg("m_cbac60d6d919"));return}
+// WORKSPACE-TRANSITION: one unsaved-text question, then one transition to the scene and material. Programmatic
+// callers open the plan; resolves true once the material is in the editor.
+export async function selectScene(scene,{material='plan'}={}){
+  if(state.saving){notice(msg("m_cbac60d6d919"));return false}
   const captured={id:state.scene?.id,epoch:state.bufferEpoch,mode:state.mode};
-  if(!await confirmUnsaved(state,confirmDialog,t("m_98091834913e")))return;
-  if(state.saving||state.scene?.id!==captured.id||state.bufferEpoch!==captured.epoch||state.mode!==captured.mode)return;
-  loadBuffer(scene,'plan',scene.beats);
-  setMaterialLabel(()=>t("m_9ecb77f7d846"));
+  if(!await confirmUnsaved(state,confirmDialog,t("m_98091834913e")))return false;
+  if(state.saving||state.scene?.id!==captured.id||state.bufferEpoch!==captured.epoch||state.mode!==captured.mode)return false;
   uiText(document.querySelector('#scene-title'),"textContent",()=>(displaySceneTitle(scene.title)));
   const picker=document.querySelector('#scene-select-mobile');if(picker)picker.value=scene.id;
+  // Before the transition announces scene-selected: listeners place row actions next to the active row (#104).
   for(const button of document.querySelectorAll('.scene-item')){const active=button.textContent.startsWith((scene.position+1)+'.');button.classList.toggle('active',active);button.setAttribute('aria-current',active?'true':'false')}
-  // After the rows are re-marked: listeners place row actions next to the active row (#104).
-  document.dispatchEvent(new CustomEvent('scene-selected'));
+  return openMaterial(scene,material);
+}
+// The author's own choice in the scene list: the same tab when the scene has it, else the furthest filled one.
+// A history buffer holds the material its version kind maps to (viewVersion), so state.mode names it there too.
+export function chooseScene(scene){
+  return selectScene(scene,{material:sceneSwitchMaterial(state.scene?state.mode:null,scene)});
 }
 
 textEditor.onInput(()=>{state.dirty=textEditor.isDirty()||!!authorComments?.isDirty();state.bufferEpoch++;uiText(document.querySelector('#save-state'),"textContent",()=>(state.dirty?t("m_ee929a68273c"):t("m_4fc1598084c2")));changed()});

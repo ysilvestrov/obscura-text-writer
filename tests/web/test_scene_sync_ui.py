@@ -28,9 +28,11 @@ def test_open_rewrite_from_memory_blocks_buffer_replacement():
     versions = _read('versions.js')
     handler = versions[versions.index("addEventListener('story-refreshed'"):]
     handler = handler[:handler.index('await render()')]
-    # Both head-change branches refuse to run while the rewrite is open; the external branch goes through cleanBuffer.
-    assert handler.count('&&!ghostOpen()&&') == 2 and handler.count('cleanBuffer(state,ghostOpen())') == 1
-    assert handler.count('ghostOpen()') == 3
+    # The head-change branches (one shared check) and the external branch go through cleanBuffer, which refuses while
+    # the rewrite is open and, for WORKSPACE-TRANSITION, while the buffer is loading or failed to load.
+    assert handler.count('const clean=cleanBuffer(state,ghostOpen());') == 1
+    assert handler.count("state.mode==='brief'&&clean)") == 1 and handler.count("includes(state.mode)&&clean&&") == 1
+    assert handler.count('cleanBuffer(state,ghostOpen())') == 2 and handler.count('ghostOpen()') == 2
 
 
 @pytest.mark.req('MCP-BRIDGE')

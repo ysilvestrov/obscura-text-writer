@@ -38,6 +38,9 @@ assert.equal(cleanBuffer({...clean,dirty:true},false),false);
 assert.equal(cleanBuffer({...clean,saving:true},false),false);
 assert.equal(cleanBuffer({...clean,bufferOrigin:'history'},false),false);
 assert.equal(cleanBuffer(clean,true),false);
+// WORKSPACE-TRANSITION: an empty buffer that is loading or failed to load is not a material to reload quietly.
+assert.equal(cleanBuffer({...clean,bufferOrigin:'loading'},false),false);
+assert.equal(cleanBuffer({...clean,bufferOrigin:'failed'},false),false);
 
 // createSceneSync: throttled to 2 s; a trigger while busy is kept and run once the operation settles.
 let time=10_000,busy=false,calls=0,fail=false;
