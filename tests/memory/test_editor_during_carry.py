@@ -23,7 +23,7 @@ from storygen.storage.book_structure import put_structure
 from storygen.storage.link_decisions import decide_link
 from storygen.storage.links import link_state, scene_links
 from storygen.storage.snapshots import compare_snapshot, freshness
-from tests.memory.test_memory_carry import failed_book, memory_on_previous, new_memory, run_carries
+from tests.memory.test_memory_carry import failed_book, journal_of, memory_on_previous, new_memory, run_carries
 from tests.generation.test_clothing_same_day import HINT, role as clothing_role, three_scenes, with_brief
 from tests.generation.test_readiness_resume_cost import stored_run, task
 from tests.link_helpers import approve_links as approve_all
@@ -437,7 +437,8 @@ def test_a_carry_that_reaches_the_scene_during_the_call_keeps_the_edit(tmp_path)
     run = coordinator.enqueue(approved_request(repo, story, scenes[3]), 'approved')
     coordinator._execute(run.id)
     [attempt] = repo.list_attempts(story.id, run.id)
-    assert moved != [old_memory]
+    [carried] = moved
+    assert carried != old_memory
     assert (attempt.state, repo.get_scene(scenes[3].id).heads['prose']) == ('completed', attempt.result_version_id)
     assert repo.read_text(attempt.result_version_id) == EDITED
 
@@ -609,7 +610,8 @@ def test_the_prose_loop_offers_the_old_memory(tmp_path, source):
     result = preview(repo, request)
     assert (result['ready'], result['can_confirm'], result['reason'], result['carry_blocked_scene']) == (
         False, True, NEEDS_CONSENT, scenes[1].title)
-    assert result['memory_review'] == preview(repo, editor_request(story, scenes[3], 'stage'))['memory_review']
+    assert result['memory_review']['memory_id'] == repo.get_scene(scenes[2].id).heads['memory']
+    assert result['memory_review']['source_prose_ids'] == journal_of(repo, scenes[2]).source_prose_ids
     assert (result['calls'], result['auto_retries'], result.get('reason_code')) == (3, 0, None)
     assert result['cost'] == {'per_call_usd': None, 'total_usd': None, 'reason': None}
     shown = RunCoordinator(repo).readiness(story.id, scenes[3].id, source, request.editor_source_version_id)['operations']['edit_loop']
@@ -823,3 +825,20 @@ def test_the_loop_of_the_first_scene_of_an_arc_needs_no_consent(tmp_path):
     arcs(repo, story, scenes, ['A', 'A', 'B', 'A'], scenes[2])
     result = preview(repo, loop_request(repo, story, scenes[2], 'draft'))
     assert (result['reason'], result['ready'], 'can_confirm' in result) == (None, True, False)
+
+
+@pytest.mark.parametrize('way, code', [('stage', 'memory_merge_required'), ('edit_loop', None)])
+@pytest.mark.parametrize('approval', [None, '0' * 64])
+def test_a_missing_merge_keeps_its_own_refusal_with_a_consent(tmp_path, approval, way, code):
+    repo, story, scenes = carry_book(tmp_path, True, 'prose')
+    arcs(repo, story, scenes, ['A', 'A', 'B', ['A', 'B']], scenes[3])
+    request = editor_request(story, scenes[3], way).model_copy(update={'memory_approval': approval})
+    result = preview(repo, request)
+    assert (result['ready'], result['reason'], result.get('reason_code'), 'can_confirm' in result) == (False, MERGE_REQUIRED, code, False)
+
+
+def test_a_loop_behind_the_stop_without_an_editor_role_names_the_role(tmp_path):
+    repo, story, scenes = stopped_book(tmp_path)
+    result = preview(repo, loop_request(repo, story, scenes[3], 'draft'))
+    assert (result['ready'], result['reason'], result.get('reason_code'), 'can_confirm' in result) == (
+        False, 'Роль не налаштовано: editor', None, False)
