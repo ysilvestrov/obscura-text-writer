@@ -28,6 +28,7 @@ Storygen автоматизує створення українського оп
 - [DATA-010 — Явне авторське прийняття застарілого тексту](docs/spec-sections/DATA-010.md)
 - [RUN-ACCEPTED — Продовження після прийнятої альтернативи](docs/spec-sections/RUN-ACCEPTED.md)
 - [RUN-ACCEPT-CLOSE — Запуск не чекає вже ухваленого рішення](docs/spec-sections/RUN-ACCEPT-CLOSE.md)
+- [RUN-AUTO-RETRY — Один автоматичний повтор на ціль у головному циклі](docs/spec-sections/RUN-AUTO-RETRY.md)
 - [DATA-009 — Похідна актуальність версій](docs/spec-sections/DATA-009.md)
 - [DATA-006 — Кошик і відновлення](docs/spec-sections/DATA-006.md)
 - [DATA-RENAME — Назва оповідання](docs/spec-sections/DATA-RENAME.md)

@@ -5,7 +5,7 @@ import {live as liveLabel,t,msg,labelEntries,getLocale,uiText,uiAttr,uiHTML,diag
 import {acceptedContinuation} from './acceptance.js';
 import {violationDetails} from './memory-violations.js';
 import {revealTakesFocus,runSummaryText,runModeKey,runNoticeMark,runExpanded,toggleRunExpansion,syncRunPrefs,addRunCost,runCostText} from './run-summary.js';
-import {progressText} from './run-progress.js';
+import {progressText,autoRetryText} from './run-progress.js';
 import {revealBlocked,bookResumeInRow,finishKey} from './book-validation-state.js';
 import {api,json,notice} from './api.js';
 import {state,refresh,loadBuffer,textEditor} from './editor.js';
@@ -25,6 +25,8 @@ const names={get queued(){return t("m_eb3c78969040")},get running(){return t("m_
 let active=null,source=null,last=0,started=Date.now(),followEpoch=0;
 let readiness=null,readinessEpoch=0,historyRuns=null,pendingReadiness=null,pendingEpoch=0;
 let continuation=null,primaryPosting=false;
+// RUN-AUTO-RETRY: {runId, scene_id, stage} while the followed run waits for its automatic retry; the card shows it in draw().
+let retryWait=null,retryNode=null;
 let tabId;try{tabId=sessionStorage.getItem('storygen.tab')||crypto.randomUUID();sessionStorage.setItem('storygen.tab',tabId)}catch{tabId=null}
 const pendingKey=()=>`storygen.primary.pending.${state.storyId}.${tabId}`;
 function pendingPrimary(){try{return JSON.parse(sessionStorage.getItem(pendingKey())||'null')}catch{return null}}
@@ -50,8 +52,33 @@ const actions=[];
 function updateControls(){for(const item of actions){let reason=item.operation?operationReason(state,readiness?.operations[item.operation]):['latest','proposal','apply'].includes(item.action)?materialReason(item.action,state,historyRuns):item.action==='accepted'?operationReason(state,{ready:!!continuation,reason:t("m_7795d03d9c33")}):item.action?controlReason(item.action,active):'';if(['resume','repeat'].includes(item.action))reason=reason||operationReason(state,pendingReadiness)||auditResumeReason(pendingReadiness);if(item.action==='resume')uiText(item.button,"textContent",()=>(auditFinishable(pendingReadiness)?t(finishKey(active)):t("m_a50d268827d2")));if(item.busy)reason=t("m_08ee1e43995d");item.button.disabled=!!reason;uiText(item.button,"title",()=>(diagnostic(reason)));uiText(item.hint,"textContent",()=>(diagnostic(reason)));item.button.setAttribute('aria-describedby',item.hint.id);if(['pause','cancel','resume','repeat','accepted'].includes(item.action))item.wrapper.hidden=['resume','repeat'].includes(item.action)?!!controlReason(item.action,active):!!reason;if(item.action==='resume'&&!bookResumeInRow(active,state.view?.scenes,auditFinishable(pendingReadiness)))item.wrapper.hidden=true;if(PROSE_OPERATIONS.has(item.operation))item.wrapper.hidden=authorMode(state)}}
 // VALID-UI-S08: the book validation's jump and panel follow the same «nothing left to check» as the row's resume.
 function sharePending(runId){const finishable=runId!==null&&auditFinishable(pendingReadiness);if(state.workspaceFinishable?.runId===runId&&state.workspaceFinishable?.value===finishable)return;state.workspaceFinishable={runId,value:finishable};document.dispatchEvent(new CustomEvent('workspace-finishable'))}
-async function loadPending(){
-  const epoch=++pendingEpoch;pendingReadiness=null;continuation=null;sharePending(null);updateControls();if(!active)return;
+// RUN-AUTO-RETRY §5: a stopped run refused only because the memory carry still runs (`carry_pending`) is read again
+// quietly every 3 s, at most 40 times per stop of a run, so «Повторити перерваний етап» unlocks without a scene switch. Any other
+// read, another run or another code stops the timer; while a consent dialog of this card is open (`pendingHold`) no
+// tick runs, so the preview and the continuation it compares stay those it read.
+const CARRY_POLL_MS=3000,CARRY_POLLS=40;
+// `pendingFailed`: the shown readiness is a failed loud read, not an answer: it stops the poll but keeps the count.
+// `pendingStop`: the stop the shown readiness was read for, as the number of the run's attempts. A run resumed elsewhere (the
+// chat, another tab) that stops on `carry_pending` again has more attempts: its new stop gets its own 40 reads (M-7).
+let carryTimer=null,carryPolls={runId:null,stop:null,count:0},pendingHold=0,pendingFailed=false,pendingStop=null;
+function stopCarryPoll(){clearTimeout(carryTimer);carryTimer=null}
+function armCarryPoll(){
+  stopCarryPoll();
+  const runId=active?.id??null;
+  if(!runId||pendingReadiness?.reason_code!=='carry_pending'){if(!pendingFailed)carryPolls={runId:null,stop:null,count:0};return}
+  if(carryPolls.runId!==runId||carryPolls.stop!==pendingStop)carryPolls={runId,stop:pendingStop,count:0};
+  if(pendingHold||carryPolls.count>=CARRY_POLLS)return;
+  carryTimer=setTimeout(()=>{carryTimer=null;if(pendingHold||active?.id!==runId||!terminal.has(active.state))return;carryPolls.count++;void loadPending({silent:true})},CARRY_POLL_MS);
+}
+// The consent flows of the card (resume, continue after the accepted stage) hold the poll and re-arm it when they end.
+async function holdingPending(flow){pendingHold++;try{return await flow()}finally{pendingHold--;if(!pendingHold)armCarryPoll()}}
+// A silent read keeps the previous preview and continuation until its answer comes; a failed one keeps them and counts.
+// An answer for a run that is no longer active is dropped. A failed loud read shows its error and arms nothing, and the
+// count stays: a transport error is neither another code nor another run.
+async function loadPending({silent=false}={}){
+  const epoch=++pendingEpoch;stopCarryPoll();
+  if(!silent){pendingReadiness=null;continuation=null;sharePending(null);updateControls()}
+  if(!active)return;
   const runId=active.id;
   try{
     const [result,details]=await Promise.all([api(`/api/runs/${runId}/readiness`),api(`/api/runs/${runId}`)]);
@@ -62,8 +89,8 @@ async function loadPending(){
       candidate=acceptedContinuation(details.run,details.attempts,history.scene,history.versions,history.acceptances||[]);
     }
     // VALID-RUN-S16: the author's decisions since the stop change what is left, so the progress is read again with the preview.
-    if(epoch===pendingEpoch){pendingReadiness=result;continuation=candidate;sharePending(runId);if(active?.id===runId&&'progress' in details){setProgress(runId,details.progress);if(progressNode?.isConnected)fillProgress(progressNode,active,details.progress)}updateControls()}
-  }catch(error){if(epoch===pendingEpoch){pendingReadiness={ready:false,reason:error.message};updateControls()}}
+    if(epoch===pendingEpoch&&active?.id===runId){pendingFailed=false;pendingStop=details.attempts?.length??0;pendingReadiness=result;continuation=candidate;sharePending(runId);if(active?.id===runId&&'progress' in details){setProgress(runId,details.progress);if(progressNode?.isConnected)fillProgress(progressNode,active,details.progress)}updateControls();armCarryPoll()}
+  }catch(error){if(epoch===pendingEpoch&&active?.id===runId){if(!silent){pendingFailed=true;pendingReadiness={ready:false,reason:error.message};updateControls()}else armCarryPoll()}}
 }
 function selectedSource(options={}){
   if(options.editor_source_head)return {editor_source_head:options.editor_source_head,editor_source_version_id:options.editor_source_version_id};
@@ -171,9 +198,12 @@ function revealRun({scroll=true}={}){
 }
 function applyExpanded(run){runPrefs=syncRunPrefs(run,runPrefs);const open=runExpanded(run,runPrefs);status.classList.toggle('expanded',open);summaryNode?.setAttribute('aria-expanded',String(open))}
 function summaryButton(run){const b=document.createElement('button');b.type='button';b.className='run-summary';const text=document.createElement('span');text.className='run-summary-text';uiText(text,'textContent',()=>runSummaryText(run,names[run.state]||run.state,runModeKey(run)?t(runModeKey(run)):''));b.append(text);const cost=runCostText(runCosts,run.id);if(cost){const c=document.createElement('span');c.className='run-summary-cost';c.textContent=cost;const usage=JSON.stringify(runCosts.lastUsage);uiAttr(c,'title',()=>t('workspace.run_cost_title',{p0:usage}));b.append(c)}const mark=runNoticeMark(run);if(mark){const m=document.createElement('span');m.className='run-summary-mark';m.textContent=mark;b.append(m)}uiAttr(b,'title',()=>t('workspace.run_details'));b.setAttribute('aria-controls','run-status');b.onclick=()=>{const current=active?.id===run.id?active:run;runPrefs=toggleRunExpansion(current,runPrefs);applyExpanded(current)};summaryNode=b;return b}
-function draw(run){const focused=document.activeElement,refocus=!!focused?.classList?.contains?.('run-progress-title')&&!!status.contains?.(focused);active=run;state.workspaceRun=run;document.dispatchEvent(new CustomEvent('workspace-run-state',{detail:run}));status.dataset.kind=run.warning&&run.state!=='failed'?'warning':runKind(run.state);status.setAttribute('role',run.state==='failed'?'alert':'status');status.replaceChildren();progressNode=null;status.append(summaryButton(run));const plan=run.planned_telemetry,progress=progressOf(run);if(run.request?.mode==='memory_carry'){const carry=document.createElement('p');carry.className='muted run-detail';uiText(carry,'textContent',()=>t('run.memory_carry_plan'));status.append(carry)}else if(progress){/* an evaluate run (or a legacy one) has progress but no plan: the block without N or bound, then «План: невідомо» */progressNode=progressBlock(run,progress);status.append(progressNode);if(!plan){const missing=document.createElement('p');missing.className='muted run-detail';uiText(missing,'textContent',()=>t('workspace.run_plan_unknown'));status.append(missing)}}else if(!plan){const missing=document.createElement('p');missing.className='muted run-detail';uiText(missing,'textContent',()=>t('workspace.run_plan_unknown'));status.append(missing)}else{const summary=document.createElement('p');summary.className='muted run-detail';uiText(summary,'textContent',()=>{const models=[...Object.values(plan.roles||{}),...(plan.evaluator?[plan.evaluator]:[])].map(value=>`${value.provider} / ${value.model}`).join(', ')||t('workspace.unknown'),calls=plan.calls??'—';/* VALID-RUN: a scene check reads the links of the scene, not one input material */return run.request.mode==='audit'?t('workspace.run_plan_audit',{p0:models,p1:calls}):t('workspace.run_plan',{p0:models,p1:calls,p2:t(({draft:'m_e9d875d4120b',prose:'m_9c685577453c',plan:'m_3146141c9367',brief:'m_5a2ec5eaf0a1'})[run.request.editor_source_head||({brief:'plan',draft:'brief',memory:'prose'})[run.request.stage]]||'workspace.unknown')})});status.append(summary)}for(const message of [...new Set([run.error,run.warning].filter(Boolean))]){const e=document.createElement('p');e.className='run-detail';uiText(e,"textContent",()=>(message===run.warning?diagnosticLines(message):diagnostic(message)));status.append(e)}uiText(elapsed,"textContent",()=>(terminal.has(run.state)?'':elapsed.textContent));status.append(elapsed);applyExpanded(run);cancelLook(run);updateControls();if(refocus)(progressNode?.querySelector?.('.run-progress-title')||summaryNode)?.focus?.({preventScroll:true});if(run.state==='failed')showViolations(run);if(terminal.has(run.state))loadPending()}
+function draw(run){const focused=document.activeElement,refocus=!!focused?.classList?.contains?.('run-progress-title')&&!!status.contains?.(focused);if(active?.id!==run.id||!terminal.has(run.state))stopCarryPoll();active=run;state.workspaceRun=run;document.dispatchEvent(new CustomEvent('workspace-run-state',{detail:run}));status.dataset.kind=run.warning&&run.state!=='failed'?'warning':runKind(run.state);status.setAttribute('role',run.state==='failed'?'alert':'status');status.replaceChildren();progressNode=null;status.append(summaryButton(run));const plan=run.planned_telemetry,progress=progressOf(run);if(run.request?.mode==='memory_carry'){const carry=document.createElement('p');carry.className='muted run-detail';uiText(carry,'textContent',()=>t('run.memory_carry_plan'));status.append(carry)}else if(progress){/* an evaluate run (or a legacy one) has progress but no plan: the block without N or bound, then «План: невідомо» */progressNode=progressBlock(run,progress);status.append(progressNode);if(!plan){const missing=document.createElement('p');missing.className='muted run-detail';uiText(missing,'textContent',()=>t('workspace.run_plan_unknown'));status.append(missing)}}else if(!plan){const missing=document.createElement('p');missing.className='muted run-detail';uiText(missing,'textContent',()=>t('workspace.run_plan_unknown'));status.append(missing)}else{const summary=document.createElement('p');summary.className='muted run-detail';uiText(summary,'textContent',()=>{const models=[...Object.values(plan.roles||{}),...(plan.evaluator?[plan.evaluator]:[])].map(value=>`${value.provider} / ${value.model}`).join(', ')||t('workspace.unknown'),calls=plan.calls??'—';/* VALID-RUN: a scene check reads the links of the scene, not one input material */return run.request.mode==='audit'?t('workspace.run_plan_audit',{p0:models,p1:calls}):t('workspace.run_plan',{p0:models,p1:calls,p2:t(({draft:'m_e9d875d4120b',prose:'m_9c685577453c',plan:'m_3146141c9367',brief:'m_5a2ec5eaf0a1'})[run.request.editor_source_head||({brief:'plan',draft:'brief',memory:'prose'})[run.request.stage]]||'workspace.unknown')})});status.append(summary)}for(const message of [...new Set([run.error,run.warning].filter(Boolean))]){const e=document.createElement('p');e.className='run-detail';uiText(e,"textContent",()=>(message===run.warning?diagnosticLines(message):diagnostic(message)));status.append(e)}showRetryWait(run);uiText(elapsed,"textContent",()=>(terminal.has(run.state)?'':elapsed.textContent));status.append(elapsed);applyExpanded(run);cancelLook(run);updateControls();if(refocus)(progressNode?.querySelector?.('.run-progress-title')||summaryNode)?.focus?.({preventScroll:true});if(run.state==='failed')showViolations(run);if(terminal.has(run.state))loadPending()}
+// RUN-AUTO-RETRY: the wait line of a running run, in place: other lines of the card (a model line, «no usage») and the
+// focus stay. In draw() it goes before the elapsed time, which is not yet back in the card; later, right before it.
+function showRetryWait(run){retryNode?.remove();retryNode=null;const wait=retryWait?.runId===run.id&&run.state==='running'?retryWait:null;if(!wait)return;const p=document.createElement('p');p.className='run-auto-retry';uiText(p,'textContent',()=>autoRetryText(wait,run));retryNode=p;if(elapsed.isConnected)elapsed.before(p);else status.append(p)}
 // Короткий запуск зі списку: лише стан для кнопок зупинки/паузи; план, помилка й слухачі `workspace-run-state` чекають повного запуску.
-function drawPending(run){active=run;state.workspaceRun=run;status.dataset.kind=runKind(run.state);status.setAttribute('role','status');status.replaceChildren();progressNode=null;status.append(summaryButton(run));applyExpanded(run);cancelLook(run);updateControls();document.dispatchEvent(new CustomEvent('workspace-run-pending',{detail:run}))}
+function drawPending(run){if(active?.id!==run.id||!terminal.has(run.state))stopCarryPoll();active=run;state.workspaceRun=run;status.dataset.kind=runKind(run.state);status.setAttribute('role','status');status.replaceChildren();progressNode=null;status.append(summaryButton(run));applyExpanded(run);cancelLook(run);updateControls();document.dispatchEvent(new CustomEvent('workspace-run-pending',{detail:run}))}
 async function showViolations(run){
   try{
     const details=await api('/api/runs/'+run.id),violations=details.attempts?.at(-1)?.memory_violations;
@@ -188,7 +218,9 @@ async function follow(run,{reveal=false,scroll=true}={}){
   if(reveal)runPrefs={...runPrefs,expandedRun:run.id};
   source?.close();last=0;started=Date.parse(run.created_at);live.hidden=false;
   if('planned_telemetry' in run)draw(run);else drawPending(run);
-  const saved=await api('/api/runs/'+run.id);if(epoch!==followEpoch)return;setProgress(run.id,saved.progress);draw(saved.run);if(reveal)revealRun({scroll});uiText(live,"textContent",()=>(saved.partial));
+  const saved=await api('/api/runs/'+run.id);if(epoch!==followEpoch)return;setProgress(run.id,saved.progress);
+  // RUN-AUTO-RETRY: a reloaded page learns of a running wait from the server; the event replay below keeps it in step.
+  retryWait=saved.auto_retry_pending?{runId:run.id,scene_id:saved.auto_retry_pending.scene_id??null,stage:saved.auto_retry_pending.stage}:null;draw(saved.run);if(reveal)revealRun({scroll});uiText(live,"textContent",()=>(saved.partial));
   const attempt=saved.attempts?.at(-1);if(attempt?.created_at)started=Date.parse(attempt.created_at);
   if(terminal.has(saved.run.state)){await refresh();return}
   // Replay from the beginning once; reconnects use the saved event cursor.
@@ -196,6 +228,9 @@ async function follow(run,{reveal=false,scroll=true}={}){
   source=new EventSource(`/api/runs/${run.id}/events`);
   const reader=source;
   source.onmessage=async message=>{try{if(epoch!==followEpoch)return;const event=JSON.parse(message.data);last=event.seq;
+    // RUN-AUTO-RETRY: set and cleared before any await, so a later GET of an older state cannot bring the line back.
+    if(event.type==='auto_retry_wait'){retryWait={runId:run.id,scene_id:event.data.scene_id??null,stage:event.data.stage};if(active?.id===run.id)showRetryWait(active)}
+    else if(['auto_retry','stage_started','state'].includes(event.type)&&retryWait?.runId===run.id){retryWait=null;if(active?.id===run.id)showRetryWait(active)}
     if(event.type==='stage_started'){modelOutput(true);if(event.created_at)started=Date.parse(event.created_at);uiText(live,"textContent",()=>(''));if(!progressOf(run)||!active?.planned_telemetry){/* without a plan this line is the only model line */const p=document.createElement('p');p.className='run-detail';uiText(p,"textContent",()=>((event.data.edit_loop_pass?t("m_9a029cc4638c",{p0:(event.data.edit_loop_pass),p1:(event.data.edit_loop_limit)}):'')+`${event.data.stage} · ${event.data.model} · ${event.data.provider}`));status.append(p)}waitingWhole=event.data.streaming===false;if(waitingWhole)uiText(live,"textContent",()=>t('run.waiting_whole_answer'))}
     // Visible run progress: the block updates in place, so the focus on its title stays.
     if(event.type==='progress'){setProgress(run.id,event.data);if(active?.id===run.id){if(progressNode?.isConnected)fillProgress(progressNode,active,event.data);else draw(active)}}
@@ -265,8 +300,9 @@ button(liveLabel(()=>(t("m_3f2da413a47a"))),()=>start('scene'),'scene');button(l
 const pauseLabel=document.createElement('label');uiHTML(pauseLabel,"<input id=\"pause-each\" type=\"checkbox\"> <span data-i18n=\"m_991c0d0700bb\">Пауза після кожного етапу</span>",{});controls.append(pauseLabel);
 button(liveLabel(()=>(t("m_03498e395a43"))),async()=>{if(active)draw(await api(`/api/runs/${active.id}/pause`,json('POST',{})))},null,'pause');
 button(liveLabel(()=>(t("m_8b4c2025378a"))),async()=>{if(active)draw(await api(`/api/runs/${active.id}/cancel`,json('POST',{})))},null,'cancel');cancelItem=actions.at(-1);
-async function resumeRun(repeat){if(!active)return;const runId=active.id,captured={sceneId:state.scene?.id,epoch:state.bufferEpoch,mode:state.mode};await loadPending();const reason=operationReason(state,pendingReadiness)||auditResumeReason(pendingReadiness);if(reason)throw new Error(reason);const consent=()=>factConfirmationText(pendingReadiness)??confirmationText(pendingReadiness),shown=consent(),finish=!repeat&&auditFinishable(pendingReadiness);/* nothing left to check: no call and no cost, so no consent */if(!finish&&!await confirmDialog((repeat?t("m_f126caaa8d97"):'')+shown))return;if(active?.id!==runId||state.scene?.id!==captured.sceneId||state.bufferEpoch!==captured.epoch||state.mode!==captured.mode||state.dirty||state.saving)return;await loadPending();if(active?.id!==runId||operationReason(state,pendingReadiness))return;if(consent()!==shown){notice(msg('run.preview_changed'),'warning');return}await follow(await api(`/api/runs/${runId}/resume`,json('POST',{repeat_interrupted:repeat})),{reveal:true})}
-button(liveLabel(()=>(t("m_387c0a3209b9"))),async()=>{
+const resumeRun=repeat=>holdingPending(()=>resumeRunHeld(repeat));
+async function resumeRunHeld(repeat){if(!active)return;const runId=active.id,captured={sceneId:state.scene?.id,epoch:state.bufferEpoch,mode:state.mode};await loadPending();const reason=operationReason(state,pendingReadiness)||auditResumeReason(pendingReadiness);if(reason)throw new Error(reason);const consent=()=>factConfirmationText(pendingReadiness)??confirmationText(pendingReadiness),shown=consent(),finish=!repeat&&auditFinishable(pendingReadiness);/* nothing left to check: no call and no cost, so no consent */if(!finish&&!await confirmDialog((repeat?t("m_f126caaa8d97"):'')+shown))return;if(active?.id!==runId||state.scene?.id!==captured.sceneId||state.bufferEpoch!==captured.epoch||state.mode!==captured.mode||state.dirty||state.saving)return;await loadPending();if(active?.id!==runId||operationReason(state,pendingReadiness))return;if(consent()!==shown){notice(msg('run.preview_changed'),'warning');return}await follow(await api(`/api/runs/${runId}/resume`,json('POST',{repeat_interrupted:repeat})),{reveal:true})}
+button(liveLabel(()=>(t("m_387c0a3209b9"))),()=>holdingPending(async()=>{
   await loadPending();
   const reason=operationReason(state,{ready:!!continuation,reason:t("m_46e01b57161e")});if(reason)throw new Error(reason);
   const runId=active.id,body=continuation,sceneId=state.scene?.id,epoch=state.bufferEpoch,mode=state.mode;
@@ -277,7 +313,7 @@ button(liveLabel(()=>(t("m_387c0a3209b9"))),async()=>{
   if(active?.id!==runId||operationReason(state,{ready:!!continuation})||JSON.stringify(continuation)!==JSON.stringify(body))return;
   if(continuationText(pendingReadiness)!==shown){notice(msg('run.preview_changed'),'warning');return}
   await follow(await api(`/api/runs/${runId}/continue-after-acceptance`,json('POST',body)),{reveal:true});
-},null,'accepted');
+}),null,'accepted');
 button(liveLabel(()=>(t("m_a50d268827d2"))),()=>resumeRun(false),null,'resume');
 button(liveLabel(()=>(t("m_7a9c5a57576c"))),()=>resumeRun(true),null,'repeat');
 button(liveLabel(()=>(t("m_06461e7a38ad"))),()=>start('rebuild_memory'),'rebuild_memory');

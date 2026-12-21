@@ -47,6 +47,7 @@ function stepOf(run,progress){
 }
 
 // null when the server sent no progress (memory_carry, an old run). fraction is null while the call plan is open.
+// N is an upper bound (it counts the automatic retries, RUN-AUTO-RETRY), so a completed run fills the bar even with n < N.
 export function progressText(run,progress,scenes){
   if(progress==null)return null;
   const done=progress.calls?.done,planned=progress.calls?.planned;
@@ -54,5 +55,13 @@ export function progressText(run,progress,scenes){
     title:titleOf(run,progress,scenes),
     step:stepOf(run,progress),
     counts:countsOf(progress),
-    fraction:Number.isFinite(done)&&Number.isFinite(planned)&&planned>0?Math.min(1,Math.max(0,done/planned)):null};
+    fraction:Number.isFinite(done)&&Number.isFinite(planned)&&planned>0?(run?.state==='completed'?1:Math.min(1,Math.max(0,done/planned))):null};
+}
+
+// RUN-AUTO-RETRY: the line shown while a run waits for its automatic retry (`auto_retry_wait`, or `auto_retry_pending` of
+// GET /api/runs/{id} after a reload). The scene is numbered by its place among the run's scenes, as the progress title
+// numbers it (`run_progress.py::_generation_position`); `prepare` has none, so the line names the stage only.
+export function autoRetryText(wait,run){
+  const scenes=[...new Set((run?.tasks||[]).map(task=>task.scene_id).filter(Boolean))],index=wait.scene_id?scenes.indexOf(wait.scene_id):-1;
+  return index<0?t('run.auto_retry_wait',{p0:stageLabel(wait.stage)}):t('run.auto_retry_wait_scene',{p0:stageLabel(wait.stage),p1:index+1});
 }

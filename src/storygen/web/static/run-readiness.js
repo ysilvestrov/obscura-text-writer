@@ -48,14 +48,26 @@ export function auditFinishable(operation){
 }
 // CHARACTER-EXTRACT, MEMORY-ENTITIES: a resume from the run row; the server counts the calls that are left and their bound.
 function planConfirmationText(operation){
-  const {calls,cost}=operation;
+  const {calls,cost}=operation,retries=autoRetries(operation);
   const warnings=[...new Set([...(operation.warnings||[]),operation.warning].filter(Boolean))];
   const lines=[
     cost?.total_usd!=null?t('fact_run.ui.cost_bound',{p0:calls,p1:cost.total_usd}):cost?.reason?t('fact_run.ui.cost_unknown_reason',{p0:calls,p1:diagnostic(cost.reason)}):freeRun(cost,Object.values(operation.roles))?freeCallsText(calls):t('fact_run.ui.cost_unknown',{p0:calls}),
+    retries?t('run.confirm_retries',{p0:retries}):'',
     ...Object.entries(operation.roles).map(([role,c])=>`${t('role.'+role)}: ${c.provider} / ${c.model}`),
     warnings.length?t('m_82ee1cb44ed7')+warnings.map(item=>diagnostic(item)).join('\n'):'',
     t('fact_run.ui.continue')];
   return lines.filter(Boolean).join('\n');
+}
+// RUN-AUTO-RETRY: the automatic retries the server's `calls` bound already includes (a missing field means none). Only a
+// preview the author can confirm names them: a refused one may count its cost with a retry it reports as 0.
+export function autoRetries(operation){
+  return (operation?.ready||operation?.can_confirm)&&operation.auto_retries>0?operation.auto_retries:0;
+}
+// R-48: the summary line of the memory build dialog; with automatic retries its call count is an upper bound.
+export function memoryBuildSummary(count,number,preview){
+  const retries=autoRetries(preview);
+  return retries?t('memory_build.ui.summary_retries',{p0:count,p1:number,p2:preview.calls,p3:retries})
+    :t('memory_build.ui.summary',{p0:count,p1:number,p2:preview.calls});
 }
 // BUDGET-001-S06: the server's rounded-up bound as is; else its reason; a run with no cloud call costs nothing. A preview
 // refused before its calls are known has no `cost`, and then nothing is claimed about the price.
@@ -88,7 +100,7 @@ export function confirmationText(operation){
   const consent=review?t('memory.confirm',{p0:review.memory_scene_number,p1:review.changed_version_count,p2:review.changed_text_count})+'\n\n'+(review.risk?t('memory.confirm_risk'):t('memory.confirm_identical'))+'\n\n':'';
   // Information only (MEMORY-CONFIRM): the run never waits for the author's core confirmation.
   const lines=[
-    t('run.confirm_calls',{p0:operation.calls}),
+    autoRetries(operation)?t('run.confirm_calls_retries',{p0:operation.calls,p1:autoRetries(operation)}):t('run.confirm_calls',{p0:operation.calls}),
     ...roles,
     warnings.length?t("m_82ee1cb44ed7")+warnings.join('\n'):'',
     operation.unconfirmed_core_scenes?t('memory.unconfirmed_core',{p0:operation.unconfirmed_core_scenes}):'',

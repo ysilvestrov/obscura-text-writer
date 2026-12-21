@@ -117,6 +117,10 @@ def execute_stage(
             attempt.context['accounting_warning']=accounting.warning
     if terminal:
         if terminal.type=='error' and terminal.failure:attempt.context['generation_failure']=terminal.failure
+        elif terminal.type=='error' and terminal.refusal and stage in {'prepare','brief','draft','edit','memory'}:
+            # STAGE-AUTO-RETRY (spec 2026-12-20 §2): a refusal the gateway marks only by its flag is recorded, so the run
+            # loop does not retry a content refusal of the provider.
+            attempt.context['generation_failure']={'category':'refusal_unknown','message':terminal.message}
         attempt.usage=terminal.usage
         attempt.finish_reason=terminal.finish_reason
         if stage=='classify' and terminal.refusal:

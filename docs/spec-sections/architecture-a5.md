@@ -20,7 +20,7 @@ RunCoordinator — один daemon thread, condition/RLock і постійна �
 | failed/cancelled | без зміни | без зміни | queued після preflight |
 | completed | без зміни | без зміни | помилка |
 
-Resume не означає прийняття alternative й не просуває cursor через сам факт ручної заміни голови. Для цього потрібен окремий контракт R-05. Наявний resume може повторити етап; автоматичного повтору немає.
+Resume не означає прийняття alternative й не просуває cursor через сам факт ручної заміни голови. Для цього потрібен окремий контракт R-05. Наявний resume може повторити етап; окремий виклик усередині себе не повторюється, а запуск головного циклу має один автоматичний повтор на ціль ([RUN-AUTO-RETRY](RUN-AUTO-RETRY.md#run-auto-retry)).
 
 `ContextBundle` містить system/user, налаштування, ревізії, впорядковані input refs, фрагменти, `accepted_stale_prose_ids`, fingerprint, api_request і token_estimate. Provider request builders спільні для preflight і SDK transport; SDK extra_body відповідає тим самим top-level полям body. Старі bundles без body читаються з порожнім api_request і legacy estimate_method; нова спроба будується за чинним контрактом. Перевіряються також сумарні символи messages. Fingerprint — SHA-256 серіалізованих промптів/налаштувань/refs, дозволеної початкової застарілості прози й повного порядку сцен; зміна прогнозу сама по собі не робить готовий текст stale.
 

@@ -56,6 +56,18 @@ assert.equal(odd.fraction,null);
 // The bound rounds up, the spent amount rounds as before.
 assert.equal(progressText(book,{...base,spent_usd:'0.0149',bound_usd:'0.0149'},scenes).counts,'Викликів: 5 / 23 · Витрачено: $0.01 з $0.02 (верхня межа)');
 
+// N is an upper bound with the automatic retries (RUN-AUTO-RETRY): a completed run below it shows a full bar and the counts
+// as they are; a failed one, and a completed one with an open plan, keep their own fraction.
+{
+  const stage={id:'r1',state:'completed',request:{mode:'stage',stage:'memory',scene_id:'s5'}};
+  const once={...base,calls:{done:1,planned:2},spent_usd:'0.0000',spent_known:true,bound_usd:null,scene:{id:'s5',index:1,total:1},step:{stage:'memory'}};
+  assert.deepEqual([progressText(stage,once,scenes).fraction,progressText(stage,once,scenes).counts],[1,'Викликів: 1 / 2']);
+  assert.equal(progressText({...stage,state:'failed'},once,scenes).fraction,0.5);
+  assert.equal(progressText({...stage,state:'running'},once,scenes).fraction,0.5);
+  assert.equal(progressText(stage,{...once,calls:{done:1,planned:null}},scenes).fraction,null);
+  assert.equal(progressText(stage,{...once,calls:{done:0,planned:0}},scenes).fraction,null);
+}
+
 // A run stopped for the author's decision names the link it waits for; with everything decided it can be finished.
 {
   const stopped={...sceneCheck,state:'needs_review'};

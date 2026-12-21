@@ -1,6 +1,7 @@
 from ..providers.cloud import CLOUD_PROVIDERS
 import logging
 import threading
+import time
 from typing import NamedTuple
 
 
@@ -32,9 +33,35 @@ CANCEL_TRANSITIONS = {
 }
 
 
+# STAGE-AUTO-RETRY (spec 2026-12-20 §2): refusals a second call would only repeat; they stop the run at once.
+NO_RETRY=frozenset({'budget','model_policy','configuration','quota','authentication','permission'})
+RETRY_FAILED='Повтор після паузи теж не вдався.'
+
+
+def _retryable(attempt) -> bool:
+    """A failed attempt of the main loop that one more call may fix: not a refusal of the provider, the policy or the content."""
+    category=attempt.context.get('generation_failure',{}).get('category')
+    return (attempt.state=='failed' and category not in NO_RETRY and not (category or '').startswith('refusal_')
+            and attempt.finish_reason!='content_filter')
+
+
+def retry_failed_text(error: str | None) -> str:
+    """The run error after the automatic retry of a target failed too: the 'no retry' sentence says so instead."""
+    error=(error or '').rstrip()
+    if 'Автоматичного повтору немає.' in error:
+        return error.replace('Автоматичного повтору немає.',RETRY_FAILED,1)
+    if '; автоматичного повтору немає' in error:
+        return error.replace('; автоматичного повтору немає','; повтор після паузи теж не вдався')
+    if not error:
+        return RETRY_FAILED
+    return f'{error} {RETRY_FAILED}' if error.endswith(('.','!','?')) else f'{error}. {RETRY_FAILED}'
+
+
 class RunCoordinator:
-    def __init__(self,repo,gateway_factory=None,evaluator_factory=None):
+    def __init__(self,repo,gateway_factory=None,evaluator_factory=None,retry_wait_s: float = 15.0):
         self.repo=repo
+        self.retry_wait_s=retry_wait_s  # STAGE-AUTO-RETRY: the pause before the automatic retry; tests pass 0
+        self.retrying=None  # STAGE-AUTO-RETRY: the cursor whose automatic retry the current `_execute` call granted
         self.gateway_factory=gateway_factory or build_generation_gateway
         from ..evaluation.gateway import build_gateway
         self.evaluator_factory=evaluator_factory or build_gateway
@@ -672,15 +699,19 @@ class RunCoordinator:
     def _failure_message(self,run,exc):
         from ..providers.policy import ModelPolicyBlocked
         from ..writing_mode import AuthorWritesBlocked
-        if isinstance(exc,(ContextOverflow,ModelPolicyBlocked,AuthorWritesBlocked)):  # MODEL-003/MODEL-004: the author sees why the call is blocked.
-            return str(exc)
         task=run.tasks[run.cursor] if run.cursor<len(run.tasks) else None
+        # Spec §2: the retry this call granted raised; a target that spent its retry earlier keeps the plain text.
+        failed_retry=(run.state=='failed' and self.retrying==run.cursor and task is not None
+                      and (task.get('scene_id') or 'prepare') in run.auto_retried)
+        if isinstance(exc,(ContextOverflow,ModelPolicyBlocked,AuthorWritesBlocked)):  # MODEL-003/MODEL-004: the author sees why the call is blocked.
+            return retry_failed_text(str(exc)) if failed_retry else str(exc)
         if task and task.get('stage') in {'publication_suggest','timeline_summary'}:
             attempts=self.repo.list_attempts(run.story_id,run.id)
             if attempts:return attempts[-1].error
             return str(exc) if isinstance(exc,ValueError) else 'Технічна помилка пропозиції; автоматичного повтору немає.'
         if not task or task.get('stage')!='evaluate':
-            return 'Етап зупинено. Перевірте контекст, конфігурацію й збережені спроби; автоматичного повтору немає.'
+            message='Етап зупинено. Перевірте контекст, конфігурацію й збережені спроби; автоматичного повтору немає.'
+            return retry_failed_text(message) if failed_retry else message
 
         # The evaluator normally converts provider failures into a structured outcome.
         # This path is for unexpected exceptions that escaped that boundary.
@@ -727,6 +758,7 @@ class RunCoordinator:
         return message
 
     def _execute(self, id: str) -> None:
+        self.retrying=None  # every run, resumed ones too, starts without a granted retry (spec §2)
         if self.get_run(id).request.mode=='impact':
             raise ValueError(IMPACT_REMOVED)
         if self.get_run(id).request.mode=='edit_loop':
@@ -929,6 +961,8 @@ class RunCoordinator:
                 id,
                 task_cursor=run.cursor
             )
+            if attempt.state!='failed':
+                self.retrying=None  # the granted retry did not fail: a save or event that raises before the next cursor is no failed retry
             with self.condition:
                 current=self.get_run(id)
                 warnings=attempt.context.get('memory_warnings',[])+attempt.context.get('editor_warnings',[])+attempt.context.get('planner_warnings',[])+attempt.context.get('broken_text_warnings',[])+attempt.context.get('model_retirement_warnings',[])
@@ -941,18 +975,52 @@ class RunCoordinator:
                     'stage_finished',
                     {'attempt_id':attempt.id,'state':attempt.state,'usage':attempt.usage,'finish_reason':attempt.finish_reason}
                 )
-                if attempt.state!='completed':
+                key=scene_id or 'prepare'
+                wait=(attempt.state!='completed' and _retryable(attempt) and key not in current.auto_retried
+                      and current.state not in {'pause_requested','cancellation_requested'} and not self.cancel_event.is_set())
+                if wait:
+                    self.event(id,'auto_retry_wait',{'scene_id':scene_id,'stage':stage,'attempt_id':attempt.id,'wait_s':self.retry_wait_s})
+                elif attempt.state!='completed':
                     current.state=attempt.state
-                    current.error=attempt.error
+                    # Spec §2: only a retry that ends `failed` says so; a cancelled, review or alternative stop keeps its
+                    # own text, and a target that spent its retry earlier stops as before.
+                    failed_retry=attempt.state=='failed' and self.retrying==current.cursor and key in current.auto_retried
+                    current.error=retry_failed_text(attempt.error) if failed_retry else attempt.error
                     self._save(current)
                     self.event(id,'state',{'state':current.state,'error':current.error})
                     return
+            if wait:
+                if self._retry_wait(id):
+                    continue  # a pause or cancel came first: the top of the loop takes it; the retry is not spent
+                with self.condition:
+                    current=self.get_run(id)
+                    if self.cancel_event.is_set() or current.state in {'pause_requested','cancellation_requested'}:
+                        continue
+                    current.auto_retried.append(key)
+                    self._save(current)
+                    self.event(id,'auto_retry',{'scene_id':scene_id,'stage':stage})
+                    self.retrying=current.cursor
+                continue  # the same task again, with a fresh context and a new attempt
+            with self.condition:
+                current=self.get_run(id)
                 current.cursor+=1
                 if self.cancel_event.is_set():
                     current.state='cancellation_requested'
                 elif current.state=='pause_requested' or stage in current.request.pause_after:
                     current.state='pause_requested'
                 self._save(current)
+
+    def _retry_wait(self, id: str) -> bool:
+        """Waits `retry_wait_s` outside the lock in slices of 0.5 s; True when a cancel or a pause came first (spec §2:
+        `pause()` only writes the state, so every slice reads it)."""
+        deadline=time.monotonic()+self.retry_wait_s
+        while True:
+            if self.cancel_event.is_set() or self.get_run(id).state in {'pause_requested','cancellation_requested'}:
+                return True
+            left=deadline-time.monotonic()
+            if left<=0:
+                return False
+            self.cancel_event.wait(min(.5,left))
 
     def _place_setting(self, run: Run, scene_id: str) -> None:
         """LOCATION-ENTRIES (design §4.1): the stable setting of the scene's places after its memory (`run_place_setting`).

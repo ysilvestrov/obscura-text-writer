@@ -93,3 +93,30 @@ assert.equal(diagnostic('Перенос пам’яті зупинено на с
   'The memory carry stopped at scene “Ранок”: Пам’ять сцени не має власного джерела — create a new memory for this scene');
 setLocale('uk');
 console.log('Memory carry warnings passed');
+// RUN-AUTO-RETRY: `Run.error` after a failed automatic retry; the text before the sentence is translated on its own.
+setLocale('en');
+assert.equal(diagnostic('Повтор після паузи теж не вдався.'),'The retry after a pause failed too.');
+assert.equal(diagnostic('Матеріал не знайдено Повтор після паузи теж не вдався.'),'Material not found The retry after a pause failed too.');
+assert.equal(diagnostic('Матеріал не знайдено. Повтор після паузи теж не вдався.'),'Material not found. The retry after a pause failed too.');
+assert.equal(diagnostic('HTTP 504: Перевищено час очікування відповіді провайдера. Повтор після паузи теж не вдався.'),
+  'HTTP 504: Provider response timed out. The retry after a pause failed too.');
+assert.equal(diagnostic('HTTP 503: Джерело <b>x</b>. Повтор після паузи теж не вдався.'),'HTTP 503: Джерело <b>x</b>. The retry after a pause failed too.');
+assert.equal(diagnostic('Матеріал не знайдено Повтор після паузи теж не вдався'),'Матеріал не знайдено Повтор після паузи теж не вдався');
+assert.equal(diagnostic('Етап зупинено. Перевірте контекст, конфігурацію й збережені спроби; повтор після паузи теж не вдався.'),
+  'Stage stopped. Check context, configuration and saved attempts; the retry after a pause failed too.');
+assert.equal(diagnostic('Контекст 9 перевищує ліміт вибраної моделі 8 токенів. Змініть налаштування; повтор після паузи теж не вдався.'),
+  'Context 9 exceeds the selected model limit of 8 tokens. Change the settings; the retry after a pause failed too.');
+// The memory, copyeditor and plotter errors of stages.py: a failed retry changes their tail; the head is translated on its own.
+assert.equal(diagnostic('Помилка пам’яті: Порушено схему пам’яті. Оригінальну відповідь збережено; повтор після паузи теж не вдався.'),'Memory error: Порушено схему пам’яті. The original response was kept; the retry after a pause failed too.');
+assert.equal(diagnostic('Помилка пам’яті: Порушено схему пам’яті. Оригінальну відповідь збережено; автоматичного повтору немає.'),'Memory error: Порушено схему пам’яті. The original response was kept; there is no automatic retry.');
+assert.equal(diagnostic('Помилка Стиліста: JSON містить повтор ключа. Оригінальну відповідь збережено; повтор після паузи теж не вдався.'),'Copyeditor error: JSON contains a duplicate key. The original response was kept; the retry after a pause failed too.');
+assert.equal(diagnostic('Помилка Драматурга: Некоректний JSON: рядок 1, стовпець 2; потрібен один JSON-об’єкт без пояснень. Оригінальну відповідь збережено; повтор після паузи теж не вдався.'),
+  'Plotter error: Invalid JSON: line 1, column 2; one JSON object without commentary is required. The original response was kept; the retry after a pause failed too.');
+assert.equal(diagnostic('Помилка Драматурга: Некоректний JSON: рядок 1, стовпець 2; потрібен один JSON-об’єкт без пояснень. Оригінальну відповідь збережено; автоматичного повтору немає.'),
+  'Plotter error: Invalid JSON: line 1, column 2; one JSON object without commentary is required. The original response was kept; there is no automatic retry.');
+setLocale('uk');
+assert.equal(diagnostic('HTTP 504: Provider response timed out. The retry after a pause failed too.'),'HTTP 504: Перевищено час очікування відповіді провайдера. Повтор після паузи теж не вдався.');
+assert.equal(diagnostic('Material not found. The retry after a pause failed too.'),'Матеріал не знайдено. Повтор після паузи теж не вдався.');
+assert.equal(diagnostic('The retry after a pause failed too.'),'Повтор після паузи теж не вдався.');
+assert.equal(diagnostic('Copyeditor error: JSON contains a duplicate key. The original response was kept; the retry after a pause failed too.'),'Помилка Стиліста: JSON містить повтор ключа. Оригінальну відповідь збережено; повтор після паузи теж не вдався.');
+console.log('Failed retry diagnostics passed');

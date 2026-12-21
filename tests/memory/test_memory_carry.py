@@ -516,7 +516,7 @@ def test_rebuild_is_refused_when_a_target_waits_outside_the_run(tmp_path, start,
     run_carries(repo, story.id)
     rebuild_ready(repo, story, scenes[0])  # the memory role, so the refusal is the carry's own
     result = preview(repo, RunRequest(story_id=story.id, scene_id=scenes[start].id, mode=mode, **extra))
-    assert (result['ready'], result['reason']) == (False, CARRY_BLOCKED.replace('{p0}', scenes[1].title))
+    assert (result['ready'], result['reason'], result['reason_code']) == (False, CARRY_BLOCKED.replace('{p0}', scenes[1].title), 'carry_blocked')
 
 
 @pytest.mark.req('VALID-MEMORY')
@@ -541,4 +541,54 @@ def test_rebuild_waits_for_a_running_carry(tmp_path):
     repo, story, scenes = book(tmp_path, 3)
     new_memory(repo, scenes[0])
     result = rebuild_ready(repo, story, scenes[0])
-    assert (result['ready'], result['reason']) == (False, CARRY_PENDING)
+    assert (result['ready'], result['reason'], result['reason_code']) == (False, CARRY_PENDING, 'carry_pending')
+
+
+@pytest.mark.req('VALID-MEMORY')
+def test_edit_loop_refusal_names_the_carry_code(tmp_path):
+    from storygen.memory.carry import CARRY_PENDING
+    repo, story, scenes = book(tmp_path, 3)
+    new_memory(repo, scenes[0])
+    result = preview(repo, RunRequest(story_id=story.id, scene_id=scenes[1].id, mode='edit_loop'))
+    assert (result['ready'], result['reason'], result['reason_code']) == (False, CARRY_PENDING, 'carry_pending')
+
+
+@pytest.mark.req('VALID-MEMORY')
+def test_resume_preview_names_the_carry_code(tmp_path):
+    from storygen.generation.readiness import pending_preview
+    from storygen.generation.worker import RunCoordinator
+    from storygen.memory.carry import CARRY_PENDING
+    repo, story, scenes = book(tmp_path, 3)
+    rebuild_ready(repo, story, scenes[0])
+    run = RunCoordinator(repo).enqueue(
+        RunRequest(story_id=story.id, scene_id=scenes[1].id, mode='stage', stage='memory'), 'stopped')
+    new_memory(repo, scenes[0])
+    result = pending_preview(repo, run)
+    assert (result['ready'], result['reason'], result['reason_code']) == (False, CARRY_PENDING, 'carry_pending')
+
+
+@pytest.mark.req('VALID-MEMORY')
+@pytest.mark.parametrize('mode, extra', [
+    ('edit_loop', {}),
+    ('rewrite', {'source_version_id': 'draft', 'comment_set_id': 'comments', 'comment_fingerprint': 'a' * 64})])
+def test_author_runs_behind_a_failed_carry_name_the_blocked_code(tmp_path, mode, extra):
+    from storygen.memory.carry import CARRY_BLOCKED
+    repo, story, scenes = failed_book(tmp_path, 4)
+    run_carries(repo, story.id)
+    result = preview(repo, RunRequest(story_id=story.id, scene_id=scenes[3].id, mode=mode, **extra))
+    assert (result['ready'], result['reason'], result['reason_code']) == (False, CARRY_BLOCKED.replace('{p0}', scenes[1].title), 'carry_blocked')
+
+
+@pytest.mark.req('VALID-MEMORY')
+def test_resume_preview_behind_a_failed_carry_names_the_blocked_code(tmp_path):
+    from storygen.generation.readiness import pending_preview
+    from storygen.memory.carry import CARRY_BLOCKED
+    from tests.generation.test_readiness_resume_cost import stored_run, task
+    repo, story, scenes = failed_book(tmp_path, 4)
+    run_carries(repo, story.id)
+    rebuild_ready(repo, story, scenes[0])  # the memory role, so the refusal is the carry's own
+    run = stored_run(repo, story, RunRequest(story_id=story.id, scene_id=scenes[3].id, mode='stage', stage='memory'),
+                     [task('memory', scenes[3])], 0, 'failed')
+    result = pending_preview(repo, run)
+    assert (result['ready'], result['reason'], result['reason_code'], result['auto_retries']) == (
+        False, CARRY_BLOCKED.replace('{p0}', scenes[1].title), 'carry_blocked', 0)

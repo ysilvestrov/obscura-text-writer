@@ -1,5 +1,5 @@
 import {t,uiText,diagnostic} from './i18n.js';
-import {operationReason} from './run-readiness.js';
+import {operationReason,memoryBuildSummary} from './run-readiness.js';
 import {refreshBook} from './series-status.js';
 import {refresh,displaySceneTitle} from './editor.js';
 import {sendsText} from './memory-sends.js';
@@ -121,7 +121,7 @@ export function installMemoryBuild({api,json,notice,document,state}){
     if(!plan)return;
     const preview=plan.preview,scene=sceneOf(plan.scene_id),memory=preview.roles?.memory;
     const number=scene?scene.position+1:'—';
-    uiText(summary,'textContent',()=>t('memory_build.ui.summary',{p0:plan.count,p1:number,p2:preview.calls})+
+    uiText(summary,'textContent',()=>memoryBuildSummary(plan.count,number,preview)+
       (memory?' · '+t('memory_build.ui.model',{p0:`${memory.provider} / ${memory.model}`}):''));
     // R-49 (MANUSCRIPT-IMPORT-S16): what the memory model receives; for a model on this computer, only where Obscura sends it.
     if(preview.sends&&memory){sends.hidden=false;uiText(sends,'textContent',()=>sendsText(preview.sends,`${memory.provider} / ${memory.model}`))}

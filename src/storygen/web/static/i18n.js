@@ -26,7 +26,7 @@ for(const key of Object.keys(catalogs.uk))for(const value of [catalogs.uk[key],c
 }
 diagnosticPatterns.sort((a,b)=>b.weight-a.weight);
 // Catalog parameters that hold another application diagnostic (a place in the editor DOCX, a scene's failure reason); as in localization.py.
-const nestedParams=key=>key.startsWith('editor_import.server.reader.at.')?['p0']:key==='editor_import.server.scene.not_imported'?['p1']:key==='memory_facts.server.skipped_reason'?['p0']:key==='place_setting.server.scene_warning'?['p1']:[];
+const nestedParams=key=>key.startsWith('editor_import.server.reader.at.')?['p0']:key==='editor_import.server.scene.not_imported'?['p1']:key==='memory_facts.server.skipped_reason'?['p0']:key==='place_setting.server.scene_warning'?['p1']:['generation.no_retry_tail','generation.retry_failed_tail','generation.original_kept'].includes(key)?['p0']:[];
 // `{p0}: {p1}` keys, too short for the patterns: p0 is author text, p1 one of the listed exact diagnostics; as in localization.py.
 const suffixParams={'manuscript_import.server.scene_warning':['manuscript_import.server.long_paragraph','manuscript_import.server.does_not_fit']};
 function suffixed(text){
@@ -38,17 +38,27 @@ function suffixed(text){
 }
 // The catalog key of a whole, parameterless diagnostic in either locale; null for any other text.
 export function diagnosticKey(text){return typeof text==='string'&&exactDiagnostics.get(text)||null}
+// The text before «Повтор після паузи теж не вдався.»: `retry_failed_text` ends a diagnostic without a stop with one; as in localization.py.
+function retriedBody(text){
+  const translated=diagnostic(text);
+  return translated===text&&text.endsWith('.')&&text.length>1?diagnostic(text.slice(0,-1))+'.':translated;
+}
 export function diagnostic(text){
   if(typeof text!=='string')return text;
   const http=text.length<=6000&&text.match(/^HTTP (\d{3}): ([\s\S]+) (?:Автоматичного повтору немає|No automatic retry)\.$/);
   if(http)return t('generation.http_failure',{p0:http[1],p1:diagnostic(http[2])});
   const retry=text.length<=6000&&text.match(/^([\s\S]+) (?:Автоматичного повтору немає|No automatic retry)\.$/);
   if(retry)return t('generation.no_retry',{p0:diagnostic(retry[1])});
+  // RUN-AUTO-RETRY: a failed automatic retry ends the run error with its own sentence (`worker.py::retry_failed_text`).
+  const httpFailed=text.length<=6000&&text.match(/^HTTP (\d{3}): ([\s\S]+) (?:Повтор після паузи теж не вдався|The retry after a pause failed too)\.$/);
+  if(httpFailed)return t('generation.http_retry_failed',{p0:httpFailed[1],p1:retriedBody(httpFailed[2])});
+  const failed=text.length<=6000&&text.match(/^([\s\S]+) (?:Повтор після паузи теж не вдався|The retry after a pause failed too)\.$/);
+  if(failed)return t('generation.retry_failed_after',{p0:retriedBody(failed[1])});
   if(exactDiagnostics.has(text))return t(exactDiagnostics.get(text));
   if(text.length<=6000)for(const entry of diagnosticPatterns){const match=entry.pattern.exec(text);if(match){const params=Object.fromEntries(entry.names.map((name,index)=>[name,match[index+1]]));for(const name of nestedParams(entry.key))params[name]=diagnostic(params[name]);return t(entry.key,params)}}
   const suffix=text.length<=6000?suffixed(text):null;
   if(suffix!==null)return suffix;
-  for(const[uk,en]of [['Некоректні дані: ','Invalid data: '],['Помилка Стиліста: ','Copyeditor error: '],['Помилка Драматурга: ','Plotter error: ']])for(const prefix of [uk,en])if(text.startsWith(prefix))return (getLocale()==='en'?en:uk)+diagnostic(text.slice(prefix.length));
+  for(const[uk,en]of [['Некоректні дані: ','Invalid data: '],['Помилка Стиліста: ','Copyeditor error: '],['Помилка Драматурга: ','Plotter error: '],['Помилка пам’яті: ','Memory error: ']])for(const prefix of [uk,en])if(text.startsWith(prefix))return (getLocale()==='en'?en:uk)+diagnostic(text.slice(prefix.length));
   return text;
 }
 // A run warning holds one warning per line (merge_warnings): translate each line alone, so two warnings never match one pattern.

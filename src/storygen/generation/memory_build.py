@@ -157,14 +157,19 @@ def setting_scene_ids(scenes, story) -> set[str]:
     return {scene.id for scene in scenes if scene.location_ids and not is_flashback(scene)}
 
 
+MEMORY_CALLS_PER_SCENE = 2  # stage auto-retry spec §3: the memory stage and its one possible automatic retry
+
+
 def memory_cost(repo, settings, prose_chars: list[int], setting_calls: int = 0) -> dict:
-    """Upper bound in USD of one memory call per scene (`prose_chars` — the prose length of each; only their number decides
-    the bound, see `input_tokens`) and of `setting_calls` `place_setting` calls (LOCATION-ENTRIES), rounded up. A
+    """Upper bound in USD of two memory calls per scene, the stage and its possible automatic retry (`prose_chars` — the
+    prose length of each; only their number decides the bound, see `input_tokens`) and of `setting_calls` `place_setting`
+    calls (LOCATION-ENTRIES, no retry), rounded up. A
     `place_setting` call is priced at the same input bound (its request, the prose and the places, is refused above the
     role's `max_input_chars` too) and its own output limit, `PLACE_SETTING_OUTPUT_TOKENS`.
     No USD for a local model; an unknown or stale cloud price leaves the totals None with the reason."""
     from .setting_context import PLACE_SETTING_OUTPUT_TOKENS
-    result = {'per_call_usd': None, 'total_usd': None, 'calls': len(prose_chars) + setting_calls, 'reason': None}
+    memory_calls = len(prose_chars) * MEMORY_CALLS_PER_SCENE
+    result = {'per_call_usd': None, 'total_usd': None, 'calls': memory_calls + setting_calls, 'reason': None}
     if settings is None or settings.provider.provider not in CLOUD:
         return result
     if not result['calls']:
@@ -175,7 +180,7 @@ def memory_cost(repo, settings, prose_chars: list[int], setting_calls: int = 0) 
         result['reason'] = reason
         return result
     try:
-        prices = [tariff.price(input_tokens(settings), settings.max_output_tokens) for _ in prose_chars] + \
+        prices = [tariff.price(input_tokens(settings), settings.max_output_tokens) for _ in range(memory_calls)] + \
                  [tariff.price(input_tokens(settings), PLACE_SETTING_OUTPUT_TOKENS) for _ in range(setting_calls)]
     except Exception:  # a broken stored row is an unknown price, not a refused preview
         result['reason'] = NO_PRICE

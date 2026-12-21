@@ -13,7 +13,7 @@ def test_start_run_passes_until(tmp_path):
     arguments = {'story_id': story.id, 'action': 'rebuild_memory', 'until_scene_id': scenes[1].id}
     shown = ok(call(server, 'start_run', arguments))['preview']
     assert shown['ready'] is True, shown['reason']
-    assert shown['scene_id'] == scenes[0].id and shown['scenes_count'] == 2 and shown['calls'] == 2
+    assert shown['scene_id'] == scenes[0].id and shown['scenes_count'] == 2 and shown['calls'] == 4  # a retry each
     data = ok(call(server, 'start_run', {**arguments, 'confirm': True, 'plan_fingerprint': shown['plan_fingerprint']}))
     run = app.state.coordinator.get_run(data['run_id'])
     assert run.request.memory_until_scene_id == scenes[1].id

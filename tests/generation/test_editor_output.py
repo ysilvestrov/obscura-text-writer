@@ -113,7 +113,7 @@ def test_worker_surfaces_editor_normalization_warning(tmp_path):
         def stream(self,*_):
             yield GenerationEvent(type='delta',text='```json\n{"edits":[]}\n```')
             yield GenerationEvent(type='terminal',finish_reason='stop')
-    worker=RunCoordinator(repo,lambda _:Gateway())
+    worker=RunCoordinator(repo,lambda _:Gateway(),retry_wait_s=0)  # the fake fails its automatic retry too
     run=worker.enqueue(RunRequest(story_id=scene.story_id,scene_id=scene.id,mode='stage',stage='edit'),'wrapped')
     worker._execute(run.id)
     assert worker.get_run(run.id).warning

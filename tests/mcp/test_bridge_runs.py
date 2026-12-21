@@ -52,6 +52,18 @@ def test_stage_preview_carries_the_servers_cost_as_is(tmp_path, monkeypatch):
     assert refused['cost'] is None
 
 
+
+@pytest.mark.req('MCP-BRIDGE')
+def test_stage_preview_carries_the_automatic_retries_and_a_missing_count_is_zero(tmp_path, monkeypatch):
+    """RUN-AUTO-RETRY: the preview names how many of its calls are automatic retries; a preview without the count has none."""
+    app, repo, story, scene, server = setup(tmp_path)
+    monkeypatch.setattr(readiness, 'preview', lambda *_a, **_k: dict(READY, calls=2, auto_retries=1))
+    counted = ok(call(server, 'start_run', {'story_id': story.id, 'action': 'brief', 'scene_id': scene.id}))['preview']
+    assert (counted['calls'], counted['auto_retries']) == (2, 1)
+    monkeypatch.setattr(readiness, 'preview', lambda *_a, **_k: {'ready': False, 'reason': 'Немає викликів', 'roles': {}})
+    refused = ok(call(server, 'start_run', {'story_id': story.id, 'action': 'brief', 'scene_id': scene.id}))['preview']
+    assert (refused['calls'], refused['auto_retries']) == (None, 0)
+
 @pytest.mark.req('MCP-BRIDGE')
 def test_publication_suggestion_preview_carries_the_servers_cost(tmp_path, monkeypatch):
     """MCP-BRIDGE-S47: the card-suggestion preview passes `cost` as is, including a reason with no sum."""
@@ -157,3 +169,19 @@ def test_next_steps_follow_the_story_mode(tmp_path):
     chat = setup(tmp_path / 'chat', mode='chat')
     steps = text(call(chat[4], 'next_steps', {'scene_id': chat[3].id}))
     assert 'get_stage_task' in steps and 'start_run' not in steps
+
+
+@pytest.mark.req('MCP-BRIDGE')
+def test_get_run_passes_the_wait_for_an_automatic_retry(tmp_path, ready):
+    """RUN-AUTO-RETRY: while the run waits for its retry, get_run says so next to the failed attempt; a queued run has none."""
+    from storygen.run_models import RunRequest
+    app, repo, story, scene, server = setup(tmp_path)
+    coordinator = app.state.coordinator
+    run = coordinator.enqueue(RunRequest(story_id=story.id, scene_id=scene.id, mode='stage', stage='brief'), 'ui')
+    assert ok(call(server, 'get_run', {'run_id': run.id}))['auto_retry_pending'] is None
+    run.state = 'running'
+    repo.save_run(run)
+    coordinator.event(run.id, 'stage_started', {'stage': 'brief', 'scene_id': scene.id})
+    coordinator.event(run.id, 'auto_retry_wait', {'scene_id': scene.id, 'stage': 'brief', 'attempt_id': 'a1', 'wait_s': 15})
+    data = ok(call(server, 'get_run', {'run_id': run.id}))
+    assert (data['state'], data['auto_retry_pending']) == ('running', {'scene_id': scene.id, 'stage': 'brief'})

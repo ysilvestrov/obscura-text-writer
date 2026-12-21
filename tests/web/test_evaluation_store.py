@@ -121,7 +121,7 @@ def test_full_readiness_names_the_evaluator(tmp_path):
     repo = Repository(tmp_path)
     story, scene = ready_story(repo)
     result = preview(repo, RunRequest(story_id=story.id, mode='scene', scene_id=scene.id))
-    assert (result['ready'], result['evaluator'], result['calls']) == (True, {'provider': 'codex_cli', 'model': None}, 5)
+    assert (result['ready'], result['evaluator'], result['calls']) == (True, {'provider': 'codex_cli', 'model': None}, 6)  # 4 stages, the retry, the evaluator
 
 
 @pytest.mark.req('BUILD-EDITION-001')
@@ -130,7 +130,7 @@ def test_store_readiness_names_no_evaluator(tmp_path, store_edition):
     repo = Repository(tmp_path)
     story, scene = ready_story(repo)
     result = preview(repo, RunRequest(story_id=story.id, mode='scene', scene_id=scene.id))
-    assert (result['ready'], result['evaluator'], result['calls']) == (True, None, 4)
+    assert (result['ready'], result['evaluator'], result['calls']) == (True, None, 5)  # 4 stages and the retry
 
 
 SETTINGS_MARKERS = ('data-settings-nav="evaluator"', '<option value="evaluator"', 'data-settings-section="evaluator"',

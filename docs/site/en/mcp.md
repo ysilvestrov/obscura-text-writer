@@ -280,16 +280,16 @@ In a story with the **Obscura writes** mode the chat can ask Obscura to run one 
 
 The draft can also be requested as an **outline**: a step-by-step plan of the scene from which you write the prose in Ghost Mode. The chat sees that the scene draft is an outline and that the scene is written from an outline: a batch run stops at or skips such a scene, and editing in it only fixes errors.
 
-- First the chat shows a preview: which models will work, how many calls there will be, warnings and the remaining story budget. It starts the run only after your consent in the chat.
+- First the chat shows a preview: which models will work, how many calls there will be (including at most one automatic retry per scene after a failure), warnings and the remaining story budget. It starts the run only after your consent in the chat.
 - **A run costs money** at the rates of the role models. Cloud providers need a story budget limit, as for the buttons. The chat can pass a limit for one run. The preview shows the upper bound on the cost (`cost`): the amount at the full role limits, or the reason when there is no amount; a local model has neither an amount nor a reason, because no provider is paid for the calls; the real spending is usually much lower. Show it to the author before consent.
-- The run goes in the background. The chat checks its status with a separate request; it reads the finished text like other scene texts, and card suggestions come with the run status.
+- The run goes in the background. The chat checks its status with a separate request; while Obscura waits 15 s before an automatic retry, the run status says so, and a failed attempt at that time does not yet stop the run; it reads the finished text like other scene texts, and card suggestions come with the run status.
 - The chat can cancel only a run it started itself. Pausing, resuming, your runs, a whole scene, the rest of the story and preparation stay with you: Obscura refuses such requests from the chat.
 - If the previous memory needs your confirmation, the memory stage does not start: the chat advises you to confirm it in Obscura.
 - You accept changes that wait for your decision in Obscura, as after a run started with a button.
 
 The chat can also start the [book memory build](memory.md#building-the-book-memory) from the first scene without valid memory.
 
-- The preview shows the number of scenes and calls, the upper bound on the cost (for a cloud model with a known price), the scenes that do not fit the Archivist's limits, the character cards and an offer to update a series book from the previous one first. You update the series book yourself in the Obscura window (**Update from the previous book**); the chat only reminds you.
+- The preview shows the number of scenes and calls (including at most one automatic retry of the memory per scene after a failure), the upper bound on the cost (for a cloud model with a known price), the scenes that do not fit the Archivist's limits, the character cards and an offer to update a series book from the previous one first. You update the series book yourself in the Obscura window (**Update from the previous book**); the chat only reminds you.
 - The chat starts the build only after your consent and only with the plan you were shown: without it Obscura refuses the run from the chat. If the book, the cards or the Archivist's model changed in the meantime, the chat has to show you a new preview.
 - If a build of this book is already queued or running, Obscura does not start a second one, even when the chat repeats the confirmation: you do not pay twice for one build.
 - Before the run Obscura fills the scene participants from the names in the prose, as the **Build** button does. If the run is refused after that (for example, by the budget), the written participants stay.
