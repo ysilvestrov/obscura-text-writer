@@ -15,7 +15,7 @@ import {loadBriefMaterial} from './brief-material.js';
 import {openMaterial,materialLabels,fetchMaterial,labelMaterial,markSaveState} from './workspace-transition.js';
 import {activateStageTab,revealStageTab,setStageTabStops} from './workspace-tabs.js';
 import {ghostStatsText} from './ghost-session.js';
-import {newerScene,ghostOpen,cleanBuffer,externalNotice} from './scene-sync.js';
+import {newerScene,ghostOpen,cleanBuffer,externalNotice,sameMaterial} from './scene-sync.js';
 import {liveScene} from './workspace-status.js';
 import {setMaterialLabel} from './material-label.js';
 import {materialLoadReason} from './run-readiness.js';
@@ -157,6 +157,7 @@ document.addEventListener('story-refreshed',async()=>{
     const clean=cleanBuffer(state,ghostOpen());
     if(state.mode==='brief'&&clean)await show('brief',true);
     else if(['draft','prose','memory'].includes(state.mode)&&clean&&latest?.heads[state.mode]&&latest.heads[state.mode]!==state.scene?.heads[state.mode])await show(state.mode);
+    else if(state.mode==='plan'&&clean&&latest&&!sameMaterial(state.scene,latest,'plan'))await show('plan');
     // #105: after a change made elsewhere a clean buffer is reloaded in every material, even when only another material moved.
     if(state.externalChange&&cleanBuffer(state,ghostOpen())&&['plan','brief','draft','review','prose','memory'].includes(state.mode)&&latest&&latest.revision!==state.scene?.revision)await show(state.mode);
     await render();
