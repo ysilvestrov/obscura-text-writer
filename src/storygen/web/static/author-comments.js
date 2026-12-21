@@ -36,7 +36,11 @@ export function mountAuthorComments({host,state,editor,api,notice,document}){
     uiText(document.querySelector('#save-state'),'textContent',()=>t(state.dirty?'m_ee929a68273c':'m_4fc1598084c2'));
     document.dispatchEvent(new CustomEvent('editor-state-changed'));render();
   }
-  function close(){if(popup.matches(':popover-open'))popup.hidePopover();popupChanged=false;popupId=null;candidate=null;editor.focus();}
+  // The focus returns to the text only from an open popover: a load that starts or ends must not take it off the tab list.
+  function close(){
+    const wasOpen=popup.matches(':popover-open');if(wasOpen)popup.hidePopover();
+    popupChanged=false;popupId=null;candidate=null;if(wasOpen)editor.focus();
+  }
   function controls(){
     host.hidden=!visible();host.inert=!active();general.disabled=loading||locked||!ready;
     for(const button of [save,remove])button.disabled=locked||loading;

@@ -194,6 +194,18 @@ assert.equal(descendants(historicalHost).find(e=>e.tagName==='input').indetermin
   nodes().find(e=>e['data-review-select-all']==='').onclick();
   assert.equal(result(),'Вийде так: Вона йшла додому.');
 }
+// WORKSPACE-TRANSITION: while the panel is blocked (its material loads or failed to load) no control of it answers.
+{
+  const {mountChangeReview}=await import(pathToFileURL(root+'/src/storygen/web/static/change-review.js'));
+  const blockedHost=new Element('div');let blocked='Матеріал завантажується';
+  const blockedApi=async url=>url.endsWith('/rewrites')?{attempts:[{id:'r1',created_at:'2026-11-25T10:00:00',state:'needs_review'}]}:{...groupedPreview,attempt_id:'r1',location:'inside'};
+  const panel=mountChangeReview({host:blockedHost,state:{scene:{id:'r'},dirty:false,saving:false,bufferEpoch:0},api:blockedApi,json:()=>({}),notice:()=>{},onApplied:async()=>{},adapter:{kind:'rewrite',blocked:()=>blocked}});
+  await panel.reload();
+  const picker=descendants(blockedHost).find(e=>e.tagName==='select'),open=descendants(blockedHost).find(e=>e.textContent==='Оновити перегляд');
+  assert.deepEqual([picker.disabled,open.disabled],[true,true]);
+  blocked='';panel.updateAvailability();
+  assert.deepEqual([picker.disabled,open.disabled],[false,false]);
+}
 // EDIT-SENTENCE-GROUPS-S06: the author's own sentence replaces the group's proposal and travels as author_variants.
 {
   const variantHost=new Element('div'),variantState={scene:{id:'s'},dirty:false,saving:false,bufferEpoch:0};

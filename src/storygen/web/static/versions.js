@@ -40,6 +40,10 @@ function updateTabs(){
     button.classList.toggle('active',active);button.setAttribute('aria-pressed',String(active));activateStageTab(button,active);
   }
   setStageTabStops(buttons,state.mode);
+  // WORKSPACE-TRANSITION: the focus on the tab list follows the chosen tab as soon as its load starts, so the next arrow
+  // key goes on from it and not from the tab of the previous material.
+  const chosen=buttons.find(button=>button.getAttribute?.('aria-selected')==='true');
+  if(chosen&&chosen!==document.activeElement&&buttons.includes(document.activeElement))chosen.focus();
 }
 document.addEventListener('editor-state-changed',updateTabs);
 globalThis.addEventListener?.('resize',()=>{const active=document.querySelector('#mode-tabs [aria-selected="true"]');if(active)revealStageTab(active)});

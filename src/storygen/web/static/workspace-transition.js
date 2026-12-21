@@ -88,7 +88,10 @@ export function createMaterialRender(doc,{onRetry}){
     if(state.loading||state.loadFailed){const save=doc.querySelector('#save-text');if(save)save.disabled=true}
     const current=material.querySelector('.material-load-failure');
     if(state.loadFailed&&state.loadFailed===shown&&current&&current===shownBox)return;
+    // Its own click removes «Спробувати ще»: the focus it held goes to the panel instead of the page body.
+    const held=!!current?.contains(doc.activeElement);
     current?.remove();shown=null;shownBox=null;
+    if(held)material.focus({preventScroll:true});
     if(!state.loadFailed)return;
     const reason=state.loadFailed.reason;
     const box=doc.createElement('div');box.className='material-load-failure';box.setAttribute('role','alert');

@@ -84,4 +84,43 @@ assert.deepEqual(requests.map(([u])=>u),['/api/runs/wait/cancel'],'the scene sta
 assert.equal(sceneState.saving,false);assert.equal(restoreButton.disabled,false);
 requests=[];runs=[];prompts=[];await restoreButton.onclick();
 assert.deepEqual(requests.map(([u])=>u),['/api/scenes/y/restore']);assert.equal(prompts.length,0,'no runs: restore without a question');
+// WORKSPACE-TRANSITION: the lock of the trash request belongs to the buffer it was put on. A refused request gives the buffer
+// its own state back; after a successful one the next scene's buffer keeps the state its loadBuffer gave it.
+{
+  const editor=element('#editor'),message=element('#notice');
+  let trashOk=true,duringRuns=()=>{};requests=[];answer=true;
+  globalThis.fetch=async(url,options={})=>{
+    if(!options.method){if(url.endsWith('/runs'))duringRuns();return {ok:true,json:async()=>url.endsWith('/runs')?{runs:[]}:{scenes:[]}}}
+    requests.push(url);return {ok:trashOk,json:async()=>trashOk?{}:{detail:'Сцену змінено'}};
+  };
+  const setup=next=>{
+    const buffer={storyId:'s3',scene:{id:'one',revision:1},dirty:false,saving:false,bufferEpoch:5,loading:null,loadFailed:null};
+    installSceneTrash(buffer,async()=>{if(next){buffer.scene=next;buffer.bufferEpoch++;setReadOnly(false)}},()=>{buffer.scene=null;buffer.loadFailed=null;buffer.bufferEpoch++});
+    return {buffer,remove:element('#scene-select-mobile').placed[0]};
+  };
+  const {createTextEditor}=await import(pathToFileURL(process.argv[2]+'/src/storygen/web/static/text-editor.js'));
+  const setReadOnly=value=>createTextEditor(editor).readOnly(value);
+  // A failed load or a history version (read-only) goes away: the next plan is editable.
+  let {buffer,remove}=setup({id:'two',revision:1});buffer.loadFailed={reason:'x'};setReadOnly(true);
+  await remove.onclick();assert.deepEqual([requests,buffer.scene.id,editor.readOnly],[['/api/scenes/one/trash'],'two',false]);
+  // The only scene: an empty, unlocked editor, as in a book without scenes.
+  ({buffer,remove}=setup(null));setReadOnly(true);
+  await remove.onclick();assert.deepEqual([buffer.scene,editor.readOnly],[null,false]);
+  // A refused request: the same buffer stays and keeps its own state.
+  for(const own of [true,false]){
+    ({buffer,remove}=setup(null));trashOk=false;setReadOnly(own);
+    await remove.onclick();assert.deepEqual([buffer.scene.id,editor.readOnly,buffer.saving],['one',own,false]);
+  }
+  // While the material loads nothing is sent, and the reason is said aloud, also when the load starts behind the question.
+  trashOk=true;requests=[];prompts=[];({buffer,remove}=setup(null));
+  buffer.loading={token:1};listeners.get('editor-state-changed')();
+  assert.deepEqual([remove.disabled,remove.title],[true,'Матеріал завантажується']);
+  message.textContent='';await remove.onclick();
+  assert.deepEqual([requests,prompts,message.textContent],[[],[],'Матеріал завантажується']);
+  buffer.loading=null;duringRuns=()=>{buffer.loading={token:2}};message.textContent='';await remove.onclick();
+  assert.deepEqual([requests,prompts.length,message.textContent],[[],1,'Матеріал завантажується']);
+  // After a failed load the scene can go to the trash.
+  buffer.loading=null;buffer.loadFailed={reason:'x'};listeners.get('editor-state-changed')();
+  assert.deepEqual([remove.disabled,remove.title],[false,'']);
+}
 console.log('trash buffer and stopped-run guards passed');process.exit(0);

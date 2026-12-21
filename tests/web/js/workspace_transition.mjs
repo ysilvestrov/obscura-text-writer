@@ -5,18 +5,21 @@ import {pathToFileURL} from 'node:url';
 const root=process.argv[2];
 const {createTransition,createMaterialRender}=await import(pathToFileURL(root+'/src/storygen/web/static/workspace-transition.js'));
 
+let focused=null;
 function element(tag='div'){
   const node={tag,attributes:{},children:[],className:'',textContent:'',disabled:false,parent:null,
     setAttribute(key,value){this.attributes[key]=String(value)},getAttribute(key){return this.attributes[key]??null},
     append(...items){for(const item of items){item.parent=this;this.children.push(item)}},
     prepend(...items){for(const item of items.reverse()){item.parent=this;this.children.unshift(item)}},
     remove(){if(this.parent)this.parent.children=this.parent.children.filter(child=>child!==this);this.parent=null},
-    querySelector(selector){return this.children.find(child=>'.'+child.className===selector)||null}};
+    querySelector(selector){return this.children.find(child=>'.'+child.className===selector)||null},
+    contains(other){return other===this||this.children.some(child=>child.contains(other))},
+    focus(){focused=this}};
   return node;
 }
 function fakeDocument(){
   const material=element('section'),save=element('button');
-  return {material,save,createElement:tag=>element(tag),querySelector:selector=>({'#workspace-material':material,'#save-text':save})[selector]||null};
+  return {material,save,get activeElement(){return focused},createElement:tag=>element(tag),querySelector:selector=>({'#workspace-material':material,'#save-text':save})[selector]||null};
 }
 function deferred(){let resolve,reject;const promise=new Promise((ok,fail)=>{resolve=ok;reject=fail});return {promise,resolve,reject}}
 const tick=()=>new Promise(resolve=>setTimeout(resolve,0));
@@ -223,5 +226,18 @@ const s3={id:'s3',revision:1,beats:'план 3',heads:{prose:'q3'}};
   render({loading:null,loadFailed:null});
   render({loading:null,loadFailed:failed});
   assert.deepEqual([doc.material.children.length,doc.material.children[0]===first,doc.material.children[0]===second],[1,false,false]);
+}
+// «Спробувати ще» is removed by its own click: the focus it held goes to the material panel; a focus elsewhere stays.
+{
+  const doc=fakeDocument(),render=createMaterialRender(doc,{onRetry:()=>{}}),elsewhere=element('button');
+  const failed={sceneId:'s2',mode:'prose',reason:'404'};
+  render({loading:null,loadFailed:failed});
+  doc.material.children[0].children[1].focus();
+  render({loading:{token:1},loadFailed:null});
+  assert.equal(doc.activeElement===doc.material,true);
+  render({loading:null,loadFailed:{...failed}});
+  elsewhere.focus();
+  render({loading:{token:2},loadFailed:null});
+  assert.equal(doc.activeElement===elsewhere,true);
 }
 console.log('workspace transition: loading, failure, retry, freshness and latest-wins passed');

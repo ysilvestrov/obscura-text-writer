@@ -272,12 +272,15 @@ test('the comments and the rewrite proposal of the previous scene are gone while
     await expect(review.locator('.copyedit-item input:disabled')).toHaveCount(2);
     await expect(review.locator('[data-review-select-all]')).toBeDisabled();
     await expect(review.locator('[data-review-accept]')).toBeDisabled();
+    await expect(review.locator('select')).toBeDisabled();
+    await expect(review.getByRole('button',{name:'Refresh preview',exact:true})).toBeDisabled();
     await expect(general).toHaveValue('');
     releaseBack();
     await opened(page,'draft');
     await expect(general).toHaveValue('Скоротити вступ.');
     await expect(comments.locator('.author-comment-row')).toHaveCount(1);
     await expect(review.locator('[data-review-select-all]')).toBeEnabled();
+    await expect(review.locator('select')).toBeEnabled();
   }finally{releaseBack();await page.unrouteAll({behavior:'wait'})}
 });
 
@@ -357,5 +360,173 @@ test('the Ghost Mode statistics of the previous scene are not shown while the ne
     release();
     await opened(page,'draft');
     await expect(stats).toBeHidden();
+  }finally{release();await page.unrouteAll({behavior:'wait'})}
+});
+
+// The scene's delete action: the icon in the list on desktop, the named button under the scene picker on a phone.
+const deleteScene=page=>page.locator('.scene-delete:visible, .scene-delete-mobile:visible');
+const confirmDialog=page=>page.locator('dialog[open] .app-dialog-actions button:not(.secondary)');
+const brief=beat=>JSON.stringify({objective:'Прогулянка',beats:[beat],constraints:[],proposed_changes:[]});
+
+test('after a scene that failed to load goes to the trash the author can type in the next plan',async({page,request})=>{
+  const fixture=await(await request.post('/test-fixture')).json();
+  await request.post(`/api/stories/${fixture.story_id}/scenes`,{data:{title:'Друга сцена',beats:'Прогулянка.'}});
+  await page.route('**/api/versions/*',route=>route.fulfill({status:500,json:{detail:'Synthetic load failure'}}),{times:1});
+  try{
+    await page.goto(`/stories/${fixture.story_id}?scene=${fixture.scene_id}&material=prose`);
+    await expect(page.locator('.material-load-failure p')).toHaveText('Synthetic load failure');
+    await deleteScene(page).click();
+    await confirmDialog(page).click();
+    await expect(page.locator('#notice .notice-message')).toHaveText('Scene deleted: it is in the scene trash');
+    await opened(page,'plan');
+    await expect(page.locator('#scene-title')).toHaveText('Друга сцена');
+    const editor=page.locator('#editor');
+    await expect(editor).toHaveValue('Прогулянка.');
+    await editor.click();await page.keyboard.press('Control+End');await page.keyboard.type(' Далі ставок.');
+    await expect(editor).toHaveValue('Прогулянка. Далі ставок.');
+    await expect(page.locator('#save-text')).toBeEnabled();
+  }finally{await page.unrouteAll({behavior:'wait'})}
+});
+
+test('the failure goes away with the only scene when it is moved to the trash',async({page,request})=>{
+  const fixture=await(await request.post('/test-fixture')).json();
+  await page.route('**/api/versions/*',route=>route.fulfill({status:500,json:{detail:'Synthetic load failure'}}),{times:1});
+  try{
+    await page.goto(`/stories/${fixture.story_id}?scene=${fixture.scene_id}&material=prose`);
+    const failure=page.locator('.material-load-failure');
+    await expect(failure.locator('p')).toHaveText('Synthetic load failure');
+    await deleteScene(page).click();
+    await confirmDialog(page).click();
+    await expect(page.locator('#notice .notice-message')).toHaveText('Scene deleted: it is in the scene trash');
+    await expect(page.locator('#scene-title')).toHaveText('Select a scene');
+    await expect(failure).toHaveCount(0);
+    await expect(page.locator('#workspace-material')).toHaveAttribute('aria-busy','false');
+    await expect(page.locator('#editor')).toHaveJSProperty('readOnly',false);
+  }finally{await page.unrouteAll({behavior:'wait'})}
+});
+
+// «Try again» stays clickable while the trash request is on its way, so a read may outlive its scene.
+test('a late answer does not bring the only scene back after it went to the trash',async({page,request})=>{
+  const fixture=await(await request.post('/test-fixture')).json();
+  const reads=versionReads(page);
+  let releaseRead,releaseTrash;const heldRead=new Promise(resolve=>{releaseRead=resolve}),heldTrash=new Promise(resolve=>{releaseTrash=resolve});
+  await page.route('**/api/versions/*',async route=>{await heldRead;await route.continue()});
+  await page.route('**/api/versions/*',route=>route.fulfill({status:500,json:{detail:'Synthetic load failure'}}),{times:1});
+  await page.route('**/api/scenes/*/trash',async route=>{await heldTrash;await route.continue()});
+  try{
+    await page.goto(`/stories/${fixture.story_id}?scene=${fixture.scene_id}&material=prose`);
+    const retry=page.locator('.material-load-failure').getByRole('button',{name:'Try again',exact:true});
+    await expect(retry).toBeVisible();
+    await deleteScene(page).click();
+    const trash=page.waitForRequest(r=>r.method()==='POST'&&r.url().endsWith(`/api/scenes/${fixture.scene_id}/trash`));
+    await confirmDialog(page).click();await trash;
+    await retry.click();
+    await expect.poll(()=>reads.length).toBe(2);
+    releaseTrash();
+    await expect(page.locator('#notice .notice-message')).toHaveText('Scene deleted: it is in the scene trash');
+    await expect(page.locator('#workspace-material')).toHaveAttribute('aria-busy','false');
+    const answered=page.waitForResponse(r=>r.url().endsWith('/api/versions/'+reads[1]));
+    releaseRead();await(await answered).finished();
+    // One more round trip of the page itself: the late answer has been handled by now.
+    await page.evaluate(()=>fetch('/api/trash').then(response=>response.json()));
+    await expect(page.locator('#scene-title')).toHaveText('Select a scene');
+    await expect(page.locator('#editor')).toHaveValue('');
+    expect(await page.evaluate(async()=>{const {state}=await import('/static/editor.js');return [state.scene,state.loading,state.loadFailed,state.bufferOrigin]})).toEqual([null,null,null,'current']);
+  }finally{releaseRead();releaseTrash();await page.unrouteAll({behavior:'wait'})}
+});
+
+test('the proposal, the scene trash and the draft variant wait while the brief of another scene loads',async({page,request})=>{
+  const fixture=await(await request.post('/test-draft-writer')).json();
+  const second=await(await request.post(`/api/stories/${fixture.story_id}/scenes`,{data:{title:'Друга сцена',beats:'Прогулянка.'}})).json();
+  await saveMaterial(request,second.id,'brief',brief('Лєра йде алеєю.'));
+  const run={id:'prepare-run',story_id:fixture.story_id,state:'completed',created_at:'2026-12-21T10:00:00Z',cursor:1,tasks:[],request:{mode:'prepare'}};
+  await page.route(`**/api/stories/${fixture.story_id}/runs`,route=>route.fulfill({json:{runs:[run]}}));
+  await page.goto(`/stories/${fixture.story_id}?scene=${fixture.scene_id}&material=brief`);await opened(page,'brief');
+  const variant=page.locator('#workspace-draft-variant'),menu=page.locator('#workspace-draft-variant-menu');
+  const named=page.locator('.scene-delete-mobile'),extra=name=>page.locator('#generation-controls button').filter({hasText:name});
+  const proposal=extra('Preview structure proposal'),apply=extra('Apply structure proposal'),latest=extra('View latest run');
+  await expect(proposal).toBeEnabled();await expect(named).toBeEnabled();
+  await expect(variant).toHaveAttribute('aria-disabled','false');
+  await variant.click();await expect(menu).toBeVisible();
+  let release;const held=new Promise(resolve=>{release=resolve});
+  await page.route('**/api/versions/*',async route=>{await held;await route.continue()});
+  try{
+    await chooseScene(page,1);
+    await expect(page.locator('#scene-title')).toHaveText('Друга сцена');
+    await expect(page.locator('#workspace-material')).toHaveAttribute('aria-busy','true');
+    for(const button of [proposal,apply,named]){
+      await expect(button).toBeDisabled();
+      await expect(button).toHaveAttribute('title','The material is loading');
+    }
+    // It shows a run and opens no material.
+    await expect(latest).toBeEnabled();
+    await expect(menu).toBeHidden();
+    await expect(variant).toBeVisible();
+    await expect(variant).toHaveAttribute('aria-disabled','true');
+    await expect(variant).toHaveAttribute('title','Draft variant: Draft\nThe material is loading');
+    await variant.focus();await page.keyboard.press('ArrowDown');await page.keyboard.press('Enter');
+    await expect(menu).toBeHidden();
+    // The icon in the scene list stays enabled (WORKSPACE-TOOLS): the click says why nothing happens.
+    await page.locator('#scene-list .scene-delete').evaluate(button=>button.click());
+    await expect(page.locator('#notice .notice-message')).toHaveText('The material is loading');
+    await expect(page.locator('dialog[open]')).toHaveCount(0);
+    release();
+    await opened(page,'brief');
+    await expect(variant).toHaveAttribute('aria-disabled','false');
+    await expect(variant).toHaveAttribute('title','Draft variant: Draft');
+    await expect(named).toBeEnabled();await expect(proposal).toBeEnabled();
+    await variant.click();await expect(menu).toBeVisible();
+  }finally{release();await page.unrouteAll({behavior:'wait'})}
+});
+
+test('after a failed brief load the scene trash, the proposal and the draft variant stay available',async({page,request})=>{
+  const fixture=await(await request.post('/test-draft-writer')).json();
+  const run={id:'prepare-run',story_id:fixture.story_id,state:'completed',created_at:'2026-12-21T10:00:00Z',cursor:1,tasks:[],request:{mode:'prepare'}};
+  await page.route(`**/api/stories/${fixture.story_id}/runs`,route=>route.fulfill({json:{runs:[run]}}));
+  await page.route('**/api/versions/*',route=>route.fulfill({status:500,json:{detail:'Synthetic load failure'}}),{times:1});
+  try{
+    await page.goto(`/stories/${fixture.story_id}?scene=${fixture.scene_id}&material=brief`);
+    await expect(page.locator('.material-load-failure p')).toHaveText('Synthetic load failure');
+    await expect(page.locator('#generation-controls button').filter({hasText:'Preview structure proposal'})).toBeEnabled();
+    await expect(page.locator('.scene-delete-mobile')).toBeEnabled();
+    await expect(page.locator('#workspace-draft-variant')).toHaveAttribute('aria-disabled','false');
+  }finally{await page.unrouteAll({behavior:'wait'})}
+});
+
+test('try again from the keyboard keeps the focus in the material panel',async({page,request})=>{
+  const fixture=await(await request.post('/test-fixture')).json();
+  let release;const held=new Promise(resolve=>{release=resolve});
+  await page.route('**/api/versions/*',async route=>{await held;await route.continue()});
+  await page.route('**/api/versions/*',route=>route.fulfill({status:500,json:{detail:'Synthetic load failure'}}),{times:1});
+  try{
+    await page.goto(`/stories/${fixture.story_id}?scene=${fixture.scene_id}&material=prose`);
+    const material=page.locator('#workspace-material');
+    await material.getByRole('button',{name:'Try again',exact:true}).focus();
+    await page.keyboard.press('Enter');
+    await expect(material).toHaveAttribute('aria-busy','true');
+    await expect(material).toBeFocused();
+    release();
+    await opened(page,'prose');
+    await expect(material).toBeFocused();
+  }finally{release();await page.unrouteAll({behavior:'wait'})}
+});
+
+test('two quick arrow keys on the tab list move two tabs from the draft',async({page,request})=>{
+  const fixture=await(await request.post('/test-draft-writer')).json();
+  await saveMaterial(request,fixture.scene_id,'draft','Перша чернетка.');
+  await page.goto(`/stories/${fixture.story_id}?scene=${fixture.scene_id}&material=draft`);await opened(page,'draft');
+  await expect(page.locator('#author-general')).toBeEnabled();
+  let release;const held=new Promise(resolve=>{release=resolve});
+  await page.route('**/api/versions/*',async route=>{await held;await route.continue()});
+  try{
+    await tab(page,'draft').focus();
+    await page.keyboard.press('ArrowLeft');
+    await expect(tab(page,'brief')).toHaveAttribute('aria-selected','true');
+    await expect(page.locator('#workspace-material')).toHaveAttribute('aria-busy','true');
+    await expect(tab(page,'brief')).toBeFocused();
+    await page.keyboard.press('ArrowLeft');
+    await opened(page,'plan');
+    await expect(tab(page,'plan')).toBeFocused();
+    await expect(page.locator('#editor')).toHaveValue('Лєра йде парком.');
   }finally{release();await page.unrouteAll({behavior:'wait'})}
 });

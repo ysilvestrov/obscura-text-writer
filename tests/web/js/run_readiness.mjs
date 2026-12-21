@@ -150,6 +150,14 @@ assert.doesNotMatch(confirmation,/Зв’язки до перевірки/);
   assert.equal(operationReason(failed,{ready:true},'draft'),'Матеріал не завантажено');
   assert.equal(operationReason(failed,{ready:true},'prepare'),'');
   assert.equal(operationReason(failed,{ready:false,reason:'Немає чернетки'},'resume'),'Немає чернетки');
+  // «Переглянути пропозицію» and «Застосувати» open or change the material: they wait for the load, not after a failure.
+  const prepared=[{request:{mode:'prepare'},state:'completed'}];
+  assert.equal(materialReason('proposal',{...loading,saving:true},prepared),'Матеріал завантажується');
+  assert.equal(materialReason('apply',{...loading,mode:'blueprint'},prepared),'Матеріал завантажується');
+  assert.equal(materialReason('proposal',failed,prepared),'');
+  assert.equal(materialReason('apply',{...failed,mode:'blueprint'},prepared),'');
+  // «Останній запуск» only shows a run.
+  assert.equal(materialReason('latest',loading,prepared),'');
   setLocale('en');
   assert.equal(materialLoadReason(loading,'draft'),'The material is loading');
   assert.equal(materialLoadReason(failed,'draft'),'The material did not load');

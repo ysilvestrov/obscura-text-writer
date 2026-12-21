@@ -121,6 +121,8 @@ export function controlReason(action,run){
 }
 export function materialReason(action,state,runs){
   if(action==='latest')return runs?.length?'':t("m_974cb3942167");
+  // WORKSPACE-TRANSITION: the proposal and its application open or change the material; «latest» above only shows a run.
+  const load=materialLoadReason(state);if(load)return load;
   if(state.saving)return t("m_cbac60d6d919");
   if(action==='proposal'){
     if(state.dirty)return t("m_a4c2e86ecc1a");
