@@ -6,29 +6,35 @@
 import {newerScene} from './scene-sync.js';
 import {loadBriefMaterial} from './brief-material.js';
 import {t,live,diagnostic,uiText} from './i18n.js';
+import {setMaterialLabel} from './material-label.js';
 
 export const materialLabels={get plan(){return t("m_3146141c9367")},get brief(){return t("m_5a2ec5eaf0a1")},get draft(){return t("m_e9d875d4120b")},get review(){return t("m_c2320838b6df")},get prose(){return t("m_9c685577453c")},get memory(){return t("m_aa1cfb48cc30")}};
 // Materials whose head may move while the version loads; a brief may show a proposal that is not its head.
 const VERSIONED=['draft','prose','memory'];
 const ATTEMPTS=3;
 
+// The one loader of a scene's material, for the transition and for the quiet reload of a current buffer.
+export async function fetchMaterial(api,loadBriefMaterial,scene,mode){
+  if(mode==='brief'){const result=await loadBriefMaterial(api,scene);return {scene:result.scene,text:result.material?.text||'',ref:result.material?.version||null}}
+  if(mode==='plan')return {scene,text:scene.beats,ref:null};
+  if(mode==='review')return {scene,text:'',ref:null};
+  const material=scene.heads?.[mode]?await api('/api/versions/'+scene.heads[mode]):null;
+  return {scene,text:material?.text||'',ref:material?.version||null};
+}
+// The label over the editor and the save state of a material just put into the buffer.
+export const labelMaterial=mode=>setMaterialLabel(()=>materialLabels[mode].toUpperCase());
+export const markSaveState=(scene,mode)=>uiText(globalThis.document.querySelector('#save-state'),'textContent',()=>(scene.heads?.[mode]?t("m_4fc1598084c2"):''));
+
 export function createTransition({state,api,loadBuffer,textEditor,loadBriefMaterial,render=()=>{},emit=()=>{},label=()=>{},loaded=()=>{}}){
   let counter=0,pending=null;
   const newest=scene=>newerScene(state.view?.scenes?.find(s=>s.id===scene.id),scene);
-  async function fetchMaterial(scene,mode){
-    if(mode==='brief'){const result=await loadBriefMaterial(api,scene);return {scene:result.scene,text:result.material?.text||'',ref:result.material?.version||null}}
-    if(mode==='plan')return {scene,text:scene.beats,ref:null};
-    if(mode==='review')return {scene,text:'',ref:null};
-    const material=scene.heads?.[mode]?await api('/api/versions/'+scene.heads[mode]):null;
-    return {scene,text:material?.text||'',ref:material?.version||null};
-  }
   async function run(token,scene,mode){
     const current=()=>state.loading?.token===token;
     const stale=()=>{render(state);return false};
     let result;
     try{
       for(let attempt=1,target=scene;;attempt++){
-        result=await fetchMaterial(target,mode);
+        result=await fetchMaterial(api,loadBriefMaterial,target,mode);
         if(!current())return stale();
         if(!VERSIONED.includes(mode))break;
         // The head moved while the version loaded: load the newer one, from the newer copy of the scene.
@@ -90,14 +96,13 @@ export function createMaterialRender(doc,{onRetry}){
 
 let instance=null,binding=null;
 function bind(){
-  binding??=Promise.all([import('./editor.js'),import('./api.js'),import('./material-label.js')]).then(([editor,{api,notice},{setMaterialLabel}])=>{
+  binding??=Promise.all([import('./editor.js'),import('./api.js')]).then(([editor,{api,notice}])=>{
     const doc=globalThis.document;
     const render=createMaterialRender(doc,{onRetry:()=>retryMaterial().catch(error=>notice(error.message,'error'))});
     doc.addEventListener('editor-state-changed',()=>render(editor.state));
     instance=createTransition({state:editor.state,api,loadBuffer:editor.loadBuffer,textEditor:editor.textEditor,loadBriefMaterial,render,
       emit:name=>doc.dispatchEvent(new CustomEvent(name)),
-      label:mode=>setMaterialLabel(()=>materialLabels[mode].toUpperCase()),
-      loaded:(scene,mode)=>uiText(doc.querySelector('#save-state'),'textContent',()=>(scene.heads?.[mode]?t("m_4fc1598084c2"):''))});
+      label:labelMaterial,loaded:markSaveState});
     return instance;
   });
   return binding;

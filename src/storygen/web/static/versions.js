@@ -12,7 +12,7 @@ import {briefForSave} from './brief-form.js';
 import {confirmUnsaved} from './core-review.js';
 import {registerWorkspaceCommand} from './workspace-commands.js';
 import {loadBriefMaterial} from './brief-material.js';
-import {openMaterial,materialLabels} from './workspace-transition.js';
+import {openMaterial,materialLabels,fetchMaterial,labelMaterial,markSaveState} from './workspace-transition.js';
 import {activateStageTab,revealStageTab,setStageTabStops} from './workspace-tabs.js';
 import {ghostStatsText} from './ghost-session.js';
 import {newerScene,ghostOpen,cleanBuffer,externalNotice} from './scene-sync.js';
@@ -54,15 +54,11 @@ async function show(mode,onlyIfChanged=false){
   // #105: the brief loader may already have put a newer scene into the buffer than the loaded view holds.
   let scene=newerScene(state.view.scenes.find(s=>s.id===state.scene.id),state.scene);
   const epoch=state.bufferEpoch;
-  let material;
-  if(mode==='brief'){const result=await loadBriefMaterial(api,scene);scene=result.scene;material=result.material;}
-  else material=!['review','plan'].includes(mode)&&scene.heads[mode]?await api('/api/versions/'+scene.heads[mode]):null;
-  const text=mode==='review'?'':mode==='plan'?scene.beats:material?.text||'';
+  const material=await fetchMaterial(api,loadBriefMaterial,scene,mode);scene=material.scene;
   if(epoch!==state.bufferEpoch)return;
-  if(onlyIfChanged&&textEditor.identity().version_id===(material?.version.id??null))return;
-  loadBuffer(scene,mode,text,'current',material?.version);
-  setMaterialLabel(()=>labels[mode].toUpperCase());
-  uiText(document.querySelector('#save-state'),"textContent",()=>(scene.heads[mode]?t("m_4fc1598084c2"):''));
+  if(onlyIfChanged&&textEditor.identity().version_id===(material.ref?.id??null))return;
+  loadBuffer(scene,mode,material.text,'current',material.ref);
+  labelMaterial(mode);markSaveState(scene,mode);
 }
 registerWorkspaceCommand('show',show);
 document.querySelector('#mode-tabs').addEventListener('keydown',async event=>{
