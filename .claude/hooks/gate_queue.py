@@ -11,6 +11,7 @@ import base64
 import contextlib
 import json
 import os
+import posixpath
 import re
 import subprocess
 import sys
@@ -41,10 +42,17 @@ SKIPPED_WORDS = {"do", "then", "else", "elif", "if", "while", "until", "{", "!",
 PYTHON = re.compile(r"^(python[\d.]*w?|pyw?|\$.+)$")
 PYTHON_VALUE_OPTIONS = {"-X", "-W"}
 PYTEST_VALUE_OPTIONS = {
-    "-c", "-m", "-n", "-o", "-p", "-r", "-W", "--basetemp", "--capture", "--color", "--confcutdir", "--cov",
-    "--cov-report", "--deselect", "--dist", "--durations", "--durations-min", "--ignore", "--ignore-glob",
-    "--import-mode", "--junitxml", "--log-cli-level", "--log-level", "--maxfail", "--maxprocesses",
-    "--numprocesses", "--override-ini", "--rootdir", "--tb", "--timeout",
+    "--anyio-mode", "--assert", "--basetemp", "--capture", "--code-highlight", "--color", "--confcutdir",
+    "--config-file", "--cov", "--cov-report", "--deselect", "--dist", "--doctest-glob", "--doctest-report",
+    "--durations", "--durations-min", "--ignore", "--ignore-glob", "--import-mode", "--junit-prefix",
+    "--junit-xml", "--junitprefix", "--junitxml", "--last-failed-no-failures", "--lfnf", "--log-auto-indent",
+    "--log-cli-date-format", "--log-cli-format", "--log-cli-level", "--log-date-format", "--log-disable",
+    "--log-file", "--log-file-date-format", "--log-file-format", "--log-file-level", "--log-file-mode",
+    "--log-format", "--log-level", "--max-warnings", "--max-worker-restart", "--maxfail", "--maxprocesses",
+    "--maxschedchunk", "--numprocesses", "--override-ini", "--pastebin", "--pdbcls", "--px",
+    "--pythonwarnings", "--ramp", "--report-chars", "--rootdir", "--rsyncdir", "--rsyncignore",
+    "--show-capture", "--tb", "--testrunuid", "--timeout", "--tx", "--verbosity", "-W", "-c", "-m", "-n",
+    "-o", "-p", "-r",
 }
 PYTEST_PARTIAL = {"--lf", "--last-failed", "--co", "--collect-only", "--version", "-V", "-h", "--help",
                   "--fixtures", "--markers"}
@@ -194,7 +202,8 @@ def has_option(args: list[str], options: set[str]) -> bool:
 def pytest_is_full(args: list[str]) -> bool:
     if has_option(args, PYTEST_PARTIAL) or any(re.match(r"-k", arg) for arg in args):
         return False
-    return all(base_name(path.rstrip("\\/")) in ("tests", ".") for path in positionals(args, PYTEST_VALUE_OPTIONS))
+    paths = [posixpath.normpath(path.replace("\\", "/")) for path in positionals(args, PYTEST_VALUE_OPTIONS)]
+    return all(path == "." or posixpath.basename(path) == "tests" for path in paths)
 
 
 def playwright_is_full(args: list[str]) -> bool:
