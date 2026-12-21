@@ -3,7 +3,15 @@ import {test,expect} from '../../../frontend/browser-test.mjs';
 test.use({locale:'uk-UA'});
 const view=async(request,id)=>(await request.get(`/api/stories/${id}`)).json();
 // The scene panel lives in a collapsed details block on both layouts; opening it is not layout specific.
+// WORKSPACE-TRANSITION: these tests open and click scenes from the Plan tab; the plan is always filled, so §3 keeps the
+// Plan. The material is in the editor once the Plan tab is selected and the material panel is no longer busy.
+const planLoaded=async page=>{
+  await expect(page.locator('#mode-tabs [data-mode="plan"]')).toHaveAttribute('aria-selected','true');
+  await expect(page.locator('#workspace-material')).toHaveAttribute('aria-busy','false');
+};
+// The scene panel is opened over the loaded material: the test's actions follow it.
 const openPanel=async page=>{
+  await planLoaded(page);
   await page.locator('.tool-section[data-section=scene]').evaluate(details=>{details.open=true});
   await expect(page.locator('#scene-settings')).toBeVisible();
 };
@@ -11,6 +19,8 @@ const selectScene=async(page,index)=>{
   if(test.info().project.name==='mobile'){
     const option=await page.locator('#scene-select-mobile option').nth(index).getAttribute('value');await page.locator('#scene-select-mobile').selectOption(option);
   }else await page.locator('#scene-list .scene-item').nth(index).click();
+  await expect(page.locator('#scene-list .scene-item').nth(index)).toHaveAttribute('aria-current','true');
+  await planLoaded(page);
 };
 const selectedSceneId=page=>page.evaluate(async()=>(await import('/static/editor.js')).state.scene?.id??null);
 

@@ -15,6 +15,18 @@ function watchStarts(page){
 async function openScene(page,f,material){
   await page.goto(`/stories/${f.story_id}?scene=${f.scene_id}&material=${material}`);
   await expect(page.locator(`#mode-tabs [data-mode="${material}"]`)).toHaveAttribute('aria-selected','true');
+  await expect(page.locator('#workspace-material')).toHaveAttribute('aria-busy','false');
+}
+// Spec probe П1: the prose changes elsewhere (an MCP chat, another window) while a consent dialog is open, and the page
+// notices it when focus returns; the clean buffer is reloaded behind the dialog. Resolves once the buffer holds the
+// scene at the revision the change made.
+async function changeProseElsewhere(page,request,f,text){
+  const {scene}=await(await request.get(`/api/scenes/${f.scene_id}/versions`)).json();
+  const saved=await request.post(`/api/scenes/${f.scene_id}/prose`,{data:{expected_revision:scene.revision,text}});
+  expect(saved.status()).toBe(200);
+  const revision=(await saved.json()).scene.revision;
+  await page.evaluate(()=>window.dispatchEvent(new Event('focus')));
+  await expect.poll(()=>page.evaluate(async()=>(await import('/static/editor.js')).state.scene.revision)).toBe(revision);
 }
 
 async function stoppedRun(page,request,state,fields,attempts=()=>[]){
@@ -114,6 +126,23 @@ test('a preview that changes behind the open dialog is said aloud and starts not
   }finally{await page.unrouteAll({behavior:'wait'});}
 });
 
+test('an external change behind the open resume dialog still starts the run',async({page,request})=>{
+  const starts=watchStarts(page);
+  try{
+    const {f}=await stoppedRun(page,request,'paused',{cost:{total_usd:'0.1209'}});
+    await page.route('**/api/runs/cost-run/resume',route=>route.fulfill({status:409,json:{detail:'Synthetic refusal'}}));
+    const button=page.getByRole('button',{name:'Продовжити',exact:true});
+    await button.click();
+    const dialog=page.locator('dialog[open]');
+    await expect(dialog).toContainText('$0.1209');
+    await changeProseElsewhere(page,request,f,'Марія згадала лист і заплакала.');
+    await expect(page.locator('#editor')).toHaveValue('Марія згадала лист і заплакала.');
+    await dialog.getByRole('button',{name:'Підтвердити'}).click();
+    await expect(page.locator('#notice .notice-message')).toHaveText('Synthetic refusal');
+    expect(starts).toEqual(['/api/runs/cost-run/resume']);
+  }finally{await page.unrouteAll({behavior:'wait'});}
+});
+
 // The stopped stage is memory-free here: the accepted draft of the scene is the result the run waits for.
 async function acceptedRun(page,request,after_acceptance){
   const f=await(await request.post('/test-editor-no-changes')).json();
@@ -124,6 +153,7 @@ async function acceptedRun(page,request,after_acceptance){
   await page.route('**/api/runs/accepted-run/readiness',route=>route.fulfill({json:{ready:true,calls:2,roles:{},cost:{total_usd:'9.0000'},...after_acceptance}}));
   await openScene(page,f,'draft');
   await expect(page.locator('#run-status')).toContainText('Synthetic accepted stop');
+  return f;
 }
 for(const [name,after_acceptance,text] of [
   ['names the bound of the stages left',{after_acceptance:{finished:false,ready:true,calls:1,cost:{total_usd:'0.0823'}}},CONTINUE+' Наступні етапи можуть викликати налаштовані моделі.\nВартість: до $0.0823 (верхня межа).'],
@@ -171,6 +201,24 @@ test('a confirmed continuation with the same price starts once',async({page,requ
   }finally{await page.unrouteAll({behavior:'wait'});}
 });
 
+// The continuation the author consented to names the scene revision it continues from (expected_scene_revision); a
+// change made elsewhere moves that revision, so the consented continuation no longer exists and the refusal is said aloud.
+test('an external change behind the open continuation dialog is said aloud and starts nothing',async({page,request})=>{
+  const starts=watchStarts(page);
+  try{
+    const f=await acceptedRun(page,request,{after_acceptance:{finished:false,ready:true,calls:1,cost:{total_usd:'0.0823'}}});
+    const button=page.getByRole('button',{name:'Продовжити після прийнятого етапу'});
+    await button.click();
+    const dialog=page.locator('dialog[open]');
+    await expect(dialog).toContainText('$0.0823');
+    await changeProseElsewhere(page,request,f,'Марія згадала лист і заплакала.');
+    await dialog.getByRole('button',{name:'Підтвердити'}).click();
+    await expect(page.locator('#notice .notice-message')).toHaveText('Перегляд змінився, поки діалог був відкритий. Перевірте його ще раз.');
+    await expect(button).toBeEnabled();
+    expect(starts).toEqual([]);
+  }finally{await page.unrouteAll({behavior:'wait'});}
+});
+
 // The evaluation buttons are never busy, so the order of the page's own requests is the barrier: the handler ends in the
 // microtasks after the dialog closes, and a request sent later from the page cannot overtake a wrong POST.
 async function evaluationDialog(page,request,previewed){
@@ -201,6 +249,68 @@ for(const [name,previewed,text] of [
     await expect(message(dialog)).toHaveText(text);
     await cancelEvaluation(page,dialog);
     expect(starts).toEqual([]);
+  }finally{await page.unrouteAll({behavior:'wait'});}
+});
+
+test('an evaluator preview that changes behind the open dialog is said aloud and starts nothing',async({page,request})=>{
+  const starts=watchStarts(page);
+  const preview=total_usd=>route=>route.fulfill({json:{calls:1,evaluator:{provider:'local',model:'synthetic-judge'},cost:{total_usd}}});
+  try{
+    const dialog=await evaluationDialog(page,request,(page,f)=>page.route('**/evaluate/readiness*',preview('0.0100')));
+    await expect(message(dialog)).toHaveText(JUDGE+'\nВартість: до $0.0100 (верхня межа).');
+    await page.route('**/evaluate/readiness*',preview('0.9000'));
+    await dialog.getByRole('button',{name:'Підтвердити'}).click();
+    await expect(page.locator('#notice .notice-message')).toHaveText('Перегляд змінився, поки діалог був відкритий. Перевірте його ще раз.');
+    await page.evaluate(()=>fetch('/test-fixture').then(response=>response.json()));
+    expect(starts).toEqual([]);
+  }finally{await page.unrouteAll({behavior:'wait'});}
+});
+
+// The consent is read again after «Підтвердити»; text typed during that read is unsaved work, so the evaluation is refused.
+test('text typed while the evaluator consent is read again is said aloud and starts nothing',async({page,request})=>{
+  const starts=watchStarts(page);
+  let release;const held=new Promise(resolve=>{release=resolve});
+  const preview={json:{calls:1,evaluator:{provider:'local',model:'synthetic-judge'},cost:{total_usd:'0.0100'}}};
+  try{
+    const dialog=await evaluationDialog(page,request,(page,f)=>page.route('**/evaluate/readiness*',route=>route.fulfill(preview)));
+    await expect(message(dialog)).toHaveText(JUDGE+'\nВартість: до $0.0100 (верхня межа).');
+    await page.route('**/evaluate/readiness*',async route=>{await held;await route.fulfill(preview)});
+    const reread=page.waitForRequest('**/evaluate/readiness*');
+    await dialog.getByRole('button',{name:'Підтвердити'}).click();
+    await reread;
+    await page.locator('.ProseMirror').press('End');
+    await page.keyboard.type(' Дописано.');
+    await expect.poll(()=>page.evaluate(async()=>(await import('/static/editor.js')).state.dirty)).toBe(true);
+    release();
+    await expect(page.locator('#notice .notice-message')).toHaveText('Спершу збережіть правки');
+    await page.evaluate(()=>fetch('/test-fixture').then(response=>response.json()));
+    expect(starts).toEqual([]);
+  }finally{release();await page.unrouteAll({behavior:'wait'});}
+});
+
+// A completed «prepare» run whose result is a structure proposal; «Переглянути пропозицію структури» opens it read-only.
+test('a blueprint proposal edited behind the open dialog is said aloud and applies nothing',async({page,request})=>{
+  const f=await(await request.post('/test-editor-no-changes')).json();
+  const applies=[];
+  page.on('request',r=>{if(r.method()==='POST'&&new URL(r.url()).pathname.endsWith('/blueprint/apply'))applies.push(new URL(r.url()).pathname)});
+  const run={id:'prepare-run',story_id:f.story_id,state:'completed',created_at:new Date().toISOString(),cursor:1,tasks:[],request:{mode:'prepare'}};
+  await page.route(`**/api/stories/${f.story_id}/runs`,route=>route.fulfill({json:{runs:[run]}}));
+  await page.route('**/api/runs/prepare-run',route=>route.fulfill({json:{run,attempts:[{result_version_id:'proposal-version'}],partial:''}}));
+  await page.route('**/api/versions/proposal-version',route=>route.fulfill({json:{text:'{"canon":"Перша пропозиція"}'}}));
+  try{
+    await openScene(page,f,'plan');
+    await page.locator('.workspace-extra summary').click();
+    await page.getByRole('button',{name:'Переглянути пропозицію структури'}).click();
+    await expect(page.locator('#editor')).toHaveValue('{"canon":"Перша пропозиція"}');
+    const button=page.getByRole('button',{name:'Застосувати пропозицію структури'});
+    await button.click();
+    const dialog=page.locator('dialog[open]');
+    await expect(dialog).toContainText('Застосувати відредаговану пропозицію канону й персонажів?');
+    await page.evaluate(async()=>(await import('/static/editor.js')).textEditor.replaceText('{"canon":"Друга пропозиція"}'));
+    await dialog.getByRole('button',{name:'Підтвердити'}).click();
+    await expect(page.locator('#notice .notice-message')).toHaveText('Матеріал змінився, поки діалог був відкритий. Нічого не застосовано.');
+    await expect(button).toBeEnabled();
+    expect(applies).toEqual([]);
   }finally{await page.unrouteAll({behavior:'wait'});}
 });
 

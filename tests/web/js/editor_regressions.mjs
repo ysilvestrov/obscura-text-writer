@@ -63,7 +63,8 @@ if(mode.startsWith('auto-')){
   }
 }else if(mode==='titles'){
   const title='### **Локація**: __Фотостудія__';
-  server={...server,title,beats:'### **Авторський текст**: __без змін__'};
+  // A retitled scene is a newer revision: the transition opens the newer of the view's copy and the one it is given.
+  server={...server,title,beats:'### **Авторський текст**: __без змін__',revision:server.revision+1};
   await module.selectScene(server);
   await refresh();
   assert.equal(element('#scene-title').textContent,'Локація: Фотостудія');

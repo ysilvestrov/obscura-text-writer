@@ -243,6 +243,7 @@ Storygen автоматизує створення українського оп
 - [R23-REVIEW — Спільний diff і чернетка як ціль прийняття](docs/spec-sections/R23-REVIEW.md)
 - [R23-APPLY — Атомарне рішення автора](docs/spec-sections/R23-APPLY.md)
 - [R20-POSITION — Відновлення місця роботи](docs/spec-sections/R20-POSITION.md)
+- [WORKSPACE-TRANSITION — Перехід між сценами й вкладками](docs/spec-sections/WORKSPACE-TRANSITION.md)
 - [R20-BRIEF-REVIEW — Видима пропозиція завдання](docs/spec-sections/R20-BRIEF-REVIEW.md)
 - [BRIEF-FORM — Звичайний вигляд завдання письменнику](docs/spec-sections/BRIEF-FORM.md)
 - [EXPORT-CLEAN — Авторське рішення без службових вставок](docs/spec-sections/EXPORT-CLEAN.md)

@@ -15,7 +15,8 @@ export function installBriefEditor({state,textEditor}){
 
   let model=null,lastText=null,advanced=false,viewKey='',brokenMessage='';
   const readOnly=()=>state.bufferOrigin==='history'||textEditor.isReadOnly()||!!state.saving;
-  const visible=()=>state.mode==='brief'&&!!state.scene;
+  // WORKSPACE-TRANSITION: no form over the empty buffer of a brief that is loading or failed to load.
+  const visible=()=>state.mode==='brief'&&!!state.scene&&!state.loading&&!state.loadFailed;
   const active=()=>visible()&&!advanced&&!!model;
 
   function write(){
@@ -106,7 +107,7 @@ export function installBriefEditor({state,textEditor}){
     }else if(saveButton.dataset.briefBlocked){
       // Leaving the form (advanced JSON, another tab) gives Save back the state the workspace would give it.
       delete saveButton.dataset.briefBlocked;uiAttr(saveButton,'title',()=>t('m_bf610d493cb4'));
-      saveButton.disabled=!!state.saving||state.bufferOrigin==='history'||['history','blueprint','review'].includes(state.mode);
+      saveButton.disabled=!!state.saving||!!state.loading||!!state.loadFailed||state.bufferOrigin==='history'||['history','blueprint','review'].includes(state.mode);
     }
   }
   function update(){

@@ -16,6 +16,7 @@ for(const mode of ['brief','draft'])test(`save and run dispatches after editing 
   page.on('dialog',async dialog=>{confirmations++;await dialog.accept();});
   await page.goto(`/stories/${f.story_id}?scene=${f.scene_id}&material=${mode}`);
   await expect(page.locator(`#mode-tabs [data-mode="${mode}"]`)).toHaveAttribute('aria-selected','true');
+  await expect(page.locator('#workspace-material')).toHaveAttribute('aria-busy','false');
   const text=mode==='brief'?JSON.stringify({objective:'Помітити нове сузір’я.',beats:['Вечір у парку.'],constraints:[],proposed_changes:[]}):'Лєра побачила нове сузір’я.';
   const editor=page.locator(mode==='brief'?'#editor':'.rich-text-surface .ProseMirror');
   // BRIEF-FORM: the brief is typed as JSON in the advanced view.

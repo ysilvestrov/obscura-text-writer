@@ -3,6 +3,16 @@ import {test,expect} from '../../../frontend/browser-test.mjs';
 // BOOK-STRUCTURE-S06 and BUILD-EDITION-001-S08 in the browser: grouped scene list, arc field, structure panel, banner.
 test.use({locale:'uk-UA'});
 const view=async(request,id)=>(await request.get(`/api/stories/${id}`)).json();
+// WORKSPACE-TRANSITION §3: the page opens the first scene on the Plan, and the second scene has only its plan, so the
+// scene click keeps the Plan. Its material is in the editor once the second scene's title is shown, the Plan tab is
+// selected and the material panel is no longer busy.
+async function selectSecond(page,second){
+  if(test.info().project.name==='mobile')await page.locator('#scene-select-mobile').selectOption(second);
+  else await page.locator('#scene-list .scene-item').nth(1).click();
+  await expect(page.locator('#scene-title')).toHaveText('Друга сцена');
+  await expect(page.locator('#mode-tabs [data-mode="plan"]')).toHaveAttribute('aria-selected','true');
+  await expect(page.locator('#workspace-material')).toHaveAttribute('aria-busy','false');
+}
 
 async function structuredBook(request){
   const {story_id,scene_id}=await(await request.post('/test-fixture')).json();
@@ -43,9 +53,7 @@ test('a flat book shows no group headings',async({page,request})=>{
 test('the arc field in scene parameters saves at once',async({page,request})=>{
   const {story_id,second}=await structuredBook(request);
   await page.goto(`/stories/${story_id}`);
-  if(test.info().project.name==='mobile')await page.locator('#scene-select-mobile').selectOption(second);
-  else await page.locator('#scene-list .scene-item').nth(1).click();
-  await expect(page.locator('#scene-title')).toHaveText('Друга сцена');
+  await selectSecond(page,second);
   await page.locator('.tool-section[data-section=scene]').evaluate(details=>{details.open=true});
   const select=page.locator('#scene-arc select[name="arc_id"]');
   await expect(select).toHaveValue('a1');
@@ -58,17 +66,14 @@ test('meeting arcs are ticked and saved',async({page,request})=>{
   // MEMORY-MERGE harness: the other arcs of the scene's part are checkboxes; a tick saves arc_ids at once.
   const {story_id,second}=await structuredBook(request);
   await page.goto(`/stories/${story_id}`);
-  if(test.info().project.name==='mobile')await page.locator('#scene-select-mobile').selectOption(second);
-  else await page.locator('#scene-list .scene-item').nth(1).click();
-  await expect(page.locator('#scene-title')).toHaveText('Друга сцена');
+  await selectSecond(page,second);
   await page.locator('.tool-section[data-section=scene]').evaluate(details=>{details.open=true});
   const group=page.getByRole('group',{name:'Сцена зустрічі з арками'});
   await group.getByRole('checkbox',{name:'Арка 2'}).check();
   await expect(page.locator('#notice')).toContainText('Арку сцени змінено');
   expect((await view(request,story_id)).scenes.find(scene=>scene.id===second).arc_ids).toEqual(['a1','a2']);
   await page.reload();
-  if(test.info().project.name==='mobile')await page.locator('#scene-select-mobile').selectOption(second);
-  else await page.locator('#scene-list .scene-item').nth(1).click();
+  await selectSecond(page,second);
   await page.locator('.tool-section[data-section=scene]').evaluate(details=>{details.open=true});
   await expect(page.getByRole('group',{name:'Сцена зустрічі з арками'}).getByRole('checkbox',{name:'Арка 2'})).toBeChecked();
   // A main arc of another part ends the meeting: one arc, no checkboxes left.

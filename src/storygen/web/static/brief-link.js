@@ -26,7 +26,7 @@ if(host){
   const behind=()=>!!data&&data.prose_version_id!==state.scene?.heads?.prose;
   const node=(tag,render,className)=>{const n=document.createElement(tag);if(render)uiText(n,'textContent',render);if(className)n.className=className;return n;};
   const button=(render,onclick,className='secondary')=>{const b=node('button',render,className);b.type='button';b.onclick=onclick;return b;};
-  const active=()=>state.mode==='prose'&&state.bufferOrigin!=='history'&&!!state.scene?.heads?.prose;
+  const active=()=>state.mode==='prose'&&!['history','loading','failed'].includes(state.bufferOrigin)&&!!state.scene?.heads?.prose;
   const sceneKey=()=>active()?`${state.scene.id}:${state.scene.heads.prose}:${state.scene.heads.brief||''}`:null;
 
   function render(){

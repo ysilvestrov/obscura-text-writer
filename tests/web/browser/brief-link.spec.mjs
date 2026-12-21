@@ -4,6 +4,9 @@ test.use({locale:'uk-UA'});
 async function openProse(page,storyId){
   await page.goto(`/stories/${storyId}`);
   await page.locator('#mode-tabs [data-mode="prose"]').click();
+  // WORKSPACE-TRANSITION: the material is in the editor once its tab is selected and the material panel is no longer busy.
+  await expect(page.locator('#mode-tabs [data-mode="prose"]')).toHaveAttribute('aria-selected','true');
+  await expect(page.locator('#workspace-material')).toHaveAttribute('aria-busy','false');
 }
 
 test('author confirms the brief with introductions and moves to the next scene',async({page,request})=>{

@@ -2,6 +2,7 @@ import {confirmDialog} from './dialogs.js';
 import {createTextEditor} from './text-editor.js';
 import {live,t,msg,labelEntries,getLocale,uiText,uiAttr,uiHTML,diagnostic} from './i18n.js';
 import {api,json,notice} from './api.js';
+import {materialLoadReason} from './run-readiness.js';
 
 const CLOSED=new Set(['completed','failed','cancelled']),STOPPED=new Set(['paused','interrupted','needs_review','alternative']);
 // DATA-006: runs that wait for the author are offered for cancellation before a trash action; an active run blocks it.
@@ -22,21 +23,28 @@ function action(label,callback){const button=document.createElement('button');bu
 
 export function installSceneTrash(state,refresh,clear){
   const moveToTrash=async()=>{
+    // WORKSPACE-TRANSITION: nothing changes the scene while its material loads; a scene that failed to load can be deleted.
+    if(materialLoadReason(state)){notice(materialLoadReason(state),'error');return}
     if(state.dirty||state.saving){notice(msg("m_a4c2e86ecc1a"),'error');return}
     if(!state.scene){notice(msg("m_f0f1417db6de"),'error');return}
     const sceneId=state.scene.id,revision=state.scene.revision;
     let pending;
     try{pending=await stoppedRuns(state.storyId,t("scenes.active_run"))}catch(error){notice(error.message,'error');return}
     if(!await confirmDialog(pending.length?t("scenes.delete_confirm_runs",{p0:pending.length}):t("scenes.delete_confirm")))return;
+    // A tab chosen while the runs were read may have started a load behind the question.
+    if(materialLoadReason(state)){notice(materialLoadReason(state),'error');return}
     if(state.dirty||state.saving||state.scene?.id!==sceneId||state.scene.revision!==revision)return;
     trash.disabled=true;state.saving=true;
-    const editor=createTextEditor(document.querySelector("#editor")),readOnly=editor.isReadOnly();editor.readOnly(true);
+    const editor=createTextEditor(document.querySelector("#editor")),readOnly=editor.isReadOnly(),epoch=state.bufferEpoch;editor.readOnly(true);
+    // The lock goes with the buffer it was put on: the next scene's buffer has its own state from loadBuffer, and with no
+    // scene left the empty editor is unlocked, as in a book without scenes.
+    const unlock=()=>{if(state.bufferEpoch===epoch)editor.readOnly(readOnly);else if(!state.scene)editor.readOnly(false)};
     document.dispatchEvent(new CustomEvent("editor-state-changed"));
     try{
       await cancelRuns(pending,t("scenes.cancel_unfinished"));
       await api('/api/scenes/'+state.scene.id+'/trash',json('POST',{story_id:state.storyId,expected_revision:state.scene.revision}));
       clear();state.saving=false;await refresh();notice(msg("scenes.deleted"));
-    }catch(error){notice(error.message,'error')}finally{trash.disabled=false;state.saving=false;editor.readOnly(readOnly);document.dispatchEvent(new CustomEvent('editor-state-changed'))}
+    }catch(error){notice(error.message,'error')}finally{trash.disabled=false;state.saving=false;unlock();document.dispatchEvent(new CustomEvent('editor-state-changed'))}
   };
   const trash=action(live(()=>(t("scenes.delete"))),moveToTrash);
   // #104: the same action as an icon next to the selected scene; it stays enabled and a click explains a refusal.
@@ -47,7 +55,7 @@ export function installSceneTrash(state,refresh,clear){
   function place(){const row=state.scene&&document.querySelector('#scene-list .scene-item.active');if(row?.after)row.after(holder);else holder.remove?.()}
   // STORE-FOOTER: no delete in the footer; a narrow screen has no list, so the named button sits under the scene picker.
   trash.className+=' scene-delete-mobile';const picker=document.querySelector('#scene-select-mobile');if(picker?.after)picker.after(trash);
-  function availability(){const reason=!state.scene?t("m_f0f1417db6de"):state.saving?t("m_1705600b6470"):state.dirty?t("m_a4c2e86ecc1a"):'';trash.disabled=!!reason;uiText(trash,"title",()=>(diagnostic(reason)));place()}
+  function availability(){const reason=!state.scene?t("m_f0f1417db6de"):materialLoadReason(state)||(state.saving?t("m_1705600b6470"):state.dirty?t("m_a4c2e86ecc1a"):'');trash.disabled=!!reason;uiText(trash,"title",()=>(diagnostic(reason)));place()}
   for(const event of ['scene-selected','story-refreshed','editor-state-changed'])document.addEventListener(event,availability);availability();
   const details=document.createElement('details'),summary=document.createElement('summary'),list=document.createElement('div');
   uiText(summary,"textContent",()=>(t("m_62ad9a54bdd0")));details.append(summary,list);document.querySelector('.scene-panel').append(details);

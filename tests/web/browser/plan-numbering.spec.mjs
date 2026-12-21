@@ -1,9 +1,15 @@
 import {test,expect} from '../../../frontend/browser-test.mjs';
 
+// WORKSPACE-TRANSITION: the material is in the editor once its tab is selected and the material panel is no longer busy.
+async function materialLoaded(page,mode){
+  await expect(page.locator(`#mode-tabs [data-mode="${mode}"]`)).toHaveAttribute('aria-selected','true');
+  await expect(page.locator('#workspace-material')).toHaveAttribute('aria-busy','false');
+}
 async function openPlan(page,request,text){
   const fixture=await(await request.post('/test-fixture')).json();
   await page.goto(`/stories/${fixture.story_id}?scene=${fixture.scene_id}&material=plan`);
   const editor=page.locator('#editor');
+  await materialLoaded(page,'plan');
   await expect(editor).toBeVisible();
   await editor.fill(text);
   return {fixture,editor};
@@ -64,9 +70,14 @@ test.describe('plan numbering',()=>{
     await expect(page.locator('#save-text')).toBeDisabled();
     await expect(page.locator('#plan-renumber')).toBeEnabled(); // the save has finished
     await page.locator('[data-mode="brief"]').click();
+    await materialLoaded(page,'brief');
     await expect(page.locator('#plan-renumber')).toBeHidden();
+    // The fixture scene has no brief: the tab opens on the form, and the brief's JSON text is behind «Розширений JSON».
+    await expect(page.locator('#brief-form')).toBeVisible();
+    await expect(editor).toBeHidden();
+    await page.locator('#brief-advanced').click();
+    await expect(editor).toBeVisible();
     // The brief keeps its numbers: Enter after an item adds a plain line, nothing is renumbered.
-    if(await editor.isHidden())await page.locator('#brief-advanced').click();
     await editor.fill('1. А\n1. Б');
     await caretAtEndOf(editor,'1. А');
     await page.keyboard.press('Enter');

@@ -5,10 +5,16 @@ test.use({locale:'uk-UA'});
 const primary=page=>page.locator('#workspace-primary');
 const icon=page=>page.locator('#workspace-primary .primary-icon');
 const width=async page=>(await primary(page).boundingBox()).width;
+// WORKSPACE-TRANSITION: the material is in the editor once its tab is selected and the material panel is no longer busy.
+const loaded=async(page,mode)=>{
+  await expect(page.locator(`#mode-tabs [data-mode="${mode}"]`)).toHaveAttribute('aria-selected','true');
+  await expect(page.locator('#workspace-material')).toHaveAttribute('aria-busy','false');
+};
 
 test('the plan action keeps one word and one width across first run, new version and unsaved new version',async({page,request})=>{
   const first=await(await request.post('/test-fixture')).json();  // no brief yet
   await page.goto(`/stories/${first.story_id}?scene=${first.scene_id}&material=plan`);
+  await loaded(page,'plan');
   await expect(primary(page)).toHaveAccessibleName('Зберегти й створити завдання');
   await expect(primary(page)).toHaveText('Завдання');
   await expect(icon(page)).toHaveClass('icon primary-icon icon-clipboard-list');
@@ -17,6 +23,7 @@ test('the plan action keeps one word and one width across first run, new version
 
   const again=await(await request.post('/test-draft-writer')).json();  // the brief exists
   await page.goto(`/stories/${again.story_id}?scene=${again.scene_id}&material=plan`);
+  await loaded(page,'plan');
   await expect(primary(page)).toHaveAccessibleName('Створити новий варіант завдання');
   await expect(primary(page)).toHaveText('Завдання');
   await expect(icon(page)).toHaveClass('icon primary-icon icon-refresh-cw');
@@ -79,6 +86,7 @@ test('Save names the trashed scene while it is gone and goes back to plain Save 
   const f=await(await request.post('/test-fixture')).json();
   await page.clock.install();  // the return-to-page check runs at most once per 2 s; the test moves the clock past it
   await page.goto(`/stories/${f.story_id}?scene=${f.scene_id}&material=plan`);
+  await loaded(page,'plan');
   const save=page.locator('#save-text');
   await expect(save).toHaveAttribute('title','Зберегти');
   // Unsaved typing keeps the buffer, so the page names the deletion instead of closing the scene.
@@ -102,7 +110,7 @@ test('at 1280×800 every stage keeps its toolbar on one line',async({page,reques
   await page.goto(`/stories/${f.story_id}?scene=${f.scene_id}&material=plan`);
   for(const mode of ['plan','brief','draft','review','prose','memory']){
     await page.locator(`#mode-tabs [data-mode="${mode}"]`).click();
-    await expect(page.locator(`#mode-tabs [data-mode="${mode}"]`)).toHaveAttribute('aria-selected','true');
+    await loaded(page,mode);
     // One line: every shown item crosses one horizontal line (the lowest top is above the highest bottom).
     const boxes=await page.locator('.editor-toolbar > :not(#current-kind)').evaluateAll(nodes=>nodes
       .map(node=>node.getBoundingClientRect()).filter(r=>r.height>0).map(r=>[Math.round(r.top),Math.round(r.bottom)]));

@@ -12,15 +12,17 @@ import {briefForSave} from './brief-form.js';
 import {confirmUnsaved} from './core-review.js';
 import {registerWorkspaceCommand} from './workspace-commands.js';
 import {loadBriefMaterial} from './brief-material.js';
+import {openMaterial,materialLabels,fetchMaterial,labelMaterial,markSaveState} from './workspace-transition.js';
 import {activateStageTab,revealStageTab,setStageTabStops} from './workspace-tabs.js';
 import {ghostStatsText} from './ghost-session.js';
 import {newerScene,ghostOpen,cleanBuffer,externalNotice} from './scene-sync.js';
 import {liveScene} from './workspace-status.js';
 import {setMaterialLabel} from './material-label.js';
+import {materialLoadReason} from './run-readiness.js';
 const memoryTable=installMemoryTable({state,api,json,notice,refresh,loadBuffer});
 const briefEditor=installBriefEditor({state,textEditor});
 const editor=document.querySelector('#editor');
-const labels={get plan(){return t("m_3146141c9367")},get brief(){return t("m_5a2ec5eaf0a1")},get draft(){return t("m_e9d875d4120b")},get review(){return t("m_c2320838b6df")},get prose(){return t("m_9c685577453c")},get memory(){return t("m_aa1cfb48cc30")}};
+const labels=materialLabels;
 let versions=[],updateHistoryControls=()=>{};
 const storeEdition=isStoreEdition();
 // STORE-FOOTER: Store history lists only text versions; restoring makes a new author version of the same material.
@@ -38,6 +40,10 @@ function updateTabs(){
     button.classList.toggle('active',active);button.setAttribute('aria-pressed',String(active));activateStageTab(button,active);
   }
   setStageTabStops(buttons,state.mode);
+  // WORKSPACE-TRANSITION: the focus on the tab list follows the chosen tab as soon as its load starts, so the next arrow
+  // key goes on from it and not from the tab of the previous material.
+  const chosen=buttons.find(button=>button.getAttribute?.('aria-selected')==='true');
+  if(chosen&&chosen!==document.activeElement&&buttons.includes(document.activeElement))chosen.focus();
 }
 document.addEventListener('editor-state-changed',updateTabs);
 globalThis.addEventListener?.('resize',()=>{const active=document.querySelector('#mode-tabs [aria-selected="true"]');if(active)revealStageTab(active)});
@@ -46,18 +52,18 @@ async function show(mode,onlyIfChanged=false){
   const before={id:state.scene?.id,epoch:state.bufferEpoch,mode:state.mode};
   if(!await confirmUnsaved(state,confirmDialog,t("m_768dad0572f4")))return;
   if(state.saving||state.scene?.id!==before.id||state.bufferEpoch!==before.epoch||state.mode!==before.mode)return;
+  // WORKSPACE-TRANSITION: a reload of the material already in a current buffer (story-refreshed, UI-002-S02) stays
+  // quiet: no «Завантаження…», and typing during the read wins. Any other choice goes through the transition, which
+  // loads the material and sets the label and the save state on success.
+  if(mode!==state.mode||state.bufferOrigin!=='current')return void await openMaterial(state.scene,mode);
   // #105: the brief loader may already have put a newer scene into the buffer than the loaded view holds.
   let scene=newerScene(state.view.scenes.find(s=>s.id===state.scene.id),state.scene);
   const epoch=state.bufferEpoch;
-  let material;
-  if(mode==='brief'){const result=await loadBriefMaterial(api,scene);scene=result.scene;material=result.material;}
-  else material=!['review','plan'].includes(mode)&&scene.heads[mode]?await api('/api/versions/'+scene.heads[mode]):null;
-  const text=mode==='review'?'':mode==='plan'?scene.beats:material?.text||'';
+  const material=await fetchMaterial(api,loadBriefMaterial,scene,mode);scene=material.scene;
   if(epoch!==state.bufferEpoch)return;
-  if(onlyIfChanged&&textEditor.identity().version_id===(material?.version.id??null))return;
-  loadBuffer(scene,mode,text,'current',material?.version);
-  setMaterialLabel(()=>labels[mode].toUpperCase());
-  uiText(document.querySelector('#save-state'),"textContent",()=>(scene.heads[mode]?t("m_4fc1598084c2"):''));
+  if(onlyIfChanged&&textEditor.identity().version_id===(material.ref?.id??null))return;
+  loadBuffer(scene,mode,material.text,'current',material.ref);
+  labelMaterial(mode);markSaveState(scene,mode);
 }
 registerWorkspaceCommand('show',show);
 document.querySelector('#mode-tabs').addEventListener('keydown',async event=>{
@@ -92,7 +98,7 @@ async function render(){
   const ghostStats=document.createElement('p');ghostStats.className='muted history-ghost-stats';
   panel.append(list,ghostStats);
   const historyActions=[];
-  function updateHistory(){const ref=versions.find(v=>v.id===list.value);ghostStats.hidden=!ref?.ghost_rewrite;uiText(ghostStats,'textContent',()=>ghostStatsText(ref?.ghost_rewrite,t));for(const [b,kind]of historyActions){if(kind==='unmark')b.hidden=!unmarkable(ref);let reason=kind==='unmark'?(state.saving?t("m_1322882bbef7"):state.dirty?t("m_185b792f5bf8"):activeRun()?t("m_9fafcde1c64a"):''):kind==='review-acceptance'?acceptanceReason(state,ref):!ref?t("m_718d25e12548"):state.saving?t("m_1322882bbef7"):kind==='select'&&(ref.stale||!ref.complete||!['edited','manual'].includes(ref.kind))?t("m_63721412ce4c"):kind==='accept'&&(ref.stale||!ref.complete||ref.kind!=='brief')?t("m_90486d14b4ce"):kind==='accept-draft'&&(ref.stale||!ref.complete||ref.kind!=='draft')?t("m_38422659d255"):kind==='language'&&(!['draft','edited','manual'].includes(ref.kind)||state.dirty)?t("m_a2fd74d27993"):kind==='compare'&&!state.scene?.heads.draft?t("m_446a5894c84d"):kind==='compare-current'&&!state.scene?.heads[materialOf(ref)]?t('history.no_head'):kind==='restore'&&state.dirty?t("m_185b792f5bf8"):kind==='restore'&&activeRun()?t("m_9fafcde1c64a"):kind==='restore'&&!ref.complete?t("m_718d25e12548"):kind==='restore'&&state.scene?.heads[materialOf(ref)]===ref.id?t('history.is_current'):(['select','accept','accept-draft'].includes(kind)&&state.dirty)?t("m_185b792f5bf8"):'';b.disabled=!!reason;uiText(b,"title",()=>(diagnostic(reason)))}}
+  function updateHistory(){const ref=versions.find(v=>v.id===list.value);ghostStats.hidden=!ref?.ghost_rewrite;uiText(ghostStats,'textContent',()=>ghostStatsText(ref?.ghost_rewrite,t));for(const [b,kind]of historyActions){if(kind==='unmark')b.hidden=!unmarkable(ref);/* WORKSPACE-TRANSITION §4: history waits while the material loads */let reason=materialLoadReason(state)||(kind==='unmark'?(state.saving?t("m_1322882bbef7"):state.dirty?t("m_185b792f5bf8"):activeRun()?t("m_9fafcde1c64a"):''):kind==='review-acceptance'?acceptanceReason(state,ref):!ref?t("m_718d25e12548"):state.saving?t("m_1322882bbef7"):kind==='select'&&(ref.stale||!ref.complete||!['edited','manual'].includes(ref.kind))?t("m_63721412ce4c"):kind==='accept'&&(ref.stale||!ref.complete||ref.kind!=='brief')?t("m_90486d14b4ce"):kind==='accept-draft'&&(ref.stale||!ref.complete||ref.kind!=='draft')?t("m_38422659d255"):kind==='language'&&(!['draft','edited','manual'].includes(ref.kind)||state.dirty)?t("m_a2fd74d27993"):kind==='compare'&&!state.scene?.heads.draft?t("m_446a5894c84d"):kind==='compare-current'&&!state.scene?.heads[materialOf(ref)]?t('history.no_head'):kind==='restore'&&state.dirty?t("m_185b792f5bf8"):kind==='restore'&&activeRun()?t("m_9fafcde1c64a"):kind==='restore'&&!ref.complete?t("m_718d25e12548"):kind==='restore'&&state.scene?.heads[materialOf(ref)]===ref.id?t('history.is_current'):(['select','accept','accept-draft'].includes(kind)&&state.dirty)?t("m_185b792f5bf8"):'');b.disabled=!!reason;uiText(b,"title",()=>(diagnostic(reason)))}}
   list.onchange=updateHistory;updateHistoryControls=updateHistory;
   function action(label,handler,kind='view'){const b=document.createElement('button');b.className='secondary';uiText(b,"textContent",()=>(label));b.onclick=()=>handler().catch(e=>notice(e.message,'error'));historyActions.push([b,kind]);panel.append(b)}
   const viewVersion=async()=>{if(state.saving)throw new Error(t("m_1322882bbef7"));const epoch=state.bufferEpoch,sceneId=state.scene?.id,previousMode=state.mode;if(!await confirmUnsaved(state,confirmDialog,t("m_1ab822828660")))return;if(state.saving||epoch!==state.bufferEpoch||sceneId!==state.scene?.id||previousMode!==state.mode)return;const v=await api('/api/versions/'+list.value);if(epoch!==state.bufferEpoch)return;const mode=v.version.kind==='memory'?'memory':v.version.kind==='brief'?'brief':v.version.kind==='scene_plan'?'plan':v.version.kind==='draft'?'draft':['edited','manual'].includes(v.version.kind)?'prose':'history';loadBuffer(state.scene,mode,v.text,'history',v.version);setMaterialLabel(()=>t("m_19f94fbf1144")+v.version.kind)};
@@ -146,8 +152,11 @@ document.addEventListener('story-refreshed',async()=>{
   try{
     const latest=state.view.scenes.find(s=>s.id===state.scene?.id);
     // An open rewrite from memory works over the loaded draft; replacing it underneath would break that session.
-    if(state.mode==='brief'&&!state.dirty&&!state.saving&&!ghostOpen()&&state.bufferOrigin!=='history')await show('brief',true);
-    else if(['draft','prose','memory'].includes(state.mode)&&!state.dirty&&!state.saving&&!ghostOpen()&&state.bufferOrigin!=='history'&&latest?.heads[state.mode]&&latest.heads[state.mode]!==state.scene?.heads[state.mode])await show(state.mode);
+    // WORKSPACE-TRANSITION: only a current buffer is reloaded here; a loading one gets its material from the transition,
+    // and a failed one waits for «Спробувати ще» (cleanBuffer is false for both).
+    const clean=cleanBuffer(state,ghostOpen());
+    if(state.mode==='brief'&&clean)await show('brief',true);
+    else if(['draft','prose','memory'].includes(state.mode)&&clean&&latest?.heads[state.mode]&&latest.heads[state.mode]!==state.scene?.heads[state.mode])await show(state.mode);
     // #105: after a change made elsewhere a clean buffer is reloaded in every material, even when only another material moved.
     if(state.externalChange&&cleanBuffer(state,ghostOpen())&&['plan','brief','draft','review','prose','memory'].includes(state.mode)&&latest&&latest.revision!==state.scene?.revision)await show(state.mode);
     await render();

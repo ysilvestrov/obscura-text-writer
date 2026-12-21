@@ -4,8 +4,14 @@ import {test,expect} from '../../../frontend/browser-test.mjs';
 // book and in a world bible; the save makes the prose head and shows no error (neutral text).
 test.use({locale:'uk-UA'});
 
+// WORKSPACE-TRANSITION: the material is in the editor once its tab is selected and the material panel is no longer busy.
+async function materialLoaded(page,mode){
+  await expect(page.locator(`#mode-tabs [data-mode="${mode}"]`)).toHaveAttribute('aria-selected','true');
+  await expect(page.locator('#workspace-material')).toHaveAttribute('aria-busy','false');
+}
 async function proseWithoutPlan(page,request,storyId,title){
   await page.goto(`/stories/${storyId}`);
+  await materialLoaded(page,'plan');
   await page.locator('#add-scene').click();
   await page.locator('dialog[open] input').fill(title);
   await page.locator('dialog[open]').getByRole('button',{name:'Підтвердити'}).click();
@@ -14,7 +20,10 @@ async function proseWithoutPlan(page,request,storyId,title){
   if(test.info().project.name==='mobile')await page.locator('#scene-select-mobile').selectOption(added.id);
   else await page.locator('#scene-list .scene-item',{hasText:title}).click();
   await expect(page.locator('main h2').first()).toHaveText(title);
+  // WORKSPACE-TRANSITION §3: the new scene has only its plan, so the scene click from the Plan tab opens the Plan.
+  await materialLoaded(page,'plan');
   await page.locator('#mode-tabs [data-mode="prose"]').click();
+  await materialLoaded(page,'prose');
   const editor=page.locator('.rich-text-surface .ProseMirror');
   await editor.click();
   await editor.pressSequentially('Місто стоїть на трьох річках.');

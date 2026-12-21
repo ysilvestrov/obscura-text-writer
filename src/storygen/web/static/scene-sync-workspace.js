@@ -4,7 +4,7 @@ import {t,uiText,uiAttr} from './i18n.js';
 import {api,notice} from './api.js';
 import {state,refresh,clearSceneBuffer} from './editor.js';
 import {invokeWorkspaceCommand} from './workspace-commands.js';
-import {revisionsChanged,externalNotice,cleanBuffer,createSceneSync,ghostOpen,storyChanged} from './scene-sync.js';
+import {revisionsChanged,externalNotice,cleanBuffer,droppableBuffer,createSceneSync,ghostOpen,storyChanged} from './scene-sync.js';
 
 const box=document.querySelector('#external-change'),text=box?.querySelector('span'),button=box?.querySelector('button');
 const saveButton=document.querySelector('#save-text');
@@ -25,7 +25,7 @@ async function check(){
   // A view refreshed by the author's own action can be current while the buffer is still behind: notice that once.
   if(!modeChanged&&!storyMoved&&!result.changed&&(state.externalChange||!(result.currentChanged||result.currentGone)))return;
   if(result.currentChanged||result.currentGone)state.externalChange=true;
-  if(result.currentGone&&cleanBuffer(state,ghostOpen()))clearSceneBuffer();
+  if(result.currentGone&&droppableBuffer(state,ghostOpen()))clearSceneBuffer();
   await refresh({fresh:true});
 }
 
@@ -66,7 +66,7 @@ function render(){
   // One attr:title binding with the template and brief-editor (uiAttr), so a language switch keeps the last writer;
   // a brief form that blocks Save owns the title (brief-editor.js) and is not overwritten here.
   if(kind==='gone'){saveButton.disabled=true;uiAttr(saveButton,'title',()=>`${t('m_bf610d493cb4')}\n${t('sync.trashed')}`)}
-  else{if(!saveButton.dataset.briefBlocked)uiAttr(saveButton,'title',()=>t('m_bf610d493cb4'));if(lastKind==='gone')saveButton.disabled=state.saving||['history','blueprint','review'].includes(state.mode)}
+  else{if(!saveButton.dataset.briefBlocked)uiAttr(saveButton,'title',()=>t('m_bf610d493cb4'));if(lastKind==='gone')saveButton.disabled=state.saving||!!state.loading||!!state.loadFailed||['history','blueprint','review'].includes(state.mode)}
   lastKind=kind;
 }
 // Blueprint and history buffers are not materials of their own: the newer version opens in the plan.

@@ -39,6 +39,12 @@ export function cleanBuffer(state,ghostOpen){
   return !state.dirty&&!state.saving&&!ghostOpen&&state.bufferOrigin==='current'&&state.mode!=='blueprint';
 }
 
+// The scene was removed elsewhere: may its buffer go? A loading or failed buffer holds no text of the author (WORKSPACE-TRANSITION),
+// and leaving it would let the late answer put the removed scene back into the editor.
+export function droppableBuffer(state,ghostOpen){
+  return cleanBuffer(state,ghostOpen)||(!state.dirty&&!state.saving&&!ghostOpen&&(!!state.loading||!!state.loadFailed));
+}
+
 // Throttled check on return to the page. A trigger during a busy moment (own save or refresh, or a running check)
 // is kept and run once that moment ends, so a request started before the external change cannot hide it.
 export function createSceneSync({check,busy,now=()=>Date.now(),interval=2000}){

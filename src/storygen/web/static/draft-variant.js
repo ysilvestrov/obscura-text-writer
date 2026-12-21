@@ -1,5 +1,6 @@
 import {t,uiText,uiAttr} from './i18n.js';
 import {liveScene} from './workspace-status.js';
+import {materialLoadReason} from './run-readiness.js';
 // SCENE-OUTLINE-S01: «Чернетка / Конспект» is remembered per scene (obscura.draftVariant.<sceneId>). A missing or throwing
 // storage (a private window) gives 'prose' and a plain draft run; a choice made there lives only until the page reloads.
 const PREFIX='obscura.draftVariant.',memory=new Map();
@@ -31,18 +32,22 @@ export function installDraftVariantMenu(document,state){
   const glyph=toggle.querySelector('.draft-variant-icon'),items=[...menu.querySelectorAll('[role="menuitemradio"]')];
   const setOpen=(open,focus)=>{menu.hidden=!open;toggle.setAttribute('aria-expanded',String(open));if(open)(items.find(i=>i.getAttribute('aria-checked')==='true')||items[0])?.focus();else if(focus)toggle.focus()};
   const move=(from,step)=>{const index=items.indexOf(from);items[(index+step+items.length)%items.length].focus()};
+  // WORKSPACE-TRANSITION: the choice waits for the load; after a failed one it stays available.
+  const blocked=()=>!!materialLoadReason(state);
   function sync(visible){
     if(visible!==undefined){wrap.hidden=!visible;if(!visible&&!menu.hidden)setOpen(false)}
+    toggle.setAttribute('aria-disabled',String(blocked()));
+    if(blocked()&&!menu.hidden)setOpen(false);  // a load started from the mobile scene picker, no click outside the menu
     const current=draftVariant(state.scene?.id);
     const name=()=>t(current==='outline'?'outline.variant_outline':'outline.variant_draft');
     // R20-WORKSPACE-ICONS: the button shows the chosen item's icon and ▾; its name is the aria-label and the title.
     if(glyph)glyph.className=`icon draft-variant-icon icon-${current==='outline'?'list-tree':'feather'}`;
     uiAttr(toggle,'aria-label',()=>t('outline.variant_aria',{p0:name()}));  // the ▾ is hidden; «Чернетка» alone is a stage tab too
-    uiAttr(toggle,'title',()=>t('outline.variant_aria',{p0:name()}));
+    uiAttr(toggle,'title',()=>[t('outline.variant_aria',{p0:name()}),materialLoadReason(state)].filter(Boolean).join('\n'));
     for(const item of items)item.setAttribute('aria-checked',String(item.dataset.variant===current));
   }
-  toggle.addEventListener('click',()=>setOpen(menu.hidden));
-  toggle.addEventListener('keydown',event=>{if(['ArrowDown','ArrowUp'].includes(event.key)){event.preventDefault();setOpen(true);if(event.key==='ArrowUp')items.at(-1).focus()}});
+  toggle.addEventListener('click',()=>{if(!blocked())setOpen(menu.hidden)});
+  toggle.addEventListener('keydown',event=>{if(blocked())return;if(['ArrowDown','ArrowUp'].includes(event.key)){event.preventDefault();setOpen(true);if(event.key==='ArrowUp')items.at(-1).focus()}});
   menu.addEventListener('keydown',event=>{
     const item=event.target.closest('[role="menuitemradio"]');if(!item)return;
     if(event.key==='ArrowDown'||event.key==='ArrowUp'){event.preventDefault();move(item,event.key==='ArrowDown'?1:-1)}

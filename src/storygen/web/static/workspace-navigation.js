@@ -14,7 +14,7 @@ if(settings){
 }
 const workspace=document.querySelector('#workspace');
 if(workspace){
-  const {state,initialWorkspacePosition}=await import('./editor.js');
+  const {state}=await import('./editor.js');
   // The characters and locations pages return to the same scene and material («← До твору»).
   const linkWithPosition=(anchor,path)=>{
     if(!anchor)return;
@@ -28,9 +28,7 @@ if(workspace){
   };
   document.addEventListener('editor-state-changed',updatePageLinks);
   updatePageLinks();
-  const {resolveWorkspacePosition}=await import('./workspace-position.js');
   await import('./versions.js');
-  const {invokeWorkspaceCommand}=await import('./workspace-commands.js');
   const link=document.querySelector('#workspace-error-settings');
   function show(role){
     const href=state.scene&&settingsLink(state.storyId,state.scene.id,state.mode,role);
@@ -50,15 +48,4 @@ if(workspace){
     else link.hidden=true;
   });
   document.addEventListener('scene-selected',()=>{link.hidden=true});
-  let restored=false;
-  async function restorePosition(){
-    if(restored||!state.view||!state.scene)return;restored=true;
-    const target=resolveWorkspacePosition(state.view.scenes,initialWorkspacePosition);
-    // Only the initial automatic buffer can be restored; never replace newer input/navigation.
-    if(!target||state.scene.id!==target.scene.id||state.bufferEpoch!==1||state.mode!=='plan'||state.dirty||state.saving)return;
-    if(target.material!=='plan')await invokeWorkspaceCommand('show',target.material);
-  }
-  const restore=()=>restorePosition().catch(error=>import('./api.js').then(({notice})=>notice(error.message,'error')));
-  document.addEventListener('story-refreshed',restore);
-  void restore();
 }

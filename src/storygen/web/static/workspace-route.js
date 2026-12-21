@@ -8,7 +8,7 @@ import {invokeWorkspaceCommand} from './workspace-commands.js';
 import {performPrimary,primaryAction,authorMode} from './workspace-state.js';
 import {sendsText} from './memory-sends.js';
 import {compactBudgetText} from './workspace-links.js';
-import {editorLoopOperation,chatStepReason} from './run-readiness.js';
+import {editorLoopOperation,chatStepReason,materialLoadReason} from './run-readiness.js';
 import {installRunJump} from './run-jump.js';
 import {installWorkspaceFocus} from './workspace-focus.js';
 import {installDraftVariantMenu,outlineHead} from './draft-variant.js';
@@ -45,11 +45,14 @@ function render(){
   const compact=document.querySelector('#workspace-compact-status');if(compact){const labels={get queued(){return t("m_eb3c78969040")},get running(){return t("m_b4232dd37ccb")},get needs_review(){return t("m_66d1a05343f7")},get completed(){return t("m_016bc923f7ff")},get failed(){return t("m_57467fc4b91f")},get paused(){return t("m_03498e395a43")},get cancelled(){return t("m_84b388351ede")},get alternative(){return t("m_e6d278323734")},get interrupted(){return t("m_54e9f1dc0cc0")}};uiText(compact,"textContent",()=>((labels[state.workspaceRun?.state]||t("m_a6150ea8a568"))+' · '+(compactBudgetText(state.workspaceBudgetData||document.querySelector('.budget-panel')?.budgetData))));}
   const activeRun=activeStates.has(state.workspaceRun?.state)?state.workspaceRun:(state.workspaceRuns||[]).find(run=>activeStates.has(run.state));
   const review=state.mode==='review';
-  textEditor.visible(!review&&!state.memoryTableActive&&!state.briefFormActive);
+  // WORKSPACE-TRANSITION: while the material loads or failed to load, the empty editor with its «Завантаження…» or
+  // failure shows instead of the material's panels and actions; what depends on the tab alone is drawn at once.
+  const materialPending=!!state.loading||!!state.loadFailed;
+  textEditor.visible(!review&&(materialPending||!state.memoryTableActive&&!state.briefFormActive));
   const panel=document.querySelector('#copyedit-panel');panel.hidden=!review;
   const details=panel.querySelector('details');if(review&&details)details.open=true;
   const action=primaryAction(state);
-  let reason=!state.scene?t("m_f0f1417db6de"):state.saving?t("m_51204171ac66"):busy?t("m_4f6a901d08c4"):isActive()?t("m_9fafcde1c64a"):state.characterDirty?t("m_c2fa0cfd122f"):state.bufferOrigin==='history'?t("m_33cea90c8873"):'';
+  let reason=!state.scene?t("m_f0f1417db6de"):materialLoadReason(state,'primary')||(state.saving?t("m_51204171ac66"):busy?t("m_4f6a901d08c4"):isActive()?t("m_9fafcde1c64a"):state.characterDirty?t("m_c2fa0cfd122f"):state.bufferOrigin==='history'?t("m_33cea90c8873"):'');
   if(state.pendingBrief)reason=reason||t('brief.accept_first');
   if(review)reason=reason||(state.reviewAvailability?.ready?'':state.reviewAvailability?.reason||t("m_0dcb6302f894"));
   if(state.mode==='memory')reason=reason||(!state.scene?.heads.memory?t("m_4c7c76c265f9"):state.workspaceMaterials?.memory?.stale?t("m_a304be958559"):'');
@@ -90,14 +93,14 @@ function render(){
   uiText(primary,"title",()=>[fullName(),chatHint?`${t("workspace.chat_step")} ${t("workspace.chat_step_role")}`:diagnostic(reason)].filter(Boolean).join('\n'));
   const author=authorMode(state);
   if(author&&state.mode==='review')uiText(hintInfo,"textContent",()=>t('workspace.author_proposal'));
-  const repeat=document.querySelector('#workspace-edit-prose');repeat.hidden=state.mode!=='prose'||author;repeat.disabled=busy||isActive()||state.saving;
+  const repeat=document.querySelector('#workspace-edit-prose');repeat.hidden=state.mode!=='prose'||author;repeat.disabled=busy||isActive()||state.saving||!!materialLoadReason(state,'edit_loop');
   const renumberPlan=document.querySelector('#plan-renumber');if(renumberPlan){renumberPlan.hidden=state.mode!=='plan'||!state.scene;renumberPlan.disabled=state.saving||state.bufferOrigin==='history'||!!textEditor.isReadOnly?.();}
   // SCENE-OUTLINE-S01/S11: the variant menu belongs to the brief step's draft run; an outline head is marked and never taken as prose.
   syncDraftVariant(state.mode==='brief'&&!!state.scene&&!author&&!canStop&&state.bufferOrigin!=='history');
   const outline=outlineHead(state),badge=document.querySelector('#workspace-outline-badge');if(badge)badge.hidden=!(state.mode==='draft'&&outline&&state.bufferOrigin!=='history');
   // STYLIST-MODE-S01/S04: next to the edit action of the draft and prose steps; an outline head has no edit (SCENE-OUTLINE-S11).
   syncStylistMode(['draft','prose'].includes(state.mode)&&!!state.scene?.heads?.[state.mode]&&!author&&!canStop&&state.bufferOrigin!=='history'&&!(state.mode==='draft'&&outline));
-  const take=document.querySelector('#workspace-use-draft');take.hidden=state.mode!=='draft'||!state.scene?.heads.draft||state.bufferOrigin==='history'||author||outline;take.disabled=busy||isActive()||state.saving||state.dirty;  // R-49: in author mode the primary action itself
+  const take=document.querySelector('#workspace-use-draft');take.hidden=state.mode!=='draft'||!state.scene?.heads.draft||state.bufferOrigin==='history'||author||outline;take.disabled=busy||isActive()||state.saving||state.dirty||!!materialLoadReason(state,'primary');  // R-49: in author mode the primary action itself
   // #105: tab statuses follow the refreshed view even while the buffer keeps the author's text and revision.
   const live=liveScene(state.scene,state.view?.scenes);
   for(const b of document.querySelectorAll('#mode-tabs button')){

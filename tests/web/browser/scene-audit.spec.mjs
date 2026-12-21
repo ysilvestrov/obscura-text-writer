@@ -153,19 +153,31 @@ test('a late preview of another scene is dropped',async({page,request})=>{
   expect(decided.ok(),await decided.text()).toBeTruthy();
   const own=await scenePreview(request,fixture.story_id,fixture.second_id);
   expect(own.calls).not.toBe((await scenePreview(request,fixture.story_id,fixture.first_id)).calls);
+  // The first scene's preview is held until the second scene shows its own; then it answers late.
+  let release;const held=new Promise(resolve=>{release=resolve});
   let first=true;
   await page.route('**/audit/preview',async route=>{
     const body=route.request().postDataJSON();
-    if(first&&body.scene_id===fixture.first_id){first=false;await new Promise(resolve=>setTimeout(resolve,1500))}
+    if(first&&body.scene_id===fixture.first_id){first=false;await held}
     await route.continue();
   });
+  const ofFirst=sent=>sent.url().endsWith('/audit/preview')&&sent.postDataJSON().scene_id===fixture.first_id;
+  const asked=page.waitForRequest(ofFirst);
   await page.goto(`/stories/${fixture.story_id}?scene=${fixture.first_id}&material=prose`);
   await expect(page.locator('#scene-consistency-primary')).toBeVisible();
+  await asked;
   if(test.info().project.name==='mobile')await page.locator('#scene-select-mobile').selectOption(fixture.second_id);
   else await page.locator('#scene-list .scene-item').nth(1).click();
   await expect(page.locator('#scene-title')).toContainText('Вечір');
-  await page.waitForTimeout(2000);
-  await expect(page.locator('#scene-consistency .consistency-cost')).toHaveText(`Викликів: ${own.calls}`);
+  // WORKSPACE-TRANSITION §3: the second scene has prose, so the scene click keeps the Prose tab.
+  await expect(page.locator('#mode-tabs [data-mode="prose"]')).toHaveAttribute('aria-selected','true');
+  await expect(page.locator('#workspace-material')).toHaveAttribute('aria-busy','false');
+  const cost=page.locator('#scene-consistency .consistency-cost');
+  await expect(cost).toHaveText(`Викликів: ${own.calls}`);
+  const late=page.waitForEvent('requestfinished',ofFirst);
+  release();
+  await late;
+  await expect(cost).toHaveText(`Викликів: ${own.calls}`);
 });
 
 // MODEL-001: an auditor without saved settings runs on the editor's model; saving its form keeps a row of its own, with

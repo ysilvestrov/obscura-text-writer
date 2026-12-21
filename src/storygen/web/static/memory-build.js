@@ -253,7 +253,8 @@ export function installMemoryBuild({api,json,notice,document,state}){
     if(openOnLoad){openOnLoad=false;open()}
   }
   document.addEventListener('story-refreshed',loaded);
-  for(const name of ['workspace-run-state','workspace-run-pending'])document.addEventListener(name,()=>{if(dialog.open)sync()});
+  // WORKSPACE-TRANSITION §4: a dialog opened with the page waits for the material and comes back when it has loaded.
+  for(const name of ['workspace-run-state','workspace-run-pending','editor-state-changed'])document.addEventListener(name,()=>{if(dialog.open)sync()});
   if(state.view)loaded();
   renderMenu();
 }

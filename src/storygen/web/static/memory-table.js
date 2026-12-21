@@ -62,14 +62,16 @@ export function installMemoryTable({state,api,json,notice,refresh,loadBuffer}){
   let key=null,data=null,pending={},advanced=false,loading=false,rawText='',loadedSceneId=null,loadedMemoryId=null;
   const currentKey=()=>`${state.scene?.id}:${state.scene?.heads.memory||''}:${state.bufferEpoch}`;
   const emit=()=>document.dispatchEvent(new CustomEvent('editor-state-changed'));
-  const active=()=>state.mode==='memory'&&state.bufferOrigin!=='history'&&!advanced;
+  // WORKSPACE-TRANSITION: no table over the empty buffer of a memory that is loading or failed to load.
+  const shown=()=>state.mode==='memory'&&state.bufferOrigin!=='history'&&!state.loading&&!state.loadFailed;
+  const active=()=>shown()&&!advanced;
   function counts(shown){
     const enabled=data.rows.filter(row=>pending[row.claim_id]??row.forward).length;
     uiText(info,"textContent",()=>[diagnostic(data.reason)||t("m_8305b929daa9",{p0:(enabled),p1:(data.rows.length),p2:(shown)}),...(data.warnings||[]).map(diagnostic)].join(' '));
     if(!data.rows.length&&!data.reason)uiText(info,"textContent",()=>(t("m_48cdfb12cbf3")));
   }
   function controls(){
-    const visible=state.mode==='memory'&&state.bufferOrigin!=='history';panel.hidden=!visible;
+    const visible=shown();panel.hidden=!visible;
     state.memoryTableActive=visible&&!advanced;editor.visible(!(visible&&!advanced));
     tools.hidden=advanced;wrap.hidden=advanced;reviewBox.hidden=advanced;legend.hidden=advanced;
     uiText(toggle,"textContent",()=>(advanced?t("m_7a516601ed73"):t("m_41ebabe287dc")));
@@ -176,7 +178,7 @@ export function installMemoryTable({state,api,json,notice,refresh,loadBuffer}){
     finally{if(currentKey()===captured){loading=false;controls();}}
   }
   function update(){
-    if(state.mode!=='memory'||state.bufferOrigin==='history'){advanced=false;key=null;controls();return;}
+    if(!shown()){advanced=false;key=null;controls();return;}
     if(JSON.stringify(scenes().map(scene=>[scene.id,scene.position,scene.title]))!==sceneListKey){sceneOptions();draw();}
     controls();
     const editingSameJson=advanced&&state.scene.id===loadedSceneId&&state.scene.heads.memory===loadedMemoryId;
