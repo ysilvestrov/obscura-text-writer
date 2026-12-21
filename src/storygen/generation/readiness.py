@@ -354,7 +354,7 @@ def _preview(repo, request, view=None, spent=(), editor_waits=None):
             except StaleMaterial as stale:
                 if not separate_edit:raise
                 from ..memory.carry import stale_draft_behind_stop
-                raise stale_draft_behind_stop(view,scene.id,stale)
+                raise stale_draft_behind_stop(view,scene.id,stale,scene.heads.get('draft'))
             result['warnings']=context.context_warnings.copy()
             if stages[0]=='memory':
                 # R-49 (MANUSCRIPT-IMPORT-S16): what the memory model receives, from the sections of the first request.

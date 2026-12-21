@@ -1440,7 +1440,10 @@ def test_a_resumed_scene_run_keeps_its_text_for_a_stale_draft(tmp_path, workflow
     assert pending_preview(repo, run)['reason'] == expected
 
 
-PROSE_UNCHECKED = 'Сцена «{}»: прозу не перевірено — затвердьте відповідність завданню або прийміть прозу як авторську'
+# Only the approval: accepting the prose as the author's own or updating the brief would make the draft really stale.
+APPROVE_PROSE = ('Сцена «{}»: прозу не перевірено, тому чернетка вважається застарілою — затвердьте відповідність прози завданню, '
+                 'не змінюючи тексту')
+APPROVE_BRIEF = 'Сцена «{}»: завдання не перевірено, тому чернетка вважається застарілою — затвердьте завдання, не змінюючи його'
 
 
 def unapproved_book(tmp_path, edit_mode):
@@ -1466,9 +1469,9 @@ def test_a_draft_stale_through_unchecked_prose_names_each_scene_in_turn(tmp_path
     repo, story, scenes = unapproved_book(tmp_path, edit_mode)
     request = draft_edit(repo, story, scenes[3], way)
     first = preview(repo, request)
-    assert (first['ready'], first['reason'], 'can_confirm' in first) == (False, PROSE_UNCHECKED.format('Сцена 1'), False)
+    assert (first['ready'], first['reason'], 'can_confirm' in first) == (False, APPROVE_PROSE.format('Сцена 1'), False)
     approve_link(repo, story, scenes[1], 'prose')
-    assert preview(repo, request)['reason'] == PROSE_UNCHECKED.format('Сцена 2')
+    assert preview(repo, request)['reason'] == APPROVE_PROSE.format('Сцена 2')
     approve_link(repo, story, scenes[2], 'prose')
     last = preview(repo, request)
     assert (last['ready'], last['reason']) == after
@@ -1478,13 +1481,13 @@ def test_the_chat_names_the_unchecked_prose_of_a_stale_draft(tmp_path):
     repo, story, scenes = unapproved_book(tmp_path, 'diff')
     with pytest.raises(ValueError) as refused:
         stage_task(repo, scenes[3].id, 'edit')
-    assert str(refused.value) == PROSE_UNCHECKED.format('Сцена 1')
+    assert str(refused.value) == APPROVE_PROSE.format('Сцена 1')
 
 
 def test_the_context_panel_names_the_unchecked_prose_of_a_stale_draft(tmp_path):
     repo, story, scenes = unapproved_book(tmp_path, 'diff')
     shown = panel(repo, scenes[3], editor_source_head='draft', editor_source_version_id=repo.get_scene(scenes[3].id).heads['draft'])
-    assert (shown['available'], shown['reason']) == (False, PROSE_UNCHECKED.format('Сцена 1'))
+    assert (shown['available'], shown['reason']) == (False, APPROVE_PROSE.format('Сцена 1'))
 
 
 @WAYS
@@ -1496,7 +1499,9 @@ def test_a_draft_stale_through_its_own_unchecked_brief_names_the_brief(tmp_path,
     assert [(r.reason, r.version_id) for r in draft_reasons(repo, story, scenes[3])] == [
         ('source_stale', repo.get_scene(scenes[3].id).heads['brief'])]
     request = draft_edit(repo, story, scenes[3], way)
-    assert preview(repo, request)['reason'] == BRIEF_UNCHECKED.replace('{p0}', 'Сцена 3')
+    assert preview(repo, request)['reason'] == APPROVE_BRIEF.format('Сцена 3')
+    approve_link(repo, story, scenes[3], 'brief')
+    assert draft_reasons(repo, story, scenes[3]) == []
 
 
 @WAYS
@@ -1525,6 +1530,16 @@ def test_a_draft_stale_through_unchecked_prose_keeps_its_text_while_the_carry_mo
     repo, story, scenes = failed_book(tmp_path, 4)
     editor_role(repo, story, 'diff')
     assert preview(repo, draft_edit(repo, story, scenes[3], way))['reason'] == expected
+
+
+@pytest.mark.parametrize('text,expected', [
+    (APPROVE_BRIEF.format('Ранок'), 'Scene “Ранок”: the brief has not been checked, so the draft counts as outdated — approve the brief '
+                                    'without changing it'),
+    (APPROVE_PROSE.format('Ранок'), 'Scene “Ранок”: the prose has not been checked, so the draft counts as outdated — approve that the '
+                                    'prose matches the brief without changing the text'),
+])
+def test_the_approvals_of_a_stale_draft_have_both_texts(text, expected):
+    assert (diagnostic(text, 'uk'), diagnostic(text, 'en')) == (text, expected)
 
 
 def test_the_refusal_of_a_moving_carry_names_this_action():

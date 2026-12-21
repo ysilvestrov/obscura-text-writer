@@ -13,6 +13,12 @@ CARRY_MISSING = 'Записи сцени посилаються на тверд�
 CARRY_BLOCKED = 'Перенос пам’яті зупинився на сцені «{p0}»: ця дія чекає, доки ви створите нову пам’ять тієї сцени або перебудуєте пам’ять від неї'
 STALE_DRAFT_BLOCKED = ('Чернетка застаріла, а нову не створити, поки перенос пам’яті стоїть на сцені «{p0}». Створіть нову пам’ять '
                        'тієї сцени. Надалі редагуйте від останньої сцени до першої.')
+# A draft behind the stop that is stale only through an unchecked link: approving is the only action that keeps it.
+APPROVE_FOR_DRAFT = {
+    'brief': 'Сцена «{p0}»: завдання не перевірено, тому чернетка вважається застарілою — затвердьте завдання, не змінюючи його',
+    'prose': ('Сцена «{p0}»: прозу не перевірено, тому чернетка вважається застарілою — затвердьте відповідність прози завданню, '
+              'не змінюючи тексту'),
+}
 ACTIVE = frozenset({'queued', 'running', 'pause_requested', 'cancellation_requested'})
 STALLED = frozenset({'paused', 'failed', 'interrupted'})
 MAX_CHAIN = 200
@@ -226,22 +232,30 @@ def _source_to_approve(view, reason):
     return source if causes and causes <= {'link_unchecked', 'link_discrepancy'} else None
 
 
-def stale_draft_behind_stop(view, scene_id: str, refused) -> ValueError:
+def stale_draft_behind_stop(view, scene_id: str, refused, draft_id: str | None = None) -> ValueError:
     """EDITOR-CARRY (amendment 1, point 5): what a separate editor says instead of `refused` (a `StaleMaterial`) when it is
     the scene's stale draft and the carry is stopped before the scene. No new draft can be made there, but a draft stale only
-    through links the author can approve needs none: the refusal then names the first such source in book order. Any other
-    material keeps its own refusal."""
+    through links the author can approve needs none: the refusal then names the first such source in book order and only
+    its approval. `draft_id` — the draft a single edit works on: its prose mode reads the brief first, so an unchecked brief
+    is refused for that draft. Any other material keeps its own refusal."""
     from ..generation.context import stale_material_message
     from ..storage.link_records import LINKS
     from ..storage.snapshots import HEAD_LINK, freshness
     ref = refused.ref
-    title = editor_stop_title(view, scene_id) if ref.kind == 'draft' and ref.stale and ref.complete else None
+    draft = ref if ref.kind == 'draft' and ref.stale and ref.complete else None
+    if ref.kind == 'brief' and draft_id:
+        draft = view.versions.get(draft_id)
+    title = editor_stop_title(view, scene_id) if draft is not None else None
     if title is None:
         return refused
-    sources = [_source_to_approve(view, reason) for reason in freshness(view, ref.id).reasons]
+    sources = [_source_to_approve(view, reason) for reason in freshness(view, draft.id).reasons]
     if sources and None not in sources:
         first = min(sources, key=lambda source: (view.scenes[source.scene_id].position, LINKS.index(HEAD_LINK[source.kind])))
-        return ValueError(stale_material_message(view, first))
+        discrepancy = any(cause.reason == 'link_discrepancy' for cause in freshness(view, first.id).reasons)
+        text = None if discrepancy else APPROVE_FOR_DRAFT.get(HEAD_LINK[first.kind])
+        return ValueError(text.replace('{p0}', view.scenes[first.scene_id].title) if text else stale_material_message(view, first))
+    if draft is not ref:
+        return refused
     return ValueError(STALE_DRAFT_BLOCKED.replace('{p0}', title))
 
 
