@@ -130,8 +130,9 @@ def _select_memory_section(selector,sections,measured,measure,fits,settings):
     return best[0],best[1],steps,best[2]
 
 
-def make_context(repo,story,scene,stage,settings,sections,refs,fragments=None,accepted_prose_ids=(),memory_metrics=None,context_warnings=None,memory_provenance=(),accepted_memory_ids=(),memory_selector=None,memory_narrower=None,rating_guard=True):
-    """`rating_guard=False` is for a context no model receives (IMPORT-DOCX proposal): no `enforce_rating`, and no note
+def make_context(repo,story,scene,stage,settings,sections,refs,fragments=None,accepted_prose_ids=(),memory_metrics=None,context_warnings=None,memory_provenance=(),accepted_memory_ids=(),memory_selector=None,memory_narrower=None,rating_guard=True,accepted_journal=None):
+    """`accepted_journal`: the previous memory of a consented prose edit, for the same-day selectors of the snapshot.
+    `rating_guard=False` is for a context no model receives (IMPORT-DOCX proposal): no `enforce_rating`, and no note
     about what the Stylist does in an outline-mode scene."""
     if hasattr(repo, 'context_view'):
         repo=repo.context_view(story.id)
@@ -154,7 +155,7 @@ def make_context(repo,story,scene,stage,settings,sections,refs,fragments=None,ac
         if note:warnings.append(note)
     if prompt_id and stage=='draft' and fragments.get('draft_variant')=='outline':
         warnings.append(OUTLINE_CUSTOM_PROMPT_WARNING)
-    return _finish_context(repo,story,scene,stage,settings,sections,refs,fragments,system,warnings,accepted_prose_ids,memory_metrics,memory_provenance,accepted_memory_ids,memory_selector,memory_narrower)
+    return _finish_context(repo,story,scene,stage,settings,sections,refs,fragments,system,warnings,accepted_prose_ids,memory_metrics,memory_provenance,accepted_memory_ids,memory_selector,memory_narrower,accepted_journal)
 
 
 def stage_system_text(repo,story,scene,stage,settings,fragments: dict,refs: list) -> str:
@@ -200,7 +201,7 @@ def stage_system_text(repo,story,scene,stage,settings,fragments: dict,refs: list
     return system
 
 
-def _finish_context(repo,story,scene,stage,settings,sections,refs,fragments,system,warnings,accepted_prose_ids,memory_metrics,memory_provenance,accepted_memory_ids,memory_selector,memory_narrower):
+def _finish_context(repo,story,scene,stage,settings,sections,refs,fragments,system,warnings,accepted_prose_ids,memory_metrics,memory_provenance,accepted_memory_ids,memory_selector,memory_narrower,accepted_journal=None):
     from ..providers.requests import generation_request
     from ..token_budget.service import token_estimate
     from .context_metrics import request_breakdown
@@ -246,7 +247,7 @@ def _finish_context(repo,story,scene,stage,settings,sections,refs,fragments,syst
     # PERF-001: kind and stale only, so no deep copy (the stale call order is the one of get_version).
     accepted_stale=[id for id in dict.fromkeys(accepted_prose_ids) if id in refs and (pair:=version_and_stale(repo,id))[1] and pair[0].kind in {'edited','manual'}]
     # PERF-001: one dependency snapshot serves the fingerprint and the context (it was built twice, identically).
-    snapshot=build_dependency_snapshot(repo,scene.id if scene else None,stage,settings,refs)
+    snapshot=build_dependency_snapshot(repo,scene.id if scene else None,stage,settings,refs,accepted_journal)
     fingerprint=hashlib.sha256(json.dumps({'system':system,'user':user,'settings':settings.model_dump(exclude={'low_rating_variant','edit_pass_limit'}),'refs':refs,'accepted_stale_prose_ids':accepted_stale,'order':snapshot.scene_order},ensure_ascii=False,sort_keys=True).encode()).hexdigest()
     from ..dependency_models import MemoryReuseApproval
     snapshot.memory_provenance=[MemoryReuseApproval.model_validate(p) for p in memory_provenance]
@@ -379,7 +380,7 @@ def _refuse_outline(repo,version_id):
 
 
 def build_context(repo,scene_id: str,stage: str,settings: RoleSettings,*,editor_source_id: str | None=None,memory_approval: str | None=None,view=None,draft_variant: str | None=None) -> ContextBundle:
-    if memory_approval is not None and stage!='memory':
+    if memory_approval is not None and stage not in {'memory','edit'}:
         raise ValueError('Підтвердження пам’яті дозволено лише для її оновлення')
     outline=draft_variant=='outline'
     if outline and stage!='draft':
@@ -403,6 +404,9 @@ def build_context(repo,scene_id: str,stage: str,settings: RoleSettings,*,editor_
     if stage=='edit':
         from .outline_edit import editor_settings_for
         settings=editor_settings_for(scene,settings)  # SCENE-OUTLINE-S06: the edit branch below depends on edit_mode
+        if memory_approval is not None and settings.edit_mode!='prose':
+            from ..memory.reuse import EditorApprovalChanged
+            raise EditorApprovalChanged()  # EDITOR-CARRY: this editor reads no memory, so there is nothing to consent to
     from ..characters.context import validate_scene_participants
     validate_scene_participants(repo,story,scene)
     scenes=repo.list_scenes(story.id)
@@ -506,10 +510,15 @@ def build_context(repo,scene_id: str,stage: str,settings: RoleSettings,*,editor_
         from ..memory.future import future_section
         future=future_section(repo,story,scene,language,settings.max_input_chars//8)  # SERIES-S10
         if future:sections.append(future)
-    from ..memory.reuse import provenance_before, provenance_warnings
-    inherited_provenance=provenance_before(repo,scene.id)
+    from ..memory.reuse import memory_for_editor, provenance_before, provenance_warnings
+    accepted_journal,accepted_memory_ids=None,[]
+    if memory_approval is not None:
+        # EDITOR-CARRY: only a prose edit gets here; the author consented to exactly this old memory.
+        accepted_journal,review,inherited_provenance=memory_for_editor(repo,scene.id,memory_approval)
+        accepted_memory_ids=[review['memory_id']]
+    else:inherited_provenance=provenance_before(repo,scene.id)
     warnings.extend(provenance_warnings(inherited_provenance))
-    past,source_numbers,hidden,forwarded,tracked,names,projection=memory_projection(repo,story,scene,scenes,language)
+    past,source_numbers,hidden,forwarded,tracked,names,projection=memory_projection(repo,story,scene,scenes,language,past=accepted_journal)
     memory_header=label('memory_header',language)+'\n'
     memory_index=len(sections)
     no_memory=projection.metrics.get('projection_version')=='flashback-none'
@@ -567,4 +576,4 @@ def build_context(repo,scene_id: str,stage: str,settings: RoleSettings,*,editor_
             _refuse_outline(repo,version_id)
             fragments['copyedit_draft_id']=version_id
         add(label('head_'+head,language),version_id)
-    return make_context(repo,story,scene,stage,settings,sections,refs,fragments,accepted_prose_ids=past.source_prose_ids,memory_metrics=projection.metrics,context_warnings=warnings,memory_provenance=inherited_provenance,memory_selector=memory_selector)
+    return make_context(repo,story,scene,stage,settings,sections,refs,fragments,accepted_prose_ids=past.source_prose_ids,memory_metrics=projection.metrics,context_warnings=warnings,memory_provenance=inherited_provenance,accepted_memory_ids=accepted_memory_ids,memory_selector=memory_selector,accepted_journal=accepted_journal)

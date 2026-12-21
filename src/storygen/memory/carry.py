@@ -158,8 +158,9 @@ def carry_refused(view, scene_id: str) -> CarryRefused:
     return CarryRefused(text, 'carry_pending' if text == CARRY_PENDING else 'carry_blocked')
 
 
-def carry_refusal(view, scene_id: str) -> str:
-    """The refusal text for a scene that waits: the failed scene it waits for, or «Пам’ять переноситься»."""
+def blocked_scene_title(view, scene_id: str) -> str | None:
+    """The title of the scene the carry stopped at, when the scene (or the one its memory extends) waits for it; None when
+    nothing waits or the carry still moves."""
     states = carry_states(view)
     scene = view.scenes.get(scene_id)
     candidates = [scene_id]
@@ -169,8 +170,14 @@ def carry_refusal(view, scene_id: str) -> str:
     for candidate in candidates:
         blocker = carry_blocker(view, candidate) if states.get(candidate) == 'pending' else None
         if blocker:
-            return CARRY_BLOCKED.replace('{p0}', view.scenes[blocker].title)
-    return CARRY_PENDING
+            return view.scenes[blocker].title
+    return None
+
+
+def carry_refusal(view, scene_id: str) -> str:
+    """The refusal text for a scene that waits: the failed scene it waits for, or «Пам’ять переноситься»."""
+    title = blocked_scene_title(view, scene_id)
+    return CARRY_PENDING if title is None else CARRY_BLOCKED.replace('{p0}', title)
 
 
 def carry_state(view, scene_id: str) -> CarryState | None:

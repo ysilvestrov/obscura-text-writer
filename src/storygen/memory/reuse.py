@@ -10,7 +10,18 @@ class MemoryApprovalRequired(ValueError):
         self.review=review
 
 
-def _candidate(view,scene_id):
+APPROVAL_CHANGED='Дані змінилися після підтвердження пам’яті; перегляньте їх заново'
+
+
+class EditorApprovalChanged(ValueError):
+    """EDITOR-CARRY: the consent of a prose edit is not for the memory and prose it would read now; no call is made."""
+    def __init__(self):
+        super().__init__(APPROVAL_CHANGED)
+
+
+def _candidate(view,scene_id,editor=False):
+    """`editor`: a memory that waits for the carry is returned for the author's consent instead of refused; the caller
+    decides whether the consent may be offered (the link reason is the same for a moving and a stopped carry)."""
     scene=view.get_scene(scene_id)
     from .previous import previous_memory, read_previous_journal
     before=previous_memory(view,scene)  # MergeRequired (a ValueError) when a merge point has no usable merge
@@ -31,7 +42,7 @@ def _candidate(view,scene_id):
     owner_ok=ref.kind=='memory_merge' and ref.scene_id is None if before.merge_key else ref.kind=='memory' and ref.scene_id==previous[-1].id
     if not owner_ok or ref.story_id!=scene.story_id or not ref.complete:
         raise ValueError('Попередня пам’ять незавершена або належить іншій сцені')
-    if ref.stale and not before.merge_key and hasattr(view,'freshness_cache'):
+    if not editor and ref.stale and not before.merge_key and hasattr(view,'freshness_cache'):
         # MEMORY-CARRY: a previous memory still to be carried, or one the carry could not apply, is not extended; the
         # refusal names the scene and what the author can do.
         from ..storage.links import link_state
@@ -89,12 +100,38 @@ def _candidate(view,scene_id):
 def memory_for_update(view,scene_id,approval=None):
     journal,review,provenance,needs_confirmation=_candidate(view,scene_id)
     if approval is not None and (not needs_confirmation or review['fingerprint']!=approval):
-        raise ValueError('Дані змінилися після підтвердження пам’яті; перегляньте їх заново')
+        raise ValueError(APPROVAL_CHANGED)
     if needs_confirmation:
         if approval is None:raise MemoryApprovalRequired(review)
         provenance=[*provenance,review]
         return journal,review,provenance
     return journal,None,provenance
+
+
+def _editor_candidate(view,scene_id):
+    """(journal, review or None, provenance) for the prose editor. The fingerprint covers what the consent is about: the old
+    memory and the earlier prose, not the edited scene itself."""
+    journal,review,provenance,needs_confirmation=_candidate(view,scene_id,editor=True)
+    if not needs_confirmation:return journal,None,provenance
+    peek=getattr(view,'peek_version',view.get_version)
+    baseline={'scene_id':review['scene_id'],'memory_id':review['memory_id'],'memory_sha256':peek(review['memory_id']).sha256,
+              'sources':[[old,peek(old).sha256,current,peek(current).sha256]
+                         for old,current in zip(review['source_prose_ids'],review['current_source_prose_ids'])]}
+    fingerprint=hashlib.sha256(json.dumps(baseline,sort_keys=True).encode()).hexdigest()
+    return journal,{**review,'fingerprint':fingerprint},provenance
+
+
+def editor_memory_review(view,scene_id):
+    """EDITOR-CARRY: what the author confirms before a prose edit over the old memory; None when nothing needs a consent."""
+    return _editor_candidate(view,scene_id)[1]
+
+
+def memory_for_editor(view,scene_id,approval):
+    """(journal, review, provenance with the review) for a prose edit the author consented to; only the fingerprint is
+    compared, so a new carry in the queue does not void the consent."""
+    journal,review,provenance=_editor_candidate(view,scene_id)
+    if review is None or review['fingerprint']!=approval:raise EditorApprovalChanged()
+    return journal,review,[*provenance,review]
 
 
 def journal_for_read(view,scene_id):

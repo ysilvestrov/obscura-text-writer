@@ -43,7 +43,10 @@ def build_dependency_snapshot(
     stage: str,
     settings,
     input_refs: list[str],
+    journal=None,
 ) -> DependencySnapshot:
+    """`journal`: the previous memory the request was built on when the author consented to it (EDITOR-CARRY); without it the
+    same-day selectors read the memory themselves."""
     story = view.get_story(view.story.id)
     scene = view.get_scene(scene_id) if scene_id else None
     scenes = view.list_scenes(story.id)
@@ -125,7 +128,7 @@ def build_dependency_snapshot(
             head(scene, name)
         # CONTEXT-002-S05: these stages see «ЗМІНИВСЯ ДЕНЬ», so a change of the parsed day is a change of their input.
         memory_core_selectors(view,story,scene,scenes,select)
-        same_day_selectors(view,story,scene,scenes,select,selectors)
+        same_day_selectors(view,story,scene,scenes,select,selectors,journal)
     if scope in SERIES_SCOPES:
         from ..memory.series_start import scene_series_start
         start = scene_series_start(story, scenes, scene)
@@ -257,7 +260,7 @@ def character_names_selector(view,story,scene,scenes,select):
         select('scene',scene.id,'character_names',value)
 
 
-def same_day_selectors(view,story,scene,scenes,select,selectors):
+def same_day_selectors(view,story,scene,scenes,select,selectors,journal=None):
     """CONTEXT-002-S08: the day of each scene that set a clothing value of a tracked character dates the «earlier this day»
     hint, so a change of that day is a change of the writing input. Snapshots taken before carry none and stay fresh."""
     from ..book.lineage import previous_scenes
@@ -270,8 +273,9 @@ def same_day_selectors(view,story,scene,scenes,select,selectors):
     if not earlier:return
     tracked=scene_tracked(story,core_cards(view,story),scenes,scene)
     if not tracked:return
-    try:journal=journal_before(view,scene.id)
-    except ValueError:return  # memory awaiting confirmation: the writing context has no core to date either
+    if journal is None:
+        try:journal=journal_before(view,scene.id)
+        except ValueError:return  # memory awaiting confirmation: the writing context has no core to date either
     have={s.owner_id for s in selectors if s.kind=='scene' and s.field=='memory_day_key'}
     for id in same_day_source_ids(journal,tracked):
         owner=earlier.get(view.get_version(id).scene_id)
