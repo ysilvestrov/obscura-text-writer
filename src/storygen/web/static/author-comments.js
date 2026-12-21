@@ -22,7 +22,7 @@ export function mountAuthorComments({host,state,editor,api,notice,document}){
   actions.append(save,cancel,remove);popup.append(title,quote,inputLabel,input,error,actions,node('p','comments.save_help'));document.body.append(popup);
   let context=null,loading=false,ready=false,locked=false,epoch=0,revision=0,baseline='',lastWorking='',instructions=new Map(),mutating=false;
   let popupId=null,candidate=null,popupChanged=false,popupOriginal='';
-  const active=()=>state.mode==='draft'&&state.bufferOrigin!=='history'&&!!state.scene;
+  const active=()=>state.mode==='draft'&&!['history','loading','failed'].includes(state.bufferOrigin)&&!!state.scene;
   const key=()=>state.scene?.id+':'+(editor.identity().version_id||'-');
   const capturePayload=()=>notePayload(general.value,instructions,editor.captureComments());
   function dirty(){return ready&&(editor.isDirty()||notesFingerprint(capturePayload())!==baseline||popupChanged);}

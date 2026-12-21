@@ -26,7 +26,7 @@ export function ghostLinkRefusal({hasDraft,history,dirty,saving,headDraft,expect
 
 // After an awaited request the buffer must still be this scene's clean current draft, or the mode opens over another scene.
 export function sameDraftBuffer(sceneId,state){
-  return !!state?.scene&&state.scene.id===sceneId&&state.mode==='draft'&&state.bufferOrigin!=='history'&&!state.dirty&&!state.saving;
+  return !!state?.scene&&state.scene.id===sceneId&&state.mode==='draft'&&!['history','loading','failed'].includes(state?.bufferOrigin)&&!state.dirty&&!state.saving;
 }
 
 // A reload or a bookmark must not open the mode again.

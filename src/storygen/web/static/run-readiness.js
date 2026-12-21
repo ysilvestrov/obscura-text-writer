@@ -1,6 +1,14 @@
 import {t,msg,labelEntries,getLocale,uiText,uiAttr,uiHTML,diagnostic} from './i18n.js';
 import {needsKey} from './provider-key.js';
-export function operationReason(state,operation){
+// WORKSPACE-TRANSITION (spec §2 п. 6, §4): actions whose request carries the current scene's id.
+export const SCENE_OPERATIONS=new Set(['brief','draft','memory','edit_loop','scene','remaining','audit','rebuild_memory','primary','evaluate']);
+// While the material loads every action waits; after a failed load only the actions on the current scene do.
+export function materialLoadReason(state,name){
+  if(state?.loading)return t('workspace.loading_reason');
+  return state?.loadFailed&&SCENE_OPERATIONS.has(name)?t('workspace.load_failed'):'';
+}
+export function operationReason(state,operation,name){
+  const load=materialLoadReason(state,name);if(load)return load;
   if(state.assistedReview)return t("rewrite.resolve_first");
   if(state.saving)return t("m_cbac60d6d919");
   if(state.dirty)return t("m_a4c2e86ecc1a");

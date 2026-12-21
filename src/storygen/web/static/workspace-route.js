@@ -8,7 +8,7 @@ import {invokeWorkspaceCommand} from './workspace-commands.js';
 import {performPrimary,primaryAction,authorMode} from './workspace-state.js';
 import {sendsText} from './memory-sends.js';
 import {compactBudgetText} from './workspace-links.js';
-import {editorLoopOperation,chatStepReason} from './run-readiness.js';
+import {editorLoopOperation,chatStepReason,materialLoadReason} from './run-readiness.js';
 import {installRunJump} from './run-jump.js';
 import {installWorkspaceFocus} from './workspace-focus.js';
 import {installDraftVariantMenu,outlineHead} from './draft-variant.js';
@@ -52,7 +52,7 @@ function render(){
   const panel=document.querySelector('#copyedit-panel');panel.hidden=!review;
   const details=panel.querySelector('details');if(review&&details)details.open=true;
   const action=primaryAction(state);
-  let reason=!state.scene?t("m_f0f1417db6de"):state.saving?t("m_51204171ac66"):busy?t("m_4f6a901d08c4"):isActive()?t("m_9fafcde1c64a"):state.characterDirty?t("m_c2fa0cfd122f"):state.bufferOrigin==='history'?t("m_33cea90c8873"):'';
+  let reason=!state.scene?t("m_f0f1417db6de"):materialLoadReason(state,'primary')||(state.saving?t("m_51204171ac66"):busy?t("m_4f6a901d08c4"):isActive()?t("m_9fafcde1c64a"):state.characterDirty?t("m_c2fa0cfd122f"):state.bufferOrigin==='history'?t("m_33cea90c8873"):'');
   if(state.pendingBrief)reason=reason||t('brief.accept_first');
   if(review)reason=reason||(state.reviewAvailability?.ready?'':state.reviewAvailability?.reason||t("m_0dcb6302f894"));
   if(state.mode==='memory')reason=reason||(!state.scene?.heads.memory?t("m_4c7c76c265f9"):state.workspaceMaterials?.memory?.stale?t("m_a304be958559"):'');
@@ -100,7 +100,7 @@ function render(){
   const outline=outlineHead(state),badge=document.querySelector('#workspace-outline-badge');if(badge)badge.hidden=!(state.mode==='draft'&&outline&&state.bufferOrigin!=='history');
   // STYLIST-MODE-S01/S04: next to the edit action of the draft and prose steps; an outline head has no edit (SCENE-OUTLINE-S11).
   syncStylistMode(!materialPending&&['draft','prose'].includes(state.mode)&&!!state.scene?.heads?.[state.mode]&&!author&&!canStop&&state.bufferOrigin!=='history'&&!(state.mode==='draft'&&outline));
-  const take=document.querySelector('#workspace-use-draft');take.hidden=state.mode!=='draft'||!state.scene?.heads.draft||state.bufferOrigin==='history'||author||outline;take.disabled=busy||isActive()||state.saving||state.dirty;  // R-49: in author mode the primary action itself
+  const take=document.querySelector('#workspace-use-draft');take.hidden=state.mode!=='draft'||!state.scene?.heads.draft||state.bufferOrigin==='history'||author||outline;take.disabled=busy||isActive()||state.saving||state.dirty||!!materialLoadReason(state,'primary');  // R-49: in author mode the primary action itself
   // #105: tab statuses follow the refreshed view even while the buffer keeps the author's text and revision.
   const live=liveScene(state.scene,state.view?.scenes);
   for(const b of document.querySelectorAll('#mode-tabs button')){

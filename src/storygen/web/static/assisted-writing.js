@@ -20,7 +20,7 @@ if(host&&reviewHost){
   // R-49: a «Пишу сам» story has no rewrite by the writer model (the server refuses it, WRITING-MODE-S05).
   // WRITING-MODE-S11: a book the chat writes has no rewrite here until its writer model is set (no «model unknown» line).
   const chatOnly=()=>state.view?.story?.writing_mode==='chat'&&writerMissing;
-  const active=()=>state.mode==='draft'&&state.bufferOrigin!=='history'&&!!state.scene&&state.view?.story?.writing_mode!=='author'&&!chatOnly();
+  const active=()=>state.mode==='draft'&&!['history','loading','failed'].includes(state.bufferOrigin)&&!!state.scene&&state.view?.story?.writing_mode!=='author'&&!chatOnly();
   function sync(){
     host.hidden=reviewHost.hidden=!active();
     const warnings=rewriteWarnings;

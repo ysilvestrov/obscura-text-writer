@@ -66,7 +66,7 @@ function render(){
   // One attr:title binding with the template and brief-editor (uiAttr), so a language switch keeps the last writer;
   // a brief form that blocks Save owns the title (brief-editor.js) and is not overwritten here.
   if(kind==='gone'){saveButton.disabled=true;uiAttr(saveButton,'title',()=>`${t('m_bf610d493cb4')}\n${t('sync.trashed')}`)}
-  else{if(!saveButton.dataset.briefBlocked)uiAttr(saveButton,'title',()=>t('m_bf610d493cb4'));if(lastKind==='gone')saveButton.disabled=state.saving||['history','blueprint','review'].includes(state.mode)}
+  else{if(!saveButton.dataset.briefBlocked)uiAttr(saveButton,'title',()=>t('m_bf610d493cb4'));if(lastKind==='gone')saveButton.disabled=state.saving||!!state.loading||!!state.loadFailed||['history','blueprint','review'].includes(state.mode)}
   lastKind=kind;
 }
 // Blueprint and history buffers are not materials of their own: the newer version opens in the plan.

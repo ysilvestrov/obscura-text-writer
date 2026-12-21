@@ -44,7 +44,8 @@ test('restricted storage still restores the current URL',async({page,request})=>
   await page.addInitScript(()=>Object.defineProperty(window,'localStorage',{get(){throw new DOMException('blocked','SecurityError');}}));
   await page.goto(`/stories/${fixture.story_id}?scene=${fixture.scene_id}&material=prose`);
   await expect(page.locator('#mode-tabs [data-mode="prose"]')).toHaveAttribute('aria-selected','true');
-  await page.locator('#mode-tabs [data-mode="draft"]').click();await expect(page.locator('#mode-tabs [data-mode="draft"]')).toHaveAttribute('aria-selected','true');await page.reload();
+  // The URL names the draft once it has loaded (spec §2 п. 5), not when its tab turns active.
+  await page.locator('#mode-tabs [data-mode="draft"]').click();await opened(page,'draft');await page.reload();
   await expect(page.locator('#mode-tabs [data-mode="draft"]')).toHaveAttribute('aria-selected','true');
 });
 
@@ -207,4 +208,56 @@ test('a scene removed elsewhere falls back to the plan, not to the material the 
   await expect(page.locator('#scene-title')).toHaveText('Зорі над парком');
   await opened(page,'plan');
   await expect(page.locator('#editor')).toHaveValue('Сцена 1: Зорі над парком\nДії: Лєра дивиться на зорі.');
+});
+
+// WORKSPACE-TRANSITION (spec §2 п. 6, §4): actions wait while the material loads (the browser tests run in English); the author comments of the target draft,
+// which load on their own, do not turn Save back on over the empty buffer.
+test('actions and Save stay off while the draft of another scene loads',async({page,request})=>{
+  const fixture=await(await request.post('/test-fixture')).json();
+  const second=await(await request.post(`/api/stories/${fixture.story_id}/scenes`,{data:{title:'Друга сцена',beats:'Прогулянка.'}})).json();
+  await addDraft(request,second.id,'Друга чернетка.');
+  const listed=(await(await request.get(`/api/scenes/${second.id}/versions`)).json()).versions.length;
+  await page.goto(`/stories/${fixture.story_id}?scene=${fixture.scene_id}&material=draft`);await opened(page,'draft');
+  const view=page.locator('#version-panel button').filter({hasText:/^View version$/});
+  await expect(view).toBeEnabled();
+  const inFlight=new Set(),comments=[];
+  page.on('request',r=>{inFlight.add(r.url());if(new URL(r.url()).pathname===`/api/scenes/${second.id}/comments`)comments.push(r.url())});for(const event of ['requestfinished','requestfailed'])page.on(event,r=>inFlight.delete(r.url()));
+  let release;const held=new Promise(resolve=>{release=resolve});
+  await page.route('**/api/versions/*',async route=>{await held;await route.continue()});
+  try{
+    await chooseScene(page,1);
+    await expect(page.locator('#workspace-material')).toHaveAttribute('aria-busy','true');
+    // The target scene's history list arrives while its material is held.
+    await expect(page.locator('#history-version option')).toHaveCount(listed);
+    // Every other request of the switch (the history list, the draft's author comments) has answered.
+    await expect.poll(()=>[...inFlight].filter(url=>!/\/api\/versions\/[^/]+$/.test(new URL(url).pathname))).toEqual([]);
+    // The author comments of the target draft wait for its text: nothing to attach them to yet.
+    expect(comments).toEqual([]);
+    await expect(page.locator('#save-text')).toBeDisabled();
+    await expect(page.locator('#workspace-primary')).toBeDisabled();
+    await expect(page.locator('#workspace-hint')).toHaveText('The material is loading');
+    await expect(view).toBeDisabled();
+    await expect(view).toHaveAttribute('title','The material is loading');
+    release();
+    await opened(page,'draft');
+    await expect(page.locator('.ProseMirror')).toHaveText('Друга чернетка.');
+    await expect.poll(()=>comments.length).toBe(1);
+    await expect(page.locator('#save-text')).toBeEnabled();
+    await expect(view).toBeEnabled();
+    await expect(page.locator('#workspace-hint')).not.toHaveText('The material is loading');
+  }finally{release();await page.unrouteAll({behavior:'wait'})}
+});
+
+test('after a failed load the scene actions stay off and the history works',async({page,request})=>{
+  const fixture=await(await request.post('/test-fixture')).json();
+  await page.route('**/api/versions/*',route=>route.fulfill({status:500,json:{detail:'Synthetic load failure'}}));
+  try{
+    await page.goto(`/stories/${fixture.story_id}?scene=${fixture.scene_id}&material=draft`);
+    await expect(page.locator('#workspace-material .material-load-failure')).toBeVisible();
+    await page.waitForLoadState('networkidle');
+    await expect(page.locator('#save-text')).toBeDisabled();
+    await expect(page.locator('#workspace-primary')).toBeDisabled();
+    await expect(page.locator('#workspace-hint')).toHaveText('The material did not load');
+    await expect(page.locator('#version-panel button').filter({hasText:/^View version$/})).toBeEnabled();
+  }finally{await page.unrouteAll({behavior:'wait'})}
 });

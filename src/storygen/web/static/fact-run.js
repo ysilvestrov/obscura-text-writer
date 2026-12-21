@@ -144,7 +144,8 @@ export function installFactRun({api,json,notice,refresh,document,state}){
     const target=opener?.isConnected===false?document.querySelector('#story-menu-toggle'):opener;target?.focus();
   });
   document.addEventListener('story-refreshed',renderMenu);
-  for(const event of ['workspace-run-state','workspace-run-pending','workspace-readiness'])document.addEventListener(event,()=>{if(dialog.open)sync()});
+  // WORKSPACE-TRANSITION §4: the dialog waits while the material loads and comes back when it has loaded.
+  for(const event of ['workspace-run-state','workspace-run-pending','workspace-readiness','editor-state-changed'])document.addEventListener(event,()=>{if(dialog.open)sync()});
   installed={open};
   if(state.view)renderMenu();
 }

@@ -17,7 +17,7 @@ if(entry&&root){
   const btn=(render,onclick,className='secondary')=>{const b=el('button',className,render);b.type='button';b.onclick=onclick;return b;};
 
   // Entry next to the draft.
-  const active=()=>state.mode==='draft'&&state.bufferOrigin!=='history'&&!!state.scene?.heads?.draft;
+  const active=()=>state.mode==='draft'&&!['history','loading','failed'].includes(state.bufferOrigin)&&!!state.scene?.heads?.draft;
   const headDraft=()=>state.workspaceMaterials?.draft;
   const resumable=()=>!!(state.scene&&model.findSession(storage,state.scene.id));
   const start=btn(()=>t(resumable()?'ghost.resume':'ghost.start'),()=>void open(),'secondary ghost-start');
@@ -234,7 +234,7 @@ if(entry&&root){
     clearGhostLink();
     const waitForDraft=()=>{
       if(state.scene&&state.scene.id!==link.sceneId){document.removeEventListener('editor-state-changed',waitForDraft);return;}
-      if(state.scene?.id!==link.sceneId||state.mode!=='draft'||state.saving)return;
+      if(state.scene?.id!==link.sceneId||state.mode!=='draft'||state.saving||state.loading||state.loadFailed)return;
       document.removeEventListener('editor-state-changed',waitForDraft);
       const headDraft=state.scene.heads?.draft||null;
       const reason=ghostLinkRefusal({hasDraft:!!headDraft,history:state.bufferOrigin==='history',dirty:state.dirty,saving:state.saving,

@@ -46,6 +46,9 @@ assert.equal(g.sameDraftBuffer('s1',buffer),true);
 assert.equal(g.sameDraftBuffer('s1',{...buffer,scene:{id:'s2'}}),false);
 assert.equal(g.sameDraftBuffer('s1',{...buffer,mode:'plan'}),false);
 assert.equal(g.sameDraftBuffer('s1',{...buffer,bufferOrigin:'history'}),false);
+// WORKSPACE-TRANSITION: an empty buffer that is loading, or did not load, is not the scene's draft.
+assert.equal(g.sameDraftBuffer('s1',{...buffer,bufferOrigin:'loading'}),false);
+assert.equal(g.sameDraftBuffer('s1',{...buffer,bufferOrigin:'failed'}),false);
 assert.equal(g.sameDraftBuffer('s1',{...buffer,dirty:true}),false);
 assert.equal(g.sameDraftBuffer('s1',{...buffer,saving:true}),false);
 assert.equal(g.sameDraftBuffer('s1',{...buffer,scene:null}),false);

@@ -128,3 +128,31 @@ assert.doesNotMatch(confirmation,/Зв’язки до перевірки/);
   assert.equal(continuationText(null),ask);
   assert.equal(continuationText(after({ready:false,cost:{total_usd:'0.0403'}})),ask);
 }
+
+// WORKSPACE-TRANSITION (spec §2 п. 6, §4): while the material loads every action waits; after a failed load only the
+// actions on the current scene do, while those on the book or a run stay available.
+{
+  const {materialLoadReason,SCENE_OPERATIONS}=await import('data:text/javascript;base64,'+Buffer.from(source).toString('base64'));
+  const loading={loading:{token:1}},failed={loadFailed:{reason:'x'}};
+  assert.deepEqual([...SCENE_OPERATIONS],['brief','draft','memory','edit_loop','scene','remaining','audit','rebuild_memory','primary','evaluate']);
+  assert.equal(materialLoadReason(loading,'prepare'),'Матеріал завантажується');
+  assert.equal(materialLoadReason(loading,undefined),'Матеріал завантажується');
+  assert.equal(materialLoadReason(failed,'draft'),'Матеріал не завантажено');
+  assert.equal(materialLoadReason(failed,'evaluate'),'Матеріал не завантажено');
+  assert.equal(materialLoadReason(failed,'prepare'),'');
+  assert.equal(materialLoadReason(failed,'resume'),'');
+  assert.equal(materialLoadReason(failed,'accepted'),'');
+  assert.equal(materialLoadReason(failed,undefined),'');
+  assert.equal(materialLoadReason({},'draft'),'');
+  assert.equal(materialLoadReason({loading:null,loadFailed:null},'draft'),'');
+  assert.equal(operationReason(loading,{ready:true},'draft'),'Матеріал завантажується');
+  assert.equal(operationReason({...loading,dirty:true,saving:true},{ready:false,reason:'Немає чернетки'},'prepare'),'Матеріал завантажується');
+  assert.equal(operationReason(failed,{ready:true},'draft'),'Матеріал не завантажено');
+  assert.equal(operationReason(failed,{ready:true},'prepare'),'');
+  assert.equal(operationReason(failed,{ready:false,reason:'Немає чернетки'},'resume'),'Немає чернетки');
+  setLocale('en');
+  assert.equal(materialLoadReason(loading,'draft'),'The material is loading');
+  assert.equal(materialLoadReason(failed,'draft'),'The material did not load');
+  setLocale('uk');
+}
+console.log('Material load reasons passed');

@@ -85,7 +85,8 @@ def test_review_fixes_for_clean_buffers_and_saves():
     wiring = _read('scene-sync-workspace.js')
     button = wiring[wiring.index("button?.addEventListener('click'"):].split(chr(10), 1)[0]
     assert "invokeWorkspaceCommand('show',MATERIALS.includes(state.mode)?state.mode:'plan')" in button
-    assert "saveButton.disabled=state.saving||['history','blueprint','review'].includes(state.mode)" in wiring
+    # WORKSPACE-TRANSITION: Save stays off over a buffer that is loading or did not load.
+    assert "saveButton.disabled=state.saving||!!state.loading||!!state.loadFailed||['history','blueprint','review'].includes(state.mode)" in wiring
 
 
 @pytest.mark.req('MCP-BRIDGE')
