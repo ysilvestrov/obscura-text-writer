@@ -118,6 +118,9 @@ MEMORY_SERIES_HINT = ('Попередня книга серії вже має п
                       'Obscura («Оновити з попередньої книги» в діалозі побудови пам’яті); запропонуйте це до запуску. Без оновлення '
                       'пам’ять не враховуватиме попередню книгу')
 MEMORY_APPROVAL = 'Попередня пам’ять потребує вашого підтвердження в Obscura: відкрийте сцену й підтвердьте використання пам’яті'
+# EDITOR-CARRY: the prose editor behind a stopped memory carry; the app starts it as an edit loop after the author's consent.
+EDITOR_APPROVAL = ('Перенос пам’яті зупинився на сцені «{p0}», і редактор потребує згоди автора на стару пам’ять: '
+                   'запустіть редактора цієї сцени в Obscura')
 LANGUAGES = ('uk', 'en')
 PUBLICATION_FIELDS = tuple(PublicationData.model_fields)
 EXPORT_FORMATS = ('fb2', 'epub', 'pdf', 'md', 'txt', 'docx', 'rtf')
@@ -1624,6 +1627,8 @@ def build_server(http: httpx.Client | None, client_name: str | None = None, *, c
         до одного автоматичного повтору етапу на ціль після збою: на сцену, а для prepare — на підготовку), попередження, бюджет твору
         і cost (верхня межа вартості: total_usd, інакше пояснення в cost.reason; обидва порожні у готовому перегляді — без оплати
         провайдеру; у перегляді, відхиленому до підрахунку викликів, cost немає — null, а порожні поля оплати не означають);
+        carry_blocked_scene у перегляді edit — назва сцени, на якій зупинився перенос пам'яті: редактор у режимі prose тоді потребує
+        згоди автора на стару пам'ять, тож його запускає автор в Obscura, а не start_run (режими diff і patches не чекають);
         для audit ще зв'язки до перевірки (links), кількість невалідних сцен, plan_fingerprint і cost — верхню межу вартості
         (total_usd; якщо суми немає — пояснення в cost.reason). Покажіть перегляд авторові й дочекайтеся його згоди в чаті; лише
         тоді викличте з confirm=true, а для audit передайте plan_fingerprint із показаного перегляду: якщо план змінився,
@@ -1717,10 +1722,12 @@ def build_server(http: httpx.Client | None, client_name: str | None = None, *, c
         # STORE-MCP-001 S05: readiness answers 200 with the edition limit as its reason.
         reason = ready.get('reason')
         hint = edition_hint(reason) if isinstance(reason, str) and edition_refusal(reason, '') else None
+        blocked_scene = ready.get('carry_blocked_scene')
+        editor_approval = EDITOR_APPROVAL.replace('{p0}', blocked_scene) if blocked_scene is not None else None
         # RUN-AUTO-RETRY: `calls` already holds up to one automatic retry per target; a preview without the count has none.
-        preview = {'ready': ready.get('ready'), 'reason': hint or reason, 'roles': ready.get('roles') or {},
+        preview = {'ready': ready.get('ready'), 'reason': hint or editor_approval or reason, 'roles': ready.get('roles') or {},
                    'calls': ready.get('calls'), 'auto_retries': ready.get('auto_retries') or 0,
-                   'warnings': ready.get('warnings') or [], 'cost': ready.get('cost'),
+                   'warnings': ready.get('warnings') or [], 'cost': ready.get('cost'), 'carry_blocked_scene': blocked_scene,
                    'budget': {'limit_usd': usd(budget.get('limit_nanos')), 'spent_usd': usd(budget.get('exposure_nanos')),
                               'available_usd': usd(budget.get('available_nanos')),
                               'default_run_limit_usd': usd(policy.get('default_run_limit_nanos'))}}
@@ -1740,10 +1747,10 @@ def build_server(http: httpx.Client | None, client_name: str | None = None, *, c
                             'cost': {key: cost.get(key) for key in ('per_call_usd', 'total_usd', 'reason')}})
         if not confirm:
             return {'started': False, 'preview': preview,
-                    'message': 'Покажіть перегляд авторові; запуск — лише після його згоди, викликом з confirm=true'}
+                    'message': editor_approval or 'Покажіть перегляд авторові; запуск — лише після його згоди, викликом з confirm=true'}
         if not ready.get('ready'):
-            if hint:
-                raise ToolError(hint)
+            if hint or editor_approval:
+                raise ToolError(hint or editor_approval)
             raise ToolError(MEMORY_APPROVAL if ready.get('can_confirm') else f"Запуск не готовий: {ready.get('reason')}")
         if action == 'publication_suggest':
             body: dict[str, Any] = {'story_id': story, 'mode': 'publication_suggest'}

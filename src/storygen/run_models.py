@@ -117,7 +117,7 @@ class RunRequest(DomainModel):
         if self.draft_variant=='outline' and (self.mode!='stage' or self.stage!='draft'):
             raise ValueError('Конспект пишеться лише окремим етапом чернетки')
         if self.memory_approval is not None and self.mode!='edit_loop' and (self.mode!='stage' or self.stage not in {'memory','edit'}):
-            raise ValueError('Підтвердження пам’яті дозволено лише для окремого етапу пам’яті')
+            raise ValueError('Підтвердження пам’яті дозволено лише для окремого етапу пам’яті або редактора')
         if bool(self.editor_source_head) != bool(self.editor_source_version_id):
             raise ValueError('Вкажіть вид і конкретну версію джерела редактури разом')
         if self.editor_source_head and self.mode != 'edit_loop':

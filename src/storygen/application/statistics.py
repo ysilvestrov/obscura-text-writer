@@ -81,7 +81,7 @@ def scene_statistics(repo,scene_id,stage,editor_source_head=None,editor_source_v
                 from ..generation.editor_loop import source
                 _,ref=source(view,scene_id,source_head=editor_source_head,version_id=editor_source_version_id)
                 id=ref.id
-                ctx=edit_context(view,scene_id,role,id)
+                ctx=edit_context(view,scene_id,role,id,memory_approval=_stopped_carry_consent(view,scene,role))
                 context['editor_source_version_id']=id
             else:
                 if editor_source_head or editor_source_version_id:raise ValueError('Явне джерело дозволено лише для редактури')
@@ -95,6 +95,16 @@ def scene_statistics(repo,scene_id,stage,editor_source_head=None,editor_source_v
     last=next((a for a in reversed(repo.list_attempts(scene.story_id,scene_id=scene.id)) if a.scene_id==scene.id and a.stage==stage and a.context.get('api_request') and a.usage),None)
     usage={'created_at':last.created_at,'model':last.context['api_request'].get('model'),'state':last.state,'usage':last.usage} if last else None
     return {**result,'memory':{'previous':prior,'through_scene':current},'context':context,'last_usage':usage}
+
+
+def _stopped_carry_consent(view,scene,role):
+    """EDITOR-CARRY: the consent an author could give to a prose edit behind a stopped carry, or None. The panel only measures
+    the request and sends nothing, so it reads the old memory without asking."""
+    from ..generation.outline_edit import editor_settings_for
+    from ..memory.carry import editor_stop_title
+    from ..memory.reuse import editor_consent
+    if editor_settings_for(scene,role).edit_mode!='prose':return None
+    return editor_consent(view,scene.id,None,editor_stop_title(view,scene.id))[0]
 
 
 def memory_summary(metrics) -> dict:

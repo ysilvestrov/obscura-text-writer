@@ -10,7 +10,9 @@ from .journal import MemoryJournal, _extend, validate_memory_journal
 
 CARRY_PENDING = 'Пам’ять переноситься: модельні етапи цієї сцени стануть доступні, коли перенос пам’яті дійде до неї'
 CARRY_MISSING = 'Записи сцени посилаються на твердження, яких немає в новій пам’яті попередньої сцени'
-CARRY_BLOCKED = 'Перенос пам’яті зупинився на сцені «{p0}»: модельні етапи пізніших сцен чекають, доки ви створите нову пам’ять тієї сцени або перебудуєте пам’ять від неї'
+CARRY_BLOCKED = 'Перенос пам’яті зупинився на сцені «{p0}»: ця дія чекає, доки ви створите нову пам’ять тієї сцени або перебудуєте пам’ять від неї'
+STALE_DRAFT_BLOCKED = ('Чернетка застаріла, а нову не створити, поки перенос пам’яті стоїть на сцені «{p0}». Створіть нову пам’ять '
+                       'тієї сцени. Надалі редагуйте від останньої сцени до першої.')
 ACTIVE = frozenset({'queued', 'running', 'pause_requested', 'cancellation_requested'})
 STALLED = frozenset({'paused', 'failed', 'interrupted'})
 MAX_CHAIN = 200
@@ -214,6 +216,32 @@ def refuse_blocked_merge(view, scene_id: str) -> None:
     before = previous_memory(view, view.scenes[scene_id], peek=True, require=False)
     if before.merge_key and before.memory_id is None:
         raise CarryRefused(CARRY_BLOCKED.replace('{p0}', title), 'carry_blocked')
+
+
+def stale_draft_behind_stop(view, scene_id: str, refused) -> ValueError:
+    """EDITOR-CARRY (amendment 1, point 5): what a separate editor says instead of `refused` (a `StaleMaterial`) when it is
+    the scene's stale draft and the carry is stopped before the scene: no new draft can be made there. Any other material
+    keeps its own refusal: an unchecked brief or prose can be approved during the stop."""
+    ref = refused.ref
+    title = editor_stop_title(view, scene_id) if ref.kind == 'draft' and ref.stale and ref.complete else None
+    return refused if title is None else ValueError(STALE_DRAFT_BLOCKED.replace('{p0}', title))
+
+
+def require_chat_editor(view, scene_id: str, edit_mode: str) -> None:
+    """EDITOR-CARRY §2: the chat's editor that reads no memory (`diff`, `patches`) does not wait for the carry; `prose` waits,
+    because the consent to the old memory is given only in the app. `edit_mode` is the effective mode of the scene."""
+    from ..domain import RevisionConflict
+    try:
+        refuse_blocked_merge(view, scene_id)
+    except CarryRefused as refused:
+        raise RevisionConflict(str(refused)) from refused
+    if edit_mode != 'prose':
+        return
+    title = editor_stop_title(view, scene_id)  # also the stop right before the scene, which `carry_blocks` does not see
+    if title is not None:
+        raise RevisionConflict(CARRY_BLOCKED.replace('{p0}', title))
+    if carry_blocks(view, scene_id):
+        raise RevisionConflict(carry_refusal(view, scene_id))
 
 
 def carry_refusal(view, scene_id: str) -> str:

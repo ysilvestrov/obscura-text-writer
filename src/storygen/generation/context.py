@@ -353,6 +353,13 @@ STALE_LINK={
 }
 
 
+class StaleMaterial(ValueError):
+    """A stage refused because `ref` is stale, incomplete or empty."""
+    def __init__(self,text,ref):
+        super().__init__(text)
+        self.ref=ref
+
+
 def stale_material_message(view,ref) -> str:
     """The refusal text for a stale material: the scene and action when the head is stale only because its link does not
     hold (snapshots.freshness reasons link_*), the general text otherwise."""
@@ -381,7 +388,7 @@ def _refuse_outline(repo,version_id):
 
 def build_context(repo,scene_id: str,stage: str,settings: RoleSettings,*,editor_source_id: str | None=None,memory_approval: str | None=None,view=None,draft_variant: str | None=None) -> ContextBundle:
     if memory_approval is not None and stage not in {'memory','edit'}:
-        raise ValueError('Підтвердження пам’яті дозволено лише для її оновлення')
+        raise ValueError('Підтвердження пам’яті дозволено лише для її оновлення або редактури')
     outline=draft_variant=='outline'
     if outline and stage!='draft':
         raise ValueError('Конспект пишеться лише етапом чернетки')
@@ -416,7 +423,7 @@ def build_context(repo,scene_id: str,stage: str,settings: RoleSettings,*,editor_
     def add(label,id):
         ref=repo.get_version(id)
         if (ref.stale and not (stage=='memory' and ref.kind in {'edited','manual'}) and not (stage=='rewrite' and id==editor_source_id)) or not ref.complete:
-            raise ValueError(stale_material_message(repo,ref))
+            raise StaleMaterial(stale_material_message(repo,ref),ref)
         refs.append(id)
         sections.append(f'{label} [version_id={id}]\n'+repo.read_text(id))
     if stage=='memory':

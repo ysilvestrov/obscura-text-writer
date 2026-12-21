@@ -6,7 +6,7 @@ import re
 from ..authoring.blueprints import get_role_settings
 from .audit_cost import PlannedCall, evaluator_calls, plan_bound, role_calls
 from ..memory.journal import load_memory
-from .context import build_context, make_context
+from .context import StaleMaterial, build_context, make_context
 from .pipeline import STAGES, STAGE_ROLES
 from .prompts import validate_role_prompt
 from .role_routing import WRITER_STAGES, settings_for, uses_low_rating_variant
@@ -351,6 +351,10 @@ def _preview(repo, request, view=None, spent=(), editor_waits=None):
                 # Probe all remaining limits before offering consent; never enqueue this probe.
                 context=build_context(repo,scene.id,'memory',settings['memory'],memory_approval=approval.review['fingerprint'],view=view)
                 result['memory_review']=approval.review
+            except StaleMaterial as stale:
+                if not separate_edit:raise
+                from ..memory.carry import stale_draft_behind_stop
+                raise stale_draft_behind_stop(view,scene.id,stale)
             result['warnings']=context.context_warnings.copy()
             if stages[0]=='memory':
                 # R-49 (MANUSCRIPT-IMPORT-S16): what the memory model receives, from the sections of the first request.

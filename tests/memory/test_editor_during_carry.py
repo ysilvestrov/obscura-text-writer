@@ -1,12 +1,18 @@
 """Freshness of a draft and of accepted memory while a memory carry is stopped (the spec sections come with the harness plan)."""
 
+import json
+
 import pytest
+from fastapi.testclient import TestClient
 from pydantic import ValidationError
 
+from storygen.application.chat_stages import stage_result, stage_task
+from storygen.application.settings import AppSettings
+from storygen.application.statistics import scene_statistics
 from storygen.authoring.blueprints import save_role_settings
 from storygen.characters.extract_plan import NO_BUDGET_LIMIT
 from storygen.dependency_models import DependencyChange, MemoryReuseApproval
-from storygen.domain import SceneCreate, StorageCorruption, new_id
+from storygen.domain import ExternalOrigin, RevisionConflict, SceneCreate, StorageCorruption, new_id
 from storygen.generation.context import STALE_LINK, build_context
 from storygen.generation.copyedit_review import copyedit_preview, select_copyedits
 from storygen.generation.dependencies import save_manual_draft, save_manual_prose
@@ -29,6 +35,8 @@ from storygen.storage.links import link_state, scene_links
 from storygen.storage.memory_merges import merge_point, merge_state, read_merge, save_merge
 from storygen.storage.repository import Repository
 from storygen.storage.snapshots import compare_snapshot, freshness
+from storygen.web.app import create_app
+from storygen.web.localization import diagnostic
 from tests.memory.merge_helpers import QUOTE as ARC_QUOTE, arc_book, fact, save_scene_journal
 from tests.memory.test_core_review import role as writing_role
 from tests.memory.test_memory_carry import failed_book, journal_of, memory_on_previous, new_memory, run_carries
@@ -1217,3 +1225,231 @@ def test_a_real_change_right_before_the_unchanged_prose_is_published_is_refused(
     assert published == [model_attempts(repo, run)[0].id]
     assert (run.state, run.error) == ('failed', 'Редактура не має валідованої повної відповіді без змін')
     assert repo.get_scene(scenes[3].id).heads['prose'] == old_prose
+
+
+# The surroundings of the editor (design §2 «Чат», §6, §9 point 5): the chat, the context panel and the refusal texts.
+# Literal texts: the author reads them, so a change of a constant must be seen here.
+CHAT = ExternalOrigin(client='Claude')
+WAITS_FOR_THE_STOP = ('Перенос пам’яті зупинився на сцені «Сцена 1»: ця дія чекає, доки ви створите нову пам’ять тієї сцени '
+                      'або перебудуєте пам’ять від неї')
+STALE_DRAFT_AT_THE_STOP = ('Чернетка застаріла, а нову не створити, поки перенос пам’яті стоїть на сцені «Сцена 1». '
+                           'Створіть нову пам’ять тієї сцени. Надалі редагуйте від останньої сцени до першої.')
+STALE_MATERIAL = 'Контекст містить застарілий матеріал; потрібне оновлення'
+STALE_SOURCE = 'Вибрана проза або чернетка потребує оновлення'
+
+
+def chat_refusals(repo, scene, stage='edit'):
+    """The refusals of the task and of the saving of an answer, both before any work of the chat."""
+    with pytest.raises(RevisionConflict) as task_refused:
+        stage_task(repo, scene.id, stage)
+    with pytest.raises(RevisionConflict) as result_refused:
+        stage_result(repo, scene.id, stage, '0' * 64, EDITED, CHAT)
+    return str(task_refused.value), str(result_refused.value)
+
+
+def chat_edit(repo, scene, answer):
+    taken = stage_task(repo, scene.id, 'edit')
+    return taken, stage_result(repo, scene.id, 'edit', taken['task_fingerprint'], answer, CHAT)
+
+
+def accept_chat_edit(repo, story, scene):
+    [attempt] = [a for a in repo.list_attempts(story.id) if a.context.get('copyedit_proposal')]
+    shown = copyedit_preview(repo, scene.id, attempt.id)
+    select_copyedits(repo, scene.id, shown['attempt_id'], list(range(len(shown['edits']))), shown['expected_revision'],
+                     shown['proposal_fingerprint'])
+
+
+@pytest.mark.parametrize('stopped', [False, True])
+def test_the_chat_edits_errors_only_during_a_carry(tmp_path, stopped):
+    repo, story, scenes = carry_book(tmp_path, stopped, 'diff')
+    taken, saved = chat_edit(repo, scenes[3], PASS_ONE)
+    assert (taken['result_format'], saved['state']) == ('diff', 'needs_review')
+    accept_chat_edit(repo, story, scenes[3])
+    assert source_text(repo, scenes[3], 'prose') == PASS_ONE
+
+
+def test_the_chat_saves_patches_behind_the_stop(tmp_path):
+    repo, story, scenes = carry_book(tmp_path, True, 'patches')
+    save_manual_draft(repo, scenes[3].id, 'Олена тихо увійшла до парку.', repo.get_scene(scenes[3].id).revision)
+    patch = {'fragment_id': 'f000001', 'original': 'парку', 'replacement': 'саду', 'category': 'wording'}
+    taken, saved = chat_edit(repo, scenes[3], json.dumps({'edits': [patch]}, ensure_ascii=False))
+    assert (taken['result_format'], saved['state']) == ('patches', 'completed')
+    assert source_text(repo, scenes[3], 'prose') == 'Олена тихо увійшла до саду.'
+
+
+def test_the_chat_edits_an_errors_only_scene_of_a_prose_story(tmp_path):
+    repo, story, scenes = carry_book(tmp_path, True, 'prose')
+    repo.update_scene_stylist_mode(scenes[3].id, 'errors', repo.get_scene(scenes[3].id).revision)
+    taken, saved = chat_edit(repo, scenes[3], PASS_ONE)
+    assert (taken['result_format'], saved['state']) == ('diff', 'needs_review')
+
+
+def test_the_chat_prose_editor_is_refused_with_the_stop_scene(tmp_path):
+    repo, story, scenes = carry_book(tmp_path, True, 'prose')
+    assert chat_refusals(repo, scenes[3]) == (WAITS_FOR_THE_STOP, WAITS_FOR_THE_STOP)
+
+
+def test_the_chat_prose_editor_right_after_the_stop_is_refused_with_the_stop_scene(tmp_path):
+    repo, story, scenes = after_the_stop_book(tmp_path)
+    assert chat_refusals(repo, scenes[2]) == (WAITS_FOR_THE_STOP, WAITS_FOR_THE_STOP)
+
+
+def test_the_chat_prose_editor_waits_for_a_moving_carry(tmp_path):
+    repo, story, scenes = carry_book(tmp_path, False, 'prose')
+    assert chat_refusals(repo, scenes[3]) == (CARRY_PENDING, CARRY_PENDING)
+
+
+@MODES
+def test_the_chat_editor_after_a_merge_is_refused_with_the_stop_scene(tmp_path, edit_mode):
+    repo, story, scenes, _ = merge_book(tmp_path, True, author_draft)
+    editor_role(repo, story, edit_mode)
+    expected = CARRY_BLOCKED.replace('{p0}', scenes[1].title)
+    assert chat_refusals(repo, scenes[3]) == (expected, expected)
+
+
+def test_the_chat_prose_editor_works_without_a_carry(tmp_path):
+    repo, story, scenes = book(tmp_path, 2)
+    editor_role(repo, story, 'prose')
+    taken, saved = chat_edit(repo, scenes[1], EDITED)
+    assert (taken['result_format'], saved['state'], source_text(repo, scenes[1], 'prose')) == ('prose', 'completed', EDITED)
+
+
+def test_the_chat_brief_keeps_its_refusals_behind_the_stop(tmp_path):
+    repo, story, scenes = carry_book(tmp_path, True, 'diff')
+    with pytest.raises(ValueError) as task_refused:
+        stage_task(repo, scenes[3].id, 'brief')
+    assert str(task_refused.value) == STALE_LINK[('memory', 'carry_pending')].replace('{p0}', scenes[2].title)
+    with pytest.raises(RevisionConflict) as result_refused:
+        stage_result(repo, scenes[3].id, 'brief', '0' * 64, '{}', CHAT)
+    assert str(result_refused.value) == WAITS_FOR_THE_STOP
+
+
+def test_a_chat_draft_still_waits_for_the_carry(tmp_path):
+    repo, story, scenes = carry_book(tmp_path, True, 'diff')
+    client = TestClient(create_app(AppSettings(data_dir=tmp_path)), base_url='http://127.0.0.1:8765')
+    response = client.post(f'/api/scenes/{scenes[3].id}/draft', json={
+        'text': 'Нова чернетка.', 'expected_revision': repo.get_scene(scenes[3].id).revision, 'external_origin': {'client': 'Claude'}})
+    assert (response.status_code, response.json()['detail_original']) == (409, WAITS_FOR_THE_STOP)
+
+
+def panel(repo, scene, **source):
+    return scene_statistics(repo, scene.id, 'edit', **source)['context']
+
+
+def test_the_context_panel_measures_the_request_over_the_old_memory(tmp_path):
+    repo, story, scenes = carry_book(tmp_path, True, 'prose')
+    approval = fingerprint_of(repo, story, scenes[3])
+    expected = loop_context(repo, scenes[3].id, RoleSettings(provider=ProviderSettings(model='editor')),
+                            repo.get_scene(scenes[3].id).heads['prose'], memory_approval=approval)
+    shown = panel(repo, scenes[3])
+    assert (shown['available'], shown['reason'], shown['within_limits']) == (True, None, True)
+    assert {key: shown[key] for key in expected.context_breakdown} == expected.context_breakdown
+
+
+def test_the_context_panel_measures_the_scene_right_after_the_stop(tmp_path):
+    repo, story, scenes = after_the_stop_book(tmp_path)
+    shown = panel(repo, scenes[2])
+    assert (shown['available'], shown['reason']) == (True, None)
+
+
+def test_the_context_panel_of_an_errors_only_editor_needs_no_memory(tmp_path):
+    repo, story, scenes = carry_book(tmp_path, True, 'diff')
+    shown = panel(repo, scenes[3])
+    assert (shown['available'], shown['reason']) == (True, None)
+
+
+def test_the_context_panel_keeps_the_other_refusals(tmp_path):
+    repo, story, scenes = carry_book(tmp_path, False, 'prose')
+    moving = STALE_LINK[('memory', 'carry_pending')].replace('{p0}', scenes[2].title)
+    assert (panel(repo, scenes[3])['available'], panel(repo, scenes[3])['reason']) == (False, moving)
+    run_carries(repo, story.id)
+    source = {'editor_source_head': 'draft', 'editor_source_version_id': repo.get_scene(scenes[2].id).heads['draft']}
+    shown = panel(repo, scenes[2], **source)
+    assert (shown['available'], shown['reason']) == (False, STALE_SOURCE)
+
+
+def stale_draft_request(repo, story, scene, way):
+    source = {'editor_source_head': 'draft', 'editor_source_version_id': repo.get_scene(scene.id).heads['draft']}
+    return editor_request(story, scene, way).model_copy(update=source if way == 'edit_loop' else {})
+
+
+@WAYS
+@MODES
+def test_a_stale_draft_behind_the_stop_names_the_stop_and_the_order(tmp_path, edit_mode, way):
+    repo, story, scenes = loop_book(tmp_path, edit_mode)
+    save_manual_prose(repo, scenes[2].id, 'Новий текст.', repo.get_scene(scenes[2].id).revision)
+    result = preview(repo, stale_draft_request(repo, story, scenes[3], way))
+    assert (result['ready'], result['reason'], 'can_confirm' in result) == (False, STALE_DRAFT_AT_THE_STOP, False)
+
+
+@pytest.mark.parametrize('edit_mode', ['diff', 'patches'])
+def test_the_chat_names_the_stop_for_a_stale_draft(tmp_path, edit_mode):
+    repo, story, scenes = loop_book(tmp_path, edit_mode)
+    save_manual_prose(repo, scenes[2].id, 'Новий текст.', repo.get_scene(scenes[2].id).revision)
+    with pytest.raises(ValueError) as refused:
+        stage_task(repo, scenes[3].id, 'edit')
+    assert str(refused.value) == STALE_DRAFT_AT_THE_STOP
+
+
+@pytest.mark.parametrize('way,expected', [('stage', STALE_MATERIAL), ('edit_loop', STALE_SOURCE)])
+@pytest.mark.parametrize('edit_mode', ['diff', 'patches'])
+def test_a_stale_draft_keeps_its_text_while_the_carry_moves(tmp_path, edit_mode, way, expected):
+    repo, story, scenes = carry_book(tmp_path, False, edit_mode)
+    save_manual_prose(repo, scenes[2].id, 'Новий текст.', repo.get_scene(scenes[2].id).revision)
+    assert preview(repo, stale_draft_request(repo, story, scenes[3], way))['reason'] == expected
+
+
+@pytest.mark.parametrize('way,expected', [('stage', STALE_MATERIAL), ('edit_loop', STALE_SOURCE)])
+@MODES
+def test_a_stale_draft_keeps_its_text_without_a_carry(tmp_path, edit_mode, way, expected):
+    repo, story, scenes = book(tmp_path, 2)
+    editor_role(repo, story, edit_mode)
+    new_memory(repo, scenes[0])
+    run_carries(repo, story.id)
+    approve_all(repo, story.id)
+    assert preview(repo, stale_draft_request(repo, story, scenes[1], way))['reason'] == expected
+
+
+@MODES
+def test_an_unchecked_prose_behind_the_stop_keeps_its_text(tmp_path, edit_mode):
+    repo, story, scenes = failed_book(tmp_path, 4)
+    run_carries(repo, story.id)
+    editor_role(repo, story, edit_mode)
+    assert scene_links(repo.context_view(story.id), scenes[2].id)['prose'].status == 'unchecked'
+    assert preview(repo, loop_request(repo, story, scenes[2], 'prose'))['reason'] == STALE_SOURCE
+
+
+@pytest.mark.parametrize('editor_loop,expected', [(False, STALE_MATERIAL), (True, STALE_SOURCE)])
+def test_a_resumed_scene_run_keeps_its_text_for_a_stale_draft(tmp_path, editor_loop, expected):
+    """Right after the stop, where the scene itself does not wait: the edit task gets as far as its stale draft."""
+    repo, story, scenes = after_the_stop_book(tmp_path, 'diff')
+    save_manual_prose(repo, scenes[1].id, 'Новий текст.', repo.get_scene(scenes[1].id).revision)
+    assert preview(repo, stale_draft_request(repo, story, scenes[2], 'stage'))['reason'] == STALE_DRAFT_AT_THE_STOP
+    request = RunRequest(story_id=story.id, scene_id=scenes[2].id, mode='scene', edit_pass_limit=2,
+                         edit_workflow='loop' if editor_loop else 'single')
+    run = stored_run(repo, story, request, [task('edit', scenes[2], **({'editor_loop': True} if editor_loop else {}))], 0, 'failed')
+    assert pending_preview(repo, run)['reason'] == expected
+
+
+APPROVAL_SCOPE = 'Підтвердження пам’яті дозволено лише для окремого етапу пам’яті або редактора'
+
+
+def test_the_refusal_of_a_misplaced_consent_names_the_editor(tmp_path):
+    with pytest.raises(ValidationError, match=APPROVAL_SCOPE):
+        RunRequest(story_id='s', scene_id='x', mode='stage', stage='draft', memory_approval='0' * 64)
+    repo, story, scenes = book(tmp_path, 2)
+    with pytest.raises(ValueError, match='^Підтвердження пам’яті дозволено лише для її оновлення або редактури$'):
+        build_context(repo, scenes[1].id, 'brief', RoleSettings(provider=ProviderSettings(model='m')), memory_approval='0' * 64)
+
+
+@pytest.mark.parametrize('text,expected', [
+    (WAITS_FOR_THE_STOP, 'The memory carry stopped at scene “Сцена 1”: this action waits until you create a new memory for that '
+                         'scene or rebuild memory from it'),
+    (STALE_DRAFT_AT_THE_STOP, 'The draft is outdated, and a new one cannot be created while the memory carry is stopped at scene '
+                              '“Сцена 1”. Create a new memory for that scene. From now on, edit from the last scene to the first.'),
+    (START_AGAIN, 'The memory of previous scenes has changed; start the editor again'),
+    (APPROVAL_SCOPE, 'Memory approval is allowed only for a standalone memory stage or the editor'),
+    ('Підтвердження пам’яті дозволено лише для її оновлення або редактури', 'Memory approval is allowed only for updating memory or editing'),
+])
+def test_the_refusals_of_the_editor_have_an_english_text(text, expected):
+    assert diagnostic(text, 'en') == expected
