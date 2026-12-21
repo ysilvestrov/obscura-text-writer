@@ -10,7 +10,8 @@ test('reload restores scene and material separately for each story',async({page,
   const second=await(await request.post(`/api/stories/${fixture.story_id}/scenes`,{data:{title:'Друга сцена',beats:'Прогулянка.'}})).json();
   await page.goto(`/stories/${fixture.story_id}`);await expect(page.locator('#scene-list .scene-item')).toHaveCount(2);
   await selectSecond(page);await page.locator('#mode-tabs [data-mode="draft"]').click();
-  await expect(page.locator('#mode-tabs [data-mode="draft"]')).toHaveAttribute('aria-selected','true');
+  // The remembered place is written once the material has loaded (spec §2 п. 5).
+  await opened(page,'draft');
   await page.reload();
   await expect(page.locator('#scene-title')).toHaveText('Друга сцена');
   await expect(page.locator('#mode-tabs [data-mode="draft"]')).toHaveAttribute('aria-selected','true');
@@ -22,8 +23,8 @@ test('reload restores scene and material separately for each story',async({page,
   await expect(page.locator('#mode-tabs [data-mode="draft"]')).toHaveAttribute('aria-selected','true');
   // A direct link intentionally overrides the browser's remembered position.
   await page.goto(`/stories/${fixture.story_id}?scene=${fixture.scene_id}&material=prose`);
-  await expect(page.locator('#mode-tabs [data-mode="prose"]')).toHaveAttribute('aria-selected','true');
-  await selectSecond(page);await page.locator('#mode-tabs [data-mode="memory"]').click();await page.reload();
+  await opened(page,'prose');
+  await selectSecond(page);await page.locator('#mode-tabs [data-mode="memory"]').click();await opened(page,'memory');await page.reload();
   await expect(page.locator('#scene-title')).toHaveText('Друга сцена');
   await expect(page.locator('#mode-tabs [data-mode="memory"]')).toHaveAttribute('aria-selected','true');
 });
@@ -33,7 +34,7 @@ test('deleted scene falls back to first available outline',async({page,request})
   const fixture=await(await request.post('/test-fixture')).json();
   const second=await(await request.post(`/api/stories/${fixture.story_id}/scenes`,{data:{title:'Тимчасова сцена'}})).json();
   await page.goto(`/stories/${fixture.story_id}`);await expect(page.locator('#scene-list .scene-item')).toHaveCount(2);
-  await selectSecond(page);await page.locator('#mode-tabs [data-mode="memory"]').click();
+  await selectSecond(page);await page.locator('#mode-tabs [data-mode="memory"]').click();await opened(page,'memory');
   const deleted=await request.post(`/api/scenes/${second.id}/trash`,{data:{story_id:fixture.story_id,expected_revision:second.revision}});expect(deleted.ok()).toBeTruthy();
   await page.reload();await expect(page.locator('#scene-title')).toHaveText('Зорі над парком');
   await expect(page.locator('#mode-tabs [data-mode="plan"]')).toHaveAttribute('aria-selected','true');
@@ -51,7 +52,7 @@ test('restricted storage still restores the current URL',async({page,request})=>
 
 test('history viewing does not replace the remembered current material',async({page,request})=>{
   const fixture=await(await request.post('/test-fixture')).json();
-  await page.goto(`/stories/${fixture.story_id}`);await page.locator('#mode-tabs [data-mode="draft"]').click();
+  await page.goto(`/stories/${fixture.story_id}`);await page.locator('#mode-tabs [data-mode="draft"]').click();await opened(page,'draft');
   const refs=await(await request.get(`/api/scenes/${fixture.scene_id}/versions`)).json();
   await page.locator('#workspace-history summary').click();await page.locator('#history-version').selectOption(refs.scene.heads.prose);
   await page.getByRole('button',{name:/Переглянути версію|View version/,exact:true}).click();

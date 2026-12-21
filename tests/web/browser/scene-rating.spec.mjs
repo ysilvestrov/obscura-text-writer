@@ -80,10 +80,10 @@ test('author overrides the scene rating and returns to the story rating',async({
 });
 
 const selectScene=async(page,index)=>{
-  const option=await page.locator('#scene-select-mobile option').nth(index).getAttribute('value');
-  if(test.info().project.name==='mobile')await page.locator('#scene-select-mobile').selectOption(option);
-  else await page.locator('#scene-list .scene-item').nth(index).click();
-  await expect(page.locator('#scene-select-mobile')).toHaveValue(option);
+  if(test.info().project.name==='mobile'){
+    const option=await page.locator('#scene-select-mobile option').nth(index).getAttribute('value');await page.locator('#scene-select-mobile').selectOption(option);
+  }else await page.locator('#scene-list .scene-item').nth(index).click();
+  await expect(page.locator('#scene-list .scene-item').nth(index)).toHaveAttribute('aria-current','true');
   await planLoaded(page);
 };
 const selectedSceneId=page=>page.evaluate(async()=>(await import('/static/editor.js')).state.scene?.id??null);

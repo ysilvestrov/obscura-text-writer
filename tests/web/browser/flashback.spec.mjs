@@ -16,10 +16,10 @@ const openPanel=async page=>{
   await expect(page.locator('#scene-settings')).toBeVisible();
 };
 const selectScene=async(page,index)=>{
-  const option=await page.locator('#scene-select-mobile option').nth(index).getAttribute('value');
-  if(test.info().project.name==='mobile')await page.locator('#scene-select-mobile').selectOption(option);
-  else await page.locator('#scene-list .scene-item').nth(index).click();
-  await expect(page.locator('#scene-select-mobile')).toHaveValue(option);
+  if(test.info().project.name==='mobile'){
+    const option=await page.locator('#scene-select-mobile option').nth(index).getAttribute('value');await page.locator('#scene-select-mobile').selectOption(option);
+  }else await page.locator('#scene-list .scene-item').nth(index).click();
+  await expect(page.locator('#scene-list .scene-item').nth(index)).toHaveAttribute('aria-current','true');
   await planLoaded(page);
 };
 
