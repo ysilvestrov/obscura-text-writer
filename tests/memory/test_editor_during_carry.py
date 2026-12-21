@@ -1145,7 +1145,9 @@ def merge_book(tmp_path, own_memory, write_draft=model_draft):
 @MODES
 def test_a_scene_after_a_merge_names_the_stop_scene(tmp_path, edit_mode, way, own_memory):
     repo, story, scenes, _ = merge_book(tmp_path, own_memory)
-    assert draft_reasons(repo, story, scenes[3]) != []  # refused by the stale draft as well
+    [merge_id] = [v.id for v in repo.context_view(story.id).versions.values() if v.kind == 'memory_merge']
+    # Refused by the stale draft as well: the merge it was written from is no longer usable.
+    assert [(r.reason, r.version_id, r.selector) for r in draft_reasons(repo, story, scenes[3])] == [('source_stale', merge_id, None)]
     editor_role(repo, story, edit_mode)
     result = preview(repo, editor_request(story, scenes[3], way))
     assert (result['ready'], result['reason'], result['reason_code'], 'can_confirm' in result, 'merge_key' in result) == (
@@ -1705,6 +1707,9 @@ def test_the_refusals_of_the_editor_have_an_english_text(text, expected):
     assert diagnostic(text, 'en') == expected
 
 
+MEMORY_HEADER = 'ЗДІЙСНЕНІ ПОДІЇ — ПЕРЕВІРЕНА ПАМ’ЯТЬ'
+
+
 def stalled_book(tmp_path, state):
     """Four scenes; the carry of the new memory of scene 1 is left in `state` before it reached scene 2."""
     repo, story, scenes = carry_book(tmp_path, False, 'prose')
@@ -1783,6 +1788,9 @@ def test_other_stages_after_a_merge_with_a_memory_wait_for_the_stop(tmp_path, st
 @pytest.mark.req('EDITOR-CARRY')
 def test_a_short_prose_flashback_asks_for_the_consent_and_reads_no_memory(tmp_path):
     repo, story, scenes = loop_book(tmp_path)
+    plain = loop_context(repo, scenes[3].id, RoleSettings(provider=ProviderSettings(model='editor'), edit_mode='prose'),
+                         repo.get_scene(scenes[3].id).heads['draft'], memory_approval=fingerprint_of(repo, story, scenes[3]))
+    assert MEMORY_HEADER in plain.user_text  # the same scene before it became a flashback
     repo.update_scene_metadata(scenes[3].id, {'flashback': True}, repo.get_scene(scenes[3].id).revision)
     approve_all(repo, story.id)
     author_draft(repo, story, scenes[3])
@@ -1791,7 +1799,7 @@ def test_a_short_prose_flashback_asks_for_the_consent_and_reads_no_memory(tmp_pa
     editor = Editor(says('Анна тихо прийшла.'), says('Анна тихо прийшла.'))
     _, run = run_loop(repo, loop_request(repo, story, scenes[3], 'draft', memory_approval=asked['memory_review']['fingerprint']), editor)
     assert (run.state, run.error) == ('needs_review', None)
-    assert 'ПАМ’ЯТЬ' not in editor.contexts[0].user_text
+    assert MEMORY_HEADER not in editor.contexts[0].user_text
 
 
 @pytest.mark.req('EDITOR-CARRY')
