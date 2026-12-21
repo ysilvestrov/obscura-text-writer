@@ -95,6 +95,21 @@ def _carry_refusal(repo, story_id, scene_id, view=None):
     return dict(ready=False,reason=str(refused),reason_code=refused.code,roles={},calls=0,evaluator=None)
 
 
+def _edit_loop_preview(repo, request, run=None, view=None):
+    """EDITOR-CARRY §2: a separate edit loop that reads the memory waits for a moving carry; behind a stopped one it needs
+    the author's consent, which its own readiness checks or offers."""
+    from ..memory.carry import blocked_scene_title
+    from .editor_loop import readiness
+    blocked_scene=None
+    if request.scene_id:
+        carry_view=view if view is not None else repo.context_view(request.story_id)
+        if _editor_waits(carry_view,request,get_role_settings(repo,request.story_id)):
+            blocked_scene=blocked_scene_title(carry_view,request.scene_id)
+            refused=_carry_refusal(repo,request.story_id,request.scene_id,carry_view) if blocked_scene is None else None
+            if refused is not None:return refused
+    return readiness(repo,request,run,view=view,blocked_scene=blocked_scene)
+
+
 def preview(repo, request, view=None, spent=(), editor_waits=None):
     """The run preflight; `auto_retries` — the automatic retries its `calls` bound includes (0 outside the main loop).
     `spent` — the targets whose retry is gone (`Run.auto_retried`), for the first task of a resume. `editor_waits` — True
@@ -132,14 +147,9 @@ def _preview(repo, request, view=None, spent=(), editor_waits=None):
     if request.mode=='audit':  # VALID-LINKS: carry-pending links count (no call), never refuse the run
         from .audit_run import readiness
         return readiness(repo,request,view=view)
-    if request.mode in {'rewrite','edit_loop'} and request.scene_id:
-        from ..memory.carry import carry_blocks, carry_refused
-        carry_view=view if view is not None else repo.context_view(request.story_id)
-        if editor_waits is None:editor_waits=request.mode=='rewrite' or _editor_waits(carry_view,request,get_role_settings(repo,request.story_id))
-        if editor_waits and carry_blocks(carry_view,request.scene_id):
-            refused=carry_refused(carry_view,request.scene_id)
-            return dict(ready=False,reason=str(refused),reason_code=refused.code,roles={},calls=0,evaluator=None)
     if request.mode=='rewrite':
+        refused=_carry_refusal(repo,request.story_id,request.scene_id,view) if request.scene_id else None
+        if refused is not None:return refused
         from .assisted_writing import readiness
         return readiness(repo,request)
     if request.mode=='publication_suggest':
@@ -148,9 +158,7 @@ def _preview(repo, request, view=None, spent=(), editor_waits=None):
     if request.mode=='timeline_summary':
         from .timeline_summary import readiness
         return readiness(repo,request)
-    if request.mode=='edit_loop':
-        from .editor_loop import readiness
-        return readiness(repo,request,view=view)
+    if request.mode=='edit_loop':return _edit_loop_preview(repo,request,view=view)
     if request.mode=='classify':
         from .edit_classification import readiness
         return readiness(repo,request)
@@ -326,14 +334,10 @@ def _preview(repo, request, view=None, spent=(), editor_waits=None):
                     policy_role=STAGE_POLICY_ROLE[stage]
                     _check_model_policy(repo,policy_role,settings_for(settings[policy_role],policy_role,rated_story,view.get_scene(target.id)).provider,request_rating(view,rated_story,[target.id]))
             # Later tasks may consume outputs that this run has not generated yet.
-            from ..memory.reuse import APPROVAL_NEEDED, EditorApprovalChanged, MemoryApprovalRequired, editor_memory_review
+            from ..memory.reuse import APPROVAL_NEEDED, MemoryApprovalRequired, editor_consent, offer_editor_consent
             editor_review=None
             memory_approval=request.memory_approval
-            if separate_edit and blocked_scene is None and memory_approval is not None:raise EditorApprovalChanged()  # no consent is needed any more
-            if blocked_scene is not None and memory_approval is None:
-                editor_review=editor_memory_review(view,scene.id)  # None: nothing to confirm (the first scene of an arc)
-                # The context is built on the old memory to pass every other check before the consent is offered.
-                memory_approval=editor_review['fingerprint'] if editor_review else None
+            if separate_edit:memory_approval,editor_review=editor_consent(view,scene.id,memory_approval,blocked_scene)
             first=scene_stages(scene)[0]  # the first context the run builds: the edit when the brief and draft are skipped
             try:
                 context=build_context(repo,scene.id,first,settings[STAGE_ROLES[first]],memory_approval=memory_approval,view=view,draft_variant=getattr(request,'draft_variant',None) if first=='draft' else None)
@@ -369,9 +373,7 @@ def _preview(repo, request, view=None, spent=(), editor_waits=None):
         result['ready']=True
         if result.get('memory_review'):
             result.update(ready=False,can_confirm=True,reason=APPROVAL_NEEDED)
-        if separate_edit and editor_review is not None:
-            result.update(ready=False,can_confirm=True,reason=APPROVAL_NEEDED,
-                          memory_review=editor_review,carry_blocked_scene=blocked_scene)
+        if separate_edit and editor_review is not None:offer_editor_consent(result,editor_review,blocked_scene)
         if request.mode=='rebuild_memory' and result['ready']:
             cast=None if proposal is None else {'cards':view.get_story(story.id).characters_version_id,
                                                 'scenes':sorted([s.id,proposal.get(s.id,s.character_ids)] for s in scenes if not s.trashed_at)}
@@ -476,16 +478,10 @@ def _pending_preview(repo,run):
         from .timeline_summary import readiness
         return readiness(repo,run.request)
     if run.request.mode=='edit_loop':
-        from .editor_loop import readiness, settled_by_progress
+        from .editor_loop import settled_by_progress
         settled=settled_by_progress(repo,run.request,run)  # a refused base, a proposal or a finished loop come before the carry
         if settled is not None:return settled
-        scene_id=run.request.scene_id
-        if scene_id:
-            view=repo.context_view(run.story_id)
-            if _editor_waits(view,run.request,get_role_settings(repo,run.story_id)):
-                refused=_carry_refusal(repo,run.story_id,scene_id,view)
-                if refused is not None:return refused
-        return readiness(repo,run.request,run)
+        return _without_editor_consent(_edit_loop_preview(repo,run.request,run))
     if run.request.mode=='classify':
         from .edit_classification import readiness
         return readiness(repo,run.request)

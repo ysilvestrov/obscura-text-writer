@@ -141,6 +141,24 @@ def memory_for_editor(view,scene_id,approval):
     return journal,review,[*provenance,review]
 
 
+def editor_consent(view,scene_id,approval,blocked_scene):
+    """EDITOR-CARRY §4, shared by the edit stage and the edit loop: (the consent to build the context with, the review to
+    offer). `blocked_scene` is the scene the carry stopped at, None when this editor does not wait for a stopped carry; a
+    consent is then left over and refused. Without a consent the context is built on the review's own fingerprint, so that
+    every other check runs before it is offered; no review means there is nothing to confirm (the first scene of an arc)."""
+    if approval is not None:
+        if blocked_scene is None:raise EditorApprovalChanged()
+        memory_for_editor(view,scene_id,approval)  # an outdated consent is named before the material it made stale
+        return approval,None
+    review=editor_memory_review(view,scene_id) if blocked_scene is not None else None
+    return (review['fingerprint'],review) if review else (None,None)
+
+
+def offer_editor_consent(result,review,blocked_scene):
+    """Turns the readiness of an editor that passed every other check into the question to the author."""
+    result.update(ready=False,can_confirm=True,reason=APPROVAL_NEEDED,memory_review=review,carry_blocked_scene=blocked_scene)
+
+
 def journal_for_read(view,scene_id):
     journal,review,provenance,needs_confirmation=_candidate(view,scene_id)
     if needs_confirmation:

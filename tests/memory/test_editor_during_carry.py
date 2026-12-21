@@ -8,7 +8,9 @@ from storygen.characters.extract_plan import NO_BUDGET_LIMIT
 from storygen.dependency_models import DependencyChange, MemoryReuseApproval
 from storygen.domain import SceneCreate, new_id
 from storygen.generation.context import build_context
+from storygen.generation.copyedit_review import copyedit_preview, select_copyedits
 from storygen.generation.dependencies import save_manual_draft, save_manual_prose
+from storygen.generation.editor_loop import context as loop_context
 from storygen.generation.readiness import pending_preview, preview
 from storygen.generation.worker import RunCoordinator
 from storygen.memory import reuse
@@ -143,13 +145,6 @@ def test_the_prose_editor_still_waits_for_a_moving_carry(tmp_path, way):
     assert (result['ready'], result['reason'], result['reason_code']) == (False, CARRY_PENDING, 'carry_pending')
 
 
-def test_the_prose_editor_loop_still_waits_for_a_stopped_carry(tmp_path):
-    repo, story, scenes = carry_book(tmp_path, True, 'prose')
-    result = preview(repo, editor_request(story, scenes[3], 'edit_loop'))
-    assert (result['ready'], result['reason'], result['reason_code']) == (
-        False, CARRY_BLOCKED.replace('{p0}', scenes[1].title), 'carry_blocked')
-
-
 @pytest.mark.parametrize('way', ['stage', 'edit_loop'])
 def test_an_errors_only_scene_of_a_prose_story_ignores_the_carry(tmp_path, way):
     repo, story, scenes = carry_book(tmp_path, True, 'prose')
@@ -197,12 +192,11 @@ def loop_run(repo, story, scene, progress):
 PROPOSAL_WAITS = 'Спершу прийміть підсумкові правки; нових викликів не потрібно'
 
 
-def test_a_prose_loop_with_passes_left_waits_for_a_stopped_carry(tmp_path):
+def test_a_prose_loop_without_a_consent_is_not_resumed_behind_a_stopped_carry(tmp_path):
     repo, story, scenes = carry_book(tmp_path, True, 'prose')
     run = loop_run(repo, story, scenes[3], loop_progress(repo, scenes[3]))
     result = pending_preview(repo, run)
-    assert (result['ready'], result['reason'], result['reason_code']) == (
-        False, CARRY_BLOCKED.replace('{p0}', scenes[1].title), 'carry_blocked')
+    assert (result['ready'], result['reason'], result.get('reason_code'), 'can_confirm' in result) == (False, START_AGAIN, None, False)
 
 
 def test_a_prose_loop_with_a_waiting_proposal_keeps_its_own_refusal(tmp_path):
@@ -553,3 +547,279 @@ def test_a_consented_edit_tracks_the_day_of_the_earlier_clothing(tmp_path):
     assert HINT in context.user_text
     assert [s.expected for s in context.dependency_snapshot.selectors
             if (s.field, s.owner_id) == ('memory_day_key', first.id)] == ['day:2']
+
+
+# The consent of the edit loop (design §4, §5): real loops through the coordinator, from both sources.
+BASE_CHANGED = 'Джерело або сцена змінилися під час редактури; збережені проходи не застосовано'
+PASS_ONE = 'Олена тихо увійшла до бібліотеки.'
+PASS_TWO = 'Олена тихо увійшла до старої бібліотеки.'
+SOURCES = pytest.mark.parametrize('source', ['draft', 'prose'])
+
+
+def says(text, before=lambda: None):
+    """One call of the editor that answers with `text`; `before` happens while the model is thinking."""
+    def stream():
+        before()
+        yield GenerationEvent(type='delta', text=text)
+        yield GenerationEvent(type='terminal', finish_reason='stop')
+    return stream
+
+
+def loop_book(tmp_path, edit_mode='prose'):
+    """The book behind the stopped carry; the author also approved the prose of scene 4, so both its sources can be edited."""
+    repo, story, scenes = carry_book(tmp_path, True, edit_mode)
+    approve_all(repo, story.id)
+    return repo, story, scenes
+
+
+def loop_request(repo, story, scene, source, **fields):
+    head = repo.get_scene(scene.id).heads[source]
+    return RunRequest(story_id=story.id, scene_id=scene.id, mode='edit_loop', edit_pass_limit=3, editor_source_head=source,
+                      editor_source_version_id=head, **fields)
+
+
+def approved_loop(repo, story, scene, source, **fields):
+    """The request with the consent the author is shown."""
+    request = loop_request(repo, story, scene, source, **fields)
+    return request.model_copy(update={'memory_approval': preview(repo, request)['memory_review']['fingerprint']})
+
+
+def source_text(repo, scene, source):
+    return repo.read_text(repo.get_scene(scene.id).heads[source])
+
+
+def run_loop(repo, request, editor):
+    coordinator = RunCoordinator(repo, lambda _: editor)
+    run = coordinator.enqueue(request, 'loop')
+    coordinator._execute(run.id)
+    return coordinator, coordinator.get_run(run.id)
+
+
+def accept_all(repo, scene, run):
+    """The author accepts every edit of the loop's proposal."""
+    shown = copyedit_preview(repo, scene.id, run.editor_loop['proposal_attempt_id'])
+    return select_copyedits(repo, scene.id, shown['attempt_id'], list(range(len(shown['edits']))), shown['expected_revision'],
+                            shown['proposal_fingerprint'])
+
+
+@SOURCES
+def test_the_prose_loop_offers_the_old_memory(tmp_path, source):
+    repo, story, scenes = loop_book(tmp_path)
+    request = loop_request(repo, story, scenes[3], source)
+    result = preview(repo, request)
+    assert (result['ready'], result['can_confirm'], result['reason'], result['carry_blocked_scene']) == (
+        False, True, NEEDS_CONSENT, scenes[1].title)
+    assert result['memory_review'] == preview(repo, editor_request(story, scenes[3], 'stage'))['memory_review']
+    assert (result['calls'], result['auto_retries'], result.get('reason_code')) == (3, 0, None)
+    assert result['cost'] == {'per_call_usd': None, 'total_usd': None, 'reason': None}
+    shown = RunCoordinator(repo).readiness(story.id, scenes[3].id, source, request.editor_source_version_id)['operations']['edit_loop']
+    assert (shown['ready'], shown['can_confirm'], shown['memory_review'], shown['carry_blocked_scene']) == (
+        False, True, result['memory_review'], scenes[1].title)
+
+
+def test_a_cloud_loop_without_a_limit_is_refused_before_the_consent(tmp_path):
+    repo, story, scenes = loop_book(tmp_path)
+    cloud = RoleSettings(provider=ProviderSettings(provider='openrouter', model='cloud-model'))
+    save_role_settings(repo, story.id, 'editor', cloud, repo.get_story(story.id).revision)
+    result = preview(repo, loop_request(repo, story, scenes[3], 'draft'))
+    assert (result['ready'], result['reason'], 'can_confirm' in result) == (False, NO_BUDGET_LIMIT, False)
+
+
+def test_an_unchecked_brief_comes_before_the_consent_of_the_loop(tmp_path):
+    repo, story, scenes = failed_book(tmp_path, 4)
+    run_carries(repo, story.id)
+    save_role_settings(repo, story.id, 'editor', RoleSettings(provider=ProviderSettings(model='editor')), repo.get_story(story.id).revision)
+    save_manual_draft(repo, scenes[2].id, 'Олена прийшла.', repo.get_scene(scenes[2].id).revision)
+    result = preview(repo, loop_request(repo, story, scenes[2], 'draft'))
+    assert (result['ready'], result['reason'], 'can_confirm' in result) == (
+        False, BRIEF_UNCHECKED.replace('{p0}', scenes[2].title), False)
+
+
+@SOURCES
+def test_an_approved_loop_ends_as_the_prose_after_acceptance(tmp_path, source):
+    repo, story, scenes = loop_book(tmp_path)
+    old_memory = repo.get_scene(scenes[2].id).heads['memory']
+    editor = Editor(says(PASS_ONE), says(PASS_TWO), says(PASS_TWO))
+    coordinator, run = run_loop(repo, approved_loop(repo, story, scenes[3], source), editor)
+    assert (run.state, run.error, run.editor_loop['stop_reason'], len(editor.contexts)) == ('needs_review', None, 'no_changes', 3)
+    base = repo.get_version(run.editor_loop['base_version_id'])
+    assert (base.stale, base.dependency_snapshot.accepted_stale_memory_ids) == (False, [old_memory])
+    accept_all(repo, scenes[3], run)
+    prose = repo.get_version(repo.get_scene(scenes[3].id).heads['prose'])
+    assert (coordinator.get_run(run.id).state, prose.kind, repo.read_text(prose.id)) == ('completed', 'edited', PASS_TWO)
+    assert [p.memory_id for p in prose.dependency_snapshot.memory_provenance] == [old_memory]
+    assert prose.dependency_snapshot.accepted_stale_memory_ids == [old_memory]
+
+
+def test_an_approved_loop_without_changes_publishes_the_prose(tmp_path):
+    repo, story, scenes = loop_book(tmp_path)
+    old_memory = repo.get_scene(scenes[2].id).heads['memory']
+    save_manual_draft(repo, scenes[3].id, PASS_ONE, repo.get_scene(scenes[3].id).revision)
+    _, run = run_loop(repo, approved_loop(repo, story, scenes[3], 'draft'), Editor(says(PASS_ONE)))
+    prose = repo.get_version(repo.get_scene(scenes[3].id).heads['prose'])
+    assert (run.state, run.error, run.editor_loop['no_change_prose_version_id']) == ('completed', None, prose.id)
+    assert (prose.kind, repo.read_text(prose.id)) == ('edited', PASS_ONE)
+    assert prose.dependency_snapshot.accepted_stale_memory_ids == [old_memory]
+
+
+def test_an_approved_loop_over_the_prose_without_changes_keeps_the_prose(tmp_path):
+    repo, story, scenes = loop_book(tmp_path)
+    prose_id = repo.get_scene(scenes[3].id).heads['prose']
+    editor = Editor(says(source_text(repo, scenes[3], 'prose')))
+    _, run = run_loop(repo, approved_loop(repo, story, scenes[3], 'prose'), editor)
+    assert (run.state, run.error, run.editor_loop['no_change_prose_version_id']) == ('completed', None, prose_id)
+    assert repo.get_scene(scenes[3].id).heads['prose'] == prose_id
+
+
+@SOURCES
+def test_a_diff_loop_behind_the_stop_becomes_the_prose(tmp_path, source):
+    repo, story, scenes = loop_book(tmp_path, 'diff')
+    editor = Editor(says(PASS_ONE), says(PASS_ONE))
+    _, run = run_loop(repo, loop_request(repo, story, scenes[3], source), editor)
+    assert (run.state, run.error, len(editor.contexts)) == ('needs_review', None, 2)
+    accept_all(repo, scenes[3], run)
+    assert source_text(repo, scenes[3], 'prose') == PASS_ONE
+
+
+def test_a_patches_loop_behind_the_stop_publishes_the_unchanged_draft(tmp_path):
+    repo, story, scenes = loop_book(tmp_path, 'patches')
+    save_manual_draft(repo, scenes[3].id, PASS_ONE, repo.get_scene(scenes[3].id).revision)
+    _, run = run_loop(repo, loop_request(repo, story, scenes[3], 'draft'), Editor(says('{"edits":[]}')))
+    assert (run.state, run.error, source_text(repo, scenes[3], 'prose')) == ('completed', None, PASS_ONE)
+
+
+@SOURCES
+def test_a_newly_queued_carry_does_not_stop_the_next_pass(tmp_path, source):
+    repo, story, scenes = loop_book(tmp_path)
+
+    def queue_a_carry():
+        memory_on_previous(repo, scenes[1], keep=lambda event: event.operation == 'add')
+        assert carry_refused(repo.context_view(story.id), scenes[3].id).code == 'carry_pending'
+    editor = Editor(says(PASS_ONE, before=queue_a_carry), says(PASS_ONE))
+    _, run = run_loop(repo, approved_loop(repo, story, scenes[3], source), editor)
+    assert (run.state, run.error, len(editor.contexts)) == ('needs_review', None, 2)
+
+
+@pytest.mark.parametrize('edit_mode', ['diff', 'prose'])
+@SOURCES
+def test_a_carried_scene_stops_the_loop(tmp_path, source, edit_mode):
+    repo, story, scenes = loop_book(tmp_path, edit_mode)
+    fields = {'diff': {}, 'prose': {'memory_approval': fingerprint_of(repo, story, scenes[3])}}[edit_mode]
+    old_prose = repo.get_scene(scenes[3].id).heads['prose']
+    editor = Editor(says(PASS_ONE, before=lambda: fix_the_stop(repo, story, scenes)))
+    _, run = run_loop(repo, loop_request(repo, story, scenes[3], source, **fields), editor)
+    assert (run.state, run.error, len(editor.contexts)) == ('failed', BASE_CHANGED, 1)
+    assert repo.get_scene(scenes[3].id).heads['prose'] == old_prose
+
+
+@SOURCES
+def test_a_proposal_made_before_the_carry_can_still_be_accepted(tmp_path, source):
+    repo, story, scenes = loop_book(tmp_path)
+    _, run = run_loop(repo, approved_loop(repo, story, scenes[3], source), Editor(says(PASS_ONE), says(PASS_ONE)))
+    fix_the_stop(repo, story, scenes)
+    accept_all(repo, scenes[3], run)
+    assert source_text(repo, scenes[3], 'prose') == PASS_ONE
+
+
+@SOURCES
+def test_a_loop_consent_overtaken_by_the_carry_calls_nothing(tmp_path, source):
+    repo, story, scenes = loop_book(tmp_path)
+    editor = Editor()
+    coordinator = RunCoordinator(repo, lambda _: editor)
+    run = coordinator.enqueue(approved_loop(repo, story, scenes[3], source), 'loop')
+    fix_the_stop(repo, story, scenes)
+    coordinator._execute(run.id)
+    current = coordinator.get_run(run.id)
+    assert (current.state, current.error, current.editor_loop, editor.contexts) == ('failed', CHANGED, None, [])
+    result = pending_preview(repo, current)
+    assert (result['ready'], result['reason'], 'can_confirm' in result) == (False, START_AGAIN, False)
+
+
+@SOURCES
+def test_a_loop_consent_does_not_cover_new_earlier_prose(tmp_path, source):
+    repo, story, scenes = loop_book(tmp_path)
+    editor = Editor()
+    coordinator = RunCoordinator(repo, lambda _: editor)
+    run = coordinator.enqueue(approved_loop(repo, story, scenes[3], source), 'loop')
+    save_manual_prose(repo, scenes[2].id, 'Новий текст.', repo.get_scene(scenes[2].id).revision)
+    coordinator._execute(run.id)
+    current = coordinator.get_run(run.id)
+    assert (current.state, current.error, current.editor_loop, editor.contexts) == ('failed', CHANGED, None, [])
+    result = pending_preview(repo, current)
+    assert (result['ready'], result['reason'], 'can_confirm' in result) == (False, START_AGAIN, False)
+
+
+def paused_loop(repo, story, scene, source, editor):
+    """An approved loop paused by the author after its first pass."""
+    coordinator, run = run_loop(repo, approved_loop(repo, story, scene, source, pause_after=['edit']), editor)
+    assert (run.state, run.error, len(editor.contexts)) == ('paused', None, 1)
+    return coordinator, run
+
+
+@SOURCES
+def test_resuming_an_approved_loop(tmp_path, source):
+    repo, story, scenes = loop_book(tmp_path)
+    editor = Editor(says(PASS_ONE), says(PASS_ONE))
+    coordinator, run = paused_loop(repo, story, scenes[3], source, editor)
+    result = pending_preview(repo, run)
+    assert (result['ready'], result['reason'], result['calls'], 'can_confirm' in result) == (True, None, 2, False)
+    coordinator.resume(run.id)
+    coordinator._execute(run.id)
+    assert (coordinator.get_run(run.id).state, len(editor.contexts)) == ('needs_review', 2)
+
+
+@SOURCES
+def test_resuming_an_approved_loop_after_new_earlier_prose_is_refused(tmp_path, source):
+    repo, story, scenes = loop_book(tmp_path)
+    _, run = paused_loop(repo, story, scenes[3], source, Editor(says(PASS_ONE)))
+    save_manual_prose(repo, scenes[2].id, 'Новий текст.', repo.get_scene(scenes[2].id).revision)
+    result = pending_preview(repo, run)
+    assert (result['ready'], result['reason'], 'can_confirm' in result) == (False, BASE_CHANGED, False)  # the saved base is checked first
+
+
+@pytest.mark.parametrize('approval', [None, '0' * 64])
+def test_resuming_a_started_loop_without_a_matching_consent_refuses_plainly(tmp_path, approval):
+    repo, story, scenes = loop_book(tmp_path)
+    _, run = paused_loop(repo, story, scenes[3], 'draft', Editor(says(PASS_ONE)))
+    other = run.model_copy(update={'request': run.request.model_copy(update={'memory_approval': approval})})
+    result = pending_preview(repo, other)
+    assert (result['ready'], result['reason'], 'can_confirm' in result) == (False, START_AGAIN, False)
+    assert ('memory_review' in result, 'carry_blocked_scene' in result) == (False, False)
+
+
+def test_a_wrong_consent_of_the_loop_is_refused(tmp_path):
+    repo, story, scenes = loop_book(tmp_path)
+    result = preview(repo, loop_request(repo, story, scenes[3], 'draft', memory_approval='0' * 64))
+    assert (result['ready'], result['reason'], 'can_confirm' in result) == (False, CHANGED, False)
+
+
+@pytest.mark.parametrize('edit_mode', ['diff', 'patches'])
+def test_a_consent_for_a_loop_without_memory_is_refused(tmp_path, edit_mode):
+    repo, story, scenes = loop_book(tmp_path, edit_mode)
+    approval = fingerprint_of(repo, story, scenes[3])
+    assert preview(repo, loop_request(repo, story, scenes[3], 'draft', memory_approval=approval))['reason'] == CHANGED
+    role = RoleSettings(provider=ProviderSettings(model='editor'), edit_mode=edit_mode)
+    with pytest.raises(ValueError, match=f'^{CHANGED}$'):
+        loop_context(repo, scenes[3].id, role, repo.get_scene(scenes[3].id).heads['draft'], memory_approval=approval)
+
+
+def test_an_unneeded_consent_of_the_loop_is_refused(tmp_path):
+    repo, story, scenes = loop_book(tmp_path)
+    request = approved_loop(repo, story, scenes[3], 'draft')
+    fix_the_stop(repo, story, scenes)
+    result = preview(repo, request)
+    assert (result['ready'], result['reason'], 'can_confirm' in result) == (False, CHANGED, False)
+
+
+def test_a_moving_carry_refuses_a_fitting_consent_of_the_loop(tmp_path):
+    repo, story, scenes = carry_book(tmp_path, False, 'prose')
+    request = loop_request(repo, story, scenes[3], 'draft', memory_approval=fingerprint_of(repo, story, scenes[3]))
+    result = preview(repo, request)
+    assert (result['ready'], result['reason'], result['reason_code']) == (False, CARRY_PENDING, 'carry_pending')
+
+
+def test_the_loop_of_the_first_scene_of_an_arc_needs_no_consent(tmp_path):
+    repo, story, scenes = carry_book(tmp_path, True, 'prose')
+    arcs(repo, story, scenes, ['A', 'A', 'B', 'A'], scenes[2])
+    result = preview(repo, loop_request(repo, story, scenes[2], 'draft'))
+    assert (result['reason'], result['ready'], 'can_confirm' in result) == (None, True, False)

@@ -72,7 +72,8 @@ def role(repo,story_id):
     return settings
 
 
-def context(repo,scene_id,settings,version_id,run_id=None,*,loop_task='',loop_pass=0):
+def context(repo,scene_id,settings,version_id,run_id=None,*,loop_task='',loop_pass=0,memory_approval=None):
+    """`memory_approval`: the author's consent to the old memory (EDITOR-CARRY), checked again for every pass."""
     from .context_labels import label
     from ..characters.context import validate_scene_participants
     from ..evidence import render_fragments
@@ -87,8 +88,11 @@ def context(repo,scene_id,settings,version_id,run_id=None,*,loop_task='',loop_pa
     text=view.read_text(ref.id)
     if settings.edit_mode=='prose':
         from .context import build_context
-        ctx=build_context(view,scene_id,'edit',settings,editor_source_id=version_id)
+        ctx=build_context(view,scene_id,'edit',settings,editor_source_id=version_id,memory_approval=memory_approval)
     else:
+        if memory_approval is not None:
+            from ..memory.reuse import EditorApprovalChanged
+            raise EditorApprovalChanged()  # this editor reads no memory, so there is nothing to consent to
         sections=[text] if settings.edit_mode=='diff' else [label('draft_fragments',story.language,id=ref.id)+'\n'+render_fragments(text)]
         ctx=make_context(view,story,scene,'edit',settings,sections,[ref.id],{'copyedit_draft_id':ref.id})
     fragments={'copyedit_draft_id':ref.id}
@@ -133,7 +137,9 @@ def settled_by_progress(repo,request,run):
     return None
 
 
-def readiness(repo,request,run=None,view=None):
+def readiness(repo,request,run=None,view=None,blocked_scene=None):
+    """`blocked_scene`: the title of the scene a memory carry stopped at when this loop reads the memory behind it: the
+    loop then needs the author's consent (EDITOR-CARRY)."""
     # A shared view serves the scene and version reads; role settings and billing stay on the repository.
     reader=view if view is not None else repo
     # edit_pass_limit: the number the author confirms and the UI sends with the run (EDIT-LOOP-REVIEW).
@@ -143,6 +149,10 @@ def readiness(repo,request,run=None,view=None):
     try:
         settings=role(repo,request.story_id)
         result['roles']={'editor':settings.provider.model_dump(include={'provider','model'})}
+        from ..memory.reuse import editor_consent,offer_editor_consent
+        approval,review=request.memory_approval,None
+        if blocked_scene is not None or approval is not None:
+            approval,review=editor_consent(view if view is not None else repo.context_view(request.story_id),request.scene_id,approval,blocked_scene)
         if run and progress(run):
             version_id=progress(run)['current_version_id']
             result['calls']=max(0,request.edit_pass_limit-len(model_attempts(repo,run)))
@@ -152,13 +162,14 @@ def readiness(repo,request,run=None,view=None):
             if scene.story_id!=request.story_id:raise ValueError('Сцена належить іншому твору')
             result['editor_source_version_id']=ref.id
             result['warnings'].append('Джерело: чернетка.' if ref.id==scene.heads.get('draft') else 'Джерело: поточна проза.')
-        context(reader,scene_id(run) if run else request.scene_id,settings,version_id)
+        context(reader,scene_id(run) if run else request.scene_id,settings,version_id,memory_approval=approval)
         from .audit_cost import plan_bound,role_calls
         from ..characters.extract_plan import NO_BUDGET_LIMIT
         result['cost']=plan_bound(repo,[role_calls(settings,result['calls'])])  # BUDGET-001: priced before the budget refusal
         if settings.provider.provider in CLOUD_PROVIDERS and repo.billing('summary',scope='story:'+request.story_id)['limit_nanos'] is None:
             raise ValueError(NO_BUDGET_LIMIT)
         result['ready']=True
+        if review is not None:offer_editor_consent(result,review,blocked_scene)
     except (ValueError,KeyError) as exc:
         result['reason']=str(exc) if isinstance(exc,ValueError) else 'Оберіть доступну сцену'
     return result
@@ -188,10 +199,14 @@ def model_attempts(repo,run):
 
 
 def initialize(worker,run):
-    repo=worker.repo;scene,ref=source(repo,scene_id(run),prefer_draft=pipeline(run),
+    repo=worker.repo;approval=run.request.memory_approval
+    if approval is not None:
+        from ..memory.reuse import memory_for_editor
+        memory_for_editor(repo.context_view(run.story_id),scene_id(run),approval)  # an outdated consent is named before its source
+    scene,ref=source(repo,scene_id(run),prefer_draft=pipeline(run),
         source_head=run.request.editor_source_head,version_id=run.request.editor_source_version_id)
     settings=role(repo,run.story_id)
-    ctx=context(repo,scene.id,settings,ref.id)
+    ctx=context(repo,scene.id,settings,ref.id,memory_approval=approval)
     base=repo.save_version(run.story_id,scene.id,'draft',repo.read_text(ref.id),ctx.input_refs,run.id,dependency_snapshot=ctx.dependency_snapshot,content_format=ref.content_format)
     with worker.condition:
         current=worker.get_run(run.id)
@@ -327,7 +342,8 @@ def _execute(worker,id):
             finish(worker,run,'limit');return
         if completed is None:
             settings=role(repo,run.story_id)
-            ctx=context(repo,scene_id(run),settings,progress(run)['current_version_id'],run.id,loop_task=task_key(run),loop_pass=pass_index(run))
+            ctx=context(repo,scene_id(run),settings,progress(run)['current_version_id'],run.id,loop_task=task_key(run),loop_pass=pass_index(run),
+                memory_approval=run.request.memory_approval)
             worker.event(id,'stage_started',dict(stage='edit',scene_id=scene_id(run),model=settings.provider.model,
                 provider=settings.provider.provider,estimated_tokens=ctx.estimated_tokens,edit_loop_pass=len(attempts)+1,edit_loop_limit=run.request.edit_pass_limit,
                 streaming=streams('edit',settings,ctx)))

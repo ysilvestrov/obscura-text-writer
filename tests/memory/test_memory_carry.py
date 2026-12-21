@@ -568,14 +568,12 @@ def test_resume_preview_names_the_carry_code(tmp_path):
 
 
 @pytest.mark.req('VALID-MEMORY')
-@pytest.mark.parametrize('mode, extra', [
-    ('edit_loop', {}),
-    ('rewrite', {'source_version_id': 'draft', 'comment_set_id': 'comments', 'comment_fingerprint': 'a' * 64})])
-def test_author_runs_behind_a_failed_carry_name_the_blocked_code(tmp_path, mode, extra):
+def test_a_rewrite_behind_a_failed_carry_names_the_blocked_code(tmp_path):
     from storygen.memory.carry import CARRY_BLOCKED
     repo, story, scenes = failed_book(tmp_path, 4)
     run_carries(repo, story.id)
-    result = preview(repo, RunRequest(story_id=story.id, scene_id=scenes[3].id, mode=mode, **extra))
+    result = preview(repo, RunRequest(story_id=story.id, scene_id=scenes[3].id, mode='rewrite', source_version_id='draft',
+                                      comment_set_id='comments', comment_fingerprint='a' * 64))
     assert (result['ready'], result['reason'], result['reason_code']) == (False, CARRY_BLOCKED.replace('{p0}', scenes[1].title), 'carry_blocked')
 
 
