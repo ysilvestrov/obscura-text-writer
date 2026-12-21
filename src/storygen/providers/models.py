@@ -82,7 +82,7 @@ class ClassificationSettings(DomainModel):
 class RoleVariant(DomainModel):
     """MODEL-001: the writer's own model for scenes whose effective rating has no axis at 2; the prompt stays shared."""
     provider: ProviderSettings
-    context_tokens: int = Field(default=8192,ge=512)
+    context_tokens: int = Field(default=16384,ge=512)
     max_output_tokens: int = Field(default=2048,ge=1)
     max_input_chars: int = Field(default=80000,ge=1)
     temperature: float | int = Field(default=0.7,ge=0,le=2)
@@ -99,7 +99,7 @@ class RoleSettings(DomainModel):
     provider: ProviderSettings
     future_plan_mode: Literal['all','next_n','current'] = 'all'
     future_plan_count: int = Field(default=2,ge=0,le=1000)
-    context_tokens: int = Field(default=8192,ge=512)
+    context_tokens: int = Field(default=16384,ge=512)
     max_output_tokens: int = Field(default=2048,ge=1)
     max_input_chars: int = Field(default=80000,ge=1)
     temperature: float | int = Field(default=0.7,ge=0,le=2)
