@@ -193,9 +193,11 @@
     {
       "id": "SERIES-S12",
       "requirement": "SERIES-001",
-      "scope": "Групи серій у бібліотеці: місце групи, порядок книг, кошик, рядок картки uk/en, посилання лише в довгій прозі; живе перемикання мови — Playwright tests/web/browser/library-series.spec.mjs.",
+      "scope": "Групи серій у бібліотеці: порядок серій, група «Без серії», порядок книг, кошик, рядок картки uk/en, посилання лише в довгій прозі; живе перемикання мови — Playwright tests/web/browser/library-series.spec.mjs.",
       "tests": [
-        "tests/series/test_series_library.py::test_a_series_stands_where_its_newest_book_stands",
+        "tests/series/test_series_library.py::test_series_go_newest_first_and_standalone_books_close_the_list",
+        "tests/series/test_series_library.py::test_a_trashed_book_does_not_lift_its_series",
+        "tests/series/test_series_library.py::test_books_of_no_series_have_a_heading_only_next_to_a_series",
         "tests/series/test_series_library.py::test_library_page_groups_and_labels_the_series_books",
         "tests/series/test_series_library.py::test_store_library_groups_without_a_series_link",
         "tests/series/test_series_library.py::test_an_empty_library_shows_the_empty_state"

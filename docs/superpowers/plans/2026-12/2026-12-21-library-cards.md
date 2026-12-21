@@ -26,20 +26,20 @@
 `tests/application/test_library_cards.py`.
 **Дає:** `LibraryEntry(series: Series | None, books: list[Story])`; `card_facts(repo) -> dict[str, CardFacts]` з
 `CardFacts(cover_id: str | None, published: bool)`; `library_cards(repo) -> list[dict]`; `GET /api/library/cards`.
-- [ ] Тести: книги без серії — один останній запис; межі `complete`/`valid` (без сцен, частина прози, уся проза з
+- [x] Тести: книги без серії — один останній запис; межі `complete`/`valid` (без сцен, частина прози, уся проза з
   неперевіреним зв'язком, усе валідне); `words` дорівнює `story_totals`; пошкоджений твір дає `error`, решта рахується;
   кошик пропускається; знімок відкритого твору лишається в `repo.snapshots`; нечитабельний запис публікації — `False`.
-- [ ] Побачити червоне, реалізувати, побачити зелене, коміт.
+- [x] Побачити червоне, реалізувати, побачити зелене, коміт.
 
 ### Задача 2: картка
 **Файли:** `templates/library.html`, `static/app.css`, `static/i18n.json`, `static/icons/{book-open,flag,circle-check}.svg`,
 створити `static/library-cards.js`; тести `tests/web/test_library_cards_ui.py`, `tests/web/browser/library-cards.spec.mjs`.
 **Дає:** `installLibraryCards({api, document, window})`.
-- [ ] Тести розмітки (pytest) і поведінки (Playwright, desktop і mobile) за розділом «Картка» спеки.
-- [ ] Побачити червоне, реалізувати, побачити зелене, переглянути знімки очима, коміт.
+- [x] Тести розмітки (pytest) і поведінки (Playwright, desktop і mobile) за розділом «Картка» спеки.
+- [x] Побачити червоне, реалізувати, побачити зелене, переглянути знімки очима, коміт.
 
 ### Задача 3: специфікація
 **Файли:** `docs/spec-sections/LIBRARY-CARDS.md`, `SPEC.MD`, `SERIES-001.md`, `docs/verification/traceability/*.json`,
 `docs/verification/manual.md`, `DESIGN.md`, знімки бібліотеки.
-- [ ] Вимога LIBRARY-CARDS зі сценаріями S01–S05, SERIES-S12 за новим порядком, простежуваність.
-- [ ] `python scripts/check_docs.py` зелений, коміт; далі повний гейт, рев'ю, PR.
+- [x] Вимога LIBRARY-CARDS зі сценаріями S01–S05, SERIES-S12 за новим порядком, простежуваність.
+- [x] `python scripts/check_docs.py` зелений, коміт; далі повний гейт, рев'ю, PR.

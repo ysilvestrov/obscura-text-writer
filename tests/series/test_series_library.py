@@ -26,16 +26,18 @@ def join(repo, item, created, number=None, bible=False):
 
 
 def shape(entries):
-    return [e.story.title if e.story else (e.series.title, [b.title for b in e.books]) for e in entries]
+    return [(e.series.title if e.series else None, [b.title for b in e.books]) for e in entries]
 
 
-def test_a_series_stands_where_its_newest_book_stands(tmp_path):
-    # Newest first: the series takes the place of its newest active book; inside it the bible comes first, then the
-    # books by number. A trashed book leaves the group, a series without active books is not shown.
+def test_series_go_newest_first_and_standalone_books_close_the_list(tmp_path):
+    # A series is as new as its newest active book; inside it the bible comes first, then the books by number. A trashed
+    # book leaves the group, a series without active books is not shown. The books of no series are the last group.
     client, repo = client_for(tmp_path)
     item = store.create_series(repo, 'Сага')
     empty = store.create_series(repo, 'Порожня')
     second = story(repo, 'Друга')
+    other = store.create_series(repo, 'Інша')
+    join(repo, other, story(repo, 'Книга іншої'), 1)
     alone = story(repo, 'Окрема')
     first = story(repo, 'Перша')
     bible = story(repo, 'Світ')
@@ -50,8 +52,19 @@ def test_a_series_stands_where_its_newest_book_stands(tmp_path):
     lonely = join(repo, empty, story(repo, 'Сама'), 1)
     repo.set_story_trashed(lonely.id, lonely.revision, False)
     entries = library_entries(repo.list_stories(), store.list_series(repo))
-    # The trashed newest book of the series does not hold the group above the standalone work created after the bible.
-    assert shape(entries) == ['Найновіша окрема', 'Середня окрема', ('Сага', ['Світ', 'Перша', 'Друга']), 'Окрема']
+    assert shape(entries) == [('Сага', ['Світ', 'Перша', 'Друга']), ('Інша', ['Книга іншої']),
+                              (None, ['Найновіша окрема', 'Середня окрема', 'Окрема'])]
+
+
+def test_a_trashed_book_does_not_lift_its_series(tmp_path):
+    client, repo = client_for(tmp_path)
+    older, newer = store.create_series(repo, 'Давня'), store.create_series(repo, 'Свіжа')
+    join(repo, older, story(repo, 'Перша давньої'), 1)
+    join(repo, newer, story(repo, 'Перша свіжої'), 1)
+    gone = join(repo, older, story(repo, 'Викинута'), 2)
+    repo.set_story_trashed(gone.id, gone.revision, False)
+    assert shape(library_entries(repo.list_stories(), store.list_series(repo))) == [
+        ('Свіжа', ['Перша свіжої']), ('Давня', ['Перша давньої'])]
 
 
 def test_an_empty_library_shows_the_empty_state(tmp_path):
@@ -89,6 +102,17 @@ def test_library_page_groups_and_labels_the_series_books(tmp_path):
     english = client.get('/', headers={'accept-language': 'en'}).text
     assert [re.sub(r'<[^>]+>', '', c) for c in cards(english)] == ['Series «Сага», world bible', 'Series «Сага», book 1']
     assert re.sub(r'<[^>]+>', '', heading(english)) == 'Series «Сага»'
+
+
+def test_books_of_no_series_have_a_heading_only_next_to_a_series(tmp_path):
+    client, repo = client_for(tmp_path)
+    story(repo, 'Окрема')
+    assert '<section class="library-series' not in client.get('/').text
+    join(repo, store.create_series(repo, 'Сага'), story(repo, 'Перша'), 1)
+    page = client.get('/', headers={'accept-language': 'uk'}).text
+    last = page[page.index('<section class="library-series library-no-series">'):]
+    assert re.sub(r'<[^>]+>', '', re.search(r'<h2>(.*?)</h2>', last, re.S)[1]) == 'Без серії'
+    assert 'Окрема' in last and 'Перша' not in last
 
 
 def test_store_library_groups_without_a_series_link(tmp_path, store_edition):

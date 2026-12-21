@@ -27,6 +27,13 @@ def library_write(method: str, path: str) -> bool:
     return method not in ('GET', 'HEAD', 'OPTIONS') and bool(_WRITES.match(path))
 
 
+@router.get('/api/library/cards')
+def cards(request: Request):
+    """LIBRARY-CARDS: words and marks of the library list, asked for after the page is shown."""
+    from ..application.library_cards import library_cards
+    return {'cards': library_cards(request.app.state.repo)}
+
+
 class LibraryConnection(DomainModel):
     url: str = Field(max_length=2048)
 

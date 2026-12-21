@@ -41,8 +41,9 @@ def _unchanged(database, db, generation, in_flight):
     return in_flight == 0 and not db.total_changes and database.generation() == generation
 
 
-def read_view(repo, db, story_id):
-    """A ContextView for a read on `db` (opened by repo.db.connection(), no writes on it)."""
+def read_view(repo, db, story_id, *, publish=True):
+    """A ContextView for a read on `db` (opened by repo.db.connection(), no writes on it). `publish=False` uses a stored
+    state but stores none: a walk over all books must not push out the open one."""
     from .context_view import ContextView
     store = repo.snapshots
     generation, in_flight = repo.db.opened_state(db)
@@ -53,7 +54,7 @@ def read_view(repo, db, story_id):
     view = ContextView(repo, db, story_id)
     # Checked after the whole capture: no writing commit started since the connection was opened, so the rows read
     # are the state of `generation`.
-    if _unchanged(repo.db, db, generation, in_flight):
+    if publish and _unchanged(repo.db, db, generation, in_flight):
         state = view.shared_state()
         published = store.publish(story_id, generation, state)
         if published is state:

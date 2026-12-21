@@ -133,6 +133,7 @@ Storygen автоматизує створення українського оп
 - [STORY-TIME — Час історії й спогади](docs/spec-sections/STORY-TIME.md)
 - [SERIES-001 — Серії книг і знімок попередньої книги](docs/spec-sections/SERIES-001.md)
 - [SERIES-BIBLE-001 — Біблія світу серії](docs/spec-sections/SERIES-BIBLE-001.md)
+- [LIBRARY-CARDS — Картки книг у списку](docs/spec-sections/LIBRARY-CARDS.md)
 - [BUILD-EDITION-001 — Видання збірки й межа рейтингу](docs/spec-sections/BUILD-EDITION-001.md)
 - [LONG-PROSE-TRIAL — Проба довгої прози й серії у виданні без неї](docs/spec-sections/LONG-PROSE-TRIAL.md)
 - [STORE-FOOTER — Підвал редактора сцени у виданні Store](docs/spec-sections/STORE-FOOTER.md)

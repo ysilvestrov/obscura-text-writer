@@ -41,7 +41,7 @@ Only a series without books can be deleted, including books in the trash. A book
 
 Under the title of a series book in the workspace you see the series title and number. The link leads to the series screen.
 
-**In the library** the books of a series stand together in one group headed «Series «…»»: the world bible first, then the books by number. The group stands where its newest book would stand, and every book card shows «Series «…», book N». A book in the trash leaves the group. The group heading leads to the series screen.
+**In the library** the books of a series stand together in one group headed «Series «…»»: the world bible first, then the books by number. The series with the newest book comes first, and the books of no series close the list as «No series». Every book card shows «Series «…», book N». A book in the trash leaves the group. The group heading leads to the series screen.
 
 ## Snapshot of the previous book
 
