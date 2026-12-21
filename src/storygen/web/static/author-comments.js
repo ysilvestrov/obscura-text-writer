@@ -36,7 +36,7 @@ export function mountAuthorComments({host,state,editor,api,notice,document}){
     uiText(document.querySelector('#save-state'),'textContent',()=>t(state.dirty?'m_ee929a68273c':'m_4fc1598084c2'));
     document.dispatchEvent(new CustomEvent('editor-state-changed'));render();
   }
-  // The focus returns to the text only from an open popover: a load that starts or ends must not take it off the tab list.
+  // The focus returns to the text only from an open popover: a load that starts must not take it off the tab list.
   function close(){
     const wasOpen=popup.matches(':popover-open');if(wasOpen)popup.hidePopover();
     popupChanged=false;popupId=null;candidate=null;if(wasOpen)editor.focus();
@@ -125,7 +125,7 @@ export function mountAuthorComments({host,state,editor,api,notice,document}){
   function clear(){instructions=new Map();general.value='';list.replaceChildren();details.hidden=true;}
   async function load(){
     const captured=key(),requestEpoch=++epoch;context=captured;loading=true;ready=false;clear();
-    close();
+    close();editor.focus();  // the draft is in: the author can go on typing (an arrow key on the tab list takes it back)
     editor.readOnly(true);controls();uiText(status,'textContent',()=>t('comments.loading'));
     try{
       const data=await api(`/api/scenes/${state.scene.id}/comments`);

@@ -93,26 +93,27 @@ assert.deepEqual(requests.map(([u])=>u),['/api/scenes/y/restore']);assert.equal(
     if(!options.method){if(url.endsWith('/runs'))duringRuns();return {ok:true,json:async()=>url.endsWith('/runs')?{runs:[]}:{scenes:[]}}}
     requests.push(url);return {ok:trashOk,json:async()=>trashOk?{}:{detail:'Сцену змінено'}};
   };
-  const setup=next=>{
+  const nextScene=buffer=>{buffer.scene={id:'two',revision:1};buffer.bufferEpoch++;setReadOnly(false)},noScene=()=>{};
+  const setup=opens=>{
     const buffer={storyId:'s3',scene:{id:'one',revision:1},dirty:false,saving:false,bufferEpoch:5,loading:null,loadFailed:null};
-    installSceneTrash(buffer,async()=>{if(next){buffer.scene=next;buffer.bufferEpoch++;setReadOnly(false)}},()=>{buffer.scene=null;buffer.loadFailed=null;buffer.bufferEpoch++});
+    installSceneTrash(buffer,async()=>opens(buffer),()=>{buffer.scene=null;buffer.loadFailed=null;buffer.bufferEpoch++});
     return {buffer,remove:element('#scene-select-mobile').placed[0]};
   };
   const {createTextEditor}=await import(pathToFileURL(process.argv[2]+'/src/storygen/web/static/text-editor.js'));
   const setReadOnly=value=>createTextEditor(editor).readOnly(value);
   // A failed load or a history version (read-only) goes away: the next plan is editable.
-  let {buffer,remove}=setup({id:'two',revision:1});buffer.loadFailed={reason:'x'};setReadOnly(true);
+  let {buffer,remove}=setup(nextScene);buffer.loadFailed={reason:'x'};setReadOnly(true);
   await remove.onclick();assert.deepEqual([requests,buffer.scene.id,editor.readOnly],[['/api/scenes/one/trash'],'two',false]);
   // The only scene: an empty, unlocked editor, as in a book without scenes.
-  ({buffer,remove}=setup(null));setReadOnly(true);
+  ({buffer,remove}=setup(noScene));setReadOnly(true);
   await remove.onclick();assert.deepEqual([buffer.scene,editor.readOnly],[null,false]);
   // A refused request: the same buffer stays and keeps its own state.
   for(const own of [true,false]){
-    ({buffer,remove}=setup(null));trashOk=false;setReadOnly(own);
+    ({buffer,remove}=setup(noScene));trashOk=false;setReadOnly(own);
     await remove.onclick();assert.deepEqual([buffer.scene.id,editor.readOnly,buffer.saving],['one',own,false]);
   }
   // While the material loads nothing is sent, and the reason is said aloud, also when the load starts behind the question.
-  trashOk=true;requests=[];prompts=[];({buffer,remove}=setup(null));
+  trashOk=true;requests=[];prompts=[];({buffer,remove}=setup(noScene));
   buffer.loading={token:1};listeners.get('editor-state-changed')();
   assert.deepEqual([remove.disabled,remove.title],[true,'Матеріал завантажується']);
   message.textContent='';await remove.onclick();

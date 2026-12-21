@@ -528,5 +528,11 @@ test('two quick arrow keys on the tab list move two tabs from the draft',async({
     await opened(page,'plan');
     await expect(tab(page,'plan')).toBeFocused();
     await expect(page.locator('#editor')).toHaveValue('Лєра йде парком.');
+    // Back to the draft: its comments put the caret into the arrived text, but the arrow keys stay on the tab list.
+    release();
+    await page.keyboard.press('ArrowRight');await opened(page,'brief');
+    await page.keyboard.press('ArrowRight');await opened(page,'draft');
+    await expect(page.locator('#author-general')).toBeEnabled();
+    await expect(tab(page,'draft')).toBeFocused();
   }finally{release();await page.unrouteAll({behavior:'wait'})}
 });
