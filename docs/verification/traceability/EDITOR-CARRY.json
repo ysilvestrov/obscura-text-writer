@@ -12,7 +12,11 @@
         "tests/memory/test_editor_during_carry.py::test_a_loop_behind_the_stop_without_an_editor_role_names_the_role",
         "tests/memory/test_editor_during_carry.py::test_the_refusal_of_a_moving_carry_names_this_action",
         "tests/memory/test_editor_during_carry.py::test_a_moving_carry_refuses_a_fitting_consent",
-        "tests/memory/test_editor_during_carry.py::test_a_moving_carry_refuses_a_fitting_consent_of_the_loop"
+        "tests/memory/test_editor_during_carry.py::test_a_moving_carry_refuses_a_fitting_consent_of_the_loop",
+        "tests/memory/test_editor_during_carry.py::test_the_prose_editor_waits_for_a_carry_run_that_can_be_resumed",
+        "tests/memory/test_editor_during_carry.py::test_an_editor_without_a_role_waits_for_a_moving_carry",
+        "tests/memory/test_editor_during_carry.py::test_batch_runs_wait_whatever_the_editor_mode",
+        "tests/memory/test_editor_during_carry.py::test_a_scene_run_already_at_its_edit_makes_the_call_without_the_memory"
       ]
     },
     {
@@ -34,7 +38,8 @@
         "tests/memory/test_editor_during_carry.py::test_the_loop_of_the_first_scene_of_an_arc_needs_no_consent",
         "tests/memory/test_editor_during_carry.py::test_the_refusal_of_a_misplaced_consent_names_the_editor",
         "tests/memory/test_editor_during_carry.py::test_the_refusals_of_the_editor_have_an_english_text",
-        "tests/web/test_editor_consent_ui.py::test_editor_consent"
+        "tests/web/test_editor_consent_ui.py::test_editor_consent",
+        "tests/memory/test_editor_during_carry.py::test_a_short_prose_flashback_asks_for_the_consent_and_reads_no_memory"
       ],
       "manual": {
         "procedure": "docs/verification/manual.md#editor-carry-browser",
@@ -159,7 +164,9 @@
         "tests/memory/test_editor_during_carry.py::test_an_author_draft_after_a_merge_names_the_stop_scene",
         "tests/memory/test_editor_during_carry.py::test_resuming_an_editor_after_a_merge_names_the_stop_scene",
         "tests/memory/test_editor_during_carry.py::test_other_stages_after_a_merge_without_a_memory_still_ask_for_the_merge",
-        "tests/memory/test_editor_during_carry.py::test_a_missing_merge_without_a_carry_asks_for_the_merge"
+        "tests/memory/test_editor_during_carry.py::test_a_missing_merge_without_a_carry_asks_for_the_merge",
+        "tests/memory/test_editor_during_carry.py::test_a_missing_merge_without_a_carry_does_not_stop_an_editor_without_memory",
+        "tests/memory/test_editor_during_carry.py::test_other_stages_after_a_merge_with_a_memory_wait_for_the_stop"
       ]
     },
     {
@@ -192,7 +199,8 @@
         "tests/memory/test_editor_during_carry.py::test_a_chat_draft_still_waits_for_the_carry",
         "tests/mcp/test_bridge_runs.py::test_the_prose_editor_behind_a_stopped_carry_is_sent_to_the_app",
         "tests/mcp/test_bridge_runs.py::test_an_errors_only_editor_behind_a_stopped_carry_is_started",
-        "tests/mcp/test_bridge_runs.py::test_the_memory_stage_keeps_its_own_approval_text"
+        "tests/mcp/test_bridge_runs.py::test_the_memory_stage_keeps_its_own_approval_text",
+        "tests/memory/test_editor_during_carry.py::test_the_chat_prose_editor_is_refused_in_the_first_scene_of_an_arc"
       ]
     },
     {
@@ -225,7 +233,9 @@
         "tests/memory/test_editor_during_carry.py::test_a_draft_stale_through_a_discrepancy_names_its_scene",
         "tests/memory/test_editor_during_carry.py::test_an_unchecked_prose_beside_new_earlier_prose_names_the_stop",
         "tests/memory/test_editor_during_carry.py::test_a_draft_stale_through_unchecked_prose_keeps_its_text_while_the_carry_moves",
-        "tests/memory/test_editor_during_carry.py::test_the_approvals_of_a_stale_draft_have_both_texts"
+        "tests/memory/test_editor_during_carry.py::test_the_approvals_of_a_stale_draft_have_both_texts",
+        "tests/memory/test_editor_during_carry.py::test_an_outdated_draft_accepted_by_the_author_can_be_edited",
+        "tests/memory/test_editor_during_carry.py::test_a_draft_stale_through_an_unchecked_memory_keeps_the_text_of_that_memory"
       ],
       "manual": {
         "procedure": "docs/verification/manual.md#editor-carry-browser",

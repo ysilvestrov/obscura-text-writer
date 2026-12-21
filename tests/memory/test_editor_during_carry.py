@@ -40,7 +40,7 @@ from storygen.web.app import create_app
 from storygen.web.localization import diagnostic
 from tests.memory.merge_helpers import QUOTE as ARC_QUOTE, arc_book, fact, save_scene_journal
 from tests.memory.test_core_review import role as writing_role
-from tests.memory.test_memory_carry import failed_book, journal_of, memory_on_previous, new_memory, run_carries
+from tests.memory.test_memory_carry import carry_runs, failed_book, journal_of, memory_on_previous, new_memory, run_carries
 from tests.generation.test_clothing_same_day import HINT, role as clothing_role, three_scenes, with_brief
 from tests.generation.test_readiness_resume_cost import stored_run, task
 from tests.link_helpers import approve_links as approve_all
@@ -1689,3 +1689,129 @@ def test_the_refusal_of_a_misplaced_consent_names_the_editor(tmp_path):
 ])
 def test_the_refusals_of_the_editor_have_an_english_text(text, expected):
     assert diagnostic(text, 'en') == expected
+
+
+def stalled_book(tmp_path, state):
+    """Four scenes; the carry of the new memory of scene 1 is left in `state` before it reached scene 2."""
+    repo, story, scenes = carry_book(tmp_path, False, 'prose')
+    run = carry_runs(repo, story.id)[-1]
+    run.state = state
+    repo.save_run(run)
+    return repo, story, scenes
+
+
+@pytest.mark.req('EDITOR-CARRY')
+@pytest.mark.parametrize('state', ['paused', 'failed', 'interrupted'])
+@WAYS
+def test_the_prose_editor_waits_for_a_carry_run_that_can_be_resumed(tmp_path, way, state):
+    repo, story, scenes = stalled_book(tmp_path, state)
+    result = preview(repo, editor_request(story, scenes[3], way))
+    assert (result['ready'], result['reason'], result['reason_code'], 'can_confirm' in result) == (
+        False, CARRY_PENDING, 'carry_pending', False)
+
+
+@pytest.mark.req('EDITOR-CARRY')
+@WAYS
+def test_an_editor_without_a_role_waits_for_a_moving_carry(tmp_path, way):
+    repo, story, scenes = failed_book(tmp_path, 4)
+    result = preview(repo, editor_request(story, scenes[3], way))
+    assert (result['ready'], result['reason'], result['reason_code']) == (False, CARRY_PENDING, 'carry_pending')
+
+
+@pytest.mark.req('EDITOR-CARRY')
+@pytest.mark.parametrize('mode', ['scene', 'remaining'])
+@pytest.mark.parametrize('edit_mode', ['diff', 'patches', 'prose'])
+def test_batch_runs_wait_whatever_the_editor_mode(tmp_path, edit_mode, mode):
+    repo, story, scenes = carry_book(tmp_path, True, edit_mode)
+    for role in ('planner', 'writer', 'memory'):
+        save_role_settings(repo, story.id, role, RoleSettings(provider=ProviderSettings(model='m')), repo.get_story(story.id).revision)
+    result = preview(repo, RunRequest(story_id=story.id, scene_id=scenes[3].id, mode=mode))
+    assert (result['ready'], result['reason'], result['reason_code'], 'can_confirm' in result) == (
+        False, CARRY_BLOCKED.replace('{p0}', scenes[1].title), 'carry_blocked', False)
+
+
+@pytest.mark.req('EDITOR-CARRY')
+@pytest.mark.parametrize('edit_mode', ['diff', 'patches'])
+def test_a_scene_run_already_at_its_edit_makes_the_call_without_the_memory(tmp_path, edit_mode):
+    repo, story, scenes = loop_book(tmp_path, edit_mode)
+    request = RunRequest(story_id=story.id, scene_id=scenes[3].id, mode='scene', edit_workflow='loop', edit_pass_limit=1)
+    run = stored_run(repo, story, request, [task('edit', scenes[3], editor_loop=True)], 0, 'running')
+    draft = source_text(repo, scenes[3], 'draft')
+    editor = Editor(says({'diff': draft, 'patches': '{"edits":[]}'}[edit_mode]))
+    RunCoordinator(repo, lambda _: editor)._execute(run.id)
+    finished = repo.get_run(run.id)
+    assert (finished.state, finished.error, len(editor.contexts)) == ('completed', None, 1)
+    assert repo.get_scene(scenes[2].id).heads['memory'] not in editor.contexts[0].input_refs
+
+
+@pytest.mark.req('EDITOR-CARRY')
+@WAYS
+@pytest.mark.parametrize('edit_mode', ['diff', 'patches'])
+def test_a_missing_merge_without_a_carry_does_not_stop_an_editor_without_memory(tmp_path, edit_mode, way):
+    repo, story, scenes = thread_book(tmp_path, 'A A B A+B')
+    editor_role(repo, story, edit_mode)
+    author_draft(repo, story, scenes[3])
+    result = preview(repo, editor_request(story, scenes[3], way))
+    assert (result['ready'], result['reason'], result.get('reason_code')) == (True, None, None)
+
+
+@pytest.mark.req('EDITOR-CARRY')
+@pytest.mark.parametrize('stage', ['brief', 'draft'])
+def test_other_stages_after_a_merge_with_a_memory_wait_for_the_stop(tmp_path, stage):
+    repo, story, scenes, _ = merge_book(tmp_path, True)
+    role = RoleSettings(provider=ProviderSettings(model='m'))
+    save_role_settings(repo, story.id, {'brief': 'planner', 'draft': 'writer'}[stage], role, repo.get_story(story.id).revision)
+    result = preview(repo, RunRequest(story_id=story.id, scene_id=scenes[3].id, mode='stage', stage=stage))
+    assert (result['ready'], result['reason'], result['reason_code'], 'merge_key' in result) == (
+        False, CARRY_BLOCKED.replace('{p0}', scenes[1].title), 'carry_blocked', False)
+
+
+@pytest.mark.req('EDITOR-CARRY')
+def test_a_short_prose_flashback_asks_for_the_consent_and_reads_no_memory(tmp_path):
+    repo, story, scenes = loop_book(tmp_path)
+    repo.update_scene_metadata(scenes[3].id, {'flashback': True}, repo.get_scene(scenes[3].id).revision)
+    approve_all(repo, story.id)
+    author_draft(repo, story, scenes[3])
+    asked = preview(repo, loop_request(repo, story, scenes[3], 'draft'))
+    assert (asked['ready'], asked['reason'], asked['can_confirm']) == (False, NEEDS_CONSENT, True)
+    editor = Editor(says('Анна тихо прийшла.'), says('Анна тихо прийшла.'))
+    _, run = run_loop(repo, loop_request(repo, story, scenes[3], 'draft', memory_approval=asked['memory_review']['fingerprint']), editor)
+    assert (run.state, run.error) == ('needs_review', None)
+    assert 'ПАМ’ЯТЬ' not in editor.contexts[0].user_text
+
+
+@pytest.mark.req('EDITOR-CARRY')
+def test_the_chat_prose_editor_is_refused_in_the_first_scene_of_an_arc(tmp_path):
+    repo, story, scenes = carry_book(tmp_path, True, 'prose')
+    arcs(repo, story, scenes, ['A', 'A', 'B', 'A'], scenes[2])
+    assert chat_refusals(repo, scenes[2]) == (WAITS_FOR_THE_STOP, WAITS_FOR_THE_STOP)
+
+
+@pytest.mark.req('EDITOR-CARRY')
+@pytest.mark.parametrize('edit_mode,after', [('diff', (True, None, False)), ('prose', (False, NEEDS_CONSENT, True))])
+def test_an_outdated_draft_accepted_by_the_author_can_be_edited(tmp_path, edit_mode, after):
+    repo, story, scenes = loop_book(tmp_path, edit_mode)
+    save_manual_prose(repo, scenes[2].id, 'Новий текст.', repo.get_scene(scenes[2].id).revision)
+    request = loop_request(repo, story, scenes[3], 'draft')
+    assert preview(repo, request)['reason'] == STALE_DRAFT_AT_THE_STOP
+    shown = repo.preview_acceptance(scenes[3].id, request.editor_source_version_id)
+    repo.accept_version(scenes[3].id, request.editor_source_version_id, shown.expected_revision, shown.preview_fingerprint)
+    result = preview(repo, loop_request(repo, story, scenes[3], 'draft'))
+    assert (result['ready'], result['reason'], result.get('can_confirm', False)) == after
+    save_manual_prose(repo, scenes[2].id, 'Ще новіший текст.', repo.get_scene(scenes[2].id).revision)
+    assert preview(repo, loop_request(repo, story, scenes[3], 'draft'))['reason'] == STALE_DRAFT_AT_THE_STOP
+
+
+@pytest.mark.req('EDITOR-CARRY')
+def test_a_draft_stale_through_an_unchecked_memory_keeps_the_text_of_that_memory(tmp_path):
+    repo, story, scenes = carry_book(tmp_path, True, 'diff')
+    arcs(repo, story, scenes, [['A', 'B'], 'A', 'A', 'B'], scenes[3])
+    # In arc B scene 4 follows scene 1, before the stop: that memory waits for nothing. The snapshot names it as the only source.
+    memory = repo.get_version(repo.get_scene(scenes[0].id).heads['memory'])
+    snapshot = draft_snapshot(repo, scenes[3]).model_copy(update={'scope': 'draft', 'selectors': [], 'refs': {memory.id: memory.sha256}})
+    draft = repo.save_version(story.id, scenes[3].id, 'draft', 'Олена прийшла в парк.', [memory.id], None, dependency_snapshot=snapshot)
+    repo.set_head(scenes[3].id, 'draft', draft.id, repo.get_scene(scenes[3].id).revision)
+    save_manual_prose(repo, scenes[0].id, 'Новий текст.', repo.get_scene(scenes[0].id).revision)
+    assert [(r.reason, r.version_id) for r in draft_reasons(repo, story, scenes[3])] == [('source_stale', memory.id)]
+    assert preview(repo, loop_request(repo, story, scenes[3], 'draft'))['reason'] == (
+        STALE_LINK[('memory', 'unchecked')].replace('{p0}', scenes[0].title))

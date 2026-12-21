@@ -164,6 +164,8 @@ The scenes after the one where the carry failed wait too: their memory still rel
 
 You can edit the finished drafts of later scenes without waiting until you sort out the memory. A draft is not considered outdated only because the carry stopped.
 
+First look at the scene panel. If it offers **Resume carry**, do that: resuming is free. Until then the full literary revision waits. **Cancel carry** ends the waiting too, but if the prose of earlier scenes changed, Obscura may still ask you to update the memory of the previous scene. Obscura asks about the old memory only when the carry could not apply the new memory to a scene: the panel then names that scene.
+
 - **Errors only**, targeted language edits and revision with change review start as usual when you edit a scene on its own.
 - **Full literary revision** reads the memory, and there is no new one yet. So Obscura asks whether to use the old one: the dialog names the scene where the carry stopped and says how many texts have changed since. If you agree, the Copyeditor may miss changes in earlier scenes, so check the facts yourself. **Cancel** starts nothing. If the texts or the memory of earlier scenes change after your consent, Obscura stops the run or asks again.
 
@@ -172,7 +174,8 @@ You can edit the finished drafts of later scenes without waiting until you sort 
 If a draft is already outdated, look at what the refusal says:
 
 - **The brief or the prose is unchecked.** Open the named scene and press **I checked it myself** in the “Scene consistency” panel if everything matches. Do not change the text and do not accept the prose as the author's: then the draft really becomes outdated. After that, go on editing; if the refusal names one more scene, do the same there.
-- **The draft is outdated, and a new one cannot be created.** Create a new memory for the scene where the carry stopped, and once the carry reaches your scene, a new draft. If the old draft suits you, open it in the version history and press **Review and accept text** — after that you can edit it.
+- **The draft is outdated, and a new one cannot be created.** Create a new memory for the scene where the carry stopped, and once the carry reaches your scene, a new draft. There is a second way, but not in the Microsoft Store edition, which does not have this button. Open the old draft in the version history and press **Review and accept text** — after that you can edit it. Obscura then treats it as current although earlier scenes changed, so compare the facts yourself. If you change an earlier scene again later, the draft becomes outdated again.
+- **A discrepancy was found.** The Continuity Reader thinks the brief or the prose of the named scene does not match something. Open the scene and reread it. If the Continuity Reader is wrong, press **No discrepancy** in the “Scene consistency” panel and go on editing. If it is right, fix the scene; the draft then really becomes outdated, and the advice above applies.
 
 If you changed the prose but the facts stayed the same, press **Keep the earlier memory** in the panel below the text ([scene status](workspace.md#scene-status-valid-or-unchecked)). The next scene then does not ask for confirmation because of this prose change. A chat that works with Obscura can do the same with your consent (see [Chat clients (MCP)](mcp.md)): it compares the prose with the memory and keeps the memory instead of building a new one.
 
