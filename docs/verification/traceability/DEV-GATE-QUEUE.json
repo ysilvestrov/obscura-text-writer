@@ -1,0 +1,90 @@
+{
+  "version": 1,
+  "scenarios": [
+    {
+      "id": "DEV-GATE-QUEUE-S01",
+      "requirement": "DEV-GATE-QUEUE",
+      "scope": "Повний прогін відрізняється від згадки й вибіркового запуску. Перевірка зазначеного сценарію; не є доказом усієї вимоги.",
+      "tests": [
+        "tests/test_gate_queue_hook.py::test_full_run_command_is_recognised",
+        "tests/test_gate_queue_hook.py::test_other_command_is_not_a_full_run",
+        "tests/test_gate_queue_hook.py::test_windows_command_line_is_split",
+        "tests/test_gate_queue_hook.py::test_worker_processes_are_not_full_runs",
+        "tests/test_gate_queue_hook.py::test_other_command_does_not_touch_the_queue"
+      ]
+    },
+    {
+      "id": "DEV-GATE-QUEUE-S02",
+      "requirement": "DEV-GATE-QUEUE",
+      "scope": "Вільна машина. Перевірка зазначеного сценарію; не є доказом усієї вимоги.",
+      "tests": [
+        "tests/test_gate_queue_hook.py::test_free_machine_passes_after_second_clean_listing",
+        "tests/test_gate_queue_hook.py::test_run_in_second_listing_holds_a_newcomer_from_the_gap"
+      ]
+    },
+    {
+      "id": "DEV-GATE-QUEUE-S03",
+      "requirement": "DEV-GATE-QUEUE",
+      "scope": "Чужий прогін із двома проходами. Перевірка зазначеного сценарію; не є доказом усієї вимоги.",
+      "tests": [
+        "tests/test_gate_queue_hook.py::test_waits_for_other_run_across_the_gap_between_passes"
+      ]
+    },
+    {
+      "id": "DEV-GATE-QUEUE-S04",
+      "requirement": "DEV-GATE-QUEUE",
+      "scope": "Порядок черги. Перевірка зазначеного сценарію; не є доказом усієї вимоги.",
+      "tests": [
+        "tests/test_gate_queue_hook.py::test_smaller_number_goes_first",
+        "tests/test_gate_queue_hook.py::test_grant_of_the_same_session_holds_for_a_minute"
+      ]
+    },
+    {
+      "id": "DEV-GATE-QUEUE-S05",
+      "requirement": "DEV-GATE-QUEUE",
+      "scope": "Покинуті записи черги. Перевірка зазначеного сценарію; не є доказом усієї вимоги.",
+      "tests": [
+        "tests/test_gate_queue_hook.py::test_ticket_of_a_dead_hook_does_not_hold",
+        "tests/test_gate_queue_hook.py::test_unreadable_state_is_empty",
+        "tests/test_gate_queue_hook.py::test_lost_own_ticket_returns_with_its_number",
+        "tests/test_gate_queue_hook.py::test_grant_that_expired_during_the_listing_still_holds",
+        "tests/test_gate_queue_hook.py::test_grant_is_compared_with_the_listing_start"
+      ]
+    },
+    {
+      "id": "DEV-GATE-QUEUE-S06",
+      "requirement": "DEV-GATE-QUEUE",
+      "scope": "Межа очікування. Перевірка зазначеного сценарію; не є доказом усієї вимоги.",
+      "tests": [
+        "tests/test_gate_queue_hook.py::test_limit_refuses_and_names_the_holder",
+        "tests/test_gate_queue_hook.py::test_exit_code_of_each_outcome"
+      ]
+    },
+    {
+      "id": "DEV-GATE-QUEUE-S07",
+      "requirement": "DEV-GATE-QUEUE",
+      "scope": "Збій хука. Перевірка зазначеного сценарію; не є доказом усієї вимоги.",
+      "tests": [
+        "tests/test_gate_queue_hook.py::test_listing_that_never_worked_breaks_the_queue",
+        "tests/test_gate_queue_hook.py::test_failed_listing_after_a_good_one_means_busy",
+        "tests/test_gate_queue_hook.py::test_broken_queue_lets_the_run_through_with_a_warning"
+      ]
+    },
+    {
+      "id": "DEV-GATE-QUEUE-S08",
+      "requirement": "DEV-GATE-QUEUE",
+      "scope": "Закрита сесія. Перевірка зазначеного сценарію; не є доказом усієї вимоги.",
+      "tests": [
+        "tests/test_gate_queue_hook.py::test_ended_session_drops_the_ticket_even_if_its_shell_lives"
+      ]
+    },
+    {
+      "id": "DEV-GATE-QUEUE-S09",
+      "requirement": "DEV-GATE-QUEUE",
+      "scope": "Підключення. Перевірка зазначеного сценарію; не є доказом усієї вимоги.",
+      "tests": [
+        "tests/test_gate_queue_hook.py::test_settings_run_the_hook_with_a_longer_timeout_than_its_own_limit"
+      ]
+    }
+  ]
+}
