@@ -606,3 +606,40 @@ test('a scene removed elsewhere while its material loads does not come back with
     expect(new URL(page.url()).searchParams.get('scene')).toBe(fixture.scene_id);
   }finally{release();await page.unrouteAll({behavior:'wait'})}
 });
+
+// #571: text typed before editor.js ran was unknown to the page: leaving asked nothing, and the first open replaced it.
+async function holdEditorScript(page){
+  let release;const held=new Promise(resolve=>{release=resolve});
+  await page.route('**/static/editor.js*',async route=>{await held;await route.continue()});
+  return release;
+}
+test('the editor takes no text before its script runs, then opens the plan for editing',async({page,request})=>{
+  const {story_id}=await(await request.post('/test-fixture')).json();
+  const {scenes}=await(await request.get(`/api/stories/${story_id}`)).json();
+  const release=await holdEditorScript(page);
+  try{
+    await page.goto(`/stories/${story_id}`,{waitUntil:'commit'});
+    const editor=page.locator('#editor');
+    await editor.click();
+    await page.keyboard.type('Набране рано');
+    await expect(editor).toHaveValue('');
+    await expect(editor).not.toBeEditable();
+    release();
+    await expect(editor).toHaveValue(scenes[0].beats);
+    await expect(editor).toBeEditable();
+  }finally{release();await page.unrouteAll({behavior:'wait'})}
+});
+
+test('a book without scenes opens its editor once the script runs',async({page,request})=>{
+  const {id}=await(await request.post('/api/stories',{data:{title:'Книга без сцен',language:'uk'}})).json();
+  const release=await holdEditorScript(page);
+  try{
+    await page.goto(`/stories/${id}`,{waitUntil:'commit'});
+    const editor=page.locator('#editor');
+    await expect(editor).not.toBeEditable();
+    release();
+    await expect(editor).toBeEditable();
+    await editor.fill('Перші нотатки');
+    await expect(page.locator('#save-state')).toHaveText('Unsaved changes');
+  }finally{release();await page.unrouteAll({behavior:'wait'})}
+});
