@@ -1,7 +1,7 @@
 # Застаріла обстановка місць і розбіжності, які не є розбіжностями
 
 Дата: 2026-12-22
-Статус: чекає на затвердження
+Статус: затверджено 2026-12-22
 Spec-review: codex/gpt-6.1-sol @ 091b5ab (author: claude) — 4 findings: 4 fixed, 0 rejected
 
 Issues: #632 (головний), #629, #630, #631. Змінює вимогу LOCATION-ENTRIES (`2026-12-18-location-entries-design.md`).
