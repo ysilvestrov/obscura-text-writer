@@ -1,4 +1,4 @@
-import {test,expect} from '../../../frontend/browser-test.mjs';
+import {test,expect,richEditorReady} from '../../../frontend/browser-test.mjs';
 test.use({locale:'uk-UA'});
 
 // SCENE-OUTLINE-S01/S08/S11: «Чернетка / Конспект» on the brief step, the outline head on the draft tab, «Це вже мій текст».
@@ -138,6 +138,7 @@ test('an edited outline is saved and still opens Ghost Mode',async({page,request
   const f=await(await request.post('/test-scene-outline')).json();
   await page.goto(`/stories/${f.story_id}?scene=${f.scene_id}&material=draft`);
   await expect(primary(page)).toHaveAccessibleName('Відкрити Ghost Mode');
+  await richEditorReady(page,'draft');
   await page.locator('#editor').focus();
   await page.keyboard.type('Вечір теплий.');await page.keyboard.press('Enter');
   await expect(page.locator('#save-text')).toBeEnabled();

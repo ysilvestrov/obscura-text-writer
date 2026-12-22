@@ -1,6 +1,6 @@
-import {test,expect} from '../../../frontend/browser-test.mjs';
+import {test,expect,materialReady,richEditorReady} from '../../../frontend/browser-test.mjs';
 
-for(const mode of ['brief','draft'])test(`save and run dispatches after editing ${mode}`,async({page,request})=>{
+for(const [mode,ready] of [['brief',materialReady],['draft',richEditorReady]])test(`save and run dispatches after editing ${mode}`,async({page,request})=>{
   const f=await(await request.post('/test-editor-no-changes')).json();
   if(mode==='brief'){
     const data=await(await request.get(`/api/scenes/${f.scene_id}/versions`)).json();
@@ -15,13 +15,12 @@ for(const mode of ['brief','draft'])test(`save and run dispatches after editing 
   });
   page.on('dialog',async dialog=>{confirmations++;await dialog.accept();});
   await page.goto(`/stories/${f.story_id}?scene=${f.scene_id}&material=${mode}`);
-  await expect(page.locator(`#mode-tabs [data-mode="${mode}"]`)).toHaveAttribute('aria-selected','true');
-  await expect(page.locator('#workspace-material')).toHaveAttribute('aria-busy','false');
+  await ready(page,mode);
   const text=mode==='brief'?JSON.stringify({objective:'Помітити нове сузір’я.',beats:['Вечір у парку.'],constraints:[],proposed_changes:[]}):'Лєра побачила нове сузір’я.';
   const editor=page.locator(mode==='brief'?'#editor':'.rich-text-surface .ProseMirror');
   // BRIEF-FORM: the brief is typed as JSON in the advanced view.
   if(mode==='brief')await page.locator('#brief-advanced').click();
-  await expect(editor).toBeEditable();await editor.fill(text);
+  await editor.fill(text);
   await expect(page.locator('#save-state')).toContainText(/Незбережені|Unsaved/);
   await page.locator('#workspace-primary').click();
   await expect.poll(()=>dispatches.length).toBe(1);

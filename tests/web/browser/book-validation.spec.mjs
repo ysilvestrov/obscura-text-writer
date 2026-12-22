@@ -1,4 +1,4 @@
-import {test,expect} from '../../../frontend/browser-test.mjs';
+import {test,expect,richEditorReady} from '../../../frontend/browser-test.mjs';
 
 // R-44 book validation in the browser: the story menu counts the invalid scenes, the preview names scenes, calls and
 // the auditor, and nothing runs without consent. The run stops on the first discrepancy; its summary leads to the scene,
@@ -217,6 +217,7 @@ test('the running validation is shown from the menu and starts nothing',async({p
   try{
     await expect.poll(async()=>(await runs()).find(run=>run.id===book.id)?.state).toBe('running');
     await page.goto(`/stories/${fixture.story_id}?scene=${fixture.first_id}&material=prose`);
+    await richEditorReady(page,'prose');
     await page.locator('.rich-text-surface .ProseMirror').focus();
     await expect(page.locator('.rich-text-surface .ProseMirror')).toBeFocused();
     const item=page.locator('#story-menu-validate');
@@ -242,6 +243,7 @@ test('a slow run GET does not take the focus from the editor',async({page,reques
   });
   page.on('response',response=>{if(response.request().method()==='POST'&&/\/api\/runs$/.test(response.url()))posted=true});
   await page.goto(`/stories/${fixture.story_id}?scene=${fixture.first_id}&material=prose`);
+  await richEditorReady(page,'prose');
   try{
     await page.locator('#story-menu-toggle').click();
     await page.locator('#story-menu-validate').click();
