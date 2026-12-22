@@ -13,6 +13,8 @@ test('the editor banner counts broken letters and disappears once they are fixed
   const banner=page.locator('.broken-text-banner');
   await expect(banner).toBeVisible();
   await expect(banner).toContainText('У тексті пошкоджених символів «�»: 2.');
+  // The draft takes text once its comments are read.
+  await expect(page.locator('.ProseMirror')).toHaveAttribute('contenteditable','true');
   await banner.getByRole('button',{name:'До наступного'}).click();
   expect(await page.evaluate(()=>getSelection().toString())).toBe('�');
   const first=await page.evaluate(()=>getSelection().anchorOffset);

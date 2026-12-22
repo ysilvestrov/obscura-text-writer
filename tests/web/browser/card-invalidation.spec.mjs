@@ -99,6 +99,9 @@ test('a deleted location entry asks, and «Так» unchecks the scene',async({p
 // VALID-CARDS (import), spec 2026-12-19 §3: a locations.md file that changes what the scene shows asks the same question
 // once the import is done; a repeat of the file changes nothing shown and asks nothing.
 async function importLocations(page,name,text){
+  // The first read of the book folds the section unless the author has opened it, so it is opened once the scene is there.
+  await expect(page.locator('#mode-tabs [aria-selected="true"]')).toHaveCount(1);
+  await expect(page.locator('#workspace-material')).toHaveAttribute('aria-busy','false');
   await page.locator('.importer').evaluate(e=>e.open=true);
   await page.locator('#import-sources [name="locations"]').setInputFiles({name,mimeType:'text/plain',buffer:Buffer.from(text)});
   await page.locator('#import-sources button').click();

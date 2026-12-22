@@ -26,6 +26,9 @@ test('writing target saves, resets, switches language and detects remote target 
 
 
 async function uploadFile(page,kind,name,text){
+  // The first read of the book folds the section unless the author has opened it, so it is opened once the scene is there.
+  await expect(page.locator('#mode-tabs [aria-selected="true"]')).toHaveCount(1);
+  await expect(page.locator('#workspace-material')).toHaveAttribute('aria-busy','false');
   await page.locator('.importer').evaluate(e=>e.open=true);
   await page.locator(`#import-sources [name="${kind}"]`).setInputFiles({name,mimeType:'text/plain',buffer:Buffer.from(text)});
   await page.locator('#import-sources button').click();
@@ -108,6 +111,7 @@ test('partial and409 results stay visible, pending blocks repeats and invalid da
 test('writing errors and dirty exit preserve target and leave scene targets unchanged',async({page,request})=>{
   const f=await(await request.post('/test-fixture')).json();
   await page.goto(`/stories/${f.story_id}/settings`);await writing(page);
+  await expect(page.locator('#profile-form')).toHaveAttribute('data-settings-tracked','writing');  // loaded: the stored value is in
   const target=page.locator('#profile-form [name="target_words"]');await target.fill('25000');
   await expect(target).not.toHaveAttribute('max');
   await page.route(`**/api/stories/${f.story_id}/settings`,async route=>{
