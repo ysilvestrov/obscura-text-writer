@@ -92,6 +92,7 @@ def test_note_race_during_result_blob_write_preserves_other_tab(rewrite_proposal
     assert not repo.get_attempt(attempt.id).context.get('rewrite_decisions')
 
 
+@pytest.mark.req('LITERARY-EDITOR')
 def test_a_rewrite_keeps_dismissed_notes_whose_quote_still_stands(rewrite_case):
     import threading
     from storygen.authoring.comments import NoteMark,comment_fingerprint

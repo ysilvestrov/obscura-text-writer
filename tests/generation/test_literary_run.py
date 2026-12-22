@@ -80,6 +80,7 @@ def quotes(repo, scene):
     return [c.anchor.source_quote for c in notes.comments] if notes else None
 
 
+@pytest.mark.req('LITERARY-EDITOR')
 def test_the_preview_names_the_scene_the_model_and_no_price_of_a_local_model(tmp_path):
     repo, story, scenes = story_of(tmp_path)
     plan = literary_plan(repo, story.id, scenes[1].id)
@@ -91,6 +92,7 @@ def test_the_preview_names_the_scene_the_model_and_no_price_of_a_local_model(tmp
         'cost': {'per_call_usd': None, 'total_usd': None, 'typical_usd': None, 'reason': None}}
 
 
+@pytest.mark.req('LITERARY-EDITOR')
 def test_a_cloud_model_is_priced_as_its_reserve(tmp_path):
     repo, story, scenes = story_of(tmp_path, cloud())
     assert literary_plan(repo, story.id, scenes[1].id)['reason'] == NO_BUDGET_LIMIT
@@ -107,6 +109,7 @@ def test_a_cloud_model_is_priced_as_its_reserve(tmp_path):
     assert plan['cost']['typical_usd'] == f'{-(-typical // 100_000) / 10_000:.4f}'
 
 
+@pytest.mark.req('LITERARY-EDITOR')
 def test_the_preview_says_why_a_scene_is_not_reviewed(tmp_path):
     repo, story, (scene,) = book(tmp_path, None)
     assert literary_plan(repo, story.id, scene.id)['reason'] == NO_ROLE
@@ -119,6 +122,7 @@ def test_the_preview_says_why_a_scene_is_not_reviewed(tmp_path):
     assert literary_plan(repo, story.id, scene.id)['reason'] == PENDING
 
 
+@pytest.mark.req('LITERARY-EDITOR')
 def test_a_scene_larger_than_the_limits_is_refused_with_the_numbers(tmp_path):
     repo, story, scenes = story_of(tmp_path, role(max_input_chars=1000))
     prose(repo, scenes[1].id, 'я' * 1200)
@@ -126,6 +130,7 @@ def test_a_scene_larger_than_the_limits_is_refused_with_the_numbers(tmp_path):
     assert (plan['ready'], plan['calls'], '1000' in plan['reason']) == (False, 0, True)
 
 
+@pytest.mark.req('LITERARY-EDITOR')
 def test_the_fingerprint_follows_what_the_review_reads(tmp_path):
     repo, story, scenes = story_of(tmp_path)
 
@@ -143,6 +148,7 @@ def test_the_fingerprint_follows_what_the_review_reads(tmp_path):
     assert len({first, second, third, fingerprint()}) == 4
 
 
+@pytest.mark.req('LITERARY-EDITOR')
 def test_a_run_writes_the_notes_and_its_summary(tmp_path):
     repo, story, scenes = story_of(tmp_path)
     lost = {**NOTE, 'title': 'Немає', 'quotes': [{'scene': 2, 'text': 'Собака гавкав'}]}
@@ -156,6 +162,7 @@ def test_a_run_writes_the_notes_and_its_summary(tmp_path):
         'version_id': version, 'unplaced': [{'title': 'Немає', 'comment': 'Навіщо?', 'quotes': lost['quotes'], 'reason': 'not_found', 'scene': None}]}]}
 
 
+@pytest.mark.req('LITERARY-EDITOR')
 def test_a_review_without_notes_completes_and_writes_nothing(tmp_path):
     repo, story, scenes = story_of(tmp_path)
     worker, run = start(repo, story, scenes[1], Script(Gateway(NOTHING)))
@@ -164,6 +171,7 @@ def test_a_review_without_notes_completes_and_writes_nothing(tmp_path):
     assert 'draft' not in repo.get_scene(scenes[1].id).heads
 
 
+@pytest.mark.req('LITERARY-EDITOR')
 def test_a_bad_answer_is_a_line_of_the_summary(tmp_path):
     repo, story, scenes = story_of(tmp_path)
     worker, run = start(repo, story, scenes[1], gateway := Script(Gateway('{"notes":[')))
@@ -172,6 +180,7 @@ def test_a_bad_answer_is_a_line_of_the_summary(tmp_path):
     assert run.checkpoint['results'] == [{'scene_id': scenes[1].id, 'skipped': SCHEMA_MISMATCH}]
 
 
+@pytest.mark.req('LITERARY-EDITOR')
 def test_the_author_saved_the_scene_while_the_model_read_it(tmp_path):
     repo, story, scenes = story_of(tmp_path)
     worker, run = start(repo, story, scenes[1], Script(Gateway(answer()), during=lambda: draft(repo, scenes[1].id, 'Моя чернетка.')))
@@ -183,6 +192,7 @@ def test_the_author_saved_the_scene_while_the_model_read_it(tmp_path):
     assert attempt.context['literary_response'] == {'notes': [NOTE]}
 
 
+@pytest.mark.req('LITERARY-EDITOR')
 def test_a_scene_changed_in_the_queue_is_not_asked_about(tmp_path):
     repo, story, scenes = story_of(tmp_path)
     worker, run = start(repo, story, scenes[1], gateway := Script())
@@ -192,6 +202,7 @@ def test_a_scene_changed_in_the_queue_is_not_asked_about(tmp_path):
     assert run.checkpoint['results'] == [{'scene_id': scenes[1].id, 'skipped': SCENE_CHANGED}]
 
 
+@pytest.mark.req('LITERARY-EDITOR')
 def test_a_provider_failure_stops_the_run_and_a_resume_asks_again(tmp_path):
     repo, story, scenes = story_of(tmp_path)
     worker, run = start(repo, story, scenes[1], gateway := Script(Down(), Gateway(answer())))
@@ -202,6 +213,7 @@ def test_a_provider_failure_stops_the_run_and_a_resume_asks_again(tmp_path):
     assert (drive(worker, run.id).state, len(gateway.contexts), quotes(repo, scenes[1])) == ('completed', 2, ['Кіт спав'])
 
 
+@pytest.mark.req('LITERARY-EDITOR')
 def test_a_failed_run_can_be_cancelled_for_good(tmp_path):
     repo, story, scenes = story_of(tmp_path)
     worker, run = start(repo, story, scenes[1], Script(Down()))
@@ -212,6 +224,7 @@ def test_a_failed_run_can_be_cancelled_for_good(tmp_path):
         worker.resume(run.id)
 
 
+@pytest.mark.req('LITERARY-EDITOR')
 def test_cancelling_during_the_call_writes_nothing(tmp_path):
     repo, story, scenes = story_of(tmp_path)
     held = {}
@@ -221,6 +234,7 @@ def test_cancelling_during_the_call_writes_nothing(tmp_path):
     assert (run.state, run.checkpoint['results'], quotes(repo, scenes[1])) == ('cancelled', [], None)
 
 
+@pytest.mark.req('LITERARY-EDITOR')
 def test_a_restart_inside_the_call_asks_the_scene_again(tmp_path):
     repo, story, scenes = story_of(tmp_path)
     worker, run = start(repo, story, scenes[1], Script(Crash(), Gateway(answer())))
@@ -231,6 +245,7 @@ def test_a_restart_inside_the_call_asks_the_scene_again(tmp_path):
     assert (drive(worker, run.id).state, quotes(repo, scenes[1])) == ('completed', ['Кіт спав'])
 
 
+@pytest.mark.req('LITERARY-EDITOR')
 def test_a_stale_plan_and_a_second_run_are_refused(tmp_path):
     repo, story, scenes = story_of(tmp_path)
     worker = RunCoordinator(repo, gateway_factory=lambda _: Script())
@@ -244,6 +259,7 @@ def test_a_stale_plan_and_a_second_run_are_refused(tmp_path):
         worker.enqueue(request(repo, story, scenes[2]), 'two')
 
 
+@pytest.mark.req('LITERARY-EDITOR')
 def test_the_author_mode_allows_a_review(tmp_path):
     repo, story, scenes = story_of(tmp_path)
     with repo.db.connection() as db:
@@ -253,6 +269,7 @@ def test_the_author_mode_allows_a_review(tmp_path):
     assert (drive(worker, run.id).state, quotes(repo, scenes[1])) == ('completed', ['Кіт спав'])
 
 
+@pytest.mark.req('LITERARY-EDITOR')
 def test_the_author_can_send_the_other_head(tmp_path):
     repo, story, scenes = story_of(tmp_path)
     draft(repo, scenes[1].id, 'Кіт спав у чернетці.')
@@ -261,6 +278,7 @@ def test_the_author_can_send_the_other_head(tmp_path):
     assert 'Лампа горіла.' in gateway.contexts[0].user_text and 'у чернетці' not in gateway.contexts[0].user_text
 
 
+@pytest.mark.req('LITERARY-EDITOR')
 @pytest.mark.parametrize('fields', [{'scene_id': None}, {'literary_plan_fingerprint': None}, {'mode': 'fact_check'},
                                     {'mode': 'fact_check', 'literary_plan_fingerprint': None, 'literary_source': 'draft'}])
 def test_a_request_needs_its_scene_and_plan_and_other_modes_have_none(fields):

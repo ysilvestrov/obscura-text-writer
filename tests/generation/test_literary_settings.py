@@ -19,33 +19,39 @@ def save(repo, story, role, settings):
     return save_role_settings(repo, story.id, role, settings, repo.get_story(story.id).revision)
 
 
+@pytest.mark.req('LITERARY-EDITOR')
 def test_derived_role_takes_the_writer_with_its_own_limits():
     got = resolve_literary({'writer': writer()}, ModelLimits(200_000, 131_072))
     assert (got.provider.model, got.temperature) == ('z/glm', 0.6)
     assert (got.context_tokens, got.max_output_tokens, got.max_input_chars) == (200_000, 32_768, 500_000)
 
 
+@pytest.mark.req('LITERARY-EDITOR')
 def test_unknown_window_falls_back_to_the_writer():
     got = resolve_literary({'writer': writer()}, None)
     assert (got.context_tokens, got.max_output_tokens) == (16_384, 8_192)
 
 
+@pytest.mark.req('LITERARY-EDITOR')
 def test_small_output_cap_and_larger_writer_input_win():
     got = resolve_literary({'writer': writer(max_input_chars=900_000)}, ModelLimits(128_000, 16_000))
     assert (got.max_output_tokens, got.max_input_chars) == (16_000, 900_000)
 
 
+@pytest.mark.req('LITERARY-EDITOR')
 def test_small_local_model_keeps_half_of_its_window_for_input():
     small = RoleSettings(provider=ProviderSettings(model='tiny'), context_tokens=512, max_output_tokens=100)
     assert resolve_literary({'writer': small}).max_output_tokens == 256
 
 
+@pytest.mark.req('LITERARY-EDITOR')
 def test_low_rating_variant_and_custom_prompt_are_not_borrowed():
     source = writer(low_rating_variant=RoleVariant(provider=ProviderSettings(model='low')), prompt_version_id='p')
     got = resolve_literary({'writer': source})
     assert (got.low_rating_variant, got.prompt_version_id) == (None, None)
 
 
+@pytest.mark.req('LITERARY-EDITOR')
 def test_own_row_wins_and_no_writer_means_no_role():
     own = RoleSettings(provider=ProviderSettings(model='own'))
     assert resolve_literary({'writer': writer(), 'literary': own}, ModelLimits(200_000, None)) == own
@@ -61,6 +67,7 @@ def broken(_settings):
     raise OSError('offline')
 
 
+@pytest.mark.req('LITERARY-EDITOR')
 def test_catalog_limits_are_stored_and_survive_a_failed_read(tmp_path):
     repo = Repository(tmp_path)
     story = repo.create_story(StoryCreate(title='Книга'))
@@ -72,6 +79,7 @@ def test_catalog_limits_are_stored_and_survive_a_failed_read(tmp_path):
     assert literary_role(repo, story.id).context_tokens == 200_000
 
 
+@pytest.mark.req('LITERARY-EDITOR')
 def test_model_absent_from_the_catalog_stores_nothing(tmp_path):
     repo = Repository(tmp_path)
     story = repo.create_story(StoryCreate(title='Книга'))
@@ -80,6 +88,7 @@ def test_model_absent_from_the_catalog_stores_nothing(tmp_path):
     assert literary_role(repo, story.id).context_tokens == 16_384
 
 
+@pytest.mark.req('LITERARY-EDITOR')
 def test_shared_provider_writes_the_literary_editor_only_when_it_has_a_row(tmp_path):
     repo = Repository(tmp_path)
     story = repo.create_story(StoryCreate(title='Книга'))
@@ -93,6 +102,7 @@ def test_shared_provider_writes_the_literary_editor_only_when_it_has_a_row(tmp_p
     assert get_role_settings(repo, story.id)['literary'].provider.model == 'shared'
 
 
+@pytest.mark.req('ROLE-PROFILES')
 @pytest.mark.parametrize('extra', [(), ('auditor',)])
 def test_preset_with_the_literary_editor_is_version_4(tmp_path, extra):
     from storygen.role_profiles import apply_profile, capture_profile, export_profile
@@ -109,6 +119,7 @@ def test_preset_with_the_literary_editor_is_version_4(tmp_path, extra):
     assert get_role_settings(repo, target.id)['literary'].provider.model == 'literary-model'
 
 
+@pytest.mark.req('ROLE-PROFILES')
 def test_older_preset_leaves_the_literary_row_alone(tmp_path):
     from storygen.role_profiles import apply_profile, capture_profile, export_profile
     from tests.authoring.test_role_profiles import seeded
@@ -121,6 +132,7 @@ def test_older_preset_leaves_the_literary_row_alone(tmp_path):
     assert get_role_settings(repo, target.id)['literary'].provider.model == 'kept'
 
 
+@pytest.mark.req('ROLE-PROFILES')
 def test_version_3_preset_with_the_literary_editor_is_rejected(tmp_path):
     from storygen.role_profiles import capture_profile, export_profile, parse_profile
     from tests.authoring.test_role_profiles import seeded
@@ -132,6 +144,7 @@ def test_version_3_preset_with_the_literary_editor_is_rejected(tmp_path):
         parse_profile(json.dumps({**data, 'schema_version': 3}, ensure_ascii=False))
 
 
+@pytest.mark.req('LITERARY-EDITOR')
 def test_settings_api_marks_the_derived_role_and_stores_a_custom_prompt(tmp_path):
     from fastapi.testclient import TestClient
     from storygen.application.settings import AppSettings
@@ -151,6 +164,7 @@ def test_settings_api_marks_the_derived_role_and_stores_a_custom_prompt(tmp_path
         assert 'derived' not in saved['roles']['literary']
 
 
+@pytest.mark.req('LITERARY-EDITOR')
 def test_policy_texts_are_in_both_catalogs():
     from storygen.providers.policy import CONSENT_REQUIRED
     from storygen.web.localization import translate

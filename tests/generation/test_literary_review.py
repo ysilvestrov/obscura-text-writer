@@ -47,6 +47,7 @@ def status(repo, story):
     return material_status(repo.context_view(story.id))
 
 
+@pytest.mark.req('LITERARY-EDITOR')
 def test_notes_on_a_newer_draft_keep_its_version(tmp_path):
     repo, story, (scene,) = book(tmp_path, 'Проза.')
     ref = draft(repo, scene.id, 'Лампа горіла.')
@@ -58,6 +59,7 @@ def test_notes_on_a_newer_draft_keep_its_version(tmp_path):
     assert check_integrity(tmp_path).issues == []
 
 
+@pytest.mark.req('LITERARY-EDITOR')
 def test_notes_on_the_prose_create_a_draft_with_the_same_bytes(tmp_path):
     repo, story, scenes = book(tmp_path, None, 'Далі.')
     prose(repo, scenes[0].id, '**Лампа** горіла.\r\n\r\nТихо.', 'markdown')
@@ -79,6 +81,7 @@ def test_notes_on_the_prose_create_a_draft_with_the_same_bytes(tmp_path):
     assert check_integrity(tmp_path).issues == []
 
 
+@pytest.mark.req('LITERARY-EDITOR')
 def test_no_notes_write_nothing(tmp_path):
     repo, story, (scene,) = book(tmp_path, 'Лампа.')
     before = repo.get_scene(scene.id)
@@ -91,6 +94,7 @@ def blobs(root):
     return sorted(p.name for p in root.rglob('versions/*.txt'))
 
 
+@pytest.mark.req('LITERARY-EDITOR')
 @pytest.mark.parametrize('what', ['prose', 'draft', 'comments', 'proposal'])
 def test_a_scene_changed_during_the_call_gets_nothing(tmp_path, what):
     repo, story, (scene,) = book(tmp_path, 'Лампа.')
@@ -110,6 +114,7 @@ def test_a_scene_changed_during_the_call_gets_nothing(tmp_path, what):
     assert (repo.get_scene(scene.id), repo.get_comment_set(scene.id), blobs(tmp_path)) == (seen['scene'], seen['notes'], seen['files'])
 
 
+@pytest.mark.req('LITERARY-EDITOR')
 def test_author_comments_move_to_the_copy_of_the_prose(tmp_path):
     repo, story, (scene,) = book(tmp_path, 'Проза.')
     text = 'Лампа горіла. Кіт спав. Дощ ішов.'
@@ -124,6 +129,7 @@ def test_author_comments_move_to_the_copy_of_the_prose(tmp_path):
     assert len(stored) == 4 and check_integrity(tmp_path).issues == []
 
 
+@pytest.mark.req('LITERARY-EDITOR')
 def test_every_comment_of_an_old_draft_survives_the_review_of_a_newer_prose(tmp_path):
     repo, story, (scene,) = book(tmp_path, 'Проза.')
     text = ' '.join(f'слово{i:02}' for i in range(60))
@@ -136,6 +142,7 @@ def test_every_comment_of_an_old_draft_survives_the_review_of_a_newer_prose(tmp_
     assert [c.id for c in comments if c.anchor.state == 'needs_review'] == ['m07']
 
 
+@pytest.mark.req('LITERARY-EDITOR')
 def test_a_second_review_replaces_the_first_and_keeps_what_the_author_changed(tmp_path):
     repo, story, (scene,) = book(tmp_path, 'Проза.')
     text = 'Лампа горіла. Кіт спав.'
@@ -148,6 +155,7 @@ def test_a_second_review_replaces_the_first_and_keeps_what_the_author_changed(tm
         ('Літературний редактор: В\nПояснення.', ['В']), ('Переписав сам.', [])]
 
 
+@pytest.mark.req('LITERARY-EDITOR')
 def test_an_empty_second_review_removes_the_old_notes(tmp_path):
     repo, story, (scene,) = book(tmp_path, 'Проза.')
     draft(repo, scene.id, 'Лампа горіла.')
@@ -163,6 +171,7 @@ def reviewed(tmp_path):
     return repo, story, scene, repo.get_comment_set(scene.id).comments[0].id
 
 
+@pytest.mark.req('LITERARY-EDITOR')
 def test_a_note_the_author_deleted_is_remembered_while_its_quote_stands(tmp_path):
     repo, story, scene, id = reviewed(tmp_path)
     assert [(d.kind, d.quote, d.title) for d in save(repo, scene.id, drop=[id]).dismissed] == [('note', 'Лампа горіла', 'А')]
@@ -171,11 +180,13 @@ def test_a_note_the_author_deleted_is_remembered_while_its_quote_stands(tmp_path
     assert save(repo, scene.id, text='Лампа світила. Кіт спав.').dismissed == []
 
 
+@pytest.mark.req('LITERARY-EDITOR')
 def test_deleting_a_note_together_with_its_phrase_is_not_a_dismissal(tmp_path):
     repo, _, scene, id = reviewed(tmp_path)
     assert save(repo, scene.id, drop=[id], text='Лампа світила. Кіт спав.').dismissed == []
 
 
+@pytest.mark.req('LITERARY-EDITOR')
 def test_a_merged_comment_leaves_a_record_per_note(tmp_path):
     repo, story, (scene,) = book(tmp_path, 'Проза.')
     draft(repo, scene.id, 'Лампа горіла тьмяно.')
@@ -184,6 +195,7 @@ def test_a_merged_comment_leaves_a_record_per_note(tmp_path):
     assert [d.title for d in save(repo, scene.id, drop=[comment.id]).dismissed] == ['А', 'Б']
 
 
+@pytest.mark.req('LITERARY-EDITOR')
 def test_other_writers_add_no_dismissals_but_keep_them(tmp_path):
     repo, story, scene, id = reviewed(tmp_path)
     assert save(repo, scene.id, drop=[id], author_save=False).dismissed == []
@@ -193,6 +205,7 @@ def test_other_writers_add_no_dismissals_but_keep_them(tmp_path):
     assert [d.title for d in save(repo, scene.id, drop=[second.id], author_save=False).dismissed] == ['А']
 
 
+@pytest.mark.req('LITERARY-EDITOR')
 def test_dismissals_are_not_limited_in_number(tmp_path):
     repo, story, (scene,) = book(tmp_path, 'Проза.')
     words = [f'слово{i:03}' for i in range(301)]
@@ -203,6 +216,7 @@ def test_dismissals_are_not_limited_in_number(tmp_path):
     assert [d.quote for d in repo.get_comment_set(scene.id).dismissed] == words
 
 
+@pytest.mark.req('LITERARY-EDITOR')
 def test_marks_from_the_client_are_ignored(tmp_path):
     repo, _, scene, id = reviewed(tmp_path)
     before = repo.get_comment_set(scene.id)
@@ -211,6 +225,7 @@ def test_marks_from_the_client_are_ignored(tmp_path):
     assert [c.marks for c in stored.comments] == [before.comments[0].marks, []]
 
 
+@pytest.mark.req('LITERARY-EDITOR')
 def test_a_note_that_quotes_a_scene_changed_since_is_not_written(tmp_path):
     repo, story, scenes = book(tmp_path, 'Свічка.', 'Лампа.')
     result = review(repo, story, scenes[1], [note((2, 'Лампа'), (1, 'Свічка'))], before=lambda: prose(repo, scenes[0].id, 'Світло.'))
@@ -218,6 +233,7 @@ def test_a_note_that_quotes_a_scene_changed_since_is_not_written(tmp_path):
     assert repo.get_comment_set(scenes[1].id) is None
 
 
+@pytest.mark.req('LITERARY-EDITOR')
 def test_old_payloads_do_not_change(tmp_path):
     repo, _, (scene,) = book(tmp_path, 'Проза.')
     text = 'Лампа горіла.'
@@ -230,6 +246,7 @@ def test_old_payloads_do_not_change(tmp_path):
     assert CommentSet.model_validate_json(stored.model_dump_json()) == stored
 
 
+@pytest.mark.req('LITERARY-EDITOR')
 @pytest.mark.parametrize('broken', ['missing', 'other_scene', 'other_bytes'])
 def test_fsck_reports_a_copy_of_the_wrong_version(tmp_path, broken):
     repo, story, scenes = book(tmp_path, 'Лампа.', 'Лампа.')

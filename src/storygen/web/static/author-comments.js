@@ -123,9 +123,9 @@ export function mountAuthorComments({host,state,editor,api,notice,document}){
   editor.onTransaction(()=>{if(ready&&!loading&&!locked)render();});
   // Nothing of the previous scene stays in the frame: neither the notes nor the list of its fragments.
   function clear(){instructions=new Map();general.value='';list.replaceChildren();details.hidden=true;}
-  async function load(){
+  async function load({focus=true}={}){
     const captured=key(),requestEpoch=++epoch;context=captured;loading=true;ready=false;clear();
-    close();editor.focus();  // the draft is in: the author can go on typing (an arrow key on the tab list takes it back)
+    close();if(focus)editor.focus();  // the draft is in: the author can go on typing (an arrow key on the tab list takes it back)
     editor.readOnly(true);controls();uiText(status,'textContent',()=>t('comments.loading'));
     try{
       const data=await api(`/api/scenes/${state.scene.id}/comments`);
@@ -146,6 +146,8 @@ export function mountAuthorComments({host,state,editor,api,notice,document}){
     controls();
   }
   for(const event of ['editor-state-changed','scene-selected','story-refreshed'])document.addEventListener(event,sync);
+  // LITERARY-EDITOR: a review wrote new notes on the same version. Unsaved work stays; its Save then meets the notes conflict.
+  document.addEventListener('draft-comments-changed',()=>{if(active()&&ready&&!loading&&!locked&&!dirty())void load({focus:false});});
   const controller={
     capture(){
       if(!active()||!ready||loading||context!==key())throw new Error(t('comments.wait_loading'));

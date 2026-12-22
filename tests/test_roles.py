@@ -37,6 +37,7 @@ def test_auditor_is_the_fifth_role():
     assert {stage: role for role, stages in ROLE_STAGES.items() for stage in stages} == STAGE_ROLE
 
 
+@pytest.mark.req('LITERARY-EDITOR')
 def test_literary_editor_is_the_sixth_role():
     assert ROLES[-1] == 'literary' and ROLE_LABELS['literary'] == 'Літературний редактор'
     assert ROLE_STAGE['literary'] == 'literary' and ROLE_STAGES['literary'] == ('literary',)

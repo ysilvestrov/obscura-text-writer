@@ -43,6 +43,7 @@ def test_comments_require_explicit_source_and_revision(tmp_path):
         assert not repo.get_scene(scene.id).heads
 
 
+@pytest.mark.req('LITERARY-EDITOR')
 @pytest.mark.parametrize('headers, dismissed', [({}, ['Лєра']), ({'X-Obscura-Client': 'mcp'}, [])])
 def test_only_the_author_dismisses_a_note_of_the_literary_editor(tmp_path, headers, dismissed):
     app = create_app(AppSettings(data_dir=tmp_path / 'data', env_file=tmp_path / 'absent.env'))

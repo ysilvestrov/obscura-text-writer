@@ -56,6 +56,7 @@ def body_of(story, scene, fingerprint):
                                          'literary_plan_fingerprint': fingerprint}}
 
 
+@pytest.mark.req('LITERARY-EDITOR')
 def test_the_preview_is_the_plan_of_the_scene(api):
     client, app, story, scenes = api
     configure(app, story, 'literary', role())
@@ -65,6 +66,7 @@ def test_the_preview_is_the_plan_of_the_scene(api):
     assert preview(client, story, scenes[2]).json()['reason'] == NO_TEXT
 
 
+@pytest.mark.req('LITERARY-EDITOR')
 def test_the_preview_reads_the_head_the_author_chose(api):
     client, app, story, scenes = api
     configure(app, story, 'literary', role())
@@ -74,6 +76,7 @@ def test_the_preview_reads_the_head_the_author_chose(api):
     assert preview(client, story, scenes[1], source='plan').status_code == 422
 
 
+@pytest.mark.req('LITERARY-EDITOR')
 def test_an_unknown_scene_or_story_is_not_found(api):
     client, app, story, scenes = api
     configure(app, story, 'literary', role())
@@ -82,6 +85,7 @@ def test_an_unknown_scene_or_story_is_not_found(api):
     assert client.get(f'/api/stories/{story.id}/literary-review/preview').status_code == 422
 
 
+@pytest.mark.req('LITERARY-EDITOR')
 def test_a_derived_role_learns_the_window_of_the_writers_model_first(api):
     client, app, story, scenes = api
     catalog = Listing(id='w', context_length=90_000, top_provider={'max_completion_tokens': 20_000})
@@ -92,6 +96,7 @@ def test_a_derived_role_learns_the_window_of_the_writers_model_first(api):
     assert (settings.context_tokens, settings.max_output_tokens) == (90_000, 20_000)
 
 
+@pytest.mark.req('LITERARY-EDITOR')
 def test_a_role_of_its_own_does_not_remember_the_writers_window(api):
     client, app, story, scenes = api
     catalog = Listing(id='w', context_length=90_000)
@@ -102,6 +107,7 @@ def test_a_role_of_its_own_does_not_remember_the_writers_window(api):
     assert stored_limits(app.state.repo, ProviderSettings(provider='openrouter', model='w')) is None
 
 
+@pytest.mark.req('LITERARY-EDITOR')
 def test_the_world_book_is_not_reviewed(api):
     client, app, story, scenes = api
     configure(app, story, 'literary', role())
@@ -111,6 +117,7 @@ def test_the_world_book_is_not_reviewed(api):
     assert (shown['ready'], shown['reason'], shown['calls']) == (False, BIBLE, 0)
 
 
+@pytest.mark.req('LITERARY-EDITOR')
 def test_the_run_starts_with_the_fingerprint_of_the_preview_only(api):
     client, app, story, scenes = api
     configure(app, story, 'literary', role())
@@ -120,6 +127,7 @@ def test_the_run_starts_with_the_fingerprint_of_the_preview_only(api):
     assert client.post('/api/runs', json=body_of(story, scenes[1], shown['plan_fingerprint'])).status_code == 200
 
 
+@pytest.mark.req('LITERARY-EDITOR')
 def test_the_bridge_cannot_start_the_review_yet(api):
     client, app, story, scenes = api
     configure(app, story, 'literary', role())

@@ -661,6 +661,7 @@ def test_formatting_markdown_cannot_carry_is_warned(tmp_path):
     assert plain.status == 'changed' and editor_import.FORMATTING_LOST not in plain.warnings
 
 
+@pytest.mark.req('LITERARY-EDITOR')
 def test_import_keeps_dismissed_notes_and_adds_none(tmp_path):
     """LITERARY-EDITOR: only the author's own save dismisses a note; the import carries the earlier records on."""
     from storygen.authoring.comments import NoteMark

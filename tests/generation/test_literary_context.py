@@ -71,6 +71,7 @@ def reason(repo, story, scene_id, source=None):
     return skip_reason(repo, view, view.get_scene(scene_id), source)
 
 
+@pytest.mark.req('LITERARY-EDITOR')
 @pytest.mark.parametrize('draft_time, prose_time, head', [('2026-02-02', '2026-01-01', 'draft'), ('2026-01-01', '2026-02-02', 'prose'),
                                                           ('2026-01-01', '2026-01-01', 'prose')])
 def test_the_later_head_is_read_and_a_tie_is_the_prose(tmp_path, draft_time, prose_time, head):
@@ -82,6 +83,7 @@ def test_the_later_head_is_read_and_a_tie_is_the_prose(tmp_path, draft_time, pro
     assert got.version_id == repo.get_scene(scene.id).heads[head]
 
 
+@pytest.mark.req('LITERARY-EDITOR')
 def test_the_author_can_choose_the_other_head(tmp_path):
     repo, story, (scene,) = book(tmp_path, 'Проза.')
     draft(repo, scene.id, 'Чернетка.')
@@ -89,6 +91,7 @@ def test_the_author_can_choose_the_other_head(tmp_path):
     assert read(repo, story, scene.id, 'draft').source == 'Чернетка.'
 
 
+@pytest.mark.req('LITERARY-EDITOR')
 def test_a_newer_outline_is_not_reviewed_but_the_scene_still_gives_its_prose(tmp_path):
     repo, story, (scene,) = book(tmp_path, 'Проза.')
     outline(repo, draft(repo, scene.id, '1. Крок.').id)
@@ -98,6 +101,7 @@ def test_a_newer_outline_is_not_reviewed_but_the_scene_still_gives_its_prose(tmp
     assert reason(repo, story, scene.id, 'prose') is None
 
 
+@pytest.mark.req('LITERARY-EDITOR')
 def test_an_outline_older_than_the_prose_gives_way_to_it(tmp_path):
     repo, story, (scene,) = book(tmp_path, 'Проза.')
     ref = draft(repo, scene.id, '1. Крок.')
@@ -106,6 +110,7 @@ def test_an_outline_older_than_the_prose_gives_way_to_it(tmp_path):
     assert (read(repo, story, scene.id).source, reason(repo, story, scene.id)) == ('Проза.', None)
 
 
+@pytest.mark.req('LITERARY-EDITOR')
 def test_an_outline_without_prose_and_an_empty_scene_have_no_text(tmp_path):
     repo, story, (first, second) = book(tmp_path, None, None)
     outline(repo, draft(repo, first.id, '1. Крок.').id)
@@ -120,6 +125,7 @@ def proposal(repo, story, scene, stage, context):
                                    partial_path='stories/x/partial.txt'))
 
 
+@pytest.mark.req('LITERARY-EDITOR')
 def test_a_live_proposal_blocks_the_scene_and_an_outdated_one_does_not(tmp_path):
     repo, story, (scene,) = book(tmp_path, 'Проза.')
     ref = draft(repo, scene.id, 'Чернетка.')
@@ -131,6 +137,7 @@ def test_a_live_proposal_blocks_the_scene_and_an_outdated_one_does_not(tmp_path)
     assert reason(repo, story, scene.id) is None
 
 
+@pytest.mark.req('LITERARY-EDITOR')
 def test_a_rewrite_and_an_editor_import_block_the_scene(tmp_path):
     repo, story, (first, second) = book(tmp_path, 'Проза.', 'Друга проза.')
     ref = draft(repo, first.id, 'Чернетка.')
@@ -143,6 +150,7 @@ def test_a_rewrite_and_an_editor_import_block_the_scene(tmp_path):
     assert reason(repo, story, first.id) is None
 
 
+@pytest.mark.req('LITERARY-EDITOR')
 def test_request_puts_the_earlier_scenes_first_and_names_the_reviewed_one(tmp_path):
     repo, story, scenes = three(tmp_path)
     context = build_literary_context(repo, scenes[2].id, role())
@@ -154,6 +162,7 @@ def test_request_puts_the_earlier_scenes_first_and_names_the_reviewed_one(tmp_pa
     assert (context.stage, context.policy_role, context.target_cas) == ('literary', 'literary', None)
 
 
+@pytest.mark.req('LITERARY-EDITOR')
 def test_the_next_scene_starts_with_the_same_text(tmp_path):
     repo, _, scenes = book(tmp_path, 'Один.', 'Два.', 'Три.', 'Чотири.')
     third, fourth = (build_literary_context(repo, s.id, role()).user_text for s in scenes[2:])
@@ -161,6 +170,7 @@ def test_the_next_scene_starts_with_the_same_text(tmp_path):
     assert third.startswith(shared) and fourth.startswith(shared)
 
 
+@pytest.mark.req('LITERARY-EDITOR')
 def test_first_scene_has_no_earlier_section_and_english_story_has_english_headings(tmp_path):
     repo, _, scenes = three(tmp_path, language='en')
     context = build_literary_context(repo, scenes[0].id, role())
@@ -168,6 +178,7 @@ def test_first_scene_has_no_earlier_section_and_english_story_has_english_headin
     assert context.system_text.startswith('You are a literary editor.')
 
 
+@pytest.mark.req('LITERARY-EDITOR')
 def test_a_trashed_scene_is_not_read(tmp_path):
     repo, story, scenes = three(tmp_path)
     from storygen.authoring.trash import trash_scene
@@ -176,6 +187,7 @@ def test_a_trashed_scene_is_not_read(tmp_path):
     assert 'Текст один.' not in text and '=== СЦЕНА 1. Друга ===' in text
 
 
+@pytest.mark.req('LITERARY-EDITOR')
 def test_the_oldest_scenes_are_dropped_whole_when_the_request_does_not_fit(tmp_path):
     repo, _, scenes = book(tmp_path, 'Перший текст. ' * 400, 'Другий текст.', 'Третій текст.')
     context = build_literary_context(repo, scenes[2].id, role(max_input_chars=5_000))
@@ -184,6 +196,7 @@ def test_the_oldest_scenes_are_dropped_whole_when_the_request_does_not_fit(tmp_p
     assert scenes[0].heads['prose'] not in context.input_refs
 
 
+@pytest.mark.req('LITERARY-EDITOR')
 def test_dropped_scenes_are_replaced_by_the_memory_after_them(tmp_path, monkeypatch):
     repo, _, scenes = book(tmp_path, 'Перший текст. ' * 400, 'Другий текст.', 'Третій текст.')
     from storygen.generation import literary_context
@@ -198,6 +211,7 @@ def test_dropped_scenes_are_replaced_by_the_memory_after_them(tmp_path, monkeypa
     assert set(seen) == {scenes[1].id} and context.input_refs[-1] == 'source'
 
 
+@pytest.mark.req('LITERARY-EDITOR')
 def test_a_memory_too_long_for_the_request_is_left_out(tmp_path, monkeypatch):
     repo, _, scenes = book(tmp_path, 'Перший текст. ' * 400, 'Другий текст.', 'Третій текст.')
     from storygen.generation import literary_context
@@ -207,12 +221,14 @@ def test_a_memory_too_long_for_the_request_is_left_out(tmp_path, monkeypatch):
     assert context.fragments['literary_dropped'] == '1' and 'source' not in context.input_refs
 
 
+@pytest.mark.req('LITERARY-EDITOR')
 def test_a_scene_larger_than_the_limit_is_an_overflow(tmp_path):
     repo, _, scenes = book(tmp_path, 'Один.', 'Дуже довгий текст. ' * 400)
     with pytest.raises(ContextOverflow):
         build_literary_context(repo, scenes[1].id, role(max_input_chars=5_000))
 
 
+@pytest.mark.req('LITERARY-EDITOR')
 def test_the_policy_rating_is_the_highest_of_the_read_scenes(tmp_path):
     repo, story, scenes = three(tmp_path)
     from storygen.providers.policy import context_rating
@@ -223,6 +239,7 @@ def test_the_policy_rating_is_the_highest_of_the_read_scenes(tmp_path):
     assert max(context_rating(repo, build_literary_context(repo, scenes[2].id, role()))) == 2
 
 
+@pytest.mark.req('LITERARY-EDITOR')
 def test_a_custom_prompt_replaces_the_instruction(tmp_path):
     repo, story, scenes = three(tmp_path)
     from storygen.prompt_contracts import expected_contract
@@ -231,6 +248,7 @@ def test_a_custom_prompt_replaces_the_instruction(tmp_path):
     assert context.system_text == 'Моя вказівка.' and ref.id in context.input_refs
 
 
+@pytest.mark.req('LITERARY-EDITOR')
 def test_strict_schema_is_sent_when_the_provider_takes_it(tmp_path):
     repo, _, scenes = three(tmp_path)
     settings = role(provider=ProviderSettings(provider='openrouter', model='x/y', response_mode='json_schema'))
@@ -238,12 +256,14 @@ def test_strict_schema_is_sent_when_the_provider_takes_it(tmp_path):
     assert (sent['name'], sent['strict'], list(sent['schema']['properties'])) == ('literary', True, ['notes'])
 
 
+@pytest.mark.req('LITERARY-EDITOR')
 def test_answer_with_and_without_a_fence_and_an_empty_list():
     raw = json.dumps({'notes': [NOTE]}, ensure_ascii=False)
     assert parse_literary(raw).model_dump() == parse_literary(f'```json\n{raw}\n```').model_dump() == {'notes': [NOTE]}
     assert parse_literary('{"notes":[]}').notes == []
 
 
+@pytest.mark.req('LITERARY-EDITOR')
 @pytest.mark.parametrize('notes', [[NOTE] * 401, [{**NOTE, 'quotes': NOTE['quotes'] * 9}], [{**NOTE, 'quotes': []}],
                                    [{**NOTE, 'quotes': [{'scene': 1, 'text': ' '}]}], [{**NOTE, 'title': 'я' * 201}],
                                    [{**NOTE, 'comment': 'я' * 4001}], [{**NOTE, 'comment': ' '}]])
@@ -252,6 +272,7 @@ def test_an_answer_outside_the_contract_is_rejected(notes):
         parse_literary(json.dumps({'notes': notes}, ensure_ascii=False))
 
 
+@pytest.mark.req('LITERARY-EDITOR')
 def test_a_broken_json_is_rejected():
     with pytest.raises(ValueError, match='не відповідає схемі'):
         parse_literary('{"notes":[{"title":"Обірв')
@@ -273,6 +294,7 @@ def execute(repo, scene, gateway, settings=None):
                          threading.Event(), lambda _: None)
 
 
+@pytest.mark.req('LITERARY-EDITOR')
 def test_the_stage_keeps_the_answer_and_writes_no_version(tmp_path):
     repo, story, scenes = three(tmp_path)
     before = [ref.id for ref in repo.list_versions(story.id, scenes[2].id)]
@@ -281,6 +303,7 @@ def test_the_stage_keeps_the_answer_and_writes_no_version(tmp_path):
     assert [ref.id for ref in repo.list_versions(story.id, scenes[2].id)] == before
 
 
+@pytest.mark.req('LITERARY-EDITOR')
 @pytest.mark.parametrize('text, finish, refusal, category', [
     ('{"notes":[', 'length', False, 'output_limit'), ('{"notes":[', 'stop', False, 'protocol'), (' ', 'stop', False, 'empty_output'),
     ('Не можу.', 'content_filter', False, 'refusal_content'), ('Не можу.', 'stop', True, 'refusal_unknown')])
@@ -292,6 +315,7 @@ def test_a_failed_answer_names_its_category(tmp_path, text, finish, refusal, cat
     assert 'literary_response' not in attempt.context
 
 
+@pytest.mark.req('LITERARY-EDITOR')
 def test_the_stage_runs_in_a_story_the_author_writes(tmp_path):
     repo, story, scenes = three(tmp_path)
     with repo.db.connection() as db:
@@ -301,6 +325,7 @@ def test_the_stage_runs_in_a_story_the_author_writes(tmp_path):
     assert execute(repo, scenes[2], Gateway('{"notes":[]}')).state == 'completed'
 
 
+@pytest.mark.req('LITERARY-EDITOR')
 def test_an_adult_scene_needs_consent_for_the_literary_role(tmp_path):
     repo, _, scenes = three(tmp_path, content_rating=ContentRating(sexual=0, violence=2, themes=0))
     settings = role(provider=ProviderSettings(provider='openrouter', model='x/y'))
@@ -310,6 +335,7 @@ def test_an_adult_scene_needs_consent_for_the_literary_role(tmp_path):
     assert gateway.calls == []
 
 
+@pytest.mark.req('LITERARY-EDITOR')
 def test_own_row_is_not_needed_for_the_role(tmp_path):
     from storygen.generation.literary_settings import literary_role
     repo, story, scenes = three(tmp_path)
