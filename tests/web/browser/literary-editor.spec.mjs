@@ -48,7 +48,7 @@ test('a review leaves notes in the draft, and a deleted note does not come back'
   await marks.nth(1).click();
   const popup=page.locator('#author-comment-popover');
   await expect(popup.locator('textarea')).toHaveValue('Літературний редактор: Зайве пояснення\nЧитач це вже знає.');
-  await popup.getByRole('button',{name:'Видалити',exact:false}).click();
+  await popup.getByRole('button',{name:'Видалити: зауваження хибне',exact:true}).click();
   await expect(marks).toHaveCount(1);
   await page.locator('#save-text').click();
   await expect(page.locator('#save-state')).toContainText('Збережено');
