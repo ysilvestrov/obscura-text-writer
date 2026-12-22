@@ -487,6 +487,7 @@ def test_import_into_outline_scene_has_no_editor_warning(tmp_path):
 
 
 def test_failed_scene_is_skipped_and_others_imported(tmp_path, monkeypatch):
+    import storygen.generation.pipeline  # noqa: F401  first imported during the patch, it would keep the substitute
     import storygen.generation.context as context
     repo, story, scenes, content = book(tmp_path)
     preview = preview_import(repo, story.id, edit_all(content))
@@ -566,6 +567,7 @@ def test_import_over_equal_draft_keeps_previous_version(tmp_path):
 
 def test_failed_scene_leaves_no_orphan_files(tmp_path, monkeypatch, caplog):
     """I-2: a scene whose transaction fails removes the draft blob and the partial it wrote; fsck and backup stay clean."""
+    import storygen.generation.pipeline  # noqa: F401  first imported during the patch, it would keep the substitute
     import storygen.generation.context as context
     from storygen.storage.backup import require_integrity
     from storygen.storage.integrity import check_integrity
