@@ -45,7 +45,7 @@ def build_literary_context(repo, scene_id: str, settings, *, source=None, view=N
     if target is None:
         raise ValueError(NO_TEXT)
     enforce_rating(view, story, scene, 'literary')
-    scenes = sorted((s for s in view.list_scenes(story.id) if s.position < scene.position), key=lambda s: s.position)
+    scenes = sorted((s for s in view.list_scenes(story.id) if s.position < scene.position), key=lambda s: s.position)  # reading order
     for item in scenes:
         enforce_edition_limit(story, item)
     earlier = [(item, text) for item in scenes if (text := working_text(view, item))]
