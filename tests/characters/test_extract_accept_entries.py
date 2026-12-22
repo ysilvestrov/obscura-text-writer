@@ -191,7 +191,7 @@ def test_accept_conflict_with_its_entry(tmp_path):
     (entry,) = saved.entries
     (conflict,) = saved.conflicts
     assert conflict == LocationConflict(id=conflict.id, aspect='floor', entry_id=entry.id, text='лінолеум',
-                                        quote='лінолеум на підлозі', scene_id=s3.id, origin='model', status='open')
+                                        quote='лінолеум на підлозі', scene_id=s3.id, origin='model', status='open', also=[])
     assert result['applied'] == [item('entry', id='pe1'), item('conflict', id='pc1')] and result['skipped'] == []
     assert repo.get_story(story.id).revision == revision + 1
 
@@ -417,7 +417,7 @@ def test_accept_conflict_of_an_earlier_scene_with_its_later_entry(tmp_path):
     (entry,) = saved.entries
     (conflict,) = saved.conflicts
     assert conflict == LocationConflict(id=conflict.id, aspect='floor', entry_id=entry.id, text='плитка',
-                                        quote='плитка на підлозі', scene_id=s1.id, origin='model', status='open')
+                                        quote='плитка на підлозі', scene_id=s1.id, origin='model', status='open', also=[])
     assert (result['applied'], result['skipped']) == ([item('entry', id='pe1'), item('conflict', id='pc1')], [])
 
 
@@ -433,7 +433,7 @@ def test_accept_conflict_whose_scene_moved_before_its_entry(tmp_path):
     (conflict,) = saved.conflicts
     assert (entry.text, entry.available_from_scene_id) == ('плитка', s1.id)
     assert conflict == LocationConflict(id=conflict.id, aspect='floor', entry_id=entry.id, text='лінолеум',
-                                        quote='лінолеум на підлозі', scene_id=s3.id, origin='model', status='open')
+                                        quote='лінолеум на підлозі', scene_id=s3.id, origin='model', status='open', also=[])
     assert (result['applied'], result['skipped']) == ([item('entry', id='pe1'), item('conflict', id='pc1')], [])
 
 
@@ -519,3 +519,22 @@ def test_accept_two_prose_confirmations_anchors_on_the_earliest_source(tmp_path)
         EntrySource(scene_id=s2.id, quote='стояв стіл з дуба', by='model'),
         EntrySource(scene_id=s3.id, quote='стіл скрипів', by='model'),
         EntrySource(scene_id=s1.id, quote='дубовий стіл', by='model', kind='plan')])
+
+
+@pytest.mark.req('LOCATION-ENTRIES')
+def test_a_conflict_no_scene_says_any_more_does_not_silence_the_found_one(tmp_path):
+    """The second scene once said «плитка» against the author's «лінолеум» and does not now; the first one says it: the
+    search proposes the conflict, and accepting it leaves only the new one."""
+    repo, story, (s1, s2, s3), kitchen = kitchen_book(tmp_path, ['На кухні плитка на підлозі.', 'Тиша в домі.', 'Тиша.'])
+    with repo.db.connection() as db:
+        store._write(db, store.load_locations(db, story.id)[kitchen].model_copy(update={
+            'entries': [LocationEntry(id='le_lino', aspect='floor', text='лінолеум', availability='timeless', origin='author')],
+            'conflicts': [LocationConflict(id='lc_old', aspect='floor', entry_id='le_lino', text='плитка', quote='плитка',
+                                           scene_id=s2.id, origin='memory', also=[])]}))
+    repo.db.bump_generation()
+    run = published(repo, story, [s1], [found('pr1', s1, kitchen, 'floor', 'плитка', 'плитка на підлозі')])
+    assert [(row['id'], row['scene_id']) for row in run.checkpoint['proposal']['conflicts']] == [('pc1', s1.id)]
+    result = accept(repo, story, run, conflicts=['pc1'])
+    (conflict,) = card(repo, story, kitchen).conflicts
+    assert (result['applied'], conflict.scene_id, conflict.origin, conflict.also) == (
+        [item('conflict', id='pc1')], s1.id, 'model', [])

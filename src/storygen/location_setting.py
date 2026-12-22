@@ -76,13 +76,18 @@ def _lead(conflict: LocationConflict, sources: Sequence[EntrySource], positions:
     conflict.scene_id=first.scene_id;conflict.quote=first.quote;conflict.origin=first.by;conflict.also=rest
 
 
+def _told(conflict: LocationConflict) -> bool:
+    """An open conflict scenes say: one from a file is said by the file, whatever scene it names."""
+    return conflict.status=='open' and conflict.scene_id is not None and conflict.origin!='imported'
+
+
 def _sources(conflict: LocationConflict) -> list[EntrySource]:
     return [EntrySource(scene_id=conflict.scene_id,quote=conflict.quote,by=conflict.origin),*(conflict.also or ())]
 
 
 def _confirm(conflict: LocationConflict, source: EntrySource, positions: Mapping[str,int]):
     """One more scene says the text of an open conflict; over CONFLICT_SOURCES its scenes are no longer known."""
-    if conflict.status!='open' or conflict.also is None or conflict.scene_id is None:return
+    if not _told(conflict) or conflict.also is None:return
     known=_sources(conflict)
     if any(s.scene_id==source.scene_id for s in known):return
     if len(conflict.also)>=CONFLICT_SOURCES:conflict.also=None
@@ -120,7 +125,7 @@ def _retract(cards: Sequence['StoryLocation'], scene_id: str, positions: Mapping
                 if entry.sources:slots[entry.id]=index;_reanchor(entry,positions)
                 else:emptied.add(entry.id)
         for c in card.conflicts:
-            if c.status=='open' and c.scene_id is not None and not _without(
+            if _told(c) and not _without(
                     c,lambda s:s.scene_id==scene_id and s.by in conflict_origins,positions):withdrawn.add(c.id)
         result.append(card)
     return _Retraction(result,emptied,withdrawn,slots)
@@ -140,7 +145,7 @@ def _reopened(cards: Sequence['StoryLocation'], gone: set[str], withdrawn: set[s
     conflict order), then the `watchers` (scene id -> its place ids) with a place in the merge group of a card holding a
     conflict that stays `withdrawn` and does not know its scenes (`also` is None) — such a scene may have repeated it."""
     lost=[s.scene_id for card in cards for c in card.conflicts
-          if c.entry_id in gone and c.status=='open' and c.id not in withdrawn and c.scene_id is not None
+          if c.entry_id in gone and _told(c) and c.id not in withdrawn
           for s in _sources(c) if s.scene_id!=scene_id]
     by_id={card.id:card for card in cards};merged={card.id:card.merged_into for card in cards}
     groups={gid for card in cards if any(c.id in withdrawn and c.also is None for c in card.conflicts)
@@ -186,7 +191,7 @@ def live_conflicts(cards: Sequence['StoryLocation'], positions: Mapping[str,int]
     conflict no scene says goes. A conflict from a file has no scene and stays, as does a kept one. Also the scenes
     whose stage must run again: those that may have repeated a gone conflict that does not know its scenes."""
     cards=[card.model_copy(deep=True) for card in cards]
-    gone={c.id for card in cards for c in card.conflicts if c.status=='open' and c.scene_id is not None
+    gone={c.id for card in cards for c in card.conflicts if _told(c)
           and not _without(c,lambda s:not says(s.scene_id,s.quote),positions)}
     silent={c.scene_id for card in cards for c in card.conflicts if c.id in gone}
     reopened=[id for id in _reopened(cards,set(),gone,None,watchers) if id not in silent]

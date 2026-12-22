@@ -18,7 +18,7 @@ from storygen.providers.models import ProviderSettings, RoleSettings
 from storygen.providers.streaming import GenerationEvent
 from storygen.run_models import RunRequest
 from storygen.storage.location_setting import setting_key
-from tests.generation.test_location_context import lid, setup
+from tests.generation.test_location_context import drop_places, lid, setup
 from tests.memory.wire_helpers import memory_answer
 from tests.storage.test_location_setting_store import PROSE, put, rows
 
@@ -189,7 +189,7 @@ def make_bible(repo, scene):
 
 
 @pytest.mark.req('LOCATION-ENTRIES')
-@pytest.mark.parametrize('change,reason', [(remove_places, 'no_places'), (make_flashback, 'flashback'),
+@pytest.mark.parametrize('change,reason', [(drop_places, 'no_places'), (make_flashback, 'flashback'),
                                            (make_bible, 'bible')],
                          ids=['no_places', 'flashback', 'bible'])
 def test_scene_without_places_clears_its_traces(tmp_path, change, reason):
@@ -440,7 +440,7 @@ def test_resume_preview_does_not_count_the_clearing_task(tmp_path):
     repo, story, (living, _, _) = three(tmp_path)
     first = RunCoordinator(repo, lambda _: Gateway())
     first._execute(first.enqueue(rebuild(story, living, memory_until_scene_id=living.id), 'first').id)
-    remove_places(repo, living)
+    drop_places(repo, living)
     worker = RunCoordinator(repo, lambda _: Gateway())
     run = worker.enqueue(rebuild(story, living, pause_after=['memory']), 'again')
     worker._execute(run.id)

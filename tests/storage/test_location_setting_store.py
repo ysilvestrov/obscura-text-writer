@@ -10,7 +10,7 @@ from storygen.location_setting import SettingItem
 from storygen.storage import locations as store
 from storygen.storage.location_setting import (SceneGone, apply_scene_setting, clear_scene_setting, setting_key, setting_material,
                                               setting_skip)
-from tests.generation.test_location_context import lid, setup, with_brief, write
+from tests.generation.test_location_context import drop_places, lid, setup, with_brief, write
 
 PROSE = 'У вітальні сірі стіни й світлий паркет. На вікні стоїть лампа.'
 
@@ -246,7 +246,7 @@ def test_scene_without_places_clears_its_traces(tmp_path):
                            sources=[{'scene_id': scene.id, 'quote': 'лампа'}, {'scene_id': kitchen.id, 'quote': 'лампа'}])
     put(repo, story, living, shared)
     apply(repo, story, scene, [floor()], capture(repo, story, scene))
-    repo.update_scene_plan(scene.id, 'Хто бере участь: Юлія\nЮлія чекає.', repo.get_scene(scene.id).revision)
+    drop_places(repo, scene)
     revision = repo.get_story(story.id).revision
     assert clear_scene_setting(repo, story.id, scene.id) == {'changed': True, 'dependent_scene_ids': []}
     assert repo.get_story(story.id).revision == revision + 1
@@ -460,7 +460,7 @@ def test_clearing_a_scene_that_purges_an_entry_resets_the_key_of_scenes_whose_op
         repo._save_scene(db, kitchen.model_copy(update={'place_setting_key': 'ключ лісу'}))
         repo._save_scene(db, garden.model_copy(update={'place_setting_key': 'ключ саду'}))
     write(repo, seed)
-    repo.update_scene_plan(scene.id, 'Хто бере участь: Юлія\nЮлія чекає.', repo.get_scene(scene.id).revision)
+    drop_places(repo, scene)
     assert clear_scene_setting(repo, story.id, scene.id) == {'changed': True, 'dependent_scene_ids': []}
     assert (rows(repo, story, living), conflicts_of(repo, story, living)) == ([], [])
     assert [repo.get_scene(id).place_setting_key for id in (scene.id, kitchen.id, garden.id)] == [None, None, 'ключ саду']
@@ -503,17 +503,36 @@ def watched_book(tmp_path):
     return repo, repo.get_story(story.id), scene, (evening, kitchen, garden), living
 
 
+def forget_scenes(repo, story, card_id):
+    """The conflicts of the card as an older book has them: which scenes repeated one is not known."""
+    def action(db):
+        card = store.load_locations(db, story.id)[card_id]
+        store._write(db, card.model_copy(update={'conflicts': [c.model_copy(update={'also': None}) for c in card.conflicts]}))
+    write(repo, action)
+
+
+def know_scenes(repo, story, card_id):
+    """The conflicts stay as the stage wrote them."""
+
+
+CONFLICT_AGE = pytest.mark.parametrize('age, evening_key', [(forget_scenes, None), (know_scenes, 'ключ вечора')],
+                                       ids=['older book', 'known scenes'])
+
+
 def watched_keys(repo, scenes):
     return [repo.get_scene(s.id).place_setting_key for s in scenes]
 
 
-def test_rerun_that_withdraws_own_conflict_resets_the_keys_of_scenes_in_the_place(tmp_path):
-    """«Вечір» may have repeated «Ранок»'s conflict (a repeat keeps no provenance): when «Ранок» stops saying it, «Вечір»
-    runs again; «Ліс» and «Сад» are in other places and keep their keys."""
+@CONFLICT_AGE
+def test_rerun_that_withdraws_own_conflict_resets_the_keys_of_scenes_that_may_have_repeated_it(tmp_path, age, evening_key):
+    """In an older book «Вечір» may have repeated «Ранок»'s conflict: when «Ранок» stops saying it, «Вечір» runs again;
+    «Ліс» and «Сад» are in other places and keep their keys. A conflict that knows its scenes resets no key."""
     repo, story, scene, others, living = watched_book(tmp_path)
+    age(repo, story, living)
     scene = new_prose_head(repo, scene)
     assert apply(repo, story, scene, [lamp()], capture(repo, story, scene)) == result(added=1, changed=True)
-    assert (conflicts_of(repo, story, living), watched_keys(repo, others)) == ([], [None, 'ключ лісу', 'ключ саду'])
+    assert (conflicts_of(repo, story, living), watched_keys(repo, others)) == (
+        [], [evening_key, 'ключ лісу', 'ключ саду'])
 
 
 def test_identical_rerun_with_own_conflict_resets_no_key(tmp_path):
@@ -525,8 +544,178 @@ def test_identical_rerun_with_own_conflict_resets_no_key(tmp_path):
         revision, ['ключ вечора', 'ключ лісу', 'ключ саду'])
 
 
-def test_clearing_a_scene_with_own_conflict_resets_the_keys_of_scenes_in_the_place(tmp_path):
+@CONFLICT_AGE
+def test_clearing_a_scene_with_own_conflict_resets_the_keys_of_scenes_that_may_have_repeated_it(tmp_path, age, evening_key):
     repo, story, scene, others, living = watched_book(tmp_path)
-    repo.update_scene_plan(scene.id, 'Хто бере участь: Юлія\nЮлія чекає.', repo.get_scene(scene.id).revision)
+    age(repo, story, living)
+    drop_places(repo, scene)
     assert clear_scene_setting(repo, story.id, scene.id) == {'changed': True, 'dependent_scene_ids': []}
-    assert (conflicts_of(repo, story, living), watched_keys(repo, others)) == ([], [None, 'ключ лісу', 'ключ саду'])
+    assert (conflicts_of(repo, story, living), watched_keys(repo, others)) == (
+        [], [evening_key, 'ключ лісу', 'ключ саду'])
+
+
+# ---------------------------------------------------------------- the scene leaves its places (stale setting, §2)
+
+def plan(repo, scene, places):
+    """The author saves a plan of the scene with these places (None: no «Локація:» line)."""
+    line = '' if places is None else f'Локація: {places}\n'
+    repo.update_scene_plan(scene.id, f'Хто бере участь: Юлія\n{line}Юлія чекає.', repo.get_scene(scene.id).revision)
+
+
+def read_book(tmp_path):
+    """The book after the stage of «Ранок»: its parquet and lamp on the living room, and the key on the scene."""
+    repo, story, scene, kitchen = book(tmp_path)
+    assert apply(repo, story, scene, [floor(), lamp()], capture(repo, story, scene)) == result(added=2, changed=True)
+    return repo, story, repo.get_scene(scene.id), kitchen, lid(story, 'Дім', 'Вітальня')
+
+
+@pytest.mark.parametrize('places', ['Ліс', None], ids=['another place', 'no place'])
+def test_a_plan_with_other_places_takes_the_setting_of_the_scene_off(tmp_path, places):
+    repo, story, scene, _, living = read_book(tmp_path)
+    revision = repo.get_story(story.id).revision
+    plan(repo, scene, places)
+    assert (rows(repo, story, living), repo.get_scene(scene.id).place_setting_key, repo.get_story(story.id).revision) == (
+        [], None, revision + 1)
+
+
+@pytest.mark.parametrize('places', ['Дім / Кухня', 'Дім / Вітальня'], ids=['same house', 'same place'])
+def test_a_plan_within_the_same_top_place_keeps_the_setting(tmp_path, places):
+    repo, story, scene, _, living = read_book(tmp_path)
+    before = rows(repo, story, living)
+    plan(repo, scene, places)
+    assert (len(before), rows(repo, story, living), repo.get_scene(scene.id).place_setting_key) == (
+        2, before, scene.place_setting_key)
+
+
+def test_the_returned_plan_carries_the_reset_key(tmp_path):
+    repo, story, scene, _, _ = read_book(tmp_path)
+    saved = repo.update_scene_plan(scene.id, 'Хто бере участь: Юлія\nЛокація: Ліс\nЮлія чекає.', scene.revision)
+    assert (scene.place_setting_key is None, saved.place_setting_key, repo.get_scene(scene.id).place_setting_key) == (
+        False, None, None)
+
+
+def test_a_scene_that_left_and_came_back_waits_for_its_stage(tmp_path):
+    repo, story, scene, _, living = read_book(tmp_path)
+    plan(repo, scene, 'Ліс')
+    plan(repo, scene, 'Дім / Вітальня')
+    back = repo.get_scene(scene.id)
+    assert (back.location_ids, setting_key(back)) == (scene.location_ids, scene.place_setting_key)
+    assert (rows(repo, story, living), setting_skip(repo.context_view(story.id), story, back)) == ([], None)
+
+
+def test_a_scene_with_nothing_on_the_cards_keeps_its_key_when_it_leaves(tmp_path):
+    repo, story, scene, _ = book(tmp_path)
+    apply(repo, story, scene, [], capture(repo, story, scene))
+    plan(repo, scene, 'Ліс')
+    assert repo.get_scene(scene.id).place_setting_key == setting_key(scene)
+
+
+def test_removing_a_place_a_model_gave_takes_the_setting_of_the_scene_off(tmp_path):
+    repo, story, scene, _, living = read_book(tmp_path)
+    write(repo, lambda db: repo._save_scene(db, scene.model_copy(update={'location_source': 'model'})))
+    write(repo, lambda db: store.remove_scene_place(repo, db, story.id, living, scene.id))
+    assert (rows(repo, story, living), repo.get_scene(scene.id).location_ids, repo.get_scene(scene.id).place_setting_key) == (
+        [], [], None)
+
+
+def test_a_cast_sync_that_moves_the_scene_takes_its_setting_off(tmp_path):
+    from storygen.storage.scene_metadata import sync_story_cast
+    repo, story, scene, _, living = read_book(tmp_path)
+    write(repo, lambda db: repo._save_scene(db, scene.model_copy(update={
+        'character_ids': [], 'beats': 'Хто бере участь: Юлія\nЛокація: Ліс'})))
+    write(repo, lambda db: sync_story_cast(repo, db, story.id))
+    moved = repo.get_scene(scene.id)
+    assert (moved.character_ids, moved.location_ids, moved.place_setting_key, rows(repo, story, living)) == (
+        ['j'], [lid(story, 'Ліс')], None, [])
+
+
+def test_a_glue_that_moves_two_scenes_resets_both(tmp_path):
+    """«Ранок» gave the floor and «Вечір» disagreed; the glue gives both one new place. The entry goes with «Ранок», the
+    conflict with it, and neither scene is written back with its old key."""
+    repo, story, scene, kitchen = book(tmp_path)
+    plan(repo, scene, 'Дім, Вітальня')
+    evening = repo.create_scene(story.id, SceneCreate(title='Вечір', beats='Локація: Дім, Вітальня', character_ids=['j']))
+    living = lid(story, 'Дім', 'Вітальня')
+    def seed(db):
+        card = store.load_locations(db, story.id)[living]
+        store._write(db, card.model_copy(update={'entries': [LocationEntry(
+            id='le_1', aspect='floor', text='лінолеум', availability='from_scene', available_from_scene_id=scene.id,
+            origin='memory', sources=[EntrySource(scene_id=scene.id, quote='лінолеум')])], 'conflicts': [LocationConflict(
+                id='lc_1', aspect='floor', entry_id='le_1', text='плитка', quote='плитка', scene_id=evening.id,
+                origin='memory', also=[])]}))
+        for id in (scene.id, evening.id, kitchen.id):
+            repo._save_scene(db, repo.get_scene(id).model_copy(update={'place_setting_key': 'ключ'}))
+    write(repo, seed)
+    write(repo, lambda db: store.glue_location(repo, db, story.id, 'Дім, Вітальня'))
+    assert (rows(repo, story, living), conflicts_of(repo, story, living)) == ([], [])
+    assert watched_keys(repo, [scene, evening, kitchen]) == [None, None, 'ключ']
+
+
+# ---------------------------------------------------------------- a conflict whose quote is gone (stale setting, §3)
+
+def head(repo, scene, text):
+    prose = repo.save_version(scene.story_id, scene.id, 'manual', text, [])
+    repo.set_head(scene.id, 'prose', prose.id, repo.get_scene(scene.id).revision)
+    return repo.get_scene(scene.id)
+
+
+def disputed(tmp_path, *conflicts):
+    """The author's «лінолеум» in the living room and these conflicts on it."""
+    repo, story, scene, kitchen = book(tmp_path)
+    living = lid(story, 'Дім', 'Вітальня')
+    put(repo, story, living, author('le_lino', 'floor', 'лінолеум'))
+    def seed(db):
+        card = store.load_locations(db, story.id)[living]
+        store._write(db, card.model_copy(update={'conflicts': [LocationConflict(
+            id=id, aspect='floor', entry_id='le_lino', text=text, quote=text, scene_id=(scene, kitchen)[first].id,
+            origin='memory', also=[EntrySource(scene_id=(scene, kitchen)[n].id, quote=text) for n in also])
+            for id, text, first, also in conflicts]}))
+    write(repo, seed)
+    return repo, story, scene, kitchen, living
+
+
+def stored(repo, story, card_id):
+    with repo.db.connection() as db:
+        return [(c.id, c.scene_id, [s.scene_id for s in c.also]) for c in store.load_locations(db, story.id)[card_id].conflicts]
+
+
+def shown(repo, story, card_id):
+    card = next(c for c in store.locations_view(repo, story.id)['locations'] if c['id'] == card_id)
+    return [(c['id'], c['scene_id'], c['quote']) for c in card['conflicts']]
+
+
+def test_the_view_hides_a_conflict_whose_quote_is_gone_and_writes_nothing(tmp_path):
+    repo, story, scene, _, living = disputed(tmp_path, ('lc_1', 'світлий паркет', 0, []))
+    assert shown(repo, story, living) == [('lc_1', scene.id, 'світлий паркет')]
+    head(repo, scene, 'У вітальні сірі стіни.')
+    revision = repo.get_story(story.id).revision
+    assert shown(repo, story, living) == []
+    assert (stored(repo, story, living), repo.get_story(story.id).revision) == ([('lc_1', scene.id, [])], revision)
+
+
+def test_the_view_shows_a_conflict_the_plan_still_says(tmp_path):
+    repo, story, scene, _, living = disputed(tmp_path, ('lc_1', 'Юлія чекає', 0, []))
+    plan(repo, scene, 'Дім / Вітальня')
+    assert shown(repo, story, living) == [('lc_1', scene.id, 'Юлія чекає')]
+
+
+def test_the_view_shows_a_conflict_of_a_trashed_scene(tmp_path):
+    repo, story, scene, _, living = disputed(tmp_path, ('lc_1', 'бетон', 0, []))
+    repo.set_scene_trashed(story.id, scene.id, repo.get_scene(scene.id).revision, False)
+    assert shown(repo, story, living) == [('lc_1', scene.id, 'бетон')]
+
+
+def test_the_view_shows_the_conflict_by_the_first_scene_that_still_says_it(tmp_path):
+    repo, story, scene, kitchen, living = disputed(tmp_path, ('lc_1', 'світлий паркет', 0, [1]))
+    head(repo, kitchen, 'Світлий  паркет.')
+    head(repo, scene, 'У вітальні сірі стіни.')
+    assert shown(repo, story, living) == [('lc_1', kitchen.id, 'світлий паркет')]
+
+
+def test_a_hidden_conflict_does_not_silence_a_new_one(tmp_path):
+    """«Ліс» no longer says «світлий паркет», «Ранок» now does: its conflict is new and the hidden one is gone."""
+    repo, story, scene, kitchen, living = disputed(tmp_path, ('lc_1', 'світлий паркет', 1, []))
+    head(repo, kitchen, 'На кухні тихо.')
+    assert apply(repo, story, scene, [floor()], capture(repo, story, scene)) == result(conflicts=1, changed=True)
+    [(id, first, also)] = stored(repo, story, living)
+    assert (id == 'lc_1', first, also) == (False, scene.id, [])

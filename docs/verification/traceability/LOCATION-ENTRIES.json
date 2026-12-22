@@ -357,9 +357,9 @@
         "tests/test_location_setting.py::test_rerun_that_withdraws_own_conflict_reopens_the_scenes_of_its_merge_group",
         "tests/test_location_setting.py::test_identical_rerun_that_raises_own_conflict_again_reopens_nothing",
         "tests/test_location_setting.py::test_retract_that_withdraws_own_conflict_reopens_the_scenes_of_its_merge_group",
-        "tests/storage/test_location_setting_store.py::test_rerun_that_withdraws_own_conflict_resets_the_keys_of_scenes_in_the_place",
+        "tests/storage/test_location_setting_store.py::test_rerun_that_withdraws_own_conflict_resets_the_keys_of_scenes_that_may_have_repeated_it",
         "tests/storage/test_location_setting_store.py::test_identical_rerun_with_own_conflict_resets_no_key",
-        "tests/storage/test_location_setting_store.py::test_clearing_a_scene_with_own_conflict_resets_the_keys_of_scenes_in_the_place"
+        "tests/storage/test_location_setting_store.py::test_clearing_a_scene_with_own_conflict_resets_the_keys_of_scenes_that_may_have_repeated_it"
       ],
       "manual": {
         "procedure": "docs/verification/manual.md#locations-panel",
@@ -543,6 +543,47 @@
         "procedure": "docs/verification/manual.md#locations-panel",
         "reason": "Кнопку «Записати обстановку сцен (N)» (немає при N = 0 і під час запуску), перегляд, запуск із точним тілом запиту, 409 і новий перегляд, рядок стану й неготовий перегляд перевіряє Playwright (locations.spec.mjs), який verify.py не запускає; цей зв’язок не є доказом виконання."
       }
+    },
+    {
+      "id": "LOCATION-ENTRIES-S10",
+      "requirement": "LOCATION-ENTRIES",
+      "scope": "Сцена, що змінила місця (план, склад, «Прибрати зі сцени», склеювання), забирає з карток поза своїми верхніми місцями джерела етапу й відкриті розбіжності; ключ порожніє, також після повернення; авторське, файлове, прийняте з проходу й залишене лишається. Розбіжність пам’ятає сцени (`also`, до 20, далі невідомо), переходить до наступної, коли перша відійшла, і з відомими сценами не обнуляє чужих ключів. Розбіжність без цитати в поточних прозі й плані не показується, не розв’язується і не глушить нової на етапі й у проході.",
+      "tests": [
+        "tests/test_location_entries.py::test_scenes_of_a_conflict_are_written_only_when_known",
+        "tests/test_location_setting.py::test_a_new_conflict_of_the_stage_and_of_the_pass_knows_it_has_no_other_scene",
+        "tests/test_location_setting.py::test_a_repeat_of_the_stage_adds_its_scene_in_scene_order",
+        "tests/test_location_setting.py::test_one_answer_that_says_the_conflict_twice_adds_its_scene_once",
+        "tests/test_location_setting.py::test_a_repeat_of_the_pass_adds_no_scene",
+        "tests/test_location_setting.py::test_a_scene_over_the_limit_makes_the_scenes_of_the_conflict_unknown",
+        "tests/test_location_setting.py::test_a_conflict_its_first_scene_leaves_goes_on_with_the_next_one_and_reopens_nothing",
+        "tests/test_location_setting.py::test_a_conflict_with_no_other_scene_goes_and_reopens_nothing",
+        "tests/test_location_setting.py::test_a_scene_that_no_longer_repeats_a_conflict_leaves_it",
+        "tests/test_location_setting.py::test_identical_rerun_keeps_the_scenes_of_a_conflict",
+        "tests/test_location_setting.py::test_a_purged_entry_reopens_every_scene_of_its_conflicts",
+        "tests/test_location_setting.py::test_a_scene_that_left_takes_its_entries_and_conflicts_along",
+        "tests/test_location_setting.py::test_what_the_author_settled_or_accepted_stays_when_the_scene_leaves",
+        "tests/test_location_setting.py::test_a_card_merged_into_a_place_of_the_scene_is_not_left",
+        "tests/test_location_setting.py::test_leaving_reopens_the_scenes_of_conflicts_with_a_purged_entry_and_of_an_old_conflict",
+        "tests/test_location_setting.py::test_a_conflict_whose_scenes_are_silent_goes",
+        "tests/test_location_setting.py::test_a_kept_and_an_imported_conflict_need_no_scene",
+        "tests/test_location_setting.py::test_a_silent_old_conflict_reopens_the_scenes_of_its_place",
+        "tests/storage/test_location_setting_store.py::test_a_plan_with_other_places_takes_the_setting_of_the_scene_off",
+        "tests/storage/test_location_setting_store.py::test_a_plan_within_the_same_top_place_keeps_the_setting",
+        "tests/storage/test_location_setting_store.py::test_the_returned_plan_carries_the_reset_key",
+        "tests/storage/test_location_setting_store.py::test_a_scene_that_left_and_came_back_waits_for_its_stage",
+        "tests/storage/test_location_setting_store.py::test_a_scene_with_nothing_on_the_cards_keeps_its_key_when_it_leaves",
+        "tests/storage/test_location_setting_store.py::test_removing_a_place_a_model_gave_takes_the_setting_of_the_scene_off",
+        "tests/storage/test_location_setting_store.py::test_a_cast_sync_that_moves_the_scene_takes_its_setting_off",
+        "tests/storage/test_location_setting_store.py::test_a_glue_that_moves_two_scenes_resets_both",
+        "tests/storage/test_location_setting_store.py::test_the_view_hides_a_conflict_whose_quote_is_gone_and_writes_nothing",
+        "tests/storage/test_location_setting_store.py::test_the_view_shows_a_conflict_the_plan_still_says",
+        "tests/storage/test_location_setting_store.py::test_the_view_shows_a_conflict_of_a_trashed_scene",
+        "tests/storage/test_location_setting_store.py::test_the_view_shows_the_conflict_by_the_first_scene_that_still_says_it",
+        "tests/storage/test_location_setting_store.py::test_a_hidden_conflict_does_not_silence_a_new_one",
+        "tests/characters/test_extract_accept_entries.py::test_a_conflict_no_scene_says_any_more_does_not_silence_the_found_one",
+        "tests/web/test_location_entries_api.py::test_from_scene_starts_at_the_scene_the_page_shows",
+        "tests/web/test_location_entries_api.py::test_resolve_of_a_conflict_no_scene_says_is_404"
+      ]
     }
   ]
 }

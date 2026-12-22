@@ -64,7 +64,7 @@ def update_scene_plan(repo,scene_id: str,text: str,expected_revision: int,expect
         if current.revision!=expected_revision:
             raise RevisionConflict("Сцену змінено в іншій вкладці")
         _require_read_plan(current,expected_revision,expected_plan_version_id)
-        previous=current.heads.get('plan')
+        previous=current.heads.get('plan');places=list(current.location_ids)
         from .scene_metadata import apply_description
         apply_description(repo,db,current,text)
         current.beats=text
@@ -75,6 +75,9 @@ def update_scene_plan(repo,scene_id: str,text: str,expected_revision: int,expect
         if previous:
             from .invalidation import invalidate_in_transaction
             invalidate_in_transaction(repo,db,[previous])
+        if current.location_ids!=places:
+            from .location_setting import leave_moved_places
+            if leave_moved_places(repo,db,current.story_id,[current.id]):current.place_setting_key=None
         repo._touch_story(db,current.story_id)
     return current
 
