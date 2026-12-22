@@ -250,6 +250,7 @@ test('a slow run GET does not take the focus from the editor',async({page,reques
     await expect(page.locator('#run-status .run-progress-title')).toBeVisible({timeout:10000});
     await expect(page.locator('.rich-text-surface .ProseMirror')).toBeFocused();
   }finally{
+    await page.unrouteAll({behavior:'wait'});
     const run=(await runs()).at(-1);
     if(run)await request.post(`/api/runs/${run.id}/cancel`,{data:{}});
   }
@@ -263,13 +264,15 @@ test('the focus stays in the run row when the progress block goes away',async({p
     if(body.run?.state==='needs_review')body.progress=null;
     await route.fulfill({response,json:body});
   });
-  await page.goto(`/stories/${fixture.story_id}?scene=${fixture.first_id}&material=prose`);
-  await page.locator('#story-menu-toggle').click();
-  await page.locator('#story-menu-validate').click();
-  await page.locator('dialog[open]').getByRole('button',{name:'Почати валідацію'}).click();
-  await expect(page.locator('#run-stop-scene')).toBeVisible();
-  await expect(page.locator('#run-status .run-progress-title')).toHaveCount(0);
-  await expect(page.locator('#run-status .run-summary')).toBeFocused();
+  try{
+    await page.goto(`/stories/${fixture.story_id}?scene=${fixture.first_id}&material=prose`);
+    await page.locator('#story-menu-toggle').click();
+    await page.locator('#story-menu-validate').click();
+    await page.locator('dialog[open]').getByRole('button',{name:'Почати валідацію'}).click();
+    await expect(page.locator('#run-stop-scene')).toBeVisible();
+    await expect(page.locator('#run-status .run-progress-title')).toHaveCount(0);
+    await expect(page.locator('#run-status .run-summary')).toBeFocused();
+  }finally{await page.unrouteAll({behavior:'wait'})}  // the page may still be asking for the run
 });
 
 test('a stopped validation with nothing left to check is finished from the row',async({page,request})=>{
