@@ -122,9 +122,12 @@ function stopLink(){
   }
   link.onclick=async()=>{
     const scene=(state.view?.scenes||[]).find(item=>item.id===sceneId);if(!scene)return;
-    focusAfterLoad=true;
+    // #576: the author may keep the unsaved text of the open scene, or refuse the memory tab: the link then does nothing.
     if(state.scene?.id!==sceneId)await selectScene(scene);
+    if(state.scene?.id!==sceneId)return;
     await invokeWorkspaceCommand('show','memory');
+    if(state.scene?.id!==sceneId||state.mode!=='memory')return;
+    focusAfterLoad=true;
     await load();
   };
 }

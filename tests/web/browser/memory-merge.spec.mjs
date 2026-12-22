@@ -78,6 +78,41 @@ test('a scene waiting for the merge links to it',async({page,request})=>{
   await expect(page.locator('#memory-merge')).toBeFocused();
 });
 
+// #576: the link of a run stopped before the merge of another scene, pressed over unsaved text.
+async function linkOverUnsaved(page,request){
+  const fixture=await(await request.post('/test-memory-merge')).json();
+  await page.goto(`/stories/${fixture.story_id}?scene=${fixture.scene_ids[0]}&material=plan`);
+  await expect(page.locator('#mode-tabs [data-mode="plan"]')).toHaveAttribute('aria-selected','true');
+  await page.waitForLoadState('networkidle');
+  await page.evaluate(async()=>(await import('/static/editor.js')).textEditor.focus());
+  await page.keyboard.type('Нове. ');
+  await page.evaluate(async sceneId=>{
+    const {state}=await import('/static/editor.js');
+    state.workspaceRun={id:'stopped-run',state:'needs_review',error:'Потрібне злиття пам’яті перед цією сценою',cursor:0,tasks:[{scene_id:sceneId,stage:'draft'}],request:{mode:'stage',stage:'draft'}};
+    document.dispatchEvent(new CustomEvent('workspace-run-state',{detail:state.workspaceRun}));
+  },fixture.scene_ids[3]);
+  await page.locator('#memory-merge-open').click();
+  await page.locator('dialog[open]').waitFor();
+  return fixture;
+}
+const place=page=>page.evaluate(async()=>{const {state}=await import('/static/editor.js');return {scene:state.scene.id,mode:state.mode,dirty:state.dirty}});
+const settled=page=>page.evaluate(()=>new Promise(resolve=>setTimeout(resolve,300)));
+
+test('the merge link stays in the open scene when the author keeps its unsaved text',async({page,request})=>{
+  const fixture=await linkOverUnsaved(page,request);
+  await page.locator('dialog[open] .app-dialog-actions button.secondary').click();
+  await settled(page);
+  await expect(page.locator('dialog[open]')).toHaveCount(0);
+  expect(await place(page)).toEqual({scene:fixture.scene_ids[0],mode:'plan',dirty:true});
+});
+
+test('the merge link opens the merge of the other scene once the author agrees',async({page,request})=>{
+  const fixture=await linkOverUnsaved(page,request);
+  await page.locator('dialog[open] .app-dialog-actions button:not(.secondary)').click();
+  await expect(page.locator('#memory-merge')).toBeFocused();
+  expect(await place(page)).toEqual({scene:fixture.scene_ids[3],mode:'memory',dirty:false});
+});
+
 test('arrow keys move between values without losing focus',async({page,request})=>{
   const {section}=await openMerge(page,request);
   const radios=section.locator('.memory-merge-row').getByRole('radio');
