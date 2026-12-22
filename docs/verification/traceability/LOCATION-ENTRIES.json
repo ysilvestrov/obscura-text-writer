@@ -589,7 +589,7 @@
     {
       "id": "LOCATION-ENTRIES-S11",
       "requirement": "LOCATION-ENTRIES",
-      "scope": "Запуск `place_setting` зі `scene_id`: план, відбиток, виклик і запис лише цієї сцени, інша чекає далі, сцена, що не чекає чи чужа, — неготовий план, відбиток книги не запускає сцени; маршрут перегляду й MCP зі `scene_id`. `waiting_scene_ids` відомості й розбіжності, `nested_scenes` картки. Пропозиція проходу відкидає запис поза місцями сцени (з місцями цієї ж пропозиції), прийняття пропускає його після зміни місць. Позначки, кнопку «Перечитати сцену N» і рядок вкладених сцен перевіряє Playwright.",
+      "scope": "Запуск `place_setting` зі `scene_id`: план, відбиток, виклик і запис лише цієї сцени, інша чекає далі, сцена, що не чекає чи чужа, — неготовий план, відбиток іншого списку сцен не запускає сцени; маршрут перегляду й MCP зі `scene_id`. `waiting_scene_ids` відомості й розбіжності, `nested_scenes` картки. Пропозиція проходу відкидає запис поза місцями сцени (з місцями цієї ж пропозиції), прийняття пропускає його після зміни місць. Позначки, кнопку «Перечитати сцену N» і рядок вкладених сцен перевіряє Playwright.",
       "tests": [
         "tests/generation/test_place_setting_batch.py::test_a_run_of_one_scene_writes_only_it_and_the_other_goes_on_waiting",
         "tests/generation/test_place_setting_batch.py::test_the_plans_of_one_scene_and_of_the_book_are_not_interchangeable",
@@ -602,6 +602,7 @@
         "tests/storage/test_location_setting_store.py::test_a_card_lists_the_scenes_of_the_places_under_it",
         "tests/characters/test_extract_accept_entries.py::test_a_found_entry_on_a_place_the_scene_is_not_in_is_dropped",
         "tests/characters/test_extract_accept_entries.py::test_a_place_the_proposal_offers_the_scene_allows_its_entry",
+        "tests/characters/test_extract_accept_entries.py::test_an_offered_merged_place_allows_its_target_and_not_its_old_parent",
         "tests/characters/test_extract_accept_entries.py::test_a_scene_moved_after_the_proposal_gives_the_place_nothing"
       ],
       "manual": {

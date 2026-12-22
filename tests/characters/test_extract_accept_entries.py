@@ -574,6 +574,22 @@ def test_a_place_the_proposal_offers_the_scene_allows_its_entry(tmp_path):
 
 
 @pytest.mark.req('LOCATION-ENTRIES')
+def test_an_offered_merged_place_allows_its_target_and_not_its_old_parent(tmp_path):
+    """«Дім / Передпокій» is merged into «Двір»: a scene offered it is in «Двір», not in «Дім»."""
+    repo, story, (s1, _, _), _ = kitchen_book(tmp_path, ['Тут плитка.', 'Тиша.', 'Тиша.'])
+    yard, house, hall = add_places(repo, story, ('Двір',), ('Дім',), ('Дім', 'Передпокій'))
+    with repo.write_transaction() as db:
+        store.merge_location(db, story.id, hall, yard)
+    run = published(repo, story, [s1], [found('pr1', s1, yard, 'floor', 'плитка', 'плитка'),
+                                        found('pr2', s1, house, 'floor', 'плитка', 'плитка')],
+                    locations=[{'ref': 'newloc1', 'path': 'Дім / Передпокій', 'existing': False}],
+                    scene_locations={s1.id: [{'ref': 'newloc1', 'suggested': False}]})
+    proposal = run.checkpoint['proposal']
+    assert len(proposal['locations']) == 1
+    assert ([row['card_id'] for row in proposal['entries']], proposal['entries_dropped']) == ([yard], 1)
+
+
+@pytest.mark.req('LOCATION-ENTRIES')
 def test_a_scene_moved_after_the_proposal_gives_the_place_nothing(tmp_path):
     repo, story, (s1, s2, s3), kitchen, run = tile_and_linoleum(tmp_path)
     (yard,) = add_places(repo, story, ('Двір',))
