@@ -1,4 +1,4 @@
-import {test,expect} from '../../../frontend/browser-test.mjs';
+import {test,expect,materialReady,richEditorReady} from '../../../frontend/browser-test.mjs';
 
 // UI-002-S04/S05: a stage of the author's own run writes another material of the open scene. The run is played by the
 // same two steps the page sees: the server gets the new version, then the page calls the refresh of `stage_finished`.
@@ -15,8 +15,7 @@ async function open(page,request,mode){
   const f=await(await request.post('/test-editor-no-changes')).json();
   expect((await post('brief',brief('Старе завдання.'))(request,f)).status()).toBe(200);
   await page.goto(`/stories/${f.story_id}?scene=${f.scene_id}&material=${mode}`);
-  await expect(page.locator(`#mode-tabs [data-mode="${mode}"]`)).toHaveAttribute('aria-selected','true');
-  await expect(page.locator('#workspace-material')).toHaveAttribute('aria-busy','false');
+  await materialReady(page,mode);
   return f;
 }
 async function stage(page,request,f,write){
@@ -30,7 +29,7 @@ async function save(page,f){
   return (await answer).status();
 }
 const typePlain=(page,text)=>page.locator('#editor').fill(text);
-const typeRich=(page,text)=>page.locator('.rich-text-surface .ProseMirror').fill(text);
+const typeRich=async(page,text,mode)=>{await richEditorReady(page,mode);await page.locator('.rich-text-surface .ProseMirror').fill(text)};
 const typeBrief=async(page,text)=>{await page.locator('#brief-advanced').click();await page.locator('#editor').fill(brief(text))};
 
 for(const [mode,name,write] of [['plan','brief',newBrief],['brief','draft',newDraft],['draft','brief',newBrief],['review','brief',newBrief],['prose','brief',newBrief],['memory','brief',newBrief]])
@@ -60,7 +59,7 @@ test('UI-002-S04 a clean plan without a version shows its new number',async({pag
   const added=await(await request.post(`/api/stories/${story_id}/scenes`,{data:{title:'Друга',beats:'Сцена 2: Друга\nПрогулянка.'}})).json();
   expect(added.heads).toEqual({});
   await page.goto(`/stories/${story_id}?scene=${added.id}&material=plan`);
-  await expect(page.locator('#workspace-material')).toHaveAttribute('aria-busy','false');
+  await materialReady(page,'plan');
   expect((await buffer(page)).text).toBe('Сцена 2: Друга\nПрогулянка.');
   const revision=(await(await request.get(`/api/stories/${story_id}`)).json()).story.revision;
   expect((await request.put(`/api/stories/${story_id}/scene-order`,{data:{scene_ids:[added.id,f.scene_id],expected_revision:revision}})).status()).toBe(200);
@@ -101,7 +100,7 @@ test('UI-002-S04 a notice shown while a rewrite from memory was open goes away a
 
 for(const [mode,name,type,write] of [['plan','brief',typePlain,newBrief],['brief','draft',typeBrief,newDraft],['draft','prose',typeRich,newProse]])
   test(`UI-002-S05 unsaved ${mode} is saved after a new ${name}`,async({page,request})=>{
-    const f=await open(page,request,mode);await type(page,'Правка автора.');
+    const f=await open(page,request,mode);await type(page,'Правка автора.',mode);
     const typed=await buffer(page),revision=await stage(page,request,f,write);
     expect(await buffer(page)).toEqual({text:typed.text,dirty:true,revision});
     expect(await save(page,f)).toBe(200);
@@ -110,7 +109,7 @@ for(const [mode,name,type,write] of [['plan','brief',typePlain,newBrief],['brief
 
 for(const [mode,name,type,write] of [['plan','plan',typePlain,patchPlan],['draft','brief',typeRich,newBrief],['draft','draft',typeRich,newDraft],['prose','draft',typeRich,newDraft]])
   test(`UI-002-S05 unsaved ${mode} is refused after a new ${name}`,async({page,request})=>{
-    const f=await open(page,request,mode);await type(page,'Правка автора.');
+    const f=await open(page,request,mode);await type(page,'Правка автора.',mode);
     const typed=await buffer(page);await stage(page,request,f,write);
     const stored=await scene(request,f.scene_id);
     expect(await save(page,f)).toBe(409);
