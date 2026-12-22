@@ -275,6 +275,29 @@ def test_a_spent_retry_of_a_step_that_is_not_read_does_not_shorten_the_others(tm
 
 
 @pytest.mark.req('LITERARY-EDITOR')
+def test_a_resume_prices_the_whole_book_even_when_every_scene_waits_for_a_decision(tmp_path):
+    repo, story, scenes = library(tmp_path, *THREE[:2])
+    failed, gateway, worker = run_book(repo, story, Down(), CUT, CUT, reading='book')
+    for scene in scenes:
+        proposal(repo, story, scene, 'edit', {'editor_import': {'x': 1}})
+    plan = worker.run_readiness(failed.id)
+    assert (plan['ready'], plan['calls'], [row['reason'] for row in plan['skipped']]) == (True, 2, [PENDING, PENDING])
+    worker.resume(failed.id)
+    assert (drive(worker, failed.id).state, len(gateway.contexts)) == ('completed', 3)
+
+
+@pytest.mark.req('LITERARY-EDITOR')
+def test_a_resume_of_the_whole_book_without_texts_makes_no_call(tmp_path):
+    repo, story, scenes = library(tmp_path, *THREE[:2])
+    failed, gateway, worker = run_book(repo, story, Down(), reading='book')
+    for scene in scenes:
+        repo.set_scene_trashed(story.id, scene.id, repo.get_scene(scene.id).revision, False)
+    assert (worker.run_readiness(failed.id)['ready'], worker.run_readiness(failed.id)['calls']) == (True, 0)
+    worker.resume(failed.id)
+    assert (drive(worker, failed.id).state, len(gateway.contexts)) == ('completed', 1)
+
+
+@pytest.mark.req('LITERARY-EDITOR')
 def test_the_retry_of_the_whole_book_reads_the_texts_of_now(tmp_path):
     repo, story, scenes = library(tmp_path, *THREE)
     changes = iter([lambda: prose(repo, scenes[1].id, 'Сніг ішов.'), lambda: None])

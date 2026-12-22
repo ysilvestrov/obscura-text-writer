@@ -119,12 +119,13 @@ def literary_plan(repo, story_id: str, scene_id: str | None = None, source=None,
         result['scenes'].append({'scene_id': scene.id, 'source': text.head, 'dropped': int(context.fragments['literary_dropped']) if context else 0})
         # A review of one scene is agreed on with all it reads; in a run over the book the author may go on with other scenes.
         result['versions'].update(versions_of(context) if context is not None and scene_id is not None else {scene.id: text.version_id})
-    if whole and result['scenes']:
+    if whole and (result['scenes'] or pending):  # a resumed step reads the book even when no scene can take notes now
         context, reason = _attempt(lambda: build_book_context(repo, story_id, settings, view=view))
-        if context is None:
+        if context is not None:
+            requests[BOOK] = context
+        elif result['scenes']:
             result.update(reason=f'{reason} {BOOK_ADVICE}', scenes=[])
             return result
-        requests[BOOK] = context
     elif with_model and not whole:
         finished = len(scenes) > 1 and all(working_text(view, scene) for scene in scenes)
         offered = finished and (scene_id is None or scene_id == scenes[-1].id)

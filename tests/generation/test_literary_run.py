@@ -215,12 +215,19 @@ def test_a_scene_changed_during_an_unusable_answer_is_not_asked_again(tmp_path):
 
 
 @pytest.mark.req('LITERARY-EDITOR')
-def test_a_cancel_during_an_unusable_answer_stops_the_retry(tmp_path):
+def test_a_cancel_after_an_unusable_answer_stops_the_retry(tmp_path):
     repo, story, scenes = story_of(tmp_path)
-    held = {}
-    worker, run = start(repo, story, scenes[1], gateway := Script(Runaway(), during=lambda: held['worker'].cancel(held['run'])))
-    held.update(worker=worker, run=run.id)
+    worker, run = start(repo, story, scenes[1], gateway := Script(Runaway()))
+    record = worker.event
+    # The answer is saved as failed first; the cancel comes before the second call.
+    actions = {'stage_finished': lambda: worker.cancel(run.id)}
+
+    def event(run_id, kind, data):
+        record(run_id, kind, data)
+        actions.get(kind, lambda: None)()
+    worker.event = event
     run = drive(worker, run.id)
+    assert repo.list_attempts(story.id)[-1].state == 'failed'
     assert (run.state, len(gateway.contexts), run.checkpoint['results']) == ('cancelled', 1, [])
 
 
