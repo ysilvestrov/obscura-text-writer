@@ -258,7 +258,8 @@ test(`${under} keeps its place when the draft of the scene «${title}» arrives`
     await expect(page.locator('#author-general')).toBeDisabled();
     await expect(page.locator('#workspace-ghost')).toBeDisabled();
     await expect(page.locator('#assisted-writing button')).toBeDisabled();
-    const loading=await page.evaluate(under=>document.querySelector(under).getBoundingClientRect().y+scrollY,under);
+    // A late refresh of the scene left behind may have recorded its own end of loading: only this scene's counts.
+    const loading=await page.evaluate(under=>{window.__busy=[];return document.querySelector(under).getBoundingClientRect().y+scrollY},under);
     release();
     await opened(page,'draft');
     expect(await page.evaluate(()=>window.__busy.find(([busy])=>busy==='false')[1])).toBe(loading);
