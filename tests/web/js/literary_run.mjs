@@ -181,6 +181,9 @@ const quiet={...written,placed:0,dropped:0,earlier_dropped:0,created_draft:false
 assert.deepEqual(names([{...quiet,scene_id:'s1',placed:2,repeats:1,repeats_dropped:4,version_id:'v'},{step:'scene',scene_id:'s2',skipped:'Сцену змінено під час перевірки'}]),[
   {title:'1. Перша',scene_id:'s1',link:true,lines:['Зауваг у чернетці: 2.','Повторів у чернетці: 1.','Повторів понад ліміт: 4.']},
   {title:'2. <b>Друга</b>',scene_id:'s2',link:false,lines:['Сцену не перевірено: Сцену змінено під час перевірки']}]);
+assert.deepEqual(names([{...quiet,scene_id:'s1'},{...quiet,scene_id:'s2',scenes:{s1:{placed:1,repeats:0,version_id:'a',created_draft:true},s3:{placed:1,repeats:0,version_id:'b',created_draft:false}},placed:1}]),[
+  {title:'1. Перша',scene_id:'s1',link:true,lines:['Зауваг немає.']},
+  {title:'2. <b>Друга</b>',scene_id:'s2',link:false,lines:['Зауваги також у чернетках інших сцен: 1, 3.']}]);
 const whole={step:'book',scene_id:null,skipped:null,placed:2,dropped:0,repeats:1,repeats_dropped:0,unplaced:[],
   scenes:{s1:{placed:1,repeats:0,version_id:'a',created_draft:true},s3:{placed:1,repeats:1,version_id:'b',created_draft:false}}};
 assert.deepEqual(names([whole]),[{title:'Уся книга',scene_id:null,link:false,lines:['Зауваг у чернетках: 2.','Повторів у чернетках: 1.']},

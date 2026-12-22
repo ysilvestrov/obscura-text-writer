@@ -282,3 +282,21 @@ def test_the_fate_of_a_note_over_several_scenes_is_its_best_one():
     result = combine(placements)
     assert (result.placed, result.dropped, [(u.title, u.reason) for u in result.unplaced]) == (1, 0, [('Б', 'dismissed'), ('В', 'not_found')])
     assert combine([]).unplaced == []
+
+
+@pytest.mark.req('LITERARY-EDITOR')
+def test_a_repeat_of_an_earlier_review_gives_its_place_to_a_new_note():
+    target = scene(' '.join(f'слово{n:03}' for n in range(102)))
+    own = [author(target, f'слово{n:03}', id=f'a{n}') for n in range(99)]
+    earlier = place(target, [], author=own, repeats=repeats(target, 'слово100')).comments
+    result = place(target, [note('слово101')], author=earlier)
+    assert (result.placed, result.dropped, result.repeats, result.repeats_dropped) == (1, 0, 0, 1)
+    assert quotes(result)[-2:] == ['слово098', 'слово101']
+
+
+@pytest.mark.req('LITERARY-EDITOR')
+def test_a_repeat_of_an_earlier_review_stays_as_it_was_when_there_is_room():
+    target = scene('Вона сіла на край ліжка. Кіт тихо спав.')
+    earlier = place(target, [note('край ліжка')], repeats=repeats(target, 'сіла на край', 'Кіт тихо спав')).comments
+    result = place(target, [], author=earlier)
+    assert ([c.model_dump() for c in result.comments], result.repeats) == ([c.model_dump() for c in earlier], 0)

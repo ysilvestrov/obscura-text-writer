@@ -74,7 +74,7 @@ def _ask(coordinator, run, context) -> tuple[LiteraryResponse | None, str | None
 
 def _line(done) -> dict:
     return {'skipped': None, 'placed': done.placed, 'dropped': done.dropped, 'repeats': done.repeats, 'repeats_dropped': done.repeats_dropped,
-            'unplaced': [item.model_dump() for item in done.unplaced]}
+            'unplaced': [item.model_dump() for item in done.unplaced], 'scenes': done.scenes}
 
 
 def _scene_step(coordinator, run, scene_id) -> dict | None:
@@ -135,7 +135,7 @@ def _book_step(coordinator, run) -> dict | None:
     if answer is None:
         return {**base, 'skipped': failure} if failure else None
     done = apply_book(repo, run.story_id, request_texts(view, texts_of(context)), answer.notes, repeats=not overview)
-    return {**base, **_line(done), 'scenes': done.scenes}
+    return {**base, **_line(done)}
 
 
 def _step(coordinator, run, step) -> dict | None:

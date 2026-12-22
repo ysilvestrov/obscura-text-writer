@@ -217,7 +217,9 @@
         "tests/web/test_literary_api.py::test_only_repeats_ask_neither_the_catalog_nor_the_price",
         "tests/authoring/test_repeats.py::test_a_name_is_known_in_its_other_forms",
         "tests/authoring/test_repeats.py::test_a_short_name_does_not_hide_other_words",
-        "tests/generation/test_literary_book.py::test_a_dismissed_repeat_stays_dismissed_when_only_an_ending_changes"
+        "tests/generation/test_literary_book.py::test_a_dismissed_repeat_stays_dismissed_when_only_an_ending_changes",
+        "tests/authoring/test_literary_notes.py::test_a_repeat_of_an_earlier_review_gives_its_place_to_a_new_note",
+        "tests/authoring/test_literary_notes.py::test_a_repeat_of_an_earlier_review_stays_as_it_was_when_there_is_room"
       ]
     },
     {
@@ -281,7 +283,9 @@
         "tests/generation/test_literary_book_run.py::test_a_resume_shows_the_reading_the_run_was_started_with",
         "tests/generation/test_literary_book_run.py::test_a_review_of_a_trashed_scene_says_so_and_goes_on_after_it_is_restored",
         "tests/generation/test_literary_book_run.py::test_a_scene_trashed_before_a_resume_is_a_line_and_the_rest_of_the_book_is_read",
-        "tests/generation/test_literary_book_run.py::test_larger_input_limits_in_the_queue_wait_for_a_new_consent"
+        "tests/generation/test_literary_book_run.py::test_larger_input_limits_in_the_queue_wait_for_a_new_consent",
+        "tests/generation/test_literary_book_run.py::test_a_plan_of_the_book_changes_with_the_comments_of_its_scenes",
+        "tests/generation/test_literary_book_run.py::test_a_scene_line_names_the_other_scenes_its_notes_went_to"
       ]
     },
     {

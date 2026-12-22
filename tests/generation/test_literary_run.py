@@ -153,7 +153,8 @@ def test_a_run_writes_the_notes_and_its_summary(tmp_path):
     version = repo.get_scene(scenes[1].id).heads['draft']
     assert run.checkpoint == {'phase': 'done', 'pending': [], 'results': [{
         'step': 'scene', 'scene_id': scenes[1].id, 'skipped': None, 'placed': 1, 'dropped': 0, 'repeats': 0, 'repeats_dropped': 0, 'earlier_dropped': 0, 'created_draft': True,
-        'version_id': version, 'unplaced': [{'title': 'Немає', 'comment': 'Навіщо?', 'quotes': lost['quotes'], 'reason': 'not_found', 'scene': None}]}]}
+        'version_id': version, 'scenes': {scenes[1].id: {'placed': 1, 'repeats': 0, 'version_id': version, 'created_draft': True}},
+        'unplaced': [{'title': 'Немає', 'comment': 'Навіщо?', 'quotes': lost['quotes'], 'reason': 'not_found', 'scene': None}]}]}
 
 
 @pytest.mark.req('LITERARY-EDITOR')

@@ -19,10 +19,10 @@ from tests.generation.test_audit_cost import tariff
 from tests.generation.test_audit_run import drive
 from tests.generation.test_extract_run import Crash
 from tests.generation.test_literary_book import left, review
-from tests.generation.test_literary_context import Gateway, book, proposal, prose, role
+from tests.generation.test_literary_context import Gateway, book, draft, proposal, prose, role
 from tests.generation.test_literary_run import NOTHING as NO_NOTES
 from tests.generation.test_literary_run import Down, Script, cloud
-from tests.generation.test_literary_review import save
+from tests.generation.test_literary_review import mine, save
 
 THREE = ('Кіт спав.', 'Дощ ішов.', 'Лампа горіла.')
 REPEATED = ('Лампа тихо горіла. Кіт.', 'Дощ. Лампа тихо горіла.', 'Лампа тихо горіла. Ніч.')
@@ -430,3 +430,23 @@ def test_a_review_of_a_trashed_scene_says_so_and_goes_on_after_it_is_restored(tm
     worker.resume(failed.id)
     run = drive(worker, failed.id)
     assert (run.state, [line['skipped'] for line in run.checkpoint['results']]) == ('completed', [None, None])
+
+
+@pytest.mark.req('LITERARY-EDITOR')
+def test_a_scene_line_names_the_other_scenes_its_notes_went_to(tmp_path):
+    repo, story, scenes = library(tmp_path, *THREE)
+    run, _, _ = run_book(repo, story, NO_NOTES, NO_NOTES, answer(('А', (1, 'Кіт')), ('Б', (3, 'Лампа'))))
+    line = run.checkpoint['results'][2]
+    assert (line['placed'], {id: row['placed'] for id, row in line['scenes'].items()}) == (2, {scenes[0].id: 1, scenes[2].id: 1})
+
+
+@pytest.mark.req('LITERARY-EDITOR')
+@pytest.mark.parametrize('options', [{}, {'reading': 'book'}, {'scope': 'repeats'}])
+def test_a_plan_of_the_book_changes_with_the_comments_of_its_scenes(tmp_path, options):
+    repo, story, scenes = library(tmp_path, *THREE)
+    draft(repo, scenes[0].id, THREE[0])
+    save(repo, scenes[0].id, extra=[mine(THREE[0], 'спав')])
+    before = plan_of(repo, story, **options)
+    save(repo, scenes[0].id, drop=[repo.get_comment_set(scenes[0].id).comments[0].id])
+    after = plan_of(repo, story, **options)
+    assert (after['versions'] == before['versions'], after['plan_fingerprint'] == before['plan_fingerprint']) == (True, False)

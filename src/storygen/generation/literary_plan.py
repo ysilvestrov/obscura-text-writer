@@ -135,9 +135,9 @@ def literary_plan(repo, story_id: str, scene_id: str | None = None, source=None,
     result.update(calls=len(contexts), cost=_cost(repo, settings, contexts),
                   reason=_refusal(repo, view, story, settings, contexts) if with_model else None)
     result['ready'] = result['reason'] is None
-    notes = repo.get_comment_set(scene_id) if scene_id is not None else None
+    comments = {item['scene_id']: notes.revision for item in result['scenes'] if (notes := repo.get_comment_set(item['scene_id']))}
     payload = {'requests': [context.fingerprint for context in contexts], 'versions': result['versions'], 'scope': scope,
-               'reading': result['reading'], 'comments': notes.revision if notes else 0}
+               'reading': result['reading'], 'comments': comments}
     if with_model:
         payload.update(base_url=settings.provider.base_url, provider=result['model'], tariff=_tariff(repo, settings),
                        budget_limit_nanos=repo.billing('summary', scope='story:' + story_id)['limit_nanos'])

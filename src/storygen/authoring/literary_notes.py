@@ -255,7 +255,11 @@ def place_notes(target, texts, notes, comments: list[Comment], dismissed: list[D
     places = {} if found_quotes is None else found_quotes
     by_number = {text.number: text for text in texts}
     fixed = [comment for comment in comments if not (comment.marks and comment.anchor.state == 'valid')]
-    seeds = [_Part(c.anchor.start, c.anchor.end, split_parts(c), c.marks, c.id) for c in comments if c not in fixed]
+    # Notes and repeats kept from other reviews, apart: the repeats wait until the new notes have their places.
+    seeds, kept_repeats = ([_Part(c.anchor.start, c.anchor.end, [text for text, _ in rows], [mark for _, mark in rows], c.id)
+                            for c in comments if c not in fixed
+                            and (rows := [(text, mark) for text, mark in zip(split_parts(c), c.marks) if (mark.kind == 'repeat') is repeated])]
+                           for repeated in (False, True))
     taken = [(c.anchor.start, c.anchor.end) for c in fixed if c.anchor.state == 'valid']
     rejected = {item.key for item in dismissed if item.kind == 'note'}
     accepted, used = seeds, []
@@ -323,6 +327,11 @@ def place_notes(target, texts, notes, comments: list[Comment], dismissed: list[D
         used += [(part.start, part.end) for part in parts]
         result.fates.append(PLACED)
 
+    for part in kept_repeats:
+        if fits(_merge([*accepted, part])):
+            accepted = [*accepted, part]
+        else:
+            result.repeats_dropped += 1
     for item in repeats.items if repeats else ():
         free = _free(item.span, taken)
         if free is None:  # the author's own comment is there

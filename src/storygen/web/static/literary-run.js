@@ -60,12 +60,17 @@ export function previewLines(plan,{hasDraft=false,scenes=[],book=plan.reading!=n
 // A run of one scene has no title; the step of the whole book is followed by the scenes it wrote into.
 export function resultLines(checkpoint,{scenes=[],scope='all'}={}){
   const results=checkpoint?.results||[],named=results.length>1||results[0]?.step==='book',known=new Map(scenes.map(scene=>[scene.id,scene]));
+  // A note of one scene may stand in the draft of another: that scene gets the link, too.
+  const written=new Set(results.flatMap(result=>result.step==='book'?[]:Object.keys(result.scenes||{})));
   const title=id=>()=>known.has(id)?sceneName(known.get(id)):t('literary.ui.scene_gone');
   return results.flatMap(result=>{
     const lines=[],book=result.step==='book',say=(key,p0)=>lines.push(()=>t(key,{p0})),many=book?'_book':'';
-    const row={scene_id:result.scene_id,title:book?()=>t('literary.ui.whole_book'):named?title(result.scene_id):null,link:!!result.version_id,lines,notes:[]};
+    const row={scene_id:result.scene_id,title:book?()=>t('literary.ui.whole_book'):named?title(result.scene_id):null,link:!!result.version_id||written.has(result.scene_id),lines,notes:[]};
     if(result.skipped){lines.push(()=>t('literary.ui.not_reviewed'+many,{p0:diagnostic(result.skipped)}));return [row]}
-    if(result.placed)say('literary.ui.placed'+many,result.placed);
+    const parts=result.scenes||{},others=book?[]:Object.keys(parts).filter(id=>id!==result.scene_id);
+    const own=others.length?parts[result.scene_id]?.placed||0:result.placed;
+    if(own)say('literary.ui.placed'+many,own);
+    if(others.length)lines.push(()=>t('literary.ui.placed_elsewhere',{p0:others.map(id=>known.get(id)).filter(Boolean).map(scene=>scene.position+1).sort((a,b)=>a-b).join(', ')}));
     if(result.repeats)say('literary.ui.repeats'+many,result.repeats);
     if(result.created_draft)say('literary.ui.created_draft');
     if(result.dropped)say('literary.ui.over_limits',result.dropped);
@@ -74,7 +79,7 @@ export function resultLines(checkpoint,{scenes=[],scope='all'}={}){
     if(!lines.length)say(scope==='repeats'?'literary.ui.no_repeats':'literary.ui.no_notes');
     if(result.earlier_dropped)say('literary.ui.reviewed_without',result.earlier_dropped);
     row.notes=result.unplaced.map(({title,comment,quotes,reason,scene})=>({title,comment,quotes:quotes.map(quote=>quote.text),reason:()=>t('literary.ui.unplaced_'+reason,{p0:scene})}));
-    return [row,...Object.entries(result.scenes||{}).map(([id,part])=>({scene_id:id,title:title(id),link:true,notes:[],lines:[
+    return [row,...Object.entries(book?parts:{}).map(([id,part])=>({scene_id:id,title:title(id),link:true,notes:[],lines:[
       ...(part.placed?[()=>t('literary.ui.placed',{p0:part.placed})]:[]),...(part.repeats?[()=>t('literary.ui.repeats',{p0:part.repeats})]:[]),
       ...(part.created_draft?[()=>t('literary.ui.created_draft')]:[])]}))];
   });
