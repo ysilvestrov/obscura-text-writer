@@ -125,7 +125,9 @@ def versions(scene_id: str,request: Request):
     # One SQL snapshot per request: the scene, its versions and the acceptance journal come from one view.
     view=repo.scene_view(scene_id)
     scene=repo.get_scene(scene_id,view=view)
-    return {'scene':scene,'versions':repo.list_versions(scene.story_id,scene_id,view=view),'acceptances':view.list_acceptances(scene.story_id)}
+    from ..storage.brief_fix import pending_brief_fix
+    return {'scene':scene,'versions':repo.list_versions(scene.story_id,scene_id,view=view),'acceptances':view.list_acceptances(scene.story_id),
+            'pending_brief_fix':pending_brief_fix(repo,scene_id)}
 
 
 @router.get('/api/versions/compare')
@@ -311,6 +313,13 @@ def accept_brief(scene_id: str,body: Selection,request: Request):
             attempt.state='completed';attempt.error=None;repo.save_attempt(attempt)
             repo.close_run_after_acceptance(attempt.id)  # RUN-ACCEPT-CLOSE: the decision the run waited for is made
     return scene
+
+
+@router.post('/api/scenes/{scene_id}/reject-brief')
+def reject_brief(scene_id: str,body: Selection,request: Request):
+    """CONSISTENCY-FIX: the current brief stays; only a brief fixed by the auditor's findings can be rejected."""
+    from ..storage.brief_fix import reject_brief_fix
+    return reject_brief_fix(request.app.state.repo,scene_id,body.version_id,body.expected_revision)
 
 
 @router.post('/api/scenes/{scene_id}/accept-draft')

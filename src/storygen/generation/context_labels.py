@@ -117,6 +117,11 @@ LABELS: dict[str, dict[str, str]] = {
                           'en': 'Do not call characters who have not been introduced by name until the story text introduces them; until then describe them as strangers.'},
     'acquaintance_brief_rule': {'uk': ' Якщо представлення відбувається в цій сцені, додай їхні ID в поле introduced.',
                                 'en': ' If the introduction happens in this scene, add their IDs to the introduced field.'},
+    # CONSISTENCY-FIX: the end of a brief request that fixes the current brief.
+    'brief_fix_rule': {'uk': 'ВИПРАВЛЕННЯ ЗАВДАННЯ\nНижче — чинне завдання сцени й розбіжності, які знайшов ревізор. Поверни те саме завдання, усунувши лише названі розбіжності. Решту полів, бітів і обмежень залиш дослівно, у тому самому порядку. Якщо розбіжність хибна (завдання насправді не суперечить плану й пам’яті), нічого через неї не змінюй. Не додавай нових подій. proposed_changes залиш порожнім.',
+                       'en': 'BRIEF FIX\nBelow are the current scene brief and the discrepancies the auditor found. Return the same brief with only the named discrepancies removed. Leave the other fields, beats and constraints word for word, in the same order. If a discrepancy is wrong (the brief does not really contradict the plan and the memory), change nothing because of it. Do not add new events. Leave proposed_changes empty.'},
+    'brief_fix_current': {'uk': 'ЧИННЕ ЗАВДАННЯ', 'en': 'CURRENT BRIEF'},
+    'brief_fix_findings': {'uk': 'РОЗБІЖНОСТІ', 'en': 'DISCREPANCIES'},
     # Story horizon (story_horizon.py).
     'horizon_last': {'uk': 'Поточна сцена остання: виконайте її власний план.',
                      'en': 'The current scene is the last one: carry out its own plan.'},

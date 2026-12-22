@@ -90,6 +90,10 @@ The button is inactive, with the reason under it, when the preview is not ready 
 - If the Continuity Reader is at least 90% confident and found no discrepancies, the link holds and the check moves on to the next one.
 - Otherwise the check stops, and the link’s row in the panel gets the ! mark and the text “Continuity Reader: possible discrepancy (confidence in the match: N%)” with a summary, a list of discrepancies and quotes. The model’s explanations can be inaccurate: it may notice that something is off but name the wrong thing. Reread the scene yourself.
 - If everything is fine, press **No discrepancy** in the row (for memory, **Keep the earlier memory**); if not, fix the text on the stage tab or press **Create a new memory**. Then press **Continue** in the status row to check the remaining links.
+- To have a model fix the text, press **Fix automatically** in the row of the brief or the prose. The dialog shows the remarks of the Continuity Reader, the model and the highest price; untick the remarks you disagree with and press **Start**.
+  - **The brief** is fixed by the Plotter. The “Brief” tab shows what changed, and you press **Accept brief** or **Reject**. An accepted brief still has to be checked by the Continuity Reader or approved by you.
+  - **The prose** is rewritten by the Scribe: Obscura copies it into the draft, adds the remarks as comments and starts the rewrite. Review the changes in the draft, then run the Stylist: until then the prose and the discrepancy in the panel stay as they are.
+  - If both the brief and the prose have discrepancies, fix the brief first.
 - While a stopped check waits for you, the status row says “Waiting for your decision: brief ↔ plan” (for a link without memory, “Waiting for your action: …”), and **Continue** is inactive with a hint naming the link to resolve first. The bar and “Calls: n / N” count only what is left to check, so links you approved yourself drop out of the plan.
 - If nothing is left to check after your decisions, the row says “Everything is decided: the check can be finished”, and the button is called **Finish the check**. It closes the check at once, without a dialog: the Continuity Reader is not called and nothing is charged.
 - If the Continuity Reader could not check a link, the row explains why. When the input exceeds the Continuity Reader’s limit, the **Open Continuity Reader settings** link takes you to its settings; raise the limit and run the check again. Such a link cannot be approved.
@@ -116,7 +120,7 @@ To check the whole book, open the **☰ Story actions → Book validation (N)** 
 
 ## The "I write the prose" mode
 
-In a story with the **I write the prose** mode the prose is yours. Models can draft the scene brief, keep the memory and check consistency with the Continuity Reader, but never write or rewrite the prose. You choose the mode in the new story form (**Who writes the texts**) or change it at any time in the story settings; texts already written do not change.
+In a story with the **I write the prose** mode the prose is yours. Models can draft the scene brief, keep the memory and check consistency with the Continuity Reader, but never write or rewrite the prose, so **Fix automatically** is only in the row of the brief. You choose the mode in the new story form (**Who writes the texts**) or change it at any time in the story settings; texts already written do not change.
 
 ![The workspace of a story in the "I write the prose" mode: the main button "Write the prose"](../../images/site/en/workspace-author-desktop.png)
 

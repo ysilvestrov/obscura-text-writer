@@ -240,6 +240,9 @@ class RunCoordinator:
                 self._refuse_parallel_check(request.story_id)
             if request.mode == 'literary':
                 self._refuse_parallel_literary(request.story_id)
+            if request.fix_verdict_id is not None:
+                from .link_fix import FIX_RUNNING, fix_runs
+                if fix_runs(self.repo,request.story_id,request.fix_verdict_id):raise RevisionConflict(FIX_RUNNING)
             readiness=None
             if request.mode == 'evaluate':
                 from ..evaluation.story_adapter import require_evaluator, runtime_evaluation_settings
@@ -926,7 +929,7 @@ class RunCoordinator:
             else:
                 from ..memory.previous import MergeRequired
                 try:
-                    context=build_context(self.repo,scene_id,stage,role,memory_approval=run.request.memory_approval if stage in {'memory','edit'} else None,draft_variant=run.request.draft_variant if stage=='draft' else None)
+                    context=build_context(self.repo,scene_id,stage,role,fix_request=run.request if stage=='brief' and run.request.fix_verdict_id is not None else None,memory_approval=run.request.memory_approval if stage in {'memory','edit'} else None,draft_variant=run.request.draft_variant if stage=='draft' else None)
                 except MergeRequired as exc:
                     # MEMORY-MERGE-S02: stop before the scene, like a core review stop; the author confirms the merge.
                     with self.condition:

@@ -19,6 +19,7 @@ ENTITIES_PLAN_REQUIRED='Розмітку сутностей з чату запу
 FACTS_PLAN_REQUIRED='Доповнення пам’яті з чату запускають із відбитком плану, який бачив автор: спершу покажіть перегляд'
 CHECK_PLAN_REQUIRED='Перевірку фактів із чату запускають із відбитком плану, який бачив автор: спершу покажіть перегляд'
 SETTING_PLAN_REQUIRED='Запис обстановки сцен з чату запускають із відбитком плану, який бачив автор: спершу покажіть перегляд'
+FIX_OWNER_ONLY='Автоматичне виправлення запускає лише автор в Obscura; виправте завдання або чернетку власними інструментами'
 MODE_OWNER_ONLY='Режим твору змінює лише автор в Obscura'
 
 
@@ -40,6 +41,7 @@ def guard_bridge_run(request,run_request) -> None:
     book) also needs the plan fingerprint the author saw, so the consent rule is backed on the server."""
     if not from_bridge(request):return
     if run_request.mode not in BRIDGE_RUN_MODES:raise BridgeForbidden(RUN_OWNER_ONLY)
+    if run_request.fix_verdict_id is not None:raise BridgeForbidden(FIX_OWNER_ONLY)  # CONSISTENCY-FIX §3
     if run_request.mode=='audit':return
     if run_request.mode=='character_extract':
         # R-51: the search writes no text of the book (a proposal the author accepts later), so either mode; the plan is the consent.

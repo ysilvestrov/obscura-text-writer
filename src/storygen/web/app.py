@@ -245,4 +245,6 @@ def create_app(settings: AppSettings, *, gateway_factory=None,evaluator_factory=
     app.include_router(model_policy_router)
     from .routes_library import router as library_router
     app.include_router(library_router)
+    from .routes_link_fix import router as link_fix_router
+    app.include_router(link_fix_router)
     return app

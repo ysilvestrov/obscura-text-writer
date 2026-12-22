@@ -386,7 +386,7 @@ def _refuse_outline(repo,version_id):
     if is_outline(repo.get_version(version_id)):raise ValueError(OUTLINE_NOT_PROSE)
 
 
-def build_context(repo,scene_id: str,stage: str,settings: RoleSettings,*,editor_source_id: str | None=None,memory_approval: str | None=None,view=None,draft_variant: str | None=None) -> ContextBundle:
+def build_context(repo,scene_id: str,stage: str,settings: RoleSettings,*,editor_source_id: str | None=None,memory_approval: str | None=None,view=None,fix_request=None,draft_variant: str | None=None) -> ContextBundle:
     if memory_approval is not None and stage not in {'memory','edit'}:
         raise ValueError('Підтвердження пам’яті дозволено лише для її оновлення або редактури')
     outline=draft_variant=='outline'
@@ -583,4 +583,8 @@ def build_context(repo,scene_id: str,stage: str,settings: RoleSettings,*,editor_
             _refuse_outline(repo,version_id)
             fragments['copyedit_draft_id']=version_id
         add(label('head_'+head,language),version_id)
+    if fix_request is not None:  # CONSISTENCY-FIX §5: the request of the run that fixes the current brief
+        from .link_fix import brief_fix_parts
+        added,marks=brief_fix_parts(repo,scene,fix_request)
+        sections.extend(added);fragments.update(marks)
     return make_context(repo,story,scene,stage,settings,sections,refs,fragments,accepted_prose_ids=past.source_prose_ids,memory_metrics=projection.metrics,context_warnings=warnings,memory_provenance=inherited_provenance,accepted_memory_ids=accepted_memory_ids,memory_selector=memory_selector,accepted_journal=accepted_journal)

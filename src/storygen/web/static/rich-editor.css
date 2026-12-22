@@ -31,3 +31,4 @@
 
 #brief-proposal { margin-bottom: 18px; padding: 14px; background: var(--accent-soft); border-radius: var(--radius-panel); }
 #brief-proposal p { margin-top: 0; }
+#brief-proposal li > del, #brief-proposal li > ins { display: block; overflow-wrap: anywhere; }
