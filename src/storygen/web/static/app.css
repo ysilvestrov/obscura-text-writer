@@ -710,6 +710,7 @@ body.ghost-open #notice { z-index: 70; }
 .icon-arrow-right { --icon: url(/static/icons/arrow-right.svg); }
 .icon-book-up-2 { --icon: url(/static/icons/book-up-2.svg); }
 .icon-x { --icon: url(/static/icons/x.svg); }
+.icon-check { --icon: url(/static/icons/check.svg); }
 .icon-book-open { --icon: url(/static/icons/book-open.svg); }
 .icon-flag { --icon: url(/static/icons/flag.svg); }
 .icon-circle-check { --icon: url(/static/icons/circle-check.svg); }

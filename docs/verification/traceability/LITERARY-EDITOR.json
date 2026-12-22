@@ -126,7 +126,12 @@
         "tests/authoring/test_literary_notes.py::test_a_new_review_removes_only_its_own_notes",
         "tests/authoring/test_literary_notes.py::test_a_comment_whose_parts_do_not_match_its_marks_is_the_authors",
         "tests/generation/test_literary_review.py::test_a_dismissed_note_never_refuses_a_save",
-        "tests/generation/test_literary_review.py::test_a_changed_second_line_of_the_quote_is_not_a_dismissal"
+        "tests/generation/test_literary_review.py::test_a_changed_second_line_of_the_quote_is_not_a_dismissal",
+        "tests/generation/test_literary_review.py::test_a_note_closed_as_fixed_may_come_back",
+        "tests/generation/test_literary_review.py::test_a_note_closed_as_wrong_is_dismissed_while_its_quote_stands",
+        "tests/generation/test_literary_review.py::test_a_note_the_author_rewrote_is_closed_but_not_dismissed",
+        "tests/generation/test_literary_review.py::test_a_repeat_closed_as_fixed_is_not_dismissed",
+        "tests/generation/test_literary_review.py::test_only_a_comment_this_save_removed_is_closed_and_only_once"
       ]
     },
     {
