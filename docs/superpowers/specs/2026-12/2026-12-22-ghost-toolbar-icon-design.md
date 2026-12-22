@@ -1,7 +1,7 @@
 # Іконка Ghost Mode на панелі чернетки
 
 Дата: 2026-12-22
-Статус: чекає на затвердження
+Статус: затверджено 2026-12-22
 Spec-review: codex/gpt-6.1-sol @ 8188def (author: claude) — 1 findings: 1 fixed, 0 rejected
 
 ## Для власника
