@@ -41,7 +41,7 @@ def test_browser_documents_and_imported_modules_are_not_cached(tmp_path):
         assert conditional.headers.get('cache-control')=='no-store'
 
 
-def test_ctrl_c_stops_the_server_quietly(tmp_path,monkeypatch,capsys):
+def test_ctrl_c_stops_the_server_quietly(tmp_path,monkeypatch,capsys,uvicorn_loggers):
     # uvicorn shuts down gracefully and then re-raises KeyboardInterrupt; the launcher must not print a traceback.
     import uvicorn
     monkeypatch.setattr(uvicorn.Server,'run',lambda self,*a,**k:(_ for _ in ()).throw(KeyboardInterrupt()))

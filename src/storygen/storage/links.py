@@ -160,7 +160,8 @@ def _plan_matches(view, snapshot, scene):
 def _brief_by_construction(view, scene, story, before, p0):
     ref = view.versions.get(scene.heads['brief'])
     snapshot = ref.dependency_snapshot if ref else None
-    return bool(model_made(ref) and snapshot and snapshot.scope == 'brief'
+    # CONSISTENCY-FIX: a brief fixed by the auditor's findings proves nothing by itself; the auditor or the author decides.
+    return bool(model_made(ref) and ref.brief_fix is None and snapshot and snapshot.scope == 'brief'
                 and _plan_matches(view, snapshot, scene) and _same_p0(view, snapshot, story, scene, before, p0))
 
 

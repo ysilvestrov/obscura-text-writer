@@ -60,6 +60,7 @@ Storygen автоматизує створення українського оп
 - [MEMORY-FACTS — Доповнення пам’яті сталими фактами](docs/spec-sections/MEMORY-FACTS.md)
 - [FACT-CHECK — Перевірка фактів](docs/spec-sections/FACT-CHECK.md)
 - [LITERARY-EDITOR — Літературний редактор](docs/spec-sections/LITERARY-EDITOR.md)
+- [CONSISTENCY-FIX — «Виправити автоматично» в узгодженості сцени](docs/spec-sections/CONSISTENCY-FIX.md)
 - [LOCATION-ENTRIES — Відомості місця в картці локації](docs/spec-sections/LOCATION-ENTRIES.md)
 - [MEMORY-SUMMARY — Підсумки хронології](docs/spec-sections/MEMORY-SUMMARY.md)
 - [CONTEXT-005 — Горизонт майбутніх планів](docs/spec-sections/CONTEXT-005.md)

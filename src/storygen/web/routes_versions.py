@@ -11,7 +11,7 @@ from ..memory.service import memory_before, validate_memory
 from ..memory.service import save_scene_memory
 from ..generation.models import WritersBrief
 from ..domain import RevisionConflict
-from ..authoring.comments import CommentPayload
+from ..authoring.comments import CloseReason,CommentPayload
 from pydantic import Field,model_validator
 
 router=APIRouter()
@@ -37,6 +37,7 @@ class ProseTextChange(AuthorTextChange):
 
 class DraftChange(AuthorTextChange):
     comment_set: CommentPayload | None = None
+    closed_comments: dict[str,CloseReason] = Field(default_factory=dict,max_length=100)  # why the author removed a comment
     external_origin: ExternalOrigin | None = None
     expected_context_fingerprint: str | None = Field(default=None,pattern=r'^[0-9a-f]{64}$')
     expected_comments_revision: int | None = Field(default=None,ge=0)
@@ -50,7 +51,7 @@ class DraftChange(AuthorTextChange):
     def notes_cas(self):
         if self.comment_set is not None and (self.expected_comments_revision is None or 'expected_source_version_id' not in self.model_fields_set):
             raise ValueError('Коментарі потребують ревізії та джерела')
-        if self.comment_set is None and (self.expected_comments_revision is not None or self.expected_source_version_id is not None):
+        if self.comment_set is None and (self.expected_comments_revision is not None or self.expected_source_version_id is not None or self.closed_comments):
             raise ValueError('Немає набору коментарів')
         if self.comment_set is not None and (self.external_origin is not None or self.expected_context_fingerprint is not None):
             raise ValueError('Чернетка із зовнішнього клієнта не зберігається разом із коментарями')
@@ -125,7 +126,9 @@ def versions(scene_id: str,request: Request):
     # One SQL snapshot per request: the scene, its versions and the acceptance journal come from one view.
     view=repo.scene_view(scene_id)
     scene=repo.get_scene(scene_id,view=view)
-    return {'scene':scene,'versions':repo.list_versions(scene.story_id,scene_id,view=view),'acceptances':view.list_acceptances(scene.story_id)}
+    from ..storage.brief_fix import pending_brief_fix
+    return {'scene':scene,'versions':repo.list_versions(scene.story_id,scene_id,view=view),'acceptances':view.list_acceptances(scene.story_id),
+            'pending_brief_fix':pending_brief_fix(repo,scene_id)}
 
 
 @router.get('/api/versions/compare')
@@ -237,7 +240,7 @@ def manual_draft(scene_id: str,body: DraftChange,request: Request):
         repo=request.app.state.repo
         format=body.content_format or (repo.get_version(body.expected_source_version_id).content_format if body.expected_source_version_id else 'plain')
         return repo.save_draft_with_comments(scene_id,body.text,format,body.expected_revision,body.expected_comments_revision,body.comment_set,expected_source_version_id=body.expected_source_version_id,
-            author_save=not from_bridge(request))  # LITERARY-EDITOR: only the author dismisses a note
+            closed=body.closed_comments,author_save=not from_bridge(request))  # LITERARY-EDITOR: only the author dismisses a note
     read={'expected_draft_version_id':body.expected_draft_version_id} if 'expected_draft_version_id' in body.model_fields_set else {}
     ref=save_manual_draft(request.app.state.repo,scene_id,body.text,body.expected_revision,body.content_format,external_origin=body.external_origin,expected_context_fingerprint=body.expected_context_fingerprint,restored_from_version_id=body.restored_from_version_id,**read)
     return {'version':ref,'scene':request.app.state.repo.get_scene(scene_id)}
@@ -317,6 +320,13 @@ def accept_brief(scene_id: str,body: Selection,request: Request):
             attempt.state='completed';attempt.error=None;repo.save_attempt(attempt)
             repo.close_run_after_acceptance(attempt.id)  # RUN-ACCEPT-CLOSE: the decision the run waited for is made
     return scene
+
+
+@router.post('/api/scenes/{scene_id}/reject-brief')
+def reject_brief(scene_id: str,body: Selection,request: Request):
+    """CONSISTENCY-FIX: the current brief stays; only a brief fixed by the auditor's findings can be rejected."""
+    from ..storage.brief_fix import reject_brief_fix
+    return reject_brief_fix(request.app.state.repo,scene_id,body.version_id,body.expected_revision)
 
 
 @router.post('/api/scenes/{scene_id}/accept-draft')

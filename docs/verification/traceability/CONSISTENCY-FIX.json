@@ -1,0 +1,133 @@
+{
+  "version": 1,
+  "scenarios": [
+    {
+      "id": "CONSISTENCY-FIX-S01",
+      "requirement": "CONSISTENCY-FIX",
+      "scope": "Дія, режим, блокування",
+      "tests": [
+        "tests/web/test_link_decision_ui.py::test_link_panel_actions"
+      ],
+      "manual": {
+        "procedure": "docs/verification/manual.md#consistency-fix-browser",
+        "reason": "Вікно, панель і вкладка перевіряються у справжньому браузері на synthetic server, без моделей"
+      }
+    },
+    {
+      "id": "CONSISTENCY-FIX-S02",
+      "requirement": "CONSISTENCY-FIX",
+      "scope": "Перегляд і відмови",
+      "tests": [
+        "tests/application/test_link_fix_prose.py::test_the_plan_names_the_findings_and_their_places",
+        "tests/application/test_link_fix_prose.py::test_the_reasons_the_prose_cannot_be_fixed",
+        "tests/application/test_link_fix_prose.py::test_the_prose_waits_for_its_brief",
+        "tests/application/test_link_fix_prose.py::test_a_link_without_a_finding_of_the_auditor_is_not_fixed",
+        "tests/application/test_link_fix_prose.py::test_the_plan_of_another_state_of_the_link_is_refused",
+        "tests/application/test_link_fix_prose.py::test_a_running_literary_review_goes_first",
+        "tests/application/test_link_fix_prose.py::test_a_cloud_model_needs_a_budget_limit",
+        "tests/application/test_link_fix_brief.py::test_the_plan_of_the_brief_has_no_places_and_the_price_of_its_stage",
+        "tests/application/test_link_fix_brief.py::test_a_missing_plotter_is_named",
+        "tests/web/test_link_fix_api.py::test_the_plan_of_another_link_state_says_so"
+      ]
+    },
+    {
+      "id": "CONSISTENCY-FIX-S03",
+      "requirement": "CONSISTENCY-FIX",
+      "scope": "Старт, повтор, відмови",
+      "tests": [
+        "tests/application/test_link_fix_prose.py::test_a_choice_that_is_not_in_the_plan_writes_nothing",
+        "tests/application/test_link_fix_prose.py::test_a_change_after_the_preview_writes_nothing",
+        "tests/application/test_link_fix_prose.py::test_the_same_request_returns_its_run_and_another_one_waits",
+        "tests/application/test_link_fix_prose.py::test_a_request_id_of_another_run_is_refused",
+        "tests/application/test_link_fix_prose.py::test_the_fields_of_a_fix_are_absent_from_other_requests",
+        "tests/application/test_link_fix_prose.py::test_a_fix_belongs_to_a_rewrite_or_to_chosen_findings_of_a_brief",
+        "tests/web/test_link_fix_api.py::test_the_author_sees_the_plan_and_starts_the_fix",
+        "tests/web/test_link_fix_api.py::test_refusals_of_the_start",
+        "tests/web/test_link_fix_api.py::test_a_refusal_speaks_the_language_of_the_page",
+        "tests/web/test_link_fix_api.py::test_the_memory_link_has_no_fix",
+        "tests/web/test_link_fix_api.py::test_the_chat_cannot_start_a_fix",
+        "tests/application/test_link_fix_prose.py::test_a_change_during_the_start_writes_nothing",
+        "tests/application/test_link_fix_prose.py::test_a_higher_price_bound_of_the_prose_is_another_plan",
+        "tests/application/test_link_fix_brief.py::test_a_higher_price_bound_of_the_brief_is_another_plan"
+      ]
+    },
+    {
+      "id": "CONSISTENCY-FIX-S04",
+      "requirement": "CONSISTENCY-FIX",
+      "scope": "Прив’язка, перенесення, межі",
+      "tests": [
+        "tests/authoring/test_fix_notes.py::test_a_quote_with_one_place_becomes_a_comment",
+        "tests/authoring/test_fix_notes.py::test_two_findings_of_one_place_share_a_comment",
+        "tests/authoring/test_fix_notes.py::test_a_finding_without_one_certain_place_joins_the_general_instruction",
+        "tests/authoring/test_fix_notes.py::test_a_place_under_the_comment_of_the_author_stays_the_authors",
+        "tests/authoring/test_fix_notes.py::test_the_same_findings_again_add_nothing",
+        "tests/authoring/test_fix_notes.py::test_an_english_story_gets_english_words",
+        "tests/authoring/test_fix_notes.py::test_a_text_the_parser_cannot_map_sends_everything_to_the_general_instruction",
+        "tests/authoring/test_fix_notes.py::test_the_limits_are_those_of_the_comments",
+        "tests/application/test_link_fix_prose.py::test_only_the_chosen_findings_are_written",
+        "tests/application/test_link_fix_prose.py::test_comments_of_a_newer_draft_move_and_a_lost_one_needs_consent",
+        "tests/application/test_link_fix_prose.py::test_findings_over_the_limits_are_refused_and_never_cut",
+        "tests/application/test_link_fix_prose.py::test_a_finding_unticked_the_second_time_leaves_the_draft"
+      ]
+    },
+    {
+      "id": "CONSISTENCY-FIX-S05",
+      "requirement": "CONSISTENCY-FIX",
+      "scope": "Копія, запит, залежність, відновлення",
+      "tests": [
+        "tests/application/test_link_fix_prose.py::test_the_draft_repeats_the_prose_and_the_run_rewrites_it",
+        "tests/application/test_link_fix_prose.py::test_a_draft_with_the_text_of_the_prose_is_used_as_it_is",
+        "tests/application/test_link_fix_prose.py::test_after_a_refused_queue_the_same_button_adds_nothing_twice",
+        "tests/application/test_link_fix_prose.py::test_the_request_carries_the_brief_and_depends_on_it",
+        "tests/application/test_link_fix_prose.py::test_a_brief_changed_during_the_rewrite_makes_the_result_an_alternative",
+        "tests/application/test_link_fix_prose.py::test_a_run_whose_finding_is_gone_calls_no_model",
+        "tests/application/test_link_fix_prose.py::test_a_brief_changed_before_the_acceptance_refuses_the_edits",
+        "tests/application/test_link_fix_prose.py::test_the_request_of_an_ordinary_rewrite_is_as_before"
+      ]
+    },
+    {
+      "id": "CONSISTENCY-FIX-S06",
+      "requirement": "CONSISTENCY-FIX",
+      "scope": "Запит, пауза, прийняття",
+      "tests": [
+        "tests/application/test_link_fix_brief.py::test_the_request_has_the_brief_the_chosen_findings_and_the_rule",
+        "tests/application/test_link_fix_brief.py::test_the_fixed_brief_waits_for_the_author",
+        "tests/application/test_link_fix_brief.py::test_an_unchanged_brief_ends_the_run_without_a_version",
+        "tests/application/test_link_fix_brief.py::test_an_accepted_brief_is_unchecked_until_someone_checks_it",
+        "tests/application/test_link_fix_brief.py::test_the_prose_waits_for_the_check_of_the_accepted_brief",
+        "tests/application/test_link_fix_brief.py::test_a_brief_run_whose_finding_is_gone_calls_no_model",
+        "tests/application/test_link_fix_brief.py::test_the_same_request_returns_its_run_and_a_second_one_is_refused",
+        "tests/application/test_link_fix_brief.py::test_the_brief_of_a_story_the_author_writes_is_fixed_too",
+        "tests/application/test_link_fix_brief.py::test_other_versions_do_not_name_a_fix",
+        "tests/web/test_link_fix_api.py::test_the_author_accepts_the_fixed_brief",
+        "tests/application/test_link_fix_brief.py::test_a_brief_the_author_wrote_during_the_call_makes_the_fix_an_alternative",
+        "tests/application/test_link_fix_brief.py::test_changes_already_proposed_in_the_current_brief_are_no_change_of_the_fix"
+      ]
+    },
+    {
+      "id": "CONSISTENCY-FIX-S07",
+      "requirement": "CONSISTENCY-FIX",
+      "scope": "Відхилення, кілька виправлень",
+      "tests": [
+        "tests/application/test_link_fix_brief.py::test_a_rejected_brief_leaves_the_current_one_and_closes_the_run",
+        "tests/application/test_link_fix_brief.py::test_a_rejection_of_an_older_page_or_of_another_version_is_refused",
+        "tests/application/test_link_fix_brief.py::test_a_brief_the_author_wrote_meanwhile_ends_the_waiting",
+        "tests/application/test_link_fix_brief.py::test_a_second_answer_replaces_the_first_and_one_rejection_ends_both",
+        "tests/web/test_link_fix_api.py::test_the_author_rejects_the_fixed_brief_once"
+      ]
+    },
+    {
+      "id": "CONSISTENCY-FIX-S08",
+      "requirement": "CONSISTENCY-FIX",
+      "scope": "Вікно, порівняння, браузер",
+      "tests": [
+        "tests/web/test_link_fix_ui.py::test_the_dialog_of_a_fix",
+        "tests/web/test_link_fix_ui.py::test_the_changes_of_a_fixed_brief"
+      ],
+      "manual": {
+        "procedure": "docs/verification/manual.md#consistency-fix-browser",
+        "reason": "Вікно, панель і вкладка перевіряються у справжньому браузері на synthetic server, без моделей"
+      }
+    }
+  ]
+}

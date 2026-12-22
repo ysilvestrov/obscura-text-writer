@@ -17,10 +17,20 @@ export function mountAuthorComments({host,state,editor,api,notice,document}){
   const input=node('textarea');input.id='author-comment-input';input.rows=4;
   const error=node('p');error.setAttribute('role','alert');
   const actions=node('div');actions.className='actions';
-  const save=node('button','comments.save'),cancel=node('button','comments.cancel'),remove=node('button','comments.delete');
-  for(const button of [save,cancel,remove])button.type='button';cancel.className=remove.className='secondary';
-  actions.append(save,cancel,remove);popup.append(title,quote,inputLabel,input,error,actions,node('p','comments.save_help'));document.body.append(popup);
+  const save=node('button','comments.save'),cancel=node('button','comments.cancel');
+  // Both remove the comment; the reason goes with the next save of the draft.
+  const closing=(reason,icon)=>{
+    const button=node('button'),mark=node('span'),name=()=>t('comments.close_'+reason);
+    button.className='secondary icon-button comment-close';mark.className='icon icon-'+icon;mark.setAttribute('aria-hidden','true');button.append(mark);
+    uiAttr(button,'aria-label',name);uiAttr(button,'title',name);button.onclick=()=>removeAs(reason);return button;
+  };
+  const closers=[closing('invalid','x'),closing('fixed','check')],closeHelp=node('p','comments.close_help');closeHelp.className='comment-close-help';
+  for(const button of [save,cancel,...closers])button.type='button';cancel.className='secondary';
+  const pair=node('span');pair.className='comment-closers';pair.append(...closers);
+  actions.append(save,cancel,pair);popup.append(title,quote,inputLabel,input,error,actions,closeHelp,node('p','comments.save_help'));document.body.append(popup);
   let context=null,loading=false,ready=false,locked=false,epoch=0,revision=0,baseline='',lastWorking='',instructions=new Map(),mutating=false;
+  // `stored`: the comments the server has; `closed`: why the author removed some of them since.
+  let stored=new Set(),closed=new Map();
   let popupId=null,candidate=null,popupChanged=false,popupOriginal='';
   // WORKSPACE-TRANSITION §2 п. 2: the frame stands from the start of the load (visible), empty and inert until the draft is in (active).
   const visible=()=>state.mode==='draft'&&state.bufferOrigin!=='history'&&!!state.scene;
@@ -43,7 +53,7 @@ export function mountAuthorComments({host,state,editor,api,notice,document}){
   }
   function controls(){
     host.hidden=!visible();host.inert=!active();general.disabled=loading||locked||!ready;
-    for(const button of [save,remove])button.disabled=locked||loading;
+    for(const button of [save,...closers])button.disabled=locked||loading;
     if(active()&&(loading||locked))document.querySelector('#save-text').disabled=true;
   }
   function render(){
@@ -77,7 +87,7 @@ export function mountAuthorComments({host,state,editor,api,notice,document}){
       if(id)editor.selectComment(id);
       quote.textContent=id?editor.commentQuote(id):candidate.origin.anchor.display_quote;
       input.value=id?instructions.get(id)||'':'';popupOriginal=input.value;popupChanged=false;
-      error.textContent='';remove.hidden=!id;
+      error.textContent='';for(const part of [...closers,closeHelp])part.hidden=!id;
       const selection=window.getSelection();popup.anchorRect=selection?.rangeCount?selection.getRangeAt(0).getBoundingClientRect():host.getBoundingClientRect();
       popup.showPopover();positionPopup();input.focus();
     }catch(reason){notice(diagnostic(reason.message),'error');}
@@ -116,13 +126,13 @@ export function mountAuthorComments({host,state,editor,api,notice,document}){
     }
   };
   cancel.onclick=()=>{close();changed();};
-  remove.onclick=()=>{if(!popupId||locked)return;mutating=true;instructions.delete(popupId);editor.removeComment(popupId);mutating=false;close();changed();};
+  function removeAs(reason){if(!popupId||locked)return;if(stored.has(popupId))closed.set(popupId,reason);mutating=true;instructions.delete(popupId);editor.removeComment(popupId);mutating=false;close();changed();}
   general.oninput=changed;
   // ProseMirror handleClick runs during mouseup; open after native light-dismiss.
   editor.setCommentHandlers({onCreate:()=>open(),onClick:id=>setTimeout(()=>open(id),0),onChange:()=>{if(!mutating)changed();}});
   editor.onTransaction(()=>{if(ready&&!loading&&!locked)render();});
   // Nothing of the previous scene stays in the frame: neither the notes nor the list of its fragments.
-  function clear(){instructions=new Map();general.value='';list.replaceChildren();details.hidden=true;}
+  function clear(){instructions=new Map();stored=new Set();closed=new Map();general.value='';list.replaceChildren();details.hidden=true;}
   async function load({focus=true}={}){
     const captured=key(),requestEpoch=++epoch;context=captured;loading=true;ready=false;clear();
     close();if(focus)editor.focus();  // the draft is in: the author can go on typing (an arrow key on the tab list takes it back)
@@ -133,6 +143,7 @@ export function mountAuthorComments({host,state,editor,api,notice,document}){
       if(data.source_version_id!==editor.identity().version_id&&!(data.source_version_id===null&&!editor.identity().version_id))throw new Error(t('comments.source_changed'));
       revision=data.expected_comments_revision;general.value=data.comment_set?.general||'';
       instructions=new Map((data.comment_set?.comments||[]).map(comment=>[comment.id,comment.instruction]));
+      stored=new Set(instructions.keys());
       editor.setComments(data.comment_set,{mismatch:!data.source_matches_current});
       baseline=notesFingerprint(capturePayload());lastWorking=baseline;ready=true;
     }catch(reason){if(requestEpoch===epoch&&active()&&captured===key())status.textContent=diagnostic(reason.message);}
@@ -153,13 +164,14 @@ export function mountAuthorComments({host,state,editor,api,notice,document}){
       if(!active()||!ready||loading||context!==key())throw new Error(t('comments.wait_loading'));
       if(popup.matches(':popover-open')&&popupChanged)throw new Error(t('comments.finish_popup'));
       const payload=capturePayload(),issue=instructionLimit(payload);if(issue)throw new Error(t(issue));
-      return {comment_set:payload,expected_comments_revision:revision,expected_source_version_id:editor.identity().version_id};
+      return {comment_set:payload,...(closed.size?{closed_comments:Object.fromEntries(closed)}:{}),expected_comments_revision:revision,expected_source_version_id:editor.identity().version_id};
     },
     isDirty:()=>ready&&notesFingerprint(capturePayload())!==baseline,
     lock(value){locked=Boolean(value);if(active())editor.readOnly(locked||loading||!ready);controls();},
     saved(result){
       revision=result.comment_set?.revision||0;general.value=result.comment_set?.general||'';
       instructions=new Map((result.comment_set?.comments||[]).map(comment=>[comment.id,comment.instruction]));
+      stored=new Set(instructions.keys());closed=new Map();
       editor.setComments(result.comment_set);context=key();baseline=notesFingerprint(capturePayload());lastWorking=baseline;ready=true;render();
     },
   };

@@ -370,6 +370,13 @@ def execute_stage(
             attempt.context['planner_warnings']=[]
             brief,text=parse_planner_output(text,stage,attempt.context['planner_warnings'])
             proposed=bool(brief.proposed_changes)
+            if context.fragments.get('brief_fix_verdict_id'):  # CONSISTENCY-FIX §5: the author decides on every change
+                from .link_fix import NO_CHANGE, same_brief
+                if same_brief(repo.read_text(context.fragments['brief_fix_source_id']),brief):
+                    attempt.context['planner_warnings'].append(NO_CHANGE)
+                    attempt.state='completed'
+                    return repo.save_attempt(attempt)
+                proposed=True
             if broken_text.new_broken_words(text,known):
                 attempt.context['broken_text_warnings']=[broken_text.kept_warning(len(broken_text.new_broken_words(text,known)))]
             if brief.introduced:
@@ -514,12 +521,16 @@ def execute_stage(
             dependency_snapshot=context.dependency_snapshot,
             content_format=context.fragments.get('output_content_format','plain') if stage in {'draft','edit'} else 'plain',
             external_origin=external_origin,
+            brief_fix=context.fragments.get('brief_fix_verdict_id'),
             draft_form='outline' if stage=='draft' and context.fragments.get('draft_variant')=='outline' else None,  # SCENE-OUTLINE
         )
         attempt.result_version_id=ref.id
         if proposed:
             attempt.state='needs_review'
-            attempt.error='Суттєві зміни потребують рішення автора'
+            from .link_fix import REVIEW_BRIEF
+            attempt.error=REVIEW_BRIEF if ref.brief_fix else 'Суттєві зміни потребують рішення автора'
+            if ref.brief_fix and repo.get_scene(scene_id).heads.get('brief')!=context.fragments['brief_fix_source_id']:
+                attempt.state,attempt.error='alternative',None  # the author changed the brief during the call
             return repo.save_attempt(attempt)
         repo.save_attempt(attempt)
         return repo.commit_stage_result(attempt.id,ref,context.scene_revision)

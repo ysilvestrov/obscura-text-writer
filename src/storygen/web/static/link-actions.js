@@ -87,7 +87,14 @@ function relabel(actions,link,label){
   return (actions||[]).map(action=>action.type==='approve'&&link!=='memory'?{...action,label}:action);
 }
 
-function consistencyRow(link,state,item){
+// CONSISTENCY-FIX: a discrepancy of the auditor in the brief or the prose can be fixed by a model; in «Пишу сам» no model
+// writes the prose.
+function fixActions(link,state,writingMode){
+  if(state.source!=='auditor'||link==='memory'||(link==='prose'&&writingMode==='author'))return [];
+  return [{type:'fix',link,fingerprint:state.fingerprint,label:'link_fix.ui.button'}];
+}
+
+function consistencyRow(link,state,item,writingMode){
   const kind=STATE[state?.status]||'missing';
   const row={link,title:`consistency.row_${link}`,state:kind,icon:ICON[kind],status:null,actions:[]};
   if(kind==='ok'){
@@ -102,7 +109,7 @@ function consistencyRow(link,state,item){
     row.confidence=state.confidence??null;
     row.summary=state.summary??null;
     row.discrepancies=state.discrepancies||[];
-    row.actions=relabel(item?.actions,link,'consistency.no_discrepancy');
+    row.actions=[...fixActions(link,state,writingMode),...relabel(item?.actions,link,'consistency.no_discrepancy')];
   }else if(state.source==='auditor'){
     row.status=key('link.audit_unavailable');
     row.reason=state.reason||'';
@@ -114,7 +121,7 @@ function consistencyRow(link,state,item){
   return row;
 }
 
-export function sceneConsistency(materialStatus,sceneId,scenes=[],run=null,preview=null,blocked='',finishable=false){
+export function sceneConsistency(materialStatus,sceneId,scenes=[],run=null,preview=null,blocked='',finishable=false,writingMode=''){
   const scene=(materialStatus||{})[sceneId];
   const links=scene?.links||{};
   const items=pendingLinks(materialStatus,sceneId,scenes);
@@ -126,7 +133,7 @@ export function sceneConsistency(materialStatus,sceneId,scenes=[],run=null,previ
     if(needsPrevious(link)&&link!==previousOwner){
       return {...consistencyRow(link,links[link],null),status:key('consistency.state_needs_previous')};
     }
-    return consistencyRow(link,links[link],link===previousOwner?previousItem:items.find(entry=>entry.key===link));
+    return consistencyRow(link,links[link],link===previousOwner?previousItem:items.find(entry=>entry.key===link),writingMode);
   });
   const pendingCount=rows.filter(row=>['pending','discrepancy','unavailable'].includes(row.state)).length;
   const total=rows.filter(row=>row.state!=='missing').length;

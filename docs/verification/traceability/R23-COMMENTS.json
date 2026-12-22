@@ -29,6 +29,16 @@
         "tests/storage/test_comments_migration.py::test_schema3_migration_retains_original_payload_and_blobs",
         "tests/storage/test_comments_migration.py::test_comment_history_is_append_only_in_sql"
       ]
+    },
+    {
+      "id": "R23-COMMENTS-S04",
+      "requirement": "R23-COMMENTS",
+      "scope": "Причина закриття: запис, межі, міст, конфлікт",
+      "tests": [
+        "tests/web/test_comments_api.py::test_only_the_author_says_why_a_comment_was_closed",
+        "tests/web/test_comments_api.py::test_a_wrong_reason_too_many_or_no_comment_set_is_refused",
+        "tests/web/test_comments_api.py::test_a_hundred_closings_are_taken_and_a_conflict_writes_none"
+      ]
     }
   ]
 }

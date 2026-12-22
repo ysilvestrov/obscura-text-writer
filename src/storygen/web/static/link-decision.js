@@ -6,11 +6,13 @@ import {sceneConsistency} from './link-actions.js';
 import {operationReason} from './run-readiness.js';
 import {panelBookRun,revealBlocked} from './book-validation-state.js';
 import {settingsLink} from './workspace-links.js';
+import {installLinkFix} from './link-fix.js';
 // VALID-LINKS-S15: the «Узгодженість сцени» panel of the open scene. The rows and the main action come from
 // link-actions.js::sceneConsistency; the panel reads the story view's material_status and, for «Перевірити Ревізором»,
 // the scene's audit preview (calls and the upper bound on cost). The server checks the fingerprint of every approval,
 // so a stale panel gets 409 and refreshes.
 const host=document.querySelector('#scene-consistency');
+const linkFix=installLinkFix({api,json,notice,refresh,document,state,restoreFocus:()=>host?.focus({preventScroll:true})});
 const ACTIVE_RUN=new Set(['queued','running','pause_requested','cancellation_requested']);
 const CARRY_POLL_MS=3000,CARRY_POLLS=40;
 let busy=false,carryTimer=null,carryPolls=0;
@@ -47,6 +49,11 @@ function actionButton(action,focusKey){
   const button=document.createElement('button');button.type='button';button.className='link-button';button.disabled=busy;
   button.dataset.focusKey=focusKey;
   uiText(button,'textContent',()=>t(action.label));
+  if(action.type==='fix'){
+    button.dataset.fix=action.link;blockFix(button);
+    button.onclick=()=>linkFix.open(action);
+    return button;
+  }
   button.onclick=()=>{
     // Review Focus 4: the focus waits on the panel while the row redraws (as runs.js keeps it on the run row).
     host.focus({preventScroll:true});
@@ -55,6 +62,12 @@ function actionButton(action,focusKey){
       :createMemory(action.sceneId,action.type==='rebuild'?{mode:'rebuild_memory'}:{mode:'stage',stage:'memory'}));
   };
   return button;
+}
+// CONSISTENCY-FIX: a fix waits for the same reasons as the check of the auditor; typing updates it in place (I1).
+function blockFix(button){
+  const reason=blockedReason();
+  button.disabled=!!reason;
+  uiText(button,'title',()=>reason);
 }
 function renderRow(row){
   const li=document.createElement('li');li.dataset.link=row.link;li.dataset.state=row.state;
@@ -122,13 +135,14 @@ function render(){
   const key=previewKey();
   const run=currentRun();
   const panel=state.scene?sceneConsistency(state.view?.material_status,state.scene.id,state.view?.scenes||[],run,previewFor(key),
-    run&&revealBlocked(state.workspaceRun,run)?t('book_validation.other_run_active'):blockedReason(),Boolean(run&&state.workspaceFinishable?.runId===run.id&&state.workspaceFinishable.value)):null;
+    run&&revealBlocked(state.workspaceRun,run)?t('book_validation.other_run_active'):blockedReason(),Boolean(run&&state.workspaceFinishable?.runId===run.id&&state.workspaceFinishable.value),state.view?.story?.writing_mode):null;
   // Only the main action changed (an edit, a run, the preview): update it in place and keep the rows and the focus.
   const signature=panel&&JSON.stringify([state.scene.id,busy,panel.view,panel.pendingCount,panel.total,panel.rows,panel.primary.action,run?.id,run?.state]);
   const wrap=host.querySelector('.consistency-primary');
   if(signature&&signature===shown&&(panel.view!=='full'||wrap)){
     if(panel.view==='full'){
       updatePrimary(wrap,panel.primary);
+      for(const button of host.querySelectorAll('button[data-fix]'))blockFix(button);
       if(!panel.resume&&key!==previewKeyValue)void loadPreview(key,state.scene.id);
     }
     scheduleCarry(panel);

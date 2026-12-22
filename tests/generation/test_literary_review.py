@@ -4,6 +4,7 @@ import pytest
 from storygen.authoring.comments import CommentPayload, CommentSet
 from storygen.domain import RevisionConflict, VersionRef
 from storygen.generation.literary_material import working_text
+from storygen.storage.comment_store import LiteraryWrite
 from storygen.storage.integrity import check_integrity
 from storygen.generation.literary_review import apply_review
 from storygen.storage.material_status import material_status
@@ -25,8 +26,8 @@ def review(repo, story, scene, notes, *, before=lambda: None):
     return apply_review(repo, texts[-1], texts, notes, scene_revision=scene.revision, comments_revision=revision)
 
 
-def save(repo, scene_id, *, text=None, drop=(), change=None, author_save=True, extra=()):
-    """The author saves the draft with its comments: without `drop`, with new instructions from `change`."""
+def save(repo, scene_id, *, text=None, drop=(), change=None, author_save=True, extra=(), closed=None):
+    """The author saves the draft with its comments: without `drop`, with new instructions from `change`; `closed` — why."""
     state = repo.get_comment_state(scene_id)
     scene, notes = state['scene'], state['comment_set']
     kept = [{'id': c.id, 'instruction': (change or {}).get(c.id, c.instruction), 'anchor': c.anchor.model_dump()}
@@ -35,7 +36,7 @@ def save(repo, scene_id, *, text=None, drop=(), change=None, author_save=True, e
     return repo.save_draft_with_comments(
         scene_id, repo.read_text(head.id) if text is None else text, head.content_format, scene.revision, state['expected_comments_revision'],
         CommentPayload.model_validate({'general': notes.general if notes else '', 'comments': [*kept, *extra]}),
-        expected_source_version_id=head.id, author_save=author_save)['comment_set']
+        expected_source_version_id=head.id, author_save=author_save, closed=closed)['comment_set']
 
 
 def mine(text, quote, id='mine', instruction='Моє.'):
@@ -178,6 +179,56 @@ def test_a_note_the_author_deleted_is_remembered_while_its_quote_stands(tmp_path
     result = review(repo, story, scene, [note('Лампа горіла', title='Знову')])
     assert ([u.reason for u in result.unplaced], repo.get_comment_set(scene.id).comments) == (['dismissed'], [])
     assert save(repo, scene.id, text='Лампа світила. Кіт спав.').dismissed == []
+
+
+def closings(notes):
+    return [(item.comment_id, item.reason) for item in notes.closed], [item.quote for item in notes.dismissed]
+
+
+@pytest.mark.req('LITERARY-EDITOR')
+def test_a_note_closed_as_fixed_may_come_back(tmp_path):
+    repo, story, scene, id = reviewed(tmp_path)
+    saved = save(repo, scene.id, text='Лампа горіла. Собака спав.', drop=[id], closed={id: 'fixed'})
+    assert closings(saved) == ([(id, 'fixed')], [])
+    review(repo, story, scene, [note('Лампа горіла', title='Знову')])
+    assert [c.marks[0].title for c in repo.get_comment_set(scene.id).comments] == ['Знову']
+
+
+@pytest.mark.req('LITERARY-EDITOR')
+@pytest.mark.parametrize('text, dismissed', [('Лампа горіла. Кіт спав.', ['Лампа горіла']), ('Лампа світила. Кіт спав.', [])])
+def test_a_note_closed_as_wrong_is_dismissed_while_its_quote_stands(tmp_path, text, dismissed):
+    repo, _, scene, id = reviewed(tmp_path)
+    assert closings(save(repo, scene.id, text=text, drop=[id], closed={id: 'invalid'})) == ([(id, 'invalid')], dismissed)
+
+
+@pytest.mark.req('LITERARY-EDITOR')
+def test_a_note_the_author_rewrote_is_closed_but_not_dismissed(tmp_path):
+    repo, _, scene, id = reviewed(tmp_path)
+    save(repo, scene.id, change={id: 'Моє.'})
+    assert closings(save(repo, scene.id, drop=[id], closed={id: 'invalid'})) == ([(id, 'invalid')], [])
+
+
+@pytest.mark.req('LITERARY-EDITOR')
+def test_a_repeat_closed_as_fixed_is_not_dismissed(tmp_path):
+    repo, _, scene, id = reviewed(tmp_path)
+    notes = repo.get_comment_set(scene.id)
+    mark = notes.comments[0].marks[0].model_copy(update={'kind': 'repeat'})
+    payload = CommentPayload.model_validate({'comments': [notes.comments[0].model_dump()]})
+    repo.save_draft_with_comments(scene.id, 'Лампа горіла. Кіт спав.', 'plain', repo.get_scene(scene.id).revision, notes.revision, payload,
+                                  expected_source_version_id=notes.source_version_id, literary=LiteraryWrite(marks={id: [mark]}))
+    assert closings(save(repo, scene.id, drop=[id], closed={id: 'fixed'})) == ([(id, 'fixed')], [])
+
+
+@pytest.mark.req('LITERARY-EDITOR')
+def test_only_a_comment_this_save_removed_is_closed_and_only_once(tmp_path):
+    repo, story, scene, _ = reviewed(tmp_path)
+    review(repo, story, scene, [note('Лампа горіла', title='А'), note('Кіт спав', title='Б')])
+    first, second = repo.get_comment_set(scene.id).comments
+    saved = save(repo, scene.id, drop=[first.id], closed={'ніколи-не-було': 'fixed', second.id: 'invalid', first.id: 'fixed'})
+    assert closings(saved) == ([(first.id, 'fixed')], [])
+    after = save(repo, scene.id, text='Лампа горіла. Кіт спав. Ніч.')
+    assert (after.revision, after.closed) == (saved.revision + 1, [])
+    assert 'closed' not in after.model_dump()
 
 
 @pytest.mark.req('LITERARY-EDITOR')

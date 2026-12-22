@@ -27,10 +27,10 @@ class Repository:
         from .comment_store import get_comment_set
         return get_comment_set(self,scene_id,id)
 
-    def save_draft_with_comments(self,scene_id,text,content_format,expected_revision,expected_comments_revision,payload,*,expected_source_version_id,editor_import=None,attempt_factory=None,literary=None,author_save=False):
+    def save_draft_with_comments(self,scene_id,text,content_format,expected_revision,expected_comments_revision,payload,*,expected_source_version_id,editor_import=None,attempt_factory=None,literary=None,author_save=False,closed=None):
         from .comment_store import save_draft_with_comments
         return save_draft_with_comments(self,scene_id,text,content_format,expected_revision,expected_comments_revision,payload,expected_source_version_id=expected_source_version_id,
-                                        editor_import=editor_import,attempt_factory=attempt_factory,literary=literary,author_save=author_save)
+                                        editor_import=editor_import,attempt_factory=attempt_factory,literary=literary,author_save=author_save,closed=closed)
 
     def rename_story(self,story_id,title,expected_revision):
         from .authoring import rename_story
@@ -491,7 +491,7 @@ class Repository:
             self._touch_story(db,story_id)
         return scene
 
-    def save_version(self,story_id: str,scene_id: str | None,kind: str,text: str,input_refs: list[str],source_run_id: str | None = None,dependency_snapshot=None,prompt_contract=None,manual_projection_policy=None,content_format='plain',author_lineage=None,ghost_rewrite=None,external_origin=None,draft_form=None) -> VersionRef:
+    def save_version(self,story_id: str,scene_id: str | None,kind: str,text: str,input_refs: list[str],source_run_id: str | None = None,dependency_snapshot=None,prompt_contract=None,manual_projection_policy=None,content_format='plain',author_lineage=None,ghost_rewrite=None,external_origin=None,draft_form=None,brief_fix=None) -> VersionRef:
         if content_format not in {'plain','markdown'} or content_format=='markdown' and kind not in {'draft','edited','manual'}:
             raise ValueError('Markdown дозволено лише для чернетки та прози')
         if prompt_contract is not None and kind!='prompt':
@@ -506,7 +506,7 @@ class Repository:
         id=new_id()
         data=text.encode("utf-8")
         version=VersionRef(id=id,story_id=story_id,scene_id=scene_id,kind=kind,format=format,content_format=content_format,sha256=hashlib.sha256(data).hexdigest(),
-            relative_path=f"stories/{story_id}/versions/{id}.{'json' if format=='json' else 'txt'}",input_refs=input_refs,source_run_id=source_run_id,dependency_snapshot=dependency_snapshot,prompt_contract=prompt_contract,manual_projection_policy=manual_projection_policy,author_lineage=author_lineage,ghost_rewrite=ghost_rewrite,external_origin=external_origin,draft_form=draft_form)
+            relative_path=f"stories/{story_id}/versions/{id}.{'json' if format=='json' else 'txt'}",input_refs=input_refs,source_run_id=source_run_id,dependency_snapshot=dependency_snapshot,prompt_contract=prompt_contract,manual_projection_policy=manual_projection_policy,author_lineage=author_lineage,ghost_rewrite=ghost_rewrite,external_origin=external_origin,draft_form=draft_form,brief_fix=brief_fix)
         if author_lineage is not None:
             parent=self.get_version(author_lineage.parent_version_id)
             if scene_id is None or parent.scene_id!=scene_id or parent.story_id!=story_id:
@@ -598,6 +598,9 @@ class Repository:
             if head=='prose':
                 scene.needs_review=False
                 self._save_scene(db,scene)
+            if head=='brief':
+                from .brief_fix import close_other_fixes
+                close_other_fixes(self,db,scene_id,version_id)  # CONSISTENCY-FIX: in the transaction that changes the head
             if head=='memory':
                 from .carry_queue import enqueue_carry
                 enqueue_carry(db,scene,version_id)  # MEMORY-CARRY: in the transaction that changes the head

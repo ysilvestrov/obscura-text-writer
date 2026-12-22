@@ -300,6 +300,8 @@ class VersionRef(DomainModel):
     draft_form: Literal['outline'] | None = Field(default=None, exclude_if=lambda value: value is None)
     # LITERARY-EDITOR: a draft made from this prose version, byte for byte, to hold the editor's notes.
     literary_copy_of: str | None = Field(default=None, exclude_if=lambda value: value is None)
+    # CONSISTENCY-FIX: a brief the Plotter fixed by this verdict of the auditor; it is never valid by construction.
+    brief_fix: str | None = Field(default=None, exclude_if=lambda value: value is None)
     created_at: str = Field(default_factory=now)
 
     @model_validator(mode='after')
@@ -310,6 +312,8 @@ class VersionRef(DomainModel):
             raise ValueError('Конспектом може бути лише чернетка')
         if self.literary_copy_of is not None and self.kind!='draft':
             raise ValueError('Копією прози для зауваг може бути лише чернетка')
+        if self.brief_fix is not None and self.kind!='brief':
+            raise ValueError('Виправленим завданням може бути лише завдання')
         return self
 
 
