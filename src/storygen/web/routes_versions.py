@@ -227,9 +227,11 @@ def manual_draft(scene_id: str,body: DraftChange,request: Request):
         from ..memory.carry import require_not_carrying
         require_not_carrying(request.app.state.repo,scene_id)  # MEMORY-CARRY: a chat draft waits like a model stage
     if body.comment_set is not None:
+        from .bridge_marker import from_bridge
         repo=request.app.state.repo
         format=body.content_format or (repo.get_version(body.expected_source_version_id).content_format if body.expected_source_version_id else 'plain')
-        return repo.save_draft_with_comments(scene_id,body.text,format,body.expected_revision,body.expected_comments_revision,body.comment_set,expected_source_version_id=body.expected_source_version_id)
+        return repo.save_draft_with_comments(scene_id,body.text,format,body.expected_revision,body.expected_comments_revision,body.comment_set,expected_source_version_id=body.expected_source_version_id,
+            author_save=not from_bridge(request))  # LITERARY-EDITOR: only the author dismisses a note
     read={'expected_draft_version_id':body.expected_draft_version_id} if 'expected_draft_version_id' in body.model_fields_set else {}
     ref=save_manual_draft(request.app.state.repo,scene_id,body.text,body.expected_revision,body.content_format,external_origin=body.external_origin,expected_context_fingerprint=body.expected_context_fingerprint,restored_from_version_id=body.restored_from_version_id,**read)
     return {'version':ref,'scene':request.app.state.repo.get_scene(scene_id)}

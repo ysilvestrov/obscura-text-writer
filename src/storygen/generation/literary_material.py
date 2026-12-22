@@ -2,6 +2,7 @@
 from dataclasses import dataclass
 from typing import Literal
 
+from ..storage.literary_store import awaits_author
 from ..storage.outline import is_outline
 
 OUTLINE = 'Чинна чернетка — конспект'
@@ -54,22 +55,4 @@ def skip_reason(repo, view, scene, source: Head | None = None) -> str | None:
         return NO_TEXT
     if head == 'draft' and is_outline(refs[head]):
         return OUTLINE
-    return PENDING if _has_live_proposal(repo, scene) else None
-
-
-def _has_live_proposal(repo, scene) -> bool:
-    """A proposal awaits the author while the heads it was made from stand: a new draft would make it unusable."""
-    def stands(context, head):
-        target = context.get('target_cas') or {}
-        return (target.get('version_id'), target.get('head_revision')) == (scene.heads.get(head), scene.head_revisions.get(head, 0))
-
-    for key in ('editor_import', 'copyedit_proposal', 'rewrite_proposal'):
-        for attempt in repo.list_attempts(scene.story_id, scene_id=scene.id, context_key=key):
-            if attempt.state != 'needs_review':
-                continue
-            context = attempt.context
-            if key == 'editor_import' or key == 'rewrite_proposal' and stands(context, 'draft'):
-                return True
-            if key == 'copyedit_proposal' and context[key].get('draft_id') == scene.heads.get('draft') and stands(context, 'prose'):
-                return True
-    return False
+    return PENDING if awaits_author(repo, scene) else None

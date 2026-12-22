@@ -52,14 +52,32 @@ class InputAnchor(CommentAnchor):
         return self
 
 
+class NoteMark(DomainModel):
+    """LITERARY-EDITOR: the note behind (a part of) a comment, so a new review replaces only its own notes."""
+    kind: Literal['note','repeat']
+    key: str = Field(pattern=r'^[0-9a-f]{64}$')
+    quote: str = Field(min_length=1,max_length=160000)
+    title: str = Field(max_length=200)
+    origin_scene_id: str
+    reading: Literal['scene','book']
+
+
 class Comment(DomainModel):
     id: str = Field(min_length=1,max_length=128)
     instruction: str = Field(min_length=1,max_length=8000)
     anchor: CommentAnchor
+    # Kept out of the payload while empty: an older build forbids unknown fields.
+    marks: list[NoteMark] = Field(default_factory=list,exclude_if=lambda value:not value)
 
 
 class InputComment(Comment):
     anchor: InputAnchor
+
+    @model_validator(mode='before')
+    @classmethod
+    def without_marks(cls,value):
+        """Marks belong to the server (save_draft_with_comments): whatever a client sends is dropped."""
+        return {key:item for key,item in value.items() if key!='marks'} if isinstance(value,dict) else value
 
 
 class CommentPayload(DomainModel):

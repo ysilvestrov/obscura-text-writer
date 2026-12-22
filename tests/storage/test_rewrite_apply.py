@@ -90,3 +90,31 @@ def test_note_race_during_result_blob_write_preserves_other_tab(rewrite_proposal
     assert repo.get_comment_set(scene.id).general=='Зберегти цю вказівку.'
     assert repo.get_scene(scene.id).heads['draft']==source.id
     assert not repo.get_attempt(attempt.id).context.get('rewrite_decisions')
+
+
+def test_a_rewrite_keeps_dismissed_notes_whose_quote_still_stands(rewrite_case):
+    import threading
+    from storygen.authoring.comments import NoteMark,comment_fingerprint
+    from storygen.authoring.literary_notes import quote_key
+    from storygen.generation.assisted_writing import build_rewrite_context
+    from storygen.generation.stages import execute_stage
+    from storygen.providers.streaming import GenerationEvent
+    from storygen.storage.comment_store import LiteraryWrite
+    from tests.generation.test_literary_review import mine
+    repo,scene,source,notes,_,request=rewrite_case
+    text=repo.read_text(source.id)
+    def save(revision,comments,**extra):
+        return repo.save_draft_with_comments(scene.id,text,'markdown',scene.revision,revision,CommentPayload.model_validate(
+            {'general':'Стисліше.','comments':comments}),expected_source_version_id=source.id,**extra)['comment_set']
+    marks={quote:[NoteMark(kind='note',key=quote_key(quote),quote=quote,title=quote,origin_scene_id=scene.id,reading='scene')] for quote in ('Вечір був','йшла')}
+    noted=save(notes.revision,[mine(text,quote,quote) for quote in marks],literary=LiteraryWrite(marks=marks))
+    dismissed=save(noted.revision,[],author_save=True)
+    assert [item.quote for item in dismissed.dismissed]==['Вечір був','йшла']
+    class Gateway:
+        def stream(self,*_):
+            yield GenerationEvent(type='delta',text='Вечір був **світлим**. Вона поспішала додому.')
+            yield GenerationEvent(type='terminal',finish_reason='stop')
+    request=request.model_copy(update={'comment_set_id':dismissed.id,'comment_fingerprint':comment_fingerprint(dismissed,source)})
+    attempt=execute_stage(repo,scene.id,'rewrite',build_rewrite_context(repo,request),Gateway(),threading.Event(),lambda _:None)
+    apply(repo,scene,attempt)
+    assert [item.quote for item in repo.get_comment_set(scene.id).dismissed]==['Вечір був']

@@ -162,6 +162,10 @@ def check_integrity(root: Path) -> IntegrityReport:
                 verify_file(ref.relative_path, ref.sha256)
                 if ref.story_id not in stories or (ref.scene_id and (ref.scene_id not in scenes or scenes[ref.scene_id].story_id != ref.story_id)):
                     report.add('invalid_owner', ref.id, 'Invalid version owner')
+                if ref.literary_copy_of is not None:
+                    source=versions.get(ref.literary_copy_of)
+                    if not source or source.kind not in {'edited','manual'} or (source.scene_id,source.sha256,source.content_format)!=(ref.scene_id,ref.sha256,ref.content_format):
+                        report.add('invalid_literary_copy',ref.id,'A draft is not a copy of the prose version it names')
                 if ref.dependency_snapshot is not None:
                     snapshot=ref.dependency_snapshot
                     invalid=any(id not in versions or versions[id].story_id!=ref.story_id or versions[id].sha256!=sha for id,sha in snapshot.refs.items())

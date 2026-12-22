@@ -1,9 +1,18 @@
 """Append-only annotations and atomic draft/notes publication."""
 import hashlib
+from dataclasses import dataclass,field
 
 from ..authoring.comments import CommentPayload,CommentSet,Comment,CommentOrigin,validate_comment_set,comment_fingerprint
 from ..domain import RevisionConflict,VersionRef,new_id
 from ..markdown_document import source_range_text
+
+
+@dataclass(frozen=True)
+class LiteraryWrite:
+    """LITERARY-EDITOR: a review of the literary editor saves the draft. `marks` by comment id; `copy_of` — the prose
+    version a new draft repeats byte for byte, None when the notes go on the draft the editor read."""
+    marks: dict[str,list] = field(default_factory=dict)
+    copy_of: str | None = None
 
 
 class PendingEditorImport(RevisionConflict):
@@ -54,7 +63,7 @@ def read_origin(repo,story_id,scene_id,origin):
     return repo.files.read(origin.relative_path,origin.sha256).decode('utf-8')
 
 
-def _resolve_comments(repo,scene,source_ref,payload):
+def _resolve_comments(repo,scene,source_ref,payload,marks):
     comments=[];proof_writes={}
     for comment in payload.comments:
         anchor=comment.anchor
@@ -76,7 +85,7 @@ def _resolve_comments(repo,scene,source_ref,payload):
             data['origin']=origin.model_dump()
         elif anchor.origin_source:
             raise ValueError('Чинний коментар не повинен мати історичне джерело')
-        comments.append(Comment(id=comment.id,instruction=comment.instruction,anchor=data))
+        comments.append(Comment(id=comment.id,instruction=comment.instruction,anchor=data,marks=marks(comment)))
     for relative,(raw,digest) in proof_writes.items():
         path=repo.files.resolve(relative)
         if path.exists():repo.files.read(relative,digest)
@@ -90,17 +99,20 @@ def _insert_comment_set(db,notes):
 
 
 def _same_notes(left,right):
-    keys={'source_version_id','source_sha256','content_format','general','comments'}
+    keys={'source_version_id','source_sha256','content_format','general','comments','dismissed'}
     return left is not None and left.model_dump(include=keys)==right.model_dump(include=keys)
 
 
-def save_draft_with_comments(repo,scene_id,text,content_format,expected_revision,expected_comments_revision,payload,*,expected_source_version_id,editor_import=None,attempt_factory=None):
+def save_draft_with_comments(repo,scene_id,text,content_format,expected_revision,expected_comments_revision,payload,*,expected_source_version_id,editor_import=None,attempt_factory=None,literary=None,author_save=False):
     """`editor_import` marks a new draft version (IMPORT-DOCX). `attempt_factory(draft_ref, view)` runs inside the
     transaction after the draft is published, with a ContextView of that transaction; the attempt it returns is
     inserted on the same connection, so draft, comments and attempt are written together or not at all.
     With `editor_import` a new draft version is always created, even over identical text, so the previous version keeps
     its comment set; the scene is refused (PendingEditorImport) while an earlier import's proposal awaits review.
-    A failed transaction deletes the draft blob written for it."""
+    A failed transaction deletes the draft blob written for it.
+    `literary` is a review of the literary editor (LITERARY-EDITOR); any other save keeps the marks of a comment only while
+    its text is unchanged. `author_save` — the author saves in the interface: a deleted note whose quote still stands
+    becomes dismissed; every writer carries the dismissed notes on."""
     if not text.strip():raise ValueError('Чернетка не може бути порожньою')
     if content_format not in {'plain','markdown'}:raise ValueError('Невідомий формат авторського тексту')
     payload=CommentPayload.model_validate(payload.model_dump() if isinstance(payload,CommentPayload) else payload)
@@ -112,23 +124,33 @@ def save_draft_with_comments(repo,scene_id,text,content_format,expected_revision
     if previous_ref and (previous_ref.story_id!=scene.story_id or previous_ref.scene_id!=scene.id or previous_ref.kind!='draft' or not previous_ref.complete):
         raise ValueError('Неприпустиме джерело коментарів')
     validate_comment_set(text,content_format,payload)
-    comments=_resolve_comments(repo,scene,previous_ref,payload)
+    prior=get_comment_set(repo,scene_id)  # the revision check inside the transaction proves it is still the latest
+    before={comment.id:comment for comment in prior.comments} if prior else {}
+    def marks(comment):
+        if literary is not None:return literary.marks.get(comment.id,[])
+        old=before.get(comment.id)
+        return old.marks if old is not None and old.instruction==comment.instruction else []
+    comments=_resolve_comments(repo,scene,previous_ref,payload,marks)
+    from .literary_store import kept_dismissals,new_dismissals
+    dismissed=kept_dismissals([*(prior.dismissed if prior else []),
+        *(new_dismissals(prior.comments,{comment.id for comment in comments}) if prior and author_save else [])],text,content_format)
+    copy_of=literary.copy_of if literary is not None else None
     same_text=previous_ref is not None and previous_ref.content_format==content_format and repo.read_text(previous_ref.id)==text
-    changed=not same_text or editor_import is not None
+    changed=not same_text or editor_import is not None or copy_of is not None
     ref=previous_ref
     if changed:
         from ..memory.forwarding import projection_policy
         policy=projection_policy(repo.context_view(scene.story_id),scene_id)
         id=new_id();raw=text.encode('utf-8')
-        # SCENE-OUTLINE §1.1: an edit of an outline stays an outline; an editor's DOCX is prose.
-        form=previous_ref.draft_form if previous_ref is not None and editor_import is None else None
+        # SCENE-OUTLINE §1.1: an edit of an outline stays an outline; an editor's DOCX and a copy of the prose are prose.
+        form=previous_ref.draft_form if previous_ref is not None and editor_import is None and copy_of is None else None
         ref=VersionRef(id=id,story_id=scene.story_id,scene_id=scene_id,kind='draft',content_format=content_format,
             sha256=hashlib.sha256(raw).hexdigest(),relative_path=f'stories/{scene.story_id}/versions/{id}.txt',manual_projection_policy=policy,
-            editor_import=editor_import,draft_form=form)
+            editor_import=editor_import,draft_form=form,literary_copy_of=copy_of)
         repo.files.write(ref.relative_path,raw)
     try:
         notes=_publish(repo,scene,scene_id,ref,previous_ref,changed,same_text,expected_revision,expected_source_version_id,
-                       expected_comments_revision,payload,comments,editor_import,attempt_factory)
+                       expected_comments_revision,payload,comments,dismissed,editor_import,literary,attempt_factory)
     except BaseException:
         if changed:  # the version was never registered: an unlisted blob would fail fsck and every backup (orphan_blob)
             try:repo.files.resolve(ref.relative_path).unlink(missing_ok=True)
@@ -143,7 +165,7 @@ def _pending_editor_import(db,scene_id):
 
 
 def _publish(repo,scene,scene_id,ref,previous_ref,changed,same_text,expected_revision,expected_source_version_id,
-             expected_comments_revision,payload,comments,editor_import,attempt_factory):
+             expected_comments_revision,payload,comments,dismissed,editor_import,literary,attempt_factory):
     with repo.db.connection() as db:
         db.execute('BEGIN IMMEDIATE')
         current=repo._active_scene(db,scene_id);repo._active_story(db,current.story_id)
@@ -154,11 +176,14 @@ def _publish(repo,scene,scene_id,ref,previous_ref,changed,same_text,expected_rev
             raise RevisionConflict('Коментарі змінено в іншій вкладці; оновіть їх перед збереженням')
         if editor_import is not None and _pending_editor_import(db,scene_id):
             raise PendingEditorImport('Спершу вирішіть пропозицію попереднього імпорту редакції.')
+        if literary is not None:
+            from .literary_store import has_live_proposal
+            if has_live_proposal(db,current):raise RevisionConflict('Сцена має нерозв’язану пропозицію')
         if changed:
             db.execute('INSERT INTO versions VALUES(?,?,?,?,?)',(ref.id,ref.story_id,ref.scene_id,ref.kind,ref.model_dump_json()))
             current.heads['draft']=ref.id;current.head_revisions['draft']=current.head_revisions.get('draft',0)+1;current.revision+=1
             from .outline import outline_mode_after
-            current.outline_mode=outline_mode_after(current,ref,'docx' if editor_import is not None else 'comments')  # SCENE-OUTLINE
+            current.outline_mode=outline_mode_after(current,ref,'docx' if editor_import is not None or literary is not None and literary.copy_of else 'comments')  # SCENE-OUTLINE
             from .stylist_mode import stylist_mode_after
             current.stylist_mode=stylist_mode_after(current,ref)  # STYLIST-MODE-S03
             repo._save_scene(db,current)
@@ -167,9 +192,9 @@ def _publish(repo,scene,scene_id,ref,previous_ref,changed,same_text,expected_rev
                 invalidate_in_transaction(repo,db,[previous_ref.id],exclude=[ref.id])
             repo._touch_story(db,current.story_id)
         notes=CommentSet(story_id=scene.story_id,scene_id=scene.id,revision=expected_comments_revision+1,
-            source_version_id=ref.id,source_sha256=ref.sha256,content_format=ref.content_format,general=payload.general,comments=comments)
+            source_version_id=ref.id,source_sha256=ref.sha256,content_format=ref.content_format,general=payload.general,comments=comments,dismissed=dismissed)
         if _same_notes(latest,notes):notes=latest
-        elif latest is None and not notes.general and not notes.comments:notes=None
+        elif latest is None and not notes.general and not notes.comments and not notes.dismissed:notes=None
         else:_insert_comment_set(db,notes)
         if attempt_factory is not None:
             from .context_view import ContextView

@@ -48,7 +48,9 @@ def publish_rewrite_selection(repo,scene_id,attempt_id,indices,expected_revision
             repo._save_scene(db,scene)
             invalidate_in_transaction(repo,db,[source.id],exclude=[ref.id])
             repo._touch_story(db,scene.story_id)
-            cleared=CommentSet(story_id=scene.story_id,scene_id=scene.id,revision=notes.revision+1,source_version_id=ref.id,source_sha256=ref.sha256,content_format=ref.content_format)
+            from .literary_store import kept_dismissals
+            cleared=CommentSet(story_id=scene.story_id,scene_id=scene.id,revision=notes.revision+1,source_version_id=ref.id,source_sha256=ref.sha256,content_format=ref.content_format,
+                dismissed=kept_dismissals(notes.dismissed,text,ref.content_format))  # LITERARY-EDITOR
             _insert_comment_set(db,cleared)
         attempt.context.setdefault('rewrite_decisions',[]).append(dict(id=new_id(),created_at=now(),source_version_id=source.id,comment_set_id=notes.id,
             selected_indices=indices,split_groups=split,result_version_id=ref.id if ref else None,proposal_fingerprint=fingerprint))

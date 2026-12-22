@@ -4,7 +4,8 @@ import logging
 from typing import NamedTuple
 
 from ..providers.models import ProviderSettings, RoleSettings
-from ..storage.chat_work import read_payload, write_payload_in_transaction
+from ..storage.chat_work import read_payload
+from ..storage.literary_store import save_model_limits
 
 NO_ROLE = 'Роль не налаштовано: Літературний редактор'
 OUTPUT_TOKENS = 32_768
@@ -65,6 +66,4 @@ def refresh_model_limits(repo, provider: ProviderSettings, client_factory) -> No
     if option.context_tokens is None:
         return
     payload = json.dumps(ModelLimits(option.context_tokens, option.max_output_tokens)._asdict())
-    with repo.db.connection() as db:
-        db.execute('BEGIN IMMEDIATE')
-        write_payload_in_transaction(db, _key(provider), payload)
+    save_model_limits(repo, _key(provider), payload)
