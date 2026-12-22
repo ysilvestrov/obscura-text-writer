@@ -363,7 +363,7 @@
       ],
       "manual": {
         "procedure": "docs/verification/manual.md#locations-panel",
-        "reason": "Кнопки розбіжності з назвами, посилання на сцену, «сцену видалено», відсутність третьої кнопки для розбіжності з файлу, «Лишити наявне», «Замінити», «Змінилось зі сцени» й розбіжність, розв’язана в іншій вкладці (конфлікт ревізії), перевіряє Playwright, який verify.py не запускає; цей зв’язок не є доказом виконання."
+        "reason": "Кнопки розбіжності з назвами, посилання на сцену, «сцену видалено», відсутність «Змінилось зі сцени» для розбіжності з файлу, «Лишити наявне», «Замінити», «Змінилось зі сцени» й розбіжність, розв’язана в іншій вкладці (конфлікт ревізії), перевіряє Playwright, який verify.py не запускає; цей зв’язок не є доказом виконання."
       }
     },
     {
@@ -608,6 +608,45 @@
       "manual": {
         "procedure": "docs/verification/manual.md#locations-panel",
         "reason": "Позначку «сцена N чекає на повторний запис», кнопку «Перечитати сцену N» з точними тілами запитів, її стан під час запуску й «Сцени вкладених місць» перевіряє Playwright (locations.spec.mjs), який verify.py не запускає; цей зв’язок не є доказом виконання."
+      }
+    },
+    {
+      "id": "LOCATION-ENTRIES-S12",
+      "requirement": "LOCATION-ENTRIES",
+      "scope": "Правило етапу для однозначних аспектів: об’єднання двох текстів однієї відповіді, повтор за частиною, часткове джерело, та сама відповідь удруге; дія `both` розбіжності й підписи покриття в імпорті. Поле «Прийняти обидва» перевіряє Playwright.",
+      "tests": [
+        "tests/test_location_setting.py::test_later_items_see_entries_added_by_earlier_ones",
+        "tests/test_location_setting.py::test_a_text_against_an_entry_that_was_there_is_still_a_conflict",
+        "tests/test_location_setting.py::test_a_joined_text_of_300_characters_is_kept_and_one_more_is_a_conflict",
+        "tests/test_location_setting.py::test_a_text_the_author_decided_on_is_not_joined",
+        "tests/test_location_setting.py::test_the_pass_neither_joins_nor_takes_a_part_for_a_repeat",
+        "tests/test_location_setting.py::test_a_part_of_the_entry_is_a_repeat",
+        "tests/test_location_setting.py::test_what_is_not_a_part_is_a_conflict",
+        "tests/test_location_setting.py::test_an_earlier_scene_that_says_a_part_starts_the_entry_as_any_repeat_does",
+        "tests/test_location_setting.py::test_a_part_changes_no_entry_of_the_author",
+        "tests/test_location_setting.py::test_an_entry_without_a_full_source_goes_and_the_scenes_of_its_parts_run_again",
+        "tests/test_location_setting.py::test_a_scene_that_leaves_takes_the_entry_only_parts_are_left_of",
+        "tests/test_location_setting.py::test_the_full_text_later_makes_the_part_of_the_scene_full",
+        "tests/test_location_setting.py::test_the_same_answer_changes_no_joined_entry",
+        "tests/test_location_setting.py::test_the_same_part_again_keeps_its_place_among_the_sources",
+        "tests/test_location_setting.py::test_parts_in_another_order_revive_the_entry",
+        "tests/test_location_setting.py::test_one_part_does_not_revive_the_whole_entry",
+        "tests/test_location_setting.py::test_a_new_area_makes_a_new_joined_entry",
+        "tests/web/test_location_entries_api.py::test_both_joins_the_texts_and_keeps_the_id_the_sources_and_the_traces",
+        "tests/web/test_location_entries_api.py::test_both_again_leaves_one_trace_of_each_text",
+        "tests/web/test_location_entries_api.py::test_both_of_a_conflict_from_a_file_keeps_the_start",
+        "tests/web/test_location_entries_api.py::test_both_refuses_a_bad_text_and_writes_nothing",
+        "tests/web/test_location_entries_api.py::test_both_takes_exactly_300_characters",
+        "tests/web/test_location_entries_api.py::test_after_both_a_scene_that_says_a_settled_text_changes_nothing",
+        "tests/web/test_location_entries_api.py::test_both_on_an_entry_of_the_author_leaves_its_text_as_settled",
+        "tests/web/test_location_entries_api.py::test_both_on_a_merged_group_settles_the_conflicts_of_every_card",
+        "tests/web/test_location_entries_api.py::test_both_onto_a_taken_start_is_refused",
+        "tests/web/test_location_entries_api.py::test_view_offers_the_actions_resolve_takes",
+        "tests/authoring/test_location_import.py::test_parse_reads_the_key_the_new_and_the_old_labels_of_the_floor"
+      ],
+      "manual": {
+        "procedure": "docs/verification/manual.md#locations-panel",
+        "reason": "Поле «Прийняти обидва», його чернетку після відмови сервера, скасування й збереження перевіряє Playwright (locations.spec.mjs), який verify.py не запускає; цей зв’язок не є доказом виконання."
       }
     }
   ]

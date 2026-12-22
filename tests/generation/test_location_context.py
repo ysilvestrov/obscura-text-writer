@@ -133,7 +133,7 @@ def test_brief_shows_entries_under_places(tmp_path):
     write(repo, lambda db: put_entries(db, story.id, lid(story, 'Дім'), ('walls', 'сірі', None)))
     write(repo, lambda db: put_entries(db, story.id, kitchen, ('floor', 'плитка', first.id)))
     assert section(build_context(repo, second.id, 'brief', role()).user_text) == \
-        '— Дім\n  · стіни: сірі\n— Дім / кухня\n  · покриття підлоги: плитка'
+        '— Дім\n  · стіни: сірі\n— Дім / кухня\n  · покриття: плитка'
 
 
 @pytest.mark.req('MEMORY-LOCATIONS')
@@ -142,7 +142,7 @@ def test_entry_from_a_later_scene_is_not_shown_to_an_earlier_one(tmp_path):
     write(repo, lambda db: put_entries(db, story.id, kitchen, ('floor', 'плитка', second.id), ('walls', 'сірі', None)))
     assert section(build_context(repo, first.id, 'brief', role()).user_text) == '— Дім\n— Дім / кухня\n  · стіни: сірі'
     assert section(build_context(repo, second.id, 'brief', role()).user_text) == \
-        '— Дім\n— Дім / кухня\n  · покриття підлоги: плитка\n  · стіни: сірі'
+        '— Дім\n— Дім / кухня\n  · покриття: плитка\n  · стіни: сірі'
 
 
 @pytest.mark.req('MEMORY-LOCATIONS')
@@ -352,6 +352,6 @@ def test_mcp_locations_hold_only_the_entries_kept_under_the_limit(tmp_path):
     write(repo, lambda db: put_entries(db, story.id, lid(story, 'Дім', 'кухня'),
                                        ('floor', 'плитка', None), ('general', 'y' * 1995, None)))
     assert section(build_context(repo, scene.id, 'brief', role()).user_text) == \
-        '— Дім\n— Дім / кухня\n  · покриття підлоги: плитка\n…ще 2 (сторінка «Локації»)'
+        '— Дім\n— Дім / кухня\n  · покриття: плитка\n…ще 2 (сторінка «Локації»)'
     assert writing_context(repo, scene.id)['locations'] == [
         {'path': 'Дім'}, {'path': 'Дім / кухня', 'entries': [{'aspect': 'floor', 'text': 'плитка'}]}]

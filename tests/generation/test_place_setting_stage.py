@@ -255,8 +255,9 @@ def test_prompts_uk_en_list_the_same_aspect_keys():
             'smell_sound']
     assert [key for key, _ in aspect_lines('uk')] == keys
     assert [key for key, _ in aspect_lines('en')] == keys
-    assert dict(aspect_lines('uk')) == {key: ASPECT_LABELS['uk'][key] for key in keys}
-    assert dict(aspect_lines('en')) == {key: ASPECT_LABELS['en'][key] for key in keys}
+    # The probed prompt keeps its words for the floor; the page, the requests and the import name it wider.
+    assert dict(aspect_lines('uk')) == {key: ASPECT_LABELS['uk'][key] for key in keys} | {'floor': 'покриття підлоги'}
+    assert dict(aspect_lines('en')) == {key: ASPECT_LABELS['en'][key] for key in keys} | {'floor': 'floor covering'}
 
 
 @pytest.mark.req('LOCATION-ENTRIES')

@@ -94,6 +94,13 @@ console.log('page ok');
   assert.equal(m.entryDraft('a',{...saved,text:'одна  лінія\tз табом'}).text,'одна  лінія\tз табом','a one-line text is left as it is');
   assert.deepEqual(m.entryDraft('a',{...saved,availability:'from_scene',available_from_scene_id:'s3'}),
     {card:'a',entry:'e1',aspect:'floor',text:'плитка',availability:'from_scene',scene:'s3'});
+  const pair={id:'c1',entry_id:'e9',text:'трава',actions:['keep','replace','both']};
+  const group={locations:[{id:'a',entries:[],conflicts:[pair]},{id:'b',merged_into:'a',entries:[{id:'e9',text:'гравій'}],conflicts:[]}]};
+  assert.equal(m.bothText(group,pair),'гравій; трава');
+  const both=text=>new Map([['a/conflict/c1',{card:'a',conflict:'c1',text}]]);
+  assert.deepEqual([m.liveDrafts(both('гравій і трава'),group).size,m.liveDrafts(both('гравій; трава'),group).size],[1,0]);
+  const settled={locations:[{id:'a',entries:[],conflicts:[]}]};
+  assert.equal(m.liveDrafts(both('гравій і трава'),settled).size,0);
   console.log('drafts ok');
 }
 
@@ -101,7 +108,7 @@ console.log('page ok');
 // not returned.
 const e=(aspect,text,extra={})=>({id:aspect+':'+text,aspect,text,availability:'timeless',available_from_scene_id:null,origin:'author',anchor_trashed:false,...extra});
 assert.deepEqual(m.entryGroups({entries:[e('walls','сірі'),e('floor','плитка')]},'uk').map(g=>[g.aspect,g.label,g.entries.length]),
-  [['floor','покриття підлоги',1],['walls','стіни',1]]);
+  [['floor','покриття',1],['walls','стіни',1]]);
 assert.deepEqual(m.entryGroups({entries:[e('general','тісно'),e('smell_sound','кава'),e('general','темно'),e('layout','вузька')]},'en')
   .map(g=>[g.aspect,g.label,g.entries.map(x=>x.text)]),
   [['layout','layout',['вузька']],['smell_sound','smell and sound',['кава']],['general','general',['тісно','темно']]]);
@@ -141,17 +148,17 @@ const conflicted={entries:[e('floor','плитка',{id:'e1'}),e('walls','біл
   {id:'c4',aspect:'floor',entry_id:'gone',text:'бетон',quote:'',origin:'imported',scene_id:null,scene_title:null},
   {id:'c5',aspect:'walls',entry_id:'e1',text:'сірі',quote:'',origin:'memory',scene_id:'s9',scene_title:null,actions:['keep']}],disagreements:['floor','ceiling']};
 assert.deepEqual(m.conflictRows(conflicted,'uk',sceneList,'st 1'),[
-  {id:'c1',label:'покриття підлоги',existing:'плитка',anchor:{kind:'timeless',label:''},text:'лінолеум',quote:'на лінолеумі',
+  {id:'c1',label:'покриття',existing:'плитка',anchor:{kind:'timeless',label:''},text:'лінолеум',quote:'на лінолеумі',
     sceneTitle:'Ніч',sceneHref:'/stories/st%201?scene=s3&material=prose',waiting:['s3'],actions:['keep','replace','from_scene'],sceneGone:false},
   {id:'c2',label:'стіни',existing:'білі',anchor:{kind:'from_scene',label:'1. Ранок'},text:'жовті',quote:'',
     sceneTitle:'',sceneHref:'',waiting:[],actions:['keep','replace'],sceneGone:false},
   {id:'c3',label:'стеля',existing:'низька',anchor:{kind:'trashed',label:''},text:'висока',quote:'',
     sceneTitle:'Ніч',sceneHref:'/stories/st%201?scene=s3&material=prose',waiting:[],actions:['keep','replace'],sceneGone:false},
-  {id:'c4',label:'покриття підлоги',existing:'',anchor:null,text:'бетон',quote:'',sceneTitle:'',sceneHref:'',waiting:[],actions:[],sceneGone:false},
+  {id:'c4',label:'покриття',existing:'',anchor:null,text:'бетон',quote:'',sceneTitle:'',sceneHref:'',waiting:[],actions:[],sceneGone:false},
   {id:'c5',label:'стіни',existing:'плитка',anchor:{kind:'timeless',label:''},text:'сірі',quote:'',
     sceneTitle:'',sceneHref:'',waiting:[],actions:['keep'],sceneGone:true}]);
 assert.deepEqual(m.conflictRows({},'uk',[],'st'),[]);
-assert.deepEqual(m.disagreementLabels(conflicted,'en'),['floor covering','ceiling']);
+assert.deepEqual(m.disagreementLabels(conflicted,'en'),['floor or ground','ceiling']);
 assert.deepEqual(m.disagreementLabels({},'uk'),[]);
 console.log('conflicts ok');
 

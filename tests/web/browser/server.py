@@ -462,7 +462,7 @@ def main():
             # room; scene 1 has prose and a memory fact, so the memory table can change an entry type (neutral text).
             # `model` (MEMORY-LOCATIONS-S08): a third scene «Ніч» without a plan place holds «двір», a place a prose
             # search gave it (`location_source='model'`).
-            # `entries` (LOCATION-ENTRIES): «Квартира Джорджа / вітальня» holds «покриття підлоги: плитка» with an open
+            # `entries` (LOCATION-ENTRIES): «Квартира Джорджа / вітальня» holds «покриття: плитка» with an open
             # conflicts «лінолеум» (from scene 1, whose prose says the quote: one no scene says is not shown) and «кахель» (imported) and an entry whose text carries markup; «двір» holds an entry «зі сцени» of a third scene
             # «Ніч», which then goes to the trash, and the two-line description «Тісний двір. / Липа біля воріт.» moved into
             # `general` by migration 008.
