@@ -43,3 +43,14 @@ def parse_literary(raw: str) -> LiteraryResponse:
         return LiteraryResponse.model_validate_json(unwrap_model_json(raw.strip()))
     except (ValidationError, ValueError) as exc:
         raise ValueError(SCHEMA_MISMATCH) from exc
+
+
+def literary_violations(raw: str) -> list[str]:
+    """Every breach of the contract with its place, for a chat that can correct its answer; empty for a valid one."""
+    try:
+        LiteraryResponse.model_validate_json(unwrap_model_json(raw.strip()))
+    except ValidationError as error:
+        return [f"{'.'.join(map(str, item['loc'])) or 'json'}: {item['msg']}" for item in error.errors(include_url=False, include_input=False)]
+    except ValueError as error:
+        return [f'json: {error}']
+    return []

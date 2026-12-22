@@ -20,6 +20,27 @@ LABELS = {
            'dismissed': 'DISMISSED NOTES (the author kept these places; do not repeat)', 'quote': '- {title}: “{quote}”',
            'book': 'BOOK TO REVIEW', 'known': 'NOTES ALREADY FOUND (do not repeat)', 'known_quote': '- scene {number}, {title}: “{quote}”'},
 }
+# What a chat must know beyond the prompt of the role, the author's own included: its material is one scene.
+FOR_CHAT = {
+    'uk': '''РОБОТА З ЧАТУ
+У матеріалі лише сцена для перевірки; попередніх сцен у ньому немає. Їх перелічено в earlier_scenes завдання.
+- Перевіряєш кілька сцен — іди ними по порядку й тримай уже прочитані в розмові.
+- Перевіряєш одну сцену — спершу прочитай попередні: get_scene_text(scene_id, material) з earlier_scenes.
+- Кожна заувага має цитату зі сцени для перевірки: коментарі стають лише в ній. Цитата з іншої сцени лишається в тексті коментаря.
+- Повтори фраз між сценами Obscura знаходить сама; не пиши зауваг лише про них.
+- Відповідь — повний список зауваг цієї сцени: кожне збереження замінює попереднє. Щоб виправити цитату, візьми завдання знову й надішли всі зауваги, а не лише виправлену.
+- Зауваги з unplaced не стали коментарями й ніде не зберігаються: покажи авторові повністю ті, що лишилися, і скажи, скільки відкинуто за межами (dropped).
+- Формат: {"notes":[{"title":"до 200 знаків","quotes":[{"scene":1,"text":"дослівна цитата в межах абзацу"}],"comment":"пояснення"}]}; від однієї до восьми цитат; без зауваг — {"notes":[]}.''',
+    'en': '''WORKING FROM A CHAT
+The material holds only the scene to review; the earlier scenes are not in it. They are listed in earlier_scenes of the task.
+- Reviewing several scenes, take them in order and keep the ones you have read in the conversation.
+- Reviewing one scene, read the earlier ones first: get_scene_text(scene_id, material) from earlier_scenes.
+- Every note has a quote from the scene to review: comments are written only there. A quote from another scene stays in the text of the comment.
+- Obscura finds phrases repeated between scenes itself; write no notes about them alone.
+- The answer is the full list of notes on this scene: every save replaces the one before. To correct a quote, take the task again and send all the notes, not only the corrected one.
+- The notes in unplaced did not become comments and are kept nowhere: show the author in full those that remain, and say how many were dropped over the limits (dropped).
+- Format: {"notes":[{"title":"up to 200 characters","quotes":[{"scene":1,"text":"verbatim quote within one paragraph"}],"comment":"explanation"}]}; one to eight quotes; without notes, {"notes":[]}.''',
+}
 QUOTE_CHARS = 200
 
 
@@ -45,6 +66,18 @@ def _system(view, story, settings, name: str):
     """(prompt version or None, text): the author's own prompt serves both ways of reading."""
     prompt = validate_role_prompt(view, story.id, 'literary', settings)
     return prompt, view.read_text(prompt.id) if prompt else default_prompt(name, story.language)
+
+
+def chat_instructions(view, story, settings) -> str:
+    """The prompt of the role and what a chat does differently from a model. `settings` — None without a role."""
+    system = _system(view, story, settings, 'literary')[1] if settings else default_prompt('literary', story.language)
+    return system + '\n\n' + FOR_CHAT[story.language]
+
+
+def chat_material(story, target, notes) -> str:
+    """The dismissed notes of the scene (`notes` — its comment set or None) and its text; no earlier scenes."""
+    labels = LABELS[story.language]
+    return '\n\n'.join([*_dismissed(labels, notes.dismissed if notes else []), labels['target'], _block(labels, target)])
 
 
 def _bundle(view, story, scene, settings, system, user, body, prediction, refs, fragments) -> ContextBundle:

@@ -347,6 +347,17 @@ After the memory of a scene with places, the chat can record the lasting setting
 - If the scene prose or places changed between the task and the answer, the answer is refused and the chat takes the task again. Obscura does not apply a wrong answer and returns the violations.
 - The next steps also name other scenes waiting for their setting (up to ten), and for a scene that lost its places or became a flashback, the task that removes what was recorded from it before. In an "Obscura writes" story they suggest the `place_setting` run instead, and for such a scene, building its memory again.
 
+### Literary review from the chat
+
+The chat can read the prose as a literary editor: it rewrites nothing and leaves notes with verbatim quotes as comments in the draft. Obscura also marks the phrases repeated between scenes. This works in any story mode.
+
+- **The chat itself**, without a key or payment for an Obscura model. It takes the task of a scene (`get_stage_task` with the stage `literary`), reads it and sends its notes. Ask it to go through the book in order: then it remembers the earlier scenes and notices contradictions with them.
+- **An Obscura model**: `start_run` with the action `literary` for a scene or the whole book. The chat first shows what will be read and what it costs, and starts only after your consent. You can ask for repeated phrases alone, which is free.
+- If a quote is not in the text word for word, the note does not become a comment and goes back to the chat, which should show it to you. To correct it, the chat takes the task again and sends the **whole** list: a new save replaces the notes of the previous review of this scene.
+- A note you deleted while keeping the phrase does not come back in the same scene. Your own comments stay.
+- If the scene has only prose, or the prose is newer than the draft, Obscura creates a draft with the same text so that there is a place for the comments.
+- If you changed the text or the comments of the scene between the task and the answer, the answer is refused, and the chat takes the task again. While an Obscura model is reviewing the book, the chat waits for the run to end.
+
 ## Character search and memory by the chat itself
 
 The chat can run the character search and the scene memory with its own model, without an API key and without paying an Obscura model. This helps when you have a chat client subscription, such as Claude, but no API key.
