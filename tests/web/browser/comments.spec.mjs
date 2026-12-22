@@ -101,10 +101,9 @@ async function twoComments(page,request){
 
 test('a comment is closed as wrong or as fixed, and the reason waits for a save that succeeds',async({page,request})=>{
   const {fixture,editor,popup,read,ids}=await twoComments(page,request),bodies=[];
-  await page.route(`**/api/scenes/${fixture.scene_id}/draft`,async route=>{
-    bodies.push(route.request().postDataJSON().closed_comments);
-    if(bodies.length===1)await route.fulfill({status:500,json:{detail:'Збій'}});else await route.continue();
-  });
+  const url=`**/api/scenes/${fixture.scene_id}/draft`;
+  await page.route(`**/api/scenes/${fixture.scene_id}/draft`,route=>route.fulfill({status:500,json:{detail:'Збій'}}),{times:1});
+  page.on('request',sent=>bodies.push(...[sent].filter(item=>item.url().endsWith(`/${fixture.scene_id}/draft`)).map(item=>item.postDataJSON().closed_comments)));
   await activate(editor.locator('.author-comment').first());
   await expect(popup.locator('.comment-close-help')).toHaveText('✕ — зауваження хибне, ✓ — виправлено. Обидві кнопки прибирають коментар.');
   const tops=await popup.locator('.comment-close').evaluateAll(buttons=>buttons.map(button=>button.getBoundingClientRect().top));
@@ -129,6 +128,22 @@ test('a comment is closed as wrong or as fixed, and the reason waits for a save 
   await page.locator('#save-text').click();
   await expect.poll(()=>bodies.length).toBe(3);
   expect(bodies[2]).toBeUndefined();
+});
+
+test('a closing the author left unsaved is forgotten with the other unsaved work',async({page,request})=>{
+  const {fixture,editor,popup}=await twoComments(page,request);
+  await activate(editor.locator('.author-comment').first());
+  await activate(popup.getByRole('button',{name:WRONG,exact:true}));
+  await expect(editor.locator('.author-comment')).toHaveCount(1);
+  await page.locator('#mode-tabs [data-mode="prose"]').click();
+  await page.locator('.app-dialog button').last().click();
+  await expect(page.locator('#mode-tabs [data-mode="prose"]')).toHaveAttribute('aria-selected','true');
+  await page.locator('#mode-tabs [data-mode="draft"]').click();
+  await expect(editor.locator('.author-comment')).toHaveCount(2);
+  await page.locator('#author-general').fill('Далі.');
+  const sent=page.waitForRequest(`**/api/scenes/${fixture.scene_id}/draft`);
+  await page.locator('#save-text').click();
+  expect((await sent).postDataJSON().closed_comments).toBeUndefined();
 });
 
 test('a comment closed before its first save is not sent, and a new one has nothing to close',async({page,request})=>{
