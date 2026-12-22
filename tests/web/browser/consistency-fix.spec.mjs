@@ -42,6 +42,24 @@ test('the prose goes back to the draft with the remarks and is rewritten for rev
   await expect(page.locator('#assisted-review')).toContainText('сузір’я');
 });
 
+test('an unticked remark is not sent, and a plan changed meanwhile is shown again',async({page,request})=>{
+  const fixture=await seed(request);
+  await openScene(page,fixture,'prose');
+  const dialog=await openDialog(page,'prose');
+  await dialog.locator('#link-fix-items input').nth(1).uncheck();
+  const scene=(await versions(request,fixture)).scene;
+  const saved=await request.patch(`/api/scenes/${fixture.scene_id}`,{data:{story_id:fixture.story_id,expected_revision:scene.revision,title:'Пізній вечір'}});
+  expect(saved.ok()).toBeTruthy();
+  await dialog.locator('#link-fix-submit').click();
+  await expect(dialog.locator('#link-fix-status')).toContainText('План змінився');
+  expect(await runs(request,fixture)).toEqual([]);
+  await expect(dialog.locator('#link-fix-items input').nth(1)).not.toBeChecked();
+  await dialog.locator('#link-fix-submit').click();
+  await expect(dialog).toBeHidden();
+  const comments=(await(await request.get(`/api/scenes/${fixture.scene_id}/comments`)).json()).comment_set;
+  expect([comments.comments.length,comments.general]).toEqual([1,'']);
+});
+
 test('cancelling keeps the focus on the panel, and unsaved text blocks the button',async({page,request})=>{
   const fixture=await seed(request);
   await openScene(page,fixture,'prose');

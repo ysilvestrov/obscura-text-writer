@@ -12,7 +12,7 @@ const {setLocale,t}=await at('i18n.js');
 const paid={per_call_usd:'0.0900',total_usd:'0.0900',reason:null},none={per_call_usd:null,total_usd:null,reason:null};
 const items=[{index:0,text:'<b>Лампи</b> немає',quote:'Лампа горіла',place:'comment'},{index:1,text:'Олена не прийшла',quote:null,place:'general'}];
 const prose={ready:true,reason:null,plan_fingerprint:'a'.repeat(64),items,model:{provider:'openrouter',model:'z/glm'},cost:paid,warnings:[],
-  copies_prose:true,draft_newer:false,kept_comments:0,lost_comments:[]};
+  copies_prose:true,draft_newer:false,kept_comments:0,kept_general:'',lost_comments:[]};
 const brief={ready:true,reason:null,plan_fingerprint:'b'.repeat(64),items:items.map(item=>({...item,place:null})),model:{provider:'local',model:'m'},cost:none,warnings:[]};
 const texts=(plan,link,options)=>fixLines(plan,link,options).map(line=>line());
 
@@ -21,7 +21,7 @@ assert.deepEqual(texts(prose,'prose'),['Модель ролі «Белетрис
   'Нова чернетка чекатиме на ваш перегляд. Проза зміниться лише після Стиліста.',
   'Викликів не більше 1, верхня межа ціни $0.0900.',t('fact_run.ui.irreversible')]);
 assert.deepEqual(texts({...prose,copies_prose:false,kept_comments:2},'prose').slice(1,3),
-  ['Чернетка вже має текст прози; зауваження додадуться до її коментарів.','Разом із зауваженнями буде виконано й ваші коментарі чернетки: 2.']);
+  ['Чернетка вже має текст прози; зауваження додадуться до її коментарів.','Белетрист отримає й коментарі, які вже є в чернетці: 2.']);
 assert.equal(texts(prose,'prose',{hasDraft:true})[2],'Теперішня чернетка лишиться в історії версій.');
 assert.ok(!texts({...prose,copies_prose:false},'prose',{hasDraft:true}).includes('Теперішня чернетка лишиться в історії версій.'));
 assert.equal(texts({...prose,draft_newer:true},'prose')[2],
@@ -29,6 +29,7 @@ assert.equal(texts({...prose,draft_newer:true},'prose')[2],
 assert.deepEqual(texts(brief,'brief').slice(0,2),['Модель ролі «Драматург»: local / m','Виправлене завдання чекатиме на ваше рішення. Проза не зміниться.']);
 assert.ok(texts(brief,'brief')[2].includes('Без оплати провайдеру'));
 assert.ok(texts({...prose,cost:{...none,reason:'Ціну моделі не задано'}},'prose').includes('Викликів не більше 1. Вартість невідома: Ціну моделі не задано'));
+assert.ok(texts({...prose,kept_general:'Менше <b>слів</b>'},'prose').includes('Белетрист отримає й загальну вказівку чернетки: Менше <b>слів</b>'));
 // A fix that cannot start promises nothing.
 assert.deepEqual(texts({...prose,ready:false,reason:'x'},'prose'),['Модель ролі «Белетрист»: openrouter / z/glm']);
 assert.deepEqual(texts({...prose,ready:false,reason:'x',model:null},'prose'),[]);

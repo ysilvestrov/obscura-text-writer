@@ -163,9 +163,26 @@ def test_a_rejection_of_an_older_page_or_of_another_version_is_refused(tmp_path)
 @pytest.mark.req('CONSISTENCY-FIX')
 def test_a_brief_the_author_wrote_meanwhile_ends_the_waiting(tmp_path):
     repo, story, scene, _ = story_of(tmp_path)
-    fixed(repo, scene)
+    worker, run = fixed(repo, scene)
     write_brief(repo, scene, {**OLD, 'objective': 'Своє'})
-    assert pending_brief_fix(repo, scene.id) is None
+    assert (pending_brief_fix(repo, scene.id), worker.get_run(run.id).state) == (None, 'completed')
+
+
+@pytest.mark.req('CONSISTENCY-FIX')
+def test_a_brief_the_author_wrote_during_the_call_makes_the_fix_an_alternative(tmp_path):
+    repo, story, scene, _ = story_of(tmp_path)
+    worker = coordinator(repo, Gateway(said(NEW), action=lambda: write_brief(repo, scene, {**OLD, 'objective': 'Своє'})))
+    run = drive(worker, start(repo, scene, worker=worker, link='brief').id)
+    assert (last_attempt(repo, story).state, run.state, pending_brief_fix(repo, scene.id)) == ('alternative', 'alternative', None)
+
+
+@pytest.mark.req('CONSISTENCY-FIX')
+def test_changes_already_proposed_in_the_current_brief_are_no_change_of_the_fix(tmp_path):
+    repo, story, scene, _ = story_of(tmp_path)
+    scene = write_brief(repo, scene, {**OLD, 'proposed_changes': ['Давня пропозиція']})
+    verdict(repo, story, scene, 'brief', (DATE,))
+    worker, run = fixed(repo, scene, OLD)
+    assert (run.state, last_attempt(repo, story).context['planner_warnings'], pending_brief_fix(repo, scene.id)) == ('completed', [NO_CHANGE], None)
 
 
 @pytest.mark.req('CONSISTENCY-FIX')

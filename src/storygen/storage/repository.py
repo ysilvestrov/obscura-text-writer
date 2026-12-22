@@ -598,6 +598,9 @@ class Repository:
             if head=='prose':
                 scene.needs_review=False
                 self._save_scene(db,scene)
+            if head=='brief':
+                from .brief_fix import close_other_fixes
+                close_other_fixes(self,db,scene_id,version_id)  # CONSISTENCY-FIX: in the transaction that changes the head
             if head=='memory':
                 from .carry_queue import enqueue_carry
                 enqueue_carry(db,scene,version_id)  # MEMORY-CARRY: in the transaction that changes the head

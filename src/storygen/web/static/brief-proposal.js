@@ -18,7 +18,7 @@ if(host){
   function changeRow({field,kind,before,after}){
     const item=document.createElement('li'),name=document.createElement('strong');
     uiText(name,'textContent',()=>t('link_fix.ui.change',{p0:t('link_fix.ui.field_'+field),p1:t('link_fix.ui.kind_'+kind)}));item.append(name);
-    for(const [tag,text] of kind==='moved'?[['p',after]]:[['del',before],['ins',after]])if(text!==null){const node=document.createElement(tag);node.textContent=text;item.append(node)}
+    for(const [tag,text] of kind==='moved'?[['p',after]]:[['del',before],['ins',after]])if(text!==null){const node=document.createElement(tag);node.textContent=field==='introduced'?state.view?.character_names?.[text]||text:text;item.append(node)}
     changes.append(item);
   }
   const pendingRef=()=>{

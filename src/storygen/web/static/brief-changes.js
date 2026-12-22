@@ -39,6 +39,8 @@ function listChanges(field,before,after){
   return [...rows,...moved.map(text=>({field,kind:'moved',before:text,after:text}))];
 }
 
+const known=brief=>brief.model.introduced||[];
+
 export function briefChanges(before,after){
   const [old,now]=[parseBrief(before),parseBrief(after)];
   if(!old.ok||!now.ok)return [];
@@ -46,5 +48,8 @@ export function briefChanges(before,after){
     ...(old.model.objective===now.model.objective?[]:[{field:'objective',kind:'changed',before:old.model.objective,after:now.model.objective}]),
     ...listChanges('beats',old.model.beats,now.model.beats),
     ...listChanges('constraints',old.model.constraints,now.model.constraints),
+    // Who becomes known in the scene, by card id; the order means nothing.
+    ...known(old).filter(id=>!known(now).includes(id)).map(id=>({field:'introduced',kind:'removed',before:id,after:null})),
+    ...known(now).filter(id=>!known(old).includes(id)).map(id=>({field:'introduced',kind:'added',before:null,after:id})),
   ];
 }

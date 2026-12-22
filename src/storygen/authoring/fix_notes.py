@@ -67,6 +67,23 @@ def place_findings(source: str, content_format: str, findings, comments: list[Co
     return FixNotes(result, general, places)
 
 
+def without_findings(comments: list[Comment], general: str, findings, language: str) -> tuple[list[Comment], str]:
+    """The notes without what `place_findings` wrote for these findings before; the words of the author stay."""
+    said, quoted = TEXTS[language]
+    lines = {said.format(text=' '.join(finding.text.split())) for finding in findings}
+    full = lines | {said.format(text=' '.join(finding.text.split())) + quoted.format(quote=' '.join(finding.quote.split()))
+                    for finding in findings if finding.quote}
+    result = []
+    for comment in comments:
+        parts = comment.instruction.split(SEPARATOR)
+        left = [part for part in parts if part not in lines]
+        if left:
+            result.append(comment if left == parts else comment.model_copy(update={'instruction': SEPARATOR.join(left)}))
+    if not full & set(general.split('\n')):
+        return result, general
+    return result, '\n'.join(line for line in general.split('\n') if line not in full)
+
+
 def over_limits(notes: FixNotes) -> bool:
     """Whether a draft can hold these instructions; nothing is ever cut to fit."""
     try:

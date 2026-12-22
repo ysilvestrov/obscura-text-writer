@@ -20,6 +20,7 @@ export function fixLines(plan,link,{hasDraft=false}={}){
     if(plan.copies_prose&&hasDraft)say('literary.ui.keeps_draft');
     if(plan.draft_newer)say('link_fix.ui.draft_newer');
     if(plan.kept_comments)say('link_fix.ui.kept_comments',{p0:plan.kept_comments});
+    if(plan.kept_general)say('link_fix.ui.kept_general',{p0:plan.kept_general});
     say('link_fix.ui.prose_waits');
   }
   for(const warning of plan.warnings||[])lines.push(()=>diagnostic(warning));

@@ -1,11 +1,13 @@
 """CONSISTENCY-FIX: the prose of a scene goes back to the draft with the findings of the auditor and is rewritten."""
 import json
 import re
+from pathlib import Path
 
 import pytest
 
 from storygen.application.link_fix import NOT_FITTING, SAVED, start_fix
 from storygen.authoring.blueprints import save_role_settings
+from storygen.authoring.comments import CommentPayload
 from storygen.billing.service import set_limit
 from storygen.characters.extract_plan import NO_BUDGET_LIMIT
 from storygen.domain import RevisionConflict
@@ -25,6 +27,7 @@ from tests.generation.test_audit_run import drive
 from tests.generation.test_literary_context import draft, proposal, prose, role
 from tests.generation.test_literary_review import mine, save
 from tests.storage.test_links import book, save_manual_brief
+from tests.storage.test_rewrite_apply import apply
 
 TEXT = 'Кіт спав на лаві.\n\nЛампа горіла. Дощ ішов.'
 WRONG = {'text': 'Лампи немає', 'quote': 'Лампа горіла'}
@@ -55,6 +58,12 @@ def start(repo, scene, plan=None, worker=None, link='prose', **extra):
     return start_fix(repo, worker or coordinator(repo), scene.id, link, **body)
 
 
+class Full:
+    """A queue that refuses."""
+    def enqueue(self, *_, **__):
+        raise ValueError('Черга зайнята')
+
+
 def notes_of(repo, scene):
     notes = repo.get_comment_set(scene.id)
     return [(c.anchor.source_quote, c.instruction) for c in notes.comments], notes.general
@@ -75,7 +84,7 @@ def test_the_plan_names_the_findings_and_their_places(tmp_path):
         'ready': True, 'reason': None, 'model': {'provider': 'local', 'model': 'lit'}, 'warnings': [],
         'cost': {'per_call_usd': None, 'total_usd': None, 'reason': None},
         'items': [{'index': 0, **WRONG, 'place': 'comment'}, {'index': 1, **LACKS, 'place': 'general'}],
-        'copies_prose': True, 'draft_newer': False, 'kept_comments': 0, 'lost_comments': []}
+        'copies_prose': True, 'draft_newer': False, 'kept_comments': 0, 'kept_general': '', 'lost_comments': []}
 
 
 @pytest.mark.req('CONSISTENCY-FIX')
@@ -218,6 +227,44 @@ def test_a_change_after_the_preview_writes_nothing(tmp_path):
 
 
 @pytest.mark.req('CONSISTENCY-FIX')
+@pytest.mark.parametrize('change', [
+    lambda repo, scene: draft(repo, scene.id, 'Нова чернетка автора.'),
+    lambda repo, scene: save(repo, scene.id, extra=[mine(TEXT, 'Дощ ішов', 'late', 'Моя важлива вказівка')])])
+def test_a_change_during_the_start_writes_nothing(tmp_path, monkeypatch, change):
+    """The author saves in another tab after the start compared the plan and before it wrote."""
+    repo, story, scene, _ = story_of(tmp_path)
+    draft(repo, scene.id, TEXT, repo.get_version(scene.heads['prose']).content_format)
+    plan, after = fix_plan(repo, scene.id, 'prose'), []
+
+    def compared(*args):
+        result = fix_plan(*args)
+        change(repo, scene)
+        after.append(written(repo, scene))
+        return result
+    monkeypatch.setattr('storygen.application.link_fix.fix_plan', compared)
+    with pytest.raises(RevisionConflict, match=re.escape(PLAN_CHANGED)):
+        start(repo, scene, plan)
+    assert [written(repo, scene)] == after
+
+
+@pytest.mark.req('CONSISTENCY-FIX')
+def test_a_finding_unticked_the_second_time_leaves_the_draft(tmp_path):
+    repo, story, scene, _ = story_of(tmp_path)
+    draft(repo, scene.id, TEXT, repo.get_version(scene.heads['prose']).content_format)
+    notes = save(repo, scene.id, extra=[mine(TEXT, 'Дощ ішов')])
+    repo.save_draft_with_comments(
+        scene.id, TEXT, 'plain', repo.get_scene(scene.id).revision, notes.revision,
+        CommentPayload.model_validate({'general': 'Менше прикметників.', 'comments': [mine(TEXT, 'Дощ ішов')]}),
+        expected_source_version_id=repo.get_scene(scene.id).heads['draft'])
+    with pytest.raises(RevisionConflict, match=re.escape(SAVED + 'Черга зайнята')):
+        start(repo, scene, worker=Full())
+    plan = fix_plan(repo, scene.id, 'prose')
+    assert (plan['kept_comments'], plan['kept_general']) == (1, 'Менше прикметників.')
+    start(repo, scene, plan, selected=[0])
+    assert notes_of(repo, scene) == ([('Дощ ішов', 'Моє.'), ('Лампа горіла', 'Ревізор: Лампи немає')], 'Менше прикметників.')
+
+
+@pytest.mark.req('CONSISTENCY-FIX')
 def test_the_same_request_returns_its_run_and_another_one_waits(tmp_path):
     repo, story, scene, _ = story_of(tmp_path)
     worker, plan = coordinator(repo), fix_plan(repo, scene.id, 'prose')
@@ -238,12 +285,8 @@ def test_a_request_id_of_another_run_is_refused(tmp_path):
 
 
 @pytest.mark.req('CONSISTENCY-FIX')
-def test_after_a_refused_queue_the_same_button_adds_nothing_twice(tmp_path, monkeypatch):
+def test_after_a_refused_queue_the_same_button_adds_nothing_twice(tmp_path):
     repo, story, scene, _ = story_of(tmp_path)
-
-    class Full:
-        def enqueue(self, *_, **__):
-            raise ValueError('Черга зайнята')
     with pytest.raises(RevisionConflict, match=re.escape(SAVED + 'Черга зайнята')):
         start(repo, scene, worker=Full())
     first = (repo.get_scene(scene.id).heads, notes_of(repo, scene))
@@ -271,6 +314,29 @@ def test_a_brief_changed_during_the_rewrite_makes_the_result_an_alternative(tmp_
     worker = coordinator(repo, Gateway('Кіт спав на лаві.\n\nБуло темно.', action=lambda: save_manual_brief(repo, scene)))
     drive(worker, start(repo, scene, worker=worker).id)
     assert [a.state for a in repo.list_attempts(story.id) if a.stage == 'rewrite'] == ['alternative']
+
+
+@pytest.mark.req('CONSISTENCY-FIX')
+def test_a_brief_changed_before_the_acceptance_refuses_the_edits(tmp_path):
+    repo, story, scene, _ = story_of(tmp_path)
+    worker = coordinator(repo, Gateway('Кіт спав на лаві.\n\nБуло темно.'))
+    drive(worker, start(repo, scene, worker=worker).id)
+    attempt = [a for a in repo.list_attempts(story.id) if a.stage == 'rewrite'][-1]
+    before = repo.get_scene(scene.id).heads['draft']
+    save_manual_brief(repo, scene)
+    with pytest.raises(RevisionConflict):
+        apply(repo, scene, attempt)
+    assert repo.get_scene(scene.id).heads['draft'] == before
+
+
+@pytest.mark.req('CONSISTENCY-FIX')
+def test_the_request_of_an_ordinary_rewrite_is_as_before(tmp_path):
+    repo, story, scene, _ = story_of(tmp_path)
+    request = start(repo, scene).request.model_copy(update={'fix_verdict_id': None})
+    text = build_rewrite_context(repo, request).user_text
+    for id in (request.source_version_id, repo.get_comment_set(scene.id).comments[0].id):
+        text = text.replace(id, 'ID')
+    assert text == (Path(__file__).parents[1] / 'generation' / 'golden' / 'rewrite_request.txt').read_text(encoding='utf-8')
 
 
 @pytest.mark.req('CONSISTENCY-FIX')

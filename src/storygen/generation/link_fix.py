@@ -6,7 +6,7 @@ import json
 from dataclasses import dataclass
 
 from ..authoring.comments import Comment
-from ..authoring.fix_notes import FixNotes, over_limits, place_findings
+from ..authoring.fix_notes import FixNotes, over_limits, place_findings, without_findings
 from ..domain import RevisionConflict
 from ..storage.links import link_state
 from ..writing_mode import AUTHOR_WRITES
@@ -51,8 +51,12 @@ class ProseMaterial:
     kept: list[Comment]
     lost: list[Comment]
 
-    def notes(self, findings, language: str) -> FixNotes:
-        return place_findings(self.text, self.prose.content_format, findings, self.kept, self.latest.general if self.latest else '', language)
+    def before(self, findings, language: str) -> tuple[list[Comment], str]:
+        """The comments and the general instruction without what an earlier fix wrote for these findings."""
+        return without_findings(self.kept, self.latest.general if self.latest else '', findings, language)
+
+    def notes(self, findings, language: str, dropped=()) -> FixNotes:
+        return place_findings(self.text, self.prose.content_format, findings, *self.before(dropped, language), language)
 
 
 def prose_material(repo, view, scene) -> ProseMaterial:
@@ -87,13 +91,15 @@ def brief_fix_parts(view, scene, request) -> tuple[list[str], dict[str, str]]:
 
 
 def same_brief(current: str, answer) -> bool:
-    """Whether the answer (`WritersBrief`) repeats the current brief; one the model cannot be compared with is a change."""
+    """Whether the answer (`WritersBrief`) repeats the current brief; one the model cannot be compared with is a change.
+    What the current brief once proposed is decided: the answer is told to propose nothing."""
     from .models import WritersBrief
     try:
         before = WritersBrief.model_validate_json(current)
     except ValueError:
         return False
-    return before.model_copy(update={'introduced': before.introduced or []}) == answer.model_copy(update={'introduced': answer.introduced or []})
+    return (before.model_copy(update={'introduced': sorted(before.introduced or []), 'proposed_changes': []})
+            == answer.model_copy(update={'introduced': sorted(answer.introduced or [])}))
 
 
 def _brief_readiness(repo, view, scene, verdict) -> dict:
@@ -131,7 +137,7 @@ def _role(repo, view, scene, link: str):
     return settings_for(settings, name, view.story, scene), None
 
 
-def _fingerprint(view, scene, verdict, material: ProseMaterial | None, model: dict) -> str:
+def plan_digest(view, scene, verdict, material: ProseMaterial | None, model: dict) -> str:
     value = [verdict.id, verdict.fingerprint, scene.revision, scene.heads, model,
              material.latest.revision if material and material.latest else 0]
     return hashlib.sha256(json.dumps(value, sort_keys=True, ensure_ascii=False).encode('utf-8')).hexdigest()
@@ -160,7 +166,8 @@ def fix_plan(repo, scene_id: str, link: str, fingerprint: str | None = None) -> 
             result['warnings'].append(NOT_FITTING)
         draft = view.get_version(scene.heads['draft']) if scene.heads.get('draft') else None
         from ..storage.outline import is_outline
-        result.update(copies_prose=material.draft is None, kept_comments=len(material.kept),
+        kept, general = material.before(verdict.discrepancies, view.story.language)
+        result.update(copies_prose=material.draft is None, kept_comments=len(kept), kept_general=general,
                       draft_newer=bool(draft and material.draft is None and not is_outline(draft) and draft.created_at > material.prose.created_at),
                       lost_comments=[{'instruction': c.instruction, 'quote': c.anchor.display_quote} for c in material.lost])
     result['items'] = [{'index': index, 'text': item.text, 'quote': item.quote, 'place': place}
@@ -181,5 +188,5 @@ def fix_plan(repo, scene_id: str, link: str, fingerprint: str | None = None) -> 
         from ..characters.extract_plan import NO_BUDGET_LIMIT
         result['reason'] = NO_BUDGET_LIMIT
     if result['reason'] is None:
-        result.update(ready=True, plan_fingerprint=_fingerprint(view, scene, verdict, material, result['model']))
+        result.update(ready=True, plan_fingerprint=plan_digest(view, scene, verdict, material, result['model']))
     return result

@@ -529,6 +529,8 @@ def execute_stage(
             attempt.state='needs_review'
             from .link_fix import REVIEW_BRIEF
             attempt.error=REVIEW_BRIEF if ref.brief_fix else 'Суттєві зміни потребують рішення автора'
+            if ref.brief_fix and repo.get_scene(scene_id).heads.get('brief')!=context.fragments['brief_fix_source_id']:
+                attempt.state,attempt.error='alternative',None  # the author changed the brief during the call
             return repo.save_attempt(attempt)
         repo.save_attempt(attempt)
         return repo.commit_stage_result(attempt.id,ref,context.scene_revision)

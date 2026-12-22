@@ -45,7 +45,8 @@
         "tests/web/test_link_fix_api.py::test_refusals_of_the_start",
         "tests/web/test_link_fix_api.py::test_a_refusal_speaks_the_language_of_the_page",
         "tests/web/test_link_fix_api.py::test_the_memory_link_has_no_fix",
-        "tests/web/test_link_fix_api.py::test_the_chat_cannot_start_a_fix"
+        "tests/web/test_link_fix_api.py::test_the_chat_cannot_start_a_fix",
+        "tests/application/test_link_fix_prose.py::test_a_change_during_the_start_writes_nothing"
       ]
     },
     {
@@ -63,7 +64,8 @@
         "tests/authoring/test_fix_notes.py::test_the_limits_are_those_of_the_comments",
         "tests/application/test_link_fix_prose.py::test_only_the_chosen_findings_are_written",
         "tests/application/test_link_fix_prose.py::test_comments_of_a_newer_draft_move_and_a_lost_one_needs_consent",
-        "tests/application/test_link_fix_prose.py::test_findings_over_the_limits_are_refused_and_never_cut"
+        "tests/application/test_link_fix_prose.py::test_findings_over_the_limits_are_refused_and_never_cut",
+        "tests/application/test_link_fix_prose.py::test_a_finding_unticked_the_second_time_leaves_the_draft"
       ]
     },
     {
@@ -76,7 +78,9 @@
         "tests/application/test_link_fix_prose.py::test_after_a_refused_queue_the_same_button_adds_nothing_twice",
         "tests/application/test_link_fix_prose.py::test_the_request_carries_the_brief_and_depends_on_it",
         "tests/application/test_link_fix_prose.py::test_a_brief_changed_during_the_rewrite_makes_the_result_an_alternative",
-        "tests/application/test_link_fix_prose.py::test_a_run_whose_finding_is_gone_calls_no_model"
+        "tests/application/test_link_fix_prose.py::test_a_run_whose_finding_is_gone_calls_no_model",
+        "tests/application/test_link_fix_prose.py::test_a_brief_changed_before_the_acceptance_refuses_the_edits",
+        "tests/application/test_link_fix_prose.py::test_the_request_of_an_ordinary_rewrite_is_as_before"
       ]
     },
     {
@@ -93,7 +97,9 @@
         "tests/application/test_link_fix_brief.py::test_the_same_request_returns_its_run_and_a_second_one_is_refused",
         "tests/application/test_link_fix_brief.py::test_the_brief_of_a_story_the_author_writes_is_fixed_too",
         "tests/application/test_link_fix_brief.py::test_other_versions_do_not_name_a_fix",
-        "tests/web/test_link_fix_api.py::test_the_author_accepts_the_fixed_brief"
+        "tests/web/test_link_fix_api.py::test_the_author_accepts_the_fixed_brief",
+        "tests/application/test_link_fix_brief.py::test_a_brief_the_author_wrote_during_the_call_makes_the_fix_an_alternative",
+        "tests/application/test_link_fix_brief.py::test_changes_already_proposed_in_the_current_brief_are_no_change_of_the_fix"
       ]
     },
     {
