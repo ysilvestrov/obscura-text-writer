@@ -5,7 +5,7 @@ This mode helps you rewrite a scene's AI draft in your own words instead of edit
 ## Getting started
 
 1. Open the scene and the **Draft** stage. The draft must be saved.
-2. Click **Rewrite from memory**. A full-screen mode opens.
+2. On the toolbar above the text, click the ghost icon (**Ghost Mode: rewrite from memory**), to the left of the main button. A full-screen mode opens. If the scene's draft is an outline, there is no such icon: the main **Ghost Mode** button opens the mode.
 
 You can also open the mode with a link from a [chat client](mcp.md). The link opens in a new tab and starts the mode for the scene's current draft, the same as the button. If the draft was changed after the chat gave the link, or the scene has an unfinished rewrite of an older draft, the mode does not open and the page explains why: continue or cancel the old rewrite with the button.
 
@@ -29,7 +29,7 @@ Under such a version in the history you see statistics: blocks rewritten and ski
 
 ## Unsaved rewriting
 
-Until you save or cancel, the rewrite is kept in this browser: after closing the tab the button reads **Continue rewriting**. In another browser or after clearing site data the unsaved text is gone. **Cancel rewriting** deletes it after you confirm with **Delete my text**.
+Until you save or cancel, the rewrite is kept in this browser: after closing the tab the tooltip of the ghost icon reads **Ghost Mode: continue rewriting**. In another browser or after clearing site data the unsaved text is gone. **Cancel rewriting** deletes it after you confirm with **Delete my text**.
 
 If the draft changed after you started, the mode warns you: you keep rewriting the version you started from.
 
