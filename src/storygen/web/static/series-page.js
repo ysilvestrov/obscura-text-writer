@@ -102,6 +102,9 @@ function renderSeries(){
 }
 
 async function loadSeries(){view=await api(`/api/series/${seriesId}`);renderSeries()}
+// #598: the submit buttons come disabled in the page: a submit before its handler is the browser's own GET, which drops
+// the typed title. A disabled button stops Enter in the field too.
+const ready=form=>{form.querySelector('button').disabled=false};
 
 function installScreen(){
   page.querySelector('#series-rename').onsubmit=async event=>{
@@ -125,7 +128,7 @@ function installScreen(){
     try{await api(`/api/series/${seriesId}?expected_revision=${view.series.revision}`,{method:'DELETE'});location.href='/series'}
     catch(error){notice(error.message,'error')}
   };
-  loadSeries().catch(error=>notice(error.message,'error'));
+  loadSeries().then(()=>ready(page.querySelector('#series-rename'))).catch(error=>notice(error.message,'error'));
 }
 
 function installIndex(){
@@ -146,6 +149,7 @@ function installIndex(){
       if(asTrial)location.reload();else location.href=`/series/${item.id}`;
     }catch(error){notice(error.message,'error')}
   };
+  ready(form);
   loadList().catch(error=>notice(error.message,'error'));
 }
 
