@@ -37,6 +37,27 @@ test('a saved Codex route falls back to the available ways when the way is switc
   await expect(page.locator('#welcome-key')).toBeVisible();
 });
 
+// #528: «Далі» goes through the same wait as the Claude step's.
+test('«Далі» of the Codex step pressed before the state is read opens the mode',async({page,request})=>{
+  const {record}=await(await request.get('/api/onboarding/state')).json();
+  const saved=await request.put('/api/onboarding/state',{data:{expected_revision:record.revision,step:'codex',route_kind:'codex_chat'}});
+  expect(saved.status()).toBe(200);
+  await config(page,{value:'missing'});
+  const errors=[];page.on('pageerror',error=>errors.push(error.message));
+  let release;const held=new Promise(resolve=>{release=resolve});
+  await page.route('**/api/onboarding/state',async route=>{await held;await route.continue()});
+  try{
+    await page.goto('/welcome');
+    await expect(page.locator('#welcome')).toHaveAttribute('data-step','codex');
+    await page.locator('#welcome-codex-connect').click();
+    await page.locator('#welcome-codex-next').click();
+    release();
+    await expect(page.getByText('Пише Codex',{exact:true})).toBeVisible();
+    await expect(page.locator('#welcome')).toHaveAttribute('data-step','mode');
+    expect(errors).toEqual([]);
+  }finally{release();await page.unrouteAll({behavior:'wait'})}
+});
+
 test('saves the profile and completes a sample with synthetic chat results',async({page,request})=>{
   await config(page,{value:'missing'});
   await page.goto('/welcome');

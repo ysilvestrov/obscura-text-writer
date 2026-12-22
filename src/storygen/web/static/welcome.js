@@ -51,6 +51,9 @@ export function installWelcome({document}){
     if(step==='first')first.draw();
     if(step==='result')first.result();
   }
+  // #528: a step asked for before the first read of the state waits for it; the read's own show() runs first, so the click
+  // wins. The buttons of the top navigation come disabled in the page: only drawNav() knows which steps are reached.
+  const go=step=>state?show(step):initialRead.then(()=>show(step)).catch(failed);
   main.querySelectorAll('[data-goto]').forEach(button=>button.addEventListener('click',()=>show(button.dataset.goto)));
   // Wizard polish #30: only the steps reached so far open; steps 6–7 need the wizard's book.
   // ONBOARDING-WIZARD-S16: only the steps of the way being taken, numbered without gaps.
@@ -75,7 +78,7 @@ export function installWelcome({document}){
   $('welcome-way-chatgpt').addEventListener('click',async()=>{
     try{await putState({step:'codex',route_kind:'codex_chat'});show('codex')}catch(error){failed(error)}
   });
-  const codex=installCodex({document,api,json,state:()=>state,show,refreshWork:async (action,valid)=>{
+  const codex=installCodex({document,api,json,state:()=>state,show:go,refreshWork:async (action,valid)=>{
     const step=main.dataset.step;
     await refresh();
     if(!valid()||step!==main.dataset.step||routeKind(state)!=='codex_chat')return;
@@ -91,7 +94,7 @@ export function installWelcome({document}){
 
   // Step 2 of the Claude way: write Obscura into Claude Desktop's settings; «Далі» always, as Obscura cannot see Claude read it.
   const claude=installClaudeStep({document,api});
-  $('welcome-claude-next').addEventListener('click',()=>show('mode'));
+  $('welcome-claude-next').addEventListener('click',()=>go('mode'));
 
   // Step 2: a new key is checked for free and stored only when OpenRouter accepts it; a key from .env is never replaced.
   function drawKey(){

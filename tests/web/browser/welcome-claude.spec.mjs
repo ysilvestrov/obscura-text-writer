@@ -119,6 +119,46 @@ test('an adult book on the Claude way: the soft warning, import not blocked',asy
   await expect(page.locator('#welcome-manuscript-next')).toBeVisible();
 });
 
+// #528, #569: a click before the first GET of the state opened its step, broke on the missing state, and the read then
+// put the page back on the server's step.
+async function holdState(page){
+  let release;const held=new Promise(resolve=>{release=resolve});
+  await page.route('**/api/onboarding/state',async route=>{await held;await route.continue()});
+  return release;
+}
+test('the step buttons wait for the state, then a click opens the step',async({page,request})=>{
+  await reset(request);
+  await request.post('/test-welcome-first',{data:{state:'extract',route:'claude',rating:1}});
+  const release=await holdState(page);
+  try{
+    await page.goto('/welcome');
+    await expect(page.locator('#welcome')).toHaveAttribute('data-step','first');
+    await expect(page.locator('.welcome-steps button:enabled')).toHaveCount(0);
+    release();
+    await page.locator('[data-goto="manuscript"]').click();
+    await expect(page.locator('#welcome-claude-adult')).toBeVisible();
+    await expect(page.locator('#welcome')).toHaveAttribute('data-step','manuscript');
+  }finally{release();await page.unrouteAll({behavior:'wait'})}
+});
+
+test('«Далі» of the Claude step pressed before the state is read opens the mode',async({page,request})=>{
+  await reset(request);
+  const {record}=await(await request.get('/api/onboarding/state')).json();
+  const saved=await request.put('/api/onboarding/state',{data:{expected_revision:record.revision,step:'claude',route_kind:'claude_chat'}});
+  expect(saved.status()).toBe(200);
+  const errors=[];page.on('pageerror',error=>errors.push(error.message));
+  const release=await holdState(page);
+  try{
+    await page.goto('/welcome');
+    await expect(page.locator('#welcome')).toHaveAttribute('data-step','claude');
+    await page.locator('#welcome-claude-next').click();
+    release();
+    await expect(page.locator('input[name="welcome-mode"][value="chat"]')).toBeChecked();
+    await expect(page.locator('#welcome')).toHaveAttribute('data-step','mode');
+    expect(errors).toEqual([]);
+  }finally{release();await page.unrouteAll({behavior:'wait'})}
+});
+
 // ONBOARDING-WIZARD-S17: steps 6–7 of the Claude way. «Open in Claude» goes to the real route; the test server records the link.
 async function claudeBook(request,state){
   await reset(request);
