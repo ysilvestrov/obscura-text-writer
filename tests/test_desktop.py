@@ -142,17 +142,19 @@ def test_running_server_trusts_only_a_matching_instance(tmp_path, other_program)
     assert not (tmp_path / 'server.json').exists()
 
 
-def test_main_starts_serves_and_cleans_up(tmp_path):
+def test_main_starts_serves_and_cleans_up(tmp_path, monkeypatch):
     data = tmp_path / 'Мої твори'
+    chosen, choose_port = [], desktop.choose_port
+    monkeypatch.setattr(desktop, 'choose_port', lambda: chosen.append(choose_port()) or chosen[-1])
     with Launch(data, '--no-browser') as launch:
         record = json.loads((data / 'server.json').read_text(encoding='utf-8'))
         assert record['url'] == launch.url and info(launch.url)['instance_id'] == record['instance_id']
         assert launch.tray_args == (data, tmp_path / 'Мої твори-backups')
-        port = int(launch.url.rsplit(':', 1)[1])
+        assert [sock.getsockname()[1] for sock in chosen] == [int(launch.url.rsplit(':', 1)[1])]
     assert launch.code == 0 and launch.opened == []
     assert not (data / 'server.json').exists()
-    with socket.socket() as probe:
-        probe.bind(('127.0.0.1', port))                                   # the port is free again
+    # This launch let its port go. Binding the port again would ask about every program: a launch in another worker takes it.
+    assert [sock.fileno() for sock in chosen] == [-1]
     assert launch.url in (data / 'logs' / 'obscura.log').read_text(encoding='utf-8')
 
 
