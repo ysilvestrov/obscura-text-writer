@@ -22,8 +22,9 @@ def kept_dismissals(dismissed: list[DismissedNote], text: str, content_format: s
     return [item for item in kept if (phrase_stands if item.kind == 'repeat' else find_whole)(parts, item.quote)]
 
 
-def new_dismissals(before: list[Comment], after_ids: set[str]) -> list[DismissedNote]:
-    marks: list[NoteMark] = [mark for comment in before if comment.id not in after_ids for mark in comment.marks]
+def new_dismissals(before: list[Comment], after_ids: set[str], fixed: set[str]) -> list[DismissedNote]:
+    """The notes of the removed comments; one the author closed as fixed is not dismissed and may be found again."""
+    marks: list[NoteMark] = [mark for comment in before if comment.id not in after_ids | fixed for mark in comment.marks]
     return [DismissedNote(kind=mark.kind, key=mark.key, quote=mark.quote, title=mark.title) for mark in marks]
 
 

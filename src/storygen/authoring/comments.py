@@ -103,6 +103,15 @@ class DismissedNote(DomainModel):
     title: str = Field(max_length=200)
 
 
+CloseReason=Literal['invalid','fixed']
+
+
+class ClosedComment(DomainModel):
+    """R23-COMMENTS: why the author removed a comment; its text is in the previous revision of the set."""
+    comment_id: str = Field(min_length=1,max_length=128)
+    reason: CloseReason
+
+
 class CommentSet(DomainModel):
     id: str = Field(default_factory=new_id)
     story_id: str
@@ -116,6 +125,7 @@ class CommentSet(DomainModel):
     comments: list[Comment] = Field(default_factory=list,max_length=100)
     # Kept out of the payload while empty: an older build forbids unknown fields.
     dismissed: list[DismissedNote] = Field(default_factory=list,exclude_if=lambda value:not value)
+    closed: list[ClosedComment] = Field(default_factory=list,exclude_if=lambda value:not value)  # by this save only
     created_at: str = Field(default_factory=now)
 
 

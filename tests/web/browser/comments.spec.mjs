@@ -1,12 +1,14 @@
 import {test,expect} from '../../../frontend/browser-test.mjs';
 const activate=locator=>test.info().project.name==='mobile'?locator.tap():locator.click();
 
-async function selectWord(editor,offset=0,end=4){
-  await editor.evaluate((element,{offset,end})=>{
-    element.focus();const text=document.createTreeWalker(element.querySelector('strong'),NodeFilter.SHOW_TEXT).nextNode();
+// `node`: which text node of the bold word; every highlight splits them.
+async function selectWord(editor,offset=0,end=4,node=0){
+  await editor.evaluate((element,{offset,end,node})=>{
+    element.focus();const texts=document.createTreeWalker(element.querySelector('strong'),NodeFilter.SHOW_TEXT);
+    const text=Array.from({length:node+1},()=>texts.nextNode()).at(-1);
     window.getSelection().setBaseAndExtent(text,offset,text,end);
     document.dispatchEvent(new Event('selectionchange'));
-  },{offset,end});
+  },{offset,end,node});
 }
 
 test('fragment popover, general comment, atomic Save, reload and undo',async({page,request})=>{
@@ -72,8 +74,82 @@ test('highlight reopens editable popover; overlapping ranges are blocked',async(
   await activate(editor.locator('.author-comment'));
   await expect(popup).toBeVisible();
   await expect(popup.locator('textarea')).toHaveValue('Перша вказівка.');
-  await popup.getByRole('button',{name:/Видалити коментар|Delete comment/,exact:true}).click();
+  await popup.getByRole('button',{name:/^(Видалити: виправлено|Delete: fixed)$/}).click();
   await expect(editor.locator('.author-comment')).toHaveCount(0);
+});
+
+const WRONG='Видалити: зауваження хибне',FIXED='Видалити: виправлено';
+// A saved draft with comments on the first and the third letter of the bold word; the draft is open.
+async function twoComments(page,request){
+  const fixture=await(await request.post('/test-fixture')).json();
+  await page.goto(`/stories/${fixture.story_id}`);
+  await page.locator('#mode-tabs [data-mode="draft"]').click();
+  await activate(page.locator('[data-ui-locale="uk"]'));
+  const editor=page.locator('.rich-text-surface .ProseMirror'),popup=page.locator('#author-comment-popover');
+  await expect(editor).toHaveAttribute('contenteditable','true');
+  for(const [start,text] of [[2,'Другий.'],[0,'Перший.']]){
+    await selectWord(editor,start,start+1);
+    await activate(page.getByRole('button',{name:'Коментувати',exact:true}));
+    await popup.locator('textarea').fill(text);
+    await popup.getByRole('button',{name:'Зберегти коментар',exact:true}).click();
+  }
+  await page.locator('#save-text').click();
+  await expect(page.locator('#save-state')).toHaveText('Збережено');
+  const url=`/api/scenes/${fixture.scene_id}/comments`,read=async()=>(await(await request.get(url)).json()).comment_set;
+  return {fixture,editor,popup,read,ids:(await read()).comments.map(comment=>comment.id)};
+}
+
+test('a comment is closed as wrong or as fixed, and the reason waits for a save that succeeds',async({page,request})=>{
+  const {fixture,editor,popup,read,ids}=await twoComments(page,request),bodies=[];
+  await page.route(`**/api/scenes/${fixture.scene_id}/draft`,async route=>{
+    bodies.push(route.request().postDataJSON().closed_comments);
+    if(bodies.length===1)await route.fulfill({status:500,json:{detail:'Збій'}});else await route.continue();
+  });
+  await activate(editor.locator('.author-comment').first());
+  await expect(popup.locator('.comment-close-help')).toHaveText('✕ — зауваження хибне, ✓ — виправлено. Обидві кнопки прибирають коментар.');
+  const tops=await popup.locator('.comment-close').evaluateAll(buttons=>buttons.map(button=>button.getBoundingClientRect().top));
+  expect(tops[0]).toBe(tops[1]);
+  await popup.screenshot({path:test.info().outputPath('comment-close.png')});
+  await activate(popup.getByRole('button',{name:WRONG,exact:true}));
+  await expect(popup).toBeHidden();
+  await expect(editor).toBeFocused();
+  await activate(editor.locator('.author-comment'));
+  await popup.getByRole('button',{name:FIXED,exact:true}).focus();
+  await page.keyboard.press('Enter');
+  await expect(editor.locator('.author-comment')).toHaveCount(0);
+  await page.locator('#save-text').click();
+  await expect(page.locator('#notice')).toContainText('Збій');
+  await expect(page.locator('#save-text')).toBeEnabled();
+  await page.locator('#save-text').click();
+  await expect(page.locator('#save-state')).toHaveText('Збережено');
+  const reasons={[ids[0]]:'invalid',[ids[1]]:'fixed'};
+  expect(bodies).toEqual([reasons,reasons]);
+  expect((await read()).closed).toEqual([{comment_id:ids[0],reason:'invalid'},{comment_id:ids[1],reason:'fixed'}]);
+  await page.locator('#author-general').fill('Далі.');
+  await page.locator('#save-text').click();
+  await expect.poll(()=>bodies.length).toBe(3);
+  expect(bodies[2]).toBeUndefined();
+});
+
+test('a comment closed before its first save is not sent, and a new one has nothing to close',async({page,request})=>{
+  const {fixture,editor,popup}=await twoComments(page,request);
+  await selectWord(editor,0,1,1);
+  await activate(page.getByRole('button',{name:'Коментувати',exact:true}));
+  await expect(popup).toBeVisible();
+  for(const name of [WRONG,FIXED])await expect(popup.getByRole('button',{name,exact:true})).toBeHidden();
+  await expect(popup.locator('.comment-close-help')).toBeHidden();
+  await popup.locator('textarea').fill('Третій.');
+  await popup.getByRole('button',{name:'Зберегти коментар',exact:true}).click();
+  await activate(page.locator('[data-ui-locale="en"]'));
+  await activate(editor.locator('.author-comment').nth(1));
+  await expect(popup.locator('textarea')).toHaveValue('Третій.');
+  await expect(popup.getByRole('button',{name:'Delete: the note is wrong',exact:true})).toHaveAttribute('title','Delete: the note is wrong');
+  await activate(popup.getByRole('button',{name:'Delete: fixed',exact:true}));
+  await expect(editor.locator('.author-comment')).toHaveCount(2);
+  await page.locator('#author-general').fill('Далі.');
+  const sent=page.waitForRequest(`**/api/scenes/${fixture.scene_id}/draft`);
+  await page.locator('#save-text').click();
+  expect((await sent).postDataJSON().closed_comments).toBeUndefined();
 });
 
 test('unsaved origin proof, reattachment and locale preserve author input',async({page,request})=>{

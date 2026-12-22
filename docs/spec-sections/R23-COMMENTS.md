@@ -5,6 +5,8 @@
 
 Погоджені межі SHALL бути явними:100 фрагментних коментарів,8000 символів інструкції,12000 general,50000 сумарних instruction/general символів; duplicate IDs та порожні інструкції відхиляються. Pending anchors не оголошуються чинними через збіг цитати у новому тексті. Для needs_review origin SHALL зберігати старий version ID/hash/format або immutable raw source proof blob, якщо початковий коментар створено на ще не збереженому тексті. Blob path stories/{story}/c/{key}.txt має короткий детермінований32-hex ключ SHA-256(scene ID + full source SHA) для Windows; читання перевіряє namespace й повний SHA, колізія дає помилку, не overwrite. Input origin_source містить raw text/format лише при явному Save, не зберігається в SQL JSON; там лише origin reference. Proof межі160000 символів на source/1млн унікального source text на Save. Історичні origin quotes перевіряються проти їхнього власного джерела, не нового head.
 
+Збереження чернетки автором SHALL записувати, чому він прибрав коментар: `closed_comments` запиту (id → `invalid` | `fixed`, до 100) стає `CommentSet.closed` лише для коментарів попередньої ревізії, яких у новій немає; решта id оминається. Текст закритого коментаря лишається в попередній ревізії, а в наступні `closed` не переноситься й порожнім не пишеться. Невідома причина або причини без набору коментарів → 422; із запиту моста причини не записуються.
+
 Міграція004 створює authoring_comment_sets з FK story/scene/source version і unique(scene,material_kind,revision); SQL triggers забороняють UPDATE/DELETE історії. Поточний набір — найбільша revision. Приватний SQL належить storage/comment_store.py; Repository надає get_comment_set/get_comment_state/save_draft_with_comments. GET /api/scenes/{id}/comments?material=draft повертає узгоджений read snapshot source/notes/revision/fingerprint/source_matches_current; інші material у MVP не підтримуються. Старий текстовий Save не переприв’язує коментарів. Коментарі показуються панеллю R23-ANNOTATION-UI; збереження не викликає модель.
 
 Read-only fsck SHALL підтримувати схеми2/3/4 без міграції; для4 перевіряти SQL/payload ownership, revision history, source SHA/format, ranges/quotes/limits, origin refs/blobs та їхні хеші. Cold backup/restore SHALL включати history/proof blobs через чинний verified inventory. Orphan blob після rollback лишається діагностованим R-02 orphan, не чинним коментарем. Production міграція004 — лише після безпечного restart й перевіреного cold backup.
@@ -26,3 +28,7 @@ GIVEN справжній каталог схеми3 або4 з history
 WHEN Repository застосовує004 або спробувано UPDATE/DELETE comment-set row
 THEN старі payload не переписуються, база переходить у4, а history mutation відхиляється; read-only перевірка не мігрує каталог.
 
+#### Scenario: R23-COMMENTS-S04 — Причина закриття
+GIVEN збережений коментар чернетки
+WHEN автор прибирає його як хибний або виправлений і зберігає чернетку
+THEN нова ревізія називає цей коментар і причину один раз, конфлікт не пише нічого, а чужа причина, 101 запис або запит моста причини не додають.

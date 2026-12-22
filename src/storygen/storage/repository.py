@@ -27,10 +27,10 @@ class Repository:
         from .comment_store import get_comment_set
         return get_comment_set(self,scene_id,id)
 
-    def save_draft_with_comments(self,scene_id,text,content_format,expected_revision,expected_comments_revision,payload,*,expected_source_version_id,editor_import=None,attempt_factory=None,literary=None,author_save=False):
+    def save_draft_with_comments(self,scene_id,text,content_format,expected_revision,expected_comments_revision,payload,*,expected_source_version_id,editor_import=None,attempt_factory=None,literary=None,author_save=False,closed=None):
         from .comment_store import save_draft_with_comments
         return save_draft_with_comments(self,scene_id,text,content_format,expected_revision,expected_comments_revision,payload,expected_source_version_id=expected_source_version_id,
-                                        editor_import=editor_import,attempt_factory=attempt_factory,literary=literary,author_save=author_save)
+                                        editor_import=editor_import,attempt_factory=attempt_factory,literary=literary,author_save=author_save,closed=closed)
 
     def rename_story(self,story_id,title,expected_revision):
         from .authoring import rename_story

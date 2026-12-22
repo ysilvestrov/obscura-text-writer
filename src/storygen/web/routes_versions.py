@@ -11,7 +11,7 @@ from ..memory.service import memory_before, validate_memory
 from ..memory.service import save_scene_memory
 from ..generation.models import WritersBrief
 from ..domain import RevisionConflict
-from ..authoring.comments import CommentPayload
+from ..authoring.comments import CloseReason,CommentPayload
 from pydantic import Field,model_validator
 
 router=APIRouter()
@@ -37,6 +37,7 @@ class ProseTextChange(AuthorTextChange):
 
 class DraftChange(AuthorTextChange):
     comment_set: CommentPayload | None = None
+    closed_comments: dict[str,CloseReason] = Field(default_factory=dict,max_length=100)  # why the author removed a comment
     external_origin: ExternalOrigin | None = None
     expected_context_fingerprint: str | None = Field(default=None,pattern=r'^[0-9a-f]{64}$')
     expected_comments_revision: int | None = Field(default=None,ge=0)
@@ -50,7 +51,7 @@ class DraftChange(AuthorTextChange):
     def notes_cas(self):
         if self.comment_set is not None and (self.expected_comments_revision is None or 'expected_source_version_id' not in self.model_fields_set):
             raise ValueError('Коментарі потребують ревізії та джерела')
-        if self.comment_set is None and (self.expected_comments_revision is not None or self.expected_source_version_id is not None):
+        if self.comment_set is None and (self.expected_comments_revision is not None or self.expected_source_version_id is not None or self.closed_comments):
             raise ValueError('Немає набору коментарів')
         if self.comment_set is not None and (self.external_origin is not None or self.expected_context_fingerprint is not None):
             raise ValueError('Чернетка із зовнішнього клієнта не зберігається разом із коментарями')
@@ -237,7 +238,7 @@ def manual_draft(scene_id: str,body: DraftChange,request: Request):
         repo=request.app.state.repo
         format=body.content_format or (repo.get_version(body.expected_source_version_id).content_format if body.expected_source_version_id else 'plain')
         return repo.save_draft_with_comments(scene_id,body.text,format,body.expected_revision,body.expected_comments_revision,body.comment_set,expected_source_version_id=body.expected_source_version_id,
-            author_save=not from_bridge(request))  # LITERARY-EDITOR: only the author dismisses a note
+            closed=body.closed_comments,author_save=not from_bridge(request))  # LITERARY-EDITOR: only the author dismisses a note
     read={'expected_draft_version_id':body.expected_draft_version_id} if 'expected_draft_version_id' in body.model_fields_set else {}
     ref=save_manual_draft(request.app.state.repo,scene_id,body.text,body.expected_revision,body.content_format,external_origin=body.external_origin,expected_context_fingerprint=body.expected_context_fingerprint,restored_from_version_id=body.restored_from_version_id,**read)
     return {'version':ref,'scene':request.app.state.repo.get_scene(scene_id)}

@@ -2,7 +2,7 @@
 import hashlib
 from dataclasses import dataclass,field
 
-from ..authoring.comments import CommentPayload,CommentSet,Comment,CommentOrigin,validate_comment_set,comment_fingerprint
+from ..authoring.comments import ClosedComment,CommentPayload,CommentSet,Comment,CommentOrigin,validate_comment_set,comment_fingerprint
 from ..domain import RevisionConflict,VersionRef,new_id
 from ..markdown_document import source_range_text
 
@@ -103,7 +103,7 @@ def _same_notes(left,right):
     return left is not None and left.model_dump(include=keys)==right.model_dump(include=keys)
 
 
-def save_draft_with_comments(repo,scene_id,text,content_format,expected_revision,expected_comments_revision,payload,*,expected_source_version_id,editor_import=None,attempt_factory=None,literary=None,author_save=False):
+def save_draft_with_comments(repo,scene_id,text,content_format,expected_revision,expected_comments_revision,payload,*,expected_source_version_id,editor_import=None,attempt_factory=None,literary=None,author_save=False,closed=None):
     """`editor_import` marks a new draft version (IMPORT-DOCX). `attempt_factory(draft_ref, view)` runs inside the
     transaction after the draft is published, with a ContextView of that transaction; the attempt it returns is
     inserted on the same connection, so draft, comments and attempt are written together or not at all.
@@ -112,7 +112,8 @@ def save_draft_with_comments(repo,scene_id,text,content_format,expected_revision
     A failed transaction deletes the draft blob written for it.
     `literary` is a review of the literary editor (LITERARY-EDITOR); any other save keeps the marks of a comment only while
     its text is unchanged. `author_save` — the author saves in the interface: a deleted note whose quote still stands
-    becomes dismissed; every writer carries the dismissed notes on."""
+    becomes dismissed; every writer carries the dismissed notes on. `closed` — why the author removed a comment, by its ID:
+    a note closed as fixed is not dismissed; IDs that were not saved before, or are still there, are left out."""
     if not text.strip():raise ValueError('Чернетка не може бути порожньою')
     if content_format not in {'plain','markdown'}:raise ValueError('Невідомий формат авторського тексту')
     payload=CommentPayload.model_validate(payload.model_dump() if isinstance(payload,CommentPayload) else payload)
@@ -132,8 +133,10 @@ def save_draft_with_comments(repo,scene_id,text,content_format,expected_revision
         return old.marks if old is not None and old.instruction==comment.instruction else []
     comments=_resolve_comments(repo,scene,previous_ref,payload,marks)
     from .literary_store import kept_dismissals,new_dismissals
+    remaining={comment.id for comment in comments}
+    closings=[ClosedComment(comment_id=id,reason=closed[id]) for id in before if id in closed and id not in remaining] if closed and author_save else []
     dismissed=kept_dismissals([*(prior.dismissed if prior else []),
-        *(new_dismissals(prior.comments,{comment.id for comment in comments}) if prior and author_save else [])],text,content_format)
+        *(new_dismissals(prior.comments,remaining,{item.comment_id for item in closings if item.reason=='fixed'}) if prior and author_save else [])],text,content_format)
     copy_of=literary.copy_of if literary is not None else None
     same_text=previous_ref is not None and previous_ref.content_format==content_format and repo.read_text(previous_ref.id)==text
     changed=not same_text or editor_import is not None or copy_of is not None
@@ -150,7 +153,7 @@ def save_draft_with_comments(repo,scene_id,text,content_format,expected_revision
         repo.files.write(ref.relative_path,raw)
     try:
         notes=_publish(repo,scene,scene_id,ref,previous_ref,changed,same_text,expected_revision,expected_source_version_id,
-                       expected_comments_revision,payload,comments,dismissed,editor_import,literary,attempt_factory)
+                       expected_comments_revision,payload,comments,dismissed,closings,editor_import,literary,attempt_factory)
     except BaseException:
         if changed:  # the version was never registered: an unlisted blob would fail fsck and every backup (orphan_blob)
             try:repo.files.resolve(ref.relative_path).unlink(missing_ok=True)
@@ -165,7 +168,7 @@ def _pending_editor_import(db,scene_id):
 
 
 def _publish(repo,scene,scene_id,ref,previous_ref,changed,same_text,expected_revision,expected_source_version_id,
-             expected_comments_revision,payload,comments,dismissed,editor_import,literary,attempt_factory):
+             expected_comments_revision,payload,comments,dismissed,closings,editor_import,literary,attempt_factory):
     with repo.db.connection() as db:
         db.execute('BEGIN IMMEDIATE')
         current=repo._active_scene(db,scene_id);repo._active_story(db,current.story_id)
@@ -192,7 +195,7 @@ def _publish(repo,scene,scene_id,ref,previous_ref,changed,same_text,expected_rev
                 invalidate_in_transaction(repo,db,[previous_ref.id],exclude=[ref.id])
             repo._touch_story(db,current.story_id)
         notes=CommentSet(story_id=scene.story_id,scene_id=scene.id,revision=expected_comments_revision+1,
-            source_version_id=ref.id,source_sha256=ref.sha256,content_format=ref.content_format,general=payload.general,comments=comments,dismissed=dismissed)
+            source_version_id=ref.id,source_sha256=ref.sha256,content_format=ref.content_format,general=payload.general,comments=comments,dismissed=dismissed,closed=closings)
         if _same_notes(latest,notes):notes=latest
         elif latest is None and not notes.general and not notes.comments and not notes.dismissed:notes=None
         else:_insert_comment_set(db,notes)
