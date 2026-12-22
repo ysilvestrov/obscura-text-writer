@@ -82,6 +82,7 @@
       "scope": "Корінь стендів поза C:\\tmp. Перевірка зазначеного сценарію; не є доказом усієї вимоги.",
       "tests": [
         "tests/test_bench_paths.py::test_root_inside_tmp_is_refused",
+        "tests/test_bench_paths.py::test_root_inside_tmp_is_refused_after_a_transient_realpath_error",
         "tests/test_bench_paths.py::test_default_root_is_work_bench",
         "tests/test_bench_paths.py::test_env_overrides_root",
         "tests/test_bench_paths.py::test_stands_use_bench_root",

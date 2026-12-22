@@ -6,6 +6,7 @@ import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'scripts'))
 import bench_paths  # noqa: E402
+from tests.realpath_replay import transient_once  # noqa: E402
 
 WINDOWS_ONLY = pytest.mark.skipif(sys.platform != 'win32', reason='значення з диском C: лише для Windows')
 
@@ -38,6 +39,21 @@ def test_env_overrides_root(monkeypatch):
 def test_root_inside_tmp_is_refused(monkeypatch, value):
     monkeypatch.setenv(bench_paths.ENV, value)
     with pytest.raises(ValueError):
+        bench_paths.bench_root()
+
+
+@pytest.mark.req('DEV-TMP')
+@WINDOWS_ONLY
+@pytest.mark.parametrize('failed_check', [1, 2], ids=['root', 'tmp'])
+def test_root_inside_tmp_is_refused_after_a_transient_realpath_error(tmp_path, monkeypatch, failed_check):
+    """#510: realpath leaves the \\\\?\\ prefix when its second check fails once; the root then looked like it lay outside TMP."""
+    tmp = Path(bench_paths.os.path.realpath(tmp_path))
+    root = tmp / 'bench'
+    root.mkdir()
+    monkeypatch.setattr(bench_paths, 'TMP', tmp)
+    monkeypatch.setenv(bench_paths.ENV, str(root))
+    transient_once(monkeypatch, at=failed_check)
+    with pytest.raises(ValueError, match='Корінь стендів не може лежати'):
         bench_paths.bench_root()
 
 
