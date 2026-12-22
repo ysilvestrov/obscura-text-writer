@@ -1,8 +1,10 @@
 """MANUSCRIPT-IMPORT: the preview service, the kept temp file, the memory-fit estimate and the edition limits."""
 import json
 import os
+import threading
 import time
 from datetime import datetime, timedelta, timezone
+from pathlib import Path
 
 import pytest
 
@@ -108,6 +110,34 @@ def test_discard_removes_file_and_name(tmp_path):
     service.discard(repo, import_id)
     assert kept(tmp_path, import_id) == []
     service.discard(repo, import_id)  # a second cancel is harmless
+
+
+@pytest.mark.parametrize('method, read', [('read_bytes', service.load), ('read_text', service._stored_settings)])
+def test_discard_waits_for_a_read_in_progress(tmp_path, monkeypatch, method, read):
+    """#620: Windows refuses to delete an open file, so a cancel during a paragraph read failed and left the manuscript."""
+    repo = repo_for(tmp_path)
+    import_id = service.preview(repo, BOOK, 'book.md', SETTINGS).import_id
+    failures, waited = [], []
+
+    def cancel():
+        try:
+            service.discard(repo, import_id)
+        except OSError as error:
+            failures.append(error)
+    canceller = threading.Thread(target=cancel)
+    original = getattr(Path, method)
+
+    def slow_read(path, *args, **kwargs):
+        monkeypatch.setattr(Path, method, original)
+        with path.open('rb'):
+            canceller.start()
+            canceller.join(timeout=0.5)
+            waited.append(canceller.is_alive())
+            return original(path, *args, **kwargs)
+    monkeypatch.setattr(Path, method, slow_read)
+    read(repo, import_id)
+    canceller.join(timeout=10)
+    assert (waited, failures, kept(tmp_path, import_id)) == ([True], [], [])
 
 
 def test_temp_dir_outside_backup_and_fsck(tmp_path):
