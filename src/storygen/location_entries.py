@@ -35,6 +35,8 @@ class EntrySource(DomainModel):
     # is (the scene's prose or plan); the defaults are not written, so old payloads stay as they were.
     by: Literal['memory','model'] = Field(default='memory',exclude_if=lambda value: value=='memory')
     kind: Literal['prose','plan'] = Field(default='prose',exclude_if=lambda value: value=='prose')
+    # The scene says only a part of the entry's text (`is_part`): such a source alone does not keep an entry.
+    partial: bool = Field(default=False,exclude_if=lambda value: not value)
 
 
 class LocationEntry(DomainModel):
@@ -76,6 +78,32 @@ def norm(text: str) -> str:
     text=unicodedata.normalize('NFC',text or '')
     text=re.sub(r'[‐-―−-]','-',text);text=re.sub(r"[’ʼ'`]","'",text);text=re.sub(r'[«»„“”"*_#]','',text)
     return re.sub(r'\s+',' ',text).strip().strip(' .…').lower()
+
+
+# A text with one of these is never a part of another, nor has parts: «білі» does not repeat «не білі».
+_NEGATIONS = frozenset({'не','ні','без','крім','окрім','not','no','without','except'})
+
+
+def words(text: str) -> list[str]:
+    return re.findall(r'\w+',norm(text))
+
+
+def _spans(part: str, whole: str) -> list[range]:
+    """Where the words of `part` stand in a row in `whole`; nothing for a text without words or with a negation."""
+    a,b=words(part),words(whole)
+    if not a or _NEGATIONS.intersection(a) or _NEGATIONS.intersection(b):return []
+    return [range(n,n+len(a)) for n in range(len(b)-len(a)+1) if b[n:n+len(a)]==a]
+
+
+def is_part(part: str, whole: str) -> bool:
+    """The words of `part` stand in `whole` in a row and in the same order, and neither text has a negation."""
+    return bool(_spans(part,whole))
+
+
+def covers(parts: Sequence[str], whole: str) -> bool:
+    """Every text is a part of `whole`, and together they hold all of its words."""
+    spans=[_spans(part,whole) for part in parts]
+    return bool(spans) and all(spans) and {n for found in spans for span in found for n in span}==set(range(len(words(whole))))
 
 
 def anchor_position(entry: LocationEntry, positions: Mapping[str,int]) -> int | None:

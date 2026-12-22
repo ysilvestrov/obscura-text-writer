@@ -277,9 +277,9 @@ def test_other_aspect_same_as_naming_a_general_entry_falls_through_to_the_text_m
 
 def test_later_items_see_entries_added_by_earlier_ones():
     outcome=run([card('kitchen')],[item('світла плитка'),item('Світла плитка.',quote='плитка'),item('лінолеум')])
-    assert rows(outcome.cards)==[('kitchen','le_1','floor','світла плитка','memory','s3',[('s3','світла плитка')])]
-    assert conflict_rows(outcome.cards)==[('kitchen','lc_2','floor','le_1','лінолеум','світла плитка','s3','memory','open')]
-    assert counts(outcome)==(1,1,1,0,0)
+    assert rows(outcome.cards)==[('kitchen','le_1','floor','світла плитка; лінолеум','memory','s3',[('s3','світла плитка')])]
+    assert conflict_rows(outcome.cards)==[]
+    assert (counts(outcome),outcome.added_ids)==((2,1,0,0,0),['le_1'])
 
 
 @pytest.mark.parametrize('dropped',[
@@ -908,3 +908,132 @@ def test_a_silent_old_conflict_reopens_the_scenes_of_its_place():
 def test_after_a_reorder_the_scene_that_is_now_earliest_leads_the_conflict():
     cards,_=live_conflicts([lino_card(told('s3',[src('s5')]))],{**POS,'s5':-1},lambda scene_id,quote:True,watchers={})
     assert says(cards)==[('lc_t','s5',['s3'])]
+
+
+# ---------------------------------------------------------------- two areas and a part of a text (stale setting, §5)
+
+def part(scene):
+    return EntrySource(scene_id=scene,quote='світла плитка',partial=True)
+
+
+def full(scene):
+    return EntrySource(scene_id=scene,quote='світла плитка')
+
+
+def ground(text,*sources,id='le_g',origin='memory',scene=None):
+    return LocationEntry(id=id,aspect='floor',text=text,origin=origin,sources=list(sources),
+                         availability='from_scene' if sources else 'timeless',
+                         available_from_scene_id=sources[0].scene_id if sources else None)
+
+
+def held(cards):
+    """(id, text, [(scene, whether it says only a part)]) of every entry."""
+    return [(e.id,e.text,[(s.scene_id,s.partial) for s in e.sources]) for c in cards for e in c.entries]
+
+
+def floors(*texts):
+    return [item(text) for text in texts]
+
+
+def test_a_text_against_an_entry_that_was_there_is_still_a_conflict():
+    outcome=rerun([card('kitchen',[ground('гравій',full('s1'))])],'s3',floors('трава'))
+    assert (held(outcome.cards),says(outcome.cards))==([('le_g','гравій',[('s1',False)])],[('lc_1','s3',[])])
+
+
+def test_a_joined_text_of_300_characters_is_kept_and_one_more_is_a_conflict():
+    fits=rerun([card('kitchen')],'s3',floors('а'*100,'б'*198))
+    over=rerun([card('kitchen')],'s3',floors('а'*100,'б'*199))
+    assert held(fits.cards)==[('le_1','а'*100+'; '+'б'*198,[('s3',False)])]
+    assert (held(over.cards),[c.text for c in over.cards[0].conflicts])==([('le_1','а'*100,[('s3',False)])],['б'*199])
+
+
+def test_a_text_the_author_decided_on_is_not_joined():
+    kept=told('s1',status='kept',text='трава',entry_id='gone')
+    outcome=rerun([card('kitchen',(),[kept])],'s3',floors('гравій','трава'))
+    assert (held(outcome.cards),outcome.cards[0].conflicts)==([('le_1','гравій',[('s3',False)])],[kept])
+
+
+def test_the_pass_neither_joins_nor_takes_a_part_for_a_repeat():
+    items=[PlaceItem(place='l1',aspect='floor',text=text,quote='світла плитка',scene='s3') for text in ('гравій; трава','трава','мох')]
+    outcome=propose_setting([card('kitchen')],'s3',POS,{'prose':PROSE,'plan':''},{'l1':'kitchen'},{},items,ids())
+    assert (held(outcome.cards),[c.text for c in outcome.cards[0].conflicts])==([('le_1','гравій; трава',[('s3',False)])],['трава','мох'])
+
+
+@pytest.mark.parametrize('text,sources',[
+    ('трава',[('s1',False),('s3',True)]),                   # a part
+    ('Гравій — трава на березі',[('s1',False),('s3',False)]),   # the same words, another punctuation
+],ids=['part','same_words'])
+def test_a_part_of_the_entry_is_a_repeat(text,sources):
+    outcome=rerun([card('kitchen',[ground('гравій; трава на березі',full('s1'))])],'s3',floors(text))
+    assert (held(outcome.cards),counts(outcome))==([('le_g','гравій; трава на березі',sources)],(0,1,0,0,0))
+
+
+@pytest.mark.parametrize('old,new',[
+    ('трава','трава на березі'),            # more detailed
+    ('гравій; трава на березі','гравій на березі'),   # not in a row
+    ('білі, не чорні','чорні, не білі'),
+    ('плитка без візерунка','плитка'),
+    ('tile, not wood','wood'),
+    ('гравій','—'),                         # no words
+])
+def test_what_is_not_a_part_is_a_conflict(old,new):
+    outcome=rerun([card('kitchen',[ground(old,full('s1'))])],'s3',floors(new))
+    assert (held(outcome.cards),counts(outcome))==([('le_g',old,[('s1',False)])],(0,0,1,0,0))
+
+
+def test_a_part_changes_no_entry_of_the_author():
+    cards=[card('kitchen',[ground('гравій; трава',origin='author')])]
+    outcome=rerun(cards,'s3',floors('трава'))
+    assert (outcome.cards,counts(outcome))==(cards,(0,1,0,0,0))
+
+
+def test_an_entry_without_a_full_source_goes_and_the_scenes_of_its_parts_run_again():
+    outcome=rerun([card('kitchen',[ground('гравій; трава',full('s1'),part('s4'),part('s3'))])],'s1',[])
+    assert (held(outcome.cards),outcome.reopened_scene_ids)==([],['s4','s3'])
+
+
+def test_a_scene_that_leaves_takes_the_entry_only_parts_are_left_of():
+    cards,reopened=leave([card('kitchen',[ground('гравій; трава',full('s1'),part('s4'))])],'s1',[])
+    assert (held(cards),reopened)==([],['s4'])
+
+
+def test_the_full_text_later_makes_the_part_of_the_scene_full():
+    outcome=rerun([card('kitchen',[ground('гравій; трава',full('s1'))])],'s3',floors('трава','мох','гравій; трава'))
+    assert held(outcome.cards)==[('le_g','гравій; трава',[('s1',False),('s3',False)])]
+
+
+# The same answer again changes nothing, whoever else says the entry.
+@pytest.mark.parametrize('texts',[
+    ('гравій','трава на березі'),
+    ('гравій','трава на березі','трава','гравій'),
+    ('плитка без візерунка','дошки'),       # a negation: known by the joining, not by its parts
+    ('а'*100,'б'*199,'в'),                  # the second is over the limit and is a conflict
+],ids=['two','repeated','negation','over_limit'])
+@pytest.mark.parametrize('others',[(),('full',),('part',)],ids=['alone','full','part'])
+def test_the_same_answer_changes_no_joined_entry(texts,others):
+    first=rerun([card('kitchen')],'s1',floors(*texts)).cards
+    kinds={'full':full('s4'),'part':part('s4')}
+    first[0].entries[0].sources.extend(kinds[kind] for kind in others)
+    first[0].conflicts.append(told('s5',text='мармур',entry_id='le_1',id='lc_other'))
+    again=rerun(first,'s1',floors(*texts))
+    assert (again.cards,again.reopened_scene_ids)==(first,[])
+
+
+def test_the_same_part_again_keeps_its_place_among_the_sources():
+    cards=[card('kitchen',[ground('гравій; трава',full('s1'),part('s3'),part('s4'))])]
+    assert rerun(cards,'s3',floors('трава')).cards==cards
+
+
+def test_parts_in_another_order_revive_the_entry():
+    outcome=rerun([card('kitchen',[ground('гравій; трава',full('s1'))])],'s1',floors('трава','гравій'))
+    assert held(outcome.cards)==[('le_g','гравій; трава',[('s1',False)])]
+
+
+def test_one_part_does_not_revive_the_whole_entry():
+    outcome=rerun([card('kitchen',[ground('гравій; трава',full('s1'),part('s4'))])],'s1',floors('гравій'))
+    assert (held(outcome.cards),outcome.reopened_scene_ids)==([('le_1','гравій',[('s1',False)])],['s4'])
+
+
+def test_a_new_area_makes_a_new_joined_entry():
+    outcome=rerun([card('kitchen',[ground('гравій; трава',full('s1'))])],'s1',floors('гравій','трава','мох'))
+    assert held(outcome.cards)==[('le_1','гравій; трава; мох',[('s1',False)])]
