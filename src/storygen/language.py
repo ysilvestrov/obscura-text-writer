@@ -27,7 +27,9 @@ PROMPTS: dict[str, tuple[str, str, frozenset]] = {
     'audit_prose_v1': ('storygen.generation', 'audit_prose', BOTH),
     'audit_memory_v1': ('storygen.generation', 'audit_memory', BOTH),
     'literary_v1': ('storygen.generation', 'literary', BOTH),  # LITERARY-EDITOR
+    'literary_v2': ('storygen.generation', 'literary', BOTH),
     'literary_book_v1': ('storygen.generation', 'literary_book', BOTH),  # LITERARY-EDITOR: the whole book at once
+    'literary_book_v2': ('storygen.generation', 'literary_book', BOTH),
     'assisted_writer_v1': ('storygen.generation', 'assisted_writer', BOTH),
     'publication_metadata_v1': ('storygen.generation', 'publication_metadata', BOTH),
     'publication_metadata_v2': ('storygen.generation', 'publication_metadata', BOTH),

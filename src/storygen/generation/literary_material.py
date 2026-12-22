@@ -4,6 +4,8 @@ from typing import Literal
 
 from ..authoring.literary_notes import paragraphs
 from ..storage.literary_store import awaits_author
+from ..memory.story_time import flashback_marked
+from ..scene_plan_template import scene_time
 from ..storage.outline import is_outline
 
 OUTLINE = 'Чинна чернетка — конспект'
@@ -12,6 +14,8 @@ PENDING = 'Спершу вирішіть пропозицію правок ці�
 UNREADABLE = 'У тексті сцени є місце, через яке до нього не можна прив’язати коментарі, наприклад нерозривний пробіл на початку абзацу'
 
 Head = Literal['draft', 'prose']
+TIME = {'uk': {'both': '{start} — {end}', 'start': 'від {start}', 'end': 'до {end}', 'flashback': ' (спогад)'},
+        'en': {'both': '{start} — {end}', 'start': 'from {start}', 'end': 'until {end}', 'flashback': ' (flashback)'}}
 
 
 @dataclass(frozen=True)
@@ -23,6 +27,18 @@ class WorkingText:
     version_id: str
     content_format: str
     source: str
+    time: str = ''  # when the scene happens by its plan; never a part of `source`
+
+
+def _time(scene, language: str) -> str:
+    """The author's own words about the time of the scene; '' without them, whatever the flashback flag says."""
+    found = scene_time(scene.beats)
+    if found is None:
+        return ''
+    start, end = found
+    words = TIME[language]
+    text = words['both' if start and end else 'start' if start else 'end'].format(start=start, end=end)
+    return text + words['flashback'] if scene.flashback and not flashback_marked(scene.beats) else text
 
 
 def _heads(view, scene) -> dict[Head, object]:
@@ -46,7 +62,8 @@ def working_text(view, scene, source: Head | None = None) -> WorkingText | None:
     if head is None:
         return None
     ref = refs[head]
-    return WorkingText(scene.id, scene.position + 1, scene.title, head, ref.id, ref.content_format, view.read_text(ref.id))
+    return WorkingText(scene.id, scene.position + 1, scene.title, head, ref.id, ref.content_format, view.read_text(ref.id),
+                       _time(scene, view.get_story(scene.story_id).language))
 
 
 def skip_reason(repo, view, scene, source: Head | None = None) -> str | None:

@@ -11,11 +11,11 @@ from .literary_material import NO_TEXT, working_text
 from .prompts import default_prompt
 
 LABELS = {
-    'uk': {'earlier': 'ПОПЕРЕДНІ СЦЕНИ', 'target': 'СЦЕНА ДЛЯ ПЕРЕВІРКИ', 'scene': '=== СЦЕНА {number}. {title} ===',
+    'uk': {'earlier': 'ПОПЕРЕДНІ СЦЕНИ', 'target': 'СЦЕНА ДЛЯ ПЕРЕВІРКИ', 'scene': '=== СЦЕНА {number}. {title} ===', 'time': 'Час за планом: {time}',
            'dropped': 'Пропущено попередніх сцен: {count}.', 'memory': ' Пам’ять про них:\n{text}',
            'dismissed': 'ВІДХИЛЕНІ ЗАУВАГИ (автор лишив ці місця; не повторюй)', 'quote': '- {title}: «{quote}»',
            'book': 'КНИГА ДЛЯ ПЕРЕВІРКИ', 'known': 'ВЖЕ ЗНАЙДЕНІ ЗАУВАГИ (не повторюй)', 'known_quote': '- сцена {number}, {title}: «{quote}»'},
-    'en': {'earlier': 'EARLIER SCENES', 'target': 'SCENE TO REVIEW', 'scene': '=== SCENE {number}. {title} ===',
+    'en': {'earlier': 'EARLIER SCENES', 'target': 'SCENE TO REVIEW', 'scene': '=== SCENE {number}. {title} ===', 'time': 'Time by the plan: {time}',
            'dropped': 'Earlier scenes left out: {count}.', 'memory': ' Memory of them:\n{text}',
            'dismissed': 'DISMISSED NOTES (the author kept these places; do not repeat)', 'quote': '- {title}: “{quote}”',
            'book': 'BOOK TO REVIEW', 'known': 'NOTES ALREADY FOUND (do not repeat)', 'known_quote': '- scene {number}, {title}: “{quote}”'},
@@ -26,6 +26,7 @@ FOR_CHAT = {
 У матеріалі лише сцена для перевірки; попередніх сцен у ньому немає. Їх перелічено в earlier_scenes завдання.
 - Перевіряєш кілька сцен — іди ними по порядку й тримай уже прочитані в розмові.
 - Перевіряєш одну сцену — спершу прочитай попередні: get_scene_text(scene_id, material) з earlier_scenes.
+- time в earlier_scenes — час цієї сцени за планом; читач його не бачить.
 - Кожна заувага має цитату зі сцени для перевірки: коментарі стають лише в ній. Цитата з іншої сцени лишається в тексті коментаря.
 - Повтори фраз між сценами Obscura знаходить сама; не пиши зауваг лише про них.
 - Відповідь — повний список зауваг цієї сцени: кожне збереження замінює попереднє. Щоб виправити цитату, візьми завдання знову й надішли всі зауваги, а не лише виправлену.
@@ -35,6 +36,7 @@ FOR_CHAT = {
 The material holds only the scene to review; the earlier scenes are not in it. They are listed in earlier_scenes of the task.
 - Reviewing several scenes, take them in order and keep the ones you have read in the conversation.
 - Reviewing one scene, read the earlier ones first: get_scene_text(scene_id, material) from earlier_scenes.
+- time in earlier_scenes is the time of that scene by the plan; the reader does not see it.
 - Every note has a quote from the scene to review: comments are written only there. A quote from another scene stays in the text of the comment.
 - Obscura finds phrases repeated between scenes itself; write no notes about them alone.
 - The answer is the full list of notes on this scene: every save replaces the one before. To correct a quote, take the task again and send all the notes, not only the corrected one.
@@ -54,7 +56,8 @@ def _memory(view, story, scene):
 
 
 def _block(labels, text) -> str:
-    return labels['scene'].format(number=text.number, title=text.title) + '\n' + text.source
+    time = [labels['time'].format(time=text.time)] if text.time else []
+    return '\n'.join([labels['scene'].format(number=text.number, title=text.title), *time, text.source])
 
 
 def _dismissed(labels, items) -> list[str]:
