@@ -67,6 +67,13 @@ def test_parse_skips_preamble_and_blank_lines_and_reads_keys_and_labels_without_
 
 
 @pytest.mark.req('LOCATION-ENTRIES')
+def test_parse_reads_the_key_the_new_and_the_old_labels_of_the_floor():
+    text = '## Озеро\nпокриття: гравій\nFloor or ground: gravel\nПокриття підлоги: дошки\nfloor covering: boards\nfloor: tile\n'
+    assert parse_locations(text) == [('Озеро', [
+        ('floor', 'гравій', 2), ('floor', 'gravel', 3), ('floor', 'дошки', 4), ('floor', 'boards', 5), ('floor', 'tile', 6)])]
+
+
+@pytest.mark.req('LOCATION-ENTRIES')
 def test_parse_of_empty_text_and_heading_only():
     assert parse_locations('') == []
     assert parse_locations('## Дім\n') == [('Дім', [])]
@@ -125,7 +132,7 @@ def test_single_aspect_with_other_text_becomes_an_imported_conflict(tmp_path):
     card = cards(repo, story.id)[lid(story.id, 'Дім / кухня')]
     assert card.conflicts[0].entry_id == card.entries[0].id and card.conflicts[0].id.startswith('lc_')
     assert section(build_context(repo, s1.id, 'brief', role()).user_text) == \
-        '— Дім\n— Дім / кухня\n  · покриття підлоги: плитка\n  · меблі: стіл'
+        '— Дім\n— Дім / кухня\n  · покриття: плитка\n  · меблі: стіл'
 
 
 @pytest.mark.req('LOCATION-ENTRIES')

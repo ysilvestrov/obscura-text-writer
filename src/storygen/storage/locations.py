@@ -5,7 +5,7 @@ from pydantic import Field
 
 from ..domain import DomainModel, now
 from ..location_entries import (ASPECTS, ENTRIES_PER_CARD, ENTRY_TEXT_LIMIT, GENERAL_TEXT_LIMIT, SINGLE_ASPECTS,
-                               LocationConflict, LocationEntry, anchor_position, kept_rows, merge_disagreements, merge_group,
+                               LocationConflict, LocationEntry, anchor_position, is_part, kept_rows, merge_disagreements, merge_group,
                                norm)
 from ..locations import DESCRIPTION_LIMIT, Place, canonical, location_id, normalize, parse_locations, prefixes, similar
 
@@ -521,13 +521,18 @@ class EntryRefused(ValueError):
         super().__init__(text);self.status=status
 
 
-def _entry_fields(db, story_id: str, aspect: str, text: str, availability: str, scene_id: str | None) -> dict:
-    """Checked fields of an entry the author writes; raises EntryRefused before anything is written."""
+def _entry_text(aspect: str, text: str | None) -> str:
     text=(text or '').strip()
     if not text:raise EntryRefused('Порожня відомість')
     if len(text.splitlines())>1:raise EntryRefused('Відомість — один рядок')
     if aspect not in ASPECTS:raise EntryRefused('Невідомий аспект')
     if len(text)>(GENERAL_TEXT_LIMIT if aspect=='general' else ENTRY_TEXT_LIMIT):raise EntryRefused('Відомість задовга')
+    return text
+
+
+def _entry_fields(db, story_id: str, aspect: str, text: str, availability: str, scene_id: str | None) -> dict:
+    """Checked fields of an entry the author writes; raises EntryRefused before anything is written."""
+    text=_entry_text(aspect,text)
     if availability=='timeless':
         scene_id=None   # a timeless entry has no anchor; a sent one is dropped
     else:
@@ -618,13 +623,14 @@ def _from_scene_refusal(conflict: LocationConflict, entry: LocationEntry, positi
 
 def conflict_actions(conflict: LocationConflict, entry: LocationEntry | None, positions: dict[str,int]) -> list[str]:
     """The actions `resolve_conflict` takes for an open conflict (design §6, PR 3: the page shows only these): `keep`
-    always; `replace` and `from_scene` need the existing entry; `from_scene` also needs no `_from_scene_refusal`. A
+    always; `replace`, `both` and `from_scene` need the existing entry; `from_scene` also needs no `_from_scene_refusal`. A
     refusal that depends on the rest of the card (a repeat, a full card) is still given when the author acts."""
     if entry is None:return ['keep']
-    return ['keep','replace']+([] if _from_scene_refusal(conflict,entry,positions) else ['from_scene'])
+    return ['keep','replace','both']+([] if _from_scene_refusal(conflict,entry,positions) else ['from_scene'])
 
 
-def resolve_conflict(repo, db, story_id: str, card_id: str, conflict_id: str, action: str):
+def resolve_conflict(repo, db, story_id: str, card_id: str, conflict_id: str, action: str,
+                     text: str | None = None):
     """LOCATION-ENTRIES: the author settles an open conflict of the card. `keep` closes it (it stays stored as kept);
     `replace` makes its text the entry's text (the entry becomes the author's, as in `edit_entry`); `from_scene` adds
     an author entry of the conflict's text that starts at the conflict's scene and keeps the existing one. The entry
@@ -632,6 +638,9 @@ def resolve_conflict(repo, db, story_id: str, card_id: str, conflict_id: str, ac
     An earlier conflict (its scene active and before the existing entry's active anchor; owner 2026-12-19): `replace`
     also moves the entry's anchor to the conflict's scene, and `from_scene` also makes the existing entry the author's
     (the renovation is now the author's record), anchors unchanged. `from_scene` is refused for the anchor's own scene.
+    `both` makes `text`, which the author joined from the two, the entry's text and starts it at the earlier of the two
+    anchors, as `replace` does; the old text and the conflict's text stay as kept conflicts, and so do the entry's other
+    open conflicts whose text is a part of the new one, so no later run asks about them again.
     The conflict is taken as the page shows it: with the scenes that still say it, and gone when none does."""
     import secrets
     from ..domain import Scene
@@ -668,6 +677,26 @@ def resolve_conflict(repo, db, story_id: str, card_id: str, conflict_id: str, ac
         else:
             _write(db,owner.model_copy(update={'entries':entries,'conflicts':[c for c in owner.conflicts if not settled(c)]}))
             _write(db,card.model_copy(update={'conflicts':[c for c in card.conflicts if c.id!=conflict_id]}))
+    elif action=='both':
+        fields={'aspect':old.aspect,'text':_entry_text(old.aspect,text),'availability':old.availability,
+                'available_from_scene_id':conflict.scene_id if earlier else old.available_from_scene_id}
+        _entry_unique(owner,fields,old.id)
+        decided=lambda c:c.entry_id==old.id and c.status=='open' and (
+            norm(c.text) in (norm(conflict.text),norm(fields['text'])) or is_part(c.text,fields['text']))
+        for gid in merge_group(cards,canonical(merged,card_id)):
+            held=cards[gid]
+            entries=[LocationEntry(id=old.id,origin='author',sources=old.sources,**fields) if e.id==old.id else e
+                     for e in held.entries]
+            conflicts=[(conflict if c.id==conflict_id else c).model_copy(update={'status':'kept'})
+                       if c.id==conflict_id or decided(c) else c for c in held.conflicts]
+            if gid==owner.id and norm(old.text)!=norm(fields['text']) and all(
+                    c.entry_id!=old.id or c.status!='kept' or norm(c.text)!=norm(old.text) for c in conflicts):
+                # no scene: the trace of a text, not of who said it
+                conflicts.append(LocationConflict(id='lc_'+secrets.token_hex(12),aspect=conflict.aspect,entry_id=old.id,
+                                                  text=old.text,quote='',status='kept',
+                                                  origin=old.origin if old.origin!='author' else 'imported'))
+            if entries!=held.entries or conflicts!=held.conflicts:
+                _write(db,held.model_copy(update={'entries':entries,'conflicts':conflicts}))
     else:
         refusal=_from_scene_refusal(conflict,old,positions)
         if refusal:raise EntryRefused(refusal)
