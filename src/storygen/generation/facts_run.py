@@ -25,7 +25,7 @@ from .extract_run import (
 from .facts_context import NO_AUDITOR, build_facts_context, pass_effort, resolve_facts_model
 
 STAGE = 'memory_facts'
-RETRIED_FAILURES = CALL_FAILURES | {'broken_output'}
+RETRIED_FAILURES = CALL_FAILURES | {'broken_output', 'degenerate_output'}
 PROSE_CHANGED = 'проза сцени змінилася під час виклику; відповідь збережено у спробі'
 SCENE_GONE = 'сцену видалено'
 LAYER_CONFLICT = 'твір змінювали під час збереження; відповідь збережено у спробі'

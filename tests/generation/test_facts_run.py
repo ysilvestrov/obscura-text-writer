@@ -30,6 +30,7 @@ from tests.storage.test_memory_facts_store import set_memory, set_prose
 
 UNSENT = ('unsent', 'Ліміт бюджету вичерпано')
 CUT = ('cut',)
+RUNAWAY = ('runaway', 'Модель зациклилася на пробілах')  # the gateway stopped an answer of endless whitespace
 AUTO = object()  # the default reply: one fact that names its scene
 EMPTY = v5_response()
 
@@ -39,7 +40,7 @@ def add(text, fragment='f000001'):
 
 
 class Reader:
-    """One reply per call: AUTO, a text, PROVIDER_DOWN, FILTERED, REFUSED, UNSENT, CUT or an exception to raise;
+    """One reply per call: AUTO, a text, PROVIDER_DOWN, FILTERED, REFUSED, UNSENT, CUT, RUNAWAY or an exception to raise;
     `during[i]` runs inside call i before the reply."""
 
     def __init__(self, *replies, during=None):
@@ -56,6 +57,10 @@ class Reader:
         if reply in (PROVIDER_DOWN, UNSENT):
             category = 'budget' if reply == UNSENT else 'technical'
             yield GenerationEvent(type='error', message=reply[1], failure={'category': category, 'message': reply[1]})
+            return
+        if reply == RUNAWAY:
+            yield GenerationEvent(type='delta', text='{')
+            yield GenerationEvent(type='error', message=reply[1], failure={'category': 'degenerate_output'})
             return
         if reply in (FILTERED, CUT):
             yield GenerationEvent(type='delta', text='{')
@@ -138,8 +143,8 @@ def test_empty_answer_list_is_saved_and_not_asked_again(tmp_path):
 
 
 @pytest.mark.parametrize('reply, reason', [(BAD, fr.SKIP_PROTOCOL), ('', SKIP_NO_ANSWER), (CUT, fr.SKIP_OUTPUT_LIMIT),
-                                           (v5_response(add=[add('Бл�к')]), SKIP_NO_ANSWER)],
-                         ids=['protocol', 'empty', 'cut', 'broken'])
+                                           (v5_response(add=[add('Бл�к')]), SKIP_NO_ANSWER), (RUNAWAY, SKIP_NO_ANSWER)],
+                         ids=['protocol', 'empty', 'cut', 'broken', 'runaway'])
 @pytest.mark.req('MEMORY-FACTS')
 def test_rejected_answer_retried_once_then_skipped(tmp_path, reply, reason):
     repo, story, scenes = book(tmp_path)
