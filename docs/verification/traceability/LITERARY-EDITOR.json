@@ -166,7 +166,8 @@
         "tests/web/test_literary_api.py::test_the_run_starts_with_the_fingerprint_of_the_preview_only",
         "tests/web/test_literary_api.py::test_the_bridge_cannot_start_the_review_yet",
         "tests/generation/test_literary_run.py::test_a_damaged_answer_is_a_line_of_the_summary",
-        "tests/generation/test_literary_run.py::test_an_earlier_scene_the_parser_cannot_read_does_not_break_the_run"
+        "tests/generation/test_literary_run.py::test_an_earlier_scene_the_parser_cannot_read_does_not_break_the_run",
+        "tests/generation/test_literary_run.py::test_a_model_changed_in_the_queue_waits_for_a_new_consent"
       ]
     },
     {

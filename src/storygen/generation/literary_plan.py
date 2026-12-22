@@ -13,6 +13,7 @@ PLAN_CHANGED = 'План літературного редагування зм�
 RUNNING = 'Літературне редагування вже виконується'
 DONE = 'Літературне редагування завершено; запустіть нове'
 SCENE_CHANGED = 'Текст змінено після перегляду; запустіть перевірку знову'
+MODEL_CHANGED = 'Модель або ліміт Літературного редактора змінено після вашої згоди; відновіть запуск, щоб погодити нові'
 BIBLE = 'Книгу світу Літературний редактор не перевіряє'
 TYPICAL_OUTPUT = 20_000
 
@@ -100,7 +101,13 @@ def readiness(repo, request, view=None, checkpoint=None) -> dict:
     return {**plan, 'roles': {'literary': plan['model']} if plan['model'] else {}, 'evaluator': None, 'warnings': []}
 
 
-def first_checkpoint(plan: dict) -> dict:
-    """What a queued run pins: the scene to read and the versions the author saw in the preview."""
-    return {'phase': 'reading', 'pending': [item['scene_id'] for item in plan['scenes']], 'results': [],
+def executor_of(settings) -> list:
+    """What the author agrees to pay for: the model and the output limit of its price."""
+    provider = settings.provider
+    return [provider.provider, provider.base_url, provider.model, settings.max_output_tokens]
+
+
+def first_checkpoint(repo, story_id: str, plan: dict) -> dict:
+    """What a queued run pins: the scene to read, the versions the author saw in the preview and the executor."""
+    return {'phase': 'reading', 'executor': executor_of(literary_role(repo, story_id)), 'pending': [item['scene_id'] for item in plan['scenes']], 'results': [],
             'texts': {item['scene_id']: item['texts'] for item in plan['scenes']}}

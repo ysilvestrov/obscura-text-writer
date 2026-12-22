@@ -1,6 +1,6 @@
 """LITERARY-EDITOR: the queue run `literary` — one call per scene, its notes written as comments of the draft.
 
-The checkpoint (phase `reading`) keeps the scenes to read, the versions of the preview and a result per scene. A scene
+The checkpoint (phase `reading`) keeps the scenes to read, the versions and the executor of the preview and a result per scene. A scene
 whose texts are not those of the preview is not asked about. An unusable answer, or a scene the author changed meanwhile,
 is a line of the summary; a provider, budget or policy failure stops the run, and a resume asks the scene again."""
 from pydantic import ValidationError
@@ -11,7 +11,7 @@ from .extract_run import _Announced, _cancelling, _finish, _save_checkpoint
 from .literary_context import build_literary_context
 from .literary_material import skip_reason
 from .literary_output import LiteraryResponse
-from .literary_plan import SCENE_CHANGED, texts_of
+from .literary_plan import MODEL_CHANGED, SCENE_CHANGED, executor_of, texts_of
 from .literary_review import apply_review, request_texts
 from .literary_settings import NO_ROLE, literary_role
 
@@ -39,6 +39,8 @@ def _review(coordinator, run, scene_id) -> dict | None:
     settings = literary_role(repo, run.story_id)
     if settings is None:
         raise Stopped(NO_ROLE)
+    if executor_of(settings) != run.checkpoint['executor']:  # queued behind other work; the author agreed to another price
+        raise Stopped(MODEL_CHANGED)
     notes = repo.get_comment_set(scene_id)  # before the texts: a later save of the author makes the write a conflict
     view = repo.context_view(run.story_id)
     scene = next((item for item in view.list_scenes(run.story_id) if item.id == scene_id), None)

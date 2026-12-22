@@ -11,7 +11,7 @@ from storygen.domain import RevisionConflict
 from storygen.generation.audit_cost import NO_PRICE
 from storygen.generation.literary_material import NO_TEXT, PENDING
 from storygen.generation.literary_output import SCHEMA_MISMATCH
-from storygen.generation.literary_plan import DONE, PLAN_CHANGED, RUNNING, SCENE_CHANGED, literary_plan
+from storygen.generation.literary_plan import DONE, MODEL_CHANGED, PLAN_CHANGED, RUNNING, SCENE_CHANGED, literary_plan
 from storygen.generation.literary_review import CHANGED
 from storygen.generation.literary_settings import NO_ROLE
 from storygen.generation.worker import RunCoordinator
@@ -296,3 +296,18 @@ def test_an_earlier_scene_the_parser_cannot_read_does_not_break_the_run(tmp_path
     worker, run = start(repo, story, scenes[1], Script(Gateway(answer())))
     run = drive(worker, run.id)
     assert (run.state, quotes(repo, scenes[1])) == ('completed', ['Кіт спав'])
+
+
+@pytest.mark.req('LITERARY-EDITOR')
+@pytest.mark.parametrize('changed', [
+    {'provider': ProviderSettings(provider='local', model='other')},
+    {'max_output_tokens': 9000},
+], ids=['model', 'output limit'])
+def test_a_model_changed_in_the_queue_waits_for_a_new_consent(tmp_path, changed):
+    repo, story, scenes = story_of(tmp_path)
+    worker, run = start(repo, story, scenes[1], gateway := Script(Gateway(answer())))
+    save_role_settings(repo, story.id, 'literary', role(**changed), repo.get_story(story.id).revision)
+    stopped = drive(worker, run.id)
+    assert (stopped.state, stopped.error, gateway.contexts) == ('failed', MODEL_CHANGED, [])
+    worker.resume(run.id)  # the resume shows the model of now and asks for the consent
+    assert (drive(worker, run.id).state, len(gateway.contexts), quotes(repo, scenes[1])) == ('completed', 1, ['Кіт спав'])
