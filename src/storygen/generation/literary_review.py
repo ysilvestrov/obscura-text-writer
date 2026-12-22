@@ -6,7 +6,7 @@ from ..authoring.literary_notes import Unplaced, find_quote, paragraphs, place_n
 from ..domain import RevisionConflict
 from ..markdown_document import source_range_text
 from ..storage.comment_store import LiteraryWrite
-from .literary_material import working_text
+from .literary_material import WorkingText, working_text
 
 CHANGED = 'Сцену змінено під час перевірки'
 MOVED = 'Цитату не вдалося однозначно знайти в новому тексті.'
@@ -66,6 +66,16 @@ def _on_target(repo, latest, comments: list[Comment], target) -> list[Comment]:
             taken.append((anchor.start, anchor.end))
         result.append(moved)
     return result
+
+
+def request_texts(view, rows) -> list[WorkingText]:
+    """The working texts of a request from its `[[scene_id, number, version_id]]`, the reviewed scene last."""
+    texts = []
+    for scene_id, number, version_id in rows:
+        scene, ref = view.get_scene(scene_id), view.get_version(version_id)
+        head = 'draft' if scene.heads.get('draft') == version_id else 'prose'
+        texts.append(WorkingText(scene_id, number, scene.title, head, version_id, ref.content_format, view.read_text(version_id)))
+    return texts
 
 
 def _changed_scenes(view, target, texts) -> set[str]:

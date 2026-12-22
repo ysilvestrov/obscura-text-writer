@@ -1,0 +1,268 @@
+"""LITERARY-EDITOR: the preview of a review of one scene and the queue run that makes it."""
+import json
+import re
+
+import pytest
+
+from storygen.authoring.blueprints import save_role_settings
+from storygen.billing.service import set_limit
+from storygen.characters.extract_plan import NO_BUDGET_LIMIT
+from storygen.domain import RevisionConflict
+from storygen.generation.audit_cost import NO_PRICE
+from storygen.generation.literary_material import NO_TEXT, PENDING
+from storygen.generation.literary_output import SCHEMA_MISMATCH
+from storygen.generation.literary_plan import DONE, PLAN_CHANGED, RUNNING, SCENE_CHANGED, literary_plan
+from storygen.generation.literary_review import CHANGED
+from storygen.generation.literary_settings import NO_ROLE
+from storygen.generation.worker import RunCoordinator
+from storygen.providers.models import ProviderSettings
+from storygen.providers.streaming import GenerationEvent
+from storygen.run_models import RunRequest
+from storygen.token_budget.core import measure
+from storygen.generation.literary_context import build_literary_context
+from storygen.generation.literary_settings import literary_role
+from tests.generation.test_audit_cost import tariff
+from tests.generation.test_audit_run import drive
+from tests.generation.test_extract_run import Crash
+from tests.generation.test_literary_context import Gateway, book, draft, proposal, prose, role
+from tests.generation.test_literary_review import mine, save
+
+NOTE = {'title': 'Зайве', 'quotes': [{'scene': 2, 'text': 'Кіт спав'}], 'comment': 'Навіщо?'}
+NOTHING = '{"notes":[]}'
+
+
+def answer(*notes):
+    return json.dumps({'notes': notes or [NOTE]}, ensure_ascii=False)
+
+
+def story_of(tmp_path, settings=None):
+    repo, story, scenes = book(tmp_path, 'Дощ ішов.', 'Кіт спав. Лампа горіла.', 'Далі.')
+    save_role_settings(repo, story.id, 'literary', settings or role(), repo.get_story(story.id).revision)
+    return repo, story, scenes
+
+
+def cloud():
+    return role(provider=ProviderSettings(provider='openrouter', model='cloud-model'))
+
+
+class Script:
+    """One gateway per call, in order; `during` runs inside every call before its answer."""
+
+    def __init__(self, *gateways, during=lambda: None):
+        self.gateways, self.during, self.contexts = list(gateways), during, []
+
+    def stream(self, context, cancel):
+        self.contexts.append(context)
+        self.during()
+        gateway = self.gateways[len(self.contexts) - 1]
+        if isinstance(gateway, BaseException):
+            raise gateway
+        yield from gateway.stream(context, cancel)
+
+
+class Down:
+    def stream(self, context, cancel):
+        yield GenerationEvent(type='error', message='Провайдер недоступний', failure={'category': 'technical', 'message': 'Провайдер недоступний'})
+
+
+def request(repo, story, scene, **extra):
+    fingerprint = literary_plan(repo, story.id, scene.id, extra.get('literary_source'))['plan_fingerprint']
+    return RunRequest(**{'story_id': story.id, 'scene_id': scene.id, 'mode': 'literary', 'literary_plan_fingerprint': fingerprint, **extra})
+
+
+def start(repo, story, scene, gateway, request_id='one', **extra):
+    worker = RunCoordinator(repo, gateway_factory=lambda _: gateway)
+    return worker, worker.enqueue(request(repo, story, scene, **extra), request_id)
+
+
+def quotes(repo, scene):
+    notes = repo.get_comment_set(scene.id)
+    return [c.anchor.source_quote for c in notes.comments] if notes else None
+
+
+def test_the_preview_names_the_scene_the_model_and_no_price_of_a_local_model(tmp_path):
+    repo, story, scenes = story_of(tmp_path)
+    plan = literary_plan(repo, story.id, scenes[1].id)
+    assert re.fullmatch('[0-9a-f]{64}', plan.pop('plan_fingerprint'))
+    assert plan == {
+        'ready': True, 'reason': None, 'skipped': [], 'calls': 1, 'model': {'provider': 'local', 'model': 'lit'},
+        'scenes': [{'scene_id': scenes[1].id, 'source': 'prose', 'dropped': 0,
+                    'texts': [[scenes[0].id, 1, scenes[0].heads['prose']], [scenes[1].id, 2, scenes[1].heads['prose']]]}],
+        'cost': {'per_call_usd': None, 'total_usd': None, 'typical_usd': None, 'reason': None}}
+
+
+def test_a_cloud_model_is_priced_as_its_reserve(tmp_path):
+    repo, story, scenes = story_of(tmp_path, cloud())
+    assert literary_plan(repo, story.id, scenes[1].id)['reason'] == NO_BUDGET_LIMIT
+    set_limit(repo, 'story:' + story.id, '10', 0)
+    assert literary_plan(repo, story.id, scenes[1].id)['cost']['reason'] == NO_PRICE
+    tariff(repo)
+    plan = literary_plan(repo, story.id, scenes[1].id)
+    context = build_literary_context(repo, scenes[1].id, literary_role(repo, story.id))
+    body = measure('openrouter', context.settings.provider.base_url, context.api_request)['body_bytes']
+    # $1 per million input tokens, $2 per million output tokens; the output cap of the role is 8000.
+    nanos = (body + 256) * 1000 + 8000 * 2000
+    assert (plan['ready'], plan['cost']['total_usd']) == (True, f'{-(-nanos // 100_000) / 10_000:.4f}')
+    typical = context.estimated_tokens * 1000 + 8000 * 2000
+    assert plan['cost']['typical_usd'] == f'{-(-typical // 100_000) / 10_000:.4f}'
+
+
+def test_the_preview_says_why_a_scene_is_not_reviewed(tmp_path):
+    repo, story, (scene,) = book(tmp_path, None)
+    assert literary_plan(repo, story.id, scene.id)['reason'] == NO_ROLE
+    save_role_settings(repo, story.id, 'literary', role(), repo.get_story(story.id).revision)
+    plan = literary_plan(repo, story.id, scene.id)
+    assert (plan['ready'], plan['reason'], plan['scenes'], plan['calls']) == (False, NO_TEXT, [], 0)
+    assert plan['skipped'] == [{'scene_id': scene.id, 'reason': NO_TEXT}]
+    draft(repo, scene.id, 'Текст.')
+    proposal(repo, story, scene, 'edit', {'editor_import': {'x': 1}})
+    assert literary_plan(repo, story.id, scene.id)['reason'] == PENDING
+
+
+def test_a_scene_larger_than_the_limits_is_refused_with_the_numbers(tmp_path):
+    repo, story, scenes = story_of(tmp_path, role(max_input_chars=1000))
+    prose(repo, scenes[1].id, 'я' * 1200)
+    plan = literary_plan(repo, story.id, scenes[1].id)
+    assert (plan['ready'], plan['calls'], '1000' in plan['reason']) == (False, 0, True)
+
+
+def test_the_fingerprint_follows_what_the_review_reads(tmp_path):
+    repo, story, scenes = story_of(tmp_path)
+
+    def fingerprint():
+        return literary_plan(repo, story.id, scenes[1].id)['plan_fingerprint']
+    first = fingerprint()
+    prose(repo, scenes[2].id, 'Пізніша сцена змінилася.')
+    assert fingerprint() == first
+    prose(repo, scenes[0].id, 'Сніг ішов.')
+    second = fingerprint()
+    text = 'Кіт спав удень.'
+    draft(repo, scenes[1].id, text)
+    third = fingerprint()
+    save(repo, scenes[1].id, extra=[mine(text, 'Кіт')])
+    assert len({first, second, third, fingerprint()}) == 4
+
+
+def test_a_run_writes_the_notes_and_its_summary(tmp_path):
+    repo, story, scenes = story_of(tmp_path)
+    lost = {**NOTE, 'title': 'Немає', 'quotes': [{'scene': 2, 'text': 'Собака гавкав'}]}
+    worker, run = start(repo, story, scenes[1], gateway := Script(Gateway(answer(NOTE, lost))))
+    assert (run.tasks, run.checkpoint['phase'], run.checkpoint['pending']) == ([], 'reading', [scenes[1].id])
+    run = drive(worker, run.id)
+    assert (run.state, run.error, len(gateway.contexts), quotes(repo, scenes[1])) == ('completed', None, 1, ['Кіт спав'])
+    version = repo.get_scene(scenes[1].id).heads['draft']
+    assert run.checkpoint == {'phase': 'done', 'pending': [], 'results': [{
+        'scene_id': scenes[1].id, 'skipped': None, 'placed': 1, 'dropped': 0, 'earlier_dropped': 0, 'created_draft': True,
+        'version_id': version, 'unplaced': [{'title': 'Немає', 'comment': 'Навіщо?', 'quotes': lost['quotes'], 'reason': 'not_found', 'scene': None}]}]}
+
+
+def test_a_review_without_notes_completes_and_writes_nothing(tmp_path):
+    repo, story, scenes = story_of(tmp_path)
+    worker, run = start(repo, story, scenes[1], Script(Gateway(NOTHING)))
+    run = drive(worker, run.id)
+    assert (run.state, run.checkpoint['results'][0]['placed'], run.checkpoint['results'][0]['version_id']) == ('completed', 0, None)
+    assert 'draft' not in repo.get_scene(scenes[1].id).heads
+
+
+def test_a_bad_answer_is_a_line_of_the_summary(tmp_path):
+    repo, story, scenes = story_of(tmp_path)
+    worker, run = start(repo, story, scenes[1], gateway := Script(Gateway('{"notes":[')))
+    run = drive(worker, run.id)
+    assert (run.state, len(gateway.contexts)) == ('completed', 1)
+    assert run.checkpoint['results'] == [{'scene_id': scenes[1].id, 'skipped': SCHEMA_MISMATCH}]
+
+
+def test_the_author_saved_the_scene_while_the_model_read_it(tmp_path):
+    repo, story, scenes = story_of(tmp_path)
+    worker, run = start(repo, story, scenes[1], Script(Gateway(answer()), during=lambda: draft(repo, scenes[1].id, 'Моя чернетка.')))
+    run = drive(worker, run.id)
+    assert (run.state, run.checkpoint['results']) == ('completed', [{'scene_id': scenes[1].id, 'skipped': CHANGED}])
+    assert quotes(repo, scenes[1]) is None
+    assert repo.read_text(repo.get_scene(scenes[1].id).heads['draft']) == 'Моя чернетка.'
+    (attempt,) = repo.list_attempts(story.id, run.id)
+    assert attempt.context['literary_response'] == {'notes': [NOTE]}
+
+
+def test_a_scene_changed_in_the_queue_is_not_asked_about(tmp_path):
+    repo, story, scenes = story_of(tmp_path)
+    worker, run = start(repo, story, scenes[1], gateway := Script())
+    prose(repo, scenes[0].id, 'Сніг ішов.')
+    run = drive(worker, run.id)
+    assert (run.state, gateway.contexts) == ('completed', [])
+    assert run.checkpoint['results'] == [{'scene_id': scenes[1].id, 'skipped': SCENE_CHANGED}]
+
+
+def test_a_provider_failure_stops_the_run_and_a_resume_asks_again(tmp_path):
+    repo, story, scenes = story_of(tmp_path)
+    worker, run = start(repo, story, scenes[1], gateway := Script(Down(), Gateway(answer())))
+    failed = drive(worker, run.id)
+    assert (failed.state, failed.error, failed.checkpoint['pending']) == ('failed', 'Провайдер недоступний', [scenes[1].id])
+    assert worker.run_readiness(run.id)['calls'] == 1
+    worker.resume(run.id)
+    assert (drive(worker, run.id).state, len(gateway.contexts), quotes(repo, scenes[1])) == ('completed', 2, ['Кіт спав'])
+
+
+def test_a_failed_run_can_be_cancelled_for_good(tmp_path):
+    repo, story, scenes = story_of(tmp_path)
+    worker, run = start(repo, story, scenes[1], Script(Down()))
+    drive(worker, run.id)
+    cancelled = worker.cancel(run.id)
+    assert (cancelled.state, cancelled.checkpoint['phase']) == ('cancelled', 'done')
+    with pytest.raises(ValueError, match=DONE):
+        worker.resume(run.id)
+
+
+def test_cancelling_during_the_call_writes_nothing(tmp_path):
+    repo, story, scenes = story_of(tmp_path)
+    held = {}
+    worker, run = start(repo, story, scenes[1], Script(Down(), during=lambda: held['cancel']()))
+    held['cancel'] = lambda: worker.cancel(run.id)
+    run = drive(worker, run.id)
+    assert (run.state, run.checkpoint['results'], quotes(repo, scenes[1])) == ('cancelled', [], None)
+
+
+def test_a_restart_inside_the_call_asks_the_scene_again(tmp_path):
+    repo, story, scenes = story_of(tmp_path)
+    worker, run = start(repo, story, scenes[1], Script(Crash(), Gateway(answer())))
+    with pytest.raises(Crash):
+        drive(worker, run.id)
+    worker.recover_interrupted()
+    worker.resume(run.id)
+    assert (drive(worker, run.id).state, quotes(repo, scenes[1])) == ('completed', ['Кіт спав'])
+
+
+def test_a_stale_plan_and_a_second_run_are_refused(tmp_path):
+    repo, story, scenes = story_of(tmp_path)
+    worker = RunCoordinator(repo, gateway_factory=lambda _: Script())
+    seen = request(repo, story, scenes[1])
+    prose(repo, scenes[0].id, 'Сніг ішов.')
+    with pytest.raises(RevisionConflict, match=PLAN_CHANGED):
+        worker.enqueue(seen, 'old')
+    assert worker.list_runs(story.id) == []
+    worker.enqueue(request(repo, story, scenes[1]), 'one')
+    with pytest.raises(RevisionConflict, match=RUNNING):
+        worker.enqueue(request(repo, story, scenes[2]), 'two')
+
+
+def test_the_author_mode_allows_a_review(tmp_path):
+    repo, story, scenes = story_of(tmp_path)
+    with repo.db.connection() as db:
+        db.execute("UPDATE stories SET payload=json_set(payload,'$.writing_mode','author') WHERE id=?", (story.id,))
+    repo.db.bump_generation()
+    worker, run = start(repo, story, scenes[1], Script(Gateway(answer())))
+    assert (drive(worker, run.id).state, quotes(repo, scenes[1])) == ('completed', ['Кіт спав'])
+
+
+def test_the_author_can_send_the_other_head(tmp_path):
+    repo, story, scenes = story_of(tmp_path)
+    draft(repo, scenes[1].id, 'Кіт спав у чернетці.')
+    worker, run = start(repo, story, scenes[1], gateway := Script(Gateway(NOTHING)), literary_source='prose')
+    drive(worker, run.id)
+    assert 'Лампа горіла.' in gateway.contexts[0].user_text and 'у чернетці' not in gateway.contexts[0].user_text
+
+
+@pytest.mark.parametrize('fields', [{'scene_id': None}, {'literary_plan_fingerprint': None}, {'mode': 'fact_check'},
+                                    {'mode': 'fact_check', 'literary_plan_fingerprint': None, 'literary_source': 'draft'}])
+def test_a_request_needs_its_scene_and_plan_and_other_modes_have_none(fields):
+    with pytest.raises(ValueError):
+        RunRequest(**{'story_id': 's', 'scene_id': 'x', 'mode': 'literary', 'literary_plan_fingerprint': 'a' * 64, **fields})
