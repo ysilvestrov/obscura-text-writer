@@ -85,12 +85,15 @@ def templated_plan(repo,db,story,active,position,data):
 
 
 def sync_story_cast(repo,db,story_id):
-    cards=story_cards(repo,db,story_id)
+    from .location_setting import leave_moved_places
+    cards=story_cards(repo,db,story_id);moved=[]
     for row in db.execute('SELECT payload FROM scenes WHERE story_id=?',(story_id,)).fetchall():
         scene=Scene.model_validate_json(row[0])
         if scene.trashed_at:continue
-        before=scene.character_ids.copy()
+        before=scene.character_ids.copy();places=scene.location_ids.copy()
         apply_description(repo,db,scene,scene.beats,include_title=False,cards=cards)
         if scene.character_ids!=before:
             scene.revision+=1
             repo._save_scene(db,scene)
+            if scene.location_ids!=places:moved.append(scene.id)
+    leave_moved_places(repo,db,story_id,moved)

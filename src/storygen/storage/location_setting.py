@@ -7,9 +7,11 @@ from typing import NamedTuple
 
 from ..domain import Scene
 from ..location_entries import ENTRIES_PER_CARD, SINGLE_ASPECTS, current_entries
-from ..location_setting import SettingItem, rerun_setting, retract_reopened, retract_scene
+from ..location_setting import (SettingItem, leave_places, live_conflicts, rerun_setting, retract_reopened,
+                                retract_scene)
 from ..locations import canonical
-from .locations import StoryLocation, load_locations, view_locations, write_cards_in_transaction
+from .locations import (StoryLocation, load_locations, quote_check, transaction_texts, view_locations,
+                        write_cards_in_transaction, _write as store_card)
 
 SKIP_NO_PLACES, SKIP_NO_PROSE, SKIP_FLASHBACK, SKIP_BIBLE, SKIP_UNCHANGED = (
     'no_places', 'no_prose', 'flashback', 'bible', 'unchanged')
@@ -136,14 +138,15 @@ def apply_scene_setting(repo, story_id: str, scene_id: str, items: Sequence[Sett
                 if item.aspect not in SINGLE_ASPECTS:continue
                 item=item.model_copy(update={'same_as':None})
             kept.append(item)
-        outcome=rerun_setting(list(fresh.values()),scene_id,positions,prose,places,refs,kept,
+        cards,silent=drop_silent_conflicts(repo,db,scenes,list(fresh.values()),scene_id)
+        outcome=rerun_setting(cards,scene_id,positions,prose,places,refs,kept,
                               lambda prefix:prefix+secrets.token_hex(12),watchers=_watchers(scenes))
         # A changed card over the cap is a defence behind the rule's cap: nothing is written, the transaction rolls back.
         changed,dependent=write_cards_in_transaction(
             repo,db,story_id,outcome.cards,
             refused=lambda card:f'Картка {card.id} перевищила б межу {ENTRIES_PER_CARD} відомостей')
         repo._save_scene(db,scene.model_copy(update={'place_setting_key':key}))
-        _reopen(repo,db,scenes,outcome.reopened_scene_ids)
+        _reopen(repo,db,scenes,[id for id in dict.fromkeys([*silent,*outcome.reopened_scene_ids]) if id!=scene_id])
     return {'added':outcome.added,'repeats':outcome.repeats,'conflicts':outcome.conflicts,
             'dropped':outcome.dropped+len(items)-len(kept),'over_cap':outcome.over_cap,
             'dependent_scene_ids':dependent,'changed':bool(changed),'stale':False}
@@ -155,6 +158,25 @@ def _watchers(scenes: Sequence[Scene]) -> dict[str,list[str]]:
             if not s.trashed_at and s.place_setting_key is not None}
 
 
+def drop_silent_conflicts(repo, db, scenes: Sequence[Scene], cards: Sequence[StoryLocation],
+                          own: str | None = None) -> tuple[list[StoryLocation],list[str]]:
+    """`live_conflicts` on the current texts, read on the caller's write transaction: a conflict no scene says any more
+    must not silence a new one. The conflicts of the scene `own` stay: its rerun takes them off itself and knows them
+    again by their text."""
+    positions={s.id:s.position for s in scenes if not s.trashed_at}
+    said=quote_check(positions,transaction_texts(repo,db,scenes))
+    return live_conflicts(cards,positions,lambda id,quote:id==own or said(id,quote),watchers=_watchers(scenes))
+
+
+def cards_for_acceptance(repo, db, story_id: str, cards: Sequence[StoryLocation]) -> list[StoryLocation]:
+    """The cards an accepted proposal is applied to: without the conflicts no scene says (`drop_silent_conflicts`); the
+    scenes whose stage must run again for it lose their key here. The caller writes the cards."""
+    scenes=[Scene.model_validate_json(r[0]) for r in db.execute('SELECT payload FROM scenes WHERE story_id=?',(story_id,))]
+    cards,silent=drop_silent_conflicts(repo,db,scenes,cards)
+    _reopen(repo,db,scenes,silent)
+    return cards
+
+
 def _reopen(repo, db, scenes: Sequence[Scene], scene_ids: Sequence[str]):
     """A scene whose open conflict went with a purged entry loses its key, so its stage runs again (gone scenes and
     those without a key are left as they are)."""
@@ -162,6 +184,34 @@ def _reopen(repo, db, scenes: Sequence[Scene], scene_ids: Sequence[str]):
     for id in scene_ids:
         if id in by_id and by_id[id].place_setting_key is not None:
             repo._save_scene(db,by_id[id].model_copy(update={'place_setting_key':None}))
+
+
+def leave_moved_places(repo, db, story_id: str, scene_ids: Sequence[str]) -> list[str]:
+    """LOCATION-ENTRIES (stale setting, §2), on the caller's write transaction, after it saved the scenes with their new
+    places: what the stage wrote from each scene goes from the cards outside the scene's subtree (`leave_places`). A
+    scene something was taken from loses its key, also when its old places come back before a rerun; so do the scenes
+    the rule names. Returns the scenes something was taken from. The caller moves the story revision."""
+    if not scene_ids:return []
+    scenes={s.id:s for s in (Scene.model_validate_json(r[0]) for r in db.execute(
+        'SELECT payload FROM scenes WHERE story_id=?',(story_id,)))}
+    positions={s.id:s.position for s in scenes.values() if not s.trashed_at}
+    stored=load_locations(db,story_id);cards=dict(stored);left=[];reset=[]
+    # Only a scene some card names can leave anything; the others cost no copy of the cards.
+    named={s.scene_id for card in cards.values() for e in card.entries for s in e.sources}
+    for card in cards.values():
+        for c in card.conflicts:named|={c.scene_id,*(s.scene_id for s in c.also or ())}
+    watchers=_watchers(list(scenes.values()))
+    for scene_id in scene_ids:
+        if scene_id not in named:continue
+        after,reopened=leave_places(list(cards.values()),scene_id,positions,
+                                    set(_subtree(cards,scenes[scene_id].location_ids)),watchers=watchers)
+        if after==list(cards.values()):continue
+        cards={card.id:card for card in after}
+        left.append(scene_id);reset+=[scene_id,*reopened]
+    for card in cards.values():
+        if card!=stored[card.id]:store_card(db,card)
+    _reopen(repo,db,list(scenes.values()),list(dict.fromkeys(reset)))
+    return left
 
 
 def clear_scene_setting(repo, story_id: str, scene_id: str) -> dict:

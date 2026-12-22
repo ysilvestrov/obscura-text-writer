@@ -193,7 +193,8 @@ def publish(repo, run, partial: bool, exhausted: bool = False) -> dict:
             pinned = checkpoint['source'].get(scene_id) or {}
             texts[scene_id] = {kind: repo.read_text(pinned[key]) if pinned.get(key) else ''
                                for kind, key in (('prose', 'version_id'), ('plan', 'plan_version_id'))}
-        proposal.update(propose_entries(state, list(view.locations.values()), positions, texts))
+        from ..storage.locations import live_cards
+        proposal.update(propose_entries(state, live_cards(view, view.locations.values(), positions), positions, texts))
     # «new»: accepting the place creates a card; a path of a merged card or of a card made during the run creates none.
     card_of = {item.ref: item.ref if item.existing else location_id(run.story_id, normalize(item.path.split('/')))
                for item in state.locations}

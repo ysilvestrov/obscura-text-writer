@@ -914,3 +914,36 @@ def test_replace_of_an_earlier_conflict_onto_a_taken_start_is_refused(tmp_path):
     response = client.post(resolve(story, kitchen, 'c1'), json={'action': 'replace', 'expected_revision': rev})
     assert (response.status_code, response.json(), revision(repo, story), stored_cards(repo, story)) == (
         400, {'detail': 'Для цього аспекту вже є відомість із тим самим початком; змініть її'}, rev, before)
+
+
+def silent_book(tmp_path):
+    """«плитка» of the kitchen; both scenes said «лінолеум», only «Вечір» still says it; «дошки» no scene says."""
+    client, repo, story, s1, s2 = book(tmp_path, second='Дім / Кухня')
+    kitchen = lid(story, 'Дім', 'Кухня')
+    seed(repo, story, kitchen, [timeless(1, 'floor', 'плитка')], [
+        LocationConflict(id='c1', aspect='floor', entry_id='e001', text='лінолеум', quote='лінолеум', scene_id=s1.id,
+                         origin='memory', also=[EntrySource(scene_id=s2.id, quote='лінолеум')]),
+        LocationConflict(id='c2', aspect='floor', entry_id='e001', text='дошки', quote='дошки', scene_id=s1.id,
+                         origin='memory', also=[])])
+    for scene, text in ((s1, 'На кухні тихо.'), (s2, 'На кухні лінолеум.')):
+        prose = repo.save_version(story.id, scene.id, 'manual', text, [])
+        repo.set_head(scene.id, 'prose', prose.id, repo.get_scene(scene.id).revision)
+    return client, repo, repo.get_story(story.id), kitchen, s2
+
+
+@pytest.mark.req('LOCATION-ENTRIES')
+def test_from_scene_starts_at_the_scene_the_page_shows(tmp_path):
+    client, repo, story, kitchen, s2 = silent_book(tmp_path)
+    response = client.post(resolve(story, kitchen, 'c1'), json={'action': 'from_scene', 'expected_revision': story.revision})
+    assert (response.status_code, entry_rows_of(response.json(), kitchen)[1]) == (
+        200, ('floor', 'лінолеум', 'from_scene', s2.id, 'author'))
+
+
+@pytest.mark.req('LOCATION-ENTRIES')
+@pytest.mark.parametrize('action', ['keep', 'replace', 'from_scene'])
+def test_resolve_of_a_conflict_no_scene_says_is_404(tmp_path, action):
+    client, repo, story, kitchen, _ = silent_book(tmp_path)
+    before = stored_cards(repo, story)
+    response = client.post(resolve(story, kitchen, 'c2'), json={'action': action, 'expected_revision': story.revision})
+    assert (response.status_code, response.json(), revision(repo, story), stored_cards(repo, story)) == (
+        404, {'detail': 'Розбіжність уже розв\'язано або видалено'}, story.revision, before)

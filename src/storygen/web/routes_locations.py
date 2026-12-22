@@ -134,7 +134,7 @@ def delete_entry(story_id: str, location_id: str, entry_id: str, body: Change, r
 @router.post('/api/stories/{story_id}/locations/{location_id}/conflicts/{conflict_id}/resolve')
 def resolve_conflict(story_id: str, location_id: str, conflict_id: str, body: Resolve, request: Request):
     return entry_change(request, story_id, body, lambda db: store.resolve_conflict(
-        db, story_id, location_id, conflict_id, body.action))
+        request.app.state.repo, db, story_id, location_id, conflict_id, body.action))
 
 
 @router.post('/api/stories/{story_id}/place-setting/preview')
