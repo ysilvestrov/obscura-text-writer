@@ -169,7 +169,7 @@ def an_outline(repo, story, scene):
 
 
 def unreadable(repo, story, scene):
-    prose(repo, scene.id, '\u00a0Абзац.', 'markdown')
+    prose(repo, scene.id, '&#128;Абзац.', 'markdown')
 
 
 def waiting(repo, story, scene):

@@ -293,7 +293,7 @@ def test_a_damaged_answer_is_a_line_of_the_summary(tmp_path):
 @pytest.mark.req('LITERARY-EDITOR')
 def test_an_earlier_scene_the_parser_cannot_read_does_not_break_the_run(tmp_path):
     repo, story, scenes = story_of(tmp_path)
-    prose(repo, scenes[0].id, '\u00a0— Привіт.', 'markdown')
+    prose(repo, scenes[0].id, '&#128;— Привіт.', 'markdown')
     worker, run = start(repo, story, scenes[1], Script(Gateway(answer())))
     run = drive(worker, run.id)
     assert (run.state, quotes(repo, scenes[1])) == ('completed', ['Кіт спав'])
