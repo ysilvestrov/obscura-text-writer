@@ -58,7 +58,7 @@
 ### Мітки посилань
 
 `SOURCES` у `wrangler.toml`:
-- холодний трафік: `fb` (лише твій особистий профіль), `fb_group` (групи авторів у Facebook), `reddit`, `reddit_ads`, `discord`, `drukarnia`, `arkush`, `ukrwriter`, `youtube`;
+- холодний трафік: `fb` (лише твій особистий профіль), `fb_group` (групи авторів у Facebook), `reddit_hub` (r/AIWritingHub), `reddit_wwai` (r/WritingWithAI), `reddit_lounge` (r/AIWritingLounge), `reddit_bookai` (r/BookWritingAI), `reddit` (решта Reddit), `reddit_ads`, `discord`, `drukarnia`, `arkush`, `ukrwriter`, `youtube`;
 - теплий трафік зі Store-застосунку: `store_app` (посилання в шапці й підказки застосунку) і `store_trial` (підказка після використаної безкоштовної проби). Їх ставить застосунок, а не ти; вони з'являться лише з новою версією застосунку в Store.
 
 Мітка поза списком рахується як `other`, перехід без мітки (пошук, пряме посилання, стара версія застосунку) — як `none`. Нову мітку додай у `wrangler.toml` і розгорни Worker **до** першого посту з нею. Посилання: `https://obscurawriter.com/en/paid.html?utm_source=<мітка>` (англійська сторінка) і `https://obscurawriter.com/paid.html?utm_source=<мітка>` (українська).
