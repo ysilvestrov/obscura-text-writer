@@ -348,7 +348,7 @@ def _preview(repo, request, view=None, spent=(), editor_waits=None):
                 memory_approval,editor_review=editor_consent(view,scene.id,memory_approval,blocked_scene)
             first=scene_stages(scene)[0]  # the first context the run builds: the edit when the brief and draft are skipped
             try:
-                context=build_context(repo,scene.id,first,settings[STAGE_ROLES[first]],memory_approval=memory_approval,view=view,draft_variant=getattr(request,'draft_variant',None) if first=='draft' else None)
+                context=build_context(repo,scene.id,first,settings[STAGE_ROLES[first]],fix_request=request if getattr(request,'fix_verdict_id',None) and first=='brief' else None,memory_approval=memory_approval,view=view,draft_variant=getattr(request,'draft_variant',None) if first=='draft' else None)
             except MemoryApprovalRequired as approval:
                 if request.mode!='stage' or request.stage!='memory':raise
                 # Probe all remaining limits before offering consent; never enqueue this probe.

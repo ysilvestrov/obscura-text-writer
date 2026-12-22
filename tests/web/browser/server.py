@@ -72,6 +72,13 @@ def forbidden_gateway(*args, **kwargs):
                     {'confidence':95,'summary':'Узгоджено','discrepancies':[]},ensure_ascii=False))
                 yield GenerationEvent(type='terminal',finish_reason='stop')
                 return
+            if context.stage=='brief' and context.settings.provider.model=='synthetic-fix-planner':
+                # CONSISTENCY-FIX: the Plotter fixes one beat, adds a constraint and proposes nothing (neutral text).
+                import json
+                yield GenerationEvent(type='delta',text=json.dumps({'objective':'Лєра дивиться на зорі','beats':['Лєра в парку','Лєра бачить сузір’я'],
+                    'constraints':['Без дощу'],'proposed_changes':[]},ensure_ascii=False))
+                yield GenerationEvent(type='terminal',finish_reason='stop')
+                return
             if context.stage!='rewrite' or context.settings.provider.model!='synthetic-rewrite':raise AssertionError('Only synthetic rewrite is allowed')
             yield GenerationEvent(type='delta',text='Лєра побачила **сузір’я**.\n\nВечір був _спокійним_.')
             yield GenerationEvent(type='terminal',finish_reason='stop')
@@ -859,6 +866,28 @@ def main():
                                      request=RunRequest(story_id=story.id, mode='character_extract', group_words=5000),
                                      checkpoint={'phase': 'done', 'proposal': body}))
             return {'story_id': story.id, 'scene_ids': [scene.id for scene in scenes]}
+
+        @app.post('/test-link-fix')
+        def link_fix_fixture(link: str = 'prose', author: bool = False):
+            """CONSISTENCY-FIX: the auditor found two discrepancies in the prose or in the brief of a scene (neutral text, no budget)."""
+            import json
+            from storygen.authoring.blueprints import save_role_settings
+            from storygen.generation.dependencies import save_manual_prose
+            from storygen.providers.models import RoleSettings,ProviderSettings
+            from tests.application.test_link_fix_prose import verdict
+            story=rated_story('Зорі над парком')
+            for role,model in (('writer','synthetic-rewrite'),('planner','synthetic-fix-planner')):
+                save_role_settings(repo,story.id,role,RoleSettings(provider=ProviderSettings(model=model)),repo.get_story(story.id).revision)
+            scene=repo.create_scene(story.id,SceneCreate(title='Вечір',beats='Лєра в парку бачить сузір’я.'))
+            brief=json.dumps({'objective':'Лєра дивиться на зорі','beats':['Лєра в парку','Лєра бачить місяць'],'constraints':[],'proposed_changes':[]},ensure_ascii=False)
+            ref=repo.save_version(story.id,scene.id,'brief',brief,[])
+            scene=repo.set_head(scene.id,'brief',ref.id,scene.revision)
+            save_manual_prose(repo,scene.id,'Лєра побачила зорі.\n\nВечір був тихим.',scene.revision)
+            verdict(repo,story,scene,link,({'text':'За планом Лєра бачить сузір’я','quote':'зорі' if link=='prose' else 'місяць'},
+                                          {'text':'Немає дощу','quote':None}))
+            if author:
+                repo.update_writing_mode(story.id,'author',repo.get_story(story.id).revision)
+            return dict(story_id=story.id,scene_id=scene.id,brief_id=ref.id)
 
         @app.post('/test-literary')
         def literary_fixture():

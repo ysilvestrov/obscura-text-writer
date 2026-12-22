@@ -31,11 +31,20 @@ def build_rewrite_context(repo,request):
     if not role or not role.provider.model.strip():raise ValueError('Роль не налаштовано: writer')
     view=repo.context_view(scene.story_id)
     base=build_context(view,scene.id,'rewrite',role,editor_source_id=source.id)
-    sections=[base.user_text,label('rewrite_notes',view.story.language)+'\n'+json.dumps({'general':notes.general,'comments':[dict(id=c.id,instruction=c.instruction,quote=c.anchor.display_quote,start=c.anchor.start,end=c.anchor.end) for c in notes.comments]},ensure_ascii=False)]
+    brief_id,brief=None,[]
+    if request.fix_verdict_id is not None:  # CONSISTENCY-FIX §4: the writer sees the brief the findings were made against
+        from .link_fix import require_verdict
+        require_verdict(view,scene.id,'prose',request.fix_verdict_id)
+        brief_id=view.get_scene(scene.id).heads['brief']
+        brief=[f"{label('head_brief',view.story.language)} [version_id={brief_id}]\n{view.read_text(brief_id)}"]
+    sections=[base.user_text,*brief,label('rewrite_notes',view.story.language)+'\n'+json.dumps({'general':notes.general,'comments':[dict(id=c.id,instruction=c.instruction,quote=c.anchor.display_quote,start=c.anchor.start,end=c.anchor.end) for c in notes.comments]},ensure_ascii=False)]
     fragments={**base.fragments,'rewrite_notes':notes.model_dump_json(),'rewrite_comment_fingerprint':request.comment_fingerprint}
-    ctx=make_context(view,view.story,view.get_scene(scene.id),'rewrite',role,sections,list(base.input_refs),fragments,
+    ctx=make_context(view,view.story,view.get_scene(scene.id),'rewrite',role,sections,[*base.input_refs,*([brief_id] if brief_id else [])],fragments,
         accepted_prose_ids=base.accepted_stale_prose_ids,memory_metrics=base.memory_metrics,context_warnings=base.context_warnings,
         memory_provenance=base.dependency_snapshot.memory_provenance)
+    if brief_id:
+        from ..dependency_models import DependencySelector
+        ctx.dependency_snapshot.selectors.append(DependencySelector(kind='head',owner_id=scene.id,field='brief',expected=brief_id))
     saved_inputs(repo,request) # No mixed source/notes after context capture.
     return ctx
 

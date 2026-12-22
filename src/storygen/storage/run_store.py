@@ -163,7 +163,7 @@ def continue_after_acceptance(repo, id, version_id, expected_cursor, expected_sc
         return run
 
 
-def _close_accepted(db, run, attempt):
+def _close_accepted(db, run, attempt, event='accepted_outside_run'):
     """RUN-ACCEPT-CLOSE: the author accepted the result a run waits for at its last task; the run is complete."""
     if run.state != 'needs_review' or run.cursor != len(run.tasks) - 1:
         return None
@@ -176,23 +176,23 @@ def _close_accepted(db, run, attempt):
     run.error = None
     db.execute('UPDATE runs SET state=?,payload=? WHERE id=?', (run.state, run.model_dump_json(), run.id))
     seq = db.execute('SELECT COALESCE(MAX(seq),0)+1 FROM run_events WHERE run_id=?', (run.id,)).fetchone()[0]
-    for offset, (type, data) in enumerate([('accepted_outside_run', {'attempt_id': attempt.id, 'version_id': attempt.result_version_id}),
+    for offset, (type, data) in enumerate([(event, {'attempt_id': attempt.id, 'version_id': attempt.result_version_id}),
                                            ('state', {'state': run.state})]):
-        event = RunEvent(run_id=run.id, seq=seq + offset, type=type, data=data)
-        db.execute('INSERT INTO run_events VALUES(?,?,?,?)', (run.id, event.seq, type, event.model_dump_json()))
+        record = RunEvent(run_id=run.id, seq=seq + offset, type=type, data=data)
+        db.execute('INSERT INTO run_events VALUES(?,?,?,?)', (run.id, record.seq, type, record.model_dump_json()))
     return run
 
 
-def close_run_after_acceptance(repo, attempt_id, db=None):
+def close_run_after_acceptance(repo, attempt_id, db=None, event='accepted_outside_run'):
     """Complete the attempt's run when the accepted attempt was its last waiting task; returns the run or None."""
     if db is None:
         with repo.db.connection() as own:
             own.execute('BEGIN IMMEDIATE')
-            return close_run_after_acceptance(repo, attempt_id, own)
+            return close_run_after_acceptance(repo, attempt_id, own, event)
     attempt = repo._get(db, 'stage_attempts', attempt_id, StageAttempt)
     if not attempt.run_id:
         return None
-    return _close_accepted(db, repo._get(db, 'runs', attempt.run_id, Run), attempt)
+    return _close_accepted(db, repo._get(db, 'runs', attempt.run_id, Run), attempt, event)
 
 
 def close_accepted_runs(repo):

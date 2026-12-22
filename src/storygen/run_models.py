@@ -39,6 +39,7 @@ SETTING_WHOLE_BOOK = 'Запис обстановки сцен належить 
 LITERARY_ONLY = 'План і параметри літературного редагування дозволені лише для нього'
 LITERARY_OPTIONS = 'Ці параметри літературного редагування не поєднуються'
 LITERARY_PLAN_REQUIRED = 'Спершу перегляньте план літературного редагування'
+FIX_ONLY = 'Параметри виправлення дозволені лише для завдання сцени з обраними зауваженнями або переписування чернетки'
 IMPACT_REMOVED = 'Перевірку впливу вилучено; скористайтеся валідацією книги'
 
 
@@ -90,6 +91,10 @@ class RunRequest(DomainModel):
     literary_scope: Literal['all','repeats'] = Field(default='all',exclude_if=lambda value: value=='all')
     literary_reading: Literal['scenes','book'] | None = Field(default=None,exclude_if=lambda value: value is None)
     literary_overview: bool = Field(default=False,exclude_if=lambda value: not value)
+    # CONSISTENCY-FIX: the verdict of the auditor this `rewrite` or `stage`/`brief` run fixes; a brief also names the chosen
+    # findings, a rewrite has them as comments of its draft. Not written while empty.
+    fix_verdict_id: str | None = Field(default=None,min_length=1,max_length=64,exclude_if=lambda value: value is None)
+    fix_items: list[int] = Field(default_factory=list,max_length=20,exclude_if=lambda value: not value)
     # 'memory_carry': the model-free carry of a new memory into later journals; scene_id is the first scene to carry.
     # 'impact' (R-28) stays readable for saved runs; Worker.enqueue refuses it (IMPACT_REMOVED, R-44 PR 1).
     impact_plan_fingerprint: str | None = Field(default=None,pattern=r'^[a-f0-9]{64}$')
@@ -126,6 +131,9 @@ class RunRequest(DomainModel):
                 raise ValueError('Оберіть збережену чернетку та конкретний набір коментарів')
         elif any([self.source_version_id,self.comment_set_id,self.comment_fingerprint]):
             raise ValueError('Джерело й коментарі дозволені лише для переписування')
+        brief_fix=self.mode=='stage' and self.stage=='brief' and self.fix_verdict_id is not None
+        if (self.fix_verdict_id is not None and not brief_fix and self.mode!='rewrite') or brief_fix!=bool(self.fix_items):
+            raise ValueError(FIX_ONLY)
         if self.draft_variant=='outline' and (self.mode!='stage' or self.stage!='draft'):
             raise ValueError('Конспект пишеться лише окремим етапом чернетки')
         if self.memory_approval is not None and self.mode!='edit_loop' and (self.mode!='stage' or self.stage not in {'memory','edit'}):

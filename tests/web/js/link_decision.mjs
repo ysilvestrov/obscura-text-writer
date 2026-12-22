@@ -95,7 +95,14 @@ let c=sceneConsistency(view({brief:link('unchecked',null,'fb'),prose:disc,memory
 assert.deepEqual(c.rows.map(r=>[r.link,r.state,r.icon]),[['brief','pending','○'],['prose','discrepancy','!'],['memory','ok','✓']]);
 assert.deepEqual([c.view,c.pendingCount,c.total,c.resume],['full',2,3,false]);
 assert.deepEqual(c.rows[0].actions,[{type:'approve',link:'brief',fingerprint:'fb',label:'consistency.approve_self'}]);
-assert.deepEqual(c.rows[1].actions,[{type:'approve',link:'prose',fingerprint:'fp',label:'consistency.no_discrepancy'}]);
+// CONSISTENCY-FIX: the auditor's discrepancy in the brief or the prose can be fixed by a model, except the prose of «Пишу сам».
+const ownProse={type:'approve',link:'prose',fingerprint:'fp',label:'consistency.no_discrepancy'},fixOf=(link,fingerprint)=>({type:'fix',link,fingerprint,label:'link_fix.ui.button'});
+assert.deepEqual(c.rows[1].actions,[fixOf('prose','fp'),ownProse]);
+const inMode=(links,mode)=>sceneConsistency(view(links),'s2',scenes,null,pv(1),'',false,mode).rows.map(row=>row.actions.filter(action=>action.type==='fix'));
+const allWrong={brief:{...disc,fingerprint:'fb'},prose:disc,memory:{...disc,fingerprint:'fm'}};
+for(const mode of ['chat','obscura'])assert.deepEqual(inMode(allWrong,mode),[[fixOf('brief','fb')],[fixOf('prose','fp')],[]]);
+assert.deepEqual(inMode(allWrong,'author'),[[fixOf('brief','fb')],[],[]]);
+assert.deepEqual(inMode({prose:{...disc,source:null}},'chat'),[[],[],[]]);
 assert.deepEqual([c.rows[1].status,c.rows[1].summary,c.rows[1].discrepancies],[{key:'consistency.state_discrepancy',params:{p0:72}},'Можлива розбіжність',disc.discrepancies]);
 assert.deepEqual(c.rows[2].status,{key:'consistency.state_ok_auditor',params:{}});
 assert.deepEqual(c.primary,{action:'audit',label:'consistency.audit',detail:{key:'consistency.audit_cost',params:{p0:1,p1:'$0.02'}},disabled:false,reason:null});
