@@ -25,6 +25,45 @@ test('the library links to the series list where a series is created',async({pag
   await expect(page.locator('#series-title')).toHaveText(name('Морська сага'));
 });
 
+// #598: the page's script takes the forms over only after /api/app-info; before that a submit was the browser's own
+// GET, which dropped the typed title and created nothing.
+async function holdAppInfo(page){
+  let release;const held=new Promise(resolve=>{release=resolve});
+  await page.route('**/api/app-info',async route=>{await held;await route.continue()});
+  return release;
+}
+test('a series title typed before the page is ready is kept and creates the series once it is',async({page})=>{
+  const release=await holdAppInfo(page);
+  try{
+    await page.goto('/series');
+    const title=page.getByLabel('Назва серії'),create=page.getByRole('button',{name:'Створити серію'});
+    await title.fill(name('Рання сага'));
+    await expect(create).toBeDisabled();
+    await title.press('Enter');
+    await expect(page).toHaveURL('/series');
+    await expect(title).toHaveValue(name('Рання сага'));
+    release();
+    await create.click();
+    await expect(page.locator('#series-title')).toHaveText(name('Рання сага'));
+  }finally{release();await page.unrouteAll({behavior:'wait'})}
+});
+
+test('a series can be renamed only once its screen is ready',async({page,request})=>{
+  const {item}=await seriesWithBook(request,name('Сага до перейменування'));
+  const release=await holdAppInfo(page);
+  try{
+    await page.goto(`/series/${item.id}`);
+    const rename=page.locator('#series-rename button');
+    await expect(rename).toBeDisabled();
+    release();
+    await expect(rename).toBeEnabled();
+    await page.locator('#series-rename input[name=title]').fill(name('Перейменована сага'));
+    await rename.click();
+    await expect(page.locator('#series-title')).toHaveText(name('Перейменована сага'));
+    await expect(page).toHaveURL(`/series/${item.id}`);
+  }finally{release();await page.unrouteAll({behavior:'wait'})}
+});
+
 test('the series screen shows both orders and creates the next book',async({page,request})=>{
   const {item,story_id}=await seriesWithBook(request,name('Сага екрана'));
   await page.goto(`/series/${item.id}`);
