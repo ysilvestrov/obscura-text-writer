@@ -2,17 +2,23 @@
 import json
 
 from ..authoring.comments import Comment, DismissedNote, NoteMark
-from ..authoring.literary_notes import find_quote, paragraphs
+from ..authoring.literary_notes import find_whole, paragraphs
 from .chat_work import write_payload_in_transaction
 
 
 def kept_dismissals(dismissed: list[DismissedNote], text: str, content_format: str) -> list[DismissedNote]:
-    """Dismissed notes whose quote still stands in the text; the first record of a quote is enough."""
+    """Dismissed notes whose quote still stands in the text; the first record of a quote is enough.
+
+    A text the parser cannot map keeps them all: this bookkeeping never refuses a save."""
     unique = {(item.kind, item.key): item for item in reversed(dismissed)}
     if not unique:
         return []
-    parts = paragraphs(text, content_format)
-    return [item for item in reversed(unique.values()) if find_quote(parts, item.quote)]
+    kept = list(reversed(unique.values()))
+    try:
+        parts = paragraphs(text, content_format)
+    except ValueError:
+        return kept
+    return [item for item in kept if find_whole(parts, item.quote)]
 
 
 def new_dismissals(before: list[Comment], after_ids: set[str]) -> list[DismissedNote]:

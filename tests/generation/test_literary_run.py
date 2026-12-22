@@ -18,9 +18,6 @@ from storygen.generation.worker import RunCoordinator
 from storygen.providers.models import ProviderSettings
 from storygen.providers.streaming import GenerationEvent
 from storygen.run_models import RunRequest
-from storygen.token_budget.core import measure
-from storygen.generation.literary_context import build_literary_context
-from storygen.generation.literary_settings import literary_role
 from tests.generation.test_audit_cost import tariff
 from tests.generation.test_audit_run import drive
 from tests.generation.test_extract_run import Crash
@@ -100,13 +97,9 @@ def test_a_cloud_model_is_priced_as_its_reserve(tmp_path):
     assert literary_plan(repo, story.id, scenes[1].id)['cost']['reason'] == NO_PRICE
     tariff(repo)
     plan = literary_plan(repo, story.id, scenes[1].id)
-    context = build_literary_context(repo, scenes[1].id, literary_role(repo, story.id))
-    body = measure('openrouter', context.settings.provider.base_url, context.api_request)['body_bytes']
-    # $1 per million input tokens, $2 per million output tokens; the output cap of the role is 8000.
-    nanos = (body + 256) * 1000 + 8000 * 2000
-    assert (plan['ready'], plan['cost']['total_usd']) == (True, f'{-(-nanos // 100_000) / 10_000:.4f}')
-    typical = context.estimated_tokens * 1000 + 8000 * 2000
-    assert plan['cost']['typical_usd'] == f'{-(-typical // 100_000) / 10_000:.4f}'
+    # $1 per million input tokens, $2 per million output tokens; the output cap of the role is 8000: $0.0160,
+    # and about 3100 bytes of the request: $0.0031.
+    assert (plan['ready'], plan['cost']) == (True, {'per_call_usd': '0.0191', 'total_usd': '0.0191', 'typical_usd': '0.0191', 'reason': None})
 
 
 @pytest.mark.req('LITERARY-EDITOR')
@@ -127,7 +120,8 @@ def test_a_scene_larger_than_the_limits_is_refused_with_the_numbers(tmp_path):
     repo, story, scenes = story_of(tmp_path, role(max_input_chars=1000))
     prose(repo, scenes[1].id, 'я' * 1200)
     plan = literary_plan(repo, story.id, scenes[1].id)
-    assert (plan['ready'], plan['calls'], '1000' in plan['reason']) == (False, 0, True)
+    assert (plan['ready'], plan['calls']) == (False, 0)
+    assert re.fullmatch(r'Перевищено операційний ліміт входу: \d+ символів, дозволено 1000; приблизно \d+ токенів, доступно 92000\. Текст не обрізано\.', plan['reason'])
 
 
 @pytest.mark.req('LITERARY-EDITOR')
@@ -284,3 +278,21 @@ def test_the_author_can_send_the_other_head(tmp_path):
 def test_a_request_needs_its_scene_and_plan_and_other_modes_have_none(fields):
     with pytest.raises(ValueError):
         RunRequest(**{'story_id': 's', 'scene_id': 'x', 'mode': 'literary', 'literary_plan_fingerprint': 'a' * 64, **fields})
+
+
+@pytest.mark.req('LITERARY-EDITOR')
+def test_a_damaged_answer_is_a_line_of_the_summary(tmp_path):
+    repo, story, scenes = story_of(tmp_path)
+    worker, run = start(repo, story, scenes[1], Script(Gateway(answer({**NOTE, 'comment': 'Нав\ufffd\ufffd\ufffd\ufffdіщо?'}))))
+    run = drive(worker, run.id)
+    assert (run.state, run.checkpoint['pending'], len(run.checkpoint['results'])) == ('completed', [], 1)
+    assert run.checkpoint['results'][0]['skipped'] == repo.list_attempts(story.id)[-1].error
+
+
+@pytest.mark.req('LITERARY-EDITOR')
+def test_an_earlier_scene_the_parser_cannot_read_does_not_break_the_run(tmp_path):
+    repo, story, scenes = story_of(tmp_path)
+    prose(repo, scenes[0].id, '\u00a0— Привіт.', 'markdown')
+    worker, run = start(repo, story, scenes[1], Script(Gateway(answer())))
+    run = drive(worker, run.id)
+    assert (run.state, quotes(repo, scenes[1])) == ('completed', ['Кіт спав'])

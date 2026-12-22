@@ -52,7 +52,9 @@ class Span(NamedTuple):
 
 
 def paragraphs(source: str, content_format: str) -> list[Paragraph]:
-    """The visible text by paragraph with source positions; opaque Markdown blocks cannot be commented and are left out."""
+    """The visible text by paragraph with source positions; opaque Markdown blocks cannot be commented and are left out.
+
+    ValueError for a text the parser cannot map, such as a paragraph that starts with a no-break space."""
     if content_format == 'plain':
         return [Paragraph(m[0], list(range(m.start(), m.end())), list(range(m.start() + 1, m.end() + 1)))
                 for m in re.finditer(r'[^\r\n]+', source)]
@@ -76,19 +78,33 @@ def _variants(quote: str) -> list[str]:
     return [text for text in dict.fromkeys(fold(text) for text in [*whole, *cuts]) if text.strip()]
 
 
+def _places(parts: list[Paragraph], wanted: str) -> list[Span]:
+    found = []
+    for part in parts:
+        text = fold(part.text)
+        at = text.find(wanted)
+        while at >= 0:
+            found.append(Span(part, at, at + len(wanted)))
+            at = text.find(wanted, at + len(wanted))
+    return found
+
+
+def find_whole(parts: list[Paragraph], quote: str) -> list[Span]:
+    """Every place of the whole visible quote, verbatim but for the kind of quotation marks, apostrophes, dashes and spaces."""
+    return _places(parts, fold(quote))
+
+
 def find_quote(parts: list[Paragraph], quote: str) -> list[Span]:
-    """Every place of the quote, verbatim but for the kind of quotation marks, apostrophes, dashes and spaces."""
-    folded = [fold(part.text) for part in parts]
-    for wanted in _variants(quote):
-        found = []
-        for part, text in zip(parts, folded):
-            at = text.find(wanted)
-            while at >= 0:
-                found.append(Span(part, at, at + len(wanted)))
-                at = text.find(wanted, at + len(wanted))
-        if found:
-            return found
-    return []
+    """Places of a model's quote: like `find_whole`, but a quote of several paragraphs or lines may be found by its first one."""
+    return next((found for wanted in _variants(quote) if (found := _places(parts, wanted))), [])
+
+
+def _readable(text) -> list[Paragraph]:
+    """A scene the parser cannot map only has no quotes to find: the answer about the other scenes is already paid."""
+    try:
+        return paragraphs(text.source, text.content_format)
+    except ValueError:
+        return []
 
 
 class Unplaced(DomainModel):
@@ -190,7 +206,7 @@ def place_notes(target, texts, notes, comments: list[Comment], dismissed: list[D
 
     `texts` are the working texts of the request, `target` included; `changed` — ids of scenes that changed since."""
     header, compared = TEXTS[language]
-    visible = {text.scene_id: paragraphs(text.source, text.content_format) for text in texts}
+    visible = {text.scene_id: _readable(text) for text in texts}
     by_number = {text.number: text for text in texts}
     fixed = [comment for comment in comments if not (comment.marks and comment.anchor.state == 'valid')]
     seeds = [_Part(c.anchor.start, c.anchor.end, split_parts(c), c.marks, c.id) for c in comments if c not in fixed]

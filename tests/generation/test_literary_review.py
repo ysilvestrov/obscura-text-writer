@@ -258,3 +258,34 @@ def test_fsck_reports_a_copy_of_the_wrong_version(tmp_path, broken):
         db.execute('UPDATE versions SET payload=? WHERE id=?',
                    (VersionRef.model_validate({**ref.model_dump(), 'literary_copy_of': source}).model_dump_json(), ref.id))
     assert [(i.code, i.path) for i in check_integrity(tmp_path).issues] == [('invalid_literary_copy', ref.id)]
+
+
+@pytest.mark.req('LITERARY-EDITOR')
+def test_a_dismissed_note_never_refuses_a_save(tmp_path):
+    repo, story, (scene,) = book(tmp_path, 'Проза.')
+    draft(repo, scene.id, 'Лампа горіла.', 'markdown')
+    review(repo, story, scene, [note('Лампа горіла', title='А')])
+    save(repo, scene.id, drop=[repo.get_comment_set(scene.id).comments[0].id])
+    assert [d.title for d in save(repo, scene.id, text='\u00a0— Привіт. Лампа горіла.').dismissed] == ['А']
+    assert save(repo, scene.id, text='Інший текст.').dismissed == []
+
+
+@pytest.mark.req('LITERARY-EDITOR')
+def test_a_comment_on_two_paragraphs_is_not_narrowed_to_the_first(tmp_path):
+    repo, story, (scene,) = book(tmp_path, 'Проза.')
+    text = 'Перший абзац.\n\nДругий абзац.'
+    old = draft(repo, scene.id, text, 'markdown')
+    save(repo, scene.id, extra=[mine(text, text)])
+    prose(repo, scene.id, 'Перший абзац.\n\nДругий, інший. Кінець.', 'markdown')
+    review(repo, story, scene, [note('Кінець')])
+    comment = next(c for c in repo.get_comment_set(scene.id).comments if c.id == 'mine')
+    assert (comment.anchor.state, comment.anchor.source_quote, comment.anchor.origin.version_id) == ('needs_review', text, old.id)
+
+
+@pytest.mark.req('LITERARY-EDITOR')
+def test_a_changed_second_line_of_the_quote_is_not_a_dismissal(tmp_path):
+    repo, story, (scene,) = book(tmp_path, 'Проза.')
+    draft(repo, scene.id, 'Лампа горіла\nтьмяно.', 'markdown')
+    review(repo, story, scene, [note('Лампа горіла тьмяно')])
+    (comment,) = repo.get_comment_set(scene.id).comments
+    assert save(repo, scene.id, drop=[comment.id], text='Лампа горіла\nяскраво.').dismissed == []

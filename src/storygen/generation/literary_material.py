@@ -2,12 +2,14 @@
 from dataclasses import dataclass
 from typing import Literal
 
+from ..authoring.literary_notes import paragraphs
 from ..storage.literary_store import awaits_author
 from ..storage.outline import is_outline
 
 OUTLINE = 'Чинна чернетка — конспект'
 NO_TEXT = 'Сцена не має тексту'
 PENDING = 'Спершу вирішіть пропозицію правок цієї сцени'
+UNREADABLE = 'У тексті сцени є місце, через яке до нього не можна прив’язати коментарі, наприклад нерозривний пробіл на початку абзацу'
 
 Head = Literal['draft', 'prose']
 
@@ -55,4 +57,10 @@ def skip_reason(repo, view, scene, source: Head | None = None) -> str | None:
         return NO_TEXT
     if head == 'draft' and is_outline(refs[head]):
         return OUTLINE
-    return PENDING if awaits_author(repo, scene) else None
+    if awaits_author(repo, scene):
+        return PENDING
+    try:
+        paragraphs(view.read_text(refs[head].id), refs[head].content_format)
+    except ValueError:  # the paid notes would have nowhere to go
+        return UNREADABLE
+    return None

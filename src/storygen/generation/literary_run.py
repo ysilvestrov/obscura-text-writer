@@ -16,7 +16,7 @@ from .literary_review import apply_review, request_texts
 from .literary_settings import NO_ROLE, literary_role
 
 STAGE = 'literary'
-ANSWER_FAILURES = frozenset({'protocol', 'empty_output', 'output_limit', 'degenerate_output'})
+ANSWER_FAILURES = frozenset({'protocol', 'empty_output', 'output_limit', 'degenerate_output', 'broken_output'})
 
 
 class Stopped(Exception):

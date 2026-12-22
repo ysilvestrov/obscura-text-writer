@@ -173,7 +173,7 @@ def _publish(repo,scene,scene_id,ref,previous_ref,changed,same_text,expected_rev
         if current.revision!=expected_revision or current.heads.get('draft')!=expected_source_version_id:
             raise RevisionConflict('Чернетку вже змінено; збережіть робочий текст окремо')
         if (latest.revision if latest else 0)!=expected_comments_revision:
-            raise RevisionConflict('Коментарі змінено в іншій вкладці; оновіть їх перед збереженням')
+            raise RevisionConflict('Коментарі чернетки змінено в іншій вкладці або Літературним редактором. Скопіюйте незбережений текст і відкрийте чернетку знову')
         if editor_import is not None and _pending_editor_import(db,scene_id):
             raise PendingEditorImport('Спершу вирішіть пропозицію попереднього імпорту редакції.')
         if literary is not None:

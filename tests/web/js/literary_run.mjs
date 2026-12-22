@@ -15,16 +15,19 @@ const plan={ready:true,reason:null,skipped:[],calls:1,model:{provider:'openroute
   cost:{per_call_usd:'0.0900',total_usd:'0.0900',typical_usd:'0.0600',reason:null},
   scenes:[{scene_id:'s2',source:'prose',dropped:2,texts:[['s0',3,'v0'],['s1',4,'v1'],['s2',5,'v2']]}]};
 const draftPlan={...plan,scenes:[{scene_id:'s2',source:'draft',dropped:0,texts:[['s2',1,'v2']]}]};
-const texts=value=>previewLines(value).map(line=>line());
+const texts=(value,hasDraft=false)=>previewLines(value,hasDraft).map(line=>line());
+const WAIT='Не редагуйте цю сцену, доки триває перевірка: якщо зберегти правки раніше, зауваги не запишуться, а після неї незбережений текст доведеться скопіювати й відкрити чернетку знову.';
 
 // The preview: the model, what is read, what does not fit, what is written and the price.
 assert.deepEqual(texts(plan),['Модель ролі «Літературний редактор»: openrouter / z/glm','Буде прочитано прозу сцени.',
   'Для порівняння модель прочитає попередніх сцен: 2.','Найдавніших сцен, які не вміщуються в ліміти ролі: 2. Замість них модель отримає пам’ять, якщо вона є.',
   'Зауваги стануть коментарями чернетки. Для них буде створено чернетку з тексту прози; сама проза не зміниться.',
-  'Зауваги попередньої перевірки цієї сцени, яких ви не змінювали, буде замінено.',
+  'Зауваги попередньої перевірки цієї сцени, яких ви не змінювали, буде замінено.',WAIT,
   'Викликів не більше 1, верхня межа ціни $0.0900, орієнтовно $0.0600.',t('fact_run.ui.irreversible')]);
 assert.deepEqual(texts(draftPlan).slice(1,4),['Буде прочитано чернетку сцени.','Зауваги стануть коментарями чернетки. Її текст не зміниться.',
   'Зауваги попередньої перевірки цієї сцени, яких ви не змінювали, буде замінено.']);
+assert.equal(texts(plan,true)[5],'Теперішня чернетка лишиться в історії версій.');
+assert.ok(!texts(draftPlan,true).includes('Теперішня чернетка лишиться в історії версій.'));
 const noSum={per_call_usd:null,total_usd:null,typical_usd:null,reason:null};
 assert.ok(texts({...plan,cost:{...noSum,reason:'Ціну моделі не задано'}}).includes('Викликів не більше 1. Вартість невідома: Ціну моделі не задано'));
 assert.ok(texts({...plan,cost:noSum,model:{provider:'local',model:'m'}}).some(line=>line.includes('Без оплати провайдеру')));

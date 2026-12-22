@@ -2,7 +2,7 @@
 from dataclasses import dataclass, field
 
 from ..authoring.comments import Comment, CommentAnchor, CommentOrigin, CommentPayload, validate_comment_set
-from ..authoring.literary_notes import Unplaced, find_quote, paragraphs, place_notes, without_scene_notes
+from ..authoring.literary_notes import Unplaced, find_whole, paragraphs, place_notes, without_scene_notes
 from ..domain import RevisionConflict
 from ..markdown_document import source_range_text
 from ..storage.comment_store import LiteraryWrite
@@ -34,7 +34,7 @@ def _moved(comment: Comment, old, target) -> Comment:
             places.append((at, at + len(raw)))
             at = target.source.find(raw, at + 1)
     if not places:
-        places = [(span.start, span.end) for span in find_quote(paragraphs(target.source, target.content_format), anchor.display_quote)]
+        places = [(span.start, span.end) for span in find_whole(paragraphs(target.source, target.content_format), anchor.display_quote)]
     if len(places) == 1:
         start, end = places[0]
         try:

@@ -9,7 +9,7 @@ from storygen.domain import ContentRating, SceneCreate, StoryCreate
 from storygen.generation.context import ContextOverflow
 from storygen.generation.dependencies import save_manual_draft, save_manual_prose
 from storygen.generation.literary_context import build_literary_context
-from storygen.generation.literary_material import NO_TEXT, OUTLINE, PENDING, skip_reason, working_text
+from storygen.generation.literary_material import NO_TEXT, OUTLINE, PENDING, UNREADABLE, skip_reason, working_text
 from storygen.generation.literary_output import parse_literary
 from storygen.generation.stages import execute_stage
 from storygen.providers.models import ProviderSettings, RoleSettings
@@ -29,8 +29,8 @@ def prose(repo, scene_id, text, content_format=None):
     return save_manual_prose(repo, scene_id, text, repo.get_scene(scene_id).revision, content_format)
 
 
-def draft(repo, scene_id, text):
-    return save_manual_draft(repo, scene_id, text, repo.get_scene(scene_id).revision)
+def draft(repo, scene_id, text, content_format=None):
+    return save_manual_draft(repo, scene_id, text, repo.get_scene(scene_id).revision, content_format)
 
 
 def book(tmp_path, *texts, **story):
@@ -117,6 +117,13 @@ def test_an_outline_without_prose_and_an_empty_scene_have_no_text(tmp_path):
     assert (read(repo, story, first.id), reason(repo, story, first.id)) == (None, OUTLINE)
     assert (read(repo, story, second.id), reason(repo, story, second.id)) == (None, NO_TEXT)
     assert reason(repo, story, second.id, 'prose') == NO_TEXT
+
+
+@pytest.mark.req('LITERARY-EDITOR')
+def test_a_text_that_cannot_hold_comments_is_refused_before_the_call(tmp_path):
+    repo, story, (first, second) = book(tmp_path, None, 'Далі.')
+    prose(repo, first.id, '\u00a0— Привіт.', 'markdown')
+    assert (reason(repo, story, first.id), reason(repo, story, second.id)) == (UNREADABLE, None)
 
 
 def proposal(repo, story, scene, stage, context):

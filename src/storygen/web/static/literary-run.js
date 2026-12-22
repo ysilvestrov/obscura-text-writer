@@ -7,8 +7,8 @@ import {showDiagnostic} from './role-settings-link.js';
 
 const ACTIVE=new Set(['queued','running','pause_requested','cancellation_requested']);
 
-// The lines of the preview, each a function of the current language.
-export function previewLines(plan){
+// The lines of the preview (`hasDraft`: the scene has a draft the copy of the prose would replace), each a function of the current language.
+export function previewLines(plan,hasDraft=false){
   const lines=[],say=(key,params={})=>lines.push(()=>t(key,params)),cost=plan.cost||{},scene=plan.scenes?.[0];
   if(plan.model)lines.push(()=>t('fact_run.ui.model',{p0:t('role.literary'),p1:`${plan.model.provider} / ${plan.model.model}`}));
   if(!scene)return lines;
@@ -16,7 +16,9 @@ export function previewLines(plan){
   if(scene.texts.length>1)say('literary.ui.earlier',{p0:scene.texts.length-1});
   if(scene.dropped)say('literary.ui.dropped_scenes',{p0:scene.dropped});
   say('literary.ui.writes_'+scene.source);
+  if(scene.source==='prose'&&hasDraft)say('literary.ui.keeps_draft');
   say('literary.ui.replaces');
+  say('literary.ui.wait');
   if(freeRun(plan.cost,[plan.model]))lines.push(()=>freeCallsText(plan.calls));
   else if(cost.total_usd==null)lines.push(()=>cost.reason?t('fact_run.ui.cost_unknown_reason',{p0:plan.calls,p1:diagnostic(cost.reason)}):t('fact_run.ui.cost_unknown',{p0:plan.calls}));
   else say('fact_run.ui.cost',{p0:plan.calls,p1:cost.total_usd,p2:cost.typical_usd});
@@ -100,7 +102,7 @@ export function installLiteraryRun({api,json,notice,refresh,document,state}){
       plan=result;
       const read=source||plan.scenes[0]?.source;
       for(const [head,radio] of Object.entries(radios))radio.checked=head===read;
-      for(const line of previewLines(plan)){const row=document.createElement('p');uiText(row,'textContent',line);lines.append(row)}
+      for(const line of previewLines(plan,!!scene.heads?.draft)){const row=document.createElement('p');uiText(row,'textContent',line);lines.append(row)}
       if(!message)say(null);
     }catch(error){if(ask===epoch)say(()=>diagnostic(error.message))}
     finally{if(ask===epoch){loading=false;sync()}}

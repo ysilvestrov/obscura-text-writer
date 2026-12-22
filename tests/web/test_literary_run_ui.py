@@ -15,7 +15,7 @@ from tests.web.test_fact_run_ui import run_node
 
 SERVER_TEXTS = sorted({
     literary_plan.PLAN_CHANGED, literary_plan.RUNNING, literary_plan.DONE, literary_plan.SCENE_CHANGED, literary_plan.BIBLE,
-    literary_review.CHANGED, literary_material.OUTLINE, literary_material.NO_TEXT, literary_material.PENDING, literary_settings.NO_ROLE,
+    literary_review.CHANGED, literary_material.OUTLINE, literary_material.NO_TEXT, literary_material.PENDING, literary_material.UNREADABLE, literary_settings.NO_ROLE,
     LITERARY_ONLY, LITERARY_PLAN_REQUIRED, 'Літературне редагування не завершено', *literary_output.FAILURE_MESSAGES.values()})
 
 
