@@ -160,6 +160,8 @@ export function chooseScene(scene){
 
 textEditor.onInput(()=>{state.dirty=textEditor.isDirty()||!!authorComments?.isDirty();state.bufferEpoch++;uiText(document.querySelector('#save-state'),"textContent",()=>(state.dirty?t("m_ee929a68273c"):t("m_4fc1598084c2")));changed()});
 globalThis.addEventListener?.('beforeunload',event=>{if(state.dirty||state.saving||state.coreReview?.dirty()){event.preventDefault();event.returnValue=''}});
+// #571: the page gives the editor read-only; it takes text only from here on, where the text is known to be unsaved.
+textEditor.readOnly(false);
 
 export async function saveCurrentMaterial(){
   if(state.bufferOrigin==='history'||['history','blueprint','review'].includes(state.mode))throw new Error(t("m_b51f0fcfbfe2"));
