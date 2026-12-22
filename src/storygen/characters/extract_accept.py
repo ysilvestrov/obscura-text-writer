@@ -345,14 +345,12 @@ def _apply_entries(repo, db, story_id, entries, conflicts, outcome) -> tuple[lis
     from ..location_entries import ENTRIES_PER_CARD, norm
     from ..location_setting import propose_item
     from ..locations import canonical
-    from ..domain import Scene
     from ..storage import locations as store
-    from ..storage.location_setting import drop_silent_conflicts, reopen_scenes
+    from ..storage.location_setting import cards_for_acceptance
     if not entries and not conflicts:  # nothing chosen (always so for `scope='all'`): no scene or card is read
         return [], []
     positions, current, scene_texts = store.entries_material_in_transaction(repo, db, story_id)
-    scenes = [Scene.model_validate_json(row[0]) for row in db.execute('SELECT payload FROM scenes WHERE story_id=?', (story_id,))]
-    current, silent = drop_silent_conflicts(repo, db, scenes, current)
+    current = cards_for_acceptance(repo, db, story_id, current)
     texts: dict[str, dict[str, str]] = {}
 
     def new_id(prefix):
@@ -411,7 +409,6 @@ def _apply_entries(repo, db, story_id, entries, conflicts, outcome) -> tuple[lis
                 continue
             current = result.cards
             outcome.apply(item)
-    reopen_scenes(repo, db, scenes, silent)
     return store.write_cards_in_transaction(repo, db, story_id, current)
 
 

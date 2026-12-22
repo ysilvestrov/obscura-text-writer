@@ -146,7 +146,7 @@ def apply_scene_setting(repo, story_id: str, scene_id: str, items: Sequence[Sett
             repo,db,story_id,outcome.cards,
             refused=lambda card:f'Картка {card.id} перевищила б межу {ENTRIES_PER_CARD} відомостей')
         repo._save_scene(db,scene.model_copy(update={'place_setting_key':key}))
-        reopen_scenes(repo,db,scenes,[id for id in dict.fromkeys([*silent,*outcome.reopened_scene_ids]) if id!=scene_id])
+        _reopen(repo,db,scenes,[id for id in dict.fromkeys([*silent,*outcome.reopened_scene_ids]) if id!=scene_id])
     return {'added':outcome.added,'repeats':outcome.repeats,'conflicts':outcome.conflicts,
             'dropped':outcome.dropped+len(items)-len(kept),'over_cap':outcome.over_cap,
             'dependent_scene_ids':dependent,'changed':bool(changed),'stale':False}
@@ -168,7 +168,16 @@ def drop_silent_conflicts(repo, db, scenes: Sequence[Scene], cards: Sequence[Sto
     return live_conflicts(cards,positions,lambda id,quote:id==own or said(id,quote),watchers=_watchers(scenes))
 
 
-def reopen_scenes(repo, db, scenes: Sequence[Scene], scene_ids: Sequence[str]):
+def cards_for_acceptance(repo, db, story_id: str, cards: Sequence[StoryLocation]) -> list[StoryLocation]:
+    """The cards an accepted proposal is applied to: without the conflicts no scene says (`drop_silent_conflicts`); the
+    scenes whose stage must run again for it lose their key here. The caller writes the cards."""
+    scenes=[Scene.model_validate_json(r[0]) for r in db.execute('SELECT payload FROM scenes WHERE story_id=?',(story_id,))]
+    cards,silent=drop_silent_conflicts(repo,db,scenes,cards)
+    _reopen(repo,db,scenes,silent)
+    return cards
+
+
+def _reopen(repo, db, scenes: Sequence[Scene], scene_ids: Sequence[str]):
     """A scene whose open conflict went with a purged entry loses its key, so its stage runs again (gone scenes and
     those without a key are left as they are)."""
     by_id={s.id:s for s in scenes}
@@ -201,7 +210,7 @@ def leave_moved_places(repo, db, story_id: str, scene_ids: Sequence[str]) -> lis
         left.append(scene_id);reset+=[scene_id,*reopened]
     for card in cards.values():
         if card!=stored[card.id]:store_card(db,card)
-    reopen_scenes(repo,db,list(scenes.values()),list(dict.fromkeys(reset)))
+    _reopen(repo,db,list(scenes.values()),list(dict.fromkeys(reset)))
     return left
 
 
@@ -224,5 +233,5 @@ def clear_scene_setting(repo, story_id: str, scene_id: str) -> dict:
         fresh=load_locations(db,story_id)
         changed,dependent=write_cards_in_transaction(repo,db,story_id,list(_retracted(fresh,scene_id,positions).values()))
         if scene.place_setting_key is not None:repo._save_scene(db,scene.model_copy(update={'place_setting_key':None}))
-        reopen_scenes(repo,db,scenes,retract_reopened(list(fresh.values()),scene_id,positions,watchers=_watchers(scenes)))
+        _reopen(repo,db,scenes,retract_reopened(list(fresh.values()),scene_id,positions,watchers=_watchers(scenes)))
     return {'changed':bool(changed),'dependent_scene_ids':dependent}
