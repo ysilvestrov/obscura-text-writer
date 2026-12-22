@@ -24,9 +24,9 @@ export function fixLines(plan,link,{hasDraft=false}={}){
     say('link_fix.ui.prose_waits');
   }
   for(const warning of plan.warnings||[])lines.push(()=>diagnostic(warning));
-  if(freeRun(cost,[plan.model]))lines.push(()=>freeCallsText(1));
-  else if(cost.total_usd==null)lines.push(()=>cost.reason?t('fact_run.ui.cost_unknown_reason',{p0:1,p1:diagnostic(cost.reason)}):t('fact_run.ui.cost_unknown',{p0:1}));
-  else say('fact_run.ui.cost_bound',{p0:1,p1:cost.total_usd});
+  if(freeRun(cost,[plan.model]))lines.push(()=>freeCallsText(plan.calls));
+  else if(cost.total_usd==null)lines.push(()=>cost.reason?t('fact_run.ui.cost_unknown_reason',{p0:plan.calls,p1:diagnostic(cost.reason)}):t('fact_run.ui.cost_unknown',{p0:plan.calls}));
+  else say('fact_run.ui.cost_bound',{p0:plan.calls,p1:cost.total_usd});
   say('fact_run.ui.irreversible');
   return lines;
 }

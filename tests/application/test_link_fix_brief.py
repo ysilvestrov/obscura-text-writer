@@ -6,15 +6,17 @@ import pytest
 
 from storygen.application.link_fix import start_fix
 from storygen.authoring.blueprints import save_role_settings
+from storygen.billing.service import set_limit
 from storygen.domain import RevisionConflict
 from storygen.generation.context import build_context
-from storygen.generation.link_fix import BRIEF_FIRST, FIX_RUNNING, LINK_CHANGED, NO_CHANGE, PENDING_FIX, REVIEW_BRIEF, fix_plan
+from storygen.generation.link_fix import BRIEF_FIRST, FIX_RUNNING, LINK_CHANGED, NO_CHANGE, PENDING_FIX, PLAN_CHANGED, REVIEW_BRIEF, fix_plan
 from storygen.storage.brief_fix import DECIDED, pending_brief_fix, reject_brief_fix
 from storygen.storage.integrity import check_integrity
 from storygen.storage.link_decisions import decide_link
 from storygen.storage.links import link_state
 from tests.application.test_link_fix_prose import coordinator, start, verdict
 from tests.generation.test_assisted_writing import Gateway
+from tests.generation.test_audit_cost import cloud, tariff
 from tests.generation.test_audit_run import drive
 from tests.generation.test_literary_context import prose, role
 from tests.storage.test_links import book
@@ -69,8 +71,22 @@ def test_the_plan_of_the_brief_has_no_places_and_the_price_of_its_stage(tmp_path
     assert re.fullmatch('[0-9a-f]{64}', plan.pop('plan_fingerprint'))
     assert plan == {
         'ready': True, 'reason': None, 'model': {'provider': 'local', 'model': 'lit'}, 'warnings': [],
-        'cost': {'per_call_usd': None, 'total_usd': None, 'reason': None},
+        'cost': {'per_call_usd': None, 'total_usd': None, 'reason': None}, 'calls': 2,
         'items': [{'index': 0, **DATE, 'place': None}, {'index': 1, **LETTER, 'place': None}]}
+
+
+@pytest.mark.req('CONSISTENCY-FIX')
+def test_a_higher_price_bound_of_the_brief_is_another_plan(tmp_path):
+    """The author agreed to a price: the same model with a longer answer costs more."""
+    repo, story, scene, _ = story_of(tmp_path)
+    set_limit(repo, 'story:' + story.id, '10', 0)
+    tariff(repo)
+    save_role_settings(repo, story.id, 'planner', cloud(max_input_chars=200_000), repo.get_story(story.id).revision)
+    plan = fix_plan(repo, scene.id, 'brief')
+    save_role_settings(repo, story.id, 'planner', cloud(max_input_chars=200_000, max_output_tokens=2000), repo.get_story(story.id).revision)
+    with pytest.raises(RevisionConflict, match=re.escape(PLAN_CHANGED)):
+        start(repo, scene, plan, link='brief')
+    assert repo.find_run_by_request_id('one') is None
 
 
 @pytest.mark.req('CONSISTENCY-FIX')

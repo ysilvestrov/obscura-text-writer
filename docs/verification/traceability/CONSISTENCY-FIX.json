@@ -46,7 +46,9 @@
         "tests/web/test_link_fix_api.py::test_a_refusal_speaks_the_language_of_the_page",
         "tests/web/test_link_fix_api.py::test_the_memory_link_has_no_fix",
         "tests/web/test_link_fix_api.py::test_the_chat_cannot_start_a_fix",
-        "tests/application/test_link_fix_prose.py::test_a_change_during_the_start_writes_nothing"
+        "tests/application/test_link_fix_prose.py::test_a_change_during_the_start_writes_nothing",
+        "tests/application/test_link_fix_prose.py::test_a_higher_price_bound_of_the_prose_is_another_plan",
+        "tests/application/test_link_fix_brief.py::test_a_higher_price_bound_of_the_brief_is_another_plan"
       ]
     },
     {

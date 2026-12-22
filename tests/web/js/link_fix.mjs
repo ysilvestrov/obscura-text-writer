@@ -11,9 +11,9 @@ const {setLocale,t}=await at('i18n.js');
 
 const paid={per_call_usd:'0.0900',total_usd:'0.0900',reason:null},none={per_call_usd:null,total_usd:null,reason:null};
 const items=[{index:0,text:'<b>Лампи</b> немає',quote:'Лампа горіла',place:'comment'},{index:1,text:'Олена не прийшла',quote:null,place:'general'}];
-const prose={ready:true,reason:null,plan_fingerprint:'a'.repeat(64),items,model:{provider:'openrouter',model:'z/glm'},cost:paid,warnings:[],
+const prose={ready:true,reason:null,plan_fingerprint:'a'.repeat(64),items,model:{provider:'openrouter',model:'z/glm'},cost:paid,calls:1,warnings:[],
   copies_prose:true,draft_newer:false,kept_comments:0,kept_general:'',lost_comments:[]};
-const brief={ready:true,reason:null,plan_fingerprint:'b'.repeat(64),items:items.map(item=>({...item,place:null})),model:{provider:'local',model:'m'},cost:none,warnings:[]};
+const brief={ready:true,reason:null,plan_fingerprint:'b'.repeat(64),items:items.map(item=>({...item,place:null})),model:{provider:'local',model:'m'},cost:none,calls:2,warnings:[]};
 const texts=(plan,link,options)=>fixLines(plan,link,options).map(line=>line());
 
 assert.deepEqual(texts(prose,'prose'),['Модель ролі «Белетрист»: openrouter / z/glm',
@@ -28,6 +28,10 @@ assert.equal(texts({...prose,draft_newer:true},'prose')[2],
   'Чернетка новіша за прозу, і копія прози стане на її місце. Якщо правки в чернетці вже прийнято, спершу запустіть Стиліста, а не це виправлення.');
 assert.deepEqual(texts(brief,'brief').slice(0,2),['Модель ролі «Драматург»: local / m','Виправлене завдання чекатиме на ваше рішення. Проза не зміниться.']);
 assert.ok(texts(brief,'brief')[2].includes('Без оплати провайдеру'));
+// The Plotter may be asked a second time after a failure: the dialog promises no fewer calls than the run can make.
+assert.ok(texts(brief,'brief')[2].includes(t('run.confirm_calls',{p0:2})));
+assert.ok(texts({...brief,cost:paid},'brief').includes('Викликів не більше 2, верхня межа ціни $0.0900.'));
+assert.ok(texts({...brief,cost:{...none,reason:'Ціну моделі не задано'}},'brief').includes('Викликів не більше 2. Вартість невідома: Ціну моделі не задано'));
 assert.ok(texts({...prose,cost:{...none,reason:'Ціну моделі не задано'}},'prose').includes('Викликів не більше 1. Вартість невідома: Ціну моделі не задано'));
 assert.ok(texts({...prose,kept_general:'Менше <b>слів</b>'},'prose').includes('Белетрист отримає й загальну вказівку чернетки: Менше <b>слів</b>'));
 // A fix that cannot start promises nothing.

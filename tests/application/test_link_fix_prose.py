@@ -23,6 +23,7 @@ from storygen.storage.link_decisions import write_auditor_verdict
 from storygen.storage.links import link_state
 from storygen.writing_mode import AUTHOR_WRITES
 from tests.generation.test_assisted_writing import Gateway
+from tests.generation.test_audit_cost import cloud, tariff
 from tests.generation.test_audit_run import drive
 from tests.generation.test_literary_context import draft, proposal, prose, role
 from tests.generation.test_literary_review import mine, save
@@ -84,7 +85,7 @@ def test_the_plan_names_the_findings_and_their_places(tmp_path):
         'ready': True, 'reason': None, 'model': {'provider': 'local', 'model': 'lit'}, 'warnings': [],
         'cost': {'per_call_usd': None, 'total_usd': None, 'reason': None},
         'items': [{'index': 0, **WRONG, 'place': 'comment'}, {'index': 1, **LACKS, 'place': 'general'}],
-        'copies_prose': True, 'draft_newer': False, 'kept_comments': 0, 'kept_general': '', 'lost_comments': []}
+        'calls': 1, 'copies_prose': True, 'draft_newer': False, 'kept_comments': 0, 'kept_general': '', 'lost_comments': []}
 
 
 @pytest.mark.req('CONSISTENCY-FIX')
@@ -182,6 +183,20 @@ def test_a_running_literary_review_goes_first(tmp_path):
     literary = RunRequest(story_id=story.id, scene_id=scene.id, mode='literary', literary_plan_fingerprint='0' * 64)
     repo.save_run(run.model_copy(update={'request': literary}))
     assert fix_plan(repo, scene.id, 'prose')['reason'] == RUNNING
+
+
+@pytest.mark.req('CONSISTENCY-FIX')
+def test_a_higher_price_bound_of_the_prose_is_another_plan(tmp_path):
+    """The author agreed to a price: the same model with a longer answer costs more."""
+    repo, story, scene, _ = story_of(tmp_path)
+    set_limit(repo, 'story:' + story.id, '10', 0)
+    tariff(repo)
+    save_role_settings(repo, story.id, 'writer', cloud(max_input_chars=200_000), repo.get_story(story.id).revision)
+    plan = fix_plan(repo, scene.id, 'prose')
+    save_role_settings(repo, story.id, 'writer', cloud(max_input_chars=200_000, max_output_tokens=2000), repo.get_story(story.id).revision)
+    with pytest.raises(RevisionConflict, match=re.escape(PLAN_CHANGED)):
+        start(repo, scene, plan, link='prose')
+    assert repo.find_run_by_request_id('one') is None
 
 
 @pytest.mark.req('CONSISTENCY-FIX')

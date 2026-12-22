@@ -40,7 +40,7 @@ def start_fix(repo, coordinator, scene_id: str, link: str, *, request_id: str, p
 
 def _same_plan(plan: dict, view, scene, verdict, material) -> None:
     """What is written comes from a second read: a change between the two is a change of the plan."""
-    if plan_digest(view, scene, verdict, material, plan['model']) != plan['plan_fingerprint']:
+    if plan_digest(view, scene, verdict, material, plan) != plan['plan_fingerprint']:
         raise RevisionConflict(PLAN_CHANGED)
 
 

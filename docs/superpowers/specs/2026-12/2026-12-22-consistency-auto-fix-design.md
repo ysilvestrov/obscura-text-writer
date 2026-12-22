@@ -93,11 +93,11 @@ Spec-review: codex/gpt-6.1-sol @ 7120f12 (author: claude) — 4 findings: 4 fixe
 
 ### 2. Перегляд
 
-`POST /api/scenes/{id}/links/{link}/fix/preview` з `fingerprint` зв'язку, нічого не пише. Відповідь: `ready`, `reason`, `plan_fingerprint`, `items`, `model`, `cost`, `warnings`, а для прози ще `copies_prose`, `draft_newer`, `kept_comments`, `kept_general`, `lost_comments`.
+`POST /api/scenes/{id}/links/{link}/fix/preview` з `fingerprint` зв'язку, нічого не пише. Відповідь: `ready`, `reason`, `plan_fingerprint`, `items`, `model`, `cost`, `calls` (разом з можливим автоматичним повтором), `warnings`, а для прози ще `copies_prose`, `draft_newer`, `kept_comments`, `kept_general`, `lost_comments`.
 
 - `items`: `index`, `text`, `quote`, `place` (`comment` чи `general`). Типово вибрано всі.
 - `lost_comments`: повні вказівки й цитати коментарів, місце яких у прозі не знайдено однозначно.
-- `plan_fingerprint` охоплює висновок (id і відбиток зв'язку), голови сцени, ревізії сцени й коментарів, модель ролі.
+- `plan_fingerprint` охоплює висновок (id і відбиток зв'язку), голови сцени, ревізії сцени й коментарів, модель ролі, межу ціни й кількість викликів.
 - Не готово (`ready=false` з причиною): зв'язок уже не `discrepancy`; роль Белетриста чи Драматурга не налаштована; для хмарної моделі не задано ліміт бюджету.
 - Лише для прози: твір «Пишу сам»; на сцену чекає пропозиція правок; твір перевіряє Літературний редактор; зв'язок `brief` має стан `discrepancy` або завдання застаріле — «Спершу виправте або затвердьте завдання сцени».
 - Лише для завдання: попереднє виправлення цієї сцени ще чекає — «Прийміть або відхиліть виправлене завдання».

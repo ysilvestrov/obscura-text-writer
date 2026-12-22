@@ -137,8 +137,8 @@ def _role(repo, view, scene, link: str):
     return settings_for(settings, name, view.story, scene), None
 
 
-def plan_digest(view, scene, verdict, material: ProseMaterial | None, model: dict) -> str:
-    value = [verdict.id, verdict.fingerprint, scene.revision, scene.heads, model,
+def plan_digest(view, scene, verdict, material: ProseMaterial | None, plan: dict) -> str:
+    value = [verdict.id, verdict.fingerprint, scene.revision, scene.heads, plan['model'], plan['cost'], plan['calls'],
              material.latest.revision if material and material.latest else 0]
     return hashlib.sha256(json.dumps(value, sort_keys=True, ensure_ascii=False).encode('utf-8')).hexdigest()
 
@@ -148,7 +148,7 @@ def fix_plan(repo, scene_id: str, link: str, fingerprint: str | None = None) -> 
     from .audit_cost import CLOUD, empty, plan_bound, role_calls
     view = repo.context_view(repo.get_scene(scene_id).story_id)
     scene = view.get_scene(scene_id)
-    result = {'ready': False, 'reason': None, 'plan_fingerprint': None, 'items': [], 'model': None, 'cost': empty(), 'warnings': []}
+    result = {'ready': False, 'reason': None, 'plan_fingerprint': None, 'items': [], 'model': None, 'cost': empty(), 'calls': 0, 'warnings': []}
     try:
         verdict = require_verdict(view, scene_id, link)
     except RevisionConflict as changed:
@@ -178,9 +178,9 @@ def fix_plan(repo, scene_id: str, link: str, fingerprint: str | None = None) -> 
     result['model'] = settings.provider.model_dump(include={'provider', 'model'})
     if link == 'brief':
         stage = _brief_readiness(repo, view, scene, verdict)
-        result.update(cost=stage.get('cost', result['cost']), warnings=stage.get('warnings', []), reason=stage['reason'])
+        result.update(cost=stage.get('cost', result['cost']), calls=stage.get('calls', 0), warnings=stage.get('warnings', []), reason=stage['reason'])
     else:
-        result.update(cost=plan_bound(repo, [role_calls(settings, 1)]), reason=_prose_refusal(repo, view, scene))
+        result.update(cost=plan_bound(repo, [role_calls(settings, 1)]), calls=1, reason=_prose_refusal(repo, view, scene))
     if result['reason'] is None and fix_runs(repo, view.story.id, verdict.id):
         result['reason'] = FIX_RUNNING
     if result['reason'] is None and settings.provider.provider in CLOUD and \
@@ -188,5 +188,5 @@ def fix_plan(repo, scene_id: str, link: str, fingerprint: str | None = None) -> 
         from ..characters.extract_plan import NO_BUDGET_LIMIT
         result['reason'] = NO_BUDGET_LIMIT
     if result['reason'] is None:
-        result.update(ready=True, plan_fingerprint=plan_digest(view, scene, verdict, material, result['model']))
+        result.update(ready=True, plan_fingerprint=plan_digest(view, scene, verdict, material, result))
     return result
