@@ -162,7 +162,7 @@ test.describe('open Ghost Mode',()=>{
     const f=await post(request,'/test-ghost-mode');await open(page,f,'draft');
     return {f,read:await hold(page,`**/api/versions/${f.draft_id}`)};
   }
-  const press=page=>page.locator('#ghost-entry .ghost-start').click(),mode=page=>page.locator('#ghost-mode');
+  const press=page=>page.locator('#workspace-ghost').click(),mode=page=>page.locator('#ghost-mode');
   test('typing while the draft loads',async({page,request})=>{
     const {read}=await start(page,request);
     await press(page);await read.hit;await type(page);await read.release();

@@ -7,7 +7,7 @@ async function openDraft(page,storyId){
   // WORKSPACE-TRANSITION: the material is in the editor once its tab is selected and the material panel is no longer busy.
   await expect(page.locator('#mode-tabs [data-mode="draft"]')).toHaveAttribute('aria-selected','true');
   await expect(page.locator('#workspace-material')).toHaveAttribute('aria-busy','false');
-  await expect(page.locator('#ghost-entry')).toBeVisible();
+  await expect(page.locator('#workspace-ghost')).toBeEnabled();
 }
 
 const mode=page=>page.locator('#ghost-mode');
@@ -22,7 +22,7 @@ async function head(request,sceneId){
 test('reading, writing and Tab peek; save creates an author draft',async({page,request})=>{
   const f=await(await request.post('/test-ghost-mode')).json();
   await openDraft(page,f.story_id);
-  await page.locator('#ghost-entry .ghost-start').click();
+  await page.locator('#workspace-ghost').click();
   await expect(mode(page)).toBeVisible();
   await expect(mode(page).locator('.ghost-progress')).toContainText('Блок 1 з 3');
   await expect(ai(page)).toContainText('Над морем повільно сідало сонце');
@@ -74,7 +74,7 @@ test('reading, writing and Tab peek; save creates an author draft',async({page,r
 test('peek button, blocked paste and copy, explicit skip',async({page,request})=>{
   const f=await(await request.post('/test-ghost-mode')).json();
   await openDraft(page,f.story_id);
-  await page.locator('#ghost-entry .ghost-start').click();
+  await page.locator('#workspace-ghost').click();
   const peek=mode(page).locator('.ghost-peek');
   await expect(peek).toBeDisabled();
   await author(page).click();
@@ -127,15 +127,15 @@ test('peek button, blocked paste and copy, explicit skip',async({page,request})=
 test('an unsaved rewrite survives a reload and cancel discards it',async({page,request})=>{
   const f=await(await request.post('/test-ghost-mode')).json();
   await openDraft(page,f.story_id);
-  await page.locator('#ghost-entry .ghost-start').click();
+  await page.locator('#workspace-ghost').click();
   await author(page).click();
   await page.keyboard.type('Збережений у браузері текст.');
   await page.keyboard.press('Control+Enter');
   page.once('dialog',dialog=>dialog.accept());
   await page.reload();
   await page.locator('#mode-tabs [data-mode="draft"]').click();
-  await expect(page.locator('#ghost-entry .ghost-start')).toHaveText('Продовжити переписування');
-  await page.locator('#ghost-entry .ghost-start').click();
+  await expect(page.locator('#workspace-ghost')).toHaveAccessibleName('Ghost Mode: продовжити переписування');
+  await page.locator('#workspace-ghost').click();
   await expect(mode(page).locator('.ghost-progress')).toContainText('Блок 2 з 3');
   await mode(page).getByRole('button',{name:'Назад'}).click();
   await expect(author(page)).toHaveText('Збережений у браузері текст.');
@@ -148,7 +148,7 @@ test('an unsaved rewrite survives a reload and cancel discards it',async({page,r
   await mode(page).getByRole('button',{name:'Скасувати переписування'}).click();
   await confirm.getByRole('button',{name:'Видалити написане'}).click();
   await expect(mode(page)).toBeHidden();
-  await expect(page.locator('#ghost-entry .ghost-start')).toHaveText('Переписати по пам’яті');
+  await expect(page.locator('#workspace-ghost')).toHaveAccessibleName('Ghost Mode: переписати по пам’яті');
   expect((await head(request,f.scene_id)).id).toBe(f.draft_id);
 });
 
@@ -157,7 +157,7 @@ const onTop=locator=>locator.evaluate(node=>{const box=node.getBoundingClientRec
 test('plain draft with formatting saves Markdown; notices stay above the mode',async({page,request})=>{
   const f=await(await request.post('/test-ghost-mode?format=plain')).json();
   await openDraft(page,f.story_id);
-  await page.locator('#ghost-entry .ghost-start').click();
+  await page.locator('#workspace-ghost').click();
   await author(page).click();
   await page.keyboard.type('Маяк ');
   await page.keyboard.press('Control+B');await page.keyboard.type('світив');await page.keyboard.press('Control+B');
@@ -187,9 +187,54 @@ test('a corrupted saved session never leaves the mode stuck',async({page,request
   await page.goto(`/stories/${f.story_id}`);
   await page.evaluate(([scene,draft])=>localStorage.setItem(`ghost:${scene}:${draft}`,JSON.stringify({version:1,sceneId:scene,draftId:draft,format:'markdown',index:99,peeks:0,peekMs:0,pastesBlocked:0,blocks:[{kind:'text',source:'x',state:'writing',touched:true,text:'y',format:'markdown'}]})),[f.scene_id,f.draft_id]);
   await page.locator('#mode-tabs [data-mode="draft"]').click();
-  await page.locator('#ghost-entry .ghost-start').click();
+  await page.locator('#workspace-ghost').click();
   await expect(mode(page)).toBeVisible();
   await expect(mode(page).locator('.ghost-progress')).toContainText('Блок 1 з 3','the broken session is ignored and a fresh one starts');
   await mode(page).getByRole('button',{name:'Скасувати переписування'}).click();
   await expect(mode(page)).toBeHidden();
+});
+
+test('the toolbar icon is the one entry: its place, name, reason and steps',async({page,request})=>{
+  const f=await(await request.post('/test-ghost-mode')).json();
+  await openDraft(page,f.story_id);
+  const ghost=page.locator('#workspace-ghost');
+  await expect(ghost).toHaveText('');
+  await expect(ghost.locator('.icon')).toHaveClass('icon icon-ghost');
+  await expect(ghost).toHaveAccessibleName('Ghost Mode: переписати по пам’яті');
+  await expect(ghost).toHaveAttribute('title','Ghost Mode: переписати по пам’яті');
+  expect(await ghost.evaluate(node=>node.nextElementSibling.id)).toBe('workspace-use-draft');
+  // Nothing is left under the text for a draft that was not rewritten.
+  await expect(page.locator('#ghost-entry')).toBeHidden();
+  await page.locator('#mode-tabs [data-mode="plan"]').click();
+  await expect(page.locator('#mode-tabs [data-mode="plan"]')).toHaveAttribute('aria-selected','true');
+  await expect(ghost).toBeHidden();
+  await page.locator('#mode-tabs [data-mode="draft"]').click();
+  await expect(ghost).toBeEnabled();
+  // A version opened from the history is not the draft to rewrite.
+  await page.waitForLoadState('networkidle');
+  await page.locator('#workspace-history summary').click();
+  await page.locator('#history-version').selectOption(f.draft_id);
+  await page.locator('#version-panel > button',{hasText:'Переглянути версію'}).click();
+  await expect(ghost).toBeHidden();
+  await page.locator('#mode-tabs [data-mode="draft"]').click();
+  await expect(ghost).toBeEnabled();
+  // Unsaved edits: the icon is off and says why, in the language of the interface.
+  await page.locator('#workspace-material .rich-text-host .ProseMirror').first().click();
+  await page.keyboard.type('Ще. ');
+  await expect(ghost).toBeDisabled();
+  await expect(ghost).toHaveAttribute('title','Ghost Mode: переписати по пам’яті\nСпершу збережіть чернетку.');
+  await page.evaluate(async()=>{const i=await import('/static/i18n.js');i.setLocale('en')});
+  await expect(ghost).toHaveAccessibleName('Ghost Mode: rewrite from memory');
+  await expect(ghost).toHaveAttribute('title','Ghost Mode: rewrite from memory\nSave the draft first.');
+});
+
+test('full screen keeps the icon, and it opens the mode there',async({page,request})=>{
+  const f=await(await request.post('/test-ghost-mode')).json();
+  await openDraft(page,f.story_id);
+  await page.locator('#workspace-focus').click();
+  await expect(page.locator('#workspace-focus')).toHaveAttribute('aria-pressed','true');
+  await expect(page.locator('#workspace-use-draft')).toBeHidden();
+  await page.locator('#workspace-ghost').click();
+  await expect(mode(page)).toBeVisible();
+  await expect(mode(page).locator('.ghost-progress')).toContainText('Блок 1 з 3');
 });

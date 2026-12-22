@@ -7,35 +7,38 @@ import {liveScene} from './workspace-status.js';
 import {confirmDialog} from './dialogs.js';
 import {createTextEditor} from './text-editor.js';
 import {invokeWorkspaceCommand,registerWorkspaceCommand} from './workspace-commands.js';
+import {outlineHead} from './draft-variant.js';
 import * as model from './ghost-session.js';
 import {captureState,choseOther,refusalReason} from './action-refusal.js';
 import {startGhostLink,ghostLinkRefusal,clearGhostLink,sameDraftBuffer} from './ghost-link.js';
 
-const entry=document.querySelector('#ghost-entry'),root=document.querySelector('#ghost-mode');
+const start=document.querySelector('#workspace-ghost'),entry=document.querySelector('#ghost-entry'),root=document.querySelector('#ghost-mode');
 const storage=(()=>{try{return globalThis.localStorage;}catch{return null;}})();
 
-if(entry&&root){
+if(start&&entry&&root){
   const el=(tag,className,render)=>{const n=document.createElement(tag);if(className)n.className=className;if(render)uiText(n,'textContent',render);return n;};
   const btn=(render,onclick,className='secondary')=>{const b=el('button',className,render);b.type='button';b.onclick=onclick;return b;};
 
-  // Entry next to the draft.
+  // The entry: an icon on the stage toolbar (GHOST-REWRITE, R20-WORKSPACE-ICONS).
   // WORKSPACE-TRANSITION §2 п. 2: the entry stands from the start of the load (visible), inert until the draft is in (active).
   const visible=()=>state.mode==='draft'&&state.bufferOrigin!=='history'&&!!state.scene?.heads?.draft;
   const active=()=>visible()&&!['loading','failed'].includes(state.bufferOrigin);
   // The history loader fills workspaceMaterials after a scene switch: until then the ref is of the previous scene.
   const headDraft=()=>{const ref=state.workspaceMaterials?.draft;return ref&&ref.id===liveScene(state.scene,state.view?.scenes)?.heads?.draft?ref:null;};
   const resumable=()=>!!(state.scene&&model.findSession(storage,state.scene.id));
-  const start=btn(()=>t(resumable()?'ghost.resume':'ghost.start'),()=>void open(),'secondary ghost-start');
+  const name=()=>t(resumable()?'ghost.toolbar_resume':'ghost.toolbar_start');
   const entryStats=el('p','muted ghost-entry-stats');
-  entry.append(start,entryStats);
+  entry.append(entryStats);
+  start.onclick=()=>void open();
   function syncEntry(){
-    entry.hidden=!visible();entry.inert=!active();
-    if(entry.hidden)return;
     const ref=headDraft();
-    start.disabled=!active()||state.dirty||state.saving||(ref&&!ref.complete);
-    uiAttr(start,'title',()=>state.dirty?t('ghost.save_first'):'');
-    uiText(start,'textContent',()=>t(resumable()?'ghost.resume':'ghost.start'));
-    entryStats.hidden=!ref?.ghost_rewrite;
+    // SCENE-OUTLINE-S11: over an outline head Ghost Mode is the primary action itself.
+    start.hidden=!visible()||outlineHead(state);
+    start.disabled=!active()||state.dirty||state.saving||!!(ref&&!ref.complete);
+    uiAttr(start,'aria-label',name);
+    uiAttr(start,'title',()=>state.dirty?`${name()}\n${t('ghost.save_first')}`:name());
+    // Under the text only the statistics of a rewritten head remain.
+    entry.hidden=!visible()||!ref?.ghost_rewrite;
     uiText(entryStats,'textContent',()=>model.ghostStatsText(ref?.ghost_rewrite,t));
   }
   for(const event of ['editor-state-changed','scene-selected','story-refreshed','workspace-statistics'])document.addEventListener(event,syncEntry);

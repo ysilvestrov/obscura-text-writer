@@ -251,19 +251,19 @@ test(`${under} keeps its place when the draft of the scene «${title}» arrives`
     await expect(page.locator('#workspace-material')).toHaveAttribute('aria-busy','true');
     // The version list, the statistics and the proposals of the target scene are in; only its draft is held.
     await expect.poll(others).toEqual([]);
-    for(const frame of ['#author-comments','#ghost-entry','#assisted-writing','#assisted-review']){
+    for(const frame of ['#author-comments','#assisted-writing','#assisted-review']){
       await expect(page.locator(frame)).toBeVisible();
       await expect(page.locator(frame)).toHaveJSProperty('inert',true);
     }
     await expect(page.locator('#author-general')).toBeDisabled();
-    await expect(page.locator('.ghost-start')).toBeDisabled();
+    await expect(page.locator('#workspace-ghost')).toBeDisabled();
     await expect(page.locator('#assisted-writing button')).toBeDisabled();
     const loading=await page.evaluate(under=>document.querySelector(under).getBoundingClientRect().y+scrollY,under);
     release();
     await opened(page,'draft');
     expect(await page.evaluate(()=>window.__busy.find(([busy])=>busy==='false')[1])).toBe(loading);
     await expect(page.locator('#author-general')).toBeEnabled();
-    await expect(page.locator('.ghost-start')).toBeEnabled();
+    await expect(page.locator('#workspace-ghost')).toBeEnabled();
     await expect(page.locator('#assisted-review')).toHaveJSProperty('inert',false);
   }finally{release();releaseReady();await page.unrouteAll({behavior:'wait'})}
 });
@@ -336,13 +336,15 @@ test('after a failed draft load the draft panels stand empty and inert',async({p
     await page.goto(`/stories/${book.story}?scene=${book.first}&material=draft`);
     const failure=page.locator('#workspace-material .material-load-failure');
     await expect(failure.locator('p')).toHaveText('Synthetic load failure');
-    for(const frame of ['#author-comments','#ghost-entry','#assisted-writing','#assisted-review']){
+    for(const frame of ['#author-comments','#assisted-writing','#assisted-review']){
       await expect(page.locator(frame)).toBeVisible();
       await expect(page.locator(frame)).toHaveJSProperty('inert',true);
     }
     await expect(page.locator('#author-comments [role="status"]')).toHaveText('The material did not load');
     await expect(page.locator('#author-general')).toBeDisabled();
     await expect(page.locator('#save-text')).toBeDisabled();
+    await expect(page.locator('#workspace-ghost')).toBeVisible();
+    await expect(page.locator('#workspace-ghost')).toBeDisabled();
     expect(comments).toEqual([]);
     await failure.getByRole('button',{name:'Try again',exact:true}).click();
     await opened(page,'draft');
@@ -398,7 +400,8 @@ test('the Ghost Mode statistics of the previous scene are not shown while the ne
     await chooseScene(page,1);
     await expect(page.locator('#scene-title')).toHaveText('Друга сцена');
     await expect(page.locator('#workspace-material')).toHaveAttribute('aria-busy','true');
-    await expect(page.locator('#ghost-entry')).toBeVisible();
+    await expect(page.locator('#workspace-ghost')).toBeVisible();
+    await expect(page.locator('#workspace-ghost')).toBeDisabled();
     await expect(stats).toBeHidden();
     release();
     await opened(page,'draft');

@@ -102,6 +102,7 @@ test('an outline head: badge, «Відкрити Ghost Mode», no taking as pros
   await expect(page.locator('#workspace-outline-badge')).toHaveText('Конспект');
   await expect(primary(page)).toHaveAccessibleName('Відкрити Ghost Mode');
   await expect(page.locator('#workspace-use-draft')).toBeHidden();
+  await expect(page.locator('#workspace-ghost')).toBeHidden();
   await expect(toggle(page)).toBeHidden();
   // The scene list names the outline.
   await expect(page.locator('#scene-list .scene-item.active small')).toContainText('конспект');
@@ -128,6 +129,7 @@ test('«Це вже мій текст» removes the outline mark after a confirm
   // The author's text in outline mode is edited again (errors only on the server).
   await expect(primary(page)).toHaveAccessibleName('Зберегти й редагувати');
   await expect(page.locator('#workspace-use-draft')).toBeVisible();
+  await expect(page.locator('#workspace-ghost')).toBeVisible();
   await expect(page.locator('#history-version option').first()).not.toContainText('Конспект');
   await expect(unmark).toBeHidden();
 });
@@ -188,5 +190,6 @@ test('the outline guards hold while the version history cannot be loaded',async(
   await expect.poll(()=>hits).toBeGreaterThan(0);
   await expect(primary(page)).toHaveAccessibleName('Відкрити Ghost Mode');
   await expect(page.locator('#workspace-use-draft')).toBeHidden();
+  await expect(page.locator('#workspace-ghost')).toBeHidden();
   await expect(page.locator('#workspace-outline-badge')).toBeVisible();
 });
