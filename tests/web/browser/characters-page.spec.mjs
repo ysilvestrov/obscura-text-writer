@@ -103,10 +103,11 @@ test('unmarked warning names the character and follows the interface language on
   await expect(status).toHaveText(UK);
   await page.locator('[data-ui-locale="en"]').click();
   await page.locator('#characters-preview').click();
-  const info=page.getByRole('status').filter({hasText:EN}).filter({hasNot:status});
-  await expect(info).toHaveCount(1);
+  const info=page.locator('#characters-preview + [role="status"]');
+  await expect(info).toHaveText('Future details excluded: 0. '+EN);
   await page.locator('[data-ui-locale="uk"]').click();
-  await expect(page.getByRole('status').filter({hasText:UK})).toHaveCount(2);
+  await expect(info).toHaveText('Виключено майбутніх відомостей: 0. '+UK);
+  await expect(status).toHaveText(UK);
 });
 
 test('find a character filters cards, jumps and never loses edits',async({page,request})=>{
