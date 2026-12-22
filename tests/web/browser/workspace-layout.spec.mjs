@@ -44,6 +44,8 @@ test('full screen mode spreads the editor and exits on Escape',async({page,reque
   await page.goto(`/stories/${fixture.story_id}?scene=${fixture.scene_id}&material=draft`);
   const toggle=page.locator('#workspace-focus');
   await expect(toggle).toHaveAttribute('aria-pressed','false');
+  // While the draft loads, frames that this book does not have may still take room from the editor.
+  await expect(page.locator('.rich-text-surface .ProseMirror')).toHaveAttribute('contenteditable','true');
   await toggle.click();
   await expect(toggle).toHaveAttribute('aria-pressed','true');
   await expect(toggle).toHaveAttribute('aria-label',/Згорнути|Exit full screen/);

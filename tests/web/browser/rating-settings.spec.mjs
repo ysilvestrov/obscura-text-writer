@@ -15,6 +15,8 @@ test('author sets the story rating in settings and generation is unblocked',asyn
   const form=page.locator('#rating-form');
   await expect(form.locator('select[name="sexual"]')).toHaveValue('');
   await expect(form.locator('select[name="sexual"] option').nth(2)).toHaveText('1 — доросле без графічних подробиць');
+  // An empty form looks the same before and after the load; a loaded one is registered.
+  await expect(form).toHaveAttribute('data-settings-tracked','rating');
   await form.locator('#rating-save').click();
   await expect(page.locator('#notice')).toContainText('Оберіть рівень');
   await form.locator('select[name="sexual"]').selectOption('1');
