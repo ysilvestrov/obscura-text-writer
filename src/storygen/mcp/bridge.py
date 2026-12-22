@@ -360,7 +360,7 @@ def section_fingerprint(data: dict, section: str) -> str:
 
 
 def preset_fingerprint(data: dict, evaluator: dict | None) -> str:
-    """A preset replaces its roles (four, or five with the auditor) and, when it carries one, the evaluator: both are in the check."""
+    """A preset replaces its roles (four, plus the auditor and the literary editor when it has them) and, when it carries one, the evaluator: both are in the check."""
     return fingerprint({'roles': {role: role_scope(data, role) for role in ROLES},
                         'evaluator': {key: value for key, value in evaluator.items() if key != 'block'} if evaluator else None})
 
@@ -1147,13 +1147,14 @@ def build_server(http: httpx.Client | None, client_name: str | None = None, *, c
 
     def read_settings(story_id: str) -> dict:
         data = request('GET', f'/api/stories/{story_id}/settings')
-        # MODEL-001: an auditor without a row of its own comes marked `derived` (the editor's model); for the tools it is
+        # MODEL-001: an auditor or a literary editor without a row of its own comes marked `derived`; for the tools it is
         # not configured, so update_settings never copies the derived values and their marker into a saved row.
         roles = data.get('roles') or {}
-        if (roles.get('auditor') or {}).get('derived'):
-            data['roles'] = {role: settings for role, settings in roles.items() if role != 'auditor'}
-            data['prompts'] = {role: text for role, text in (data.get('prompts') or {}).items() if role != 'auditor'}
-            data['prompt_contracts'] = {role: value for role, value in (data.get('prompt_contracts') or {}).items() if role != 'auditor'}
+        derived = {role for role, settings in roles.items() if (settings or {}).get('derived')}
+        if derived:
+            data['roles'] = {role: settings for role, settings in roles.items() if role not in derived}
+            data['prompts'] = {role: text for role, text in (data.get('prompts') or {}).items() if role not in derived}
+            data['prompt_contracts'] = {role: value for role, value in (data.get('prompt_contracts') or {}).items() if role not in derived}
         return data
 
     def read_evaluator(story_id: str) -> dict | None:
@@ -1185,7 +1186,7 @@ def build_server(http: httpx.Client | None, client_name: str | None = None, *, c
     @server.tool()
     def get_settings(story_id: str, include_prompts: bool = False, models_for_role: str | None = None,
                      models_query: str | None = None) -> dict[str, Any]:
-        """Налаштування твору: профіль письма й обсяг (writing), п’ять ролей (planner, writer, editor, memory, auditor; Ревізор без власних налаштувань бере модель редактора) з
+        """Налаштування твору: профіль письма й обсяг (writing), шість ролей (planner, writer, editor, memory, auditor, literary; Літературний редактор без власних налаштувань бере модель Белетриста; Ревізор без власних налаштувань бере модель редактора) з
         fingerprint кожного розділу для update_settings, стан ключа провайдера (без значення), пресети ролей і
         preset_fingerprint для apply_role_preset. include_prompts додає тексти промптів; models_for_role — список моделей
         провайдера цієї ролі (models_query фільтрує за підрядком). Нічого не змінює й моделі не викликає."""
@@ -1227,7 +1228,7 @@ def build_server(http: httpx.Client | None, client_name: str | None = None, *, c
     def update_settings(story_id: str, section: str, expected_fingerprint: str, fields: dict[str, Any]) -> dict[str, Any]:
         """Змінює лише передані поля одного розділу налаштувань поверх прочитаного (fingerprint розділу з get_settings).
         section: writing (target_words, ending_goal, genre, tone, point_of_view, tense, rules, previous_tail_chars, tone_sample) або
-        роль planner/writer/editor/memory/auditor (provider, model, base_url лише для local, timeout, response_mode, include_usage,
+        роль planner/writer/editor/memory/auditor/literary (provider, model, base_url лише для local, timeout, response_mode, include_usage,
         local_disable_thinking, venice_include_system_prompt, venice_disable_thinking, venice_reasoning_effort,
         openrouter_reasoning_effort (лише OpenRouter: none вимикає reasoning, рівні minimal…max; дозволене моделлю — у полі reasoning
         списку моделей: mandatory=true забороняє none, efforts=[] — рівень вибрати не можна, null — будь-який),

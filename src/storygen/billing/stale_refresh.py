@@ -17,7 +17,9 @@ log = logging.getLogger(__name__)
 
 
 def _role_endpoints(repo, story_id: str) -> list:
-    """ProviderSettings of every endpoint a run of the story may call: writer (and its variant), classifier, auditor, evaluator."""
+    """ProviderSettings of every endpoint a run of the story may call: writer (and its variant), classifier, auditor, evaluator.
+
+    A derived literary editor runs on the writer's model, which is already here."""
     from ..authoring.blueprints import get_role_settings
     from ..generation.auditor_settings import resolve_auditor
     roles = get_role_settings(repo, story_id)

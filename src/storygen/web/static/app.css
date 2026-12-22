@@ -872,6 +872,11 @@ body.ghost-open #notice { z-index: 70; }
 .memory-build-unfit ul { margin: 0.25rem 0 0.75rem; padding-left: 1.25rem; }
 .memory-build-reason { color: var(--warning); }
 .export-dialog.fact-run-dialog { width: min(36rem, calc(100vw - 32px)); max-width: min(36rem, calc(100vw - 32px)); box-sizing: border-box; overflow-wrap: anywhere; }
+.literary-result { color: var(--text-primary); overflow-wrap: anywhere; }
+.literary-result p { margin: 0.25rem 0; }
+.literary-result a { color: var(--accent-text); text-decoration: underline; }
+.literary-result ul { margin: 0.5rem 0; padding-left: 1.25rem; }
+.literary-result blockquote { margin: 0.25rem 0; padding-left: 0.75rem; border-left: 3px solid var(--border-color); white-space: pre-wrap; }
 .facts-panel { overflow-wrap: anywhere; }
 .facts-panel ul { margin: 0.25rem 0 0.75rem; padding-left: 1.25rem; }
 .facts-panel .fact-finding { padding: 0.75rem 0; border-top: 1px solid var(--border-color); }

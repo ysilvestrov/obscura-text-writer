@@ -210,7 +210,7 @@ VersionKind = Literal["source_plan","source_characters","character_cards","scene
 
 
 class PromptContract(DomainModel):
-    stage: Literal['prepare', 'brief', 'draft', 'edit', 'memory', 'audit_brief', 'audit_prose', 'audit_memory']
+    stage: Literal['prepare', 'brief', 'draft', 'edit', 'memory', 'audit_brief', 'audit_prose', 'audit_memory', 'literary']
     mode: Literal['blueprint', 'brief', 'prose', 'patches', 'diff', 'snapshot', 'evidence_delta', 'json']
     schema_version: Literal[1, 2, 3, 4, 5]
 
@@ -298,6 +298,8 @@ class VersionRef(DomainModel):
     # SCENE-OUTLINE: a draft that is a step outline, not prose; kept out of the payload when absent (an older build
     # forbids unknown fields).
     draft_form: Literal['outline'] | None = Field(default=None, exclude_if=lambda value: value is None)
+    # LITERARY-EDITOR: a draft made from this prose version, byte for byte, to hold the editor's notes.
+    literary_copy_of: str | None = Field(default=None, exclude_if=lambda value: value is None)
     created_at: str = Field(default_factory=now)
 
     @model_validator(mode='after')
@@ -306,6 +308,8 @@ class VersionRef(DomainModel):
             raise ValueError('Markdown дозволено лише для текстових версій чернетки та прози')
         if self.draft_form is not None and self.kind!='draft':
             raise ValueError('Конспектом може бути лише чернетка')
+        if self.literary_copy_of is not None and self.kind!='draft':
+            raise ValueError('Копією прози для зауваг може бути лише чернетка')
         return self
 
 

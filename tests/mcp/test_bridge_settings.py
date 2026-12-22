@@ -10,7 +10,7 @@ from storygen.providers.models import ModelOption  # noqa: E402
 
 from tests.mcp.test_bridge import call, obscura, text  # noqa: E402
 
-ROLES = ('planner', 'writer', 'editor', 'memory', 'auditor')
+ROLES = ('planner', 'writer', 'editor', 'memory', 'auditor', 'literary')
 
 
 def ok(result):
@@ -48,6 +48,16 @@ def test_get_settings_of_a_new_story(tmp_path):
     assert data['writing']['target_words'] == 7000 and data['writing']['fingerprint']
     assert {role: data['roles'][role]['configured'] for role in ROLES} == dict.fromkeys(ROLES, False)
     assert data['presets'] == [] and data['preset_fingerprint'] and 'prompts' not in data and 'models' not in data
+
+
+def test_a_derived_literary_editor_is_not_configured_for_the_tools(tmp_path):
+    app, http = obscura(tmp_path)
+    created = story(app)
+    put_role(http, created.id, 'writer')
+    assert http.get(f'/api/stories/{created.id}/settings').json()['roles']['literary']['derived'] is True
+    data = ok(call(build_server(http), 'get_settings', {'story_id': created.id, 'include_prompts': True}))
+    assert data['roles']['literary']['configured'] is False
+    assert set(data['prompts']) == {'writer'}
 
 
 @pytest.mark.req('MCP-BRIDGE')

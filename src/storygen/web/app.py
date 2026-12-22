@@ -205,6 +205,8 @@ def create_app(settings: AppSettings, *, gateway_factory=None,evaluator_factory=
     app.include_router(memory_facts_router)
     from .routes_fact_check import router as fact_check_router
     app.include_router(fact_check_router)
+    from .routes_literary import router as literary_router
+    app.include_router(literary_router)
     from .routes_app_info import router as app_info_router
     app.include_router(app_info_router)
     from .routes_app_window import router as app_window_router

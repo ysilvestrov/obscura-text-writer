@@ -4,7 +4,7 @@ import json
 from ..domain import RevisionConflict, new_id, now
 from ..providers.models import RoleSettings
 from .settings_store import write_roles_in_transaction
-from ..roles import ROLE_SET
+from ..roles import DERIVED_ROLES, ROLE_SET
 
 
 def _read(db,key):
@@ -55,8 +55,8 @@ def operation(repo,action,**data):
             if story.revision!=data['expected_revision']:raise RevisionConflict('Налаштування твору вже змінено')
             _read(db,f"role_profile:{data['profile_id']}:{data['version']}")
             roles={key:RoleSettings.model_validate(value) for key,value in data['roles'].items()}
-            # Presets of versions 1 and 2 carry four roles and leave the auditor row as it is; version 3 carries all five.
-            if set(roles) not in (ROLE_SET,ROLE_SET-{'auditor'}):raise ValueError('Потрібні чотири основні ролі або п’ять із Ревізором')
+            # Presets of versions 1 and 2 carry four roles and leave the rows of the derived roles as they are; version 3 adds the auditor, 4 the literary editor.
+            if not ROLE_SET-set(DERIVED_ROLES)<=set(roles)<=ROLE_SET:raise ValueError('Потрібні чотири основні ролі; Ревізор і Літературний редактор — за бажанням')
             write_roles_in_transaction(repo,db,story.id,roles)
             if data['evaluator'] is not None:
                 from ..evaluation.story_adapter import EvaluationSettings,validate_evaluation_settings

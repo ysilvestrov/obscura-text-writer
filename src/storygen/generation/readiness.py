@@ -142,6 +142,9 @@ def _preview(repo, request, view=None, spent=(), editor_waits=None):
     if request.mode=='fact_check':  # FACT-CHECK-S05: the fact check of one scene or the book
         from .fact_check_plan import readiness
         return readiness(repo,request,view=view)
+    if request.mode=='literary':  # LITERARY-EDITOR: a review of one scene
+        from .literary_plan import readiness
+        return readiness(repo,request,view=view)
     if request.mode=='place_setting':  # LOCATION-ENTRIES §4.1: the stage of every scene waiting for its setting
         from .setting_plan import readiness
         return readiness(repo,request,view=view)
@@ -466,6 +469,9 @@ def _pending_preview(repo,run):
         return result
     if run.request.mode=='fact_check':
         from .fact_check_plan import readiness
+        return readiness(repo,run.request,checkpoint=run.checkpoint)
+    if run.request.mode=='literary':
+        from .literary_plan import readiness
         return readiness(repo,run.request,checkpoint=run.checkpoint)
     if run.request.mode=='place_setting':
         # LOCATION-ENTRIES §4.1: a resume calls only the scenes pinned when the run was queued and not handled yet, those

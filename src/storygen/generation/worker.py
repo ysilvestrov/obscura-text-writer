@@ -139,6 +139,8 @@ class RunCoordinator:
             tasks=[]  # the run is a loop of its own over scenes (facts_run), not a list of scene stages
         elif request.mode=='fact_check':
             tasks=[]  # the run is a loop of its own over scenes (fact_check_run), not a list of scene stages
+        elif request.mode=='literary':
+            tasks=[]  # the run is a loop of its own over the pinned scenes (literary_run), not a list of scene stages
         elif request.mode=='place_setting':
             tasks=[]  # the run is a loop of its own over the pinned scenes (execute_setting_run), not a list of scene stages
         elif request.mode=='memory_carry':
@@ -236,6 +238,8 @@ class RunCoordinator:
                 self._refuse_parallel_facts(request.story_id)
             if request.mode == 'fact_check':
                 self._refuse_parallel_check(request.story_id)
+            if request.mode == 'literary':
+                self._refuse_parallel_literary(request.story_id)
             readiness=None
             if request.mode == 'evaluate':
                 from ..evaluation.story_adapter import require_evaluator, runtime_evaluation_settings
@@ -274,6 +278,9 @@ class RunCoordinator:
                         request.fact_check_plan_fingerprint!=readiness.get('plan_fingerprint'):
                     from .fact_check_plan import PLAN_CHANGED as CHECK_PLAN_CHANGED
                     raise RevisionConflict(CHECK_PLAN_CHANGED)
+                if request.mode=='literary' and request.literary_plan_fingerprint!=readiness.get('plan_fingerprint'):
+                    from .literary_plan import PLAN_CHANGED as LITERARY_PLAN_CHANGED
+                    raise RevisionConflict(LITERARY_PLAN_CHANGED)
                 if request.mode=='place_setting' and request.setting_plan_fingerprint is not None and \
                         request.setting_plan_fingerprint!=readiness.get('plan_fingerprint'):
                     from .setting_plan import SETTING_PLAN_CHANGED
@@ -287,6 +294,9 @@ class RunCoordinator:
                     telemetry['scenes']=readiness.get('invalid_scenes')
             # LOCATION-ENTRIES §4.1: the scenes of the plan the author saw are pinned; a resume goes on with those left.
             pinned={'pending':readiness['scene_ids']} if request.mode=='place_setting' else None
+            if request.mode=='literary':
+                from .literary_plan import first_checkpoint
+                pinned=first_checkpoint(self.repo,request.story_id,readiness)
             candidate=Run(id=new_id(),story_id=request.story_id,request_id=request_id,request=request,tasks=tasks,planned_telemetry=telemetry,origin=origin,checkpoint=pinned)
             run,created=self.repo.enqueue_run(candidate)
             if created:
@@ -424,6 +434,12 @@ class RunCoordinator:
             from .fact_check_plan import RUNNING
             raise RevisionConflict(RUNNING)
 
+    def _refuse_parallel_literary(self, story_id: str, own_id: str | None = None):
+        """LITERARY-EDITOR: one active review per book; a paused run is not active."""
+        if any(r.request.mode == 'literary' and r.id != own_id and r.state in MEMORY_BUILD_ACTIVE for r in self.list_runs(story_id)):
+            from .literary_plan import RUNNING
+            raise RevisionConflict(RUNNING)
+
     def cancel(self, id: str) -> Run:
         with self.condition:
             run=self.get_run(id)
@@ -442,6 +458,9 @@ class RunCoordinator:
             checking = run.request.mode == 'fact_check' and (run.checkpoint or {}).get('phase') not in {None, 'done'}
             if checking and run.state == 'failed':
                 target = 'cancelled'  # FACT-CHECK: the same
+            reviewing = run.request.mode == 'literary' and (run.checkpoint or {}).get('phase') == 'reading'
+            if reviewing and run.state == 'failed':
+                target = 'cancelled'  # LITERARY-EDITOR: the same
             if run.request.mode == 'place_setting' and run.state == 'failed':
                 target = 'cancelled'  # LOCATION-ENTRIES §4.1: a failed run keeps its pending scenes; cancelled, it leaves the panel (still resumable)
             if target is None:
@@ -459,6 +478,9 @@ class RunCoordinator:
             if checking and target == 'cancelled':
                 from .fact_check_run import publish
                 run.checkpoint = publish(run, partial=True)
+            if reviewing and target == 'cancelled':
+                from .literary_run import publish
+                run.checkpoint = publish(run)
             run.state = target
             if target == 'cancellation_requested':
                 self.cancel_event.set()
@@ -532,6 +554,11 @@ class RunCoordinator:
                 if (run.checkpoint or {}).get('phase') == 'done':
                     raise ValueError(DONE)
                 self._refuse_parallel_check(run.story_id, run.id)
+            if run.request.mode == 'literary':
+                from .literary_plan import DONE as LITERARY_DONE
+                if (run.checkpoint or {}).get('phase') == 'done':
+                    raise ValueError(LITERARY_DONE)
+                self._refuse_parallel_literary(run.story_id, run.id)
             attempts=self.repo.list_attempts(run.story_id,run.id)
             task=run.tasks[run.cursor] if run.cursor<len(run.tasks) else None
             latest={}
@@ -571,6 +598,10 @@ class RunCoordinator:
             result=self.run_readiness(id)
             if not result['ready']:
                 raise ValueError(result['reason'])
+            if run.request.mode=='literary':  # the consent of the resume names the model of now
+                from .literary_plan import executor_of
+                from .literary_settings import literary_role
+                run.checkpoint['executor']=executor_of(literary_role(self.repo,run.story_id))
             from .run_progress import extend_plan,progress_from_events,visited_scene_ids
             try:
                 events=self.repo.list_run_events(id,types=PROGRESS_EVENTS)
@@ -783,6 +814,9 @@ class RunCoordinator:
             return execute(self,id)
         if self.get_run(id).request.mode=='fact_check':
             from .fact_check_run import execute
+            return execute(self,id)
+        if self.get_run(id).request.mode=='literary':
+            from .literary_run import execute
             return execute(self,id)
         if self.get_run(id).request.mode=='place_setting':
             return execute_setting_run(self,id)

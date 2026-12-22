@@ -5,12 +5,12 @@ from ..domain import RevisionConflict, Story
 from ..generation.models import StoryBlueprint, StyleProfile, complete_style_profile, default_style_profile
 from ..providers.models import RoleSettings
 
-from ..roles import ROLES
+from ..roles import DERIVED_ROLES, ROLES
 
 
 def shared_roles(rows):
-    """Roles a shared provider writes: all but an auditor without a row of its own, which borrows the editor's provider."""
-    return sorted(role for role in ROLES if role!='auditor' or 'auditor' in rows)
+    """Roles a shared provider writes: all but an auditor and a literary editor without rows of their own, which borrow a model."""
+    return sorted(role for role in ROLES if role not in DERIVED_ROLES or role in rows)
 
 
 def save_shared_provider(repo,story_id,provider,expected_revision,current_role=None,current_settings=None):

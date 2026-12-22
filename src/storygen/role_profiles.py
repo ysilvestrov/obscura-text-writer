@@ -12,10 +12,13 @@ from .prompt_contracts import compatible_contract, expected_contract, validate_r
 from .evaluation.story_adapter import EvaluationSettings, validate_evaluation_settings
 
 from .generation.auditor_settings import STAGE_PROMPT_KEYS
-from .roles import ROLES, ROLE_SET, ROLE_STAGE as STAGES
+from .roles import DERIVED_ROLES, ROLES, ROLE_SET, ROLE_STAGE as STAGES
 MAX_BYTES=2*1024*1024
-# Presets of schema versions 1 and 2 carry the four base roles; version 3 adds the auditor (MODEL-001).
-BASE_ROLES=ROLE_SET-{'auditor'}
+# Presets of schema versions 1 and 2 carry the four base roles; version 3 adds the auditor (MODEL-001);
+# version 4 adds the literary editor (LITERARY-EDITOR), with or without the auditor.
+BASE_ROLES=ROLE_SET-set(DERIVED_ROLES)
+AUDITED_ROLES=BASE_ROLES|{'auditor'}
+PRESET_ROLES={1:(BASE_ROLES,),2:(BASE_ROLES,),3:(AUDITED_ROLES,),4:(BASE_ROLES|{'literary'},AUDITED_ROLES|{'literary'})}
 
 
 class PortablePrompt(DomainModel):
@@ -39,8 +42,8 @@ class PortableRole(DomainModel):
 
 class ProfileDocument(DomainModel):
     format: Literal['obscura-role-profile']='obscura-role-profile'
-    # 2 only when the writer carries a low-rating model, 3 when the preset carries the auditor (MODEL-001); versions 1 and 2 stay importable unchanged.
-    schema_version: Literal[1,2,3]=1
+    # 2 only when the writer carries a low-rating model, 3 when the preset carries the auditor (MODEL-001), 4 when it carries the literary editor; versions 1 and 2 stay importable unchanged.
+    schema_version: Literal[1,2,3,4]=1
     name: str = Field(min_length=1,max_length=100)
     # Story language the prompts were written for; None for profiles exported before #32.
     language: Literal['uk','en'] | None = None
@@ -50,8 +53,8 @@ class ProfileDocument(DomainModel):
     @model_validator(mode='after')
     def portable(self):
         self.name=self.name.strip()
-        if not self.name or set(self.roles)!=(ROLE_SET if self.schema_version>=3 else BASE_ROLES):
-            raise ValueError('Потрібна назва й повний набір ролей: чотири основні, а в комплекті версії 3 ще й Ревізор')
+        if not self.name or set(self.roles) not in PRESET_ROLES[self.schema_version]:
+            raise ValueError('Потрібна назва й повний набір ролей: чотири основні, а в комплекті версії 3 ще й Ревізор, у версії 4 — Літературний редактор')
         providers=[]
         for name,role in self.roles.items():
             settings=role.settings
@@ -115,7 +118,7 @@ def capture_profile(repo,story_id,name,expected_revision,include_evaluator=False
     settings=repo.read_role_settings(story_id)
     if not BASE_ROLES<=set(settings):raise ValueError('Спершу налаштуйте чотири основні ролі')
     roles={}
-    # The auditor travels only when the story has saved settings of its own for it.
+    # The auditor and the literary editor travel only when the story has saved settings of their own.
     for name_role in [name for name in ROLES if name in settings]:
         role=RoleSettings.model_validate(settings[name_role])
         def portable(stage,id):
@@ -135,7 +138,7 @@ def capture_profile(repo,story_id,name,expected_revision,include_evaluator=False
         if evaluator is None:raise ValueError('Оцінювач не налаштовано')
         evaluator=EvaluationSettings.model_validate(evaluator).model_dump()
         evaluator['profile'].update(calibrated=False,evaluator_fingerprint=None,calibration_fingerprint=None)
-    version=3 if 'auditor' in roles else 2 if roles['writer']['settings'].get('low_rating_variant') else 1
+    version=4 if 'literary' in roles else 3 if 'auditor' in roles else 2 if roles['writer']['settings'].get('low_rating_variant') else 1
     document=checked_document(dict(schema_version=version,name=name,language=story.language,roles=roles,evaluator=evaluator))
     return repo.role_profiles('save',document=document.model_dump(),profile_id=profile_id,expected_version=expected_version,
                               source_story_id=story_id,source_revision=expected_revision)

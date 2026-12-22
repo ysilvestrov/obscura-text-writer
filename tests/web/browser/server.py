@@ -28,6 +28,14 @@ def forbidden_gateway(*args, **kwargs):
                     'genres':['short_story'],'keywords':['маяк']},ensure_ascii=False))
                 yield GenerationEvent(type='terminal',finish_reason='stop')
                 return
+            if context.stage=='literary' and context.settings.provider.model=='synthetic-literary':
+                # LITERARY-EDITOR: the same two notes on every review of the second scene (neutral text).
+                import json
+                yield GenerationEvent(type='delta',text=json.dumps({'notes':[
+                    {'title':'Повтор образу','quotes':[{'scene':2,'text':'Світло лягло на воду'},{'scene':1,'text':'Світло лягло на воду'}],'comment':'Той самий образ у двох сценах.'},
+                    {'title':'Зайве пояснення','quotes':[{'scene':2,'text':'бо було темно'}],'comment':'Читач це вже знає.'}]},ensure_ascii=False))
+                yield GenerationEvent(type='terminal',finish_reason='stop')
+                return
             if context.stage=='edit' and context.settings.provider.model=='synthetic-no-changes':
                 yield GenerationEvent(type='delta',text='{"edits":[]}')
                 yield GenerationEvent(type='terminal',finish_reason='stop')
@@ -846,6 +854,22 @@ def main():
                                      request=RunRequest(story_id=story.id, mode='character_extract', group_words=5000),
                                      checkpoint={'phase': 'done', 'proposal': body}))
             return {'story_id': story.id, 'scene_ids': [scene.id for scene in scenes]}
+
+        @app.post('/test-literary')
+        def literary_fixture():
+            """LITERARY-EDITOR: two scenes with prose and a local literary editor (neutral text, no budget)."""
+            from storygen.authoring.blueprints import save_role_settings
+            from storygen.generation.dependencies import save_manual_prose
+            from storygen.providers.models import RoleSettings,ProviderSettings
+            story=rated_story('Маяк і човен')
+            save_role_settings(repo,story.id,'literary',RoleSettings(provider=ProviderSettings(model='synthetic-literary')),repo.get_story(story.id).revision)
+            ids=[]
+            for title,text in (('Ранок','Світло лягло на воду. Човен стояв біля пірса.'),
+                               ('Вечір','Світло лягло на воду. Олена запалила лампу, бо було темно.')):
+                scene=repo.create_scene(story.id,SceneCreate(title=title,beats='Маяк'))
+                save_manual_prose(repo,scene.id,text,scene.revision)
+                ids.append(scene.id)
+            return dict(story_id=story.id,first_id=ids[0],second_id=ids[1])
 
         @app.post('/test-memory-build')
         def memory_build_fixture(series: bool = False, narrow: bool = False):

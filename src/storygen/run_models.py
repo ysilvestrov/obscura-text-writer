@@ -36,13 +36,15 @@ PLACES_ONLY_EXTRACT = 'Прохід по місцях дозволений ли�
 # LOCATION-ENTRIES §4.1: the separate `place_setting` run.
 SETTING_FINGERPRINT_ONLY = 'Відбиток плану обстановки дозволений лише для запису обстановки сцен'
 SETTING_WHOLE_BOOK = 'Запис обстановки сцен належить усьому твору, не окремій сцені'
+LITERARY_ONLY = 'План і джерело літературного редагування дозволені лише для нього'
+LITERARY_PLAN_REQUIRED = 'Спершу перегляньте план літературного редагування'
 IMPACT_REMOVED = 'Перевірку впливу вилучено; скористайтеся валідацією книги'
 
 
 class RunRequest(DomainModel):
     story_id: str
     scene_id: str | None = None
-    mode: Literal['stage','scene','remaining','prepare','rebuild_memory','evaluate','classify','edit_loop','publication_suggest','rewrite','impact','timeline_summary','memory_carry','audit','character_extract','memory_entities','memory_facts','fact_check','place_setting'] = 'scene'
+    mode: Literal['stage','scene','remaining','prepare','rebuild_memory','evaluate','classify','edit_loop','publication_suggest','rewrite','impact','timeline_summary','memory_carry','audit','character_extract','literary','memory_entities','memory_facts','fact_check','place_setting'] = 'scene'
     # 'audit' (VALID-LINKS): the auditor checks the links of scene_id ('scene', R-44 PR 3) or of the whole book in
     # reading order ('story', R-44 PR 4, scene_id None). The plan fingerprint is that of the preview the author saw:
     # required for 'story', optional for 'scene' (the scene button of PR 3); Worker.enqueue compares a given one.
@@ -78,6 +80,10 @@ class RunRequest(DomainModel):
     # 'place_setting' (LOCATION-ENTRIES §4.1, owner decision 2026-12-19): the stage of every scene waiting for its setting;
     # scene_id None. The plan the author saw; not written while empty, so ordinary runs stay readable for an older build.
     setting_plan_fingerprint: str | None = Field(default=None,pattern=r'^[a-f0-9]{64}$',exclude_if=lambda value: value is None)
+    # 'literary' (LITERARY-EDITOR): notes of the literary editor on scene_id. The plan the author saw is required;
+    # `literary_source` — the head to read, None for the later one. Not written while empty.
+    literary_plan_fingerprint: str | None = Field(default=None,pattern=r'^[a-f0-9]{64}$',exclude_if=lambda value: value is None)
+    literary_source: Literal['draft','prose'] | None = Field(default=None,exclude_if=lambda value: value is None)
     # 'memory_carry': the model-free carry of a new memory into later journals; scene_id is the first scene to carry.
     # 'impact' (R-28) stays readable for saved runs; Worker.enqueue refuses it (IMPACT_REMOVED, R-44 PR 1).
     impact_plan_fingerprint: str | None = Field(default=None,pattern=r'^[a-f0-9]{64}$')
@@ -160,6 +166,10 @@ class RunRequest(DomainModel):
             raise ValueError(SETTING_FINGERPRINT_ONLY)
         if self.mode=='place_setting' and self.scene_id is not None:
             raise ValueError(SETTING_WHOLE_BOOK)
+        if self.mode!='literary' and (self.literary_plan_fingerprint is not None or self.literary_source is not None):
+            raise ValueError(LITERARY_ONLY)
+        if self.mode=='literary' and self.literary_plan_fingerprint is None:
+            raise ValueError(LITERARY_PLAN_REQUIRED)
         if self.audit_scope=='story':
             if self.scene_id is not None:
                 raise ValueError('Валідація книги належить усьому твору, не окремій сцені')
@@ -168,7 +178,7 @@ class RunRequest(DomainModel):
         if self.budget_limit_usd is not None:
             from .billing.models import money
             money(self.budget_limit_usd)
-        if (self.mode in {'stage','scene','remaining','rebuild_memory','classify','edit_loop','memory_carry'}
+        if (self.mode in {'stage','scene','remaining','rebuild_memory','classify','edit_loop','memory_carry','literary'}
                 or self.audit_scope=='scene') and not self.scene_id:
             raise ValueError('Оберіть початкову сцену')
         if self.mode=='stage' and not self.stage:

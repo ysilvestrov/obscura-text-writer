@@ -1,0 +1,189 @@
+{
+  "version": 1,
+  "scenarios": [
+    {
+      "id": "LITERARY-EDITOR-S01",
+      "requirement": "LITERARY-EDITOR",
+      "scope": "Роль, похідні межі, каталог, власний рядок",
+      "tests": [
+        "tests/generation/test_literary_settings.py::test_derived_role_takes_the_writer_with_its_own_limits",
+        "tests/generation/test_literary_settings.py::test_unknown_window_falls_back_to_the_writer",
+        "tests/generation/test_literary_settings.py::test_small_output_cap_and_larger_writer_input_win",
+        "tests/generation/test_literary_settings.py::test_small_local_model_keeps_half_of_its_window_for_input",
+        "tests/generation/test_literary_settings.py::test_low_rating_variant_and_custom_prompt_are_not_borrowed",
+        "tests/generation/test_literary_settings.py::test_own_row_wins_and_no_writer_means_no_role",
+        "tests/generation/test_literary_settings.py::test_catalog_limits_are_stored_and_survive_a_failed_read",
+        "tests/generation/test_literary_settings.py::test_model_absent_from_the_catalog_stores_nothing",
+        "tests/generation/test_literary_settings.py::test_shared_provider_writes_the_literary_editor_only_when_it_has_a_row",
+        "tests/generation/test_literary_settings.py::test_settings_api_marks_the_derived_role_and_stores_a_custom_prompt",
+        "tests/generation/test_literary_settings.py::test_policy_texts_are_in_both_catalogs",
+        "tests/test_roles.py::test_literary_editor_is_the_sixth_role",
+        "tests/generation/test_literary_context.py::test_own_row_is_not_needed_for_the_role",
+        "tests/web/test_literary_api.py::test_a_derived_role_learns_the_window_of_the_writers_model_first",
+        "tests/web/test_literary_api.py::test_a_role_of_its_own_does_not_remember_the_writers_window"
+      ]
+    },
+    {
+      "id": "LITERARY-EDITOR-S02",
+      "requirement": "LITERARY-EDITOR",
+      "scope": "Робочий текст, попередні сцени, вилучення",
+      "tests": [
+        "tests/generation/test_literary_context.py::test_the_later_head_is_read_and_a_tie_is_the_prose",
+        "tests/generation/test_literary_context.py::test_the_author_can_choose_the_other_head",
+        "tests/generation/test_literary_context.py::test_a_newer_outline_is_not_reviewed_but_the_scene_still_gives_its_prose",
+        "tests/generation/test_literary_context.py::test_an_outline_older_than_the_prose_gives_way_to_it",
+        "tests/generation/test_literary_context.py::test_an_outline_without_prose_and_an_empty_scene_have_no_text",
+        "tests/generation/test_literary_context.py::test_a_live_proposal_blocks_the_scene_and_an_outdated_one_does_not",
+        "tests/generation/test_literary_context.py::test_a_rewrite_and_an_editor_import_block_the_scene",
+        "tests/generation/test_literary_context.py::test_request_puts_the_earlier_scenes_first_and_names_the_reviewed_one",
+        "tests/generation/test_literary_context.py::test_the_next_scene_starts_with_the_same_text",
+        "tests/generation/test_literary_context.py::test_first_scene_has_no_earlier_section_and_english_story_has_english_headings",
+        "tests/generation/test_literary_context.py::test_a_trashed_scene_is_not_read",
+        "tests/generation/test_literary_context.py::test_the_oldest_scenes_are_dropped_whole_when_the_request_does_not_fit",
+        "tests/generation/test_literary_context.py::test_dropped_scenes_are_replaced_by_the_memory_after_them",
+        "tests/generation/test_literary_context.py::test_a_memory_too_long_for_the_request_is_left_out",
+        "tests/generation/test_literary_context.py::test_a_scene_larger_than_the_limit_is_an_overflow",
+        "tests/generation/test_literary_context.py::test_the_policy_rating_is_the_highest_of_the_read_scenes",
+        "tests/generation/test_literary_context.py::test_a_custom_prompt_replaces_the_instruction",
+        "tests/generation/test_literary_context.py::test_a_text_that_cannot_hold_comments_is_refused_before_the_call"
+      ]
+    },
+    {
+      "id": "LITERARY-EDITOR-S03",
+      "requirement": "LITERARY-EDITOR",
+      "scope": "Розбір відповіді й категорії збоїв, згода",
+      "tests": [
+        "tests/generation/test_literary_context.py::test_strict_schema_is_sent_when_the_provider_takes_it",
+        "tests/generation/test_literary_context.py::test_answer_with_and_without_a_fence_and_an_empty_list",
+        "tests/generation/test_literary_context.py::test_an_answer_outside_the_contract_is_rejected",
+        "tests/generation/test_literary_context.py::test_a_broken_json_is_rejected",
+        "tests/generation/test_literary_context.py::test_the_stage_keeps_the_answer_and_writes_no_version",
+        "tests/generation/test_literary_context.py::test_a_failed_answer_names_its_category",
+        "tests/generation/test_literary_context.py::test_the_stage_runs_in_a_story_the_author_writes",
+        "tests/generation/test_literary_context.py::test_an_adult_scene_needs_consent_for_the_literary_role"
+      ]
+    },
+    {
+      "id": "LITERARY-EDITOR-S04",
+      "requirement": "LITERARY-EDITOR",
+      "scope": "Пошук цитат, перетини, ліміти",
+      "tests": [
+        "tests/authoring/test_literary_notes.py::test_a_quote_is_found_in_the_visible_text",
+        "tests/authoring/test_literary_notes.py::test_a_quote_of_a_plain_text_with_windows_line_ends",
+        "tests/authoring/test_literary_notes.py::test_two_notes_on_a_repeated_phrase_take_its_two_places",
+        "tests/authoring/test_literary_notes.py::test_a_paraphrase_is_not_found_and_goes_to_the_summary",
+        "tests/authoring/test_literary_notes.py::test_a_wrong_scene_number_is_corrected_when_only_one_scene_has_the_quote",
+        "tests/authoring/test_literary_notes.py::test_a_wrong_scene_number_is_not_guessed_between_two_scenes",
+        "tests/authoring/test_literary_notes.py::test_text_of_a_comment_with_quotes_of_other_places",
+        "tests/authoring/test_literary_notes.py::test_a_long_compared_quote_is_shortened",
+        "tests/authoring/test_literary_notes.py::test_an_english_story_gets_english_texts",
+        "tests/authoring/test_literary_notes.py::test_overlapping_notes_become_one_comment_with_a_mark_each",
+        "tests/authoring/test_literary_notes.py::test_a_separator_inside_a_note_does_not_split_it",
+        "tests/authoring/test_literary_notes.py::test_the_author_comment_stays_and_the_note_takes_the_longest_free_part",
+        "tests/authoring/test_literary_notes.py::test_a_place_the_author_took_whole_is_reported",
+        "tests/authoring/test_literary_notes.py::test_a_note_that_compares_with_a_changed_scene_is_not_published",
+        "tests/authoring/test_literary_notes.py::test_the_limit_of_a_hundred_comments_drops_the_last_notes",
+        "tests/authoring/test_literary_notes.py::test_the_total_length_keeps_the_author_and_drops_notes",
+        "tests/authoring/test_literary_notes.py::test_a_merged_comment_over_its_own_limit_drops_the_later_note",
+        "tests/authoring/test_literary_notes.py::test_quote_key_is_the_digest_of_the_folded_quote",
+        "tests/authoring/test_literary_notes.py::test_an_earlier_scene_the_parser_cannot_read_has_no_quotes"
+      ]
+    },
+    {
+      "id": "LITERARY-EDITOR-S05",
+      "requirement": "LITERARY-EDITOR",
+      "scope": "Запис чернетки, копія прози, CAS, fsck, старі дані",
+      "tests": [
+        "tests/generation/test_literary_review.py::test_notes_on_a_newer_draft_keep_its_version",
+        "tests/generation/test_literary_review.py::test_notes_on_the_prose_create_a_draft_with_the_same_bytes",
+        "tests/generation/test_literary_review.py::test_no_notes_write_nothing",
+        "tests/generation/test_literary_review.py::test_a_scene_changed_during_the_call_gets_nothing",
+        "tests/generation/test_literary_review.py::test_author_comments_move_to_the_copy_of_the_prose",
+        "tests/generation/test_literary_review.py::test_every_comment_of_an_old_draft_survives_the_review_of_a_newer_prose",
+        "tests/generation/test_literary_review.py::test_a_note_that_quotes_a_scene_changed_since_is_not_written",
+        "tests/generation/test_literary_review.py::test_old_payloads_do_not_change",
+        "tests/generation/test_literary_review.py::test_fsck_reports_a_copy_of_the_wrong_version",
+        "tests/generation/test_literary_review.py::test_a_comment_on_two_paragraphs_is_not_narrowed_to_the_first"
+      ]
+    },
+    {
+      "id": "LITERARY-EDITOR-S06",
+      "requirement": "LITERARY-EDITOR",
+      "scope": "Заміна зауваг і відхилені в усіх шляхах запису",
+      "tests": [
+        "tests/generation/test_literary_review.py::test_a_second_review_replaces_the_first_and_keeps_what_the_author_changed",
+        "tests/generation/test_literary_review.py::test_an_empty_second_review_removes_the_old_notes",
+        "tests/generation/test_literary_review.py::test_a_note_the_author_deleted_is_remembered_while_its_quote_stands",
+        "tests/generation/test_literary_review.py::test_deleting_a_note_together_with_its_phrase_is_not_a_dismissal",
+        "tests/generation/test_literary_review.py::test_a_merged_comment_leaves_a_record_per_note",
+        "tests/generation/test_literary_review.py::test_other_writers_add_no_dismissals_but_keep_them",
+        "tests/generation/test_literary_review.py::test_dismissals_are_not_limited_in_number",
+        "tests/generation/test_literary_review.py::test_marks_from_the_client_are_ignored",
+        "tests/publication/test_editor_import.py::test_import_keeps_dismissed_notes_and_adds_none",
+        "tests/storage/test_rewrite_apply.py::test_a_rewrite_keeps_dismissed_notes_whose_quote_still_stands",
+        "tests/web/test_comments_api.py::test_only_the_author_dismisses_a_note_of_the_literary_editor",
+        "tests/authoring/test_literary_notes.py::test_a_dismissed_quote_goes_to_the_summary_and_the_other_quote_stays",
+        "tests/authoring/test_literary_notes.py::test_a_new_review_removes_only_its_own_notes",
+        "tests/authoring/test_literary_notes.py::test_a_comment_whose_parts_do_not_match_its_marks_is_the_authors",
+        "tests/generation/test_literary_review.py::test_a_dismissed_note_never_refuses_a_save",
+        "tests/generation/test_literary_review.py::test_a_changed_second_line_of_the_quote_is_not_a_dismissal"
+      ]
+    },
+    {
+      "id": "LITERARY-EDITOR-S07",
+      "requirement": "LITERARY-EDITOR",
+      "scope": "Перегляд, ціна, відбиток, маршрут",
+      "tests": [
+        "tests/generation/test_literary_run.py::test_the_preview_names_the_scene_the_model_and_no_price_of_a_local_model",
+        "tests/generation/test_literary_run.py::test_a_cloud_model_is_priced_as_its_reserve",
+        "tests/generation/test_literary_run.py::test_the_preview_says_why_a_scene_is_not_reviewed",
+        "tests/generation/test_literary_run.py::test_a_scene_larger_than_the_limits_is_refused_with_the_numbers",
+        "tests/generation/test_literary_run.py::test_the_fingerprint_follows_what_the_review_reads",
+        "tests/web/test_literary_api.py::test_the_preview_is_the_plan_of_the_scene",
+        "tests/web/test_literary_api.py::test_the_preview_reads_the_head_the_author_chose",
+        "tests/web/test_literary_api.py::test_an_unknown_scene_or_story_is_not_found",
+        "tests/web/test_literary_api.py::test_the_world_book_is_not_reviewed"
+      ]
+    },
+    {
+      "id": "LITERARY-EDITOR-S08",
+      "requirement": "LITERARY-EDITOR",
+      "scope": "Черга, збої, відновлення, скасування, міст",
+      "tests": [
+        "tests/generation/test_literary_run.py::test_a_run_writes_the_notes_and_its_summary",
+        "tests/generation/test_literary_run.py::test_a_review_without_notes_completes_and_writes_nothing",
+        "tests/generation/test_literary_run.py::test_a_bad_answer_is_a_line_of_the_summary",
+        "tests/generation/test_literary_run.py::test_the_author_saved_the_scene_while_the_model_read_it",
+        "tests/generation/test_literary_run.py::test_a_scene_changed_in_the_queue_is_not_asked_about",
+        "tests/generation/test_literary_run.py::test_a_provider_failure_stops_the_run_and_a_resume_asks_again",
+        "tests/generation/test_literary_run.py::test_a_failed_run_can_be_cancelled_for_good",
+        "tests/generation/test_literary_run.py::test_cancelling_during_the_call_writes_nothing",
+        "tests/generation/test_literary_run.py::test_a_restart_inside_the_call_asks_the_scene_again",
+        "tests/generation/test_literary_run.py::test_a_stale_plan_and_a_second_run_are_refused",
+        "tests/generation/test_literary_run.py::test_the_author_mode_allows_a_review",
+        "tests/generation/test_literary_run.py::test_the_author_can_send_the_other_head",
+        "tests/generation/test_literary_run.py::test_a_request_needs_its_scene_and_plan_and_other_modes_have_none",
+        "tests/web/test_literary_api.py::test_the_run_starts_with_the_fingerprint_of_the_preview_only",
+        "tests/web/test_literary_api.py::test_the_bridge_cannot_start_the_review_yet",
+        "tests/generation/test_literary_run.py::test_a_damaged_answer_is_a_line_of_the_summary",
+        "tests/generation/test_literary_run.py::test_an_earlier_scene_the_parser_cannot_read_does_not_break_the_run",
+        "tests/generation/test_literary_run.py::test_a_model_changed_in_the_queue_waits_for_a_new_consent"
+      ]
+    },
+    {
+      "id": "LITERARY-EDITOR-S09",
+      "requirement": "LITERARY-EDITOR",
+      "scope": "Діалог, підсумок, каталоги; браузер — окремо",
+      "tests": [
+        "tests/web/test_literary_run_ui.py::test_the_dialog_and_the_summary",
+        "tests/web/test_literary_run_ui.py::test_story_page_has_the_item_and_the_dialog",
+        "tests/web/test_literary_run_ui.py::test_every_server_text_has_an_english_translation",
+        "tests/web/test_literary_run_ui.py::test_every_reason_of_a_note_without_a_place_has_a_text"
+      ],
+      "manual": {
+        "procedure": "docs/verification/manual.md#literary-editor-browser",
+        "reason": "Повний шлях із чернеткою, фокус і вузький екран перевіряє Playwright."
+      }
+    }
+  ]
+}

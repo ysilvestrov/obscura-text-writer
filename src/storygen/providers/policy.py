@@ -16,7 +16,7 @@ STAGE_POLICY_ROLE = {**STAGE_ROLE, 'publication_suggest': 'writer', 'timeline_su
     'fact_tags': 'memory', 'fact_canon': 'memory', 'fact_arbiter': 'memory', 'fact_judge': 'auditor'}
 # Stages whose material spans several scenes: the request rating also counts the scenes behind `input_refs`.
 MULTI_SCENE_STAGES = frozenset({'publication_suggest', 'timeline_summary', 'character_extract', 'memory_entities', 'memory_facts',
-    'fact_tags', 'fact_canon', 'fact_arbiter', 'fact_judge'})
+    'fact_tags', 'fact_canon', 'fact_arbiter', 'fact_judge', 'literary'})
 
 CONSENT_REQUIRED = ('Модель «{model}» не має позначки Uncensored, а рейтинг цього запиту {rating}. '
     'Підтвердьте в налаштуваннях ролі «{role}», що погоджуєтеся на виклики цієї моделі для дорослого змісту, або виберіть іншу модель.')

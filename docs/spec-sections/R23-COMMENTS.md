@@ -9,6 +9,8 @@
 
 Read-only fsck SHALL підтримувати схеми2/3/4 без міграції; для4 перевіряти SQL/payload ownership, revision history, source SHA/format, ranges/quotes/limits, origin refs/blobs та їхні хеші. Cold backup/restore SHALL включати history/proof blobs через чинний verified inventory. Orphan blob після rollback лишається діагностованим R-02 orphan, не чинним коментарем. Production міграція004 — лише після безпечного restart й перевіреного cold backup.
 
+Зауваги Літературного редактора ([LITERARY-EDITOR](LITERARY-EDITOR.md#literary-editor)) — звичайні Comment із `marks`, а відхилені автором — `CommentSet.dismissed`; обидва поля не записуються, поки порожні, і не приймаються від клієнта. Кожен записувач CommentSet переносить `dismissed` далі, доки цитата є в тексті.
+
 #### Scenario: R23-COMMENTS-S01 — Точні прив’язки та межі
 GIVEN коментарі до Unicode/plain/Markdown джерела
 WHEN сервер перевіряє exact цитати, видимі lexical межі, сусідні/пересічні ranges або чужий origin

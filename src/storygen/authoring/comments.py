@@ -52,14 +52,32 @@ class InputAnchor(CommentAnchor):
         return self
 
 
+class NoteMark(DomainModel):
+    """LITERARY-EDITOR: the note behind (a part of) a comment, so a new review replaces only its own notes."""
+    kind: Literal['note','repeat']
+    key: str = Field(pattern=r'^[0-9a-f]{64}$')
+    quote: str = Field(min_length=1,max_length=160000)
+    title: str = Field(max_length=200)
+    origin_scene_id: str
+    reading: Literal['scene','book']
+
+
 class Comment(DomainModel):
     id: str = Field(min_length=1,max_length=128)
     instruction: str = Field(min_length=1,max_length=8000)
     anchor: CommentAnchor
+    # Kept out of the payload while empty: an older build forbids unknown fields.
+    marks: list[NoteMark] = Field(default_factory=list,exclude_if=lambda value:not value)
 
 
 class InputComment(Comment):
     anchor: InputAnchor
+
+    @model_validator(mode='before')
+    @classmethod
+    def without_marks(cls,value):
+        """Marks belong to the server (save_draft_with_comments): whatever a client sends is dropped."""
+        return {key:item for key,item in value.items() if key!='marks'} if isinstance(value,dict) else value
 
 
 class CommentPayload(DomainModel):
@@ -77,6 +95,14 @@ class CommentPayload(DomainModel):
         return self
 
 
+class DismissedNote(DomainModel):
+    """LITERARY-EDITOR: a note of the literary editor the author deleted while its quote stayed in the draft."""
+    kind: Literal['note','repeat']
+    key: str = Field(pattern=r'^[0-9a-f]{64}$')
+    quote: str = Field(min_length=1,max_length=160000)
+    title: str = Field(max_length=200)
+
+
 class CommentSet(DomainModel):
     id: str = Field(default_factory=new_id)
     story_id: str
@@ -88,6 +114,8 @@ class CommentSet(DomainModel):
     content_format: Literal['plain','markdown']
     general: str = Field(default='',max_length=12000)
     comments: list[Comment] = Field(default_factory=list,max_length=100)
+    # Kept out of the payload while empty: an older build forbids unknown fields.
+    dismissed: list[DismissedNote] = Field(default_factory=list,exclude_if=lambda value:not value)
     created_at: str = Field(default_factory=now)
 
 

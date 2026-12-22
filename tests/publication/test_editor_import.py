@@ -659,3 +659,21 @@ def test_formatting_markdown_cannot_carry_is_warned(tmp_path):
     assert editor_import.FORMATTING_LOST in plan.warnings
     plain = plan_of(repo, story, edit(content, lambda xml: xml.replace('пішов', 'побіг')), scenes[1].id)
     assert plain.status == 'changed' and editor_import.FORMATTING_LOST not in plain.warnings
+
+
+@pytest.mark.req('LITERARY-EDITOR')
+def test_import_keeps_dismissed_notes_and_adds_none(tmp_path):
+    """LITERARY-EDITOR: only the author's own save dismisses a note; the import carries the earlier records on."""
+    from storygen.authoring.comments import NoteMark
+    from storygen.authoring.literary_notes import quote_key
+    from storygen.storage.comment_store import LiteraryWrite
+    from tests.generation.test_literary_review import mine, save
+    repo, story, scenes, content = book(tmp_path)
+    sid = scenes[1].id
+    marks = {quote: [NoteMark(kind='note', key=quote_key(quote), quote=quote, title=quote, origin_scene_id=sid, reading='scene')]
+             for quote in ('Він', 'додому')}
+    repo.save_draft_with_comments(sid, TEXTS[1], 'markdown', scenes[1].revision, 0, CommentPayload.model_validate(
+        {'comments': [mine(TEXTS[1], quote, quote) for quote in marks]}), expected_source_version_id=None, literary=LiteraryWrite(marks=marks))
+    save(repo, sid, drop=['Він'])
+    imported(repo, story, comment_on_speech(content))
+    assert [item.quote for item in repo.get_comment_set(sid).dismissed] == ['Він']

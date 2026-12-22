@@ -1,0 +1,137 @@
+"""LITERARY-EDITOR: the preview route of the review of one scene and its start from the page and from the bridge."""
+import json
+
+import pytest
+from fastapi.testclient import TestClient
+
+from storygen.application.settings import AppSettings
+from storygen.authoring.blueprints import save_role_settings
+from storygen.generation.literary_material import NO_TEXT
+from storygen.generation.literary_plan import BIBLE, PLAN_CHANGED, literary_plan
+from storygen.generation.literary_settings import literary_role, stored_limits
+from storygen.providers.models import ProviderSettings, RoleSettings
+from storygen.storage import series
+from storygen.web.app import create_app
+from storygen.web.bridge_marker import BRIDGE_HEADER
+from tests.generation.test_literary_context import Gateway, book, draft, role
+
+ANSWER = json.dumps({'notes': [{'title': 'Зайве', 'quotes': [{'scene': 2, 'text': 'Кіт спав'}], 'comment': 'Навіщо?'}]}, ensure_ascii=False)
+
+
+class Row:
+    def __init__(self, **values):
+        self.id, self.values = values['id'], values
+
+    def model_dump(self):
+        return self.values
+
+
+class Listing:
+    """The provider catalog with one model."""
+    def __init__(self, **values):
+        self.models, self.row = self, Row(**values)
+
+    def list(self, **_query):
+        return [self.row]
+
+
+@pytest.fixture
+def api(tmp_path):
+    repo, story, scenes = book(tmp_path, 'Дощ ішов.', 'Кіт спав.', None)
+    app = create_app(AppSettings(data_dir=tmp_path, env_file=tmp_path / 'absent.env'), gateway_factory=lambda _: Gateway(ANSWER))
+    return TestClient(app, base_url='http://127.0.0.1'), app, story, scenes
+
+
+def configure(app, story, name, settings):
+    repo = app.state.repo
+    save_role_settings(repo, story.id, name, settings, repo.get_story(story.id).revision)
+
+
+def preview(client, story, scene, **params):
+    return client.get(f'/api/stories/{story.id}/literary-review/preview', params={'scene_id': scene.id, **params})
+
+
+def body_of(story, scene, fingerprint):
+    return {'request_id': 'r', 'request': {'story_id': story.id, 'mode': 'literary', 'scene_id': scene.id,
+                                         'literary_plan_fingerprint': fingerprint}}
+
+
+@pytest.mark.req('LITERARY-EDITOR')
+def test_the_preview_is_the_plan_of_the_scene(api):
+    client, app, story, scenes = api
+    configure(app, story, 'literary', role())
+    shown = preview(client, story, scenes[1]).json()
+    assert shown == literary_plan(app.state.repo, story.id, scenes[1].id)
+    assert (shown['ready'], shown['scenes'][0]['source']) == (True, 'prose')
+    assert preview(client, story, scenes[2]).json()['reason'] == NO_TEXT
+
+
+@pytest.mark.req('LITERARY-EDITOR')
+def test_the_preview_reads_the_head_the_author_chose(api):
+    client, app, story, scenes = api
+    configure(app, story, 'literary', role())
+    draft(app.state.repo, scenes[1].id, 'Кіт утік.')
+    assert preview(client, story, scenes[1]).json()['scenes'][0]['source'] == 'draft'
+    assert preview(client, story, scenes[1], source='prose').json()['scenes'][0]['source'] == 'prose'
+    assert preview(client, story, scenes[1], source='plan').status_code == 422
+
+
+@pytest.mark.req('LITERARY-EDITOR')
+def test_an_unknown_scene_or_story_is_not_found(api):
+    client, app, story, scenes = api
+    configure(app, story, 'literary', role())
+    assert client.get(f'/api/stories/{story.id}/literary-review/preview', params={'scene_id': 'none'}).status_code == 404
+    assert client.get('/api/stories/none/literary-review/preview', params={'scene_id': scenes[0].id}).status_code == 404
+    assert client.get(f'/api/stories/{story.id}/literary-review/preview').status_code == 422
+
+
+@pytest.mark.req('LITERARY-EDITOR')
+def test_a_derived_role_learns_the_window_of_the_writers_model_first(api):
+    client, app, story, scenes = api
+    catalog = Listing(id='w', context_length=90_000, top_provider={'max_completion_tokens': 20_000})
+    app.state.catalog_client_factory = lambda _settings: catalog
+    configure(app, story, 'writer', RoleSettings(provider=ProviderSettings(provider='openrouter', model='w')))
+    preview(client, story, scenes[1])
+    settings = literary_role(app.state.repo, story.id)
+    assert (settings.context_tokens, settings.max_output_tokens) == (90_000, 20_000)
+
+
+@pytest.mark.req('LITERARY-EDITOR')
+def test_a_role_of_its_own_does_not_remember_the_writers_window(api):
+    client, app, story, scenes = api
+    catalog = Listing(id='w', context_length=90_000)
+    app.state.catalog_client_factory = lambda _settings: catalog
+    configure(app, story, 'writer', RoleSettings(provider=ProviderSettings(provider='openrouter', model='w')))
+    configure(app, story, 'literary', role())
+    preview(client, story, scenes[1])
+    assert stored_limits(app.state.repo, ProviderSettings(provider='openrouter', model='w')) is None
+
+
+@pytest.mark.req('LITERARY-EDITOR')
+def test_the_world_book_is_not_reviewed(api):
+    client, app, story, scenes = api
+    configure(app, story, 'literary', role())
+    repo = app.state.repo
+    series.set_story_series(repo, story.id, series.create_series(repo, 'Сага').id, None, None, repo.get_story(story.id).revision, bible=True)
+    shown = preview(client, story, scenes[1]).json()
+    assert (shown['ready'], shown['reason'], shown['calls']) == (False, BIBLE, 0)
+
+
+@pytest.mark.req('LITERARY-EDITOR')
+def test_the_run_starts_with_the_fingerprint_of_the_preview_only(api):
+    client, app, story, scenes = api
+    configure(app, story, 'literary', role())
+    stale = client.post('/api/runs', json=body_of(story, scenes[1], '0' * 64))
+    assert (stale.status_code, stale.json()['detail']) == (409, PLAN_CHANGED)
+    shown = preview(client, story, scenes[1]).json()
+    assert client.post('/api/runs', json=body_of(story, scenes[1], shown['plan_fingerprint'])).status_code == 200
+
+
+@pytest.mark.req('LITERARY-EDITOR')
+def test_the_bridge_cannot_start_the_review_yet(api):
+    client, app, story, scenes = api
+    configure(app, story, 'literary', role())
+    shown = preview(client, story, scenes[1]).json()
+    refused = client.post('/api/runs', json=body_of(story, scenes[1], shown['plan_fingerprint']), headers={BRIDGE_HEADER: 'mcp'})
+    assert refused.status_code == 403
+    assert client.get(f'/api/stories/{story.id}/runs').json()['runs'] == []

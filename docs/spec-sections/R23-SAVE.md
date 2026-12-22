@@ -5,6 +5,8 @@ DraftChange(AuthorTextChange) SHALL додавати optional comment_set/expect
 
 Notes-only Save SHALL не змінювати text version ID, scene/story revision чи freshness похідних матеріалів. Повний no-op source+format+notes SHALL повертати ті самі IDs/revisions; перший порожній набір може лишатися null/revision0. Новий текст створює draft/head із чинним manual projection policy та інвалідує реальних dependents як звичайний manual Save. Конфлікт другої вкладки не переписує її notes/head; відповідь409 зберігає дані поточної спроби в клієнті. Старі clients без comment_set зберігають попередній текстовий контракт; GET comments явно повідомляє mismatch після заміни head.
 
+Запис перевірки Літературним редактором ([LITERARY-EDITOR](LITERARY-EDITOR.md#literary-editor)) іде тим самим шляхом і з тими самими CAS; якщо робочий текст — проза, він публікує чернетку з тими самими байтами та `literary_copy_of`. Відхилені зауваги додає лише Save автора, не запит моста, прийняття переписування чи імпорт.
+
 #### Scenario: R23-SAVE-S01 — No-op і notes-only зміна
 GIVEN збережена чернетка, її comment set та залежний матеріал
 WHEN збережено однакові текст/коментарі або змінено тільки general/instruction

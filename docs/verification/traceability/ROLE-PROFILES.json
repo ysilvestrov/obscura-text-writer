@@ -67,6 +67,16 @@
         "tests/test_role_profiles_auditor.py::test_preset_with_builtin_auditor_prompts_carries_contracts_without_text",
         "tests/test_role_profiles_auditor.py::test_preset_rejects_an_auditor_stage_prompt_with_a_wrong_contract_or_key"
       ]
+    },
+    {
+      "id": "ROLE-PROFILES-S07",
+      "requirement": "ROLE-PROFILES",
+      "scope": "Схема 4 з Літературним редактором, старі схеми не чіпають його рядка",
+      "tests": [
+        "tests/generation/test_literary_settings.py::test_preset_with_the_literary_editor_is_version_4",
+        "tests/generation/test_literary_settings.py::test_older_preset_leaves_the_literary_row_alone",
+        "tests/generation/test_literary_settings.py::test_version_3_preset_with_the_literary_editor_is_rejected"
+      ]
     }
   ]
 }
