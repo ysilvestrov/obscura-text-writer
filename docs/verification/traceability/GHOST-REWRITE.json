@@ -101,6 +101,18 @@
         "procedure": "docs/verification/manual.md#ghost-mode",
         "reason": "check_docs.py індексує лише pytest; Playwright cases ghost-mode.spec.mjs і перевірку клавіатури Windows перелічено в процедурі, вони виконуються окремо; цей зв’язок не є доказом виконання."
       }
+    },
+    {
+      "id": "GHOST-REWRITE-S10",
+      "requirement": "GHOST-REWRITE",
+      "scope": "Іконка входу на панелі етапу: місце перед «Взяти як прозу», назва й порожній напис у розмітці — pytest; видимість за вкладкою, історією, конспектом і повним екраном, причина недоступності, стан завантаження — Playwright.",
+      "tests": [
+        "tests/web/test_ghost_mode_ui.py::test_toolbar_entry_markup"
+      ],
+      "manual": {
+        "procedure": "docs/verification/manual.md#ghost-mode",
+        "reason": "check_docs.py індексує лише pytest; поведінку іконки перевіряють Playwright cases ghost-mode.spec.mjs, scene-outline.spec.mjs і workspace-transition.spec.mjs, що виконуються окремо; цей зв’язок не є доказом виконання."
+      }
     }
   ]
 }
