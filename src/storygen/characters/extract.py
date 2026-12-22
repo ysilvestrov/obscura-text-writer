@@ -682,7 +682,7 @@ def _holder(cards, entry_or_conflict_id: str, conflicts: bool = False):
 
 
 def propose_entries(state: ExtractState, cards: list['StoryLocation'], positions: Mapping[str, int],
-                    texts: Mapping[str, Mapping[str, str]]) -> dict:
+                    texts: Mapping[str, Mapping[str, str]], allowed: Mapping[str, set[str] | None] | None = None) -> dict:
     """LOCATION-ENTRIES §5: the entries and conflicts of a proposal of `scope='places'`.
 
     `state.entries` quoted from prose, in scene order (`positions`: the active scenes), then those quoted from a plan, in
@@ -702,7 +702,8 @@ def propose_entries(state: ExtractState, cards: list['StoryLocation'], positions
       else `{entry_id, text}`.
     - Repeats are not proposed: `entries_repeats` counts them. `entries_dropped` counts the items dropped in the run
       (`state.dropped`), for a place that is not a card of the book (`newloc<N>`, or gone), for a scene no longer active,
-      by the rule, or over the card's limit."""
+      by the rule, over the card's limit, or on a card outside `allowed` of its scene (the canonical cards under the top
+      places the scene has or is offered; None or no key: not checked)."""
     from ..location_entries import merge_group, norm
     from ..location_setting import propose_item
     from ..locations import canonical
@@ -721,6 +722,10 @@ def propose_entries(state: ExtractState, cards: list['StoryLocation'], positions
         scene_id = item['scene']
         by_id = {card.id: card for card in current}
         if item['place'] not in by_id:
+            dropped += 1
+            continue
+        places = (allowed or {}).get(scene_id)
+        if places is not None and canonical({card.id: card.merged_into for card in current}, item['place']) not in places:
             dropped += 1
             continue
         same_as = item['same_as']

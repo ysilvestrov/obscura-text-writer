@@ -35,7 +35,6 @@ RANGE_BOTH_ENDS = 'Задайте обидві межі діапазону по�
 PLACES_ONLY_EXTRACT = 'Прохід по місцях дозволений лише для пошуку персонажів'  # LOCATION-ENTRIES §5
 # LOCATION-ENTRIES §4.1: the separate `place_setting` run.
 SETTING_FINGERPRINT_ONLY = 'Відбиток плану обстановки дозволений лише для запису обстановки сцен'
-SETTING_WHOLE_BOOK = 'Запис обстановки сцен належить усьому твору, не окремій сцені'
 LITERARY_ONLY = 'План і параметри літературного редагування дозволені лише для нього'
 LITERARY_OPTIONS = 'Ці параметри літературного редагування не поєднуються'
 LITERARY_PLAN_REQUIRED = 'Спершу перегляньте план літературного редагування'
@@ -178,8 +177,6 @@ class RunRequest(DomainModel):
             raise ValueError('Відбиток плану й повторна перевірка дозволені лише для перевірки фактів')
         if self.setting_plan_fingerprint is not None and self.mode!='place_setting':
             raise ValueError(SETTING_FINGERPRINT_ONLY)
-        if self.mode=='place_setting' and self.scene_id is not None:
-            raise ValueError(SETTING_WHOLE_BOOK)
         if self.mode!='literary' and (self.literary_plan_fingerprint is not None or self.literary_source is not None
                 or self.literary_scope!='all' or self.literary_reading is not None or self.literary_overview):
             raise ValueError(LITERARY_ONLY)

@@ -494,7 +494,7 @@
     {
       "id": "LOCATION-ENTRIES-S09",
       "requirement": "LOCATION-ENTRIES",
-      "scope": "Окремий запуск `place_setting`: сцени, що чекають (етап не пропускається, у порядку книги, без сцен у кошику), перегляд (сцени, виклики, вартість `memory_cost`, роль «Пам’ять», ліміт бюджету хмарного провайдера, відбиток від сцен і їхніх ключів) лише читає, нема сцен — не готовий, давній відбиток — 409, поля запиту лише для цього режиму й без сцени, будь-який режим твору, сцени по черзі з повторною перевіркою пропуску, збій сцени — попередження з назвою й далі, провайдер чи бюджет зупиняють, продовження й скасування за закріпленим списком, один активний на книгу, поступ «Обстановка місць»; `waiting_scenes` 0 після запуску, що записав усі; маршрут перегляду, переклад відмов; MCP `start_run(action=place_setting)`: перегляд без confirm, запуск із відбитком у будь-якому режимі, `confirm` без відбитка нічого не запускає, сервер без відбитка від моста — 409, `scene_id` і `scope` відхиляються до запиту; `next_steps`: у творі `obscura` — рядок окремого запуску й пам’яті сцени, що знімає сліди, у режимах чату — інші сцени, що чекають (до 10 ID і «і ще N»), і завдання, що знімає сліди сцени без місць чи біблії. Кнопка «Записати обстановку сцен (N)» — Playwright, вручну.",
+      "scope": "Окремий запуск `place_setting`: сцени, що чекають (етап не пропускається, у порядку книги, без сцен у кошику), перегляд (сцени, виклики, вартість `memory_cost`, роль «Пам’ять», ліміт бюджету хмарного провайдера, відбиток від сцен і їхніх ключів) лише читає, нема сцен — не готовий, давній відбиток — 409, поля запиту лише для цього режиму, будь-який режим твору, сцени по черзі з повторною перевіркою пропуску, збій сцени — попередження з назвою й далі, провайдер чи бюджет зупиняють, продовження й скасування за закріпленим списком, один активний на книгу, поступ «Обстановка місць»; `waiting_scenes` 0 після запуску, що записав усі; маршрут перегляду, переклад відмов; MCP `start_run(action=place_setting)`: перегляд без confirm, запуск із відбитком у будь-якому режимі, `confirm` без відбитка нічого не запускає, сервер без відбитка від моста — 409, `scope` відхиляється до запиту; `next_steps`: у творі `obscura` — рядок окремого запуску й пам’яті сцени, що знімає сліди, у режимах чату — інші сцени, що чекають (до 10 ID і «і ще N»), і завдання, що знімає сліди сцени без місць чи біблії. Кнопка «Записати обстановку сцен (N)» — Playwright, вручну.",
       "tests": [
         "tests/generation/test_place_setting_batch.py::test_cancel_during_a_call_leaves_the_scene_pending",
         "tests/generation/test_place_setting_batch.py::test_failed_place_setting_run_can_be_cancelled",
@@ -534,7 +534,7 @@
         "tests/mcp/test_bridge_place_setting.py::test_next_steps_offers_the_task_that_removes_the_traces_of_a_keyed_scene",
         "tests/mcp/test_bridge_place_setting.py::test_preview_then_run_in_every_mode",
         "tests/mcp/test_bridge_place_setting.py::test_run_without_waiting_scenes_is_refused",
-        "tests/mcp/test_bridge_place_setting.py::test_scene_id_and_scope_are_refused_before_any_request",
+        "tests/mcp/test_bridge_place_setting.py::test_scope_is_refused_before_any_request",
         "tests/web/test_place_setting_batch_routes.py::test_place_setting_preview_route",
         "tests/web/test_place_setting_batch_routes.py::test_place_setting_preview_route_of_a_missing_story_is_404",
         "tests/web/test_place_setting_batch_routes.py::test_refusals_of_the_run_are_translated"
@@ -585,6 +585,30 @@
         "tests/web/test_location_entries_api.py::test_from_scene_starts_at_the_scene_the_page_shows",
         "tests/web/test_location_entries_api.py::test_resolve_of_a_conflict_no_scene_says_is_404"
       ]
+    },
+    {
+      "id": "LOCATION-ENTRIES-S11",
+      "requirement": "LOCATION-ENTRIES",
+      "scope": "Запуск `place_setting` зі `scene_id`: план, відбиток, виклик і запис лише цієї сцени, інша чекає далі, сцена, що не чекає чи чужа, — неготовий план, відбиток іншого списку сцен не запускає сцени; маршрут перегляду й MCP зі `scene_id`. `waiting_scene_ids` відомості й розбіжності, `nested_scenes` картки. Пропозиція проходу відкидає запис поза місцями сцени (з місцями цієї ж пропозиції), прийняття пропускає його після зміни місць. Позначки, кнопку «Перечитати сцену N» і рядок вкладених сцен перевіряє Playwright.",
+      "tests": [
+        "tests/generation/test_place_setting_batch.py::test_a_run_of_one_scene_writes_only_it_and_the_other_goes_on_waiting",
+        "tests/generation/test_place_setting_batch.py::test_the_plans_of_one_scene_and_of_the_book_are_not_interchangeable",
+        "tests/generation/test_place_setting_batch.py::test_a_scene_that_does_not_wait_or_is_not_of_the_book_has_no_plan",
+        "tests/web/test_place_setting_batch_routes.py::test_place_setting_preview_route_of_one_scene",
+        "tests/mcp/test_bridge_place_setting.py::test_preview_then_run_of_one_scene",
+        "tests/storage/test_location_setting_store.py::test_the_view_names_the_waiting_scene_of_what_its_stage_gave",
+        "tests/storage/test_location_setting_store.py::test_an_entry_accepted_from_the_search_names_no_waiting_scene",
+        "tests/storage/test_location_setting_store.py::test_a_conflict_names_the_scene_it_is_shown_by_while_it_waits",
+        "tests/storage/test_location_setting_store.py::test_a_card_lists_the_scenes_of_the_places_under_it",
+        "tests/characters/test_extract_accept_entries.py::test_a_found_entry_on_a_place_the_scene_is_not_in_is_dropped",
+        "tests/characters/test_extract_accept_entries.py::test_a_place_the_proposal_offers_the_scene_allows_its_entry",
+        "tests/characters/test_extract_accept_entries.py::test_an_offered_merged_place_allows_its_target_and_not_its_old_parent",
+        "tests/characters/test_extract_accept_entries.py::test_a_scene_moved_after_the_proposal_gives_the_place_nothing"
+      ],
+      "manual": {
+        "procedure": "docs/verification/manual.md#locations-panel",
+        "reason": "Позначку «сцена N чекає на повторний запис», кнопку «Перечитати сцену N» з точними тілами запитів, її стан під час запуску й «Сцени вкладених місць» перевіряє Playwright (locations.spec.mjs), який verify.py не запускає; цей зв’язок не є доказом виконання."
+      }
     }
   ]
 }

@@ -58,6 +58,10 @@ def change(request, story_id, body, action):
     return store.change_locations(request.app.state.repo, story_id, body.expected_revision, action)
 
 
+class SettingPreview(DomainModel):
+    scene_id: str | None = None
+
+
 def entry_change(request, story_id, body, action):
     """An entry refusal raised inside the transaction rolls it back and answers with the catalog text as it is."""
     try:
@@ -138,11 +142,12 @@ def resolve_conflict(story_id: str, location_id: str, conflict_id: str, body: Re
 
 
 @router.post('/api/stories/{story_id}/place-setting/preview')
-def preview_place_setting(story_id: str, request: Request):
+def preview_place_setting(story_id: str, request: Request, body: SettingPreview | None = None):
     """LOCATION-ENTRIES (design §4.1): the scenes waiting for their setting, the calls, the cost and the plan fingerprint
-    of the separate `place_setting` run; read-only."""
+    of the separate `place_setting` run, of one scene when the body names it; read-only."""
     from ..generation.setting_plan import readiness
     from ..billing.stale_refresh import refresh_for_request
     refresh_for_request(request, story_id)
     from ..run_models import RunRequest
-    return readiness(request.app.state.repo, RunRequest(story_id=story_id, mode='place_setting'))
+    return readiness(request.app.state.repo, RunRequest(story_id=story_id, mode='place_setting',
+                                                               scene_id=body.scene_id if body is not None else None))

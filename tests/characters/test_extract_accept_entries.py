@@ -252,9 +252,9 @@ def test_accept_over_cap_refuses_whole_request(tmp_path):
     repo, story, (s1, s2, s3), kitchen = kitchen_book(tmp_path)
     run = published(repo, story, [s1, s2, s3], [found('pr1', s1, kitchen, 'furniture', 'стіл', 'На кухні')],
                     locations=[CatalogueLocation(ref=kitchen, path='Кухня', existing=True).model_dump(),
-                               CatalogueLocation(ref='newloc1', path='Двір').model_dump()],
+                               CatalogueLocation(ref='newloc1', path='Кухня / Комора').model_dump()],
                     scene_locations={s1.id: [SceneLocation(ref='newloc1').model_dump()]})
-    assert [place['path'] for place in run.checkpoint['proposal']['locations'][0]['places']] == ['Двір']
+    assert [place['path'] for place in run.checkpoint['proposal']['locations'][0]['places']] == ['Кухня / Комора']
     full = card(repo, story, kitchen).model_copy(update={'entries': [
         LocationEntry(id=f'le_{n}', aspect='furniture', text=f'річ {n}', availability='timeless', origin='author')
         for n in range(200)]})
@@ -262,7 +262,7 @@ def test_accept_over_cap_refuses_whole_request(tmp_path):
         store._write(db, full)
     before, counts, places = snapshot(repo, story), table_counts(repo), repo.get_scene(s1.id).location_ids
     with pytest.raises(ValueError) as refused:
-        accept(repo, story, run, entries=['pe1'], locations=[{'scene_id': s1.id, 'places': ['Двір']}])
+        accept(repo, story, run, entries=['pe1'], locations=[{'scene_id': s1.id, 'places': ['Кухня / Комора']}])
     assert str(refused.value) == 'Картка «Кухня»: понад 200 відомостей; пропозицію не прийнято'
     assert not isinstance(refused.value, RevisionConflict)  # 400, not 409
     assert card(repo, story, kitchen) == full and repo.get_scene(s1.id).location_ids == places
@@ -538,3 +538,63 @@ def test_a_conflict_no_scene_says_any_more_does_not_silence_the_found_one(tmp_pa
     (conflict,) = card(repo, story, kitchen).conflicts
     assert (result['applied'], conflict.scene_id, conflict.origin, conflict.also) == (
         [item('conflict', id='pc1')], s1.id, 'model', [])
+
+
+def add_places(repo, story, *paths):
+    with repo.write_transaction() as db:
+        return store.ensure_locations(db, story.id, paths)
+
+
+@pytest.mark.req('LOCATION-ENTRIES')
+def test_a_found_entry_on_a_place_the_scene_is_not_in_is_dropped(tmp_path):
+    """s1 is in «Двір»: its floor of the kitchen is dropped. s2 has no place and is not checked."""
+    repo, story, (s1, s2, _), kitchen = kitchen_book(tmp_path, ['На кухні плитка.', 'На кухні сірі стіни.', 'Тиша.'])
+    (yard,) = add_places(repo, story, ('Двір',))
+    set_model_places(repo, s1.id, [yard])
+    run = published(repo, story, [s1, s2], [found('pr1', s1, kitchen, 'floor', 'плитка', 'плитка'),
+                                            found('pr2', s2, kitchen, 'walls', 'сірі', 'сірі стіни')])
+    proposal = run.checkpoint['proposal']
+    assert ([(row['scene_id'], row['aspect']) for row in proposal['entries']], proposal['entries_dropped']) == (
+        [(s2.id, 'walls')], 1)
+
+
+@pytest.mark.req('LOCATION-ENTRIES')
+def test_a_place_the_proposal_offers_the_scene_allows_its_entry(tmp_path):
+    """s1 is in «Двір» and is offered the new «Дім / Ґанок»: an entry on another room of «Дім» stays."""
+    repo, story, (s1, _, _), kitchen = kitchen_book(tmp_path, ['У домі плитка.', 'Тиша.', 'Тиша.'])
+    yard, _, hall = add_places(repo, story, ('Двір',), ('Дім',), ('Дім', 'Передпокій'))
+    set_model_places(repo, s1.id, [yard])
+    run = published(repo, story, [s1], [found('pr1', s1, hall, 'floor', 'плитка', 'плитка'),
+                                        found('pr2', s1, kitchen, 'floor', 'плитка', 'плитка')],
+                    locations=[{'ref': 'newloc1', 'path': 'Дім / Ґанок', 'existing': False}],
+                    scene_locations={s1.id: [{'ref': 'newloc1', 'suggested': False}]})
+    proposal = run.checkpoint['proposal']
+    assert [row['places'][0]['path'] for row in proposal['locations']] == ['Дім / Ґанок']
+    assert ([row['card_id'] for row in proposal['entries']], proposal['entries_dropped']) == ([hall], 1)
+
+
+@pytest.mark.req('LOCATION-ENTRIES')
+def test_an_offered_merged_place_allows_its_target_and_not_its_old_parent(tmp_path):
+    """«Дім / Передпокій» is merged into «Двір»: a scene offered it is in «Двір», not in «Дім»."""
+    repo, story, (s1, _, _), _ = kitchen_book(tmp_path, ['Тут плитка.', 'Тиша.', 'Тиша.'])
+    yard, house, hall = add_places(repo, story, ('Двір',), ('Дім',), ('Дім', 'Передпокій'))
+    with repo.write_transaction() as db:
+        store.merge_location(db, story.id, hall, yard)
+    run = published(repo, story, [s1], [found('pr1', s1, yard, 'floor', 'плитка', 'плитка'),
+                                        found('pr2', s1, house, 'floor', 'плитка', 'плитка')],
+                    locations=[{'ref': 'newloc1', 'path': 'Дім / Передпокій', 'existing': False}],
+                    scene_locations={s1.id: [{'ref': 'newloc1', 'suggested': False}]})
+    proposal = run.checkpoint['proposal']
+    assert len(proposal['locations']) == 1
+    assert ([row['card_id'] for row in proposal['entries']], proposal['entries_dropped']) == ([yard], 1)
+
+
+@pytest.mark.req('LOCATION-ENTRIES')
+def test_a_scene_moved_after_the_proposal_gives_the_place_nothing(tmp_path):
+    repo, story, (s1, s2, s3), kitchen, run = tile_and_linoleum(tmp_path)
+    (yard,) = add_places(repo, story, ('Двір',))
+    set_model_places(repo, s1.id, [yard])
+    before = card(repo, story, kitchen)
+    result = accept(repo, story, run, entries=['pe1'])
+    assert (result['skipped'], card(repo, story, kitchen)) == (
+        [{'item': item('entry', id='pe1'), 'reason': SKIP_ENTRY_CHANGED}], before)

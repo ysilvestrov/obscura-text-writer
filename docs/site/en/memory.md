@@ -96,6 +96,7 @@ Some scenes wait for their setting: the step after memory has not run for them y
 
 - The button opens a preview: the scenes, the number of model calls and the cost. Nothing starts without **Start**. If the scenes changed in the meantime, Obscura shows a new preview.
 - The run goes through the scenes one by one with the same step as after memory. A failure of one scene only adds a warning with its title; a provider or budget failure stops the run, and the scenes it did not record keep waiting, so the button offers them again.
+- **Reading one scene again.** An entry or conflict that came from a scene now waiting is marked "waiting to be read again: scene N", and the card has the button **Read again: scene N**. It opens the same preview for that one scene. Entries added by you, a file or the place settings search have no such mark: reading the scene again does not change them.
 - It works in any story mode: the step writes no prose. While the run is going there is no button; when all scenes are recorded, it disappears.
 
 #### The locations.md file

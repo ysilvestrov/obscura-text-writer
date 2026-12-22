@@ -17,7 +17,7 @@ from storygen.generation.worker import RunCoordinator
 from storygen.location_setting import SETTING_SCHEMA
 from storygen.providers.policy import ModelPolicyBlocked
 from storygen.providers.streaming import GenerationEvent
-from storygen.run_models import SETTING_FINGERPRINT_ONLY, SETTING_WHOLE_BOOK, RunRequest
+from storygen.run_models import SETTING_FINGERPRINT_ONLY, RunRequest
 from storygen.storage.location_setting import setting_key
 from storygen.storage.locations import locations_view
 from tests.generation.test_audit_run import drive
@@ -151,8 +151,6 @@ def test_preview_of_the_mode_has_the_readiness_shape(tmp_path):
 def test_request_fields_of_the_mode():
     with pytest.raises(ValidationError, match=SETTING_FINGERPRINT_ONLY):
         RunRequest(story_id='s', mode='memory_entities', setting_plan_fingerprint='a' * 64)
-    with pytest.raises(ValidationError, match=SETTING_WHOLE_BOOK):
-        RunRequest(story_id='s', scene_id='x', mode='place_setting')
     with pytest.raises(ValidationError, match='String should match pattern'):
         RunRequest(story_id='s', mode='place_setting', setting_plan_fingerprint='A' * 64)
     # Not written while empty, so the runs of other modes stay readable for an older build.
@@ -472,3 +470,35 @@ def test_reused_event_of_a_skipped_scene_follows_the_saved_progress(tmp_path):
     drive(batch, run.id)
     reused = [stored for kind, stage, stored in batch.events if (kind, stage) == ('reused', 'place_setting')]
     assert reused == [(0, [], {'pending': []})]
+
+
+@pytest.mark.req('LOCATION-ENTRIES')
+def test_a_run_of_one_scene_writes_only_it_and_the_other_goes_on_waiting(tmp_path):
+    repo, story, (living, kitchen, _) = three(tmp_path)
+    plan = setting_plan(repo, story.id, scene_id=kitchen.id)
+    assert (plan['scene_ids'], plan['calls'], plan['ready']) == ([kitchen.id], 1, True)
+    gateway = Gateway()
+    worker = RunCoordinator(repo, lambda _: gateway)
+    asked = RunRequest(story_id=story.id, mode='place_setting', scene_id=kitchen.id, setting_plan_fingerprint=plan['plan_fingerprint'])
+    run = drive(worker, worker.enqueue(asked, 'one').id)
+    assert (run.state, gateway.calls) == ('completed', [('place_setting', kitchen.id)])
+    assert setting_plan(repo, story.id)['scene_ids'] == [living.id]
+
+
+@pytest.mark.req('LOCATION-ENTRIES')
+def test_the_plans_of_one_scene_and_of_the_book_are_not_interchangeable(tmp_path):
+    repo, story, (_, kitchen, _) = three(tmp_path)
+    worker = RunCoordinator(repo, lambda _: Gateway())
+    asked = RunRequest(story_id=story.id, mode='place_setting', scene_id=kitchen.id,
+                       setting_plan_fingerprint=setting_plan(repo, story.id)['plan_fingerprint'])
+    with pytest.raises(RevisionConflict, match=SETTING_PLAN_CHANGED):
+        worker.enqueue(asked, 'one')
+    assert worker.list_runs(story.id) == []
+
+
+@pytest.mark.req('LOCATION-ENTRIES')
+def test_a_scene_that_does_not_wait_or_is_not_of_the_book_has_no_plan(tmp_path):
+    repo, story, (living, _, bare) = three(tmp_path)
+    keyed(repo, living)
+    plans = [setting_plan(repo, story.id, scene_id=id) for id in (living.id, bare.id, 'absent')]
+    assert [(plan['scene_ids'], plan['ready'], plan['reason']) for plan in plans] == [([], False, NO_WAITING)] * 3

@@ -193,8 +193,19 @@ def publish(repo, run, partial: bool, exhausted: bool = False) -> dict:
             pinned = checkpoint['source'].get(scene_id) or {}
             texts[scene_id] = {kind: repo.read_text(pinned[key]) if pinned.get(key) else ''
                                for kind, key in (('prose', 'version_id'), ('plan', 'plan_version_id'))}
+        from ..storage.location_setting import scene_subtree
         from ..storage.locations import live_cards
-        proposal.update(propose_entries(state, live_cards(view, view.locations.values(), positions), positions, texts))
+        paths = {item.ref: normalize(item.path.split('/')) for item in state.locations}
+
+        def offered_card(ref):
+            # A place this proposal offers a scene counts as its own; for a path with no card yet, the nearest card above
+            # it (only that one: a merged card stands under its target, not under the parent its path names).
+            above = (location_id(run.story_id, paths[ref][:n]) for n in range(len(paths[ref]), 0, -1))
+            return next((id for id in (place_ids[ref], *above) if id in view.locations), place_ids[ref])
+        offered = {row['scene_id']: [offered_card(place['ref']) for place in row['places']] for row in proposal['locations']}
+        allowed = {scene_id: scene_subtree(view.locations, view.scenes[scene_id].location_ids + offered.get(scene_id, []))
+                   for scene_id in texts if scene_id in positions}
+        proposal.update(propose_entries(state, live_cards(view, view.locations.values(), positions), positions, texts, allowed))
     # «new»: accepting the place creates a card; a path of a merged card or of a card made during the run creates none.
     card_of = {item.ref: item.ref if item.existing else location_id(run.story_id, normalize(item.path.split('/')))
                for item in state.locations}

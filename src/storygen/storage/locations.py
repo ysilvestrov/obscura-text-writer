@@ -451,6 +451,12 @@ def locations_view(repo, story_id: str) -> dict:
         for id in dict.fromkeys(canonical(merged,id) for id in scene.location_ids):
             if id in scenes:scenes[id].append({'id':scene.id,'position':scene.position,'title':scene.title,
                                                'source':scene.location_source})
+    nested={id:[] for id in cards}
+    for id,own in scenes.items():
+        for above in _canonical_chain(cards,merged,id)[1:]:
+            held={scene['id'] for scene in scenes[above]}
+            nested[above]+=[{'id':scene['id'],'position':scene['position'],'title':scene['title'],'path':cards[id].path}
+                            for scene in own if scene['id'] not in held]
     from ..locations import glue_key
     positions={scene.id:scene.position for scene in view.peek_scenes(story_id)}
     titles={scene.id:scene.title for scene in view.peek_scenes(story_id)}
@@ -467,9 +473,13 @@ def locations_view(repo, story_id: str) -> dict:
             'glue_candidates':candidates,
             'locations':[{'id':c.id,'path':c.path,'parent_id':c.parent_id,'merged_into':c.merged_into,
                           'target_path':cards[canonical(merged,c.id)].path if c.merged_into else None,
-                          'scenes':scenes[c.id],'entries':_entry_view(c,positions),
+                          'scenes':scenes[c.id],
+                          # The scenes of the cards under this one that it does not hold itself, with their place.
+                          'nested_scenes':sorted(nested[c.id],key=lambda scene:(scene['position'],scene['path'])),
+                          'entries':_entry_view(c,positions,waiting),
                           'conflicts':[{'id':x.id,'aspect':x.aspect,'entry_id':x.entry_id,'text':x.text,'quote':x.quote,
                                         'origin':x.origin,'scene_id':x.scene_id,'scene_title':titles.get(x.scene_id),
+                                        'waiting_scene_ids':[id for id in waiting if id==x.scene_id],
                                         'actions':conflict_actions(x,_conflict_entry(cards,c.id,x.entry_id),positions)}
                                        for x in conflicts[c.id] if x.status=='open'],
                           'disagreements':[] if c.merged_into else sorted(merge_disagreements(cards,c.id,positions))}
@@ -477,7 +487,23 @@ def locations_view(repo, story_id: str) -> dict:
             'suggestions':[{'a':a,'b':b,'a_path':cards[a].path,'b_path':cards[b].path} for a,b in pairs]}
 
 
-def _entry_view(card: StoryLocation, positions: dict[str,int]) -> list[dict]:
+def _canonical_chain(cards, merged, id: str) -> list[str]:
+    """The canonical card of `id` and those above it, the nearest first."""
+    seen=[];id=canonical(merged,id)
+    while id in cards and id not in seen:
+        seen.append(id);parent=cards[id].parent_id
+        id=canonical(merged,parent) if parent else None
+    return seen
+
+
+def _rereadable(entry: LocationEntry, waiting) -> list[str]:
+    """The waiting scenes whose stage gave the entry: only those a rerun can change it from."""
+    if entry.origin not in ('model','memory'):return []
+    given={s.scene_id for s in entry.sources if s.by=='memory'}
+    return [id for id in waiting if id in given]
+
+
+def _entry_view(card: StoryLocation, positions: dict[str,int], waiting=()) -> list[dict]:
     """The card's own entries in ASPECTS order, then by anchor (timeless first, an anchor in the trash or gone last),
     then by id; `anchor_trashed` marks a from_scene entry whose anchor is not an active scene of the story."""
     def key(entry):
@@ -485,6 +511,7 @@ def _entry_view(card: StoryLocation, positions: dict[str,int]) -> list[dict]:
         return (ASPECTS.index(entry.aspect),anchor is None,anchor or 0,entry.id)
     return [{'id':e.id,'aspect':e.aspect,'text':e.text,'availability':e.availability,
              'available_from_scene_id':e.available_from_scene_id,'origin':e.origin,
+             'waiting_scene_ids':_rereadable(e,waiting),
              'anchor_trashed':anchor_position(e,positions) is None} for e in sorted(card.entries,key=key)]
 
 

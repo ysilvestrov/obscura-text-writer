@@ -312,7 +312,7 @@ In either mode the chat can also start a **character search in the prose**: the 
 - The search is allowed in either story mode, because it writes no text of the book until you accept the proposal.
 - **The place settings search** is the same run with `scope='places'`: the model reads the prose and plans of scenes and proposes scene places, setting entries and conflicts, with no character cards ([Searching for place settings](memory.md#searching-for-place-settings)). The chat accepts the selected entries and conflicts with the same `accept_character_proposal`. There is one proposal per book, and the chat sees which kind it is.
 
-In any mode the chat can also start **recording the setting of the scenes waiting for it** (`start_run` with the action `place_setting`, without a scene), the same as the [**Record the setting of scenes**](memory.md#recording-the-setting-of-scenes) button.
+In any mode the chat can also start **recording the setting of the scenes waiting for it** (`start_run` with the action `place_setting`: all of them, or one if the chat names it), the same as the [**Record the setting of scenes**](memory.md#recording-the-setting-of-scenes) button.
 
 - The preview (without `confirm`) shows the scenes, the number of calls and the cost. The chat starts the run only after your consent and only with the plan you were shown; without it Obscura starts nothing, and if the scenes changed in the meantime, the chat has to show you the new preview. **The run costs money** at the price of the "Archivist" model.
 - A failure of one scene is a warning in the run status; the run goes on.
