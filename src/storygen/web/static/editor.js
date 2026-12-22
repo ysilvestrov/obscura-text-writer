@@ -102,6 +102,7 @@ export async function refresh(options){
   try{await loadView(options)}
   finally{state.refreshing--;document.dispatchEvent(new CustomEvent('workspace-sync-settle'))}
 }
+document.addEventListener('scene-selected',()=>{positionRestored=true},{once:true});
 async function loadView(options){
   state.view=await api('/api/stories/'+state.storyId,options?.fresh===true?{fresh:true}:undefined);
   // The loaded buffer keeps its own revision until text and revision are explicitly reloaded together, or until the
@@ -130,7 +131,8 @@ async function loadView(options){
   }
   // WORKSPACE-TRANSITION: the page opens the scene and material it remembers in one transition, never the plan first.
   // Only the first open restores the material; a later fallback (the open scene went to the trash) opens the plan.
-  if(!state.scene&&state.view.scenes.length){const position=resolveWorkspacePosition(state.view.scenes,initialWorkspacePosition);const material=positionRestored?'plan':position.material;positionRestored=true;await selectScene(position.scene,{material})}
+  // The first open counts once its scene is set: until then a second refresh (a finished run) joins it (#592).
+  if(!state.scene&&state.view.scenes.length){const position=resolveWorkspacePosition(state.view.scenes,initialWorkspacePosition);const material=positionRestored?'plan':position.material;await selectScene(position.scene,{material})}
   renderImportJournal(document.querySelector('#import-journal')||document.querySelector('#context-content'),state.view.source_files||[],state.view.active_sources||{});
   const importer=document.querySelector('.importer');if(importer&&!importer.dataset.userOpened)importer.open=!(state.view.source_files?.length||state.view.sources?.length)&&state.view.scenes.length===0;
   document.dispatchEvent(new CustomEvent('story-refreshed'));

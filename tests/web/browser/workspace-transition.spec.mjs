@@ -51,6 +51,31 @@ test('try again opens the material after a failed load',async({page,request})=>{
   }finally{await page.unrouteAll({behavior:'wait'})}
 });
 
+// #592: a finished run read before the story answers refreshes the page behind its first open; both refreshes share one
+// story answer. The second one must join the open of the place the address names, not put the plan over it.
+test('a finished run read while the page opens leaves it on the material of the address',async({page,request})=>{
+  const fixture=await(await request.post('/test-fixture')).json();
+  const head=(await(await request.get(`/api/scenes/${fixture.scene_id}/versions`)).json()).scene.heads.prose;
+  const run={id:'finished-run',story_id:fixture.story_id,state:'completed',error:null,created_at:new Date().toISOString(),cursor:0,tasks:[{stage:'draft',scene_id:fixture.scene_id}],request:{mode:'scene',scene_id:fixture.scene_id}};
+  const reads=versionReads(page);
+  await page.route(`**/api/stories/${fixture.story_id}/runs`,route=>route.fulfill({json:{runs:[run]}}));
+  await page.route('**/api/runs/finished-run',route=>route.fulfill({json:{run,attempts:[],partial:'Synthetic run output'}}));
+  let release;const held=new Promise(resolve=>{release=resolve});
+  await page.route(`**/api/stories/${fixture.story_id}`,async route=>{await held;await route.continue()});
+  try{
+    await page.goto(`/stories/${fixture.story_id}?scene=${fixture.scene_id}&material=prose`);
+    // The page writes the run's output and asks for its refresh in one step.
+    await expect(page.locator('body')).toContainText('Synthetic run output');
+    release();
+    await opened(page,'prose');
+    await expect(page.locator('#editor')).toHaveValue('Літеральні *зірочки* та &amp;.');
+    await page.waitForLoadState('networkidle');
+    await expect(tab(page,'prose')).toHaveAttribute('aria-selected','true');
+    expect(new URL(page.url()).search).toBe(`?scene=${fixture.scene_id}&material=prose`);
+    expect(reads).toEqual([head]);
+  }finally{release();await page.unrouteAll({behavior:'wait'})}
+});
+
 test('a new head that appears while the old one loads is the one the editor shows',async({page,request})=>{
   const fixture=await(await request.post('/test-fixture')).json();
   const before=(await(await request.get(`/api/scenes/${fixture.scene_id}/versions`)).json()).scene.heads.prose;
