@@ -431,6 +431,10 @@ test('«accept both» offers the two texts, keeps the typed one through a refusa
   await expect(field).toBeFocused();
   await field.fill('  ');
   await expect(save).toBeDisabled();
+  await field.fill('а'.repeat(301));
+  await save.click();
+  await expect(page.locator('#notice')).toContainText('Відомість задовга');
+  await expect(field).toHaveValue('а'.repeat(301));
   await item.getByRole('button',{name:'Скасувати'}).click();
   await expect(item.locator('button')).toHaveText(['Лишити наявне','Замінити','Прийняти обидва','Змінилось зі сцени']);
 

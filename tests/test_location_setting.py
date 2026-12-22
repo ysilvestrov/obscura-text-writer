@@ -981,6 +981,12 @@ def test_what_is_not_a_part_is_a_conflict(old,new):
     assert (held(outcome.cards),counts(outcome))==([('le_g',old,[('s1',False)])],(0,0,1,0,0))
 
 
+def test_an_earlier_scene_that_says_a_part_starts_the_entry_as_any_repeat_does():
+    outcome=rerun([card('kitchen',[ground('гравій; трава',full('s5'))])],'s1',floors('трава'))
+    assert rows(outcome.cards)==[('kitchen','le_g','floor','гравій; трава','memory','s1',
+                                  [('s5','світла плитка'),('s1','світла плитка')])]
+
+
 def test_a_part_changes_no_entry_of_the_author():
     cards=[card('kitchen',[ground('гравій; трава',origin='author')])]
     outcome=rerun(cards,'s3',floors('трава'))

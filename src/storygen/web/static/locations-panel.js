@@ -77,10 +77,10 @@ function entryForm(row,entry){
 function bothForm(row,conflict,label){
   const key=`${row.id}/conflict/${conflict.id}`;
   const form=node('form',null,'location-entry-form location-both-form');
-  const text=document.createElement('input');text.type='text';text.maxLength=300;
+  const text=document.createElement('input');text.type='text';
   text.value=drafts.get(key)?.text??bothText(data,conflict);
   const submit=node('button',()=>t('locations.entry.save'));submit.type='submit';
-  const showState=()=>{submit.disabled=busy||!text.value.trim()||text.value.trim().length>300};
+  const showState=()=>{submit.disabled=busy||!text.value.trim()};  // two long texts: the server names the limit
   text.oninput=()=>{
     const typed={card:row.id,conflict:conflict.id,text:text.value};
     if(liveDrafts(new Map([[key,typed]]),data).size)drafts.set(key,typed);else drafts.delete(key);
