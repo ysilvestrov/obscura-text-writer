@@ -13,12 +13,13 @@ const {setLocale,t,diagnostic}=await at('i18n.js');
 const {controlReason,confirmationText}=await at('run-readiness.js');
 const {runModeKey}=await at('run-summary.js');
 
-const plan={ready:true,reason:null,skipped:[],calls:1,model:{provider:'openrouter',model:'z/glm'},plan_fingerprint:'a'.repeat(64),
-  cost:{per_call_usd:'0.0900',total_usd:'0.0900',typical_usd:'0.0600',reason:null},
+const plan={ready:true,reason:null,skipped:[],calls:2,model:{provider:'openrouter',model:'z/glm'},plan_fingerprint:'a'.repeat(64),
+  cost:{per_call_usd:'0.0900',total_usd:'0.1800',typical_usd:'0.0600',reason:null},
   scope:'all',reading:null,overview:{offered:false,included:false,reason:null},versions:{s0:'v0',s1:'v1',s2:'v2'},
   scenes:[{scene_id:'s2',source:'prose',dropped:2}]};
 const draftPlan={...plan,versions:{s2:'v2'},scenes:[{scene_id:'s2',source:'draft',dropped:0}]};
 const texts=(value,hasDraft=false,scenes=[])=>previewLines(value,{hasDraft,scenes}).map(line=>line());
+const RETRY='Якщо відповідь моделі непридатна, запит буде надіслано ще раз; межа це враховує.';
 const WAIT='Не редагуйте цю сцену, доки триває перевірка: якщо зберегти правки раніше, зауваги не запишуться, а після неї незбережений текст доведеться скопіювати й відкрити чернетку знову.';
 
 // The preview: the model, what is read, what does not fit, what is written and the price.
@@ -26,13 +27,13 @@ assert.deepEqual(texts(plan),['Модель ролі «Літературний 
   'Для порівняння модель прочитає попередніх сцен: 2.','Найдавніших сцен, які не вміщуються в ліміти ролі: 2. Замість них модель отримає пам’ять, якщо вона є.',
   'Зауваги стануть коментарями чернетки. Для них буде створено чернетку з тексту прози; сама проза не зміниться.',
   'Зауваги попередньої перевірки цієї сцени, яких ви не змінювали, буде замінено.',WAIT,
-  'Викликів не більше 1, верхня межа ціни $0.0900, орієнтовно $0.0600.',t('fact_run.ui.irreversible')]);
+  'Викликів не більше 2, верхня межа ціни $0.1800, орієнтовно $0.0600.',RETRY,t('fact_run.ui.irreversible')]);
 assert.deepEqual(texts(draftPlan).slice(1,4),['Буде прочитано чернетку сцени.','Зауваги стануть коментарями чернетки. Її текст не зміниться.',
   'Зауваги попередньої перевірки цієї сцени, яких ви не змінювали, буде замінено.']);
 assert.equal(texts(plan,true)[5],'Теперішня чернетка лишиться в історії версій.');
 assert.ok(!texts(draftPlan,true).includes('Теперішня чернетка лишиться в історії версій.'));
 const noSum={per_call_usd:null,total_usd:null,typical_usd:null,reason:null};
-assert.ok(texts({...plan,cost:{...noSum,reason:'Ціну моделі не задано'}}).includes('Викликів не більше 1. Вартість невідома: Ціну моделі не задано'));
+assert.ok(texts({...plan,cost:{...noSum,reason:'Ціну моделі не задано'}}).includes('Викликів не більше 2. Вартість невідома: Ціну моделі не задано'));
 assert.ok(texts({...plan,cost:noSum,model:{provider:'local',model:'m'}}).some(line=>line.includes('Без оплати провайдеру')));
 // A scene that is not read promises neither a price nor comments.
 assert.deepEqual(texts({...plan,ready:false,reason:'Сцена не має тексту',scenes:[],calls:0,cost:noSum}),['Модель ролі «Літературний редактор»: openrouter / z/glm']);
@@ -48,6 +49,9 @@ assert.deepEqual(summary([written]),[{scene_id:'s2',link:true,notes:[],lines:['�
 assert.deepEqual(summary([{...written,placed:0,dropped:0,earlier_dropped:0,created_draft:false,version_id:null}]),[{scene_id:'s2',link:false,notes:[],lines:['Зауваг немає.']}]);
 assert.deepEqual(summary([{scene_id:'s2',skipped:'Сцену змінено під час перевірки'}]),
   [{scene_id:'s2',link:false,notes:[],lines:['Сцену не перевірено: Сцену змінено під час перевірки']}]);
+const RUNAWAY='Модель зациклилася на пробілах у структурованій відповіді (понад 1024 поспіль); потік зупинено, частковий текст збережено. Імовірно, промпт не описує обов’язкове поле JSON-схеми.';
+const twice=[{step:'scene',scene_id:'s2',skipped:RUNAWAY,retried:true},{step:'book',scene_id:null,skipped:'Модель не дала відповіді',retried:true}];
+assert.deepEqual(summary(twice).map(item=>item.lines),[['Сцену не перевірено, повтор теж не вдався: '+RUNAWAY],['Усю книгу не прочитано, повтор теж не вдався: Модель не дала відповіді']]);
 const unplaced=summary([{...written,placed:0,dropped:0,earlier_dropped:0,created_draft:false,version_id:null,
   unplaced:[note('not_found'),note('occupied'),note('dismissed'),note('source_changed',5),note('blocked',6)]}])[0];
 assert.deepEqual(unplaced.lines,['Зауваг, які не стали коментарями: 5.']);
@@ -59,6 +63,10 @@ setLocale('en');
 assert.equal(summary([written])[0].lines[0],'Notes in the draft: 3.');
 assert.equal(summary([{scene_id:'s2',skipped:'Сцену змінено під час перевірки'}])[0].lines[0],'The scene was not reviewed: The scene changed during the review');
 assert.equal(texts(plan)[1],'The prose of the scene will be read.');
+assert.equal(texts(plan).at(-2),"If the model's answer cannot be used, it is asked once more; the bound includes that.");
+assert.deepEqual(summary(twice).map(item=>item.lines),[['The scene was not reviewed, and the retry failed too: The model got stuck emitting whitespace in a structured response (more than 1024 in a row); the stream was stopped and partial text was saved. The prompt probably does not describe a required JSON schema field.'],
+  ['The whole book was not read, and the retry failed too: '+diagnostic('Модель не дала відповіді')]]);
+for(const text of ['Модель не дала відповіді','Відповідь Літературного редактора не відповідає схемі','Відповідь Літературного редактора обірвано: вичерпано ліміт виводу'])assert.doesNotMatch(diagnostic(text),/[а-яіїєґ]/i);
 setLocale('uk');
 
 // The summary in the run row: the model's text stays text; the link leads to the draft that holds the comments.
@@ -75,7 +83,7 @@ const failed={state:'failed',request:{mode:'literary'},checkpoint:{phase:'readin
 assert.equal(controlReason('cancel',failed),'');assert.equal(controlReason('repeat',failed),'');
 assert.notEqual(controlReason('repeat',{...failed,state:'cancelled',checkpoint:{phase:'done'}}),'');
 const consent=confirmationText({...plan,roles:{literary:plan.model},evaluator:null,warnings:[]});
-assert.equal(consent,'Викликів не більше 1, верхня межа ціни $0.0900.\nЛітературний редактор: openrouter / z/glm\nПродовжити запуск?');
+assert.equal(consent,'Викликів не більше 2, верхня межа ціни $0.1800.\nЛітературний редактор: openrouter / z/glm\nПродовжити запуск?');
 
 // The dialog.
 const previews=[],runs=[];let next=plan,previewError=null,runError=null,hold=null,refreshed=0;
@@ -152,7 +160,7 @@ assert.deepEqual($('literary-run-lines').children,[]);assert.equal(dialog.open,f
 
 // --- the whole book
 const BOOK=[{id:'s1',title:'Перша',position:0},{id:'s2',title:'<b>Друга</b>',position:1},{id:'s3',title:'Третя',position:2},{id:'s4',title:'Четверта',position:3}];
-const bookPlan={...plan,calls:2,reading:'scenes',overview:{offered:true,included:false,reason:null},versions:{s1:'v1',s2:'v2'},
+const bookPlan={...plan,calls:4,reading:'scenes',overview:{offered:true,included:false,reason:null},versions:{s1:'v1',s2:'v2'},
   scenes:[{scene_id:'s1',source:'prose',dropped:0},{scene_id:'s2',source:'draft',dropped:3}],
   skipped:[{scene_id:'s3',reason:'Сцена не має тексту'},{scene_id:'s4',reason:'Сцена не має тексту'}]};
 assert.deepEqual(texts(bookPlan,false,BOOK),['Модель ролі «Літературний редактор»: openrouter / z/glm','Сцен буде перевірено: 2, кожну — окремим викликом разом із попередніми.',
@@ -160,8 +168,8 @@ assert.deepEqual(texts(bookPlan,false,BOOK),['Модель ролі «Літер
   'Зауваги стануть коментарями чернеток. Де проза новіша за чернетку, буде створено чернетку з тексту прози; сама проза не зміниться.',
   'Зауваги попередніх перевірок цих сцен, яких ви не змінювали, буде замінено.',
   'Не редагуйте сцен, доки триває перевірка: змінену сцену буде пропущено, а незбережений текст сцени, яка тим часом отримала зауваги, доведеться скопіювати й відкрити чернетку знову.',
-  'Викликів не більше 2, верхня межа ціни $0.0900, орієнтовно $0.0600.',t('fact_run.ui.irreversible')]);
-const once=texts({...bookPlan,calls:1,reading:'book',skipped:[],scenes:bookPlan.scenes.map(row=>({...row,dropped:0}))},false,BOOK);
+  'Викликів не більше 4, верхня межа ціни $0.1800, орієнтовно $0.0600.',RETRY,t('fact_run.ui.irreversible')]);
+const once=texts({...bookPlan,calls:2,reading:'book',skipped:[],scenes:bookPlan.scenes.map(row=>({...row,dropped:0}))},false,BOOK);
 assert.deepEqual([once[1],once[3]],['Сцен буде перевірено: 2, усі — одним викликом.','Зауваги попереднього прочитання всієї книги, яких ви не змінювали, буде замінено; зауваги «По сценах» лишаться.']);
 const repeatsPlan={...plan,scope:'repeats',model:null,calls:0,cost:noSum,versions:{s2:'v2'},scenes:[{scene_id:'s2',source:'draft',dropped:0}]};
 assert.deepEqual(texts(repeatsPlan),['Obscura порівняє фрази з іншими сценами книги. Модель не викликається, оплати немає.','Повтори стануть коментарями чернетки. Її текст не зміниться.',
@@ -196,7 +204,7 @@ assert.deepEqual(bookBox.all(n=>n.tag==='a').map(n=>[n.href,n.textContent]),[['/
 assert.ok(bookBox.textContent.includes('2. <b>Друга</b>'));
 
 setLocale('en');
-assert.equal(previewLines({...plan,overview:{offered:true,included:false,reason:'Сцена не має тексту'}}).map(line=>line()).at(-3),'There will be no overview of the whole book: The scene has no text');
+assert.equal(previewLines({...plan,overview:{offered:true,included:false,reason:'Сцена не має тексту'}}).map(line=>line()).at(-4),'There will be no overview of the whole book: The scene has no text');
 assert.equal(diagnostic('Перевищено операційний ліміт входу: 5 символів, дозволено 4; приблизно 3 токенів, доступно 2. Текст не обрізано. Оберіть читання «По сценах» або збільште межі ролі.').match(/[А-яіїєґ]/),null);
 setLocale('uk');
 

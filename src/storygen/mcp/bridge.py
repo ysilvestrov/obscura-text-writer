@@ -1738,7 +1738,8 @@ def build_server(http: httpx.Client | None, client_name: str | None = None, *, c
         reading, overview, calls, cost, model і plan_fingerprint; запуск — лише з plan_fingerprint і тими самими параметрами.
         reading: 'scenes' — виклик на кожну сцену, 'book' — вся книга одним викликом (типово — з налаштувань ролі). Після останньої
         сцени готової книги чи книги по сценах додається огляд усієї книги — ще один платний виклик (overview.included);
-        overview=false його прибирає. scope='repeats' — лише повтори фраз, без моделі й оплати. Результат — get_run (literary).
+        overview=false його прибирає. Непридатну відповідь моделі Obscura питає ще раз, тож calls і верхня межа cost — по два виклики на
+        запит. scope='repeats' — лише повтори фраз, без моделі й оплати. Результат — get_run (literary).
         Те саме для сцени чат може зробити й сам, без грошей: get_stage_task(stage=literary).
         draft_variant='outline' (лише з action=draft) просить у Белетриста покроковий конспект сцени замість прози: прозу за ним
         пише автор у Ghost Mode, а get_scene_text показує конспект як draft_form='outline'."""
@@ -1893,7 +1894,7 @@ def build_server(http: httpx.Client | None, client_name: str | None = None, *, c
         groups_pending і summary: marked, nothing_found, skipped, partial, calls, cost_usd), для memory_facts і
         fact_check — блок із тією самою назвою (phase, calls_made, summary; partial — запуск зупинено раніше, partial_scenes —
         скільки сцен перевірено не повністю: не кажіть «перевірено повністю», якщо їх більше за 0), для literary — блок
-        literary (phase, reading, steps_pending і results — рядок на крок: scene_id, skipped — причина пропуску, placed — скільки зауваг
+        literary (phase, reading, steps_pending і results — рядок на крок: scene_id, skipped — причина пропуску, retried — повтор теж не вдався, placed — скільки зауваг
         стали коментарями, repeats, dropped і repeats_dropped — понад ліміти, unplaced — зауваги без місця з причиною, scenes — куди
         їх записано), для publication_suggest — актуальні пропозиції картки, для audit — область (audit_scope) і
         checkpoint зупинки: state=needs_review і checkpoint.scene_id — сцена, де Ревізор знайшов розбіжність чи не зміг
