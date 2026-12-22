@@ -209,6 +209,10 @@
     "uk": "$19",
     "en": "$39"
   },
+  "survey": {
+    "uk": "https://docs.google.com/forms/d/e/1FAIpQLSd-gBI_wJ_OxSmb1hSJ8N7_FRS8NefjtfdYI2j_LG7XwvXQ8Q/viewform",
+    "en": "https://docs.google.com/forms/d/e/1FAIpQLScfw9M3Y5cXdqvGwSukTnx58mgo7A3rVszWvi-FE_mtRG3Kgw/viewform"
+  },
   "waitlist": {
     "action": "https://waitlist.obscurawriter.com/",
     "sitekey": "0x4AAAAAAGEKFrxOkOrqcixY"
