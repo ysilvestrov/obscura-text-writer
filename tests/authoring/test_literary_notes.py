@@ -4,7 +4,7 @@ import hashlib
 import pytest
 
 from storygen.authoring.comments import Comment, DismissedNote, NoteMark, validate_comment_set
-from storygen.authoring.literary_notes import SEPARATOR, combine, paragraphs, place_notes, quote_key, without_scene_notes
+from storygen.authoring.literary_notes import SEPARATOR, combine, paragraphs, place_notes, quote_key, without_marks
 from storygen.authoring.repeats import Repeat, Repeats
 from storygen.generation.literary_material import WorkingText
 from storygen.generation.literary_output import LiteraryNote
@@ -201,8 +201,10 @@ def marked(origin, *titles, reading='scene', instruction=None):
 
 @pytest.mark.req('LITERARY-EDITOR')
 def test_a_new_review_removes_only_its_own_notes():
+    def own(mark):
+        return (mark.origin_scene_id, mark.reading) == ('s1', 'scene')
     mine = Comment(id='m', instruction='Моє', anchor={'start': 0, 'end': 1, 'source_quote': 'Л', 'display_quote': 'Л'})
-    kept = without_scene_notes([mine, marked(['s1'], 'А'), marked(['s2'], 'Б'), marked(['s1'], 'В', reading='book'), marked(['s1', 's2'], 'Г', 'Д')], 's1')
+    kept = without_marks([mine, marked(['s1'], 'А'), marked(['s2'], 'Б'), marked(['s1'], 'В', reading='book'), marked(['s1', 's2'], 'Г', 'Д')], own)
     assert [c.id for c in kept] == ['m', 'Б', 'В', 'Г-Д']
     assert (kept[3].instruction, [m.title for m in kept[3].marks]) == ('Літературний редактор: Д\n.', ['Д'])
 
@@ -210,7 +212,7 @@ def test_a_new_review_removes_only_its_own_notes():
 @pytest.mark.req('LITERARY-EDITOR')
 def test_a_comment_whose_parts_do_not_match_its_marks_is_the_authors():
     odd = marked(['s1', 's1'], 'А', 'Б', instruction='Одна частина')
-    assert without_scene_notes([odd], 's1') == [odd.model_copy(update={'marks': []})]
+    assert without_marks([odd], lambda mark: True) == [odd.model_copy(update={'marks': []})]
 
 
 @pytest.mark.req('LITERARY-EDITOR')

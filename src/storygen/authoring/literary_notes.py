@@ -1,7 +1,9 @@
 """LITERARY-EDITOR: notes of the literary editor as comments of a draft — finding quotes, texts, overlaps, limits. Pure."""
 import hashlib
 import re
+from collections.abc import Callable
 from dataclasses import dataclass, field
+from functools import lru_cache
 from typing import Literal, NamedTuple
 
 from ..domain import DomainModel, new_id
@@ -53,8 +55,10 @@ class Span(NamedTuple):
         return self.paragraph.text[self.first:self.last]
 
 
+@lru_cache(maxsize=128)  # a review of a book asks for every scene once per scene
 def paragraphs(source: str, content_format: str) -> list[Paragraph]:
     """The visible text by paragraph with source positions; opaque Markdown blocks cannot be commented and are left out.
+    The result is shared: do not change it.
 
     ValueError for a text the parser cannot map, such as a paragraph that starts with a no-break space."""
     if content_format == 'plain':
@@ -114,12 +118,16 @@ class Unplaced(DomainModel):
     title: str
     comment: str
     quotes: list[dict]
-    reason: Literal['not_found', 'occupied', 'dismissed', 'source_changed']
-    scene: int | None = None  # number of the scene that changed
+    reason: Literal['not_found', 'occupied', 'dismissed', 'source_changed', 'blocked']
+    scene: int | None = None  # number of the scene that changed or is not reviewed now
+
+
+def _unplaced(note, reason: str, scene: int | None = None) -> Unplaced:
+    return Unplaced(title=note.title, comment=note.comment, quotes=[q.model_dump() for q in note.quotes], reason=reason, scene=scene)
 
 
 PLACED, DROPPED = 'placed', 'dropped'  # DROPPED: left out by the limits of the comments
-_FATES = (PLACED, DROPPED, 'source_changed', 'dismissed', 'occupied', 'not_found')  # the best first
+_FATES = (PLACED, DROPPED, 'blocked', 'source_changed', 'dismissed', 'occupied', 'not_found')  # the best first
 
 
 @dataclass
@@ -147,6 +155,11 @@ class Placement(Fates):
     repeats_dropped: int = 0  # by the same limits
 
 
+def unwritten(fates: Fates, notes, reason: str, scene: int) -> None:
+    """The places of the notes in this scene are not written after all."""
+    fates.fates = [_unplaced(note, reason, scene) if fate in (PLACED, DROPPED) else fate for note, fate in zip(notes, fates.fates)]
+
+
 def combine(placements: list[Fates]) -> Fates:
     """The fate of the same notes over several scenes: a note with a place in one of them has its place."""
     def rank(fate):
@@ -170,16 +183,15 @@ def split_parts(comment: Comment) -> list[str] | None:
     return parts if comment.marks and len(parts) == len(comment.marks) else None
 
 
-def without_scene_notes(comments: list[Comment], scene_id: str, reading: str = 'scene') -> list[Comment]:
-    """Comments left after the notes of the last review of `scene_id` are taken out; a merged one loses only its part."""
+def without_marks(comments: list[Comment], drop: Callable[[NoteMark], bool]) -> list[Comment]:
+    """Comments left after the parts with a mark to `drop` are taken out; a merged one loses only those parts."""
     result = []
     for comment in comments:
         parts = split_parts(comment)
         if parts is None:
             result.append(comment.model_copy(update={'marks': []}))
             continue
-        kept = [(text, mark) for text, mark in zip(parts, comment.marks)
-                if (mark.kind, mark.origin_scene_id, mark.reading) != ('note', scene_id, reading)]
+        kept = [(text, mark) for text, mark in zip(parts, comment.marks) if not drop(mark)]
         if len(kept) == len(parts):
             result.append(comment)
         elif kept:
@@ -262,8 +274,7 @@ def place_notes(target, texts, notes, comments: list[Comment], dismissed: list[D
 
     for note in notes:
         def refuse(reason, scene=None):
-            result.fates.append(Unplaced(title=note.title, comment=note.comment, quotes=[q.model_dump() for q in note.quotes],
-                                         reason=reason, scene=scene))
+            result.fates.append(_unplaced(note, reason, scene))
         found = [place for quote in note.quotes if (place := locate(quote))]
         if stale := [text.number for text, _ in found if text.scene_id in changed]:
             refuse('source_changed', stale[0])
