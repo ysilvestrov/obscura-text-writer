@@ -83,9 +83,9 @@ def test_the_preview_names_the_scene_the_model_and_no_price_of_a_local_model(tmp
     plan = literary_plan(repo, story.id, scenes[1].id)
     assert re.fullmatch('[0-9a-f]{64}', plan.pop('plan_fingerprint'))
     assert plan == {
-        'ready': True, 'reason': None, 'skipped': [], 'calls': 1, 'model': {'provider': 'local', 'model': 'lit'},
-        'scenes': [{'scene_id': scenes[1].id, 'source': 'prose', 'dropped': 0,
-                    'texts': [[scenes[0].id, 1, scenes[0].heads['prose']], [scenes[1].id, 2, scenes[1].heads['prose']]]}],
+        'ready': True, 'reason': None, 'skipped': [], 'calls': 1, 'model': {'provider': 'local', 'model': 'lit'}, 'scope': 'all', 'reading': None,
+        'overview': {'offered': False, 'included': False, 'reason': None}, 'scenes': [{'scene_id': scenes[1].id, 'source': 'prose', 'dropped': 0}],
+        'versions': {scenes[0].id: scenes[0].heads['prose'], scenes[1].id: scenes[1].heads['prose']},
         'cost': {'per_call_usd': None, 'total_usd': None, 'typical_usd': None, 'reason': None}}
 
 
@@ -152,8 +152,9 @@ def test_a_run_writes_the_notes_and_its_summary(tmp_path):
     assert (run.state, run.error, len(gateway.contexts), quotes(repo, scenes[1])) == ('completed', None, 1, ['Кіт спав'])
     version = repo.get_scene(scenes[1].id).heads['draft']
     assert run.checkpoint == {'phase': 'done', 'pending': [], 'results': [{
-        'scene_id': scenes[1].id, 'skipped': None, 'placed': 1, 'dropped': 0, 'earlier_dropped': 0, 'created_draft': True,
-        'version_id': version, 'unplaced': [{'title': 'Немає', 'comment': 'Навіщо?', 'quotes': lost['quotes'], 'reason': 'not_found', 'scene': None}]}]}
+        'step': 'scene', 'scene_id': scenes[1].id, 'skipped': None, 'placed': 1, 'dropped': 0, 'repeats': 0, 'repeats_dropped': 0, 'earlier_dropped': 0, 'created_draft': True,
+        'version_id': version, 'scenes': {scenes[1].id: {'placed': 1, 'repeats': 0, 'version_id': version, 'created_draft': True}},
+        'unplaced': [{'title': 'Немає', 'comment': 'Навіщо?', 'quotes': lost['quotes'], 'reason': 'not_found', 'scene': None}]}]}
 
 
 @pytest.mark.req('LITERARY-EDITOR')
@@ -171,7 +172,7 @@ def test_a_bad_answer_is_a_line_of_the_summary(tmp_path):
     worker, run = start(repo, story, scenes[1], gateway := Script(Gateway('{"notes":[')))
     run = drive(worker, run.id)
     assert (run.state, len(gateway.contexts)) == ('completed', 1)
-    assert run.checkpoint['results'] == [{'scene_id': scenes[1].id, 'skipped': SCHEMA_MISMATCH}]
+    assert run.checkpoint['results'] == [{'step': 'scene', 'scene_id': scenes[1].id, 'skipped': SCHEMA_MISMATCH}]
 
 
 @pytest.mark.req('LITERARY-EDITOR')
@@ -179,7 +180,7 @@ def test_the_author_saved_the_scene_while_the_model_read_it(tmp_path):
     repo, story, scenes = story_of(tmp_path)
     worker, run = start(repo, story, scenes[1], Script(Gateway(answer()), during=lambda: draft(repo, scenes[1].id, 'Моя чернетка.')))
     run = drive(worker, run.id)
-    assert (run.state, run.checkpoint['results']) == ('completed', [{'scene_id': scenes[1].id, 'skipped': CHANGED}])
+    assert (run.state, run.checkpoint['results']) == ('completed', [{'step': 'scene', 'scene_id': scenes[1].id, 'skipped': CHANGED}])
     assert quotes(repo, scenes[1]) is None
     assert repo.read_text(repo.get_scene(scenes[1].id).heads['draft']) == 'Моя чернетка.'
     (attempt,) = repo.list_attempts(story.id, run.id)
@@ -193,7 +194,7 @@ def test_a_scene_changed_in_the_queue_is_not_asked_about(tmp_path):
     prose(repo, scenes[0].id, 'Сніг ішов.')
     run = drive(worker, run.id)
     assert (run.state, gateway.contexts) == ('completed', [])
-    assert run.checkpoint['results'] == [{'scene_id': scenes[1].id, 'skipped': SCENE_CHANGED}]
+    assert run.checkpoint['results'] == [{'step': 'scene', 'scene_id': scenes[1].id, 'skipped': SCENE_CHANGED}]
 
 
 @pytest.mark.req('LITERARY-EDITOR')
@@ -273,9 +274,9 @@ def test_the_author_can_send_the_other_head(tmp_path):
 
 
 @pytest.mark.req('LITERARY-EDITOR')
-@pytest.mark.parametrize('fields', [{'scene_id': None}, {'literary_plan_fingerprint': None}, {'mode': 'fact_check'},
+@pytest.mark.parametrize('fields', [{'literary_plan_fingerprint': None}, {'mode': 'fact_check'},
                                     {'mode': 'fact_check', 'literary_plan_fingerprint': None, 'literary_source': 'draft'}])
-def test_a_request_needs_its_scene_and_plan_and_other_modes_have_none(fields):
+def test_a_request_needs_its_plan_and_other_modes_have_none(fields):
     with pytest.raises(ValueError):
         RunRequest(**{'story_id': 's', 'scene_id': 'x', 'mode': 'literary', 'literary_plan_fingerprint': 'a' * 64, **fields})
 

@@ -7,7 +7,7 @@ from pydantic import Field, model_validator
 
 from .domain import DomainModel, PromptContract, RevisionConflict
 from .generation.role_routing import VARIANT_WRITER_ONLY
-from .providers.models import RoleSettings
+from .providers.models import LITERARY_READING_ONLY, RoleSettings
 from .prompt_contracts import compatible_contract, expected_contract, validate_role_prompt
 from .evaluation.story_adapter import EvaluationSettings, validate_evaluation_settings
 
@@ -62,6 +62,7 @@ class ProfileDocument(DomainModel):
                 if name!='writer':raise ValueError(VARIANT_WRITER_ONLY)
                 if self.schema_version<2:raise ValueError('Комплект версії 1 не може містити окрему модель Белетриста.')
                 providers.append(settings.low_rating_variant.provider.key_env)
+            if settings.literary_reading!='scenes' and name!='literary':raise ValueError(LITERARY_READING_ONLY)
             if settings.prompt_version_id is not None or settings.prepare_prompt_version_id is not None or settings.stage_prompt_version_ids:
                 raise ValueError('UUID промптів не переноситься між творами')
             if not compatible_contract(expected_contract(STAGES[name],settings),role.prompt.contract):

@@ -1,7 +1,9 @@
 """LITERARY-EDITOR: notes of the literary editor as comments of a draft — finding quotes, texts, overlaps, limits. Pure."""
 import hashlib
 import re
+from collections.abc import Callable
 from dataclasses import dataclass, field
+from functools import lru_cache
 from typing import Literal, NamedTuple
 
 from ..domain import DomainModel, new_id
@@ -13,6 +15,8 @@ MAX_COMMENTS, MAX_INSTRUCTION, MAX_TOTAL = 100, 8000, 50000
 COMPARED_CHARS = 200
 TEXTS = {'uk': ('Літературний редактор: {title}\n{comment}', '\nПорівняйте: сцена {number} — „{quote}“'),
          'en': ('Literary editor: {title}\n{comment}', '\nCompare: scene {number} — “{quote}”')}
+REPEAT_TEXTS = {'uk': ('Повтор: „{phrase}“ — ще в сцені {scenes}', 'Повтор: „{phrase}“ — ще в сценах {scenes}'),
+                'en': ('Repeat: “{phrase}” — also in scene {scenes}', 'Repeat: “{phrase}” — also in scenes {scenes}')}
 # One sign for one sign, so a position in the folded text is a position in the visible one.
 _FOLD = str.maketrans({**dict.fromkeys('«»„“”‟', '"'), **dict.fromkeys('’ʼ‘‚‛`', "'"), **dict.fromkeys('–—−‑‐', '-'),
                        **dict.fromkeys('\t\n\r\xa0\u202f\u205f\u3000' + ''.join(map(chr, range(0x2000, 0x200b))), ' ')})
@@ -51,8 +55,10 @@ class Span(NamedTuple):
         return self.paragraph.text[self.first:self.last]
 
 
+@lru_cache(maxsize=128)  # a review of a book asks for every scene once per scene
 def paragraphs(source: str, content_format: str) -> list[Paragraph]:
     """The visible text by paragraph with source positions; opaque Markdown blocks cannot be commented and are left out.
+    The result is shared: do not change it.
 
     ValueError for a text the parser cannot map, such as a paragraph that starts with a no-break space."""
     if content_format == 'plain':
@@ -99,7 +105,7 @@ def find_quote(parts: list[Paragraph], quote: str) -> list[Span]:
     return next((found for wanted in _variants(quote) if (found := _places(parts, wanted))), [])
 
 
-def _readable(text) -> list[Paragraph]:
+def readable(text) -> list[Paragraph]:
     """A scene the parser cannot map only has no quotes to find: the answer about the other scenes is already paid."""
     try:
         return paragraphs(text.source, text.content_format)
@@ -112,16 +118,53 @@ class Unplaced(DomainModel):
     title: str
     comment: str
     quotes: list[dict]
-    reason: Literal['not_found', 'occupied', 'dismissed', 'source_changed']
-    scene: int | None = None  # number of the scene that changed
+    reason: Literal['not_found', 'occupied', 'dismissed', 'source_changed', 'blocked']
+    scene: int | None = None  # number of the scene that changed or is not reviewed now
+
+
+def _unplaced(note, reason: str, scene: int | None = None) -> Unplaced:
+    return Unplaced(title=note.title, comment=note.comment, quotes=[q.model_dump() for q in note.quotes], reason=reason, scene=scene)
+
+
+PLACED, DROPPED = 'placed', 'dropped'  # DROPPED: left out by the limits of the comments
+_FATES = (PLACED, DROPPED, 'blocked', 'source_changed', 'dismissed', 'occupied', 'not_found')  # the best first
 
 
 @dataclass
-class Placement:
-    comments: list[Comment]
-    unplaced: list[Unplaced] = field(default_factory=list)
-    placed: int = 0
-    dropped: int = 0  # notes left out by the limits of the comments
+class Fates:
+    """What became of every note, in the order of the answer."""
+    fates: list[str | Unplaced] = field(default_factory=list)
+
+    @property
+    def placed(self) -> int:
+        return self.fates.count(PLACED)
+
+    @property
+    def dropped(self) -> int:
+        return self.fates.count(DROPPED)
+
+    @property
+    def unplaced(self) -> list[Unplaced]:
+        return [fate for fate in self.fates if isinstance(fate, Unplaced)]
+
+
+@dataclass
+class Placement(Fates):
+    comments: list[Comment] = field(default_factory=list)
+    repeats: int = 0
+    repeats_dropped: int = 0  # by the same limits
+
+
+def unwritten(fates: Fates, notes, reason: str, scene: int) -> None:
+    """The places of the notes in this scene are not written after all."""
+    fates.fates = [_unplaced(note, reason, scene) if fate in (PLACED, DROPPED) else fate for note, fate in zip(notes, fates.fates)]
+
+
+def combine(placements: list[Fates]) -> Fates:
+    """The fate of the same notes over several scenes: a note with a place in one of them has its place."""
+    def rank(fate):
+        return _FATES.index(fate.reason if isinstance(fate, Unplaced) else fate)
+    return Fates([min(fates, key=rank) for fates in zip(*(placement.fates for placement in placements))])
 
 
 @dataclass
@@ -140,16 +183,15 @@ def split_parts(comment: Comment) -> list[str] | None:
     return parts if comment.marks and len(parts) == len(comment.marks) else None
 
 
-def without_scene_notes(comments: list[Comment], scene_id: str, reading: str = 'scene') -> list[Comment]:
-    """Comments left after the notes of the last review of `scene_id` are taken out; a merged one loses only its part."""
+def without_marks(comments: list[Comment], drop: Callable[[NoteMark], bool]) -> list[Comment]:
+    """Comments left after the parts with a mark to `drop` are taken out; a merged one loses only those parts."""
     result = []
     for comment in comments:
         parts = split_parts(comment)
         if parts is None:
             result.append(comment.model_copy(update={'marks': []}))
             continue
-        kept = [(text, mark) for text, mark in zip(parts, comment.marks)
-                if (mark.kind, mark.origin_scene_id, mark.reading) != ('note', scene_id, reading)]
+        kept = [(text, mark) for text, mark in zip(parts, comment.marks) if not drop(mark)]
         if len(kept) == len(parts):
             result.append(comment)
         elif kept:
@@ -201,26 +243,40 @@ def _shorten(quote: str) -> str:
 
 
 def place_notes(target, texts, notes, comments: list[Comment], dismissed: list[DismissedNote], general: str, *, changed=frozenset(),
-                language: str = 'uk') -> Placement:
+                language: str = 'uk', repeats=None, reading: str = 'scene', origin: str | None = None,
+                found_quotes: dict | None = None) -> Placement:
     """Comments of the draft of `target` with `notes` among `comments` (the author's and notes kept from other reviews).
 
-    `texts` are the working texts of the request, `target` included; `changed` — ids of scenes that changed since."""
+    `texts` are the working texts of the request, `target` included; `changed` — ids of scenes that changed since.
+    `origin` — the scene whose review gave the notes, by default `target`; a note on the whole book (`reading='book'`)
+    belongs to the scene of its first quote. `repeats` (`repeats.Repeats`) come last, so the limits drop them first.
+    `found_quotes` keeps the places of the quotes between calls with the same `texts`."""
     header, compared = TEXTS[language]
-    visible = {text.scene_id: _readable(text) for text in texts}
+    places = {} if found_quotes is None else found_quotes
     by_number = {text.number: text for text in texts}
     fixed = [comment for comment in comments if not (comment.marks and comment.anchor.state == 'valid')]
-    seeds = [_Part(c.anchor.start, c.anchor.end, split_parts(c), c.marks, c.id) for c in comments if c not in fixed]
+    # Notes and repeats kept from other reviews, apart: the repeats wait until the new notes have their places.
+    seeds, kept_repeats = ([_Part(c.anchor.start, c.anchor.end, [text for text, _ in rows], [mark for _, mark in rows], c.id)
+                            for c in comments if c not in fixed
+                            and (rows := [(text, mark) for text, mark in zip(split_parts(c), c.marks) if (mark.kind == 'repeat') is repeated])]
+                           for repeated in (False, True))
     taken = [(c.anchor.start, c.anchor.end) for c in fixed if c.anchor.state == 'valid']
     rejected = {item.key for item in dismissed if item.kind == 'note'}
     accepted, used = seeds, []
-    result = Placement(comments=[])
+    result = Placement()
+
+    def spans_in(text, quote):
+        key = text.scene_id, quote.text
+        if key not in places:
+            places[key] = find_quote(readable(text), quote.text)
+        return places[key]
 
     def locate(quote):
         """The scene of the quote with its places: the named one, else the only other scene that has it."""
         named = by_number.get(quote.scene)
-        if named and (spans := find_quote(visible[named.scene_id], quote.text)):
+        if named and (spans := spans_in(named, quote)):
             return named, spans
-        hits = [(text, spans) for text in texts if text is not named and (spans := find_quote(visible[text.scene_id], quote.text))]
+        hits = [(text, spans) for text in texts if text is not named and (spans := spans_in(text, quote))]
         return hits[0] if len(hits) == 1 else None
 
     def fits(parts):
@@ -230,8 +286,7 @@ def place_notes(target, texts, notes, comments: list[Comment], dismissed: list[D
 
     for note in notes:
         def refuse(reason, scene=None):
-            result.unplaced.append(Unplaced(title=note.title, comment=note.comment, quotes=[q.model_dump() for q in note.quotes],
-                                            reason=reason, scene=scene))
+            result.fates.append(_unplaced(note, reason, scene))
         found = [place for quote in note.quotes if (place := locate(quote))]
         if stale := [text.number for text, _ in found if text.scene_id in changed]:
             refuse('source_changed', stale[0])
@@ -253,23 +308,43 @@ def place_notes(target, texts, notes, comments: list[Comment], dismissed: list[D
             continue
         parts = []
         title = ' '.join(note.title.split())
+        source = found[0][0].scene_id if reading == 'book' else origin or target.scene_id
         for index, span in here:
             free = _free(span, taken)
             if free is None or any(free.start < part.end and free.end > part.start for part in parts):
                 continue
             text = header.format(title=title, comment=_clean(note.comment)) + ''.join(
                 compared.format(number=other.number, quote=_shorten(place.text)) for at, (other, place) in enumerate(chosen) if at != index)
-            mark = NoteMark(kind='note', key=quote_key(span.text), quote=span.text, title=title, origin_scene_id=target.scene_id, reading='scene')
+            mark = NoteMark(kind='note', key=quote_key(span.text), quote=span.text, title=title, origin_scene_id=source, reading=reading)
             parts.append(_Part(free.start, free.end, [text], [mark]))
         if not parts:
             refuse('occupied')
             continue
         if not fits(_merge([*accepted, *parts])):
-            result.dropped += 1
+            result.fates.append(DROPPED)
             continue
         accepted = [*accepted, *parts]
         used += [(part.start, part.end) for part in parts]
-        result.placed += 1
+        result.fates.append(PLACED)
+
+    for part in kept_repeats:
+        if fits(_merge([*accepted, part])):
+            accepted = [*accepted, part]
+        else:
+            result.repeats_dropped += 1
+    for item in repeats.items if repeats else ():
+        free = _free(item.span, taken)
+        if free is None:  # the author's own comment is there
+            continue
+        phrase = ' '.join(item.span.text.split())
+        text = REPEAT_TEXTS[language][len(item.scenes) > 1].format(phrase=_shorten(phrase), scenes=', '.join(map(str, item.scenes)))
+        mark = NoteMark(kind='repeat', key=item.key, quote=item.span.text, title=phrase[:200], origin_scene_id=target.scene_id, reading=reading)
+        part = _Part(free.start, free.end, [text], [mark])
+        if fits(_merge([*accepted, part])):
+            accepted = [*accepted, part]
+            result.repeats += 1
+        else:
+            result.repeats_dropped += 1
 
     added = [Comment(id=part.id or new_id(), instruction=SEPARATOR.join(part.texts), marks=part.marks,
                      anchor=CommentAnchor(start=part.start, end=part.end, source_quote=target.source[part.start:part.end],

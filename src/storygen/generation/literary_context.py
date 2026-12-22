@@ -1,22 +1,24 @@
-"""The by-scenes request of the literary editor (LITERARY-EDITOR): earlier scenes, dismissed notes, the scene to review.
+"""The requests of the literary editor (LITERARY-EDITOR): earlier scenes, dismissed notes, the scene to review; or the whole book.
 
 The unchanged beginning lets a provider cache it between scenes. A request over the role's limits loses its oldest scenes
-whole; the memory of the scenes left out takes their place. The reviewed scene itself is never cut."""
+whole; the memory of the scenes left out takes their place. The reviewed scene itself is never cut, nor is the book."""
 import hashlib
 import json
 
 from ..prompt_contracts import validate_role_prompt
 from .context import ContextBundle, ContextOverflow, memory_projection
 from .literary_material import NO_TEXT, working_text
-from .prompts import role_prompt
+from .prompts import default_prompt
 
 LABELS = {
     'uk': {'earlier': 'ПОПЕРЕДНІ СЦЕНИ', 'target': 'СЦЕНА ДЛЯ ПЕРЕВІРКИ', 'scene': '=== СЦЕНА {number}. {title} ===',
            'dropped': 'Пропущено попередніх сцен: {count}.', 'memory': ' Пам’ять про них:\n{text}',
-           'dismissed': 'ВІДХИЛЕНІ ЗАУВАГИ (автор лишив ці місця; не повторюй)', 'quote': '- {title}: «{quote}»'},
+           'dismissed': 'ВІДХИЛЕНІ ЗАУВАГИ (автор лишив ці місця; не повторюй)', 'quote': '- {title}: «{quote}»',
+           'book': 'КНИГА ДЛЯ ПЕРЕВІРКИ', 'known': 'ВЖЕ ЗНАЙДЕНІ ЗАУВАГИ (не повторюй)', 'known_quote': '- сцена {number}, {title}: «{quote}»'},
     'en': {'earlier': 'EARLIER SCENES', 'target': 'SCENE TO REVIEW', 'scene': '=== SCENE {number}. {title} ===',
            'dropped': 'Earlier scenes left out: {count}.', 'memory': ' Memory of them:\n{text}',
-           'dismissed': 'DISMISSED NOTES (the author kept these places; do not repeat)', 'quote': '- {title}: “{quote}”'},
+           'dismissed': 'DISMISSED NOTES (the author kept these places; do not repeat)', 'quote': '- {title}: “{quote}”',
+           'book': 'BOOK TO REVIEW', 'known': 'NOTES ALREADY FOUND (do not repeat)', 'known_quote': '- scene {number}, {title}: “{quote}”'},
 }
 QUOTE_CHARS = 200
 
@@ -32,6 +34,65 @@ def _memory(view, story, scene):
 
 def _block(labels, text) -> str:
     return labels['scene'].format(number=text.number, title=text.title) + '\n' + text.source
+
+
+def _dismissed(labels, items) -> list[str]:
+    lines = [labels['quote'].format(title=item.title, quote=item.quote[:QUOTE_CHARS]) for item in items]
+    return ['\n'.join([labels['dismissed'], *lines])] if lines else []
+
+
+def _system(view, story, settings, name: str):
+    """(prompt version or None, text): the author's own prompt serves both ways of reading."""
+    prompt = validate_role_prompt(view, story.id, 'literary', settings)
+    return prompt, view.read_text(prompt.id) if prompt else default_prompt(name, story.language)
+
+
+def _bundle(view, story, scene, settings, system, user, body, prediction, refs, fragments) -> ContextBundle:
+    fingerprint = hashlib.sha256(json.dumps({'request': body, 'refs': refs, 'fragments': fragments}, ensure_ascii=False,
+                                            sort_keys=True).encode()).hexdigest()
+    return ContextBundle(story_id=story.id, scene_id=scene.id, stage='literary', scene_revision=scene.revision,
+                         story_revision=story.revision, settings=settings, system_text=system, user_text=user,
+                         input_refs=list(dict.fromkeys(refs)), fingerprint=fingerprint, estimated_tokens=prediction['input_tokens'],
+                         estimate_method=prediction['method'], api_request=body, token_estimate=prediction,
+                         policy_role='literary', fragments=fragments)
+
+
+def _rows(texts) -> str:
+    return json.dumps([[text.scene_id, text.number, text.version_id] for text in texts])
+
+
+def build_book_context(repo, story_id: str, settings, *, known: bool = False, view=None) -> ContextBundle:
+    """The whole book in one request, an attempt of its last scene. `known` (the overview after a reading by scenes) adds the
+    notes that stand in the drafts, but those of the last reading of the whole book: this one replaces them."""
+    from ..providers.requests import generation_request
+    from ..rating.guard import enforce_rating
+    from ..token_budget.service import token_estimate
+    view = view or repo.context_view(story_id)
+    story = view.get_story(story_id)
+    read = [(scene, text) for scene in sorted(view.list_scenes(story_id), key=lambda s: s.position) if (text := working_text(view, scene))]
+    if not read:
+        raise ValueError(NO_TEXT)
+    for scene, _ in read:
+        enforce_rating(view, story, scene, 'literary')
+    labels = LABELS[story.language]
+    prompt, system = _system(view, story, settings, 'literary_book')
+    sets = [(text.number, notes) for scene, text in read if (notes := repo.get_comment_set(scene.id))]
+    parts = _dismissed(labels, [item for _, notes in sets for item in notes.dismissed])
+    found = [labels['known_quote'].format(number=number, title=mark.title, quote=mark.quote[:QUOTE_CHARS])
+             for number, notes in sets for comment in notes.comments for mark in comment.marks
+             if (mark.kind, mark.reading) == ('note', 'scene')] if known else []
+    if found:
+        parts.append('\n'.join([labels['known'], *found]))
+    texts = [text for _, text in read]
+    user = '\n\n'.join([*parts, labels['book'], *(_block(labels, text) for text in texts)])
+    body = generation_request('literary', settings, system, user, {})
+    prediction = token_estimate(view, settings.provider.provider, settings.provider.base_url, body)
+    limit, chars = settings.context_tokens - settings.max_output_tokens, len(system) + len(user)
+    if prediction['input_tokens'] > limit or chars > settings.max_input_chars:
+        raise ContextOverflow(prediction['input_tokens'], limit, chars, max_input_chars=settings.max_input_chars)
+    refs = [text.version_id for text in texts] + ([prompt.id] if prompt else [])
+    return _bundle(view, story, read[-1][0], settings, system, user, body, prediction, refs,
+                   {'literary_texts': _rows(texts), 'literary_target': 'book', 'literary_dropped': '0'})
 
 
 def build_literary_context(repo, scene_id: str, settings, *, source=None, view=None) -> ContextBundle:
@@ -50,11 +111,9 @@ def build_literary_context(repo, scene_id: str, settings, *, source=None, view=N
         enforce_edition_limit(story, item)
     earlier = [(item, text) for item in scenes if (text := working_text(view, item))]
     labels = LABELS[story.language]
-    prompt = validate_role_prompt(view, story.id, 'literary', settings)
-    system = view.read_text(prompt.id) if prompt else role_prompt('literary', settings, story.language)
+    prompt, system = _system(view, story, settings, 'literary')
     notes = repo.get_comment_set(scene_id)
-    dismissed = '\n'.join([labels['dismissed'], *(labels['quote'].format(title=item.title, quote=item.quote[:QUOTE_CHARS])
-                                                  for item in notes.dismissed)]) if notes and notes.dismissed else None
+    dismissed = _dismissed(labels, notes.dismissed if notes else [])
     limit = settings.context_tokens - settings.max_output_tokens
 
     def request(dropped: int, with_memory: bool):
@@ -70,9 +129,7 @@ def build_literary_context(repo, scene_id: str, settings, *, source=None, view=N
             parts.append(head)
         if kept:
             parts += [labels['earlier'], *(_block(labels, text) for text in kept)]
-        if dismissed:
-            parts.append(dismissed)
-        user = '\n\n'.join([*parts, labels['target'], _block(labels, target)])
+        user = '\n\n'.join([*parts, *dismissed, labels['target'], _block(labels, target)])
         body = generation_request('literary', settings, system, user, {})
         prediction = token_estimate(view, settings.provider.provider, settings.provider.base_url, body)
         chars = len(system) + len(user)
@@ -101,12 +158,5 @@ def build_literary_context(repo, scene_id: str, settings, *, source=None, view=N
     if prompt:
         refs.append(prompt.id)
     texts = [text for _, text in earlier[dropped:]] + [target]
-    fragments = {'literary_texts': json.dumps([[text.scene_id, text.number, text.version_id] for text in texts]),
-                 'literary_target': scene.id, 'literary_dropped': str(dropped)}
-    fingerprint = hashlib.sha256(json.dumps({'request': body, 'refs': refs, 'fragments': fragments}, ensure_ascii=False,
-                                            sort_keys=True).encode()).hexdigest()
-    return ContextBundle(story_id=story.id, scene_id=scene.id, stage='literary', scene_revision=scene.revision,
-                         story_revision=story.revision, settings=settings, system_text=system, user_text=user,
-                         input_refs=list(dict.fromkeys(refs)), fingerprint=fingerprint, estimated_tokens=prediction['input_tokens'],
-                         estimate_method=prediction['method'], api_request=body, token_estimate=prediction,
-                         policy_role='literary', fragments=fragments)
+    return _bundle(view, story, scene, settings, system, user, body, prediction, refs,
+                   {'literary_texts': _rows(texts), 'literary_target': scene.id, 'literary_dropped': str(dropped)})

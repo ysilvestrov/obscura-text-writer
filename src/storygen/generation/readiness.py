@@ -142,7 +142,7 @@ def _preview(repo, request, view=None, spent=(), editor_waits=None):
     if request.mode=='fact_check':  # FACT-CHECK-S05: the fact check of one scene or the book
         from .fact_check_plan import readiness
         return readiness(repo,request,view=view)
-    if request.mode=='literary':  # LITERARY-EDITOR: a review of one scene
+    if request.mode=='literary':  # LITERARY-EDITOR: a review of a scene or the book
         from .literary_plan import readiness
         return readiness(repo,request,view=view)
     if request.mode=='place_setting':  # LOCATION-ENTRIES §4.1: the stage of every scene waiting for its setting

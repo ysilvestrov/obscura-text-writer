@@ -296,7 +296,7 @@ class RunCoordinator:
             pinned={'pending':readiness['scene_ids']} if request.mode=='place_setting' else None
             if request.mode=='literary':
                 from .literary_plan import first_checkpoint
-                pinned=first_checkpoint(self.repo,request.story_id,readiness)
+                pinned=first_checkpoint(self.repo,request,readiness)
             candidate=Run(id=new_id(),story_id=request.story_id,request_id=request_id,request=request,tasks=tasks,planned_telemetry=telemetry,origin=origin,checkpoint=pinned)
             run,created=self.repo.enqueue_run(candidate)
             if created:
@@ -599,9 +599,8 @@ class RunCoordinator:
             if not result['ready']:
                 raise ValueError(result['reason'])
             if run.request.mode=='literary':  # the consent of the resume names the model of now
-                from .literary_plan import executor_of
-                from .literary_settings import literary_role
-                run.checkpoint['executor']=executor_of(literary_role(self.repo,run.story_id))
+                from .literary_plan import executor_now
+                run.checkpoint['executor']=executor_now(self.repo,run.request)
             from .run_progress import extend_plan,progress_from_events,visited_scene_ids
             try:
                 events=self.repo.list_run_events(id,types=PROGRESS_EVENTS)

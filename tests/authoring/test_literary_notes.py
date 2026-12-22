@@ -4,7 +4,8 @@ import hashlib
 import pytest
 
 from storygen.authoring.comments import Comment, DismissedNote, NoteMark, validate_comment_set
-from storygen.authoring.literary_notes import SEPARATOR, place_notes, quote_key, without_scene_notes
+from storygen.authoring.literary_notes import SEPARATOR, combine, paragraphs, place_notes, quote_key, without_marks
+from storygen.authoring.repeats import Repeat, Repeats
 from storygen.generation.literary_material import WorkingText
 from storygen.generation.literary_output import LiteraryNote
 
@@ -19,8 +20,8 @@ def note(*quotes, title='Назва', comment='Пояснення.'):
     return LiteraryNote.model_validate({'title': title, 'comment': comment, 'quotes': [{'scene': n, 'text': t} for n, t in pairs]})
 
 
-def place(target, notes, *others, author=(), dismissed=(), general='', changed=()):
-    result = place_notes(target, [target, *others], notes, list(author), list(dismissed), general, changed=set(changed))
+def place(target, notes, *others, author=(), dismissed=(), general='', changed=(), **options):
+    result = place_notes(target, [target, *others], notes, list(author), list(dismissed), general, changed=set(changed), **options)
     validate_comment_set(target.source, target.content_format, result)
     return result
 
@@ -200,8 +201,10 @@ def marked(origin, *titles, reading='scene', instruction=None):
 
 @pytest.mark.req('LITERARY-EDITOR')
 def test_a_new_review_removes_only_its_own_notes():
+    def own(mark):
+        return (mark.origin_scene_id, mark.reading) == ('s1', 'scene')
     mine = Comment(id='m', instruction='Моє', anchor={'start': 0, 'end': 1, 'source_quote': 'Л', 'display_quote': 'Л'})
-    kept = without_scene_notes([mine, marked(['s1'], 'А'), marked(['s2'], 'Б'), marked(['s1'], 'В', reading='book'), marked(['s1', 's2'], 'Г', 'Д')], 's1')
+    kept = without_marks([mine, marked(['s1'], 'А'), marked(['s2'], 'Б'), marked(['s1'], 'В', reading='book'), marked(['s1', 's2'], 'Г', 'Д')], own)
     assert [c.id for c in kept] == ['m', 'Б', 'В', 'Г-Д']
     assert (kept[3].instruction, [m.title for m in kept[3].marks]) == ('Літературний редактор: Д\n.', ['Д'])
 
@@ -209,7 +212,7 @@ def test_a_new_review_removes_only_its_own_notes():
 @pytest.mark.req('LITERARY-EDITOR')
 def test_a_comment_whose_parts_do_not_match_its_marks_is_the_authors():
     odd = marked(['s1', 's1'], 'А', 'Б', instruction='Одна частина')
-    assert without_scene_notes([odd], 's1') == [odd.model_copy(update={'marks': []})]
+    assert without_marks([odd], lambda mark: True) == [odd.model_copy(update={'marks': []})]
 
 
 @pytest.mark.req('LITERARY-EDITOR')
@@ -218,3 +221,82 @@ def test_an_earlier_scene_the_parser_cannot_read_has_no_quotes():
     target = scene('Кіт спав.', 2)
     result = place(target, [note((2, 'Кіт спав'), (1, 'Привіт'))], broken)
     assert (quotes(result), result.unplaced) == (['Кіт спав'], [])
+
+
+def repeats(target, *phrases, scenes=(2, 8)):
+    from storygen.authoring.literary_notes import find_whole
+    parts = paragraphs(target.source, target.content_format)
+    return Repeats([Repeat(find_whole(parts, phrase)[0], quote_key(phrase), scenes) for phrase in phrases])
+
+
+@pytest.mark.req('LITERARY-EDITOR')
+@pytest.mark.parametrize('language, scenes, text', [
+    ('uk', (2, 8), 'Повтор: „сіла на край“ — ще в сценах 2, 8'),
+    ('uk', (2,), 'Повтор: „сіла на край“ — ще в сцені 2'),
+    ('en', (2, 8), 'Repeat: “сіла на край” — also in scenes 2, 8'),
+    ('en', (2,), 'Repeat: “сіла на край” — also in scene 2'),
+])
+def test_a_repeat_becomes_a_comment(language, scenes, text):
+    target = scene('Вона сіла на **край** ліжка.')
+    result = place(target, [], repeats=repeats(target, 'сіла на край', scenes=scenes), language=language)
+    (comment,) = result.comments
+    assert (comment.instruction, comment.anchor.source_quote, result.repeats) == (text, 'сіла на **край', 1)
+    assert comment.marks == [NoteMark(kind='repeat', key=quote_key('сіла на край'), quote='сіла на край', title='сіла на край',
+                                      origin_scene_id='s1', reading='scene')]
+
+
+@pytest.mark.req('LITERARY-EDITOR')
+def test_a_repeat_on_a_note_joins_its_comment_and_on_the_author_takes_the_free_part():
+    target = scene('Вона сіла на край ліжка. Кіт тихо спав.')
+    result = place(target, [note('край ліжка')], author=[author(target, 'Кіт')], repeats=repeats(target, 'сіла на край', 'Кіт тихо спав'))
+    assert quotes(result) == ['сіла на край ліжка', 'Кіт', 'тихо спав']
+    assert [mark.kind for mark in result.comments[0].marks] == ['note', 'repeat']
+    whole = place(target, [], author=[author(target, 'Кіт тихо спав')], repeats=repeats(target, 'Кіт тихо спав'))
+    assert (quotes(whole), whole.repeats, whole.repeats_dropped) == (['Кіт тихо спав'], 0, 0)
+
+
+@pytest.mark.req('LITERARY-EDITOR')
+def test_the_limit_of_comments_drops_repeats_before_notes():
+    target = scene(' '.join(f'слово{n:03}' for n in range(102)))
+    own = [author(target, f'слово{n:03}', id=f'a{n}') for n in range(99)]
+    result = place(target, [note('слово099')], author=own, repeats=repeats(target, 'слово100', 'слово101'))
+    assert (result.placed, result.dropped, result.repeats, result.repeats_dropped, len(result.comments)) == (1, 0, 0, 2, 100)
+
+
+@pytest.mark.req('LITERARY-EDITOR')
+def test_a_note_of_another_scene_keeps_its_origin_and_a_book_note_takes_the_scene_of_its_first_quote():
+    target, other = scene('Кіт спав.', 1), scene('Лампа горіла.', 2)
+    given = [note((2, 'Лампа горіла'), (1, 'Кіт спав'))]
+    spread = place(target, given, other, origin='s2')
+    assert (spread.comments[0].marks[0].origin_scene_id, spread.comments[0].marks[0].reading) == ('s2', 'scene')
+    book = place(target, given, other, reading='book')
+    assert (book.comments[0].marks[0].origin_scene_id, book.comments[0].marks[0].reading) == ('s2', 'book')
+
+
+@pytest.mark.req('LITERARY-EDITOR')
+def test_the_fate_of_a_note_over_several_scenes_is_its_best_one():
+    first, second = scene('Кіт спав.', 1), scene('Лампа горіла.', 2)
+    dismissed = [DismissedNote(kind='note', key=quote_key('Кіт спав'), quote='Кіт спав', title='x')]
+    given = [note((1, 'Кіт спав'), (2, 'Лампа горіла'), title='А'), note((1, 'Кіт спав'), title='Б'), note((1, 'Немає'), title='В')]
+    placements = [place(first, given, second, dismissed=dismissed), place(second, given, first)]
+    result = combine(placements)
+    assert (result.placed, result.dropped, [(u.title, u.reason) for u in result.unplaced]) == (1, 0, [('Б', 'dismissed'), ('В', 'not_found')])
+    assert combine([]).unplaced == []
+
+
+@pytest.mark.req('LITERARY-EDITOR')
+def test_a_repeat_of_an_earlier_review_gives_its_place_to_a_new_note():
+    target = scene(' '.join(f'слово{n:03}' for n in range(102)))
+    own = [author(target, f'слово{n:03}', id=f'a{n}') for n in range(99)]
+    earlier = place(target, [], author=own, repeats=repeats(target, 'слово100')).comments
+    result = place(target, [note('слово101')], author=earlier)
+    assert (result.placed, result.dropped, result.repeats, result.repeats_dropped) == (1, 0, 0, 1)
+    assert quotes(result)[-2:] == ['слово098', 'слово101']
+
+
+@pytest.mark.req('LITERARY-EDITOR')
+def test_a_repeat_of_an_earlier_review_stays_as_it_was_when_there_is_room():
+    target = scene('Вона сіла на край ліжка. Кіт тихо спав.')
+    earlier = place(target, [note('край ліжка')], repeats=repeats(target, 'сіла на край', 'Кіт тихо спав')).comments
+    result = place(target, [], author=earlier)
+    assert ([c.model_dump() for c in result.comments], result.repeats) == ([c.model_dump() for c in earlier], 0)

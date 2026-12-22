@@ -41,6 +41,7 @@ async function load(onlyRole=null){
     if(role==='editor')uiInsertHTML(form,'beforeend',"<label><span data-i18n=\"m_9306e22d8bfb\">Застосування точкових правок</span><select name=\"edit_review\"><option value=\"auto\" data-i18n=\"m_a45a12fa5f5a\">Автоматично після перевірки</option><option value=\"review\" data-i18n=\"m_fe373cb07534\">Спочатку перегляд автором</option></select></label><p><span data-i18n=\"m_6bbd41ee0dce\">Перегляд стосується точкових правок. Workflow чекатиме на вибір і явне продовження.</span></p>");
     if(role==='editor')uiInsertHTML(form,'beforeend',"<label><span data-i18n=\"m_6c1316f99476\">Максимум проходів редактури</span><input name=\"edit_pass_limit\" type=\"number\" min=\"1\" max=\"10\" step=\"1\" required><small class=\"settings-hint\"><span data-i18n=\"settings.edit_pass_limit_hint\">Скільки разів Стиліст може пройти чернетку за один запуск. Кожен прохід — окремий виклик моделі.</span></small></label>");
     if(role==='memory')uiInsertHTML(form,'beforeend',"<label><span data-i18n=\"m_839c80ab7eef\">Режим пам’яті</span><select name=\"memory_mode\"><option value=\"evidence_delta\" data-i18n=\"memory.mode.evidence_delta_v4\">Операції пам’яті v4 за доказами</option></select><small class=\"settings-hint\"><span data-i18n=\"memory.mode.schema_hint\">Для моделей, що підтримують схему, оберіть режим відповіді json_schema — він унеможливлює більшість помилок формату.</span></small></label>");
+    if(role==='literary')uiInsertHTML(form,'beforeend',"<label><span data-i18n=\"literary.ui.reading_setting\">Як читати всю книгу</span><select name=\"literary_reading\"><option value=\"scenes\" data-i18n=\"literary.ui.reading_scenes\">По сценах</option><option value=\"book\" data-i18n=\"literary.ui.reading_book\">Вся книга за раз</option></select><small class=\"settings-hint\"><span data-i18n=\"literary.ui.reading_hint\"></span></small></label>");
     const originalStages={...(snapshot.stage_prompts?.[role]||{})};
     // CHARACTER-TIME: the brief/draft/edit prompt reaches the request whole; no run warning covers it.
     if(['planner','writer','editor'].includes(role)){const spoilerHint=document.createElement('small');spoilerHint.className='settings-hint';spoilerHint.dataset.spoilerHint='true';uiText(spoilerHint,'textContent',()=>t('settings.prompt_spoiler_hint'));form.elements.prompt_text.after(spoilerHint)}
@@ -116,6 +117,7 @@ async function load(onlyRole=null){
         if(role==='editor')settings.edit_review=form.elements.edit_review.value;
         if(role==='editor')settings.edit_pass_limit=Number(form.elements.edit_pass_limit.value);
         if(role==='editor')settings.classification=classification.read();
+        if(role==='literary')settings.literary_reading=form.elements.literary_reading.value;
         if(role==='memory')settings.memory_mode=form.elements.memory_mode.value;
         if(role==='writer')settings.low_rating_variant=variant.read();
         const body={expected_revision:snapshot.story.revision,role,settings};
