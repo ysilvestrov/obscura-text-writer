@@ -12,7 +12,7 @@ BRIDGE_HEADER='X-Obscura-Client'
 OBSCURA_WRITES='Твір у режимі «пише Obscura»: запустіть етап через start_run'
 CHAT_WRITES='Твір у режимі «пише чат»: напишіть текст самі (get_stage_task, save_draft)'
 RUN_OWNER_ONLY='Цю дію із запуском виконує лише автор в Obscura'
-BRIDGE_RUN_MODES=frozenset({'stage','publication_suggest','audit','rebuild_memory','character_extract','memory_entities','memory_facts','fact_check','place_setting'})
+BRIDGE_RUN_MODES=frozenset({'stage','publication_suggest','audit','rebuild_memory','character_extract','memory_entities','memory_facts','fact_check','place_setting','literary'})
 MEMORY_PLAN_REQUIRED='Побудову пам’яті з чату запускають із відбитком плану, який бачив автор: спершу покажіть перегляд'
 EXTRACT_PLAN_REQUIRED='Пошук персонажів з чату запускають із відбитком плану, який бачив автор: спершу покажіть перегляд'
 ENTITIES_PLAN_REQUIRED='Розмітку сутностей з чату запускають із відбитком плану, який бачив автор: спершу покажіть перегляд'
@@ -42,7 +42,7 @@ def guard_bridge_run(request,run_request) -> None:
     if not from_bridge(request):return
     if run_request.mode not in BRIDGE_RUN_MODES:raise BridgeForbidden(RUN_OWNER_ONLY)
     if run_request.fix_verdict_id is not None:raise BridgeForbidden(FIX_OWNER_ONLY)  # CONSISTENCY-FIX §3
-    if run_request.mode=='audit':return
+    if run_request.mode in {'audit','literary'}:return  # LITERARY-EDITOR: comments only; the request itself requires the plan fingerprint
     if run_request.mode=='character_extract':
         # R-51: the search writes no text of the book (a proposal the author accepts later), so either mode; the plan is the consent.
         if run_request.extract_plan_fingerprint is None:raise RevisionConflict(EXTRACT_PLAN_REQUIRED)
@@ -94,6 +94,7 @@ def guard_scene_write(request,scene_id: str,stage: str) -> None:
     from ..writing_mode import AUTHOR_CHAT
     repo=request.app.state.repo
     story_id=repo.active_scene_story_id(scene_id)
+    if stage=='literary':return  # LITERARY-EDITOR: comments only, so any mode; the prose and the text of the draft stay
     if from_bridge(request):
         require_writable_by_chat(repo,story_id)
     if stage in {'draft','edit'} and repo.get_story(story_id).writing_mode=='author':

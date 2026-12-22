@@ -33,6 +33,14 @@
         "tests/test_realpath_prefix_sites.py::test_the_same_path_is_still_the_same",
         "tests/test_paths_scanner.py::test_no_bare_path_resolution_outside_the_paths_module"
       ]
+    },
+    {
+      "id": "RUNTIME-001-S04",
+      "requirement": "RUNTIME-001",
+      "scope": "Обмежена зупинка server.main з відкритим потоком і з неврахованим від’єднанням (стан asyncio створено штучно, межа 1 с). Не доводить доставки справжнього сигналу й поведінки синхронної роботи запиту.",
+      "tests": [
+        "tests/web/test_startup.py::test_stop_is_bounded_while_a_connection_stays"
+      ]
     }
   ]
 }

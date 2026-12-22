@@ -25,6 +25,7 @@ ENTRY_TEXT_LIMIT = 300
 GENERAL_TEXT_LIMIT = 2000
 ENTRIES_PER_CARD = 200
 SOURCES_PER_ENTRY = 20
+CONFLICT_SOURCES = 20
 
 
 class EntrySource(DomainModel):
@@ -66,6 +67,9 @@ class LocationConflict(DomainModel):
     scene_id: str | None = None
     origin: Literal['imported','model','memory']
     status: Literal['open','kept'] = 'open'
+    # The other scenes that said the same text, after `scene_id` in book order. None: not known (a conflict written before
+    # this field, from a file, or one more than CONFLICT_SOURCES scenes repeated).
+    also: list[EntrySource] | None = Field(default=None,max_length=CONFLICT_SOURCES,exclude_if=lambda value: value is None)
 
 
 def norm(text: str) -> str:

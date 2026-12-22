@@ -44,6 +44,12 @@ def lid(story, *parts):
     return location_id(story.id, normalize(parts))
 
 
+def drop_places(repo, scene):
+    """The scene lost its places before the change of places took its traces off the cards: an older book."""
+    write(repo, lambda db: repo._save_scene(db, repo.get_scene(scene.id).model_copy(update={
+        'location_ids': [], 'beats': 'Хто бере участь: Юлія\nЮлія чекає.'})))
+
+
 def write(repo, action):
     with repo.db.connection() as db:
         action(db)

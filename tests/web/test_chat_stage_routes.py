@@ -348,9 +348,10 @@ STALE = 'Завдання застаріло — візьміть його зн�
 @pytest.mark.req('LOCATION-ENTRIES')
 def test_place_setting_task_of_a_scene_that_lost_its_places_clears_its_traces(tmp_path):
     """Controller ruling 1: the GET clears a keyed scene that now skips with `no_places`, as the worker does."""
+    from tests.generation.test_location_context import drop_places
     app, repo, story, living, kitchen, client = place_app(tmp_path)
     applied_living(repo, story, client)
-    repo.update_scene_plan(living.id, 'Хто бере участь: Юлія\nЮлія чекає.', repo.get_scene(living.id).revision)
+    drop_places(repo, living)
     revision = repo.get_story(story.id).revision
     skipped = {'scene_id': living.id, 'stage': 'place_setting', 'skipped': 'no_places',
                'message': 'Сцена не має місць: обстановку місць записувати нічого'}
@@ -450,11 +451,12 @@ def test_place_setting_modes(tmp_path, mode):
 @pytest.mark.req('LOCATION-ENTRIES')
 def test_place_setting_is_refused_in_obscura_mode(tmp_path):
     """The mode guard comes before the clear of ruling 1: a keyed scene that lost its places keeps its traces."""
+    from tests.generation.test_location_context import drop_places
     from storygen.storage.location_setting import setting_key
     app, repo, story, living, kitchen, client = place_app(tmp_path)
     applied_living(repo, story, client)
     switch_mode(client, repo, story, 'obscura')
-    repo.update_scene_plan(living.id, 'Хто бере участь: Юлія\nЮлія чекає.', repo.get_scene(living.id).revision)
+    drop_places(repo, living)
     rows, revision = living_rows(repo, story), repo.get_story(story.id).revision
     bridge = TestClient(app, base_url='http://127.0.0.1:8765', headers=BRIDGE)
     refused = bridge.get(f'/api/scenes/{living.id}/chat-task/place_setting')

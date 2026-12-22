@@ -346,9 +346,11 @@ def _apply_entries(repo, db, story_id, entries, conflicts, outcome) -> tuple[lis
     from ..location_setting import propose_item
     from ..locations import canonical
     from ..storage import locations as store
+    from ..storage.location_setting import cards_for_acceptance
     if not entries and not conflicts:  # nothing chosen (always so for `scope='all'`): no scene or card is read
         return [], []
     positions, current, scene_texts = store.entries_material_in_transaction(repo, db, story_id)
+    current = cards_for_acceptance(repo, db, story_id, current)
     texts: dict[str, dict[str, str]] = {}
 
     def new_id(prefix):

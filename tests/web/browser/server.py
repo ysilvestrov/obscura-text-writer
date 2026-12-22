@@ -463,7 +463,7 @@ def main():
             # `model` (MEMORY-LOCATIONS-S08): a third scene «Ніч» without a plan place holds «двір», a place a prose
             # search gave it (`location_source='model'`).
             # `entries` (LOCATION-ENTRIES): «Квартира Джорджа / вітальня» holds «покриття підлоги: плитка» with an open
-            # conflicts «лінолеум» (from scene 1) and «кахель» (imported) and an entry whose text carries markup; «двір» holds an entry «зі сцени» of a third scene
+            # conflicts «лінолеум» (from scene 1, whose prose says the quote: one no scene says is not shown) and «кахель» (imported) and an entry whose text carries markup; «двір» holds an entry «зі сцени» of a third scene
             # «Ніч», which then goes to the trash, and the two-line description «Тісний двір. / Липа біля воріт.» moved into
             # `general` by migration 008.
             from storygen.domain import SceneCreate, StoryCreate
@@ -471,7 +471,7 @@ def main():
             story = repo.create_story(StoryCreate(title='Пристань'))
             first = repo.create_scene(story.id, SceneCreate(title='Ранок', beats='Локація: Квартира Джорджа / вітальня', character_ids=[]))
             repo.create_scene(story.id, SceneCreate(title='Вечір', beats='Локація: Квартира Джоржа, двір', character_ids=[]))
-            prose = repo.save_version(story.id, first.id, 'manual', 'Чайник закипів на плиті.', [])
+            prose = repo.save_version(story.id, first.id, 'manual', 'Чайник закипів на плиті.' + (' Стілець стоїть на лінолеумі.' if entries else ''), [])
             repo.set_head(first.id, 'prose', prose.id, repo.get_scene(first.id).revision)
             places = repo.get_scene(first.id).location_ids
             events = [_add_event('facts', 'Чайник закипів', prose.id, 'Чайник закипів на плиті.', 0, location_ids=places)]
