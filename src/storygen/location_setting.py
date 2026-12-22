@@ -95,9 +95,10 @@ def _confirm(conflict: LocationConflict, source: EntrySource, positions: Mapping
 
 
 def _without(conflict: LocationConflict, gone: Callable[[EntrySource],bool], positions: Mapping[str,int]) -> bool:
-    """Takes the scenes `gone` off an open conflict; False when no scene is left (the conflict is as it was then)."""
+    """Takes the scenes `gone` off an open conflict and puts the rest in book order; False when no scene is left
+    (the conflict is as it was then)."""
     sources=_sources(conflict);left=[s for s in sources if not gone(s)]
-    if left and len(left)<len(sources):_lead(conflict,left,positions)
+    if left and conflict.also:_lead(conflict,left,positions)   # also when none went: the scenes may have been reordered
     return bool(left)
 
 

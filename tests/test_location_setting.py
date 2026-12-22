@@ -903,3 +903,8 @@ def test_a_kept_and_an_imported_conflict_need_no_scene():
 def test_a_silent_old_conflict_reopens_the_scenes_of_its_place():
     cards,reopened=live([lino_card(told('s3',also=None))],{'s3'},{'s1':['kitchen'],'s2':['hall'],'s3':['kitchen']})
     assert (says(cards),reopened)==([],['s1'])
+
+
+def test_after_a_reorder_the_scene_that_is_now_earliest_leads_the_conflict():
+    cards,_=live_conflicts([lino_card(told('s3',[src('s5')]))],{**POS,'s5':-1},lambda scene_id,quote:True,watchers={})
+    assert says(cards)==[('lc_t','s5',['s3'])]

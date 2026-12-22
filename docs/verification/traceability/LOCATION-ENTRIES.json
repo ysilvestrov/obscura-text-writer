@@ -567,6 +567,7 @@
         "tests/test_location_setting.py::test_a_conflict_whose_scenes_are_silent_goes",
         "tests/test_location_setting.py::test_a_kept_and_an_imported_conflict_need_no_scene",
         "tests/test_location_setting.py::test_a_silent_old_conflict_reopens_the_scenes_of_its_place",
+        "tests/test_location_setting.py::test_after_a_reorder_the_scene_that_is_now_earliest_leads_the_conflict",
         "tests/storage/test_location_setting_store.py::test_a_plan_with_other_places_takes_the_setting_of_the_scene_off",
         "tests/storage/test_location_setting_store.py::test_a_plan_within_the_same_top_place_keeps_the_setting",
         "tests/storage/test_location_setting_store.py::test_the_returned_plan_carries_the_reset_key",
