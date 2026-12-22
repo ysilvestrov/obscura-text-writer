@@ -23,7 +23,7 @@ from storygen.storage import fact_check as rows
 from tests.generation.test_audit_run import drive
 from tests.generation.test_extract_run import BAD, FILTERED, PROVIDER_DOWN, REFUSED, Crash
 from tests.generation.test_fact_check_plan import book, cloud_book, role, set_roles
-from tests.generation.test_facts_run import CUT, UNSENT, untouched
+from tests.generation.test_facts_run import CUT, RUNAWAY, UNSENT, untouched
 from tests.storage.test_memory_facts_store import layer, set_prose, world
 
 TAGS, CANON, ARBITER, JUDGE = fcc.FACT_CHECK_STAGES
@@ -76,6 +76,10 @@ class Checker:
         if reply in (PROVIDER_DOWN, UNSENT):
             category = 'budget' if reply == UNSENT else 'technical'
             yield GenerationEvent(type='error', message=reply[1], failure={'category': category, 'message': reply[1]})
+            return
+        if reply == RUNAWAY:
+            yield GenerationEvent(type='delta', text='{')
+            yield GenerationEvent(type='error', message=reply[1], failure={'category': 'degenerate_output'})
             return
         if reply in (FILTERED, CUT):
             yield GenerationEvent(type='delta', text='{')
@@ -276,8 +280,8 @@ def test_more_than_ten_requests_is_partial(tmp_path, monkeypatch):
     assert outcome(repo, story, scenes[10]) == ('complete', [])
 
 
-@pytest.mark.parametrize('bad, reason', [(BAD, 'arbiter_failed'), (CUT, 'arbiter_output_limit'), ('', 'arbiter_failed'),
-                                         ('{"pairs": [{"scene_fact": 1}]}', 'arbiter_failed')], ids=['json', 'cut', 'empty', 'schema'])
+@pytest.mark.parametrize('bad, reason', [(BAD, 'arbiter_failed'), (CUT, 'arbiter_output_limit'), ('', 'arbiter_failed'), (RUNAWAY, 'arbiter_failed'),
+                                         ('{"pairs": [{"scene_fact": 1}]}', 'arbiter_failed')], ids=['json', 'cut', 'empty', 'runaway', 'schema'])
 @pytest.mark.req('FACT-CHECK')
 def test_bad_answer_retried_once_then_partial(tmp_path, bad, reason):
     repo, story, scenes = book(tmp_path)
@@ -353,12 +357,23 @@ def test_resume_after_a_refused_quiet_retry_buys_nothing_twice(tmp_path, monkeyp
     assert summary(run)['calls'] == 6 and outcome(repo, story, scenes[1]) == ('partial', ['arbiter_output_limit'])
 
 
+@pytest.mark.parametrize('replies', [[BAD, decisions((7, 'drop'))], [RUNAWAY, RUNAWAY]], ids=['unreadable', 'runaway'])
 @pytest.mark.req('FACT-CHECK')
-def test_undecided_after_retry_stays_pending_and_complete(tmp_path):
+def test_undecided_after_retry_stays_pending_and_complete(tmp_path, replies):
     repo, story, scenes = book(tmp_path, 2)
-    run, gateway = check(repo, story, Checker(fact_judge=[BAD, decisions((7, 'drop'))]))
+    run, gateway = check(repo, story, Checker(fact_judge=replies))
+    assert run.state == 'completed', run.error
     assert asked(gateway).count(JUDGE) == 2 and outcome(repo, story, scenes[1]) == ('complete', [])
     assert [r['pending'] for r in shown(repo, story, scenes[1])['findings']] == [True]
+
+
+@pytest.mark.req('FACT-CHECK')
+def test_judge_decides_on_the_retry_after_a_runaway_answer(tmp_path):
+    repo, story, scenes = book(tmp_path, 2)
+    run, gateway = check(repo, story, Checker(fact_judge=[RUNAWAY]))
+    assert run.state == 'completed', run.error
+    assert asked(gateway) == [TAGS, CANON, ARBITER, JUDGE, JUDGE]
+    assert [r['judge'] for r in shown(repo, story, scenes[1])['findings']] == [{'decision': 'keep', 'reason': 'бо'}]
 
 
 @pytest.mark.req('FACT-CHECK')

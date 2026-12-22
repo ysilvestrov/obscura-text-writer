@@ -120,6 +120,7 @@
         "tests/generation/test_fact_check_run.py::test_more_than_ten_requests_is_partial",
         "tests/generation/test_fact_check_run.py::test_bad_answer_retried_once_then_partial",
         "tests/generation/test_fact_check_run.py::test_undecided_after_retry_stays_pending_and_complete",
+        "tests/generation/test_fact_check_run.py::test_judge_decides_on_the_retry_after_a_runaway_answer",
         "tests/generation/test_fact_check_run.py::test_judge_decisions_of_both_answers_are_kept",
         "tests/generation/test_fact_check_run.py::test_judge_too_large_is_partial",
         "tests/generation/test_fact_check_run.py::test_second_run_reuses_complete_scene_and_again_does_not",
