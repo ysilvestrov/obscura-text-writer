@@ -353,10 +353,10 @@ The chat can read the prose as a literary editor: it rewrites nothing and leaves
 
 - **The chat itself**, without a key or payment for an Obscura model. It takes the task of a scene (`get_stage_task` with the stage `literary`), reads it and sends its notes. Ask it to go through the book in order: then it remembers the earlier scenes and notices contradictions with them.
 - **An Obscura model**: `start_run` with the action `literary` for a scene or the whole book. The chat first shows what will be read and what it costs, and starts only after your consent. You can ask for repeated phrases alone, which is free.
-- If a quote is not in the text word for word, the note does not become a comment and goes back to the chat. To correct it, the chat takes the task again and sends the **whole** list: a new save replaces the notes of the previous review of this scene.
+- If a quote is not in the text word for word, the note does not become a comment and goes back to the chat, which should show it to you. To correct it, the chat takes the task again and sends the **whole** list: a new save replaces the notes of the previous review of this scene.
 - A note you deleted while keeping the phrase does not come back in the same scene. Your own comments stay.
 - If the scene has only prose, or the prose is newer than the draft, Obscura creates a draft with the same text so that there is a place for the comments.
-- If you changed the text or the comments of the scene between the task and the answer, the answer is refused, and the chat takes the task again.
+- If you changed the text or the comments of the scene between the task and the answer, the answer is refused, and the chat takes the task again. While an Obscura model is reviewing the book, the chat waits for the run to end.
 
 ## Character search and memory by the chat itself
 

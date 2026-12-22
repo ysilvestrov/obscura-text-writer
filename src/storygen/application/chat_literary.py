@@ -6,7 +6,7 @@ from ..domain import RevisionConflict
 from ..generation.literary_context import chat_instructions, chat_material
 from ..generation.literary_material import NO_TEXT, OUTLINE, PENDING, UNREADABLE, skip_reason, working_text
 from ..generation.literary_output import literary_violations, parse_literary
-from ..generation.literary_plan import BIBLE
+from ..generation.literary_plan import BIBLE, RUNNING
 from ..generation.literary_review import apply_review
 from ..generation.literary_settings import literary_role
 from ..rating.guard import enforce_rating
@@ -19,8 +19,12 @@ SKIPPED = {NO_TEXT: 'no_text', OUTLINE: 'outline', PENDING: 'pending', UNREADABL
 def _open(repo, scene_id: str):
     """(view, scene, its comment set, why it is not reviewed or None). The comments come first: a save of the author after
     them makes the write a conflict."""
+    from ..generation.worker import MEMORY_BUILD_ACTIVE
+    story_id = repo.get_scene(scene_id).story_id
+    if any(run.request.mode == STAGE and run.state in MEMORY_BUILD_ACTIVE for run in repo.list_runs(story_id)):
+        raise RevisionConflict(RUNNING)  # a save beside the call of the model would discard its paid answer
     notes = repo.get_comment_set(scene_id)
-    view = repo.context_view(repo.get_scene(scene_id).story_id)
+    view = repo.context_view(story_id)
     scene = view.get_scene(scene_id)
     return view, scene, notes, BIBLE if view.story.series_bible else skip_reason(repo, view, scene)
 

@@ -211,7 +211,7 @@ INSTRUCTIONS = ('Obscura — локальний редактор історій.
                 'get_stage_task(stage=literary, scene_id) → {"notes": […]} → save_stage_result; сцени проходьте по порядку й '
                 'тримайте прочитані в розмові, для однієї сцени спершу прочитайте попередні з earlier_scenes. Зауваги з unplaced '
                 'місця не знайшли: щоб виправити цитати, візьміть завдання знову й надішліть повний список зауваг, бо збереження '
-                'замінює попереднє. Моделлю Obscura — start_run(action=literary): сцена зі scene_id або вся книга, перегляд без '
+                'замінює попереднє. Ті, що лишилися в unplaced, покажіть авторові повністю: ніде більше їх немає. Моделлю Obscura — start_run(action=literary): сцена зі scene_id або вся книга, перегляд без '
                 'confirm, згода автора, запуск із plan_fingerprint, підсумок у get_run. '
                 'Після сцени чи твору дайте людині посилання з next_steps, щоб читати й правити твір у вікні Obscura. '
                 'Якщо скіл Obscura (start-story, draft-scene, publish, revise, series-bible, setup-models) у вас не підключено, спершу '
@@ -1429,8 +1429,10 @@ def build_server(http: httpx.Client | None, client_name: str | None = None, *, c
         неправильна відповідь — 422 з violations; 409 — прозу чи місця сцени змінено: візьміть завдання знову.
         literary: result — {"notes": [{title, quotes: [{scene, text}], comment}]}, повний список зауваг сцени; збереження замінює
         зауваги попередньої перевірки. Відповідь має placed, repeats, dropped, repeats_dropped і unplaced — зауваги без місця з
-        причиною (not_found — цитати дослівно немає, dismissed — автор уже відхилив її). Щоб виправити цитату, візьміть завдання
-        знову й надішліть усі зауваги."""
+        причиною: not_found — цитати дослівно немає в сцені завдання (цитати лише з іншої сцени замало), dismissed — автор уже
+        відхилив її, occupied — на цьому місці коментар автора. Щоб виправити цитату, візьміть завдання знову й надішліть усі
+        зауваги. Решту unplaced і кількість dropped покажіть авторові: ніде більше їх немає. 409 «Літературне редагування вже
+        виконується» — твір перевіряє модель Obscura: дочекайтеся кінця запуску."""
         stage = stage_scope(scene_id, stage, story_id, after)
         if stage == 'memory' and scene_id is None:
             raise ToolError(MEMORY_RESULT_SCENE)

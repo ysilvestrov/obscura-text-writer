@@ -6,10 +6,10 @@ import pytest
 from storygen.application.chat_literary import SKIPPED, literary_result, literary_task
 from storygen.application.chat_stages import STALE_TASK, ChatStageRejected
 from storygen.authoring.blueprints import save_role_settings
-from storygen.domain import RevisionConflict
+from storygen.domain import RevisionConflict, SceneCreate, StoryCreate
 from storygen.generation.literary_material import NO_TEXT, OUTLINE, PENDING, UNREADABLE
 from storygen.generation.literary_output import SCHEMA_MISMATCH
-from storygen.generation.literary_plan import BIBLE
+from storygen.generation.literary_plan import BIBLE, RUNNING
 from storygen.generation.prompts import default_prompt
 from storygen.storage import series
 from tests.generation.test_literary_context import book, draft, outline, proposal, prose, role
@@ -142,11 +142,16 @@ def add_comment(repo, scene):
     save(repo, scene.id, extra=[mine('Кіт спав.', 'Кіт')])
 
 
+def delete_note(repo, scene):
+    save(repo, scene.id, drop=[repo.get_comment_set(scene.id).comments[0].id])
+
+
 @pytest.mark.req('LITERARY-EDITOR')
-@pytest.mark.parametrize('change', [edit_text, add_comment])
+@pytest.mark.parametrize('change', [edit_text, add_comment, delete_note])
 def test_a_task_is_stale_after_the_author_changed_the_scene(tmp_path, change):
     repo, story, (scene,) = book(tmp_path, 'Проза.')
     draft(repo, scene.id, 'Кіт спав.')
+    send(repo, scene, ('Зайве', (1, 'спав')))
     task = literary_task(repo, scene.id)
     change(repo, scene)
     before = comments(repo, scene)
@@ -229,3 +234,41 @@ def test_the_answer_waits_for_a_memory_carry_like_other_chat_stages(tmp_path):
     with pytest.raises(RevisionConflict) as refused:
         send(repo, scenes[2], task=task)
     assert str(refused.value) == carry_refusal(repo.context_view(story.id), scenes[2].id)
+
+
+@pytest.mark.req('LITERARY-EDITOR')
+def test_the_chat_waits_while_the_model_reviews_the_story(tmp_path):
+    """A save beside the call of the model would make the write of its paid answer a conflict."""
+    from tests.generation.test_literary_run import Gateway, answer as model_answer, start as start_run
+    repo, story, scenes = book(tmp_path, 'Дощ ішов.', 'Кіт спав.')
+    save_role_settings(repo, story.id, 'literary', role(), repo.get_story(story.id).revision)
+    task = literary_task(repo, scenes[1].id)
+    worker, run = start_run(repo, story, scenes[1], Gateway(model_answer()))
+    for attempt in (lambda: literary_task(repo, scenes[1].id), lambda: send(repo, scenes[1], ('А', (2, 'Кіт спав')), task=task)):
+        with pytest.raises(RevisionConflict) as refused:
+            attempt()
+        assert str(refused.value) == RUNNING
+    worker.cancel(run.id)
+    assert send(repo, scenes[1], ('А', (2, 'Кіт спав')))['placed'] == 1
+
+
+@pytest.mark.req('LITERARY-EDITOR')
+def test_the_book_of_another_run_does_not_wait(tmp_path):
+    from tests.generation.test_literary_run import Gateway, answer as model_answer, start as start_run
+    repo, story, (scene,) = book(tmp_path, 'Кіт спав.')
+    other = repo.create_story(StoryCreate(title='Інша'))
+    there = repo.create_scene(other.id, SceneCreate(title='Сцена', beats='Студія'))
+    prose(repo, there.id, 'Лампа горіла.')
+    save_role_settings(repo, other.id, 'literary', role(), repo.get_story(other.id).revision)
+    start_run(repo, other, there, Gateway(model_answer()))
+    assert send(repo, scene, ('А', (1, 'Кіт спав')))['placed'] == 1
+
+
+@pytest.mark.req('LITERARY-EDITOR')
+def test_a_note_the_author_dismissed_or_took_the_place_of_comes_back(tmp_path):
+    repo, story, (scene,) = book(tmp_path, 'Проза.')
+    draft(repo, scene.id, 'Кіт спав. Лампа горіла.')
+    send(repo, scene, ('А', (1, 'Кіт спав')))
+    save(repo, scene.id, drop=[repo.get_comment_set(scene.id).comments[0].id], extra=[mine('Кіт спав. Лампа горіла.', 'Лампа горіла')])
+    result = send(repo, scene, ('Знову', (1, 'Кіт спав')), ('Зайнято', (1, 'Лампа горіла')))
+    assert [(u['title'], u['reason']) for u in result['unplaced']] == [('Знову', 'dismissed'), ('Зайнято', 'occupied')]

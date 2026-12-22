@@ -179,3 +179,11 @@ def test_the_guides_name_the_review():
     assert ('literary' in RUN_ACTIONS, 'literary' in STAGES) == (True, True)
     assert ("get_stage_task(stage=literary, scene_id)" in INSTRUCTIONS, 'start_run(action=literary)' in INSTRUCTIONS) == (True, True)
     assert 'літературну перевірку' in AUTHOR_RUNS
+
+
+@pytest.mark.req('LITERARY-EDITOR')
+def test_the_chat_is_told_to_show_the_notes_without_a_place_to_the_author(tmp_path):
+    """The answer of the tool is the only place where they are kept."""
+    app, http, server, story, scenes = setup(tmp_path)
+    task = ok(call(server, 'get_stage_task', {'scene_id': scenes[1].id, 'stage': 'literary'}))
+    assert ('покажи авторові' in task['instructions'], 'покажіть авторові повністю' in INSTRUCTIONS) == (True, True)

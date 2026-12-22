@@ -29,6 +29,7 @@ FOR_CHAT = {
 - Кожна заувага має цитату зі сцени для перевірки: коментарі стають лише в ній. Цитата з іншої сцени лишається в тексті коментаря.
 - Повтори фраз між сценами Obscura знаходить сама; не пиши зауваг лише про них.
 - Відповідь — повний список зауваг цієї сцени: кожне збереження замінює попереднє. Щоб виправити цитату, візьми завдання знову й надішли всі зауваги, а не лише виправлену.
+- Зауваги з unplaced не стали коментарями й ніде не зберігаються: покажи авторові повністю ті, що лишилися, і скажи, скільки відкинуто за межами (dropped).
 - Формат: {"notes":[{"title":"до 200 знаків","quotes":[{"scene":1,"text":"дослівна цитата в межах абзацу"}],"comment":"пояснення"}]}; від однієї до восьми цитат; без зауваг — {"notes":[]}.''',
     'en': '''WORKING FROM A CHAT
 The material holds only the scene to review; the earlier scenes are not in it. They are listed in earlier_scenes of the task.
@@ -37,6 +38,7 @@ The material holds only the scene to review; the earlier scenes are not in it. T
 - Every note has a quote from the scene to review: comments are written only there. A quote from another scene stays in the text of the comment.
 - Obscura finds phrases repeated between scenes itself; write no notes about them alone.
 - The answer is the full list of notes on this scene: every save replaces the one before. To correct a quote, take the task again and send all the notes, not only the corrected one.
+- The notes in unplaced did not become comments and are kept nowhere: show the author in full those that remain, and say how many were dropped over the limits (dropped).
 - Format: {"notes":[{"title":"up to 200 characters","quotes":[{"scene":1,"text":"verbatim quote within one paragraph"}],"comment":"explanation"}]}; one to eight quotes; without notes, {"notes":[]}.''',
 }
 QUOTE_CHARS = 200
