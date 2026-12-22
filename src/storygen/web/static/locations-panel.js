@@ -10,7 +10,7 @@ import {showDiagnostic} from './role-settings-link.js';
 import {offerInvalidation} from './link-invalidation.js';
 import {returnLink} from './workspace-links.js';
 import {installCharacterExtract} from './character-extract.js';
-import {ASPECTS,aspectLabel,conflictRows,disagreementLabels,entryAnchor,entryBody,entryDraft,entryGroups,glueOptions,glueRows,hasDrafts,
+import {ASPECTS,aspectLabel,bothText,conflictRows,disagreementLabels,entryAnchor,entryBody,entryDraft,entryGroups,glueOptions,glueRows,hasDrafts,
   liveDrafts,locationRows,mergeTargets,rereadScenes,sameValues,settingRunRequest,suggestionRows,waitingLabels,waitingScenes} from './locations.js';
 
 const page=document.querySelector('#locations-page');
@@ -18,6 +18,7 @@ const storyId=page?.dataset.storyId||null;
 let data=null,choosing=null,gluing=null,busy=false;
 let epoch=0;  // bumped by every change: a list read before it is stale and dropped
 const drafts=new Map();  // '<card>/<entry>' or '<card>/new' -> typed entry values not saved yet (entryDraft shape)
+const joining=new Set();  // '<card>/conflict/<conflict>': conflicts whose «accept both» form is open
 const editing=new Set();  // '<card>/<entry>': entries whose edit form is open
 const adding=new Set();  // card ids whose «Add an entry» form the author opened
 let scenes=[];  // active scenes of the story, for «from scene N» and the scene picker
@@ -72,6 +73,27 @@ function entryForm(row,entry){
   return form;
 }
 
+// «Accept both»: one line the author may edit before it becomes the text of the existing entry.
+function bothForm(row,conflict,label){
+  const key=`${row.id}/conflict/${conflict.id}`;
+  const form=node('form',null,'location-entry-form location-both-form');
+  const text=document.createElement('input');text.type='text';text.maxLength=300;
+  text.value=drafts.get(key)?.text??bothText(data,conflict);
+  const submit=node('button',()=>t('locations.entry.save'));submit.type='submit';
+  const showState=()=>{submit.disabled=busy||!text.value.trim()||text.value.trim().length>300};
+  text.oninput=()=>{
+    const typed={card:row.id,conflict:conflict.id,text:text.value};
+    if(liveDrafts(new Map([[key,typed]]),data).size)drafts.set(key,typed);else drafts.delete(key);
+    showState();
+  };
+  showState();
+  const close=()=>{joining.delete(key);drafts.delete(key)};
+  const actions=node('div',null,'actions');actions.append(submit,button(()=>t('locations.cancel'),()=>{close();draw()}));
+  form.onsubmit=event=>{event.preventDefault();void resolveConflict(row,conflict,'both',{text:text.value},close)};
+  form.append(field(()=>t('locations.conflict.both_text',{p0:label()}),text),actions);
+  return form;
+}
+
 function anchorText(entry){
   const anchor=entryAnchor(entry,scenes);
   if(anchor.kind==='from_scene')return anchor.label?t('locations.entry.from_scene_n',{p0:anchor.label}):t('locations.entry.from_scene');
@@ -91,7 +113,7 @@ function waitingMark(line,ids){
 }
 
 // LOCATION-ENTRIES: the entries of a card by aspect, the merge disagreement of a target and the open conflicts with their
-// three actions. Entry text comes as text, never as HTML.
+// actions. Entry text comes as text, never as HTML.
 function entriesBlock(row){
   const wrap=node('div',null,'location-entries');
   if(row.disagreements.length)wrap.append(node('p',()=>t('locations.disagreement',{p0:disagreementLabels(row,getLocale()).join(', ')}),'location-disagreement'));
@@ -105,6 +127,7 @@ function entriesBlock(row){
     const box=node('div',null,'location-conflicts');box.append(node('h3',()=>t('locations.conflict.title')));
     row.conflicts.forEach((conflict,index)=>{
       const rowOf=()=>conflictRows(row,getLocale(),scenes,storyId)[index];
+      const key=`${row.id}/conflict/${conflict.id}`;
       const item=node('div',null,'location-conflict-item');item.dataset.conflict=conflict.id;
       const line=node('p',()=>{const c=rowOf();
         const existing=c.anchor?`${c.existing} (${conflictAnchorText(c.anchor)})`:c.existing;
@@ -120,11 +143,15 @@ function entriesBlock(row){
       const actions=node('div',null,'actions');
       // Only the actions the server offers for this conflict (design §6): a refused one never shows as a button.
       for(const action of found.actions){
-        const act=button(()=>t('locations.conflict.'+action),()=>resolveConflict(row,conflict,action));
+        const act=button(()=>t('locations.conflict.'+action),()=>{
+          if(action!=='both'){void resolveConflict(row,conflict,action);return}
+          joining.add(key);draw();
+          page.querySelector(`[data-conflict="${CSS.escape(conflict.id)}"] .location-both-form input`)?.focus();
+        });
         uiAttr(act,'aria-label',()=>{const c=rowOf();return t(`locations.conflict.${action}_named`,{p0:c.label,p1:c.text})});
         actions.append(act);
       }
-      item.append(line,actions);box.append(item);
+      item.append(line,joining.has(key)&&found.actions.includes('both')?bothForm(row,conflict,()=>rowOf().label):actions);box.append(item);
     });
     wrap.append(box);
   }
@@ -319,10 +346,10 @@ async function saveEntry(row,entry,key,body){
     ()=>{drafts.delete(key);editing.delete(key);if(!entry)adding.delete(row.id)});
 }
 
-// LOCATION-ENTRIES: the author settles an open conflict (keep, replace, from the scene); same CAS change and offer of the
+// LOCATION-ENTRIES: the author settles an open conflict (keep, replace, both, from the scene); same CAS change and offer of the
 // dependent scenes as for an entry.
-async function resolveConflict(row,conflict,action){
-  await change(`/${row.id}/conflicts/${conflict.id}/resolve`,'POST',{action},`locations.conflict.${action}_done`,{ids:[row.id],names:[row.path]});
+async function resolveConflict(row,conflict,action,more={},saved=null){
+  await change(`/${row.id}/conflicts/${conflict.id}/resolve`,'POST',{action,...more},`locations.conflict.${action}_done`,{ids:[row.id],names:[row.path]},saved);
 }
 
 async function deleteEntry(row,entry){

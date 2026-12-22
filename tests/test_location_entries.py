@@ -137,7 +137,7 @@ def test_anchor_position():
 
 def test_lines_and_limit():
     assert location_lines([('Пентхаус / Кухня',[e('floor','плитка'),e('furniture','довга стільниця')])],'uk')==[
-        '— Пентхаус / Кухня','  · покриття підлоги: плитка','  · меблі: довга стільниця']
+        '— Пентхаус / Кухня','  · покриття: плитка','  · меблі: довга стільниця']
     lines=location_lines([('Кухня',[e('furniture','х'*290) for _ in range(8)])],'uk')
     assert lines[-1]=='…ще 2 (сторінка «Локації»)' and len(lines)==8
 
@@ -146,7 +146,7 @@ def test_lines_english_and_path_without_entries():
     assert location_lines([('Hall',[]),('Kitchen',[e('floor','tile')])],'en',limit=3)==[
         '— Hall','— Kitchen','…1 more (Locations page)']
     assert location_lines([('Hall',[]),('Kitchen',[e('floor','tile')])],'en')==[
-        '— Hall','— Kitchen','  · floor covering: tile']
+        '— Hall','— Kitchen','  · floor or ground: tile']
 
 
 def test_merge_disagreement_keeps_the_target_entry_even_when_a_merged_anchor_is_later():
@@ -165,15 +165,15 @@ def test_limit_counts_only_the_entry_text():
 
 def test_general_over_the_limit_is_removed_wherever_it_stands_and_the_other_entries_stay():
     assert location_lines([('Кухня',[e('floor','п'),e('general','х'*2000)])],'uk')==[
-        '— Кухня','  · покриття підлоги: п','…ще 1 (сторінка «Локації»)']
+        '— Кухня','  · покриття: п','…ще 1 (сторінка «Локації»)']
     assert location_lines([('Кухня',[e('general','х'*2000),e('floor','п')])],'uk')==[
-        '— Кухня','  · покриття підлоги: п','…ще 1 (сторінка «Локації»)']
+        '— Кухня','  · покриття: п','…ще 1 (сторінка «Локації»)']
 
 
 def test_long_ancestor_entry_does_not_hide_the_scene_place():
     rows=[('Дім',[e('walls','сірі'),e('general','х'*2000)]),('Дім / кухня',[e('floor','плитка')])]
     assert location_lines(rows,'uk')==[
-        '— Дім','  · стіни: сірі','— Дім / кухня','  · покриття підлоги: плитка','…ще 1 (сторінка «Локації»)']
+        '— Дім','  · стіни: сірі','— Дім / кухня','  · покриття: плитка','…ще 1 (сторінка «Локації»)']
 
 
 def test_merge_disagreement_does_not_depend_on_the_scene_position():
@@ -255,38 +255,38 @@ MORE_1='…ще 1 (сторінка «Локації»)'
 
 def test_ancestor_general_is_removed_first_and_own_lines_stay():
     rows=[('Дім',[e('general','х'*1991)]),('Дім / кухня',[e('floor','плитка'),e('furniture','стіл')])]
-    assert location_lines(rows,'uk')==['— Дім','— Дім / кухня','  · покриття підлоги: плитка','  · меблі: стіл',MORE_1]
+    assert location_lines(rows,'uk')==['— Дім','— Дім / кухня','  · покриття: плитка','  · меблі: стіл',MORE_1]
 
 
 def test_own_general_is_removed_before_ancestor_other_entries():
     rows=[('Дім',[e('walls','сірі')]),('Дім / кухня',[e('general','х'*1995),e('floor','плитка')])]
-    assert location_lines(rows,'uk')==['— Дім','  · стіни: сірі','— Дім / кухня','  · покриття підлоги: плитка',MORE_1]
+    assert location_lines(rows,'uk')==['— Дім','  · стіни: сірі','— Дім / кухня','  · покриття: плитка',MORE_1]
 
 
 def test_ancestor_entries_go_before_own_furniture_and_own_floor_goes_last():
     rows=[('Дім',[e('walls','а'*100)]),('Дім / кухня',[e('furniture','м'*300),e('floor','п'*300)])]
-    assert location_lines(rows,'uk',limit=550)==['— Дім','— Дім / кухня','  · покриття підлоги: '+'п'*300,
+    assert location_lines(rows,'uk',limit=550)==['— Дім','— Дім / кухня','  · покриття: '+'п'*300,
                                        '…ще 2 (сторінка «Локації»)']
 
 
 def test_ancestor_entries_are_removed_from_the_end_of_the_display_order():
     rows=[('Дім',[e('walls','а'*200),e('furniture','м'*200)]),('Дім / кухня',[e('floor','п'*200)])]
-    assert location_lines(rows,'uk',limit=500)==['— Дім','  · стіни: '+'а'*200,'— Дім / кухня','  · покриття підлоги: '+'п'*200,MORE_1]
+    assert location_lines(rows,'uk',limit=500)==['— Дім','  · стіни: '+'а'*200,'— Дім / кухня','  · покриття: '+'п'*200,MORE_1]
 
 
 def test_exactly_the_limit_removes_nothing():
     rows=[('Дім',[e('general','х'*1990)]),('Дім / кухня',[e('floor','плитка'),e('furniture','стіл')])]
-    assert location_lines(rows,'uk')==['— Дім','  · загальне: '+'х'*1990,'— Дім / кухня','  · покриття підлоги: плитка','  · меблі: стіл']
+    assert location_lines(rows,'uk')==['— Дім','  · загальне: '+'х'*1990,'— Дім / кухня','  · покриття: плитка','  · меблі: стіл']
 
 
 def test_ancestor_general_goes_before_own_general_that_comes_later():
     rows=[('Дім',[e('general','а'*1000)]),('Дім / кухня',[e('general','б'*1000),e('floor','плитка')])]
-    assert location_lines(rows,'uk')==['— Дім','— Дім / кухня','  · загальне: '+'б'*1000,'  · покриття підлоги: плитка',MORE_1]
+    assert location_lines(rows,'uk')==['— Дім','— Дім / кухня','  · загальне: '+'б'*1000,'  · покриття: плитка',MORE_1]
 
 
 def test_ancestor_general_goes_before_ancestor_other_entry_that_comes_later():
     rows=[('Дім',[e('general','а'*1995),e('walls','сірі')]),('Дім / кухня',[e('floor','плитка')])]
-    assert location_lines(rows,'uk')==['— Дім','  · стіни: сірі','— Дім / кухня','  · покриття підлоги: плитка',MORE_1]
+    assert location_lines(rows,'uk')==['— Дім','  · стіни: сірі','— Дім / кухня','  · покриття: плитка',MORE_1]
 
 
 def test_scenes_of_a_conflict_are_written_only_when_known():

@@ -4,7 +4,7 @@ from collections.abc import Mapping
 from typing import TYPE_CHECKING, NamedTuple
 
 from .location_entries import (ASPECT_LABELS, ASPECTS, ENTRIES_PER_CARD, ENTRY_TEXT_LIMIT, GENERAL_TEXT_LIMIT,
-                               SINGLE_ASPECTS, LocationConflict, LocationEntry, merge_group, norm)
+                               OLD_ASPECT_LABELS, SINGLE_ASPECTS, LocationConflict, LocationEntry, merge_group, norm)
 from .locations import canonical, location_id, normalize
 
 if TYPE_CHECKING:
@@ -20,12 +20,12 @@ class ImportedPlace(NamedTuple):
     items: list[tuple[str,str,int]]   # (aspect, text, line number from 1)
 
 
-_NAMES={name.lower():aspect for aspect in ASPECTS for name in (aspect,ASPECT_LABELS['uk'][aspect],ASPECT_LABELS['en'][aspect])}
+_NAMES={name.lower():aspect for aspect in ASPECTS for name in (aspect,ASPECT_LABELS['uk'][aspect],ASPECT_LABELS['en'][aspect])}|OLD_ASPECT_LABELS
 
 
 def parse_locations(markdown: str) -> list[ImportedPlace]:
     """«## path» starts a place; under it each non-empty line is one entry. «Aspect: text» with a known aspect (its key or
-    its uk/en label, case ignored) gives that aspect; a known aspect without text is skipped; any other line goes to
+    its uk/en label, also an old one, case ignored) gives that aspect; a known aspect without text is skipped; any other line goes to
     `general` whole. Lines before the first heading are skipped. A heading without a path («##», «## /») raises with
     its line, as does a text over the aspect limit."""
     places=[]

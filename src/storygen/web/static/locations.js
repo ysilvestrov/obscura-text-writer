@@ -81,6 +81,12 @@ export function entryDraft(cardId,entry){
 export const sameValues=(a,b)=>a.aspect===b.aspect&&a.text===b.text&&a.availability===b.availability
   &&(a.availability!=='from_scene'||a.scene===b.scene);
 
+// «Accept both»: the existing text, also of an entry on another card of the merge group, and the new one, to edit.
+export function bothText(data,conflict){
+  const entry=(data?.locations||[]).flatMap(card=>card.entries||[]).find(e=>e.id===conflict.entry_id);
+  return [entry?.text,conflict.text].filter(Boolean).join('; ');
+}
+
 // Typed entries still worth keeping after a change: a new entry with text on an unmerged card that exists (a merge or
 // glue can take the card away), or an edit of an entry that still exists and differs from what the server holds; a
 // stale draft would keep the page asking before leaving.
@@ -89,6 +95,10 @@ export function liveDrafts(drafts,data){
   const cards=new Map(data.locations.map(card=>[card.id,card]));
   return new Map([...drafts].filter(([,draft])=>{
     const card=cards.get(draft.card);if(!card)return false;
+    if(draft.conflict){  // the text of «accept both», while the conflict still offers it
+      const found=(card.conflicts||[]).find(c=>c.id===draft.conflict&&(c.actions||[]).includes('both'));
+      return !!found&&draft.text!==bothText(data,found);
+    }
     if(!draft.entry)return !card.merged_into&&draft.text!=='';
     const entry=(card.entries||[]).find(e=>e.id===draft.entry);
     return !!entry&&!sameValues(draft,entryDraft(card.id,entry));

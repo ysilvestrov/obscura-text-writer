@@ -16,11 +16,13 @@ ASPECTS = ('layout','floor','walls','ceiling','windows','doors','furniture','app
            'smell_sound','general')
 SINGLE_ASPECTS = frozenset({'floor','walls','ceiling'})
 ASPECT_LABELS = {
-    'uk':dict(zip(ASPECTS,('планування','покриття підлоги','стіни','стеля','вікна','двері','меблі','техніка',
+    'uk':dict(zip(ASPECTS,('планування','покриття','стіни','стеля','вікна','двері','меблі','техніка',
                            'освітлення','оздоблення','запах і звук','загальне'))),
-    'en':dict(zip(ASPECTS,('layout','floor covering','walls','ceiling','windows','doors','furniture','appliances',
+    'en':dict(zip(ASPECTS,('layout','floor or ground','walls','ceiling','windows','doors','furniture','appliances',
                            'lighting','finish','smell and sound','general'))),
 }
+# Labels files may still hold: the import reads them, nothing writes them.
+OLD_ASPECT_LABELS = {'покриття підлоги':'floor','floor covering':'floor'}
 ENTRY_TEXT_LIMIT = 300
 GENERAL_TEXT_LIMIT = 2000
 ENTRIES_PER_CARD = 200
