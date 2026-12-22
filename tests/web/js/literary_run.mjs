@@ -167,6 +167,11 @@ const repeatsPlan={...plan,scope:'repeats',model:null,calls:0,cost:noSum,version
 assert.deepEqual(texts(repeatsPlan),['Obscura порівняє фрази з іншими сценами книги. Модель не викликається, оплати немає.','Повтори стануть коментарями чернетки. Її текст не зміниться.',
   'Попередні коментарі про повтори, яких ви не змінювали, буде замінено; зауваги лишаться.',t('fact_run.ui.irreversible')]);
 assert.ok(texts({...repeatsPlan,scenes:[{scene_id:'s2',source:'prose',dropped:0}]}).includes('Повтори стануть коментарями чернетки. Якщо вони знайдуться, буде створено чернетку з тексту прози; сама проза не зміниться.'));
+// The overview of a review of one scene writes into the whole book, and its price does not know the notes to come.
+const looked=texts({...plan,overview:{offered:true,included:true,reason:null}});
+assert.deepEqual(looked.filter(line=>line.startsWith('Огляд')),[t('literary.ui.overview_writes'),t('literary.ui.overview_cost')]);
+assert.deepEqual(texts({...plan,cost:noSum,overview:{offered:true,included:true,reason:null}}).filter(line=>line.startsWith('Огляд')),[t('literary.ui.overview_writes')]);
+assert.deepEqual(texts({...bookPlan,overview:{offered:true,included:true,reason:null}},false,BOOK).filter(line=>line.startsWith('Огляд')),[t('literary.ui.overview_replaces'),t('literary.ui.overview_cost')]);
 const tooLong={...plan,overview:{offered:true,included:false,reason:'Відповідь моделі обірвано'}};
 assert.ok(texts(tooLong).includes('Огляду всієї книги не буде: Відповідь моделі обірвано'));
 

@@ -105,7 +105,7 @@ def find_quote(parts: list[Paragraph], quote: str) -> list[Span]:
     return next((found for wanted in _variants(quote) if (found := _places(parts, wanted))), [])
 
 
-def _readable(text) -> list[Paragraph]:
+def readable(text) -> list[Paragraph]:
     """A scene the parser cannot map only has no quotes to find: the answer about the other scenes is already paid."""
     try:
         return paragraphs(text.source, text.content_format)
@@ -243,14 +243,16 @@ def _shorten(quote: str) -> str:
 
 
 def place_notes(target, texts, notes, comments: list[Comment], dismissed: list[DismissedNote], general: str, *, changed=frozenset(),
-                language: str = 'uk', repeats=None, reading: str = 'scene', origin: str | None = None) -> Placement:
+                language: str = 'uk', repeats=None, reading: str = 'scene', origin: str | None = None,
+                found_quotes: dict | None = None) -> Placement:
     """Comments of the draft of `target` with `notes` among `comments` (the author's and notes kept from other reviews).
 
     `texts` are the working texts of the request, `target` included; `changed` — ids of scenes that changed since.
     `origin` — the scene whose review gave the notes, by default `target`; a note on the whole book (`reading='book'`)
-    belongs to the scene of its first quote. `repeats` (`repeats.Repeats`) come last, so the limits drop them first."""
+    belongs to the scene of its first quote. `repeats` (`repeats.Repeats`) come last, so the limits drop them first.
+    `found_quotes` keeps the places of the quotes between calls with the same `texts`."""
     header, compared = TEXTS[language]
-    visible = {text.scene_id: _readable(text) for text in texts}
+    places = {} if found_quotes is None else found_quotes
     by_number = {text.number: text for text in texts}
     fixed = [comment for comment in comments if not (comment.marks and comment.anchor.state == 'valid')]
     seeds = [_Part(c.anchor.start, c.anchor.end, split_parts(c), c.marks, c.id) for c in comments if c not in fixed]
@@ -259,12 +261,18 @@ def place_notes(target, texts, notes, comments: list[Comment], dismissed: list[D
     accepted, used = seeds, []
     result = Placement()
 
+    def spans_in(text, quote):
+        key = text.scene_id, quote.text
+        if key not in places:
+            places[key] = find_quote(readable(text), quote.text)
+        return places[key]
+
     def locate(quote):
         """The scene of the quote with its places: the named one, else the only other scene that has it."""
         named = by_number.get(quote.scene)
-        if named and (spans := find_quote(visible[named.scene_id], quote.text)):
+        if named and (spans := spans_in(named, quote)):
             return named, spans
-        hits = [(text, spans) for text in texts if text is not named and (spans := find_quote(visible[text.scene_id], quote.text))]
+        hits = [(text, spans) for text in texts if text is not named and (spans := spans_in(text, quote))]
         return hits[0] if len(hits) == 1 else None
 
     def fits(parts):

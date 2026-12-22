@@ -221,3 +221,47 @@ def test_an_english_book_names_its_repeats_in_english(tmp_path):
     repo, story, scenes = book(tmp_path, 'She sat on the old wooden bed.', 'She sat on the old wooden bed.', language='en')
     assert apply_repeats(repo, story.id, scenes[1].id).repeats == 1
     assert repo.get_comment_set(scenes[1].id).comments[0].instruction == 'Repeat: “She sat on the old wooden bed” — also in scene 1'
+
+
+@pytest.mark.req('LITERARY-EDITOR')
+@pytest.mark.parametrize('spread, kept', [(True, ['Кіт', 'спав']), (False, ['спав'])], ids=['a blocked scene waits', 'old notes go'])
+def test_another_draft_that_cannot_be_read_does_not_stop_the_review(tmp_path, spread, kept):
+    repo, story, scenes = book(tmp_path, *THREE)
+    review(repo, story, scenes[2], [note((3, 'Лампа'), (1, 'Кіт'), title='Стара')])
+    save(repo, scenes[0].id, extra=[mine(THREE[0], 'спав')])
+    draft(repo, scenes[0].id, '\u00a0— Зовсім інше.', 'markdown')
+    result = review(repo, story, scenes[2], [note((3, 'Лампа'), title='Нова')], spread=spread)
+    assert (result.placed, left(repo, scenes[2])) == (1, [('Лампа', [('note', 'Нова')])])
+    assert [quote for quote, _ in left(repo, scenes[0])] == kept
+
+
+@pytest.mark.req('LITERARY-EDITOR')
+def test_an_old_draft_that_cannot_be_read_does_not_stop_the_review_of_newer_prose(tmp_path):
+    repo, story, scenes = book(tmp_path, *THREE)
+    review(repo, story, scenes[2], [note((3, 'Лампа'), title='Стара')])
+    save(repo, scenes[2].id, extra=[mine(THREE[2], 'горіла')])
+    draft(repo, scenes[2].id, '\u00a0— Зовсім інше.', 'markdown')
+    prose(repo, scenes[2].id, 'Свічка згасла.')
+    assert review(repo, story, scenes[2], []).placed == 0
+    assert left(repo, scenes[2]) == [('горіла', [])]
+
+
+@pytest.mark.req('LITERARY-EDITOR')
+def test_a_dismissed_repeat_stays_dismissed_when_only_an_ending_changes(tmp_path):
+    repo, story, scenes = book(tmp_path, 'Стара лампа тихо горіла.', 'Стара лампа тихо горіла.')
+    assert apply_repeats(repo, story.id, scenes[1].id).repeats == 1
+    save(repo, scenes[1].id, drop=[repo.get_comment_set(scenes[1].id).comments[0].id])
+    save(repo, scenes[1].id, text='Стара лампа тихо горіли.')
+    assert (len(repo.get_comment_set(scenes[1].id).dismissed), apply_repeats(repo, story.id, scenes[1].id).repeats) == (1, 0)
+    save(repo, scenes[1].id, text='Стара свічка тихо згасла.')
+    assert repo.get_comment_set(scenes[1].id).dismissed == []
+
+
+@pytest.mark.req('LITERARY-EDITOR')
+def test_a_quote_is_looked_for_once_in_a_text_however_many_scenes_are_written(tmp_path, monkeypatch):
+    from storygen.authoring import literary_notes
+    repo, story, scenes = book(tmp_path, *THREE)
+    asked, find = [], literary_notes.find_quote
+    monkeypatch.setattr(literary_notes, 'find_quote', lambda parts, quote: asked.append(quote) or find(parts, quote))
+    whole(repo, story, scenes, [note((1, 'Немає такого'))])
+    assert asked == ['Немає такого'] * 3

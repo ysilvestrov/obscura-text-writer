@@ -22,6 +22,9 @@ STOP = {
                      "still such than that the their them then there these they this those through to too under until up us very was we were "
                      "what when where which while who whom why will with would yet you your").split()),
 }
+_ENDINGS = frozenset(("а я у ю е є о и і ї й ь ий ій ої ею єю ою ом ем єм ові еві єві ого ому им їм ім их їх ими їми ів їв ам ям ами ями ах ях "
+                      "'ю 's s").split()) | {''}
+_SOFT = {'г': ('зі', 'же'), 'к': ('ці', 'че'), 'х': ('сі', 'ше')}
 _WORD = re.compile(r"[^\W\d_]+(?:['’ʼ-][^\W\d_]+)*")
 _SENTENCE_END = re.compile(r'[.!?…]')
 
@@ -56,11 +59,36 @@ def _stem(word: str) -> str:
     return word if len(word) <= 4 else word[:max(4, len(word) - 2)]
 
 
+def _name_stems(word: str) -> set[str]:
+    """The beginnings a name has in its cases, each to be followed by one of _ENDINGS."""
+    if len(word) < 3:
+        return {word}
+    stems = {word, re.sub('[аеєиіїйоуьюя]$', '', word)}
+    if len(word) > 4 and word.endswith('ий'):
+        stems.add(word[:-2])
+    stems |= {re.sub(r'і([^аеєиіїоуюя]+)$', vowel + r'\1', stem) for stem in stems for vowel in 'ое'}  # Федір — Федора
+    return stems | {re.sub(r'[ео]([цк])$', r'\1', stem) for stem in stems}  # Кравець — Кравця
+
+
 def _name_test(names):
-    """A word is a name when it starts like one; an ending adds up to three letters («Гліб» — «Глібові»)."""
-    words = {word for name in names for word in map(_plain, _WORD.findall(name)) if len(word) > 1}
-    stems = {(re.sub('[аеєиіїйоуьюя]$', '', word) if len(word) > 2 else word, len(word) + 3) for word in words}
-    return lambda word: any(word.startswith(stem) and len(word) <= longest for stem, longest in stems)
+    """A word is a name when it, or a part of it at a hyphen, is a form of a name of the cards."""
+    parts = {part for name in names for word in _WORD.findall(name) for part in _plain(word).split('-') if len(part) > 1}
+    stems = {stem for part in parts for stem in _name_stems(part)}
+    forms = parts | {stem[:-1] + soft for stem in stems for soft in _SOFT.get(stem[-1], ())}  # Ольга — Ользі
+
+    def form_of_name(part):
+        return part in forms or any(part[:at] in stems and part[at:] in _ENDINGS for at in range(max(1, len(part) - 4), len(part) + 1))
+    return lambda word: any(map(form_of_name, word.split('-')))
+
+
+def _stems_of(text: str) -> list[str]:
+    return [_stem(_plain(word)) for word in _WORD.findall(text)]
+
+
+def phrase_stands(parts, phrase: str) -> bool:
+    """The phrase is in one of the paragraphs, up to word endings: as `find_repeats` sees it."""
+    wanted = _stems_of(phrase)
+    return any(stems[at:at + len(wanted)] == wanted for stems in (_stems_of(part.text) for part in parts) for at in range(len(stems)))
 
 
 def _places(index: int, text, counts) -> dict[tuple[str, ...], list[_Place]]:

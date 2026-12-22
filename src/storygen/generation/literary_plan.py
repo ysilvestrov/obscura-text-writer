@@ -81,7 +81,7 @@ def literary_plan(repo, story_id: str, scene_id: str | None = None, source=None,
     scenes = sorted(view.list_scenes(story_id), key=lambda scene: scene.position)
     chosen = [scene for scene in scenes if scene_id is None or scene.id == scene_id]
     if scene_id is not None and not chosen:
-        raise KeyError(scene_id)
+        raise KeyError('Сцена у кошику' if pending is not None else scene_id)
     with_model = scope == 'all'
     settings = literary_role(repo, story_id) if with_model else None
     result = {'ready': False, 'reason': None, 'scope': scope, 'reading': None, 'scenes': [], 'skipped': [], 'model': None, 'calls': 0,
@@ -149,7 +149,7 @@ def readiness(repo, request, view=None, checkpoint=None) -> dict:
     """The readiness shape of the queue over the plan; a resume counts only the steps left, and with none it ends the run."""
     pending = checkpoint['pending'] if checkpoint is not None else None
     plan = literary_plan(repo, request.story_id, request.scene_id, request.literary_source, scope=request.literary_scope,
-                         reading=request.literary_reading, overview=request.literary_overview, pending=pending, view=view)
+                         reading=checkpoint['reading'] if checkpoint is not None else request.literary_reading, overview=request.literary_overview, pending=pending, view=view)
     # Nothing left that can be read: the run still names the reasons in its summary.
     if checkpoint is not None and (not pending or plan['reason'] == NOTHING):
         plan.update(ready=True, reason=None, calls=0)
@@ -157,11 +157,11 @@ def readiness(repo, request, view=None, checkpoint=None) -> dict:
 
 
 def executor_of(settings) -> list | None:
-    """What the author agrees to pay for: the model and the output limit of its price; None without a model."""
+    """What the author agrees to pay for: the model and the limits its price depends on; None without a model."""
     if settings is None:
         return None
     provider = settings.provider
-    return [provider.provider, provider.base_url, provider.model, settings.max_output_tokens]
+    return [provider.provider, provider.base_url, provider.model, settings.max_output_tokens, settings.context_tokens, settings.max_input_chars]
 
 
 def executor_now(repo, request) -> list | None:

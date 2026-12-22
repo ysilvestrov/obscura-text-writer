@@ -82,7 +82,10 @@ def _scene_step(coordinator, run, scene_id) -> dict | None:
     with_model = request.literary_scope == 'all'
     settings = _settings(coordinator, run) if with_model else None
     base = {'step': 'scene', 'scene_id': scene_id}
-    notes = repo.get_comment_set(scene_id)  # before the texts: a later save of the author makes the write a conflict
+    try:
+        notes = repo.get_comment_set(scene_id)  # before the texts: a later save of the author makes the write a conflict
+    except KeyError:  # in the trash since the preview
+        return {**base, 'skipped': SCENE_CHANGED}
     view = repo.context_view(run.story_id)
     scene = next((item for item in view.list_scenes(run.story_id) if item.id == scene_id), None)
     source, seen = request.literary_source, run.checkpoint['versions']

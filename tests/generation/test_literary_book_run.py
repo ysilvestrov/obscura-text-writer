@@ -9,7 +9,8 @@ from storygen.domain import RevisionConflict
 from storygen.generation.context import ContextOverflow
 from storygen.generation.literary_context import build_book_context
 from storygen.generation.literary_material import NO_TEXT, PENDING
-from storygen.generation.literary_plan import BOOK_ADVICE, NOTHING, PLAN_CHANGED, SCENE_CHANGED, literary_plan
+from storygen.generation.literary_output import SCHEMA_MISMATCH
+from storygen.generation.literary_plan import BOOK_ADVICE, NOTHING, PLAN_CHANGED, MODEL_CHANGED, SCENE_CHANGED, literary_plan
 from storygen.generation.worker import RunCoordinator
 from storygen.providers.models import LITERARY_READING_ONLY
 from storygen.run_models import RunRequest
@@ -253,7 +254,7 @@ def test_a_failure_in_the_middle_keeps_the_written_scenes_and_a_resume_reads_the
 def test_a_bad_answer_about_one_scene_does_not_stop_the_book(tmp_path):
     repo, story, _ = library(tmp_path, *THREE)
     run, gateway, _ = run_book(repo, story, NO_NOTES, '{"notes":[', NO_NOTES)
-    assert (run.state, len(gateway.contexts), [line['skipped'] is None for line in run.checkpoint['results']]) == ('completed', 3, [True, False, True])
+    assert (run.state, len(gateway.contexts), [line['skipped'] for line in run.checkpoint['results']]) == ('completed', 3, [None, SCHEMA_MISMATCH, None])
 
 
 @pytest.mark.req('LITERARY-EDITOR')
@@ -303,7 +304,7 @@ def test_the_whole_book_by_one_request(tmp_path):
 def test_a_cut_answer_about_the_book_writes_nothing(tmp_path):
     repo, story, scenes = library(tmp_path, *REPEATED)
     run, _, _ = run_book(repo, story, '{"notes":[', reading='book')
-    assert (run.state, run.checkpoint['results'][0]['skipped'] is None, [left(repo, s) for s in scenes]) == ('completed', False, [None] * 3)
+    assert (run.state, run.checkpoint['results'][0]['skipped'], [left(repo, s) for s in scenes]) == ('completed', SCHEMA_MISMATCH, [None] * 3)
 
 
 @pytest.mark.req('LITERARY-EDITOR')
@@ -383,3 +384,49 @@ def test_the_reading_belongs_to_the_literary_editor_and_is_not_written_by_defaul
     assert 'literary_reading' not in role().model_dump()
     with pytest.raises(ValueError, match=LITERARY_READING_ONLY):
         save_role_settings(repo, story.id, 'editor', role(literary_reading='book'), repo.get_story(story.id).revision)
+
+
+@pytest.mark.req('LITERARY-EDITOR')
+def test_a_resume_shows_the_reading_the_run_was_started_with(tmp_path):
+    repo, story, _ = library(tmp_path, *THREE)
+    failed, _, worker = run_book(repo, story, Down())
+    save_role_settings(repo, story.id, 'literary', role(literary_reading='book'), repo.get_story(story.id).revision)
+    plan = worker.run_readiness(failed.id)
+    assert (plan['reading'], plan['calls']) == ('scenes', 3)
+
+
+@pytest.mark.req('LITERARY-EDITOR')
+@pytest.mark.parametrize('limits', [{'max_input_chars': 400_000}, {'context_tokens': 200_000}])
+def test_larger_input_limits_in_the_queue_wait_for_a_new_consent(tmp_path, limits):
+    repo, story, _ = library(tmp_path, *THREE)
+    gateway = Script(Gateway(NO_NOTES))
+    worker, run = start(repo, story, gateway)
+    save_role_settings(repo, story.id, 'literary', role(**limits), repo.get_story(story.id).revision)
+    run = drive(worker, run.id)
+    assert (run.state, run.error, gateway.contexts) == ('failed', MODEL_CHANGED, [])
+
+
+@pytest.mark.req('LITERARY-EDITOR')
+def test_a_scene_trashed_before_a_resume_is_a_line_and_the_rest_of_the_book_is_read(tmp_path):
+    repo, story, scenes = library(tmp_path, *THREE)
+    failed, gateway, worker = run_book(repo, story, Down(), *[NO_NOTES] * 3, overview=True)
+    repo.set_scene_trashed(story.id, scenes[1].id, repo.get_scene(scenes[1].id).revision, False)
+    assert worker.run_readiness(failed.id)['calls'] == 3
+    worker.resume(failed.id)
+    run = drive(worker, failed.id)
+    assert (run.state, len(gateway.contexts)) == ('completed', 4)
+    assert [(line['step'], line['skipped']) for line in run.checkpoint['results']] == [('scene', None), ('scene', SCENE_CHANGED), ('scene', None), ('book', None)]
+
+
+@pytest.mark.req('LITERARY-EDITOR')
+def test_a_review_of_a_trashed_scene_says_so_and_goes_on_after_it_is_restored(tmp_path):
+    repo, story, scenes = library(tmp_path, *THREE)
+    failed, _, worker = run_book(repo, story, Down(), NO_NOTES, NO_NOTES, scene=scenes[2], overview=True)
+    revision = repo.get_scene(scenes[2].id).revision
+    repo.set_scene_trashed(story.id, scenes[2].id, revision, False)
+    with pytest.raises(KeyError, match='Сцена у кошику'):
+        worker.run_readiness(failed.id)
+    repo.set_scene_trashed(story.id, scenes[2].id, revision + 1, True)
+    worker.resume(failed.id)
+    run = drive(worker, failed.id)
+    assert (run.state, [line['skipped'] for line in run.checkpoint['results']]) == ('completed', [None, None])

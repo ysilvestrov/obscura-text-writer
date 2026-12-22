@@ -214,7 +214,10 @@
         "tests/generation/test_literary_book_run.py::test_only_repeats_need_no_role_no_budget_and_no_call",
         "tests/generation/test_literary_book_run.py::test_only_repeats_run_without_a_role_and_without_attempts",
         "tests/generation/test_literary_book_run.py::test_the_overview_follows_the_scene_and_keeps_its_notes_and_repeats",
-        "tests/web/test_literary_api.py::test_only_repeats_ask_neither_the_catalog_nor_the_price"
+        "tests/web/test_literary_api.py::test_only_repeats_ask_neither_the_catalog_nor_the_price",
+        "tests/authoring/test_repeats.py::test_a_name_is_known_in_its_other_forms",
+        "tests/authoring/test_repeats.py::test_a_short_name_does_not_hide_other_words",
+        "tests/generation/test_literary_book.py::test_a_dismissed_repeat_stays_dismissed_when_only_an_ending_changes"
       ]
     },
     {
@@ -235,7 +238,10 @@
         "tests/generation/test_literary_book.py::test_a_whole_book_review_writes_every_scene",
         "tests/generation/test_literary_book.py::test_another_scene_changed_at_the_moment_of_writing_does_not_undo_the_review",
         "tests/generation/test_literary_book.py::test_old_notes_leave_a_draft_older_than_the_prose_without_a_copy",
-        "tests/generation/test_literary_book.py::test_the_whole_book_review_leaves_a_blocked_scene_alone"
+        "tests/generation/test_literary_book.py::test_the_whole_book_review_leaves_a_blocked_scene_alone",
+        "tests/generation/test_literary_book.py::test_a_quote_is_looked_for_once_in_a_text_however_many_scenes_are_written",
+        "tests/generation/test_literary_book.py::test_an_old_draft_that_cannot_be_read_does_not_stop_the_review_of_newer_prose",
+        "tests/generation/test_literary_book.py::test_another_draft_that_cannot_be_read_does_not_stop_the_review"
       ]
     },
     {
@@ -271,7 +277,11 @@
         "tests/generation/test_literary_book_run.py::test_the_reading_of_the_role_is_used_until_the_author_chooses",
         "tests/generation/test_literary_book_run.py::test_the_request_has_every_scene_the_dismissed_notes_and_no_scene_to_review",
         "tests/generation/test_literary_book_run.py::test_the_whole_book_by_one_request",
-        "tests/web/test_literary_api.py::test_the_preview_of_the_book_takes_the_choices_of_the_dialog"
+        "tests/web/test_literary_api.py::test_the_preview_of_the_book_takes_the_choices_of_the_dialog",
+        "tests/generation/test_literary_book_run.py::test_a_resume_shows_the_reading_the_run_was_started_with",
+        "tests/generation/test_literary_book_run.py::test_a_review_of_a_trashed_scene_says_so_and_goes_on_after_it_is_restored",
+        "tests/generation/test_literary_book_run.py::test_a_scene_trashed_before_a_resume_is_a_line_and_the_rest_of_the_book_is_read",
+        "tests/generation/test_literary_book_run.py::test_larger_input_limits_in_the_queue_wait_for_a_new_consent"
       ]
     },
     {

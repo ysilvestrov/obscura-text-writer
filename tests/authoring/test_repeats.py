@@ -104,3 +104,21 @@ def test_only_ukrainian_and_english_are_searched():
 def test_a_scene_the_parser_cannot_read_is_left_out():
     texts = book('\u00a0— Лампа тихо горіла.', 'Лампа тихо горіла.', 'Лампа тихо горіла.', content_format='markdown')
     assert found(texts) == {3: [('Лампа тихо горіла', (2,))]}
+
+
+@pytest.mark.req('LITERARY-EDITOR')
+@pytest.mark.parametrize('name, form', [
+    ('Ольга', 'Ользі'), ('Марійка', 'Марійці'), ('Мілоша', 'Мілоші'), ('Солоха', 'Солосі'), ('Федір', 'Федора'), ('Сидір', 'Сидорові'),
+    ('Антін', 'Антона'), ('Кравець', 'Кравця'), ('Анна-Марія', 'Анною-Марією'), ('Анна-Марія', 'Анні-Марії'), ('Анна-Марія', 'Анна'),
+    ('Сергій', 'Сергієві'), ('Ілля', 'Іллею'), ('Любов', 'Любов’ю'), ('Іван Залізняцький', 'Залізняцького'), ('Olena', 'Olena’s'),
+])
+def test_a_name_is_known_in_its_other_forms(name, form):
+    phrase = f'{form} дала чашку'
+    assert found(book(phrase, phrase), names=[name]) == {}
+
+
+@pytest.mark.req('LITERARY-EDITOR')
+@pytest.mark.parametrize('name, word', [('Іра', 'іржа'), ('Іра', 'ирис'), ('Оля', 'олія'), ('Оля', 'олень'), ('Ада', 'адреса'), ('Віра', 'вірші')])
+def test_a_short_name_does_not_hide_other_words(name, word):
+    phrase = f'{word} тихо чекала'
+    assert found(book(phrase, phrase), names=[name]) == {2: [(phrase, (1,))]}

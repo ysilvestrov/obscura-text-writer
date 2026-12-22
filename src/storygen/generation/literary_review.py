@@ -4,7 +4,7 @@ Every review takes out its own notes of the last time and leaves those of other 
 from dataclasses import dataclass, field
 
 from ..authoring.comments import Comment, CommentAnchor, CommentOrigin, CommentPayload, validate_comment_set
-from ..authoring.literary_notes import (Fates, Placement, Unplaced, combine, find_whole, paragraphs, place_notes, unwritten,
+from ..authoring.literary_notes import (Fates, Placement, Unplaced, combine, find_whole, place_notes, readable, unwritten,
                                          without_marks)
 from ..authoring.repeats import LANGUAGES, Repeats, find_repeats
 from ..domain import RevisionConflict
@@ -42,7 +42,7 @@ def _moved(comment: Comment, old, target) -> Comment:
             places.append((at, at + len(raw)))
             at = target.source.find(raw, at + 1)
     if not places:
-        places = [(span.start, span.end) for span in find_whole(paragraphs(target.source, target.content_format), anchor.display_quote)]
+        places = [(span.start, span.end) for span in find_whole(readable(target), anchor.display_quote)]
     if len(places) == 1:
         start, end = places[0]
         try:
@@ -138,6 +138,7 @@ class _Review:
         self.repo, self.view, self.texts, self.notes, self.changed = repo, view, texts, notes, changed
         self.reading, self.origin = reading, origin
         self.placements: list[Placement] = []
+        self.found: dict = {}  # places of the quotes, the same for every scene
         self.result = ReviewResult()
 
     def write(self, scene, target, latest, drop, repeats=None) -> None:
@@ -146,7 +147,7 @@ class _Review:
         kept = without_marks(before, drop)
         placement = place_notes(target, self.texts, self.notes, _on_target(self.repo, latest, kept, target), latest.dismissed if latest else [],
                                 latest.general if latest else '', changed=self.changed, language=self.view.story.language,
-                                repeats=repeats, reading=self.reading, origin=self.origin)
+                                repeats=repeats, reading=self.reading, origin=self.origin, found_quotes=self.found)
         self.placements.append(placement)
         new = placement.placed or placement.repeats
         if not new:
@@ -187,7 +188,8 @@ class _Review:
 
     def leave(self, target, reason: str) -> None:
         """The scene gets nothing; its quotes only stay in the texts of the comments elsewhere."""
-        placement = place_notes(target, self.texts, self.notes, [], [], '', changed=self.changed, language=self.view.story.language)
+        placement = place_notes(target, self.texts, self.notes, [], [], '', changed=self.changed, language=self.view.story.language,
+                                found_quotes=self.found)
         unwritten(placement, self.notes, reason, target.number)
         self.placements.append(placement)
 
