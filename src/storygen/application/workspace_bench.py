@@ -23,7 +23,7 @@ from ..memory.service import save_scene_memory
 from ..providers.models import RoleSettings
 from ..run_models import RunRequest
 from ..storage.repository import Repository
-from ..roles import ROLES
+from ..roles import DERIVED_ROLES, ROLES
 
 # Package location: src/storygen/application/workspace_bench.py -> repository root.
 REPO_ROOT = paths.resolved(__file__).parents[3]
@@ -35,7 +35,7 @@ CAST_CARDS = 8
 CAST_ENTRIES = 6
 BENCH_RATING = ContentRating(sexual=0, violence=0, themes=0)
 # The auditor has no row of its own in the bench: it borrows the editor's provider (MODEL-001), so old bench workdirs stay valid.
-BENCH_ROLES = tuple(role for role in ROLES if role != 'auditor')
+BENCH_ROLES = tuple(role for role in ROLES if role not in DERIVED_ROLES)
 # Local provider with builtin prompts: readiness stays offline and needs no budget limit. The window is
 # wide enough for a 300-scene memory and plan, so preview reaches build_context and returns ready=True.
 BENCH_ROLE = dict(provider=dict(provider='local', model='bench-local'), context_tokens=262144,
@@ -69,7 +69,7 @@ def build_story(repo: Repository, scenes: int, shallow_copies: bool = False, cas
 
 
 def configure_roles(repo: Repository, story_id: str) -> None:
-    """Save the bench roles (planner, writer, editor, memory; the auditor stays derived) so readiness checks the full path."""
+    """Save the bench roles (planner, writer, editor, memory; the derived roles stay derived) so readiness checks the full path."""
     role = RoleSettings.model_validate(BENCH_ROLE)
     for name in BENCH_ROLES:
         save_role_settings(repo, story_id, name, role, repo.get_story(story_id).revision)

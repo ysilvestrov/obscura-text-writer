@@ -7,6 +7,7 @@ from ..roles import ROLES, ROLE_STAGE
 from ..authoring.blueprints import apply_blueprint, get_role_settings, save_role_settings, update_story_profile, save_shared_provider, shared_roles
 from ..domain import DomainModel
 from ..generation.auditor_settings import STAGE_PROMPT_KEYS, is_derived, resolve_auditor
+from ..generation.literary_settings import literary_role
 from ..generation.models import StoryBlueprint, StyleProfile, default_style_profile
 from ..generation.prompts import default_prompt, role_prompt, expected_contract
 from ..providers.discovery import discover_models
@@ -77,8 +78,10 @@ def read_settings(story_id: str,request: Request):
     story=repo.get_story(story_id)
     saved=get_role_settings(repo,story_id)
     # MODEL-001: an auditor without a row of its own is shown as it runs (the editor's model), marked `derived`.
-    derived=resolve_auditor(saved) if is_derived(saved) else None
-    roles={**saved,**({'auditor':derived} if derived else {})}
+    # LITERARY-EDITOR: the same for a literary editor, which runs on the writer's model.
+    derived={'auditor':resolve_auditor(saved) if is_derived(saved) else None,'literary':literary_role(repo,story_id) if 'literary' not in saved else None}
+    derived={role:config for role,config in derived.items() if config}
+    roles={**saved,**derived}
     prompts={role: repo.read_text(config.prompt_version_id) if config.prompt_version_id else role_prompt(ROLE_STAGE[role],config,story.language) for role,config in roles.items()}
     profile=StyleProfile.model_validate_json(repo.read_text(story.style_version_id)) if story.style_version_id else default_style_profile(story.language)
     planner=roles.get('planner')
@@ -92,7 +95,7 @@ def read_settings(story_id: str,request: Request):
         stage_prompts['auditor']={stage:repo.read_text(ids[stage]) if ids.get(stage) else default_prompt(stage,story.language) for stage in STAGE_PROMPT_KEYS}
         stage_contracts['auditor']={stage:repo.get_version(ids[stage]).prompt_contract if ids.get(stage) else expected_contract(stage,auditor) for stage in STAGE_PROMPT_KEYS}
     shown={role:config.model_dump(mode='json') for role,config in saved.items()}
-    if derived:shown['auditor']={**derived.model_dump(mode='json'),'derived':True}
+    for role,config in derived.items():shown[role]={**config.model_dump(mode='json'),'derived':True}
     return {'story':story,'roles':shown,'stage_prompts':stage_prompts,'stage_prompt_contracts':stage_contracts,'profile':profile,'prompts':prompts,'prepare_prompt':preparation,'prompt_contracts':contracts,'prepare_prompt_contract':prepare_contract}
 
 

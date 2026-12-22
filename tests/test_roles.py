@@ -27,7 +27,7 @@ def test_role_stage_maps_agree():
 
 
 def test_auditor_is_the_fifth_role():
-    assert ROLES[-1] == 'auditor' and ROLE_LABELS['auditor'] == 'Ревізор'
+    assert ROLES[4] == 'auditor' and ROLE_LABELS['auditor'] == 'Ревізор'
     assert ROLE_STAGE['auditor'] == 'audit_prose'
     assert {STAGE_ROLE[s] for s in ('audit_brief', 'audit_prose', 'audit_memory')} == {'auditor'}
     assert ROLE_STAGES['auditor'] == ('audit_brief', 'audit_prose', 'audit_memory')
@@ -35,6 +35,11 @@ def test_auditor_is_the_fifth_role():
     assert ROLE_STAGES['editor'] == ('edit',) and ROLE_STAGES['memory'] == ('memory',)
     # Every stage of the registry belongs to exactly its role.
     assert {stage: role for role, stages in ROLE_STAGES.items() for stage in stages} == STAGE_ROLE
+
+
+def test_literary_editor_is_the_sixth_role():
+    assert ROLES[-1] == 'literary' and ROLE_LABELS['literary'] == 'Літературний редактор'
+    assert ROLE_STAGE['literary'] == 'literary' and ROLE_STAGES['literary'] == ('literary',)
 
 
 def test_settings_page_has_a_button_per_role(tmp_path):
@@ -100,14 +105,14 @@ def js_role_lists(source):
 
 
 def test_role_list_detector_ignores_order_and_layout():
-    assert python_role_lists("X = ('writer', 'planner',\n     'memory', 'auditor', 'editor')\n") == [1]
-    assert python_role_lists("X = {'brief': 'planner', 'draft': 'writer', 'edit': 'editor', 'memory': 'memory', 'audit_prose': 'auditor'}\n") == [1]
+    assert python_role_lists("X = ('writer', 'planner',\n     'memory', 'auditor', 'literary', 'editor')\n") == [1]
+    assert python_role_lists("X = {'brief': 'planner', 'draft': 'writer', 'edit': 'editor', 'memory': 'memory', 'audit_prose': 'auditor', 'literary': 'literary'}\n") == [1]
     assert python_role_lists("X = ('writer', 'planner', 'memory', 'editor')\n") == []
-    assert python_role_lists('"""planner, writer, editor, memory, auditor"""\n') == []
-    assert python_role_lists("X = {**STAGE_ROLE, 'a': 'planner', 'b': 'writer', 'c': 'editor', 'd': 'memory', 'e': 'auditor'}\n") == []
-    assert js_role_lists("const a=[\n 'memory',\n 'writer','planner','auditor','editor'];") == [1]
-    assert js_role_lists("const s={editor:'edit',planner:'brief',\nwriter:'draft',memory:'memory',auditor:'audit_prose'};") == [1]
-    assert js_role_lists("const l={get planner(){return t('a')},get writer(){return t('b')},get editor(){return t('c')},get memory(){return t('d')},get auditor(){return t('e')}};") == []
+    assert python_role_lists('"""planner, writer, editor, memory, auditor, literary"""\n') == []
+    assert python_role_lists("X = {**STAGE_ROLE, 'a': 'planner', 'b': 'writer', 'c': 'editor', 'd': 'memory', 'e': 'auditor', 'f': 'literary'}\n") == []
+    assert js_role_lists("const a=[\n 'memory',\n 'writer','planner','auditor','literary','editor'];") == [1]
+    assert js_role_lists("const s={editor:'edit',planner:'brief',\nwriter:'draft',memory:'memory',auditor:'audit_prose',literary:'literary'};") == [1]
+    assert js_role_lists("const l={get planner(){return t('a')},get writer(){return t('b')},get editor(){return t('c')},get memory(){return t('d')},get auditor(){return t('e')},get literary(){return t('f')}};") == []
 
 
 def test_no_inline_role_lists_outside_registry():

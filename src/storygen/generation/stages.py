@@ -234,6 +234,16 @@ def execute_stage(
             attempt.error={'empty_output':'Модель не дала відповіді','output_limit':'Вичерпано ліміт відповіді',
                 'refusal_content':SETTING_REFUSED,'refusal_unknown':SETTING_REFUSED}.get(category,attempt.error or 'Обстановку місць не записано')
             attempt.context['place_setting_failure']={**(terminal.failure if terminal else {}),'category':category,'message':attempt.error}
+        if stage=='literary':
+            category=('cancelled' if attempt.state=='cancelled' else
+                'output_limit' if attempt.finish_reason=='length' else
+                'refusal_content' if attempt.finish_reason=='content_filter' else
+                'refusal_unknown' if terminal and terminal.refusal else
+                'empty_output' if terminal and terminal.finish_reason=='stop' and not text.strip() else
+                (terminal.failure.get('category','technical') if terminal else 'incomplete'))
+            from .literary_output import FAILURE_MESSAGES
+            attempt.error=FAILURE_MESSAGES.get(category,attempt.error or 'Літературне редагування не завершено')
+            attempt.context['literary_failure']={**(terminal.failure if terminal else {}),'category':category,'message':attempt.error}
         if stage=='memory_facts':
             category=('cancelled' if attempt.state=='cancelled' else
                 'output_limit' if attempt.finish_reason=='length' else
@@ -296,6 +306,13 @@ def execute_stage(
                 attempt.context['place_setting']=setting_store.apply_scene_setting(repo,context.story_id,scene_id,items,key,places,refs)
             except setting_store.SceneGone:
                 raise ValueError(SCENE_GONE) from None
+            attempt.state='completed'
+            return repo.save_attempt(attempt)
+        if stage=='literary':
+            # LITERARY-EDITOR: the run (generation/literary_run) turns the notes into comments; no version is written here.
+            from .literary_output import parse_literary
+            if terminal.refusal:raise ValueError('refusal')
+            attempt.context['literary_response']=parse_literary(text).model_dump()
             attempt.state='completed'
             return repo.save_attempt(attempt)
         if stage=='memory_facts':
@@ -561,6 +578,11 @@ def execute_stage(
                 # Only the known texts are shown; any other error could carry prose, so it gets a fixed message.
                 attempt.error=str(exc) if str(exc) in {SETTING_SCHEMA,SCENE_GONE} else SETTING_FAILED
                 attempt.context['place_setting_failure']={'category':'protocol','message':attempt.error}
+        elif stage=='literary':
+            from .literary_output import FAILURE_MESSAGES
+            category='refusal_unknown' if terminal and terminal.refusal else 'protocol'
+            attempt.error=FAILURE_MESSAGES[category]
+            attempt.context['literary_failure']={'category':category,'message':attempt.error}
         elif stage=='memory_facts':
             if terminal and terminal.refusal:  # a refusal in words is not a malformed answer: the run stops on it
                 from .facts_context import FACTS_REFUSED
