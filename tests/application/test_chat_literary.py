@@ -29,8 +29,8 @@ def send(repo, scene, *notes, task=None):
 
 
 def comments(repo, scene):
-    notes = repo.get_comment_set(scene.id)
-    return [(c.anchor.source_quote, c.marks[0].title if c.marks else None) for c in notes.comments] if notes else []
+    """(quote, titles of the notes in it) of every comment; the scene has a comment set."""
+    return [(c.anchor.source_quote, [mark.title for mark in c.marks]) for c in repo.get_comment_set(scene.id).comments]
 
 
 @pytest.mark.req('LITERARY-EDITOR')
@@ -81,7 +81,7 @@ def test_the_answer_becomes_comments_of_a_copy_of_the_prose(tmp_path):
     scene = repo.get_scene(scenes[1].id)
     assert result == {'state': 'completed', 'version_id': scene.heads['draft'], 'created_draft': True, 'revision': scene.revision,
                       'placed': 1, 'dropped': 0, 'repeats': 0, 'repeats_dropped': 0, 'unplaced': []}
-    assert (comments(repo, scene), repo.read_text(scene.heads['draft'])) == ([('Кіт спав', 'Зайве')], 'Кіт спав.')
+    assert (comments(repo, scene), repo.read_text(scene.heads['draft'])) == ([('Кіт спав', ['Зайве'])], 'Кіт спав.')
     assert repo.get_version(scene.heads['draft']).literary_copy_of == scene.heads['prose']
 
 
@@ -102,9 +102,9 @@ def test_a_second_save_takes_a_new_task_and_replaces_the_first(tmp_path):
     send(repo, scene, ('А', (1, 'Кіт спав')), task=task)
     with pytest.raises(RevisionConflict, match='Завдання застаріло'):
         send(repo, scene, ('Б', (1, 'Лампа горіла')), task=task)
-    assert comments(repo, scene) == [('Кіт спав', 'А')]
+    assert comments(repo, scene) == [('Кіт спав', ['А'])]
     send(repo, scene, ('Б', (1, 'Лампа горіла')))
-    assert comments(repo, scene) == [('Лампа горіла', 'Б')]
+    assert comments(repo, scene) == [('Лампа горіла', ['Б'])]
 
 
 @pytest.mark.req('LITERARY-EDITOR')
@@ -222,7 +222,7 @@ def test_an_answer_outside_the_schema_lists_every_violation(tmp_path):
         SCHEMA_MISMATCH, ['notes.0.quotes', 'notes.1.comment'])
     with pytest.raises(ChatStageRejected) as broken:
         literary_result(repo, scene.id, task['task_fingerprint'], 'не json')
-    assert (len(broken.value.details['violations']), comments(repo, scene)) == (1, [])
+    assert (len(broken.value.details['violations']), repo.get_comment_set(scene.id)) == (1, None)
 
 
 @pytest.mark.req('LITERARY-EDITOR')
