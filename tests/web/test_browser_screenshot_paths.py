@@ -30,16 +30,16 @@ def tracked_targets(text, tracked):
     return hits
 
 
-def unignored_targets(texts, root):
+def unignored_targets(texts, root, cwd='frontend'):
     """Literal screenshot paths of each spec in `texts` (name → text) that do not resolve (from
-    `frontend/`) to a path a `.gitignore` of the repository at `root` ignores; specs without such
-    paths are left out.
+    the directory `cwd` of the repository) to a path a `.gitignore` of the repository at `root`
+    ignores; specs without such paths are left out.
 
     A tracked file, a path ignored only by `.git/info/exclude` or a global excludes file, a path a
     `!pattern` re-includes and a path outside the repository all count: each leaves `git status`
     of a fresh clone changed after a run. One `git check-ignore` call answers for every spec.
     """
-    targets = {name: [(literal, posixpath.normpath('frontend/' + re.sub(r'\$\{[^}]*\}', 'x', literal)))
+    targets = {name: [(literal, posixpath.normpath(cwd + '/' + re.sub(r'\$\{[^}]*\}', 'x', literal)))
                       for literal in SCREENSHOT_PATH.findall(text)] for name, text in texts.items()}
     inside = sorted({path for pairs in targets.values() for _literal, path in pairs
                      if path != '..' and not path.startswith('../')})
@@ -83,6 +83,21 @@ def test_tracked_targets_of_an_empty_spec_is_empty():
 def test_every_browser_spec_screenshot_lands_in_a_gitignored_path():
     texts = {spec.name: spec.read_text(encoding='utf-8') for spec in sorted(SPECS.glob('*.spec.mjs'))}
     assert unignored_targets(texts, ROOT) == {}
+
+
+def test_every_browser_spec_screenshot_stays_inside_when_run_from_the_root():
+    # #548: the manual procedures run Playwright from the root, where `../artifacts/` is outside the working copy.
+    texts = {spec.name: spec.read_text(encoding='utf-8') for spec in sorted(SPECS.glob('*.spec.mjs'))}
+    assert unignored_targets(texts, ROOT, cwd='.') == {}
+
+
+def test_unignored_targets_from_the_root_counts_a_path_of_the_parent_directory(tmp_path):
+    git(tmp_path, 'init', '-q')
+    (tmp_path / '.gitignore').write_text('/artifacts/\n', encoding='utf-8')
+    text = ("await a.screenshot({path:'../artifacts/a.png'});\n"
+            "await b.screenshot({path:'artifacts/b.png'});\n")
+    assert unignored_targets({'a.spec.mjs': text}, tmp_path, cwd='.') == {'a.spec.mjs': ['../artifacts/a.png']}
+    assert unignored_targets({'a.spec.mjs': text}, tmp_path) == {'a.spec.mjs': ['artifacts/b.png']}
 
 
 def git(repo, *args):

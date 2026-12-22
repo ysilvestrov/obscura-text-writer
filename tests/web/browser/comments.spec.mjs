@@ -23,7 +23,7 @@ test('fragment popover, general comment, atomic Save, reload and undo',async({pa
   await popup.getByRole('button',{name:/Зберегти коментар|Save comment/,exact:true}).click();
   await expect(editor.locator('.author-comment')).toHaveText('зорі');
   await page.locator('#author-general').fill('Скоротити вступ.');
-  await page.locator('#workspace-material').screenshot({path:`../artifacts/r23-ui/${test.info().project.name}-comments.png`});
+  await page.locator('#workspace-material').screenshot({path:test.info().outputPath('r23-ui-comments.png')});
   const before=await(await request.get(`/api/scenes/${fixture.scene_id}/comments`)).json();
   expect(before.comment_set).toBeNull();
   await page.locator('#save-text').click();
@@ -64,7 +64,7 @@ test('highlight reopens editable popover; overlapping ranges are blocked',async(
   await expect(comment).toBeDisabled();
   await activate(editor.locator('.author-comment'));
   await expect(popup).toBeVisible();
-  await page.screenshot({path:`../artifacts/r23-ui/${test.info().project.name}-popover.png`});
+  await page.screenshot({path:test.info().outputPath('r23-ui-popover.png')});
   await expect(popup.locator('textarea')).toHaveValue('Перша вказівка.');
   await popup.locator('textarea').fill('Уточнена вказівка.');
   await page.keyboard.press('Escape');

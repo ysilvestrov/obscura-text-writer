@@ -8,7 +8,7 @@ test('pending brief is visible and needs explicit acceptance before draft',async
   await expect.poll(async()=>{try{return JSON.parse(await page.locator('#editor').inputValue()).objective;}catch{return null;}}).toBe('Нове завдання для перегляду');
   await expect(page.locator('#workspace-primary')).toBeDisabled();
   await expect(page.locator('#brief-proposal')).toContainText('Уточнити емоційний акцент.');
-  await page.locator('#brief-proposal').screenshot({path:`../artifacts/brief-proposal/${test.info().project.name}.png`});
+  await page.locator('#brief-proposal').screenshot({path:test.info().outputPath('brief-proposal.png')});
   await page.locator('#save-text').click();await expect(page.locator('#save-state')).toHaveText(/Збережено|Saved/);
   const saved=await(await request.get(`/api/scenes/${f.scene_id}/versions`)).json();expect(saved.scene.heads.brief).toBe(f.old_brief_id);
   const accept=page.locator('#brief-proposal button');await expect(accept).toBeEnabled();await accept.click();

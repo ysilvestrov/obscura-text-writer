@@ -24,7 +24,7 @@ test('one saved rewrite, draft-only review, partial apply and cleared notes',asy
   const review=page.locator('#assisted-review');
   await expect(review.locator('.copyedit-item')).toHaveCount(2);
   expect(dialogs).toBe(0);
-  await review.screenshot({path:`../artifacts/r23-ui/${test.info().project.name}-rewrite.png`});
+  await review.screenshot({path:test.info().outputPath('r23-ui-rewrite.png')});
   await expect(page.locator('.ProseMirror')).toHaveAttribute('contenteditable','false');
   await expect(review.locator('input[type=checkbox]:checked')).toHaveCount(0);
   await review.locator('input[type=checkbox]').first().check();
