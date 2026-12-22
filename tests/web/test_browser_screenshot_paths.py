@@ -39,7 +39,7 @@ def unignored_targets(texts, root, cwd='frontend'):
     `!pattern` re-includes and a path outside the repository all count: each leaves `git status`
     of a fresh clone changed after a run. One `git check-ignore` call answers for every spec.
     """
-    targets = {name: [(literal, posixpath.normpath(f"{cwd}/{re.sub(r'\$\{[^}]*\}', 'x', literal)}"))
+    targets = {name: [(literal, posixpath.normpath(cwd + '/' + re.sub(r'\$\{[^}]*\}', 'x', literal)))
                       for literal in SCREENSHOT_PATH.findall(text)] for name, text in texts.items()}
     inside = sorted({path for pairs in targets.values() for _literal, path in pairs
                      if path != '..' and not path.startswith('../')})
