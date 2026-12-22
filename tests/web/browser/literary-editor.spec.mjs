@@ -18,6 +18,12 @@ async function openDialog(page){
   await expect(dialog).toBeVisible();
   return dialog;
 }
+// The last scene of the book offers the overview, on by default; these cases review the scene alone.
+async function withoutOverview(dialog){
+  await expect(dialog.locator('#literary-run-lines')).toContainText('Заплановано до 2 модельних викликів');
+  await dialog.locator('#literary-run-overview').uncheck();
+  await expect(dialog.locator('#literary-run-lines')).toContainText('Заплановано до 1 модельних викликів');
+}
 const notes=async(request,fixture)=>(await(await request.get(`/api/scenes/${fixture.second_id}/comments`)).json()).comment_set;
 
 test('a review leaves notes in the draft, and a deleted note does not come back',async({page,request})=>{
@@ -28,6 +34,7 @@ test('a review leaves notes in the draft, and a deleted note does not come back'
   await expect(dialog.locator('#literary-run-lines')).toContainText('synthetic-literary');
   await expect(dialog.locator('#literary-run-lines')).toContainText('Без оплати провайдеру');
   await expect(dialog.locator('#literary-run-source')).toBeHidden();
+  await withoutOverview(dialog);
   await dialog.locator('#literary-run-submit').click();
   await expect(dialog).toBeHidden();
   const result=page.locator('#run-status .literary-result');
@@ -50,6 +57,7 @@ test('a review leaves notes in the draft, and a deleted note does not come back'
   dialog=await openDialog(page);
   await expect(dialog.locator('#literary-run-source')).toBeVisible();
   await expect(dialog.locator('#literary-run-draft')).toBeChecked();
+  await withoutOverview(dialog);
   await dialog.locator('#literary-run-submit').click();
   await expect(result).toContainText('Зауваг у чернетці: 1.');
   await expect(result).toContainText('Місце, де ви вже відхилили заувагу');
@@ -94,4 +102,68 @@ test('the dialog fits a phone and works from the keyboard',async({page,request})
   await dialog.locator('#literary-run-submit').focus();await page.keyboard.press('Enter');
   await expect(page.locator('#run-status .literary-result')).toContainText('Зауваг у чернетці: 2.');
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth)).toBe(true);
+});
+
+async function openBook(page){
+  await page.locator('#story-menu-toggle').click();
+  await page.locator('#story-menu-literary-book').click();
+  const dialog=page.locator('#literary-run-dialog');
+  await expect(dialog).toBeVisible();
+  await expect(dialog.locator('#literary-run-submit')).toBeEnabled();
+  return dialog;
+}
+const comments=async(request,id)=>(await(await request.get(`/api/scenes/${id}/comments`)).json()).comment_set?.comments||[];
+
+test('the whole book is read by scenes with an overview, and every scene has a line',async({page,request})=>{
+  const fixture=await seed(request);
+  await openScene(page,fixture,'prose');
+  const dialog=await openBook(page);
+  await expect(dialog.locator('#literary-run-scene')).toHaveText('Уся книга');
+  await expect(dialog.locator('#literary-run-scenes')).toBeChecked();
+  await expect(dialog.locator('#literary-run-overview')).toBeChecked();
+  // The box stands beside its text, as in the choices above it.
+  const [check,text]=[await dialog.locator('#literary-run-overview').boundingBox(),await dialog.locator('#literary-run-overview-label span').boundingBox()];
+  expect(check.x+check.width).toBeLessThanOrEqual(text.x);expect(check.y).toBeLessThan(text.y+text.height);
+  await expect(dialog.locator('#literary-run-lines')).toContainText('Заплановано до 3 модельних викликів');
+  await dialog.locator('#literary-run-overview').uncheck();
+  await expect(dialog.locator('#literary-run-lines')).toContainText('Заплановано до 2 модельних викликів');
+  await dialog.locator('#literary-run-overview').check();
+  await expect(dialog.locator('#literary-run-lines')).toContainText('Заплановано до 3 модельних викликів');
+  await dialog.locator('#literary-run-submit').click();
+  const result=page.locator('#run-status .literary-result');
+  await expect(result).toContainText('Уся книга');
+  await expect(result.getByRole('link')).toHaveText(['1. Ранок','2. Вечір','1. Ранок']);
+  const [first,second]=[await comments(request,fixture.first_id),await comments(request,fixture.second_id)];
+  expect(first.map(item=>item.anchor.source_quote)).toEqual(['Світло лягло на воду','Човен стояв біля пірса']);
+  expect(second.map(item=>item.anchor.source_quote)).toEqual(['Світло лягло на воду','бо було темно']);
+  await result.getByRole('link',{name:'1. Ранок'}).first().click();
+  await expect(page.locator('#scene-title')).toHaveText('Ранок');
+  await expect(page.locator('.rich-text-surface .ProseMirror .author-comment')).toHaveText(['Світло лягло на воду','Човен стояв біля пірса']);
+});
+
+test('only repeats need no model, and the choice of reading comes from the settings',async({page,request})=>{
+  await page.setViewportSize({width:390,height:844});
+  const fixture=await seed(request);
+  await page.goto(`/stories/${fixture.story_id}/settings?role=literary`);
+  const form=page.locator('form[data-role="literary"]');
+  await expect(form.locator('[name="literary_reading"]')).toBeVisible();
+  await expect(form.locator('[name="literary_reading"]')).toHaveValue('scenes');
+  await form.locator('[name="literary_reading"]').selectOption('book');
+  await page.locator('#settings-save').click();
+  await expect.poll(async()=>(await(await request.get(`/api/stories/${fixture.story_id}/settings`)).json()).roles.literary.literary_reading).toBe('book');
+  await openScene(page,fixture,'prose');
+  const dialog=await openBook(page);
+  await expect(dialog.locator('#literary-run-book')).toBeChecked();
+  await expect(dialog.locator('#literary-run-overview-label')).toBeHidden();
+  await dialog.locator('#literary-run-repeats').check();
+  await expect(dialog.locator('#literary-run-lines')).toContainText('Модель не викликається');
+  await expect(dialog.locator('#literary-run-reading')).toBeHidden();
+  const box=await dialog.boundingBox();
+  expect(box.x).toBeGreaterThanOrEqual(0);expect(box.x+box.width).toBeLessThanOrEqual(390);
+  await dialog.locator('#literary-run-submit').click();
+  const result=page.locator('#run-status .literary-result');
+  await expect(result).toContainText('Повторів у чернетці: 1.');
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth)).toBe(true);
+  expect((await comments(request,fixture.first_id)).length).toBe(0);
+  expect((await comments(request,fixture.second_id)).map(item=>item.instruction)).toEqual(['Повтор: „Світло лягло на воду“ — ще в сцені 1']);
 });

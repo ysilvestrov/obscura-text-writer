@@ -62,7 +62,7 @@ def _nested_params(key):
     if key=='editor_import.server.scene.not_imported':return ('p1',)
     if key=='memory_facts.server.skipped_reason':return ('p0',)
     if key=='place_setting.server.scene_warning':return ('p1',)  # the stage's failure text after the scene title
-    if key in {'generation.no_retry_tail','generation.retry_failed_tail','generation.original_kept'}:return ('p0',)  # RUN-AUTO-RETRY: a stage error before its tail
+    if key in {'generation.no_retry_tail','generation.retry_failed_tail','generation.original_kept','literary.server.too_large'}:return ('p0',)  # RUN-AUTO-RETRY: a stage error before its tail
     return ()
 
 

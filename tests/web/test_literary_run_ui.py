@@ -7,16 +7,19 @@ from fastapi.testclient import TestClient
 from storygen.application.settings import AppSettings
 from storygen.authoring.literary_notes import Unplaced
 from storygen.domain import StoryCreate
+from storygen.generation.context import ContextOverflow
 from storygen.generation import literary_material, literary_output, literary_plan, literary_review, literary_settings
-from storygen.run_models import LITERARY_ONLY, LITERARY_PLAN_REQUIRED
+from storygen.providers.models import LITERARY_READING_ONLY
+from storygen.run_models import LITERARY_ONLY, LITERARY_OPTIONS, LITERARY_PLAN_REQUIRED
 from storygen.web.app import create_app
 from storygen.web.localization import catalogs, diagnostic
 from tests.web.test_fact_run_ui import run_node
 
+TOO_LARGE = f'{ContextOverflow(9000, 8000, 700, max_input_chars=600)} {literary_plan.BOOK_ADVICE}'
 SERVER_TEXTS = sorted({
-    literary_plan.PLAN_CHANGED, literary_plan.RUNNING, literary_plan.DONE, literary_plan.SCENE_CHANGED, literary_plan.BIBLE, literary_plan.MODEL_CHANGED,
+    literary_plan.PLAN_CHANGED, literary_plan.RUNNING, literary_plan.DONE, literary_plan.SCENE_CHANGED, literary_plan.BIBLE, literary_plan.MODEL_CHANGED, literary_plan.NOTHING,
     literary_review.CHANGED, literary_material.OUTLINE, literary_material.NO_TEXT, literary_material.PENDING, literary_material.UNREADABLE, literary_settings.NO_ROLE,
-    LITERARY_ONLY, LITERARY_PLAN_REQUIRED, 'Літературне редагування не завершено', *literary_output.FAILURE_MESSAGES.values()})
+    LITERARY_ONLY, LITERARY_OPTIONS, LITERARY_PLAN_REQUIRED, LITERARY_READING_ONLY, TOO_LARGE, 'Літературне редагування не завершено', *literary_output.FAILURE_MESSAGES.values()})
 
 
 @pytest.mark.req('LITERARY-EDITOR')
@@ -33,10 +36,12 @@ def test_story_page_has_the_item_and_the_dialog(tmp_path):
     menu = re.search(r'<nav id="story-menu".*?</nav>', html, re.S).group(0)
     item = re.search(r'<button[^>]*\bid="story-menu-literary"[^>]*>', menu).group(0)
     assert ' hidden ' in item and 'aria-controls="literary-run-dialog"' in item
+    book = re.search(r'<button[^>]*\bid="story-menu-literary-book"[^>]*>', menu).group(0)
+    assert ' hidden ' in book and 'aria-controls="literary-run-dialog"' in book
     start = html.index('<dialog id="literary-run-dialog"')
     dialog = html[start:html.index('</dialog>', start)]
-    ids = re.findall(r'id="literary-run-([a-z]+)"', dialog)
-    assert sorted(ids) == sorted(['dialog', 'title', 'intro', 'scene', 'source', 'draft', 'prose', 'lines', 'reason', 'status', 'submit', 'cancel'])
+    ids = re.findall(r'id="literary-run-([a-z-]+)"', dialog)
+    assert sorted(ids) == sorted(['dialog', 'title', 'intro', 'scene', 'scope', 'model', 'repeats', 'reading', 'scenes', 'book', 'overview-label', 'overview', 'source', 'draft', 'prose', 'lines', 'reason', 'status', 'submit', 'cancel'])
     assert 'import {installLiteraryRun} from "/static/literary-run.js"' in html
     missing = [key for key in re.findall(r'data-i18n="([^"]+)"', dialog + menu) if key not in catalogs()['uk'] or key not in catalogs()['en']]
     assert missing == []

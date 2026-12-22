@@ -31,6 +31,11 @@ def forbidden_gateway(*args, **kwargs):
             if context.stage=='literary' and context.settings.provider.model=='synthetic-literary':
                 # LITERARY-EDITOR: the same two notes on every review of the second scene (neutral text).
                 import json
+                if context.fragments['literary_target']=='book':  # the whole book at once, or its overview
+                    yield GenerationEvent(type='delta',text=json.dumps({'notes':[{'title':'Човен зник','quotes':[{'scene':1,'text':'Човен стояв біля пірса'}],
+                        'comment':'Далі про нього не згадано.'}]},ensure_ascii=False))
+                    yield GenerationEvent(type='terminal',finish_reason='stop')
+                    return
                 yield GenerationEvent(type='delta',text=json.dumps({'notes':[
                     {'title':'Повтор образу','quotes':[{'scene':2,'text':'Світло лягло на воду'},{'scene':1,'text':'Світло лягло на воду'}],'comment':'Той самий образ у двох сценах.'},
                     {'title':'Зайве пояснення','quotes':[{'scene':2,'text':'бо було темно'}],'comment':'Читач це вже знає.'}]},ensure_ascii=False))
