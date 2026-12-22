@@ -33,7 +33,7 @@ test('split a sentence, accept one part, restore the split from the decision',as
   await expect(block.locator('.copyedit-item').nth(1)).not.toContainText('Борис');
   const boxes=block.locator('input[type=checkbox]');
   for(const index of [0,1])expect(await boxes.nth(index).isChecked()).toBe(checkedBefore);
-  await panel.screenshot({path:`../artifacts/edit-split/${test.info().project.name}-split.png`});
+  await panel.screenshot({path:test.info().outputPath('edit-split.png')});
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBeTruthy();
 
   await boxes.nth(0).uncheck();await boxes.nth(1).check();

@@ -8,7 +8,7 @@ test('draft/prose visual editing, exact no-op, undo and locale without losing wo
   await expect(editor.locator('strong')).toHaveText('зорі');
   await expect(editor.locator('em')).toHaveText('тихим');
   await expect(page.locator('#scene-statistics')).toContainText(/Markdown (?:source: \d+ characters|джерело: \d+ символів)/);
-  await page.screenshot({path: `../artifacts/r22-ui/${test.info().project.name}.png`, fullPage: true});
+  await page.screenshot({path:test.info().outputPath('r22-ui.png'), fullPage: true});
   const before = await (await request.get(`/api/scenes/${fixture.scene_id}/versions`)).json();
   await page.locator('#save-text').click();
   await expect(page.locator('#save-state')).toContainText(/Збережено|Saved/);
