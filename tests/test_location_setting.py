@@ -3,7 +3,7 @@ import itertools
 import pytest
 
 from storygen.location_entries import EntrySource, LocationConflict, LocationEntry
-from storygen.location_setting import (PlaceItem, SettingItem, apply_setting, parse_setting, propose_setting,
+from storygen.location_setting import (PlaceItem, SettingItem, apply_setting, leave_places, live_conflicts, parse_setting, propose_setting,
                                        rerun_setting, retract_reopened, retract_scene)
 from storygen.storage.locations import StoryLocation
 
@@ -753,3 +753,153 @@ def test_propose_drops_an_item_with_an_unknown_source():
     outcome=propose([card('kitchen')],[place('плитка','плитка на підлозі','note'),place('плитка','плитка на підлозі','plan')])
     assert counts(outcome)==(1,0,0,1,0)
     assert outcome.added_ids==['le_1']
+
+
+# ---------------------------------------------------------------- a conflict remembers its scenes (stale setting, §4)
+
+def src(scene,by='memory',quote='q'):
+    return EntrySource(scene_id=scene,quote=quote,by=by)
+
+
+def told(scene='s3',also=(),status='open',origin='memory',text='світла плитка',id='lc_t',entry_id='le_lino'):
+    """A conflict of the floor written since conflicts remember their scenes."""
+    return LocationConflict(id=id,aspect='floor',entry_id=entry_id,text=text,quote='світла плитка',scene_id=scene,origin=origin,
+                            status=status,also=None if also is None else list(also))
+
+
+def lino_card(*conflicts,entries=()):
+    return card('kitchen',[entry('le_lino','floor','лінолеум',origin='author',scene=None),*entries],conflicts)
+
+
+def says(cards):
+    """(id, first scene, the other scenes) of every conflict."""
+    return [(x.id,x.scene_id,None if x.also is None else [s.scene_id for s in x.also]) for c in cards for x in c.conflicts]
+
+
+def rerun(cards,scene,items,watchers=None):
+    return rerun_setting(cards,scene,POS,PROSE,{'l1':'kitchen'},{},items,ids(),watchers=watchers or {})
+
+
+def test_a_new_conflict_of_the_stage_and_of_the_pass_knows_it_has_no_other_scene():
+    assert says(run([lino_card()],[item('світла плитка')]).cards)==[('lc_1','s3',[])]
+    passed=propose_setting([lino_card()],'s3',POS,{'prose':PROSE,'plan':''},{'l1':'kitchen'},{},
+                           [PlaceItem(place='l1',aspect='floor',text='світла плитка',quote='світла плитка',scene='s3')],ids())
+    assert says(passed.cards)==[('lc_1','s3',[])]
+
+
+@pytest.mark.parametrize('scene, before, after',[
+    ('s5',told('s3'),('lc_t','s3',['s5'])),
+    ('s2',told('s3'),('lc_t','s2',['s3'])),
+    ('s4',told('s2',[src('s5')]),('lc_t','s2',['s4','s5'])),
+    ('s5',told('s3',status='kept'),('lc_t','s3',[])),
+    ('s5',told('s3',also=None),('lc_t','s3',None))],
+    ids=['later','earlier leads','between','kept','unknown stays unknown'])
+def test_a_repeat_of_the_stage_adds_its_scene_in_scene_order(scene,before,after):
+    outcome=run([lino_card(before)],[item('світла плитка')],scene=scene)
+    assert (says(outcome.cards),counts(outcome))==([after],(0,1,0,0,0))
+
+
+def test_one_answer_that_says_the_conflict_twice_adds_its_scene_once():
+    outcome=run([lino_card(told('s3'))],[item('світла плитка'),item('Світла плитка.')],scene='s5')
+    assert says(outcome.cards)==[('lc_t','s3',['s5'])]
+
+
+def test_a_repeat_of_the_pass_adds_no_scene():
+    outcome=propose_setting([lino_card(told('s3'))],'s5',POS,{'prose':PROSE,'plan':''},{'l1':'kitchen'},{},
+                            [PlaceItem(place='l1',aspect='floor',text='світла плитка',quote='світла плитка',scene='s5')],ids())
+    assert says(outcome.cards)==[('lc_t','s3',[])]
+
+
+def test_a_scene_over_the_limit_makes_the_scenes_of_the_conflict_unknown():
+    positions={f'x{n}':n for n in range(22)}
+    full=told('x0',[src(f'x{n}') for n in range(1,21)])
+    outcome=apply_setting([lino_card(full)],'x21',positions,PROSE,{'l1':'kitchen'},{},[item('світла плитка')],ids())
+    assert says(outcome.cards)==[('lc_t','x0',None)]
+
+
+def test_a_conflict_its_first_scene_leaves_goes_on_with_the_next_one_and_reopens_nothing():
+    outcome=rerun([lino_card(told('s3',[src('s4',by='model',quote='друга'),src('s5')]))],'s3',[],WATCHERS)
+    left=outcome.cards[0].conflicts
+    assert [(x.id,x.scene_id,x.quote,x.origin,[s.scene_id for s in x.also]) for x in left]==[('lc_t','s4','друга','model',['s5'])]
+    assert outcome.reopened_scene_ids==[]
+
+
+def test_a_conflict_with_no_other_scene_goes_and_reopens_nothing():
+    outcome=rerun([lino_card(told('s3'))],'s3',[],WATCHERS)
+    assert (says(outcome.cards),outcome.reopened_scene_ids)==([],[])
+
+
+def test_a_scene_that_no_longer_repeats_a_conflict_leaves_it():
+    outcome=rerun([lino_card(told('s2',[src('s3'),src('s5')]))],'s3',[],WATCHERS)
+    assert (says(outcome.cards),outcome.reopened_scene_ids)==([('lc_t','s2',['s5'])],[])
+
+
+@pytest.mark.parametrize('scene',['s3','s5'])
+def test_identical_rerun_keeps_the_scenes_of_a_conflict(scene):
+    cards=[lino_card(told('s3',[src('s5',quote='світла плитка')]))]
+    assert rerun(cards,scene,[item('світла плитка')]).cards==cards
+
+
+def test_a_purged_entry_reopens_every_scene_of_its_conflicts():
+    gone=card('kitchen',[entry('e1','floor','лінолеум',scene='s1')],[told('s3',[src('s5')],entry_id='e1')])
+    outcome=rerun([gone],'s1',[])
+    assert (rows(outcome.cards),says(outcome.cards),outcome.reopened_scene_ids)==([],[],['s3','s5'])
+
+
+# ---------------------------------------------------------------- a scene that left its places (stale setting, §2)
+
+def leave(cards,scene,kept,watchers=None):
+    return leave_places(cards,scene,POS,set(kept),watchers=watchers or {})
+
+
+def test_a_scene_that_left_takes_its_entries_and_conflicts_along():
+    kitchen=lino_card(told('s3'),told('s3',origin='model',text='паркет',id='lc_p'),entries=[
+        entry('e1','furniture','диван',scene='s3'),
+        entry('e2','furniture','стіл',scene='s3',sources=[('s3','a'),('s5','b')])])
+    cards,reopened=leave([kitchen,card('hall',[entry('e9','furniture','шафа',scene='s3')])],'s3',['hall'])
+    assert rows(cards)==[('kitchen','le_lino','floor','лінолеум','author',None,[]),
+                         ('kitchen','e2','furniture','стіл','memory','s5',[('s5','b')]),
+                         ('hall','e9','furniture','шафа','memory','s3',[('s3','q')])]
+    assert (says(cards),reopened)==([],[])
+
+
+def test_what_the_author_settled_or_accepted_stays_when_the_scene_leaves():
+    accepted=entry('e1','furniture','диван',origin='model',scene='s3')
+    accepted.sources=[src('s3',by='model')]
+    edited=entry('e2','furniture','стіл',origin='author',scene='s3',sources=[('s3','q')])
+    cards=[lino_card(told('s3',status='kept'),entries=[accepted,edited,entry('e3','walls','сірі',origin='imported',scene=None)])]
+    assert leave(cards,'s3',[])==(cards,[])
+
+
+def test_a_card_merged_into_a_place_of_the_scene_is_not_left():
+    cards=[card('kitchen'),card('cuisine',[entry('e1','furniture','диван',scene='s3')],merged_into='kitchen')]
+    assert leave(cards,'s3',['kitchen'])==(cards,[])
+
+
+def test_leaving_reopens_the_scenes_of_conflicts_with_a_purged_entry_and_of_an_old_conflict():
+    purged=card('hall',[entry('e1','floor','лінолеум',scene='s3')],[told('s4',[src('s5')],entry_id='e1')])
+    old=card('kitchen',[entry('le_lino','floor','лінолеум',origin='author',scene=None)],[told('s3',also=None,id='lc_old')])
+    cards,reopened=leave([purged,old],'s3',[],{'s1':['kitchen'],'s2':['garden']})
+    assert (rows(cards),says(cards),reopened)==([('kitchen','le_lino','floor','лінолеум','author',None,[])],[],['s4','s5','s1'])
+
+
+# ---------------------------------------------------------------- a conflict no scene says any more (stale setting, §3)
+
+def live(cards,silent,watchers=None):
+    return live_conflicts(cards,POS,lambda scene_id,quote:scene_id not in silent,watchers=watchers or {})
+
+
+def test_a_conflict_whose_scenes_are_silent_goes():
+    assert [says(live([lino_card(told('s3',[src('s5')]))],silent)[0]) for silent in ({'s3','s5'},{'s3'},{'s5'},set())]==[
+        [],[('lc_t','s5',[])],[('lc_t','s3',[])],[('lc_t','s3',['s5'])]]
+
+
+def test_a_kept_and_an_imported_conflict_need_no_scene():
+    filed=LocationConflict(id='lc_f',aspect='floor',entry_id='le_lino',text='паркет',quote='підлога: паркет',origin='imported')
+    cards=[lino_card(told('s3',status='kept'),filed)]
+    assert live(cards,set(POS))==(cards,[])
+
+
+def test_a_silent_old_conflict_reopens_the_scenes_of_its_place():
+    cards,reopened=live([lino_card(told('s3',also=None))],{'s3'},{'s1':['kitchen'],'s2':['hall'],'s3':['kitchen']})
+    assert (says(cards),reopened)==([],['s1'])

@@ -1,3 +1,5 @@
+import json
+
 import pytest
 from pydantic import ValidationError
 
@@ -285,3 +287,9 @@ def test_ancestor_general_goes_before_own_general_that_comes_later():
 def test_ancestor_general_goes_before_ancestor_other_entry_that_comes_later():
     rows=[('Дім',[e('general','а'*1995),e('walls','сірі')]),('Дім / кухня',[e('floor','плитка')])]
     assert location_lines(rows,'uk')==['— Дім','  · стіни: сірі','— Дім / кухня','  · покриття підлоги: плитка',MORE_1]
+
+
+def test_scenes_of_a_conflict_are_written_only_when_known():
+    fields=dict(id='lc',aspect='floor',entry_id='e',text='плитка',quote='q',scene_id='s1',origin='memory')
+    assert 'also' not in json.loads(LocationConflict(**fields).model_dump_json())
+    assert json.loads(LocationConflict(**fields,also=[]).model_dump_json())['also']==[]
