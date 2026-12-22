@@ -161,20 +161,23 @@ test.describe('view a version',()=>{
 test.describe('a history action answered after another scene was chosen',()=>{
   test.afterEach(async({request})=>{await request.post('/test-build-edition',{data:{edition:'full'}})});
   const brief={objective:'Лєра повертається до парку',beats:['Вечір'],constraints:[],proposed_changes:[],introduced:[]};
-  async function start(page,request,{kind='prose',edition='full'}={}){
+  const saveBrief=async(request,id)=>post(request,`/api/scenes/${id}/brief`,{text:JSON.stringify(brief),expected_revision:(await sceneOf(request,id)).revision,source_brief_id:null});
+  // Two scenes; the history of the first one stands on its current version of `kind`. `prepare` runs before the page.
+  const nothing=async()=>{};
+  async function start(page,request,{kind='prose',edition='full',prepare=nothing,after=nothing}={}){
     await post(request,'/test-build-edition',{edition});
     const f=await post(request,'/test-fixture');await addScene(request,f);
-    if(kind==='brief')await post(request,`/api/scenes/${f.scene_id}/brief`,{text:JSON.stringify(brief),expected_revision:(await sceneOf(request,f.scene_id)).revision,source_brief_id:null});
+    await prepare(request,f.scene_id);
     const old=(await sceneOf(request,f.scene_id)).heads[kind];
-    if(edition==='store')await save(request,f.scene_id,'prose','Нова проза.');
+    await after(request,f.scene_id);
     await open(page,f,'prose');await historyOf(page,old);
     return {f};
   }
-  const confirmIf={full:async()=>{},store:confirm};
+  const newerProse=(request,id)=>save(request,id,'prose','Нова проза.');
   const secondScene=async page=>{await chooseScene(page,1);await opened(page,'plan')};
-  for(const [path,name,kind] of [['select-version','Зробити поточною прозою','prose'],['accept-brief','Прийняти завдання','brief'],['accept-draft','Прийняти чернетку','draft']]){
+  for(const [path,name,kind,prepare] of [['select-version','Зробити поточною прозою','prose',nothing],['accept-brief','Прийняти завдання','brief',saveBrief],['accept-draft','Прийняти чернетку','draft',nothing]]){
     test(`${path}: the text typed in the second scene is saved there`,async({page,request})=>{
-      const {f}=await start(page,request,{kind}),answer=await hold(page,`**/api/scenes/*/${path}`);
+      const {f}=await start(page,request,{kind,prepare}),answer=await hold(page,`**/api/scenes/*/${path}`);
       await historyButton(page,name).click();await answer.hit;
       await secondScene(page);await type(page);await answer.release();
       expect(await inEditor(page)).toMatchObject({scene:'Друга сцена',mode:'plan',dirty:true});
@@ -185,20 +188,20 @@ test.describe('a history action answered after another scene was chosen',()=>{
       expect(beats).toEqual([first,plan]);
     });
   }
-  for(const [edition,name] of [['full','Порівняти з чернеткою'],['store','Порівняти з поточним текстом']]){
+  for(const [edition,name,after] of [['full','Порівняти з чернеткою',nothing],['store','Порівняти з поточним текстом',newerProse]]){
     test(`«${name}» draws nothing in the history of the second scene`,async({page,request})=>{
-      await start(page,request,{edition});const answer=await hold(page,'**/api/versions/compare?*');
+      await start(page,request,{edition,after});const answer=await hold(page,'**/api/versions/compare?*');
       await historyButton(page,name).click();await answer.hit;await secondScene(page);await answer.release();
       expect((await inEditor(page)).scene).toBe('Друга сцена');
       await expect(page.locator('#version-panel .comparison')).toHaveCount(0);
     });
   }
-  for(const [edition,name,path] of [['full','Зробити поточною прозою','select-version'],['store','Повернути цю версію','prose']]){
+  for(const [edition,name,path,after,agree] of [['full','Зробити поточною прозою','select-version',nothing,nothing],['store','Повернути цю версію','prose',newerProse,confirm]]){
     test(`«${name}»: the second scene chosen while the book is read again keeps its plan`,async({page,request})=>{
-      const {f}=await start(page,request,{edition}),read=await hold(page,`**/api/stories/${f.story_id}`);
+      const {f}=await start(page,request,{edition,after}),read=await hold(page,`**/api/stories/${f.story_id}`);
       const done=page.waitForResponse(`**/api/scenes/*/${path}`);
       await historyButton(page,name).click();
-      await confirmIf[edition](page);
+      await agree(page);
       await done;await read.hit;await secondScene(page);await read.release();
       expect(await inEditor(page)).toMatchObject({scene:'Друга сцена',mode:'plan'});
     });
