@@ -99,7 +99,7 @@ def find_repeats(texts, names, language: str, dismissed: dict[str, set[str]]) ->
     place of a shorter one, also when the author dismissed it: a part of it must not come back instead."""
     if language not in LANGUAGES:
         return {}
-    is_name, stop = _name_test(names), STOP[language]
+    is_name, stop = _name_test(names), STOP['uk'] | STOP['en']  # a scene may be written in the other language
     known = {}
 
     def counts(word):

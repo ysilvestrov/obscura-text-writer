@@ -82,7 +82,6 @@ def test_an_unknown_scene_or_story_is_not_found(api):
     configure(app, story, 'literary', role())
     assert client.get(f'/api/stories/{story.id}/literary-review/preview', params={'scene_id': 'none'}).status_code == 404
     assert client.get('/api/stories/none/literary-review/preview', params={'scene_id': scenes[0].id}).status_code == 404
-    assert client.get(f'/api/stories/{story.id}/literary-review/preview').status_code == 422
 
 
 @pytest.mark.req('LITERARY-EDITOR')
@@ -135,3 +134,30 @@ def test_the_bridge_cannot_start_the_review_yet(api):
     refused = client.post('/api/runs', json=body_of(story, scenes[1], shown['plan_fingerprint']), headers={BRIDGE_HEADER: 'mcp'})
     assert refused.status_code == 403
     assert client.get(f'/api/stories/{story.id}/runs').json()['runs'] == []
+
+
+@pytest.mark.req('LITERARY-EDITOR')
+def test_the_preview_of_the_book_takes_the_choices_of_the_dialog(api):
+    client, app, story, scenes = api
+    configure(app, story, 'literary', role())
+    url = f'/api/stories/{story.id}/literary-review/preview'
+    shown = {name: client.get(url, params=params).json() for name, params in {
+        'default': {}, 'book': {'reading': 'book'}, 'repeats': {'scope': 'repeats'}, 'last': {'scene_id': scenes[1].id, 'overview': 'true'}}.items()}
+    assert {name: (plan['reading'], plan['calls'], plan['scope']) for name, plan in shown.items()} == {
+        'default': ('scenes', 2, 'all'), 'book': ('book', 1, 'all'), 'repeats': (None, 0, 'repeats'), 'last': (None, 1, 'all')}
+    assert [client.get(url, params=params).status_code for params in ({'reading': 'all'}, {'scope': 'notes'})] == [422, 422]
+
+
+@pytest.mark.req('LITERARY-EDITOR')
+def test_only_repeats_ask_neither_the_catalog_nor_the_price(api):
+    client, app, story, scenes = api
+
+    def fail(_settings):
+        raise AssertionError('the catalog was asked')
+    app.state.catalog_client_factory = fail
+    configure(app, story, 'writer', RoleSettings(provider=ProviderSettings(provider='openrouter', model='w')))
+    shown = preview(client, story, scenes[1], scope='repeats').json()
+    assert (shown['ready'], shown['calls'], stored_limits(app.state.repo, ProviderSettings(provider='openrouter', model='w'))) == (True, 0, None)
+    body = body_of(story, scenes[1], shown['plan_fingerprint'])
+    body['request']['literary_scope'] = 'repeats'
+    assert client.post('/api/runs', json=body).status_code == 200

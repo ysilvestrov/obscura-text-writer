@@ -95,6 +95,9 @@ class RoleVariant(DomainModel):
         return self
 
 
+LITERARY_READING_ONLY = 'Спосіб читання книги належить лише Літературному редактору'
+
+
 class RoleSettings(DomainModel):
     provider: ProviderSettings
     future_plan_mode: Literal['all','next_n','current'] = 'all'
@@ -114,6 +117,8 @@ class RoleSettings(DomainModel):
     classification: ClassificationSettings | None = None
     stop_sequences: list[Annotated[str,Field(min_length=1,max_length=200)]] = Field(default_factory=list,max_length=4)
     low_rating_variant: RoleVariant | None = None
+    # Literary editor only: how a run over the book reads it unless the author chooses in the dialog. Not written by default.
+    literary_reading: Literal['scenes','book'] = Field(default='scenes',exclude_if=lambda value: value=='scenes')
 
     @field_validator('stage_prompt_version_ids')
     @classmethod

@@ -31,6 +31,7 @@ def left(repo, scene):
 THREE = ('Кіт спав.', 'Дощ ішов.', 'Лампа горіла.')
 
 
+@pytest.mark.req('LITERARY-EDITOR')
 def test_a_note_stands_at_every_quote_and_is_counted_once(tmp_path):
     repo, story, scenes = book(tmp_path, *THREE)
     before = status(repo, story)
@@ -43,6 +44,7 @@ def test_a_note_stands_at_every_quote_and_is_counted_once(tmp_path):
     assert status(repo, story) == before and check_integrity(tmp_path).issues == []
 
 
+@pytest.mark.req('LITERARY-EDITOR')
 def test_a_review_of_one_scene_writes_only_there(tmp_path):
     repo, story, scenes = book(tmp_path, *THREE)
     result = review(repo, story, scenes[2], [note((3, 'Лампа'), (1, 'Кіт')), note((1, 'Кіт'), title='Б')], spread=False)
@@ -50,6 +52,7 @@ def test_a_review_of_one_scene_writes_only_there(tmp_path):
     assert (left(repo, scenes[0]), len(left(repo, scenes[2]))) == (None, 1)
 
 
+@pytest.mark.req('LITERARY-EDITOR')
 @pytest.mark.parametrize('spread', [True, False])
 def test_a_new_review_takes_its_old_notes_out_of_every_scene(tmp_path, spread):
     repo, story, scenes = book(tmp_path, *THREE)
@@ -64,6 +67,7 @@ def test_a_new_review_takes_its_old_notes_out_of_every_scene(tmp_path, spread):
     assert left(repo, scenes[0]) == [('Кіт спав', [('note', 'Друга')])]
 
 
+@pytest.mark.req('LITERARY-EDITOR')
 def test_old_notes_leave_a_draft_older_than_the_prose_without_a_copy(tmp_path):
     repo, story, scenes = book(tmp_path, *THREE)
     review(repo, story, scenes[2], [note((3, 'Лампа'), (1, 'Кіт'))])
@@ -73,6 +77,7 @@ def test_old_notes_leave_a_draft_older_than_the_prose_without_a_copy(tmp_path):
     assert (left(repo, scenes[0]), repo.get_scene(scenes[0].id).heads['draft']) == ([], head)
 
 
+@pytest.mark.req('LITERARY-EDITOR')
 @pytest.mark.parametrize('what', ['proposal', 'outline'])
 def test_a_quoted_scene_that_is_not_reviewed_keeps_its_quote_in_the_text(tmp_path, what):
     repo, story, scenes = book(tmp_path, *THREE)
@@ -84,6 +89,7 @@ def test_a_quoted_scene_that_is_not_reviewed_keeps_its_quote_in_the_text(tmp_pat
     assert 'сцена 1 — „Кіт“' in repo.get_comment_set(scenes[2].id).comments[0].instruction
 
 
+@pytest.mark.req('LITERARY-EDITOR')
 def test_a_note_only_on_a_blocked_scene_is_shown_in_the_summary(tmp_path):
     repo, story, scenes = book(tmp_path, *THREE)
     proposal(repo, story, scenes[0], 'edit', {'editor_import': {'x': 1}})
@@ -91,6 +97,7 @@ def test_a_note_only_on_a_blocked_scene_is_shown_in_the_summary(tmp_path):
     assert (result.placed, [(u.reason, u.scene) for u in result.unplaced]) == (0, [('blocked', 1)])
 
 
+@pytest.mark.req('LITERARY-EDITOR')
 def test_a_note_that_quotes_a_changed_scene_stands_nowhere(tmp_path):
     repo, story, scenes = book(tmp_path, *THREE)
     result = review(repo, story, scenes[2], [note((3, 'Лампа'), (1, 'Кіт'))], before=lambda: prose(repo, scenes[0].id, 'Кіт спав. Дощ.'))
@@ -101,6 +108,7 @@ def test_a_note_that_quotes_a_changed_scene_stands_nowhere(tmp_path):
 REPEATED = ('Лампа тихо горіла. Кіт.', 'Дощ. Лампа тихо горіла.', 'Лампа тихо горіла. Ніч.')
 
 
+@pytest.mark.req('LITERARY-EDITOR')
 def test_repeats_come_with_a_review_and_a_new_one_replaces_them(tmp_path):
     repo, story, scenes = book(tmp_path, *REPEATED)
     result = review(repo, story, scenes[1], [note((2, 'Дощ'), title='А')])
@@ -112,6 +120,7 @@ def test_repeats_come_with_a_review_and_a_new_one_replaces_them(tmp_path):
     assert repo.get_comment_set(scenes[1].id).comments[0].instruction == 'Повтор: „Лампа тихо горіла“ — ще в сцені 1'
 
 
+@pytest.mark.req('LITERARY-EDITOR')
 def test_a_dismissed_repeat_stays_out_of_its_scene_only(tmp_path):
     repo, story, scenes = book(tmp_path, *REPEATED)
     apply_repeats(repo, story.id, scenes[1].id)
@@ -120,6 +129,7 @@ def test_a_dismissed_repeat_stays_out_of_its_scene_only(tmp_path):
     assert [apply_repeats(repo, story.id, scene.id).repeats for scene in scenes[1:]] == [0, 1]
 
 
+@pytest.mark.req('LITERARY-EDITOR')
 def test_only_repeats_leave_the_notes_and_the_author_alone_and_write_once(tmp_path):
     repo, story, scenes = book(tmp_path, *REPEATED)
     draft(repo, scenes[1].id, REPEATED[1])
@@ -131,6 +141,7 @@ def test_only_repeats_leave_the_notes_and_the_author_alone_and_write_once(tmp_pa
     assert sorted(quote for quote, _ in left(repo, scenes[1])) == ['Дощ', 'горіла', 'тихо']
 
 
+@pytest.mark.req('LITERARY-EDITOR')
 def test_names_of_the_cards_do_not_make_a_repeat(tmp_path):
     from storygen.characters.service import save_character_material
     repo, story, scenes = book(tmp_path, 'Олена дала Гнатові чашку.', 'Олена дала Гнатові чашку.')
@@ -140,6 +151,7 @@ def test_names_of_the_cards_do_not_make_a_repeat(tmp_path):
     assert (apply_repeats(repo, story.id, scenes[1].id).repeats, left(repo, scenes[1])) == (0, [])
 
 
+@pytest.mark.req('LITERARY-EDITOR')
 def test_a_whole_book_review_writes_every_scene(tmp_path):
     repo, story, scenes = book(tmp_path, *REPEATED)
     review(repo, story, scenes[1], [note((2, 'Дощ'), title='По сценах')])
@@ -157,6 +169,7 @@ def test_a_whole_book_review_writes_every_scene(tmp_path):
     assert check_integrity(tmp_path).issues == []
 
 
+@pytest.mark.req('LITERARY-EDITOR')
 def test_a_scene_changed_during_the_whole_book_review_gets_nothing_and_the_rest_do(tmp_path):
     repo, story, scenes = book(tmp_path, *THREE)
     result = whole(repo, story, scenes, [note((1, 'Кіт'), title='А'), note((2, 'Дощ'), title='Б')],
@@ -165,6 +178,7 @@ def test_a_scene_changed_during_the_whole_book_review_gets_nothing_and_the_rest_
     assert [left(repo, scene) for scene in scenes] == [None, [('Дощ', [('note', 'Б')])], None]
 
 
+@pytest.mark.req('LITERARY-EDITOR')
 def test_a_comment_the_author_adds_during_the_whole_book_review_stays(tmp_path):
     repo, story, scenes = book(tmp_path, *THREE)
     draft(repo, scenes[0].id, THREE[0])
@@ -172,6 +186,7 @@ def test_a_comment_the_author_adds_during_the_whole_book_review_stays(tmp_path):
     assert (result.placed, [quote for quote, _ in left(repo, scenes[0])]) == (1, ['Кіт', 'спав'])
 
 
+@pytest.mark.req('LITERARY-EDITOR')
 @pytest.mark.parametrize('spread', [True, False])
 def test_another_scene_changed_at_the_moment_of_writing_does_not_undo_the_review(tmp_path, monkeypatch, spread):
     repo, story, scenes = book(tmp_path, *THREE)
@@ -192,6 +207,7 @@ def test_another_scene_changed_at_the_moment_of_writing_does_not_undo_the_review
     assert check_integrity(tmp_path).issues == []
 
 
+@pytest.mark.req('LITERARY-EDITOR')
 def test_the_whole_book_review_leaves_a_blocked_scene_alone(tmp_path):
     repo, story, scenes = book(tmp_path, *REPEATED)
     proposal(repo, story, scenes[1], 'edit', {'editor_import': {'x': 1}})
@@ -200,6 +216,7 @@ def test_the_whole_book_review_leaves_a_blocked_scene_alone(tmp_path):
     assert left(repo, scenes[1]) is None
 
 
+@pytest.mark.req('LITERARY-EDITOR')
 def test_an_english_book_names_its_repeats_in_english(tmp_path):
     repo, story, scenes = book(tmp_path, 'She sat on the old wooden bed.', 'She sat on the old wooden bed.', language='en')
     assert apply_repeats(repo, story.id, scenes[1].id).repeats == 1

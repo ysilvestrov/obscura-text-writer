@@ -229,6 +229,7 @@ def repeats(target, *phrases, scenes=(2, 8)):
     return Repeats([Repeat(find_whole(parts, phrase)[0], quote_key(phrase), scenes) for phrase in phrases])
 
 
+@pytest.mark.req('LITERARY-EDITOR')
 @pytest.mark.parametrize('language, scenes, text', [
     ('uk', (2, 8), 'Повтор: „сіла на край“ — ще в сценах 2, 8'),
     ('uk', (2,), 'Повтор: „сіла на край“ — ще в сцені 2'),
@@ -244,6 +245,7 @@ def test_a_repeat_becomes_a_comment(language, scenes, text):
                                       origin_scene_id='s1', reading='scene')]
 
 
+@pytest.mark.req('LITERARY-EDITOR')
 def test_a_repeat_on_a_note_joins_its_comment_and_on_the_author_takes_the_free_part():
     target = scene('Вона сіла на край ліжка. Кіт тихо спав.')
     result = place(target, [note('край ліжка')], author=[author(target, 'Кіт')], repeats=repeats(target, 'сіла на край', 'Кіт тихо спав'))
@@ -253,6 +255,7 @@ def test_a_repeat_on_a_note_joins_its_comment_and_on_the_author_takes_the_free_p
     assert (quotes(whole), whole.repeats, whole.repeats_dropped) == (['Кіт тихо спав'], 0, 0)
 
 
+@pytest.mark.req('LITERARY-EDITOR')
 def test_the_limit_of_comments_drops_repeats_before_notes():
     target = scene(' '.join(f'слово{n:03}' for n in range(102)))
     own = [author(target, f'слово{n:03}', id=f'a{n}') for n in range(99)]
@@ -260,6 +263,7 @@ def test_the_limit_of_comments_drops_repeats_before_notes():
     assert (result.placed, result.dropped, result.repeats, result.repeats_dropped, len(result.comments)) == (1, 0, 0, 2, 100)
 
 
+@pytest.mark.req('LITERARY-EDITOR')
 def test_a_note_of_another_scene_keeps_its_origin_and_a_book_note_takes_the_scene_of_its_first_quote():
     target, other = scene('Кіт спав.', 1), scene('Лампа горіла.', 2)
     given = [note((2, 'Лампа горіла'), (1, 'Кіт спав'))]
@@ -269,6 +273,7 @@ def test_a_note_of_another_scene_keeps_its_origin_and_a_book_note_takes_the_scen
     assert (book.comments[0].marks[0].origin_scene_id, book.comments[0].marks[0].reading) == ('s2', 'book')
 
 
+@pytest.mark.req('LITERARY-EDITOR')
 def test_the_fate_of_a_note_over_several_scenes_is_its_best_one():
     first, second = scene('Кіт спав.', 1), scene('Лампа горіла.', 2)
     dismissed = [DismissedNote(kind='note', key=quote_key('Кіт спав'), quote='Кіт спав', title='x')]

@@ -1,12 +1,12 @@
-"""LITERARY-EDITOR: the preview of a review of one scene — what is read, the model, the cost and the plan fingerprint.
+"""LITERARY-EDITOR: the preview of a review of a scene or the book — what is read, the model, the cost, the plan fingerprint.
 
 Read-only: nothing is written and no model is called. The same plan is the readiness of a `literary` run."""
 import hashlib
 import json
 
 from .context import ContextOverflow
-from .literary_context import build_literary_context
-from .literary_material import skip_reason
+from .literary_context import build_book_context, build_literary_context
+from .literary_material import skip_reason, working_text
 from .literary_settings import NO_ROLE, literary_role
 
 PLAN_CHANGED = 'План літературного редагування змінився; перегляньте знову'
@@ -15,37 +15,39 @@ DONE = 'Літературне редагування завершено; зап
 SCENE_CHANGED = 'Текст змінено після перегляду; запустіть перевірку знову'
 MODEL_CHANGED = 'Модель або ліміт Літературного редактора змінено після вашої згоди; відновіть запуск, щоб погодити нові'
 BIBLE = 'Книгу світу Літературний редактор не перевіряє'
+NOTHING = 'У творі немає сцен, які можна перевірити'
+BOOK_ADVICE = 'Оберіть читання «По сценах» або збільште межі ролі.'
+BOOK = 'book'  # the step of a run that reads the whole book by one request; other steps are scene ids
 TYPICAL_OUTPUT = 20_000
 
 
-def _cost(repo, context) -> dict:
-    """The bound is what the budget reserves for the call (`providers/accounting.py`); local models have no price."""
+def _cost(repo, settings, contexts) -> dict:
+    """The bound is what the budget reserves for the calls (`providers/accounting.py`); local models have no price."""
     from ..token_budget.core import measure
     from .audit_cost import CLOUD, INPUT_OVERHEAD, current_tariff, usd
     result = {'per_call_usd': None, 'total_usd': None, 'typical_usd': None, 'reason': None}
-    settings = context.settings
+    if settings is None or settings.provider.provider not in CLOUD:
+        return result
     provider = settings.provider
-    if provider.provider not in CLOUD:
-        return result
     tariff, result['reason'] = current_tariff(repo, settings)
-    if tariff is None:
+    if tariff is None or not contexts:
         return result
-    body = measure(provider.provider, provider.base_url, context.api_request)['body_bytes']
-    bound = tariff.price(body + INPUT_OVERHEAD, settings.max_output_tokens)
-    typical = tariff.price(context.estimated_tokens, min(TYPICAL_OUTPUT, settings.max_output_tokens))
-    return {**result, 'per_call_usd': usd(bound), 'total_usd': usd(bound), 'typical_usd': usd(min(typical, bound))}
+    bounds = [tariff.price(measure(provider.provider, provider.base_url, context.api_request)['body_bytes'] + INPUT_OVERHEAD,
+                           settings.max_output_tokens) for context in contexts]
+    typical = [tariff.price(context.estimated_tokens, min(TYPICAL_OUTPUT, settings.max_output_tokens)) for context in contexts]
+    return {**result, 'per_call_usd': usd(max(bounds)), 'total_usd': usd(sum(bounds)), 'typical_usd': usd(sum(map(min, typical, bounds)))}
 
 
-def _refusal(repo, view, story, context) -> str | None:
+def _refusal(repo, view, story, settings, contexts) -> str | None:
     from ..characters.extract_plan import NO_BUDGET_LIMIT
     from ..providers.policy import ModelPolicyBlocked, request_rating
     from .audit_cost import CLOUD
     from .readiness import _check_model_policy
-    provider = context.settings.provider
-    if provider.provider in CLOUD and repo.billing('summary', scope='story:' + story.id)['limit_nanos'] is None:
+    if settings.provider.provider in CLOUD and repo.billing('summary', scope='story:' + story.id)['limit_nanos'] is None:
         return NO_BUDGET_LIMIT
-    try:  # MODEL-003/004: the check the call makes, over every scene the request carries
-        _check_model_policy(repo, 'literary', provider, request_rating(view, story, [row[0] for row in texts_of(context)]))
+    read = list(dict.fromkeys(row[0] for context in contexts for row in texts_of(context)))
+    try:  # MODEL-003/004: the check the calls make, over every scene the requests carry
+        _check_model_policy(repo, 'literary', settings.provider, request_rating(view, story, read))
     except ModelPolicyBlocked as blocked:
         return str(blocked)
     return None
@@ -56,58 +58,120 @@ def texts_of(context) -> list[list]:
     return json.loads(context.fragments['literary_texts'])
 
 
-def literary_plan(repo, story_id: str, scene_id: str, source=None, view=None) -> dict:
+def versions_of(context) -> dict[str, str]:
+    return {scene_id: version_id for scene_id, _, version_id in texts_of(context)}
+
+
+def _attempt(build) -> tuple:
+    """(context, None), or (None, the reason) over the limits or by the rating of a scene."""
+    try:
+        return build(), None
+    except (ContextOverflow, ValueError) as error:
+        return None, str(error)
+
+
+def literary_plan(repo, story_id: str, scene_id: str | None = None, source=None, *, scope='all', reading=None, overview=False,
+                  pending=None, view=None) -> dict:
+    """The review of a scene, or of the book without `scene_id`. `pending` — only these steps are left of a queued run.
+
+    `overview` asks for the overview of the book after the scenes; it is included when it is offered and fits."""
     from ..characters.extract_plan import _tariff
     view = view if view is not None else repo.context_view(story_id)
     story = view.get_story(story_id)
-    settings = literary_role(repo, story_id)
-    result = {'ready': False, 'reason': None, 'scenes': [], 'skipped': [], 'model': None, 'calls': 0,
-              'cost': {'per_call_usd': None, 'total_usd': None, 'typical_usd': None, 'reason': None}, 'plan_fingerprint': None}
-    if settings is None:
-        result['reason'] = NO_ROLE
-        return result
-    provider = settings.provider
-    result['model'] = {'provider': provider.provider, 'model': provider.model}
-    scene = next((item for item in view.list_scenes(story_id) if item.id == scene_id), None)
-    if scene is None:
+    scenes = sorted(view.list_scenes(story_id), key=lambda scene: scene.position)
+    chosen = [scene for scene in scenes if scene_id is None or scene.id == scene_id]
+    if scene_id is not None and not chosen:
         raise KeyError(scene_id)
-    reason, context = BIBLE if story.series_bible else skip_reason(repo, view, scene, source), None
-    if reason is None:
-        try:
-            context = build_literary_context(repo, scene_id, settings, source=source, view=view)
-        except (ContextOverflow, ValueError) as error:  # over the limits, or the rating of a scene
-            reason = str(error)
-    if reason is not None:
-        result.update(reason=reason, skipped=[{'scene_id': scene_id, 'reason': reason}])
+    with_model = scope == 'all'
+    settings = literary_role(repo, story_id) if with_model else None
+    result = {'ready': False, 'reason': None, 'scope': scope, 'reading': None, 'scenes': [], 'skipped': [], 'model': None, 'calls': 0,
+              'overview': {'offered': False, 'included': False, 'reason': None},
+              'cost': {'per_call_usd': None, 'total_usd': None, 'typical_usd': None, 'reason': None}, 'versions': {}, 'plan_fingerprint': None}
+    if with_model:
+        if settings is None:
+            result['reason'] = NO_ROLE
+            return result
+        result['model'] = {'provider': settings.provider.provider, 'model': settings.provider.model}
+        if scene_id is None:
+            result['reading'] = reading or settings.literary_reading
+    if story.series_bible:
+        result.update(reason=BIBLE, skipped=[{'scene_id': scene.id, 'reason': BIBLE} for scene in chosen])
         return result
-    texts = texts_of(context)
-    head = 'draft' if scene.heads.get('draft') == texts[-1][2] else 'prose'
-    result.update(calls=1, cost=_cost(repo, context), reason=_refusal(repo, view, story, context), scenes=[
-        {'scene_id': scene_id, 'source': head, 'dropped': int(context.fragments['literary_dropped']), 'texts': texts}])
+    whole = result['reading'] == 'book'
+    contexts = []
+    for scene in chosen:
+        if pending is not None and not whole and scene.id not in pending:
+            continue
+        reason, context = skip_reason(repo, view, scene, source), None
+        if reason is None and with_model and not whole:
+            context, reason = _attempt(lambda: build_literary_context(repo, scene.id, settings, source=source, view=view))
+        if reason is not None:
+            result['skipped'].append({'scene_id': scene.id, 'reason': reason})
+            continue
+        text = working_text(view, scene, source)
+        if context is not None:
+            contexts.append(context)
+        result['scenes'].append({'scene_id': scene.id, 'source': text.head, 'dropped': int(context.fragments['literary_dropped']) if context else 0})
+        # A review of one scene is agreed on with all it reads; in a run over the book the author may go on with other scenes.
+        result['versions'].update(versions_of(context) if context is not None and scene_id is not None else {scene.id: text.version_id})
+    if whole and result['scenes']:
+        context, reason = _attempt(lambda: build_book_context(repo, story_id, settings, view=view))
+        if context is None:
+            result.update(reason=f'{reason} {BOOK_ADVICE}', scenes=[])
+            return result
+        contexts.append(context)
+    elif with_model and not whole:
+        finished = len(scenes) > 1 and all(working_text(view, scene) for scene in scenes)
+        offered = finished and (scene_id is None or scene_id == scenes[-1].id)
+        result['overview']['offered'] = offered
+        if (offered and overview) if pending is None else BOOK in pending:
+            context, result['overview']['reason'] = _attempt(lambda: build_book_context(repo, story_id, settings, known=True, view=view))
+            if context is not None:
+                result['overview']['included'] = True
+                contexts.append(context)
+    if not result['scenes'] and not (pending is not None and contexts):
+        result.update(reason=NOTHING if scene_id is None or not result['skipped'] else result['skipped'][0]['reason'], calls=0)
+        return result
+    result.update(calls=len(contexts), cost=_cost(repo, settings, contexts),
+                  reason=_refusal(repo, view, story, settings, contexts) if with_model else None)
     result['ready'] = result['reason'] is None
-    notes = repo.get_comment_set(scene_id)
-    payload = {'request': context.fingerprint, 'comments': notes.revision if notes else 0, 'base_url': provider.base_url,
-               'provider': result['model'], 'tariff': _tariff(repo, settings),
-               'budget_limit_nanos': repo.billing('summary', scope='story:' + story_id)['limit_nanos']}
+    notes = repo.get_comment_set(scene_id) if scene_id is not None else None
+    payload = {'requests': [context.fingerprint for context in contexts], 'versions': result['versions'], 'scope': scope,
+               'reading': result['reading'], 'comments': notes.revision if notes else 0}
+    if with_model:
+        payload.update(base_url=settings.provider.base_url, provider=result['model'], tariff=_tariff(repo, settings),
+                       budget_limit_nanos=repo.billing('summary', scope='story:' + story_id)['limit_nanos'])
     result['plan_fingerprint'] = hashlib.sha256(json.dumps(payload, sort_keys=True, ensure_ascii=False).encode('utf-8')).hexdigest()
     return result
 
 
 def readiness(repo, request, view=None, checkpoint=None) -> dict:
-    """The readiness shape of the queue over the plan; a resume with nothing left to read only ends the run."""
-    plan = literary_plan(repo, request.story_id, request.scene_id, request.literary_source, view)
-    if checkpoint is not None and not checkpoint['pending']:
+    """The readiness shape of the queue over the plan; a resume counts only the steps left, and with none it ends the run."""
+    pending = checkpoint['pending'] if checkpoint is not None else None
+    plan = literary_plan(repo, request.story_id, request.scene_id, request.literary_source, scope=request.literary_scope,
+                         reading=request.literary_reading, overview=request.literary_overview, pending=pending, view=view)
+    # Nothing left that can be read: the run still names the reasons in its summary.
+    if checkpoint is not None and (not pending or plan['reason'] == NOTHING):
         plan.update(ready=True, reason=None, calls=0)
     return {**plan, 'roles': {'literary': plan['model']} if plan['model'] else {}, 'evaluator': None, 'warnings': []}
 
 
-def executor_of(settings) -> list:
-    """What the author agrees to pay for: the model and the output limit of its price."""
+def executor_of(settings) -> list | None:
+    """What the author agrees to pay for: the model and the output limit of its price; None without a model."""
+    if settings is None:
+        return None
     provider = settings.provider
     return [provider.provider, provider.base_url, provider.model, settings.max_output_tokens]
 
 
-def first_checkpoint(repo, story_id: str, plan: dict) -> dict:
-    """What a queued run pins: the scene to read, the versions the author saw in the preview and the executor."""
-    return {'phase': 'reading', 'executor': executor_of(literary_role(repo, story_id)), 'pending': [item['scene_id'] for item in plan['scenes']], 'results': [],
-            'texts': {item['scene_id']: item['texts'] for item in plan['scenes']}}
+def executor_now(repo, request) -> list | None:
+    return executor_of(literary_role(repo, request.story_id)) if request.literary_scope == 'all' else None
+
+
+def first_checkpoint(repo, request, plan: dict) -> dict:
+    """What a queued run pins: its steps, the versions the author saw in the preview and the executor."""
+    steps = [] if plan['reading'] == 'book' else [item['scene_id'] for item in plan['scenes']]
+    if plan['reading'] == 'book' or plan['overview']['included']:
+        steps.append(BOOK)
+    return {'phase': 'reading', 'executor': executor_now(repo, request), 'reading': plan['reading'], 'pending': steps,
+            'versions': plan['versions'], 'results': []}

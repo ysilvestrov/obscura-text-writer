@@ -1,5 +1,5 @@
 from ..domain import RevisionConflict, VersionRef
-from ..providers.models import RoleSettings
+from ..providers.models import LITERARY_READING_ONLY, RoleSettings
 
 from ..roles import ROLE_SET, ROLE_STAGE
 
@@ -30,6 +30,8 @@ def write_roles_in_transaction(repo,db,story_id,settings):
     for role, item in settings.items():
         if item.stage_prompt_version_ids and role!='auditor':
             raise ValueError('Окремі промпти етапів належать лише Ревізору')
+        if item.literary_reading!='scenes' and role!='literary':
+            raise ValueError(LITERARY_READING_ONLY)
         for id in [item.prompt_version_id, item.prepare_prompt_version_id, *item.stage_prompt_version_ids.values()]:
             if id:
                 ref = repo._get(db, 'versions', id, VersionRef)
