@@ -7,6 +7,8 @@ from fastapi.testclient import TestClient
 from storygen.application.settings import AppSettings
 from storygen.authoring.blueprints import save_role_settings
 from storygen.generation.literary_material import NO_TEXT
+from storygen.application.chat_stages import STALE_TASK
+from storygen.generation.literary_output import SCHEMA_MISMATCH
 from storygen.generation.literary_plan import BIBLE, PLAN_CHANGED, literary_plan
 from storygen.generation.literary_settings import literary_role, stored_limits
 from storygen.providers.models import ProviderSettings, RoleSettings
@@ -127,13 +129,14 @@ def test_the_run_starts_with_the_fingerprint_of_the_preview_only(api):
 
 
 @pytest.mark.req('LITERARY-EDITOR')
-def test_the_bridge_cannot_start_the_review_yet(api):
+def test_the_bridge_starts_the_review_with_the_plan_of_the_preview(api):
     client, app, story, scenes = api
     configure(app, story, 'literary', role())
     shown = preview(client, story, scenes[1]).json()
-    refused = client.post('/api/runs', json=body_of(story, scenes[1], shown['plan_fingerprint']), headers={BRIDGE_HEADER: 'mcp'})
-    assert refused.status_code == 403
-    assert client.get(f'/api/stories/{story.id}/runs').json()['runs'] == []
+    old, now = (client.post('/api/runs', json=body_of(story, scenes[1], fingerprint), headers={BRIDGE_HEADER: 'mcp'})
+                for fingerprint in ('a' * 64, shown['plan_fingerprint']))
+    assert (old.status_code, old.json()['detail'], now.status_code) == (409, PLAN_CHANGED, 200)
+    assert [run['id'] for run in client.get(f'/api/stories/{story.id}/runs').json()['runs']] == [now.json()['id']]
 
 
 @pytest.mark.req('LITERARY-EDITOR')
@@ -161,3 +164,38 @@ def test_only_repeats_ask_neither_the_catalog_nor_the_price(api):
     body = body_of(story, scenes[1], shown['plan_fingerprint'])
     body['request']['literary_scope'] = 'repeats'
     assert client.post('/api/runs', json=body).status_code == 200
+
+
+@pytest.mark.req('LITERARY-EDITOR')
+@pytest.mark.parametrize('mode', ['chat', 'obscura', 'author'])
+def test_a_chat_reviews_a_scene_in_every_writing_mode(api, mode):
+    client, app, story, scenes = api
+    revision = app.state.repo.get_story(story.id).revision
+    client.put(f'/api/stories/{story.id}/writing-mode', json={'writing_mode': mode, 'expected_revision': revision})
+    client.headers[BRIDGE_HEADER] = 'mcp'
+    assert app.state.repo.get_story(story.id).writing_mode == mode
+    url = f'/api/scenes/{scenes[1].id}'
+    task = client.get(f'{url}/chat-task/literary', params={'max_chars': 1000}).json()
+    body = {'task_fingerprint': task['task_fingerprint'], 'text': ANSWER, 'external_origin': {'client': 'chat'}}
+    saved = client.post(f'{url}/chat-result/literary', json=body)
+    assert (saved.status_code, saved.json()['placed'], saved.json()['created_draft']) == (200, 1, True)
+    again = client.post(f'{url}/chat-result/literary', json=body)
+    assert (again.status_code, again.json()['detail']) == (409, STALE_TASK)
+    assert client.get(f'/api/stories/{story.id}/runs').json()['runs'] == []
+
+
+@pytest.mark.req('LITERARY-EDITOR')
+def test_a_broken_answer_of_a_chat_is_422_with_its_violations(api):
+    client, app, story, scenes = api
+    url = f'/api/scenes/{scenes[1].id}'
+    task = client.get(f'{url}/chat-task/literary').json()
+    refused = client.post(f'{url}/chat-result/literary', json={'task_fingerprint': task['task_fingerprint'], 'text': '{"notes":[{}]}',
+                                                              'external_origin': {'client': 'chat'}})
+    assert (refused.status_code, refused.json()['detail'], len(refused.json()['violations'])) == (422, SCHEMA_MISMATCH, 3)
+
+
+@pytest.mark.req('LITERARY-EDITOR')
+def test_a_trashed_scene_has_no_chat_task(api):
+    client, app, story, scenes = api
+    app.state.repo.set_scene_trashed(story.id, scenes[1].id, app.state.repo.get_scene(scenes[1].id).revision, False)
+    assert client.get(f'/api/scenes/{scenes[1].id}/chat-task/literary').status_code == 404
