@@ -53,8 +53,8 @@ test.describe('Store edition footer',()=>{
     await page.goto(`/stories/${fixture.story_id}?scene=${scene}&material=prose`);
     await page.locator('#workspace-history summary').click();
     const list=page.locator('#history-version');
+    await expect(list.locator('option')).toHaveCount(data.versions.filter(v=>['draft','edited','manual'].includes(v.kind)).length);
     const labels=await list.locator('option').allTextContents();
-    expect(labels.length).toBe(data.versions.filter(v=>['draft','edited','manual'].includes(v.kind)).length);
     for(const label of labels)expect(label).toMatch(/^(Draft|Prose|Edited) · /);
     const buttons=page.locator('#version-panel > button:visible');
     await expect(buttons).toHaveText(['View version','Compare with the current text','Restore this version']);
@@ -86,15 +86,52 @@ test.describe('Store edition footer',()=>{
     const history=async()=>(await(await request.get(`/api/scenes/${scene}/versions`)).json());
     let data=await history();const markdownDraft=data.scene.heads.draft;
     expect((await request.post(`/api/scenes/${scene}/draft`,{data:{text:'Проста чернетка.',expected_revision:data.scene.revision,content_format:'plain'}})).ok()).toBe(true);
+    const count=data.versions.length,plainDraft=(await history()).scene.heads.draft;
     await page.goto(`/stories/${fixture.story_id}?scene=${scene}&material=draft`);
     await page.locator('#workspace-history summary').click();
     await page.locator('#history-version').selectOption(markdownDraft);
     await page.locator('#version-panel > button',{hasText:'Restore this version'}).click();
     await page.locator('dialog[open] .app-dialog-actions button:not(.secondary)').click();
-    await expect.poll(async()=>(await history()).versions.length).toBe(data.versions.length+2);
+    // The version is stored before it becomes the head, so the head is the sign of a finished restore.
+    await expect.poll(async()=>(await history()).scene.heads.draft).not.toBe(plainDraft);
     data=await history();
+    expect(data.versions.length).toBe(count+2);
     const head=await(await request.get(`/api/versions/${data.scene.heads.draft}`)).json();
     expect(head.version.kind).toBe('draft');expect(head.version.content_format).toBe('markdown');expect(head.text).toContain('Лєра побачила **зорі**.');
+  });
+  // #586: a refresh of the book (also the page's own one after the load) draws the history again.
+  test('the picked version survives a refresh of the book',async({page,request})=>{
+    await request.post('/test-build-edition',{data:{edition:'store'}});
+    const fixture=await(await request.post('/test-fixture')).json(),scene=fixture.scene_id;
+    const before=await(await request.get(`/api/scenes/${scene}/versions`)).json(),old=before.scene.heads.prose;
+    expect((await request.post(`/api/scenes/${scene}/prose`,{data:{text:'Друга проза.',expected_revision:before.scene.revision,content_format:'plain'}})).ok()).toBe(true);
+    await page.goto(`/stories/${fixture.story_id}?scene=${scene}&material=prose`);
+    await page.locator('#workspace-history summary').click();
+    const list=page.locator('#history-version');
+    await list.selectOption(old);
+    await list.evaluate(node=>{node.dataset.earlier='yes'});
+    await page.evaluate(async()=>(await import('/static/editor.js')).refresh());
+    await expect(page.locator('#history-version:not([data-earlier])')).toHaveCount(1);
+    await expect(list).toHaveValue(old);
+    await expect(page.locator('#version-panel > button',{hasText:'Restore this version'})).toBeEnabled();
+  });
+  test('a late history of the previous scene does not replace the one of the open scene',async({page,request})=>{
+    await request.post('/test-build-edition',{data:{edition:'store'}});
+    const fixture=await(await request.post('/test-fixture')).json();
+    const second=await(await request.post(`/api/stories/${fixture.story_id}/scenes`,{data:{title:'Друга сцена',beats:'План другої.'}})).json();
+    let release,seen;const gate=new Promise(resolve=>{release=resolve}),hit=new Promise(resolve=>{seen=resolve});
+    const url=`**/api/scenes/${fixture.scene_id}/versions`;
+    await page.route(url,async route=>{seen();await gate;await route.continue()});
+    await page.goto(`/stories/${fixture.story_id}?scene=${fixture.scene_id}&material=prose`);
+    await hit;
+    const drawn=page.waitForResponse(`**/api/scenes/${second.id}/versions`);
+    await page.evaluate(async id=>{const {state,selectScene}=await import('/static/editor.js');await selectScene(state.view.scenes.find(scene=>scene.id===id))},second.id);
+    await (await drawn).finished();
+    await expect(page.locator('#history-version')).toHaveCount(1);
+    await expect(page.locator('#history-version option')).toHaveCount(0);
+    const late=page.waitForResponse(url);release();await (await late).finished();
+    await page.evaluate(()=>new Promise(resolve=>setTimeout(resolve,150)));
+    await expect(page.locator('#history-version option')).toHaveCount(0);
   });
   test('Store restore sends nothing when the author starts typing while the version loads',async({page,request})=>{
     await request.post('/test-build-edition',{data:{edition:'store'}});

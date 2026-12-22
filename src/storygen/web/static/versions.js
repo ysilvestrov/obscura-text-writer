@@ -25,6 +25,8 @@ const briefEditor=installBriefEditor({state,textEditor});
 const editor=document.querySelector('#editor');
 const labels=materialLabels;
 let versions=[],updateHistoryControls=()=>{};
+// STORE-FOOTER-S02: every refresh of the book draws the history again; the version the author picked stays picked.
+let picked=null,drawing=0;
 const storeEdition=isStoreEdition();
 // STORE-FOOTER: Store history lists only text versions; restoring makes a new author version of the same material.
 const textKinds=['draft','edited','manual'],materialOf=ref=>ref.kind==='draft'?'draft':'prose';
@@ -91,24 +93,28 @@ registerWorkspaceCommand('save-material',async()=>{
   return saveBuffer(snapshot=>api(`/api/scenes/${snapshot.scene.id}/${snapshot.mode}`,json('POST',{text:snapshot.mode==='brief'?briefForSave(snapshot.text):snapshot.text,expected_revision:snapshot.scene.revision,...(snapshot.mode==='brief'?{source_brief_id:snapshot.source_version_id||null}:{}),...(['draft','prose'].includes(snapshot.mode)&&snapshot.content_format==='markdown'?{content_format:snapshot.content_format}:{}),...(snapshot.authoringFields||{})})));
 });
 async function render(){
+  const turn=++drawing;
   if(!state.scene)return;
   closeAcceptancePreview();
   const tabs=document.querySelector('#mode-tabs');tabs.replaceChildren();
   for(const [mode,label] of labelEntries(labels)){const button=document.createElement('button');button.className='secondary';button.dataset.mode=mode;button.dataset.label=label;uiText(button,"textContent",()=>(label));button.setAttribute('role','tab');button.onclick=()=>show(mode,false,true).catch(e=>notice(e.message,'error'));tabs.append(button)}
   updateTabs();
   const store=await storeEdition;
-  const data=await api('/api/scenes/'+state.scene.id+'/versions');versions=data.versions;
+  const sceneId=state.scene.id,data=await api('/api/scenes/'+sceneId+'/versions');
+  if(turn!==drawing)return;  // a newer drawing is on its way, maybe of another scene
+  versions=data.versions;
   state.workspaceMaterials=Object.fromEntries(['plan','brief','draft','prose','memory'].map(kind=>[kind,versions.find(v=>v.id===liveScene(state.scene,state.view?.scenes).heads[kind])]));
   document.dispatchEvent(new CustomEvent('workspace-statistics'));
   const panel=document.querySelector('#version-panel');panel.replaceChildren();
   const title=document.createElement('h3');uiText(title,"textContent",()=>(t("m_ffb1638b3e7d")));panel.append(title);
   const list=document.createElement('select');list.id='history-version';uiAttr(list,'aria-label',()=>(t("m_f96dd4fff344")));
   for(const ref of [...versions].reverse()){if(store&&!textKinds.includes(ref.kind))continue;const opt=document.createElement('option');opt.value=ref.id;if(store){uiText(opt,'textContent',()=>`${t('history.kind.'+ref.kind)}${outlineMark(ref)} · ${formatDate(ref.created_at)}${ref.stale?t("m_e9ed25b34a92"):''}`);list.append(opt);continue}uiText(opt,"textContent",()=>(`${ref.kind}${outlineMark(ref)} · ${ref.created_at.slice(0,19)}${ref.stale?t("m_e9ed25b34a92"):''}${data.acceptances?.some(a=>a.version_id===ref.id)?t("m_96a5e12eeb4f"):''}${externalOriginLabel(ref)?' · '+externalOriginLabel(ref):''}`));list.append(opt)}
+  if(picked?.sceneId===sceneId&&[...list.options].some(option=>option.value===picked.id))list.value=picked.id;
   const ghostStats=document.createElement('p');ghostStats.className='muted history-ghost-stats';
   panel.append(list,ghostStats);
   const historyActions=[];
   function updateHistory(){const ref=versions.find(v=>v.id===list.value);ghostStats.hidden=!ref?.ghost_rewrite;uiText(ghostStats,'textContent',()=>ghostStatsText(ref?.ghost_rewrite,t));for(const [b,kind]of historyActions){if(kind==='unmark')b.hidden=!unmarkable(ref);/* WORKSPACE-TRANSITION §4: history waits while the material loads */let reason=materialLoadReason(state)||(kind==='unmark'?(state.saving?t("m_1322882bbef7"):state.dirty?t("m_185b792f5bf8"):activeRun()?t("m_9fafcde1c64a"):''):kind==='review-acceptance'?acceptanceReason(state,ref):!ref?t("m_718d25e12548"):state.saving?t("m_1322882bbef7"):kind==='select'&&(ref.stale||!ref.complete||!['edited','manual'].includes(ref.kind))?t("m_63721412ce4c"):kind==='accept'&&(ref.stale||!ref.complete||ref.kind!=='brief')?t("m_90486d14b4ce"):kind==='accept-draft'&&(ref.stale||!ref.complete||ref.kind!=='draft')?t("m_38422659d255"):kind==='language'&&(!['draft','edited','manual'].includes(ref.kind)||state.dirty)?t("m_a2fd74d27993"):kind==='compare'&&!state.scene?.heads.draft?t("m_446a5894c84d"):kind==='compare-current'&&!state.scene?.heads[materialOf(ref)]?t('history.no_head'):kind==='restore'&&state.dirty?t("m_185b792f5bf8"):kind==='restore'&&activeRun()?t("m_9fafcde1c64a"):kind==='restore'&&!ref.complete?t("m_718d25e12548"):kind==='restore'&&state.scene?.heads[materialOf(ref)]===ref.id?t('history.is_current'):(['select','accept','accept-draft'].includes(kind)&&state.dirty)?t("m_185b792f5bf8"):'');b.disabled=!!reason;uiText(b,"title",()=>(diagnostic(reason)))}}
-  list.onchange=updateHistory;updateHistoryControls=updateHistory;
+  list.onchange=()=>{picked={sceneId,id:list.value};updateHistory()};updateHistoryControls=updateHistory;
   function action(label,handler,kind='view'){const b=document.createElement('button');b.className='secondary';uiText(b,"textContent",()=>(label));b.onclick=()=>handler().catch(e=>notice(e.message,'error'));historyActions.push([b,kind]);panel.append(b)}
   const viewVersion=async()=>{
     if(state.saving)throw new Error(t("m_1322882bbef7"));
