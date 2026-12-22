@@ -11,7 +11,7 @@ import {offerInvalidation} from './link-invalidation.js';
 import {returnLink} from './workspace-links.js';
 import {installCharacterExtract} from './character-extract.js';
 import {ASPECTS,aspectLabel,conflictRows,disagreementLabels,entryAnchor,entryBody,entryDraft,entryGroups,glueOptions,glueRows,hasDrafts,
-  liveDrafts,locationRows,mergeTargets,sameValues,settingRunRequest,suggestionRows,waitingScenes} from './locations.js';
+  liveDrafts,locationRows,mergeTargets,rereadScenes,sameValues,settingRunRequest,suggestionRows,waitingLabels,waitingScenes} from './locations.js';
 
 const page=document.querySelector('#locations-page');
 const storyId=page?.dataset.storyId||null;
@@ -84,11 +84,23 @@ function conflictAnchorText(anchor){
   return t(anchor.kind==='trashed'?'locations.entry.trashed':'locations.conflict.existing_start');
 }
 
+// What a scene gave before its prose or places changed is marked until the scene is read again.
+function waitingMark(line,ids){
+  for(const name of waitingLabels(ids,scenes))
+    line.append(document.createTextNode(' · '),node('span',()=>t('locations.waiting',{p0:name}),'hint location-waiting'));
+}
+
 // LOCATION-ENTRIES: the entries of a card by aspect, the merge disagreement of a target and the open conflicts with their
 // three actions. Entry text comes as text, never as HTML.
 function entriesBlock(row){
   const wrap=node('div',null,'location-entries');
   if(row.disagreements.length)wrap.append(node('p',()=>t('locations.disagreement',{p0:disagreementLabels(row,getLocale()).join(', ')}),'location-disagreement'));
+  const again=rereadScenes(row,scenes);
+  if(again.length){
+    const reread=node('div',null,'actions location-reread');
+    for(const scene of again)reread.append(button(()=>t('locations.reread',{p0:scene.label}),event=>openSetting(scene.id,event.currentTarget)));
+    wrap.append(reread);
+  }
   if(row.conflicts.length){
     const box=node('div',null,'location-conflicts');box.append(node('h3',()=>t('locations.conflict.title')));
     row.conflicts.forEach((conflict,index)=>{
@@ -103,6 +115,7 @@ function entriesBlock(row){
         const link=node('a',()=>rowOf().sceneTitle);link.href=found.sceneHref;
         line.append(document.createTextNode(' · '),node('span',()=>t('locations.conflict.new_scene')),document.createTextNode(' '),link);
       }
+      waitingMark(line,found.waiting);
       // Every button names the conflict it settles, as the buttons of an entry do.
       const actions=node('div',null,'actions');
       // Only the actions the server offers for this conflict (design §6): a refused one never shows as a button.
@@ -128,6 +141,7 @@ function entriesBlock(row){
       const line=node('p');
       line.append(node('span',()=>entry.text,'location-entry-text'),document.createTextNode(' · '),
         node('span',()=>anchorText(entry)+' · '+t('locations.entry.origin.'+entry.origin),'hint location-entry-meta'));
+      waitingMark(line,entry.waiting_scene_ids);
       // Every entry has the same two buttons: their names say which entry they act on.
       const edit=button(()=>t('locations.entry.edit'),()=>{editing.add(key);draw()});
       uiAttr(edit,'aria-label',()=>t('locations.entry.edit_named',{p0:entry.text}));
@@ -183,7 +197,9 @@ function glues(){
 }
 
 function draw(){
-  syncSetting();
+  drawRows();syncSetting();
+}
+function drawRows(){
   const section=box();if(!section)return;
   section.replaceChildren(node('p',()=>t('locations.hint'),'hint'));
   if(!data)return;
@@ -212,6 +228,7 @@ function draw(){
     const head=node('p');head.append(node('strong',()=>row.path));
     if(row.merged)head.append(document.createTextNode(' '),node('span',()=>t('locations.merged',{p0:row.targetPath}),'hint'));
     item.append(head,node('p',()=>row.scenes?t('locations.scenes',{p0:row.scenes}):t('locations.no_scenes'),'hint'));
+    if(row.nestedScenes)item.append(node('p',()=>t('locations.nested_scenes',{p0:row.nestedScenes}),'hint location-nested'));
     if(row.modelScenes.length){
       const places=node('div',null,'actions location-model-scenes');
       for(const scene of row.modelScenes)places.append(button(()=>t('locations.remove_from_scene',{p0:scene.label}),()=>removeFromScene(row,scene)));
@@ -326,6 +343,7 @@ const setting={section:document.querySelector('#place-setting'),open:document.qu
   cost:document.querySelector('#place-setting-cost'),reason:document.querySelector('#place-setting-reason'),
   status:document.querySelector('#place-setting-status'),submit:document.querySelector('#place-setting-submit'),
   cancel:document.querySelector('#place-setting-cancel')};
+let settingScene=null,settingOpener=null;  // the one scene the dialog is open for (null: every waiting one) and its button
 let plan=null,planEpoch=0,planLoading=false,starting=false,settingRun=null,settingTimer=null;
 let pollFailed=false;  // a failing poll says so once, until a poll succeeds again
 let reloadAfterChange=false;  // a run that ended during a change reloads the list once the change is done
@@ -337,6 +355,7 @@ function syncSetting(){
   setting.section.hidden=!count&&!settingRun;
   setting.open.hidden=!count||!!settingRun;  // one run at a time: the button comes back when it ends
   uiText(setting.open,'textContent',()=>t('locations.setting.open',{p0:count}));
+  for(const again of page.querySelectorAll('.location-reread button'))again.disabled=busy||!!settingRun;
 }
 function settingCost(cost){
   if(cost?.total_usd!=null)return t('locations.setting.cost_total',{p0:cost.total_usd});
@@ -355,7 +374,7 @@ async function loadSettingPreview(message=null){
   const ask=++planEpoch;plan=null;clearSettingPreview();planLoading=true;
   say(setting.status,message||(()=>t('locations.setting.loading')));syncSettingDialog();
   try{
-    const result=await api(`/api/stories/${encodeURIComponent(storyId)}/place-setting/preview`,json('POST',{}));
+    const result=await api(`/api/stories/${encodeURIComponent(storyId)}/place-setting/preview`,json('POST',settingScene?{scene_id:settingScene}:{}));
     if(ask!==planEpoch)return;
     plan=result;
     uiText(setting.summary,'textContent',()=>t('locations.setting.summary',{p0:result.scene_ids.length,p1:result.calls}));
@@ -372,7 +391,7 @@ async function startSetting(){
   if(!plan||setting.submit.disabled)return;
   starting=true;say(setting.status,null);syncSettingDialog();
   try{
-    const created=await api('/api/runs',json('POST',{request_id:crypto.randomUUID(),request:settingRunRequest(storyId,plan)}));
+    const created=await api('/api/runs',json('POST',{request_id:crypto.randomUUID(),request:settingRunRequest(storyId,plan,settingScene)}));
     followSetting(created);  // first: the button hides, so closing the dialog moves focus to the run's status line
     setting.dialog.close();
     notice(t('locations.setting.started'));
@@ -418,16 +437,20 @@ async function findSettingRun(){
     .sort((a,b)=>String(b.created_at).localeCompare(String(a.created_at)))[0];
   if(latest)followSetting(latest);
 }
+function openSetting(sceneId,opener){
+  if(setting.dialog.open)return;
+  settingScene=sceneId;settingOpener=opener;
+  say(setting.status,null);setting.dialog.showModal();setting.open.setAttribute('aria-expanded',String(!sceneId));
+  void loadSettingPreview();
+}
 if(page&&setting.section&&setting.dialog){
-  setting.open.addEventListener('click',()=>{
-    if(setting.dialog.open)return;
-    say(setting.status,null);setting.dialog.showModal();setting.open.setAttribute('aria-expanded','true');
-    void loadSettingPreview();
-  });
+  setting.open.addEventListener('click',()=>openSetting(null,setting.open));
   setting.submit.addEventListener('click',()=>void startSetting());
   setting.cancel.addEventListener('click',()=>setting.dialog.close());
   setting.dialog.addEventListener('close',()=>{planEpoch++;plan=null;planLoading=false;clearSettingPreview();syncSettingDialog();
-    setting.open.setAttribute('aria-expanded','false');(setting.open.hidden?setting.run:setting.open).focus()});
+    setting.open.setAttribute('aria-expanded','false');
+    // The button of one scene is gone after a redraw: the focus then goes where the whole-book one would.
+    (settingRun?setting.run:settingOpener?.isConnected?settingOpener:setting.open).focus();settingScene=settingOpener=null});
   findSettingRun().catch(error=>notice(diagnostic(error.message),'error'));
 }
 

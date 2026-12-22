@@ -45,6 +45,13 @@ def test_place_setting_preview_route(tmp_path):
 
 
 @pytest.mark.req('LOCATION-ENTRIES')
+def test_place_setting_preview_route_of_one_scene(tmp_path):
+    client, _, story, (_, forest, _) = book(tmp_path)
+    body = client.post(f'/api/stories/{story.id}/place-setting/preview', json={'scene_id': forest.id}).json()
+    assert (body['ready'], body['scene_ids'], body['calls']) == (True, [forest.id], 1)
+
+
+@pytest.mark.req('LOCATION-ENTRIES')
 def test_place_setting_preview_route_of_a_missing_story_is_404(tmp_path):
     client, _, _, _ = book(tmp_path)
     assert client.post('/api/stories/absent/place-setting/preview').status_code == 404
@@ -54,15 +61,14 @@ def test_place_setting_preview_route_of_a_missing_story_is_404(tmp_path):
 def test_refusals_of_the_run_are_translated():
     uk, en = CATALOG['uk'], CATALOG['en']
     messages = [setting_plan.NO_WAITING, setting_plan.SETTING_PLAN_CHANGED, setting_plan.SETTING_RUNNING,
-                run_models.SETTING_FINGERPRINT_ONLY, run_models.SETTING_WHOLE_BOOK]
+                run_models.SETTING_FINGERPRINT_ONLY]
     keys = [next(key for key, value in uk.items() if value == message) for message in messages]
     assert keys == ['place_setting.server.no_waiting', 'place_setting.server.plan_changed', 'place_setting.server.running',
-                    'place_setting.server.fingerprint_only', 'place_setting.server.whole_book']
+                    'place_setting.server.fingerprint_only']
     assert [en[key] for key in keys] == [
         'No scenes are waiting for their place setting', 'The place setting plan changed; preview it again',
         'The place setting of scenes is already running',
-        'A place setting plan fingerprint is allowed only for the place setting of scenes',
-        'The place setting of scenes belongs to the whole book, not to one scene']
+        'A place setting plan fingerprint is allowed only for the place setting of scenes']
 
 
 @pytest.mark.req('LOCATION-ENTRIES')

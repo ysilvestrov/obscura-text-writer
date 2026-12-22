@@ -719,3 +719,51 @@ def test_a_hidden_conflict_does_not_silence_a_new_one(tmp_path):
     assert apply(repo, story, scene, [floor()], capture(repo, story, scene)) == result(conflicts=1, changed=True)
     [(id, first, also)] = stored(repo, story, living)
     assert (id == 'lc_1', first, also) == (False, scene.id, [])
+
+
+# ---------------------------------------------------------------- what waits, and scenes of nested places (stale setting, §7, §8)
+
+def view_card(repo, story, card_id):
+    return next(c for c in store.locations_view(repo, story.id)['locations'] if c['id'] == card_id)
+
+
+def test_the_view_names_the_waiting_scene_of_what_its_stage_gave(tmp_path):
+    repo, story, scene, _, living = read_book(tmp_path)
+    write(repo, lambda db: store.add_entry(db, story.id, living, 'walls', 'сірі', 'timeless', None))
+    write(repo, lambda db: store.edit_entry(db, story.id, living, next(
+        e['id'] for e in view_card(repo, story, living)['entries'] if e['aspect'] == 'lighting'), 'lighting', 'люстра', 'timeless', None))
+    waits = lambda: [(e['aspect'], e['waiting_scene_ids']) for e in view_card(repo, story, living)['entries']]
+    assert waits() == [('floor', []), ('walls', []), ('lighting', [])]
+    new_prose_head(repo, scene)
+    assert waits() == [('floor', [scene.id]), ('walls', []), ('lighting', [])]
+
+
+def test_an_entry_accepted_from_the_search_names_no_waiting_scene(tmp_path):
+    repo, story, scene, _ = book(tmp_path)
+    living = lid(story, 'Дім', 'Вітальня')
+    put(repo, story, living, LocationEntry(id='le_1', aspect='floor', text='паркет', availability='from_scene',
+                                           available_from_scene_id=scene.id, origin='model',
+                                           sources=[EntrySource(scene_id=scene.id, quote='паркет', by='model')]))
+    assert store.locations_view(repo, story.id)['waiting_scene_ids'] == [scene.id]
+    assert [e['waiting_scene_ids'] for e in view_card(repo, story, living)['entries']] == [[]]
+
+
+def test_a_conflict_names_the_scene_it_is_shown_by_while_it_waits(tmp_path):
+    repo, story, scene, _, living = disputed(tmp_path, ('lc_1', 'світлий паркет', 0, []))
+    waits = lambda: [c['waiting_scene_ids'] for c in view_card(repo, story, living)['conflicts']]
+    assert waits() == [[scene.id]]
+    write(repo, lambda db: repo._save_scene(db, repo.get_scene(scene.id).model_copy(update={'place_setting_key': setting_key(scene)})))
+    assert waits() == [[]]
+
+
+def test_a_card_lists_the_scenes_of_the_places_under_it(tmp_path):
+    """«Дім» holds the scene «Дім» itself; «Ранок» and «Ліс» are in its rooms; a room merged into another gives its scene
+    to the target."""
+    repo, story, scene, kitchen = book(tmp_path)
+    house = repo.create_scene(story.id, SceneCreate(title='Дім', beats='Локація: Дім', character_ids=['j']))
+    nested = lambda *parts: [(s['id'], s['title'], s['path']) for s in view_card(repo, story, lid(story, *parts))['nested_scenes']]
+    assert (nested('Дім'), nested('Дім', 'Вітальня'), nested('Ліс')) == (
+        [(scene.id, scene.title, 'Дім / Вітальня'), (kitchen.id, kitchen.title, 'Дім / Кухня')], [], [])
+    write(repo, lambda db: store.merge_location(db, story.id, lid(story, 'Дім', 'Кухня'), lid(story, 'Дім', 'Вітальня')))
+    assert (nested('Дім'), nested('Дім', 'Кухня'), house.title) == (
+        [(scene.id, scene.title, 'Дім / Вітальня'), (kitchen.id, kitchen.title, 'Дім / Вітальня')], [], 'Дім')

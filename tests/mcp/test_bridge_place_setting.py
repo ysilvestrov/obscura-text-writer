@@ -90,14 +90,23 @@ def test_run_without_waiting_scenes_is_refused(tmp_path):
 
 
 @pytest.mark.req('LOCATION-ENTRIES')
-def test_scene_id_and_scope_are_refused_before_any_request(tmp_path):
+def test_scope_is_refused_before_any_request(tmp_path):
     app, http, server, repo, story, (living, _, _) = setup(tmp_path)
     writes = spy_writes(http)
-    one = call(server, 'start_run', {'story_id': story.id, 'action': 'place_setting', 'scene_id': living.id})
-    assert refusal(one) == 'place_setting стосується твору: не передавайте scene_id'
     scoped = call(server, 'start_run', {'story_id': story.id, 'action': 'place_setting', 'scope': 'places'})
     assert refusal(scoped) == SCOPE_EXTRACT_ONLY == 'scope задається лише для character_extract'
     assert writes == [] and runs(app) == []
+
+
+@pytest.mark.req('LOCATION-ENTRIES')
+def test_preview_then_run_of_one_scene(tmp_path):
+    app, http, server, repo, story, (_, kitchen, _) = setup(tmp_path)
+    args = {'story_id': story.id, 'action': 'place_setting', 'scene_id': kitchen.id}
+    preview = ok(call(server, 'start_run', args))['preview']
+    assert (preview['scene_ids'], preview['calls']) == ([kitchen.id], 1)
+    started = ok(call(server, 'start_run', {**args, 'confirm': True, 'plan_fingerprint': preview['plan_fingerprint']}))
+    run = app.state.coordinator.get_run(started['run_id'])
+    assert (run.request.scene_id, run.checkpoint) == (kitchen.id, {'pending': [kitchen.id]})
 
 
 @pytest.mark.req('LOCATION-ENTRIES')

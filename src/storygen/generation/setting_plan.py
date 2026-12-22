@@ -15,9 +15,9 @@ SETTING_RUNNING = 'Запис обстановки сцен уже викону�
 NO_MEMORY_ROLE = 'Налаштуйте Архіваріуса: обстановку сцен записує його модель'
 
 
-def setting_plan(repo, story_id: str, view=None, pending=None) -> dict:
-    """`scene_ids` (the waiting scenes, or the waiting ones of `pending` for a resume), `calls`, `cost` (`memory_cost`
-    with `setting_calls`), `ready`, `reason` and `plan_fingerprint` (sha256 of the scenes with their stage keys, the
+def setting_plan(repo, story_id: str, view=None, pending=None, scene_id: str | None = None) -> dict:
+    """`scene_ids` (the waiting scenes, only `scene_id` when it is given, or the waiting ones of `pending` for a
+    resume), `calls`, `cost` (`memory_cost` with `setting_calls`), `ready`, `reason` and `plan_fingerprint` (sha256 of the scenes with their stage keys, the
     role «Пам'ять», the tariff, the budget limit and the cost)."""
     from ..characters.extract_plan import NO_BUDGET_LIMIT, _tariff
     from ..storage.location_setting import setting_key
@@ -28,7 +28,7 @@ def setting_plan(repo, story_id: str, view=None, pending=None) -> dict:
     settings = get_role_settings(repo, story_id).get('memory')
     if settings is not None and not settings.provider.model.strip():
         settings = None
-    scene_ids = waiting_scene_ids(view, story, pending)
+    scene_ids = waiting_scene_ids(view, story, pending if pending is not None or scene_id is None else [scene_id])
     result = {'ready': False, 'reason': None, 'scene_ids': scene_ids, 'calls': len(scene_ids),
               'cost': memory_cost(repo, settings, [], setting_calls=len(scene_ids)), 'plan_fingerprint': None}
     limit = repo.billing('summary', scope='story:' + story.id)['limit_nanos']
@@ -61,7 +61,7 @@ def setting_plan(repo, story_id: str, view=None, pending=None) -> dict:
 
 def readiness(repo, request, view=None, pending=None) -> dict:
     """The readiness shape of the queue (`generation.readiness.preview`) over the setting plan."""
-    plan = setting_plan(repo, request.story_id, view, pending)
+    plan = setting_plan(repo, request.story_id, view, pending, request.scene_id)
     role = get_role_settings(repo, request.story_id).get('memory')
     roles = {'memory': role.provider.model_dump(include={'provider', 'model'})} if role is not None else {}
     return {**plan, 'roles': roles, 'evaluator': None, 'warnings': []}

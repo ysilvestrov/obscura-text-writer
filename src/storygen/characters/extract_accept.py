@@ -337,7 +337,7 @@ def _apply_entries(repo, db, story_id, entries, conflicts, outcome) -> tuple[lis
     same kind of decision: an entry is added (then the other sources of its row are replayed as repeats; one that is
     no longer a repeat is left out), a conflict is raised against the same entry — the entry of this proposal accepted
     for it, or an entry of the book with the same text. Otherwise it is skipped with SKIP_ENTRY_CHANGED (also a
-    quote gone from the scene's current prose or plan, a card gone); a conflict on an entry of the proposal that was
+    quote gone from the scene's current prose or plan, a card gone, a card outside the places the scene has now); a conflict on an entry of the proposal that was
     not accepted with it — SKIP_CONFLICT_WITHOUT_ENTRY; a scene in the trash or removed — SKIP_SCENE_TRASHED. An entry
     over the card's limit refuses the whole request (ValueError naming the card): nothing is written."""
     import secrets
@@ -350,11 +350,15 @@ def _apply_entries(repo, db, story_id, entries, conflicts, outcome) -> tuple[lis
     if not entries and not conflicts:  # nothing chosen (always so for `scope='all'`): no scene or card is read
         return [], []
     positions, current, scene_texts = store.entries_material_in_transaction(repo, db, story_id)
-    current = cards_for_acceptance(repo, db, story_id, current)
+    current, allowed = cards_for_acceptance(repo, db, story_id, current)
     texts: dict[str, dict[str, str]] = {}
 
     def new_id(prefix):
         return prefix + secrets.token_hex(12)
+
+    def elsewhere(scene_id, card_id):  # the scene has places, and the card is not under any of its top ones
+        merged = {card.id: card.merged_into for card in current}
+        return allowed[scene_id] is not None and canonical(merged, card_id) not in allowed[scene_id]
 
     def one(scene_id, card_id, row, quote, kind):
         if scene_id not in texts:
@@ -370,7 +374,7 @@ def _apply_entries(repo, db, story_id, entries, conflicts, outcome) -> tuple[lis
     for scene_id in order:
         for row in (row for row in entries if row['scene_id'] == scene_id):
             item = _item('entry', id=row['id'])
-            if row['card_id'] not in {card.id for card in current}:
+            if row['card_id'] not in {card.id for card in current} or elsewhere(scene_id, row['card_id']):
                 outcome.skip(item, SKIP_ENTRY_CHANGED)
                 continue
             decision, result = one(scene_id, row['card_id'], row, row['quote'], row['source'])
@@ -384,7 +388,7 @@ def _apply_entries(repo, db, story_id, entries, conflicts, outcome) -> tuple[lis
             current, accepted[row['id']] = result.cards, result.added_ids[0]
             outcome.apply(item)
             for source in row['sources'][1:]:  # the other evidence of the proposal: kept while it is still a repeat
-                if source['scene_id'] in positions:
+                if source['scene_id'] in positions and not elsewhere(source['scene_id'], row['card_id']):
                     decision, result = one(source['scene_id'], row['card_id'], row, source['quote'], source['kind'])
                     if decision == 'repeat':
                         current = result.cards
@@ -395,7 +399,7 @@ def _apply_entries(repo, db, story_id, entries, conflicts, outcome) -> tuple[lis
                 outcome.skip(item, SKIP_CONFLICT_WITHOUT_ENTRY)
                 continue
             expected = accepted[against['proposal_entry']] if 'proposal_entry' in against else against['entry_id']
-            if row['card_id'] not in {card.id for card in current}:
+            if row['card_id'] not in {card.id for card in current} or elsewhere(scene_id, row['card_id']):
                 outcome.skip(item, SKIP_ENTRY_CHANGED)
                 continue
             decision, result = one(scene_id, row['card_id'], row, row['quote'], row['source'])

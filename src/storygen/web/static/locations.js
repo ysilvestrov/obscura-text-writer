@@ -26,6 +26,7 @@ export function locationRows(data){
     rows.push({id:card.id,path:card.path,depth,merged,targetPath:card.target_path||null,
       entries:card.entries||[],conflicts:card.conflicts||[],disagreements:card.disagreements||[],
       scenes:(card.scenes||[]).map(label).join(', '),
+      nestedScenes:(card.nested_scenes||[]).map(s=>`${label(s)} (${s.path})`).join(', '),
       // R-51: places a model gave a scene can be removed here; a plan's place is changed in the plan.
       modelScenes:merged?[]:(card.scenes||[]).filter(s=>s.source==='model').map(s=>({id:s.id,label:label(s)})),
       canMerge:!merged,canSplit:merged,editable:!merged});
@@ -128,7 +129,7 @@ export function conflictRows(row,language,scenes=[],storyId=''){
     return {id:c.id,label:aspectLabel(c.aspect,language),existing:entry?.text??'',anchor:entry?entryAnchor(entry,scenes):null,
       text:c.text,quote:c.quote||'',sceneTitle:title,
       sceneHref:title?`/stories/${encodeURIComponent(storyId)}?${new URLSearchParams({scene:sceneId,material:'prose'})}`:'',
-      actions:c.actions||[],sceneGone:!!sceneId&&!title};
+      waiting:c.waiting_scene_ids||[],actions:c.actions||[],sceneGone:!!sceneId&&!title};
   });
 }
 
@@ -138,4 +139,13 @@ export function disagreementLabels(row,language){return (row?.disagreements||[])
 // LOCATION-ENTRIES (design §4.1): «Записати обстановку сцен (N)» — N, the scenes waiting for their setting, is the
 // server's count; the request of the run carries the fingerprint of the preview the author saw.
 export const waitingScenes=data=>data?.waiting_scenes||0;
-export const settingRunRequest=(storyId,plan)=>({story_id:storyId,mode:'place_setting',setting_plan_fingerprint:plan.plan_fingerprint});
+export const settingRunRequest=(storyId,plan,sceneId=null)=>({story_id:storyId,mode:'place_setting',...(sceneId?{scene_id:sceneId}:{}),
+  setting_plan_fingerprint:plan.plan_fingerprint});
+
+// The scenes of a card to read again, each once and in book order: those the server names on its entries and conflicts.
+export function rereadScenes(row,scenes){
+  const waiting=new Set([...(row?.entries||[]),...(row?.conflicts||[])].flatMap(item=>item.waiting_scene_ids||[]));
+  return (scenes||[]).filter(scene=>waiting.has(scene.id)).map(scene=>({id:scene.id,label:label(scene)}));
+}
+// The names of the waiting scenes of one entry or conflict.
+export const waitingLabels=(ids,scenes)=>(scenes||[]).filter(scene=>(ids||[]).includes(scene.id)).map(label);

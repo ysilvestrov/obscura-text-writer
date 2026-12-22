@@ -135,21 +135,21 @@ console.log('entry anchor ok');
 const sceneList=[{id:'s1',position:0,title:'Ранок'},{id:'s3',position:2,title:'Ніч'}];
 const conflicted={entries:[e('floor','плитка',{id:'e1'}),e('walls','білі',{id:'e2',availability:'from_scene',available_from_scene_id:'s1'}),
   e('ceiling','низька',{id:'e3',availability:'from_scene',available_from_scene_id:'s9',anchor_trashed:true})],conflicts:[
-  {id:'c1',aspect:'floor',entry_id:'e1',text:'лінолеум',quote:'на лінолеумі',origin:'memory',scene_id:'s3',scene_title:'Ніч',actions:['keep','replace','from_scene']},
+  {id:'c1',aspect:'floor',entry_id:'e1',text:'лінолеум',quote:'на лінолеумі',origin:'memory',scene_id:'s3',scene_title:'Ніч',waiting_scene_ids:['s3'],actions:['keep','replace','from_scene']},
   {id:'c2',aspect:'walls',entry_id:'e2',text:'жовті',quote:'',origin:'imported',scene_id:null,scene_title:null,actions:['keep','replace']},
   {id:'c3',aspect:'ceiling',entry_id:'e3',text:'висока',quote:'',origin:'model',scene_id:'s3',scene_title:'Ніч',actions:['keep','replace']},
   {id:'c4',aspect:'floor',entry_id:'gone',text:'бетон',quote:'',origin:'imported',scene_id:null,scene_title:null},
   {id:'c5',aspect:'walls',entry_id:'e1',text:'сірі',quote:'',origin:'memory',scene_id:'s9',scene_title:null,actions:['keep']}],disagreements:['floor','ceiling']};
 assert.deepEqual(m.conflictRows(conflicted,'uk',sceneList,'st 1'),[
   {id:'c1',label:'покриття підлоги',existing:'плитка',anchor:{kind:'timeless',label:''},text:'лінолеум',quote:'на лінолеумі',
-    sceneTitle:'Ніч',sceneHref:'/stories/st%201?scene=s3&material=prose',actions:['keep','replace','from_scene'],sceneGone:false},
+    sceneTitle:'Ніч',sceneHref:'/stories/st%201?scene=s3&material=prose',waiting:['s3'],actions:['keep','replace','from_scene'],sceneGone:false},
   {id:'c2',label:'стіни',existing:'білі',anchor:{kind:'from_scene',label:'1. Ранок'},text:'жовті',quote:'',
-    sceneTitle:'',sceneHref:'',actions:['keep','replace'],sceneGone:false},
+    sceneTitle:'',sceneHref:'',waiting:[],actions:['keep','replace'],sceneGone:false},
   {id:'c3',label:'стеля',existing:'низька',anchor:{kind:'trashed',label:''},text:'висока',quote:'',
-    sceneTitle:'Ніч',sceneHref:'/stories/st%201?scene=s3&material=prose',actions:['keep','replace'],sceneGone:false},
-  {id:'c4',label:'покриття підлоги',existing:'',anchor:null,text:'бетон',quote:'',sceneTitle:'',sceneHref:'',actions:[],sceneGone:false},
+    sceneTitle:'Ніч',sceneHref:'/stories/st%201?scene=s3&material=prose',waiting:[],actions:['keep','replace'],sceneGone:false},
+  {id:'c4',label:'покриття підлоги',existing:'',anchor:null,text:'бетон',quote:'',sceneTitle:'',sceneHref:'',waiting:[],actions:[],sceneGone:false},
   {id:'c5',label:'стіни',existing:'плитка',anchor:{kind:'timeless',label:''},text:'сірі',quote:'',
-    sceneTitle:'',sceneHref:'',actions:['keep'],sceneGone:true}]);
+    sceneTitle:'',sceneHref:'',waiting:[],actions:['keep'],sceneGone:true}]);
 assert.deepEqual(m.conflictRows({},'uk',[],'st'),[]);
 assert.deepEqual(m.disagreementLabels(conflicted,'en'),['floor covering','ceiling']);
 assert.deepEqual(m.disagreementLabels({},'uk'),[]);
@@ -162,4 +162,14 @@ assert.equal(m.waitingScenes({}),0);
 assert.equal(m.waitingScenes(null),0);
 assert.deepEqual(m.settingRunRequest('st1',{plan_fingerprint:'f'.repeat(64),scene_ids:['s1'],calls:1}),
   {story_id:'st1',mode:'place_setting',setting_plan_fingerprint:'f'.repeat(64)});
+assert.deepEqual(m.settingRunRequest('st1',{plan_fingerprint:'f'.repeat(64)},'s2'),
+  {story_id:'st1',mode:'place_setting',scene_id:'s2',setting_plan_fingerprint:'f'.repeat(64)});
+const both=[{id:'s1',position:0,title:'Ранок'},{id:'s2',position:1,title:'Вечір'},{id:'s3',position:2,title:'Ніч'}];
+const waitingRow={entries:[{waiting_scene_ids:['s2','s1']},{waiting_scene_ids:[]},{}],conflicts:[{waiting_scene_ids:['s2']}]};
+assert.deepEqual(m.rereadScenes(waitingRow,both),[{id:'s1',label:'1. Ранок'},{id:'s2',label:'2. Вечір'}]);
+assert.deepEqual(m.rereadScenes({},both),[]);
+assert.deepEqual(m.waitingLabels(['s2'],both),['2. Вечір']);
+assert.deepEqual(m.waitingLabels(undefined,both),[]);
+assert.equal(m.locationRows({locations:[card('house','Дім',{nested_scenes:[{id:'s2',position:1,title:'Вечір',path:'Дім / кухня'}]})]})[0].nestedScenes,
+  '2. Вечір (Дім / кухня)');
 console.log('place setting ok');

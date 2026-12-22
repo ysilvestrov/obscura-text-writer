@@ -10,7 +10,7 @@ from ..location_entries import ENTRIES_PER_CARD, SINGLE_ASPECTS, current_entries
 from ..location_setting import (SettingItem, leave_places, live_conflicts, rerun_setting, retract_reopened,
                                 retract_scene)
 from ..locations import canonical
-from .locations import (StoryLocation, load_locations, quote_check, transaction_texts, view_locations,
+from .locations import (StoryLocation, _canonical_chain, load_locations, quote_check, transaction_texts, view_locations,
                         write_cards_in_transaction, _write as store_card)
 
 SKIP_NO_PLACES, SKIP_NO_PROSE, SKIP_FLASHBACK, SKIP_BIBLE, SKIP_UNCHANGED = (
@@ -60,15 +60,16 @@ class SettingMaterial(NamedTuple):
 def _subtree(cards: Mapping[str,StoryLocation], location_ids) -> list[str]:
     """Canonical cards under the top places of the scene (the roots of its places, through merges), by path."""
     merged={c.id:c.merged_into for c in cards.values()}
-    def chain(id):
-        seen=[];id=canonical(merged,id)
-        while id in cards and id not in seen:
-            seen.append(id);parent=cards[id].parent_id
-            id=canonical(merged,parent) if parent else None
-        return seen
+    chain=lambda id:_canonical_chain(cards,merged,id)
     roots={chain(id)[-1] for id in location_ids if chain(id)}
     found=[c for c in cards.values() if not c.merged_into and any(id in roots for id in chain(c.id))]
     return [c.id for c in sorted(found,key=lambda c:(c.path,c.id))]
+
+
+def scene_subtree(cards: Mapping[str,StoryLocation], location_ids) -> set[str] | None:
+    """The canonical cards an entry found in a scene with these places may stand on; None when the scene has no place to
+    check it by."""
+    return set(_subtree(cards,location_ids)) or None
 
 
 def _numbered(cards: Mapping[str,StoryLocation], positions: Mapping[str,int], scene: Scene):
@@ -168,13 +169,16 @@ def drop_silent_conflicts(repo, db, scenes: Sequence[Scene], cards: Sequence[Sto
     return live_conflicts(cards,positions,lambda id,quote:id==own or said(id,quote),watchers=_watchers(scenes))
 
 
-def cards_for_acceptance(repo, db, story_id: str, cards: Sequence[StoryLocation]) -> list[StoryLocation]:
+def cards_for_acceptance(repo, db, story_id: str, cards: Sequence[StoryLocation]
+                         ) -> tuple[list[StoryLocation],dict[str,set[str] | None]]:
     """The cards an accepted proposal is applied to: without the conflicts no scene says (`drop_silent_conflicts`); the
-    scenes whose stage must run again for it lose their key here. The caller writes the cards."""
+    scenes whose stage must run again for it lose their key here. Also `scene_subtree` of every scene by its places now. The caller writes the
+    cards."""
     scenes=[Scene.model_validate_json(r[0]) for r in db.execute('SELECT payload FROM scenes WHERE story_id=?',(story_id,))]
     cards,silent=drop_silent_conflicts(repo,db,scenes,cards)
     _reopen(repo,db,scenes,silent)
-    return cards
+    by_id={card.id:card for card in cards}
+    return cards,{s.id:scene_subtree(by_id,s.location_ids) for s in scenes}
 
 
 def _reopen(repo, db, scenes: Sequence[Scene], scene_ids: Sequence[str]):

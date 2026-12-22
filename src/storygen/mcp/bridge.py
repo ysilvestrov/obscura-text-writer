@@ -161,7 +161,7 @@ INSTRUCTIONS = ('Obscura — локальний редактор історій.
                 'place_setting — стала обстановка місць сцени (підлога, стіни, меблі) з її прози в картки локацій; це окреме завдання '
                 'після пам’яті сцени, яке пропонує next_steps; skipped у завданні — етап для сцени не потрібен (message каже чому). '
                 'Сцени, що чекають на обстановку (етап ще не проходив або має пройти знову), записує start_run(action=place_setting): '
-                'без scene_id, у будь-якому режимі, перегляд без confirm, згода автора, запуск із plan_fingerprint; у режимах «chat» і '
+                'усі без scene_id або одну зі scene_id, у будь-якому режимі, перегляд без confirm, згода автора, запуск із plan_fingerprint; у режимах «chat» і '
                 '«author» чат може пройти їх і сам завданнями get_stage_task(stage=place_setting) — їх називає next_steps. '
                 'Режим твору (writing_mode у get_story): «chat» — тексти пише чат; «obscura» — тексти пишуть моделі Obscura, '
                 'і save_draft та етапи з чату відхиляються, а етап чи пропозицію картки запускає start_run (спершу перегляд без confirm, '
@@ -1535,10 +1535,10 @@ def build_server(http: httpx.Client | None, client_name: str | None = None, *, c
     def setting_run(story: str, scene_id: str | None, confirm: bool, budget_limit_usd: str | None,
                     plan_fingerprint: str | None) -> dict[str, Any]:
         """LOCATION-ENTRIES §4.1 «Окремий запуск»: the preview of the place setting of the scenes waiting for it and, with
-        consent, its launch; the plan fingerprint is the consent. The stage writes no text of the book, so any mode."""
-        if scene_id is not None:
-            raise ToolError('place_setting стосується твору: не передавайте scene_id')
-        ready = request('POST', f'/api/stories/{story}/place-setting/preview')
+        consent, its launch; `scene_id` limits it to that scene. The plan fingerprint is the consent. The stage writes no text
+        of the book, so any mode."""
+        scene = identifier(scene_id) if scene_id is not None else None
+        ready = request('POST', f'/api/stories/{story}/place-setting/preview', json={'scene_id': scene})
         budget = request('GET', f'/api/stories/{story}/budget')
         policy = budget.get('policy') or {}
         reason = ready.get('reason')
@@ -1559,7 +1559,8 @@ def build_server(http: httpx.Client | None, client_name: str | None = None, *, c
             raise ToolError(hint or f"Запуск не готовий: {reason}")
         if plan_fingerprint != ready.get('plan_fingerprint'):
             raise ToolError(SETTING_PLAN_STALE)
-        body: dict[str, Any] = {'story_id': story, 'mode': 'place_setting', 'setting_plan_fingerprint': plan_fingerprint}
+        body: dict[str, Any] = {'story_id': story, 'mode': 'place_setting', 'scene_id': scene,
+                                'setting_plan_fingerprint': plan_fingerprint}
         if budget_limit_usd is not None:
             body['budget_limit_usd'] = budget_limit_usd
         queued = send('POST', '/api/runs', json={'request_id': 'mcp-' + uuid.uuid4().hex, 'request': body})
@@ -1648,7 +1649,7 @@ def build_server(http: httpx.Client | None, client_name: str | None = None, *, c
         й плани сцен і пропонує місця сцен, відомості обстановки місць (entries) і розбіжності з наявними (conflicts), без
         карток персонажів і складу сцен; scope='all' (типово) — пошук персонажів і місць, як раніше. Пропозиція одна на книгу:
         новий пошук будь-якого scope робить попередню неприйнятою (pending_proposal у перегляді).
-        place_setting (без scene_id; у будь-якому режимі твору, бо обстановка не пише тексту книги): модель ролі «Пам'ять»
+        place_setting (зі scene_id — одна сцена, без нього — усі, що чекають; у будь-якому режимі твору, бо обстановка не пише тексту книги): модель ролі «Пам'ять»
         записує сталу обстановку місць у картки локацій для сцен, що чекають на неї (етап після пам'яті ще не проходив або має
         пройти знову). Перегляд має scene_ids, scenes_count, calls, cost і plan_fingerprint; запуск — лише з plan_fingerprint
         із показаного перегляду й згодою автора. Збій сцени — попередження в get_run (warning), запуск іде далі.

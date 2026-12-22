@@ -97,7 +97,8 @@ def test_add_edit_delete_entry_moves_the_revision_and_lists_dependents(tmp_path)
     r = client.put(entry(story, kitchen, eid), json={'aspect': 'floor', 'text': 'лінолеум', 'availability': 'from_scene',
                                                      'available_from_scene_id': s1.id, 'expected_revision': rev + 2}).json()
     assert card_of(r, kitchen)['entries'] == [{'id': eid, 'aspect': 'floor', 'text': 'лінолеум', 'availability': 'from_scene',
-                                              'available_from_scene_id': s1.id, 'origin': 'author', 'anchor_trashed': False}]
+                                              'available_from_scene_id': s1.id, 'origin': 'author', 'waiting_scene_ids': [],
+                                              'anchor_trashed': False}]
     assert (r['dependent_scene_ids'], r['story_revision']) == ([s1.id], rev + 3)
     r = client.request('DELETE', entry(story, kitchen, eid), json={'expected_revision': rev + 3}).json()
     assert (entry_rows_of(r, kitchen), r['dependent_scene_ids'], r['story_revision']) == ([], [s1.id], rev + 4)
@@ -422,7 +423,8 @@ def test_view_shows_only_open_conflicts(tmp_path):
     data = client.get(f'/api/stories/{story.id}/locations').json()
     assert card_of(data, kitchen)['conflicts'] == [{'id': 'c1', 'aspect': 'floor', 'entry_id': 'e001', 'text': 'лінолеум',
                                                     'quote': 'покриття підлоги: лінолеум', 'origin': 'imported',
-                                                    'scene_id': None, 'scene_title': None, 'actions': ['keep', 'replace']}]
+                                                    'scene_id': None, 'scene_title': None, 'waiting_scene_ids': [],
+                                                    'actions': ['keep', 'replace']}]
 
 
 @pytest.mark.req('LOCATION-ENTRIES')

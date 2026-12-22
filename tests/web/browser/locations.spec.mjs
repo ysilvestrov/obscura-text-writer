@@ -317,7 +317,7 @@ test('an entry is edited and deleted; conflicts and markup are shown as text',as
   await expect(floor().locator('.location-entry button').nth(0)).toHaveAttribute('aria-label','Змінити: плитка');
   await expect(floor().locator('.location-entry button').nth(1)).toHaveAttribute('aria-label','Видалити: плитка');
   await expect(room().locator('.location-conflict')).toHaveText([
-    'покриття підлоги. Наявне: плитка (з початку) · Нове: лінолеум (на лінолеумі) · Знайдено в сцені: Ранок',
+    'покриття підлоги. Наявне: плитка (з початку) · Нове: лінолеум (на лінолеумі) · Знайдено в сцені: Ранок · сцена 1. Ранок чекає на повторний запис',
     'покриття підлоги. Наявне: плитка (з початку) · Нове: кахель']);
   await expect(room().locator('.location-conflicts')).not.toContainText('наступній версії');
   // The text of an entry is text, never markup.
@@ -334,7 +334,7 @@ test('an entry is edited and deleted; conflicts and markup are shown as text',as
   await expect(page.locator('#notice')).toContainText('Відомість збережено.');
   await expect(floor().locator('.location-entry p')).toHaveText(['дубовий паркет · зі сцени 2. Вечір · автор']);
   await expect(room().locator('.location-conflict')).toHaveText([
-    'покриття підлоги. Наявне: дубовий паркет (зі сцени 2. Вечір) · Нове: лінолеум (на лінолеумі) · Знайдено в сцені: Ранок',
+    'покриття підлоги. Наявне: дубовий паркет (зі сцени 2. Вечір) · Нове: лінолеум (на лінолеумі) · Знайдено в сцені: Ранок · сцена 1. Ранок чекає на повторний запис',
     'покриття підлоги. Наявне: дубовий паркет (зі сцени 2. Вечір) · Нове: кахель']);
   // Delete: confirmed first; the conflict on the entry goes with it.
   await floor().getByRole('button',{name:'Видалити'}).click();
@@ -372,8 +372,8 @@ test('a conflict has its buttons named after it, a link to its scene and no thir
 test('a conflict whose scene is gone names it in words and has no link and no scene button',async({page,request})=>{
   await page.route('**/api/stories/*/locations',async route=>{
     const answer=await(await route.fetch()).json();
-    // As the server gives a conflict whose scene is gone: no title and no «from the scene» among its actions.
-    for(const card of answer.locations)for(const item of card.conflicts)if(item.id==='lc_floor')Object.assign(item,{scene_title:null,actions:['keep','replace']});
+    // As the server gives a conflict whose scene is gone: no title, not waiting and no «from the scene» among its actions.
+    for(const card of answer.locations)for(const item of card.conflicts)if(item.id==='lc_floor')Object.assign(item,{scene_title:null,waiting_scene_ids:[],actions:['keep','replace']});
     await route.fulfill({json:answer});
   });
   const {room}=await openConflicts(page,request);
@@ -404,7 +404,7 @@ test('replace changes the text of the existing entry',async({page,request})=>{
   const {room}=await openConflicts(page,request);
   await conflict(room,'lc_file').getByRole('button',{name:'Замінити: покриття підлоги — кахель'}).click();
   await expect(page.locator('#notice')).toContainText('Відомість замінено.');
-  await expect(room.locator('.location-conflict')).toHaveText(['покриття підлоги. Наявне: кахель (з початку) · Нове: лінолеум (на лінолеумі) · Знайдено в сцені: Ранок']);
+  await expect(room.locator('.location-conflict')).toHaveText(['покриття підлоги. Наявне: кахель (з початку) · Нове: лінолеум (на лінолеумі) · Знайдено в сцені: Ранок · сцена 1. Ранок чекає на повторний запис']);
   await expect(room.locator('.location-entry-group[data-aspect="floor"] .location-entry p')).toHaveText(['кахель · з початку · автор']);
 });
 
@@ -711,4 +711,35 @@ test('a proposal of the characters page is named on the locations page with a li
   // The preview warns about the pending proposal by its own scope: here the characters' one.
   await page.getByRole('button',{name:'Шукати обстановку місць'}).click();
   await expect(page.locator('#character-extract-pending')).toHaveText('Є неприйнята пропозиція персонажів: після нового пошуку її вже не можна буде прийняти.');
+});
+
+// LOCATION-ENTRIES-S11: the scene that gave a conflict waits for its stage; its card names it and reads only it again.
+test('a waiting scene is named on its conflict and read again alone',async({page,request})=>{
+  const {fixture,panel,room}=await openConflicts(page,request);
+  await expect(conflict(room,'lc_floor').locator('.location-waiting')).toHaveText('сцена 1. Ранок чекає на повторний запис');
+  await expect(conflict(room,'lc_file').locator('.location-waiting')).toHaveCount(0);
+  await expect(row(panel,'Квартира Джорджа').locator('.location-nested')).toHaveText('Сцени вкладених місць: 1. Ранок (Квартира Джорджа / вітальня)');
+  const previews=[],bodies=[];
+  await page.route(`**/api/stories/${fixture.story_id}/place-setting/preview`,route=>{previews.push(route.request().postDataJSON());
+    return route.fulfill({json:settingPlan(fixture,FINGERPRINT_A)})});
+  await page.route('**/api/runs',route=>{bodies.push(route.request().postDataJSON());
+    return route.fulfill({json:{id:'run_one',state:'queued',request:bodies[0].request}})});
+  let state='running';
+  await page.route('**/api/runs/run_one',route=>route.fulfill({json:{run:{id:'run_one',state,error:null}}}));
+  const again=room.locator('.location-reread button');
+  await expect(again).toHaveText(['Перечитати сцену 1. Ранок']);
+  await again.click();
+  const dialog=page.locator('#place-setting-dialog');
+  await expect(dialog.locator('#place-setting-scenes li')).toHaveText(['1. Ранок']);
+  await dialog.locator('#place-setting-cancel').click();
+  await expect(again).toBeFocused();
+  await again.click();
+  await dialog.getByRole('button',{name:'Запустити'}).click();
+  await expect(dialog).toBeHidden();
+  await expect(again).toBeDisabled();
+  state='completed';
+  await expect(page.locator('#notice')).toContainText('Запис обстановки сцен завершено.');
+  await expect(again).toBeEnabled();
+  expect(previews).toEqual([{scene_id:fixture.scene_id},{scene_id:fixture.scene_id}]);
+  expect(bodies.map(body=>body.request)).toEqual([{story_id:fixture.story_id,mode:'place_setting',scene_id:fixture.scene_id,setting_plan_fingerprint:FINGERPRINT_A}]);
 });
