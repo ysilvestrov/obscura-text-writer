@@ -348,7 +348,7 @@ def _parse_memory_data(data,previous,prose_id,prose,mode,allowed_character_ids,w
         # v4 checks need the captured bounds (tracked core, threads, fragments) of the attempt, never recomputed ones.
         from .violations import MemoryViolations
         from .wire_v4 import (JOINED_EVIDENCE_WARNING,MemoryWireV4,add_limit_warnings,check_v4,empty_sections,empty_slot_warnings,
-            fill_empty_slots,fill_retire_text,split_joined_evidence,trim_adds,wire_v4_events)
+            fill_empty_slots,fill_open_threads,fill_retire_text,split_joined_evidence,threads_left_open_warnings,trim_adds,wire_v4_events)
         if bounds is None:raise ValueError('Для пам’яті v4 потрібні зафіксовані межі схеми')
         data,split=split_joined_evidence(empty_sections(data),bounds)
         # MEMORY-002-S20: extra adds of a category are cut before the check, with a warning, not a refusal.
@@ -357,23 +357,25 @@ def _parse_memory_data(data,previous,prose_id,prose,mode,allowed_character_ids,w
         data=fill_retire_text(data,previous,bounds)
         # MEMORY-002-S23: a blank new value of `carried`/`company` is the slot's word, with a warning.
         data,filled=fill_empty_slots(data,bounds,language)
+        # MEMORY-002-S24: an active thread without a decision stays open, with a warning.
+        data,undecided=fill_open_threads(data,bounds)
         violations=check_v4(data,previous,bounds)
         if violations:raise MemoryViolations(violations)
         if split and warnings is not None:warnings.append(JOINED_EVIDENCE_WARNING)
-        if warnings is not None:warnings.extend(add_limit_warnings(dropped)+empty_slot_warnings(filled,language))
+        if warnings is not None:warnings.extend(add_limit_warnings(dropped)+empty_slot_warnings(filled,language)+threads_left_open_warnings(undecided))
         return wire_v4_events(MemoryWireV4.model_validate(data),previous,prose_id,prose,bounds,scene_id=scene_id)
     if wire_version==5:
         # v5 is translated into the v4 form on the server; bounds are the captured ones, as for v4.
         from .violations import MemoryViolations
-        from .wire_v4 import JOINED_EVIDENCE_WARNING,add_limit_warnings,empty_slot_warnings
+        from .wire_v4 import JOINED_EVIDENCE_WARNING,add_limit_warnings,empty_slot_warnings,threads_left_open_warnings
         from .wire_v5 import V5_BOUNDS_REQUIRED,check_v5,wire_v5_events
         if bounds is None:raise ValueError(V5_BOUNDS_REQUIRED)
-        dropped=[];filled=[]
-        violations,split=check_v5(data,previous,bounds,trimmed=dropped,language=language,filled=filled)
+        dropped=[];filled=[];undecided=[]
+        violations,split=check_v5(data,previous,bounds,trimmed=dropped,language=language,filled=filled,undecided=undecided)
         if violations:raise MemoryViolations(violations)
         if split and warnings is not None:warnings.append(JOINED_EVIDENCE_WARNING)
-        if warnings is not None:warnings.extend(add_limit_warnings(dropped)+empty_slot_warnings(filled,language))
-        return wire_v5_events(data,previous,prose_id,prose,bounds,scene_id=scene_id,trim=True,language=language)
+        if warnings is not None:warnings.extend(add_limit_warnings(dropped)+empty_slot_warnings(filled,language)+threads_left_open_warnings(sum(undecided)))
+        return wire_v5_events(data,previous,prose_id,prose,bounds,scene_id=scene_id,trim=True,language=language,open_missing=True)
     if wire_version==3:
         from .violations import MemoryViolations
         from .wire_v3 import MemoryWireV3,check_v3,wire_v3_events

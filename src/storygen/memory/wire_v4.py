@@ -200,6 +200,28 @@ def add_limit_warnings(dropped):
     return [ADD_LIMIT_WARNING.format(category=c,limit=limit,given=given) for c,limit,given in dropped]
 
 
+THREADS_LEFT_OPEN_WARNING=('Пам’ять: модель не дала рішення про відкриті лінії ({count}); їх лишено відкритими. '
+    'Якщо якась уже розв’язана, закрийте її в панелі «Ядро протагоніста й лінії».')
+
+
+def fill_open_threads(data,bounds):
+    """MEMORY-002-S24: an active thread the answer has no decision for stays open.
+
+    Only an absent key of the `threads` object is filled; a given decision, even a wrong one, and a malformed answer
+    stay as is for check_v4. Returns (data, number of filled threads); never raises, never mutates the input."""
+    threads=data.get('threads') if isinstance(data,dict) else None
+    if not isinstance(threads,dict):return data,0
+    missing=[claim_id for claim_id in bounds['threads'] if claim_id not in threads]
+    if not missing:return data,0
+    opened={claim_id:{'status':'open','resolution':'','evidence_ids':[]} for claim_id in missing}
+    return {**data,'threads':{**threads,**opened}},len(missing)
+
+
+def threads_left_open_warnings(count):
+    """One author warning per answer, with the number of threads only."""
+    return [THREADS_LEFT_OPEN_WARNING.format(count=count)] if count else []
+
+
 def empty_sections(data):
     """MEMORY-002-S14: read an empty list in `core` or `threads` as an empty object ("no decisions").
 
