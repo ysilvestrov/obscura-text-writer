@@ -157,6 +157,57 @@ test.describe('view a version',()=>{
   });
 });
 
+// #575: the answer of a history action that comes after the author has opened another scene.
+test.describe('a history action answered after another scene was chosen',()=>{
+  test.afterEach(async({request})=>{await request.post('/test-build-edition',{data:{edition:'full'}})});
+  const brief={objective:'Лєра повертається до парку',beats:['Вечір'],constraints:[],proposed_changes:[],introduced:[]};
+  const saveBrief=async(request,id)=>post(request,`/api/scenes/${id}/brief`,{text:JSON.stringify(brief),expected_revision:(await sceneOf(request,id)).revision,source_brief_id:null});
+  // Two scenes; the history of the first one stands on its current version of `kind`. `prepare` runs before the page.
+  const nothing=async()=>{};
+  async function start(page,request,{kind='prose',edition='full',prepare=nothing,after=nothing}={}){
+    await post(request,'/test-build-edition',{edition});
+    const f=await post(request,'/test-fixture');await addScene(request,f);
+    await prepare(request,f.scene_id);
+    const old=(await sceneOf(request,f.scene_id)).heads[kind];
+    await after(request,f.scene_id);
+    await open(page,f,'prose');await historyOf(page,old);
+    return {f};
+  }
+  const newerProse=(request,id)=>save(request,id,'prose','Нова проза.');
+  const secondScene=async page=>{await chooseScene(page,1);await opened(page,'plan')};
+  for(const [path,name,kind,prepare] of [['select-version','Зробити поточною прозою','prose',nothing],['accept-brief','Прийняти завдання','brief',saveBrief],['accept-draft','Прийняти чернетку','draft',nothing]]){
+    test(`${path}: the text typed in the second scene is saved there`,async({page,request})=>{
+      const {f}=await start(page,request,{kind,prepare}),answer=await hold(page,`**/api/scenes/*/${path}`);
+      await historyButton(page,name).click();await answer.hit;
+      await secondScene(page);await type(page);await answer.release();
+      expect(await inEditor(page)).toMatchObject({scene:'Друга сцена',mode:'plan',dirty:true});
+      await expect(page.locator('dialog[open]')).toHaveCount(0);
+      const plan=(await inEditor(page)).text,first=(await sceneOf(request,f.scene_id)).beats;
+      await page.evaluate(async()=>(await import('/static/editor.js')).saveCurrentMaterial());
+      const beats=(await(await request.get(`/api/stories/${f.story_id}`)).json()).scenes.map(scene=>scene.beats);
+      expect(beats).toEqual([first,plan]);
+    });
+  }
+  for(const [edition,name,after] of [['full','Порівняти з чернеткою',nothing],['store','Порівняти з поточним текстом',newerProse]]){
+    test(`«${name}» draws nothing in the history of the second scene`,async({page,request})=>{
+      await start(page,request,{edition,after});const answer=await hold(page,'**/api/versions/compare?*');
+      await historyButton(page,name).click();await answer.hit;await secondScene(page);await answer.release();
+      expect((await inEditor(page)).scene).toBe('Друга сцена');
+      await expect(page.locator('#version-panel .comparison')).toHaveCount(0);
+    });
+  }
+  for(const [edition,name,path,after,agree] of [['full','Зробити поточною прозою','select-version',nothing,nothing],['store','Повернути цю версію','prose',newerProse,confirm]]){
+    test(`«${name}»: the second scene chosen while the book is read again keeps its plan`,async({page,request})=>{
+      const {f}=await start(page,request,{edition,after}),read=await hold(page,`**/api/stories/${f.story_id}`);
+      const done=page.waitForResponse(`**/api/scenes/*/${path}`);
+      await historyButton(page,name).click();
+      await agree(page);
+      await done;await read.hit;await secondScene(page);await read.release();
+      expect(await inEditor(page)).toMatchObject({scene:'Друга сцена',mode:'plan'});
+    });
+  }
+});
+
 test.describe('open Ghost Mode',()=>{
   async function start(page,request){
     const f=await post(request,'/test-ghost-mode');await open(page,f,'draft');

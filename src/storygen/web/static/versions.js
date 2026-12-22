@@ -31,6 +31,9 @@ const textKinds=['draft','edited','manual'],materialOf=ref=>ref.kind==='draft'?'
 // SCENE-OUTLINE-S08: an outline version carries the badge; «Це вже мій текст» is offered on the outline draft head only.
 const outlineMark=ref=>ref.draft_form==='outline'?' · '+t('outline.badge'):'';
 const unmarkable=ref=>ref?.draft_form==='outline'&&ref.id===liveScene(state.scene,state.view?.scenes)?.heads?.draft;
+// UI-APP-DIALOGS-S02: an answer opens its material only where the author still is: they have chosen no other scene, tab or
+// version since. Checked again after every wait.
+const stillHere=(sceneId,captured)=>state.scene?.id===sceneId&&!choseOther(state,captured);
 const activeRun=()=>[state.workspaceRun,...(state.workspaceRuns||[])].some(run=>['queued','running','pause_requested','cancellation_requested'].includes(run?.state));
 document.addEventListener('editor-state-changed',()=>updateHistoryControls());
 for(const event of ['workspace-run-state','workspace-run-pending'])document.addEventListener(event,()=>updateHistoryControls());
@@ -131,10 +134,10 @@ async function render(){
     const reason=refusalReason(state,captured,{fields:['sceneId','epoch'],running:activeRun(),changed:!unmarkable(ref)});if(reason)return refuse(reason);
     const result=await api(`/api/scenes/${sceneId}/draft/unmark-outline`,json('POST',{version_id:ref.id,expected_revision:liveScene(state.scene,state.view?.scenes).revision}));
     const same=state.scene?.id===sceneId&&state.bufferEpoch===epoch&&!state.dirty;
-    if(same)state.scene=result.scene;await refresh();if(same&&state.mode==='draft')await show('draft');
+    if(same)state.scene=result.scene;await refresh();if(same&&stillHere(sceneId,captured)&&state.mode==='draft')await show('draft');
   },'unmark');
   if(store){
-    action(live(()=>t('history.compare_current')),async()=>{const ref=versions.find(v=>v.id===list.value),head=ref&&state.scene.heads[materialOf(ref)];if(!head)throw new Error(t('history.no_head'));const pair=await api(`/api/versions/compare?left=${head}&right=${ref.id}`);panel.querySelector('.comparison')?.remove();const container=document.createElement('div');container.className='comparison';for(const text of [pair.left,pair.right,pair.diff]){const pre=document.createElement('pre');uiText(pre,"textContent",()=>(text));container.append(pre)}panel.append(container)},'compare-current');
+    action(live(()=>t('history.compare_current')),async()=>{const ref=versions.find(v=>v.id===list.value),head=ref&&state.scene.heads[materialOf(ref)];if(!head)throw new Error(t('history.no_head'));const sceneId=state.scene.id,captured=captureState(state),pair=await api(`/api/versions/compare?left=${head}&right=${ref.id}`);if(!stillHere(sceneId,captured))return;panel.querySelector('.comparison')?.remove();const container=document.createElement('div');container.className='comparison';for(const text of [pair.left,pair.right,pair.diff]){const pre=document.createElement('pre');uiText(pre,"textContent",()=>(text));container.append(pre)}panel.append(container)},'compare-current');
     action(live(()=>t('history.restore')),async()=>{
       const ref=versions.find(v=>v.id===list.value);if(!ref)throw new Error(t("m_718d25e12548"));
       const material=materialOf(ref),sceneId=state.scene.id,epoch=state.bufferEpoch,captured=captureState(state);
@@ -148,24 +151,33 @@ async function render(){
       const result=await api(`/api/scenes/${sceneId}/${material}`,json('POST',{text:v.text,expected_revision:state.scene.revision,content_format:v.version.content_format||'plain',...(material==='draft'?{restored_from_version_id:ref.id}:{})}));
       if(result.version.id===before){notice(t('history.already_same'));return}
       const same=state.scene?.id===sceneId&&state.bufferEpoch===epoch&&!state.dirty;
-      if(same)state.scene=result.scene;await refresh();if(same)await show(material);notice(t('history.restored'));
+      if(same)state.scene=result.scene;await refresh();if(same&&stillHere(sceneId,captured))await show(material);notice(t('history.restored'));
     },'restore');
     updateHistory();return;
   }
   const languageResult=document.createElement('section');languageResult.className='language-warnings';
   action(live(()=>(t("m_1ccbf3066eb3"))),async()=>{const ref=versions.find(v=>v.id===list.value);if(!ref||!['draft','edited','manual'].includes(ref.kind))throw new Error(t("m_83a9f717472d"));const id=ref.id;const result=await api(`/api/versions/${id}/language-warnings`);if(list.value!==id||!panel.contains(languageResult))return;renderLanguageWarnings(languageResult,result)},'language');
   panel.append(languageResult);
-  action(live(()=>(t("m_72466c583aa4"))),async()=>{state.scene=await api(`/api/scenes/${state.scene.id}/select-version`,json('POST',{version_id:list.value,expected_revision:state.scene.revision}));await refresh();await show('prose')},'select');
-  action(live(()=>(t("m_26986720d655"))),async()=>{state.scene=await api(`/api/scenes/${state.scene.id}/accept-brief`,json('POST',{version_id:list.value,expected_revision:state.scene.revision}));await refresh();await show('brief')},'accept');
-  action(live(()=>(t("m_7d977f912681"))),async()=>{state.scene=await api(`/api/scenes/${state.scene.id}/accept-draft`,json('POST',{version_id:list.value,expected_revision:state.scene.revision}));await refresh();await show('draft');notice(msg("m_ad04877c6fbd"))},'accept-draft');
+  // #575: the answer belongs to the scene it was asked for. Set over another scene's buffer, it would make the next save
+  // write that text into this scene.
+  const applyVersion=async(path,material)=>{
+    const sceneId=state.scene.id,captured=captureState(state);
+    const saved=await api(`/api/scenes/${sceneId}/${path}`,json('POST',{version_id:list.value,expected_revision:state.scene.revision}));
+    if(state.scene?.id===sceneId)state.scene=saved;
+    await refresh();if(stillHere(sceneId,captured))await show(material);
+  };
+  action(live(()=>(t("m_72466c583aa4"))),()=>applyVersion('select-version','prose'),'select');
+  action(live(()=>(t("m_26986720d655"))),()=>applyVersion('accept-brief','brief'),'accept');
+  action(live(()=>(t("m_7d977f912681"))),async()=>{await applyVersion('accept-draft','draft');notice(msg("m_ad04877c6fbd"))},'accept-draft');
   action(live(()=>(t("m_afa512a5ae9c"))),async()=>{
     const ref=versions.find(v=>v.id===list.value);
     await openAcceptance({state,ref,api,json,panel,notice,onAccepted:async(result,captured)=>{
-      if(state.scene?.id===captured.sceneId&&!state.dirty&&!state.saving&&state.bufferEpoch===captured.epoch){state.scene=result.scene;await refresh();await show(ref.kind==='draft'?'draft':'prose')}
+      const chosen=captureState(state);
+      if(state.scene?.id===captured.sceneId&&!state.dirty&&!state.saving&&state.bufferEpoch===captured.epoch){state.scene=result.scene;await refresh();if(stillHere(captured.sceneId,chosen))await show(ref.kind==='draft'?'draft':'prose')}
       else await refresh();
     }});
   },'review-acceptance');
-  action(live(()=>(t("m_906d72c0ae4f"))),async()=>{if(!state.scene.heads.draft)throw new Error(t("m_446a5894c84d"));const pair=await api(`/api/versions/compare?left=${state.scene.heads.draft}&right=${list.value}`);const container=document.createElement('div');container.className='comparison';for(const text of [pair.left,pair.right,pair.diff]){const pre=document.createElement('pre');uiText(pre,"textContent",()=>(text));container.append(pre)}panel.append(container)},'compare');
+  action(live(()=>(t("m_906d72c0ae4f"))),async()=>{if(!state.scene.heads.draft)throw new Error(t("m_446a5894c84d"));const sceneId=state.scene.id,captured=captureState(state),pair=await api(`/api/versions/compare?left=${state.scene.heads.draft}&right=${list.value}`);if(!stillHere(sceneId,captured))return;const container=document.createElement('div');container.className='comparison';for(const text of [pair.left,pair.right,pair.diff]){const pre=document.createElement('pre');uiText(pre,"textContent",()=>(text));container.append(pre)}panel.append(container)},'compare');
   updateHistory();
 }
 document.addEventListener('scene-selected',()=>render().catch(e=>notice(e.message,'error')));
