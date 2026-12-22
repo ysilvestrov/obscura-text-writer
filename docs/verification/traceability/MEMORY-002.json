@@ -138,7 +138,7 @@
       "scope": "Порожній список у core/threads читається як порожні рішення без попередження; непорожній список і відсутні рішення активних ліній дають schema; вхідні дані не мутуються; етап публікує пам’ять, captured_wire читає так само.",
       "tests": [
         "tests/memory/test_wire_v4_empty_sections.py::test_empty_lists_read_as_no_decisions",
-        "tests/memory/test_wire_v4_empty_sections.py::test_non_empty_list_and_missing_thread_decisions_stay_violations",
+        "tests/memory/test_wire_v4_empty_sections.py::test_non_empty_list_and_missing_core_decisions_stay_violations",
         "tests/memory/test_wire_v4_empty_sections.py::test_empty_sections_does_not_mutate_and_keeps_other_values",
         "tests/memory/test_wire_v4_empty_sections.py::test_stage_publishes_memory_and_captured_wire_reads_it"
       ]
@@ -236,6 +236,18 @@
         "tests/memory/test_empty_core_slot.py::test_v5_blank_carried_and_company_are_written_as_words",
         "tests/memory/test_empty_core_slot.py::test_v5_english_story_gets_english_words",
         "tests/memory/test_core_review.py::test_blank_carried_and_company_are_written_in_the_story_language"
+      ]
+    },
+    {
+      "id": "MEMORY-002-S24",
+      "requirement": "MEMORY-002",
+      "scope": "Лінія без рішення лишається відкритою з одним попередженням: розбір v4 і v5 (жодного рішення чи лише частина), закриття іншої лінії, етап пам’яті, відповідь чату й перегляд ядра з правками автора. Хибні рішення й суворі перевірки — у тому ж файлі, прохід фактів — у test_facts_pass.py. Перевірка зазначеного сценарію; не є доказом усієї вимоги або літературного допуску.",
+      "tests": [
+        "tests/memory/test_missing_thread_decisions.py::test_silence_about_every_thread_keeps_them_open",
+        "tests/memory/test_missing_thread_decisions.py::test_a_given_closure_is_applied_next_to_a_missing_decision",
+        "tests/memory/test_missing_thread_decisions.py::test_the_author_closes_a_thread_left_open_by_the_memory_stage",
+        "tests/memory/test_missing_thread_decisions.py::test_another_author_edit_keeps_the_silent_thread_open",
+        "tests/memory/test_missing_thread_decisions.py::test_a_chat_answer_silent_about_threads_is_accepted_with_the_warning"
       ]
     }
   ]

@@ -68,11 +68,12 @@ def parse_pass_answer(raw: str, past: MemoryJournal, prose_id: str, prose: str, 
     from .violations import MemoryViolations
     from .wire_v5 import check_v5, wire_v5_events
     data = decode_memory(unwrap_model_memory(raw))
-    found, _ = check_v5(data, past, bounds)
+    # MEMORY-002-S24: the pass keeps no thread decision, so a missing one is read as `open`, without a warning.
+    found, _ = check_v5(data, past, bounds, undecided=[])
     if isinstance(data, dict) and isinstance(data.get('add'), list) and sum(map(_is_fact, data['add'])) <= PASS_FACTS_LIMIT:
         found = [v for v in found if (v.operation, v.code) != ('facts.add', 'add_limit')]
     if found:
         raise MemoryViolations(found)
-    journal = wire_v5_events(data, past, prose_id, prose, bounds, scene_id=scene_id)
+    journal = wire_v5_events(data, past, prose_id, prose, bounds, scene_id=scene_id, open_missing=True)
     validate_memory_journal(journal, {**sources, prose_id: prose}, past)
     return kept_facts(journal.events[len(past.events):], data)

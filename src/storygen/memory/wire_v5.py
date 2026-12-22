@@ -4,8 +4,8 @@ The server translates a v5 answer into the v4 form and reuses check_v4 and wire_
 from .journal import CATEGORIES, MemoryJournal
 from .violations import Violation
 from .wire_v3 import _object, _other_wire, _scope
-from .wire_v4 import (FLASHBACK_FACT_LIMIT, GROUP_ACTIONS, USED, MemoryWireV4, check_v4, fill_empty_slots, fill_retire_text,
-    split_joined_evidence, trim_adds, wire_v4_events)
+from .wire_v4 import (FLASHBACK_FACT_LIMIT, GROUP_ACTIONS, USED, MemoryWireV4, check_v4, fill_empty_slots, fill_open_threads,
+    fill_retire_text, split_joined_evidence, trim_adds, wire_v4_events)
 
 SECTIONS=('core','threads','add','change')
 # v5 has no static schema and no reading without the captured bounds: request and parsing refuse instead of guessing.
@@ -115,14 +115,15 @@ def wire_v5_to_v4(data,bounds) -> tuple[dict,list[Violation],dict[str,str]]:
     return v4,found,labels
 
 
-def check_v5(data,previous,bounds,*,trimmed=None,language='uk',filled=None) -> tuple[list[Violation],bool]:
+def check_v5(data,previous,bounds,*,trimmed=None,language='uk',filled=None,undecided=None) -> tuple[list[Violation],bool]:
     """Translation, then split_joined_evidence and check_v4 on the v4 form; labels come back as v5 paths.
 
     The second value says whether joined evidence IDs were split (the caller warns, as for v4). With a `trimmed` list
     (the memory stage, MEMORY-002-S20) extra adds of a category are cut by trim_adds before the check and the cut is
     appended there, and a state retire with a blank text takes the state's text (MEMORY-002-S21); without it (the fact
-    pass) the check stays strict. Cutting a group's tail keeps the labels of the
-    remaining elements."""
+    pass) the check stays strict. With an `undecided` list (the memory stage and the fact pass, MEMORY-002-S24) an active
+    thread without a decision stays open and the number of such threads, if any, is appended there. Cutting a
+    group's tail keeps the labels of the remaining elements."""
     v4,found,labels=wire_v5_to_v4(data,bounds)
     if not v4:return found,False
     v4,split=split_joined_evidence(v4,bounds)
@@ -131,12 +132,16 @@ def check_v5(data,previous,bounds,*,trimmed=None,language='uk',filled=None) -> t
         v4=fill_retire_text(v4,previous,bounds)
         v4,slots=fill_empty_slots(v4,bounds,language)
         if filled is not None:filled.extend(slots)
+    if undecided is not None:
+        v4,count=fill_open_threads(v4,bounds)
+        if count:undecided.append(count)
     return found+[Violation(labels.get(v.operation,v.operation),v.code) for v in check_v4(v4,previous,bounds)],split
 
 
-def wire_v5_events(data,previous,prose_id,prose,bounds,*,scene_id=None,trim=False,language='uk') -> MemoryJournal:
+def wire_v5_events(data,previous,prose_id,prose,bounds,*,scene_id=None,trim=False,language='uk',open_missing=False) -> MemoryJournal:
     # For an answer check_v5 accepted: the same translation, split and (with `trim`) cut, retire fill and empty slot
-    # fill, then the v4 journal translation.
+    # fill, with `open_missing` the open thread fill, then the v4 journal translation.
     v4=split_joined_evidence(wire_v5_to_v4(data,bounds)[0],bounds)[0]
     if trim:v4=fill_empty_slots(fill_retire_text(trim_adds(v4,bounds)[0],previous,bounds),bounds,language)[0]
+    if open_missing:v4=fill_open_threads(v4,bounds)[0]
     return wire_v4_events(MemoryWireV4.model_validate(v4),previous,prose_id,prose,bounds,scene_id=scene_id)

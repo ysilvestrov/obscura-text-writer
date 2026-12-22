@@ -75,6 +75,15 @@ def test_timeline_and_thread_resolution_are_dropped():
 
 
 @pytest.mark.req('MEMORY-FACTS')
+def test_silence_about_threads_keeps_the_facts_and_a_wrong_decision_does_not():
+    events = parse(v5_response(add=[add('Том — брат Анни')]))
+    assert [(e.category, e.text) for e in events] == [('facts', 'Том — брат Анни')]
+    with pytest.raises(MemoryViolations) as error:
+        parse(answer(add('Том — брат Анни'), threads=[{**thread(), 'claim_id': 'mc_zzz'}]))
+    assert [tuple(v) for v in error.value.violations] == [('threads[0]', 'schema')]
+
+
+@pytest.mark.req('MEMORY-FACTS')
 def test_fenced_json_is_read():
     assert [e.text for e in parse('```json\n' + answer(add('Том — брат')) + '\n```')] == ['Том — брат']
 

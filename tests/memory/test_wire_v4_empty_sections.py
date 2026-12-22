@@ -44,12 +44,11 @@ def test_empty_lists_read_as_no_decisions():
 
 
 @pytest.mark.req('MEMORY-002')
-def test_non_empty_list_and_missing_thread_decisions_stay_violations():
+def test_non_empty_list_and_missing_core_decisions_stay_violations():
     assert codes(answer([], ['x'])) == [('threads', 'schema')]
     assert codes(answer([{'h': {}}], {})) == [('core', 'schema')]
-    # With active threads an empty list is "no decision" for each of them, not silent acceptance.
-    expected = [('core.h', 'schema')] + [('threads.' + claim_id, 'schema') for claim_id in BOUNDS['threads']]
-    assert len(BOUNDS['threads']) == 2 and codes(answer({}, []), PREV, BOUNDS) == expected
+    # Active threads without a decision stay open (MEMORY-002-S24); a tracked character without core decisions does not pass.
+    assert len(BOUNDS['threads']) == 2 and codes(answer([], []), PREV, BOUNDS) == [('core.h', 'schema')]
 
 
 @pytest.mark.req('MEMORY-002')

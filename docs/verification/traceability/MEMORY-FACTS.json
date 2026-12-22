@@ -50,6 +50,7 @@
         "tests/memory/test_facts_pass.py::test_eight_facts_pass_nine_rejected",
         "tests/memory/test_facts_pass.py::test_other_violations_still_reject",
         "tests/memory/test_facts_pass.py::test_timeline_and_thread_resolution_are_dropped",
+        "tests/memory/test_facts_pass.py::test_silence_about_threads_keeps_the_facts_and_a_wrong_decision_does_not",
         "tests/memory/test_facts_pass.py::test_fenced_json_is_read",
         "tests/memory/test_facts_pass.py::test_quotes_are_fragments_of_prose",
         "tests/memory/test_facts_pass.py::test_repeated_text_kept_once_per_answer_item",
