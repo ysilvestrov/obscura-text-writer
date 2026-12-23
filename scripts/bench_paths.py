@@ -1,12 +1,26 @@
 """Корінь платних стендів: тека з обліком витрат і кешами, що живе поза зоною прибирання C:/tmp (Windows)."""
 import os
 import sys
+import time
 from pathlib import Path
 
 IS_WINDOWS = sys.platform == 'win32' or os.name == 'nt'
 DEFAULT_ROOT = Path(r'C:\work\bench') if IS_WINDOWS else Path.home() / 'obscura-bench'
 ENV = 'OBSCURA_BENCH_DIR'
 TMP = Path(r'C:\tmp')
+EXTENDED = '\\\\?\\'
+
+
+def _resolved(path: Path) -> Path:
+    """Path.resolve без префікса \\\\?\\, який realpath лишає після тимчасової помилки Windows: з ним корінь у C:/tmp не
+    впізнати. Той самий повтор, що в storygen/paths.py (#504): скрипт пакета не імпортує."""
+    result = path.resolve()
+    for pause in (0.01, 0.05):
+        if str(path).startswith(EXTENDED) or not str(result).startswith(EXTENDED):
+            break
+        time.sleep(pause)
+        result = path.resolve()
+    return result
 
 
 def bench_root() -> Path:
@@ -16,7 +30,7 @@ def bench_root() -> Path:
     if not root.is_absolute():
         raise ValueError(f'{ENV} має бути абсолютним шляхом: {root}')
     if IS_WINDOWS:
-        resolved, tmp = root.resolve(), TMP.resolve()
+        resolved, tmp = _resolved(root), _resolved(TMP)
         if resolved == tmp or tmp in resolved.parents:
             raise ValueError(
                 f'Корінь стендів не може лежати в {TMP}: ця тека щодня прибирається, а стенди зберігають там облік витрат. '
