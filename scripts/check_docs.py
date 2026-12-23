@@ -285,6 +285,7 @@ def check(root=ROOT,*,documents=None):
 
 
 def main():
+    if hasattr(sys.stdout,'reconfigure'):sys.stdout.reconfigure(encoding='utf-8')  # redirected output on Windows gets a legacy code page
     errors=check()
     if errors:
         print('\n'.join(errors));return 1

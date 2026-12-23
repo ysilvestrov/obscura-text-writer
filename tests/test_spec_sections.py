@@ -1,5 +1,8 @@
 """SPEC-SECTIONS: the spec as an index (SPEC.MD) plus one file per requirement in docs/spec-sections/."""
 import json
+import os
+import subprocess
+import sys
 from pathlib import Path
 
 import pytest
@@ -273,3 +276,12 @@ def test_branch_transfer_procedure(tmp_path):
     assert 'Текст A гілки.' in (root/'docs/spec-sections/A-001.md').read_text(encoding='utf-8')
     assert 'Див. main:' in c.read_text(encoding='utf-8')
     assert 'Ручні правила.' in index.read_text(encoding='utf-8')
+
+
+def test_check_docs_prints_utf8_whatever_the_code_page():
+    """#658: with redirected output Windows gives stdout the system code page; cp1250 has no Cyrillic."""
+    root = Path(__file__).resolve().parents[1]
+    env = {**os.environ, 'PYTHONIOENCODING': 'cp1250', 'PYTHONUTF8': '0'}
+    result = subprocess.run([sys.executable, 'scripts/check_docs.py'], cwd=root, env=env, capture_output=True, timeout=60)
+    assert (result.returncode, result.stderr) == (0, b'')
+    assert result.stdout.decode('utf-8').startswith('Структура SPEC (розділи: ')
