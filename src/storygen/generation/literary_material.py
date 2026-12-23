@@ -63,7 +63,7 @@ def working_text(view, scene, source: Head | None = None) -> WorkingText | None:
         return None
     ref = refs[head]
     return WorkingText(scene.id, scene.position + 1, scene.title, head, ref.id, ref.content_format, view.read_text(ref.id),
-                       _time(scene, view.get_story(scene.story_id).language))
+                       _time(scene, view.peek_story(scene.story_id).language))
 
 
 def skip_reason(repo, view, scene, source: Head | None = None) -> str | None:

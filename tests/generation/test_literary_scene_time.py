@@ -75,6 +75,13 @@ def test_a_flashback_is_named_once_and_only_beside_a_time(tmp_path, plan, line):
 
 
 @pytest.mark.req('LITERARY-EDITOR')
+def test_a_ukrainian_flashback_is_named_in_ukrainian(tmp_path):
+    repo, _, (scene,) = planned(tmp_path, 'Початок: день 1', flashback=True)
+    assert build_literary_context(repo, scene.id, role()).user_text == (
+        'СЦЕНА ДЛЯ ПЕРЕВІРКИ\n\n=== СЦЕНА 1. С1 ===\nЧас за планом: від день 1 (спогад)\nТекст 1.')
+
+
+@pytest.mark.req('LITERARY-EDITOR')
 def test_a_changed_time_of_an_earlier_scene_makes_the_preview_stale(tmp_path):
     repo, story, scenes = planned(tmp_path, 'Початок: день 1\nКінець: день 1, 14:00', 'Студія')
 
