@@ -216,8 +216,9 @@ class SeriesLines:
 def parse_series_start(text):
     """SeriesStart(offset, anchor) from «Рік -5, День 2 <any text> <anchor>», or None."""
     from .domain import SeriesStart
-    from .memory.story_time import PART
-    match=OFFSET.match(text or '')
+    from .memory.story_time import MINUS, PART
+    text=(text or '').replace(MINUS,'-')
+    match=OFFSET.match(text)
     if not match:return None
     keys=[OFFSET_UNITS[unit.lower()] for unit,_ in PART.findall(match[1])]
     if len(set(keys))!=len(keys):return None

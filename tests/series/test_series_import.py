@@ -27,6 +27,7 @@ def test_series_lines_are_cut_and_parsed():
     assert cut_series_lines('Серія: Сага\nНомер: два\n')[1:] == (None, True)
     assert cut_series_lines('Номер: 2\n')[1:] == (None, True)
     assert parse_series_start('Рік 3, День -2 після війни 4') == SeriesStart(offset='Рік 3, День -2', anchor=4)
+    assert parse_series_start('Рік \u22123 до війни 4') == SeriesStart(offset='Рік -3', anchor=4)
     assert parse_series_start('Рік 3 без опори') is None
 
 
