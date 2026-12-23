@@ -18,6 +18,16 @@
         "reason": "Playwright desktop/mobile executes separately from pytest; record actual runner results."
       },
       "tests": []
+    },
+    {
+      "id": "R23-ANNOTATION-UI-S03",
+      "requirement": "R23-ANNOTATION-UI",
+      "scope": "Real browser layout of the comment window: growth, corner resize, screen edge, low visible area.",
+      "manual": {
+        "procedure": "docs/verification/manual.md#r23-comments",
+        "reason": "Playwright desktop/mobile executes separately from pytest; record actual runner results."
+      },
+      "tests": []
     }
   ]
 }

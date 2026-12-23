@@ -89,7 +89,7 @@ export function mountAuthorComments({host,state,editor,api,notice,document}){
       input.value=id?instructions.get(id)||'':'';popupOriginal=input.value;popupChanged=false;
       error.textContent='';for(const part of [...closers,closeHelp])part.hidden=!id;
       const selection=window.getSelection();popup.anchorRect=selection?.rangeCount?selection.getRangeAt(0).getBoundingClientRect():host.getBoundingClientRect();
-      popup.showPopover();positionPopup();input.focus();
+      popup.style.width=popup.style.height='';popup.showPopover();positionPopup();input.focus();
     }catch(reason){notice(diagnostic(reason.message),'error');}
   }
   popup.addEventListener('toggle',event=>{if(event.newState==='closed'){popupChanged=false;popupId=null;candidate=null;changed();}});
@@ -99,18 +99,37 @@ export function mountAuthorComments({host,state,editor,api,notice,document}){
   document.addEventListener('keydown',event=>{
     if(event.key==='Escape'&&popup.matches(':popover-open')){event.preventDefault();close();changed();}
   },true);
-  function positionPopup(){
+  // The window grows with the text; the author resizes it by its corner (CSS `resize` writes the size into its style).
+  const EDGE=16;
+  let popupWidth=0;
+  function fitInput(){
+    const scrolled=input.scrollTop;
+    input.style.flex='none';input.style.height='auto';
+    const height=input.scrollHeight+input.offsetHeight-input.clientHeight;
+    input.style.flex='';input.style.height=height+'px';input.scrollTop=scrolled;
+    popupWidth=popup.offsetWidth;
+  }
+  // `anchored`: next to the selection; otherwise the window stays and moves only as far as the screen edge pushes it.
+  function placePopup(anchored){
     if(!popup.matches(':popover-open'))return;
     const width=window.visualViewport?.width||window.innerWidth,height=window.visualViewport?.height||window.innerHeight;
-    popup.style.maxHeight=Math.max(160,height-32)+'px';
-    const rect=popup.anchorRect,box=popup.getBoundingClientRect();
-    popup.style.left=Math.max(16,Math.min(rect.left,width-box.width-16))+'px';
-    const below=rect.bottom+8;
-    popup.style.top=Math.max(16,Math.min(below+box.height<=height-16?below:rect.top-box.height-8,height-box.height-16))+'px';
+    popup.style.minHeight=Math.min(320,height-2*EDGE)+'px';
+    if(anchored)popup.style.maxWidth=width-2*EDGE+'px';
+    if(anchored||!popup.style.height)popup.style.maxHeight=height-2*EDGE+'px';
+    fitInput();
+    const box=popup.getBoundingClientRect(),rect=popup.anchorRect,below=rect.bottom+8;
+    const wanted=!anchored?box.top:below+box.height<=height-EDGE?below:rect.top-box.height-8;
+    const left=Math.max(EDGE,Math.min(anchored?rect.left:box.left,width-box.width-EDGE)),top=Math.max(EDGE,Math.min(wanted,height-box.height-EDGE));
+    popup.style.left=left+'px';popup.style.top=top+'px';
+    // The corner cannot be pulled past the edge, so nothing has to move under the pointer.
+    popup.style.maxWidth=width-left-EDGE+'px';popup.style.maxHeight=height-top-EDGE+'px';
   }
+  const positionPopup=()=>placePopup(true);
+  // Only the width rewraps the text; the height is what fitInput itself changes.
+  new ResizeObserver(()=>{if(popup.matches(':popover-open')&&popup.offsetWidth!==popupWidth)fitInput();}).observe(popup);
   window.visualViewport?.addEventListener('resize',positionPopup);
   window.addEventListener('resize',positionPopup);
-  input.oninput=()=>{popupChanged=input.value!==popupOriginal;changed();};
+  input.oninput=()=>{popupChanged=input.value!==popupOriginal;placePopup(false);changed();};
   save.onclick=()=>{
     if(!popupId||locked)return;
     if(!input.value.trim()||[...input.value].length>8000){uiText(error,'textContent',()=>t('comments.limit_instruction'));return;}

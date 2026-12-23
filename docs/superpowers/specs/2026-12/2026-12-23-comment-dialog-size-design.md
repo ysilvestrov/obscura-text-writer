@@ -1,7 +1,7 @@
 # Вікно коментаря росте за текстом і розтягується
 
 Дата: 2026-12-23
-Статус: чекає на затвердження
+Статус: затверджено 2026-12-23
 Spec-review: codex/gpt-6.1-sol @ aa31be2 (author: claude) — 1 findings: 1 fixed, 0 rejected
 
 Issue: [#663](https://github.com/ysilvestrov/obscura-text-writer/issues/663)
