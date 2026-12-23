@@ -3,10 +3,12 @@ from datetime import datetime, timedelta
 from decimal import Decimal
 from types import SimpleNamespace
 
+import httpx
 import pytest
 
 from storygen.billing import pricing
 from storygen.billing.models import BudgetError, Tariff, utcnow
+from storygen.providers.client import build_openai_client
 from storygen.providers.models import ProviderSettings
 from storygen.storage.repository import Repository
 
@@ -79,13 +81,31 @@ class Client:
     ([provider('free', '0.000009'), {'name': 'no prices'}, provider('-1', '1'), provider('0.000006', '0.000007')], ('6', '7', '0')),
     ([], ('1', '2', '0')),
 ])
-def test_the_ceiling_is_the_higher_of_the_catalog_and_the_median(tmp_path, endpoints, expected):
+def test_the_ceiling_is_the_higher_of_the_catalog_and_the_median(tmp_path, monkeypatch, endpoints, expected):
+    at = utcnow()
+    monkeypatch.setattr('storygen.billing.pricing.utcnow', lambda: at)
     client = Client(endpoints)
     found = pricing.refresh(Repository(tmp_path), ProviderSettings(provider='openrouter', model='a/b:tee'), client)
     assert (found.input_per_million, found.output_per_million) == (Decimal('1'), Decimal('2'))
     assert found.ceiling == tuple(map(Decimal, expected))
     assert client.asked == [('/models/a/b:tee/endpoints', {'timeout': 10})]
-    assert datetime.fromisoformat(found.expires_at) - datetime.fromisoformat(found.fetched_at) > timedelta(hours=23)
+    assert datetime.fromisoformat(found.expires_at) == at + timedelta(hours=24)
+
+
+@pytest.mark.req('BUDGET-001')
+def test_the_providers_are_read_through_the_real_client(tmp_path, monkeypatch):
+    monkeypatch.setenv('OPENROUTER_API_KEY', 'test')
+    settings, asked = ProviderSettings(provider='openrouter', model='~a/b:tee'), []
+    answers = {'/api/v1/models': {'data': [{'id': '~a/b:tee', 'object': 'model', 'pricing': {'prompt': '0.000001', 'completion': '0.000002'}}]},
+               '/api/v1/models/~a/b:tee/endpoints': {'data': {'endpoints': [provider('0.000003', '0.000004')]}}}
+
+    def handler(request):
+        asked.append(request.url.path)
+        return httpx.Response(200, json=answers[request.url.path])
+    with httpx.Client(transport=httpx.MockTransport(handler)) as transport:
+        found = pricing.refresh(Repository(tmp_path), settings, build_openai_client(settings, transport))
+    assert asked == list(answers)
+    assert found.ceiling == (Decimal('3'), Decimal('4'), Decimal('0'))
 
 
 @pytest.mark.req('BUDGET-001')

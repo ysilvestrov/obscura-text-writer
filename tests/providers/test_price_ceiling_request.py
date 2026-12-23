@@ -1,6 +1,7 @@
 """BUDGET-001/002: the ceiling a request carries, the reserve priced with it, and the refusal it may cause."""
 import json
 import threading
+from contextlib import contextmanager
 from datetime import timedelta
 from uuid import uuid4
 
@@ -76,7 +77,9 @@ def generate(monkeypatch, account, request, reply, cancel=None):
     return sent, events
 
 
-def evaluate(monkeypatch, account, reply):
+@contextmanager
+def evaluator(monkeypatch, account, reply):
+    """(the JSON bodies sent, a call that evaluates one text) over a fake transport."""
     monkeypatch.setenv('OPENROUTER_API_KEY', 'test')
     sent = []
 
@@ -87,10 +90,7 @@ def evaluate(monkeypatch, account, reply):
                                 temperature=None, max_output_tokens=10)
     with httpx.Client(transport=httpx.MockTransport(handler)) as client:
         gateway = OpenAICompatibleGateway(EvaluatorConfig(provider='openrouter', model='m', max_input_chars=10000), client, account)
-        try:
-            return sent, gateway.complete(request)
-        except GatewayFailure as failure:
-            return sent, failure
+        yield sent, lambda: gateway.complete(request)
 
 
 def ledger(account):
@@ -115,8 +115,8 @@ def test_a_generation_request_carries_the_ceiling_of_its_reserve(tmp_path, monke
 @pytest.mark.req('BUDGET-001')
 def test_an_evaluation_request_carries_the_ceiling_too(tmp_path, monkeypatch):
     account = accounting(tmp_path)
-    sent, result = evaluate(monkeypatch, account, lambda: answer(False, {'prompt_tokens': 4, 'completion_tokens': 5}))
-    assert result.text == 'prose'
+    with evaluator(monkeypatch, account, lambda: answer(False, {'prompt_tokens': 4, 'completion_tokens': 5})) as (sent, evaluate):
+        assert evaluate().text == 'prose'
     assert [item['provider'] for item in sent] == [{'require_parameters': True, 'max_price': SENT}]
 
 
@@ -164,8 +164,9 @@ def test_a_price_refusal_returns_the_reserve_and_names_the_ceiling(tmp_path, mon
 @pytest.mark.req('BUDGET-002')
 def test_a_price_refusal_of_an_evaluation_returns_the_reserve(tmp_path, monkeypatch):
     account = accounting(tmp_path)
-    _, failure = evaluate(monkeypatch, account, lambda: httpx.Response(404, json=BY_PRICE))
-    assert (failure.detail.category, failure.detail.message, ledger(account)['state']) == ('budget', MESSAGE, 'released')
+    with evaluator(monkeypatch, account, lambda: httpx.Response(404, json=BY_PRICE)) as (_, evaluate), pytest.raises(GatewayFailure) as failure:
+        evaluate()
+    assert (failure.value.detail.category, failure.value.detail.message, ledger(account)['state']) == ('budget', MESSAGE, 'released')
 
 
 @pytest.mark.req('BUDGET-002')
@@ -189,12 +190,13 @@ def test_a_refusal_after_a_cancelled_call_returns_the_reserve(tmp_path, monkeypa
 
     def reply():
         cancel.set()
-        answered.wait(5)
+        answered.wait(30)
         return httpx.Response(404, json=BY_PRICE)
-    threading.Timer(1, answered.set).start()
     _, events = generate(monkeypatch, account, body(False), reply, cancel)
     assert [event.type for event in events] == ['cancelled']
-    assert settled.wait(5)
+    assert ledger(account)['state'] == 'sent'
+    answered.set()
+    assert settled.wait(30)
     assert ledger(account)['state'] == 'released'
 
 

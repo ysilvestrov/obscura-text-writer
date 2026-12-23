@@ -128,6 +128,7 @@
       "scope": "Межа — більше з каталогу й медіани постачальників. Перевірка зазначеного сценарію; не є доказом усієї вимоги або літературного допуску.",
       "tests": [
         "tests/billing/test_price_ceiling.py::test_the_ceiling_is_the_higher_of_the_catalog_and_the_median",
+        "tests/billing/test_price_ceiling.py::test_the_providers_are_read_through_the_real_client",
         "tests/billing/test_stale_refresh.py::test_a_current_openrouter_tariff_without_a_ceiling_is_refreshed",
         "tests/generation/test_price_ceiling_plans.py::test_every_bound_uses_the_ceiling",
         "tests/generation/test_price_ceiling_plans.py::test_typical_prices_keep_the_catalog_rate",
