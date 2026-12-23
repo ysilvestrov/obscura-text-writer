@@ -25,8 +25,8 @@ class Row:
 
 class Catalog:
     """The provider catalog: one listing returns every model of the provider at the same prices; one provider serves each."""
-    def __init__(self, prices=('0.000003', '0.000004')):
-        self.calls, self.queries, self.models, self.prices = 0, [], self, prices
+    def __init__(self, prices=('0.000003', '0.000004'), served=('0.000005', '0.000006')):
+        self.calls, self.queries, self.models, self.prices, self.served = 0, [], self, prices, served
         self.asked = []
 
     def list(self, **query):
@@ -36,7 +36,7 @@ class Catalog:
 
     def get(self, path, **options):
         self.asked.append(path)
-        return {'data': {'endpoints': [{'pricing': {'prompt': '0.000005', 'completion': '0.000006'}}]}}
+        return {'data': {'endpoints': [{'pricing': dict(zip(('prompt', 'completion'), self.served))}]}}
 
 
 class SilentProviders(Catalog):
@@ -54,8 +54,8 @@ class DeadCatalog(Catalog):
 
 
 class Factory:
-    def __init__(self, catalog=Catalog, prices=('0.000003', '0.000004')):
-        self.catalog, self.settings = catalog(prices), []
+    def __init__(self, catalog=Catalog, prices=('0.000003', '0.000004'), served=('0.000005', '0.000006')):
+        self.catalog, self.settings = catalog(prices, served), []
 
     def __call__(self, settings):
         self.settings.append(settings)
@@ -72,7 +72,7 @@ class Clock:
 
 def store(repo, provider='openrouter', model='cloud-model', kind='official'):
     """A tariff of $1/$2 stored now, valid for a day, written as `pricing.refresh` writes it."""
-    ceiling = dict(ceiling_input_per_million='1', ceiling_output_per_million='2', ceiling_request_usd='0') if kind == 'official' else {}
+    ceiling = dict(ceiling_input_per_million='1.000000', ceiling_output_per_million='2.000000', ceiling_request_usd='0') if kind == 'official' else {}
     tariff = Tariff(provider=provider, model=model, base_url=OPENROUTER, input_per_million='1.000000', output_per_million='2.000000',
                     source=OPENROUTER + '/models', kind=kind, expires_at=(utcnow() + timedelta(days=1)).isoformat(), **ceiling)
     repo.billing('tariff_set', tariff=tariff.model_dump(mode='json'))
