@@ -51,4 +51,4 @@
 **Файли:** створити `tests/web/browser/run-connection.spec.mjs`; доповнити `book-validation.spec.mjs`; розширити маршрути `/events` у `run-auto-retry.spec.mjs` і `run-status-collapse.spec.mjs`; `R20-WORKSPACE.md` (правило, S12, виняток однорядковості), `VALID-UI.md` (S09), матриця.
 
 - [x] Браузерні тести: обрив і відновлення на справжньому сервері, одна відповідь 500, штатний кінець без рядка; повідомлення Валідації.
-- [ ] `check_docs.py`, повний гейт, повний браузерний набір.
+- [x] `check_docs.py`, повний гейт, повний браузерний набір.

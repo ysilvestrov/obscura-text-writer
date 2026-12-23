@@ -86,9 +86,9 @@ for(const broken of [fail(500),fail(429),{detail:'not JSON'}]){
 }
 // 9. Stopping during an outage: the warning goes, a late answer and late events change nothing.
 {
-  let answer;const t=start(new TypeError('offline'),()=>new Promise(resolve=>{answer=resolve}));
+  let answer,signal;const t=start(new TypeError('offline'),given=>new Promise(resolve=>{answer=resolve;signal=given}));
   sources[0].onopen();sources[0].onerror();await pass(5000);assert.deepEqual(t.log,['lost']);
-  t.tracker.stop();answer(DONE);await pass(60000);sources[0].onerror();t.push(9);await t.tracker.check();
+  assert.equal(signal.aborted,false);t.tracker.stop();assert.deepEqual([signal.aborted,timers.length],[true,0]);answer(DONE);await pass(60000);sources[0].onerror();t.push(9);await t.tracker.check();
   assert.deepEqual([t.log,t.events,t.reads(),sources.length,timers.length],[['lost','back'],[],2,1,0]);
 }
 // A hung state GET is cut after 10 s and repeated.
@@ -100,8 +100,8 @@ for(const broken of [fail(500),fail(429),{detail:'not JSON'}]){
 }
 // The newest state GET wins; the older one neither draws nor repeats.
 {
-  let older;const t=start(()=>new Promise((_,reject)=>{older=reject}),DONE);
-  sources[0].onopen();t.push(1,'state');await t.push(2,'state');older(fail(500));await pass(60000);
+  let older,signal;const t=start(given=>new Promise((_,reject)=>{older=reject;signal=given}),DONE);
+  sources[0].onopen();t.push(1,'state');await t.push(2,'state');assert.equal(signal.aborted,true);older(fail(500));await pass(60000);
   assert.deepEqual([t.log,t.reads()],[['completed'],2]);
 }
 console.log('run connection passed');
