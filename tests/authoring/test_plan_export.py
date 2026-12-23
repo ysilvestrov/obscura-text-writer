@@ -6,6 +6,7 @@ from storygen.authoring.trash import trash_scene
 from storygen.characters.models import load_characters
 from storygen.characters.service import save_character_material
 from storygen.domain import StoryCreate, SceneCreate
+from storygen.storage.locations import add_entry, backfill_entries, load_locations, merge_location
 from storygen.storage.repository import Repository
 
 
@@ -64,7 +65,7 @@ def test_imported_characters_text_without_cards(tmp_path):
     upload(repo, story.id, 'Просто нотатки про героїв без заголовків.', 'source_characters')
     assert repo.get_story(story.id).characters_version_id is None
     text = plan_markdown(repo, story.id)[1].decode('utf-8')
-    assert text.endswith('## Персонажі\n\nПросто нотатки про героїв без заголовків.\n')
+    assert text.endswith('## Персонажі\n\nПросто нотатки про героїв без заголовків.\n\n## Локації\n\n_Локацій не додано._\n')
 
 
 @pytest.mark.req('EXPORT-001')
@@ -136,3 +137,94 @@ def test_dropped_scene_heading_keeps_the_indent_of_the_next_line(tmp_path):
     repo.set_head(scene.id, 'plan', plan.id, repo.get_scene(scene.id).revision)
     text = plan_markdown(repo, story.id)[1].decode('utf-8')
     assert '### Scene 1: Meeting\n\n    first()\n    second()\n' in text
+
+
+def places_section(repo, story, heading='Локації'):
+    return plan_markdown(repo, story.id)[1].decode('utf-8').split(f'\n## {heading}\n\n')[1]
+
+
+def story_with_places(tmp_path, plan, language='uk'):
+    repo = Repository(tmp_path)
+    story = repo.create_story(StoryCreate(title='Дім', language=language))
+    upload(repo, story.id, plan, 'source_plan')
+    return repo, story
+
+
+def add_place_entries(repo, story, *entries):
+    """(path, aspect, text, anchor scene id or None)"""
+    with repo.db.connection() as db:
+        ids = {card.path: card.id for card in load_locations(db, story.id).values()}
+        for path, aspect, text, scene_id in entries:
+            add_entry(db, story.id, ids[path], aspect, text, 'from_scene' if scene_id else 'timeless', scene_id)
+
+
+def merge_places(repo, story, path, into):
+    with repo.db.connection() as db:
+        ids = {card.path: card.id for card in load_locations(db, story.id).values()}
+        merge_location(db, story.id, ids[path], ids[into])
+
+
+THREE_SCENES = '## Сцена 1: А\nЛокація: Дім / Кухня\n## Сцена 2: Б\nЛокація: Дім / Кухонька\n## Сцена 3: В\nЛокація: Сад'
+
+
+@pytest.mark.req('EXPORT-001')
+def test_locations_show_the_entries_in_force_once(tmp_path):
+    repo, story = story_with_places(tmp_path, THREE_SCENES)
+    upload(repo, story.id, '## Дім / Кухня\nстіни: білі\nмеблі: стіл\n## Дім / Кухонька\nстіни: сині\nмеблі: Стіл.\nвікна: одне', 'source_locations')
+    upload(repo, story.id, '## Дім / Кухня\nстіни: зелені', 'source_locations')  # an open conflict, not an entry
+    first, second, third = repo.list_scenes(story.id)
+    add_place_entries(repo, story, ('Дім / Кухня', 'walls', 'жовті', second.id), ('Дім / Кухня', 'doors', 'дубові', third.id))
+    merge_places(repo, story, 'Дім / Кухонька', 'Дім / Кухня')
+    trash_scene(repo, story.id, third.id, repo.get_scene(third.id).revision)
+    assert places_section(repo, story) == (
+        '### Дім / Кухня\n\n- стіни: білі\n- стіни: жовті (від сцени 2: Б)\n- вікна: одне\n'
+        '- двері: дубові (від сцени в кошику)\n- меблі: стіл\n')
+
+
+@pytest.mark.req('EXPORT-001')
+def test_trashed_walls_come_only_from_the_card_itself(tmp_path):
+    repo, story = story_with_places(tmp_path, THREE_SCENES)
+    third = repo.list_scenes(story.id)[2]
+    add_place_entries(repo, story, ('Дім / Кухня', 'walls', 'білі', None), ('Дім / Кухня', 'walls', 'руді', third.id),
+                      ('Дім / Кухонька', 'walls', 'сині', third.id))
+    merge_places(repo, story, 'Дім / Кухонька', 'Дім / Кухня')
+    trash_scene(repo, story.id, third.id, repo.get_scene(third.id).revision)
+    assert places_section(repo, story) == '### Дім / Кухня\n\n- стіни: білі\n- стіни: руді (від сцени в кошику)\n'
+
+
+@pytest.mark.req('EXPORT-001')
+def test_nested_place_follows_its_parent(tmp_path):
+    repo, story = story_with_places(tmp_path, '## Сцена 1: А\nЛокація: Дім\n## Сцена 2: Б\nЛокація: Сад\n## Сцена 3: В\nЛокація: Дім / Кухня')
+    upload(repo, story.id, '## Сад\nпаркан\n## Дім\nцегла\n## Дім / Кухня\nплита', 'source_locations')
+    assert places_section(repo, story) == (
+        '### Дім\n\n- загальне: цегла\n\n### Дім / Кухня\n\n- загальне: плита\n\n### Сад\n\n- загальне: паркан\n')
+
+
+@pytest.mark.req('EXPORT-001')
+def test_places_without_entries_are_left_out(tmp_path):
+    repo, story = story_with_places(tmp_path, THREE_SCENES)
+    assert places_section(repo, story) == '_Локацій не додано._\n'
+
+
+@pytest.mark.req('EXPORT-001')
+def test_english_locations(tmp_path):
+    repo, story = story_with_places(tmp_path, '## Scene 1: A\nLocation: Home', 'en')
+    assert places_section(repo, story, 'Locations') == '_No locations yet._\n'
+    scene = repo.list_scenes(story.id)[0]
+    add_place_entries(repo, story, ('Home', 'floor', 'oak', scene.id))
+    assert places_section(repo, story, 'Locations') == '### Home\n\n- floor or ground: oak (from scene 1: A)\n'
+
+
+@pytest.mark.req('EXPORT-001')
+def test_location_path_is_escaped_and_long_texts_stay_whole(tmp_path):
+    repo, story = story_with_places(tmp_path, '## Сцена 1: А')
+    upload(repo, story.id, '## Зал *Б*', 'source_locations')
+    long = 'а' * 1999
+    add_place_entries(repo, story, ('Зал *Б*', 'furniture', 'лава', None), ('Зал *Б*', 'general', long, None))
+    # An old place description may hold several lines; migration 008 made it one entry.
+    with repo.db.connection() as db:
+        card = next(iter(load_locations(db, story.id).values()))
+        db.execute('UPDATE story_locations SET payload=? WHERE id=?', (card.model_copy(update={'description': 'перший\nдругий'}).model_dump_json(), card.id))
+        backfill_entries(db)
+    assert places_section(repo, story) == (
+        f'### Зал \\*Б\\*\n\n- меблі: лава\n- загальне: перший\n  другий\n- загальне: {long}\n')
