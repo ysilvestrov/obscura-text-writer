@@ -46,18 +46,20 @@ def test_every_bound_uses_the_ceiling(tmp_path, bound, expected):
 
 
 @pytest.mark.req('BUDGET-001')
-@pytest.mark.parametrize('typical', [
-    lambda repo: facts_plan._cost(repo, cloud(), [40_000], 1)['typical_usd'],
-    lambda repo: fact_check_plan._cost(repo, {'fact_judge': cloud()}, {'fact_judge': 1}, 0, 5)['typical_usd'],
-    lambda repo: literary_plan._cost(repo, cloud(), [REQUEST], [2])['typical_usd'],
-    lambda repo: expected_usd(repo, cloud(), 10_000, 3),
+@pytest.mark.parametrize('typical, expected', [
+    # ceil(40 000 bytes / 2.4) = 16 667 tokens in, 1000 out: $0.018667
+    (lambda repo: facts_plan._cost(repo, cloud(), [40_000], 1)['typical_usd'], '0.0187'),
+    # 0.6 of 5 scenes = 3 calls of 5600 in, 170 out: $0.01782
+    (lambda repo: fact_check_plan._cost(repo, {'fact_judge': cloud()}, {'fact_judge': 1}, 0, 5)['typical_usd'], '0.0179'),
+    # 100 in, 1000 out: $0.0021
+    (lambda repo: literary_plan._cost(repo, cloud(), [REQUEST], [2])['typical_usd'], '0.0021'),
+    # 10 000 words * 2.6 + 3 * 2000 = 32 000 in, 6500 out: $0.045
+    (lambda repo: expected_usd(repo, cloud(), 10_000, 3), '0.05'),
 ])
-def test_typical_prices_keep_the_catalog_rate(tmp_path, typical):
+def test_typical_prices_keep_the_catalog_rate(tmp_path, typical, expected):
     repo = Repository(tmp_path)
-    save(repo, ('1', '2', '0'))
-    at_the_catalog = typical(repo)
     save(repo)
-    assert typical(repo) == at_the_catalog
+    assert typical(repo) == expected
 
 
 @pytest.mark.req('BUDGET-001')

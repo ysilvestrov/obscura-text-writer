@@ -8,9 +8,7 @@ test('a refreshed price shows the request ceiling only when the tariff has one',
   const {story_id}=await(await request.post('/test-unrated')).json();
   let answer={...tariff,...ceiling};
   await page.route('**/budget/prices',route=>route.fulfill({json:answer}));
-  await page.goto(`/stories/${story_id}/settings`);
-  if(test.info().project.name==='mobile')await page.locator('#settings-section-mobile').selectOption('budget');
-  else await page.locator('[data-settings-nav="budget"]').click();
+  await page.goto(`/stories/${story_id}/settings?section=budget`);
   const form=page.locator('#budget-price-form'),result=form.locator('.price-result');
   await page.locator('details',{has:form}).locator('summary').click();
   await form.locator('[name="model"]').fill('google/gemma');
