@@ -55,6 +55,13 @@ def test_legacy_keys_are_unchanged():
     assert scene_start('Start: day 4, 06:00') == ('day:4', '06:00')
 
 
+def test_typographic_minus_reads_as_a_minus():
+    # #649: editors turn the hyphen into U+2212; the spec promises signed integers.
+    assert scene_moment('Початок: день \u22123, 10:30') == Moment('rel', (0, 0, -3), 630, True)
+    assert scene_start('Початок: день \u22123, 10:30') == scene_start('Початок: день -3, 10:30') == ('day:-3', '10:30')
+    assert scene_moment('Start: Year \u22122, Month 4 (flashback)') == Moment('rel', (-2, 4, 0), None, False)
+
+
 def test_relative_forms_in_any_order():
     assert scene_moment('Початок: Рік 2, День 14, 08:00') == Moment('rel', (2, 0, 14), 480, False)
     assert scene_moment('Початок: День 14 Рік 2') == Moment('rel', (2, 0, 14), None, False)

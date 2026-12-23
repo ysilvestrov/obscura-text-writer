@@ -10,6 +10,7 @@ FLASHBACK_MARK=re.compile(r'(?i)\s*\(\s*(?:спогад|флешбек|flashback
 UNKNOWN=re.compile(r'(?i)^(?:невідомо|unknown)$')
 PART=re.compile(r'(?i)(рік|year|місяць|month|день|day)\s+([+-]?\d+)')
 TIME=re.compile(r'\s*,?\s*(\d{1,2}):(\d{2})$')
+MINUS='\u2212'  # the typographic minus editors put in place of the hyphen
 UNITS={'рік':0,'year':0,'місяць':1,'month':1,'день':2,'day':2}
 
 
@@ -32,6 +33,7 @@ def _minutes(hours,minutes):
 
 
 def _relative(text):
+    text=text.replace(MINUS,'-')
     time=TIME.search(text);minutes=None
     if time:
         hours,mins=int(time.group(1)),int(time.group(2))
