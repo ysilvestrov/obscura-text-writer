@@ -10,6 +10,7 @@ import json
 import logging
 import os
 import re
+import threading
 from dataclasses import asdict, dataclass, replace
 from datetime import datetime, timedelta, timezone
 from typing import Literal
@@ -40,6 +41,9 @@ NOT_FOUND = 'Імпорт не знайдено'
 # §3.5: the upper bound of the previous memory and the settings of a memory request is this share of the role's
 # `max_input_chars` (the same 1/8 the pipeline reserves for the series' future-books block, `context.py`: `max_input_chars//8`).
 RESERVE_SHARE = 8
+# Windows refuses to delete or rename a file somebody reads: a cancel during a paragraph read would fail and leave the
+# manuscript behind. Reads of the kept files, their removal and the claim take turns.
+_KEPT_FILES = threading.Lock()
 _IMPORT_ID = re.compile('[0-9a-f]{32}')
 SETTINGS_SUFFIX = '.settings.json'
 
@@ -126,22 +130,24 @@ def _stored(repo, import_id: str):
 
 def load(repo, import_id: str) -> tuple[bytes, str]:
     """(content, original file name) of a kept manuscript; KeyError for an unknown, malformed or expired id."""
-    stored = _stored(repo, import_id)
-    try:
-        content = stored.read_bytes()
-    except OSError:
-        raise KeyError(NOT_FOUND) from None
-    name = stored.with_suffix('.name')
-    try:
-        file_name = name.read_text(encoding='utf-8') or stored.name
-    except (OSError, UnicodeError):
-        file_name = stored.name
+    with _KEPT_FILES:
+        stored = _stored(repo, import_id)
+        try:
+            content = stored.read_bytes()
+        except OSError:
+            raise KeyError(NOT_FOUND) from None
+        name = stored.with_suffix('.name')
+        try:
+            file_name = name.read_text(encoding='utf-8') or stored.name
+        except (OSError, UnicodeError):
+            file_name = stored.name
     return content, file_name
 
 
 def discard(repo, import_id: str) -> None:
-    for path in _files(repo, _checked(import_id)):
-        path.unlink(missing_ok=True)
+    with _KEPT_FILES:
+        for path in _files(repo, _checked(import_id)):
+            path.unlink(missing_ok=True)
 
 
 def sweep_temp(repo, *, now: datetime | None = None) -> int:
@@ -305,7 +311,9 @@ def origin_file_name(file_name: str) -> str:
 
 def _stored_settings(repo, import_id: str) -> ParseSettings:
     try:
-        data = json.loads(repo.files.resolve(f'{TEMP_DIR}/{import_id}{SETTINGS_SUFFIX}').read_text(encoding='utf-8'))
+        with _KEPT_FILES:
+            stored = repo.files.resolve(f'{TEMP_DIR}/{import_id}{SETTINGS_SUFFIX}').read_text(encoding='utf-8')
+        data = json.loads(stored)
         return ParseSettings(**{key: tuple(value) if isinstance(value, list) else value for key, value in data.items()})
     except (OSError, ValueError, TypeError):
         raise RevisionConflict(STALE_PREVIEW) from None
@@ -422,10 +430,11 @@ def apply_import(repo, import_id: str, body) -> dict:
 def _claim(repo, import_id: str):
     """Rename the kept file to its claim; a concurrent submit of the same import loses the rename and gets a conflict."""
     try:
-        stored = _stored(repo, import_id)
-        claimed = stored.with_name(stored.name + CLAIM_SUFFIX)
-        os.rename(stored, claimed)
-        os.utime(claimed)  # the claim's age, for sweep_temp
+        with _KEPT_FILES:
+            stored = _stored(repo, import_id)
+            claimed = stored.with_name(stored.name + CLAIM_SUFFIX)
+            os.rename(stored, claimed)
+            os.utime(claimed)  # the claim's age, for sweep_temp
     except (KeyError, OSError):
         raise RevisionConflict(APPLYING) from None
     return stored, claimed
