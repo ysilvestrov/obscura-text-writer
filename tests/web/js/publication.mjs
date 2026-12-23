@@ -246,4 +246,11 @@ assert.equal(nodes['#publication-suggest-status'].textContent,'Відбір сц
 refuseRun=false;
 await nodes['#publication-suggest'].onclick();
 assert.equal(suggestionBody.request.expected_selection,'c'.repeat(64),'The next click sends the key of the selection shown now');
+// #645: a warning kept with the run follows the interface language, in the status line and in the history.
+historyItems=[{created_at:'t2',state:'completed',error:null,warnings:['Відкинуто правок із пошкодженими літерами «�»: 2. Решту показано.']}];
+await nodes['#publication-suggest'].onclick();
+setLocale('en');
+assert.equal(nodes['#publication-suggest-status'].textContent,'Suggestion saved with a warning: Edits with broken characters «�» left out: 2. The rest are shown.');
+assert.ok(nodes['#publication-suggestion-history'].children[0].textContent.endsWith(' · Edits with broken characters «�» left out: 2. The rest are shown.'));
+setLocale('uk');
 console.log('publication dirty/async save/CAS/upload/text cover/long book selection passed');

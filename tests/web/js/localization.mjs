@@ -22,6 +22,12 @@ assert.deepEqual(['Невідомий аспект','Порожня відомі
   'Entry not found','The card has been merged','This aspect already has an entry with the same start; change that one',
   'This entry already exists','Unknown location']);
 
+// #645: the counts of broken characters in a model's answer (`generation/broken_text.py`).
+assert.deepEqual(['Відповідь моделі пошкоджена: слів із символом «�» — 3. Нічого не збережено; повторіть запуск. Автоматичного повтору немає.',
+  'Відкинуто правок із пошкодженими літерами «�»: 2. Решту показано.','У тексті слів із символом «�»: 1. Виправте їх у редакторі.'].map(diagnostic),
+  ['The model’s answer is damaged: words with the character «�» — 3. Nothing was saved; run it again. No automatic retry.',
+  'Edits with broken characters «�» left out: 2. The rest are shown.','Words with the character «�» in the text: 1. Fix them in the editor.']);
+
 const catalog=(await import('../../../src/storygen/web/static/i18n.json',{with:{type:'json'}})).default;
 const paramKey=Object.keys(catalog.uk).find(k=>catalog.uk[k]==='{p0}: {p1} · було: {p2}; тепер: {p3}');
 assert.ok(t(paramKey,{p0:'{p1}',p1:'<author>',p2:'a',p3:'b'}).startsWith('{p1}: <author>'));

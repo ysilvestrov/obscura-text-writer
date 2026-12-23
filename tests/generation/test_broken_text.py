@@ -1,8 +1,11 @@
+import pytest
+
 from storygen.generation.broken_text import (
-    broken_diff_edits, broken_patch, count_broken, drop_broken_suggestions, drop_diff_edits, known_words, new_broken_words, request_parts,
-    stage_category, structured_broken,
+    broken_diff_edits, broken_patch, count_broken, drop_broken_suggestions, drop_diff_edits, dropped_warning, failure_message, kept_warning,
+    known_words, new_broken_words, request_parts, stage_category, structured_broken,
 )
 from storygen.rewrite_diff import apply_rewrite_diff, build_rewrite_diff
+from storygen.web.localization import diagnostic
 
 R = '�'
 
@@ -104,3 +107,15 @@ def test_stage_categories():
     assert stage_category('edit', 'prose') == 3
     assert stage_category('draft', 'prose') == 3
     assert stage_category('evaluate', 'prose') is None
+
+
+@pytest.mark.parametrize(('message', 'english'), [
+    (failure_message(3), f'The model’s answer is damaged: words with the character «{R}» — 3. Nothing was saved; run it again. No automatic retry.'),
+    (dropped_warning(2), f'Edits with broken characters «{R}» left out: 2. The rest are shown.'),
+    (f'Усі поля пропозиції мають пошкоджені літери «{R}»; сирий текст збережено',
+     f'Every field of the suggestion has broken characters «{R}»; the raw text is saved'),
+    (kept_warning(1), f'Words with the character «{R}» in the text: 1. Fix them in the editor.'),
+])
+def test_messages_follow_the_interface_language(message, english):
+    assert diagnostic(message, 'en') == english
+    assert diagnostic(message, 'uk') == message
