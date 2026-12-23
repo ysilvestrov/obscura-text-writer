@@ -61,7 +61,9 @@ def find_run_by_request_id(repo, request_id):
         return Run.model_validate_json(row[0]) if row else None
 
 
-def enqueue_run(repo, candidate):
+def enqueue_run(repo, candidate, prose_approval=None):
+    """`prose_approval`: the author's agreement on the prose (VALID-LINKS-S16), written with a new run or not at all; a
+    replayed request_id writes nothing."""
     with repo.db.connection() as db:
         db.execute('BEGIN IMMEDIATE')
         existing = db.execute('SELECT payload FROM runs WHERE request_id=?', (candidate.request_id,)).fetchone()
@@ -77,6 +79,10 @@ def enqueue_run(repo, candidate):
             scene = repo._active_scene(db, candidate.request.scene_id)
             if scene.story_id != candidate.story_id:
                 raise ValueError('Сцена належить іншому твору')
+        if prose_approval is not None:
+            from .context_view import ContextView
+            from .link_decisions import approve_prose
+            approve_prose(db, ContextView(repo, db, candidate.story_id), candidate.request.scene_id, prose_approval)
         db.execute('INSERT INTO runs VALUES(?,?,?,?,?)', (candidate.id, candidate.story_id, candidate.request_id, candidate.state, candidate.model_dump_json()))
         return candidate, True
 

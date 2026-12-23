@@ -1,7 +1,8 @@
 """VALID-LINKS-S08: the author's decision on a link of a scene, CAS on the link fingerprint."""
 from ..domain import RevisionConflict, now
 from .context_view import ContextView
-from .link_records import LinkVerdict, ProseEquivalence, new_verdict_id, write_equivalence, write_verdict, PROSE_KINDS
+from .link_records import (LinkVerdict, ProseApproval, ProseEquivalence, invalidated_after, new_verdict_id,
+                           write_equivalence, write_verdict, PROSE_KINDS)
 from .links import link_state, scene_links, scene_validity
 
 # Z3 «keep the previous memory» also records a prose equivalence. An unavailable link (carry_failed, no memory) is a
@@ -9,14 +10,54 @@ from .links import link_state, scene_links, scene_validity
 DECIDABLE = {'brief', 'prose', 'memory'}
 CARRY_FAILED = 'Пам’ять сцени не перенесено на нову пам’ять попередньої сцени, і рішення автора її не залишить — створіть нову пам’ять цієї сцени'
 
+LINK_CHANGED = 'Зв’язок сцени змінився; оновіть сторінку'
+PROSE_WITH_MEMORY = 'Прозу підтверджують лише разом із пам’яттю тієї самої сцени'
+
 
 class LinkDecisionRefused(ValueError):
     """The link cannot take this decision (422)."""
 
 
-def decide_link(repo, scene_id: str, link: str, action: str, fingerprint: str) -> dict:
+def _approve(db, scene, state) -> LinkVerdict:
+    """The author's valid verdict for the current fingerprint of a link, inside the caller's transaction."""
+    verdict = LinkVerdict(id=new_verdict_id(), story_id=scene.story_id, scene_id=scene.id, link=state.link, inputs=state.inputs,
+                          fingerprint=state.fingerprint, source='author', outcome='valid', created_at=now())
+    write_verdict(db, verdict)
+    return verdict
+
+
+def prose_approval(view, scene_id: str | None) -> dict | None:
+    """What the page needs to ask for the author's agreement on an unchecked prose; None for any other state of Z2."""
+    scene = view.scenes.get(scene_id)
+    if scene is None or scene.trashed_at:
+        return None
+    state = link_state(view, scene_id, 'prose')
+    if state.status != 'unchecked':
+        return None
+    return {'fingerprint': state.fingerprint, 'prose_version_id': scene.heads['prose']}
+
+
+def approve_prose(db, view, scene_id: str, approval: ProseApproval) -> bool:
+    """VALID-LINKS-S16/S17: the author's agreement given together with a memory run or a kept memory, inside the caller's
+    write transaction. True when a verdict was written; a prose already valid for this fingerprint needs none. Anything the
+    author did not see (other material, a discrepancy, a later card change) is a conflict."""
+    state = link_state(view, scene_id, 'prose')
+    if state.fingerprint != approval.fingerprint or state.status not in {'valid', 'unchecked'}:
+        raise RevisionConflict(LINK_CHANGED)
+    if state.status == 'valid':
+        return False
+    if invalidated_after(view, scene_id, 'prose', approval.invalidation_marker):
+        raise RevisionConflict(LINK_CHANGED)
+    _approve(db, view.scenes[scene_id], state)
+    return True
+
+
+def decide_link(repo, scene_id: str, link: str, action: str, fingerprint: str, prose: ProseApproval | None = None) -> dict:
+    """`prose`: keeping the previous memory also confirms the prose the author saw (VALID-LINKS-S17), both or neither."""
     if link not in DECIDABLE or action != 'approve':
         raise LinkDecisionRefused('Для цього зв’язку немає такого рішення')
+    if prose is not None and link != 'memory':
+        raise LinkDecisionRefused(PROSE_WITH_MEMORY)
     scene = repo.get_scene(scene_id)
     with repo.db.connection() as db:
         db.execute('BEGIN IMMEDIATE')
@@ -28,14 +69,14 @@ def decide_link(repo, scene_id: str, link: str, action: str, fingerprint: str) -
             from ..memory.carry import carry_refusal
             raise RevisionConflict(carry_refusal(view, scene_id))
         if state.status in {'missing', 'unavailable'} or state.fingerprint != fingerprint:
-            raise RevisionConflict('Зв’язок сцени змінився; оновіть сторінку')
+            raise RevisionConflict(LINK_CHANGED)
+        written = prose is not None and approve_prose(db, view, scene_id, prose)
         if state.status != 'valid':
-            verdict = LinkVerdict(id=new_verdict_id(), story_id=scene.story_id, scene_id=scene_id, link=link,
-                                  inputs=state.inputs, fingerprint=fingerprint, source='author', outcome='valid',
-                                  created_at=now())
-            write_verdict(db, verdict)
+            verdict = _approve(db, scene, state)
             if link == 'memory':
                 _record_equivalence(db, view, scene_id, verdict)
+            written = True
+        if written:
             view = ContextView(repo, db, scene.story_id)
             state = link_state(view, scene_id, link)
         return {'link': state.as_dict(), 'validity': scene_validity(view, scene_id)}
@@ -104,9 +145,8 @@ def write_auditor_verdict(repo, story_id: str, scene_id: str, link: str, *, fing
             return 'structural', None
         if fingerprint is None or state.status == 'missing' or state.fingerprint != fingerprint:
             return 'stale', None
-        if marker is not None and load_latest_invalidation_rowid(db, story_id) > marker and any(
-                record.scene_id == scene_id and link in record.links and view.link_order[record.id] > marker
-                for record in view.link_invalidations):
+        if marker is not None and load_latest_invalidation_rowid(db, story_id) > marker and \
+                invalidated_after(view, scene_id, link, marker):
             return 'stale', None
         verdict = LinkVerdict(id=new_verdict_id(), story_id=story_id, scene_id=scene_id, link=link, inputs=state.inputs,
                               fingerprint=fingerprint, source='auditor', outcome=outcome, confidence=confidence,

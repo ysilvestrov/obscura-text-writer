@@ -169,6 +169,51 @@
         "procedure": "docs/verification/manual.md#link-decision-browser",
         "reason": "Playwright запускається окремим runner; check_docs.py індексує лише pytest IDs."
       }
+    },
+    {
+      "id": "VALID-LINKS-S16",
+      "requirement": "VALID-LINKS",
+      "scope": "Згода на побудову пам’яті підтверджує неперевірену прозу: поле готовності, запис разом із запуском, повтор request_id, відмови 409/422/403 без запису, діалог основної дії й панелі, звірка показаної прози, дві мови.",
+      "tests": [
+        "tests/web/test_prose_approval.py::test_readiness_names_the_unchecked_prose",
+        "tests/web/test_prose_approval.py::test_readiness_asks_nothing_for_a_decided_prose",
+        "tests/web/test_prose_approval.py::test_readiness_asks_nothing_for_a_discrepancy",
+        "tests/web/test_prose_approval.py::test_readiness_without_a_scene_asks_nothing",
+        "tests/web/test_prose_approval.py::test_the_run_and_the_verdict_are_written_together",
+        "tests/web/test_prose_approval.py::test_a_repeated_request_writes_nothing_more",
+        "tests/web/test_prose_approval.py::test_a_prose_confirmed_meanwhile_needs_no_second_verdict",
+        "tests/web/test_prose_approval.py::test_what_the_author_did_not_see_refuses_the_run",
+        "tests/web/test_prose_approval.py::test_the_card_change_the_dialog_knew_of_is_confirmed",
+        "tests/web/test_prose_approval.py::test_a_refused_run_leaves_no_verdict",
+        "tests/web/test_prose_approval.py::test_only_the_memory_stage_takes_the_agreement",
+        "tests/web/test_prose_approval.py::test_the_bridge_never_confirms_the_prose",
+        "tests/web/test_prose_approval.py::test_a_run_without_the_agreement_leaves_the_prose_unchecked",
+        "tests/web/test_prose_approval.py::test_a_request_cancelled_before_the_queue_confirms_nothing",
+        "tests/web/test_prose_approval.py::test_a_resume_preview_asks_nothing",
+        "tests/web/test_prose_approval_ui.py::test_prose_approval_on_the_page"
+      ],
+      "manual": {
+        "procedure": "docs/verification/manual.md#link-decision-browser",
+        "reason": "Playwright запускається окремим runner; check_docs.py індексує лише pytest IDs."
+      }
+    },
+    {
+      "id": "VALID-LINKS-S17",
+      "requirement": "VALID-LINKS",
+      "scope": "«Залишити попередню пам’ять» підтверджує й неперевірену прозу: обидва висновки й рівноцінність разом або нічого, позначка інвалідації в перегляді твору, діалог, скасування, без діалогу для вирішеної прози.",
+      "tests": [
+        "tests/web/test_prose_approval.py::test_the_bridge_never_confirms_the_prose",
+        "tests/web/test_prose_approval.py::test_the_story_view_carries_the_marker_of_an_unchecked_prose",
+        "tests/web/test_prose_approval.py::test_keeping_the_memory_confirms_the_prose_too",
+        "tests/web/test_prose_approval.py::test_keeping_the_memory_alone_leaves_the_prose",
+        "tests/web/test_prose_approval.py::test_neither_is_written_when_either_changed",
+        "tests/web/test_prose_approval.py::test_only_the_memory_decision_takes_the_agreement",
+        "tests/web/test_prose_approval_ui.py::test_prose_approval_on_the_page"
+      ],
+      "manual": {
+        "procedure": "docs/verification/manual.md#link-decision-browser",
+        "reason": "Playwright запускається окремим runner; check_docs.py індексує лише pytest IDs."
+      }
     }
   ]
 }

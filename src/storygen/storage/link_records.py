@@ -218,6 +218,23 @@ def check_invalidations(db, scenes, report) -> None:
             report.add('invalid_link_invalidation', key, 'Invalid format or ownership of a link invalidation')
 
 
+class ProseApproval(DependencyModel):
+    """VALID-LINKS-S16/S17: what the author saw when agreeing that the prose matches the brief: the fingerprint of Z2 and
+    the rowid of the story's latest invalidation (0 without one)."""
+    fingerprint: str = Field(pattern=r'^[a-f0-9]{64}$')
+    invalidation_marker: int = Field(ge=0)
+
+
+def latest_invalidation(view) -> int:
+    """`load_latest_invalidation_rowid` read from a captured view."""
+    return view.link_order[view.link_invalidations[-1].id] if view.link_invalidations else 0
+
+
+def invalidated_after(view, scene_id: str, link: str, marker: int) -> bool:
+    return any(record.scene_id == scene_id and link in record.links and view.link_order[record.id] > marker
+               for record in view.link_invalidations)
+
+
 def load_latest_invalidation_rowid(db, story_id: str) -> int:
     """Rowid of the story's latest invalidation, 0 without one: the auditor's `invalidation_marker` is compared with it."""
     row = db.execute('SELECT MAX(rowid) FROM app_settings WHERE key LIKE ?', (INVALIDATION_PREFIX + story_id + ':%',)).fetchone()

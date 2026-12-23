@@ -46,13 +46,46 @@ test('«Залишити попередню пам’ять» unblocks the next 
   const panel=page.locator('#scene-consistency');
   await expect(panel.locator('li[data-link="memory"]')).toContainText('Пам’ять не підтверджена: прозу змінено після неї.');
   await expect(panel.getByRole('button',{name:'Створити нову пам’ять'})).toBeVisible();
-  await panel.getByRole('button',{name:'Залишити попередню пам’ять'}).click();
+  // VALID-LINKS-S17: the new prose is unchecked too, so the same click asks to confirm it; declining writes nothing.
+  const keep=panel.getByRole('button',{name:'Залишити попередню пам’ять'}),dialog=page.getByRole('dialog');
+  await keep.click();
+  await expect(dialog).toContainText('Погоджуючись, ви підтверджуєте, що проза відповідає завданню сцени, а попередня пам’ять — прозі.');
+  await dialog.getByRole('button',{name:'Скасувати'}).click();
+  const links=async()=>(await(await request.get(`/api/stories/${fixture.story_id}`)).json()).material_status[fixture.first_id].links;
+  expect([(await links()).prose.status,(await links()).memory.status]).toEqual(['unchecked','unchecked']);
+  await keep.click();
+  await dialog.getByRole('button',{name:'Підтвердити'}).click();
   await expect(panel).not.toContainText('Пам’ять не підтверджена');
   await expect(panel).toBeFocused();
   const view=await(await request.get(`/api/stories/${fixture.story_id}`)).json();
   expect(view.material_status[fixture.first_id].links.memory.source).toBe('author');
+  expect(view.material_status[fixture.first_id].links.prose.source).toBe('author');
   const after=await readiness();
   expect(after.ready,after.reason).toBe(true);
+});
+
+// VALID-LINKS-S16 in the browser, the owner's case: the prose is edited on the page, and the big button saves it, asks once
+// and confirms it together with the memory run (the run itself fails here: the synthetic model answers nothing useful).
+test('the memory button confirms the prose just edited',async({page,request})=>{
+  const fixture=await(await request.post('/test-memory-decision')).json();
+  await page.goto(`/stories/${fixture.story_id}?scene=${fixture.first_id}&material=prose`);
+  const proseRow=page.locator('#scene-consistency li[data-link="prose"]'),dialog=page.getByRole('dialog');
+  await expect(proseRow.locator('.consistency-status')).toHaveText('не перевірено');
+  const text=page.locator('.ProseMirror');
+  await text.click();await page.keyboard.press('Control+End');await page.keyboard.type(' Настав ранок.');
+  await page.locator('#workspace-primary').click();
+  await expect(dialog).toContainText('Погоджуючись, ви підтверджуєте, що проза відповідає завданню сцени.');
+  await dialog.getByRole('button',{name:'Скасувати'}).click();
+  await expect(proseRow.locator('.consistency-status')).toHaveText('не перевірено');
+  expect((await(await request.get(`/api/stories/${fixture.story_id}/runs`)).json()).runs).toEqual([]);
+  await page.locator('#workspace-primary').click();
+  await dialog.getByRole('button',{name:'Підтвердити'}).click();
+  await expect(proseRow.locator('.consistency-status')).toHaveText('узгоджено · ви');
+  const runs=(await(await request.get(`/api/stories/${fixture.story_id}/runs`)).json()).runs;
+  expect(runs.map(run=>run.request.stage)).toEqual(['memory']);
+  await expect(text).toContainText('Настав ранок.');
+  const view=await(await request.get(`/api/stories/${fixture.story_id}`)).json();
+  expect(view.material_status[fixture.first_id].links.prose.source).toBe('author');
 });
 
 // VALID-LINKS-S11: without the previous scene's memory the panel names that scene and opens it to create the memory

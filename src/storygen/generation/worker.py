@@ -91,7 +91,7 @@ class RunCoordinator:
     def list_events(self,id,after_seq=0):
         return self.repo.list_run_events(id,after_seq)
 
-    def enqueue(self,request: RunRequest,request_id: str,origin: str | None = None) -> Run:
+    def enqueue(self,request: RunRequest,request_id: str,origin: str | None = None,prose_approval=None) -> Run:
         skipped_language=[]  # scenes whose automatic evaluation is skipped for their language (STORY-LANGUAGE-S06)
         if not request_id or len(request_id)>200:
             raise ValueError('Потрібен request_id до 200 символів')
@@ -301,7 +301,7 @@ class RunCoordinator:
                 from .literary_plan import first_checkpoint
                 pinned=first_checkpoint(self.repo,request,readiness)
             candidate=Run(id=new_id(),story_id=request.story_id,request_id=request_id,request=request,tasks=tasks,planned_telemetry=telemetry,origin=origin,checkpoint=pinned)
-            run,created=self.repo.enqueue_run(candidate)
+            run,created=self.repo.enqueue_run(candidate,prose_approval)
             if created:
                 self.event(run.id,'state',{'state':'queued'})
                 self._supersede(run)
@@ -399,6 +399,10 @@ class RunCoordinator:
             # can show the chat path instead; the Inspector (audit) keeps its refusal in every mode.
             if name not in {'audit','audit_story'} and (role:=missing_role(operations[name].get('reason'))) is not None:
                 operations[name]['missing_role']=role
+            # VALID-LINKS-S16: only a new memory run asks for the agreement on the prose; a resume (pending_preview) does not.
+            if name=='memory':
+                from ..storage.link_decisions import prose_approval
+                if (approval:=prose_approval(view,scene_id)) is not None:operations[name]['prose_approval']=approval
         return {'operations':operations}
 
     def run_readiness(self,id):

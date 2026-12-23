@@ -1,6 +1,7 @@
 """Per-scene state of brief, prose and memory heads, from freshness alone (R-44 PR 1 replaces R-28 scene_status)."""
 
 
+from .link_records import latest_invalidation
 from .links import scene_links, scene_validity
 from .outline import is_outline
 
@@ -35,6 +36,8 @@ def material_status(view):
         values['memory']='missing' if not id else 'needs_update' if stale(id) else 'current'
         states=scene_links(view,scene.id)
         values['links']={link:_with_verdict(view,scene.id,state) for link,state in states.items()}
+        if states['prose'].status=='unchecked':  # the page sends it back with the author's agreement on the prose (VALID-LINKS-S17)
+            values['links']['prose']['invalidation_marker']=latest_invalidation(view)
         values['validity']=scene_validity(view,scene.id)
         draft=scene.heads.get('draft')
         if draft and is_outline(view.peek_version(draft)):

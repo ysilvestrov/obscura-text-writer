@@ -2,6 +2,7 @@ import {factConfirmationText} from './fact-run.js';
 import {literaryResult} from './literary-run.js';
 import {setMaterialLabel} from './material-label.js';
 import {confirmDialog} from './dialogs.js';
+import {seenProse} from './prose-approval.js';
 import {live as liveLabel,t,msg,labelEntries,getLocale,uiText,uiAttr,uiHTML,diagnostic,diagnosticLines} from './i18n.js';
 import {acceptedContinuation} from './acceptance.js';
 import {violationDetails} from './memory-violations.js';
@@ -268,7 +269,12 @@ async function start(mode,stage,options={}){
   if(usesEditorLoop)operation=editorLoopOperation(operation);
   const reason=operationReason(state,operation,stage||mode);
   if(reason)throw new Error(reason);
-  if((!options.primary||operation.memory_review)&&!await confirmDialog(confirmationText(operation)))return;
+  // VALID-LINKS-S16: the memory of a scene with unchecked prose confirms that prose. `prose_unseen`: the action has just
+  // opened another scene, so its author has not read the prose and confirms nothing.
+  if(options.prose_unseen){const {prose_approval,...rest}=operation;operation=rest}
+  const approval=operation.prose_approval?seenProse(state,operation.prose_approval):null;
+  if(operation.prose_approval&&!approval){await refresh();throw new Error(t('prose_approval.changed'))}
+  if((!options.primary||operation.memory_review||approval)&&!await confirmDialog(confirmationText(operation)))return;
   if(options.signal?.aborted)throw new DOMException('Cancelled','AbortError');
   assertReadyDispatch(state,captured);
   const request={story_id:state.storyId,scene_id:mode==='prepare'?null:state.scene.id,mode,stage:stage||null,pause_after:document.querySelector('#pause-each')?.checked?['brief','draft','edit','memory']:[]};
@@ -286,15 +292,18 @@ async function start(mode,stage,options={}){
   if(options.primary&&pendingPrimary())throw new Error(t('workspace.pending_unknown'));
   if(options.primary){if(!tabId||!setPendingPrimary({requestId,request,storageKey:key,cancelled:false}))throw new Error(t('workspace.storage_required'));options.signal?.addEventListener('abort',()=>{const pending=pendingPrimary();if(pending?.requestId===requestId)setPendingPrimary({...pending,cancelled:true})},{once:true})}
   let run;
-  try{primaryPosting=!!options.primary;run=await api('/api/runs',json('POST',{request_id:requestId,request}))}
+  try{primaryPosting=!!options.primary;run=await api('/api/runs',json('POST',{request_id:requestId,request,...(approval?{prose_approval:approval}:{})}))}
   catch(error){
     const refused=error.status>=400&&error.status<500;
     if(refused&&request.memory_approval)scheduleReadiness();  // a refused consent: the preview on the page is out of date
+    if(refused&&approval)await refresh().catch(()=>{});  // the links on the page are out of date
     if(options.primary){if(refused&&error.status!==408){setPendingPrimary(null);storage.removeItem(key);throw error}const found=(state.workspaceRun?.request_id===requestId?state.workspaceRun:null)||await reconcilePrimary().catch(()=>null);if(found){storage.removeItem(key);return found}throw new Error(t('workspace.pending_unknown'))}
     throw error;
   }
   finally{primaryPosting=false}
-  storage.removeItem(key);await options.onCreated?.(run);if(options.primary)setPendingPrimary(null);await follow(run,{reveal:true,scroll:!options.primary});return active;
+  storage.removeItem(key);await options.onCreated?.(run);if(options.primary)setPendingPrimary(null);
+  if(approval)await refresh().catch(()=>{});  // the panel shows the confirmed prose at once, not when the run ends
+  await follow(run,{reveal:true,scroll:!options.primary});return active;
 }
 controls.hidden=false;
 function button(label,fn,operation=null,action=null){const wrapper=document.createElement('span');wrapper.className='run-action';const b=document.createElement('button'),hint=document.createElement('small');hint.id='run-reason-'+actions.length;b.className='secondary';uiText(b,"textContent",()=>(label));const item={button:b,hint,wrapper,operation,action,busy:false};actions.push(item);b.onclick=async()=>{const hadFocus=document.activeElement===b;item.busy=true;updateControls();if(hadFocus){wrapper.tabIndex=-1;wrapper.focus()}try{await fn()}catch(e){notice(e.message,'error')}finally{item.busy=false;updateControls();if(operation)scheduleReadiness()}};wrapper.append(b,hint);(document.querySelector('#run-actions')&&['pause','cancel','resume','repeat','accepted'].includes(action)?document.querySelector('#run-actions'):controls).append(wrapper);updateControls();return wrapper}
