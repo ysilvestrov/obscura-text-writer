@@ -64,8 +64,9 @@ def test_failed_author_step_keeps_the_accepted_edits_and_reports_the_variant(tmp
 
     def conflict(*args, **kwargs):
         raise RevisionConflict('Сцену змінено')
-    monkeypatch.setattr(dependencies, 'save_manual_prose', conflict)
     with client_for(tmp_path) as client:
+        # The routes are imported with the app: a patch set before that would stay in them for the whole process.
+        monkeypatch.setattr(dependencies, 'save_manual_prose', conflict)
         url = f'/api/scenes/{scene.id}/copyedits/{attempt.id}'
         p = client.get(url).json()
         applied = client.post(url, json=body_for(p, author_variants={'0': VARIANT}))
