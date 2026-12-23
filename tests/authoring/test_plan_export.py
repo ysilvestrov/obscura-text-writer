@@ -228,3 +228,17 @@ def test_location_path_is_escaped_and_long_texts_stay_whole(tmp_path):
         backfill_entries(db)
     assert places_section(repo, story) == (
         f'### Зал \\*Б\\*\n\n- меблі: лава\n- загальне: перший\n  другий\n- загальне: {long}\n')
+
+
+@pytest.mark.req('EXPORT-001')
+def test_repeated_walls_keep_the_spelling_of_the_card_itself(tmp_path):
+    repo, story = story_with_places(tmp_path, THREE_SCENES)
+    add_place_entries(repo, story, ('Дім / Кухня', 'walls', 'білі', None), ('Дім / Кухонька', 'walls', 'Білі.', None))
+    merge_places(repo, story, 'Дім / Кухонька', 'Дім / Кухня')
+    # Entry ids are random; these make the rule of a scene (the last id) pick the merged card's spelling.
+    with repo.db.connection() as db:
+        cards = {card.path: card for card in load_locations(db, story.id).values()}
+        for path, entry_id in (('Дім / Кухня', 'le_a'), ('Дім / Кухонька', 'le_z')):
+            entry = cards[path].entries[0].model_copy(update={'id': entry_id})
+            db.execute('UPDATE story_locations SET payload=? WHERE id=?', (cards[path].model_copy(update={'entries': [entry]}).model_dump_json(), cards[path].id))
+    assert places_section(repo, story) == '### Дім / Кухня\n\n- стіни: білі\n'

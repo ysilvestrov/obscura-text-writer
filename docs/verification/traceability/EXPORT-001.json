@@ -92,6 +92,7 @@
       "tests": [
         "tests/authoring/test_plan_export.py::test_locations_show_the_entries_in_force_once",
         "tests/authoring/test_plan_export.py::test_trashed_walls_come_only_from_the_card_itself",
+        "tests/authoring/test_plan_export.py::test_repeated_walls_keep_the_spelling_of_the_card_itself",
         "tests/authoring/test_plan_export.py::test_nested_place_follows_its_parent",
         "tests/authoring/test_plan_export.py::test_places_without_entries_are_left_out",
         "tests/authoring/test_plan_export.py::test_english_locations",

@@ -79,15 +79,17 @@ def _place_entries(cards, card_id, positions):
     group = merge_group(cards, card_id)
     # The target's entries first, then those of the merged cards in creation order: entry ids are random.
     ordered = [(gid, entry) for gid in [card_id, *(id for id in cards if id != card_id and id in group)] for entry in cards[gid].entries]
-    in_force = {entry.id for at in (-1, *positions.values())
+    # Compared by text, not by id: of equal single-valued entries a scene gets the one with the last (random) id.
+    key = lambda entry: (entry.aspect, norm(entry.text), anchor_position(entry, positions))
+    in_force = {key(entry) for at in (-1, *positions.values())
                 for entry in current_entries(cards, [card_id], positions, at)[card_id]}
     shown = {}
     for gid, entry in ordered:
         anchor = anchor_position(entry, positions)
         if anchor is None:
             if entry.aspect in SINGLE_ASPECTS and gid != card_id:continue
-        elif entry.id not in in_force:continue
-        shown.setdefault((entry.aspect, norm(entry.text), anchor), entry)  # The first spelling of a repeat stays.
+        elif key(entry) not in in_force:continue
+        shown.setdefault(key(entry), entry)  # The first spelling of a repeat stays.
     return [entry for _, entry in sorted(shown.items(), key=lambda item: (ASPECTS.index(item[0][0]), item[0][2] is None, item[0][2] or 0))]
 
 
