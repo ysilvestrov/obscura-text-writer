@@ -100,6 +100,15 @@
         "procedure": "docs/verification/manual.md#book-validation-browser",
         "reason": "Playwright запускається окремим runner; check_docs.py індексує лише pytest IDs."
       }
+    },
+    {
+      "id": "VALID-UI-S09",
+      "requirement": "VALID-UI",
+      "scope": "bookStopKeys: обидва наслідки, інша сцена, та сама, сцени немає, інші запуски. Повідомлення в справжньому браузері — book-validation.spec.mjs і run-connection.spec.mjs. Перевірка зазначеного сценарію; не є доказом усієї вимоги.",
+      "tests": [
+        "tests/web/test_book_validation_ui.py::test_book_validation_helpers",
+        "tests/web/test_book_validation_ui.py::test_book_validation_texts_exist_in_both_languages"
+      ]
     }
   ]
 }

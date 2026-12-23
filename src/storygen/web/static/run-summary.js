@@ -23,6 +23,16 @@ export function stoppedAuditScene(run,scenes){
   const id=run.checkpoint?.scene_id;
   return (id&&(scenes||[]).find(scene=>scene.id===id))||null;
 }
+// VALID-UI-S09: catalog keys of the message a book validation leaves when it stops for the author: why, then where to go
+// (or the panel, when the scene of the stop is open; nothing when the book no longer has it). null: the usual state name.
+const BOOK_STOPS={discrepancy:['book_validation.stopped_discrepancy','book_validation.go_review'],unavailable:['book_validation.stopped_unavailable','book_validation.go_reason']};
+export function bookStopKeys(run,scenes,currentSceneId){
+  if(run?.state!=='needs_review'||run.request?.mode!=='audit'||run.request.audit_scope!=='story')return null;
+  const outcome=run.checkpoint?.outcome;
+  if(!Object.hasOwn(BOOK_STOPS,outcome??''))return null;
+  const [why,go]=BOOK_STOPS[outcome],{scene,here}=stopSceneJump(run,scenes,currentSceneId);
+  return scene?[why,here?'book_validation.see_panel':go]:[why];
+}
 // VALID-UI-S07: on the stop scene itself the jump has nowhere to go: it stays visible (it names the scene of the stop),
 // but is inactive and secondary, so the panel's «Продовжити валідацію» is the only main action.
 // VALID-UI-S08: once nothing is left to check (`finishable`), there is no scene to go to: the row shows «Завершити валідацію».
@@ -72,6 +82,12 @@ export function addRunCost(costs,runId,attemptId,usage){
   const base=costs?.runId===runId?costs:{runId,byAttempt:{},lastUsage:null};
   const key=attemptId??`call-${Object.keys(base.byAttempt).length}`;
   return {runId,byAttempt:{...base.byAttempt,[key]:usageUsd(usage)},lastUsage:usage};
+}
+
+// The attempts of the run's own GET fill in calls whose stage_finished event was lost with the connection. The evaluator's
+// calls stay out, as they do in the events (VALID-RUN).
+export function addAttemptCosts(costs,runId,attempts){
+  return (attempts||[]).filter(attempt=>attempt.stage!=='evaluate').reduce((sum,attempt)=>addRunCost(sum,runId,attempt.id,attempt.usage),costs);
 }
 
 export const dollars=value=>`$${value<0.01?value.toFixed(4):value.toFixed(2)}`;

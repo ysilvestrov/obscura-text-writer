@@ -31,6 +31,8 @@ test('book validation stops on a discrepancy, leads to the scene and finishes th
   const run=(await runs()).at(-1);
   expect(run.request.mode).toBe('audit');
   expect(run.request.audit_scope).toBe('story');
+  // VALID-UI-S09: the message says why the check stopped and where to go.
+  await expect(page.locator('#notice .notice-message')).toHaveText('Валідація знайшла можливу розбіжність і чекає на ваше рішення. Перейдіть до сцени, щоб її переглянути.');
   // The stopped run leads to the first scene, where the link panel shows the discrepancy.
   const jump=page.locator('#run-stop-scene');
   await expect(jump).toHaveText('Перейти до сцени 1');
