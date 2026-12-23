@@ -1,16 +1,22 @@
-"""EXPORT-001-S06: a readable Markdown file with the current plan and characters; built on request, never stored."""
+"""EXPORT-001-S06, S09: a readable Markdown file with the current plan, characters and locations; built on request,
+never stored."""
 import re
 
 from ..characters.models import load_characters
+from ..location_entries import ASPECT_LABELS, ASPECTS, SINGLE_ASPECTS, anchor_position, current_entries, merge_group, norm
+from ..locations import canonical
 from ..markdown_document import escape_plain_markdown
 from ..plan_sections import split_plan, _container
 from ..scene_description import clean_title, explicit_scene_number
+from ..storage.locations import view_locations
 
 LABELS = {
     'uk': dict(plan='План', scene='Сцена', characters='Персонажі', no_plan='_План не створено._',
-               no_characters='_Персонажів не додано._', from_scene='від сцени', trashed='від сцени в кошику', suffix='план'),
+               no_characters='_Персонажів не додано._', from_scene='від сцени', trashed='від сцени в кошику', suffix='план',
+               locations='Локації', no_locations='_Локацій не додано._'),
     'en': dict(plan='Plan', scene='Scene', characters='Characters', no_plan='_No plan yet._',
-               no_characters='_No characters yet._', from_scene='from scene', trashed='from a scene in the trash', suffix='plan'),
+               no_characters='_No characters yet._', from_scene='from scene', trashed='from a scene in the trash', suffix='plan',
+               locations='Locations', no_locations='_No locations yet._'),
 }
 
 
@@ -36,8 +42,59 @@ def _heading(line):
     return clean_title(match[1]) if match else None
 
 
+def _entry_line(text, entry, numbers, words):
+    """A list item of a character or location entry; `numbers` are the active scenes: id -> (number, title)."""
+    note = ''
+    if entry.availability == 'from_scene':
+        found = numbers.get(entry.available_from_scene_id)
+        note = f" ({words['from_scene']} {found[0]}: {escape_plain_markdown(found[1])})" if found else f" ({words['trashed']})"
+    return '- ' + text.strip().replace('\n', '\n  ') + note
+
+
+def _places(cards):
+    """The cards that are not merged, in the order of the Locations page (`locationRows` in static/locations.js): a
+    place, then the places under it; siblings in creation order."""
+    merged = {card.id: card.merged_into for card in cards.values()}
+    children = {}
+    for card in cards.values():
+        if card.merged_into:continue
+        parent = canonical(merged, card.parent_id) if card.parent_id else None
+        children.setdefault(parent if parent in cards and parent != card.id else None, []).append(card)
+    result = {}
+
+    def visit(card):
+        if card.id in result:return
+        result[card.id] = card
+        for child in children.get(card.id, ()):visit(child)
+
+    for card in children.get(None, ()):visit(card)
+    for card in cards.values():  # Anything a broken chain of parents left out.
+        if not card.merged_into:visit(card)
+    return list(result.values())
+
+
+def _place_entries(cards, card_id, positions):
+    """The entries of a place in force at some moment of the book, and those of trashed scenes. For a single-valued aspect
+    only the card's own trashed entries count: those of a merged card would show the variant the merge put aside."""
+    group = merge_group(cards, card_id)
+    # The target's entries first, then those of the merged cards in creation order: entry ids are random.
+    ordered = [(gid, entry) for gid in [card_id, *(id for id in cards if id != card_id and id in group)] for entry in cards[gid].entries]
+    # Compared by text, not by id: of equal single-valued entries a scene gets the one with the last (random) id.
+    key = lambda entry: (entry.aspect, norm(entry.text), anchor_position(entry, positions))
+    in_force = {key(entry) for at in (-1, *positions.values())
+                for entry in current_entries(cards, [card_id], positions, at)[card_id]}
+    shown = {}
+    for gid, entry in ordered:
+        anchor = anchor_position(entry, positions)
+        if anchor is None:
+            if entry.aspect in SINGLE_ASPECTS and gid != card_id:continue
+        elif key(entry) not in in_force:continue
+        shown.setdefault(key(entry), entry)  # The first spelling of a repeat stays.
+    return [entry for _, entry in sorted(shown.items(), key=lambda item: (ASPECTS.index(item[0][0]), item[0][2] is None, item[0][2] or 0))]
+
+
 def plan_markdown(repo, story_id):
-    """Return (file name, UTF-8 bytes); one read snapshot for scenes, plans and characters."""
+    """Return (file name, UTF-8 bytes); one read snapshot for scenes, plans, characters and locations."""
     view = repo.context_view(story_id)
     story = view.get_story(story_id)
     words = LABELS.get(story.language, LABELS['uk'])
@@ -62,16 +119,18 @@ def plan_markdown(repo, story_id):
     if cards:
         for card in cards:
             out.append('### ' + escape_plain_markdown(card.name))
-            lines = []
-            for entry in card.entries:
-                note = ''
-                if entry.availability == 'from_scene':
-                    found = numbers.get(entry.available_from_scene_id)
-                    note = f" ({words['from_scene']} {found[0]}: {escape_plain_markdown(found[1])})" if found else f" ({words['trashed']})"
-                lines.append('- ' + entry.text.strip().replace('\n', '\n  ') + note)
+            lines = [_entry_line(entry.text, entry, numbers, words) for entry in card.entries]
             if lines:out.append('\n'.join(lines))
     else:
         source = view.active_source(story_id, 'source_characters')
         text = view.read_text(source.id).strip() if source else ''
         out.append(text or words['no_characters'])
+    out.append('## ' + words['locations'])
+    locations, positions = view_locations(view), {s.id: s.position for s in scenes}
+    aspects = ASPECT_LABELS.get(story.language, ASPECT_LABELS['uk'])
+    shown = [(card, entries) for card in _places(locations) if (entries := _place_entries(locations, card.id, positions))]
+    for card, entries in shown:
+        out.append('### ' + escape_plain_markdown(card.path))
+        out.append('\n'.join(_entry_line(f'{aspects[e.aspect]}: {e.text}', e, numbers, words) for e in entries))
+    if not shown:out.append(words['no_locations'])
     return _file_name(story.title, words['suffix']), ('\n\n'.join(out) + '\n').encode('utf-8')
