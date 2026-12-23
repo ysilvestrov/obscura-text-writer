@@ -219,3 +219,117 @@ test('notes conflict preserves working input and unlocks the editor',async({page
   await expect(general).toBeEnabled();
   await expect(page.locator('.ProseMirror')).toHaveAttribute('contenteditable','true');
 });
+
+// COMMENT-DIALOG-SIZE: the comment window on a fragment that has none yet; `size` is the browser window.
+async function openWindow(page,request,size){
+  const fixture=await(await request.post('/test-fixture')).json();
+  await page.setViewportSize(size);
+  await page.goto(`/stories/${fixture.story_id}`);
+  await page.locator('#mode-tabs [data-mode="draft"]').click();
+  const editor=page.locator('.rich-text-surface .ProseMirror'),popup=page.locator('#author-comment-popover');
+  await expect(editor).toHaveAttribute('contenteditable','true');
+  await expect(popup).toBeHidden();
+  await selectWord(editor);
+  await activate(page.getByRole('button',{name:/Коментувати|Comment selection/,exact:true}));
+  await expect(popup).toBeVisible();
+  return {editor,popup,field:popup.locator('textarea')};
+}
+const measure=popup=>popup.evaluate(element=>{
+  const box=element.getBoundingClientRect(),field=element.querySelector('textarea'),save=element.querySelector('.actions').getBoundingClientRect();
+  // Whole pixels: a dragged size is written without its fraction.
+  return {left:Math.round(box.left),top:Math.round(box.top),width:Math.round(box.width),height:Math.round(box.height),right:Math.round(innerWidth-box.right),bottom:Math.round(innerHeight-box.bottom),
+    fieldWidth:field.offsetWidth,fieldHeight:field.offsetHeight,hiddenText:field.scrollHeight-field.clientHeight,
+    hiddenWindow:element.scrollHeight-element.clientHeight,hiddenWidth:element.scrollWidth-element.clientWidth,buttonsInside:save.bottom<=box.bottom};
+});
+async function dragCorner(page,popup,dx,dy){
+  const box=await popup.boundingBox(),x=box.x+box.width-4,y=box.y+box.height-4;
+  await page.mouse.move(x,y);await page.mouse.down();await page.mouse.move(x+dx,y+dy,{steps:8});await page.mouse.up();
+}
+const lines=count=>Array.from({length:count},(_,index)=>`Рядок ${index+1}`).join('\n');
+const LARGE={width:1440,height:900};
+
+test('a long comment opens whole, and one longer than the screen scrolls inside its field',async({page,request})=>{
+  const {editor,popup,field}=await openWindow(page,request,LARGE);
+  await field.fill(lines(15));
+  await popup.getByRole('button',{name:/Зберегти коментар|Save comment/,exact:true}).click();
+  await activate(editor.locator('.author-comment'));
+  await expect(popup).toBeVisible();
+  await expect(field).toHaveValue(lines(15));
+  // 24 px a line and 26 px of padding and border.
+  expect(await measure(popup)).toMatchObject({width:640,fieldHeight:386,hiddenText:0,hiddenWindow:0,hiddenWidth:0,buttonsInside:true});
+  await popup.screenshot({path:test.info().outputPath('comment-window-long.png')});
+  await field.fill(lines(100));
+  const full=await measure(popup);
+  expect(full).toMatchObject({top:16,bottom:16,hiddenWindow:0,buttonsInside:true});
+  expect(full.hiddenText).toBe(2426-full.fieldHeight);
+});
+
+test('the comment field follows the typing both ways',async({page,request})=>{
+  const {popup,field}=await openWindow(page,request,LARGE);
+  const opened=await measure(popup);
+  expect(opened.fieldHeight).toBe(122);
+  await field.fill(lines(10));
+  expect(await measure(popup)).toMatchObject({top:opened.top,fieldHeight:266});
+  await field.fill('Рядок');
+  expect(await measure(popup)).toMatchObject({top:opened.top,fieldHeight:122});
+});
+
+test('the corner resizes the window with its field until it closes',async({page,request})=>{
+  const {editor,popup,field}=await openWindow(page,request,LARGE);
+  await field.fill(lines(4));
+  const before=await measure(popup);
+  await dragCorner(page,popup,100,60);
+  const after=await measure(popup);
+  expect(after).toMatchObject({left:before.left,top:before.top,width:740,height:before.height+60,fieldWidth:before.fieldWidth+100,fieldHeight:182,hiddenWidth:0});
+  await popup.screenshot({path:test.info().outputPath('comment-window-resized.png')});
+  await field.fill(lines(20));
+  expect(await measure(popup)).toMatchObject({width:740,height:after.height,hiddenText:506-182});
+  await field.fill(lines(4));
+  await popup.getByRole('button',{name:/Зберегти коментар|Save comment/,exact:true}).click();
+  await activate(editor.locator('.author-comment'));
+  await expect(popup).toBeVisible();
+  expect(await measure(popup)).toMatchObject({width:640,fieldHeight:122});
+});
+
+test('a narrower window rewraps its text, and the corner stops 16 px from the screen edge',async({page,request})=>{
+  const {popup,field}=await openWindow(page,request,LARGE);
+  await field.fill('слово '.repeat(90));
+  await popup.evaluate(element=>{element.style.width='400px';});
+  await expect.poll(async()=>(await measure(popup)).hiddenText).toBe(0);
+  await dragCorner(page,popup,3000,3000);
+  expect(await measure(popup)).toMatchObject({right:16,bottom:16,hiddenWidth:0,buttonsInside:true});
+  await dragCorner(page,popup,-3000,-3000);
+  expect(await measure(popup)).toMatchObject({width:280,height:320,hiddenWidth:0});
+});
+
+test('a low visible area keeps the whole comment window reachable',async({page,request})=>{
+  const {popup,field}=await openWindow(page,request,LARGE);
+  await field.fill(lines(30));
+  await page.setViewportSize({width:640,height:300});
+  await expect.poll(async()=>{const {top,bottom,fieldHeight}=await measure(popup);return {top,bottom,fieldHeight};}).toEqual({top:16,bottom:16,fieldHeight:96});
+  // The field is shorter here than its four rows, so measuring it could move the text under the caret.
+  const scroll=()=>field.evaluate(element=>element.scrollTop),end=(await measure(popup)).hiddenText;
+  await field.evaluate(element=>{element.setSelectionRange(element.value.length,element.value.length);element.scrollTop=element.scrollHeight;});
+  expect(await scroll()).toBe(end);
+  await page.keyboard.type('!');
+  expect(await scroll()).toBe(end);
+  const save=popup.getByRole('button',{name:/Зберегти коментар|Save comment/,exact:true});
+  await save.scrollIntoViewIfNeeded();
+  await expect(save).toBeInViewport({ratio:1});
+});
+
+test('the comment window follows a visible area shifted by the keyboard or a pinch',async({page,request})=>{
+  const {popup,field}=await openWindow(page,request,LARGE);
+  await field.fill(lines(30));
+  // What a phone reports: the page keeps its size, and only a part of it is visible.
+  const show=area=>page.evaluate(area=>{
+    Object.defineProperties(window.visualViewport,Object.fromEntries(Object.entries(area).map(([name,value])=>[name,{value,configurable:true}])));
+    window.visualViewport.dispatchEvent(new Event('scroll'));
+  },area);
+  await show({width:600,height:400,offsetLeft:300,offsetTop:200});
+  expect(await measure(popup)).toMatchObject({left:316,top:216,width:568,height:368});
+  await field.fill(lines(31));
+  expect(await measure(popup)).toMatchObject({left:316,top:216,width:568,height:368});
+  await show({width:240,height:300,offsetLeft:100,offsetTop:50});
+  expect(await measure(popup)).toMatchObject({left:116,top:66,width:208,height:268});
+});
