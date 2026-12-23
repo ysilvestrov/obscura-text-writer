@@ -84,8 +84,8 @@ const scenarios={
   async both_consents(){
     server.operation=operation({prose_approval:asked,memory_review:{fingerprint:REVIEW,memory_scene_number:2,changed_version_count:1,changed_text_count:0,risk:false}});
     await primary();
-    assert.equal(prompts.length,1);
-    assert.ok(prompts[0].startsWith('Використати пам’ять сцени 2?')&&prompts[0].includes(UK));
+    assert.deepEqual(prompts,["Використати пам’ять сцени 2?\nВерсії джерел відрізняються: 1. Тексти справді змінено: 0.\n\nІсторичні джерела й цитати залишаться незмінними. Тексти попередніх сцен дослівно збігаються; актуальність залежностей не підтверджена. Продовжити з цією пам’яттю?\n\nЗаплановано до 1 модельних викликів.\nmemory: local / fake\n"
+      +UK+'\nЗапустити?']);
     assert.deepEqual([posts[0][1].request.memory_approval,agreements()],[REVIEW,[AGREED]]);
   },
   async other_prose_on_the_server(){
@@ -133,6 +133,13 @@ const scenarios={
   async keep_decline(){
     answer=false;await (await panel()).decide(kept);
     assert.deepEqual([prompts.length,posts,notices],[1,[],[]]);
+  },
+  async keep_unsaved_text(){
+    // The author reads the unsaved text; the server would confirm the saved one.
+    const {decide}=await panel();
+    state.dirty=true;await decide(kept);
+    state.dirty=false;state.saving=true;await decide(kept);
+    assert.deepEqual([prompts,posts,notices],[[],[],[t('m_a4c2e86ecc1a'),t('m_cbac60d6d919')]]);
   },
   async keep_decided_prose(){
     links.prose={status:'discrepancy',fingerprint:SEEN};await (await panel()).decide(kept);

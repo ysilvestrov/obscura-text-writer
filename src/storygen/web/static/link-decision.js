@@ -211,7 +211,9 @@ async function decide(action){
   try{
     const body={action:'approve',fingerprint:action.fingerprint},sceneId=state.scene.id;
     // VALID-LINKS-S17: keeping the previous memory of an unchecked prose confirms the prose too, after the author agrees.
+    // The agreement is about the text on the screen, so unsaved changes are saved first, as for a run.
     if(action.link==='memory'&&proseUnchecked(state)){
+      if(state.saving||state.dirty)throw new Error(t(state.saving?'m_cbac60d6d919':'m_a4c2e86ecc1a'));
       body.prose_approval=seenProse(state);
       if(!body.prose_approval)throw new Error(t('prose_approval.changed'));
       if(!await confirmDialog(t('prose_approval.keep')))return;
