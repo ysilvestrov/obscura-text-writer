@@ -122,7 +122,7 @@ def test_an_outline_without_prose_and_an_empty_scene_have_no_text(tmp_path):
 @pytest.mark.req('LITERARY-EDITOR')
 def test_a_text_that_cannot_hold_comments_is_refused_before_the_call(tmp_path):
     repo, story, (first, second) = book(tmp_path, None, 'Далі.')
-    prose(repo, first.id, '\u00a0— Привіт.', 'markdown')
+    prose(repo, first.id, '&#128;— Привіт.', 'markdown')
     assert (reason(repo, story, first.id), reason(repo, story, second.id)) == (UNREADABLE, None)
 
 

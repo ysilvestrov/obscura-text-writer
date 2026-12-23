@@ -66,7 +66,7 @@ def test_an_english_story_gets_english_words():
 
 @pytest.mark.req('CONSISTENCY-FIX')
 def test_a_text_the_parser_cannot_map_sends_everything_to_the_general_instruction():
-    notes = place_findings('\u00a0Кіт спав.', 'markdown', [finding('А', 'Кіт спав')], [], '', 'uk')
+    notes = place_findings('&#128;Кіт спав.', 'markdown', [finding('А', 'Кіт спав')], [], '', 'uk')
     assert (notes.comments, notes.general) == ([], 'Ревізор: А (цитата: «Кіт спав»)')
 
 

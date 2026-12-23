@@ -217,7 +217,7 @@ def test_a_comment_whose_parts_do_not_match_its_marks_is_the_authors():
 
 @pytest.mark.req('LITERARY-EDITOR')
 def test_an_earlier_scene_the_parser_cannot_read_has_no_quotes():
-    broken = scene('\u00a0— Привіт.', 1)
+    broken = scene('&#128;— Привіт.', 1)
     target = scene('Кіт спав.', 2)
     result = place(target, [note((2, 'Кіт спав'), (1, 'Привіт'))], broken)
     assert (quotes(result), result.unplaced) == (['Кіт спав'], [])

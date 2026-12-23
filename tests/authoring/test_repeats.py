@@ -102,7 +102,7 @@ def test_only_ukrainian_and_english_are_searched():
 
 @pytest.mark.req('LITERARY-EDITOR')
 def test_a_scene_the_parser_cannot_read_is_left_out():
-    texts = book('\u00a0— Лампа тихо горіла.', 'Лампа тихо горіла.', 'Лампа тихо горіла.', content_format='markdown')
+    texts = book('&#128;— Лампа тихо горіла.', 'Лампа тихо горіла.', 'Лампа тихо горіла.', content_format='markdown')
     assert found(texts) == {3: [('Лампа тихо горіла', (2,))]}
 
 
