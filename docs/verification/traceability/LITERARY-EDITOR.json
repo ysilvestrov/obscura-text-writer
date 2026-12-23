@@ -360,6 +360,24 @@
         "tests/application/test_chat_literary.py::test_the_chat_waits_while_the_model_reviews_the_story",
         "tests/mcp/test_bridge_literary.py::test_the_chat_is_told_to_show_the_notes_without_a_place_to_the_author"
       ]
+    },
+    {
+      "id": "LITERARY-EDITOR-S15",
+      "requirement": "LITERARY-EDITOR",
+      "scope": "Час сцен із плану в запитах і чаті, погляд читача в промптах",
+      "tests": [
+        "tests/generation/test_literary_scene_time.py::test_the_time_is_what_the_author_wrote",
+        "tests/generation/test_literary_scene_time.py::test_the_time_stands_under_the_heading_of_every_scene_that_has_one",
+        "tests/generation/test_literary_scene_time.py::test_the_whole_book_has_the_times_too",
+        "tests/generation/test_literary_scene_time.py::test_a_flashback_is_named_once_and_only_beside_a_time",
+        "tests/generation/test_literary_scene_time.py::test_a_ukrainian_flashback_is_named_in_ukrainian",
+        "tests/generation/test_literary_scene_time.py::test_a_changed_time_of_an_earlier_scene_makes_the_preview_stale",
+        "tests/generation/test_literary_scene_time.py::test_the_built_in_prompt_adds_two_paragraphs_to_the_first_version",
+        "tests/application/test_chat_literary.py::test_the_task_has_the_time_of_its_scene_and_of_the_earlier_ones",
+        "tests/application/test_chat_literary.py::test_a_task_is_stale_after_the_time_of_its_scene_or_an_earlier_one_changed",
+        "tests/application/test_chat_literary.py::test_a_task_stays_good_after_the_time_of_a_later_scene_changed",
+        "tests/application/test_chat_literary.py::test_a_quote_of_the_time_line_is_not_a_place_in_the_scene"
+      ]
     }
   ]
 }

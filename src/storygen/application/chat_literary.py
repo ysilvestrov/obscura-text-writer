@@ -1,6 +1,7 @@
 """LITERARY-EDITOR through MCP: a chat reviews a scene itself. The task holds one scene; the chat keeps the earlier ones in its
 conversation. The answer goes through the same check of quotes, merging and write as a model's; no provider, no cost, no attempt."""
 import hashlib
+import json
 
 from ..domain import RevisionConflict
 from ..generation.literary_context import chat_instructions, chat_material
@@ -30,13 +31,17 @@ def _open(repo, scene_id: str):
 
 
 def _request(repo, view, scene, notes) -> tuple:
-    """(working text, instructions, material, task fingerprint)."""
+    """(working text, instructions, material, the earlier scenes, task fingerprint)."""
     enforce_rating(view, view.story, scene, STAGE)
     target = working_text(view, scene)
     instructions = chat_instructions(view, view.story, literary_role(repo, view.story.id))
     material = chat_material(view.story, target, notes)
-    parts = [target.version_id, str(notes.revision if notes else 0), instructions, material]
-    return target, instructions, material, hashlib.sha256('\0'.join(parts).encode('utf-8')).hexdigest()
+    before = sorted((item for item in view.list_scenes(view.story.id) if item.position < scene.position), key=lambda item: item.position)  # reading order
+    earlier = [{'scene_id': text.scene_id, 'number': text.number, 'title': text.title, 'material': text.head, 'time': text.time}
+               for item in before if (text := working_text(view, item))]
+    times = json.dumps([[row['scene_id'], row['time']] for row in earlier], ensure_ascii=False)
+    parts = [target.version_id, str(notes.revision if notes else 0), instructions, material, times]
+    return target, instructions, material, earlier, hashlib.sha256('\0'.join(parts).encode('utf-8')).hexdigest()
 
 
 def literary_task(repo, scene_id: str, offset: int = 0, max_chars: int = 20000) -> dict:
@@ -44,13 +49,10 @@ def literary_task(repo, scene_id: str, offset: int = 0, max_chars: int = 20000) 
     view, scene, notes, reason = _open(repo, scene_id)
     if reason is not None:
         return {'scene_id': scene_id, 'stage': STAGE, 'skipped': SKIPPED[reason], 'message': reason}
-    target, instructions, material, fingerprint = _request(repo, view, scene, notes)
+    target, instructions, material, earlier, fingerprint = _request(repo, view, scene, notes)
     if offset < 0 or offset > len(material):
         raise ValueError(f'Зсув поза матеріалом: 0…{len(material)}')
     end = min(len(material), offset + max_chars)
-    before = sorted((item for item in view.list_scenes(view.story.id) if item.position < scene.position), key=lambda item: item.position)  # reading order
-    earlier = [{'scene_id': text.scene_id, 'number': text.number, 'title': text.title, 'material': text.head}
-               for item in before if (text := working_text(view, item))]
     return {'scene_id': scene_id, 'stage': STAGE, 'revision': scene.revision, 'source': target.head, 'task_fingerprint': fingerprint,
             'instructions': instructions, 'material': material[offset:end], 'offset': offset,
             'next_offset': end if end < len(material) else None, 'total_chars': len(material),
@@ -67,7 +69,7 @@ def literary_result(repo, scene_id: str, expected_fingerprint: str, text: str) -
     view, scene, notes, reason = _open(repo, scene_id)
     if reason is not None:
         raise RevisionConflict(STALE_TASK)  # get_stage_task says why
-    target, _, _, fingerprint = _request(repo, view, scene, notes)
+    target, _, _, _, fingerprint = _request(repo, view, scene, notes)
     if fingerprint != expected_fingerprint:
         raise RevisionConflict(STALE_TASK)
     try:

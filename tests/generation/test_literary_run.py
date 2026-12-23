@@ -117,8 +117,8 @@ def test_a_cloud_model_is_priced_as_its_reserve(tmp_path):
     tariff(repo)
     plan = literary_plan(repo, story.id, scenes[1].id)
     # $1 per million input tokens, $2 per million output tokens; the output cap of the role is 8000: $0.0160,
-    # and about 3100 bytes of the request: $0.0031. An unusable answer is asked once more, so the bound is doubled.
-    assert (plan['ready'], plan['cost']) == (True, {'per_call_usd': '0.0191', 'total_usd': '0.0382', 'typical_usd': '0.0191', 'reason': None})
+    # and about 4400 bytes of the request: $0.0044. An unusable answer is asked once more, so the bound is doubled.
+    assert (plan['ready'], plan['cost']) == (True, {'per_call_usd': '0.0204', 'total_usd': '0.0408', 'typical_usd': '0.0204', 'reason': None})
 
 
 @pytest.mark.req('LITERARY-EDITOR')
@@ -293,7 +293,7 @@ def test_a_resume_after_a_spent_retry_is_priced_as_one_call(tmp_path):
     tariff(repo)
     fresh, spent = (literary_plan(repo, story.id, scenes[1].id, pending=[scenes[1].id], retried=retried) for retried in (False, True))
     assert [(plan['calls'], plan['cost']['total_usd'], plan['cost']['typical_usd']) for plan in (fresh, spent)] == [
-        (2, '0.0382', '0.0191'), (1, '0.0191', '0.0191')]
+        (2, '0.0408', '0.0204'), (1, '0.0204', '0.0204')]
     assert fresh['plan_fingerprint'] != spent['plan_fingerprint']
 
 

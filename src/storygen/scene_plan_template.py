@@ -10,6 +10,8 @@ READ = {
     'realisation': (r'Ключове\s+усвідомлення', r'Key\s+reali[sz]ation'),
     'emotion': (r'Емоційний\s+акцент', r'Emotional\s+focus'),
 }
+# «Початок:»/«Start:»; the template itself never copies it, so it is not one of the carried fields.
+START = re.compile(r'(?i)^(?:Початок|Start)\s*:\s*(.*)$')
 PATTERNS = {field: re.compile(r'(?i)^(?:' + '|'.join(labels) + r')\s*:\s*(.*)$') for field, labels in READ.items()}
 
 # Lines of the new plan: (label, field of the previous plan that fills it or None). The labels are those of
@@ -40,6 +42,15 @@ def plan_fields(text):
             else:
                 found.setdefault(field, value)
     return found
+
+
+def scene_time(beats) -> tuple[str, str] | None:
+    """The first non-empty values of «Початок:» and «Кінець:» as the author wrote them; None without both."""
+    from .characters.acquaintance import plain_line
+    lines = [plain_line(line) for line in (beats or '').splitlines()]
+    start, end = (next((match.group(1).strip() for line in lines if (match := pattern.match(line)) and match.group(1).strip()), '')
+                  for pattern in (START, PATTERNS['end']))
+    return (start, end) if start or end else None
 
 
 def next_scene_plan(language, number, title, fields):

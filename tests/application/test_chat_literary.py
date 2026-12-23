@@ -14,6 +14,7 @@ from storygen.generation.prompts import default_prompt
 from storygen.storage import series
 from tests.generation.test_literary_context import book, draft, outline, proposal, prose, role
 from tests.generation.test_literary_review import mine, save
+from tests.generation.test_literary_scene_time import planned, replan
 
 
 
@@ -39,10 +40,43 @@ def test_the_task_carries_only_the_text_of_its_scene(tmp_path):
     draft(repo, scenes[0].id, 'Дощ ущух.')
     task = literary_task(repo, scenes[1].id)
     assert task['material'] == 'СЦЕНА ДЛЯ ПЕРЕВІРКИ\n\n=== СЦЕНА 2. Друга ===\nКіт спав.'
-    assert task['earlier_scenes'] == [{'scene_id': scenes[0].id, 'number': 1, 'title': 'Перша', 'material': 'draft'}]
+    assert task['earlier_scenes'] == [{'scene_id': scenes[0].id, 'number': 1, 'title': 'Перша', 'material': 'draft', 'time': ''}]
     assert (task['scene_id'], task['stage'], task['source'], task['result_format'], task['next_offset'], task['warnings']) == (
         scenes[1].id, 'literary', 'prose', 'json', None, [])
     assert task['revision'] == repo.get_scene(scenes[1].id).revision
+
+
+@pytest.mark.req('LITERARY-EDITOR')
+def test_the_task_has_the_time_of_its_scene_and_of_the_earlier_ones(tmp_path):
+    repo, story, scenes = planned(tmp_path, 'Початок: день 1\nКінець: день 2', 'Початок: день 3')
+    task = literary_task(repo, scenes[1].id)
+    assert task['material'] == 'СЦЕНА ДЛЯ ПЕРЕВІРКИ\n\n=== СЦЕНА 2. С2 ===\nЧас за планом: від день 3\nТекст 2.'
+    assert [row['time'] for row in task['earlier_scenes']] == ['день 1 — день 2']
+
+
+@pytest.mark.req('LITERARY-EDITOR')
+@pytest.mark.parametrize('changed', [0, 1])
+def test_a_task_is_stale_after_the_time_of_its_scene_or_an_earlier_one_changed(tmp_path, changed):
+    repo, story, scenes = planned(tmp_path, 'Початок: день 1', 'Початок: день 2', 'Початок: день 3')
+    task = literary_task(repo, scenes[1].id)
+    replan(repo, scenes[changed], 'Початок: день 9')
+    with pytest.raises(RevisionConflict, match='Завдання застаріло'):
+        send(repo, scenes[1], ('А', (2, 'Текст 2')), task=task)
+
+
+@pytest.mark.req('LITERARY-EDITOR')
+def test_a_task_stays_good_after_the_time_of_a_later_scene_changed(tmp_path):
+    repo, story, scenes = planned(tmp_path, 'Початок: день 1', 'Початок: день 2', 'Початок: день 3')
+    task = literary_task(repo, scenes[1].id)
+    replan(repo, scenes[2], 'Початок: день 9')
+    assert send(repo, scenes[1], ('А', (2, 'Текст 2')), task=task)['placed'] == 1
+
+
+@pytest.mark.req('LITERARY-EDITOR')
+def test_a_quote_of_the_time_line_is_not_a_place_in_the_scene(tmp_path):
+    repo, story, (scene,) = planned(tmp_path, 'Початок: день 1')
+    result = send(repo, scene, ('А', (1, 'Час за планом: від день 1')))
+    assert (result['placed'], [item['reason'] for item in result['unplaced']]) == (0, ['not_found'])
 
 
 @pytest.mark.req('LITERARY-EDITOR')
