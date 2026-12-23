@@ -79,6 +79,9 @@ def _unit(source,cursor):
 def _inline(source,start,end,tokens):
     # CommonMark strips at most three initial spaces before an ordinary paragraph.
     cursor=start+len(re.match(r' {0,3}',source[start:end])[0]);bold=italic=0;runs=[];stack=[];formats=[]
+    # markdown-it drops other Unicode spaces there too (`str.strip`); CommonMark and the page editor keep them visible.
+    while cursor<end and source[cursor].isspace():
+        value,after=_unit(source,cursor);runs.append(InlineRun(value,cursor,after));cursor=after
     for token in tokens:
         if token.type in {'strong_open','strong_close','em_open','em_close'}:
             if not source.startswith(token.markup,cursor):raise ValueError('Unmapped Markdown delimiter')

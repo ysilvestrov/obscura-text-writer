@@ -1,6 +1,6 @@
 """Task3 RED design prepared outside tracked source during Task2 verification."""
 import pytest
-from storygen.markdown_document import parse_markdown, to_plain_text, escape_plain_markdown
+from storygen.markdown_document import parse_markdown, source_range_text, to_plain_text, escape_plain_markdown
 from storygen.domain import StoryCreate, SceneCreate
 from storygen.storage.repository import Repository
 from storygen.generation.dependencies import save_manual_prose
@@ -90,3 +90,17 @@ def test_txt_md_and_pdf_use_correct_representation(tmp_path):
         assert any('Italic' in font for font in fonts)
         assert any('BoldItalic' in font for font in fonts)
         assert '**' not in '\n'.join(page.extract_text() or '' for page in document.pages)
+
+
+@pytest.mark.parametrize('source, visible, start', [
+    ('\u00a0— Привіт.', '\u00a0— Привіт.', 0),
+    ('\u2003**Жар** і лід', '\u2003Жар і лід', 0),
+    ('  \u00a0 Текст', '\u00a0 Текст', 2),
+    ('Перший\n\n\u00a0\u00a0Другий', 'Перший\n\n\u00a0\u00a0Другий', 8),
+])
+def test_unicode_space_at_paragraph_start_stays_visible(source, visible, start):
+    """#619: CommonMark strips spaces and tabs only; the Python parser also drops other Unicode spaces from its text."""
+    paragraph = parse_markdown(source).paragraphs[-1]
+    assert to_plain_text(source, 'markdown') == visible
+    assert (paragraph.source_units[0].text, paragraph.source_units[0].source_start) == (source[start], start)
+    assert source_range_text(source, start, start + 1, 'markdown') == source[start]

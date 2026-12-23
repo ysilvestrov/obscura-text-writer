@@ -229,7 +229,7 @@ def test_another_draft_that_cannot_be_read_does_not_stop_the_review(tmp_path, sp
     repo, story, scenes = book(tmp_path, *THREE)
     review(repo, story, scenes[2], [note((3, 'Лампа'), (1, 'Кіт'), title='Стара')])
     save(repo, scenes[0].id, extra=[mine(THREE[0], 'спав')])
-    draft(repo, scenes[0].id, '\u00a0— Зовсім інше.', 'markdown')
+    draft(repo, scenes[0].id, '&#128;— Зовсім інше.', 'markdown')
     result = review(repo, story, scenes[2], [note((3, 'Лампа'), title='Нова')], spread=spread)
     assert (result.placed, left(repo, scenes[2])) == (1, [('Лампа', [('note', 'Нова')])])
     assert [quote for quote, _ in left(repo, scenes[0])] == kept
@@ -240,7 +240,7 @@ def test_an_old_draft_that_cannot_be_read_does_not_stop_the_review_of_newer_pros
     repo, story, scenes = book(tmp_path, *THREE)
     review(repo, story, scenes[2], [note((3, 'Лампа'), title='Стара')])
     save(repo, scenes[2].id, extra=[mine(THREE[2], 'горіла')])
-    draft(repo, scenes[2].id, '\u00a0— Зовсім інше.', 'markdown')
+    draft(repo, scenes[2].id, '&#128;— Зовсім інше.', 'markdown')
     prose(repo, scenes[2].id, 'Свічка згасла.')
     assert review(repo, story, scenes[2], []).placed == 0
     assert left(repo, scenes[2]) == [('горіла', [])]

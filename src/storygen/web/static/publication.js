@@ -241,7 +241,7 @@ async function refreshSuggestions(checkReady=false){
     if(selectionLine){const selection=readiness?.selection;selectionLine.hidden=!partial(selection);uiText(selectionLine,"textContent",()=>(partial(selection)?selectionText(selection):''));}
     const history=document.querySelector('#publication-suggestion-history');history.replaceChildren();
     // A history entry may have failed before a model got the request: it says what was selected, not what was read.
-    for(const item of response.history){const line=document.createElement('p');uiText(line,"textContent",()=>(`${item.created_at} · ${item.state}${partial(item.selection)?' · '+coverageText('selected',item.selection):''}${diagnostic(item.error)?' · '+diagnostic(item.error):''}${item.warnings?.length?' · '+item.warnings.join(' '):''}`));history.append(line);}
+    for(const item of response.history){const line=document.createElement('p');uiText(line,"textContent",()=>(`${item.created_at} · ${item.state}${partial(item.selection)?' · '+coverageText('selected',item.selection):''}${diagnostic(item.error)?' · '+diagnostic(item.error):''}${item.warnings?.length?' · '+item.warnings.map(diagnostic).join(' '):''}`));history.append(line);}
     if(!response.history.length)uiText(history,"textContent",()=>(t("m_6c77004041e5")));
     const container=document.querySelector('#publication-suggestions');container.replaceChildren();
     for(const proposal of response.proposals){
@@ -280,7 +280,7 @@ async function refreshSuggestions(checkReady=false){
     // ROLE-SETTINGS-LINK: a bare readiness reason such as «Налаштуйте модель Белетриста» links to the writer's settings.
     if(!activeSuggestion&&last?.state!=='failed'&&!last?.warnings?.length&&!readiness?.ready&&readiness?.reason)showDiagnostic(suggestStatus,readiness.reason,storyId);
     else uiText(suggestStatus,"textContent",()=>(activeSuggestion?t("m_f39da1dcdc43",{p0:(activeSuggestion.state),p1:(diagnostic(activeSuggestion.error)?' · '+diagnostic(activeSuggestion.error):'')}):
-      last?.state==='failed'?t("m_7affa0531b8a",{p0:(diagnostic(last.error))}):last?.warnings?.length?t("m_4e5ea3207ea6",{p0:(last.warnings.join(' '))}):readiness?.ready?t("m_e0df58ccf3dd",{p0:(readiness.roles.writer.model)}) :diagnostic(readiness?.reason)||t("m_6e27f6bb226a")));
+      last?.state==='failed'?t("m_7affa0531b8a",{p0:(diagnostic(last.error))}):last?.warnings?.length?t("m_4e5ea3207ea6",{p0:(last.warnings.map(diagnostic).join(' '))}):readiness?.ready?t("m_e0df58ccf3dd",{p0:(readiness.roles.writer.model)}) :diagnostic(readiness?.reason)||t("m_6e27f6bb226a")));
     clearTimeout(pollTimer);
     if(activeSuggestion&&['queued','running','pause_requested','cancellation_requested'].includes(activeSuggestion.state))pollTimer=setTimeout(()=>void refreshSuggestions(),1500);
   }catch(error){showDiagnostic(suggestStatus,error.message,storyId);readiness=null;}

@@ -317,7 +317,7 @@ def test_a_dismissed_note_never_refuses_a_save(tmp_path):
     draft(repo, scene.id, 'Лампа горіла.', 'markdown')
     review(repo, story, scene, [note('Лампа горіла', title='А')])
     save(repo, scene.id, drop=[repo.get_comment_set(scene.id).comments[0].id])
-    assert [d.title for d in save(repo, scene.id, text='\u00a0— Привіт. Лампа горіла.').dismissed] == ['А']
+    assert [d.title for d in save(repo, scene.id, text='&#128;— Привіт. Лампа горіла.').dismissed] == ['А']
     assert save(repo, scene.id, text='Інший текст.').dismissed == []
 
 
