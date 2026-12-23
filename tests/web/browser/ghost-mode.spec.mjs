@@ -1,4 +1,4 @@
-import {test,expect} from '../../../frontend/browser-test.mjs';
+import {test,expect,richEditorReady} from '../../../frontend/browser-test.mjs';
 test.use({locale:'uk-UA'});
 
 async function openDraft(page,storyId){
@@ -219,7 +219,9 @@ test('the toolbar icon is the one entry: its place, name, reason and steps',asyn
   await page.locator('#mode-tabs [data-mode="draft"]').click();
   await expect(ghost).toBeEnabled();
   // Unsaved edits: the icon is off and says why, in the language of the interface.
-  await page.locator('#workspace-material .rich-text-host .ProseMirror').first().click();
+  await richEditorReady(page,'draft');
+  // Into a paragraph: the middle of the text is the scene break, a block that takes no typing right after the click.
+  await page.locator('#workspace-material .rich-text-host .ProseMirror p').first().click();
   await page.keyboard.type('Ще. ');
   await expect(ghost).toBeDisabled();
   await expect(ghost).toHaveAttribute('title','Ghost Mode: переписати по пам’яті\nСпершу збережіть чернетку.');
