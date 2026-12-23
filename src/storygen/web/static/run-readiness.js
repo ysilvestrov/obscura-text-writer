@@ -115,6 +115,7 @@ export function confirmationText(operation){
     warnings.length?t("m_82ee1cb44ed7")+warnings.map(diagnostic).join('\n'):'',
     operation.unconfirmed_core_scenes?t('memory.unconfirmed_core',{p0:operation.unconfirmed_core_scenes}):'',
     costLine(operation.cost),
+    operation.prose_approval?t('prose_approval.build'):'',  // VALID-LINKS-S16
     t('run.confirm_start')];
   return consent+lines.filter(Boolean).join('\n');
 }

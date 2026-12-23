@@ -200,9 +200,9 @@ class Repository:
         from .run_store import find_run_by_request_id
         return find_run_by_request_id(self, request_id)
 
-    def enqueue_run(self, candidate):
+    def enqueue_run(self, candidate, prose_approval=None):
         from .run_store import enqueue_run
-        return enqueue_run(self, candidate)
+        return enqueue_run(self, candidate, prose_approval)
 
     def append_run_event(self, run_id, type, data):
         from .run_store import append_run_event

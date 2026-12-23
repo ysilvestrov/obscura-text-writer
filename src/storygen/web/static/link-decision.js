@@ -7,6 +7,8 @@ import {operationReason} from './run-readiness.js';
 import {panelBookRun,revealBlocked} from './book-validation-state.js';
 import {settingsLink} from './workspace-links.js';
 import {installLinkFix} from './link-fix.js';
+import {confirmDialog} from './dialogs.js';
+import {proseUnchecked,seenProse} from './prose-approval.js';
 // VALID-LINKS-S15: the «Узгодженість сцени» panel of the open scene. The rows and the main action come from
 // link-actions.js::sceneConsistency; the panel reads the story view's material_status and, for «Перевірити Ревізором»,
 // the scene's audit preview (calls and the upper bound on cost). The server checks the fingerprint of every approval,
@@ -207,7 +209,16 @@ async function decide(action){
   if(busy)return;
   busy=true;render();
   try{
-    await api(`/api/scenes/${state.scene.id}/links/${action.link}/decision`,json('POST',{action:'approve',fingerprint:action.fingerprint}));
+    const body={action:'approve',fingerprint:action.fingerprint},sceneId=state.scene.id;
+    // VALID-LINKS-S17: keeping the previous memory of an unchecked prose confirms the prose too, after the author agrees.
+    // The agreement is about the text on the screen, so unsaved changes are saved first, as for a run.
+    if(action.link==='memory'&&proseUnchecked(state)){
+      if(state.saving||state.dirty)throw new Error(t(state.saving?'m_cbac60d6d919':'m_a4c2e86ecc1a'));
+      body.prose_approval=seenProse(state);
+      if(!body.prose_approval)throw new Error(t('prose_approval.changed'));
+      if(!await confirmDialog(t('prose_approval.keep')))return;
+    }
+    await api(`/api/scenes/${sceneId}/links/${action.link}/decision`,json('POST',body));
     notice(t('link.approved'),'success');
   }catch(error){notice(error.message,'error')}
   finally{busy=false;await refresh();render()}
@@ -239,6 +250,7 @@ async function createMemory(sceneId,options){
       if(!target)return;
       await selectScene(target);
       if(state.scene?.id!==sceneId)return;
+      options={...options,prose_unseen:true};
     }
     await invokeWorkspaceCommand('run',options);
   }catch(error){if(error.name!=='AbortError')notice(error.message,'error')}

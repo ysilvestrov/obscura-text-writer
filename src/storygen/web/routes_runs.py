@@ -9,6 +9,7 @@ from fastapi.responses import StreamingResponse
 
 from ..domain import DomainModel
 from ..run_models import run_summary
+from ..storage.link_records import ProseApproval
 from ..generation.worker import RunRequest, TERMINAL
 
 router=APIRouter()
@@ -17,6 +18,10 @@ router=APIRouter()
 class Enqueue(DomainModel):
     request_id: str
     request: RunRequest
+
+
+class EnqueueRun(Enqueue):
+    prose_approval: ProseApproval | None = None  # VALID-LINKS-S16: beside the request, so the stored run keeps its format
 
 
 class Resume(DomainModel):
@@ -38,11 +43,18 @@ def _refuse_carry(run_request: RunRequest):
 
 
 @router.post('/api/runs')
-def enqueue(body: Enqueue,request: Request):
+def enqueue(body: EnqueueRun,request: Request):
     _refuse_carry(body.request)
-    from .bridge_marker import from_bridge, guard_bridge_run
+    from .bridge_marker import PROSE_OWNER_ONLY, BridgeForbidden, from_bridge, guard_bridge_run
+    if body.prose_approval is not None and from_bridge(request):
+        raise BridgeForbidden(PROSE_OWNER_ONLY)
     guard_bridge_run(request,body.request)
-    return request.app.state.coordinator.enqueue(body.request,body.request_id,origin='mcp' if from_bridge(request) else None)
+    if body.prose_approval is not None:
+        if body.request.mode!='stage' or body.request.stage!='memory':
+            from ..storage.link_decisions import PROSE_WITH_MEMORY
+            raise HTTPException(422,PROSE_WITH_MEMORY)
+    return request.app.state.coordinator.enqueue(body.request,body.request_id,origin='mcp' if from_bridge(request) else None,
+                                                 prose_approval=body.prose_approval)
 
 
 @router.post('/api/runs/cancel-request')
