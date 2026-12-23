@@ -52,6 +52,8 @@ async function waitingRun(page,request,pendingOf,eventsOf){
   const run={id:'wait-run',story_id:f.story_id,state:'running',error:null,created_at:new Date().toISOString(),cursor:0,tasks:[{stage:'brief',scene_id:f.scene_id}],request:{mode:'stage',stage:'brief',scene_id:f.scene_id},planned_telemetry:{roles:{planner:{provider:'synthetic-provider',model:'synthetic-planner'}},calls:2}};
   await page.route(`**/api/stories/${f.story_id}/runs`,route=>route.fulfill({json:{runs:[run]}}));
   await page.route('**/api/runs/wait-run',route=>route.fulfill({json:{run,attempts:[],partial:'',auto_retry_pending:pending}}));
+  // The page opens an ended stream again with `?after=`: that one is open and empty.
+  await page.route('**/api/runs/wait-run/events?after=*',route=>route.fulfill({status:200,headers:{'content-type':'text/event-stream'},body:': keepalive\n\n'}));
   await page.route('**/api/runs/wait-run/events',route=>route.fulfill({status:200,headers:{'content-type':'text/event-stream','cache-control':'no-cache'},body:'retry: 600000\n\n'+events.map(event=>`data: ${JSON.stringify(event)}\n\n`).join('')}));
   await page.goto(`/stories/${f.story_id}?scene=${f.scene_id}&material=plan`);
   const status=page.locator('#run-status');

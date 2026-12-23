@@ -27,6 +27,7 @@ test('a running run with many long models keeps the mark and the timer on the su
   await page.route(`**/api/stories/${f.story_id}/runs`,route=>route.fulfill({json:{runs:[run]}}));
   await page.route('**/api/runs/collapse-running-run',route=>route.fulfill({json:{run,attempts:[],partial:''}}));
   const sse=[{seq:1,type:'stage_finished',data:{attempt_id:'a1',state:'completed',usage:{prompt_tokens:3596,completion_tokens:3035,cost:{usd:0.0021,diem:0}}}},{seq:2,type:'stage_finished',data:{attempt_id:'a2',state:'completed',usage:{prompt_tokens:10,cost:{usd:0.003,diem:0}}}}].map(e=>`data: ${JSON.stringify(e)}\n\n`).join('');
+  await page.route('**/api/runs/collapse-running-run/events?after=*',route=>route.fulfill({status:200,headers:{'content-type':'text/event-stream'},body:': keepalive\n\n'}));
   await page.route('**/api/runs/collapse-running-run/events',route=>route.fulfill({status:200,headers:{'content-type':'text/event-stream'},body:sse}));
   await page.goto(`/stories/${f.story_id}?scene=${f.scene_id}&material=prose`);
   const status=page.locator('#run-status'),summary=status.locator('.run-summary'),mark=summary.locator('.run-summary-mark'),elapsed=status.locator('.run-elapsed');

@@ -150,6 +150,15 @@
         "tests/web/test_workspace_toolbar_css.py::test_unsaved_dot_sits_on_the_primary_button",
         "tests/web/test_workspace_route.py::test_workspace_route_save_and_source_regressions"
       ]
+    },
+    {
+      "id": "R20-WORKSPACE-S12",
+      "requirement": "R20-WORKSPACE",
+      "scope": "run-connection.js з підставним потоком і годинником: штатний кінець, кінець без події, обрив і продовження після курсора, короткий розрив, 500 і 429, 404, зупинка під час обриву, завислий запит, новіше читання; витрати зі спроб. Рядок у справжньому браузері — run-connection.spec.mjs. Перевірка зазначеного сценарію; не є доказом усієї вимоги.",
+      "tests": [
+        "tests/web/test_run_connection.py::test_the_page_follows_a_run_through_drops_and_error_answers",
+        "tests/web/test_run_status_collapse_ui.py::test_run_summary_rules"
+      ]
     }
   ]
 }

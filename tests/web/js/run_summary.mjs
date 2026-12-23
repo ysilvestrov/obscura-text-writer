@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import {pathToFileURL} from 'node:url';
 const root=process.argv[2];
-const {runSummaryText,runModeKey,runNoticeMark,runExpanded,toggleRunExpansion,syncRunPrefs,revealTakesFocus,usageUsd,addRunCost,runCostText,dollarsUpper}=await import(pathToFileURL(root+'/src/storygen/web/static/run-summary.js'));
+const {runSummaryText,runModeKey,runNoticeMark,runExpanded,toggleRunExpansion,syncRunPrefs,revealTakesFocus,usageUsd,addRunCost,addAttemptCosts,runCostText,dollarsUpper}=await import(pathToFileURL(root+'/src/storygen/web/static/run-summary.js'));
 
 // The one-line summary: state, the planned models when known, a warning mark when the run has a warning.
 const plan={roles:{writer:{provider:'venice',model:'gemma'}},evaluator:{provider:'local',model:'judge'}};
@@ -61,6 +61,12 @@ assert.equal(runCostText(costs,'r2'),'','costs belong to their run');
 assert.equal(runCostText(addRunCost(costs,'r2','b1',{cost:{usd:1.5}}),'r2'),'$1.50 / $1.50','a new run starts from zero');
 assert.equal(runCostText(addRunCost(null,'r3','c1',{prompt_tokens:3}),'r3'),'$—','usage without a price stays reachable through the tooltip');
 assert.equal(addRunCost(null,'r4','d1',{}),null,'no usage, nothing to show');
+// R20-WORKSPACE-S12: the attempts of the run's GET add the calls whose events were lost, each once, without the evaluator.
+{
+  const attempts=[{id:'a1',stage:'draft',usage:{cost:{usd:0.0021}}},{id:'a2',stage:'edit',usage:{cost:{usd:0.0030}}},{id:'s',stage:'edit',usage:{}},{id:'e',stage:'evaluate',usage:{cost:{usd:5}}},{id:'a3',stage:'memory',usage:{cost:{usd:0.0040}}}];
+  assert.equal(runCostText(addAttemptCosts(costs,'r1',attempts),'r1'),'$0.0091 / $0.0040');
+  assert.equal(addAttemptCosts(costs,'r1',undefined),costs);
+}
 console.log('ok');
 
 // needs_review is disclosed like failed: it opens by itself once, the author's collapse is remembered, the next stop opens it again.

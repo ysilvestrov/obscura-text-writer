@@ -3,7 +3,7 @@ import {pathToFileURL} from 'node:url';
 const root=process.argv[2];
 const {invalidSceneCount,bookMenuState}=await import(pathToFileURL(root+'/src/storygen/web/static/book-validation-state.js'));
 const {confirmationText,auditConfirmationText}=await import(pathToFileURL(root+'/src/storygen/web/static/run-readiness.js'));
-const {runModeKey,stoppedAuditScene,stopSceneJump}=await import(pathToFileURL(root+'/src/storygen/web/static/run-summary.js'));
+const {runModeKey,stoppedAuditScene,stopSceneJump,bookStopKeys}=await import(pathToFileURL(root+'/src/storygen/web/static/run-summary.js'));
 
 // R-44 book validation, design §12: the menu counts the scenes with a link in unchecked, discrepancy or unavailable
 // (the rule of the server's book_pending and of the preview's invalid_scenes), whatever the scene's validity.
@@ -84,6 +84,20 @@ assert.equal(stoppedAuditScene({...stopped,checkpoint:{scene_id:'gone'}},scenes)
 assert.equal(stoppedAuditScene(stopped,undefined),null);
 assert.equal(stoppedAuditScene(null,scenes),null);
 // VALID-UI-S07: elsewhere the jump is the row's main action; on the stop scene it stays visible but inactive and secondary.
+// VALID-UI-S09: the message of the stop says why, then where to go; other runs and outcomes keep the usual state name.
+{
+  const at=outcome=>({...stopped,checkpoint:{...stopped.checkpoint,outcome}});
+  assert.deepEqual(bookStopKeys(at('discrepancy'),scenes,'s1'),['book_validation.stopped_discrepancy','book_validation.go_review']);
+  assert.deepEqual(bookStopKeys(at('unavailable'),scenes,null),['book_validation.stopped_unavailable','book_validation.go_reason']);
+  assert.deepEqual(bookStopKeys(at('discrepancy'),scenes,'s2'),['book_validation.stopped_discrepancy','book_validation.see_panel']);
+  assert.deepEqual(bookStopKeys(at('unavailable'),scenes,'s2'),['book_validation.stopped_unavailable','book_validation.see_panel']);
+  assert.deepEqual(bookStopKeys(at('discrepancy'),[scenes[0]],'s1'),['book_validation.stopped_discrepancy']);
+  assert.equal(bookStopKeys(at('stale'),scenes,'s1'),null);
+  assert.equal(bookStopKeys(stopped,scenes,'s1'),null);
+  assert.equal(bookStopKeys({...at('discrepancy'),state:'cancelled'},scenes,'s1'),null);
+  assert.equal(bookStopKeys({...at('discrepancy'),request:{mode:'audit',audit_scope:'scene'}},scenes,'s1'),null);
+  assert.equal(bookStopKeys(null,scenes,'s1'),null);
+}
 assert.deepEqual(stopSceneJump(stopped,scenes,'s1'),{scene:scenes[1],hidden:false,disabled:false,secondary:false,here:false});
 assert.deepEqual(stopSceneJump(stopped,scenes,null),{scene:scenes[1],hidden:false,disabled:false,secondary:false,here:false});
 assert.deepEqual(stopSceneJump(stopped,scenes,'s2'),{scene:scenes[1],hidden:false,disabled:true,secondary:true,here:true});
