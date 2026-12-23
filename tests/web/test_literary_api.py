@@ -147,7 +147,7 @@ def test_the_preview_of_the_book_takes_the_choices_of_the_dialog(api):
     shown = {name: client.get(url, params=params).json() for name, params in {
         'default': {}, 'book': {'reading': 'book'}, 'repeats': {'scope': 'repeats'}, 'last': {'scene_id': scenes[1].id, 'overview': 'true'}}.items()}
     assert {name: (plan['reading'], plan['calls'], plan['scope']) for name, plan in shown.items()} == {
-        'default': ('scenes', 2, 'all'), 'book': ('book', 1, 'all'), 'repeats': (None, 0, 'repeats'), 'last': (None, 1, 'all')}
+        'default': ('scenes', 4, 'all'), 'book': ('book', 2, 'all'), 'repeats': (None, 0, 'repeats'), 'last': (None, 2, 'all')}
     assert [client.get(url, params=params).status_code for params in ({'reading': 'all'}, {'scope': 'notes'})] == [422, 422]
 
 

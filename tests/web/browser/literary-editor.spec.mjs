@@ -20,9 +20,9 @@ async function openDialog(page){
 }
 // The last scene of the book offers the overview, on by default; these cases review the scene alone.
 async function withoutOverview(dialog){
-  await expect(dialog.locator('#literary-run-lines')).toContainText('Заплановано до 2 модельних викликів');
+  await expect(dialog.locator('#literary-run-lines')).toContainText('Заплановано до 4 модельних викликів');
   await dialog.locator('#literary-run-overview').uncheck();
-  await expect(dialog.locator('#literary-run-lines')).toContainText('Заплановано до 1 модельних викликів');
+  await expect(dialog.locator('#literary-run-lines')).toContainText('Заплановано до 2 модельних викликів');
 }
 const notes=async(request,fixture)=>(await(await request.get(`/api/scenes/${fixture.second_id}/comments`)).json()).comment_set;
 
@@ -33,6 +33,7 @@ test('a review leaves notes in the draft, and a deleted note does not come back'
   await expect(dialog.locator('#literary-run-scene')).toHaveText('2. Вечір');
   await expect(dialog.locator('#literary-run-lines')).toContainText('synthetic-literary');
   await expect(dialog.locator('#literary-run-lines')).toContainText('Без оплати провайдеру');
+  await expect(dialog.locator('#literary-run-lines')).toContainText('запит буде надіслано ще раз');
   await expect(dialog.locator('#literary-run-source')).toBeHidden();
   await withoutOverview(dialog);
   await dialog.locator('#literary-run-submit').click();
@@ -124,11 +125,11 @@ test('the whole book is read by scenes with an overview, and every scene has a l
   // The box stands beside its text, as in the choices above it.
   const [check,text]=[await dialog.locator('#literary-run-overview').boundingBox(),await dialog.locator('#literary-run-overview-label span').boundingBox()];
   expect(check.x+check.width).toBeLessThanOrEqual(text.x);expect(check.y).toBeLessThan(text.y+text.height);
-  await expect(dialog.locator('#literary-run-lines')).toContainText('Заплановано до 3 модельних викликів');
+  await expect(dialog.locator('#literary-run-lines')).toContainText('Заплановано до 6 модельних викликів');
   await dialog.locator('#literary-run-overview').uncheck();
-  await expect(dialog.locator('#literary-run-lines')).toContainText('Заплановано до 2 модельних викликів');
+  await expect(dialog.locator('#literary-run-lines')).toContainText('Заплановано до 4 модельних викликів');
   await dialog.locator('#literary-run-overview').check();
-  await expect(dialog.locator('#literary-run-lines')).toContainText('Заплановано до 3 модельних викликів');
+  await expect(dialog.locator('#literary-run-lines')).toContainText('Заплановано до 6 модельних викликів');
   await dialog.locator('#literary-run-submit').click();
   const result=page.locator('#run-status .literary-result');
   await expect(result).toContainText('Уся книга');

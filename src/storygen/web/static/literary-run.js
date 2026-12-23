@@ -51,6 +51,7 @@ export function previewLines(plan,{hasDraft=false,scenes=[],book=plan.reading!=n
     if(freeRun(plan.cost,[plan.model]))lines.push(()=>freeCallsText(plan.calls));
     else if(cost.total_usd==null)lines.push(()=>cost.reason?t('fact_run.ui.cost_unknown_reason',{p0:plan.calls,p1:diagnostic(cost.reason)}):t('fact_run.ui.cost_unknown',{p0:plan.calls}));
     else say('fact_run.ui.cost',{p0:plan.calls,p1:cost.total_usd,p2:cost.typical_usd});
+    say('literary.ui.retry');
   }
   say('fact_run.ui.irreversible');
   return lines;
@@ -66,7 +67,7 @@ export function resultLines(checkpoint,{scenes=[],scope='all'}={}){
   return results.flatMap(result=>{
     const lines=[],book=result.step==='book',say=(key,p0)=>lines.push(()=>t(key,{p0})),many=book?'_book':'';
     const row={scene_id:result.scene_id,title:book?()=>t('literary.ui.whole_book'):named?title(result.scene_id):null,link:!!result.version_id||written.has(result.scene_id),lines,notes:[]};
-    if(result.skipped){lines.push(()=>t('literary.ui.not_reviewed'+many,{p0:diagnostic(result.skipped)}));return [row]}
+    if(result.skipped){lines.push(()=>t((result.retried?'literary.ui.retry_failed':'literary.ui.not_reviewed')+many,{p0:diagnostic(result.skipped)}));return [row]}
     const parts=result.scenes||{},others=book?[]:Object.keys(parts).filter(id=>id!==result.scene_id);
     const own=others.length?parts[result.scene_id]?.placed||0:result.placed;
     if(own)say('literary.ui.placed'+many,own);

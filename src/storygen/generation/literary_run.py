@@ -1,8 +1,9 @@
 """LITERARY-EDITOR: the queue run `literary` — one call per scene, one for the whole book, or repeats without a model.
 
 The checkpoint (phase `reading`) keeps the steps left (scene ids, then `book`), the versions and the executor of the preview and
-a result per step. A scene whose text is not that of the preview is not asked about. An unusable answer, or a scene the author
-changed meanwhile, is a line of the summary; a provider, budget or policy failure stops the run, and a resume asks again."""
+a result per step. A scene whose text is not that of the preview is not asked about. An unusable answer is asked once more
+(`retried` — the first step left has spent that); a second one, or a scene the author changed meanwhile, is a line of the
+summary; a provider, budget or policy failure stops the run, and a resume asks again."""
 from pydantic import ValidationError
 
 from ..domain import RevisionConflict
@@ -17,10 +18,15 @@ from .literary_settings import NO_ROLE, literary_role
 
 STAGE = 'literary'
 ANSWER_FAILURES = frozenset({'protocol', 'empty_output', 'output_limit', 'degenerate_output', 'broken_output'})
+NO_RETRY = ' Автоматичного повтору немає.'
 
 
 class Stopped(Exception):
     """The run cannot go on now; the scene stays to be read."""
+
+
+class Unusable(Exception):
+    """The model answered, and the answer cannot be used."""
 
 
 def publish(run) -> dict:
@@ -47,8 +53,8 @@ def _settings(coordinator, run):
     return settings
 
 
-def _ask(coordinator, run, context) -> tuple[LiteraryResponse | None, str | None]:
-    """(answer, None), or (None, why it cannot be used); (None, None) when the call was cancelled."""
+def _ask(coordinator, run, context) -> LiteraryResponse | None:
+    """The answer of the model; None when the call was cancelled."""
     from .stages import execute_stage
     provider = context.settings.provider
     started = {'stage': STAGE, 'scene_id': context.scene_id, 'model': provider.model, 'provider': provider.provider,
@@ -64,12 +70,12 @@ def _ask(coordinator, run, context) -> tuple[LiteraryResponse | None, str | None
     coordinator.event(run.id, 'stage_finished', {'attempt_id': attempt.id, 'state': attempt.state, 'usage': attempt.usage,
                                                  'finish_reason': attempt.finish_reason})
     if attempt.state == 'cancelled':
-        return None, None
+        return None
     if attempt.state != 'completed':
         if attempt.context['literary_failure']['category'] in ANSWER_FAILURES:
-            return None, attempt.error
+            raise Unusable(attempt.error)
         raise Stopped(attempt.error)
-    return LiteraryResponse.model_validate(attempt.context['literary_response']), None
+    return LiteraryResponse.model_validate(attempt.context['literary_response'])
 
 
 def _line(done) -> dict:
@@ -107,9 +113,9 @@ def _scene_step(coordinator, run, scene_id) -> dict | None:
         if context is None:
             done = apply_repeats(repo, run.story_id, scene_id, source)
         else:
-            answer, failure = _ask(coordinator, run, context)
+            answer = _ask(coordinator, run, context)
             if answer is None:
-                return {**base, 'skipped': failure} if failure else None
+                return None
             texts = request_texts(view, texts_of(context))
             # The answer is paid, so it is written even while a cancel is pending.
             done = apply_review(repo, texts[-1], texts, answer.notes, scene_revision=scene.revision,
@@ -131,9 +137,9 @@ def _book_step(coordinator, run) -> dict | None:
         context = build_book_context(repo, run.story_id, settings, known=overview, view=view)
     except (ContextOverflow, ValueError) as error:
         return {**base, 'skipped': str(error)}
-    answer, failure = _ask(coordinator, run, context)
+    answer = _ask(coordinator, run, context)
     if answer is None:
-        return {**base, 'skipped': failure} if failure else None
+        return None
     done = apply_book(repo, run.story_id, request_texts(view, texts_of(context)), answer.notes, repeats=not overview)
     return {**base, **_line(done)}
 
@@ -141,6 +147,11 @@ def _book_step(coordinator, run) -> dict | None:
 def _step(coordinator, run, step) -> dict | None:
     """The result line of the step; None when the call was cancelled."""
     return _book_step(coordinator, run) if step == BOOK else _scene_step(coordinator, run, step)
+
+
+def _unusable_line(step, failure: str, retried: bool) -> dict:
+    line = {'step': 'book', 'scene_id': None} if step == BOOK else {'step': 'scene', 'scene_id': step}
+    return {**line, 'skipped': failure.removesuffix(NO_RETRY), 'retried': True} if retried else {**line, 'skipped': failure}
 
 
 def execute(coordinator, run_id: str) -> None:
@@ -153,8 +164,15 @@ def execute(coordinator, run_id: str) -> None:
                 return _finish(coordinator, run, 'paused')
             if not run.checkpoint['pending']:
                 return _close(coordinator, run, 'completed')
+        checkpoint = run.checkpoint
+        step, retried = checkpoint['pending'][0], checkpoint.get('retried')  # None: queued by a version without the retry
         try:
-            result = _step(coordinator, run, run.checkpoint['pending'][0])
+            result = _step(coordinator, run, step)
+        except Unusable as unusable:
+            if retried is False:  # the step starts anew: a cancel, a pause, the model and the texts are checked again
+                _save_checkpoint(coordinator, run_id, {**checkpoint, 'retried': True})
+                continue
+            result = _unusable_line(step, str(unusable), bool(retried))
         except Stopped as stopped:
             with coordinator.condition:
                 current = coordinator.get_run(run_id)
@@ -164,7 +182,8 @@ def execute(coordinator, run_id: str) -> None:
         if result is None:
             with coordinator.condition:
                 return _close(coordinator, coordinator.get_run(run_id), 'cancelled')
-        checkpoint = run.checkpoint
         checkpoint['pending'].pop(0)
         checkpoint['results'].append(result)
+        if retried is not None:
+            checkpoint['retried'] = False
         _save_checkpoint(coordinator, run_id, checkpoint)

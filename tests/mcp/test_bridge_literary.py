@@ -53,7 +53,7 @@ def test_a_run_needs_the_preview_the_author_saw_in_every_mode(tmp_path, mode):
     app, http, server, story, scenes = setup(tmp_path, mode)
     data = ok(start(server, story, scene_id=scenes[0].id))
     shown = data['preview']
-    assert (data['started'], runs(app), shown['ready'], shown['calls'], shown['reading']) == (False, [], True, 1, None)
+    assert (data['started'], runs(app), shown['ready'], shown['calls'], shown['reading']) == (False, [], True, 2, None)
     assert set(shown) == {'ready', 'reason', 'scope', 'reading', 'scenes', 'skipped', 'model', 'calls', 'overview', 'cost', 'plan_fingerprint', 'budget'}
     started = ok(start(server, story, scene_id=scenes[0].id, confirm=True, budget_limit_usd='0.50', plan_fingerprint=shown['plan_fingerprint']))
     run = app.state.coordinator.get_run(started['run_id'])
@@ -74,7 +74,7 @@ def test_the_review_of_the_last_scene_includes_the_overview_unless_refused(tmp_p
 def test_the_whole_book_is_read_the_chosen_way(tmp_path):
     app, http, server, story, scenes = setup(tmp_path)
     by_scenes, whole = (ok(start(server, story, **extra))['preview'] for extra in ({}, {'reading': 'book'}))
-    assert [(p['reading'], p['calls'], p['overview']['included']) for p in (by_scenes, whole)] == [('scenes', 3, True), ('book', 1, False)]
+    assert [(p['reading'], p['calls'], p['overview']['included']) for p in (by_scenes, whole)] == [('scenes', 6, True), ('book', 2, False)]
     started = ok(start(server, story, reading='book', confirm=True, plan_fingerprint=whole['plan_fingerprint']))
     request = app.state.coordinator.get_run(started['run_id']).request
     assert (request.scene_id, request.literary_reading, request.literary_overview) == (None, 'book', False)
