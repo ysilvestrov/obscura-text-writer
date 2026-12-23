@@ -1,7 +1,7 @@
 # Зв'язок сторінки із запуском
 
 Дата: 2026-12-23
-Статус: чекає на затвердження
+Статус: затверджено 2026-12-23
 Spec-review: codex/gpt-6.1-sol @ 2694602 (author: claude) — 2 findings: 2 fixed, 0 rejected
 
 Issue: [#585](https://github.com/ysilvestrov/obscura-text-writer/issues/585)
