@@ -112,22 +112,25 @@ export function mountAuthorComments({host,state,editor,api,notice,document}){
   // `anchored`: next to the selection; otherwise the window stays and moves only as far as the screen edge pushes it.
   function placePopup(anchored){
     if(!popup.matches(':popover-open'))return;
-    const width=window.visualViewport?.width||window.innerWidth,height=window.visualViewport?.height||window.innerHeight;
-    popup.style.minHeight=Math.min(320,height-2*EDGE)+'px';
-    if(anchored)popup.style.maxWidth=width-2*EDGE+'px';
+    // The visible part of the page: the keyboard and a pinch make it smaller and shift it.
+    const view=window.visualViewport,width=view?.width||window.innerWidth,height=view?.height||window.innerHeight;
+    const minLeft=(view?.offsetLeft||0)+EDGE,minTop=(view?.offsetTop||0)+EDGE,maxRight=minLeft+width-2*EDGE,maxBottom=minTop+height-2*EDGE;
+    popup.style.minWidth=Math.min(280,width-2*EDGE)+'px';popup.style.minHeight=Math.min(320,height-2*EDGE)+'px';
+    if(anchored||!popup.style.width)popup.style.maxWidth=width-2*EDGE+'px';
     if(anchored||!popup.style.height)popup.style.maxHeight=height-2*EDGE+'px';
     fitInput();
     const box=popup.getBoundingClientRect(),rect=popup.anchorRect,below=rect.bottom+8;
-    const wanted=!anchored?box.top:below+box.height<=height-EDGE?below:rect.top-box.height-8;
-    const left=Math.max(EDGE,Math.min(anchored?rect.left:box.left,width-box.width-EDGE)),top=Math.max(EDGE,Math.min(wanted,height-box.height-EDGE));
+    const wanted=!anchored?box.top:below+box.height<=maxBottom?below:rect.top-box.height-8;
+    const left=Math.max(minLeft,Math.min(anchored?rect.left:box.left,maxRight-box.width)),top=Math.max(minTop,Math.min(wanted,maxBottom-box.height));
     popup.style.left=left+'px';popup.style.top=top+'px';
     // The corner cannot be pulled past the edge, so nothing has to move under the pointer.
-    popup.style.maxWidth=width-left-EDGE+'px';popup.style.maxHeight=height-top-EDGE+'px';
+    popup.style.maxWidth=maxRight-left+'px';popup.style.maxHeight=maxBottom-top+'px';
   }
   const positionPopup=()=>placePopup(true);
   // Only the width rewraps the text; the height is what fitInput itself changes.
   new ResizeObserver(()=>{if(popup.matches(':popover-open')&&popup.offsetWidth!==popupWidth)fitInput();}).observe(popup);
   window.visualViewport?.addEventListener('resize',positionPopup);
+  window.visualViewport?.addEventListener('scroll',()=>placePopup(false));
   window.addEventListener('resize',positionPopup);
   input.oninput=()=>{popupChanged=input.value!==popupOriginal;placePopup(false);changed();};
   save.onclick=()=>{

@@ -317,3 +317,19 @@ test('a low visible area keeps the whole comment window reachable',async({page,r
   await save.scrollIntoViewIfNeeded();
   await expect(save).toBeInViewport({ratio:1});
 });
+
+test('the comment window follows a visible area shifted by the keyboard or a pinch',async({page,request})=>{
+  const {popup,field}=await openWindow(page,request,LARGE);
+  await field.fill(lines(30));
+  // What a phone reports: the page keeps its size, and only a part of it is visible.
+  const show=area=>page.evaluate(area=>{
+    Object.defineProperties(window.visualViewport,Object.fromEntries(Object.entries(area).map(([name,value])=>[name,{value,configurable:true}])));
+    window.visualViewport.dispatchEvent(new Event('scroll'));
+  },area);
+  await show({width:600,height:400,offsetLeft:300,offsetTop:200});
+  expect(await measure(popup)).toMatchObject({left:316,top:216,width:568,height:368});
+  await field.fill(lines(31));
+  expect(await measure(popup)).toMatchObject({left:316,top:216,width:568,height:368});
+  await show({width:240,height:300,offsetLeft:100,offsetTop:50});
+  expect(await measure(popup)).toMatchObject({left:116,top:66,width:208,height:268});
+});
