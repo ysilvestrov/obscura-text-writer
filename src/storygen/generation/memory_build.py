@@ -180,8 +180,8 @@ def memory_cost(repo, settings, prose_chars: list[int], setting_calls: int = 0) 
         result['reason'] = reason
         return result
     try:
-        prices = [tariff.price(input_tokens(settings), settings.max_output_tokens) for _ in range(memory_calls)] + \
-                 [tariff.price(input_tokens(settings), PLACE_SETTING_OUTPUT_TOKENS) for _ in range(setting_calls)]
+        prices = [tariff.bound(input_tokens(settings), settings.max_output_tokens) for _ in range(memory_calls)] + \
+                 [tariff.bound(input_tokens(settings), PLACE_SETTING_OUTPUT_TOKENS) for _ in range(setting_calls)]
     except Exception:  # a broken stored row is an unknown price, not a refused preview
         result['reason'] = NO_PRICE
         return result
@@ -252,7 +252,7 @@ def plan_fingerprint(scene_id, targets, settings, cast=None, cost=None, repo=Non
         current, reason = current_tariff(repo, settings)
         tariff = reason if current is None else {
             'input_per_million': str(current.input_per_million), 'output_per_million': str(current.output_per_million),
-            'request_usd': str(current.request_usd), 'kind': current.kind, 'source': current.source}
+            'request_usd': str(current.request_usd), 'ceiling': [str(rate) for rate in current.ceiling], 'kind': current.kind, 'source': current.source}
     shown = None if cost is None else {key: cost.get(key) for key in ('per_call_usd', 'total_usd', 'reason')}
     # LOCATION-ENTRIES: the scenes a `place_setting` call follows, so new places change the plan without a price too.
     payload = {'scene_id': scene_id, 'scenes': [[scene.id, scene.heads.get('prose')] for scene in targets],

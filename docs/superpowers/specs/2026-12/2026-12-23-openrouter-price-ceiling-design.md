@@ -1,7 +1,7 @@
 # Межа ціни для викликів OpenRouter
 
 Дата: 2026-12-23
-Статус: чекає на затвердження
+Статус: затверджено 2026-12-23
 Spec-review: codex/gpt-6.1-sol @ b07e8db (author: claude) — 2 findings: 2 fixed, 0 rejected
 
 ## Для власника

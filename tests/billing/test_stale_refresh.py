@@ -2,6 +2,8 @@
 from datetime import datetime, timedelta
 from decimal import Decimal
 
+import pytest
+
 from storygen.billing.models import Tariff, utcnow
 from storygen.billing.stale_refresh import refresh_stale_tariffs
 from storygen.authoring.blueprints import save_role_settings
@@ -22,14 +24,26 @@ class Row:
 
 
 class Catalog:
-    """The provider catalog: one listing returns every model of the provider at the same prices."""
+    """The provider catalog: one listing returns every model of the provider at the same prices; one provider serves each."""
     def __init__(self, prices=('0.000003', '0.000004')):
         self.calls, self.queries, self.models, self.prices = 0, [], self, prices
+        self.asked = []
 
     def list(self, **query):
         self.calls += 1
         self.queries.append(query)
         return [Row(model, self.prices) for model in ('cloud-model', 'eval-model', 'other-model')]
+
+    def get(self, path, **options):
+        self.asked.append(path)
+        return {'data': {'endpoints': [{'pricing': {'prompt': '0.000005', 'completion': '0.000006'}}]}}
+
+
+class SilentProviders(Catalog):
+    """The listing answers, the serving providers cannot be read."""
+    def get(self, path, **options):
+        self.asked.append(path)
+        raise RuntimeError('providers down')
 
 
 class DeadCatalog(Catalog):
@@ -57,9 +71,10 @@ class Clock:
 
 
 def store(repo, provider='openrouter', model='cloud-model', kind='official'):
-    """A tariff of $1/$2 stored now, valid for a day, written as `pricing.from_catalog` writes it."""
+    """A tariff of $1/$2 stored now, valid for a day, written as `pricing.refresh` writes it."""
+    ceiling = dict(ceiling_input_per_million='1', ceiling_output_per_million='2', ceiling_request_usd='0') if kind == 'official' else {}
     tariff = Tariff(provider=provider, model=model, base_url=OPENROUTER, input_per_million='1.000000', output_per_million='2.000000',
-                    source=OPENROUTER + '/models', kind=kind, expires_at=(utcnow() + timedelta(days=1)).isoformat())
+                    source=OPENROUTER + '/models', kind=kind, expires_at=(utcnow() + timedelta(days=1)).isoformat(), **ceiling)
     repo.billing('tariff_set', tariff=tariff.model_dump(mode='json'))
 
 
@@ -323,3 +338,31 @@ def test_failure_log_names_the_error_type(tmp_path, monkeypatch, caplog):
     with caplog.at_level(logging.INFO, logger='storygen.billing.stale_refresh'):
         run(repo, story, Factory(DeadCatalog), {}, Clock())
     assert caplog.messages == ['Не вдалося оновити тариф openrouter/cloud-model: RuntimeError']
+
+
+def ceiling(tariff):
+    return tariff.ceiling_input_per_million, tariff.ceiling_output_per_million, tariff.ceiling_request_usd
+
+
+@pytest.mark.req('BUDGET-001')
+def test_a_current_openrouter_tariff_without_a_ceiling_is_refreshed(tmp_path):
+    repo, story = setup(tmp_path, base_url=OPENROUTER)
+    repo.billing('tariff_set', tariff=Tariff(provider='openrouter', model='cloud-model', base_url=OPENROUTER, input_per_million='1',
+        output_per_million='2', source='catalog', kind='official', expires_at=(utcnow() + timedelta(days=1)).isoformat()).model_dump(mode='json'))
+    factory = Factory()
+    run(repo, story, factory, {}, Clock())
+    assert ceiling(stored(repo)) == (Decimal('5'), Decimal('6'), Decimal('0'))
+    assert (factory.catalog.calls, factory.catalog.asked) == (1, ['/models/cloud-model/endpoints'])
+
+
+@pytest.mark.req('BUDGET-001')
+def test_unread_providers_are_asked_once_and_leave_the_catalog_price_for_an_hour(tmp_path, monkeypatch):
+    repo, story = setup(tmp_path, base_url=OPENROUTER)
+    save_evaluator(repo, story, 'report')
+    later = store_and_age(repo, monkeypatch)
+    factory = Factory(SilentProviders)
+    run(repo, story, factory, {}, Clock())
+    assert (factory.catalog.calls, factory.catalog.asked) == (1, ['/models/cloud-model/endpoints'])
+    for model in ('cloud-model', 'eval-model'):
+        assert ceiling(stored(repo, model)) == (Decimal('3'), Decimal('4'), Decimal('0'))
+        assert datetime.fromisoformat(stored(repo, model).expires_at) == later + timedelta(hours=1)

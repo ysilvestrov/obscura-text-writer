@@ -37,7 +37,7 @@ def _tariff(repo, settings):
     if tariff is None:
         return reason
     return {'input_per_million': str(tariff.input_per_million), 'output_per_million': str(tariff.output_per_million),
-            'request_usd': str(tariff.request_usd), 'kind': tariff.kind, 'source': tariff.source}
+            'request_usd': str(tariff.request_usd), 'ceiling': [str(rate) for rate in tariff.ceiling], 'kind': tariff.kind, 'source': tariff.source}
 
 
 def _has_author_protagonist(cards) -> bool:

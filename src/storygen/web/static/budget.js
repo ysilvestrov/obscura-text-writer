@@ -47,7 +47,7 @@ if(root){
     price.querySelector('.catalog-price').onclick=e=>perform(e.currentTarget,async()=>{
       if(!price.elements.model.value.trim())throw new Error(t("m_17485a937e4b"));
       const value=await api(base+'/prices',json('POST',{provider:price.elements.provider.value,model:price.elements.model.value,refresh:true}));
-      uiText(result,"textContent",()=>(t("m_3381b1bf1acc",{p0:(value.input_per_million),p1:(value.output_per_million),p2:(new Date(value.expires_at).toLocaleString(getLocale()==='en'?'en-US':'uk-UA'))})));
+      uiText(result,"textContent",()=>(t(value.ceiling_input_per_million==null?"m_3381b1bf1acc":"budget.catalog_price_ceiling",{p0:(value.input_per_million),p1:(value.output_per_million),p3:value.ceiling_input_per_million,p4:value.ceiling_output_per_million,p2:(new Date(value.expires_at).toLocaleString(getLocale()==='en'?'en-US':'uk-UA'))})));
     });
     price.onsubmit=e=>{e.preventDefault();const body=Object.fromEntries(new FormData(price));body.expires_at=new Date(body.expires_at).toISOString();perform(price.querySelector('button:not([type=button])'),()=>withSettingsSave('budget-price',async()=>{
       await api(base+'/prices',json('POST',body));settingsSaved('budget-price');uiText(result,"textContent",()=>(t("m_2c5388568c5b")));

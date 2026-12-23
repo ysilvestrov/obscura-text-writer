@@ -6,7 +6,8 @@
       "requirement": "BUDGET-002",
       "scope": "Usage без підтвердженої вартості. Перевірка зазначеного сценарію; не є доказом усієї вимоги або літературного допуску.",
       "tests": [
-        "tests/billing/test_ledger.py::test_reserve_settle_and_unknown_are_not_free"
+        "tests/billing/test_ledger.py::test_reserve_settle_and_unknown_are_not_free",
+        "tests/providers/test_price_ceiling_request.py::test_usage_without_a_reported_cost_is_counted_at_the_ceiling"
       ]
     },
     {
@@ -31,6 +32,16 @@
       "scope": "Неповний останній usage. Перевірка зазначеного сценарію; не є доказом усієї вимоги або літературного допуску.",
       "tests": [
         "tests/billing/test_billing_edge_cases.py::test_stream_final_usage_is_one_snapshot"
+      ]
+    },
+    {
+      "id": "BUDGET-002-S05",
+      "requirement": "BUDGET-002",
+      "scope": "Відмова через межу ціни повертає резерв. Перевірка зазначеного сценарію; не є доказом усієї вимоги або літературного допуску.",
+      "tests": [
+        "tests/providers/test_price_ceiling_request.py::test_a_price_refusal_returns_the_reserve_and_names_the_ceiling",
+        "tests/providers/test_price_ceiling_request.py::test_a_price_refusal_of_an_evaluation_returns_the_reserve",
+        "tests/providers/test_price_ceiling_request.py::test_any_other_404_keeps_the_reserve_counted"
       ]
     }
   ]

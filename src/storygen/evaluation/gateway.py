@@ -12,6 +12,7 @@ from .failures import api_failure, refusal_detail
 from ..providers.venice import validate_model, VeniceModelUnavailable
 from ..providers.requests import evaluation_request, sdk_arguments
 from ..providers.accounting import require_accounting, normalize_usage
+from ..providers.price_ceiling import price_refusal_message, refused_by_price, with_max_price
 from ..billing.models import BudgetError
 from ..providers.client import build_openai_client
 
@@ -53,7 +54,7 @@ class OpenAICompatibleGateway:
 
     def complete(self, request: EvaluationRequest) -> GatewayResult:
         body = evaluation_request(self.config,request)
-        params = sdk_arguments(body)
+        refused = False
         started = time.monotonic()
         response = None
         try:
@@ -61,18 +62,22 @@ class OpenAICompatibleGateway:
             if self.config.provider == 'venice':
                 validate_model(self.client, self.config.model, request.response_mode == 'json_schema')
             if self.accounting: self.accounting.before(self.config,body,self.client)
-            response = self.client.chat.completions.create(**params)
+            response = self.client.chat.completions.create(**sdk_arguments(with_max_price(body,self.accounting)))
         except BudgetError as exc:
             raise GatewayFailure(str(exc),detail=FailureDetail(category='budget',message=str(exc))) from None
         except VeniceModelUnavailable as exc:
             raise GatewayFailure(str(exc), detail=FailureDetail(category='capability', message=str(exc))) from None
         except APIError as exc:
+            refused = self.accounting is not None and refused_by_price(self.config.provider,exc)
+            if refused:
+                message = price_refusal_message(self.config.model,self.accounting.max_price)
+                raise GatewayFailure(message,detail=FailureDetail(category='budget',message=message)) from None
             detail = api_failure(exc, self._key, [m['content'] for m in request.messages])
             raise GatewayFailure(detail.message, detail=detail) from None
         finally:
             if self.accounting:
                 self.accounting.finish(self.config,normalize_usage(getattr(response, "usage", None)),
-                    complete=response is not None,cost=getattr(response,'cost',None),response_id=getattr(response,'id',None))
+                    complete=response is not None,cost=getattr(response,'cost',None),response_id=getattr(response,'id',None),refused=refused)
         if not response.choices:
             raise GatewayFailure("empty_response: Провайдер не повернув відповіді")
         choice = response.choices[0]

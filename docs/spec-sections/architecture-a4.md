@@ -35,7 +35,10 @@ billing/models.py використовує Decimal та цілі nanodollars, mo
 0…10^9 USD, reserve округлюється вгору. Офіційні тарифи OpenRouter prompt/
 completion (USD/token) нормалізуються в USD/M; Venice USD/M читається з
 model_spec.pricing. Тарифи global per provider/model/endpoint, manual має
-пріоритет до expires_at; official cache24h. Snapshot ставки/джерела збережений
+пріоритет до expires_at; official cache24h.
+Офіційний тариф OpenRouter має ще й межу ціни (BUDGET-001): шлюз додає її в копію тіла
+як provider.max_price, тож request_hash і збережений api_request рахуються без неї, а
+надіслане відновлюється з api_request і тарифу в записі виклику. Snapshot ставки/джерела збережений
 у кожному виклику. Reserve враховує повний body bytes+256 та output cap,
 не знижується через емпіричний R-07 profile. Це обмежує внутрішні резерви,
 не гарантує рахунок зовнішнього сервісу при зміні його тарифів/правил.

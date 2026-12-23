@@ -15,6 +15,9 @@ def reserve(repo, **values): return repo.billing('reserve', **values)
 def mark_sent(repo, call_id): return repo.billing('sent', call_id=call_id)
 
 
+def refused(repo, call_id): return repo.billing('refused', call_id=call_id)
+
+
 def save_tariff(repo, tariff, keep_manual=False): return repo.billing('tariff_set', tariff=tariff.model_dump(mode='json'), keep_manual=keep_manual)
 
 

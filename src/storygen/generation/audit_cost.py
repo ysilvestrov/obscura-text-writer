@@ -49,13 +49,13 @@ def _per_call_nanos(repo, settings) -> tuple[int | None, str | None]:
     if tariff is None:
         return None, reason
     try:
-        return tariff.price(settings.max_input_chars * CHARS_TO_TOKENS + INPUT_OVERHEAD, settings.max_output_tokens), None
+        return tariff.bound(settings.max_input_chars * CHARS_TO_TOKENS + INPUT_OVERHEAD, settings.max_output_tokens), None
     except Exception:
         return None, NO_PRICE
 
 
 def upper_bound(repo, settings, calls: int) -> dict:
-    """`tariff.price(max_input_chars*4+256, max_output_tokens) × calls` for a cloud auditor; no USD for a local one."""
+    """`tariff.bound(max_input_chars*4+256, max_output_tokens) × calls` for a cloud auditor; no USD for a local one."""
     result = empty()
     if settings is None or settings.provider.provider not in CLOUD:
         return result
@@ -105,14 +105,14 @@ def _call_price(repo, call: PlannedCall) -> tuple[int | None, str | None]:
     if tariff is None:
         return None, reason
     try:
-        return tariff.price(call.max_input_chars * CHARS_TO_TOKENS + INPUT_OVERHEAD, call.output_tokens), None
+        return tariff.bound(call.max_input_chars * CHARS_TO_TOKENS + INPUT_OVERHEAD, call.output_tokens), None
     except Exception:  # a broken stored row is an unknown price
         return None, NO_PRICE
 
 
 def plan_bound(repo, calls: list[PlannedCall], retries=()) -> dict:
     """BUDGET-001 (design 2026-12-20 resume-cost, amendment 1): the upper bound of the calls a run plans, each priced at
-    `tariff.price(max_input_chars·4 + 256, output_tokens)` of its own endpoint. Local calls cost nothing; with no cloud
+    `tariff.bound(max_input_chars·4 + 256, output_tokens)` of its own endpoint. Local calls cost nothing; with no cloud
     call there is no USD and no reason; one cloud call without a current price leaves the total None with its reason.
     `retries` (stage auto-retry, amendment 1): per target with an unspent automatic retry, the stages it may be spent on;
     a group adds one call at its dearest candidate (a candidate's `count` is ignored), an empty group nothing."""
