@@ -141,6 +141,7 @@
       "tests": [
         "tests/generation/test_literary_run.py::test_the_preview_names_the_scene_the_model_and_no_price_of_a_local_model",
         "tests/generation/test_literary_run.py::test_a_cloud_model_is_priced_as_its_reserve",
+        "tests/generation/test_literary_run.py::test_a_resume_after_a_spent_retry_is_priced_as_one_call",
         "tests/generation/test_literary_run.py::test_the_preview_says_why_a_scene_is_not_reviewed",
         "tests/generation/test_literary_run.py::test_a_scene_larger_than_the_limits_is_refused_with_the_numbers",
         "tests/generation/test_literary_run.py::test_the_fingerprint_follows_what_the_review_reads",
@@ -157,7 +158,14 @@
       "tests": [
         "tests/generation/test_literary_run.py::test_a_run_writes_the_notes_and_its_summary",
         "tests/generation/test_literary_run.py::test_a_review_without_notes_completes_and_writes_nothing",
-        "tests/generation/test_literary_run.py::test_a_bad_answer_is_a_line_of_the_summary",
+        "tests/generation/test_literary_run.py::test_an_unusable_answer_is_asked_once_more",
+        "tests/generation/test_literary_run.py::test_a_second_unusable_answer_is_a_line_of_the_summary",
+        "tests/generation/test_literary_run.py::test_a_scene_changed_during_an_unusable_answer_is_not_asked_again",
+        "tests/generation/test_literary_run.py::test_a_cancel_after_an_unusable_answer_stops_the_retry",
+        "tests/generation/test_literary_run.py::test_a_pause_during_an_unusable_answer_leaves_one_call_to_the_resume",
+        "tests/generation/test_literary_run.py::test_a_provider_failure_does_not_spend_the_retry",
+        "tests/generation/test_literary_run.py::test_a_run_queued_before_the_update_does_not_retry",
+        "tests/generation/test_literary_run.py::test_a_resume_agrees_to_the_retry_of_an_older_run",
         "tests/generation/test_literary_run.py::test_the_author_saved_the_scene_while_the_model_read_it",
         "tests/generation/test_literary_run.py::test_a_scene_changed_in_the_queue_is_not_asked_about",
         "tests/generation/test_literary_run.py::test_a_provider_failure_stops_the_run_and_a_resume_asks_again",
@@ -168,7 +176,6 @@
         "tests/generation/test_literary_run.py::test_the_author_mode_allows_a_review",
         "tests/generation/test_literary_run.py::test_the_author_can_send_the_other_head",
         "tests/web/test_literary_api.py::test_the_run_starts_with_the_fingerprint_of_the_preview_only",
-        "tests/generation/test_literary_run.py::test_a_damaged_answer_is_a_line_of_the_summary",
         "tests/generation/test_literary_run.py::test_an_earlier_scene_the_parser_cannot_read_does_not_break_the_run",
         "tests/generation/test_literary_run.py::test_a_model_changed_in_the_queue_waits_for_a_new_consent",
         "tests/generation/test_literary_run.py::test_a_request_needs_its_plan_and_other_modes_have_none"
@@ -256,6 +263,11 @@
       "scope": "Книга «По сценах» і «за раз», огляд, відновлення, параметри",
       "tests": [
         "tests/generation/test_literary_book_run.py::test_a_bad_answer_about_one_scene_does_not_stop_the_book",
+        "tests/generation/test_literary_book_run.py::test_every_step_of_the_book_and_the_overview_has_a_retry_of_its_own",
+        "tests/generation/test_literary_book_run.py::test_a_spent_retry_of_a_step_that_is_not_read_does_not_shorten_the_others",
+        "tests/generation/test_literary_book_run.py::test_the_retry_of_the_whole_book_reads_the_texts_of_now",
+        "tests/generation/test_literary_book_run.py::test_a_resume_prices_the_whole_book_even_when_every_scene_waits_for_a_decision",
+        "tests/generation/test_literary_book_run.py::test_a_resume_of_the_whole_book_without_texts_makes_no_call",
         "tests/generation/test_literary_book_run.py::test_a_book_by_scenes_puts_notes_in_the_scenes_they_quote",
         "tests/generation/test_literary_book_run.py::test_a_book_over_the_limits_is_an_overflow",
         "tests/generation/test_literary_book_run.py::test_a_book_too_large_for_one_request_is_refused_with_advice",

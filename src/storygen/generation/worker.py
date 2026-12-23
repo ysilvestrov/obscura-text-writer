@@ -604,6 +604,7 @@ class RunCoordinator:
             if run.request.mode=='literary':  # the consent of the resume names the model of now
                 from .literary_plan import executor_now
                 run.checkpoint['executor']=executor_now(self.repo,run.request)
+                run.checkpoint.setdefault('retried',False)  # a run of an older version: the bound shown now includes the retry
             from .run_progress import extend_plan,progress_from_events,visited_scene_ids
             try:
                 events=self.repo.list_run_events(id,types=PROGRESS_EVENTS)

@@ -16,7 +16,7 @@ from storygen.generation.literary_review import CHANGED
 from storygen.generation.literary_settings import NO_ROLE
 from storygen.generation.worker import RunCoordinator
 from storygen.providers.models import ProviderSettings
-from storygen.providers.streaming import GenerationEvent
+from storygen.providers.streaming import GenerationEvent, whitespace_runaway_message
 from storygen.run_models import RunRequest
 from tests.generation.test_audit_cost import tariff
 from tests.generation.test_audit_run import drive
@@ -62,6 +62,25 @@ class Down:
         yield GenerationEvent(type='error', message='Провайдер недоступний', failure={'category': 'technical', 'message': 'Провайдер недоступний'})
 
 
+class Runaway:
+    """The model got stuck on whitespace: what `providers/streaming.py` sends for it."""
+
+    def stream(self, context, cancel):
+        yield GenerationEvent(type='error', message=whitespace_runaway_message(), failure={'category': 'degenerate_output', 'message': ''})
+
+
+CUT = '{"notes":['
+DAMAGED = answer({**NOTE, 'comment': 'Нав\ufffd\ufffd\ufffd\ufffdіщо?'})
+# A model answer that cannot be used -> the reason in the summary after the second one.
+UNUSABLE = [
+    pytest.param(lambda: Gateway(CUT), SCHEMA_MISMATCH, id='protocol'),
+    pytest.param(lambda: Gateway(''), 'Модель не дала відповіді', id='empty'),
+    pytest.param(lambda: Gateway(CUT, 'length'), 'Відповідь Літературного редактора обірвано: вичерпано ліміт виводу', id='limit'),
+    pytest.param(Runaway, 'Модель зациклилася на пробілах у структурованій відповіді (понад 1024 поспіль); потік зупинено, частковий текст збережено. '
+                          'Імовірно, промпт не описує обов’язкове поле JSON-схеми.', id='whitespace'),
+    pytest.param(lambda: Gateway(DAMAGED), 'Відповідь моделі пошкоджена: слів із символом «\ufffd» — 1. Нічого не збережено; повторіть запуск.', id='damaged')]
+
+
 def request(repo, story, scene, **extra):
     fingerprint = literary_plan(repo, story.id, scene.id, extra.get('literary_source'))['plan_fingerprint']
     return RunRequest(**{'story_id': story.id, 'scene_id': scene.id, 'mode': 'literary', 'literary_plan_fingerprint': fingerprint, **extra})
@@ -83,7 +102,7 @@ def test_the_preview_names_the_scene_the_model_and_no_price_of_a_local_model(tmp
     plan = literary_plan(repo, story.id, scenes[1].id)
     assert re.fullmatch('[0-9a-f]{64}', plan.pop('plan_fingerprint'))
     assert plan == {
-        'ready': True, 'reason': None, 'skipped': [], 'calls': 1, 'model': {'provider': 'local', 'model': 'lit'}, 'scope': 'all', 'reading': None,
+        'ready': True, 'reason': None, 'skipped': [], 'calls': 2, 'model': {'provider': 'local', 'model': 'lit'}, 'scope': 'all', 'reading': None,
         'overview': {'offered': False, 'included': False, 'reason': None}, 'scenes': [{'scene_id': scenes[1].id, 'source': 'prose', 'dropped': 0}],
         'versions': {scenes[0].id: scenes[0].heads['prose'], scenes[1].id: scenes[1].heads['prose']},
         'cost': {'per_call_usd': None, 'total_usd': None, 'typical_usd': None, 'reason': None}}
@@ -98,8 +117,8 @@ def test_a_cloud_model_is_priced_as_its_reserve(tmp_path):
     tariff(repo)
     plan = literary_plan(repo, story.id, scenes[1].id)
     # $1 per million input tokens, $2 per million output tokens; the output cap of the role is 8000: $0.0160,
-    # and about 3100 bytes of the request: $0.0031.
-    assert (plan['ready'], plan['cost']) == (True, {'per_call_usd': '0.0191', 'total_usd': '0.0191', 'typical_usd': '0.0191', 'reason': None})
+    # and about 3100 bytes of the request: $0.0031. An unusable answer is asked once more, so the bound is doubled.
+    assert (plan['ready'], plan['cost']) == (True, {'per_call_usd': '0.0191', 'total_usd': '0.0382', 'typical_usd': '0.0191', 'reason': None})
 
 
 @pytest.mark.req('LITERARY-EDITOR')
@@ -167,12 +186,115 @@ def test_a_review_without_notes_completes_and_writes_nothing(tmp_path):
 
 
 @pytest.mark.req('LITERARY-EDITOR')
-def test_a_bad_answer_is_a_line_of_the_summary(tmp_path):
+@pytest.mark.parametrize('bad, reason', UNUSABLE)
+def test_an_unusable_answer_is_asked_once_more(tmp_path, bad, reason):
     repo, story, scenes = story_of(tmp_path)
-    worker, run = start(repo, story, scenes[1], gateway := Script(Gateway('{"notes":[')))
+    worker, run = start(repo, story, scenes[1], gateway := Script(bad(), Gateway(answer())))
+    run = drive(worker, run.id)
+    assert (run.state, len(gateway.contexts), quotes(repo, scenes[1])) == ('completed', 2, ['Кіт спав'])
+    assert [(line['skipped'], 'retried' in line) for line in run.checkpoint['results']] == [(None, False)]
+
+
+@pytest.mark.req('LITERARY-EDITOR')
+@pytest.mark.parametrize('bad, reason', UNUSABLE)
+def test_a_second_unusable_answer_is_a_line_of_the_summary(tmp_path, bad, reason):
+    repo, story, scenes = story_of(tmp_path)
+    worker, run = start(repo, story, scenes[1], gateway := Script(bad(), bad()))
+    run = drive(worker, run.id)
+    assert (run.state, len(gateway.contexts), quotes(repo, scenes[1])) == ('completed', 2, None)
+    assert run.checkpoint['results'] == [{'step': 'scene', 'scene_id': scenes[1].id, 'skipped': reason, 'retried': True}]
+
+
+@pytest.mark.req('LITERARY-EDITOR')
+def test_a_scene_changed_during_an_unusable_answer_is_not_asked_again(tmp_path):
+    repo, story, scenes = story_of(tmp_path)
+    worker, run = start(repo, story, scenes[1], gateway := Script(Gateway(CUT), during=lambda: draft(repo, scenes[1].id, 'Моя чернетка.')))
     run = drive(worker, run.id)
     assert (run.state, len(gateway.contexts)) == ('completed', 1)
-    assert run.checkpoint['results'] == [{'step': 'scene', 'scene_id': scenes[1].id, 'skipped': SCHEMA_MISMATCH}]
+    assert run.checkpoint['results'] == [{'step': 'scene', 'scene_id': scenes[1].id, 'skipped': SCENE_CHANGED}]
+
+
+@pytest.mark.req('LITERARY-EDITOR')
+def test_a_cancel_after_an_unusable_answer_stops_the_retry(tmp_path):
+    repo, story, scenes = story_of(tmp_path)
+    worker, run = start(repo, story, scenes[1], gateway := Script(Runaway()))
+    record = worker.event
+    # The answer is saved as failed first; the cancel comes before the second call.
+    actions = {'stage_finished': lambda: worker.cancel(run.id)}
+
+    def event(run_id, kind, data):
+        record(run_id, kind, data)
+        actions.get(kind, lambda: None)()
+    worker.event = event
+    run = drive(worker, run.id)
+    assert repo.list_attempts(story.id)[-1].state == 'failed'
+    assert (run.state, len(gateway.contexts), run.checkpoint['results']) == ('cancelled', 1, [])
+
+
+@pytest.mark.req('LITERARY-EDITOR')
+def test_a_pause_during_an_unusable_answer_leaves_one_call_to_the_resume(tmp_path):
+    repo, story, scenes = story_of(tmp_path)
+    actions = iter([lambda: held['worker'].pause(held['run']), lambda: None])
+    held = {}
+    worker, run = start(repo, story, scenes[1], gateway := Script(Runaway(), Gateway(CUT), during=lambda: next(actions)()))
+    held.update(worker=worker, run=run.id)
+    paused = drive(worker, run.id)
+    assert (paused.state, len(gateway.contexts), paused.checkpoint['retried'], worker.run_readiness(run.id)['calls']) == ('paused', 1, True, 1)
+    worker.resume(run.id)
+    run = drive(worker, run.id)
+    assert (run.state, len(gateway.contexts)) == ('completed', 2)
+    assert run.checkpoint['results'] == [{'step': 'scene', 'scene_id': scenes[1].id, 'skipped': SCHEMA_MISMATCH, 'retried': True}]
+
+
+@pytest.mark.req('LITERARY-EDITOR')
+@pytest.mark.parametrize('gateways, retried, calls', [
+    pytest.param([Down(), Runaway(), Gateway(answer())], False, 2, id='the first call'),
+    pytest.param([Runaway(), Down(), Gateway(answer())], True, 1, id='the retry')])
+def test_a_provider_failure_does_not_spend_the_retry(tmp_path, gateways, retried, calls):
+    repo, story, scenes = story_of(tmp_path)
+    worker, run = start(repo, story, scenes[1], gateway := Script(*gateways))
+    failed = drive(worker, run.id)
+    assert (failed.state, failed.checkpoint['retried'], worker.run_readiness(run.id)['calls']) == ('failed', retried, calls)
+    worker.resume(run.id)
+    assert (drive(worker, run.id).state, len(gateway.contexts), quotes(repo, scenes[1])) == ('completed', 3, ['Кіт спав'])
+
+
+def before_the_update(worker, run):
+    """The run as an older version queued it: its author agreed to one call per step."""
+    del run.checkpoint['retried']
+    worker._save(run)
+
+
+@pytest.mark.req('LITERARY-EDITOR')
+def test_a_run_queued_before_the_update_does_not_retry(tmp_path):
+    repo, story, scenes = story_of(tmp_path)
+    worker, run = start(repo, story, scenes[1], gateway := Script(Runaway()))
+    before_the_update(worker, run)
+    run = drive(worker, run.id)
+    assert (run.state, len(gateway.contexts)) == ('completed', 1)
+    assert run.checkpoint['results'] == [{'step': 'scene', 'scene_id': scenes[1].id, 'skipped': whitespace_runaway_message()}]
+
+
+@pytest.mark.req('LITERARY-EDITOR')
+def test_a_resume_agrees_to_the_retry_of_an_older_run(tmp_path):
+    repo, story, scenes = story_of(tmp_path)
+    worker, run = start(repo, story, scenes[1], gateway := Script(Down(), Runaway(), Gateway(answer())))
+    before_the_update(worker, run)
+    drive(worker, run.id)
+    assert worker.run_readiness(run.id)['calls'] == 2
+    worker.resume(run.id)
+    assert (drive(worker, run.id).state, len(gateway.contexts), quotes(repo, scenes[1])) == ('completed', 3, ['Кіт спав'])
+
+
+@pytest.mark.req('LITERARY-EDITOR')
+def test_a_resume_after_a_spent_retry_is_priced_as_one_call(tmp_path):
+    repo, story, scenes = story_of(tmp_path, cloud())
+    set_limit(repo, 'story:' + story.id, '10', 0)
+    tariff(repo)
+    fresh, spent = (literary_plan(repo, story.id, scenes[1].id, pending=[scenes[1].id], retried=retried) for retried in (False, True))
+    assert [(plan['calls'], plan['cost']['total_usd'], plan['cost']['typical_usd']) for plan in (fresh, spent)] == [
+        (2, '0.0382', '0.0191'), (1, '0.0191', '0.0191')]
+    assert fresh['plan_fingerprint'] != spent['plan_fingerprint']
 
 
 @pytest.mark.req('LITERARY-EDITOR')
@@ -203,7 +325,7 @@ def test_a_provider_failure_stops_the_run_and_a_resume_asks_again(tmp_path):
     worker, run = start(repo, story, scenes[1], gateway := Script(Down(), Gateway(answer())))
     failed = drive(worker, run.id)
     assert (failed.state, failed.error, failed.checkpoint['pending']) == ('failed', 'Провайдер недоступний', [scenes[1].id])
-    assert worker.run_readiness(run.id)['calls'] == 1
+    assert worker.run_readiness(run.id)['calls'] == 2
     worker.resume(run.id)
     assert (drive(worker, run.id).state, len(gateway.contexts), quotes(repo, scenes[1])) == ('completed', 2, ['Кіт спав'])
 
@@ -279,15 +401,6 @@ def test_the_author_can_send_the_other_head(tmp_path):
 def test_a_request_needs_its_plan_and_other_modes_have_none(fields):
     with pytest.raises(ValueError):
         RunRequest(**{'story_id': 's', 'scene_id': 'x', 'mode': 'literary', 'literary_plan_fingerprint': 'a' * 64, **fields})
-
-
-@pytest.mark.req('LITERARY-EDITOR')
-def test_a_damaged_answer_is_a_line_of_the_summary(tmp_path):
-    repo, story, scenes = story_of(tmp_path)
-    worker, run = start(repo, story, scenes[1], Script(Gateway(answer({**NOTE, 'comment': 'Нав\ufffd\ufffd\ufffd\ufffdіщо?'}))))
-    run = drive(worker, run.id)
-    assert (run.state, run.checkpoint['pending'], len(run.checkpoint['results'])) == ('completed', [], 1)
-    assert run.checkpoint['results'][0]['skipped'] == repo.list_attempts(story.id)[-1].error
 
 
 @pytest.mark.req('LITERARY-EDITOR')

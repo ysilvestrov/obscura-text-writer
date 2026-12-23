@@ -21,7 +21,7 @@ from tests.generation.test_extract_run import Crash
 from tests.generation.test_literary_book import left, review
 from tests.generation.test_literary_context import Gateway, book, draft, proposal, prose, role
 from tests.generation.test_literary_run import NOTHING as NO_NOTES
-from tests.generation.test_literary_run import Down, Script, cloud
+from tests.generation.test_literary_run import CUT, Down, Runaway, Script, cloud
 from tests.generation.test_literary_review import mine, save
 
 THREE = ('Кіт спав.', 'Дощ ішов.', 'Лампа горіла.')
@@ -67,11 +67,11 @@ def test_the_book_is_read_by_scenes_and_priced_as_the_sum_of_its_calls(tmp_path)
     tariff(repo)
     single = [plan_of(repo, story, scene)['cost'] for scene in scenes]
     plan = plan_of(repo, story)
-    assert (plan['ready'], plan['reading'], plan['calls'], [s['scene_id'] for s in plan['scenes']]) == (True, 'scenes', 3, [s.id for s in scenes])
-    # Every call is priced below the sum of the rounded prices by less than a hundredth of a cent.
+    assert (plan['ready'], plan['reading'], plan['calls'], [s['scene_id'] for s in plan['scenes']]) == (True, 'scenes', 6, [s.id for s in scenes])
+    # Every call is priced below the sum of the rounded prices by less than two hundredths of a cent.
     total = sum(float(cost['total_usd']) for cost in single)
-    assert total - 0.0003 < float(plan['cost']['total_usd']) <= total
-    assert plan['cost']['per_call_usd'] == single[2]['total_usd']
+    assert total - 0.0006 < float(plan['cost']['total_usd']) <= total
+    assert plan['cost']['per_call_usd'] == single[2]['per_call_usd']
 
 
 @pytest.mark.req('LITERARY-EDITOR')
@@ -79,7 +79,7 @@ def test_scenes_that_are_not_reviewed_are_named_with_the_reason(tmp_path):
     repo, story, scenes = library(tmp_path, 'Кіт спав.', None, 'Лампа горіла.')
     proposal(repo, story, scenes[2], 'edit', {'editor_import': {'x': 1}})
     plan = plan_of(repo, story)
-    assert (plan['ready'], plan['calls'], [s['scene_id'] for s in plan['scenes']]) == (True, 1, [scenes[0].id])
+    assert (plan['ready'], plan['calls'], [s['scene_id'] for s in plan['scenes']]) == (True, 2, [scenes[0].id])
     assert plan['skipped'] == [{'scene_id': scenes[1].id, 'reason': NO_TEXT}, {'scene_id': scenes[2].id, 'reason': PENDING}]
 
 
@@ -94,14 +94,14 @@ def test_a_book_without_texts_has_nothing_to_review(tmp_path, options):
 @pytest.mark.req('LITERARY-EDITOR')
 def test_the_reading_of_the_role_is_used_until_the_author_chooses(tmp_path):
     repo, story, _ = library(tmp_path, *THREE, settings=role(literary_reading='book'))
-    assert (plan_of(repo, story)['reading'], plan_of(repo, story)['calls']) == ('book', 1)
-    assert (plan_of(repo, story, reading='scenes')['reading'], plan_of(repo, story, reading='scenes')['calls']) == ('scenes', 3)
+    assert (plan_of(repo, story)['reading'], plan_of(repo, story)['calls']) == ('book', 2)
+    assert (plan_of(repo, story, reading='scenes')['reading'], plan_of(repo, story, reading='scenes')['calls']) == ('scenes', 6)
 
 
 @pytest.mark.req('LITERARY-EDITOR')
 def test_a_scene_is_always_read_by_scenes(tmp_path):
     repo, story, scenes = library(tmp_path, *THREE, settings=role(literary_reading='book'))
-    assert (plan_of(repo, story, scenes[1])['reading'], plan_of(repo, story, scenes[1])['calls']) == (None, 1)
+    assert (plan_of(repo, story, scenes[1])['reading'], plan_of(repo, story, scenes[1])['calls']) == (None, 2)
 
 
 @pytest.mark.req('LITERARY-EDITOR')
@@ -124,8 +124,8 @@ def test_the_overview_is_offered_for_the_last_scene_or_the_whole_of_a_finished_b
     assert plan_of(repo, story, reading='book')['overview'] == NO_OFFER
     assert plan_of(repo, story, scope='repeats')['overview'] == NO_OFFER
     asked = plan_of(repo, story, scenes[2], overview=True)
-    assert (asked['overview'], asked['calls']) == ({**OFFER, 'included': True}, 2)
-    assert plan_of(repo, story, scenes[1], overview=True)['calls'] == 1
+    assert (asked['overview'], asked['calls']) == ({**OFFER, 'included': True}, 4)
+    assert plan_of(repo, story, scenes[1], overview=True)['calls'] == 2
 
 
 @pytest.mark.req('LITERARY-EDITOR')
@@ -139,7 +139,7 @@ def test_an_unfinished_or_one_scene_book_has_no_overview(tmp_path, texts):
 def test_an_overview_that_does_not_fit_leaves_the_review_of_the_scene(tmp_path):
     repo, story, scenes = library(tmp_path, 'Кіт спав. ' * 300, 'Дощ ішов. ' * 300, settings=role(max_input_chars=6000))
     plan = plan_of(repo, story, scenes[1], overview=True)
-    assert (plan['ready'], plan['calls'], plan['overview']['offered'], plan['overview']['included']) == (True, 1, True, False)
+    assert (plan['ready'], plan['calls'], plan['overview']['offered'], plan['overview']['included']) == (True, 2, True, False)
     assert plan['overview']['reason'].startswith('Перевищено операційний ліміт входу')
 
 
@@ -244,7 +244,7 @@ def test_a_failure_in_the_middle_keeps_the_written_scenes_and_a_resume_reads_the
     repo, story, scenes = library(tmp_path, *THREE)
     failed, gateway, worker = run_book(repo, story, answer(('А', (1, 'Кіт'))), Down(), NO_NOTES, NO_NOTES)
     assert (failed.state, failed.checkpoint['pending'], left(repo, scenes[0])) == ('failed', [scenes[1].id, scenes[2].id], [('Кіт', [('note', 'А')])])
-    assert worker.run_readiness(failed.id)['calls'] == 2
+    assert worker.run_readiness(failed.id)['calls'] == 4
     worker.resume(failed.id)
     run = drive(worker, failed.id)
     assert (run.state, len(gateway.contexts), len(run.checkpoint['results'])) == ('completed', 4, 3)
@@ -253,8 +253,57 @@ def test_a_failure_in_the_middle_keeps_the_written_scenes_and_a_resume_reads_the
 @pytest.mark.req('LITERARY-EDITOR')
 def test_a_bad_answer_about_one_scene_does_not_stop_the_book(tmp_path):
     repo, story, _ = library(tmp_path, *THREE)
-    run, gateway, _ = run_book(repo, story, NO_NOTES, '{"notes":[', NO_NOTES)
-    assert (run.state, len(gateway.contexts), [line['skipped'] for line in run.checkpoint['results']]) == ('completed', 3, [None, SCHEMA_MISMATCH, None])
+    run, gateway, _ = run_book(repo, story, NO_NOTES, CUT, CUT, NO_NOTES)
+    assert (run.state, len(gateway.contexts), [line['skipped'] for line in run.checkpoint['results']]) == ('completed', 4, [None, SCHEMA_MISMATCH, None])
+
+
+@pytest.mark.req('LITERARY-EDITOR')
+def test_every_step_of_the_book_and_the_overview_has_a_retry_of_its_own(tmp_path):
+    repo, story, scenes = library(tmp_path, *THREE)
+    run, gateway, _ = run_book(repo, story, CUT, NO_NOTES, CUT, CUT, Runaway(), NO_NOTES, CUT, answer(('З книги', (1, 'Кіт'))), overview=True)
+    assert (run.state, len(gateway.contexts)) == ('completed', 8)
+    assert [(line['step'], line['skipped'], line.get('retried')) for line in run.checkpoint['results']] == [
+        ('scene', None, None), ('scene', SCHEMA_MISMATCH, True), ('scene', None, None), ('book', None, None)]
+    assert left(repo, scenes[0]) == [('Кіт', [('note', 'З книги')])]
+
+
+@pytest.mark.req('LITERARY-EDITOR')
+def test_a_spent_retry_of_a_step_that_is_not_read_does_not_shorten_the_others(tmp_path):
+    repo, story, scenes = library(tmp_path, 'Кіт спав.', None, 'Лампа горіла.')
+    steps = [scene.id for scene in scenes]
+    assert [plan_of(repo, story, pending=steps[first:], retried=True)['calls'] for first in (0, 1, 2)] == [3, 2, 1]
+
+
+@pytest.mark.req('LITERARY-EDITOR')
+def test_a_resume_prices_the_whole_book_even_when_every_scene_waits_for_a_decision(tmp_path):
+    repo, story, scenes = library(tmp_path, *THREE[:2])
+    failed, gateway, worker = run_book(repo, story, Down(), CUT, CUT, reading='book')
+    for scene in scenes:
+        proposal(repo, story, scene, 'edit', {'editor_import': {'x': 1}})
+    plan = worker.run_readiness(failed.id)
+    assert (plan['ready'], plan['calls'], [row['reason'] for row in plan['skipped']]) == (True, 2, [PENDING, PENDING])
+    worker.resume(failed.id)
+    assert (drive(worker, failed.id).state, len(gateway.contexts)) == ('completed', 3)
+
+
+@pytest.mark.req('LITERARY-EDITOR')
+def test_a_resume_of_the_whole_book_without_texts_makes_no_call(tmp_path):
+    repo, story, scenes = library(tmp_path, *THREE[:2])
+    failed, gateway, worker = run_book(repo, story, Down(), reading='book')
+    for scene in scenes:
+        repo.set_scene_trashed(story.id, scene.id, repo.get_scene(scene.id).revision, False)
+    assert (worker.run_readiness(failed.id)['ready'], worker.run_readiness(failed.id)['calls']) == (True, 0)
+    worker.resume(failed.id)
+    assert (drive(worker, failed.id).state, len(gateway.contexts)) == ('completed', 1)
+
+
+@pytest.mark.req('LITERARY-EDITOR')
+def test_the_retry_of_the_whole_book_reads_the_texts_of_now(tmp_path):
+    repo, story, scenes = library(tmp_path, *THREE)
+    changes = iter([lambda: prose(repo, scenes[1].id, 'Сніг ішов.'), lambda: None])
+    run, gateway, _ = run_book(repo, story, CUT, answer(('А', (2, 'Сніг'))), during=lambda: next(changes)(), reading='book')
+    assert ['Сніг ішов.' in context.user_text for context in gateway.contexts] == [False, True]
+    assert (run.state, run.checkpoint['results'][0]['placed'], left(repo, scenes[1])) == ('completed', 1, [('Сніг', [('note', 'А')])])
 
 
 @pytest.mark.req('LITERARY-EDITOR')
@@ -303,8 +352,9 @@ def test_the_whole_book_by_one_request(tmp_path):
 @pytest.mark.req('LITERARY-EDITOR')
 def test_a_cut_answer_about_the_book_writes_nothing(tmp_path):
     repo, story, scenes = library(tmp_path, *REPEATED)
-    run, _, _ = run_book(repo, story, '{"notes":[', reading='book')
-    assert (run.state, run.checkpoint['results'][0]['skipped'], [left(repo, s) for s in scenes]) == ('completed', SCHEMA_MISMATCH, [None] * 3)
+    run, _, _ = run_book(repo, story, CUT, CUT, reading='book')
+    assert run.checkpoint['results'] == [{'step': 'book', 'scene_id': None, 'skipped': SCHEMA_MISMATCH, 'retried': True}]
+    assert (run.state, [left(repo, s) for s in scenes]) == ('completed', [None] * 3)
 
 
 @pytest.mark.req('LITERARY-EDITOR')
@@ -323,7 +373,7 @@ def test_a_failed_overview_leaves_the_notes_and_a_resume_asks_only_for_it(tmp_pa
     repo, story, scenes = library(tmp_path, *THREE)
     failed, gateway, worker = run_book(repo, story, answer(('А', (3, 'Лампа'))), Down(), NO_NOTES, scene=scenes[2], overview=True)
     assert (failed.state, failed.checkpoint['pending'], left(repo, scenes[2])) == ('failed', ['book'], [('Лампа', [('note', 'А')])])
-    assert worker.run_readiness(failed.id)['calls'] == 1
+    assert worker.run_readiness(failed.id)['calls'] == 2
     worker.resume(failed.id)
     assert (drive(worker, failed.id).state, len(gateway.contexts)) == ('completed', 3)
 
@@ -392,7 +442,7 @@ def test_a_resume_shows_the_reading_the_run_was_started_with(tmp_path):
     failed, _, worker = run_book(repo, story, Down())
     save_role_settings(repo, story.id, 'literary', role(literary_reading='book'), repo.get_story(story.id).revision)
     plan = worker.run_readiness(failed.id)
-    assert (plan['reading'], plan['calls']) == ('scenes', 3)
+    assert (plan['reading'], plan['calls']) == ('scenes', 6)
 
 
 @pytest.mark.req('LITERARY-EDITOR')
@@ -411,7 +461,7 @@ def test_a_scene_trashed_before_a_resume_is_a_line_and_the_rest_of_the_book_is_r
     repo, story, scenes = library(tmp_path, *THREE)
     failed, gateway, worker = run_book(repo, story, Down(), *[NO_NOTES] * 3, overview=True)
     repo.set_scene_trashed(story.id, scenes[1].id, repo.get_scene(scenes[1].id).revision, False)
-    assert worker.run_readiness(failed.id)['calls'] == 3
+    assert worker.run_readiness(failed.id)['calls'] == 6
     worker.resume(failed.id)
     run = drive(worker, failed.id)
     assert (run.state, len(gateway.contexts)) == ('completed', 4)
