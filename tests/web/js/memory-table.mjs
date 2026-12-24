@@ -182,6 +182,8 @@ locale('en');assert.equal(shown('Факт'),'Fact');assert.equal(shown('Стан
   assert.deepEqual(sources(),['Попередня книга серії','Попереднє джерело','Сцена 2: Друга']);
   locale('en');assert.deepEqual(sources(),['Previous book of the series','Earlier source','Scene 2: Друга']);
   search.value='previous book';search.oninput();assert.deepEqual(sources(),['Previous book of the series']);
+  locale('uk');assert.deepEqual(body.children.map(row=>row.children.length),[1],'The query no longer matches: the empty result');
+  locale('en');assert.deepEqual(sources(),['Previous book of the series']);
   search.value='';search.oninput();
 }
 state.mode='plan';document.dispatchEvent(new CustomEvent('editor-state-changed'));

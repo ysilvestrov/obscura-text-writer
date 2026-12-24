@@ -220,6 +220,8 @@ export function installMemoryTable({state,api,json,notice,refresh,loadBuffer}){
     finally{loading=false;controls();}
   };
   search.oninput=filter.onchange=sceneFilter.onchange=draw;
+  // A query may match a source label, and the label follows the language; without a query the open quotes stay open.
+  document.addEventListener('ui-locale-changed',()=>{if(search.value)draw();});
   document.addEventListener('editor-state-changed',update);document.addEventListener('story-refreshed',update);
   return {active,save:async()=>{
     if(state.saving||loading||!state.dirty||!data?.can_save)return;
