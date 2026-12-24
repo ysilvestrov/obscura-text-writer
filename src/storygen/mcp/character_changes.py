@@ -80,7 +80,7 @@ def keep_old_name(card: dict, old: str, language: str) -> None:
     if name_key(old) in {name_key(name) for name in card_names(record)[1:]}:
         return
     for entry in card['entries']:
-        if entry['availability'] == 'from_scene':
+        if entry['availability'] == 'from_scene' or entry.get('inherited'):
             continue
         lines = entry['text'].splitlines()
         for index, line in enumerate(lines):

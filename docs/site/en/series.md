@@ -48,7 +48,7 @@ Under the title of a series book in the workspace you see the series title and n
 The snapshot is taken by itself when a book enters a series with number 2 or higher and the previous book is already **finished**: its last scene has current memory (or the book-end merge of the arcs is usable).
 
 - **Memory.** The first scenes of the book continue the memory of the end of the previous book. On the memory panel these entries are marked “Previous book of the series”.
-- **Cards.** The book gets a copy of the previous book’s character cards with the same heroes. If the book already has a card with the same name that is a different character, the snapshot is not taken by itself, and the book shows a warning. “Update from the previous book” then names those cards: rename them in the book and update again.
+- **Cards.** The book gets a copy of the previous book’s character cards with the same heroes. Details from the previous book are labelled “From book N, as of its beginning” and cannot be edited. Add your own details below them: a field with the same name (“Relationships: …”, “Age: …”) replaces the old one in every request, and “Relationships: —” removes it. “Other name” and “Knows” add to the old ones. Age does not change by itself: if years have passed, add the new one. If the book already has a card with the same name that is a different character, the snapshot is not taken by itself, and the book shows a warning. “Update from the previous book” then names those cards: rename them in the book and update again.
 - **Locations.** The book gets a copy of the previous book’s [locations](memory.md#locations): nested and merged places and the setting they had after the last scene. In the new book this setting holds from the start. When a scene is set in a familiar place, Obscura picks for it what happened there in the previous book.
 - **Same names.** A place with the same name as in the previous book is the same place. If its walls, floor or ceiling differ, a conflict appears on the Locations page. Give different places (two different “Elevators”) different names before the book enters the series.
 - The previous book is the nearest book of the series with a smaller number that is not in the trash.
@@ -69,7 +69,8 @@ Next to it is the **Update from the previous book** button. It is available for 
 - the briefs and drafts of this book’s first scenes will become stale and their prose unchecked, because the memory the book starts from has changed;
 - new cards of the previous book are added;
 - unaccepted drafts of later scenes become stale too if their places receive setting or memory from the previous book;
-- cards changed in the previous book are not overwritten: Obscura lists them, and you carry the edits over.
+- details copied from the previous book follow its cards, and yours stay. If the cards change, the briefs and unaccepted drafts of the whole book become stale;
+- cards copied by an older version of Obscura are split into the inherited part and your edits.
 
 For locations the update only adds. A detail you deleted or changed does not come back, and a new one appears next to the old ones: if the furniture was replaced in the previous book, delete the old detail yourself. Places merged in the previous book after the snapshot stay separate in this book if they were already copied: repeat the merge here. The message after the update says how many cards, details and conflicts were added and in how many scenes the setting changed. A place can hold up to 200 details; if not everything fits, Obscura names the place, and you can free some room and update the snapshot again.
 
@@ -82,7 +83,7 @@ By default a book starts from the memory of the nearest previous book. If that d
 - **A crossover.** Books 1 and 2 have different heroes who meet in book 3. Tick both for book 3: it gets the memory, character cards and locations of both.
 - **An independent book.** Select “Chosen books” and tick nothing. The book takes no memory, cards or locations of other books and does not ask for an update. You can choose this right when you add the book to the series.
 
-If the chosen books contradict each other, the value of the one later on the [chronology axis](#chronology) holds, or, when any of them is off the axis, of the one with the greater number. The card of a shared character and the setting of a shared place are picked the same way. An update never overwrites a card the book already has. The [world bible](#world-bible) is always added.
+If the chosen books contradict each other, the value of the one later on the [chronology axis](#chronology) holds, or, when any of them is off the axis, of the one with the greater number. The card of a shared character and the setting of a shared place are picked the same way. An update never changes your own details in a card. The [world bible](#world-bible) is always added.
 
 Changing the choice rewrites nothing by itself. The book shows “⚠ the sources have changed”, and **Update from the previous book** takes the new snapshot. For a book that became independent this button removes the snapshot. The prequel’s “past” and “future” marks and the record of the location details you deleted go with it; the copied cards and locations stay, so delete the ones you do not need.
 

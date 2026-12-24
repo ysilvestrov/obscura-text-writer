@@ -298,6 +298,23 @@ def main():
             second = without(repo, put(repo, book(repo, 'Друга', written=False)[0], item, 2, 'Рік 1'), 'times', 'calendar')
             return {'series_id': item.id, 'second_id': second.id}
 
+        @app.post('/test-series-card-layers')
+        def series_card_layers_fixture():
+            # SERIES-S19, S21: book 2 whose hero was copied before the layers (neutral texts).
+            import uuid
+            from storygen.domain import SceneCreate, StoryCreate
+            from storygen.storage import series as store
+            from tests.series.test_series_calendar import put, written
+            from tests.series.test_series_card_layers import entry, give, old_copy
+            item = store.create_series(repo, f'Сага карток {uuid.uuid4().hex[:6]}')
+            first = put(repo, written(repo, 'Перша', ('день 1', 'день 5')), item, 1)
+            give(repo, first, entry('e1', 'Вік: 30\nСтосунки: чужинець'))
+            second = repo.create_story(StoryCreate(title='Друга'))
+            repo.create_scene(second.id, SceneCreate(title='Сцена 1', beats='План.', character_ids=['A']))
+            second = put(repo, second, item, 2)
+            old_copy(repo, second)
+            return {'second_id': second.id}
+
         @app.post('/test-series-places')
         def series_places_fixture():
             # SERIES-S13: book 2 with a fresh snapshot taken before book 1 got its places; both have «Дім» (neutral text).

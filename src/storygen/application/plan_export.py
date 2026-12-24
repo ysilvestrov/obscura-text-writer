@@ -115,11 +115,12 @@ def plan_markdown(repo, story_id):
         text = _drop_first_line(text, lambda line: explicit_scene_number(line) is not None or _heading(line) == clean_title(scene.title))
         out.append(text or words['no_plan'])
     out.append('## ' + words['characters'])
+    from ..characters.layers import effective_card
     cards = load_characters(view.read_text(story.characters_version_id)) if story.characters_version_id else []
     if cards:
         for card in cards:
             out.append('### ' + escape_plain_markdown(card.name))
-            lines = [_entry_line(entry.text, entry, numbers, words) for entry in card.entries]
+            lines = [_entry_line(entry.text, entry, numbers, words) for entry in effective_card(card).entries]
             if lines:out.append('\n'.join(lines))
     else:
         source = view.active_source(story_id, 'source_characters')

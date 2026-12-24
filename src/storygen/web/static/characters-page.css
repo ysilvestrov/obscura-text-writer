@@ -48,3 +48,5 @@
 }
 .locations-page .place-setting { margin-block: 0 24px; }
 .place-setting-dialog ul { padding-left: 1.25rem; }
+.character-layer{margin:0;font-weight:600}
+.character-inherited{margin:0;white-space:pre-wrap;overflow-wrap:anywhere}

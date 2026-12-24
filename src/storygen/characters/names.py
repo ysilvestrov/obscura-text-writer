@@ -55,8 +55,9 @@ def scene_name(card, active, scene):
     """(current, earlier): the first name of the available from_scene marker with the latest anchor, else the card name;
     earlier names are the card name and the other available marker names. Unavailable entries give no names."""
     from .projection import entry_available
+    from .layers import effective_card
     best, available = None, []
-    for entry in card.entries:
+    for entry in effective_card(card, active, scene).entries:
         names = _entry_names(entry)
         if not names or not entry_available(entry, active, scene):
             continue

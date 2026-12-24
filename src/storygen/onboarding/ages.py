@@ -71,6 +71,8 @@ def write_ages(repo, story_id: str, expected_revision: int, ages: dict[str, str]
             continue
         rewritten = False
         for item in card['entries']:
+            if item.get('inherited'):  # SERIES-S21: the author's own age replaces it
+                continue
             item['text'], changed = _rewrite_unreadable(item['text'], texts[card['id']])
             rewritten = rewritten or changed
         if not rewritten:
