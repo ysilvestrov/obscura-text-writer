@@ -127,6 +127,19 @@ def introduced_of(view,scene):
     except (ValueError,KeyError,OSError):return None
 
 
+def first_meetings(view,scenes,hero):
+    """{card id: the first of these scenes where the hero meets it}: `introduced` of the brief, else the cast."""
+    met={}
+    for past in sorted(scenes,key=lambda item:item.position):
+        if not past.heads.get('prose') or hero not in past.character_ids:continue
+        cast=set(past.character_ids)
+        introduced=introduced_of(view,past)
+        names=cast if introduced is None else set(introduced)&cast
+        for cid in past.character_ids:
+            if cid in names and cid!=hero:met.setdefault(cid,past)
+    return met
+
+
 def acquaintances(view,story,scene):
     if not story.characters_version_id:return Acquaintances(None,{},[])
     cards=load_characters(view.read_text(story.characters_version_id))
@@ -137,14 +150,8 @@ def acquaintances(view,story,scene):
     _,warnings=protagonist(cards,active)
     hero=scene_hero(story,cards,active,scene)
     if hero is None:return Acquaintances(None,{},warnings)
-    known={}
-    for past in sorted(active,key=lambda item:item.position):
-        if past.position>=scene.position or not past.heads.get('prose') or hero not in past.character_ids:continue
-        cast=set(past.character_ids)
-        introduced=introduced_of(view,past)
-        names=cast if introduced is None else set(introduced)&cast
-        for cid in past.character_ids:
-            if cid in names and cid!=hero:known.setdefault(cid,past.position+1)
+    met=first_meetings(view,[item for item in active if item.position<scene.position],hero)
+    known={cid:past.position+1 for cid,past in met.items()}
     pre,more=pre_story_known(cards,active,scene.id,hero)
     for cid in pre:known[cid]=None
     return Acquaintances(hero,known,warnings+more)

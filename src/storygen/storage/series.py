@@ -233,7 +233,7 @@ def _places_full(copied) -> list[str]:
 
 
 def _snapshot(repo, story_id, expected_revision, refuse):
-    from ..book.series import _series_books, calendar_fields, is_prequel, start_memory, unavailable_sources
+    from ..book.series import _series_books, calendar_fields, is_prequel, met_before, start_memory, unavailable_sources
     from ..memory.series_start import inherit_journal, read_series_start, series_start_payload
     from .series_cards import inherit_cards
     from .series_locations import copy_locations, correspondence, start_field
@@ -264,6 +264,7 @@ def _snapshot(repo, story_id, expected_revision, refuse):
     if story.series_sources is not None:
         fields['chosen'] = True
     fields.update(calendar_fields(repo, story, memory.journal))  # SERIES-S17
+    fields['acquaintances'] = met_before(repo, [item['story_id'] for item in memory.sources])
     if memory.sources and repo.get_story(memory.sources[0]['story_id']).series_bible:
         fields['bible_keys'] = memory.bible_keys  # SERIES-BIBLE: the records the current bible gave this snapshot
     if prequel:
@@ -411,7 +412,7 @@ def save_decisions(repo, story_id: str, decisions: dict[str, str], expected_revi
               'origins': data.source.get('origins') or {key: first for key in keys}}
     if 'bible_keys' in data.source:
         fields['bible_keys'] = data.source['bible_keys']  # SERIES-BIBLE: kept, so a later «future» is still refused
-    fields.update({name: data.source[name] for name in ('places', 'given', 'chosen', 'times', 'calendar') if name in data.source})
+    fields.update({name: data.source[name] for name in ('places', 'given', 'chosen', 'times', 'calendar', 'acquaintances') if name in data.source})
     return _save_start(repo, story_id, expected_revision, lambda db: _prequel_payload(text, journal, merged, fields))
 
 

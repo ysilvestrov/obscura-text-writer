@@ -2,6 +2,7 @@
 import {t,diagnostic} from './i18n.js';
 import {api,json,notice} from './api.js';
 import {confirmDialog} from './dialogs.js';
+import {offerInvalidation} from './link-invalidation.js';
 
 const LOST={trashed:'series.lost.trashed',outside:'series.lost.outside',later:'series.lost.later',deleted:'series.lost.deleted'};
 export const lostReason=reason=>t(LOST[reason]);
@@ -19,9 +20,10 @@ export function statusText(status){
   if(!status)return '';
   const number=status.source_number??'';
   const changed=status.changed_cards?.length?' '+t('series.status.cards',{p0:status.changed_cards.length}):'';
+  const unmarked=status.unmarked_cards?.length?'. '+t('series.status.unmarked_cards',{p0:status.unmarked_cards.length}):'';
   const prequel=status.prequel?' '+t('series.status.prequel'):'';
   return ({
-    fresh:t('series.status.fresh')+(status.calendar_missing?'. '+t('series.status.calendar_missing'):''),
+    fresh:t('series.status.fresh')+(status.calendar_missing?'. '+t('series.status.calendar_missing'):'')+unmarked,
     first:t('series.status.first'),
     no_summary:t('series.status.no_summary'),
     source_finished:t('series.status.source_finished'),
@@ -56,6 +58,8 @@ export async function refreshBook(storyId){
     // One notice for all of it: a second one would replace the first.
     const places=cards||entries||conflicts?[t('series.refreshed_locations',{p0:cards,p1:entries,p2:conflicts,p3:scenes})]:[];
     notice([t(series.status.clears?'series.cleared':'series.refreshed')+'.',...places,...warnings].join(' '),warnings.length?'error':'success');
+    // The inherited part of the cards changed: the same question as after saving the cards (SERIES-S19).
+    await offerInvalidation(storyId,'character',result.cards.changed_ids,result.cards.names,result.cards.dependent_scene_ids);
     return true;
   }catch(error){notice(error.message,'error');return false}
 }

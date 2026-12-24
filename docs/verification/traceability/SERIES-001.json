@@ -341,6 +341,63 @@
         "procedure": "docs/verification/manual.md#series-browser",
         "reason": "Текст стану в налаштуваннях і на екрані серії перевіряє Playwright (series.spec.mjs), який не входить у pytest."
       }
+    },
+    {
+      "id": "SERIES-S19",
+      "requirement": "SERIES-001",
+      "scope": "Заміна полів; шари двох книг і приквела; оновлення; поділ давніх копій; стан і залежні сцени.",
+      "tests": [
+        "tests/characters/test_card_layers.py::test_own_field_replaces_the_inherited_one_and_nothing_else",
+        "tests/characters/test_card_layers.py::test_from_scene_entry_replaces_only_from_its_scene",
+        "tests/characters/test_card_layers.py::test_empty_value_removes_the_inherited_field_and_itself",
+        "tests/characters/test_card_layers.py::test_names_and_acquaintances_add_up",
+        "tests/characters/test_card_layers.py::test_a_later_layer_and_a_later_revelation_replace",
+        "tests/characters/test_card_layers.py::test_the_future_of_a_prequel_is_hidden_and_replaces_nothing",
+        "tests/characters/test_card_layers.py::test_own_age_replaces_the_inherited_one",
+        "tests/characters/test_card_layers.py::test_own_role_decides_the_protagonist",
+        "tests/series/test_series_card_layers.py::test_a_copy_has_the_layer_of_its_book",
+        "tests/series/test_series_card_layers.py::test_the_third_book_has_both_layers",
+        "tests/series/test_series_card_layers.py::test_a_book_after_a_prequel_sees_what_the_prequel_hides",
+        "tests/series/test_series_card_layers.py::test_a_refresh_follows_the_source_and_keeps_the_author",
+        "tests/series/test_series_card_layers.py::test_a_refresh_without_changes_writes_no_cards",
+        "tests/series/test_series_card_layers.py::test_an_old_copy_is_told_into_layers",
+        "tests/series/test_series_card_layers.py::test_an_old_copy_limited_to_a_scene_does_not_show_its_text_earlier",
+        "tests/series/test_series_card_layers.py::test_an_old_copy_that_cannot_be_hidden_stays_as_it_was",
+        "tests/series/test_series_card_layers.py::test_a_source_that_was_not_refreshed_still_gives_its_layers",
+        "tests/series/test_series_card_layers.py::test_the_state_names_old_copies_until_the_refresh",
+        "tests/series/test_series_card_layers.py::test_the_refresh_names_the_scenes_of_the_changed_cards"
+      ]
+    },
+    {
+      "id": "SERIES-S20",
+      "requirement": "SERIES-001",
+      "scope": "Заголовки шарів обома мовами, давність, Ревізор і перегляд; картка без шарів.",
+      "tests": [
+        "tests/series/test_series_card_layers.py::test_the_request_tells_the_layers",
+        "tests/series/test_series_card_layers.py::test_the_heading_has_no_time_without_a_place_on_the_axis",
+        "tests/series/test_series_card_layers.py::test_the_headings_in_english",
+        "tests/series/test_series_card_layers.py::test_an_inherited_entry_is_not_named_as_unmarked",
+        "tests/series/test_series_card_layers.py::test_the_hash_of_a_card_without_layers_is_the_same",
+        "tests/characters/test_card_layers.py::test_a_card_without_layers_is_returned_as_it_is",
+        "tests/characters/test_card_layers.py::test_an_entry_without_a_layer_is_stored_as_before"
+      ]
+    },
+    {
+      "id": "SERIES-S21",
+      "requirement": "SERIES-001",
+      "scope": "Відмова змінити, видалити чи підробити успадковане; вік і перейменування; книга без знімка.",
+      "tests": [
+        "tests/series/test_series_card_layers.py::test_the_inherited_part_is_not_edited",
+        "tests/series/test_series_card_layers.py::test_a_client_cannot_make_a_layer",
+        "tests/series/test_series_card_layers.py::test_the_whole_card_can_be_deleted_and_own_entries_come_last",
+        "tests/series/test_series_card_layers.py::test_a_book_out_of_the_series_can_edit_and_a_return_brings_the_layer_back",
+        "tests/series/test_series_card_layers.py::test_an_age_answer_is_an_own_entry",
+        "tests/series/test_series_card_layers.py::test_a_rename_in_chat_leaves_the_inherited_names"
+      ],
+      "manual": {
+        "procedure": "docs/verification/manual.md#series-browser",
+        "reason": "Незмінну частину на сторінці й текст стану перевіряє Playwright (series.spec.mjs), який не входить у pytest."
+      }
     }
   ]
 }

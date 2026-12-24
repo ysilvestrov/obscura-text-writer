@@ -288,3 +288,55 @@ def test_a_rename_in_chat_leaves_the_inherited_names(tmp_path):
     repo, _, _, second = pair(tmp_path, entry('e1', "Інше ім'я: Маска"))
     edited(repo, second, lambda cards: cards.__setitem__(slice(None), apply_changes(cards, [{'op': 'rename', 'character_id': 'A', 'name': 'Герой Б'}], 'uk')))
     assert rows(hero(repo, second)) == [("Інше ім'я: Маска", (1, None, False)), ("Інше ім'я: Герой A", None)]
+
+
+def test_the_state_names_old_copies_until_the_refresh(tmp_path):
+    from storygen.book.series import series_status
+    repo, _, _, second = pair(tmp_path, entry('e1', 'Вік: 30'))
+    assert series_status(repo, repo.get_story(second.id)).unmarked_cards == []
+    old_copy(repo, second)
+    status = series_status(repo, repo.get_story(second.id))
+    assert (status.state, status.unmarked_cards) == ('fresh', ['Герой A'])
+    refresh(repo, second)
+    assert series_status(repo, repo.get_story(second.id)).unmarked_cards == []
+
+
+def test_the_refresh_names_the_scenes_of_the_changed_cards(tmp_path):
+    from fastapi.testclient import TestClient
+    from storygen.application.settings import AppSettings
+    from storygen.web.app import create_app
+    from tests.series.test_series_memory import write_brief
+    repo, _, first, second = pair(tmp_path, entry('e1', 'Вік: 30'))
+    scene = repo.list_scenes(second.id)[0]
+    write_brief(repo, scene)
+    give(repo, first, entry('e1', 'Вік: 31'))
+    with TestClient(create_app(AppSettings(data_dir=tmp_path)), base_url='http://127.0.0.1:8765') as client:
+        def send():
+            return client.post(f'/api/stories/{second.id}/series/refresh',
+                               json={'expected_revision': repo.get_story(second.id).revision, 'confirm': True}).json()['cards']
+        assert send() == {'changed_ids': ['A'], 'names': ['Герой A'], 'dependent_scene_ids': [scene.id]}
+        assert send() == {'changed_ids': [], 'names': [], 'dependent_scene_ids': []}
+
+
+def test_the_snapshot_keeps_whom_the_heroes_met(tmp_path):
+    from storygen.domain import SceneCreate, StoryCreate
+    from storygen.memory.journal import MemoryJournal
+    from storygen.memory.series_start import read_series_start
+    from tests.series.helpers import memory
+    repo = Repository(tmp_path)
+    item = store.create_series(repo, 'Сага')
+    first = repo.create_story(StoryCreate(title='А'))
+    publish_cards(repo, first, [card('A', 'Герой A', [entry('e1', 'Роль у творі: Головний герой')]), card('B', 'Герой B'), card('C', 'Герой C')])
+    past = MemoryJournal(schema_version=3)
+    for n, cast in ((1, ['A', 'B']), (20, ['A', 'B', 'C'])):
+        scene = repo.create_scene(first.id, SceneCreate(title=f'Сцена {n}', beats=f'Початок: день {n}', character_ids=cast))
+        prose(repo, scene, 'Вони розмовляли.')
+        past = memory(repo, scene, past, [])
+    first = put(repo, first, item, 1)
+    second = put(repo, repo.create_story(StoryCreate(title='Б')), item, 2)
+
+    def met(story):
+        id = repo.get_story(story.id).series_start_version_id
+        return read_series_start(repo.read_text(id), id).source['acquaintances']
+    rows = [{'a': 'A', 'b': b, 'story_id': first.id, 'number': 1, 'time': time} for b, time in (('B', 0), ('C', 19))]
+    assert met(second) == rows

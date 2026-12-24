@@ -82,7 +82,7 @@ def read_character_material(repo,story_id,scene_id=None):
     warnings=[UNMARKED_SOURCE_WARNING] if source else [unmarked_warning(unmarked)] if unmarked else []
     warnings+=name_warnings(cards)  # CHARACTER-NAMES-S03
     result={'story_id':story_id,'revision':story.revision,'version_id':story.characters_version_id,
-        'cards':[c.model_dump() for c in cards],
+        'cards':[c.model_dump() for c in cards],'layers_locked':bool(story.series_start_version_id),
         'scenes':[{'id':s.id,'title':s.title,'position':s.position} for s in view.list_scenes(story_id)],
         'source':{'version_id':source.id,'text':view.read_text(source.id)} if source else None,'warnings':warnings}
     if scene_id:

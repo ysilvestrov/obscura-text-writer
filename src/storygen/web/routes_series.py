@@ -177,8 +177,18 @@ def story_series_refresh(story_id: str, data: SeriesRefresh, request: Request):
     guard.require_long_prose_for(request.app.state.repo, story_id)
     if not data.confirm:
         raise HTTPException(422, REFRESH_CONFIRM)
-    story, warnings, locations = store.refresh_snapshot(request.app.state.repo, story_id, data.expected_revision)
-    return {'story': story, 'warnings': warnings, 'locations': locations}
+    from ..characters.service import changed_character_ids, dependent_scene_ids
+    from ..storage.scene_cast import view_cards
+    repo = request.app.state.repo
+    before = view_cards(repo.context_view(story_id))
+    story, warnings, locations = store.refresh_snapshot(repo, story_id, data.expected_revision)
+    view = repo.context_view(story_id)
+    after = view_cards(view)
+    changed = changed_character_ids(before, after)
+    names = {card.id: card.name for card in after}
+    return {'story': story, 'warnings': warnings, 'locations': locations,
+            'cards': {'changed_ids': changed, 'names': [names[id] for id in changed],
+                      'dependent_scene_ids': dependent_scene_ids(view.list_scenes(story_id), changed)}}
 
 
 @router.get('/api/stories/{story_id}/series/facts')
