@@ -49,4 +49,10 @@
 .locations-page .place-setting { margin-block: 0 24px; }
 .place-setting-dialog ul { padding-left: 1.25rem; }
 .character-layer{margin:0;font-weight:600}
-.character-inherited{margin:0;white-space:pre-wrap;overflow-wrap:anywhere}
+.characters-page .character-entry > .character-layer,.characters-page .character-entry > .character-inherited{grid-column:1 / -1}
+.characters-page .character-entry > .character-layer + label{grid-column:1;grid-row:2 / span 5}
+.character-inherited{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 12px}
+.character-inherited > :first-child{min-width:0;white-space:pre-wrap;overflow-wrap:anywhere}
+.character-inherited s,.character-inherited small{color:var(--text-secondary)}
+.character-since{margin-block:12px}
+.character-since ul{margin:8px 0 0;padding-left:1.25rem;overflow-wrap:anywhere}

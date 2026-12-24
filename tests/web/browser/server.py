@@ -308,7 +308,7 @@ def main():
             from tests.series.test_series_card_layers import entry, give, old_copy
             item = store.create_series(repo, f'Сага карток {uuid.uuid4().hex[:6]}')
             first = put(repo, written(repo, 'Перша', ('день 1', 'день 5')), item, 1)
-            give(repo, first, entry('e1', 'Вік: 30\nСтосунки: чужинець'))
+            give(repo, first, entry('e1', 'Вік: 30\nСтосунки: чужинець\nІнше ім\'я: Незнайомець'))
             second = repo.create_story(StoryCreate(title='Друга'))
             repo.create_scene(second.id, SceneCreate(title='Сцена 1', beats='План.', character_ids=['A']))
             second = put(repo, second, item, 2)

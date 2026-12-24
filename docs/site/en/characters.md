@@ -64,7 +64,7 @@ If a character goes by several names, list the other names in a card entry with 
 To keep the model from naming people the protagonist has not met yet, the brief, draft and rewrite contexts get a short "Protagonist acquaintances" block.
 
 - Mark the protagonist with a line of its own in a card description: `Protagonist`, `Main character` or `Lead character` (or the Ukrainian «протагоніст», «протагоністка», «головний герой», «головна героїня»). A template line such as `Role in the story: Protagonist` also works. Without a mark, the protagonist is the first participant of the earliest scene.
-- Acquaintances from before the story use the line `Knows: Name, Name` or `Acquainted with: Name, Name` (or the Ukrainian «Знайомий з:», «Знайома з:», «Знайомі з:»). A dash, `Knows: —`, means the protagonist knows nobody. An unknown name produces a warning but does not block generation.
+- Acquaintances from before the story use the line `Knows: Name, Name` or `Acquainted with: Name, Name` (or the Ukrainian «Знайомий з:», «Знайома з:», «Знайомі з:»). A dash, `Knows: —`, means the protagonist knows nobody. An unknown name produces a warning but does not block generation. In a book of a series, acquaintances from the earlier books are added by themselves, with the book number and how long ago.
 - The Plotter records in the brief whom the protagonist meets in this scene. If you write the brief by hand, you can change this field.
 
 An acquaintance is the Plotter's intent, not a check of the prose: if the Scribe skipped the introduction, the next scene still treats the character as acquainted.

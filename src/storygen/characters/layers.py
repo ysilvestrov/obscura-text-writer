@@ -73,12 +73,46 @@ def _visible(entry, active, scene) -> bool:
     return anchor is not None and anchor.position <= scene.position  # reading order, as projection.py
 
 
+def layer_blocks(card, scenes) -> dict[str, list[dict]]:
+    """SERIES-S22: the inherited entries by blocks for the page, {entry id: [{key, label, text, replaceable, replaced,
+    replaced_from}]}: `replaced` in the whole book, `replaced_from` — the number of the first scene where an entry of the
+    author «from scene N» replaces it."""
+    active = {scene.id: scene for scene in scenes if not scene.trashed_at}
+    anchors = sorted({active[e.available_from_scene_id].position for e in card.entries
+                      if e.availability == 'from_scene' and e.available_from_scene_id in active})
+    by_position = {scene.position: scene for scene in active.values()}
+    whole = _kept(card, active, None)
+    limited = [(position + 1, _kept(card, active, by_position[position])) for position in anchors]
+    return {entry.id: [{'key': block.key, 'label': block.label, 'text': block.text,
+                        'replaceable': kept and not hidden(entry) and not block.empty and block.key is not None and block.key not in UNION,
+                        'replaced': not kept,
+                        'replaced_from': next((number for number, then in limited if not then[entry.id][index][1]), None) if kept else None}
+                       for index, (block, kept) in enumerate(whole[entry.id])]
+            for entry in card.entries if entry.inherited}
+
+
 def effective_card(card, active=None, scene=None):
     """The card as it stands in the scene: replaced fields of the inherited entries and the hidden future are left out.
     Without a scene the author's «from scene» entries replace nothing. The card itself when it has no layers."""
-    inherited = [entry for entry in card.entries if entry.inherited]
-    if not inherited:
+    if not any(entry.inherited for entry in card.entries):
         return card
+    entries = []
+    for entry, blocks in zip(card.entries, _kept(card, active, scene).values()):
+        if hidden(entry):
+            continue
+        kept = [block for block, stays in blocks if stays]
+        if len(kept) == len(blocks):
+            entries.append(entry)
+            continue
+        text = '\n'.join(block.text for block in kept).strip('\n')
+        if text.strip():
+            entries.append(entry.model_copy(update={'text': text}))
+    return card.model_copy(update={'entries': entries})
+
+
+def _kept(card, active, scene) -> dict[str, list[tuple[Block, bool]]]:
+    """{entry id: [(block, whether it stays)]} of a card with layers as the scene sees it, in the order of the entries."""
+    inherited = [entry for entry in card.entries if entry.inherited]
     order = {id: index for index, id in enumerate(dict.fromkeys(entry.inherited.story_id for entry in inherited))}
 
     def rank(entry):
@@ -92,22 +126,11 @@ def effective_card(card, active=None, scene=None):
             latest[block.key] = max(latest.get(block.key, rank(entry)), rank(entry))
             if entry.inherited:
                 first[block.key] = min(first.get(block.key, rank(entry)), rank(entry))
-    entries = []
-    for entry in card.entries:
-        if hidden(entry):
-            continue
 
-        def stays(block):
-            if block.key is None or block.key in UNION:
-                return True
-            if entry.inherited and rank(entry) < latest[block.key]:
-                return False
-            return not (block.empty and block.key in first and first[block.key] < rank(entry))
-        kept = [block for block in blocks[entry.id] if stays(block)]
-        if len(kept) == len(blocks[entry.id]):
-            entries.append(entry)
-            continue
-        text = '\n'.join(block.text for block in kept).strip('\n')
-        if text.strip():
-            entries.append(entry.model_copy(update={'text': text}))
-    return card.model_copy(update={'entries': entries})
+    def stays(entry, block):
+        if block.key is None or block.key in UNION or hidden(entry):
+            return True
+        if entry.inherited and rank(entry) < latest.get(block.key, rank(entry)):
+            return False
+        return not (block.empty and block.key in first and first[block.key] < rank(entry))
+    return {entry.id: [(block, stays(entry, block)) for block in blocks[entry.id]] for entry in card.entries}

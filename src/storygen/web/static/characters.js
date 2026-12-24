@@ -71,6 +71,48 @@ if(host){
     if(revealed!==null)return t(later?'characters.layer_future':'characters.layer_revealed',{p0:number,p1:revealed});
     return t(later?'characters.layer_later':'characters.layer_start',{p0:number});
   }
+  // SERIES-S22: the fields of the inherited part — which of them an own entry replaces, as of the last load or save.
+  function inheritedBlocks(card,cardIndex,entry){
+    const blocks=metadata.layers?.[card.id]?.[entry.id]||[{text:entry.text}];
+    return blocks.filter(block=>block.text.trim()).map(block=>{
+      const line=document.createElement('div');line.className='character-inherited';
+      const body=document.createElement(block.replaced?'s':'span');body.textContent=block.text.replace(/^\n+|\n+$/g,'');line.append(body);
+      const note=block.replaced?()=>t('characters.replaced'):block.replaced_from?()=>t('characters.replaced_from',{p0:block.replaced_from}):null;
+      if(note){const mark=document.createElement('small');uiText(mark,"textContent",note);line.append(mark)}
+      if(block.replaceable){
+        const replace=button(live(()=>t('characters.replace')),()=>replaceField(card,cardIndex,block));
+        uiAttr(replace,'aria-label',()=>t('characters.replace_field',{p0:block.label}));line.append(replace);
+      }
+      return line;
+    });
+  }
+  // Where the line «label: …» of a text ends, whatever its list or bold marks; -1 without one.
+  function fieldEnd(text,label){
+    let end=-1;
+    for(const line of text.split('\n')){
+      end+=line.length+1;
+      if(line.replace(/[*_`]/g,'').replace(/^[\s•+>#\-—–]+/,'').toLocaleLowerCase().startsWith(`${label.toLocaleLowerCase()}:`))return end;
+    }
+    return -1;
+  }
+  function replaceField(card,cardIndex,{label,text}){
+    let index=card.entries.findIndex(entry=>!entry.inherited&&fieldEnd(entry.text,label)>=0);
+    const added=index<0;
+    if(added){
+      const value=text.slice(text.indexOf(':')+1).replace(/^[\s*_]+/,'').trimEnd();
+      index=card.entries.push({id:null,text:`${label}: ${value}`,availability:'unclassified',available_from_scene_id:null,origin:'author',sources:[]})-1;
+      changed();render();
+    }
+    const input=cardGroups()[cardIndex].querySelectorAll('.character-entry')[index].querySelector('textarea'),end=added?input.value.length:fieldEnd(input.value,label);
+    input.focus();input.setSelectionRange(end,end);
+  }
+  // SERIES-S22: the records of the earlier books about the hero; shown only, never a part of the card.
+  function sinceRecords(records){
+    const details=document.createElement('details'),summary=document.createElement('summary'),items=document.createElement('ul');details.className='character-since';
+    uiText(summary,"textContent",()=>t('characters.since',{p0:records.length}));
+    for(const {text,mark} of records){const item=document.createElement('li');uiText(item,"textContent",()=>`${mark[getLocale()]||mark.uk} ${text}`.trim());items.append(item)}
+    details.append(summary,items);return details;
+  }
   function render(){
     list.replaceChildren();
     if(!buffer.cards.length){const p=document.createElement('p');uiText(p,"textContent",()=>(t("m_4827b478b0a5")));list.append(p)}
@@ -84,7 +126,7 @@ if(host){
           const layer=document.createElement('p');layer.className='character-layer';uiText(layer,"textContent",()=>layerTitle(entry.inherited));row.append(layer);
           // SERIES-S21: the inherited part is edited only in a book without a start snapshot.
           if(metadata?.layers_locked){
-            const body=document.createElement('p');body.className='character-inherited';uiText(body,"textContent",()=>entry.text);row.append(body);group.append(row);return;
+            row.append(...inheritedBlocks(card,cardIndex,entry));group.append(row);return;
           }
         }
         row.append(field(msg("m_4c3c54c0c1d0"),entry.text,value=>{entry.text=value;split.disabled=entry.text.split(/\n\s*\n/).filter(s=>s.trim()).length<2},'textarea'));
@@ -107,6 +149,7 @@ if(host){
         split.disabled=entry.text.split(/\n\s*\n/).filter(s=>s.trim()).length<2;
         actions.append(split,button(live(()=>(t("m_17a658079b91"))),()=>{card.entries.splice(index,1);changed();render()}));row.append(actions);group.append(row);
       });
+      const since=metadata?.since?.[card.id];if(since)group.append(sinceRecords(since));
       const actions=document.createElement('div');actions.className='actions';
       actions.append(button(live(()=>(t("m_7102b4a4f32a"))),()=>{card.entries.push({id:null,text:'',availability:'unclassified',available_from_scene_id:null,origin:'author',sources:[]});changed();render()}),button(live(()=>(t("m_1c58214eee32"))),()=>{buffer.cards.splice(cardIndex,1);changed();render()}));group.append(actions);list.append(group);
     });update();applyFilter();

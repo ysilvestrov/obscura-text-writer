@@ -154,6 +154,11 @@ LABELS: dict[str, dict[str, str]] = {
     'acquaintance_header': {'uk': 'ЗНАЙОМСТВА ГОЛОВНОГО ГЕРОЯ — {name}', 'en': 'WHOM THE PROTAGONIST KNOWS — {name}'},
     'acquaintance_known': {'uk': 'Знайомі: ', 'en': 'Known: '},
     'acquaintance_before': {'uk': 'до початку історії', 'en': 'before the story begins'},
+    # SERIES-S20: meetings in the earlier books of the series.
+    'acquaintance_met': {'uk': 'кн. {number}', 'en': 'book {number}'},
+    'acquaintance_met_time': {'uk': 'кн. {number}, {time}', 'en': 'book {number}, {time}'},
+    'acquaintance_before_book': {'uk': 'до початку кн. {number}', 'en': 'before book {number} begins'},
+    'acquaintance_before_book_time': {'uk': 'до початку кн. {number}, понад ~{distance} тому', 'en': 'before book {number} begins, more than ~{distance} ago'},
     'acquaintance_since': {'uk': 'зі сцени {number}', 'en': 'since scene {number}'},
     'acquaintance_unknown': {'uk': 'Ще не представлені: ', 'en': 'Not yet introduced: '},
     'acquaintance_rule': {'uk': 'Не називай ще не представлених на ім’я, доки їх не представлено в тексті історії; до того описуй їх як незнайомців.',
