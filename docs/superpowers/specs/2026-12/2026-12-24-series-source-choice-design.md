@@ -1,7 +1,7 @@
 # Вибір книг-джерел у серії
 
 Дата: 2026-12-24
-Статус: чекає на затвердження
+Статус: затверджено 2026-12-24
 Spec-review: codex/gpt-6.1-sol @ ac905c4 (author: claude) — 3 findings: 3 fixed, 0 rejected
 Issue: [#679](https://github.com/ysilvestrov/obscura-text-writer/issues/679)
 
