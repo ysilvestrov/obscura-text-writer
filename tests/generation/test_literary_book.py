@@ -224,15 +224,16 @@ def test_an_english_book_names_its_repeats_in_english(tmp_path):
 
 
 @pytest.mark.req('LITERARY-EDITOR')
-@pytest.mark.parametrize('spread, kept', [(True, ['Кіт', 'спав']), (False, ['спав'])], ids=['a blocked scene waits', 'old notes go'])
-def test_another_draft_that_cannot_be_read_does_not_stop_the_review(tmp_path, spread, kept):
+@pytest.mark.parametrize('spread', [True, False])
+def test_another_draft_that_cannot_be_read_does_not_stop_the_review(tmp_path, spread):
     repo, story, scenes = book(tmp_path, *THREE)
     review(repo, story, scenes[2], [note((3, 'Лампа'), (1, 'Кіт'), title='Стара')])
     save(repo, scenes[0].id, extra=[mine(THREE[0], 'спав')])
     draft(repo, scenes[0].id, '&#128;— Зовсім інше.', 'markdown')
+    hidden = repo.get_comment_set(scenes[0].id)
     result = review(repo, story, scenes[2], [note((3, 'Лампа'), title='Нова')], spread=spread)
     assert (result.placed, left(repo, scenes[2])) == (1, [('Лампа', [('note', 'Нова')])])
-    assert [quote for quote, _ in left(repo, scenes[0])] == kept
+    assert (hidden.revision, hidden.comments, repo.get_comment_set(scenes[0].id)) == (2, [], hidden)
 
 
 @pytest.mark.req('LITERARY-EDITOR')
@@ -243,7 +244,18 @@ def test_an_old_draft_that_cannot_be_read_does_not_stop_the_review_of_newer_pros
     draft(repo, scenes[2].id, '&#128;— Зовсім інше.', 'markdown')
     prose(repo, scenes[2].id, 'Свічка згасла.')
     assert review(repo, story, scenes[2], []).placed == 0
-    assert left(repo, scenes[2]) == [('горіла', [])]
+    assert (repo.get_comment_set(scenes[2].id).revision, left(repo, scenes[2])) == (2, [])
+
+
+@pytest.mark.req('R23-COMMENTS')
+def test_a_copy_of_the_prose_takes_no_comments_of_a_replaced_draft(tmp_path):
+    repo, story, scenes = book(tmp_path, *THREE)
+    draft(repo, scenes[2].id, THREE[2])
+    save(repo, scenes[2].id, extra=[mine(THREE[2], 'горіла')])
+    draft(repo, scenes[2].id, 'Свічка горіла.')
+    prose(repo, scenes[2].id, 'Лампа горіла яскраво.')
+    result = review(repo, story, scenes[2], [note((3, 'Лампа'), title='Нова')])
+    assert (result.created_draft, left(repo, scenes[2])) == (True, [('Лампа', [('note', 'Нова')])])
 
 
 @pytest.mark.req('LITERARY-EDITOR')

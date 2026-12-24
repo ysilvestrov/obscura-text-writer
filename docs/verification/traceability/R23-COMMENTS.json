@@ -39,6 +39,20 @@
         "tests/web/test_comments_api.py::test_a_wrong_reason_too_many_or_no_comment_set_is_refused",
         "tests/web/test_comments_api.py::test_a_hundred_closings_are_taken_and_a_conflict_writes_none"
       ]
+    },
+    {
+      "id": "R23-COMMENTS-S05",
+      "requirement": "R23-COMMENTS",
+      "scope": "Коментарі чинні лише для свого тексту чернетки",
+      "tests": [
+        "tests/storage/test_comments.py::test_comments_of_another_text_are_hidden_and_stay_in_the_history",
+        "tests/storage/test_comments.py::test_comments_return_with_their_text",
+        "tests/storage/test_comments.py::test_a_save_on_the_new_text_does_not_carry_hidden_comments",
+        "tests/storage/test_comments.py::test_a_save_without_changes_on_the_new_text_writes_no_revision",
+        "tests/storage/test_comments.py::test_dismissed_notes_on_the_new_text_and_a_save_without_changes",
+        "tests/generation/test_assisted_writing.py::test_a_draft_from_the_model_starts_without_the_comments_of_the_old_one",
+        "tests/generation/test_literary_book.py::test_a_copy_of_the_prose_takes_no_comments_of_a_replaced_draft"
+      ]
     }
   ]
 }

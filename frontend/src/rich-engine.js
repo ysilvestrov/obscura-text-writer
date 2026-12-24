@@ -84,13 +84,13 @@ export function createRichEditor(host, options = {}) {
         :{...item.origin.anchor,state:'needs_review',reason:item.reason||'modified',origin:item.origin.ref||null,
           ...(item.origin.source?{origin_source:item.origin.source}:{})}}));
     },
-    setComments(notes,{mismatch=false}={}){
+    setComments(notes){
       const current=snapshot();
       const bindings=new Map(commentAnnotations(view.state).map(item=>[item.id,item.binding]));
       const items=(notes?.comments||[]).map(comment=>{
         const anchor=comment.anchor;
         const ref={version_id:notes.source_version_id,sha256:notes.source_sha256,content_format:notes.content_format};
-        if(anchor.state==='needs_review'||mismatch)return {id:comment.id,binding:bindings.get(comment.id),from:null,to:null,state:'needs_review',reason:anchor.reason||'source_changed',origin:{anchor:{...anchor,origin:null},ref:anchor.origin||ref,source:null,doc:null}};
+        if(anchor.state==='needs_review')return {id:comment.id,binding:bindings.get(comment.id),from:null,to:null,state:'needs_review',reason:anchor.reason||'source_changed',origin:{anchor:{...anchor,origin:null},ref:anchor.origin||ref,source:null,doc:null}};
         const range=toDocumentRange(anchor,current.sourceMap);
         return {id:comment.id,binding:bindings.get(comment.id),...range,state:'valid',reason:null,origin:{doc:view.state.doc,...range,anchor:{...anchor,origin:null},ref,source:null}};
       });

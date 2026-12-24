@@ -7,11 +7,11 @@
     "frontend/build.mjs": "c6574c5c17eb1943864c155f80660e50ac3eacc5a3a46bf71a0dd5150e7073af",
     "frontend/src/comment-plugin.js": "ef7b7379b19e8f29c8e9e2b18c631943d8c0131837300bb8bd2e2e4c657d8230",
     "frontend/src/markdown-bridge.js": "7ffb06fe67a3074c42bb9aed09acc88ec23713a72733da68ebefedcf712c0813",
-    "frontend/src/rich-engine.js": "ba885b71b1f57f88ed1508d17e1f3da953acd72318d28f3ec183a2cf65233a44",
+    "frontend/src/rich-engine.js": "9ae94a3e817e6918e8804a1078f58db5c1cabfd1e2b0a510b01e0255c92d22c7",
     "frontend/src/source-map.js": "62cc836d66fb18ccc50325430f75f8fb1cc0c8024b46fa376bcef9f511560960"
   },
   "assets": {
-    "rich-editor-engine.js": "9fdf5fa00f8458e1b6ff6cfa82a91879c2d2ee918469c9314085876fe53701dd"
+    "rich-editor-engine.js": "5d19119f78e9c3fc2b3991c0544ea70c5b206f5691d8c626abe46476037b6fff"
   },
   "licenses": [
     {

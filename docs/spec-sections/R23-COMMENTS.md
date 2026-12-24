@@ -7,7 +7,9 @@
 
 Збереження чернетки автором SHALL записувати, чому він прибрав коментар: `closed_comments` запиту (id → `invalid` | `fixed`, до 100) стає `CommentSet.closed` лише для коментарів попередньої ревізії, яких у новій немає; решта id оминається. Текст закритого коментаря лишається в попередній ревізії, а в наступні `closed` не переноситься й порожнім не пишеться. Невідома причина або причини без набору коментарів → 422; із запиту моста причини не записуються.
 
-Міграція004 створює authoring_comment_sets з FK story/scene/source version і unique(scene,material_kind,revision); SQL triggers забороняють UPDATE/DELETE історії. Поточний набір — найбільша revision. Приватний SQL належить storage/comment_store.py; Repository надає get_comment_set/get_comment_state/save_draft_with_comments. GET /api/scenes/{id}/comments?material=draft повертає узгоджений read snapshot source/notes/revision/fingerprint/source_matches_current; інші material у MVP не підтримуються. Старий текстовий Save не переприв’язує коментарів. Коментарі показуються панеллю R23-ANNOTATION-UI; збереження не викликає модель.
+Міграція004 створює authoring_comment_sets з FK story/scene/source version і unique(scene,material_kind,revision); SQL triggers забороняють UPDATE/DELETE історії. Поточний набір — найбільша revision, накладена на чинну чернетку (нижче). Приватний SQL належить storage/comment_store.py; Repository надає get_comment_set/get_comment_state/save_draft_with_comments. GET /api/scenes/{id}/comments?material=draft повертає узгоджений read snapshot source/notes/revision/fingerprint; інші material у MVP не підтримуються. Коментарі показуються панеллю R23-ANNOTATION-UI; збереження не викликає модель.
+
+Коментарі SHALL бути чинними лише для тексту чернетки, до якого їх записано. Коли головою `draft` стає версія з іншим текстом або форматом без власного набору (чернетка моделі, з чату, з Ghost Mode, прийнята альтернатива, старий текстовий Save), поточний набір читається без коментарів, загальної вказівки й причин закриття; `id`, `revision`, `created_at` і `dismissed` лишаються. Інша версія з тими самими SHA й форматом (повернення старої версії, «Це вже мій текст») має набір повністю. Правило діє під час читання в одному місці (`storage/comment_store.py`) і нічого не записує; приховані коментарі не переносяться збереженням, переписуванням чи Літературним редактором і не стають відхиленими. Читання набору за `id`, fsck і резервна копія бачать записане.
 
 Read-only fsck SHALL підтримувати схеми2/3/4 без міграції; для4 перевіряти SQL/payload ownership, revision history, source SHA/format, ranges/quotes/limits, origin refs/blobs та їхні хеші. Cold backup/restore SHALL включати history/proof blobs через чинний verified inventory. Orphan blob після rollback лишається діагностованим R-02 orphan, не чинним коментарем. Production міграція004 — лише після безпечного restart й перевіреного cold backup.
 
@@ -32,3 +34,8 @@ THEN старі payload не переписуються, база переход
 GIVEN збережений коментар чернетки
 WHEN автор прибирає його як хибний або виправлений і зберігає чернетку
 THEN нова ревізія називає цей коментар і причину один раз, конфлікт не пише нічого, а чужа причина, 101 запис або запит моста причини не додають.
+
+#### Scenario: R23-COMMENTS-S05 — Коментарі й новий текст чернетки
+GIVEN чернетка з коментарями, загальною вказівкою й позначеною заувагою
+WHEN головою стає чернетка з іншим текстом, далі автор повертає попередній текст або зберігає зміну в новому
+THEN на новому тексті коментарів і вказівки немає, на поверненому вони чинні, а після збереженої зміни старі лишаються тільки в історії й не стають відхиленими.

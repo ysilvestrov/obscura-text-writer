@@ -3,7 +3,7 @@ import hashlib
 from dataclasses import dataclass,field
 
 from ..authoring.comments import ClosedComment,CommentPayload,CommentSet,Comment,CommentOrigin,validate_comment_set,comment_fingerprint
-from ..domain import RevisionConflict,VersionRef,new_id
+from ..domain import RevisionConflict,Scene,VersionRef,new_id
 from ..markdown_document import source_range_text
 
 
@@ -29,11 +29,27 @@ def proof_path(story_id,scene_id,digest):
 def _latest(db,scene_id,id=None):
     row=db.execute('SELECT payload FROM authoring_comment_sets WHERE scene_id=?'+(' AND id=?' if id else '')+' ORDER BY revision DESC LIMIT 1',
                    (scene_id,id) if id else (scene_id,)).fetchone()
-    return CommentSet.model_validate_json(row[0]) if row else None
+    if row is None:return None
+    notes=CommentSet.model_validate_json(row[0])
+    return notes if id else _on_head(db,notes)
+
+
+def _on_head(db,notes):
+    """R23-COMMENTS-S05: the comments of a set stand only while the draft has the text they were written for. On another
+    text the same revision reads as empty: nothing is written, and the comments return together with their text. Read
+    inside the caller's transaction. A scene with a set always has a draft head."""
+    scene=Scene.model_validate_json(db.execute('SELECT payload FROM scenes WHERE id=?',(notes.scene_id,)).fetchone()[0])
+    if scene.heads['draft']==notes.source_version_id:return notes
+    ref=VersionRef.model_validate_json(db.execute('SELECT payload FROM versions WHERE id=?',(scene.heads['draft'],)).fetchone()[0])
+    if (ref.sha256,ref.content_format)==(notes.source_sha256,notes.content_format):
+        return notes.model_copy(update={'source_version_id':ref.id})
+    return notes.model_copy(update={'source_version_id':ref.id,'source_sha256':ref.sha256,'content_format':ref.content_format,
+                                    'general':'','comments':[],'closed':[]})
 
 
 def get_comment_set(repo,scene_id,id=None):
     with repo.db.connection() as db:
+        db.execute('BEGIN')
         scene=repo._active_scene(db,scene_id);repo._active_story(db,scene.story_id)
         return _latest(db,scene_id,id)
 
@@ -44,11 +60,9 @@ def get_comment_state(repo,scene_id):
         scene=repo._active_scene(db,scene_id);repo._active_story(db,scene.story_id)
         notes=_latest(db,scene_id);current=scene.heads.get('draft')
         ref=repo._get(db,'versions',current,VersionRef) if current else None
-        matches=not notes or ref is not None and (notes.source_version_id,notes.source_sha256,notes.content_format)==(ref.id,ref.sha256,ref.content_format)
-        source=repo._get(db,'versions',notes.source_version_id,VersionRef) if notes else None
         return {'scene':scene,'comment_set':notes,'expected_comments_revision':notes.revision if notes else 0,
-                'source_version_id':current,'source_matches_current':matches,
-                'comment_fingerprint':comment_fingerprint(notes,source) if notes else None}
+                'source_version_id':current,
+                'comment_fingerprint':comment_fingerprint(notes,ref) if notes else None}
 
 
 def read_origin(repo,story_id,scene_id,origin):

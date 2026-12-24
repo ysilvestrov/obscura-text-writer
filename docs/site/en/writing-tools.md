@@ -10,6 +10,8 @@ On the **Draft** tab, below the editor, there is a field for a general instructi
 2. Accepting all or some changes creates a new draft and clears the working instructions; the history keeps them. An empty selection rejects everything and keeps the notes.
 3. Then edit by hand, add new comments or run the usual [editing](revision.md).
 
+Comments and the general instruction belong to the text they were written for. When the draft is written again — by the model, by the chat or in Ghost Mode — it opens without them. If you restore the previous version of the text, they come back, as long as no changes or comments were saved in the new draft.
+
 Notes saved without text changes do not make later scenes outdated. Limits: up to 100 comments, 8,000 characters per instruction and 50,000 in total.
 
 ## Copyeditor modes and prompts

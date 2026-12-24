@@ -50,6 +50,35 @@ test('fragment popover, general comment, atomic Save, reload and undo',async({pa
   expect(pending.comment_set.comments[0].anchor.origin.version_id).toBe(saved.source_version_id);
 });
 
+test('a new draft text opens without the comments of the old one; they return with it',async({page,request})=>{
+  const fixture=await(await request.post('/test-fixture')).json();
+  await page.goto(`/stories/${fixture.story_id}`);
+  await page.locator('#mode-tabs [data-mode="draft"]').click();
+  const editor=page.locator('.rich-text-surface .ProseMirror');
+  await expect(editor).toHaveAttribute('contenteditable','true');
+  await selectWord(editor);
+  await activate(page.getByRole('button',{name:/Коментувати|Comment selection/,exact:true}));
+  await page.locator('#author-comment-popover textarea').fill('Зробити опис емоційнішим.');
+  await page.locator('#author-comment-popover').getByRole('button',{name:/Зберегти коментар|Save comment/,exact:true}).click();
+  await page.locator('#author-general').fill('Скоротити вступ.');
+  await page.locator('#save-text').click();
+  await expect(page.locator('#save-state')).toContainText(/Збережено|Saved/);
+  const saved=await(await request.get(`/api/scenes/${fixture.scene_id}/comments`)).json();
+  const old=await(await request.get(`/api/versions/${saved.source_version_id}`)).json();
+  const replace=async(text,scene)=>(await(await request.post(`/api/scenes/${fixture.scene_id}/draft`,{data:{text,expected_revision:scene.revision,content_format:'markdown'}})).json()).scene;
+  const scene=await replace('Зовсім **інша** сцена.',saved.scene);
+  await page.reload();await page.locator('#mode-tabs [data-mode="draft"]').click();
+  await expect(editor).toHaveText('Зовсім інша сцена.');
+  await expect(page.locator('#author-general')).toBeEnabled();
+  await expect(page.locator('#author-general')).toHaveValue('');
+  await expect(page.locator('.author-comment-row')).toHaveCount(0);
+  await expect(page.locator('#author-comments')).not.toContainText(/Потребує прив’язки|Needs reattachment/);
+  await replace(old.text,scene);
+  await page.reload();await page.locator('#mode-tabs [data-mode="draft"]').click();
+  await expect(editor.locator('.author-comment')).toHaveText('зорі');
+  await expect(page.locator('#author-general')).toHaveValue('Скоротити вступ.');
+});
+
 test('highlight reopens editable popover; overlapping ranges are blocked',async({page,request})=>{
   const fixture=await(await request.post('/test-fixture')).json();
   await page.goto(`/stories/${fixture.story_id}`);

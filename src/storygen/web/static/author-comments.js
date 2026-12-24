@@ -166,7 +166,7 @@ export function mountAuthorComments({host,state,editor,api,notice,document}){
       revision=data.expected_comments_revision;general.value=data.comment_set?.general||'';
       instructions=new Map((data.comment_set?.comments||[]).map(comment=>[comment.id,comment.instruction]));
       stored=new Set(instructions.keys());
-      editor.setComments(data.comment_set,{mismatch:!data.source_matches_current});
+      editor.setComments(data.comment_set);
       baseline=notesFingerprint(capturePayload());lastWorking=baseline;ready=true;
     }catch(reason){if(requestEpoch===epoch&&active()&&captured===key())status.textContent=diagnostic(reason.message);}
     finally{if(requestEpoch===epoch&&active()&&captured===key()){loading=false;editor.readOnly(locked);if(ready){document.querySelector('#save-text').disabled=false;render();document.dispatchEvent(new CustomEvent('editor-state-changed'));}else controls();}}

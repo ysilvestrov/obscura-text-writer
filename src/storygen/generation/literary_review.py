@@ -171,7 +171,7 @@ class _Review:
             return None
         ref = self.view.get_version(scene.heads['draft'])
         text = WorkingText(scene.id, scene.position + 1, scene.title, 'draft', ref.id, ref.content_format, self.view.read_text(ref.id))
-        return self._save(scene, latest, text, _on_target(self.repo, latest, kept, text), None)
+        return self._save(scene, latest, text, kept, None)
 
     def _save(self, scene, latest, target, comments, copy_of) -> str:
         payload = CommentPayload.model_validate({'general': latest.general if latest else '',

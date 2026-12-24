@@ -347,9 +347,8 @@ def plan_scene(repo, story_id, scene, fragment: Fragment, doc: DocxManuscript, m
 
 
 def _draft_comments(repo, scene_id):
-    state = repo.get_comment_state(scene_id)
-    notes = state['comment_set']
-    if not notes or not state['source_matches_current']:
+    notes = repo.get_comment_set(scene_id)
+    if not notes:
         return 0
     return len(notes.comments) + (1 if notes.general.strip() else 0)
 
