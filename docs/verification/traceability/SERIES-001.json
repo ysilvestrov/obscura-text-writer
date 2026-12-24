@@ -258,6 +258,54 @@
         "tests/series/test_series_invariance.py::test_an_old_snapshot_gives_the_selectors_and_the_request_of_the_book_without_places",
         "tests/series/test_series_invariance.py::test_a_book_outside_a_series_has_no_place_links"
       ]
+    },
+    {
+      "id": "SERIES-S15",
+      "requirement": "SERIES-001",
+      "scope": "Збереження й відмови вибору; порядок, переможець, картки й місця вибраних книг; стан і оновлення; недоступні книги; приквел; HTTP і MCP; книга без вибору.",
+      "tests": [
+        "tests/series/test_series_source_choice.py::test_the_choice_is_stored_and_kept_until_the_book_leaves_the_series",
+        "tests/series/test_series_source_choice.py::test_a_book_without_a_choice_does_not_store_the_field",
+        "tests/series/test_series_source_choice.py::test_a_new_choice_must_be_an_earlier_book_of_the_series",
+        "tests/series/test_series_source_choice.py::test_a_bible_and_a_book_outside_a_series_take_no_choice",
+        "tests/series/test_series_source_choice.py::test_a_stored_choice_that_became_unavailable_can_be_saved_again",
+        "tests/series/test_series_source_choice.py::test_integrity_names_a_choice_that_cannot_be",
+        "tests/series/test_series_source_choice.py::test_the_chosen_books_give_their_memory_and_cards",
+        "tests/series/test_series_source_choice.py::test_without_a_choice_only_the_previous_book_is_the_source",
+        "tests/series/test_series_source_choice.py::test_the_order_is_the_axis_or_the_numbers_when_a_book_is_off_it",
+        "tests/series/test_series_source_choice.py::test_a_conflict_keeps_the_later_book",
+        "tests/series/test_series_source_choice.py::test_what_the_second_book_closed_does_not_return_from_the_first",
+        "tests/series/test_series_source_choice.py::test_a_shared_card_comes_from_the_later_book",
+        "tests/series/test_series_source_choice.py::test_a_card_the_book_already_has_stays",
+        "tests/series/test_series_source_choice.py::test_the_setting_of_a_shared_place_comes_from_the_later_book",
+        "tests/series/test_series_source_choice.py::test_a_changed_choice_only_warns_until_the_refresh",
+        "tests/series/test_series_source_choice.py::test_a_changed_source_is_not_a_changed_choice",
+        "tests/series/test_series_source_choice.py::test_an_automatic_snapshot_of_the_same_books_differs_only_by_its_conflicts",
+        "tests/series/test_series_source_choice.py::test_the_same_books_in_another_order_ask_for_a_refresh",
+        "tests/series/test_series_source_choice.py::test_a_missing_chosen_book_stops_the_refresh_until_it_returns",
+        "tests/series/test_series_source_choice.py::test_a_missing_chosen_book_is_named_without_a_snapshot_and_beside_the_bible",
+        "tests/series/test_series_source_choice.py::test_the_chosen_books_of_a_prequel_are_its_future",
+        "tests/series/test_series_source_choice.py::test_the_api_saves_and_shows_the_choice",
+        "tests/series/test_series_invariance.py::test_a_book_without_chosen_sources_keeps_its_story_and_snapshot"
+      ],
+      "manual": {
+        "procedure": "docs/verification/manual.md#series-browser",
+        "reason": "Панель, підтвердження й екран перевіряє Playwright (series.spec.mjs), який не входить у pytest."
+      }
+    },
+    {
+      "id": "SERIES-S16",
+      "requirement": "SERIES-001",
+      "scope": "Вхід без джерел; прибирання знімка з CAS і застарілим завданням; біблія світу лишається джерелом.",
+      "tests": [
+        "tests/series/test_series_source_choice.py::test_an_independent_book_enters_the_series_with_nothing",
+        "tests/series/test_series_source_choice.py::test_a_book_that_became_independent_drops_the_snapshot_and_keeps_the_cards",
+        "tests/series/test_series_source_choice.py::test_the_world_bible_is_a_source_of_an_independent_book"
+      ],
+      "manual": {
+        "procedure": "docs/verification/manual.md#series-browser",
+        "reason": "Панель, підтвердження й екран перевіряє Playwright (series.spec.mjs), який не входить у pytest."
+      }
     }
   ]
 }

@@ -48,7 +48,8 @@ async function offerSeries(card,item){
 // SERIES-S11: a book whose start memory merged two or more books (after a prequel) lists its sources and the conflicts
 // the automatic merge settled, by book titles; a title missing from the series falls back to the plain ID.
 function sourcesBlock(book,titles){
-  const sources=book.status.sources||[];if(sources.length<2)return [];
+  const sources=book.status.sources||[];
+  if(sources.length<2&&!(book.sources&&sources.length))return [];  // SERIES-S15: one chosen book is named too
   const name=id=>`«${titles[id]||id}»`;
   const blocks=[element('p','series-sources muted',()=>t('series.sources',{p0:sources.map(name).join(', ')}))];
   const resolved=book.status.resolved||[];

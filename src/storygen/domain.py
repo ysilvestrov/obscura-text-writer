@@ -142,6 +142,9 @@ class Story(StoryCreate):
     series_number: int | None = Field(default=None,ge=1,le=1000000)
     series_start: SeriesStart | None = None
     series_start_version_id: str | None = None
+    # SERIES-S15: story IDs of the books this book starts from, chosen by the author; None is the automatic rule (not
+    # serialised, so older payloads are unchanged), an empty list is an independent book.
+    series_sources: list[str] | None = Field(default=None,max_length=1000,exclude_if=lambda value: value is None)
     # SERIES-BIBLE: the world bible of its series — no number, no start, no snapshot; a source of every book's snapshot.
     series_bible: bool = False
     # MEMORY-LOCATIONS: phrases the author glued into one place name; the «Локація:» parse never cuts them. Not written

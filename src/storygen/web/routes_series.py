@@ -40,6 +40,8 @@ class StorySeries(DomainModel):
     start: SeriesStart | None = None
     start_text: str | None = Field(default=None, max_length=300)  # «Рік -5, опора 1» as the author types it
     bible: bool = False  # the series' world bible: no number, no start (SERIES-BIBLE)
+    # SERIES-S15: the books it starts from; None is automatic, [] none, an absent field keeps the choice.
+    sources: list[str] | None = Field(default=None, max_length=1000)
     expected_revision: int
 
 
@@ -52,14 +54,15 @@ def series_list(request: Request):
 def series_view(series_id: str, request: Request):
     """The series screen: books in release order (trashed too) with the snapshot state, and the chronology axis."""
     from dataclasses import asdict
-    from ..book.series import chronology, series_status
+    from ..book.series import automatic_sources, chronology, series_status
     repo = request.app.state.repo
     item = store.get_series(repo, series_id)
     books = store.series_books(repo, series_id)
     placed, outside = chronology([b for b in books if not b.trashed_at])
     outside += [b.id for b in books if b.trashed_at and not b.series_bible]
     rows = [{'id': b.id, 'title': b.title, 'number': b.series_number, 'bible': b.series_bible, 'trashed': bool(b.trashed_at),
-             'start': b.series_start, 'status': asdict(series_status(repo, b))} for b in books]
+             'start': b.series_start, 'sources': b.series_sources, 'automatic': [s.id for s in automatic_sources(books, b)],
+             'status': asdict(series_status(repo, b))} for b in books]
     bible = next((b.id for b in books if b.series_bible), None)  # SERIES-BIBLE: shown apart from the axis
     return {'series': item, 'books': rows, 'placed': placed, 'outside': outside, 'bible': bible}
 
@@ -163,8 +166,9 @@ def story_series(story_id: str, data: StorySeries, request: Request):
         start = parse_series_start(data.start_text)
         if start is None:
             raise HTTPException(422, START_UNPARSED)
+    choice = {'sources': data.sources} if 'sources' in data.model_fields_set else {}
     return store.set_story_series(request.app.state.repo, story_id, data.series_id, data.number, start, data.expected_revision,
-                                  bible=data.bible)
+                                  bible=data.bible, **choice)
 
 
 @router.post('/api/stories/{story_id}/series/refresh')
@@ -205,9 +209,13 @@ def series_block(repo, story):
     """The `series` block of the story view: only for a book in a series."""
     if not story.series_id:
         return None
-    from ..book.series import series_status
+    from ..book.series import automatic_sources, series_status
     from dataclasses import asdict
+    books = store.series_books(repo, story.series_id)
+    numbers = {b.id: b.series_number for b in books}
     item = store.get_series(repo, story.series_id)
     return {'id': item.id, 'title': item.title, 'number': story.series_number, 'bible': story.series_bible,
-            'start': story.series_start,
+            'start': story.series_start, 'sources': story.series_sources,
+            'source_numbers': None if story.series_sources is None else [numbers[id] for id in story.series_sources if numbers.get(id)],
+            'automatic': [b.id for b in automatic_sources(books, story)],
             'status': asdict(series_status(repo, story))}

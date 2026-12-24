@@ -65,7 +65,8 @@ class SeriesStatus:
     """The start snapshot of a series book against its source, computed on read and never stored. `state`: 'first'
     (no source book), 'no_summary' (no snapshot, the source has no summary), 'source_finished' (no snapshot, the
     source has a summary now), 'source_changed' (the summary, the cards or the source book differ from the
-    snapshot), 'fresh', 'bible' (the series' world bible: no snapshot; `summary` is why it has no summary yet, None
+    snapshot), 'fresh', 'independent' (SERIES-S16: the author chose no books, nothing is taken), 'sources_unavailable'
+    (SERIES-S15: a chosen book is not among the earlier ones now), 'bible' (the series' world bible: no snapshot; `summary` is why it has no summary yet, None
     once it has one)."""
     state: str
     source_story_id: str | None = None
@@ -75,6 +76,11 @@ class SeriesStatus:
     resolved: list = field(default_factory=list)  # conflicts the automatic merge of the start memory settled
     sources: list = field(default_factory=list)  # story IDs of the snapshot's sources, in their order
     summary: str | None = None  # SERIES-BIBLE: the reason the bible has no summary
+    sources_differ: bool = False  # SERIES-S15: the snapshot was taken from other books, in another order or by the other rule
+    unavailable: list = field(default_factory=list)  # chosen books that cannot be taken now: {id, title, number, reason}
+    taken_numbers: list = field(default_factory=list)  # with sources_differ: the books of the snapshot, the bible aside
+    current_numbers: list = field(default_factory=list)  # with sources_differ: the books a refresh would take
+    clears: bool = False  # SERIES-S16: a refresh removes the snapshot, the book has become independent
 
 
 @dataclass
@@ -113,7 +119,8 @@ def _source_rows(repo, story):
 def start_memory(repo, story) -> StartMemory | None:
     """The sources of the book's start (`start_sources`) and their merged summary journals: one source is taken as is
     (4a); several merge automatically, a conflict keeps the events of the main book when it is involved, otherwise of the
-    source latest in the chronology (no moment or a tie: the greater number). None when the book has no sources."""
+    source latest in the chronology (no moment or a tie: the greater number). Books the author chose have no main book: the last
+    of them in their order wins (SERIES-S15). None when the book has no sources."""
     from ..memory.merge import plan_merge, build_merged_journal
     rows, missing = _source_rows(repo, story)
     from ..memory.merge import _key
@@ -142,7 +149,8 @@ def start_memory(repo, story) -> StartMemory | None:
     order = [book.id for book, _, _ in rows]
     books = [book for book, _, _ in rows if book is not bible]
     # The main book and the tie-break are decided among the books only: the bible has no number and no moment.
-    main = books[0] if books and not is_prequel(_series_books(repo.list_stories(include_trashed=True), story), books[0]) else None
+    chosen = story.series_sources is not None
+    main = books[0] if books and not chosen and not is_prequel(_series_books(repo.list_stories(include_trashed=True), story), books[0]) else None
     moments = chronology_moments([b for b in repo.list_stories(include_trashed=True)
                                   if b.series_id == story.series_id and b.series_number and not b.trashed_at])
     numbers = {book.id: book.series_number for book in books}
@@ -151,8 +159,14 @@ def start_memory(repo, story) -> StartMemory | None:
     for conflict in plan.conflicts:
         heads = list(conflict.values)
         # SERIES-BIBLE: a record of the world bible is always taken from the current bible.
-        winner = bible.id if bible and bible.id in heads else main.id if main and main.id in heads else max(
-            heads, key=lambda id: (id in moments, moments.get(id, (0, 0, 0)), numbers[id]))
+        if bible and bible.id in heads:
+            winner = bible.id
+        elif chosen:
+            winner = heads[-1]  # `heads` keep the order of the sources, the later book last
+        elif main and main.id in heads:
+            winner = main.id
+        else:
+            winner = max(heads, key=lambda id: (id in moments, moments.get(id, (0, 0, 0)), numbers[id]))
         decisions[conflict.key] = {'choice': winner}
         resolved.append({'key': conflict.key, 'kept_story_id': winner,
                          'dropped': [{'story_id': id, 'text': conflict.values[id]} for id in heads if id != winner]})
@@ -201,8 +215,8 @@ def is_prequel(books, story) -> bool:
     return story.id in prequel_ids(books)
 
 
-def start_sources(stories, story) -> list:
-    """The sources of a book's start memory: the main book (the nearest earlier book not in the trash that is not a
+def automatic_sources(stories, story) -> list:
+    """The sources of a book's start memory without the author's choice: the main book (the nearest earlier book not in the trash that is not a
     prequel) and the prequels not in the trash between it and the book, by number; [] outside a series or for the first
     book. Without a main book, every earlier prequel."""
     if not story.series_id or not story.series_number:
@@ -214,6 +228,36 @@ def start_sources(stories, story) -> list:
     main = next((b for b in reversed(earlier) if b.id not in prequels), None)
     floor = main.series_number if main else 0
     return ([main] if main else []) + [b for b in earlier if b.id in prequels and b.series_number > floor]
+
+
+def unavailable_sources(stories, story) -> list[dict]:
+    """SERIES-S15: the chosen books that cannot be taken now, in the order of the choice: {id, title, number, reason};
+    `reason` is 'deleted', 'outside' (left the series or became its bible), 'trashed' or 'later' (its number is no longer
+    smaller)."""
+    by_id, result = {s.id: s for s in stories}, []
+    for id in story.series_sources or []:
+        book = by_id.get(id)
+        reason = ('deleted' if book is None else
+                  'outside' if book.series_id != story.series_id or not book.series_number else
+                  'trashed' if book.trashed_at else
+                  'later' if book.series_number >= story.series_number else None)
+        if reason:
+            result.append({'id': id, 'title': book.title if book else None, 'number': book.series_number if book else None,
+                           'reason': reason})
+    return result
+
+
+def start_sources(stories, story) -> list:
+    """The books a book starts from: those the author chose that can be taken, the earlier ones first (SERIES-S15), else
+    `automatic_sources`. The order is the axis when every one of them is on it, otherwise the numbers."""
+    if story.series_sources is None:
+        return automatic_sources(stories, story)
+    lost = {item['id'] for item in unavailable_sources(stories, story)}
+    books = _series_books(stories, story)
+    chosen = [b for b in books if b.id in story.series_sources and b.id not in lost]
+    moments = chronology_moments([b for b in books if not b.trashed_at])
+    on_axis = all(b.id in moments for b in chosen)
+    return sorted(chosen, key=lambda b: (moments[b.id] if on_axis else (), b.series_number))
 
 
 def series_bible_source(stories, story):
@@ -257,7 +301,7 @@ def start_readiness(repo, series_id: str, number: int) -> SeriesStatus:
     (no book exists yet): 'first', 'no_summary' (the source has no memory summary) or 'source_finished'."""
     from types import SimpleNamespace
     candidate = SimpleNamespace(id='', series_id=series_id, series_number=number, series_bible=False,
-                                series_start_version_id=None, trashed_at=None)
+                                series_start_version_id=None, series_sources=None, trashed_at=None)
     return _snapshot_status(repo, candidate)
 
 
@@ -269,24 +313,38 @@ def _snapshot_status(repo, story) -> SeriesStatus | None:
     snapshot = None
     if story.series_start_version_id:
         snapshot = read_series_start(repo.read_text(story.series_start_version_id), story.series_start_version_id).source
-    books = snapshot_sources(repo.list_stories(include_trashed=True), story)
+    stories = repo.list_stories(include_trashed=True)
+    taken = [item['story_id'] for item in snapshot['sources']] if snapshot else []
+    lost = unavailable_sources(stories, story)
+    if lost:
+        return SeriesStatus('sources_unavailable', unavailable=lost, sources=taken, resolved=snapshot['resolved'] if snapshot else [])
+    books = snapshot_sources(stories, story)
+    independent = story.series_sources == [] and not books
+    if snapshot is None and not books:
+        return SeriesStatus('independent' if independent else 'first')
+    differ = {}
+    if snapshot and (taken != [b.id for b in books] or
+                     bool(snapshot['resolved']) and bool(snapshot.get('chosen')) != (story.series_sources is not None)):
+        by_id = {s.id: s for s in stories}
+        differ = {'sources_differ': True, 'clears': independent, 'current_numbers': [b.series_number for b in books if not b.series_bible],
+                  'taken_numbers': [by_id[id].series_number for id in taken if id in by_id and by_id[id].series_number]}
     if not books:
-        return SeriesStatus('source_changed' if snapshot else 'first')
+        return SeriesStatus('source_changed', sources=taken, **differ)
     rows, missing = _source_rows(repo, story)
     lead = missing or books[0]
     if snapshot is None:
         return SeriesStatus('no_summary' if missing else 'source_finished', lead.id, lead.series_number)
     if missing:
-        return SeriesStatus('source_changed', lead.id, lead.series_number)
+        return SeriesStatus('source_changed', lead.id, lead.series_number, **differ)
     old = {item['story_id']: item for item in snapshot['sources']}
     changed = [id for _, _, row in rows for id, value in row['card_hashes'].items()
                if row['story_id'] in old and id in old[row['story_id']]['card_hashes']
                and old[row['story_id']]['card_hashes'][id] != value]
     key = ('story_id', 'summary_version_id', 'characters_version_id')
     same = [[item.get(k) for k in key] for item in snapshot['sources']] == [[row[k] for k in key] for _, _, row in rows]
-    return SeriesStatus('fresh' if same and not changed else 'source_changed', lead.id, lead.series_number,
+    return SeriesStatus('fresh' if same and not changed and not differ else 'source_changed', lead.id, lead.series_number,
                         list(dict.fromkeys(changed)), resolved=snapshot['resolved'],
-                        sources=[item['story_id'] for item in snapshot['sources']])
+                        sources=taken, **differ)
 
 
 def chronology(books) -> tuple[list[str], list[str]]:
