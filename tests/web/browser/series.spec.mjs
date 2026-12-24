@@ -213,6 +213,29 @@ test('a snapshot without a calendar asks for one update, a moved book for anothe
   await update();
 });
 
+// SERIES-S19, S21: the cards copied from the previous book.
+test('an old copy of a card becomes the read-only part the author adds to',async({page,request})=>{
+  const {second_id}=await(await request.post('/test-series-card-layers')).json();
+  const {form,status}=await choiceForm(page,second_id);
+  await expect(status).toHaveText('знімок актуальний. Карток без позначки книги: 1. Оновіть знімок, щоб ваші відомості замінювали старі');
+  await form.getByRole('button',{name:'Оновити з попередньої книги'}).click();
+  await page.locator('dialog.app-dialog').getByRole('button',{name:'Оновити з попередньої книги'}).click();
+  await expect(status).toHaveText('знімок актуальний');
+  await page.goto(`/stories/${second_id}/characters`);
+  const card=page.locator('.character-editor fieldset').first();
+  await expect(card.locator('.character-layer')).toContainText('З книги 1, станом на її початок');
+  await expect(card.locator('.character-inherited')).toContainText('Стосунки: чужинець');
+  await expect(card.locator('textarea')).toHaveCount(0);
+  await card.getByRole('button',{name:'Додати відомість'}).click();
+  await card.locator('textarea').fill('Стосунки: друг');
+  await card.locator('select').first().selectOption('timeless');
+  await page.locator('#characters-preview').click();
+  await expect(page.locator('#characters-preview-text')).toHaveText(/— Вік: 30\s+ПОЗАЧАСОВІ ВІДОМОСТІ\s+— Стосунки: друг/);
+  await page.locator('#characters-save').click();
+  await expect(page.locator('#characters-status')).toHaveText('Відомості збережено');
+  await expect(card.locator('.character-inherited')).toContainText('Стосунки: чужинець');
+});
+
 test('a book without ticks becomes independent and loses the snapshot',async({page,request})=>{
   const {third_id}=await(await request.post('/test-series-choice')).json();
   const {form,group,status,save}=await choiceForm(page,third_id);

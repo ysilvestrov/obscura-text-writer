@@ -75,7 +75,9 @@ def _reference(view, story, scene, scenes, refs):
     from .context_labels import label
     parts = []
     if story.characters_version_id:
-        projection = project_characters(load_characters(view.read_text(story.characters_version_id)), scenes, scene.id, story.language)
+        from ..memory.series_calendar import card_calendar
+        cards = load_characters(view.read_text(story.characters_version_id))
+        projection = project_characters(cards, scenes, scene.id, story.language, card_calendar(view, story, scenes, scene, cards))
         refs.append(story.characters_version_id)
         if projection.text:
             parts.append(label('characters', story.language) + '\n' + projection.text)

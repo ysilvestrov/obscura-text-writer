@@ -176,46 +176,10 @@ NO_SOURCE = 'Попередня книга ще не має підсумку'
 SOURCES_LOST = 'Вибраних книг зараз немає серед попередніх: {names}'
 CARD_NAME_CLASH = 'Картки з тими самими іменами вже є в книзі: {names}'
 CARD_SKIPPED = 'Не додано картки, однойменні з картками книги: {names}'
-CARD_CHANGED = 'Картки змінилися в попередній книзі й не перезаписані: {names}'
+CARD_RENAMED = 'У попередній книзі змінилися імена карток, тут вони лишилися: {names}'
+CARD_RESTORED = 'Повернулися видалені тут відомості з попередньої книги: {names}'
+CARD_KEPT = 'Картки не поділено на шари: відомість без назви поля тут обмежено сценою або давню версію карток не прочитано: {names}'
 PLACES_FULL = f'У місцях уже по {ENTRIES_PER_CARD} відомостей, тож не всю обстановку додано: {{names}}'
-
-
-def _copy_cards(repo, story, view, source, refuse=True):
-    """Copy the source cards into the book: same card and entry IDs, «from scene» entries become timeless, citations move
-    onto a new source_characters version of the book. Cards already in the book by ID stay as they are; a card with the
-    name of a book card under another ID refuses the copy (`refuse`) or is skipped and named (a refresh). Returns
-    (cards version id or None, names skipped)."""
-    from ..characters.models import load_characters
-    from ..scene_description import name_key
-    if not source.characters_version_id:
-        return story.characters_version_id, []
-    cards = load_characters(view.read_text(source.characters_version_id))
-    own = load_characters(repo.read_text(story.characters_version_id)) if story.characters_version_id else []
-    own_ids = {c.id for c in own}
-    by_name = {name_key(c.name): c for c in own}
-    clash = [c.name for c in cards if c.id not in own_ids and name_key(c.name) in by_name]
-    if clash and refuse:
-        raise ValueError(CARD_NAME_CLASH.format(names=', '.join(clash)))
-    added = [c for c in cards if c.id not in own_ids and name_key(c.name) not in by_name]
-    if not added:
-        return story.characters_version_id, clash
-    quotes = list(dict.fromkeys(s.quote for c in added for e in c.entries for s in e.sources))
-    text_id = repo.save_version(story.id, None, 'source_characters', '\n'.join(quotes), []).id if quotes else None
-    copied = []
-    for c in added:
-        entries = []
-        for e in c.entries:
-            entry = json.loads(e.model_dump_json())
-            if entry['availability'] == 'from_scene':
-                entry['availability'], entry['available_from_scene_id'] = 'timeless', None
-            entry['sources'] = [{**s, 'version_id': text_id} for s in entry['sources']]
-            entries.append(entry)
-        copied.append({**json.loads(c.model_dump_json()), 'entries': entries})
-    merged = [json.loads(c.model_dump_json()) for c in own] + copied
-    load_characters(json.dumps(merged, ensure_ascii=False))
-    saved = repo.save_version(story.id, None, 'character_cards', json.dumps(merged, ensure_ascii=False), [text_id] if text_id else [])
-    repo.publish_story_material(story.id, 'characters_version_id', saved.id, repo.get_story(story.id).revision)
-    return saved.id, clash
 
 
 def take_snapshot(repo, story_id: str, expected_revision: int) -> Story:
@@ -226,12 +190,12 @@ def take_snapshot(repo, story_id: str, expected_revision: int) -> Story:
 
 def refresh_snapshot(repo, story_id: str, expected_revision: int) -> tuple[Story, list[str], dict[str, int]]:
     """«Оновити з попередньої книги»: a new snapshot from the current summary of the source. Cards: those missing by ID
-    and by name are added; same-name cards under another ID and cards changed in the source since the last snapshot are
-    named in the warnings, never overwritten. Places: missing cards and setting never given before are added. Without a
+    and by name are added, the inherited part of the others follows the source (`series_cards.inherit_cards`); same-name
+    cards under another ID and cards that need the author's look are named in the warnings. Places: missing cards and setting never given before are added. Without a
     snapshot it is the first snapshot; a book that became independent loses its snapshot (SERIES-S16). Returns the book, the warnings and the summary of the places {cards, entries,
     conflicts, scenes}."""
     from ..characters.models import load_characters
-    from ..book.series import card_hash, series_status
+    from ..book.series import series_status
     from ..memory.series_start import read_series_start
     story = repo.get_story(story_id)
     if not story.series_start_version_id:
@@ -240,17 +204,16 @@ def refresh_snapshot(repo, story_id: str, expected_revision: int) -> tuple[Story
     if series_status(repo, story).clears:
         return _drop_start(repo, story_id, expected_revision), [], {'cards': 0, 'entries': 0, 'conflicts': 0, 'scenes': 0}
     old = read_series_start(repo.read_text(story.series_start_version_id), story.series_start_version_id).source
-    old_hashes = {item['story_id']: item['card_hashes'] for item in old['sources']}
-    story, clash, sources, copied = _snapshot(repo, story_id, expected_revision, refuse=False)
-    warnings = [CARD_SKIPPED.format(names=', '.join(clash))] if clash else []
-    changed = []
-    for item in sources:
-        hashes = old_hashes.get(item['story_id'], {})
-        if item['characters_version_id']:
-            changed += [c.name for c in load_characters(repo.read_text(item['characters_version_id']))
-                        if c.id in hashes and hashes[c.id] != card_hash(c) and c.name not in changed]
-    if changed:
-        warnings.append(CARD_CHANGED.format(names=', '.join(changed)))
+    story, cards, sources, copied = _snapshot(repo, story_id, expected_revision, refuse=False)
+    old_names = {}
+    taken = {item['story_id'] for item in sources}  # a book that is no longer a source may be in the trash
+    for item in old['sources']:
+        if item['characters_version_id'] and item['story_id'] in taken:
+            old_names.update({c.id: c.name for c in load_characters(repo.read_text(item['characters_version_id']))})
+    renamed = [c.name for item in sources if item['characters_version_id']
+               for c in load_characters(repo.read_text(item['characters_version_id'])) if old_names.get(c.id, c.name) != c.name]
+    warnings = [text.format(names=', '.join(dict.fromkeys(names))) for text, names in (
+        (CARD_SKIPPED, cards.clash), (CARD_RENAMED, renamed), (CARD_RESTORED, cards.restored), (CARD_KEPT, cards.kept)) if names]
     return story, warnings + _places_full(copied), copied.summary
 
 
@@ -270,8 +233,9 @@ def _places_full(copied) -> list[str]:
 
 
 def _snapshot(repo, story_id, expected_revision, refuse):
-    from ..book.series import _series_books, calendar_fields, is_prequel, start_memory, unavailable_sources
-    from ..memory.series_start import inherit_journal, series_start_payload
+    from ..book.series import _series_books, calendar_fields, is_prequel, met_before, start_memory, unavailable_sources
+    from ..memory.series_start import inherit_journal, read_series_start, series_start_payload
+    from .series_cards import inherit_cards
     from .series_locations import copy_locations, correspondence, start_field
     story = repo.get_story(story_id)
     if story.revision != expected_revision:
@@ -288,20 +252,19 @@ def _snapshot(repo, story_id, expected_revision, refuse):
     clash = _card_clash(repo, story, memory.sources)
     if clash and refuse:  # before any copy: a refused first snapshot leaves the book's cards as they were
         raise ValueError(CARD_NAME_CLASH.format(names=', '.join(clash)))
-    cards_id = story.characters_version_id
     # A card with an ID or a name already copied is skipped, and so is a setting: books the author chose are copied from
     # the later one back, as their memory is merged, the world bible still first (SERIES-S15).
     copy_ids = [item['story_id'] for item in memory.sources]
     if story.series_sources is not None:
         bibles = [id for id in copy_ids if repo.get_story(id).series_bible]
         copy_ids = bibles + [id for id in reversed(copy_ids) if id not in bibles]
-    for id in copy_ids:
-        source = repo.get_story(id)
-        cards_id, _ = _copy_cards(repo, repo.get_story(story_id), repo.context_view(source.id), source, refuse=False)
-    fields = {'sources': memory.sources, 'resolved': memory.resolved, 'characters_version_id': cards_id}
+    before = read_series_start(repo.read_text(story.series_start_version_id), story.series_start_version_id).source['sources'] if story.series_start_version_id else []
+    cards = inherit_cards(repo, story, copy_ids, before)
+    fields = {'sources': memory.sources, 'resolved': memory.resolved, 'characters_version_id': cards.version_id}
     if story.series_sources is not None:
         fields['chosen'] = True
     fields.update(calendar_fields(repo, story, memory.journal))  # SERIES-S17
+    fields['acquaintances'] = met_before(repo, [item['story_id'] for item in memory.sources])
     if memory.sources and repo.get_story(memory.sources[0]['story_id']).series_bible:
         fields['bible_keys'] = memory.bible_keys  # SERIES-BIBLE: the records the current bible gave this snapshot
     if prequel:
@@ -319,7 +282,7 @@ def _snapshot(repo, story_id, expected_revision, refuse):
         optional = {'places': correspondence(repo, db, own, copy_ids, inherited), 'given': copied.given}
         fields.update({name: value for name, value in optional.items() if value})
         return _prequel_payload(text, inherited, decisions, fields) if prequel else series_start_payload(text, inherited, fields)
-    return _save_start(repo, story_id, None, build), clash, memory.sources, copied
+    return _save_start(repo, story_id, None, build), cards, memory.sources, copied
 
 
 def _card_clash(repo, story, sources) -> list[str]:
@@ -449,7 +412,7 @@ def save_decisions(repo, story_id: str, decisions: dict[str, str], expected_revi
               'origins': data.source.get('origins') or {key: first for key in keys}}
     if 'bible_keys' in data.source:
         fields['bible_keys'] = data.source['bible_keys']  # SERIES-BIBLE: kept, so a later «future» is still refused
-    fields.update({name: data.source[name] for name in ('places', 'given', 'chosen', 'times', 'calendar') if name in data.source})
+    fields.update({name: data.source[name] for name in ('places', 'given', 'chosen', 'times', 'calendar', 'acquaintances') if name in data.source})
     return _save_start(repo, story_id, expected_revision, lambda db: _prequel_payload(text, journal, merged, fields))
 
 

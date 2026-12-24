@@ -73,6 +73,12 @@ class SeriesCalendar:
             return None
         return self.now - book['start'] - offset
 
+    def book_elapsed(self, story_id: str) -> int | None:
+        """Days from the start of an earlier book to the scene; None when unknown or later than the scene."""
+        book = self.calendar['books'].get(story_id)
+        elapsed = self._elapsed(book, 0) if book else None
+        return elapsed if elapsed is not None and elapsed >= 0 else None
+
     def mark(self, event, language: str) -> str:
         """The mark of an inherited record with a trailing space; '' for a record without a time (the world bible)."""
         time = self.times.get(event.event_id) or self.older.get(event.source_version_id, {}).get(event.event_id)
@@ -124,6 +130,14 @@ def read_calendar(reader, story, scenes, now, snapshot_ids=()) -> SeriesCalendar
         return None
     older = {id: start_data(reader, id).source.get('times') or {} for id in snapshot_ids if id != current}
     return SeriesCalendar(data['calendar'], data.get('times') or {}, scene_offset(first_scene(scenes), now), older)
+
+
+def card_calendar(reader, story, scenes, scene, cards) -> SeriesCalendar | None:
+    """The calendar for the headings of the inherited entries (SERIES-S20): only for cards with layers, and only when
+    the request already depends on the time of its scene (`series_moment`)."""
+    if scene is None or not any(entry.inherited for card in cards for entry in card.entries):
+        return None
+    return read_calendar(reader, story, scenes, scene) if series_moment(reader, story, scenes, scene)[0] else None
 
 
 def series_moment(reader, story, scenes, scene) -> tuple[bool, int | None]:

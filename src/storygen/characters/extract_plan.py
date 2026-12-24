@@ -41,7 +41,8 @@ def _tariff(repo, settings):
 
 
 def _has_author_protagonist(cards) -> bool:
-    return any(is_protagonist_line(line) for card in cards for entry in card.entries for line in entry.text.splitlines())
+    from .layers import effective_card
+    return any(is_protagonist_line(line) for card in cards for entry in effective_card(card).entries for line in entry.text.splitlines())
 
 
 def chat_extractor(repo, story_id: str, scope: Literal['all', 'places'] = 'all'):

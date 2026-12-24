@@ -86,6 +86,7 @@ class SeriesStatus:
     current_numbers: list = field(default_factory=list)  # with sources_differ: the books a refresh would take
     calendar_differs: bool = False  # SERIES-S18: the numbers or the places of the books on the axis changed since the snapshot
     calendar_missing: bool = False  # SERIES-S18: the snapshot was taken before the calendar and a new one would date its records
+    unmarked_cards: list = field(default_factory=list)  # SERIES-S19: names of the copies made before the layers
     clears: bool = False  # SERIES-S16: a refresh removes the snapshot, the book has become independent
 
 
@@ -426,7 +427,56 @@ def _snapshot_status(repo, story) -> SeriesStatus | None:
     dated = _calendar_state(stories, story, snapshot, books)
     return SeriesStatus('fresh' if same and not changed and not differ and not dated.get('calendar_differs') else 'source_changed',
                         lead.id, lead.series_number, list(dict.fromkeys(changed)), resolved=snapshot['resolved'],
-                        sources=taken, **differ, **dated)
+                        sources=taken, unmarked_cards=_unmarked_cards(repo, story, rows), **differ, **dated)
+
+
+def _unmarked_cards(repo, story, rows) -> list[str]:
+    """SERIES-S19: cards of the book copied from a source before the layers; a refresh tells them into layers."""
+    from ..characters.models import load_characters
+    if not story.characters_version_id:
+        return []
+    given = {c.id for book, view, _ in rows if book.characters_version_id
+             for c in load_characters(view.read_text(book.characters_version_id)) if c.entries}
+    return [c.name for c in load_characters(repo.read_text(story.characters_version_id))
+            if c.id in given and c.entries and not any(e.inherited for e in c.entries)]
+
+
+def met_before(repo, sources: list[str]) -> list[dict]:
+    """SERIES-S20: whom the heroes of the source books met there, for the start snapshot: `{a, b, story_id, number, time}`
+    with `time` in days from the start of that book. What a source took from its own sources comes along; of a pair
+    met in several books the first book in the order of the sources stays."""
+    from ..characters.acquaintance import first_meetings
+    from ..characters.models import load_characters
+    from ..memory.series_calendar import first_scene, scene_offset
+    from ..memory.series_start import read_series_start
+    from .protagonists import scene_hero
+    found, seen = {}, set()
+
+    def walk(id):
+        if id in seen:
+            return
+        seen.add(id)
+        try:
+            view = repo.context_view(id)
+        except KeyError:  # deleted or in the trash: nothing to read there
+            return
+        book = view.story
+        if book.series_start_version_id:
+            start = read_series_start(view.read_text(book.series_start_version_id), book.series_start_version_id).source
+            for item in start.get('acquaintances') or []:
+                found.setdefault(frozenset((item['a'], item['b'])), item)
+            if 'acquaintances' not in start:  # a snapshot taken before them
+                for source in start['sources']:
+                    walk(source['story_id'])
+        cards = load_characters(view.read_text(book.characters_version_id)) if book.characters_version_id else []
+        scenes = view.list_scenes(id)
+        for hero in dict.fromkeys(filter(None, (scene_hero(book, cards, scenes, scene) for scene in scenes))):
+            for other, scene in first_meetings(view, scenes, hero).items():
+                found.setdefault(frozenset((hero, other)), {'a': hero, 'b': other, 'story_id': id, 'number': book.series_number,
+                                                            'time': scene_offset(first_scene(scenes), scene)})
+    for id in sources:
+        walk(id)
+    return list(found.values())
 
 
 def _calendar_state(stories, story, snapshot: dict, books) -> dict:

@@ -65,6 +65,12 @@ if(host){
     if(tag==='textarea')input.rows=12;
     input.oninput=()=>{oninput(input.value);changed()};wrapper.append(input);return wrapper;
   }
+  function layerTitle({number,revealed,later,world}){
+    if(world)return t('characters.layer_world');
+    if(number===null)return t('characters.layer_unknown');
+    if(revealed!==null)return t(later?'characters.layer_future':'characters.layer_revealed',{p0:number,p1:revealed});
+    return t(later?'characters.layer_later':'characters.layer_start',{p0:number});
+  }
   function render(){
     list.replaceChildren();
     if(!buffer.cards.length){const p=document.createElement('p');uiText(p,"textContent",()=>(t("m_4827b478b0a5")));list.append(p)}
@@ -74,6 +80,13 @@ if(host){
       if(card.id){const id=document.createElement('small');uiText(id,"textContent",()=>(t("m_acfcb2b6cf7c")+card.id));group.append(id)}
       card.entries.forEach((entry,index)=>{
         const row=document.createElement('div');row.className='character-entry';
+        if(entry.inherited){
+          const layer=document.createElement('p');layer.className='character-layer';uiText(layer,"textContent",()=>layerTitle(entry.inherited));row.append(layer);
+          // SERIES-S21: the inherited part is edited only in a book without a start snapshot.
+          if(metadata?.layers_locked){
+            const body=document.createElement('p');body.className='character-inherited';uiText(body,"textContent",()=>entry.text);row.append(body);group.append(row);return;
+          }
+        }
         row.append(field(msg("m_4c3c54c0c1d0"),entry.text,value=>{entry.text=value;split.disabled=entry.text.split(/\n\s*\n/).filter(s=>s.trim()).length<2},'textarea'));
         const availability=document.createElement('label');uiText(availability,"textContent",()=>(t("m_954be4c83b36")));const mode=document.createElement('select');
         for(const [value,text]of labelEntries({get unclassified(){return t("m_311580500a99")},get timeless(){return t("m_ecd363f9ec0c")},get from_scene(){return t("m_6a2b794f389a")}})){const opt=document.createElement('option');opt.value=value;uiText(opt,"textContent",()=>(text));mode.append(opt)}

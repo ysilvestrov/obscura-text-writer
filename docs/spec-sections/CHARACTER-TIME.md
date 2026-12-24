@@ -4,7 +4,9 @@
 Картки SHALL читатися через чисті `characters/models.py` і `projection.py`.
 CharacterRecord v2 містить schema_version=2, стабільні id/name та entries;
 entry містить id/text, availability (`unclassified`, `timeless`, `from_scene`),
-available_from_scene_id, origin (`author`, `imported`, `model`) і sources(version_id/quote).
+available_from_scene_id, origin (`author`, `imported`, `model`) і sources(version_id/quote);
+відомість, скопійована з попередньої книги серії, має ще `inherited`, і її поля можуть замінювати відомості
+автора ([SERIES-S19](SERIES-001.md#series-s19)).
 Імпортований запис MUST мати точну цитату complete source_plan/source_characters
 цього твору. Авторський запис може не мати цитати; це вказівка автора, а не
 доказ подій. Запис `model` ([CHARACTER-EXTRACT](CHARACTER-EXTRACT.md#character-extract)) не вимагає

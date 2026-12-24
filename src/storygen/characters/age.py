@@ -38,7 +38,8 @@ def scene_ages(cards,scenes,scene_id: str) -> dict[str,AgeVerdict]:
     active={scene.id:scene for scene in scenes if not scene.trashed_at}
     scene=active.get(scene_id)
     if scene is None:raise ValueError('Сцена проєкції недоступна')
-    by_id={card.id:card for card in cards}
+    from .layers import effective_card
+    by_id={card.id:effective_card(card,active,scene) for card in cards}
     result: dict[str,AgeVerdict]={}
     for character_id in scene.character_ids:
         card=by_id.get(character_id)
@@ -68,7 +69,8 @@ def later_age_scenes(cards,scenes,scene_id: str) -> dict:
     excludes the participant, since the verdict then has another cause.
     """
     active={scene.id:scene for scene in scenes if not scene.trashed_at}
-    scene=active[scene_id];by_id={card.id:card for card in cards};result={}
+    from .layers import effective_card
+    scene=active[scene_id];by_id={card.id:effective_card(card,active,scene) for card in cards};result={}
     for character_id in scene.character_ids:
         card=by_id.get(character_id);later=[]
         for entry in card.entries if card else ():
