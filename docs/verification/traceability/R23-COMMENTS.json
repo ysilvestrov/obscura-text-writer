@@ -49,6 +49,7 @@
         "tests/storage/test_comments.py::test_comments_return_with_their_text",
         "tests/storage/test_comments.py::test_a_save_on_the_new_text_does_not_carry_hidden_comments",
         "tests/storage/test_comments.py::test_a_save_without_changes_on_the_new_text_writes_no_revision",
+        "tests/storage/test_comments.py::test_dismissed_notes_on_the_new_text_and_a_save_without_changes",
         "tests/generation/test_assisted_writing.py::test_a_draft_from_the_model_starts_without_the_comments_of_the_old_one",
         "tests/generation/test_literary_book.py::test_a_copy_of_the_prose_takes_no_comments_of_a_replaced_draft"
       ]

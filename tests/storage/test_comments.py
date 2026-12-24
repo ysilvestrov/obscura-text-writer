@@ -207,3 +207,24 @@ def test_a_save_without_changes_on_the_new_text_writes_no_revision(tmp_path):
     repo.save_draft_with_comments(scene.id,'Зовсім інша сцена.','plain',repo.get_scene(scene.id).revision,1,CommentPayload(),expected_source_version_id=new.id)
     regenerated(repo,scene,'😀 Лєра дивилася вгору.')
     assert shown(repo,scene)[2:]==('Скоротити вступ.',[('note1','valid')])
+
+
+@pytest.mark.req('R23-COMMENTS')
+@pytest.mark.parametrize('new_text,kept,revision,returned',[
+    ('Лєра пішла.',['Лєра'],2,[('note1','valid')]),
+    ('Зовсім інша сцена.',[],3,[]),
+],ids=['the quote stands: nothing is written','the quote is gone: the shorter list is written'])
+def test_dismissed_notes_on_the_new_text_and_a_save_without_changes(tmp_path,new_text,kept,revision,returned):
+    repo,_,scene,version=fixture(tmp_path);text=repo.read_text(version.id)
+    mine={'id':'note1','instruction':'Моє.','anchor':{'start':7,'end':15,'source_quote':'дивилася','display_quote':'дивилася'}}
+    editors={'id':'note2','instruction':'Ім’я.','anchor':{'start':2,'end':6,'source_quote':'Лєра','display_quote':'Лєра'}}
+    own,both=payload(general='',comments=[mine]),payload(general='',comments=[mine,editors])
+    marks={'note2':[NoteMark(kind='note',key='a'*64,quote='Лєра',title='Ім’я',origin_scene_id=scene.id,reading='scene')]}
+    repo.save_draft_with_comments(scene.id,text,'plain',scene.revision,0,both,expected_source_version_id=version.id,literary=LiteraryWrite(marks=marks))
+    repo.save_draft_with_comments(scene.id,text,'plain',scene.revision,1,own,expected_source_version_id=version.id,author_save=True)
+    new=regenerated(repo,scene,new_text)
+    repo.save_draft_with_comments(scene.id,new_text,'plain',repo.get_scene(scene.id).revision,2,CommentPayload(),expected_source_version_id=new.id,author_save=True)
+    now=repo.get_comment_set(scene.id)
+    assert (now.revision,now.comments,[item.quote for item in now.dismissed])==(revision,[],kept)
+    regenerated(repo,scene,text)
+    assert shown(repo,scene)[3]==returned
