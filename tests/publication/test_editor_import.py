@@ -377,7 +377,7 @@ def test_comments_only_saves_draft_and_comments_without_attempt(tmp_path):
     assert scene.heads['prose'] == prose_head and repo.read_text(scene.heads['draft']) == TEXTS[1]
     state = repo.get_comment_state(scenes[1].id)
     notes = state['comment_set']
-    assert state['source_matches_current'] and notes.source_version_id == scene.heads['draft']
+    assert notes.source_version_id == scene.heads['draft']
     assert [(c.instruction, c.anchor.display_quote) for c in notes.comments] == [('Редактор (Редакторка): Точніше', 'сказала вона')]
     assert import_attempts(repo, story, scenes[1].id) == []
     assert repo.list_attempts(story.id) == []

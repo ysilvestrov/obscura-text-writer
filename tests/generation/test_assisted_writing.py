@@ -78,3 +78,24 @@ def test_empty_notes_and_pending_anchor_block_before_call(rewrite_case):
     empty=repo.save_draft_with_comments(scene.id,repo.read_text(source.id),'markdown',scene.revision,saved['comment_set'].revision,CommentPayload(),expected_source_version_id=source.id)['comment_set']
     changed=request.model_copy(update={'comment_set_id':empty.id,'comment_fingerprint':comment_fingerprint(empty,source)})
     with pytest.raises(ValueError,match='хоча б одну'):build_rewrite_context(repo,changed)
+
+
+@pytest.mark.req('R23-COMMENTS')
+def test_a_draft_from_the_model_starts_without_the_comments_of_the_old_one(rewrite_case):
+    from storygen.authoring.comments import comment_fingerprint
+    from storygen.domain import StageAttempt
+    from storygen.generation.dependencies import save_manual_draft
+    repo,scene,source,notes,role,request=rewrite_case
+    scene=repo.get_scene(scene.id)
+    repo.save_attempt(StageAttempt(id='new-draft',story_id=scene.story_id,scene_id=scene.id,stage='draft',state='running',partial_path='p.txt',
+        context={'story_revision':repo.get_story(scene.story_id).revision}))
+    new=repo.save_version(scene.story_id,scene.id,'draft','Вечір минув.',[],content_format='markdown')
+    assert repo.commit_stage_result('new-draft',new,scene.revision).state=='completed'
+    now=repo.get_comment_set(scene.id)
+    assert (now.id,now.revision,now.source_version_id,now.general,now.comments)==(notes.id,1,new.id,'',[])
+    with pytest.raises(ValueError,match='Додайте хоча б одну вказівку'):
+        build_rewrite_context(repo,request.model_copy(update={'source_version_id':new.id,'comment_fingerprint':comment_fingerprint(now,new)}))
+    back=save_manual_draft(repo,scene.id,repo.read_text(source.id),repo.get_scene(scene.id).revision,'markdown')
+    returned=repo.get_comment_set(scene.id)
+    context=build_rewrite_context(repo,request.model_copy(update={'source_version_id':back.id,'comment_fingerprint':comment_fingerprint(returned,back)}))
+    assert notes.comments[0].instruction in context.user_text

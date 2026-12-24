@@ -7,7 +7,7 @@
       "scope": "Notes-only/no-op retain text heads and revisions.",
       "tests": [
         "tests/storage/test_comments.py::test_notes_only_and_full_noop_preserve_text_revisions_and_dependents",
-        "tests/web/test_comments_api.py::test_comments_atomic_api_and_legacy_save_source_mismatch"
+        "tests/web/test_comments_api.py::test_comments_atomic_api_and_a_save_of_another_text_without_them"
       ]
     },
     {

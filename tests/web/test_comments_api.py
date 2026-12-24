@@ -10,7 +10,7 @@ from storygen.domain import StoryCreate,SceneCreate
 from tests.storage.test_comments import payload
 
 
-def test_comments_atomic_api_and_legacy_save_source_mismatch(tmp_path):
+def test_comments_atomic_api_and_a_save_of_another_text_without_them(tmp_path):
     app=create_app(AppSettings(data_dir=tmp_path/'data',env_file=tmp_path/'absent.env'))
     repo=app.state.repo;story=repo.create_story(StoryCreate(title='Зорі'))
     scene=repo.create_scene(story.id,SceneCreate(title='Парк'))
@@ -25,12 +25,13 @@ def test_comments_atomic_api_and_legacy_save_source_mismatch(tmp_path):
         assert result.status_code==200,result.text
         assert result.json()['version']['id']==first['version']['id']
         loaded=client.get(url).json()
-        assert loaded['source_matches_current'] and loaded['expected_comments_revision']==1
+        assert loaded['comment_set']['general']=='Скоротити вступ.' and loaded['expected_comments_revision']==1
         assert client.post(f'/api/scenes/{scene.id}/draft',json=request).status_code==409
         updated=client.post(f'/api/scenes/{scene.id}/draft',json={'text':'Інша чернетка.','expected_revision':first['scene']['revision']})
         assert updated.status_code==200
-        assert not client.get(url).json()['source_matches_current']
-        assert client.get(url).json()['comment_set']['id']==loaded['comment_set']['id']
+        hidden=client.get(url).json()
+        assert (hidden['comment_set']['id'],hidden['comment_set']['general'],hidden['comment_set']['comments'])==(loaded['comment_set']['id'],'',[])
+        assert (hidden['expected_comments_revision'],hidden['source_version_id'])==(1,updated.json()['version']['id'])
         assert client.get(url+'?material=prose').status_code==422
 
 

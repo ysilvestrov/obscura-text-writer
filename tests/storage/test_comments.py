@@ -2,8 +2,9 @@ import pytest
 
 from storygen.domain import StoryCreate,SceneCreate,RevisionConflict
 from storygen.storage.repository import Repository
+from storygen.storage.comment_store import LiteraryWrite
 from storygen.generation.dependencies import save_manual_draft
-from storygen.authoring.comments import CommentPayload,OriginSource,CommentOrigin,validate_comment_set,comment_fingerprint
+from storygen.authoring.comments import CommentPayload,NoteMark,OriginSource,CommentOrigin,validate_comment_set,comment_fingerprint
 
 
 def fixture(root):
@@ -150,3 +151,59 @@ def test_invalid_unpublished_origin_does_not_write_proof(tmp_path,monkeypatch):
     monkeypatch.setattr(repo.files,'write',lambda *args:writes.append(args))
     with pytest.raises(ValueError):save(repo,scene,version,notes)
     assert not writes
+
+
+def regenerated(repo,scene,text,format='plain'):
+    """Another draft of the scene that comes without a comment set, as from a model, the chat or Ghost Mode."""
+    return save_manual_draft(repo,scene.id,text,repo.get_scene(scene.id).revision,format)
+
+
+def shown(repo,scene):
+    notes=repo.get_comment_set(scene.id)
+    return notes.revision,notes.source_version_id,notes.general,[(c.id,c.anchor.state) for c in notes.comments]
+
+
+@pytest.mark.req('R23-COMMENTS')
+@pytest.mark.parametrize('text,format',[('Зовсім інша сцена.','plain'),('😀 Лєра дивилася вгору.','markdown')],ids=['other text','other format'])
+def test_comments_of_another_text_are_hidden_and_stay_in_the_history(tmp_path,text,format):
+    repo,_,scene,version=fixture(tmp_path)
+    first=save(repo,scene,version,payload())['comment_set']
+    new=regenerated(repo,scene,text,format)
+    assert shown(repo,scene)==(1,new.id,'',[])
+    state=repo.get_comment_state(scene.id)
+    assert (state['comment_set'],state['expected_comments_revision'],state['source_version_id'])==(repo.get_comment_set(scene.id),1,new.id)
+    assert repo.get_comment_set(scene.id,first.id)==first
+
+
+@pytest.mark.req('R23-COMMENTS')
+def test_comments_return_with_their_text(tmp_path):
+    repo,_,scene,version=fixture(tmp_path)
+    save(repo,scene,version,payload())
+    regenerated(repo,scene,'Зовсім інша сцена.')
+    back=regenerated(repo,scene,'😀 Лєра дивилася вгору.')
+    assert back.id!=version.id
+    assert shown(repo,scene)==(1,back.id,'Скоротити вступ.',[('note1','valid')])
+
+
+@pytest.mark.req('R23-COMMENTS')
+def test_a_save_on_the_new_text_does_not_carry_hidden_comments(tmp_path):
+    repo,_,scene,version=fixture(tmp_path)
+    marks={'note1':[NoteMark(kind='note',key='a'*64,quote='Лєра',title='Ім’я',origin_scene_id=scene.id,reading='scene')]}
+    repo.save_draft_with_comments(scene.id,repo.read_text(version.id),'plain',scene.revision,0,payload(),
+        expected_source_version_id=version.id,literary=LiteraryWrite(marks=marks))
+    new=regenerated(repo,scene,'Лєра пішла.')
+    saved=repo.save_draft_with_comments(scene.id,'Лєра пішла додому.','plain',repo.get_scene(scene.id).revision,1,CommentPayload(),
+        expected_source_version_id=new.id,author_save=True,closed={'note1':'invalid'})['comment_set']
+    assert (saved.revision,saved.comments,saved.dismissed,saved.closed)==(2,[],[],[])
+    regenerated(repo,scene,'😀 Лєра дивилася вгору.')
+    assert shown(repo,scene)[2:]==('',[])
+
+
+@pytest.mark.req('R23-COMMENTS')
+def test_a_save_without_changes_on_the_new_text_writes_no_revision(tmp_path):
+    repo,_,scene,version=fixture(tmp_path)
+    save(repo,scene,version,payload())
+    new=regenerated(repo,scene,'Зовсім інша сцена.')
+    repo.save_draft_with_comments(scene.id,'Зовсім інша сцена.','plain',repo.get_scene(scene.id).revision,1,CommentPayload(),expected_source_version_id=new.id)
+    regenerated(repo,scene,'😀 Лєра дивилася вгору.')
+    assert shown(repo,scene)[2:]==('Скоротити вступ.',[('note1','valid')])
