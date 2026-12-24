@@ -131,6 +131,8 @@ LABELS: dict[str, dict[str, str]] = {
     'character_layer_later': {'uk': 'СТАНОМ НА ПОЧАТОК КНИГИ {number}, ЯКА ВІДБУВАЄТЬСЯ ПІЗНІШЕ. Відомості нижче важливіші за цей опис:',
                               'en': 'AS OF THE BEGINNING OF BOOK {number}, WHICH HAPPENS LATER. The details below outweigh this description:'},
     'character_layer_revealed': {'uk': 'СТАЛО ВІДОМО В КНИЗІ {number}:', 'en': 'REVEALED IN BOOK {number}:'},
+    'character_layer_unknown': {'uk': 'З ПОПЕРЕДНЬОЇ КНИГИ. Пізніші події та відомості нижче важливіші за цей опис:',
+                                'en': 'FROM AN EARLIER BOOK. Later events and the details below outweigh this description:'},
     'character_layer_world': {'uk': 'ЗІ СВІТУ СЕРІЇ. Відомості нижче важливіші за цей опис:',
                               'en': 'FROM THE WORLD OF THE SERIES. The details below outweigh this description:'},
     'character_from_scene': {'uk': 'ДОСТУПНІ АВТОРСЬКІ ВКАЗІВКИ — НЕ ДОКАЗ МИНУЛИХ ПОДІЙ',

@@ -19,7 +19,8 @@ class CharacterCitation(DomainModel):
 class EntryLayer(DomainModel):
     """SERIES-S19: the earlier book an entry was copied from."""
     story_id: str = Field(min_length=1)
-    number: int | None = None  # None: the world bible
+    number: int | None = None  # None: the world bible, or a book whose number is no longer known
+    world: bool = False  # the world bible of the series
     revealed: int | None = None  # the scene number of that book the entry was available from
     later: bool = False  # that book happens later than this one (a prequel)
 

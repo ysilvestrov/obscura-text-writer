@@ -4,6 +4,7 @@ import re
 from dataclasses import dataclass
 
 LABEL = re.compile(r'^([^:]{2,40}):(?=\s|$)')
+PREFIX = re.compile(r'^(?:[•+>#\-—–\s]|\d+[.)]\s)+')  # list and heading markers other rules do not strip
 UNION = frozenset({'names', 'known'})  # these fields add up: an earlier name or acquaintance is never lost
 
 
@@ -21,14 +22,14 @@ def _field(line: str) -> tuple[str, str] | None:
     from .acquaintance import KNOWN, ROLE, is_protagonist_line
     from .age import AGE_LINE
     from .names import OTHER_NAMES, plain_line
-    plain = plain_line(line)
+    plain = plain_line(PREFIX.sub('', plain_line(line)).replace('_', ' ').replace('`', ''))
     match = LABEL.match(plain)
-    label = match.group(1).strip() if match else plain
+    label = plain.split(':', 1)[0].strip()
     for key, rule in (('names', OTHER_NAMES), ('known', KNOWN), ('role', ROLE), ('age', AGE_LINE)):
         if rule.match(plain):
             return key, label
-    if is_protagonist_line(line):
-        return 'role', label
+    if is_protagonist_line(plain):
+        return 'role', 'Роль у творі'  # a bare «Протагоніст» has no label of its own
     if not match:
         return None
     return ' '.join(re.sub(r'[’ʼ]', "'", label).casefold().split()), label

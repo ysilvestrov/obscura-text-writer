@@ -104,10 +104,11 @@ def test_the_headings_in_english():
     from storygen.characters.models import EntryLayer
     from storygen.characters.projection import layer_heading
     layer = {'story_id': 'x', 'number': 1}
-    assert [layer_heading(EntryLayer(**{**layer, **more}), 'en') for more in ({}, {'later': True}, {'revealed': 2}, {'number': None})] == [
+    assert [layer_heading(EntryLayer(**{**layer, **more}), 'en') for more in ({}, {'later': True}, {'revealed': 2}, {'number': None}, {'number': None, 'world': True})] == [
         'AS OF THE BEGINNING OF BOOK 1. Later events and the details below outweigh this description:',
         'AS OF THE BEGINNING OF BOOK 1, WHICH HAPPENS LATER. The details below outweigh this description:',
-        'REVEALED IN BOOK 1:', 'FROM THE WORLD OF THE SERIES. The details below outweigh this description:']
+        'REVEALED IN BOOK 1:', 'FROM AN EARLIER BOOK. Later events and the details below outweigh this description:',
+        'FROM THE WORLD OF THE SERIES. The details below outweigh this description:']
 
 
 def test_an_inherited_entry_is_not_named_as_unmarked(tmp_path):
@@ -340,3 +341,131 @@ def test_the_snapshot_keeps_whom_the_heroes_met(tmp_path):
         return read_series_start(repo.read_text(id), id).source['acquaintances']
     rows = [{'a': 'A', 'b': b, 'story_id': first.id, 'number': 1, 'time': time} for b, time in (('B', 0), ('C', 19))]
     assert met(second) == rows
+
+
+def swapped(repo, item, first, second):
+    """Book 1 becomes the last one, so its cards come back to it from book 2."""
+    from tests.series.test_series_memory import write_scene_memory
+    write_scene_memory(repo, repo.list_scenes(second.id)[0])
+    store.set_story_series(repo, first.id, item.id, 9, None, repo.get_story(first.id).revision)
+
+
+def test_a_book_does_not_inherit_its_own_entries(tmp_path):
+    repo, item, first, second = pair(tmp_path, entry('e1', 'Вік: 30'), starts=(None, None))
+    scene = repo.list_scenes(first.id)[1].id
+    others = [c.model_dump() for c in load_characters(repo.read_text(repo.get_story(first.id).characters_version_id))]
+    publish_cards(repo, first, [*others, card('C', 'Герой C', [entry('c1', 'Тло: таємниця', scene)])])
+    give(repo, first, entry('e1', 'Вік: 30'), entry('e3', 'Тло: нове'))
+    refresh(repo, second)
+    swapped(repo, item, first, second)
+    refresh(repo, first)
+    assert rows(hero(repo, first)) == [('Вік: 30', None), ('Тло: нове', None)]
+    assert [(e.text, e.available_from_scene_id, e.inherited) for e in hero(repo, first, 'C').entries] == [('Тло: таємниця', scene, None)]
+
+
+@pytest.mark.parametrize('refreshed_first', [True, False])
+def test_the_layers_do_not_depend_on_which_book_is_refreshed_first(tmp_path, refreshed_first):
+    from tests.series.test_series_memory import write_scene_memory
+    repo, item, _, second = pair(tmp_path, entry('e1', 'Вік: 30'), lambda s: entry('e2', 'Борг: сплачено', s[1].id))
+    write_scene_memory(repo, repo.list_scenes(second.id)[0])
+    old_copy(repo, second)
+    for book in [second] * refreshed_first:
+        refresh(repo, book)
+    third, _ = third_book(repo, item, 'Рік -4', (second,), ('день 1',))
+    assert rows(hero(repo, third)) == [('Вік: 30', (1, None, True)), ('Борг: сплачено', (1, 2, True))]
+    assert 'Борг' not in text(repo, third)
+
+
+def test_a_card_deleted_and_copied_again_is_the_copy(tmp_path):
+    repo, _, first, second = pair(tmp_path, entry('e1', 'Вік: 30'))
+    old_copy(repo, second)
+    publish_cards(repo, second, [])
+    again = [entry('e1', 'Вік: 31'), entry('e3', 'Тло: село')]
+    give(repo, first, *again)
+    publish_cards(repo, second, [card('A', 'Герой A', again)])
+    refresh(repo, second)
+    assert rows(hero(repo, second)) == [('Вік: 31', (1, None, False)), ('Тло: село', (1, None, False))]
+
+
+def test_a_card_saved_during_the_refresh_is_not_lost(tmp_path, monkeypatch):
+    from storygen.domain import RevisionConflict
+    from storygen.storage import series_cards
+    repo, _, first, second = pair(tmp_path, entry('e1', 'Вік: 30'))
+    give(repo, first, entry('e1', 'Вік: 31'))
+    load = series_cards._source_cards
+
+    def meanwhile(*args):
+        monkeypatch.setattr(series_cards, '_source_cards', load)
+        cards = read_character_material(repo, second.id)['cards']
+        cards[0]['entries'].append(entry(None, 'Стосунки: друг'))
+        save_character_material(repo, second.id, cards, repo.get_story(second.id).revision)
+        return load(*args)
+    monkeypatch.setattr(series_cards, '_source_cards', meanwhile)
+    with pytest.raises(RevisionConflict):
+        refresh(repo, second)
+    assert rows(hero(repo, second)) == [('Вік: 30', (1, None, False)), ('Стосунки: друг', None)]
+
+
+@pytest.mark.parametrize('line, hidden', [('Протагоніст', 'Роль у творі: —'), ('Вік:16', 'Вік: —'), ('• Стосунки: друг', 'Стосунки: —')])
+def test_a_field_removed_from_an_old_copy_stays_removed(tmp_path, line, hidden):
+    repo, _, _, second = pair(tmp_path, entry('e1', f'{line}\nТло: село'))
+    old_copy(repo, second, entry('e1', 'Тло: село'))
+    refresh(repo, second)
+    assert rows(hero(repo, second)) == [(f'{line}\nТло: село', (1, None, False)), (hidden, None)]
+    assert text(repo, second).endswith('за цей опис:\n— Тло: село')
+
+
+def test_an_edited_field_of_an_old_copy_keeps_its_untouched_namesake(tmp_path):
+    repo, _, _, second = pair(tmp_path, entry('e1', 'Стосунки: друг Б'), entry('e2', 'Стосунки: сестра В'))
+    old_copy(repo, second, entry('e1', 'Стосунки: ворог Б'), entry('e2', 'Стосунки: сестра В'))
+    refresh(repo, second)
+    assert text(repo, second).endswith('ПОЗАЧАСОВІ ВІДОМОСТІ\n— Стосунки: ворог Б\nСтосунки: сестра В')
+
+
+@pytest.mark.parametrize('lost', ['Боїться води', "Інше ім'я: Б", 'Знайомий з: В'])
+def test_text_that_cannot_stay_removed_is_told(tmp_path, lost):
+    repo, _, _, second = pair(tmp_path, entry('e1', f'Вік: 30\n\n{lost}'))
+    old_copy(repo, second, entry('e1', 'Вік: 30'))
+    assert refresh(repo, second)[1] == [store.CARD_RESTORED.format(names='Герой A')]
+
+
+def test_a_book_goes_before_the_world_it_took_the_card_from(tmp_path):
+    from storygen.domain import SceneCreate, StoryCreate
+    from tests.series.test_series_memory import write_scene_memory
+    repo = Repository(tmp_path)
+    item = store.create_series(repo, 'Сага')
+    world = store.create_bible(repo, item.id, 'Світ')
+    prose(repo, repo.create_scene(world.id, SceneCreate(title='Світ', beats='План.')), 'Світ.')
+    publish_cards(repo, world, [card('A', 'Герой A', [entry('e1', 'Стосунки: чужинець')])])
+    write_scene_memory(repo, repo.list_scenes(world.id)[0])
+    first = repo.create_story(StoryCreate(title='А'))
+    scene = repo.create_scene(first.id, SceneCreate(title='1', beats='План.', character_ids=['A']))
+    prose(repo, scene, 'Один.')
+    first = put(repo, first, item, 1)
+    cards = read_character_material(repo, first.id)['cards']
+    cards[0]['entries'].append(entry(None, 'Стосунки: друг'))
+    save_character_material(repo, first.id, cards, repo.get_story(first.id).revision)
+    write_scene_memory(repo, repo.get_scene(scene.id))
+    second = put(repo, repo.create_story(StoryCreate(title='Б')), item, 2)
+    assert [(e.text, e.inherited.world, e.inherited.number) for e in hero(repo, second).entries] == [
+        ('Стосунки: чужинець', True, None), ('Стосунки: друг', False, 1)]
+
+
+def test_a_source_that_left_the_series_is_not_the_world(tmp_path):
+    from tests.series.test_series_memory import write_scene_memory
+    repo, item, first, second = pair(tmp_path, entry('e1', 'Вік: 30'))
+    write_scene_memory(repo, repo.list_scenes(second.id)[0])
+    old_copy(repo, second)
+    store.set_story_series(repo, first.id, None, None, None, repo.get_story(first.id).revision)
+    third, _ = third_book(repo, item, None, (second,), ('день 1',))
+    assert 'СВІТУ СЕРІЇ' not in text(repo, third)
+
+
+def test_the_search_of_characters_reads_the_role_in_force(tmp_path):
+    from storygen.characters.extract_plan import _has_author_protagonist
+    repo, _, _, second = pair(tmp_path, entry('e1', 'Роль у творі: Головний герой'))
+    assert _has_author_protagonist([hero(repo, second)]) is True
+    cards = read_character_material(repo, second.id)['cards']
+    cards[0]['entries'].append(entry(None, 'Роль у творі: другорядний'))
+    save_character_material(repo, second.id, cards, repo.get_story(second.id).revision)
+    assert _has_author_protagonist([hero(repo, second)]) is False

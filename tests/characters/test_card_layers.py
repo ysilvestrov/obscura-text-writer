@@ -15,7 +15,7 @@ SCENES = [SimpleNamespace(id=f's{n}', story_id='own', position=n - 1, trashed_at
 
 
 def layer(book='one', number=1, revealed=None, later=False):
-    return {'story_id': book, 'number': number, 'revealed': revealed, 'later': later}
+    return {'story_id': book, 'number': number, 'revealed': revealed, 'later': later, 'world': False}
 
 
 def entry(id, text, inherited=None, scene=None):

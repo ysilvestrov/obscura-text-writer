@@ -65,8 +65,9 @@ if(host){
     if(tag==='textarea')input.rows=12;
     input.oninput=()=>{oninput(input.value);changed()};wrapper.append(input);return wrapper;
   }
-  function layerTitle({number,revealed,later}){
-    if(number===null)return t('characters.layer_world');
+  function layerTitle({number,revealed,later,world}){
+    if(world)return t('characters.layer_world');
+    if(number===null)return t('characters.layer_unknown');
     if(revealed!==null)return t(later?'characters.layer_future':'characters.layer_revealed',{p0:number,p1:revealed});
     return t(later?'characters.layer_later':'characters.layer_start',{p0:number});
   }

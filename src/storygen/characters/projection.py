@@ -35,7 +35,8 @@ def entry_available(entry,active_scenes,scene):
 def layer_heading(layer,language,calendar=None):
     """SERIES-S20: what an inherited entry is and how old it is; the time only from the calendar of the series."""
     from ..generation.context_labels import label
-    if layer.number is None:return label('character_layer_world',language)
+    if layer.world:return label('character_layer_world',language)
+    if layer.number is None:return label('character_layer_unknown',language)
     if layer.revealed is not None:return label('character_layer_revealed',language,number=layer.number)
     if layer.later:return label('character_layer_later',language,number=layer.number)
     from ..memory.series_calendar import elapsed_text
