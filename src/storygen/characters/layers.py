@@ -70,7 +70,7 @@ def _visible(entry, active, scene) -> bool:
     if entry.availability != 'from_scene':
         return True
     anchor = active.get(entry.available_from_scene_id) if scene is not None else None
-    return anchor is not None and anchor.position <= scene.position
+    return anchor is not None and anchor.position <= scene.position  # reading order, as projection.py
 
 
 def effective_card(card, active=None, scene=None):

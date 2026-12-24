@@ -150,7 +150,7 @@ def acquaintances(view,story,scene):
     _,warnings=protagonist(cards,active)
     hero=scene_hero(story,cards,active,scene)
     if hero is None:return Acquaintances(None,{},warnings)
-    met=first_meetings(view,[item for item in active if item.position<scene.position],hero)
+    met=first_meetings(view,[item for item in active if item.position<scene.position],hero)  # reading order: the card is revealed so too
     known={cid:past.position+1 for cid,past in met.items()}
     pre,more=pre_story_known(cards,active,scene.id,hero)
     for cid in pre:known[cid]=None
