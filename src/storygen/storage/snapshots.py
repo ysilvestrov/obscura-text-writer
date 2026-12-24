@@ -648,7 +648,8 @@ def _met_cycle(view):
     view.cycle_hits = getattr(view, 'cycle_hits', 0) + 1
 
 
-HEAD_LINK={'brief':'brief','edited':'prose','manual':'prose','memory':'memory'}
+# The kinds whose stored flag is never read as is. A series start heads no scene (None), but its flag is ignored too (#684).
+HEAD_LINK={'brief':'brief','edited':'prose','manual':'prose','memory':'memory','series_start':None}
 
 
 def _head_link(view, ref):
@@ -696,7 +697,9 @@ def _compute_freshness(view, version_id: str) -> FreshnessResult:
                 if status not in {'valid','missing'}:
                     reasons.append(DependencyChange(version_id=version_id, reason='link_'+status))
         elif baseline is None:
-            if ref.stale:
+            # A series start never changes; its replacement is the series_start selector. Older versions of the application
+            # marked it stale when the cards of the book changed (#684).
+            if ref.stale and ref.kind!='series_start':
                 reasons.append(DependencyChange(version_id=version_id, reason='legacy_stale'))
             if ref.scene_id and ref.kind in {'brief','draft','edited','manual'}:
                 from ..memory.forwarding import projection_policy

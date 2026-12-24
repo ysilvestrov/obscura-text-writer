@@ -270,7 +270,7 @@ def _snapshot(repo, story_id, expected_revision, refuse):
         optional = {'places': correspondence(repo, db, own, source_ids, inherited), 'given': copied.given}
         fields.update({name: value for name, value in optional.items() if value})
         return _prequel_payload(text, inherited, decisions, fields) if prequel else series_start_payload(text, inherited, fields)
-    return _save_start(repo, story_id, None, cards_id, build), clash, memory.sources, copied
+    return _save_start(repo, story_id, None, build), clash, memory.sources, copied
 
 
 def _card_clash(repo, story, sources) -> list[str]:
@@ -303,17 +303,17 @@ def _prequel_payload(text, journal, decisions, fields) -> str:
         'start_memory': {'text': text, 'journal': json.loads(journal.model_dump_json())}})
 
 
-def _save_start(repo, story_id, expected_revision, cards_id, build) -> Story:
+def _save_start(repo, story_id, expected_revision, build) -> Story:
     """A new series_start version of the book and the book pointing at it (CAS on the story revision when given), in one
     transaction with what `build(db)`, which gives the payload, writes: the copied places and the snapshot that remembers
-    them stand or fall together."""
+    them stand or fall together. The snapshot has no inputs: its memory does not depend on the cards of the book (#684)."""
     start = None
     try:
         with repo.write_transaction() as db:
             current = repo.story_in_transaction(db, story_id)
             if expected_revision is not None and current.revision != expected_revision:
                 raise RevisionConflict(STORY_CONFLICT)
-            start = repo.save_version_in_transaction(db, story_id, 'series_start', build(db), [cards_id] if cards_id else [])
+            start = repo.save_version_in_transaction(db, story_id, 'series_start', build(db), [])
             current = current.model_copy(update={'series_start_version_id': start.id, 'revision': current.revision + 1})
             repo._save_story(db, current)
     except BaseException:
@@ -401,8 +401,7 @@ def save_decisions(repo, story_id: str, decisions: dict[str, str], expected_revi
     if 'bible_keys' in data.source:
         fields['bible_keys'] = data.source['bible_keys']  # SERIES-BIBLE: kept, so a later «future» is still refused
     fields.update({name: data.source[name] for name in ('places', 'given') if name in data.source})  # the copied places
-    return _save_start(repo, story_id, expected_revision, fields['characters_version_id'],
-                       lambda db: _prequel_payload(text, journal, merged, fields))
+    return _save_start(repo, story_id, expected_revision, lambda db: _prequel_payload(text, journal, merged, fields))
 
 
 def take_snapshot_if_ready(repo, story_id: str) -> Story:

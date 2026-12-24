@@ -17,7 +17,7 @@ from storygen.storage import series as store
 from storygen.storage.repository import Repository
 from tests.memory.test_core_review import role, run_memory
 from tests.memory.wire_helpers import memory_answer
-from tests.series.helpers import book, finished_book, into_series, prose
+from tests.series.helpers import book, card, finished_book, into_series, prose, publish_cards
 from tests.link_helpers import approve_links
 
 
@@ -191,3 +191,30 @@ def test_statistics_accept_the_snapshot(tmp_path):
     view = repo.context_view(second.id)
     scene = view.get_scene(scene.id)
     assert memory_statistics(view, scene, scene.heads['memory'])['available']
+
+
+def test_a_brief_after_a_change_of_the_cards_becomes_the_brief_of_the_first_scene(tmp_path):
+    """#684: the snapshot does not depend on the cards of its book; write_brief expects `completed`, not `alternative`."""
+    repo, item, second, scene, cloth = second_book(tmp_path)
+    start = repo.get_story(second.id).series_start_version_id
+    publish_cards(repo, second, [card('A', 'Анна'), card('N', 'Новий')])
+    assert repo.get_version(start).stale is False
+    brief = write_brief(repo, scene)
+    assert repo.get_scene(scene.id).heads['brief'] == brief
+
+
+def test_a_snapshot_an_older_version_marked_stale_still_works(tmp_path):
+    """#684: older versions recorded the cards as an input of the snapshot, so a change of the cards marked it stale."""
+    repo, item, second, scene, cloth = second_book(tmp_path)
+    story = repo.get_story(second.id)
+    with repo.db.connection() as db:
+        db.execute('INSERT OR IGNORE INTO dependency_edges(source_id, target_id) VALUES(?, ?)',
+                   (story.characters_version_id, story.series_start_version_id))
+    publish_cards(repo, second, [card('A', 'Анна'), card('N', 'Новий')])
+    with repo.db.connection() as db:
+        payload = db.execute('SELECT payload FROM versions WHERE id=?', (story.series_start_version_id,)).fetchone()[0]
+    assert json.loads(payload)['stale'] is True
+    assert repo.get_version(story.series_start_version_id).stale is False
+    brief = write_brief(repo, scene)
+    assert repo.get_scene(scene.id).heads['brief'] == brief
+    assert repo.get_version(brief).stale is False
