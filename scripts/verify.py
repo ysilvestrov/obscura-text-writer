@@ -161,6 +161,8 @@ def run_verification(root,args,*,runner=subprocess.run,identity=None,xdist_avail
 
 
 def main(args=None):
+    for stream in (sys.stdout,sys.stderr):  # redirected output on Windows gets a legacy code page
+        if hasattr(stream,'reconfigure'):stream.reconfigure(encoding='utf-8')
     args=list(sys.argv[1:] if args is None else args)
     if args[:1]==['--']:args=args[1:]
     try:data=run_verification(ROOT,args)
