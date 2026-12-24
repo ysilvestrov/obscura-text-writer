@@ -551,7 +551,10 @@ class Repository:
         version=VersionRef(id=id,story_id=story_id,scene_id=None,kind=kind,format=format,sha256=hashlib.sha256(data).hexdigest(),
             relative_path=f"stories/{story_id}/versions/{id}.{'json' if format=='json' else 'txt'}",input_refs=input_refs)
         self.files.write(version.relative_path,data)
-        self._insert_version_row(db,version)
+        try:self._insert_version_row(db,version)
+        except BaseException:
+            self.discard_unregistered_version(version)  # the caller never gets the version to discard it
+            raise
         return version
 
     def discard_unregistered_version(self,version) -> None:

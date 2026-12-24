@@ -35,30 +35,44 @@ def source_places(db, story_id: str) -> SourcePlaces:
     return SourcePlaces(cards, current_entries(cards, heads, positions, max(positions.values(), default=-1)))
 
 
-def correspondence(db, story, source_ids: list[str], journal) -> dict[str, str]:
+def start_field(repo, story, name) -> dict:
+    """An optional field of the book's current snapshot; {} without the snapshot or the field."""
+    from ..memory.series_start import read_series_start
+    id = story.series_start_version_id
+    return read_series_start(repo.read_text(id), id).source.get(name) or {} if id else {}
+
+
+def _story(db, id: str) -> Story:
+    return Story.model_validate_json(db.execute('SELECT payload FROM stories WHERE id=?', (id,)).fetchone()[0])
+
+
+def correspondence(repo, db, story, source_ids: list[str], journal) -> dict[str, str]:
     """{card id of another book: card id of this book}: every card of the sources and every other place a record of the
     start memory names, when its card is in some book of the series (the trash too). A merged card leads where its
-    canonical card does; the card of this book may not exist yet."""
-    books = {}
-    result = {}
+    canonical card does; the card of this book may not exist yet. A place an earlier snapshot linked to a card this book
+    still has keeps it: a merge made in a source later must not part the memory from the scenes that find it."""
+    before, own = start_field(repo, story, 'places'), load_locations(db, story.id)
+    books = {id: load_locations(db, id) for id in source_ids}
+    inherited = {id: start_field(repo, _story(db, id), 'places') for id in source_ids}
 
-    def link(book_id, id):
-        if book_id not in books:
-            books[book_id] = load_locations(db, book_id)
+    def head(book_id, id):
         cards = books[book_id]
-        head = cards.get(canonical({card.id: card.merged_into for card in cards.values()}, id))
-        if head is not None:
-            result[id] = location_id(story.id, head.key)
-    for source_id in source_ids:
-        for id in load_locations(db, source_id):
-            link(source_id, id)
+        card = cards.get(canonical({c.id: c.merged_into for c in cards.values()}, id))
+        return location_id(story.id, card.key) if card else None
+
+    def through_a_source(id, key):
+        # A record of an earlier book is where the source book has it, whatever that earlier book did afterwards.
+        found = (head(source, inherited[source].get(id) or location_id(source, key)) for source in source_ids)
+        return next((here for here in found if here), None)
+    result = {id: head(source, id) for source in source_ids for id in books[source]}
     for id in dict.fromkeys(id for event in journal.events for id in event.location_ids):
-        row = db.execute('SELECT stories.payload FROM story_locations JOIN stories ON stories.id=story_locations.story_id '
-                         'WHERE story_locations.id=?', (id,)).fetchone()
-        owner = Story.model_validate_json(row[0]) if row else None
-        if id not in result and owner and owner.id != story.id and owner.series_id == story.series_id:
-            link(owner.id, id)
-    return result
+        row = db.execute('SELECT story_id FROM story_locations WHERE id=?', (id,)).fetchone()
+        owner = _story(db, row[0]) if row else None
+        if id in result or not owner or owner.id == story.id or owner.series_id != story.series_id:
+            continue
+        cards = books.setdefault(owner.id, load_locations(db, owner.id))
+        result[id] = through_a_source(id, cards[id].key) or head(owner.id, id)
+    return {id: before[id] if before.get(id) in own else here for id, here in result.items() if here}
 
 
 def _copy_missing(db, story_id: str, source: SourcePlaces, own: dict[str, StoryLocation]) -> int:
@@ -84,14 +98,16 @@ def copy_locations(db, story_id: str, source_ids: list[str], given: dict[str, li
         source = source_places(db, source_id)
         counts['cards'] += _copy_missing(db, story_id, source, load_locations(db, story_id))
         cards = load_locations(db, story_id)
-        items = []
+        items, groups = [], {}
         for id, entries in source.entries.items():
-            # Also under the cards merged into this one: a merge made in the source later must not offer them again.
-            known = [pair for member in merge_group(source.cards, id)
-                     for pair in given.get(location_id(story_id, source.cards[member].key), ())]
+            # Remembered under every card merged into this one: a merge or a split made in the source later must not
+            # offer them again.
+            group = [location_id(story_id, source.cards[member].key) for member in merge_group(source.cards, id)]
+            known = [pair for member in group for pair in given.get(member, ())]
             offered = [(e.aspect, e.text, e.text) for e in entries if [e.aspect, norm(e.text)] not in known]
             if offered:
-                items.append((location_id(story_id, source.cards[id].key), source.cards[id].path, offered))
+                items.append((group[0], source.cards[id].path, offered))
+                groups[group[0]] = group
         merge = merge_items(cards, items, positions)
         for id in sorted(merge.entries.keys() | merge.conflicts.keys()):
             card = cards[id]
@@ -103,8 +119,8 @@ def copy_locations(db, story_id: str, source_ids: list[str], given: dict[str, li
         full += [cards[canonical(merged, id)].path for id, _, _ in merge.dropped]
         for id, _, offered in items:
             pairs = [[aspect, norm(text)] for aspect, text, _ in offered if (id, aspect, text) not in merge.dropped]
-            if pairs:
-                given.setdefault(id, []).extend(pairs)
+            for member in groups[id] if pairs else ():
+                given.setdefault(member, []).extend(pairs)
     after = _shown_by_scene(db, story_id)
     counts['scenes'] = sum(after[id][0] != before[id][0] for id in after)
     return Copied(given, counts, list(dict.fromkeys(full)))

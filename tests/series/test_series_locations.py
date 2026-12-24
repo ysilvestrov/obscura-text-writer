@@ -229,6 +229,16 @@ def test_what_the_author_deleted_never_returns(tmp_path, change):
     assert [e for c in cards_of(repo, second).values() for e in c.entries] == []
 
 
+def test_what_the_author_deleted_does_not_return_after_a_split_in_the_source(tmp_path):
+    repo, item, first, scenes = first_book(tmp_path)
+    add(repo, first, 'Дім', ('furniture', 'стіл'))
+    merged_in_the_source(repo, first, None)
+    second = next_book(repo, item)
+    forget(repo, second, 'Хата', 'стіл')
+    write(repo, lambda db: places.split_location(db, first.id, location_id(first.id, 'дім')))
+    assert refresh(repo, second)[2] == summary()
+
+
 def test_a_new_entry_of_the_source_comes_with_the_next_refresh(tmp_path):
     repo, item, first, scenes = first_book(tmp_path)
     add(repo, first, 'Дім', ('furniture', 'стіл'))
@@ -304,7 +314,8 @@ def test_a_refused_first_snapshot_copies_no_place(tmp_path):
     assert (cards_of(repo, second), second.series_start_version_id) == ({}, None)
 
 
-def test_a_failed_write_leaves_no_card_no_version_and_no_file(tmp_path, monkeypatch):
+@pytest.mark.parametrize('step', ['_save_story', '_insert_version_row'])
+def test_a_failed_write_leaves_no_card_no_version_and_no_file(tmp_path, monkeypatch, step):
     repo, item, first, scenes = first_book(tmp_path)
     second = next_book(repo, item)
     add(repo, first, 'Дім', ('furniture', 'стіл'))
@@ -316,10 +327,10 @@ def test_a_failed_write_leaves_no_card_no_version_and_no_file(tmp_path, monkeypa
         return files, versions, cards_of(repo, second), repo.get_story(second.id)
     before = state()
 
-    def refuse(db, story):
+    def refuse(db, row):
         raise RuntimeError('диск')
     with monkeypatch.context() as patch:
-        patch.setattr(repo, '_save_story', refuse)
+        patch.setattr(repo, step, refuse)
         with pytest.raises(RuntimeError):
             refresh(repo, second)
     assert state() == before
@@ -424,6 +435,57 @@ def test_a_place_merged_in_the_source_leads_to_the_merge_target(tmp_path):
     assert (entries(repo, second, 'Дім'), entries(repo, second, 'Хата')) == ([], [('furniture', 'стіл')])
     assert by_place(repo, second, at(repo, second, 'Дім')) == NOT_FOUND
     assert by_place(repo, second, at(repo, second, 'Хата')) == FOUND
+
+
+def chain(tmp_path):
+    """Book 1 with a record and an entry at «Дім», and book 2 written over its snapshot."""
+    repo, item, first, scenes = first_book(tmp_path)
+    add(repo, first, 'Дім', ('furniture', 'стіл'))
+    happened(repo, first, 'Дім')
+    second = next_book(repo, item)
+    write_scene_memory(repo, repo.list_scenes(second.id)[0])
+    return repo, item, first, second
+
+
+def test_a_later_merge_in_the_first_book_does_not_reach_the_third(tmp_path):
+    repo, item, first, second = chain(tmp_path)
+    add(repo, first, 'Хата')
+    merge(repo, first, 'Дім', 'Хата')
+    third = next_book(repo, item, 3)
+    assert by_place(repo, third, at(repo, third, 'Дім')) == FOUND
+
+
+@pytest.mark.parametrize('prepare', [lambda repo, story: None, lambda repo, story: as_before(repo, story)])
+def test_a_merge_in_the_second_book_holds_for_the_records_of_the_first(tmp_path, prepare):
+    """The third book has its own card named as the merged one; with a new and an old snapshot of the second book."""
+    repo, item, first, scenes = first_book(tmp_path)
+    add(repo, first, 'Дім')
+    happened(repo, first, 'Дім')
+    second = next_book(repo, item)
+    prepare(repo, second)
+    write_scene_memory(repo, repo.list_scenes(second.id)[0])
+    add(repo, second, 'Дім', ('furniture', 'стіл'))
+    add(repo, second, 'Хата')
+    merge(repo, second, 'Дім', 'Хата')
+    third, _ = book(repo, 'Книга 3', cast=['A'])
+    add(repo, third, 'Дім')
+    third = into_series(repo, third, item.id, 3)
+    assert entries(repo, third, 'Хата') == [('furniture', 'стіл')]
+    assert by_place(repo, third, at(repo, third, 'Дім')) == NOT_FOUND
+    assert by_place(repo, third, at(repo, third, 'Хата')) == FOUND
+
+
+def test_a_merge_in_the_source_leaves_the_inherited_memory_where_it_was(tmp_path):
+    repo, item, first, scenes = first_book(tmp_path)
+    add(repo, first, 'Дім', ('furniture', 'стіл'))
+    add(repo, first, 'Хата')
+    happened(repo, first, 'Дім')
+    second = next_book(repo, item)
+    scene = at(repo, second, 'Дім')
+    merge(repo, first, 'Дім', 'Хата')
+    refresh(repo, second)
+    assert entries(repo, second, 'Дім') == [('furniture', 'стіл')]
+    assert by_place(repo, second, scene) == FOUND
 
 
 def as_before(repo, story):
