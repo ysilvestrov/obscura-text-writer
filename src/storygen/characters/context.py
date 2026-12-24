@@ -39,7 +39,9 @@ def character_material(view,story,scene):
     if story.characters_version_id:
         ref=view.get_version(story.characters_version_id)
         if ref.stale or not ref.complete:raise ValueError('Картки персонажів застаріли; перегляньте й оновіть їх')
-        projection=project_characters(load_characters(view.read_text(ref.id)),view.list_scenes(story.id),scene.id,story.language)
+        from ..memory.series_calendar import card_calendar
+        cards=load_characters(view.read_text(ref.id));scenes=view.list_scenes(story.id)
+        projection=project_characters(cards,scenes,scene.id,story.language,card_calendar(view,story,scenes,scene,cards))
         from ..generation.context_labels import label
         return (label('characters',story.language)+'\n'+projection.text if projection.text else '',projection.warnings,[ref.id])
     source=view.active_source(story.id,'source_characters')

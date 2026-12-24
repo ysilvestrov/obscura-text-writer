@@ -32,7 +32,18 @@ def entry_available(entry,active_scenes,scene):
     return anchor.position<=scene.position
 
 
-def project_characters(cards,scenes,scene_id,language='uk'):
+def layer_heading(layer,language,calendar=None):
+    """SERIES-S20: what an inherited entry is and how old it is; the time only from the calendar of the series."""
+    from ..generation.context_labels import label
+    if layer.number is None:return label('character_layer_world',language)
+    if layer.revealed is not None:return label('character_layer_revealed',language,number=layer.number)
+    if layer.later:return label('character_layer_later',language,number=layer.number)
+    from ..memory.series_calendar import elapsed_text
+    days=calendar.book_elapsed(layer.story_id) if calendar else None
+    return label('character_layer_start',language,number=layer.number,elapsed='' if days is None else f' ({elapsed_text(days,language)})')
+
+
+def project_characters(cards,scenes,scene_id,language='uk',calendar=None):
     from ..generation.context_labels import label
     from .layers import effective_card
     active={scene.id:scene for scene in scenes if not scene.trashed_at}
@@ -42,13 +53,14 @@ def project_characters(cards,scenes,scene_id,language='uk'):
     labels={key:label('character_'+key,language) for key in ('timeless','from_scene','unclassified')}
     for card in cards:
         if card.id not in scene.character_ids:continue
-        groups={key:[] for key in labels}
+        groups={key:[] for key in labels};layers={}
         for entry in effective_card(card,active,scene).entries:
             if not entry_available(entry,active,scene):
                 excluded+=1;continue
-            groups[entry.availability].append('— '+entry.text)
             included.append(entry.id)
-        body='\n\n'.join(labels[key]+'\n'+'\n'.join(lines) for key,lines in groups.items() if lines)
+            if entry.inherited:layers.setdefault(layer_heading(entry.inherited,language,calendar),[]).append('— '+entry.text);continue
+            groups[entry.availability].append('— '+entry.text)
+        body='\n\n'.join([heading+'\n'+'\n'.join(lines) for heading,lines in layers.items()]+[labels[key]+'\n'+'\n'.join(lines) for key,lines in groups.items() if lines])
         if body:
             # CHARACTER-NAMES: the name current in this scene and the earlier names available here.
             from .names import scene_name

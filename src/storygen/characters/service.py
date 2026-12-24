@@ -15,6 +15,27 @@ def _cards(view,story):
     return load_characters(view.read_text(story.characters_version_id)) if story.characters_version_id else []
 
 
+LAYER_LOCKED='Відомості з попередньої книги в картці «{name}» не редагуються: допишіть свою відомість із тим самим полем або змініть картку в попередній книзі й оновіть знімок'
+LAYER_FOREIGN='Позначку попередньої книги в картці «{name}» ставить лише оновлення з попередньої книги'
+
+
+def _with_layers(before,card,locked):
+    """SERIES-S21: the inherited entries stay as the refresh left them while the book has a start snapshot; without one
+    an entry the author changes becomes the author's own. Inherited entries come first, in their stored order."""
+    old={entry.id:entry for entry in before.entries if entry.inherited} if before else {}
+    kept,own=set(),[]
+    for entry in card.entries:
+        stored=old.get(entry.id)
+        if stored is None:
+            if entry.inherited:raise ValueError(LAYER_FOREIGN.format(name=card.name))
+            own.append(entry)
+        elif entry==stored:kept.add(entry.id)
+        elif locked:raise ValueError(LAYER_LOCKED.format(name=card.name))
+        else:own.append(entry.model_copy(update={'id':new_id(),'inherited':None,'origin':'author'}))
+    if locked and len(kept)!=len(old):raise ValueError(LAYER_LOCKED.format(name=card.name))
+    return card.model_copy(update={'entries':[entry for id,entry in old.items() if id in kept]+own}) if old else card
+
+
 def _normalize(view,story,payload):
     if not isinstance(payload,list):raise ValueError('Картки мають бути списком')
     previous={card.id:card for card in _cards(view,story)}
@@ -31,6 +52,7 @@ def _normalize(view,story,payload):
             if entry.get('id') is None:entry['id']=new_id()
             elif entry['id'] not in known:raise ValueError('Невідомий ID відомості; новий ID призначає сервер')
     cards=load_characters(json.dumps(prepared,ensure_ascii=False,allow_nan=False))
+    cards=[_with_layers(previous.get(card.id),card,bool(story.series_start_version_id)) for card in cards]
     active={scene.id for scene in view.list_scenes(story.id)}
     refs=[]
     for card in cards:
@@ -47,6 +69,12 @@ def _normalize(view,story,payload):
     return cards,list(dict.fromkeys(refs))
 
 
+def _projection(view,story,cards,scene_id):
+    from ..memory.series_calendar import card_calendar
+    scenes=view.list_scenes(story.id);scene=next((s for s in scenes if s.id==scene_id),None)
+    return project_characters(cards,scenes,scene_id,story.language,card_calendar(view,story,scenes,scene,cards))
+
+
 def read_character_material(repo,story_id,scene_id=None):
     view=repo.context_view(story_id);story=view.get_story(story_id);cards=_cards(view,story)
     source=view.active_source(story_id,'source_characters') if not story.characters_version_id else None
@@ -58,7 +86,7 @@ def read_character_material(repo,story_id,scene_id=None):
         'scenes':[{'id':s.id,'title':s.title,'position':s.position} for s in view.list_scenes(story_id)],
         'source':{'version_id':source.id,'text':view.read_text(source.id)} if source else None,'warnings':warnings}
     if scene_id:
-        projection=project_characters(cards,view.list_scenes(story_id),scene_id)
+        projection=_projection(view,story,cards,scene_id)
         result['preview']={'text':projection.text,'warnings':projection.warnings,'excluded_count':projection.excluded_count}
     return result
 
@@ -66,7 +94,7 @@ def read_character_material(repo,story_id,scene_id=None):
 def preview_character_material(repo,story_id,cards,scene_id):
     view=repo.context_view(story_id);story=view.get_story(story_id)
     normalized,_=_normalize(view,story,cards)
-    projection=project_characters(normalized,view.list_scenes(story_id),scene_id)
+    projection=_projection(view,story,normalized,scene_id)
     return {'text':projection.text,'warnings':projection.warnings+name_warnings(normalized),'excluded_count':projection.excluded_count,'revision':story.revision}
 
 

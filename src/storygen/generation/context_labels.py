@@ -126,6 +126,13 @@ LABELS: dict[str, dict[str, str]] = {
                            'en': 'Write the character names exactly as given below: the same letters in the same alphabet. '
                                  'Do not transliterate, translate or replace them with other forms. Inflect them the way the draft already does.'},
     'character_timeless': {'uk': 'ПОЗАЧАСОВІ ВІДОМОСТІ', 'en': 'TIMELESS DETAILS'},
+    'character_layer_start': {'uk': 'СТАНОМ НА ПОЧАТОК КНИГИ {number}{elapsed}. Пізніші події та відомості нижче важливіші за цей опис:',
+                              'en': 'AS OF THE BEGINNING OF BOOK {number}{elapsed}. Later events and the details below outweigh this description:'},
+    'character_layer_later': {'uk': 'СТАНОМ НА ПОЧАТОК КНИГИ {number}, ЯКА ВІДБУВАЄТЬСЯ ПІЗНІШЕ. Відомості нижче важливіші за цей опис:',
+                              'en': 'AS OF THE BEGINNING OF BOOK {number}, WHICH HAPPENS LATER. The details below outweigh this description:'},
+    'character_layer_revealed': {'uk': 'СТАЛО ВІДОМО В КНИЗІ {number}:', 'en': 'REVEALED IN BOOK {number}:'},
+    'character_layer_world': {'uk': 'ЗІ СВІТУ СЕРІЇ. Відомості нижче важливіші за цей опис:',
+                              'en': 'FROM THE WORLD OF THE SERIES. The details below outweigh this description:'},
     'character_from_scene': {'uk': 'ДОСТУПНІ АВТОРСЬКІ ВКАЗІВКИ — НЕ ДОКАЗ МИНУЛИХ ПОДІЙ',
                              'en': 'AVAILABLE AUTHOR NOTES — NOT EVIDENCE OF PAST EVENTS'},
     'character_unclassified': {'uk': 'НЕПЕРЕВІРЕНІ ЗА ЧАСОМ АВТОРСЬКІ ВІДОМОСТІ',

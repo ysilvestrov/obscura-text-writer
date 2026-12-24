@@ -211,12 +211,13 @@ def test_a_shared_card_comes_from_the_later_book(tmp_path):
     assert hero_text(repo, third) == 'Лікарка'
 
 
-def test_a_card_the_book_already_has_stays(tmp_path):
+def test_a_card_the_book_already_has_follows_the_later_book(tmp_path):
     repo, item, (first, second) = two_versions_of_a_hero(tmp_path)
     third = put(repo, book(repo, 'Книга 3')[0], item, 3, sources=[first.id])
     put(repo, third, item, 3, sources=[first.id, second.id])
-    refresh(repo, third)
     assert hero_text(repo, third) == 'Учениця'
+    refresh(repo, third)
+    assert hero_text(repo, third) == 'Лікарка'
     assert active_texts(snapshot(repo, third).journal) == ['Подія 1', 'Подія 2']
 
 
