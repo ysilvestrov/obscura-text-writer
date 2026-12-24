@@ -9,6 +9,7 @@ import json
 from ..prompt_contracts import validate_role_prompt
 from ..memory.series_start import SERIES_START_KIND
 from .context import ContextBundle, ContextOverflow, memory_projection
+from .context_labels import label
 from .literary_material import NO_TEXT, working_text
 from .literary_series import book_block, series_block
 from .prompts import default_prompt
@@ -76,16 +77,17 @@ def _system(view, story, settings, name: str):
     return prompt, view.read_text(prompt.id) if prompt else default_prompt(name, story.language)
 
 
-def chat_instructions(view, story, settings) -> str:
-    """The prompt of the role and what a chat does differently from a model. `settings` — None without a role."""
+def chat_instructions(view, story, settings, series=None) -> str:
+    """The prompt of the role and what a chat does differently from a model. `settings` — None without a role; `series` — the
+    block of the earlier books the material begins with."""
     system = _system(view, story, settings, 'literary')[1] if settings else default_prompt('literary', story.language)
-    return system + '\n\n' + FOR_CHAT[story.language]
+    return '\n'.join([system + '\n\n' + FOR_CHAT[story.language], *([label('literary_series_chat', story.language)] if series else [])])
 
 
-def chat_material(story, target, notes) -> str:
-    """The dismissed notes of the scene (`notes` — its comment set or None) and its text; no earlier scenes."""
+def chat_material(story, target, notes, series=None) -> str:
+    """The block of the earlier books, the dismissed notes of the scene (`notes` — its comment set or None) and its text; no earlier scenes."""
     labels = LABELS[story.language]
-    return '\n\n'.join([*_dismissed(labels, notes.dismissed if notes else []), labels['target'], _block(labels, target)])
+    return '\n\n'.join([*([series.text] if series else []), *_dismissed(labels, notes.dismissed if notes else []), labels['target'], _block(labels, target)])
 
 
 def _bundle(view, story, scene, settings, system, user, body, prediction, refs, fragments) -> ContextBundle:
@@ -161,7 +163,6 @@ def build_literary_context(repo, scene_id: str, settings, *, source=None, view=N
     notes = repo.get_comment_set(scene_id)
     dismissed = _dismissed(labels, notes.dismissed if notes else [])
     limit = settings.context_tokens - settings.max_output_tokens
-
     series = series_block(view, story, scene, limit=settings.max_input_chars)
 
     def request(dropped: int, mode: str):

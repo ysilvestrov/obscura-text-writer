@@ -95,7 +95,7 @@ LITERARY_PLAN_STALE = ('План літературної перевірки з�
                        'перегляд і дочекайтеся згоди')
 LITERARY_ONLY = 'reading, overview і scope=repeats задаються лише для literary'
 LITERARY_SCOPES = 'Для literary scope — all або repeats'
-LITERARY_PREVIEW = ('ready', 'scope', 'reading', 'scenes', 'skipped', 'model', 'calls', 'overview', 'cost', 'plan_fingerprint')
+LITERARY_PREVIEW = ('ready', 'scope', 'reading', 'scenes', 'skipped', 'model', 'calls', 'series', 'overview', 'cost', 'plan_fingerprint')
 FACT_PREVIEW = ('warnings', 'scenes', 'skipped', 'calls_bound', 'cost', 'measured', 'experimental', 'model', 'models', 'untagged',
                 'prompt_json', 'warning', 'limits_hint', 'plan_fingerprint')
 FACT_FINGERPRINT = 'Для запуску {action} передайте plan_fingerprint із показаного авторові перегляду (start_run без confirm)'
@@ -1896,7 +1896,7 @@ def build_server(http: httpx.Client | None, client_name: str | None = None, *, c
         скільки сцен перевірено не повністю: не кажіть «перевірено повністю», якщо їх більше за 0), для literary — блок
         literary (phase, reading, steps_pending і results — рядок на крок: scene_id, skipped — причина пропуску, retried — повтор теж не вдався, placed — скільки зауваг
         стали коментарями, repeats, dropped і repeats_dropped — понад ліміти, unplaced — зауваги без місця з причиною, scenes — куди
-        їх записано), для publication_suggest — актуальні пропозиції картки, для audit — область (audit_scope) і
+        їх записано, series: left_out — записи попередніх книг серії не вмістилися в запит), для publication_suggest — актуальні пропозиції картки, для audit — область (audit_scope) і
         checkpoint зупинки: state=needs_review і checkpoint.scene_id — сцена, де Ревізор знайшов розбіжність чи не зміг
         перевірити зв'язок; рішення ухвалює й перевірку продовжує автор у вікні Obscura. Грошей не коштує. Довгий запуск не
         чекайте в одному виклику: перевіряйте стан повторно. auto_retry_pending {scene_id, stage} — запуск чекає на

@@ -54,7 +54,7 @@ def test_a_run_needs_the_preview_the_author_saw_in_every_mode(tmp_path, mode):
     data = ok(start(server, story, scene_id=scenes[0].id))
     shown = data['preview']
     assert (data['started'], runs(app), shown['ready'], shown['calls'], shown['reading']) == (False, [], True, 2, None)
-    assert set(shown) == {'ready', 'reason', 'scope', 'reading', 'scenes', 'skipped', 'model', 'calls', 'overview', 'cost', 'plan_fingerprint', 'budget'}
+    assert set(shown) == {'ready', 'reason', 'scope', 'reading', 'scenes', 'skipped', 'model', 'calls', 'series', 'overview', 'cost', 'plan_fingerprint', 'budget'}
     started = ok(start(server, story, scene_id=scenes[0].id, confirm=True, budget_limit_usd='0.50', plan_fingerprint=shown['plan_fingerprint']))
     run = app.state.coordinator.get_run(started['run_id'])
     assert (run.origin, run.request.mode, run.request.scene_id, run.request.budget_limit_usd, run.request.literary_plan_fingerprint) == (

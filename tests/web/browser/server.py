@@ -932,8 +932,10 @@ def main():
             return dict(story_id=story.id,scene_id=scene.id,brief_id=ref.id)
 
         @app.post('/test-literary')
-        def literary_fixture():
-            """LITERARY-EDITOR: two scenes with prose and a local literary editor (neutral text, no budget)."""
+        def literary_fixture(series: bool = False, tight: bool = False):
+            """LITERARY-EDITOR: two scenes with prose and a local literary editor (neutral text, no budget).
+            `series`: the book is number 2 of a series and has the start snapshot of its finished book 1.
+            `tight`: the limit of the role has room for both scenes and not for the records of book 1."""
             from storygen.authoring.blueprints import save_role_settings
             from storygen.generation.dependencies import save_manual_prose
             from storygen.providers.models import RoleSettings,ProviderSettings
@@ -945,6 +947,22 @@ def main():
                 scene=repo.create_scene(story.id,SceneCreate(title=title,beats='Маяк'))
                 save_manual_prose(repo,scene.id,text,scene.revision)
                 ids.append(scene.id)
+            if series:
+                import uuid
+                from storygen.storage import series as store
+                from tests.series.helpers import finished_book,into_series
+                item=store.create_series(repo,f'Сага човна {uuid.uuid4().hex[:6]}')
+                into_series(repo,finished_book(repo,'Перша книга')[0],item.id,1)
+                into_series(repo,story,item.id,2)
+                store.refresh_snapshot(repo,story.id,repo.get_story(story.id).revision)
+            if tight:
+                from storygen.generation.literary_context import build_literary_context
+                from storygen.generation.literary_series import series_block
+                settings=RoleSettings(provider=ProviderSettings(model='synthetic-literary'))
+                view=repo.context_view(story.id);scene=view.get_scene(ids[1])
+                full=build_literary_context(repo,scene.id,settings)
+                size=len(full.system_text)+len(full.user_text)-len(series_block(view,view.story,scene,limit=settings.max_input_chars).text)
+                save_role_settings(repo,story.id,'literary',settings.model_copy(update={'max_input_chars':size}),repo.get_story(story.id).revision)
             return dict(story_id=story.id,first_id=ids[0],second_id=ids[1])
 
         @app.post('/test-memory-build')

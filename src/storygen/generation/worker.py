@@ -605,9 +605,10 @@ class RunCoordinator:
             result=self.run_readiness(id)
             if not result['ready']:
                 raise ValueError(result['reason'])
-            if run.request.mode=='literary':  # the consent of the resume names the model of now
-                from .literary_plan import executor_now
+            if run.request.mode=='literary':  # the consent of the resume names the model and the snapshot of now
+                from .literary_plan import executor_now,series_start_now
                 run.checkpoint['executor']=executor_now(self.repo,run.request)
+                run.checkpoint['series_start']=series_start_now(self.repo,run.request)
                 run.checkpoint.setdefault('retried',False)  # a run of an older version: the bound shown now includes the retry
             from .run_progress import extend_plan,progress_from_events,visited_scene_ids
             try:

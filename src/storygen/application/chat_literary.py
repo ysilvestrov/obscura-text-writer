@@ -9,7 +9,8 @@ from ..generation.literary_material import NO_TEXT, OUTLINE, PENDING, UNREADABLE
 from ..generation.literary_output import literary_violations, parse_literary
 from ..generation.literary_plan import BIBLE, RUNNING
 from ..generation.literary_review import apply_review
-from ..generation.literary_settings import literary_role
+from ..generation.literary_series import series_block
+from ..generation.literary_settings import INPUT_CHARS, literary_role
 from ..rating.guard import enforce_rating
 from .chat_stages import STALE_TASK, ChatStageRejected
 
@@ -34,8 +35,10 @@ def _request(repo, view, scene, notes) -> tuple:
     """(working text, instructions, material, the earlier scenes, task fingerprint)."""
     enforce_rating(view, view.story, scene, STAGE)
     target = working_text(view, scene)
-    instructions = chat_instructions(view, view.story, literary_role(repo, view.story.id))
-    material = chat_material(view.story, target, notes)
+    role = literary_role(repo, view.story.id)
+    series = series_block(view, view.story, scene, limit=role.max_input_chars if role else INPUT_CHARS)
+    instructions = chat_instructions(view, view.story, role, series)
+    material = chat_material(view.story, target, notes, series)
     before = sorted((item for item in view.list_scenes(view.story.id) if item.position < scene.position), key=lambda item: item.position)  # reading order
     earlier = [{'scene_id': text.scene_id, 'number': text.number, 'title': text.title, 'material': text.head, 'time': text.time}
                for item in before if (text := working_text(view, item))]

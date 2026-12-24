@@ -378,6 +378,42 @@
         "tests/application/test_chat_literary.py::test_a_task_stays_good_after_the_time_of_a_later_scene_changed",
         "tests/application/test_chat_literary.py::test_a_quote_of_the_time_line_is_not_a_place_in_the_scene"
       ]
+    },
+    {
+      "id": "LITERARY-EDITOR-S16",
+      "requirement": "LITERARY-EDITOR",
+      "scope": "Записи попередніх книг серії в запиті, перегляді, черзі й завданні чату",
+      "tests": [
+        "tests/series/test_literary_series.py::test_the_projection_counts_its_records",
+        "tests/series/test_literary_series.py::test_the_choices_of_a_later_scene_rule_only_the_records_of_the_series",
+        "tests/series/test_literary_series.py::test_the_calendar_of_the_whole_book",
+        "tests/series/test_literary_series.py::test_the_future_is_counted_from_the_named_scene",
+        "tests/series/test_literary_series.py::test_the_first_scene_reads_the_earlier_books",
+        "tests/series/test_literary_series.py::test_the_block_in_english",
+        "tests/series/test_literary_series.py::test_the_block_stands_after_the_beginning_two_scenes_share",
+        "tests/series/test_literary_series.py::test_the_block_does_not_need_the_memory_of_the_scenes",
+        "tests/series/test_literary_series.py::test_a_book_without_a_snapshot_has_no_block",
+        "tests/series/test_literary_series.py::test_a_snapshot_whose_records_are_all_hidden_has_no_block",
+        "tests/series/test_literary_series.py::test_a_snapshot_without_a_calendar_gives_records_without_a_time",
+        "tests/series/test_literary_series.py::test_a_short_prose_flashback_has_no_block",
+        "tests/series/test_literary_series.py::test_a_prequel_reads_its_future_without_the_rules_of_the_past",
+        "tests/series/test_literary_series.py::test_the_memory_of_dropped_scenes_has_the_records_of_the_series_once",
+        "tests/series/test_literary_series.py::test_a_record_hidden_after_the_first_kept_scene_does_not_come_back_with_the_memory",
+        "tests/series/test_literary_series.py::test_without_a_memory_of_the_dropped_scenes_the_block_stays",
+        "tests/series/test_literary_series.py::test_the_block_is_left_out_last_and_the_request_says_so",
+        "tests/series/test_literary_series.py::test_the_whole_book_reads_the_earlier_books_first",
+        "tests/series/test_literary_series.py::test_the_whole_book_has_the_heroes_of_every_scene_and_no_hidden_record",
+        "tests/series/test_literary_series.py::test_a_flashback_at_the_end_does_not_take_the_block_from_the_book",
+        "tests/series/test_literary_series.py::test_a_book_that_fits_only_without_the_block_is_read_without_it",
+        "tests/series/test_literary_series.py::test_the_task_of_a_chat_begins_with_the_block",
+        "tests/series/test_literary_series.py::test_the_task_of_a_book_without_a_snapshot_has_no_line_about_the_series",
+        "tests/series/test_literary_series.py::test_a_changed_snapshot_makes_the_task_of_a_chat_stale",
+        "tests/series/test_literary_series.py::test_the_preview_says_what_is_read_of_the_earlier_books",
+        "tests/series/test_literary_series.py::test_the_summary_says_what_was_read_of_the_earlier_books",
+        "tests/series/test_literary_series.py::test_a_snapshot_changed_in_the_queue_waits_for_a_new_consent",
+        "tests/series/test_literary_series.py::test_a_run_queued_before_the_snapshot_was_pinned_goes_on",
+        "tests/series/test_literary_series.py::test_repeats_do_not_depend_on_the_snapshot"
+      ]
     }
   ]
 }

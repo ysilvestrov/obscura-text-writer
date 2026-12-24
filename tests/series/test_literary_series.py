@@ -1,24 +1,35 @@
 """SERIES-S19: the literary editor reads the records of the earlier books of a series (neutral examples)."""
 import json
+import re
 
 import pytest
 
+from storygen.application.chat_literary import literary_result, literary_task
+from storygen.application.chat_stages import STALE_TASK
+from storygen.authoring.blueprints import save_role_settings
+from storygen.domain import RevisionConflict
 from storygen.generation.context import ContextOverflow, memory_projection
 from storygen.generation.literary_context import build_book_context, build_literary_context
+from storygen.generation.literary_plan import SERIES_CHANGED, literary_plan
 from storygen.generation.literary_series import book_block, series_block
+from storygen.generation.worker import RunCoordinator
 from storygen.memory.future import future_section
 from storygen.memory.journal import MemoryJournal, _add_event
 from storygen.memory.series_calendar import read_calendar
 from storygen.memory.series_start import start_data
+from storygen.run_models import RunRequest
+from tests.generation.test_audit_run import drive
+from tests.generation.test_literary_context import Gateway
 from tests.generation.test_literary_context import book as plain_book
 from tests.generation.test_literary_context import role
+from tests.generation.test_literary_run import NOTHING, Script
 from tests.series.helpers import memory, prose
 from tests.series.test_series_calendar import NOTE, line, prequel, projection, saga, without
 from tests.series.test_series_memory import write_brief, write_scene_memory
 
 RULES = ('Записи нижче правдиві на кінець попередніх книг. Сцени цієї книги могли змінити стан героїв (одяг, місце, речі, самопочуття, '
          'хто поруч) — це не суперечність. Зауважуй, коли {} суперечить події, факту чи строку з попередніх книг, і в коментарі '
-         'назви книгу. Не вимагай згадувати ці події й не пиши зауваг про самі записи. Цитуй лише сцени.')
+         'назви книгу. Не вимагай згадувати ці події й не пиши зауваг про самі записи. Цитуй лише сцени. Решту зауваг пиши так само докладно, як без цих записів.')
 FUTURE_RULE = 'Зауважуй, коли сцена суперечить цим записам; те, що ці події ще не сталися, — не суперечність. Цитуй лише сцени.'
 HEAD = 'ПОПЕРЕДНІ КНИГИ СЕРІЇ\n' + RULES.format('сцена для перевірки')
 BOOK_HEAD = 'ПОПЕРЕДНІ КНИГИ СЕРІЇ\n' + RULES.format('сцена')
@@ -118,7 +129,7 @@ def test_the_block_in_english(tmp_path):
                            'book may have changed the state of the heroes (clothing, place, things, health, who is near), which is no '
                            'contradiction. Note when the scene to review contradicts an event, a fact or a time from the earlier books, and '
                            'name the book in the comment. Do not ask for these events to be mentioned and write no notes about the records '
-                           'themselves. Quote only the scenes.\n\nSERIES CALENDAR — RELATIVE TO THIS SCENE\n')
+                           'themselves. Quote only the scenes. Write the other notes in as much detail as without these records.\n\nSERIES CALENDAR — RELATIVE TO THIS SCENE\n')
 
 
 def test_the_block_stands_after_the_beginning_two_scenes_share(tmp_path):
@@ -258,3 +269,99 @@ def test_a_book_that_fits_only_without_the_block_is_read_without_it(tmp_path):
     assert (short.fragments['literary_series'], short.input_refs) == ('left_out', [s.heads['prose'] for s in scenes])
     with pytest.raises(ContextOverflow):
         build_book_context(repo, c.id, role(max_input_chars=1_000))
+
+
+# --- a chat
+
+CHAT_LINE = '- На початку матеріалу — записи попередніх книг серії; самі книги читати не треба.'
+
+
+@pytest.mark.req('LITERARY-EDITOR')
+def test_the_task_of_a_chat_begins_with_the_block(tmp_path):
+    repo, _, scenes = three_scenes(tmp_path, 'Один.', 'Два.')
+    task = literary_task(repo, scenes[1].id)
+    block = block_of(build_literary_context(repo, scenes[1].id, role()))
+    assert task['material'] == f'{block}\n\n{TARGET}\n\n=== СЦЕНА 2. Сцена 2 ===\nЧас за планом: від день 11\nДва.'
+    assert task['instructions'].endswith('\n' + CHAT_LINE)
+    first = literary_task(repo, scenes[1].id, 0, 1000)
+    rest = literary_task(repo, scenes[1].id, first['next_offset'], 100_000)
+    assert (first['material'] + rest['material'], rest['next_offset']) == (task['material'], None)
+
+
+@pytest.mark.req('LITERARY-EDITOR')
+def test_the_task_of_a_book_without_a_snapshot_has_no_line_about_the_series(tmp_path):
+    repo, _, scenes = plain_book(tmp_path, 'Один.')
+    task = literary_task(repo, scenes[0].id)
+    assert task['material'].startswith(TARGET) and CHAT_LINE not in task['instructions']
+
+
+@pytest.mark.req('LITERARY-EDITOR')
+def test_a_changed_snapshot_makes_the_task_of_a_chat_stale(tmp_path):
+    repo, (_, _, c), scenes = three_scenes(tmp_path, 'Один.')
+    task = literary_task(repo, scenes[0].id)
+    without(repo, c, 'times', 'calendar')
+    with pytest.raises(RevisionConflict, match=re.escape(STALE_TASK)):
+        literary_result(repo, scenes[0].id, task['task_fingerprint'], NOTHING)
+
+
+# --- the preview, the queue and the summary
+
+def queued(tmp_path, *texts, settings=None, **request):
+    """(repo, book, scenes, worker, run, gateway): a run agreed to in its preview and not started."""
+    repo, (_, _, c), scenes = three_scenes(tmp_path, *texts)
+    save_role_settings(repo, c.id, 'literary', settings or role(), repo.get_story(c.id).revision)
+    plan = literary_plan(repo, c.id, request.get('scene_id') and scenes[0].id, scope=request.get('literary_scope', 'all'),
+                         reading=request.get('literary_reading'))
+    body = {**request, **({'scene_id': scenes[0].id} if 'scene_id' in request else {})}
+    gateway = Script(*[Gateway(NOTHING) for _ in range(4)])
+    worker = RunCoordinator(repo, gateway_factory=lambda _: gateway)
+    run = worker.enqueue(RunRequest(story_id=c.id, mode='literary', literary_plan_fingerprint=plan['plan_fingerprint'], **body), 'one')
+    return repo, c, scenes, worker, run, gateway
+
+
+@pytest.mark.req('LITERARY-EDITOR')
+def test_the_preview_says_what_is_read_of_the_earlier_books(tmp_path):
+    repo, (_, _, c), scenes = three_scenes(tmp_path, 'Один.', 'Два.', 'Три.')
+    save_role_settings(repo, c.id, 'literary', role(), repo.get_story(c.id).revision)
+    by_scenes, whole, repeats = (literary_plan(repo, c.id, **options) for options in (
+        {'reading': 'scenes', 'overview': True}, {'reading': 'book'}, {'scope': 'repeats'}))
+    assert ([row['series'] for row in by_scenes['scenes']], by_scenes['overview']['series'], by_scenes['series']) == (['block'] * 3, 'block', None)
+    assert ([row['series'] for row in whole['scenes']], whole['series']) == ([None] * 3, 'block')
+    assert ([row['series'] for row in repeats['scenes']], repeats['series']) == ([None] * 3, None)
+
+
+@pytest.mark.req('LITERARY-EDITOR')
+@pytest.mark.parametrize(('request_body', 'steps'), [({'scene_id': 'first'}, 1), ({'literary_reading': 'book'}, 1), ({'literary_reading': 'scenes'}, 2)],
+                         ids=['scene', 'book', 'scenes'])
+def test_the_summary_says_what_was_read_of_the_earlier_books(tmp_path, request_body, steps):
+    repo, _, _, worker, run, gateway = queued(tmp_path, 'Один.', 'Два.', **request_body)
+    done = drive(worker, run.id)
+    assert (done.state, [row['series'] for row in done.checkpoint['results']]) == ('completed', ['block'] * steps)
+
+
+@pytest.mark.req('LITERARY-EDITOR')
+@pytest.mark.parametrize('request_body', [{'scene_id': 'first'}, {'literary_reading': 'book'}], ids=['scene', 'book'])
+def test_a_snapshot_changed_in_the_queue_waits_for_a_new_consent(tmp_path, request_body):
+    repo, c, _, worker, run, gateway = queued(tmp_path, 'Один.', **request_body)
+    without(repo, c, 'times', 'calendar')
+    stopped = drive(worker, run.id)
+    assert (stopped.state, stopped.error, gateway.contexts) == ('failed', SERIES_CHANGED, [])
+    worker.resume(run.id)
+    assert (drive(worker, run.id).state, len(gateway.contexts)) == ('completed', 1)
+
+
+@pytest.mark.req('LITERARY-EDITOR')
+def test_a_run_queued_before_the_snapshot_was_pinned_goes_on(tmp_path):
+    repo, c, _, worker, run, gateway = queued(tmp_path, 'Один.', scene_id='first')
+    with repo.db.connection() as db:
+        db.execute("UPDATE runs SET payload=json_remove(payload,'$.checkpoint.series_start') WHERE id=?", (run.id,))
+    without(repo, c, 'times', 'calendar')
+    assert (drive(worker, run.id).state, len(gateway.contexts)) == ('completed', 1)
+
+
+@pytest.mark.req('LITERARY-EDITOR')
+def test_repeats_do_not_depend_on_the_snapshot(tmp_path):
+    repo, c, _, worker, run, gateway = queued(tmp_path, 'Один.', scene_id='first', literary_scope='repeats')
+    without(repo, c, 'times', 'calendar')
+    done = drive(worker, run.id)
+    assert (done.state, done.checkpoint['results'][0]['series'], gateway.contexts) == ('completed', None, [])

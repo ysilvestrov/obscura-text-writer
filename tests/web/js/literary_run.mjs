@@ -39,6 +39,12 @@ assert.ok(texts({...plan,cost:noSum,model:{provider:'local',model:'m'}}).some(li
 assert.deepEqual(texts({...plan,ready:false,reason:'Сцена не має тексту',scenes:[],calls:0,cost:noSum}),['Модель ролі «Літературний редактор»: openrouter / z/glm']);
 assert.deepEqual(texts({...plan,model:null,scenes:[],calls:0,cost:noSum}),[]);
 
+// The earlier books of a series: read as a block or a memory, left out, or nothing to say.
+const SERIES='Редактор читає також події попередніх книг серії.',LEFT='Події попередніх книг не вмістилися в запит.';
+const oneScene=series=>texts({...plan,scenes:[{...plan.scenes[0],series}]});
+assert.deepEqual(oneScene(null),texts(plan));
+assert.deepEqual([oneScene('block')[4],oneScene('memory')[4],oneScene('left_out')[4]],[SERIES,SERIES,LEFT]);
+
 // The summary of a finished run.
 const note=(reason,scene=null)=>({title:'<b>Зайве</b>',comment:'Навіщо?',quotes:[{scene:2,text:'Кіт спав'}],reason,scene});
 const done=results=>({phase:'done',pending:[],results});
@@ -171,6 +177,13 @@ assert.deepEqual(texts(bookPlan,false,BOOK),['Модель ролі «Літер
   'Викликів не більше 4, верхня межа ціни $0.1800, орієнтовно $0.0600.',RETRY,t('fact_run.ui.irreversible')]);
 const once=texts({...bookPlan,calls:2,reading:'book',skipped:[],scenes:bookPlan.scenes.map(row=>({...row,dropped:0}))},false,BOOK);
 assert.deepEqual([once[1],once[3]],['Сцен буде перевірено: 2, усі — одним викликом.','Зауваги попереднього прочитання всієї книги, яких ви не змінювали, буде замінено; зауваги «По сценах» лишаться.']);
+// A book by scenes counts the scenes without the earlier books; one reading of the whole book has them or not.
+const ofSeries=(value,...states)=>texts({...bookPlan,...value,scenes:bookPlan.scenes.map((row,index)=>({...row,series:states[index]??null}))},false,BOOK).filter(line=>/попередніх книг/.test(line));
+const LEFT_IN_ONE='Сцен, у запит яких не вмістилися події попередніх книг: 1.';
+assert.deepEqual(ofSeries({},'block','left_out'),[SERIES,LEFT_IN_ONE]);
+assert.deepEqual(ofSeries({},'left_out'),[LEFT_IN_ONE]);
+assert.deepEqual([ofSeries({reading:'book',series:'block'}),ofSeries({reading:'book',series:'left_out'}),ofSeries({reading:'book',series:null})],[[SERIES],[LEFT],[]]);
+assert.deepEqual(ofSeries({overview:{offered:true,included:true,reason:null,series:'left_out'}},'block','block'),[SERIES,'В огляд події попередніх книг не вмістилися.']);
 const repeatsPlan={...plan,scope:'repeats',model:null,calls:0,cost:noSum,versions:{s2:'v2'},scenes:[{scene_id:'s2',source:'draft',dropped:0}]};
 assert.deepEqual(texts(repeatsPlan),['Obscura порівняє фрази з іншими сценами книги. Модель не викликається, оплати немає.','Повтори стануть коментарями чернетки. Її текст не зміниться.',
   'Попередні коментарі про повтори, яких ви не змінювали, буде замінено; зауваги лишаться.',t('fact_run.ui.irreversible')]);
@@ -196,6 +209,8 @@ const whole={step:'book',scene_id:null,skipped:null,placed:2,dropped:0,repeats:1
   scenes:{s1:{placed:1,repeats:0,version_id:'a',created_draft:true},s3:{placed:1,repeats:1,version_id:'b',created_draft:false}}};
 assert.deepEqual(names([whole]),[{title:'Уся книга',scene_id:null,link:false,lines:['Зауваг у чернетках: 2.','Повторів у чернетках: 1.']},
   {title:'1. Перша',scene_id:'s1',link:true,lines:['Зауваг у чернетці: 1.','Чернетку створено з тексту прози.']},{title:'3. Третя',scene_id:'s3',link:true,lines:['Зауваг у чернетці: 1.','Повторів у чернетці: 1.']}]);
+// The summary names only what was left out.
+assert.deepEqual(names([{...quiet,series:'left_out'},{...quiet,scene_id:'s1',series:'block'}]).map(row=>row.lines),[['Зауваг немає.',LEFT],['Зауваг немає.']]);
 assert.deepEqual(names([{step:'book',scene_id:null,skipped:'Модель не дала відповіді'}])[0].lines,['Усю книгу не прочитано: Модель не дала відповіді']);
 assert.deepEqual(resultLines(done([quiet]),{scope:'repeats'})[0].lines.map(line=>line()),['Повторів немає.']);
 assert.equal(names([{...quiet,scene_id:'gone'},quiet])[0].title,'Сцена в кошику');

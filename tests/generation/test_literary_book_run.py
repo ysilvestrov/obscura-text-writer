@@ -112,8 +112,8 @@ def test_a_book_too_large_for_one_request_is_refused_with_advice(tmp_path):
     assert plan_of(repo, story, reading='scenes')['ready'] is True
 
 
-OFFER = {'offered': True, 'included': False, 'reason': None}
-NO_OFFER = {'offered': False, 'included': False, 'reason': None}
+OFFER = {'offered': True, 'included': False, 'reason': None, 'series': None}
+NO_OFFER = {'offered': False, 'included': False, 'reason': None, 'series': None}
 
 
 @pytest.mark.req('LITERARY-EDITOR')

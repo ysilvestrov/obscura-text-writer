@@ -17,7 +17,7 @@ from tests.web.test_fact_run_ui import run_node
 
 TOO_LARGE = f'{ContextOverflow(9000, 8000, 700, max_input_chars=600)} {literary_plan.BOOK_ADVICE}'
 SERVER_TEXTS = sorted({
-    literary_plan.PLAN_CHANGED, literary_plan.RUNNING, literary_plan.DONE, literary_plan.SCENE_CHANGED, literary_plan.BIBLE, literary_plan.MODEL_CHANGED, literary_plan.NOTHING,
+    literary_plan.PLAN_CHANGED, literary_plan.RUNNING, literary_plan.DONE, literary_plan.SCENE_CHANGED, literary_plan.BIBLE, literary_plan.MODEL_CHANGED, literary_plan.SERIES_CHANGED, literary_plan.NOTHING,
     literary_review.CHANGED, literary_material.OUTLINE, literary_material.NO_TEXT, literary_material.PENDING, literary_material.UNREADABLE, literary_settings.NO_ROLE,
     LITERARY_ONLY, LITERARY_OPTIONS, LITERARY_PLAN_REQUIRED, LITERARY_READING_ONLY, TOO_LARGE, 'Літературне редагування не завершено', *literary_output.FAILURE_MESSAGES.values()})
 

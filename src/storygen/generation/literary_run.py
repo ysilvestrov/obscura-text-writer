@@ -1,7 +1,7 @@
 """LITERARY-EDITOR: the queue run `literary` — one call per scene, one for the whole book, or repeats without a model.
 
-The checkpoint (phase `reading`) keeps the steps left (scene ids, then `book`), the versions and the executor of the preview and
-a result per step. A scene whose text is not that of the preview is not asked about. An unusable answer is asked once more
+The checkpoint (phase `reading`) keeps the steps left (scene ids, then `book`), the versions, the executor and the start snapshot of
+the preview and a result per step. A scene whose text is not that of the preview is not asked about. An unusable answer is asked once more
 (`retried` — the first step left has spent that); a second one, or a scene the author changed meanwhile, is a line of the
 summary; a provider, budget or policy failure stops the run, and a resume asks again."""
 from pydantic import ValidationError
@@ -12,7 +12,7 @@ from .extract_run import _Announced, _cancelling, _finish, _save_checkpoint
 from .literary_context import build_book_context, build_literary_context
 from .literary_material import skip_reason, working_text
 from .literary_output import LiteraryResponse
-from .literary_plan import BOOK, MODEL_CHANGED, SCENE_CHANGED, executor_of, texts_of, versions_of
+from .literary_plan import BOOK, MODEL_CHANGED, SCENE_CHANGED, SERIES_CHANGED, executor_of, series_of, texts_of, versions_of
 from .literary_review import apply_book, apply_repeats, apply_review, request_texts
 from .literary_settings import NO_ROLE, literary_role
 
@@ -51,6 +51,12 @@ def _settings(coordinator, run):
     if executor_of(settings) != run.checkpoint['executor']:  # queued behind other work; the author agreed to another price
         raise Stopped(MODEL_CHANGED)
     return settings
+
+
+def _same_series(run, story) -> None:
+    """The snapshot refreshed behind other work changes what is read and its price; a run of an older version pinned none."""
+    if 'series_start' in run.checkpoint and run.checkpoint['series_start'] != story.series_start_version_id:
+        raise Stopped(SERIES_CHANGED)
 
 
 def _ask(coordinator, run, context) -> LiteraryResponse | None:
@@ -93,6 +99,8 @@ def _scene_step(coordinator, run, scene_id) -> dict | None:
     except KeyError:  # in the trash since the preview
         return {**base, 'skipped': SCENE_CHANGED}
     view = repo.context_view(run.story_id)
+    if with_model:
+        _same_series(run, view.story)
     scene = next((item for item in view.list_scenes(run.story_id) if item.id == scene_id), None)
     source, seen = request.literary_source, run.checkpoint['versions']
     skipped = SCENE_CHANGED if scene is None else skip_reason(repo, view, scene, source)
@@ -123,7 +131,7 @@ def _scene_step(coordinator, run, scene_id) -> dict | None:
     except RevisionConflict as error:
         return {**base, 'skipped': str(error)}
     return {**base, **_line(done), 'earlier_dropped': int(context.fragments['literary_dropped']) if context else 0,
-            'created_draft': done.created_draft, 'version_id': done.version_id}
+            'series': series_of(context), 'created_draft': done.created_draft, 'version_id': done.version_id}
 
 
 def _book_step(coordinator, run) -> dict | None:
@@ -133,6 +141,7 @@ def _book_step(coordinator, run) -> dict | None:
     overview = run.checkpoint['reading'] != 'book'
     base = {'step': 'book', 'scene_id': None}
     view = repo.context_view(run.story_id)
+    _same_series(run, view.story)
     try:
         context = build_book_context(repo, run.story_id, settings, known=overview, view=view)
     except (ContextOverflow, ValueError) as error:
@@ -141,7 +150,7 @@ def _book_step(coordinator, run) -> dict | None:
     if answer is None:
         return None
     done = apply_book(repo, run.story_id, request_texts(view, texts_of(context)), answer.notes, repeats=not overview)
-    return {**base, **_line(done)}
+    return {**base, **_line(done), 'series': series_of(context)}
 
 
 def _step(coordinator, run, step) -> dict | None:

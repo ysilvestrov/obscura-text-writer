@@ -103,7 +103,8 @@ def test_the_preview_names_the_scene_the_model_and_no_price_of_a_local_model(tmp
     assert re.fullmatch('[0-9a-f]{64}', plan.pop('plan_fingerprint'))
     assert plan == {
         'ready': True, 'reason': None, 'skipped': [], 'calls': 2, 'model': {'provider': 'local', 'model': 'lit'}, 'scope': 'all', 'reading': None,
-        'overview': {'offered': False, 'included': False, 'reason': None}, 'scenes': [{'scene_id': scenes[1].id, 'source': 'prose', 'dropped': 0}],
+        'series': None, 'overview': {'offered': False, 'included': False, 'reason': None, 'series': None},
+        'scenes': [{'scene_id': scenes[1].id, 'source': 'prose', 'dropped': 0, 'series': None}],
         'versions': {scenes[0].id: scenes[0].heads['prose'], scenes[1].id: scenes[1].heads['prose']},
         'cost': {'per_call_usd': None, 'total_usd': None, 'typical_usd': None, 'reason': None}}
 
@@ -171,7 +172,7 @@ def test_a_run_writes_the_notes_and_its_summary(tmp_path):
     assert (run.state, run.error, len(gateway.contexts), quotes(repo, scenes[1])) == ('completed', None, 1, ['Кіт спав'])
     version = repo.get_scene(scenes[1].id).heads['draft']
     assert run.checkpoint == {'phase': 'done', 'pending': [], 'results': [{
-        'step': 'scene', 'scene_id': scenes[1].id, 'skipped': None, 'placed': 1, 'dropped': 0, 'repeats': 0, 'repeats_dropped': 0, 'earlier_dropped': 0, 'created_draft': True,
+        'step': 'scene', 'scene_id': scenes[1].id, 'skipped': None, 'placed': 1, 'dropped': 0, 'repeats': 0, 'repeats_dropped': 0, 'earlier_dropped': 0, 'series': None, 'created_draft': True,
         'version_id': version, 'scenes': {scenes[1].id: {'placed': 1, 'repeats': 0, 'version_id': version, 'created_draft': True}},
         'unplaced': [{'title': 'Немає', 'comment': 'Навіщо?', 'quotes': lost['quotes'], 'reason': 'not_found', 'scene': None}]}]}
 
