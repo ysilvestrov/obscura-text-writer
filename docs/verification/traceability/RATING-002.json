@@ -42,6 +42,29 @@
       "tests": [
         "tests/generation/test_content_rating_context.py::test_child_allowed_when_scene_sexual_zero"
       ]
+    },
+    {
+      "id": "RATING-002-S04",
+      "requirement": "RATING-002",
+      "scope": "Перерахунок віку з іншої книги серії: межі років, вік від сцени, спогади, невідома відстань, біблія світу, власний вік, повідомлення двома мовами, майстер. Правдивість віку й позначок часу не доводиться.",
+      "tests": [
+        "tests/series/test_series_prequel_age.py::test_an_age_of_a_later_book_is_counted_back",
+        "tests/series/test_series_prequel_age.py::test_an_unknown_distance_stops_only_a_prequel_and_a_flashback",
+        "tests/series/test_series_prequel_age.py::test_an_age_revealed_inside_a_book_counts_from_its_end",
+        "tests/series/test_series_prequel_age.py::test_the_world_bible_and_the_authors_own_age_are_not_counted_back",
+        "tests/series/test_series_prequel_age.py::test_recounted_ages_name_the_book_only_when_nothing_else_is_wrong",
+        "tests/series/test_series_prequel_age.py::test_the_distance_to_an_earlier_book",
+        "tests/series/test_series_prequel_age.py::test_a_scene_of_a_prequel_after_the_later_book_began_is_not_earlier",
+        "tests/series/test_series_prequel_age.py::test_an_ordinary_book_is_later_and_its_far_flashback_is_not",
+        "tests/series/test_series_prequel_age.py::test_a_book_off_the_axis_or_out_of_the_series_has_no_distance",
+        "tests/series/test_series_prequel_age.py::test_a_book_without_an_inherited_age_does_not_read_the_calendar",
+        "tests/series/test_series_prequel_age.py::test_a_prequel_stops_a_sexual_scene_and_names_the_book",
+        "tests/series/test_series_prequel_age.py::test_the_authors_own_age_lets_the_prequel_scene_through",
+        "tests/series/test_series_prequel_age.py::test_a_near_prequel_and_a_scene_without_sexual_content_are_not_stopped",
+        "tests/series/test_series_prequel_age.py::test_the_list_keeps_each_characters_own_reason",
+        "tests/series/test_series_prequel_age.py::test_a_layer_without_a_number_has_its_own_words",
+        "tests/series/test_series_prequel_age.py::test_the_wizard_asks_for_the_age_and_takes_the_answer"
+      ]
     }
   ]
 }

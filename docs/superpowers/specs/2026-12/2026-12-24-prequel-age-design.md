@@ -1,7 +1,7 @@
 # Вік героя в приквелі
 
 Дата: 2026-12-24
-Статус: чекає на затвердження
+Статус: затверджено 2026-12-24
 Spec-review: codex/gpt-6.1-sol @ ed3fd56 (author: claude) — 3 findings: 2 fixed, 1 rejected
 Issue: [#694](https://github.com/ysilvestrov/obscura-text-writer/issues/694)
 

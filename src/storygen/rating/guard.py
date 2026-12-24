@@ -1,5 +1,5 @@
 """Minors safeguard checked before every generation request; raises author-facing ValueError."""
-from ..characters.age import later_age_scenes, scene_ages
+from ..characters.age import later_age_scenes, recounted_ages, scene_ages
 from ..characters.models import load_characters
 from .. import build_edition
 from .instructions import AXIS_NAMES
@@ -16,6 +16,10 @@ PARTICIPANTS=('Генерацію заблоковано: сцена має ре
 MINOR='персонаж «{name}» молодший за 18'
 UNKNOWN='персонаж «{name}» не має вказаного віку'
 LATER='вік персонажа «{name}» указано лише у відомості, доступній від сцени {number} «{title}» (перевірте «Першу сцену доступності»)'
+SERIES=('вік персонажа «{name}» записано в книзі {number}, і календар серії не підтверджує, що під час цієї сцени персонаж уже '
+    'дорослий: допишіть вік на час сцени')
+SERIES_UNNUMBERED=('вік персонажа «{name}» записано в іншій книзі серії, і календар серії не підтверджує, що під час цієї сцени '
+    'персонаж уже дорослий: допишіть вік на час сцени')
 MORE='і ще {k}'
 EDITION_LIMIT=('Генерацію заблоковано: рейтинг «{axis}» тут {n}, а в цьому виданні Obscura найвищий дозволений рівень — {max}. '
     'Знизьте рейтинг сцени або твору.')
@@ -51,11 +55,17 @@ def enforce_rating(view,story,scene,stage: str) -> None:
     cards=load_characters(view.read_text(story.characters_version_id))
     names={card.id:card.name for card in cards}
     scenes=view.list_scenes(story.id)
-    ages=scene_ages(cards,scenes,scene.id);later=later_age_scenes(cards,scenes,scene.id)
+    from ..memory.series_calendar import age_distances
+    before=age_distances(view,story,scenes,scene,cards)
+    ages=scene_ages(cards,scenes,scene.id,before);later=later_age_scenes(cards,scenes,scene.id)
+    recounted=recounted_ages(cards,scenes,scene.id,before)
     def item(id,verdict):
         if verdict=='minor':return MINOR.format(name=names.get(id,id))
         # Scene numbers are 1-based in the interface (position + 1).
         if id in later:return LATER.format(name=names.get(id,id),number=later[id].position+1,title=later[id].title)
+        if id in recounted:
+            number=recounted[id].number
+            return SERIES_UNNUMBERED.format(name=names[id]) if number is None else SERIES.format(name=names[id],number=number)
         return UNKNOWN.format(name=names.get(id,id))
     items=[item(id,verdict) for id,verdict in ages.items() if verdict!='adult']
     if not items:return

@@ -11,7 +11,7 @@ from storygen.characters.models import CharacterEntry, load_characters
 from storygen.characters.names import card_names, scene_name
 from storygen.characters.projection import project_characters
 
-SCENES = [SimpleNamespace(id=f's{n}', story_id='own', position=n - 1, trashed_at=None, character_ids=['A', 'B']) for n in (1, 2, 3)]
+SCENES = [SimpleNamespace(id=f's{n}', story_id='own', position=n - 1, trashed_at=None, character_ids=['A', 'B'], beats='') for n in (1, 2, 3)]
 
 
 def layer(book='one', number=1, revealed=None, later=False):
