@@ -34,6 +34,7 @@ def entry_available(entry,active_scenes,scene):
 
 def project_characters(cards,scenes,scene_id,language='uk'):
     from ..generation.context_labels import label
+    from .layers import effective_card
     active={scene.id:scene for scene in scenes if not scene.trashed_at}
     scene=active.get(scene_id)
     if scene is None:raise ValueError('Сцена проєкції недоступна')
@@ -42,7 +43,7 @@ def project_characters(cards,scenes,scene_id,language='uk'):
     for card in cards:
         if card.id not in scene.character_ids:continue
         groups={key:[] for key in labels}
-        for entry in card.entries:
+        for entry in effective_card(card,active,scene).entries:
             if not entry_available(entry,active,scene):
                 excluded+=1;continue
             groups[entry.availability].append('— '+entry.text)

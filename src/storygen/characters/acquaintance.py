@@ -33,7 +33,8 @@ def known_names_line(line):
 
 
 def protagonist(cards,scenes):
-    marked=[card.id for card in cards if any(is_protagonist_line(line) for entry in card.entries for line in entry.text.splitlines())]
+    from .layers import effective_card
+    marked=[card.id for card in cards if any(is_protagonist_line(line) for entry in effective_card(card).entries for line in entry.text.splitlines())]
     if marked:return marked[0],([DUPLICATE_PROTAGONIST_WARNING] if len(marked)>1 else [])
     for scene in sorted((scene for scene in scenes if not scene.trashed_at),key=lambda scene:scene.position):
         if scene.character_ids:return scene.character_ids[0],[]
@@ -44,9 +45,10 @@ def pre_story_known(cards,scenes,scene_id,hero_id):
     active={scene.id:scene for scene in scenes if not scene.trashed_at}
     scene=active.get(scene_id)
     if scene is None:raise ValueError('Сцена недоступна')
+    from .layers import effective_card
     known=set();warnings=[];reported=set()
     for card in cards:
-        for entry in card.entries:
+        for entry in effective_card(card,active,scene).entries:
             marked=[names for names in map(known_names_line,entry.text.splitlines()) if names]
             if not marked or not entry_available(entry,active,scene):continue
             for names in marked:

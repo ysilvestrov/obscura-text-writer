@@ -2,7 +2,7 @@
 import hashlib
 import json
 from typing import Literal
-from pydantic import Field,model_validator
+from pydantic import Field,model_serializer,model_validator
 from ..domain import DomainModel
 
 
@@ -16,6 +16,14 @@ class CharacterCitation(DomainModel):
         return self
 
 
+class EntryLayer(DomainModel):
+    """SERIES-S19: the earlier book an entry was copied from."""
+    story_id: str = Field(min_length=1)
+    number: int | None = None  # None: the world bible
+    revealed: int | None = None  # the scene number of that book the entry was available from
+    later: bool = False  # that book happens later than this one (a prequel)
+
+
 class CharacterEntry(DomainModel):
     id: str = Field(min_length=1)
     text: str = Field(min_length=1)
@@ -23,6 +31,14 @@ class CharacterEntry(DomainModel):
     available_from_scene_id: str | None = None
     origin: Literal['imported','author','model']
     sources: list[CharacterCitation] = Field(default_factory=list)
+    inherited: EntryLayer | None = None
+
+    @model_serializer(mode='wrap')
+    def without_empty_layer(self,handler):
+        # The bytes and the hashes of a card without layers stay as they were.
+        data=handler(self)
+        if data.get('inherited') is None:data.pop('inherited',None)
+        return data
 
     @model_validator(mode='after')
     def valid_entry(self):
