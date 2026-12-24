@@ -1,9 +1,10 @@
 """SERIES (locations): the places of the source books in a start snapshot. The snapshot copies the cards that are missing
 and offers the setting in force at the end of each source; what was offered once is remembered in the snapshot's `given`,
-so an entry the author deleted or changed never comes back. Everything here runs on the caller's write transaction."""
+so an entry the author deleted or changed never comes back. The records of the start memory keep the ids of the places
+they were written with; the snapshot's `places` says which place of this book each of them is. Everything here runs on the caller's write transaction."""
 from dataclasses import dataclass
 
-from ..domain import Scene, now
+from ..domain import Scene, Story, now
 from ..location_entries import LocationEntry, current_entries, merge_group, norm
 from ..locations import canonical, location_id
 from ..locations_import import merge_items
@@ -32,6 +33,32 @@ def source_places(db, story_id: str) -> SourcePlaces:
     cards, positions = load_locations(db, story_id), _positions(db, story_id)
     heads = [card.id for card in cards.values() if not card.merged_into]
     return SourcePlaces(cards, current_entries(cards, heads, positions, max(positions.values(), default=-1)))
+
+
+def correspondence(db, story, source_ids: list[str], journal) -> dict[str, str]:
+    """{card id of another book: card id of this book}: every card of the sources and every other place a record of the
+    start memory names, when its card is in some book of the series (the trash too). A merged card leads where its
+    canonical card does; the card of this book may not exist yet."""
+    books = {}
+    result = {}
+
+    def link(book_id, id):
+        if book_id not in books:
+            books[book_id] = load_locations(db, book_id)
+        cards = books[book_id]
+        head = cards.get(canonical({card.id: card.merged_into for card in cards.values()}, id))
+        if head is not None:
+            result[id] = location_id(story.id, head.key)
+    for source_id in source_ids:
+        for id in load_locations(db, source_id):
+            link(source_id, id)
+    for id in dict.fromkeys(id for event in journal.events for id in event.location_ids):
+        row = db.execute('SELECT stories.payload FROM story_locations JOIN stories ON stories.id=story_locations.story_id '
+                         'WHERE story_locations.id=?', (id,)).fetchone()
+        owner = Story.model_validate_json(row[0]) if row else None
+        if id not in result and owner and owner.id != story.id and owner.series_id == story.series_id:
+            link(owner.id, id)
+    return result
 
 
 def _copy_missing(db, story_id: str, source: SourcePlaces, own: dict[str, StoryLocation]) -> int:

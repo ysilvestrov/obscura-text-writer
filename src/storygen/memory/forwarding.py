@@ -105,7 +105,7 @@ def memory_view_from_view(view,scene_id,fact_rows=True):
     story=view.get_story(scene.story_id);marks=story.memory_kind_overrides;tracked=tracked_ids(view,story,scene)
     from ..locations import canonical
     from ..storage.locations import view_locations
-    cards=view_locations(view);merged={c.id:c.merged_into for c in cards.values()}
+    cards=view_locations(view);merged={**view.location_aliases,**{c.id:c.merged_into for c in cards.values()}}
     def places(ids):  # MEMORY-LOCATIONS-S07: paths of the record's cards, merged cards as their target
         return [cards[id].path for id in dict.fromkeys(canonical(merged,id) for id in ids) if id in cards]
     # MEMORY-ENTITIES-S04: participants by the name current in the scene; a card that is gone is skipped.

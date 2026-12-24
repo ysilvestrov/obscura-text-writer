@@ -384,9 +384,12 @@ def view_locations(view) -> dict[str,StoryLocation]:
     return view.locations
 
 
-def scene_neighbourhood(cards: dict[str,StoryLocation], location_ids) -> list[str]:
+def scene_neighbourhood(cards: dict[str,StoryLocation], location_ids, aliases=None) -> list[str]:
+    """`aliases` (SERIES, `ContextView.location_aliases`): foreign place ids of inherited records, each merged into its
+    place of this book."""
     from ..locations import neighbourhood
-    return neighbourhood({id:place(c) for id,c in cards.items()},location_ids)
+    places={id:Place(id,None,target) for id,target in (aliases or {}).items()}
+    return neighbourhood({**places,**{id:place(c) for id,c in cards.items()}},location_ids)
 
 
 def scene_cards(cards: dict[str,StoryLocation], location_ids) -> list[str]:

@@ -19,7 +19,7 @@ LOCATION_CONTEXT_SCOPES = frozenset({'brief', 'draft', 'prose_edit', 'author_rew
 
 def location_selectors(view, scene, scope, select):
     from .locations import entries_value, scene_entry_rows, scene_neighbourhood, view_locations
-    near=scene_neighbourhood(view_locations(view),scene.location_ids)
+    near=scene_neighbourhood(view_locations(view),scene.location_ids,view.location_aliases)
     if near:select('scene',scene.id,'location_neighbourhood',near)
     shown=entries_value(scene_entry_rows(view,scene)) if scope in LOCATION_CONTEXT_SCOPES else {}
     if shown:select('scene',scene.id,'location_entries',shown)  # path -> sorted [aspect, text]
@@ -29,7 +29,7 @@ def location_value(view, owner, field):
     from .locations import entries_value, scene_entry_rows, scene_neighbourhood, view_locations
     scene=view.peek_scene(owner)
     if field=='location_ids':return list(scene.location_ids)
-    if field=='location_neighbourhood':return scene_neighbourhood(view_locations(view),scene.location_ids)
+    if field=='location_neighbourhood':return scene_neighbourhood(view_locations(view),scene.location_ids,view.location_aliases)
     return entries_value(scene_entry_rows(view,scene))
 
 

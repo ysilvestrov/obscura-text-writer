@@ -235,7 +235,7 @@ def _places_full(copied) -> list[str]:
 def _snapshot(repo, story_id, expected_revision, refuse):
     from ..book.series import _series_books, is_prequel, start_memory
     from ..memory.series_start import inherit_journal, series_start_payload
-    from .series_locations import copy_locations
+    from .series_locations import copy_locations, correspondence
     story = repo.get_story(story_id)
     if story.revision != expected_revision:
         raise RevisionConflict(STORY_CONFLICT)
@@ -265,10 +265,10 @@ def _snapshot(repo, story_id, expected_revision, refuse):
 
     def build(db) -> str:
         nonlocal copied
-        given = _start_field(repo, repo.story_in_transaction(db, story_id), 'given')
-        copied = copy_locations(db, story_id, [item['story_id'] for item in memory.sources], given)
-        if copied.given:
-            fields['given'] = copied.given
+        own, source_ids = repo.story_in_transaction(db, story_id), [item['story_id'] for item in memory.sources]
+        copied = copy_locations(db, story_id, source_ids, _start_field(repo, own, 'given'))
+        optional = {'places': correspondence(db, own, source_ids, inherited), 'given': copied.given}
+        fields.update({name: value for name, value in optional.items() if value})
         return _prequel_payload(text, inherited, decisions, fields) if prequel else series_start_payload(text, inherited, fields)
     return _save_start(repo, story_id, None, cards_id, build), clash, memory.sources, copied
 

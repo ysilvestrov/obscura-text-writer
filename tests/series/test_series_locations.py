@@ -1,5 +1,7 @@
 """SERIES-S13, SERIES-S14: the start snapshot copies the places of its source books and links the inherited memory to
 them (neutral examples)."""
+import json
+
 import pytest
 
 from storygen.book.series import series_status
@@ -7,16 +9,25 @@ from storygen.domain import SceneCreate
 from storygen.location_entries import EntrySource, LocationEntry
 from storygen.locations import location_id
 from storygen.locations_import import merge_items
+from storygen.memory.carry import carry_journal
+from storygen.memory.forwarding import memory_view
+from storygen.memory.journal import MemoryJournal, _add_event, _change_event, load_memory, replay_memory
+from storygen.memory.projection import memory_items
+from storygen.memory.selection import SelectionInput, classify
 from storygen.memory.series_start import read_series_start
+from storygen.generation.context import memory_projection, scene_place
+from storygen.generation.dependencies import save_manual_draft, save_manual_prose
 from storygen.storage import locations as places
 from storygen.storage import series as store
 from storygen.storage.integrity import check_integrity
 from storygen.storage.locations import StoryLocation
+from storygen.storage.memory_entities import entity_resolver
 from storygen.storage.repository import Repository
-from tests.series.helpers import book, card, finished_book, into_series, publish_cards
+from tests.link_helpers import approve_links
+from tests.series.helpers import book, card, finished_book, into_series, memory, publish_cards
 from tests.series.test_series_bible_snapshot import write_bible
 from tests.series.test_series_decisions import setup as prequel_book
-from tests.series.test_series_memory import write_brief
+from tests.series.test_series_memory import write_brief, write_scene_memory
 from tests.series.test_series_prequel_merge import enter, series_with_prequel
 
 
@@ -324,6 +335,7 @@ def test_new_decisions_of_a_prequel_keep_what_was_given(tmp_path):
     key = store.start_facts(repo, prequel.id)[0]['key']
     store.save_decisions(repo, prequel.id, {key: 'past'}, repo.get_story(prequel.id).revision)
     assert snapshot(repo, prequel).source['given'] == {location_id(prequel.id, 'дім'): [['furniture', 'стіл']]}
+    assert snapshot(repo, prequel).source['places'] == {location_id(first.id, 'дім'): location_id(prequel.id, 'дім')}
     forget(repo, prequel, 'Дім', 'стіл')
     assert refresh(repo, prequel)[2] == summary()
 
@@ -338,3 +350,184 @@ def test_the_bible_then_the_main_book_then_the_prequel(tmp_path):
     assert [s['story_id'] for s in snapshot(repo, third).source['sources']] == [bible.id, first.id, prequel.id]
     assert entries(repo, third, 'Дім') == [('walls', 'сині'), ('furniture', 'стіл'), ('furniture', 'лава')]
     assert [c[1] for c in conflicts(repo, third, 'Дім')] == ['білі', 'чорні']
+
+
+# SERIES-S14: the inherited memory is found by its place.
+
+def happened(repo, story, path, category='facts'):
+    """The last scene of a finished book remembers «Сусід пішов» at `path`; returns the record."""
+    last = repo.get_scene(repo.list_scenes(story.id)[-1].id)
+    journal = load_memory(repo.read_text(last.heads['memory']))
+    event = _add_event(category, 'Сусід пішов', last.heads['prose'], 'Сусід пішов додому.', 0,
+                       location_ids=[location_id(story.id, path.lower())])
+    memory(repo, last, MemoryJournal(schema_version=3, source_prose_ids=journal.source_prose_ids[:-1],
+                                     events=[e for e in journal.events if e.source_version_id != last.heads['prose']]), [event])
+    return event
+
+
+def at(repo, story, path):
+    """The first scene of the book, set at `path`."""
+    scene = repo.list_scenes(story.id)[0]
+    id = add(repo, story, path)
+    write(repo, lambda db: repo._save_scene(db, repo.get_scene(scene.id).model_copy(update={'location_ids': [id]})))
+    return repo.get_scene(scene.id)
+
+
+def by_place(repo, story, scene):
+    """Texts of the `place` layer of the scene's memory: with the records' own places (the projection) and with the
+    effective ones (the selection)."""
+    view = repo.context_view(story.id)
+    story = repo.get_story(story.id)
+    past, numbers = memory_projection(view, story, scene, repo.list_scenes(story.id), 'uk')[:2]
+    place = scene_place(view, scene)
+    items = tuple(memory_items(past, [], numbers, place=place)[0])
+
+    def texts(items):
+        return [i.text for i in classify(SelectionInput(items, scene.id, 1, (), (), {}, place=place))['place']]
+    return texts(items), texts(entity_resolver(view, story).items(items))
+
+
+FOUND, NOT_FOUND = (['Сусід пішов'], ['Сусід пішов']), ([], [])
+
+
+@pytest.mark.parametrize('path,expected', [('Дім', FOUND), ('Дім / Кухня', FOUND), ('Дім / Кухня / Комора', FOUND),
+                                           ('Дім / Спальня', NOT_FOUND), ('Ліс', NOT_FOUND)])
+def test_inherited_memory_is_found_in_the_copied_place(tmp_path, path, expected):
+    repo, item, first, scenes = first_book(tmp_path)
+    add(repo, first, 'Дім / Кухня')
+    happened(repo, first, 'Дім / Кухня')
+    second = next_book(repo, item)
+    assert by_place(repo, second, at(repo, second, path)) == expected
+
+
+def test_a_merge_made_in_the_book_later_takes_the_inherited_memory_along(tmp_path):
+    repo, item, first, scenes = first_book(tmp_path)
+    add(repo, first, 'Дім')
+    happened(repo, first, 'Дім')
+    second = next_book(repo, item)
+    scene = at(repo, second, 'Хата')
+    assert by_place(repo, second, scene) == NOT_FOUND
+    merge(repo, second, 'Дім', 'Хата')
+    assert by_place(repo, second, scene) == FOUND
+
+
+def test_a_place_merged_in_the_source_leads_to_the_merge_target(tmp_path):
+    """The book has a card of its own named as the merged one: the memory and the setting both go to the target."""
+    repo, item, first, scenes = first_book(tmp_path)
+    add(repo, first, 'Дім', ('furniture', 'стіл'))
+    add(repo, first, 'Хата')
+    merge(repo, first, 'Дім', 'Хата')
+    happened(repo, first, 'Дім')
+    second, _ = book(repo, 'Книга 2', cast=['A'])
+    add(repo, second, 'Дім')
+    second = into_series(repo, second, item.id, 2)
+    assert (entries(repo, second, 'Дім'), entries(repo, second, 'Хата')) == ([], [('furniture', 'стіл')])
+    assert by_place(repo, second, at(repo, second, 'Дім')) == NOT_FOUND
+    assert by_place(repo, second, at(repo, second, 'Хата')) == FOUND
+
+
+def as_before(repo, story):
+    """The book as an older version left it: a snapshot without the fields of the places and no copied card."""
+    raw = json.loads(repo.read_text(repo.get_story(story.id).series_start_version_id))
+    raw.pop('places')
+    saved = repo.save_version(story.id, None, 'series_start', json.dumps(raw, ensure_ascii=False), [raw['characters_version_id']])
+
+    def action(db):
+        db.execute('DELETE FROM story_locations WHERE story_id=?', (story.id,))
+        repo._save_story(db, repo._active_story(db, story.id).model_copy(update={'series_start_version_id': saved.id}))
+    write(repo, action)
+
+
+def test_places_reach_the_third_book_through_an_old_snapshot_of_the_second(tmp_path):
+    repo, item, first, scenes = first_book(tmp_path)
+    add(repo, first, 'Дім')
+    happened(repo, first, 'Дім')
+    second = next_book(repo, item)
+    as_before(repo, second)
+    write_scene_memory(repo, repo.list_scenes(second.id)[0])
+    repo.set_story_trashed(first.id, repo.get_story(first.id).revision, False)
+    third = next_book(repo, item, 3)
+    assert snapshot(repo, third).source['places'] == {location_id(first.id, 'дім'): location_id(third.id, 'дім')}
+    assert cards_of(repo, third) == {}
+    assert by_place(repo, third, at(repo, third, 'Ліс')) == NOT_FOUND
+    assert by_place(repo, third, at(repo, third, 'Дім')) == FOUND
+
+
+def test_an_unknown_place_of_a_record_is_skipped(tmp_path):
+    repo, item, first, scenes = first_book(tmp_path)
+    happened(repo, first, 'Дім')
+    second = next_book(repo, item)
+    assert 'places' not in snapshot(repo, second).source
+
+
+def test_a_prequel_keeps_the_places_of_its_future_records(tmp_path):
+    repo, item, first, scenes, prequel, scene = prequel_book(tmp_path)
+    add(repo, first, 'Дім')
+    happened(repo, first, 'Дім')
+    refresh(repo, prequel)
+    key = {fact['text']: fact['key'] for fact in store.start_facts(repo, prequel.id)}['Сусід пішов']
+    place = at(repo, prequel, 'Дім')
+    assert by_place(repo, prequel, place) == NOT_FOUND
+    store.save_decisions(repo, prequel.id, {key: 'past'}, repo.get_story(prequel.id).revision)
+    assert by_place(repo, prequel, place) == FOUND
+
+
+def test_the_memory_tab_names_the_place_of_an_inherited_record(tmp_path):
+    repo, item, first, scenes = first_book(tmp_path)
+    add(repo, first, 'Дім')
+    happened(repo, first, 'Дім')
+    second = next_book(repo, item)
+    scene = repo.list_scenes(second.id)[0]
+    write_scene_memory(repo, scene)
+    rows = {row['text']: row for row in memory_view(repo, scene.id)['rows']}
+    assert (rows['Сусід пішов']['locations'], rows['Сусід пішов']['location_ids']) == (['Дім'], [location_id(second.id, 'дім')])
+
+
+def test_leaving_the_series_cuts_the_link_and_returning_restores_it(tmp_path):
+    repo, item, first, scenes = first_book(tmp_path)
+    add(repo, first, 'Дім')
+    happened(repo, first, 'Дім')
+    second = next_book(repo, item)
+    scene = at(repo, second, 'Дім')
+    write_scene_memory(repo, scene)
+    near = {location_id(first.id, 'дім'), location_id(second.id, 'дім')}
+    assert scene_place(repo.context_view(second.id), scene) == near
+    store.set_story_series(repo, second.id, None, None, None, repo.get_story(second.id).revision)
+    assert list(cards_of(repo, second)) == [location_id(second.id, 'дім')]
+    assert scene_place(repo.context_view(second.id), scene) == {location_id(second.id, 'дім')}
+    into_series(repo, second, item.id, 2)
+    assert scene_place(repo.context_view(second.id), scene) == near
+
+
+def test_a_written_book_carries_a_changed_inherited_record_over_the_refresh(tmp_path):
+    repo, item, first, scenes = first_book(tmp_path)
+    add(repo, first, 'Дім')
+    thread = happened(repo, first, 'Дім', 'open_threads')
+    second = next_book(repo, item)
+    scene = repo.list_scenes(second.id)[0]
+    written = memory(repo, scene, snapshot(repo, second).journal, [
+        _change_event('update', thread.claim_id, 'Сусід повернувся', 'open_threads', [], scene.heads['prose'], 'Анна вийшла.',
+                      location_ids=thread.location_ids)])
+    refresh(repo, second)
+    start = snapshot(repo, second).journal
+    assert start.source_prose_ids != written.source_prose_ids[:1]
+    carried = replay_memory(carry_journal(start, written))[thread.claim_id]
+    assert (carried.text, carried.location_ids) == ('Сусід повернувся', [location_id(first.id, 'дім')])
+
+
+def test_the_first_refresh_with_places_stales_only_the_draft_of_a_later_scene(tmp_path):
+    repo, item, first, scenes = first_book(tmp_path)
+    second = next_book(repo, item)
+    one = repo.list_scenes(second.id)[0]
+    write_scene_memory(repo, one)
+    later = repo.create_scene(second.id, SceneCreate(title='Сцена 2', beats='Локація: Дім', character_ids=['A']))
+    brief = write_brief(repo, repo.get_scene(later.id))
+    draft = save_manual_draft(repo, later.id, 'Анна вдома.', repo.get_scene(later.id).revision)
+    text = save_manual_prose(repo, later.id, 'Анна спить удома.', repo.get_scene(later.id).revision)
+    remembered = write_scene_memory(repo, repo.get_scene(later.id))
+    approve_links(repo, second.id)  # the author accepted the prose
+    ids = (draft.id, text.id, remembered, brief)
+    assert [repo.get_version(id).stale for id in ids] == [False, False, False, False]
+    add(repo, first, 'Дім')
+    refresh(repo, second)
+    assert [repo.get_version(id).stale for id in ids] == [True, False, False, False]

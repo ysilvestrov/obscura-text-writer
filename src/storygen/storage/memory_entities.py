@@ -41,9 +41,10 @@ def _known_cards(view,story,peek=False) -> frozenset[str]:
 
 
 def entity_resolver(view,story,peek=False):
-    """The resolver of the story's overlay: cards of the current characters version, merges of the location cards."""
+    """The resolver of the story's overlay: cards of the current characters version, merges of the location cards; a place
+    of an inherited record (SERIES) is the place of this book it stands for."""
     from ..memory.entities import EntityResolver
-    merged={c.id:c.merged_into for c in view.locations.values()}
+    merged={**view.location_aliases,**{c.id:c.merged_into for c in view.locations.values()}}
     return EntityResolver(story.memory_entities,_known_cards(view,story,peek),merged)
 
 
