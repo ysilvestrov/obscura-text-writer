@@ -390,7 +390,15 @@
         "tests/series/test_series_card_layers.py::test_an_inherited_entry_is_not_named_as_unmarked",
         "tests/series/test_series_card_layers.py::test_the_hash_of_a_card_without_layers_is_the_same",
         "tests/characters/test_card_layers.py::test_a_card_without_layers_is_returned_as_it_is",
-        "tests/characters/test_card_layers.py::test_an_entry_without_a_layer_is_stored_as_before"
+        "tests/characters/test_card_layers.py::test_an_entry_without_a_layer_is_stored_as_before",
+        "tests/series/test_series_card_page.py::test_the_request_tells_the_book_of_a_meeting",
+        "tests/series/test_series_card_page.py::test_a_meeting_has_only_its_book_when_the_time_is_unknown",
+        "tests/series/test_series_card_page.py::test_an_acquaintance_from_the_card_of_a_book_is_before_that_book",
+        "tests/series/test_series_card_page.py::test_the_authors_own_acquaintance_gives_way_to_a_known_book",
+        "tests/series/test_series_card_page.py::test_a_prequel_does_not_know_whom_its_hero_meets_later",
+        "tests/series/test_series_card_page.py::test_books_that_overlap_tell_only_the_meetings_before_the_scene",
+        "tests/series/test_series_card_page.py::test_a_changed_meeting_makes_the_task_stale",
+        "tests/series/test_series_card_page.py::test_a_book_without_a_snapshot_has_no_earlier_meetings"
       ]
     },
     {
@@ -408,6 +416,21 @@
       "manual": {
         "procedure": "docs/verification/manual.md#series-browser",
         "reason": "Незмінну частину на сторінці й текст стану перевіряє Playwright (series.spec.mjs), який не входить у pytest."
+      }
+    },
+    {
+      "id": "SERIES-S22",
+      "requirement": "SERIES-001",
+      "scope": "Поля успадкованого з позначками заміни; записи попередніх книг про героя.",
+      "tests": [
+        "tests/series/test_series_card_page.py::test_the_page_tells_the_replaced_fields",
+        "tests/series/test_series_card_page.py::test_what_cannot_be_replaced_has_no_button",
+        "tests/series/test_series_card_page.py::test_the_future_of_a_prequel_has_no_button",
+        "tests/series/test_series_card_page.py::test_the_page_tells_what_happened_since"
+      ],
+      "manual": {
+        "procedure": "docs/verification/manual.md#series-browser",
+        "reason": "Закреслення, кнопку «Замінити» й розгортання списку перевіряє Playwright (series.spec.mjs), який не входить у pytest."
       }
     }
   ]

@@ -40,18 +40,21 @@ def scene_offset(first, scene) -> int | None:
         return None
 
 
+def distance_text(value: int, language: str) -> str:
+    """A number of days as the requests tell it: in days, or in years and months."""
+    from ..generation.context_labels import label
+    if value < DAYS_SHOWN:
+        return label('series_days', language, count=value)
+    years, months = divmod(round(value / MONTH_DAYS), 12)
+    return ' '.join(label(name, language, count=count) for name, count in (('series_years', years), ('series_months', months)) if count)
+
+
 def elapsed_text(value: int, language: str) -> str:
     """The distance to a moment `value` days before the scene; a negative one is after it."""
     from ..generation.context_labels import label
     if value == 0:
         return label('series_same_day', language)
-    distance = abs(value)
-    if distance < DAYS_SHOWN:
-        text = label('series_days', language, count=distance)
-    else:
-        years, months = divmod(round(distance / MONTH_DAYS), 12)
-        text = ' '.join(label(name, language, count=count) for name, count in (('series_years', years), ('series_months', months)) if count)
-    return label('series_ago' if value > 0 else 'series_ahead', language, distance=text)
+    return label('series_ago' if value > 0 else 'series_ahead', language, distance=distance_text(abs(value), language))
 
 
 @dataclass(frozen=True)
@@ -73,10 +76,14 @@ class SeriesCalendar:
             return None
         return self.now - book['start'] - offset
 
+    def elapsed(self, story_id: str, offset: int | None) -> int | None:
+        """Days from day `offset` of an earlier book to the scene; None when unknown, negative when it is later."""
+        book = self.calendar['books'].get(story_id)
+        return self._elapsed(book, offset) if book else None
+
     def book_elapsed(self, story_id: str) -> int | None:
         """Days from the start of an earlier book to the scene; None when unknown or later than the scene."""
-        book = self.calendar['books'].get(story_id)
-        elapsed = self._elapsed(book, 0) if book else None
+        elapsed = self.elapsed(story_id, 0)
         return elapsed if elapsed is not None and elapsed >= 0 else None
 
     def mark(self, event, language: str) -> str:

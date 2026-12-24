@@ -157,6 +157,12 @@ def build_dependency_snapshot(
         # SERIES-S17: the days from the first scene of the book date every record of earlier books; written only with a
         # calendar. A snapshot without the selector stays fresh when a refresh adds the calendar.
         if dated:select('scene', scene.id, 'series_moment', offset)
+    if scope in MET_SCOPES:
+        from ..characters.earlier import met_value
+        value=met_value(view,story,scenes,scene)
+        # SERIES-S20: written only when the acquaintance block tells of an earlier book; like the moment, a version
+        # without the selector stays fresh.
+        if value:select('scene', scene.id, 'series_met', value)
     if scope in PROSE_LANGUAGE_SCOPES:
         from ..language import prose_language
         select('scene', scene.id, 'prose_language', prose_language(story, scene))
@@ -198,6 +204,8 @@ SERIES_SCOPES={'memory','brief','draft','prose_edit','author_rewrite'}
 FOREIGN_FLASHBACK_SCOPES={'brief','draft','prose_edit','author_rewrite'}
 # SERIES-S10: the scopes whose request carries the future section of a prequel (every scene of the book).
 FUTURE_SCOPES={'brief','draft','prose_edit','author_rewrite'}
+# SERIES-S20: the scopes whose request may carry the acquaintance block.
+MET_SCOPES={'brief','draft','author_rewrite'}
 
 
 def core_cards(view,story):
@@ -338,6 +346,9 @@ def selector_value(view, selector: DependencySelector):
     if kind=='scene' and field=='series_moment':
         from ..memory.series_calendar import series_moment
         return series_moment(view,view.peek_story(view.story.id),view.peek_scenes(view.story.id),view.peek_scene(owner))[1]
+    if kind=='scene' and field=='series_met':
+        from ..characters.earlier import met_value
+        return met_value(view,view.peek_story(view.story.id),view.peek_scenes(view.story.id),view.peek_scene(owner))
     if kind=='scene' and field=='series_start':
         from ..memory.series_start import scene_series_start
         return scene_series_start(view.peek_story(view.story.id), view.peek_scenes(view.story.id), view.peek_scene(owner))

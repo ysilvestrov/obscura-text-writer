@@ -224,16 +224,43 @@ test('an old copy of a card becomes the read-only part the author adds to',async
   await page.goto(`/stories/${second_id}/characters`);
   const card=page.locator('.character-editor fieldset').first();
   await expect(card.locator('.character-layer')).toContainText('З книги 1, станом на її початок');
-  await expect(card.locator('.character-inherited')).toContainText('Стосунки: чужинець');
+  await expect(card.locator('.character-inherited')).toHaveText(['Вік: 30Замінити','Стосунки: чужинецьЗамінити',"Інше ім'я: Незнайомець"]);
   await expect(card.locator('textarea')).toHaveCount(0);
   await card.getByRole('button',{name:'Додати відомість'}).click();
-  await card.locator('textarea').fill('Стосунки: друг');
+  await card.locator('textarea').fill('Вік: 35');
   await card.locator('select').first().selectOption('timeless');
   await page.locator('#characters-preview').click();
-  await expect(page.locator('#characters-preview-text')).toHaveText(/— Вік: 30\s+ПОЗАЧАСОВІ ВІДОМОСТІ\s+— Стосунки: друг/);
+  await expect(page.locator('#characters-preview-text')).toHaveText(/— Стосунки: чужинець\s+Інше ім'я: Незнайомець\s+ПОЗАЧАСОВІ ВІДОМОСТІ\s+— Вік: 35/);
+});
+
+test('a field of an earlier book is replaced on the page and its records since are listed',async({page,request},testInfo)=>{
+  const {second_id}=await(await request.post('/test-series-card-layers')).json();
+  const {form,status}=await choiceForm(page,second_id);
+  await form.getByRole('button',{name:'Оновити з попередньої книги'}).click();
+  await page.locator('dialog.app-dialog').getByRole('button',{name:'Оновити з попередньої книги'}).click();
+  await expect(status).toHaveText('знімок актуальний');
+  await page.goto(`/stories/${second_id}/characters`);
+  const card=page.locator('.character-editor fieldset').first(),since=card.locator('.character-since'),own=card.locator('textarea');
+  const replace=card.getByRole('button',{name:'Замінити поле «Стосунки»'});
+  await expect(since.locator('li').first()).toBeHidden();
+  await since.locator('summary').click();
+  await expect(since.locator('summary')).toHaveText('Що сталося відтоді: 2');
+  await expect(since.locator('li')).toHaveText(['[кн. 1, час невідомий] Перша: плащ','[кн. 1, час невідомий] Перша: стан']);
+  await replace.click();
+  await expect(own).toBeFocused();
+  await expect(own).toHaveValue('Стосунки: чужинець');
+  await page.keyboard.type(', потім друг');
+  await expect(own).toHaveValue('Стосунки: чужинець, потім друг');
+  await replace.click();
+  await expect(own).toHaveCount(1);
+  await expect(own).toBeFocused();
   await page.locator('#characters-save').click();
   await expect(page.locator('#characters-status')).toHaveText('Відомості збережено');
-  await expect(card.locator('.character-inherited')).toContainText('Стосунки: чужинець');
+  await expect(card.locator('.character-inherited')).toHaveText(['Вік: 30Замінити','Стосунки: чужинецьзамінено',"Інше ім'я: Незнайомець"]);
+  await expect(card.locator('s')).toHaveText('Стосунки: чужинець');
+  const [title,line]=await Promise.all([card.locator('.character-layer').boundingBox(),card.locator('.character-inherited').first().boundingBox()]);
+  expect([line.x,line.width]).toEqual([title.x,title.width]);
+  await card.screenshot({path:testInfo.outputPath('replaced.png')});
 });
 
 test('a book without ticks becomes independent and loses the snapshot',async({page,request})=>{

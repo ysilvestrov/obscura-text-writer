@@ -78,12 +78,16 @@ def _projection(view,story,cards,scene_id):
 def read_character_material(repo,story_id,scene_id=None):
     view=repo.context_view(story_id);story=view.get_story(story_id);cards=_cards(view,story)
     source=view.active_source(story_id,'source_characters') if not story.characters_version_id else None
+    from .earlier import since_records
+    from .layers import layer_blocks
+    scenes=view.list_scenes(story_id)
     unmarked=[c.name for c in cards if any(e.availability=='unclassified' for e in c.entries)]
     warnings=[UNMARKED_SOURCE_WARNING] if source else [unmarked_warning(unmarked)] if unmarked else []
     warnings+=name_warnings(cards)  # CHARACTER-NAMES-S03
     result={'story_id':story_id,'revision':story.revision,'version_id':story.characters_version_id,
         'cards':[c.model_dump() for c in cards],'layers_locked':bool(story.series_start_version_id),
-        'scenes':[{'id':s.id,'title':s.title,'position':s.position} for s in view.list_scenes(story_id)],
+        'layers':{c.id:blocks for c in cards if (blocks:=layer_blocks(c,scenes))},'since':since_records(view,story),
+        'scenes':[{'id':s.id,'title':s.title,'position':s.position} for s in scenes],
         'source':{'version_id':source.id,'text':view.read_text(source.id)} if source else None,'warnings':warnings}
     if scene_id:
         projection=_projection(view,story,cards,scene_id)

@@ -1,6 +1,6 @@
 """Author markers in character cards: protagonist and pre-story acquaintances; pure, no IO."""
 import re
-from dataclasses import dataclass
+from dataclasses import dataclass,field
 from ..scene_description import split_participants,resolve_participants,name_key,without_parentheticals
 from .projection import entry_available
 from .models import load_characters
@@ -42,11 +42,17 @@ def protagonist(cards,scenes):
 
 
 def pre_story_known(cards,scenes,scene_id,hero_id):
+    known,warnings=known_entries(cards,scenes,scene_id,hero_id)
+    return set(known),warnings
+
+
+def known_entries(cards,scenes,scene_id,hero_id):
+    """({card id: the entries «Знайомий з» that make it an acquaintance of the hero}, warnings)."""
     active={scene.id:scene for scene in scenes if not scene.trashed_at}
     scene=active.get(scene_id)
     if scene is None:raise ValueError('Сцена недоступна')
     from .layers import effective_card
-    known=set();warnings=[];reported=set()
+    known={};warnings=[];reported=set()
     for card in cards:
         for entry in effective_card(card,active,scene).entries:
             marked=[names for names in map(known_names_line,entry.text.splitlines()) if names]
@@ -59,9 +65,8 @@ def pre_story_known(cards,scenes,scene_id,hero_id):
                     reported.add((card.id,name_key(name)))
                     template=AMBIGUOUS_NAME_WARNING if _ambiguous(name,cards) else UNKNOWN_NAME_WARNING
                     warnings.append(template.format(card=card.name[:120],name=name[:120]))
-                if card.id==hero_id:known.update(ids)
-                elif hero_id in ids:known.add(card.id)
-    known.discard(hero_id)
+                for id in ids if card.id==hero_id else [card.id] if hero_id in ids else []:known.setdefault(id,[]).append(entry)
+    known.pop(hero_id,None)
     return known,warnings
 
 
@@ -81,6 +86,7 @@ class Acquaintances:
     hero_id: str | None
     known: dict
     warnings: list
+    earlier: dict=field(default_factory=dict)  # SERIES-S20: {card id: when they met in an earlier book}
 
 
 def _walk(view,scene):
@@ -152,9 +158,11 @@ def acquaintances(view,story,scene):
     if hero is None:return Acquaintances(None,{},warnings)
     met=first_meetings(view,[item for item in active if item.position<scene.position],hero)  # reading order: the card is revealed so too
     known={cid:past.position+1 for cid,past in met.items()}
-    pre,more=pre_story_known(cards,active,scene.id,hero)
-    for cid in pre:known[cid]=None
-    return Acquaintances(hero,known,warnings+more)
+    pre,more=known_entries(cards,active,scene.id,hero)
+    from .earlier import earlier_meetings
+    earlier=earlier_meetings(view,story,scenes,scene,hero,pre)
+    for cid in [*pre,*earlier]:known[cid]=None
+    return Acquaintances(hero,known,warnings+more,earlier)
 
 
 WRITING_STAGES={'brief','draft','rewrite'}
@@ -190,7 +198,7 @@ def acquaintance_material(view,story,scene,stage):
     language=story.language
     lines=[label('acquaintance_header',language,name=name(hero))]
     if known:
-        lines.append(label('acquaintance_known',language)+'; '.join(f'{name(cid)} ('+(label('acquaintance_before',language) if result.known[cid] is None else label('acquaintance_since',language,number=result.known[cid]))+')' for cid in known))
+        lines.append(label('acquaintance_known',language)+'; '.join(f'{name(cid)} ('+(result.earlier.get(cid) or label('acquaintance_before',language) if result.known[cid] is None else label('acquaintance_since',language,number=result.known[cid]))+')' for cid in known))
     if unknown:
         lines.append(label('acquaintance_unknown',language)+'; '.join(name(cid)+(f' [id={cid}]' if stage=='brief' else '') for cid in unknown))
     rule=label('acquaintance_rule',language)
