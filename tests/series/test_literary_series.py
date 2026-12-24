@@ -414,6 +414,20 @@ def test_a_changed_snapshot_changes_the_fingerprint_of_the_preview(tmp_path):
     assert literary_plan(repo, c.id, scenes[0].id)['plan_fingerprint'] != before
 
 
+@pytest.mark.req('LITERARY-EDITOR')
+def test_a_snapshot_with_no_room_in_the_request_still_belongs_to_the_consent(tmp_path):
+    repo, (_, _, c), scenes = three_scenes(tmp_path, 'Один.')
+    full = build_literary_context(repo, scenes[0].id, role())
+    tight = role(max_input_chars=len(full.system_text) + 200)
+    save_role_settings(repo, c.id, 'literary', tight, repo.get_story(c.id).revision)
+    before, request = literary_plan(repo, c.id, scenes[0].id), build_literary_context(repo, scenes[0].id, tight).fingerprint
+    without(repo, c, 'times', 'calendar')
+    after = literary_plan(repo, c.id, scenes[0].id)
+    assert (before['scenes'][0]['series'], after['scenes'][0]['series']) == ('left_out', 'left_out')
+    assert build_literary_context(repo, scenes[0].id, tight).fingerprint == request
+    assert before['plan_fingerprint'] != after['plan_fingerprint']
+
+
 # --- the memory of the dropped scenes that cannot take the place of the block
 
 @pytest.mark.req('LITERARY-EDITOR')

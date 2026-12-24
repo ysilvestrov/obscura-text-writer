@@ -417,7 +417,8 @@
         "tests/series/test_literary_series.py::test_a_changed_snapshot_changes_the_fingerprint_of_the_preview",
         "tests/series/test_literary_series.py::test_a_memory_that_cannot_stand_for_the_block_gives_way_to_it",
         "tests/series/test_literary_series.py::test_a_flashback_at_the_start_does_not_move_the_start_of_the_book",
-        "tests/series/test_literary_series.py::test_the_whole_prequel_counts_the_future_from_its_start"
+        "tests/series/test_literary_series.py::test_the_whole_prequel_counts_the_future_from_its_start",
+        "tests/series/test_literary_series.py::test_a_snapshot_with_no_room_in_the_request_still_belongs_to_the_consent"
       ]
     }
   ]

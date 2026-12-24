@@ -157,6 +157,8 @@ def literary_plan(repo, story_id: str, scene_id: str | None = None, source=None,
     if with_model:
         payload.update(calls=result['calls'], base_url=settings.provider.base_url, provider=result['model'], tariff=_tariff(repo, settings),
                        budget_limit_nanos=repo.billing('summary', scope='story:' + story_id)['limit_nanos'])
+        if story.series_start_version_id:  # a snapshot whose records do not fit is not in the requests, and the run pins it all the same
+            payload['series_start'] = story.series_start_version_id
     result['plan_fingerprint'] = hashlib.sha256(json.dumps(payload, sort_keys=True, ensure_ascii=False).encode('utf-8')).hexdigest()
     return result
 
