@@ -1,7 +1,7 @@
 # Літературний редактор знає події попередніх книг серії
 
 Дата: 2026-12-24
-Статус: чекає на затвердження
+Статус: затверджено 2026-12-24
 Spec-review: codex/gpt-6.1-sol @ 76153ad (author: claude) — 4 findings: 4 fixed, 0 rejected
 Issue: [#692](https://github.com/ysilvestrov/obscura-text-writer/issues/692)
 
