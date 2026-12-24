@@ -195,6 +195,24 @@ test('the author chooses the books a book starts from',async({page,request})=>{
   await expect(page.locator(`.series-book[data-book-id="${second_id}"] .series-status`)).toHaveText('незалежна книга');
 });
 
+// SERIES-S18: the calendar of the snapshot.
+test('a snapshot without a calendar asks for one update, a moved book for another',async({page,request})=>{
+  const {second_id}=await(await request.post('/test-series-calendar')).json();
+  const {form,status,save}=await choiceForm(page,second_id);
+  await expect(status).toHaveText('знімок актуальний. Знімок без календаря: оновіть його, щоб модель знала, коли були події');
+  const update=async()=>{
+    await form.getByRole('button',{name:'Оновити з попередньої книги'}).click();
+    await page.locator('dialog.app-dialog').getByRole('button',{name:'Оновити з попередньої книги'}).click();
+    await expect(status).toHaveText('знімок актуальний');
+    await page.locator('#notice-close').click();
+  };
+  await update();
+  await form.getByLabel('Початок').fill('Рік 2, опора 1');
+  await save();
+  await expect(status).toHaveText('⚠ «Початок» або номери книг змінилися після знімка');
+  await update();
+});
+
 test('a book without ticks becomes independent and loses the snapshot',async({page,request})=>{
   const {third_id}=await(await request.post('/test-series-choice')).json();
   const {form,group,status,save}=await choiceForm(page,third_id);

@@ -346,7 +346,7 @@ def _prequel_payload(text, journal, decisions, fields) -> str:
     """The payload of a prequel's snapshot: the journal and text of the past keys, the future records, the decisions
     and the whole start memory (to move a key between past and future without rebuilding from the sources)."""
     from ..memory.series_start import prequel_split, series_start_payload
-    kept_text, kept, future = prequel_split(text, journal, decisions, fields.get('origins') or {})
+    kept_text, kept, future = prequel_split(text, journal, decisions, fields.get('origins') or {}, fields.get('times'))
     return series_start_payload(kept_text, kept, {
         **fields, 'decisions': decisions, 'future': future,
         'start_memory': {'text': text, 'journal': json.loads(journal.model_dump_json())}})

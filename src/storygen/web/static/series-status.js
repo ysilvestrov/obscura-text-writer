@@ -21,11 +21,11 @@ export function statusText(status){
   const changed=status.changed_cards?.length?' '+t('series.status.cards',{p0:status.changed_cards.length}):'';
   const prequel=status.prequel?' '+t('series.status.prequel'):'';
   return ({
-    fresh:t('series.status.fresh'),
+    fresh:t('series.status.fresh')+(status.calendar_missing?'. '+t('series.status.calendar_missing'):''),
     first:t('series.status.first'),
     no_summary:t('series.status.no_summary'),
     source_finished:t('series.status.source_finished'),
-    source_changed:(status.sources_differ?sourcesChanged(status):t('series.status.source_changed',{p0:number}))+changed,
+    source_changed:(status.sources_differ?sourcesChanged(status):status.calendar_differs?t('series.status.calendar_differs'):t('series.status.source_changed',{p0:number}))+changed,
     sources_unavailable:t('series.status.sources_unavailable',{p0:(status.unavailable||[]).map(lostBook).join(', ')}),
     independent:t('series.status.independent'),
     prequel_review:t('series.status.prequel_review'),

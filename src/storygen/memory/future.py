@@ -24,7 +24,8 @@ def future_lines(future: list[dict], cast: set[str], names: dict[str, str], limi
     lines, used = [], 0
     for n, (*_, item) in enumerate(chosen):
         who = ', '.join(names.get(id, id) for id in item['character_ids'])
-        line = f"- {who}: {item['text']}" if who else f"- {item['text']}"
+        text = item.get('mark', '') + item['text']  # SERIES-S17: when it will happen
+        line = f'- {who}: {text}' if who else f'- {text}'
         if used + len(line) + 1 > limit:
             return lines, len(chosen) - n
         lines.append(line)
@@ -35,15 +36,19 @@ def future_lines(future: list[dict], cast: set[str], names: dict[str, str], limi
 def future_block(reader, story, scene, limit: int) -> tuple[list[str], int]:
     """(lines, records left out) of a scene of a book whose start snapshot has a future; ([], 0) otherwise."""
     from ..characters.models import load_characters
-    from .series_start import read_series_start
+    from .series_calendar import read_calendar
+    from .series_start import start_data
     if not story.series_start_version_id:
         return [], 0
-    future = read_series_start(reader.read_text(story.series_start_version_id), story.series_start_version_id).future
+    future = start_data(reader, story.series_start_version_id).future
     if not future:
         return [], 0
     cards = load_characters(reader.read_text(story.characters_version_id)) if story.characters_version_id else []
     from ..characters.names import scene_names, scene_match_names
     scenes = reader.list_scenes(story.id)  # CHARACTER-NAMES: the name current in the scene; mentions by every name
+    calendar = read_calendar(reader, story, scenes, scene)
+    if calendar:
+        future = [{**item, 'mark': calendar.time_mark(item.get('time'), story.language, ahead=True)} for item in future]
     return future_lines(future, set(scene.character_ids), scene_names(cards, scenes, scene), limit, scene_match_names(cards, scenes, scene))
 
 
@@ -60,8 +65,8 @@ def future_section(reader, story, scene, language: str, limit: int) -> str | Non
 def future_value(reader, story) -> list | None:
     """The dependency value of the future section: «key|text» of every future record (a selector holds a flat list of
     strings), None without one."""
-    from .series_start import read_series_start
+    from .series_start import start_data
     if not story.series_start_version_id:
         return None
-    future = read_series_start(reader.read_text(story.series_start_version_id), story.series_start_version_id).future
+    future = start_data(reader, story.series_start_version_id).future
     return [f"{item['key']}|{item['text']}" for item in future] or None

@@ -20,14 +20,20 @@ def first_scene(scenes):
     return next((s for s in sorted(scenes, key=lambda s: s.position) if not s.trashed_at and not is_flashback(s)), None)
 
 
+def _incomplete(first, now) -> bool:
+    """Whether a relative mark leaves out the year (or the month) the first scene counts from: «День 2» after «Рік 5,
+    День 1» may be a day of any year, so the distance is not known."""
+    return bool(first[0]) and not now[0] or not first[0] and bool(first[1]) and not (now[0] or now[1])
+
+
 def scene_offset(first, scene) -> int | None:
-    """Days from the start of the book to the scene by the days of their marks; None when either has no known day or
-    one is a date and the other is not."""
+    """Days from the start of the book to the scene by the days of their marks; None when either has no known day,
+    one is a date and the other is not, or the later mark is incomplete."""
     start, now = (scene_moment(s.beats) if s else None for s in (first, scene))
     if start is None or now is None or 'unknown' in (start.kind, now.kind) or start.kind != now.kind:
         return None
     if now.kind == 'rel':
-        return round(days(now.key) - days(start.key))
+        return None if _incomplete(start.key, now.key) else round(days(now.key) - days(start.key))
     try:
         return (date(*now.key) - date(*start.key)).days
     except ValueError:  # a mark like 31.02.2024
@@ -107,22 +113,21 @@ class SeriesCalendar:
 def read_calendar(reader, story, scenes, now, snapshot_ids=()) -> SeriesCalendar | None:
     """The calendar of the book's current start snapshot relative to the scene `now`; None without one, so the requests
     of a book with an older snapshot stay as they were. `snapshot_ids`: the snapshots a scene memory extends."""
-    from .series_start import read_series_start
+    from .series_start import start_data
     current = story.series_start_version_id
     if not current:
         return None
-
-    def source(id):
-        return read_series_start(reader.read_text(id), id).source
-    data = source(current)
+    data = start_data(reader, current).source
     if 'calendar' not in data:
         return None
-    older = {id: source(id).get('times') or {} for id in snapshot_ids if id != current}
+    older = {id: start_data(reader, id).source.get('times') or {} for id in snapshot_ids if id != current}
     return SeriesCalendar(data['calendar'], data.get('times') or {}, scene_offset(first_scene(scenes), now), older)
 
 
 def series_moment(reader, story, scenes, scene) -> tuple[bool, int | None]:
-    """(whether the book's start snapshot has a calendar, days from the start of the book to the scene): the dependency
-    of a writing request on the first scene of the book."""
+    """(whether the writing request of the scene has the calendar, days from the start of the book to the scene): the
+    dependency of the request on the first scene of the book."""
+    from .story_time import flashback_mode
     calendar = read_calendar(reader, story, scenes, scene)
-    return calendar is not None, calendar.offset if calendar else None
+    dated = bool(calendar and calendar.calendar['books']) and not (is_flashback(scene) and flashback_mode(story, scenes) == 'simple')
+    return dated, calendar.offset if dated else None

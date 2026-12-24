@@ -4,9 +4,11 @@ import json
 import pytest
 
 from storygen.application.writing_context import writing_context
+from storygen.book.series import series_status
 from storygen.domain import SceneCreate, StoryCreate
 from storygen.generation.audit_context import build_audit_context
 from storygen.generation.context import build_context, memory_projection
+from storygen.generation.dependencies import save_manual_draft
 from storygen.generation.literary_context import _memory
 from storygen.memory.journal import MemoryJournal, _add_event
 from storygen.memory.series_calendar import elapsed_text, first_scene, scene_offset
@@ -121,6 +123,7 @@ def test_the_distance_in_words(days, uk, en):
     ('день 1', 'день 11', 10), ('день 1, 20:00', 'день 2, 01:00', 1), ('Рік 5, День 1', 'Рік 6, День 1', 365),
     ('місяць 3', 'місяць 4, день 1', 31), ('день 1', 'день -19', -20), ('28.02.2024, 10:00', '1.3.2024, 09:00', 2),
     ('день 1', '1.3.2024, 10:00', None), ('31.02.2024, 10:00', '1.3.2024, 10:00', None), ('день 1', 'тиждень 2', None),
+    ('Рік 5, День 1', 'день 2', None), ('Рік 5', 'місяць 3', None), ('місяць 3, день 1', 'день 5', None),
     ('невідомо', 'день 2', None), ('день 1', 'невідомо', None), (None, 'день 2', None)])
 def test_the_days_from_the_first_scene(tmp_path, first, scene, expected):
     repo = Repository(tmp_path)
@@ -307,11 +310,13 @@ def test_the_calendar_of_an_overlapping_and_of_an_unknown_book(tmp_path, starts,
     assert projection(repo, scenes[0]).calendar.splitlines()[1:4] == [*books, '- Ця книга: почалася того ж дня']
 
 
-@pytest.mark.parametrize('stage', ['brief', 'draft'])
+@pytest.mark.parametrize('stage', ['brief', 'draft', 'rewrite', 'edit'])
 def test_the_writing_requests_have_the_calendar_before_the_memory(tmp_path, stage):
     repo, _, _, scenes = saga(tmp_path)
     write_brief(repo, scenes[0])
-    text = build_context(repo, scenes[0].id, stage, role()).user_text
+    draft = save_manual_draft(repo, scenes[0].id, 'В: чернетка.', repo.get_scene(scenes[0].id).revision)
+    options = {'rewrite': {'editor_source_id': draft.id}}.get(stage, {})
+    text = build_context(repo, scenes[0].id, stage, role().model_copy(update={'edit_mode': 'prose'}), **options).user_text
     assert text.count(HEADER) == 1
     assert f'{NOTE}\n\nЗДІЙСНЕНІ ПОДІЇ — ПЕРЕВІРЕНА ПАМ’ЯТЬ' in text
 
@@ -334,7 +339,7 @@ def test_a_chat_reads_the_calendar(tmp_path):
     assert 'calendar' not in old and old['context_fingerprint'] != content['context_fingerprint']
 
 
-def test_a_request_without_books_in_the_calendar_has_no_section(tmp_path):
+def test_an_independent_book_has_no_calendar(tmp_path):
     repo = Repository(tmp_path)
     item = store.create_series(repo, 'Сага')
     alone, scenes = third_book(repo, item, None, (), ('день 1',))
@@ -424,3 +429,131 @@ def test_a_version_without_the_moment_stays_fresh_when_the_calendar_comes(tmp_pa
     assert moment(brief) == []
     refresh(repo, c)
     assert compare_snapshot(repo.context_view(c.id), brief.dependency_snapshot) == []
+
+
+def bible_book(tmp_path):
+    """Book 1 whose only source is the world bible: its calendar has no books."""
+    repo = Repository(tmp_path)
+    item = store.create_series(repo, 'Сага')
+    bible = store.create_bible(repo, item.id, 'Світ')
+    scene = repo.create_scene(bible.id, SceneCreate(title='Світ', beats='План.', character_ids=[]))
+    p = prose(repo, scene, 'Магія є.')
+    memory(repo, scene, MemoryJournal(schema_version=3), [_add_event('facts', 'Магія є', p.id, 'Магія є.', 0)])
+    story = repo.create_story(StoryCreate(title='А'))
+    first = repo.create_scene(story.id, SceneCreate(title='Сцена 1', beats='Початок: день 1', character_ids=[]))
+    return repo, put(repo, story, item, 1), first
+
+
+def test_a_book_with_only_the_world_bible_has_neither_the_section_nor_the_dependency(tmp_path):
+    repo, story, scene = bible_book(tmp_path)
+    assert source(repo, story)['calendar'] == {'own': 0, 'books': {}}
+    found = projection(repo, scene)
+    assert found.calendar == '' and line(found.text, 'Магія є') == '— Магія є'
+    assert moment(repo.get_version(write_brief(repo, scene))) == []
+    without(repo, story, 'times', 'calendar')
+    assert series_status(repo, repo.get_story(story.id)).calendar_missing is False
+
+
+def test_the_end_of_a_book_is_not_a_flashback(tmp_path):
+    repo = Repository(tmp_path)
+    item = store.create_series(repo, 'Сага')
+    a = put(repo, written(repo, 'А', ('день 1', 'день 5', 'день 90'), flashbacks=(3,)), item, 1)
+    c, _ = third_book(repo, item, 'Рік 1', (a,), ('день 1',))
+    assert source(repo, c)['calendar']['books'][a.id]['end'] == 4
+
+
+def test_a_record_only_the_older_snapshot_has_keeps_its_time(tmp_path):
+    repo, item, (a, b, c), scenes = saga(tmp_path)
+    prose(repo, scenes[0], 'В: подія.')
+    write_scene_memory(repo, repo.get_scene(scenes[0].id))
+    put(repo, c, item, 3, 'Рік 2, Місяць 4', sources=[b.id])
+    refresh(repo, c)
+    # Book 1 is not in the calendar now, so its records are known to be earlier only; those of book 2 keep their time.
+    text = projection(repo, scenes[1]).text
+    assert line(text, 'А: подія 1') == '— [раніша книга, час невідомий] А: подія 1'
+    assert line(text, 'Б: подія 1') == '— [кн. 2, ~4 міс. тому] Б: подія 1'
+
+
+def test_an_unreadable_scene_of_a_source_hides_only_its_own_time(tmp_path):
+    repo, item, a, b, scene = chain(tmp_path)
+    b = without(repo, b, 'times', 'calendar')
+    close(repo, b, scene)
+    gone = repo.list_scenes(a.id)[0]
+    repo.set_scene_trashed(a.id, gone.id, gone.revision, False)
+    c, _ = third_book(repo, item, 'Рік 3', (b,), ('день 1',))
+    times = by_text(repo, c)
+    assert (times['А: подія 1'], times['А: подія 2']) == ([None, None], [a.id, 0])
+
+
+# --- the future of a prequel
+
+def prequel(tmp_path):
+    repo = Repository(tmp_path)
+    item = store.create_series(repo, 'Сага')
+    a = put(repo, written(repo, 'А', ('день 1', 'день 70')), item, 1)
+    story = repo.create_story(StoryCreate(title='Приквел'))
+    scene = repo.create_scene(story.id, SceneCreate(title='Сцена 1', beats='Початок: день 1', character_ids=['A']))
+    return repo, item, a, put(repo, story, item, 2, 'Рік -5'), repo.get_scene(scene.id)
+
+
+def test_the_future_of_a_prequel_says_how_long_until_it_happens(tmp_path):
+    repo, _, _, story, scene = prequel(tmp_path)
+    future = writing_context(repo, scene.id)['future']
+    assert '- [кн. 1, через ~5 р.] А: подія 1' in future
+    assert '- [кн. 1, через ~5 р. 2 міс.] А: подія 2' in future
+    assert '- Герой A: [кн. 1, через ~5 р.] А: стан' in future
+    assert projection(repo, scene).calendar.splitlines()[1:3] == [
+        '- Книга 1: почнеться через ~5 р., закінчиться через ~5 р. 2 міс.', '- Ця книга: почалася того ж дня']
+
+
+def test_the_marks_of_the_past_keep_the_calendar_of_a_prequel(tmp_path):
+    repo, _, a, story, scene = prequel(tmp_path)
+    before = source(repo, story)
+    key = {fact['text']: fact['key'] for fact in store.start_facts(repo, story.id)}['А: подія 1']
+    store.save_decisions(repo, story.id, {key: 'past'}, repo.get_story(story.id).revision)
+    after = source(repo, story)
+    assert (after['times'], after['calendar']) == (before['times'], before['calendar'])
+    assert line(projection(repo, scene).text, 'А: подія 1') == '— [кн. 1] А: подія 1'
+    assert '- [кн. 1, через ~5 р. 2 міс.] А: подія 2' in writing_context(repo, scene.id)['future']
+
+
+# --- the state of the snapshot
+
+def state(repo, story):
+    found = series_status(repo, repo.get_story(story.id))
+    return found.state, found.calendar_differs, found.calendar_missing
+
+
+def test_a_moved_book_asks_for_a_refresh(tmp_path):
+    repo, item, (a, b, c), _ = saga(tmp_path)
+    assert state(repo, c) == ('fresh', False, False)
+    put(repo, c, item, 3, 'Рік 3', sources=[a.id, b.id])
+    assert state(repo, c) == ('source_changed', True, False)
+    refresh(repo, c)
+    assert state(repo, c) == ('fresh', False, False)
+    put(repo, b, item, 2, 'Рік 1', sources=[])
+    assert state(repo, c) == ('source_changed', True, False)
+    put(repo, b, item, 2, 'Рік 2', sources=[])
+    assert state(repo, c) == ('fresh', False, False)
+
+
+def test_a_new_number_of_a_source_asks_for_a_refresh(tmp_path):
+    repo = Repository(tmp_path)
+    item = store.create_series(repo, 'Сага')
+    a = put(repo, written(repo, 'А', ('день 1',)), item, 2)
+    story = repo.create_story(StoryCreate(title='В'))
+    c = store.set_story_series(repo, story.id, item.id, 5, SeriesStart(offset='Рік 1', anchor=2), story.revision, sources=[a.id])
+    assert state(repo, c) == ('fresh', False, False)
+    put(repo, a, item, 1)
+    assert state(repo, c) == ('source_changed', True, False)
+
+
+def test_a_snapshot_without_a_calendar_says_so_only_on_the_axis(tmp_path):
+    repo, item, (a, b, c), _ = saga(tmp_path)
+    without(repo, c, 'times', 'calendar')
+    assert state(repo, c) == ('fresh', False, True)
+    put(repo, c, item, 3, None, sources=[a.id, b.id])
+    assert state(repo, c) == ('fresh', False, False)
+    put(repo, c, item, 3, 'Рік 2, Місяць 4', sources=[a.id, b.id])
+    refresh(repo, c)
+    assert state(repo, c) == ('fresh', False, False)
