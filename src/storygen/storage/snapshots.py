@@ -637,7 +637,10 @@ def _resolve_from_sources(view, version_id):
             open_ids.add(source)
             stack.append((source, iter(_snapshot_sources(view, source))))
     for id in order[:-1]:
-        _compute_freshness(view, id)
+        try:
+            _compute_freshness(view, id)
+        except (KeyError, ValueError, OSError):
+            pass  # e.g. its scene is in the trash: compare_snapshot meets it again and names it source_unavailable
     return _compute_freshness(view, version_id)
 
 

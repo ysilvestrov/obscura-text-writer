@@ -4,7 +4,7 @@ import sys
 import pytest
 
 from storygen.dependency_models import DependencySnapshot
-from storygen.domain import StoryCreate, new_id
+from storygen.domain import SceneCreate, StoryCreate, new_id
 from storygen.storage.repository import Repository
 from storygen.storage.snapshots import freshness
 from tests.storage.test_links import book
@@ -64,3 +64,17 @@ def test_cold_freshness_follows_a_long_chain_of_superseded_versions(tmp_path):
     assert cold_stale(tmp_path, story, last.id)() is False
     (tmp_path / first.relative_path).write_text('Змінено поза застосунком', encoding='utf-8')
     assert cold_stale(tmp_path, story, last.id)() is True
+
+
+@pytest.mark.req('PERF-001')
+def test_a_source_in_a_trashed_scene_is_unavailable_not_an_error(tmp_path):
+    repo = Repository(tmp_path)
+    story = repo.create_story(StoryCreate(title='Твір'))
+    scene = repo.create_scene(story.id, SceneCreate(title='Перша', beats='Студія'))
+    source = repo.save_version(story.id, scene.id, 'draft', 'Чернетка без знімка', [])
+    snapshot = DependencySnapshot(scope='memory', selectors=[], refs={source.id: source.sha256},
+                                  ref_baselines={source.id: None}, scene_order=[])
+    version = repo.save_version(story.id, None, 'memory', 'Пам’ять', [source.id], dependency_snapshot=snapshot)
+    repo.set_scene_trashed(story.id, scene.id, repo.get_scene(scene.id).revision, restore=False)
+    result = freshness(Repository(tmp_path).context_view(story.id), version.id)
+    assert [(change.version_id, change.reason) for change in result.reasons] == [(source.id, 'source_unavailable')]

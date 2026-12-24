@@ -20,7 +20,8 @@
         "tests/storage/test_context_view_readonly.py::test_hot_readiness_readers_take_no_deep_version_copy",
         "tests/storage/test_context_view_readonly.py::test_read_text_keeps_freshness_order",
         "tests/storage/test_freshness_depth.py::test_cold_freshness_of_a_head_takes_the_same_stack_for_any_scene",
-        "tests/storage/test_freshness_depth.py::test_cold_freshness_follows_a_long_chain_of_superseded_versions"
+        "tests/storage/test_freshness_depth.py::test_cold_freshness_follows_a_long_chain_of_superseded_versions",
+        "tests/storage/test_freshness_depth.py::test_a_source_in_a_trashed_scene_is_unavailable_not_an_error"
       ]
     },
     {
