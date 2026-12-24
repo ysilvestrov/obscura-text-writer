@@ -93,8 +93,9 @@ class SeriesCalendar:
             return label('series_mark_book', language, number=book['number']) + ' '
         return label('series_mark', language, number=book['number'], time=elapsed_text(elapsed, language)) + ' '
 
-    def block(self, language: str) -> str:
-        """The calendar section: when each book began and ended relative to the scene; '' without books."""
+    def block(self, language: str, *, whole_book: bool = False) -> str:
+        """The calendar section: when each book began and ended relative to the scene; '' without books.
+        `whole_book`: relative to the start of this book, for a request that reads all of it."""
         from ..generation.context_labels import label
 
         def moment(name, elapsed):
@@ -106,8 +107,9 @@ class SeriesCalendar:
             return ''
         lines = [label('series_calendar_book', language, number=b['number'],
                        began=moment('began', self._elapsed(b, 0)), ended=moment('ended', self._elapsed(b, b['end']))) for b in books]
-        own = label('series_calendar_own', language, began=moment('began', self.offset))
-        return '\n'.join([label('series_calendar', language), *lines, own, label('series_calendar_note', language)])
+        own = [] if whole_book else [label('series_calendar_own', language, began=moment('began', self.offset))]
+        header = label('series_calendar_whole_book' if whole_book else 'series_calendar', language)
+        return '\n'.join([header, *lines, *own, label('series_calendar_note', language)])
 
 
 def read_calendar(reader, story, scenes, now, snapshot_ids=()) -> SeriesCalendar | None:

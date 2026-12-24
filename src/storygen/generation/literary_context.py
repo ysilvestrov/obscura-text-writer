@@ -1,13 +1,16 @@
 """The requests of the literary editor (LITERARY-EDITOR): earlier scenes, dismissed notes, the scene to review; or the whole book.
 
 The unchanged beginning lets a provider cache it between scenes. A request over the role's limits loses its oldest scenes
-whole; the memory of the scenes left out takes their place. The reviewed scene itself is never cut, nor is the book."""
+whole; the memory of the scenes left out takes their place. The records of the earlier books of a series go last. The reviewed
+scene itself is never cut, nor is the book."""
 import hashlib
 import json
 
 from ..prompt_contracts import validate_role_prompt
+from ..memory.series_start import SERIES_START_KIND
 from .context import ContextBundle, ContextOverflow, memory_projection
 from .literary_material import NO_TEXT, working_text
+from .literary_series import book_block, series_block
 from .prompts import default_prompt
 
 LABELS = {
@@ -48,9 +51,9 @@ QUOTE_CHARS = 200
 
 def _memory(view, story, scene, now):
     """The memory of everything before `scene` with its prose sources; None when there is none to rely on.
-    The calendar of the series counts from `now`, the scene under review (SERIES-S17)."""
+    The calendar of the series counts from `now`, the scene under review (SERIES-S17), whose choices also rule its records."""
     try:
-        past, *_, projection = memory_projection(view, story, scene, view.list_scenes(story.id), story.language, now=now)
+        past, *_, projection = memory_projection(view, story, scene, view.list_scenes(story.id), story.language, now=now, choices=now)
     except (ValueError, KeyError):
         return None
     text = '\n\n'.join(filter(None, [projection.calendar, projection.text]))
@@ -122,15 +125,20 @@ def build_book_context(repo, story_id: str, settings, *, known: bool = False, vi
     if found:
         parts.append('\n'.join([labels['known'], *found]))
     texts = [text for _, text in read]
-    user = '\n\n'.join([*parts, labels['book'], *(_block(labels, text) for text in texts)])
-    body = generation_request('literary', settings, system, user, {})
-    prediction = token_estimate(view, settings.provider.provider, settings.provider.base_url, body)
-    limit, chars = settings.context_tokens - settings.max_output_tokens, len(system) + len(user)
-    if prediction['input_tokens'] > limit or chars > settings.max_input_chars:
+    limit, series = settings.context_tokens - settings.max_output_tokens, book_block(view, story, [scene for scene, _ in read],
+                                                                                      limit=settings.max_input_chars)
+    for block in ([series, None] if series else [None]):
+        user = '\n\n'.join([*([block.text] if block else []), *parts, labels['book'], *(_block(labels, text) for text in texts)])
+        body = generation_request('literary', settings, system, user, {})
+        prediction, chars = token_estimate(view, settings.provider.provider, settings.provider.base_url, body), len(system) + len(user)
+        if prediction['input_tokens'] <= limit and chars <= settings.max_input_chars:
+            break
+    else:
         raise ContextOverflow(prediction['input_tokens'], limit, chars, max_input_chars=settings.max_input_chars)
-    refs = [text.version_id for text in texts] + ([prompt.id] if prompt else [])
+    refs = [text.version_id for text in texts] + ([block.version_id] if block else []) + ([prompt.id] if prompt else [])
     return _bundle(view, story, read[-1][0], settings, system, user, body, prediction, refs,
-                   {'literary_texts': _rows(texts), 'literary_target': 'book', 'literary_dropped': '0'})
+                   {'literary_texts': _rows(texts), 'literary_target': 'book', 'literary_dropped': '0',
+                    **({'literary_series': 'block' if block else 'left_out'} if series else {})})
 
 
 def build_literary_context(repo, scene_id: str, settings, *, source=None, view=None) -> ContextBundle:
@@ -154,47 +162,62 @@ def build_literary_context(repo, scene_id: str, settings, *, source=None, view=N
     dismissed = _dismissed(labels, notes.dismissed if notes else [])
     limit = settings.context_tokens - settings.max_output_tokens
 
-    def request(dropped: int, with_memory: bool):
+    series = series_block(view, story, scene, limit=settings.max_input_chars)
+
+    def request(dropped: int, mode: str):
+        """`mode`: 'memory' — the memory of the dropped scenes, else the block of the series; 'series' — the block alone;
+        'bare' — neither."""
         kept = [text for _, text in earlier[dropped:]]
         refs = [text.version_id for text in [*kept, target]]
-        parts = []
+        parts, block, told = [], None, 'left_out'
+        if series and mode != 'bare':
+            block, told = series.text, 'block'
         if dropped:
             head = labels['dropped'].format(count=dropped)
-            memory = _memory(view, story, earlier[dropped][0] if kept else scene, scene) if with_memory else None
+            memory = _memory(view, story, earlier[dropped][0] if kept else scene, scene) if mode == 'memory' else None
+            if memory and series:
+                if any(view.get_version(id).kind == SERIES_START_KIND for id in memory[1]):
+                    block, told = series.future, 'memory'  # the memory has the past of the series itself
+                else:
+                    memory = None
             if memory:
                 head += labels['memory'].format(text=memory[0])
                 refs += memory[1]
             parts.append(head)
         if kept:
             parts += [labels['earlier'], *(_block(labels, text) for text in kept)]
+        if block:
+            parts.append(block)
+            refs.append(series.version_id)
         user = '\n\n'.join([*parts, *dismissed, labels['target'], _block(labels, target)])
         body = generation_request('literary', settings, system, user, {})
         prediction = token_estimate(view, settings.provider.provider, settings.provider.base_url, body)
         chars = len(system) + len(user)
         fits = prediction['input_tokens'] <= limit and chars <= settings.max_input_chars
-        return fits, user, body, prediction, chars, refs
+        return fits, user, body, prediction, chars, refs, told
 
-    def smallest(with_memory: bool):
+    def smallest(low: int, mode: str):
         """Fewest dropped scenes that fit. A longer memory may break the order, so the search ends with a check forward."""
-        low, high = 1, len(earlier)
+        high = len(earlier)
         while low < high:
             middle = (low + high) // 2
-            low, high = (low, middle) if request(middle, with_memory)[0] else (middle + 1, high)
-        return next((n for n in range(low, len(earlier) + 1) if request(n, with_memory)[0]), None)
+            low, high = (low, middle) if request(middle, mode)[0] else (middle + 1, high)
+        return next((n for n in range(low, len(earlier) + 1) if request(n, mode)[0]), None)
 
-    dropped, result = 0, request(0, False)
+    dropped, result = 0, request(0, 'series')
     if not result[0]:
-        for with_memory in (True, False):
-            dropped = smallest(with_memory) if earlier else None
+        for low, mode in ((1, 'memory'), *([(1, 'series'), (0, 'bare')] if series else [(1, 'bare')])):
+            dropped = smallest(low, mode)
             if dropped is not None:
-                result = request(dropped, with_memory)
+                result = request(dropped, mode)
                 break
         else:
-            _, _, _, prediction, chars, _ = request(len(earlier), False)
+            _, _, _, prediction, chars, _, _ = request(len(earlier), 'bare')
             raise ContextOverflow(prediction['input_tokens'], limit, chars, max_input_chars=settings.max_input_chars)
-    _, user, body, prediction, _, refs = result
+    _, user, body, prediction, _, refs, told = result
     if prompt:
         refs.append(prompt.id)
     texts = [text for _, text in earlier[dropped:]] + [target]
     return _bundle(view, story, scene, settings, system, user, body, prediction, refs,
-                   {'literary_texts': _rows(texts), 'literary_target': scene.id, 'literary_dropped': str(dropped)})
+                   {'literary_texts': _rows(texts), 'literary_target': scene.id, 'literary_dropped': str(dropped),
+                    **({'literary_series': told} if series else {})})

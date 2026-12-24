@@ -33,8 +33,9 @@ def future_lines(future: list[dict], cast: set[str], names: dict[str, str], limi
     return lines, 0
 
 
-def future_block(reader, story, scene, limit: int) -> tuple[list[str], int]:
-    """(lines, records left out) of a scene of a book whose start snapshot has a future; ([], 0) otherwise."""
+def future_block(reader, story, scene, limit: int, now=None) -> tuple[list[str], int]:
+    """(lines, records left out) of a scene of a book whose start snapshot has a future; ([], 0) otherwise.
+    `now`: the scene the time is counted from, when it is not `scene`."""
     from ..characters.models import load_characters
     from .series_calendar import read_calendar
     from .series_start import start_data
@@ -46,16 +47,16 @@ def future_block(reader, story, scene, limit: int) -> tuple[list[str], int]:
     cards = load_characters(reader.read_text(story.characters_version_id)) if story.characters_version_id else []
     from ..characters.names import scene_names, scene_match_names
     scenes = reader.list_scenes(story.id)  # CHARACTER-NAMES: the name current in the scene; mentions by every name
-    calendar = read_calendar(reader, story, scenes, scene)
+    calendar = read_calendar(reader, story, scenes, now or scene)
     if calendar:
         future = [{**item, 'mark': calendar.time_mark(item.get('time'), story.language, ahead=True)} for item in future]
     return future_lines(future, set(scene.character_ids), scene_names(cards, scenes, scene), limit, scene_match_names(cards, scenes, scene))
 
 
-def future_section(reader, story, scene, language: str, limit: int) -> str | None:
+def future_section(reader, story, scene, language: str, limit: int, now=None) -> str | None:
     """The future section of a writing request, or None when there is nothing to show."""
     from ..generation.context_labels import label
-    lines, dropped = future_block(reader, story, scene, limit)
+    lines, dropped = future_block(reader, story, scene, limit, now)
     if not lines and not dropped:
         return None
     note = [label('future_more', language, count=dropped)] if dropped else []

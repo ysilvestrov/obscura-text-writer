@@ -63,8 +63,18 @@ LABELS: dict[str, dict[str, str]] = {
                      'en': 'THE FUTURE YOU MUST NOT CONTRADICT — EVENTS OF LATER BOOKS OF THE SERIES, NOT YET HAPPENED IN THIS BOOK'},
     'future_more': {'uk': '…і ще записів майбутнього, що не вмістилися: {count}',
                     'en': '…and {count} more future records that did not fit'},
+    # SERIES-S19: what the literary editor is told about the records of the earlier books (literary_series.py).
+    'literary_series': {'uk': 'ПОПЕРЕДНІ КНИГИ СЕРІЇ',
+        'en': 'EARLIER BOOKS OF THE SERIES'},
+    'literary_series_scene': {'uk': 'Записи нижче правдиві на кінець попередніх книг. Сцени цієї книги могли змінити стан героїв (одяг, місце, речі, самопочуття, хто поруч) — це не суперечність. Зауважуй, коли сцена для перевірки суперечить події, факту чи строку з попередніх книг, і в коментарі назви книгу. Не вимагай згадувати ці події й не пиши зауваг про самі записи. Цитуй лише сцени.',
+        'en': 'The records below are true at the end of the earlier books. The scenes of this book may have changed the state of the heroes (clothing, place, things, health, who is near), which is no contradiction. Note when the scene to review contradicts an event, a fact or a time from the earlier books, and name the book in the comment. Do not ask for these events to be mentioned and write no notes about the records themselves. Quote only the scenes.'},
+    'literary_series_book': {'uk': 'Записи нижче правдиві на кінець попередніх книг. Сцени цієї книги могли змінити стан героїв (одяг, місце, речі, самопочуття, хто поруч) — це не суперечність. Зауважуй, коли сцена суперечить події, факту чи строку з попередніх книг, і в коментарі назви книгу. Не вимагай згадувати ці події й не пиши зауваг про самі записи. Цитуй лише сцени.',
+        'en': 'The records below are true at the end of the earlier books. The scenes of this book may have changed the state of the heroes (clothing, place, things, health, who is near), which is no contradiction. Note when a scene contradicts an event, a fact or a time from the earlier books, and name the book in the comment. Do not ask for these events to be mentioned and write no notes about the records themselves. Quote only the scenes.'},
+    'literary_series_future': {'uk': 'Зауважуй, коли сцена суперечить цим записам; те, що ці події ще не сталися, — не суперечність. Цитуй лише сцени.',
+        'en': 'Note when a scene contradicts these records; that these events have not happened yet is no contradiction. Quote only the scenes.'},
     # SERIES-S17: how long before the scene the events of earlier books happened (memory/series_calendar.py).
     'series_calendar': {'uk': 'КАЛЕНДАР СЕРІЇ — ВІДНОСНО ЦІЄЇ СЦЕНИ', 'en': 'SERIES CALENDAR — RELATIVE TO THIS SCENE'},
+    'series_calendar_whole_book': {'uk': 'КАЛЕНДАР СЕРІЇ — ВІДНОСНО ПОЧАТКУ ЦІЄЇ КНИГИ', 'en': 'SERIES CALENDAR — RELATIVE TO THE START OF THIS BOOK'},
     'series_calendar_book': {'uk': '- Книга {number}: {began}, {ended}', 'en': '- Book {number}: {began}, {ended}'},
     'series_calendar_own': {'uk': '- Ця книга: {began}', 'en': '- This book: {began}'},
     'series_calendar_note': {'uk': 'Проміжки наближені. Називай строк, лише коли він потрібен сцені, і не вигадуй іншого. Де час невідомий, строку не називай.',
