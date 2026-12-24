@@ -108,7 +108,8 @@ From this axis the models learn how long ago the events of earlier books happene
 - **When the time is unknown.** A scene without a mark, a mark Obscura does not recognise (“week 2”, for example), a mark without a year when the book’s first scene has one, or a book off the axis gives “time unknown”.
 - **When it changes.** The time is kept in the snapshot. After you change `Start`, a book number or the scene marks of an earlier book, update the snapshot; changed scene marks give no warning.
 - **Prequel.** In the section of the future, every record says how long until it happens.
-- **What is not there.** Events of the book itself have no such mark, and Obscura does not check the prose against the calendar.
+- **Literary editor.** When the book has a snapshot, the editor reads the records of the earlier books in every review and can notice that a scene contradicts an event, a fact or a period from them. The start dialog says whether the records fit in the request. If you update the snapshot while a review waits in the queue, it stops and asks for your consent again before it goes on.
+- **What is not there.** Events of the book itself have no such mark. The prose is not checked against the calendar separately: only the model can notice a contradiction, and not every one.
 
 ## Prequels
 

@@ -10,6 +10,7 @@ class MemoryProjection:
     text: str
     metrics: dict
     calendar: str = ''  # SERIES-S17: the calendar section that goes before the memory; '' without one
+    records: int = 0  # how many records the text shows: the headings stand even without any
 
 
 def memory_catalog(journal: MemoryJournal) -> str:
@@ -198,4 +199,4 @@ def project_memory(journal: MemoryJournal, character_ids: list[str], source_scen
     return MemoryProjection(text,{'projection_version':'memory-uk-v3','journal_chars':metrics['journal_chars'],
         'event_count':metrics['event_count'],'active_claim_count':metrics['active_claim_count'],
         'projection_chars':len(text),'omitted_state_count':metrics['omitted_state_count'],'core_line_count':metrics['core_line_count'],
-        'hidden_claim_count':metrics['hidden_claim_count']},calendar.block(language) if calendar else '')
+        'hidden_claim_count':metrics['hidden_claim_count']},calendar.block(language) if calendar else '',len(items))

@@ -4,7 +4,7 @@ import {test,expect} from '../../../frontend/browser-test.mjs';
 // the author deletes for good, unsaved text and a phone screen. Neutral lighthouse book.
 test.use({locale:'uk-UA'});
 
-const seed=async request=>(await request.post('/test-literary')).json();
+const seed=async(request,query='')=>(await request.post('/test-literary'+query)).json();
 async function openScene(page,fixture,material){
   await page.goto(`/stories/${fixture.story_id}?scene=${fixture.second_id}&material=${material}`);
   await expect(page.locator('#scene-title')).toHaveText('Вечір');
@@ -167,4 +167,16 @@ test('only repeats need no model, and the choice of reading comes from the setti
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth)).toBe(true);
   expect((await comments(request,fixture.first_id)).length).toBe(0);
   expect((await comments(request,fixture.second_id)).map(item=>item.instruction)).toEqual(['Повтор: „Світло лягло на воду“ — ще в сцені 1']);
+});
+
+test('the dialog says whether the editor reads the earlier books of the series',async({page,request})=>{
+  for(const [query,present,absent] of [['?series=true','Редактор читає також події попередніх книг серії.','не вмістилися'],
+    ['?series=true&tight=true','Події попередніх книг не вмістилися в запит.','Редактор читає також'],['','Модель ролі','попередніх книг']]){
+    const fixture=await seed(request,query);
+    await openScene(page,fixture,'prose');
+    const dialog=await openDialog(page);
+    await withoutOverview(dialog);
+    await expect(dialog.locator('#literary-run-lines')).toContainText(present);
+    await expect(dialog.locator('#literary-run-lines')).not.toContainText(absent);
+  }
 });

@@ -277,10 +277,11 @@ def _finish_context(repo,story,scene,stage,settings,sections,refs,fragments,syst
     return ContextBundle(context_breakdown=breakdown,api_request=api_request,token_estimate=prediction,estimate_method=prediction['method'],dependency_snapshot=snapshot,target_cas=target,story_id=story.id,scene_id=scene.id if scene else None,stage=stage,scene_revision=scene.revision if scene else None,story_revision=story.revision,settings=settings,system_text=system,user_text=user,input_refs=list(dict.fromkeys(refs)),accepted_stale_prose_ids=accepted_stale,fingerprint=fingerprint,estimated_tokens=estimate,fragments=fragments or {},memory_metrics=memory_metrics,context_warnings=list(dict.fromkeys(warnings)))
 
 
-def memory_projection(repo,story,scene,scenes,language,past=None,now=None):
+def memory_projection(repo,story,scene,scenes,language,past=None,now=None,choices=None):
     """Memory of the preceding scenes as the writing stages see it (shared by build_context and MCP-BRIDGE writing-context).
     `past` is an already read previous journal (the auditor reads it without the freshness checks of journal_before).
-    `now`: the scene the calendar of the series counts from (SERIES-S17), when it is not the scene whose memory this is."""
+    `now`: the scene the calendar of the series counts from (SERIES-S17), when it is not the scene whose memory this is.
+    `choices`: the scene whose forwarding choices rule the records of the start snapshot, when it is a later one."""
     if past is None:past=journal_before(repo,scene.id)
     from ..memory.story_time import flashback_mode, is_flashback
     flashback=is_flashback(scene)
@@ -300,6 +301,10 @@ def memory_projection(repo,story,scene,scenes,language,past=None,now=None):
     # PERF-001: source_number reads kind and scene_id only.
     source_numbers={id:source_number(version_and_stale(repo,id)[0],scene_numbers) for id in past.source_prose_ids}
     hidden,forwarded=hidden_before(repo,scene.id),forwarded_before(repo,scene.id)
+    if choices is not None:
+        inherited={e.claim_id for e in past.events if source_numbers.get(e.source_version_id)==0}
+        hidden=hidden-inherited|hidden_before(repo,choices.id)&inherited
+        forwarded=forwarded-inherited|forwarded_before(repo,choices.id)&inherited
     from ..characters.names import scene_names
     tracked=[] if flashback else scene_tracked(story,cards,scenes,scene);names=scene_names(cards,scenes,scene)  # CHARACTER-NAMES
     from ..memory.story_time import day_key

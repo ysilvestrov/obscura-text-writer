@@ -15,6 +15,7 @@ RUNNING = 'Літературне редагування вже виконуєт
 DONE = 'Літературне редагування завершено; запустіть нове'
 SCENE_CHANGED = 'Текст змінено після перегляду; запустіть перевірку знову'
 MODEL_CHANGED = 'Модель або ліміт Літературного редактора змінено після вашої згоди; відновіть запуск, щоб погодити нові'
+SERIES_CHANGED = 'Знімок серії змінено після вашої згоди; відновіть запуск, щоб погодити новий'
 BIBLE = 'Книгу світу Літературний редактор не перевіряє'
 NOTHING = 'У творі немає сцен, які можна перевірити'
 BOOK_ADVICE = 'Оберіть читання «По сценах» або збільште межі ролі.'
@@ -66,6 +67,11 @@ def versions_of(context) -> dict[str, str]:
     return {scene_id: version_id for scene_id, _, version_id in texts_of(context)}
 
 
+def series_of(context) -> str | None:
+    """What the request has of the earlier books: `block`, `memory`, `left_out`, or None when there is nothing to have."""
+    return context.fragments.get('literary_series') if context else None
+
+
 def _attempt(build) -> tuple:
     """(context, None), or (None, the reason) over the limits or by the rating of a scene."""
     try:
@@ -90,7 +96,7 @@ def literary_plan(repo, story_id: str, scene_id: str | None = None, source=None,
     with_model = scope == 'all'
     settings = literary_role(repo, story_id) if with_model else None
     result = {'ready': False, 'reason': None, 'scope': scope, 'reading': None, 'scenes': [], 'skipped': [], 'model': None, 'calls': 0,
-              'overview': {'offered': False, 'included': False, 'reason': None},
+              'series': None, 'overview': {'offered': False, 'included': False, 'reason': None, 'series': None},
               'cost': {'per_call_usd': None, 'total_usd': None, 'typical_usd': None, 'reason': None}, 'versions': {}, 'plan_fingerprint': None}
     if with_model:
         if settings is None:
@@ -116,13 +122,15 @@ def literary_plan(repo, story_id: str, scene_id: str | None = None, source=None,
         text = working_text(view, scene, source)
         if context is not None:
             requests[scene.id] = context
-        result['scenes'].append({'scene_id': scene.id, 'source': text.head, 'dropped': int(context.fragments['literary_dropped']) if context else 0})
+        result['scenes'].append({'scene_id': scene.id, 'source': text.head, 'dropped': int(context.fragments['literary_dropped']) if context else 0,
+                                 'series': series_of(context)})
         # A review of one scene is agreed on with all it reads; in a run over the book the author may go on with other scenes.
         result['versions'].update(versions_of(context) if context is not None and scene_id is not None else {scene.id: text.version_id})
     if whole and (result['scenes'] or pending):  # a resumed step reads the book even when no scene can take notes now
         context, reason = _attempt(lambda: build_book_context(repo, story_id, settings, view=view))
         if context is not None:
             requests[BOOK] = context
+            result['series'] = series_of(context)
         elif result['scenes']:
             result.update(reason=f'{reason} {BOOK_ADVICE}', scenes=[])
             return result
@@ -133,7 +141,7 @@ def literary_plan(repo, story_id: str, scene_id: str | None = None, source=None,
         if (offered and overview) if pending is None else BOOK in pending:
             context, result['overview']['reason'] = _attempt(lambda: build_book_context(repo, story_id, settings, known=True, view=view))
             if context is not None:
-                result['overview']['included'] = True
+                result['overview'].update(included=True, series=series_of(context))
                 requests[BOOK] = context
     if not result['scenes'] and not (pending is not None and requests):
         result.update(reason=NOTHING if scene_id is None or not result['skipped'] else result['skipped'][0]['reason'], calls=0)
@@ -149,6 +157,8 @@ def literary_plan(repo, story_id: str, scene_id: str | None = None, source=None,
     if with_model:
         payload.update(calls=result['calls'], base_url=settings.provider.base_url, provider=result['model'], tariff=_tariff(repo, settings),
                        budget_limit_nanos=repo.billing('summary', scope='story:' + story_id)['limit_nanos'])
+        if story.series_start_version_id:  # a snapshot whose records do not fit is not in the requests, and the run pins it all the same
+            payload['series_start'] = story.series_start_version_id
     result['plan_fingerprint'] = hashlib.sha256(json.dumps(payload, sort_keys=True, ensure_ascii=False).encode('utf-8')).hexdigest()
     return result
 
@@ -177,10 +187,15 @@ def executor_now(repo, request) -> list | None:
     return executor_of(literary_role(repo, request.story_id)) if request.literary_scope == 'all' else None
 
 
+def series_start_now(repo, request) -> str | None:
+    """The start snapshot the requests read; None for a run without a model."""
+    return repo.get_story(request.story_id).series_start_version_id if request.literary_scope == 'all' else None
+
+
 def first_checkpoint(repo, request, plan: dict) -> dict:
-    """What a queued run pins: its steps, the versions the author saw in the preview and the executor."""
+    """What a queued run pins: its steps, the versions the author saw in the preview, the executor and the start snapshot."""
     steps = [] if plan['reading'] == 'book' else [item['scene_id'] for item in plan['scenes']]
     if plan['reading'] == 'book' or plan['overview']['included']:
         steps.append(BOOK)
-    return {'phase': 'reading', 'executor': executor_now(repo, request), 'reading': plan['reading'], 'pending': steps,
+    return {'phase': 'reading', 'executor': executor_now(repo, request), 'series_start': series_start_now(repo, request), 'reading': plan['reading'], 'pending': steps,
             'versions': plan['versions'], 'results': [], 'retried': False}

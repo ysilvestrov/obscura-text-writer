@@ -20,6 +20,8 @@ function skippedLines(plan,scenes){
 // the prose would replace; `scenes`: the scenes of the book.
 export function previewLines(plan,{hasDraft=false,scenes=[],book=plan.reading!=null}={}){
   const lines=[],say=(key,params={})=>lines.push(()=>t(key,params)),cost=plan.cost||{},scene=plan.scenes?.[0],repeats=plan.scope==='repeats';
+  // What the requests have of the earlier books of the series; null — there is nothing to have.
+  const series=state=>{if(state)say(state==='left_out'?'literary.ui.series_left_out':'literary.ui.series')};
   if(plan.model)lines.push(()=>t('fact_run.ui.model',{p0:t('role.literary'),p1:`${plan.model.provider} / ${plan.model.model}`}));
   if(!scene)return book?[...lines,...skippedLines(plan,scenes)]:lines;
   if(repeats)say('literary.ui.repeats_free');
@@ -28,6 +30,12 @@ export function previewLines(plan,{hasDraft=false,scenes=[],book=plan.reading!=n
     else say('literary.ui.book_'+plan.reading,{p0:plan.scenes.length});
     const cut=plan.scenes.filter(row=>row.dropped);
     if(cut.length)say('literary.ui.book_dropped',{p0:cut.length,p1:Math.max(...cut.map(row=>row.dropped))});
+    if(plan.reading==='book')series(plan.series);
+    else{
+      const left=plan.scenes.filter(row=>row.series==='left_out').length;
+      if(plan.scenes.some(row=>row.series&&row.series!=='left_out'))series('block');
+      if(left)say('literary.ui.series_left_out_book',{p0:left});
+    }
     lines.push(...skippedLines(plan,scenes));
     say(repeats?'literary.ui.repeats_writes_book':'literary.ui.writes_book');
     say(repeats?'literary.ui.repeats_replaces':plan.reading==='book'?'literary.ui.replaces_whole':'literary.ui.replaces_book');
@@ -37,6 +45,7 @@ export function previewLines(plan,{hasDraft=false,scenes=[],book=plan.reading!=n
     if(!repeats)say('literary.ui.reads_'+scene.source);
     if(earlier)say('literary.ui.earlier',{p0:earlier});
     if(scene.dropped)say('literary.ui.dropped_scenes',{p0:scene.dropped});
+    series(scene.series);
     say((repeats?'literary.ui.repeats_writes_':'literary.ui.writes_')+scene.source);
     if(scene.source==='prose'&&hasDraft)say('literary.ui.keeps_draft');
     say(repeats?'literary.ui.repeats_replaces':'literary.ui.replaces');
@@ -44,6 +53,7 @@ export function previewLines(plan,{hasDraft=false,scenes=[],book=plan.reading!=n
   }
   if(plan.overview.included){
     say(book?'literary.ui.overview_replaces':'literary.ui.overview_writes');
+    if(plan.overview.series==='left_out')say('literary.ui.overview_series_left_out');
     if(cost.total_usd!=null)say('literary.ui.overview_cost');
   }
   if(plan.overview.reason)lines.push(()=>t('literary.ui.overview_reason',{p0:diagnostic(plan.overview.reason)}));
@@ -79,6 +89,7 @@ export function resultLines(checkpoint,{scenes=[],scope='all'}={}){
     if(result.unplaced.length)say('literary.ui.unplaced',result.unplaced.length);
     if(!lines.length)say(scope==='repeats'?'literary.ui.no_repeats':'literary.ui.no_notes');
     if(result.earlier_dropped)say('literary.ui.reviewed_without',result.earlier_dropped);
+    if(result.series==='left_out')say('literary.ui.series_left_out');
     row.notes=result.unplaced.map(({title,comment,quotes,reason,scene})=>({title,comment,quotes:quotes.map(quote=>quote.text),reason:()=>t('literary.ui.unplaced_'+reason,{p0:scene})}));
     return [row,...Object.entries(book?parts:{}).map(([id,part])=>({scene_id:id,title:title(id),link:true,notes:[],lines:[
       ...(part.placed?[()=>t('literary.ui.placed',{p0:part.placed})]:[]),...(part.repeats?[()=>t('literary.ui.repeats',{p0:part.repeats})]:[]),
