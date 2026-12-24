@@ -80,7 +80,7 @@ def test_source_finished_later_warns_and_refresh_takes_the_first_snapshot(tmp_pa
     repo.set_scene_trashed(first.id, extra.id, repo.get_scene(extra.id).revision, False)
     assert series_status(repo, repo.get_story(second.id)).state == 'source_finished'
     assert repo.get_story(second.id).series_start_version_id is None
-    story, warnings = store.refresh_snapshot(repo, second.id, repo.get_story(second.id).revision)
+    story, warnings, _ = store.refresh_snapshot(repo, second.id, repo.get_story(second.id).revision)
     assert story.series_start_version_id and warnings == []
     assert series_status(repo, story).state == 'fresh'
 
@@ -103,7 +103,7 @@ def test_refresh_adds_new_cards_and_skips_same_name(tmp_path):
     publish_cards(repo, first, source + [card('B', 'Борис'), card('C', 'Віра')])
     own = [json.loads(c.model_dump_json()) for c in cards_of(repo, second)]
     publish_cards(repo, second, own + [card('own-c', ' віра ')])
-    story, warnings = store.refresh_snapshot(repo, second.id, repo.get_story(second.id).revision)
+    story, warnings, _ = store.refresh_snapshot(repo, second.id, repo.get_story(second.id).revision)
     assert sorted(c.id for c in cards_of(repo, story)) == ['A', 'B', 'own-c']
     assert any('Віра' in w for w in warnings)
 
@@ -114,7 +114,7 @@ def test_refresh_names_cards_changed_in_the_source_and_keeps_the_book_copy(tmp_p
     source = [json.loads(c.model_dump_json()) for c in cards_of(repo, first)]
     source[0]['entries'][0]['text'] = 'Хірургиня'
     publish_cards(repo, first, source)
-    story, warnings = store.refresh_snapshot(repo, second.id, repo.get_story(second.id).revision)
+    story, warnings, _ = store.refresh_snapshot(repo, second.id, repo.get_story(second.id).revision)
     assert warnings == [store.CARD_CHANGED.format(names=cards_of(repo, first)[0].name)]
     assert [c.model_dump() for c in cards_of(repo, story)] == before
 
@@ -123,7 +123,7 @@ def test_refresh_keeps_the_scene_1_memory_head_fresh(tmp_path):
     repo, item, first, scenes, second, scene = setup(tmp_path)
     memory_id = write_scene_memory(repo, scene)
     rewrite_last_memory(repo, first, scenes)
-    story, _ = store.refresh_snapshot(repo, second.id, repo.get_story(second.id).revision)
+    story, _, _ = store.refresh_snapshot(repo, second.id, repo.get_story(second.id).revision)
     assert story.series_start_version_id != second.series_start_version_id
     # VALID-LINKS: a new series start (the previous memory P0) marks the brief/prose links of scene 1, not its memory head (Z3 is prose only)
     assert not repo.get_version(memory_id).stale

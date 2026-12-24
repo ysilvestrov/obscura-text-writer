@@ -104,7 +104,7 @@ def test_refresh_carries_decisions_and_defaults_new_keys(tmp_path):
     clothing = keys(repo, prequel)['Халат']
     store.save_decisions(repo, prequel.id, {clothing: 'past'}, repo.get_story(prequel.id).revision)
     rewrite_last_memory(repo, first, scenes)  # «Сусід пішов» is gone, «Сусід зачинив двері» is new
-    story, _ = store.refresh_snapshot(repo, prequel.id, repo.get_story(prequel.id).revision)
+    story, _, _ = store.refresh_snapshot(repo, prequel.id, repo.get_story(prequel.id).revision)
     data = snapshot(repo, story)
     by_text = {f['text']: f['decision'] for f in store.start_facts(repo, prequel.id)}
     assert by_text == {'Халат': 'past', 'Сусід зачинив двері': 'future'}
@@ -154,7 +154,7 @@ def test_prequel_that_stops_being_one_needs_a_refresh(tmp_path):
     story = store.set_story_series(repo, prequel.id, item.id, 2, SeriesStart(offset='Рік 5', anchor=1),
                                    repo.get_story(prequel.id).revision)
     assert series_status(repo, story).state == 'source_changed'
-    story, _ = store.refresh_snapshot(repo, story.id, story.revision)
+    story, _, _ = store.refresh_snapshot(repo, story.id, story.revision)
     data = snapshot(repo, story)
     assert data.decisions is None and len(replay_memory(data.journal)) == 2
     assert series_status(repo, story).state == 'fresh'
@@ -169,5 +169,5 @@ def test_book_that_becomes_a_prequel_starts_with_the_future(tmp_path):
     second = store.set_story_series(repo, second.id, item.id, 2, SeriesStart(offset='Рік -5', anchor=1),
                                     repo.get_story(second.id).revision)
     assert series_status(repo, second).state == 'source_changed'
-    second, _ = store.refresh_snapshot(repo, second.id, second.revision)
+    second, _, _ = store.refresh_snapshot(repo, second.id, second.revision)
     assert set(snapshot(repo, second).decisions.values()) == {'future'}

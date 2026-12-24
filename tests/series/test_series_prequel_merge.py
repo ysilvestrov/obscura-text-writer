@@ -166,7 +166,7 @@ def test_new_prequel_between_source_and_book_changes_the_status(tmp_path):
     assert series_status(repo, third).state == 'fresh'
     prequel = write_prequel(repo, item, 2, ('Рік -10', 1), cloth)
     assert series_status(repo, repo.get_story(third.id)).state == 'source_changed'
-    third, _ = store.refresh_snapshot(repo, third.id, repo.get_story(third.id).revision)
+    third, _, _ = store.refresh_snapshot(repo, third.id, repo.get_story(third.id).revision)
     status = series_status(repo, third)
     assert (status.state, [r['kept_story_id'] for r in status.resolved]) == ('fresh', [first.id])
     assert [s['story_id'] for s in snapshot(repo, third).source['sources']] == [first.id, prequel.id]

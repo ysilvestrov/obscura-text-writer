@@ -18,6 +18,9 @@ def insert_attempt(db,attempt: StageAttempt) -> None:
         (attempt.id,attempt.run_id,attempt.story_id,attempt.scene_id,attempt.state,attempt.model_dump_json()))
 
 
+JSON_KINDS=frozenset({"character_cards","style","memory","evaluation","brief","timeline_summary","memory_merge","series_start","memory_facts"})
+
+
 class Repository:
     def get_comment_state(self,scene_id):
         from .comment_store import get_comment_state
@@ -502,7 +505,7 @@ class Repository:
         source_view=self.context_view(story_id) if input_refs else None
         if any(source_view.get_version(id).story_id != story_id for id in input_refs):
             raise ValueError("Джерела належать іншому твору")
-        format="json" if kind in {"character_cards","style","memory","evaluation","brief","timeline_summary","memory_merge","series_start","memory_facts"} else "text"
+        format="json" if kind in JSON_KINDS else "text"
         id=new_id()
         data=text.encode("utf-8")
         version=VersionRef(id=id,story_id=story_id,scene_id=scene_id,kind=kind,format=format,content_format=content_format,sha256=hashlib.sha256(data).hexdigest(),
@@ -544,8 +547,9 @@ class Repository:
             raise ValueError("Джерела належать іншому твору")
         id=new_id()
         data=text.encode("utf-8")
-        version=VersionRef(id=id,story_id=story_id,scene_id=None,kind=kind,format="json" if kind=="character_cards" else "text",sha256=hashlib.sha256(data).hexdigest(),
-            relative_path=f"stories/{story_id}/versions/{id}.{'json' if kind=='character_cards' else 'txt'}",input_refs=input_refs)
+        format="json" if kind in JSON_KINDS else "text"
+        version=VersionRef(id=id,story_id=story_id,scene_id=None,kind=kind,format=format,sha256=hashlib.sha256(data).hexdigest(),
+            relative_path=f"stories/{story_id}/versions/{id}.{'json' if format=='json' else 'txt'}",input_refs=input_refs)
         self.files.write(version.relative_path,data)
         self._insert_version_row(db,version)
         return version

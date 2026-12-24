@@ -46,13 +46,13 @@
 **Files:** Create `src/storygen/storage/series_locations.py`; Modify `src/storygen/storage/series.py`, `src/storygen/storage/repository.py` (`save_version_in_transaction`: JSON для `series_start`); Test `tests/series/test_series_locations.py`.
 
 **Interfaces — Produces:**
-- `source_places(repo, sources: list[dict]) -> list[SourcePlaces]`; `SourcePlaces(story_id, cards, entries, aliases)` — `entries` за ID головної картки на позиції останньої активної сцени.
-- `copy_locations(db, story_id, sources, given) -> Copied(given, summary, full)`; `summary = {'cards', 'entries', 'conflicts', 'scenes'}`, `full` — шляхи повних карток.
-- `refresh_book(repo, story_id, expected_revision) -> Refreshed(story, warnings, locations)`; `refresh_snapshot` повертає його `(story, warnings)`.
-- `_save_start(repo, story_id, expected_revision, build)`, `build(db) -> str`.
+- `source_places(db, story_id) -> SourcePlaces(cards, entries)` — `entries` за ID головної картки на позиції останньої активної сцени.
+- `copy_locations(db, story_id, source_ids, given) -> Copied(given, summary, full)`; `summary = {'cards', 'entries', 'conflicts', 'scenes'}`, `full` — шляхи повних карток.
+- `refresh_snapshot(repo, story_id, expected_revision) -> (story, warnings, summary)`.
+- `_save_start(repo, story_id, expected_revision, cards_id, build)`, `build(db) -> str`.
 
 - [ ] Тести зі специфікації: вкладені й об'єднані картки; чинні стіни; кошик; однойменне місце; видалене не повертається (власна копія, розбіжна стіна, після об'єднання в книзі й у джерелі); нове додається; старий знімок `fresh`; межа 200 з повторною спробою; `scenes` без порожньої вкладеної картки; `CARD_NAME_CLASH` без карток; збій запису без слідів; `save_decisions` зберігає поля.
-- [ ] Реалізація; усі `tests/series` зелені без правок.
+- [ ] Реалізація; у чинних `tests/series` змінюється лише розпакування результату `refresh_snapshot`.
 - [ ] Коміт.
 
 ### Task 3: Пам'ять за місцем
