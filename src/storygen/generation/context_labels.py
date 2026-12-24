@@ -63,7 +63,7 @@ LABELS: dict[str, dict[str, str]] = {
                      'en': 'THE FUTURE YOU MUST NOT CONTRADICT — EVENTS OF LATER BOOKS OF THE SERIES, NOT YET HAPPENED IN THIS BOOK'},
     'future_more': {'uk': '…і ще записів майбутнього, що не вмістилися: {count}',
                     'en': '…and {count} more future records that did not fit'},
-    # SERIES-S19: what the literary editor is told about the records of the earlier books (literary_series.py).
+    # LITERARY-EDITOR-S16: what the literary editor is told about the records of the earlier books (literary_series.py).
     'literary_series': {'uk': 'ПОПЕРЕДНІ КНИГИ СЕРІЇ',
         'en': 'EARLIER BOOKS OF THE SERIES'},
     'literary_series_scene': {'uk': 'Записи нижче правдиві на кінець попередніх книг. Сцени цієї книги могли змінити стан героїв (одяг, місце, речі, самопочуття, хто поруч) — це не суперечність. Зауважуй, коли сцена для перевірки суперечить події, факту чи строку з попередніх книг, і в коментарі назви книгу. Не вимагай згадувати ці події й не пиши зауваг про самі записи. Цитуй лише сцени. Решту зауваг пиши так само докладно, як без цих записів.',

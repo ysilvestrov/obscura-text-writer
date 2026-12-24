@@ -1,4 +1,4 @@
-"""What the literary editor knows of the earlier books of a series (LITERARY-EDITOR, SERIES-S19): the records of the start
+"""What the literary editor knows of the earlier books of a series (LITERARY-EDITOR-S16): the records of the start
 snapshot with the rules of reading them.
 
 Taken from the snapshot, not from the memory of the scenes: that one may be out of date, and it repeats what the prose of

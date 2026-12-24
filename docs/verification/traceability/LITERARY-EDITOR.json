@@ -412,7 +412,12 @@
         "tests/series/test_literary_series.py::test_the_summary_says_what_was_read_of_the_earlier_books",
         "tests/series/test_literary_series.py::test_a_snapshot_changed_in_the_queue_waits_for_a_new_consent",
         "tests/series/test_literary_series.py::test_a_run_queued_before_the_snapshot_was_pinned_goes_on",
-        "tests/series/test_literary_series.py::test_repeats_do_not_depend_on_the_snapshot"
+        "tests/series/test_literary_series.py::test_repeats_do_not_depend_on_the_snapshot",
+        "tests/series/test_literary_series.py::test_a_book_that_left_the_series_in_the_queue_waits_for_a_new_consent",
+        "tests/series/test_literary_series.py::test_a_changed_snapshot_changes_the_fingerprint_of_the_preview",
+        "tests/series/test_literary_series.py::test_a_memory_that_cannot_stand_for_the_block_gives_way_to_it",
+        "tests/series/test_literary_series.py::test_a_flashback_at_the_start_does_not_move_the_start_of_the_book",
+        "tests/series/test_literary_series.py::test_the_whole_prequel_counts_the_future_from_its_start"
       ]
     }
   ]

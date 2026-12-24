@@ -55,6 +55,6 @@
 
 ### Task 4: Документація
 
-**Files:** `docs/spec-sections/LITERARY-EDITOR.md`, `docs/spec-sections/SERIES-001.md`, traceability обох, `docs/site/{uk,en}/{series,mcp,writing-tools}.md`.
+**Files:** `docs/spec-sections/LITERARY-EDITOR.md`, `docs/spec-sections/SERIES-001.md`, traceability, `docs/site/{uk,en}/{series,mcp}.md`.
 
-- [x] Сценарії SERIES-S19 (записи в запиті) і LITERARY-EDITOR-S16 (перегляд, черга, чат). `scripts/check_docs.py`. Коміт.
+- [x] Сценарій LITERARY-EDITOR-S16 (записи в запиті, перегляд, черга, чат). `scripts/check_docs.py`. Коміт.

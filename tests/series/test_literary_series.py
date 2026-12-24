@@ -1,4 +1,4 @@
-"""SERIES-S19: the literary editor reads the records of the earlier books of a series (neutral examples)."""
+"""LITERARY-EDITOR-S16: the literary editor reads the records of the earlier books of a series (neutral examples)."""
 import json
 import re
 
@@ -7,7 +7,8 @@ import pytest
 from storygen.application.chat_literary import literary_result, literary_task
 from storygen.application.chat_stages import STALE_TASK
 from storygen.authoring.blueprints import save_role_settings
-from storygen.domain import RevisionConflict
+from storygen.domain import RevisionConflict, SceneCreate
+from storygen.generation import literary_context
 from storygen.generation.context import ContextOverflow, memory_projection
 from storygen.generation.literary_context import build_book_context, build_literary_context
 from storygen.generation.literary_plan import SERIES_CHANGED, literary_plan
@@ -18,6 +19,7 @@ from storygen.memory.journal import MemoryJournal, _add_event
 from storygen.memory.series_calendar import read_calendar
 from storygen.memory.series_start import start_data
 from storygen.run_models import RunRequest
+from storygen.storage import series as store
 from tests.generation.test_audit_run import drive
 from tests.generation.test_literary_context import Gateway
 from tests.generation.test_literary_context import book as plain_book
@@ -73,12 +75,14 @@ def block_of(context):
 
 # --- the parameters of the projection
 
+@pytest.mark.req('LITERARY-EDITOR')
 def test_the_projection_counts_its_records(tmp_path):
     repo, (_, _, c), scenes = three_scenes(tmp_path)
     found = projection(repo, scenes[0])
     assert (found.records, projection(repo, scenes[0], past=MemoryJournal(schema_version=3)).records) == (10, 0)
 
 
+@pytest.mark.req('LITERARY-EDITOR')
 def test_the_choices_of_a_later_scene_rule_only_the_records_of_the_series(tmp_path):
     repo, (_, _, c), scenes = three_scenes(tmp_path)
     write_brief(repo, repo.get_scene(scenes[0].id))
@@ -91,6 +95,7 @@ def test_the_choices_of_a_later_scene_rule_only_the_records_of_the_series(tmp_pa
     assert (own.text in kept, own.text in late) == (True, True)
 
 
+@pytest.mark.req('LITERARY-EDITOR')
 def test_the_calendar_of_the_whole_book(tmp_path):
     repo, (_, _, c), scenes = three_scenes(tmp_path)
     view = repo.context_view(c.id)
@@ -100,9 +105,9 @@ def test_the_calendar_of_the_whole_book(tmp_path):
     assert calendar.block('en', whole_book=True).startswith('SERIES CALENDAR — RELATIVE TO THE START OF THIS BOOK\n- Book 1: began ~2 yr 4 mo ago')
 
 
+@pytest.mark.req('LITERARY-EDITOR')
 def test_the_future_is_counted_from_the_named_scene(tmp_path):
     repo, _, _, story, scene = prequel(tmp_path)
-    from storygen.domain import SceneCreate
     later = repo.create_scene(story.id, SceneCreate(title='Сцена 2', beats='Початок: Рік 2, День 1', character_ids=['A']))
     view = repo.context_view(story.id)
     assert '[кн. 1, через ~3 р.] А: подія 1' in future_section(view, view.story, later, 'uk', 10_000)
@@ -111,6 +116,7 @@ def test_the_future_is_counted_from_the_named_scene(tmp_path):
 
 # --- a review of one scene
 
+@pytest.mark.req('LITERARY-EDITOR')
 def test_the_first_scene_reads_the_earlier_books(tmp_path):
     repo, (_, _, c), scenes = three_scenes(tmp_path, 'Текст один.')
     context = build_literary_context(repo, scenes[0].id, role())
@@ -122,6 +128,7 @@ def test_the_first_scene_reads_the_earlier_books(tmp_path):
     assert context.fragments['literary_series'] == 'block'
 
 
+@pytest.mark.req('LITERARY-EDITOR')
 def test_the_block_in_english(tmp_path):
     repo, _, scenes = three_scenes(tmp_path, 'Text.', language='en')
     text = build_literary_context(repo, scenes[0].id, role()).user_text
@@ -132,6 +139,7 @@ def test_the_block_in_english(tmp_path):
                            'themselves. Quote only the scenes. Write the other notes in as much detail as without these records.\n\nSERIES CALENDAR — RELATIVE TO THIS SCENE\n')
 
 
+@pytest.mark.req('LITERARY-EDITOR')
 def test_the_block_stands_after_the_beginning_two_scenes_share(tmp_path):
     repo, _, scenes = three_scenes(tmp_path, 'Один.', 'Два.', 'Три.')
     second, third = (build_literary_context(repo, s.id, role()) for s in scenes[1:])
@@ -141,6 +149,7 @@ def test_the_block_stands_after_the_beginning_two_scenes_share(tmp_path):
     assert line(block_of(third), 'Книга 1: ') == '- Книга 1: почалася ~2 р. 5 міс. тому, закінчилася ~1 р. 11 міс. тому'
 
 
+@pytest.mark.req('LITERARY-EDITOR')
 def test_the_block_does_not_need_the_memory_of_the_scenes(tmp_path):
     repo, _, scenes = three_scenes(tmp_path, 'Один.', 'Два.')
     view = repo.context_view(scenes[0].story_id)
@@ -149,6 +158,7 @@ def test_the_block_does_not_need_the_memory_of_the_scenes(tmp_path):
     assert build_literary_context(repo, scenes[1].id, role()).fragments['literary_series'] == 'block'
 
 
+@pytest.mark.req('LITERARY-EDITOR')
 def test_a_book_without_a_snapshot_has_no_block(tmp_path):
     repo, story, scenes = plain_book(tmp_path, 'Один.', 'Два.')
     view = repo.context_view(story.id)
@@ -157,6 +167,7 @@ def test_a_book_without_a_snapshot_has_no_block(tmp_path):
         assert 'literary_series' not in context.fragments
 
 
+@pytest.mark.req('LITERARY-EDITOR')
 def test_a_snapshot_whose_records_are_all_hidden_has_no_block(tmp_path):
     repo, (_, _, c), scenes = three_scenes(tmp_path, 'Один.', 'Два.')
     data = start_data(repo, c.series_start_version_id)
@@ -165,6 +176,7 @@ def test_a_snapshot_whose_records_are_all_hidden_has_no_block(tmp_path):
     assert 'ПОПЕРЕДНІ КНИГИ' not in context.user_text and 'literary_series' not in context.fragments
 
 
+@pytest.mark.req('LITERARY-EDITOR')
 def test_a_snapshot_without_a_calendar_gives_records_without_a_time(tmp_path):
     repo, (_, _, c), scenes = three_scenes(tmp_path, 'Один.')
     without(repo, c, 'times', 'calendar')
@@ -172,11 +184,13 @@ def test_a_snapshot_without_a_calendar_gives_records_without_a_time(tmp_path):
     assert 'КАЛЕНДАР' not in block and line(block, 'А: подія 1') == '— А: подія 1'
 
 
+@pytest.mark.req('LITERARY-EDITOR')
 def test_a_short_prose_flashback_has_no_block(tmp_path):
     repo, _, scenes = three_scenes(tmp_path, 'Один.', 'Два.', third=('день 1', 'день -5 (спогад)'))
     assert 'literary_series' not in build_literary_context(repo, scenes[1].id, role()).fragments
 
 
+@pytest.mark.req('LITERARY-EDITOR')
 def test_a_prequel_reads_its_future_without_the_rules_of_the_past(tmp_path):
     repo, _, _, story, scene = prequel(tmp_path)
     prose(repo, scene, 'Текст.')
@@ -188,6 +202,7 @@ def test_a_prequel_reads_its_future_without_the_rules_of_the_past(tmp_path):
 
 # --- a request over the limits
 
+@pytest.mark.req('LITERARY-EDITOR')
 def test_the_memory_of_dropped_scenes_has_the_records_of_the_series_once(tmp_path):
     repo, (_, _, c), scenes = three_scenes(tmp_path)
     told(repo, scenes[0], LONG)
@@ -198,6 +213,7 @@ def test_the_memory_of_dropped_scenes_has_the_records_of_the_series_once(tmp_pat
     assert (context.fragments['literary_series'], context.fragments['literary_dropped']) == ('memory', '1')
 
 
+@pytest.mark.req('LITERARY-EDITOR')
 def test_a_record_hidden_after_the_first_kept_scene_does_not_come_back_with_the_memory(tmp_path):
     repo, (_, _, c), scenes = three_scenes(tmp_path)
     told(repo, scenes[0], LONG)
@@ -210,6 +226,7 @@ def test_a_record_hidden_after_the_first_kept_scene_does_not_come_back_with_the_
     assert 'А: подія 1' not in context.user_text and 'А: подія 2' in context.user_text
 
 
+@pytest.mark.req('LITERARY-EDITOR')
 def test_without_a_memory_of_the_dropped_scenes_the_block_stays(tmp_path):
     repo, (_, _, c), scenes = three_scenes(tmp_path, LONG, 'Два.')
     context = build_literary_context(repo, scenes[1].id, role(max_input_chars=9_000))
@@ -218,6 +235,7 @@ def test_without_a_memory_of_the_dropped_scenes_the_block_stays(tmp_path):
     assert context.input_refs == [scenes[1].heads['prose'], c.series_start_version_id]
 
 
+@pytest.mark.req('LITERARY-EDITOR')
 def test_the_block_is_left_out_last_and_the_request_says_so(tmp_path):
     repo, _, scenes = three_scenes(tmp_path, 'Один.')
     full = build_literary_context(repo, scenes[0].id, role())
@@ -231,6 +249,7 @@ def test_the_block_is_left_out_last_and_the_request_says_so(tmp_path):
 
 # --- the whole book
 
+@pytest.mark.req('LITERARY-EDITOR')
 def test_the_whole_book_reads_the_earlier_books_first(tmp_path):
     repo, (_, _, c), scenes = three_scenes(tmp_path, 'Один.', 'Два.', 'Три.')
     for known in (False, True):
@@ -241,6 +260,7 @@ def test_the_whole_book_reads_the_earlier_books_first(tmp_path):
         assert context.fragments['literary_series'] == 'block'
 
 
+@pytest.mark.req('LITERARY-EDITOR')
 def test_the_whole_book_has_the_heroes_of_every_scene_and_no_hidden_record(tmp_path):
     repo, (_, _, c), scenes = three_scenes(tmp_path, 'Один.', 'Два.', 'Три.', cast=('A',))
     current = repo.get_scene(scenes[1].id)
@@ -253,6 +273,7 @@ def test_the_whole_book_has_the_heroes_of_every_scene_and_no_hidden_record(tmp_p
     assert 'А: подія 1' not in text and 'А: подія 2' in text
 
 
+@pytest.mark.req('LITERARY-EDITOR')
 def test_a_flashback_at_the_end_does_not_take_the_block_from_the_book(tmp_path):
     repo, (_, _, c), scenes = three_scenes(tmp_path, 'Один.', 'Два.', third=('день 1', 'день -5 (спогад)'))
     context = build_book_context(repo, c.id, role())
@@ -260,6 +281,7 @@ def test_a_flashback_at_the_end_does_not_take_the_block_from_the_book(tmp_path):
     assert line(context.user_text, 'А: подія 1') == '— [кн. 1, ~2 р. 4 міс. тому] А: подія 1'
 
 
+@pytest.mark.req('LITERARY-EDITOR')
 def test_a_book_that_fits_only_without_the_block_is_read_without_it(tmp_path):
     repo, (_, _, c), scenes = three_scenes(tmp_path, 'Один.', 'Два.', third=('день 1', 'день 11'))
     full = build_book_context(repo, c.id, role())
@@ -365,3 +387,61 @@ def test_repeats_do_not_depend_on_the_snapshot(tmp_path):
     without(repo, c, 'times', 'calendar')
     done = drive(worker, run.id)
     assert (done.state, done.checkpoint['results'][0]['series'], gateway.contexts) == ('completed', None, [])
+
+
+def leave(repo, story):
+    store.set_story_series(repo, story.id, None, None, None, repo.get_story(story.id).revision)
+
+
+@pytest.mark.req('LITERARY-EDITOR')
+def test_a_book_that_left_the_series_in_the_queue_waits_for_a_new_consent(tmp_path):
+    repo, c, _, worker, run, gateway = queued(tmp_path, 'Один.', scene_id='first')
+    leave(repo, c)
+    stopped = drive(worker, run.id)
+    assert (stopped.state, stopped.error, gateway.contexts) == ('failed', SERIES_CHANGED, [])
+    worker.resume(run.id)
+    done = drive(worker, run.id)
+    assert (done.state, [row['series'] for row in done.checkpoint['results']]) == ('completed', [None])
+
+
+@pytest.mark.req('LITERARY-EDITOR')
+def test_a_changed_snapshot_changes_the_fingerprint_of_the_preview(tmp_path):
+    repo, (_, _, c), scenes = three_scenes(tmp_path, 'Один.')
+    save_role_settings(repo, c.id, 'literary', role(), repo.get_story(c.id).revision)
+    before = literary_plan(repo, c.id, scenes[0].id)['plan_fingerprint']
+    assert literary_plan(repo, c.id, scenes[0].id)['plan_fingerprint'] == before
+    without(repo, c, 'times', 'calendar')
+    assert literary_plan(repo, c.id, scenes[0].id)['plan_fingerprint'] != before
+
+
+# --- the memory of the dropped scenes that cannot take the place of the block
+
+@pytest.mark.req('LITERARY-EDITOR')
+@pytest.mark.parametrize('with_snapshot', [False, True], ids=['no records of the series', 'too long'])
+def test_a_memory_that_cannot_stand_for_the_block_gives_way_to_it(tmp_path, monkeypatch, with_snapshot):
+    repo, (_, _, c), scenes = three_scenes(tmp_path, LONG, 'Два.')
+    memory_of = {False: ('Своя пам’ять.', [scenes[0].heads['prose']]), True: ('Пам’ять. ' * 2000, [c.series_start_version_id])}[with_snapshot]
+    monkeypatch.setattr(literary_context, '_memory', lambda *_: memory_of)
+    context = build_literary_context(repo, scenes[1].id, role(max_input_chars=9_000))
+    assert context.user_text.startswith('Пропущено попередніх сцен: 1.\n\n' + HEAD)
+    assert (context.fragments['literary_series'], context.input_refs) == ('block', [scenes[1].heads['prose'], c.series_start_version_id])
+
+
+# --- the whole book: a flashback at the start, a prequel
+
+@pytest.mark.req('LITERARY-EDITOR')
+def test_a_flashback_at_the_start_does_not_move_the_start_of_the_book(tmp_path):
+    repo, (_, _, c), _ = three_scenes(tmp_path, 'Один.', 'Два.', third=('день -5 (спогад)', 'день 1'))
+    context = build_book_context(repo, c.id, role())
+    assert context.fragments['literary_series'] == 'block'
+    assert line(context.user_text, 'А: подія 1') == '— [кн. 1, ~2 р. 4 міс. тому] А: подія 1'
+
+
+@pytest.mark.req('LITERARY-EDITOR')
+def test_the_whole_prequel_counts_the_future_from_its_start(tmp_path):
+    repo, _, _, story, scene = prequel(tmp_path)
+    later = repo.create_scene(story.id, SceneCreate(title='Сцена 2', beats='Початок: Рік 2, День 1', character_ids=['A']))
+    prose(repo, scene, 'Один.')
+    prose(repo, later, 'Два.')
+    text = build_book_context(repo, story.id, role()).user_text
+    assert FUTURE_RULE in text and '[кн. 1, через ~5 р.] А: подія 1' in text
