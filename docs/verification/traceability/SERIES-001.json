@@ -398,6 +398,8 @@
         "tests/series/test_series_card_page.py::test_a_prequel_does_not_know_whom_its_hero_meets_later",
         "tests/series/test_series_card_page.py::test_books_that_overlap_tell_only_the_meetings_before_the_scene",
         "tests/series/test_series_card_page.py::test_a_changed_meeting_makes_the_task_stale",
+        "tests/series/test_series_card_page.py::test_the_earliest_meeting_wins_by_its_own_day",
+        "tests/series/test_series_card_page.py::test_a_book_out_of_the_series_tells_of_its_layers_as_before",
         "tests/series/test_series_card_page.py::test_a_book_without_a_snapshot_has_no_earlier_meetings"
       ]
     },

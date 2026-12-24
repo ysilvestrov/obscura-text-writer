@@ -14,6 +14,8 @@ def earlier_meetings(view, story, scenes, scene, hero, known: dict) -> dict[str,
     """{card id: when the hero met it, in the language of the story} for the meetings in earlier books. `known`: the
     entries «Знайомий з» that name the card (`known_entries`); one inherited from book N tells of a time before it.
     The earliest event of a pair wins. Meetings of a book later than this one are its hero's future: left out."""
+    if not story.series_start_version_id:  # a book out of the series keeps its layers, not the calendar or the meetings
+        return {}
     from ..generation.context_labels import label
     from ..memory.series_calendar import distance_text, elapsed_text, read_calendar, series_moment
     language, calendar = story.language, read_calendar(view, story, scenes, scene)
@@ -26,13 +28,14 @@ def earlier_meetings(view, story, scenes, scene, hero, known: dict) -> dict[str,
         return books.get(book_id, {}).get('start')
 
     def add(card_id, book_id, number, moment, text):
-        found.setdefault(card_id, []).append((begins(book_id), number, moment, text))
+        start = begins(book_id)
+        found.setdefault(card_id, []).append((None if start is None else start + moment, number, moment, text))
     for card_id, entries in known.items():
         for layer in (entry.inherited for entry in entries):
             if layer is None or layer.number is None or layer.later:
                 continue
             elapsed = calendar.book_elapsed(layer.story_id) if dated else None
-            add(card_id, layer.story_id, layer.number, -1,
+            add(card_id, layer.story_id, layer.number, -0.5,
                 label('acquaintance_before_book_time', language, number=layer.number, distance=distance_text(elapsed, language))
                 if elapsed else label('acquaintance_before_book', language, number=layer.number))
     for item in _snapshot(view, story).get('acquaintances') or []:

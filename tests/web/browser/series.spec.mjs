@@ -251,9 +251,12 @@ test('a field of an earlier book is replaced on the page and its records since a
   await expect(own).toHaveValue('Стосунки: чужинець');
   await page.keyboard.type(', потім друг');
   await expect(own).toHaveValue('Стосунки: чужинець, потім друг');
+  await own.fill('Тло: місто\n— **Стосунки:** чужинець\nФах: лікар');
   await replace.click();
   await expect(own).toHaveCount(1);
   await expect(own).toBeFocused();
+  await page.keyboard.type(', потім друг');
+  await expect(own).toHaveValue('Тло: місто\n— **Стосунки:** чужинець, потім друг\nФах: лікар');
   await page.locator('#characters-save').click();
   await expect(page.locator('#characters-status')).toHaveText('Відомості збережено');
   await expect(card.locator('.character-inherited')).toHaveText(['Вік: 30Замінити','Стосунки: чужинецьзамінено',"Інше ім'я: Незнайомець"]);

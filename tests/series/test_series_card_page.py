@@ -4,7 +4,7 @@ import pytest
 
 from storygen.characters.acquaintance import acquaintance_material
 from storygen.characters.service import read_character_material, save_character_material
-from storygen.domain import SceneCreate, StoryCreate
+from storygen.domain import SceneCreate, SeriesStart, StoryCreate
 from storygen.memory.journal import MemoryJournal, _add_event
 from storygen.storage import series as store
 from storygen.storage.repository import Repository
@@ -94,6 +94,28 @@ def test_a_changed_meeting_makes_the_task_stale(tmp_path):
     assert met_value(repo, second) == ['B|кн. 1, ~1 р. 11 міс. тому', 'C|кн. 1, ~1 р. 11 міс. тому']
     changed = compare_snapshot(repo.context_view(second.id), taken['brief'])
     assert 'series_met' in [change.selector.field for change in changed if change.selector]
+
+
+def test_the_earliest_meeting_wins_by_its_own_day(tmp_path):
+    # Book 1 begins first, but the hero meets C there only on day 20; the card of book 2 knows C before day 10.
+    repo, first, second = saga(tmp_path, starts=(None, 'День 10'))
+    cards = read_character_material(repo, second.id)['cards']
+    cards[0]['entries'].append(entry(None, 'Знайомий з: Герой C'))
+    save_character_material(repo, second.id, cards, repo.get_story(second.id).revision)
+    scene = repo.list_scenes(second.id)[0]
+    version = prose(repo, scene, 'Б: подія.')
+    memory(repo, scene, MemoryJournal(schema_version=3), [_add_event('facts', 'Б: подія', version.id, 'Б: подія.', 0)])
+    third = repo.create_story(StoryCreate(title='В'))
+    repo.create_scene(third.id, SceneCreate(title='Сцена 1', beats='Початок: день 1', character_ids=['A', 'B', 'C']))
+    third = store.set_story_series(repo, third.id, first.series_id, 3, SeriesStart(offset='День 50', anchor=1), repo.get_story(third.id).revision,
+                                   sources=[first.id, second.id])
+    assert known_line(repo, third) == 'Знайомі: Герой B (кн. 1, ~50 дн. тому); Герой C (до початку кн. 2, понад ~40 дн. тому)'
+
+
+def test_a_book_out_of_the_series_tells_of_its_layers_as_before(tmp_path):
+    repo, _, second = saga(tmp_path, known=[entry('e2', 'Знайомий з: Герой C')])
+    store.set_story_series(repo, second.id, None, None, None, second.revision)
+    assert known_line(repo, second) == 'Знайомі: Герой C (до початку історії)'
 
 
 def test_a_book_without_a_snapshot_has_no_earlier_meetings(tmp_path):

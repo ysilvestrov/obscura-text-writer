@@ -86,16 +86,25 @@ if(host){
       return line;
     });
   }
+  // Where the line «label: …» of a text ends, whatever its list or bold marks; -1 without one.
+  function fieldEnd(text,label){
+    let end=-1;
+    for(const line of text.split('\n')){
+      end+=line.length+1;
+      if(line.replace(/[*_`]/g,'').replace(/^[\s•+>#\-—–]+/,'').toLocaleLowerCase().startsWith(`${label.toLocaleLowerCase()}:`))return end;
+    }
+    return -1;
+  }
   function replaceField(card,cardIndex,{label,text}){
-    const own=entry=>!entry.inherited&&entry.text.trimStart().toLocaleLowerCase().startsWith(`${label.toLocaleLowerCase()}:`);
-    let index=card.entries.findIndex(own);
-    if(index<0){
+    let index=card.entries.findIndex(entry=>!entry.inherited&&fieldEnd(entry.text,label)>=0);
+    const added=index<0;
+    if(added){
       const value=text.slice(text.indexOf(':')+1).replace(/^[\s*_]+/,'').trimEnd();
       index=card.entries.push({id:null,text:`${label}: ${value}`,availability:'unclassified',available_from_scene_id:null,origin:'author',sources:[]})-1;
       changed();render();
     }
-    const input=cardGroups()[cardIndex].querySelectorAll('.character-entry')[index].querySelector('textarea');
-    input.focus();input.setSelectionRange(input.value.length,input.value.length);
+    const input=cardGroups()[cardIndex].querySelectorAll('.character-entry')[index].querySelector('textarea'),end=added?input.value.length:fieldEnd(input.value,label);
+    input.focus();input.setSelectionRange(end,end);
   }
   // SERIES-S22: the records of the earlier books about the hero; shown only, never a part of the card.
   function sinceRecords(records){
