@@ -62,8 +62,9 @@ class _History:
 
 
 def _histories(repo, story, ids: set, sources: list) -> dict[str, _History]:
-    """{card id: its history}. A card first seen after a version that cannot be read is taken from the cards of the
-    source the snapshot names; one that is not there either has no history."""
+    """{card id: its history} since the book last got it: a card deleted and copied again starts anew. A card first
+    seen after a version that cannot be read is taken from the cards of the source the snapshot names; one that is not
+    there either has no history."""
     found, unread = {}, False
     for ref in repo.list_versions(story.id, kind='character_cards'):
         try:
@@ -71,6 +72,8 @@ def _histories(repo, story, ids: set, sources: list) -> dict[str, _History]:
         except (KeyError, ValueError, OSError):
             unread = True
             continue
+        for gone in found.keys() - {card.id for card in cards}:
+            del found[gone]
         for card in cards:
             if card.id not in found:
                 entries = {e.id: e for e in card.entries}
@@ -123,10 +126,10 @@ def _hiding_text(entry) -> str | None:
     return '\n'.join(dict.fromkeys(f'{block.label}: —' for block in blocks if not block.empty))
 
 
-def _author_part(card, history: _History, inherited: list, named) -> tuple[list, bool] | None:
+def _author_part(card, history: _History, inherited: list) -> tuple[list, bool] | None:
     """(the author's entries of a copy made before the layers, whether text the author deleted comes back), or None when
-    a copy limited to a scene would show its old text earlier. `named`: the card in the source the snapshot names."""
-    source, then = {e.id: e for e in inherited}, {e.id: e for e in named.entries} if named else {}
+    a copy limited to a scene would show its old text earlier."""
+    source = {e.id: e for e in inherited}
     own, made, untouched, back = [], [], [], False
     for entry in card.entries:
         before = history.first.get(entry.id)
@@ -140,7 +143,7 @@ def _author_part(card, history: _History, inherited: list, named) -> tuple[list,
                 made.append(_author_entry(hiding))
                 own.append(made[-1])
             own.append(entry.model_copy(update={'id': new_id(), 'origin': 'author'}))
-        elif entry.text in {item[entry.id].text for item in (history.first, then, source) if entry.id in item}:
+        elif entry.text == before.text:
             untouched.append(entry)
         else:
             text, lost = _edited_fields(before.text, entry.text)
@@ -192,7 +195,7 @@ def _source_cards(repo, source, version_id=None) -> list[CharacterRecord]:
         unknown = books.layer(owner, known.get(owner, {}).get('number'), None)
         inherited = books.ordered([e.model_copy(update={'inherited': layers.get(id, unknown)}) for id, e in history.first.items()
                                    if id in history.copied or id in layers])
-        part = _author_part(card, history, inherited, _named_card(repo, [owners[card.id]], card.id))
+        part = _author_part(card, history, inherited)
         result.append(card.model_copy(update={'entries': inherited + part[0]}) if part else card)
     return result
 
@@ -266,7 +269,7 @@ def inherit_cards(repo, story, source_ids: list[str], snapshot_sources: list) ->
         elif _marked(current) or key in histories and _older(repo, histories[key], source_ids, key):
             authored = [e for e in current.entries if not e.inherited]
         else:
-            part = _author_part(current, histories[key], inherited, _named_card(repo, snapshot_sources, key)) if key in histories else None
+            part = _author_part(current, histories[key], inherited) if key in histories else None
             if part is None:
                 result.kept.append(current.name)
                 continue

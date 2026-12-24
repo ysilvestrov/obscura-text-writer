@@ -182,11 +182,11 @@ BASE = 'Вік: 30\nСтосунки: чужинець\nТло: село'
 
 
 @pytest.mark.parametrize('edits,own,warned', [
-    ([entry('e1', BASE)], [], None),
-    ([entry('e1', 'Вік: 30\nСтосунки: друг\nНове: так')], ['Стосунки: друг\nНове: так\nТло: —'], None),
-    ([entry('e1', BASE), entry('x', 'Борг сплачено')], ['Борг сплачено'], None),
-    ([entry('e1', 'Тепер інакше')], ['Тепер інакше\nВік: —\nСтосунки: —\nТло: —'], None),
-    ([], [], 'CARD_RESTORED'),
+    ([entry('e1', BASE)], [], []),
+    ([entry('e1', 'Вік: 30\nСтосунки: друг\nНове: так')], ['Стосунки: друг\nНове: так\nТло: —'], []),
+    ([entry('e1', BASE), entry('x', 'Борг сплачено')], ['Борг сплачено'], []),
+    ([entry('e1', 'Тепер інакше')], ['Тепер інакше\nВік: —\nСтосунки: —\nТло: —'], []),
+    ([], [], [store.CARD_RESTORED.format(names='Герой A')]),
 ])
 def test_an_old_copy_is_told_into_layers(tmp_path, edits, own, warned):
     repo, _, _, second = pair(tmp_path, entry('e1', BASE))
@@ -194,7 +194,7 @@ def test_an_old_copy_is_told_into_layers(tmp_path, edits, own, warned):
     give(repo, second, *edits)
     _, warnings, _ = refresh(repo, second)
     assert rows(hero(repo, second)) == [(BASE, (1, None, False)), *((text, None) for text in own)]
-    assert warnings == ([getattr(store, warned).format(names='Герой A')] if warned else [])
+    assert warnings == warned
     before = repo.get_story(second.id).characters_version_id
     refresh(repo, second)
     assert repo.get_story(second.id).characters_version_id == before
@@ -363,14 +363,13 @@ def test_a_book_does_not_inherit_its_own_entries(tmp_path):
     assert [(e.text, e.available_from_scene_id, e.inherited) for e in hero(repo, first, 'C').entries] == [('Тло: таємниця', scene, None)]
 
 
-@pytest.mark.parametrize('refreshed_first', [True, False])
-def test_the_layers_do_not_depend_on_which_book_is_refreshed_first(tmp_path, refreshed_first):
+@pytest.mark.parametrize('prepare', [refresh, old_copy])
+def test_the_layers_do_not_depend_on_which_book_is_refreshed_first(tmp_path, prepare):
     from tests.series.test_series_memory import write_scene_memory
     repo, item, _, second = pair(tmp_path, entry('e1', 'Вік: 30'), lambda s: entry('e2', 'Борг: сплачено', s[1].id))
     write_scene_memory(repo, repo.list_scenes(second.id)[0])
     old_copy(repo, second)
-    for book in [second] * refreshed_first:
-        refresh(repo, book)
+    prepare(repo, second)
     third, _ = third_book(repo, item, 'Рік -4', (second,), ('день 1',))
     assert rows(hero(repo, third)) == [('Вік: 30', (1, None, True)), ('Борг: сплачено', (1, 2, True))]
     assert 'Борг' not in text(repo, third)
@@ -469,3 +468,13 @@ def test_the_search_of_characters_reads_the_role_in_force(tmp_path):
     cards[0]['entries'].append(entry(None, 'Роль у творі: другорядний'))
     save_character_material(repo, second.id, cards, repo.get_story(second.id).revision)
     assert _has_author_protagonist([hero(repo, second)]) is False
+
+
+def test_an_edit_the_source_repeats_stays_the_authors(tmp_path):
+    repo, _, first, second = pair(tmp_path, entry('e1', 'Вік: 30'))
+    old_copy(repo, second, entry('e1', 'Вік: 31'))
+    give(repo, first, entry('e1', 'Вік: 31'))
+    refresh(repo, second)
+    give(repo, first, entry('e1', 'Вік: 32'))
+    refresh(repo, second)
+    assert rows(hero(repo, second)) == [('Вік: 32', (1, None, False)), ('Вік: 31', None)]

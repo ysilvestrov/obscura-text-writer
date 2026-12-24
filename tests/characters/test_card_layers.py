@@ -105,9 +105,9 @@ def test_names_and_acquaintances_add_up():
     assert pre_story_known(found, SCENES, 's1', 'A') == ({'B', 'C'}, [])
 
 
-@pytest.mark.parametrize('own,verdict', [('Вік: 17', 'minor'), ('Вік: 20', 'adult'), ('Вік: —', 'unknown')])
-def test_own_age_replaces_the_inherited_one(own, verdict):
-    card, = cards(entry('e1', 'Вік: 30' if verdict != 'adult' else 'Вік: 16', layer()), entry('e2', own))
+@pytest.mark.parametrize('before,own,verdict', [('Вік: 30', 'Вік: 17', 'minor'), ('Вік: 16', 'Вік: 20', 'adult'), ('Вік: 30', 'Вік: —', 'unknown')])
+def test_own_age_replaces_the_inherited_one(before, own, verdict):
+    card, = cards(entry('e1', before, layer()), entry('e2', own))
     assert scene_ages([card], SCENES, 's1')['A'] == verdict
 
 
