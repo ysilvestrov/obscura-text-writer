@@ -1,7 +1,7 @@
 # Календар серії в запитах
 
 Дата: 2026-12-24
-Статус: чекає на затвердження
+Статус: затверджено 2026-12-24
 Spec-review: codex/gpt-6.1-sol @ d4c87d6 (author: claude) — 2 findings: 2 fixed, 0 rejected
 Issue: [#687](https://github.com/ysilvestrov/obscura-text-writer/issues/687)
 
