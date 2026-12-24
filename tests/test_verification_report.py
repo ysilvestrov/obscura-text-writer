@@ -193,6 +193,7 @@ def _verify_with_code_page_1250(checkout,*args):
     """#681: with redirected output Windows gives the streams the system code page; cp1250 has no Cyrillic."""
     (checkout/'scripts').mkdir()
     shutil.copy(Path(__file__).resolve().parents[1]/'scripts/verify.py',checkout/'scripts/verify.py')
+    (checkout/'.gitignore').write_text('__pycache__/\n',encoding='utf-8')  # bytecode is not a change of the source
     (checkout/'test_one.py').write_text('def test_one():\n    pass\n',encoding='utf-8')
     for command in (['init','-q'],['add','-A'],['-c','user.name=t','-c','user.email=t@example.com','commit','-q','-m','one']):
         subprocess.run(['git',*command],cwd=checkout,check=True,capture_output=True)
