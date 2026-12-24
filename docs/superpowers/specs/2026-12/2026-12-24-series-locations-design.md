@@ -1,7 +1,7 @@
 # Локації у знімку серії
 
 Дата: 2026-12-24
-Статус: чекає на затвердження
+Статус: затверджено 2026-12-24
 Spec-review: codex/gpt-6.1-sol @ c6b84cf (author: claude) — 5 findings: 5 fixed, 0 rejected
 Issue: [#680](https://github.com/ysilvestrov/obscura-text-writer/issues/680)
 
