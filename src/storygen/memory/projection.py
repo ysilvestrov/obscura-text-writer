@@ -9,6 +9,7 @@ from ..generation.context_labels import label
 class MemoryProjection:
     text: str
     metrics: dict
+    calendar: str = ''  # SERIES-S17: the calendar section that goes before the memory; '' without one
 
 
 def memory_catalog(journal: MemoryJournal) -> str:
@@ -128,8 +129,9 @@ def same_day_source_ids(journal: MemoryJournal, tracked) -> list[str]:
 
 def memory_items(journal: MemoryJournal, character_ids: list[str], source_scene_numbers: dict[str,int], *, hidden_claim_ids=(),
         forwarded_claim_ids=(), tracked=(), names=None, language='uk', scene_day: str | None = None,
-        source_days: dict[int,str | None] | None = None, place=()) -> tuple[list[MemoryItem],dict]:
-    """place: the scene's location neighbourhood (MEMORY-LOCATIONS); a state of an absent character there stays."""
+        source_days: dict[int,str | None] | None = None, place=(), calendar=None) -> tuple[list[MemoryItem],dict]:
+    """place: the scene's location neighbourhood (MEMORY-LOCATIONS); a state of an absent character there stays.
+    calendar: a SeriesCalendar that dates the records of earlier books (SERIES-S17), scene 0 of the memory."""
     from .core import SLOTS
     from .forwarding import effective_hidden
     active=replay_memory(journal)
@@ -138,6 +140,7 @@ def memory_items(journal: MemoryJournal, character_ids: list[str], source_scene_
     item=lambda event,section,line,owner=None:MemoryItem(event.claim_id,section,owner,line,event.text,tuple(event.character_ids),
         event.slot,source_scene_numbers.get(event.source_version_id),tuple(event.location_ids),tuple(event.participant_ids))
     place=frozenset(place)
+    mark=lambda event:calendar.mark(event,language) if calendar and source_scene_numbers.get(event.source_version_id)==0 else ''
     # The core is a mandatory layer: first, never filtered by the scene cast, only by MEMORY-FORWARD.
     slots={(e.character_ids[0],e.slot):e for e in active.values() if e.slot and e.character_ids[0] in tracked}
     for cid in tracked:
@@ -145,6 +148,7 @@ def memory_items(journal: MemoryJournal, character_ids: list[str], source_scene_
             event=slots.get((cid,slot.name))
             if event is None or event.claim_id in hidden:continue
             line=f'{slot.label_en if language=="en" else slot.label_uk}: {event.text}'+reader_unknown(event,language)
+            if dated:=mark(event):line+=' '+dated.rstrip()
             earlier=earlier_today(journal,event,source_scene_numbers,scene_day,source_days or {}) if slot.same_day_history else None
             if earlier:line+=label('memory_core_earlier_today',language,value=earlier.text+reader_unknown(earlier,language))
             items.append(item(event,'core',line,cid));core_lines+=1
@@ -160,7 +164,7 @@ def memory_items(journal: MemoryJournal, character_ids: list[str], source_scene_
                     and not place.intersection(event.location_ids)):
                 omitted+=1;continue
             scene=source_scene_numbers.get(event.source_version_id)
-            prefix=label('memory_scene_prefix',language,number=scene) if category=='timeline' and scene is not None else ''
+            prefix=mark(event) or (label('memory_scene_prefix',language,number=scene) if category=='timeline' and scene is not None else '')
             items.append(item(event,category,'— '+prefix+event.text+reader_unknown(event,language)))
     return items,{'journal_chars':len(journal.model_dump_json()),'event_count':len(journal.events),'active_claim_count':len(active),
         'omitted_state_count':omitted,'core_line_count':core_lines,'hidden_claim_count':len(hidden&{e.claim_id for e in journal.events})}
@@ -186,12 +190,12 @@ def render_memory(items, tracked, names=None, *, timeline_note: str | None = Non
 
 def project_memory(journal: MemoryJournal, character_ids: list[str], source_scene_numbers: dict[str,int], *, hidden_claim_ids=(),
         forwarded_claim_ids=(), tracked=(), names=None, language='uk', scene_day: str | None = None,
-        source_days: dict[int,str | None] | None = None, place=()) -> MemoryProjection:
+        source_days: dict[int,str | None] | None = None, place=(), calendar=None) -> MemoryProjection:
     items,metrics=memory_items(journal,character_ids,source_scene_numbers,hidden_claim_ids=hidden_claim_ids,
         forwarded_claim_ids=forwarded_claim_ids,tracked=tracked,names=names,language=language,scene_day=scene_day,source_days=source_days,
-        place=place)
+        place=place,calendar=calendar)
     text=render_memory(items,tracked,names,language=language)
     return MemoryProjection(text,{'projection_version':'memory-uk-v3','journal_chars':metrics['journal_chars'],
         'event_count':metrics['event_count'],'active_claim_count':metrics['active_claim_count'],
         'projection_chars':len(text),'omitted_state_count':metrics['omitted_state_count'],'core_line_count':metrics['core_line_count'],
-        'hidden_claim_count':metrics['hidden_claim_count']})
+        'hidden_claim_count':metrics['hidden_claim_count']},calendar.block(language) if calendar else '')

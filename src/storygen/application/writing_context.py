@@ -38,6 +38,8 @@ def _content(view,story,scene,writer) -> dict:
             **({'narrator':narrator} if narrator else {}),**({'narrator_warnings':narrator_warnings} if narrator_warnings else {}),
             # MEMORY-LOCATIONS-S06: only a scene with locations has the field, so other fingerprints stay the same.
             **({'locations':places} if places else {}),
+            # SERIES-S17: only a book whose start snapshot has a calendar has the field, so other fingerprints stay the same.
+            **({'calendar':projection.calendar} if projection.calendar else {}),
             # SERIES-S10: only a book with a prequel future has the field, so other fingerprints stay the same.
             **({'future':future} if future else {}),
             # STYLE-SAMPLE-001: the same for the voice sample of the story.

@@ -46,13 +46,15 @@ The material holds only the scene to review; the earlier scenes are not in it. T
 QUOTE_CHARS = 200
 
 
-def _memory(view, story, scene):
-    """The memory of everything before `scene` with its prose sources; None when there is none to rely on."""
+def _memory(view, story, scene, now):
+    """The memory of everything before `scene` with its prose sources; None when there is none to rely on.
+    The calendar of the series counts from `now`, the scene under review (SERIES-S17)."""
     try:
-        past, *_, projection = memory_projection(view, story, scene, view.list_scenes(story.id), story.language)
+        past, *_, projection = memory_projection(view, story, scene, view.list_scenes(story.id), story.language, now=now)
     except (ValueError, KeyError):
         return None
-    return (projection.text, list(past.source_prose_ids)) if projection.text.strip() else None
+    text = '\n\n'.join(filter(None, [projection.calendar, projection.text]))
+    return (text, list(past.source_prose_ids)) if projection.text.strip() else None
 
 
 def _block(labels, text) -> str:
@@ -158,7 +160,7 @@ def build_literary_context(repo, scene_id: str, settings, *, source=None, view=N
         parts = []
         if dropped:
             head = labels['dropped'].format(count=dropped)
-            memory = _memory(view, story, earlier[dropped][0] if kept else scene) if with_memory else None
+            memory = _memory(view, story, earlier[dropped][0] if kept else scene, scene) if with_memory else None
             if memory:
                 head += labels['memory'].format(text=memory[0])
                 refs += memory[1]

@@ -191,6 +191,77 @@ def _without_bible_keys(view, book, journal):
                          events=[e for e in journal.events if _key(e) not in keys])
 
 
+def event_times(repo, journal) -> tuple[dict, dict]:
+    """SERIES-S17: ({event id: [book id, days from the start of that book]}, {book id: number} the walked snapshots name)
+    of a start memory. An event the source book inherited itself is found in the `times` of the snapshot it came from or,
+    when that one was taken before the calendar, in the summaries the snapshot names, by its event ID. None for what is
+    not known; a record of the world bible has no time and no entry."""
+    from ..memory.series_calendar import first_scene, scene_offset
+    from ..memory.series_start import SERIES_START_KIND, read_series_start
+    numbers, scenes, snapshots, sources = {}, {}, {}, {}
+
+    def happened(ref):
+        if ref.story_id not in scenes:
+            book = repo.get_story(ref.story_id, include_trashed=True)
+            # The scenes of a book in the trash are not read: the book has no place on the axis either.
+            scenes[ref.story_id] = None if book.series_bible else {} if book.trashed_at else {s.id: s for s in repo.list_scenes(ref.story_id)}
+        own = scenes[ref.story_id]
+        return None if own is None else [ref.story_id, scene_offset(first_scene(own.values()), own.get(ref.scene_id))]
+
+    def of_snapshot(id):
+        if id not in snapshots:
+            snapshots[id] = found = {}
+            data = read_series_start(repo.read_text(id), id)
+            for book, item in (data.source.get('calendar') or {}).get('books', {}).items():
+                numbers.setdefault(book, item['number'])
+            if 'times' in data.source:
+                found.update({e.event_id: data.source['times'].get(e.event_id) for e in data.journal.events})
+            else:
+                for source in data.source['sources']:
+                    try:
+                        found.update(of_journal(summary_journal(repo, source['summary_version_id'])[0]))
+                    except (KeyError, ValueError, OSError):  # the summary cannot be read any more: its events stay unknown
+                        continue
+        return snapshots[id]
+
+    def of_event(event):
+        id = event.source_version_id
+        if id not in sources:
+            ref = repo.get_version(id)
+            sources[id] = of_snapshot(id) if ref.kind == SERIES_START_KIND else happened(ref)
+        found = sources[id]
+        return found.get(event.event_id, [None, None]) if isinstance(found, dict) else found
+
+    def of_journal(item):
+        return {event.event_id: of_event(event) for event in item.events}
+    return {id: time for id, time in of_journal(journal).items() if time is not None}, numbers
+
+
+def axis_days(stories, story, numbers: dict) -> tuple[int | None, dict]:
+    """(place of the book on the series axis in days or None, {book id: {number, start}}) of the books in `numbers`
+    {id: the number it was known by}, as they are now; a book in the trash, out of the series or off the axis has no
+    start."""
+    from ..memory.series_calendar import days
+    by_id = {b.id: b for b in _series_books(stories, story)}
+    moments = {id: round(days(key)) for id, key in chronology_moments([b for b in by_id.values() if not b.trashed_at]).items()}
+    return moments.get(story.id), {id: {'number': by_id[id].series_number if id in by_id else number, 'start': moments.get(id)}
+                                   for id, number in numbers.items()}
+
+
+def calendar_fields(repo, story, journal) -> dict:
+    """SERIES-S17: the `times` and `calendar` of a new start snapshot over the start memory `journal`."""
+    from ..memory.series_calendar import first_scene, scene_offset
+    from ..memory.story_time import is_flashback
+    times, known = event_times(repo, journal)
+    ids = dict.fromkeys(id for id, _ in times.values() if id)
+    own, books = axis_days(repo.list_stories(include_trashed=True), story, {id: known.get(id) for id in ids})
+    for id, item in books.items():
+        scenes = repo.list_scenes(id) if item['start'] is not None else []  # off the axis the end tells nothing
+        offsets = [scene_offset(first_scene(scenes), s) for s in scenes if not is_flashback(s)]
+        item['end'] = max((n for n in offsets if n is not None), default=None)
+    return {'times': times, 'calendar': {'own': own, 'books': books}}
+
+
 def is_legacy_start(data) -> bool:
     """A snapshot taken before 4b: its single source is stored in the single `source_*` fields."""
     return 'source_story_id' in data.source
