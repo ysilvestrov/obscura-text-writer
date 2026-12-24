@@ -1,3 +1,7 @@
+import os
+import shutil
+import subprocess
+import sys
 from pathlib import Path
 
 import pytest
@@ -183,3 +187,28 @@ def test_interrupted_parallel_pass_skips_the_serial_pass(tmp_path):
     data=run_verification(tmp_path,[],runner=_recording_runner(commands,((130,OK_XML),(0,OK_XML))),identity=IDENTITY,xdist_available=lambda:True)
     assert len(commands)==1
     assert (data['result']['state'],data['result']['passed'],data['exit_code'])==('unconfirmed',None,130)
+
+
+def _verify_with_code_page_1250(checkout,*args):
+    """#681: with redirected output Windows gives the streams the system code page; cp1250 has no Cyrillic."""
+    (checkout/'scripts').mkdir()
+    shutil.copy(Path(__file__).resolve().parents[1]/'scripts/verify.py',checkout/'scripts/verify.py')
+    (checkout/'test_one.py').write_text('def test_one():\n    pass\n',encoding='utf-8')
+    for command in (['init','-q'],['add','-A'],['-c','user.name=t','-c','user.email=t@example.com','commit','-q','-m','one']):
+        subprocess.run(['git',*command],cwd=checkout,check=True,capture_output=True)
+    env={**os.environ,'PYTHONIOENCODING':'cp1250','PYTHONUTF8':'0'}
+    return subprocess.run([sys.executable,'scripts/verify.py',*args],cwd=checkout,env=env,capture_output=True,timeout=60)
+
+
+def test_a_green_run_exits_with_0_whatever_the_code_page(tmp_path):
+    result=_verify_with_code_page_1250(tmp_path,'-q','test_one.py')
+    assert (result.returncode,result.stderr)==(0,b'')
+    report,counts=result.stdout.decode('utf-8').splitlines()
+    assert report.startswith('Звіт: artifacts/verification-')
+    assert counts=='{"state": "passed", "passed": 1, "failed": 0, "errors": 0, "skipped": 0, "reported": 1}'
+
+
+def test_a_refusal_is_readable_whatever_the_code_page(tmp_path):
+    result=_verify_with_code_page_1250(tmp_path,'--co')
+    assert (result.returncode,result.stdout)==(2,b'')
+    assert result.stderr.decode('utf-8').startswith('Не вдалося виконати перевірку: ')
