@@ -79,7 +79,7 @@ def stage_prices(repo, found: dict) -> tuple[dict[str, int | None], str | None]:
             if tariff is None:
                 reason = reason or why
             else:
-                prices[stage] = tariff.price(LIMITS[stage].input_tokens, settings.max_output_tokens)
+                prices[stage] = tariff.bound(LIMITS[stage].input_tokens, settings.max_output_tokens)
     return prices, reason
 
 

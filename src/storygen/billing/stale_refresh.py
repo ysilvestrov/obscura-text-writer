@@ -3,7 +3,7 @@
 Pricing code (`generation/audit_cost.py`) never touches the network; the preview routes call this first, outside
 `coordinator.condition` and outside any transaction. A failed refresh is remembered in memory for `MISS_SECONDS`
 so a preview does not retry a dead catalog on every request. The catalog is listed once per provider endpoint, however
-many of its models are stale. Nothing here ever raises.
+many of its models are stale; an OpenRouter model also reads its serving providers for the price ceiling. Nothing here ever raises.
 """
 import logging
 import time
@@ -52,7 +52,7 @@ def _needs_refresh(repo, provider) -> bool:
     if not raw:
         return True
     tariff = Tariff.model_validate(raw)
-    return tariff.kind != 'manual' and not tariff.current()
+    return tariff.kind != 'manual' and (not tariff.current() or tariff.lacks_ceiling)
 
 
 def _key(provider) -> tuple:
@@ -60,7 +60,9 @@ def _key(provider) -> tuple:
 
 
 def _refresh_provider(repo, group: list, client_factory, now, cache: dict) -> None:
-    """One catalog listing for every stale model of one provider endpoint, saved as `pricing.refresh` saves a tariff."""
+    """One catalog listing for every stale model of one provider endpoint, saved as `pricing.refresh` saves a tariff.
+
+    OpenRouter adds one request for the serving providers per model; after the first failure the rest are not asked."""
     from . import pricing
     from .service import save_tariff
     first = group[0]
@@ -73,12 +75,15 @@ def _refresh_provider(repo, group: list, client_factory, now, cache: dict) -> No
             cache[_key(provider)] = now() + MISS_SECONDS
             log.info('Не вдалося оновити тариф %s/%s: %s', provider.provider, provider.model, type(exc).__name__)
         return
+    read = True
     for provider in group:
         try:
             row = rows.get(provider.model)
             if row is None:
                 raise LookupError('missing model')
             tariff = pricing.from_catalog(provider.provider, provider.model, row.model_dump())
+            if provider.provider == 'openrouter':
+                tariff, read = pricing.with_ceiling(tariff, client, read=read)
         except Exception as exc:  # absent from the listing or an unreadable row: a miss of this model only
             cache[_key(provider)] = now() + MISS_SECONDS
             log.info('Не вдалося оновити тариф %s/%s: %s', provider.provider, provider.model, type(exc).__name__)

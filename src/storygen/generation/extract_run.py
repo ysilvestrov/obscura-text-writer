@@ -33,7 +33,8 @@ STAGE = 'character_extract'
 # and a refusal too — it is recorded (stages.record_refusal), and check_refusal would then block every later group of
 # the same rating before the call, so splitting or skipping would silently drop the rest of the book.
 CALL_FAILURES = frozenset({'protocol', 'empty_output', 'output_limit'})
-# Failures `OpenAIGenerationGateway.stream` reports before it sends the completion: no request reached the provider.
+# Failures `OpenAIGenerationGateway.stream` reports before it sends the completion, and OpenRouter's refusal for the price
+# ceiling (category `budget`): no request reached a serving provider, so nothing was spent.
 UNSENT_FAILURES = frozenset({'budget', 'model_policy', 'configuration'})
 
 

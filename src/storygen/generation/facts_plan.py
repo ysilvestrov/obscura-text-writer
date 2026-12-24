@@ -45,7 +45,7 @@ def call_price(repo, settings) -> tuple[int | None, str | None]:
     tariff, reason = current_tariff(repo, settings)
     if tariff is None:
         return None, reason
-    return tariff.price(PASS_INPUT_TOKENS, min(PASS_OUTPUT_TOKENS, settings.max_output_tokens)), None
+    return tariff.bound(PASS_INPUT_TOKENS, min(PASS_OUTPUT_TOKENS, settings.max_output_tokens)), None
 
 
 def _cost(repo, settings, sizes: list[int], calls_bound: int) -> dict:

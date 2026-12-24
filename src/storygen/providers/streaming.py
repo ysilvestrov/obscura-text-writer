@@ -15,6 +15,7 @@ from .venice import validate_model, VeniceModelUnavailable
 from .catalog import ModelLimitsError, validate_limits
 from .requests import generation_request, sdk_arguments, strict_schema
 from .accounting import require_accounting, normalize_usage
+from .price_ceiling import price_refusal_message, refused_by_price, with_max_price
 from ..billing.models import BudgetError
 
 
@@ -156,6 +157,7 @@ class OpenAIGenerationGateway:
         response_id=None
         blank_run=0
         deferred=False
+        refused=False
         hold={'late':False}
         try:
             require_accounting(self.settings,self.accounting)
@@ -189,6 +191,7 @@ class OpenAIGenerationGateway:
                 if self.accounting and not self.accounting.before(self.settings,body,client,cancelled=cancel.is_set):
                     yield GenerationEvent(type='cancelled',usage=usage)
                     return
+                body=with_max_price(body,self.accounting)
                 if body.get('stream') is False:
                     call=BackgroundCall(lambda:self._complete(client,body))
                     if not call.wait(cancel):
@@ -275,10 +278,18 @@ class OpenAIGenerationGateway:
         except (VeniceModelUnavailable,ModelLimitsError,ProviderConfigurationError) as exc:
             yield GenerationEvent(type='error',usage=usage,message=str(exc),failure={'category':'configuration','message':str(exc)})
         except Exception as exc:
+            refused=self._refused(exc)
+            if refused and not cancel.is_set():
+                message=price_refusal_message(self.settings.model,self.accounting.max_price)
+                yield GenerationEvent(type='error',usage=usage,message=message,failure={'category':'budget','message':message})
+                return
             yield provider_failure_event(exc,context,self.settings,used_key,cancel,finish,usage)
         finally:
             if self.accounting and not deferred:
-                self.accounting.finish(self.settings,usage,complete=complete,cost=cost,response_id=response_id)
+                self.accounting.finish(self.settings,usage,complete=complete,cost=cost,response_id=response_id,refused=refused)
+
+    def _refused(self,exc):
+        return self.accounting is not None and refused_by_price(self.settings.provider,exc)
 
     @contextmanager
     def _client(self,hold):
@@ -313,7 +324,7 @@ class OpenAIGenerationGateway:
             response_id=getattr(response,'id',None)
             complete=any(choice.finish_reason for choice in response.choices or [])
         try:
-            self.accounting.finish(self.settings,usage,complete=complete,cost=cost,response_id=response_id)
+            self.accounting.finish(self.settings,usage,complete=complete,cost=cost,response_id=response_id,refused=self._refused(call.error))
         except Exception:
             pass  # A late reconciliation must never raise in a background thread; the record stays unresolved.
 

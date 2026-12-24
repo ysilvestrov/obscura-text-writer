@@ -1,9 +1,9 @@
 """One call envelope across streaming, evaluation and calibration."""
 from .cloud import CLOUD_PROVIDERS
 from dataclasses import dataclass
-from ..billing.models import BudgetError, money
+from ..billing.models import BudgetError, Tariff, money
 from ..billing.pricing import resolve
-from ..billing.service import reserve, mark_sent, settle
+from ..billing.service import reserve, mark_sent, settle, refused as release_refused
 from ..token_budget.core import measure
 from ..storage.billing_store import call_lease
 
@@ -51,6 +51,8 @@ class CallAccounting:
     started: bool = False
     result: dict | None = None
     warning: str | None = None
+    # `provider.max_price` of the tariff this call's reserve was priced with; None for providers without a ceiling.
+    max_price: dict | None = None
 
     def __post_init__(self):
         if self.run_limit_usd is not None:
@@ -80,10 +82,11 @@ class CallAccounting:
             output_cap = body.get('max_completion_tokens', body.get('max_tokens'))
             if type(output_cap) is not int or output_cap < 1: raise BudgetError('Потрібен явний вихідний ліміт виклику')
             item = measure(settings.provider, settings.base_url, body)
-            reserve(self.repo, scope=self.scope, run_id=self.run_id, call_id=self.call_id,
+            reserved = reserve(self.repo, scope=self.scope, run_id=self.run_id, call_id=self.call_id,
                 attempt_id=self.attempt_id, provider=settings.provider, model=settings.model, base_url=settings.base_url,
                 request_hash=item['request_hash'], input_tokens=item['body_bytes'] + 256, output_tokens=output_cap,
                 run_limit_nanos=money(self.run_limit_usd) if self.run_limit_usd is not None else None)
+            self.max_price = Tariff.model_validate(reserved['tariff']).max_price
         else:
             if cancelled and cancelled():return False
             self.repo.billing('unpriced', scope=self.scope, run_id=self.run_id, call_id=self.call_id,
@@ -92,10 +95,14 @@ class CallAccounting:
         self.started = True
         return True
 
-    def finish(self, settings, usage, *, complete=False, cost=None, response_id=None):
+    def finish(self, settings, usage, *, complete=False, cost=None, response_id=None, refused=False):
+        """`refused`: the router refused the call for its price (`price_ceiling.refused_by_price`), so nothing was spent."""
         if not self.started: return self.result
         usd, diem = normalize_cost(settings.provider, cost, usage)
         try:
+            if refused:
+                self.result = release_refused(self.repo, self.call_id)
+                return self.result
             self.result = settle(self.repo, self.call_id, usage=usage, complete=complete, reported_usd=usd,
                 reported_diem=diem, response_id=response_id)
             return self.result

@@ -36,7 +36,7 @@ def _cost(repo, settings, contexts, calls: list[int]) -> dict:
     tariff, result['reason'] = current_tariff(repo, settings)
     if tariff is None or not contexts:
         return result
-    bounds = [tariff.price(measure(provider.provider, provider.base_url, context.api_request)['body_bytes'] + INPUT_OVERHEAD,
+    bounds = [tariff.bound(measure(provider.provider, provider.base_url, context.api_request)['body_bytes'] + INPUT_OVERHEAD,
                            settings.max_output_tokens) for context in contexts]
     typical = [tariff.price(context.estimated_tokens, min(TYPICAL_OUTPUT, settings.max_output_tokens)) for context in contexts]
     return {**result, 'per_call_usd': usd(max(bounds)), 'total_usd': usd(sum(map(mul, bounds, calls))), 'typical_usd': usd(sum(map(min, typical, bounds)))}

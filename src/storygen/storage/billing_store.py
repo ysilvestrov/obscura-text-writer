@@ -119,7 +119,7 @@ def _operation(repo, action, **data):
             if not raw: raise BudgetError('Немає чинного тарифу; оновіть каталог або задайте ручний тариф')
             tariff = Tariff.model_validate(raw)
             if not tariff.current(): raise BudgetError('Тариф прострочений; оновіть його перед викликом')
-            amount = tariff.price(data['input_tokens'], data['output_tokens'])
+            amount = tariff.bound(data['input_tokens'], data['output_tokens'])
             rows = calls(db, scope)
             if sum(exposure(r) for r in rows) + amount > policy['limit_nanos']: raise BudgetError('Недостатньо бюджету оповідання для резерву виклику')
             run_key = 'billing_run:' + digest([scope, data['run_id']])
@@ -153,7 +153,7 @@ def _operation(repo, action, **data):
                 write(db, 'billing_call:' + item['call_id'], item)
                 return item
             if amount is None and data.get('complete') and all(type(usage.get(k)) is int and usage[k] >= 0 for k in ('prompt_tokens', 'completion_tokens')):
-                amount = Tariff.model_validate(item['tariff']).price(usage['prompt_tokens'], usage['completion_tokens'])
+                amount = Tariff.model_validate(item['tariff']).bound(usage['prompt_tokens'], usage['completion_tokens'])
                 source = 'priced_usage_estimate'
             item.update(usage=usage, reported_diem=data.get('reported_diem'), response_id=data.get('response_id'))
             if amount is None:
@@ -171,6 +171,9 @@ def _operation(repo, action, **data):
             if not data['source'].strip(): raise ValueError('Потрібне джерело звірки')
             item.update(state='settled', counted_nanos=data['amount_nanos'], actual_nanos=data['amount_nanos'], cost_source='provider')
             event(item, 'manual_reconcile', source=data['source'], amount_nanos=data['amount_nanos'])
+        elif action == 'refused':  # BUDGET-002: the router refused the call for its price before any provider served it
+            if item['state'] != 'sent': raise BudgetError('Виклик не відправлено або вже завершено')
+            item.update(state='released', counted_nanos=0); event(item, 'refused_by_price')
         elif action == 'release':
             if item['state'] != 'reserved': raise BudgetError('Після відправлення резерв не звільняється без звірки')
             item.update(state='released', counted_nanos=0); event(item, 'released')
