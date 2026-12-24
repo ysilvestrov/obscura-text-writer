@@ -66,7 +66,7 @@ export function mountLibraryStats(host,{storyId,request,i18n}){
   const counts=item=>EVENTS.map(event=>number(item[event]));
 
   function chart(days){
-    const figure=make('div','library-stats-figure'),wrap=make('div','library-stats-plot'),plot=make('div','library-stats-chart'),axis=make('div','library-stats-axis');
+    const figure=make('div','library-stats-figure'),wrap=make('div','library-stats-plot'),track=make('div','library-stats-track'),plot=make('div','library-stats-chart'),axis=make('div','library-stats-axis');
     const top=Math.max(1,...days.map(total));
     plot.setAttribute('aria-hidden','true');axis.setAttribute('aria-hidden','true');
     plot.append(...days.map(day=>{
@@ -76,7 +76,8 @@ export function mountLibraryStats(host,{storyId,request,i18n}){
       column.append(bar);return column;
     }));
     axis.append(say(make('span'),()=>formatDay(days[0].day)),say(make('span'),()=>formatDay(days.at(-1).day)));
-    wrap.append(plot,axis);
+    // One track for the bars and their dates: a chart wider than the page scrolls both together.
+    track.append(plot,axis);wrap.append(track);
     const more=make('details','library-stats-more');
     more.append(say(make('summary'),()=>t('library_stats.days_table')),table('library-stats-days','library_stats.days',[['library_stats.day',false],...eventHeads],
       days.map(day=>[text(()=>formatDay(day.day)),...counts(day)])));
@@ -108,6 +109,8 @@ export function mountLibraryStats(host,{storyId,request,i18n}){
     }
     parts.push(say(make('p','muted library-stats-note'),()=>t('library_stats.note',{p0:formatDay(data.since)})));
     body.replaceChildren(...parts);
+    // A long chart opens at its newest day.
+    const plot=body.querySelector('.library-stats-plot');if(plot)plot.scrollLeft=plot.scrollWidth;
   }
 
   // Only the newest request may change the section: an older answer or failure that comes late is dropped.

@@ -9,7 +9,7 @@ const common={schema:1,since:'2026-12-20',from:'2026-11-25',to:'2026-12-24',tota
 const chapters=[{n:1,title:'<i>Пристань</i>',count:20},{n:2,title:'Шторм',count:11},{n:5,title:null,count:0}];
 const books=[{edition_id:'e1',title:'Маяк',book:14,chapter:31,epub:3,pdf:1},{edition_id:'0123456789ab',title:null,local_title:null,...zero,pdf:1}];
 
-async function open(page,request){
+async function open(page,request,extra={}){
   const story=await(await request.post('/api/stories',{data:{title:'Маяк'}})).json(),asked=[];
   const published={url:'https://obscurabooks.com/books/e1',published_at:'2026-12-20T10:00:00Z',updated_at:'2026-12-20T10:00:00Z',package_sha256:'ab',age_rating:'0+'};
   await page.route(`**/api/stories/${story.id}/library`,route=>route.fulfill({json:{published,age_rating:'0+',issues:[],
@@ -17,7 +17,7 @@ async function open(page,request){
   await page.route('**/library/stats?*',route=>{
     const url=new URL(route.request().url()),whole=url.pathname==='/api/library/stats';
     asked.push([whole?'library':'story',url.searchParams.get('days')]);
-    return route.fulfill({json:{...common,...(whole?{books}:{edition_id:'e1',title:'Маяк',chapters})}});
+    return route.fulfill({json:{...common,...extra,...(whole?{books}:{edition_id:'e1',title:'Маяк',chapters})}});
   });
   await page.goto(`/stories/${story.id}/publication`);
   await expect(page.locator('.library-state')).toContainText('Опубліковано');
@@ -38,6 +38,16 @@ test('both views show their numbers and fit the page',async({page,request})=>{
   await page.locator('.library-stats-period').selectOption({label:'Увесь час'});
   await expect.poll(()=>asked).toEqual([['story','30'],['library','30'],['library','all']]);
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=document.documentElement.clientWidth)).toBe(true);
+});
+
+test('a long chart opens at the newest day with the dates under their bars',async({page,request})=>{
+  await page.setViewportSize({width:375,height:800});
+  await open(page,request,{since:'2026-06-01',from:'2026-09-26'});
+  await page.locator('.library-stats > summary').click();
+  await expect(page.locator('.library-stats-day')).toHaveCount(90);
+  const right=locator=>locator.evaluate(node=>Math.round(node.getBoundingClientRect().right));
+  const plot=page.locator('.library-stats-plot'),last=page.locator('.library-stats-day').last(),label=page.locator('.library-stats-axis span').last();
+  expect([await right(last),await right(label)]).toEqual([await right(plot),await right(plot)]);
 });
 
 test('a post link is copied with its label',async({page,request,context})=>{

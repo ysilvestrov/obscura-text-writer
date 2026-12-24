@@ -252,7 +252,9 @@ pre { white-space: pre-wrap; overflow-wrap: anywhere; font: 14px/1.7 var(--font-
 .library-stats > summary { cursor: pointer; font-weight: 600; }
 .library-stats-controls { align-items: flex-end; margin-top: 12px; }
 .library-stats-controls label, .library-stats-controls select { margin-bottom: 0; }
-.library-stats-status:empty, .library-post-status:empty, .library-post-link:empty { display: none; }
+.library-post-link:empty { display: none; }
+/* A status line stays in the page while empty, so that a screen reader hears its first message. */
+.library-stats-status:empty, .library-post-status:empty { margin: 0; }
 .library-stats-shown { font-weight: 600; }
 .library-stats-totals { display: grid; grid-template-columns: repeat(auto-fit, minmax(8rem, 1fr)); gap: 12px; margin: 12px 0 20px; }
 .library-stats-totals > div { padding: 12px; background: var(--bg-subtle); border-radius: var(--radius-control); }
@@ -260,7 +262,8 @@ pre { white-space: pre-wrap; overflow-wrap: anywhere; font: 14px/1.7 var(--font-
 .library-stats-totals dd { margin: 4px 0 0; font-size: 1.5rem; font-weight: 600; }
 .library-stats-caption { margin-bottom: 8px; color: var(--text-secondary); }
 .library-stats-plot { overflow-x: auto; }
-.library-stats-chart { display: flex; align-items: stretch; min-width: 100%; width: max-content; height: 140px; border-bottom: 1px solid var(--border-color); }
+.library-stats-track { min-width: 100%; width: max-content; }
+.library-stats-chart { display: flex; align-items: stretch; height: 140px; border-bottom: 1px solid var(--border-color); }
 /* The whole column is the hover target; a day with openings keeps a visible mark. */
 .library-stats-day { display: flex; flex: 1 0 6px; align-items: flex-end; justify-content: center; padding-inline: 1px; }
 .library-stats-day:hover { background: var(--bg-subtle); }

@@ -49,7 +49,7 @@ Expand **Statistics** in the **Obscura library** block. Obscura asks the library
 
 ### Link for a post
 
-Once the story is published, the same section has **Link for a post**. Choose a network (for example, `facebook`), name the post if you like (`christmas-2026`) and press **Copy**. Openings and downloads through a labelled link get their own row of sources: "facebook / christmas-2026". A label may have Latin letters, digits, a dot, a hyphen and an underscore. The label is visible in the address, and a forwarded link keeps it.
+Once the story is published, the same section has **Link for a post**. Choose a network (for example, `facebook`), name the post if you like (`christmas-2026`) and press **Copy**. Openings and downloads through a labelled link get their own row of sources: "facebook / christmas-2026". A label may have Latin letters, digits, a dot, a hyphen and an underscore; it starts with a letter or a digit and is up to 32 characters long for a network and 64 for a post name. The label is visible in the address, and a forwarded link keeps it.
 
 ## Removing from the library
 
