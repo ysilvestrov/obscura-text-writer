@@ -11,7 +11,6 @@ from storygen.domain import SceneCreate
 from storygen.location_entries import EntrySource, LocationEntry
 from storygen.locations import location_id
 from storygen.locations_import import merge_items
-from storygen.memory.carry import carry_journal
 from storygen.memory.forwarding import memory_view
 from storygen.memory.journal import MemoryJournal, _add_event, _change_event, load_memory, replay_memory
 from storygen.memory.projection import memory_items
@@ -19,6 +18,7 @@ from storygen.memory.selection import SelectionInput, classify
 from storygen.memory.series_start import read_series_start
 from storygen.generation.context import memory_projection, scene_place
 from storygen.generation.dependencies import save_manual_draft, save_manual_prose
+from storygen.generation.memory_carry import carry_step
 from storygen.storage import locations as places
 from storygen.storage import series as store
 from storygen.storage.integrity import check_integrity
@@ -577,7 +577,14 @@ def test_a_written_book_carries_a_changed_inherited_record_over_the_refresh(tmp_
     refresh(repo, second)
     start = snapshot(repo, second).journal
     assert start.source_prose_ids != written.source_prose_ids[:1]
-    carried = replay_memory(carry_journal(start, written))[thread.claim_id]
+    old = repo.get_scene(scene.id).heads['memory']
+    outcome = carry_step(repo, second.id, scene.id, 'carry')
+    head = repo.get_scene(scene.id).heads['memory']
+    assert outcome == {'result': 'carried', 'version_id': head}
+    assert head != old
+    journal = load_memory(repo.read_text(head))
+    assert journal.source_prose_ids == [*start.source_prose_ids, scene.heads['prose']]
+    carried = replay_memory(journal)[thread.claim_id]
     assert (carried.text, carried.location_ids) == ('Сусід повернувся', [location_id(first.id, 'дім')])
 
 

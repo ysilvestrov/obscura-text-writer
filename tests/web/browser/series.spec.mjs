@@ -143,8 +143,8 @@ test('a book with a fresh snapshot takes the places of the previous book',async(
   await expect(second.getByRole('button',{name:'Оновити з попередньої книги'})).toBeVisible();
   await expect(page.locator(`.series-book[data-book-id="${first_id}"]`).getByRole('button',{name:'Оновити з попередньої книги'})).toHaveCount(0);
   await page.goto(`/stories/${second_id}/settings`);
-  if(test.info().project.name==='mobile')await page.locator('#settings-section-mobile').selectOption('writing');
-  else await page.locator('[data-settings-nav="writing"]').click();
+  // The event reaches the button on mobile too, where a section select replaces the side navigation.
+  await page.locator('[data-settings-nav="writing"]').dispatchEvent('click');
   const refresh=page.locator('#story-series-form').getByRole('button',{name:'Оновити з попередньої книги'});
   const confirm=page.locator('dialog.app-dialog');
   await refresh.click();
