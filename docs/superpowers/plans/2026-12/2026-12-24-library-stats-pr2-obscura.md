@@ -34,7 +34,7 @@
 
 **Дає:** `LibraryClient.stats(edition_id: str | None, from_day: str | None, to_day: str)`; `stats.story_stats(repo, story_id, days, *, client_factory, today)`; `stats.library_stats(repo, days, *, client_factory, today)`; `GET /api/stories/{id}/library/stats`, `GET /api/library/stats`.
 
-- [ ] Тести: запит, вибір адреси, періоди, помилки, форма, місцева назва; падають → реалізація → зелені → коміт
+- [x] Тести: запит, вибір адреси, періоди, помилки, форма, місцева назва; падають → реалізація → зелені → коміт
 
 ### Задача 2: інтерфейс
 
@@ -42,10 +42,10 @@
 
 **Дає:** `mountLibraryStats(host, {storyId, request, i18n}) → {setPublished(record)}`; чисті `labelValue(text, limit)`, `postLink(url, source, campaign)`, `chartDays(data)`.
 
-- [ ] Тести; падають → реалізація → зелені; огляд у браузері в обох темах → коміт
+- [x] Тести; падають → реалізація → зелені; огляд у браузері в обох темах → коміт
 
 ### Задача 3: специфікація, довідка, гейт
 
 **Файли:** `docs/spec-sections/LIBRARY-STATS.md`, `SPEC.MD`, `docs/verification/traceability/LIBRARY-STATS.json`, `docs/spec-sections/LIBRARY-PUBLISH.md` (посилання), `docs/site/{uk,en}/library.md`, `PLAN.md`.
 
-- [ ] `python scripts/check_docs.py`, гейт, рев'ю, PR
+- [x] `python scripts/check_docs.py`, гейт, рев'ю, PR

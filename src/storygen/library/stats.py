@@ -8,7 +8,7 @@ from datetime import date, datetime, timedelta, timezone
 from typing import Annotated, Literal
 from uuid import uuid5
 
-from pydantic import BaseModel, ConfigDict, Field, ValidationError
+from pydantic import AfterValidator, BaseModel, ConfigDict, Field, ValidationError
 
 from ..publication.book import EDITION_NAMESPACE
 from . import connection
@@ -21,7 +21,14 @@ logger = logging.getLogger(__name__)
 Period = Literal['7', '30', '90', 'all']
 
 Count = Annotated[int, Field(ge=0)]
-Day = Annotated[str, Field(pattern=r'^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$')]
+
+
+def _calendar_day(value: str) -> str:
+    date.fromisoformat(value)
+    return value
+
+
+Day = Annotated[str, Field(pattern=r'^\d{4}-\d{2}-\d{2}$'), AfterValidator(_calendar_day)]
 
 
 class _Shape(BaseModel):

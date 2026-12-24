@@ -1,7 +1,6 @@
 """LIBRARY-STATS: the «Статистика» section of the library block; behaviour in tests/web/js/library_stats.mjs."""
 import json
 import re
-import shutil
 import subprocess
 from pathlib import Path
 
@@ -21,10 +20,7 @@ STATIC = ROOT / 'src/storygen/web/static'
     'labels_follow_the_rules_of_the_library', 'a_post_link_is_made_only_for_a_published_story',
 ])
 def test_section(name):
-    node = shutil.which('node')
-    if not node:
-        pytest.skip('Node потрібен для перевірки ES module')
-    result = subprocess.run([node, str(ROOT / 'tests/web/js/library_stats.mjs'), str(ROOT), name], capture_output=True,
+    result = subprocess.run(['node', str(ROOT / 'tests/web/js/library_stats.mjs'), str(ROOT), name], capture_output=True,
                             encoding='utf-8', errors='replace', timeout=30)
     assert result.returncode == 0, result.stderr
 

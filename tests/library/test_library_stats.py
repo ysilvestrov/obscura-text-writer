@@ -125,6 +125,7 @@ def test_without_a_token_nothing_is_sent(repo, token):
     pytest.param(status(200, {**LIBRARY, 'totals': {**ZERO, 'book': '3'}}), UNEXPECTED, id='text-count'),
     pytest.param(status(200, {**LIBRARY, 'totals': {**ZERO, 'book': -1}}), UNEXPECTED, id='negative-count'),
     pytest.param(status(200, {**LIBRARY, 'since': 'вчора'}), UNEXPECTED, id='not-a-day'),
+    pytest.param(status(200, {**LIBRARY, 'since': '2026-02-31'}), UNEXPECTED, id='no-such-day'),
     pytest.param(status(200, [LIBRARY]), UNEXPECTED, id='list'),
 ])
 def test_failures_are_named(repo, answer, message, caplog):
