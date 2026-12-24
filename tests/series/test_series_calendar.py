@@ -462,6 +462,17 @@ def test_the_end_of_a_book_is_not_a_flashback(tmp_path):
     assert source(repo, c)['calendar']['books'][a.id]['end'] == 4
 
 
+@pytest.mark.parametrize(('marks', 'end', 'ended'), [
+    (('день 1', 'день 5', 'невідомо'), None, 'час кінця невідомий'), (('день 1', 'невідомо', 'день 5'), 4, 'закінчилася ~1 р. тому')])
+def test_a_book_whose_last_scene_has_no_time_has_no_known_end(tmp_path, marks, end, ended):
+    repo = Repository(tmp_path)
+    item = store.create_series(repo, 'Сага')
+    a = put(repo, written(repo, 'А', marks), item, 1)
+    c, scenes = third_book(repo, item, 'Рік 1', (a,), ('день 1',))
+    assert source(repo, c)['calendar']['books'][a.id]['end'] == end
+    assert projection(repo, scenes[0]).calendar.splitlines()[1] == f'- Книга 1: почалася ~1 р. тому, {ended}'
+
+
 def test_a_record_only_the_older_snapshot_has_keeps_its_time(tmp_path):
     repo, item, (a, b, c), scenes = saga(tmp_path)
     prose(repo, scenes[0], 'В: подія.')

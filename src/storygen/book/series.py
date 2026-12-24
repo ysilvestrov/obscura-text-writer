@@ -266,8 +266,9 @@ def calendar_fields(repo, story, journal) -> dict:
     own, books = axis_days(repo.list_stories(include_trashed=True), story, {id: known.get(id) for id in ids})
     for id, item in books.items():
         scenes = repo.list_scenes(id) if item['start'] is not None else []  # off the axis the end tells nothing
-        offsets = [scene_offset(first_scene(scenes), s) for s in scenes if not is_flashback(s)]
-        item['end'] = max((n for n in offsets if n is not None), default=None)
+        offsets = [scene_offset(first_scene(scenes), s) for s in sorted(scenes, key=lambda s: s.position) if not is_flashback(s)]
+        # Without the time of the last scene the latest known moment is not the end of the book.
+        item['end'] = max(n for n in offsets if n is not None) if offsets and offsets[-1] is not None else None
     return {'times': times, 'calendar': {'own': own, 'books': books}}
 
 
