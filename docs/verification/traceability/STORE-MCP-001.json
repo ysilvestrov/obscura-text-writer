@@ -17,14 +17,17 @@
     {
       "id": "STORE-MCP-S02",
       "requirement": "STORE-MCP-001",
-      "scope": "Тихий запуск один раз, аргументи й прапорці процесу, запасний шлях без виходу з завдання. Перевірка зазначеного сценарію; не є доказом усієї вимоги.",
+      "scope": "Тихий запуск один раз, аргументи й прапорці процесу, запасний шлях без виходу з завдання, у пакеті — запуск без виходу з його завдання (#688). Перевірка зазначеного сценарію; не є доказом усієї вимоги.",
       "tests": [
         "tests/mcp/test_bridge_launch.py::test_missing_server_is_started_once_and_awaited",
         "tests/mcp/test_bridge_launch.py::test_concurrent_calls_start_obscura_once",
         "tests/mcp/test_bridge_launch.py::test_start_obscura_runs_the_sibling_exe_without_browser",
         "tests/mcp/test_bridge_launch.py::test_start_obscura_detaches_from_the_bridge",
         "tests/mcp/test_bridge_launch.py::test_start_obscura_in_a_checkout_uses_the_desktop_module",
-        "tests/mcp/test_bridge_launch.py::test_start_falls_back_when_the_job_forbids_breakaway"
+        "tests/mcp/test_bridge_launch.py::test_start_falls_back_when_the_job_forbids_breakaway",
+        "tests/mcp/test_bridge_launch.py::test_a_packaged_bridge_keeps_obscura_inside_the_package",
+        "tests/mcp/test_bridge_launch.py::test_a_frozen_bridge_outside_a_package_still_leaves_the_client_job",
+        "tests/mcp/test_bridge_launch.py::test_a_process_without_a_package_is_recognised"
       ]
     },
     {
@@ -53,7 +56,7 @@
       ],
       "manual": {
         "procedure": "docs/verification/manual.md#store-mcp-package",
-        "reason": "Псевдонім виконання, вихід з завдання клієнта й відсутність вікна консолі діють лише в установленому підписаному MSIX-пакеті; автотест їх не відтворює."
+        "reason": "Псевдонім виконання й відсутність вікна консолі діють лише в установленому підписаному MSIX-пакеті; автотест їх не відтворює."
       }
     },
     {

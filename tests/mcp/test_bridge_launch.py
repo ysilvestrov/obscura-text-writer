@@ -182,6 +182,37 @@ def test_start_obscura_detaches_from_the_bridge(tmp_path, monkeypatch):
     assert flags & launch.DETACHED_PROCESS and flags & launch.CREATE_NEW_PROCESS_GROUP and flags & launch.CREATE_BREAKAWAY_FROM_JOB
 
 
+def frozen_bridge(tmp_path, monkeypatch, *, in_package):
+    monkeypatch.setattr(sys, 'frozen', True, raising=False)
+    monkeypatch.setattr(sys, 'executable', str(tmp_path / 'obscura-mcp.exe'))
+    monkeypatch.setattr(launch, '_in_package', lambda: in_package)
+    flags = []
+    monkeypatch.setattr(launch.subprocess, 'Popen', lambda argv, **kwargs: flags.append(kwargs['creationflags']))
+    return flags
+
+
+@pytest.mark.req('STORE-MCP-001')
+@pytest.mark.skipif(sys.platform != 'win32', reason='process creation flags are Windows-only')
+def test_a_packaged_bridge_keeps_obscura_inside_the_package(tmp_path, monkeypatch):
+    # #688: Windows does not count a process that broke away from the package job, so it updated the package under it.
+    flags = frozen_bridge(tmp_path, monkeypatch, in_package=True)
+    launch.start_obscura(tmp_path / 'data')
+    assert flags == [0x00000208]
+
+
+@pytest.mark.req('STORE-MCP-001')
+@pytest.mark.skipif(sys.platform != 'win32', reason='process creation flags are Windows-only')
+def test_a_frozen_bridge_outside_a_package_still_leaves_the_client_job(tmp_path, monkeypatch):
+    flags = frozen_bridge(tmp_path, monkeypatch, in_package=False)
+    launch.start_obscura(tmp_path / 'data')
+    assert flags == [0x01000208]
+
+
+@pytest.mark.req('STORE-MCP-001')
+def test_a_process_without_a_package_is_recognised():
+    assert launch._in_package() is False
+
+
 @pytest.mark.req('STORE-MCP-001')
 def test_start_obscura_in_a_checkout_uses_the_desktop_module(tmp_path, monkeypatch):
     monkeypatch.delattr(sys, 'frozen', raising=False)
