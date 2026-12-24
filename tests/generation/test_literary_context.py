@@ -209,13 +209,13 @@ def test_dropped_scenes_are_replaced_by_the_memory_after_them(tmp_path, monkeypa
     from storygen.generation import literary_context
     seen = []
 
-    def memory(view, story, scene):
-        seen.append(scene.id)
+    def memory(view, story, scene, now):
+        seen.append((scene.id, now.id))
         return 'Юлія пішла.', ['source']
     monkeypatch.setattr(literary_context, '_memory', memory)
     context = build_literary_context(repo, scenes[2].id, role(max_input_chars=5_000))
     assert context.user_text.startswith('Пропущено попередніх сцен: 1. Пам’ять про них:\nЮлія пішла.\n\nПОПЕРЕДНІ СЦЕНИ')
-    assert set(seen) == {scenes[1].id} and context.input_refs[-1] == 'source'
+    assert set(seen) == {(scenes[1].id, scenes[2].id)} and context.input_refs[-1] == 'source'
 
 
 @pytest.mark.req('LITERARY-EDITOR')

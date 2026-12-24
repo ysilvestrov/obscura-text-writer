@@ -152,6 +152,11 @@ def build_dependency_snapshot(
         value=future_value(view,story)
         # SERIES-S10: written only for a book with a future section, so other snapshots stay byte for byte the same.
         if value:select('scene', scene.id, 'series_future', value)
+        from ..memory.series_calendar import series_moment
+        dated,offset=series_moment(view,story,scenes,scene)
+        # SERIES-S17: the days from the first scene of the book date every record of earlier books; written only with a
+        # calendar. A snapshot without the selector stays fresh when a refresh adds the calendar.
+        if dated:select('scene', scene.id, 'series_moment', offset)
     if scope in PROSE_LANGUAGE_SCOPES:
         from ..language import prose_language
         select('scene', scene.id, 'prose_language', prose_language(story, scene))
@@ -330,6 +335,9 @@ def selector_value(view, selector: DependencySelector):
     if kind=='scene' and field=='series_future':
         from ..memory.future import future_value
         return future_value(view,view.peek_story(view.story.id))
+    if kind=='scene' and field=='series_moment':
+        from ..memory.series_calendar import series_moment
+        return series_moment(view,view.peek_story(view.story.id),view.peek_scenes(view.story.id),view.peek_scene(owner))[1]
     if kind=='scene' and field=='series_start':
         from ..memory.series_start import scene_series_start
         return scene_series_start(view.peek_story(view.story.id), view.peek_scenes(view.story.id), view.peek_scene(owner))

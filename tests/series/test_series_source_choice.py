@@ -255,7 +255,7 @@ def test_a_changed_source_is_not_a_changed_choice(tmp_path):
     assert (status.state, status.sources_differ) == ('source_changed', False)
 
 
-@pytest.mark.parametrize(('heroes', 'expected'), [(('A', 'B'), ('fresh', False)), (('A', 'A'), ('source_changed', True))])
+@pytest.mark.parametrize(('heroes', 'expected'), [(('A', 'B'), (False, True)), (('A', 'A'), (True, True))])
 def test_an_automatic_snapshot_of_the_same_books_differs_only_by_its_conflicts(tmp_path, heroes, expected):
     """The prequel way round: automatic sources are book 1 and the prequel 2, whose main book wins the conflicts."""
     repo, item, first, second, third, _ = crossover(tmp_path, starts=(None, 'Рік -1', 'Рік 2'), heroes=heroes)
@@ -263,7 +263,8 @@ def test_an_automatic_snapshot_of_the_same_books_differs_only_by_its_conflicts(t
     put(repo, second, item, 2, 'Рік 1')
     put(repo, third, item, 3, 'Рік 2', sources=[first.id, second.id])
     status = state(repo, third)
-    assert (status.state, status.sources_differ) == expected
+    # Book 2 moved on the axis, so the calendar differs in both cases (SERIES-S18).
+    assert (status.sources_differ, status.calendar_differs) == expected
 
 
 def test_the_same_books_in_another_order_ask_for_a_refresh(tmp_path):

@@ -58,7 +58,7 @@ def _previous_memory(view, story, scene, scenes):
         if source is None or source.story_id != story.id:
             raise _Unavailable(FOREIGN_SOURCE)
     projection = memory_projection(view, story, scene, scenes, story.language, past=journal)[-1]
-    return projection.text, before.memory_id
+    return '\n\n'.join(filter(None, [projection.calendar, projection.text])), before.memory_id
 
 
 def _own_records(view, memory_id):

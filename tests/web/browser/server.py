@@ -286,6 +286,18 @@ def main():
             third = put(repo, book(repo, 'Третя', written=False)[0], item, 3)
             return {'series_id': item.id, 'first_id': first.id, 'second_id': second.id, 'third_id': third.id}
 
+        @app.post('/test-series-calendar')
+        def series_calendar_fixture():
+            # SERIES-S18: book 2 on the axis whose snapshot was taken before the calendar (neutral texts).
+            import uuid
+            from storygen.storage import series as store
+            from tests.series.helpers import book
+            from tests.series.test_series_calendar import put, without, written
+            item = store.create_series(repo, f'Сага часу {uuid.uuid4().hex[:6]}')
+            put(repo, written(repo, 'Перша', ('день 1', 'день 5')), item, 1)
+            second = without(repo, put(repo, book(repo, 'Друга', written=False)[0], item, 2, 'Рік 1'), 'times', 'calendar')
+            return {'series_id': item.id, 'second_id': second.id}
+
         @app.post('/test-series-places')
         def series_places_fixture():
             # SERIES-S13: book 2 with a fresh snapshot taken before book 1 got its places; both have «Дім» (neutral text).

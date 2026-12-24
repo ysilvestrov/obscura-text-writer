@@ -40,14 +40,18 @@ def book_summary(view, story) -> tuple[str | None, str | None]:
     return memory_id, None
 
 
+def _journal(view, version_id):
+    """The journal of a summary: a scene memory or the journal inside a book-end merge."""
+    from ..memory.journal import MemoryJournal, load_memory
+    raw = view.read_text(version_id)
+    return MemoryJournal.model_validate(json.loads(raw)['journal']) if view.get_version(version_id).kind == 'memory_merge' else load_memory(raw)
+
+
 def summary_journal(view, version_id):
     """The journal of a summary (a scene memory or the journal inside a book-end merge) and the texts of its sources;
     a series start source (book 3 from book 2) gives its quote text."""
-    from ..memory.journal import MemoryJournal, load_memory
     from ..memory.series_start import SERIES_START_KIND, read_series_start
-    ref = view.get_version(version_id)
-    raw = view.read_text(version_id)
-    journal = MemoryJournal.model_validate(json.loads(raw)['journal']) if ref.kind == 'memory_merge' else load_memory(raw)
+    journal = _journal(view, version_id)
     texts = {}
     for id in journal.source_prose_ids:
         source = view.get_version(id)
@@ -80,6 +84,8 @@ class SeriesStatus:
     unavailable: list = field(default_factory=list)  # chosen books that cannot be taken now: {id, title, number, reason}
     taken_numbers: list = field(default_factory=list)  # with sources_differ: the books of the snapshot, the bible aside
     current_numbers: list = field(default_factory=list)  # with sources_differ: the books a refresh would take
+    calendar_differs: bool = False  # SERIES-S18: the numbers or the places of the books on the axis changed since the snapshot
+    calendar_missing: bool = False  # SERIES-S18: the snapshot was taken before the calendar and a new one would date its records
     clears: bool = False  # SERIES-S16: a refresh removes the snapshot, the book has become independent
 
 
@@ -189,6 +195,81 @@ def _without_bible_keys(view, book, journal):
         return journal
     return MemoryJournal(schema_version=journal.schema_version, source_prose_ids=list(journal.source_prose_ids),
                          events=[e for e in journal.events if _key(e) not in keys])
+
+
+def event_times(repo, journal) -> tuple[dict, dict]:
+    """SERIES-S17: ({event id: [book id, days from the start of that book]}, {book id: number} the walked snapshots name)
+    of a start memory. An event the source book inherited itself is found in the `times` of the snapshot it came from or,
+    when that one was taken before the calendar, in the summaries the snapshot names, by its event ID. None for what is
+    not known; a record of the world bible has no time and no entry."""
+    from ..memory.series_calendar import first_scene, scene_offset
+    from ..memory.series_start import SERIES_START_KIND, read_series_start
+    numbers, scenes, snapshots, sources = {}, {}, {}, {}
+
+    def happened(ref):
+        if ref.story_id not in scenes:
+            book = repo.get_story(ref.story_id, include_trashed=True)
+            # The scenes of a book in the trash are not read: the book has no place on the axis either.
+            scenes[ref.story_id] = None if book.series_bible else {} if book.trashed_at else {s.id: s for s in repo.list_scenes(ref.story_id)}
+        own = scenes[ref.story_id]
+        return None if own is None else [ref.story_id, scene_offset(first_scene(own.values()), own.get(ref.scene_id))]
+
+    def of_snapshot(id):
+        if id not in snapshots:
+            snapshots[id] = found = {}
+            data = read_series_start(repo.read_text(id), id)
+            for book, item in (data.source.get('calendar') or {}).get('books', {}).items():
+                numbers.setdefault(book, item['number'])
+            if 'times' in data.source:
+                found.update({e.event_id: data.source['times'].get(e.event_id) for e in data.journal.events})
+            else:
+                for source in data.source['sources']:
+                    try:
+                        found.update(of_journal(_journal(repo, source['summary_version_id'])))
+                    except (KeyError, ValueError, OSError):  # the summary cannot be read any more: its events stay unknown
+                        continue
+        return snapshots[id]
+
+    def of_event(event):
+        id = event.source_version_id
+        if id not in sources:
+            try:
+                ref = repo.get_version(id)
+                sources[id] = of_snapshot(id) if ref.kind == SERIES_START_KIND else happened(ref)
+            except KeyError:  # a version of a scene in the trash: the other events keep their time
+                sources[id] = [None, None]
+        found = sources[id]
+        return found.get(event.event_id, [None, None]) if isinstance(found, dict) else found
+
+    def of_journal(item):
+        return {event.event_id: of_event(event) for event in item.events}
+    return {id: time for id, time in of_journal(journal).items() if time is not None}, numbers
+
+
+def axis_days(stories, story, numbers: dict) -> tuple[int | None, dict]:
+    """(place of the book on the series axis in days or None, {book id: {number, start}}) of the books in `numbers`
+    {id: the number it was known by}, as they are now; a book in the trash, out of the series or off the axis has no
+    start."""
+    from ..memory.series_calendar import days
+    by_id = {b.id: b for b in _series_books(stories, story)}
+    moments = {id: round(days(key)) for id, key in chronology_moments([b for b in by_id.values() if not b.trashed_at]).items()}
+    return moments.get(story.id), {id: {'number': by_id[id].series_number if id in by_id else number, 'start': moments.get(id)}
+                                   for id, number in numbers.items()}
+
+
+def calendar_fields(repo, story, journal) -> dict:
+    """SERIES-S17: the `times` and `calendar` of a new start snapshot over the start memory `journal`."""
+    from ..memory.series_calendar import first_scene, scene_offset
+    from ..memory.story_time import is_flashback
+    times, known = event_times(repo, journal)
+    ids = dict.fromkeys(id for id, _ in times.values() if id)
+    own, books = axis_days(repo.list_stories(include_trashed=True), story, {id: known.get(id) for id in ids})
+    for id, item in books.items():
+        scenes = repo.list_scenes(id) if item['start'] is not None else []  # off the axis the end tells nothing
+        offsets = [scene_offset(first_scene(scenes), s) for s in sorted(scenes, key=lambda s: s.position) if not is_flashback(s)]
+        # Without the time of the last scene the latest known moment is not the end of the book.
+        item['end'] = max(n for n in offsets if n is not None) if offsets and offsets[-1] is not None else None
+    return {'times': times, 'calendar': {'own': own, 'books': books}}
 
 
 def is_legacy_start(data) -> bool:
@@ -342,9 +423,21 @@ def _snapshot_status(repo, story) -> SeriesStatus | None:
                and old[row['story_id']]['card_hashes'][id] != value]
     key = ('story_id', 'summary_version_id', 'characters_version_id')
     same = [[item.get(k) for k in key] for item in snapshot['sources']] == [[row[k] for k in key] for _, _, row in rows]
-    return SeriesStatus('fresh' if same and not changed and not differ else 'source_changed', lead.id, lead.series_number,
-                        list(dict.fromkeys(changed)), resolved=snapshot['resolved'],
-                        sources=taken, **differ)
+    dated = _calendar_state(stories, story, snapshot, books)
+    return SeriesStatus('fresh' if same and not changed and not differ and not dated.get('calendar_differs') else 'source_changed',
+                        lead.id, lead.series_number, list(dict.fromkeys(changed)), resolved=snapshot['resolved'],
+                        sources=taken, **differ, **dated)
+
+
+def _calendar_state(stories, story, snapshot: dict, books) -> dict:
+    """SERIES-S18: the calendar of the snapshot against the axis now. The marks of the source scenes are not compared."""
+    saved = snapshot.get('calendar')
+    if saved is None:
+        own, places = axis_days(stories, story, {b.id: None for b in books if not b.series_bible})
+        return {'calendar_missing': own is not None and any(item['start'] is not None for item in places.values())}
+    own, places = axis_days(stories, story, {id: item['number'] for id, item in saved['books'].items()})
+    was = {id: {'number': item['number'], 'start': item['start']} for id, item in saved['books'].items()}
+    return {'calendar_differs': bool(saved['books']) and (own, places) != (saved['own'], was)}
 
 
 def chronology(books) -> tuple[list[str], list[str]]:

@@ -74,17 +74,23 @@ def read_series_start(raw: str, version_id: str) -> SeriesStartData:
     return SeriesStartData(data['text'], resolved, source, data.get('decisions'), data.get('future', []))
 
 
-def prequel_split(text: str, journal: MemoryJournal, decisions: dict[str, str], origins: dict[str, str]):
+def start_data(reader, version_id: str) -> SeriesStartData:
+    """The snapshot, parsed once per context view; shared and never modified."""
+    from ..storage.context_view import memo
+    return memo(reader, ('series_start_data', version_id), lambda: read_series_start(reader.read_text(version_id), version_id))
+
+
+def prequel_split(text: str, journal: MemoryJournal, decisions: dict[str, str], origins: dict[str, str], times: dict | None = None):
     """A prequel's snapshot from its whole start memory (`text` and `journal` with the marker as source): the journal
     keeps the events of the `past` keys, the text only their quotes; the active records of the other keys are the
-    future. Returns (text, journal, future)."""
+    future, with their `times` (SERIES-S17). Returns (text, journal, future)."""
     from .journal import replay_memory
     from .merge import _key
     past = [e for e in journal.events if decisions.get(_key(e)) == 'past']
     kept = MemoryJournal(schema_version=journal.schema_version, source_prose_ids=[SERIES_MARKER], events=past)
     kept_text, kept = inherit_journal(kept, {SERIES_MARKER: text})
     future = [{'key': _key(e), 'category': e.category, 'text': e.text, 'character_ids': list(e.character_ids),
-               'story_id': origins.get(_key(e))}
+               'story_id': origins.get(_key(e)), **({'time': times[e.event_id]} if times and e.event_id in times else {})}
               for e in replay_memory(journal).values() if decisions.get(_key(e)) != 'past']
     return kept_text, kept, future
 

@@ -60,6 +60,8 @@ If the previous book is not finished yet, there is no snapshot, and the book sho
 Finishing or editing the previous book **does not change** the next one by itself. The book and the series screen only show a warning:
 
 - “⚠ book N has changed” — the memory of the end of the previous book, its cards or the previous book itself changed after the snapshot;
+- “⚠ “Start” or the book numbers have changed since the snapshot” — this book’s requests still count time by the old chronology;
+- “The snapshot has no calendar…” — the snapshot was taken before Obscura began to count the time between books; update it once;
 - “the previous book is finished — possible inconsistency” — the book started without a snapshot, and the previous book is now finished.
 
 Next to it is the **Update from the previous book** button. It is available for an up-to-date snapshot too: changes to the previous book’s locations give no warning, so update the snapshot yourself after them. Before acting, Obscura warns you:
@@ -96,7 +98,16 @@ The `Start` line places the book on the chronology axis. The book without `Start
 - `Year -10, anchor 1` — ten years before it;
 - `Year -1, anchor 3` — a year before the start of book 3.
 
-The anchor is a book of the series with a smaller number that is already on the axis itself. A second book without `Start`, an anchor with a larger number or an anchor off the axis puts the book off the axis; this does not affect how the book works.
+The anchor is a book of the series with a smaller number that is already on the axis itself. A second book without `Start`, an anchor with a larger number or an anchor off the axis puts the book off the axis: the book works, but the time between it and the other books is unknown.
+
+From this axis the models learn how long ago the events of earlier books happened. The request of every scene has a “Series calendar” block: when, relative to the scene, each book the memory comes from began and ended. Every record of an earlier book has a mark such as “[book 1, ~2 yr 4 mo ago]”. The block asks to name a period only when the scene needs it and not to invent another.
+
+- **Where the time comes from.** From the `Start` of the books and the `Start:` lines in the scene plans. A book begins with its first scene that is not a flashback, whatever mark that scene has.
+- **Precision.** The periods are approximate: a month has the average length, and “month 3” counts as three months.
+- **When the time is unknown.** A scene without a mark, a mark Obscura does not recognise (“week 2”, for example), a mark without a year when the book’s first scene has one, or a book off the axis gives “time unknown”.
+- **When it changes.** The time is kept in the snapshot. After you change `Start`, a book number or the scene marks of an earlier book, update the snapshot; changed scene marks give no warning.
+- **Prequel.** In the section of the future, every record says how long until it happens.
+- **What is not there.** Events of the book itself have no such mark, and Obscura does not check the prose against the calendar.
 
 ## Prequels
 

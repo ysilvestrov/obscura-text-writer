@@ -53,8 +53,8 @@ def test_limit_trims_with_a_note(tmp_path):
               {'key': 'claim:2', 'category': 'facts', 'text': 'Біля порту маяк', 'character_ids': []}]
     assert future_lines(future, {'A'}, {'A': 'Анна'}, 40) == (['- Анна: Халат', '- Анна поїхала до моря'], 1)
     repo, first, prequel, scene, later = prequel_book(tmp_path)
-    section = future_section(repo, repo.get_story(prequel.id), scene, 'uk', 15)
-    assert section == f"{FUTURE}\n- Анна: Халат\n{label('future_more', 'uk', count=1)}"
+    section = future_section(repo, repo.get_story(prequel.id), scene, 'uk', 40)
+    assert section == f"{FUTURE}\n- Анна: [кн. 1, час невідомий] Халат\n{label('future_more', 'uk', count=1)}"
     assert future_section(repo, repo.get_story(prequel.id), scene, 'uk', 5) == f"{FUTURE}\n{label('future_more', 'uk', count=2)}"
 
 

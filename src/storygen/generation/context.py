@@ -277,9 +277,10 @@ def _finish_context(repo,story,scene,stage,settings,sections,refs,fragments,syst
     return ContextBundle(context_breakdown=breakdown,api_request=api_request,token_estimate=prediction,estimate_method=prediction['method'],dependency_snapshot=snapshot,target_cas=target,story_id=story.id,scene_id=scene.id if scene else None,stage=stage,scene_revision=scene.revision if scene else None,story_revision=story.revision,settings=settings,system_text=system,user_text=user,input_refs=list(dict.fromkeys(refs)),accepted_stale_prose_ids=accepted_stale,fingerprint=fingerprint,estimated_tokens=estimate,fragments=fragments or {},memory_metrics=memory_metrics,context_warnings=list(dict.fromkeys(warnings)))
 
 
-def memory_projection(repo,story,scene,scenes,language,past=None):
+def memory_projection(repo,story,scene,scenes,language,past=None,now=None):
     """Memory of the preceding scenes as the writing stages see it (shared by build_context and MCP-BRIDGE writing-context).
-    `past` is an already read previous journal (the auditor reads it without the freshness checks of journal_before)."""
+    `past` is an already read previous journal (the auditor reads it without the freshness checks of journal_before).
+    `now`: the scene the calendar of the series counts from (SERIES-S17), when it is not the scene whose memory this is."""
     if past is None:past=journal_before(repo,scene.id)
     from ..memory.story_time import flashback_mode, is_flashback
     flashback=is_flashback(scene)
@@ -304,8 +305,15 @@ def memory_projection(repo,story,scene,scenes,language,past=None):
     from ..memory.story_time import day_key
     # CONTEXT-002-S07: days of the source scenes date the clothing worn earlier the same day.
     projection=project_memory(past,scene.character_ids,source_numbers,hidden_claim_ids=hidden,forwarded_claim_ids=forwarded,tracked=tracked,names=names,language=language,
-        scene_day=day_key(scene),source_days=source_days(story,scenes,scene),place=scene_place(repo,scene))
+        scene_day=day_key(scene),source_days=source_days(story,scenes,scene),place=scene_place(repo,scene),
+        calendar=series_calendar(repo,story,scenes,now or scene,source_numbers))
     return past,source_numbers,hidden,forwarded,tracked,names,projection
+
+
+def series_calendar(repo,story,scenes,now,source_numbers):
+    """SERIES-S17: the calendar of the book's start snapshot relative to the scene `now`; None without one."""
+    from ..memory.series_calendar import read_calendar
+    return read_calendar(repo,story,scenes,now,[id for id,number in source_numbers.items() if number==0])
 
 
 def scene_place(repo,scene):
@@ -527,6 +535,7 @@ def build_context(repo,scene_id: str,stage: str,settings: RoleSettings,*,editor_
     warnings.extend(provenance_warnings(inherited_provenance))
     past,source_numbers,hidden,forwarded,tracked,names,projection=memory_projection(repo,story,scene,scenes,language,past=accepted_journal)
     memory_header=label('memory_header',language)+'\n'
+    if projection.calendar:sections.append(projection.calendar)  # SERIES-S17: apart from the memory MEMORY-SELECT may replace
     memory_index=len(sections)
     no_memory=projection.metrics.get('projection_version')=='flashback-none'
     if not no_memory:sections.append(memory_header+projection.text)
@@ -543,7 +552,8 @@ def build_context(repo,scene_id: str,stage: str,settings: RoleSettings,*,editor_
     def selection_input():
         from ..memory.story_time import day_key
         items,_=memory_items(past,scene.character_ids,source_numbers,hidden_claim_ids=hidden,forwarded_claim_ids=forwarded,tracked=tracked,names=names,language=language,
-            scene_day=day_key(scene),source_days=source_days(story,scenes,scene),place=scene_place(repo,scene))
+            scene_day=day_key(scene),source_days=source_days(story,scenes,scene),place=scene_place(repo,scene),
+            calendar=series_calendar(repo,story,scenes,scene,source_numbers))
         # MEMORY-ENTITIES: the overlay only on overflow (this closure runs only then); the projection filter above stays as it is.
         from ..storage.memory_entities import entity_resolver
         items=entity_resolver(repo if hasattr(repo,'peek_scene') else repo.context_view(story.id),story).items(items)
