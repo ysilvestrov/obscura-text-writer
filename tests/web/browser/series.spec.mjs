@@ -156,3 +156,120 @@ test('a book with a fresh snapshot takes the places of the previous book',async(
   await confirm.getByRole('button',{name:'Оновити з попередньої книги'}).click();
   await expect(page.locator('#notice .notice-message')).toHaveText('Знімок попередньої книги оновлено.');
 });
+
+// SERIES-S15, SERIES-S16: the books a book starts from.
+async function choiceForm(page,story_id){
+  await page.goto(`/stories/${story_id}/settings`);
+  await page.locator('[data-settings-nav="writing"]').dispatchEvent('click');
+  const form=page.locator('#story-series-form');
+  return {form,group:form.getByRole('group',{name:'Починається з пам’яті'}),status:form.locator('[data-series-status]'),
+    save:async()=>{
+      const reloaded=page.waitForResponse(response=>/\/api\/series\/[^/]+$/.test(response.url()));
+      await form.getByRole('button',{name:'Зберегти'}).click();
+      await expect(page.locator('#notice')).toContainText('Серію збережено');
+      await reloaded;await page.locator('#notice-close').click();
+    }};
+}
+const chosen=async(request,id)=>(await view(request,id)).series.sources;
+
+test('the author chooses the books a book starts from',async({page,request})=>{
+  const {series_id,first_id,second_id,third_id}=await(await request.post('/test-series-choice')).json();
+  const {form,group,status,save}=await choiceForm(page,third_id);
+  await expect(group.getByLabel('Автоматично (книга 2)')).toBeChecked();
+  await expect(group.getByRole('checkbox')).toHaveCount(0);
+  await group.getByLabel('Вибрані книги').check();
+  await expect(group).toContainText('Незалежна книга: пам’ять, картки й локації інших книг не беруться.');
+  await group.getByLabel('1. Перша').check();
+  await group.getByLabel('2. Друга').check();
+  await expect(group).not.toContainText('Незалежна книга');
+  await save();
+  expect(await chosen(request,third_id)).toEqual([first_id,second_id]);
+  await expect(status).toHaveText('⚠ джерела змінилися: у знімку книга 2; тепер книга 1, книга 2');
+  await form.getByRole('button',{name:'Оновити з попередньої книги'}).click();
+  const confirm=page.locator('dialog.app-dialog');
+  await expect(confirm).toContainText('Знімок візьметься з поточного підсумку: книга 1, книга 2.');
+  await confirm.getByRole('button',{name:'Оновити з попередньої книги'}).click();
+  await expect(status).toHaveText('знімок актуальний');
+  await page.goto(`/series/${series_id}`);
+  await expect(page.locator(`.series-book[data-book-id="${third_id}"] .series-sources`)).toHaveText('Джерела: «Перша», «Друга»');
+  await expect(page.locator(`.series-book[data-book-id="${second_id}"] .series-status`)).toHaveText('незалежна книга');
+});
+
+test('a book without ticks becomes independent and loses the snapshot',async({page,request})=>{
+  const {third_id}=await(await request.post('/test-series-choice')).json();
+  const {form,group,status,save}=await choiceForm(page,third_id);
+  await group.getByLabel('Вибрані книги').check();
+  await save();
+  expect(await chosen(request,third_id)).toEqual([]);
+  await expect(status).toHaveText('⚠ джерела змінилися: у знімку книга 2; тепер жодної книги');
+  await form.getByRole('button',{name:'Оновити з попередньої книги'}).click();
+  const confirm=page.locator('dialog.app-dialog');
+  await expect(confirm).toContainText('Скопійовані картки й локації залишаться.');
+  await confirm.getByRole('button',{name:'Оновити з попередньої книги'}).click();
+  await expect(page.locator('#notice .notice-message')).toHaveText('Знімок прибрано, книга незалежна.');
+  await expect(status).toHaveText('незалежна книга');
+  await expect(form.getByRole('button',{name:'Оновити з попередньої книги'})).toBeHidden();
+  await form.locator('input[name="start"]').fill('Рік 1, опора 1');
+  await save();
+  expect(await chosen(request,third_id)).toEqual([]);
+});
+
+test('the list follows the number and the series and is hidden when there is nothing to choose',async({page,request})=>{
+  const {third_id}=await(await request.post('/test-series-choice')).json();
+  const {form,group}=await choiceForm(page,third_id);
+  const number=form.locator('input[name="number"]'),series=form.locator('select[name="series_id"]'),own=await series.inputValue();
+  await group.getByLabel('Вибрані книги').check();
+  await expect(group.getByRole('checkbox')).toHaveCount(2);
+  await number.fill('2');
+  await expect(group.getByRole('checkbox')).toHaveCount(1);
+  await number.fill('1');
+  await expect(group).toBeHidden();
+  await number.fill('3');
+  await expect(group.getByRole('checkbox')).toHaveCount(2);
+  await series.selectOption('');
+  await expect(group).toBeHidden();
+  await series.selectOption('__new__');
+  await expect(group).toBeHidden();
+  await series.selectOption(own);
+  await expect(group).toBeVisible();
+  await form.getByLabel('Біблія світу').check();
+  await expect(group).toBeHidden();
+});
+
+test('a chosen book that is no longer earlier is named, kept by other edits and can be removed',async({page,request})=>{
+  const {series_id,first_id,third_id}=await(await request.post('/test-series-choice')).json();
+  const patch=async(id,data)=>{
+    const response=await request.patch(`/api/stories/${id}/series`,{data:{series_id,expected_revision:(await view(request,id)).story.revision,...data}});
+    expect(response.ok(),await response.text()).toBeTruthy();
+  };
+  await patch(third_id,{number:3,sources:[first_id]});
+  await patch(first_id,{number:9});
+  const {form,group,status,save}=await choiceForm(page,third_id);
+  await expect(status).toHaveText('⚠ вибраних книг бракує: «Перша» (має більший номер). Поверніть книгу або зніміть позначку');
+  await expect(form.getByRole('button',{name:'Оновити з попередньої книги'})).toBeHidden();
+  const lost=group.getByLabel('9. Перша');
+  await expect(lost).toBeChecked();
+  await form.locator('input[name="number"]').fill('4');
+  await save();
+  expect(await chosen(request,third_id)).toEqual([first_id]);
+  await lost.uncheck();
+  await expect(lost).toBeDisabled();
+  await save();
+  expect(await chosen(request,third_id)).toEqual([]);
+  await expect(group.getByRole('checkbox')).toHaveCount(1);
+});
+
+test('a book with a choice can leave the series and become its bible',async({page,request})=>{
+  const {third_id}=await(await request.post('/test-series-choice')).json();
+  const {form,group,save}=await choiceForm(page,third_id);
+  await group.getByLabel('Вибрані книги').check();
+  await save();
+  const series=form.locator('select[name="series_id"]');
+  await form.getByLabel('Біблія світу').check();
+  await save();
+  expect((await view(request,third_id)).series.bible).toBe(true);
+  await series.selectOption('');
+  await form.getByRole('button',{name:'Зберегти'}).click();
+  await expect(page.locator('#notice')).toContainText('Серію збережено');
+  await expect.poll(async()=>(await view(request,third_id)).series).toBeUndefined();
+});

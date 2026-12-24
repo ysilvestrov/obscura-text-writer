@@ -73,6 +73,21 @@ For locations the update only adds. A detail you deleted or changed does not com
 
 If the book leaves the series, the copied locations stay, but the previous book’s memory loses its link to them. Returning restores the link, and the details you deleted earlier appear again.
 
+## Which books a book starts from
+
+By default a book starts from the memory of the nearest previous book. If that does not fit, open the book settings, the **Series** panel, the group **Starts from the memory of**. It has two options: **Automatic** (it shows which book that is now) and **Chosen books** with a list of the books with a smaller number.
+
+- **A crossover.** Books 1 and 2 have different heroes who meet in book 3. Tick both for book 3: it gets the memory, character cards and locations of both.
+- **An independent book.** Select “Chosen books” and tick nothing. The book takes no memory, cards or locations of other books and does not ask for an update. You can choose this right when you add the book to the series.
+
+If the chosen books contradict each other, the value of the one later on the [chronology axis](#chronology) holds, or, when any of them is off the axis, of the one with the greater number. The card of a shared character and the setting of a shared place are picked the same way. An update never overwrites a card the book already has. The [world bible](#world-bible) is always added.
+
+Changing the choice rewrites nothing by itself. The book shows “⚠ the sources have changed”, and **Update from the previous book** takes the new snapshot. For a book that became independent this button removes the snapshot. The prequel’s “past” and “future” marks and the record of the location details you deleted go with it; the copied cards and locations stay, so delete the ones you do not need.
+
+If a chosen book is in the trash, left the series or got a greater number, the book names it and cannot be updated. Bring that book back or clear its tick.
+
+The “New book in the series” button and imports always add a book with “Automatic”. To keep an independent book from taking a snapshot, create it separately and add it to the series in its settings.
+
 ## Chronology
 
 The `Start` line places the book on the chronology axis. The book without `Start` is the origin of the axis; usually it is the first book. The other books hold a time mark without the hour (year, month, day with a sign) from the anchor book, followed by the anchor number:
@@ -112,7 +127,7 @@ If the series fields of the [publication card](publication.md) are empty, the EP
 
 ## Chat clients
 
-Through [MCP](mcp.md) a chat sees the series, the number, whether the work is the world bible, `Start`, the snapshot state, whether the book is a prequel and how many conflicts were settled automatically in `get_story`; a prequel scene's context has a `future` field. A chat can add a book to a series or make a work the world bible with an outline preamble in `import_plan_and_characters`. Other series actions are available only in the app.
+Through [MCP](mcp.md) a chat sees the series, the number, whether the work is the world bible, `Start`, the chosen source books, the snapshot state, whether the book is a prequel and how many conflicts were settled automatically in `get_story`; a prequel scene's context has a `future` field. A chat can add a book to a series or make a work the world bible with an outline preamble in `import_plan_and_characters`. Other series actions are available only in the app.
 
 ## In a build without series
 

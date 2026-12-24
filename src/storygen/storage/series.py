@@ -109,16 +109,35 @@ def delete_series(repo, id: str, expected_revision: int) -> None:
         db.execute('DELETE FROM series WHERE id=?', (id,))
 
 
+SOURCES_OUTSIDE = 'Книги-джерела вибираються лише для книги серії'
+SOURCES_WRONG = 'Книга-джерело має бути книгою цієї серії з меншим номером, не в кошику'
+KEEP = object()  # `set_story_series(sources=KEEP)`: the author's choice stays as it is
+
+
+def _checked_sources(sources, books, story, number, stored):
+    """SERIES-S15: a choice to store. A book chosen before stays even when it cannot be taken now (its state says so);
+    every other one must be an earlier book of the series, not in the trash."""
+    if sources is None:
+        return None
+    earlier = {b.id for b in books if b.series_number and b.series_number < number and not b.trashed_at and b.id != story.id}
+    if len(set(sources)) != len(sources) or not set(sources) <= earlier | set(stored or []):
+        raise ValueError(SOURCES_WRONG)
+    return list(sources)
+
+
 def set_story_series(repo, story_id: str, series_id: str | None, number: int | None, start: SeriesStart | None,
-                     expected_revision: int, *, bible: bool = False) -> Story:
+                     expected_revision: int, *, bible: bool = False, sources=KEEP) -> Story:
     """Put the book into a series, change its number or `Початок`, or take it out (all three None). Entering a series
     takes the start snapshot when the book has sources with a summary (SERIES, Task 3). `bible=True` makes the story the
-    series' world bible (SERIES-BIBLE): a series without number or start, one per series, never a snapshot."""
+    series' world bible (SERIES-BIBLE): a series without number or start, one per series, never a snapshot. `sources` is the author's choice of
+    the books it starts from (SERIES-S15): None is automatic, [] none; another series starts without a choice."""
     if bible:
         if series_id is None or number is not None or start is not None:
             raise ValueError(SERIES_BIBLE_FIELDS)
     elif (series_id is None) != (number is None) or (series_id is None and start is not None):
         raise ValueError(SERIES_PAIR)
+    if sources is not KEEP and (bible or series_id is None):
+        raise ValueError(SOURCES_OUTSIDE)
     with repo.db.connection() as db:
         db.execute('BEGIN IMMEDIATE')
         story = repo._active_story(db, story_id)
@@ -140,6 +159,10 @@ def set_story_series(repo, story_id: str, series_id: str | None, number: int | N
                   'revision': story.revision + 1}
         if series_id is None or entering or bible:
             update['series_start_version_id'] = None
+            update['series_sources'] = None
+        if sources is not KEEP:
+            update['series_sources'] = _checked_sources(sources, _books(db, series_id), story, number,
+                                                        None if entering else story.series_sources)
         story = story.model_copy(update=update)
         repo._save_story(db, story)
     if entering and not bible:
@@ -150,6 +173,7 @@ def set_story_series(repo, story_id: str, series_id: str | None, number: int | N
 
 
 NO_SOURCE = 'Попередня книга ще не має підсумку'
+SOURCES_LOST = 'Вибраних книг зараз немає серед попередніх: {names}'
 CARD_NAME_CLASH = 'Картки з тими самими іменами вже є в книзі: {names}'
 CARD_SKIPPED = 'Не додано картки, однойменні з картками книги: {names}'
 CARD_CHANGED = 'Картки змінилися в попередній книзі й не перезаписані: {names}'
@@ -204,15 +228,17 @@ def refresh_snapshot(repo, story_id: str, expected_revision: int) -> tuple[Story
     """«Оновити з попередньої книги»: a new snapshot from the current summary of the source. Cards: those missing by ID
     and by name are added; same-name cards under another ID and cards changed in the source since the last snapshot are
     named in the warnings, never overwritten. Places: missing cards and setting never given before are added. Without a
-    snapshot it is the first snapshot. Returns the book, the warnings and the summary of the places {cards, entries,
+    snapshot it is the first snapshot; a book that became independent loses its snapshot (SERIES-S16). Returns the book, the warnings and the summary of the places {cards, entries,
     conflicts, scenes}."""
     from ..characters.models import load_characters
-    from ..book.series import card_hash
+    from ..book.series import card_hash, series_status
     from ..memory.series_start import read_series_start
     story = repo.get_story(story_id)
     if not story.series_start_version_id:
         story, _, _, copied = _snapshot(repo, story_id, expected_revision, refuse=True)
         return story, _places_full(copied), copied.summary
+    if series_status(repo, story).clears:
+        return _drop_start(repo, story_id, expected_revision), [], {'cards': 0, 'entries': 0, 'conflicts': 0, 'scenes': 0}
     old = read_series_start(repo.read_text(story.series_start_version_id), story.series_start_version_id).source
     old_hashes = {item['story_id']: item['card_hashes'] for item in old['sources']}
     story, clash, sources, copied = _snapshot(repo, story_id, expected_revision, refuse=False)
@@ -228,17 +254,31 @@ def refresh_snapshot(repo, story_id: str, expected_revision: int) -> tuple[Story
     return story, warnings + _places_full(copied), copied.summary
 
 
+def _drop_start(repo, story_id: str, expected_revision: int) -> Story:
+    """SERIES-S16: the book points at no snapshot; the copied cards and places stay, some may hold the author's edits."""
+    with repo.write_transaction() as db:
+        story = repo.story_in_transaction(db, story_id)
+        if story.revision != expected_revision:
+            raise RevisionConflict(STORY_CONFLICT)
+        story = story.model_copy(update={'series_start_version_id': None, 'revision': story.revision + 1})
+        repo._save_story(db, story)
+    return story
+
+
 def _places_full(copied) -> list[str]:
     return [PLACES_FULL.format(names=', '.join(copied.full))] if copied.full else []
 
 
 def _snapshot(repo, story_id, expected_revision, refuse):
-    from ..book.series import _series_books, is_prequel, start_memory
+    from ..book.series import _series_books, is_prequel, start_memory, unavailable_sources
     from ..memory.series_start import inherit_journal, series_start_payload
     from .series_locations import copy_locations, correspondence, start_field
     story = repo.get_story(story_id)
     if story.revision != expected_revision:
         raise RevisionConflict(STORY_CONFLICT)
+    lost = unavailable_sources(repo.list_stories(include_trashed=True), story)
+    if lost:
+        raise ValueError(SOURCES_LOST.format(names=', '.join(item['title'] or item['id'] for item in lost)))
     memory = start_memory(repo, story)
     if memory is None or memory.missing is not None:
         raise ValueError(NO_SOURCE)
@@ -249,10 +289,18 @@ def _snapshot(repo, story_id, expected_revision, refuse):
     if clash and refuse:  # before any copy: a refused first snapshot leaves the book's cards as they were
         raise ValueError(CARD_NAME_CLASH.format(names=', '.join(clash)))
     cards_id = story.characters_version_id
-    for item in memory.sources:  # a card with an ID or a name already copied from an earlier source is skipped
-        source = repo.get_story(item['story_id'])
+    # A card with an ID or a name already copied is skipped, and so is a setting: books the author chose are copied from
+    # the later one back, as their memory is merged, the world bible still first (SERIES-S15).
+    copy_ids = [item['story_id'] for item in memory.sources]
+    if story.series_sources is not None:
+        bibles = [id for id in copy_ids if repo.get_story(id).series_bible]
+        copy_ids = bibles + [id for id in reversed(copy_ids) if id not in bibles]
+    for id in copy_ids:
+        source = repo.get_story(id)
         cards_id, _ = _copy_cards(repo, repo.get_story(story_id), repo.context_view(source.id), source, refuse=False)
     fields = {'sources': memory.sources, 'resolved': memory.resolved, 'characters_version_id': cards_id}
+    if story.series_sources is not None:
+        fields['chosen'] = True
     if memory.sources and repo.get_story(memory.sources[0]['story_id']).series_bible:
         fields['bible_keys'] = memory.bible_keys  # SERIES-BIBLE: the records the current bible gave this snapshot
     if prequel:
@@ -265,9 +313,9 @@ def _snapshot(repo, story_id, expected_revision, refuse):
 
     def build(db) -> str:
         nonlocal copied
-        own, source_ids = repo.story_in_transaction(db, story_id), [item['story_id'] for item in memory.sources]
-        copied = copy_locations(db, story_id, source_ids, start_field(repo, own, 'given'))
-        optional = {'places': correspondence(repo, db, own, source_ids, inherited), 'given': copied.given}
+        own = repo.story_in_transaction(db, story_id)
+        copied = copy_locations(db, story_id, copy_ids, start_field(repo, own, 'given'))
+        optional = {'places': correspondence(repo, db, own, copy_ids, inherited), 'given': copied.given}
         fields.update({name: value for name, value in optional.items() if value})
         return _prequel_payload(text, inherited, decisions, fields) if prequel else series_start_payload(text, inherited, fields)
     return _save_start(repo, story_id, None, build), clash, memory.sources, copied
@@ -400,7 +448,7 @@ def save_decisions(repo, story_id: str, decisions: dict[str, str], expected_revi
               'origins': data.source.get('origins') or {key: first for key in keys}}
     if 'bible_keys' in data.source:
         fields['bible_keys'] = data.source['bible_keys']  # SERIES-BIBLE: kept, so a later «future» is still refused
-    fields.update({name: data.source[name] for name in ('places', 'given') if name in data.source})  # the copied places
+    fields.update({name: data.source[name] for name in ('places', 'given', 'chosen') if name in data.source})
     return _save_start(repo, story_id, expected_revision, lambda db: _prequel_payload(text, journal, merged, fields))
 
 

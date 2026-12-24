@@ -36,8 +36,8 @@
 
 **Interfaces — Produces:** `Story.series_sources: list[str] | None`; `set_story_series(…, sources=KEEP)`; `PATCH …/series` з необов'язковим `sources`; блок `series` і рядок екрана з `sources`, `automatic`; у блоці ще `source_numbers` для MCP.
 
-- [ ] Тести: збереження, `KEEP`, скидання, відмови, стара недоступна книга, цілісність, HTTP, MCP.
-- [ ] Реалізація. Коміт.
+- [x] Тести: збереження, `KEEP`, скидання, відмови, стара недоступна книга, цілісність, HTTP, MCP.
+- [x] Реалізація. Коміт.
 
 ### Task 2: Джерела, переможець, стан, знімок
 
@@ -45,17 +45,17 @@
 
 **Interfaces — Produces:** `automatic_sources(stories, story)`, `unavailable_sources(stories, story) -> [{id, title, number, reason}]`; `SeriesStatus` + `sources_differ`, `unavailable`, `taken_numbers`, `current_numbers`, `clears` (оновлення прибере знімок); стани `independent`, `sources_unavailable`; `chosen` у знімку.
 
-- [ ] Тести зі специфікації. Реалізація. Коміт.
+- [x] Тести зі специфікації. Реалізація. Коміт.
 
 ### Task 3: Панель, екран, тексти
 
 **Files:** Modify `templates/settings.html`, `static/series-settings.js`, `series-status.js`, `series-page.js`, `story-series.js`, `app.css`, `i18n.json`; Test `series.spec.mjs`.
 
-- [ ] Група за моком; тексти станів; підтвердження для прибирання знімка; рядок «Джерела» для однієї вибраної книги.
-- [ ] Браузерні тести. Коміт.
+- [x] Група за моком; тексти станів; підтвердження для прибирання знімка; рядок «Джерела» для однієї вибраної книги.
+- [x] Браузерні тести. Коміт.
 
 ### Task 4: Документація
 
 **Files:** `docs/spec-sections/SERIES-001.md`, `docs/verification/traceability/SERIES-001.json`, `docs/site/{uk,en}/series.md`.
 
-- [ ] SERIES-S15, SERIES-S16; сайт; `check_docs.py`, `check_site.py --rehash series`. Коміт.
+- [x] SERIES-S15, SERIES-S16; сайт; `check_docs.py`, `check_site.py --rehash series`. Коміт.

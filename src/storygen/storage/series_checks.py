@@ -19,6 +19,8 @@ def check_series(report, db, stories, versions=None) -> None:
                 report.add('invalid_series', id, 'Invalid series record')
     numbers, bibles = Counter(), Counter()
     for story in stories.values():
+        if story.series_sources is not None and (story.series_bible or story.series_id is None or story.id in story.series_sources):
+            report.add('invalid_series', story.id, 'The chosen source books of a book that cannot have them')
         if story.series_bible:
             if story.series_id not in known:
                 report.add('invalid_series', story.id, 'The world bible refers to a missing series')

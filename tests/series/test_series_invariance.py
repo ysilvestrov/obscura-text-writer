@@ -62,3 +62,15 @@ def test_an_old_snapshot_gives_the_selectors_and_the_request_of_the_book_without
 def test_a_book_outside_a_series_has_no_place_links(tmp_path):
     repo, story, s1, s2, journal, _ = two_scenes(tmp_path)
     assert repo.context_view(story.id).location_aliases == {}
+
+
+def test_a_book_without_chosen_sources_keeps_its_story_and_snapshot(tmp_path):
+    """SERIES-S15: no choice leaves no trace in the story or the snapshot, and the snapshot stays fresh."""
+    import json
+    from storygen.book.series import series_status
+    from tests.series.test_series_memory import second_book
+    repo, item, second, scene, cloth = second_book(tmp_path)
+    assert 'series_sources' not in json.loads(second.model_dump_json())
+    assert 'chosen' not in json.loads(repo.read_text(second.series_start_version_id))
+    status = series_status(repo, second)
+    assert (status.state, status.sources_differ) == ('fresh', False)

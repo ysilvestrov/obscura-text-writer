@@ -407,7 +407,7 @@ def story_series(data: dict) -> dict | None:
         return None
     status = series.get('status') or {}
     return {'title': series['title'], 'number': series['number'], 'bible': bool(series.get('bible')),
-            'start': series.get('start'),
+            'start': series.get('start'), 'sources': series.get('source_numbers'),
             'status': status.get('state'), 'prequel': bool(status.get('prequel')),
             'resolved_count': len(status.get('resolved') or [])}
 

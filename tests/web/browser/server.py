@@ -273,6 +273,19 @@ def main():
             enter(repo, third, other, 3, ('Рік 2', 1))
             return {'series_id': item.id, 'prequel_id': prequel.id, 'sources_series_id': other.id, 'third_id': third.id}
 
+        @app.post('/test-series-choice')
+        def series_choice_fixture():
+            # SERIES-S15: two finished books of their own and book 3 with an automatic snapshot of book 2 (neutral texts).
+            import uuid
+            from storygen.storage import series as store
+            from tests.series.helpers import book
+            from tests.series.test_series_source_choice import lone_book, put
+            item = store.create_series(repo, f'Сага вибору {uuid.uuid4().hex[:6]}')
+            first = put(repo, lone_book(repo, 'Перша', hero='A', clothes='Халат', fact='Йде дощ'), item, 1)
+            second = put(repo, lone_book(repo, 'Друга', hero='B', clothes='Плащ', fact='Маяк згас'), item, 2, sources=[])
+            third = put(repo, book(repo, 'Третя', written=False)[0], item, 3)
+            return {'series_id': item.id, 'first_id': first.id, 'second_id': second.id, 'third_id': third.id}
+
         @app.post('/test-series-places')
         def series_places_fixture():
             # SERIES-S13: book 2 with a fresh snapshot taken before book 1 got its places; both have «Дім» (neutral text).
