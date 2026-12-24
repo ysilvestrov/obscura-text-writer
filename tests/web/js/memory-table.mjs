@@ -172,6 +172,18 @@ sceneFilter.value='s2';sceneFilter.onchange();assert.ok(factTexts().includes('М
 }
 const {setLocale:locale,diagnostic:shown}=await import(pathToFileURL(process.argv[2]+'/src/storygen/web/static/i18n.js').href);
 locale('en');assert.equal(shown('Факт'),'Fact');assert.equal(shown('Стан персонажа'),'Character state');assert.equal(shown('Сюжетна лінія'),'Plot thread');
+// #671: a source that is not a scene of this book is an interface label: it follows the language, in the cell and in the search.
+{
+  const earlier=(claim_id,source_scene,source_title)=>({claim_id,text:claim_id,quote:'Quote',category:'facts',category_label:'Факт',forward:true,source_scene,source_title});
+  response.rows=[earlier('BOOK',0,'Попередня книга серії'),earlier('LOST',null,'Попереднє джерело'),earlier('SCENE',2,'Друга')];response.fact_rows=[];
+  const sources=()=>body.children.map(row=>String(row.children[3].textContent));
+  locale('uk');state.bufferEpoch++;document.dispatchEvent(new CustomEvent('editor-state-changed'));await tick();
+  sceneFilter.value='';sceneFilter.onchange();
+  assert.deepEqual(sources(),['Попередня книга серії','Попереднє джерело','Сцена 2: Друга']);
+  locale('en');assert.deepEqual(sources(),['Previous book of the series','Earlier source','Scene 2: Друга']);
+  search.value='previous book';search.oninput();assert.deepEqual(sources(),['Previous book of the series']);
+  search.value='';search.oninput();
+}
 state.mode='plan';document.dispatchEvent(new CustomEvent('editor-state-changed'));
 assert.equal(panel.hidden,true);assert.equal(nodes['#editor'].hidden,false);
 console.log('memory table selection, dirty switch, async save, conflict and hidden IDs passed');
