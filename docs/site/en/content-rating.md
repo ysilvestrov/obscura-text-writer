@@ -35,6 +35,7 @@ Age: adult
 - An empty value or a negation ("not yet adult") means "age not specified".
 - Without a number, only the whole value `adult` (or the Ukrainian `дорослий`, `доросла`, `дорослі`, `доросле`) counts as adult.
 - The entry available for this scene is used (see [Characters](characters.md#when-a-character-appears)).
+- In a book of a [series](series.md#prequels), an age copied from another book is counted back to the time of the scene. If a scene of a prequel or a flashback happens earlier, the years between them, rounded up, are subtracted from the age. When the result is under 18, the distance is unknown or the entry says "adult" instead of a number, add the character's age at the time of the scene to the card: your own `Age:` field is used as it is.
 
 Generation is blocked by an empty scene cast, missing cards, a minor participant or a participant without a stated age. The message names the characters and offers three ways out: add an `Age:` line to the card (a number from 18 or "adult"), remove the character from the scene cast, or mark the scene with "sexual content 0". In the last case the age check does not apply to this scene, and the rating is your responsibility. The application never lowers a rating itself.
 

@@ -121,6 +121,8 @@ You decide which facts of later books have already happened before the prequel. 
 
 A prequel gets the locations as they are in the later book, so review any setting that did not exist yet.
 
+The ages in the copied cards are also those of the later book. Add each character's age at the time of the prequel. Without it, the [age check](content-rating.md#character-age) may stop a scene with sexual content.
+
 A book after a prequel starts from the memory of the main book — the nearest earlier book that is not a prequel — and of the prequels between them. If a prequel changed something the main book has (a character's clothes, say), the main book's value is kept; between two prequels, the one later in the chronology wins. A new prequel between the source book and the book gives a warning, and “Update from the previous book” takes it into the snapshot. On the series screen such a book has a “Sources: …” line and a collapsed “Conflicts settled automatically” block: which prequel values were dropped and whose book's value stayed.
 
 ## World bible

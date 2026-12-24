@@ -2,6 +2,7 @@
 participants without an age line, minors, scenes without a cast — and the author's ages written as card entries."""
 
 from ..characters.age import AGE_LINE, parse_age_value, scene_ages
+from ..memory.series_calendar import age_distances
 from ..rating.levels import effective_rating
 from ..storage.scene_cast import view_cards
 
@@ -26,7 +27,7 @@ def range_ages(view, story, scene_ids: list[str]) -> dict | None:
         if not scene.character_ids:
             empty.append(scene.id)
             continue
-        for card_id, verdict in scene_ages(cards, scenes, scene.id).items():
+        for card_id, verdict in scene_ages(cards, scenes, scene.id, age_distances(view, story, scenes, scene, cards)).items():
             if card_id not in names:
                 dangling.setdefault(card_id, {'card_id': card_id, 'scene_ids': []})['scene_ids'].append(scene.id)
             elif verdict == 'unknown':

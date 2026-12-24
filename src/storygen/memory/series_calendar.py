@@ -1,7 +1,7 @@
 """SERIES-S17: the calendar of a series in requests — how long before the current scene the events of earlier books
 happened. The start snapshot keeps `times` {event id: [book id, days from the start of that book]} and `calendar`
 {own, books: {id: {number, start, end}}} in days of the series axis; this module reads them against one scene."""
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import date
 
 from .story_time import is_flashback, scene_moment
@@ -154,3 +154,25 @@ def series_moment(reader, story, scenes, scene) -> tuple[bool, int | None]:
     calendar = read_calendar(reader, story, scenes, scene)
     dated = bool(calendar and calendar.calendar['books']) and not (is_flashback(scene) and flashback_mode(story, scenes) == 'simple')
     return dated, calendar.offset if dated else None
+
+
+def days_before(reader, story, scenes, scene, story_ids) -> dict[str, tuple[int | None, int | None]]:
+    """{book id: (days from the scene to the start of that book, to its end)}: 0 when the scene is not earlier, None when
+    unknown. A scene of the present without a known day counts from the start of its book: it is not earlier than that."""
+    calendar = read_calendar(reader, story, scenes, scene)
+    if calendar is None:
+        return dict.fromkeys(story_ids, (None, None))
+    if calendar.offset is None and not is_flashback(scene):
+        calendar = replace(calendar, offset=0)
+
+    def ahead(elapsed):
+        return None if elapsed is None else max(0, -elapsed)
+    ends = {id: book['end'] for id, book in calendar.calendar['books'].items()}
+    return {id: (ahead(calendar.elapsed(id, 0)), ahead(calendar.elapsed(id, ends.get(id)))) for id in story_ids}
+
+
+def age_distances(reader, story, scenes, scene, cards) -> dict[str, tuple[int | None, int | None]]:
+    """RATING-002-S04: the distances for the ages copied from earlier books; {} without them (the calendar is not read)."""
+    from ..characters.age import aged_books
+    books = aged_books(cards)
+    return days_before(reader, story, scenes, scene, books) if books else {}
