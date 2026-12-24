@@ -52,16 +52,17 @@ def known_entries(cards,scenes,scene_id,hero_id):
     scene=active.get(scene_id)
     if scene is None:raise ValueError('Сцена недоступна')
     from .layers import effective_card
-    known={};warnings=[];reported=set()
+    from .names import name_index
+    known={};warnings=[];reported=set();index=name_index(cards)
     for card in cards:
         for entry in effective_card(card,active,scene).entries:
             marked=[names for names in map(known_names_line,entry.text.splitlines()) if names]
             if not marked or not entry_available(entry,active,scene):continue
             for names in marked:
-                ids,_=resolve_participants(names,cards)
+                ids,_=resolve_participants(names,cards,index)
                 for name in names:
                     # One warning per card and name as the resolver sees it (case, apostrophes and spacing ignored).
-                    if (card.id,name_key(name)) in reported or not resolve_participants([name],cards)[1]:continue
+                    if (card.id,name_key(name)) in reported or not resolve_participants([name],cards,index)[1]:continue
                     reported.add((card.id,name_key(name)))
                     template=AMBIGUOUS_NAME_WARNING if _ambiguous(name,cards) else UNKNOWN_NAME_WARNING
                     warnings.append(template.format(card=card.name[:120],name=name[:120]))

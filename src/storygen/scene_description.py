@@ -60,10 +60,11 @@ def name_key(value):
     return ' '.join(unicodedata.normalize('NFKC',value).casefold().replace('’',"'").replace('ʼ',"'").split()).rstrip('.')
 
 
-def resolve_participants(names,cards):
+def resolve_participants(names,cards,index=None):
+    """`index`: the `name_index` of the same cards, for a caller that resolves many lines."""
     from .characters.names import name_index
     # CHARACTER-NAMES: the card name and every «Інше ім'я:» name resolve; a name of several cards is ambiguous.
-    by_id={card.id:card.id for card in cards};by_name=name_index(cards)
+    by_id={card.id:card.id for card in cards};by_name=name_index(cards) if index is None else index
     ids=[];problems=[]
     for name in names:
         matches=[by_id[name]] if name in by_id else by_name.get(name_key(name),[])
