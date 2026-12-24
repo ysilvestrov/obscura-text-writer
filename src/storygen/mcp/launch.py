@@ -3,6 +3,7 @@
 Discovery reuses the desktop record (`server.json` + `instance_id`, DESKTOP-001), so a busy port 8765 needs no
 manual address. The start is lazy (the first tool call) and happens once even when several calls arrive together.
 """
+import ctypes
 import subprocess
 import sys
 import threading
@@ -20,6 +21,7 @@ START_FAILED = ('Obscura не запустилася за {seconds} с. Відк
 DETACHED_PROCESS = 0x00000008
 CREATE_NEW_PROCESS_GROUP = 0x00000200
 CREATE_BREAKAWAY_FROM_JOB = 0x01000000
+APPMODEL_ERROR_NO_PACKAGE = 15700
 
 
 class ObscuraUnavailable(Exception):
@@ -29,6 +31,15 @@ class ObscuraUnavailable(Exception):
 def _locate(data_dir: Path) -> str | None:
     from ..desktop import running_server
     return running_server(data_dir)
+
+
+def _in_package() -> bool:
+    """Whether this process runs from the installed MSIX package. A frozen bridge may also run outside it."""
+    if sys.platform != 'win32':
+        return False
+    length = ctypes.c_uint32(0)
+    code = ctypes.WinDLL('kernel32').GetCurrentPackageFullName(ctypes.byref(length), None)
+    return code != APPMODEL_ERROR_NO_PACKAGE
 
 
 def start_obscura(data_dir: Path) -> None:
@@ -44,6 +55,11 @@ def start_obscura(data_dir: Path) -> None:
         subprocess.Popen(argv, start_new_session=True, **options)
         return
     flags = DETACHED_PROCESS | CREATE_NEW_PROCESS_GROUP
+    if _in_package():
+        # #688: Windows does not count a process that left the package job. It updates the package under such a copy,
+        # and the new version cannot start while the copy lives. The client's job never holds a packaged bridge anyway.
+        subprocess.Popen(argv, creationflags=flags, **options)
+        return
     try:
         # A chat client may run the bridge in a job that kills its children on exit; Obscura should stay in the tray.
         subprocess.Popen(argv, creationflags=flags | CREATE_BREAKAWAY_FROM_JOB, **options)
