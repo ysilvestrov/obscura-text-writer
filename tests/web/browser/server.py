@@ -273,6 +273,23 @@ def main():
             enter(repo, third, other, 3, ('Рік 2', 1))
             return {'series_id': item.id, 'prequel_id': prequel.id, 'sources_series_id': other.id, 'third_id': third.id}
 
+        @app.post('/test-series-places')
+        def series_places_fixture():
+            # SERIES-S13: book 2 with a fresh snapshot taken before book 1 got its places; both have «Дім» (neutral text).
+            import uuid
+            from storygen.storage import series as store
+            from tests.series.helpers import book, finished_book, into_series
+            from tests.series.test_series_locations import add
+            item = store.create_series(repo, f'Сага місць {uuid.uuid4().hex[:6]}')
+            first, _, _ = finished_book(repo)
+            first = into_series(repo, first, item.id, 1)
+            second, _ = book(repo, 'Книга 2', cast=['A'])
+            second = into_series(repo, second, item.id, 2)
+            add(repo, first, 'Дім', ('walls', 'білі'), ('furniture', 'стіл'))
+            add(repo, first, 'Дім / Кухня', ('furniture', 'піч'))
+            add(repo, second, 'Дім', ('walls', 'чорні'))
+            return {'series_id': item.id, 'first_id': first.id, 'second_id': second.id}
+
         @app.post('/test-series-bible-prequel')
         def series_bible_prequel_fixture():
             # SERIES-BIBLE: a series with a finished world bible, a finished book 1 and a prequel 2 (neutral texts).

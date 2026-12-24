@@ -206,6 +206,58 @@
         "procedure": "docs/verification/manual.md#series-library-browser",
         "reason": "check_docs.py індексує лише pytest; Playwright case tests/web/browser/library-series.spec.mjs виконується окремим runner, цей зв’язок не є доказом виконання."
       }
+    },
+    {
+      "id": "SERIES-S13",
+      "requirement": "SERIES-001",
+      "scope": "Копія дерева карток і чинної обстановки; однойменне місце, повтор і розбіжність; видалене не повертається після об’єднань і роз’єднань; старий знімок, повна картка, біблія й приквел; відмова та збій без слідів; підсумок у HTTP. Кнопка для актуального знімка й повідомлення — Playwright.",
+      "tests": [
+        "tests/series/test_series_locations.py::test_offered_walls_are_compared_with_the_earliest_walls_of_the_book",
+        "tests/series/test_series_locations.py::test_a_full_card_drops_the_offered_entry_under_the_snapshot_rules",
+        "tests/series/test_series_locations.py::test_the_first_snapshot_copies_the_tree_and_the_setting",
+        "tests/series/test_series_locations.py::test_only_the_setting_at_the_end_of_the_source_is_copied",
+        "tests/series/test_series_locations.py::test_a_place_of_the_same_name_keeps_its_own_setting",
+        "tests/series/test_series_locations.py::test_a_card_merged_in_the_book_stays_merged_and_passes_the_setting_on",
+        "tests/series/test_series_locations.py::test_what_the_author_deleted_never_returns",
+        "tests/series/test_series_locations.py::test_what_the_author_deleted_does_not_return_after_a_split_in_the_source",
+        "tests/series/test_series_locations.py::test_a_new_entry_of_the_source_comes_with_the_next_refresh",
+        "tests/series/test_series_locations.py::test_a_snapshot_without_places_stays_fresh_and_its_refresh_adds_them",
+        "tests/series/test_series_locations.py::test_the_first_snapshot_by_the_button_gives_the_summary_too",
+        "tests/series/test_series_locations.py::test_a_full_place_is_named_and_filled_by_a_later_refresh",
+        "tests/series/test_series_locations.py::test_the_summary_counts_the_scenes_whose_shown_setting_changed",
+        "tests/series/test_series_locations.py::test_a_refused_first_snapshot_copies_no_place",
+        "tests/series/test_series_locations.py::test_a_failed_write_leaves_no_card_no_version_and_no_file",
+        "tests/series/test_series_locations.py::test_new_decisions_of_a_prequel_keep_what_was_given",
+        "tests/series/test_series_locations.py::test_the_bible_then_the_main_book_then_the_prequel",
+        "tests/series/test_series_locations.py::test_the_refresh_endpoint_gives_the_summary_of_the_places",
+        "tests/series/test_series_locations.py::test_the_warning_about_a_full_place_is_translated"
+      ],
+      "manual": {
+        "procedure": "docs/verification/manual.md#series-browser",
+        "reason": "Кнопку й повідомлення перевіряє Playwright (series.spec.mjs), який не входить у pytest."
+      }
+    },
+    {
+      "id": "SERIES-S14",
+      "requirement": "SERIES-001",
+      "scope": "Шар place і таблиця пам’яті для скопійованого, вкладеного й об’єднаного місця; ланцюжок книг і старий знімок; перенесення пам’яті; застарілість лише неприйнятої чернетки; вихід із серії; книга без відповідності.",
+      "tests": [
+        "tests/series/test_series_locations.py::test_inherited_memory_is_found_in_the_copied_place",
+        "tests/series/test_series_locations.py::test_a_merge_made_in_the_book_later_takes_the_inherited_memory_along",
+        "tests/series/test_series_locations.py::test_a_place_merged_in_the_source_leads_to_the_merge_target",
+        "tests/series/test_series_locations.py::test_a_later_merge_in_the_first_book_does_not_reach_the_third",
+        "tests/series/test_series_locations.py::test_a_merge_in_the_second_book_holds_for_the_records_of_the_first",
+        "tests/series/test_series_locations.py::test_a_merge_in_the_source_leaves_the_inherited_memory_where_it_was",
+        "tests/series/test_series_locations.py::test_places_reach_the_third_book_through_an_old_snapshot_of_the_second",
+        "tests/series/test_series_locations.py::test_an_unknown_place_of_a_record_is_skipped",
+        "tests/series/test_series_locations.py::test_a_prequel_keeps_the_places_of_its_future_records",
+        "tests/series/test_series_locations.py::test_the_memory_tab_names_the_place_of_an_inherited_record",
+        "tests/series/test_series_locations.py::test_leaving_the_series_cuts_the_link_and_returning_restores_it",
+        "tests/series/test_series_locations.py::test_a_written_book_carries_a_changed_inherited_record_over_the_refresh",
+        "tests/series/test_series_locations.py::test_the_first_refresh_with_places_stales_only_the_draft_of_a_later_scene",
+        "tests/series/test_series_invariance.py::test_an_old_snapshot_gives_the_selectors_and_the_request_of_the_book_without_places",
+        "tests/series/test_series_invariance.py::test_a_book_outside_a_series_has_no_place_links"
+      ]
     }
   ]
 }

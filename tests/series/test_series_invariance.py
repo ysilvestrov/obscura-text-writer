@@ -38,3 +38,27 @@ def test_sequential_series_is_unchanged(tmp_path):
     assert data.decisions is None and data.future == []
     fields = {s.field for s in repo.get_version(write_brief(repo, scene)).dependency_snapshot.selectors}
     assert 'series_start' in fields and 'series_future' not in fields
+
+
+def test_an_old_snapshot_gives_the_selectors_and_the_request_of_the_book_without_places(tmp_path):
+    """SERIES-S14: a snapshot without `places` adds nothing: the neighbourhood holds the book's own places only."""
+    from storygen.locations import location_id
+    from tests.series.test_series_locations import add, as_before, at, first_book, happened, next_book
+    repo, item, first, _ = first_book(tmp_path)
+    add(repo, first, 'Дім')
+    happened(repo, first, 'Дім')
+    second = next_book(repo, item)
+    as_before(repo, second)
+    scene = at(repo, second, 'Дім')
+    view = repo.context_view(second.id)
+    assert view.location_aliases == {}
+    own = location_id(second.id, 'дім')
+    context = build_context(repo, scene.id, 'memory', role())
+    near = [s.expected for s in context.dependency_snapshot.selectors if s.field == 'location_neighbourhood']
+    assert near == [[own]]
+    assert location_id(first.id, 'дім') not in context.user_text
+
+
+def test_a_book_outside_a_series_has_no_place_links(tmp_path):
+    repo, story, s1, s2, journal, _ = two_scenes(tmp_path)
+    assert repo.context_view(story.id).location_aliases == {}

@@ -116,6 +116,20 @@ class ContextView:
         from .carry_queue import load_carry_runs
         self.memory_carries=load_carry_runs(db,story_id)  # MEMORY-CARRY: run state is part of a scene's carry state
 
+    @property
+    def location_aliases(self):
+        """SERIES: {place id a record of the start memory carries: place of this book}, from the book's snapshot; {} for
+        a book without one or with a snapshot taken before the places. Only for comparing the places of memory records:
+        these ids are not cards of the book."""
+        start_id = self.story.series_start_version_id
+        if not start_id:
+            return {}
+
+        def read():
+            ref = self.versions[start_id]
+            return json.loads(self.read_blob(ref.relative_path, ref.sha256)).get('places') or {}
+        return memo(self, ('location_aliases', start_id), read)
+
     def shared_state(self):
         """The state to publish for this view's generation; the view itself is unchanged until adopt()."""
         return SharedState({name: getattr(self, name) for name in SHARED_FIELDS}, self.freshness_cache)

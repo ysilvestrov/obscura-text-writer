@@ -3,7 +3,7 @@
 import {t,msg,uiText} from './i18n.js';
 import {api,json,notice} from './api.js';
 import {appInfo} from './app-info.js';
-import {statusText,refreshBook} from './series-status.js';
+import {statusText,refreshBook,canRefresh} from './series-status.js';
 import {confirmDialog} from './dialogs.js';
 import {trialState} from './long-prose-trial.js';
 
@@ -28,7 +28,7 @@ async function load(){
   form.dataset.revision=view.story.revision;
   const status=form.querySelector('[data-series-status]');uiText(status,'textContent',()=>series?statusText(series.status):'');
   const refresh=form.querySelector('[data-series-refresh]');
-  refresh.hidden=!series||!['source_changed','source_finished'].includes(series.status.state);  // never for the bible
+  refresh.hidden=!series||!canRefresh(series.status);  // never for the bible
   // SERIES-S11: a prequel with a snapshot reviews the facts of later books (series-facts.js).
   form.querySelector('[data-series-facts]').hidden=!series?.status?.prequel||!['fresh','prequel_review'].includes(series.status.state);
   const link=form.querySelector('[data-series-link]');link.hidden=!series;if(series)link.href=`/series/${series.id}`;

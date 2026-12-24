@@ -311,7 +311,7 @@ def memory_projection(repo,story,scene,scenes,language,past=None):
 def scene_place(repo,scene):
     """MEMORY-LOCATIONS: the scene's location neighbourhood (ids of its places, ancestors, descendants and merged cards)."""
     from ..storage.locations import scene_neighbourhood, view_locations
-    return frozenset(scene_neighbourhood(view_locations(repo),scene.location_ids)) if scene.location_ids else frozenset()
+    return frozenset(scene_neighbourhood(view_locations(repo),scene.location_ids,repo.location_aliases)) if scene.location_ids else frozenset()
 
 
 def story_match_names(repo,story,scenes,scene):

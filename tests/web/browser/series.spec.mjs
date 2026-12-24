@@ -1,7 +1,7 @@
 import {test,expect} from '../../../frontend/browser-test.mjs';
 
 // SERIES-S07 in the browser: the series list, the series screen (variant B), «Нова книга серії», the book settings
-// form (neutral book). «Оновити з попередньої книги» needs a finished book: tests/series and the manual procedure.
+// form (neutral book); SERIES-S13: «Оновити з попередньої книги» for a fresh snapshot.
 test.use({locale:'uk-UA'});
 // Both projects share one fixture server, so series titles carry the project name.
 const name=title=>`${title} ${test.info().project.name}`;
@@ -133,4 +133,26 @@ test('series screen shows the sources after a prequel',async({page,request})=>{
   await resolved.locator('summary').click();
   await expect(resolved.locator('li')).toHaveText('«Сорочка» з книги «Приквел 2» → лишилося значення книги «Перша книга»');
   await expect(page.locator('.series-book .series-sources')).toHaveCount(1);
+});
+
+test('a book with a fresh snapshot takes the places of the previous book',async({page,request})=>{
+  const {series_id,first_id,second_id}=await(await request.post('/test-series-places')).json();
+  await page.goto(`/series/${series_id}`);
+  const second=page.locator(`.series-book[data-book-id="${second_id}"]`);
+  await expect(second).toContainText('знімок актуальний');
+  await expect(second.getByRole('button',{name:'Оновити з попередньої книги'})).toBeVisible();
+  await expect(page.locator(`.series-book[data-book-id="${first_id}"]`).getByRole('button',{name:'Оновити з попередньої книги'})).toHaveCount(0);
+  await page.goto(`/stories/${second_id}/settings`);
+  // The event reaches the button on mobile too, where a section select replaces the side navigation.
+  await page.locator('[data-settings-nav="writing"]').dispatchEvent('click');
+  const refresh=page.locator('#story-series-form').getByRole('button',{name:'Оновити з попередньої книги'});
+  const confirm=page.locator('dialog.app-dialog');
+  await refresh.click();
+  await expect(confirm).toContainText('локації з обстановкою');
+  await confirm.getByRole('button',{name:'Оновити з попередньої книги'}).click();
+  await expect(page.locator('#notice .notice-message')).toHaveText('Знімок попередньої книги оновлено. Локації: додано карток — 1, відомостей — 2, розбіжностей — 1. Сцен зі зміненою обстановкою — 0.');
+  await page.locator('#notice-close').click();
+  await refresh.click();
+  await confirm.getByRole('button',{name:'Оновити з попередньої книги'}).click();
+  await expect(page.locator('#notice .notice-message')).toHaveText('Знімок попередньої книги оновлено.');
 });

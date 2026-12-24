@@ -173,8 +173,8 @@ def story_series_refresh(story_id: str, data: SeriesRefresh, request: Request):
     guard.require_long_prose_for(request.app.state.repo, story_id)
     if not data.confirm:
         raise HTTPException(422, REFRESH_CONFIRM)
-    story, warnings = store.refresh_snapshot(request.app.state.repo, story_id, data.expected_revision)
-    return {'story': story, 'warnings': warnings}
+    story, warnings, locations = store.refresh_snapshot(request.app.state.repo, story_id, data.expected_revision)
+    return {'story': story, 'warnings': warnings, 'locations': locations}
 
 
 @router.get('/api/stories/{story_id}/series/facts')

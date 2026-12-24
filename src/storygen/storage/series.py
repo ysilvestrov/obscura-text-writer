@@ -3,6 +3,7 @@ import json
 from contextlib import contextmanager
 
 from ..domain import RevisionConflict, SeriesStart, Story, new_id
+from ..location_entries import ENTRIES_PER_CARD
 from ..scene_description import name_key
 from ..series_models import Series
 
@@ -152,6 +153,7 @@ NO_SOURCE = 'Попередня книга ще не має підсумку'
 CARD_NAME_CLASH = 'Картки з тими самими іменами вже є в книзі: {names}'
 CARD_SKIPPED = 'Не додано картки, однойменні з картками книги: {names}'
 CARD_CHANGED = 'Картки змінилися в попередній книзі й не перезаписані: {names}'
+PLACES_FULL = f'У місцях уже по {ENTRIES_PER_CARD} відомостей, тож не всю обстановку додано: {{names}}'
 
 
 def _copy_cards(repo, story, view, source, refuse=True):
@@ -198,19 +200,22 @@ def take_snapshot(repo, story_id: str, expected_revision: int) -> Story:
     return _snapshot(repo, story_id, expected_revision, refuse=True)[0]
 
 
-def refresh_snapshot(repo, story_id: str, expected_revision: int) -> tuple[Story, list[str]]:
+def refresh_snapshot(repo, story_id: str, expected_revision: int) -> tuple[Story, list[str], dict[str, int]]:
     """«Оновити з попередньої книги»: a new snapshot from the current summary of the source. Cards: those missing by ID
     and by name are added; same-name cards under another ID and cards changed in the source since the last snapshot are
-    named in the warnings, never overwritten. Without a snapshot it is the first snapshot."""
+    named in the warnings, never overwritten. Places: missing cards and setting never given before are added. Without a
+    snapshot it is the first snapshot. Returns the book, the warnings and the summary of the places {cards, entries,
+    conflicts, scenes}."""
     from ..characters.models import load_characters
     from ..book.series import card_hash
     from ..memory.series_start import read_series_start
     story = repo.get_story(story_id)
     if not story.series_start_version_id:
-        return take_snapshot(repo, story_id, expected_revision), []
+        story, _, _, copied = _snapshot(repo, story_id, expected_revision, refuse=True)
+        return story, _places_full(copied), copied.summary
     old = read_series_start(repo.read_text(story.series_start_version_id), story.series_start_version_id).source
     old_hashes = {item['story_id']: item['card_hashes'] for item in old['sources']}
-    story, clash, sources = _snapshot(repo, story_id, expected_revision, refuse=False)
+    story, clash, sources, copied = _snapshot(repo, story_id, expected_revision, refuse=False)
     warnings = [CARD_SKIPPED.format(names=', '.join(clash))] if clash else []
     changed = []
     for item in sources:
@@ -220,12 +225,17 @@ def refresh_snapshot(repo, story_id: str, expected_revision: int) -> tuple[Story
                         if c.id in hashes and hashes[c.id] != card_hash(c) and c.name not in changed]
     if changed:
         warnings.append(CARD_CHANGED.format(names=', '.join(changed)))
-    return story, warnings
+    return story, warnings + _places_full(copied), copied.summary
+
+
+def _places_full(copied) -> list[str]:
+    return [PLACES_FULL.format(names=', '.join(copied.full))] if copied.full else []
 
 
 def _snapshot(repo, story_id, expected_revision, refuse):
     from ..book.series import _series_books, is_prequel, start_memory
-    from ..memory.series_start import inherit_journal
+    from ..memory.series_start import inherit_journal, series_start_payload
+    from .series_locations import copy_locations, correspondence, start_field
     story = repo.get_story(story_id)
     if story.revision != expected_revision:
         raise RevisionConflict(STORY_CONFLICT)
@@ -251,11 +261,16 @@ def _snapshot(repo, story_id, expected_revision, refuse):
         # SERIES-BIBLE: the world precedes every book, so a bible record is always the past of a prequel.
         decisions = {key: 'past' if key in bible_keys else carried.get(key, 'future') for key in current_keys}
         fields['origins'] = {key: memory.origins.get(key) for key in current_keys}
-        current = _save_start(repo, story_id, None, _prequel_payload(text, inherited, decisions, fields))
-    else:
-        from ..memory.series_start import series_start_payload
-        current = _save_start(repo, story_id, None, series_start_payload(text, inherited, fields))
-    return current, clash, memory.sources
+    copied = None
+
+    def build(db) -> str:
+        nonlocal copied
+        own, source_ids = repo.story_in_transaction(db, story_id), [item['story_id'] for item in memory.sources]
+        copied = copy_locations(db, story_id, source_ids, start_field(repo, own, 'given'))
+        optional = {'places': correspondence(repo, db, own, source_ids, inherited), 'given': copied.given}
+        fields.update({name: value for name, value in optional.items() if value})
+        return _prequel_payload(text, inherited, decisions, fields) if prequel else series_start_payload(text, inherited, fields)
+    return _save_start(repo, story_id, None, cards_id, build), clash, memory.sources, copied
 
 
 def _card_clash(repo, story, sources) -> list[str]:
@@ -288,17 +303,23 @@ def _prequel_payload(text, journal, decisions, fields) -> str:
         'start_memory': {'text': text, 'journal': json.loads(journal.model_dump_json())}})
 
 
-def _save_start(repo, story_id, expected_revision, payload) -> Story:
-    """A new series_start version of the book and the book pointing at it (CAS on the story revision when given)."""
-    cards_id = json.loads(payload).get('characters_version_id')
-    start = repo.save_version(story_id, None, 'series_start', payload, [cards_id] if cards_id else [])
-    with repo.db.connection() as db:
-        db.execute('BEGIN IMMEDIATE')
-        current = repo._active_story(db, story_id)
-        if expected_revision is not None and current.revision != expected_revision:
-            raise RevisionConflict(STORY_CONFLICT)
-        current = current.model_copy(update={'series_start_version_id': start.id, 'revision': current.revision + 1})
-        repo._save_story(db, current)
+def _save_start(repo, story_id, expected_revision, cards_id, build) -> Story:
+    """A new series_start version of the book and the book pointing at it (CAS on the story revision when given), in one
+    transaction with what `build(db)`, which gives the payload, writes: the copied places and the snapshot that remembers
+    them stand or fall together."""
+    start = None
+    try:
+        with repo.write_transaction() as db:
+            current = repo.story_in_transaction(db, story_id)
+            if expected_revision is not None and current.revision != expected_revision:
+                raise RevisionConflict(STORY_CONFLICT)
+            start = repo.save_version_in_transaction(db, story_id, 'series_start', build(db), [cards_id] if cards_id else [])
+            current = current.model_copy(update={'series_start_version_id': start.id, 'revision': current.revision + 1})
+            repo._save_story(db, current)
+    except BaseException:
+        if start is not None:
+            repo.discard_unregistered_version(start)
+        raise
     return current
 
 
@@ -379,7 +400,9 @@ def save_decisions(repo, story_id: str, decisions: dict[str, str], expected_revi
               'origins': data.source.get('origins') or {key: first for key in keys}}
     if 'bible_keys' in data.source:
         fields['bible_keys'] = data.source['bible_keys']  # SERIES-BIBLE: kept, so a later «future» is still refused
-    return _save_start(repo, story_id, expected_revision, _prequel_payload(text, journal, merged, fields))
+    fields.update({name: data.source[name] for name in ('places', 'given') if name in data.source})  # the copied places
+    return _save_start(repo, story_id, expected_revision, fields['characters_version_id'],
+                       lambda db: _prequel_payload(text, journal, merged, fields))
 
 
 def take_snapshot_if_ready(repo, story_id: str) -> Story:

@@ -3,7 +3,7 @@
 import {t,msg,uiText} from './i18n.js';
 import {api,json,notice} from './api.js';
 import {confirmDialog,promptDialog} from './dialogs.js';
-import {statusText,refreshBook} from './series-status.js';
+import {statusText,refreshBook,canRefresh} from './series-status.js';
 import {appInfo} from './app-info.js';
 import {claimTrial,trialState} from './long-prose-trial.js';
 
@@ -72,7 +72,7 @@ function bookCard(book){
   const actions=element('div','actions');
   const open=document.createElement('a');open.className='button secondary';open.href=`/stories/${book.id}`;
   uiText(open,'textContent',()=>t('series.open'));actions.append(open);
-  if(!book.trashed&&['source_changed','source_finished'].includes(book.status.state)){
+  if(!book.trashed&&canRefresh(book.status)){
     const refresh=element('button','',()=>t('series.refresh'));refresh.type='button';
     refresh.onclick=async()=>{if(await refreshBook(book.id))await loadSeries()};actions.append(refresh);
   }
