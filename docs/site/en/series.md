@@ -49,6 +49,8 @@ The snapshot is taken by itself when a book enters a series with number 2 or hig
 
 - **Memory.** The first scenes of the book continue the memory of the end of the previous book. On the memory panel these entries are marked “Previous book of the series”.
 - **Cards.** The book gets a copy of the previous book’s character cards with the same heroes. If the book already has a card with the same name that is a different character, the snapshot is not taken by itself, and the book shows a warning. “Update from the previous book” then names those cards: rename them in the book and update again.
+- **Locations.** The book gets a copy of the previous book’s [locations](memory.md#locations): nested and merged places and the setting they had after the last scene. In the new book this setting holds from the start. When a scene is set in a familiar place, Obscura picks for it what happened there in the previous book.
+- **Same names.** A place with the same name as in the previous book is the same place. If its walls, floor or ceiling differ, a conflict appears on the Locations page. Give different places (two different “Elevators”) different names before the book enters the series.
 - The previous book is the nearest book of the series with a smaller number that is not in the trash.
 
 If the previous book is not finished yet, there is no snapshot, and the book shows “the previous book has no summary yet”.
@@ -60,11 +62,16 @@ Finishing or editing the previous book **does not change** the next one by itsel
 - “⚠ book N has changed” — the memory of the end of the previous book, its cards or the previous book itself changed after the snapshot;
 - “the previous book is finished — possible inconsistency” — the book started without a snapshot, and the previous book is now finished.
 
-Next to it is the **Update from the previous book** button. Before acting, Obscura warns you:
+Next to it is the **Update from the previous book** button. It is available for an up-to-date snapshot too: changes to the previous book’s locations give no warning, so update the snapshot yourself after them. Before acting, Obscura warns you:
 
 - the briefs and drafts of this book’s first scenes will become stale and their prose unchecked, because the memory the book starts from has changed;
 - new cards of the previous book are added;
+- unaccepted drafts of later scenes become stale too if their places receive setting or memory from the previous book;
 - cards changed in the previous book are not overwritten: Obscura lists them, and you carry the edits over.
+
+For locations the update only adds. A detail you deleted or changed does not come back, and a new one appears next to the old ones: if the furniture was replaced in the previous book, delete the old detail yourself. The message after the update says how many cards, details and conflicts were added and in how many scenes the setting changed. A place can hold up to 200 details; if not everything fits, Obscura names the place, and you can free some room and update the snapshot again.
+
+If the book leaves the series, the copied locations stay, but the previous book’s memory loses its link to them. Returning restores the link, and the details you deleted earlier appear again.
 
 ## Chronology
 
@@ -83,6 +90,8 @@ A prequel is a book that stands on the axis earlier than some book with a smalle
 A prequel does not get the memory of earlier books as events that have already happened: its characters have not yet lived through what will happen to them later. These records go to the Scribe's requests as a separate section, “The future you must not contradict”, so the prequel's text does not contradict later books. A prequel snapshot taken before this version keeps the earlier memory as the past and shows the warning “review the facts of later books”.
 
 You decide which facts of later books have already happened before the prequel. In the prequel's settings, on the series panel, press “Review the facts of later books”. The records are grouped by kind (facts, character states, open threads, timeline), each with the book it comes from. Mark a record “Past” if it has already happened: it then becomes the prequel's memory. “Future” keeps it in the section that must not be contradicted. “Save marks” asks for confirmation, because the memory and briefs of the prequel's first scenes become stale.
+
+A prequel gets the locations as they are in the later book, so review any setting that did not exist yet.
 
 A book after a prequel starts from the memory of the main book — the nearest earlier book that is not a prequel — and of the prequels between them. If a prequel changed something the main book has (a character's clothes, say), the main book's value is kept; between two prequels, the one later in the chronology wins. A new prequel between the source book and the book gives a warning, and “Update from the previous book” takes it into the snapshot. On the series screen such a book has a “Sources: …” line and a collapsed “Conflicts settled automatically” block: which prequel values were dropped and whose book's value stayed.
 

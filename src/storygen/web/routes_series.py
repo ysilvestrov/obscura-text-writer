@@ -174,7 +174,7 @@ def story_series_refresh(story_id: str, data: SeriesRefresh, request: Request):
     if not data.confirm:
         raise HTTPException(422, REFRESH_CONFIRM)
     story, warnings, locations = store.refresh_snapshot(request.app.state.repo, story_id, data.expected_revision)
-    return {'story': story, 'warnings': warnings}
+    return {'story': story, 'warnings': warnings, 'locations': locations}
 
 
 @router.get('/api/stories/{story_id}/series/facts')

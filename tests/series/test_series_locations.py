@@ -3,7 +3,9 @@ them (neutral examples)."""
 import json
 
 import pytest
+from fastapi.testclient import TestClient
 
+from storygen.application.settings import AppSettings
 from storygen.book.series import series_status
 from storygen.domain import SceneCreate
 from storygen.location_entries import EntrySource, LocationEntry
@@ -23,6 +25,8 @@ from storygen.storage.integrity import check_integrity
 from storygen.storage.locations import StoryLocation
 from storygen.storage.memory_entities import entity_resolver
 from storygen.storage.repository import Repository
+from storygen.web.app import create_app
+from storygen.web.localization import diagnostic
 from tests.link_helpers import approve_links
 from tests.series.helpers import book, card, finished_book, into_series, memory, publish_cards
 from tests.series.test_series_bible_snapshot import write_bible
@@ -593,3 +597,19 @@ def test_the_first_refresh_with_places_stales_only_the_draft_of_a_later_scene(tm
     add(repo, first, 'Дім')
     refresh(repo, second)
     assert [repo.get_version(id).stale for id in ids] == [True, False, False, False]
+
+
+def test_the_refresh_endpoint_gives_the_summary_of_the_places(tmp_path):
+    repo, item, first, scenes = first_book(tmp_path)
+    second = next_book(repo, item)
+    add(repo, first, 'Дім / Кухня', ('furniture', 'стіл'))
+    with TestClient(create_app(AppSettings(data_dir=tmp_path)), base_url='http://127.0.0.1:8765') as client:
+        answer = client.post(f'/api/stories/{second.id}/series/refresh',
+                             json={'expected_revision': repo.get_story(second.id).revision, 'confirm': True}).json()
+    assert (answer['warnings'], answer['locations']) == ([], {'cards': 2, 'entries': 1, 'conflicts': 0, 'scenes': 0})
+
+
+def test_the_warning_about_a_full_place_is_translated():
+    text = store.PLACES_FULL.format(names='Дім, Дім / Кухня')
+    assert diagnostic(text, 'en') == ('Some places already have 200 details each, so not all of the setting was added: '
+                                      'Дім, Дім / Кухня')
