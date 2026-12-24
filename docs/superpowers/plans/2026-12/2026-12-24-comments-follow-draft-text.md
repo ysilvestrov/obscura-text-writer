@@ -18,16 +18,16 @@
 
 **Файли:** `storage/comment_store.py`. Тести: `tests/storage/test_comments.py`, `tests/generation/test_assisted_writing.py`, `tests/generation/test_literary_book.py`, `tests/web/test_comments_api.py`.
 
-- [ ] Тести §5 спеки, побачити падіння, реалізувати, зелене, коміт.
+- [x] Тести §5 спеки, побачити падіння, реалізувати, зелене, коміт.
 
 ### Задача 2. Прибрати зайве
 
 **Файли:** `storage/comment_store.py` (`source_matches_current`), `application/editor_import.py`, `static/author-comments.js`, `frontend/src/rich-engine.js` і збірка. Тести: `tests/publication/test_editor_import.py`, `tests/web/browser/comments.spec.mjs`.
 
-- [ ] Браузерний тест, прибирання, збірка, зелене, коміт.
+- [x] Браузерний тест, прибирання, збірка, зелене, коміт.
 
 ### Задача 3. Документи
 
 **Файли:** `docs/spec-sections/{R23-COMMENTS,LITERARY-EDITOR,CONSISTENCY-FIX}.md`, трасування, довідка uk/en.
 
-- [ ] Тексти §4 спеки, `scripts/check_docs.py`, коміт.
+- [x] Тексти §4 спеки, `scripts/check_docs.py`, коміт.
