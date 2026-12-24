@@ -199,7 +199,10 @@ def checked_flight(cli, config: dict) -> dict:
 
 
 def package_names(submission: dict) -> list[str]:
-    return [package.get('FileName') for package in submission.get('FlightPackages') or []]
+    """The packages the submission will contain. A new draft copies the published package, and `--replacePackages` keeps
+    it in the list as PendingDelete until the draft is published (#677)."""
+    return [package.get('FileName') for package in submission.get('FlightPackages') or []
+            if package.get('FileStatus') != 'PendingDelete']
 
 
 def print_details(submission: dict, out) -> None:

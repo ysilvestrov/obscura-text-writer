@@ -353,6 +353,42 @@ def test_upload_refuses_when_draft_holds_other_file(tmp_path):
         run_upload(tmp_path, cli)
 
 
+def test_upload_accepts_draft_that_replaces_the_published_package(tmp_path):
+    package = msix(tmp_path)
+    digest = hashlib.sha256(package.read_bytes()).hexdigest()
+    cli = FakeCli(upload_answers(first_flight=fixture('flights_get_published.json'),
+                                 first_draft=fixture('flight_submission_published.json'),
+                                 after_draft=fixture('flight_submission_replacing.json')))
+    code, _, path = run_upload(tmp_path, cli, package=package)
+    assert code == 0
+    assert json.loads(path.read_text(encoding='utf-8'))['last_upload'] == {
+        'flight_id': FLIGHT, 'submission_id': DRAFT, 'file_name': 'Obscura-1.0.4.0.msix', 'sha256': digest}
+
+
+@pytest.mark.parametrize('state', ['Uploaded', 'PendingUpload', None])
+def test_upload_refuses_extra_package_that_stays_in_the_draft(tmp_path, state):
+    draft = fixture('flight_submission_replacing.json')
+    draft['FlightPackages'][0]['FileStatus'] = state
+    cli = FakeCli(upload_answers(after_draft=draft))
+    with pytest.raises(sf.Refused, match='Obscura-1.0.3.0.msix'):
+        run_upload(tmp_path, cli)
+
+
+def test_upload_refuses_draft_that_only_deletes_the_published_package(tmp_path):
+    draft = fixture('flight_submission_replacing.json')
+    del draft['FlightPackages'][1]
+    cli = FakeCli(upload_answers(after_draft=draft))
+    with pytest.raises(sf.Refused, match=r'\[\]'):
+        run_upload(tmp_path, cli)
+
+
+def test_upload_refuses_draft_already_replacing_the_published_package(tmp_path):
+    cli = FakeCli(upload_answers(first_draft=fixture('flight_submission_replacing.json')))
+    with pytest.raises(sf.Refused, match=r"\['Obscura-1.0.4.0.msix'\]"):
+        run_upload(tmp_path, cli)
+    assert [call[0] for call in cli.calls].count('publish') == 0
+
+
 def test_upload_refuses_when_draft_is_empty_after_publish(tmp_path):
     cli = FakeCli(upload_answers(after_draft=empty_draft()))
     with pytest.raises(sf.Refused, match=r'\[\]'):
@@ -498,6 +534,13 @@ def test_commit_refuses_draft_with_two_packages(tmp_path):
     with pytest.raises(sf.Refused, match='Obscura-1.0.3.0.msix'):
         run_commit(committed_config(tmp_path), cli)
     assert 'flights submission publish' not in cli.commands()
+
+
+def test_commit_sends_draft_that_replaces_the_published_package(tmp_path):
+    cli = FakeCli(commit_answers(draft=fixture('flight_submission_replacing.json')))
+    code, _, _ = run_commit(committed_config(tmp_path), cli)
+    assert code == 0
+    assert cli.commands().count('flights submission publish') == 1
 
 
 def test_commit_waits_through_commit_started_and_returns_0(tmp_path):
