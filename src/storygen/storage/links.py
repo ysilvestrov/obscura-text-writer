@@ -44,13 +44,20 @@ def _digest(value) -> str:
     return hashlib.sha256(json.dumps(value, sort_keys=True, ensure_ascii=False, separators=(',', ':')).encode('utf-8')).hexdigest()
 
 
+def _text(view, version_id: str) -> str:
+    """The text of a version without asking whether it is stale: ContextView.read_text asks, and the answer for a scene
+    head comes from these links, so on a cold cache the walk went one scene deeper with every scene of the book (#670)."""
+    ref = view.peek_version(version_id)
+    return view.read_blob(ref.relative_path, ref.sha256).decode('utf-8')
+
+
 def memory_digest(view, memory_id: str) -> str:
     """Identity of a scene memory as a component: its own events with every field that shapes the projection, without
     the ids of prose and evidence versions (event_id is derived from them)."""
     def build():
         from ..memory.journal import load_memory
         try:
-            journal = memo(view, ('memory', memory_id, 'scene'), lambda: load_memory(view.read_text(memory_id)))
+            journal = memo(view, ('memory', memory_id, 'scene'), lambda: load_memory(_text(view, memory_id)))
         except (ValueError, KeyError, OSError):
             return 'unreadable:' + memory_id
         return _digest([event.model_dump(mode='json', exclude={'event_id', 'source_version_id', 'evidence_version_id'})
@@ -127,7 +134,7 @@ def _text_hash(text: str) -> str:
 def _plan_version_identity(view, plan_id: str) -> str:
     def build():
         try:
-            return 'plan:' + _text_hash(view.read_text(plan_id))
+            return 'plan:' + _text_hash(_text(view, plan_id))
         except (ValueError, KeyError, OSError):
             return 'unreadable:' + plan_id
     return memo(view, ('plan_identity', plan_id), build)

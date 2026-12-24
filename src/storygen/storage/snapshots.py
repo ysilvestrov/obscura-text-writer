@@ -603,7 +603,41 @@ def freshness(view, version_id: str) -> FreshnessResult:
         with lock:
             if version_id in view.freshness_cache:
                 return view.freshness_cache[version_id]
+            return _resolve_from_sources(view, version_id)
+    return _compute_freshness(view, version_id) if view.resolving else _resolve_from_sources(view, version_id)
+
+
+def _snapshot_sources(view, version_id):
+    """The versions compare_snapshot asks about for this version; a scene head is judged by its link, not by them."""
+    ref = view.versions.get(version_id)
+    if ref is None or _head_link(view, ref) is not None:
+        return []
+    acceptance = view.acceptances.get(version_id)
+    baseline = acceptance.baseline if acceptance else ref.dependency_snapshot
+    return [id for id in baseline.refs if id in view.versions and id not in view.freshness_cache] if baseline else []
+
+
+def _resolve_from_sources(view, version_id):
+    """Compute the sources first, deepest first, without recursion: superseded memories name each other back to the
+    first scene, and following them by calls outgrows the interpreter stack in a long book (#670). A result met through
+    a dependency cycle depends on where the walk starts, so with a cycle the walk stays as it was."""
+    order, done, open_ids = [], set(), {version_id}
+    stack = [(version_id, iter(_snapshot_sources(view, version_id)))]
+    while stack:
+        current, sources = stack[-1]
+        source = next((id for id in sources if id not in done), None)
+        if source is None:
+            stack.pop()
+            open_ids.discard(current)
+            done.add(current)
+            order.append(current)
+        elif source in open_ids:
             return _compute_freshness(view, version_id)
+        else:
+            open_ids.add(source)
+            stack.append((source, iter(_snapshot_sources(view, source))))
+    for id in order[:-1]:
+        _compute_freshness(view, id)
     return _compute_freshness(view, version_id)
 
 
