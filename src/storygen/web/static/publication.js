@@ -1,5 +1,5 @@
 import {confirmDialog} from './dialogs.js';
-import {live,t,msg,labelEntries,getLocale,uiText,uiAttr,uiHTML,diagnostic,formatDate} from './i18n.js';
+import {live,t,msg,labelEntries,getLocale,uiText,uiAttr,uiHTML,diagnostic,formatDate,formatDay,formatNumber} from './i18n.js';
 import {api,json,notice} from './api.js';
 import {externalPublicationChange,withLibraryRevisions} from './publication-sync.js';
 import {showDiagnostic} from './role-settings-link.js';
@@ -20,7 +20,7 @@ let acceptance=null;
 const touched=new Set();
 // LIBRARY-PUBLISH: the library sends the saved card, so its issues are read again after each save of the card.
 const libraryHost=document.querySelector('#publication-library-block');
-const libraryBlock=libraryHost&&mountLibrary(libraryHost,{storyId,request:api,ask:message=>confirmDialog(message,{accept:t('library_publish.unpublish')}),i18n:{t,uiText,diagnostic,formatDate}});
+const libraryBlock=libraryHost&&mountLibrary(libraryHost,{storyId,request:api,ask:message=>confirmDialog(message,{accept:t('library_publish.unpublish')}),i18n:{t,uiText,uiAttr,diagnostic,formatDate,formatDay,formatNumber}});
 
 function libraryDirty(){
   return [...document.querySelectorAll('.signature-row input')].some(input=>input.value!==input.dataset.saved)

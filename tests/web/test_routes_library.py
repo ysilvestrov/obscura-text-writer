@@ -242,3 +242,51 @@ def test_token_saved_through_the_key_route_is_sent_trimmed(client, secret_store)
     published = client.post(f'/api/stories/{story_id}/library', json={})
     assert (saved.status_code, published.status_code, [request.headers['authorization'] for request in server.requests]) == (
         200, 200, ['Bearer tok'])
+
+
+ZERO = {'book': 0, 'chapter': 0, 'epub': 0, 'pdf': 0}
+STATS = {'schema': 1, 'since': '2026-12-20', 'from': '2026-12-20', 'to': '2026-12-24', 'totals': ZERO, 'days': [],
+         'sources': [], 'sources_omitted': 0}
+STORY_STATS = {**STATS, 'edition_id': 'e1', 'title': None, 'chapters': []}
+LIBRARY_STATS = {**STATS, 'books': []}
+
+
+@pytest.mark.req('LIBRARY-STATS')
+def test_statistics_of_a_story_and_of_the_library(client):
+    story_id, _ = book(client)
+    server = serve(client, status(200, STORY_STATS), status(200, LIBRARY_STATS))
+    story = client.get(f'/api/stories/{story_id}/library/stats?days=7')
+    library = client.get('/api/library/stats?days=all', headers=BRIDGE)
+    assert (story.status_code, story.json(), library.status_code, library.json()) == (200, STORY_STATS, 200, LIBRARY_STATS)
+    assert ['from' in request.url.params for request in server.requests] == [True, False]
+    assert TOKEN not in story.text + library.text
+
+
+@pytest.mark.req('LIBRARY-STATS')
+@pytest.mark.parametrize('path', ['/api/library/stats', '/api/stories/{story}/library/stats'])
+def test_statistics_refusals(client, secret_store, path):
+    story_id, _ = book(client)
+    url = path.format(story=story_id)
+    server = serve(client, lambda request: httpx.Response(429, json={}, headers={'Retry-After': '7'}))
+    period = client.get(url + '?days=8')
+    limited = client.get(url)
+    secret_store.items.clear()
+    no_token = client.get(url)
+    assert period.status_code == 422
+    assert (limited.status_code, limited.json()) == (
+        502, {'error': 'Забагато запитів до бібліотеки. Спробуйте через 7 с.', 'retry_after': 7})
+    assert (no_token.status_code, no_token.json()) == (422, {'issues': [TOKEN_MISSING]})
+    assert len(server.requests) == 1
+
+
+@pytest.mark.req('LIBRARY-STATS')
+def test_statistics_of_an_unknown_story_are_404(client):
+    server = serve(client)
+    assert (client.get('/api/stories/absent/library/stats').status_code, server.requests) == (404, [])
+
+
+@pytest.mark.req('LIBRARY-STATS')
+def test_the_publication_state_does_not_ask_for_statistics(client):
+    story_id, _ = book(client)
+    server = serve(client)
+    assert (client.get(f'/api/stories/{story_id}/library').status_code, server.requests) == (200, [])

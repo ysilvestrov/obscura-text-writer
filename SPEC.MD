@@ -218,6 +218,7 @@ Storygen автоматизує створення українського оп
 - [R16-EBOOK — Локальні FB2 та EPUB зі спільного знімка](docs/spec-sections/R16-EBOOK.md)
 - [R16-PDF — Книжковий PDF A5](docs/spec-sections/R16-PDF.md)
 - [LIBRARY-PUBLISH — Публікація в бібліотеку Obscura](docs/spec-sections/LIBRARY-PUBLISH.md)
+- [LIBRARY-STATS — Статистика бібліотеки Obscura](docs/spec-sections/LIBRARY-STATS.md)
 - [UI-FEEDBACK — Статус роботи над сценою й керовані повідомлення](docs/spec-sections/UI-FEEDBACK.md)
 - [MANUAL-POLICY — Поточний вибір пам’яті для нового ручного тексту](docs/spec-sections/MANUAL-POLICY.md)
 - [PLANNER-JSON — Обгортка JSON та конкретні помилки планувальника](docs/spec-sections/PLANNER-JSON.md)

@@ -1,0 +1,57 @@
+{
+  "version": 1,
+  "scenarios": [
+    {
+      "id": "LIBRARY-STATS-S01",
+      "requirement": "LIBRARY-STATS",
+      "scope": "Дні періоду, адреса бібліотеки, місцеві назви, відмови без запиту; підставний транспорт замість сервера.",
+      "tests": [
+        "tests/library/test_library_stats.py::test_a_period_is_today_and_the_days_before_it",
+        "tests/library/test_library_stats.py::test_a_story_is_asked_by_its_edition_id",
+        "tests/library/test_library_stats.py::test_a_story_is_asked_from_the_library_it_was_published_to",
+        "tests/library/test_library_stats.py::test_a_book_taken_down_is_named_by_the_local_story",
+        "tests/library/test_library_stats.py::test_an_unknown_story_sends_nothing",
+        "tests/library/test_library_stats.py::test_without_a_token_nothing_is_sent",
+        "tests/web/test_routes_library.py::test_statistics_of_a_story_and_of_the_library",
+        "tests/web/test_routes_library.py::test_statistics_refusals",
+        "tests/web/test_routes_library.py::test_statistics_of_an_unknown_story_are_404"
+      ]
+    },
+    {
+      "id": "LIBRARY-STATS-S02",
+      "requirement": "LIBRARY-STATS",
+      "scope": "Кожна помилка й кожна хибна форма відповіді; показ причини двома мовами із збереженими числами.",
+      "tests": [
+        "tests/library/test_library_stats.py::test_failures_are_named",
+        "tests/library/test_library_stats.py::test_fields_this_version_does_not_know_are_dropped",
+        "tests/web/test_routes_library.py::test_the_publication_state_does_not_ask_for_statistics",
+        "tests/web/test_library_stats_ui.py::test_texts_are_in_both_languages_and_all_used",
+        "tests/web/test_library_stats_ui.py::test_section"
+      ]
+    },
+    {
+      "id": "LIBRARY-STATS-S03",
+      "requirement": "LIBRARY-STATS",
+      "scope": "Розділ над підставним DOM і в браузері; живий сервер — ручна перевірка після викладення.",
+      "tests": [
+        "tests/web/test_library_stats_ui.py::test_section"
+      ]
+    },
+    {
+      "id": "LIBRARY-STATS-S04",
+      "requirement": "LIBRARY-STATS",
+      "scope": "Дві відповіді в зворотному порядку й пізній збій над підставним DOM.",
+      "tests": [
+        "tests/web/test_library_stats_ui.py::test_section"
+      ]
+    },
+    {
+      "id": "LIBRARY-STATS-S05",
+      "requirement": "LIBRARY-STATS",
+      "scope": "Ті самі приклади міток, що на сервері; форма й копіювання над підставним DOM.",
+      "tests": [
+        "tests/web/test_library_stats_ui.py::test_section"
+      ]
+    }
+  ]
+}

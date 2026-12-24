@@ -92,8 +92,10 @@ export function setLocale(next){
   if(typeof doc?.dispatchEvent==='function'&&typeof CustomEvent!=='undefined')doc.dispatchEvent(new CustomEvent('ui-locale-changed',{detail:{locale:next}}));
   for(const button of doc?.querySelectorAll?.('[data-ui-locale]')||[])button.setAttribute('aria-pressed',String(button.dataset.uiLocale===next));
 }
-export const formatNumber=value=>new Intl.NumberFormat(locale==='en'?'en-US':'uk-UA').format(value);
+export const formatNumber=value=>new Intl.NumberFormat(getLocale()==='en'?'en-US':'uk-UA').format(value);
 export const formatDate=value=>new Intl.DateTimeFormat(locale==='en'?'en-GB':'uk-UA',{dateStyle:'medium',timeStyle:'short'}).format(new Date(value));
+// A calendar day `YYYY-MM-DD`, the same day in every time zone.
+export const formatDay=value=>new Intl.DateTimeFormat(getLocale()==='en'?'en-GB':'uk-UA',{dateStyle:'medium',timeZone:'UTC'}).format(new Date(value));
 if(globalThis.document?.documentElement){
   bindMarked(document);
   for(const button of document.querySelectorAll('[data-ui-locale]')){button.setAttribute('aria-pressed',String(button.dataset.uiLocale===locale));button.addEventListener('click',()=>setLocale(button.dataset.uiLocale))}
