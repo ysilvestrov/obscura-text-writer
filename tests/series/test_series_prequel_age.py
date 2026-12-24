@@ -176,8 +176,11 @@ def test_the_list_keeps_each_characters_own_reason(tmp_path):
 def test_a_layer_without_a_number_has_its_own_words(tmp_path):
     from storygen.rating.guard import SERIES_UNNUMBERED
     message = SERIES_UNNUMBERED.format(name='Анна')
-    assert message.startswith('вік персонажа «Анна» записано в іншій книзі серії, ')
-    assert diagnostic(message, 'en').startswith('the age of character “Анна” is recorded in another book of the series, ')
+    assert message == ('вік персонажа «Анна» записано в іншій книзі серії, і календар серії не підтверджує, що під час цієї сцени '
+                       'персонаж уже дорослий: допишіть вік на час сцени')
+    assert diagnostic(message, 'en') == (
+        'the age of character “Анна” is recorded in another book of the series, and the series calendar does not confirm that the '
+        'character is already an adult in this scene: add the age at the time of the scene')
 
 
 def test_the_wizard_asks_for_the_age_and_takes_the_answer(tmp_path):
