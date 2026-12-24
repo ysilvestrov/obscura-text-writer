@@ -1,7 +1,7 @@
 # Шари картки з попередньої книги
 
 Дата: 2026-12-24
-Статус: чекає на затвердження
+Статус: затверджено 2026-12-24
 Spec-review: codex/gpt-6.1-sol @ be300b3 (author: claude) — 5 findings: 4 fixed, 1 rejected
 Issue: [#693](https://github.com/ysilvestrov/obscura-text-writer/issues/693)
 
