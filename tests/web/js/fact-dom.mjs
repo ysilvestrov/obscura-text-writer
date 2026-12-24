@@ -1,6 +1,6 @@
 // A small DOM for the fact dialog, panel and threshold: text only (innerHTML throws), focus and events.
 export class Node {
-  constructor(tag=''){this.tag=tag;this.tagName=tag.toUpperCase();this.children=[];this.parent=null;this.dataset={};this.listeners={};this.attributes={};this.hidden=false;this.disabled=false;this.checked=false;this.open=false;this.value='';this.className='';this.id='';this.own='';this.isConnected=true;this.classList={toggle(){}}}
+  constructor(tag=''){this.tag=tag;this.tagName=tag.toUpperCase();this.children=[];this.parent=null;this.dataset={};this.listeners={};this.attributes={};this.style={};this.hidden=false;this.disabled=false;this.checked=false;this.open=false;this.value='';this.className='';this.id='';this.own='';this.isConnected=true;this.classList={toggle(){}}}
   get textContent(){return this.own+this.children.map(c=>c.textContent).join('')}
   set textContent(v){this.own=String(v);this.children=[]}
   set innerHTML(_){throw Error('Author text may not become HTML')}

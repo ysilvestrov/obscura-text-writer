@@ -38,6 +38,19 @@ If something goes wrong, the reason appears under the buttons: for example, "The
 - The site is public, and search engines index it. The title, cover and synopsis of any book are visible to everyone, link previews included. The text and files of 16+ and 18+ stories open only after an age confirmation on the site.
 - The site interface is in Ukrainian only for now.
 
+## Statistics
+
+Expand **Statistics** in the **Obscura library** block. Obscura asks the library and shows how many times the book page and chapters were opened and the EPUB and PDF downloaded: totals, bars by day, chapters and sources. Choose **The whole library** to see all books together, and a period: 7, 30 or 90 days or all time. Days are counted in UTC.
+
+- Openings are counted, not people: one person who opened a chapter three times makes three openings. Your own visits are here too. The library does not count known robots.
+- A download means the site started to send the file; the library does not know whether it arrived in full.
+- A source is the site the reader came from, or the label of your link. Many apps do not say where a visit comes from: such openings are shown as **No source**.
+- "This library does not support statistics yet" means that the library server needs an update.
+
+### Link for a post
+
+Once the story is published, the same section has **Link for a post**. Choose a network (for example, `facebook`), name the post if you like (`christmas-2026`) and press **Copy**. Openings and downloads through a labelled link get their own row of sources: "facebook / christmas-2026". A label may have Latin letters, digits, a dot, a hyphen and an underscore; it starts with a letter or a digit and is up to 32 characters long for a network and 64 for a post name. The label is visible in the address, and a forwarded link keeps it.
+
 ## Removing from the library
 
 Press **Remove from the library** and confirm. The story disappears from the site at once, and the block shows "Not published". Files people have already downloaded stay with them, and files of 0+ stories may still be served from a cache under the old link for a while.

@@ -1,4 +1,4 @@
-"""HTTP client of the Obscura library: publish and unpublish one edition.
+"""HTTP client of the Obscura library: publish and unpublish one edition, read the counters of openings.
 
 The token is sent only in the Authorization header. No message carries the token or the text of an `httpx` exception:
 network failures are reduced to one fixed sentence, and the exception chain is cut.
@@ -11,8 +11,10 @@ import httpx
 UNEXPECTED = 'Бібліотека повернула неочікувану відповідь'
 UNAVAILABLE = "Бібліотека недоступна. Перевірте з'єднання."
 BAD_TOKEN = 'Токен публікації містить недопустимі символи. Скопіюйте його ще раз.'
+NO_STATS = 'Ця бібліотека ще не підтримує статистики'
 _REJECTED = 'Бібліотека відхилила пакет: '
 _ISSUES_SHOWN = 3
+_STATS_TIMEOUT = 15.0
 
 
 class LibraryError(Exception):
@@ -96,6 +98,10 @@ def _error(response: httpx.Response) -> LibraryError:
     return LibraryError(f'Бібліотека відповіла помилкою ({status}). Спробуйте пізніше.', status)
 
 
+def _book(edition_id: str) -> str:
+    return f'books/{quote(edition_id, safe="")}'
+
+
 class LibraryClient:
     def __init__(self, base_url: str, token: str, *, transport: httpx.BaseTransport | None = None, timeout: float = 120.0):
         # A header carries only printable ASCII: anything else would fail inside httpx with the token in the exception.
@@ -106,10 +112,10 @@ class LibraryClient:
         self._transport = transport
         self._timeout = timeout
 
-    def _send(self, method: str, edition_id: str, **kwargs) -> httpx.Response:
-        url = f'{self._base_url}/api/books/{quote(edition_id, safe="")}'
+    def _send(self, method: str, path: str, *, timeout: float | None = None, **kwargs) -> httpx.Response:
+        url = f'{self._base_url}/api/{path}'
         try:
-            with httpx.Client(transport=self._transport, timeout=self._timeout) as http:
+            with httpx.Client(transport=self._transport, timeout=timeout or self._timeout) as http:
                 return http.request(method, url, headers={'Authorization': f'Bearer {self._token}'}, **kwargs)
         except (httpx.HTTPError, httpx.InvalidURL, UnicodeError):
             raise LibraryError(UNAVAILABLE) from None
@@ -122,7 +128,7 @@ class LibraryClient:
             ('pdf', ('book.pdf', package.pdf, 'application/pdf')),
             ('cover', (f'cover.{extension}', package.cover, package.cover_mime)),
         ]
-        response = self._send('PUT', package.edition_id, files=files)
+        response = self._send('PUT', _book(package.edition_id), files=files)
         if response.status_code not in (200, 201):
             raise _error(response)
         body = _json(response)
@@ -132,9 +138,23 @@ class LibraryClient:
         return Published(body['url'], body['updated_at'], body['package_sha256'], created=response.status_code == 201)
 
     def unpublish(self, edition_id: str) -> bool:
-        response = self._send('DELETE', edition_id)
+        response = self._send('DELETE', _book(edition_id))
         if response.status_code == 204:
             return True
         if response.status_code == 404:
             return False
         raise _error(response)
+
+    def stats(self, edition_id: str | None, first: str | None, last: str):
+        """The counters of one book, or of the whole library (`None`), for the days first..last; no first day means
+        everything counted. The answer is returned as it came: its shape is the caller's to check."""
+        path = 'stats' if edition_id is None else f'stats/{quote(edition_id, safe="")}'
+        params = {'to': last} if first is None else {'from': first, 'to': last}
+        response = self._send('GET', path, timeout=_STATS_TIMEOUT, params=params)
+        if response.status_code == 404:
+            raise LibraryError(NO_STATS, 404)
+        if response.status_code == 400:
+            raise LibraryError(UNEXPECTED, 400)
+        if response.status_code != 200:
+            raise _error(response)
+        return _json(response)

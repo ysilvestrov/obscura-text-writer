@@ -2,6 +2,7 @@
 // The server judges and sends one snapshot of the saved card; this block shows its state, asks the age confirmations
 // and never sees the token: the token block is the SECURITY-002 key block under a fixed name.
 import {mountProviderKey} from './provider-key.js';
+import {mountLibraryStats} from './library-stats.js';
 
 export const TOKEN_NAME='OBSCURA_LIBRARY_TOKEN';
 const COVER_RATINGS=new Set(['16+','18+']);
@@ -36,7 +37,9 @@ export function mountLibrary(host,{storyId,request,ask,i18n}){
   say(urlSave,()=>t('library_publish.url_save'));urlActions.append(urlSave);
   const tokenName=make('input','',{type:'hidden',value:TOKEN_NAME,hidden:true}),tokenHost=make('div','library-token');
   details.append(summary,urlLabel,urlActions,tokenName,tokenHost);
-  host.append(stateLine,link,issuesBox,cover.label,erotica.label,actions,status,details);
+  host.append(stateLine,link,issuesBox,cover.label,erotica.label,actions,status);
+  const stats=mountLibraryStats(host,{storyId,request,i18n});
+  host.append(details);
 
   let view=null,busy=false,savingUrl=false,reads=0,rating;
   const report=render=>say(status,render);
@@ -62,6 +65,7 @@ export function mountLibrary(host,{storyId,request,ask,i18n}){
     say(stateLine,()=>published?t('library_publish.state_published',{p0:formatDate(published.published_at),p1:formatDate(published.updated_at)}):t('library_publish.not_published'));
     link.hidden=!published;link.href=published?published.url:'';
     say(publish,()=>t(published?'library_publish.republish':'library_publish.publish'));
+    stats.setPublished(published);
     showIssues(next.issues);
     if(document.activeElement!==url)url.value=next.connection.url;
     draw();

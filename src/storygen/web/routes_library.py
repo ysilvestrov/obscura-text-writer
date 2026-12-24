@@ -1,4 +1,4 @@
-"""PUBLISH-001/002: the library address, the publication state of a story, publishing and unpublishing.
+"""PUBLISH-001/002: the library address, the publication state of a story, publishing and unpublishing; LIBRARY-STATS.
 
 The token is set and removed through `/api/provider-keys/OBSCURA_LIBRARY_TOKEN`; no route here returns it. Preflight
 issues answer 422 `{issues}`, library failures 502 `{error, retry_after}`; an invalid address is a ValueError, which the
@@ -12,7 +12,7 @@ from fastapi.responses import JSONResponse
 from pydantic import Field
 
 from ..domain import DomainModel
-from ..library import connection, service
+from ..library import connection, service, stats
 from ..library.client import LibraryClient, LibraryError
 from ..library.package import Confirmations
 
@@ -54,6 +54,25 @@ def _refused(error: service.PreflightFailed) -> JSONResponse:
 
 def _failed(error: LibraryError) -> JSONResponse:
     return JSONResponse({'error': error.message, 'retry_after': error.retry_after}, status_code=502)
+
+
+def _statistics(read) -> dict | JSONResponse:
+    try:
+        return read()
+    except service.PreflightFailed as error:
+        return _refused(error)
+    except LibraryError as error:
+        return _failed(error)
+
+
+@router.get('/api/library/stats')
+def get_library_stats(request: Request, days: stats.Period = '30'):
+    return _statistics(lambda: stats.library_stats(request.app.state.repo, days, client_factory=_client_factory(request)))
+
+
+@router.get('/api/stories/{story_id}/library/stats')
+def get_story_stats(request: Request, story_id: str, days: stats.Period = '30'):
+    return _statistics(lambda: stats.story_stats(request.app.state.repo, story_id, days, client_factory=_client_factory(request)))
 
 
 @router.get('/api/library/connection')
