@@ -372,11 +372,11 @@ async function selectStart(editor,paragraph,start,end){
     window.getSelection().setBaseAndExtent(text,start,text,end);document.dispatchEvent(new Event('selectionchange'));
   },[start,end]);
 }
-async function longDraft(page,request,notes){
+const SIXTY=Array.from({length:60},(_,index)=>`Абзац ${index+1} про море.`);
+async function longDraft(page,request,notes,paragraphs=SIXTY){
   const fixture=await(await request.post('/test-fixture')).json();
   const {scene}=await(await request.get(`/api/scenes/${fixture.scene_id}/versions`)).json();
-  const text=Array.from({length:60},(_,index)=>`Абзац ${index+1} про море.`).join('\n\n');
-  await request.post(`/api/scenes/${fixture.scene_id}/draft`,{data:{text,expected_revision:scene.revision,content_format:'markdown'}});
+  await request.post(`/api/scenes/${fixture.scene_id}/draft`,{data:{text:paragraphs.join('\n\n'),expected_revision:scene.revision,content_format:'markdown'}});
   await page.goto(`/stories/${fixture.story_id}`);
   await page.locator('#mode-tabs [data-mode="draft"]').click();
   await activate(page.locator('[data-ui-locale="uk"]'));
@@ -456,7 +456,7 @@ test('an emptied field keeps the author on the comment and says why',async({page
   await openRow(0);
   await field.fill('');
   await activate(next);
-  await expect(popup.locator('[role="alert"]')).not.toBeEmpty();
+  await expect(popup.locator('[role="alert"]')).toHaveText('Вкажіть непорожній коментар до 8000 символів.');
   await expect(popup.locator('blockquote')).toHaveText('Абзац');
   await expect(field).toHaveValue('');
   await field.fill('Знову перший.');
@@ -467,6 +467,40 @@ test('an emptied field keeps the author on the comment and says why',async({page
   await page.evaluate(()=>document.querySelector('[data-ui-locale="en"]').click());
   await expect(popup.getByRole('button',{name:'Next comment',exact:true})).toBeVisible();
   await expect(popup.locator('[role="alert"]')).toBeEmpty();
+});
+
+// Exactly `length` characters of ordinary words.
+const words=length=>'слово '.repeat(length).slice(0,length-1)+'.';
+test('a move takes the longest instruction, and one character more keeps the author on the comment',async({page,request})=>{
+  const {popup,field,previous,next,openRow}=await longDraft(page,request,THREE);
+  await openRow(0);
+  await field.fill(words(8001));
+  await activate(next);
+  await expect(popup.locator('[role="alert"]')).toHaveText('Вкажіть непорожній коментар до 8000 символів.');
+  await expect(field).toHaveValue(words(8001));
+  await field.fill(words(8000));
+  await activate(next);
+  await expect(field).toHaveValue('Другий.');
+  await activate(previous);
+  await expect(field).toHaveValue(words(8000));
+});
+
+test('a move over the common limit of the instructions leaves the working notes as they were',async({page,request})=>{
+  const long=words(8000);
+  const {popup,field,next,openRow}=await longDraft(page,request,[[0,'Перший.'],...[10,20,30,40,50].map(paragraph=>[paragraph,long])]);
+  // 40,000 in the other comments and 3,000 here leave 7,000 of the 50,000.
+  await page.locator('#author-general').fill(words(3000));
+  await openRow(0);
+  await field.fill(words(7001));
+  await activate(next);
+  await expect(popup.locator('[role="alert"]')).toHaveText('Інструкції перевищують сумарний ліміт 50000 символів.');
+  await expect(field).toHaveValue(words(7001));
+  await page.keyboard.press('Escape');
+  await openRow(0);
+  await expect(field).toHaveValue('Перший.');
+  await field.fill(words(7000));
+  await activate(next);
+  await expect(field).toHaveValue(long);
 });
 
 test('a comment that lost its place in the text stays in the queue',async({page,request})=>{
@@ -551,6 +585,22 @@ for(const [where,control] of [['on the page','#mode-tabs [data-mode="draft"]'],[
   await page.screenshot({path:test.info().outputPath('comment-navigation-last.png')});
   await activate(previous);await activate(previous);await expect(field).toHaveValue('Перший.');
   expect(await fragmentSeen(page,0)).toEqual(SEEN);
+});
+
+test('a fragment taller than the draft is shown from its beginning',async({page,request})=>{
+  const tall='слово '.repeat(900).trim();
+  const {editor,field,popup,next,openRow}=await longDraft(page,request,[[0,'Перший.']],[...SIXTY.slice(0,20),tall,...SIXTY.slice(20)]);
+  await selectStart(editor,20,0,tall.length);
+  await activate(page.getByRole('button',{name:'Коментувати',exact:true}));
+  await field.fill('Довгий.');
+  await popup.getByRole('button',{name:'Зберегти коментар',exact:true}).click();
+  await openRow(0);
+  await activate(next);await expect(field).toHaveValue('Довгий.');
+  const start=await page.evaluate(()=>{
+    const line=document.querySelectorAll('.author-comment')[1].getClientRects()[0],text=document.querySelector('.rich-text-surface .ProseMirror').getBoundingClientRect(),popup=document.querySelector('#author-comment-popover').getBoundingClientRect();
+    return {inDraft:line.top>=text.top&&line.bottom<=text.bottom,onScreen:line.top>=0&&line.bottom<=innerHeight,offWindow:line.bottom<=popup.top||line.top>=popup.bottom};
+  });
+  expect(start).toEqual(SEEN);
 });
 
 test('after a move a resized visible area leaves the window where it is',async({page,request})=>{

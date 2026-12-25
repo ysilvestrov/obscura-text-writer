@@ -117,7 +117,7 @@ export function mountAuthorComments({host,state,editor,api,notice,document}){
     if(event.key==='Escape'&&popup.matches(':popover-open')){event.preventDefault();close();changed();}
   },true);
   // The window grows with the text; the author resizes it by its corner (CSS `resize` writes the size into its style).
-  const EDGE=16;
+  const EDGE=16,GAP=8;
   let popupWidth=0;
   function fitInput(){
     const scrolled=input.scrollTop;
@@ -151,19 +151,21 @@ export function mountAuthorComments({host,state,editor,api,notice,document}){
   function reveal(id){
     const marks=[...document.querySelectorAll('.ProseMirror [data-comment-id]')].filter(mark=>mark.dataset.commentId===id);
     if(!marks.length)return;
-    marks[0].scrollIntoView({block:'center',behavior:'instant'});
     const view=window.visualViewport,top=(view?.offsetTop||0)+(document.querySelector('.workspace-sticky')?.offsetHeight||0),bottom=(view?.offsetTop||0)+(view?.height||window.innerHeight);
-    const box=popup.getBoundingClientRect(),strip=box.top-top>bottom-box.bottom?[top,box.top]:[box.bottom,bottom],room=strip[1]-strip[0];
-    if(room<marks[0].getClientRects()[0].height)return;
+    const box=popup.getBoundingClientRect(),strip=box.top-top>bottom-box.bottom?[top+GAP,box.top-GAP]:[box.bottom+GAP,bottom-GAP],room=strip[1]-strip[0];
     const place=()=>({top:marks[0].getBoundingClientRect().top,bottom:marks.at(-1).getBoundingClientRect().bottom});
+    const {top:from,bottom:to}=place(),narrow=room<marks[0].getClientRects()[0].height;
+    // Into view in every box first; of a fragment taller than the strip the author sees the beginning.
+    marks[0].scrollIntoView({block:!narrow&&to-from>room?'start':'center',behavior:'instant'});
+    if(narrow)return;
     const page=document.scrollingElement,scrollers=[];
     for(let element=marks[0].parentElement;element&&element!==page&&element!==document.body;element=element.parentElement)
       if(/auto|scroll/.test(window.getComputedStyle(element).overflowY)&&element.scrollHeight>element.clientHeight)scrollers.unshift(element);
-    // The outer ones first: they carry the draft with them; an inner one must not push the fragment out of its own box.
+    // The outer ones first: they carry the draft with them; an inner one must not push the fragment (a tall one: its start) out of its own box.
     for(const scroller of [page,...scrollers]){
       const at=place(),height=at.bottom-at.top;
       let by=at.top-(strip[0]+Math.max(0,(room-height)/2));
-      if(scroller!==page){const edge=scroller.getBoundingClientRect();by=Math.max(at.bottom-edge.bottom,Math.min(at.top-edge.top,by));}
+      if(scroller!==page){const edge=scroller.getBoundingClientRect();by=Math.min(at.top-edge.top-GAP,Math.max(at.top+Math.min(height,room)-edge.bottom+GAP,by));}
       scroller.scrollTop+=by;
     }
   }
