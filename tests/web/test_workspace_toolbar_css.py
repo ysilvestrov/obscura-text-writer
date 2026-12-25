@@ -30,7 +30,7 @@ def test_ai_involvement_radio_sits_in_a_row_with_its_caption():
 
 
 TOOLBAR_ICONS = ['save', 'refresh-cw', 'list-ordered', 'clipboard-list', 'feather', 'list-tree', 'sparkles', 'file-check-2',
-                 'wand-sparkles', 'spell-check', 'file-pen-line', 'ghost', 'check-check', 'brain', 'arrow-right', 'book-up-2',
+                 'wand-sparkles', 'spell-check', 'file-pen-line', 'ghost', 'check-check', 'brain', 'arrow-left', 'arrow-right', 'book-up-2',
                  'x', 'check', 'pencil']
 
 

@@ -757,6 +757,7 @@ body.ghost-open #notice { z-index: 70; }
 .icon-ghost { --icon: url(/static/icons/ghost.svg); }
 .icon-check-check { --icon: url(/static/icons/check-check.svg); }
 .icon-brain { --icon: url(/static/icons/brain.svg); }
+.icon-arrow-left { --icon: url(/static/icons/arrow-left.svg); }
 .icon-arrow-right { --icon: url(/static/icons/arrow-right.svg); }
 .icon-book-up-2 { --icon: url(/static/icons/book-up-2.svg); }
 .icon-x { --icon: url(/static/icons/x.svg); }

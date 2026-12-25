@@ -29,9 +29,10 @@
 #author-comment-popover h3 { margin: 0 0 12px; font: 600 17px/1.4 var(--font-body); }
 #author-comment-popover blockquote { margin: 0 0 12px; padding: 10px; max-height: 7em; overflow: auto; background: var(--bg-subtle); overflow-wrap: anywhere; }
 #author-comment-popover .actions { margin-top: 14px; }
-/* The pair never splits between two rows. */
+/* A pair never splits between two rows. */
 .comment-closers { display: inline-flex; gap: 8px; }
-.comment-closers .comment-close { justify-content: center; width: 2.75rem; padding: 0; }
+.comment-movers { margin-left: auto; }
+.comment-closers button { justify-content: center; width: 2.75rem; padding: 0; }
 #author-comment-popover p { font-size: 13px; margin-bottom: 0; }
 #author-comment-popover [role="alert"] { color: var(--error); }
 
