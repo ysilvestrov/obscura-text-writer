@@ -1,7 +1,7 @@
 # Сторінка «Персонажі»: вигляд і фільтр успадкованих карток
 
 Дата: 2026-12-25
-Статус: чекає на затвердження
+Статус: затверджено 2026-12-25
 Spec-review: codex/gpt-6.1-sol @ c514870 (author: claude) — 2 findings: 2 fixed, 0 rejected
 Issues: [#713](https://github.com/ysilvestrov/obscura-text-writer/issues/713), [#714](https://github.com/ysilvestrov/obscura-text-writer/issues/714)
 Мокап: [2026-12-25-characters-page-look-mockup.html](2026-12-25-characters-page-look-mockup.html) (погоджено власником 2026-12-25; імена й тексти вигадані)
