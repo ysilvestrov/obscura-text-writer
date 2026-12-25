@@ -32,6 +32,14 @@ async function holdAppInfo(page){
   await page.route('**/api/app-info',async route=>{await held;await route.continue()});
   return release;
 }
+test('the browser tab of the series follows the language switch',async({page})=>{
+  // R24-LOCALE-S02 (#719)
+  await page.goto('/series');
+  await expect(page).toHaveTitle('Серії — Obscura');
+  await page.locator('[data-ui-locale="en"]').click();
+  await expect(page).toHaveTitle('Series — Obscura');
+});
+
 test('a series title typed before the page is ready is kept and creates the series once it is',async({page})=>{
   const release=await holdAppInfo(page);
   try{
