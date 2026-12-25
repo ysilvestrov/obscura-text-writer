@@ -43,6 +43,30 @@ test('one saved rewrite, draft-only review, partial apply and cleared notes',asy
   await expect(review.locator('[data-review-reselect]')).toBeVisible();
 });
 
+for(const [name,decide,note] of [
+  ['accepted part',async review=>{await review.locator('input[type=checkbox]').first().check();await review.getByRole('button',{name:'Preview edited text',exact:true}).click()},''],
+  ['rejection of everything',async review=>{await review.getByRole('button',{name:'Preview edited text',exact:true}).click()},'Скоротити.'],
+]){
+  test(`the run stops asking for a decision after the ${name}`,async({page,request})=>{
+    // R20-WORKSPACE-S03 (#710): the page shows the state the decision gave the run, without a reload.
+    const fixture=await(await request.post('/test-fixture')).json();
+    await page.goto(`/stories/${fixture.story_id}`);
+    await page.locator('#mode-tabs [data-mode="draft"]').click();await draftLoaded(page);
+    await page.locator('[data-ui-locale="en"]').click();
+    await page.locator('#author-general').fill('Скоротити.');
+    await page.getByRole('button',{name:'Rewrite from comments',exact:true}).click();
+    const review=page.locator('#assisted-review'),summary=page.locator('.run-summary-text'),jump=page.locator('#run-jump');
+    await expect(review.locator('.copyedit-item')).toHaveCount(2);
+    await expect(summary).toHaveText(/^Author decision required · /);
+    await expect(jump).toBeVisible();
+    await decide(review);
+    await review.locator('[data-review-accept]').click();
+    await expect(summary).toHaveText(/^Completed · /);
+    await expect(jump).toBeHidden();
+    await expect(page.locator('#author-general')).toHaveValue(note);
+  });
+}
+
 test('a decided rewrite can be changed until the draft or its comments change',async({page,request})=>{
   const fixture=await(await request.post('/test-fixture')).json();
   await page.goto(`/stories/${fixture.story_id}`);await page.locator('#mode-tabs [data-mode="draft"]').click();await draftLoaded(page);

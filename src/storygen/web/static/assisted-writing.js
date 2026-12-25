@@ -52,7 +52,15 @@ if(host&&reviewHost){
         if(state.scene?.id===captured.sceneId&&!state.dirty&&!state.saving&&state.bufferEpoch===captured.epoch)loadBuffer(result.scene,'draft',version.text,'current',version.version);
       }
       await refresh();
+      await refreshDecidedRun().catch(()=>{});  // the decision is saved: a failed read only leaves the old run line
     }});
+  // R20-WORKSPACE-S03: the decision ends the waiting run on the server; no run event tells this page about it.
+  async function refreshDecidedRun(){
+    const shown=state.workspaceRun;
+    if(shown?.request?.mode!=='rewrite'||!['needs_review','alternative'].includes(shown.state))return;
+    const {run}=await api('/api/runs/'+shown.id,{fresh:true});
+    if(run.state!==shown.state&&state.workspaceRun?.id===run.id)document.dispatchEvent(new CustomEvent('run-enqueued',{detail:run}));
+  }
   function assertCaptured(captured){
     if(!active()||state.scene.id!==captured.sceneId||state.bufferEpoch!==captured.epoch||state.dirty||state.saving)throw new Error(t('rewrite.input_changed'));
   }
