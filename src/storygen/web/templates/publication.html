@@ -40,7 +40,7 @@
 </form>
 <section class="panel" aria-labelledby="publication-cover-title"><h2 id="publication-cover-title"><span data-i18n="m_55874d2d6663">{{ t('m_55874d2d6663') }}</span></h2>
 <p class="muted"><span data-i18n="m_190a219f1b16">{{ t('m_190a219f1b16') }}</span></p>
-<img id="publication-cover" class="publication-cover" alt="Обкладинка видання" hidden>
+<img id="publication-cover" class="publication-cover" alt="{{ t('publication.cover_alt') }}" data-i18n-attrs='{"alt": "publication.cover_alt"}' hidden>
 <p id="publication-cover-empty" class="muted"><span data-i18n="m_31a5075e529d">{{ t('m_31a5075e529d') }}</span></p>
 <form id="publication-cover-form"><label><span data-i18n="m_f7368deb7631">{{ t('m_f7368deb7631') }}</span><input name="file" type="file" accept="image/png,image/jpeg" required></label>
 <div class="actions"><button id="publication-cover-upload" class="secondary"><span data-i18n="m_b701e9fff8ad">{{ t('m_b701e9fff8ad') }}</span></button><button type="button" id="publication-cover-remove" class="secondary" disabled><span data-i18n="m_791ba7a33c5f">{{ t('m_791ba7a33c5f') }}</span></button></div></form>

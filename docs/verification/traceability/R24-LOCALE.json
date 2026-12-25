@@ -16,6 +16,7 @@
       "scope": "R-24: мовний вибір, каталог і presentation guards; не доказ літературної якості чи реальної поведінки моделей.",
       "tests": [
         "tests/web/test_localization.py::test_live_locale_bindings",
+        "tests/web/test_localization.py::test_cover_description_follows_the_locale",
         "tests/web/test_memory_table_ui.py::test_memory_table_selection_conflict_and_async_save"
       ],
       "manual": {
