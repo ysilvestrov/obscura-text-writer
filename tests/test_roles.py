@@ -61,7 +61,7 @@ def test_browser_registry_matches_server():
     result = subprocess.run([node, str(ROOT / 'tests/web/js/roles.mjs')], cwd=ROOT, capture_output=True, encoding='utf-8', errors='replace', timeout=15)
     assert result.returncode == 0, result.stderr
     assert json.loads(result.stdout) == {'ROLES': list(ROLES), 'ROLE_STAGE': ROLE_STAGE, 'STAGE_ROLE': STAGE_ROLE,
-        'ROLE_STAGES': {role: list(stages) for role, stages in ROLE_STAGES.items()}}
+        'ROLE_STAGES': {role: list(stages) for role, stages in ROLE_STAGES.items()}, 'ROLE_LABEL_KEYS': ROLE_LABEL_KEYS}
 
 
 @pytest.mark.parametrize('name', LABEL_MAPS)
