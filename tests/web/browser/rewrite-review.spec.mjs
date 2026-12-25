@@ -38,10 +38,41 @@ test('one saved rewrite, draft-only review, partial apply and cleared notes',asy
   expect(sources.comment_set.general).toBe('');
   const selectAll=review.locator('[data-review-select-all]');
   await expect(review.locator('input:checked')).toHaveCount(1);
-  await expect(selectAll).toBeDisabled();
-  await selectAll.evaluate(e=>e.onclick());
-  await expect(review.locator('input:checked')).toHaveCount(1);
+  await expect(selectAll).toBeEnabled();
   await expect(review.locator('[data-review-accept]')).toBeDisabled();
+  await expect(review.locator('[data-review-reselect]')).toBeVisible();
+});
+
+test('a decided rewrite can be changed until the draft or its comments change',async({page,request})=>{
+  const fixture=await(await request.post('/test-fixture')).json();
+  await page.goto(`/stories/${fixture.story_id}`);await page.locator('#mode-tabs [data-mode="draft"]').click();await draftLoaded(page);
+  const prose=page.locator('.ProseMirror'),general=page.locator('#author-general');
+  await expect(general).toBeEnabled();const original=await prose.innerText();
+  await general.fill('Моя вказівка.');
+  await page.getByRole('button',{name:/Переписати за коментарями|Rewrite from comments/,exact:true}).click();
+  const review=page.locator('#assisted-review'),accept=review.locator('[data-review-accept]'),hint=review.locator('[data-review-reselect]');
+  const refresh=review.getByRole('button',{name:/Оновити перегляд|Refresh preview/,exact:true});
+  await expect(review.locator('.copyedit-item')).toHaveCount(2);await expect(hint).toBeHidden();
+  const before=await(await request.get(`/api/scenes/${fixture.scene_id}/comments`)).json();
+  await review.locator('input[type=checkbox]').first().check();
+  await review.getByRole('button',{name:/Показати вибраний текст|Preview edited text|Переглянути виправлений текст/,exact:true}).click();
+  await accept.click();
+  await expect(prose).toContainText('сузір’я');await expect(general).toHaveValue('');
+  await expect(hint).toBeVisible();await expect(accept).toBeDisabled();
+  await expect(review.locator('input:checked')).toHaveCount(1);
+  await page.screenshot({path:test.info().outputPath('rewrite-reselect.png'),fullPage:true});
+  await review.locator('input:checked').uncheck();
+  await review.getByRole('button',{name:/Preview edited text|Переглянути виправлений текст/,exact:true}).click();
+  await accept.click();
+  await expect(general).toHaveValue('Моя вказівка.');expect(await prose.innerText()).toBe(original);
+  const after=await(await request.get(`/api/scenes/${fixture.scene_id}/comments`)).json();
+  expect(after.source_version_id).toBe(before.source_version_id);
+  await expect(hint).toBeVisible();await expect(refresh).toBeVisible();
+  await general.fill('Інша вказівка.');await page.locator('#save-text').click();
+  await expect(review.locator('[role=status]')).toContainText(/чернетку чи коментарі відтоді змінено|draft or comments have changed since/);
+  await expect(refresh).toBeHidden();await expect(hint).toBeHidden();await expect(accept).toBeDisabled();
+  await general.fill('Моя вказівка.');await page.locator('#save-text').click();
+  await expect(hint).toBeVisible();await expect(refresh).toBeVisible();
 });
 
 test('failed save keeps notes and makes no rewrite call',async({page,request})=>{
@@ -153,7 +184,8 @@ test('select all rewrite changes is local and still requires matching assembled 
   await expect(page.locator('.ProseMirror')).toContainText('сузір’я');
   await expect(page.locator('.ProseMirror')).toContainText('Вечір був');
   await expect(page.locator('#author-general')).toHaveValue('');
-  await expect(review.locator('[data-review-select-all]')).toBeDisabled();
+  await expect(review.locator('[data-review-select-all]')).toHaveText('Зняти всі позначки');
+  await expect(review.locator('[data-review-accept]')).toBeDisabled();
 });
 
 
