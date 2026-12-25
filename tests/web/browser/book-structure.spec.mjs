@@ -121,12 +121,7 @@ test('the structure panel saves an arc protagonist',async({page,request})=>{
 test('the structure panel and the prompt line follow the language switch',async({page,request})=>{
   // R24-LOCALE-S02 (#719): the labels change in place, and the unsaved name stays.
   const {story_id}=await structuredBook(request);
-  const section=async name=>{
-    if(test.info().project.name==='mobile')await page.locator('#settings-section-mobile').selectOption(name);
-    else await page.locator(`[data-settings-nav="${name}"]`).click();
-  };
-  await page.goto(`/stories/${story_id}/settings`);
-  await section('writing');
+  await page.goto(`/stories/${story_id}/settings?section=writing`);
   const second=page.locator('#book-structure .book-structure-part').nth(1);
   const part=second.locator('.book-structure-row-part input'),arc=second.locator('.book-structure-row-arc input'),hero=second.locator('.book-structure-protagonist');
   await expect(part).toHaveAttribute('placeholder','Частина 2');
