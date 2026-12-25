@@ -47,6 +47,18 @@ test('choosing a head confirms the merge',async({page,request})=>{
   expect(merge.carried).toEqual({'slot:c1:clothing':{choice:fixture.scene_ids[2]}});
 });
 
+test('the field of an author value follows the language switch',async({page,request})=>{
+  // R24-LOCALE-S02 (#719)
+  const {section}=await openMerge(page,request);
+  await section.getByRole('radio',{name:'Своє значення'}).check();
+  const field=section.locator('textarea');
+  await field.fill('Анна в светрі');
+  await expect(field).toHaveAccessibleName('Своє значення');
+  await page.locator('[data-ui-locale="en"]').click();
+  await expect(field).toHaveAccessibleName('Own value');
+  await expect(field).toHaveValue('Анна в светрі');
+});
+
 test('an author value is saved',async({page,request})=>{
   const {fixture,section}=await openMerge(page,request);
   await section.getByRole('radio',{name:'Своє значення'}).check();
