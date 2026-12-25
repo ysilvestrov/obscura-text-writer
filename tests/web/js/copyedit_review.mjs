@@ -278,7 +278,7 @@ assert.equal(descendants(historicalHost).find(e=>e.tagName==='input').indetermin
 // R23-APPLY-S04: a decided rewrite keeps its selection open; the applied choice alone cannot be sent again.
 {
   const {mountChangeReview}=await import(pathToFileURL(root+'/src/storygen/web/static/change-review.js'));
-  const host=new Element('div'),posts=[];
+  const host=new Element('div'),posts=[],notices=[];
   const parts=side=>groupedPreview.groups[0][side].map((part,i)=>part.changed?{...part,index:i===1?0:1}:part);
   const data={...groupedPreview,attempt_id:'r1',can_apply:true,reason:null,expected_comments_revision:4,decisions:[{selected_indices:[0,1],split_groups:[]}],
     groups:[{...groupedPreview.groups[0],location:'inside',units:[[0],[1]],before_parts:parts('before_parts'),after_parts:parts('after_parts')}]};
@@ -287,7 +287,7 @@ assert.equal(descendants(historicalHost).find(e=>e.tagName==='input').indetermin
     if(options){posts.push([url.split('/').at(-1),JSON.parse(options.body)]);return url.endsWith('/selection-preview')?{text:'assembled',warnings:[]}:{version:null,scene:{id:'r'}}}
     return url.endsWith('/rewrites')?{attempts:[{id:'r1',created_at:'2026-12-25T10:00:00',state:'completed'}]}:shown;
   };
-  const panel=mountChangeReview({host,state:{scene:{id:'r'},dirty:false,saving:false,bufferEpoch:0},api,json:(method,value)=>({method,body:JSON.stringify(value)}),notice:()=>{},onApplied:async()=>{},
+  const panel=mountChangeReview({host,state:{scene:{id:'r'},dirty:false,saving:false,bufferEpoch:0},api,json:(method,value)=>({method,body:JSON.stringify(value)}),notice:text=>notices.push(String(text)),onApplied:async()=>{},
     adapter:{kind:'rewrite',extraBody:value=>({expected_comments_revision:value.expected_comments_revision})}});
   await panel.reload();
   const nodes=()=>descendants(host),button=text=>nodes().find(e=>e.tagName==='button'&&e.textContent===text);
@@ -305,6 +305,7 @@ assert.equal(descendants(historicalHost).find(e=>e.tagName==='input').indetermin
   await button('Переглянути виправлений текст').onclick();assert.equal(accept().disabled,false);
   await accept().onclick();
   assert.deepEqual(posts.at(-1),['apply',{expected_revision:groupedPreview.expected_revision,proposal_fingerprint:groupedPreview.proposal_fingerprint,selected_indices:[],expected_comments_revision:4}]);
+  assert.deepEqual(notices,['Рішення збережено. Нову версію тексту не створено.'],'no version was made, so none is announced');
   // Closed for good: the reason stays, the button that could change nothing is gone.
   shown={...data,can_apply:false,reason:'Цю пропозицію вже розглянуто, а чернетку чи коментарі відтоді змінено'};await panel.reload();
   assert.deepEqual([hint().hidden,button('Оновити перегляд').hidden,accept().disabled],[true,true,true]);

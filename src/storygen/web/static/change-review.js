@@ -269,7 +269,7 @@ export function mountChangeReview({host,state,api,json,notice,onApplied,onQueued
       current=null;await onApplied(result,captured);if(result.run)onQueued(result.run);await reload();
       // EDIT-SENTENCE-GROUPS-S06: the edits are accepted, the author's sentences were not saved: hand them back.
       if(result.author_variant_error)notice(t('author_variant.failed',{p0:diagnostic(result.author_variant_error),p1:Object.values(result.author_variants||{}).join(' ')}),'error');
-      else notice(result.run?.request.mode==='edit_loop'?t("m_24c5f6514ee7"):t("m_99a2b5aeacca"));
+      else notice(result.run?.request.mode==='edit_loop'?t("m_24c5f6514ee7"):rewrite&&!result.version?t('rewrite.decision_saved'):t("m_99a2b5aeacca"));
     }catch(error){notice(error.message,'error');uiText(info,"textContent",()=>(diagnostic(error.message)))}
     finally{busy=false;updateAvailability()}
   };
