@@ -35,6 +35,20 @@ def test_english_library_and_saved_override(tmp_path):
         assert '<html lang="uk"' in client.get('/',headers={'accept-language':'en'}).text
 
 
+def test_cover_description_follows_the_locale(tmp_path):
+    from fastapi.testclient import TestClient
+    from storygen.application.settings import AppSettings
+    from storygen.web.app import create_app
+    with TestClient(create_app(AppSettings(data_dir=tmp_path)),base_url='http://127.0.0.1:8765') as client:
+        story=client.post('/api/stories',json={'title':'Книга'}).json()
+        def cover(locale):
+            page=client.get(f"/stories/{story['id']}/publication",headers={'accept-language':locale}).text
+            return next(line for line in page.splitlines() if 'id="publication-cover"' in line)
+        marked=''' data-i18n-attrs='{"alt": "publication.cover_alt"}' hidden>'''
+        assert cover('en')=='<img id="publication-cover" class="publication-cover" alt="Edition cover"'+marked
+        assert cover('uk')=='<img id="publication-cover" class="publication-cover" alt="Обкладинка видання"'+marked
+
+
 def test_diagnostics_do_not_translate_author_parameters():
     from storygen.web.localization import diagnostic
     assert diagnostic('Матеріал не знайдено','en') == 'Material not found'
