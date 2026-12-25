@@ -48,7 +48,7 @@ function arcField(){
   const form=document.createElement('form');form.id='scene-arc';form.className='panel';
   const field=document.createElement('label'),caption=document.createElement('span'),select=document.createElement('select');
   select.name='arc_id';uiText(caption,'textContent',()=>t('book.scene_arc'));
-  for(const option of arcOptions(book,label)){const item=document.createElement('option');item.value=option.value;item.textContent=option.label;select.append(item)}
+  for(const [n,option] of arcOptions(book,label).entries()){const item=document.createElement('option');item.value=option.value;uiText(item,'textContent',()=>arcOptions(book,label)[n].label);select.append(item)}
   const arcIds=current?.arc_ids?.length?current.arc_ids:current?.arc_id?[current.arc_id]:[];
   select.value=arcIds[0]||'';field.append(caption,select);form.append(field);
   // Every change is saved at once: one PUT with the story revision; a refused change restores the shown value.
@@ -66,9 +66,9 @@ function arcField(){
     const group=document.createElement('fieldset'),legend=document.createElement('legend');
     group.className='scene-meeting';uiText(legend,'textContent',()=>t('book.scene_meeting'));group.append(legend);
     const boxes=[];
-    for(const option of options){
+    for(const [n,option] of options.entries()){
       const item=document.createElement('label'),box=document.createElement('input'),text=document.createElement('span');
-      box.type='checkbox';box.value=option.value;box.checked=option.checked;text.textContent=option.label;
+      box.type='checkbox';box.value=option.value;box.checked=option.checked;uiText(text,'textContent',()=>meetingOptions(book,arcIds,label)[n].label);
       box.onchange=()=>{
         const ids=[select.value,...boxes.filter(b=>b.checked).map(b=>b.value)];
         save(ids.length>1?{arc_ids:ids}:{arc_id:ids[0]},()=>{box.checked=!box.checked});

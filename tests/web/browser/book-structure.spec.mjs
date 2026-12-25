@@ -42,6 +42,21 @@ test('a structured book groups the scene list by parts and arcs',async({page,req
   }
 });
 
+test('untitled parts and arcs on the scene page follow the language switch',async({page,request})=>{
+  // R24-LOCALE-S02 (#719): the scene list on both layouts, the arc field and the meeting arcs.
+  const {story_id,scene_id}=await structuredBook(request);
+  await page.goto(`/stories/${story_id}?scene=${scene_id}`);
+  const parts=page.locator('#scene-list .scene-group-part'),groups=page.locator('#scene-select-mobile optgroup');
+  const arcs=page.locator('#scene-arc select[name="arc_id"] option'),meeting=page.locator('#scene-arc .scene-meeting label');
+  await expect(parts).toHaveText(['Дім','Частина 2']);
+  await expect(arcs).toHaveText(['Дім › Ранок','Дім › Арка 2','Частина 2 › Арка 1']);
+  await page.locator('[data-ui-locale="en"]').click();
+  await expect(parts).toHaveText(['Дім','Part 2']);
+  await expect(groups.nth(1)).toHaveAttribute('label','Part 2');
+  await expect(arcs).toHaveText(['Дім › Ранок','Дім › Arc 2','Part 2 › Arc 1']);
+  await expect(meeting).toHaveText(['Arc 2']);
+});
+
 test('a flat book shows no group headings',async({page,request})=>{
   const {story_id,scene_id}=await(await request.post('/test-fixture')).json();
   await page.goto(`/stories/${story_id}?scene=${scene_id}`);

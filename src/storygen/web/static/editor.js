@@ -120,10 +120,10 @@ async function loadView(options){
   uiText(document.querySelector('#scene-count'),"textContent",()=>(state.view.scenes.length));
   const picker=document.querySelector('#scene-select-mobile');
   // BOOK-STRUCTURE-S06: a structured book groups scenes under part and arc headings; numbering stays continuous.
-  const rows=groupScenes(state.view.book_structure,state.view.scenes,(key,n)=>t(key,{p0:n}));
-  if(picker){picker.replaceChildren();let group=picker;for(const row of rows){if(row.type==='part'){group=document.createElement('optgroup');group.label=row.title;picker.append(group);continue}if(row.type!=='scene')continue;const scene=row.scene;const option=document.createElement('option');option.value=scene.id;uiText(option,"textContent",()=>((scene.position+1)+'. '+displaySceneTitle(scene.title)));group.append(option)}picker.value=state.scene?.id||'';picker.onchange=()=>{const scene=state.view.scenes.find(s=>s.id===picker.value);if(scene)void chooseScene(scene).catch(error=>notice(error.message,'error'))}}
+  const rows=groupScenes(state.view.book_structure,state.view.scenes,(key,n)=>msg(key,{p0:n}));  // R24-LOCALE-S02: live names of untitled parts and arcs
+  if(picker){picker.replaceChildren();let group=picker;for(const row of rows){if(row.type==='part'){group=document.createElement('optgroup');uiAttr(group,'label',()=>row.title);picker.append(group);continue}if(row.type!=='scene')continue;const scene=row.scene;const option=document.createElement('option');option.value=scene.id;uiText(option,"textContent",()=>((scene.position+1)+'. '+displaySceneTitle(scene.title)));group.append(option)}picker.value=state.scene?.id||'';picker.onchange=()=>{const scene=state.view.scenes.find(s=>s.id===picker.value);if(scene)void chooseScene(scene).catch(error=>notice(error.message,'error'))}}
   for(const row of rows){
-    if(row.type!=='scene'){const heading=document.createElement('div');heading.className='scene-group scene-group-'+row.type;heading.setAttribute('role','heading');heading.setAttribute('aria-level',row.type==='part'?'3':'4');heading.textContent=row.title;list.append(heading);continue}
+    if(row.type!=='scene'){const heading=document.createElement('div');heading.className='scene-group scene-group-'+row.type;heading.setAttribute('role','heading');heading.setAttribute('aria-level',row.type==='part'?'3':'4');uiText(heading,'textContent',()=>row.title);list.append(heading);continue}
     const scene=row.scene;
     const button=document.createElement('button');button.className='scene-item'+(state.scene?.id===scene.id?' active':'');uiText(button,"textContent",()=>((scene.position+1)+'. '+displaySceneTitle(scene.title)));
     button.setAttribute('aria-current',state.scene?.id===scene.id?'true':'false');
