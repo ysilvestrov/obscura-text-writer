@@ -249,6 +249,18 @@ test('notes conflict preserves working input and unlocks the editor',async({page
   await expect(page.locator('.ProseMirror')).toHaveAttribute('contenteditable','true');
 });
 
+test('a long link in a comment wraps in the list instead of widening the page',async({page,request})=>{
+  const {editor,popup}=await twoComments(page,request);
+  await activate(editor.locator('.author-comment').first());
+  await popup.locator('textarea').fill('https://example.com/'+'a'.repeat(100));
+  await popup.getByRole('button',{name:'Зберегти коментар',exact:true}).click();
+  await page.locator('#author-comments summary').click();
+  const text=page.locator('.author-comment-row').first().locator('p').nth(1);
+  await expect(text).toBeVisible();
+  expect(await text.evaluate(element=>element.scrollWidth-element.clientWidth)).toBe(0);
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBe(page.viewportSize().width);
+});
+
 // COMMENT-DIALOG-SIZE: the comment window on a fragment that has none yet; `size` is the browser window.
 async function openWindow(page,request,size){
   const fixture=await(await request.post('/test-fixture')).json();

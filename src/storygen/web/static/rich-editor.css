@@ -21,7 +21,7 @@
 #author-comments .muted { color: var(--text-secondary); font-size: 13px; }
 #author-comments summary { cursor: pointer; padding: 8px 0; }
 .author-comment-row { padding: 12px 0; border-bottom: 1px solid var(--border-color); }
-.author-comment-row p { margin: 0 0 8px; }
+.author-comment-row p { margin: 0 0 8px; overflow-wrap: anywhere; }
 #author-comment-popover { position: fixed; inset: auto; margin: 0; width: min(640px, calc(100vw - 32px)); resize: both; border: 0; padding: 20px; border-radius: var(--radius-panel); background: var(--bg-surface); color: var(--text-primary); box-shadow: 0 12px 36px rgba(28,25,23,.2); overflow: auto; }
 #author-comment-popover:popover-open { display: flex; flex-direction: column; }
 #author-comment-popover > * { flex: none; }
