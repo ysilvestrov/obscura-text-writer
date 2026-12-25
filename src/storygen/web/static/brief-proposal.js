@@ -27,7 +27,8 @@ if(host){
   };
   function render(){
     const ref=pendingRef(),pending=!!ref,changed=state.pendingBrief!==pending;state.pendingBrief=pending;host.hidden=!pending;
-    const active=(state.workspaceRuns||[]).some(run=>['queued','running','pause_requested','cancellation_requested'].includes(run.state));
+    // The followed run too: the list may already have its end, and the decision would complete it before the page tells of it.
+    const active=[state.workspaceRun,...(state.workspaceRuns||[])].some(run=>['queued','running','pause_requested','cancellation_requested'].includes(run?.state));
     accept.disabled=!ref||busy||state.dirty||state.saving||ref.stale||!ref.complete||active;
     uiText(accept,'title',()=>state.dirty?t('m_a4c2e86ecc1a'):ref?.stale?t('m_63721412ce4c'):'');
     changes.replaceChildren();
