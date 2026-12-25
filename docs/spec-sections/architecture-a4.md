@@ -55,7 +55,8 @@ DiEM показується окремо. Missing/invalid cost не маскує
 формат/суми/власність записів, cold backup/restore включає всі namespaces.
 
 GET/PUT /api/stories/{id}/budget керує cap/default run cap та summary;
-GET budget/calls повертає ledger без body/keys; POST budget/prices задає
+GET budget/calls повертає ledger без body/keys; GET budget/history —
+його проєкцію за сценами для Settings UI (BUDGET-HISTORY); POST budget/prices задає
 manual тариф або refresh; POST budget/calls/{call_id}/reconcile звіряє
 невизначений виклик із сумою/джерелом. RunRequest має optional
 budget_limit_usd. Settings UI має ліміти/тарифи/історію, workspace — summary

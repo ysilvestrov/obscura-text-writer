@@ -699,6 +699,39 @@ def main():
             save_role_settings(repo,story.id,'planner',RoleSettings(provider=ProviderSettings(model='synthetic')),repo.get_story(story.id).revision)
             return {'story_id': story.id, 'scene_id': scene.id}
 
+        @app.post('/test-budget-history')
+        def budget_history_fixture(running: bool = False):
+            """Two scenes: a repeated draft above the catalog price, two lost calls that wait for a check. `running`
+            keeps their run active, so the server refuses a manual check."""
+            from datetime import datetime, timedelta, timezone
+            from storygen.billing.models import Tariff
+            from storygen.billing.service import mark_sent, reserve, save_tariff, set_limit, settle
+            from storygen.domain import StageAttempt
+            from storygen.run_models import Run, RunRequest
+            story = repo.create_story(StoryCreate(title='Витрати'))
+            scenes = [repo.create_scene(story.id, SceneCreate(title=title, beats='')) for title in ('Перша <b>сцена</b>', 'Друга')]
+            scope, url = 'story:' + story.id, 'https://openrouter.ai/api/v1'
+            set_limit(repo, scope, '10', expected_revision=0)
+            save_tariff(repo, Tariff(provider='openrouter', model='m', base_url=url, input_per_million='1', output_per_million='2',
+                source='fixture', kind='manual', expires_at=(datetime.now(timezone.utc) + timedelta(days=1)).isoformat()))
+            lost = 'running' if running else 'failed'
+            calls = [('one', 'completed', 0, 'draft', 'completed', '0.0012'), ('two', 'completed', 0, 'draft', 'completed', '0.00216'),
+                     ('three', lost, 1, 'edit', 'failed', None), ('three', lost, 1, 'memory', 'failed', None)]
+            for run_id, run_state, index, stage, state, usd in calls:
+                run_key, call = f'{story.id}-{run_id}', f'{story.id}-{run_id}-{stage}'
+                run = Run(id=run_key, story_id=story.id, request_id=run_key, state=run_state, tasks=[],
+                          request=RunRequest(story_id=story.id, mode='stage', stage='draft', scene_id=scenes[index].id))
+                attempt = StageAttempt(id=call, run_id=run_key, story_id=story.id, scene_id=scenes[index].id, stage=stage,
+                                       state=state, context={}, partial_path='')
+                with repo.db.connection() as db:
+                    db.execute('INSERT OR IGNORE INTO runs VALUES(?,?,?,?,?)', (run_key, story.id, run_key, run_state, run.model_dump_json()))
+                    db.execute('INSERT INTO stage_attempts VALUES(?,?,?,?,?,?)', (call, run_key, story.id, scenes[index].id, state, attempt.model_dump_json()))
+                reserve(repo, scope=scope, run_id=run_key, call_id=call, attempt_id=call, provider='openrouter', model='m', base_url=url,
+                        request_hash=call, input_tokens=1000, output_tokens=1000)
+                mark_sent(repo, call)
+                settle(repo, call, usage={'prompt_tokens': 1000, 'completion_tokens': 100} if usd else {}, reported_usd=usd, complete=bool(usd))
+            return {'story_id': story.id}
+
         @app.post('/test-editor-slow')
         def editor_slow():
             from storygen.authoring.blueprints import save_role_settings

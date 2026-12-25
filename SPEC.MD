@@ -185,6 +185,7 @@ Storygen автоматизує створення українського оп
 - [Технічне доповнення: редактура diff та допоміжна класифікація](docs/spec-sections/edit-diff-intro.md)
 - [EDIT-SENTENCE-CONTEXT — Речення в контексті редакторської правки](docs/spec-sections/EDIT-SENTENCE-CONTEXT.md)
 - [BUDGET-LAST-CALL — Вартість останнього виклику в бюджеті](docs/spec-sections/BUDGET-LAST-CALL.md)
+- [BUDGET-HISTORY — Історія викликів за сценами](docs/spec-sections/BUDGET-HISTORY.md)
 - [EDIT-NO-CHANGES — Відсутність модельних правок не є прийнятною пропозицією](docs/spec-sections/EDIT-NO-CHANGES.md)
 - [EDIT-LOOP — Багатопрохідна редактура з одним прийняттям](docs/spec-sections/EDIT-LOOP.md)
 - [EDIT-LOOP-STOP — Завершення та recovery](docs/spec-sections/EDIT-LOOP-STOP.md)

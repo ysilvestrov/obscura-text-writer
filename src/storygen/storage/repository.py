@@ -159,6 +159,10 @@ class Repository:
         from .billing_store import operation
         return operation(self, action, **data)
 
+    def billing_history(self, story_id):
+        from .billing_history import history
+        return history(self, story_id)
+
     def model_policy(self, action, **data):
         from .model_policy_store import operation
         return operation(self, action, **data)

@@ -1,6 +1,6 @@
 """Registry of model roles (MODEL-001). Every role list and role/stage map imports from here.
 
-`web/static/roles.js` mirrors ROLES, ROLE_STAGE, STAGE_ROLE and ROLE_STAGES for the browser; tests/test_roles.py keeps them equal.
+`web/static/roles.js` mirrors ROLES, ROLE_STAGE, STAGE_ROLE, ROLE_STAGES and ROLE_LABEL_KEYS for the browser; tests/test_roles.py keeps them equal.
 """
 
 ROLES = ('planner', 'writer', 'editor', 'memory', 'auditor', 'literary')
