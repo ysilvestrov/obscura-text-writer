@@ -86,10 +86,17 @@ class SeriesCalendar:
         elapsed = self.elapsed(story_id, 0)
         return elapsed if elapsed is not None and elapsed >= 0 else None
 
+    def book_end_elapsed(self, book: dict) -> int | None:
+        """Days from the last known moment of an earlier book to the scene; None when unknown, negative when it is later."""
+        return self._elapsed(book, book['end'])
+
+    def time_of(self, event):
+        """[book id, days from its start] of an inherited record, None for a record without a time (the world bible)."""
+        return self.times.get(event.event_id) or self.older.get(event.source_version_id, {}).get(event.event_id)
+
     def mark(self, event, language: str) -> str:
         """The mark of an inherited record with a trailing space; '' for a record without a time (the world bible)."""
-        time = self.times.get(event.event_id) or self.older.get(event.source_version_id, {}).get(event.event_id)
-        return self.time_mark(time, language)
+        return self.time_mark(self.time_of(event), language)
 
     def time_mark(self, time, language: str, *, ahead: bool = False) -> str:
         """`ahead`: a record of the future of a prequel; any other record later than the scene shows only its book."""
@@ -169,6 +176,51 @@ def days_before(reader, story, scenes, scene, story_ids) -> dict[str, tuple[int 
         return None if elapsed is None else max(0, -elapsed)
     ends = {id: book['end'] for id, book in calendar.calendar['books'].items()}
     return {id: (ahead(calendar.elapsed(id, 0)), ahead(calendar.elapsed(id, ends.get(id)))) for id in story_ids}
+
+
+@dataclass(frozen=True)
+class SeriesGap:
+    """How long before a hero's first scene in this book their inherited states were last true (#707)."""
+    number: int
+    days: int
+    at_least: bool  # the scene has no known day and is not the first one, so `days` counts to the start of the book
+
+
+def series_gap(reader, story, scenes, scene, character_id, journal, hidden=()) -> SeriesGap | None:
+    """The days from the end of the earlier book the core states of the character come from to the scene, for their
+    first scene in this book; the nearest book decides. None without such states, when any of their books has no known
+    time, or when less than a day passed. `journal`: the memory the scene extends; `hidden`: claims the request omits."""
+    from ..storage.context_view import version_and_stale
+    from .journal import replay_memory
+    from .series_start import SERIES_START_KIND
+    from .story_time import comparison_scene
+    if is_flashback(scene) or character_id not in scene.character_ids or comparison_scene(scenes, scene, character_id, story):
+        return None
+    snapshots = [id for id in journal.source_prose_ids if version_and_stale(reader, id)[0].kind == SERIES_START_KIND]
+    states = [e for e in replay_memory(journal).values()
+              if e.slot and e.character_ids == [character_id] and e.source_version_id in snapshots and e.claim_id not in hidden]
+    calendar = read_calendar(reader, story, scenes, scene, snapshots) if states else None
+    if calendar is None:
+        return None
+    at_least = False
+    if calendar.offset is None:
+        at_least = first_scene(scenes).id != scene.id
+        calendar = replace(calendar, offset=0)
+    found = []
+    for id in {(calendar.time_of(e) or [None])[0] for e in states}:
+        book = calendar.calendar['books'].get(id)
+        elapsed = calendar.book_end_elapsed(book) if book and book['number'] is not None else None
+        if elapsed is None:
+            return None
+        found.append((elapsed, -book['number']))
+    days_passed, number = min(found)
+    return SeriesGap(-number, days_passed, at_least) if days_passed >= 1 else None
+
+
+def gap_text(gap: SeriesGap, language: str) -> str:
+    from ..generation.context_labels import label
+    text = '~' + distance_text(gap.days, language)
+    return label('series_at_least', language, distance=text) if gap.at_least else text
 
 
 def age_distances(reader, story, scenes, scene, cards) -> dict[str, tuple[int | None, int | None]]:

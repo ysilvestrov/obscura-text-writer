@@ -131,7 +131,8 @@ def _select_memory_section(selector,sections,measured,measure,fits,settings):
 
 
 def make_context(repo,story,scene,stage,settings,sections,refs,fragments=None,accepted_prose_ids=(),memory_metrics=None,context_warnings=None,memory_provenance=(),accepted_memory_ids=(),memory_selector=None,memory_narrower=None,rating_guard=True,accepted_journal=None):
-    """`accepted_journal`: the previous memory of a consented prose edit, for the same-day selectors of the snapshot.
+    """`accepted_journal`: the previous memory the snapshot reads instead of the current one: of a consented prose edit (the
+    same-day selectors) and of the memory stage (the moment of a scene after an earlier book).
     `rating_guard=False` is for a context no model receives (IMPORT-DOCX proposal): no `enforce_rating`, and no note
     about what the Stylist does in an outline-mode scene."""
     if hasattr(repo, 'context_view'):
@@ -340,14 +341,24 @@ def source_days(story,scenes,scene):
     return {s.position+1:day_key(s) for s in previous_scenes(story,scenes,scene)}
 
 
-def writer_day_change(scene,scenes,tracked,names,language,story=None):
+def writer_day_change(scene,scenes,tracked,names,language,story=None,*,reader=None,journal=None,hidden=(),forwarded=()):
     """«ЗМІНИВСЯ ДЕНЬ» for the writing stages: tracked characters in the scene's cast whose day differs from their last scene
-    (the same day_change as the memory stage); None when there is none."""
+    (the same day_change as the memory stage), or whose states come from an earlier book of the series (series_gap over
+    `journal`, without the claims the author turned off); None when there is none."""
+    from ..memory.forwarding import effective_hidden
+    from ..memory.series_calendar import gap_text, series_gap
     from ..memory.story_time import comparison_scene, day_change, day_key, day_label, is_flashback
     if is_flashback(scene):return None
-    notes=[label('writer_day_changed',language,before=day_label(day_key(comparison_scene(scenes,scene,cid,story)),language),
-        after=day_label(day_key(scene),language),name=names.get(cid) or label('memory_protagonist',language))
-        for cid in tracked if cid in scene.character_ids and day_change(scenes,scene,cid,story)]
+    unseen=effective_hidden(journal,hidden,forwarded=forwarded) if journal else ()
+    notes=[]
+    for cid in tracked:
+        if cid not in scene.character_ids:continue
+        name=names.get(cid) or label('memory_protagonist',language)
+        if day_change(scenes,scene,cid,story):
+            notes.append(label('writer_day_changed',language,before=day_label(day_key(comparison_scene(scenes,scene,cid,story)),language),
+                after=day_label(day_key(scene),language),name=name))
+        elif journal and (gap:=series_gap(reader,story,scenes,scene,cid,journal,unseen)):
+            notes.append(label('writer_series_gap',language,number=gap.number,distance=gap_text(gap,language),name=name))
     return '\n\n'.join(notes) or None
 
 
@@ -459,7 +470,7 @@ def build_context(repo,scene_id: str,stage: str,settings: RoleSettings,*,editor_
         from .memory_request import memory_stage_parts
         parts=memory_stage_parts(repo,story,scene,scenes,past,wire=wire)
         return make_context(repo,story,scene,stage,settings,parts.sections,refs,parts.fragments,accepted_prose_ids=expected,**reuse,
-            memory_metrics=parts.metrics,memory_narrower=parts.narrower)
+            memory_metrics=parts.metrics,memory_narrower=parts.narrower,accepted_journal=past)
     if stage=='edit' and settings.edit_mode in {'patches','diff'}:
         from .evidence import render_fragments
         draft_id=editor_source_id or scene.heads.get('draft')
@@ -545,7 +556,7 @@ def build_context(repo,scene_id: str,stage: str,settings: RoleSettings,*,editor_
     no_memory=projection.metrics.get('projection_version')=='flashback-none'
     if not no_memory:sections.append(memory_header+projection.text)
     # A section of its own after the memory: MEMORY-SELECT replaces only sections[memory_index].
-    day_note=writer_day_change(scene,scenes,tracked,names,language,story)
+    day_note=writer_day_change(scene,scenes,tracked,names,language,story,reader=repo,journal=past,hidden=hidden,forwarded=forwarded)
     if day_note:sections.append(day_note)
     # STORY-TIME «Минуле інших арок»: nothing at all without visible foreign flashbacks (the request stays the same).
     from ..memory.flashbacks import foreign_flashbacks, foreign_section

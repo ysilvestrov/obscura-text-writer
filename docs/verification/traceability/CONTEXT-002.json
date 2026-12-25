@@ -86,6 +86,29 @@
         "tests/generation/test_clothing_same_day.py::test_snapshot_without_the_new_selectors_stays_fresh",
         "tests/generation/test_clothing_same_day.py::test_mcp_draft_goes_stale_when_the_source_scene_changes_day"
       ]
+    },
+    {
+      "id": "CONTEXT-002-S09",
+      "requirement": "CONTEXT-002",
+      "scope": "Проміжок від кінця попередньої книги серії та його межі; текст двома мовами в усіх етапах письма й MCP. Не перевіряє, чи модель послухається.",
+      "tests": [
+        "tests/series/test_series_day_change.py::test_the_distance_is_counted_from_the_end_of_the_book_of_the_state",
+        "tests/series/test_series_day_change.py::test_one_day_is_enough_and_the_same_day_is_none",
+        "tests/series/test_series_day_change.py::test_the_nearest_book_decides_for_every_state",
+        "tests/series/test_series_day_change.py::test_an_unknown_time_gives_no_distance",
+        "tests/series/test_series_day_change.py::test_a_snapshot_without_the_calendar_gives_no_distance",
+        "tests/series/test_series_day_change.py::test_a_book_without_a_number_gives_no_distance",
+        "tests/series/test_series_day_change.py::test_an_undated_first_scene_is_the_start_of_the_book",
+        "tests/series/test_series_day_change.py::test_a_hero_who_comes_first_in_a_later_scene",
+        "tests/series/test_series_day_change.py::test_a_hero_already_in_the_book_gets_no_distance",
+        "tests/series/test_series_day_change.py::test_hidden_states_do_not_count",
+        "tests/series/test_series_day_change.py::test_a_state_from_the_older_snapshot_keeps_its_book",
+        "tests/series/test_series_day_change.py::test_the_writing_requests_have_the_section_after_the_memory",
+        "tests/series/test_series_day_change.py::test_the_writing_section_in_english",
+        "tests/series/test_series_day_change.py::test_a_chat_reads_the_section",
+        "tests/series/test_series_day_change.py::test_the_section_goes_with_the_hidden_states",
+        "tests/series/test_series_day_change.py::test_every_tracked_hero_has_a_section_of_their_own"
+      ]
     }
   ]
 }

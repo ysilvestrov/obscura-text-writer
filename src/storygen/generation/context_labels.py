@@ -24,6 +24,16 @@ LABELS: dict[str, dict[str, str]] = {
                                  'Одяг, речі при собі й тілесний стан у «ЯДРО СТАНУ» — з попереднього дня й можуть бути вже не чинні.',
                            'en': 'DAY CHANGED: {before} → {after} ({name})\n'
                                  'Clothing, items carried and bodily state in "CORE STATE" are from the previous day and may no longer hold.'},
+    # #707: the first scene of a hero in a book of a series; the states come from the end of an earlier book.
+    'series_gap': {'uk': 'ЗМІНИВСЯ ДЕНЬ: від кінця книги {number} минуло {distance} ({name})\n'
+                         'Одяг, речі при собі, місце, тілесний стан і товариство могли застаріти: якщо проза їх не підтверджує, познач unknown із причиною.',
+                   'en': 'DAY CHANGED: {distance} have passed since the end of book {number} ({name})\n'
+                         'Clothing, items carried, location, bodily state and company may be out of date: if the prose does not confirm them, mark them unknown with a reason.'},
+    'writer_series_gap': {'uk': 'ЗМІНИВСЯ ДЕНЬ: від кінця книги {number} минуло {distance} ({name})\n'
+                                'Одяг, речі при собі, місце, тілесний стан і товариство у «ЯДРО СТАНУ» — з попередньої книги серії й можуть бути вже не чинні.',
+                          'en': 'DAY CHANGED: {distance} have passed since the end of book {number} ({name})\n'
+                                'Clothing, items carried, location, bodily state and company in "CORE STATE" are from an earlier book of the series and may no longer hold.'},
+    'series_at_least': {'uk': 'щонайменше {distance}', 'en': 'at least {distance}'},
     'scene_locations': {'uk': 'ЛОКАЦІЇ СЦЕНИ', 'en': 'SCENE LOCATIONS'},
     # LOCATION-ENTRIES: the closing line when entries do not fit the limit of the scene locations section.
     'location_entries_more': {'uk': '…ще {count} (сторінка «Локації»)', 'en': '…{count} more (Locations page)'},

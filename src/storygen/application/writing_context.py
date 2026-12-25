@@ -10,7 +10,7 @@ from ..rating.levels import effective_rating
 def _content(view,story,scene,writer) -> dict:
     scenes=view.list_scenes(story.id)
     characters,character_warnings,_=character_material(view,story,scene)
-    *_,tracked,names,projection=memory_projection(view,story,scene,scenes,story.language)
+    past,_,hidden,forwarded,tracked,names,projection=memory_projection(view,story,scene,scenes,story.language)
     from ..generation.context import writer_day_change
     plan=view.read_text(scene.heads['plan']) if scene.heads.get('plan') else scene.beats
     brief=view.read_text(scene.heads['brief']) if scene.heads.get('brief') else None
@@ -31,7 +31,8 @@ def _content(view,story,scene,writer) -> dict:
             for path,entries in kept_rows(scene_entry_rows(view,scene))]
     return {'instructions':instructions,'instructions_error':instructions_error,'story_id':story.id,'scene_id':scene.id,'title':scene.title,'position':scene.position,'scene_count':len(scenes),
             'plan':plan,'brief':brief,'characters':characters,'character_warnings':list(character_warnings),'memory':projection.text,
-            'day_change':writer_day_change(scene,scenes,tracked,names,story.language,story),
+            'day_change':writer_day_change(scene,scenes,tracked,names,story.language,story,
+                reader=view,journal=past,hidden=hidden,forwarded=forwarded),
             'rating':rating.model_dump() if rating else None,'language':scene.prose_language or story.language,
             'story_language':story.language,'target_words':scene.target_words,
             # SCENE-NARRATOR: only a scene with a narrator override (or a narrator problem) has the fields.

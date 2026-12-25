@@ -249,6 +249,16 @@
         "tests/memory/test_missing_thread_decisions.py::test_another_author_edit_keeps_the_silent_thread_open",
         "tests/memory/test_missing_thread_decisions.py::test_a_chat_answer_silent_about_threads_is_accepted_with_the_warning"
       ]
+    },
+    {
+      "id": "MEMORY-002-S25",
+      "requirement": "MEMORY-002",
+      "scope": "Секція межі книг і `day_change` у межах запиту пам’яті, зі звуженим каталогом і в проході фактів; без героя запит незмінний.",
+      "tests": [
+        "tests/series/test_series_day_change.py::test_the_memory_request_has_the_section_and_the_signal",
+        "tests/series/test_series_day_change.py::test_the_narrowed_catalog_keeps_the_section",
+        "tests/series/test_series_day_change.py::test_the_facts_pass_has_the_section"
+      ]
     }
   ]
 }
