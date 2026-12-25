@@ -11,7 +11,7 @@ for(const kind of ['memory','evaluation','brief'])assert.ok(module.acceptanceRea
 for(const kind of ['draft','manual','edited'])assert.equal(module.acceptanceReason(state,{...draft,kind}),'');
 let posted,accepted=0,fail=false;const notices=[];
 const preview={version_id:'v',expected_revision:3,preview_fingerprint:'shown-state',text:'Збережений текст',changes:[{reason:'selector_changed',expected:'A',current:'B'}]};
-const api=async(url,options)=>{if(!options)return preview;posted=JSON.parse(options.body);if(fail)throw new Error('409: джерела змінено');return {scene:{id:'s',revision:4}}};
+const api=async(url,options)=>{if(!options)return preview;posted=JSON.parse(options.body);if(fail)throw new Error('Редактор змінився. Відкрийте перегляд прийняття заново');return {scene:{id:'s',revision:4}}};
 const panel=new Element();
 const options={state,ref:draft,api,json:(method,body)=>({method,body:JSON.stringify(body)}),panel,notice:(...args)=>notices.push(args),onAccepted:async()=>{accepted++}};
 let view=await module.openAcceptance(options);
@@ -19,7 +19,14 @@ assert.equal(view.text.textContent,preview.text);
 state.dirty=true;for(const fn of handlers)fn();assert.equal(view.commit.disabled,true);
 await view.commit.onclick();assert.equal(posted,undefined);assert.equal(accepted,0);
 state.dirty=false;for(const fn of handlers)fn();
-fail=true;await view.commit.onclick();assert.equal(accepted,0);assert.equal(state.scene.revision,3);assert.ok(notices.at(-1)[0].includes('409'));
+fail=true;await view.commit.onclick();assert.equal(accepted,0);assert.equal(state.scene.revision,3);
+// R24-LOCALE-S02 (#721): the refusal is translated before the hint is added, and the shown notice follows the language.
+const {setLocale}=await import(pathToFileURL(root+'/src/storygen/web/static/i18n.js'));
+const [refusal,kind]=notices.at(-1);
+assert.equal(kind,'error');
+assert.equal(String(refusal),'Редактор змінився. Відкрийте перегляд прийняття заново Відкрийте перегляд заново.');
+setLocale('en');assert.equal(String(refusal),'The editor has changed. Reopen the acceptance preview Reopen the preview.');
+setLocale('uk');
 view=await module.openAcceptance(options);fail=false;await view.commit.onclick();
 assert.equal(posted.preview_fingerprint,'shown-state');assert.equal(posted.expected_revision,3);assert.equal(accepted,1);
 console.log('acceptance UI regressions passed');
