@@ -40,6 +40,28 @@
         "procedure": "docs/verification/manual.md#characters-find",
         "reason": "Фільтр, фокус, підказки й перевірка форми потребують браузера; автоматизована процедура Playwright."
       }
+    },
+    {
+      "id": "CHARACTER-TIME-S05",
+      "requirement": "CHARACTER-TIME",
+      "scope": "Успадковані картки поза планом: склад, оповідач, протагоніст арки, кошик, книга без складу, тезки; правило сховування на сторінці; банер попереджень; чат без нових полів.",
+      "tests": [
+        "tests/characters/test_outside_plan.py::test_only_inherited_cards_outside_every_cast_are_listed_in_card_order",
+        "tests/characters/test_outside_plan.py::test_a_book_without_a_cast_lists_nothing",
+        "tests/characters/test_outside_plan.py::test_a_scene_in_the_trash_does_not_count",
+        "tests/characters/test_outside_plan.py::test_the_narrator_of_the_field_is_in_the_plan",
+        "tests/characters/test_outside_plan.py::test_the_narrator_line_of_the_plan_wins_over_the_field",
+        "tests/characters/test_outside_plan.py::test_the_protagonist_of_an_arc_is_in_the_plan",
+        "tests/characters/test_outside_plan.py::test_a_card_with_an_ambiguous_name_is_not_listed",
+        "tests/characters/test_outside_plan.py::test_unmarked_cards_keep_their_order",
+        "tests/characters/test_outside_plan.py::test_the_page_gets_the_lists_on_load_and_on_save",
+        "tests/mcp/test_bridge_characters.py::test_the_chat_gets_no_page_fields",
+        "tests/web/test_characters_find.py::test_which_cards_the_page_hides_and_which_share_a_name"
+      ],
+      "manual": {
+        "procedure": "docs/verification/manual.md#characters-outside",
+        "reason": "Перемикач, банер, фокус і геометрія потребують браузера; автоматизована процедура Playwright."
+      }
     }
   ]
 }

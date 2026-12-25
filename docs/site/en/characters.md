@@ -12,6 +12,10 @@ After you save changed cards, Obscura asks: “Cards changed: … Mark the depen
 
 The **Find a character** field next to the buttons keeps only the cards whose title or [other name](#other-names) contains the text you type, and shows how many cards are visible. Enter or picking a name from the suggestions moves to that card and puts the cursor in its name field. Cards are only hidden: your edits are kept, and **Save details** saves every card. If a hidden card has an empty required field, the filter is cleared so you can see it. **Add character** clears the filter too.
 
+In a book of a [series](series.md), cards of earlier books that the plan of this book does not mention are hidden at first: the character is in no scene’s cast, is not a narrator and is not the main character of an arc. **Show characters of earlier books outside the plan** shows them while the page is open; the number beside it tells how many there are. A card with a detail you added yourself is never hidden. **Find a character** finds hidden cards too.
+
+A warning, for example about unmarked details, stays under the buttons while you edit. Press a name in it to go to the card. If two cards have the same name, an identifier appears under the name: put it in the participants line of the plan instead of the name to point to that card.
+
 ## Character and place search in the prose
 
 If the book is already written, for example [imported from a manuscript](manuscript-import.md), you do not have to write the cards by hand: the Archivist role model reads the prose and proposes them, together with the places of scenes whose plan has no `Location:` line. The **Character and place search in the prose** section is shown once some scene has prose.

@@ -14,6 +14,8 @@
   --success: #31634C;
   --error: #A12E36;
   --warning: #86520D;
+  --warning-soft: #FCF3E9;
+  --warning-border: #F2CFA8;
   --unsaved-dot: #D97706;
   --info: #345A75;
   --notice-text: #FFFFFF;
@@ -43,6 +45,8 @@
   --success: #90BEA4;
   --error: #EF9DA4;
   --warning: #E8BA77;
+  --warning-soft: #2B2117;
+  --warning-border: #5C431F;
   --unsaved-dot: #F59E0B;
   --info: #A8C6DF;
 }

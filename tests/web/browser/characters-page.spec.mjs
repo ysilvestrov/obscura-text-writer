@@ -97,17 +97,18 @@ test('unmarked warning names the character and follows the interface language on
   expect((await request.patch(`/api/scenes/${f.scene_id}`,{data:{story_id:f.story_id,expected_revision:scene.revision,character_ids:[cards.at(-1).id]}})).ok()).toBeTruthy();
   await page.goto(`/stories/${f.story_id}/characters`);
   await page.locator('[data-ui-locale="en"]').click();
-  const status=page.locator('#characters-status');
-  await expect(status).toHaveText(EN);
+  const warning=page.locator('#characters-warning');
+  await expect(warning).toHaveText(EN);
+  await expect(page.locator('#characters-status')).toHaveText('Saved details');
   await page.locator('[data-ui-locale="uk"]').click();
-  await expect(status).toHaveText(UK);
+  await expect(warning).toHaveText(UK);
   await page.locator('[data-ui-locale="en"]').click();
   await page.locator('#characters-preview').click();
   const info=page.locator('#characters-preview + [role="status"]');
   await expect(info).toHaveText('Future details excluded: 0. '+EN);
   await page.locator('[data-ui-locale="uk"]').click();
   await expect(info).toHaveText('Виключено майбутніх відомостей: 0. '+UK);
-  await expect(status).toHaveText(UK);
+  await expect(warning).toHaveText(UK);
 });
 
 test('find a character filters cards, jumps and never loses edits',async({page,request})=>{
@@ -177,4 +178,104 @@ test('find a character filters cards, jumps and never loses edits',async({page,r
   await expect(groups).toHaveCount(4);
   await expect(groups.nth(3).locator('input').first()).toBeFocused();
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBeTruthy();
+});
+
+const detail=(text,availability='timeless')=>({id:null,text,origin:'author',sources:[],availability,available_from_scene_id:null});
+
+test('inherited cards outside the plan are hidden until the author wants them',async({page,request},testInfo)=>{
+  // CHARACTER-TIME-S05 (#714)
+  const {second_id}=await(await request.post('/test-series-cards-outside')).json(),url=`/stories/${second_id}/characters`;
+  await page.goto(url);
+  await page.locator('[data-ui-locale="uk"]').click();
+  const groups=page.locator('.character-editor fieldset'),visible=groups.filter({visible:true}),names=page.locator('.character-editor fieldset:not([hidden]) legend');
+  const box=page.locator('#characters-outside'),find=page.locator('#characters-find');
+  await expect(groups).toHaveCount(3);
+  await expect(names).toHaveText(['Герой A']);
+  await expect(page.locator('.characters-outside')).toHaveText('Показати персонажів попередніх книг поза планом (2)');
+  await box.check();
+  await expect(names).toHaveText(['Герой A','Марко немає в плані книги','Ніна немає в плані книги']);
+  await box.uncheck();
+  // The search looks through the hidden cards too, and an edited card stays after it.
+  await find.fill('марко');
+  await expect(names).toHaveText(['Марко немає в плані книги']);
+  await groups.nth(1).locator('input').fill('Марко К');
+  await find.fill('');
+  await expect(names).toHaveText(['Герой A','Марко К немає в плані книги']);
+  await expect(page.locator('.characters-outside')).toHaveText('Показати персонажів попередніх книг поза планом (1)');
+  // Saving keeps every card; the saved copy without a detail of the author's own is hidden again.
+  await page.locator('#characters-save').click();
+  await expect(page.locator('#characters-status')).toHaveText('Відомості збережено');
+  await expect(names).toHaveText(['Герой A']);
+  const saved=(await(await request.get(`/api${url}`)).json()).cards;
+  expect(saved.map(card=>card.name)).toEqual(['Герой A','Марко К','Ніна']);
+  // An empty required field of a hidden card brings the card back on Save.
+  await box.check();
+  await groups.nth(2).getByRole('button',{name:'Додати відомість'}).click();
+  await groups.nth(2).locator('textarea').fill('Лікарка');
+  await box.uncheck();
+  await expect(names).toHaveText(['Герой A','Ніна немає в плані книги']);
+  await find.fill('герой');
+  await groups.nth(2).locator('textarea').evaluate(el=>{el.value='';el.dispatchEvent(new Event('input',{bubbles:true}))});
+  await expect(names).toHaveText(['Герой A']);
+  await page.locator('#characters-save').click();
+  await expect(find).toHaveValue('');
+  await expect(names).toHaveText(['Герой A','Ніна немає в плані книги']);
+  // The choice is not remembered.
+  await box.check();
+  page.once('dialog',dialog=>dialog.accept());
+  await page.reload();
+  await expect(names).toHaveText(['Герой A']);
+  await expect(box).not.toBeChecked();
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBeTruthy();
+  await page.screenshot({path:testInfo.outputPath('outside.png'),fullPage:true});
+});
+
+test('inherited fields are rows and the blocks share both edges',async({page,request},testInfo)=>{
+  const {second_id}=await(await request.post('/test-series-cards-outside')).json();
+  await page.goto(`/stories/${second_id}/characters`);
+  await page.locator('[data-ui-locale="uk"]').click();
+  const card=page.locator('.character-editor fieldset').first(),rows=card.locator('.character-inherited');
+  await expect(card.locator('.character-layer')).toHaveText('З книги 1, станом на її початок');
+  await expect(card.locator('.character-layer-hint')).toHaveText('Щоб замінити поле, натисніть «Замінити» або допишіть нижче свою відомість із тією самою назвою.');
+  await expect(card.locator('.character-label')).toHaveText(['Вік','Характер']);
+  await expect(card.locator('.character-value')).toHaveText(['30',/^спокійний,\s+але впертий$/,'Живе біля моря.']);
+  await expect(rows.nth(2).getByRole('button')).toHaveCount(0);
+  const edges=await page.evaluate(()=>['.characters-tools','#characters-editor fieldset'].map(selector=>{const box=document.querySelector(selector).getBoundingClientRect();return [box.left,box.right]}));
+  expect(edges[0]).toEqual(edges[1]);
+  const middles=await page.evaluate(()=>['#characters-save','#characters-add','#characters-find'].map(selector=>document.querySelector(selector).getBoundingClientRect().height));
+  expect(middles).toEqual([42,42,42]);
+  await card.screenshot({path:testInfo.outputPath('rows.png')});
+});
+
+test('the warning stays while editing and its names lead to the cards',async({page,request})=>{
+  const story=await(await request.post('/api/stories',{data:{title:'Банер'}})).json(),url=`/api/stories/${story.id}/characters`;
+  const cards=[{id:null,name:'Анна',entries:[detail('Опис','unclassified')]},{id:null,name:'Борис',entries:[detail('Опис','unclassified')]},{id:null,name:'анна.',entries:[detail('Перший абзац.')]}];
+  const loaded=await(await request.get(url)).json();
+  const stored=await(await request.put(url,{data:{expected_revision:loaded.revision,cards}})).json();
+  await page.goto(`/stories/${story.id}/characters`);
+  await page.locator('[data-ui-locale="uk"]').click();
+  const warning=page.locator('#characters-warning'),groups=page.locator('.character-editor fieldset'),find=page.locator('#characters-find');
+  await expect(warning.locator('p').first()).toHaveText('Не розмічено відомості про персонажів: Анна, Борис. Через це текст сцени може містити спойлери.');
+  await expect(warning.locator('p')).toHaveCount(2);
+  // Only namesakes show the ID a plan can use.
+  await expect(groups.locator('.character-id:visible')).toHaveText([stored.cards[0].id,stored.cards[2].id].map(id=>`Ідентифікатор для складу сцен: ${id}`));
+  await groups.nth(2).locator('input').fill('Ганна');
+  await expect(groups.locator('.character-id:visible')).toHaveCount(0);
+  await expect(page.locator('#characters-status')).toHaveText('Незбережені відомості');
+  await expect(warning.locator('p')).toHaveCount(2);
+  // Splitting is offered only when there is something to split.
+  const split=groups.nth(2).getByRole('button',{name:'Розділити за абзацами'});
+  await expect(split).toHaveCount(0);
+  await groups.nth(2).locator('textarea').fill('Перший абзац.\n\nДругий абзац.');
+  await expect(split).toHaveCount(1);
+  await find.fill('ганна');
+  await expect(groups.nth(1)).toBeHidden();
+  await warning.getByRole('button',{name:'Борис'}).click();
+  await expect(find).toHaveValue('');
+  await expect(groups.nth(1).locator('input')).toBeFocused();
+  // A card removed but not saved yet is only a name.
+  await groups.nth(1).getByRole('button',{name:'Прибрати персонажа'}).click();
+  await expect(groups).toHaveCount(2);
+  await expect(warning.getByRole('button')).toHaveText(['Анна']);
+  await expect(warning.locator('p').first()).toContainText('Анна, Борис.');
 });

@@ -152,3 +152,9 @@ def test_dependent_scenes_need_the_authors_answer_and_only_yes_unchecks_them(tmp
         yes = update('Бібліотекарка з села.', confirm=True, mark_unchecked=True).structured_content
         assert yes['marked'] == 2
         assert {material_status(http, story.id, scene.id)['validity'] for scene in (first, second)} == {'unchecked'}
+
+
+@pytest.mark.req('CHARACTER-TIME')
+def test_the_chat_gets_no_page_fields(tmp_path):
+    _, _, server, story = story_with_cards(tmp_path)
+    assert list(read(server, story)) == ['story_id', 'revision', 'cards', 'scenes', 'warnings']
