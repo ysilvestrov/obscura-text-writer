@@ -104,3 +104,22 @@ test('the prose tab says what the memory model receives',async({page,request})=>
   await expect(details).toContainText(/receives: the prose of 1 scenes \(≈ 7 words\)|отримає: прозу 1 сцен \(≈ 7 слів\)/);
   await expect(details).toContainText(/only to an address on this computer|лише на адресу на цьому комп’ютері/);
 });
+
+// R24-LOCALE-S02 (#718): the model card keeps the material it was drawn for, so a hidden card does not stop the switch.
+for(const [mode,label] of [['review','Editing'],['memory','Memory']]){
+  test(`the language switches on the ${mode} tab opened after the draft`,async({page,request})=>{
+    const errors=[];page.on('pageerror',error=>errors.push(error.message));
+    const fixture=await(await request.post('/test-editor-no-changes')).json();
+    await page.goto(`/stories/${fixture.story_id}?scene=${fixture.scene_id}&material=draft`);
+    await page.locator('[data-ui-locale="uk"]').click();
+    await expect(page.locator('#workspace-telemetry')).toHaveText('local / synthetic-no-changes · до 5 викл.');
+    const tab=page.locator(`#mode-tabs [data-mode="${mode}"]`);
+    await tab.click();
+    await expect(tab).toHaveAttribute('aria-selected','true');
+    await expect(page.locator('#workspace-telemetry')).toBeHidden();
+    await page.locator('[data-ui-locale="en"]').click();
+    await expect(page.locator('[data-ui-locale="en"]')).toHaveAttribute('aria-pressed','true');
+    await expect(tab).toHaveAccessibleName(new RegExp(`^${label}: `));
+    expect(errors).toEqual([]);
+  });
+}

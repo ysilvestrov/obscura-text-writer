@@ -96,6 +96,7 @@
 3. У налаштуваннях змінити Writer/Editor без Save, перемкнути мову/роль/розділ; буфери й dirty мітки збережені. Перевірити Evaluator, пороги/checkbox labels, classifier, prompt text, бюджет і комплекти; поля авторських значень/ID незмінні.
 4. Перевірити бібліотеку, імпорт, персонажів/add/edit/delete, пам’ять/forwarding, trash, history/acceptance, publication/186 genres, export labels, помилку API й original diagnostics обома мовами. Не змінювати реальні твори й не викликати платні моделі.
 5. Desktop/mobile390 та клавіатура: вибір мови доступний, активний стан видимий, довгі підписи без overflow/перекриття. Перевірити браузерний console й screenshots обох мов на нейтральних прикладах.
+6. Відкрити чернетку, перейти на «Редактура», потім на «Пам’ять» і на кожній перемкнути мову: усі написи й позначка вибраної мови змінюються. Автоматично: `workspace-telemetry.spec.mjs`, `the language switches on the review tab opened after the draft` і `… on the memory tab …`.
 
 Наявність процедури не означає її виконання. Фактичні кроки/межі — у журналі R-24, автоматичні результати — через verify.py у STATUS.md.
 
