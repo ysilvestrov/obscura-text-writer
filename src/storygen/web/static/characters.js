@@ -5,6 +5,7 @@ import {returnLink} from './workspace-links.js';
 import {CharacterBuffer,cardMatches,findTarget} from './characters-state.js';
 import {offerInvalidation} from './link-invalidation.js';
 import {installCharacterExtract} from './character-extract.js';
+import {installUnmarkedHint} from './characters-unmarked.js';
 
 const host=document.querySelector('#characters-page');
 if(host){
@@ -12,7 +13,8 @@ if(host){
   const storyId=host.dataset.storyId,initialScene=new URLSearchParams(location.search).get('scene');
   document.querySelector('#characters-return').href=returnLink(storyId,location.search);
   const help=document.createElement('p');uiText(help,"textContent",()=>(t("m_e80514b7871e")));panel.append(help);
-  const form=document.createElement('form'),list=document.createElement('div'),status=document.createElement('p');status.setAttribute('role','status');status.id='characters-status';
+  const unmarked=installUnmarkedHint({storyId,onRefresh:refreshSnapshot});panel.append(unmarked.top);
+  const form=document.createElement('form'),list=document.createElement('div'),status=document.createElement('p');status.setAttribute('role','status');status.id='characters-status';status.tabIndex=-1;
   const tools=document.createElement('div');tools.className='actions characters-tools';
   const button=(text,fn)=>{const b=document.createElement('button');b.type='button';b.className='secondary';uiText(b,"textContent",()=>(text));b.onclick=fn;return b};
   const save=document.createElement('button');save.type='submit';save.id='characters-save';uiText(save,"textContent",()=>(t("m_62a3e0c3c375")));
@@ -27,15 +29,16 @@ if(host){
   const source=document.createElement('details'),sourceTitle=document.createElement('summary'),sourceText=document.createElement('pre');uiText(sourceTitle,"textContent",()=>(t("m_f617494aaf91")));sourceText.className='character-preview';source.append(sourceTitle,sourceText);panel.append(source);
   const previewLabel=document.createElement('label');uiText(previewLabel,"textContent",()=>(t("m_8f752c2d0363")));
   const previewScene=document.createElement('select');previewLabel.append(previewScene);
-  const preview=button(live(()=>(t("m_9476f44d3175"))),showPreview),previewInfo=document.createElement('p'),previewText=document.createElement('pre');preview.id='characters-preview';previewText.id='characters-preview-text';previewText.className='character-preview';previewInfo.setAttribute('role','status');panel.append(previewLabel,preview,previewInfo,previewText);
-  let metadata=null,previewBusy=false;
+  const preview=button(live(()=>(t("m_9476f44d3175"))),showPreview),previewInfo=document.createElement('p'),previewText=document.createElement('pre');preview.id='characters-preview';previewText.id='characters-preview-text';previewText.className='character-preview';previewInfo.setAttribute('role','status');panel.append(previewLabel,preview,previewInfo,unmarked.near,previewText);
+  let metadata=null,previewBusy=false,refreshing=false;
   const url=()=>`/api/stories/${storyId}/characters`;
   function update(){
-    save.disabled=buffer.saving||!buffer.dirty||buffer.revision===null;add.disabled=buffer.saving||buffer.revision===null;
-    reload.disabled=buffer.saving;preview.disabled=buffer.saving||previewBusy||!previewScene.value||buffer.revision===null;
-    list.querySelectorAll('fieldset').forEach(field=>field.disabled=buffer.saving);
+    const locked=buffer.saving||refreshing;
+    save.disabled=locked||!buffer.dirty||buffer.revision===null;add.disabled=locked||buffer.revision===null;
+    reload.disabled=locked;preview.disabled=locked||previewBusy||!previewScene.value||buffer.revision===null;
+    list.querySelectorAll('fieldset').forEach(field=>field.disabled=locked);
+    unmarked.sync(locked||previewBusy,buffer.dirty);
     extract?.syncAccept();
-
   }
   const cardGroups=()=>[...list.querySelectorAll(':scope > fieldset')];
   function applyFilter(){
@@ -176,14 +179,25 @@ if(host){
       for(const scene of data.scenes){const opt=document.createElement('option');opt.value=scene.id;uiText(opt,"textContent",()=>(`${scene.position+1}. ${scene.title}`));previewScene.append(opt)}
       if(data.scenes.some(s=>s.id===selected))previewScene.value=selected;else if(data.scenes.some(s=>s.id===initialScene))previewScene.value=initialScene;
       render();
+      await unmarked.read();
     }catch(error){uiText(status,"textContent",()=>(diagnostic(error.message)));notice(error.message,'error');update()}
   }
+  // SERIES-S23: a refresh changes these very cards, so the page is locked until they are read again — after a failure too,
+  // since the server may have refreshed and only its answer was lost.
+  async function refreshSnapshot(run){
+    const revision=buffer.revision;refreshing=true;update();
+    try{
+      await run();await load();
+      if(buffer.revision!==revision){uiText(previewText,"textContent",()=>(''));uiText(previewInfo,"textContent",()=>(t("m_733e7d9098f5")))}
+    }finally{refreshing=false;update()}
+    if(document.activeElement===document.body)(unmarked.refresh.offsetParent?unmarked.refresh:status).focus();
+  }
   form.onsubmit=async event=>{
-    event.preventDefault();if(!validate()||buffer.saving)return;
+    event.preventDefault();if(!validate()||buffer.saving||refreshing)return;
     const snapshot=buffer.beginSave(),previous=metadata?.cards||[];update();
     try{
       const data=await api(url(),json('PUT',{cards:snapshot.cards,expected_revision:snapshot.expected_revision}));
-      if(buffer.saved(data,snapshot)){metadata=data;source.hidden=!data.source;uiText(sourceText,"textContent",()=>(data.source?.text||''));uiText(status,"textContent",()=>(t("m_962885cd6c4c")));render();notice(msg("m_e83504ed5d8a"))}
+      if(buffer.saved(data,snapshot)){metadata=data;source.hidden=!data.source;uiText(sourceText,"textContent",()=>(data.source?.text||''));uiText(status,"textContent",()=>(t("m_962885cd6c4c")));render();void unmarked.read();notice(msg("m_e83504ed5d8a"))}
       else{uiText(status,"textContent",()=>(t("m_8542f3691e5d")));notice(status.textContent,'warning')}
       // VALID-LINKS rule (г): a removed card keeps the name it had before the save.
       const changedIds=data.changed_character_ids||[];
@@ -206,7 +220,7 @@ if(host){
   }
   previewScene.onchange=()=>{buffer.previewToken++;uiText(previewText,"textContent",()=>(''));uiText(previewInfo,"textContent",()=>(t("m_733e7d9098f5")))};
   // CHARACTER-EXTRACT (R-51): accepting a proposal writes the cards, so it waits for unsaved edits and reloads the cards after.
-  const extract=installCharacterExtract({storyId,api,json,notice,onAccepted:()=>load(true),isDirty:()=>buffer.dirty||buffer.saving});
+  const extract=installCharacterExtract({storyId,api,json,notice,onAccepted:()=>load(true),isDirty:()=>buffer.dirty||buffer.saving||refreshing});
   globalThis.addEventListener('beforeunload',event=>{if(buffer.dirty||buffer.saving){event.preventDefault();event.returnValue=''}});
   load();
 }

@@ -435,6 +435,18 @@
         "procedure": "docs/verification/manual.md#series-browser",
         "reason": "Закреслення, кнопку «Замінити» й розгортання списку перевіряє Playwright (series.spec.mjs), який не входить у pytest."
       }
+    },
+    {
+      "id": "SERIES-S23",
+      "requirement": "SERIES-001",
+      "scope": "Імена копій без шарів у стані серії до оновлення й порожній список після нього.",
+      "tests": [
+        "tests/series/test_series_card_layers.py::test_the_state_names_old_copies_until_the_refresh"
+      ],
+      "manual": {
+        "procedure": "docs/verification/manual.md#series-browser",
+        "reason": "Підказку, кнопку, блокування й перечитування на сторінці «Персонажі» перевіряє Playwright (series.spec.mjs), який не входить у pytest."
+      }
     }
   ]
 }

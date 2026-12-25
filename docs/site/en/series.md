@@ -70,7 +70,7 @@ Next to it is the **Update from the previous book** button. It is available for 
 - new cards of the previous book are added;
 - unaccepted drafts of later scenes become stale too if their places receive setting or memory from the previous book;
 - details copied from the previous book follow its cards, and yours stay. If the cards change, the briefs and unaccepted drafts of the whole book become stale;
-- cards copied by an older version of Obscura are split into the inherited part and your edits.
+- cards copied by an older version of Obscura are split into the inherited part and your edits. Until then, a field you add does not replace the old one in them; the “Characters” page names such cards and has the same button.
 
 For locations the update only adds. A detail you deleted or changed does not come back, and a new one appears next to the old ones: if the furniture was replaced in the previous book, delete the old detail yourself. Places merged in the previous book after the snapshot stay separate in this book if they were already copied: repeat the merge here. The message after the update says how many cards, details and conflicts were added and in how many scenes the setting changed. A place can hold up to 200 details; if not everything fits, Obscura names the place, and you can free some room and update the snapshot again.
 
