@@ -26,7 +26,7 @@ for(const key of Object.keys(catalogs.uk))for(const value of [catalogs.uk[key],c
 }
 diagnosticPatterns.sort((a,b)=>b.weight-a.weight);
 // Catalog parameters that hold another application diagnostic (a place in the editor DOCX, a scene's failure reason); as in localization.py.
-const nestedParams=key=>key.startsWith('editor_import.server.reader.at.')?['p0']:key==='editor_import.server.scene.not_imported'?['p1']:key==='memory_facts.server.skipped_reason'?['p0']:key==='place_setting.server.scene_warning'?['p1']:['generation.no_retry_tail','generation.retry_failed_tail','generation.original_kept','literary.server.too_large'].includes(key)?['p0']:[];
+const nestedParams=key=>key.startsWith('editor_import.server.reader.at.')?['p0']:key==='editor_import.server.scene.not_imported'?['p1']:key==='memory_facts.server.skipped_reason'?['p0']:key==='place_setting.server.scene_warning'?['p1']:['generation.no_retry_tail','generation.retry_failed_tail','generation.original_kept','literary.server.too_large'].includes(key)?['p0']:key==='editor.stopped_failed'?['p3']:[];
 // `{p0}: {p1}` keys, too short for the patterns: p0 is author text, p1 one of the listed exact diagnostics; as in localization.py.
 const suffixParams={'manuscript_import.server.scene_warning':['manuscript_import.server.long_paragraph','manuscript_import.server.does_not_fit']};
 function suffixed(text){

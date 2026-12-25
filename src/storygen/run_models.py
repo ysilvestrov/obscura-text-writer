@@ -15,12 +15,14 @@ def merge_warnings(existing: str | None,messages: list[str]) -> str | None:
 EDITOR_STOP_NAMES={'no_changes':'Стиліст не запропонував нових змін','limit':'Досягнуто ліміту проходів','cycle':'Виявлено повтор попереднього тексту',
     'pass_failed':'Цикл зупинено після невдалого проходу; показано результати успішних'}
 EDITS_ACCEPTED='Підсумкові правки прийнято.'
+EDITS_OFFERED='Запропоновано правок: '  # EDIT-LOOP-STOP-S06: the loop stopped with edits for the author
+NOTHING_TO_ACCEPT=' Прийняття недоступне; поточний текст не змінено.'  # ends the error of an empty Copyeditor reply
 
 
 def loop_status(warning: str | None,status: str) -> str | None:
     """MODEL-RETIREMENT-S02: the editor loop's status line replaces the previous one; other warnings stay."""
     # «Редактор не запропонував нових змін»: the status line before the role rename, still stored in older runs.
-    statuses=tuple(EDITOR_STOP_NAMES.values())+('Редактор не запропонував нових змін',EDITS_ACCEPTED)
+    statuses=tuple(EDITOR_STOP_NAMES.values())+('Редактор не запропонував нових змін',EDITS_ACCEPTED,EDITS_OFFERED)
     kept=[line for line in (warning or '').splitlines() if not line.startswith(statuses)]
     return merge_warnings('\n'.join(kept),[status])
 

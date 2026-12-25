@@ -229,7 +229,7 @@ def initialize(worker,run):
         worker._save(current)
 
 
-from ..run_models import EDITOR_STOP_NAMES as STOP_NAMES
+from ..run_models import EDITOR_STOP_NAMES as STOP_NAMES,EDITS_OFFERED,NOTHING_TO_ACCEPT
 
 
 def stop_after_failure(worker,run,attempt):
@@ -239,6 +239,22 @@ def stop_after_failure(worker,run,attempt):
         attempt_count=len(model_attempts(worker.repo,run)))
     worker._save(run)
     finish(worker,run,'pass_failed')
+
+
+def review_line(repo,run,summary,reason):
+    """EDIT-LOOP-STOP-S06: what waits for the author, counted as the review screen shows it (one checkbox a group), and the
+    completed passes; an interrupted or failed attempt spends the limit but is not a pass done."""
+    from ..rewrite_diff import RewriteDiff
+    from ..sentence_groups import sentence_groups
+    raw=summary.context['copyedit_proposal'];draft=repo.get_version(raw['draft_id'])
+    groups=sentence_groups(repo.read_text(draft.id),RewriteDiff.model_validate(raw['proposal']),draft.content_format)
+    passes=sum(a.state=='completed' for a in model_attempts(repo,run))
+    line=f"{EDITS_OFFERED}{len(groups)}. Зроблено проходів: {passes} із {run.request.edit_pass_limit}."
+    if reason=='pass_failed':
+        # An empty reply's error ends with «acceptance is unavailable», which is untrue here: earlier passes offer edits.
+        failure=(progress(run).get('failure_message') or 'Невдалий прохід Стиліста').removesuffix(NOTHING_TO_ACCEPT).rstrip('.')
+        line+=f' Наступний прохід не вдався: {failure}.'
+    return line
 
 
 def finish(worker,run,reason):
@@ -293,12 +309,10 @@ def finish(worker,run,reason):
             if usable and pause:current.state='paused'
             advance=bool(usable)
             if not usable:current.error='Стиліст не запропонував змін. Немає актуальної прийнятої прози з цим текстом; пам’ять не запускалася.'
-        stop=STOP_NAMES[reason]+f". Спроб: {data['attempt_count']} із {current.request.edit_pass_limit}."+(' Перегляньте спільні правки.' if summary else ' Сумарних змін немає; прийняття недоступне.')
+        stop=STOP_NAMES[reason]+f". Спроб: {data['attempt_count']} із {current.request.edit_pass_limit}. Сумарних змін немає; прийняття недоступне."
         if data.get('no_change_prose_version_id') and current.state!='cancelled':
             stop=STOP_NAMES['no_changes']+f". Спроб: {data['attempt_count']} із {current.request.edit_pass_limit}. Прозу збережено автоматично без змін."
-        if reason=='pass_failed':
-            count=sum(a.state=='completed' for a in model_attempts(repo,current))
-            stop+=f" Успішних проходів: {count}. Причина зупинки: {data.get('failure_message') or 'Невдалий прохід Стиліста'}."
+        if summary:stop=review_line(repo,current,summary,reason)
         if broken and not summary:
             stop+=' '+' '.join(broken)
         # The stop line of this loop replaces the previous loop's (one scene of «remaining» at a time); warnings of other

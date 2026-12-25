@@ -33,6 +33,10 @@ export function bookStopKeys(run,scenes,currentSceneId){
   const [why,go]=BOOK_STOPS[outcome],{scene,here}=stopSceneJump(run,scenes,currentSceneId);
   return scene?[why,here?'book_validation.see_panel':go]:[why];
 }
+// EDIT-LOOP-STOP-S06: a Copyeditor loop stopped with edits for the author; its status line says it all, without the state name.
+export function editorStopped(run){
+  return run?.state==='needs_review'&&!!(run.editor_loops?.[run.cursor]??run.editor_loop)?.proposal_attempt_id;
+}
 // VALID-UI-S07: on the stop scene itself the jump has nowhere to go: it stays visible (it names the scene of the stop),
 // but is inactive and secondary, so the panel's «Продовжити валідацію» is the only main action.
 // VALID-UI-S08: once nothing is left to check (`finishable`), there is no scene to go to: the row shows «Завершити валідацію».

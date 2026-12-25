@@ -42,7 +42,7 @@ def test_scene_pipeline_keeps_the_writer_warning_after_the_editor_finishes(tmp_p
     current = worker.get_run(run.id)
     assert current.state == 'needs_review', current.error
     assert 'Провайдер прибирає модель «writer» 01.12.2026; заміна: «glm-test». Змініть модель у налаштуваннях ролі.' in lines(current.warning)
-    assert sum('Спроб:' in line for line in lines(current.warning)) == 1
+    assert sum('Зроблено проходів:' in line for line in lines(current.warning)) == 1
 
 
 @pytest.mark.req('MODEL-RETIREMENT')

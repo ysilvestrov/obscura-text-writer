@@ -45,6 +45,11 @@ def forbidden_gateway(*args, **kwargs):
                 yield GenerationEvent(type='delta',text='{"edits":[]}')
                 yield GenerationEvent(type='terminal',finish_reason='stop')
                 return
+            if context.stage=='edit' and context.settings.provider.model=='synthetic-two-edits':
+                # The same answer on every pass: the first changes one word in each sentence, the second finds nothing.
+                yield GenerationEvent(type='delta',text='Лєра помітила **зорі**.\n\nВечір був _теплим_.')
+                yield GenerationEvent(type='terminal',finish_reason='stop')
+                return
             if context.stage=='edit' and context.settings.provider.model=='synthetic-prose-editor':
                 # The same answer on every pass: the first pass edits the text, the second finds nothing to change.
                 yield GenerationEvent(type='delta',text=EDITED_BEHIND_CARRY)
@@ -473,6 +478,14 @@ def main():
             from storygen.providers.models import RoleSettings,ProviderSettings
             fixture=make_fixture()
             save_role_settings(repo,fixture['story_id'],'editor',RoleSettings(provider=ProviderSettings(model='synthetic-no-changes'),edit_mode='patches'),repo.get_story(fixture['story_id']).revision)
+            return fixture
+
+        @app.post('/test-editor-edits')
+        def editor_edits():
+            from storygen.authoring.blueprints import save_role_settings
+            from storygen.providers.models import RoleSettings,ProviderSettings
+            fixture=make_fixture()
+            save_role_settings(repo,fixture['story_id'],'editor',RoleSettings(provider=ProviderSettings(model='synthetic-two-edits'),edit_mode='diff',edit_pass_limit=5),repo.get_story(fixture['story_id']).revision)
             return fixture
 
         @app.post('/test-editor-carry')
