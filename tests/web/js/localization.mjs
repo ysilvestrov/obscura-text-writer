@@ -128,17 +128,20 @@ assert.equal(diagnostic('Copyeditor error: JSON contains a duplicate key. The or
 console.log('Failed retry diagnostics passed');
 
 // RATING-002-S01 (#720): the rating block lists its reasons; the page translates each one, as the server does.
-const blocked=(reasons,uk)=>uk
-  ?`Генерацію заблоковано: сцена має рейтинг сексуального змісту 2, а ${reasons}. Допишіть у картку рядок «Вік: …» (число від 18 або «дорослий»), приберіть персонажа зі складу сцени або позначте сцену рейтингом «сексуальний зміст 0».`
-  :`Generation blocked: the scene has sexual content rating 2, and ${reasons}. Add an “Age: …” line to the card (a number from 18 or “adult”), remove the character from the scene cast, or mark the scene with the rating “sexual content 0”.`;
+const blockedUk=reasons=>`Генерацію заблоковано: сцена має рейтинг сексуального змісту 2, а ${reasons}. Допишіть у картку рядок «Вік: …» (число від 18 або «дорослий»), приберіть персонажа зі складу сцени або позначте сцену рейтингом «сексуальний зміст 0».`;
+const blockedEn=reasons=>`Generation blocked: the scene has sexual content rating 2, and ${reasons}. Add an “Age: …” line to the card (a number from 18 or “adult”), remove the character from the scene cast, or mark the scene with the rating “sexual content 0”.`;
 for(const [uk,en] of [
   ['персонаж «Bo» молодший за 18','character “Bo” is under 18'],
+  ['персонаж «A; character “B» молодший за 18','character “A; character “B” is under 18'],
+  ['персонаж «A; персонаж «B» молодший за 18','character “A; персонаж «B” is under 18'],
+  ['вік персонажа «Bo» записано в книзі 2, і календар серії не підтверджує, що під час цієї сцени персонаж уже дорослий: допишіть вік на час сцени; персонаж «Ія» не має вказаного віку',
+    'the age of character “Bo” is recorded in book 2, and the series calendar does not confirm that the character is already an adult in this scene: add the age at the time of the scene; character “Ія” has no age specified'],
   ['персонаж «Анна; Bo» молодший за 18; персонаж «Борис» не має вказаного віку','character “Анна; Bo” is under 18; character “Борис” has no age specified'],
   ['вік персонажа «Ія» указано лише у відомості, доступній від сцени 3 «Ранок; вечір» (перевірте «Першу сцену доступності»); персонаж «Bo» молодший за 18; і ще 2',
     'the age of character “Ія” is set only in an entry available from scene 3 “Ранок; вечір” (check “First available scene”); character “Bo” is under 18; and 2 more'],
 ]){
-  setLocale('en');assert.equal(diagnostic(blocked(uk,true)),blocked(en,false));
-  setLocale('uk');assert.equal(diagnostic(blocked(en,false)),blocked(uk,true));
+  setLocale('en');assert.equal(diagnostic(blockedUk(uk)),blockedEn(en));
+  setLocale('uk');assert.equal(diagnostic(blockedEn(en)),blockedUk(uk));
 }
 // LINK-FIX: the reason why the rewrite did not start is a diagnostic too.
 setLocale('en');
