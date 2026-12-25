@@ -1,6 +1,6 @@
 # Підказка про неподілені картки — план
 
-> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
+> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [x]`) syntax for tracking.
 
 **Goal:** сторінка «Персонажі» називає старі копії карток і дає оновити знімок на місці (#706).
 
@@ -31,11 +31,11 @@
 
 **Interfaces:** `shortNames(names: string[]) -> string` у `characters-state.js`; `installUnmarkedHint({storyId, buffer, lock, reload}) -> {top, near, read(), sync(busy)}`.
 
-- [ ] Тести 1–7 зі специфікації й `shortNames` для одного, п'яти й шести імен; червоні, бо підказки немає.
-- [ ] Реалізація; зелені; знімок екрана на desktop і mobile; коміт.
+- [x] Тести 1–7 зі специфікації й `shortNames` для одного, п'яти й шести імен; червоні, бо підказки немає.
+- [x] Реалізація; зелені; знімок екрана на desktop і mobile; коміт.
 
 ### Task 2: Специфікація й довідка
 
 **Files:** Modify `docs/spec-sections/SERIES-001.md`, `docs/verification/traceability/SERIES-001.json`, `docs/verification/manual.md`, `docs/site/{uk,en}/series.md`.
 
-- [ ] SERIES-S23, речення в «Стан і оновлення», матриця, ручна процедура, довідка обома мовами, `check_site.py --rehash series`, `check_docs.py`; коміт.
+- [x] SERIES-S23, речення в «Стан і оновлення», матриця, ручна процедура, довідка обома мовами, `check_site.py --rehash series`, `check_docs.py`; коміт.

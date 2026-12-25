@@ -16,8 +16,9 @@ assert.equal(findTarget(cards,'анн'),0);
 assert.equal(findTarget(cards,'бос'),2);
 assert.equal(findTarget(cards,'ніхто'),-1);
 assert.equal(findTarget([card('Bob Sr'),card('Host','Other names: A\u{1F600}, Bob')],'Bob'),1);
+assert.equal(shortNames([]),'');
 assert.equal(shortNames(['А']),'А');
 assert.equal(shortNames(['А','Б','В','Г','Ґ']),'А, Б, В, Г, Ґ');
-assert.equal(shortNames(['А','Б','В','Г','Ґ','Д','Е']),'А, Б, В, Г, Ґ, +2');
+assert.equal(shortNames(['А','Б','В','Г','Ґ','Д']),'А, Б, В, Г, Ґ, +1');
 // Parity with characters/names.py: the cases come from the Python test as JSON.
 if(process.argv[3])console.log(JSON.stringify(JSON.parse(process.argv[3]).map(item=>cardNames(item))));
