@@ -103,6 +103,8 @@ The anchor is a book of the series with a smaller number that is already on the 
 
 From this axis the models learn how long ago the events of earlier books happened. The request of every scene has a “Series calendar” block: when, relative to the scene, each book the memory comes from began and ended. Every record of an earlier book has a mark such as “[book 1, ~2 yr 4 mo ago]”. The block asks to name a period only when the scene needs it and not to invent another.
 
+The protagonist comes into a new book in the clothes, with the things and in the place of the end of the previous one. If at least a day has passed since then, their first scene gets the note “DAY CHANGED: ~1 yr 10 mo have passed since the end of book 1”: the Plotter, the Scribe and a chat see that this state may no longer hold, and the Archivist does not carry over what the prose does not confirm. There is no note when the book continues the previous one on the same day or when the end of that book is unknown: its last scene must have a `Start:` line.
+
 - **Where the time comes from.** From the `Start` of the books and the `Start:` lines in the scene plans. A book begins with its first scene that is not a flashback, whatever mark that scene has.
 - **Precision.** The periods are approximate: a month has the average length, and “month 3” counts as three months.
 - **When the time is unknown.** A scene without a mark, a mark Obscura does not recognise (“week 2”, for example), a mark without a year when the book’s first scene has one, or a book off the axis gives “time unknown”.

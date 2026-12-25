@@ -339,7 +339,8 @@
       "requirement": "MCP-BRIDGE",
       "scope": "Поле day_change у writing-context і селектори дня в MCP-чернетці, без них у ручній. Перевірка зазначеного сценарію.",
       "tests": [
-        "tests/generation/test_writer_day_change.py::test_mcp_writing_context_has_day_change_and_external_draft_selectors"
+        "tests/generation/test_writer_day_change.py::test_mcp_writing_context_has_day_change_and_external_draft_selectors",
+        "tests/series/test_series_day_change.py::test_a_chat_reads_the_section"
       ]
     },
     {

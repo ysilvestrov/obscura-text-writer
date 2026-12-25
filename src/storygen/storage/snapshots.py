@@ -45,8 +45,8 @@ def build_dependency_snapshot(
     input_refs: list[str],
     journal=None,
 ) -> DependencySnapshot:
-    """`journal`: the previous memory the request was built on when the author consented to it (EDITOR-CARRY); without it the
-    same-day selectors read the memory themselves."""
+    """`journal`: the previous memory the request was built on: of the memory stage, or when the author consented to it
+    (EDITOR-CARRY); without it the same-day selectors read the memory themselves."""
     story = view.get_story(view.story.id)
     scene = view.get_scene(scene_id) if scene_id else None
     scenes = view.list_scenes(story.id)
@@ -75,6 +75,7 @@ def build_dependency_snapshot(
             select('scene',scene.id,'location_ids',list(scene.location_ids))
             memory_core_selectors(view,story,scene,scenes,select)
             character_names_selector(view,story,scene,scenes,select)
+            series_gap_selector(view,story,scene,scenes,select,journal)
         prefix = previous_scenes(story, scenes, scene) + [scene]
         order = [s.id for s in prefix]
         select('order', scene.id, 'prefix', order)
@@ -271,6 +272,17 @@ def character_names_selector(view,story,scene,scenes,select):
     plain={card.id:card.name for card in core_cards(view,story)}
     if any(names!=plain.get(id) for id,names in value.items()):
         select('scene',scene.id,'character_names',value)
+
+
+def series_gap_selector(view,story,scene,scenes,select,journal):
+    """#707: the memory request tells how long ago an earlier book ended, so the moment of the scene is its input. Written
+    only with that section, so other snapshots stay byte for byte the same; `journal`: the memory the request extends."""
+    from ..memory.series_calendar import series_gap, series_moment
+    from ..memory.story_time import is_flashback
+    if journal is None or is_flashback(scene) or story.series_bible:return
+    from ..book.protagonists import scene_tracked
+    if any(series_gap(view,story,scenes,scene,hero,journal) for hero in scene_tracked(story,core_cards(view,story),scenes,scene)):
+        select('scene',scene.id,'series_moment',series_moment(view,story,scenes,scene)[1])
 
 
 def same_day_selectors(view,story,scene,scenes,select,selectors,journal=None):

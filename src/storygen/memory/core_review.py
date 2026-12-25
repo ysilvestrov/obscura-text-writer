@@ -106,7 +106,10 @@ def core_review(repo, scene_id: str, locale: str = 'uk') -> dict:
     if bounds:
         signal=bounds.get('day_change')
         changed=any(signal.values()) if isinstance(signal,dict) else bool(signal)
-    else:changed=any(day_change(scenes,scene,cid,view.get_story(scene.story_id)) for cid in tracked)
+    else:
+        from .series_calendar import series_gap
+        story=view.get_story(scene.story_id)
+        changed=any(day_change(scenes,scene,cid,story) or series_gap(view,story,scenes,scene,cid,before) for cid in tracked)
     result.update(has_wire=wire is not None,day_change=changed,
         confirmation=ref.memory_confirmation.model_dump() if ref.memory_confirmation else None)
     old_slots,new_slots=_slots(old_active),_slots(new_active)

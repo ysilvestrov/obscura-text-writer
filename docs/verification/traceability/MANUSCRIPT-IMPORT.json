@@ -362,7 +362,8 @@
         "tests/generation/test_memory_sends.py::test_memory_build_preview_says_what_the_model_receives",
         "tests/generation/test_memory_sends.py::test_places_count_for_any_target_not_only_the_first_request",
         "tests/generation/test_memory_sends.py::test_bible_memory_request_maps_its_sections",
-        "tests/web/test_memory_build_ui.py::test_ui_keys_exist_in_both_languages"
+        "tests/web/test_memory_build_ui.py::test_ui_keys_exist_in_both_languages",
+        "tests/series/test_series_day_change.py::test_the_section_is_named_in_what_the_model_receives"
       ],
       "manual": {
         "procedure": "docs/verification/manual.md#memory-sends-browser",

@@ -310,7 +310,7 @@
     {
       "id": "SERIES-S17",
       "requirement": "SERIES-001",
-      "scope": "Позначки давності й блок календаря в усіх запитах; ланцюжок книг; майбутнє приквела; незмінний етап пам’яті.",
+      "scope": "Позначки давності й блок календаря в усіх запитах; ланцюжок книг; майбутнє приквела; етап пам’яті лише із секцією межі книг.",
       "tests": [
         "tests/series/test_series_calendar.py::test_the_snapshot_keeps_the_time_of_every_record_and_the_places_of_the_books",
         "tests/series/test_series_calendar.py::test_every_record_of_an_earlier_book_has_its_time",
@@ -322,7 +322,8 @@
         "tests/series/test_series_calendar.py::test_the_literary_editor_counts_from_the_scene_under_review",
         "tests/series/test_series_calendar.py::test_a_chat_reads_the_calendar",
         "tests/series/test_series_calendar.py::test_the_future_of_a_prequel_says_how_long_until_it_happens",
-        "tests/series/test_series_calendar.py::test_the_memory_stage_is_the_same_with_and_without_the_calendar"
+        "tests/series/test_series_calendar.py::test_the_calendar_gives_the_memory_stage_only_the_section_of_the_new_book",
+        "tests/series/test_series_calendar.py::test_the_memory_stage_of_a_scene_without_the_hero_is_the_same_with_the_calendar"
       ]
     },
     {

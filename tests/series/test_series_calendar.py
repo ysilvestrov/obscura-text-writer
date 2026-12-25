@@ -321,13 +321,23 @@ def test_the_writing_requests_have_the_calendar_before_the_memory(tmp_path, stag
     assert f'{NOTE}\n\nЗДІЙСНЕНІ ПОДІЇ — ПЕРЕВІРЕНА ПАМ’ЯТЬ' in text
 
 
-def test_the_memory_stage_is_the_same_with_and_without_the_calendar(tmp_path):
+def test_the_calendar_gives_the_memory_stage_only_the_section_of_the_new_book(tmp_path):
     repo, _, (_, _, c), scenes = saga(tmp_path)
     prose(repo, scenes[0], 'В: подія.')
     dated = build_context(repo, scenes[0].id, 'memory', role()).user_text
     without(repo, c, 'times', 'calendar')
-    assert build_context(repo, scenes[0].id, 'memory', role()).user_text == dated
+    plain = build_context(repo, scenes[0].id, 'memory', role()).user_text
+    [section] = [part for part in dated.split('\n\n') if part.startswith('ЗМІНИВСЯ ДЕНЬ')]
+    assert dated.replace(section + '\n\n', '') == plain
     assert HEADER not in dated and 'кн. 1' not in dated
+
+
+def test_the_memory_stage_of_a_scene_without_the_hero_is_the_same_with_the_calendar(tmp_path):
+    repo, _, (_, _, c), scenes = saga(tmp_path, cast=())
+    prose(repo, scenes[0], 'В: подія.')
+    dated = build_context(repo, scenes[0].id, 'memory', role()).user_text
+    without(repo, c, 'times', 'calendar')
+    assert build_context(repo, scenes[0].id, 'memory', role()).user_text == dated
 
 
 def test_a_chat_reads_the_calendar(tmp_path):

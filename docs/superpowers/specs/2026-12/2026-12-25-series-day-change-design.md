@@ -1,7 +1,7 @@
 # Застарілий стан героя на початку нової книги
 
 Дата: 2026-12-25
-Статус: чекає на затвердження
+Статус: затверджено 2026-12-25
 Spec-review: codex/gpt-6.1-sol @ 49c5d41 (author: claude) — 2 findings: 2 fixed, 0 rejected
 Issue: [#707](https://github.com/ysilvestrov/obscura-text-writer/issues/707)
 
@@ -79,7 +79,7 @@ Issue: [#707](https://github.com/ysilvestrov/obscura-text-writer/issues/707)
 > DAY CHANGED: {distance} have passed since the end of book {number} ({name})
 > Clothing, items carried, location, bodily state and company in "CORE STATE" are from an earlier book of the series and may no longer hold.
 
-`distance` — `distance_text`; з `at_least` — «щонайменше {distance}» / «at least {distance}» (мітка `series_at_least`), в обох секціях, письма й пам’яті. Секція англійською починає речення з цього тексту малою літерою, як і решта міток часу. MCP writing-context дає той самий текст у полі `day_change`; відбиток містить це поле, тож змінюється лише там, де з'явилася секція. Прихованими є записи, яких письменник не бачить (`effective_hidden`): якщо приховано всі слоти, секції немає.
+`distance` — «~» і `distance_text`, як у решті проміжків календаря (розділ власника показує саме «~1 р. 10 міс.»); з `at_least` — «щонайменше {distance}» / «at least {distance}» (мітка `series_at_least`), в обох секціях, письма й пам’яті. Секція англійською починає речення з цього тексту малою літерою, як і решта міток часу. MCP writing-context дає той самий текст у полі `day_change`; відбиток містить це поле, тож змінюється лише там, де з'явилася секція. Прихованими є записи, яких письменник не бачить (`effective_hidden`): якщо приховано всі слоти, секції немає.
 
 **Етап пам'яті.** `memory_stage_parts` для відстежуваного персонажа з `series_gap` додає на місці чинної секції мітку `series_gap`:
 

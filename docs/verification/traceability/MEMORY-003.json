@@ -102,6 +102,16 @@
         "tests/storage/test_memory_core_selectors.py::test_comparison_scene_day_key_change_makes_memory_stale",
         "tests/storage/test_memory_core_selectors.py::test_equivalent_date_spelling_keeps_memory_fresh"
       ]
+    },
+    {
+      "id": "MEMORY-003-S10",
+      "requirement": "MEMORY-003",
+      "scope": "Селектор `series_moment` запиту пам’яті: лише із секцією, зміна першої сцени, свіжість старої версії.",
+      "tests": [
+        "tests/series/test_series_day_change.py::test_the_memory_request_depends_on_the_moment_only_with_the_section",
+        "tests/series/test_series_day_change.py::test_a_moved_first_scene_refuses_the_answer_of_the_older_request",
+        "tests/series/test_series_day_change.py::test_a_memory_without_the_moment_stays_fresh_when_the_calendar_comes"
+      ]
     }
   ]
 }

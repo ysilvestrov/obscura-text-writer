@@ -40,7 +40,9 @@ def memory_stage_parts(view, story, scene, scenes, past: MemoryJournal, *, wire:
     flashback=is_flashback(scene) or bible
     simple=flashback and not bible and flashback_mode(story,scenes)=='simple'
     tracked=[] if flashback else [cid for cid in everyone if cid in scene.character_ids]
-    changed={cid:day_change(scenes,scene,cid,story) for cid in tracked}
+    from ..memory.series_calendar import gap_text, series_gap
+    gaps={cid:series_gap(view,story,scenes,scene,cid,past) for cid in tracked}  # the first scene of a hero after an earlier book
+    changed={cid:bool(gaps[cid]) or day_change(scenes,scene,cid,story) for cid in tracked}
     from ..characters.names import scene_names,scene_match_names
     # CHARACTER-NAMES: the catalog shows the current name; narrowing finds mentions of every name available here.
     names=scene_names(cards,scenes,scene);match_names=scene_match_names(cards,scenes,scene)
@@ -72,7 +74,9 @@ def memory_stage_parts(view, story, scene, scenes, past: MemoryJournal, *, wire:
             label('memory_threads',language)+'\n'+dump(parts['threads']),
             label('memory_claims',language)+'\n'+dump({'mutable':parts['mutable'],'immutable':parts['immutable']})]
         for cid in tracked:
-            if changed[cid]:
+            if gap:=gaps[cid]:
+                sections.append(label('series_gap',language,number=gap.number,distance=gap_text(gap,language),name=parts['names'][cid]))
+            elif changed[cid]:
                 sections.append(label('day_changed',language,before=day_label(day_key(comparison_scene(scenes,scene,cid,story)),language),
                     after=day_label(day_key(scene),language),name=parts['names'][cid]))
         sections+=[label('allowed_ids',language)+'\n'+json.dumps(scene.character_ids,ensure_ascii=False),*place_section,*participant_section,

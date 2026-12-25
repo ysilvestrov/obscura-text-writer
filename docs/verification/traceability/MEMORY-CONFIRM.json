@@ -26,7 +26,9 @@
         "tests/memory/test_core_review.py::test_core_review_without_wire",
         "tests/memory/test_core_review.py::test_changed_to_the_same_value_shows_as_unchanged",
         "tests/memory/test_core_review.py::test_core_review_v5",
-        "tests/memory/test_core_review.py::test_captured_wire_v5_unreadable_and_v4_unchanged"
+        "tests/memory/test_core_review.py::test_captured_wire_v5_unreadable_and_v4_unchanged",
+        "tests/series/test_series_day_change.py::test_the_core_review_tells_of_the_gap_with_and_without_the_captured_answer",
+        "tests/series/test_series_day_change.py::test_the_core_review_of_a_direct_continuation_has_no_gap"
       ]
     },
     {
