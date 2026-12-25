@@ -1,7 +1,7 @@
 // MEMORY-MERGE-S04: the «Memory merge» section of the scene memory panel and the link to it from a run stopped before a
 // merge point. Confirming is one PUT with CAS on the story revision and the head memory; a refused save re-reads the
 // state and keeps every choice whose conflict did not change.
-import {t,msg,uiText,diagnostic} from './i18n.js';
+import {t,msg,uiText,uiAttr,diagnostic} from './i18n.js';
 import {api,json,notice} from './api.js';
 import {state,refresh,selectScene} from './editor.js';
 import {invokeWorkspaceCommand} from './workspace-commands.js';
@@ -45,7 +45,7 @@ function conflictRow(row,index){
   group.append(radio(row,'author',()=>t('merge.author'),`merge-${index}`));
   if(row.choice==='author'){
     const area=document.createElement('textarea');area.rows=2;area.maxLength=4000;area.value=row.text;area.className='memory-merge-author';
-    area.setAttribute('aria-label',t('merge.author'));area.oninput=()=>{row.text=area.value};
+    uiAttr(area,'aria-label',()=>t('merge.author'));area.oninput=()=>{row.text=area.value};
     group.append(area);
   }
   return group;
