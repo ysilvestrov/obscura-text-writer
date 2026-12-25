@@ -118,6 +118,31 @@ test('the structure panel saves an arc protagonist',async({page,request})=>{
   await expect(page.locator('#book-structure').getByRole('combobox',{name:'Протагоніст арки «Арка 1»',exact:true})).toHaveValue(bohdan);
 });
 
+test('the structure panel and the prompt line follow the language switch',async({page,request})=>{
+  // R24-LOCALE-S02 (#719): the labels change in place, and the unsaved name stays.
+  const {story_id}=await structuredBook(request);
+  const section=async name=>{
+    if(test.info().project.name==='mobile')await page.locator('#settings-section-mobile').selectOption(name);
+    else await page.locator(`[data-settings-nav="${name}"]`).click();
+  };
+  await page.goto(`/stories/${story_id}/settings`);
+  await section('writing');
+  const second=page.locator('#book-structure .book-structure-part').nth(1);
+  const part=second.locator('.book-structure-row-part input'),arc=second.locator('.book-structure-row-arc input'),hero=second.locator('.book-structure-protagonist');
+  await expect(part).toHaveAttribute('placeholder','Частина 2');
+  await expect(hero).toHaveAccessibleName('Протагоніст арки «Арка 1»');
+  await arc.fill('Дорога');
+  await page.locator('[data-ui-locale="en"]').click();
+  await expect(part).toHaveAttribute('placeholder','Part 2');
+  await expect(part).toHaveAccessibleName('Part 2');
+  await expect(arc).toHaveAttribute('placeholder','Arc 1');
+  await expect(arc).toHaveValue('Дорога');
+  await expect(hero).toHaveAccessibleName('Protagonist of the arc «Дорога»');
+  await expect(hero.locator('option').first()).toHaveText('Book hero');
+  const contracts=page.locator('form[data-role="writer"] p[data-prompt-meta]').filter({hasText:'Required contract'});
+  await expect(contracts).toHaveText('Required contract: draft/prose/1. Saved prompt: default. New text is assigned when saving.');
+});
+
 test.describe('store edition',()=>{
   test.afterEach(async({request})=>{await request.post('/test-build-edition',{data:{edition:'full'}})});
   test('a structured book is read-only and has no structure panel',async({page,request})=>{

@@ -1,6 +1,6 @@
 // BOOK-STRUCTURE-S06: the «Book structure» panel on the story settings page. Edits stay in a buffer until «Save»
 // sends the whole structure in one PUT with the story revision; «Dissolve» is a DELETE after confirmation.
-import {t,msg,uiText} from './i18n.js';
+import {t,msg,uiText,uiAttr} from './i18n.js';
 import {api,json,notice} from './api.js';
 import {appInfo} from './app-info.js';
 import {confirmDialog} from './dialogs.js';
@@ -25,12 +25,13 @@ function apply(result){
 function row(kind,p,a,item,number){
   const line=document.createElement('div');line.className='book-structure-row book-structure-row-'+kind;
   const input=document.createElement('input');input.value=item.title;input.maxLength=200;
-  input.placeholder=kind==='part'?partTitle({title:''},number,label):arcTitle({title:''},number,label);
-  input.setAttribute('aria-label',input.placeholder);
+  // R24-LOCALE-S02: the labels are bound, so they follow the language switch without a redraw of the unsaved names.
+  const untitled=()=>kind==='part'?partTitle({title:''},number,label):arcTitle({title:''},number,label);
+  uiAttr(input,'placeholder',untitled);uiAttr(input,'aria-label',untitled);
   input.oninput=()=>rename(buffer,p,a,input.value);
   line.append(input);
   // SERIES-BIBLE: the world bible has no protagonists.
-  if(kind==='arc'&&!view.series?.bible)line.append(protagonistField(p,a,item,input.placeholder));
+  if(kind==='arc'&&!view.series?.bible)line.append(protagonistField(p,a,item,untitled));
   line.append(button('book.panel.up',()=>apply(move(buffer,p,a,-1))),button('book.panel.down',()=>apply(move(buffer,p,a,1))),
     button('book.panel.delete',()=>apply(remove(buffer,p,a))));
   // STORY-TIME: with a flashback in the book, an arc without a known start sees no flashbacks of other arcs.
@@ -42,14 +43,14 @@ function row(kind,p,a,item,number){
 }
 
 // BOOK-LINEAGE-S04: «Герой книги» or a card; a protagonist whose card is gone stays as an option, so a save keeps it.
-function protagonistField(p,a,arc,name){
+function protagonistField(p,a,arc,untitled){
   const select=document.createElement('select');select.className='book-structure-protagonist';
-  select.setAttribute('aria-label',t('book.panel.protagonist',{p0:arc.title||name}));
+  uiAttr(select,'aria-label',()=>t('book.panel.protagonist',{p0:arc.title||untitled()}));
   const names=view.character_names||{};
-  const option=(value,text)=>{const item=document.createElement('option');item.value=value;item.textContent=text;select.append(item)};
-  option('',t('book.panel.protagonist_auto'));
-  for(const [id,text] of Object.entries(names).sort((x,y)=>x[1].localeCompare(y[1])))option(id,text);
-  if(arc.protagonist_id&&!(arc.protagonist_id in names))option(arc.protagonist_id,arc.protagonist_id);
+  const option=(value,render)=>{const item=document.createElement('option');item.value=value;uiText(item,'textContent',render);select.append(item)};
+  option('',()=>t('book.panel.protagonist_auto'));
+  for(const [id,text] of Object.entries(names).sort((x,y)=>x[1].localeCompare(y[1])))option(id,()=>text);
+  if(arc.protagonist_id&&!(arc.protagonist_id in names))option(arc.protagonist_id,()=>arc.protagonist_id);
   select.value=arc.protagonist_id||'';
   select.onchange=()=>setProtagonist(buffer,p,a,select.value);
   return select;
