@@ -41,6 +41,7 @@ export function mountChangeReview({host,state,api,json,notice,onApplied,onQueued
   const label=document.createElement('label');uiText(label,"textContent",()=>(t(rewrite?'rewrite.proposal':'m_7d99bd9b5f5c')));const select=document.createElement('select');uiAttr(select,'aria-label',()=>(t(rewrite?'rewrite.proposal':'m_7d99bd9b5f5c')));label.append(select);
   const open=document.createElement('button');open.type='button';open.className='secondary';uiText(open,"textContent",()=>(t("m_36054168b4b9")));
   const info=document.createElement('p');info.setAttribute('role','status');
+  const reselect=document.createElement('p');reselect.className='muted';reselect.setAttribute('data-review-reselect','');reselect.hidden=true;uiText(reselect,'textContent',()=>t('rewrite.reselect_hint'));
   const edits=document.createElement('div');edits.className='copyedit-items';
   const selectAll=document.createElement('button');selectAll.type='button';selectAll.className='secondary';selectAll.setAttribute('data-review-select-all','');
   const selectTypography=document.createElement('button');selectTypography.type='button';selectTypography.className='secondary';selectTypography.setAttribute('data-review-select-typography','');uiText(selectTypography,'textContent',()=>t('change_review.select_typography'));uiAttr(selectTypography,'title',()=>t('change_review.select_typography_hint'));
@@ -54,7 +55,7 @@ export function mountChangeReview({host,state,api,json,notice,onApplied,onQueued
   const proposalNote=document.createElement('p');proposalNote.className='muted';proposalNote.setAttribute('data-editor-import-note','');proposalNote.hidden=true;
   const classify=document.createElement('button');classify.type='button';classify.className='secondary';uiText(classify,"textContent",()=>(t("m_ea091064bccc")));
   const classificationInfo=document.createElement('p');classificationInfo.className='muted';
-  panel.append(help,label,open,info,proposalNote,warnings,bulk,edits,showSelection,selectedText,apply,classify,classificationInfo);
+  panel.append(help,label,open,info,reselect,proposalNote,warnings,bulk,edits,showSelection,selectedText,apply,classify,classificationInfo);
   let current=null,choices=[],busy=false,previewLoading=false,sceneId=null,latestId=null,listEpoch=0,previewEpoch=0;
   let assembled=null,selectionLoading=false,selectionEpoch=0;
   // EDIT-SENTENCE-GROUPS-S04: groups the author split (smallest index); restored only from the last decision.
@@ -86,9 +87,15 @@ export function mountChangeReview({host,state,api,json,notice,onApplied,onQueued
   const selectionKey=()=>JSON.stringify([indices(),[...variants].sort((a,b)=>a[0]-b[0])]);
   const unresolved=()=>choices.some(c=>c.indeterminate);
   const selectionReady=()=>!unresolved()&&(current?.protocol_version!==2||(assembled?.fingerprint===current.proposal_fingerprint&&assembled?.key===selectionKey()));
+  // R23-APPLY-S04: a decided rewrite can take another selection; the boxes of the last decision need no new preview.
+  const decided=()=>rewrite&&!!current?.decisions?.length;
+  const sameList=(left,right)=>JSON.stringify(left)===JSON.stringify([...(right||[])].sort((a,b)=>a-b));
+  const appliedBoxes=()=>decided()&&!unresolved()&&sameList(indices(),current.decisions.at(-1).selected_indices);
+  const applied=()=>appliedBoxes()&&sameList(splitGroups(),current.decisions.at(-1).split_groups);
+  const ready=()=>selectionReady()||appliedBoxes();
   const hasChanges=()=>!!current&&(current.has_changes??current.edits.some(e=>e.original!==e.replacement));
   function reason(){return busy?t("m_08ee1e43995d"):previewLoading?t("m_e1dafad3f121"):!state.scene?t("m_f0f1417db6de"):state.saving?t("m_1322882bbef7"):state.dirty?t("m_a4c2e86ecc1a"):state.characterDirty?t("m_c2fa0cfd122f"):!current?t("m_7e42688654c2"):adapter.blocked?.()?adapter.blocked():!hasChanges()?t("m_c0b819b5b279"):!current.can_apply?(current.reason||t("m_1f54fb7a81a9")):''}
-  function updateAvailability(){onAvailability({ready:!reason().trim()&&selectionReady(),reason:reason().trim()||(!selectionReady()?t("m_0cd4e9e1948c"):''),hasChanges:hasChanges(),pending:hasChanges()&&!current?.decisions?.length&&!!current?.can_apply});help.hidden=!!current&&!hasChanges();classificationInfo.hidden=!hasChanges();apply.hidden=!!current&&!hasChanges();showSelection.hidden=!!current&&!hasChanges();selectedText.hidden=!hasChanges();const message=reason().trim();const allChecked=allSelected();bulk.hidden=!hasChanges();selectAll.disabled=!!message||!choices.length;uiText(selectAll,'textContent',()=>t(allChecked?'change_review.clear_all':'rewrite.select_all'));selectTypography.disabled=!!message||!typographyPending().length;apply.disabled=!!message||!selectionReady();uiText(apply,"title",()=>(diagnostic(message)||(unresolved()?t("m_f5ad568e5569"):!selectionReady()?t("m_7c6afe03778e"):'')));for(const input of choices)input.disabled=!!message;for(const toggle of toggles)toggle.disabled=!!message;open.disabled=select.disabled=busy||!state.scene||!!adapter.blocked?.();showSelection.disabled=!!message||selectionLoading||unresolved();showSelection.className=hasChanges()&&!showSelection.disabled&&!selectionReady()?'':'secondary';classify.hidden=rewrite||current?.protocol_version!==2||!hasChanges();classify.disabled=!!message||!current?.can_classify;uiText(classify,"title",()=>(diagnostic(current?.classification_reason)||diagnostic(message)));uiText(info,"textContent",()=>(diagnostic(message)||t("m_9ac04dc56df6",{p0:(choices.filter(c=>c.checked).length),p1:(choices.length),p2:(current.decisions.length)})+(unresolved()?t("m_521285129056"):!selectionReady()?t("m_f821edf97ae7"):'')))}
+  function updateAvailability(){onAvailability({ready:!reason().trim()&&ready()&&!applied(),reason:reason().trim()||(!ready()?t("m_0cd4e9e1948c"):applied()?t('rewrite.already_applied'):''),hasChanges:hasChanges(),pending:hasChanges()&&!current?.decisions?.length&&!!current?.can_apply});help.hidden=!!current&&!hasChanges();classificationInfo.hidden=!hasChanges();apply.hidden=!!current&&!hasChanges();showSelection.hidden=!!current&&!hasChanges();selectedText.hidden=!hasChanges();const message=reason().trim();const allChecked=allSelected();bulk.hidden=!hasChanges();selectAll.disabled=!!message||!choices.length;uiText(selectAll,'textContent',()=>t(allChecked?'change_review.clear_all':'rewrite.select_all'));selectTypography.disabled=!!message||!typographyPending().length;apply.disabled=!!message||!ready()||applied();reselect.hidden=!decided()||!current.can_apply;if(current||!previewLoading&&!busy)open.hidden=decided()&&!current.can_apply;uiText(apply,"title",()=>(diagnostic(message)||(unresolved()?t("m_f5ad568e5569"):!ready()?t("m_7c6afe03778e"):applied()?t('rewrite.already_applied'):'')));for(const input of choices)input.disabled=!!message;for(const toggle of toggles)toggle.disabled=!!message;open.disabled=select.disabled=busy||!state.scene||!!adapter.blocked?.();showSelection.disabled=!!message||selectionLoading||unresolved();showSelection.className=hasChanges()&&!showSelection.disabled&&!ready()?'':'secondary';classify.hidden=rewrite||current?.protocol_version!==2||!hasChanges();classify.disabled=!!message||!current?.can_classify;uiText(classify,"title",()=>(diagnostic(current?.classification_reason)||diagnostic(message)));uiText(info,"textContent",()=>(diagnostic(message)||t("m_9ac04dc56df6",{p0:(choices.filter(c=>c.checked).length),p1:(choices.length),p2:(current.decisions.length)})+(unresolved()?t("m_521285129056"):!ready()?t("m_f821edf97ae7"):'')))}
   // REVIEW-BULK-SELECT: local selection only, like clicking the boxes by hand; the assembled preview must be requested again.
   const allSelected=()=>choices.length>0&&choices.every(c=>c.checked&&!c.indeterminate);
   const typographyPending=()=>choices.filter(c=>!(c.checked&&!c.indeterminate)&&c.editIndices.every(index=>typographicEdit(current?.edits?.[index])));
@@ -253,7 +260,7 @@ export function mountChangeReview({host,state,api,json,notice,onApplied,onQueued
     finally{busy=false;updateAvailability()}
   };
   apply.onclick=async()=>{
-    if(reason().trim()||!selectionReady())return;
+    if(reason().trim()||!ready()||applied())return;
     const captured={sceneId:state.scene.id,epoch:state.bufferEpoch};
     const body={expected_revision:current.expected_revision,proposal_fingerprint:current.proposal_fingerprint,selected_indices:indices(),...splitBody(),...variantBody(),...extra()};
     const attemptId=current.attempt_id;busy=true;updateAvailability();
@@ -262,7 +269,7 @@ export function mountChangeReview({host,state,api,json,notice,onApplied,onQueued
       current=null;await onApplied(result,captured);if(result.run)onQueued(result.run);await reload();
       // EDIT-SENTENCE-GROUPS-S06: the edits are accepted, the author's sentences were not saved: hand them back.
       if(result.author_variant_error)notice(t('author_variant.failed',{p0:diagnostic(result.author_variant_error),p1:Object.values(result.author_variants||{}).join(' ')}),'error');
-      else notice(result.run?.request.mode==='edit_loop'?t("m_24c5f6514ee7"):t("m_99a2b5aeacca"));
+      else notice(result.run?.request.mode==='edit_loop'?t("m_24c5f6514ee7"):rewrite&&!result.version?t('rewrite.decision_saved'):t("m_99a2b5aeacca"));
     }catch(error){notice(error.message,'error');uiText(info,"textContent",()=>(diagnostic(error.message)))}
     finally{busy=false;updateAvailability()}
   };

@@ -45,8 +45,10 @@ if(host&&reviewHost){
       noteHistory.hidden=!data;sync();
     }},onApplied:async(result,captured)=>{
       current=null;sync();
-      if(result.version&&state.scene?.id===captured.sceneId&&!state.dirty&&!state.saving&&state.bufferEpoch===captured.epoch){
-        const version=await api('/api/versions/'+result.version.id);
+      // R23-APPLY-S04: a return to the original draft moves the head without a new version.
+      const head=result.version?.id||result.scene.heads?.draft;
+      if(head&&head!==textEditor.identity()?.version_id&&state.scene?.id===captured.sceneId&&!state.dirty&&!state.saving&&state.bufferEpoch===captured.epoch){
+        const version=await api('/api/versions/'+head);
         if(state.scene?.id===captured.sceneId&&!state.dirty&&!state.saving&&state.bufferEpoch===captured.epoch)loadBuffer(result.scene,'draft',version.text,'current',version.version);
       }
       await refresh();
