@@ -2,7 +2,7 @@
 
 ## Draft comments
 
-On the **Draft** tab, below the editor, there is a field for a general instruction. To comment on a single phrase, select it and press the comment icon on the editor toolbar; clicking a highlighted passage opens the same instruction. Two buttons remove a comment: **✕** — the note is wrong, **✓** — fixed. The Literary Editor does not repeat a wrong note while its quote stays in the text, but it may name a fixed one again if the problem is still there. **Save comment** updates the working notes, while the manuscript's **Save** stores the text and all notes together. Commented passages cannot overlap.
+On the **Draft** tab, below the editor, there is a field for a general instruction. To comment on a single phrase, select it and press the comment icon on the editor toolbar; clicking a highlighted passage opens the same instruction. Two buttons remove a comment: **✕** — the note is wrong, **✓** — fixed. The Literary Editor does not repeat a wrong note while its quote stays in the text, but it may name a fixed one again if the problem is still there. The **Previous comment** and **Next comment** arrows move to the neighbouring comment in text order without closing the window; what you have typed is applied, as with **Save comment**. **Save comment** updates the working notes, while the manuscript's **Save** stores the text and all notes together. Commented passages cannot overlap.
 
 **Rewrite from comments** saves your edits, checks readiness and starts one Scribe call. The result opens as a change review in which nothing is selected at first:
 

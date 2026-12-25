@@ -13,7 +13,7 @@ export function mountAuthorComments({host,state,editor,api,notice,document}){
   host.append(label,general,help,status,details);
   const popup=node('section');popup.id='author-comment-popover';popup.setAttribute('popover','manual');popup.setAttribute('role','dialog');popup.setAttribute('aria-labelledby','author-comment-title');
   const title=node('h3','comments.fragment');title.id='author-comment-title';
-  const quote=node('blockquote');const inputLabel=node('label','comments.instruction');inputLabel.htmlFor='author-comment-input';
+  const quote=node('blockquote');quote.setAttribute('aria-live','polite');const inputLabel=node('label','comments.instruction');inputLabel.htmlFor='author-comment-input';
   const input=node('textarea');input.id='author-comment-input';input.rows=4;
   const error=node('p');error.setAttribute('role','alert');
   const actions=node('div');actions.className='actions';
@@ -27,11 +27,21 @@ export function mountAuthorComments({host,state,editor,api,notice,document}){
   const closers=[closing('invalid','x'),closing('fixed','check')],closeHelp=node('p','comments.close_help');closeHelp.className='comment-close-help';
   for(const button of [save,cancel,...closers])button.type='button';cancel.className='secondary';
   const pair=node('span');pair.className='comment-closers';pair.append(...closers);
-  actions.append(save,cancel,pair);popup.append(title,quote,inputLabel,input,error,actions,closeHelp,node('p','comments.save_help'));document.body.append(popup);
+  // COMMENT-NAVIGATION: to the neighbour in text order; the window stays open.
+  const moving=(step,name,icon)=>{
+    const button=node('button'),mark=node('span');
+    button.type='button';button.className='secondary icon-button comment-move';mark.className='icon icon-'+icon;mark.setAttribute('aria-hidden','true');button.append(mark);
+    uiAttr(button,'aria-label',()=>t(name));uiAttr(button,'title',()=>t(name));button.onclick=()=>move(step);return button;
+  };
+  const back=moving(-1,'comments.previous','arrow-left'),forth=moving(1,'comments.next','arrow-right');
+  const movers=node('span');movers.className='comment-closers comment-movers';movers.append(back,forth);
+  actions.append(save,cancel,pair,movers);popup.append(title,quote,inputLabel,input,error,actions,closeHelp,node('p','comments.save_help'));document.body.append(popup);
   let context=null,loading=false,ready=false,locked=false,epoch=0,revision=0,baseline='',lastWorking='',instructions=new Map(),mutating=false;
   // `stored`: the comments the server has; `closed`: why the author removed some of them since.
   let stored=new Set(),closed=new Map();
   let popupId=null,candidate=null,popupChanged=false,popupOriginal='';
+  // After a move: where the bottom edge belongs, and where the last move could put it.
+  let home=null;
   // WORKSPACE-TRANSITION §2 п. 2: the frame stands from the start of the load (visible), empty and inert until the draft is in (active).
   const visible=()=>state.mode==='draft'&&state.bufferOrigin!=='history'&&!!state.scene;
   const active=()=>visible()&&!['loading','failed'].includes(state.bufferOrigin);
@@ -54,7 +64,13 @@ export function mountAuthorComments({host,state,editor,api,notice,document}){
   function controls(){
     host.hidden=!visible();host.inert=!active();general.disabled=loading||locked||!ready;
     for(const button of [save,...closers])button.disabled=locked||loading;
+    back.disabled=locked||loading||!neighbour(-1);forth.disabled=locked||loading||!neighbour(1);
     if(active()&&(loading||locked))document.querySelector('#save-text').disabled=true;
+  }
+  function neighbour(step){
+    if(!ready||!popupId||candidate)return null;
+    const ids=capturePayload().comments.map(comment=>comment.id),at=ids.indexOf(popupId);
+    return at<0?null:ids[at+step]||null;
   }
   function render(){
     controls();list.replaceChildren();if(!active()||!ready)return;
@@ -79,15 +95,16 @@ export function mountAuthorComments({host,state,editor,api,notice,document}){
       list.append(row);
     }
   }
+  function show(text,instruction){quote.textContent=text;input.value=popupOriginal=instruction;popupChanged=false;uiText(error,'textContent',()=>'');}
   function open(id=null){
     if(!ready||loading||locked||!active())return;
     if(id&&!instructions.has(id))return;
     try{
       popupId=id||crypto.randomUUID();candidate=id?null:editor.prepareComment(popupId);
       if(id)editor.selectComment(id);
-      quote.textContent=id?editor.commentQuote(id):candidate.origin.anchor.display_quote;
-      input.value=id?instructions.get(id)||'':'';popupOriginal=input.value;popupChanged=false;
-      error.textContent='';for(const part of [...closers,closeHelp])part.hidden=!id;
+      show(id?editor.commentQuote(id):candidate.origin.anchor.display_quote,id?instructions.get(id)||'':'');
+      for(const part of [...closers,closeHelp,movers])part.hidden=!id;
+      home=null;controls();
       const selection=window.getSelection();popup.anchorRect=selection?.rangeCount?selection.getRangeAt(0).getBoundingClientRect():host.getBoundingClientRect();
       popup.style.width=popup.style.height='';popup.showPopover();positionPopup();input.focus();
     }catch(reason){notice(diagnostic(reason.message),'error');}
@@ -110,7 +127,8 @@ export function mountAuthorComments({host,state,editor,api,notice,document}){
     popupWidth=popup.offsetWidth;
   }
   // `anchored`: next to the selection; otherwise the window stays and moves only as far as the screen edge pushes it.
-  function placePopup(anchored){
+  // `bottom`: the edge to keep instead of the top one, so that the row of buttons does not move.
+  function placePopup(anchored,bottom=null){
     if(!popup.matches(':popover-open'))return;
     // The visible part of the page: the keyboard and a pinch make it smaller and shift it.
     const view=window.visualViewport,width=view?.width||window.innerWidth,height=view?.height||window.innerHeight;
@@ -120,7 +138,7 @@ export function mountAuthorComments({host,state,editor,api,notice,document}){
     if(anchored||!popup.style.height)popup.style.maxHeight=height-2*EDGE+'px';
     fitInput();
     const box=popup.getBoundingClientRect(),rect=popup.anchorRect,below=rect.bottom+8;
-    const wanted=!anchored?box.top:below+box.height<=maxBottom?below:rect.top-box.height-8;
+    const wanted=bottom!==null?bottom-box.height:!anchored?box.top:below+box.height<=maxBottom?below:rect.top-box.height-8;
     const left=Math.max(minLeft,Math.min(anchored?rect.left:box.left,maxRight-box.width)),top=Math.max(minTop,Math.min(wanted,maxBottom-box.height));
     popup.style.left=left+'px';popup.style.top=top+'px';
     // The corner cannot be pulled past the edge, so nothing has to move under the pointer.
@@ -129,24 +147,56 @@ export function mountAuthorComments({host,state,editor,api,notice,document}){
   const positionPopup=()=>placePopup(true);
   // Only the width rewraps the text; the height is what fitInput itself changes.
   new ResizeObserver(()=>{if(popup.matches(':popover-open')&&popup.offsetWidth!==popupWidth)fitInput();}).observe(popup);
-  window.visualViewport?.addEventListener('resize',positionPopup);
+  // Shows the fragment of a comment in the larger free strip, over the window or under it.
+  function reveal(id){
+    const marks=[...document.querySelectorAll('.ProseMirror [data-comment-id]')].filter(mark=>mark.dataset.commentId===id);
+    if(!marks.length)return;
+    marks[0].scrollIntoView({block:'center',behavior:'instant'});
+    const view=window.visualViewport,top=(view?.offsetTop||0)+(document.querySelector('.workspace-sticky')?.offsetHeight||0),bottom=(view?.offsetTop||0)+(view?.height||window.innerHeight);
+    const box=popup.getBoundingClientRect(),strip=box.top-top>bottom-box.bottom?[top,box.top]:[box.bottom,bottom],room=strip[1]-strip[0];
+    if(room<marks[0].getClientRects()[0].height)return;
+    const place=()=>({top:marks[0].getBoundingClientRect().top,bottom:marks.at(-1).getBoundingClientRect().bottom});
+    const page=document.scrollingElement,scrollers=[];
+    for(let element=marks[0].parentElement;element&&element!==page&&element!==document.body;element=element.parentElement)
+      if(/auto|scroll/.test(window.getComputedStyle(element).overflowY)&&element.scrollHeight>element.clientHeight)scrollers.unshift(element);
+    // The outer ones first: they carry the draft with them; an inner one must not push the fragment out of its own box.
+    for(const scroller of [page,...scrollers]){
+      const at=place(),height=at.bottom-at.top;
+      let by=at.top-(strip[0]+Math.max(0,(room-height)/2));
+      if(scroller!==page){const edge=scroller.getBoundingClientRect();by=Math.max(at.bottom-edge.bottom,Math.min(at.top-edge.top,by));}
+      scroller.scrollTop+=by;
+    }
+  }
+  // After a move the window has left the fragment it was opened at.
+  function resized(){if(home){placePopup(false);reveal(popupId);}else positionPopup();}
+  window.visualViewport?.addEventListener('resize',resized);
   window.visualViewport?.addEventListener('scroll',()=>placePopup(false));
-  window.addEventListener('resize',positionPopup);
+  window.addEventListener('resize',resized);
   input.oninput=()=>{popupChanged=input.value!==popupOriginal;placePopup(false);changed();};
-  save.onclick=()=>{
-    if(!popupId||locked)return;
-    if(!input.value.trim()||[...input.value].length>8000){uiText(error,'textContent',()=>t('comments.limit_instruction'));return;}
+  // Puts what is typed into the working notes; false: it does not fit, and the window says why.
+  function apply(){
+    if(!input.value.trim()||[...input.value].length>8000){uiText(error,'textContent',()=>t('comments.limit_instruction'));return false;}
     const old=instructions.get(popupId);
     try{
       mutating=true;instructions.set(popupId,input.value);
       if(candidate)editor.upsertComment(candidate);
       const issue=instructionLimit(capturePayload());if(issue)throw new Error(t(issue));
-      mutating=false;close();changed();
+      mutating=false;return true;
     }catch(reason){
       if(old===undefined){instructions.delete(popupId);if(candidate)editor.removeComment(popupId);}else instructions.set(popupId,old);
-      mutating=false;error.textContent=diagnostic(reason.message);
+      mutating=false;error.textContent=diagnostic(reason.message);return false;
     }
-  };
+  }
+  save.onclick=()=>{if(popupId&&!locked&&apply()){close();changed();}};
+  function move(step){
+    const id=neighbour(step);
+    if(!id||locked||loading||popupChanged&&!apply())return;
+    const edge=popup.getBoundingClientRect().bottom,bottom=home&&Math.abs(edge-home.placed)<1?home.bottom:edge;
+    popupId=id;editor.selectComment(id);show(editor.commentQuote(id),instructions.get(id)||'');
+    placePopup(false,bottom);home={bottom,placed:popup.getBoundingClientRect().bottom};
+    changed();reveal(id);
+    const [pressed,other]=step<0?[back,forth]:[forth,back];(pressed.disabled?other:pressed).focus({preventScroll:true});
+  }
   cancel.onclick=()=>{close();changed();};
   function removeAs(reason){if(!popupId||locked)return;if(stored.has(popupId))closed.set(popupId,reason);mutating=true;instructions.delete(popupId);editor.removeComment(popupId);mutating=false;close();changed();}
   general.oninput=changed;
