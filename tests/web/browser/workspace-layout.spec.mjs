@@ -34,7 +34,7 @@ test('waiting run shows a decision link and the pinned area stays small',async({
     await jump.click();
     await expect(page.locator('#workspace-status-row')).toBeInViewport();
     expect(await page.evaluate(()=>!!document.activeElement?.matches('#workspace-status-row #run-actions button:enabled'))).toBe(true);
-  }finally{await page.unrouteAll({behavior:'wait'});}
+  }finally{await page.unrouteAll({behavior:'ignoreErrors'});}
 });
 
 // R20-WORKSPACE-S05: full screen spreads the editor over the window and Escape restores the page.

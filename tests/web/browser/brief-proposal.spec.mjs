@@ -56,7 +56,7 @@ test('new proposal refreshes an open brief without changing the head or overwrit
   await jsonView(page);await page.locator('#editor').fill('Незбережена авторська правка');
   await page.evaluate(async()=>{const editor=await import('/static/editor.js');await editor.refresh();});
   await expect(page.locator('#editor')).toHaveValue('Незбережена авторська правка');
-  await page.unrouteAll({behavior:'wait'});
+  await page.unrouteAll({behavior:'ignoreErrors'});
 });
 
 test('acceptance follows refreshed run state without switching tabs',async({page,request})=>{

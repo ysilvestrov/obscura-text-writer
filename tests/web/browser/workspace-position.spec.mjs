@@ -99,7 +99,7 @@ test('a linked material opens on its own tab and never shows the plan first',asy
     release();
     await opened(page,'prose');
     await expect(page.locator('.ProseMirror')).toContainText('Літеральні');
-  }finally{release();await page.unrouteAll({behavior:'wait'})}
+  }finally{release();await page.unrouteAll({behavior:'ignoreErrors'})}
 });
 
 test('a scene click from the draft opens the draft of the next scene',async({page,request})=>{
@@ -168,7 +168,7 @@ test('a refresh after a failed load does not start another load by itself',async
     await expect.poll(()=>listReads.length).toBe(2);
     expect(versionReads).toEqual([refs.scene.heads.prose]);
     await expect(page.locator('#workspace-material .material-load-failure')).toBeVisible();
-  }finally{await page.unrouteAll({behavior:'wait'})}
+  }finally{await page.unrouteAll({behavior:'ignoreErrors'})}
 });
 
 test('a refresh during a load does not start a second load',async({page,request})=>{
@@ -196,7 +196,7 @@ test('a refresh during a load does not start a second load',async({page,request}
     await opened(page,'draft');
     await expect(page.locator('.ProseMirror')).toHaveText('Друга чернетка.');
     expect(versionReads).toEqual([head]);
-  }finally{release();await page.unrouteAll({behavior:'wait'})}
+  }finally{release();await page.unrouteAll({behavior:'ignoreErrors'})}
 });
 
 test('a scene removed elsewhere falls back to the plan, not to the material the page opened with',async({page,request})=>{
@@ -248,7 +248,7 @@ test('actions and Save stay off while the draft of another scene loads',async({p
     await expect(page.locator('#save-text')).toBeEnabled();
     await expect(view).toBeEnabled();
     await expect(page.locator('#workspace-hint')).not.toHaveText('The material is loading');
-  }finally{release();await page.unrouteAll({behavior:'wait'})}
+  }finally{release();await page.unrouteAll({behavior:'ignoreErrors'})}
 });
 
 test('after a failed load the scene actions stay off and the history works',async({page,request})=>{
@@ -265,7 +265,7 @@ test('after a failed load the scene actions stay off and the history works',asyn
     // An action over the book, not the scene, stays available (spec §2 п. 6).
     await page.locator('#story-menu-toggle').click();
     await expect(page.locator('#story-menu-validate')).toBeEnabled();
-  }finally{await page.unrouteAll({behavior:'wait'})}
+  }finally{await page.unrouteAll({behavior:'ignoreErrors'})}
 });
 
 // WORKSPACE-TRANSITION (spec §2 п. 2): the tab chrome that depends only on the tab («Edit prose», the Stylist mode) is
@@ -293,5 +293,5 @@ test('the prose chrome is drawn disabled while the prose loads and the primary b
     await expect(page.locator('#workspace-stylist-mode')).toHaveAttribute('aria-disabled','false');
     const loaded=await primary.boundingBox();
     expect([loaded.x,loaded.y]).toEqual([loading.x,loading.y]);
-  }finally{release();await page.unrouteAll({behavior:'wait'})}
+  }finally{release();await page.unrouteAll({behavior:'ignoreErrors'})}
 });

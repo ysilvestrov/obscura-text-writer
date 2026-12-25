@@ -42,7 +42,7 @@ test('a repeat refused by the memory carry unlocks by itself and its consent nam
     await expect(dialog).toBeHidden();
     await expect(button).toBeEnabled();
     expect(starts).toEqual([]);
-  }finally{await page.unrouteAll({behavior:'wait'});}
+  }finally{await page.unrouteAll({behavior:'ignoreErrors'});}
 });
 
 // A running run of one scene; `pending` and `events` (the body of its event stream; `retry` keeps the browser from
@@ -71,7 +71,7 @@ test('after a reload the card of a waiting run shows the wait from the server',a
     const status=await waitingRun(page,request,scene=>({scene_id:scene,stage:'brief'}),()=>[]);
     await expand(status);
     await expect(status.locator('.run-auto-retry')).toHaveText('Повтор після збою: завдання, сцена 1');
-  }finally{await page.unrouteAll({behavior:'wait'});}
+  }finally{await page.unrouteAll({behavior:'ignoreErrors'});}
 });
 
 test('the wait event of the stream shows the line with the scene of the run',async({page,request})=>{
@@ -79,7 +79,7 @@ test('the wait event of the stream shows the line with the scene of the run',asy
     const status=await waitingRun(page,request,()=>null,scene=>[{seq:1,type:'auto_retry_wait',data:{scene_id:scene,stage:'draft',attempt_id:'a1',wait_s:15}}]);
     await expand(status);
     await expect(status.locator('.run-auto-retry')).toHaveText('Повтор після збою: чернетка, сцена 1');
-  }finally{await page.unrouteAll({behavior:'wait'});}
+  }finally{await page.unrouteAll({behavior:'ignoreErrors'});}
 });
 
 // RUN-AUTO-RETRY-S10: the wait is not a detail; the collapsed card (a running run, or any card after a reload) shows it on
@@ -95,5 +95,5 @@ test('the collapsed card of a waiting run shows the wait under its one summary r
     // Row 1 holds the summary and its timer (same middle); the wait sits below it and inside the screen (the mobile project: Pixel 7).
     const middle=box=>box.y+box.height/2;
     expect([Math.abs(middle(elapsed)-middle(summary))<2,wait.y>=summary.y+summary.height,wait.x+wait.width<=page.viewportSize().width]).toEqual([true,true,true]);
-  }finally{await page.unrouteAll({behavior:'wait'});}
+  }finally{await page.unrouteAll({behavior:'ignoreErrors'});}
 });
