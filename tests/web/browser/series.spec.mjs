@@ -418,9 +418,9 @@ test('a book without ticks becomes independent and loses the snapshot',async({pa
 });
 
 test('the list follows the number and the series and is hidden when there is nothing to choose',async({page,request})=>{
-  const {third_id}=await(await request.post('/test-series-choice')).json();
+  const {series_id,third_id}=await(await request.post('/test-series-choice')).json();
   const {form,group}=await choiceForm(page,third_id);
-  const number=form.locator('input[name="number"]'),series=form.locator('select[name="series_id"]'),own=await series.inputValue();
+  const number=form.locator('input[name="number"]'),series=form.locator('select[name="series_id"]');
   await group.getByLabel('Вибрані книги').check();
   await expect(group.getByRole('checkbox')).toHaveCount(2);
   await number.fill('2');
@@ -433,7 +433,7 @@ test('the list follows the number and the series and is hidden when there is not
   await expect(group).toBeHidden();
   await series.selectOption('__new__');
   await expect(group).toBeHidden();
-  await series.selectOption(own);
+  await series.selectOption(series_id);
   await expect(group).toBeVisible();
   await form.getByLabel('Біблія світу').check();
   await expect(group).toBeHidden();
