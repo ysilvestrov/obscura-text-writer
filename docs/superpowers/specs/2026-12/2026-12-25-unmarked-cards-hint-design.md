@@ -1,7 +1,7 @@
 # Підказка про неподілені картки на сторінці «Персонажі»
 
 Дата: 2026-12-25
-Статус: чекає на затвердження
+Статус: затверджено 2026-12-25
 Spec-review: codex/gpt-6.1-sol @ d5b98fa (author: claude) — 3 findings: 3 fixed, 0 rejected
 Issue: [#706](https://github.com/ysilvestrov/obscura-text-writer/issues/706)
 
@@ -69,9 +69,9 @@ Issue: [#706](https://github.com/ysilvestrov/obscura-text-writer/issues/706)
 - Текст uk: «Ще не поділено карток із попередньої книги: {N} ({імена}). Доки знімок не оновлено, додане вами поле не замінює в них старого: у запит ідуть обидва.»
 - Текст en: «Cards from the previous book not split yet: {N} ({names}). Until the snapshot is updated, a field you add does not replace the old one in them: both go into the request.»
 - Текст умовний навмисно: список містить і копії, у яких автор ще нічого не додав або виправив стару відомість на місці. Окремо їх сервер не розрізняє.
-- Імен — щонайбільше п'ять, далі «(+K)». Імена вставляються як текст.
+- Імен — щонайбільше п'ять, далі «+K» через кому. Імена вставляються як текст.
 - Кнопка — наявний рядок `series.refresh`. Її видно, коли `canRefresh(status)`. Інакше (`prequel_review`) на її місці посилання «Відкрити налаштування твору» («Open the story settings») на сторінку налаштувань цього твору: там видно, що треба зробити спершу.
-- Кнопка вимкнена, поки `buffer.dirty`, `buffer.saving` або триває оновлення. Для `buffer.dirty` поруч видно «Спершу збережіть зміни» («Save your changes first»), пов'язане з кнопкою через `aria-describedby`.
+- Кнопка вимкнена, поки `buffer.dirty`, `buffer.saving` або триває оновлення чи готується перегляд. Для `buffer.dirty` поруч видно «Спершу збережіть зміни» («Save your changes first»), пов'язане з кнопкою через `aria-describedby`.
 
 **Підказка біля перегляду** (`#characters-unmarked-preview`) стоїть під кнопкою перегляду, перед його текстом, і видна разом із верхньою. Uk: «У картках, які ще не поділено, додане вами поле стоїть поруч зі старим. Оновіть знімок угорі сторінки.» En: «In cards not split yet, a field you add stands next to the old one. Update the snapshot at the top of the page.» Другої кнопки немає. Коли вгорі замість кнопки посилання, друге речення — «Що зробити, сказано вгорі сторінки.» («The top of the page says what to do.»).
 
