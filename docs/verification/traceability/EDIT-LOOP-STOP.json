@@ -73,6 +73,7 @@
         "tests/generation/test_editor_stop_line.py::test_repeated_interrupted_pass_is_not_a_pass_done",
         "tests/generation/test_editor_stop_line.py::test_new_stop_line_replaces_the_previous_one",
         "tests/generation/test_editor_stop_line.py::test_stop_line_is_translated",
+        "tests/generation/test_editor_stop_line.py::test_excerpt_reason_is_translated_inside_the_stop_line",
         "tests/web/test_run_status_collapse_ui.py::test_run_summary_rules"
       ]
     }

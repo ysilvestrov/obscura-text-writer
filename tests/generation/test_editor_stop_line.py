@@ -1,6 +1,7 @@
 """EDIT-LOOP-STOP-S06: the status line of a loop stopped with edits counts the checkboxes and the completed passes."""
 import pytest
 
+from storygen.generation.editor_output import EditorShrinkError
 from storygen.providers.streaming import GenerationEvent
 from storygen.run_models import loop_status
 from storygen.web.localization import diagnostic
@@ -78,3 +79,14 @@ def test_new_stop_line_replaces_the_previous_one(old):
 ])
 def test_stop_line_is_translated(line, english):
     assert diagnostic(line, 'en') == english
+
+
+@pytest.mark.req('EDIT-LOOP-STOP')
+@pytest.mark.parametrize('reference,origin', [
+    ('pass', 'the text the pass started from'), ('initial', 'the text the loop started from')])
+def test_excerpt_reason_is_translated_inside_the_stop_line(reference, origin):
+    line = f'Запропоновано правок: 2. Зроблено проходів: 1 із 5. Наступний прохід не вдався: {EditorShrinkError(20, 50, reference)}.'
+    assert diagnostic(line, 'en') == (
+        "Edits proposed: 2. Passes done: 1 of 5. The next pass failed: Words in the Copyeditor's response: 20 of 50 (40%), "
+        f'while the limit is 60% of {origin}; it looks like an excerpt instead of the whole scene, so the pass was rejected. '
+        'You can shorten the scene by hand or by rewriting it.')
