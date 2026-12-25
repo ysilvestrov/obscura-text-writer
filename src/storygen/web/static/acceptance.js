@@ -1,4 +1,4 @@
-import {t,msg,labelEntries,getLocale,uiText,uiAttr,uiHTML,diagnostic} from './i18n.js';
+import {t,msg,live,labelEntries,getLocale,uiText,uiAttr,uiHTML,diagnostic} from './i18n.js';
 export function acceptanceReason(state,ref){
   if(state.saving)return t("m_cbac60d6d919");
   if(state.dirty)return t("m_a4c2e86ecc1a");
@@ -35,7 +35,7 @@ export async function openAcceptance({state,ref,api,json,panel,notice,onAccepted
     try{
       const result=await api(`/api/scenes/${sceneId}/accept-version`,json('POST',{version_id:ref.id,expected_revision:preview.expected_revision,preview_fingerprint:preview.preview_fingerprint}));
       close();await onAccepted(result,{sceneId,epoch});notice(msg("m_3168b7c7d041"),'success');
-    }catch(error){invalid=true;notice(error.message+t("m_f28d647d5a9e"),'error')}
+    }catch(error){invalid=true;notice(live(()=>diagnostic(error.message)+t("m_f28d647d5a9e")),'error')}
     finally{busy=false;uiText(commit,"textContent",()=>(invalid?t("m_6fbd2274993c"):t("m_974213107ec3")));update()}
   };
   document.addEventListener('editor-state-changed',update);update();
