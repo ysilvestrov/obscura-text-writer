@@ -15,6 +15,7 @@ def rewrite_preview(repo,scene_id,attempt_id):
     except ValueError as exc:reason=str(exc)
     from ..writing_mode import proposal_refusal
     reason=reason or proposal_refusal(view.story,attempt)
+    decisions=attempt.context.get('rewrite_decisions',[])
     ranges=[dict(id=c.id,start=c.anchor.start,end=c.anchor.end) for c in notes.comments]
     edits=[]
     for edit in proposal.edits:
@@ -26,7 +27,7 @@ def rewrite_preview(repo,scene_id,attempt_id):
         group.update(location=next(iter(locations)) if len(locations)==1 and not (locations=={'inside'} and len(ids)>1) else 'cross_boundary',comment_ids=ids)
     return dict(attempt_id=attempt.id,protocol_version=2,original=original,preview=candidate,edits=edits,groups=groups,
         has_changes=bool(edits),default_selected_indices=[],proposal_fingerprint=fingerprint,expected_revision=scene.revision,
-        expected_comments_revision=notes.revision,decisions=attempt.context.get('rewrite_decisions',[]),comments=notes.model_dump(),
+        expected_comments_revision=latest.revision if decisions and latest else notes.revision,decisions=decisions,comments=notes.model_dump(),
         can_apply=reason is None,reason=reason,warnings=list(attempt.context.get('rewrite_warnings',[])),classification_history=[],can_classify=False)
 
 

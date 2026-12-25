@@ -73,7 +73,19 @@ def test_rewrite_review_api_and_wrong_scene(rewrite_proposal):
     assert preview.status_code==200 and preview.json()['text']==repo.read_text(source.id)
     result=client.post(base+'/'+attempt.id+'/apply', json=body)
     assert result.status_code==200 and result.json()['version'] is None
-    assert client.get(base+'/'+attempt.id).json()['can_apply'] is False
+    decided=client.get(base+'/'+attempt.id).json()
+    assert (decided['can_apply'],decided['expected_comments_revision'],len(decided['decisions']))==(True,notes.revision,1)
+    body=dict(selected_indices=decided['groups'][0]['indices'],expected_revision=decided['expected_revision'],proposal_fingerprint=decided['proposal_fingerprint'],expected_comments_revision=notes.revision)
+    accepted=client.post(base+'/'+attempt.id+'/apply',json=body)
+    assert accepted.status_code==200
+    # R23-APPLY-S04: the comments revision in the answer is the current one, and an old one is refused
+    decided=client.get(base+'/'+attempt.id).json()
+    assert (decided['can_apply'],decided['expected_comments_revision'])==(True,notes.revision+1)
+    body=dict(selected_indices=[],expected_revision=decided['expected_revision'],proposal_fingerprint=decided['proposal_fingerprint'],expected_comments_revision=notes.revision)
+    assert client.post(base+'/'+attempt.id+'/apply',json=body).status_code==409
+    returned=client.post(base+'/'+attempt.id+'/apply',json={**body,'expected_comments_revision':notes.revision+1})
+    assert returned.status_code==200 and returned.json()['version'] is None
+    assert returned.json()['scene']['heads']['draft']==source.id
 
     from storygen.domain import SceneCreate
     other=repo.create_scene(scene.story_id,SceneCreate(title='Інша сцена'))

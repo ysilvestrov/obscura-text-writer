@@ -33,12 +33,37 @@ def proposal_data(view,attempt):
     return scene,source,original,proposal,candidate,fingerprint,notes
 
 
+def decision_result(decision,source_id):
+    """The draft a decision left: its version, or the source when nothing was accepted."""
+    return decision['result_version_id'] or source_id
+
+
+def last_result(attempt,source_id):
+    """The draft the last decision left; the source while there is none."""
+    decisions=attempt.context.get('rewrite_decisions')
+    return decision_result(decisions[-1],source_id) if decisions else source_id
+
+
+def _ensure_reselectable(attempt,scene,source,notes,latest,target):
+    """R23-APPLY-S04: a decided proposal stays open while the draft is the result of the last decision and the author
+    wrote no comments since. The head revision counts the decisions that moved the head, so an outside replacement
+    closes it even when the same version came back."""
+    moves=0;head=source.id
+    for decision in attempt.context['rewrite_decisions']:
+        result=decision_result(decision,source.id)
+        moves+=result!=head;head=result
+    written=(notes.general,notes.comments) if head==source.id else ('',[])
+    if (target.scene_id!=scene.id or target.head!='draft' or target.version_id!=source.id or scene.heads.get('draft')!=head
+            or scene.head_revisions.get('draft',0)!=target.head_revision+moves or not latest or (latest.general,latest.comments)!=written):
+        raise RevisionConflict('Цю пропозицію вже розглянуто, а чернетку чи коментарі відтоді змінено')
+
+
 def ensure_current(view,attempt,scene,source,notes,latest):
-    if attempt.context.get('rewrite_decisions'):raise ValueError('Цю пропозицію вже розглянуто')
     target=TargetCAS.model_validate(attempt.context['target_cas'])
-    if target.scene_id!=scene.id or target.head!='draft' or target.version_id!=source.id or scene.heads.get('draft')!=source.id or scene.head_revisions.get('draft',0)!=target.head_revision:
+    if attempt.context.get('rewrite_decisions'):_ensure_reselectable(attempt,scene,source,notes,latest,target)
+    elif target.scene_id!=scene.id or target.head!='draft' or target.version_id!=source.id or scene.heads.get('draft')!=source.id or scene.head_revisions.get('draft',0)!=target.head_revision:
         raise RevisionConflict('Чернетку змінено; результат доступний лише як альтернатива')
-    if not latest or latest.id!=notes.id or latest.revision!=notes.revision or comment_fingerprint(latest,source)!=attempt.context['fragments']['rewrite_comment_fingerprint']:
+    elif not latest or latest.id!=notes.id or latest.revision!=notes.revision or comment_fingerprint(latest,source)!=attempt.context['fragments']['rewrite_comment_fingerprint']:
         raise RevisionConflict('Коментарі змінено; результат не може їх перезаписати')
     snapshot=DependencySnapshot.model_validate(attempt.context['dependency_snapshot'])
     if snapshot.scope!='author_rewrite' or snapshot.frozen_author_source_id!=source.id or set(snapshot.refs)!=set(attempt.context['input_refs']):

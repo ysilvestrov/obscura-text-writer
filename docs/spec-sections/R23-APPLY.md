@@ -1,7 +1,11 @@
 <a id="r23-apply"></a>
 ### Requirement: R23-APPLY — Атомарне рішення автора
 
-Спільні proposal/current-state guards належать доменному rewriting.py; storage не імпортує generation. storage/rewrite_store.py SHALL повторно перевірити attempt/proposal/source TargetCAS head ID+revision, scene revision, exact latest notes revision/fingerprint і всі external dependencies у BEGIN IMMEDIATE. Blob write перед транзакцією може лишити лише R-02 orphan. Catalog/edges/new draft head, інвалідація dependents, новий порожній CommentSet та append decision SHALL публікуватися однією транзакцією. Новий draft зберігає content_format і author_rewrite frozen snapshot, одразу current; head prose не змінюється. Часткове/повне прийняття очищає робочі notes; історичний набір і snapshot attempt залишаються. Порожній вибір записує reject-all decision без нової текстової версії та без очищення notes. Розглянута пропозиція не застосовується повторно.
+Спільні proposal/current-state guards належать доменному rewriting.py; storage не імпортує generation. storage/rewrite_store.py SHALL повторно перевірити attempt/proposal/source TargetCAS head ID+revision, scene revision, exact latest notes revision/fingerprint і всі external dependencies у BEGIN IMMEDIATE. Blob write перед транзакцією може лишити лише R-02 orphan. Catalog/edges/new draft head, інвалідація dependents, новий порожній CommentSet та append decision SHALL публікуватися однією транзакцією. Новий draft зберігає content_format і author_rewrite frozen snapshot, одразу current; head prose не змінюється. Часткове/повне прийняття очищає робочі notes; історичний набір і snapshot attempt залишаються. Порожній вибір записує reject-all decision без нової текстової версії та без очищення notes.
+
+Вибір у розглянутій пропозиції SHALL бути можна змінити, доки: голова `draft` дорівнює результатові останнього рішення (`result_version_id`, а якщо його немає — початкова версія); `head_revisions['draft']` дорівнює ревізії `target_cas` плюс кількість рішень, чий результат відрізняється від попереднього; `general` і `comments` чинного набору збігаються з набором пропозиції на початковій версії та порожні на новій (`id`, `revision` і `dismissed` не порівнюються); зовнішні залежності чинні. Порушення перших трьох умов — `RevisionConflict` «Цю пропозицію вже розглянуто, а чернетку чи коментарі відтоді змінено». Доданий і прибраний коментар вибору не закриває. Запит звіряє ревізію чинного набору коментарів.
+
+Повторний вибір SHALL застосовуватися до початкового тексту. Той самий вибір (`selected_indices` і `split_groups`) не пише нічого. Інший вибір із текстом, що дорівнює чинній чернетці, лише дописує рішення з тим самим `result_version_id`. Інший текст створює нову версію й новий порожній набір. Порожній вибір або текст, що дорівнює початковому, після прийняття повертає голову на ту саму початкову версію й записує нову ревізію набору з `general` і `comments` пропозиції; `dismissed` — об'єднання обох наборів для цитат, що стоять у початковому тексті; `closed` не переноситься. Застарілу початкову версію повернути не можна. Кожна зміна голови збільшує ревізії голови й сцени та інвалідує похідні попередньої голови; ревізія нового набору — чинна плюс 1. Рішення, що веде від початкової версії до нової, зберігає `outline_mode_before`; повернення відновлює його, а без цього поля діє правило `accept` (SCENE-OUTLINE). `stylist_mode` повернення не змінює. Рішення лише додаються, `attempt.result_version_id` відповідає останньому.
 
 #### Scenario: R23-APPLY-S01 — Публікація без самозастарівання
 GIVEN complete proposal з незмінними source/notes/dependencies
@@ -16,6 +20,11 @@ THEN чужий ввід не стирається, text/catalog/decision/notes 
 #### Scenario: R23-APPLY-S03 — Відхилення всього
 GIVEN proposal без прийнятих indices
 WHEN автор завершує перегляд
-THEN рішення збережене без дубліката draft й без втрати notes; повторне прийняття цієї пропозиції заблоковане.
+THEN рішення збережене без дубліката draft й без втрати notes; повторне прийняття заблоковане лише після зміни чернетки чи коментарів.
+
+#### Scenario: R23-APPLY-S04 — Зміна вибору
+GIVEN розглянута proposal, чернетка — результат останнього рішення, нових чи змінених коментарів немає
+WHEN автор застосовує інший вибір
+THEN результат рахується від початкового тексту й замінює попередній; порожній вибір повертає ту саму початкову версію та її коментарі; той самий вибір не пише нічого. Ручна правка, навіть із поверненням версії, новий коментар або змінена залежність закривають вибір без часткового запису.
 
 

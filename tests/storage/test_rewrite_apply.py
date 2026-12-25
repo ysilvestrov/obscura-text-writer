@@ -58,13 +58,24 @@ def test_notes_insert_failure_rolls_back_draft_decision_and_catalog(rewrite_prop
     assert not repo.get_attempt(attempt.id).context.get('rewrite_decisions')
 
 
-def test_partial_apply_and_second_application_is_blocked(rewrite_proposal):
+def test_partial_apply_and_another_selection_is_allowed(rewrite_proposal):
     repo,scene,source,notes,attempt=rewrite_proposal
     p=rewrite_preview(repo,scene.id,attempt.id)
-    result=apply(repo,scene,attempt,p['groups'][0]['indices'])
-    assert not repo.get_version(result['version'].id).stale
-    assert repo.read_text(result['version'].id)!=repo.read_text(source.id)
-    with pytest.raises(ValueError):apply(repo,scene,attempt)
+    first=apply(repo,scene,attempt,p['groups'][0]['indices'])['version']
+    assert not repo.get_version(first.id).stale
+    assert repo.read_text(first.id)=='Вечір був **світлим**. Вона йшла додому.'
+    second=apply(repo,scene,attempt,p['groups'][1]['indices'])['version']
+    assert repo.get_scene(scene.id).heads['draft']==second.id
+    assert repo.read_text(second.id)=='Вечір був **тихим**. Вона поспішала додому.'
+
+
+def test_second_application_is_blocked_once_the_draft_changed(rewrite_proposal):
+    repo,scene,source,notes,attempt=rewrite_proposal
+    first=apply(repo,scene,attempt)['version']
+    current=repo.get_scene(scene.id)
+    edited=repo.save_draft_with_comments(scene.id,'Авторський текст.','markdown',current.revision,notes.revision+1,CommentPayload(),expected_source_version_id=first.id)['version']
+    with pytest.raises(RevisionConflict,match='вже розглянуто, а чернетку чи коментарі відтоді змінено'):apply(repo,scene,attempt,[])
+    assert repo.get_scene(scene.id).heads['draft']==edited.id
 
 
 def test_identical_text_new_head_id_blocks_old_proposal(rewrite_proposal):
