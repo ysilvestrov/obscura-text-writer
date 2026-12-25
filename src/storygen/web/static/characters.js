@@ -2,7 +2,7 @@ import {confirmDialog} from './dialogs.js';
 import {live,t,msg,labelEntries,getLocale,uiText,uiAttr,uiHTML,diagnostic} from './i18n.js';
 import {api,json,notice} from './api.js';
 import {returnLink} from './workspace-links.js';
-import {CharacterBuffer,cardMatches,findTarget,outsideCards,namesakes} from './characters-state.js';
+import {CharacterBuffer,cardMatches,findTarget,outsideCards,namesakes,fieldValue} from './characters-state.js';
 import {offerInvalidation} from './link-invalidation.js';
 import {installCharacterExtract} from './character-extract.js';
 
@@ -115,7 +115,7 @@ if(host){
     return blocks.filter(block=>block.text.trim()).map(block=>{
       const line=document.createElement('div'),labelled=Boolean(block.label);line.className=labelled?'character-inherited':'character-inherited is-free';
       const body=document.createElement(block.replaced?'s':'span');body.className='character-value';
-      const text=block.text.replace(/^\n+|\n+$/g,'');body.textContent=labelled?fieldValue(text):text;
+      const text=block.text.replace(/^\n+|\n+$/g,'');body.textContent=labelled?fieldValue(text)||text:text;
       if(labelled){const name=document.createElement('span');name.className='character-label';name.textContent=block.label;line.append(name)}
       const action=document.createElement('div');action.className='character-action';line.append(body);
       const note=block.replaced?()=>t('characters.replaced'):block.replaced_from?()=>t('characters.replaced_from',{p0:block.replaced_from}):null;
@@ -128,7 +128,6 @@ if(host){
       return line;
     });
   }
-  const fieldValue=text=>text.slice(text.indexOf(':')+1).replace(/^[\s*_]+/,'').trimEnd();
   // Where the line «label: …» of a text ends, whatever its list or bold marks; -1 without one.
   function fieldEnd(text,label){
     let end=-1;

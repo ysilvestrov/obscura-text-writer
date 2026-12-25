@@ -34,9 +34,6 @@ def test_card_search_helpers_and_parity_with_server_names():
 
 @pytest.mark.req('CHARACTER-TIME')
 def test_which_cards_the_page_hides_and_which_share_a_name():
-    node = shutil.which('node')
-    if not node:
-        pytest.skip('node is not installed')
-    result = subprocess.run([node, str(ROOT / 'tests/web/js/characters_filter.mjs'), str(ROOT)],
+    result = subprocess.run(['node', str(ROOT / 'tests/web/js/characters_filter.mjs'), str(ROOT)],
                             capture_output=True, text=True, encoding='utf-8', timeout=15)
     assert result.returncode == 0, result.stderr

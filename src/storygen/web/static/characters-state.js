@@ -23,8 +23,14 @@ export class CharacterBuffer{
 
 // CHARACTER-TIME-S04 (#75): card search. The name rule mirrors characters/names.py (CHARACTER-NAMES); a test keeps them equal.
 const OTHER_NAMES=/^(?:інше\s+ім['’ʼ]я|інші\s+імена|також\s+відом(?:ий|а|і)\s+як|other\s+names?|also\s+known\s+as|aka)\s*:\s*(.*)$/iu;
+// Upper then lower case, and one sigma: as Python casefold() does («Straße» = «STRASSE»).
 export function normalizeName(value){
-  return String(value||'').normalize('NFKC').toLowerCase().replace(/[’ʼ]/g,"'").split(/\s+/).filter(Boolean).join(' ').replace(/\.+$/,'');
+  return String(value||'').normalize('NFKC').toUpperCase().toLowerCase().replace(/ς/g,'σ').replace(/[’ʼ]/g,"'").split(/\s+/).filter(Boolean).join(' ').replace(/\.+$/,'');
+}
+// The value of an inherited field: the label ends on its first line. A bare «Протагоніст» has no colon, so all of it is the value.
+export function fieldValue(text){
+  const colon=text.split('\n',1)[0].indexOf(':');
+  return text.slice(colon+1).replace(/^[\s*_]+/,'').trimEnd();
 }
 function plainLine(line){return line.replace(/\*\*|__|\*/g,'').trim().replace(/^[\s\-—–]+/,'').trim()}
 // Same line boundaries as Python str.splitlines() in characters/names.py.
