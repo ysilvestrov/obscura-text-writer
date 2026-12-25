@@ -16,6 +16,8 @@ colors:
   success: "#31634C"
   error: "#A12E36"
   warning: "#86520D"
+  warning-soft: "#FCF3E9"
+  warning-border: "#F2CFA8"
   info: "#345A75"
   notice-text: "#FFFFFF"
   notice-success: "#31634C"
@@ -36,6 +38,8 @@ colors:
   dark-success: "#90BEA4"
   dark-error: "#EF9DA4"
   dark-warning: "#E8BA77"
+  dark-warning-soft: "#2B2117"
+  dark-warning-border: "#5C431F"
   dark-info: "#A8C6DF"
 typography:
   headline:
@@ -157,6 +161,8 @@ components:
 | accent-text | 10.4 | 11.4 | 9.7 | 9.4 |
 | success / error / warning / info | ≥ 5.9 | ≥ 6.5 | ≥ 5.5 | ≥ 5.4 |
 
+На `warning-soft` (банер попередження): text-primary 15.9, text-secondary 6.9, accent-text 10.4, warning 5.9; у темній палітрі — ≥ 6.1. `warning-border` — декоративна межа банера.
+
 У темній палітрі всі ці пари мають ≥ 6.1. Білий на accent-primary: 11.4 (світла) і 7.4 (темна); білий на заливках повідомлень — ≥ 6.5.
 
 - Світлий `text-muted` — лише на `bg-surface`. На пергаменті, subtle та accent-soft допоміжний текст бере `text-secondary`.
@@ -193,6 +199,8 @@ Georgia з резервним Times New Roman використовується �
 
 - Основна кнопка: винна заливка, білий текст, темніший hover; вимкнений стан має прозорість (.48).
 - Другорядна кнопка: прозорий фон, сіра межа; hover додає м’який винний фон і текстовий акцент.
+- Тиха кнопка (сторінка «Персонажі»): без фону й межі, текст accent-text; дія, що прибирає, — text-secondary, на hover error. Видима завжди, область натискання 42px.
+- Банер попередження: `warning-soft`, межа `warning-border`, значок warning, текст text-primary; без кольорової смуги збоку.
 - Поля: біла поверхня, тепла межа, акцентний caret; focus змінює межу. Спільний focus-visible має контур (2px) із відступом (3px).
 - Навігація сцен: активний рядок поєднує м’який фон, лівий індикатор і `aria-current`; другорядні дані йдуть нижче назви.
 - Вкладки матеріалів: активна вкладка має м’який фон, акцентну межу й напівжирний текст; назва й стан розташовані вертикально. Використано tablist/tab/tabpanel, aria-selected та один клавіатурний вхід навіть під час перегляду історії; стрілки та Home/End перемикають етапи.

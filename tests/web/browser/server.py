@@ -315,6 +315,25 @@ def main():
             old_copy(repo, second)
             return {'second_id': second.id}
 
+        @app.post('/test-series-cards-outside')
+        def series_cards_outside_fixture():
+            # CHARACTER-TIME-S05: book 2 has the hero «Герой A» in its scene; «Марко» and «Ніна» of book 1 are outside its plan.
+            import uuid
+            from storygen.domain import SceneCreate, StoryCreate
+            from storygen.storage import series as store
+            from tests.series.helpers import card, publish_cards
+            from tests.series.test_series_calendar import put, written
+            from tests.series.test_series_card_layers import entry
+            item = store.create_series(repo, f'Сага плану {uuid.uuid4().hex[:6]}')
+            first = put(repo, written(repo, 'Перша', ('день 1', 'день 5')), item, 1)
+            publish_cards(repo, first, [
+                card('A', 'Герой A', [entry('e1', 'Вік: 30\nХарактер: спокійний,\nале впертий\n\nЖиве біля моря.')]),
+                card('M', 'Марко', [entry('e2', 'Вік: 40')]), card('N', 'Ніна', [entry('e3', 'Вік: 50')])])
+            second = repo.create_story(StoryCreate(title='Друга'))
+            repo.create_scene(second.id, SceneCreate(title='Сцена 1', beats='План.', character_ids=['A']))
+            second = put(repo, second, item, 2)
+            return {'second_id': second.id}
+
         @app.post('/test-series-places')
         def series_places_fixture():
             # SERIES-S13: book 2 with a fresh snapshot taken before book 1 got its places; both have «Дім» (neutral text).

@@ -30,3 +30,13 @@ def test_card_search_helpers_and_parity_with_server_names():
     expected = [card_names(CharacterRecord.model_validate({'schema_version': 2, 'id': f'c{i}', 'name': name, 'entries': [
         {'id': f'e{i}{j}', 'text': text, 'origin': 'author'} for j, text in enumerate(texts)]})) for i, (name, texts) in enumerate(CASES)]
     assert json.loads(result.stdout) == expected
+
+
+@pytest.mark.req('CHARACTER-TIME')
+def test_which_cards_the_page_hides_and_which_share_a_name():
+    node = shutil.which('node')
+    if not node:
+        pytest.skip('node is not installed')
+    result = subprocess.run([node, str(ROOT / 'tests/web/js/characters_filter.mjs'), str(ROOT)],
+                            capture_output=True, text=True, encoding='utf-8', timeout=15)
+    assert result.returncode == 0, result.stderr

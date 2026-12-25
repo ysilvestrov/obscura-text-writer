@@ -51,3 +51,15 @@ export function findTarget(cards,query){
   const exact=cards.findIndex(card=>wanted&&cardNames(card).some(name=>normalizeName(name)===wanted));
   return exact>=0?exact:cards.findIndex(card=>cardMatches(card,query));
 }
+
+// CHARACTER-TIME-S05: the cards the page may hide — copied from an earlier book, outside the plan (the server's list),
+// without a detail of the author's own and without an unsaved edit.
+export function outsideCards(cards,loaded,outsideIds){
+  const outside=new Set(outsideIds),before=new Map(loaded.filter(card=>outside.has(card.id)).map(card=>[card.id,JSON.stringify(card)]));
+  return new Set(cards.filter(card=>outside.has(card.id)&&card.entries.every(entry=>entry.inherited)&&JSON.stringify(card)===before.get(card.id)));
+}
+// Cards that share their main name: only the ID tells them apart in a plan.
+export function namesakes(cards){
+  const byName=Map.groupBy(cards.filter(card=>card.name?.trim()),card=>normalizeName(card.name));
+  return new Set([...byName.values()].filter(group=>group.length>1).flat());
+}

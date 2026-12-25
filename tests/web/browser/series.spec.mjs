@@ -224,7 +224,7 @@ test('an old copy of a card becomes the read-only part the author adds to',async
   await page.goto(`/stories/${second_id}/characters`);
   const card=page.locator('.character-editor fieldset').first();
   await expect(card.locator('.character-layer')).toContainText('З книги 1, станом на її початок');
-  await expect(card.locator('.character-inherited')).toHaveText(['Вік: 30Замінити','Стосунки: чужинецьЗамінити',"Інше ім'я: Незнайомець"]);
+  await expect(card.locator('.character-inherited')).toHaveText(['Вік30Замінити','СтосункичужинецьЗамінити',"Інше ім'яНезнайомець"]);
   await expect(card.locator('textarea')).toHaveCount(0);
   await card.getByRole('button',{name:'Додати відомість'}).click();
   await card.locator('textarea').fill('Вік: 35');
@@ -244,8 +244,8 @@ test('a field of an earlier book is replaced on the page and its records since a
   const replace=card.getByRole('button',{name:'Замінити поле «Стосунки»'});
   await expect(since.locator('li').first()).toBeHidden();
   await since.locator('summary').click();
-  await expect(since.locator('summary')).toHaveText('Що сталося відтоді: 2');
-  await expect(since.locator('li')).toHaveText(['[кн. 1, час невідомий] Перша: плащ','[кн. 1, час невідомий] Перша: стан']);
+  await expect(since.locator('summary')).toHaveText('Що сталося відтоді 2');
+  await expect(since.locator('li')).toHaveText(['кн. 1, час невідомий Перша: плащ','кн. 1, час невідомий Перша: стан']);
   await replace.click();
   await expect(own).toBeFocused();
   await expect(own).toHaveValue('Стосунки: чужинець');
@@ -259,8 +259,8 @@ test('a field of an earlier book is replaced on the page and its records since a
   await expect(own).toHaveValue('Тло: місто\n— **Стосунки:** чужинець, потім друг\nФах: лікар');
   await page.locator('#characters-save').click();
   await expect(page.locator('#characters-status')).toHaveText('Відомості збережено');
-  await expect(card.locator('.character-inherited')).toHaveText(['Вік: 30Замінити','Стосунки: чужинецьзамінено',"Інше ім'я: Незнайомець"]);
-  await expect(card.locator('s')).toHaveText('Стосунки: чужинець');
+  await expect(card.locator('.character-inherited')).toHaveText(['Вік30Замінити','Стосункичужинецьзамінено',"Інше ім'яНезнайомець"]);
+  await expect(card.locator('s')).toHaveText('чужинець');
   const [title,line]=await Promise.all([card.locator('.character-layer').boundingBox(),card.locator('.character-inherited').first().boundingBox()]);
   expect([line.x,line.width]).toEqual([title.x,title.width]);
   await card.screenshot({path:testInfo.outputPath('replaced.png')});

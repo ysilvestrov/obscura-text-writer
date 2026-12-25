@@ -154,7 +154,7 @@ def test_dependent_scenes_need_the_authors_answer_and_only_yes_unchecks_them(tmp
         assert {material_status(http, story.id, scene.id)['validity'] for scene in (first, second)} == {'unchecked'}
 
 
-@pytest.mark.req('MCP-BRIDGE')
+@pytest.mark.req('CHARACTER-TIME')
 def test_the_chat_gets_no_page_fields(tmp_path):
     _, _, server, story = story_with_cards(tmp_path)
     assert list(read(server, story)) == ['story_id', 'revision', 'cards', 'scenes', 'warnings']
