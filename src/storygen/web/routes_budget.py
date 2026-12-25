@@ -52,6 +52,11 @@ def read_calls(id:str,request:Request):
     return request.app.state.repo.billing('calls',scope=scope(request,id))
 
 
+@router.get('/api/stories/{id}/budget/history')
+def read_history(id:str,request:Request):
+    return request.app.state.repo.billing_history(id)
+
+
 @router.post('/api/stories/{id}/budget/prices')
 def prices(id:str,body:PriceChange,request:Request):
     scope(request,id)
