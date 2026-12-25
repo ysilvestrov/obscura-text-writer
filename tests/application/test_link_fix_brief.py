@@ -20,6 +20,7 @@ from tests.generation.test_audit_cost import cloud, tariff
 from tests.generation.test_audit_run import drive
 from tests.generation.test_literary_context import prose, role
 from tests.storage.test_links import book
+from tests.link_helpers import marker_of
 
 OLD = {'objective': 'Олена шукає лист', 'beats': ['Олена входить у студію 19 березня', 'Знаходить лист'], 'constraints': ['Без Тараса'],
        'proposed_changes': []}
@@ -135,7 +136,7 @@ def test_an_accepted_brief_is_unchecked_until_someone_checks_it(tmp_path):
     assert (status(repo, story, scene, 'brief'), status(repo, story, scene, 'prose')) == ('unchecked', 'unchecked')
     assert repo.get_version(now.heads['brief']).stale is True
     state = link_state(repo.context_view(story.id), scene.id, 'brief')
-    decide_link(repo, scene.id, 'brief', 'approve', state.fingerprint)
+    decide_link(repo, scene.id, 'brief', 'approve', state.fingerprint, marker_of(repo, scene.id, 'brief'))
     assert (status(repo, story, scene, 'brief'), repo.get_version(now.heads['brief']).stale) == ('valid', False)
 
 
@@ -220,7 +221,7 @@ def test_a_brief_run_whose_finding_is_gone_calls_no_model(tmp_path):
     gateway = Gateway(said(NEW))
     worker = coordinator(repo, gateway)
     run = start(repo, scene, worker=worker, link='brief')
-    decide_link(repo, scene.id, 'brief', 'approve', link_state(repo.context_view(story.id), scene.id, 'brief').fingerprint)
+    decide_link(repo, scene.id, 'brief', 'approve', link_state(repo.context_view(story.id), scene.id, 'brief').fingerprint, marker_of(repo, scene.id, 'brief'))
     with pytest.raises(ValueError, match=re.escape(LINK_CHANGED)):
         drive(worker, run.id)
     assert gateway.calls == 0

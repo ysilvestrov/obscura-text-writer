@@ -13,6 +13,7 @@ from storygen.storage.links import link_state, scene_links, scene_validity
 from tests.generation.test_audit_context import auditor
 from tests.generation.test_audit_verdict import answer, unchecked_scene
 from tests.storage.test_links import book, save_manual_brief
+from tests.link_helpers import marker_of
 
 DISCREPANCY = answer(99, [{'text': 'У завданні бібліотека, у плані студія', 'quote': None}], 'Місце не збігається')
 
@@ -200,7 +201,7 @@ def test_discrepancy_stops_for_review_then_approval_and_resume_check_the_next_li
                               'verdict_id': verdict_id, 'reason': 'Місце не збігається', 'phase': 'awaiting_author'}
     assert verdict_id
     brief = link_state(repo.context_view(story.id), scene.id, 'brief')
-    decide_link(repo, scene.id, 'brief', 'approve', brief.fingerprint)
+    decide_link(repo, scene.id, 'brief', 'approve', brief.fingerprint, marker_of(repo, scene.id, 'brief'))
     worker.resume(run.id)
     run = drive(worker, run.id)
     assert run.state == 'completed', run.error
@@ -211,13 +212,13 @@ def test_discrepancy_stops_for_review_then_approval_and_resume_check_the_next_li
 def test_approving_the_last_link_lets_the_run_complete_on_resume(tmp_path):
     repo, story, (scene,) = unchecked_scene(tmp_path)
     prose = link_state(repo.context_view(story.id), scene.id, 'prose')
-    decide_link(repo, scene.id, 'prose', 'approve', prose.fingerprint)
+    decide_link(repo, scene.id, 'prose', 'approve', prose.fingerprint, marker_of(repo, scene.id, 'prose'))
     gateway = Answers(DISCREPANCY)
     worker, run = start(repo, story, scene, gateway)
     run = drive(worker, run.id)
     assert run.state == 'needs_review' and run.checkpoint['link'] == 'brief'
     brief = link_state(repo.context_view(story.id), scene.id, 'brief')
-    decide_link(repo, scene.id, 'brief', 'approve', brief.fingerprint)
+    decide_link(repo, scene.id, 'brief', 'approve', brief.fingerprint, marker_of(repo, scene.id, 'brief'))
     readiness = pending_preview(repo, worker.get_run(run.id))
     assert readiness['ready'] is True and readiness['calls'] == 0
     worker.resume(run.id)
@@ -340,7 +341,7 @@ def test_check_after_card_invalidation_calls_the_auditor_again(tmp_path):
     from storygen.storage.link_decisions import invalidate_links
     repo, story, (scene,) = unchecked_scene(tmp_path)
     brief = link_state(repo.context_view(story.id), scene.id, 'brief')
-    decide_link(repo, scene.id, 'brief', 'approve', brief.fingerprint)
+    decide_link(repo, scene.id, 'brief', 'approve', brief.fingerprint, marker_of(repo, scene.id, 'brief'))
     worker, run = start(repo, story, scene, Answers(DISCREPANCY), 'first')
     assert drive(worker, run.id).state == 'needs_review'
     assert link_state(repo.context_view(story.id), scene.id, 'prose').status == 'discrepancy'
@@ -417,7 +418,7 @@ def four_scenes(tmp_path):
     repo, story, (s1, s2, s3) = book(tmp_path, 3)
     auditor(repo, story)
     save_manual_brief(repo, repo.get_scene(s2.id))
-    decide_link(repo, s2.id, 'brief', 'approve', link_state(repo.context_view(story.id), s2.id, 'brief').fingerprint)
+    decide_link(repo, s2.id, 'brief', 'approve', link_state(repo.context_view(story.id), s2.id, 'brief').fingerprint, marker_of(repo, s2.id, 'brief'))
     save_manual_brief(repo, repo.get_scene(s3.id))
     worker, run = start(repo, story, s3, Answers(DISCREPANCY), 'scene-s3')
     assert drive(worker, run.id).state == 'needs_review'
@@ -494,7 +495,7 @@ def test_resume_reads_the_reading_order_again(tmp_path):
     gateway = Answers(answer(95))
     worker, run = start_book(repo, story, gateway)
     assert drive(worker, run.id).checkpoint['scene_id'] == s3.id
-    decide_link(repo, s3.id, 'brief', 'approve', link_state(repo.context_view(story.id), s3.id, 'brief').fingerprint)
+    decide_link(repo, s3.id, 'brief', 'approve', link_state(repo.context_view(story.id), s3.id, 'brief').fingerprint, marker_of(repo, s3.id, 'brief'))
     save_manual_prose(repo, s1.id, 'Олена увійшла до старої бібліотеки.', repo.get_scene(s1.id).revision)
     worker.resume(run.id)
     run = drive(worker, run.id)
@@ -668,7 +669,7 @@ def test_book_run_after_a_link_change_is_refused(tmp_path, change):
     repo, story, (s1, s2, s3, s4), _ = four_scenes(tmp_path)
     fingerprint = book_plan(repo, story)['plan_fingerprint']
     if change == 'approve':
-        decide_link(repo, s3.id, 'brief', 'approve', link_state(repo.context_view(story.id), s3.id, 'brief').fingerprint)
+        decide_link(repo, s3.id, 'brief', 'approve', link_state(repo.context_view(story.id), s3.id, 'brief').fingerprint, marker_of(repo, s3.id, 'brief'))
     else:
         save_manual_prose(repo, s1.id, 'Олена увійшла до старої бібліотеки.', repo.get_scene(s1.id).revision)
     gateway = Answers(answer(95))

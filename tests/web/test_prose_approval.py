@@ -11,6 +11,7 @@ from storygen.storage.links import link_state
 from storygen.web.app import create_app
 from storygen.web.bridge_marker import BRIDGE_HEADER, PROSE_OWNER_ONLY
 from tests.storage.test_links import book, roles
+from tests.link_helpers import marker_of
 
 MCP = {BRIDGE_HEADER: 'mcp'}
 
@@ -52,9 +53,9 @@ def launch(client, scene, approval=None, request_id='one', headers=None, **reque
     return client.post('/api/runs', json=body, headers=headers)
 
 
-def keep(client, scene, fingerprint, approval=None, link='memory', headers=None):
+def keep(client, scene, fingerprint, approval=None, link='memory', headers=None, marker='none'):
     return client.post(f'/api/scenes/{scene.id}/links/{link}/decision', headers=headers,
-                       json={'action': 'approve', 'fingerprint': fingerprint, 'prose_approval': approval})
+                       json={'action': 'approve', 'fingerprint': fingerprint, 'decision_marker': marker, 'prose_approval': approval})
 
 
 def verdicts(repo, scene):
@@ -86,7 +87,7 @@ def test_readiness_names_the_unchecked_prose(api):
 @pytest.mark.req('VALID-LINKS')
 def test_readiness_asks_nothing_for_a_decided_prose(api):
     client, repo, scene = api
-    decide_link(repo, scene.id, 'prose', 'approve', state_of(repo, scene).fingerprint)
+    decide_link(repo, scene.id, 'prose', 'approve', state_of(repo, scene).fingerprint, marker_of(repo, scene.id, 'prose'))
     assert 'prose_approval' not in operations(client, scene, operation='memory')['memory']
 
 
@@ -130,7 +131,7 @@ def test_a_repeated_request_writes_nothing_more(api):
 def test_a_prose_confirmed_meanwhile_needs_no_second_verdict(api):
     client, repo, scene = api
     approval = shown(client, scene)
-    decide_link(repo, scene.id, 'prose', 'approve', approval['fingerprint'])
+    decide_link(repo, scene.id, 'prose', 'approve', approval['fingerprint'], marker_of(repo, scene.id, 'prose'))
     before = [record.id for record in repo.context_view(scene.story_id).link_verdicts.values()]
     assert launch(client, scene, approval).status_code == 200
     assert [record.id for record in repo.context_view(scene.story_id).link_verdicts.values()] == before
@@ -226,7 +227,7 @@ def test_the_story_view_carries_the_marker_of_an_unchecked_prose(api):
     changed = link()
     view = repo.context_view(scene.story_id)
     assert changed['invalidation_marker'] == view.link_order[view.link_invalidations[0].id]
-    decide_link(repo, scene.id, 'prose', 'approve', changed['fingerprint'])
+    decide_link(repo, scene.id, 'prose', 'approve', changed['fingerprint'], marker_of(repo, scene.id, 'prose'))
     assert 'invalidation_marker' not in link()
 
 
@@ -255,6 +256,27 @@ def test_neither_is_written_when_either_changed(api):
     stale_prose = keep(client, scene, memory, approval)
     assert [(answer.status_code, answer.json()['detail']) for answer in (stale_memory, stale_prose)] == [(409, LINK_CHANGED)] * 2
     assert (verdicts(repo, scene), repo.context_view(scene.story_id).prose_equivalences) == ([], [])
+
+
+@pytest.mark.req('VALID-LINKS')
+def test_an_older_memory_state_refuses_the_agreement_on_the_prose_too(api):
+    # #666: the auditor reported the memory after the page was opened; the prose itself has not changed.
+    client, repo, scene = api
+    approval, memory = shown(client, scene), state_of(repo, scene, 'memory').fingerprint
+    write_auditor_verdict(repo, scene.story_id, scene.id, 'memory', fingerprint=memory, marker=None, outcome='discrepancy', confidence=70)
+    answer = keep(client, scene, memory, approval)
+    assert (answer.status_code, answer.json()['detail']) == (409, LINK_CHANGED)
+    assert verdicts(repo, scene) == [('memory', 'auditor', 'discrepancy')]
+    assert repo.context_view(scene.story_id).prose_equivalences == []
+
+
+@pytest.mark.req('VALID-LINKS')
+def test_the_agreement_on_the_prose_counts_when_the_memory_is_already_valid(api):
+    client, repo, scene = api
+    approval, memory = shown(client, scene), state_of(repo, scene, 'memory').fingerprint
+    assert keep(client, scene, memory).status_code == 200
+    assert keep(client, scene, memory, approval).status_code == 200
+    assert verdicts(repo, scene) == [('memory', 'author', 'valid'), ('prose', 'author', 'valid')]
 
 
 @pytest.mark.req('VALID-LINKS')

@@ -14,6 +14,7 @@ from storygen.run_models import RunRequest
 from storygen.storage.link_decisions import decide_link
 from storygen.storage.links import link_state, memory_digest, own_events
 from tests.storage.test_links import book, memory_text, statuses
+from tests.link_helpers import marker_of
 
 QUOTE = 'Олена увійшла'
 CARRYING = 'Пам’ять переноситься'
@@ -131,7 +132,7 @@ def test_carry_fails_on_missing_claim(tmp_path):
     current = link_state(repo.context_view(story.id), second.id, 'memory')
     assert (current.status, current.reason) == ('unavailable', 'carry_failed')
     with pytest.raises(RevisionConflict):
-        decide_link(repo, second.id, 'memory', 'approve', current.fingerprint)
+        decide_link(repo, second.id, 'memory', 'approve', current.fingerprint, marker_of(repo, second.id, 'memory'))
 
 
 @pytest.mark.req('VALID-MEMORY')
@@ -287,7 +288,7 @@ def test_carry_does_not_launder_memory_links(tmp_path):
 
 def keep_memory(repo, story, scene):
     link = link_state(repo.context_view(story.id), scene.id, 'memory')
-    decide_link(repo, scene.id, 'memory', 'approve', link.fingerprint)
+    decide_link(repo, scene.id, 'memory', 'approve', link.fingerprint, marker_of(repo, scene.id, 'memory'))
 
 
 @pytest.mark.req('VALID-MEMORY')

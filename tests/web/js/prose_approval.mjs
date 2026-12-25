@@ -57,7 +57,7 @@ const primary=()=>memory({primary:true});
 // The panel's handlers are private to the module: the two under test are exported for this file only.
 const panel=()=>load('link-decision.js',["import {state,refresh,selectScene} from './editor.js';",'const {state,refresh,selectScene}=globalThis.fixture;'],
   ["const host=document.querySelector('#scene-consistency');",'const host=null;'],[API,API_FIXTURE],['async function decide(action){','export async function decide(action){'],['async function createMemory(','export async function createMemory(']);
-const kept={type:'approve',link:'memory',fingerprint:MEMORY};
+const kept={type:'approve',link:'memory',fingerprint:MEMORY,marker:'m1'};
 const UK='Погоджуючись, ви підтверджуєте, що проза відповідає завданню сцени.',EN='By agreeing, you confirm that the prose matches the scene brief.';
 const agreements=()=>posts.map(([,body])=>body.prose_approval);
 
@@ -124,7 +124,7 @@ const scenarios={
   async keep_asks(){
     await (await panel()).decide(kept);
     assert.deepEqual(prompts,['Погоджуючись, ви підтверджуєте, що проза відповідає завданню сцени, а попередня пам’ять — прозі.']);
-    assert.deepEqual(posts,[['/api/scenes/c/links/memory/decision',{action:'approve',fingerprint:MEMORY,prose_approval:AGREED}]]);
+    assert.deepEqual(posts,[['/api/scenes/c/links/memory/decision',{action:'approve',fingerprint:MEMORY,decision_marker:'m1',prose_approval:AGREED}]]);
   },
   async keep_english(){
     setLocale('en');await (await panel()).decide(kept);
@@ -143,11 +143,11 @@ const scenarios={
   },
   async keep_decided_prose(){
     links.prose={status:'discrepancy',fingerprint:SEEN};await (await panel()).decide(kept);
-    assert.deepEqual([prompts,posts[0][1]],[[],{action:'approve',fingerprint:MEMORY}]);
+    assert.deepEqual([prompts,posts[0][1]],[[],{action:'approve',fingerprint:MEMORY,decision_marker:'m1'}]);
   },
   async approve_prose_itself(){
-    await (await panel()).decide({type:'approve',link:'prose',fingerprint:SEEN});
-    assert.deepEqual([prompts,posts[0][1]],[[],{action:'approve',fingerprint:SEEN}]);
+    await (await panel()).decide({type:'approve',link:'prose',fingerprint:SEEN,marker:'p1'});
+    assert.deepEqual([prompts,posts[0][1]],[[],{action:'approve',fingerprint:SEEN,decision_marker:'p1'}]);
   },
   async nothing_seen(){
     assert.equal(seenProse({scene:null,view:null}),null);

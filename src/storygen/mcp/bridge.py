@@ -1036,7 +1036,7 @@ def build_server(http: httpx.Client | None, client_name: str | None = None, *, c
         if not link.get('fingerprint') or link.get('status') != 'unchecked':
             raise ToolError(KEEP_REFUSALS.get(link.get('reason'), KEEP_REFUSALS[None]))
         result = request('POST', f'/api/scenes/{scene_id}/links/memory/decision',
-                         json={'action': 'approve', 'fingerprint': link['fingerprint']})
+                         json={'action': 'approve', 'fingerprint': link['fingerprint'], 'decision_marker': link.get('decision_marker')})
         return {'memory': result['link']['status'], 'validity': result['validity']}
 
     def publication_view(card_response: dict, signatures: list[dict]) -> dict[str, Any]:

@@ -294,9 +294,9 @@ test('a stopped validation with nothing left to check is finished from the row',
   for(let round=0;round<12;round++){
     const view=await(await request.get(`/api/stories/${fixture.story_id}`)).json();
     const open=[fixture.first_id,fixture.second_id].flatMap(id=>Object.entries(view.material_status[id].links)
-      .filter(([,link])=>['unchecked','discrepancy'].includes(link.status)).map(([name,link])=>({id,name,fingerprint:link.fingerprint})));
+      .filter(([,link])=>['unchecked','discrepancy'].includes(link.status)).map(([name,link])=>({id,name,link})));
     if(!open.length)break;
-    const decided=await request.post(`/api/scenes/${open[0].id}/links/${open[0].name}/decision`,{data:{action:'approve',fingerprint:open[0].fingerprint}});
+    const decided=await request.post(`/api/scenes/${open[0].id}/links/${open[0].name}/decision`,{data:{action:'approve',fingerprint:open[0].link.fingerprint,decision_marker:open[0].link.decision_marker}});
     expect(decided.ok(),await decided.text()).toBeTruthy();
   }
   await page.reload();

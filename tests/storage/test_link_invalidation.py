@@ -8,6 +8,7 @@ from storygen.generation.pipeline import generate_scene
 from tests.generation.test_scene_pipeline import FakeGateway
 from tests.storage.test_links import book, save_manual_brief, roles, run_for
 from tests.storage.test_link_records import verdict
+from tests.link_helpers import marker_of
 
 REASON = {'kind': 'character', 'ids': ['c1']}
 STAMP = '2026-11-23T00:00:00+00:00'
@@ -27,8 +28,8 @@ def test_invalidation_unchecks_construction_and_author_verdicts(tmp_path):
     repo, story, scenes = book(tmp_path, 2)
     generated, approved = scenes
     save_manual_brief(repo, approved)
-    decide_link(repo, approved.id, 'brief', 'approve', fingerprint(repo, story, approved, 'brief'))
-    decide_link(repo, approved.id, 'prose', 'approve', fingerprint(repo, story, approved, 'prose'))
+    decide_link(repo, approved.id, 'brief', 'approve', fingerprint(repo, story, approved, 'brief'), marker_of(repo, approved.id, 'brief'))
+    decide_link(repo, approved.id, 'prose', 'approve', fingerprint(repo, story, approved, 'prose'), marker_of(repo, approved.id, 'prose'))
     assert scene_validity(repo.context_view(story.id), approved.id) == 'valid'
     assert scene_validity(repo.context_view(story.id), generated.id) == 'valid'
 
@@ -50,7 +51,7 @@ def test_invalidation_unchecks_construction_and_author_verdicts(tmp_path):
 
     for scene in (generated, approved):
         for link in ('brief', 'prose'):
-            decide_link(repo, scene.id, link, 'approve', fingerprint(repo, story, scene, link))
+            decide_link(repo, scene.id, link, 'approve', fingerprint(repo, story, scene, link), marker_of(repo, scene.id, link))
         # A later valid verdict ends the invalidation: construction counts again for the generated scene.
         assert statuses(repo, story, scene)['brief'] == ('valid', 'construction' if scene is generated else 'author')
         assert scene_validity(repo.context_view(story.id), scene.id) == 'valid'

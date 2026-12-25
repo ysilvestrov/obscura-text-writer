@@ -452,6 +452,7 @@ from ..storage.link_records import InvalidationReason, ProseApproval
 class LinkDecision(DomainModel):
     action: Literal['approve']
     fingerprint: str = Field(pattern=r'^[a-f0-9]{64}$')
+    decision_marker: str | None = Field(default=None,max_length=64)  # absent from an older page: a conflict, not a 422
     prose_approval: ProseApproval | None = None  # VALID-LINKS-S17: only with the kept memory
 
 
@@ -464,7 +465,7 @@ def link_decision(scene_id: str,link: Literal['brief','prose','memory'],body: Li
     if body.prose_approval is not None and from_bridge(request):
         raise BridgeForbidden(PROSE_OWNER_ONLY)
     try:
-        return decide_link(request.app.state.repo,scene_id,link,body.action,body.fingerprint,body.prose_approval)
+        return decide_link(request.app.state.repo,scene_id,link,body.action,body.fingerprint,body.decision_marker,body.prose_approval)
     except LinkDecisionRefused as error:
         raise HTTPException(422,str(error)) from error
 

@@ -43,7 +43,7 @@ from tests.memory.test_core_review import role as writing_role
 from tests.memory.test_memory_carry import carry_runs, failed_book, journal_of, memory_on_previous, new_memory, run_carries
 from tests.generation.test_clothing_same_day import HINT, role as clothing_role, three_scenes, with_brief
 from tests.generation.test_readiness_resume_cost import stored_run, task
-from tests.link_helpers import approve_links as approve_all
+from tests.link_helpers import approve_links as approve_all, marker_of
 from tests.storage.test_links import book
 
 
@@ -52,7 +52,7 @@ def approve_links(repo, story, scenes):
     for scene in scenes[1:3]:
         for link in ('brief', 'prose'):
             fingerprint = scene_links(repo.context_view(story.id), scene.id)[link].fingerprint
-            decide_link(repo, scene.id, link, 'approve', fingerprint)
+            decide_link(repo, scene.id, link, 'approve', fingerprint, marker_of(repo, scene.id, link))
 
 
 def stopped_book(tmp_path):
@@ -1584,7 +1584,7 @@ def unapproved_book(tmp_path, edit_mode):
 def approve_link(repo, story, scene, link):
     state = scene_links(repo.context_view(story.id), scene.id)[link]
     assert state.status == 'unchecked'
-    decide_link(repo, scene.id, link, 'approve', state.fingerprint)
+    decide_link(repo, scene.id, link, 'approve', state.fingerprint, marker_of(repo, scene.id, link))
 
 
 @pytest.mark.req('EDITOR-CARRY')

@@ -103,6 +103,7 @@ def seed_consistency(repo,story_id,first_id,second_id,spec):
     from storygen.memory.service import save_scene_memory
     from storygen.providers.models import ProviderSettings,RoleSettings
     from storygen.storage.link_decisions import decide_link,write_auditor_verdict
+    from storygen.storage.links import decision_marker
     # A cloud Auditor with a stored manual tariff: the preview prices from the tariff only, so it shows «N викл., до $X» with no key and no network.
     auditor=ProviderSettings(provider='openrouter',model='neutral/auditor')
     save_role_settings(repo,story_id,'auditor',RoleSettings(provider=auditor,temperature=0.2,context_tokens=32768,max_input_chars=60000,max_output_tokens=2048),
@@ -122,7 +123,7 @@ def seed_consistency(repo,story_id,first_id,second_id,spec):
         save_scene_memory(repo,scene_id,journal.model_dump_json(),repo.get_scene(scene_id).revision)
     for scene_id in (first_id,second_id):
         memory=link_states(repo,story_id,scene_id)['memory']
-        if memory.status!='valid':decide_link(repo,scene_id,'memory','approve',memory.fingerprint)
+        if memory.status!='valid':decide_link(repo,scene_id,'memory','approve',memory.fingerprint,decision_marker(repo.context_view(story_id),scene_id,'memory'))
     verdicts=[]
     for scene_id,link,confidence,(summary,text,quote) in ((first_id,'brief',64,spec['verdict1']),(second_id,'prose',72,spec['verdict2'])):
         state=link_states(repo,story_id,scene_id)[link]
@@ -445,6 +446,7 @@ def seed_fact_finding(data_dir,lang):
     from storygen.memory.service import save_scene_memory
     from storygen.storage import fact_check as rows
     from storygen.storage.link_decisions import decide_link
+    from storygen.storage.links import decision_marker
     from storygen.storage.repository import Repository
     repo=Repository(Path(data_dir));spec=FACTS[lang]
     story=repo.create_story(StoryCreate(title=spec['title'],language=lang))
@@ -457,7 +459,7 @@ def seed_fact_finding(data_dir,lang):
         journal=MemoryJournal(source_prose_ids=journal.source_prose_ids+[prose.id],events=journal.events+[event])
         save_scene_memory(repo,scene.id,journal.model_dump_json(),repo.get_scene(scene.id).revision)
         memory=link_states(repo,story.id,scene.id)['memory']
-        if memory.status!='valid':decide_link(repo,scene.id,'memory','approve',memory.fingerprint)
+        if memory.status!='valid':decide_link(repo,scene.id,'memory','approve',memory.fingerprint,decision_marker(repo.context_view(story.id),scene.id,'memory'))
     last=scenes[1].id;view=repo.context_view(story.id);item=scene_input(view,view.peek_scene(last))
     own,past=(FactSide(claim_id=r.claim_id,text=r.text,quote=r.quote) for r in (item.own[0],item.past[0]))
     key=rows.finding_key(last,own,item.past[0].source,past)

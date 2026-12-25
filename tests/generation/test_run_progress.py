@@ -5,6 +5,7 @@ from storygen.run_models import Run, RunRequest
 from tests.generation.test_audit_run import Answers, answer, drive, four_scenes, start_book
 from tests.generation.test_editor_loop import seeded
 from tests.generation.test_worker import BlockingGateway, ready
+from tests.link_helpers import marker_of
 
 
 def _setup(tmp_path):
@@ -198,7 +199,7 @@ def test_resume_extends_the_plan_without_counting_a_visited_scene_twice(tmp_path
     repo, story, (s1, s2, s3, s4), _ = four_scenes(tmp_path)
     worker, run = start_book(repo, story, Answers(answer(95)))
     assert drive(worker, run.id).checkpoint['scene_id'] == s3.id  # one call (s2 prose), stop on s3 brief
-    decide_link(repo, s3.id, 'brief', 'approve', link_state(repo.context_view(story.id), s3.id, 'brief').fingerprint)
+    decide_link(repo, s3.id, 'brief', 'approve', link_state(repo.context_view(story.id), s3.id, 'brief').fingerprint, marker_of(repo, s3.id, 'brief'))
     resumed = worker.resume(run.id)
     assert resumed.planned_telemetry == {'roles': {'auditor': {'provider': 'local', 'model': 'auditor'}}, 'calls': 2,
                                          'cost_bound_usd': None, 'scenes': 2}
@@ -214,7 +215,7 @@ def test_finishing_resume_keeps_the_plan(tmp_path):
     status = lambda link: link_state(repo.context_view(story.id), s3.id, link).status
     assert [status(link) for link in ('brief', 'prose', 'memory')] == ['discrepancy', 'unchecked', 'valid']
     for link in ('brief', 'prose'):  # the author decides the two pending links; memory is already valid
-        decide_link(repo, s3.id, link, 'approve', link_state(repo.context_view(story.id), s3.id, link).fingerprint)
+        decide_link(repo, s3.id, link, 'approve', link_state(repo.context_view(story.id), s3.id, link).fingerprint, marker_of(repo, s3.id, link))
     before = repo.get_run(run.id).planned_telemetry
     assert worker.run_readiness(run.id)['calls'] == 0  # the resume preview has nothing left to call
     worker.resume(run.id)
@@ -280,7 +281,7 @@ def test_priced_resume_extends_the_bound_after_a_failed_call(tmp_path, monkeypat
     assert drive(worker, run.id).checkpoint['scene_id'] == s3.id  # one priced call (s2 prose), stop on s3 brief
     worker.event(run.id, 'stage_finished', {'attempt_id': 'failed-1', 'state': 'failed', 'usage': {}})
     assert run_progress(repo, repo.get_run(run.id))['spent_usd'] == '0.0100'
-    decide_link(repo, s3.id, 'brief', 'approve', link_state(repo.context_view(story.id), s3.id, 'brief').fingerprint)
+    decide_link(repo, s3.id, 'brief', 'approve', link_state(repo.context_view(story.id), s3.id, 'brief').fingerprint, marker_of(repo, s3.id, 'brief'))
     readiness = worker.run_readiness(run.id)
     resumed = worker.resume(run.id)
     assert readiness['calls'] == 1 and readiness['cost']['total_usd'] == '0.0309'  # s3 prose is the one remaining call
@@ -296,7 +297,7 @@ def test_resume_survives_a_failing_progress_and_keeps_the_plan(tmp_path, monkeyp
     repo, story, (s1, s2, s3, s4), _ = four_scenes(tmp_path)
     worker, run = start_book(repo, story, Answers(answer(95)))
     drive(worker, run.id)
-    decide_link(repo, s3.id, 'brief', 'approve', link_state(repo.context_view(story.id), s3.id, 'brief').fingerprint)
+    decide_link(repo, s3.id, 'brief', 'approve', link_state(repo.context_view(story.id), s3.id, 'brief').fingerprint, marker_of(repo, s3.id, 'brief'))
     before = repo.get_run(run.id).planned_telemetry
     monkeypatch.setattr(module, 'progress_from_events', lambda *_: (_ for _ in ()).throw(RuntimeError('boom')))
     resumed = worker.resume(run.id)
@@ -310,7 +311,7 @@ def test_resume_reads_only_the_progress_events(tmp_path, monkeypatch):
     repo, story, (s1, s2, s3, s4), _ = four_scenes(tmp_path)
     worker, run = start_book(repo, story, Answers(answer(95)))
     drive(worker, run.id)
-    decide_link(repo, s3.id, 'brief', 'approve', link_state(repo.context_view(story.id), s3.id, 'brief').fingerprint)
+    decide_link(repo, s3.id, 'brief', 'approve', link_state(repo.context_view(story.id), s3.id, 'brief').fingerprint, marker_of(repo, s3.id, 'brief'))
     seen = []
     original = repo.list_run_events
     monkeypatch.setattr(repo, 'list_run_events', lambda run_id, after_seq=0, types=None: seen.append(types) or original(run_id, after_seq, types))
@@ -329,7 +330,7 @@ def _stopped_scene_check(tmp_path):
     run = drive(worker, run.id)
     assert run.state == 'needs_review' and run.checkpoint['link'] == 'brief'
     prose = link_state(repo.context_view(story.id), scene.id, 'prose')
-    decide_link(repo, scene.id, 'prose', 'approve', prose.fingerprint)
+    decide_link(repo, scene.id, 'prose', 'approve', prose.fingerprint, marker_of(repo, scene.id, 'prose'))
     return repo, story, scene, worker, run
 
 
@@ -341,7 +342,7 @@ def test_resume_preview_names_the_link_awaiting_the_author(tmp_path):
     assert preview['ready'] is True and preview['calls'] == 0  # resume itself stays allowed (VALID-RUN-S03)
     assert preview['awaiting_decision'] == {'scene_id': scene.id, 'link': 'brief', 'status': 'discrepancy'}
     brief = link_state(repo.context_view(story.id), scene.id, 'brief')
-    decide_link(repo, scene.id, 'brief', 'approve', brief.fingerprint)
+    decide_link(repo, scene.id, 'brief', 'approve', brief.fingerprint, marker_of(repo, scene.id, 'brief'))
     preview = worker.run_readiness(run.id)
     assert preview['awaiting_decision'] is None and preview['links'] == []
 
@@ -354,7 +355,7 @@ def test_resume_preview_of_a_called_link_awaits_nothing(tmp_path):
     worker, run = start(repo, story, scene, Answers(DISCREPANCY))
     run = drive(worker, run.id)
     brief = link_state(repo.context_view(story.id), scene.id, 'brief')
-    decide_link(repo, scene.id, 'brief', 'approve', brief.fingerprint)
+    decide_link(repo, scene.id, 'brief', 'approve', brief.fingerprint, marker_of(repo, scene.id, 'brief'))
     preview = worker.run_readiness(run.id)
     assert preview['calls'] == 1 and preview['awaiting_decision'] is None
 
@@ -369,7 +370,7 @@ def test_stopped_progress_plans_only_what_is_left(tmp_path):
     assert progress['finishable'] is False
     assert repo.get_run(run.id).planned_telemetry['calls'] == 2  # the stored plan is not rewritten
     brief = link_state(repo.context_view(story.id), scene.id, 'brief')
-    decide_link(repo, scene.id, 'brief', 'approve', brief.fingerprint)
+    decide_link(repo, scene.id, 'brief', 'approve', brief.fingerprint, marker_of(repo, scene.id, 'brief'))
     progress = run_progress(repo, repo.get_run(run.id))
     assert progress['awaiting'] is None and progress['finishable'] is True
     assert progress['calls'] == {'done': 1, 'planned': 1}
@@ -407,7 +408,7 @@ def test_finished_check_keeps_the_left_plan(tmp_path):
     from tests.generation.test_audit_run import decide_link
     repo, story, scene, worker, run = _stopped_scene_check(tmp_path)
     brief = link_state(repo.context_view(story.id), scene.id, 'brief')
-    decide_link(repo, scene.id, 'brief', 'approve', brief.fingerprint)
+    decide_link(repo, scene.id, 'brief', 'approve', brief.fingerprint, marker_of(repo, scene.id, 'brief'))
     worker.resume(run.id)
     run = drive(worker, run.id)
     assert run.state == 'completed'

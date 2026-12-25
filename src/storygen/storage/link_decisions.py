@@ -1,9 +1,9 @@
-"""VALID-LINKS-S08: the author's decision on a link of a scene, CAS on the link fingerprint."""
+"""VALID-LINKS-S08: the author's decision on a link of a scene, CAS on the link fingerprint and its last event."""
 from ..domain import RevisionConflict, now
 from .context_view import ContextView
 from .link_records import (LinkVerdict, ProseApproval, ProseEquivalence, invalidated_after, new_verdict_id,
                            write_equivalence, write_verdict, PROSE_KINDS)
-from .links import link_state, scene_links, scene_validity
+from .links import decision_marker, link_state, scene_links, scene_validity
 
 # Z3 «keep the previous memory» also records a prose equivalence. An unavailable link (carry_failed, no memory) is a
 # conflict: only a new memory of the scene clears it.
@@ -52,8 +52,10 @@ def approve_prose(db, view, scene_id: str, approval: ProseApproval) -> bool:
     return True
 
 
-def decide_link(repo, scene_id: str, link: str, action: str, fingerprint: str, prose: ProseApproval | None = None) -> dict:
-    """`prose`: keeping the previous memory also confirms the prose the author saw (VALID-LINKS-S17), both or neither."""
+def decide_link(repo, scene_id: str, link: str, action: str, fingerprint: str, marker: str | None,
+                prose: ProseApproval | None = None) -> dict:
+    """`marker`: `decision_marker` of the state the author saw; a card change or an auditor verdict keeps the fingerprint, so
+    another marker (or none, from an older page) is a conflict unless the link is valid by now. `prose`: keeping the previous memory also confirms the prose the author saw (VALID-LINKS-S17), both or neither."""
     if link not in DECIDABLE or action != 'approve':
         raise LinkDecisionRefused('Для цього зв’язку немає такого рішення')
     if prose is not None and link != 'memory':
@@ -69,6 +71,8 @@ def decide_link(repo, scene_id: str, link: str, action: str, fingerprint: str, p
             from ..memory.carry import carry_refusal
             raise RevisionConflict(carry_refusal(view, scene_id))
         if state.status in {'missing', 'unavailable'} or state.fingerprint != fingerprint:
+            raise RevisionConflict(LINK_CHANGED)
+        if state.status != 'valid' and marker != decision_marker(view, scene_id, link):
             raise RevisionConflict(LINK_CHANGED)
         written = prose is not None and approve_prose(db, view, scene_id, prose)
         if state.status != 'valid':
