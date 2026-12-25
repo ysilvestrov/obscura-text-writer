@@ -14,7 +14,8 @@
         "tests/generation/test_content_rating_context.py::test_remaining_run_readiness_checks_every_target_scene",
         "tests/generation/test_content_rating_context.py::test_more_than_five_failing_participants_adds_rest_hint",
         "tests/generation/test_content_rating_context.py::test_age_only_in_later_entry_names_the_scene",
-        "tests/characters/test_character_age.py::test_age_only_in_later_entry_names_that_scene"
+        "tests/characters/test_character_age.py::test_age_only_in_later_entry_names_that_scene",
+        "tests/web/test_localization.py::test_live_locale_bindings"
       ]
     },
     {
