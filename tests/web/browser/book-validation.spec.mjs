@@ -254,7 +254,7 @@ test('a slow run GET does not take the focus from the editor',async({page,reques
     await expect(page.locator('#run-status .run-progress-title')).toBeVisible({timeout:10000});
     await expect(page.locator('.rich-text-surface .ProseMirror')).toBeFocused();
   }finally{
-    await page.unrouteAll({behavior:'wait'});
+    await page.unrouteAll({behavior:'ignoreErrors'});
     const run=(await runs()).at(-1);
     if(run)await request.post(`/api/runs/${run.id}/cancel`,{data:{}});
   }
@@ -276,7 +276,9 @@ test('the focus stays in the run row when the progress block goes away',async({p
     await expect(page.locator('#run-stop-scene')).toBeVisible();
     await expect(page.locator('#run-status .run-progress-title')).toHaveCount(0);
     await expect(page.locator('#run-status .run-summary')).toBeFocused();
-  }finally{await page.unrouteAll({behavior:'wait'})}  // the page may still be asking for the run
+  // The page may still be asking for the run. Not 'wait': with two requests in flight Playwright drops the interception after
+  // the first one and answers the second itself, so its fulfill fails with «Route is already handled!» (#736).
+  }finally{await page.unrouteAll({behavior:'ignoreErrors'})}
 });
 
 test('a stopped validation with nothing left to check is finished from the row',async({page,request})=>{
