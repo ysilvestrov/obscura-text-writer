@@ -107,11 +107,11 @@ test('the fixed brief waits for the page to learn that its run has ended',async(
   // #643: accepting completes the run, so a page still following it would show «Завершено» over the message of the acceptance.
   const fixture=await seed(request,'?link=brief');
   await openScene(page,fixture,'brief');
-  let release;const held=new Promise(resolve=>{release=resolve});
+  // Until the test says otherwise, the page is told that the run it follows goes on; it asks again by itself.
+  let told={state:'running'};
   await page.route('**/api/runs/*',async route=>{
-    const response=await route.fetch();
-    if((await response.json()).run?.state==='needs_review')await held;
-    await route.continue();
+    const response=await route.fetch(),body=await response.json();
+    await route.fulfill({response,json:{...body,run:{...body.run,...told}}});
   });
   try{
     const dialog=await openDialog(page,'brief');
@@ -123,13 +123,13 @@ test('the fixed brief waits for the page to learn that its run has ended',async(
       return [state.workspaceRun?.state,state.workspaceRuns?.map(run=>run.state)]})).toEqual(['running',['needs_review']]);
     await expect(accept).toBeDisabled();
     await expect(proposal.getByRole('button',{name:'Відхилити'})).toBeDisabled();
-    release();
+    told={};
     await expect(accept).toBeEnabled();
     await accept.click();
     await expect(proposal).toBeHidden();
     await expect(page.locator('#notice')).toContainText('Перевірити Ревізором');
     expect((await runs(request,fixture)).map(run=>run.state)).toEqual(['completed']);
-  }finally{release();await page.unrouteAll({behavior:'ignoreErrors'})}
+  }finally{await page.unrouteAll({behavior:'ignoreErrors'})}
 });
 
 test('«Пишу сам» offers no fix of the prose',async({page,request})=>{
