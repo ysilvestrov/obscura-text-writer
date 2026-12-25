@@ -26,7 +26,12 @@ for(const key of Object.keys(catalogs.uk))for(const value of [catalogs.uk[key],c
 }
 diagnosticPatterns.sort((a,b)=>b.weight-a.weight);
 // Catalog parameters that hold another application diagnostic (a place in the editor DOCX, a scene's failure reason); as in localization.py.
-const nestedParams=key=>key.startsWith('editor_import.server.reader.at.')?['p0']:key==='editor_import.server.scene.not_imported'?['p1']:key==='memory_facts.server.skipped_reason'?['p0']:key==='place_setting.server.scene_warning'?['p1']:['generation.no_retry_tail','generation.retry_failed_tail','generation.original_kept','literary.server.too_large'].includes(key)?['p0']:key==='editor.stopped_failed'?['p3']:[];
+const nestedParams=key=>key.startsWith('editor_import.server.reader.at.')?['p0']:key==='editor_import.server.scene.not_imported'?['p1']:key==='memory_facts.server.skipped_reason'?['p0']:key==='place_setting.server.scene_warning'?['p1']:['generation.no_retry_tail','generation.retry_failed_tail','generation.original_kept','literary.server.too_large','link_fix.server.saved'].includes(key)?['p0']:key==='editor.stopped_failed'?['p3']:[];
+// Catalog parameters that hold a "; "-joined list of other diagnostics, in either locale; as in localization.py. A list
+// breaks only between the end of one reason and the start of the next: a character name may hold "; " and quotes.
+const listParams={'rating.guard.participants':['p1',/(?<=молодший за 18|не має вказаного віку|на час сцени|«Першу сцену доступності»\)|is under 18|has no age specified|at the time of the scene|“First available scene”\)); (?=персонаж «|вік персонажа «|і ще \d+$|character “|the age of character “|and \d+ more$)/]};
+// «і ще N» is too short for the patterns.
+const listItem=item=>{const more=item.match(/^(?:і ще (\d+)|and (\d+) more)$/);return more?t('rating.guard.more',{p0:more[1]??more[2]}):diagnostic(item)};
 // `{p0}: {p1}` keys, too short for the patterns: p0 is author text, p1 one of the listed exact diagnostics; as in localization.py.
 const suffixParams={'manuscript_import.server.scene_warning':['manuscript_import.server.long_paragraph','manuscript_import.server.does_not_fit']};
 function suffixed(text){
@@ -55,7 +60,7 @@ export function diagnostic(text){
   const failed=text.length<=6000&&text.match(/^([\s\S]+) (?:Повтор після паузи теж не вдався|The retry after a pause failed too)\.$/);
   if(failed)return t('generation.retry_failed_after',{p0:retriedBody(failed[1])});
   if(exactDiagnostics.has(text))return t(exactDiagnostics.get(text));
-  if(text.length<=6000)for(const entry of diagnosticPatterns){const match=entry.pattern.exec(text);if(match){const params=Object.fromEntries(entry.names.map((name,index)=>[name,match[index+1]]));for(const name of nestedParams(entry.key))params[name]=diagnostic(params[name]);return t(entry.key,params)}}
+  if(text.length<=6000)for(const entry of diagnosticPatterns){const match=entry.pattern.exec(text);if(match){const params=Object.fromEntries(entry.names.map((name,index)=>[name,match[index+1]]));const list=listParams[entry.key];if(list)params[list[0]]=params[list[0]].split(list[1]).map(listItem).join('; ');for(const name of nestedParams(entry.key))params[name]=diagnostic(params[name]);return t(entry.key,params)}}
   const suffix=text.length<=6000?suffixed(text):null;
   if(suffix!==null)return suffix;
   for(const[uk,en]of [['Некоректні дані: ','Invalid data: '],['Помилка Стиліста: ','Copyeditor error: '],['Помилка Драматурга: ','Plotter error: '],['Помилка пам’яті: ','Memory error: ']])for(const prefix of [uk,en])if(text.startsWith(prefix))return (getLocale()==='en'?en:uk)+diagnostic(text.slice(prefix.length));
