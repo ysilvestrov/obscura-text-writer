@@ -91,3 +91,20 @@ assert.equal(dollarsUpper(0.0123),'$0.02');
 assert.equal(dollarsUpper(2.1),'$2.10');
 assert.equal(dollarsUpper(2.101),'$2.11');
 assert.equal(dollarsUpper(0),'$0.0000');
+
+// EDIT-LOOP-STOP-S06: only a loop that waits for the author's choice of edits speaks without the state name.
+{
+  const {editorStopped}=await import(pathToFileURL(process.argv[2]+'/src/storygen/web/static/run-summary.js'));
+  const {diagnosticLines,setLocale}=await import(pathToFileURL(process.argv[2]+'/src/storygen/web/static/i18n.js'));
+  const waiting={proposal_attempt_id:'a'},none={proposal_attempt_id:null};
+  assert.equal(editorStopped({state:'needs_review',cursor:0,editor_loops:{},editor_loop:waiting}),true);
+  assert.equal(editorStopped({state:'needs_review',cursor:3,editor_loops:{3:waiting},editor_loop:null}),true);
+  assert.equal(editorStopped({state:'needs_review',cursor:4,editor_loops:{3:waiting},editor_loop:null}),false,'another stage stopped after the edits');
+  assert.equal(editorStopped({state:'completed',cursor:0,editor_loops:{},editor_loop:none}),false);
+  assert.equal(editorStopped({state:'completed',cursor:0,editor_loops:{},editor_loop:waiting}),false,'the edits are accepted');
+  assert.equal(editorStopped({state:'needs_review',request:{mode:'audit'}}),false);
+  assert.equal(editorStopped(null),false);
+  setLocale('en');
+  assert.equal(diagnosticLines('Запропоновано правок: 2. Зроблено проходів: 1 із 5. Наступний прохід не вдався: Стиліст повернув порожню відповідь.'),
+    'Edits proposed: 2. Passes done: 1 of 5. The next pass failed: The Copyeditor returned an empty response.');
+}

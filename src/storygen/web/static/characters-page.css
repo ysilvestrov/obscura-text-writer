@@ -124,3 +124,8 @@
   #characters-page .is-free .character-action { grid-row: 2; }
   #characters-page .character-since li { grid-template-columns: minmax(0, 1fr); }
 }
+#characters-unmarked{margin-block:12px 24px;padding:16px;border:1px solid var(--border-color);border-radius:var(--radius-panel);background:var(--bg-surface)}
+#characters-unmarked > p{max-width:75ch;margin:0 0 12px;overflow-wrap:anywhere}
+#characters-unmarked .actions{align-items:center}
+#characters-unmarked-reason{color:var(--text-secondary)}
+.characters-page .character-editor > #characters-unmarked-preview{margin-block:12px;max-width:75ch}

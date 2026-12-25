@@ -142,7 +142,7 @@ test('a book with a fresh snapshot takes the places of the previous book',async(
   await expect(second).toContainText('знімок актуальний');
   await expect(second.getByRole('button',{name:'Оновити з попередньої книги'})).toBeVisible();
   await expect(page.locator(`.series-book[data-book-id="${first_id}"]`).getByRole('button',{name:'Оновити з попередньої книги'})).toHaveCount(0);
-  await page.goto(`/stories/${second_id}/settings`);
+  await page.goto(`/stories/${second_id}/settings?section=writing`);
   // The event reaches the button on mobile too, where a section select replaces the side navigation.
   await page.locator('[data-settings-nav="writing"]').dispatchEvent('click');
   const refresh=page.locator('#story-series-form').getByRole('button',{name:'Оновити з попередньої книги'});
@@ -264,6 +264,138 @@ test('a field of an earlier book is replaced on the page and its records since a
   const [title,line]=await Promise.all([card.locator('.character-layer').boundingBox(),card.locator('.character-inherited').first().boundingBox()]);
   expect([line.x,line.width]).toEqual([title.x,title.width]);
   await card.screenshot({path:testInfo.outputPath('replaced.png')});
+});
+
+// SERIES-S23: the copies made before the layers are named on the characters page, with the refresh.
+const HINT='Ще не поділено карток із попередньої книги: 1 (Герой A). Доки знімок не оновлено, додане вами поле не замінює в них старого: у запит ідуть обидва.';
+const NEAR='У картках, які ще не поділено, додане вами поле стоїть поруч зі старим. Оновіть знімок угорі сторінки.';
+async function oldCopies(page,request){
+  const {second_id}=await(await request.post('/test-series-card-layers')).json();
+  const opened=async()=>{await page.goto(`/stories/${second_id}/characters`);await expect(page.locator('.character-editor fieldset')).toHaveCount(1)};
+  const hint=page.locator('#characters-unmarked');
+  return {second_id,opened,hint,near:page.locator('#characters-unmarked-preview'),refresh:hint.getByRole('button',{name:'Оновити з попередньої книги'}),
+    confirm:page.locator('dialog.app-dialog').getByRole('button',{name:'Оновити з попередньої книги'}),
+    card:page.locator('.character-editor fieldset').first(),preview:page.locator('#characters-preview-text')};
+}
+const showPreview=async(page,text)=>{await page.locator('#characters-preview').click();await expect(page.locator('#characters-preview-text')).toContainText(text)};
+
+test('the characters page names the old copies and refreshes them in place',async({page,request},testInfo)=>{
+  const {opened,hint,near,refresh,confirm,card,preview}=await oldCopies(page,request);
+  await opened();
+  await expect(hint.locator('p')).toHaveText(HINT);
+  await expect(near).toHaveText(NEAR);
+  await showPreview(page,'Стосунки: чужинець');
+  await hint.screenshot({path:testInfo.outputPath('hint.png')});
+  await refresh.click();
+  await expect(page.locator('dialog.app-dialog')).toContainText('Знімок візьметься з поточного підсумку попередньої книги.');
+  await confirm.click();
+  await expect(card.locator('.character-layer')).toContainText('З книги 1, станом на її початок');
+  await expect(hint).toBeHidden();
+  await expect(near).toBeHidden();
+  await expect(preview).toHaveText('');
+  await expect(page.locator('#characters-status')).toBeFocused();
+  await expect(page.locator('#characters-add')).toBeEnabled();
+});
+
+test('unsaved edits hold the refresh of old copies and stay after it',async({page,request})=>{
+  const {opened,hint,refresh,confirm,card}=await oldCopies(page,request);
+  await opened();
+  const reason=hint.getByText('Спершу збережіть зміни');
+  await expect(refresh).toBeEnabled();
+  await expect(reason).toBeHidden();
+  await card.getByRole('button',{name:'Додати відомість'}).click();
+  await card.locator('textarea').last().fill('Стосунки: друг');
+  await expect(refresh).toBeDisabled();
+  await expect(refresh).toHaveAccessibleDescription('Спершу збережіть зміни');
+  await expect(reason).toBeVisible();
+  await page.locator('#characters-save').click();
+  await expect(refresh).toBeEnabled();
+  await expect(reason).toBeHidden();
+  await refresh.click();
+  await confirm.click();
+  await expect(card.locator('textarea')).toHaveCount(1);
+  await expect(card.locator('textarea')).toHaveValue('Стосунки: друг');
+  await expect(card.locator('s')).toHaveText('чужинець');
+});
+
+test('a cancelled refresh of old copies leaves the page as it was',async({page,request})=>{
+  const {opened,hint,refresh,card,preview}=await oldCopies(page,request);
+  await opened();
+  await showPreview(page,'Стосунки: чужинець');
+  await refresh.click();
+  await page.locator('dialog.app-dialog').getByRole('button',{name:'Скасувати'}).click();
+  await expect(refresh).toBeEnabled();
+  await expect(refresh).toBeFocused();
+  await expect(hint.locator('p')).toHaveText(HINT);
+  await expect(preview).toContainText('Стосунки: чужинець');
+  await expect(card.locator('textarea')).toBeEditable();
+});
+
+test('the cards cannot be edited while old copies are refreshed',async({page,request})=>{
+  const {opened,refresh,confirm,card}=await oldCopies(page,request);
+  await opened();
+  let release;const held=new Promise(resolve=>{release=resolve});
+  await page.route('**/series/refresh',async route=>{await held;await route.continue()});
+  await refresh.click();
+  const sent=page.waitForRequest('**/series/refresh');
+  await confirm.click();
+  await sent;
+  await expect(card.locator('textarea')).toBeDisabled();
+  for(const id of ['characters-save','characters-add','characters-preview'])await expect(page.locator(`#${id}`)).toBeDisabled();
+  await expect(page.getByRole('button',{name:'Перезавантажити',exact:true})).toBeDisabled();
+  release();
+  await expect(card.locator('.character-layer')).toBeVisible();
+  await expect(card.getByRole('button',{name:'Додати відомість'})).toBeEnabled();
+});
+
+test('a lost answer of the refresh still shows the split cards',async({page,request})=>{
+  const {opened,hint,refresh,confirm,card,preview}=await oldCopies(page,request);
+  await opened();
+  await showPreview(page,'Стосунки: чужинець');
+  await page.route('**/series/refresh',async route=>{await route.fetch();await route.abort()});
+  await refresh.click();
+  await confirm.click();
+  await expect(card.locator('.character-layer')).toContainText('З книги 1, станом на її початок');
+  await expect(hint).toBeHidden();
+  await expect(preview).toHaveText('');
+});
+
+test('a prequel to review gets the settings instead of the refresh of old copies',async({page,request})=>{
+  const {second_id,opened,hint,near,refresh}=await oldCopies(page,request);
+  const story=await view(request,second_id);
+  story.series.status.state='prequel_review';
+  await page.route(`**/api/stories/${second_id}`,route=>route.fulfill({json:story}));
+  await opened();
+  await expect(hint.getByRole('link',{name:'Відкрити налаштування твору'})).toHaveAttribute('href',`/stories/${second_id}/settings?section=writing`);
+  await expect(refresh).toBeHidden();
+  await expect(near).toHaveText('У картках, які ще не поділено, додане вами поле стоїть поруч зі старим. Що зробити, сказано вгорі сторінки.');
+});
+
+for(const [title,change] of [
+  ['no old copies',story=>{story.series.status.unmarked_cards=[]}],
+  ['no long prose',story=>{story.long_prose=false}],
+  ['no series',story=>{story.series=null}],
+])test(`the characters page has no hint with ${title}`,async({page,request})=>{
+  const {second_id,opened,hint,near}=await oldCopies(page,request);
+  const story=await view(request,second_id);
+  change(story);
+  await page.route(`**/api/stories/${second_id}`,route=>route.fulfill({json:story}));
+  const read=page.waitForResponse(`**/api/stories/${second_id}`);
+  await opened();
+  await read;
+  await expect(page.locator('#characters-add')).toBeEnabled();
+  await expect(hint).toBeHidden();
+  await expect(near).toBeHidden();
+});
+
+test('the cards work when the state of the series cannot be read',async({page,request})=>{
+  const {second_id,opened,hint,card}=await oldCopies(page,request);
+  await page.route(`**/api/stories/${second_id}`,route=>route.fulfill({status:500,json:{detail:'x'}}));
+  const read=page.waitForResponse(`**/api/stories/${second_id}`);
+  await opened();
+  await read;
+  await expect(card.locator('textarea')).toBeEditable();
+  await expect(hint).toBeHidden();
 });
 
 test('a book without ticks becomes independent and loses the snapshot',async({page,request})=>{

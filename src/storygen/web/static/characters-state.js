@@ -52,6 +52,8 @@ export function cardMatches(card,query){
   if(!wanted||!String(card.name||'').trim())return true;
   return cardNames(card).some(name=>normalizeName(name).includes(wanted));
 }
+// At most five names, then «+K».
+export const shortNames=names=>[...names.slice(0,5),...(names.length>5?[`+${names.length-5}`]:[])].join(', ');
 export function findTarget(cards,query){
   const wanted=normalizeName(query);
   const exact=cards.findIndex(card=>wanted&&cardNames(card).some(name=>normalizeName(name)===wanted));

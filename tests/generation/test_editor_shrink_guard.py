@@ -52,7 +52,7 @@ def test_excerpt_after_success_offers_last_good_candidate(tmp_path):
     worker._execute(run.id);current=worker.get_run(run.id)
     assert current.state=='needs_review' and len(calls)==2
     assert current.editor_loop['stop_reason']=='pass_failed' and current.editor_loop['attempt_count']==2
-    assert 'Стиліста: 20 із 50' in current.warning and 'Успішних проходів: 1' in current.warning
+    assert 'Стиліста: 20 із 50' in current.warning and 'Зроблено проходів: 1 із 5. Наступний прохід не вдався:' in current.warning
     assert copyedit_preview(repo,scene.id,current.editor_loop['proposal_attempt_id'])['preview']==FIRST
     failed=repo.list_attempts(scene.story_id,run.id)[1]
     assert failed.state=='failed' and failed.context['edit_loop_failure_origin']=='model_response'
