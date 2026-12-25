@@ -44,11 +44,13 @@ def slot_book(repo, title, marks, slot):
     scenes = [repo.create_scene(story.id, SceneCreate(title=f'Сцена {n}', beats=f'Початок: {mark}', character_ids=[]))
               for n, mark in enumerate(marks, 1)]
     publish_cards(repo, story, [card('A', 'Герой A')])
-    past = MemoryJournal(schema_version=3)
-    for scene in scenes:
-        p = prose(repo, scene, f'{title}: стан.')
-        events = [_add_event('character_states', f'{title}: стан', p.id, f'{title}: стан.', 0, ['A'], slot=slot)] if scene is scenes[0] else []
-        past = memory(repo, scene, past, events)
+    first, *rest = scenes
+    p = prose(repo, first, f'{title}: стан.')
+    past = memory(repo, first, MemoryJournal(schema_version=3),
+                  [_add_event('character_states', f'{title}: стан', p.id, f'{title}: стан.', 0, ['A'], slot=slot)])
+    for scene in rest:
+        prose(repo, scene, f'{title}: далі.')
+        past = memory(repo, scene, past, [])
     return repo.get_story(story.id)
 
 
