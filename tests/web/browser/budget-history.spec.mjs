@@ -20,6 +20,10 @@ test('scenes show their spending and expand into calls',async({page,request},inf
   await expect(calls.locator('tbody tr').first().locator('td').nth(6)).toHaveText('×1,8');
   await expect(calls.locator('tbody tr').first().locator('td').nth(7)).toHaveText('готово, повторно');
   await page.screenshot({path:info.outputPath('history.png'),fullPage:true});
+  // On a wide screen every column fits; a narrow one scrolls inside the box and never widens the page.
+  const [inner,outer]=await history.locator('.budget-history-wrap').evaluate(box=>[box.scrollWidth,box.clientWidth]);
+  expect(inner>outer).toBe(info.project.name==='mobile');
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth-document.documentElement.clientWidth)).toBe(0);
   await toggle.click();
   await expect(calls).toBeHidden();
 });
@@ -34,6 +38,8 @@ test('the whole table is copied although no scene is expanded',async({page,reque
 test('a checked call leaves the draft of another check in place',async({page,request})=>{
   const history=await open(page,request),items=history.locator('.budget-checks li');
   await expect(items).toHaveCount(2);
+  await expect(items.nth(0).locator('form')).toBeHidden();
+  for(const index of [0,1])await items.nth(index).locator('summary').click();
   await items.nth(1).locator('[name=source]').fill('чернетка джерела');
   await items.nth(0).locator('[name=amount_usd]').fill('0.001');
   await items.nth(0).locator('[name=source]').fill('кабінет провайдера');

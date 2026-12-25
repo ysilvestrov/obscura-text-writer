@@ -1,0 +1,38 @@
+{
+  "version": 1,
+  "scenarios": [
+    {
+      "id": "BUDGET-HISTORY-S01",
+      "requirement": "BUDGET-HISTORY",
+      "scope": "Підсумки сходяться з бюджетом. Перевірка зазначеного сценарію; не є доказом усієї вимоги або літературного допуску.",
+      "tests": [
+        "tests/billing/test_history.py::test_rows_add_up_to_the_budget_the_story_has_used"
+      ]
+    },
+    {
+      "id": "BUDGET-HISTORY-S02",
+      "requirement": "BUDGET-HISTORY",
+      "scope": "Повтор і планові проходи. Перевірка зазначеного сценарію; не є доказом усієї вимоги або літературного допуску.",
+      "tests": [
+        "tests/billing/test_history.py::test_editor_passes_of_one_run_are_not_repeats_but_a_later_run_is",
+        "tests/billing/test_history.py::test_the_same_request_after_a_lost_one_is_a_repeat_but_the_next_group_is_not"
+      ]
+    },
+    {
+      "id": "BUDGET-HISTORY-S03",
+      "requirement": "BUDGET-HISTORY",
+      "scope": "Обірваний виклик. Перевірка зазначеного сценарію; не є доказом усієї вимоги або літературного допуску.",
+      "tests": [
+        "tests/billing/test_history.py::test_an_open_call_is_reconcilable_only_after_its_run"
+      ]
+    },
+    {
+      "id": "BUDGET-HISTORY-S04",
+      "requirement": "BUDGET-HISTORY",
+      "scope": "Копія для таблиці. Перевірка зазначеного сценарію; не є доказом усієї вимоги або літературного допуску.",
+      "tests": [
+        "tests/web/test_budget_history_ui.py::test_budget_history_texts"
+      ]
+    }
+  ]
+}

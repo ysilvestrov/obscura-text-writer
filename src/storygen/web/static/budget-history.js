@@ -68,10 +68,9 @@ export function installHistory(details,{base,perform,reloadBudget}){
   }
 
   function checkItem(call,rows){
-    const item=make('li');
-    item.append(say(make('p'),()=>t('budget_history.check',{p0:timeText(call.sent_at),p1:sceneText(rows.get(call.scene_id)),p2:stageText(call.stage),p3:modelText(call),p4:usd(call.unconfirmed_nanos)})));
-    if(!call.reconcilable){item.append(say(make('p','muted'),()=>t('budget_history.check_later')));return item}
-    const form=make('form');
+    const item=make('li'),name=()=>t('budget_history.check',{p0:timeText(call.sent_at),p1:sceneText(rows.get(call.scene_id)),p2:stageText(call.stage),p3:modelText(call),p4:usd(call.unconfirmed_nanos)});
+    if(!call.reconcilable){item.append(say(make('p'),name),say(make('p','muted'),()=>t('budget_history.check_later')));return item}
+    const form=make('form'),box=make('details');
     uiHTML(form,"<label><span data-i18n=\"m_269c13d7970d\">Перевірена сума, USD</span><input name=\"amount_usd\" type=\"number\" min=\"0\" step=\"any\" required></label><label><span data-i18n=\"m_15f67f2e62e1\">Джерело звірки</span><input name=\"source\" required></label><button><span data-i18n=\"m_94ebd570daa7\">Підтвердити звірку</span></button>",{});
     form.onsubmit=event=>{event.preventDefault();perform(form.querySelector('button'),async()=>{
       const values=Object.fromEntries(new FormData(form));
@@ -81,7 +80,7 @@ export function installHistory(details,{base,perform,reloadBudget}){
       notice(msg('m_3db2c315c966'));
       await reloadBudget();data=await api(base+'/history');drawTable();
     })};
-    item.append(form);checkForms.set(draftKey(call),form);
+    box.append(say(make('summary'),name),form);item.append(box);checkForms.set(draftKey(call),form);
     registerSettingsForm(draftKey(call),{form,label:live(()=>t('m_66f77a99f662')),section:'budget'});
     return item;
   }

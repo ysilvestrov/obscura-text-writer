@@ -116,6 +116,15 @@ What the amounts mean:
 - **Reserved** — the request is sent, the result is not recorded yet.
 - **Needs reconciliation** — the cost is unknown after a failure or cancellation. The reserve stays until you reconcile the amount in **Call history and reconciliation**.
 
+**Call history and reconciliation** shows where the money went. Each scene has a row: the number of calls, the repeated ones, those without a result, the estimated and the actual cost, and the amount not confirmed. Press the scene title to see its calls: stage, role, model, cost and result.
+
+- **Estimated** — the actual tokens × the catalog price at the time of the call. **Ratio** shows how many times higher or lower the actual cost is. The app does not know why: the provider may have charged another rate or given a cache discount.
+- **Repeated** — calls for the same stage of the same scene in a later run, or the same request after a failure. The passes of one editing run are not repeats.
+- **No result** — failed, interrupted and cancelled calls. The provider may have charged for them too.
+- **The whole book** — calls that do not belong to one scene, such as the character search.
+
+**Copy table** puts all calls of the story on the clipboard; paste them into Excel or Google Sheets. The decimal separator follows the language of the app: if the amounts arrive as text, switch the language and copy again.
+
 The reserve before a call is conservative: it counts the whole request and the full response limit. This is an internal control, not a guarantee of the provider's bill. Local models and Codex have no dollar price: the application shows usage, not an invented zero. Missing token data is shown as "No data", an explicit zero as 0. Enable **Request streaming usage (if supported)** only when the endpoint supports it.
 
 ## Built-in bundles

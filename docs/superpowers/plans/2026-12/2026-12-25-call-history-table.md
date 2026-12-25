@@ -33,8 +33,8 @@
 
 **Interfaces:** `history(repo, story_id) -> {'scenes': [...], 'calls': [...]}`; `Repository.billing_history(story_id)`; `GET /api/stories/{id}/budget/history`. Поля — розділ «Сервер» специфікації.
 
-- [ ] Тести: кожен стан обліку; оцінка за каталогом при вищій межі; правила повтору; рядок сцени; «Уся книга»; звірка заборонена за активного запуску; сходження з `exposure_nanos`; порожній твір. Червоні: модуля немає.
-- [ ] Реалізація; зелені; коміт.
+- [x] Тести: кожен стан обліку; оцінка за каталогом при вищій межі; правила повтору; рядок сцени; «Уся книга»; звірка заборонена за активного запуску; сходження з `exposure_nanos`; порожній твір. Червоні: модуля немає.
+- [x] Реалізація; зелені; коміт.
 
 ### Task 2: Таблиця й звірка
 
@@ -42,8 +42,8 @@
 
 **Interfaces:** `stageText(call)`, `roleText(role)`, `actualText(call)`, `ratioText(call)`, `resultText(call)`, `sceneText(row)`; `installHistory(details, {base, perform, reloadBudget})`.
 
-- [ ] Тести назв і станів обома мовами, браузерний сценарій розгортання й звірки; червоні.
-- [ ] Реалізація; зелені; знімки екрана desktop і mobile; коміт.
+- [x] Тести назв і станів обома мовами, браузерний сценарій розгортання й звірки; червоні.
+- [x] Реалізація; зелені; знімки екрана desktop і mobile; коміт.
 
 ### Task 3: Копіювання
 
@@ -51,11 +51,11 @@
 
 **Interfaces:** `historyTsv({scenes, calls}) -> string`.
 
-- [ ] Тести: заголовок, 13 стовпців, обидва десяткові знаки, порожні значення, табуляція й перенос у назві; червоні.
-- [ ] Реалізація; зелені; коміт.
+- [x] Тести: заголовок, 13 стовпців, обидва десяткові знаки, порожні значення, табуляція й перенос у назві; червоні.
+- [x] Реалізація; зелені; коміт.
 
 ### Task 4: Специфікація й довідка
 
 **Files:** Create `docs/spec-sections/BUDGET-HISTORY.md`, `docs/verification/traceability/BUDGET-HISTORY.json`; Modify `SPEC.MD`, `docs/spec-sections/architecture-a4.md`, `docs/provider-budget.md`, `docs/site/{uk,en}/models.md`, `docs/site/{uk,en}/troubleshooting.md`.
 
-- [ ] Вимога зі сценаріями, матриця, довідка; `scripts/check_docs.py` зелений; коміт.
+- [x] Вимога зі сценаріями, матриця, довідка; `scripts/check_docs.py` зелений; коміт.
