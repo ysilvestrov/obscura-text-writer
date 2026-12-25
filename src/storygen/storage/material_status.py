@@ -2,7 +2,7 @@
 
 
 from .link_records import latest_invalidation
-from .links import scene_links, scene_validity
+from .links import scene_links, scene_validity, decision_marker
 from .outline import is_outline
 
 
@@ -66,6 +66,8 @@ def _with_verdict(view,scene_id,state):
     """The link state, plus the auditor's confidence, discrepancies and summary (stored as the verdict's reason) when the
     verdict for the current fingerprint is the auditor's."""
     values=state.as_dict()
+    if state.status in {'unchecked','discrepancy'}:
+        values['decision_marker']=decision_marker(view,scene_id,state.link)  # the page sends it back with the author's decision (VALID-LINKS-S08)
     verdict=view.link_verdicts.get((scene_id,state.link,state.fingerprint)) if state.fingerprint else None
     if verdict is not None and verdict.source=='auditor' and state.source=='auditor':
         values['confidence']=verdict.confidence

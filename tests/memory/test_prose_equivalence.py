@@ -7,6 +7,7 @@ from storygen.storage.link_decisions import decide_link
 from storygen.storage.link_records import ProseEquivalence, equivalent_pairs, new_verdict_id, write_equivalence
 from storygen.storage.links import link_state
 from tests.storage.test_links import book, statuses, memory_text
+from tests.link_helpers import marker_of
 
 BLOCKED = 'Спершу оновіть пам’ять попередньої сцени'
 
@@ -18,7 +19,7 @@ def edit_prose(repo, scene, text):
 
 def keep_memory(repo, story, scene):
     state = link_state(repo.context_view(story.id), scene.id, 'memory')
-    return decide_link(repo, scene.id, 'memory', 'approve', state.fingerprint)
+    return decide_link(repo, scene.id, 'memory', 'approve', state.fingerprint, marker_of(repo, scene.id, 'memory'))
 
 
 def brief_context(repo, scene):

@@ -218,6 +218,18 @@ def _memory_by_construction(view, scene):
     return prose is not None and prose.expected == scene.heads['prose']
 
 
+def decision_marker(view, scene_id: str, link: LinkName) -> str:
+    """VALID-LINKS-S08: the state of a link the author decides on: the id of the last verdict or invalidation for its current
+    fingerprint, `none` without one. An id, not a rowid: VACUUM may renumber the rows of app_settings."""
+    fingerprint = link_state(view, scene_id, link).fingerprint
+    events = [record for record in view.link_invalidations
+              if record.scene_id == scene_id and record.fingerprints.get(link) == fingerprint]
+    verdict = view.link_verdicts.get((scene_id, link, fingerprint))
+    if verdict is not None:
+        events.append(verdict)
+    return max(events, key=lambda record: view.link_order[record.id]).id if events else 'none'
+
+
 def _latest_invalidations(view) -> dict:
     """{(scene_id, link, fingerprint): rowid of the latest invalidation}; insertion order, not created_at."""
     def build():

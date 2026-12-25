@@ -209,7 +209,8 @@ async function decide(action){
   if(busy)return;
   busy=true;render();
   try{
-    const body={action:'approve',fingerprint:action.fingerprint},sceneId=state.scene.id;
+    // VALID-LINKS-S08: the marker is the one of the row the author clicked, not of a view that arrived since.
+    const body={action:'approve',fingerprint:action.fingerprint,decision_marker:action.marker},sceneId=state.scene.id;
     // VALID-LINKS-S17: keeping the previous memory of an unchecked prose confirms the prose too, after the author agrees.
     // The agreement is about the text on the screen, so unsaved changes are saved first, as for a run.
     if(action.link==='memory'&&proseUnchecked(state)){

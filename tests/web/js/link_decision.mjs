@@ -3,12 +3,12 @@ import {pathToFileURL} from 'node:url';
 const {pendingLinks,sceneConsistency}=await import(pathToFileURL(process.argv[2]+'/src/storygen/web/static/link-actions.js'));
 
 // VALID-LINKS-S08/S11: the panel of the open scene — one row per pending link, with the actions the server accepts.
-const link=(status,reason=null,fingerprint='f-'+status)=>({status,source:null,reason,fingerprint});
+const link=(status,reason=null,fingerprint='f-'+status)=>({status,source:null,reason,fingerprint,decision_marker:'m-'+fingerprint});
 const valid=link('valid');
 const scenes=[{id:'s1',title:'Ранок',heads:{prose:'p1'}},{id:'s2',title:'Вечір',heads:{brief:'b2',prose:'p2'}}];
 const view=(links,extra={})=>{const all={brief:valid,prose:valid,memory:valid,...links};
   return {s2:{links:all,validity:Object.values(all).every(l=>l.status==='valid')?'valid':'unchecked',...extra}};};
-const approve=(link,fingerprint,label)=>({type:'approve',link,fingerprint,label});
+const approve=(link,fingerprint,label)=>({type:'approve',link,fingerprint,marker:'m-'+fingerprint,label});
 const memory=(sceneId,label)=>({type:'memory',sceneId,label});
 
 assert.deepEqual(pendingLinks(view({}),'s2',scenes),[]);
@@ -62,7 +62,7 @@ for(const item of pendingLinks(view({...noPrevious,memory:link('unavailable','ca
   assert.ok(item.actions.every(action=>action.type!=='approve'),JSON.stringify(item));
 // The auditor's discrepancy: a hint to reread, with its confidence, items and quotes, and the author's decisions of §8.
 const items=[{text:'Місце не збігається',quote:'У студії тихо.'},{text:'Немає кроку з планом',quote:null}];
-const discrepancy=(fingerprint,confidence=40)=>({status:'discrepancy',source:'auditor',reason:'Підсумок Ревізора',fingerprint,
+const discrepancy=(fingerprint,confidence=40)=>({status:'discrepancy',source:'auditor',reason:'Підсумок Ревізора',fingerprint,decision_marker:'m-'+fingerprint,
   confidence,discrepancies:items,summary:'Підсумок Ревізора'});
 const found=(key,text,fingerprint,actions,confidence=40)=>({key,text,params:{p0:confidence},discrepancies:items,
   summary:'Підсумок Ревізора',actions});
@@ -94,9 +94,9 @@ const pv=(calls,total='0.0123',ready=true,reason=null)=>({ready,reason,calls,cos
 let c=sceneConsistency(view({brief:link('unchecked',null,'fb'),prose:disc,memory:{...valid,source:'auditor'}}),'s2',scenes,null,pv(1));
 assert.deepEqual(c.rows.map(r=>[r.link,r.state,r.icon]),[['brief','pending','○'],['prose','discrepancy','!'],['memory','ok','✓']]);
 assert.deepEqual([c.view,c.pendingCount,c.total,c.resume],['full',2,3,false]);
-assert.deepEqual(c.rows[0].actions,[{type:'approve',link:'brief',fingerprint:'fb',label:'consistency.approve_self'}]);
+assert.deepEqual(c.rows[0].actions,[approve('brief','fb','consistency.approve_self')]);
 // CONSISTENCY-FIX: the auditor's discrepancy in the brief or the prose can be fixed by a model, except the prose of «Пишу сам».
-const ownProse={type:'approve',link:'prose',fingerprint:'fp',label:'consistency.no_discrepancy'},fixOf=(link,fingerprint)=>({type:'fix',link,fingerprint,label:'link_fix.ui.button'});
+const ownProse=approve('prose','fp','consistency.no_discrepancy'),fixOf=(link,fingerprint)=>({type:'fix',link,fingerprint,label:'link_fix.ui.button'});
 assert.deepEqual(c.rows[1].actions,[fixOf('prose','fp'),ownProse]);
 const inMode=(links,mode)=>sceneConsistency(view(links),'s2',scenes,null,pv(1),'',false,mode).rows.map(row=>row.actions.filter(action=>action.type==='fix'));
 const allWrong={brief:{...disc,fingerprint:'fb'},prose:disc,memory:{...disc,fingerprint:'fm'}};

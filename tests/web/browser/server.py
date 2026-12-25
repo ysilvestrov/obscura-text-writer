@@ -11,6 +11,7 @@ import uvicorn
 from storygen.application.settings import AppSettings
 from storygen.domain import StoryCreate, SceneCreate
 from storygen.web.app import create_app
+from tests.link_helpers import marker_of
 
 
 def forbidden_gateway(*args, **kwargs):
@@ -527,7 +528,7 @@ def main():
                 repo.set_head(scenes[3].id,'draft',ref.id,repo.get_scene(scenes[3].id).revision)
             for scene in scenes[1:4]:
                 for link in ('brief','prose'):
-                    decide_link(repo,scene.id,link,'approve',scene_links(repo.context_view(story.id),scene.id)[link].fingerprint)
+                    decide_link(repo,scene.id,link,'approve',scene_links(repo.context_view(story.id),scene.id)[link].fingerprint,marker_of(repo,scene.id,link))
             save_role_settings(repo,story.id,'editor',RoleSettings(provider=ProviderSettings(model='synthetic-prose-editor'),
                 edit_mode='prose',edit_pass_limit=2),repo.get_story(story.id).revision)
             return {'story_id':story.id,'scene_ids':[scene.id for scene in scenes]}
@@ -774,7 +775,7 @@ def main():
             journal=MemoryJournal(source_prose_ids=[prose.id],events=[_add_event('facts','Олена запалила маяк',prose.id,'Олена запалила маяк',0)])
             save_scene_memory(repo,scene.id,journal.model_dump_json(),repo.get_scene(scene.id).revision)
             for link in ('brief','prose'):
-                decide_link(repo,scene.id,link,'approve',scene_links(repo.context_view(story.id),scene.id)[link].fingerprint)
+                decide_link(repo,scene.id,link,'approve',scene_links(repo.context_view(story.id),scene.id)[link].fingerprint,marker_of(repo,scene.id,link))
             return dict(story_id=story.id,scene_id=scene.id)
 
         @app.post('/test-memory-decision')
@@ -806,7 +807,7 @@ def main():
                     save_scene_memory(repo,scene.id,journal.model_dump_json(),repo.get_scene(scene.id).revision)
                 for link in ('brief','prose'):
                     state=scene_links(repo.context_view(story.id),scene.id)[link]
-                    if state.status=='unchecked':decide_link(repo,scene.id,link,'approve',state.fingerprint)
+                    if state.status=='unchecked':decide_link(repo,scene.id,link,'approve',state.fingerprint,marker_of(repo,scene.id,link))
                 return scene,journal
             first,journal=scene_with('Ранок','Олена запалила маяк.',None,previous_memory)
             if not previous_memory:

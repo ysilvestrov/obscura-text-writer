@@ -3,7 +3,12 @@ author has confirmed. approve_links writes the author's verdict for every unchec
 would; call it explicitly at the end of a fixture, never autouse, so the rule stays visible in each test file."""
 from storygen.domain import now
 from storygen.storage.link_records import LinkVerdict, new_verdict_id, write_verdict
-from storygen.storage.links import scene_links
+from storygen.storage.links import decision_marker, scene_links
+
+
+def marker_of(repo, scene_id, link):
+    """The marker a freshly read page would send with the author's decision."""
+    return decision_marker(repo.context_view(repo.get_scene(scene_id).story_id), scene_id, link)
 
 
 def approve_links(repo, story_id, scene_ids=None):

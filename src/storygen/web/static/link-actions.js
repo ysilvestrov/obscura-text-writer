@@ -35,7 +35,7 @@ export function pendingLinks(materialStatus,sceneId,scenes=[]){
   for(const link of ['brief','prose','memory']){
     const state=links[link];
     if(state?.status==='discrepancy'){
-      const actions=[{type:'approve',link,fingerprint:state.fingerprint,label:UNCHECKED[link].approve}];
+      const actions=[{type:'approve',link,fingerprint:state.fingerprint,marker:state.decision_marker,label:UNCHECKED[link].approve}];
       if(UNCHECKED[link].memory)actions.push({type:'memory',sceneId,label:UNCHECKED[link].memory});
       items.push({key:link,text:DISCREPANCY[link],params:{p0:state.confidence??'—'},discrepancies:state.discrepancies||[],
         summary:state.summary??null,actions});
@@ -63,7 +63,7 @@ export function pendingLinks(materialStatus,sceneId,scenes=[]){
         {type:'carry',runId,command:'cancel',label:'link.carry_cancel'}]});
       continue;
     }
-    if(rule.approve)actions.push({type:'approve',link,fingerprint:state.fingerprint,label:rule.approve});
+    if(rule.approve)actions.push({type:'approve',link,fingerprint:state.fingerprint,marker:state.decision_marker,label:rule.approve});
     if(rule.memory)actions.push({type:'memory',sceneId,label:rule.memory});
     if(rule.rebuild)actions.push({type:'rebuild',sceneId,label:rule.rebuild});
     items.push({key:link,text:rule.text,params:{},actions});

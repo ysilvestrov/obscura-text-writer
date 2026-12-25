@@ -8,6 +8,31 @@ test.use({locale:'uk-UA'});
 const scenePreview=async(request,storyId,sceneId)=>
   (await(await request.post(`/api/stories/${storyId}/audit/preview`,{data:{scope:'scene',scene_id:sceneId}})).json());
 
+// VALID-LINKS-S08: the author's decision names the state it was made on.
+const approval=link=>({action:'approve',fingerprint:link.fingerprint,decision_marker:link.decision_marker});
+
+test('a decision made on an older state of the link is refused and the fresh state is shown',async({page,request})=>{
+  // #666: the auditor reports the prose while this tab still shows it as unchecked.
+  const fixture=await(await request.post('/test-scene-audit')).json();
+  const view=await(await request.get(`/api/stories/${fixture.story_id}`)).json();
+  const decided=await request.post(`/api/scenes/${fixture.scene_id}/links/brief/decision`,{data:approval(view.material_status[fixture.scene_id].links.brief)});
+  expect(decided.ok(),await decided.text()).toBeTruthy();
+  await page.goto(`/stories/${fixture.story_id}?scene=${fixture.scene_id}&material=prose`);
+  const row=page.locator('#scene-consistency li[data-link="prose"]');
+  await expect(row).toHaveAttribute('data-state','pending');
+  const plan=await scenePreview(request,fixture.story_id,fixture.scene_id);
+  const started=await request.post('/api/runs',{data:{request_id:crypto.randomUUID(),request:{story_id:fixture.story_id,scene_id:fixture.scene_id,
+    mode:'audit',stage:null,audit_scope:'scene',audit_plan_fingerprint:plan.plan_fingerprint,pause_after:[]}}});
+  expect(started.ok(),await started.text()).toBeTruthy();
+  const runId=(await started.json()).id;
+  await expect.poll(async()=>(await(await request.get(`/api/runs/${runId}`)).json()).run.state).toBe('needs_review');
+  await row.getByRole('button',{name:'Я перевірив сам'}).click();
+  await expect(page.locator('#notice')).toContainText('Зв’язок сцени змінився; оновіть сторінку');
+  await expect(row).toHaveAttribute('data-state','discrepancy');
+  await row.getByRole('button',{name:'Розбіжності немає'}).click();
+  await expect(row).toHaveAttribute('data-state','ok');
+});
+
 test('a valid scene offers no check',async({page,request})=>{
   const fixture=await(await request.post('/test-card-invalidation')).json();
   await page.goto(`/stories/${fixture.story_id}?scene=${fixture.scene_id}&material=prose`);
@@ -97,7 +122,7 @@ test('the main action is disabled with its reason',async({page,request})=>{
   const fixture=await(await request.post('/test-scene-audit')).json();
   const view=await(await request.get(`/api/stories/${fixture.story_id}`)).json();
   const decided=await request.post(`/api/scenes/${fixture.scene_id}/links/brief/decision`,
-    {data:{action:'approve',fingerprint:view.material_status[fixture.scene_id].links.brief.fingerprint}});
+    {data:approval(view.material_status[fixture.scene_id].links.brief)});
   expect(decided.ok(),await decided.text()).toBeTruthy();
   const plan=await scenePreview(request,fixture.story_id,fixture.scene_id);
   const started=await request.post('/api/runs',{data:{request_id:crypto.randomUUID(),request:{story_id:fixture.story_id,scene_id:fixture.scene_id,
@@ -149,7 +174,7 @@ test('a late preview of another scene is dropped',async({page,request})=>{
   // The second scene's brief is the author's, so its preview counts fewer calls than the first scene's.
   const view=await(await request.get(`/api/stories/${fixture.story_id}`)).json();
   const decided=await request.post(`/api/scenes/${fixture.second_id}/links/brief/decision`,
-    {data:{action:'approve',fingerprint:view.material_status[fixture.second_id].links.brief.fingerprint}});
+    {data:approval(view.material_status[fixture.second_id].links.brief)});
   expect(decided.ok(),await decided.text()).toBeTruthy();
   const own=await scenePreview(request,fixture.story_id,fixture.second_id);
   expect(own.calls).not.toBe((await scenePreview(request,fixture.story_id,fixture.first_id)).calls);
@@ -244,7 +269,7 @@ test('a stopped check waits for the decision and then finishes without consent',
   const decide=async link=>{
     const view=await(await request.get(`/api/stories/${fixture.story_id}`)).json();
     const decided=await request.post(`/api/scenes/${fixture.scene_id}/links/${link}/decision`,
-      {data:{action:'approve',fingerprint:view.material_status[fixture.scene_id].links[link].fingerprint}});
+      {data:approval(view.material_status[fixture.scene_id].links[link])});
     expect(decided.ok(),await decided.text()).toBeTruthy();
   };
   await decide('prose');
@@ -270,8 +295,8 @@ test('a stopped check on an unavailable memory waits for an action',async({page,
   const fixture=await(await request.post('/test-scene-audit')).json();
   const view=await(await request.get(`/api/stories/${fixture.story_id}`)).json();
   for(const link of ['brief','prose']){
-    const fingerprint=(await(await request.get(`/api/stories/${fixture.story_id}`)).json()).material_status[fixture.scene_id].links[link].fingerprint;
-    const decided=await request.post(`/api/scenes/${fixture.scene_id}/links/${link}/decision`,{data:{action:'approve',fingerprint}});
+    const seen=(await(await request.get(`/api/stories/${fixture.story_id}`)).json()).material_status[fixture.scene_id].links[link];
+    const decided=await request.post(`/api/scenes/${fixture.scene_id}/links/${link}/decision`,{data:approval(seen)});
     expect(decided.ok(),await decided.text()).toBeTruthy();
   }
   expect(view.material_status[fixture.scene_id].links.memory.status).toBe('unavailable');
