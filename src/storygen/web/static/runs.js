@@ -6,7 +6,7 @@ import {seenProse} from './prose-approval.js';
 import {live as liveLabel,t,msg,labelEntries,getLocale,uiText,uiAttr,uiHTML,diagnostic,diagnosticLines} from './i18n.js';
 import {acceptedContinuation} from './acceptance.js';
 import {violationDetails} from './memory-violations.js';
-import {revealTakesFocus,runSummaryText,runModeKey,runNoticeMark,runExpanded,toggleRunExpansion,syncRunPrefs,addRunCost,addAttemptCosts,bookStopKeys,runCostText} from './run-summary.js';
+import {revealTakesFocus,runSummaryText,runModeKey,runNoticeMark,runExpanded,toggleRunExpansion,syncRunPrefs,addRunCost,addAttemptCosts,bookStopKeys,editorStopped,runCostText} from './run-summary.js';
 import {trackRun} from './run-connection.js';
 import {progressText,autoRetryText} from './run-progress.js';
 import {revealBlocked,bookResumeInRow,finishKey} from './book-validation-state.js';
@@ -242,7 +242,7 @@ async function follow(run,{reveal=false,scroll=true}={}){
     if(!ended)return false;
     modelOutput(false);uiText(live,"textContent",()=>(current.partial));followEpoch++;
     const stop=bookStopKeys(current.run,state.view?.scenes,state.scene?.id),detail=current.run.error?diagnostic(current.run.error):current.run.warning?diagnosticLines(current.run.warning):'';
-    notice(stop?[...stop.map(key=>t(key)),detail].filter(Boolean).join(' '):names[current.run.state]+(detail?': '+detail:''),current.run.warning&&current.run.state!=='failed'?'warning':runKind(current.run.state));
+    notice(stop?[...stop.map(key=>t(key)),detail].filter(Boolean).join(' '):detail&&editorStopped(current.run)?detail:names[current.run.state]+(detail?': '+detail:''),current.run.warning&&current.run.state!=='failed'?'warning':runKind(current.run.state));
     refresh({fresh:true}).catch(error=>notice(error.message,'error'));
     return true;
   };

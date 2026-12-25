@@ -4,6 +4,7 @@ import threading
 from ..domain import StageAttempt, new_id
 from ..memory.journal import load_memory, parse_memory_result
 from ..memory.service import journal_before, validate_memory_journal
+from ..run_models import NOTHING_TO_ACCEPT
 from ..providers.policy import STAGE_POLICY_ROLE, check_consent, check_refusal, context_rating, record_refusal
 from .audit_output import AUDIT_STAGES
 from .fact_check_context import FACT_CHECK_REFUSED, FACT_CHECK_STAGES
@@ -163,7 +164,7 @@ def execute_stage(
         if (stage=='edit' and terminal and terminal.finish_reason=='stop' and not text.strip()
                 and (terminal.type=='terminal' or terminal.failure.get('category')=='empty_output')):
             attempt.context['editor_failure']={'category':'empty_output','message':'Стиліст повернув порожню відповідь'}
-            attempt.error=(terminal.message or 'Стиліст повернув порожню відповідь. Автоматичного повтору немає.')+' Прийняття недоступне; поточний текст не змінено.'
+            attempt.error=(terminal.message or 'Стиліст повернув порожню відповідь. Автоматичного повтору немає.')+NOTHING_TO_ACCEPT
         else:
             attempt.error=terminal.message if terminal else 'Потік не має підтвердженого завершення'
     elif broken:

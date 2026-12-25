@@ -63,6 +63,18 @@
         "tests/generation/test_editor_workflow.py::test_initial_noop_creates_prose_and_continues_memory",
         "tests/generation/test_editor_workflow.py::test_noop_with_selected_identical_prose_preserves_pause"
       ]
+    },
+    {
+      "id": "EDIT-LOOP-STOP-S06",
+      "requirement": "EDIT-LOOP-STOP",
+      "scope": "Кількість прапорців і завершених проходів для кожної зупинки, причина збою, заміна рядка, переклад, спливне повідомлення без назви стану.",
+      "tests": [
+        "tests/generation/test_editor_stop_line.py::test_stop_line_counts_checkboxes_and_completed_passes",
+        "tests/generation/test_editor_stop_line.py::test_repeated_interrupted_pass_is_not_a_pass_done",
+        "tests/generation/test_editor_stop_line.py::test_new_stop_line_replaces_the_previous_one",
+        "tests/generation/test_editor_stop_line.py::test_stop_line_is_translated",
+        "tests/web/test_run_status_collapse_ui.py::test_run_summary_rules"
+      ]
     }
   ]
 }
