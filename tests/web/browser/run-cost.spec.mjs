@@ -66,7 +66,7 @@ test('a stage button names the cost bound and cancelling starts nothing',async({
     await expect(dialog).toContainText('Вартість: до $0.0403 (верхня межа).');
     await cancelAndSettle(dialog,button);
     expect(starts).toEqual([]);
-  }finally{await page.unrouteAll({behavior:'wait'});}
+  }finally{await page.unrouteAll({behavior:'ignoreErrors'});}
 });
 
 test('repeating an interrupted memory stage names the bound, not a missing estimate',async({page,request})=>{
@@ -80,7 +80,7 @@ test('repeating an interrupted memory stage names the bound, not a missing estim
     await expect(dialog).not.toContainText('оцінки ціни немає');
     await cancelAndSettle(dialog,button);
     expect(starts).toEqual([]);
-  }finally{await page.unrouteAll({behavior:'wait'});}
+  }finally{await page.unrouteAll({behavior:'ignoreErrors'});}
 });
 
 test('a preview without a sum shows its reason instead',async({page,request})=>{
@@ -94,7 +94,7 @@ test('a preview without a sum shows its reason instead',async({page,request})=>{
     await expect(dialog).not.toContainText('Без оплати провайдеру');
     await cancelAndSettle(dialog,button);
     expect(starts).toEqual([]);
-  }finally{await page.unrouteAll({behavior:'wait'});}
+  }finally{await page.unrouteAll({behavior:'ignoreErrors'});}
 });
 
 test('«Продовжити» of a paused run names the bound',async({page,request})=>{
@@ -107,7 +107,7 @@ test('«Продовжити» of a paused run names the bound',async({page,requ
     await expect(message(dialog)).toHaveText('Заплановано до 1 модельних викликів.\nmemory: synthetic-provider / synthetic-memory\nВартість: до $0.1209 (верхня межа).\nЗапустити?');
     await cancelAndSettle(dialog,button);
     expect(starts).toEqual([]);
-  }finally{await page.unrouteAll({behavior:'wait'});}
+  }finally{await page.unrouteAll({behavior:'ignoreErrors'});}
 });
 
 test('a preview that changes behind the open dialog is said aloud and starts nothing',async({page,request})=>{
@@ -123,7 +123,7 @@ test('a preview that changes behind the open dialog is said aloud and starts not
     await expect(page.locator('#notice .notice-message')).toHaveText('Перегляд змінився, поки діалог був відкритий. Перевірте його ще раз.');
     await expect(button).toBeEnabled();
     expect(starts).toEqual([]);
-  }finally{await page.unrouteAll({behavior:'wait'});}
+  }finally{await page.unrouteAll({behavior:'ignoreErrors'});}
 });
 
 test('an external change behind the open resume dialog still starts the run',async({page,request})=>{
@@ -140,7 +140,7 @@ test('an external change behind the open resume dialog still starts the run',asy
     await dialog.getByRole('button',{name:'Підтвердити'}).click();
     await expect(page.locator('#notice .notice-message')).toHaveText('Synthetic refusal');
     expect(starts).toEqual(['/api/runs/cost-run/resume']);
-  }finally{await page.unrouteAll({behavior:'wait'});}
+  }finally{await page.unrouteAll({behavior:'ignoreErrors'});}
 });
 
 // The stopped stage is memory-free here: the accepted draft of the scene is the result the run waits for.
@@ -169,7 +169,7 @@ for(const [name,after_acceptance,text] of [
     await expect(message(dialog)).toHaveText(text);
     await cancelAndSettle(dialog,button);
     expect(starts).toEqual([]);
-  }finally{await page.unrouteAll({behavior:'wait'});}
+  }finally{await page.unrouteAll({behavior:'ignoreErrors'});}
 });
 
 test('a continuation whose price changed behind the open dialog is said aloud and starts nothing',async({page,request})=>{
@@ -185,7 +185,7 @@ test('a continuation whose price changed behind the open dialog is said aloud an
     await expect(page.locator('#notice .notice-message')).toHaveText('Перегляд змінився, поки діалог був відкритий. Перевірте його ще раз.');
     await expect(button).toBeEnabled();
     expect(starts).toEqual([]);
-  }finally{await page.unrouteAll({behavior:'wait'});}
+  }finally{await page.unrouteAll({behavior:'ignoreErrors'});}
 });
 
 test('a confirmed continuation with the same price starts once',async({page,request})=>{
@@ -198,7 +198,7 @@ test('a confirmed continuation with the same price starts once',async({page,requ
     await page.locator('dialog[open]').getByRole('button',{name:'Підтвердити'}).click();
     await expect(page.locator('#notice .notice-message')).toHaveText('Synthetic refusal');
     expect(starts).toEqual(['/api/runs/accepted-run/continue-after-acceptance']);
-  }finally{await page.unrouteAll({behavior:'wait'});}
+  }finally{await page.unrouteAll({behavior:'ignoreErrors'});}
 });
 
 // The continuation the author consented to names the scene revision it continues from (expected_scene_revision); a
@@ -216,7 +216,7 @@ test('an external change behind the open continuation dialog is said aloud and s
     await expect(page.locator('#notice .notice-message')).toHaveText('Перегляд змінився, поки діалог був відкритий. Перевірте його ще раз.');
     await expect(button).toBeEnabled();
     expect(starts).toEqual([]);
-  }finally{await page.unrouteAll({behavior:'wait'});}
+  }finally{await page.unrouteAll({behavior:'ignoreErrors'});}
 });
 
 // The evaluation buttons are never busy, so the order of the page's own requests is the barrier: the handler ends in the
@@ -249,7 +249,7 @@ for(const [name,previewed,text] of [
     await expect(message(dialog)).toHaveText(text);
     await cancelEvaluation(page,dialog);
     expect(starts).toEqual([]);
-  }finally{await page.unrouteAll({behavior:'wait'});}
+  }finally{await page.unrouteAll({behavior:'ignoreErrors'});}
 });
 
 test('an evaluator preview that changes behind the open dialog is said aloud and starts nothing',async({page,request})=>{
@@ -263,7 +263,7 @@ test('an evaluator preview that changes behind the open dialog is said aloud and
     await expect(page.locator('#notice .notice-message')).toHaveText('Перегляд змінився, поки діалог був відкритий. Перевірте його ще раз.');
     await page.evaluate(()=>fetch('/test-fixture').then(response=>response.json()));
     expect(starts).toEqual([]);
-  }finally{await page.unrouteAll({behavior:'wait'});}
+  }finally{await page.unrouteAll({behavior:'ignoreErrors'});}
 });
 
 // The consent is read again after «Підтвердити»; text typed during that read is unsaved work, so the evaluation is refused.
@@ -285,7 +285,7 @@ test('text typed while the evaluator consent is read again is said aloud and sta
     await expect(page.locator('#notice .notice-message')).toHaveText('Спершу збережіть правки');
     await page.evaluate(()=>fetch('/test-fixture').then(response=>response.json()));
     expect(starts).toEqual([]);
-  }finally{release();await page.unrouteAll({behavior:'wait'});}
+  }finally{release();await page.unrouteAll({behavior:'ignoreErrors'});}
 });
 
 // A completed «prepare» run whose result is a structure proposal; «Переглянути пропозицію структури» opens it read-only.
@@ -311,7 +311,7 @@ test('a blueprint proposal edited behind the open dialog is said aloud and appli
     await expect(page.locator('#notice .notice-message')).toHaveText('Матеріал змінився, поки діалог був відкритий. Нічого не застосовано.');
     await expect(button).toBeEnabled();
     expect(applies).toEqual([]);
-  }finally{await page.unrouteAll({behavior:'wait'});}
+  }finally{await page.unrouteAll({behavior:'ignoreErrors'});}
 });
 
 test('the timeline summary dialog names the bound before «Продовжити?»',async({page,request})=>{
@@ -330,5 +330,5 @@ test('the timeline summary dialog names the bound before «Продовжити?
     await listed;
     await expect(dialog).toBeHidden();
     expect(starts).toEqual([]);
-  }finally{await page.unrouteAll({behavior:'wait'});}
+  }finally{await page.unrouteAll({behavior:'ignoreErrors'});}
 });

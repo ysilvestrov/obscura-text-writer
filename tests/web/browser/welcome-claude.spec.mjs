@@ -138,7 +138,7 @@ test('the step buttons wait for the state, then a click opens the step',async({p
     await page.locator('[data-goto="manuscript"]').click();
     await expect(page.locator('#welcome-claude-adult')).toBeVisible();
     await expect(page.locator('#welcome')).toHaveAttribute('data-step','manuscript');
-  }finally{release();await page.unrouteAll({behavior:'wait'})}
+  }finally{release();await page.unrouteAll({behavior:'ignoreErrors'})}
 });
 
 test('«Далі» of the Claude step pressed before the state is read opens the mode',async({page,request})=>{
@@ -156,7 +156,7 @@ test('«Далі» of the Claude step pressed before the state is read opens the
     await expect(page.locator('input[name="welcome-mode"][value="chat"]')).toBeChecked();
     await expect(page.locator('#welcome')).toHaveAttribute('data-step','mode');
     expect(errors).toEqual([]);
-  }finally{release();await page.unrouteAll({behavior:'wait'})}
+  }finally{release();await page.unrouteAll({behavior:'ignoreErrors'})}
 });
 
 // ONBOARDING-WIZARD-S17: steps 6–7 of the Claude way. «Open in Claude» goes to the real route; the test server records the link.

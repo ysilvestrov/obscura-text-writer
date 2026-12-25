@@ -53,7 +53,7 @@ test('a series title typed before the page is ready is kept and creates the seri
     release();
     await create.click();
     await expect(page.locator('#series-title')).toHaveText(name('Рання сага'));
-  }finally{release();await page.unrouteAll({behavior:'wait'})}
+  }finally{release();await page.unrouteAll({behavior:'ignoreErrors'})}
 });
 
 test('a series can be renamed only once its screen is ready',async({page,request})=>{
@@ -69,7 +69,7 @@ test('a series can be renamed only once its screen is ready',async({page,request
     await rename.click();
     await expect(page.locator('#series-title')).toHaveText(name('Перейменована сага'));
     await expect(page).toHaveURL(`/series/${item.id}`);
-  }finally{release();await page.unrouteAll({behavior:'wait'})}
+  }finally{release();await page.unrouteAll({behavior:'ignoreErrors'})}
 });
 
 test('the series screen shows both orders and creates the next book',async({page,request})=>{

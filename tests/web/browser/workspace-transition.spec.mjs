@@ -48,7 +48,7 @@ test('try again opens the material after a failed load',async({page,request})=>{
     // The fixture book is written by the chat: the primary action keeps its own reason, not the failed load.
     await expect(page.locator('#workspace-hint')).toHaveText('The chat does this step through MCP.');
     expect(reads).toEqual([head,head]);
-  }finally{await page.unrouteAll({behavior:'wait'})}
+  }finally{await page.unrouteAll({behavior:'ignoreErrors'})}
 });
 
 // #592: a finished run read before the story answers refreshes the page behind its first open; both refreshes share one
@@ -73,7 +73,7 @@ test('a finished run read while the page opens leaves it on the material of the 
     await expect(tab(page,'prose')).toHaveAttribute('aria-selected','true');
     expect(new URL(page.url()).search).toBe(`?scene=${fixture.scene_id}&material=prose`);
     expect(reads).toEqual([head]);
-  }finally{release();await page.unrouteAll({behavior:'wait'})}
+  }finally{release();await page.unrouteAll({behavior:'ignoreErrors'})}
 });
 
 test('a new head that appears while the old one loads is the one the editor shows',async({page,request})=>{
@@ -97,7 +97,7 @@ test('a new head that appears while the old one loads is the one the editor show
     await opened(page,'prose');
     await expect(page.locator('#editor')).toHaveValue('Проза, збережена деінде.');
     expect(reads).toEqual([before,changed.heads.prose]);
-  }finally{release();await page.unrouteAll({behavior:'wait'})}
+  }finally{release();await page.unrouteAll({behavior:'ignoreErrors'})}
 });
 
 test('two quick scene clicks open the second one',async({page,request})=>{
@@ -124,7 +124,7 @@ test('two quick scene clicks open the second one',async({page,request})=>{
     await expect(page.locator('.ProseMirror')).toHaveText('Третя чернетка.');
     await expect.poll(()=>new URL(page.url()).searchParams.get('scene')).toBe(third.id);
     expect(reads).toEqual([secondHead,thirdHead]);
-  }finally{release();await page.unrouteAll({behavior:'wait'})}
+  }finally{release();await page.unrouteAll({behavior:'ignoreErrors'})}
 });
 
 // WORKSPACE-TRANSITION (spec §2 п. 2): the Stylist mode is drawn disabled while the material loads, so its open menu
@@ -150,7 +150,7 @@ test('the open Stylist menu closes when the prose of another scene starts to loa
     release();
     await opened(page,'prose');
     await expect(menu).toBeHidden();
-  }finally{release();await page.unrouteAll({behavior:'wait'})}
+  }finally{release();await page.unrouteAll({behavior:'ignoreErrors'})}
 });
 
 // WORKSPACE-TRANSITION (spec §2 п. 2, §6 «вимір зсуву»): in a book written by the Obscura models, where the primary
@@ -202,7 +202,7 @@ for(const [material,from,to,title,target,ownRead] of [
       expect([enabled.x,enabled.y]).toEqual([loading.x,loading.y]);
       expect([settled.x,settled.y]).toEqual([loading.x,loading.y]);
       expect([enabledTop,settledTop]).toEqual([loadingTop,loadingTop]);
-    }finally{release();releaseReady();await page.unrouteAll({behavior:'wait'})}
+    }finally{release();releaseReady();await page.unrouteAll({behavior:'ignoreErrors'})}
   });
 }
 
@@ -266,7 +266,7 @@ test(`${under} keeps its place when the draft of the scene «${title}» arrives`
     await expect(page.locator('#author-general')).toBeEnabled();
     await expect(page.locator('#workspace-ghost')).toBeEnabled();
     await expect(page.locator('#assisted-review')).toHaveJSProperty('inert',false);
-  }finally{release();releaseReady();await page.unrouteAll({behavior:'wait'})}
+  }finally{release();releaseReady();await page.unrouteAll({behavior:'ignoreErrors'})}
 });
 
 test('the comments and the rewrite proposal of the previous scene are gone while the next draft loads',async({page,request})=>{
@@ -305,7 +305,7 @@ test('the comments and the rewrite proposal of the previous scene are gone while
     await opened(page,'draft');
     await expect(general).toBeEnabled();await expect(general).toHaveValue('');
     await expect(comments.locator('.author-comment-row')).toHaveCount(0);
-  }finally{release();await page.unrouteAll({behavior:'wait'})}
+  }finally{release();await page.unrouteAll({behavior:'ignoreErrors'})}
   // Back to the first scene: its own proposal may come before its draft, but nothing of it can be chosen or applied yet.
   let releaseBack;const heldBack=new Promise(resolve=>{releaseBack=resolve});
   await page.route('**/api/versions/*',async route=>{await heldBack;await route.continue()});
@@ -325,7 +325,7 @@ test('the comments and the rewrite proposal of the previous scene are gone while
     await expect(comments.locator('.author-comment-row')).toHaveCount(1);
     await expect(review.locator('[data-review-select-all]')).toBeEnabled();
     await expect(review.locator('select')).toBeEnabled();
-  }finally{releaseBack();await page.unrouteAll({behavior:'wait'})}
+  }finally{releaseBack();await page.unrouteAll({behavior:'ignoreErrors'})}
 });
 
 test('after a failed draft load the draft panels stand empty and inert',async({page,request})=>{
@@ -351,7 +351,7 @@ test('after a failed draft load the draft panels stand empty and inert',async({p
     await opened(page,'draft');
     await expect(page.locator('#author-general')).toBeEnabled();
     expect(comments).toEqual([`/api/scenes/${book.first}/comments`]);
-  }finally{await page.unrouteAll({behavior:'wait'})}
+  }finally{await page.unrouteAll({behavior:'ignoreErrors'})}
 });
 
 // The other direction of the author's way: the draft of the second scene has a prose, so its edit stays off for its own reason.
@@ -380,7 +380,7 @@ test('the primary button keeps its place when the draft of the next scene loads 
     const settled=await primary.boundingBox();
     expect([enabled.x,enabled.y]).toEqual([loading.x,loading.y]);
     expect([settled.x,settled.y]).toEqual([loading.x,loading.y]);
-  }finally{release();releaseReady();await page.unrouteAll({behavior:'wait'})}
+  }finally{release();releaseReady();await page.unrouteAll({behavior:'ignoreErrors'})}
 });
 
 test('the Ghost Mode statistics of the previous scene are not shown while the next draft loads',async({page,request})=>{
@@ -407,7 +407,7 @@ test('the Ghost Mode statistics of the previous scene are not shown while the ne
     release();
     await opened(page,'draft');
     await expect(stats).toBeHidden();
-  }finally{release();await page.unrouteAll({behavior:'wait'})}
+  }finally{release();await page.unrouteAll({behavior:'ignoreErrors'})}
 });
 
 // The scene's delete action: the icon in the list on desktop, the named button under the scene picker on a phone.
@@ -432,7 +432,7 @@ test('after a scene that failed to load goes to the trash the author can type in
     await editor.click();await page.keyboard.press('Control+End');await page.keyboard.type(' Далі ставок.');
     await expect(editor).toHaveValue('Прогулянка. Далі ставок.');
     await expect(page.locator('#save-text')).toBeEnabled();
-  }finally{await page.unrouteAll({behavior:'wait'})}
+  }finally{await page.unrouteAll({behavior:'ignoreErrors'})}
 });
 
 test('the failure goes away with the only scene when it is moved to the trash',async({page,request})=>{
@@ -449,7 +449,7 @@ test('the failure goes away with the only scene when it is moved to the trash',a
     await expect(failure).toHaveCount(0);
     await expect(page.locator('#workspace-material')).toHaveAttribute('aria-busy','false');
     await expect(page.locator('#editor')).toHaveJSProperty('readOnly',false);
-  }finally{await page.unrouteAll({behavior:'wait'})}
+  }finally{await page.unrouteAll({behavior:'ignoreErrors'})}
 });
 
 // «Try again» stays clickable while the trash request is on its way, so a read may outlive its scene.
@@ -479,7 +479,7 @@ test('a late answer does not bring the only scene back after it went to the tras
     await expect(page.locator('#scene-title')).toHaveText('Select a scene');
     await expect(page.locator('#editor')).toHaveValue('');
     expect(await page.evaluate(async()=>{const {state}=await import('/static/editor.js');return [state.scene,state.loading,state.loadFailed,state.bufferOrigin]})).toEqual([null,null,null,'current']);
-  }finally{releaseRead();releaseTrash();await page.unrouteAll({behavior:'wait'})}
+  }finally{releaseRead();releaseTrash();await page.unrouteAll({behavior:'ignoreErrors'})}
 });
 
 test('the proposal, the scene trash and the draft variant wait while the brief of another scene loads',async({page,request})=>{
@@ -523,7 +523,7 @@ test('the proposal, the scene trash and the draft variant wait while the brief o
     await expect(variant).toHaveAttribute('title','Draft variant: Draft');
     await expect(named).toBeEnabled();await expect(proposal).toBeEnabled();
     await variant.click();await expect(menu).toBeVisible();
-  }finally{release();await page.unrouteAll({behavior:'wait'})}
+  }finally{release();await page.unrouteAll({behavior:'ignoreErrors'})}
 });
 
 test('after a failed brief load the scene trash, the proposal and the draft variant stay available',async({page,request})=>{
@@ -537,7 +537,7 @@ test('after a failed brief load the scene trash, the proposal and the draft vari
     await expect(page.locator('#generation-controls button').filter({hasText:'Preview structure proposal'})).toBeEnabled();
     await expect(page.locator('.scene-delete-mobile')).toBeEnabled();
     await expect(page.locator('#workspace-draft-variant')).toHaveAttribute('aria-disabled','false');
-  }finally{await page.unrouteAll({behavior:'wait'})}
+  }finally{await page.unrouteAll({behavior:'ignoreErrors'})}
 });
 
 test('try again from the keyboard keeps the focus in the material panel',async({page,request})=>{
@@ -555,7 +555,7 @@ test('try again from the keyboard keeps the focus in the material panel',async({
     release();
     await opened(page,'prose');
     await expect(material).toBeFocused();
-  }finally{release();await page.unrouteAll({behavior:'wait'})}
+  }finally{release();await page.unrouteAll({behavior:'ignoreErrors'})}
 });
 
 test('two quick arrow keys on the tab list move two tabs from the draft',async({page,request})=>{
@@ -581,7 +581,7 @@ test('two quick arrow keys on the tab list move two tabs from the draft',async({
     await page.keyboard.press('ArrowRight');await opened(page,'draft');
     await expect(page.locator('#author-general')).toBeEnabled();
     await expect(tab(page,'draft')).toBeFocused();
-  }finally{release();await page.unrouteAll({behavior:'wait'})}
+  }finally{release();await page.unrouteAll({behavior:'ignoreErrors'})}
 });
 
 test('a scene removed elsewhere while its material loads does not come back with the late answer',async({page,request})=>{
@@ -608,7 +608,7 @@ test('a scene removed elsewhere while its material loads does not come back with
     await expect(page.locator('#scene-title')).toHaveText('Зорі над парком');
     await expect(page.locator('#editor')).toHaveValue('Сцена 1: Зорі над парком\nДії: Лєра дивиться на зорі.');
     expect(new URL(page.url()).searchParams.get('scene')).toBe(fixture.scene_id);
-  }finally{release();await page.unrouteAll({behavior:'wait'})}
+  }finally{release();await page.unrouteAll({behavior:'ignoreErrors'})}
 });
 
 // #571: text typed before editor.js ran was unknown to the page: leaving asked nothing, and the first open replaced it.
@@ -631,7 +631,7 @@ test('the editor takes no text before its script runs, then opens the plan for e
     release();
     await expect(editor).toHaveValue(scenes[0].beats);
     await expect(editor).toBeEditable();
-  }finally{release();await page.unrouteAll({behavior:'wait'})}
+  }finally{release();await page.unrouteAll({behavior:'ignoreErrors'})}
 });
 
 test('a book without scenes opens its editor once the script runs',async({page,request})=>{
@@ -645,5 +645,5 @@ test('a book without scenes opens its editor once the script runs',async({page,r
     await expect(editor).toBeEditable();
     await editor.fill('Перші нотатки');
     await expect(page.locator('#save-state')).toHaveText('Unsaved changes');
-  }finally{release();await page.unrouteAll({behavior:'wait'})}
+  }finally{release();await page.unrouteAll({behavior:'ignoreErrors'})}
 });

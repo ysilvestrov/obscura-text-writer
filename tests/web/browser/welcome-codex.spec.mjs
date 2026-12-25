@@ -55,7 +55,7 @@ test('«Далі» of the Codex step pressed before the state is read opens the 
     await expect(page.getByText('Пише Codex',{exact:true})).toBeVisible();
     await expect(page.locator('#welcome')).toHaveAttribute('data-step','mode');
     expect(errors).toEqual([]);
-  }finally{release();await page.unrouteAll({behavior:'wait'})}
+  }finally{release();await page.unrouteAll({behavior:'ignoreErrors'})}
 });
 
 test('saves the profile and completes a sample with synthetic chat results',async({page,request})=>{
