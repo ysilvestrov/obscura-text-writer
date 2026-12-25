@@ -103,6 +103,35 @@ test('the fixed brief shows its changes, is rejected once and accepted the secon
   expect((await runs(request,fixture)).map(run=>run.state)).toEqual(['completed','completed']);
 });
 
+test('the fixed brief waits for the page to learn that its run has ended',async({page,request})=>{
+  // #643: accepting completes the run, so a page still following it would show «Завершено» over the message of the acceptance.
+  const fixture=await seed(request,'?link=brief');
+  await openScene(page,fixture,'brief');
+  let release;const held=new Promise(resolve=>{release=resolve});
+  await page.route('**/api/runs/*',async route=>{
+    const response=await route.fetch();
+    if((await response.json()).run?.state==='needs_review')await held;
+    await route.continue();
+  });
+  try{
+    const dialog=await openDialog(page,'brief');
+    await dialog.locator('#link-fix-submit').click();
+    const proposal=page.locator('#brief-proposal'),accept=proposal.getByRole('button',{name:'Прийняти завдання'});
+    await expect(proposal).toBeVisible();
+    // The list of runs already has the end; the followed run does not.
+    await expect.poll(()=>page.evaluate(async()=>{const {state}=await import('/static/editor.js');
+      return [state.workspaceRun?.state,state.workspaceRuns?.map(run=>run.state)]})).toEqual(['running',['needs_review']]);
+    await expect(accept).toBeDisabled();
+    await expect(proposal.getByRole('button',{name:'Відхилити'})).toBeDisabled();
+    release();
+    await expect(accept).toBeEnabled();
+    await accept.click();
+    await expect(proposal).toBeHidden();
+    await expect(page.locator('#notice')).toContainText('Перевірити Ревізором');
+    expect((await runs(request,fixture)).map(run=>run.state)).toEqual(['completed']);
+  }finally{release();await page.unrouteAll({behavior:'ignoreErrors'})}
+});
+
 test('«Пишу сам» offers no fix of the prose',async({page,request})=>{
   const fixture=await seed(request,'?author=true');
   await openScene(page,fixture,'prose');
