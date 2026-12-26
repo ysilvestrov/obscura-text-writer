@@ -7,7 +7,7 @@ from pydantic import Field
 
 from ..domain import DomainModel, now
 from ..location_entries import (ASPECTS, ENTRIES_PER_CARD, ENTRY_TEXT_LIMIT, GENERAL_TEXT_LIMIT, SINGLE_ASPECTS,
-                               SOURCES_PER_ENTRY, LocationConflict, LocationEntry, anchor_position, current_entries, is_part, kept_rows, merge_disagreements, merge_group,
+                               SOURCES_PER_ENTRY, Contradiction, LocationConflict, LocationEntry, anchor_position, current_entries, is_part, kept_rows, merge_disagreements, merge_group,
                                norm)
 from ..locations import DESCRIPTION_LIMIT, Place, canonical, duplicate_pairs, location_id, nested_pairs, normalize, parse_locations, prefixes
 
@@ -33,6 +33,7 @@ class StoryLocation(DomainModel):
     # LOCATION-ENTRIES: stable setting of the place; empty lists stay out of the payload (older cards unchanged).
     entries: list[LocationEntry] = Field(default_factory=list,max_length=ENTRIES_PER_CARD,exclude_if=lambda value: not value)
     conflicts: list[LocationConflict] = Field(default_factory=list,exclude_if=lambda value: not value)
+    contradictions: list[Contradiction] = Field(default_factory=list,exclude_if=lambda value: not value)
     settled: dict[str,Settled] = Field(default_factory=dict,exclude_if=lambda value: not value)   # aspect -> decision
     # What the author refused of the texts a search offered: (aspect, `norm(text)`). Read over the merge group.
     declined: list[tuple[str,str]] = Field(default_factory=list,exclude_if=lambda value: not value)

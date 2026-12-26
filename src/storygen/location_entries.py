@@ -2,7 +2,7 @@
 import re
 import unicodedata
 from collections.abc import Mapping, Sequence
-from typing import TYPE_CHECKING, Literal
+from typing import TYPE_CHECKING, Literal, NamedTuple
 
 from pydantic import Field, model_validator
 
@@ -96,6 +96,31 @@ class LocationConflict(DomainModel):
     given: EntryGiven | None = Field(default=None,exclude_if=lambda value: value is None)   # as of an entry
 
 
+class Contradiction(DomainModel):
+    """Two entries of one aspect that cannot both be true of the place, and what the author decided about them. It lies
+    on the card of one of the two; which one is older is worked out on reading (`standing`), so moving a scene does not
+    spoil it. `open`: nobody decided yet; `chosen`: only `chosen_id` is true, in the whole book; `since`: the older one
+    until the newer one starts; `both`: no contradiction; `merged`: the author's text `merged_id` stands for the two."""
+    id: str = Field(min_length=1)
+    aspect: Literal[*(aspect for aspect in ASPECTS if aspect!='general')]
+    entry_ids: list[str] = Field(min_length=2,max_length=2)
+    by: Literal['model','author']
+    reason: str = Field(default='',exclude_if=lambda value: not value)
+    decision: Literal['open','chosen','since','both','merged'] = 'open'
+    chosen_id: str | None = Field(default=None,exclude_if=lambda value: value is None)
+    # Stays after the choice is opened again, so the author's text is offered once more; hidden unless `merged`.
+    merged_id: str | None = Field(default=None,exclude_if=lambda value: value is None)
+
+    @model_validator(mode='after')
+    def valid_contradiction(self):
+        if len(set(self.entry_ids))!=2 or self.merged_id in self.entry_ids:raise ValueError('Суперечність — це дві різні відомості')
+        if (self.decision=='chosen')!=bool(self.chosen_id) or (self.chosen_id and self.chosen_id not in self.entry_ids):
+            raise ValueError('Обрана відомість — одна з двох')
+        if self.decision=='merged' and not self.merged_id:raise ValueError('Злита відомість потрібна')
+        if self.decision=='both' and self.aspect in SINGLE_ASPECTS:raise ValueError('Цей аспект має один чинний текст')
+        return self
+
+
 def norm(text: str) -> str:
     text=unicodedata.normalize('NFC',text or '')
     text=re.sub(r'[‐-―−-]','-',text);text=re.sub(r"[’ʼ'`]","'",text);text=re.sub(r'[«»„“”"*_#]','',text)
@@ -157,16 +182,101 @@ def merge_group(cards: Mapping[str,'StoryLocation'], card_id: str) -> list[str]:
     return [card_id]+sorted(i for i in cards if i!=card_id and canonical(merged,i)==card_id)
 
 
+def from_prose(entry: LocationEntry, positions: Mapping[str,int]) -> bool:
+    """A scene's prose says the entry: the stage or the pass gave it, and one of those scenes is active."""
+    return entry.origin in ('memory','model') and any(s.kind=='prose' and s.scene_id in positions for s in entry.sources)
+
+
+class Standing(NamedTuple):
+    """What the contradictions of a merge group make of its entries. Empty for a group without them, and then an entry
+    holds from its own anchor."""
+    start: dict[str,int]                 # entry id -> the position it holds from, when a decision moved it
+    gone: dict[str,str]                  # entries out of the whole book: why ('chosen', 'merged', 'undone')
+    until: dict[str,int]                 # entry id -> the position from which another one took its place
+    held: set[str]                       # newer entries of a single aspect that wait for the author
+    pairs: dict[str,tuple[str,str]]      # contradiction id -> (older, newer), when both entries are here and may hold
+    records: dict[str,Contradiction]     # every contradiction of the group that has an entry here
+
+
+NOTHING_STANDS = Standing({},{},{},set(),{},{})
+
+
+def standing(cards: Mapping[str,'StoryLocation'], card_id: str, positions: Mapping[str,int]) -> Standing:
+    """The contradictions on the cards of the group of the canonical `card_id` (design «Суперечності», §3). One whose
+    entries are on cards of different groups (after a split), or are of another aspect now, says nothing.
+    Step 1, for the whole book: the entry not chosen, both of a merged text and a merged text that was undone are gone.
+    A chosen or merged entry holds from the earliest start among itself and everything it took out, also through others
+    (an anchor in the trash does not count). Step 2: `since` and an `open` one of an imported entry with a newer one of
+    the prose end the older entry where the newer one starts; any other `open` one leaves both, and of a single aspect
+    only the older."""
+    group=[cards[gid] for gid in merge_group(cards,card_id) if gid in cards]
+    records=[c for card in group for c in card.contradictions]
+    if not records:return NOTHING_STANDS
+    entries={e.id:e for card in group for e in card.entries}
+    here=lambda id,record:id in entries and entries[id].aspect==record.aspect
+    live=[];gone={};took={}   # took: entry id -> the entries it took out
+    for record in records:
+        members=[id for id in record.entry_ids if here(id,record)]
+        if record.merged_id is not None and here(record.merged_id,record):
+            if record.decision!='merged':gone[record.merged_id]='undone'
+            else:
+                took.setdefault(record.merged_id,[]).extend(members)
+                gone.update((id,'merged') for id in members)
+        if len(members)<2:continue
+        live.append(record)
+        if record.decision=='chosen':
+            [other]=[id for id in members if id!=record.chosen_id]
+            took.setdefault(record.chosen_id,[]).append(other);gone.setdefault(other,'chosen')
+    start={id:anchor_position(e,positions) for id,e in entries.items()}
+    held_from=dict(start)
+    for id in took:
+        reached=[];queue=[id]
+        for at in queue:
+            if at in reached:continue
+            reached.append(at);queue+=took.get(at,())
+        held_from[id]=min((start[at] for at in reached if start[at] is not None),default=None)
+    until={};held=set();pairs={}
+    for record in live:
+        if any(id in gone or held_from[id] is None for id in record.entry_ids):continue
+        older,newer=sorted(record.entry_ids,key=lambda id:(held_from[id],from_prose(entries[id],positions),id))
+        pairs[record.id]=(older,newer)
+        if record.decision=='since' or (record.decision=='open' and entries[older].origin=='imported'
+                                        and from_prose(entries[newer],positions)):
+            until[older]=min(until.get(older,held_from[newer]),held_from[newer])
+        elif record.decision=='open' and record.aspect in SINGLE_ASPECTS:held.add(newer)
+    return Standing({id:at for id,at in held_from.items() if at is not None and at!=start[id]},gone,until,held,pairs,
+                    {record.id:record for record in records})
+
+
+def holds_from(entry: LocationEntry, stands: Standing, positions: Mapping[str,int]) -> int | None:
+    """`anchor_position`, or the earlier position a decision of the author gave the entry."""
+    return stands.start.get(entry.id,anchor_position(entry,positions))
+
+
+def decided_entries(stands: Standing) -> set[str]:
+    """Entries whose text is not news when a scene says it: taken out by a decision, or already shown to the author in
+    an open contradiction. After `since` the older text is news again: the place changed back."""
+    return set(stands.gone)|{id for key,pair in stands.pairs.items() if stands.records[key].decision=='open' for id in pair}
+
+
+def counted_entries(cards: Mapping[str,'StoryLocation'], card_id: str, stands: Standing) -> dict[str,list[LocationEntry]]:
+    """The entries of each card of the group that merged cards may disagree on: without those taken out, and without the
+    older one of an open or `since` contradiction, which the author is asked about or has dated already."""
+    settled=set(stands.gone)|{pair[0] for key,pair in stands.pairs.items() if stands.records[key].decision in ('open','since')}
+    return {gid:[e for e in cards[gid].entries if e.id not in settled] for gid in merge_group(cards,card_id) if gid in cards}
+
+
 def merge_disagreements(cards: Mapping[str,'StoryLocation'], card_id: str, positions: Mapping[str,int]) -> set[str]:
     """Single-valued aspects with a merge disagreement under the canonical card `card_id`: two cards of the merge group
     have entries of the aspect and the sets of their normalized texts are not all equal (identical histories do not
     disagree). An entry of another card of the group counts whatever its anchor (also one in the trash); an entry of
     the target itself counts only with an active anchor (`positions` are the active scenes; design §2, PR 3 amendment),
-    so a target entry left in the trash does not hide a later entry of another card."""
+    so a target entry left in the trash does not hide a later entry of another card. Only `counted_entries` count."""
     texts={}   # aspect -> card id -> normalized texts
-    for gid in merge_group(cards,card_id):
-        for entry in (cards[gid].entries if gid in cards else ()):
-            if gid==card_id and anchor_position(entry,positions) is None:continue
+    stands=standing(cards,card_id,positions)
+    for gid,entries in counted_entries(cards,card_id,stands).items():
+        for entry in entries:
+            if gid==card_id and holds_from(entry,stands,positions) is None:continue
             if entry.aspect in SINGLE_ASPECTS:texts.setdefault(entry.aspect,{}).setdefault(gid,set()).add(norm(entry.text))
     return {aspect for aspect,per_card in texts.items() if len(per_card)>1 and len({frozenset(v) for v in per_card.values()})>1}
 
@@ -178,14 +288,16 @@ def current_entries(cards: Mapping[str,'StoryLocation'], card_ids: Sequence[str]
     disagreement (`merge_disagreements`): when the target has its own entries of the aspect with an active anchor, only they count (the latest
     available one; none available yet means nothing); otherwise the group entry with the earliest anchor among all of
     them, shown only once it is available. Ties on an anchor go by entry id (arbitrary but stable); an entry whose anchor
-    is in the trash is never picked."""
+    is in the trash is never picked. The contradictions of the group come first (`standing`): an entry they took out, ended
+    or keep waiting is not looked at, and a chosen one holds from the start they gave it."""
     result={}
     for cid in card_ids:
-        group=merge_group(cards,cid);split=merge_disagreements(cards,cid,positions)
+        group=merge_group(cards,cid);split=merge_disagreements(cards,cid,positions);stands=standing(cards,cid,positions)
         every=[]   # (aspect index, anchor, entry id, entry, card id); anchors of trashed scenes are left out
         for gid in group:
             for entry in (cards[gid].entries if gid in cards else ()):
-                anchor=anchor_position(entry,positions)
+                if entry.id in stands.gone or entry.id in stands.held or stands.until.get(entry.id,position+1)<=position:continue
+                anchor=holds_from(entry,stands,positions)
                 if anchor is not None:every.append((ASPECTS.index(entry.aspect),anchor,entry.id,entry,gid))
         every.sort(key=lambda f:f[:3])
         found=[f for f in every if f[1]<=position]
@@ -195,8 +307,7 @@ def current_entries(cards: Mapping[str,'StoryLocation'], card_ids: Sequence[str]
             if aspect not in split:
                 if items:kept.append(items[-1])
                 continue
-            own_card=any(e.aspect==aspect and anchor_position(e,positions) is not None
-                         for e in (cards[cid].entries if cid in cards else ()))
+            own_card=any(f[4]==cid and ASPECTS[f[0]]==aspect for f in every)
             if own_card:
                 own=[f for f in items if f[4]==cid]
                 if own:kept.append(own[-1])

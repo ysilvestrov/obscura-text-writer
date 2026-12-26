@@ -715,6 +715,33 @@
         "procedure": "docs/verification/manual.md#locations-panel",
         "reason": "Вікно пропозиції, клавіатуру й фокус перевіряє Playwright (locations.spec.mjs), який verify.py не запускає; цей зв’язок не є доказом виконання."
       }
+    },
+    {
+      "id": "LOCATION-ENTRIES-S15",
+      "requirement": "LOCATION-ENTRIES",
+      "scope": "Суперечність двох відомостей: що діє до й після рішення, ланцюжок, кошик, розділення, перезапуск етапу, повтори, рішення автора, імпорт, знімок і експорт.",
+      "tests": [
+        "tests/test_location_contradictions.py::test_an_impossible_record_is_refused",
+        "tests/test_location_contradictions.py::test_a_card_without_records_and_a_plain_record_keep_a_short_payload",
+        "tests/test_location_contradictions.py::test_the_scenes_before_and_after_the_newer_entry",
+        "tests/test_location_contradictions.py::test_the_chosen_entry_holds_in_the_whole_book",
+        "tests/test_location_contradictions.py::test_a_single_aspect_keeps_the_older_one_until_the_author_decides",
+        "tests/test_location_contradictions.py::test_a_chosen_floor_gives_way_to_a_later_renovation",
+        "tests/test_location_contradictions.py::test_a_merged_text_stands_for_the_two_and_is_hidden_when_undone",
+        "tests/test_location_contradictions.py::test_an_entry_in_two_pairs",
+        "tests/test_location_contradictions.py::test_the_last_of_a_chain_holds_from_the_start_of_the_first",
+        "tests/test_location_contradictions.py::test_two_prose_entries_of_one_scene_and_the_order_of_equal_starts",
+        "tests/test_location_contradictions.py::test_a_record_with_a_scene_in_the_trash_says_nothing_until_it_is_back",
+        "tests/test_location_contradictions.py::test_a_source_only_in_the_plan_does_not_end_an_imported_entry",
+        "tests/test_location_contradictions.py::test_a_record_works_across_merged_cards_and_is_silent_after_a_split",
+        "tests/test_location_contradictions.py::test_another_aspect_leaves_the_record_silent",
+        "tests/test_location_contradictions.py::test_a_decided_floor_is_no_merge_disagreement",
+        "tests/test_location_contradictions.py::test_texts_already_decided"
+      ],
+      "manual": {
+        "procedure": "docs/verification/manual.md#locations-panel",
+        "reason": "Блок суперечності, зміну вибору, клавіатуру й вузьке вікно перевіряє Playwright (locations.spec.mjs), який verify.py не запускає; цей зв’язок не є доказом виконання."
+      }
     }
   ]
 }
