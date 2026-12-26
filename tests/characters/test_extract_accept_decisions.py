@@ -70,19 +70,20 @@ def test_a_plan_item_named_by_a_part_that_is_not_offered_repeats_the_entry_with_
 
 
 @pytest.mark.req('LOCATION-ENTRIES')
-@pytest.mark.parametrize('resolution, floor, conflicts', [
-    ({'action': 'replace'}, [('лінолеум', 0, 'author')], []),
-    ({'action': 'from_scene'}, [('плитка', 0, 'model'), ('лінолеум', 2, 'author')], []),
-    (BOTH, [('плитка; лінолеум', 0, 'author')], [('плитка', 'kept'), ('лінолеум', 'kept')]),
-    ({'action': 'keep'}, [('плитка', 0, 'model')], [('лінолеум', 'kept')])])
-def test_a_decision_is_taken_with_the_acceptance(tmp_path, resolution, floor, conflicts):
+@pytest.mark.parametrize('resolution, floor, decision', [
+    ({'action': 'replace'}, [('плитка', 0, 'model'), ('лінолеум', 2, 'model')], 'chosen'),
+    ({'action': 'from_scene'}, [('плитка', 0, 'model'), ('лінолеум', 2, 'model')], 'since'),
+    (BOTH, [('плитка', 0, 'model'), ('лінолеум', 2, 'model'), ('плитка; лінолеум', 0, 'author')], 'merged'),
+    ({'action': 'keep'}, [('плитка', 0, 'model'), ('лінолеум', 2, 'model')], 'chosen')])
+def test_a_decision_is_taken_with_the_acceptance(tmp_path, resolution, floor, decision):
     repo, story, scenes, kitchen, run = tile_and_linoleum(tmp_path)
     revision = repo.get_story(story.id).revision
     result = accept(repo, story, run, entries=['pe1'], conflicts=['pc1'], resolutions={'pc1': resolution})
     assert (result['applied'], result['skipped']) == ([item('entry', id='pe1'), item('conflict', id='pc1')], [])
     assert result['changed_location_ids'] == [kitchen]
     assert floors(repo, story, kitchen) == [(text, scenes[at].id, origin) for text, at, origin in floor]
-    assert sorted(conflict_states(repo, story, kitchen)) == sorted(conflicts)
+    assert conflict_states(repo, story, kitchen) == []
+    assert [record.decision for record in card(repo, story, kitchen).contradictions] == [decision]
     assert repo.get_story(story.id).revision == revision + 1
 
 
@@ -93,8 +94,8 @@ def test_a_refused_decision_leaves_its_conflict_open_and_the_rest_is_written(tmp
                     resolutions={'pc2': {'action': 'from_scene'}, 'pc1': {'action': 'from_scene'}})
     assert result['applied'] == [item('entry', id='pe1'), item('conflict', id='pc1')]
     assert result['skipped'] == [{'item': item('conflict', id='pc2', open=True),
-                                  'reason': 'Для цього аспекту вже є відомість із тим самим початком; змініть її'}]
-    assert floors(repo, story, kitchen) == [('плитка', s1.id, 'model'), ('лінолеум', s2.id, 'author')]
+                                  'reason': 'Сцена розбіжності не пізніша за наявну відомість'}]
+    assert floors(repo, story, kitchen) == [('плитка', s1.id, 'model'), ('лінолеум', s2.id, 'model')]
     assert conflict_states(repo, story, kitchen) == [('килим', 'open')]
 
 
@@ -105,14 +106,15 @@ def test_a_conflict_an_earlier_decision_settled_counts_as_applied(tmp_path):
         'pc1': {'action': 'both', 'text': 'плитка; лінолеум; килим'}, 'pc2': {'action': 'replace'}})
     assert result['applied'] == [item('entry', id='pe1'), item('conflict', id='pc1'), item('conflict', id='pc2')]
     assert result['skipped'] == []
-    assert floors(repo, story, kitchen) == [('плитка; лінолеум; килим', s1.id, 'author')]
+    assert floors(repo, story, kitchen) == [('плитка', s1.id, 'model'), ('лінолеум', s2.id, 'model'),
+                                            ('плитка; лінолеум; килим', s1.id, 'author')]
 
 
 @pytest.mark.req('LOCATION-ENTRIES')
 def test_a_conflict_without_a_decision_stays_open_next_to_a_decided_one(tmp_path):
     repo, story, (s1, s2, s3), kitchen, run = two_conflicts(tmp_path)
     accept(repo, story, run, entries=['pe1'], conflicts=['pc1', 'pc2'], resolutions={'pc1': {'action': 'keep'}})
-    assert conflict_states(repo, story, kitchen) == [('лінолеум', 'kept'), ('килим', 'open')]
+    assert conflict_states(repo, story, kitchen) == [('килим', 'open')]
 
 
 @pytest.mark.req('LOCATION-ENTRIES')

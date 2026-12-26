@@ -47,6 +47,7 @@ class EntryGiven(DomainModel):
     kind: Literal['book','file']
     story_id: str | None = Field(default=None,exclude_if=lambda value: value is None)
     name: str | None = Field(default=None,exclude_if=lambda value: value is None)
+    at: str | None = Field(default=None,exclude_if=lambda value: value is None)   # when the file was imported; None: not known
 
     @model_validator(mode='after')
     def valid_given(self):

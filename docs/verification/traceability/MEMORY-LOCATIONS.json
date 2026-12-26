@@ -138,6 +138,7 @@
         "tests/memory/test_locations_parse.py::test_duplicate_pairs_read_parents_through_merges_and_skip_merged_cards",
         "tests/web/test_locations_api.py::test_a_look_alike_with_a_description_no_scene_reaches_comes_first",
         "tests/series/test_location_sources.py::test_inherited_places_no_scene_reaches_are_outside_the_plan",
+        "tests/series/test_location_sources.py::test_an_open_contradiction_keeps_an_inherited_place_in_sight",
         "tests/series/test_location_sources.py::test_what_keeps_an_inherited_place_in_sight",
         "tests/series/test_location_sources.py::test_a_place_only_this_book_has_is_never_outside_the_plan",
         "tests/web/test_location_settle_api.py::test_a_nested_merge_takes_the_places_with_one_name_along_at_every_depth",

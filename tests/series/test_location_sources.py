@@ -7,6 +7,7 @@ from storygen.authoring.imports import SourceFile, import_sources
 from storygen.domain import SceneCreate
 from storygen.location_entries import EntryGiven, LocationConflict, LocationEntry
 from storygen.locations import location_id
+from storygen.storage import location_contradictions as contradictions
 from storygen.storage import locations as places
 from tests.series.test_series_memory import write_scene_memory
 from tests.series.test_series_prequel_merge import enter, series_with_prequel
@@ -24,7 +25,9 @@ def view(repo, story):
 
 
 def given(repo, story, path, part='entries'):
-    return [(item['text'], item['given']) for item in view(repo, story)[path][part]]
+    """The sources without the date of a file (`test_a_file_is_dated…`)."""
+    return [(item['text'], [{key: value for key, value in source.items() if key != 'at'} for source in item['given']])
+            for item in view(repo, story)[path][part]]
 
 
 def import_file(repo, story, text, name='місця.md'):
@@ -84,8 +87,7 @@ def test_a_conflict_of_the_snapshot_names_its_book_and_an_accepted_text_keeps_it
     assert given(repo, second, 'Дім', 'conflicts') == [('дошки', [BOOK])]
     places.change_locations(repo, second.id, repo.get_story(second.id).revision,
                             lambda db: places.resolve_conflict(repo, db, second.id, lid(second, 'Дім'), 'lc', 'replace'))
-    assert given(repo, second, 'Дім') == [('дошки', [BOOK])]
-    assert view(repo, second)['Дім']['entries'][0]['origin'] == 'author'
+    assert given(repo, second, 'Дім') == [('дошки', [BOOK]), ('плитка', [])]
 
 
 @pytest.mark.req('LOCATION-ENTRIES')
@@ -181,6 +183,21 @@ def test_what_keeps_an_inherited_place_in_sight(tmp_path, change):
 
 
 @pytest.mark.req('MEMORY-LOCATIONS')
+def test_an_open_contradiction_keeps_an_inherited_place_in_sight(tmp_path):
+    repo, item, first, _ = first_book(tmp_path)
+    add(repo, first, 'Вокзал', ('furniture', 'лава'), ('furniture', 'крісла'))
+    second = next_book(repo, item)
+    with_scene(repo, second)
+    place = lid(second, 'Вокзал')
+    ids = [entry.id for entry in cards_of(repo, second)[place].entries]
+    write(repo, lambda db: contradictions.mark(db, second.id, place, ids))
+    assert outside(repo, second) == []
+    [record] = view(repo, second)['Вокзал']['contradictions']
+    write(repo, lambda db: contradictions.decide(db, second.id, place, record['id'], 'both'))
+    assert outside(repo, second) == ['Вокзал']
+
+
+@pytest.mark.req('MEMORY-LOCATIONS')
 def test_a_place_only_this_book_has_is_never_outside_the_plan(tmp_path):
     repo, item, first, _ = first_book(tmp_path)
     second = next_book(repo, item)
@@ -217,3 +234,16 @@ def test_the_next_book_gets_the_common_text_but_neither_the_decision_nor_the_ref
     target = cards_of(repo, second)[lid(second, 'Дім')]
     assert ([e.text for e in target.entries], target.settled, target.declined) == (['плитка; дошки'], {}, [])
     assert view(repo, second)['Дім']['disagreements'] == []
+
+
+@pytest.mark.req('LOCATION-ENTRIES')
+def test_a_file_is_dated_by_its_import_and_an_older_entry_by_the_only_file_with_its_text(tmp_path):
+    repo, item, first, _ = first_book(tmp_path)
+    import_file(repo, first, '## Дім\nмеблі: стіл\n')
+    dates = lambda: [source.get('at') for row in view(repo, first)['Дім']['entries'] for source in row['given']]
+    [stored] = [entry.given.at for card in cards_of(repo, first).values() for entry in card.entries]
+    assert dates() == [stored]
+    forget_given(repo, first)
+    context = repo.context_view(first.id)
+    [file] = [version for version in context.versions.values() if version.kind == 'source_locations']
+    assert dates() == [file.created_at]

@@ -7,6 +7,7 @@ from pydantic import Field
 
 from ..domain import DomainModel
 from ..locations import DESCRIPTION_LIMIT
+from ..storage import location_contradictions as contradictions
 from ..storage import locations as store
 
 router = APIRouter()
@@ -54,6 +55,16 @@ class EntryBody(Change):
 class Resolve(Change):
     action: Literal['keep','replace','both','from_scene']
     text: str | None = None  # of `both`: the text the author joined from the two
+
+
+class Contradict(Change):
+    entry_ids: list[str] = Field(min_length=2, max_length=2)
+
+
+class Decide(Change):
+    action: Literal['choose','merge','since','both','open']
+    entry_id: str | None = Field(default=None, max_length=64)  # of `choose`: the one of the two that is true
+    text: str | None = None  # of `merge`
 
 
 class Settle(Change):
@@ -145,6 +156,17 @@ def delete_entry(story_id: str, location_id: str, entry_id: str, body: Change, r
 def resolve_conflict(story_id: str, location_id: str, conflict_id: str, body: Resolve, request: Request):
     return entry_change(request, story_id, body, lambda db: store.resolve_conflict(
         request.app.state.repo, db, story_id, location_id, conflict_id, body.action, body.text))
+
+
+@router.post('/api/stories/{story_id}/locations/{location_id}/contradictions')
+def mark_contradiction(story_id: str, location_id: str, body: Contradict, request: Request):
+    return entry_change(request, story_id, body, lambda db: contradictions.mark(db, story_id, location_id, body.entry_ids))
+
+
+@router.post('/api/stories/{story_id}/locations/{location_id}/contradictions/{record_id}/resolve')
+def decide_contradiction(story_id: str, location_id: str, record_id: str, body: Decide, request: Request):
+    return entry_change(request, story_id, body, lambda db: contradictions.decide(
+        db, story_id, location_id, record_id, body.action, body.entry_id, body.text))
 
 
 @router.post('/api/stories/{story_id}/locations/{location_id}/disagreements/{aspect}/settle')

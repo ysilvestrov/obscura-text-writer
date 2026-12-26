@@ -50,11 +50,17 @@ class GivenReader:
 
     @functools.cached_property
     def files(self) -> list[tuple[str, frozenset]]:
-        """(name, entries) of the story's locations files, the newest first."""
+        """(name, entries, when imported) of the story's locations files, the newest first."""
         rows = self.db.execute("SELECT payload FROM source_files WHERE story_id=? AND "
                                "json_extract(payload,'$.kind')='source_locations' ORDER BY rowid DESC", (self.story.id,))
         items = [json.loads(row[0]) for row in rows.fetchall()]
-        return [(item['name'], _file_pairs(self.view.read_text(item['version_id']))) for item in items]
+        return [(item['name'], _file_pairs(self.view.read_text(item['version_id'])), self.view.versions[item['version_id']].created_at)
+                for item in items]
+
+    def _file(self, name: str, held, likely: bool, at: str | None = None) -> dict:
+        """A file as a source; `at` of an old text only when one imported file of that name holds it."""
+        dates = [at] if at else [date for other, pairs, date in self.files if other == name and held(pairs)]
+        return {'kind': 'file', 'name': name, 'likely': likely, **({'at': dates[0]} if len(dates) == 1 else {})}
 
     def _title(self, story_id: str) -> str | None:
         row = self.db.execute("SELECT json_extract(payload,'$.title') FROM stories WHERE id=?", (story_id,)).fetchone()
@@ -67,17 +73,18 @@ class GivenReader:
     def of(self, card_id: str, item) -> list[dict]:
         """The sources of an entry or a conflict of the card: none for a text of the author or of a scene, both when
         an old text is in a book and in a file."""
+        group = merge_group(self.cards, canonical(self.merged, card_id))
+        keys, pair = [self.cards[id].key for id in group], (item.aspect, norm(item.text))
+        held = lambda pairs: any((key, *pair) in pairs for key in keys)
         if item.given:
             return [{'kind': 'book', 'title': self._title(given.story_id), 'likely': False} if given.kind == 'book'
-                    else {'kind': 'file', 'name': given.name, 'likely': False}
+                    else self._file(given.name, held, False, given.at)
                     for given in (item.given, *getattr(item, 'given_also', ()))]
         if item.origin != 'imported':
             return []
-        group = merge_group(self.cards, canonical(self.merged, card_id))
-        keys, pair = [self.cards[id].key for id in group], (item.aspect, norm(item.text))
         found = []
         if any(pair in self.offered.get(id, ()) for id in group):
             holders = [id for id, pairs in self.books if any(pair in pairs.get(key, ()) for key in keys)]
             found.append({'kind': 'book', 'title': self._title(holders[0]) if len(holders) == 1 else None, 'likely': True})
-        name = next((name for name, pairs in self.files if any((key, *pair) in pairs for key in keys)), None)
-        return found + ([{'kind': 'file', 'name': name, 'likely': True}] if name else [])
+        name = next((name for name, pairs, _ in self.files if held(pairs)), None)
+        return found + ([self._file(name, held, True)] if name else [])

@@ -134,12 +134,12 @@ def merge_items(cards: Mapping[str,'StoryLocation'], items, positions: Mapping[s
 
 
 def merge_places(cards: Mapping[str,'StoryLocation'], story_id: str, markdown: str, name: str | None = None,
-                 active: Mapping[str,int] | None = None) -> ImportMerge:
+                 active: Mapping[str,int] | None = None, at: str | None = None) -> ImportMerge:
     """The import of `markdown` (parsed by `parse_locations`; a conflict quotes its file line) over the cards as they
-    are, by the rules of `merge_items`; `name` is the file the new entries say they came from, `active` the active scenes of the
+    are, by the rules of `merge_items`; `name` is the file the new entries say they came from, `at` when, `active` the active scenes of the
     story; a card over the cap refuses the whole file."""
     lines=(markdown or '').splitlines()
-    given=EntryGiven(kind='file',name=name) if name else None
+    given=EntryGiven(kind='file',name=name,at=at) if name else None
     items=[];new_cards=False
     for place in parse_locations(markdown):
         parts=place_parts(place.path)
