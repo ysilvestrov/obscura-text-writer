@@ -1,7 +1,7 @@
 """LOCATION-ENTRIES-S15: the stage and its reruns next to contradictions the author has decided or not."""
 import pytest
 
-from storygen.location_entries import EntrySource, LocationEntry, SOURCES_PER_ENTRY
+from storygen.location_entries import EntrySource, LocationEntry, SOURCES_PER_ENTRY, current_entries
 from storygen.location_setting import SettingItem, apply_setting, leave_places, propose_item, rerun_setting
 from tests.test_location_contradictions import FLOOR, POSITIONS, card, given, pair, said
 
@@ -54,7 +54,7 @@ def test_the_chosen_text_outlives_the_scene_that_gave_it():
 def test_the_chosen_text_loses_a_source_while_another_scene_says_it():
     twice=N.model_copy(update={'sources':[*N.sources,EntrySource(scene_id='s4',quote='вузький стіл')]})
     [after]=rerun([card([A,twice],[pair('a','n','chosen',chosen_id='n')])],'s3').cards
-    assert [(e.id,e.available_from_scene_id,[s.scene_id for s in e.sources]) for e in after.entries]==[('a',None,[]),('n','s4',['s4'])]
+    assert [(e.id,e.available_from_scene_id,[s.scene_id for s in e.sources]) for e in after.entries]==[('a',None,[]),('n','s3',['s4'])]
     assert after.contradictions==[pair('a','n','chosen',chosen_id='n')]
 
 
@@ -174,3 +174,17 @@ def test_the_same_text_of_a_merged_card_stays_out_when_the_stage_takes_the_one_n
     cards=[card([A,N],[pair('a','n','chosen',chosen_id='a')]),card([twin],id='b',merged_into='c')]
     after=rerun(cards,'s3').cards
     assert [r.entry_ids for r in after[0].contradictions]==[['a','t']]
+
+
+@pytest.mark.req('LOCATION-ENTRIES')
+@pytest.mark.parametrize('chosen',['a','n'])
+def test_a_decided_pair_keeps_its_start_when_the_earlier_scene_no_longer_says_it(chosen):
+    tile=said('a','плитка','s1',**FLOOR)
+    tile=tile.model_copy(update={'sources':[*tile.sources,EntrySource(scene_id='s4',quote='плитка')]})
+    cards=[card([tile,WOOD],[pair('a','n','chosen',chosen_id=chosen,**FLOOR)])]
+    after=rerun(cards,'s1').cards
+    shown=[[e.id for e in current_entries({'c':after[0]},['c'],POSITIONS,POSITIONS[scene])['c']] for scene in ('s1','s2','s3','s4')]
+    assert (shown,[s.scene_id for s in after[0].entries[0].sources])==([[chosen]]*4,['s4'])
+    # Said again by a scene between the two, it still starts where the author saw it start; the same answer brings all back.
+    assert rerun(after,'s2',item('плитка','floor')).cards[0].entries[0].available_from_scene_id=='s1'
+    assert rerun(cards,'s1',item('плитка','floor')).cards==cards

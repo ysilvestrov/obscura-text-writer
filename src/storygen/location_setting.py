@@ -7,7 +7,7 @@ from pydantic import Field, ValidationError
 
 from .domain import DomainModel
 from .location_entries import (ASPECTS, CONFLICT_SOURCES, ENTRIES_PER_CARD, ENTRY_TEXT_LIMIT, SINGLE_ASPECTS, SOURCES_PER_ENTRY,
-                               EntrySource, LocationConflict, LocationEntry, covers, current_entries, decided_entries,
+                               EntrySource, LocationConflict, LocationEntry, anchor_position, covers, current_entries, decided_entries,
                                holds_from, is_part, merge_group, norm, pass_on, Standing, standing, without_records, words)
 from .locations import canonical
 
@@ -118,16 +118,22 @@ def _chosen(cards: Sequence['StoryLocation']) -> set[str]:
     return {c.chosen_id for card in cards for c in card.contradictions if c.chosen_id}
 
 
+def _dated(cards: Sequence['StoryLocation']) -> set[str]:
+    """The entries of a `chosen` or `merged` contradiction: where the decision holds from rests on the start of each."""
+    return {id for card in cards for c in card.contradictions if c.decision in ('chosen','merged') for id in c.entry_ids}
+
+
 def _retract(cards: Sequence['StoryLocation'], scene_id: str, positions: Mapping[str,int],
-             conflict_origins: Sequence[str] = ('memory',), chosen: set[str] | None = None) -> _Retraction:
+             conflict_origins: Sequence[str] = ('memory',), decided: Sequence['StoryLocation'] | None = None) -> _Retraction:
     """Copies of the cards without this scene's sources given by the stage (`by='memory'`) on `model`/`memory` entries
     (the others re-anchored; a source accepted from the pass stays), with what
     `_purge` or the rerun's apply decides later: the entries left without a full source (`EntrySource.partial`) and this scene's open conflicts written
     by the stage (`origin='memory'`; an accepted pass conflict stays, unless `conflict_origins` names `model` too) stay in
     place, by id, and the index each removed source had. A conflict other scenes say too goes on with them. An entry the
-    author chose in a contradiction (`chosen`; those of `cards` by default) keeps its last full source: the decision is
-    the author's, whatever the scene says now."""
-    chosen=_chosen(cards) if chosen is None else chosen
+    author chose in a contradiction (of the cards `decided`, `cards` by default) keeps its last full source, and both of a
+    decided pair keep their start: the decision is the author's, whatever the scene says now."""
+    decided=cards if decided is None else decided
+    chosen,dated=_chosen(decided),_dated(decided)
     result=[];emptied=set();withdrawn=set();slots={}
     for card in cards:
         card=card.model_copy(deep=True)
@@ -137,8 +143,8 @@ def _retract(cards: Sequence['StoryLocation'], scene_id: str, positions: Mapping
                     not s.partial for n,s in enumerate(entry.sources) if n!=index)):
                 entry.sources=[s for s in entry.sources if s.scene_id!=scene_id or s.by!='memory']
                 slots[entry.id]=index
-                if any(not s.partial for s in entry.sources):_reanchor(entry,positions)
-                else:emptied.add(entry.id)
+                if all(s.partial for s in entry.sources):emptied.add(entry.id)
+                elif entry.id not in dated:_reanchor(entry,positions)
         for c in card.conflicts:
             if _told(c) and not _without(
                     c,lambda s:s.scene_id==scene_id and s.by in conflict_origins,positions):withdrawn.add(c.id)
@@ -200,7 +206,7 @@ def leave_places(cards: Sequence['StoryLocation'], scene_id: str, positions: Map
     other scenes whose stage must run again (`_reopened`)."""
     merged={card.id:card.merged_into for card in cards}
     left=[card for card in cards if canonical(merged,card.id) not in kept]
-    retraction=_retract(left,scene_id,positions,('memory','model'),_chosen(cards))
+    retraction=_retract(left,scene_id,positions,('memory','model'),cards)
     reopened=_reopened(retraction.cards,retraction.emptied,retraction.withdrawn,scene_id,watchers)
     changed={card.id:card for card in retraction.cards}   # a record of a split card may name an entry that goes
     return _purge([changed.get(card.id) or card.model_copy() for card in cards],retraction.emptied,retraction.withdrawn,positions),reopened
@@ -338,7 +344,9 @@ def _add_source(entry: LocationEntry, source: EntrySource, slots: dict[str,int],
         if not source.partial:entry.sources[half]=source
     elif len(entry.sources)<SOURCES_PER_ENTRY and all(s.scene_id!=source.scene_id for s in entry.sources):
         entry.sources.insert(slots.pop(entry.id,len(entry.sources)),source)
-        _reanchor(entry,positions)
+        start=anchor_position(entry,positions)   # earlier than every source: a decided pair kept it (`_retract`)
+        if start is None or start>min((positions[s.scene_id] for s in entry.sources if s.scene_id in positions),default=start):
+            _reanchor(entry,positions)
 
 
 def _whole(entry: LocationEntry, texts: Sequence[str], decided: Callable[[str],bool]) -> set[int]:

@@ -774,6 +774,7 @@
         "tests/test_location_contradictions_rerun.py::test_the_chosen_text_outlives_the_one_it_was_chosen_against",
         "tests/test_location_contradictions_rerun.py::test_the_chosen_text_is_the_authors_once_a_later_text_is_gone",
         "tests/test_location_contradictions_rerun.py::test_the_same_text_of_a_merged_card_stays_out_when_the_stage_takes_the_one_not_chosen",
+        "tests/test_location_contradictions_rerun.py::test_a_decided_pair_keeps_its_start_when_the_earlier_scene_no_longer_says_it",
         "tests/web/test_location_contradictions_api.py::test_a_marked_pair_is_shown_with_its_actions_and_the_prose_ends_the_file",
         "tests/web/test_location_contradictions_api.py::test_a_decision_holds_and_can_be_changed",
         "tests/web/test_location_contradictions_api.py::test_the_joined_text_rests_on_both_and_comes_back_after_a_change_of_mind",
