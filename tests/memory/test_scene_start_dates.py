@@ -115,6 +115,5 @@ def test_a_draft_request_changes_when_the_series_calendar_reads_the_date(tmp_pat
 def test_a_brief_request_changes_when_a_foreign_flashback_becomes_comparable(tmp_path):
     repo, story, scenes = two_arcs(tmp_path, flashback='Початок: 2020-05-01 (спогад)', present='Початок: 2025-11-14')
     snapshot = build_context(repo, scenes[1].id, 'brief', role()).dependency_snapshot
-    [[fact]] = values(snapshot, 'flashback_facts')
-    assert fact.startswith(f'{scenes[0].id}|')
+    assert values(snapshot, 'flashback_facts') == [[f"{scenes[0].id}|{scenes[0].heads['memory']}|1.5.2020"]]
     assert changed(repo, story.id, with_value(snapshot, 'flashback_facts', [])) == ['flashback_facts']
