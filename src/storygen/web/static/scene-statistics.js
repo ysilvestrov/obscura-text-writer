@@ -4,6 +4,8 @@ import {createTextEditor} from './text-editor.js';
 const labels={get plan(){return t("m_3146141c9367")},get brief(){return t("m_5a2ec5eaf0a1")},get draft(){return t("m_e9d875d4120b")},get prose(){return t("m_9c685577453c")},get memory(){return t("m_aa1cfb48cc30")}};
 const groups={get system(){return t("m_cfd2384225f6")},get plans(){return t("m_3b55c2af5527")},get characters(){return t("m_fda6febf7bc7")},get memory(){return t("m_aa1cfb48cc30")},get previous_tail(){return t("m_cfeb3b7c3dc9")},get brief(){return t("m_5a2ec5eaf0a1")},get draft(){return t("m_50c3770dbdf6")},get prose(){return t("m_9c685577453c")},get other(){return t("m_2ba58492f61e")},get response_schema(){return t("m_477ae4bbd201")},get protocol(){return t("m_bcac9d5b1d6f")}};
 const categories={get facts(){return t("m_d7faf80a1479")},get character_states(){return t("m_eda54a73a727")},get open_threads(){return t("m_2d082c022b82")},get timeline(){return t("m_208c38963ff5")}};
+// R24-LOCALE: the server sends the attempt state as a code; the author sees a label. A code without a label stays visible.
+const states={get running(){return t("m_af4dd928935c")},get completed(){return t("m_016bc923f7ff")},get failed(){return t("m_57467fc4b91f")},get cancelled(){return t("m_84b388351ede")},get interrupted(){return t("m_54e9f1dc0cc0")},get needs_review(){return t("m_f2898eb5c9bf")},get alternative(){return t("m_ea160912aa6f")}};
 
 // STORE-FOOTER: `store` shows only the materials table and the prose line and asks for the light response.
 export function installSceneStatistics({state,api,document,store=false}){
@@ -57,7 +59,7 @@ export function installSceneStatistics({state,api,document,store=false}){
     }
     if(c.reason)body.append(node('p',live(()=>(diagnostic(c.reason)))));
     const last=data.last_usage;body.append(node('h3',msg("m_fc489ce88b97")));
-    if(last){const u=last.usage;body.append(node('p',live(()=>(t("m_f8b2a0d9451c",{p0:(last.created_at),p1:(last.model),p2:(last.state),p3:(u.prompt_tokens??u.input_tokens??t("m_5f3c207c48c1")),p4:(u.completion_tokens??u.output_tokens??t("m_5f3c207c48c1")),p5:(u.completion_tokens_details?.reasoning_tokens??t("m_5f3c207c48c1"))})))));}
+    if(last){const u=last.usage;body.append(node('p',live(()=>(t("m_f8b2a0d9451c",{p0:(last.created_at),p1:(last.model),p2:(states[last.state]||last.state),p3:(u.prompt_tokens??u.input_tokens??t("m_5f3c207c48c1")),p4:(u.completion_tokens??u.output_tokens??t("m_5f3c207c48c1")),p5:(u.completion_tokens_details?.reasoning_tokens??t("m_5f3c207c48c1"))})))));}
     else body.append(node('p',msg("m_c1ae3e0b3f46")));
   }
   async function load(){
