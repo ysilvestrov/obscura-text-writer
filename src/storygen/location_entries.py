@@ -69,6 +69,8 @@ class LocationEntry(DomainModel):
     given: EntryGiven | None = Field(default=None,exclude_if=lambda value: value is None)
     # The other books and files of a text joined from several («Accept both»), after `given`.
     given_also: list[EntryGiven] = Field(default_factory=list,max_length=SOURCES_PER_ENTRY,exclude_if=lambda value: not value)
+    # Marks (`place_compare.pair_mark`) of the older texts the model has compared this one with.
+    compared: list[str] = Field(default_factory=list,exclude_if=lambda value: not value)
 
     @model_validator(mode='after')
     def valid_entry(self):
@@ -96,6 +98,8 @@ class LocationConflict(DomainModel):
     # this field, from a file, or one more than CONFLICT_SOURCES scenes repeated).
     also: list[EntrySource] | None = Field(default=None,max_length=CONFLICT_SOURCES,exclude_if=lambda value: value is None)
     given: EntryGiven | None = Field(default=None,exclude_if=lambda value: value is None)   # as of an entry
+    # Marks (`place_compare.pair_mark`) of the older texts the model has compared this one with.
+    compared: list[str] = Field(default_factory=list,exclude_if=lambda value: not value)
 
 
 class Contradiction(DomainModel):
