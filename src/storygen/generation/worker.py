@@ -369,7 +369,7 @@ class RunCoordinator:
         return decision
 
     def readiness(self,story_id,scene_id=None,editor_source_head=None,editor_source_version_id=None,operation=None,draft_variant=None,
-                  memory_until_scene_id=None):
+                  memory_until_scene_id=None,memory_written_range=False):
         from .readiness import missing_role, preview
         self.repo.get_story(story_id)
         operations={}
@@ -394,7 +394,15 @@ class RunCoordinator:
             if view is None:view=self.repo.context_view(story_id)
             if limit is None:limit=resolve_edit_pass_limit(self.repo,request).edit_pass_limit
             request=request.model_copy(update={'edit_pass_limit':limit})
+            ranged=name=='rebuild_memory' and memory_written_range and scene_id is not None
+            if ranged:  # VALID-MEMORY-S10: the page rebuilds up to the first scene without finished prose
+                from .memory_build import written_range
+                scenes=view.list_scenes(story_id)
+                start=next((s for s in scenes if s.id==scene_id),None)
+                span=written_range(view,scenes,start) if start is not None else None
+                if span:request=request.model_copy(update={'memory_until_scene_id':span['until_scene_id']})
             operations[name]=preview(self.repo,request,view)
+            if ranged:operations[name]['memory_range']=span
             # WRITING-MODE-S11: a model operation refused for an unset role says which, so a book the chat writes
             # can show the chat path instead; the Inspector (audit) keeps its refusal in every mode.
             if name not in {'audit','audit_story'} and (role:=missing_role(operations[name].get('reason'))) is not None:

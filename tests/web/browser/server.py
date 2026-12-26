@@ -533,6 +533,25 @@ def main():
                 edit_mode='prose',edit_pass_limit=2),repo.get_story(story.id).revision)
             return {'story_id':story.id,'scene_ids':[scene.id for scene in scenes]}
 
+        @app.post('/test-rebuild-range')
+        def rebuild_range_fixture():
+            """VALID-MEMORY-S10: the memory carry stopped at «Сцена 1» of three written scenes; then come «Лише план» (no
+            prose) and «Далека» (prose). The memory model holds its run until it is cancelled."""
+            from storygen.authoring.blueprints import save_role_settings
+            from storygen.generation.dependencies import save_manual_prose
+            from storygen.providers.models import RoleSettings,ProviderSettings
+            from tests.memory.test_memory_carry import failed_book, run_carries
+            story=rated_story('Книжка на столі')
+            with app.state.coordinator.condition:  # the live worker must not take the carry runs this fixture executes
+                _,_,scenes=failed_book(None,3,repo=repo,story=story)
+                run_carries(repo,story.id)
+            repo.create_scene(story.id,SceneCreate(title='Лише план',beats='Студія'))
+            later=repo.create_scene(story.id,SceneCreate(title='Далека',beats='Студія'))
+            save_manual_prose(repo,later.id,'Олена повернулася.',later.revision)
+            save_role_settings(repo,story.id,'memory',RoleSettings(provider=ProviderSettings(model='synthetic-slow'),
+                context_tokens=32768),repo.get_story(story.id).revision)
+            return {'story_id':story.id,'scene_ids':[scene.id for scene in scenes]}
+
         @app.post('/test-timeline-summaries')
         def timeline_summaries_fixture():
             # MEMORY-SUMMARY-S07: 22 scenes, memory up to scene 21, a published summary of scenes 1-10.

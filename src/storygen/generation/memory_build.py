@@ -65,6 +65,21 @@ def finished_prose(view, scene) -> bool:
     return bool(prose and prose.complete and prose.kind in {'edited', 'manual'})
 
 
+def written_range(view, scenes, start) -> dict | None:
+    """VALID-MEMORY-S10 (design 2026-12-26 rebuild-written-range): the active scenes from `start` in reading order while each
+    has finished prose — what a rebuild from the scene page covers in a book still being written. None when `start` itself
+    has no finished prose: the preview without a range then names that scene."""
+    rest = sorted((s for s in scenes if not s.trashed_at and s.position >= start.position), key=lambda s: s.position)
+    gap = next((index for index, scene in enumerate(rest) if not finished_prose(view, scene)), len(rest))
+    if not gap:
+        return None
+    last = rest[gap - 1]
+    after = rest[gap] if gap < len(rest) else None
+    return {'until_scene_id': last.id, 'first': rest[0].position + 1, 'last': last.position + 1,
+            'stops_before': None if after is None else {'number': after.position + 1, 'title': after.title},
+            'later_written': sum(finished_prose(view, scene) for scene in rest[gap + 1:])}
+
+
 def memory_build_buildable(view, count: int, until_scene_id: str | None = None) -> bool:
     """Whether the build of the last `count` active scenes (of the range up to `until_scene_id`, when given) can start as
     far as prose goes: every one of them has finished prose (owner, 25.11.2026: the menu item stays hidden until then).

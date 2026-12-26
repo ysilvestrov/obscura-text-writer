@@ -54,11 +54,20 @@ export function auditResumeReason(operation){
 export function auditFinishable(operation){
   return isAudit(operation)&&!!operation.ready&&Array.isArray(operation.links)&&operation.links.length===0;
 }
+// VALID-MEMORY-S10: the scenes a rebuild from the scene page covers, and the unwritten scene it stops before.
+function memoryRangeLines(range){
+  if(!range)return [];
+  const stop=range.stops_before;
+  return [range.first===range.last?t('memory_range.scene',{p0:range.first}):t('memory_range.scenes',{p0:range.first,p1:range.last}),
+    stop?t('memory_range.stops_before',{p0:stop.number,p1:stop.title}):'',
+    range.later_written?t('memory_range.later_written',{p0:range.later_written}):''];
+}
 // CHARACTER-EXTRACT, MEMORY-ENTITIES: a resume from the run row; the server counts the calls that are left and their bound.
 function planConfirmationText(operation){
   const {calls,cost}=operation,retries=autoRetries(operation);
   const warnings=[...new Set([...(operation.warnings||[]),operation.warning].filter(Boolean))];
   const lines=[
+    ...memoryRangeLines(operation.memory_range),
     cost?.total_usd!=null?t('fact_run.ui.cost_bound',{p0:calls,p1:cost.total_usd}):cost?.reason?t('fact_run.ui.cost_unknown_reason',{p0:calls,p1:diagnostic(cost.reason)}):freeRun(cost,Object.values(operation.roles))?freeCallsText(calls):t('fact_run.ui.cost_unknown',{p0:calls}),
     retries?t('run.confirm_retries',{p0:retries}):'',
     ...Object.entries(operation.roles).map(([role,c])=>`${t('role.'+role)}: ${c.provider} / ${c.model}`),

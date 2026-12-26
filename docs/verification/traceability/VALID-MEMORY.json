@@ -98,7 +98,7 @@
     {
       "id": "VALID-MEMORY-S08",
       "requirement": "VALID-MEMORY",
-      "scope": "Рядки й дії панелі для З3 і недоступних зв’язків (pendingLinks: зокрема «Перебудувати пам’ять» і дії зупиненого переносу), previous_scene_id і carry_run у перегляді твору.",
+      "scope": "Рядки й дії панелі для З3 і недоступних зв’язків (pendingLinks: зокрема «Нова пам’ять цієї й наступних сцен» і дії зупиненого переносу), previous_scene_id і carry_run у перегляді твору.",
       "tests": [
         "tests/web/test_link_decision_ui.py::test_link_panel_actions",
         "tests/web/test_link_decisions.py::test_story_view_names_the_previous_scene_without_memory",
@@ -120,6 +120,23 @@
         "tests/mcp/test_bridge_keep_memory.py::test_keep_scene_memory_twice_and_for_another_story",
         "tests/mcp/test_bridge_keep_memory.py::test_keep_scene_memory_explains_a_link_it_cannot_keep"
       ]
+    },
+    {
+      "id": "VALID-MEMORY-S10",
+      "requirement": "VALID-MEMORY",
+      "scope": "Діапазон memory_range у readiness, запуск із його межею від сцени зупинки, рядки діапазону у вікні згоди.",
+      "tests": [
+        "tests/generation/test_memory_build_range.py::test_written_range_of_a_finished_book_reaches_its_end",
+        "tests/generation/test_memory_build_range.py::test_written_range_stops_before_the_first_unwritten_scene",
+        "tests/generation/test_memory_build_range.py::test_written_range_from_an_unwritten_scene_is_refused_by_its_number",
+        "tests/generation/test_memory_build_range.py::test_written_range_passes_over_a_scene_in_the_trash",
+        "tests/generation/test_memory_build_range.py::test_written_range_is_only_given_when_asked_and_never_with_an_end_scene",
+        "tests/memory/test_memory_carry.py::test_rebuild_from_the_failed_scene_covers_the_written_scenes_of_an_unfinished_book"
+      ],
+      "manual": {
+        "procedure": "docs/verification/manual.md#link-decision-browser",
+        "reason": "check_docs.py індексує лише pytest; вікно згоди, тіло запиту й відмови після згоди перевіряють Playwright cases tests/web/browser/rebuild-range.spec.mjs окремим runner, цей зв’язок не є доказом виконання."
+      }
     }
   ]
 }

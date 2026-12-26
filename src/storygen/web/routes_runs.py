@@ -72,12 +72,15 @@ def story_runs(story_id: str,request: Request):
 def readiness(story_id: str,request: Request,scene_id: str | None = None,
               editor_source_head: Literal['draft','prose'] | None = None,editor_source_version_id: str | None = None,
               operation: Literal['prepare','brief','draft','edit','memory','scene','remaining','rebuild_memory','edit_loop','audit','audit_story'] | None = None,
-              draft_variant: Literal['prose','outline'] | None = None,memory_until_scene_id: str | None = None):
+              draft_variant: Literal['prose','outline'] | None = None,memory_until_scene_id: str | None = None,
+              memory_written_range: bool = False):
     # SCENE-OUTLINE-S09: the variant applies to the draft operation only; ONBOARDING §5: the range to rebuild_memory only.
+    if memory_written_range and memory_until_scene_id is not None:
+        raise HTTPException(422,'Кінець діапазону задають або сценою, або готовою прозою, а не обома способами')
     from ..billing.stale_refresh import refresh_for_request
     refresh_for_request(request,story_id)
     return request.app.state.coordinator.readiness(story_id,scene_id,editor_source_head,editor_source_version_id,operation,draft_variant,
-                                                   memory_until_scene_id)
+                                                   memory_until_scene_id,memory_written_range)
 
 
 class AuditPreview(DomainModel):

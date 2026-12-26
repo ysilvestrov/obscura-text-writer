@@ -36,6 +36,17 @@ assert.doesNotMatch(confirmationText({calls:1,roles:{},unconfirmed_core_scenes:0
     'Up to 2 model calls planned.\nmemory: openrouter / m\nCost: up to $0.0806 (upper bound).\nStart?');
   setLocale('uk');
 }
+// VALID-MEMORY-S10: a rebuild from the scene page names the scenes it covers and the unwritten scene it stops before.
+{
+  const rebuild={ready:true,calls:4,roles:{memory:{provider:'openrouter',model:'m'}},cost:{total_usd:'0.0806',reason:null},plan_fingerprint:'a'.repeat(64)};
+  const plain=confirmationText(rebuild);
+  const text=memory_range=>confirmationText({...rebuild,memory_range});
+  assert.equal(text({until_scene_id:'s10',first:9,last:10,stops_before:{number:11,title:'Горох'},later_written:0}),
+    'Пам’ять сцен 9–10.\nЗапуск спиниться перед сценою 11 «Горох»: у ній ще немає готової прози.\n'+plain);
+  assert.equal(text({until_scene_id:'s9',first:9,last:9,stops_before:{number:10,title:'Горох'},later_written:2}),
+    'Пам’ять сцени 9.\nЗапуск спиниться перед сценою 10 «Горох»: у ній ще немає готової прози.\nНаписаних сцен після неї: 2. Цей запуск їх не перебудує.\n'+plain);
+  assert.equal(text({until_scene_id:'s16',first:9,last:16,stops_before:null,later_written:0}),'Пам’ять сцен 9–16.\n'+plain);
+}
 assert.equal(runKind('failed'),'error');assert.equal(runKind('completed'),'success');assert.equal(runKind('interrupted'),'warning');
 assert.ok(controlReason('pause',null));assert.ok(controlReason('pause',{state:'completed'}));
 assert.equal(controlReason('pause',{state:'running'}),'');
