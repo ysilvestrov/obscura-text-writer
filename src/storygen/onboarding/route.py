@@ -245,11 +245,11 @@ def _plan(repo):
         raise ValueError(PRESET_MISSING) from None
     apply, skipped, checked = [], [], False
     stories = repo.list_stories()
-    settings = read_library_role_settings(repo, [story.id for story in stories])
+    locked = {story.id: _read_only(repo, story) for story in stories}
+    settings = read_library_role_settings(repo, [story.id for story in stories if not locked[story.id]])
     for story in stories:
-        locked = _read_only(repo, story)
-        if locked:
-            skipped.append({'story_id': story.id, 'title': story.title, 'reason': locked})
+        if locked[story.id]:
+            skipped.append({'story_id': story.id, 'title': story.title, 'reason': locked[story.id]})
             continue
         roles = _base(settings[story.id])
         if roles == current:

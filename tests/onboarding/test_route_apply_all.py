@@ -90,6 +90,9 @@ def test_read_only_book_skipped_in_store(client, store_edition):
     first = repo.create_scene(book, SceneCreate(title='Перша'))
     second = repo.create_scene(book, SceneCreate(title='Друга'))
     put_structure(repo, book, PARTS, {first.id: 'a1', second.id: 'b1'}, repo.get_story(book).revision)
+    # Its settings are never read, so damaged ones do not stop the preview of the other books.
+    with repo.db.connection() as db:
+        db.execute("INSERT INTO role_settings(story_id,role,payload) VALUES(?,'writer','{')", (book,))
     flat = bare(client, 'Звичайний')
     shown = preview(client)
     assert shown['apply'] == [flat]
