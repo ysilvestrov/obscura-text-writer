@@ -1,7 +1,7 @@
 # Підпис постійних полів героя в таблиці пам'яті
 
 Дата: 2026-12-26
-Статус: чекає на затвердження
+Статус: затверджено 2026-12-26
 Spec-review: codex/gpt-6.1-sol @ d888fd9 (author: claude) — 0 findings: 0 fixed, 0 rejected
 Issue: [#751](https://github.com/ysilvestrov/obscura-text-writer/issues/751)
 
