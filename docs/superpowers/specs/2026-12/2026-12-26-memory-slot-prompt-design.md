@@ -1,7 +1,7 @@
 # Підпис постійних полів героя в запитах письменника й у чаті
 
 Дата: 2026-12-26
-Статус: чекає на затвердження
+Статус: затверджено 2026-12-26
 Spec-review: codex/gpt-6.1-sol @ d65d167 (author: claude) — 1 findings: 1 fixed, 0 rejected
 Issue: [#752](https://github.com/ysilvestrov/obscura-text-writer/issues/752)
 
