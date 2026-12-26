@@ -64,6 +64,15 @@ def reader_unknown(event, language='uk'):
     return label('memory_reader_unknown',language) if event.source_kind=='author' and event.quote is None else ''
 
 
+def slot_prefix(event, names, language='uk') -> str:
+    """MEMORY-SELECT-S10: «Анна · одяг: » for a constant field shown outside the core; the technical ID never gets in."""
+    from .core import slot_def
+    if event.category!='character_states' or not event.slot:return ''
+    slot=slot_def(event.slot)
+    owner=(names or {}).get(event.character_ids[0])
+    return (owner+' · ' if owner else '')+(slot.label_en if language=='en' else slot.label_uk)+': '
+
+
 LABELS={category:label('memory_'+category,'uk') for category in ('facts','character_states','open_threads','timeline')}
 
 
@@ -166,7 +175,7 @@ def memory_items(journal: MemoryJournal, character_ids: list[str], source_scene_
                 omitted+=1;continue
             scene=source_scene_numbers.get(event.source_version_id)
             prefix=mark(event) or (label('memory_scene_prefix',language,number=scene) if category=='timeline' and scene is not None else '')
-            items.append(item(event,category,'— '+prefix+event.text+reader_unknown(event,language)))
+            items.append(item(event,category,'— '+prefix+slot_prefix(event,names,language)+event.text+reader_unknown(event,language)))
     return items,{'journal_chars':len(journal.model_dump_json()),'event_count':len(journal.events),'active_claim_count':len(active),
         'omitted_state_count':omitted,'core_line_count':core_lines,'hidden_claim_count':len(hidden&{e.claim_id for e in journal.events})}
 

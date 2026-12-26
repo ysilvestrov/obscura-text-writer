@@ -106,15 +106,35 @@
     {
       "id": "MEMORY-SELECT-S09",
       "requirement": "MEMORY-SELECT",
-      "scope": "Поле героя і його ім'я в рядках memory-view для сцен обох арок, без картки, без слота, з іменем, чинним від сцени; незмінні поля матеріалу пам'яті для MCP; підпис, назви керування й пошук таблиці двома мовами. Браузерні memory-kind.spec.mjs і welcome.spec.mjs pytest не виконує.",
+      "scope": "Поле героя і його ім'я в рядках memory-view для сцен обох арок, без картки, без слота, з іменем, чинним від сцени; підпис, назви керування й пошук таблиці двома мовами. Браузерні memory-kind.spec.mjs і welcome.spec.mjs pytest не виконує.",
       "tests": [
         "tests/memory/test_scene_core_slots.py::test_row_names_the_slot_and_its_owner_in_both_arcs",
         "tests/memory/test_scene_core_slots.py::test_slot_without_the_owner_card_keeps_only_its_name",
         "tests/memory/test_scene_core_slots.py::test_row_without_a_slot_has_neither_field",
         "tests/memory/test_scene_core_slots.py::test_slot_owner_has_the_name_current_in_the_scene",
-        "tests/memory/test_scene_core_slots.py::test_scene_text_of_memory_keeps_its_fields",
         "tests/web/test_memory_table_ui.py::test_memory_slot_label",
         "tests/web/test_memory_table_ui.py::test_memory_table_selection_conflict_and_async_save"
+      ]
+    },
+    {
+      "id": "MEMORY-SELECT-S10",
+      "requirement": "MEMORY-SELECT",
+      "scope": "Підпис п'яти полів двома мовами, без імені, із суфіксом автора й після позначки серії; незмінні текст, фільтри й ядро; запит завдання й контекст MCP сцени іншої арки з чинним іменем; перехід до відбору через підпис; спогад без станів; поля матеріалу пам'яті для MCP. Запити перевірки зв'язків і літературного редактора беруть той самий рядок і окремо не перевіряються.",
+      "tests": [
+        "tests/memory/test_core_projection.py::test_every_field_outside_the_core_is_labelled",
+        "tests/memory/test_core_projection.py::test_field_without_the_owner_name_keeps_only_the_field",
+        "tests/memory/test_core_projection.py::test_unslotted_state_has_no_label",
+        "tests/memory/test_core_projection.py::test_author_value_outside_the_core_has_label_and_suffix",
+        "tests/memory/test_core_projection.py::test_label_leaves_the_item_text_and_filters_alone",
+        "tests/memory/test_core_projection.py::test_slotted_states_not_duplicated_in_current_states",
+        "tests/memory/test_scene_core_slots.py::test_requests_name_the_field_of_another_arcs_hero",
+        "tests/memory/test_scene_core_slots.py::test_label_has_the_name_current_in_the_scene",
+        "tests/memory/test_scene_core_slots.py::test_own_arc_keeps_the_core_line",
+        "tests/memory/test_scene_core_slots.py::test_label_that_overflows_the_request_goes_to_selection",
+        "tests/memory/test_scene_core_slots.py::test_scene_text_of_memory_names_the_slot_and_its_owner",
+        "tests/memory/test_flashback_memory.py::test_flashback_with_arcs_shows_no_constant_fields",
+        "tests/series/test_series_calendar.py::test_the_field_of_an_earlier_books_hero_is_labelled_after_the_mark",
+        "tests/web/test_scene_text.py::test_memory_rows_match_the_memory_table"
       ]
     }
   ]

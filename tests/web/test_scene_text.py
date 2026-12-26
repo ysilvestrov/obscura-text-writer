@@ -123,7 +123,8 @@ def test_bad_offset_or_size_is_refused(tmp_path, params, status):
 def test_memory_rows_match_the_memory_table(tmp_path):
     app, repo, story, second = story_with_memory(tmp_path)
     first = repo.list_scenes(story.id)[0]
-    fields = ['claim_id', 'category', 'text', 'source_scene', 'source_title', 'quote', 'supporting_quotes', 'forward', 'closed']
+    fields = ['claim_id', 'category', 'text', 'source_scene', 'source_title', 'quote', 'supporting_quotes', 'forward', 'closed',
+              'slot_name', 'slot_owner']
     with client_for(app) as client:
         table = client.get(f'/api/scenes/{first.id}/memory-view').json()['rows']
         rows = json.loads(read(client, first.id, 'memory').json()['text'])

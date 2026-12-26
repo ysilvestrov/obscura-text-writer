@@ -567,6 +567,8 @@ def build_server(http: httpx.Client | None, client_name: str | None = None, *, c
     @server.tool()
     def get_scene_text(scene_id: str, material: str, offset: int = 0, max_chars: int = 20000) -> dict[str, Any]:
         """Поточний текст одного матеріалу сцени: plan, brief, draft, prose або memory (таблиця тверджень пам’яті в JSON).
+        У рядках memory slot_name — постійне поле героя (clothing — одяг, carried — при собі, location — місце, body —
+        тілесний стан, company — з ким), slot_owner — ім'я цього героя; null — запис не є таким полем або картки героя немає.
         Нічого не змінює й не коштує грошей. Повертає version_id поточної версії (null, якщо матеріалу немає) — для draft
         передайте його в save_draft як draft_version_id. Довгий текст приходить частинами: читайте далі з next_offset, доки
         він не стане null; якщо content_sha256 частин різний, матеріал змінився — прочитайте його знову з offset=0."""

@@ -110,7 +110,8 @@ def story_list(repo) -> list[dict]:
 
 
 MATERIALS=('plan','brief','draft','prose','memory')
-MEMORY_FIELDS=('claim_id','category','text','source_scene','source_title','quote','supporting_quotes','forward','closed')
+MEMORY_FIELDS=('claim_id','category','text','source_scene','source_title','quote','supporting_quotes','forward','closed',
+               'slot_name','slot_owner')  # MEMORY-SELECT-S10: the constant field (a code) and its owner by the name current in the scene
 
 
 def scene_text(repo,scene_id: str,material: str,offset: int=0,max_chars: int=20000) -> dict:

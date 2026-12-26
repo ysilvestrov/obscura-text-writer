@@ -1,6 +1,7 @@
 from types import SimpleNamespace
+import pytest
 from storygen.memory.journal import MemoryEvent,MemoryJournal
-from storygen.memory.projection import project_memory
+from storygen.memory.projection import memory_items,project_memory
 from storygen.memory.forwarding import effective_hidden,memory_view_from_view
 from tests.link_helpers import approve_links
 
@@ -58,7 +59,7 @@ def test_slotted_states_not_duplicated_in_current_states():
     assert states=='— Ганна втомлена'
     # Without tracked characters (old callers) slotted states stay visible as ordinary states.
     legacy=project_memory(core_journal(),[],{'p1':1}).text
-    assert 'ЯДРО СТАНУ' not in legacy and '— Синій халат' in legacy
+    assert 'ЯДРО СТАНУ' not in legacy and '— одяг: Синій халат' in legacy.splitlines()
 
 
 def test_hidden_core_value_not_shown():
@@ -267,3 +268,46 @@ def test_reader_unknown_marker_survives_unknown_decision():
     assert '— Ключ'+SUFFIX in states
     # A quoted atmosphere state stays unmarked.
     assert '— Сутінки' in states
+
+
+# MEMORY-SELECT-S10: a constant field outside the core names its owner and the field.
+
+def states(text,heading='ПОТОЧНІ СТАНИ'):
+    return text.split(heading+'\n')[1].split('\n\n')[0].splitlines()
+
+
+FIELDS=[('clothing','Халат'),('carried','Ключ'),('location','Дім'),('body','Втома'),('company','Джордж')]
+
+
+@pytest.mark.parametrize('language,heading,expected',[
+    ('uk','ПОТОЧНІ СТАНИ',['— Оля · одяг: Халат','— Оля · при собі: Ключ','— Оля · місце: Дім','— Оля · тілесний стан: Втома','— Оля · з ким: Джордж']),
+    ('en','CURRENT STATES',['— Оля · clothing: Халат','— Оля · carried: Ключ','— Оля · location: Дім','— Оля · body: Втома','— Оля · company: Джордж'])])
+def test_every_field_outside_the_core_is_labelled(language,heading,expected):
+    j=journal(*[ev(slot,'character_states',text,chars=['o'],slot=slot) for slot,text in FIELDS])
+    text=project_memory(j,[],{'p1':1},tracked=['h'],names={'h':'Ганна','o':'Оля'},language=language).text
+    assert states(text,heading)==expected
+
+
+@pytest.mark.parametrize('names',[None,{},{'h':''}])
+def test_field_without_the_owner_name_keeps_only_the_field(names):
+    j=journal(ev('clo','character_states','Синій халат',chars=['h'],slot='clothing'))
+    assert states(project_memory(j,[],{'p1':1},names=names).text)==['— одяг: Синій халат']
+
+
+def test_unslotted_state_has_no_label():
+    assert states(project_memory(core_journal(),[],{'p1':1},names={'h':'Ганна'}).text)==[
+        '— Ганна · місце: Квартира на Подолі','— Ганна · одяг: Синій халат','— Ганна втомлена']
+
+
+def test_author_value_outside_the_core_has_label_and_suffix():
+    j=journal(ev('car','character_states','Пістолет',chars=['o'],slot='carried',kind='author',quote=None))
+    assert states(project_memory(j,[],{'p1':1},names={'o':'Оля'}).text)==['— Оля · при собі: Пістолет'+SUFFIX]
+
+
+def test_label_leaves_the_item_text_and_filters_alone():
+    j=journal(ev('clo','character_states','Синій халат',chars=['o'],slot='clothing'))
+    items,_=memory_items(j,[],{'p1':1},names={'o':'Оля'})
+    assert [(i.section,i.owner,i.slot,i.text,i.line) for i in items]==[
+        ('character_states',None,'clothing','Синій халат','— Оля · одяг: Синій халат')]
+    assert memory_items(j,['h'],{'p1':1},names={'o':'Оля'})[0]==[]
+    assert memory_items(j,[],{'p1':1},names={'o':'Оля'},hidden_claim_ids={'clo'})[0]==[]
