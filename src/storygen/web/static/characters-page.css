@@ -30,12 +30,11 @@
   .characters-page { padding-top: 20px; }
   .characters-page textarea { min-height: 16rem; }
 }
-.locations-page .place-setting { margin-block: 0 24px; }
 .place-setting-dialog ul { padding-left: 1.25rem; }
 .characters-heading q { quotes: "«" "»"; }
 .characters-heading q:lang(en) { quotes: "“" "”"; }
 
-/* The look of the characters page only: the locations page shares this file and keeps its own. */
+/* The look of the characters page only: the locations page shares this file and keeps its own, below. */
 #characters-page .characters-heading p { margin: 0; font: 19px/1.4 var(--font-writing); }
 #characters-page .character-extract { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px 40px; margin: 0 0 28px; padding: 24px; border: 0; border-radius: var(--radius-panel); background: var(--bg-subtle); }
 #characters-page .character-extract > * { grid-column: 1 / -1; margin: 0; max-width: none; }
@@ -129,3 +128,125 @@
 #characters-unmarked .actions{align-items:center}
 #characters-unmarked-reason{color:var(--text-secondary)}
 .characters-page .character-editor > #characters-unmarked-preview{margin-block:12px;max-width:75ch}
+
+/* The locations page (MEMORY-LOCATIONS-S07): the search, the bar, the tree of places and the card of one place. */
+#locations-page .characters-heading p { margin: 0; font: 19px/1.4 var(--font-writing); }
+#locations-page .locations-search:has(> :not([hidden])) { display: grid; align-items: center; gap: 6px 8px; padding: 24px; border-radius: var(--radius-panel); background: var(--bg-subtle); }
+#locations-page .locations-search > :not([hidden]) { display: contents; }
+#locations-page .locations-search > * > * { margin: 0; max-width: none; }
+#locations-page .character-extract > h2 { font-size: 20px; }
+#locations-page .character-extract > .muted { max-width: 80ch; }
+#locations-page .locations-search > * > :is(#place-setting-run, .character-extract-run, .character-proposal):not([hidden], :empty) { margin-top: 16px; }
+/* Both searches share one row of buttons beside the text; what they show goes below, over the whole width. */
+@media (min-width: 861px) {
+  #locations-page .locations-search:has(> :not([hidden])) { grid-template-columns: minmax(0, 1fr) auto auto; }
+  #locations-page .locations-search > * > * { grid-column: 1 / -1; }
+  #locations-page .character-extract > h2, #locations-page .character-extract > .muted { grid-column: 1; margin-right: 32px; }
+  #locations-page .place-setting > .actions { grid-column: 2; grid-row: 1 / span 2; }
+  #locations-page .character-extract > .actions { grid-column: 3; grid-row: 1 / span 2; }
+}
+#locations-page .story-locations > .hint { max-width: 90ch; margin-top: 32px; }
+#locations-page .locations-bar { position: sticky; top: 0; z-index: 2; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 20px; margin: 20px 0; padding-block: 12px; border-bottom: 1px solid var(--border-color); background: var(--bg-app); }
+#locations-page #locations-find { flex: 0 1 300px; min-width: 0; height: 42px; margin: 0; }
+#locations-page .locations-check { display: flex; align-items: center; gap: 10px; min-height: 42px; margin: 0; font-size: 14px; cursor: pointer; }
+#locations-page .locations-check input { flex: none; width: 18px; height: 18px; margin: 0; padding: 0; }
+#locations-page #locations-duplicates-open { margin-left: auto; }
+#locations-page .locations-split { display: grid; grid-template-columns: 300px minmax(0, 1fr); gap: 32px; align-items: start; }
+#locations-page .locations-side { position: sticky; top: 84px; display: flex; flex-direction: column; max-height: calc(100vh - 104px); min-width: 0; }
+#locations-page .locations-tree { position: relative; flex: 1 1 auto; min-height: 0; padding: 5px; overflow: auto; }
+#locations-page .locations-tree h2 { margin: 18px 0 6px 12px; font: 600 13px/1.4 var(--font-body); letter-spacing: 0; color: var(--text-secondary); }
+#locations-page .locations-tree h2:first-child { margin-top: 0; }
+#locations-page .locations-tree ul { list-style: none; margin: 0; padding: 0; }
+#locations-page .locations-tree ul ul { margin-left: 18px; border-left: 1px solid var(--border-color); }
+#locations-page .location-node { display: flex; flex-wrap: wrap; justify-content: flex-start; align-items: center; gap: 4px 8px; width: 100%; min-height: 42px; padding: 8px 12px; border: 0; border-radius: var(--radius-control); background: transparent; color: var(--text-primary); font-size: 14px; font-weight: 400; text-align: left; }
+#locations-page .location-node:hover { background: var(--bg-subtle); }
+#locations-page .location-node[aria-current] { background: var(--accent-soft); color: var(--accent-text); font-weight: 600; }
+#locations-page .location-node.is-context { color: var(--text-secondary); }
+#locations-page .location-node-name { flex: 1 1 60%; min-width: 0; overflow-wrap: anywhere; }
+#locations-page .location-node-need { padding: 2px 7px; border: 1px solid var(--warning-border); border-radius: 4px; background: var(--warning-soft); color: var(--warning); font: 600 12px/1.4 var(--font-body); font-variant-numeric: tabular-nums; }
+#locations-page .location-node-unsaved { font: 400 12px/1.4 var(--font-body); color: var(--text-secondary); }
+#locations-page .location-glues { max-height: 30vh; padding: 12px 12px 0; overflow: auto; border-top: 1px solid var(--border-color); }
+#locations-page .location-glues h2 { margin: 0 0 8px; font: 600 13px/1.4 var(--font-body); color: var(--text-secondary); }
+#locations-page .location-glued { margin-bottom: 12px; overflow-wrap: anywhere; }
+#locations-page .location-glued p { margin: 0 0 4px; font-size: 14px; }
+
+#locations-page .location-row { padding: 28px; border: 1px solid var(--border-color); border-radius: var(--radius-panel); background: var(--bg-surface); overflow-wrap: anywhere; }
+#locations-page .location-row p { margin: 0; }
+#locations-page .location-row h2 { margin: 0; font: 400 28px/1.25 var(--font-writing); }
+#locations-page .location-row h2:focus:not(:focus-visible) { outline: none; }
+#locations-page .location-row > header { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; }
+#locations-page .location-crumbs { display: flex; flex-wrap: wrap; align-items: center; gap: 0 8px; margin-bottom: 4px; font-size: 14px; color: var(--text-secondary); }
+#locations-page .location-link { position: relative; display: inline; min-height: 0; padding: 0; border: 0; border-radius: 2px; background: none; color: var(--accent-text); font: inherit; text-align: left; text-decoration: underline; text-underline-offset: 4px; }
+#locations-page .location-link::after { content: ""; position: absolute; inset: -10px -2px; }
+#locations-page .location-link:hover { background: none; color: var(--accent-hover); }
+#locations-page .location-facts { display: grid; gap: 6px; margin-top: 12px; color: var(--text-secondary); }
+#locations-page .location-row a { color: var(--accent-text); text-decoration: underline; text-underline-offset: 4px; }
+#locations-page .location-row .secondary, #locations-page .locations-search .secondary { background: var(--bg-surface); }
+#locations-page .location-row .secondary:hover:not(:disabled), #locations-page .locations-search .secondary:hover:not(:disabled) { background: var(--accent-soft); }
+#locations-page .location-inside { display: flex; flex-wrap: wrap; gap: 4px 14px; }
+#locations-page .location-merged { display: flex; flex-wrap: wrap; align-items: center; gap: 0 4px; }
+#locations-page .quiet { padding-inline: 12px; background: transparent; border-color: transparent; color: var(--accent-text); }
+#locations-page .quiet:hover:not(:disabled) { background: var(--accent-soft); }
+#locations-page .location-dim { color: var(--text-secondary); }
+#locations-page .location-dim:hover:not(:disabled) { color: var(--error); }
+#locations-page .location-scene-actions { margin-top: 16px; }
+
+#locations-page .location-decision { margin-top: 20px; padding: 18px 20px; border: 1px solid var(--warning-border); border-radius: var(--radius-control); background: var(--warning-soft); }
+#locations-page .location-decision h3, #locations-page .location-suggestion h3 { margin: 0; font: 650 15px/1.5 var(--font-body); }
+#locations-page h3::first-letter { text-transform: uppercase; }
+#locations-page .location-decision > p { max-width: 80ch; margin-top: 4px; }
+#locations-page .location-decision > .actions, #locations-page .location-decision > form { margin-top: 14px; }
+#locations-page .location-decision .hint { color: var(--text-secondary); }
+#locations-page .location-side b { display: block; font-weight: 600; }
+
+#locations-page .location-sources { display: grid; gap: 2px; margin-top: 2px; font-size: 13px; color: var(--text-secondary); }
+#locations-page .location-sources q { font: 14px/1.5 var(--font-writing); color: var(--text-primary); quotes: "«" "»"; }
+#locations-page .location-sources summary { width: fit-content; min-height: 24px; cursor: pointer; }
+#locations-page .location-sources ul { display: grid; gap: 4px; margin: 4px 0; padding-left: 18px; }
+#locations-page .location-side-note, #locations-page .location-entry-since { font-size: 13px; color: var(--text-secondary); }
+
+#locations-page .location-entries { margin-top: 24px; }
+#locations-page .location-entry-group { display: grid; grid-template-columns: 130px minmax(0, 1fr); gap: 0 20px; border-top: 1px solid var(--border-color); }
+#locations-page .location-entry-group h3 { margin: 0; padding-block: 12px; font: 400 15px/1.6 var(--font-body); color: var(--text-secondary); }
+#locations-page .location-entry { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0 20px; align-items: start; padding-block: 12px; }
+#locations-page .location-entry + .location-entry { border-top: 1px solid var(--border-color); }
+#locations-page .location-entry-text { max-width: 75ch; white-space: pre-line; }
+#locations-page .location-entry .actions { flex-wrap: nowrap; gap: 0; margin: -6px -12px 0 0; }
+#locations-page .location-entry[data-trashed] .location-entry-since { color: var(--warning); }
+#locations-page :is(.location-entries-none, .locations-empty) { padding: 24px; border: 1px dashed var(--border-color); border-radius: var(--radius-control); color: var(--text-secondary); }
+#locations-page .location-card-actions { align-items: flex-start; margin-top: 8px; padding-top: 20px; border-top: 1px solid var(--border-color); }
+#locations-page .location-entry-add[open] { flex: 1 0 100%; }
+#locations-page .location-entry-add summary { display: inline-flex; align-items: center; min-height: 42px; padding: 9px 15px; border: 1px solid var(--border-color); border-radius: var(--radius-control); color: var(--text-secondary); font: 600 14px/1.5 var(--font-body); cursor: pointer; }
+#locations-page .location-entry-add summary:hover { border-color: var(--accent-text); background: var(--accent-soft); color: var(--accent-text); }
+#locations-page .location-entry-form { margin-block: 12px; }
+#locations-page .location-entry-form :is(input, select), #locations-page .actions select { max-width: 100%; margin: 0; }
+#locations-page .location-merge, #locations-page .location-glue { min-width: 0; }
+
+.location-pair { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(260px, 100%), 1fr)); gap: 12px 28px; margin-top: 14px; overflow-wrap: anywhere; }
+.locations-duplicates.export-dialog { width: min(860px, calc(100vw - 32px)); max-width: none; max-height: calc(100vh - 48px); box-sizing: border-box; overflow: auto; border-radius: var(--radius-panel); }
+.locations-duplicates h2 { margin: 0 0 6px; font: 400 25px/1.25 var(--font-writing); }
+#locations-page ~ .locations-duplicates .location-suggestion { padding-block: 20px; border-bottom: 1px solid var(--border-color); }
+.locations-duplicates .location-suggestion h3 { margin: 0; font: 650 15px/1.5 var(--font-body); }
+.locations-duplicates .location-side b { display: block; font-weight: 600; }
+.locations-duplicates .location-side .hint { font-size: 13px; color: var(--text-secondary); }
+.locations-duplicates .location-side ul { margin: 6px 0 0; padding-left: 18px; }
+.locations-duplicates .location-suggestion > .actions { align-items: flex-end; margin-top: 14px; }
+.locations-duplicates select { max-width: 100%; margin: 0; }
+.locations-duplicates.export-dialog { padding-bottom: 0; }
+.locations-duplicates > .actions { position: sticky; bottom: 0; margin: 0; padding-block: 12px; background: var(--bg-surface); }
+@media (max-width: 860px) {
+  #locations-page .locations-search:has(> :not([hidden])) { padding: 18px; }
+  #locations-page .place-setting > * { order: 1; }
+  #locations-page .locations-search .actions { margin-top: 6px; }
+  #locations-page .locations-bar { position: static; }
+  #locations-page #locations-find { flex: 1 1 100%; }
+  #locations-page #locations-duplicates-open { margin-left: 0; }
+  #locations-page .locations-split { grid-template-columns: minmax(0, 1fr); gap: 20px; }
+  #locations-page .locations-side { position: static; max-height: none; border-bottom: 1px solid var(--border-color); }
+  #locations-page .locations-tree { max-height: 270px; }
+  #locations-page .location-row { padding: 20px; }
+  #locations-page .location-entry-group { grid-template-columns: minmax(0, 1fr); padding-top: 10px; }
+  #locations-page .location-entry-group h3 { padding-block: 0; }
+  #locations-page .location-entry { grid-template-columns: minmax(0, 1fr); padding-top: 0; }
+  #locations-page .location-entry .actions { margin: 0 0 0 -12px; }
+}

@@ -41,6 +41,20 @@ class EntrySource(DomainModel):
     partial: bool = Field(default=False,exclude_if=lambda value: not value)
 
 
+class EntryGiven(DomainModel):
+    """Where a text that no scene of the book said came from: an earlier book of the series (the first one that had it)
+    or an imported file."""
+    kind: Literal['book','file']
+    story_id: str | None = Field(default=None,exclude_if=lambda value: value is None)
+    name: str | None = Field(default=None,exclude_if=lambda value: value is None)
+
+    @model_validator(mode='after')
+    def valid_given(self):
+        if bool(self.story_id)!=(self.kind=='book') or bool(self.name)!=(self.kind=='file'):
+            raise ValueError('Джерело відомості — книга або файл')
+        return self
+
+
 class LocationEntry(DomainModel):
     id: str = Field(min_length=1)
     aspect: Literal[*ASPECTS]
@@ -49,6 +63,10 @@ class LocationEntry(DomainModel):
     available_from_scene_id: str | None = None
     origin: Literal['imported','author','model','memory']
     sources: list[EntrySource] = Field(default_factory=list,max_length=SOURCES_PER_ENTRY,exclude_if=lambda value: not value)
+    # None: written by the author, found in a scene, or copied before this field existed.
+    given: EntryGiven | None = Field(default=None,exclude_if=lambda value: value is None)
+    # The other books and files of a text joined from several («Accept both»), after `given`.
+    given_also: list[EntryGiven] = Field(default_factory=list,max_length=SOURCES_PER_ENTRY,exclude_if=lambda value: not value)
 
     @model_validator(mode='after')
     def valid_entry(self):
@@ -59,6 +77,7 @@ class LocationEntry(DomainModel):
             raise ValueError('Оберіть першу сцену лише для from_scene')
         if self.origin in ('model','memory') and not self.sources:
             raise ValueError('Відомість моделі чи пам’яті потребує джерела')
+        if self.given and self.origin in ('model','memory'):raise ValueError('Книга чи файл — джерело лише імпорту й автора')
         return self
 
 
@@ -74,6 +93,7 @@ class LocationConflict(DomainModel):
     # The other scenes that said the same text, after `scene_id` in book order. None: not known (a conflict written before
     # this field, from a file, or one more than CONFLICT_SOURCES scenes repeated).
     also: list[EntrySource] | None = Field(default=None,max_length=CONFLICT_SOURCES,exclude_if=lambda value: value is None)
+    given: EntryGiven | None = Field(default=None,exclude_if=lambda value: value is None)   # as of an entry
 
 
 def norm(text: str) -> str:

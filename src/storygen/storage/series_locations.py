@@ -5,7 +5,7 @@ they were written with; the snapshot's `places` says which place of this book ea
 from dataclasses import dataclass
 
 from ..domain import Scene, Story, now
-from ..location_entries import LocationEntry, current_entries, merge_group, norm
+from ..location_entries import EntryGiven, LocationEntry, current_entries, merge_group, norm
 from ..locations import canonical, location_id
 from ..locations_import import merge_items
 from .locations import StoryLocation, _shown_by_scene, _write, load_locations
@@ -87,6 +87,13 @@ def _copy_missing(db, story_id: str, source: SourcePlaces, own: dict[str, StoryL
     return len(missing)
 
 
+def _given(entry: LocationEntry, source_id: str) -> EntryGiven:
+    """The book an entry comes from: the first one of the chain, when the source itself got it from a book."""
+    if entry.origin == 'imported' and entry.given and entry.given.kind == 'book':
+        return entry.given
+    return EntryGiven(kind='book', story_id=source_id)
+
+
 def copy_locations(db, story_id: str, source_ids: list[str], given: dict[str, list[list[str]]]) -> Copied:
     """The cards and the setting of the sources, in their order, over the book's own; `given` is the previous
     snapshot's. An offered entry is an entry added, a repeat skipped or a text that became a conflict."""
@@ -104,7 +111,7 @@ def copy_locations(db, story_id: str, source_ids: list[str], given: dict[str, li
             # offer them again.
             group = [location_id(story_id, source.cards[member].key) for member in merge_group(source.cards, id)]
             known = [pair for member in group for pair in given.get(member, ())]
-            offered = [(e.aspect, e.text, e.text) for e in entries if [e.aspect, norm(e.text)] not in known]
+            offered = [(e.aspect, e.text, e.text, _given(e, source_id)) for e in entries if [e.aspect, norm(e.text)] not in known]
             if offered:
                 items.append((group[0], source.cards[id].path, offered))
                 groups[group[0]] = group
@@ -118,7 +125,7 @@ def copy_locations(db, story_id: str, source_ids: list[str], given: dict[str, li
         merged = {card.id: card.merged_into for card in cards.values()}
         full += [cards[canonical(merged, id)].path for id, _, _ in merge.dropped]
         for id, _, offered in items:
-            pairs = [[aspect, norm(text)] for aspect, text, _ in offered if (id, aspect, text) not in merge.dropped]
+            pairs = [[aspect, norm(text)] for aspect, text, *_ in offered if (id, aspect, text) not in merge.dropped]
             for member in groups[id] if pairs else ():
                 given.setdefault(member, []).extend(pairs)
     after = _shown_by_scene(db, story_id)

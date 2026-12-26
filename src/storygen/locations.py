@@ -231,6 +231,42 @@ def canonical(merged: Mapping[str,str|None], id: str) -> str:
     return id
 
 
+def alike(a: str, b: str) -> bool:
+    """Two last parts of paths (normalized) that may name one place: equal, or `similar` with the same numbers («Room 1»
+    and «Room 2» are two rooms)."""
+    return a==b or (re.findall(r'\d+',a)==re.findall(r'\d+',b) and similar(a,b))
+
+
+def duplicate_pairs(cards) -> list[tuple[str,str]]:
+    """Pairs of unmerged cards (id -> card with `id`, `key`, `parent_id`, `merged_into`) that may be one place, each as
+    (first created, second). Only the last parts are compared, so the places of one house are not alike because of the
+    house: under one parent (after merges) the parts are `alike`; under two, the parents are a pair too; a root card
+    and a nested one have equal parts and no other nested card has them. A place and one inside it are never a pair."""
+    merged={c.id:c.merged_into for c in cards.values()}
+    live=[c for c in cards.values() if not c.merged_into]
+    last={c.id:c.key.rsplit(' / ',1)[-1] for c in cards.values()}
+    parent={c.id:canonical(merged,c.parent_id) if c.parent_id else None for c in cards.values()}
+    nested={}
+    for card in live:
+        if parent[card.id]:nested[last[card.id]]=nested.get(last[card.id],0)+1
+
+    def above(id):
+        seen=[];id=parent[id]
+        while id in cards and id not in seen:
+            seen.append(id);id=parent[id]
+        return seen
+    lineage={id:above(id) for id in cards}
+
+    @functools.cache
+    def same(a,b):
+        if a in lineage[b] or b in lineage[a] or not alike(last[a],last[b]):return False
+        pa,pb=parent[a],parent[b]
+        if pa==pb:return True
+        if pa and pb:return pa in cards and pb in cards and same(pa,pb)
+        return last[a]==last[b] and nested.get(last[a])==1
+    return [(a.id,b.id) for i,a in enumerate(live) for b in live[i+1:] if same(a.id,b.id)]
+
+
 def neighbourhood(places: Mapping[str,Place], scene_ids) -> list[str]:
     """Every id whose card is a scene location, one of their ancestors or descendants (after merges), sorted."""
     merged={p.id:p.merged_into for p in places.values()}

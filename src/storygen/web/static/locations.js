@@ -8,6 +8,9 @@ const label=scene=>`${scene.position+1}. ${scene.title}`;
 export const ASPECTS=['layout','floor','walls','ceiling','windows','doors','furniture','appliances','lighting','finish','smell_sound','general'];
 export const aspectLabel=(aspect,language)=>(catalogs[language]||catalogs.uk)['locations.aspect.'+aspect]??aspect;
 
+const nameOf=path=>path.split(' / ').pop();
+const sceneHref=(storyId,scene,material)=>`/stories/${encodeURIComponent(storyId)}?${new URLSearchParams({scene,material})}`;
+
 export function locationRows(data){
   const cards=data?.locations||[],byId=new Map(cards.map(c=>[c.id,c])),rows=[],seen=new Set();
   const canonical=id=>{const chain=new Set();while(id&&byId.get(id)?.merged_into&&!chain.has(id)){chain.add(id);id=byId.get(id).merged_into}return id};
@@ -23,7 +26,10 @@ export function locationRows(data){
   const visit=(card,depth)=>{
     if(seen.has(card.id))return;seen.add(card.id);
     const merged=!!card.merged_into;
-    rows.push({id:card.id,path:card.path,depth,merged,targetPath:card.target_path||null,
+    rows.push({id:card.id,path:card.path,name:nameOf(card.path),depth,parent:home(card),merged,targetPath:card.target_path||null,
+      outsidePlan:!!card.outside_plan,
+      // The text of a scene that names the place: its plan, or its prose for a place a model found there.
+      sceneLinks:(card.scenes||[]).map(s=>({id:s.id,label:label(s),material:s.source==='model'?'prose':'plan'})),
       entries:card.entries||[],conflicts:card.conflicts||[],disagreements:card.disagreements||[],
       scenes:(card.scenes||[]).map(label).join(', '),
       nestedScenes:(card.nested_scenes||[]).map(s=>`${label(s)} (${s.path})`).join(', '),
@@ -37,13 +43,64 @@ export function locationRows(data){
   return rows;
 }
 
+// The unmerged card with the cards merged into it: they share one place on the page.
+export const placeGroup=(rows,id)=>[...rows.filter(r=>r.id===id),...rows.filter(r=>r.merged&&r.parent===id)];
+
+// The place the page opens for an address: the card, the target of a merged one, else the first place of the book.
+export function resolvePlace(data,id){
+  const rows=locationRows(data),found=rows.find(r=>r.id===id);
+  const row=found?.merged?rows.find(r=>r.id===found.parent):found;
+  if(row&&!row.merged)return row.id;
+  const live=rows.filter(r=>!r.merged);
+  return (live.find(r=>!r.outsidePlan)??live[0])?.id??null;
+}
+
+// What waits for the author on a place: open conflicts and merge disagreements of its group, and pairs where this is the
+// card whose description reaches no scene (`lost`).
+export function decisions(data,id,rows=locationRows(data)){
+  const group=placeGroup(rows,id),conflicts=group.reduce((sum,row)=>sum+row.conflicts.length,0);
+  const lost=suggestionRows(data).filter(s=>s.lost&&s[s.lost]===id).map(s=>s.lost==='a'?{id:s.b,path:s.bPath}:{id:s.a,path:s.aPath});
+  const differing=group.length?group[0].disagreements.length:0;
+  return {conflicts,disagreements:differing,lost,count:conflicts+differing+lost.length};
+}
+
+// The tree of places. A search looks at every place, also a hidden one; otherwise a place outside the plan is shown only
+// on request or while it is open. The ancestors of a shown place are shown too, as `context` when they do not match. A
+// place outside the plan stands in its own group, under its full path when its parent is not there.
+export function placeTree(data,{query='',waiting=false,outside=false,current=null}={}){
+  const rows=locationRows(data),live=rows.filter(r=>!r.merged),byId=new Map(live.map(r=>[r.id,r]));
+  const counts=new Map(live.map(r=>[r.id,decisions(data,r.id,rows).count])),wanted=query.trim().toLowerCase();
+  const says=row=>placeGroup(rows,row.id).flatMap(r=>[r.path,...r.entries.map(e=>e.text)]).join('\n').toLowerCase().includes(wanted);
+  const hits=new Set(live.filter(r=>(wanted?says(r):outside||!r.outsidePlan||r.id===current)&&(!waiting||counts.get(r.id)))
+    .map(r=>r.id));
+  // Two merges across two places («А» into «Б / Г», «Б» into «А / В») make the cards each other's parents: the first one of
+  // such a circle stands at the top, so no place leaves the tree.
+  const above=new Map(live.map(r=>[r.id,byId.has(r.parent)?r.parent:null]));
+  for(const row of live){
+    const seen=new Set();let at=above.get(row.id);
+    while(at&&at!==row.id&&!seen.has(at)){seen.add(at);at=above.get(at)}
+    if(at===row.id)above.set(row.id,null);
+  }
+  const book=new Set(),apart=new Set();
+  for(const row of live)if(hits.has(row.id)&&!row.outsidePlan)
+    for(let at=row;at&&!book.has(at.id);at=byId.get(above.get(at.id)))book.add(at.id);
+  for(const id of hits)if(!book.has(id))apart.add(id);
+  const build=shown=>{
+    const nodes=parent=>live.filter(r=>shown.has(r.id)&&(shown.has(above.get(r.id))?above.get(r.id):null)===parent)
+      .map(r=>({id:r.id,path:r.path,label:parent?r.name:r.path,count:counts.get(r.id),context:!hits.has(r.id),children:nodes(r.id)}));
+    return nodes(null);
+  };
+  return {book:build(book),outside:build(apart),waitingCount:[...counts.values()].filter(Boolean).length,
+    outsideCount:live.filter(r=>r.outsidePlan).length};
+}
+
 export function mergeTargets(data,id){
   // In panel order: unmerged cards only (a merged card is split first), never the card itself.
   return locationRows(data).filter(r=>!r.merged&&r.id!==id).map(r=>({id:r.id,path:r.path}));
 }
 
 export function suggestionRows(data){
-  return (data?.suggestions||[]).map(s=>({a:s.a,b:s.b,aPath:s.a_path,bPath:s.b_path}));
+  return (data?.suggestions||[]).map(s=>({a:s.a,b:s.b,aPath:s.a_path,bPath:s.b_path,lost:s.lost||null}));
 }
 
 // MEMORY-LOCATIONS-S11: phrases a card can be glued into (candidates whose cards include it; 3–200 characters, the
@@ -128,23 +185,40 @@ export function entryAnchor(entry,scenes){
   return {kind:'from_scene',label:scene?label(scene):''};
 }
 
-// Open conflicts of a card: the existing entry (text and where it starts) next to the new text, its quote and the scene
-// it was found in (title and link to its prose; none for a conflict from a file or a scene that is gone). The actions
-// are the server's `actions` as given (design §6): the page never works out which of them the server would refuse.
-export function conflictRows(row,language,scenes=[],storyId=''){
-  const entries=new Map((row?.entries||[]).map(e=>[e.id,e]));
+// Where an entry or the new text of a conflict came from, the scenes first: `kind` prose | plan | file | book |
+// earlier_book (a book nobody can name) | author | import (unknown) | gone (its scenes are deleted). `author`: the text is
+// the author's and only rests on that source. `likely`: worked out from an equal text, not recorded.
+export function entrySources(item,storyId=''){
+  const author=item.origin==='author',source=(kind,more={})=>({kind,author,likely:false,name:'',label:'',href:'',quote:'',...more});
+  const scenes=(item.sources||[]).map(s=>source(s.kind==='plan'?'plan':'prose',{label:label({position:s.position,title:s.scene_title}),
+    href:sceneHref(storyId,s.scene_id,s.kind==='plan'?'plan':'prose'),quote:s.quote||''}));
+  const given=(item.given||[]).map(g=>source(g.kind==='book'&&!g.title?'earlier_book':g.kind,{name:g.title||g.name||'',likely:!!g.likely}));
+  if(scenes.length||given.length)return [...scenes,...given];
+  return [author?source('author'):item.origin==='imported'?source('import'):source('gone',{quote:item.quote||''})];
+}
+
+// Open conflicts of a card: the existing entry (on this card or another one of its merge group, `group`) next to the new
+// text, each with its sources. The actions are the server's `actions` as given (design §6): the page never works out
+// which of them the server would refuse.
+export function conflictRows(row,language,scenes=[],storyId='',group=[row]){
+  const entries=new Map(group.flatMap(r=>r?.entries||[]).map(e=>[e.id,e]));
   return (row?.conflicts||[]).map(c=>{
-    const entry=entries.get(c.entry_id),sceneId=c.scene_id||null,title=sceneId?(c.scene_title||''):'';
-    // A scene the server no longer names (deleted or in the trash) gets no link and cannot give the new text.
+    const entry=entries.get(c.entry_id);
     return {id:c.id,label:aspectLabel(c.aspect,language),existing:entry?.text??'',anchor:entry?entryAnchor(entry,scenes):null,
-      text:c.text,quote:c.quote||'',sceneTitle:title,
-      sceneHref:title?`/stories/${encodeURIComponent(storyId)}?${new URLSearchParams({scene:sceneId,material:'prose'})}`:'',
-      waiting:c.waiting_scene_ids||[],actions:c.actions||[],sceneGone:!!sceneId&&!title};
+      existingSources:entry?entrySources(entry,storyId):[],text:c.text,sources:entrySources(c,storyId),
+      waiting:c.waiting_scene_ids||[],actions:c.actions||[]};
   });
 }
 
-// Single aspects whose texts differ across the cards merged into this target.
-export function disagreementLabels(row,language){return (row?.disagreements||[]).map(aspect=>aspectLabel(aspect,language))}
+// Aspects whose texts differ across the cards merged into this target: each text with its card and sources, and the one
+// the last scene of the book gets (null: none of them).
+export function disagreementRows(group,language,storyId=''){
+  const entries=new Map(group.flatMap(row=>row.entries.map(entry=>[entry.id,{entry,row}])));
+  return (group[0]?.disagreements||[]).map(d=>({aspect:d.aspect,label:aspectLabel(d.aspect,language),
+    current:entries.get(d.current_entry_id)?.entry.text??null,
+    options:d.options.map(o=>{const {entry,row}=entries.get(o.entry_id);
+      return {text:o.text,card:row.merged?row.path:'',sources:entrySources(entry,storyId)}})}));
+}
 
 // LOCATION-ENTRIES (design §4.1): «Записати обстановку сцен (N)» — N, the scenes waiting for their setting, is the
 // server's count; the request of the run carries the fingerprint of the preview the author saw.

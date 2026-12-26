@@ -1,5 +1,6 @@
 // MEMORY-LOCATIONS-S07, S12: the «Locations» page of a story (/stories/{id}/locations, like the characters page; the
-// scene's memory tab only links here). Cards come from «Локація:» lines of scene plans;
+// scene's memory tab only links here): a tree of places and the card of one of them, named by `?place=` in the address.
+// Cards come from «Локація:» lines of scene plans;
 // the author merges look-alikes, splits them back, hides a suggestion, adds, edits and deletes the setting entries of a
 // card for the planner and the writer (LOCATION-ENTRIES), removes a place a model gave a scene (R-51) and glues a name the
 // parse cut into one (MEMORY-LOCATIONS-S11). Every change is CAS on the story revision; a refused save keeps the typed entry.
@@ -10,8 +11,9 @@ import {showDiagnostic} from './role-settings-link.js';
 import {offerInvalidation} from './link-invalidation.js';
 import {returnLink} from './workspace-links.js';
 import {installCharacterExtract} from './character-extract.js';
-import {ASPECTS,aspectLabel,bothText,conflictRows,disagreementLabels,entryAnchor,entryBody,entryDraft,entryGroups,glueOptions,glueRows,hasDrafts,
-  liveDrafts,locationRows,mergeTargets,rereadScenes,sameValues,settingRunRequest,suggestionRows,waitingLabels,waitingScenes} from './locations.js';
+import {ASPECTS,aspectLabel,bothText,conflictRows,decisions,disagreementRows,entryAnchor,entryBody,entryDraft,entryGroups,entrySources,
+  glueOptions,glueRows,hasDrafts,liveDrafts,locationRows,mergeTargets,placeGroup,placeTree,rereadScenes,resolvePlace,sameValues,
+  settingRunRequest,suggestionRows,waitingLabels,waitingScenes} from './locations.js';
 
 const page=document.querySelector('#locations-page');
 const storyId=page?.dataset.storyId||null;
@@ -25,11 +27,49 @@ let scenes=[];  // active scenes of the story, for «from scene N» and the scen
 
 const node=(tag,render,className)=>{const n=document.createElement(tag);if(className)n.className=className;if(render)uiText(n,'textContent',render);return n};
 function button(render,onclick,primary=false){const b=node('button',render,primary?'':'secondary');b.type='button';b.disabled=busy;b.onclick=onclick;return b}
-function box(){
-  return page?.querySelector('#story-locations')||null;
+const $=id=>document.querySelector('#'+id);
+const ui={bar:$('locations-bar'),find:$('locations-find'),waiting:$('locations-waiting'),outside:$('locations-outside'),
+  open:$('locations-duplicates-open'),split:$('locations-split'),tree:$('locations-tree'),glues:$('locations-glues'),
+  card:$('location-card'),empty:$('locations-page-empty'),dialog:$('locations-duplicates'),list:$('locations-duplicates-list'),
+  status:$('locations-duplicates-status'),close:$('locations-duplicates-close')};
+let place=new URLSearchParams(location.search).get('place');  // the card of the address; resolvePlace() says which one is shown
+const keeping=new Map();  // '<a>/<b>' of a suggested pair -> the card whose name the author wants to keep
+
+// A redraw replaces the nodes: the focus goes back to the node with the same `data-focus`, or to the one an action asked
+// for (`nextFocus`); when it is gone, to the heading of the card (in the dialog, to its close button).
+let nextFocus=null,focusWanted=null;
+const keyed=(control,key)=>{control.dataset.focus=key;return control};
+function keepFocus(){
+  const at=document.activeElement,region=[ui.tree,ui.card,ui.dialog].find(part=>part.contains(at));
+  if(nextFocus){focusWanted={key:nextFocus,region:region||ui.card};nextFocus=null}
+  else if(region)focusWanted={key:at.dataset.focus||'',region,start:at.selectionStart,end:at.selectionEnd};
+  else if(at&&at!==document.body)focusWanted=null;
+}
+function giveFocus(){
+  if(!focusWanted||busy)return;  // a disabled button takes no focus: the draw after the change gives it
+  const {key,region,start,end}=focusWanted;focusWanted=null;
+  const target=(key&&region.querySelector(`[data-focus="${CSS.escape(key)}"]:not(:disabled)`))
+    ||(region===ui.dialog?ui.close:ui.card.querySelector('h2'));
+  target?.focus({preventScroll:true});
+  if(start!=null&&target?.dataset.focus===key&&target.setSelectionRange)target.setSelectionRange(start,end);
 }
 
+function setPlace(id,push=true){
+  place=id;
+  const url=new URL(location.href);url.searchParams.set('place',id);
+  history[push?'pushState':'replaceState'](null,'',url);
+}
+function openPlace(id,heading=false){if(resolvePlace(data,place)!==id||!place)setPlace(id);if(heading)nextFocus='heading';draw()}
+
 function field(render,control){const label=node('label',null,'location-entry-field');label.append(node('span',render),control);return label}
+
+// A typed value is a draft while it differs from what the server holds; the tree marks the place it belongs to.
+function setDraft(key,typed){
+  if(liveDrafts(new Map([[key,typed]]),data).size)drafts.set(key,typed);else drafts.delete(key);
+  if([...unsavedPlaces()].join()!==markedPlaces)drawTree();
+}
+const unsavedPlaces=()=>new Set([...drafts.values()].map(draft=>resolvePlace(data,draft.card)));
+let markedPlaces='';
 
 // LOCATION-ENTRIES: the form of a new entry (entry null) or of an edit. Typed values live in `drafts`, so a redraw, a
 // refused save or a 409 reload keeps them.
@@ -54,19 +94,20 @@ function entryForm(row,entry){
   if(shown)shown.scene=scenes.some(item=>item.id===shown.scene)?shown.scene:'';
   const typedValues=()=>({card:row.id,entry:entry?entry.id:null,aspect:aspect.value,text:text.value,availability:availability.value,scene:scene.value});
   const submit=node('button',()=>t(entry?'locations.entry.save':'locations.entry.add_do'));submit.type='submit';
+  for(const [name,control] of Object.entries({aspect,text,availability,scene,submit}))keyed(control,`${key}/${name}`);
   const showState=()=>{
     text.maxLength=aspect.value==='general'?2000:300;sceneField.hidden=availability.value!=='from_scene';
     submit.disabled=busy||!!shown&&sameValues(typedValues(),shown);
   };
   const sync=()=>{
     const typed=typedValues();
-    if(liveDrafts(new Map([[key,typed]]),data).size)drafts.set(key,typed);else drafts.delete(key);
+    setDraft(key,typed);
     showState();
   };
   showState();
   aspect.onchange=sync;text.oninput=sync;availability.onchange=sync;scene.onchange=sync;
   const actions=node('div',null,'actions');actions.append(submit);
-  if(entry)actions.append(button(()=>t('locations.cancel'),()=>{editing.delete(key);drafts.delete(key);draw()}));
+  if(entry)actions.append(button(()=>t('locations.cancel'),()=>{editing.delete(key);drafts.delete(key);nextFocus='edit/'+key;draw()}));
   form.onsubmit=event=>{event.preventDefault();void saveEntry(row,entry,key,entryBody({aspect,text,availability,scene}))};
   form.append(field(()=>t('locations.entry.aspect'),aspect),field(()=>t('locations.entry.text')+' — '+row.path,text),
     field(()=>t('locations.entry.availability'),availability),sceneField,actions);
@@ -80,10 +121,11 @@ function bothForm(row,conflict,label){
   const text=document.createElement('input');text.type='text';
   text.value=drafts.get(key)?.text??bothText(data,conflict);
   const submit=node('button',()=>t('locations.entry.save'));submit.type='submit';
+  keyed(text,`${key}/text`);keyed(submit,`${key}/submit`);
   const showState=()=>{submit.disabled=busy||!text.value.trim()};  // two long texts: the server names the limit
   text.oninput=()=>{
     const typed={card:row.id,conflict:conflict.id,text:text.value};
-    if(liveDrafts(new Map([[key,typed]]),data).size)drafts.set(key,typed);else drafts.delete(key);
+    setDraft(key,typed);
     showState();
   };
   showState();
@@ -94,16 +136,33 @@ function bothForm(row,conflict,label){
   return form;
 }
 
-function anchorText(entry){
-  const anchor=entryAnchor(entry,scenes);
-  if(anchor.kind==='from_scene')return anchor.label?t('locations.entry.from_scene_n',{p0:anchor.label}):t('locations.entry.from_scene');
-  return t(anchor.kind==='trashed'?'locations.entry.trashed':'locations.entry.timeless');
+// Where an entry is available from.
+function sinceText(anchor){
+  if(anchor.kind==='from_scene')return anchor.label?t('locations.since.from_scene',{p0:anchor.label}):t('locations.entry.from_scene');
+  return t(anchor.kind==='trashed'?'locations.entry.trashed':'locations.since.timeless');
 }
 
-// Where the existing entry of a conflict starts.
-function conflictAnchorText(anchor){
-  if(anchor.kind==='from_scene')return anchor.label?t('locations.conflict.existing_scene',{p0:anchor.label}):t('locations.entry.from_scene');
-  return t(anchor.kind==='trashed'?'locations.entry.trashed':'locations.conflict.existing_start');
+// One source in words: a scene is a link to its prose or plan, with the quote after it.
+function sourceNode(source){
+  const line=node('span',null,'location-source');line.dataset.kind=source.kind;
+  const key='locations.source.'+(source.kind==='author'?'':source.author?'author_':source.likely?'likely_':'')+source.kind;
+  line.append(node('span',()=>t(key,{p0:source.name})));
+  if(source.href){const link=node('a',()=>source.label);link.href=source.href;line.append(document.createTextNode(' '),link)}
+  if(source.quote){const quote=node('q',()=>source.quote);line.append(document.createTextNode(' · '),quote)}
+  return line;
+}
+// The first scene is named, the others open under «ще N»; a book and a file are always both named.
+function sourcesNode(sources){
+  const wrap=node('div',null,'location-sources hint'),scenes=sources.filter(s=>s.href),others=sources.filter(s=>!s.href);
+  const first=node('p');
+  for(const source of [...scenes.slice(0,1),...others]){if(first.children.length)first.append(document.createTextNode(' · '));first.append(sourceNode(source))}
+  wrap.append(first);
+  if(scenes.length>1){
+    const more=node('details'),list=node('ul');more.append(node('summary',()=>t('locations.source.more',{p0:scenes.length-1})),list);
+    for(const source of scenes.slice(1)){const item=node('li');item.append(sourceNode(source));list.append(item)}
+    wrap.append(more);
+  }
+  return wrap;
 }
 
 // What a scene gave before its prose or places changed is marked until the scene is read again.
@@ -112,104 +171,130 @@ function waitingMark(line,ids){
     line.append(document.createTextNode(' · '),node('span',()=>t('locations.waiting',{p0:name}),'hint location-waiting'));
 }
 
-// LOCATION-ENTRIES: the entries of a card by aspect, the merge disagreement of a target and the open conflicts with their
-// actions. Entry text comes as text, never as HTML.
-function entriesBlock(row){
-  const wrap=node('div',null,'location-entries');
-  if(row.disagreements.length)wrap.append(node('p',()=>t('locations.disagreement',{p0:disagreementLabels(row,getLocale()).join(', ')}),'location-disagreement'));
-  const again=rereadScenes(row,scenes);
-  if(again.length){
-    const reread=node('div',null,'actions location-reread');
-    for(const scene of again)reread.append(button(()=>t('locations.reread',{p0:scene.label}),event=>openSetting(scene.id,event.currentTarget)));
-    wrap.append(reread);
+// A decision the page asks for: what differs, which text the writer gets until then, and the two texts side by side.
+function decisionBox(className,title,writer,sides){
+  const wrap=node('section',null,'location-decision '+className);
+  wrap.append(node('h3',title),node('p',writer,'location-writer'));
+  const pair=node('div',null,'location-pair');
+  for(const side of sides){
+    const part=node('div',null,'location-side');part.append(node('b',()=>side.text),sourcesNode(side.sources));
+    if(side.note)part.append(node('span',side.note,'hint location-side-note'));
+    pair.append(part);
   }
-  if(row.conflicts.length){
-    const box=node('div',null,'location-conflicts');box.append(node('h3',()=>t('locations.conflict.title')));
-    row.conflicts.forEach((conflict,index)=>{
-      const rowOf=()=>conflictRows(row,getLocale(),scenes,storyId)[index];
-      const key=`${row.id}/conflict/${conflict.id}`;
-      const item=node('div',null,'location-conflict-item');item.dataset.conflict=conflict.id;
-      const line=node('p',()=>{const c=rowOf();
-        const existing=c.anchor?`${c.existing} (${conflictAnchorText(c.anchor)})`:c.existing;
-        return t(c.quote?'locations.conflict.row':'locations.conflict.row_plain',{p0:c.label,p1:existing,p2:c.text,p3:c.quote})},'location-conflict');
-      const found=rowOf();
-      if(found.sceneGone)line.append(document.createTextNode(' · '),node('span',()=>t('locations.conflict.scene_gone')));
-      else if(found.sceneHref){
-        const link=node('a',()=>rowOf().sceneTitle);link.href=found.sceneHref;
-        line.append(document.createTextNode(' · '),node('span',()=>t('locations.conflict.new_scene')),document.createTextNode(' '),link);
-      }
-      waitingMark(line,found.waiting);
-      // Every button names the conflict it settles, as the buttons of an entry do.
-      const actions=node('div',null,'actions');
-      // Only the actions the server offers for this conflict (design §6): a refused one never shows as a button.
-      for(const action of found.actions){
-        const act=button(()=>t('locations.conflict.'+action),()=>{
-          if(action!=='both'){void resolveConflict(row,conflict,action);return}
-          joining.add(key);draw();
-          page.querySelector(`[data-conflict="${CSS.escape(conflict.id)}"] .location-both-form input`)?.focus();
-        });
-        uiAttr(act,'aria-label',()=>{const c=rowOf();return t(`locations.conflict.${action}_named`,{p0:c.label,p1:c.text})});
-        actions.append(act);
-      }
-      item.append(line,joining.has(key)&&found.actions.includes('both')?bothForm(row,conflict,()=>rowOf().label):actions);box.append(item);
-    });
-    wrap.append(box);
+  wrap.append(pair);return wrap;
+}
+const writerGets=text=>()=>text==null?t('locations.writer_none'):t('locations.writer_gets',{p0:text});
+
+function conflictBox(row,conflict,group){
+  const rowOf=()=>conflictRows(row,getLocale(),scenes,storyId,group).find(c=>c.id===conflict.id);
+  const key=`${row.id}/conflict/${conflict.id}`,found=rowOf();
+  const reaches=found.anchor&&found.anchor.kind!=='trashed';
+  const item=decisionBox('location-conflict-item',()=>t('locations.conflict.title_'+found.sources[0].kind,{p0:rowOf().label}),
+    writerGets(reaches?found.existing:null),
+    [{text:found.existing,sources:found.existingSources,note:found.anchor?()=>sinceText(found.anchor):null},{text:found.text,sources:found.sources}]);
+  item.dataset.conflict=conflict.id;
+  if(found.waiting.length){const line=node('p');waitingMark(line,found.waiting);line.firstChild.remove();item.append(line)}
+  // Every button names the conflict it settles, as the buttons of an entry do.
+  const actions=node('div',null,'actions');
+  // Only the actions the server offers for this conflict (design §6): a refused one never shows as a button.
+  for(const action of found.actions){
+    const act=keyed(button(()=>t('locations.conflict.'+action),()=>{
+      if(action!=='both'){void resolveConflict(row,conflict,action);return}
+      joining.add(key);nextFocus=`${key}/text`;draw();
+    }),`${key}/${action}`);
+    uiAttr(act,'aria-label',()=>{const c=rowOf();return t(`locations.conflict.${action}_named`,{p0:c.label,p1:c.text})});
+    actions.append(act);
   }
-  const groups=entryGroups(row,getLocale());
-  if(!groups.length)wrap.append(node('p',()=>t('locations.entries_none'),'hint'));
-  for(const group of groups){
-    const box=node('div',null,'location-entry-group');box.dataset.aspect=group.aspect;
-    box.append(node('h3',()=>aspectLabel(group.aspect,getLocale())));
-    for(const entry of group.entries){
-      const key=`${row.id}/${entry.id}`;
-      if(editing.has(key)){box.append(entryForm(row,entry));continue}
-      const item=node('div',null,'location-entry');item.dataset.entry=entry.id;
-      if(entry.anchor_trashed)item.dataset.trashed='true';
-      const line=node('p');
-      line.append(node('span',()=>entry.text,'location-entry-text'),document.createTextNode(' · '),
-        node('span',()=>anchorText(entry)+' · '+t('locations.entry.origin.'+entry.origin),'hint location-entry-meta'));
-      waitingMark(line,entry.waiting_scene_ids);
-      // Every entry has the same two buttons: their names say which entry they act on.
-      const edit=button(()=>t('locations.entry.edit'),()=>{editing.add(key);draw()});
-      uiAttr(edit,'aria-label',()=>t('locations.entry.edit_named',{p0:entry.text}));
-      const remove=button(()=>t('locations.entry.delete'),()=>deleteEntry(row,entry));
-      uiAttr(remove,'aria-label',()=>t('locations.entry.delete_named',{p0:entry.text}));
-      const actions=node('div',null,'actions');actions.append(edit,remove);
-      item.append(line,actions);box.append(item);
-    }
-    wrap.append(box);
-  }
-  if(row.editable){
-    // The form (with a picker of every scene) is built only while open: a long book has many cards.
-    const add=node('details',null,'location-entry-add');add.open=adding.has(row.id)||drafts.has(`${row.id}/new`);
-    add.append(node('summary',()=>t('locations.entry.add')));if(add.open)add.append(entryForm(row,null));
-    // The toggle event also follows our own `open` above: only a change from the state it was drawn in is the author's.
-    let known=add.open;
-    add.addEventListener('toggle',()=>{
-      if(add.open===known)return;known=add.open;
-      if(known){adding.add(row.id);if(!add.querySelector('form'))add.append(entryForm(row,null))}else adding.delete(row.id);
-    });
-    wrap.append(add);
+  item.append(joining.has(key)&&found.actions.includes('both')?bothForm(row,conflict,()=>rowOf().label):actions);
+  return item;
+}
+
+function decisionsBlock(group){
+  const wrap=node('div',null,'location-conflicts'),[row]=group;
+  for(const owner of group)for(const conflict of owner.conflicts)wrap.append(conflictBox(owner,conflict,group));
+  disagreementRows(group,getLocale(),storyId).forEach((found,index)=>{
+    const item=decisionBox('location-disagreement',()=>t('locations.disagreement',{p0:disagreementRows(group,getLocale())[index].label}),
+      writerGets(found.current),found.options.map(o=>({...o,note:o.card?()=>t('locations.from_merged',{p0:o.card}):null})));
+    item.append(node('p',()=>t('locations.disagreement_hint'),'hint'));wrap.append(item);
+  });
+  for(const other of decisions(data,row.id).lost){
+    const item=node('section',null,'location-decision location-lost');
+    const actions=node('div',null,'actions');
+    actions.append(keyed(button(()=>t('locations.lost_merge',{p0:other.path}),()=>merge(row.id,row.path,other.id,other.path),true),'lost/merge/'+other.id),
+      keyed(button(()=>t('locations.different'),()=>dismiss(row.id,other.id)),'lost/different/'+other.id));
+    item.append(node('h3',()=>t('locations.lost')),node('p',()=>t('locations.lost_text',{p0:other.path})),actions);wrap.append(item);
   }
   return wrap;
 }
 
+// LOCATION-ENTRIES: one entry with its source, where it applies from and its two buttons. Entry text comes as text, never
+// as HTML. An entry of a card merged here says so and is changed on its own card.
+function entryItem(owner,entry){
+  const key=`${owner.id}/${entry.id}`;
+  if(editing.has(key))return entryForm(owner,entry);
+  const item=node('div',null,'location-entry');item.dataset.entry=entry.id;
+  if(entry.anchor_trashed)item.dataset.trashed='true';
+  const body=node('div',null,'location-entry-body'),since=node('p',null,'hint location-entry-since');
+  since.append(node('span',()=>sinceText(entryAnchor(entry,scenes))));
+  if(owner.merged)since.append(document.createTextNode(' · '),node('span',()=>t('locations.from_merged',{p0:owner.path})));
+  waitingMark(since,entry.waiting_scene_ids);
+  body.append(node('p',()=>entry.text,'location-entry-text'),sourcesNode(entrySources(entry,storyId)),since);
+  // Every entry has the same two buttons: their names say which entry they act on.
+  const edit=keyed(button(()=>t('locations.entry.edit'),()=>{editing.add(key);nextFocus=`${key}/text`;draw()}),'edit/'+key);
+  uiAttr(edit,'aria-label',()=>t('locations.entry.edit_named',{p0:entry.text}));
+  const remove=keyed(button(()=>t('locations.entry.delete'),()=>deleteEntry(owner,entry)),'delete/'+key);
+  uiAttr(remove,'aria-label',()=>t('locations.entry.delete_named',{p0:entry.text}));
+  edit.className='quiet';remove.className='quiet location-dim';
+  const actions=node('div',null,'actions');actions.append(edit,remove);
+  item.append(body,actions);return item;
+}
+
+// The entries of a place by aspect: those of its card and of the cards merged into it.
+function entriesBlock(group){
+  const wrap=node('div',null,'location-entries');
+  const owners=new Map(group.flatMap(row=>row.entries.map(entry=>[entry.id,row])));
+  const groups=entryGroups({entries:group.flatMap(row=>row.entries)},getLocale());
+  if(!groups.length){
+    const none=node('div',null,'location-entries-none');
+    none.append(node('p',()=>t('locations.entries_none')),node('p',()=>t('locations.entries_none_hint')));wrap.append(none);
+  }
+  for(const {aspect,entries} of groups){
+    const part=node('div',null,'location-entry-group');part.dataset.aspect=aspect;
+    const list=node('div');for(const entry of entries)list.append(entryItem(owners.get(entry.id),entry));
+    part.append(node('h3',()=>aspectLabel(aspect,getLocale())),list);wrap.append(part);
+  }
+  return wrap;
+}
+
+function addBlock(row){
+  // The form is built only while open.
+  const add=node('details',null,'location-entry-add');add.open=adding.has(row.id)||drafts.has(`${row.id}/new`);
+  add.append(keyed(node('summary',()=>t('locations.entry.add')),'add/'+row.id));if(add.open)add.append(entryForm(row,null));
+  // The toggle event also follows our own `open` above: only a change from the state it was drawn in is the author's.
+  let known=add.open;
+  add.addEventListener('toggle',()=>{
+    if(add.open===known)return;known=add.open;
+    if(known){adding.add(row.id);if(!add.querySelector('form'))add.append(entryForm(row,null))}else adding.delete(row.id);
+  });
+  return add;
+}
+
 function chooser(row){
   const wrap=node('div',null,'actions location-merge');
-  const select=document.createElement('select');uiAttr(select,'aria-label',()=>t('locations.merge_target',{p0:row.path}));
+  const select=keyed(document.createElement('select'),'merge-target');uiAttr(select,'aria-label',()=>t('locations.merge_target',{p0:row.path}));
   for(const target of mergeTargets(data,row.id)){const o=node('option',()=>target.path);o.value=target.id;select.append(o)}
   wrap.append(select,button(()=>t('locations.merge_do'),()=>merge(row.id,row.path,select.value,select.selectedOptions?.[0]?.textContent),true),
-    button(()=>t('locations.cancel'),()=>{choosing=null;draw()}));
+    button(()=>t('locations.cancel'),()=>{choosing=null;nextFocus='merge/'+row.id;draw()}));
   return wrap;
 }
 
 function glueChooser(row){
   const wrap=node('div',null,'actions location-glue');
-  const select=document.createElement('select');uiAttr(select,'aria-label',()=>t('locations.glue_target',{p0:row.path}));
+  const select=keyed(document.createElement('select'),'glue-target');uiAttr(select,'aria-label',()=>t('locations.glue_target',{p0:row.path}));
   const options=glueOptions(data,row.id);
   for(const option of options){const o=node('option',()=>option.phrase);o.value=option.key;select.append(o)}
   wrap.append(select,button(()=>t('locations.glue_do'),()=>glue(options.find(o=>o.key===select.value)),true),
-    button(()=>t('locations.cancel'),()=>{gluing=null;draw()}));
+    button(()=>t('locations.cancel'),()=>{gluing=null;nextFocus='glue/'+row.id;draw()}));
   return wrap;
 }
 
@@ -224,56 +309,141 @@ function glues(){
 }
 
 function draw(){
-  drawRows();syncSetting();
+  if(!ui.card)return;
+  keepFocus();
+  const rows=data?locationRows(data):[];
+  ui.bar.hidden=ui.split.hidden=!rows.length;ui.empty.hidden=!data||!!rows.length;
+  if(rows.length){drawTree();drawCard(rows)}else{ui.tree.replaceChildren();ui.card.replaceChildren()}
+  ui.glues.replaceChildren(...(glueRows(data).length?[glues()]:[]));
+  drawDuplicates(rows);giveFocus();syncSetting();
 }
-function drawRows(){
-  const section=box();if(!section)return;
-  section.replaceChildren(node('p',()=>t('locations.hint'),'hint'));
-  if(!data)return;
-  const rows=locationRows(data);
-  if(!rows.length){
-    const empty=node('p',()=>t('locations.page_empty'),'locations-empty');
-    const link=node('a',()=>t('characters.nav'));link.href=`/stories/${encodeURIComponent(storyId)}/characters`;
-    section.append(empty,node('p',null,'locations-empty-link'));section.lastChild.append(link);return;
-  }
-  const hints=suggestionRows(data);
-  if(hints.length){
-    const list=node('div',null,'location-suggestions');list.append(node('h2',()=>t('locations.suggestions')));
-    for(const hint of hints){
-      const item=node('div',null,'location-suggestion');item.dataset.a=hint.a;item.dataset.b=hint.b;
-      item.append(node('p',()=>t('locations.suggestion',{p0:hint.bPath,p1:hint.aPath})));
-      const actions=node('div',null,'actions');
-      // The later card goes into the one that appeared first.
-      actions.append(button(()=>t('locations.merge_do'),()=>merge(hint.b,hint.bPath,hint.a,hint.aPath),true),
-        button(()=>t('locations.dismiss'),()=>change(`/dismiss`,'POST',{a:hint.a,b:hint.b},'locations.dismissed')));
-      item.append(actions);list.append(item);
+
+function drawTree(){
+  const current=resolvePlace(data,place),scrolled=ui.tree.scrollTop,unsaved=unsavedPlaces();markedPlaces=[...unsaved].join();
+  const tree=placeTree(data,{query:ui.find.value,waiting:ui.waiting.checked,outside:ui.outside.checked,current});
+  const list=nodes=>{
+    const items=node('ul');
+    for(const item of nodes){
+      const line=node('li'),open=button(null,()=>openPlace(item.id));
+      open.className='location-node'+(item.context?' is-context':'');open.disabled=false;
+      open.dataset.id=item.id;open.dataset.path=item.path;keyed(open,'node/'+item.id);if(item.id===current)open.setAttribute('aria-current','true');
+      open.append(node('span',()=>item.label,'location-node-name'));
+      if(unsaved.has(item.id))open.append(node('span',()=>t('locations.unsaved'),'location-node-unsaved'));
+      if(item.count)open.append(node('span',()=>t('locations.need',{p0:item.count}),'location-node-need'));
+      line.append(open);if(item.children.length)line.append(list(item.children));items.append(line);
     }
-    section.append(list);
-  }
-  for(const row of rows){
-    const item=node('div',null,'location-row');item.dataset.id=row.id;item.style.marginInlineStart=`${row.depth}rem`;
-    const head=node('p');head.append(node('strong',()=>row.path));
-    if(row.merged)head.append(document.createTextNode(' '),node('span',()=>t('locations.merged',{p0:row.targetPath}),'hint'));
-    item.append(head,node('p',()=>row.scenes?t('locations.scenes',{p0:row.scenes}):t('locations.no_scenes'),'hint'));
-    if(row.nestedScenes)item.append(node('p',()=>t('locations.nested_scenes',{p0:row.nestedScenes}),'hint location-nested'));
-    if(row.modelScenes.length){
-      const places=node('div',null,'actions location-model-scenes');
-      for(const scene of row.modelScenes)places.append(button(()=>t('locations.remove_from_scene',{p0:scene.label}),()=>removeFromScene(row,scene)));
-      item.append(places);
+    return items;
+  };
+  const parts=[];
+  for(const group of ['book','outside'])if(tree[group].length)parts.push(node('h2',()=>t('locations.tree_'+group)),list(tree[group]));
+  ui.tree.replaceChildren(...(parts.length?parts:[node('p',()=>t('locations.tree_none'),'hint')]));
+  ui.tree.scrollTop=scrolled;
+  if(drawTree.shown!==current){  // the open place is in sight, also when the address or a merge chose it
+    drawTree.shown=current;
+    const open=ui.tree.querySelector('[aria-current]');
+    if(open){
+      const at=open.getBoundingClientRect(),view=ui.tree.getBoundingClientRect();
+      if(at.top<view.top||at.bottom>view.bottom)ui.tree.scrollTop+=at.top-view.top-view.height/3;
     }
-    item.append(entriesBlock(row));
-    if(choosing===row.id)item.append(chooser(row));
-    else if(gluing===row.id)item.append(glueChooser(row));
-    else{
-      const actions=node('div',null,'actions');
-      if(row.canMerge&&mergeTargets(data,row.id).length)actions.append(button(()=>t('locations.merge'),()=>{choosing=row.id;draw()}));
-      if(!row.merged&&glueOptions(data,row.id).length)actions.append(button(()=>t('locations.glue'),()=>{gluing=row.id;draw()}));
-      if(row.canSplit)actions.append(button(()=>t('locations.split'),()=>change(`/${row.id}/split`,'POST',{},'locations.split_notice',{ids:[row.id],names:[row.path]})));
-      if(actions.children.length)item.append(actions);
-    }
-    section.append(item);
   }
-  if(glueRows(data).length)section.append(glues());
+  const check=(input,key,count)=>{
+    input.closest('label').hidden=!count&&!input.checked;uiText(input.nextElementSibling,'textContent',()=>t(key,{p0:count}));
+  };
+  check(ui.waiting,'locations.only_waiting',tree.waitingCount);check(ui.outside,'locations.show_outside',tree.outsideCount);
+  const pairs=suggestionRows(data).length;
+  ui.open.disabled=!pairs;uiText(ui.open,'textContent',()=>t('locations.duplicates_open',{p0:pairs}));
+}
+
+const placeLink=(row,name)=>{const go=button(()=>name,()=>openPlace(row.id,true));go.className='location-link';return go};
+
+function drawCard(rows){
+  const group=placeGroup(rows,resolvePlace(data,place)),[row]=group;
+  const card=node('article',null,'location-row');card.dataset.id=row.id;card.dataset.path=row.path;
+  const above=[];for(let at=rows.find(r=>r.id===row.parent);at&&at!==row&&!above.includes(at);at=rows.find(r=>r.id===at.parent))above.unshift(at);
+  if(above.length){
+    const crumbs=node('div',null,'location-crumbs');
+    for(const up of above)crumbs.append(placeLink(up,up.name),node('span',()=>'/'));
+    card.append(crumbs);
+  }
+  const head=node('header'),title=keyed(node('h2',()=>row.name),'heading');title.tabIndex=-1;head.append(title);
+  if(row.outsidePlan)head.append(node('span',()=>t('locations.outside_badge'),'badge'));
+  const facts=node('div',null,'location-facts');
+  const named=node('p');
+  if(row.sceneLinks.length){
+    named.append(node('span',()=>t('locations.scenes')),document.createTextNode(' '));
+    row.sceneLinks.forEach((scene,index)=>{
+      const link=node('a',()=>scene.label);
+      link.href=`/stories/${encodeURIComponent(storyId)}?${new URLSearchParams({scene:scene.id,material:scene.material})}`;
+      if(index)named.append(document.createTextNode(', '));named.append(link);
+    });
+  }else named.append(node('span',()=>t('locations.no_scenes')));
+  facts.append(named);
+  const inside=rows.filter(r=>!r.merged&&r.parent===row.id);
+  if(inside.length){
+    const line=node('p',null,'location-inside');line.append(node('span',()=>t('locations.inside')));
+    for(const child of inside)line.append(document.createTextNode(' '),placeLink(child,child.name));
+    facts.append(line);
+  }
+  if(row.nestedScenes)facts.append(node('p',()=>t('locations.nested_scenes',{p0:row.nestedScenes}),'location-nested'));
+  for(const from of group.slice(1)){
+    const line=node('p',null,'location-merged');line.dataset.id=from.id;
+    const split=keyed(button(()=>t('locations.split'),()=>change(`/${from.id}/split`,'POST',{},'locations.split_notice',{ids:[from.id],names:[from.path]})),'split/'+from.id);
+    split.className='quiet';uiAttr(split,'aria-label',()=>t('locations.split_named',{p0:from.path}));
+    line.append(node('span',()=>t('locations.merged_here',{p0:from.path})),split);facts.append(line);
+  }
+  card.append(head,facts);
+  const again=[...new Map(group.flatMap(r=>rereadScenes(r,scenes)).map(scene=>[scene.id,scene])).values()];
+  if(row.modelScenes.length||again.length){
+    const places=node('div',null,'actions location-scene-actions');
+    if(again.length){
+      const reread=node('div',null,'actions location-reread');
+      for(const scene of again)reread.append(keyed(button(()=>t('locations.reread',{p0:scene.label}),event=>openSetting(scene.id,event.currentTarget)),'reread/'+scene.id));
+      places.append(reread);
+    }
+    for(const scene of row.modelScenes)
+      places.append(keyed(button(()=>t('locations.remove_from_scene',{p0:scene.label}),()=>removeFromScene(row,scene)),'remove/'+scene.id));
+    card.append(places);
+  }
+  const waiting=decisionsBlock(group);if(waiting.children.length)card.append(waiting);
+  card.append(entriesBlock(group));
+  const actions=node('div',null,'actions location-card-actions');actions.append(addBlock(row));
+  if(choosing===row.id)actions.append(chooser(row));
+  else if(gluing===row.id)actions.append(glueChooser(row));
+  else{
+    if(mergeTargets(data,row.id).length)
+      actions.append(keyed(button(()=>t('locations.merge'),()=>{choosing=row.id;nextFocus='merge-target';draw()}),'merge/'+row.id));
+    if(glueOptions(data,row.id).length)
+      actions.append(keyed(button(()=>t('locations.glue'),()=>{gluing=row.id;nextFocus='glue-target';draw()}),'glue/'+row.id));
+  }
+  card.append(actions);ui.card.replaceChildren(card);
+}
+
+// The suggested pairs, one whose entries no scene gets first. The kept name is the direction of the merge: the other card
+// goes into it.
+function drawDuplicates(rows){
+  const pairs=suggestionRows(data),items=[];
+  for(const pair of pairs){
+    const key=`${pair.a}/${pair.b}`,sides=[pair.a,pair.b].map(id=>placeGroup(rows,id));
+    const item=node('section',null,'location-suggestion');item.dataset.a=pair.a;item.dataset.b=pair.b;
+    item.append(node('h3',()=>t(pair.lost?'locations.pair_lost':'locations.pair_similar')));
+    const both=node('div',null,'location-pair');
+    for(const group of sides){
+      const [row]=group,part=node('div',null,'location-side'),texts=node('ul',null,'hint');
+      part.append(node('b',()=>row.path),node('span',()=>row.scenes?`${t('locations.scenes')} ${row.scenes}`:t('locations.no_scenes'),'hint'));
+      for(const entry of group.flatMap(r=>r.entries))texts.append(node('li',()=>`${aspectLabel(entry.aspect,getLocale())}: ${entry.text}`));
+      if(texts.children.length)part.append(texts);both.append(part);
+    }
+    const keep=keyed(document.createElement('select'),`keep/${key}`);
+    for(const [row] of sides){const o=node('option',()=>row.path);o.value=row.id;keep.append(o)}
+    keep.value=keeping.get(key)??(pair.lost==='a'?pair.b:pair.a);keep.onchange=()=>keeping.set(key,keep.value);
+    const actions=node('div',null,'actions');
+    actions.append(field(()=>t('locations.keep_name'),keep),keyed(button(()=>t('locations.merge_do'),()=>{
+      const [from,into]=keep.value===pair.a?[sides[1][0],sides[0][0]]:[sides[0][0],sides[1][0]];
+      return merge(from.id,from.path,into.id,into.path);
+    },true),`merge/${key}`),keyed(button(()=>t('locations.different'),()=>dismiss(pair.a,pair.b)),`different/${key}`));
+    item.append(both,actions);items.push(item);
+  }
+  ui.list.replaceChildren(...(items.length?items:[node('p',()=>t('locations.duplicates_none'),'location-entries-none')]));
 }
 
 function keepLiveDrafts(){const keep=liveDrafts(drafts,data);drafts.clear();for(const [key,draft] of keep)drafts.set(key,draft)}
@@ -293,6 +463,9 @@ async function load(){
   draw();
 }
 
+// The page's notice stands behind an open dialog, so the dialog says it too.
+function tell(text,kind){notice(text,kind);if(ui.dialog.open)uiText(ui.status,'textContent',()=>diagnostic(text))}
+
 // subject {ids, names} (or a function of the new data giving it): the cards a change touches; the author then decides
 // on the dependent scenes. saved(): what the page forgets once the server took the change (before the redraw).
 async function change(path,method,body,done,subject=null,saved=null){
@@ -304,8 +477,8 @@ async function change(path,method,body,done,subject=null,saved=null){
     dependent=data.dependent_scene_ids||[];
     if(saved)saved();
     keepLiveDrafts();
-    notice(msg(done));
-  }catch(e){notice(diagnostic(e.message),'error');await load();return false}  // drafts survive the reload
+    tell(msg(done));
+  }catch(e){tell(diagnostic(e.message),'error');await load();return false}  // drafts survive the reload
   finally{busy=false;draw();if(reloadAfterChange){reloadAfterChange=false;void load()}}
   if(typeof subject==='function')subject=subject(data);
   // The workspace notices the moved story revision when the author returns to it (MCP-BRIDGE).
@@ -316,8 +489,12 @@ async function change(path,method,body,done,subject=null,saved=null){
 async function merge(id,path,into,intoPath){
   if(!into||!await confirmDialog(t('locations.merge_confirm',{p0:path,p1:intoPath||''}),{accept:t('locations.merge_do')}))return;
   choosing=null;
-  await change(`/${id}/merge`,'POST',{into},'locations.merged_notice',{ids:[id,into],names:[path,intoPath||'']});
+  await change(`/${id}/merge`,'POST',{into},'locations.merged_notice',{ids:[id,into],names:[path,intoPath||'']},
+    ()=>setPlace(into,false));  // the merged place stays open
 }
+
+// The author says a suggested pair is two places: it is not suggested again.
+const dismiss=(a,b)=>change('/dismiss','POST',{a,b},'locations.dismissed');
 
 // R-51: a place a model gave the scene goes after a confirmation; then, as for any card change, the author decides on
 // the dependent scenes.
@@ -343,7 +520,7 @@ async function unglue(item){
 async function saveEntry(row,entry,key,body){
   const path=entry?`/${row.id}/entries/${entry.id}`:`/${row.id}/entries`;
   await change(path,entry?'PUT':'POST',body,entry?'locations.entry.saved':'locations.entry.added',{ids:[row.id],names:[row.path]},
-    ()=>{drafts.delete(key);editing.delete(key);if(!entry)adding.delete(row.id)});
+    ()=>{drafts.delete(key);editing.delete(key);if(!entry)adding.delete(row.id);nextFocus=entry?'edit/'+key:'add/'+row.id});
 }
 
 // LOCATION-ENTRIES: the author settles an open conflict (keep, replace, both, from the scene); same CAS change and offer of the
@@ -482,6 +659,10 @@ if(page&&setting.section&&setting.dialog){
 }
 
 if(page){
+  ui.find.oninput=ui.waiting.onchange=ui.outside.onchange=()=>drawTree();
+  ui.open.onclick=()=>{uiText(ui.status,'textContent',()=>'');ui.dialog.showModal()};
+  ui.close.onclick=()=>ui.dialog.close();
+  globalThis.addEventListener('popstate',()=>{place=new URLSearchParams(location.search).get('place');if(data)draw()});
   const back=document.querySelector('#locations-return');
   if(back)back.href=returnLink(storyId,location.search);
   globalThis.addEventListener('beforeunload',event=>{if(hasDrafts(drafts)){event.preventDefault();event.returnValue=''}});

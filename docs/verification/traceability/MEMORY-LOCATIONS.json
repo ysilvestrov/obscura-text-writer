@@ -116,7 +116,7 @@
     {
       "id": "MEMORY-LOCATIONS-S07",
       "requirement": "MEMORY-LOCATIONS",
-      "scope": "API локацій (перелік, злиття, розділення, «не схожі», опис, CAS, 409, кошик, застарілість через HTTP), підказки без пар предок–нащадок, рядки панелі й спільна ревізія (node), підключення сторінки й тексти uk/en, локації в рядках таблиці пам’яті. Playwright locations.spec.mjs запускається вручну (verify.py його не виконує).",
+      "scope": "API локацій (перелік, злиття, розділення, «не схожі», опис, CAS, 409, кошик, застарілість через HTTP), дублікати за останньою частиною шляху й батьком без пар предок–нащадок, пари, де опис не доходить до сцен, місця попередніх книг поза планом, дерево, пошук, фільтр і рядки панелі й спільна ревізія (node), підключення сторінки й тексти uk/en, локації в рядках таблиці пам’яті. Playwright locations.spec.mjs запускається вручну (verify.py його не виконує).",
       "tests": [
         "tests/web/test_locations_api.py::test_list_has_cards_with_their_scenes_and_suggestions",
         "tests/web/test_locations_api.py::test_story_without_locations_has_an_empty_list",
@@ -133,7 +133,13 @@
         "tests/web/test_locations_ui.py::test_both_languages_have_the_texts",
         "tests/web/test_locations_ui.py::test_server_messages_match_the_catalog",
         "tests/generation/test_location_context.py::test_memory_view_rows_name_their_locations_as_the_merge_target",
-        "tests/web/test_memory_table_ui.py::test_memory_table_selection_conflict_and_async_save"
+        "tests/web/test_memory_table_ui.py::test_memory_table_selection_conflict_and_async_save",
+        "tests/memory/test_locations_parse.py::test_duplicate_pairs",
+        "tests/memory/test_locations_parse.py::test_duplicate_pairs_read_parents_through_merges_and_skip_merged_cards",
+        "tests/web/test_locations_api.py::test_a_look_alike_with_a_description_no_scene_reaches_comes_first",
+        "tests/series/test_location_sources.py::test_inherited_places_no_scene_reaches_are_outside_the_plan",
+        "tests/series/test_location_sources.py::test_what_keeps_an_inherited_place_in_sight",
+        "tests/series/test_location_sources.py::test_a_place_only_this_book_has_is_never_outside_the_plan"
       ],
       "manual": {
         "procedure": "docs/verification/manual.md#locations-panel",
@@ -224,7 +230,7 @@
     {
       "id": "MEMORY-LOCATIONS-S12",
       "requirement": "MEMORY-LOCATIONS",
-      "scope": "Сторінка «Локації»: маршрут, шаблон і кнопка в шапці, посилання з «Пам’яті», панель без робочого простору з beforeunload, story_revision у scene-revisions і звірка при поверненні (pytest і node). Перехід туди й назад, порожній стан, перепитування, відновлення з кешу й mobile — Playwright locations.spec.mjs, який verify.py не запускає. Перевірка зазначеного сценарію; не є доказом усієї вимоги.",
+      "scope": "Сторінка «Локації»: маршрут, шаблон і кнопка в шапці, посилання з «Пам’яті», панель без робочого простору з beforeunload, story_revision у scene-revisions і звірка при поверненні (pytest і node). Місце за адресою — node (resolvePlace); перехід туди й назад, «назад» між місцями, чернетки між місцями, порожній стан, перепитування, відновлення з кешу й mobile — Playwright locations.spec.mjs, який verify.py не запускає. Перевірка зазначеного сценарію; не є доказом усієї вимоги.",
       "tests": [
         "tests/web/test_locations_ui.py::test_locations_page_and_header_button",
         "tests/web/test_locations_ui.py::test_panel_lives_on_its_page",

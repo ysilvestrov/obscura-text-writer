@@ -1,7 +1,7 @@
 """MEMORY-LOCATIONS-S01: the «Локація:» line of a plan gives location paths; identity is the normalized full path."""
 import pytest
 
-from storygen.locations import (canonical, location_id, neighbourhood, normalize, parse_locations, prefixes,
+from storygen.locations import (canonical, duplicate_pairs, location_id, neighbourhood, normalize, parse_locations, prefixes,
     similar, Place)
 
 
@@ -94,6 +94,36 @@ def test_id_is_deterministic_per_story_and_key():
 ])
 def test_similar(a,b,expected):
     assert similar(a,b) is expected
+
+
+class Card:
+    def __init__(self,path,merged_into=None):
+        self.id=self.key=path.lower();self.merged_into=merged_into
+        self.parent_id=self.key.rsplit(' / ',1)[0] if ' / ' in self.key else None
+
+
+@pytest.mark.req('MEMORY-LOCATIONS')
+@pytest.mark.parametrize('paths,expected',[
+    pytest.param(['Дім','Дім / кухня','Дім / спальня'],[],id='places_of_one_house'),
+    pytest.param(['Дім','Дім / кухня','Дім / кухня літня'],[('дім / кухня','дім / кухня літня')],id='alike_under_one_parent'),
+    pytest.param(['Готель','Готель / номер 1','Готель / номер 2'],[],id='other_numbers'),
+    pytest.param(['Готель','Готель / номер 1','Готель / номер 1 люкс'],[('готель / номер 1','готель / номер 1 люкс')],id='the_same_number'),
+    pytest.param(['Дім','Дім / коридор','Школа','Школа / коридор'],[],id='corridors_of_two_houses'),
+    pytest.param(['Дім','Дім / коридор','Дім на узвозі','Дім на узвозі / коридор'],
+                 [('дім','дім на узвозі'),('дім / коридор','дім на узвозі / коридор')],id='corridors_of_look_alikes'),
+    pytest.param(['Дім','Дім / кухня','Кухня'],[('дім / кухня','кухня')],id='a_bare_name_with_one_nested'),
+    pytest.param(['Дім','Дім / кухня','Кухня літня'],[],id='a_bare_name_only_similar'),
+    pytest.param(['Дім','Дім / кухня','Хата','Хата / кухня','Кухня'],[],id='a_bare_name_with_two_nested'),
+    pytest.param(['Дім','Дім / дім'],[],id='a_place_inside'),
+])
+def test_duplicate_pairs(paths,expected):
+    assert duplicate_pairs({c.id:c for c in map(Card,paths)})==expected
+
+
+@pytest.mark.req('MEMORY-LOCATIONS')
+def test_duplicate_pairs_read_parents_through_merges_and_skip_merged_cards():
+    cards=[Card('Дім'),Card('Дім / кухня'),Card('Хата',merged_into='дім'),Card('Хата / кухня'),Card('Дім / кухонька',merged_into='дім / кухня')]
+    assert duplicate_pairs({c.id:c for c in cards})==[('дім / кухня','хата / кухня')]
 
 
 @pytest.mark.req('MEMORY-LOCATIONS')

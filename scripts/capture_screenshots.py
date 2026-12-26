@@ -59,7 +59,7 @@ def seed(data_dir,languages=('uk','en')):
         spec=STORIES[lang]
         story=repo.create_story(StoryCreate(title=spec['title'],language=lang))
         story=repo.update_story_rating(story.id,ContentRating(sexual=0,violence=0,themes=0),story.revision)
-        # MEMORY-LOCATIONS: each scene names a place; «Пристань біля маяка» looks like «Пристань», so the panel shows a suggestion.
+        # MEMORY-LOCATIONS: each scene names a place, one of them inside another.
         scenes=[repo.create_scene(story.id,SceneCreate(title=title,beats=f'{spec["hero"]}: {title.lower()}.\n{spec["location_label"]}: {place}'))
                 for title,place in zip(spec['scenes'],spec['locations'])]
         from storygen.locations import location_id,normalize
@@ -75,7 +75,7 @@ def seed(data_dir,languages=('uk','en')):
         repo.set_head(scene.id,'brief',brief.id,repo.get_scene(scene.id).revision)
         draft=repo.save_version(story.id,scene.id,'draft',spec['draft'],[brief.id])
         repo.set_head(scene.id,'draft',draft.id,repo.get_scene(scene.id).revision)
-        result[lang]={'story_id':story.id,'scene_id':scene.id,'first_id':first.id}
+        result[lang]={'story_id':story.id,'scene_id':scene.id,'first_id':first.id,'place_id':card}
         result[lang]['verdict_id']=seed_consistency(repo,story.id,first.id,scene.id,spec)
     return result
 
@@ -263,9 +263,9 @@ def capture(base,ids,languages):
                         page.goto(f'{base}/stories/{story}?scene={scene}&material=brief');page.wait_for_load_state('networkidle')
                         page.locator('#brief-form').wait_for(state='visible');shot(page,folder/'brief-form-desktop.png',shots)
                     if suffix=='desktop':
-                        # MEMORY-LOCATIONS-S12: the «Locations» page with a suggestion and the entries of a place.
+                        # MEMORY-LOCATIONS-S12: the «Locations» page: the tree and the card of the place with entries.
                         page.set_viewport_size({'width':1280,'height':2400})  # the whole page in one shot
-                        page.goto(f'{base}/stories/{story}/locations?scene={scene}&material=memory');page.wait_for_load_state('networkidle')
+                        page.goto(f'{base}/stories/{story}/locations?scene={scene}&material=memory&place={ids[lang]["place_id"]}');page.wait_for_load_state('networkidle')
                         section=page.locator('#locations-page')
                         section.locator('.location-row').first.wait_for();section.locator('.location-entry').first.wait_for()
                         page.wait_for_timeout(300)
