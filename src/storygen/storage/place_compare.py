@@ -44,12 +44,12 @@ def compare_skip(view, story, scene: Scene) -> str | None:
     return None if view_pairs(view, scene.id) else SKIP_NOTHING
 
 
-def waiting_compare(view, story, scene_ids=None) -> dict[str, int]:
-    """Scene id -> how many new texts of it wait for the comparison, in book order; with `scene_ids`, only those scenes.
+def waiting_compare(view, story, scene_ids=None) -> dict[str, list[Newer]]:
+    """Scene id -> the new texts of it that wait for the comparison, in book order; with `scene_ids`, only those scenes.
     The plan of the separate run and the count on the «Локації» page both read this."""
     pairs = view_pairs(view)
     wanted = pairs.keys() if scene_ids is None else pairs.keys() & set(scene_ids)
-    return {s.id: len(pairs[s.id]) for s in view.list_scenes(story.id) if s.id in wanted and _ready(view, story, s) is None}
+    return {s.id: pairs[s.id] for s in view.list_scenes(story.id) if s.id in wanted and _ready(view, story, s) is None}
 
 
 def _held(cards: Cards, id: str) -> LocationEntry | LocationConflict | None:

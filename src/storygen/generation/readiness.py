@@ -30,11 +30,14 @@ def planned_call(settings,stage,story,scene,count=1) -> PlannedCall:
     """BUDGET-001: `count` calls of one planned task, as the worker makes them: the settings of the model the task is sent to.
     `settings` is the story's role settings by role name; `story` and `scene` pick the writer's model for scenes rated 0–1
     (None for the scene of `prepare`). `brief`, `draft`, `memory`, `prepare` run their stage role (`STAGE_ROLES`); `edit`
-    the editor's settings of the scene (errors-only changes prompt and mode, not the priced limits); `place_setting` the
-    memory role with its own output limit. Raises KeyError for a role that is not configured: the caller checks roles first."""
+    the editor's settings of the scene (errors-only changes prompt and mode, not the priced limits); `place_setting` and
+    `place_compare` the memory role with their own output limits. Raises KeyError for a role that is not configured: the caller checks roles first."""
     if stage=='place_setting':
         from .setting_context import PLACE_SETTING_OUTPUT_TOKENS
         return role_calls(settings['memory'],count,output_tokens=PLACE_SETTING_OUTPUT_TOKENS)
+    if stage=='place_compare':
+        from .compare_context import PLACE_COMPARE_OUTPUT_TOKENS
+        return role_calls(settings['memory'],count,output_tokens=PLACE_COMPARE_OUTPUT_TOKENS)
     role=STAGE_ROLES[stage]
     if stage=='edit':
         from .outline_edit import editor_settings_for
@@ -148,6 +151,9 @@ def _preview(repo, request, view=None, spent=(), editor_waits=None):
     if request.mode=='place_setting':  # LOCATION-ENTRIES §4.1: the stage of every scene waiting for its setting
         from .setting_plan import readiness
         return readiness(repo,request,view=view)
+    if request.mode=='place_compare':  # LOCATION-ENTRIES-S16: the comparison of every scene waiting for it
+        from .setting_plan import compare_readiness
+        return compare_readiness(repo,request,view=view)
     if request.mode=='audit':  # VALID-LINKS: carry-pending links count (no call), never refuse the run
         from .audit_run import readiness
         return readiness(repo,request,view=view)
@@ -239,7 +245,7 @@ def _preview(repo, request, view=None, spent=(), editor_waits=None):
         # the memory stage of the same scene (same role; `place_setting` is not a scene stage of the rating guard).
         from .memory_build import setting_scene_ids
         setting_calls=len(setting_scene_ids([t for t in targets if t is not None],story)) if 'memory' in stages else 0
-        result['calls']+=setting_calls
+        result['calls']+=2*setting_calls  # LOCATION-ENTRIES-S16: each is followed by one `place_compare` at most
         if skipped:  # roles that no scene of the run calls are neither checked nor listed
             stages=[stage for stage in stages if any(stage in scene_stages(target) for target in targets)]
             result['roles']={name:role for name,role in result['roles'].items() if name in {STAGE_ROLES[stage] for stage in stages}}
@@ -294,7 +300,7 @@ def _preview(repo, request, view=None, spent=(), editor_waits=None):
                 return planned_call(settings,stage,priced_story,view.get_scene(target.id) if target is not None and view is not None else None)
             planned=[stage_call(target,stage) for target in targets for stage in scene_stages(target)]
             retries=[[stage_call(target,stage) for stage in retried_stages(target)] for target in targets]  # one more call a target, at its dearest
-            if setting_calls:planned.append(planned_call(settings,'place_setting',priced_story,None,setting_calls))
+            if setting_calls:planned.extend(planned_call(settings,stage,priced_story,None,setting_calls) for stage in ('place_setting','place_compare'))
             if request.mode in {'scene','remaining'}:
                 if edit_loop:  # the further passes of the editor loop
                     planned.extend(planned_call(settings,'edit',priced_story,view.get_scene(target.id),request.edit_pass_limit-1) for target in targets)
@@ -325,7 +331,7 @@ def _preview(repo, request, view=None, spent=(), editor_waits=None):
                         raise ValueError(f'Спершу виберіть завершену прозу сцени {target.position+1}')
                 # Priced before the refusals below, so a run refused for its budget still shows what it may cost.
                 result['cost']=memory_build.memory_cost(repo,settings['memory'],[len(view.read_text(t.heads['prose'])) for t in targets],
-                                                        setting_calls)
+                                                        setting_calls,setting_calls)
                 result['unfit_scenes']=memory_build.unfit_scenes(repo,view,settings['memory'],[t.id for t in targets])
             # Every target scene passes the rating guard before the run starts, not only the first.
             from ..rating.guard import enforce_rating
@@ -478,6 +484,9 @@ def _pending_preview(repo,run):
         # that still wait for their setting; no new plan is counted, and nothing left ends the run.
         from .setting_plan import readiness
         return readiness(repo,run.request,pending=(run.checkpoint or {}).get('pending',[]))
+    if run.request.mode=='place_compare':  # LOCATION-ENTRIES-S16: the same, in groups: a scene is pinned once for each call
+        from .setting_plan import compare_readiness
+        return compare_readiness(repo,run.request,pending=(run.checkpoint or {}).get('pending',[]))
     if run.request.mode=='audit':
         from .audit_run import readiness
         return readiness(repo,run.request,resume=True)
@@ -527,7 +536,7 @@ def _pending_preview(repo,run):
                 if refused is not None:return refused
                 result=readiness(repo,run.request,run)
             if not result['ready'] and result['reason']!=NO_BUDGET_LIMIT:return result  # a missing limit is raised below, over the whole tail's price
-        elif first['stage'] not in {'evaluate','place_setting'}:  # LOCATION-ENTRIES: place_setting is checked in the loop
+        elif first['stage'] not in {'evaluate','place_setting','place_compare'}:  # LOCATION-ENTRIES: the last two are checked in the loop
             request=run.request.model_copy(update={'mode':'prepare' if first['stage']=='prepare' else 'stage','stage':None if first['stage']=='prepare' else first['stage'],'scene_id':first.get('scene_id')})
             # The carry rule follows the original request: the edit task of a scene/remaining run waits for the carry.
             result=preview(repo,request,spent=run.auto_retried,editor_waits=True if run.request.mode in {'scene','remaining'} else None)
@@ -555,7 +564,7 @@ def _pending_preview(repo,run):
                 added=evaluation_calls(repo,run.story_id,task.get('scene_id'),task.get('evaluation_mode',run.request.evaluation_mode),evaluation.config) if task is first else 1
                 result['evaluator']=evaluation.config.model_dump(include={'provider','model'})
                 evaluated_calls+=added;evaluator_config=evaluation.config
-            elif task['stage']=='place_setting':  # LOCATION-ENTRIES: the memory role with the built-in prompt
+            elif task['stage'] in {'place_setting','place_compare'}:  # LOCATION-ENTRIES: the memory role with the built-in prompt
                 if 'memory' not in settings or not settings['memory'].provider.model.strip():raise ValueError('Роль не налаштовано: memory')
                 result['roles']['memory']=settings['memory'].provider.model_dump(include={'provider','model'})
                 # The task of a scene that lost its places, became a flashback or sits in a series bible only clears its traces: no call.
@@ -563,7 +572,7 @@ def _pending_preview(repo,run):
                 try:scene=repo.get_scene(task['scene_id'])
                 except KeyError:continue  # a scene that is gone: the task ends with a warning, no call
                 if scene.id not in setting_scene_ids([scene],repo.get_story(run.story_id)):continue
-                planned.append(planned_call(settings,'place_setting',priced_story,None))
+                planned.append(planned_call(settings,task['stage'],priced_story,None))
             else:
                 name=STAGE_ROLES[task['stage']]
                 if name not in settings or not settings[name].provider.model.strip():raise ValueError('Роль не налаштовано: '+name)
@@ -584,7 +593,7 @@ def _pending_preview(repo,run):
                 added=max(0,run.request.edit_pass_limit-len(model_attempts(repo,run))) if task is first else run.request.edit_pass_limit
             elif task['stage']!='evaluate':added=1
             result['calls']+=added
-            if task['stage'] not in {'evaluate','place_setting'}:
+            if task['stage'] not in {'evaluate','place_setting','place_compare'}:
                 try:scene=repo.get_scene(task['scene_id']) if task.get('scene_id') else None
                 except KeyError:scene=None  # a gone scene: priced at the role's own settings
                 call=planned_call(settings,task['stage'],priced_story,scene,added)

@@ -99,8 +99,8 @@ def test_setting_plan_lists_waiting_scenes(tmp_path):
     order = [porch.id, living.id, kitchen.id, bare.id, garden.id, memory.id]
     repo.reorder_scenes(story.id, order, repo.get_story(story.id).revision)
     plan = setting_plan(repo, story.id)
-    assert (plan['scene_ids'], plan['calls'], plan['ready'], plan['reason']) == ([porch.id, kitchen.id], 2, True, None)
-    assert plan['cost'] == {'per_call_usd': None, 'total_usd': None, 'calls': 2, 'reason': None}
+    assert (plan['scene_ids'], plan['calls'], plan['ready'], plan['reason']) == ([porch.id, kitchen.id], 4, True, None)  # and a place_compare after each
+    assert plan['cost'] == {'per_call_usd': None, 'total_usd': None, 'calls': 4, 'reason': None}
 
 
 @pytest.mark.req('LOCATION-ENTRIES')
@@ -133,8 +133,9 @@ def test_setting_plan_of_a_cloud_role_needs_a_budget_limit_and_prices_the_calls(
     set_limit(repo, 'story:' + story.id, '10', 0)
     plan = setting_plan(repo, story.id)
     assert (plan['ready'], plan['reason']) == (True, None)
-    # Input of each call: 80000 * 4 + 256 tokens at $1/M, 4000 output tokens at $2/M → 0.328256; two calls → 0.656512, up.
-    assert plan['cost'] == {'per_call_usd': '0.3283', 'total_usd': '0.6566', 'calls': 2, 'reason': None}
+    # Input of each call: 80000 * 4 + 256 tokens at $1/M, 4000 output tokens at $2/M → 0.328256, and 3000 of the
+    # place_compare after it → 0.326256; two scenes → 1.309024, up.
+    assert plan['cost'] == {'per_call_usd': '0.3283', 'total_usd': '1.3091', 'calls': 4, 'reason': None}
     assert plan['plan_fingerprint'] != unlimited['plan_fingerprint']
 
 
@@ -143,7 +144,7 @@ def test_preview_of_the_mode_has_the_readiness_shape(tmp_path):
     repo, story, (living, kitchen, _) = three(tmp_path)
     result = preview(repo, request(story))
     assert (result['ready'], result['reason'], result['scene_ids'], result['calls'], result['evaluator'], result['warnings']) == (
-        True, None, [living.id, kitchen.id], 2, None, [])
+        True, None, [living.id, kitchen.id], 4, None, [])
     assert result['roles'] == {'memory': {'provider': 'local', 'model': 'memory'}}
 
 
@@ -164,7 +165,7 @@ def test_place_setting_run_calls_each_scene_in_order(tmp_path):
     worker = RunCoordinator(repo, lambda _: gateway)
     run = worker.enqueue(request(story, setting_plan(repo, story.id)['plan_fingerprint']), 'setting')
     assert (run.tasks, run.checkpoint, run.planned_telemetry) == (
-        [], {'pending': [living.id, kitchen.id]}, {'roles': {'memory': {'provider': 'local', 'model': 'memory'}}, 'calls': 2})
+        [], {'pending': [living.id, kitchen.id]}, {'roles': {'memory': {'provider': 'local', 'model': 'memory'}}, 'calls': 4})
     run = drive(worker, run.id)
     assert (run.state, run.error, run.warning, run.checkpoint) == ('completed', None, None, {'pending': []})
     assert gateway.calls == [('place_setting', living.id), ('place_setting', kitchen.id)]
@@ -262,7 +263,7 @@ def test_place_setting_run_resume_uses_pinned_list(tmp_path):
     repo.update_scene_plan(bare.id, 'Хто бере участь: Юлія\nЛокація: Ліс', repo.get_scene(bare.id).revision)
     assert setting_plan(repo, story.id)['scene_ids'] == [kitchen.id, bare.id]
     resume = pending_preview(repo, run)
-    assert (resume['ready'], resume['reason'], resume['scene_ids'], resume['calls']) == (True, None, [kitchen.id], 1)
+    assert (resume['ready'], resume['reason'], resume['scene_ids'], resume['calls']) == (True, None, [kitchen.id], 2)
     assert worker.resume(run.id).state == 'queued'
     run = drive(worker, run.id)
     assert (run.state, run.checkpoint, setting_calls(gateway)) == ('completed', {'pending': []}, [living.id, kitchen.id])
@@ -364,7 +365,7 @@ def test_setting_plan_leaves_out_a_trashed_scene(tmp_path):
     repo, story, (living, kitchen, _) = three(tmp_path)
     repo.set_scene_trashed(story.id, living.id, repo.get_scene(living.id).revision, False)
     plan = setting_plan(repo, story.id)
-    assert (plan['scene_ids'], plan['calls']) == ([kitchen.id], 1)
+    assert (plan['scene_ids'], plan['calls']) == ([kitchen.id], 2)
 
 
 @pytest.mark.req('LOCATION-ENTRIES')
@@ -398,7 +399,7 @@ def test_progress_of_the_run_names_the_stage_and_counts_the_calls(tmp_path):
     run = drive(worker, worker.enqueue(request(story), 'setting').id)
     progress = run_progress(repo, run)
     assert (progress['step'], progress['calls'], progress['scene']) == (
-        {'stage': 'place_setting'}, {'done': 2, 'planned': 2}, None)
+        {'stage': 'place_setting'}, {'done': 2, 'planned': 4}, None)
 
 
 @pytest.mark.req('LOCATION-ENTRIES')
@@ -463,7 +464,8 @@ def test_reused_event_of_a_skipped_scene_follows_the_saved_progress(tmp_path):
     pipeline._execute(run.id)
     reused = [stored for kind, stage, stored in pipeline.events if (kind, stage) == ('reused', 'place_setting')]
     assert reused == [(2, [{'scene_id': living.id, 'stage': 'memory'},
-                           {'scene_id': living.id, 'stage': 'place_setting', 'skipped': 'unchanged'}], None)]
+                           {'scene_id': living.id, 'stage': 'place_setting', 'skipped': 'unchanged'},
+                           {'scene_id': living.id, 'stage': 'place_compare'}], None)]
     batch = Recording(repo, lambda _: Gateway())
     run = batch.enqueue(request(story), 'setting')
     keyed(repo, kitchen)
@@ -476,7 +478,7 @@ def test_reused_event_of_a_skipped_scene_follows_the_saved_progress(tmp_path):
 def test_a_run_of_one_scene_writes_only_it_and_the_other_goes_on_waiting(tmp_path):
     repo, story, (living, kitchen, _) = three(tmp_path)
     plan = setting_plan(repo, story.id, scene_id=kitchen.id)
-    assert (plan['scene_ids'], plan['calls'], plan['ready']) == ([kitchen.id], 1, True)
+    assert (plan['scene_ids'], plan['calls'], plan['ready']) == ([kitchen.id], 2, True)
     gateway = Gateway()
     worker = RunCoordinator(repo, lambda _: gateway)
     asked = RunRequest(story_id=story.id, mode='place_setting', scene_id=kitchen.id, setting_plan_fingerprint=plan['plan_fingerprint'])

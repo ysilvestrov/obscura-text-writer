@@ -230,7 +230,8 @@ def test_the_scenes_that_wait_and_why_others_do_not(tmp_path):
     def state():
         view = repo.context_view(story.id)
         return compare_skip(view, view.get_story(story.id), view.get_scene(scene.id)), waiting_compare(view, view.get_story(story.id))
-    assert state() == (None, {scene.id: 1})
+    pair = ('old', 'круглий стіл', pair_mark('old', 'круглий стіл', 'вузький стіл'))
+    assert state() == (None, {scene.id: [('new', 'furniture', 'вузький стіл', 'світлий паркет', [pair])]})
     apply_comparison(repo, story.id, scene.id, request(repo, story, scene), [says(1, 'adds', ())])
     assert state() == ('nothing', {})
 

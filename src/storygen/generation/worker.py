@@ -141,7 +141,7 @@ class RunCoordinator:
             tasks=[]  # the run is a loop of its own over scenes (fact_check_run), not a list of scene stages
         elif request.mode=='literary':
             tasks=[]  # the run is a loop of its own over the pinned scenes (literary_run), not a list of scene stages
-        elif request.mode=='place_setting':
+        elif request.mode in {'place_setting','place_compare'}:
             tasks=[]  # the run is a loop of its own over the pinned scenes (execute_setting_run), not a list of scene stages
         elif request.mode=='memory_carry':
             start=next(s for s in scenes if s.id==request.scene_id)
@@ -182,7 +182,10 @@ class RunCoordinator:
             # A scene with the stage applied (a key) and no places now gets the task too: it clears its traces, no call.
             from .memory_build import setting_scene_ids
             places=setting_scene_ids(targets,self.repo.get_story(request.story_id))|{s.id for s in targets if s.place_setting_key is not None}
-            tasks=[item for task in tasks for item in ([task,{'scene_id':task['scene_id'],'stage':'place_setting'}]
+            # LOCATION-ENTRIES-S16: and by the comparison of what the setting wrote with what is in force there already.
+            compared=setting_scene_ids(targets,self.repo.get_story(request.story_id))
+            tasks=[item for task in tasks for item in ([task,{'scene_id':task['scene_id'],'stage':'place_setting'},
+                       *([{'scene_id':task['scene_id'],'stage':'place_compare'}] if task['scene_id'] in compared else [])]
                    if task['stage']=='memory' and task['scene_id'] in places else [task])]
         with self.condition:
             existing=self.repo.find_run_by_request_id(request_id)
@@ -232,7 +235,7 @@ class RunCoordinator:
             ):
                 from .entities_plan import ENTITIES_RUNNING
                 raise RevisionConflict(ENTITIES_RUNNING)  # a paused run is not active: it does not block a new one
-            if request.mode == 'place_setting':
+            if request.mode in SETTING_MODES:
                 self._refuse_parallel_setting(request.story_id)
             if request.mode == 'memory_facts':
                 self._refuse_parallel_facts(request.story_id)
@@ -288,6 +291,10 @@ class RunCoordinator:
                         request.setting_plan_fingerprint!=readiness.get('plan_fingerprint'):
                     from .setting_plan import SETTING_PLAN_CHANGED
                     raise RevisionConflict(SETTING_PLAN_CHANGED)
+                if request.mode=='place_compare' and request.compare_plan_fingerprint is not None and \
+                        request.compare_plan_fingerprint!=readiness.get('plan_fingerprint'):
+                    from .setting_plan import COMPARE_PLAN_CHANGED
+                    raise RevisionConflict(COMPARE_PLAN_CHANGED)
             telemetry={'roles':readiness.get('roles',{}),'calls':readiness.get('calls')} if readiness is not None else None
             if telemetry is not None and readiness.get('evaluator'):
                 telemetry['evaluator']=readiness['evaluator']
@@ -296,7 +303,8 @@ class RunCoordinator:
                 if request.audit_scope=='story':
                     telemetry['scenes']=readiness.get('invalid_scenes')
             # LOCATION-ENTRIES §4.1: the scenes of the plan the author saw are pinned; a resume goes on with those left.
-            pinned={'pending':readiness['scene_ids']} if request.mode=='place_setting' else None
+            # LOCATION-ENTRIES-S16: a scene of a `place_compare` run is pinned once for each call shown.
+            pinned={'pending':readiness['pending' if request.mode=='place_compare' else 'scene_ids']} if request.mode in SETTING_MODES else None
             if request.mode=='literary':
                 from .literary_plan import first_checkpoint
                 pinned=first_checkpoint(self.repo,request,readiness)
@@ -438,10 +446,15 @@ class RunCoordinator:
             raise RevisionConflict(MEMORY_BUILD_RUNNING)
 
     def _refuse_parallel_setting(self, story_id: str, own_id: str | None = None):
-        """LOCATION-ENTRIES §4.1: one active `place_setting` run per book; a paused run is not active."""
-        if any(r.request.mode == 'place_setting' and r.id != own_id and r.state in MEMORY_BUILD_ACTIVE for r in self.list_runs(story_id)):
+        """LOCATION-ENTRIES §4.1, S16: one active `place_setting` or `place_compare` run per book, since both ask about the
+        same cards; a paused run is not active."""
+        active={r.request.mode for r in self.list_runs(story_id) if r.id != own_id and r.state in MEMORY_BUILD_ACTIVE}
+        if 'place_setting' in active:
             from .setting_plan import SETTING_RUNNING
             raise RevisionConflict(SETTING_RUNNING)
+        if 'place_compare' in active:
+            from .setting_plan import COMPARE_RUNNING
+            raise RevisionConflict(COMPARE_RUNNING)
 
     def _refuse_parallel_check(self, story_id: str, own_id: str | None = None):
         """FACT-CHECK-S07: one active check per book; a paused run is not active."""
@@ -476,7 +489,7 @@ class RunCoordinator:
             reviewing = run.request.mode == 'literary' and (run.checkpoint or {}).get('phase') == 'reading'
             if reviewing and run.state == 'failed':
                 target = 'cancelled'  # LITERARY-EDITOR: the same
-            if run.request.mode == 'place_setting' and run.state == 'failed':
+            if run.request.mode in SETTING_MODES and run.state == 'failed':
                 target = 'cancelled'  # LOCATION-ENTRIES §4.1: a failed run keeps its pending scenes; cancelled, it leaves the panel (still resumable)
             if target is None:
                 return run
@@ -561,7 +574,7 @@ class RunCoordinator:
                 if (run.checkpoint or {}).get('phase') == 'done':
                     raise ValueError(FACTS_DONE)
                 self._refuse_parallel_facts(run.story_id, run.id)
-            if run.request.mode == 'place_setting':
+            if run.request.mode in SETTING_MODES:
                 self._refuse_parallel_setting(run.story_id, run.id)  # LOCATION-ENTRIES §4.1: the pinned scenes go on
             if run.request.mode == 'fact_check':
                 # FACT-CHECK-S07: a published summary ends the run; an interrupted step is done again from the saved answers.
@@ -834,7 +847,7 @@ class RunCoordinator:
         if self.get_run(id).request.mode=='literary':
             from .literary_run import execute
             return execute(self,id)
-        if self.get_run(id).request.mode=='place_setting':
+        if self.get_run(id).request.mode in SETTING_MODES:
             return execute_setting_run(self,id)
         while True:
             with self.condition:
@@ -871,8 +884,8 @@ class RunCoordinator:
                 if self.get_run(id).state=='running':
                     continue
                 return
-            if stage=='place_setting':
-                self._place_setting(run,scene_id)
+            if stage in {'place_setting','place_compare'}:
+                self._place_setting(run,scene_id,stage)
                 continue  # never stops the run: a cancel or pause is taken at the top of the loop
             if stage in {'classify','publication_suggest','rewrite','timeline_summary'}:
                 if stage=='rewrite':
@@ -1074,12 +1087,13 @@ class RunCoordinator:
                 return False
             self.cancel_event.wait(min(.5,left))
 
-    def _place_setting(self, run: Run, scene_id: str) -> None:
-        """LOCATION-ENTRIES (design §4.1): the stable setting of the scene's places after its memory (`run_place_setting`).
+    def _place_setting(self, run: Run, scene_id: str, stage: str) -> None:
+        """LOCATION-ENTRIES (design §4.1): the stable setting of the scene's places after its memory (`run_place_setting`),
+        and its comparison with what is in force there (`stage` `place_compare`, S16).
         A skipped scene's reason is written onto the task. Every failure (context, provider, schema, budget) keeps the
         scene's memory, leaves the attempt failed and the run goes on with the error as its warning, as for the evaluation
         after memory; a stale answer is a completed attempt. A cancel during the call leaves the cursor for the loop."""
-        outcome=run_place_setting(self,run,scene_id)
+        outcome=run_place_setting(self,run,scene_id,stage)
         if outcome.cancelled:
             return  # the cursor stays: the loop cancels the run
         if outcome.skipped is not None:
@@ -1088,22 +1102,22 @@ class RunCoordinator:
                 current.tasks[current.cursor]['skipped']=outcome.skipped
                 current.cursor+=1
                 self._save(current)
-                self.event(run.id,'reused',{'stage':'place_setting','scene_id':scene_id,'skipped':outcome.skipped})
+                self.event(run.id,'reused',{'stage':stage,'scene_id':scene_id,'skipped':outcome.skipped})
             return
         with self.condition:
             current=self.get_run(run.id)
-            self._setting_warnings(current,scene_id,[*outcome.warnings,*([outcome.error] if outcome.error else [])])
+            self._setting_warnings(current,scene_id,[*outcome.warnings,*([outcome.error] if outcome.error else [])],stage)
             current.cursor+=1
             if self.cancel_event.is_set():
                 current.state='cancellation_requested'
             self._save(current)
 
-    def _setting_warnings(self, current: Run, scene_id: str, lines: list[str]) -> None:
-        """The scene's `place_setting` warnings go into the run's warning and a `context_warning` event (not saved here)."""
+    def _setting_warnings(self, current: Run, scene_id: str, lines: list[str], stage: str) -> None:
+        """The scene's `place_setting` or `place_compare` warnings go into the run's warning and a `context_warning` event (not saved here)."""
         lines=[line for text in lines for line in text.splitlines() if line]
         if lines:
             current.warning=merge_warnings(current.warning,lines)
-            self.event(current.id,'context_warning',{'warnings':lines,'stage':'place_setting','scene_id':scene_id})
+            self.event(current.id,'context_warning',{'warnings':lines,'stage':stage,'scene_id':scene_id})
 
     def _evaluate(self, run: Run) -> None:
         from ..evaluation.story_adapter import execute_evaluation, runtime_evaluation_settings
@@ -1135,6 +1149,7 @@ class RunCoordinator:
 SCENE_SETTING_FAILURES=frozenset({'protocol','empty_output','output_limit','degenerate_output','refusal_content',
                                   'refusal_unknown','model_policy'})
 SETTING_NOT_RECORDED='Обстановку місць не записано'
+SETTING_MODES=frozenset({'place_setting','place_compare'})  # the separate runs over the location cards (`execute_setting_run`)
 
 
 class SettingOutcome(NamedTuple):
@@ -1157,15 +1172,21 @@ def _scene_lines(repo, scene_id: str, texts: list[str]) -> list[str]:
     return [f'Сцена «{title}»: {line}' for text in texts for line in text.splitlines() if line]
 
 
-def run_place_setting(coordinator, run: Run, scene_id: str) -> SettingOutcome:
+def run_place_setting(coordinator, run: Run, scene_id: str, stage: str = 'place_setting') -> SettingOutcome:
     """LOCATION-ENTRIES (design §4.1): the `place_setting` of one scene — the one implementation for the memory pipeline
     and the separate `place_setting` run. A scene `setting_skip` names is skipped with no model call (the caller saves its
     progress, then emits the `reused` event with the reason); a scene with a key skipped for `no_places`, `flashback` or `bible` first loses its traces
-    (`clear_scene_setting`). Nothing of the run is saved here: the caller moves its cursor or its pending list."""
+    (`clear_scene_setting`). Nothing of the run is saved here: the caller moves its cursor or its pending list.
+    `stage` `place_compare` (S16) is one request of the scene's comparison, with the skips of `compare_skip`; it clears
+    nothing."""
     from ..billing.models import BudgetError
     from ..storage.location_setting import (SKIP_BIBLE, SKIP_FLASHBACK, SKIP_NO_PLACES, SceneGone, clear_scene_setting,
                                             setting_skip)
+    from ..storage.place_compare import compare_skip
+    from .compare_context import COMPARE_GONE, COMPARE_NOT_RECORDED
     from .setting_context import SCENE_GONE
+    comparing=stage=='place_compare'
+    gone,not_recorded=(COMPARE_GONE,COMPARE_NOT_RECORDED) if comparing else (SCENE_GONE,SETTING_NOT_RECORDED)
     repo=coordinator.repo
     id=run.id
     error=None
@@ -1177,43 +1198,43 @@ def run_place_setting(coordinator, run: Run, scene_id: str) -> SettingOutcome:
         try:
             scene=view.get_scene(scene_id)
         except KeyError:
-            raise ValueError(SCENE_GONE) from None
-        reason=setting_skip(view,view.get_story(run.story_id),scene)
-        if reason in (SKIP_NO_PLACES,SKIP_FLASHBACK,SKIP_BIBLE) and scene.place_setting_key is not None:
+            raise ValueError(gone) from None
+        reason=(compare_skip if comparing else setting_skip)(view,view.get_story(run.story_id),scene)
+        if not comparing and reason in (SKIP_NO_PLACES,SKIP_FLASHBACK,SKIP_BIBLE) and scene.place_setting_key is not None:
             try:
                 clear_scene_setting(repo,run.story_id,scene_id)
             except SceneGone:
-                raise ValueError(SCENE_GONE) from None
+                raise ValueError(gone) from None
         if reason is None:
             roles=get_role_settings(repo,run.story_id)
             if 'memory' not in roles:
                 raise ValueError('Роль не налаштовано')
-            context=build_context(repo,scene_id,'place_setting',roles['memory'],view=view)
+            context=build_context(repo,scene_id,stage,roles['memory'],view=view)
     except ValueError as exc:  # a trashed scene, ContextOverflow, the rating guard, an unset role
         error=str(exc)
     except Exception:  # an unreadable prose file or card: the scene's memory stays and the run goes on
-        logging.getLogger(__name__).exception('Контекст place_setting сцени %s запуску %s не зібрано',scene_id,id)
-        error=SETTING_NOT_RECORDED
+        logging.getLogger(__name__).exception('Контекст %s сцени %s запуску %s не зібрано',stage,scene_id,id)
+        error=not_recorded
     if reason is not None and error is None:
         return SettingOutcome(skipped=reason)  # the caller saves its progress, then emits the `reused` event
     if error is None:
         coordinator.event(
             id,
             'stage_started',
-            {'stage':'place_setting','scene_id':scene_id,'model':context.settings.provider.model,'provider':context.settings.provider.provider,'estimated_tokens':context.estimated_tokens,'streaming':streams('place_setting',context.settings,context)}
+            {'stage':stage,'scene_id':scene_id,'model':context.settings.provider.model,'provider':context.settings.provider.provider,'estimated_tokens':context.estimated_tokens,'streaming':streams(stage,context.settings,context)}
         )
         def own_attempts():
-            return [a.id for a in repo.list_attempts(run.story_id,id) if a.stage=='place_setting' and a.scene_id==scene_id]
+            return [a.id for a in repo.list_attempts(run.story_id,id) if a.stage==stage and a.scene_id==scene_id]
         earlier=set(own_attempts())  # a resume may follow a failed attempt of this scene: its error is not this call's
         try:
             attempt=execute_stage(
                 repo,
                 scene_id,
-                'place_setting',
+                stage,
                 context,
                 coordinator.gateway_factory(context.settings.provider),
                 coordinator.cancel_event,
-                lambda text:coordinator.event(id,'delta',{'text':text,'stage':'place_setting','scene_id':scene_id}),
+                lambda text:coordinator.event(id,'delta',{'text':text,'stage':stage,'scene_id':scene_id}),
                 id,
                 task_cursor=run.cursor
             )
@@ -1224,9 +1245,9 @@ def run_place_setting(coordinator, run: Run, scene_id: str) -> SettingOutcome:
                 error=str(exc)
                 stop=isinstance(exc,BudgetError)
             else:  # a broken stream or provider saves its attempt failed with its error before the raise
-                logging.getLogger(__name__).exception('Етап place_setting сцени %s запуску %s перервано',scene_id,id)
+                logging.getLogger(__name__).exception('Етап %s сцени %s запуску %s перервано',stage,scene_id,id)
                 saved=[repo.get_attempt(a) for a in own_attempts() if a not in earlier]
-                error=(saved[-1].error if saved else None) or SETTING_NOT_RECORDED
+                error=(saved[-1].error if saved else None) or not_recorded
                 stop=True
     warnings=[]
     if attempt is not None:
@@ -1239,8 +1260,8 @@ def run_place_setting(coordinator, run: Run, scene_id: str) -> SettingOutcome:
         if attempt.state=='cancelled' and coordinator.cancel_event.is_set():
             return SettingOutcome(cancelled=True)
         if attempt.state!='completed':
-            error=attempt.error or SETTING_NOT_RECORDED
-            stop=(attempt.context.get('place_setting_failure') or {}).get('category') not in SCENE_SETTING_FAILURES
+            error=attempt.error or not_recorded
+            stop=(attempt.context.get(f'{stage}_failure') or {}).get('category') not in SCENE_SETTING_FAILURES
     return SettingOutcome(warnings=tuple(_scene_lines(repo,scene_id,warnings)),
                           error='\n'.join(_scene_lines(repo,scene_id,[error])) if error is not None else None,stop=stop)
 
@@ -1251,7 +1272,10 @@ def execute_setting_run(coordinator, run_id: str) -> None:
     scene that no longer takes the stage is skipped with no call. A scene's failure is a warning «Сцена «<назва>»: …» and
     the run goes on; a failure that is not the scene's (provider, network, budget) stops the run `failed` with the scene
     still pending, so a resume asks it again. A cancel or a pause is taken between scenes; a cancelled call leaves its
-    scene pending."""
+    scene pending. A scene whose setting was written is compared at once (`place_compare`, S16) with the scene pending no
+    more: what stops the comparison leaves it to the separate `place_compare` run.
+    That run (S16) goes the same way over its own pinned list, where a scene stands once for each call shown; a scene that
+    failed is not asked for its other groups."""
     from .extract_run import _cancelling, _finish
     while True:
         with coordinator.condition:
@@ -1264,16 +1288,30 @@ def execute_setting_run(coordinator, run_id: str) -> None:
             if not pending:
                 return _finish(coordinator,run,'completed')
         scene_id=pending[0]
-        outcome=run_place_setting(coordinator,run,scene_id)
+        stage=run.request.mode
+        outcome=run_place_setting(coordinator,run,scene_id,stage)
         with coordinator.condition:
             current=coordinator.get_run(run_id)
             if outcome.cancelled:
                 return _finish(coordinator,current,'cancelled')
             if outcome.stop:
-                coordinator._setting_warnings(current,scene_id,list(outcome.warnings))
+                coordinator._setting_warnings(current,scene_id,list(outcome.warnings),stage)
                 return _finish(coordinator,current,'failed',outcome.error)
-            coordinator._setting_warnings(current,scene_id,[*outcome.warnings,*([outcome.error] if outcome.error else [])])
-            current.checkpoint={**current.checkpoint,'pending':current.checkpoint['pending'][1:]}
+            coordinator._setting_warnings(current,scene_id,[*outcome.warnings,*([outcome.error] if outcome.error else [])],stage)
+            left=current.checkpoint['pending'][1:]
+            if outcome.error is not None:left=[id for id in left if id!=scene_id]
+            current.checkpoint={**current.checkpoint,'pending':left}
             coordinator._save(current)
             if outcome.skipped is not None:
-                coordinator.event(run_id,'reused',{'stage':'place_setting','scene_id':scene_id,'skipped':outcome.skipped})
+                coordinator.event(run_id,'reused',{'stage':stage,'scene_id':scene_id,'skipped':outcome.skipped})
+        if stage=='place_compare' or outcome.skipped is not None or outcome.error is not None:continue
+        compared=run_place_setting(coordinator,run,scene_id,'place_compare')
+        with coordinator.condition:
+            current=coordinator.get_run(run_id)
+            if compared.cancelled:
+                return _finish(coordinator,current,'cancelled')
+            if compared.stop:
+                coordinator._setting_warnings(current,scene_id,list(compared.warnings),'place_compare')
+                return _finish(coordinator,current,'failed',compared.error)
+            coordinator._setting_warnings(current,scene_id,[*compared.warnings,*([compared.error] if compared.error else [])],'place_compare')
+            coordinator._save(current)
