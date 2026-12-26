@@ -2,6 +2,7 @@
 what is in force, not what a decision of the author took out."""
 import pytest
 
+from storygen.characters.extract import CatalogueLocation, ExtractState, places_catalogue
 from storygen.location_entries import available_from, standing
 from storygen.locations import location_id, normalize
 from storygen.locations_import import merge_places
@@ -46,3 +47,18 @@ def test_the_fingerprint_of_the_other_cards_leaves_out_what_a_decision_took_out(
     plain={HERE:card([],id=HERE),'d':card([WOOD],id='d',merged_into=HERE)}
     decided={HERE:card([],id=HERE),'d':card([TILE,WOOD],[pair('a','n','chosen',chosen_id='n',**FLOOR)],id='d',merged_into=HERE)}
     assert _others(decided,HERE,'floor',POSITIONS)==_others(plain,HERE,'floor',POSITIONS)
+
+
+@pytest.mark.req('LOCATION-ENTRIES')
+def test_a_file_differs_from_the_floor_in_force_not_from_one_that_waits():
+    cards=room([given('a','плитка',origin='author',**FLOOR),WOOD],[pair('a','n',**FLOOR)])
+    merge=merge_places(cards,'s','## Читальня\nпокриття: камінь\n',active=POSITIONS)
+    assert [(c.entry_id,c.text) for c in merge.conflicts[HERE]]==[('a','камінь')]
+
+
+@pytest.mark.req('LOCATION-ENTRIES')
+def test_the_pass_sees_a_merged_text_whose_own_scene_is_in_the_trash():
+    both=said('m','два столи','s3')
+    cards=room([given('a','круглий стіл'),said('n','вузький стіл','s3'),both],[pair('a','n','merged',merged_id='m')])
+    state=ExtractState(locations=[CatalogueLocation(ref=HERE,path='Читальня',existing=True)])
+    assert places_catalogue(state,cards,{'s1':0,'s2':1,'s4':2},'uk')==('l1: Читальня\n  e1: furniture: два столи',{'e1':'m'})

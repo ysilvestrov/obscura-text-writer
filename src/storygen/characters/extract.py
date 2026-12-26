@@ -366,14 +366,14 @@ def places_catalogue(state: ExtractState, cards: Mapping[str, 'StoryLocation'], 
     run proposed for the location (`state.entries`), each as `  e<N>: aspect: text`; a proposed entry quoted from a
     plan ends with PLAN_MARKS, so the model can confirm it from prose (`same_as`). `e<N>` runs through the whole
     catalogue and maps to an entry id or to a proposed entry's `key`."""
-    from ..location_entries import anchor_position, merge_group, standing
+    from ..location_entries import NOTHING_STANDS, holds_from, merge_group, standing
     mark = ' ' + PLAN_MARKS.get(language, PLAN_MARKS['uk'])
     lines, numbers = [], {}
     for number, location in enumerate(state.locations, 1):
         lines.append(f'l{number}: {location.path}')
-        out = standing(cards, location.ref, positions).gone if location.ref in cards else {}
+        stands = standing(cards, location.ref, positions) if location.ref in cards else NOTHING_STANDS
         known = ([(entry.id, entry.aspect, entry.text, '') for gid in merge_group(cards, location.ref)
-                  for entry in cards[gid].entries if anchor_position(entry, positions) is not None and entry.id not in out]
+                  for entry in cards[gid].entries if holds_from(entry, stands, positions) is not None and entry.id not in stands.gone]
                  if location.existing and location.ref in cards else [])
         proposed = [(item['key'], item['aspect'], item['text'], mark if item['source'] == 'plan' else '')
                     for item in state.entries if item['place'] == location.ref]

@@ -193,12 +193,14 @@ class Standing(NamedTuple):
     start: dict[str,int]                 # entry id -> the position it holds from, when a decision moved it
     gone: dict[str,str]                  # entries out of the whole book: why ('chosen', 'merged', 'undone')
     until: dict[str,int]                 # entry id -> the position from which another one took its place
+    after: dict[str,str]                 # the same entry -> the one that took it
     held: set[str]                       # newer entries of a single aspect that wait for the author
     pairs: dict[str,tuple[str,str]]      # contradiction id -> (older, newer), when both entries are here and may hold
     records: dict[str,Contradiction]     # every contradiction of the group that has an entry here
+    older: set[str]                      # the older ones of the shown `open` and `since` contradictions
 
 
-NOTHING_STANDS = Standing({},{},{},set(),{},{})
+NOTHING_STANDS = Standing({},{},{},{},set(),{},{},set())
 
 
 def standing(cards: Mapping[str,'StoryLocation'], card_id: str, positions: Mapping[str,int]) -> Standing:
@@ -209,7 +211,8 @@ def standing(cards: Mapping[str,'StoryLocation'], card_id: str, positions: Mappi
     (an anchor in the trash does not count). A chosen entry that is in force nowhere, its own scene in the trash, takes
     nothing out until the scene is back, and a merged text is undone while one of its two is in another group. Step 2: `since` and an `open` one of an imported entry with a newer one of
     the prose end the older entry where the newer one starts; any other `open` one leaves both, and of a single aspect
-    only the older."""
+    only the older while it is in force. Choices that form a circle (each made on cards merged at another time) take
+    nothing out. The same text on another card of the group shares what a decision does to an entry (`twins`)."""
     group=[cards[gid] for gid in merge_group(cards,card_id) if gid in cards]
     records=[c for card in group for c in card.contradictions]
     if not records:return NOTHING_STANDS
@@ -217,22 +220,27 @@ def standing(cards: Mapping[str,'StoryLocation'], card_id: str, positions: Mappi
     here=lambda id,record:id in entries and entries[id].aspect==record.aspect
     elsewhere={e.id for card in cards.values() for e in card.entries}-entries.keys()
     start={id:anchor_position(e,positions) for id,e in entries.items()}
-    live=[];gone={};chosen=[];took={}   # chosen: (winner, loser); took: entry id -> the entries it took out
+    live=[];undone={};taken=[]   # taken: (winner, loser, why)
     for record in records:
         members=[id for id in record.entry_ids if here(id,record)]
         if record.merged_id is not None and here(record.merged_id,record):
-            if record.decision!='merged' or elsewhere.intersection(record.entry_ids):gone[record.merged_id]='undone'
-            else:
-                took.setdefault(record.merged_id,[]).extend(members)
-                gone.update((id,'merged') for id in members)
+            if record.decision!='merged' or elsewhere.intersection(record.entry_ids):undone[record.merged_id]='undone'
+            else:taken+=[(record.merged_id,id,'merged') for id in members]
         if len(members)<2:continue
         live.append(record)
-        if record.decision=='chosen':chosen.append((record.chosen_id,next(id for id in members if id!=record.chosen_id)))
-    while silent:=[(winner,loser) for winner,loser in chosen if start[winner] is None and winner not in gone
-                   and all(winner!=other for _,other in chosen)]:
-        chosen=[pair for pair in chosen if pair not in silent]
-    for winner,loser in chosen:
-        took.setdefault(winner,[]).append(loser);gone.setdefault(loser,'chosen')
+        if record.decision=='chosen':
+            taken.append((record.chosen_id,next(id for id in members if id!=record.chosen_id),'chosen'))
+    taken=_effective(taken,undone,start)
+    winners={winner for winner,_,_ in taken}
+    holder={e.id:card.id for card in group for e in card.entries}
+    def twins(id):
+        entry=entries[id]
+        return [e.id for e in entries.values() if holder[e.id]!=holder[id] and e.aspect==entry.aspect
+                and norm(e.text)==norm(entry.text) and e.id not in winners]
+    gone=dict(undone);took={}   # took: entry id -> the entries it took out
+    for winner,loser,why in taken:
+        for id in (loser,*twins(loser)):
+            took.setdefault(winner,[]).append(id);gone.setdefault(id,why)
     held_from=dict(start)
     for id in took:
         reached=[];queue=[id]
@@ -240,17 +248,35 @@ def standing(cards: Mapping[str,'StoryLocation'], card_id: str, positions: Mappi
             if at in reached:continue
             reached.append(at);queue+=took.get(at,())
         held_from[id]=min((start[at] for at in reached if start[at] is not None),default=None)
-    until={};held=set();pairs={}
+    until={};after={};waits=[];pairs={};first=set()
     for record in live:
         if any(id in gone or held_from[id] is None for id in record.entry_ids):continue
         older,newer=sorted(record.entry_ids,key=lambda id:(held_from[id],from_prose(entries[id],positions),id))
-        pairs[record.id]=(older,newer)
+        pairs[record.id]=(older,newer);at=held_from[newer]
+        before=[id for id in (older,*twins(older)) if id==older or (held_from[id] is not None and held_from[id]<at)]
+        if record.decision in ('open','since'):first.update(before)
         if record.decision=='since' or (record.decision=='open' and entries[older].origin=='imported'
                                         and from_prose(entries[newer],positions)):
-            until[older]=min(until.get(older,held_from[newer]),held_from[newer])
-        elif record.decision=='open' and record.aspect in SINGLE_ASPECTS:held.add(newer)
-    return Standing({id:at for id,at in held_from.items() if at is not None and at!=start[id]},gone,until,held,pairs,
-                    {record.id:record for record in records})
+            for id in before:
+                if at<until.get(id,at+1):until[id]=at;after[id]=newer
+        elif record.decision=='open' and record.aspect in SINGLE_ASPECTS:waits.append((older,newer))
+    held={id for older,newer in waits if until.get(older,held_from[newer]+1)>held_from[newer] for id in (newer,*twins(newer))}
+    return Standing({id:at for id,at in held_from.items() if at is not None and at!=start[id]},gone,until,after,held,pairs,
+                    {record.id:record for record in records},first)
+
+
+def _effective(taken: list[tuple[str,str,str]], undone: Mapping[str,str], start: Mapping[str,int | None]) -> list[tuple[str,str,str]]:
+    """The (winner, loser, why) that hold: without a chosen winner in force nowhere (its scene in the trash, and nothing
+    took it out), then without those of a circle, where no loser has an entry above it that stays."""
+    while True:
+        lost={loser for _,loser,_ in taken}
+        silent=[t for t in taken if t[2]=='chosen' and start[t[0]] is None and t[0] not in undone and t[0] not in lost]
+        if not silent:break
+        taken=[t for t in taken if t not in silent]
+    settled=set();reach={winner for winner,_,_ in taken if winner not in lost}
+    while reach:
+        reach={loser for winner,loser,_ in taken if winner in reach}-settled;settled|=reach
+    return [t for t in taken if t[1] in settled]
 
 
 def holds_from(entry: LocationEntry, stands: Standing, positions: Mapping[str,int]) -> int | None:
@@ -296,7 +322,7 @@ def without_records(cards: Sequence['StoryLocation'], gone: set[str]) -> set[str
 def counted_entries(cards: Mapping[str,'StoryLocation'], card_id: str, stands: Standing) -> dict[str,list[LocationEntry]]:
     """The entries of each card of the group that merged cards may disagree on: without those taken out, and without the
     older one of an open or `since` contradiction, which the author is asked about or has dated already."""
-    settled=set(stands.gone)|{pair[0] for key,pair in stands.pairs.items() if stands.records[key].decision in ('open','since')}
+    settled=set(stands.gone)|stands.older
     return {gid:[e for e in cards[gid].entries if e.id not in settled] for gid in merge_group(cards,card_id) if gid in cards}
 
 
@@ -328,26 +354,30 @@ def current_entries(cards: Mapping[str,'StoryLocation'], card_ids: Sequence[str]
     for cid in card_ids:
         group=merge_group(cards,cid);split=merge_disagreements(cards,cid,positions);stands=standing(cards,cid,positions)
         every=[]   # (aspect index, anchor, entry id, entry, card id); anchors of trashed scenes are left out
+        ended=lambda f:stands.until.get(f[2],position+1)<=position
         for gid in group:
             for entry in (cards[gid].entries if gid in cards else ()):
-                if entry.id in stands.gone or entry.id in stands.held or stands.until.get(entry.id,position+1)<=position:continue
+                if entry.id in stands.gone or entry.id in stands.held:continue
                 anchor=holds_from(entry,stands,positions)
                 if anchor is not None:every.append((ASPECTS.index(entry.aspect),anchor,entry.id,entry,gid))
         every.sort(key=lambda f:f[:3])
         found=[f for f in every if f[1]<=position]
-        kept=[f for f in found if ASPECTS[f[0]] not in SINGLE_ASPECTS]
+        kept=[f for f in found if ASPECTS[f[0]] not in SINGLE_ASPECTS and not ended(f)]
+        def now(f):   # the entry in force in place of `f`: what the author's decision or the prose put after it
+            while f is not None and ended(f):f=next((x for x in every if x[2]==stands.after[f[2]]),None)
+            return [] if f is None else [f]
         for aspect in SINGLE_ASPECTS:
             items=[f for f in found if ASPECTS[f[0]]==aspect]
             if aspect not in split:
-                if items:kept.append(items[-1])
+                kept+=[f for f in items if not ended(f)][-1:]
                 continue
             own_card=any(f[4]==cid and ASPECTS[f[0]]==aspect for f in every)
             if own_card:
                 own=[f for f in items if f[4]==cid]
-                if own:kept.append(own[-1])
+                if own:kept+=now(([f for f in own if not ended(f)] or own)[-1])
                 continue
             earliest=next((f for f in every if ASPECTS[f[0]]==aspect),None)
-            if earliest is not None and earliest[1]<=position:kept.append(earliest)
+            if earliest is not None and earliest[1]<=position:kept+=now(earliest)
         kept.sort(key=lambda f:f[:3])
         result[cid]=[f[3] for f in kept]
     return result

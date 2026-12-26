@@ -105,7 +105,7 @@ def merge_items(cards: Mapping[str,'StoryLocation'], items, positions: Mapping[s
             given=source[0] if source else None
             same=[(e,holder) for e,holder in existing+[(e,card_id) for e in added] if e.aspect==aspect]
             if any(e.id in stands.gone and norm(e.text)==norm(text) for e,_ in same):repeats+=1;continue
-            same=[(e,holder) for e,holder in same if e.id not in stands.gone]
+            same=[(e,holder) for e,holder in same if e.id not in stands.gone and (e.id not in stands.held or norm(e.text)==norm(text))]
             against=None
             if positions is not None and aspect in SINGLE_ASPECTS:
                 against=_earliest(same,card_id,stands,positions)

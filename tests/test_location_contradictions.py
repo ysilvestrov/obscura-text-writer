@@ -44,7 +44,10 @@ def test_an_impossible_record_is_refused(change):
 
 @pytest.mark.req('LOCATION-ENTRIES')
 def test_a_card_without_records_and_a_plain_record_keep_a_short_payload():
-    assert 'contradictions' not in card([given('a','стіл')]).model_dump_json()
+    assert card([given('a','стіл')]).model_dump(mode='json')=={
+        'id':'c','story_id':'s','path':'c','key':'c','parent_id':None,'merged_into':None,'description':'','created_at':'t',
+        'entries':[{'id':'a','aspect':'furniture','text':'стіл','availability':'timeless','available_from_scene_id':None,
+                    'origin':'imported'}]}
     assert pair('a','b').model_dump(mode='json')=={
         'id':'k1','aspect':'furniture','entry_ids':['a','b'],'by':'model','decision':'open'}
 
@@ -181,16 +184,69 @@ def test_another_aspect_leaves_the_record_silent():
 
 
 @pytest.mark.req('LOCATION-ENTRIES')
-@pytest.mark.parametrize('decision,found',[('open',set()),('since',set()),('chosen',set())])
-def test_a_decided_floor_is_no_merge_disagreement(decision,found):
-    chosen={'chosen_id':'n'} if decision=='chosen' else {}
+@pytest.mark.parametrize('decision,chosen',[('open',{}),('since',{}),('chosen',{'chosen_id':'n'})])
+def test_a_decided_floor_is_no_merge_disagreement(decision,chosen):
     cards={'c':card([TILE],[pair('a','n',decision,**FLOOR,**chosen)]),'d':card([WOOD],id='d',merged_into='c')}
-    assert merge_disagreements(cards,'c',POSITIONS)==found
+    assert merge_disagreements(cards,'c',POSITIONS)==set()
     assert merge_disagreements({**cards,'c':card([TILE])},'c',POSITIONS)=={'floor'}
 
 
 @pytest.mark.req('LOCATION-ENTRIES')
-@pytest.mark.parametrize('decision,known',[('open',{'a','n'}),('since',set()),('both',set()),('chosen',{'a'})])
-def test_texts_already_decided(decision,known):
-    chosen={'chosen_id':'n'} if decision=='chosen' else {}
+@pytest.mark.parametrize('decision,chosen,known',[
+    ('open',{},{'a','n'}),('since',{},set()),('both',{},set()),('chosen',{'chosen_id':'n'},{'a'})])
+def test_texts_already_decided(decision,chosen,known):
     assert decided_entries(standing({'c':card([A,N],[pair('a','n',decision,**chosen)])},'c',POSITIONS))==known
+
+
+def floor(id,text,scene=None):
+    return said(id,text,scene,**FLOOR) if scene else given(id,text,**FLOOR)
+
+
+def over(winner,loser,id):
+    return pair(winner,loser,'chosen',id=id,chosen_id=winner,**FLOOR)
+
+
+@pytest.mark.req('LOCATION-ENTRIES')
+def test_choices_in_a_circle_leave_one_text_in_force():
+    """Each choice was made while only two of the cards were merged."""
+    cards=[card([floor('a','плитка')],[over('a','b','k1')]),card([floor('b','дошки')],[over('b','x','k2')],id='d',merged_into='c'),
+           card([floor('x','килим')],[over('x','a','k3')],id='e',merged_into='c')]
+    assert shown(*cards)==[['a']]*5
+    assert standing({c.id:c for c in cards},'c',POSITIONS).gone=={}
+
+
+@pytest.mark.req('LOCATION-ENTRIES')
+@pytest.mark.parametrize('decision',['open','since'])
+def test_the_newer_one_takes_the_place_of_the_older_on_merged_cards_that_disagree(decision):
+    record=[pair('a','n',decision,**FLOOR)]
+    others=[card([WOOD],id='d',merged_into='c'),card([floor('x','килим')],id='e',merged_into='c')]
+    assert shown(card([TILE],record),*others)==[['a'],['a'],['a'],['n'],['n']]
+    assert shown(card([]),card([TILE],record,id='b',merged_into='c'),*others)==[['a'],['a'],['a'],['n'],['n']]
+
+
+@pytest.mark.req('LOCATION-ENTRIES')
+def test_the_text_not_chosen_is_out_on_every_merged_card():
+    twin=card([given('a2','Круглий стіл.')],id='d',merged_into='c')
+    assert shown(card([A,N],[pair('a','n','chosen',chosen_id='n')]),twin)==[['n']]*5
+    assert shown(card([A,N],[pair('a','n','since')]),twin)==[['a','a2'],['a','a2'],['a','a2'],['n'],['n']]
+
+
+@pytest.mark.req('LOCATION-ENTRIES')
+def test_the_older_text_said_again_later_is_not_ended_by_the_change():
+    back=card([said('z','круглий стіл','s4')],id='d',merged_into='c')
+    assert shown(card([A,N],[pair('a','n','since')]),back)==[['a'],['a'],['a'],['n'],['n','z']]
+
+
+@pytest.mark.req('LOCATION-ENTRIES')
+@pytest.mark.parametrize('decision,chosen,first',[('open',{},['a']),('since',{},['a']),('chosen',{'chosen_id':'n'},['n'])])
+def test_a_record_does_not_make_equal_histories_disagree(decision,chosen,first):
+    twin=card([floor('a2','плитка'),floor('n2','дошки','s3')],id='d',merged_into='c')
+    cards=[card([TILE,WOOD],[pair('a','n',decision,**FLOOR,**chosen)]),twin]
+    assert merge_disagreements({c.id:c for c in cards},'c',POSITIONS)==set()
+
+
+@pytest.mark.req('LOCATION-ENTRIES')
+def test_a_floor_waits_only_for_one_still_in_force():
+    first=given('a','плитка',origin='author',**FLOOR)
+    records=[pair('a','x','since',**FLOOR),pair('x','n','since',id='k2',**FLOOR),pair('a','n',id='k3',**FLOOR)]
+    assert shown(card([first,floor('x','килим','s2'),WOOD],records))==[['a'],['a'],['x'],['n'],['n']]

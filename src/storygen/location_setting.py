@@ -199,8 +199,8 @@ def leave_places(cards: Sequence['StoryLocation'], scene_id: str, positions: Map
     left=[card for card in cards if canonical(merged,card.id) not in kept]
     retraction=_retract(left,scene_id,positions,('memory','model'),_chosen(cards))
     reopened=_reopened(retraction.cards,retraction.emptied,retraction.withdrawn,scene_id,watchers)
-    changed={card.id:card for card in _purge(retraction.cards,retraction.emptied,retraction.withdrawn)}
-    return [changed.get(card.id,card) for card in cards],reopened
+    changed={card.id:card for card in retraction.cards}   # a record of a split card may name an entry that goes
+    return _purge([changed.get(card.id) or card.model_copy() for card in cards],retraction.emptied,retraction.withdrawn),reopened
 
 
 def live_conflicts(cards: Sequence['StoryLocation'], positions: Mapping[str,int], says: Callable[[str,str],bool], *,
@@ -384,7 +384,8 @@ def _apply(retraction: _Retraction, scene_id, positions, texts, places, refs, it
             seen=_against(*_reading(view,card_id,item.aspect,positions,position))
             hidden=[e for gid in merge_group(state,card_id) for e in state[gid].entries
                     if e.id in pending and e.aspect==item.aspect]
-            whole,taken=next(((e,taken) for e in ([] if seen is None else [seen])+hidden
+            whole,taken=next(((e,taken) for e in ([] if seen is None else [seen])+hidden+[
+                                  e for e,_ in group if e.id in known_ids and e.aspect==item.aspect and e is not seen]
                               for taken in [_whole(e,said,decided)] if taken),(None,()))
             if whole is not None:
                 pending.discard(whole.id);settled.update(parts[n] for n in taken)
@@ -399,15 +400,16 @@ def _apply(retraction: _Retraction, scene_id, positions, texts, places, refs, it
             (e for e,_ in group if e.aspect==item.aspect and norm(e.text)==norm(text)
              and _repeatable(e,now,stands,positions,position,reading[1])),None) or next(
             (e for e,_ in group if e.id in known_ids and e.aspect==item.aspect and norm(e.text)==norm(text)),None)
-        if same is not None:
+        revived=next((e for gid in merge_group(state,card_id) for e in state[gid].entries
+                      if e.id in pending and e.aspect==item.aspect and norm(e.text)==norm(text)),None)
+        # Its own entry comes back rather than one a later scene gave (the older text again after a change).
+        if same is not None and (revived is None or same.id in now or same.id==target):
             repeats+=1
             stage=next((n for n,s in enumerate(same.sources) if s.scene_id==scene_id and s.by=='memory'),None)
             if origin=='model' and same.origin in ('model','memory') and stage is not None:
                 same.sources[stage]=source   # the pass takes over the stage's source of this scene (design §4.2)
             else:_add_source(same,source,slots,positions)
             continue
-        revived=next((e for gid in merge_group(state,card_id) for e in state[gid].entries
-                      if e.id in pending and e.aspect==item.aspect and norm(e.text)==norm(text)),None)
         if revived is not None:
             pending.discard(revived.id);repeats+=1
             _add_source(revived,source,slots,positions)
@@ -459,12 +461,14 @@ def propose_item(cards: Sequence['StoryLocation'], scene_id: str, positions: Map
     """`propose_setting` for one item of the pass on the card `card_id` (`same_as` an entry id or None), with the kind of
     decision it gave: 'added', 'repeat', 'conflict', 'over_cap' or 'dropped' (design §5: the proposal and its acceptance
     feed the items one by one and keep the cards of a decision they take). Only the merge group of the card is given to
-    the rule (it reads no other card), so one call does not copy the whole book; `outcome.cards` is every card again,
+    the rule, and the cards with the other entry of its contradictions (after a split), so one call does not copy the whole book; `outcome.cards` is every card again,
     in the given order. A card not among `cards` drops the item."""
     item=PlaceItem(place='l',aspect=aspect,text=text,quote=quote,same_as=None if same_as is None else 'e',scene=scene_id,
                    source=source)
     by_id={card.id:card for card in cards}
     group=set(merge_group(by_id,canonical({card.id:card.merged_into for card in cards},card_id))) if card_id in by_id else set()
+    named={id for gid in group for c in by_id[gid].contradictions for id in c.entry_ids}
+    group|={card.id for card in cards for e in card.entries if e.id in named}
     outcome=propose_setting([card for card in cards if card.id in group],scene_id,positions,texts,{'l':card_id},
                             {} if same_as is None else {'e':same_as},[item],new_id)
     changed={card.id:card for card in outcome.cards}

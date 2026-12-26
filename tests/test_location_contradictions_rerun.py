@@ -2,7 +2,7 @@
 import pytest
 
 from storygen.location_entries import EntrySource, LocationEntry, SOURCES_PER_ENTRY
-from storygen.location_setting import SettingItem, apply_setting, leave_places, rerun_setting
+from storygen.location_setting import SettingItem, apply_setting, leave_places, propose_item, rerun_setting
 from tests.test_location_contradictions import FLOOR, POSITIONS, card, given, pair, said
 
 A,N=given('a','круглий стіл'),said('n','вузький стіл','s3')
@@ -111,3 +111,38 @@ def test_a_repeat_over_the_source_limit_writes_nothing():
     full=N.model_copy(update={'sources':[EntrySource(scene_id=f'x{n}',quote='q') for n in range(SOURCES_PER_ENTRY)]})
     cards=[card([A,full],[pair('a','n','chosen',chosen_id='a')])]
     assert apply(cards,'s4',item('вузький стіл')).cards==cards
+
+
+@pytest.mark.req('LOCATION-ENTRIES')
+def test_the_older_text_said_again_later_does_not_take_the_rerun_of_its_first_scene():
+    first=said('a','круглий стіл','s1')
+    cards=apply([card([first,N],[pair('a','n','since')])],'s4',item('круглий стіл')).cards
+    assert [(e.id,e.available_from_scene_id) for e in cards[0].entries]==[('a','s1'),('n','s3'),('le_new','s4')]
+    assert rerun(cards,'s1',item('круглий стіл')).cards==cards
+
+
+@pytest.mark.req('LOCATION-ENTRIES')
+@pytest.mark.parametrize('decision,more',DECISIONS[:2])
+def test_a_floor_said_in_parts_is_a_repeat_after_the_decision(decision,more):
+    whole=LocationEntry(id='n',aspect='floor',text='дошки; камінь',availability='from_scene',available_from_scene_id='s3',
+                        origin='memory',sources=[EntrySource(scene_id='s3',quote='дошки'),EntrySource(scene_id='s4',quote='дошки; камінь')])
+    cards=[card([given('a','плитка',origin='author',**FLOOR),whole],[pair('a','n',decision,**FLOOR,**more)])]
+    outcome=rerun(cards,'s3',item('дошки','floor'),item('камінь','floor'))
+    assert (outcome.cards,outcome.added,outcome.conflicts)==(cards,0,0)
+
+
+@pytest.mark.req('LOCATION-ENTRIES')
+def test_the_pass_reads_a_split_merge_as_the_scenes_do():
+    joined=given('m','плитка; дошки',origin='author',**FLOOR)
+    cards=[card([TILE,joined],[pair('a','n','merged',merged_id='m',**FLOOR)]),card([WOOD],id='d')]
+    kind,outcome=propose_item(cards,'s4',POSITIONS,{'prose':'камінь','plan':''},'c','floor','камінь','камінь','prose',None,
+                              lambda prefix:prefix+'new')
+    assert (kind,[(c.entry_id,c.text) for c in outcome.cards[0].conflicts])==('conflict',[('a','камінь')])
+    assert [c.id for c in outcome.cards]==['c','d']
+
+
+@pytest.mark.req('LOCATION-ENTRIES')
+def test_an_entry_that_leaves_takes_its_record_from_a_card_it_was_split_from():
+    cards=[card([A],[pair('a','n')]),card([N],id='d')]
+    assert leave_places(cards,'s3',POSITIONS,{'c'},watchers={})==([card([A]),card([],id='d')],[])
+    assert cards[0].contradictions==[pair('a','n')]
