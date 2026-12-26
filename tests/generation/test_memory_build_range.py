@@ -126,8 +126,8 @@ def test_written_range_passes_over_a_scene_in_the_trash(tmp_path):
     from storygen.generation.memory_build import written_range
     repo, story, scenes = written_book(tmp_path, ['Перша.', '', 'Третя.'])
     view = repo.context_view(story.id)
-    listed = [s.model_copy(update={'trashed_at': '2026-12-26T00:00:00+00:00'}) if s.id == scenes[1].id else s
-              for s in view.list_scenes(story.id)]
+    first, second, third = view.list_scenes(story.id)
+    listed = [first, second.model_copy(update={'trashed_at': '2026-12-26T00:00:00+00:00'}), third]
     assert written_range(view, listed, listed[0]) == {'until_scene_id': scenes[2].id, 'first': 1, 'last': 3,
                                                       'stops_before': None, 'later_written': 0}
 
