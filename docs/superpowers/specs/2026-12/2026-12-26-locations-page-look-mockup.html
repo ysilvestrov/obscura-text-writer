@@ -1,0 +1,321 @@
+<!doctype html>
+<html lang="uk">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Мокап: Локації</title>
+<style>
+/* Токени й базові правила — з app.css (світла тема). */
+:root{color-scheme:light;--bg-app:#F7F4EF;--bg-surface:#FFFFFF;--bg-subtle:#EFECE6;--accent-primary:#6B1D2F;--accent-hover:#521523;--accent-soft:#F2E6E8;--accent-text:#6B1D2F;--text-primary:#1C1917;--text-secondary:#57534E;--border-color:#E5E0D8;--success:#31634C;--error:#A12E36;--warning:#86520D;--warning-soft:#FCF3E9;--warning-border:#F2CFA8;--notice-text:#FFFFFF;--radius-control:6px;--radius-panel:12px;--font-body:'Segoe UI',system-ui,sans-serif;--font-writing:Georgia,'Times New Roman',serif}
+*{box-sizing:border-box;scrollbar-width:thin}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg-app);color:var(--text-primary);font:15px/1.6 var(--font-body)}
+body:has(dialog[open]){overflow:hidden}
+a{color:var(--accent-text);text-underline-offset:4px}
+:focus-visible{outline:2px solid var(--accent-text);outline-offset:3px}
+button{display:inline-flex;align-items:center;justify-content:center;min-height:42px;padding:9px 15px;border:1px solid var(--accent-primary);border-radius:var(--radius-control);background:var(--accent-primary);color:var(--notice-text);font:600 14px/1.5 var(--font-body);cursor:pointer}
+button:hover{background:var(--accent-hover);border-color:var(--accent-hover)}
+button:disabled{opacity:.48;cursor:not-allowed}
+.secondary{background:var(--bg-surface);color:var(--text-secondary);border-color:var(--border-color)}
+.secondary:hover{color:var(--accent-text);background:var(--accent-soft);border-color:var(--accent-text)}
+.quiet{padding-inline:12px;background:transparent;border-color:transparent;color:var(--accent-text)}
+.quiet:hover{background:var(--accent-soft);border-color:transparent}
+.quiet.dim{color:var(--text-secondary)}
+.quiet.dim:hover{color:var(--error)}
+input,select{min-width:0;min-height:42px;padding:9px 12px;border:1px solid var(--border-color);border-radius:var(--radius-control);background:var(--bg-surface);color:var(--text-primary);font:inherit;accent-color:var(--accent-primary)}
+input[type=checkbox]{width:18px;height:18px;min-height:0;margin:0;flex:none}
+input::placeholder{color:var(--text-secondary);opacity:1}
+h1,h2{margin:0;font-family:var(--font-writing);font-weight:400;line-height:1.25;overflow-wrap:anywhere}
+h1{font-size:clamp(27px,3vw,38px);letter-spacing:-.02em}
+h2{font-size:25px}
+h3{margin:0;font-size:15px;font-weight:650}
+p{margin:0}
+.muted{color:var(--text-secondary)}
+.small{font-size:13px}
+.badge{display:inline-block;padding:3px 7px;border-radius:4px;background:var(--bg-subtle);color:var(--text-secondary);font:400 12px/1.4 var(--font-body);white-space:nowrap}
+.actions{display:flex;flex-wrap:wrap;gap:8px}
+
+.topbar{min-height:64px;display:flex;align-items:center;justify-content:space-between;gap:16px;padding:12px 32px;border-bottom:1px solid var(--border-color)}
+.brand{font:700 25px/1.2 var(--font-writing)}
+.page{width:min(1440px,100%);margin-inline:auto;padding:28px clamp(16px,3vw,48px) 80px}
+.head{margin:20px 0 24px}
+.head p{margin-top:6px;font:19px/1.4 var(--font-writing);color:var(--text-secondary)}
+
+/* Пошук обстановки й пропозиція */
+.tool{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:16px 40px;align-items:center;padding:24px;border-radius:var(--radius-panel);background:var(--bg-subtle)}
+.tool h2{margin-bottom:6px;font-size:20px}
+.tool p{max-width:80ch}
+.ready{grid-column:1/-1;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px 24px;padding-top:16px;border-top:1px solid var(--border-color)}
+
+/* Панель дій */
+.bar{position:sticky;top:0;z-index:2;display:flex;flex-wrap:wrap;align-items:center;gap:8px 20px;margin:20px 0;padding-block:12px;border-bottom:1px solid var(--border-color);background:var(--bg-app)}
+.bar input[type=search]{flex:0 1 300px}
+.check{display:flex;align-items:center;gap:10px;min-height:42px;font-size:14px;cursor:pointer}
+.bar #dups{margin-left:auto}
+
+/* Дерево й картка */
+.split{display:grid;grid-template-columns:300px minmax(0,1fr);gap:32px;align-items:start}
+.tree{position:sticky;top:84px;max-height:calc(100vh - 104px);overflow:auto;padding:3px}
+.tree h2{margin:18px 0 6px 12px;font:600 13px/1.4 var(--font-body);color:var(--text-secondary)}
+.tree h2:first-child{margin-top:0}
+.tree ul{list-style:none;margin:0;padding:0}
+.tree ul ul{margin-left:18px;border-left:1px solid var(--border-color)}
+.node{justify-content:flex-start;gap:8px;width:100%;padding:8px 12px;border:0;border-radius:var(--radius-control);background:transparent;color:var(--text-primary);font-weight:400;font-size:14px;text-align:left}
+.node:hover{background:var(--bg-subtle);color:var(--text-primary)}
+.node[aria-current=true]{background:var(--accent-soft);color:var(--accent-text);font-weight:600}
+.node>span:first-child{flex:1;min-width:0;overflow-wrap:anywhere}
+.node .need{flex:none;padding:2px 7px;border-radius:4px;background:var(--warning-soft);border:1px solid var(--warning-border);color:var(--warning);font:600 12px/1.4 var(--font-body)}
+.node.context{color:var(--text-secondary)}
+
+.place{padding:28px;border:1px solid var(--border-color);border-radius:var(--radius-panel);background:var(--bg-surface)}
+.crumbs{display:flex;flex-wrap:wrap;align-items:center;gap:0 6px;margin-bottom:2px;font-size:14px;color:var(--text-secondary)}
+.crumbs button{min-height:32px;padding:4px 0;border:0;background:none;color:var(--accent-text);font-weight:400;text-decoration:underline;text-underline-offset:4px}
+.place>header{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px}
+.facts{display:grid;gap:4px;margin:12px 0 0;color:var(--text-secondary)}
+.facts a{margin-right:12px}
+.facts .quiet{min-height:32px;padding:3px 8px}
+
+.notice{margin-top:20px;padding:18px 20px;border:1px solid var(--warning-border);border-radius:var(--radius-control);background:var(--warning-soft)}
+.notice>p{max-width:80ch;margin-top:4px}
+.notice .actions{margin-top:14px}
+.pair{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(260px,100%),1fr));gap:12px 28px;margin-top:14px}
+.pair b{display:block;font-weight:600}
+.join{display:grid;gap:10px;margin-top:14px}
+.join input{width:100%}
+
+.entries{margin:24px 0 0}
+.entry{display:grid;grid-template-columns:130px minmax(0,1fr) auto;gap:0 20px;align-items:start;padding-block:10px;border-top:1px solid var(--border-color)}
+.entry dt{padding-block:3px;color:var(--text-secondary)}
+.entry dd{margin:0;min-width:0;padding-block:3px}
+.entry dd>p{max-width:75ch;overflow-wrap:anywhere}
+.entry .ops{display:flex;margin-right:-12px}
+.src{margin-top:2px;font-size:13px;color:var(--text-secondary)}
+.src q,.quote{font-family:var(--font-writing);font-size:14px;color:var(--text-primary);quotes:"«" "»"}
+.was{display:flex;flex-wrap:wrap;align-items:center;gap:2px 12px;margin-top:8px;padding-top:6px;border-top:1px dashed var(--border-color);font-size:14px;color:var(--text-secondary)}
+.was .quiet{min-height:36px;font-size:13px}
+.empty{margin-top:24px;padding:24px;border:1px dashed var(--border-color);border-radius:var(--radius-control);color:var(--text-secondary)}
+.foot{margin-top:20px;padding-top:20px;border-top:1px solid var(--border-color)}
+
+/* Діалоги */
+dialog{width:min(860px,calc(100vw - 32px));max-height:calc(100vh - 48px);padding:0;border:1px solid var(--border-color);border-radius:var(--radius-panel);background:var(--bg-surface);color:var(--text-primary)}
+dialog[open]{display:flex;flex-direction:column}
+dialog::backdrop{background:rgb(28 25 23/.45)}
+.dhead{padding:24px 28px 18px;border-bottom:1px solid var(--border-color)}
+.dhead p{max-width:75ch;margin-top:6px;color:var(--text-secondary)}
+.dbody{flex:1;overflow:auto;padding:4px 28px 24px}
+.dfoot{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px 24px;padding:16px 28px;border-top:1px solid var(--border-color);background:var(--bg-app)}
+.group{margin-top:22px}
+.group>h3{padding-bottom:8px;border-bottom:1px solid var(--border-color)}
+.item{display:grid;grid-template-columns:18px minmax(0,1fr);gap:4px 14px;padding-block:14px;border-bottom:1px solid var(--border-color)}
+.item>input{margin-top:3px}
+.item>div{min-width:0}
+.item label{cursor:pointer}
+.effect{margin-top:4px;font-size:14px;color:var(--success)}
+.item.off .effect{color:var(--text-secondary)}
+.change{padding-block:16px;border-bottom:1px solid var(--border-color)}
+.change .choose{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;margin-top:12px}
+details>summary{min-height:42px;padding-block:9px;color:var(--text-secondary);cursor:pointer}
+details li{margin-block:4px}
+.dup{padding-block:20px;border-bottom:1px solid var(--border-color)}
+.dup .why{margin-bottom:10px}
+.dup .keep{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;margin-top:14px}
+.dup .keep select{max-width:100%}
+.toast{position:fixed;bottom:24px;left:50%;z-index:9;transform:translateX(-50%);max-width:calc(100vw - 32px);padding:12px 22px;border-radius:8px;background:var(--success);color:var(--notice-text)}
+@media (max-width:860px){
+  .topbar{padding-inline:16px}
+  .tool{grid-template-columns:minmax(0,1fr)}
+  .bar{position:static}
+  .bar input[type=search]{flex:1 1 100%}
+  .bar #dups{margin-left:0}
+  .split{grid-template-columns:minmax(0,1fr);gap:20px}
+  .tree{position:static;max-height:270px;padding-bottom:12px;border-bottom:1px solid var(--border-color)}
+  .place{padding:20px}
+  .entry{grid-template-columns:minmax(0,1fr)}
+  .entry .ops{margin-left:-12px}
+  .dhead,.dbody,.dfoot{padding-inline:18px}
+}
+</style>
+</head>
+<body>
+<header class="topbar"><span class="brand">Obscura</span><span class="muted small">Мокап · місця й тексти вигадані</span></header>
+<main class="page">
+<a href="#">← Повернутися до твору</a>
+<header class="head"><h1>Локації</h1><p>«Назва твору»</p></header>
+
+<section class="tool" aria-labelledby="tool-h">
+  <div><h2 id="tool-h">Обстановка місць у прозі й плані</h2><p>Архіваріус читає сцени й пропонує, що записати про місця. Без вашої згоди нічого не записується.</p></div>
+  <div class="actions"><button class="secondary" type="button" data-toast="У мокапі запис не запускається">Записати обстановку сцен (2)…</button><button class="secondary" type="button" data-toast="У мокапі пошук не запускається">Шукати обстановку місць…</button></div>
+  <div class="ready" id="ready"><p><b>Є пропозиція пошуку.</b> Нових відомостей: 2, змін: 2</p><button type="button" id="open-prop">Переглянути пропозицію</button></div>
+</section>
+
+<div class="bar">
+  <input id="find" type="search" placeholder="Знайти місце або відомість" aria-label="Знайти місце або відомість">
+  <label class="check"><input type="checkbox" id="only"><span id="only-t"></span></label>
+  <label class="check"><input type="checkbox" id="old"><span id="old-t"></span></label>
+  <button type="button" class="secondary" id="dups"></button>
+</div>
+
+<div class="split"><nav class="tree" id="tree" aria-label="Місця"></nav><div id="card"></div></div>
+</main>
+
+<dialog id="dprop" aria-labelledby="dprop-h">
+  <div class="dhead"><h2 id="dprop-h">Пропозиція пошуку</h2><p>Позначене запишеться в картки місць. Белетрист побачить це, коли писатиме або переписуватиме сцени. Уже написаний текст не зміниться.</p></div>
+  <div class="dbody" id="prop"></div>
+  <div class="dfoot"><p id="sum" role="status"></p><div class="actions"><button type="button" class="secondary" data-close>Закрити</button><button type="button" id="apply">Записати</button></div></div>
+</dialog>
+<dialog id="ddup" aria-labelledby="ddup-h">
+  <div class="dhead"><h2 id="ddup-h">Можливі дублікати</h2><p>Після злиття всі сцени обох місць отримують спільну обстановку. Злиття можна скасувати на картці.</p></div>
+  <div class="dbody" id="dupl"></div>
+  <div class="dfoot"><span></span><button type="button" class="secondary" data-close>Закрити</button></div>
+</dialog>
+<div class="toast" id="toast" role="status" hidden></div>
+
+<script>
+const $=s=>document.querySelector(s),esc=s=>String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/"/g,'&quot;');
+const SC={2:'Дощ на набережній',3:'Ключ від люкса',4:'Знайомство',5:'Перший танець',7:'Протяг',8:'Музика вночі',9:'Чай на двох',11:'Після бурі'};
+const scene=n=>`<a href="#" data-toast="Відкриється сцена ${n}">${n}. ${SC[n]}</a>`;
+// Джерела відомості: prose — сцена й цитата; file — назва файлу; book — попередня книга; author — вписано вручну.
+const FILE={k:'file',n:'місця.md'},BOOK={k:'book',n:'Перша книга'},ME={k:'author'};
+const P=(n,q)=>({k:'prose',n,q});
+const srcName=s=>s.k==='prose'?`проза, сцена ${scene(s.n)}`:s.k==='file'?`файл ${s.n}`:s.k==='book'?`з книги «${s.n}»`:'вписали ви';
+const E=(a,t,s,x={})=>({a,t,s,from:s.k==='prose'?s.n:0,...x});
+let places=[
+ {id:'hotel',n:'Готель «Берег»',sc:[],e:[E('Освітлення','лампи під зеленими абажурами в коридорах',FILE)]},
+ {id:'suite',p:'hotel',n:'Люкс',sc:[3,11],merged:['Готельний люкс'],e:[E('Підлога','дубові дошки з вовняною доріжкою',FILE),E('Планування','спальня, кабінет-ніша й гардеробна',FILE),E('Меблі','ліжко з балдахіном, туалетний столик',FILE)],
+  need:{type:'merge',a:'Підлога',x:['дубові дошки з вовняною доріжкою',FILE],y:['рипуча підлога',P(11,'підлога рипнула під ногами')]}},
+ {id:'hall',p:'hotel',n:'Хол',sc:[2,3],e:[E('Підлога','чорно-біла плитка',P(2,'її кроки лунали по чорно-білій плитці'))]},
+ {id:'house',n:'Старий дім',sc:[4],e:[E('Запах і звук','пахне сухим деревом і яблуками',BOOK)]},
+ {id:'living',p:'house',n:'Вітальня',sc:[4,7,9],e:[E('Стіни','свіжа біла фарба',P(7,'стіни, які щойно пофарбували в біле'),{was:{t:'зелені шпалери',s:BOOK}}),E('Меблі','піаніно біля стіни',BOOK),E('Вікна','два високі вікна на сад',P(4,'за двома високими вікнами темнів сад'))]},
+ {id:'kitchen',p:'house',n:'Кухня',sc:[9],e:[E('Підлога','кам’яні плити',ME),E('Меблі','довгий стіл на вісьмох',BOOK)],
+  need:{type:'mine',a:'Підлога',x:['кам’яні плити',ME],y:['дощата підлога',P(9,'дошки рипнули під його вагою')]}},
+ {id:'ball',p:'house',n:'Бальна зала',sc:[5,8],e:[E('Освітлення','дві люстри',P(5,'обидві люстри спалахнули разом'))]},
+ {id:'house2',n:'Старий дім на узвозі',sc:[],e:[E('Планування','два поверхи й мансарда',FILE)],twin:'house'},
+ {id:'ball2',p:'house2',n:'Бальна зала',sc:[],e:[E('Підлога','світлий паркет ялинкою',FILE),E('Стеля','ліпнина з виноградом',FILE),E('Двері','подвійні, з мідними ручками',FILE)],twin:'ball'},
+ {id:'shop',n:'Майстерня',sc:[8],e:[E('Меблі','верстак уздовж вікна',BOOK),E('Запах і звук','клей і стара шкіра',BOOK)]},
+ {id:'station',n:'Вокзал',old:1,sc:[],e:[E('Стеля','скляне склепіння',BOOK)]},
+ {id:'flat',n:'Квартира Павла',old:1,sc:[],e:[E('Меблі','розкладне ліжко й один стілець',BOOK)]},
+ {id:'corr',p:'flat',n:'Коридор',old:1,sc:[],e:[]},
+];
+let dups=[
+ {a:'ball2',b:'ball',lost:1},
+ {a:'house2',b:'house',lost:1},
+];
+let cur='suite',joining=null,done=false;
+const by=id=>places.find(p=>p.id===id),path=p=>p.p&&by(p.p)?path(by(p.p))+' / '+p.n:p.n;
+const twin=p=>p.twin&&by(p.twin)&&dups.some(d=>d.a===p.id)?by(p.twin):null;
+const waits=p=>(p.need?1:0)+(twin(p)?1:0);
+const say=t=>{const n=$('#toast');n.textContent=t;n.hidden=false;clearTimeout(say.t);say.t=setTimeout(()=>n.hidden=true,3200)};
+
+function visible(){
+ const q=$('#find').value.trim().toLowerCase();
+ return places.filter(p=>(q?(path(p)+' '+p.e.map(e=>e.t).join(' ')).toLowerCase().includes(q):!p.old||$('#old').checked)&&(!$('#only').checked||waits(p)));
+}
+function drawTree(){
+ const hit=new Set(visible().map(p=>p.id)),show=new Set(hit);
+ for(const id of hit)for(let p=by(id);p.p;p=by(p.p))show.add(p.p);
+ const list=(parent,old)=>{const kids=places.filter(p=>(p.p||null)===parent&&!!p.old===old&&show.has(p.id));
+  return kids.length?'<ul>'+kids.map(p=>`<li><button type="button" class="node${hit.has(p.id)?'':' context'}" data-go="${p.id}" aria-current="${p.id===cur}"><span>${esc(p.n)}</span>${waits(p)?`<span class="need" title="Чекає на рішення">Рішення: ${waits(p)}</span>`:''}</button>${list(p.id,old)}</li>`).join('')+'</ul>':''};
+ const now=list(null,false),old=list(null,true);
+ $('#tree').innerHTML=(now||old)?(now?'<h2>Місця цієї книги</h2>'+now:'')+(old?'<h2>З попередніх книг, поза планом</h2>'+old:''):'<p class="muted small" style="padding:12px">Немає місць за цим запитом</p>';
+ $('#only-t').textContent=`Лише ті, що чекають на рішення (${places.filter(waits).length})`;
+ $('#old-t').textContent=`Показати місця попередніх книг поза планом (${places.filter(p=>p.old).length})`;
+ $('#dups').textContent=`Можливі дублікати (${dups.length})`;$('#dups').disabled=!dups.length;
+}
+const side=([t,s])=>`<div><b>${esc(t)}</b><span class="src">${srcName(s)}${s.q?`<br><q>${esc(s.q)}</q>`:''}</span></div>`;
+function needBox(p){
+ if(!p.need)return '';
+ const n=p.need,m=n.type==='merge',from=n.y[1].n;
+ const join=joining===p.id?`<div class="join"><label for="jt">Спільний текст, його можна виправити</label><input id="jt" value="${esc(n.x[0]+'; '+n.y[0])}"><div class="actions"><button type="button" data-act="join-save">Зберегти</button><button type="button" class="secondary" data-act="join-no">Скасувати</button></div></div>`
+  :`<div class="actions"><button type="button" data-act="join">Обидва правильні</button><button type="button" class="secondary" data-act="first">${m?'Лишити перший':'Лишити моє'}</button><button type="button" class="secondary" data-act="second">${m?'Лишити другий':`Узяти з прози від сцени ${from}`}</button>${m?'<button type="button" class="quiet" data-act="split">Це різні місця, розділити</button>':''}</div>`;
+ return `<section class="notice"><h3>${n.a}: ${m?'злиті картки кажуть різне':'проза каже інше, ніж вписали ви'}</h3><p>Поки ви не вирішите, Белетрист отримує лише «${esc(n.x[0])}».</p><div class="pair">${side(n.x)}${side(n.y)}</div>${join}</section>`;
+}
+function twinBox(p){
+ const t=twin(p);if(!t)return '';
+ return `<section class="notice"><h3>Опис не доходить до сцен</h3><p>Жодна сцена не веде сюди, тож Белетрист не бачить цих відомостей. Схоже, це те саме місце, що й «${esc(path(t))}», де відбуваються сцени ${t.sc.join(', ')}.</p><div class="actions"><button type="button" data-merge="${p.id}">Злити з «${esc(path(t))}»</button><button type="button" class="secondary" data-differ="${p.id}">Це різні місця</button></div></section>`;
+}
+const row=(e,i)=>`<div class="entry"><dt>${e.a}</dt><dd><p>${esc(e.t)}</p><p class="src">${srcName(e.s)}${e.s.q?` · <q>${esc(e.s.q)}</q>`:''}</p><p class="src">${e.from?`діє від сцени ${e.from}`:'діє з початку книги'}</p>${e.was?`<div class="was"><span>До сцени ${e.from}: ${esc(e.was.t)} (${srcName(e.was.s)})</span><button type="button" class="quiet" data-back="${i}">Повернути попередню</button></div>`:''}</dd><div class="ops"><button type="button" class="quiet" data-toast="Відкриється форма правки" aria-label="Змінити: ${esc(e.t)}">Змінити</button><button type="button" class="quiet dim" data-del="${i}" aria-label="Видалити: ${esc(e.t)}">Видалити</button></div></div>`;
+function drawCard(){
+ const p=by(cur);if(!p){cur=places[0].id;return drawCard()}
+ const up=[];for(let x=p;x.p;x=by(x.p))up.unshift(by(x.p));
+ const kids=places.filter(x=>x.p===p.id);
+ $('#card').innerHTML=`<article class="place">${up.length?`<div class="crumbs">${up.map(x=>`<button type="button" data-go="${x.id}">${esc(x.n)}</button><span>/</span>`).join('')}</div>`:''}
+ <header><h2>${esc(p.n)}</h2>${p.old?'<span class="badge">немає в плані книги</span>':''}</header>
+ <div class="facts"><p>${p.sc.length?'Сцени: '+p.sc.map(scene).join(' '):'Жодна сцена не називає це місце прямо'}</p>
+ ${kids.length?`<p>Усередині: ${kids.map(k=>`<button type="button" class="quiet" data-go="${k.id}">${esc(k.n)}</button>`).join('')}</p>`:''}
+ ${(p.merged||[]).map(n=>`<p>Сюди злито «${esc(n)}» <button type="button" class="quiet" data-act="split">Розділити</button></p>`).join('')}</div>
+ ${needBox(p)}${twinBox(p)}
+ ${p.e.length?`<dl class="entries">${p.e.map(row).join('')}</dl>`:'<p class="empty">Відомостей ще немає. Додайте їх самі або запустіть пошук обстановки.</p>'}
+ <div class="foot actions"><button type="button" class="secondary" data-toast="Відкриється форма відомості">Додати відомість</button><button type="button" class="secondary" data-toast="Відкриється вибір місця">Злити з іншим місцем…</button></div></article>`;
+}
+const draw=()=>{drawTree();drawCard()};
+
+// --- пропозиція пошуку ---
+const adds=[
+ {on:true,pl:'living',e:E('Двері','бічні двері на веранду',P(9,'вийшов бічними дверима на веранду'))},
+ {on:true,pl:'hall',e:E('Меблі','стійка з темного дуба',P(3,'сперся на стійку з темного дуба'))},
+];
+const changes=[
+ {pl:'ball',how:'both',x:['дві люстри',P(5,'обидві люстри спалахнули разом')],y:'свічки в настінних канделябрах',a:'Освітлення',n:8,q:'у канделябрах на стінах догоряли свічки',say:'Схоже на доповнення: одне не заперечує іншого.'},
+ {pl:'shop',how:'replace',x:['верстак уздовж вікна',BOOK],y:'верстак посеред кімнати',a:'Меблі',n:8,q:'верстак тепер стояв посеред кімнати',say:'Схоже на зміну: обидва тексти не можуть бути правдою водночас.'},
+];
+const effect={replace:c=>`Від сцени ${c.n} діятиме нове. До неї лишиться «${c.x[0]}».`,both:c=>`Відомість стане «${c.x[0]}; ${c.y}».`,keep:()=>'Нічого не зміниться, і цей текст більше не пропонуватиметься.'};
+function drawProp(){
+ $('#prop').innerHTML=`<section class="group"><h3>Нові відомості</h3>${adds.map((a,i)=>`<div class="item${a.on?'':' off'}"><input type="checkbox" id="a${i}" data-add="${i}" ${a.on?'checked':''}><div><label for="a${i}"><span class="muted">${esc(path(by(a.pl)))} · ${a.e.a}:</span> <b>${esc(a.e.t)}</b></label><p class="src">${srcName(a.e.s)} · <q>${esc(a.e.s.q)}</q></p><p class="effect">${a.on?`Додасться й діятиме від сцени ${a.e.from}`:'Не додасться й більше не пропонуватиметься'}</p></div></div>`).join('')}</section>
+ <section class="group"><h3>Проза каже інше, ніж картка</h3>${changes.map((c,i)=>`<div class="change"><p class="muted">${esc(path(by(c.pl)))} · ${c.a}</p><div class="pair"><div><span class="small muted">Зараз у картці</span>${side(c.x)}</div><div><span class="small muted">Нове</span>${side([c.y,P(c.n,c.q)])}</div></div><div class="choose"><label for="c${i}">Що зробити</label><select id="c${i}" data-change="${i}"><option value="replace"${c.how==='replace'?' selected':''}>Замінити від сцени ${c.n}</option><option value="both"${c.how==='both'?' selected':''}>Обидва правильні</option><option value="keep"${c.how==='keep'?' selected':''}>Лишити як є</option></select><span class="small muted">${c.say}</span></div><p class="effect">${esc(effect[c.how](c))}</p></div>`).join('')}</section>
+ <details><summary>Не запропоновано, бо нічого не додає (2)</summary><ul class="small"><li>Старий дім / Вітальня, вікна: «вікно». Немає жодної ознаки.</li><li>Готель «Берег» / Хол, підлога: «плитка». Це вже є в картці.</li></ul></details>`;
+ const k=h=>changes.filter(c=>c.how===h).length;
+ $('#sum').textContent=`Додасться: ${adds.filter(a=>a.on).length}. Заміниться: ${k('replace')}. Об’єднається: ${k('both')}. Без змін: ${k('keep')+adds.filter(a=>!a.on).length}.`;
+}
+$('#prop').onchange=e=>{const d=e.target.dataset,id=e.target.id;if(d.add)adds[d.add].on=e.target.checked;if(d.change)changes[d.change].how=e.target.value;drawProp();$('#'+id)?.focus()};
+$('#open-prop').onclick=()=>{drawProp();$('#dprop').showModal()};
+$('#apply').onclick=()=>{
+ for(const a of adds)if(a.on)by(a.pl).e.push(a.e);
+ for(const c of changes){const e=by(c.pl).e.find(e=>e.a===c.a);if(!e||c.how==='keep')continue;
+  if(c.how==='both')e.t+='; '+c.y;else Object.assign(e,{was:{t:e.t,s:e.s},t:c.y,s:P(c.n,c.q),from:c.n})}
+ $('#ready').hidden=true;$('#dprop').close();cur='shop';draw();say('Пропозицію записано');
+};
+
+// --- дублікати ---
+function drawDups(){
+ $('#dupl').innerHTML=dups.length?dups.map(d=>{const a=by(d.a),b=by(d.b);const box=p=>`<div><b>${esc(path(p))}</b><span class="src">${p.sc.length?'Сцени: '+p.sc.map(n=>`${n}. ${SC[n]}`).join(', '):'Немає сцен'}<br>${p.e.map(e=>`${e.a}: ${esc(e.t)}`).join('<br>')}</span></div>`;
+  const kids=places.filter(x=>x.p===a.id&&places.some(y=>y.p===b.id&&y.n===x.n));
+  return `<section class="dup"><h3 class="why">Опис одного місця не доходить до сцен іншого</h3><div class="pair">${box(a)}${box(b)}</div>${kids.length?`<p class="small muted" style="margin-top:12px">Разом зіллються вкладені місця з однаковою назвою: ${kids.map(k=>esc(k.n)).join(', ')}.</p>`:''}<div class="keep"><label for="k${d.a}">Лишити назву</label><select id="k${d.a}"><option>${esc(path(b))}</option><option>${esc(path(a))}</option></select></div><div class="actions" style="margin-top:14px"><button type="button" data-merge="${a.id}">Злити</button><button type="button" class="secondary" data-differ="${a.id}">Це різні місця</button></div></section>`}).join(''):'<p class="empty">Дублікатів не лишилося.</p>';
+}
+$('#dups').onclick=()=>{drawDups();$('#ddup').showModal()};
+function merge(id,name){
+ const a=by(id),d=dups.find(d=>d.a===id),b=by(d.b);
+ for(const k of places.filter(x=>x.p===a.id)){const same=dups.find(x=>x.a===k.id);if(same)merge(k.id);else k.p=b.id}
+ const old=path(a);b.e.push(...a.e);b.merged=[...(b.merged||[]),old];if(name===old){b.merged[b.merged.length-1]=path(b);b.n=a.n}
+ places=places.filter(p=>p.id!==id);dups=dups.filter(x=>x.a!==id);cur=b.id;
+}
+
+document.addEventListener('click',ev=>{
+ const el=ev.target.closest('button,a');if(!el)return;const d=el.dataset,p=by(cur);
+ if(el.matches('a[href="#"]'))ev.preventDefault();
+ if(d.toast)say(d.toast);
+ if('close' in d)el.closest('dialog').close();
+ if(d.go){cur=d.go;joining=null;draw();if(!el.closest('.tree'))$('#card h2').scrollIntoView({block:'nearest'});else $(`.tree [data-go="${d.go}"]`)?.focus()}
+ if(d.merge){const name=$('#k'+d.merge)?.value;merge(d.merge,el.closest('dialog')?name:'');draw();drawDups();say('Місця злито')}
+ if(d.differ){dups=dups.filter(x=>x.a!==d.differ);draw();drawDups();say('Більше не пропонуватимемо цю пару')}
+ if(d.del){p.e.splice(+d.del,1);draw();say('Відомість видалено')}
+ if(d.back){const e=p.e[+d.back];Object.assign(e,{t:e.was.t,s:e.was.s,from:0});delete e.was;draw();say('Попередню відомість повернуто')}
+ if(d.act){
+  const n=p.need,e=n&&p.e.find(e=>e.a===n.a);
+  if(d.act==='join'){joining=p.id;draw();$('#jt').focus();return}
+  if(d.act==='join-no')joining=null;
+  if(d.act==='join-save'){const t=$('#jt').value.trim();if(!t)return;e.t=t;e.s=ME;delete p.need;joining=null;say('Збережено одну спільну відомість')}
+  if(d.act==='first'){delete p.need;say('Лишили перший текст')}
+  if(d.act==='second'){if(n.type==='mine')e.was={t:e.t,s:e.s};Object.assign(e,{t:n.y[0],s:n.y[1],from:n.y[1].n});delete p.need;say('Відомість змінено')}
+  if(d.act==='split'){
+   if(p.id!=='suite'){say('У мокапі розділити можна лише «Люкс»');return}
+   const name=p.merged.pop();if(!p.merged.length)delete p.merged;
+   {places.push({id:'suite2',n:name,sc:[11],e:[E('Підлога','рипуча підлога',P(11,'підлога рипнула під ногами'))]});p.sc=[3];delete p.need}
+   say(`«${name}» знову окреме місце`)}
+  draw();
+ }
+});
+for(const id of ['#find','#only','#old'])$(id).addEventListener('input',()=>{const v=visible();if(v.length&&!v.some(p=>p.id===cur))cur=v[0].id;draw()});
+draw();
+</script>
+</body>
+</html>
