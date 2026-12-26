@@ -206,7 +206,8 @@ def standing(cards: Mapping[str,'StoryLocation'], card_id: str, positions: Mappi
     entries are on cards of different groups (after a split), or are of another aspect now, says nothing.
     Step 1, for the whole book: the entry not chosen, both of a merged text and a merged text that was undone are gone.
     A chosen or merged entry holds from the earliest start among itself and everything it took out, also through others
-    (an anchor in the trash does not count). Step 2: `since` and an `open` one of an imported entry with a newer one of
+    (an anchor in the trash does not count). A chosen entry that is in force nowhere, its own scene in the trash, takes
+    nothing out until the scene is back, and a merged text is undone while one of its two is in another group. Step 2: `since` and an `open` one of an imported entry with a newer one of
     the prose end the older entry where the newer one starts; any other `open` one leaves both, and of a single aspect
     only the older."""
     group=[cards[gid] for gid in merge_group(cards,card_id) if gid in cards]
@@ -214,20 +215,24 @@ def standing(cards: Mapping[str,'StoryLocation'], card_id: str, positions: Mappi
     if not records:return NOTHING_STANDS
     entries={e.id:e for card in group for e in card.entries}
     here=lambda id,record:id in entries and entries[id].aspect==record.aspect
-    live=[];gone={};took={}   # took: entry id -> the entries it took out
+    elsewhere={e.id for card in cards.values() for e in card.entries}-entries.keys()
+    start={id:anchor_position(e,positions) for id,e in entries.items()}
+    live=[];gone={};chosen=[];took={}   # chosen: (winner, loser); took: entry id -> the entries it took out
     for record in records:
         members=[id for id in record.entry_ids if here(id,record)]
         if record.merged_id is not None and here(record.merged_id,record):
-            if record.decision!='merged':gone[record.merged_id]='undone'
+            if record.decision!='merged' or elsewhere.intersection(record.entry_ids):gone[record.merged_id]='undone'
             else:
                 took.setdefault(record.merged_id,[]).extend(members)
                 gone.update((id,'merged') for id in members)
         if len(members)<2:continue
         live.append(record)
-        if record.decision=='chosen':
-            [other]=[id for id in members if id!=record.chosen_id]
-            took.setdefault(record.chosen_id,[]).append(other);gone.setdefault(other,'chosen')
-    start={id:anchor_position(e,positions) for id,e in entries.items()}
+        if record.decision=='chosen':chosen.append((record.chosen_id,next(id for id in members if id!=record.chosen_id)))
+    while silent:=[(winner,loser) for winner,loser in chosen if start[winner] is None and winner not in gone
+                   and all(winner!=other for _,other in chosen)]:
+        chosen=[pair for pair in chosen if pair not in silent]
+    for winner,loser in chosen:
+        took.setdefault(winner,[]).append(loser);gone.setdefault(loser,'chosen')
     held_from=dict(start)
     for id in took:
         reached=[];queue=[id]
@@ -251,6 +256,13 @@ def standing(cards: Mapping[str,'StoryLocation'], card_id: str, positions: Mappi
 def holds_from(entry: LocationEntry, stands: Standing, positions: Mapping[str,int]) -> int | None:
     """`anchor_position`, or the earlier position a decision of the author gave the entry."""
     return stands.start.get(entry.id,anchor_position(entry,positions))
+
+
+def available_from(entry: LocationEntry, stands: Standing, positions: Mapping[str,int]) -> tuple[str,str | None]:
+    """(availability, scene id) the entry holds from: its own, or those a decision of the author gave it."""
+    at=stands.start.get(entry.id)
+    if at is None:return entry.availability,entry.available_from_scene_id
+    return ('timeless',None) if at<0 else ('from_scene',next(id for id,position in positions.items() if position==at))
 
 
 def decided_entries(stands: Standing) -> set[str]:

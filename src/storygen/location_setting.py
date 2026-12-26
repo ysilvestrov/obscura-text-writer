@@ -7,8 +7,8 @@ from pydantic import Field, ValidationError
 
 from .domain import DomainModel
 from .location_entries import (ASPECTS, CONFLICT_SOURCES, ENTRIES_PER_CARD, ENTRY_TEXT_LIMIT, SINGLE_ASPECTS, SOURCES_PER_ENTRY,
-                               EntrySource, LocationConflict, LocationEntry, anchor_position, covers, current_entries, decided_entries,
-                               is_part, merge_group, norm, standing, without_records, words)
+                               EntrySource, LocationConflict, LocationEntry, covers, current_entries, decided_entries,
+                               holds_from, is_part, merge_group, norm, Standing, standing, without_records, words)
 from .locations import canonical
 
 if TYPE_CHECKING:
@@ -297,13 +297,13 @@ def rerun_setting(cards: Sequence['StoryLocation'], scene_id: str, positions: Ma
                   watchers or {},'memory')
 
 
-def _repeatable(entry: LocationEntry, now: set[str], positions: Mapping[str,int], position: int,
+def _repeatable(entry: LocationEntry, now: set[str], stands: Standing, positions: Mapping[str,int], position: int,
                 nearest: LocationEntry | None) -> bool:
     """A same-text entry the item repeats: one current for the scene, or a `model`/`memory` entry anchored later —
     for a single aspect only the nearest later one the scenes read (`nearest`)."""
     if entry.id in now:return True
     if entry.aspect in SINGLE_ASPECTS and (nearest is None or entry.id!=nearest.id):return False
-    anchor=anchor_position(entry,positions)
+    anchor=holds_from(entry,stands,positions)
     return entry.origin in ('model','memory') and anchor is not None and anchor>position
 
 
@@ -313,9 +313,9 @@ def _reading(view: Mapping[str,'StoryLocation'], card_id: str, aspect: str, posi
     origin the scenes read after it (`current_entries` at the next anchor positions, the first other entry)."""
     def at(p):
         return next((e for e in current_entries(view,[card_id],positions,p)[card_id] if e.aspect==aspect),None)
-    current=at(position)
+    current=at(position);stands=standing(view,card_id,positions)
     later=sorted({a for gid in merge_group(view,card_id) for e in view[gid].entries if e.aspect==aspect
-                  for a in [anchor_position(e,positions)] if a is not None and a>position})
+                  for a in [holds_from(e,stands,positions)] if a is not None and a>position})
     nearest=next((e for e in map(at,later) if e is not None and (current is None or e.id!=current.id)),None)
     return current,nearest
 
@@ -373,7 +373,7 @@ def _apply(retraction: _Retraction, scene_id, positions, texts, places, refs, it
         group=[(entry,gid) for gid in merge_group(view,card_id) for entry in view[gid].entries]
         now={e.id for e in current_entries(view,[card_id],positions,position)[card_id]}
         refused={pair for gid in merge_group(state,card_id) for pair in state[gid].declined}
-        known_ids=decided_entries(standing(view,card_id,positions))
+        stands=standing(view,card_id,positions);known_ids=decided_entries(stands)
         known_texts={norm(e.text) for e,_ in group if e.id in known_ids and e.aspect==item.aspect}
         parts=together.pop((card_id,item.aspect),[])
         if len(parts)>1:
@@ -397,7 +397,7 @@ def _apply(retraction: _Retraction, scene_id, positions, texts, places, refs, it
         reading=_reading(view,card_id,item.aspect,positions,position) if item.aspect in SINGLE_ASPECTS else (None,None)
         same=next((e for e,_ in group if e.id==target and e.aspect==item.aspect),None) or next(
             (e for e,_ in group if e.aspect==item.aspect and norm(e.text)==norm(text)
-             and _repeatable(e,now,positions,position,reading[1])),None) or next(
+             and _repeatable(e,now,stands,positions,position,reading[1])),None) or next(
             (e for e,_ in group if e.id in known_ids and e.aspect==item.aspect and norm(e.text)==norm(text)),None)
         if same is not None:
             repeats+=1

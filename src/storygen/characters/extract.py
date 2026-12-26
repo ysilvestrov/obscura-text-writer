@@ -362,17 +362,18 @@ def places_catalogue(state: ExtractState, cards: Mapping[str, 'StoryLocation'], 
                      language: str) -> tuple[str, dict[str, str]]:
     """The location catalogue of the pass over places (LOCATION-ENTRIES §5) and its `e<N>` map. `l<N>: path` per
     catalogue location, as `location_text`; under a card of the book every entry of its merge group whose anchor is an
-    active scene or none (all of them, not only those current for one scene), then the entries earlier groups of this
+    active scene or none (all of them, not only those current for one scene, but none the author's decision took out), then the entries earlier groups of this
     run proposed for the location (`state.entries`), each as `  e<N>: aspect: text`; a proposed entry quoted from a
     plan ends with PLAN_MARKS, so the model can confirm it from prose (`same_as`). `e<N>` runs through the whole
     catalogue and maps to an entry id or to a proposed entry's `key`."""
-    from ..location_entries import anchor_position, merge_group
+    from ..location_entries import anchor_position, merge_group, standing
     mark = ' ' + PLAN_MARKS.get(language, PLAN_MARKS['uk'])
     lines, numbers = [], {}
     for number, location in enumerate(state.locations, 1):
         lines.append(f'l{number}: {location.path}')
+        out = standing(cards, location.ref, positions).gone if location.ref in cards else {}
         known = ([(entry.id, entry.aspect, entry.text, '') for gid in merge_group(cards, location.ref)
-                  for entry in cards[gid].entries if anchor_position(entry, positions) is not None]
+                  for entry in cards[gid].entries if anchor_position(entry, positions) is not None and entry.id not in out]
                  if location.existing and location.ref in cards else [])
         proposed = [(item['key'], item['aspect'], item['text'], mark if item['source'] == 'plan' else '')
                     for item in state.entries if item['place'] == location.ref]
@@ -711,7 +712,7 @@ def propose_entries(state: ExtractState, cards: list['StoryLocation'], positions
       (`state.dropped`), for a place that is not a card of the book (`newloc<N>`, or gone), for a scene no longer active,
       by the rule, over the card's limit, or on a card outside `allowed` of its scene (the canonical cards under the top
       places the scene has or is offered; None or no key: not checked)."""
-    from ..location_entries import current_entries, is_part, merge_group, norm, says_nothing
+    from ..location_entries import available_from, current_entries, is_part, merge_group, norm, says_nothing, standing
     from ..location_setting import propose_item
     from ..locations import canonical
     from ..storage.locations import conflict_actions
@@ -810,6 +811,8 @@ def propose_entries(state: ExtractState, cards: list['StoryLocation'], positions
     for row in conflicts:  # on the cards as they would be with every entry taken: the anchor may have moved
         entry = held[raised[row['id']].entry_id]
         row['actions'] = conflict_actions(raised[row['id']], entry, positions)
-        row['existing_start_scene_id'] = entry.available_from_scene_id
+        by_id = {card.id: card for card in current}
+        holder = canonical({card.id: card.merged_into for card in current}, row['card_id'])
+        row['existing_start_scene_id'] = available_from(entry, standing(by_id, holder, positions), positions)[1]
     return {'entries': entries, 'conflicts': conflicts, 'not_offered': list(not_offered.values())[:NOT_OFFERED_SHOWN],
             'entries_repeats': repeats, 'entries_dropped': dropped}

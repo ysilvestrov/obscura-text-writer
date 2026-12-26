@@ -4,8 +4,8 @@ from collections.abc import Mapping
 from typing import TYPE_CHECKING, NamedTuple
 
 from .location_entries import (ASPECT_LABELS, ASPECTS, ENTRIES_PER_CARD, ENTRY_TEXT_LIMIT, GENERAL_TEXT_LIMIT,
-                               OLD_ASPECT_LABELS, SINGLE_ASPECTS, EntryGiven, LocationConflict, LocationEntry, anchor_position,
-                               merge_group, norm)
+                               OLD_ASPECT_LABELS, SINGLE_ASPECTS, EntryGiven, LocationConflict, LocationEntry, Standing, holds_from,
+                               merge_group, norm, standing)
 from .locations import canonical, location_id, normalize
 
 if TYPE_CHECKING:
@@ -68,14 +68,15 @@ class ItemsMerge(NamedTuple):
     dropped: list[tuple[str,str,str]]               # (card id of the item, aspect, text) over ENTRIES_PER_CARD
 
 
-def _earliest(pool, card_id: str, positions: Mapping[str,int]):
-    """The (entry, holder) of `pool` with the earliest active anchor; the target's own entry first, then by id."""
-    placed=[(anchor_position(e,positions),holder!=card_id,e.id,e,holder) for e,holder in pool]
+def _earliest(pool, card_id: str, stands: Standing, positions: Mapping[str,int]):
+    """The (entry, holder) of `pool` that holds from the earliest active scene; the target's own entry first, then by id."""
+    placed=[(holds_from(e,stands,positions),holder!=card_id,e.id,e,holder) for e,holder in pool]
     placed=sorted((x for x in placed if x[0] is not None),key=lambda x:x[:3])
     return placed[0][3:] if placed else None
 
 
-def merge_items(cards: Mapping[str,'StoryLocation'], items, positions: Mapping[str,int] | None = None) -> ItemsMerge:
+def merge_items(cards: Mapping[str,'StoryLocation'], items, positions: Mapping[str,int] | None = None,
+                active: Mapping[str,int] | None = None) -> ItemsMerge:
     """The rules that add offered entries to the cards as they are. `items` are (card id, path, [(aspect, text, quote, given)]);
     `given` (`EntryGiven`, may be left out) names the book or the file of a new entry or conflict;
     entries go to the canonical card of the id (a card not created yet is its own canonical card). The checks below look
@@ -83,12 +84,14 @@ def merge_items(cards: Mapping[str,'StoryLocation'], items, positions: Mapping[s
     `norm(text)` among the group's entries, also ones added by this call) is skipped. A single-valued aspect the group
     already has with another text gives an imported conflict on the last entry of that aspect of the canonical card
     (when it has none, the last one in group order), kept on the card that holds it, unless a card of the group has a
-    conflict of that aspect and text already (open or kept). A card that would hold more than ENTRIES_PER_CARD entries
+    conflict of that aspect and text already (open or kept). An entry the author's decision took out (`standing`) is
+    compared with nothing, and its text offered again is a repeat. A card that would hold more than ENTRIES_PER_CARD entries
     of its own refuses everything.
 
     `positions` (the active scenes of the book) turns on the rules of a series snapshot: its setting holds from the
     start of the book, so a single-valued aspect is compared with the group's earliest entry only (one anchored in the
-    trash does not count), and an entry over the cap is dropped and named instead of a refusal."""
+    trash does not count), and an entry over the cap is dropped and named instead of a refusal. Without it `active` are
+    the active scenes, for `standing` only."""
     merged={card.id:card.merged_into for card in cards.values()}
     entries={};conflicts={};repeats=0;dropped=[]
     for item_id,path,offered in items:
@@ -96,13 +99,16 @@ def merge_items(cards: Mapping[str,'StoryLocation'], items, positions: Mapping[s
         card=cards.get(card_id)
         ids=merge_group(cards,card_id);group=[cards[gid] for gid in ids if gid in cards]
         existing=[(e,c.id) for c in group for e in c.entries]   # (entry, id of the card that holds it)
+        stands=standing(cards,card_id,positions or active or {})
         added=entries.setdefault(card_id,[])
         for aspect,text,quote,*source in offered:
             given=source[0] if source else None
             same=[(e,holder) for e,holder in existing+[(e,card_id) for e in added] if e.aspect==aspect]
+            if any(e.id in stands.gone and norm(e.text)==norm(text) for e,_ in same):repeats+=1;continue
+            same=[(e,holder) for e,holder in same if e.id not in stands.gone]
             against=None
             if positions is not None and aspect in SINGLE_ASPECTS:
-                against=_earliest(same,card_id,positions)
+                against=_earliest(same,card_id,stands,positions)
                 if against and norm(against[0].text)==norm(text):repeats+=1;continue
             else:
                 if any(norm(e.text)==norm(text) for e,_ in same):repeats+=1;continue
@@ -127,9 +133,11 @@ def merge_items(cards: Mapping[str,'StoryLocation'], items, positions: Mapping[s
     return ItemsMerge({k:v for k,v in entries.items() if v},{k:v for k,v in conflicts.items() if v},repeats,dropped)
 
 
-def merge_places(cards: Mapping[str,'StoryLocation'], story_id: str, markdown: str, name: str | None = None) -> ImportMerge:
+def merge_places(cards: Mapping[str,'StoryLocation'], story_id: str, markdown: str, name: str | None = None,
+                 active: Mapping[str,int] | None = None) -> ImportMerge:
     """The import of `markdown` (parsed by `parse_locations`; a conflict quotes its file line) over the cards as they
-    are, by the rules of `merge_items`; `name` is the file the new entries say they came from; a card over the cap refuses the whole file."""
+    are, by the rules of `merge_items`; `name` is the file the new entries say they came from, `active` the active scenes of the
+    story; a card over the cap refuses the whole file."""
     lines=(markdown or '').splitlines()
     given=EntryGiven(kind='file',name=name) if name else None
     items=[];new_cards=False
@@ -140,6 +148,6 @@ def merge_places(cards: Mapping[str,'StoryLocation'], story_id: str, markdown: s
         new_cards=new_cards or any(location_id(story_id,key) not in cards for key in keys)
         items.append((location_id(story_id,keys[-1]),place.path,
                       [(aspect,text,lines[number-1].strip(),given) for aspect,text,number in place.items]))
-    merge=merge_items(cards,items)
+    merge=merge_items(cards,items,active=active)
     return ImportMerge(merge.entries,merge.conflicts,new_cards,sum(map(len,merge.entries.values())),
                        sum(map(len,merge.conflicts.values())),merge.skipped_repeats)

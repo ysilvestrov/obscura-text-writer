@@ -150,6 +150,31 @@ def test_a_record_works_across_merged_cards_and_is_silent_after_a_split():
 
 
 @pytest.mark.req('LOCATION-ENTRIES')
+def test_a_chosen_entry_whose_scene_is_in_the_trash_gives_the_book_back():
+    away={'s1':0,'s2':1,'s4':2}
+    place=card([A,N],[pair('a','n','chosen',chosen_id='n')])
+    assert shown(place,positions=away)==[['a']]*5
+    assert standing({'c':place},'c',away)[:2]==({},{})
+    assert shown(card([A,N],[pair('a','n','chosen',chosen_id='a')]),positions=away)==[['a']]*5
+
+
+@pytest.mark.req('LOCATION-ENTRIES')
+def test_a_link_of_a_chain_in_the_trash_does_not_bring_the_first_back():
+    later=said('m','довга лава','s4')
+    place=card([A,N,later],[pair('a','n','chosen',chosen_id='n'),pair('n','m','chosen',id='k2',chosen_id='m')])
+    assert shown(place,positions={'s1':0,'s2':1,'s4':2})==[['m']]*5
+
+
+@pytest.mark.req('LOCATION-ENTRIES')
+def test_a_split_undoes_a_merged_text():
+    both=given('m','два столи')
+    record=[pair('a','n','merged',merged_id='m')]
+    assert shown(card([A,both],record),card([N],id='d',merged_into='c'))==[['m']]*5
+    assert shown(card([A,both],record),card([N],id='d'))==[['a']]*5
+    assert shown(card([A,both],record))==[['m']]*5
+
+
+@pytest.mark.req('LOCATION-ENTRIES')
 def test_another_aspect_leaves_the_record_silent():
     assert shown(card([A,N.model_copy(update={'aspect':'windows'})],[pair('a','n','chosen',chosen_id='n')]))==[
         ['a'],['a'],['a'],['n','a'],['n','a']]
