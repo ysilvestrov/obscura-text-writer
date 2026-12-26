@@ -1,7 +1,7 @@
 # Сторінка «Локації»: екран і джерела
 
 Дата: 2026-12-26
-Статус: чекає на затвердження
+Статус: затверджено 2026-12-26
 Spec-review: codex/gpt-6.1-sol @ 8ad4dc1 (author: claude) — 5 findings: 5 fixed, 0 rejected
 Мокап: [2026-12-26-locations-page-look-mockup.html](2026-12-26-locations-page-look-mockup.html) (погоджено власником 2026-12-26; місця й тексти вигадані)
 Вимоги: [MEMORY-LOCATIONS](../../../spec-sections/MEMORY-LOCATIONS.md), [LOCATION-ENTRIES](../../../spec-sections/LOCATION-ENTRIES.md), [CHARACTER-EXTRACT](../../../spec-sections/CHARACTER-EXTRACT.md), [SERIES-001](../../../spec-sections/SERIES-001.md)
