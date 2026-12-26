@@ -79,3 +79,52 @@ def test_writer_projection_tracks_the_scene_protagonist(tmp_path):
     story, scenes = view.get_story(story_id), view.list_scenes(story_id)
     assert memory_projection(view, story, second, scenes, 'uk')[4] == ['B']
     assert memory_projection(view, story, first, scenes, 'uk')[4] == ['A']
+
+
+def slot_fields(repo, scene_id, claim_id):
+    row = slot_row(repo, scene_id, claim_id)
+    return row['slot'], row['slot_name'], row['slot_owner']
+
+
+def publish_cards(repo, story_id, *cards):
+    text = json.dumps([dict(schema_version=2, id=id, name=name, entries=entries) for id, name, entries in cards], ensure_ascii=False)
+    version = repo.save_version(story_id, None, 'character_cards', text, []).id
+    repo.publish_story_material(story_id, 'characters_version_id', version, repo.get_story(story_id).revision)
+
+
+HERO_ENTRY = dict(id='eA', text=HERO, availability='timeless', origin='author')
+
+
+def test_row_names_the_slot_and_its_owner_in_both_arcs(tmp_path):
+    repo, _, first, second, slot = arcs_book(tmp_path)
+    assert slot_fields(repo, first.id, slot) == (True, 'clothing', 'Анна')
+    assert slot_fields(repo, second.id, slot) == (False, 'clothing', 'Анна')
+
+
+def test_slot_without_the_owner_card_keeps_only_its_name(tmp_path):
+    repo, story_id, _, second, slot = arcs_book(tmp_path)
+    publish_cards(repo, story_id, ('B', 'Борис', []))
+    assert slot_fields(repo, second.id, slot) == (False, 'clothing', None)
+
+
+def test_row_without_a_slot_has_neither_field(tmp_path):
+    from storygen.memory.forwarding import memory_view
+    repo, _, first, _, _ = arcs_book(tmp_path)
+    row = next(row for row in memory_view(repo, first.id)['rows'] if row['text'] == 'Борис тримає річ номер 0')
+    assert (row['slot'], row['slot_name'], row['slot_owner']) == (False, None, None)
+
+
+def test_slot_owner_has_the_name_current_in_the_scene(tmp_path):
+    repo, story_id, first, second, slot = arcs_book(tmp_path)
+    renamed = dict(id='eN', text="Інше ім'я: Ганна", availability='from_scene', available_from_scene_id=second.id, origin='author')
+    publish_cards(repo, story_id, ('A', 'Анна', [HERO_ENTRY, renamed]), ('B', 'Борис', []))
+    assert slot_row(repo, first.id, slot)['slot_owner'] == 'Анна'
+    assert slot_row(repo, second.id, slot)['slot_owner'] == 'Ганна'
+
+
+def test_scene_text_of_memory_keeps_its_fields(tmp_path):
+    from storygen.application.writing_context import scene_text
+    repo, _, first, _, slot = arcs_book(tmp_path)
+    rows = json.loads(scene_text(repo, first.id, 'memory')['text'])
+    assert set(next(row for row in rows if row['claim_id'] == slot)) == {
+        'claim_id', 'category', 'text', 'source_scene', 'source_title', 'quote', 'supporting_quotes', 'forward', 'closed'}

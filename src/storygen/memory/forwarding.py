@@ -131,7 +131,10 @@ def memory_view_from_view(view,scene_id,fact_rows=True):
             'source_title':'Попередня книга серії' if previous_book else source.title if source else 'Попереднє джерело','quote':event.quote,'supporting_quotes':list(event.supporting_quotes),
             'forward':event.claim_id not in hidden,'closed':event.operation=='retire',
             # MEMORY-SELECT-S08: the author's selection mark; a core slot is always shown and takes none.
-            'kind':marks.get(event.claim_id),'slot':is_core_slot(event,tracked),'locations':places(e.location_ids),
+            'kind':marks.get(event.claim_id),'slot':is_core_slot(event,tracked),
+            # MEMORY-SELECT-S09: the constant field and its owner by the name current in the scene, core here or not.
+            'slot_name':event.slot,'slot_owner':names.get(event.character_ids[0]) if event.slot else None,
+            'locations':places(e.location_ids),
             'participants':[names[id] for id in e.participant_ids if id in names],
             'participant_ids':list(e.participant_ids),'location_ids':list(e.location_ids),'entities_source':e.source})
     stale=view.get_version(memory_id).stale
