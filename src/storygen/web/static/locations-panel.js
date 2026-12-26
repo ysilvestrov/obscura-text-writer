@@ -241,7 +241,7 @@ function disagreementBox(group,found){
     return item;
   }
   const actions=node('div',null,'actions');
-  actions.append(act('both',()=>t('locations.settle.both'),()=>t('locations.settle.both_named',{p0:label()}),
+  actions.append(act('both',()=>t(many?'locations.settle.all':'locations.settle.both'),()=>t(many?'locations.settle.all_named':'locations.settle.both_named',{p0:label()}),
     ()=>{joining.add(key);nextFocus=`${key}/text`;draw()},true));
   if(!many)actions.append(keep(found.options[0],0,()=>t('locations.settle.first')),keep(found.options[1],1,()=>t('locations.settle.second')));
   if(group.length===2)actions.append(act('split',()=>t('locations.settle.split'),()=>t('locations.split_named',{p0:group[1].path}),()=>split(group[1])));

@@ -55,6 +55,21 @@ def test_a_text_that_says_nothing_or_repeats_a_part_is_not_offered(tmp_path):
 
 
 @pytest.mark.req('LOCATION-ENTRIES')
+def test_a_plan_item_named_by_a_part_that_is_not_offered_repeats_the_entry_with_its_words(tmp_path):
+    repo, story, (s1, s2, s3), kitchen = kitchen_book(tmp_path, ['На кухні стіл з латунними ніжками.', 'Стіл скрипів.', 'Тиша.'])
+    repo.update_scene_plan(s2.id, 'Кухня: дубовий стіл біля вікна.', repo.get_scene(s2.id).revision)
+    run = published(repo, story, [s1, s2, s3], [
+        found('pr1', s1, kitchen, 'furniture', 'стіл з латунними ніжками', 'стіл з латунними ніжками'),
+        found('pr2', s2, kitchen, 'furniture', 'стіл', 'Стіл скрипів', same_as='pr3'),
+        found('pr3', s2, kitchen, 'furniture', 'дубовий стіл', 'дубовий стіл біля вікна', source='plan')])
+    proposal = run.checkpoint['proposal']
+    assert [(row['text'], row['sources']) for row in proposal['entries']] == [('стіл з латунними ніжками', [
+        {'scene_id': s1.id, 'quote': 'стіл з латунними ніжками', 'kind': 'prose'},
+        {'scene_id': s2.id, 'quote': 'дубовий стіл біля вікна', 'kind': 'plan'}])]
+    assert [row['text'] for row in proposal['not_offered']] == ['стіл']
+
+
+@pytest.mark.req('LOCATION-ENTRIES')
 @pytest.mark.parametrize('resolution, floor, conflicts', [
     ({'action': 'replace'}, [('лінолеум', 0, 'author')], []),
     ({'action': 'from_scene'}, [('плитка', 0, 'model'), ('лінолеум', 2, 'author')], []),

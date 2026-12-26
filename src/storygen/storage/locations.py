@@ -621,10 +621,11 @@ def _disagreement_view(cards, id: str, positions: dict[str,int]) -> list[dict]:
     found=merge_disagreements(cards,id,positions)
     if not found:return []
     last=current_entries(cards,[id],positions,max(positions.values(),default=-1))[id]
+    group=set(merge_group(cards,id))-{id}   # shown in the order the cards appeared, not by id
     result=[]
     for aspect in (a for a in ASPECTS if a in found and not _is_settled(cards,id,a,positions)):
         options={}
-        for gid in merge_group(cards,id):
+        for gid in [id,*(g for g in cards if g in group)]:
             for entry in _in_order(cards[gid].entries,positions):
                 if entry.aspect==aspect and (gid!=id or anchor_position(entry,positions) is not None):
                     options.setdefault(norm(entry.text),{'entry_id':entry.id,'card_id':gid,'text':entry.text,

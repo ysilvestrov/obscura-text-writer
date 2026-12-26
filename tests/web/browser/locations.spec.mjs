@@ -591,6 +591,24 @@ test('merged cards that disagree get one text: both joined by keyboard, then spl
   await expect(home.locator('.location-entry-text')).toHaveText(['плитка']);
 });
 
+test('three merged cards offer to keep any one text',async({page,request})=>{
+  const fixture=await(await request.post('/test-locations')).json(),url=`/api/stories/${fixture.story_id}/locations`;
+  for(const [path,text] of [['Квартира Джорджа','плитка'],['Квартира Джоржа','лінолеум'],['двір','дошки']])await addElsewhere(request,fixture.story_id,path,text,'floor');
+  for(const path of ['Квартира Джоржа','двір']){
+    const data=await(await request.get(url)).json(),id=name=>data.locations.find(item=>item.path===name).id;
+    await request.post(`${url}/${id(path)}/merge`,{data:{into:id('Квартира Джорджа'),expected_revision:data.story_revision}});
+  }
+  await page.goto(`/stories/${fixture.story_id}/locations`);
+  const home=row(page.locator('#locations-page #story-locations'),'Квартира Джорджа'),differ=home.locator('.location-disagreement');
+  await expect(differ.locator('.location-side b')).toHaveText(['плитка','лінолеум','дошки']);
+  await expect(differ.locator('.actions button')).toHaveText(['Усі правильні']);
+  await expect(differ).toContainText('Якщо якесь зі злитих місць насправді інше, розділіть його вгорі картки.');
+  expect(await noSideScroll(page)).toBe(true);
+  await differ.getByRole('button',{name:'Лишити: покриття — дошки'}).click();
+  await expect(differ).toHaveCount(0);
+  await expect(home.locator('.location-entry-text')).toHaveText(['дошки','лінолеум','дошки']);
+});
+
 test('a merge names the places inside that go along, and merges them',async({page,request})=>{
   const {panel}=await openPanel(page,request);
   await page.route('**/api/stories/*/locations',async route=>{  // both flats have a living room

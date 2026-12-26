@@ -766,6 +766,8 @@ def propose_entries(state: ExtractState, cards: list['StoryLocation'], positions
             whole = known.pop('entry_id', None)
             if whole is not None:  # a later item that names this one means the entry that has its words
                 given[item['key']] = whole
+                if item['same_as'] in keys:
+                    named.setdefault(item['same_as'], whole)
             not_offered.setdefault((path, item['aspect'], norm(item['text'])), {
                 'path': path, 'aspect': item['aspect'], 'text': item['text'], **known})
             continue

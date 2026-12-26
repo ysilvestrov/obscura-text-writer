@@ -203,3 +203,17 @@ def test_given_changes_no_fingerprint(tmp_path):
     assert before[1] == {'Дім': [['furniture', 'стіл']]}
     forget_given(repo, second)
     assert prints() == before
+
+
+@pytest.mark.req('LOCATION-ENTRIES')
+def test_the_next_book_gets_the_common_text_but_neither_the_decision_nor_the_refusals(tmp_path):
+    repo, item, first, _ = first_book(tmp_path)
+    add(repo, first, 'Дім', ('floor', 'плитка'))
+    add(repo, first, 'Хата', ('floor', 'дошки'))
+    merge(repo, first, 'Хата', 'Дім')
+    write(repo, lambda db: places.settle_disagreement(db, first.id, lid(first, 'Дім'), 'floor', 'плитка; дошки'))
+    write(repo, lambda db: places._write(db, cards_of(repo, first)[lid(first, 'Дім')].model_copy(update={'declined': [('walls', 'білі')]})))
+    second = next_book(repo, item)
+    target = cards_of(repo, second)[lid(second, 'Дім')]
+    assert ([e.text for e in target.entries], target.settled, target.declined) == (['плитка; дошки'], {}, [])
+    assert view(repo, second)['Дім']['disagreements'] == []

@@ -278,3 +278,12 @@ def test_a_suggested_pair_names_the_places_its_merge_takes_along(tmp_path):
     client, repo, story = houses(tmp_path, 'Квартира Джорджа / Кухня', 'Квартира Джоржа / Кухня', 'Квартира Джоржа / Сад')
     [pair] = [s for s in view(client, story)['suggestions'] if '/' not in s['a_path']]
     assert (pair['a_path'], pair['b_path'], pair['nested']) == ('Квартира Джорджа', 'Квартира Джоржа', ['Кухня'])
+
+
+@pytest.mark.req('LOCATION-ENTRIES')
+def test_the_texts_of_a_disagreement_stand_in_the_order_the_cards_appeared():
+    cards = {id: store.StoryLocation(id=id, story_id='s', path=id, key=id, merged_into=into, created_at='2026-12-26T00:00:00+00:00',
+                                     entries=[timeless(n, 'floor', text)])
+             for n, (id, into, text) in enumerate([('z', 'm', 'дошки'), ('m', None, 'плитка'), ('a', 'm', 'килим')])}
+    (found,) = store._disagreement_view(cards, 'm', {})
+    assert [option['text'] for option in found['options']] == ['плитка', 'дошки', 'килим']

@@ -161,9 +161,6 @@ def test_places_proposal_helpers():
 
 @pytest.mark.req('LOCATION-ENTRIES')
 def test_choices_of_the_places_proposal():
-    node = shutil.which('node')
-    if not node:
-        pytest.skip('Node потрібен для перевірки ES module')
-    result = subprocess.run([node, str(ROOT/'tests/web/js/place_proposal.mjs'), str(ROOT)],
+    result = subprocess.run(['node', str(ROOT/'tests/web/js/place_proposal.mjs'), str(ROOT)],
                             capture_output=True, encoding='utf-8', errors='replace', timeout=15)
     assert result.returncode == 0, result.stderr
