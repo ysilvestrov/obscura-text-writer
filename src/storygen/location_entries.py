@@ -259,6 +259,28 @@ def decided_entries(stands: Standing) -> set[str]:
     return set(stands.gone)|{id for key,pair in stands.pairs.items() if stands.records[key].decision=='open' for id in pair}
 
 
+def without_records(cards: Sequence['StoryLocation'], gone: set[str]) -> set[str]:
+    """Takes off (in place) the contradictions that cannot do without an entry of `gone`: a merged one stands while its
+    text and one of the two are there, any other needs both. The hidden text of a merge that was undone goes with its
+    contradiction. Returns `gone` with those texts; the caller removes the entries."""
+    held={e.id for card in cards for e in card.entries}
+    gone=set(gone);queue=list(gone)
+    for id in queue:
+        for card in cards:
+            kept=[]
+            for record in card.contradictions:
+                if id not in (*record.entry_ids,record.merged_id):kept.append(record);continue
+                merged=record.decision=='merged'
+                if merged and id!=record.merged_id and any(i in held and i not in gone for i in record.entry_ids):
+                    kept.append(record);continue
+                if not merged and id==record.merged_id:
+                    kept.append(record.model_copy(update={'merged_id':None}));continue
+                if not merged and record.merged_id is not None and record.merged_id not in gone:
+                    gone.add(record.merged_id);queue.append(record.merged_id)
+            card.contradictions=kept
+    return gone
+
+
 def counted_entries(cards: Mapping[str,'StoryLocation'], card_id: str, stands: Standing) -> dict[str,list[LocationEntry]]:
     """The entries of each card of the group that merged cards may disagree on: without those taken out, and without the
     older one of an open or `since` contradiction, which the author is asked about or has dated already."""

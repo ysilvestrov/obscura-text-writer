@@ -7,8 +7,8 @@ from pydantic import Field, ValidationError
 
 from .domain import DomainModel
 from .location_entries import (ASPECTS, CONFLICT_SOURCES, ENTRIES_PER_CARD, ENTRY_TEXT_LIMIT, SINGLE_ASPECTS, SOURCES_PER_ENTRY,
-                               EntrySource, LocationConflict, LocationEntry, anchor_position, covers, current_entries, is_part,
-                               merge_group, norm, words)
+                               EntrySource, LocationConflict, LocationEntry, anchor_position, covers, current_entries, decided_entries,
+                               is_part, merge_group, norm, standing, without_records, words)
 from .locations import canonical
 
 if TYPE_CHECKING:
@@ -114,19 +114,27 @@ class _Retraction(NamedTuple):
     slots: dict[str,int]        # entry id -> index of this scene's removed source on an entry that has others
 
 
+def _chosen(cards: Sequence['StoryLocation']) -> set[str]:
+    return {c.chosen_id for card in cards for c in card.contradictions if c.chosen_id}
+
+
 def _retract(cards: Sequence['StoryLocation'], scene_id: str, positions: Mapping[str,int],
-             conflict_origins: Sequence[str] = ('memory',)) -> _Retraction:
+             conflict_origins: Sequence[str] = ('memory',), chosen: set[str] | None = None) -> _Retraction:
     """Copies of the cards without this scene's sources given by the stage (`by='memory'`) on `model`/`memory` entries
     (the others re-anchored; a source accepted from the pass stays), with what
     `_purge` or the rerun's apply decides later: the entries left without a full source (`EntrySource.partial`) and this scene's open conflicts written
     by the stage (`origin='memory'`; an accepted pass conflict stays, unless `conflict_origins` names `model` too) stay in
-    place, by id, and the index each removed source had. A conflict other scenes say too goes on with them."""
+    place, by id, and the index each removed source had. A conflict other scenes say too goes on with them. An entry the
+    author chose in a contradiction (`chosen`; those of `cards` by default) keeps its last full source: the decision is
+    the author's, whatever the scene says now."""
+    chosen=_chosen(cards) if chosen is None else chosen
     result=[];emptied=set();withdrawn=set();slots={}
     for card in cards:
         card=card.model_copy(deep=True)
         for entry in card.entries:
             index=next((n for n,s in enumerate(entry.sources) if s.scene_id==scene_id and s.by=='memory'),None)
-            if entry.origin in ('model','memory') and index is not None:
+            if entry.origin in ('model','memory') and index is not None and (entry.id not in chosen or any(
+                    not s.partial for n,s in enumerate(entry.sources) if n!=index)):
                 entry.sources=[s for s in entry.sources if s.scene_id!=scene_id or s.by!='memory']
                 slots[entry.id]=index
                 if any(not s.partial for s in entry.sources):_reanchor(entry,positions)
@@ -139,7 +147,9 @@ def _retract(cards: Sequence['StoryLocation'], scene_id: str, positions: Mapping
 
 
 def _purge(cards: list['StoryLocation'], gone: set[str], withdrawn: set[str]) -> list['StoryLocation']:
-    """Removes the entries `gone`, the conflicts `withdrawn` and every conflict whose entry is gone (in place)."""
+    """Removes the entries `gone`, the conflicts `withdrawn` and every conflict or contradiction whose entry is gone
+    (in place)."""
+    gone=without_records(cards,gone)
     for card in cards:
         card.entries=[e for e in card.entries if e.id not in gone]
         card.conflicts=[c for c in card.conflicts if c.entry_id not in gone and c.id not in withdrawn]
@@ -187,7 +197,7 @@ def leave_places(cards: Sequence['StoryLocation'], scene_id: str, positions: Map
     other scenes whose stage must run again (`_reopened`)."""
     merged={card.id:card.merged_into for card in cards}
     left=[card for card in cards if canonical(merged,card.id) not in kept]
-    retraction=_retract(left,scene_id,positions,('memory','model'))
+    retraction=_retract(left,scene_id,positions,('memory','model'),_chosen(cards))
     reopened=_reopened(retraction.cards,retraction.emptied,retraction.withdrawn,scene_id,watchers)
     changed={card.id:card for card in _purge(retraction.cards,retraction.emptied,retraction.withdrawn)}
     return [changed.get(card.id,card) for card in cards],reopened
@@ -244,6 +254,8 @@ def apply_setting(cards: Sequence['StoryLocation'], scene_id: str, positions: Ma
     has added is joined to it («A; B», up to ENTRY_TEXT_LIMIT; over it — a conflict): two areas of one place. A text the
     group already has a conflict on is neither: the author has decided or will. Items of the answer that together give the
     whole text of an entry (`_whole`) are one full source of it.
+    A text of `decided_entries` (taken out by the author's decision or shown in an open contradiction) is a repeat, for
+    any aspect.
     A text the author refused (`declined` of a card of the group) that no entry repeats is a repeat without a source.
     A canonical card with ENTRIES_PER_CARD entries takes no new one: the item counts in `over_cap`."""
     return _apply(_Retraction(list(cards),set(),set(),{}),scene_id,positions,{'prose':prose,'plan':''},places,refs,items,
@@ -361,10 +373,12 @@ def _apply(retraction: _Retraction, scene_id, positions, texts, places, refs, it
         group=[(entry,gid) for gid in merge_group(view,card_id) for entry in view[gid].entries]
         now={e.id for e in current_entries(view,[card_id],positions,position)[card_id]}
         refused={pair for gid in merge_group(state,card_id) for pair in state[gid].declined}
+        known_ids=decided_entries(standing(view,card_id,positions))
+        known_texts={norm(e.text) for e,_ in group if e.id in known_ids and e.aspect==item.aspect}
         parts=together.pop((card_id,item.aspect),[])
         if len(parts)>1:
             said=[items[n].text.strip() for n in parts]
-            decided=lambda t:(item.aspect,norm(t)) in refused or any(
+            decided=lambda t:(item.aspect,norm(t)) in refused or norm(t) in known_texts or any(
                 c.aspect==item.aspect and norm(c.text)==norm(t) and c.id not in withdrawn
                 for gid in merge_group(state,card_id) for c in state[gid].conflicts)
             seen=_against(*_reading(view,card_id,item.aspect,positions,position))
@@ -383,7 +397,8 @@ def _apply(retraction: _Retraction, scene_id, positions, texts, places, refs, it
         reading=_reading(view,card_id,item.aspect,positions,position) if item.aspect in SINGLE_ASPECTS else (None,None)
         same=next((e for e,_ in group if e.id==target and e.aspect==item.aspect),None) or next(
             (e for e,_ in group if e.aspect==item.aspect and norm(e.text)==norm(text)
-             and _repeatable(e,now,positions,position,reading[1])),None)
+             and _repeatable(e,now,positions,position,reading[1])),None) or next(
+            (e for e,_ in group if e.id in known_ids and e.aspect==item.aspect and norm(e.text)==norm(text)),None)
         if same is not None:
             repeats+=1
             stage=next((n for n,s in enumerate(same.sources) if s.scene_id==scene_id and s.by=='memory'),None)

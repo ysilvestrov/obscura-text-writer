@@ -736,7 +736,18 @@
         "tests/test_location_contradictions.py::test_a_record_works_across_merged_cards_and_is_silent_after_a_split",
         "tests/test_location_contradictions.py::test_another_aspect_leaves_the_record_silent",
         "tests/test_location_contradictions.py::test_a_decided_floor_is_no_merge_disagreement",
-        "tests/test_location_contradictions.py::test_texts_already_decided"
+        "tests/test_location_contradictions.py::test_texts_already_decided",
+        "tests/test_location_contradictions_rerun.py::test_the_same_answer_again_changes_nothing",
+        "tests/test_location_contradictions_rerun.py::test_the_same_floor_again_changes_nothing",
+        "tests/test_location_contradictions_rerun.py::test_the_chosen_text_outlives_the_scene_that_gave_it",
+        "tests/test_location_contradictions_rerun.py::test_the_chosen_text_loses_a_source_while_another_scene_says_it",
+        "tests/test_location_contradictions_rerun.py::test_a_text_no_scene_says_any_more_takes_its_record_away",
+        "tests/test_location_contradictions_rerun.py::test_a_merged_text_stays_without_one_of_the_two_and_a_hidden_one_goes_with_its_record",
+        "tests/test_location_contradictions_rerun.py::test_a_later_scene_that_says_a_text_not_chosen_is_a_repeat",
+        "tests/test_location_contradictions_rerun.py::test_a_later_scene_that_says_either_text_of_an_open_floor_asks_nothing_more",
+        "tests/test_location_contradictions_rerun.py::test_going_back_to_the_older_text_after_a_change_is_news",
+        "tests/test_location_contradictions_rerun.py::test_a_decided_floor_is_not_joined_with_a_new_area_of_the_same_answer",
+        "tests/test_location_contradictions_rerun.py::test_a_repeat_over_the_source_limit_writes_nothing"
       ],
       "manual": {
         "procedure": "docs/verification/manual.md#locations-panel",
