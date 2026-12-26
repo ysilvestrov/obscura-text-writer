@@ -1,0 +1,21 @@
+// MEMORY-SELECT-S09: a record of the hero's constant field is labelled with the hero's name and the field.
+import assert from 'node:assert/strict';
+import {pathToFileURL} from 'node:url';
+const root=process.argv[2];
+const {slotLabel,entryText}=await import(pathToFileURL(root+'/src/storygen/web/static/memory-slot-label.js'));
+const {setLocale}=await import(pathToFileURL(root+'/src/storygen/web/static/i18n.js'));
+const row=(slot_name,slot_owner=null)=>({text:'Халат',slot_name,slot_owner});
+const CODES=['clothing','carried','location','body','company'];
+setLocale('uk');
+assert.equal(slotLabel(row('clothing','Анна')),'Анна · одяг');
+assert.equal(entryText(row('clothing','Анна')),'Анна · одяг: Халат');
+assert.equal(slotLabel(row('clothing')),'одяг');
+assert.equal(entryText(row('clothing')),'одяг: Халат','A removed card leaves the field without a name');
+assert.equal(slotLabel(row(null)),'');
+assert.equal(entryText(row(null)),'Халат');
+assert.equal(entryText({text:'Факт'}),'Факт','A row without the fields has no label');
+assert.deepEqual(CODES.map(code=>slotLabel(row(code))),['одяг','при собі','місце','тілесний стан','з ким']);
+setLocale('en');
+assert.equal(entryText(row('clothing','Анна')),'Анна · clothing: Халат');
+assert.deepEqual(CODES.map(code=>slotLabel(row(code))),['clothing','carried','location','body','company']);
+console.log('memory slot label passed');

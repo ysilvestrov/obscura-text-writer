@@ -79,3 +79,13 @@
 
 Перевірки: tests/generation/test_memory_kind.py, tests/memory/test_selection.py, tests/web/test_memory_table_ui.py (tests/web/js/memory-kind.mjs, tests/web/js/scene-statistics.mjs), tests/web/browser/memory-kind.spec.mjs.
 
+<a id="memory-select-s09"></a>
+#### Scenario: MEMORY-SELECT-S09 — Таблиця пам'яті підписує поля героя
+Технічний опис. Рядки `memory-view` мають `slot_name` (`event.slot`: `clothing`, `carried`, `location`, `body`, `company` або `null`) і `slot_owner` (ім'я `character_ids[0]` зі `scene_names` цієї сцени або `null`). Підпис складає `static/memory-slot-label.js` мовою інтерфейсу (`memory.slot.<код>`); його вживають таблиця (запис, назви прапорця й меню типу, пошук) і крок 7 майстра ([ONBOARDING-WIZARD-S10](ONBOARDING-WIZARD.md#onboarding-wizard-s10)). `fact_rows` цих полів не мають. У стовпці «Тип» рядок зі `slot: true` показує «Ядро» без меню.
+
+- GIVEN запис пам'яті зі слотом
+- WHEN автор відкриває таблицю пам'яті сцени або останній крок майстра
+- THEN рядок SHALL мати `slot_name` і `slot_owner` з іменем картки, чинним для цієї сцени, а інтерфейс SHALL показувати «{ім'я} · {поле}: {текст}» незалежно від того, чи слот ядровий у цій сцені; пошук таблиці SHALL знаходити рядок за іменем і назвою поля
+- AND без картки власника SHALL лишатися назва поля; запис без слота SHALL не мати підпису; текст запису в журналі й запитах SHALL не змінюватися.
+
+Перевірки: tests/memory/test_scene_core_slots.py, tests/web/test_memory_table_ui.py (tests/web/js/memory-slot-label.mjs, tests/web/js/memory-table.mjs), tests/web/browser/memory-kind.spec.mjs, tests/web/browser/welcome.spec.mjs.

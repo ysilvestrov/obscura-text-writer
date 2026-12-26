@@ -291,7 +291,7 @@ test('результат: «Дообробити решту» відкриває
   const result=page.locator('#welcome-result');
   await expect(result).toContainText('Олена');
   await expect(result).toContainText('Олена стояла на пірсі');
-  await expect(result).toContainText('Олена чекає на пірсі');
+  await expect(result.locator('#welcome-result-memory li')).toHaveText(['Пірс: Олена чекає на пірсі, Марко пливе до неї.','Пірс: Олена · одяг: Синя сукня']);
   await expect(result.locator('#welcome-result-open')).toHaveAttribute('href',`/stories/${book.story_id}?scene=${encodeURIComponent(book.scene_ids[0])}&material=prose`);
   const rest=result.locator('#welcome-result-rest');
   await expect(rest).toContainText('до $');

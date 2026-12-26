@@ -4,6 +4,7 @@
 // request body (acceptBody, defaultSelection), so both pages send the same thing. On the Claude way (ONBOARDING-WIZARD-S17)
 // the actions open Claude through the server instead of starting runs, and the page follows Claude's answers in the facts.
 import {t,uiText,diagnostic,getLocale} from "/static/i18n.js";
+import {entryText} from "/static/memory-slot-label.js";
 import {acceptBody,defaultSelection} from "/static/character-extract.js";
 import {firstAction,progressLine,memoryRows,chatProgress,chatAction,REJECTED_LIMIT,restChatAction,queryFor,routeKind,placesProposalHref} from "/static/welcome-state.js";
 
@@ -351,7 +352,7 @@ export function installFirst({document,api,json,state,refresh,putState,show,fail
       return row;
     }),'welcome.result.no_cards');
     list('welcome-result-memory',memoryRows(memory.rows||[]).map(row=>
-      el('li',null,()=>t('welcome.result.memory_row',{p0:row.source_title,p1:row.text}))),'welcome.result.no_memory');
+      el('li',null,()=>t('welcome.result.memory_row',{p0:row.source_title,p1:entryText(row)}))),'welcome.result.no_memory');
     if(chatWay()){restInChat(ask);return}
     $('welcome-result-claude').hidden=true;$('welcome-result-claude-missing').hidden=true;
     if(!rest)return;
