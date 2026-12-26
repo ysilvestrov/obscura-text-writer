@@ -91,7 +91,7 @@ test('memory table labels the fields of the hero',async({page,request})=>{
   const search=page.locator('#memory-view input[type=search]');
   await search.fill('при собі');await expect(entries).toHaveText(['Анна · при собі: Ключ']);
   await search.fill('анна');await expect(entries).toHaveText(['Анна · одяг: Халат','Анна · при собі: Ключ']);
-  await page.screenshot({path:test.info().outputPath('memory-slot-label.png')});
+  await table.screenshot({path:test.info().outputPath('memory-slot-label.png')});
   await search.fill('');
   await page.locator('[data-ui-locale="en"]').click();
   await expect(entries).toHaveText(['Анна · clothing: Халат','Анна · carried: Ключ','Хто стукав?']);
