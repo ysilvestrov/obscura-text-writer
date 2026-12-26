@@ -21,6 +21,7 @@ const escapePattern=text=>text.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
 for(const key of Object.keys(catalogs.uk))for(const value of [catalogs.uk[key],catalogs.en[key]]){
   const names=[...value.matchAll(/{(p\d+)}/g)].map(match=>match[1]);
   if(!names.length){exactDiagnostics.set(value,key);continue}
+  if(key.startsWith('composed.'))continue; // only `composed` reads them: as patterns they fit foreign texts
   const parts=value.split(/{p\d+}/g),weight=parts.join('').length;
   if(weight>=8)diagnosticPatterns.push({pattern:new RegExp('^'+parts.map(escapePattern).join('([\\s\\S]*?)')+'$'),key,names,weight});
 }
@@ -48,6 +49,93 @@ function retriedBody(text){
   const translated=diagnostic(text);
   return translated===text&&text.endsWith('.')&&text.length>1?diagnostic(text.slice(0,-1))+'.':translated;
 }
+// R24-MESSAGES-S03: messages built from several reasons joined with «; » or from a nested one, arriving in Ukrainian; as in
+// localization.py. The shared samples are in tests/web/js/composed_texts.json.
+const NUMBER='(\\d+)',WORD='([^\\s;]+)'; // WORD: an open-ended last parameter
+const elementLimit=1500; // the longest real element is four titles of 200 characters and its own words
+const castStart=/; (?=Невідомий персонаж: |Неоднозначне ім’я: )/;
+const castItems=[['composed.cast.unknown',{}],['composed.cast.ambiguous',{}]];
+const orderItems=[['composed.order.no_arc',{p0:NUMBER}],['composed.order.meeting',{p0:NUMBER}],['composed.order.backwards',{p0:NUMBER,p3:NUMBER}]];
+const reasonLabels=[['memory.violation.path.response',{}],...['memory.violation.path.operation','composed.edit','memory.violation.path.add','memory.violation.path.change',
+  'memory.violation.path.core','memory.violation.path.threads'].map(key=>[key,{p0:NUMBER}]),['memory.violation.path.element',{p0:'([!-~]+)',p1:NUMBER}]];
+const evaluatorItems=[...['d_2f8697e21c8a','d_8fc19c62f5b9','d_9a23916bd681','d_cd521c298351'].map(key=>[key,{p0:WORD}]),
+  ['d_f9bc86445267',{}],['models.missing_in_catalog',{}],['models.not_uncensored',{}]];
+const roleErrors=[['Помилка Стиліста: ','Copyeditor error: '],['Помилка Драматурга: ','Plotter error: '],['Помилка пам’яті: ','Memory error: ']];
+const templates=new Map();
+// The Ukrainian catalog text as a pattern; `shapes` narrows single parameters.
+function matchTemplate(key,shapes,text,label=false){
+  const id=key+(label?':':'');let template=templates.get(id);
+  if(!template){
+    const parts=catalogs.uk[key].split(/{(p\d+)}/);
+    template={names:parts.filter((_,index)=>index%2),
+      pattern:new RegExp('^'+parts.map((part,index)=>index%2?shapes[part]??'([\\s\\S]*?)':escapePattern(part)).join('')+(label?': ':'$'))};
+    templates.set(id,template);
+  }
+  const match=template.pattern.exec(text);
+  return match&&{params:Object.fromEntries(template.names.map((name,index)=>[name,match[index+1]])),length:match[0].length};
+}
+function anyOf(items,text){
+  for(const[key,shapes]of items){const match=matchTemplate(key,shapes,text);if(match)return t(key,match.params)}
+  return null;
+}
+const exactReason=text=>exactDiagnostics.has(text)?t(exactDiagnostics.get(text)):null;
+// [label: ][path: ]reason, where the reason is a whole catalog text and the path a word of the answer's schema.
+function labelledReason(text){
+  let head='';
+  for(const[key,shapes]of reasonLabels){
+    const match=matchTemplate(key,shapes,text,true);
+    if(match){head=t(key,match.params)+': ';text=text.slice(match.length);break}
+  }
+  const path=/^[!-~]+: /.exec(text);
+  if(path){head+=path[0];text=text.slice(path[0].length)}
+  const reason=exactReason(text);
+  return reason===null?null:head+reason;
+}
+// Translate a «; » list element by element: the shortest run of fragments that is a known element, so a separator inside
+// a title does not break it. An unknown fragment refuses the whole text (strict) or stays as it is.
+function elements(text,element,{strict,span=Infinity}){
+  const fragments=text.split('; '),result=[];let known=false,start=0;
+  while(start<fragments.length){
+    let candidate=fragments[start],end=start+1,translated=element(candidate);
+    while(translated===null&&end<fragments.length&&end-start<span){
+      candidate+='; '+fragments[end++];
+      if([...candidate].length>elementLimit)break; // characters, as in Python, not UTF-16 units
+      translated=element(candidate);
+    }
+    if(translated!==null){result.push(translated);known=true;start=end}
+    else if(strict)return null;
+    else result.push(fragments[start++]);
+  }
+  return known?result.join('; '):null;
+}
+function composed(text){
+  const cast=matchTemplate('composed.cast',{},text);
+  if(cast){
+    const items=cast.params.p0.split(castStart).map(item=>anyOf(castItems,item));
+    return items.includes(null)?null:t('composed.cast',{p0:items.join('; ')});
+  }
+  for(const[key,shapes,list]of [['composed.violations.one',{},'p0'],['composed.violations.few',{p0:NUMBER},'p1'],['composed.violations.many',{p0:NUMBER},'p1']]){
+    const match=matchTemplate(key,shapes,text);
+    if(match){const listed=elements(match.params[list],labelledReason,{strict:true});return listed===null?null:t(key,{...match.params,[list]:listed})}
+  }
+  for(const[prefix,translated]of roleErrors)if(text.startsWith(prefix)){
+    const rest=text.slice(prefix.length),body=composed(rest)??elements(rest,labelledReason,{strict:true});
+    return body===null?null:translated+body;
+  }
+  const unconfirmed=matchTemplate('d_c0b6c0b698bc',{},text);
+  if(unconfirmed){
+    const{p0}=unconfirmed.params;
+    return t('d_c0b6c0b698bc',{p0:elements(p0,item=>exactReason(item)??anyOf(evaluatorItems,item),{strict:false,span:5})??diagnostic(p0)});
+  }
+  const failed=matchTemplate('composed.evaluator',{p0:'(\\w+)'},text);
+  if(failed)return t('composed.evaluator',{p0:failed.params.p0,p1:retriedBody(failed.params.p1)});
+  if(/^Сцена \d+ «/.test(text)){
+    const more=matchTemplate('composed.order.more',{p1:NUMBER},text);
+    const listed=elements(more?more.params.p0:text,item=>anyOf(orderItems,item),{strict:true});
+    if(listed!==null)return more?t('composed.order.more',{p0:listed,p1:more.params.p1}):listed;
+  }
+  return null;
+}
 export function diagnostic(text){
   if(typeof text!=='string')return text;
   const http=text.length<=6000&&text.match(/^HTTP (\d{3}): ([\s\S]+) (?:Автоматичного повтору немає|No automatic retry)\.$/);
@@ -60,10 +148,12 @@ export function diagnostic(text){
   const failed=text.length<=6000&&text.match(/^([\s\S]+) (?:Повтор після паузи теж не вдався|The retry after a pause failed too)\.$/);
   if(failed)return t('generation.retry_failed_after',{p0:retriedBody(failed[1])});
   if(exactDiagnostics.has(text))return t(exactDiagnostics.get(text));
+  const whole=text.length<=6000&&getLocale()==='en'?composed(text):null;
+  if(whole!==null)return whole;
   if(text.length<=6000)for(const entry of diagnosticPatterns){const match=entry.pattern.exec(text);if(match){const params=Object.fromEntries(entry.names.map((name,index)=>[name,match[index+1]]));const list=listParams[entry.key];if(list)params[list[0]]=params[list[0]].split(list[1]).map(listItem).join('; ');for(const name of nestedParams(entry.key))params[name]=diagnostic(params[name]);return t(entry.key,params)}}
   const suffix=text.length<=6000?suffixed(text):null;
   if(suffix!==null)return suffix;
-  for(const[uk,en]of [['Некоректні дані: ','Invalid data: '],['Помилка Стиліста: ','Copyeditor error: '],['Помилка Драматурга: ','Plotter error: '],['Помилка пам’яті: ','Memory error: ']])for(const prefix of [uk,en])if(text.startsWith(prefix))return (getLocale()==='en'?en:uk)+diagnostic(text.slice(prefix.length));
+  for(const[uk,en]of [['Некоректні дані: ','Invalid data: '],...roleErrors])for(const prefix of [uk,en])if(text.startsWith(prefix))return (getLocale()==='en'?en:uk)+diagnostic(text.slice(prefix.length));
   return text;
 }
 // A run warning holds one warning per line (merge_warnings): translate each line alone, so two warnings never match one pattern.

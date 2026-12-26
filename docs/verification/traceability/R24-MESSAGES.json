@@ -30,6 +30,20 @@
         "procedure": "docs/verification/manual.md#r24-localization",
         "reason": "Node/API не підтверджують геометрію, повний keyboard/focus і всі браузерні поверхні."
       }
+    },
+    {
+      "id": "R24-MESSAGES-S03",
+      "requirement": "R24-MESSAGES",
+      "scope": "Складені повідомлення: спільні зразки для обох перекладачів і тексти зі справжнього коду; не доводить перекладу нових складених повідомлень.",
+      "tests": [
+        "tests/web/test_composed_texts.py::test_composed_text_is_translated_whole",
+        "tests/web/test_composed_texts.py::test_browser_translates_the_same_samples",
+        "tests/web/test_composed_texts.py::test_a_long_text_of_separators_stays_as_it_is",
+        "tests/web/test_composed_texts.py::test_texts_of_the_real_builders_are_translated",
+        "tests/web/test_composed_texts.py::test_scene_cast_refusal_is_translated",
+        "tests/web/test_composed_texts.py::test_structure_refusal_keeps_the_original",
+        "tests/web/test_composed_texts.py::test_every_reason_of_a_composed_text_has_a_translation"
+      ]
     }
   ]
 }

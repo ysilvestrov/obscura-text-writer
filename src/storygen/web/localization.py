@@ -46,6 +46,7 @@ def _diagnostic_catalog():
     patterns=[]
     for key,value in catalogs()['uk'].items():
         names=re.findall(r'{(p\d+)}',value)
+        if key.startswith('composed.'):continue  # only `_composed` reads them: as patterns they fit foreign texts
         if not names or len(re.sub(r'{p\d+}','',value))<8:
             continue
         parts=re.split(r'{p\d+}',value)
@@ -99,6 +100,109 @@ def _retried_body(text,locale):
     return translated
 
 
+# R24-MESSAGES-S03: messages built from several reasons joined with «; » or from a nested one; as in i18n.js.
+_NUMBER=r'(\d+)'
+_WORD=r'([^\s;]+)'  # an open-ended last parameter
+_ELEMENT_LIMIT=1500  # the longest real element is four titles of 200 characters and its own words
+_CAST_START=re.compile('; (?=Невідомий персонаж: |Неоднозначне ім’я: )')
+_ORDER_ITEMS=(('composed.order.no_arc',{'p0':_NUMBER}),('composed.order.meeting',{'p0':_NUMBER}),
+              ('composed.order.backwards',{'p0':_NUMBER,'p3':_NUMBER}))
+_LABELS=(('memory.violation.path.response',{}),*((key,{'p0':_NUMBER}) for key in (
+    'memory.violation.path.operation','composed.edit','memory.violation.path.add','memory.violation.path.change',
+    'memory.violation.path.core','memory.violation.path.threads')),
+    ('memory.violation.path.element',{'p0':r'([!-~]+)','p1':_NUMBER}))
+# Evaluator reasons with parameters.
+_EVALUATOR_ITEMS=(('d_2f8697e21c8a',{'p0':_WORD}),('d_8fc19c62f5b9',{'p0':_WORD}),('d_9a23916bd681',{'p0':_WORD}),
+                  ('d_cd521c298351',{'p0':_WORD}),('d_f9bc86445267',{}),('models.missing_in_catalog',{}),('models.not_uncensored',{}))
+_ROLE_ERRORS=(('Помилка Стиліста: ','Copyeditor error: '),('Помилка Драматурга: ','Plotter error: '),('Помилка пам’яті: ','Memory error: '))
+
+
+@lru_cache(maxsize=None)
+def _template(key,shapes,tail=''):
+    """The Ukrainian catalog text as a pattern; `shapes` narrows single parameters."""
+    shapes=dict(shapes)
+    parts=re.split(r'{(p\d+)}',catalogs()['uk'][key])
+    return re.compile(''.join(shapes.get(part,r'([\s\S]*?)') if i%2 else re.escape(part) for i,part in enumerate(parts))+tail),parts[1::2]
+
+
+def _match(key,shapes,text):
+    pattern,names=_template(key,tuple(shapes.items()))
+    match=pattern.fullmatch(text)
+    return dict(zip(names,match.groups())) if match else None
+
+
+def _any_of(items,text,locale):
+    for key,shapes in items:
+        params=_match(key,shapes,text)
+        if params is not None:return translate(key,locale,**params)
+    return None
+
+
+def _exact(text,locale):
+    exact,_=_diagnostic_catalog()
+    return translate(exact[text],locale) if text in exact else None
+
+
+def _reason(text,locale):
+    """[label: ][path: ]reason, where the reason is a whole catalog text and the path a word of the answer's schema."""
+    head=''
+    for key,shapes in _LABELS:
+        pattern,names=_template(key,tuple(shapes.items()),': ')
+        match=pattern.match(text)
+        if match:
+            head=translate(key,locale,**dict(zip(names,match.groups())))+': ';text=text[match.end():]
+            break
+    path=re.match(r'[!-~]+: ',text)
+    if path:head+=path[0];text=text[path.end():]
+    reason=_exact(text,locale)
+    return None if reason is None else head+reason
+
+
+def _elements(text,element,*,strict,span=None):
+    """Translate a «; » list element by element: the shortest run of fragments that is a known element, so a separator
+    inside a title does not break it. An unknown fragment refuses the whole text (strict) or stays as it is."""
+    fragments=text.split('; ');result=[];known=False;start=0
+    while start<len(fragments):
+        candidate=fragments[start];end=start+1;translated=element(candidate)
+        while translated is None and end<len(fragments) and end-start<(span or len(fragments)):
+            candidate+='; '+fragments[end];end+=1
+            if len(candidate)>_ELEMENT_LIMIT:break
+            translated=element(candidate)
+        if translated is not None:result.append(translated);known=True;start=end
+        elif strict:return None
+        else:result.append(fragments[start]);start+=1
+    return '; '.join(result) if known else None
+
+
+def _composed(text,locale):
+    cast=_match('composed.cast',{},text)
+    if cast:
+        items=[_any_of((('composed.cast.unknown',{}),('composed.cast.ambiguous',{})),item,locale) for item in _CAST_START.split(cast['p0'])]
+        return None if None in items else translate('composed.cast',locale,p0='; '.join(items))
+    for key,shapes,items in (('composed.violations.one',{},'p0'),('composed.violations.few',{'p0':_NUMBER},'p1'),
+                             ('composed.violations.many',{'p0':_NUMBER},'p1')):
+        params=_match(key,shapes,text)
+        if params:
+            listed=_elements(params[items],lambda item:_reason(item,locale),strict=True)
+            return None if listed is None else translate(key,locale,**{**params,items:listed})
+    for prefix,translated in _ROLE_ERRORS:
+        if text.startswith(prefix):
+            body=text[len(prefix):]
+            body=_composed(body,locale) or _elements(body,lambda item:_reason(item,locale),strict=True)
+            return None if body is None else translated+body
+    unconfirmed=_match('d_c0b6c0b698bc',{},text)
+    if unconfirmed:
+        listed=_elements(unconfirmed['p0'],lambda item:_exact(item,locale) or _any_of(_EVALUATOR_ITEMS,item,locale),strict=False,span=5)
+        return translate('d_c0b6c0b698bc',locale,p0=diagnostic(unconfirmed['p0'],locale) if listed is None else listed)
+    failed=_match('composed.evaluator',{'p0':r'(\w+)'},text)
+    if failed:return translate('composed.evaluator',locale,p0=failed['p0'],p1=_retried_body(failed['p1'],locale))
+    if re.match(r'Сцена \d+ «',text):
+        more=_match('composed.order.more',{'p1':_NUMBER},text)
+        listed=_elements(more['p0'] if more else text,lambda item:_any_of(_ORDER_ITEMS,item,locale),strict=True)
+        if listed is not None:return translate('composed.order.more',locale,p0=listed,p1=more['p1']) if more else listed
+    return None
+
+
 def diagnostic(text,locale='uk'):
     """Only call for application diagnostics, never author fields/documents."""
     if locale=='uk' or not isinstance(text,str):
@@ -115,6 +219,8 @@ def diagnostic(text,locale='uk'):
     exact,patterns=_diagnostic_catalog()
     if text in exact:
         return translate(exact[text],locale)
+    composed=_composed(text,locale) if len(text)<=6000 else None
+    if composed is not None:return composed
     if len(text)<=6000:
         for _,pattern,key,names in patterns:
             match=pattern.fullmatch(text)
@@ -129,7 +235,7 @@ def diagnostic(text,locale='uk'):
                 return translate(key,locale,**params)
     suffixed=_suffixed(text,locale) if len(text)<=6000 else None
     if suffixed is not None:return suffixed
-    for prefix,translated in [('Некоректні дані: ','Invalid data: '),('Помилка Стиліста: ','Copyeditor error: '),('Помилка Драматурга: ','Plotter error: '),('Помилка пам’яті: ','Memory error: ')]:
+    for prefix,translated in (('Некоректні дані: ','Invalid data: '),*_ROLE_ERRORS):
         if text.startswith(prefix):
             return translated+diagnostic(text[len(prefix):],locale)
     return text
