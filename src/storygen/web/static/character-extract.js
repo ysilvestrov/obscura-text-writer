@@ -1,5 +1,6 @@
 import {t,uiText,uiAttr,diagnostic,getLocale} from './i18n.js';
 import {showDiagnostic} from './role-settings-link.js';
+import {choiceBody,drawPlaceProposal,startingChoices} from './place-proposal.js';
 // CHARACTER-EXTRACT (R-51, spec §6; places — spec 2 §5): the characters page searches the book's prose for characters and
 // the places of scenes without a plan place. The dialog reads the
 // read-only plan (scenes, groups, calls bound, upper bound on cost, skipped scenes) and nothing runs without «Запустити»;
@@ -33,7 +34,9 @@ export function acceptBody(proposal,selection,runId,dryRun){
   const entries=(proposal.entries||[]).map(row=>row.id).filter(id=>selection.entries.has(id));
   const conflicts=(proposal.conflicts||[]).map(row=>row.id).filter(id=>selection.conflicts.has(id));
   return {run_id:runId,fingerprint:proposal.fingerprint,cards,name_updates,protagonist:!!proposal.protagonist&&selection.protagonist,casts,locations,
-    entries,conflicts,dry_run:dryRun};
+    entries,conflicts,dry_run:dryRun,
+    // The dialog of the «Locations» page decides on conflicts and refuses entries; the wizard and the characters page do not.
+    ...(selection.choices?choiceBody(settingRows(proposal,new Map()),selection):{})};
 }
 
 const placeKey=(sceneId,path)=>`${sceneId}\n${path}`;
@@ -63,7 +66,8 @@ export function settingRows(proposal,positions){
     .sort((a,b)=>at(a.sceneId)-at(b.sceneId)||Number(a.plan)-Number(b.plan));
   const entries=(proposal.entries||[]).map(row=>{
     const sources=ordered(row.sources||[]);
-    return {id:row.id,cardId:row.card_id,path:row.path,aspect:row.aspect,text:row.text,fromScene:sources[0]?.sceneId??row.scene_id,sources};
+    return {id:row.id,cardId:row.card_id,path:row.path,aspect:row.aspect,text:row.text,selected:!!row.selected,
+      fromScene:sources[0]?.sceneId??row.scene_id,sources};
   });
   const texts=new Map((proposal.entries||[]).map(row=>[row.id,row.text]));
   const conflicts=(proposal.conflicts||[]).map(row=>{
@@ -71,6 +75,7 @@ export function settingRows(proposal,positions){
     const against=row.against||{};
     return {id:row.id,cardId:row.card_id,path:row.path,aspect:row.aspect,text:row.text,
       existing:'proposal_entry' in against?texts.get(against.proposal_entry)??'':against.text??'',
+      existingStart:row.existing_start_scene_id??null,againstEntry:against.proposal_entry??null,actions:row.actions||[],selected:!!row.selected,
       fromScene:sources[0]?.sceneId??row.scene_id,sources};
   });
   return {entries,conflicts};
@@ -94,11 +99,15 @@ export function installCharacterExtract({storyId,api,json,notice,onAccepted,isDi
     reasonNode=$('reason'),status=$('status'),submit=$('submit'),cancel=$('cancel');
   const runRow=$('run'),runStatus=$('run-status'),pauseButton=$('pause'),resumeButton=$('resume'),stopButton=$('stop');
   const proposalNode=document.querySelector('#character-proposal');
+  // LOCATION-ENTRIES §5: the proposal of places opens in its own dialog; the page keeps one line about it.
+  const placeDialog=scope==='places'?document.querySelector('#place-proposal'):null;
+  const surface=placeDialog||proposalNode;
   const storyPath=`/api/stories/${encodeURIComponent(storyId)}`;
   const element=(tag,className='')=>{const node=document.createElement(tag);if(className)node.className=className;return node};
   const say=(node,render)=>{if(render)uiText(node,'textContent',render);else node.textContent=''};
   let scenes=new Map(),cards=new Map(),plan=null,previewEpoch=0,loading=false,starting=false,run=null,pollTimer=null,runEpoch=0;
   let pollFailed=false,proposal=null,selection=null,dryEpoch=0,dryReady=false,accepting=false,acceptedSummary=null,other=null,readable=false;
+  let refreshPlaces=null,dryTimer=null;
   let pendingScope=scope;  // the scope of the book's current proposal, as loadProposal last read it
   const sceneLabel=id=>{const scene=scenes.get(id);return scene?`${scene.position+1}. ${scene.title}`:id};  // author text, never localized
   const runActive=()=>!!run&&ACTIVE.has(run.state);
@@ -265,7 +274,7 @@ export function installCharacterExtract({storyId,api,json,notice,onAccepted,isDi
   const refName=(ref,from=proposal)=>(from?.cards||[]).find(card=>card.key===ref)?.name||cards.get(ref)||ref;
   function checkbox(checked,label,onchange){
     const wrap=element('label','character-proposal-check'),input=element('input');
-    input.type='checkbox';input.checked=checked;input.addEventListener('change',()=>{onchange(input.checked);void dryRun()});
+    input.type='checkbox';input.checked=checked;input.addEventListener('change',()=>{onchange(input.checked);refreshPlaces?.();void dryRun()});
     wrap.append(input,label);return wrap;
   }
   function text(value,className=''){const node=element('span',className);node.textContent=value;return node}  // author text
@@ -322,26 +331,67 @@ export function installCharacterExtract({storyId,api,json,notice,onAccepted,isDi
     uiText(link,'textContent',()=>t(current.linkKey));link.href=current.href;
     line.append(words,link);proposalNode.append(line);
   }
+  // The dialog of the places proposal and the line on the page that opens it.
+  function renderPlaces(){
+    const placeItems=proposal.locations||[],setting=settingRows(proposal,positions()),notOffered=proposal.not_offered||[];
+    const heading=element('h3'),empty=!placeItems.length&&!setting.entries.length&&!setting.conflicts.length;
+    uiText(heading,'textContent',()=>proposal.partial?t('character_extract.ui.proposal_partial'):t('character_extract.ui.proposal'));
+    const line=element('p'),open=element('button','secondary'),row=element('div','actions');line.id='place-proposal-line';
+    open.type='button';open.id='place-proposal-open';open.setAttribute('aria-haspopup','dialog');
+    uiText(open,'textContent',()=>t('character_extract.ui.view'));
+    uiText(line,'textContent',()=>empty?t('character_extract.ui.nothing_found')
+      :t('character_extract.ui.found',{p0:setting.entries.length,p1:setting.conflicts.length,p2:placeItems.length}));
+    open.onclick=()=>{placeDialog.showModal();open.setAttribute('aria-expanded','true')};
+    row.append(open);proposalNode.append(heading,line);
+    if(!empty||notOffered.length||(proposal.skipped_scenes||[]).length)proposalNode.append(row);
+    const list=placeDialog.querySelector('#place-proposal-list');list.replaceChildren();
+    unreadBlock(list);if(placeItems.length)list.append(placesGroup(placeItems));
+    refreshPlaces=drawPlaceProposal({list,summary:placeDialog.querySelector('#place-proposal-summary'),setting,selection,notOffered,
+      positions:positions(),tools:{element,text,checkbox,group,sourcesBlock,sceneLabel},
+      changed:typing=>{refreshPlaces();if(typing)drySoon();else void dryRun()}});
+    placeDialog.querySelector('#character-proposal-accept').hidden=empty;
+    syncAccept();
+  }
+  // A text being typed is checked once the author pauses; until then it cannot be accepted.
+  function drySoon(){dryEpoch++;dryReady=false;syncAccept();clearTimeout(dryTimer);dryTimer=setTimeout(()=>void dryRun(),400)}
+  function unreadBlock(target){
+    const unread=proposal.skipped_scenes||[];
+    if(!unread.length)return;
+    const box=element('div','character-proposal-unread'),label=element('p'),list=element('ul');box.id='character-proposal-unread';
+    uiText(label,'textContent',()=>t('character_extract.ui.unread'));
+    for(const item of unread){const row=element('li'),why=element('span','muted');row.append(text(sceneLabel(item.scene_id)));uiText(why,'textContent',()=>' — '+diagnostic(item.reason));row.append(why);list.append(row)}
+    box.append(label,list);target.append(box);
+  }
+  function placesGroup(placeItems){
+    return group('character_extract.ui.places',placeItems.map(item=>{
+      const body=element('div','character-proposal-card'),row=element('div','character-proposal-names');
+      body.append(text(sceneLabel(item.scene_id),'character-proposal-name'));
+      for(const place of item.places){
+        const key=placeKey(item.scene_id,place.path),label=element('span');label.append(text(place.path));
+        if(place.new){
+          const badge=element('small','character-proposal-badge');uiText(badge,'textContent',()=>t('character_extract.ui.place_new'));
+          uiAttr(badge,'title',()=>t('character_extract.ui.place_new_label'));label.append(' ',badge);
+        }
+        row.append(checkbox(selection.places.has(key),label,on=>{if(on)selection.places.add(key);else selection.places.delete(key)}));
+      }
+      body.append(row);
+      return body;
+    }),on=>{selection.places=new Set(on?placeItems.flatMap(item=>item.places.map(place=>placeKey(item.scene_id,place.path))):[])});
+  }
   function renderProposal(){
-    proposalNode.replaceChildren();
+    proposalNode.replaceChildren();refreshPlaces=null;
     if(acceptedSummary)proposalNode.append(acceptedSummary);
     if(other)renderOther();
     syncSection();
     if(!proposal){proposalNode.hidden=!acceptedSummary&&!other;return}
     proposalNode.hidden=false;
+    if(placeDialog){renderPlaces();return}
     const heading=element('h3');
     uiText(heading,'textContent',()=>proposal.partial?t('character_extract.ui.proposal_partial'):t('character_extract.ui.proposal'));
     proposalNode.append(heading);
-    const placeItems=proposal.locations||[],setting=settingRows(proposal,positions());
-    const empty=!proposal.cards.length&&!proposal.name_updates.length&&!proposal.protagonist&&!proposal.casts.length&&!placeItems.length
-      &&!setting.entries.length&&!setting.conflicts.length;
-    const unread=proposal.skipped_scenes||[];
-    if(unread.length){
-      const box=element('div','character-proposal-unread'),label=element('p'),list=element('ul');box.id='character-proposal-unread';
-      uiText(label,'textContent',()=>t('character_extract.ui.unread'));
-      for(const item of unread){const row=element('li'),why=element('span','muted');row.append(text(sceneLabel(item.scene_id)));uiText(why,'textContent',()=>' — '+diagnostic(item.reason));row.append(why);list.append(row)}
-      box.append(label,list);proposalNode.append(box);
-    }
+    const placeItems=proposal.locations||[];
+    const empty=!proposal.cards.length&&!proposal.name_updates.length&&!proposal.protagonist&&!proposal.casts.length&&!placeItems.length;
+    unreadBlock(proposalNode);
     if(empty){const line=element('p');uiText(line,'textContent',()=>t('character_extract.ui.nothing_found'));proposalNode.append(line);return}
     if(proposal.cards.length)proposalNode.append(group('character_extract.ui.new_cards',proposal.cards.map(card=>{
       const body=element('div','character-proposal-card'),title=checkbox(selection.cards.has(card.key),text(card.name,'character-proposal-name'),
@@ -368,43 +418,7 @@ export function installCharacterExtract({storyId,api,json,notice,onAccepted,isDi
       label.append(scene,mode);
       return checkbox(selection.casts.has(cast.scene_id),label,on=>{if(on)selection.casts.add(cast.scene_id);else selection.casts.delete(cast.scene_id)});
     }),on=>{selection.casts=new Set(on?proposal.casts.map(cast=>cast.scene_id):[])}));
-    if(placeItems.length)proposalNode.append(group('character_extract.ui.places',placeItems.map(item=>{
-      const body=element('div','character-proposal-card'),row=element('div','character-proposal-names');
-      body.append(text(sceneLabel(item.scene_id),'character-proposal-name'));
-      for(const place of item.places){
-        const key=placeKey(item.scene_id,place.path),label=element('span');label.append(text(place.path));
-        if(place.new){
-          const badge=element('small','character-proposal-badge');uiText(badge,'textContent',()=>t('character_extract.ui.place_new'));
-          uiAttr(badge,'title',()=>t('character_extract.ui.place_new_label'));label.append(' ',badge);
-        }
-        row.append(checkbox(selection.places.has(key),label,on=>{if(on)selection.places.add(key);else selection.places.delete(key)}));
-      }
-      body.append(row);
-      return body;
-    }),on=>{selection.places=new Set(on?placeItems.flatMap(item=>item.places.map(place=>placeKey(item.scene_id,place.path))):[])}));
-    // LOCATION-ENTRIES §5: the entries by place (in the proposal's order), then the conflicts.
-    if(setting.entries.length){
-      const byPlace=new Map();
-      for(const row of setting.entries){if(!byPlace.has(row.cardId))byPlace.set(row.cardId,[]);byPlace.get(row.cardId).push(row)}
-      proposalNode.append(group('character_extract.ui.entries',[...byPlace.values()].map(rows=>{
-        const body=element('div','character-proposal-card'),list=element('ul');
-        body.append(text(rows[0].path,'character-proposal-name'));
-        for(const row of rows){
-          const item=element('li','character-proposal-entry'),label=element('span');
-          uiText(label,'textContent',()=>t('character_extract.ui.entry_item',{p0:row.path,p1:t('locations.aspect.'+row.aspect),p2:row.text}));
-          item.append(checkbox(selection.entries.has(row.id),label,on=>{if(on)selection.entries.add(row.id);else selection.entries.delete(row.id)}),sourcesBlock(row));
-          list.append(item);
-        }
-        body.append(list);
-        return body;
-      }),on=>{selection.entries=new Set(on?setting.entries.map(row=>row.id):[])},setting.entries.length));
-    }
-    if(setting.conflicts.length)proposalNode.append(group('character_extract.ui.conflicts',setting.conflicts.map(row=>{
-      const body=element('div','character-proposal-card'),label=element('span');
-      uiText(label,'textContent',()=>t('character_extract.ui.conflict_item',{p0:row.path,p1:t('locations.aspect.'+row.aspect),p2:row.existing,p3:row.text}));
-      body.append(checkbox(selection.conflicts.has(row.id),label,on=>{if(on)selection.conflicts.add(row.id);else selection.conflicts.delete(row.id)}),sourcesBlock(row));
-      return body;
-    }),on=>{selection.conflicts=new Set(on?setting.conflicts.map(row=>row.id):[])}));
+    if(placeItems.length)proposalNode.append(placesGroup(placeItems));
     const stale=element('p','character-proposal-stale');stale.id='character-proposal-stale';stale.setAttribute('role','status');
     const actions=element('div','actions'),accept=element('button');accept.type='button';accept.id='character-proposal-accept';
     uiText(accept,'textContent',()=>t('character_extract.ui.accept'));
@@ -419,10 +433,11 @@ export function installCharacterExtract({storyId,api,json,notice,onAccepted,isDi
     const dirty=isDirty();
     accept.disabled=accepting||dirty||!dryReady;
     say(blocked,dirty?()=>t('character_extract.ui.unsaved_cards'):null);
-    for(const control of proposalNode.querySelectorAll('input[type=checkbox],.character-proposal-head button'))control.disabled=accepting;
+    for(const control of surface.querySelectorAll('input[type=checkbox],.character-proposal-head button'))control.disabled=accepting;
   }
   async function dryRun(){
     if(!proposal)return;
+    clearTimeout(dryTimer);
     const ask=++dryEpoch,stale=document.querySelector('#character-proposal-stale');
     if(!stale)return;
     say(stale,()=>t('character_extract.ui.checking'));dryReady=false;syncAccept();
@@ -431,12 +446,14 @@ export function installCharacterExtract({storyId,api,json,notice,onAccepted,isDi
       const line=document.querySelector('#character-proposal-stale');
       if(ask!==dryEpoch||!line)return;
       const count=result.stale_memory_scenes.length;
-      say(line,()=>count?t('character_extract.ui.stale_memory',{p0:count}):t('character_extract.ui.no_stale_memory'));
+      // The dialog names the stale memory only when there is some, and says under a row why its choice would not work.
+      say(line,count?()=>t('character_extract.ui.stale_memory',{p0:count}):placeDialog?null:()=>t('character_extract.ui.no_stale_memory'));
+      refreshPlaces?.(new Map(result.skipped.filter(entry=>entry.item.id).map(entry=>[entry.item.id,{reason:entry.reason,open:!!entry.item.open}])));
       dryReady=true;syncAccept();
     }catch(error){
       const line=document.querySelector('#character-proposal-stale');
       if(ask!==dryEpoch||!line)return;
-      if(error.status===409){notice(error.message,'warning');await loadProposal();return}
+      if(error.status===409){placeDialog?.close();notice(error.message,'warning');await loadProposal();return}
       say(line,()=>diagnostic(error.message));
     }
   }
@@ -448,7 +465,7 @@ export function installCharacterExtract({storyId,api,json,notice,onAccepted,isDi
     if(item.kind==='cast'||item.kind==='location')return sceneLabel(item.scene_id);
     if(item.kind==='entry'||item.kind==='conflict'){  // LOCATION-ENTRIES §5: the place, aspect and text of the row
       const row=(item.kind==='entry'?from?.entries:from?.conflicts)?.find(found=>found.id===item.id);
-      return row?`${row.path} — ${t('locations.aspect.'+row.aspect)}: ${row.text}`:item.id;
+      return row?t('character_extract.ui.entry_item',{p0:row.path,p1:t('locations.aspect.'+row.aspect),p2:row.text}):item.id;
     }
     return item.kind;
   }
@@ -459,17 +476,21 @@ export function installCharacterExtract({storyId,api,json,notice,onAccepted,isDi
     try{
       const result=await api(`${storyPath}/character-proposal/accept`,json('POST',acceptBody(current,selection,current.run_id,false)));
       // Names of the accepted cards are read from the proposal before it is dropped.
-      const labels=result.skipped.map(entry=>({label:itemLabel(entry.item,current),reason:entry.reason}));
+      const labels=result.skipped.map(entry=>({label:itemLabel(entry.item,current),reason:entry.reason,open:!!entry.item.open}));
       const box=element('div','character-proposal-result'),line=element('p');box.id='character-proposal-result';box.setAttribute('role','status');
       const applied=result.applied.length,skippedCount=labels.length;
       uiText(line,'textContent',()=>t('character_extract.ui.accepted',{p0:applied,p1:skippedCount}));box.append(line);
-      if(labels.length){const list=element('ul');for(const entry of labels){const row=element('li'),why=element('span','muted');row.append(text(entry.label));uiText(why,'textContent',()=>' — '+diagnostic(entry.reason));row.append(why);list.append(row)}box.append(list)}
+      if(labels.length){const list=element('ul');for(const entry of labels){const row=element('li'),why=element('span','muted');row.append(text(entry.label));uiText(why,'textContent',()=>' — '+(entry.open?t('character_extract.ui.effect_refused_open',{p0:diagnostic(entry.reason)}):diagnostic(entry.reason)));row.append(why);list.append(row)}box.append(list)}
       const count=result.stale_memory_scenes.length;
       if(count){const stale=element('p','warning');uiText(stale,'textContent',()=>t('character_extract.ui.stale_memory_done',{p0:count}));box.append(stale)}
       acceptedSummary=box;proposal=null;selection=null;other=null;renderProposal();
+      if(placeDialog?.open)placeDialog.close();
       await onAccepted?.();
       await readContext().catch(()=>{});
     }catch(error){
+      if(error.status===409)placeDialog?.close();
+      const line=placeDialog?.open?document.querySelector('#character-proposal-stale'):null;  // the page's notice is behind the dialog
+      if(line)say(line,()=>diagnostic(error.message));
       notice(error.message,'error');
       if(error.status===409)await loadProposal();
     }finally{accepting=false;syncAccept()}
@@ -483,8 +504,20 @@ export function installCharacterExtract({storyId,api,json,notice,onAccepted,isDi
     other=otherScope(found,scope,storyId);pendingScope=found?(found.scope??'all'):scope;
     dryEpoch++;proposal=found&&!other?{...found.proposal,run_id:found.run_id}:null;
     selection=proposal?defaultSelection(proposal):null;
+    if(selection&&placeDialog)selection.choices=startingChoices(settingRows(proposal,positions()));
     renderProposal();
     if(proposal)void dryRun();
+  }
+
+  if(placeDialog){
+    placeDialog.querySelector('#character-proposal-accept').addEventListener('click',()=>void acceptSelected());
+    placeDialog.querySelector('#place-proposal-close').addEventListener('click',()=>placeDialog.close());
+    placeDialog.addEventListener('close',()=>{
+      const open=document.querySelector('#place-proposal-open');open?.setAttribute('aria-expanded','false');
+      const back=open||document.querySelector('#character-proposal-result')||openButton;
+      if(back.id==='character-proposal-result')back.tabIndex=-1;
+      back.focus();
+    });
   }
 
   // ?extract=1 (the memory build's link) opens the dialog once; the parameter is removed at once.

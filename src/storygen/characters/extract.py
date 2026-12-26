@@ -705,7 +705,8 @@ def propose_entries(state: ExtractState, cards: list['StoryLocation'], positions
       else `{entry_id, text}`.
     - A text that says nothing (`says_nothing`) or is a part of an entry current for its scene (`is_part`) goes to
       `not_offered` ({path, aspect, text, reason: 'empty' | 'part', existing}, at most NOT_OFFERED_SHOWN) and changes no card.
-    - `actions` of a conflict: what the author may decide at once (`conflict_actions`).
+    - `actions` of a conflict: what the author may decide at once (`conflict_actions`); `existing_start_scene_id`: the
+      scene the text it is raised against starts at (None: the beginning).
     - Repeats are not proposed (a text the author refused is one too): `entries_repeats` counts them. `entries_dropped` counts the items dropped in the run
       (`state.dropped`), for a place that is not a card of the book (`newloc<N>`, or gone), for a scene no longer active,
       by the rule, over the card's limit, or on a card outside `allowed` of its scene (the canonical cards under the top
@@ -805,6 +806,8 @@ def propose_entries(state: ExtractState, cards: list['StoryLocation'], positions
     held = {entry.id: entry for card in current for entry in card.entries}
     raised = {conflict.id: conflict for card in current for conflict in card.conflicts}
     for row in conflicts:  # on the cards as they would be with every entry taken: the anchor may have moved
-        row['actions'] = conflict_actions(raised[row['id']], held.get(raised[row['id']].entry_id), positions)
+        entry = held[raised[row['id']].entry_id]
+        row['actions'] = conflict_actions(raised[row['id']], entry, positions)
+        row['existing_start_scene_id'] = entry.available_from_scene_id
     return {'entries': entries, 'conflicts': conflicts, 'not_offered': list(not_offered.values())[:NOT_OFFERED_SHOWN],
             'entries_repeats': repeats, 'entries_dropped': dropped}

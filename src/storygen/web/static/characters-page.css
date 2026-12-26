@@ -11,19 +11,19 @@
 .characters-page .character-extract h2 { font-size: 22px; margin-bottom: 8px; }
 .characters-page .character-extract-run { margin-block: 12px; }
 .characters-page .character-proposal { margin-top: 16px; display: grid; gap: 16px; }
-.characters-page .character-proposal h3 { font-size: 17px; margin: 0; }
-.characters-page .character-proposal-group { display: grid; gap: 8px; }
-.characters-page .character-proposal-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px 16px; }
-.characters-page .character-proposal ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
-.characters-page .character-proposal-check { display: flex; align-items: baseline; gap: 10px; min-width: 0; font-size: 15px; color: var(--text-primary); overflow-wrap: anywhere; }
-.characters-page .character-proposal-check input[type="checkbox"] { width: 1.1rem; height: 1.1rem; flex: 0 0 1.1rem; margin: 0; padding: 0; align-self: center; }
-.characters-page .character-proposal-name { font-weight: 600; }
-.characters-page .character-proposal-card { display: grid; gap: 6px; }
-.characters-page .character-proposal-card > :not(:first-child) { margin-left: calc(1.1rem + 10px); }
-.characters-page .character-proposal-names { display: flex; flex-wrap: wrap; gap: 6px 20px; }
-.characters-page .character-proposal-names .character-proposal-check { font-size: 14px; }
-.characters-page .character-proposal-badge { font-size: 12px; padding: 0 6px; border-radius: 999px; border: 1px solid var(--border-color, currentColor); color: var(--text-secondary, inherit); white-space: nowrap; }
-.characters-page ul.character-proposal-quotes { gap: 4px; font-family: var(--font-writing); overflow-wrap: anywhere; }
+:is(.characters-page, .place-proposal) .character-proposal h3 { font-size: 17px; margin: 0; }
+:is(.characters-page, .place-proposal) .character-proposal-group { display: grid; gap: 8px; }
+:is(.characters-page, .place-proposal) .character-proposal-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px 16px; }
+:is(.characters-page, .place-proposal) .character-proposal ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+:is(.characters-page, .place-proposal) .character-proposal-check { display: flex; align-items: baseline; gap: 10px; min-width: 0; font-size: 15px; color: var(--text-primary); overflow-wrap: anywhere; }
+:is(.characters-page, .place-proposal) .character-proposal-check input[type="checkbox"] { width: 1.1rem; height: 1.1rem; flex: 0 0 1.1rem; margin: 0; padding: 0; align-self: center; }
+:is(.characters-page, .place-proposal) .character-proposal-name { font-weight: 600; }
+:is(.characters-page, .place-proposal) .character-proposal-card { display: grid; gap: 6px; }
+:is(.characters-page, .place-proposal) .character-proposal-card > :not(:first-child) { margin-left: calc(1.1rem + 10px); }
+:is(.characters-page, .place-proposal) .character-proposal-names { display: flex; flex-wrap: wrap; gap: 6px 20px; }
+:is(.characters-page, .place-proposal) .character-proposal-names .character-proposal-check { font-size: 14px; }
+:is(.characters-page, .place-proposal) .character-proposal-badge { font-size: 12px; padding: 0 6px; border-radius: 999px; border: 1px solid var(--border-color, currentColor); color: var(--text-secondary, inherit); white-space: nowrap; }
+:is(.characters-page, .place-proposal) ul.character-proposal-quotes { gap: 4px; font-family: var(--font-writing); overflow-wrap: anywhere; }
 .characters-page .character-proposal-result ul { list-style: disc; padding-left: 1.25rem; }
 .characters-page .character-extract-dialog ul { padding-left: 1.25rem; }
 @media (max-width: 760px) {
@@ -212,6 +212,9 @@
 #locations-page .location-entry + .location-entry { border-top: 1px solid var(--border-color); }
 #locations-page .location-entry-text { max-width: 75ch; white-space: pre-line; }
 #locations-page .location-entry .actions { flex-wrap: nowrap; gap: 0; margin: -6px -12px 0 0; }
+#locations-page .location-entry.is-unused .location-entry-text { color: var(--text-secondary); }
+#locations-page .location-too-long { color: var(--warning); font-size: 14px; }
+#locations-page .location-side button { margin-top: 8px; }
 #locations-page .location-entry[data-trashed] .location-entry-since { color: var(--warning); }
 #locations-page :is(.location-entries-none, .locations-empty) { padding: 24px; border: 1px dashed var(--border-color); border-radius: var(--radius-control); color: var(--text-secondary); }
 #locations-page .location-card-actions { align-items: flex-start; margin-top: 8px; padding-top: 20px; border-top: 1px solid var(--border-color); }
@@ -223,6 +226,34 @@
 #locations-page .location-merge, #locations-page .location-glue { min-width: 0; }
 
 .location-pair { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(260px, 100%), 1fr)); gap: 12px 28px; margin-top: 14px; overflow-wrap: anywhere; }
+
+.place-proposal.export-dialog { width: min(860px, calc(100vw - 32px)); max-width: none; max-height: calc(100vh - 48px); padding-bottom: 0; box-sizing: border-box; overflow: auto; border-radius: var(--radius-panel); }
+.place-proposal h2 { margin: 0 0 6px; font: 400 25px/1.25 var(--font-writing); }
+.place-proposal > .muted { max-width: 75ch; }
+.place-proposal .character-proposal { display: grid; gap: 28px; margin-block: 20px 24px; }
+.place-proposal .character-proposal h3 { margin: 0; font: 650 16px/1.5 var(--font-body); }
+.place-proposal .character-proposal-group > ul { gap: 20px; }
+.place-proposal .character-proposal-card > :not(:first-child) { margin-left: 0; }
+.place-proposal .character-proposal-entry { display: grid; gap: 4px; }
+.place-proposal .character-proposal-entry > :not(:first-child) { margin-left: calc(1.1rem + 10px); }
+.place-proposal .character-proposal-sources { font-size: 13px; color: var(--text-secondary); }
+.place-proposal-effect { margin: 4px 0 0; font-size: 14px; color: var(--success); overflow-wrap: anywhere; }
+.place-proposal-effect:is([data-effect="effect_declined"], [data-effect="effect_left"], [data-effect="effect_none"], [data-effect="effect_locked"], [data-effect="effect_later"]) { color: var(--text-secondary); }
+.place-proposal-effect:is([data-effect="refused"], [data-effect="effect_too_long"]) { color: var(--warning); }
+.place-proposal-conflict { padding-block: 12px 18px; border-bottom: 1px solid var(--border-color); }
+.place-proposal-conflict > p { margin-block: 0; }
+.place-proposal-conflict .location-pair { margin-top: 8px; }
+.place-proposal .location-side b { display: block; font-weight: 600; }
+.place-proposal-choose { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-top: 12px; }
+.place-proposal-choose select { width: auto; max-width: 100%; margin: 0; }
+.place-proposal .location-entry-field { margin-top: 10px; }
+.place-proposal .location-entry-field:not([hidden]) { display: grid; gap: 4px; }
+.place-proposal .location-entry-field input { margin: 0; }
+.place-proposal-left summary { min-height: 42px; padding-block: 9px; color: var(--text-secondary); cursor: pointer; }
+.place-proposal-left ul { font-size: 14px; color: var(--text-secondary); overflow-wrap: anywhere; }
+.place-proposal-foot { position: sticky; bottom: 0; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 24px; padding-block: 12px; border-top: 1px solid var(--border-color); background: var(--bg-surface); }
+.place-proposal-foot p { margin: 0; }
+.place-proposal-foot .actions { margin: 0; }
 .locations-duplicates.export-dialog { width: min(860px, calc(100vw - 32px)); max-width: none; max-height: calc(100vh - 48px); box-sizing: border-box; overflow: auto; border-radius: var(--radius-panel); }
 .locations-duplicates h2 { margin: 0 0 6px; font: 400 25px/1.25 var(--font-writing); }
 #locations-page ~ .locations-duplicates .location-suggestion { padding-block: 20px; border-bottom: 1px solid var(--border-color); }

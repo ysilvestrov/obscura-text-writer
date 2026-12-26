@@ -538,7 +538,8 @@ test('a merge target names the single aspects its merged cards disagree on',asyn
   // The author's texts have no scene, so both start with the book and the target's own one goes to the writer.
   await expect(differ.locator('.location-writer')).toHaveText('Поки ви не вирішите, Белетрист отримує лише «плитка».');
   await expect(differ.locator('.location-side b')).toHaveText(['плитка','лінолеум']);
-  await expect(differ.locator('.location-side-note')).toHaveText(['зі злитої «Квартира Джоржа»']);
+  await expect(differ.locator('.location-side-note')).toHaveText(['як спільний текст діятиме з початку книги',
+    'зі злитої «Квартира Джоржа» · як спільний текст діятиме з початку книги']);
   await expect(node(panel,'Квартира Джорджа').locator('.location-node-need')).toHaveText('Рішення: 1');
   // The entries of the merged card stand among those of the target, say whose they are and are changed on their own card.
   await expect(home.locator('.location-entry-text')).toHaveText(['плитка','лінолеум']);
@@ -551,6 +552,66 @@ test('a merge target names the single aspects its merged cards disagree on',asyn
   const saved=(await(await request.get(`/api/stories/${fixture.story_id}/locations`)).json()).locations;
   expect(saved.map(item=>[item.path,item.entries.map(entry=>entry.text)]).filter(item=>item[1].length))
     .toEqual([['Квартира Джорджа',['плитка']],['Квартира Джоржа',['плитка']]]);
+});
+
+test('merged cards that disagree get one text: both joined by keyboard, then split back',async({page,request})=>{
+  const fixture=await(await request.post('/test-locations')).json();
+  await addElsewhere(request,fixture.story_id,'Квартира Джорджа','плитка','floor');
+  await addElsewhere(request,fixture.story_id,'Квартира Джоржа','лінолеум','floor');
+  const data=await(await request.get(`/api/stories/${fixture.story_id}/locations`)).json();
+  const card=path=>data.locations.find(item=>item.path===path);
+  await request.post(`/api/stories/${fixture.story_id}/locations/${card('Квартира Джоржа').id}/merge`,
+    {data:{into:card('Квартира Джорджа').id,expected_revision:data.story_revision}});
+  await page.goto(`/stories/${fixture.story_id}/locations`);
+  const panel=page.locator('#locations-page #story-locations'),home=row(panel,'Квартира Джорджа'),differ=home.locator('.location-disagreement');
+  await expect(differ.locator('.actions button')).toHaveText(['Обидва правильні','Лишити перший','Лишити другий','Це різні місця, розділити']);
+  await differ.getByRole('button',{name:'Обидва правильні: покриття'}).focus();
+  await page.keyboard.press('Enter');
+  const text=differ.getByLabel('Текст з обох — покриття');
+  await expect(text).toBeFocused();
+  await expect(text).toHaveValue('плитка; лінолеум');
+  await expect(differ.locator('form .hint')).toHaveText('як спільний текст діятиме з початку книги');
+  // The server names the limit; the typed text stays.
+  await text.fill('я'.repeat(301));
+  await expect(differ.locator('.location-too-long')).toHaveText('Зараз 301 знаків, а відомість має до 300.');
+  await page.keyboard.press('Enter');
+  await expect(page.locator('#notice')).toContainText('Відомість задовга');
+  await expect(text).toHaveValue('я'.repeat(301));
+  await expect(differ.getByRole('button',{name:'Зберегти'})).toBeEnabled();  // the list is read again after a refusal
+  await text.fill('плитка біля плити, далі лінолеум');
+  await page.keyboard.press('Enter');
+  await expect(page.locator('#notice')).toContainText('Спільний текст записано.');
+  await expect(differ).toHaveCount(0);
+  await expect(home.locator('h2')).toBeFocused();
+  await expect(home.locator('.location-entry-text')).toHaveText(['плитка біля плити, далі лінолеум','лінолеум']);
+  await expect(home.locator('.location-entry.is-unused .location-entry-since')).toHaveText(
+    ['діє з початку книги · зі злитої «Квартира Джоржа» · не використовується: діє спільний текст']);
+  expect(await noSideScroll(page)).toBe(true);
+  await home.getByRole('button',{name:'Розділити: Квартира Джоржа'}).click();
+  await expect(home.locator('.location-entry-text')).toHaveText(['плитка']);
+});
+
+test('a merge names the places inside that go along, and merges them',async({page,request})=>{
+  const {panel}=await openPanel(page,request);
+  await page.route('**/api/stories/*/locations',async route=>{  // both flats have a living room
+    const answer=await(await route.fetch()).json(),home=answer.locations.find(card=>card.path==='Квартира Джоржа');
+    answer.locations.push({...home,id:'loc_other_room',path:'Квартира Джоржа / Вітальня',key:'квартира джоржа / вітальня',parent_id:home.id,scenes:[]});
+    answer.suggestions[0].nested=['Вітальня'];
+    await route.fulfill({json:answer});
+  });
+  const bodies=[];
+  await page.route('**/locations/*/merge',route=>{bodies.push(route.request().postDataJSON());return route.fulfill({status:409,json:{detail:'Твір уже змінено'}})});
+  await page.reload();
+  await expect(panel.locator('.location-node')).toHaveCount(5);
+  await page.locator('#locations-duplicates-open').click();
+  const pair=page.locator('#locations-duplicates .location-suggestion');
+  await expect(pair.locator('> .hint')).toHaveText(
+    'Разом зіллються вкладені місця з однаковою назвою: Вітальня. Розділити їх можна потім лише на їхніх картках.');
+  await pair.getByRole('button',{name:'Злити'}).click();
+  const dialog=page.locator('.app-dialog');
+  await expect(dialog).toContainText(/Разом зіллються вкладені місця з однаковою назвою: вітальня\./i);
+  await dialog.getByRole('button',{name:'Злити'}).click();
+  await expect.poll(()=>bodies.map(body=>body.nested)).toEqual([true]);
 });
 
 test('the address names the place; Back returns to the earlier one and to the scene after that',async({page,request})=>{
@@ -817,9 +878,11 @@ async function placesProposal(request,fixture){
         sources:[{scene_id:fixture.scene_id,quote:'білі стіни',kind:'plan'}],selected:false}],
     conflicts:[
       {id:'pc1',scene_id:evening,card_id:yard,path:'двір',aspect:'lighting',text:'тьмяне',quote:'тьмяний ліхтар',source:'prose',
-        against:{entry_id:'e_light',text:'яскраве'},selected:true},
+        against:{entry_id:'e_light',text:'яскраве'},existing_start_scene_id:null,actions:['keep','replace','both','from_scene'],selected:true},
       {id:'pc2',scene_id:fixture.scene_id,card_id:room,path:'Квартира Джорджа / вітальня',aspect:'floor',text:'лінолеум',quote:'лінолеум',source:'plan',
-        against:{proposal_entry:'pe1'},selected:false}]}};
+        against:{proposal_entry:'pe1'},existing_start_scene_id:fixture.scene_id,actions:['keep','replace','both'],selected:false}],
+    not_offered:[{path:'двір',aspect:'windows',text:'вікна',reason:'empty',existing:null},
+      {path:'двір',aspect:'floor',text:'бруківка',reason:'part',existing:'стара бруківка'}]}};
 }
 
 test('«Шукати обстановку місць» previews and starts the places pass; its proposal is accepted as the server selected it',async({page,request})=>{
@@ -872,21 +935,30 @@ test('«Шукати обстановку місць» previews and starts the p
   await dialog.getByRole('button',{name:'Скасувати'}).click();
   finished=true;
   await expect(page.locator('#character-extract-run')).toBeHidden();
-  const shown=page.locator('#character-proposal');
-  await expect(shown.locator('.character-proposal-group h3')).toHaveText(['Місця сцен (1)','Обстановка місць (2)','Розбіжності (2)']);
+  // The page keeps one line about the proposal; the rows are in its dialog.
+  await expect(page.locator('#place-proposal-line')).toHaveText('Нових відомостей: 2. Розбіжностей: 2. Сцен, яким знайдено місця: 1.');
+  await page.getByRole('button',{name:'Переглянути пропозицію'}).click();
+  const shown=page.locator('#place-proposal');
+  await expect(shown.locator('.character-proposal-group h3')).toHaveText(['Місця сцен (1)','Нові відомості (2)','Книга каже інше, ніж картка (2)']);
   const entries=shown.locator('.character-proposal-group').nth(1),conflicts=shown.locator('.character-proposal-group').nth(2);
   await expect(entries.locator('.character-proposal-name')).toHaveText(['Квартира Джорджа / вітальня']);
   await expect(entries.getByRole('checkbox',{name:'Квартира Джорджа / вітальня — покриття: плитка',exact:true})).toBeChecked();
   await expect(entries.getByRole('checkbox',{name:'Квартира Джорджа / вітальня — стіни: білі',exact:true})).not.toBeChecked();
   // «зі сцени» is the earliest scene of the sources, linked to its plan; each source has its quote, scene and «з плану».
-  const floor=entries.locator('li.character-proposal-entry').filter({has:page.getByRole('checkbox',{name:'Квартира Джорджа / вітальня — покриття: плитка'})});
+  const floor=entries.locator('[data-row="pe1"]');
   await expect(floor.locator('.character-proposal-sources > small')).toHaveText('зі сцени 1. Ранок');
   await expect(floor.locator('.character-proposal-sources > small a')).toHaveAttribute('href',
     `/stories/${fixture.story_id}?scene=${fixture.scene_id}&material=plan`);
   await expect(floor.locator('.character-proposal-quotes li')).toHaveText(['«підлога — плитка» — 1. Ранок з плану','«по плитці» — 2. Вечір']);
-  await expect(conflicts.getByRole('checkbox',{name:'двір — освітлення: Наявне: яскраве · Нове: тьмяне',exact:true})).toBeChecked();
-  await expect(conflicts.getByRole('checkbox',{name:'Квартира Джорджа / вітальня — покриття: Наявне: плитка · Нове: лінолеум',exact:true})).not.toBeChecked();
-  await expect(page.locator('#character-proposal-stale')).toHaveText('Пам\'ять жодної сцени не застаріє');
+  // Every row says what will happen: a chosen conflict waits on the card, a plan one is left out.
+  await expect(entries.locator('.place-proposal-effect')).toHaveText(['Додасться й діятиме від сцени 1. Ранок','Не додасться']);
+  await expect(conflicts.locator('select option:checked')).toHaveText(['Вирішити пізніше','Не записувати']);
+  await expect(conflicts.locator('.place-proposal-effect')).toHaveText(['З’явиться на картці місця, вирішите там. Доти на ній лишається «яскраве».',
+    'Не запишеться. Наступний пошук може запропонувати це знову.']);
+  await expect(shown.locator('#place-proposal-summary')).toHaveText('Додасться: 1. Вирішиться: 0. Лишиться на потім: 1.');
+  await expect(shown.locator('#character-proposal-stale')).toHaveText('');
+  await shown.locator('.place-proposal-left summary').click();
+  await expect(shown.locator('.place-proposal-left li')).toHaveText(['двір, вікна: «вікна». Немає жодної ознаки.','двір, покриття: «бруківка». Це вже є: «стара бруківка».']);
   expect(await noSideScroll(page)).toBe(true);
   const reloaded=page.waitForResponse(response=>response.url().endsWith(`/api/stories/${fixture.story_id}/locations`));
   await page.locator('#character-proposal-accept').click();
@@ -894,10 +966,67 @@ test('«Шукати обстановку місць» previews and starts the p
   await expect(result.locator('p').first()).toHaveText('Прийнято пунктів: 2, пропущено: 1');
   await expect(result.locator('li')).toHaveText(['двір — освітлення: тьмяне — Відомість змінилась після пошуку']);
   expect(accepts).toEqual([{run_id:'run_places',fingerprint:'fp_places',cards:[],name_updates:[],protagonist:false,casts:[],
-    locations:[{scene_id:evening,places:['двір']}],entries:['pe1'],conflicts:['pc1'],dry_run:false}]);
+    locations:[{scene_id:evening,places:['двір']}],entries:['pe1'],conflicts:['pc1'],dry_run:false,resolutions:{},declined:[]}]);
+  await expect(shown).toBeHidden();
+  await expect(result).toBeFocused();
   // The accepted proposal moved the story revision: the list is read again.
   await reloaded;
-  await expect(page.locator('#character-proposal-accept')).toHaveCount(0);
+  await expect(page.locator('#place-proposal-open')).toHaveCount(0);
+});
+
+test('conflicts of the proposal are decided in its dialog; an unticked entry is refused for good',async({page,request})=>{
+  const fixture=await(await request.post('/test-locations')).json();
+  const {proposal}=await placesProposal(request,fixture),dry=[],accepts=[];
+  await page.route(`**/api/stories/${fixture.story_id}/character-proposal`,route=>accepts.length?route.fulfill({status:404,json:{detail:'Немає пропозиції'}})
+    :route.fulfill({json:{run_id:'run_places',state:'completed',scope:'places',proposal}}));
+  await page.route(`**/api/stories/${fixture.story_id}/character-proposal/accept`,route=>{
+    const body=route.request().postDataJSON(),text=body.resolutions.pc1?.text??'';
+    if(!body.dry_run){accepts.push(body);return route.fulfill({json:{applied:[{kind:'conflict',id:'pc1'}],skipped:[],stale_memory_scenes:[]}})}
+    dry.push(body);
+    if(text.length>300)return route.fulfill({status:400,json:{detail:'Відомість задовга'}});
+    const skipped=body.resolutions.pc1?.action==='from_scene'?[{item:{kind:'conflict',id:'pc1',open:true},reason:'Така відомість уже є'}]:[];
+    return route.fulfill({json:{applied:[],skipped,stale_memory_scenes:text?['s']:[]}});
+  });
+  await page.goto(`/stories/${fixture.story_id}/locations`);
+  const view=page.getByRole('button',{name:'Переглянути пропозицію'}),shown=page.locator('#place-proposal'),save=shown.getByRole('button',{name:'Записати'});
+  await view.focus();await page.keyboard.press('Enter');
+  await expect(save).toBeEnabled();
+  const [light,floor]=['pc1','pc2'].map(id=>shown.locator(`[data-row="${id}"]`)),choice=light.getByRole('combobox');
+  await expect(choice).toHaveAccessibleName('Що зробити: двір — освітлення: тьмяне');
+  await expect(choice.locator('option')).toHaveText(['Вирішити пізніше','Замінити від сцени 2. Вечір','Замінити всюди','Обидва правильні','Лишити як є','Не записувати']);
+  // What the check says will not work stands under the row.
+  await choice.selectOption('from_scene');
+  await expect(light.locator('.place-proposal-effect')).toHaveText('Так вирішити не вийде: Така відомість уже є. Розбіжність лишиться на картці місця.');
+  await choice.selectOption('replace');
+  await expect(light.locator('.place-proposal-effect')).toHaveText('Замість «яскраве» діятиме «тьмяне», з початку книги.');
+  await choice.selectOption('both');
+  const both=light.getByLabel('Спільний текст, його можна виправити');
+  await expect(both).toBeFocused();
+  await expect(both).toHaveValue('яскраве; тьмяне');
+  await both.fill('я'.repeat(301));
+  await expect(save).toBeDisabled();
+  await expect(light.locator('.place-proposal-effect')).toHaveText('Зараз 301 знаків, а відомість має до 300. Скоротіть спільний текст.');
+  await expect(shown.locator('#character-proposal-stale')).toHaveText('Відомість задовга');
+  await both.fill('яскраве, ввечері тьмяне');
+  await expect(light.locator('.place-proposal-effect')).toHaveText('Відомість стане «яскраве, ввечері тьмяне», з початку книги.');
+  await expect(save).toBeEnabled();
+  await expect(both).toBeFocused();
+  await expect(shown.locator('#character-proposal-stale')).toHaveText("Пам'ять 1 сцен стане застарілою");
+  // A conflict with an entry of this proposal needs that entry.
+  await floor.getByRole('combobox').selectOption('keep');
+  await shown.getByRole('checkbox',{name:'Квартира Джорджа / вітальня — покриття: плитка'}).uncheck();
+  await expect(shown.locator('[data-row="pe1"] .place-proposal-effect')).toHaveText('Не додасться й більше не пропонуватиметься');
+  await expect(floor.getByRole('combobox')).toBeDisabled();
+  await expect(floor.locator('.place-proposal-effect')).toHaveText('Не запишеться, бо нову відомість «плитка» не вибрано.');
+  await expect(shown.locator('#place-proposal-summary')).toHaveText('Додасться: 0. Вирішиться: 1. Лишиться на потім: 0.');
+  await page.keyboard.press('Escape');
+  await expect(view).toBeFocused();
+  await view.click();
+  await expect(both).toHaveValue('яскраве, ввечері тьмяне');  // a closed dialog keeps the choice
+  await save.click();
+  await expect(shown).toBeHidden();
+  expect(accepts.map(({entries,conflicts,resolutions,declined})=>({entries,conflicts,resolutions,declined}))).toEqual([
+    {entries:[],conflicts:['pc1'],resolutions:{pc1:{action:'both',text:'яскраве, ввечері тьмяне'}},declined:['pe1']}]);
 });
 
 test('a proposal of the characters page is named on the locations page with a link, not shown as an empty one',async({page,request})=>{
@@ -912,7 +1041,7 @@ test('a proposal of the characters page is named on the locations page with a li
   await expect(note).toHaveText('Остання пропозиція пошуку — персонажі й місця сцен; переглянути й прийняти її можна на сторінці Персонажі');
   await expect(note.getByRole('link',{name:'Персонажі'})).toHaveAttribute('href',`/stories/${fixture.story_id}/characters`);
   await expect(page.locator('#character-proposal .character-proposal-group')).toHaveCount(0);
-  await expect(page.locator('#character-proposal-accept')).toHaveCount(0);
+  await expect(page.locator('#place-proposal-open')).toHaveCount(0);
   await expect(page.locator('#character-proposal')).not.toContainText('Марко');
   expect(dryRuns).toBe(0);
   // The preview warns about the pending proposal by its own scope: here the characters' one.

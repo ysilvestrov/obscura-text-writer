@@ -12,19 +12,20 @@ import {offerInvalidation} from './link-invalidation.js';
 import {returnLink} from './workspace-links.js';
 import {installCharacterExtract} from './character-extract.js';
 import {ASPECTS,aspectLabel,bothText,conflictRows,decisions,disagreementRows,entryAnchor,entryBody,entryDraft,entryGroups,entrySources,
-  glueOptions,glueRows,hasDrafts,liveDrafts,locationRows,mergeTargets,placeGroup,placeTree,rereadScenes,resolvePlace,sameValues,
-  settingRunRequest,suggestionRows,waitingLabels,waitingScenes} from './locations.js';
+  glueOptions,glueRows,hasDrafts,liveDrafts,locationRows,mergeTargets,nestedNames,placeGroup,placeTree,rereadScenes,resolvePlace,sameValues,
+  settingRunRequest,suggestionRows,unusedText,waitingLabels,waitingScenes} from './locations.js';
 
 const page=document.querySelector('#locations-page');
 const storyId=page?.dataset.storyId||null;
 let data=null,choosing=null,gluing=null,busy=false;
 let epoch=0;  // bumped by every change: a list read before it is stale and dropped
 const drafts=new Map();  // '<card>/<entry>' or '<card>/new' -> typed entry values not saved yet (entryDraft shape)
-const joining=new Set();  // '<card>/conflict/<conflict>': conflicts whose «accept both» form is open
+const joining=new Set();  // '<card>/conflict/<conflict>' and '<card>/settle/<aspect>': the open forms of a joined text
 const editing=new Set();  // '<card>/<entry>': entries whose edit form is open
 const adding=new Set();  // card ids whose «Add an entry» form the author opened
 let scenes=[];  // active scenes of the story, for «from scene N» and the scene picker
 
+const JOINED_LIMIT=300;  // location_entries.ENTRY_TEXT_LIMIT
 const node=(tag,render,className)=>{const n=document.createElement(tag);if(className)n.className=className;if(render)uiText(n,'textContent',render);return n};
 function button(render,onclick,primary=false){const b=node('button',render,primary?'':'secondary');b.type='button';b.disabled=busy;b.onclick=onclick;return b}
 const $=id=>document.querySelector('#'+id);
@@ -116,23 +117,32 @@ function entryForm(row,entry){
 
 // «Accept both»: one line the author may edit before it becomes the text of the existing entry.
 function bothForm(row,conflict,label){
-  const key=`${row.id}/conflict/${conflict.id}`;
+  return joinedForm(`${row.id}/conflict/${conflict.id}`,{card:row.id,conflict:conflict.id},bothText(data,conflict),label,null,
+    (text,close)=>resolveConflict(row,conflict,'both',{text},close));
+}
+// The one text of two or more, prefilled with them joined. `about` names the draft, `note` tells what the text will do.
+function joinedForm(key,about,joined,label,note,save){
   const form=node('form',null,'location-entry-form location-both-form');
   const text=document.createElement('input');text.type='text';
-  text.value=drafts.get(key)?.text??bothText(data,conflict);
+  text.value=drafts.get(key)?.text??joined;
   const submit=node('button',()=>t('locations.entry.save'));submit.type='submit';
   keyed(text,`${key}/text`);keyed(submit,`${key}/submit`);
-  const showState=()=>{submit.disabled=busy||!text.value.trim()};  // two long texts: the server names the limit
+  // Two long texts may not fit: the form says by how much, and the server refuses to save them.
+  const long=node('p',null,'location-too-long');long.setAttribute('role','status');
+  const showState=()=>{
+    const count=text.value.trim().length;submit.disabled=busy||!count;
+    if(count>JOINED_LIMIT)uiText(long,'textContent',()=>t('locations.settle.too_long',{p0:count,p1:JOINED_LIMIT}));else long.textContent='';
+  };
   text.oninput=()=>{
-    const typed={card:row.id,conflict:conflict.id,text:text.value};
+    const typed={...about,text:text.value};
     setDraft(key,typed);
     showState();
   };
   showState();
   const close=()=>{joining.delete(key);drafts.delete(key)};
   const actions=node('div',null,'actions');actions.append(submit,button(()=>t('locations.cancel'),()=>{close();draw()}));
-  form.onsubmit=event=>{event.preventDefault();void resolveConflict(row,conflict,'both',{text:text.value},close)};
-  form.append(field(()=>t('locations.conflict.both_text',{p0:label()}),text),actions);
+  form.onsubmit=event=>{event.preventDefault();void save(text.value,close)};
+  form.append(field(()=>t('locations.conflict.both_text',{p0:label()}),text));if(note)form.append(node('p',note,'hint'));form.append(long,actions);
   return form;
 }
 
@@ -179,6 +189,7 @@ function decisionBox(className,title,writer,sides){
   for(const side of sides){
     const part=node('div',null,'location-side');part.append(node('b',()=>side.text),sourcesNode(side.sources));
     if(side.note)part.append(node('span',side.note,'hint location-side-note'));
+    if(side.after)part.append(side.after);
     pair.append(part);
   }
   wrap.append(pair);return wrap;
@@ -209,14 +220,40 @@ function conflictBox(row,conflict,group){
   return item;
 }
 
+// Merged cards that say different things of one aspect: the author gives the writer one text for all of them — one of the
+// texts, or a joined one. Every choice says where its text will start.
+function disagreementBox(group,found){
+  const [row]=group,key=`${row.id}/settle/${found.aspect}`,label=()=>aspectLabel(found.aspect,getLocale()),many=found.options.length>2;
+  const starts=start=>start?t('locations.settle.starts_scene',{p0:start}):t('locations.settle.starts');
+  const act=(name,render,named,onclick,primary=false)=>{
+    const control=keyed(button(render,onclick,primary),`${key}/${name}`);uiAttr(control,'aria-label',named);return control;
+  };
+  const keep=(option,index,render)=>act(index,render,()=>t('locations.settle.keep_named',{p0:label(),p1:option.text}),()=>settle(row,found.aspect,option.text));
+  const item=decisionBox('location-disagreement',()=>t('locations.disagreement',{p0:label()}),writerGets(found.current),
+    found.options.map((option,index)=>{
+      const note=()=>option.card?t('locations.settle.from_merged',{p0:option.card,p1:starts(option.start)}):starts(option.start);
+      return {...option,note,after:many?keep(option,index,()=>t('locations.settle.keep')):null};
+    }));
+  item.dataset.aspect=found.aspect;
+  if(joining.has(key)){
+    item.append(joinedForm(key,{card:row.id,settle:found.aspect},found.bothText,label,()=>starts(found.bothStart),
+      (text,close)=>settle(row,found.aspect,text,close)));
+    return item;
+  }
+  const actions=node('div',null,'actions');
+  actions.append(act('both',()=>t('locations.settle.both'),()=>t('locations.settle.both_named',{p0:label()}),
+    ()=>{joining.add(key);nextFocus=`${key}/text`;draw()},true));
+  if(!many)actions.append(keep(found.options[0],0,()=>t('locations.settle.first')),keep(found.options[1],1,()=>t('locations.settle.second')));
+  if(group.length===2)actions.append(act('split',()=>t('locations.settle.split'),()=>t('locations.split_named',{p0:group[1].path}),()=>split(group[1])));
+  item.append(actions);
+  if(group.length>2)item.append(node('p',()=>t('locations.settle.split_hint'),'hint'));
+  return item;
+}
+
 function decisionsBlock(group){
   const wrap=node('div',null,'location-conflicts'),[row]=group;
   for(const owner of group)for(const conflict of owner.conflicts)wrap.append(conflictBox(owner,conflict,group));
-  disagreementRows(group,getLocale(),storyId).forEach((found,index)=>{
-    const item=decisionBox('location-disagreement',()=>t('locations.disagreement',{p0:disagreementRows(group,getLocale())[index].label}),
-      writerGets(found.current),found.options.map(o=>({...o,note:o.card?()=>t('locations.from_merged',{p0:o.card}):null})));
-    item.append(node('p',()=>t('locations.disagreement_hint'),'hint'));wrap.append(item);
-  });
+  for(const found of disagreementRows(group,getLocale(),storyId,scenes))wrap.append(disagreementBox(group,found));
   for(const other of decisions(data,row.id).lost){
     const item=node('section',null,'location-decision location-lost');
     const actions=node('div',null,'actions');
@@ -229,7 +266,7 @@ function decisionsBlock(group){
 
 // LOCATION-ENTRIES: one entry with its source, where it applies from and its two buttons. Entry text comes as text, never
 // as HTML. An entry of a card merged here says so and is changed on its own card.
-function entryItem(owner,entry){
+function entryItem(owner,entry,unused=false){
   const key=`${owner.id}/${entry.id}`;
   if(editing.has(key))return entryForm(owner,entry);
   const item=node('div',null,'location-entry');item.dataset.entry=entry.id;
@@ -237,6 +274,7 @@ function entryItem(owner,entry){
   const body=node('div',null,'location-entry-body'),since=node('p',null,'hint location-entry-since');
   since.append(node('span',()=>sinceText(entryAnchor(entry,scenes))));
   if(owner.merged)since.append(document.createTextNode(' · '),node('span',()=>t('locations.from_merged',{p0:owner.path})));
+  if(unused){item.classList.add('is-unused');since.append(document.createTextNode(' · '),node('span',()=>t('locations.settle.unused')))}
   waitingMark(since,entry.waiting_scene_ids);
   body.append(node('p',()=>entry.text,'location-entry-text'),sourcesNode(entrySources(entry,storyId)),since);
   // Every entry has the same two buttons: their names say which entry they act on.
@@ -260,7 +298,7 @@ function entriesBlock(group){
   }
   for(const {aspect,entries} of groups){
     const part=node('div',null,'location-entry-group');part.dataset.aspect=aspect;
-    const list=node('div');for(const entry of entries)list.append(entryItem(owners.get(entry.id),entry));
+    const list=node('div');for(const entry of entries)list.append(entryItem(owners.get(entry.id),entry,unusedText(group,owners.get(entry.id),entry)));
     part.append(node('h3',()=>aspectLabel(aspect,getLocale())),list);wrap.append(part);
   }
   return wrap;
@@ -387,9 +425,9 @@ function drawCard(rows){
   if(row.nestedScenes)facts.append(node('p',()=>t('locations.nested_scenes',{p0:row.nestedScenes}),'location-nested'));
   for(const from of group.slice(1)){
     const line=node('p',null,'location-merged');line.dataset.id=from.id;
-    const split=keyed(button(()=>t('locations.split'),()=>change(`/${from.id}/split`,'POST',{},'locations.split_notice',{ids:[from.id],names:[from.path]})),'split/'+from.id);
-    split.className='quiet';uiAttr(split,'aria-label',()=>t('locations.split_named',{p0:from.path}));
-    line.append(node('span',()=>t('locations.merged_here',{p0:from.path})),split);facts.append(line);
+    const apart=keyed(button(()=>t('locations.split'),()=>split(from)),'split/'+from.id);
+    apart.className='quiet';uiAttr(apart,'aria-label',()=>t('locations.split_named',{p0:from.path}));
+    line.append(node('span',()=>t('locations.merged_here',{p0:from.path})),apart);facts.append(line);
   }
   card.append(head,facts);
   const again=[...new Map(group.flatMap(r=>rereadScenes(r,scenes)).map(scene=>[scene.id,scene])).values()];
@@ -441,7 +479,9 @@ function drawDuplicates(rows){
       const [from,into]=keep.value===pair.a?[sides[1][0],sides[0][0]]:[sides[0][0],sides[1][0]];
       return merge(from.id,from.path,into.id,into.path);
     },true),`merge/${key}`),keyed(button(()=>t('locations.different'),()=>dismiss(pair.a,pair.b)),`different/${key}`));
-    item.append(both,actions);items.push(item);
+    item.append(both);
+    if(pair.nested.length)item.append(node('p',()=>t('locations.nested_merge',{p0:pair.nested.join(', ')}),'hint'));
+    item.append(actions);items.push(item);
   }
   ui.list.replaceChildren(...(items.length?items:[node('p',()=>t('locations.duplicates_none'),'location-entries-none')]));
 }
@@ -487,11 +527,19 @@ async function change(path,method,body,done,subject=null,saved=null){
 }
 
 async function merge(id,path,into,intoPath){
-  if(!into||!await confirmDialog(t('locations.merge_confirm',{p0:path,p1:intoPath||''}),{accept:t('locations.merge_do')}))return;
+  if(!into)return;
+  const nested=nestedNames(data,id,into),values={p0:path,p1:intoPath||'',p2:nested.join(', ')};
+  if(!await confirmDialog(t(nested.length?'locations.merge_confirm_nested':'locations.merge_confirm',values),{accept:t('locations.merge_do')}))return;
   choosing=null;
-  await change(`/${id}/merge`,'POST',{into},'locations.merged_notice',{ids:[id,into],names:[path,intoPath||'']},
+  await change(`/${id}/merge`,'POST',{into,nested:true},'locations.merged_notice',{ids:[id,into],names:[path,intoPath||'']},
     ()=>setPlace(into,false));  // the merged place stays open
 }
+
+const split=from=>change(`/${from.id}/split`,'POST',{},'locations.split_notice',{ids:[from.id],names:[from.path]});
+
+// LOCATION-ENTRIES: one text for all the merged cards; the texts of the merged ones stay for a later split.
+const settle=(row,aspect,text,saved=null)=>change(`/${row.id}/disagreements/${aspect}/settle`,'POST',{text},'locations.settle.done',
+  {ids:[row.id],names:[row.path]},saved);
 
 // The author says a suggested pair is two places: it is not suggested again.
 const dismiss=(a,b)=>change('/dismiss','POST',{a,b},'locations.dismissed');
