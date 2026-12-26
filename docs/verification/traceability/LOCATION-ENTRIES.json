@@ -663,6 +663,55 @@
         "procedure": "docs/verification/manual.md#locations-panel",
         "reason": "Поле «Прийняти обидва», його чернетку після відмови сервера, скасування й збереження перевіряє Playwright (locations.spec.mjs), який verify.py не запускає; цей зв’язок не є доказом виконання."
       }
+    },
+    {
+      "id": "LOCATION-ENTRIES-S13",
+      "requirement": "LOCATION-ENTRIES",
+      "scope": "Рішення розбіжності злитих карток: спільний текст у запиті сцени, початок і джерела, ремонт, повторне відкриття, розділення, відмови без змін, порожнє поле не пишеться.",
+      "tests": [
+        "tests/web/test_location_settle_api.py::test_both_right_becomes_the_text_of_the_target_and_of_the_scene_request",
+        "tests/web/test_location_settle_api.py::test_a_target_without_the_aspect_gets_an_entry_made_for_the_common_text",
+        "tests/web/test_location_settle_api.py::test_the_common_text_starts_where_the_earliest_of_its_texts_does_and_keeps_all_their_sources",
+        "tests/web/test_location_settle_api.py::test_a_covering_before_a_renovation_keeps_the_start_of_the_common_text",
+        "tests/web/test_location_settle_api.py::test_choosing_the_own_text_of_the_target_changes_no_entry",
+        "tests/web/test_location_settle_api.py::test_a_new_text_on_a_merged_card_opens_the_settled_disagreement_again",
+        "tests/web/test_location_settle_api.py::test_deleting_the_common_text_opens_the_disagreement_again",
+        "tests/web/test_location_settle_api.py::test_split_keeps_a_common_text_the_author_changed_since",
+        "tests/web/test_location_settle_api.py::test_split_keeps_the_common_text_when_another_entry_took_the_place_of_the_old_one",
+        "tests/web/test_location_settle_api.py::test_an_open_conflict_of_the_target_that_says_the_common_text_is_closed_by_it",
+        "tests/web/test_location_settle_api.py::test_a_common_text_follows_the_rules_of_an_entry",
+        "tests/web/test_location_settle_api.py::test_settling_what_does_not_disagree_is_refused",
+        "tests/web/test_location_settle_api.py::test_a_card_without_a_decision_stores_no_field_for_it"
+      ],
+      "manual": {
+        "procedure": "docs/verification/manual.md#locations-panel",
+        "reason": "Кнопки рішення, поле спільного тексту, межу й фокус перевіряє Playwright (locations.spec.mjs), який verify.py не запускає; цей зв’язок не є доказом виконання."
+      }
+    },
+    {
+      "id": "LOCATION-ENTRIES-S14",
+      "requirement": "LOCATION-ENTRIES",
+      "scope": "Рішення й відмови в прийнятті пропозиції проходу, відсів порожнього й частин, відмова для злитих карток, старі пропозиції, перегляд без запису; вибір і наслідки рядків сторінки (чисті функції).",
+      "tests": [
+        "tests/characters/test_extract_accept_decisions.py::test_a_text_that_says_nothing_or_repeats_a_part_is_not_offered",
+        "tests/characters/test_extract_accept_decisions.py::test_a_decision_is_taken_with_the_acceptance",
+        "tests/characters/test_extract_accept_decisions.py::test_a_refused_decision_leaves_its_conflict_open_and_the_rest_is_written",
+        "tests/characters/test_extract_accept_decisions.py::test_a_conflict_an_earlier_decision_settled_counts_as_applied",
+        "tests/characters/test_extract_accept_decisions.py::test_a_conflict_without_a_decision_stays_open_next_to_a_decided_one",
+        "tests/characters/test_extract_accept_decisions.py::test_a_dry_run_with_decisions_and_refusals_writes_nothing",
+        "tests/characters/test_extract_accept_decisions.py::test_a_choice_the_proposal_does_not_have_is_refused",
+        "tests/characters/test_extract_accept_decisions.py::test_a_proposal_from_before_the_decisions_is_accepted_without_them",
+        "tests/characters/test_extract_accept_decisions.py::test_a_refused_text_is_offered_by_no_later_search_and_written_by_no_stage",
+        "tests/characters/test_extract_accept_decisions.py::test_a_refusal_holds_for_the_cards_merged_together",
+        "tests/characters/test_extract_accept_decisions.py::test_a_plan_row_that_was_not_selected_cannot_be_refused",
+        "tests/characters/test_extract_accept_decisions.py::test_a_card_without_refusals_stores_no_field_for_them",
+        "tests/test_location_entries.py::test_a_text_that_only_names_its_aspect_says_nothing",
+        "tests/web/test_character_extract_ui.py::test_choices_of_the_places_proposal"
+      ],
+      "manual": {
+        "procedure": "docs/verification/manual.md#locations-panel",
+        "reason": "Вікно пропозиції, клавіатуру й фокус перевіряє Playwright (locations.spec.mjs), який verify.py не запускає; цей зв’язок не є доказом виконання."
+      }
     }
   ]
 }

@@ -139,7 +139,14 @@
         "tests/web/test_locations_api.py::test_a_look_alike_with_a_description_no_scene_reaches_comes_first",
         "tests/series/test_location_sources.py::test_inherited_places_no_scene_reaches_are_outside_the_plan",
         "tests/series/test_location_sources.py::test_what_keeps_an_inherited_place_in_sight",
-        "tests/series/test_location_sources.py::test_a_place_only_this_book_has_is_never_outside_the_plan"
+        "tests/series/test_location_sources.py::test_a_place_only_this_book_has_is_never_outside_the_plan",
+        "tests/web/test_location_settle_api.py::test_a_nested_merge_takes_the_places_with_one_name_along_at_every_depth",
+        "tests/web/test_location_settle_api.py::test_a_merge_without_nested_leaves_the_places_inside",
+        "tests/web/test_location_settle_api.py::test_a_nested_merge_skips_a_pair_the_author_called_different_places",
+        "tests/web/test_location_settle_api.py::test_a_nested_merge_skips_a_name_two_places_of_one_side_have",
+        "tests/web/test_location_settle_api.py::test_a_nested_merge_into_a_merged_card_pairs_the_places_of_its_target",
+        "tests/web/test_location_settle_api.py::test_a_refused_nested_merge_changes_nothing",
+        "tests/web/test_location_settle_api.py::test_a_suggested_pair_names_the_places_its_merge_takes_along"
       ],
       "manual": {
         "procedure": "docs/verification/manual.md#locations-panel",
