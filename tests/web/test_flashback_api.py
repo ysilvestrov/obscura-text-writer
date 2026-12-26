@@ -57,3 +57,23 @@ def test_structure_reports_arcs_with_unknown_start_only_with_a_flashback(tmp_pat
         repo.update_scene_plan(second.id, 'Початок: невідомо', second.revision, expected_plan_version_id=second.heads.get('plan'))
         repo.update_scene_plan(scenes[0].id, 'Початок: невідомо', repo.get_scene(scenes[0].id).revision, expected_plan_version_id=repo.get_scene(scenes[0].id).heads.get('plan'))
         assert client.get(f'/api/stories/{story.id}').json()['book_structure']['arc_start_unknown'] == ['A', 'B']
+
+
+def test_scene_list_names_the_unread_start_line(tmp_path):
+    repo = Repository(tmp_path)
+    story = repo.create_story(StoryCreate(title='Оповідання'))
+    for beats in ('Початок: день 2, 17;30\nКінець: 17:30', 'Початок: 2025-11-14', 'Початок:', 'Анна йде містом.'):
+        repo.create_scene(story.id, SceneCreate(title='Сцена', beats=beats))
+    with client_for(tmp_path) as client:
+        listed = client.get(f'/api/stories/{story.id}').json()['scenes']
+    assert [scene['start_unrecognized'] for scene in listed] == ['день 2, 17;30', None, None, None]
+
+
+def test_a_new_scene_names_the_time_carried_from_the_previous_end(tmp_path):
+    with client_for(tmp_path) as client:
+        story = client.post('/api/stories', json={'title': 'Твір'}).json()
+        scenes = f"/api/stories/{story['id']}/scenes"
+        client.post(scenes, json={'title': 'Вокзал', 'beats': 'Початок: день 2, 16:00\nКінець: 17:30'})
+        client.post(scenes, json={'title': 'Дорога'})
+        listed = client.get(f"/api/stories/{story['id']}").json()['scenes']
+    assert [scene['start_unrecognized'] for scene in listed] == [None, '17:30']

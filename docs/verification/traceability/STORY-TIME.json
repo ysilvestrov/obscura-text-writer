@@ -4,13 +4,24 @@
     {
       "id": "STORY-TIME-S01",
       "requirement": "STORY-TIME",
-      "scope": "Розбір позначок: старі ключі незмінні, відносні форми в будь-якому порядку, «невідомо», позначка спогаду, неправильні рядки.",
+      "scope": "Розбір позначок: старі ключі незмінні, відносні форми в будь-якому порядку, «невідомо», календарні дати, позначка спогаду, неправильні рядки й нерозпізнане значення.",
       "tests": [
         "tests/memory/test_story_time.py::test_legacy_keys_are_unchanged",
         "tests/memory/test_story_time.py::test_relative_forms_in_any_order",
         "tests/memory/test_story_time.py::test_day_only_keeps_the_day_key",
         "tests/memory/test_story_time.py::test_unknown_and_flashback_marks",
-        "tests/memory/test_story_time.py::test_malformed_lines_are_not_moments"
+        "tests/memory/test_story_time.py::test_malformed_lines_are_not_moments",
+        "tests/memory/test_scene_start_dates.py::test_calendar_dates_are_read",
+        "tests/memory/test_scene_start_dates.py::test_every_form_of_one_moment_is_the_legacy_one",
+        "tests/memory/test_scene_start_dates.py::test_what_is_not_a_date_stays_unread_and_is_shown",
+        "tests/memory/test_scene_start_dates.py::test_legacy_dates_keep_their_prefix_match",
+        "tests/memory/test_scene_start_dates.py::test_the_day_changes_between_the_forms_of_a_date",
+        "tests/memory/test_scene_start_dates.py::test_the_first_unread_value",
+        "tests/memory/test_scene_start_dates.py::test_a_flashback_mark_counts_in_an_unread_line",
+        "tests/memory/test_scene_start_dates.py::test_a_memory_request_changes_only_by_the_day_read_now",
+        "tests/memory/test_scene_start_dates.py::test_the_memory_head_written_before_the_line_was_read_stays_fresh",
+        "tests/memory/test_scene_start_dates.py::test_a_draft_request_changes_when_the_series_calendar_reads_the_date",
+        "tests/memory/test_scene_start_dates.py::test_a_brief_request_changes_when_a_foreign_flashback_becomes_comparable"
       ]
     },
     {
@@ -98,13 +109,15 @@
       "tests": [
         "tests/web/test_flashback_api.py::test_patch_flashback_in_an_edition_without_long_prose",
         "tests/web/test_flashback_api.py::test_scene_list_reports_the_mark",
+        "tests/web/test_flashback_api.py::test_scene_list_names_the_unread_start_line",
+        "tests/web/test_flashback_api.py::test_a_new_scene_names_the_time_carried_from_the_previous_end",
         "tests/web/test_flashback_api.py::test_structure_reports_arcs_with_unknown_start_only_with_a_flashback",
         "tests/web/test_book_structure_ui.py::test_group_rows_arc_options_and_panel_buffer",
         "tests/web/test_flashback_api.py::test_flashback_messages_are_translated"
       ],
       "manual": {
         "procedure": "docs/verification/manual.md#flashback-browser",
-        "reason": "check_docs.py індексує лише pytest; Playwright cases tests/web/browser/flashback.spec.mjs виконуються окремим runner, цей зв’язок не є доказом виконання."
+        "reason": "check_docs.py індексує лише pytest; Playwright cases tests/web/browser/flashback.spec.mjs і plan-start-hint.spec.mjs виконуються окремим runner, цей зв’язок не є доказом виконання."
       }
     },
     {

@@ -156,11 +156,11 @@ def story_view(id: str,request: Request):
     book={"kind":structure.kind,"explicit":structure.explicit,"parts":[part.model_dump() for part in structure.parts],"arc_start_unknown":unknown}
     # arc_id stays the first arc for old clients; arc_ids lists every arc of a meeting scene (MEMORY-MERGE harness).
     from ..storage.memory_merges import merge_markers
-    from ..memory.story_time import flashback_marked
+    from ..memory.story_time import flashback_marked,unrecognized_start
     marks=merge_markers(view,story,listed) if story.book_structure is not None else {}
     from ..narration import narrator_card
     scenes=[{**view.effective_scene(scene.id).model_dump(),"prose_origin":prose_origin(view,scene),"arc_id":structure.arc_of.get(scene.id),"arc_ids":list(structure.arcs_of.get(scene.id,())),"memory_merge":marks.get(scene.id),
-        "flashback_marked":flashback_marked(scene.beats),**narrator_card(scene,cards)} for scene in listed]
+        "flashback_marked":flashback_marked(scene.beats),"start_unrecognized":unrecognized_start(scene.beats),**narrator_card(scene,cards)} for scene in listed]
     from .routes_series import series_block
     # SERIES: the block is present only for a book in a series.
     series=series_block(request.app.state.repo,story)
