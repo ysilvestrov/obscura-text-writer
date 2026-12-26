@@ -265,3 +265,12 @@ def test_the_same_text_of_the_author_on_a_merged_card_stays_until_the_author_dec
     mine=lambda **more:card([given('w','круглий стіл',origin='author',**more)],id='d',merged_into='c')
     assert [sorted(ids) for ids in shown(card([A,N],[pair('a','n')]),mine())]==[['a','w']]*3+[['n','w']]*2
     assert [ids[-1:] for ids in shown(card([A,N],[pair('a','n','since')]),mine())]==[['w']]*3+[['n']]*2
+
+
+@pytest.mark.req('LOCATION-ENTRIES')
+@pytest.mark.parametrize('decision',['open','since'])
+def test_the_older_floor_said_again_later_on_another_card_leaves_no_scene_without_one(decision):
+    later=card([said('c','плитка','s3',**FLOOR)])
+    merged=card([TILE,said('n','дошки','s1',**FLOOR)],[pair('a','n',decision,**FLOOR)],id='d',merged_into='c')
+    assert merge_disagreements({'c':later,'d':merged},'c',POSITIONS)==set()
+    assert shown(later,merged)==[['a'],['n'],['n'],['c'],['c']]

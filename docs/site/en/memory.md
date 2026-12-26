@@ -105,6 +105,7 @@ Some scenes wait for their setting: the step after memory has not run for them y
 - The button opens a preview: the scenes, the number of model calls and the cost. Nothing starts without **Start**. If the scenes changed in the meantime, Obscura shows a new preview.
 - The run goes through the scenes one by one with the same step as after memory. A failure of one scene only adds a warning with its title; a provider or budget failure stops the run, and the scenes it did not record keep waiting, so the button offers them again.
 - **Reading one scene again.** An entry or conflict that came from a scene now waiting is marked "waiting to be read again: scene N", and the card has the button **Read again: scene N**. It opens the same preview for that one scene. Entries added by you, a file or the place settings search have no such mark: reading the scene again does not change them.
+- It works in any story mode: the step writes no prose. While the run is going there is no button; when all scenes are recorded, it disappears.
 
 #### Comparing the setting
 
@@ -115,8 +116,8 @@ Entries recorded earlier, and more than eight new ones in a scene, wait for a se
 - The preview shows the scenes, the number of calls and the cost. Nothing starts without **Start**. **The run costs money** at the price of the "Archivist" model.
 - A compared pair is not asked about again until one of the two texts changes. Neither is a pair you have decided on.
 - For the floor, walls and ceiling the model compares only conflicts of the prose with a text from a file or an earlier book: the others already show as a contradiction.
-- The model can be wrong. **No contradiction** takes off a false mark, and you can mark a missed pair yourself with **Contradicts another…**.
-- It works in any story mode: the step writes no prose. While the run is going there is no button; when all scenes are recorded, it disappears.
+- The model can be wrong. **No contradiction** takes off a false mark, and you can mark a missed pair yourself with **Contradicts another…**. The floor, walls and ceiling have no such buttons: there press **Choose** next to the right entry.
+- It works in any story mode. While this run or the recording of the setting is going there is no button; when nothing is left to compare, it disappears.
 
 #### The locations.md file
 

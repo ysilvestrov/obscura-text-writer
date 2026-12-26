@@ -389,9 +389,13 @@ def _hand_over(cards: Mapping[str,'StoryLocation'], record: Contradiction, id: s
 
 def counted_entries(cards: Mapping[str,'StoryLocation'], card_id: str, stands: Standing) -> dict[str,list[LocationEntry]]:
     """The entries of each card of the group that merged cards may disagree on: without those taken out, and without the
-    older one of an open or `since` contradiction, which the author is asked about or has dated already."""
+    older one of an open or `since` contradiction, which the author is asked about or has dated already; nor does the same
+    text on another card count, also when a later scene says it: it is no second opinion about the place."""
     settled=set(stands.gone)|stands.older
-    return {gid:[e for e in cards[gid].entries if e.id not in settled] for gid in merge_group(cards,card_id) if gid in cards}
+    asked={(gid,e.aspect,norm(e.text)) for gid in merge_group(cards,card_id) if gid in cards for e in cards[gid].entries
+           if e.id in stands.older}
+    again=lambda gid,e:any(other!=gid and (aspect,text)==(e.aspect,norm(e.text)) for other,aspect,text in asked)
+    return {gid:[e for e in cards[gid].entries if e.id not in settled and not again(gid,e)] for gid in merge_group(cards,card_id) if gid in cards}
 
 
 def merge_disagreements(cards: Mapping[str,'StoryLocation'], card_id: str, positions: Mapping[str,int]) -> set[str]:

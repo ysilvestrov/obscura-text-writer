@@ -274,6 +274,9 @@ def test_a_paused_run_goes_on_with_the_calls_left(tmp_path):
     assert (run.state, run.checkpoint) == ('paused', {'pending': [living.id, kitchen.id]})
     resume = pending_preview(repo, run)
     assert (resume['ready'], resume['reason'], resume['calls'], resume['pending']) == (True, None, 2, [living.id, kitchen.id])
+    paid, gateway.during = len(gateway.calls), lambda: None
+    worker.resume(run.id)
+    assert (drive(worker, run.id).state, paid, len(gateway.calls)) == ('completed', 1, 3)
 
 
 @pytest.mark.req('LOCATION-ENTRIES')
