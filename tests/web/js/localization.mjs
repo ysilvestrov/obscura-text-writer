@@ -113,8 +113,8 @@ assert.equal(diagnostic('Етап зупинено. Перевірте конт�
 assert.equal(diagnostic('Контекст 9 перевищує ліміт вибраної моделі 8 токенів. Змініть налаштування; повтор після паузи теж не вдався.'),
   'Context 9 exceeds the selected model limit of 8 tokens. Change the settings; the retry after a pause failed too.');
 // The memory, copyeditor and plotter errors of stages.py: a failed retry changes their tail; the head is translated on its own.
-assert.equal(diagnostic('Помилка пам’яті: Порушено схему пам’яті. Оригінальну відповідь збережено; повтор після паузи теж не вдався.'),'Memory error: Порушено схему пам’яті. The original response was kept; the retry after a pause failed too.');
-assert.equal(diagnostic('Помилка пам’яті: Порушено схему пам’яті. Оригінальну відповідь збережено; автоматичного повтору немає.'),'Memory error: Порушено схему пам’яті. The original response was kept; there is no automatic retry.');
+assert.equal(diagnostic('Помилка пам’яті: Порушено схему пам’яті. Оригінальну відповідь збережено; повтор після паузи теж не вдався.'),'Memory error: The memory schema is violated. The original response was kept; the retry after a pause failed too.');
+assert.equal(diagnostic('Помилка пам’яті: Порушено схему пам’яті. Оригінальну відповідь збережено; автоматичного повтору немає.'),'Memory error: The memory schema is violated. The original response was kept; there is no automatic retry.');
 assert.equal(diagnostic('Помилка Стиліста: JSON містить повтор ключа. Оригінальну відповідь збережено; повтор після паузи теж не вдався.'),'Copyeditor error: JSON contains a duplicate key. The original response was kept; the retry after a pause failed too.');
 assert.equal(diagnostic('Помилка Драматурга: Некоректний JSON: рядок 1, стовпець 2; потрібен один JSON-об’єкт без пояснень. Оригінальну відповідь збережено; повтор після паузи теж не вдався.'),
   'Plotter error: Invalid JSON: line 1, column 2; one JSON object without commentary is required. The original response was kept; the retry after a pause failed too.');
@@ -126,6 +126,16 @@ assert.equal(diagnostic('Material not found. The retry after a pause failed too.
 assert.equal(diagnostic('The retry after a pause failed too.'),'Повтор після паузи теж не вдався.');
 assert.equal(diagnostic('Copyeditor error: JSON contains a duplicate key. The original response was kept; the retry after a pause failed too.'),'Помилка Стиліста: JSON містить повтор ключа. Оригінальну відповідь збережено; повтор після паузи теж не вдався.');
 console.log('Failed retry diagnostics passed');
+
+// R24-MESSAGES-S01 (#723): server texts with parameters and with the retry tail, which is translated on its own.
+setLocale('en');
+assert.equal(diagnostic('Спершу завершіть попередній етап: brief'),'Finish the previous stage first: brief');
+assert.equal(diagnostic('Пам’ять застаріла: спершу оновіть її'),'The memory is outdated: update it first');
+assert.equal(diagnostic('Запит перервано або провайдер недоступний. Автоматичного повтору немає.'),'The request was interrupted or the provider is unavailable. No automatic retry.');
+assert.equal(diagnostic('Прозу сцени «Ранок» не можна прийняти масово: вона застаріла й після прийняття (needs_review)'),'The prose of the scene “Ранок” cannot be accepted in bulk: it is still outdated after acceptance (needs_review)');
+setLocale('uk');
+assert.equal(diagnostic('Finish the previous stage first: brief'),'Спершу завершіть попередній етап: brief');
+console.log('Server texts passed');
 
 // RATING-002-S01 (#720): the rating block lists its reasons; the page translates each one, as the server does.
 const blockedUk=reasons=>`Генерацію заблоковано: сцена має рейтинг сексуального змісту 2, а ${reasons}. Допишіть у картку рядок «Вік: …» (число від 18 або «дорослий»), приберіть персонажа зі складу сцени або позначте сцену рейтингом «сексуальний зміст 0».`;
