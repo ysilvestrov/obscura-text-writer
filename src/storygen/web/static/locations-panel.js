@@ -205,6 +205,9 @@ function clashBox(found,group){
     const force=node('p',null,'hint location-side-note');force.append(node('span',()=>forceText(side.force)));
     if(side.card)force.append(document.createTextNode(' · '),node('span',()=>t('locations.from_merged',{p0:side.card})));
     body.append(force);part.append(body);
+    // A text that stands in a block is not listed below: what it was chosen against before can be asked again here.
+    const holder=group.find(row=>row.entries.some(entry=>entry.id===side.id)),again=holder?openAgain(holder,{id:side.id,text:side.text},group):[];
+    if(again.length){const line=node('div',null,'actions location-side-actions');line.append(...again);body.append(line)}
     if(side.pick)part.append(act('choose/'+index,()=>t('locations.clash.choose'),()=>t('locations.clash.choose_named',{p0:side.text}),
       ()=>decide(owner,found,'choose',{side}),true));
     box.append(part);
@@ -269,6 +272,14 @@ function decisionsBlock(group){
   return wrap;
 }
 
+// «Change the choice» of every decision an entry carries.
+const openAgain=(owner,entry,group)=>carriedRecords(group,entry).map(record=>{
+  const again=keyed(button(()=>t('locations.clash.open'),()=>change(`/${record.card}/contradictions/${record.id}/resolve`,'POST',{action:'open'},
+    'locations.clash.open_done',{ids:[owner.id],names:[owner.path]},()=>{nextFocus=`${record.card}/clash/${record.id}/choose/0`})),`open/${record.id}`);
+  uiAttr(again,'aria-label',()=>t('locations.clash.open_named',{p0:entry.text,p1:record.other}));again.className='quiet';
+  return again;
+});
+
 // LOCATION-ENTRIES: one entry with its source, where it applies from and its two buttons. Entry text comes as text, never
 // as HTML. An entry of a card merged here says so and is changed on its own card.
 function entryItem(owner,entry,group,unused=false){
@@ -290,11 +301,7 @@ function entryItem(owner,entry,group,unused=false){
   uiAttr(remove,'aria-label',()=>t('locations.entry.delete_named',{p0:entry.text}));
   edit.className='quiet';remove.className='quiet location-dim';
   const actions=node('div',null,'actions'),others=rivals(group,entry);
-  for(const record of carriedRecords(group,entry)){
-    const again=keyed(button(()=>t('locations.clash.open'),()=>change(`/${record.card}/contradictions/${record.id}/resolve`,'POST',{action:'open'},
-      'locations.clash.open_done',{ids:[owner.id],names:[owner.path]},()=>{nextFocus=`${record.card}/clash/${record.id}/choose/0`})),`open/${record.id}`);
-    uiAttr(again,'aria-label',()=>t('locations.clash.open_named',{p0:entry.text,p1:record.other}));again.className='quiet';actions.append(again);
-  }
+  actions.append(...openAgain(owner,entry,group));
   if(others.length&&marking!==key){
     const mark=keyed(button(()=>t('locations.clash.mark'),()=>{marking=key;nextFocus='mark-target';draw()}),'mark/'+key);
     uiAttr(mark,'aria-label',()=>t('locations.clash.mark_named',{p0:entry.text}));mark.className='quiet';actions.append(mark);

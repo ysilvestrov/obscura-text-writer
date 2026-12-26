@@ -7,7 +7,7 @@ from collections.abc import Mapping, Sequence
 
 from ..location_entries import (ENTRIES_PER_CARD, SINGLE_ASPECTS, SOURCES_PER_ENTRY, Contradiction, LocationConflict,
                                 LocationEntry, Standing, available_from, current_entries, decided_entries, holds_from, is_part, merge_group,
-                                norm, standing, without_records)
+                                norm, pass_on, put_record, standing, without_records)
 from ..locations import canonical
 from .locations import EntryRefused, StoryLocation, _active_positions, _all_given, _write, entry_text, load_locations
 
@@ -34,14 +34,6 @@ def save(db, story_id: str, cards: Cards):
             _write(db, StoryLocation.model_validate(card.model_dump()))
 
 
-def _put(cards: Cards, record: Contradiction, **update) -> Contradiction:
-    """Writes a changed record over the old one, on the card that holds it."""
-    changed = Contradiction.model_validate({**record.model_dump(), **update})
-    for card in cards.values():
-        card.contradictions = [changed if held.id == record.id else held for held in card.contradictions]
-    return changed
-
-
 def carrier(record: Contradiction, stands: Standing) -> str | None:
     """The entry that carries «Змінити вибір» of a decided record: the chosen one, the merged text, the newer one of a
     change, the older one of two that both hold. None while the decision does nothing (a chain, the trash, a split)."""
@@ -58,7 +50,9 @@ def carrier(record: Contradiction, stands: Standing) -> str | None:
 def record_actions(record: Contradiction, stands: Standing, entries: Mapping[str, LocationEntry],
                    positions: Mapping[str, int]) -> list[str]:
     """What the author can do with the record now; the page shows only these and `decide` takes only these. Nothing for a
-    record that is silent. A refusal that depends on the rest of the card (a repeat, a full card) is given on the act."""
+    record that is silent or has lost one of its two. A refusal that depends on the rest of the card (a repeat, a full card) is given on the act."""
+    if any(id not in entries for id in record.entry_ids):
+        return []
     if record.decision != 'open':
         return [] if carrier(record, stands) is None else ['open']
     if record.id not in stands.pairs:
@@ -116,7 +110,7 @@ def mark(db, story_id: str, card_id: str, entry_ids: Sequence[str]) -> str:
     if known is not None:
         if known.decision not in ('since', 'both'):
             raise EntryRefused(NOT_NOW, 409)
-        _put(cards, known, decision='open', by='author', reason='')
+        put_record(cards, known, decision='open', by='author', reason='')
     else:
         known = Contradiction(id='ct_' + secrets.token_hex(12), aspect=first.aspect, entry_ids=list(entry_ids), by='author')
         holder = next(id for id in merge_group(cards, target) if first in cards[id].entries)
@@ -149,15 +143,17 @@ def settle(cards: Cards, target: str, positions: Mapping[str, int], record: Cont
     the author chose last always holds. Then the other open conflicts of the floor, walls or ceiling follow."""
     if action == 'choose':
         _win(cards, entry_id)
-        _put(cards, record, decision='chosen', chosen_id=entry_id)
-        _only_one(cards, target, positions, entry_id)
+        put_record(cards, record, decision='chosen', chosen_id=entry_id)
+        only_one(cards, target, positions, entry_id)
     elif action == 'merge':
         merged_id = _merged_text(cards, target, positions, record, entry_text(record.aspect, text))
         _win(cards, merged_id)
-        _put(cards, record, decision='merged', merged_id=merged_id, chosen_id=None)
-        _only_one(cards, target, positions, merged_id)
+        put_record(cards, record, decision='merged', merged_id=merged_id, chosen_id=None)
+        only_one(cards, target, positions, merged_id)
     else:
-        _put(cards, record, decision=action, chosen_id=None)
+        put_record(cards, record, decision=action, chosen_id=None)
+        if record.decision == 'merged':
+            _ask_again(cards, record.merged_id)
     settle_conflicts(cards, target, positions)
 
 
@@ -165,7 +161,18 @@ def _win(cards: Cards, id: str):
     for card in cards.values():
         for record in card.contradictions:
             if id in record.entry_ids and (record.decision == 'merged' or record.decision == 'chosen' and record.chosen_id != id):
-                _put(cards, record, decision='open', chosen_id=None)
+                put_record(cards, record, decision='open', chosen_id=None)
+                if record.decision == 'merged':
+                    _ask_again(cards, record.merged_id)
+
+
+def _ask_again(cards: Cards, merged_id: str):
+    """What a joined text had won over is not lost to it once the text is hidden: those pairs are open again, silent
+    until the text is back."""
+    for card in cards.values():
+        for record in card.contradictions:
+            if record.decision == 'chosen' and record.chosen_id == merged_id:
+                put_record(cards, record, decision='open', chosen_id=None)
 
 
 def _merged_text(cards: Cards, target: str, positions: Mapping[str, int], record: Contradiction, text: str) -> str:
@@ -195,10 +202,13 @@ def _merged_text(cards: Cards, target: str, positions: Mapping[str, int], record
     return id
 
 
-def _only_one(cards: Cards, target: str, positions: Mapping[str, int], id: str):
-    """Refuses a decision after which the card of `id` has another entry in force from the same start: the same text, or
-    any text of an aspect that holds one."""
+def only_one(cards: Cards, target: str, positions: Mapping[str, int], id: str):
+    """Refuses a change (made in `cards`, not yet written) after which the card of the entry `id` has another entry in
+    force from the same start: the same text, or any text of an aspect that holds one. The start is the one a decision
+    gave; an entry that is out of the book or waits for the author does not count."""
     stands = standing(cards, target, positions)
+    if id in stands.gone or id in stands.held:
+        return
     card = next(card for card in cards.values() if any(entry.id == id for entry in card.entries))
     entry = next(entry for entry in card.entries if entry.id == id)
     at = holds_from(entry, stands, positions)
@@ -278,7 +288,7 @@ def convert_conflict(cards: Cards, card_id: str, conflict: LocationConflict, sou
                    'from_scene': ('since', None)}[action]
     settle(cards, target, positions, record, act, chosen, text)
     if act == 'since':
-        _only_one(cards, target, positions, new.id)
+        only_one(cards, target, positions, new.id)
 
 
 def drop_entries(cards: Cards, gone: set[str]):
@@ -289,48 +299,10 @@ def drop_entries(cards: Cards, gone: set[str]):
         card.conflicts = [conflict for conflict in card.conflicts if conflict.entry_id not in gone]
 
 
-def remove_entry(cards: Cards, positions: Mapping[str, int], card_id: str, id: str):
-    """The author deletes an entry. One a decision took out leaves what is in force as it was: the winner keeps the start
-    it had (and is the author's then: a rerun would move it), and what the deleted one had won over is the winner's; the
-    same text on another card, out for the same reason, takes its place in the records instead."""
-    target = target_of(cards, card_id)
-    stands, entries = standing(cards, target, positions), entries_of(cards, target)
-    if stands.gone.get(id) in ('chosen', 'merged'):
-        records = list(stands.records.values())
-        winners = [record.merged_id if record.decision == 'merged' else record.chosen_id for record in records
-                   if id in record.entry_ids and record.decision in ('chosen', 'merged') and record.chosen_id != id]
-        for winner in winners:
-            _bake(cards, entries[winner], stands, positions)
-        named = {held for record in records for held in record.entry_ids}
-        twin = next((entry.id for entry in entries.values() if entry.id != id and entry.id in stands.gone and entry.id not in named
-                     and entry.aspect == entries[id].aspect and norm(entry.text) == norm(entries[id].text)), None)
-        for record in records if winners else ():
-            if twin is not None and id in record.entry_ids:
-                _put(cards, record, entry_ids=[twin if held == id else held for held in record.entry_ids],
-                     chosen_id=twin if record.chosen_id == id else record.chosen_id)
-            elif twin is None and id in (record.chosen_id, record.merged_id) and record.decision != 'open':
-                _hand_over(cards, record, id, winners[0])
+def remove_entry(cards: Cards, positions: Mapping[str, int], id: str):
+    """The author deletes an entry. One a decision took out leaves what is in force as it was (`pass_on`)."""
+    pass_on(cards, positions, id, {id})
     drop_entries(cards, {id})
-
-
-def _bake(cards: Cards, winner: LocationEntry, stands: Standing, positions: Mapping[str, int]):
-    availability, scene_id = available_from(winner, stands, positions)
-    if (availability, scene_id) == (winner.availability, winner.available_from_scene_id):
-        return
-    for card in cards.values():
-        card.entries = [entry.model_copy(update={'availability': availability, 'available_from_scene_id': scene_id,
-                                                 'origin': 'author'}) if entry.id == winner.id else entry for entry in card.entries]
-
-
-def _hand_over(cards: Cards, record: Contradiction, id: str, winner: str):
-    """What the deleted `id` had won over in `record` is lost to `winner` from now on."""
-    holder = next(card for card in cards.values() if any(held.id == record.id for held in card.contradictions))
-    known = {frozenset(held.entry_ids) for card in cards.values() for held in card.contradictions}
-    for loser in record.entry_ids:
-        if loser not in (id, winner) and frozenset((loser, winner)) not in known:
-            holder.contradictions = [*holder.contradictions, Contradiction(
-                id='ct_' + secrets.token_hex(12), aspect=record.aspect, entry_ids=[winner, loser], by=record.by,
-                decision='chosen', chosen_id=winner)]
 
 
 def forget_records(cards: Cards, entry: LocationEntry, aspect: str, text: str):
@@ -347,11 +319,3 @@ def forget_records(cards: Cards, entry: LocationEntry, aspect: str, text: str):
     else:
         return
     drop_entries(cards, gone)
-
-
-def free_starts(cards: Cards, card_id: str, positions: Mapping[str, int], id: str | None = None) -> set[str]:
-    """The entries whose start another one of the card may take: those out of the book or waiting for the author, and the
-    other one of a contradiction with `id`."""
-    stands = standing(cards, target_of(cards, card_id), positions)
-    return set(stands.gone) | stands.held | {held for record in stands.records.values() if id in record.entry_ids
-                                             for held in record.entry_ids}

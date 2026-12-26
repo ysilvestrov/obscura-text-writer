@@ -810,9 +810,9 @@ def propose_entries(state: ExtractState, cards: list['StoryLocation'], positions
     raised = {conflict.id: conflict for card in current for conflict in card.conflicts}
     for row in conflicts:  # on the cards as they would be with every entry taken: the anchor may have moved
         entry = held[raised[row['id']].entry_id]
-        row['actions'] = conflict_actions(raised[row['id']], entry, positions)
         by_id = {card.id: card for card in current}
-        holder = canonical({card.id: card.merged_into for card in current}, row['card_id'])
-        row['existing_start_scene_id'] = available_from(entry, standing(by_id, holder, positions), positions)[1]
+        stands = standing(by_id, canonical({card.id: card.merged_into for card in current}, row['card_id']), positions)
+        row['actions'] = conflict_actions(raised[row['id']], entry, positions, stands)
+        row['existing_start_scene_id'] = available_from(entry, stands, positions)[1]
     return {'entries': entries, 'conflicts': conflicts, 'not_offered': list(not_offered.values())[:NOT_OFFERED_SHOWN],
             'entries_repeats': repeats, 'entries_dropped': dropped}

@@ -1,5 +1,6 @@
 """LOCATION-ENTRIES: the stable setting of a place (aspect + text + availability + origin) on a location card."""
 import re
+import secrets
 import unicodedata
 from collections.abc import Mapping, Sequence
 from typing import TYPE_CHECKING, Literal, NamedTuple
@@ -318,6 +319,63 @@ def without_records(cards: Sequence['StoryLocation'], gone: set[str]) -> set[str
                     gone.add(record.merged_id);queue.append(record.merged_id)
             card.contradictions=kept
     return gone
+
+
+def put_record(cards: Mapping[str,'StoryLocation'], record: Contradiction, **update) -> Contradiction:
+    """Writes a changed record over the old one, on the card that holds it."""
+    changed=Contradiction.model_validate({**record.model_dump(),**update})
+    for card in cards.values():
+        card.contradictions=[changed if held.id==record.id else held for held in card.contradictions]
+    return changed
+
+
+def pass_on(cards: Mapping[str,'StoryLocation'], positions: Mapping[str,int], id: str, going: set[str]):
+    """Before the entry `id`, which a decision took out, leaves with the others of `going`: what is in force stays as it
+    was (in place). The winner keeps the start it had and is the author's then, so no scene takes it away; what `id` had won
+    over is the winner's; the same text on another card, out for the same reason, takes its place in the records instead."""
+    if not any(id in record.entry_ids for card in cards.values() for record in card.contradictions):return
+    holder=next(card.id for card in cards.values() if any(e.id==id for e in card.entries))
+    target=canonical({card.id:card.merged_into for card in cards.values()},holder)
+    stands=standing(cards,target,positions)
+    if stands.gone.get(id) not in ('chosen','merged'):return
+    entries={e.id:e for gid in merge_group(cards,target) for e in cards[gid].entries}
+    records=list(stands.records.values())
+    winners=[record.merged_id if record.decision=='merged' else record.chosen_id for record in records
+             if id in record.entry_ids and record.decision in ('chosen','merged') and record.chosen_id!=id]
+    winners=sorted((winner for winner in winners if winner in entries and winner not in going),
+                   key=lambda winner:(winner in stands.gone,holds_from(entries[winner],stands,positions) is None))
+    if not winners:return
+    for winner in winners:_keep_start(cards,entries[winner],stands,positions)
+    named={held for record in records for held in record.entry_ids}
+    twin=next((e.id for e in entries.values() if e.id!=id and e.id not in going and e.id in stands.gone and e.id not in named
+               and e.aspect==entries[id].aspect and norm(e.text)==norm(entries[id].text)),None)
+    for record in records:
+        if twin is not None and id in record.entry_ids:
+            put_record(cards,record,entry_ids=[twin if held==id else held for held in record.entry_ids],
+                       chosen_id=twin if record.chosen_id==id else record.chosen_id)
+        elif twin is None and id in (record.chosen_id,record.merged_id) and record.decision!='open':
+            _hand_over(cards,record,id,winners[0])
+
+
+def _keep_start(cards: Mapping[str,'StoryLocation'], winner: LocationEntry, stands: Standing, positions: Mapping[str,int]):
+    availability,scene_id=available_from(winner,stands,positions)
+    if (availability,scene_id)==(winner.availability,winner.available_from_scene_id) and winner.origin not in ('model','memory'):return
+    changed=winner.model_copy(update={'availability':availability,'available_from_scene_id':scene_id,'origin':'author'})
+    for card in cards.values():card.entries=[changed if e.id==winner.id else e for e in card.entries]
+
+
+def _hand_over(cards: Mapping[str,'StoryLocation'], record: Contradiction, id: str, winner: str):
+    """What the leaving `id` had won over in `record` is lost to `winner` from now on, also in a pair asked about before."""
+    for loser in record.entry_ids:
+        if loser in (id,winner):continue
+        known=next((held for card in cards.values() for held in card.contradictions if set(held.entry_ids)=={loser,winner}),None)
+        if known is None:
+            holder=next(card for card in cards.values() if any(held.id==record.id for held in card.contradictions))
+            holder.contradictions=[*holder.contradictions,Contradiction(
+                id='ct_'+secrets.token_hex(12),aspect=record.aspect,entry_ids=[winner,loser],by=record.by,
+                decision='chosen',chosen_id=winner)]
+        elif known.decision in ('open','since','both'):
+            put_record(cards,known,decision='chosen',chosen_id=winner)
 
 
 def counted_entries(cards: Mapping[str,'StoryLocation'], card_id: str, stands: Standing) -> dict[str,list[LocationEntry]]:

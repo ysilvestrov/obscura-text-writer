@@ -146,3 +146,31 @@ def test_an_entry_that_leaves_takes_its_record_from_a_card_it_was_split_from():
     cards=[card([A],[pair('a','n')]),card([N],id='d')]
     assert leave_places(cards,'s3',POSITIONS,{'c'},watchers={})==([card([A]),card([],id='d')],[])
     assert cards[0].contradictions==[pair('a','n')]
+
+
+@pytest.mark.req('LOCATION-ENTRIES')
+def test_the_chosen_text_outlives_the_one_it_was_chosen_against():
+    tile=said('a','плитка','s1',**FLOOR)
+    cards=[card([tile,WOOD],[pair('a','n','chosen',chosen_id='n',**FLOOR)])]
+    [after]=rerun(cards,'s1').cards
+    # It keeps the start it had and is the author's: neither its own scene nor another takes it away.
+    assert [(e.id,e.origin,e.available_from_scene_id) for e in after.entries]==[('n','author','s1')]
+    assert after.contradictions==[]
+    assert rerun([after],'s3').cards==[after]
+    [left],_=leave_places(cards,'s1',POSITIONS,set(),watchers={})
+    assert left==after
+
+
+@pytest.mark.req('LOCATION-ENTRIES')
+def test_the_chosen_text_is_the_authors_once_a_later_text_is_gone():
+    first=said('a','плитка','s1',**FLOOR)
+    [after]=rerun([card([first,WOOD],[pair('a','n','chosen',chosen_id='a',**FLOOR)])],'s3').cards
+    assert [(e.id,e.origin,e.available_from_scene_id) for e in after.entries]==[('a','author','s1')]
+
+
+@pytest.mark.req('LOCATION-ENTRIES')
+def test_the_same_text_of_a_merged_card_stays_out_when_the_stage_takes_the_one_not_chosen():
+    twin=given('t','вузький стіл')
+    cards=[card([A,N],[pair('a','n','chosen',chosen_id='a')]),card([twin],id='b',merged_into='c')]
+    after=rerun(cards,'s3').cards
+    assert [r.entry_ids for r in after[0].contradictions]==[['a','t']]

@@ -81,7 +81,7 @@ def test_server_messages_match_the_catalog():
     # LOCATION-ENTRIES: refusals of the entries API.
     for key in ('locations.error.entry_aspect', 'locations.error.entry_empty', 'locations.error.entry_line',
                 'locations.error.entry_long', 'locations.error.entry_scene', 'locations.error.entry_missing',
-                'locations.error.entry_merged', 'locations.error.entry_same_start', 'locations.error.entry_repeat'):
+                'locations.error.entry_merged'):
         assert translate(key, 'uk') in source, key
     for key in ('locations.error.conflict_missing', 'locations.error.conflict_no_file_scene',
                 'locations.error.conflict_not_later', 'locations.error.conflict_no_scene'):
@@ -126,4 +126,6 @@ def test_refusals_of_the_contradictions_api_match_the_catalog():
     source = Path(location_contradictions.__file__).read_text(encoding='utf-8')
     for key in ('not_now', 'two', 'aspect', 'trashed'):
         assert translate('locations.error.contradiction_' + key, 'uk') in source, key
+    for key in ('entry_same_start', 'entry_repeat'):
+        assert translate('locations.error.' + key, 'uk') in source, key
     assert translate('locations.error.contradiction_missing', 'uk') == location_contradictions.GONE

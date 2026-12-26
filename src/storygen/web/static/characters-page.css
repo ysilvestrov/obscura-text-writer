@@ -221,6 +221,7 @@
 #locations-page .location-clash-side { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px 20px; align-items: start; padding-block: 12px; }
 #locations-page .location-clash-side + .location-clash-side { border-top: 1px solid var(--warning-border); }
 #locations-page .location-clash-side b { font-weight: 600; }
+#locations-page .location-side-actions { margin: 4px 0 0 -12px; }
 #locations-page .location-clash .hint { color: var(--text-secondary); }
 #locations-page .location-clash > .actions, #locations-page .location-clash > form { margin-top: 6px; }
 #locations-page .location-entry .location-mark { grid-column: 1 / -1; flex-wrap: wrap; margin: 8px 0 0; }

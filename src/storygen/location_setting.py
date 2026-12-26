@@ -8,7 +8,7 @@ from pydantic import Field, ValidationError
 from .domain import DomainModel
 from .location_entries import (ASPECTS, CONFLICT_SOURCES, ENTRIES_PER_CARD, ENTRY_TEXT_LIMIT, SINGLE_ASPECTS, SOURCES_PER_ENTRY,
                                EntrySource, LocationConflict, LocationEntry, covers, current_entries, decided_entries,
-                               holds_from, is_part, merge_group, norm, Standing, standing, without_records, words)
+                               holds_from, is_part, merge_group, norm, pass_on, Standing, standing, without_records, words)
 from .locations import canonical
 
 if TYPE_CHECKING:
@@ -146,9 +146,12 @@ def _retract(cards: Sequence['StoryLocation'], scene_id: str, positions: Mapping
     return _Retraction(result,emptied,withdrawn,slots)
 
 
-def _purge(cards: list['StoryLocation'], gone: set[str], withdrawn: set[str]) -> list['StoryLocation']:
+def _purge(cards: list['StoryLocation'], gone: set[str], withdrawn: set[str],
+           positions: Mapping[str,int]) -> list['StoryLocation']:
     """Removes the entries `gone`, the conflicts `withdrawn` and every conflict or contradiction whose entry is gone
-    (in place)."""
+    (in place). A text the author chose over one of them holds as it did (`pass_on`)."""
+    by_id={card.id:card for card in cards}
+    for id in sorted(gone):pass_on(by_id,positions,id,gone)
     gone=without_records(cards,gone)
     for card in cards:
         card.entries=[e for e in card.entries if e.id not in gone]
@@ -186,7 +189,7 @@ def retract_scene(cards: Sequence['StoryLocation'], scene_id: str, positions: Ma
     the pass (`by='model'`, `origin='model'`), `author`/`imported` entries and kept conflicts of the scene stay. A card with nothing to retract comes back
     equal to the input. This is what the model is shown before a rerun (`rerun_setting` applies on the same view)."""
     retraction=_retract(cards,scene_id,positions)
-    return _purge(retraction.cards,retraction.emptied,retraction.withdrawn)
+    return _purge(retraction.cards,retraction.emptied,retraction.withdrawn,positions)
 
 
 def leave_places(cards: Sequence['StoryLocation'], scene_id: str, positions: Mapping[str,int], kept: set[str], *,
@@ -200,7 +203,7 @@ def leave_places(cards: Sequence['StoryLocation'], scene_id: str, positions: Map
     retraction=_retract(left,scene_id,positions,('memory','model'),_chosen(cards))
     reopened=_reopened(retraction.cards,retraction.emptied,retraction.withdrawn,scene_id,watchers)
     changed={card.id:card for card in retraction.cards}   # a record of a split card may name an entry that goes
-    return _purge([changed.get(card.id) or card.model_copy() for card in cards],retraction.emptied,retraction.withdrawn),reopened
+    return _purge([changed.get(card.id) or card.model_copy() for card in cards],retraction.emptied,retraction.withdrawn,positions),reopened
 
 
 def live_conflicts(cards: Sequence['StoryLocation'], positions: Mapping[str,int], says: Callable[[str,str],bool], *,
@@ -213,7 +216,7 @@ def live_conflicts(cards: Sequence['StoryLocation'], positions: Mapping[str,int]
           and not _without(c,lambda s:not says(s.scene_id,s.quote),positions)}
     silent={c.scene_id for card in cards for c in card.conflicts if c.id in gone}
     reopened=[id for id in _reopened(cards,set(),gone,None,watchers) if id not in silent]
-    return _purge(cards,set(),gone),reopened
+    return _purge(cards,set(),gone,positions),reopened
 
 
 def _kind(item: SettingItem) -> str:
@@ -451,7 +454,7 @@ def _apply(retraction: _Retraction, scene_id, positions, texts, places, refs, it
             origin=origin,sources=[source]))
         added+=1;added_ids.append(state[card_id].entries[-1].id)
     reopened=_reopened(list(state.values()),pending,withdrawn,scene_id,watchers)
-    return SettingOutcome(_purge(list(state.values()),pending,withdrawn),added,repeats,conflicts,dropped,over_cap,reopened,
+    return SettingOutcome(_purge(list(state.values()),pending,withdrawn,positions),added,repeats,conflicts,dropped,over_cap,reopened,
                           added_ids,conflict_ids)
 
 

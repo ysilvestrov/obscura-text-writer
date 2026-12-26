@@ -268,7 +268,8 @@ def test_another_open_floor_follows_what_is_in_force_at_its_scene(tmp_path):
 
 
 @pytest.mark.req('LOCATION-ENTRIES')
-def test_a_common_text_of_merged_cards_takes_the_open_contradiction_off(tmp_path):
+@pytest.mark.parametrize('text', ['мармур', 'дошки'])
+def test_a_common_text_of_merged_cards_answers_the_open_contradiction(tmp_path, text):
     room = Room(tmp_path, first='Кухня')
     with room.repo.db.connection() as db:
         [other] = store.ensure_locations(db, room.story.id, [('Кухонька',)])
@@ -278,8 +279,10 @@ def test_a_common_text_of_merged_cards_takes_the_open_contradiction_off(tmp_path
     room.post(f'/api/stories/{room.story.id}/locations/{other}/merge', into=room.card)
     room.post(f'/api/stories/{room.story.id}/locations/{room.card}/conflicts/c1/resolve', action='keep')
     room.act('open')
-    response = room.post(f'/api/stories/{room.story.id}/locations/{room.card}/disagreements/floor/settle', text='мармур')
-    assert (response.status_code, loaded(room.repo, room.story, room.card).contradictions) == (200, [])
+    response = room.post(f'/api/stories/{room.story.id}/locations/{room.card}/disagreements/floor/settle', text=text)
+    [record] = room.records()
+    # The tile is out, not deleted, and the author can still go back on it.
+    assert (response.status_code, record['decision'], record['actions'], room.shown()) == (200, 'chosen', ['open'], [[text]] * 2)
 
 
 @pytest.mark.req('LOCATION-ENTRIES')
@@ -294,3 +297,135 @@ def test_deleting_the_text_not_chosen_keeps_the_same_text_of_a_merged_card_out(t
     room.client.request('DELETE', entry(room.story, room.card, 'e001'), json={'expected_revision': revision(room.repo, room.story)})
     assert (room.shown(), [r.entry_ids for r in loaded(room.repo, room.story, room.card).contradictions]) == (
         [['вузький стіл']] * 2, [['e005', 'n']])
+
+
+def delete(room, id):
+    return room.client.request('DELETE', entry(room.story, room.card, id), json={'expected_revision': revision(room.repo, room.story)})
+
+
+@pytest.mark.req('LOCATION-ENTRIES')
+@pytest.mark.parametrize('victim', ['e001', 'n'])
+def test_a_joined_text_stays_when_one_of_its_two_is_deleted(tmp_path, victim):
+    room = Room(tmp_path)
+    room.mark('e001', 'n')
+    room.act('merge', text='два столи')
+    assert delete(room, victim).status_code == 200
+    [record] = loaded(room.repo, room.story, room.card).contradictions
+    # With one of the two gone there is no choice to go back on: the joined text just stays.
+    assert (room.shown(), room.records(), record.decision) == ([['два столи']] * 2, [], 'merged')
+    refused = room.post(f'{room.base()}/{record.id}/resolve', action='open')
+    assert room.refused(refused) == (404, GONE)
+
+
+def split_over(tmp_path):
+    """The round table lost to the wardrobe of a card split since, and then to the narrow one."""
+    room = Room(tmp_path)
+    other = next(id for id in stored_cards(room.repo, room.story) if id != room.card)
+    room.put(timeless(9, 'furniture', 'шафа', 'author'), card=other)
+    base = f'/api/stories/{room.story.id}/locations/{other}'
+    room.post(base + '/merge', into=room.card)
+    room.mark('e001', 'e009'), room.mark('e001', 'n')
+    room.act('choose', 0, entry_id='e009')
+    room.post(base + '/split')
+    room.act('choose', 0, entry_id='n')
+    return room
+
+
+@pytest.mark.req('LOCATION-ENTRIES')
+def test_a_record_with_a_card_split_away_neither_shows_nor_stops_a_deletion(tmp_path):
+    room = split_over(tmp_path)
+    assert [(r['decision'], r['carrier_id']) for r in room.records()] == [('chosen', 'n')]
+    assert delete(room, 'e001').status_code == 200
+    assert (room.shown(), room.records()) == ([['шафа', 'вузький стіл']] * 2, [])   # the wardrobe is of the place around
+
+
+@pytest.mark.req('LOCATION-ENTRIES')
+def test_a_floor_chosen_for_the_whole_book_holds_its_start_against_a_new_one(tmp_path):
+    tile = timeless(1, 'floor', 'плитка', 'imported')
+    room = Room(tmp_path, made=[tile])
+    room.put(tile, conflicts=[LocationConflict(id='c1', aspect='floor', entry_id='e001', text='килим', quote='', origin='memory',
+                                               scene_id=room.s2.id, also=None)])
+    conflicts = f'/api/stories/{room.story.id}/locations/{room.card}/conflicts/c1/resolve'
+    entries = f'/api/stories/{room.story.id}/locations/{room.card}/entries'
+    assert room.post(conflicts, action='replace').status_code == 200
+    before = room.shown()
+    start = room.post(entries, aspect='floor', text='паркет', availability='timeless')
+    later = room.post(entries, aspect='floor', text='паркет', availability='from_scene', available_from_scene_id=room.s2.id)
+    assert (before, room.refused(start), later.status_code, room.shown()) == (
+        [['килим']] * 2, (400, 'Для цього аспекту вже є відомість із тим самим початком; змініть її'), 200, [['килим'], ['паркет']])
+    # The text of the chosen one is corrected although another floor starts at its own scene.
+    chosen = next(e.id for e in loaded(room.repo, room.story, room.card).entries if e.text == 'килим')
+    edited = room.client.put(entry(room.story, room.card, chosen), json={
+        'aspect': 'floor', 'text': 'сірий килим', 'availability': 'from_scene', 'available_from_scene_id': room.s2.id,
+        'expected_revision': revision(room.repo, room.story)})
+    assert (edited.status_code, room.shown()) == (200, [['сірий килим'], ['паркет']])
+
+
+@pytest.mark.req('LOCATION-ENTRIES')
+def test_the_existing_floor_can_always_be_kept(tmp_path):
+    room = Room(tmp_path, made=[])
+    room.put(said('n', 'килим', room.s2, 'floor'), said('own', 'камінь', room.s1, 'floor', 'author'), conflicts=[
+        LocationConflict(id='c1', aspect='floor', entry_id='n', text='плитка', quote='', origin='memory', scene_id=room.s1.id, also=None)])
+    answer = room.post(f'/api/stories/{room.story.id}/locations/{room.card}/conflicts/c1/resolve', action='keep')
+    card = loaded(room.repo, room.story, room.card)
+    assert (answer.status_code, [c.status for c in card.conflicts], card.contradictions, room.shown()) == (
+        200, ['kept'], [], [['камінь'], ['килим']])
+
+
+@pytest.mark.req('LOCATION-ENTRIES')
+def test_a_text_beaten_by_a_joined_one_returns_with_the_change_of_mind(tmp_path):
+    room = Room(tmp_path, timeless(2, 'furniture', 'шафа', 'author'))
+    room.mark('e001', 'n')
+    room.act('merge', text='два столи')
+    joined = next(e['id'] for e in room.view()['entries'] if e['text'] == 'два столи')
+    room.mark(joined, 'e002')
+    room.act('choose', 1, entry_id=joined)
+    before = room.shown()
+    room.act('open', 0)
+    room.act('choose', 0, entry_id='e001')
+    assert (before, room.shown()) == ([['два столи']] * 2, [['круглий стіл', 'шафа']] * 2)
+
+
+@pytest.mark.req('LOCATION-ENTRIES')
+def test_deleting_a_muted_text_decides_a_pair_asked_about_before(tmp_path):
+    room = Room(tmp_path, timeless(2, 'furniture', 'кутовий стіл', 'author'))
+    room.mark('e001', 'n'), room.mark('e001', 'e002'), room.mark('n', 'e002')
+    room.act('choose', 0, entry_id='n')
+    last = next(r['id'] for r in room.records() if {r['older_id'], r['newer_id']} == {'n', 'e002'})
+    room.post(f'{room.base()}/{last}/resolve', action='choose', entry_id='e002')
+    before = room.shown()
+    assert delete(room, 'n').status_code == 200
+    [record] = loaded(room.repo, room.story, room.card).contradictions
+    assert (before, room.shown(), record.decision, record.chosen_id) == (
+        [['кутовий стіл']] * 2, [['кутовий стіл']] * 2, 'chosen', 'e002')
+
+
+@pytest.mark.req('LOCATION-ENTRIES')
+def test_a_joined_text_that_starts_in_the_trash_is_not_marked_while_it_holds(tmp_path):
+    room = Room(tmp_path, made=[])
+    room.put(said('a', 'круглий стіл', room.s1), said('n', 'вузький стіл', room.s2))
+    room.mark('a', 'n')
+    room.act('merge', text='два столи')
+    scene = room.repo.get_scene(room.s1.id)
+    room.repo.set_scene_trashed(room.story.id, scene.id, scene.revision, False)
+    [joined] = [e for e in room.view()['entries'] if e['text'] == 'два столи']
+    assert (joined['anchor_trashed'], joined['state']['from_scene_id']) == (False, room.s2.id)
+
+
+@pytest.mark.req('LOCATION-ENTRIES')
+def test_a_floor_chosen_from_the_start_can_change_at_the_scene_that_said_it(tmp_path):
+    room = Room(tmp_path, made=[])
+    tile, wood = timeless(1, 'floor', 'плитка', 'imported'), said('n', 'дошки', room.s2, 'floor')
+    room.put(tile, conflicts=[LocationConflict(id='c1', aspect='floor', entry_id='e001', text='дошки', quote='', origin='memory',
+                                               scene_id=room.s2.id, also=None)])
+    base = f'/api/stories/{room.story.id}/locations/{room.card}/conflicts/'
+    room.post(base + 'c1/resolve', action='replace')
+    card = loaded(room.repo, room.story, room.card)
+    chosen = next(e.id for e in card.entries if e.text == wood.text)
+    more = LocationConflict(id='c2', aspect='floor', entry_id=chosen, text='килим', quote='', origin='memory', scene_id=room.s2.id, also=None)
+    with room.repo.db.connection() as db:
+        store._write(db, card.model_copy(update={'conflicts': [more]}))
+    [offered] = room.view()['conflicts']
+    answer = room.post(base + 'c2/resolve', action='from_scene')
+    assert (offered['actions'], answer.status_code, room.shown()) == (
+        ['keep', 'replace', 'both', 'from_scene'], 200, [['дошки'], ['килим']])

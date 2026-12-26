@@ -431,6 +431,8 @@ test('a choice takes the other text out, and «Change the choice» asks again',a
   await expect(page.locator('#notice')).toContainText('Вибір записано.');
   // The conflict of the file now stands against the linoleum: it is what the place has.
   await expect(clash(room,'lc_file').locator('b')).toHaveText(['лінолеум','кахель']);
+  // A text in a block still carries the choice it won, so a wrong press is taken back at once.
+  await expect(clash(room,'lc_file').getByRole('button',{name:'Змінити вибір: лінолеум / плитка'})).toHaveCount(1);
   await expect(panel.locator('.location-node[aria-current]')).toContainText('Рішення: 1');
   await clash(room,'lc_file').getByRole('button',{name:'Обрати: лінолеум'}).click();
   await expectFloor(room,[['лінолеум',LINOLEUM,'діє з початку книги'],['кахель','імпорт','не діє: обрано іншу'],['плитка','вписали ви','не діє: обрано іншу']],[false,true,true]);
@@ -440,7 +442,8 @@ test('a choice takes the other text out, and «Change the choice» asks again',a
   await expect(again.locator('b')).toHaveText(['плитка','лінолеум']);
   await expect(again.locator('button').first()).toBeFocused();
   // Chosen over the text of the file too, the linoleum still holds from the beginning: no scene of a change to name.
-  await expect(again.locator('button')).toHaveText(['Обрати','Обрати','Злити відомості']);
+  // The linoleum also carries the choice over the file's text.
+  await expect(again.locator('button')).toHaveText(['Обрати','Змінити вибір','Обрати','Злити відомості']);
 });
 
 test('«changed from the scene» keeps both texts, each for its scenes',async({page,request})=>{
