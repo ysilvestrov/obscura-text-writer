@@ -7,6 +7,7 @@ from storygen.storage import locations as store
 from storygen.storage.location_setting import SceneGone, setting_key
 from storygen.storage.place_compare import apply_comparison, compare_skip, view_pairs, waiting_compare
 from tests.generation.test_location_context import lid, with_brief, write
+from storygen.generation.dependencies import save_manual_prose
 from storygen.location_setting import SettingItem
 from tests.storage.test_location_setting_store import apply, book, capture, turn_bible, turn_flashback
 
@@ -166,13 +167,12 @@ def test_of_two_floors_of_one_scene_the_second_stays_a_conflict_with_the_first(t
 
 @pytest.mark.req('LOCATION-ENTRIES')
 @pytest.mark.parametrize('entries', [
-    [file_text('old', 'квадратний стіл'), 'new'], [file_text('old', 'круглий стіл'), 'other text'], [file_text('old', 'круглий стіл')], ['new']],
+    [lambda scene: file_text('old', 'квадратний стіл'), NEW], [OLD, lambda scene: prose_text('new', 'довгий стіл', scene)], [OLD], [NEW]],
     ids=['older text', 'newer text', 'newer gone', 'older gone'])
 def test_a_pair_changed_while_the_model_answered_is_passed_over(tmp_path, entries):
     repo, story, scene = home(tmp_path, OLD, NEW)
     asked = request(repo, story, scene)
-    named = {'new': NEW(scene), 'other text': prose_text('new', 'довгий стіл', scene)}
-    now = [named[entry] if isinstance(entry, str) else entry for entry in entries]
+    now = [entry(scene) for entry in entries]
     fill(repo, story, now)
     revision = repo.get_story(story.id).revision
     assert apply_comparison(repo, story.id, scene.id, asked, [says(1)]) == {
@@ -267,3 +267,55 @@ def test_a_rerun_of_the_setting_with_the_same_answer_keeps_the_record_and_the_ma
     captured = capture(repo, story, scene)
     apply(repo, story, scene, [SettingItem(place='l2', aspect='furniture', text='вузький стіл', quote='світлий паркет')], captured)
     assert (card_of(repo, story), request(repo, story, scene)) == (before, [])
+
+
+@pytest.mark.req('LOCATION-ENTRIES')
+def test_a_text_first_said_by_a_scene_that_takes_no_stage_waits_in_the_next_one(tmp_path):
+    repo, story, scene, kitchen = book(tmp_path)
+    both = prose_text('new', 'вузький стіл', scene)
+    both = both.model_copy(update={'sources': [*both.sources, EntrySource(scene_id=kitchen.id, quote='білі стіни')]})
+    save_manual_prose(repo, kitchen.id, 'На кухні білі стіни.', repo.get_scene(kitchen.id).revision)
+    fill(repo, story, [OLD(scene), both])
+    written(repo, scene)
+    written(repo, kitchen)
+    assert list(waiting(repo, story)) == [scene.id]
+    turn_flashback(repo, story, scene)
+    assert list(waiting(repo, story)) == [kitchen.id]
+    assert apply_comparison(repo, story.id, kitchen.id, request(repo, story, kitchen), [says(1)])['contradictions'] == 1
+
+
+def waiting(repo, story, scene_ids=None):
+    view = repo.context_view(story.id)
+    return waiting_compare(view, view.get_story(story.id), scene_ids)
+
+
+@pytest.mark.req('LOCATION-ENTRIES')
+def test_the_waiting_scenes_of_a_list(tmp_path):
+    repo, story, scene = home(tmp_path, OLD, NEW)
+    assert (list(waiting(repo, story, [scene.id])), waiting(repo, story, ['absent'])) == ([scene.id], {})
+
+
+@pytest.mark.req('LOCATION-ENTRIES')
+def test_a_plan_source_of_a_conflict_is_not_carried_into_the_entry(tmp_path):
+    more = EntrySource(scene_id='absent', quote='світлий паркет', kind='plan')
+    repo, story, scene = home(tmp_path, TILE, conflicts=[lambda scene: floor_conflict(scene).model_copy(update={
+        'sources': [more.model_copy(update={'scene_id': scene.id}), EntrySource(scene_id=scene.id, quote='світлий паркет')]})])
+    assert apply_comparison(repo, story.id, scene.id, request(repo, story, scene), [says(1)])['contradictions'] == 1
+    assert card_of(repo, story).entries[1].sources == [EntrySource(scene_id=scene.id, quote='світлий паркет')]
+
+
+@pytest.mark.req('LOCATION-ENTRIES')
+def test_a_mark_of_a_text_on_a_merged_card_is_kept(tmp_path):
+    repo, story, scene = home(tmp_path, NEW)
+    fill(repo, story, [OLD(scene)], card=('Дім', 'Кухня'), merged_into=lid(story, 'Дім', 'Вітальня'))
+    apply_comparison(repo, story.id, scene.id, request(repo, story, scene), [says(1, 'adds', ())])
+    assert card_of(repo, story).entries[0].compared == [pair_mark('old', 'круглий стіл', 'вузький стіл')]
+
+
+@pytest.mark.req('LOCATION-ENTRIES')
+def test_a_scene_of_another_book_refuses_the_answer(tmp_path):
+    from storygen.domain import StoryCreate
+    repo, story, scene = home(tmp_path, OLD, NEW)
+    other = repo.create_story(StoryCreate(title='Інша'))
+    with pytest.raises(KeyError, match='Сцена належить іншому твору'):
+        apply_comparison(repo, other.id, scene.id, request(repo, story, scene), [says(1)])

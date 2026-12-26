@@ -29,10 +29,17 @@ def _ready(view, story, scene: Scene) -> str | None:
     return SKIP_SETTING if reason is None else None if reason == SKIP_UNCHANGED else reason
 
 
+def _asking(view, story, scenes: Sequence[Scene]) -> set[str]:
+    """The scenes that can take the stage at all; one whose setting waits is among them, and its texts wait with it."""
+    return {s.id for s in scenes if _ready(view, story, s) in (None, SKIP_SETTING)}
+
+
 def view_pairs(view, scene_id: str | None = None) -> dict[str, list[Newer]]:
     """`book_pairs` of the book on a context view."""
-    positions = {s.id: s.position for s in view.peek_scenes(view.story.id)}
-    return book_pairs(list(view_locations(view).values()), positions, told_by(positions, _head_texts(view)), scene_id)
+    scenes = view.peek_scenes(view.story.id)
+    positions = {s.id: s.position for s in scenes}
+    return book_pairs(list(view_locations(view).values()), positions, told_by(positions, _head_texts(view)), scene_id,
+                      _asking(view, view.story, scenes))
 
 
 def compare_skip(view, story, scene: Scene) -> str | None:
@@ -122,7 +129,8 @@ def apply_comparison(repo, story_id: str, scene_id: str, asked: Sequence[Mapping
         told = told_by(positions, transaction_texts(repo, db, scenes))
         cards = load_locations(db, story_id)
         pairs = {} if _ready(None, story, scene) is not None else {
-            new.id: {mark: older_id for older_id, _, mark in new.older} for new in scene_pairs(list(cards.values()), scene_id, positions, told)}
+            new.id: {mark: older_id for older_id, _, mark in new.older} for new in scene_pairs(
+                list(cards.values()), scene_id, positions, told, _asking(None, story, [s for s in scenes if not s.trashed_at]))}
         contradictions = compared = 0
         for item, request in zip(items, asked, strict=True):
             fresh = {n: mark for n, mark in enumerate(request['marks'], 1) if mark in pairs.get(request['id'], {})}

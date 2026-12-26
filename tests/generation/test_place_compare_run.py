@@ -114,7 +114,18 @@ def test_a_second_memory_run_without_changes_compares_nothing(tmp_path):
     run = worker.enqueue(rebuild(story, living, memory_until_scene_id=living.id), 'again')
     worker._execute(run.id)
     assert [call for call in gateway.calls if call[0] != 'memory'] == []
-    assert worker.get_run(run.id).tasks[2] == {'scene_id': living.id, 'stage': 'place_compare', 'skipped': 'nothing'}
+    assert worker.get_run(run.id).tasks[2] == {'scene_id': living.id, 'stage': 'place_compare', 'skipped': 'unchanged'}
+
+
+@pytest.mark.req('LOCATION-ENTRIES')
+def test_a_memory_run_that_wrote_no_setting_leaves_the_old_entries_to_the_separate_run(tmp_path):
+    repo, story, (living, _, _) = waiting(tmp_path)
+    gateway = Comparing()
+    worker = RunCoordinator(repo, lambda _: gateway)
+    run = worker.enqueue(rebuild(story, living, memory_until_scene_id=living.id), 'build')
+    worker._execute(run.id)
+    assert (worker.get_run(run.id).state, gateway.calls) == ('completed', [('memory', living.id)])
+    assert living.id in compare_plan(repo, story.id)['scene_ids']
 
 
 @pytest.mark.req('LOCATION-ENTRIES')

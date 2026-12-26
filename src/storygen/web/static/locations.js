@@ -307,8 +307,10 @@ export function unusedText(group,row,entry){
 // LOCATION-ENTRIES (design §4.1): «Записати обстановку сцен (N)» — N, the scenes waiting for their setting, is the
 // server's count; the request of the run carries the fingerprint of the preview the author saw.
 export const waitingScenes=data=>data?.waiting_scenes||0;
-export const settingRunRequest=(storyId,plan,sceneId=null)=>({story_id:storyId,mode:'place_setting',...(sceneId?{scene_id:sceneId}:{}),
-  setting_plan_fingerprint:plan.plan_fingerprint});
+// LOCATION-ENTRIES-S16: the scenes whose new entries wait for the comparison with those in force.
+export const comparingScenes=data=>data?.waiting_compare_scene_ids?.length||0;
+export const settingRunRequest=(storyId,plan,sceneId=null,mode='place_setting')=>({story_id:storyId,mode,...(sceneId?{scene_id:sceneId}:{}),
+  [mode==='place_compare'?'compare_plan_fingerprint':'setting_plan_fingerprint']:plan.plan_fingerprint});
 
 // The scenes of a card to read again, each once and in book order: those the server names on its entries and conflicts.
 export function rereadScenes(row,scenes){

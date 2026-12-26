@@ -215,8 +215,8 @@ def standing(cards: Mapping[str,'StoryLocation'], card_id: str, positions: Mappi
     Step 1, for the whole book: the entry not chosen, both of a merged text and a merged text that was undone are gone.
     A chosen or merged entry holds from the earliest start among itself and everything it took out, also through others
     (an anchor in the trash does not count). A chosen entry that is in force nowhere, its own scene in the trash, takes
-    nothing out until the scene is back, and a merged text is undone while one of its two is in another group. Step 2: `since` and an `open` one of an imported entry with a newer one of
-    the prose end the older entry where the newer one starts; any other `open` one leaves both, and of a single aspect
+    nothing out until the scene is back, and a merged text is undone while one of its two is in another group. Step 2: `since` and an `open` one of an imported entry the
+    author has not chosen with a newer one of the prose end the older entry where the newer one starts; any other `open` one leaves both, and of a single aspect
     only the older while it is in force. Choices that form a circle (each made on cards merged at another time) take
     nothing out. The same text on another card of the group shares what a decision does to an entry (`twins`)."""
     group=[cards[gid] for gid in merge_group(cards,card_id) if gid in cards]
@@ -261,9 +261,14 @@ def standing(cards: Mapping[str,'StoryLocation'], card_id: str, positions: Mappi
         pairs[record.id]=(older,newer);at=held_from[newer]
         before=[id for id in (older,*twins(older)) if id==older or (held_from[id] is not None and held_from[id]<at)]
         if record.decision in ('open','since'):first.update(before)
-        if record.decision=='since' or (record.decision=='open' and entries[older].origin=='imported'
-                                        and from_prose(entries[newer],positions)):
-            for id in before:
+        yields=record.decision=='open' and from_prose(entries[newer],positions)
+        # Until the author decides, only a text of a file or of an earlier book gives way: not one the author chose, and
+        # not the same text the author wrote, or another scene says, on a merged card.
+        given_way=[id for id in before if entries[id].origin=='imported'] if yields and older not in winners else []
+        if record.aspect in SINGLE_ASPECTS and len(given_way)<len(before):given_way=[]
+        ended=before if record.decision=='since' else given_way if older in given_way else []
+        if ended:
+            for id in ended:
                 if at<until.get(id,at+1):until[id]=at;after[id]=newer
         elif record.decision=='open' and record.aspect in SINGLE_ASPECTS:waits.append((older,newer))
     held={id for older,newer in waits if until.get(older,held_from[newer]+1)>held_from[newer] for id in (newer,*twins(newer))}

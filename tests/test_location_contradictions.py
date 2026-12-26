@@ -250,3 +250,18 @@ def test_a_floor_waits_only_for_one_still_in_force():
     first=given('a','плитка',origin='author',**FLOOR)
     records=[pair('a','x','since',**FLOOR),pair('x','n','since',id='k2',**FLOOR),pair('a','n',id='k3',**FLOOR)]
     assert shown(card([first,floor('x','килим','s2'),WOOD],records))==[['a'],['a'],['x'],['n'],['n']]
+
+
+@pytest.mark.req('LOCATION-ENTRIES')
+@pytest.mark.parametrize('single,held',[({},['a','m']),(FLOOR,['a'])],ids=['several','floor'])
+def test_a_text_the_author_chose_does_not_give_way_to_later_prose_by_itself(single,held):
+    first,later=said('n','вузький стіл','s2',**single),said('m','довгий стіл','s4',**single)
+    chosen=pair('a','n','chosen',chosen_id='a',**single)
+    assert shown(card([given('a','круглий стіл',**single),first,later],[chosen,pair('a','m',id='k2',**single)]))==[['a']]*4+[held]
+
+
+@pytest.mark.req('LOCATION-ENTRIES')
+def test_the_same_text_of_the_author_on_a_merged_card_stays_until_the_author_decides():
+    mine=lambda **more:card([given('w','круглий стіл',origin='author',**more)],id='d',merged_into='c')
+    assert [sorted(ids) for ids in shown(card([A,N],[pair('a','n')]),mine())]==[['a','w']]*3+[['n','w']]*2
+    assert [ids[-1:] for ids in shown(card([A,N],[pair('a','n','since')]),mine())]==[['w']]*3+[['n']]*2

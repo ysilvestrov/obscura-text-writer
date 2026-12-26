@@ -1,7 +1,7 @@
 """LOCATION-ENTRIES-S16 (stage `place_compare`; design «Суперечності у відомостях місця», §5): which new texts of a
 scene's prose the model compares with what is already in force there, and its answer. Pure rules, no IO."""
 import hashlib
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Callable, Container, Mapping, Sequence
 from typing import TYPE_CHECKING, Literal, NamedTuple
 
 from pydantic import Field, ValidationError
@@ -68,8 +68,21 @@ def _new_texts(card: 'StoryLocation', positions: Mapping[str,int], told: Callabl
             if first is not None:yield first.scene_id,conflict,first.quote
 
 
-def _older(new: LocationEntry | LocationConflict, scene_id: str, present: Sequence[LocationEntry], stands: Standing) -> list[tuple[str,str,str]]:
-    """The texts of `present` the new one is asked about: not said by the same scene, not the same text, not asked about."""
+def _pair(aspect: str, a: str, b: str) -> tuple[str,frozenset[str]]:
+    return aspect,frozenset((norm(a),norm(b)))
+
+
+def _asked_about(entries: Sequence[LocationEntry], stands: Standing) -> set[tuple[str,frozenset[str]]]:
+    """The pairs of texts that have a contradiction, whatever was decided: the same two texts on other cards of the
+    group are not asked about either."""
+    texts={entry.id:entry.text for entry in entries}
+    return {_pair(record.aspect,*(texts[id] for id in record.entry_ids)) for record in stands.records.values()
+            if all(id in texts for id in record.entry_ids)}
+
+
+def _older(new: LocationEntry | LocationConflict, scene_id: str, present: Sequence[LocationEntry], asked: set) -> list[tuple[str,str,str]]:
+    """The texts of `present` the new one is asked about: not said by the same scene, not the same text, not asked about,
+    also the other way round (another scene may have been the first to say one of them then)."""
     result=[]
     for entry in present:
         mark=pair_mark(entry.id,entry.text,new.text)
@@ -77,36 +90,40 @@ def _older(new: LocationEntry | LocationConflict, scene_id: str, present: Sequen
             other=entry.id==new.entry_id and entry.origin=='imported'
         else:
             other=(entry.id!=new.id and entry.aspect==new.aspect and all(s.scene_id!=scene_id for s in entry.sources)
-                   and all(set(record.entry_ids)!={entry.id,new.id} for record in stands.records.values()))
+                   and _pair(new.aspect,entry.text,new.text) not in asked
+                   and pair_mark(new.id,new.text,entry.text) not in entry.compared)
         if other and norm(entry.text)!=norm(new.text) and mark not in new.compared:result.append((entry.id,entry.text,mark))
     return result
 
 
 def book_pairs(cards: Sequence['StoryLocation'], positions: Mapping[str,int],
-               told: Callable[[LocationConflict],Sequence[EntrySource]], scene_id: str | None = None) -> dict[str,list[Newer]]:
+               told: Callable[[LocationConflict],Sequence[EntrySource]], scene_id: str | None = None,
+               asking: Container[str] | None = None) -> dict[str,list[Newer]]:
     """Scene id -> its new texts that wait for the model, in the order of the cards; with `scene_id`, of that scene
-    only. `told` gives the scenes that still say the text of a conflict, with where each quote is."""
+    only. `asking` are the scenes that can take the stage (None: all): a text is asked about in the first of them whose
+    prose says it. `told` gives the scenes that still say the text of a conflict, with where each quote is."""
     by_id={card.id:card for card in cards};result={}
+    speaks={id:at for id,at in positions.items() if asking is None or id in asking}
     for card in cards:
         if card.merged_into:continue
         group=[by_id[id] for id in merge_group(by_id,card.id)];stands=None
         every=[entry for held in group for entry in held.entries]
         if len(every)+sum(len(held.conflicts) for held in group)<2:continue
         for held in group:
-            for scene,new,quote in _new_texts(held,positions,told):
+            for scene,new,quote in _new_texts(held,speaks,told):
                 if scene_id is not None and scene!=scene_id:continue
-                if stands is None:stands=standing(by_id,card.id,positions)
+                if stands is None:stands=standing(by_id,card.id,positions);asked=_asked_about(every,stands)
                 # Most texts are compared already or have nothing beside them: what is in force is worked out for the rest.
-                if new.id in stands.gone or not _older(new,scene,every,stands):continue
+                if new.id in stands.gone or not _older(new,scene,every,asked):continue
                 present=current_entries(by_id,[card.id],positions,positions[scene])[card.id]
-                older=_older(new,scene,present,stands)
+                older=_older(new,scene,present,asked)
                 if older:result.setdefault(scene,[]).append(Newer(new.id,new.aspect,new.text,quote,older))
     return result
 
 
 def scene_pairs(cards: Sequence['StoryLocation'], scene_id: str, positions: Mapping[str,int],
-                told: Callable[[LocationConflict],Sequence[EntrySource]]) -> list[Newer]:
-    return book_pairs(cards,positions,told,scene_id).get(scene_id,[])
+                told: Callable[[LocationConflict],Sequence[EntrySource]], asking: Container[str] | None = None) -> list[Newer]:
+    return book_pairs(cards,positions,told,scene_id,asking).get(scene_id,[])
 
 
 def parse_compare(text: str, sizes: Sequence[int]) -> list[CompareItem]:

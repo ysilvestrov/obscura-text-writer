@@ -1093,7 +1093,11 @@ class RunCoordinator:
         A skipped scene's reason is written onto the task. Every failure (context, provider, schema, budget) keeps the
         scene's memory, leaves the attempt failed and the run goes on with the error as its warning, as for the evaluation
         after memory; a stale answer is a completed attempt. A cancel during the call leaves the cursor for the loop."""
-        outcome=run_place_setting(self,run,scene_id,stage)
+        # LOCATION-ENTRIES-S16: a scene whose setting was not written now gave nothing new; what waits there from before is
+        # compared only by the separate run, with its own consent.
+        before=run.tasks[run.cursor-1] if stage=='place_compare' and run.cursor else {}
+        unwritten=before.get('skipped') if before.get('stage')=='place_setting' else None
+        outcome=SettingOutcome(skipped=unwritten) if unwritten else run_place_setting(self,run,scene_id,stage)
         if outcome.cancelled:
             return  # the cursor stays: the loop cancels the run
         if outcome.skipped is not None:

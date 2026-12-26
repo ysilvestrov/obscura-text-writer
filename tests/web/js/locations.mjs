@@ -293,6 +293,9 @@ assert.equal(m.waitingScenes({waiting_scenes:3}),3);
 assert.equal(m.waitingScenes({waiting_scenes:0}),0);
 assert.equal(m.waitingScenes({}),0);
 assert.equal(m.waitingScenes(null),0);
+assert.deepEqual([{waiting_compare_scene_ids:['s1','s3']},{waiting_compare_scene_ids:[]},{},null].map(m.comparingScenes),[2,0,0,0]);
+assert.deepEqual(m.settingRunRequest('st1',{plan_fingerprint:'f'.repeat(64)},null,'place_compare'),
+  {story_id:'st1',mode:'place_compare',compare_plan_fingerprint:'f'.repeat(64)});
 assert.deepEqual(m.settingRunRequest('st1',{plan_fingerprint:'f'.repeat(64),scene_ids:['s1'],calls:1}),
   {story_id:'st1',mode:'place_setting',setting_plan_fingerprint:'f'.repeat(64)});
 assert.deepEqual(m.settingRunRequest('st1',{plan_fingerprint:'f'.repeat(64)},'s2'),

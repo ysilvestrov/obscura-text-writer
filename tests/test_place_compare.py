@@ -102,6 +102,26 @@ def test_merged_cards_are_compared_as_one_place():
 
 
 @pytest.mark.req('LOCATION-ENTRIES')
+@pytest.mark.parametrize('decision',['open','both'])
+def test_a_decided_pair_is_not_asked_about_through_the_same_text_on_a_merged_card(decision):
+    twin=card([given('b','Круглий стіл.')],id='d',merged_into='c')
+    assert asked(card([OLD,NEW],[pair('a','n',decision)]),twin)==[]
+
+
+@pytest.mark.req('LOCATION-ENTRIES')
+def test_a_pair_compared_the_other_way_round_is_not_asked_again():
+    older=OLD.model_copy(update={'compared':[pair_mark('n','вузький стіл','круглий стіл')]})
+    assert asked(card([older,NEW]))==[]
+
+
+@pytest.mark.req('LOCATION-ENTRIES')
+def test_only_a_scene_that_takes_the_stage_asks():
+    text=NEW.model_copy(update={'sources':[EntrySource(scene_id=id,quote='вузький стіл') for id in ('s2','s3')],'available_from_scene_id':'s2'})
+    assert [new.id for new in scene_pairs([card([OLD,text])],'s3',POSITIONS,told,{'s3'})]==['n']
+    assert scene_pairs([card([OLD,text])],'s2',POSITIONS,told,{'s3'})==[]
+
+
+@pytest.mark.req('LOCATION-ENTRIES')
 def test_a_conflict_of_the_prose_is_compared_with_the_text_of_a_file():
     conflicts=[floor_conflict()]
     assert scene_pairs([card([TILE],conflicts=conflicts)],'s3',POSITIONS,told)==[

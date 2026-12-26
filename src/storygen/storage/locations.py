@@ -533,7 +533,8 @@ def locations_view(repo, story_id: str) -> dict:
     from ..location_setting import conflict_sources
     from .location_setting import waiting_scene_ids  # lazy: location_setting imports this module
     from .location_sources import GivenReader
-    waiting=waiting_scene_ids(view,story)
+    from .place_compare import waiting_compare
+    waiting=waiting_scene_ids(view,story);comparing=list(waiting_compare(view,story))
     conflicts={c.id:[x for x in c.conflicts if x.status=='open'] for c in live_cards(view,cards.values(),positions)}
     from .location_contradictions import entries_of,entry_state,records_view
     states={};rules={};contradictions={}
@@ -562,6 +563,7 @@ def locations_view(repo, story_id: str) -> dict:
             # LOCATION-ENTRIES (§4.1): the scenes the separate `place_setting` run would write now, as its plan lists them;
             # the ids are what MCP `next_steps` names to a chat that writes them task by task.
             'waiting_scenes':len(waiting),'waiting_scene_ids':waiting,
+            'waiting_compare_scene_ids':comparing,  # LOCATION-ENTRIES-S16: «Звірити обстановку (N)»
             'glues':[{'key':glue_key(phrase),'phrase':phrase} for phrase in story.location_glues],
             'glue_candidates':candidates,
             'dismissed':[list(pair) for pair in dismissed],

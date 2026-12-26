@@ -346,6 +346,7 @@ After the memory of a scene with places, the chat can record the lasting setting
 - If the scene does not need this step (no places or prose, a flashback, a world bible, or the setting is already recorded for this prose and these places), the chat gets an explanation instead of a task.
 - If the scene prose or places changed between the task and the answer, the answer is refused and the chat takes the task again. Obscura does not apply a wrong answer and returns the violations.
 - The next steps also name other scenes waiting for their setting (up to ten), and for a scene that lost its places or became a flashback, the task that removes what was recorded from it before. In an "Obscura writes" story they suggest the `place_setting` run instead, and for such a scene, building its memory again.
+- Comparing the new entries with those in force is one more task, the `place_compare` stage: up to eight entries at a time until none are left. In any mode the chat can also start it with an Obscura model (`start_run` with the action `place_compare`), with a preview and your consent, the same as the [**Compare the setting**](memory.md#comparing-the-setting) button.
 
 ### Literary review from the chat
 

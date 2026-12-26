@@ -1,9 +1,9 @@
-"""MCP-BRIDGE package 3: a chat client writes the brief, edit, memory and place_setting stages with the pipeline's own instructions,
+"""MCP-BRIDGE package 3: a chat client writes the brief, edit, memory, place_setting and place_compare stages with the pipeline's own instructions,
 and its answer goes through the same `execute_stage` as a model answer. No provider is called and nothing is billed."""
 from ..generation.pipeline import STAGE_ROLES
 from ..providers.models import ProviderSettings, RoleSettings
 
-CHAT_STAGES=('brief','edit','memory','place_setting')
+CHAT_STAGES=('brief','edit','memory','place_setting','place_compare')
 # A typical chat window: the standard role default (8192 tokens) would not hold the edit of a long scene.
 CHAT_CONTEXT_TOKENS=131072
 CHAT_MAX_OUTPUT_TOKENS=8192
@@ -11,11 +11,11 @@ CHAT_MAX_OUTPUT_TOKENS=8192
 
 def chat_role_settings(repo,story_id: str,stage: str) -> RoleSettings:
     """The role settings the pipeline would use for this scene stage, or chat defaults for a role nobody configured.
-    LOCATION-ENTRIES: `place_setting` runs with the role «Пам'ять», as in a model run (`worker._place_setting`)."""
-    if stage not in {'brief','draft','edit','memory','place_setting'}:
+    LOCATION-ENTRIES: `place_setting` and `place_compare` run with the role «Пам'ять», as in a model run (`worker._place_setting`)."""
+    if stage not in {'brief','draft','edit','memory','place_setting','place_compare'}:
         raise ValueError(f'Невідомий етап сцени: {stage}')
     from ..authoring.blueprints import get_role_settings
-    role=get_role_settings(repo,story_id).get('memory' if stage=='place_setting' else STAGE_ROLES[stage])
+    role=get_role_settings(repo,story_id).get('memory' if stage in {'place_setting','place_compare'} else STAGE_ROLES[stage])
     if role is not None:
         return role
     return RoleSettings(provider=ProviderSettings(model='external-chat'),memory_mode='evidence_delta',
@@ -30,6 +30,14 @@ SETTING_SKIPPED={'no_places':'Сцена не має місць: обстано�
                  'flashback':'Сцена — флешбек: обстановку місць із неї не записують',
                  'bible':'Твір — біблія світу: обстановку місць із його сцен не записують',
                  'unchanged':'Обстановку місць уже записано для поточної прози й місць сцени'}
+# LOCATION-ENTRIES-S16: the same for `place_compare` (`compare_skip`).
+COMPARE_SKIPPED={'no_places':'Сцена не має місць: звіряти нічого',
+                 'no_prose':'Спершу затвердіть прозу: звіряють відомості з прози сцени',
+                 'flashback':'Сцена — флешбек: її обстановку не звіряють',
+                 'bible':'Твір — біблія світу: обстановку його сцен не звіряють',
+                 'setting':"Спершу запишіть обстановку місць цієї сцени (stage='place_setting'), тоді звіряйте",
+                 'nothing':'Усі відомості місць цієї сцени вже звірено'}
+COMPARE_COUNTS=('contradictions','compared','dependent_scene_ids')
 SETTING_COUNTS=('added','repeats','conflicts','dropped','over_cap','stale','dependent_scene_ids')
 WARNING_KEYS=('memory_warnings','planner_warnings','editor_warnings','language_warnings','broken_text_warnings')
 
@@ -94,6 +102,14 @@ def _setting_skip(repo,scene_id: str,clear: bool) -> str | None:
     return reason
 
 
+def _compare_skip(repo,scene_id: str) -> str | None:
+    """`compare_skip` of the scene on a fresh context view (LOCATION-ENTRIES-S16)."""
+    from ..storage.place_compare import compare_skip
+    story_id=repo.get_scene(scene_id).story_id
+    view=repo.context_view(story_id)
+    return compare_skip(view,view.get_story(story_id),view.get_scene(scene_id))
+
+
 def task_fingerprint(context) -> str:
     """The context fingerprint plus the target head (CAS): a second answer to the same task after the head moved is stale."""
     import hashlib
@@ -111,6 +127,10 @@ def stage_task(repo,scene_id: str,stage: str,offset: int=0,max_chars: int=20000)
         reason=_setting_skip(repo,scene_id,clear=True)
         if reason is not None:
             return {'scene_id':scene_id,'stage':stage,'skipped':reason,'message':SETTING_SKIPPED[reason]}
+    if stage=='place_compare':
+        reason=_compare_skip(repo,scene_id)
+        if reason is not None:
+            return {'scene_id':scene_id,'stage':stage,'skipped':reason,'message':COMPARE_SKIPPED[reason]}
     if stage=='edit':_require_editor(repo,scene_id)
     context=_context(repo,scene_id,stage)
     material=context.user_text
@@ -134,6 +154,8 @@ def stage_result(repo,scene_id: str,stage: str,expected_fingerprint: str,text: s
     else:require_not_carrying(repo,scene_id)  # MEMORY-CARRY: a chat stage result waits like a model stage
     if stage=='place_setting' and _setting_skip(repo,scene_id,clear=False) is not None:
         raise RevisionConflict(STALE_TASK)  # the scene skips the stage now: its task is gone (get_stage_task says why)
+    if stage=='place_compare' and _compare_skip(repo,scene_id) is not None:
+        raise RevisionConflict(STALE_TASK)
     context=_context(repo,scene_id,stage)
     if task_fingerprint(context)!=expected_fingerprint:
         raise RevisionConflict(STALE_TASK)
@@ -145,7 +167,7 @@ def stage_result(repo,scene_id: str,stage: str,expected_fingerprint: str,text: s
         details={'warnings':warnings}
         for key in ('memory_violations','editor_failure','planner_failure'):
             if attempt.context.get(key):details[key]=attempt.context[key]
-        if stage=='place_setting':details['violations']=[attempt.error]  # one trusted text (`execute_stage`)
+        if stage in {'place_setting','place_compare'}:details['violations']=[attempt.error]  # one trusted text (`execute_stage`)
         raise ChatStageRejected(attempt.error or 'Відповідь не прийнято',details)
     if attempt.state=='alternative':
         raise RevisionConflict(ALTERNATIVE)
@@ -156,6 +178,12 @@ def stage_result(repo,scene_id: str,stage: str,expected_fingerprint: str,text: s
         counts=attempt.context['place_setting']
         if counts['stale']:raise RevisionConflict(STALE_TASK)
         return {'state':attempt.state,'revision':scene.revision,**{key:counts[key] for key in SETTING_COUNTS},'warnings':warnings}
+    if stage=='place_compare':  # LOCATION-ENTRIES-S16: no version either; `left` — the texts of the scene still to compare
+        from ..storage.place_compare import view_pairs
+        counts=attempt.context['place_compare']
+        if counts['stale']:raise RevisionConflict(STALE_TASK)
+        left=len(view_pairs(repo.context_view(scene.story_id),scene_id).get(scene_id,[]))
+        return {'state':attempt.state,'revision':scene.revision,**{key:counts[key] for key in COMPARE_COUNTS},'left':left,'warnings':warnings}
     result={'state':attempt.state,'version_id':attempt.result_version_id,'revision':scene.revision,'warnings':warnings}
     if attempt.state=='needs_review':
         result['message']=attempt.error
