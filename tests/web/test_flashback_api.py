@@ -57,3 +57,13 @@ def test_structure_reports_arcs_with_unknown_start_only_with_a_flashback(tmp_pat
         repo.update_scene_plan(second.id, 'Початок: невідомо', second.revision, expected_plan_version_id=second.heads.get('plan'))
         repo.update_scene_plan(scenes[0].id, 'Початок: невідомо', repo.get_scene(scenes[0].id).revision, expected_plan_version_id=repo.get_scene(scenes[0].id).heads.get('plan'))
         assert client.get(f'/api/stories/{story.id}').json()['book_structure']['arc_start_unknown'] == ['A', 'B']
+
+
+def test_scene_list_names_the_unread_start_line(tmp_path):
+    repo = Repository(tmp_path)
+    story = repo.create_story(StoryCreate(title='Оповідання'))
+    for beats in ('Початок: день 2, 17;30\nКінець: 17:30', 'Початок: 2025-11-14', 'Початок:', 'Анна йде містом.'):
+        repo.create_scene(story.id, SceneCreate(title='Сцена', beats=beats))
+    with client_for(tmp_path) as client:
+        listed = client.get(f'/api/stories/{story.id}').json()['scenes']
+    assert [scene['start_unrecognized'] for scene in listed] == ['день 2, 17;30', None, None, None]

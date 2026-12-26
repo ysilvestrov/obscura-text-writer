@@ -1,6 +1,7 @@
 """Story time from the scene's «Початок:» line (STORY-TIME): moments, their order and the day-change signal; pure, no IO."""
 import re
 from dataclasses import dataclass
+from datetime import date as Date
 from typing import Literal
 
 # Legacy forms keep their prefix match (text after the time is allowed) and their persisted day keys.
@@ -10,6 +11,11 @@ FLASHBACK_MARK=re.compile(r'(?i)\s*\(\s*(?:спогад|флешбек|flashback
 UNKNOWN=re.compile(r'(?i)^(?:невідомо|unknown)$')
 PART=re.compile(r'(?i)(рік|year|місяць|month|день|day)\s+([+-]?\d+)')
 TIME=re.compile(r'\s*,?\s*(\d{1,2}):(\d{2})$')
+# A calendar date the legacy form does not read: ISO, without an hour, or without a comma before the hour. Text is
+# allowed only after an hour, as in the legacy form.
+CALENDAR=re.compile(r'(?:(?P<iso>[0-9]{4}-[0-9]{2}-[0-9]{2})|(?P<dotted>[0-9]{1,2}\.[0-9]{1,2}\.[0-9]{2,4}))'
+                    r'(?:$|(?:\s*,\s*|\s+|(?(iso)T|(?!)))(?P<hours>[0-9]{1,2}):(?P<minutes>[0-9]{2})(?![0-9]))')
+UNREAD_LIMIT=80  # characters of an unread line shown to the author
 MINUS='\u2212'  # the typographic minus editors put in place of the hyphen
 UNITS={'рік':0,'year':0,'місяць':1,'month':1,'день':2,'day':2}
 
@@ -50,6 +56,20 @@ def _relative(text):
     return Moment('rel',tuple(v or 0 for v in values),minutes,legacy_day)
 
 
+def _calendar(text):
+    """(Moment, day key, time) of a calendar date that exists, or None."""
+    match=CALENDAR.match(text)
+    if not match:return None
+    if match['iso']:y,m,d=(int(part) for part in match['iso'].split('-'))
+    else:d,m,y=(int(part) for part in canonical_date(match['dotted'])[5:].split('.'))
+    try:Date(y,m,d)
+    except ValueError:return None
+    if match['hours'] is None:return Moment('date',(y,m,d),None,False),f'date:{d}.{m}.{y}',None
+    hours,minutes=int(match['hours']),int(match['minutes'])
+    if hours>23 or minutes>59:return None
+    return Moment('date',(y,m,d),_minutes(hours,minutes),False),f'date:{d}.{m}.{y}',f'{hours:02d}:{minutes:02d}'
+
+
 def _parse(line):
     """(Moment, day key, time) for one plain line, or None when it is not a recognised «Початок:» mark."""
     legacy=START.match(line)
@@ -65,7 +85,7 @@ def _parse(line):
     if not body:return None
     if UNKNOWN.match(body):return Moment('unknown',None,None,False),None,None
     moment=_relative(body)
-    if moment is None:return None
+    if moment is None:return _calendar(body)
     y,m,d=moment.key
     key=f'day:{d}' if moment.legacy_day else f'rel:{y}.{m}.{d}'
     time=None if moment.minutes is None else f'{moment.minutes//60:02d}:{moment.minutes%60:02d}'
@@ -87,6 +107,15 @@ def _start(beats):
 def scene_moment(beats) -> Moment | None:
     parsed=_start(beats)
     return parsed[0] if parsed else None
+
+
+def unrecognized_start(beats) -> str | None:
+    """The first filled «Початок:» value when no line of the plan is read, cut for display; None when nothing is wrong."""
+    if _start(beats):return None
+    heads=(HEAD.match(line) for line in _plain_lines(beats))
+    values=(FLASHBACK_MARK.sub('',head.group(1)).strip() for head in heads if head)
+    value=next((value for value in values if value),None)
+    return value if value is None or len(value)<=UNREAD_LIMIT else value[:UNREAD_LIMIT]+'…'
 
 
 def flashback_marked(beats) -> bool:
