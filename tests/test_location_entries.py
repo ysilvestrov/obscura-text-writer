@@ -4,7 +4,7 @@ import pytest
 from pydantic import ValidationError
 
 from storygen.location_entries import (EntrySource, LocationConflict, LocationEntry, anchor_position, current_entries,
-                                      location_lines, merge_disagreements, norm)
+                                      location_lines, merge_disagreements, norm, says_nothing)
 from storygen.storage.locations import StoryLocation
 
 
@@ -293,3 +293,14 @@ def test_scenes_of_a_conflict_are_written_only_when_known():
     fields=dict(id='lc',aspect='floor',entry_id='e',text='плитка',quote='q',scene_id='s1',origin='memory')
     assert 'also' not in json.loads(LocationConflict(**fields).model_dump_json())
     assert json.loads(LocationConflict(**fields,also=[]).model_dump_json())['also']==[]
+
+
+@pytest.mark.req('LOCATION-ENTRIES')
+@pytest.mark.parametrize('aspect, text, expected', [
+    ('windows', 'Вікна.', True), ('windows', 'window', True), ('windows', 'вузькі вікна', False), ('windows', 'немає вікон', False),
+    ('smell_sound', 'запах і звук', True), ('floor', 'покриття', True), ('floor', 'floor or ground', True), ('floor', 'стіни', False),
+    ('walls', 'стіни', True), ('ceiling', 'ceiling', True), ('doors', 'двері', True), ('furniture', 'меблі', True),
+    ('appliances', 'техніка', True), ('lighting', 'світло', True), ('finish', 'оздоблення', True), ('layout', 'планування', True),
+    ('general', 'загальне', False), ('windows', '…', False)])
+def test_a_text_that_only_names_its_aspect_says_nothing(aspect, text, expected):
+    assert says_nothing(aspect, text) is expected

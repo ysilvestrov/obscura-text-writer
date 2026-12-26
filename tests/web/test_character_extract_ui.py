@@ -123,16 +123,18 @@ def test_places_proposal_helpers():
                                'dry_run': False}
     # «зі сцени» is the earliest scene of the sources (here a plan, before the prose the row's text comes from).
     assert data['rows']['entries'] == [
-        {'id': 'pe1', 'cardId': 'l1', 'path': 'Маяк', 'aspect': 'floor', 'text': 'Плитка.', 'fromScene': 's1',
+        {'id': 'pe1', 'cardId': 'l1', 'path': 'Маяк', 'aspect': 'floor', 'text': 'Плитка.', 'selected': True, 'fromScene': 's1',
          'sources': [{'sceneId': 's1', 'quote': 'підлога з плитки', 'plan': True},
                      {'sceneId': 's3', 'quote': 'плитка', 'plan': False}]},
-        {'id': 'pe2', 'cardId': 'l1', 'path': 'Маяк', 'aspect': 'walls', 'text': 'Білі.', 'fromScene': 's2',
+        {'id': 'pe2', 'cardId': 'l1', 'path': 'Маяк', 'aspect': 'walls', 'text': 'Білі.', 'selected': False, 'fromScene': 's2',
          'sources': [{'sceneId': 's2', 'quote': 'білі стіни', 'plan': True}]}]
     # «Наявне» is the proposal's own entry or the existing entry's text; a conflict's one source is its own.
     assert data['rows']['conflicts'] == [
         {'id': 'pc1', 'cardId': 'l1', 'path': 'Маяк', 'aspect': 'floor', 'text': 'Лінолеум.', 'existing': 'Плитка.',
+         'existingStart': 's3', 'againstEntry': 'pe1', 'actions': ['keep', 'replace', 'both', 'from_scene'], 'selected': True,
          'fromScene': 's2', 'sources': [{'sceneId': 's2', 'quote': 'лінолеум', 'plan': False}]},
         {'id': 'pc2', 'cardId': 'l1', 'path': 'Маяк', 'aspect': 'lighting', 'text': 'Тьмяне.', 'existing': 'Яскраве.',
+         'existingStart': None, 'againstEntry': None, 'actions': [], 'selected': False,
          'fromScene': 's3', 'sources': [{'sceneId': 's3', 'quote': 'тьмяно', 'plan': True}]}]
     # A scene no longer active goes last; within a scene prose comes before plan; a proposal of `all` has no rows.
     assert data['gone'] == [{'sceneId': 's2', 'quote': 'б', 'plan': True}, {'sceneId': 's9', 'quote': 'а', 'plan': False}]
@@ -155,3 +157,10 @@ def test_places_proposal_helpers():
         'character_extract.ui.proposal_other_scope_all': (
             'Остання пропозиція пошуку — персонажі й місця сцен; переглянути й прийняти її можна на сторінці',
             'The latest search proposal is about characters and scene places; review and accept it on the page')}
+
+
+@pytest.mark.req('LOCATION-ENTRIES')
+def test_choices_of_the_places_proposal():
+    result = subprocess.run(['node', str(ROOT/'tests/web/js/place_proposal.mjs'), str(ROOT)],
+                            capture_output=True, encoding='utf-8', errors='replace', timeout=15)
+    assert result.returncode == 0, result.stderr

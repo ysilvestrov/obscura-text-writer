@@ -244,6 +244,7 @@ def apply_setting(cards: Sequence['StoryLocation'], scene_id: str, positions: Ma
     has added is joined to it («A; B», up to ENTRY_TEXT_LIMIT; over it — a conflict): two areas of one place. A text the
     group already has a conflict on is neither: the author has decided or will. Items of the answer that together give the
     whole text of an entry (`_whole`) are one full source of it.
+    A text the author refused (`declined` of a card of the group) that no entry repeats is a repeat without a source.
     A canonical card with ENTRIES_PER_CARD entries takes no new one: the item counts in `over_cap`."""
     return _apply(_Retraction(list(cards),set(),set(),{}),scene_id,positions,{'prose':prose,'plan':''},places,refs,items,
                   new_id,{},'memory')
@@ -359,11 +360,13 @@ def _apply(retraction: _Retraction, scene_id, positions, texts, places, refs, it
                                         for id,card in state.items()}
         group=[(entry,gid) for gid in merge_group(view,card_id) for entry in view[gid].entries]
         now={e.id for e in current_entries(view,[card_id],positions,position)[card_id]}
+        refused={pair for gid in merge_group(state,card_id) for pair in state[gid].declined}
         parts=together.pop((card_id,item.aspect),[])
         if len(parts)>1:
             said=[items[n].text.strip() for n in parts]
-            decided=lambda t:any(c.aspect==item.aspect and norm(c.text)==norm(t) and c.id not in withdrawn
-                                 for gid in merge_group(state,card_id) for c in state[gid].conflicts)
+            decided=lambda t:(item.aspect,norm(t)) in refused or any(
+                c.aspect==item.aspect and norm(c.text)==norm(t) and c.id not in withdrawn
+                for gid in merge_group(state,card_id) for c in state[gid].conflicts)
             seen=_against(*_reading(view,card_id,item.aspect,positions,position))
             hidden=[e for gid in merge_group(state,card_id) for e in state[gid].entries
                     if e.id in pending and e.aspect==item.aspect]
@@ -394,6 +397,7 @@ def _apply(retraction: _Retraction, scene_id, positions, texts, places, refs, it
             pending.discard(revived.id);repeats+=1
             _add_source(revived,source,slots,positions)
             continue
+        if (item.aspect,norm(text)) in refused:repeats+=1;continue   # the author did not want it in the card
         if item.aspect in SINGLE_ASPECTS:
             current=_against(*reading)
             if current is not None:

@@ -49,7 +49,7 @@ def test_list_has_cards_with_their_scenes_and_suggestions(tmp_path):
     assert room['scenes'] == [{'id': first.id, 'position': 0, 'title': 'Ранок', 'source': 'plan'}]
     assert card(data, lid(story, 'Квартира Джорджа'))['scenes'] == []  # only scenes that name the card itself
     assert data['suggestions'] == [{'a': lid(story, 'Квартира Джорджа'), 'b': lid(story, 'Квартира Джоржа'),
-                                    'a_path': 'Квартира Джорджа', 'b_path': 'Квартира Джоржа', 'lost': None}]
+                                    'a_path': 'Квартира Джорджа', 'b_path': 'Квартира Джоржа', 'lost': None, 'nested': []}]
 
 
 @pytest.mark.req('MEMORY-LOCATIONS')
@@ -67,7 +67,7 @@ def test_a_look_alike_with_a_description_no_scene_reaches_comes_first(tmp_path):
 def test_story_without_locations_has_an_empty_list(tmp_path):
     client, repo, story, *_ = setup(tmp_path)
     other = repo.create_story(StoryCreate(title='Без місць'))
-    assert client.get(base(other)).json() == {'story_revision': other.revision, 'waiting_scenes': 0, 'waiting_scene_ids': [], 'glues': [], 'glue_candidates': [], 'locations': [], 'suggestions': []}
+    assert client.get(base(other)).json() == {'story_revision': other.revision, 'waiting_scenes': 0, 'waiting_scene_ids': [], 'glues': [], 'glue_candidates': [], 'dismissed': [], 'locations': [], 'suggestions': []}
 
 
 @pytest.mark.req('MEMORY-LOCATIONS')

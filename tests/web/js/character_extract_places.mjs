@@ -14,7 +14,7 @@ const proposal={fingerprint:'f',scope:'places',cards:[],name_updates:[],protagon
       sources:[{scene_id:'s2',quote:'білі стіни',kind:'plan'}],selected:false}],
   conflicts:[
     {id:'pc1',scene_id:'s2',card_id:'l1',path:'Маяк',aspect:'floor',text:'Лінолеум.',quote:'лінолеум',source:'prose',
-      against:{proposal_entry:'pe1'},selected:true},
+      against:{proposal_entry:'pe1'},existing_start_scene_id:'s3',actions:['keep','replace','both','from_scene'],selected:true},
     {id:'pc2',scene_id:'s3',card_id:'l1',path:'Маяк',aspect:'lighting',text:'Тьмяне.',quote:'тьмяно',source:'plan',
       against:{entry_id:'e9',text:'Яскраве.'},selected:false}]};
 const selection=defaultSelection(proposal);

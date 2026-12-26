@@ -24,7 +24,7 @@ assert.equal(rows[3].targetPath,'Дім');
 assert.deepEqual(rows[1].entries,[{id:'e1',aspect:'general',text:'Тісна.'}]);
 assert.deepEqual([rows[0].entries,rows[0].conflicts,rows[0].disagreements],[[],[],[]]);
 assert.deepEqual(m.mergeTargets(data,'kitchen').map(t=>t.id),['house','pantry','yard'],'only unmerged cards, never itself');
-assert.deepEqual(m.suggestionRows(data),[{a:'house',b:'yard',aPath:'Дім',bPath:'двір',lost:null}]);
+assert.deepEqual(m.suggestionRows(data),[{a:'house',b:'yard',aPath:'Дім',bPath:'двір',lost:null,nested:[]}]);
 assert.deepEqual(m.locationRows(undefined),[]);
 assert.deepEqual(m.suggestionRows(undefined),[]);
 // A broken parent chain (a parent that is not in the list) still shows the card at the top level once.
@@ -175,14 +175,36 @@ console.log('conflicts ok');
 // A merge disagreement: every text with the card it stands on, and the one the last scene gets (or none).
 {
   const target={path:'Дім',merged:false,entries:[e('floor','плитка',{id:'t'})],disagreements:[{aspect:'floor',current_entry_id:'t',
-    options:[{entry_id:'t',card_id:'a',text:'плитка'},{entry_id:'u',card_id:'b',text:'дошки'}]}]};
-  const other={path:'Хата',merged:true,entries:[e('floor','дошки',{id:'u'})],disagreements:[]};
-  const options=[{text:'плитка',card:'',sources:mine},{text:'дошки',card:'Хата',sources:mine}];
-  assert.deepEqual(m.disagreementRows([target,other],'en'),[{aspect:'floor',label:'floor or ground',current:'плитка',options}]);
+    both_start_scene_id:null,
+    options:[{entry_id:'t',card_id:'a',text:'плитка',start_scene_id:null},{entry_id:'u',card_id:'b',text:'дошки',start_scene_id:'s2'}]}],settled:[]};
+  const other={path:'Хата',merged:true,entries:[e('floor','дошки',{id:'u'})],disagreements:[],settled:[]},scenes=[{id:'s2',position:1,title:'Вечір'}];
+  const options=[{text:'плитка',card:'',sources:mine,start:''},{text:'дошки',card:'Хата',sources:mine,start:'2. Вечір'}],joined={bothText:'плитка; дошки',bothStart:''};
+  assert.deepEqual(m.disagreementRows([target,other],'en','',scenes),[{aspect:'floor',label:'floor or ground',current:'плитка',options,...joined}]);
   target.disagreements[0].current_entry_id=null;
-  assert.deepEqual(m.disagreementRows([target,other],'uk'),[{aspect:'floor',label:'покриття',current:null,options}]);
+  assert.deepEqual(m.disagreementRows([target,other],'uk','',scenes),[{aspect:'floor',label:'покриття',current:null,options,...joined}]);
   assert.deepEqual(m.disagreementRows([other],'uk'),[]);
+  // Once settled, a text of the merged card is not used, unless it is the common text itself.
+  assert.equal(m.unusedText([target,other],other,other.entries[0]),false);
+  target.settled=['floor'];
+  assert.deepEqual([m.unusedText([target,other],other,other.entries[0]),m.unusedText([target,other],target,target.entries[0]),
+    m.unusedText([target,other],other,e('floor','плитка',{id:'w'})),m.unusedText([target,other],other,e('walls','білі',{id:'v'}))],[true,false,false,false]);
+  // A typed common text is kept while the cards disagree and it differs from the joined one.
+  const book={locations:[card('a','Дім',{disagreements:target.disagreements})]},typed=text=>new Map([['k',{card:'a',settle:'floor',text}]]);
+  assert.deepEqual([m.liveDrafts(typed('килим'),book).size,m.liveDrafts(typed('плитка; дошки'),book).size,
+    m.liveDrafts(typed('килим'),{locations:[card('a','Дім')]}).size],[1,0,0]);
   console.log('disagreements ok');
+}
+
+// The places a merge takes along, as the server's `nested_pairs`: one with the same name on each side, at every depth.
+{
+  const at=(id,path,parent,extra={})=>card(id,path,{key:path.toLowerCase(),parent_id:parent,...extra});
+  const cards=[at('a','Дім',null),at('ak','Дім / Кухня','a'),at('ap','Дім / Кухня / Комора','ak'),at('as','Дім / Сад','a'),
+    at('b','Хата',null),at('bk','Хата / кухня','b'),at('bp','Хата / кухня / комора','bk'),at('bs','Хата / Сад','b'),at('bt','Хата / Піч','b')];
+  assert.deepEqual(m.nestedNames({locations:cards},'b','a'),['кухня','Сад','комора']);
+  assert.deepEqual(m.nestedNames({locations:cards,dismissed:[['ak','bk']]},'b','a'),['Сад']);
+  assert.deepEqual(m.nestedNames({locations:[...cards,at('c','Дача',null,{merged_into:'b'}),at('cs','Дача / Сад','c')]},'b','a'),['кухня','комора'],
+    'two places of one name on a side stay');
+  assert.deepEqual(m.nestedNames({locations:cards},'a','ak'),[]);
 }
 
 // The tree: places of the book and those of earlier books outside the plan; decisions of a merged card count for its target.

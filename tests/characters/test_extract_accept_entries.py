@@ -78,7 +78,8 @@ def test_publish_places_proposal_entries_and_conflict(tmp_path):
         'quote': 'плитка на підлозі', 'source': 'prose', 'sources': [evidence(s1, 'плитка на підлозі')], 'selected': True}]
     assert proposal['conflicts'] == [{
         'id': 'pc1', 'scene_id': s3.id, 'card_id': kitchen, 'path': 'Кухня', 'aspect': 'floor', 'text': 'лінолеум',
-        'quote': 'лінолеум на підлозі', 'source': 'prose', 'against': {'proposal_entry': 'pe1'}, 'selected': True}]
+        'quote': 'лінолеум на підлозі', 'source': 'prose', 'against': {'proposal_entry': 'pe1'}, 'selected': True,
+        'actions': ['keep', 'replace', 'both', 'from_scene'], 'existing_start_scene_id': s1.id}]
     assert (proposal['cards'], proposal['name_updates'], proposal['protagonist'], proposal['casts']) == ([], [], None, [])
     assert (proposal['entries_repeats'], proposal['entries_dropped']) == (0, 0)
     assert card(repo, story, kitchen) == before  # publishing writes no card
@@ -393,7 +394,8 @@ def test_publish_prose_of_a_later_scene_is_the_entry_and_an_earlier_plan_its_con
         'selected': True}]
     assert proposal['conflicts'] == [{
         'id': 'pc1', 'scene_id': s1.id, 'card_id': kitchen, 'path': 'Кухня', 'aspect': 'floor', 'text': 'плитка',
-        'quote': 'плитка на підлозі', 'source': 'plan', 'against': {'proposal_entry': 'pe1'}, 'selected': False}]
+        'quote': 'плитка на підлозі', 'source': 'plan', 'against': {'proposal_entry': 'pe1'}, 'selected': False,
+        'actions': ['keep', 'replace', 'both', 'from_scene'], 'existing_start_scene_id': s3.id}]
 
 
 @pytest.mark.req('LOCATION-ENTRIES')

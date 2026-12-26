@@ -30,7 +30,7 @@ export function locationRows(data){
       outsidePlan:!!card.outside_plan,
       // The text of a scene that names the place: its plan, or its prose for a place a model found there.
       sceneLinks:(card.scenes||[]).map(s=>({id:s.id,label:label(s),material:s.source==='model'?'prose':'plan'})),
-      entries:card.entries||[],conflicts:card.conflicts||[],disagreements:card.disagreements||[],
+      entries:card.entries||[],conflicts:card.conflicts||[],disagreements:card.disagreements||[],settled:card.settled||[],
       scenes:(card.scenes||[]).map(label).join(', '),
       nestedScenes:(card.nested_scenes||[]).map(s=>`${label(s)} (${s.path})`).join(', '),
       // R-51: places a model gave a scene can be removed here; a plan's place is changed in the plan.
@@ -100,7 +100,29 @@ export function mergeTargets(data,id){
 }
 
 export function suggestionRows(data){
-  return (data?.suggestions||[]).map(s=>({a:s.a,b:s.b,aPath:s.a_path,bPath:s.b_path,lost:s.lost||null}));
+  return (data?.suggestions||[]).map(s=>({a:s.a,b:s.b,aPath:s.a_path,bPath:s.b_path,lost:s.lost||null,nested:s.nested||[]}));
+}
+
+// The names of the places that merge together with `id` into `into`: inside both, one with the same name on each side, not
+// called different by the author, and so on inside them — the server's `nested_pairs`, for the author to see beforehand.
+export function nestedNames(data,id,into){
+  const cards=data?.locations||[],byId=new Map(cards.map(c=>[c.id,c]));
+  const canonical=at=>{const chain=new Set();while(byId.get(at)?.merged_into&&!chain.has(at)){chain.add(at);at=byId.get(at).merged_into}return at};
+  const dismissed=new Set((data?.dismissed||[]).map(pair=>pair.join('/'))),inside=new Map();
+  for(const card of cards)if(!card.merged_into&&card.parent_id){
+    const above=canonical(card.parent_id),last=nameOf(card.key);
+    if(!inside.has(above))inside.set(above,new Map());
+    const names=inside.get(above);names.set(last,[...(names.get(last)||[]),card]);
+  }
+  const target=canonical(into),used=new Set([id,target]),queue=[[id,target]],found=[];
+  for(const [left,right] of queue)for(const [last,ours] of inside.get(left)||[]){
+    const theirs=inside.get(right)?.get(last)||[];
+    if(ours.length!==1||theirs.length!==1)continue;
+    const pair=[ours[0].id,theirs[0].id];
+    if(used.has(pair[0])||used.has(pair[1])||pair[0]===pair[1]||dismissed.has([...pair].sort().join('/')))continue;
+    used.add(pair[0]);used.add(pair[1]);found.push(nameOf(ours[0].path));queue.push(pair);
+  }
+  return found;
 }
 
 // MEMORY-LOCATIONS-S11: phrases a card can be glued into (candidates whose cards include it; 3–200 characters, the
@@ -155,6 +177,10 @@ export function liveDrafts(drafts,data){
     if(draft.conflict){  // the text of «accept both», while the conflict still offers it
       const found=(card.conflicts||[]).find(c=>c.id===draft.conflict&&(c.actions||[]).includes('both'));
       return !!found&&draft.text!==bothText(data,found);
+    }
+    if(draft.settle){  // the common text of merged cards, while they still disagree
+      const found=(card.disagreements||[]).find(d=>d.aspect===draft.settle);
+      return !!found&&draft.text!==found.options.map(o=>o.text).join('; ');
     }
     if(!draft.entry)return !card.merged_into&&draft.text!=='';
     const entry=(card.entries||[]).find(e=>e.id===draft.entry);
@@ -212,12 +238,20 @@ export function conflictRows(row,language,scenes=[],storyId='',group=[row]){
 
 // Aspects whose texts differ across the cards merged into this target: each text with its card and sources, and the one
 // the last scene of the book gets (null: none of them).
-export function disagreementRows(group,language,storyId=''){
+export function disagreementRows(group,language,storyId='',scenes=[]){
+  const start=id=>id==null?'':label(scenes.find(s=>s.id===id)??{position:-1,title:''});  // '': from the beginning
   const entries=new Map(group.flatMap(row=>row.entries.map(entry=>[entry.id,{entry,row}])));
   return (group[0]?.disagreements||[]).map(d=>({aspect:d.aspect,label:aspectLabel(d.aspect,language),
     current:entries.get(d.current_entry_id)?.entry.text??null,
     options:d.options.map(o=>{const {entry,row}=entries.get(o.entry_id);
-      return {text:o.text,card:row.merged?row.path:'',sources:entrySources(entry,storyId)}})}));
+      return {text:o.text,card:row.merged?row.path:'',sources:entrySources(entry,storyId),start:start(o.start_scene_id)}}),
+    bothText:d.options.map(o=>o.text).join('; '),bothStart:start(d.both_start_scene_id)}));
+}
+
+// A text of a merged card the writer does not get, because the author settled the disagreement with another one.
+export function unusedText(group,row,entry){
+  const [target]=group;
+  return row.merged&&target.settled.includes(entry.aspect)&&!target.entries.some(own=>own.aspect===entry.aspect&&own.text===entry.text);
 }
 
 // LOCATION-ENTRIES (design §4.1): «Записати обстановку сцен (N)» — N, the scenes waiting for their setting, is the

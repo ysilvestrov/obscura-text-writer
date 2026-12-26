@@ -2040,6 +2040,7 @@ def build_server(http: httpx.Client | None, client_name: str | None = None, *, c
                                   name_updates: list[dict[str, Any]] | None = None, protagonist: bool = False,
                                   casts: list[str] | None = None, locations: list[dict[str, Any]] | None = None,
                                   entries: list[str] | None = None, conflicts: list[str] | None = None,
+                                  resolutions: dict[str, dict[str, Any]] | None = None, declined: list[str] | None = None,
                                   confirm: bool = False) -> dict[str, Any]:
         """Прийняти вибране з пропозиції персонажів і місць завершеного запуску character_extract (run_id і
         proposal.fingerprint — з get_run). cards — [{key, names}]: нові картки за key із пропозиції, names — імена, які автор
@@ -2047,7 +2048,11 @@ def build_server(http: httpx.Client | None, client_name: str | None = None, *, c
         casts — scene_id сцен, чий склад із пропозиції приймаємо; locations — [{scene_id, places}]: місця сцени за шляхами
         (path) з пункту proposal.locations цієї сцени; entries — id відомостей обстановки (pe<N>) і conflicts — id
         розбіжностей (pc<N>) з пропозиції scope='places' (передайте id, які вибрав автор, — типово ті, де selected=true; без них нічого не приймається; розбіжність із відомістю цієї
-        самої пропозиції приймається лише разом із нею). Усе, що не вибрано, лишається не прийнятим. Без confirm нічого не пише:
+        самої пропозиції приймається лише разом із нею). resolutions — {pc<N>: {action, text}}: рішення автора для вибраної
+        розбіжності, action — лише з її actions: keep — лишити як є, replace — замінити всюди, from_scene — замінити від
+        цієї сцени, both — обидва правильні, з text — одним рядком до 300 знаків; без рішення розбіжність лишається
+        відкритою на картці місця. declined — id відомостей (selected=true), які автор відхилив: пошук їх більше не
+        пропонуватиме. Усе, що не вибрано, лишається не прийнятим. Без confirm нічого не пише:
         повертає, що буде застосовано й пропущено (applied, skipped, changed_card_ids, changed_scene_ids,
         changed_location_ids, stale_memory_scenes) — покажіть це авторові; запис — лише після його згоди, викликом з
         confirm=true. Прийняття одне, однією транзакцією; пам'ять сцен зі зміненим складом чи місцями (stale_memory_scenes)
@@ -2055,7 +2060,8 @@ def build_server(http: httpx.Client | None, client_name: str | None = None, *, c
         story = identifier(story_id)
         body = {'run_id': identifier(run_id), 'fingerprint': fingerprint, 'cards': cards or [], 'name_updates': name_updates or [],
                 'protagonist': protagonist, 'casts': casts or [], 'locations': locations or [],
-                'entries': entries or [], 'conflicts': conflicts or []}
+                'entries': entries or [], 'conflicts': conflicts or [],
+                'resolutions': resolutions or {}, 'declined': declined or []}
         result = request('POST', f'/api/stories/{story}/character-proposal/accept', json={**body, 'dry_run': not confirm})
         if not confirm:
             return {'accepted': False, 'preview': result,

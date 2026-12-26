@@ -104,7 +104,14 @@ def test_a_conflict_of_the_pass_is_shown_and_accepted_with_its_entry(tmp_path):
     assert [(row['id'], row['text']) for row in proposal['entries']] == [('pe1', 'плитка')]
     assert [(row['id'], row['scene_id'], row['aspect'], row['text'], row['source']) for row in proposal['conflicts']] == [
         ('pc1', s2.id, 'floor', 'лінолеум', 'plan')]
+    assert proposal['conflicts'][0]['actions'] == ['keep', 'replace', 'both', 'from_scene']
+    assert proposal['not_offered'] == []
     accept = {'story_id': story.id, 'run_id': saved['run_id'], 'fingerprint': proposal['fingerprint'], 'confirm': True}
+    shown = ok(call(server, 'accept_character_proposal', {**accept, 'confirm': False, 'conflicts': ['pc1'], 'entries': ['pe1'],
+                                                          'resolutions': {'pc1': {'action': 'from_scene'}}}))
+    assert shown['preview']['applied'] == [{'kind': 'entry', 'id': 'pe1'}, {'kind': 'conflict', 'id': 'pc1'}]
+    refused = ok(call(server, 'accept_character_proposal', {**accept, 'confirm': False, 'declined': ['pe1']}))
+    assert (refused['preview']['applied'], refused['preview']['changed_location_ids']) == ([], [kitchen])
     done = ok(call(server, 'accept_character_proposal', {**accept, 'entries': ['pe1'], 'conflicts': ['pc1']}))
     assert done['result']['changed_location_ids'] == [kitchen]
     card, = locations_view(repo, story.id)['locations']

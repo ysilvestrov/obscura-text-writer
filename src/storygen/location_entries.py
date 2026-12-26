@@ -110,6 +110,23 @@ def words(text: str) -> list[str]:
     return re.findall(r'\w+',norm(text))
 
 
+# Words that only name an aspect: «вікна» as the setting of the windows tells nothing. The labels and their other forms;
+# `general` names nothing in particular.
+_ASPECT_WORDS = {
+    'layout':'плани планувань plan','floor':'підлога підлоги покриття floors flooring','walls':'стіна wall',
+    'ceiling':'стелі ceilings','windows':'вікно window','doors':'двері дверка door','furniture':'мебля меблювання furnishings',
+    'appliances':'прилади appliance equipment','lighting':'світло лампи light lights','finish':'опорядження finishes finishing',
+    'smell_sound':'запахи звуки та й smells sounds',
+}
+
+
+def says_nothing(aspect: str, text: str) -> bool:
+    """Every word of the text only names the aspect itself («вікна» of the windows)."""
+    if aspect not in _ASPECT_WORDS:return False
+    names={w for text in (_ASPECT_WORDS[aspect],*(labels[aspect] for labels in ASPECT_LABELS.values())) for w in words(text)}
+    return bool(words(text)) and names.issuperset(words(text))
+
+
 def _spans(part: str, whole: str) -> list[range]:
     """Where the words of `part` stand in a row in `whole`; nothing for a text without words or with a negation."""
     a,b=words(part),words(whole)
