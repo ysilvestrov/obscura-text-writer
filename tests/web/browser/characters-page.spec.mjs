@@ -122,8 +122,14 @@ test('find a character filters cards, jumps and never loses edits',async({page,r
   const loaded=await(await request.get(url)).json();
   expect((await request.put(url,{data:{expected_revision:loaded.revision,cards}})).ok()).toBeTruthy();
   await page.goto(`/stories/${story.id}/characters`);
-  await page.locator('[data-ui-locale="uk"]').click();
   const find=page.locator('#characters-find'),groups=page.locator('.character-editor fieldset'),count=page.locator('#characters-find-count');
+  // The field never shares «Знайти…» with the model search button of this page.
+  await page.locator('[data-ui-locale="en"]').click();
+  await expect(find).toHaveAttribute('placeholder','Filter by name');
+  await expect(find).toHaveAttribute('aria-label','Filter by name');
+  await page.locator('[data-ui-locale="uk"]').click();
+  await expect(find).toHaveAttribute('placeholder','Фільтр за іменем');
+  await expect(find).toHaveAttribute('aria-label','Фільтр за іменем');
   await expect(groups).toHaveCount(3);
   // Typing filters by the other name and never moves the cursor.
   await find.pressSequentially('джон');
