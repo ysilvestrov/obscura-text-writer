@@ -39,7 +39,6 @@ export function conflictEffect(row,selection,positions,label){
   const action=choiceOf(row,selection),at=id=>id==null?-1:positions.get(id)??Infinity;
   if(action==='none')return locked(row,selection)?['effect_locked',[row.existing]]:['effect_none',[]];
   if(action==='later')return ['effect_later',[row.existing]];
-  if(action==='keep')return ['effect_keep',[]];
   const earlier=at(row.fromScene)<at(row.existingStart);
   if(action==='from_scene')return earlier?['effect_from_scene_earlier',[label(row.fromScene),row.text,label(row.existingStart),row.existing]]
     :['effect_from_scene',[label(row.fromScene),row.text,row.existing]];
@@ -47,6 +46,7 @@ export function conflictEffect(row,selection,positions,label){
   const joined=selection.choices.get(row.id).text.trim();
   if(action==='both'&&joined.length>TEXT_LIMIT)return ['effect_too_long',[joined.length,TEXT_LIMIT]];
   if(action==='both')return [start==null?'effect_both_start':'effect_both',[joined,...from]];
+  if(action==='keep')return [start==null?'effect_keep_start':'effect_keep',[row.existing,...from]];
   return [start==null?'effect_replace_start':'effect_replace',[row.existing,row.text,...from]];
 }
 

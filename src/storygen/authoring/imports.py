@@ -153,7 +153,8 @@ def _locations_unchanged(repo,story_id,text,item):
     over its limit, a card over the cap) raises; a file that adds no card, entry or conflict is imported as a no-op:
     nothing is written, the revision does not move, only its repeats are counted."""
     from ..locations_import import merge_places
-    merge=merge_places(repo.context_view(story_id).locations,story_id,text)
+    view=repo.context_view(story_id)
+    merge=merge_places(view.locations,story_id,text,active={s.id:s.position for s in view.scenes.values() if not s.trashed_at})
     if merge.new_cards or merge.added_entries or merge.added_conflicts:return False
     item.status='imported';item.skipped_repeats=merge.skipped_repeats
     return True

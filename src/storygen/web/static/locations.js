@@ -30,7 +30,7 @@ export function locationRows(data){
       outsidePlan:!!card.outside_plan,
       // The text of a scene that names the place: its plan, or its prose for a place a model found there.
       sceneLinks:(card.scenes||[]).map(s=>({id:s.id,label:label(s),material:s.source==='model'?'prose':'plan'})),
-      entries:card.entries||[],conflicts:card.conflicts||[],disagreements:card.disagreements||[],settled:card.settled||[],
+      entries:card.entries||[],conflicts:card.conflicts||[],contradictions:card.contradictions||[],disagreements:card.disagreements||[],settled:card.settled||[],
       scenes:(card.scenes||[]).map(label).join(', '),
       nestedScenes:(card.nested_scenes||[]).map(s=>`${label(s)} (${s.path})`).join(', '),
       // R-51: places a model gave a scene can be removed here; a plan's place is changed in the plan.
@@ -55,10 +55,11 @@ export function resolvePlace(data,id){
   return (live.find(r=>!r.outsidePlan)??live[0])?.id??null;
 }
 
-// What waits for the author on a place: open conflicts and merge disagreements of its group, and pairs where this is the
+// What waits for the author on a place: open conflicts, contradictions and merge disagreements of its group, and pairs where this is the
 // card whose description reaches no scene (`lost`).
 export function decisions(data,id,rows=locationRows(data)){
-  const group=placeGroup(rows,id),conflicts=group.reduce((sum,row)=>sum+row.conflicts.length,0);
+  const group=placeGroup(rows,id),conflicts=group.reduce((sum,row)=>sum+row.conflicts.length
+    +row.contradictions.filter(record=>record.decision==='open').length,0);
   const lost=suggestionRows(data).filter(s=>s.lost&&s[s.lost]===id).map(s=>s.lost==='a'?{id:s.b,path:s.bPath}:{id:s.a,path:s.aPath});
   const differing=group.length?group[0].disagreements.length:0;
   return {conflicts,disagreements:differing,lost,count:conflicts+differing+lost.length};
@@ -160,12 +161,6 @@ export function entryDraft(cardId,entry){
 export const sameValues=(a,b)=>a.aspect===b.aspect&&a.text===b.text&&a.availability===b.availability
   &&(a.availability!=='from_scene'||a.scene===b.scene);
 
-// «Accept both»: the existing text, also of an entry on another card of the merge group, and the new one, to edit.
-export function bothText(data,conflict){
-  const entry=(data?.locations||[]).flatMap(card=>card.entries||[]).find(e=>e.id===conflict.entry_id);
-  return [entry?.text,conflict.text].filter(Boolean).join('; ');
-}
-
 // Typed entries still worth keeping after a change: a new entry with text on an unmerged card that exists (a merge or
 // glue can take the card away), or an edit of an entry that still exists and differs from what the server holds; a
 // stale draft would keep the page asking before leaving.
@@ -174,9 +169,9 @@ export function liveDrafts(drafts,data){
   const cards=new Map(data.locations.map(card=>[card.id,card]));
   return new Map([...drafts].filter(([,draft])=>{
     const card=cards.get(draft.card);if(!card)return false;
-    if(draft.conflict){  // the text of «accept both», while the conflict still offers it
-      const found=(card.conflicts||[]).find(c=>c.id===draft.conflict&&(c.actions||[]).includes('both'));
-      return !!found&&draft.text!==bothText(data,found);
+    if(draft.clash){  // the joined text of two, while the server still offers to join them
+      const found=clashRows(data.locations.map(c=>({...c,merged:!!c.merged_into})),'uk').find(c=>c.id===draft.clash&&c.actions.includes('merge'));
+      return !!found&&draft.text!==found.joined;
     }
     if(draft.settle){  // the common text of merged cards, while they still disagree
       const found=(card.disagreements||[]).find(d=>d.aspect===draft.settle);
@@ -188,11 +183,11 @@ export function liveDrafts(drafts,data){
   }));
 }
 
-// The entries of a card grouped by aspect in ASPECTS order; empty groups are left out.
-export function entryGroups(row,language){
+// The entries of a card grouped by aspect in ASPECTS order; empty groups are left out, unless named in `also`.
+export function entryGroups(row,language,also=[]){
   const entries=row?.entries||[];
   return ASPECTS.map(aspect=>({aspect,label:aspectLabel(aspect,language),entries:entries.filter(e=>e.aspect===aspect)}))
-    .filter(group=>group.entries.length);
+    .filter(group=>group.entries.length||also.includes(group.aspect));
 }
 
 // The body an entry form sends (the page adds expected_revision); the scene goes only with «from a scene».
@@ -213,27 +208,82 @@ export function entryAnchor(entry,scenes){
 
 // Where an entry or the new text of a conflict came from, the scenes first: `kind` prose | plan | file | book |
 // earlier_book (a book nobody can name) | author | import (unknown) | gone (its scenes are deleted). `author`: the text is
-// the author's and only rests on that source. `likely`: worked out from an equal text, not recorded.
-export function entrySources(item,storyId=''){
+// the author's and only rests on that source. `likely`: worked out from an equal text, not recorded. With `book` {title,
+// dates} (`prose_dates`) a scene's prose is named by the book and the day it was written; a file by its import day.
+export function entrySources(item,storyId='',book=null){
   const author=item.origin==='author',source=(kind,more={})=>({kind,author,likely:false,name:'',label:'',href:'',quote:'',...more});
   const scenes=(item.sources||[]).map(s=>source(s.kind==='plan'?'plan':'prose',{label:label({position:s.position,title:s.scene_title}),
-    href:sceneHref(storyId,s.scene_id,s.kind==='plan'?'plan':'prose'),quote:s.quote||''}));
-  const given=(item.given||[]).map(g=>source(g.kind==='book'&&!g.title?'earlier_book':g.kind,{name:g.title||g.name||'',likely:!!g.likely}));
+    href:sceneHref(storyId,s.scene_id,s.kind==='plan'?'plan':'prose'),quote:s.quote||'',
+    ...(book&&s.kind!=='plan'?{name:book.title,day:book.dates[s.scene_id]||''}:{})}));
+  const given=(item.given||[]).map(g=>source(g.kind==='book'&&!g.title?'earlier_book':g.kind,{name:g.title||g.name||'',likely:!!g.likely,...(g.at?{day:g.at}:{})}));
   if(scenes.length||given.length)return [...scenes,...given];
   return [author?source('author'):item.origin==='imported'?source('import'):source('gone',{quote:item.quote||''})];
 }
 
-// Open conflicts of a card: the existing entry (on this card or another one of its merge group, `group`) next to the new
-// text, each with its sources. The actions are the server's `actions` as given (design §6): the page never works out
-// which of them the server would refuse.
-export function conflictRows(row,language,scenes=[],storyId='',group=[row]){
-  const entries=new Map(group.flatMap(r=>r?.entries||[]).map(e=>[e.id,e]));
-  return (row?.conflicts||[]).map(c=>{
-    const entry=entries.get(c.entry_id);
-    return {id:c.id,label:aspectLabel(c.aspect,language),existing:entry?.text??'',anchor:entry?entryAnchor(entry,scenes):null,
-      existingSources:entry?entrySources(entry,storyId):[],text:c.text,sources:entrySources(c,storyId),
-      waiting:c.waiting_scene_ids||[],actions:c.actions||[]};
-  });
+// Where an entry applies from and until, with what the author's decisions change for it (`state`): the text key and its
+// scenes.
+export function entryForce(entry,scenes){
+  const state=entry.state,force=(key,p0='',p1='')=>({key:'locations.'+key,p0,p1});
+  if(state?.gone)return force('force.'+state.gone);
+  if(state?.held)return force('force.held');
+  const anchor=entryAnchor(entry,scenes);
+  if(anchor.kind==='trashed')return force('entry.trashed');
+  const at=id=>(scenes||[]).find(s=>s.id===id),until=at(state?.until_scene_id);
+  const start=state?state.from_scene_id:anchor.kind==='from_scene'?entry.available_from_scene_id:null,from=at(start);
+  if(until&&until.position<=(from?.position??0))return force('force.none');
+  if(until)return from?force('force.between',label(from),label(until)):force('force.until',label(until));
+  return !start?force('since.timeless'):from?force('since.from_scene',label(from)):force('entry.from_scene');
+}
+
+// What of a place contradicts itself and waits for the author: the open records of two entries and the open conflicts of
+// the floor, walls or ceiling (their new text is no entry yet). `sides` are the two texts, the older first, `pick` being
+// the action that chooses the text; `actions` the other ones. Only what the server offers is there: the page never works
+// out which action would be refused.
+export function clashRows(group,language,scenes=[],storyId='',book=null){
+  const owners=new Map(group.flatMap(row=>(row.entries||[]).map(entry=>[entry.id,{entry,row}])));
+  const position=id=>(scenes||[]).find(s=>s.id===id)?.position??-1;
+  const side=(id,pick)=>{const {entry,row}=owners.get(id);
+    return {id,text:entry.text,card:row.merged?row.path:'',sources:entrySources(entry,storyId,book),force:entryForce(entry,scenes),pick}};
+  const found=[];
+  for(const row of group){
+    const box=(kind,item,more)=>found.push({kind,id:item.id,card:row.id,aspect:item.aspect,label:aspectLabel(item.aspect,language),
+      waiting:item.waiting_scene_ids||[],...more});
+    for(const record of (row.contradictions||[]).filter(r=>r.decision==='open')){
+      const pick=record.actions.includes('choose')?'choose':null,sides=[side(record.older_id,pick),side(record.newer_id,pick)];
+      box('record',record,{sides,actions:record.actions.filter(name=>name!=='choose'),since:position(record.since_scene_id)+1,
+        joined:record.merged_text??joinedText(sides)});
+    }
+    for(const conflict of row.conflicts||[]){
+      const offered=conflict.actions||[],can=name=>offered.includes(name)?name:null,owner=owners.get(conflict.entry_id);
+      const fresh={id:null,text:conflict.text,card:'',sources:entrySources(conflict,storyId,book),
+        force:{key:'locations.force.held',p0:'',p1:''},pick:can('replace')};
+      const start=owner?position(owner.entry.state?owner.entry.state.from_scene_id:owner.entry.available_from_scene_id):-1;
+      const said=position(conflict.scene_id),sides=owner?[side(conflict.entry_id,can('keep')),fresh]:[fresh];
+      if(owner&&said>=0&&said<start)sides.reverse();
+      box('conflict',conflict,{sides,since:Math.max(start,said)+1,joined:joinedText(sides),
+        actions:[can('both')&&'merge',can('from_scene')&&'since',!owner&&can('keep')&&'close'].filter(Boolean)});
+    }
+  }
+  return found;
+}
+const joinedText=sides=>sides.map(side=>side.text).join('; ');
+// The action of a conflict that a button of its block stands for.
+export const CONFLICT_ACTIONS={merge:'both',since:'from_scene',close:'keep'};
+
+// The decided records an entry carries: «Change the choice» opens each again; `other` is a text it was decided against.
+export function carriedRecords(group,entry){
+  const texts=new Map(group.flatMap(row=>row.entries).map(e=>[e.id,e.text]));
+  return group.flatMap(row=>(row.contradictions||[]).filter(r=>r.carrier_id===entry.id&&r.actions.includes('open'))
+    .map(r=>({id:r.id,card:row.id,other:[r.older_id,r.newer_id].filter(id=>id!==entry.id).map(id=>texts.get(id)).join('; ')})));
+}
+
+// The entries the author may say this one contradicts: in force somewhere, of its aspect, and not asked about yet.
+export function rivals(group,entry){
+  const live=e=>!e.state?.gone&&!e.anchor_trashed;
+  if(!live(entry)||['floor','walls','ceiling','general'].includes(entry.aspect))return [];
+  const open=group.flatMap(row=>row.contradictions||[]).filter(r=>r.decision==='open').map(r=>[r.older_id,r.newer_id]);
+  return group.flatMap(row=>row.entries).filter(e=>e.id!==entry.id&&e.aspect===entry.aspect&&live(e)
+    &&!open.some(pair=>pair.includes(e.id)&&pair.includes(entry.id))).map(e=>({id:e.id,text:e.text}));
 }
 
 // Aspects whose texts differ across the cards merged into this target: each text with its card and sources, and the one

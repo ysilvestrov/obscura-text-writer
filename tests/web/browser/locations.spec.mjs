@@ -318,7 +318,7 @@ test('a name the parse cut is glued into one card and unglued back',async({page,
 });
 
 // LOCATION-ENTRIES: entries of a card by aspect, conflicts, edit and delete (fixture ?entries=true).
-test('an entry is edited and deleted; conflicts and markup are shown as text',async({page,request})=>{
+test('an entry is edited and deleted; contradictions and markup are shown as text',async({page,request})=>{
   const fixture=await(await request.post('/test-locations?entries=true')).json();
   await page.goto(`/stories/${fixture.story_id}/locations`);
   const panel=page.locator('#locations-page #story-locations');
@@ -326,20 +326,24 @@ test('an entry is edited and deleted; conflicts and markup are shown as text',as
   await open(panel,'Квартира Джорджа / вітальня');
   const floor=()=>room().locator('.location-entry-group[data-aspect="floor"]');
   await expect(room().locator('.location-entry-group h3')).toHaveText(['покриття','загальне']);
-  await expect(floor().locator('.location-entry-text')).toHaveText(['плитка']);
-  await expect(floor().locator('.location-entry-since')).toHaveText(['діє з початку книги']);
+  // The contradictions stand inside their aspect; an entry in one is not listed again below.
+  await expectClashes(room(),[['лінолеум',LINOLEUM,WAITS],['кахель','імпорт',WAITS]]);
+  await expect(floor().locator('.location-entry')).toHaveCount(0);
+  await clash(room(),'lc_floor').getByRole('button',{name:'Обрати: плитка'}).click();
+  await expect(page.locator('#notice')).toContainText('Вибір записано.');
+  await clash(room(),'lc_file').getByRole('button',{name:'Обрати: плитка'}).click();
+  await expectFloor(room(),[['плитка','вписали ви','діє з початку книги'],['кахель','імпорт','не діє: обрано іншу'],['лінолеум',LINOLEUM,'не діє: обрано іншу']],[false,true,true]);
+  const tile=()=>floor().locator('.location-entry').first();
+  await expect(tile().locator('button')).toHaveText(['Змінити вибір','Змінити вибір','Змінити','Видалити']);
   // Each entry's buttons name the entry they act on.
-  await expect(floor().locator('.location-entry button')).toHaveCount(2);
-  await expect(floor().locator('.location-entry button').nth(0)).toHaveAttribute('aria-label','Змінити: плитка');
-  await expect(floor().locator('.location-entry button').nth(1)).toHaveAttribute('aria-label','Видалити: плитка');
-  await expectConflicts(room(),[['покриття: проза каже інше, ніж картка','плитка','діє з початку книги','лінолеум','проза, сцена 1. Ранок · на лінолеумі'],
-    ['покриття: імпорт каже інше, ніж картка','плитка','діє з початку книги','кахель','імпорт']]);
-  await expect(room().locator('.location-conflicts')).not.toContainText('наступній версії');
+  await expect(tile().locator('button').nth(0)).toHaveAttribute('aria-label','Змінити вибір: плитка / лінолеум');
+  await expect(tile().locator('button').nth(2)).toHaveAttribute('aria-label','Змінити: плитка');
+  await expect(tile().locator('button').nth(3)).toHaveAttribute('aria-label','Видалити: плитка');
   // The text of an entry is text, never markup.
   await expect(room().locator('.location-entry-group[data-aspect="general"] .location-entry-text')).toHaveText(['Напис <img> на дверях']);
   await expect(room().locator('.location-entries img')).toHaveCount(0);
   // Edit: new text, available from scene 2.
-  await floor().getByRole('button',{name:'Змінити'}).click();
+  await floor().getByRole('button',{name:'Змінити: плитка'}).click();
   const form=floor().locator('form');
   await expect(form.getByLabel('Сцена')).toBeHidden();
   await form.getByLabel('Текст відомості').fill('дубовий паркет');
@@ -347,37 +351,42 @@ test('an entry is edited and deleted; conflicts and markup are shown as text',as
   await form.getByLabel('Сцена').selectOption({label:'2. Вечір'});
   await form.getByRole('button',{name:'Зберегти'}).click();
   await expect(page.locator('#notice')).toContainText('Відомість збережено.');
-  await expect(floor().locator('.location-entry-text')).toHaveText(['дубовий паркет']);
-  await expect(floor().locator('.location-entry-since')).toHaveText(['діє від сцени 2. Вечір']);
-  await expectConflicts(room(),[['покриття: проза каже інше, ніж картка','дубовий паркет','діє від сцени 2. Вечір','лінолеум','проза, сцена 1. Ранок · на лінолеумі'],
-    ['покриття: імпорт каже інше, ніж картка','дубовий паркет','діє від сцени 2. Вечір','кахель','імпорт']]);
-  // Delete: confirmed first; the conflict on the entry goes with it.
-  await floor().getByRole('button',{name:'Видалити'}).click();
+  // The choice holds the corrected text, from the start of what it was chosen against.
+  await expect(tile().locator('.location-entry-text')).toHaveText('дубовий паркет');
+  await expect(tile().locator('.location-entry-since')).toHaveText('діє з початку книги');
+  // Delete: confirmed first; what the entry was chosen against is in force again.
+  await floor().getByRole('button',{name:'Видалити: кахель'}).click();
   const dialog=page.locator('.app-dialog');
-  await expect(dialog).toContainText('Видалити відомість «дубовий паркет»?');
+  await expect(dialog).toContainText('Видалити відомість «кахель»?');
   await dialog.getByRole('button',{name:'Видалити'}).click();
   await expect(page.locator('#notice')).toContainText('Відомість видалено.');
-  await expect(floor()).toHaveCount(0);
-  await expect(room().locator('.location-conflicts')).toHaveCount(0);
-  await expect(room().locator('.location-entry-group h3')).toHaveText(['загальне']);
+  await floor().getByRole('button',{name:'Видалити: дубовий паркет'}).click();
+  await dialog.getByRole('button',{name:'Видалити'}).click();
+  await expectFloor(room(),[['лінолеум',LINOLEUM,'діє від сцени 1. Ранок']],[false]);
 });
 
-// Each open conflict: its title, the existing text and where it applies from, the new text and its source.
-async function expectConflicts(room,rows){
-  const items=room.locator('.location-conflict-item');
-  await expect(items.locator('h3')).toHaveText(rows.map(item=>item[0]));
-  await expect(items.locator('.location-side b')).toHaveText(rows.flatMap(item=>[item[1],item[3]]));
-  await expect(items.locator('.location-side-note')).toHaveText(rows.map(item=>item[2]));
-  await expect(items.locator('.location-side:nth-child(2) .location-sources')).toHaveText(rows.map(item=>item[4]));
+// Each contradiction of the floor: its second text, where that came from and whether it applies.
+const LINOLEUM=/^проза, «Пристань», сцена 1\. Ранок, .+ · на лінолеумі$/,WAITS='чекає на ваше рішення';
+async function expectClashes(room,rows){
+  const items=room.locator('.location-clash'),second=items.locator('.location-clash-side:nth-of-type(2)');
+  await expect(items.locator('h4')).toHaveText(rows.map(()=>'Суперечність'));
+  await expect(second.locator('b')).toHaveText(rows.map(item=>item[0]));
+  await expect(second.locator('.location-sources')).toHaveText(rows.map(item=>item[1]));
+  await expect(second.locator('.location-side-note')).toHaveText(rows.map(item=>item[2]));
 }
-// The floor entries: the text, where it came from and where it applies from.
-async function expectFloor(room,rows){
+// The floor entries: the text, where it came from and where it applies from. Entries with one start stand in the order of
+// their random ids, so each is found by its text; `out` says which rows, top to bottom, a decision took out.
+async function expectFloor(room,rows,out){
   const items=room.locator('.location-entry-group[data-aspect="floor"] .location-entry');
-  await expect(items.locator('.location-entry-text')).toHaveText(rows.map(item=>item[0]));
-  await expect(items.locator('.location-sources')).toHaveText(rows.map(item=>item[1]));
-  await expect(items.locator('.location-entry-since')).toHaveText(rows.map(item=>item[2]));
+  await expect(items).toHaveCount(rows.length);
+  for(const [text,source,since] of rows){
+    const item=items.filter({has:room.page().getByText(text,{exact:true})});
+    await expect(item.locator('.location-sources')).toHaveText(source);
+    await expect(item.locator('.location-entry-since > span:first-child')).toHaveText(since);
+  }
+  expect(await items.evaluateAll(nodes=>nodes.map(node=>node.classList.contains('is-unused')))).toEqual(out);
 }
-const conflict=(card,id)=>card.locator(`.location-conflict-item[data-conflict="${id}"]`);
+const clash=(card,id)=>card.locator(`.location-clash[data-clash="${id}"]`);
 async function openConflicts(page,request){
   const fixture=await(await request.post('/test-locations?entries=true')).json();
   await page.goto(`/stories/${fixture.story_id}/locations`);
@@ -386,21 +395,21 @@ async function openConflicts(page,request){
   return {fixture,panel,room:await open(panel,'Квартира Джорджа / вітальня')};
 }
 
-test('a conflict has its buttons named after it, a link to its scene and no third button for a file',async({page,request})=>{
+test('a contradiction has its buttons named after it, a link to its scene and no scene button for a file',async({page,request})=>{
   const {fixture,room}=await openConflicts(page,request);
-  const memory=conflict(room,'lc_floor'),file=conflict(room,'lc_file');
-  await expect(memory.locator('button')).toHaveText(['Лишити наявне','Замінити','Прийняти обидва','Змінилось зі сцени']);
-  await expect(memory.locator('button').nth(0)).toHaveAttribute('aria-label','Лишити наявне: покриття — лінолеум');
-  await expect(memory.locator('button').nth(1)).toHaveAttribute('aria-label','Замінити: покриття — лінолеум');
-  await expect(memory.locator('button').nth(2)).toHaveAttribute('aria-label','Прийняти обидва: покриття — лінолеум');
-  await expect(memory.locator('button').nth(3)).toHaveAttribute('aria-label','Змінилось зі сцени: покриття — лінолеум');
+  const memory=clash(room,'lc_floor'),file=clash(room,'lc_file');
+  await expect(memory.locator('button')).toHaveText(['Обрати','Обрати','Злити відомості','Змінилося від сцени 1']);
+  await expect(memory.locator('button').nth(0)).toHaveAttribute('aria-label','Обрати: плитка');
+  await expect(memory.locator('button').nth(1)).toHaveAttribute('aria-label','Обрати: лінолеум');
+  await expect(memory.locator('button').nth(2)).toHaveAttribute('aria-label','Злити відомості: покриття — плитка / лінолеум');
+  await expect(memory.locator('button').nth(3)).toHaveAttribute('aria-label','Змінилося від сцени 1: покриття — плитка / лінолеум');
   await expect(memory.locator('a')).toHaveText('1. Ранок');
   await expect(memory.locator('a')).toHaveAttribute('href',new RegExp(`^/stories/${fixture.story_id}\\?scene=[^&]+&material=prose$`));
-  await expect(file.locator('button')).toHaveText(['Лишити наявне','Замінити','Прийняти обидва']);
+  await expect(file.locator('button')).toHaveText(['Обрати','Обрати','Злити відомості']);
   await expect(file.locator('a')).toHaveCount(0);
 });
 
-test('a conflict whose scene is gone names it in words and has no link and no scene button',async({page,request})=>{
+test('a contradiction whose scene is gone names it in words and has no link and no scene button',async({page,request})=>{
   await page.route('**/api/stories/*/locations',async route=>{
     const answer=await(await route.fetch()).json();
     // As the server gives a conflict whose scene is gone: no title, not waiting and no «from the scene» among its actions.
@@ -408,55 +417,63 @@ test('a conflict whose scene is gone names it in words and has no link and no sc
     await route.fulfill({json:answer});
   });
   const {room}=await openConflicts(page,request);
-  const gone=conflict(room,'lc_floor');
-  await expect(gone.locator('.location-side b')).toHaveText(['плитка','лінолеум']);
-  await expect(gone.locator('.location-side .location-sources').nth(1)).toHaveText('проза, сцену видалено · на лінолеумі');
+  const gone=clash(room,'lc_floor');
+  await expect(gone.locator('b')).toHaveText(['плитка','лінолеум']);
+  await expect(gone.locator('.location-sources').nth(1)).toHaveText('проза, сцену видалено · на лінолеумі');
   await expect(gone.locator('a')).toHaveCount(0);
-  await expect(gone.locator('button')).toHaveText(['Лишити наявне','Замінити','Прийняти обидва']);
+  await expect(gone.locator('button')).toHaveText(['Обрати','Обрати','Злити відомості']);
 });
 
-test('keep existing closes the conflict and leaves the entries as they were',async({page,request})=>{
+test('a choice takes the other text out, and «Change the choice» asks again',async({page,request})=>{
+  const {panel,room}=await openConflicts(page,request);
+  await expect(panel.locator('.location-node[aria-current]')).toContainText('Рішення: 2');
+  await clash(room,'lc_floor').getByRole('button',{name:'Обрати: лінолеум'}).click();
+  await expect(page.locator('#notice')).toContainText('Вибір записано.');
+  // The conflict of the file now stands against the linoleum: it is what the place has.
+  await expect(clash(room,'lc_file').locator('b')).toHaveText(['лінолеум','кахель']);
+  // A text in a block still carries the choice it won, so a wrong press is taken back at once.
+  await expect(clash(room,'lc_file').getByRole('button',{name:'Змінити вибір: лінолеум / плитка'})).toHaveCount(1);
+  await expect(panel.locator('.location-node[aria-current]')).toContainText('Рішення: 1');
+  await clash(room,'lc_file').getByRole('button',{name:'Обрати: лінолеум'}).click();
+  await expectFloor(room,[['лінолеум',LINOLEUM,'діє з початку книги'],['кахель','імпорт','не діє: обрано іншу'],['плитка','вписали ви','не діє: обрано іншу']],[false,true,true]);
+  await room.getByRole('button',{name:'Змінити вибір: лінолеум / плитка'}).click();
+  await expect(page.locator('#notice')).toContainText('Суперечність знову чекає на рішення.');
+  const again=room.locator('.location-clash');
+  await expect(again.locator('b')).toHaveText(['плитка','лінолеум']);
+  await expect(again.locator('button').first()).toBeFocused();
+  // Chosen over the text of the file too, the linoleum still holds from the beginning: no scene of a change to name.
+  // The linoleum also carries the choice over the file's text.
+  await expect(again.locator('button')).toHaveText(['Обрати','Змінити вибір','Обрати','Злити відомості']);
+});
+
+test('«changed from the scene» keeps both texts, each for its scenes',async({page,request})=>{
   const {room}=await openConflicts(page,request);
-  await conflict(room,'lc_floor').getByRole('button',{name:'Лишити наявне: покриття — лінолеум'}).click();
-  await expect(page.locator('#notice')).toContainText('Наявну відомість лишено.');
-  await expectConflicts(room,[['покриття: імпорт каже інше, ніж картка','плитка','діє з початку книги','кахель','імпорт']]);
-  await expectFloor(room,[['плитка','вписали ви','діє з початку книги']]);
+  await clash(room,'lc_file').getByRole('button',{name:'Обрати: плитка'}).click();
+  await expect(clash(room,'lc_file')).toHaveCount(0);
+  await clash(room,'lc_floor').getByRole('button',{name:/^Змінилося від сцени 1/}).click();
+  await expect(page.locator('#notice')).toContainText('Записано, від якої сцени змінилося.');
+  await expectFloor(room,[['плитка','вписали ви','не діє: новіша каже інше від першої сцени'],['лінолеум',LINOLEUM,'діє від сцени 1. Ранок'],
+    ['кахель','імпорт','не діє: обрано іншу']],[false,false,true]);
 });
 
-test('changed in the scene adds the entry from that scene and keeps the existing one',async({page,request})=>{
-  const {room}=await openConflicts(page,request);
-  await conflict(room,'lc_floor').getByRole('button',{name:'Змінилось зі сцени: покриття — лінолеум'}).click();
-  await expect(page.locator('#notice')).toContainText('Відомість змінено зі сцени.');
-  await expectConflicts(room,[['покриття: імпорт каже інше, ніж картка','плитка','діє з початку книги','кахель','імпорт']]);
-  await expectFloor(room,[['плитка','вписали ви','діє з початку книги'],['лінолеум','ви, за прозою сцени 1. Ранок · на лінолеумі','діє від сцени 1. Ранок']]);
-});
-
-test('replace changes the text of the existing entry',async({page,request})=>{
-  const {room}=await openConflicts(page,request);
-  await conflict(room,'lc_file').getByRole('button',{name:'Замінити: покриття — кахель'}).click();
-  await expect(page.locator('#notice')).toContainText('Відомість замінено.');
-  await expectConflicts(room,[['покриття: проза каже інше, ніж картка','кахель','діє з початку книги','лінолеум','проза, сцена 1. Ранок · на лінолеумі']]);
-  await expectFloor(room,[['кахель','вписали ви','діє з початку книги']]);
-});
-
-test('a conflict settled in another tab shows the catalog text and reloads the page',async({page,request})=>{
+test('a contradiction decided in another tab shows the catalog text and reloads the page',async({page,request})=>{
   const {fixture,room}=await openConflicts(page,request);
   const data=await(await request.get(`/api/stories/${fixture.story_id}/locations`)).json();
   const card=data.locations.find(item=>item.path==='Квартира Джорджа / вітальня');
   const settled=await request.post(`/api/stories/${fixture.story_id}/locations/${card.id}/conflicts/lc_floor/resolve`,
     {data:{action:'keep',expected_revision:data.story_revision}});
   expect(settled.status()).toBe(200);
-  await conflict(room,'lc_floor').getByRole('button',{name:'Замінити: покриття — лінолеум'}).click();
+  await clash(room,'lc_floor').getByRole('button',{name:'Обрати: лінолеум'}).click();
   await expect(page.locator('#notice')).toContainText('Твір уже змінено');
-  await expectConflicts(room,[['покриття: імпорт каже інше, ніж картка','плитка','діє з початку книги','кахель','імпорт']]);
-  await expectFloor(room,[['плитка','вписали ви','діє з початку книги']]);
+  await expectClashes(room,[['кахель','імпорт',WAITS]]);
+  await expectFloor(room,[['лінолеум',LINOLEUM,'не діє: обрано іншу']],[true]);
 });
 
-test('«accept both» offers the two texts, keeps the typed one through a refusal and makes one entry',async({page,request})=>{
+test('«merge the entries» offers the two texts, keeps the typed one through a refusal and leaves one in force',async({page,request})=>{
   const {fixture,room}=await openConflicts(page,request);
-  const item=conflict(room,'lc_floor'),field=item.getByRole('textbox',{name:'Текст з обох — покриття'});
-  const save=item.getByRole('button',{name:'Зберегти'});
-  await item.getByRole('button',{name:'Прийняти обидва: покриття — лінолеум'}).click();
+  const item=clash(room,'lc_floor'),field=item.getByRole('textbox',{name:'Текст з обох — покриття'});
+  const save=item.getByRole('button',{name:'Зберегти'}),merge=item.getByRole('button',{name:/^Злити відомості/});
+  await merge.click();
   await expect(field).toHaveValue('плитка; лінолеум');
   await expect(field).toBeFocused();
   await field.fill('  ');
@@ -466,9 +483,9 @@ test('«accept both» offers the two texts, keeps the typed one through a refusa
   await expect(page.locator('#notice')).toContainText('Відомість задовга');
   await expect(field).toHaveValue('а'.repeat(301));
   await item.getByRole('button',{name:'Скасувати'}).click();
-  await expect(item.locator('button')).toHaveText(['Лишити наявне','Замінити','Прийняти обидва','Змінилось зі сцени']);
+  await expect(item.locator('button')).toHaveText(['Обрати','Обрати','Злити відомості','Змінилося від сцени 1']);
 
-  await item.getByRole('button',{name:'Прийняти обидва: покриття — лінолеум'}).click();
+  await merge.click();
   await field.fill('плитка біля дверей; далі лінолеум');
   const data=await(await request.get(`/api/stories/${fixture.story_id}/locations`)).json();
   const card=data.locations.find(one=>one.path==='Квартира Джорджа / вітальня');
@@ -479,9 +496,45 @@ test('«accept both» offers the two texts, keeps the typed one through a refusa
   await expect(page.locator('#notice')).toContainText('Твір уже змінено');
   await expect(field).toHaveValue('плитка біля дверей; далі лінолеум');
   await save.click();
-  await expect(page.locator('#notice')).toContainText('Обидва тексти прийнято.');
+  await expect(page.locator('#notice')).toContainText('Спільну відомість записано.');
   await expect(item).toHaveCount(0);
-  await expectFloor(room,[['плитка біля дверей; далі лінолеум','ви, за прозою сцени 1. Ранок · на лінолеумі','діє з початку книги']]);
+  const rows=room.locator('.location-entry-group[data-aspect="floor"] .location-entry');
+  await expect(rows.first().locator('.location-entry-text')).toHaveText('плитка біля дверей; далі лінолеум');
+  await expect(rows.first().locator('.location-entry-since')).toHaveText('діє з початку книги');
+  const out=room.locator('.location-entry.is-unused .location-entry-since > span:first-child');
+  await expect(out.filter({hasText:'не діє: злито'})).toHaveCount(2);
+  await expect(out.filter({hasText:'не діє: обрано іншу'})).toHaveCount(1);
+  // Changing the choice shows the two texts again and the form starts from the joined one.
+  await room.getByRole('button',{name:/^Змінити вибір: плитка біля дверей/}).click();
+  await room.locator('.location-clash').getByRole('button',{name:/^Злити відомості/}).click();
+  await expect(room.locator('.location-clash').getByRole('textbox')).toHaveValue('плитка біля дверей; далі лінолеум');
+});
+
+test('the author marks two entries that contradict and lets them be, with the keyboard',async({page,request})=>{
+  const fixture=await(await request.post('/test-locations')).json(),path='Квартира Джорджа / вітальня';
+  await addElsewhere(request,fixture.story_id,path,'круглий стіл','furniture');
+  await addElsewhere(request,fixture.story_id,path,'вузький стіл','furniture');
+  await page.goto(`/stories/${fixture.story_id}/locations`);
+  const room=await open(page.locator('#locations-page #story-locations'),path);
+  await room.getByRole('button',{name:'Суперечить іншій: круглий стіл'}).focus();
+  await page.keyboard.press('Enter');
+  const other=room.getByRole('combobox',{name:'Якій відомості суперечить «круглий стіл»'});
+  await expect(other).toBeFocused();
+  await expect(other.locator('option')).toHaveText(['вузький стіл']);
+  await room.getByRole('button',{name:'Позначити'}).focus();
+  await page.keyboard.press('Enter');
+  await expect(page.locator('#notice')).toContainText('Суперечність позначено.');
+  const block=room.locator('.location-entry-group[data-aspect="furniture"] .location-clash');
+  await expect(block.locator('b')).toHaveCount(2);
+  // Both hold from the beginning, so there is no scene of a change.
+  await expect(block.locator('button')).toHaveText(['Обрати','Обрати','Злити відомості','Не суперечать']);
+  await expect(page.locator('.location-node[aria-current]')).toContainText('Рішення: 1');
+  await block.getByRole('button',{name:/^Не суперечать/}).focus();
+  await page.keyboard.press('Enter');
+  await expect(block).toHaveCount(0);
+  await expect(room.getByRole('button',{name:/^Змінити вибір/})).toHaveCount(1);
+  const wide=await page.evaluate(()=>document.documentElement.scrollWidth-document.documentElement.clientWidth);
+  expect(wide).toBe(0);
 });
 
 test('an entry from a scene in the trash is marked and keeps no silent anchor',async({page,request})=>{
@@ -747,20 +800,20 @@ test('a description no scene gets says so; the pair is called two places or merg
 
 test('the focus follows an entry through its form, the save and the deletion',async({page,request})=>{
   const {room}=await openConflicts(page,request);
-  const floor=room.locator('.location-entry-group[data-aspect="floor"]'),edit=floor.getByRole('button',{name:/^Змінити/});
+  const part=room.locator('.location-entry-group[data-aspect="general"]'),edit=part.getByRole('button',{name:/^Змінити/});
   await edit.focus();await page.keyboard.press('Enter');
-  await expect(floor.getByLabel('Текст відомості')).toBeFocused();
-  await floor.getByLabel('Текст відомості').fill('дошки');
+  await expect(part.getByLabel('Текст відомості')).toBeFocused();
+  await part.getByLabel('Текст відомості').fill('дошки');
   await page.keyboard.press('Enter');
   await expect(page.locator('#notice')).toContainText('Відомість збережено.');
   await expect(edit).toBeFocused();
-  await floor.getByRole('button',{name:/^Видалити/}).click();
+  await part.getByRole('button',{name:/^Видалити/}).click();
   await page.locator('.app-dialog').getByRole('button',{name:'Видалити'}).click();
   await expect(page.locator('#notice')).toContainText('Відомість видалено.');
   await expect(room.locator('h2')).toBeFocused();
 });
 
-test('a conflict shows only the actions the server offers for it',async({page,request})=>{
+test('a contradiction shows only the actions the server offers for it',async({page,request})=>{
   await page.route('**/api/stories/*/locations',async route=>{
     const answer=await(await route.fetch()).json();
     for(const card of answer.locations)for(const item of card.conflicts)if(item.id==='lc_floor')item.actions=['keep'];
@@ -768,9 +821,9 @@ test('a conflict shows only the actions the server offers for it',async({page,re
   });
   const {room}=await openConflicts(page,request);
   // The scene still has a title and a link; the page does not offer what the server would refuse.
-  await expect(conflict(room,'lc_floor').locator('a')).toHaveText('1. Ранок');
-  await expect(conflict(room,'lc_floor').locator('button')).toHaveText(['Лишити наявне']);
-  await expect(conflict(room,'lc_file').locator('button')).toHaveText(['Лишити наявне','Замінити','Прийняти обидва']);
+  await expect(clash(room,'lc_floor').locator('a')).toHaveText('1. Ранок');
+  await expect(clash(room,'lc_floor').locator('button')).toHaveText(['Обрати']);
+  await expect(clash(room,'lc_file').locator('button')).toHaveText(['Обрати','Обрати','Злити відомості']);
 });
 
 // LOCATION-ENTRIES (design §4.1, «Окрема дія»): the scenes waiting for their setting are written by a separate run.
@@ -1026,7 +1079,7 @@ test('conflicts of the proposal are decided in its dialog; an unticked entry is 
   await expect(light.locator('.place-proposal-effect')).toHaveText('Зараз 301 знаків, а відомість має до 300. Скоротіть спільний текст.');
   await expect(shown.locator('#character-proposal-stale')).toHaveText('Відомість задовга');
   await both.fill('яскраве, ввечері тьмяне');
-  await expect(light.locator('.place-proposal-effect')).toHaveText('Відомість стане «яскраве, ввечері тьмяне», з початку книги.');
+  await expect(light.locator('.place-proposal-effect')).toHaveText('Діятиме «яскраве, ввечері тьмяне», з початку книги. Обидва попередні тексти лишаться на картці.');
   await expect(save).toBeEnabled();
   await expect(both).toBeFocused();
   await expect(shown.locator('#character-proposal-stale')).toHaveText("Пам'ять 1 сцен стане застарілою");
@@ -1070,8 +1123,8 @@ test('a proposal of the characters page is named on the locations page with a li
 // LOCATION-ENTRIES-S11: the scene that gave a conflict waits for its stage; its card names it and reads only it again.
 test('a waiting scene is named on its conflict and read again alone',async({page,request})=>{
   const {fixture,panel,room}=await openConflicts(page,request);
-  await expect(conflict(room,'lc_floor').locator('.location-waiting')).toHaveText('сцена 1. Ранок чекає на повторний запис');
-  await expect(conflict(room,'lc_file').locator('.location-waiting')).toHaveCount(0);
+  await expect(clash(room,'lc_floor').locator('.location-waiting')).toHaveText('сцена 1. Ранок чекає на повторний запис');
+  await expect(clash(room,'lc_file').locator('.location-waiting')).toHaveCount(0);
   await expect((await open(panel,'Квартира Джорджа')).locator('.location-nested')).toHaveText('Сцени вкладених місць: 1. Ранок (Квартира Джорджа / вітальня)');
   await open(panel,'Квартира Джорджа / вітальня');
   const previews=[],bodies=[];

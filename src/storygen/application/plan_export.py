@@ -3,7 +3,7 @@ never stored."""
 import re
 
 from ..characters.models import load_characters
-from ..location_entries import ASPECT_LABELS, ASPECTS, SINGLE_ASPECTS, anchor_position, current_entries, merge_group, norm
+from ..location_entries import ASPECT_LABELS, ASPECTS, SINGLE_ASPECTS, available_from, current_entries, holds_from, merge_group, norm, standing
 from ..locations import canonical
 from ..markdown_document import escape_plain_markdown
 from ..plan_sections import split_plan, _container
@@ -74,23 +74,28 @@ def _places(cards):
 
 
 def _place_entries(cards, card_id, positions):
-    """The entries of a place in force at some moment of the book, and those of trashed scenes. For a single-valued aspect
+    """The entries of a place in force at some moment of the book, each from where a decision of the author put its start,
+    and those of trashed scenes. For a single-valued aspect
     only the card's own trashed entries count: those of a merged card would show the variant the merge put aside."""
-    group = merge_group(cards, card_id)
+    group, stands = merge_group(cards, card_id), standing(cards, card_id, positions)
     # The target's entries first, then those of the merged cards in creation order: entry ids are random.
     ordered = [(gid, entry) for gid in [card_id, *(id for id in cards if id != card_id and id in group)] for entry in cards[gid].entries]
     # Compared by text, not by id: of equal single-valued entries a scene gets the one with the last (random) id.
-    key = lambda entry: (entry.aspect, norm(entry.text), anchor_position(entry, positions))
+    key = lambda entry: (entry.aspect, norm(entry.text), holds_from(entry, stands, positions))
     in_force = {key(entry) for at in (-1, *positions.values())
                 for entry in current_entries(cards, [card_id], positions, at)[card_id]}
     shown = {}
     for gid, entry in ordered:
-        anchor = anchor_position(entry, positions)
+        if entry.id in stands.gone:continue
+        anchor = holds_from(entry, stands, positions)
         if anchor is None:
             if entry.aspect in SINGLE_ASPECTS and gid != card_id:continue
         elif key(entry) not in in_force:continue
         shown.setdefault(key(entry), entry)  # The first spelling of a repeat stays.
-    return [entry for _, entry in sorted(shown.items(), key=lambda item: (ASPECTS.index(item[0][0]), item[0][2] is None, item[0][2] or 0))]
+    def dated(entry):
+        availability, scene_id = available_from(entry, stands, positions)
+        return entry.model_copy(update={'availability': availability, 'available_from_scene_id': scene_id})
+    return [dated(entry) for _, entry in sorted(shown.items(), key=lambda item: (ASPECTS.index(item[0][0]), item[0][2] is None, item[0][2] or 0))]
 
 
 def plan_markdown(repo, story_id):
