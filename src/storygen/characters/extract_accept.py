@@ -57,6 +57,11 @@ class LocationChoice(DomainModel):
     places: list[str] = Field(default_factory=list)  # paths from the scene's item of the proposal
 
 
+class Resolution(DomainModel):
+    action: str = Field(min_length=1)  # one of `actions` of the proposal's conflict
+    text: str | None = None  # of `both`: the text the author joined from the two
+
+
 class AcceptRequest(DomainModel):
     run_id: str = Field(min_length=1)
     fingerprint: str = Field(min_length=1)
@@ -68,6 +73,10 @@ class AcceptRequest(DomainModel):
     # LOCATION-ENTRIES §5: ids of the proposal's entries (`pe<N>`) and conflicts (`pc<N>`).
     entries: list[str] = Field(default_factory=list)
     conflicts: list[str] = Field(default_factory=list)
+    # What to do at once with a chosen conflict; without one it is left open on its card.
+    resolutions: dict[str, Resolution] = Field(default_factory=dict)
+    # Entries offered as selected that the author does not want: no search offers them again.
+    declined: list[str] = Field(default_factory=list)
     dry_run: bool = False
 
 
@@ -153,16 +162,28 @@ def _choice(proposal, request) -> tuple[dict, dict, set]:
     return chosen_cards, chosen_updates, casts
 
 
-def _entry_choice(proposal, request) -> tuple[list[dict], list[dict]]:
-    """The chosen entry and conflict rows in proposal order; an id the proposal does not offer, or one given twice, is
-    an invalid request. A proposal without entries (`scope='all'`, or written before them) offers none."""
+def _entry_choice(proposal, request) -> tuple[list[dict], list[dict], list[dict]]:
+    """The chosen entry and conflict rows and the declined entry rows in proposal order; an id the proposal does not
+    offer, one given twice, a refusal of an entry that is chosen or was not selected at first, and a decision the proposal
+    does not name for a chosen conflict are an invalid request. A proposal without entries (`scope='all'`, or written before them) offers none."""
     def chosen(ids, rows, what):
         offered = {row['id'] for row in rows}
         if len(set(ids)) != len(ids) or set(ids) - offered:
             raise ValueError(what)
         return [row for row in rows if row['id'] in set(ids)]
-    return (chosen(request.entries, proposal.get('entries') or [], 'Невідома або повторена відомість пропозиції'),
-            chosen(request.conflicts, proposal.get('conflicts') or [], 'Невідома або повторена розбіжність пропозиції'))
+    from ..storage.locations import entry_text
+    entries, conflicts = proposal.get('entries') or [], proposal.get('conflicts') or []
+    taken = chosen(request.entries, entries, 'Невідома або повторена відомість пропозиції')
+    raised = chosen(request.conflicts, conflicts, 'Невідома або повторена розбіжність пропозиції')
+    declined = chosen(request.declined, [row for row in entries if row['selected'] and row['id'] not in set(request.entries)],
+                      'Відхилити можна лише невибрану відомість, яку пропозиція радила прийняти')
+    actions = {row['id']: row for row in raised}
+    for id, resolution in request.resolutions.items():
+        if id not in actions or resolution.action not in (actions[id].get('actions') or []):
+            raise ValueError('Цього рішення пропозиція для розбіжності не має')
+        if resolution.action == 'both':
+            entry_text(actions[id]['aspect'], resolution.text)
+    return taken, raised, declined
 
 
 def _item(kind, **key) -> dict:
@@ -329,7 +350,7 @@ def _apply_places(repo, db, story_id, proposal, chosen, outcome) -> tuple[list[s
     return changed, created
 
 
-def _apply_entries(repo, db, story_id, entries, conflicts, outcome) -> tuple[list[str], list[str]]:
+def _apply_entries(repo, db, story_id, entries, conflicts, declined, resolutions, outcome) -> tuple[list[str], list[str]]:
     """(changed location card ids, dependent scene ids) — LOCATION-ENTRIES §5. The chosen entries, scene by scene in the
     current scene order (within a scene in proposal order), then the chosen conflicts in the same order, go through the
     rule of §4.2 again (`propose_item`) on the fresh cards, each seeing what the earlier ones added: a conflict whose
@@ -339,16 +360,21 @@ def _apply_entries(repo, db, story_id, entries, conflicts, outcome) -> tuple[lis
     for it, or an entry of the book with the same text. Otherwise it is skipped with SKIP_ENTRY_CHANGED (also a
     quote gone from the scene's current prose or plan, a card gone, a card outside the places the scene has now); a conflict on an entry of the proposal that was
     not accepted with it — SKIP_CONFLICT_WITHOUT_ENTRY; a scene in the trash or removed — SKIP_SCENE_TRASHED. An entry
-    over the card's limit refuses the whole request (ValueError naming the card): nothing is written."""
+    over the card's limit refuses the whole request (ValueError naming the card): nothing is written.
+    A `declined` row is remembered on the canonical card of its place, unless an entry there says it now. Then, with all
+    conflicts raised and written, each decision of `resolutions` is taken in the same order (`resolve_raised`): one a
+    decision before it has settled counts as applied; a refused one leaves its conflict open on the card and is skipped
+    with the reason (`open` in its item)."""
     import secrets
 
-    from ..location_entries import ENTRIES_PER_CARD, norm
+    from ..location_entries import ENTRIES_PER_CARD, merge_group, norm
     from ..location_setting import propose_item
     from ..locations import canonical
     from ..storage import locations as store
     from ..storage.location_setting import cards_for_acceptance
-    if not entries and not conflicts:  # nothing chosen (always so for `scope='all'`): no scene or card is read
+    if not entries and not conflicts and not declined:  # nothing chosen (always so for `scope='all'`): no scene or card is read
         return [], []
+    before = store.cards_and_shown(db, story_id)
     positions, current, scene_texts = store.entries_material_in_transaction(repo, db, story_id)
     current, allowed = cards_for_acceptance(repo, db, story_id, current)
     texts: dict[str, dict[str, str]] = {}
@@ -392,6 +418,7 @@ def _apply_entries(repo, db, story_id, entries, conflicts, outcome) -> tuple[lis
                     decision, result = one(source['scene_id'], row['card_id'], row, source['quote'], source['kind'])
                     if decision == 'repeat':
                         current = result.cards
+    decide = []  # (item, card id, conflict id, resolution) of the raised conflicts with a decision, in order
     for scene_id in order:
         for row in (row for row in conflicts if row['scene_id'] == scene_id):
             item, against = _item('conflict', id=row['id']), row['against']
@@ -412,8 +439,29 @@ def _apply_entries(repo, db, story_id, entries, conflicts, outcome) -> tuple[lis
                 outcome.skip(item, SKIP_ENTRY_CHANGED)
                 continue
             current = result.cards
+            if row['id'] in resolutions:
+                holder = next(card.id for card in current if raised in card.conflicts)
+                decide.append((item, holder, raised.id, resolutions[row['id']]))
+            else:
+                outcome.apply(item)
+    by_id = {card.id: card for card in current}
+    merged = {card.id: card.merged_into for card in current}
+    for row in declined:
+        pair = (row['aspect'], norm(row['text']))
+        if row['card_id'] not in by_id:
+            continue
+        target = canonical(merged, row['card_id'])
+        group = [by_id[id] for id in merge_group(by_id, target)]
+        if not any(pair in card.declined or pair in {(entry.aspect, norm(entry.text)) for entry in card.entries} for card in group):
+            by_id[target] = by_id[target].model_copy(update={'declined': [*by_id[target].declined, pair]})
+    store.write_cards_in_transaction(repo, db, story_id, list(by_id.values()))
+    for item, card_id, conflict_id, resolution in decide:
+        reason = store.resolve_raised(repo, db, story_id, card_id, conflict_id, resolution.action, resolution.text)
+        if reason is None:
             outcome.apply(item)
-    return store.write_cards_in_transaction(repo, db, story_id, current)
+        else:
+            outcome.skip({**item, 'open': True}, reason)
+    return store.changes_since(db, story_id, before)
 
 
 def _accept(repo, db, story_id, request, written):
@@ -424,7 +472,7 @@ def _accept(repo, db, story_id, request, written):
     proposal = run.checkpoint['proposal']
     chosen_cards, chosen_updates, chosen_casts = _choice(proposal, request)
     chosen_places = _location_choice(proposal, request)
-    chosen_entries, chosen_conflicts = _entry_choice(proposal, request)
+    chosen_entries, chosen_conflicts, declined = _entry_choice(proposal, request)
     view = repo.view_in_transaction(db, story_id)
     current = view_cards(view)
     valid_memory = _valid_memory_scenes(view)
@@ -444,7 +492,8 @@ def _accept(repo, db, story_id, request, written):
     place_outcome = _Outcome()
     changed_places, created_places = _apply_places(repo, db, story_id, proposal, chosen_places, place_outcome)
     entry_outcome = _Outcome()
-    changed_cards, dependent = _apply_entries(repo, db, story_id, chosen_entries, chosen_conflicts, entry_outcome)
+    changed_cards, dependent = _apply_entries(repo, db, story_id, chosen_entries, chosen_conflicts, declined,
+                                              request.resolutions, entry_outcome)
     # Measured, not predicted: the new cards version (the first one of a book stales all its material), a changed cast
     # and everything downstream of the invalidation, read back from the transaction.
     still_valid = set(_valid_memory_scenes(repo.view_in_transaction(db, story_id)))

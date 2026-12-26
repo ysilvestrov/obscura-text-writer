@@ -681,6 +681,9 @@ def _holder(cards, entry_or_conflict_id: str, conflicts: bool = False):
     raise KeyError(entry_or_conflict_id)
 
 
+NOT_OFFERED_SHOWN = 100
+
+
 def propose_entries(state: ExtractState, cards: list['StoryLocation'], positions: Mapping[str, int],
                     texts: Mapping[str, Mapping[str, str]], allowed: Mapping[str, set[str] | None] | None = None) -> dict:
     """LOCATION-ENTRIES §5: the entries and conflicts of a proposal of `scope='places'`.
@@ -700,14 +703,29 @@ def propose_entries(state: ExtractState, cards: list['StoryLocation'], positions
     - A new conflict is a row `{id: 'pc<N>', scene_id, card_id (the card holding it), path, aspect, text, quote, source,
       against, selected: source == 'prose'}`; `against` is `{proposal_entry: 'pe<N>'}` on an entry of this proposal,
       else `{entry_id, text}`.
-    - Repeats are not proposed: `entries_repeats` counts them. `entries_dropped` counts the items dropped in the run
+    - A text that says nothing (`says_nothing`) or is a part of an entry current for its scene (`is_part`) goes to
+      `not_offered` ({path, aspect, text, reason: 'empty' | 'part', existing}, at most NOT_OFFERED_SHOWN) and changes no card.
+    - `actions` of a conflict: what the author may decide at once (`conflict_actions`).
+    - Repeats are not proposed (a text the author refused is one too): `entries_repeats` counts them. `entries_dropped` counts the items dropped in the run
       (`state.dropped`), for a place that is not a card of the book (`newloc<N>`, or gone), for a scene no longer active,
       by the rule, over the card's limit, or on a card outside `allowed` of its scene (the canonical cards under the top
       places the scene has or is offered; None or no key: not checked)."""
-    from ..location_entries import merge_group, norm
+    from ..location_entries import current_entries, is_part, merge_group, norm, says_nothing
     from ..location_setting import propose_item
     from ..locations import canonical
+    from ..storage.locations import conflict_actions
     new_id = _proposal_ids()
+    not_offered: dict[tuple, dict] = {}
+
+    def told(place, aspect, text, scene_id) -> dict | None:
+        """Why a new text is not worth asking about: it only names its aspect, or is a part of what the scene already has."""
+        if says_nothing(aspect, text):
+            return {'reason': 'empty', 'existing': None}
+        view = {card.id: card for card in current}
+        card_id = canonical({card.id: card.merged_into for card in current}, place)
+        whole = next((entry for entry in current_entries(view, [card_id], positions, positions[scene_id])[card_id]
+                      if entry.aspect == aspect and is_part(text, entry.text)), None)
+        return None if whole is None else {'reason': 'part', 'existing': whole.text, 'entry_id': whole.id}
     current = list(cards)
     keys = {item['key'] for item in state.entries}
     given: dict[str, str] = {}  # `pr<N>` -> the entry it gave or repeated
@@ -740,6 +758,15 @@ def propose_entries(state: ExtractState, cards: list['StoryLocation'], positions
                                      item['text'], item['quote'], item['source'], same_as, new_id)
         if kind in ('dropped', 'over_cap'):
             dropped += 1
+            continue
+        known = told(item['place'], item['aspect'], item['text'], scene_id) if kind in ('added', 'conflict') else None
+        if known is not None:
+            path = by_id[canonical({card.id: card.merged_into for card in current}, item['place'])].path
+            whole = known.pop('entry_id', None)
+            if whole is not None:  # a later item that names this one means the entry that has its words
+                given[item['key']] = whole
+            not_offered.setdefault((path, item['aspect'], norm(item['text'])), {
+                'path': path, 'aspect': item['aspect'], 'text': item['text'], **known})
             continue
         before = {entry.id: entry.sources for card in current for entry in card.entries}
         current = outcome.cards
@@ -775,4 +802,9 @@ def propose_entries(state: ExtractState, cards: list['StoryLocation'], positions
         if item['same_as'] in keys and item['key'] in given:
             named.setdefault(item['same_as'], given[item['key']])
     entries = [{**row, 'selected': any(source['kind'] == 'prose' for source in row['sources'])} for row in rows.values()]
-    return {'entries': entries, 'conflicts': conflicts, 'entries_repeats': repeats, 'entries_dropped': dropped}
+    held = {entry.id: entry for card in current for entry in card.entries}
+    raised = {conflict.id: conflict for card in current for conflict in card.conflicts}
+    for row in conflicts:  # on the cards as they would be with every entry taken: the anchor may have moved
+        row['actions'] = conflict_actions(raised[row['id']], held.get(raised[row['id']].entry_id), positions)
+    return {'entries': entries, 'conflicts': conflicts, 'not_offered': list(not_offered.values())[:NOT_OFFERED_SHOWN],
+            'entries_repeats': repeats, 'entries_dropped': dropped}

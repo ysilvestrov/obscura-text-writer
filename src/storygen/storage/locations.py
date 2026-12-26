@@ -34,6 +34,8 @@ class StoryLocation(DomainModel):
     entries: list[LocationEntry] = Field(default_factory=list,max_length=ENTRIES_PER_CARD,exclude_if=lambda value: not value)
     conflicts: list[LocationConflict] = Field(default_factory=list,exclude_if=lambda value: not value)
     settled: dict[str,Settled] = Field(default_factory=dict,exclude_if=lambda value: not value)   # aspect -> decision
+    # What the author refused of the texts a search offered: (aspect, `norm(text)`). Read over the merge group.
+    declined: list[tuple[str,str]] = Field(default_factory=list,exclude_if=lambda value: not value)
 
 
 def place(card: StoryLocation) -> Place:
@@ -203,6 +205,17 @@ def write_cards_in_transaction(repo, db, story_id: str, cards, refused=_over_cap
     after=_shown_by_scene(db,story_id)
     repo._touch_story(db,story_id)
     return [card.id for card in changed],[id for id in after if after[id]!=before.get(id)]
+
+
+def cards_and_shown(db, story_id: str) -> tuple[dict[str,StoryLocation], dict]:
+    """The stored cards and what every scene is shown of them, to compare with later (`changes_since`)."""
+    return load_locations(db,story_id),_shown_by_scene(db,story_id)
+
+
+def changes_since(db, story_id: str, before) -> tuple[list[str], list[str]]:
+    """(changed card ids, `dependent_scene_ids` as in `change_locations`) of several writes of one transaction."""
+    (cards,shown),(now,after)=before,cards_and_shown(db,story_id)
+    return [id for id in now if now[id]!=cards.get(id)],[id for id in after if after[id]!=shown.get(id)]
 
 
 def remove_scene_place(repo, db, story_id: str, id: str, scene_id: str):
@@ -636,7 +649,7 @@ def settle_disagreement(db, story_id: str, card_id: str, aspect: str, text: str)
     card=cards[card_id]
     if card.merged_into or aspect not in merge_disagreements(cards,card_id,positions) or _is_settled(cards,card_id,aspect,positions):
         raise EntryRefused("Розбіжність уже розв'язано або видалено",404)
-    text=_entry_text(aspect,text);common=_common_text(cards,card_id,aspect,text,positions);own=common.own
+    text=entry_text(aspect,text);common=_common_text(cards,card_id,aspect,text,positions);own=common.own
     entries,conflicts=list(card.entries),card.conflicts
     if own is not None and norm(own.text)==norm(text):entry=own
     else:
@@ -708,7 +721,7 @@ class EntryRefused(ValueError):
         super().__init__(text);self.status=status
 
 
-def _entry_text(aspect: str, text: str | None) -> str:
+def entry_text(aspect: str, text: str | None) -> str:
     text=(text or '').strip()
     if not text:raise EntryRefused('Порожня відомість')
     if len(text.splitlines())>1:raise EntryRefused('Відомість — один рядок')
@@ -719,7 +732,7 @@ def _entry_text(aspect: str, text: str | None) -> str:
 
 def _entry_fields(db, story_id: str, aspect: str, text: str, availability: str, scene_id: str | None) -> dict:
     """Checked fields of an entry the author writes; raises EntryRefused before anything is written."""
-    text=_entry_text(aspect,text)
+    text=entry_text(aspect,text)
     if availability=='timeless':
         scene_id=None   # a timeless entry has no anchor; a sent one is dropped
     else:
@@ -754,6 +767,9 @@ def add_entry(db, story_id: str, card_id: str, aspect: str, text: str, availabil
     if len(card.entries)>=ENTRIES_PER_CARD:raise EntryRefused(f'У картці вже {ENTRIES_PER_CARD} відомостей')
     entry=LocationEntry(id='le_'+secrets.token_hex(12),origin='author',**fields)
     _write(db,card.model_copy(update={'entries':[*card.entries,entry]}))
+    cards=load_locations(db,story_id);pair=(entry.aspect,norm(entry.text))   # the author wants it after all
+    for held in (cards[id] for id in merge_group(cards,card_id)):
+        if pair in held.declined:_write(db,held.model_copy(update={'declined':[p for p in held.declined if p!=pair]}))
     return entry.id
 
 
@@ -784,6 +800,21 @@ def delete_entry(db, story_id: str, card_id: str, entry_id: str):
     card=_entry_card(db,story_id,card_id);index=_entry_index(card,entry_id)
     _write(db,card.model_copy(update={'entries':[e for i,e in enumerate(card.entries) if i!=index],
                                       'conflicts':[c for c in card.conflicts if c.entry_id!=entry_id]}))
+
+
+def resolve_raised(repo, db, story_id: str, card_id: str, conflict_id: str, action: str, text: str | None) -> str | None:
+    """One of several decisions of an accepted proposal, on its transaction: `resolve_conflict` of a conflict just raised.
+    Returns None when it is settled (also by an earlier decision), else the reason of the refusal, and then nothing of
+    this decision is written."""
+    if not any(c.id==conflict_id and c.status=='open' for c in load_locations(db,story_id)[card_id].conflicts):return None
+    db.execute('SAVEPOINT resolve_raised')
+    try:
+        resolve_conflict(repo,db,story_id,card_id,conflict_id,action,text)
+        return None
+    except EntryRefused as refused:
+        db.execute('ROLLBACK TO resolve_raised')
+        return str(refused)
+    finally:db.execute('RELEASE resolve_raised')
 
 
 def _conflict_owner(cards: dict[str,StoryLocation], card_id: str, entry_id: str) -> StoryLocation | None:
@@ -868,7 +899,7 @@ def resolve_conflict(repo, db, story_id: str, card_id: str, conflict_id: str, ac
             _write(db,owner.model_copy(update={'entries':entries,'conflicts':[c for c in owner.conflicts if not settled(c)]}))
             _write(db,card.model_copy(update={'conflicts':[c for c in card.conflicts if c.id!=conflict_id]}))
     elif action=='both':
-        fields={'aspect':old.aspect,'text':_entry_text(old.aspect,text),'availability':old.availability,
+        fields={'aspect':old.aspect,'text':entry_text(old.aspect,text),'availability':old.availability,
                 'available_from_scene_id':conflict.scene_id if earlier else old.available_from_scene_id}
         _entry_unique(owner,fields,old.id)
         held_by={s.scene_id for s in old.sources}
