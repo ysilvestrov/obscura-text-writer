@@ -838,6 +838,7 @@
         "tests/generation/test_place_compare_run.py::test_one_active_run_over_the_cards_of_a_book",
         "tests/generation/test_place_compare_run.py::test_a_comparison_next_to_a_setting_run_is_refused",
         "tests/generation/test_place_compare_run.py::test_the_run_is_allowed_in_every_writing_mode",
+        "tests/generation/test_place_compare_run.py::test_a_run_without_the_fingerprint_of_a_preview_is_refused",
         "tests/generation/test_place_compare_run.py::test_the_preview_of_the_mode_has_the_readiness_shape",
         "tests/generation/test_place_compare_stage.py::test_the_request_has_the_form_of_the_probe",
         "tests/generation/test_place_compare_stage.py::test_the_ukrainian_prompt_is_the_one_the_probe_measured",

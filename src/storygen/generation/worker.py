@@ -291,8 +291,7 @@ class RunCoordinator:
                         request.setting_plan_fingerprint!=readiness.get('plan_fingerprint'):
                     from .setting_plan import SETTING_PLAN_CHANGED
                     raise RevisionConflict(SETTING_PLAN_CHANGED)
-                if request.mode=='place_compare' and request.compare_plan_fingerprint is not None and \
-                        request.compare_plan_fingerprint!=readiness.get('plan_fingerprint'):
+                if request.mode=='place_compare' and request.compare_plan_fingerprint!=readiness.get('plan_fingerprint'):
                     from .setting_plan import COMPARE_PLAN_CHANGED
                     raise RevisionConflict(COMPARE_PLAN_CHANGED)
             telemetry={'roles':readiness.get('roles',{}),'calls':readiness.get('calls')} if readiness is not None else None

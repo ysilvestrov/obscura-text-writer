@@ -254,7 +254,7 @@ def test_a_run_stopped_by_the_provider_asks_the_scene_again_after_a_resume(tmp_p
     repo, story, (living, kitchen, _) = waiting(tmp_path)
     gateways = [Comparing(broken_compare=ConnectionError('обрив'))]
     worker = RunCoordinator(repo, lambda _: gateways[-1])
-    run = drive(worker, worker.enqueue(request(story), 'compare').id)
+    run = drive(worker, worker.enqueue(request(story, compare_plan(repo, story.id)['plan_fingerprint']), 'compare').id)
     assert (run.state, run.checkpoint) == ('failed', {'pending': [living.id, kitchen.id]})
     gateways.append(Comparing())
     worker.resume(run.id)
@@ -346,6 +346,16 @@ def test_the_run_is_allowed_in_every_writing_mode(tmp_path, mode):
     repo.update_writing_mode(story.id, mode, repo.get_story(story.id).revision)
     worker, run = started(repo, story, Comparing())
     assert drive(worker, run.id).state == 'completed'
+
+
+@pytest.mark.req('LOCATION-ENTRIES')
+def test_a_run_without_the_fingerprint_of_a_preview_is_refused(tmp_path):
+    repo, story, _ = waiting(tmp_path)
+    gateway = Comparing()
+    worker = RunCoordinator(repo, lambda _: gateway)
+    with pytest.raises(RevisionConflict) as refused:
+        worker.enqueue(request(story), 'compare')
+    assert (str(refused.value), repo.list_runs(story.id), gateway.calls) == (COMPARE_PLAN_CHANGED, [], [])
 
 
 @pytest.mark.req('LOCATION-ENTRIES')
