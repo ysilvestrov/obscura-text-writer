@@ -22,6 +22,10 @@ test.describe('Ukrainian',()=>{
     const {hint,editor}=await openScene(page,request,'Початок: день 2, 17;30\nДії: Лєра йде до озера.');
     await expect(hint).toBeVisible();await expect(hint).toHaveText(UK);
     await page.screenshot({path:test.info().outputPath('plan-start-hint.png')});
+    await page.locator('[data-ui-locale="en"]').click();
+    await expect(hint).toContainText('The scene time was not recognised: “день 2, 17;30”.');
+    await page.locator('[data-ui-locale="uk"]').click();
+    await expect(hint).toHaveText(UK);
     await openTab(page,'draft');await expect(hint).toBeHidden();
     await openTab(page,'plan');await expect(hint).toHaveText(UK);
     await editor.fill('Початок: 2025-11-14\nДії: Лєра йде до озера.');

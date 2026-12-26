@@ -102,6 +102,17 @@ def test_a_memory_request_changes_only_by_the_day_read_now(tmp_path):
 
 
 @pytest.mark.req('STORY-TIME')
+def test_the_memory_head_written_before_the_line_was_read_stays_fresh(tmp_path):
+    repo, story, scenes = two_arcs(tmp_path, flashback='Анна вдома.', present='Початок: ранок')
+    scene = repo.get_scene(scenes[1].id)
+    memory = repo.get_version(scene.heads['memory'])
+    assert values(memory.dependency_snapshot, 'memory_day_key') == [None]
+    repo.update_scene_plan(scene.id, 'Початок: 2025-11-14', scene.revision)
+    assert changed(repo, story.id, memory.dependency_snapshot) == ['memory_day_key']
+    assert repo.get_version(memory.id).stale is False
+
+
+@pytest.mark.req('STORY-TIME')
 def test_a_draft_request_changes_when_the_series_calendar_reads_the_date(tmp_path):
     repo, _, (_, _, third), scenes = saga(tmp_path, third=('2025-11-04', '2025-11-14'))
     follow(repo, scenes[0])

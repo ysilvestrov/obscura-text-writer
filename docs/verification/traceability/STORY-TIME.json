@@ -19,6 +19,7 @@
         "tests/memory/test_scene_start_dates.py::test_the_first_unread_value",
         "tests/memory/test_scene_start_dates.py::test_a_flashback_mark_counts_in_an_unread_line",
         "tests/memory/test_scene_start_dates.py::test_a_memory_request_changes_only_by_the_day_read_now",
+        "tests/memory/test_scene_start_dates.py::test_the_memory_head_written_before_the_line_was_read_stays_fresh",
         "tests/memory/test_scene_start_dates.py::test_a_draft_request_changes_when_the_series_calendar_reads_the_date",
         "tests/memory/test_scene_start_dates.py::test_a_brief_request_changes_when_a_foreign_flashback_becomes_comparable"
       ]
