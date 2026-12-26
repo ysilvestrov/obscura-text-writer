@@ -1184,7 +1184,14 @@ def main():
                 apply_cast(repo, story.id, {scene.id: ['A'] for scene in scenes}, repo.get_story(story.id).revision)
             scenes = [repo.get_scene(scene.id) for scene in scenes]
             if state == 'result':  # the first chapters' memory is current: the wizard opens at step 7
-                current_memory(repo, scenes[0])
+                from storygen.memory.journal import _add_event, load_memory
+                from storygen.memory.service import publish_memory_journal
+                first = current_memory(repo, scenes[0])
+                journal = load_memory(repo.read_text(first.heads['memory']))
+                # MEMORY-SELECT-S09: the hero's clothing slot, for the label of a record of a constant field.
+                journal.events.append(_add_event('character_states', 'Синя сукня', first.heads['prose'], 'Олена стояла на пірсі',
+                                                 len(journal.events), ['A'], slot='clothing'))
+                publish_memory_journal(repo, first.id, journal, first.revision)
                 scenes = [repo.get_scene(scene.id) for scene in scenes]
             if state == 'chat':
                 from storygen.onboarding.claude_open import prepare

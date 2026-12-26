@@ -186,6 +186,34 @@ locale('en');assert.equal(shown('Факт'),'Fact');assert.equal(shown('Стан
   locale('en');assert.deepEqual(sources(),['Previous book of the series']);
   search.value='';search.oninput();
 }
+// MEMORY-SELECT-S09: a hero's field is labelled with the name and the field in the entry, the control names and the search.
+{
+  const slotRow=(claim_id,text,slot,slot_name,slot_owner)=>({claim_id,text,quote:'Цитата',category:'character_states',category_label:'Стан персонажа',forward:true,source_scene:2,source_title:'Друга',kind:null,slot,slot_name,slot_owner});
+  locale('uk');
+  response.rows=[slotRow('ROBE','Халат',true,'clothing','Анна'),slotRow('WITH','Джордж',false,'company','<img>'),slotRow('GONE','Ключ',false,'carried',null),slotRow('PLAIN','Втома',false,null,null)];
+  state.bufferEpoch++;document.dispatchEvent(new CustomEvent('editor-state-changed'));await tick();
+  sceneFilter.value='';sceneFilter.onchange();
+  const entry=row=>{const p=row.children[1].children[0];return p.children.length?p.children.map(part=>typeof part==='string'?part:String(part.textContent)).join(''):String(p.textContent);};
+  const entries=()=>body.children.map(entry),pick=n=>body.children[n].children[0].children[0];
+  const kindButton=n=>body.children[n].children[4].children[0].children[0];
+  assert.deepEqual(entries(),['Анна · одяг: Халат','<img> · з ким: Джордж','при собі: Ключ','Втома']);
+  assert.deepEqual(body.children.map(row=>row.children[1].children[0].children.map(part=>part.tag??'text')),[['strong','text'],['strong','text'],['strong','text'],[]]);
+  assert.equal(String(pick(0)['aria-label']),'Передавати далі: Анна · одяг: Халат');
+  assert.equal(String(body.children[0].children[4].children[0].textContent),'Ядро');
+  assert.equal(String(kindButton(1)['aria-label']),'Тип запису «<img> · з ким: Джордж»: Авто','Another arc\'s hero keeps the type menu');
+  search.value='одяг';search.oninput();assert.deepEqual(entries(),['Анна · одяг: Халат']);
+  pick(0).checked=false;pick(0).onchange();
+  search.value='при собі';search.oninput();assert.deepEqual(entries(),['при собі: Ключ']);
+  search.value='анна';search.oninput();assert.deepEqual(entries(),['Анна · одяг: Халат']);
+  assert.equal(pick(0).checked,false,'An unsaved choice survives a search by the label');
+  search.value='null';search.oninput();assert.deepEqual(body.children.map(row=>row.children.length),[1],'No name leaves no «null»');
+  search.value='';search.oninput();locale('en');
+  assert.deepEqual(entries(),['Анна · clothing: Халат','<img> · company: Джордж','carried: Ключ','Втома']);
+  assert.equal(String(kindButton(1)['aria-label']),'Entry type “<img> · company: Джордж”: Auto');
+  search.value='clothing';search.oninput();assert.deepEqual(entries(),['Анна · clothing: Халат']);
+  locale('uk');assert.deepEqual(body.children.map(row=>row.children.length),[1],'The query follows the language');
+  search.value='';search.oninput();state.dirty=false;
+}
 state.mode='plan';document.dispatchEvent(new CustomEvent('editor-state-changed'));
 assert.equal(panel.hidden,true);assert.equal(nodes['#editor'].hidden,false);
 console.log('memory table selection, dirty switch, async save, conflict and hidden IDs passed');

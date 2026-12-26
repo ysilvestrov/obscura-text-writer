@@ -21,16 +21,17 @@ export function kindLegend(){
   for(const [value,key] of KINDS){const item=document.createElement('span');item.className='memory-kind-legend-item';const text=document.createElement('span');uiText(text,'textContent',()=>t(key));item.append(kindIcon(value),text);legend.append(item);}
   return legend;
 }
+// `text` is a function: the entry's name in the labels follows the interface language.
 export function kindMenu({value,text,disabled,onPick}){
   const box=document.createElement('div');box.className='memory-kind-box';
   const button=document.createElement('button');button.type='button';button.className='secondary memory-kind';button.disabled=disabled;
   button.setAttribute('aria-haspopup','menu');button.setAttribute('aria-expanded','false');
-  uiAttr(button,'aria-label',()=>t('memory.kind_button',{p0:text,p1:t(labelKey(value))}));uiAttr(button,'title',()=>t(labelKey(value)));
+  uiAttr(button,'aria-label',()=>t('memory.kind_button',{p0:text(),p1:t(labelKey(value))}));uiAttr(button,'title',()=>t(labelKey(value)));
   button.dataset.kind=value;
   const caret=document.createElement('span');caret.className='memory-kind-caret';caret.setAttribute('aria-hidden','true');caret.textContent='▾';
   button.append(kindIcon(value),caret);
   const menu=document.createElement('div');menu.className='memory-kind-menu';menu.setAttribute('role','menu');menu.hidden=true;
-  uiAttr(menu,'aria-label',()=>t('memory.kind_label',{p0:text}));
+  uiAttr(menu,'aria-label',()=>t('memory.kind_label',{p0:text()}));
   const items=KINDS.map(([kind,key])=>{
     const item=document.createElement('button');item.type='button';item.className='memory-kind-item';item.setAttribute('role','menuitemradio');
     item.setAttribute('aria-checked',String(kind===value));item.tabIndex=-1;item.dataset.kind=kind;

@@ -17,7 +17,7 @@ test('memory kind is saved at once and slots stay core',async({page,request})=>{
   const table=page.locator('#memory-view table.memory-table');
   const thread=table.locator('tbody tr').filter({hasText:'Хто стукав?'});
   await expect(thread).toBeVisible();
-  await expect(table.locator('tbody tr').filter({hasText:'Халат'})).toContainText('Ядро (слот)');
+  await expect(table.locator('tbody tr').filter({hasText:'Халат'}).getByRole('cell').last()).toHaveText('Ядро');
   // The closed control is a compact icon button; the legend above the table names the icons.
   await expect(page.locator('#memory-view .memory-kind-legend')).toContainText('Тип запису:');
   await expect(page.locator('#memory-view .memory-kind-legend')).toContainText('Атмосфера');
@@ -77,4 +77,22 @@ test('memory kind menu stays inside a narrow or short window',async({page,reques
     await inside(page,menu);
     await page.keyboard.press('Escape');await expect(menu).toBeHidden();
   }
+});
+
+// MEMORY-SELECT-S09: a record of the hero's constant field names the hero and the field, in the language of the page.
+test('memory table labels the fields of the hero',async({page,request})=>{
+  const fixture=await(await request.post('/test-core-review')).json();
+  await page.goto(`/stories/${fixture.story_id}?scene=${fixture.first_scene_id}&material=memory`);
+  const table=page.locator('#memory-view table.memory-table'),rows=table.locator('tbody tr');
+  const entries=rows.locator('td:nth-child(2) > p:first-child');
+  await expect(entries).toHaveText(['Анна · одяг: Халат','Анна · при собі: Ключ','Хто стукав?']);
+  await expect(entries.first().locator('strong')).toHaveText('Анна · одяг:');
+  await expect(rows.first().getByRole('checkbox',{name:'Передавати далі: Анна · одяг: Халат',exact:true})).toBeVisible();
+  const search=page.locator('#memory-view input[type=search]');
+  await search.fill('при собі');await expect(entries).toHaveText(['Анна · при собі: Ключ']);
+  await search.fill('анна');await expect(entries).toHaveText(['Анна · одяг: Халат','Анна · при собі: Ключ']);
+  await page.screenshot({path:test.info().outputPath('memory-slot-label.png')});
+  await search.fill('');
+  await page.locator('[data-ui-locale="en"]').click();
+  await expect(entries).toHaveText(['Анна · clothing: Халат','Анна · carried: Ключ','Хто стукав?']);
 });

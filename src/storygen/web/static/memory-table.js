@@ -3,6 +3,7 @@ import {createTextEditor} from './text-editor.js';
 import {installCoreReview,confirmUnsaved,discardCoreDraft} from './core-review.js';
 import {captureState,choseOther,countEdit,refusalReason} from './action-refusal.js';
 import {kindMenu,kindLegend} from './memory-kind-menu.js';
+import {slotLabel,entryText} from './memory-slot-label.js';
 import {live,t,msg,labelEntries,getLocale,uiText,uiAttr,uiHTML,diagnostic} from './i18n.js';
 export function installMemoryTable({state,api,json,notice,refresh,loadBuffer}){
   const panel=document.querySelector('#memory-view');
@@ -84,8 +85,8 @@ export function installMemoryTable({state,api,json,notice,refresh,loadBuffer}){
   function kindControl(row){
     // MEMORY-SELECT-S08: the author's selection mark, saved at once with CAS on the story revision (not via Save).
     const cell=node('td');
-    if(row.slot){cell.append(node('span',msg('memory.kind_slot')));return cell;}
-    const control=kindMenu({value:row.kind||'',text:row.text,disabled:state.saving||kindBusy||factBusy||data?.story_revision==null,onPick:async picked=>{
+    if(row.slot){cell.append(node('span',msg('memory.kind_core')));return cell;}
+    const control=kindMenu({value:row.kind||'',text:()=>entryText(row),disabled:state.saving||kindBusy||factBusy||data?.story_revision==null,onPick:async picked=>{
       if(kindBusy||factBusy||state.saving)return;
       const snapshot=data,captured=currentKey(),kind=picked||null;kindBusy=true;refocusClaim=row.claim_id;draw();
       try{
@@ -136,7 +137,7 @@ export function installMemoryTable({state,api,json,notice,refresh,loadBuffer}){
   }
   function draw(){
     body.replaceChildren();if(!data){controls();return;}
-    const rows=data.rows.filter(row=>(!filter.value||row.category===filter.value)&&(!sceneFilter.value||row.source_scene_id===sceneFilter.value)&&`${row.text} ${sourceName(row)} ${(row.locations||[]).join(' ')} ${(row.participants||[]).join(' ')}`.toLocaleLowerCase('uk').includes(search.value.toLocaleLowerCase('uk')));
+    const rows=data.rows.filter(row=>(!filter.value||row.category===filter.value)&&(!sceneFilter.value||row.source_scene_id===sceneFilter.value)&&`${entryText(row)} ${sourceName(row)} ${(row.locations||[]).join(' ')} ${(row.participants||[]).join(' ')}`.toLocaleLowerCase('uk').includes(search.value.toLocaleLowerCase('uk')));
     const query=search.value.toLocaleLowerCase('uk');
     const facts=(data.fact_rows||[]).filter(row=>(!filter.value||filter.value==='facts')&&(!sceneFilter.value||row.scene_id===sceneFilter.value)&&`${row.text} ${row.source_title}`.toLocaleLowerCase('uk').includes(query));
     counts(rows.length);
@@ -144,7 +145,7 @@ export function installMemoryTable({state,api,json,notice,refresh,loadBuffer}){
     for(const row of rows){
       const tr=node('tr'),choice=node('td'),content=node('td'),category=node('td',live(()=>(diagnostic(row.category_label)+(row.closed?t("m_d5c9ae2ce4bc"):'')))),source=node('td',live(()=>row.source_scene?t("m_90d9f38d6edc",{p0:row.source_scene,p1:row.source_title}):sourceName(row)));
       const check=node('input');check.type='checkbox';check.checked=pending[row.claim_id]??row.forward;
-      uiAttr(check,'aria-label',()=>(t("m_069fcf4281aa",{p0:(row.text)})));check.disabled=state.saving||!data.can_save;
+      uiAttr(check,'aria-label',()=>(t("m_069fcf4281aa",{p0:entryText(row)})));check.disabled=state.saving||!data.can_save;
       check.onchange=()=>{
         if(state.saving||!data.can_save)return;
         if(check.checked===row.forward)delete pending[row.claim_id];else pending[row.claim_id]=check.checked;
@@ -153,7 +154,10 @@ export function installMemoryTable({state,api,json,notice,refresh,loadBuffer}){
         uiText(document.querySelector('#save-state'),"textContent",()=>(state.dirty?t("m_9279ff773392"):t("m_6a25073b2b9f")));
         emit();counts(rows.length);controls();
       };
-      choice.append(check);content.append(node('p',live(()=>(row.text))));
+      choice.append(check);
+      // MEMORY-SELECT-S09: whose constant field this is stands before the text; the name goes in as text, never as HTML.
+      if(row.slot_name){const entry=node('p');entry.append(node('strong',live(()=>`${slotLabel(row)}:`)),` ${row.text}`);content.append(entry);}
+      else content.append(node('p',live(()=>(row.text))));
       content.append(proofOf(row));
       // MEMORY-ENTITIES-S04: the record's participants, shown only.
       if(row.participants?.length){const who=node('p',live(()=>t('memory.participants',{p0:row.participants.join('; ')})));who.className='hint memory-participants';content.append(who);}
@@ -220,7 +224,7 @@ export function installMemoryTable({state,api,json,notice,refresh,loadBuffer}){
     finally{loading=false;controls();}
   };
   search.oninput=filter.onchange=sceneFilter.onchange=draw;
-  // A query may match a source label, and the label follows the language; without a query the open quotes stay open.
+  // A query may match a source label or a field of the hero, and both follow the language; without a query the open quotes stay open.
   document.addEventListener('ui-locale-changed',()=>{if(search.value)draw();});
   document.addEventListener('editor-state-changed',update);document.addEventListener('story-refreshed',update);
   return {active,save:async()=>{
