@@ -131,6 +131,8 @@
         "tests/memory/test_scene_core_slots.py::test_label_has_the_name_current_in_the_scene",
         "tests/memory/test_scene_core_slots.py::test_own_arc_keeps_the_core_line",
         "tests/memory/test_scene_core_slots.py::test_label_that_overflows_the_request_goes_to_selection",
+        "tests/memory/test_scene_core_slots.py::test_label_adds_no_selectors_while_the_request_fits",
+        "tests/memory/test_scene_core_slots.py::test_field_marked_core_by_the_author_is_labelled_in_a_selected_request",
         "tests/memory/test_scene_core_slots.py::test_scene_text_of_memory_names_the_slot_and_its_owner",
         "tests/memory/test_flashback_memory.py::test_flashback_with_arcs_shows_no_constant_fields",
         "tests/series/test_series_calendar.py::test_the_field_of_an_earlier_books_hero_is_labelled_after_the_mark",

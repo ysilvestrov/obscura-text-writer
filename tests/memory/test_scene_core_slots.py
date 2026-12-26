@@ -167,18 +167,49 @@ def test_own_arc_keeps_the_core_line(tmp_path):
     assert [i.line for i in items if i.text == SLOT_TEXT] == ['одяг: Синій халат']
 
 
-OVERFLOW_ONLY = {('scene', 'memory_kind_overrides'), ('scene', 'memory_entities')}
+def selectors(context):
+    return [(s.kind, s.owner_id, s.field, s.expected) for s in context.dependency_snapshot.selectors]
 
 
-def test_label_that_overflows_the_request_goes_to_selection(tmp_path):
+def chars(context):
+    return len(context.system_text) + len(context.user_text)
+
+
+def without_label(monkeypatch, build):
+    with monkeypatch.context() as patch:
+        patch.setattr('storygen.memory.projection.slot_prefix', lambda *_: '')
+        return build()
+
+
+def test_label_adds_no_selectors_while_the_request_fits(tmp_path, monkeypatch):
     from storygen.generation.context import build_context
     repo, _, _, second, _ = arcs_book(tmp_path)
+    plain = without_label(monkeypatch, lambda: build_context(repo, second.id, 'brief', settings()))
+    labelled = build_context(repo, second.id, 'brief', settings())
+    assert chars(labelled) - chars(plain) == len('Анна · одяг: ')
+    assert labelled.memory_metrics['projection_version'] == 'memory-uk-v3'
+    assert selectors(labelled) == selectors(plain)
+
+
+def test_label_that_overflows_the_request_goes_to_selection(tmp_path, monkeypatch):
+    from storygen.generation.context import build_context
+    repo, _, _, second, _ = arcs_book(tmp_path)
+    limit = chars(without_label(monkeypatch, lambda: build_context(repo, second.id, 'brief', settings())))
+    exact = settings(max_input_chars=limit)
+    plain = without_label(monkeypatch, lambda: build_context(repo, second.id, 'brief', exact))
+    assert plain.memory_metrics['projection_version'] == 'memory-uk-v3'
+    labelled = build_context(repo, second.id, 'brief', exact)
+    assert labelled.memory_metrics['projection_version'] == 'memory-uk-v4-selected'
+    added = {(s.kind, s.field) for s in labelled.dependency_snapshot.selectors} - {(s.kind, s.field) for s in plain.dependency_snapshot.selectors}
+    assert added == {('scene', 'memory_kind_overrides'), ('scene', 'memory_entities')}
+    assert chars(labelled) <= limit
+
+
+def test_field_marked_core_by_the_author_is_labelled_in_a_selected_request(tmp_path):
+    from storygen.generation.context import build_context
+    repo, story_id, _, second, slot = arcs_book(tmp_path)
+    repo.update_memory_kind(story_id, slot, 'core', repo.get_story(story_id).revision, scene_id=second.id)
     full = build_context(repo, second.id, 'brief', settings())
-    fields = {(s.kind, s.field) for s in full.dependency_snapshot.selectors}
-    assert full.memory_metrics['projection_version'] == 'memory-uk-v3'
-    assert fields & OVERFLOW_ONLY == set()
-    limit = len(full.system_text) + len(full.user_text) - len('Анна · одяг: ')
-    tight = build_context(repo, second.id, 'brief', settings(max_input_chars=limit))
-    assert tight.memory_metrics['projection_version'] == 'memory-uk-v4-selected'
-    assert {(s.kind, s.field) for s in tight.dependency_snapshot.selectors} == fields | OVERFLOW_ONLY
-    assert len(tight.system_text) + len(tight.user_text) <= limit
+    tight = build_context(repo, second.id, 'brief', settings(max_input_chars=chars(full) - 400))
+    assert tight.memory_metrics['selection']['layers']['core'] == 1
+    assert cloth_lines(tight.user_text) == ['— Анна · одяг: Синій халат']
