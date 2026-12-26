@@ -222,6 +222,9 @@ const suggestCancel=document.querySelector('#publication-suggest-cancel');
 const suggestStatus=document.querySelector('#publication-suggest-status');
 let suggestionBusy=false,activeSuggestion=null,readiness=null,pollTimer=null;
 const fieldLabels={get title(){return t("m_382c87f95f48")},get annotation(){return t("m_68c7c9c9e256")},get genres(){return t("m_8fc22bc825df")},get keywords(){return t("m_919849ae2f0f")}};
+// R24-LOCALE: the server sends run and attempt states as codes; the author sees a label. A code without a label stays visible.
+const stateLabels={get queued(){return t("m_eb3c78969040")},get running(){return t("m_af4dd928935c")},get pause_requested(){return t("m_7b3ff291c3da")},get paused(){return t("m_914a1d354f3b")},get cancellation_requested(){return t("m_4037d1b317aa")},get cancelled(){return t("m_84b388351ede")},get completed(){return t("m_016bc923f7ff")},get failed(){return t("m_57467fc4b91f")},get interrupted(){return t("m_54e9f1dc0cc0")},get needs_review(){return t("m_f2898eb5c9bf")},get alternative(){return t("m_ea160912aa6f")}};
+const stateLabel=code=>stateLabels[code]||code;
 // R16-SUGGEST-S07: a book that does not fit whole is read as the idea and scenes 1..k; the author sees which.
 const selectionLine=document.querySelector('#publication-suggestion-selection');
 const partial=selection=>!!selection&&selection.included<selection.total;
@@ -241,7 +244,7 @@ async function refreshSuggestions(checkReady=false){
     if(selectionLine){const selection=readiness?.selection;selectionLine.hidden=!partial(selection);uiText(selectionLine,"textContent",()=>(partial(selection)?selectionText(selection):''));}
     const history=document.querySelector('#publication-suggestion-history');history.replaceChildren();
     // A history entry may have failed before a model got the request: it says what was selected, not what was read.
-    for(const item of response.history){const line=document.createElement('p');uiText(line,"textContent",()=>(`${item.created_at} · ${item.state}${partial(item.selection)?' · '+coverageText('selected',item.selection):''}${diagnostic(item.error)?' · '+diagnostic(item.error):''}${item.warnings?.length?' · '+item.warnings.map(diagnostic).join(' '):''}`));history.append(line);}
+    for(const item of response.history){const line=document.createElement('p');uiText(line,"textContent",()=>(`${item.created_at} · ${stateLabel(item.state)}${partial(item.selection)?' · '+coverageText('selected',item.selection):''}${diagnostic(item.error)?' · '+diagnostic(item.error):''}${item.warnings?.length?' · '+item.warnings.map(diagnostic).join(' '):''}`));history.append(line);}
     if(!response.history.length)uiText(history,"textContent",()=>(t("m_6c77004041e5")));
     const container=document.querySelector('#publication-suggestions');container.replaceChildren();
     for(const proposal of response.proposals){
@@ -279,7 +282,7 @@ async function refreshSuggestions(checkReady=false){
     const last=response.history[0];
     // ROLE-SETTINGS-LINK: a bare readiness reason such as «Налаштуйте модель Белетриста» links to the writer's settings.
     if(!activeSuggestion&&last?.state!=='failed'&&!last?.warnings?.length&&!readiness?.ready&&readiness?.reason)showDiagnostic(suggestStatus,readiness.reason,storyId);
-    else uiText(suggestStatus,"textContent",()=>(activeSuggestion?t("m_f39da1dcdc43",{p0:(activeSuggestion.state),p1:(diagnostic(activeSuggestion.error)?' · '+diagnostic(activeSuggestion.error):'')}):
+    else uiText(suggestStatus,"textContent",()=>(activeSuggestion?t("m_f39da1dcdc43",{p0:stateLabel(activeSuggestion.state),p1:(diagnostic(activeSuggestion.error)?' · '+diagnostic(activeSuggestion.error):'')}):
       last?.state==='failed'?t("m_7affa0531b8a",{p0:(diagnostic(last.error))}):last?.warnings?.length?t("m_4e5ea3207ea6",{p0:(last.warnings.map(diagnostic).join(' '))}):readiness?.ready?t("m_e0df58ccf3dd",{p0:(readiness.roles.writer.model)}) :diagnostic(readiness?.reason)||t("m_6e27f6bb226a")));
     clearTimeout(pollTimer);
     if(activeSuggestion&&['queued','running','pause_requested','cancellation_requested'].includes(activeSuggestion.state))pollTimer=setTimeout(()=>void refreshSuggestions(),1500);

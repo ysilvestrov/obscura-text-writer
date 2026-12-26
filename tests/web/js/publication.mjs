@@ -36,7 +36,7 @@ globalThis.confirm=()=>false;
 installDialogFixture(globalThis.document);
 globalThis.FormData=class{append(){}};
 let revision=0,hold=false,release,uploadFailure=false,initialRelease;
-let proposals=[],suggestionBody=null,runCalls=0,lastSave,readinessSelection=null,historyItems=[],refuseRun=false;
+let proposals=[],suggestionBody=null,runCalls=0,lastSave,readinessSelection=null,historyItems=[],activeRuns=[],refuseRun=false;
 let putCalls=0,generateCalls=0,generateBody=null,generateFailure=false,holdGenerate=false,releaseGenerate;
 const initialReady=new Promise(resolve=>initialRelease=resolve);
 let card={title:'',language:'uk',annotation:'',cycle_title:'',publication_date:'',publisher:'',isbn:'',rights:'',source_language:'',cycle_number:null,ai_involvement:null,keywords:[],genres:[],author_ids:[],translator_ids:[],cover_id:null,story_id:'story',revision};
@@ -50,7 +50,7 @@ globalThis.fetch=async(url,options={})=>{
   let data,ok=true;
   if(url.includes('publication-signatures'))data={signatures:[person]};
   else if(url.endsWith('/suggestions/readiness'))data={ready:true,roles:{writer:{model:'fake-writer'}},selection:readinessSelection};
-  else if(url.endsWith('/suggestions'))data={proposals,history:historyItems,active_runs:[]};
+  else if(url.endsWith('/suggestions'))data={proposals,history:historyItems,active_runs:activeRuns};
   else if(url==='/api/runs'){runCalls++;suggestionBody=JSON.parse(options.body);if(refuseRun){ok=false;data={detail:'Відбір сцен змінився; перегляньте його знову'};}else data={id:'run'};}
   else if(url.endsWith('/cover/generate')){
     generateCalls++;generateBody=JSON.parse(options.body);
@@ -253,4 +253,27 @@ setLocale('en');
 assert.equal(nodes['#publication-suggest-status'].textContent,'Suggestion saved with a warning: Edits with broken characters «�» left out: 2. The rest are shown.');
 assert.ok(nodes['#publication-suggestion-history'].children[0].textContent.endsWith(' · Edits with broken characters «�» left out: 2. The rest are shown.'));
 setLocale('uk');
+// R24-LOCALE: run and attempt states are shown as labels in the interface language, never as server codes.
+const stateLabels=[
+  ['queued','У черзі','Queued'],['running','Виконується','In progress'],['pause_requested','Пауза після етапу','Pause after stage'],
+  ['paused','На паузі','Paused'],['cancellation_requested','Скасування запитано; очікуємо виходу клієнта','Cancellation requested; waiting for the client to exit'],
+  ['cancelled','Скасовано','Cancelled'],['completed','Завершено','Completed'],['failed','Помилка','Error'],['interrupted','Перервано','Interrupted'],
+  ['needs_review','Потрібне рішення автора','Author decision required'],['alternative','Збережено альтернативу після конфлікту','Alternative saved after a conflict'],
+];
+const runLine=nodes['#publication-suggest-status'],historyBox=nodes['#publication-suggestion-history'];
+activeRuns=[{id:'run',state:'queued',error:null}];
+await nodes['#publication-suggest'].onclick();
+for(const [code,uk,en] of stateLabels){
+  activeRuns=[{id:'run',state:code,error:null}];
+  historyItems=[{created_at:'t3',state:code,error:null,warnings:[]}];
+  // «Запропонувати» is disabled while a run is active; «Скасувати» re-reads the state.
+  await nodes['#publication-suggest-cancel'].onclick();
+  assert.equal(runLine.textContent,'Запуск: '+uk);
+  assert.equal(historyBox.children[0].textContent,'t3 · '+uk);
+  setLocale('en');
+  assert.equal(runLine.textContent,'Run: '+en);
+  assert.equal(historyBox.children[0].textContent,'t3 · '+en);
+  setLocale('uk');
+}
+activeRuns=[];historyItems=[];
 console.log('publication dirty/async save/CAS/upload/text cover/long book selection passed');
