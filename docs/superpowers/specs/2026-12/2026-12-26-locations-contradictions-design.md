@@ -1,7 +1,7 @@
 # Суперечності у відомостях місця
 
 Дата: 2026-12-26
-Статус: чекає на затвердження
+Статус: затверджено 2026-12-26
 Spec-review: codex/gpt-6.1-sol @ 1653066 (author: claude) — 5 findings: 5 fixed, 0 rejected
 Мокап: [2026-12-26-locations-contradictions-mockup.html](2026-12-26-locations-contradictions-mockup.html) (за ескізом власника; місця й тексти вигадані)
 Вимоги: [LOCATION-ENTRIES](../../../spec-sections/LOCATION-ENTRIES.md), [MEMORY-LOCATIONS](../../../spec-sections/MEMORY-LOCATIONS.md), [SERIES-001](../../../spec-sections/SERIES-001.md)
