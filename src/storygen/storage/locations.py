@@ -444,6 +444,7 @@ def locations_view(repo, story_id: str) -> dict:
     from ..locations import glue_key
     positions={scene.id:scene.position for scene in view.peek_scenes(story_id)}
     titles={scene.id:scene.title for scene in view.peek_scenes(story_id)}
+    from ..location_setting import conflict_sources
     from .location_setting import waiting_scene_ids  # lazy: location_setting imports this module
     from .location_sources import GivenReader
     waiting=waiting_scene_ids(view,story)
@@ -479,6 +480,7 @@ def locations_view(repo, story_id: str) -> dict:
                                         'origin':x.origin,'scene_id':x.scene_id,'scene_title':titles.get(x.scene_id),
                                         'waiting_scene_ids':[id for id in waiting if id==x.scene_id],
                                         'given':sources[x.id],
+                                        'sources':_source_view(conflict_sources(x),positions,titles),
                                         'actions':conflict_actions(x,_conflict_entry(cards,c.id,x.entry_id),positions)}
                                        for x in conflicts[c.id]],
                           'disagreements':disagreements[c.id]}
@@ -544,10 +546,14 @@ def _entry_view(card: StoryLocation, positions: dict[str,int], waiting, titles: 
              'available_from_scene_id':e.available_from_scene_id,'origin':e.origin,
              'waiting_scene_ids':_rereadable(e,waiting),
              'anchor_trashed':anchor_position(e,positions) is None,'given':given[e.id],
-             'sources':[{'scene_id':s.scene_id,'scene_title':titles[s.scene_id],'position':positions[s.scene_id],
-                         'quote':s.quote,'kind':s.kind}
-                        for s in sorted((s for s in e.sources if s.scene_id in positions),key=lambda s:positions[s.scene_id])]}
+             'sources':_source_view(e.sources,positions,titles)}
             for e in _in_order(card.entries,positions)]
+
+
+def _source_view(sources, positions: dict[str,int], titles: dict[str,str]) -> list[dict]:
+    """The active scenes that say a text, in book order, each with its quote and `kind` (prose or plan)."""
+    return [{'scene_id':s.scene_id,'scene_title':titles[s.scene_id],'position':positions[s.scene_id],'quote':s.quote,'kind':s.kind}
+            for s in sorted((s for s in sources if s.scene_id in positions),key=lambda s:positions[s.scene_id])]
 
 
 class EntryRefused(ValueError):

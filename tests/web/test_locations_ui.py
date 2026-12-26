@@ -104,18 +104,23 @@ def test_page_aspects_follow_the_core():
 def test_conflict_actions_have_texts_and_the_read_only_hint_is_gone():
     catalog = json.loads((STATIC / 'i18n.json').read_text(encoding='utf-8'))
     keys = ['locations.conflict.' + name for name in ('keep', 'replace', 'from_scene', 'keep_done', 'replace_done',
-                                                      'from_scene_done', 'existing_scene', 'existing_start', 'new_scene', 'scene_gone',
-                                                      'keep_named', 'replace_named', 'from_scene_named')]
+                                                      'from_scene_done', 'keep_named', 'replace_named', 'from_scene_named',
+                                                      'title_prose', 'title_plan', 'title_file', 'title_book',
+                                                      'title_earlier_book', 'title_import', 'title_gone')]
+    # Every kind of source the page names, with the forms of the author's and of a guessed one.
+    keys += ['locations.source.' + name for name in ('prose', 'plan', 'file', 'book', 'earlier_book', 'author_prose', 'author_plan',
+                                                    'author_file', 'author_book', 'author_earlier_book', 'likely_file',
+                                                    'likely_book', 'likely_earlier_book', 'author', 'import', 'gone')]
     for language in ('uk', 'en'):
-        assert [bool(catalog[language].get(key)) for key in keys] == [True] * 13, language
+        assert [bool(catalog[language].get(key)) for key in keys] == [True] * 32, language
         assert 'locations.conflict.later' not in catalog[language]
     assert catalog['uk']['locations.conflict.keep'] == 'Лишити наявне'
     assert catalog['uk']['locations.conflict.replace'] == 'Замінити'
     assert catalog['uk']['locations.conflict.from_scene'] == 'Змінилось зі сцени'
     assert catalog['en']['locations.conflict.keep'] == 'Keep existing'
     assert catalog['en']['locations.conflict.from_scene'] == 'Changed in the scene'
-    assert catalog['uk']['locations.conflict.scene_gone'] == 'сцену видалено'
-    assert catalog['en']['locations.conflict.scene_gone'] == 'scene deleted'
+    assert catalog['uk']['locations.source.gone'] == 'проза, сцену видалено'
+    assert catalog['en']['locations.source.gone'] == 'prose, scene deleted'
     assert catalog['uk']['locations.conflict.keep_named'] == 'Лишити наявне: {p0} — {p1}'
     panel = (STATIC / 'locations-panel.js').read_text(encoding='utf-8')
     assert 'locations.conflict.later' not in panel

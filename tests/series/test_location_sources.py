@@ -12,7 +12,6 @@ from tests.series.test_series_memory import write_scene_memory
 from tests.series.test_series_prequel_merge import enter, series_with_prequel
 from tests.series.test_series_locations import add, cards_of, first_book, merge, next_book, refresh, write
 
-pytestmark = pytest.mark.req('LOCATION-ENTRIES')
 BOOK = {'kind': 'book', 'title': 'Книга 1', 'likely': False}
 
 
@@ -45,6 +44,7 @@ def with_scene(repo, story, line='Сад'):
     return repo.create_scene(story.id, SceneCreate(title='У саду', beats=f'Локація: {line}', character_ids=[]))
 
 
+@pytest.mark.req('LOCATION-ENTRIES')
 def test_given_is_a_book_or_a_file_and_stays_out_of_old_payloads():
     fields = dict(id='e1', aspect='floor', text='плитка', availability='timeless')
     assert 'given' not in LocationEntry(**fields, origin='imported').model_dump()
@@ -58,6 +58,7 @@ def test_given_is_a_book_or_a_file_and_stays_out_of_old_payloads():
         LocationEntry(**fields, origin='memory', sources=[{'scene_id': 's1', 'quote': 'плитка'}], given={'kind': 'file', 'name': 'а.md'})
 
 
+@pytest.mark.req('LOCATION-ENTRIES')
 def test_a_copied_entry_names_the_first_book_of_the_chain(tmp_path):
     repo, item, first, _ = first_book(tmp_path)
     add(repo, first, 'Дім', ('furniture', 'стіл'))
@@ -71,6 +72,7 @@ def test_a_copied_entry_names_the_first_book_of_the_chain(tmp_path):
         ('стіл', first.id), ('шафа', second.id)]
 
 
+@pytest.mark.req('LOCATION-ENTRIES')
 def test_a_conflict_of_the_snapshot_names_its_book_and_an_accepted_text_keeps_it(tmp_path):
     repo, item, first, _ = first_book(tmp_path)
     add(repo, first, 'Дім', ('floor', 'дошки'))
@@ -86,6 +88,7 @@ def test_a_conflict_of_the_snapshot_names_its_book_and_an_accepted_text_keeps_it
     assert view(repo, second)['Дім']['entries'][0]['origin'] == 'author'
 
 
+@pytest.mark.req('LOCATION-ENTRIES')
 def test_an_imported_file_is_named_on_entries_and_conflicts_and_a_repeat_keeps_the_first(tmp_path):
     repo, item, first, _ = first_book(tmp_path)
     import_file(repo, first, '## Дім\nпокриття: плитка\nмеблі: стіл\n')
@@ -95,6 +98,7 @@ def test_an_imported_file_is_named_on_entries_and_conflicts_and_a_repeat_keeps_t
     assert given(repo, first, 'Дім', 'conflicts') == [('дошки', named('нове.md'))]
 
 
+@pytest.mark.req('LOCATION-ENTRIES')
 def test_the_source_of_an_older_entry_is_worked_out_as_likely_and_never_stored(tmp_path):
     repo, item, first, _ = first_book(tmp_path)
     add(repo, first, 'Дім', ('furniture', 'стіл'), ('furniture', 'шафа'))
@@ -108,6 +112,7 @@ def test_the_source_of_an_older_entry_is_worked_out_as_likely_and_never_stored(t
     assert '"given"' not in ''.join(stored.values())
 
 
+@pytest.mark.req('LOCATION-ENTRIES')
 def test_an_older_entry_of_a_card_merged_in_the_source_still_finds_its_book(tmp_path):
     repo, item, first, _ = first_book(tmp_path)
     add(repo, first, 'Дім', ('general', 'старий'))
@@ -119,6 +124,7 @@ def test_an_older_entry_of_a_card_merged_in_the_source_still_finds_its_book(tmp_
     assert sorted(given(repo, second, 'Дім')) == [('лава', likely), ('старий', likely)]
 
 
+@pytest.mark.req('LOCATION-ENTRIES')
 def test_a_text_two_source_books_hold_names_neither_and_an_unknown_one_has_no_source(tmp_path):
     repo, item, first, prequel, third, _ = series_with_prequel(tmp_path)
     for source in (first, prequel):
@@ -130,6 +136,7 @@ def test_a_text_two_source_books_hold_names_neither_and_an_unknown_one_has_no_so
     assert given(repo, third, 'Дім') == [('стіл', [{'kind': 'book', 'title': None, 'likely': True}]), ('скриня', [])]
 
 
+@pytest.mark.req('LOCATION-ENTRIES')
 def test_a_book_that_is_gone_has_no_title(tmp_path):
     repo, item, first, _ = first_book(tmp_path)
     write(repo, lambda db: places.ensure_locations(db, first.id, [('Дім',)]))
@@ -143,6 +150,7 @@ def outside(repo, story):
     return [path for path, card in view(repo, story).items() if card['outside_plan']]
 
 
+@pytest.mark.req('MEMORY-LOCATIONS')
 def test_inherited_places_no_scene_reaches_are_outside_the_plan(tmp_path):
     repo, item, first, _ = first_book(tmp_path)
     add(repo, first, 'Вокзал', ('ceiling', 'скляна'))
@@ -154,6 +162,7 @@ def test_inherited_places_no_scene_reaches_are_outside_the_plan(tmp_path):
     assert outside(repo, second) == ['Вокзал']   # «Дім» holds a place of a scene
 
 
+@pytest.mark.req('MEMORY-LOCATIONS')
 @pytest.mark.parametrize('change', [
     pytest.param(lambda repo, story: add(repo, story, 'Вокзал', ('furniture', 'лава')), id='an_entry_of_the_author'),
     pytest.param(lambda repo, story: import_file(repo, story, '## Вокзал\nмеблі: лава\n'), id='an_entry_of_a_file'),
@@ -171,6 +180,7 @@ def test_what_keeps_an_inherited_place_in_sight(tmp_path, change):
     assert outside(repo, second) == []
 
 
+@pytest.mark.req('MEMORY-LOCATIONS')
 def test_a_place_only_this_book_has_is_never_outside_the_plan(tmp_path):
     repo, item, first, _ = first_book(tmp_path)
     second = next_book(repo, item)
@@ -179,6 +189,7 @@ def test_a_place_only_this_book_has_is_never_outside_the_plan(tmp_path):
     assert outside(repo, second) == []
 
 
+@pytest.mark.req('LOCATION-ENTRIES')
 def test_given_changes_no_fingerprint(tmp_path):
     repo, item, first, _ = first_book(tmp_path)
     add(repo, first, 'Дім', ('furniture', 'стіл'))

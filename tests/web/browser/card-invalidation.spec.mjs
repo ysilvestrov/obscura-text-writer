@@ -44,7 +44,8 @@ test('a location entry asks too, and «Так» unchecks the scene',async({page,
   await expect(page.locator('#workspace-scene-status')).toContainText('Валідна');
   // MEMORY-LOCATIONS-S12: the locations live on their own page; the workspace shows the outcome on return.
   await page.locator('#workspace-locations').click();
-  const hill=page.locator('#locations-page #story-locations .location-row').filter({has:page.locator('strong',{hasText:/^Пагорб$/})});
+  await page.locator('#locations-page .location-node[data-path="Пагорб"]').click();
+  const hill=page.locator('#locations-page .location-row[data-path="Пагорб"]');
   await hill.locator('details.location-entry-add summary').click();
   const form=hill.locator('details.location-entry-add form');
   await form.getByLabel('Текст відомості').fill('Вітряний пагорб над морем.');
@@ -68,7 +69,8 @@ async function openHillWithEntry(page,request){
   await page.goto(`/stories/${fixture.story_id}?scene=${fixture.scene_id}&material=memory`);
   await expect(page.locator('#workspace-scene-status')).toContainText('Валідна');
   await page.locator('#workspace-locations').click();
-  return page.locator('#locations-page #story-locations .location-row').filter({has:page.locator('strong',{hasText:/^Пагорб$/})});
+  await page.locator('#locations-page .location-node[data-path="Пагорб"]').click();
+  return page.locator('#locations-page .location-row[data-path="Пагорб"]');
 }
 
 async function acceptAndReturn(page){

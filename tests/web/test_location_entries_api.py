@@ -464,7 +464,7 @@ def test_view_shows_only_open_conflicts(tmp_path):
     data = client.get(f'/api/stories/{story.id}/locations').json()
     assert card_of(data, kitchen)['conflicts'] == [{'id': 'c1', 'aspect': 'floor', 'entry_id': 'e001', 'text': 'лінолеум',
                                                     'quote': 'покриття підлоги: лінолеум', 'origin': 'imported',
-                                                    'scene_id': None, 'scene_title': None, 'waiting_scene_ids': [], 'given': [],
+                                                    'scene_id': None, 'scene_title': None, 'waiting_scene_ids': [], 'given': [], 'sources': [],
                                                     'actions': ['keep', 'replace', 'both']}]
 
 

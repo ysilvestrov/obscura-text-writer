@@ -24,7 +24,7 @@ assert.equal(rows[3].targetPath,'Дім');
 assert.deepEqual(rows[1].entries,[{id:'e1',aspect:'general',text:'Тісна.'}]);
 assert.deepEqual([rows[0].entries,rows[0].conflicts,rows[0].disagreements],[[],[],[]]);
 assert.deepEqual(m.mergeTargets(data,'kitchen').map(t=>t.id),['house','pantry','yard'],'only unmerged cards, never itself');
-assert.deepEqual(m.suggestionRows(data),[{a:'house',b:'yard',aPath:'Дім',bPath:'двір'}]);
+assert.deepEqual(m.suggestionRows(data),[{a:'house',b:'yard',aPath:'Дім',bPath:'двір',lost:null}]);
 assert.deepEqual(m.locationRows(undefined),[]);
 assert.deepEqual(m.suggestionRows(undefined),[]);
 // A broken parent chain (a parent that is not in the list) still shows the card at the top level once.
@@ -135,32 +135,89 @@ assert.deepEqual(m.entryAnchor(e('floor','плитка',{availability:'from_scen
 assert.deepEqual(m.entryAnchor(e('floor','плитка',{availability:'from_scene',available_from_scene_id:'s3'}),[]),{kind:'from_scene',label:''});
 console.log('entry anchor ok');
 
-// Open conflicts of a card: the existing entry (text and where it starts) next to the new text, its quote and its scene
-// (title and link; none for a conflict from a file); the actions exactly as the server gives them, also where the page
-// could guess otherwise (c3: a scene with a title but no «from the scene»; c4: none given); disagreements of a merge
-// target as aspect labels.
+// Where a text came from: scenes first, then a book or a file; `likely` for an answer worked out from an equal text.
+const said=(id,position,title,quote,kind='prose')=>({scene_id:id,position,scene_title:title,quote,kind});
+const source=(kind,more={})=>({kind,author:false,likely:false,name:'',label:'',href:'',quote:'',...more});
+assert.deepEqual(m.entrySources({origin:'memory',sources:[said('s1',0,'Ранок','біла підлога'),said('s3',2,'Ніч','','plan')],given:[]},'st 1'),[
+  source('prose',{label:'1. Ранок',href:'/stories/st%201?scene=s1&material=prose',quote:'біла підлога'}),
+  source('plan',{label:'3. Ніч',href:'/stories/st%201?scene=s3&material=plan'})]);
+assert.deepEqual(m.entrySources({origin:'imported',given:[{kind:'book',title:'Перша',likely:true},{kind:'file',name:'місця.md',likely:true}]}),
+  [source('book',{name:'Перша',likely:true}),source('file',{name:'місця.md',likely:true})]);
+assert.deepEqual(m.entrySources({origin:'imported',given:[{kind:'book',title:null,likely:false}]}),[source('earlier_book')]);
+assert.deepEqual(m.entrySources({origin:'author',sources:[said('s1',0,'Ранок','q')]},'x'),
+  [source('prose',{author:true,label:'1. Ранок',href:'/stories/x?scene=s1&material=prose',quote:'q'})]);
+assert.deepEqual([{origin:'author'},{origin:'imported'},{origin:'model'},{origin:'memory',quote:'стара цитата'}].map(item=>m.entrySources(item)),
+  [[source('author',{author:true})],[source('import')],[source('gone')],[source('gone',{quote:'стара цитата'})]]);
+console.log('sources ok');
+
+// Open conflicts of a card: the existing entry, also of another card of the group, next to the new text, both with their
+// sources; the actions exactly as the server gives them.
 const sceneList=[{id:'s1',position:0,title:'Ранок'},{id:'s3',position:2,title:'Ніч'}];
-const conflicted={entries:[e('floor','плитка',{id:'e1'}),e('walls','білі',{id:'e2',availability:'from_scene',available_from_scene_id:'s1'}),
+const conflicted={entries:[e('floor','плитка',{id:'e1'}),
   e('ceiling','низька',{id:'e3',availability:'from_scene',available_from_scene_id:'s9',anchor_trashed:true})],conflicts:[
-  {id:'c1',aspect:'floor',entry_id:'e1',text:'лінолеум',quote:'на лінолеумі',origin:'memory',scene_id:'s3',scene_title:'Ніч',waiting_scene_ids:['s3'],actions:['keep','replace','from_scene']},
-  {id:'c2',aspect:'walls',entry_id:'e2',text:'жовті',quote:'',origin:'imported',scene_id:null,scene_title:null,actions:['keep','replace']},
-  {id:'c3',aspect:'ceiling',entry_id:'e3',text:'висока',quote:'',origin:'model',scene_id:'s3',scene_title:'Ніч',actions:['keep','replace']},
-  {id:'c4',aspect:'floor',entry_id:'gone',text:'бетон',quote:'',origin:'imported',scene_id:null,scene_title:null},
-  {id:'c5',aspect:'walls',entry_id:'e1',text:'сірі',quote:'',origin:'memory',scene_id:'s9',scene_title:null,actions:['keep']}],disagreements:['floor','ceiling']};
-assert.deepEqual(m.conflictRows(conflicted,'uk',sceneList,'st 1'),[
-  {id:'c1',label:'покриття',existing:'плитка',anchor:{kind:'timeless',label:''},text:'лінолеум',quote:'на лінолеумі',
-    sceneTitle:'Ніч',sceneHref:'/stories/st%201?scene=s3&material=prose',waiting:['s3'],actions:['keep','replace','from_scene'],sceneGone:false},
-  {id:'c2',label:'стіни',existing:'білі',anchor:{kind:'from_scene',label:'1. Ранок'},text:'жовті',quote:'',
-    sceneTitle:'',sceneHref:'',waiting:[],actions:['keep','replace'],sceneGone:false},
-  {id:'c3',label:'стеля',existing:'низька',anchor:{kind:'trashed',label:''},text:'висока',quote:'',
-    sceneTitle:'Ніч',sceneHref:'/stories/st%201?scene=s3&material=prose',waiting:[],actions:['keep','replace'],sceneGone:false},
-  {id:'c4',label:'покриття',existing:'',anchor:null,text:'бетон',quote:'',sceneTitle:'',sceneHref:'',waiting:[],actions:[],sceneGone:false},
-  {id:'c5',label:'стіни',existing:'плитка',anchor:{kind:'timeless',label:''},text:'сірі',quote:'',
-    sceneTitle:'',sceneHref:'',waiting:[],actions:['keep'],sceneGone:true}]);
+  {id:'c1',aspect:'floor',entry_id:'e1',text:'лінолеум',quote:'на лінолеумі',origin:'memory',sources:[said('s3',2,'Ніч','на лінолеумі')],waiting_scene_ids:['s3'],actions:['keep','replace','from_scene']},
+  {id:'c2',aspect:'walls',entry_id:'other',text:'жовті',quote:'',origin:'imported',sources:[],given:[],actions:['keep','replace']},
+  {id:'c3',aspect:'ceiling',entry_id:'e3',text:'висока',quote:'',origin:'model',sources:[]},
+  {id:'c4',aspect:'floor',entry_id:'gone',text:'бетон',quote:'',origin:'imported',sources:[]}]};
+const mergedRow={entries:[e('walls','білі',{id:'other',availability:'from_scene',available_from_scene_id:'s1'})]};
+const mine=[source('author',{author:true})];
+assert.deepEqual(m.conflictRows(conflicted,'uk',sceneList,'st',[conflicted,mergedRow]),[
+  {id:'c1',label:'покриття',existing:'плитка',anchor:{kind:'timeless',label:''},existingSources:mine,text:'лінолеум',
+    sources:[source('prose',{label:'3. Ніч',href:'/stories/st?scene=s3&material=prose',quote:'на лінолеумі'})],waiting:['s3'],actions:['keep','replace','from_scene']},
+  {id:'c2',label:'стіни',existing:'білі',anchor:{kind:'from_scene',label:'1. Ранок'},existingSources:mine,text:'жовті',
+    sources:[source('import')],waiting:[],actions:['keep','replace']},
+  {id:'c3',label:'стеля',existing:'низька',anchor:{kind:'trashed',label:''},existingSources:mine,text:'висока',
+    sources:[source('gone')],waiting:[],actions:[]},
+  {id:'c4',label:'покриття',existing:'',anchor:null,existingSources:[],text:'бетон',sources:[source('import')],waiting:[],actions:[]}]);
 assert.deepEqual(m.conflictRows({},'uk',[],'st'),[]);
-assert.deepEqual(m.disagreementLabels(conflicted,'en'),['floor or ground','ceiling']);
-assert.deepEqual(m.disagreementLabels({},'uk'),[]);
 console.log('conflicts ok');
+
+// A merge disagreement: every text with the card it stands on, and the one the last scene gets (or none).
+{
+  const target={path:'Дім',merged:false,entries:[e('floor','плитка',{id:'t'})],disagreements:[{aspect:'floor',current_entry_id:'t',
+    options:[{entry_id:'t',card_id:'a',text:'плитка'},{entry_id:'u',card_id:'b',text:'дошки'}]}]};
+  const other={path:'Хата',merged:true,entries:[e('floor','дошки',{id:'u'})],disagreements:[]};
+  const options=[{text:'плитка',card:'',sources:mine},{text:'дошки',card:'Хата',sources:mine}];
+  assert.deepEqual(m.disagreementRows([target,other],'en'),[{aspect:'floor',label:'floor or ground',current:'плитка',options}]);
+  target.disagreements[0].current_entry_id=null;
+  assert.deepEqual(m.disagreementRows([target,other],'uk'),[{aspect:'floor',label:'покриття',current:null,options}]);
+  assert.deepEqual(m.disagreementRows([other],'uk'),[]);
+  console.log('disagreements ok');
+}
+
+// The tree: places of the book and those of earlier books outside the plan; decisions of a merged card count for its target.
+{
+  const text=value=>({entries:[{id:value,aspect:'general',text:value}]});
+  const book={locations:[
+    card('flat','Квартира',{outside_plan:true}),
+    card('hall','Квартира / коридор',{parent_id:'flat',outside_plan:true,...text('вузька килимова доріжка')}),
+    card('home','Дім'),
+    card('attic','Дім / горище',{parent_id:'home',outside_plan:true}),
+    card('room','Дім / вітальня',{parent_id:'home',...text('піаніно')}),
+    card('salon','Салон',{merged_into:'room',target_path:'Дім / вітальня',conflicts:[{id:'c'}],...text('дзеркало')}),
+    card('shed','Сарай',text('верстак')),
+  ],suggestions:[{a:'home',b:'shed',a_path:'Дім',b_path:'Сарай',lost:'b'},{a:'room',b:'shed',a_path:'Дім / вітальня',b_path:'Сарай',lost:null}]};
+  const names=nodes=>nodes.map(n=>[n.label+(n.context?' ~':''),...names(n.children)]);
+  const tree=options=>{const t=m.placeTree(book,options);return [names(t.book),names(t.outside)]};
+  assert.deepEqual(tree(),[[['Дім',['вітальня']],['Сарай']],[]]);
+  assert.deepEqual(tree({outside:true}),[[['Дім',['вітальня']],['Сарай']],[['Квартира',['коридор']],['Дім / горище']]],
+    'a place outside the plan whose parent is in the book stands under its full path');
+  assert.deepEqual(tree({current:'hall'}),[[['Дім',['вітальня']],['Сарай']],[['Квартира / коридор']]],'the open place is always there');
+  assert.deepEqual(tree({query:' ДОРІЖКА '}),[[],[['Квартира / коридор']]],'a search looks at the hidden ones');
+  assert.deepEqual(tree({query:'дзеркало'}),[[['Дім ~',['вітальня']]],[]],'an entry of a merged card finds its target');
+  assert.deepEqual(tree({waiting:true,current:'home'}),[[['Дім ~',['вітальня']],['Сарай']],[]]);
+  assert.deepEqual(tree({query:'маяк'}),[[],[]]);
+  const whole=m.placeTree(book);
+  assert.deepEqual([whole.waitingCount,whole.outsideCount,whole.book[0].children[0].count,whole.book[1].count],[2,3,1,1]);
+  assert.deepEqual(m.decisions(book,'shed'),{conflicts:0,disagreements:0,lost:[{id:'home',path:'Дім'}],count:1});
+  assert.deepEqual(['room','salon','hall','gone',null].map(id=>m.resolvePlace(book,id)),['room','room','hall','home','home']);
+  assert.equal(m.resolvePlace({locations:[card('only','А',{outside_plan:true})]},null),'only');
+  assert.equal(m.resolvePlace(undefined,'x'),null);
+  assert.deepEqual(m.placeTree(undefined),{book:[],outside:[],waitingCount:0,outsideCount:0});
+  assert.deepEqual(m.locationRows({locations:[card('pier','Пірс',{scenes:[{id:'s1',position:0,title:'Ранок',source:'plan'},{id:'s3',position:2,title:'Ніч',source:'model'}]})]})[0].sceneLinks,
+    [{id:'s1',label:'1. Ранок',material:'plan'},{id:'s3',label:'3. Ніч',material:'prose'}]);
+  console.log('tree ok');
+}
 
 // LOCATION-ENTRIES (§4.1): the count of the «Записати обстановку сцен (N)» button and the exact request of the run.
 assert.equal(m.waitingScenes({waiting_scenes:3}),3);
