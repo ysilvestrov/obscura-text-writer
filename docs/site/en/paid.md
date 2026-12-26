@@ -1,6 +1,6 @@
 # Paid version
 
-For series authors whose readers keep catching continuity slips: Obscura remembers your whole series — who knows what and since when — and every word stays yours.
+For series authors whose readers keep catching continuity slips: Obscura remembers your whole series — who met whom, what happened and when, with the quote from your own book — and every word stays yours.
 
 A paid version of Obscura Text Writer is in preparation. It gives what the source-code version gives, as an ordinary Microsoft Store installation:
 

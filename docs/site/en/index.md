@@ -1,6 +1,6 @@
 # Keep your book series consistent
 
-Somewhere between scene four and book three a boat changes colour, a cousin becomes a sister, and a heroine knows a secret two chapters before she hears it. Obscura is a Windows app that keeps the memory of your book: who is who, who knows what, and what happened where. It looks for places where a scene contradicts what came before. You write the prose yourself or together with AI.
+Somewhere between scene four and book three a boat changes colour, a cousin becomes a sister, and a heroine knows a secret two chapters before she hears it. Obscura is a Windows app that keeps the memory of your book: who is who, who met whom, and what happened where. It looks for places where a scene contradicts what came before. You write the prose yourself or together with AI.
 
 - [I already have books](manuscript-import.md)
 - [I am starting a new book](first-story.md)
