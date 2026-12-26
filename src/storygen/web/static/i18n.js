@@ -99,7 +99,7 @@ function elements(text,element,{strict,span=Infinity}){
     let candidate=fragments[start],end=start+1,translated=element(candidate);
     while(translated===null&&end<fragments.length&&end-start<span){
       candidate+='; '+fragments[end++];
-      if(candidate.length>elementLimit)break;
+      if([...candidate].length>elementLimit)break; // characters, as in Python, not UTF-16 units
       translated=element(candidate);
     }
     if(translated!==null){result.push(translated);known=true;start=end}

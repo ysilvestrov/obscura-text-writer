@@ -19,10 +19,15 @@ JS = Path(__file__).parent / 'js'
 SAMPLES = json.loads((JS / 'composed_texts.json').read_text(encoding='utf8'))
 TEN_TITLES = '; '.join(f'Сцена {n} «{"а; " * 11}к» не має арки зі структури книги' for n in range(1, 11))
 TEN_TITLES_EN = '; '.join(f'Scene {n} “{"а; " * 11}к” has no arc from the book structure' for n in range(1, 11))
+MOON = '🌙' * 199  # one character here, two units of a JavaScript string
+MOONS = (f'Сцена 2 «{MOON}» з частини «{MOON}» стоїть після сцена 1 «{MOON}» з частини «{MOON}; x»: частини мають іти по черзі; '
+         'Сцена 3 «Бал» не має арки зі структури книги')
+MOONS_EN = (f'Scene 2 “{MOON}” of part “{MOON}” comes after scene 1 “{MOON}” of part “{MOON}; x”: parts must go in order; '
+            'Scene 3 “Бал” has no arc from the book structure')
 
 
 @pytest.mark.req('R24-MESSAGES')
-@pytest.mark.parametrize('text,english', [*SAMPLES, (TEN_TITLES, TEN_TITLES_EN)])
+@pytest.mark.parametrize('text,english', [*SAMPLES, (TEN_TITLES, TEN_TITLES_EN), (MOONS, MOONS_EN)])
 def test_composed_text_is_translated_whole(text, english):
     assert diagnostic(text, 'en') == english
     assert diagnostic(text, 'uk') == text
@@ -35,10 +40,11 @@ def test_browser_translates_the_same_samples():
 
 
 @pytest.mark.req('R24-MESSAGES')
-@pytest.mark.parametrize('start', ['Оцінювання не підтверджене: ', 'Помилка пам’яті: ', '3 порушення: ', 'Сцена 1 «'])
-def test_a_long_text_of_separators_stays_as_it_is(start):
-    text = start + 'x; ' * 1950
-    assert diagnostic(text, 'en').endswith('x; ' * 1950)
+@pytest.mark.parametrize('start,english', [
+    ('Оцінювання не підтверджене: ', 'The evaluation is not confirmed: '), ('Помилка пам’яті: ', 'Memory error: '),
+    ('3 порушення: ', '3 порушення: '), ('Сцена 1 «', 'Сцена 1 «')])
+def test_a_long_text_of_separators_stays_as_it_is(start, english):
+    assert diagnostic(start + 'x; ' * 1950, 'en') == english + 'x; ' * 1950
 
 
 class Strict(BaseModel):
