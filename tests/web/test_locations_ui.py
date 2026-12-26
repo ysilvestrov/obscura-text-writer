@@ -101,27 +101,29 @@ def test_page_aspects_follow_the_core():
 
 
 @pytest.mark.req('LOCATION-ENTRIES')
-def test_conflict_actions_have_texts_and_the_read_only_hint_is_gone():
+def test_the_contradiction_block_has_its_texts_in_both_languages():
     catalog = json.loads((STATIC / 'i18n.json').read_text(encoding='utf-8'))
-    keys = ['locations.conflict.' + name for name in ('keep', 'replace', 'from_scene', 'keep_done', 'replace_done',
-                                                      'from_scene_done', 'keep_named', 'replace_named', 'from_scene_named',
-                                                      'title_prose', 'title_plan', 'title_file', 'title_book',
-                                                      'title_earlier_book', 'title_import', 'title_gone')]
+    acts = ('choose', 'merge', 'since', 'both', 'close', 'open', 'mark')
+    keys = ['locations.clash.' + name for name in (*acts, *(name + '_done' for name in acts), 'title', 'choose_named', 'open_named',
+                                                   'mark_named', 'mark_target', 'mark_do')]
+    keys += ['locations.force.' + name for name in ('chosen', 'merged', 'held', 'none', 'until', 'between')]
     # Every kind of source the page names, with the forms of the author's and of a guessed one.
-    keys += ['locations.source.' + name for name in ('prose', 'plan', 'file', 'book', 'earlier_book', 'author_prose', 'author_plan',
-                                                    'author_file', 'author_book', 'author_earlier_book', 'likely_file',
-                                                    'likely_book', 'likely_earlier_book', 'author', 'import', 'gone')]
+    keys += ['locations.source.' + name for name in ('prose', 'prose_book', 'plan', 'file', 'book', 'earlier_book', 'author_prose',
+                                                    'author_plan', 'author_file', 'author_book', 'author_earlier_book', 'likely_file',
+                                                    'likely_book', 'likely_earlier_book', 'author', 'import', 'gone', 'written', 'imported')]
     for language in ('uk', 'en'):
-        assert [bool(catalog[language].get(key)) for key in keys] == [True] * 32, language
-        assert 'locations.conflict.later' not in catalog[language]
-    assert catalog['uk']['locations.conflict.keep'] == 'Лишити наявне'
-    assert catalog['uk']['locations.conflict.replace'] == 'Замінити'
-    assert catalog['uk']['locations.conflict.from_scene'] == 'Змінилось зі сцени'
-    assert catalog['en']['locations.conflict.keep'] == 'Keep existing'
-    assert catalog['en']['locations.conflict.from_scene'] == 'Changed in the scene'
-    assert catalog['uk']['locations.source.gone'] == 'проза, сцену видалено'
-    assert catalog['en']['locations.source.gone'] == 'prose, scene deleted'
-    assert catalog['uk']['locations.conflict.keep_named'] == 'Лишити наявне: {p0} — {p1}'
-    panel = (STATIC / 'locations-panel.js').read_text(encoding='utf-8')
-    assert 'locations.conflict.later' not in panel
-    assert '/conflicts/' in panel
+        assert [key for key in keys if not catalog[language].get(key)] == [], language
+        assert [key for key in catalog[language] if key.startswith('locations.conflict.')] == ['locations.conflict.both_text']
+    assert [catalog['uk']['locations.clash.' + name] for name in ('title', 'choose', 'merge', 'since', 'both', 'open', 'mark')] == [
+        'Суперечність', 'Обрати', 'Злити відомості', 'Змінилося від сцени {p0}', 'Не суперечать', 'Змінити вибір', 'Суперечить іншій…']
+    assert [catalog['uk']['locations.force.' + name] for name in ('chosen', 'merged')] == ['не діє: обрано іншу', 'не діє: злито']
+
+
+@pytest.mark.req('LOCATION-ENTRIES')
+def test_refusals_of_the_contradictions_api_match_the_catalog():
+    from storygen.storage import location_contradictions
+    from storygen.web.localization import translate
+    source = Path(location_contradictions.__file__).read_text(encoding='utf-8')
+    for key in ('not_now', 'two', 'aspect', 'trashed'):
+        assert translate('locations.error.contradiction_' + key, 'uk') in source, key
+    assert translate('locations.error.contradiction_missing', 'uk') == location_contradictions.GONE

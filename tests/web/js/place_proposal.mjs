@@ -47,7 +47,9 @@ const effect=(row,action)=>{choose(selection,row.id,action);return m.conflictEff
 // `pc1` is said after the start of the text it differs from, `pc2` before it, `pc3` differs from a text of the whole book.
 assert.deepEqual(['later','from_scene','replace','both','keep','none'].map(action=>effect(pc1,action)),[['effect_later',['плитка']],
   ['effect_from_scene',['S3','килим','плитка']],['effect_replace',['плитка','килим','S2']],['effect_both',['плитка; килим','S2']],
-  ['effect_keep',[]],['effect_none',[]]]);
+  ['effect_keep',['плитка','S2']],['effect_none',[]]]);
+// A text that stays takes the earlier start of the two as well.
+assert.deepEqual([effect(pc2,'keep'),effect(pc3,'keep')],[['effect_keep',['дошки','S1']],['effect_keep_start',['дерево']]]);
 assert.deepEqual(['from_scene','replace','both'].map(action=>effect(pc2,action)),[['effect_from_scene_earlier',['S1','килим','S2','дошки']],
   ['effect_replace',['дошки','килим','S1']],['effect_both',['дошки; килим','S1']]]);
 assert.deepEqual(['replace','both'].map(action=>effect(pc3,action)),[['effect_replace_start',['дерево','килим']],

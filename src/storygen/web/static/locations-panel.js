@@ -4,23 +4,23 @@
 // the author merges look-alikes, splits them back, hides a suggestion, adds, edits and deletes the setting entries of a
 // card for the planner and the writer (LOCATION-ENTRIES), removes a place a model gave a scene (R-51) and glues a name the
 // parse cut into one (MEMORY-LOCATIONS-S11). Every change is CAS on the story revision; a refused save keeps the typed entry.
-import {t,msg,uiText,uiAttr,diagnostic,getLocale} from './i18n.js';
+import {t,msg,uiText,uiAttr,diagnostic,formatDay,getLocale} from './i18n.js';
 import {api,json,notice} from './api.js';
 import {confirmDialog} from './dialogs.js';
 import {showDiagnostic} from './role-settings-link.js';
 import {offerInvalidation} from './link-invalidation.js';
 import {returnLink} from './workspace-links.js';
 import {installCharacterExtract} from './character-extract.js';
-import {ASPECTS,aspectLabel,bothText,conflictRows,decisions,disagreementRows,entryAnchor,entryBody,entryDraft,entryGroups,entrySources,
-  glueOptions,glueRows,hasDrafts,liveDrafts,locationRows,mergeTargets,nestedNames,placeGroup,placeTree,rereadScenes,resolvePlace,sameValues,
-  settingRunRequest,suggestionRows,unusedText,waitingLabels,waitingScenes} from './locations.js';
+import {ASPECTS,CONFLICT_ACTIONS,aspectLabel,carriedRecords,clashRows,decisions,disagreementRows,entryBody,entryDraft,entryForce,entryGroups,
+  entrySources,glueOptions,glueRows,hasDrafts,liveDrafts,locationRows,mergeTargets,nestedNames,placeGroup,placeTree,rereadScenes,resolvePlace,
+  rivals,sameValues,settingRunRequest,suggestionRows,unusedText,waitingLabels,waitingScenes} from './locations.js';
 
 const page=document.querySelector('#locations-page');
 const storyId=page?.dataset.storyId||null;
-let data=null,choosing=null,gluing=null,busy=false;
+let data=null,choosing=null,gluing=null,marking=null,busy=false;
 let epoch=0;  // bumped by every change: a list read before it is stale and dropped
 const drafts=new Map();  // '<card>/<entry>' or '<card>/new' -> typed entry values not saved yet (entryDraft shape)
-const joining=new Set();  // '<card>/conflict/<conflict>' and '<card>/settle/<aspect>': the open forms of a joined text
+const joining=new Set();  // '<card>/clash/<conflict or record>' and '<card>/settle/<aspect>': the open forms of a joined text
 const editing=new Set();  // '<card>/<entry>': entries whose edit form is open
 const adding=new Set();  // card ids whose «Add an entry» form the author opened
 let scenes=[];  // active scenes of the story, for «from scene N» and the scene picker
@@ -115,11 +115,6 @@ function entryForm(row,entry){
   return form;
 }
 
-// «Accept both»: one line the author may edit before it becomes the text of the existing entry.
-function bothForm(row,conflict,label){
-  return joinedForm(`${row.id}/conflict/${conflict.id}`,{card:row.id,conflict:conflict.id},bothText(data,conflict),label,null,
-    (text,close)=>resolveConflict(row,conflict,'both',{text},close));
-}
 // The one text of two or more, prefilled with them joined. `about` names the draft, `note` tells what the text will do.
 function joinedForm(key,about,joined,label,note,save){
   const form=node('form',null,'location-entry-form location-both-form');
@@ -146,18 +141,17 @@ function joinedForm(key,about,joined,label,note,save){
   return form;
 }
 
-// Where an entry is available from.
-function sinceText(anchor){
-  if(anchor.kind==='from_scene')return anchor.label?t('locations.since.from_scene',{p0:anchor.label}):t('locations.entry.from_scene');
-  return t(anchor.kind==='trashed'?'locations.entry.trashed':'locations.since.timeless');
-}
+const forceText=force=>t(force.key,{p0:force.p0,p1:force.p1});
+const bookOf=()=>({title:data.story_title,dates:data.prose_dates||{}});
 
 // One source in words: a scene is a link to its prose or plan, with the quote after it.
 function sourceNode(source){
   const line=node('span',null,'location-source');line.dataset.kind=source.kind;
   const key='locations.source.'+(source.kind==='author'?'':source.author?'author_':source.likely?'likely_':'')+source.kind;
-  line.append(node('span',()=>t(key,{p0:source.name})));
+  const named=source.kind==='prose'&&source.name&&!source.author;  // the author's own text names only the scene it rests on
+  line.append(node('span',()=>t(named?'locations.source.prose_book':key,{p0:source.name})));
   if(source.href){const link=node('a',()=>source.label);link.href=source.href;line.append(document.createTextNode(' '),link)}
+  if(source.day)line.append(node('span',()=>t(source.kind==='file'?'locations.source.imported':'locations.source.written',{p0:formatDay(source.day)})));
   if(source.quote){const quote=node('q',()=>source.quote);line.append(document.createTextNode(' · '),quote)}
   return line;
 }
@@ -196,28 +190,40 @@ function decisionBox(className,title,writer,sides){
 }
 const writerGets=text=>()=>text==null?t('locations.writer_none'):t('locations.writer_gets',{p0:text});
 
-function conflictBox(row,conflict,group){
-  const rowOf=()=>conflictRows(row,getLocale(),scenes,storyId,group).find(c=>c.id===conflict.id);
-  const key=`${row.id}/conflict/${conflict.id}`,found=rowOf();
-  const reaches=found.anchor&&found.anchor.kind!=='trashed';
-  const item=decisionBox('location-conflict-item',()=>t('locations.conflict.title_'+found.sources[0].kind,{p0:rowOf().label}),
-    writerGets(reaches?found.existing:null),
-    [{text:found.existing,sources:found.existingSources,note:found.anchor?()=>sinceText(found.anchor):null},{text:found.text,sources:found.sources}]);
-  item.dataset.conflict=conflict.id;
-  if(found.waiting.length){const line=node('p');waitingMark(line,found.waiting);line.firstChild.remove();item.append(line)}
-  // Every button names the conflict it settles, as the buttons of an entry do.
-  const actions=node('div',null,'actions');
-  // Only the actions the server offers for this conflict (design §6): a refused one never shows as a button.
-  for(const action of found.actions){
-    const act=keyed(button(()=>t('locations.conflict.'+action),()=>{
-      if(action!=='both'){void resolveConflict(row,conflict,action);return}
-      joining.add(key);nextFocus=`${key}/text`;draw();
-    }),`${key}/${action}`);
-    uiAttr(act,'aria-label',()=>{const c=rowOf();return t(`locations.conflict.${action}_named`,{p0:c.label,p1:c.text})});
-    actions.append(act);
+// Two texts of one aspect that contradict each other: where each came from and applies now, «Choose» by each, then the
+// other decisions the server offers. Every button names the text or the aspect it is about.
+function clashBox(found,group){
+  const key=`${found.card}/clash/${found.id}`,owner=group.find(row=>row.id===found.card);
+  const label=()=>aspectLabel(found.aspect,getLocale());
+  const box=node('section',null,'location-clash');box.dataset.clash=found.id;box.append(node('h4',()=>t('locations.clash.title')));
+  const act=(name,render,named,onclick,primary=false)=>{
+    const control=keyed(button(render,onclick,primary),`${key}/${name}`);uiAttr(control,'aria-label',named);return control;
+  };
+  found.sides.forEach((side,index)=>{
+    const part=node('div',null,'location-clash-side'),body=node('div');
+    body.append(node('b',()=>side.text),sourcesNode(side.sources));
+    const force=node('p',null,'hint location-side-note');force.append(node('span',()=>forceText(side.force)));
+    if(side.card)force.append(document.createTextNode(' · '),node('span',()=>t('locations.from_merged',{p0:side.card})));
+    body.append(force);part.append(body);
+    if(side.pick)part.append(act('choose/'+index,()=>t('locations.clash.choose'),()=>t('locations.clash.choose_named',{p0:side.text}),
+      ()=>decide(owner,found,'choose',{side}),true));
+    box.append(part);
+  });
+  if(found.waiting.length){const line=node('p');waitingMark(line,found.waiting);line.firstChild.remove();box.append(line)}
+  if(joining.has(key)&&found.actions.includes('merge')){
+    box.append(joinedForm(key,{card:found.card,clash:found.id},found.joined,label,null,(text,close)=>decide(owner,found,'merge',{text},close)));
+    return box;
   }
-  item.append(joining.has(key)&&found.actions.includes('both')?bothForm(row,conflict,()=>rowOf().label):actions);
-  return item;
+  const actions=node('div',null,'actions');
+  for(const action of found.actions){
+    const text=()=>t('locations.clash.'+action,{p0:found.since});
+    actions.append(act(action,text,()=>`${text()}: ${label()} — ${found.sides.map(side=>side.text).join(' / ')}`,()=>{
+      if(action!=='merge'){void decide(owner,found,action);return}
+      joining.add(key);nextFocus=`${key}/text`;draw();
+    }));
+  }
+  if(actions.children.length)box.append(actions);
+  return box;
 }
 
 // Merged cards that say different things of one aspect: the author gives the writer one text for all of them — one of the
@@ -252,7 +258,6 @@ function disagreementBox(group,found){
 
 function decisionsBlock(group){
   const wrap=node('div',null,'location-conflicts'),[row]=group;
-  for(const owner of group)for(const conflict of owner.conflicts)wrap.append(conflictBox(owner,conflict,group));
   for(const found of disagreementRows(group,getLocale(),storyId,scenes))wrap.append(disagreementBox(group,found));
   for(const other of decisions(data,row.id).lost){
     const item=node('section',null,'location-decision location-lost');
@@ -266,39 +271,68 @@ function decisionsBlock(group){
 
 // LOCATION-ENTRIES: one entry with its source, where it applies from and its two buttons. Entry text comes as text, never
 // as HTML. An entry of a card merged here says so and is changed on its own card.
-function entryItem(owner,entry,unused=false){
+function entryItem(owner,entry,group,unused=false){
   const key=`${owner.id}/${entry.id}`;
   if(editing.has(key))return entryForm(owner,entry);
   const item=node('div',null,'location-entry');item.dataset.entry=entry.id;
   if(entry.anchor_trashed)item.dataset.trashed='true';
   const body=node('div',null,'location-entry-body'),since=node('p',null,'hint location-entry-since');
-  since.append(node('span',()=>sinceText(entryAnchor(entry,scenes))));
+  since.append(node('span',()=>forceText(entryForce(entry,scenes))));
+  if(entry.state?.gone)item.classList.add('is-unused');
   if(owner.merged)since.append(document.createTextNode(' · '),node('span',()=>t('locations.from_merged',{p0:owner.path})));
   if(unused){item.classList.add('is-unused');since.append(document.createTextNode(' · '),node('span',()=>t('locations.settle.unused')))}
   waitingMark(since,entry.waiting_scene_ids);
-  body.append(node('p',()=>entry.text,'location-entry-text'),sourcesNode(entrySources(entry,storyId)),since);
+  body.append(node('p',()=>entry.text,'location-entry-text'),sourcesNode(entrySources(entry,storyId,bookOf())),since);
   // Every entry has the same two buttons: their names say which entry they act on.
   const edit=keyed(button(()=>t('locations.entry.edit'),()=>{editing.add(key);nextFocus=`${key}/text`;draw()}),'edit/'+key);
   uiAttr(edit,'aria-label',()=>t('locations.entry.edit_named',{p0:entry.text}));
   const remove=keyed(button(()=>t('locations.entry.delete'),()=>deleteEntry(owner,entry)),'delete/'+key);
   uiAttr(remove,'aria-label',()=>t('locations.entry.delete_named',{p0:entry.text}));
   edit.className='quiet';remove.className='quiet location-dim';
-  const actions=node('div',null,'actions');actions.append(edit,remove);
-  item.append(body,actions);return item;
+  const actions=node('div',null,'actions'),others=rivals(group,entry);
+  for(const record of carriedRecords(group,entry)){
+    const again=keyed(button(()=>t('locations.clash.open'),()=>change(`/${record.card}/contradictions/${record.id}/resolve`,'POST',{action:'open'},
+      'locations.clash.open_done',{ids:[owner.id],names:[owner.path]},()=>{nextFocus=`${record.card}/clash/${record.id}/choose/0`})),`open/${record.id}`);
+    uiAttr(again,'aria-label',()=>t('locations.clash.open_named',{p0:entry.text,p1:record.other}));again.className='quiet';actions.append(again);
+  }
+  if(others.length&&marking!==key){
+    const mark=keyed(button(()=>t('locations.clash.mark'),()=>{marking=key;nextFocus='mark-target';draw()}),'mark/'+key);
+    uiAttr(mark,'aria-label',()=>t('locations.clash.mark_named',{p0:entry.text}));mark.className='quiet';actions.append(mark);
+  }
+  actions.append(edit,remove);item.append(body,actions);
+  if(others.length&&marking===key)item.append(markChooser(owner,entry,others,key));
+  return item;
+}
+
+// «Contradicts another…»: the other entry of the aspect; the pair then stands in its own block.
+function markChooser(owner,entry,others,key){
+  const wrap=node('div',null,'actions location-mark'),select=keyed(document.createElement('select'),'mark-target');
+  uiAttr(select,'aria-label',()=>t('locations.clash.mark_target',{p0:entry.text}));
+  for(const other of others){const o=node('option',()=>other.text);o.value=other.id;select.append(o)}
+  wrap.append(select,button(()=>t('locations.clash.mark_do'),()=>change(`/${owner.id}/contradictions`,'POST',{entry_ids:[entry.id,select.value]},
+    'locations.clash.mark_done',{ids:[owner.id],names:[owner.path]},()=>{marking=null;nextFocus='heading'}),true),
+    button(()=>t('locations.cancel'),()=>{marking=null;nextFocus='mark/'+key;draw()}));
+  return wrap;
 }
 
 // The entries of a place by aspect: those of its card and of the cards merged into it.
 function entriesBlock(group){
   const wrap=node('div',null,'location-entries');
   const owners=new Map(group.flatMap(row=>row.entries.map(entry=>[entry.id,row])));
-  const groups=entryGroups({entries:group.flatMap(row=>row.entries)},getLocale());
+  const clashes=clashRows(group,getLocale(),scenes,storyId,bookOf()),inBlock=new Set(clashes.flatMap(found=>found.sides.map(side=>side.id)));
+  const groups=entryGroups({entries:group.flatMap(row=>row.entries)},getLocale(),clashes.map(found=>found.aspect));
   if(!groups.length){
     const none=node('div',null,'location-entries-none');
     none.append(node('p',()=>t('locations.entries_none')),node('p',()=>t('locations.entries_none_hint')));wrap.append(none);
   }
   for(const {aspect,entries} of groups){
     const part=node('div',null,'location-entry-group');part.dataset.aspect=aspect;
-    const list=node('div');for(const entry of entries)list.append(entryItem(owners.get(entry.id),entry,unusedText(group,owners.get(entry.id),entry)));
+    const list=node('div'),show=entry=>list.append(entryItem(owners.get(entry.id),entry,group,unusedText(group,owners.get(entry.id),entry)));
+    for(const found of clashes)if(found.aspect===aspect)list.append(clashBox(found,group));
+    // An entry in a block is not listed again, unless its edit form is open; the ones a decision took out stand last.
+    const rest=entries.filter(entry=>!inBlock.has(entry.id)||editing.has(`${owners.get(entry.id).id}/${entry.id}`));
+    for(const entry of rest)if(!entry.state?.gone)show(entry);
+    for(const entry of rest)if(entry.state?.gone)show(entry);
     part.append(node('h3',()=>aspectLabel(aspect,getLocale())),list);wrap.append(part);
   }
   return wrap;
@@ -571,10 +605,14 @@ async function saveEntry(row,entry,key,body){
     ()=>{drafts.delete(key);editing.delete(key);if(!entry)adding.delete(row.id);nextFocus=entry?'edit/'+key:'add/'+row.id});
 }
 
-// LOCATION-ENTRIES: the author settles an open conflict (keep, replace, both, from the scene); same CAS change and offer of the
-// dependent scenes as for an entry.
-async function resolveConflict(row,conflict,action,more={},saved=null){
-  await change(`/${row.id}/conflicts/${conflict.id}/resolve`,'POST',{action,...more},`locations.conflict.${action}_done`,{ids:[row.id],names:[row.path]},saved);
+// LOCATION-ENTRIES: the author decides on a contradiction, or on a conflict in the words of its own API; the same CAS change
+// and offer of the dependent scenes as for an entry.
+async function decide(row,found,action,{side=null,text}={},saved=null){
+  const conflict=found.kind==='conflict',body={action:conflict?(side?side.pick:CONFLICT_ACTIONS[action]):action};
+  if(text!==undefined)body.text=text;
+  if(!conflict&&side)body.entry_id=side.id;
+  await change(`/${row.id}/${conflict?'conflicts':'contradictions'}/${found.id}/resolve`,'POST',body,`locations.clash.${action}_done`,
+    {ids:[row.id],names:[row.path]},saved);
 }
 
 async function deleteEntry(row,entry){

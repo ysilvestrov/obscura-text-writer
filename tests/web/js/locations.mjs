@@ -94,13 +94,17 @@ console.log('page ok');
   assert.equal(m.entryDraft('a',{...saved,text:'одна  лінія\tз табом'}).text,'одна  лінія\tз табом','a one-line text is left as it is');
   assert.deepEqual(m.entryDraft('a',{...saved,availability:'from_scene',available_from_scene_id:'s3'}),
     {card:'a',entry:'e1',aspect:'floor',text:'плитка',availability:'from_scene',scene:'s3'});
-  const pair={id:'c1',entry_id:'e9',text:'трава',actions:['keep','replace','both']};
-  const group={locations:[{id:'a',entries:[],conflicts:[pair]},{id:'b',merged_into:'a',entries:[{id:'e9',text:'гравій'}],conflicts:[]}]};
-  assert.equal(m.bothText(group,pair),'гравій; трава');
-  const both=text=>new Map([['a/conflict/c1',{card:'a',conflict:'c1',text}]]);
-  assert.deepEqual([m.liveDrafts(both('гравій і трава'),group).size,m.liveDrafts(both('гравій; трава'),group).size],[1,0]);
-  const settled={locations:[{id:'a',entries:[],conflicts:[]}]};
-  assert.equal(m.liveDrafts(both('гравій і трава'),settled).size,0);
+  const pair={id:'c1',aspect:'floor',entry_id:'e9',text:'трава',actions:['keep','replace','both']};
+  const gravel={id:'e9',aspect:'floor',text:'гравій',availability:'timeless',available_from_scene_id:null};
+  const group={locations:[card('a','А',{conflicts:[pair]}),card('b','Б',{merged_into:'a',entries:[gravel]})]};
+  const joined=text=>new Map([['a/clash/c1',{card:'a',clash:'c1',text}]]);
+  assert.deepEqual([m.liveDrafts(joined('гравій і трава'),group).size,m.liveDrafts(joined('гравій; трава'),group).size],[1,0]);
+  assert.equal(m.liveDrafts(joined('гравій і трава'),{locations:[card('a','А')]}).size,0);
+  // The text joined before the author changed the choice is what the form starts from.
+  const record={id:'c1',aspect:'furniture',older_id:'e9',newer_id:'e8',decision:'open',merged_text:'два столи',since_scene_id:null,actions:['choose','merge']};
+  const asked=decision=>({locations:[card('a','А',{contradictions:[{...record,decision}],entries:[{...gravel},{...gravel,id:'e8'}]})]});
+  assert.deepEqual([m.liveDrafts(joined('стіл'),asked('open')).size,m.liveDrafts(joined('два столи'),asked('open')).size,
+    m.liveDrafts(joined('стіл'),asked('chosen')).size],[1,0,0]);
   console.log('drafts ok');
 }
 
@@ -146,31 +150,71 @@ assert.deepEqual(m.entrySources({origin:'imported',given:[{kind:'book',title:'П
 assert.deepEqual(m.entrySources({origin:'imported',given:[{kind:'book',title:null,likely:false}]}),[source('earlier_book')]);
 assert.deepEqual(m.entrySources({origin:'author',sources:[said('s1',0,'Ранок','q')]},'x'),
   [source('prose',{author:true,label:'1. Ранок',href:'/stories/x?scene=s1&material=prose',quote:'q'})]);
+// With the book given, prose is named by the book and dated, a plan is not; a file has the day of its import.
+assert.deepEqual(m.entrySources({origin:'memory',sources:[said('s1',0,'Ранок','q'),said('s3',2,'Ніч','','plan')],
+  given:[{kind:'file',name:'місця.md',likely:false,at:'2026-12-20T10:00:00+00:00'}]},'st',{title:'Чайки',dates:{s1:'2026-12-22T10:00:00+00:00'}}),[
+  source('prose',{name:'Чайки',day:'2026-12-22T10:00:00+00:00',label:'1. Ранок',href:'/stories/st?scene=s1&material=prose',quote:'q'}),
+  source('plan',{label:'3. Ніч',href:'/stories/st?scene=s3&material=plan'}),
+  source('file',{name:'місця.md',day:'2026-12-20T10:00:00+00:00'})]);
 assert.deepEqual([{origin:'author'},{origin:'imported'},{origin:'model'},{origin:'memory',quote:'стара цитата'}].map(item=>m.entrySources(item)),
   [[source('author',{author:true})],[source('import')],[source('gone')],[source('gone',{quote:'стара цитата'})]]);
 console.log('sources ok');
 
-// Open conflicts of a card: the existing entry, also of another card of the group, next to the new text, both with their
-// sources; the actions exactly as the server gives them.
+// Where an entry applies, with what the decisions change for it.
 const sceneList=[{id:'s1',position:0,title:'Ранок'},{id:'s3',position:2,title:'Ніч'}];
-const conflicted={entries:[e('floor','плитка',{id:'e1'}),
-  e('ceiling','низька',{id:'e3',availability:'from_scene',available_from_scene_id:'s9',anchor_trashed:true})],conflicts:[
-  {id:'c1',aspect:'floor',entry_id:'e1',text:'лінолеум',quote:'на лінолеумі',origin:'memory',sources:[said('s3',2,'Ніч','на лінолеумі')],waiting_scene_ids:['s3'],actions:['keep','replace','from_scene']},
-  {id:'c2',aspect:'walls',entry_id:'other',text:'жовті',quote:'',origin:'imported',sources:[],given:[],actions:['keep','replace']},
-  {id:'c3',aspect:'ceiling',entry_id:'e3',text:'висока',quote:'',origin:'model',sources:[]},
-  {id:'c4',aspect:'floor',entry_id:'gone',text:'бетон',quote:'',origin:'imported',sources:[]}]};
-const mergedRow={entries:[e('walls','білі',{id:'other',availability:'from_scene',available_from_scene_id:'s1'})]};
+{
+  const state=(extra={})=>({gone:null,held:false,from_scene_id:null,until_scene_id:null,...extra});
+  const from={availability:'from_scene',available_from_scene_id:'s3'};
+  const force=extra=>{const f=m.entryForce(e('floor','плитка',extra),sceneList);return [f.key.replace('locations.',''),f.p0,f.p1]};
+  assert.deepEqual([force(),force(from),force({...from,available_from_scene_id:'s9',anchor_trashed:true}),
+    force({...from,state:state()}),force({state:state({until_scene_id:'s3'})}),force({state:state({until_scene_id:'s1'})}),
+    force({...from,available_from_scene_id:'s1',state:state({from_scene_id:'s1',until_scene_id:'s3'})}),
+    force({...from,state:state({from_scene_id:'s3',held:true})}),force({state:state({gone:'chosen'})}),force({state:state({gone:'merged'})})],
+  [['since.timeless','',''],['since.from_scene','3. Ніч',''],['entry.trashed','',''],
+    ['since.timeless','',''],['force.until','3. Ніч',''],['force.none','',''],
+    ['force.between','1. Ранок','3. Ніч'],
+    ['force.held','',''],['force.chosen','',''],['force.merged','','']]);
+  console.log('entry force ok');
+}
+
+// What waits in an aspect: a conflict of the floor, walls or ceiling and an open record of two entries look the same; the
+// older text stands first and only the actions of the server are there.
+{
+  const mine=[source('author',{author:true})],waits={key:'locations.force.held',p0:'',p1:''},always={key:'locations.since.timeless',p0:'',p1:''};
+  const own={path:'Дім',id:'a',merged:false,entries:[e('floor','плитка',{id:'e1'}),e('furniture','стіл',{id:'o'}),e('furniture','лава',{id:'x'})],
+    contradictions:[
+      {id:'r1',aspect:'furniture',older_id:'o',newer_id:'n',decision:'open',merged_text:null,since_scene_id:'s3',carrier_id:null,actions:['choose','merge','since','both']},
+      {id:'r2',aspect:'furniture',older_id:'o',newer_id:'x',decision:'both',merged_text:null,since_scene_id:null,carrier_id:'o',actions:['open']}],
+    conflicts:[
+      {id:'c1',aspect:'floor',entry_id:'e1',scene_id:'s3',text:'лінолеум',quote:'q',origin:'memory',sources:[said('s3',2,'Ніч','q')],waiting_scene_ids:['s3'],actions:['keep','replace','both','from_scene']},
+      {id:'c2',aspect:'walls',entry_id:'w',scene_id:'s1',text:'жовті',quote:'',origin:'memory',sources:[],actions:['keep','from_scene']},
+      {id:'c3',aspect:'ceiling',entry_id:'gone',scene_id:null,text:'висока',quote:'',origin:'imported',sources:[],actions:['keep']}]};
+  const other={path:'Хата',id:'b',merged:true,contradictions:[],conflicts:[],entries:[
+    e('furniture','столик',{id:'n',availability:'from_scene',available_from_scene_id:'s3'}),
+    e('walls','білі',{id:'w',availability:'from_scene',available_from_scene_id:'s3'})]};
+  const night={key:'locations.since.from_scene',p0:'3. Ніч',p1:''};
+  assert.deepEqual(m.clashRows([own,other],'uk',sceneList,'st'),[
+    {kind:'record',id:'r1',card:'a',aspect:'furniture',label:'меблі',waiting:[],since:3,joined:'стіл; столик',actions:['merge','since','both'],sides:[
+      {id:'o',text:'стіл',card:'',sources:mine,force:always,pick:'choose'},{id:'n',text:'столик',card:'Хата',sources:mine,force:night,pick:'choose'}]},
+    {kind:'conflict',id:'c1',card:'a',aspect:'floor',label:'покриття',waiting:['s3'],since:3,joined:'плитка; лінолеум',actions:['merge','since'],sides:[
+      {id:'e1',text:'плитка',card:'',sources:mine,force:always,pick:'keep'},
+      {id:null,text:'лінолеум',card:'',sources:[source('prose',{label:'3. Ніч',href:'/stories/st?scene=s3&material=prose',quote:'q'})],force:waits,pick:'replace'}]},
+    {kind:'conflict',id:'c2',card:'a',aspect:'walls',label:'стіни',waiting:[],since:3,joined:'жовті; білі',actions:['since'],sides:[
+      {id:null,text:'жовті',card:'',sources:[source('gone')],force:waits,pick:null},
+      {id:'w',text:'білі',card:'Хата',sources:mine,force:night,pick:'keep'}]},
+    {kind:'conflict',id:'c3',card:'a',aspect:'ceiling',label:'стеля',waiting:[],since:0,joined:'висока',actions:['close'],sides:[
+      {id:null,text:'висока',card:'',sources:[source('import')],force:waits,pick:null}]}]);
+  assert.deepEqual(m.clashRows([{}],'uk'),[]);
+  const [,desk,bench]=own.entries;
+  assert.deepEqual([m.carriedRecords([own,other],desk),m.carriedRecords([own,other],bench)],[[{id:'r2',card:'a',other:'лава'}],[]]);
+  // Another entry of the aspect may be named, unless the pair is asked about already, one is out, or the aspect holds one.
+  const names=entry=>m.rivals([own,other],entry).map(r=>r.id);
+  assert.deepEqual([names(desk),names(bench),names(own.entries[0]),names({...desk,state:{gone:'chosen'}})],[['x'],['o','n'],[],[]]);
+  const [walls]=m.entryGroups({entries:[]},'uk',['walls']);
+  assert.deepEqual([walls.aspect,walls.entries],['walls',[]]);
+  console.log('contradictions ok');
+}
 const mine=[source('author',{author:true})];
-assert.deepEqual(m.conflictRows(conflicted,'uk',sceneList,'st',[conflicted,mergedRow]),[
-  {id:'c1',label:'покриття',existing:'плитка',anchor:{kind:'timeless',label:''},existingSources:mine,text:'лінолеум',
-    sources:[source('prose',{label:'3. Ніч',href:'/stories/st?scene=s3&material=prose',quote:'на лінолеумі'})],waiting:['s3'],actions:['keep','replace','from_scene']},
-  {id:'c2',label:'стіни',existing:'білі',anchor:{kind:'from_scene',label:'1. Ранок'},existingSources:mine,text:'жовті',
-    sources:[source('import')],waiting:[],actions:['keep','replace']},
-  {id:'c3',label:'стеля',existing:'низька',anchor:{kind:'trashed',label:''},existingSources:mine,text:'висока',
-    sources:[source('gone')],waiting:[],actions:[]},
-  {id:'c4',label:'покриття',existing:'',anchor:null,existingSources:[],text:'бетон',sources:[source('import')],waiting:[],actions:[]}]);
-assert.deepEqual(m.conflictRows({},'uk',[],'st'),[]);
-console.log('conflicts ok');
 
 // A merge disagreement: every text with the card it stands on, and the one the last scene gets (or none).
 {
