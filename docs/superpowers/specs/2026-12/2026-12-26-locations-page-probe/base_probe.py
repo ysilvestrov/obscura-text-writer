@@ -5,7 +5,7 @@ from collections import Counter
 from pathlib import Path
 sys.path.insert(0, 'src')
 from storygen.domain import Scene, Story
-from storygen.location_entries import norm
+from storygen.location_entries import merge_disagreements, merge_group, norm
 from storygen.locations import canonical, location_id, normalize, similar
 from storygen.locations_import import parse_locations, place_parts
 from storygen.memory.series_start import read_series_start
@@ -60,8 +60,7 @@ for (raw,) in db.execute('SELECT payload FROM stories').fetchall():
     if not story.series_start_version_id: continue
     source = read_series_start(text(story.id, story.series_start_version_id), story.series_start_version_id).source
     given = {id: {tuple(p) for p in pairs} for id, pairs in (source.get('given') or {}).items()}
-    books = [r[0] for r in db.execute('SELECT id FROM stories WHERE id!=?', (story.id,))
-             if Story.model_validate_json(db.execute('SELECT payload FROM stories WHERE id=?', (r[0],)).fetchone()[0]).series_id == story.series_id]
+    books = [item['story_id'] for item in source['sources']]
     earlier = {id: load_locations(db, id) for id in books}
     infile = set()
     for (id,) in db.execute("SELECT id FROM versions WHERE story_id=? AND kind='source_locations'", (story.id,)):
@@ -78,11 +77,14 @@ for (raw,) in db.execute('SELECT payload FROM stories').fetchall():
             k = kind(c, e); kinds[k] += 1
             if k.startswith('book'):
                 holders[sum(any(x.key == c.key and any((y.aspect, norm(y.text)) == (e.aspect, norm(e.text)) for y in x.entries) for x in b.values()) for b in earlier.values())] += 1
+    positions = {s.id: s.position for s in scenes if not s.trashed_at}; lost_ids = {a if b in used else b for a, b in lost}
     for c in cards.values():
         if c.merged_into or c.id in used: continue
         inherited = any(x.key == c.key for b in earlier.values() for x in b.values())
-        own = any(kind(c, e) not in ('book', 'book+file') for e in c.entries) or any(x.status == 'open' for x in c.conflicts)
+        group = [cards[id] for id in merge_group(cards, c.id)]
+        own = (any(kind(g, e) not in ('book', 'book+file') for g in group for e in g.entries)
+               or any(x.status == 'open' for g in group for x in g.conflicts)
+               or bool(merge_disagreements(cards, c.id, positions)) or c.id in lost_ids)
         (hidden if inherited and not own else kept).append(c)
-    print(f'   джерела {dict(kinds)}; книг, де є така сама відомість: {dict(holders)}; поза планом сховано {len(hidden)}, видно {len(kept)}; '
-          f'серед схованих сторін lost: {sum(any(c.id == (a if b in used else b) for a, b in lost) for c in hidden)}')
+    print(f'   джерела {dict(kinds)}; книг, де є така сама відомість: {dict(holders)}; поза планом сховано {len(hidden)}, видно {len(kept)}')
     if names: print('    видно:', [c.path for c in kept])
