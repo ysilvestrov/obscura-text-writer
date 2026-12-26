@@ -10,7 +10,7 @@ from storygen.application.settings import AppSettings
 from storygen.domain import SceneCreate, StoryCreate
 from storygen.generation.context import build_context
 from storygen.generation.models import StyleProfile
-from storygen.location_entries import EntrySource, LocationConflict, LocationEntry
+from storygen.location_entries import EntryGiven, EntrySource, LocationConflict, LocationEntry
 from storygen.location_setting import SettingItem, rerun_setting
 from storygen.locations import location_id, normalize
 from storygen.storage import locations as store
@@ -664,6 +664,42 @@ def test_both_joins_the_texts_and_the_sources_and_keeps_the_id_and_the_traces(tm
     assert [(c.text, c.status, c.scene_id is None) for c in card.conflicts] == [
         ('трава', 'kept', False), ('Трава', 'kept', False), ('трава біля води', 'kept', False), ('мармур', 'open', False),
         ('пісок', 'kept', False), ('гравій', 'kept', True)]
+
+
+@pytest.mark.req('LOCATION-ENTRIES')
+def test_both_keeps_every_file_and_an_edit_leaves_them(tmp_path):
+    client, repo, story, s1, s2 = book(tmp_path)
+    kitchen = lid(story, 'Дім', 'Кухня')
+    files = [EntryGiven(kind='file', name=name) for name in ('перший.md', 'другий.md', 'третій.md')]
+    say = lambda id, text, given: LocationConflict(id=id, aspect='floor', entry_id='e001', text=text, quote=text,
+                                                   origin='imported', given=given)
+    seed(repo, story, kitchen, [timeless(1, 'floor', 'плитка', 'imported').model_copy(update={'given': files[0]})],
+         [say('c1', 'лінолеум', files[1]), say('c2', 'дошки', files[2]), say('c3', 'килим', files[0])])
+    both(client, repo, story, kitchen, 'c1', 'плитка; лінолеум')
+    both(client, repo, story, kitchen, 'c2', 'плитка; лінолеум; дошки')
+    both(client, repo, story, kitchen, 'c3', 'плитка; лінолеум; дошки; килим')
+    client.put(f'/api/stories/{story.id}/locations/{kitchen}/entries/e001', json={
+        'aspect': 'floor', 'text': 'плитка, лінолеум, дошки й килим', 'availability': 'timeless',
+        'expected_revision': revision(repo, story)})
+    entry = card_of(client.get(f'/api/stories/{story.id}/locations').json(), kitchen)['entries'][0]
+    assert (entry['text'], entry['given']) == ('плитка, лінолеум, дошки й килим', [
+        {'kind': 'file', 'name': name, 'likely': False} for name in ('перший.md', 'другий.md', 'третій.md')])
+
+
+@pytest.mark.req('LOCATION-ENTRIES')
+def test_a_conflict_quoted_from_the_plan_names_the_plan_and_so_does_the_accepted_text(tmp_path):
+    client, repo, story, s1, s2 = book(tmp_path)
+    kitchen = lid(story, 'Дім', 'Кухня')
+    for kind, material, text in (('scene_plan', 'plan', 'На підлозі лінолеум.'), ('manual', 'prose', 'Стояла тиша.')):
+        version = repo.save_version(story.id, s2.id, kind, text, [])
+        repo.set_head(s2.id, material, version.id, repo.get_scene(s2.id).revision)
+    seed(repo, story, kitchen, [timeless(1, 'floor', 'плитка', 'author')], [
+        LocationConflict(id='c1', aspect='floor', entry_id='e001', text='лінолеум', quote='лінолеум', scene_id=s2.id, origin='model')])
+    shown = card_of(client.get(f'/api/stories/{story.id}/locations').json(), kitchen)['conflicts'][0]['sources']
+    assert [(s['scene_id'], s['quote'], s['kind']) for s in shown] == [(s2.id, 'лінолеум', 'plan')]
+    client.post(resolve(story, kitchen, 'c1'), json={'action': 'replace', 'expected_revision': revision(repo, story)})
+    assert loaded(repo, story, kitchen).entries[0].sources == [
+        EntrySource(scene_id=s2.id, quote='лінолеум', by='model', kind='plan')]
 
 
 @pytest.mark.req('LOCATION-ENTRIES')

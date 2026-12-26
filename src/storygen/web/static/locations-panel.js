@@ -359,7 +359,7 @@ const placeLink=(row,name)=>{const go=button(()=>name,()=>openPlace(row.id,true)
 function drawCard(rows){
   const group=placeGroup(rows,resolvePlace(data,place)),[row]=group;
   const card=node('article',null,'location-row');card.dataset.id=row.id;card.dataset.path=row.path;
-  const above=[];for(let at=rows.find(r=>r.id===row.parent);at&&!above.includes(at);at=rows.find(r=>r.id===at.parent))above.unshift(at);
+  const above=[];for(let at=rows.find(r=>r.id===row.parent);at&&at!==row&&!above.includes(at);at=rows.find(r=>r.id===at.parent))above.unshift(at);
   if(above.length){
     const crumbs=node('div',null,'location-crumbs');
     for(const up of above)crumbs.append(placeLink(up,up.name),node('span',()=>'/'));

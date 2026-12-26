@@ -213,6 +213,9 @@ console.log('conflicts ok');
   assert.deepEqual(['room','salon','hall','gone',null].map(id=>m.resolvePlace(book,id)),['room','room','hall','home','home']);
   assert.equal(m.resolvePlace({locations:[card('only','А',{outside_plan:true})]},null),'only');
   assert.equal(m.resolvePlace(undefined,'x'),null);
+  const circle={locations:[card('a','А',{merged_into:'y',target_path:'Б / Г'}),card('x','А / В',{parent_id:'a'}),
+    card('b','Б',{merged_into:'x',target_path:'А / В'}),card('y','Б / Г',{parent_id:'b'}),card('z','Б / Г / Д',{parent_id:'y'})]};
+  assert.deepEqual(names(m.placeTree(circle).book),[['А / В',['Г',['Д']]]],'places merged across each other stay in the tree');
   assert.deepEqual(m.placeTree(undefined),{book:[],outside:[],waitingCount:0,outsideCount:0});
   assert.deepEqual(m.locationRows({locations:[card('pier','Пірс',{scenes:[{id:'s1',position:0,title:'Ранок',source:'plan'},{id:'s3',position:2,title:'Ніч',source:'model'}]})]})[0].sceneLinks,
     [{id:'s1',label:'1. Ранок',material:'plan'},{id:'s3',label:'3. Ніч',material:'prose'}]);

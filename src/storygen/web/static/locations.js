@@ -73,12 +73,20 @@ export function placeTree(data,{query='',waiting=false,outside=false,current=nul
   const says=row=>placeGroup(rows,row.id).flatMap(r=>[r.path,...r.entries.map(e=>e.text)]).join('\n').toLowerCase().includes(wanted);
   const hits=new Set(live.filter(r=>(wanted?says(r):outside||!r.outsidePlan||r.id===current)&&(!waiting||counts.get(r.id)))
     .map(r=>r.id));
+  // Two merges across two places («А» into «Б / Г», «Б» into «А / В») make the cards each other's parents: the first one of
+  // such a circle stands at the top, so no place leaves the tree.
+  const above=new Map(live.map(r=>[r.id,byId.has(r.parent)?r.parent:null]));
+  for(const row of live){
+    const seen=new Set();let at=above.get(row.id);
+    while(at&&at!==row.id&&!seen.has(at)){seen.add(at);at=above.get(at)}
+    if(at===row.id)above.set(row.id,null);
+  }
   const book=new Set(),apart=new Set();
   for(const row of live)if(hits.has(row.id)&&!row.outsidePlan)
-    for(let at=row;at&&!book.has(at.id);at=byId.get(at.parent))book.add(at.id);
+    for(let at=row;at&&!book.has(at.id);at=byId.get(above.get(at.id)))book.add(at.id);
   for(const id of hits)if(!book.has(id))apart.add(id);
   const build=shown=>{
-    const nodes=parent=>live.filter(r=>shown.has(r.id)&&(shown.has(r.parent)?r.parent:null)===parent)
+    const nodes=parent=>live.filter(r=>shown.has(r.id)&&(shown.has(above.get(r.id))?above.get(r.id):null)===parent)
       .map(r=>({id:r.id,path:r.path,label:parent?r.name:r.path,count:counts.get(r.id),context:!hits.has(r.id),children:nodes(r.id)}));
     return nodes(null);
   };

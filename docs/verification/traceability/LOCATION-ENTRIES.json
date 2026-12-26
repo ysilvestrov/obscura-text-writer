@@ -371,7 +371,8 @@
         "tests/storage/test_location_setting_store.py::test_identical_rerun_with_own_conflict_resets_no_key",
         "tests/storage/test_location_setting_store.py::test_clearing_a_scene_with_own_conflict_resets_the_keys_of_scenes_that_may_have_repeated_it",
         "tests/series/test_location_sources.py::test_a_conflict_of_the_snapshot_names_its_book_and_an_accepted_text_keeps_it",
-        "tests/web/test_location_entries_api.py::test_a_rerun_of_the_scene_leaves_the_accepted_text_and_its_source"
+        "tests/web/test_location_entries_api.py::test_a_rerun_of_the_scene_leaves_the_accepted_text_and_its_source",
+        "tests/web/test_location_entries_api.py::test_a_conflict_quoted_from_the_plan_names_the_plan_and_so_does_the_accepted_text"
       ],
       "manual": {
         "procedure": "docs/verification/manual.md#locations-panel",
@@ -655,7 +656,8 @@
         "tests/web/test_location_entries_api.py::test_both_onto_a_taken_start_is_refused",
         "tests/web/test_location_entries_api.py::test_view_offers_the_actions_resolve_takes",
         "tests/authoring/test_location_import.py::test_parse_reads_the_key_the_new_and_the_old_labels_of_the_floor",
-        "tests/web/test_location_entries_api.py::test_both_over_the_source_limit_keeps_the_first_twenty"
+        "tests/web/test_location_entries_api.py::test_both_over_the_source_limit_keeps_the_first_twenty",
+        "tests/web/test_location_entries_api.py::test_both_keeps_every_file_and_an_edit_leaves_them"
       ],
       "manual": {
         "procedure": "docs/verification/manual.md#locations-panel",

@@ -65,6 +65,8 @@ class LocationEntry(DomainModel):
     sources: list[EntrySource] = Field(default_factory=list,max_length=SOURCES_PER_ENTRY,exclude_if=lambda value: not value)
     # None: written by the author, found in a scene, or copied before this field existed.
     given: EntryGiven | None = Field(default=None,exclude_if=lambda value: value is None)
+    # The other books and files of a text joined from several («Accept both»), after `given`.
+    given_also: list[EntryGiven] = Field(default_factory=list,max_length=SOURCES_PER_ENTRY,exclude_if=lambda value: not value)
 
     @model_validator(mode='after')
     def valid_entry(self):

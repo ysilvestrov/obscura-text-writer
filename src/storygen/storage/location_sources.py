@@ -68,8 +68,9 @@ class GivenReader:
         """The sources of an entry or a conflict of the card: none for a text of the author or of a scene, both when
         an old text is in a book and in a file."""
         if item.given:
-            return [{'kind': 'book', 'title': self._title(item.given.story_id), 'likely': False} if item.given.kind == 'book'
-                    else {'kind': 'file', 'name': item.given.name, 'likely': False}]
+            return [{'kind': 'book', 'title': self._title(given.story_id), 'likely': False} if given.kind == 'book'
+                    else {'kind': 'file', 'name': given.name, 'likely': False}
+                    for given in (item.given, *getattr(item, 'given_also', ()))]
         if item.origin != 'imported':
             return []
         group = merge_group(self.cards, canonical(self.merged, card_id))

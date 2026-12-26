@@ -149,6 +149,17 @@ def quote_check(positions, texts):
     return says
 
 
+def quote_places(sources, positions, texts) -> list:
+    """The scenes of a conflict with `kind` naming the text that holds the quote now. A conflict does not record where its
+    quote was, so one found only in the plan would pass for prose; a quote found in neither keeps what it had."""
+    result=[]
+    for source in sources:
+        held=texts(source.scene_id) if source.scene_id in positions else {}
+        kinds=[kind for kind in ('prose','plan') if norm(source.quote) in norm(held.get(kind,''))]
+        result.append(source if source.kind in kinds or not kinds else source.model_copy(update={'kind':kinds[0]}))
+    return result
+
+
 def entries_material_in_transaction(repo, db, story_id: str):
     """LOCATION-ENTRIES §5 (accepting entries and conflicts of a proposal), read on the caller's write transaction:
     (positions of the active scenes, the location cards, texts(scene id) -> {'prose': …, 'plan': …} of the scene's
@@ -412,15 +423,19 @@ def backfill(db):
         db.execute('UPDATE scenes SET payload=? WHERE id=?',(json.dumps(data,ensure_ascii=False),row['id']))
 
 
+def _head_texts(view):
+    """texts(scene id) -> {'prose': …, 'plan': …} of the scene's current heads on a context view."""
+    def texts(scene_id):
+        heads=view.peek_scene(scene_id).heads
+        return {kind:view.read_text(heads[kind]) if heads.get(kind) else '' for kind in ('prose','plan')}
+    return texts
+
+
 def live_cards(view, cards, positions) -> list[StoryLocation]:
     """The cards with only the open conflicts some scene still says (LOCATION-ENTRIES, stale setting §3), read on a
     context view. Nothing is written: the next stage, acceptance or change of places takes a silent one off."""
     from ..location_setting import live_conflicts
-
-    def texts(scene_id):
-        heads=view.peek_scene(scene_id).heads
-        return {kind:view.read_text(heads[kind]) if heads.get(kind) else '' for kind in ('prose','plan')}
-    return live_conflicts(list(cards),positions,quote_check(positions,texts),watchers={})[0]
+    return live_conflicts(list(cards),positions,quote_check(positions,_head_texts(view)),watchers={})[0]
 
 
 def locations_view(repo, story_id: str) -> dict:
@@ -480,7 +495,7 @@ def locations_view(repo, story_id: str) -> dict:
                                         'origin':x.origin,'scene_id':x.scene_id,'scene_title':titles.get(x.scene_id),
                                         'waiting_scene_ids':[id for id in waiting if id==x.scene_id],
                                         'given':sources[x.id],
-                                        'sources':_source_view(conflict_sources(x),positions,titles),
+                                        'sources':_source_view(quote_places(conflict_sources(x),positions,_head_texts(view)),positions,titles),
                                         'actions':conflict_actions(x,_conflict_entry(cards,c.id,x.entry_id),positions)}
                                        for x in conflicts[c.id]],
                           'disagreements':disagreements[c.id]}
@@ -624,7 +639,7 @@ def edit_entry(db, story_id: str, card_id: str, entry_id: str, aspect: str, text
     card=_entry_card(db,story_id,card_id);index=_entry_index(card,entry_id)
     old=card.entries[index]
     fields=_entry_fields(db,story_id,aspect,text,availability,scene_id);_entry_unique(card,fields,entry_id)
-    entries=list(card.entries);entries[index]=LocationEntry(id=old.id,origin='author',sources=old.sources,given=old.given,**fields)
+    entries=list(card.entries);entries[index]=LocationEntry(id=old.id,origin='author',sources=old.sources,given=old.given,given_also=old.given_also,**fields)
     # A conflict of the entry on another aspect no longer applies to it, and one with the new text is settled by the
     # author's edit: both are dropped, open or kept. Conflicts on other entries stay.
     conflicts=[c for c in card.conflicts if c.entry_id!=entry_id
@@ -709,7 +724,7 @@ def resolve_conflict(repo, db, story_id: str, card_id: str, conflict_id: str, ac
     scene=active.get(conflict.scene_id) if conflict.scene_id is not None else None
     anchor=anchor_position(old,positions)
     earlier=scene is not None and anchor is not None and scene.position<anchor
-    said=conflict_sources(conflict)   # what the accepted text rests on: its scenes, or the book or file it came from
+    said=quote_places(conflict_sources(conflict),positions,texts)   # what the accepted text rests on: its scenes, or the book or file it came from
     if action=='replace':
         fields={'aspect':old.aspect,'text':conflict.text,'availability':old.availability,
                 'available_from_scene_id':conflict.scene_id if earlier else old.available_from_scene_id}
@@ -727,11 +742,13 @@ def resolve_conflict(repo, db, story_id: str, card_id: str, conflict_id: str, ac
         _entry_unique(owner,fields,old.id)
         held_by={s.scene_id for s in old.sources}
         joined=[*old.sources,*(s for s in said if s.scene_id not in held_by)][:SOURCES_PER_ENTRY]
+        first,*others=list({(g.kind,g.story_id,g.name):g for g in (old.given,*old.given_also,conflict.given) if g}.values()) or [None]
         decided=lambda c:c.entry_id==old.id and c.status=='open' and (
             norm(c.text) in (norm(conflict.text),norm(fields['text'])) or is_part(c.text,fields['text']))
         for gid in merge_group(cards,canonical(merged,card_id)):
             held=cards[gid]
-            entries=[LocationEntry(id=old.id,origin='author',sources=joined,given=old.given or conflict.given,**fields) if e.id==old.id else e
+            entries=[LocationEntry(id=old.id,origin='author',sources=joined,given=first,
+                                   given_also=others[:SOURCES_PER_ENTRY],**fields) if e.id==old.id else e
                      for e in held.entries]
             conflicts=[(conflict if c.id==conflict_id else c).model_copy(update={'status':'kept'})
                        if c.id==conflict_id or decided(c) else c for c in held.conflicts]
