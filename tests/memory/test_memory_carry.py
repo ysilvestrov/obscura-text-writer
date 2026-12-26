@@ -510,6 +510,31 @@ def test_rebuild_from_the_failed_scene_is_ready_and_carries_to_the_end(tmp_path)
 
 
 @pytest.mark.req('VALID-MEMORY')
+def test_rebuild_from_the_failed_scene_covers_the_written_scenes_of_an_unfinished_book(tmp_path):
+    from storygen.domain import SceneCreate
+    from storygen.generation.worker import RunCoordinator
+    from tests.generation.test_place_setting_run import Gateway
+    repo, story, scenes = failed_book(tmp_path, 3)
+    repo.create_scene(story.id, SceneCreate(title='Лише план', beats='Студія'))
+    run_carries(repo, story.id)
+    assert rebuild_ready(repo, story, scenes[1])['reason'] == 'Спершу виберіть завершену прозу сцени 4'
+    gateway = Gateway()
+    worker = RunCoordinator(repo, lambda _: gateway)
+    result = worker.readiness(story.id, scenes[1].id, operation='rebuild_memory', memory_written_range=True)
+    result = result['operations']['rebuild_memory']
+    assert result['memory_range'] == {'until_scene_id': scenes[2].id, 'first': 2, 'last': 3,
+                                      'stops_before': {'number': 4, 'title': 'Лише план'}, 'later_written': 0}
+    run = worker.enqueue(RunRequest(story_id=story.id, scene_id=scenes[1].id, mode='rebuild_memory',
+                                    memory_until_scene_id=scenes[2].id,
+                                    memory_plan_fingerprint=result['plan_fingerprint']), 'rebuild')
+    worker._execute(run.id)
+    assert worker.get_run(run.id).state == 'completed'
+    assert gateway.calls == [('memory', s.id) for s in scenes[1:]]
+    run_carries(repo, story.id)
+    assert [state(repo, story, s) for s in scenes[1:]] == ['current'] * 2
+
+
+@pytest.mark.req('VALID-MEMORY')
 @pytest.mark.parametrize('start, mode, extra', [(3, 'stage', {'stage': 'memory'}), (2, 'rebuild_memory', {}),
                                                (1, 'remaining', {})])
 def test_rebuild_is_refused_when_a_target_waits_outside_the_run(tmp_path, start, mode, extra):

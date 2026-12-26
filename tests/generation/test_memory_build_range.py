@@ -84,3 +84,58 @@ def test_buildable_looks_only_at_the_range(tmp_path):
     http2 = TestClient(create_app(AppSettings(data_dir=tmp_path / 'other')), base_url='http://127.0.0.1:8765')
     data = http2.get(f'/api/stories/{story2.id}/memory-build', params={'until': scenes2[1].id}).json()
     assert data == {'scene_id': scenes2[0].id, 'count': 2, 'buildable': False}
+
+
+def written_range_of(tmp_path, story, scene, **params):
+    http = TestClient(create_app(AppSettings(data_dir=tmp_path)), base_url='http://127.0.0.1:8765')
+    return http.get(f'/api/stories/{story.id}/readiness', params={'scene_id': scene.id, 'operation': 'rebuild_memory',
+                                                                 'memory_written_range': True, **params})
+
+
+@pytest.mark.req('VALID-MEMORY')
+def test_written_range_of_a_finished_book_reaches_its_end(tmp_path):
+    repo, story, scenes = written_book(tmp_path, TEXTS)
+    result = written_range_of(tmp_path, story, scenes[0]).json()['operations']['rebuild_memory']
+    assert result['memory_range'] == {'until_scene_id': scenes[4].id, 'first': 1, 'last': 5, 'stops_before': None,
+                                      'later_written': 0}
+    assert (result['ready'], result['reason']) == (True, None)
+    assert result['plan_fingerprint'] == preview(repo, rebuild(story, scenes[0]))['plan_fingerprint']
+
+
+@pytest.mark.req('VALID-MEMORY')
+def test_written_range_stops_before_the_first_unwritten_scene(tmp_path):
+    repo, story, scenes = written_book(tmp_path, ['Перша.', 'Друга.', '', 'Четверта.', ''])
+    result = written_range_of(tmp_path, story, scenes[0]).json()['operations']['rebuild_memory']
+    assert result['memory_range'] == {'until_scene_id': scenes[1].id, 'first': 1, 'last': 2,
+                                      'stops_before': {'number': 3, 'title': 'Сцена 3'}, 'later_written': 1}
+    assert (result['ready'], result['reason']) == (True, None)
+    ranged = preview(repo, rebuild(story, scenes[0], memory_until_scene_id=scenes[1].id))
+    assert result['plan_fingerprint'] == ranged['plan_fingerprint']
+
+
+@pytest.mark.req('VALID-MEMORY')
+def test_written_range_from_an_unwritten_scene_is_refused_by_its_number(tmp_path):
+    _, story, scenes = written_book(tmp_path, ['Перша.', '', 'Третя.'])
+    result = written_range_of(tmp_path, story, scenes[1]).json()['operations']['rebuild_memory']
+    assert result['memory_range'] is None
+    assert (result['ready'], result['reason']) == (False, 'Спершу виберіть завершену прозу сцени 2')
+
+
+@pytest.mark.req('VALID-MEMORY')
+def test_written_range_passes_over_a_scene_in_the_trash(tmp_path):
+    from storygen.generation.memory_build import written_range
+    repo, story, scenes = written_book(tmp_path, ['Перша.', '', 'Третя.'])
+    view = repo.context_view(story.id)
+    first, second, third = view.list_scenes(story.id)
+    listed = [first, second.model_copy(update={'trashed_at': '2026-12-26T00:00:00+00:00'}), third]
+    assert written_range(view, listed, listed[0]) == {'until_scene_id': scenes[2].id, 'first': 1, 'last': 3,
+                                                      'stops_before': None, 'later_written': 0}
+
+
+@pytest.mark.req('VALID-MEMORY')
+def test_written_range_is_only_given_when_asked_and_never_with_an_end_scene(tmp_path):
+    _, story, scenes = written_book(tmp_path, ['Перша.', 'Друга.', ''])
+    plain = written_range_of(tmp_path, story, scenes[0], memory_written_range=False).json()['operations']['rebuild_memory']
+    assert 'memory_range' not in plain
+    assert plain['reason'] == 'Спершу виберіть завершену прозу сцени 3'
+    assert written_range_of(tmp_path, story, scenes[0], memory_until_scene_id=scenes[1].id).status_code == 422

@@ -143,7 +143,7 @@ async function loadReadiness(options={}){
 async function loadReadinessNow(options={}){
   const epoch=++readinessEpoch;readiness=null;state.workspaceReadiness=null;updateControls();document.dispatchEvent(new CustomEvent('workspace-readiness'));
   try{
-    const query=new URLSearchParams(state.scene?{scene_id:state.scene.id,...selectedSource(options)}:{});
+    const query=new URLSearchParams(state.scene?{scene_id:state.scene.id,memory_written_range:'true',...selectedSource(options)}:{});
     if(options.operation)query.set('operation',options.operation);
     if(options.draft_variant==='outline')query.set('draft_variant','outline');
     const fetchOptions=options.signal?{signal:options.signal}:undefined;
@@ -301,6 +301,8 @@ async function start(mode,stage,options={}){
   // The consent is for the preview the dialog showed, never for a later one (`scene` and `remaining` have none).
   if((mode==='edit_loop'||mode==='stage'&&stage==='memory')&&operation.memory_review)request.memory_approval=operation.memory_review.fingerprint;
   if(mode==='stage'&&stage==='draft'&&options.draft_variant==='outline')request.draft_variant='outline';  // SCENE-OUTLINE-S01
+  // VALID-MEMORY-S10: the run covers the scenes the dialog named, by the plan it showed.
+  if(mode==='rebuild_memory'){if(operation.memory_range)request.memory_until_scene_id=operation.memory_range.until_scene_id;if(operation.plan_fingerprint)request.memory_plan_fingerprint=operation.plan_fingerprint}
   // VALID-LINKS: the scene check names its scope; it has no stages to pause after.
   if(mode==='audit'){request.audit_scope=options.audit_scope||'scene';request.pause_after=[];if(operation.plan_fingerprint)request.audit_plan_fingerprint=operation.plan_fingerprint}
   // EDIT-LOOP-REVIEW: the run takes the limit the author confirmed, not a later settings value.
@@ -315,7 +317,7 @@ async function start(mode,stage,options={}){
   try{primaryPosting=!!options.primary;run=await api('/api/runs',json('POST',{request_id:requestId,request,...(approval?{prose_approval:approval}:{})}))}
   catch(error){
     const refused=error.status>=400&&error.status<500;
-    if(refused&&request.memory_approval)scheduleReadiness();  // a refused consent: the preview on the page is out of date
+    if(refused&&(request.memory_approval||mode==='rebuild_memory'))scheduleReadiness();  // a refused consent: the preview on the page is out of date
     if(refused&&approval)await refresh().catch(()=>{});  // the links on the page are out of date
     if(options.primary){if(refused&&error.status!==408){setPendingPrimary(null);storage.removeItem(key);throw error}const found=(state.workspaceRun?.request_id===requestId?state.workspaceRun:null)||await reconcilePrimary().catch(()=>null);if(found){storage.removeItem(key);return found}throw new Error(t('workspace.pending_unknown'))}
     throw error;

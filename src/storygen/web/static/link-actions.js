@@ -17,7 +17,7 @@ const OVERFLOW='Вхід перевірки перевищує ліміт Рев
 const MEMORY_UNAVAILABLE={
   no_memory:{text:'link.no_memory',memory:'link.create_memory'},
   carry_pending:{text:'link.carry_pending'},
-  carry_failed:{text:'link.carry_failed',memory:'link.new_memory',rebuild:'link.rebuild_memory'},
+  carry_failed:{text:'link.carry_failed',memory:'link.new_memory_this',rebuild:'link.rebuild_from_this'},
 };
 
 export function pendingLinks(materialStatus,sceneId,scenes=[]){
@@ -53,7 +53,7 @@ export function pendingLinks(materialStatus,sceneId,scenes=[]){
     const failed=state.reason==='carry_pending'&&row.carry_failed_scene_id&&scenes.find(scene=>scene.id===row.carry_failed_scene_id);
     if(failed){
       items.push({key:link,text:'link.carry_blocked',params:{p0:failed.title},actions:[
-        {type:'memory',sceneId:failed.id,label:'link.new_memory'},{type:'rebuild',sceneId:failed.id,label:'link.rebuild_memory'}]});
+        {type:'memory',sceneId:failed.id,label:'link.new_memory_that'},{type:'rebuild',sceneId:failed.id,label:'link.rebuild_from_that'}]});
       continue;
     }
     if(state.reason==='carry_pending'&&row.carry_run){
