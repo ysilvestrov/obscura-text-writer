@@ -42,6 +42,21 @@ const full=ui.load();release({scene_id:'b',scene_revision:4,materials:{prose:{wo
 const lines=ui.body.children.map(n=>String(n.textContent));
 assert.ok(lines.includes('Поточна проза: 3 / 400 цільових слів (24200 / 30000 весь твір)'),lines.join('|'));
 assert.ok(!lines.some(t=>/не підсумовуються/.test(t)));
+// R24-LOCALE: the state of the last call is a label in the interface language, never the server's code.
+const {setLocale}=await import(pathToFileURL(root+'/src/storygen/web/static/i18n.js'));
+for(const [code,uk,en] of [
+  ['running','Виконується','In progress'],['completed','Завершено','Completed'],['failed','Помилка','Error'],
+  ['cancelled','Скасовано','Cancelled'],['interrupted','Перервано','Interrupted'],
+  ['needs_review','Потрібне рішення автора','Author decision required'],['alternative','Збережено альтернативу після конфлікту','Alternative saved after a conflict'],
+]){
+  const used=ui.load();release({scene_id:'b',scene_revision:5,materials:{},memory:{previous:{available:false},through_scene:{available:false}},context:{available:false},target_words:800,
+    last_usage:{created_at:'t1',model:'m1',state:code,usage:{input_tokens:10,output_tokens:20,completion_tokens_details:{reasoning_tokens:5}}}});await used;
+  const line=ui.body.children.at(-1);
+  assert.equal(line.textContent,`t1 · m1 · ${uk}. Вхід: 10; вихід: 20; reasoning: 5. Профіль міг відрізнятися від поточного.`);
+  setLocale('en');
+  assert.equal(line.textContent,`t1 · m1 · ${en}. Input: 10; output: 20; reasoning: 5. Its profile may differ from the current one.`);
+  setLocale('uk');
+}
 // STORE-FOOTER-S01: Store asks for the light response and shows only materials and the prose line.
 {
   const host=new Node(),doc={querySelector:id=>id==='#scene-statistics'?host:nodes.get(id),createElement:()=>new Node(),addEventListener:()=>{}};
