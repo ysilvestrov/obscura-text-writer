@@ -382,8 +382,9 @@ def test_view_shows_merge_disagreement_on_the_target_and_scene_sees_the_target(t
     ids = {id: card_of(data, id)['entries'][0]['id'] for id in (target, other)}
     assert (card_of(data, target)['disagreements'], card_of(data, other)['disagreements']) == ([
         {'aspect': 'floor', 'current_entry_id': ids[target],
-         'options': [{'entry_id': ids[target], 'card_id': target, 'text': 'плитка'},
-                     {'entry_id': ids[other], 'card_id': other, 'text': 'лінолеум'}]}], [])
+         'options': [{'entry_id': ids[target], 'card_id': target, 'text': 'плитка', 'start_scene_id': None},
+                     {'entry_id': ids[other], 'card_id': other, 'text': 'лінолеум', 'start_scene_id': None}],
+         'both_start_scene_id': None}], [])
     assert brief_section(repo, s1) == ['— Кухня', '  · покриття: плитка']
 
 

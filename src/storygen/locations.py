@@ -267,6 +267,27 @@ def duplicate_pairs(cards) -> list[tuple[str,str]]:
     return [(a.id,b.id) for i,a in enumerate(live) for b in live[i+1:] if same(a.id,b.id)]
 
 
+def nested_pairs(cards, a: str, b: str, dismissed=frozenset()) -> list[tuple[str,str]]:
+    """The places inside `a` and `b` (unmerged cards, parents after merges) that are one place when the two are: equal last
+    parts, exactly one such child on each side, the pair not `dismissed` (sorted id pairs), and so on inside them. Each
+    pair keeps the direction (inside a, inside b); a card is in one pair at most."""
+    merged={c.id:c.merged_into for c in cards.values()}
+    inside={}
+    for card in cards.values():
+        if not card.merged_into and card.parent_id:
+            inside.setdefault(canonical(merged,card.parent_id),{}).setdefault(card.key.rsplit(' / ',1)[-1],[]).append(card.id)
+    found=[];used={a,b};queue=[(a,b)]
+    while queue:
+        left,right=queue.pop(0)
+        for name,ours in inside.get(left,{}).items():
+            theirs=inside.get(right,{}).get(name,[])
+            if len(ours)!=1 or len(theirs)!=1:continue
+            pair=(ours[0],theirs[0])
+            if used & set(pair) or pair[0]==pair[1] or tuple(sorted(pair)) in dismissed:continue
+            used|=set(pair);found.append(pair);queue.append(pair)
+    return found
+
+
 def neighbourhood(places: Mapping[str,Place], scene_ids) -> list[str]:
     """Every id whose card is a scene location, one of their ancestors or descendants (after merges), sorted."""
     merged={p.id:p.merged_into for p in places.values()}

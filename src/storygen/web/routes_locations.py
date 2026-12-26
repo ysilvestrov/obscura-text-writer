@@ -19,6 +19,7 @@ class Change(DomainModel):
 
 class Merge(Change):
     into: str = Field(**ID)
+    nested: bool = False  # the places inside both with one name are merged too
 
 
 class Dismiss(Change):
@@ -53,6 +54,10 @@ class EntryBody(Change):
 class Resolve(Change):
     action: Literal['keep','replace','both','from_scene']
     text: str | None = None  # of `both`: the text the author joined from the two
+
+
+class Settle(Change):
+    text: str
 
 
 def change(request, story_id, body, action):
@@ -100,7 +105,7 @@ def unglue(story_id: str, body: Unglue, request: Request):
 
 @router.post('/api/stories/{story_id}/locations/{location_id}/merge')
 def merge(story_id: str, location_id: str, body: Merge, request: Request):
-    return change(request, story_id, body, lambda db: store.merge_location(db, story_id, location_id, body.into))
+    return change(request, story_id, body, lambda db: store.merge_location(db, story_id, location_id, body.into, body.nested))
 
 
 @router.post('/api/stories/{story_id}/locations/{location_id}/split')
@@ -140,6 +145,11 @@ def delete_entry(story_id: str, location_id: str, entry_id: str, body: Change, r
 def resolve_conflict(story_id: str, location_id: str, conflict_id: str, body: Resolve, request: Request):
     return entry_change(request, story_id, body, lambda db: store.resolve_conflict(
         request.app.state.repo, db, story_id, location_id, conflict_id, body.action, body.text))
+
+
+@router.post('/api/stories/{story_id}/locations/{location_id}/disagreements/{aspect}/settle')
+def settle_disagreement(story_id: str, location_id: str, aspect: str, body: Settle, request: Request):
+    return entry_change(request, story_id, body, lambda db: store.settle_disagreement(db, story_id, location_id, aspect, body.text))
 
 
 @router.post('/api/stories/{story_id}/place-setting/preview')

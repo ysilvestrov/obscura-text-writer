@@ -1,5 +1,7 @@
 """Location cards of a story (MEMORY-LOCATIONS): created from «Локація:» lines, merged and described by the author."""
+import hashlib
 import json
+from typing import NamedTuple
 
 from pydantic import Field
 
@@ -7,7 +9,16 @@ from ..domain import DomainModel, now
 from ..location_entries import (ASPECTS, ENTRIES_PER_CARD, ENTRY_TEXT_LIMIT, GENERAL_TEXT_LIMIT, SINGLE_ASPECTS,
                                SOURCES_PER_ENTRY, LocationConflict, LocationEntry, anchor_position, current_entries, is_part, kept_rows, merge_disagreements, merge_group,
                                norm)
-from ..locations import DESCRIPTION_LIMIT, Place, canonical, duplicate_pairs, location_id, normalize, parse_locations, prefixes
+from ..locations import DESCRIPTION_LIMIT, Place, canonical, duplicate_pairs, location_id, nested_pairs, normalize, parse_locations, prefixes
+
+
+class Settled(DomainModel):
+    """The author's decision on a merge disagreement of one aspect: the entry of the target that is the common text, a
+    fingerprint of the other cards' texts the author saw, and the target's own entry before it (None: it had none)."""
+    others: str
+    entry_id: str
+    text: str
+    before: LocationEntry | None = None
 
 
 class StoryLocation(DomainModel):
@@ -22,6 +33,7 @@ class StoryLocation(DomainModel):
     # LOCATION-ENTRIES: stable setting of the place; empty lists stay out of the payload (older cards unchanged).
     entries: list[LocationEntry] = Field(default_factory=list,max_length=ENTRIES_PER_CARD,exclude_if=lambda value: not value)
     conflicts: list[LocationConflict] = Field(default_factory=list,exclude_if=lambda value: not value)
+    settled: dict[str,Settled] = Field(default_factory=dict,exclude_if=lambda value: not value)   # aspect -> decision
 
 
 def place(card: StoryLocation) -> Place:
@@ -235,16 +247,45 @@ def _card(db, story_id, id) -> StoryLocation:
     return card
 
 
-def merge_location(db, story_id: str, id: str, into: str):
+def merge_location(db, story_id: str, id: str, into: str, nested: bool = False):
+    """`nested`: the places inside both cards with one name go together with them (`nested_pairs`), in the same direction."""
     cards=load_locations(db,story_id)
     if id not in cards or into not in cards:raise ValueError('Невідома локація')
     merged={c.id:c.merged_into for c in cards.values()}
     if canonical(merged,into)==id or into==id:raise ValueError('Локацію не можна злити саму в себе')
-    _write(db,cards[id].model_copy(update={'merged_into':into}))
+    target=canonical(merged,into)   # the places inside a merged card hang under its target
+    pairs=nested_pairs(cards,id,target,_dismissed(db,story_id)) if nested and not cards[id].merged_into else []
+    for source,dest in [(id,into),*pairs]:
+        _write(db,cards[source].model_copy(update={'merged_into':dest}))
 
 
 def split_location(db, story_id: str, id: str):
-    _write(db,_card(db,story_id,id).model_copy(update={'merged_into':None}))
+    """Only this card leaves; a common text of the target goes with the last card that disagreed (`_unsettle`)."""
+    cards=load_locations(db,story_id)
+    if id not in cards:raise ValueError('Невідома локація')
+    target=canonical({c.id:c.merged_into for c in cards.values()},id)
+    _write(db,cards[id].model_copy(update={'merged_into':None}))
+    if target!=id:_unsettle(db,story_id,target)
+
+
+def _unsettle(db, story_id: str, id: str):
+    """Takes back the common texts of the card whose aspect no other card of its group has any more: the entry it was
+    before returns, or the one made for it goes. A text the author changed since stays, and so does one whose old entry
+    another entry of the card now repeats."""
+    cards=load_locations(db,story_id);card=cards[id]
+    held={e.aspect for gid in merge_group(cards,id)[1:] for e in cards[gid].entries}
+    entries,conflicts,settled=list(card.entries),list(card.conflicts),dict(card.settled)
+    for aspect,done in card.settled.items():
+        if aspect in held:continue
+        del settled[aspect]
+        index=next((n for n,e in enumerate(entries) if e.id==done.entry_id),None)
+        if index is None or entries[index].aspect!=aspect or norm(entries[index].text)!=norm(done.text):continue
+        if done.before is None:
+            del entries[index];conflicts=[c for c in conflicts if c.entry_id!=done.entry_id];continue
+        try:_entry_unique(card.model_copy(update={'entries':entries}),done.before.model_dump(),done.entry_id)
+        except EntryRefused:continue
+        entries[index]=done.before
+    _write(db,card.model_copy(update={'entries':entries,'conflicts':conflicts,'settled':settled}))
 
 
 def backfill_entries(db):
@@ -365,9 +406,14 @@ def dismiss_pair(db, story_id: str, a: str, b: str):
     db.execute('INSERT OR IGNORE INTO location_dismissals VALUES(?,?,?)',(story_id,a,b))
 
 
+def _dismissed(db, story_id: str) -> set[tuple[str,str]]:
+    """The pairs the author called different places, each with its ids sorted."""
+    return {(r[0],r[1]) for r in db.execute('SELECT a,b FROM location_dismissals WHERE story_id=? ORDER BY a,b',(story_id,))}
+
+
 def suggestions(db, story_id: str) -> list[tuple[str,str]]:
     """The `duplicate_pairs` of the story the author did not dismiss."""
-    dismissed={(r[0],r[1]) for r in db.execute('SELECT a,b FROM location_dismissals WHERE story_id=?',(story_id,))}
+    dismissed=_dismissed(db,story_id)
     return [pair for pair in duplicate_pairs(load_locations(db,story_id)) if tuple(sorted(pair)) not in dismissed]
 
 
@@ -467,7 +513,7 @@ def locations_view(repo, story_id: str) -> dict:
     disagreements={c.id:[] if c.merged_into else _disagreement_view(cards,c.id,positions) for c in cards.values()}
     reached={id for id in cards if scenes[id] or nested[id]}   # a scene is there or in a place inside it
     with repo.db.connection() as db:
-        candidates=glue_candidates(db,story_id)
+        candidates=glue_candidates(db,story_id);dismissed=sorted(_dismissed(db,story_id))
         # A described place no scene reaches, next to a look-alike the scenes use: its description goes nowhere.
         pairs=[(a,b,_lost(cards,reached,a,b)) for a,b in suggestions(db,story_id)]
         given=GivenReader(view,db,story,cards)
@@ -483,7 +529,8 @@ def locations_view(repo, story_id: str) -> dict:
             'waiting_scenes':len(waiting),'waiting_scene_ids':waiting,
             'glues':[{'key':glue_key(phrase),'phrase':phrase} for phrase in story.location_glues],
             'glue_candidates':candidates,
-            'locations':[{'id':c.id,'path':c.path,'parent_id':c.parent_id,'merged_into':c.merged_into,
+            'dismissed':[list(pair) for pair in dismissed],
+            'locations':[{'id':c.id,'path':c.path,'key':c.key,'parent_id':c.parent_id,'merged_into':c.merged_into,
                           'target_path':cards[canonical(merged,c.id)].path if c.merged_into else None,
                           'scenes':scenes[c.id],
                           # The scenes of the cards under this one that it does not hold itself, with their place.
@@ -498,9 +545,13 @@ def locations_view(repo, story_id: str) -> dict:
                                         'sources':_source_view(quote_places(conflict_sources(x),positions,_head_texts(view)),positions,titles),
                                         'actions':conflict_actions(x,_conflict_entry(cards,c.id,x.entry_id),positions)}
                                        for x in conflicts[c.id]],
-                          'disagreements':disagreements[c.id]}
+                          'disagreements':disagreements[c.id],
+                          # Aspects whose merge disagreement the author settled: the writer gets the text of this card.
+                          'settled':[aspect for aspect in ASPECTS if not c.merged_into and _is_settled(cards,c.id,aspect,positions)]}
                          for c in cards.values()],
-            'suggestions':[{'a':a,'b':b,'a_path':cards[a].path,'b_path':cards[b].path,'lost':lost}
+            'suggestions':[{'a':a,'b':b,'a_path':cards[a].path,'b_path':cards[b].path,'lost':lost,
+                            # The names of the places inside both that a merge with `nested` takes along.
+                            'nested':[cards[id].path.rsplit(' / ',1)[-1] for id,_ in nested_pairs(cards,a,b,set(dismissed))]}
                            for a,b,lost in sorted(pairs,key=lambda pair:pair[2] is None)]}
 
 
@@ -512,22 +563,102 @@ def _lost(cards, reached: set[str], a: str, b: str) -> str | None:
     return side if any(cards[gid].entries for gid in merge_group(cards,id)) else None
 
 
+def _others(cards, id: str, aspect: str) -> str:
+    """A fingerprint of what the other cards of the group say on the aspect: a settled disagreement holds while it does."""
+    said=sorted([gid,norm(e.text)] for gid in merge_group(cards,id)[1:] for e in cards[gid].entries if e.aspect==aspect)
+    return hashlib.sha256(json.dumps(said,ensure_ascii=False).encode('utf-8')).hexdigest()
+
+
+def _is_settled(cards, id: str, aspect: str, positions: dict[str,int]) -> bool:
+    """The author's common text is still there, in force from an active scene, and the other cards say what they did."""
+    done=cards[id].settled.get(aspect)
+    return done is not None and done.others==_others(cards,id,aspect) and any(
+        e.id==done.entry_id and e.aspect==aspect and anchor_position(e,positions) is not None for e in cards[id].entries)
+
+
+class _Common(NamedTuple):
+    own: LocationEntry | None      # the target's own entry in force at the last scene: the one the text goes to
+    used: list[LocationEntry]      # the entries the text was made of
+    availability: str
+    scene_id: str | None
+
+
+def _common_text(cards, id: str, aspect: str, text: str, positions: dict[str,int]) -> _Common:
+    """What the common `text` of a merge disagreement rests on and where it starts. It is made of the variant it repeats,
+    else of those that are its parts, else of all, and starts at the earliest of them. An own entry of the card between
+    that start and the present one (the floor before a renovation) keeps the start where it is."""
+    owned=[e for e in cards[id].entries if e.aspect==aspect and anchor_position(e,positions) is not None]
+    own=max(owned,key=lambda e:(anchor_position(e,positions),e.id),default=None)
+    every=[*owned,*(e for gid in merge_group(cards,id)[1:] for e in _in_order(cards[gid].entries,positions) if e.aspect==aspect)]
+    used=[e for e in every if norm(e.text)==norm(text)] or [e for e in every if is_part(e.text,text)] or every
+    if own is not None and norm(own.text)==norm(text):return _Common(own,used,own.availability,own.available_from_scene_id)
+    live=[e for e in used if anchor_position(e,positions) is not None]
+    start=min(live,key=lambda e:anchor_position(e,positions),default=own)
+    if own is not None and any(e is not own and anchor_position(start,positions)<=anchor_position(e,positions)
+                               <=anchor_position(own,positions) for e in owned):start=own
+    if start is None:return _Common(own,used,'timeless',None)   # every variant starts at a scene in the trash
+    return _Common(own,used,start.availability,start.available_from_scene_id)
+
+
 def _disagreement_view(cards, id: str, positions: dict[str,int]) -> list[dict]:
-    """Each merge disagreement of an unmerged card: the texts of the group (the card's own first, a repeat once, an own
-    entry anchored in the trash left out, as `merge_disagreements` reads them) and the entry the last active scene gets."""
+    """Each merge disagreement of an unmerged card the author has not settled: the texts of the group (the card's own
+    first, a repeat once, an own entry anchored in the trash left out, as `merge_disagreements` reads them) and the entry
+    the last active scene gets. `start_scene_id` is where a text would start as the common one (None: the beginning),
+    `both_start_scene_id` — where the texts joined would."""
     found=merge_disagreements(cards,id,positions)
     if not found:return []
     last=current_entries(cards,[id],positions,max(positions.values(),default=-1))[id]
     result=[]
-    for aspect in (a for a in ASPECTS if a in found):
+    for aspect in (a for a in ASPECTS if a in found and not _is_settled(cards,id,a,positions)):
         options={}
         for gid in merge_group(cards,id):
             for entry in _in_order(cards[gid].entries,positions):
                 if entry.aspect==aspect and (gid!=id or anchor_position(entry,positions) is not None):
-                    options.setdefault(norm(entry.text),{'entry_id':entry.id,'card_id':gid,'text':entry.text})
+                    options.setdefault(norm(entry.text),{'entry_id':entry.id,'card_id':gid,'text':entry.text,
+                                       'start_scene_id':_common_text(cards,id,aspect,entry.text,positions).scene_id})
+        both='; '.join(option['text'] for option in options.values())
         result.append({'aspect':aspect,'current_entry_id':next((e.id for e in last if e.aspect==aspect),None),
-                       'options':list(options.values())})
+                       'options':list(options.values()),
+                       'both_start_scene_id':_common_text(cards,id,aspect,both,positions).scene_id})
     return result
+
+
+def settle_disagreement(db, story_id: str, card_id: str, aspect: str, text: str):
+    """The author gives the cards of a merge group one text of a single-valued aspect. It becomes the target's own entry,
+    the one the scenes read while the cards differ; the entries of the other cards stay, so a split brings them back.
+    `settled` keeps what the author decided on (`_is_settled`) and the entry the target had before the first decision."""
+    import secrets
+    from ..domain import Scene
+    cards=load_locations(db,story_id)
+    if card_id not in cards:raise EntryRefused('Невідома локація',404)
+    positions={s.id:s.position for s in (Scene.model_validate_json(r[0]) for r in db.execute(
+        'SELECT payload FROM scenes WHERE story_id=?',(story_id,))) if not s.trashed_at}
+    card=cards[card_id]
+    if card.merged_into or aspect not in merge_disagreements(cards,card_id,positions) or _is_settled(cards,card_id,aspect,positions):
+        raise EntryRefused("Розбіжність уже розв'язано або видалено",404)
+    text=_entry_text(aspect,text);common=_common_text(cards,card_id,aspect,text,positions);own=common.own
+    entries,conflicts=list(card.entries),card.conflicts
+    if own is not None and norm(own.text)==norm(text):entry=own
+    else:
+        fields={'aspect':aspect,'text':text,'availability':common.availability,'available_from_scene_id':common.scene_id}
+        _entry_unique(card,fields,own.id if own is not None else None)
+        if own is None and len(entries)>=ENTRIES_PER_CARD:raise EntryRefused(f'У картці вже {ENTRIES_PER_CARD} відомостей')
+        said={}   # one source per scene, as `both` of a conflict keeps them
+        for source in (s for e in common.used for s in e.sources):said.setdefault(source.scene_id,source)
+        first,*others=_all_given(*common.used) or [None]
+        entry=LocationEntry(id=own.id if own is not None else 'le_'+secrets.token_hex(12),origin='author',
+                            sources=list(said.values())[:SOURCES_PER_ENTRY],given=first,given_also=others[:SOURCES_PER_ENTRY],**fields)
+        entries=[entry if e.id==entry.id else e for e in entries] if own is not None else [*entries,entry]
+        conflicts=[c for c in conflicts if c.entry_id!=entry.id or norm(c.text)!=norm(text)]   # as in `edit_entry`
+    known=card.settled.get(aspect)
+    before=known.before if known is not None and known.entry_id==entry.id else own
+    _write(db,card.model_copy(update={'entries':entries,'conflicts':conflicts,'settled':{**card.settled,aspect:Settled(
+        others=_others(cards,card_id,aspect),entry_id=entry.id,text=entry.text,before=before)}}))
+
+
+def _all_given(*items) -> list:
+    """The books and files of the texts, each once, in order."""
+    return list({(g.kind,g.story_id,g.name):g for item in items for g in (item.given,*getattr(item,'given_also',())) if g}.values())
 
 
 def _canonical_chain(cards, merged, id: str) -> list[str]:
@@ -742,7 +873,7 @@ def resolve_conflict(repo, db, story_id: str, card_id: str, conflict_id: str, ac
         _entry_unique(owner,fields,old.id)
         held_by={s.scene_id for s in old.sources}
         joined=[*old.sources,*(s for s in said if s.scene_id not in held_by)][:SOURCES_PER_ENTRY]
-        first,*others=list({(g.kind,g.story_id,g.name):g for g in (old.given,*old.given_also,conflict.given) if g}.values()) or [None]
+        first,*others=_all_given(old,conflict) or [None]
         decided=lambda c:c.entry_id==old.id and c.status=='open' and (
             norm(c.text) in (norm(conflict.text),norm(fields['text'])) or is_part(c.text,fields['text']))
         for gid in merge_group(cards,canonical(merged,card_id)):
