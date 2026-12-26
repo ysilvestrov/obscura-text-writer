@@ -384,6 +384,8 @@ MEMORY-MERGE-S04. Автоматична частина — Playwright `tests/we
 
 STORY-TIME-S07. Автоматична частина — Playwright `tests/web/browser/flashback.spec.mjs` (три cases на desktop і mobile на нейтральному прикладі: прапорець «Спогад» у параметрах сцени зберігається, а на desktop у списку сцен з’являється позначка «спогад»; сцена з `Початок: Рік -2 (спогад)` має прапорець увімкненим і недоступним із поясненням; панель «Структура книги» показує підказку «Початок арки невідомий» біля арок без відомого початку, коли в книзі є спогад). Запуск: `cd frontend; ./node_modules/.bin/playwright test --grep "flashback|unknown start"`. Прогін 13.11.2026 на гілці `claude/story-flashbacks`: 6 passed. Цей зв’язок не є доказом виконання наступних змін; фактичний запуск фіксується окремо.
 
+Підказка про нерозпізнаний `Початок:` (#649) — Playwright `tests/web/browser/plan-start-hint.spec.mjs` (три cases на desktop і mobile на нейтральному творі: значення «день 2, 17;30» назване над планом, сховане на інших вкладках і зникає після збереження дати ISO; порожній рядок підказки не дає, а розмітка у значенні показана як текст; англійський текст). Запуск: `cd frontend; npx playwright test ../tests/web/browser/plan-start-hint.spec.mjs`. Прогін 26.12.2026 на гілці `claude/scene-time-649`: 6 passed.
+
 <a id="scene-narrator"></a>
 ## Оповідач у картці сцени
 

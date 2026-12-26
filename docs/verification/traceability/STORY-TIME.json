@@ -4,7 +4,7 @@
     {
       "id": "STORY-TIME-S01",
       "requirement": "STORY-TIME",
-      "scope": "Розбір позначок: старі ключі незмінні, відносні форми в будь-якому порядку, «невідомо», позначка спогаду, неправильні рядки.",
+      "scope": "Розбір позначок: старі ключі незмінні, відносні форми в будь-якому порядку, «невідомо», календарні дати, позначка спогаду, неправильні рядки й нерозпізнане значення.",
       "tests": [
         "tests/memory/test_story_time.py::test_legacy_keys_are_unchanged",
         "tests/memory/test_story_time.py::test_relative_forms_in_any_order",
@@ -108,13 +108,15 @@
       "tests": [
         "tests/web/test_flashback_api.py::test_patch_flashback_in_an_edition_without_long_prose",
         "tests/web/test_flashback_api.py::test_scene_list_reports_the_mark",
+        "tests/web/test_flashback_api.py::test_scene_list_names_the_unread_start_line",
+        "tests/web/test_flashback_api.py::test_a_new_scene_names_the_time_carried_from_the_previous_end",
         "tests/web/test_flashback_api.py::test_structure_reports_arcs_with_unknown_start_only_with_a_flashback",
         "tests/web/test_book_structure_ui.py::test_group_rows_arc_options_and_panel_buffer",
         "tests/web/test_flashback_api.py::test_flashback_messages_are_translated"
       ],
       "manual": {
         "procedure": "docs/verification/manual.md#flashback-browser",
-        "reason": "check_docs.py індексує лише pytest; Playwright cases tests/web/browser/flashback.spec.mjs виконуються окремим runner, цей зв’язок не є доказом виконання."
+        "reason": "check_docs.py індексує лише pytest; Playwright cases tests/web/browser/flashback.spec.mjs і plan-start-hint.spec.mjs виконуються окремим runner, цей зв’язок не є доказом виконання."
       }
     },
     {

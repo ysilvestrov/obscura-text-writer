@@ -32,17 +32,17 @@
 
 **Interfaces:** `unrecognized_start(beats) -> str | None`; поле сцени `start_unrecognized: str | null`.
 
-- [ ] Тести §5 специфікації; червоні.
-- [ ] Реалізація; зелені; проба застарілості на копії бази зі справжнім розбором; коміт.
+- [x] Тести §5 специфікації; червоні.
+- [x] Реалізація; зелені; проба застарілості на копії бази зі справжнім розбором; коміт.
 
 ### Task 2: Підказка
 
 **Files:** Create `src/storygen/web/static/plan-start-hint.js`; Modify `story.html`, `i18n.json`; Test `tests/web/browser/plan-start-hint.spec.mjs`.
 
-- [ ] Браузерні тести §5; червоні; реалізація; зелені; знімок екрана; коміт.
+- [x] Браузерні тести §5; червоні; реалізація; зелені; знімок екрана; коміт.
 
 ### Task 3: Специфікація, шаблони, довідка
 
 **Files:** Modify `docs/spec-sections/STORY-TIME.md`, `docs/verification/traceability/STORY-TIME.json`, `docs/verification/manual.md`, `src/storygen/web/static/templates/story-plan{,-en}.md`, `docs/site/{uk,en}/memory.md`.
 
-- [ ] Тексти, матриця, ручна процедура, `check_docs.py`, перевірка сайту; коміт.
+- [x] Тексти, матриця, ручна процедура, `check_docs.py`, перевірка сайту; коміт.
