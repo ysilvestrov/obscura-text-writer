@@ -578,3 +578,11 @@ def test_a_snapshot_without_a_calendar_says_so_only_on_the_axis(tmp_path):
     put(repo, c, item, 3, 'Рік 2, Місяць 4', sources=[a.id, b.id])
     refresh(repo, c)
     assert state(repo, c) == ('fresh', False, False)
+
+
+def test_the_field_of_an_earlier_books_hero_is_labelled_after_the_mark(tmp_path):
+    """MEMORY-SELECT-S10: the hero of book 2 is not the hero of book 3."""
+    repo, item, stories, scenes = saga(tmp_path, cast=('A', 'B'))
+    text = projection(repo, scenes[0]).text
+    assert line(text, 'Б: плащ') == '— [кн. 2, ~4 міс. тому] Герой B · одяг: Б: плащ'
+    assert line(text, 'А: плащ') == 'одяг: А: плащ [кн. 1, ~2 р. 4 міс. тому]'

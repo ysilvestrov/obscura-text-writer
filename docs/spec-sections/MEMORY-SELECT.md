@@ -86,6 +86,19 @@
 - GIVEN запис пам'яті зі слотом
 - WHEN автор відкриває таблицю пам'яті сцени або останній крок майстра
 - THEN рядок SHALL мати `slot_name` і `slot_owner` з іменем картки, чинним для цієї сцени, а інтерфейс SHALL показувати «{ім'я} · {поле}: {текст}» незалежно від того, чи слот ядровий у цій сцені; пошук таблиці SHALL знаходити рядок за іменем і назвою поля
-- AND без картки власника SHALL лишатися назва поля; запис без слота SHALL не мати підпису; текст запису в журналі й запитах SHALL не змінюватися.
+- AND без картки власника SHALL лишатися назва поля; запис без слота SHALL не мати підпису; текст запису в журналі SHALL не змінюватися, а в запитах діє [MEMORY-SELECT-S10](#memory-select-s10).
 
 Перевірки: tests/memory/test_scene_core_slots.py, tests/web/test_memory_table_ui.py (tests/web/js/memory-slot-label.mjs, tests/web/js/memory-table.mjs), tests/web/browser/memory-kind.spec.mjs, tests/web/browser/welcome.spec.mjs.
+
+<a id="memory-select-s10"></a>
+#### Scenario: MEMORY-SELECT-S10 — Поле героя поза ядром має підпис
+Технічний опис. Підпис складає `memory/projection.py::slot_prefix` під час рендеру рядка в `memory_items`: ім'я — `names[character_ids[0]]`, поле — `SlotDef.label_uk` або `label_en`; позначка попередньої книги серії (SERIES-S17) стоїть перед ним. `MemoryItem.text` лишається текстом запису, тож шари, згадки й BM25 підпису не бачать, а вартість рядка його враховує. `projection_version` не змінюється. Спогад станів не отримує, тож підписувати там нічого. Етап memory, перевірка зв'язку `memory`, перевірка фактів, розмітка учасників і майбутнє передісторій підпису не мають.
+
+- GIVEN активний запис пам'яті зі слотом, який у цій сцені не є ядром (герой іншої арки, герой попередньої книги серії, колишній протагоніст)
+- WHEN будується запит brief/draft/edit/rewrite, контекст MCP, запит перевірки зв'язків `brief` і `prose` або пам'ять для літературного редактора
+- THEN рядок розділу «ПОТОЧНІ СТАНИ» SHALL мати вигляд «— {ім'я} · {поле}: {текст}» мовою твору з іменем, чинним для сцени, а без картки власника — «— {поле}: {текст}» без технічного ID
+- AND запис SHALL лишатися звичайним станом (фільтр складу, тип, відбір), рядки ядра й текст запису в журналі SHALL не змінюватися
+- AND підпис SHALL не змінювати стану зв'язків, а селекторів знімка SHALL не додавати, поки запит уміщається; запит, який із підписом не вміщається, SHALL відбиратися за цією вимогою з її селекторами
+- AND `get_scene_text(material=memory)` SHALL повертати `slot_name` і `slot_owner` кожного рядка.
+
+Перевірки: tests/memory/test_core_projection.py, tests/memory/test_scene_core_slots.py, tests/memory/test_flashback_memory.py, tests/series/test_series_calendar.py, tests/web/test_scene_text.py.

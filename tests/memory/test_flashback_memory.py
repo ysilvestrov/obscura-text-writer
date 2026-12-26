@@ -129,3 +129,15 @@ def test_core_review_of_a_flashback_is_empty(tmp_path):
     save_scene_memory(repo, s2.id, _extend(journal, prose, [_add_event('facts', 'Сусід стукав', prose, 'Стукав сусід.', 0)]).model_dump_json(), s2.revision)
     review = core_review(repo, s2.id)
     assert review['flashback'] is True and review['slots'] == [] and review['threads'] == [] and review['day_change'] is False
+
+
+def test_flashback_with_arcs_shows_no_constant_fields(tmp_path):
+    """MEMORY-SELECT-S10 has nothing to label here: a flashback request carries no states at all."""
+    # Every scene dresses its own character, so the memory before the flashback has constant fields.
+    def events(n, prose, previous):
+        return [_add_event('character_states', 'Халат', prose, 'Анна йде містом', 0, [f'c{n}'], slot='clothing'),
+                _add_event('facts', f'Подія сцени {n}', prose, 'Анна йде містом', 1)]
+    repo, story, scenes = arc_book(tmp_path, 'A B A', [['A', 'B']], events)
+    repo.update_scene_metadata(scenes[2].id, {'flashback': True}, scenes[2].revision)
+    text = build_context(repo, scenes[2].id, 'brief', role()).user_text
+    assert 'Подія сцени 1' in text and 'ПОТОЧНІ СТАНИ\nНемає.' in text and 'Халат' not in text

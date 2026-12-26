@@ -5,7 +5,7 @@ import pytest
 
 from storygen.memory.journal import MemoryJournal
 from storygen.storage.book_structure import put_structure
-from tests.generation.test_context_selection import story_with_memory
+from tests.generation.test_context_selection import settings, story_with_memory
 from tests.link_helpers import approve_links
 
 SLOT_TEXT = 'Синій халат'
@@ -122,9 +122,94 @@ def test_slot_owner_has_the_name_current_in_the_scene(tmp_path):
     assert slot_row(repo, second.id, slot)['slot_owner'] == 'Ганна'
 
 
-def test_scene_text_of_memory_keeps_its_fields(tmp_path):
+def test_scene_text_of_memory_names_the_slot_and_its_owner(tmp_path):
     from storygen.application.writing_context import scene_text
-    repo, _, first, _, slot = arcs_book(tmp_path)
-    rows = json.loads(scene_text(repo, first.id, 'memory')['text'])
-    assert set(next(row for row in rows if row['claim_id'] == slot)) == {
-        'claim_id', 'category', 'text', 'source_scene', 'source_title', 'quote', 'supporting_quotes', 'forward', 'closed'}
+    repo, _, first, second, slot = arcs_book(tmp_path)
+
+    def fields(scene):
+        rows = json.loads(scene_text(repo, scene.id, 'memory')['text'])
+        [labelled] = [(row['slot_name'], row['slot_owner']) for row in rows if row['claim_id'] == slot]
+        [plain] = [(row['slot_name'], row['slot_owner']) for row in rows if row['text'] == 'Борис тримає річ номер 0']
+        return labelled, plain
+    assert fields(first) == (('clothing', 'Анна'), (None, None))
+    assert fields(second) == (('clothing', 'Анна'), (None, None))
+
+
+# MEMORY-SELECT-S10: the same label in the requests.
+
+def cloth_lines(text):
+    return [line for line in text.splitlines() if SLOT_TEXT in line]
+
+
+def test_requests_name_the_field_of_another_arcs_hero(tmp_path):
+    from storygen.application.writing_context import writing_context
+    from storygen.generation.context import build_context
+    repo, _, _, second, _ = arcs_book(tmp_path)
+    assert cloth_lines(build_context(repo, second.id, 'brief', settings()).user_text) == ['— Анна · одяг: Синій халат']
+    assert cloth_lines(writing_context(repo, second.id)['memory']) == ['— Анна · одяг: Синій халат']
+
+
+def test_label_has_the_name_current_in_the_scene(tmp_path):
+    from storygen.generation.context import build_context
+    repo, story_id, _, second, _ = arcs_book(tmp_path)
+    renamed = dict(id='eN', text="Інше ім'я: Ганна", availability='from_scene', available_from_scene_id=second.id, origin='author')
+    publish_cards(repo, story_id, ('A', 'Анна', [HERO_ENTRY, renamed]), ('B', 'Борис', []))
+    approve_links(repo, story_id)
+    assert cloth_lines(build_context(repo, second.id, 'brief', settings()).user_text) == ['— Ганна · одяг: Синій халат']
+
+
+def test_own_arc_keeps_the_core_line(tmp_path):
+    from storygen.memory.projection import memory_items
+    from storygen.memory.journal import load_memory
+    repo, _, first, _, _ = arcs_book(tmp_path)
+    past = load_memory(repo.read_text(repo.get_scene(first.id).heads['memory']))
+    items, _ = memory_items(past, [], {}, tracked=['A'], names={'A': 'Анна'})
+    assert [i.line for i in items if i.text == SLOT_TEXT] == ['одяг: Синій халат']
+
+
+def selectors(context):
+    return [(s.kind, s.owner_id, s.field, s.expected) for s in context.dependency_snapshot.selectors]
+
+
+def chars(context):
+    return len(context.system_text) + len(context.user_text)
+
+
+def without_label(monkeypatch, build):
+    with monkeypatch.context() as patch:
+        patch.setattr('storygen.memory.projection.slot_prefix', lambda *_: '')
+        return build()
+
+
+def test_label_adds_no_selectors_while_the_request_fits(tmp_path, monkeypatch):
+    from storygen.generation.context import build_context
+    repo, _, _, second, _ = arcs_book(tmp_path)
+    plain = without_label(monkeypatch, lambda: build_context(repo, second.id, 'brief', settings()))
+    labelled = build_context(repo, second.id, 'brief', settings())
+    assert chars(labelled) - chars(plain) == len('Анна · одяг: ')
+    assert labelled.memory_metrics['projection_version'] == 'memory-uk-v3'
+    assert selectors(labelled) == selectors(plain)
+
+
+def test_label_that_overflows_the_request_goes_to_selection(tmp_path, monkeypatch):
+    from storygen.generation.context import build_context
+    repo, _, _, second, _ = arcs_book(tmp_path)
+    limit = chars(without_label(monkeypatch, lambda: build_context(repo, second.id, 'brief', settings())))
+    exact = settings(max_input_chars=limit)
+    plain = without_label(monkeypatch, lambda: build_context(repo, second.id, 'brief', exact))
+    assert plain.memory_metrics['projection_version'] == 'memory-uk-v3'
+    labelled = build_context(repo, second.id, 'brief', exact)
+    assert labelled.memory_metrics['projection_version'] == 'memory-uk-v4-selected'
+    added = {(s.kind, s.field) for s in labelled.dependency_snapshot.selectors} - {(s.kind, s.field) for s in plain.dependency_snapshot.selectors}
+    assert added == {('scene', 'memory_kind_overrides'), ('scene', 'memory_entities')}
+    assert chars(labelled) <= limit
+
+
+def test_field_marked_core_by_the_author_is_labelled_in_a_selected_request(tmp_path):
+    from storygen.generation.context import build_context
+    repo, story_id, _, second, slot = arcs_book(tmp_path)
+    repo.update_memory_kind(story_id, slot, 'core', repo.get_story(story_id).revision, scene_id=second.id)
+    full = build_context(repo, second.id, 'brief', settings())
+    tight = build_context(repo, second.id, 'brief', settings(max_input_chars=chars(full) - 400))
+    assert tight.memory_metrics['selection']['layers']['core'] == 1
+    assert cloth_lines(tight.user_text) == ['— Анна · одяг: Синій халат']

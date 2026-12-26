@@ -45,7 +45,8 @@ forwarded_claim_ids=(), tracked=(), names=None)` (`projection_version=memory-uk-
 «ПОТОЧНІ СТАНИ» без суфікса й читався письменником як уже введений факт.
 Секцію без рядків не виводять. Стани зі слотом відстежуваного персонажа не повторюються
 в «ПОТОЧНИХ СТАНАХ»; стани зі слотом персонажа поза `tracked` лишаються звичайними
-станами. `memory_metrics` додатково фіксує `core_line_count`, а `hidden_claim_count`
+станами з підписом «— <ім’я> · <мітка>: <значення>» (без імені картки — «— <мітка>: <значення>»,
+[MEMORY-SELECT-S10](MEMORY-SELECT.md#memory-select-s10)). `memory_metrics` додатково фіксує `core_line_count`, а `hidden_claim_count`
 рахує фактично приховані claims (з урахуванням І5). IDs і цитати не
 додаються до літературної секції, власний текст твердження не змінюється.
 ContextBundle.memory_metrics фіксує версію проєкції, journal/projection chars,
