@@ -4,11 +4,21 @@ from ..providers.models import LITERARY_READING_ONLY, RoleSettings
 from ..roles import ROLE_SET, ROLE_STAGE
 
 
+def _role_settings(db, story_id):
+    return {row[0]: RoleSettings.model_validate({'memory_mode':'snapshot',**json.loads(row[1])}).model_dump() for row in db.execute(
+        'SELECT role,payload FROM role_settings WHERE story_id=?', (story_id,))}
+
+
 def read_role_settings(repo, story_id):
     with repo.db.connection() as db:
         repo._active_story(db, story_id)
-        return {row[0]: RoleSettings.model_validate({'memory_mode':'snapshot',**json.loads(row[1])}).model_dump() for row in db.execute(
-            'SELECT role,payload FROM role_settings WHERE story_id=?', (story_id,))}
+        return _role_settings(db, story_id)
+
+
+def read_library_role_settings(repo, story_ids):
+    """The role settings of many stories over one connection: opening one per story takes seconds in a large library."""
+    with repo.db.connection() as db:
+        return {story_id: _role_settings(db, story_id) for story_id in story_ids}
 
 
 def write_role_settings(repo, story_id, updates, expected_revision):

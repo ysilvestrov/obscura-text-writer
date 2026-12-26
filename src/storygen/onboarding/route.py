@@ -204,16 +204,16 @@ def _built_in_role_sets(repo) -> list[dict]:
     return sets
 
 
-def _read_only(repo, story_id: str) -> str | None:
+def _read_only(repo, story) -> str | None:
     """The guard middleware's answer for this book (BUILD-EDITION-001-S08): an edition without long prose opens a book
     with parts or arcs, or a series book, for reading only, unless the trial covers it."""
     from .. import build_edition
-    if build_edition.current().long_prose:
+    if build_edition.current().long_prose or (story.book_structure is None and story.series_id is None):
         return None
     from ..book import guard
     from ..book.structure import structure_kind
     from ..storage.book_structure import structured_story
-    found = structured_story(repo, story_id=story_id)
+    found = structured_story(repo, story_id=story.id)
     if not found or guard.long_prose_for(repo, found[0]):
         return None
     if found[0].series_id:
@@ -229,6 +229,7 @@ def _token(route: DefaultRoute, stories: list) -> str:
 
 def _plan(repo):
     from ..role_profiles import preview_profile
+    from ..storage.settings_store import read_library_role_settings
     route = load_route(repo)
     if route is None:
         raise ValueError('Типову дорогу ще не збережено')
@@ -242,13 +243,15 @@ def _plan(repo):
         raise ValueError(PRESET_DAMAGED) from None
     except KeyError:
         raise ValueError(PRESET_MISSING) from None
-    apply, skipped = [], []
-    for story in repo.list_stories():
-        locked = _read_only(repo, story.id)
-        if locked:
-            skipped.append({'story_id': story.id, 'title': story.title, 'reason': locked})
+    apply, skipped, checked = [], [], False
+    stories = repo.list_stories()
+    locked = {story.id: _read_only(repo, story) for story in stories}
+    settings = read_library_role_settings(repo, [story.id for story in stories if not locked[story.id]])
+    for story in stories:
+        if locked[story.id]:
+            skipped.append({'story_id': story.id, 'title': story.title, 'reason': locked[story.id]})
             continue
-        roles = _base(repo.read_role_settings(story.id))
+        roles = _base(settings[story.id])
         if roles == current:
             skipped.append({'story_id': story.id, 'title': story.title, 'reason': CURRENT})
             continue
@@ -256,7 +259,9 @@ def _plan(repo):
             skipped.append({'story_id': story.id, 'title': story.title, 'reason': MANUAL})
             continue
         try:
-            preview_profile(repo, story.id, route.profile_id, route.profile_version, story.revision)
+            if not checked:  # a refusal comes from the preset, not from the story: one passed check holds for the rest
+                preview_profile(repo, story.id, route.profile_id, route.profile_version, story.revision)
+                checked = True
         except (KeyError, ValueError) as error:
             skipped.append({'story_id': story.id, 'title': story.title,
                             'reason': PRESET_MISSING if isinstance(error, KeyError) else PRESET_DAMAGED

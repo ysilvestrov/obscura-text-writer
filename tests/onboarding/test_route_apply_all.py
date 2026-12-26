@@ -90,7 +90,54 @@ def test_read_only_book_skipped_in_store(client, store_edition):
     first = repo.create_scene(book, SceneCreate(title='Перша'))
     second = repo.create_scene(book, SceneCreate(title='Друга'))
     put_structure(repo, book, PARTS, {first.id: 'a1', second.id: 'b1'}, repo.get_story(book).revision)
+    # Its settings are never read, so damaged ones do not stop the preview of the other books.
+    with repo.db.connection() as db:
+        db.execute("INSERT INTO role_settings(story_id,role,payload) VALUES(?,'writer','{')", (book,))
     flat = bare(client, 'Звичайний')
     shown = preview(client)
     assert shown['apply'] == [flat]
     assert shown['skipped'] == [{'story_id': book, 'title': 'Книга з частинами', 'reason': READ_ONLY}]
+
+
+def opened_by_preview(client, monkeypatch):
+    """How many database connections one preview opens."""
+    database, opened = client.app.state.repo.db, []
+    real = database.connection
+    monkeypatch.setattr(database, 'connection', lambda: opened.append(1) or real())
+    preview(client)
+    monkeypatch.setattr(database, 'connection', real)
+    return len(opened)
+
+
+def test_the_preview_of_a_large_library_reads_it_once(client, monkeypatch):
+    # #530: three connections and a check of the same preset per book took seconds in a library of a thousand books.
+    route_to(client, 'cheap')
+    client.post('/api/stories', json={'title': 'Стара дорога'})
+    route_to(client, 'best')
+    bare(client, 'Порожній'), manual(client, 'Вручну')
+    few = opened_by_preview(client, monkeypatch)
+    for n in range(10):
+        bare(client, f'Порожній {n}'), manual(client, f'Вручну {n}')
+    assert opened_by_preview(client, monkeypatch) == few
+
+
+def test_the_preview_in_store_reads_only_guarded_books_one_by_one(client, store_edition, monkeypatch):
+    route_to(client, 'cheap')
+    bare(client, 'Перший')
+    few = opened_by_preview(client, monkeypatch)
+    for n in range(10):
+        bare(client, f'Твір {n}')
+    assert opened_by_preview(client, monkeypatch) == few
+
+
+def test_a_refused_preset_skips_every_book_with_its_reason(client, monkeypatch):
+    route_to(client, 'cheap')
+    books = [bare(client, 'Перший'), bare(client, 'Другий')]
+
+    def refuse(*_):
+        raise ValueError('Комплект не підходить')
+    monkeypatch.setattr('storygen.role_profiles.preview_profile', refuse)
+    shown = preview(client)
+    assert shown['apply'] == []
+    assert sorted(item['story_id'] for item in shown['skipped']) == sorted(books)
+    assert [item['reason'] for item in shown['skipped']] == ['Комплект не підходить', 'Комплект не підходить']
