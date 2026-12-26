@@ -1,0 +1,195 @@
+<!doctype html>
+<html lang="uk">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Мокап: суперечність у картці місця</title>
+<style>
+/* Токени й базові правила — з app.css (світла тема). */
+:root{color-scheme:light;--bg-app:#F7F4EF;--bg-surface:#FFFFFF;--bg-subtle:#EFECE6;--accent-primary:#6B1D2F;--accent-hover:#521523;--accent-soft:#F2E6E8;--accent-text:#6B1D2F;--text-primary:#1C1917;--text-secondary:#57534E;--border-color:#E5E0D8;--success:#31634C;--error:#A12E36;--warning:#86520D;--warning-soft:#FCF3E9;--warning-border:#F2CFA8;--notice-text:#FFFFFF;--radius-control:6px;--radius-panel:12px;--font-body:'Segoe UI',system-ui,sans-serif;--font-writing:Georgia,'Times New Roman',serif}
+*{box-sizing:border-box;scrollbar-width:thin}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg-app);color:var(--text-primary);font:15px/1.6 var(--font-body)}
+body:has(dialog[open]){overflow:hidden}
+a{color:var(--accent-text);text-underline-offset:4px}
+:focus-visible{outline:2px solid var(--accent-text);outline-offset:3px}
+button{display:inline-flex;align-items:center;justify-content:center;min-height:42px;padding:9px 15px;border:1px solid var(--accent-primary);border-radius:var(--radius-control);background:var(--accent-primary);color:var(--notice-text);font:600 14px/1.5 var(--font-body);cursor:pointer}
+button:hover{background:var(--accent-hover);border-color:var(--accent-hover)}
+button:disabled{opacity:.48;cursor:not-allowed}
+.secondary{background:var(--bg-surface);color:var(--text-secondary);border-color:var(--border-color)}
+.secondary:hover{color:var(--accent-text);background:var(--accent-soft);border-color:var(--accent-text)}
+.quiet{padding-inline:12px;background:transparent;border-color:transparent;color:var(--accent-text)}
+.quiet:hover{background:var(--accent-soft);border-color:transparent}
+.quiet.dim{color:var(--text-secondary)}
+.quiet.dim:hover{color:var(--error)}
+input,select{min-width:0;min-height:42px;padding:9px 12px;border:1px solid var(--border-color);border-radius:var(--radius-control);background:var(--bg-surface);color:var(--text-primary);font:inherit;accent-color:var(--accent-primary)}
+input[type=checkbox]{width:18px;height:18px;min-height:0;margin:0;flex:none}
+input::placeholder{color:var(--text-secondary);opacity:1}
+h1,h2{margin:0;font-family:var(--font-writing);font-weight:400;line-height:1.25;overflow-wrap:anywhere}
+h1{font-size:clamp(27px,3vw,38px);letter-spacing:-.02em}
+h2{font-size:25px}
+h3{margin:0;font-size:15px;font-weight:650}
+p{margin:0}
+.muted{color:var(--text-secondary)}
+.small{font-size:13px}
+.badge{display:inline-block;padding:3px 7px;border-radius:4px;background:var(--bg-subtle);color:var(--text-secondary);font:400 12px/1.4 var(--font-body);white-space:nowrap}
+.actions{display:flex;flex-wrap:wrap;gap:8px}
+
+.topbar{min-height:64px;display:flex;align-items:center;justify-content:space-between;gap:16px;padding:12px 32px;border-bottom:1px solid var(--border-color)}
+.brand{font:700 25px/1.2 var(--font-writing)}
+.page{width:min(1440px,100%);margin-inline:auto;padding:28px clamp(16px,3vw,48px) 80px}
+.head{margin:20px 0 24px}
+.head p{margin-top:6px;font:19px/1.4 var(--font-writing);color:var(--text-secondary)}
+
+/* Пошук обстановки й пропозиція */
+.tool{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:16px 40px;align-items:center;padding:24px;border-radius:var(--radius-panel);background:var(--bg-subtle)}
+.tool h2{margin-bottom:6px;font-size:20px}
+.tool p{max-width:80ch}
+.ready{grid-column:1/-1;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px 24px;padding-top:16px;border-top:1px solid var(--border-color)}
+
+/* Панель дій */
+.bar{position:sticky;top:0;z-index:2;display:flex;flex-wrap:wrap;align-items:center;gap:8px 20px;margin:20px 0;padding-block:12px;border-bottom:1px solid var(--border-color);background:var(--bg-app)}
+.bar input[type=search]{flex:0 1 300px}
+.check{display:flex;align-items:center;gap:10px;min-height:42px;font-size:14px;cursor:pointer}
+.bar #dups{margin-left:auto}
+
+/* Дерево й картка */
+.split{display:grid;grid-template-columns:300px minmax(0,1fr);gap:32px;align-items:start}
+.tree{position:sticky;top:84px;max-height:calc(100vh - 104px);overflow:auto;padding:3px}
+.tree h2{margin:18px 0 6px 12px;font:600 13px/1.4 var(--font-body);color:var(--text-secondary)}
+.tree h2:first-child{margin-top:0}
+.tree ul{list-style:none;margin:0;padding:0}
+.tree ul ul{margin-left:18px;border-left:1px solid var(--border-color)}
+.node{justify-content:flex-start;gap:8px;width:100%;padding:8px 12px;border:0;border-radius:var(--radius-control);background:transparent;color:var(--text-primary);font-weight:400;font-size:14px;text-align:left}
+.node:hover{background:var(--bg-subtle);color:var(--text-primary)}
+.node[aria-current=true]{background:var(--accent-soft);color:var(--accent-text);font-weight:600}
+.node>span:first-child{flex:1;min-width:0;overflow-wrap:anywhere}
+.node .need{flex:none;padding:2px 7px;border-radius:4px;background:var(--warning-soft);border:1px solid var(--warning-border);color:var(--warning);font:600 12px/1.4 var(--font-body)}
+.node.context{color:var(--text-secondary)}
+
+.place{padding:28px;border:1px solid var(--border-color);border-radius:var(--radius-panel);background:var(--bg-surface)}
+.crumbs{display:flex;flex-wrap:wrap;align-items:center;gap:0 6px;margin-bottom:2px;font-size:14px;color:var(--text-secondary)}
+.crumbs button{min-height:32px;padding:4px 0;border:0;background:none;color:var(--accent-text);font-weight:400;text-decoration:underline;text-underline-offset:4px}
+.place>header{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px}
+.facts{display:grid;gap:4px;margin:12px 0 0;color:var(--text-secondary)}
+.facts a{margin-right:12px}
+.facts .quiet{min-height:32px;padding:3px 8px}
+
+.notice{margin-top:20px;padding:18px 20px;border:1px solid var(--warning-border);border-radius:var(--radius-control);background:var(--warning-soft)}
+.notice>p{max-width:80ch;margin-top:4px}
+.notice .actions{margin-top:14px}
+.pair{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(260px,100%),1fr));gap:12px 28px;margin-top:14px}
+.pair b{display:block;font-weight:600}
+.join{display:grid;gap:10px;margin-top:14px}
+.join input{width:100%}
+
+.entries{margin:24px 0 0}
+.entry{display:grid;grid-template-columns:130px minmax(0,1fr) auto;gap:0 20px;align-items:start;padding-block:10px;border-top:1px solid var(--border-color)}
+.entry dt{padding-block:3px;color:var(--text-secondary)}
+.entry dd{margin:0;min-width:0;padding-block:3px}
+.entry dd>p{max-width:75ch;overflow-wrap:anywhere}
+.entry .ops{display:flex;margin-right:-12px}
+.src{margin-top:2px;font-size:13px;color:var(--text-secondary)}
+.src q,.quote{font-family:var(--font-writing);font-size:14px;color:var(--text-primary);quotes:"«" "»"}
+.was{display:flex;flex-wrap:wrap;align-items:center;gap:2px 12px;margin-top:8px;padding-top:6px;border-top:1px dashed var(--border-color);font-size:14px;color:var(--text-secondary)}
+.was .quiet{min-height:36px;font-size:13px}
+.empty{margin-top:24px;padding:24px;border:1px dashed var(--border-color);border-radius:var(--radius-control);color:var(--text-secondary)}
+.foot{margin-top:20px;padding-top:20px;border-top:1px solid var(--border-color)}
+
+/* Діалоги */
+dialog{width:min(860px,calc(100vw - 32px));max-height:calc(100vh - 48px);padding:0;border:1px solid var(--border-color);border-radius:var(--radius-panel);background:var(--bg-surface);color:var(--text-primary)}
+dialog[open]{display:flex;flex-direction:column}
+dialog::backdrop{background:rgb(28 25 23/.45)}
+.dhead{padding:24px 28px 18px;border-bottom:1px solid var(--border-color)}
+.dhead p{max-width:75ch;margin-top:6px;color:var(--text-secondary)}
+.dbody{flex:1;overflow:auto;padding:4px 28px 24px}
+.dfoot{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px 24px;padding:16px 28px;border-top:1px solid var(--border-color);background:var(--bg-app)}
+.group{margin-top:22px}
+.group>h3{padding-bottom:8px;border-bottom:1px solid var(--border-color)}
+.item{display:grid;grid-template-columns:18px minmax(0,1fr);gap:4px 14px;padding-block:14px;border-bottom:1px solid var(--border-color)}
+.item>input{margin-top:3px}
+.item>div{min-width:0}
+.item label{cursor:pointer}
+.effect{margin-top:4px;font-size:14px;color:var(--success)}
+.item.off .effect{color:var(--text-secondary)}
+.change{padding-block:16px;border-bottom:1px solid var(--border-color)}
+.change .choose{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;margin-top:12px}
+details>summary{min-height:42px;padding-block:9px;color:var(--text-secondary);cursor:pointer}
+details li{margin-block:4px}
+.dup{padding-block:20px;border-bottom:1px solid var(--border-color)}
+.dup .why{margin-bottom:10px}
+.dup .keep{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;margin-top:14px}
+.dup .keep select{max-width:100%}
+.toast{position:fixed;bottom:24px;left:50%;z-index:9;transform:translateX(-50%);max-width:calc(100vw - 32px);padding:12px 22px;border-radius:8px;background:var(--success);color:var(--notice-text)}
+@media (max-width:860px){
+  .topbar{padding-inline:16px}
+  .tool{grid-template-columns:minmax(0,1fr)}
+  .bar{position:static}
+  .bar input[type=search]{flex:1 1 100%}
+  .bar #dups{margin-left:0}
+  .split{grid-template-columns:minmax(0,1fr);gap:20px}
+  .tree{position:static;max-height:270px;padding-bottom:12px;border-bottom:1px solid var(--border-color)}
+  .place{padding:20px}
+  .entry{grid-template-columns:minmax(0,1fr)}
+  .entry .ops{margin-left:-12px}
+  .dhead,.dbody,.dfoot{padding-inline:18px}
+}
+
+.clash{margin:14px 0 6px;padding:16px 20px;border:1px solid var(--warning-border);border-radius:var(--radius-control);background:var(--warning-soft)}
+.clash h3{color:var(--warning)}
+.opt{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 16px;align-items:center;padding-block:12px;border-top:1px solid var(--warning-border)}
+.opt:first-of-type{border-top:0}
+.clash .actions{padding-top:12px;border-top:1px solid var(--warning-border)}
+.join textarea{width:100%;padding:9px 12px;border:1px solid var(--border-color);border-radius:var(--radius-control);font:inherit}
+.off-row{opacity:1;color:var(--text-secondary)}
+.sec{margin-top:26px}.sec>h2{font:650 15px/1.5 var(--font-body)}
+.row{display:flex;flex-wrap:wrap;justify-content:space-between;gap:4px 16px;padding-block:10px;border-top:1px solid var(--border-color)}
+@media (max-width:640px){.opt{grid-template-columns:minmax(0,1fr)}.opt button{justify-self:start}}
+</style>
+</head>
+<body>
+<header class="topbar"><span class="brand">Obscura</span><span class="muted small">Мокап · місця й тексти вигадані</span></header>
+<main class="page" style="max-width:900px">
+<article class="place">
+<p class="crumbs">Готель «Берег» /</p><header><h1>Читальня</h1><span class="badge" id="left"></span></header>
+<p class="facts">Сцени: 2, 6, 9</p>
+<div id="card"></div>
+</article>
+</main>
+<script>
+const A={floor:'Підлога',furn:'Меблі',win:'Вікна'};
+const file='файл місця.md, імпорт 20.12.2026',prose=(n,t,d)=>`проза, «Чайки», сцена ${n}. ${t}, ${d}`;
+let C=[
+ {id:0,a:'floor',old:['світла плитка',file,1],neu:['дощана підлога',prose(6,'Після бурі','22.12.2026'),6],s:'open'},
+ {id:1,a:'furn',old:['круглий стіл з мармуровою стільницею',file,1],neu:['вузький дубовий стіл',prose(6,'Після бурі','22.12.2026'),6],s:'open'}];
+const plain={floor:[],furn:[['два плетені крісла',file],['етажерка',prose(9,'Чай на двох','23.12.2026')]],win:[['вікно на затоку',file]]};
+let joining=null,marking=null;
+const row=(t,s,since='',btn='',off='')=>`<div class="row ${off}"><div><p>${t}</p><p class="src">${s}${since?' · '+since:''}</p></div>${btn}</div>`;
+function clash(c){
+ const opt=(k,x,force)=>`<div class="opt"><div><p><b>${x[0]}</b></p><p class="src">${x[1]}</p><p class="src">${force}</p></div><button type="button" onclick="pick(${c.id},'${k}')" aria-label="Обрати: ${x[0]}">Обрати</button></div>`;
+ const n=c.neu[2];
+ return `<section class="clash"><h3>Суперечність</h3>${opt('old',c.old,`зараз діє до сцени ${n}`)}${opt('neu',c.neu,`зараз діє від сцени ${n}`)}`+
+ (joining===c.id?`<div class="join"><label>Спільний текст<textarea id="j" rows="2">${c.old[0]}; ${c.neu[0]}</textarea></label><div class="actions"><button type="button" onclick="join(${c.id})">Зберегти</button><button type="button" class="secondary" onclick="joining=null;draw()">Скасувати</button></div></div>`
+ :`<div class="actions"><button type="button" class="secondary" onclick="joining=${c.id};draw()">Злити відомості</button><button type="button" class="secondary" onclick="pick(${c.id},'since')">Змінилося від сцени ${n}</button>${c.a==='floor'?'':`<button type="button" class="secondary" onclick="pick(${c.id},'both')">Не суперечать</button>`}</div>`)+'</section>';
+}
+function settled(c){
+ const back=`<button type="button" class="quiet" onclick="pick(${c.id},'open')">Змінити вибір</button>`,n=c.neu[2];
+ if(c.s==='old')return row(...c.old.slice(0,2),'діє в усій книзі',back)+row(...c.neu.slice(0,2),'не діє: обрано іншу','','off-row');
+ if(c.s==='neu')return row(...c.neu.slice(0,2),'діє в усій книзі',back)+row(...c.old.slice(0,2),'не діє: обрано іншу','','off-row');
+ if(c.s==='since')return row(...c.neu.slice(0,2),`діє від сцени ${n}`,back)+row(...c.old.slice(0,2),`діє до сцени ${n}`);
+ if(c.s==='both')return row(...c.old.slice(0,2),'',back)+row(...c.neu.slice(0,2),`діє від сцени ${n}`);
+ return row(c.s.join,'злили ви','діє в усій книзі',back)+row(...c.old.slice(0,2),'не діє: злито','','off-row')+row(...c.neu.slice(0,2),'не діє: злито','','off-row');
+}
+function pick(id,s){C[id].s=s;joining=null;draw()}
+function join(id){C[id].s={join:document.querySelector('#j').value.replace(/</g,'&lt;')};joining=null;draw()}
+function mark(a,i){const [e]=plain[a].splice(i,1),[o]=plain[a].splice(0,1);C.push({id:C.length,a,old:[...o,1],neu:[...e,9],s:'open'});draw()}
+function draw(){
+ const left=C.filter(c=>c.s==='open').length;
+ document.querySelector('#left').textContent=left?`чекає на рішення: ${left}`:'усе вирішено';
+ document.querySelector('#card').innerHTML=Object.keys(A).map(a=>`<section class="sec"><h2>${A[a]}</h2>`+C.filter(c=>c.a===a).map(c=>c.s==='open'?clash(c):settled(c)).join('')+
+  plain[a].map((e,i)=>row(...e,'',plain[a].length>1&&i>0?`<button type="button" class="quiet" onclick="mark('${a}',${i})">Суперечить іншій…</button>`:'')).join('')+'</section>').join('');
+}
+draw();
+</script>
+</body>
+</html>
