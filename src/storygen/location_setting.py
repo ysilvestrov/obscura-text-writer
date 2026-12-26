@@ -85,6 +85,11 @@ def _sources(conflict: LocationConflict) -> list[EntrySource]:
     return [EntrySource(scene_id=conflict.scene_id,quote=conflict.quote,by=conflict.origin),*(conflict.also or ())]
 
 
+def conflict_sources(conflict: LocationConflict) -> list[EntrySource]:
+    """The scenes that said the conflict's text, for the author's entry made of it; none for one from a file or book."""
+    return [] if conflict.scene_id is None or conflict.origin=='imported' else _sources(conflict)[:SOURCES_PER_ENTRY]
+
+
 def _confirm(conflict: LocationConflict, source: EntrySource, positions: Mapping[str,int]):
     """One more scene says the text of an open conflict; over CONFLICT_SOURCES its scenes are no longer known."""
     if not _told(conflict) or conflict.also is None:return

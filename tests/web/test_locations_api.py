@@ -3,6 +3,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from storygen.application.settings import AppSettings
+from storygen.authoring.imports import SourceFile, import_sources
 from storygen.domain import SceneCreate, StoryCreate
 from storygen.locations import location_id, normalize
 from storygen.web.app import create_app
@@ -48,7 +49,18 @@ def test_list_has_cards_with_their_scenes_and_suggestions(tmp_path):
     assert room['scenes'] == [{'id': first.id, 'position': 0, 'title': 'Ранок', 'source': 'plan'}]
     assert card(data, lid(story, 'Квартира Джорджа'))['scenes'] == []  # only scenes that name the card itself
     assert data['suggestions'] == [{'a': lid(story, 'Квартира Джорджа'), 'b': lid(story, 'Квартира Джоржа'),
-                                    'a_path': 'Квартира Джорджа', 'b_path': 'Квартира Джоржа'}]
+                                    'a_path': 'Квартира Джорджа', 'b_path': 'Квартира Джоржа', 'lost': None}]
+
+
+@pytest.mark.req('MEMORY-LOCATIONS')
+def test_a_look_alike_with_a_description_no_scene_reaches_comes_first(tmp_path):
+    client, repo, story, first, second = setup(tmp_path)
+    repo.create_scene(story.id, SceneCreate(title='Ніч', beats='Локація: Готель / бальна зала', character_ids=[]))
+    import_sources(repo, story.id, [SourceFile(name='місця.md', kind='source_locations',
+                                               raw='## Бальна зала\nстеля: ліпнина\n## Двір\n'.encode())])
+    data = client.get(base(story)).json()
+    assert [(s['a_path'], s['b_path'], s['lost']) for s in data['suggestions']] == [
+        ('Готель / бальна зала', 'Бальна зала', 'b'), ('Квартира Джорджа', 'Квартира Джоржа', None)]
 
 
 @pytest.mark.req('MEMORY-LOCATIONS')

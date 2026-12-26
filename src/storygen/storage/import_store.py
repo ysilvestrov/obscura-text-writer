@@ -92,7 +92,7 @@ def publish_import(repo,story_id,expected_revision,publication):
             # LOCATION-ENTRIES: cards of the paths and the file's entries, in this transaction (a refusal rolls it back).
             from .locations import _shown_by_scene,import_entries,load_locations
             before=_shown_by_scene(db,story_id)
-            merge=import_entries(db,story_id,publication.locations_markdown)
+            merge=import_entries(db,story_id,publication.locations_markdown,publication.metadata.get('name'))
             after=_shown_by_scene(db,story_id)
             counts=dict(added_entries=merge.added_entries,conflicts=merge.added_conflicts,skipped_repeats=merge.skipped_repeats)
             # VALID-CARDS (import), spec 2026-12-19 §2: the same rule as `change_locations`; the cards in file order.
