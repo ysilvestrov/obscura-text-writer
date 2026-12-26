@@ -2,10 +2,13 @@
 import pytest
 
 from storygen.characters.acquaintance import AMBIGUOUS_NAME_WARNING
+from storygen.evaluation.blocks import blocked_message
+from storygen.evaluation.failures import refusal_detail
 from storygen.generation.context import CATALOG_NARROWED_WARNING, MEMORY_SELECTED_WARNING, ContextOverflow
 from storygen.generation.outline_batch import AUTHOR_TEXT_STALE_STOP, OUTLINE_BATCH_STOP
 from storygen.memory.selection import CoreOverflow
 from storygen.memory.thread_guard import WARNING as THREAD_CLOSED
+from storygen.publication_suggestions import parse_suggestions
 from storygen.storage.book_structure import PROTAGONIST_TAKEN
 from storygen.storage.series import SERIES_BIBLE_PLAN_TAKEN, UNKNOWN_KEYS
 from storygen.web.localization import diagnostic
@@ -72,3 +75,27 @@ def test_a_failure_is_translated_together_with_its_retry_tail(text, english):
 def test_texts_seen_in_the_browser_are_translated(text, english):
     assert diagnostic(text, 'en') == english
     assert diagnostic('Некоректні дані: ' + text, 'en') == 'Invalid data: ' + english
+
+
+@pytest.mark.req('R24-MESSAGES')
+def test_suggestion_warnings_name_the_field_in_english():
+    warnings = []
+    parse_suggestions('{"title":"A","keywords":["k"]}', ['title', 'annotation', 'genres'], warnings)
+    assert [diagnostic(text, 'en') for text in warnings] == [
+        'The model did not propose a non-empty field “Synopsis” (annotation); it was skipped. Fill it in by hand if needed.',
+        'The model did not propose a non-empty field “Genres” (genres); it was skipped. Fill it in by hand if needed. '
+        'FB2 requires a genre.',
+        'The model filled the unrequested field “Keywords” (keywords); it was skipped and the saved value was not changed.',
+    ]
+
+
+@pytest.mark.req('R24-MESSAGES')
+@pytest.mark.parametrize('answer,english', [
+    ('content policy', 'Evaluator refused because of content.'),
+    ('no', 'Evaluator refused; the reason is unknown.'),
+])
+def test_an_evaluator_block_is_translated_with_its_reason(answer, english):
+    failure = refusal_detail(answer)
+    assert diagnostic(blocked_message({'failure': failure.model_dump()}), 'en') == (
+        'The evaluator is blocked for this story after a refusal. ' + english)
+    assert diagnostic('Оцінювання не підтверджене: ' + failure.message, 'en') == 'The evaluation is not confirmed: ' + english

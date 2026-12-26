@@ -13,7 +13,9 @@
         "tests/web/test_localization.py::test_character_availability_warning_is_translated",
         "tests/web/test_server_texts_en.py::test_server_texts_are_translated_with_their_parameters",
         "tests/web/test_server_texts_en.py::test_a_failure_is_translated_together_with_its_retry_tail",
-        "tests/web/test_server_texts_en.py::test_texts_seen_in_the_browser_are_translated"
+        "tests/web/test_server_texts_en.py::test_texts_seen_in_the_browser_are_translated",
+        "tests/web/test_server_texts_en.py::test_suggestion_warnings_name_the_field_in_english",
+        "tests/web/test_server_texts_en.py::test_an_evaluator_block_is_translated_with_its_reason"
       ]
     },
     {
