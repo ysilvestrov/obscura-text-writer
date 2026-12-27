@@ -90,6 +90,14 @@ def test_input_without_a_card_has_the_field_only(tmp_path):
 
 
 @pytest.mark.req('FACT-CHECK')
+@pytest.mark.parametrize('name, owner', [('Анна ', 'Анна'), (' Анна', 'Анна'), ('Анна\nМала', 'Анна Мала')])
+def test_card_name_is_one_trimmed_line(tmp_path, name, owner):
+    """A model returns names trimmed; a raw one would be missing from the merged names, and the scene would not be compared."""
+    repo, story, scenes = hero_book(tmp_path, cards=(card('id-a', name), CARDS[1]))
+    assert item_of(repo, story, scenes[1]).own[0].owner == owner
+
+
+@pytest.mark.req('FACT-CHECK')
 def test_ordinary_state_has_no_field(tmp_path):
     repo, story, scenes = book(tmp_path, 1, facts=False)
     publish_cards(repo, repo.get_story(story), list(CARDS))
@@ -187,7 +195,9 @@ def test_decision_made_without_the_label_is_asked_again(tmp_path):
 @pytest.mark.req('FACT-CHECK')
 def test_decision_with_the_label_outlives_a_rename(tmp_path):
     repo, story, scenes = hero_book(tmp_path)
-    check(repo, story, Tagging(fact_judge=[decisions((1, 'drop'))]))
+    _, gateway = check(repo, story, Tagging(fact_judge=[decisions((1, 'drop'))]))
+    saved, = rows.load_findings(repo, story).values()
+    assert asked(gateway)[-1] == JUDGE and saved.judge.decision == 'drop'
     publish_cards(repo, repo.get_story(story), [card('id-a', 'Ганна'), CARDS[1]])
     approve_links(repo, story)
     assert shown(repo, story, scenes[1])['findings'] == []
@@ -246,4 +256,4 @@ def test_run_resumed_after_the_merging_keeps_the_bound(tmp_path, monkeypatch):
     worker.recover_interrupted()
     worker.resume(run.id)
     run = drive(worker, run.id)
-    assert run.state == 'completed' and summary(run)['calls'] == len(gateway.contexts) <= bound
+    assert run.state == 'completed' and (asked(gateway), summary(run)['calls'], bound) == ([TAGS, CANON, ARBITER], 3, 36)

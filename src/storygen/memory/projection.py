@@ -65,9 +65,10 @@ def reader_unknown(event, language='uk'):
 
 
 def slot_of(event, names) -> tuple[str | None, str | None]:
-    """(field, name of its hero) of a constant field; the name is None without a card, both are None for any other record."""
+    """(field, name of its hero) of a constant field; the name is None without a card, both are None for any other record.
+    The name is one trimmed line: models return names so, and the fact check compares them."""
     if event.category!='character_states' or not event.slot:return None,None
-    return event.slot,(names or {}).get(event.character_ids[0]) or None
+    return event.slot,' '.join((names or {}).get(event.character_ids[0],'').split()) or None
 
 
 def slot_label(slot, owner, language='uk') -> str:
