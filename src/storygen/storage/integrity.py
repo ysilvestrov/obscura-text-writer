@@ -166,6 +166,11 @@ def check_integrity(root: Path) -> IntegrityReport:
                     source=versions.get(ref.literary_copy_of)
                     if not source or source.kind not in {'edited','manual'} or (source.scene_id,source.sha256,source.content_format)!=(ref.scene_id,ref.sha256,ref.content_format):
                         report.add('invalid_literary_copy',ref.id,'A draft is not a copy of the prose version it names')
+                if ref.author_words is not None:
+                    try:length=len(contained_path(root,ref.relative_path).read_bytes().decode('utf-8'))
+                    except (OSError,ValueError):length=None  # an unreadable file is reported by verify_file
+                    if length is not None and ref.author_words[-1][1]>length:
+                        report.add('invalid_author_words',ref.id,'Words marked as the author\'s are outside the text of the version')
                 if ref.dependency_snapshot is not None:
                     snapshot=ref.dependency_snapshot
                     invalid=any(id not in versions or versions[id].story_id!=ref.story_id or versions[id].sha256!=sha for id,sha in snapshot.refs.items())

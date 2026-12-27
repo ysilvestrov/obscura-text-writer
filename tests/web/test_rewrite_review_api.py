@@ -90,3 +90,20 @@ def test_rewrite_review_api_and_wrong_scene(rewrite_proposal):
     from storygen.domain import SceneCreate
     other=repo.create_scene(scene.story_id,SceneCreate(title='Інша сцена'))
     assert client.get(f'/api/scenes/{other.id}/rewrites/{attempt.id}').status_code==400
+
+
+def test_rewrite_routes_take_the_authors_sentence(rewrite_proposal):
+    repo,scene,source,notes,attempt=rewrite_proposal
+    client=TestClient(create_app(AppSettings(data_dir=repo.root,env_file=repo.root/'missing.env')),base_url='http://127.0.0.1')
+    url=f'/api/scenes/{scene.id}/rewrites/{attempt.id}'
+    p=client.get(url).json()
+    key=str(p['groups'][1]['indices'][0])
+    body=dict(selected_indices=[],author_variants={key:'Вона бігла додому.'},expected_revision=p['expected_revision'],
+        proposal_fingerprint=p['proposal_fingerprint'],expected_comments_revision=notes.revision)
+    assert client.post(url+'/selection-preview',json=body).json()['text']=='Вечір був **тихим**. Вона бігла додому.'
+    refused=client.post(url+'/apply',json={**body,'author_variants':{key:'Вона\nбігла.'}})
+    assert (refused.status_code,refused.json()['detail'])==(400,'Некоректні дані: Свій варіант можна дати лише для цілого речення з тими самими переносами рядка; відкрийте перегляд знову')
+    applied=client.post(url+'/apply',json=body)
+    assert applied.status_code==200
+    assert repo.read_text(applied.json()['version']['id'])=='Вечір був **тихим**. Вона бігла додому.'
+    assert client.get(url).json()['decisions'][-1]['author_variants']=={key:'Вона бігла додому.'}

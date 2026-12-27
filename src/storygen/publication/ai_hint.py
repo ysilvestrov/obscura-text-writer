@@ -7,7 +7,6 @@ rewrite) or the AI's (the Obscura editor, a model draft made from the scene's ow
 text keeps that text's marks. The hint is only shown to the author; it is never written to the card."""
 import difflib
 import hashlib
-import re
 import threading
 from collections import Counter, OrderedDict, defaultdict
 from typing import Callable, Literal
@@ -15,6 +14,7 @@ from typing import Callable, Literal
 from ..domain import VersionRef
 from ..publication_models import AiInvolvement
 from ..storage.outline import is_outline
+from ..words import WORD
 
 HintReason = Literal['no_prose', 'imported_or_unknown', 'all_manual', 'all_generated', 'mostly_author', 'mostly_ai']
 
@@ -28,9 +28,6 @@ TEXT_KINDS = PROSE_KINDS | {'draft'}
 SHOWN_RANGE = {'assisted': (0.01, 0.5), 'ai_edited': (0.51, 0.99)}
 REASONS: dict[AiInvolvement, HintReason] = {'manual': 'all_manual', 'assisted': 'mostly_author', 'ai_edited': 'mostly_ai',
                                             'generated': 'all_generated'}
-
-# A word: letters and digits, with an apostrophe inside (as rewrite_diff tokenizes). Case is kept: «Анна» ≠ «анна».
-WORD = re.compile(r"\w+(?:[’']\w+)*")
 
 Words = tuple[int, int]  # (AI words, all words) of a scene's final text
 
@@ -142,6 +139,14 @@ class _Scene:
         cards, the memory and other scenes' prose)."""
         return [v for v in self.earlier(version) if v.id in version.input_refs and not is_outline(v)]
 
+    def _without_author_words(self, version: VersionRef, marks: list[bool]) -> list[bool]:
+        """EDIT-SENTENCE-GROUPS-S07: the words the author put into the model's rewrite are the author's."""
+        if version.author_words is None:
+            return marks
+        starts = [match.start() for match in WORD.finditer(self.read(version))]
+        return [mark and not any(left <= start < right for left, right in version.author_words)
+                for start, mark in zip(starts, marks)]
+
     def _mark(self, version: VersionRef, seen: frozenset[str]) -> list[bool]:
         words = self.text(version)
         if version.kind == 'draft' and is_model_draft(version) and not is_outline(version) and version.ghost_rewrite is None:
@@ -154,8 +159,8 @@ class _Scene:
             named = self.named(version)
             if named:
                 source = _newest(named)
-                return inherit(self.text(source), self.mark(source, seen), words, True)
-            return [True] * len(words)
+                return self._without_author_words(version, inherit(self.text(source), self.mark(source, seen), words, True))
+            return self._without_author_words(version, [True] * len(words))
         if version.kind == 'edited':
             # The editor is a model: its new words are the AI's; without a text to compare with, all of them are. The
             # source is strictly earlier, so the head it may name is marked as a source, not skipped.

@@ -305,6 +305,9 @@ class VersionRef(DomainModel):
     literary_copy_of: str | None = Field(default=None, exclude_if=lambda value: value is None)
     # CONSISTENCY-FIX: a brief the Plotter fixed by this verdict of the auditor; it is never valid by construction.
     brief_fix: str | None = Field(default=None, exclude_if=lambda value: value is None)
+    # EDIT-SENTENCE-GROUPS-S07: a rewrite draft of the model with the author's own sentences in it: the code point spans
+    # of the words the author added.
+    author_words: list[tuple[int, int]] | None = Field(default=None, exclude_if=lambda value: value is None)
     created_at: str = Field(default_factory=now)
 
     @model_validator(mode='after')
@@ -317,6 +320,12 @@ class VersionRef(DomainModel):
             raise ValueError('Копією прози для зауваг може бути лише чернетка')
         if self.brief_fix is not None and self.kind!='brief':
             raise ValueError('Виправленим завданням може бути лише завдання')
+        if self.author_words is not None:
+            if self.kind!='draft':
+                raise ValueError('Слова автора позначає лише чернетка')
+            edges=[-1]+[edge for span in self.author_words for edge in span]
+            if not self.author_words or any(right<=left for left,right in self.author_words) or edges!=sorted(edges) or edges[1]<0:
+                raise ValueError('Неприпустимі проміжки слів автора')
         return self
 
 

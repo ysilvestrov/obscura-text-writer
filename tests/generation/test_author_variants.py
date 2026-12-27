@@ -2,7 +2,8 @@
 import pytest
 
 from storygen.rewrite_diff import build_rewrite_diff
-from storygen.sentence_groups import (VARIANT_ERROR, VARIANT_SAME_ERROR, apply_author_variants, sentence_groups)
+from storygen.sentence_groups import (VARIANT_ERROR, VARIANT_SAME_ERROR, apply_author_variants, author_variant_text,
+                                      sentence_groups)
 
 ORIGINAL = "Було тихо. Микола Іванович відклав ручку, вклав її у прес-пап'є і підвівся. Двері рипнули - хтось зайшов."
 CANDIDATE = "Було тихо. Микола Іванович відклав ручку, вклав її під прес-пап’є й підвівся. Двері рипнули — хтось зайшов."
@@ -92,3 +93,43 @@ def test_key_must_be_the_smallest_index_of_its_group():
     with pytest.raises(ValueError) as error:
         apply_author_variants(original, edits, [], {group['indices'][1]: 'Борис скинув жилет.'})
     assert str(error.value) == VARIANT_ERROR
+
+
+# REWRITE variants (EDIT-SENTENCE-GROUPS-S07): which words of the spliced text are the author's own.
+
+def author_words(original, candidate, variant):
+    edits = build_rewrite_diff(original, candidate)
+    text, spans = author_variant_text(original, edits, [], {0: variant})
+    return [text[start:end] for start, end in spans]
+
+
+@pytest.mark.parametrize('original,candidate,variant,expected', [
+    ('Він повільно причинив старі двері.', 'Він повільно зачинив старі двері.', 'Він тихо зачинив важкі двері.', ['тихо', 'важкі']),
+    ('Він дивився у вікно на мокрий двір.', 'Він дивився у вікно на темний двір.', 'Він дивився крізь шибку на темний двір.', ['крізь', 'шибку']),
+    ('Він повільно причинив старі двері.', 'Він повільно зачинив старі двері.', 'Він тихо причинив старі двері.', ['тихо']),
+    ('Він повільно причинив старі двері.', 'Він повільно зачинив старі двері.', 'Він зачинив двері.', []),
+    ('Кіт спав на килимі.', 'Рудий кіт тихо спав на килимі.', 'тихо спав на килимі Рудий кіт.', ['Рудий', 'кіт']),
+])
+def test_only_words_absent_from_both_sentences_are_the_authors(original, candidate, variant, expected):
+    assert author_words(original, candidate, variant) == expected
+
+
+def test_a_frequent_kept_word_of_a_long_variant_stays_the_models():
+    candidate = ' '.join(f'а{i} і б{i}' for i in range(70)) + '.'
+    variant = ' '.join(f'в{i} і г{i}' for i in range(70)) + '.'
+    expected = [word for i in range(70) for word in (f'в{i}', f'г{i}')]
+    assert author_words('Коротко.', candidate, variant) == expected
+
+
+def test_spans_count_code_points_and_follow_earlier_changes():
+    original = '😀 Було тихо. Він пішов. Дощ лив.'
+    candidate = '😀 Стало зовсім тихо. Він побіг. Дощ лив.'
+    edits = build_rewrite_diff(original, candidate)
+    first, second = sentence_groups(original, edits)
+    text, spans = author_variant_text(original, edits, first['indices'], {second['indices'][0]: 'Він раптом побіг.'})
+    assert text == '😀 Стало зовсім тихо. Він раптом побіг. Дощ лив.'
+    assert spans == [(25, 31)]
+
+
+def test_without_variants_no_word_is_marked():
+    assert author_variant_text(ORIGINAL, proposal(), [0, 1], {}) == (CANDIDATE, [])

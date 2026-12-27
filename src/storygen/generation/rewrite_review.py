@@ -1,7 +1,7 @@
 """Draft-only review service over shared domain guards."""
-from ..copyediting import validate_indices,apply_proposal
+from ..copyediting import validate_indices
 from ..domain import RevisionConflict
-from ..sentence_groups import sentence_groups,validate_group_selection,sentence_context
+from ..sentence_groups import apply_author_variants,sentence_groups,validate_group_selection,sentence_context
 from ..rewriting import classify_location,proposal_data,ensure_current
 
 
@@ -31,18 +31,21 @@ def rewrite_preview(repo,scene_id,attempt_id):
         can_apply=reason is None,reason=reason,warnings=list(attempt.context.get('rewrite_warnings',[])),classification_history=[],can_classify=False)
 
 
-def selection_preview(repo,scene_id,attempt_id,indices,expected_revision,fingerprint,expected_comments_revision,split_groups=()):
+def selection_preview(repo,scene_id,attempt_id,indices,expected_revision,fingerprint,expected_comments_revision,split_groups=(),author_variants=None):
     p=rewrite_preview(repo,scene_id,attempt_id)
     if p['expected_revision']!=expected_revision or p['proposal_fingerprint']!=fingerprint or p['expected_comments_revision']!=expected_comments_revision:
         raise RevisionConflict('Сцену, коментарі або пропозицію змінено')
     if not p['can_apply']:raise RevisionConflict(p['reason'])
     attempt=repo.get_attempt(attempt_id)
     _,source,original,proposal,_,_,_=proposal_data(repo.context_view(attempt.story_id),attempt)
-    indices=validate_indices(indices,len(proposal.edits));validate_group_selection(original,proposal,indices,source.content_format,sorted(set(split_groups)))
-    return dict(text=apply_proposal(original,proposal,indices),selected_indices=indices,proposal_fingerprint=fingerprint,warnings=[])
+    split=sorted(set(split_groups))
+    indices=validate_indices(indices,len(proposal.edits));validate_group_selection(original,proposal,indices,source.content_format,split)
+    text=apply_author_variants(original,proposal,indices,author_variants,source.content_format,split)
+    if not text.strip():raise ValueError('Чернетка не може бути порожньою')
+    return dict(text=text,selected_indices=indices,proposal_fingerprint=fingerprint,warnings=[])
 
 
-def apply_selection(repo,scene_id,attempt_id,indices,expected_revision,fingerprint,expected_comments_revision,split_groups=()):
-    selection_preview(repo,scene_id,attempt_id,indices,expected_revision,fingerprint,expected_comments_revision,split_groups)
+def apply_selection(repo,scene_id,attempt_id,indices,expected_revision,fingerprint,expected_comments_revision,split_groups=(),author_variants=None):
+    selection_preview(repo,scene_id,attempt_id,indices,expected_revision,fingerprint,expected_comments_revision,split_groups,author_variants)
     from ..storage.rewrite_store import publish_rewrite_selection
-    return publish_rewrite_selection(repo,scene_id,attempt_id,indices,expected_revision,fingerprint,expected_comments_revision,split_groups)
+    return publish_rewrite_selection(repo,scene_id,attempt_id,indices,expected_revision,fingerprint,expected_comments_revision,split_groups,author_variants)

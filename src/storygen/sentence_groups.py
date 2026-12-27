@@ -1,5 +1,8 @@
 """Derived sentence units; immutable proposal indices remain authoritative."""
+import difflib
 import re
+
+from .words import WORD
 
 
 def sentence_context(text,start,end):
@@ -108,9 +111,25 @@ def apply_author_variants(original,proposal,indices,variants,content_format='pla
     """EDIT-SENTENCE-GROUPS-S06: the text of `indices` with each group in `variants` (keyed by its smallest edit index)
     replaced by the author's sentence. A variant keeps the group's line breaks and differs from both the original and
     the proposed sentence; its group is neither selected nor split. No variants: the plain selection."""
+    return author_variant_text(original,proposal,indices,variants,content_format,split)[0]
+
+
+def _new_words(variant,*sentences):
+    """Spans of the variant's words that stand in none of the sentences (word alignment, runs of any length): the author
+    starts from the proposed sentence, so even one shared word was left, not typed. A moved word is a new one.
+    `autojunk` is off: in 200+ words it would call a frequent kept word new, and the result is stored for good."""
+    words=list(WORD.finditer(variant));final=[word.group() for word in words];kept=set()
+    for sentence in sentences:
+        for block in difflib.SequenceMatcher(None,WORD.findall(sentence),final,autojunk=False).get_matching_blocks():
+            kept.update(range(block.b,block.b+block.size))
+    return [word.span() for index,word in enumerate(words) if index not in kept]
+
+
+def author_variant_text(original,proposal,indices,variants,content_format='plain',split=()):
+    """The text of apply_author_variants and the code point spans in it of the words the author added."""
     from .copyediting import apply_proposal
     variants=author_variant_keys(variants)
-    if not variants:return apply_proposal(original,proposal,indices)
+    if not variants:return apply_proposal(original,proposal,indices),[]
     groups={group['indices'][0]:group for group in sentence_groups(original,proposal,content_format)}
     selected=set(indices)
     for key,text in variants.items():
@@ -120,12 +139,15 @@ def apply_author_variants(original,proposal,indices,variants,content_format='pla
             raise ValueError(VARIANT_ERROR)
         if text in {original[group['left']:group['right']],''.join(part['text'] for part in group['after_parts'])}:
             raise ValueError(VARIANT_SAME_ERROR)
-    pieces=[];cursor=0
+    pieces=[];spans=[];cursor=0
     for key,group in sorted(groups.items(),key=lambda item:item[1]['left']):
         pieces.append(original[cursor:group['left']])
-        if key in variants:pieces.append(variants[key])
+        if key in variants:
+            start=sum(map(len,pieces));pieces.append(variants[key])
+            spans.extend((start+left,start+right) for left,right in _new_words(variants[key],
+                ''.join(part['text'] for part in group['after_parts']),original[group['left']:group['right']]))
         else:pieces.extend(after['text'] if before['changed'] and before['index'] in selected else before['text']
                            for before,after in zip(group['before_parts'],group['after_parts']))
         cursor=group['right']
     pieces.append(original[cursor:])
-    return ''.join(pieces)
+    return ''.join(pieces),spans

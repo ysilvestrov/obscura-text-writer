@@ -11,6 +11,7 @@ class Selection(DomainModel):
     proposal_fingerprint:str
     selected_indices:list[int]
     split_groups:list[int]=[]  # EDIT-SENTENCE-GROUPS-S05
+    author_variants:dict[str,str]={}  # EDIT-SENTENCE-GROUPS-S07
 
 class RewriteSource(DomainModel):
     source_version_id:str
@@ -37,11 +38,11 @@ def preview(scene_id:str,attempt_id:str,request:Request):
 
 @router.post('/api/scenes/{scene_id}/rewrites/{attempt_id}/selection-preview')
 def preview_selection(scene_id:str,attempt_id:str,body:Selection,request:Request):
-    return selection_preview(request.app.state.repo,scene_id,attempt_id,body.selected_indices,body.expected_revision,body.proposal_fingerprint,body.expected_comments_revision,body.split_groups)
+    return selection_preview(request.app.state.repo,scene_id,attempt_id,body.selected_indices,body.expected_revision,body.proposal_fingerprint,body.expected_comments_revision,body.split_groups,body.author_variants)
 
 @router.post('/api/scenes/{scene_id}/rewrites/{attempt_id}')
 @router.post('/api/scenes/{scene_id}/rewrites/{attempt_id}/apply')
 def apply(scene_id:str,attempt_id:str,body:Selection,request:Request):
     from .bridge_marker import refuse_model_proposal
     refuse_model_proposal(request.app.state.repo,attempt_id)
-    return apply_selection(request.app.state.repo,scene_id,attempt_id,body.selected_indices,body.expected_revision,body.proposal_fingerprint,body.expected_comments_revision,body.split_groups)
+    return apply_selection(request.app.state.repo,scene_id,attempt_id,body.selected_indices,body.expected_revision,body.proposal_fingerprint,body.expected_comments_revision,body.split_groups,body.author_variants)
