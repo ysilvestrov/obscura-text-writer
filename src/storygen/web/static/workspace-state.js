@@ -10,6 +10,11 @@ export function assertReadyDispatch(state,captured){
 }
 // R-49 (WRITING-MODE-S09): a «Пишу сам» story offers no prose run; the server refuses one anyway (S05).
 export function authorMode(state){return state?.view?.story?.writing_mode==='author'}
+// R20-WORKSPACE-S13: a rewrite whose shown selection is not applied yet; «Редагувати» accepts it before the Stylist runs.
+export function rewriteToAccept(state){
+  const review=state.rewriteReview;
+  return review?.open&&review.sceneId===state.scene?.id&&state.mode==='draft'&&!state.dirty&&state.bufferOrigin!=='history'?review:null;
+}
 export function primaryAction(state){
   const save=state.dirty?t("m_f83e2d5dbe77"):'';
   // SCENE-OUTLINE-S11: an outline is written in Ghost Mode; it is never edited or taken as prose (in any writing mode).
@@ -35,14 +40,16 @@ export function primaryAction(state){
   // R20-WORKSPACE: the repeat on the draft tab is a short «Редагувати».
   if(state.mode==='draft'&&state.scene?.heads.prose)result.label=state.dirty?t("m_71957284c5de"):t('workspace.edit_again');
   else if(result.target&&state.scene?.heads[result.target]){result.label=save+(state.dirty?t("m_7375d1ec2b7c"):t("m_0a68d6b25fce"))+t("m_85718479f450")+result.name;result.icon='refresh-cw'}
+  if(result.mode==='edit_loop'&&rewriteToAccept(state)){result.label=t('workspace.accept_and_edit');result.accepts=true}
   // SCENE-OUTLINE-S01: «Конспект» chosen in the menu button of the brief step.
   if(state.mode==='brief'&&draftVariant(state.scene?.id)==='outline'){result.draft_variant='outline';Object.defineProperty(result,'short',{get(){return t('toolbar.short.outline')},enumerable:true});
     // like the prose label: a scene that already has a draft gets a new version, the old one stays in history
     result.label=state.scene?.heads.draft?save+(state.dirty?t("m_7375d1ec2b7c"):t("m_0a68d6b25fce"))+t("m_85718479f450")+t('outline.name'):t('outline.save_and_write')}
   return result;
 }
-export async function performPrimary({state,save,run,show,accept,next,useDraft,ghost}){
-  if(state.assistedReview)throw new Error(t('rewrite.resolve_first'));
+export async function performPrimary({state,save,run,show,accept,next,useDraft,ghost,acceptRewrite,bufferVersion}){
+  const proposal=primaryAction(state).accepts?rewriteToAccept(state):null;
+  if(state.assistedReview&&!proposal)throw new Error(t('rewrite.resolve_first'));
   if(!state.scene||state.saving)throw new Error(t("m_4b79b55b4d28"));
   if(state.bufferOrigin==='history'||state.mode==='blueprint')throw new Error(t("m_2efd60917761"));
   const captured={id:state.scene.id,mode:state.mode,epoch:state.bufferEpoch};
@@ -61,6 +68,15 @@ export async function performPrimary({state,save,run,show,accept,next,useDraft,g
   if(!action.mode)throw new Error(t("m_a506e2217d64"));
   if(action.mode==='edit_loop'){
     action.editor_source_head='draft';action.editor_source_version_id=state.scene.heads.draft;
+    if(proposal){
+      if(!proposal.ready)throw new Error(proposal.reason);
+      const accepted=await acceptRewrite();
+      if(!accepted)return;  // the panel has shown why
+      if(state.dirty||state.saving||state.scene?.id!==captured.id||state.mode!==captured.mode||state.bufferOrigin==='history'||rewriteToAccept(state))throw new Error(t("m_99828af8cba1"));
+      // The paid run edits the version of this very decision, never a draft another tab saved since.
+      if(state.scene.heads.draft!==accepted||bufferVersion()!==accepted)throw new Error(t('workspace.draft_changed_after_accept'));
+      action.editor_source_version_id=accepted;
+    }
   }
   await run(action);
 }

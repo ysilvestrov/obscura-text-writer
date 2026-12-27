@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {stages, primaryAction, performPrimary,assertReadyDispatch,authorMode} from '../../../src/storygen/web/static/workspace-state.js';
+import {stages, primaryAction, performPrimary,assertReadyDispatch,authorMode,rewriteToAccept} from '../../../src/storygen/web/static/workspace-state.js';
 import {createTextEditor} from '../../../src/storygen/web/static/text-editor.js';
 
 assert.deepEqual(stages.map(s=>s.mode),['plan','brief','draft','review','prose','memory']);
@@ -69,3 +69,37 @@ assert.deepEqual([primaryAction(memory(true)).label,...pick(primaryAction(memory
 const author={view:{story:{writing_mode:'author'}},dirty:false};
 assert.deepEqual(pick(primaryAction({...author,mode:'plan',scene:{id:'c',heads:{}}})),['Писати','pencil',false]);
 assert.deepEqual(pick(primaryAction({...author,mode:'draft',scene:{id:'c',heads:{draft:'d'}}})),['Взяти','file-check-2',false]);}
+// R20-WORKSPACE-S13: «Редагувати» accepts the shown rewrite, then starts the Stylist on exactly that version.
+{const review={sceneId:'c',open:true,ready:true,reason:''};
+const make=(extra={})=>({scene:{id:'c',heads:{draft:'old',prose:'p'}},mode:'draft',dirty:false,saving:false,bufferEpoch:1,bufferOrigin:'current',assistedReview:true,rewriteReview:review,...extra});
+const name=s=>[primaryAction(s).label,primaryAction(s).short,!!primaryAction(s).accepts];
+assert.deepEqual(name(make()),['Прийняти й редагувати','Редагувати',true]);
+assert.deepEqual(name(make({rewriteReview:{...review,open:false}})),['Редагувати','Редагувати',false]);
+assert.equal(rewriteToAccept(make({mode:'prose'})),null);
+assert.equal(rewriteToAccept(make({dirty:true})),null);
+assert.equal(rewriteToAccept(make({bufferOrigin:'history'})),null);
+assert.equal(rewriteToAccept(make({rewriteReview:{...review,sceneId:'other'}})),null);
+assert.equal(rewriteToAccept(make()),review);
+const press=async(s,accept,buffer=()=>s.scene.heads.draft)=>{
+  const seen=[];
+  const error=await performPrimary({state:s,save:async()=>seen.push('save'),acceptRewrite:async()=>{seen.push('accept');return accept(s)},bufferVersion:()=>buffer(s),
+    run:async spec=>seen.push([spec.mode,spec.editor_source_head,spec.editor_source_version_id])}).then(()=>'',e=>e.message);
+  return [seen,error];
+};
+const accepted=s=>{s.scene={...s.scene,heads:{...s.scene.heads,draft:'new'}};s.bufferEpoch++;s.assistedReview=false;s.rewriteReview={...review,open:false};return 'new'};
+assert.deepEqual(await press(make(),accepted),[['accept',['edit_loop','draft','new']],'']);
+// Another selection of a decided rewrite is accepted first as well, though nothing else is blocked by it.
+assert.deepEqual(await press(make({assistedReview:false}),accepted),[['accept',['edit_loop','draft','new']],'']);
+// Nothing starts when the acceptance failed (its error is already shown) or the page moved on.
+assert.deepEqual(await press(make(),()=>null),[['accept'],'']);
+const moved='Чернетку змінено після прийняття; перевірте її й натисніть «Редагувати» ще раз';
+assert.deepEqual(await press(make(),s=>{accepted(s);s.scene.heads.draft='foreign';return 'new'}),[['accept'],moved]);
+assert.deepEqual(await press(make(),accepted,()=>'foreign'),[['accept'],moved]);
+for(const change of [{scene:{id:'z',heads:{draft:'new'}}},{mode:'prose'},{dirty:true},{saving:true}]){
+  const [seen,error]=await press(make(),s=>{accepted(s);Object.assign(s,change);return 'new'},()=>'new');
+  assert.deepEqual([seen,error],[['accept'],'Під час збереження з’явилися нові зміни; перевірте текст перед запуском']);
+}
+// Not previewed: the reason is the panel's; other primary actions still ask for the decision first.
+assert.deepEqual(await press(make({rewriteReview:{...review,ready:false,reason:'Перегляньте'}}),accepted),[[],'Перегляньте']);
+assert.deepEqual(await press(make({mode:'plan'}),accepted),[[],'Спершу прийміть або відхиліть зміни Белетриста']);
+}

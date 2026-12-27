@@ -47,7 +47,7 @@ export function mountChangeReview({host,state,api,json,notice,onApplied,onQueued
   const selectTypography=document.createElement('button');selectTypography.type='button';selectTypography.className='secondary';selectTypography.setAttribute('data-review-select-typography','');uiText(selectTypography,'textContent',()=>t('change_review.select_typography'));uiAttr(selectTypography,'title',()=>t('change_review.select_typography_hint'));
   const bulk=document.createElement('div');bulk.className='copyedit-bulk';bulk.append(selectAll,selectTypography);
   const apply=document.createElement('button');apply.type='button';uiText(apply,"textContent",()=>(t(rewrite?'rewrite.apply':'m_fe2b5dd6eb18')));
-  apply.setAttribute('data-review-accept','');
+  apply.setAttribute('data-review-accept','');if(rewrite)apply.className='secondary';
   const showSelection=document.createElement('button');showSelection.type='button';showSelection.className='secondary';uiText(showSelection,"textContent",()=>(t("m_2a4b06799113")));
   const selectedText=document.createElement('pre');selectedText.className='copyedit-selected-text';uiAttr(selectedText,'aria-label',()=>(t("m_a55579f6a944")));
   const warnings=document.createElement('p');warnings.className='muted';
@@ -57,6 +57,7 @@ export function mountChangeReview({host,state,api,json,notice,onApplied,onQueued
   const classificationInfo=document.createElement('p');classificationInfo.className='muted';
   panel.append(help,label,open,info,reselect,proposalNote,warnings,bulk,edits,showSelection,selectedText,apply,classify,classificationInfo);
   let current=null,choices=[],busy=false,previewLoading=false,sceneId=null,latestId=null,listEpoch=0,previewEpoch=0;
+  let attemptStates=new Map(),readId=null;
   let assembled=null,selectionLoading=false,selectionEpoch=0;
   // EDIT-SENTENCE-GROUPS-S04: groups the author split (smallest index); restored only from the last decision.
   let split=new Set(),toggles=[];
@@ -97,10 +98,17 @@ export function mountChangeReview({host,state,api,json,notice,onApplied,onQueued
   const applied=()=>appliedBoxes()&&sameList(splitGroups(),current.decisions.at(-1).split_groups);
   const ready=()=>selectionReady()||appliedBoxes();
   const hasChanges=()=>!!current&&(current.has_changes??current.edits.some(e=>e.original!==e.replacement));
-  function reason(){return busy?t("m_08ee1e43995d"):previewLoading?t("m_e1dafad3f121"):!state.scene?t("m_f0f1417db6de"):state.saving?t("m_1322882bbef7"):state.dirty?t("m_a4c2e86ecc1a"):state.characterDirty?t("m_c2fa0cfd122f"):!current?t("m_7e42688654c2"):adapter.blocked?.()?adapter.blocked():!hasChanges()?t("m_c0b819b5b279"):!current.can_apply?(current.reason||t("m_1f54fb7a81a9")):''}
+  function reason(){return busy?t("m_08ee1e43995d"):previewLoading?t("m_e1dafad3f121"):!state.scene?t("m_f0f1417db6de"):state.saving?t("m_1322882bbef7"):state.dirty?t("m_a4c2e86ecc1a"):state.characterDirty?t("m_c2fa0cfd122f"):!current?(unread&&waiting?t('change_review.read_failed'):t("m_7e42688654c2")):adapter.blocked?.()?adapter.blocked():!hasChanges()?t("m_c0b819b5b279"):!current.can_apply?(current.reason||t("m_1f54fb7a81a9")):''}
   // EDIT-SENTENCE-GROUPS-S06: an open field waits for «Готово» or «Скасувати»: no other action may drop the typed sentence.
+  // R20-WORKSPACE-S13: a selection waits to be accepted: no decision yet, or another choice than the applied one. While the
+  // proposal is read again, or could not be, the last answer holds: a failed read is not a decision.
+  let waiting=false,unread=false;
+  const isWaiting=()=>unread&&!current?waiting:(waiting=hasChanges()&&!!current?.can_apply&&(!current.decisions?.length||!applied()));
+  // An empty selection is assembled without asking and may be applied by its own button; the paid «Редагувати» waits until
+  // the author has asked to see it, or one press on a new proposal would reject it whole.
+  const seen=()=>ready()&&(!rewrite||appliedBoxes()||!assembled?.unasked);
   const held=()=>reason().trim()||(editing!==null?t('author_variant.finish_first'):'');
-  function updateAvailability(){onAvailability({ready:!held()&&ready()&&!applied(),reason:held()||(!ready()?t("m_0cd4e9e1948c"):applied()?t('rewrite.already_applied'):''),hasChanges:hasChanges(),pending:hasChanges()&&!current?.decisions?.length&&!!current?.can_apply});help.hidden=!!current&&!hasChanges();classificationInfo.hidden=!hasChanges();apply.hidden=!!current&&!hasChanges();showSelection.hidden=!!current&&!hasChanges();selectedText.hidden=!hasChanges();const message=held();const allChecked=allSelected();bulk.hidden=!hasChanges();selectAll.disabled=!!message||!choices.length;uiText(selectAll,'textContent',()=>t(allChecked?'change_review.clear_all':'rewrite.select_all'));selectTypography.disabled=!!message||!typographyPending().length;apply.disabled=!!message||!ready()||applied();reselect.hidden=!decided()||!current.can_apply;if(current||!previewLoading&&!busy)open.hidden=decided()&&!current.can_apply;uiText(apply,"title",()=>(diagnostic(message)||(unresolved()?t("m_f5ad568e5569"):!ready()?t("m_7c6afe03778e"):applied()?t('rewrite.already_applied'):'')));for(const input of choices)input.disabled=!!message;for(const toggle of toggles)toggle.disabled=!!(toggle.ownField?reason().trim():message);open.disabled=select.disabled=busy||editing!==null||!state.scene||!!adapter.blocked?.();showSelection.disabled=!!message||selectionLoading||unresolved();showSelection.className=hasChanges()&&!showSelection.disabled&&!ready()?'':'secondary';classify.hidden=rewrite||current?.protocol_version!==2||!hasChanges();classify.disabled=!!message||!current?.can_classify;uiText(classify,"title",()=>(diagnostic(current?.classification_reason)||diagnostic(message)));uiText(info,"textContent",()=>(diagnostic(message)||t("m_9ac04dc56df6",{p0:(choices.filter(c=>c.checked).length),p1:(choices.length),p2:(current.decisions.length)})+(unresolved()?t("m_521285129056"):!ready()?t("m_f821edf97ae7"):'')))}
+  function updateAvailability(){onAvailability({open:isWaiting(),ready:!held()&&seen()&&!applied(),reason:held()||(!seen()?t("m_0cd4e9e1948c"):applied()?t('rewrite.already_applied'):''),hasChanges:hasChanges(),pending:hasChanges()&&!current?.decisions?.length&&!!current?.can_apply});help.hidden=!!current&&!hasChanges();classificationInfo.hidden=!hasChanges();apply.hidden=!!current&&!hasChanges();showSelection.hidden=!!current&&!hasChanges();selectedText.hidden=!hasChanges();const message=held();const allChecked=allSelected();bulk.hidden=!hasChanges();selectAll.disabled=!!message||!choices.length;uiText(selectAll,'textContent',()=>t(allChecked?'change_review.clear_all':'rewrite.select_all'));selectTypography.disabled=!!message||!typographyPending().length;apply.disabled=!!message||!ready()||applied();reselect.hidden=!decided()||!current.can_apply;if(current||!previewLoading&&!busy)open.hidden=decided()&&!current.can_apply;uiText(apply,"title",()=>(diagnostic(message)||(unresolved()?t("m_f5ad568e5569"):!ready()?t("m_7c6afe03778e"):applied()?t('rewrite.already_applied'):rewrite?t('rewrite.apply_hint'):'')));for(const input of choices)input.disabled=!!message;for(const toggle of toggles)toggle.disabled=!!(toggle.ownField?reason().trim():message);open.disabled=select.disabled=busy||editing!==null||!state.scene||!!adapter.blocked?.();showSelection.disabled=!!message||selectionLoading||unresolved();showSelection.className=hasChanges()&&!showSelection.disabled&&!ready()?'':'secondary';classify.hidden=rewrite||current?.protocol_version!==2||!hasChanges();classify.disabled=!!message||!current?.can_classify;uiText(classify,"title",()=>(diagnostic(current?.classification_reason)||diagnostic(message)));uiText(info,"textContent",()=>(diagnostic(message)||t("m_9ac04dc56df6",{p0:(choices.filter(c=>c.checked).length),p1:(choices.length),p2:(current.decisions.length)})+(unresolved()?t("m_521285129056"):!ready()?t("m_f821edf97ae7"):'')))}
   // REVIEW-BULK-SELECT: local selection only, like clicking the boxes by hand; the assembled preview must be requested again.
   const allSelected=()=>choices.length>0&&choices.every(c=>c.checked&&!c.indeterminate);
   const typographyPending=()=>choices.filter(c=>!(c.checked&&!c.indeterminate)&&c.editIndices.every(index=>typographicEdit(current?.edits?.[index])));
@@ -212,39 +220,43 @@ export function mountChangeReview({host,state,api,json,notice,onApplied,onQueued
     }
     if(!hasChanges())for(const option of select.children){if(option.value===data.attempt_id)uiText(option,"textContent",()=>option.dataset.createdAt+(option.dataset.source==='editor_import'?t('editor_import.proposal_label'):'')+t("m_d0e75138d549"))}
     if(!hasChanges()){const empty=document.createElement('p');uiText(empty,"textContent",()=>(t("m_9dff3d6086f5")));edits.append(empty)}
-    if(!indices().length&&!variants.size){assembled={fingerprint:data.proposal_fingerprint,key:selectionKey(),text:data.original,warnings:[]};uiText(selectedText,"textContent",()=>(data.original))}
+    if(!indices().length&&!variants.size){assembled={fingerprint:data.proposal_fingerprint,key:selectionKey(),text:data.original,warnings:[],unasked:true};uiText(selectedText,"textContent",()=>(data.original))}
     else uiText(selectedText,"textContent",()=>(selectionReady()?assembled?.text||data.preview:t("m_3470cfbe73cc")));
     if(selectionReady()&&assembled)uiText(warnings,"textContent",()=>warningText(assembled.warnings));
     updateAvailability();
   }
   async function loadPreview(){
-    if(!state.scene||!select.value){adapter.onReview?.(null);current=null;choices=[];clearSelection();edits.replaceChildren();updateAvailability();return}
+    if(!state.scene||!select.value){adapter.onReview?.(null);current=null;waiting=unread=false;choices=[];clearSelection();edits.replaceChildren();updateAvailability();return}
     const selectedId=select.value,scene=state.scene.id,epoch=++previewEpoch;
     const previousFingerprint=current?.proposal_fingerprint;
+    // A proposal not read before: the list says whether it still needs a decision.
+    if(readId!==selectedId){readId=selectedId;waiting=attemptStates.get(selectedId)==='needs_review'}
+    unread=true;
     const preserved=current?.attempt_id===selectedId&&(editing!==null||!unresolved())?chosen():null;
     if(editing===null)current=null;  // an open field keeps its proposal, so a failed or repeated read loses nothing typed
     previewLoading=true;updateAvailability();
     try{
       const data=await api(url(scene,selectedId));
       if(epoch!==previewEpoch||state.scene?.id!==scene||select.value!==selectedId)return;
-      render(data,previousFingerprint===data.proposal_fingerprint?preserved:null);
+      unread=false;render(data,previousFingerprint===data.proposal_fingerprint?preserved:null);
     }catch(error){if(epoch===previewEpoch){if(editing===null){current=null;choices=[];edits.replaceChildren()}notice(error.message,'error')}}
     finally{if(epoch===previewEpoch){previewLoading=false;updateAvailability()}}
   }
   async function reload(){
     const epoch=++listEpoch,scene=state.scene?.id;
-    if(scene!==sceneId){adapter.onReview?.(null);sceneId=scene;latestId=null;current=null;editing=typed=null;choices=[];clearSelection();previewLoading=false;edits.replaceChildren();select.replaceChildren();previewEpoch++;updateAvailability()}
+    if(scene!==sceneId){adapter.onReview?.(null);sceneId=scene;latestId=null;current=null;editing=typed=null;waiting=unread=false;choices=[];clearSelection();previewLoading=false;edits.replaceChildren();select.replaceChildren();previewEpoch++;updateAvailability()}
     if(!scene){updateAvailability();return}
     try{
       const data=await api(url(scene));
       if(epoch!==listEpoch||scene!==state.scene?.id)return;
+      attemptStates=new Map(data.attempts.map(a=>[a.id,a.state]));
       const previous=select.value;select.replaceChildren();
       for(const attempt of [...data.attempts].reverse()){const option=document.createElement('option');option.value=attempt.id;option.dataset.createdAt=attempt.created_at.slice(0,19);if(attempt.source==='editor_import')option.dataset.source='editor_import';uiText(option,"textContent",()=>(attempt.created_at.slice(0,19)+(attempt.source==='editor_import'?t('editor_import.proposal_label'):'')+(attempt.state==='needs_review'?t("m_3e50d5900f81"):'')));select.append(option)}
       // A pass that appeared since the last list becomes the shown one; otherwise the author's choice stays.
       const latest=data.attempts.at(-1)?.id||'',fresh=latest!==latestId;latestId=latest;
       select.value=(!fresh||editing!==null)&&data.attempts.some(a=>a.id===previous)?previous:latest;
       await loadPreview();
-    }catch(error){if(epoch===listEpoch){if(editing===null)current=null;updateAvailability();uiText(info,"textContent",()=>(diagnostic(error.message)))}}
+    }catch(error){if(epoch===listEpoch){if(editing===null)current=null;unread=true;updateAvailability();uiText(info,"textContent",()=>(diagnostic(error.message)))}}
   }
   select.onchange=()=>loadPreview();open.onclick=()=>loadPreview();
   showSelection.onclick=async()=>{
@@ -269,19 +281,23 @@ export function mountChangeReview({host,state,api,json,notice,onApplied,onQueued
     }catch(error){notice(error.message,'error')}
     finally{busy=false;updateAvailability()}
   };
+  // Resolves to the version this decision left as the head, or null when it was not accepted.
   apply.onclick=async()=>{
-    if(held()||!ready()||applied())return;
+    if(held()||!ready()||applied())return null;
+    let accepted=null;
     const captured={sceneId:state.scene.id,epoch:state.bufferEpoch};
     const body={expected_revision:current.expected_revision,proposal_fingerprint:current.proposal_fingerprint,selected_indices:indices(),...splitBody(),...variantBody(),...extra()};
     const attemptId=current.attempt_id;busy=true;updateAvailability();
     try{
       const result=await api(url(captured.sceneId,attemptId,rewrite?'/apply':''),json('POST',body));
-      current=null;await onApplied(result,captured);if(result.run)onQueued(result.run);await reload();
+      current=null;waiting=false;await onApplied(result,captured);if(result.run)onQueued(result.run);await reload();
       // EDIT-SENTENCE-GROUPS-S06: the edits are accepted, the author's sentences were not saved: hand them back.
       if(result.author_variant_error)notice(t('author_variant.failed',{p0:diagnostic(result.author_variant_error),p1:Object.values(result.author_variants||{}).join(' ')}),'error');
       else notice(result.run?.request.mode==='edit_loop'?t("m_24c5f6514ee7"):rewrite&&!result.version?t('rewrite.decision_saved'):t("m_99a2b5aeacca"));
+      accepted=result.version?.id||result.scene?.heads?.draft||null;
     }catch(error){notice(error.message,'error');uiText(info,"textContent",()=>(diagnostic(error.message)))}
     finally{busy=false;updateAvailability()}
+    return accepted;
   };
   adapter.panel?.(panel);
   updateAvailability();

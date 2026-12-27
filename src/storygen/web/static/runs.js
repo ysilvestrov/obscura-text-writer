@@ -274,10 +274,14 @@ async function start(mode,stage,options={}){
   const captured={sceneId:state.scene?.id,epoch:state.bufferEpoch,mode:state.mode};
   if(!state.scene&&mode!=='prepare')throw new Error(t("m_f0f1417db6de"));
   if(state.dirty)throw new Error(t("m_a4c2e86ecc1a"));
-  clearTimeout(refreshTimer);refreshTimer=null;refreshRequested=false;
-  await loadReadiness({...options,operation:stage||mode});
-  if(options.signal?.aborted)throw new DOMException('Cancelled','AbortError');
-  assertReadyDispatch(state,captured);
+  // A refresh of the story during the read (a late state of the previous run) drops its answer: read it again, for the
+  // page as it is now. A failed read is an answer with its reason, so only a dropped one repeats.
+  for(let reads=0;!reads||!readiness&&reads<5;reads++){
+    clearTimeout(refreshTimer);refreshTimer=null;refreshRequested=false;
+    await loadReadiness({...options,operation:stage||mode});
+    if(options.signal?.aborted)throw new DOMException('Cancelled','AbortError');
+    assertReadyDispatch(state,captured);
+  }
   let operation=readiness?.operations[stage||mode];
   // VALID-LINKS §9: the scene check is consented from the audit preview (calls, upper bound on cost); its plan
   // fingerprint goes with the run, so a plan that changed after the dialog is refused instead of paid for.

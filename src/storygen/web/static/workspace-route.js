@@ -5,7 +5,7 @@ import {t,msg,labelEntries,getLocale,uiText,uiAttr,uiHTML,diagnostic} from './i1
 import {state,textEditor,selectScene,refresh,planNumbering} from './editor.js';
 import {api,json,notice} from './api.js';
 import {invokeWorkspaceCommand} from './workspace-commands.js';
-import {performPrimary,primaryAction,authorMode} from './workspace-state.js';
+import {performPrimary,primaryAction,authorMode,rewriteToAccept} from './workspace-state.js';
 import {sendsText} from './memory-sends.js';
 import {compactBudgetText} from './workspace-links.js';
 import {editorLoopOperation,chatStepReason,materialLoadReason} from './run-readiness.js';
@@ -54,6 +54,8 @@ function render(){
   const action=primaryAction(state);
   let reason=!state.scene?t("m_f0f1417db6de"):materialLoadReason(state,'primary')||(state.saving?t("m_51204171ac66"):busy?t("m_4f6a901d08c4"):isActive()?t("m_9fafcde1c64a"):state.characterDirty?t("m_c2fa0cfd122f"):state.bufferOrigin==='history'?t("m_33cea90c8873"):'');
   if(state.pendingBrief)reason=reason||t('brief.accept_first');
+  const proposal=action.accepts?rewriteToAccept(state):null;
+  if(proposal&&!proposal.ready)reason=reason||proposal.reason;
   if(review)reason=reason||(state.reviewAvailability?.ready?'':state.reviewAvailability?.reason||t("m_0dcb6302f894"));
   if(state.mode==='memory')reason=reason||(!state.scene?.heads.memory?t("m_4c7c76c265f9"):state.workspaceMaterials?.memory?.stale?t("m_a304be958559"):'');
   const operation=state.workspaceReadiness?.operations[action.stage||action.mode];
@@ -157,7 +159,8 @@ primary.onclick=async()=>{
   if(busy||primary.disabled)return;busy=true;render();
   primaryController=primaryAction(state).mode?new AbortController():null;cancelRequested=false;render();
   try{await performPrimary({state,save:async()=>{await invokeWorkspaceCommand('save');if(primaryController?.signal.aborted)throw new DOMException('Cancelled','AbortError')},run:options=>launch(options,true),
-    show:mode=>invokeWorkspaceCommand('show',mode),accept:()=>invokeWorkspaceCommand('accept-review'),next:nextScene,useDraft:takeDraft,ghost:()=>invokeWorkspaceCommand('open-ghost')})}
+    show:mode=>invokeWorkspaceCommand('show',mode),accept:()=>invokeWorkspaceCommand('accept-review'),bufferVersion:()=>textEditor.identity()?.version_id,
+    acceptRewrite:async()=>{const id=await invokeWorkspaceCommand('accept-rewrite');if(primaryController?.signal.aborted)throw new DOMException('Cancelled','AbortError');return id},next:nextScene,useDraft:takeDraft,ghost:()=>invokeWorkspaceCommand('open-ghost')})}
   catch(error){if(error.name!=='AbortError')notice(error.message,'error')}finally{busy=false;primaryController=null;if(!primaryRun)cancelRequested=false;render()}
 };
 document.querySelector('#workspace-edit-prose').onclick=async()=>{
