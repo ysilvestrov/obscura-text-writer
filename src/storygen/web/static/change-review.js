@@ -64,7 +64,7 @@ export function mountChangeReview({host,state,api,json,notice,onApplied,onQueued
   const splitBody=()=>{const groups=splitGroups();return groups.length?{split_groups:groups}:{}};
   // EDIT-SENTENCE-GROUPS-S06: the author's own sentence for a group (smallest index → text); S07: a decided
   // rewrite restores them from its last decision, an accepted copyedit has them in the manual prose instead.
-  let variants=new Map(),editing=null,beforeEditing=null;  // the selection when the field opened: Cancel restores it
+  let variants=new Map(),editing=null,typed=null,beforeEditing=null;  // the selection when the field opened: Cancel restores it
   const variantBody=()=>variants.size?{author_variants:Object.fromEntries(variants)}:{};
   const sentenceOf=parts=>(parts||[]).map(part=>part.text).join('');
   const decidedVariants=data=>new Map(Object.entries(data.decisions?.at(-1)?.author_variants||{}).map(([group,text])=>[Number(group),text]));
@@ -72,15 +72,15 @@ export function mountChangeReview({host,state,api,json,notice,onApplied,onQueued
   const canVary=edit=>!!edit.before_parts;
   function setVariant(group,text){
     if(reason().trim())return;
-    const row=current.groups.find(g=>g.indices[0]===group),keep=chosen();editing=null;variants.delete(group);
+    const row=current.groups.find(g=>g.indices[0]===group),keep=chosen();editing=typed=null;variants.delete(group);
     if(text===sentenceOf(row.after_parts))row.indices.forEach(index=>keep.add(index));  // the proposal itself: the edit, selected
     else{row.indices.forEach(index=>keep.delete(index));if(text!==null&&text!==sentenceOf(row.before_parts))variants.set(group,text)}
     assembled=null;render(current,keep)
   }
-  function startVariant(group){if(reason().trim())return;const keep=chosen();beforeEditing=new Set(keep);editing=group;render(current,keep)}
-  function stopVariant(){const keep=beforeEditing||chosen();editing=null;beforeEditing=null;render(current,keep)}
+  function startVariant(group){if(held())return;const keep=chosen();beforeEditing=new Set(keep);editing=group;render(current,keep)}
+  function stopVariant(){const keep=beforeEditing||chosen();editing=typed=null;beforeEditing=null;render(current,keep)}
   const chosen=()=>new Set(choices.flatMap(c=>c.checked?c.editIndices:c.indeterminate?c.partial:[]));
-  function toggleSplit(group,on){if(reason().trim())return;const keep=chosen();on?split.add(group):split.delete(group);render(current,keep)}
+  function toggleSplit(group,on){if(held())return;const keep=chosen();on?split.add(group):split.delete(group);render(current,keep)}
   function selectionChanged(){selectionEpoch++;if(!selectionReady())uiText(selectedText,"textContent",()=>(t("m_94bbf9a6cf09")));updateAvailability()}
   // A borderless icon button: its name is the tooltip and the accessible label.
   function iconButton(key,icon,onclick){const button=document.createElement('button');button.type='button';button.className='copyedit-icon-button';uiAttr(button,'aria-label',key);uiAttr(button,'title',key);const glyph=document.createElement('span');glyph.className='icon icon-'+icon;glyph.setAttribute('aria-hidden','true');button.append(glyph);button.onclick=event=>{event?.preventDefault();event?.stopPropagation();onclick()};toggles.push(button);return button}
@@ -98,7 +98,9 @@ export function mountChangeReview({host,state,api,json,notice,onApplied,onQueued
   const ready=()=>selectionReady()||appliedBoxes();
   const hasChanges=()=>!!current&&(current.has_changes??current.edits.some(e=>e.original!==e.replacement));
   function reason(){return busy?t("m_08ee1e43995d"):previewLoading?t("m_e1dafad3f121"):!state.scene?t("m_f0f1417db6de"):state.saving?t("m_1322882bbef7"):state.dirty?t("m_a4c2e86ecc1a"):state.characterDirty?t("m_c2fa0cfd122f"):!current?t("m_7e42688654c2"):adapter.blocked?.()?adapter.blocked():!hasChanges()?t("m_c0b819b5b279"):!current.can_apply?(current.reason||t("m_1f54fb7a81a9")):''}
-  function updateAvailability(){onAvailability({ready:!reason().trim()&&ready()&&!applied(),reason:reason().trim()||(!ready()?t("m_0cd4e9e1948c"):applied()?t('rewrite.already_applied'):''),hasChanges:hasChanges(),pending:hasChanges()&&!current?.decisions?.length&&!!current?.can_apply});help.hidden=!!current&&!hasChanges();classificationInfo.hidden=!hasChanges();apply.hidden=!!current&&!hasChanges();showSelection.hidden=!!current&&!hasChanges();selectedText.hidden=!hasChanges();const message=reason().trim();const allChecked=allSelected();bulk.hidden=!hasChanges();selectAll.disabled=!!message||!choices.length;uiText(selectAll,'textContent',()=>t(allChecked?'change_review.clear_all':'rewrite.select_all'));selectTypography.disabled=!!message||!typographyPending().length;apply.disabled=!!message||!ready()||applied();reselect.hidden=!decided()||!current.can_apply;if(current||!previewLoading&&!busy)open.hidden=decided()&&!current.can_apply;uiText(apply,"title",()=>(diagnostic(message)||(unresolved()?t("m_f5ad568e5569"):!ready()?t("m_7c6afe03778e"):applied()?t('rewrite.already_applied'):'')));for(const input of choices)input.disabled=!!message;for(const toggle of toggles)toggle.disabled=!!message;open.disabled=select.disabled=busy||!state.scene||!!adapter.blocked?.();showSelection.disabled=!!message||selectionLoading||unresolved();showSelection.className=hasChanges()&&!showSelection.disabled&&!ready()?'':'secondary';classify.hidden=rewrite||current?.protocol_version!==2||!hasChanges();classify.disabled=!!message||!current?.can_classify;uiText(classify,"title",()=>(diagnostic(current?.classification_reason)||diagnostic(message)));uiText(info,"textContent",()=>(diagnostic(message)||t("m_9ac04dc56df6",{p0:(choices.filter(c=>c.checked).length),p1:(choices.length),p2:(current.decisions.length)})+(unresolved()?t("m_521285129056"):!ready()?t("m_f821edf97ae7"):'')))}
+  // EDIT-SENTENCE-GROUPS-S06: an open field waits for «Готово» or «Скасувати»: no other action may drop the typed sentence.
+  const held=()=>reason().trim()||(editing!==null?t('author_variant.finish_first'):'');
+  function updateAvailability(){onAvailability({ready:!held()&&ready()&&!applied(),reason:held()||(!ready()?t("m_0cd4e9e1948c"):applied()?t('rewrite.already_applied'):''),hasChanges:hasChanges(),pending:hasChanges()&&!current?.decisions?.length&&!!current?.can_apply});help.hidden=!!current&&!hasChanges();classificationInfo.hidden=!hasChanges();apply.hidden=!!current&&!hasChanges();showSelection.hidden=!!current&&!hasChanges();selectedText.hidden=!hasChanges();const message=held();const allChecked=allSelected();bulk.hidden=!hasChanges();selectAll.disabled=!!message||!choices.length;uiText(selectAll,'textContent',()=>t(allChecked?'change_review.clear_all':'rewrite.select_all'));selectTypography.disabled=!!message||!typographyPending().length;apply.disabled=!!message||!ready()||applied();reselect.hidden=!decided()||!current.can_apply;if(current||!previewLoading&&!busy)open.hidden=decided()&&!current.can_apply;uiText(apply,"title",()=>(diagnostic(message)||(unresolved()?t("m_f5ad568e5569"):!ready()?t("m_7c6afe03778e"):applied()?t('rewrite.already_applied'):'')));for(const input of choices)input.disabled=!!message;for(const toggle of toggles)toggle.disabled=!!(toggle.ownField?reason().trim():message);open.disabled=select.disabled=busy||editing!==null||!state.scene||!!adapter.blocked?.();showSelection.disabled=!!message||selectionLoading||unresolved();showSelection.className=hasChanges()&&!showSelection.disabled&&!ready()?'':'secondary';classify.hidden=rewrite||current?.protocol_version!==2||!hasChanges();classify.disabled=!!message||!current?.can_classify;uiText(classify,"title",()=>(diagnostic(current?.classification_reason)||diagnostic(message)));uiText(info,"textContent",()=>(diagnostic(message)||t("m_9ac04dc56df6",{p0:(choices.filter(c=>c.checked).length),p1:(choices.length),p2:(current.decisions.length)})+(unresolved()?t("m_521285129056"):!ready()?t("m_f821edf97ae7"):'')))}
   // REVIEW-BULK-SELECT: local selection only, like clicking the boxes by hand; the assembled preview must be requested again.
   const allSelected=()=>choices.length>0&&choices.every(c=>c.checked&&!c.indeterminate);
   const typographyPending=()=>choices.filter(c=>!(c.checked&&!c.indeterminate)&&c.editIndices.every(index=>typographicEdit(current?.edits?.[index])));
@@ -107,10 +109,10 @@ export function mountChangeReview({host,state,api,json,notice,onApplied,onQueued
     for(const refresh of new Set(inputs.map(c=>c.refreshSplit).filter(Boolean)))refresh();
     assembled=null;selectionChanged();
   }
-  selectAll.onclick=()=>{if(reason().trim()||!choices.length)return;setChecked(choices,!allSelected())};
-  selectTypography.onclick=()=>{if(reason().trim())return;const pending=typographyPending();if(pending.length)setChecked(pending,true)};
+  selectAll.onclick=()=>{if(held()||!choices.length)return;setChecked(choices,!allSelected())};
+  selectTypography.onclick=()=>{if(held())return;const pending=typographyPending();if(pending.length)setChecked(pending,true)};
   function render(data,preserved=null){
-    if(!preserved){clearSelection();split=new Set(data.decisions?.at(-1)?.split_groups||[]);variants=decidedVariants(data);editing=null}
+    if(!preserved){clearSelection();split=new Set(data.decisions?.at(-1)?.split_groups||[]);variants=decidedVariants(data);editing=typed=null}
     adapter.onReview?.(data);
     current=data;choices=[];toggles=[];edits.replaceChildren();
     const selected=preserved||new Set(data.decisions.length?data.decisions.at(-1).selected_indices:(data.default_selected_indices??data.edits.map((_,i)=>i)));
@@ -165,9 +167,10 @@ export function mountChangeReview({host,state,api,json,notice,onApplied,onQueued
         for(const part of wasParts){const span=document.createElement(part.changed?'del':'span');uiText(span,'textContent',()=>part.text);was.append(span)}
         block.append(head,was);
         if(editing===group){
-          const field=document.createElement('textarea');field.className='copyedit-variant-field';field.rows=3;field.value=variants.get(group)??sentenceOf(edit.after_parts);uiAttr(field,'aria-label',()=>t('author_variant.field'));
+          const field=document.createElement('textarea');field.className='copyedit-variant-field';field.rows=3;field.value=typed??variants.get(group)??sentenceOf(edit.after_parts);field.oninput=()=>{typed=field.value};uiAttr(field,'aria-label',()=>t('author_variant.field'));
           const actions=document.createElement('div');actions.className='copyedit-variant-actions';
           actions.append(splitButton(()=>t('author_variant.done'),()=>setVariant(group,field.value),'copyedit-variant-toggle'),splitButton(()=>t('author_variant.cancel'),stopVariant,'copyedit-variant-toggle'));
+          for(const own of actions.children)own.ownField=true;  // the way out of the open field
           block.append(field,actions);
         }else{
           const buttons=document.createElement('span');buttons.className='copyedit-item-actions';
@@ -218,18 +221,19 @@ export function mountChangeReview({host,state,api,json,notice,onApplied,onQueued
     if(!state.scene||!select.value){adapter.onReview?.(null);current=null;choices=[];clearSelection();edits.replaceChildren();updateAvailability();return}
     const selectedId=select.value,scene=state.scene.id,epoch=++previewEpoch;
     const previousFingerprint=current?.proposal_fingerprint;
-    const preserved=current?.attempt_id===selectedId&&!unresolved()?new Set(indices()):null;
-    current=null;previewLoading=true;updateAvailability();
+    const preserved=current?.attempt_id===selectedId&&(editing!==null||!unresolved())?chosen():null;
+    if(editing===null)current=null;  // an open field keeps its proposal, so a failed or repeated read loses nothing typed
+    previewLoading=true;updateAvailability();
     try{
       const data=await api(url(scene,selectedId));
       if(epoch!==previewEpoch||state.scene?.id!==scene||select.value!==selectedId)return;
       render(data,previousFingerprint===data.proposal_fingerprint?preserved:null);
-    }catch(error){if(epoch===previewEpoch){current=null;choices=[];edits.replaceChildren();notice(error.message,'error')}}
+    }catch(error){if(epoch===previewEpoch){if(editing===null){current=null;choices=[];edits.replaceChildren()}notice(error.message,'error')}}
     finally{if(epoch===previewEpoch){previewLoading=false;updateAvailability()}}
   }
   async function reload(){
     const epoch=++listEpoch,scene=state.scene?.id;
-    if(scene!==sceneId){adapter.onReview?.(null);sceneId=scene;latestId=null;current=null;choices=[];clearSelection();previewLoading=false;edits.replaceChildren();select.replaceChildren();previewEpoch++;updateAvailability()}
+    if(scene!==sceneId){adapter.onReview?.(null);sceneId=scene;latestId=null;current=null;editing=typed=null;choices=[];clearSelection();previewLoading=false;edits.replaceChildren();select.replaceChildren();previewEpoch++;updateAvailability()}
     if(!scene){updateAvailability();return}
     try{
       const data=await api(url(scene));
@@ -238,13 +242,13 @@ export function mountChangeReview({host,state,api,json,notice,onApplied,onQueued
       for(const attempt of [...data.attempts].reverse()){const option=document.createElement('option');option.value=attempt.id;option.dataset.createdAt=attempt.created_at.slice(0,19);if(attempt.source==='editor_import')option.dataset.source='editor_import';uiText(option,"textContent",()=>(attempt.created_at.slice(0,19)+(attempt.source==='editor_import'?t('editor_import.proposal_label'):'')+(attempt.state==='needs_review'?t("m_3e50d5900f81"):'')));select.append(option)}
       // A pass that appeared since the last list becomes the shown one; otherwise the author's choice stays.
       const latest=data.attempts.at(-1)?.id||'',fresh=latest!==latestId;latestId=latest;
-      select.value=!fresh&&data.attempts.some(a=>a.id===previous)?previous:latest;
+      select.value=(!fresh||editing!==null)&&data.attempts.some(a=>a.id===previous)?previous:latest;
       await loadPreview();
-    }catch(error){if(epoch===listEpoch){current=null;updateAvailability();uiText(info,"textContent",()=>(diagnostic(error.message)))}}
+    }catch(error){if(epoch===listEpoch){if(editing===null)current=null;updateAvailability();uiText(info,"textContent",()=>(diagnostic(error.message)))}}
   }
   select.onchange=()=>loadPreview();open.onclick=()=>loadPreview();
   showSelection.onclick=async()=>{
-    if(reason().trim()||unresolved())return;
+    if(held()||unresolved())return;
     const captured={sceneId:state.scene.id,attemptId:current.attempt_id,fingerprint:current.proposal_fingerprint,key:selectionKey(),epoch:++selectionEpoch};
     selectionLoading=true;updateAvailability();
     try{
@@ -266,7 +270,7 @@ export function mountChangeReview({host,state,api,json,notice,onApplied,onQueued
     finally{busy=false;updateAvailability()}
   };
   apply.onclick=async()=>{
-    if(reason().trim()||!ready()||applied())return;
+    if(held()||!ready()||applied())return;
     const captured={sceneId:state.scene.id,epoch:state.bufferEpoch};
     const body={expected_revision:current.expected_revision,proposal_fingerprint:current.proposal_fingerprint,selected_indices:indices(),...splitBody(),...variantBody(),...extra()};
     const attemptId=current.attempt_id;busy=true;updateAvailability();
