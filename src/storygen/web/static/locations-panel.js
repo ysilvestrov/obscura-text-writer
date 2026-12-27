@@ -4,6 +4,7 @@
 // the author merges look-alikes, splits them back, hides a suggestion, adds, edits and deletes the setting entries of a
 // card for the planner and the writer (LOCATION-ENTRIES), removes a place a model gave a scene (R-51) and glues a name the
 // parse cut into one (MEMORY-LOCATIONS-S11). Every change is CAS on the story revision; a refused save keeps the typed entry.
+import {callCount,moneyValue,settingSummary} from './amounts.js';
 import {t,msg,uiText,uiAttr,diagnostic,formatDay,getLocale} from './i18n.js';
 import {api,json,notice} from './api.js';
 import {confirmDialog} from './dialogs.js';
@@ -666,7 +667,7 @@ function syncSetting(){
   for(const again of page.querySelectorAll('.location-reread button'))again.disabled=busy||!!settingRun;
 }
 function settingCost(cost){
-  if(cost?.total_usd!=null)return t('locations.setting.cost_total',{p0:cost.total_usd});
+  if(moneyValue(cost?.total_usd)!==null)return t('locations.setting.cost_total',{p0:cost.total_usd});
   return cost?.reason?t('locations.setting.cost_unknown_reason',{p0:diagnostic(cost.reason)}):t('locations.setting.cost_unknown');
 }
 function syncSettingDialog(){
@@ -685,12 +686,12 @@ async function loadSettingPreview(message=null){
     const result=await api(`/api/stories/${encodeURIComponent(storyId)}/${job.path}/preview`,json('POST',settingScene?{scene_id:settingScene}:{}));
     if(ask!==planEpoch)return;
     plan=result;
-    uiText(setting.summary,'textContent',()=>t('locations.setting.summary',{p0:result.scene_ids.length,p1:result.calls}));
+    uiText(setting.summary,'textContent',()=>settingSummary(result.scene_ids.length,result.calls));
     for(const id of result.scene_ids){
       const scene=scenes.find(item=>item.id===id);  // author text, never localized
       const item=document.createElement('li');item.textContent=scene?`${scene.position+1}. ${scene.title}`:id;setting.scenes.append(item);
     }
-    if(result.calls)uiText(setting.cost,'textContent',()=>settingCost(result.cost));
+    if(callCount(result.calls)!==0)uiText(setting.cost,'textContent',()=>settingCost(result.cost));
     if(!message)say(setting.status,null);
   }catch(error){if(ask===planEpoch)say(setting.status,()=>diagnostic(error.message))}
   finally{if(ask===planEpoch){planLoading=false;syncSettingDialog()}}

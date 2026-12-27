@@ -3,6 +3,7 @@
 // Steps 1–4: the way, the OpenRouter key, the bundle with its budget (kept on the page) and the writing mode, which
 // saves the route in one PUT and offers it to the books the library already has. The Claude way (ONBOARDING-WIZARD-S16)
 // replaces the key and the bundle with the Claude Desktop step and saves a route of kind claude_chat.
+import {moneyValue} from './amounts.js';
 import {api,json} from "/static/api.js";
 import {t,uiText,getLocale,diagnostic} from "/static/i18n.js";
 import {confirmDialog} from "/static/dialogs.js";
@@ -146,7 +147,7 @@ export function installWelcome({document}){
       input.disabled=!card.available;input.checked=card.available&&card.id===bundle;
       input.addEventListener('change',()=>{bundle=card.id;validate()});
       name.textContent=card.name;about.textContent=card.description;price.className='welcome-price';
-      say(price,()=>card.price?t('welcome.bundle.price',{p0:card.price}):t('welcome.bundle.no_price'));
+      say(price,()=>moneyValue(card.price)!==null?t('welcome.bundle.price',{p0:card.price}):t('welcome.bundle.no_price'));
       label.append(input,name,about,price);
       if(!card.available){
         const reason=document.createElement('small');reason.className='welcome-unavailable';
