@@ -6,7 +6,7 @@ from pathlib import Path
 
 import pytest
 
-from storygen.generation import entities_context, extract_context
+from storygen.generation import entities_context, extract_context, literary_output
 
 ROOT = Path(__file__).resolve().parents[2]
 CATALOG = json.loads((ROOT / 'src/storygen/web/static/i18n.json').read_text(encoding='utf8'))
@@ -25,6 +25,7 @@ def test_server_role_setup_texts_match_the_linked_catalog_keys():
     uk = CATALOG['uk']
     assert uk['memory_entities.server.no_memory_role'] == entities_context.NO_MEMORY_ROLE
     assert uk['character_extract.server.no_memory_role'] == extract_context.NO_MEMORY_ROLE
+    assert uk['literary.server.reasoning_limit'] == literary_output.REASONING_LIMIT
     sources = {
         'publication.configure_writer': 'src/storygen/generation/publication_metadata.py',
         'summaries.error.no_role': 'src/storygen/generation/timeline_summary.py',

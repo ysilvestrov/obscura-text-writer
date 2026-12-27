@@ -22,6 +22,7 @@
 | "No valid pricing" | Press **Update from catalog** or save manual pricing. |
 | "Insufficient … budget" | Raise the total or the per-run limit. The reserve is conservative and counts the full response. |
 | "Output limit exhausted… reasoning" | The model spent the whole response limit on reasoning. For OpenRouter turn **Reasoning** off or lower it in the role; for Venice use reasoning effort; for Anthropic and OpenAI, **Effort** or a larger response reserve ([Anthropic and OpenAI](models.md#anthropic-and-openai)); for a local model, thinking. See [Reasoning on OpenRouter](models.md#reasoning-on-openrouter). |
+| "The Literary editor’s model spent the answer limit on reasoning…" | The run stopped so as not to pay for the same request again; the notes on the scenes already reviewed are kept. Click the message, turn **Reasoning** off or lower it, raise the answer limit or choose another model, save the role, go back to the story and press **Repeat interrupted stage**. The review goes on from the same scene. |
 | Key or authentication error | Check the key in `.env` and restart the server. |
 | The request does not fit the context | Shorten the materials, lower the response reserve or choose a model with a larger real context. Text is never silently cut. |
 

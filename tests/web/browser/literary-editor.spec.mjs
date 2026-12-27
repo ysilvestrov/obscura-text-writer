@@ -180,3 +180,25 @@ test('the dialog says whether the editor reads the earlier books of the series',
     await expect(dialog.locator('#literary-run-lines')).not.toContainText(absent);
   }
 });
+
+test('a run stopped by reasoning links to the role, and repeating the stage finishes the review',async({page,request})=>{
+  const fixture=await seed(request,'?thinking=true');
+  await openScene(page,fixture,'prose');
+  const dialog=await openDialog(page);
+  await withoutOverview(dialog);
+  await dialog.locator('#literary-run-submit').click();
+  const link=page.locator('#run-status a.role-settings-link');
+  await expect(link).toContainText('витратила ліміт відповіді на міркування');
+  await expect(link).toHaveAttribute('href',`/stories/${fixture.story_id}/settings?role=literary`);
+  await link.click();
+  await expect(page.locator('form[data-role="literary"]')).toBeVisible();
+  // The author changes the role, comes back and repeats the stage.
+  const url=`/api/stories/${fixture.story_id}/settings`,before=await(await request.get(url)).json(),role=before.roles.literary;
+  const put=await request.put(url,{data:{expected_revision:before.story.revision,role:'literary',settings:{...role,provider:{...role.provider,model:'synthetic-literary'}}}});
+  expect(put.ok(),await put.text()).toBe(true);
+  await openScene(page,fixture,'prose');
+  await page.getByRole('button',{name:'Повторити перерваний етап'}).click();
+  await page.getByRole('button',{name:'Підтвердити'}).click();
+  await expect(page.locator('#run-status .literary-result')).toContainText('Зауваг у чернетці: 2.');
+  await expect(link).toHaveCount(0);
+});

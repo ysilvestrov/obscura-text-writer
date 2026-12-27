@@ -178,6 +178,14 @@
         "tests/web/test_literary_api.py::test_the_run_starts_with_the_fingerprint_of_the_preview_only",
         "tests/generation/test_literary_run.py::test_an_earlier_scene_the_parser_cannot_read_does_not_break_the_run",
         "tests/generation/test_literary_run.py::test_a_model_changed_in_the_queue_waits_for_a_new_consent",
+        "tests/generation/test_literary_run.py::test_an_answer_cut_by_reasoning_stops_the_run_without_a_retry",
+        "tests/generation/test_literary_run.py::test_an_answer_cut_by_its_own_length_is_asked_once_more",
+        "tests/generation/test_literary_run.py::test_a_resume_after_reasoning_asks_the_scene_with_the_role_of_now",
+        "tests/generation/test_literary_run.py::test_reasoning_that_spends_the_retry_stops_the_run_too",
+        "tests/generation/test_literary_run.py::test_a_cancel_during_an_answer_cut_by_reasoning_closes_the_run",
+        "tests/generation/test_literary_run.py::test_reasoning_changed_in_the_queue_waits_for_a_new_consent",
+        "tests/generation/test_literary_book_run.py::test_reasoning_that_spends_the_answer_stops_the_book_at_its_scene",
+        "tests/generation/test_literary_book_run.py::test_reasoning_that_spends_the_answer_about_the_book_stops_the_run",
         "tests/generation/test_literary_run.py::test_a_request_needs_its_plan_and_other_modes_have_none"
       ]
     },
