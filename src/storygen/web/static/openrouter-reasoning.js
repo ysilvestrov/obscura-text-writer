@@ -6,22 +6,21 @@ export const OPENROUTER_EFFORTS=['minimal','low','medium','high','xhigh','max'];
 
 function label(value){return value==='none'?t('openrouter.reasoning.off'):value}
 
-// capability: undefined — catalog not loaded (or the model is not in it); null — the model has no reasoning;
+// capability: undefined — catalog not loaded (or the model is not in it), so every choice is offered; null — the model has no reasoning;
 // otherwise {mandatory, efforts}: efforts null = every level, [] = no level choice.
 export function reasoningChoices(capability,saved){
   const choices=[{value:'',label:t('openrouter.reasoning.default')}];
   let allowed;
-  if(capability===undefined)allowed=null;
+  if(capability===undefined)allowed=['none',...OPENROUTER_EFFORTS];
   else if(capability===null)allowed=[];
   else{
     allowed=capability.mandatory?[]:['none'];
     const efforts=capability.efforts;
     allowed.push(...OPENROUTER_EFFORTS.filter(level=>efforts===null||efforts===undefined||efforts.includes(level)));
   }
-  for(const value of allowed||[])choices.push({value,label:label(value)});
+  for(const value of allowed)choices.push({value,label:label(value)});
   if(saved&&!choices.some(choice=>choice.value===saved)){
-    const unsupported=allowed!==null;
-    choices.push({value:saved,unsupported,label:unsupported?t('openrouter.reasoning.unsupported',{p0:label(saved)}):label(saved)});
+    choices.push({value:saved,unsupported:true,label:t('openrouter.reasoning.unsupported',{p0:label(saved)})});
   }
   return choices;
 }

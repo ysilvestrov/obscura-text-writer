@@ -17,9 +17,9 @@ const kept=reasoningChoices(glm,'none');
 assert.deepEqual(values(kept),['','low','high','max','none']);
 assert.equal(kept.at(-1).unsupported,true);
 assert.ok(!kept.slice(0,-1).some(c=>c.unsupported));
-// Catalog not loaded: default plus the saved value, unmarked (nothing is known yet).
-assert.deepEqual(reasoningChoices(undefined,'low').map(c=>[c.value,!!c.unsupported]),[['',false],['low',false]]);
-assert.deepEqual(values(reasoningChoices(undefined,'')),['']);
+// Catalog not loaded: nothing is known yet, so every choice is offered once and unmarked, saved or not.
+const EVERY=['','none','minimal','low','medium','high','xhigh','max'];
+for(const saved of ['','none','low'])assert.deepEqual(reasoningChoices(undefined,saved).map(c=>[c.value,!!c.unsupported]),EVERY.map(value=>[value,false]));
 // A model without reasoning: only the default; a saved level is marked.
 assert.deepEqual(reasoningChoices(null,'low').map(c=>[c.value,!!c.unsupported]),[['',false],['low',true]]);
 // Labels follow the locale.
