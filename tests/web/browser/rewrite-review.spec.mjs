@@ -282,3 +282,84 @@ test('the author\'s own sentence is applied with the rewrite and stays editable'
   await review.getByRole('button',{name:preview,exact:true}).click();await accept.click();
   await expect(prose).toContainText('Інше речення про вечір.');await expect(prose).not.toContainText('Моє власне речення');
 });
+
+// R20-WORKSPACE-S13: «Редагувати» accepts the shown rewrite and starts the Stylist in one press.
+const openRewrite=async(page,request)=>{
+  const fixture=await(await request.post('/test-editor-edits')).json();
+  await page.goto(`/stories/${fixture.story_id}?scene=${fixture.scene_id}&material=draft`);await draftLoaded(page);
+  await expect(page.locator('#author-general')).toBeEnabled();await page.locator('#author-general').fill('Моя вказівка.');
+  const applies=[],loops=[];
+  page.on('request',r=>{
+    if(r.method()!=='POST')return;
+    if(/\/rewrites\/[^/]+\/apply$/.test(r.url()))applies.push(r.postDataJSON());
+    if(r.url().endsWith('/api/runs')&&r.postDataJSON().mode==='edit_loop')loops.push(r.postDataJSON());
+  });
+  const rewrite=page.getByRole('button',{name:/Переписати за коментарями|Rewrite from comments/,exact:true});
+  const review=page.locator('#assisted-review'),primary=page.locator('#workspace-primary');
+  const head=async()=>(await(await request.get(`/api/stories/${fixture.story_id}`)).json()).scenes.find(s=>s.id===fixture.scene_id).heads.draft;
+  return {fixture,applies,loops,rewrite,review,primary,head,preview:review.getByRole('button',{name:/Preview edited text|Переглянути виправлений текст/,exact:true})};
+};
+
+test('Edit accepts the previewed selection and edits exactly that draft',async({page,request})=>{
+  const {applies,loops,rewrite,review,primary,head,preview}=await openRewrite(page,request);const before=await head();
+  await rewrite.click();await expect(review.locator('.copyedit-item')).toHaveCount(2);
+  // Nothing has been shown yet: one press must not reject the whole proposal.
+  await expect(primary).toBeDisabled();
+  await expect(page.locator('#workspace-hint')).toHaveText(/Перегляньте зібраний текст перед прийняттям|Review the assembled text before accepting/);
+  await expect(rewrite).toBeDisabled();
+  await expect(page.locator('#rewrite-hint')).toHaveText(/Спершу прийміть або відхиліть зміни Белетриста|Accept or reject the Scribe's changes first/);
+  await review.locator('input[type=checkbox]').first().check();await expect(primary).toBeDisabled();
+  await preview.click();await expect(primary).toBeEnabled();
+  await expect(primary).toHaveAttribute('aria-label',/^(Прийняти й редагувати|Accept and edit)/);
+  await expect(review.locator('[data-review-accept]')).toHaveText(/^(Лише прийняти|Accept only)$/);
+  await page.screenshot({path:test.info().outputPath('accept-and-edit.png'),fullPage:true});
+  await primary.click();
+  await expect.poll(()=>loops.length).toBe(1);
+  expect(applies.map(body=>body.selected_indices)).toEqual([[0]]);
+  const after=await head();expect(after).not.toBe(before);
+  expect([loops[0].editor_source_head,loops[0].editor_source_version_id]).toEqual(['draft',after]);
+  await expect(page.locator('#copyedit-panel input[type=checkbox]')).toHaveCount(2);
+  expect([applies.length,loops.length]).toEqual([1,1]);
+});
+
+test('Edit after a previewed empty selection rejects the rewrite and edits the original draft',async({page,request})=>{
+  const {applies,loops,rewrite,review,primary,preview,head}=await openRewrite(page,request);
+  await rewrite.click();await expect(review.locator('.copyedit-item')).toHaveCount(2);const saved=await head();
+  await preview.click();await expect(primary).toBeEnabled();await primary.click();
+  await expect.poll(()=>loops.length).toBe(1);
+  expect(applies.map(body=>body.selected_indices)).toEqual([[]]);
+  expect(loops[0].editor_source_version_id).toBe(saved);expect(await head()).toBe(saved);
+});
+
+test('a run that could not start keeps the accepted draft, another selection is accepted by the next press',async({page,request})=>{
+  const {applies,loops,rewrite,review,primary,preview,head}=await openRewrite(page,request);
+  await rewrite.click();await expect(review.locator('.copyedit-item')).toHaveCount(2);const before=await head();
+  await page.route('**/api/runs',route=>route.request().method()==='POST'?route.fulfill({status:422,json:{detail:'Черга не приймає запуск'}}):route.continue());
+  await review.locator('input[type=checkbox]').first().check();await preview.click();await expect(primary).toBeEnabled();await primary.click();
+  await expect(page.locator('#notice .notice-message')).toHaveText('Черга не приймає запуск');
+  const first=await head();expect(first).not.toBe(before);
+  await expect(primary).toBeEnabled();await expect(primary).toHaveAttribute('aria-label',/^(Редагувати|Edit)/);
+  await expect(review.locator('input:checked')).toHaveCount(1);
+  // The other boxes are a new choice: the draft already accepted is not edited silently.
+  await review.locator('input[type=checkbox]').nth(1).check();await expect(primary).toBeDisabled();
+  await preview.click();await expect(primary).toBeEnabled();await primary.click();
+  await expect.poll(()=>loops.length).toBe(2);
+  const second=await head();expect(second).not.toBe(first);
+  expect(applies.map(body=>body.selected_indices)).toEqual([[0],[0,1]]);
+  expect(loops.map(body=>body.editor_source_version_id)).toEqual([first,second]);
+});
+
+test('both buttons wait while the rewrite runs and say why',async({page,request})=>{
+  const {rewrite,review,primary}=await openRewrite(page,request);
+  // The page keeps the queued state of the POST answer until its reads of the run are let through.
+  let release;const gate=new Promise(resolve=>release=resolve);
+  await page.route('**/api/runs/**',async route=>{await gate;await route.continue()});
+  await rewrite.click();
+  const wait=/Дочекайтеся поточного запуску|Wait for the current run/;
+  await expect(page.locator('#rewrite-hint')).toHaveText(wait);
+  await expect(rewrite).toBeDisabled();await expect(rewrite).toHaveAttribute('title',wait);
+  release();
+  await expect(review.locator('.copyedit-item')).toHaveCount(2);
+  await expect(page.locator('#rewrite-hint')).toHaveText(/Спершу прийміть або відхиліть|Accept or reject/);await expect(rewrite).toBeDisabled();
+  await expect(primary).toBeDisabled();
+});

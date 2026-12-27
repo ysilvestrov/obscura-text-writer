@@ -3,6 +3,7 @@ import {state,textEditor,getAuthorComments,saveCurrentMaterial,loadBuffer,refres
 import {api,json,notice} from './api.js';
 import {mountChangeReview} from './change-review.js';
 import {materialLoadReason} from './run-readiness.js';
+import {registerWorkspaceCommand} from './workspace-commands.js';
 
 const host=document.querySelector('#assisted-writing'),reviewHost=document.querySelector('#assisted-review');
 if(host&&reviewHost){
@@ -10,9 +11,9 @@ if(host&&reviewHost){
   const wrap=document.createElement('span');wrap.className='workspace-primary-wrap';
   const telemetry=document.createElement('small');telemetry.className='rewrite-telemetry';telemetry.tabIndex=0;
   const details=document.createElement('div');details.id='rewrite-telemetry-details';details.className='workspace-telemetry-details';details.setAttribute('role','tooltip');
-  const hint=document.createElement('p');hint.className='muted';uiText(hint,'textContent',()=>t('rewrite.hint'));
+  const hint=document.createElement('p');hint.id='rewrite-hint';hint.className='muted';
   const warning=document.createElement('p');warning.id='rewrite-warnings';warning.className='muted';warning.setAttribute('role','status');
-  button.setAttribute('aria-describedby','rewrite-telemetry-details rewrite-warnings');wrap.append(button,telemetry,details);host.append(wrap,hint,warning);
+  button.setAttribute('aria-describedby','rewrite-telemetry-details rewrite-hint rewrite-warnings');wrap.append(button,telemetry,details);host.append(wrap,hint,warning);
   const noteHistory=document.createElement('details'),noteTitle=document.createElement('summary'),noteText=document.createElement('pre');
   uiText(noteTitle,'textContent',()=>t('rewrite.instructions'));noteHistory.append(noteTitle,noteText);reviewHost.append(noteHistory);
   let busy=false,current=null,writer=null,writerMissing=false,rewriteWarnings=[],settingsEpoch=0;
@@ -33,13 +34,19 @@ if(host&&reviewHost){
     uiText(details,'textContent',()=>[t('workspace.model',{p0:model||t('workspace.unknown')}),t('rewrite.hint'),...(warnings.length?[t('workspace.warnings',{p0:warnings.map(diagnostic).join('; ')})]:[])].join('\n'));
     const pending=active()&&!state.dirty&&!!current?.can_apply&&!!current?.has_changes&&!current?.decisions?.length;
     getAuthorComments()?.lock(busy||pending);
+    // The run just started is in workspaceRun at once; the list is read again only with the readiness.
+    const running=[state.workspaceRun,...(state.workspaceRuns||[])].some(r=>['queued','running','pause_requested','cancellation_requested'].includes(r?.state));
+    const blocked=()=>running?t('m_9fafcde1c64a'):pending?t('rewrite.resolve_first'):'';
+    uiText(hint,'textContent',()=>blocked()||t('rewrite.hint'));uiText(button,'title',blocked);
     let inputReady=false;
     try{const notes=getAuthorComments()?.capture()?.comment_set;inputReady=!!textEditor.read().trim()&&!!notes&&(!!notes.general.trim()||!!notes.comments.length)&&notes.comments.every(c=>c.anchor.state==='valid');}catch{}
-    button.disabled=!inputReady||busy||state.saving||pending||!active()||(state.workspaceRuns||[]).some(r=>['queued','running','pause_requested','cancellation_requested'].includes(r.state));
+    button.disabled=!inputReady||busy||state.saving||pending||!active()||running;
     const changed=state.assistedReview!==pending;state.assistedReview=pending;
     if(changed)document.dispatchEvent(new CustomEvent('editor-state-changed'));
   }
-  const component=mountChangeReview({host:reviewHost,state,api,json,notice,adapter:{kind:'rewrite',blocked:()=>materialLoadReason(state,'primary'),extraBody:data=>({expected_comments_revision:data.expected_comments_revision}),
+  const component=mountChangeReview({host:reviewHost,state,api,json,notice,onAvailability:({open,ready,reason})=>{
+      state.rewriteReview={sceneId:state.scene?.id,open,ready,reason};document.dispatchEvent(new CustomEvent('workspace-review-state'));
+    },adapter:{kind:'rewrite',blocked:()=>materialLoadReason(state,'primary'),extraBody:data=>({expected_comments_revision:data.expected_comments_revision}),
     panel:panel=>{panel.open=true;},onReview:data=>{
       current=data;noteText.textContent=data?.comments?[data.comments.general,...data.comments.comments.map(c=>c.anchor.display_quote+' — '+c.instruction)].filter(Boolean).join('\n\n'):'';
       noteHistory.hidden=!data;sync();
@@ -88,7 +95,8 @@ if(host&&reviewHost){
   };
   for(const event of ['scene-selected','story-refreshed'])document.addEventListener(event,()=>{current=null;if(event==='scene-selected')rewriteWarnings=[];sync();void component.reload();});
   document.addEventListener('editor-state-changed',()=>{sync();component.updateAvailability();});
-  document.addEventListener('workspace-run-state',sync);
+  registerWorkspaceCommand('accept-rewrite',component.accept);
+  for(const event of ['workspace-run-state','workspace-run-pending'])document.addEventListener(event,sync);
   document.addEventListener('workspace-readiness',sync);
   document.addEventListener('story-refreshed',()=>void loadWriter());
   sync();void loadWriter();void component.reload();

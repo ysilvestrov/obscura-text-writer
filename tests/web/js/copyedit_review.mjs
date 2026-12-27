@@ -304,9 +304,11 @@ assert.equal(descendants(historicalHost).find(e=>e.tagName==='input').indetermin
 {
   const {mountChangeReview}=await import(pathToFileURL(root+'/src/storygen/web/static/change-review.js'));
   const rewriteHost=new Element('div');
-  const posts=[];let shown={...groupedPreview,attempt_id:'r1',decisions:[],groups:[{...groupedPreview.groups[0],location:'inside'}]};
+  const posts=[],seen=[];let shown={...groupedPreview,attempt_id:'r1',decisions:[],groups:[{...groupedPreview.groups[0],location:'inside'}]};
+  let fail=false;
   const rewriteApi=async(url,options)=>{
     if(options){
+      if(fail)throw new Error('Чернетку змінено');
       const sent=JSON.parse(options.body);posts.push([url,sent]);
       if(url.endsWith('/selection-preview'))return {text:'Вона пішла додому.',warnings:[]};
       shown={...shown,decisions:[{selected_indices:sent.selected_indices,split_groups:[],author_variants:sent.author_variants}]};
@@ -314,14 +316,22 @@ assert.equal(descendants(historicalHost).find(e=>e.tagName==='input').indetermin
     }
     return url.endsWith('/rewrites')?{attempts:[{id:'r1',created_at:'2026-12-18T10:00:00',state:'needs_review'}]}:shown;
   };
-  const panel=mountChangeReview({host:rewriteHost,state:{scene:{id:'r'},dirty:false,saving:false,bufferEpoch:0},api:rewriteApi,json:(method,value)=>({method,body:JSON.stringify(value)}),notice:()=>{},onApplied:async()=>{},adapter:{kind:'rewrite'}});
+  const panel=mountChangeReview({host:rewriteHost,state:{scene:{id:'r'},dirty:false,saving:false,bufferEpoch:0},api:rewriteApi,json:(method,value)=>({method,body:JSON.stringify(value)}),notice:()=>{},onApplied:async()=>{},onAvailability:value=>seen.push(value),adapter:{kind:'rewrite'}});
+  // R20-WORKSPACE-S13: what «Редагувати» asks the panel about: is a selection waiting, and may it be accepted now.
+  const waiting=()=>[seen.at(-1).open,seen.at(-1).ready];
+  assert.deepEqual(waiting(),[false,false],'no proposal is read yet');
   await panel.reload();
+  // The empty selection can be applied at once by its own button, but «Редагувати» waits until its text was asked for.
+  assert.deepEqual([...waiting(),seen.at(-1).reason],[true,false,'Перегляньте зібраний текст перед прийняттям']);
   const nodes=()=>descendants(rewriteHost),button=text=>nodes().find(e=>e.tagName==='button'&&(e.textContent===text||e['aria-label']===text));
   const accept=()=>nodes().find(e=>e['data-review-accept']===''),field=()=>nodes().find(e=>e.tagName==='textarea');
   const mine=()=>nodes().filter(e=>e.className==='copyedit-sentence')[1].children.map(e=>e.textContent).join('');
   // An open field holds the selection: the typed sentence is neither dropped by Apply nor lost when the panel is drawn again.
+  assert.deepEqual([accept().textContent,accept().className],['Лише прийняти','secondary']);
   await button('Переглянути виправлений текст').onclick();assert.equal(accept().disabled,false);
-  button('Свій варіант').onclick();field().value='Вона пішла додому.';field().oninput();
+  assert.deepEqual(waiting(),[true,true]);
+  assert.equal(accept().title,'Прийняти вибір без запуску Стиліста. Порожній вибір відхиляє всі зміни.');
+  button('Свій варіант').onclick();assert.deepEqual(waiting(),[true,false]);field().value='Вона пішла додому.';field().oninput();
   assert.deepEqual([accept().disabled,accept().title],[true,'Спершу натисніть «Готово» або «Скасувати» у своєму варіанті']);
   assert.deepEqual([button('Переглянути виправлений текст').disabled,button('Обрати всі зміни').disabled],[true,true]);
   const sent=posts.length;await accept().onclick();await button('Переглянути виправлений текст').onclick();assert.equal(posts.length,sent);
@@ -330,17 +340,21 @@ assert.equal(descendants(historicalHost).find(e=>e.tagName==='input').indetermin
   assert.equal(mine(),'Ваш варіант: Вона пішла додому.');
   assert.ok(nodes().some(e=>e.className==='copyedit-variant-location'&&e.textContent==='У межах коментованого фрагмента'));
   assert.equal(accept().disabled,true,'the variant needs the assembled preview first');
-  await button('Переглянути виправлений текст').onclick();await accept().onclick();
+  await button('Переглянути виправлений текст').onclick();
+  assert.equal(await panel.accept(),'d','the version of this decision');assert.deepEqual(waiting(),[false,false]);
   assert.deepEqual(posts.at(-1),['/api/scenes/r/rewrites/r1/apply',{expected_revision:7,proposal_fingerprint:'hash',selected_indices:[],author_variants:{0:'Вона пішла додому.'}}]);
   // After the decision the sentence is still there, the applied choice cannot be sent again.
   assert.equal(mine(),'Ваш варіант: Вона пішла додому.');
   assert.deepEqual([accept().disabled,accept().title],[true,'Цей вибір уже застосовано']);
   // Another sentence is another choice: it needs its own preview.
   button('Свій варіант').onclick();field().value='Вона бігла додому.';button('Готово').onclick();
+  assert.deepEqual(waiting(),[true,false]);
   assert.equal(accept().disabled,true);assert.notEqual(accept().title,'Цей вибір уже застосовано');
   await button('Переглянути виправлений текст').onclick();assert.equal(accept().disabled,false);
   // Taking the sentence back is another choice too, though no box is checked in either.
   button('Повернути пропозицію').onclick();assert.equal(accept().disabled,false);
+  // A refused decision gives no version and leaves the selection waiting.
+  fail=true;assert.equal(await panel.accept(),null);assert.equal(waiting()[0],true);
 }
 // R23-APPLY-S04: a decided rewrite keeps its selection open; the applied choice alone cannot be sent again.
 {
