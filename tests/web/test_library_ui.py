@@ -68,6 +68,26 @@ def test_refusal_reads_the_state_again_and_shows_checkboxes_for_a_raised_rating(
     run_scenario('rating_raised_elsewhere_shows_the_checkboxes')
 
 
+@pytest.mark.req('LIBRARY-PUBLISH')
+def test_reopened_block_shows_the_remembered_confirmations():
+    run_scenario('reopened_block_shows_the_remembered_confirmations')
+
+
+@pytest.mark.req('LIBRARY-PUBLISH')
+def test_changed_card_clears_only_the_cover_confirmation():
+    run_scenario('changed_card_clears_only_the_cover_confirmation')
+
+
+@pytest.mark.req('LIBRARY-PUBLISH')
+def test_reading_the_same_state_keeps_the_ticks_of_the_author():
+    run_scenario('same_state_keeps_the_ticks_of_the_author')
+
+
+@pytest.mark.req('LIBRARY-PUBLISH')
+def test_unpublishing_keeps_the_ticks_of_the_open_page():
+    run_scenario('unpublishing_keeps_the_ticks_of_the_open_page')
+
+
 def test_provider_key_block_without_the_new_options_keeps_its_behaviour():
     run_scenario('provider_key_block_without_new_options')
 
@@ -103,7 +123,7 @@ SERVER_TEXTS = {
     'library_publish.server.language_invalid': (package.LANGUAGE_INVALID, 'The card language must be a tag such as uk or en-US'),
     'library_publish.server.ai_missing': (package.AI_MISSING, 'Set the AI involvement and save the card'),
     'library_publish.server.no_scenes': (package.NO_SCENES, 'The story has no scenes'),
-    'library_publish.server.cover_confirmation': (package.COVER_CONFIRMATION, 'Confirm that the cover and synopsis have no age restrictions'),
+    'library_publish.server.cover_confirmation': (package.COVER_CONFIRMATION, 'Confirm that the title, cover and synopsis have no age restrictions'),
     'library_publish.server.erotica_confirmation': (package.EROTICA_CONFIRMATION, 'Confirm that the story is not devoted to erotica'),
     'library_publish.server.token_missing': (package.TOKEN_MISSING, 'Set the publishing token'),
     'library_publish.server.no_prose': (package.no_prose('{p0}'), 'The scene «{p0}» has no prose yet'),

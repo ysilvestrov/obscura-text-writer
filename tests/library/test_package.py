@@ -192,7 +192,7 @@ def test_sixteen_plus_book_without_confirmations_needs_only_the_cover_confirmati
     scene = repo.get_scene(scenes[1].id)
     repo.update_scene_rating(scene.id, ContentRating(sexual=1, violence=0, themes=0), scene.revision)
     assert preflight(repo, story.id, Confirmations(), token_present=True) == [
-        'Підтвердьте, що обкладинка й анотація без вікових обмежень']
+        'Підтвердьте, що назва, обкладинка й анотація без вікових обмежень']
 
 
 def test_scene_without_prose_is_named(tmp_path):

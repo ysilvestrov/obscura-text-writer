@@ -1,9 +1,11 @@
 """Publishing a story to the Obscura library and taking it down (PUBLISH-001, PUBLISH-002).
 
 The record `app_settings['library:<story_id>']` = `{url, published_at, updated_at, package_sha256, age_rating,
-library_url}` is written only after the library accepted the package and echoed the same fingerprint; any failure leaves
-the earlier record as it was. `library_url` is the library address the package went to: unpublishing asks that library,
-not the address configured since. Publishing and unpublishing of one story run one at a time, remote request and record
+library_url, confirmed}` is written only after the library accepted the package and echoed the same fingerprint; any
+failure leaves the earlier record as it was. `library_url` is the library address the package went to: unpublishing
+asks that library, not the address configured since. `confirmed` = `{cover_key, not_erotica}` keeps the age
+confirmations the published book went out with: the first holds while the card has the same `cover_key`, the second
+while the rating stays 18+. Publishing and unpublishing of one story run one at a time, remote request and record
 together, so a late answer never writes over the other's outcome. The token is read here only to hand it to the client:
 it is never returned, logged or stored.
 """
@@ -11,6 +13,7 @@ import json
 import logging
 import threading
 from contextlib import contextmanager
+from dataclasses import replace
 from uuid import uuid5
 
 from ..providers import secrets
@@ -18,7 +21,7 @@ from ..publication.book import EDITION_NAMESPACE
 from ..storage import library_settings
 from . import connection
 from .client import LibraryClient, LibraryError
-from .package import TOKEN_MISSING, Confirmations, issues, package_from, snapshot
+from .package import TOKEN_MISSING, Confirmations, cover_key, issues, package_from, snapshot
 
 logger = logging.getLogger(__name__)
 
@@ -68,15 +71,28 @@ def connection_state(repo) -> dict:
             'token': {'source': secrets.key_source(connection.TOKEN_NAME), 'stored': stored, 'store_available': available}}
 
 
+def _still_confirmed(record: dict | None, age_rating: str | None, key: str | None) -> dict:
+    """Which confirmations of the published book still hold for the current one."""
+    record = record or {}
+    kept = record.get('confirmed')
+    kept = kept if isinstance(kept, dict) else {}
+    return {'age_neutral_cover': key is not None and kept.get('cover_key') == key,
+            'not_erotica': age_rating == '18+' and record.get('age_rating') == '18+' and kept.get('not_erotica') is True}
+
+
 def library_state(repo, story_id: str) -> dict:
     """The block's state. A book the export cannot capture lists the export's reason as its one issue, so the record and
     «Зняти з бібліотеки» stay reachable; an unknown story is still a KeyError."""
-    state = {'connection': connection_state(repo), 'published': _record(repo, story_id)}
+    record = _record(repo, story_id)
+    state = {'connection': connection_state(repo), 'published': record}
     try:
         book = snapshot(repo, story_id)
     except ValueError as error:
-        return {**state, 'age_rating': None, 'issues': [str(error)]}
-    return {**state, 'age_rating': book.age_rating, 'issues': issues(book, _CONFIRMED, token_present=_token() is not None)}
+        return {**state, 'age_rating': None, 'issues': [str(error)], 'cover_key': None,
+                'confirmed': _still_confirmed(record, None, None)}
+    key = cover_key(book)
+    return {**state, 'age_rating': book.age_rating, 'issues': issues(book, _CONFIRMED, token_present=_token() is not None),
+            'cover_key': key, 'confirmed': _still_confirmed(record, book.age_rating, key)}
 
 
 def _log(event: str, story_id: str, status, package_sha256, level=logging.INFO) -> None:
@@ -103,6 +119,9 @@ def _publish(repo, story_id: str, confirmations: Confirmations, client_factory) 
     token = _token()
     # One snapshot is judged and sent: the age gate never passes a book other than the one in the package.
     book = snapshot(repo, story_id)
+    key = cover_key(book)
+    # A tick made over another title, annotation or cover (a second tab) does not confirm this one.
+    confirmations = replace(confirmations, age_neutral_cover=confirmations.age_neutral_cover and confirmations.cover_key == key)
     found = issues(book, confirmations, token_present=token is not None)
     if found:
         raise PreflightFailed(found)
@@ -122,7 +141,8 @@ def _publish(repo, story_id: str, confirmations: Confirmations, client_factory) 
               # The library answers only `updated_at`; the first accepted answer is the moment of publication.
               'published_at': (previous or {}).get('published_at') or result.updated_at,
               'updated_at': result.updated_at, 'package_sha256': package.package_sha256, 'age_rating': package.age_rating,
-              'library_url': library_url}
+              'library_url': library_url,
+              'confirmed': {'cover_key': key, 'not_erotica': package.age_rating == '18+'}}
     library_settings.write_payload(repo, _key(story_id), json.dumps(record, ensure_ascii=False))
     _log('library_publish', story_id, 201 if result.created else 200, package.package_sha256)
     return library_state(repo, story_id)

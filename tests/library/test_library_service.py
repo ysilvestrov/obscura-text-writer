@@ -1,5 +1,6 @@
 """Publishing to and unpublishing from the Obscura library through the service (PR 3, task 4)."""
 import hashlib
+import io
 import json
 import logging
 import threading
@@ -7,13 +8,16 @@ from uuid import uuid5
 
 import httpx
 import pytest
+from PIL import Image
 
 from storygen.domain import ContentRating
+from storygen.generation.dependencies import save_manual_prose
 from storygen.library import service
 from storygen.library.client import LibraryClient, LibraryError
 from storygen.library.package import Confirmations
 from storygen.publication import book as book_module
 from storygen.publication.book import EDITION_NAMESPACE
+from storygen.publication_models import PublicationData
 from storygen.storage import library_settings
 from storygen.storage.repository import Repository
 from tests.library.test_client import parts_of
@@ -24,10 +28,12 @@ TOKEN_NAME = 'OBSCURA_LIBRARY_TOKEN'
 BOOK_URL = 'https://obscurabooks.com/books/e1'
 PRIOR = ('{"url":"https://obscurabooks.com/books/old","published_at":"2026-01-01T00:00:00Z",'
          '"updated_at":"2026-01-02T00:00:00Z","package_sha256":"old","age_rating":"0+"}')
-COVER_CONFIRMATION = 'Підтвердьте, що обкладинка й анотація без вікових обмежень'
+COVER_CONFIRMATION = 'Підтвердьте, що назва, обкладинка й анотація без вікових обмежень'
 EROTICA_CONFIRMATION = 'Підтвердьте, що твір не присвячено еротиці'
 TOKEN_MISSING = 'Задайте токен публікації'
 REJECTED_TOKEN = 'Бібліотека не прийняла токен. Перевірте токен публікації.'
+UNCONFIRMED = {'age_neutral_cover': False, 'not_erotica': False}
+NOTHING_CONFIRMED = {'cover_key': None, 'not_erotica': False}
 STORED_TOKEN = {'source': 'store', 'stored': True, 'store_available': True}
 
 
@@ -43,6 +49,18 @@ def ready(repo, **fields):
     story, scenes, _ = written(repo)
     save_card(repo, story, upload_cover(repo, story), **fields)
     return story, scenes
+
+
+def confirm(repo, story, **ticks):
+    """What the block sends: the ticks and the key of the state the author sees."""
+    return Confirmations(**ticks, cover_key=service.library_state(repo, story.id)['cover_key'])
+
+
+def edit_card(repo, story, **fields):
+    card = repo.publication('get_card', story_id=story.id).card
+    data = PublicationData(**{**card.model_dump(include=set(PublicationData.model_fields)), **fields})
+    repo.publication('save_card', story_id=story.id, data=data, expected_revision=card.revision,
+                     expected_signature_revisions={author: 0 for author in data.author_ids})
 
 
 def rate(repo, scene, sexual):
@@ -95,7 +113,8 @@ def test_first_publication_records_the_answer(tmp_path):
     server = Server(accepted(201, '2026-12-16T10:00:00Z'))
     state = service.publish_story(repo, story.id, Confirmations(), client_factory=server.factory)
     expected = {'url': BOOK_URL, 'published_at': '2026-12-16T10:00:00Z', 'updated_at': '2026-12-16T10:00:00Z',
-                'package_sha256': server.received_sha256(), 'age_rating': '0+', 'library_url': 'https://obscurabooks.com'}
+                'package_sha256': server.received_sha256(), 'age_rating': '0+', 'library_url': 'https://obscurabooks.com',
+                'confirmed': NOTHING_CONFIRMED}
     assert state['published'] == expected
     assert json.loads(record(repo, story)) == expected
     request = server.requests[0]
@@ -120,7 +139,8 @@ def test_republication_keeps_published_at_and_moves_updated_at(tmp_path):
     state = service.publish_story(repo, story.id, Confirmations(), client_factory=server.factory)
     assert state['published'] == {'url': BOOK_URL, 'published_at': '2026-12-16T10:00:00Z',
                                   'updated_at': '2026-12-17T08:30:00Z', 'package_sha256': server.received_sha256(1),
-                                  'age_rating': '0+', 'library_url': 'https://obscurabooks.com'}
+                                  'age_rating': '0+', 'library_url': 'https://obscurabooks.com',
+                                  'confirmed': NOTHING_CONFIRMED}
 
 
 def test_republication_over_an_earlier_record_keeps_its_published_at(tmp_path):
@@ -162,32 +182,32 @@ def test_failed_first_publication_writes_no_record(tmp_path):
     assert record(repo, story) is None
 
 
-@pytest.mark.parametrize('sexual,confirmations,issues', [
-    pytest.param(2, Confirmations(), [COVER_CONFIRMATION, EROTICA_CONFIRMATION], id='18-none'),
-    pytest.param(2, Confirmations(age_neutral_cover=True), [EROTICA_CONFIRMATION], id='18-cover-only'),
-    pytest.param(2, Confirmations(not_erotica=True), [COVER_CONFIRMATION], id='18-erotica-only'),
-    pytest.param(1, Confirmations(), [COVER_CONFIRMATION], id='16-none'),
+@pytest.mark.parametrize('sexual,ticks,issues', [
+    pytest.param(2, {}, [COVER_CONFIRMATION, EROTICA_CONFIRMATION], id='18-none'),
+    pytest.param(2, {'age_neutral_cover': True}, [EROTICA_CONFIRMATION], id='18-cover-only'),
+    pytest.param(2, {'not_erotica': True}, [COVER_CONFIRMATION], id='18-erotica-only'),
+    pytest.param(1, {}, [COVER_CONFIRMATION], id='16-none'),
 ])
-def test_age_gate_stops_before_any_request(tmp_path, sexual, confirmations, issues):
+def test_age_gate_stops_before_any_request(tmp_path, sexual, ticks, issues):
     repo = Repository(tmp_path)
     story, scenes = ready(repo)
     rate(repo, scenes[1], sexual)
     server = Server()
     with pytest.raises(service.PreflightFailed) as error:
-        service.publish_story(repo, story.id, confirmations, client_factory=server.factory)
+        service.publish_story(repo, story.id, confirm(repo, story, **ticks), client_factory=server.factory)
     assert (error.value.issues, server.requests, record(repo, story)) == (issues, [], None)
 
 
-@pytest.mark.parametrize('sexual,confirmations,rating', [
-    pytest.param(2, Confirmations(age_neutral_cover=True, not_erotica=True), '18+', id='18'),
-    pytest.param(1, Confirmations(age_neutral_cover=True), '16+', id='16'),
+@pytest.mark.parametrize('sexual,ticks,rating', [
+    pytest.param(2, {'age_neutral_cover': True, 'not_erotica': True}, '18+', id='18'),
+    pytest.param(1, {'age_neutral_cover': True}, '16+', id='16'),
 ])
-def test_confirmed_adult_book_is_sent_and_recorded_with_its_rating(tmp_path, sexual, confirmations, rating):
+def test_confirmed_adult_book_is_sent_and_recorded_with_its_rating(tmp_path, sexual, ticks, rating):
     repo = Repository(tmp_path)
     story, scenes = ready(repo)
     rate(repo, scenes[1], sexual)
     server = Server(accepted(201, '2026-12-16T10:00:00Z'))
-    state = service.publish_story(repo, story.id, confirmations, client_factory=server.factory)
+    state = service.publish_story(repo, story.id, confirm(repo, story, **ticks), client_factory=server.factory)
     assert (len(server.requests), state['published']['age_rating'], json.loads(parts_of(server.requests[0])[0][3])['age_rating']) == (
         1, rating, rating)
 
@@ -252,7 +272,7 @@ def test_state_of_an_unpublished_ready_book(tmp_path):
     story, _ = ready(repo)
     state = service.library_state(repo, story.id)
     assert state == {'connection': {'url': 'https://obscurabooks.com', 'token': STORED_TOKEN},
-                     'published': None, 'age_rating': '0+', 'issues': []}
+                     'published': None, 'age_rating': '0+', 'issues': [], 'cover_key': None, 'confirmed': UNCONFIRMED}
     assert TOKEN not in json.dumps(state)
 
 
@@ -261,9 +281,13 @@ def test_state_lists_issues_without_the_confirmations(tmp_path, token):
     story, scenes = ready(repo, annotation='')
     rate(repo, scenes[1], 2)
     token.items.clear()
-    assert service.library_state(repo, story.id) == {
+    state = service.library_state(repo, story.id)
+    cover = repo.publication('get_card', story_id=story.id).cover.sha256
+    assert state.pop('cover_key') == hashlib.sha256(f'["18+","Публічна назва","","{cover}"]'.encode()).hexdigest()
+    assert state == {
         'connection': {'url': 'https://obscurabooks.com', 'token': {'source': None, 'stored': False, 'store_available': True}},
-        'published': None, 'age_rating': '18+', 'issues': ['Додайте анотацію', TOKEN_MISSING]}
+        'published': None, 'age_rating': '18+', 'issues': ['Додайте анотацію', TOKEN_MISSING],
+        'confirmed': UNCONFIRMED}
 
 
 def test_state_shows_the_record(tmp_path):
@@ -434,7 +458,7 @@ def test_state_of_a_book_the_export_cannot_capture_lists_the_reason(tmp_path, mo
         'connection': {'url': 'https://obscurabooks.com', 'token': STORED_TOKEN},
         'published': {'url': 'https://obscurabooks.com/books/old', 'published_at': '2026-01-01T00:00:00Z',
                       'updated_at': '2026-01-02T00:00:00Z', 'package_sha256': 'old', 'age_rating': '0+'},
-        'age_rating': None, 'issues': [BROKEN_SNAPSHOT]}
+        'age_rating': None, 'issues': [BROKEN_SNAPSHOT], 'cover_key': None, 'confirmed': UNCONFIRMED}
 
 
 def test_unpublish_of_a_book_the_export_cannot_capture_still_removes_it(tmp_path, monkeypatch):
@@ -541,3 +565,137 @@ def test_unpublish_waits_for_a_publication_of_the_same_story_in_flight(tmp_path)
     publisher.join(timeout=10)
     remover.join(timeout=10)
     assert (finished, errors, record(repo, story)) == (['PUT', 'DELETE'], [], None)
+
+
+BOTH = {'age_neutral_cover': True, 'not_erotica': True}
+
+
+def confirmed_book(repo, *answers):
+    """An 18+ book published with both confirmations: (story, scenes, server)."""
+    story, scenes = ready(repo)
+    rate(repo, scenes[1], 2)
+    server = Server(accepted(201, '2026-12-16T10:00:00Z'), *answers)
+    service.publish_story(repo, story.id, confirm(repo, story, **BOTH), client_factory=server.factory)
+    return story, scenes, server
+
+
+def confirmed(repo, story):
+    return service.library_state(repo, story.id)['confirmed']
+
+
+@pytest.mark.req('LIBRARY-PUBLISH')
+def test_confirmations_of_a_published_book_are_remembered(tmp_path):
+    repo = Repository(tmp_path)
+    story, scenes, _ = confirmed_book(repo)
+    assert confirmed(repo, story) == BOTH
+    save_manual_prose(repo, scenes[0].id, 'Зовсім інший ранок.', 1, 'plain')
+    state = service.library_state(repo, story.id)
+    assert (state['age_rating'], state['confirmed']) == ('18+', BOTH)
+
+
+def other_cover(repo, story):
+    image = io.BytesIO()
+    Image.new('RGB', (20, 30), 'blue').save(image, format='PNG')
+    return repo.publication('upload_cover', story_id=story.id, content=image.getvalue()).id
+
+
+@pytest.mark.req('LIBRARY-PUBLISH')
+@pytest.mark.parametrize('change', [
+    pytest.param(lambda repo, story: {'title': 'Інша назва'}, id='title'),
+    pytest.param(lambda repo, story: {'annotation': 'Про іншу ніч.'}, id='annotation'),
+    pytest.param(lambda repo, story: {'cover_id': other_cover(repo, story)}, id='cover'),
+])
+def test_changed_card_asks_the_cover_confirmation_again(tmp_path, change):
+    repo = Repository(tmp_path)
+    story, _, _ = confirmed_book(repo)
+    published = repo.publication('get_card', story_id=story.id).card
+    edit_card(repo, story, **change(repo, story))
+    assert confirmed(repo, story) == {'age_neutral_cover': False, 'not_erotica': True}
+    edit_card(repo, story, title=published.title, annotation=published.annotation, cover_id=published.cover_id)
+    assert confirmed(repo, story) == BOTH
+
+
+@pytest.mark.req('LIBRARY-PUBLISH')
+def test_only_the_latest_published_card_stays_confirmed(tmp_path):
+    repo = Repository(tmp_path)
+    story, _, server = confirmed_book(repo, accepted(200, '2026-12-17T08:30:00Z'))
+    edit_card(repo, story, annotation='Про іншу ніч.')
+    service.publish_story(repo, story.id, confirm(repo, story, **BOTH), client_factory=server.factory)
+    assert confirmed(repo, story) == BOTH
+    edit_card(repo, story, annotation='Про один день.')
+    assert confirmed(repo, story) == {'age_neutral_cover': False, 'not_erotica': True}
+
+
+@pytest.mark.req('LIBRARY-PUBLISH')
+def test_another_rating_asks_both_confirmations_until_it_returns(tmp_path):
+    repo = Repository(tmp_path)
+    story, scenes, _ = confirmed_book(repo)
+    rate(repo, scenes[1], 1)
+    state = service.library_state(repo, story.id)
+    assert (state['age_rating'], state['confirmed']) == ('16+', UNCONFIRMED)
+    rate(repo, scenes[1], 2)
+    assert confirmed(repo, story) == BOTH
+
+
+@pytest.mark.req('LIBRARY-PUBLISH')
+def test_sixteen_plus_record_never_confirms_the_erotica_question(tmp_path):
+    repo = Repository(tmp_path)
+    story, scenes = ready(repo)
+    rate(repo, scenes[1], 1)
+    state = service.publish_story(repo, story.id, confirm(repo, story, **BOTH),
+                                  client_factory=Server(accepted(201, '2026-12-16T10:00:00Z')).factory)
+    assert (state['confirmed'], state['published']['confirmed']['not_erotica']) == (
+        {'age_neutral_cover': True, 'not_erotica': False}, False)
+
+
+@pytest.mark.req('LIBRARY-PUBLISH')
+def test_confirmation_of_a_card_changed_since_is_refused(tmp_path):
+    repo = Repository(tmp_path)
+    story, _, server = confirmed_book(repo)
+    published, seen = record(repo, story), confirm(repo, story, **BOTH)
+    edit_card(repo, story, annotation='Про іншу ніч.')
+    with pytest.raises(service.PreflightFailed) as error:
+        service.publish_story(repo, story.id, seen, client_factory=server.factory)
+    assert (error.value.issues, len(server.requests), record(repo, story)) == ([COVER_CONFIRMATION], 1, published)
+
+
+@pytest.mark.req('LIBRARY-PUBLISH')
+def test_confirmation_without_the_key_is_refused(tmp_path):
+    repo = Repository(tmp_path)
+    story, _, server = confirmed_book(repo)
+    with pytest.raises(service.PreflightFailed) as error:
+        service.publish_story(repo, story.id, Confirmations(**BOTH), client_factory=server.factory)
+    assert (error.value.issues, len(server.requests)) == ([COVER_CONFIRMATION], 1)
+
+
+@pytest.mark.req('LIBRARY-PUBLISH')
+def test_failed_publication_keeps_the_earlier_confirmations(tmp_path):
+    repo = Repository(tmp_path)
+    story, _, server = confirmed_book(repo, status(503))
+    published = record(repo, story)
+    edit_card(repo, story, annotation='Про іншу ніч.')
+    with pytest.raises(LibraryError):
+        service.publish_story(repo, story.id, confirm(repo, story, **BOTH), client_factory=server.factory)
+    assert (record(repo, story), confirmed(repo, story)) == (published, {'age_neutral_cover': False, 'not_erotica': True})
+
+
+@pytest.mark.req('LIBRARY-PUBLISH')
+def test_unpublished_book_has_no_confirmations(tmp_path):
+    repo = Repository(tmp_path)
+    story, _, server = confirmed_book(repo, status(204))
+    service.unpublish_story(repo, story.id, client_factory=server.factory)
+    assert confirmed(repo, story) == UNCONFIRMED
+
+
+@pytest.mark.req('LIBRARY-PUBLISH')
+@pytest.mark.parametrize('extra', [
+    pytest.param({}, id='older-record'),
+    pytest.param({'confirmed': 'yes'}, id='not-an-object'),
+    pytest.param({'confirmed': {'cover_key': 1, 'not_erotica': 'yes'}}, id='other-types'),
+])
+def test_record_without_usable_confirmations_confirms_nothing(tmp_path, extra):
+    repo = Repository(tmp_path)
+    story, scenes = ready(repo)
+    rate(repo, scenes[1], 2)
+    library_settings.write_payload(repo, f'library:{story.id}', json.dumps({**json.loads(PRIOR), 'age_rating': '18+', **extra}))
+    assert confirmed(repo, story) == UNCONFIRMED

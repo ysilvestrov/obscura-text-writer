@@ -211,6 +211,28 @@
       "tests": [
         "tests/library/test_library_service.py::test_unpublish_waits_for_a_publication_of_the_same_story_in_flight"
       ]
+    },
+    {
+      "id": "LIBRARY-PUBLISH-S13",
+      "requirement": "LIBRARY-PUBLISH",
+      "scope": "Чинність збережених підтверджень після змін картки, прози й оцінки, звірка cover_key у POST, невдача, зняття й старі записи; галочки блоку на фейковому DOM.",
+      "tests": [
+        "tests/library/test_library_service.py::test_confirmations_of_a_published_book_are_remembered",
+        "tests/library/test_library_service.py::test_changed_card_asks_the_cover_confirmation_again",
+        "tests/library/test_library_service.py::test_only_the_latest_published_card_stays_confirmed",
+        "tests/library/test_library_service.py::test_another_rating_asks_both_confirmations_until_it_returns",
+        "tests/library/test_library_service.py::test_sixteen_plus_record_never_confirms_the_erotica_question",
+        "tests/library/test_library_service.py::test_confirmation_of_a_card_changed_since_is_refused",
+        "tests/library/test_library_service.py::test_confirmation_without_the_key_is_refused",
+        "tests/library/test_library_service.py::test_failed_publication_keeps_the_earlier_confirmations",
+        "tests/library/test_library_service.py::test_unpublished_book_has_no_confirmations",
+        "tests/library/test_library_service.py::test_record_without_usable_confirmations_confirms_nothing",
+        "tests/web/test_routes_library.py::test_confirmations_come_back_with_the_state",
+        "tests/web/test_library_ui.py::test_reopened_block_shows_the_remembered_confirmations",
+        "tests/web/test_library_ui.py::test_changed_card_clears_only_the_cover_confirmation",
+        "tests/web/test_library_ui.py::test_reading_the_same_state_keeps_the_ticks_of_the_author",
+        "tests/web/test_library_ui.py::test_unpublishing_keeps_the_ticks_of_the_open_page"
+      ]
     }
   ]
 }

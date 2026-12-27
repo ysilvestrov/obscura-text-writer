@@ -12,7 +12,7 @@ const books=[{edition_id:'e1',title:'Маяк',book:14,chapter:31,epub:3,pdf:1},
 async function open(page,request,extra={}){
   const story=await(await request.post('/api/stories',{data:{title:'Маяк'}})).json(),asked=[];
   const published={url:'https://obscurabooks.com/books/e1',published_at:'2026-12-20T10:00:00Z',updated_at:'2026-12-20T10:00:00Z',package_sha256:'ab',age_rating:'0+'};
-  await page.route(`**/api/stories/${story.id}/library`,route=>route.fulfill({json:{published,age_rating:'0+',issues:[],
+  await page.route(`**/api/stories/${story.id}/library`,route=>route.fulfill({json:{published,age_rating:'0+',issues:[],cover_key:null,confirmed:{age_neutral_cover:false,not_erotica:false},
     connection:{url:'https://obscurabooks.com',token:{source:'store',stored:true,store_available:true}}}}));
   await page.route('**/library/stats?*',route=>{
     const url=new URL(route.request().url()),whole=url.pathname==='/api/library/stats';

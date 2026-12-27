@@ -13,7 +13,10 @@ const STATE_URL='/api/stories/s1/library';
 const connection={url:'https://obscurabooks.com',token:{source:'store',stored:true,store_available:true}};
 const keyState={name:'OBSCURA_LIBRARY_TOKEN',source:'store',stored:true,store_available:true};
 const record={url:'https://obscurabooks.com/books/e1',published_at:'2026-12-16T10:00:00Z',updated_at:'2026-12-17T09:30:00Z',package_sha256:'ab'.repeat(32),age_rating:'18+'};
-const state=(age_rating,published=null,issues=[])=>({connection,published,age_rating,issues});
+const NONE={age_neutral_cover:false,not_erotica:false},BOTH={age_neutral_cover:true,not_erotica:true};
+// The server gives a cover key only to books that ask for the cover confirmation.
+const state=(age_rating,published=null,issues=[],confirmed=NONE,cover_key=['16+','18+'].includes(age_rating)?'k1':null)=>
+  ({connection,published,age_rating,issues,confirmed,cover_key});
 const failure=(status,data)=>Object.assign(new Error('Помилка сервера'),{status,data});
 // The block catches request errors and shows them, so a call nobody scripted is also kept here and checked after each scenario.
 const unscripted=[];
@@ -41,7 +44,7 @@ const scenarios={
     assert.equal(one('library-state').textContent,'Не опубліковано');
     assert.equal(one('library-cover-confirm').hidden,false);
     assert.equal(one('library-erotica-confirm').hidden,false);
-    assert.equal(one('library-cover-confirm').textContent,'Обкладинка й анотація без вікових обмежень');
+    assert.equal(one('library-cover-confirm').textContent,'Назва, обкладинка й анотація без вікових обмежень');
     assert.equal(one('library-erotica-confirm').textContent,'Твір не присвячено еротиці');
     const publish=one('library-publish'),cover=one('library-cover-input'),erotica=one('library-erotica-input');
     assert.equal(publish.textContent,'Опублікувати в бібліотеці');
@@ -52,7 +55,7 @@ const scenarios={
     assert.equal(publish.disabled,false);
     routes['POST '+STATE_URL]=()=>state('18+',record);
     publish.click();await settle();
-    assert.deepEqual(calls.filter(call=>call[0].startsWith('POST')),[['POST '+STATE_URL,{age_neutral_cover:true,not_erotica:true}]]);
+    assert.deepEqual(calls.filter(call=>call[0].startsWith('POST')),[['POST '+STATE_URL,{age_neutral_cover:true,not_erotica:true,cover_key:'k1'}]]);
     assert.equal(one('library-state').textContent,'Опубліковано <2026-12-16T10:00:00Z>, оновлено <2026-12-17T09:30:00Z>');
     const link=one('library-link');
     assert.deepEqual([link.hidden,link.href,link.target,link.rel,link.textContent],[false,'https://obscurabooks.com/books/e1','_blank','noopener','Відкрити сторінку книжки']);
@@ -69,7 +72,7 @@ const scenarios={
     assert.equal(one('library-publish').disabled,false);
     routes['POST '+STATE_URL]=()=>state('0+',{...record,age_rating:'0+'});
     one('library-publish').click();await settle();
-    assert.deepEqual(calls.filter(call=>call[0].startsWith('POST')),[['POST '+STATE_URL,{age_neutral_cover:false,not_erotica:false}]]);
+    assert.deepEqual(calls.filter(call=>call[0].startsWith('POST')),[['POST '+STATE_URL,{age_neutral_cover:false,not_erotica:false,cover_key:null}]]);
   },
   async sixteen_needs_only_the_cover_confirmation(){
     const {one}=setup(state('16+'));await settle();
@@ -123,13 +126,46 @@ const scenarios={
   },
   async rating_raised_elsewhere_shows_the_checkboxes(){
     const {routes,one}=setup(state('0+'));await settle();
-    routes['POST '+STATE_URL]=()=>{throw failure(422,{issues:['Підтвердьте, що обкладинка й анотація без вікових обмежень','Підтвердьте, що твір не присвячено еротиці']})};
+    routes['POST '+STATE_URL]=()=>{throw failure(422,{issues:['Підтвердьте, що назва, обкладинка й анотація без вікових обмежень','Підтвердьте, що твір не присвячено еротиці']})};
     routes['GET '+STATE_URL]=()=>state('18+');
     one('library-publish').click();await settle();
     assert.deepEqual([one('library-cover-confirm').hidden,one('library-erotica-confirm').hidden],[false,false]);
     assert.equal(one('library-issues-box').hidden,true);
     assert.equal(one('library-publish').disabled,true);
     assert.equal(one('library-status').textContent,'Твір ще не готовий до бібліотеки: виправте пункти вище.');
+  },
+  async reopened_block_shows_the_remembered_confirmations(){
+    const {one}=setup(state('18+',record,[],BOTH));await settle();
+    assert.deepEqual([one('library-cover-input').checked,one('library-erotica-input').checked,one('library-publish').disabled],[true,true,false]);
+  },
+  async changed_card_clears_only_the_cover_confirmation(){
+    const {routes,mounted,calls,one}=setup(state('18+',record,[],BOTH));await settle();
+    const cover=one('library-cover-input'),erotica=one('library-erotica-input');
+    routes['GET '+STATE_URL]=()=>state('18+',record,[],{age_neutral_cover:false,not_erotica:true},'k2');
+    await mounted.refresh();
+    assert.deepEqual([cover.checked,erotica.checked,one('library-publish').disabled],[false,true,true]);
+    cover.checked=true;cover.fire('change');
+    routes['POST '+STATE_URL]=()=>state('18+',record,[],BOTH,'k2');
+    one('library-publish').click();await settle();
+    assert.deepEqual(calls.filter(call=>call[0].startsWith('POST')),[['POST '+STATE_URL,{age_neutral_cover:true,not_erotica:true,cover_key:'k2'}]]);
+    // The published card is back: its confirmation is too.
+    routes['GET '+STATE_URL]=()=>state('18+',record,[],BOTH,'k1');
+    cover.checked=false;await mounted.refresh();
+    assert.equal(cover.checked,true);
+  },
+  async same_state_keeps_the_ticks_of_the_author(){
+    const {mounted,one}=setup(state('18+',record,[],{age_neutral_cover:true,not_erotica:false}));await settle();
+    const cover=one('library-cover-input'),erotica=one('library-erotica-input');
+    cover.checked=false;cover.fire('change');erotica.checked=true;erotica.fire('change');
+    await mounted.refresh();
+    assert.deepEqual([cover.checked,erotica.checked],[false,true]);
+  },
+  async unpublishing_keeps_the_ticks_of_the_open_page(){
+    const {routes,one}=setup(state('18+',record,[],BOTH));await settle();
+    routes['DELETE '+STATE_URL]=()=>state('18+');
+    one('library-unpublish').click();await settle();
+    assert.equal(one('library-state').textContent,'Не опубліковано');
+    assert.deepEqual([one('library-cover-input').checked,one('library-erotica-input').checked,one('library-publish').disabled],[true,true,false]);
   },
   async provider_key_block_without_new_options(){
     // SECURITY-002: the settings call shape (a provider field, the keys.* texts) is unchanged by the library options.
