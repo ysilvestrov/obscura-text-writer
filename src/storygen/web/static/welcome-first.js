@@ -3,6 +3,7 @@
 // the run over the first chapters and follows it until the state changes. Proposal accept reuses the characters page's
 // request body (acceptBody, defaultSelection), so both pages send the same thing. On the Claude way (ONBOARDING-WIZARD-S17)
 // the actions open Claude through the server instead of starting runs, and the page follows Claude's answers in the facts.
+import {moneyValue} from './amounts.js';
 import {t,uiText,diagnostic,getLocale} from "/static/i18n.js";
 import {entryText} from "/static/memory-slot-label.js";
 import {acceptBody,defaultSelection} from "/static/character-extract.js";
@@ -21,9 +22,9 @@ export function installFirst({document,api,json,state,refresh,putState,show,fail
   const storyPath=()=>`/api/stories/${encodeURIComponent(state().story.id)}`;
   const title=sceneId=>{const first=state().first;const at=first.scene_ids.indexOf(sceneId);return at>=0?first.titles[at]:sceneId};
   // Wizard polish #2: a sum below a cent reads «< $0.01», never every small run as ~$0.01.
-  const expectedText=expected=>expected==null?t('welcome.cost.expected_unknown'):Number(expected)<0.01?t('welcome.cost.expected_small'):t('welcome.cost.expected',{p0:expected});
+  const expectedText=expected=>moneyValue(expected)===null?t('welcome.cost.expected_unknown'):Number(expected)<0.01?t('welcome.cost.expected_small'):t('welcome.cost.expected',{p0:expected});
   function costLine(upper,expected){
-    return el('p','welcome-cost',()=>[upper!=null?t('welcome.cost.upper',{p0:upper}):t('welcome.cost.upper_unknown'),
+    return el('p','welcome-cost',()=>[moneyValue(upper)!==null?t('welcome.cost.upper',{p0:upper}):t('welcome.cost.upper_unknown'),
       expectedText(expected)].join(' · '));
   }
   function go(label,onClick){
@@ -366,7 +367,7 @@ export function installFirst({document,api,json,state,refresh,putState,show,fail
     const plan=await api(`${storyPath()}/character-extract/preview`,json('POST',{group_words:5000,from_scene_id:rest.from_scene_id,until_scene_id:lastScene}));
     if(ask!==epoch)return;
     const upper=plan.cost?.total_usd??null,expected=rest.expected_usd?.extract??null;
-    say(restButton,()=>t('welcome.result.rest',{p0:[upper!=null?t('welcome.cost.upper',{p0:upper}):t('welcome.cost.upper_unknown'),
+    say(restButton,()=>t('welcome.result.rest',{p0:[moneyValue(upper)!==null?t('welcome.cost.upper',{p0:upper}):t('welcome.cost.upper_unknown'),
       expectedText(expected)].join(', ')}));
     // Wizard polish #25, #17: a rest that cannot start says why; what its runs will still ask is said before they stop on it.
     restButton.hidden=!plan.ready;note.hidden=false;

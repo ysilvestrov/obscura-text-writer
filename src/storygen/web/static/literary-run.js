@@ -1,5 +1,6 @@
 import {t,uiText,diagnostic} from './i18n.js';
-import {operationReason,freeRun,freeCallsText} from './run-readiness.js';
+import {operationReason,freeRun} from './run-readiness.js';
+import {callCount,moneyValue,callsAndCostText} from './amounts.js';
 import {showDiagnostic} from './role-settings-link.js';
 // LITERARY-EDITOR: the dialog previews and starts the review of the open scene or of the whole book. The preview calls no model; nothing starts
 // without «Запустити», which sends the fingerprint of the preview shown. A 409 for a changed plan reads the preview again
@@ -54,13 +55,11 @@ export function previewLines(plan,{hasDraft=false,scenes=[],book=plan.reading!=n
   if(plan.overview.included){
     say(book?'literary.ui.overview_replaces':'literary.ui.overview_writes');
     if(plan.overview.series==='left_out')say('literary.ui.overview_series_left_out');
-    if(cost.total_usd!=null)say('literary.ui.overview_cost');
+    if(callCount(plan.calls)&&moneyValue(cost.total_usd)!==null)say('literary.ui.overview_cost');
   }
   if(plan.overview.reason)lines.push(()=>t('literary.ui.overview_reason',{p0:diagnostic(plan.overview.reason)}));
   if(!repeats){
-    if(freeRun(plan.cost,[plan.model]))lines.push(()=>freeCallsText(plan.calls));
-    else if(cost.total_usd==null)lines.push(()=>cost.reason?t('fact_run.ui.cost_unknown_reason',{p0:plan.calls,p1:diagnostic(cost.reason)}):t('fact_run.ui.cost_unknown',{p0:plan.calls}));
-    else say('fact_run.ui.cost',{p0:plan.calls,p1:cost.total_usd,p2:cost.typical_usd});
+    lines.push(()=>callsAndCostText(plan.calls,plan.cost,freeRun(plan.cost,[plan.model])));
     say('literary.ui.retry');
   }
   say('fact_run.ui.irreversible');

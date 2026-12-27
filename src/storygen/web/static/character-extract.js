@@ -1,3 +1,4 @@
+import {callCount,moneyValue,extractSummary} from './amounts.js';
 import {t,uiText,uiAttr,diagnostic,getLocale} from './i18n.js';
 import {showDiagnostic} from './role-settings-link.js';
 import {choiceBody,drawPlaceProposal,startingChoices} from './place-proposal.js';
@@ -15,9 +16,11 @@ const POLL_MS=2000;
 
 // The server's rounded-up total is shown as is (as the memory build); a per-call price is never multiplied out.
 export function costText(cost){
-  if(cost?.total_usd!=null)return t('character_extract.ui.cost_total',{p0:cost.total_usd});
+  if(moneyValue(cost?.total_usd)!==null)return t('character_extract.ui.cost_total',{p0:cost.total_usd});
   return cost?.reason?t('character_extract.ui.cost_unknown_reason',{p0:diagnostic(cost.reason)}):t('character_extract.ui.cost_unknown');
 }
+
+export const summaryText=plan=>extractSummary(plan.scenes_count,plan.groups.length,plan.calls_bound);
 
 // The body of the accept request from the selection; names are sent in the proposal's order.
 export function acceptBody(proposal,selection,runId,dryRun){
@@ -149,8 +152,8 @@ export function installCharacterExtract({storyId,api,json,notice,onAccepted,isDi
     clearPreview();
     if(!plan)return;
     const current=plan;
-    uiText(summary,'textContent',()=>t('character_extract.ui.summary',{p0:current.scenes_count,p1:current.groups.length,p2:current.calls_bound}));
-    if(current.groups.length)uiText(cost,'textContent',()=>costText(current.cost));
+    uiText(summary,'textContent',()=>summaryText(current));
+    if(current.groups.length&&callCount(current.calls_bound)!==0)uiText(cost,'textContent',()=>costText(current.cost));
     const list=skipped.querySelector('ul');
     for(const item of current.skipped||[]){
       const row=element('li'),label=element('span'),why=element('span','muted');
@@ -216,7 +219,7 @@ export function installCharacterExtract({storyId,api,json,notice,onAccepted,isDi
     clearTimeout(pollTimer);
     if(!run){runRow.hidden=true;return}
     const checkpoint=run.checkpoint||{},reading=checkpoint.phase==='reading',resumable=RESUMABLE.has(run.state)&&checkpoint.phase!=='done';
-    const calls=(checkpoint.state||checkpoint.proposal||{}).calls??0,left=Array.isArray(checkpoint.pending)?checkpoint.pending.length:null;
+    const calls=callCount((checkpoint.state||checkpoint.proposal||{}).calls??0)??'—',left=Array.isArray(checkpoint.pending)?checkpoint.pending.length:null;
     const current=run,key=runKey;
     let render=null;
     const failed=()=>t(key('failed'),{p0:current.error?diagnostic(current.error):t('character_extract.ui.no_reason')});

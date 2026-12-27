@@ -1,3 +1,4 @@
+import {callCount,moneyValue} from './amounts.js';
 import {t,uiText,diagnostic} from './i18n.js';
 import {operationReason,memoryBuildSummary} from './run-readiness.js';
 import {refreshBook} from './series-status.js';
@@ -17,7 +18,7 @@ import {sendsText} from './memory-sends.js';
 
 // The server's rounded-up total is shown as is; a per-call price is never multiplied out. Unknown → the reason, if any.
 export function costText(cost){
-  if(cost?.total_usd!=null)return t('memory_build.ui.cost_total',{p0:cost.total_usd});
+  if(moneyValue(cost?.total_usd)!==null)return t('memory_build.ui.cost_total',{p0:cost.total_usd});
   return cost?.reason?t('memory_build.ui.cost_unknown_reason',{p0:diagnostic(cost.reason)}):t('memory_build.ui.cost_unknown');
 }
 
@@ -125,7 +126,7 @@ export function installMemoryBuild({api,json,notice,document,state}){
       (memory?' · '+t('memory_build.ui.model',{p0:`${memory.provider} / ${memory.model}`}):''));
     // R-49 (MANUSCRIPT-IMPORT-S16): what the memory model receives; for a model on this computer, only where Obscura sends it.
     if(preview.sends&&memory){sends.hidden=false;uiText(sends,'textContent',()=>sendsText(preview.sends,`${memory.provider} / ${memory.model}`))}
-    if(preview.cost){cost.hidden=false;uiText(cost,'textContent',()=>costText(preview.cost))}
+    if(preview.cost&&callCount(preview.calls)!==0){cost.hidden=false;uiText(cost,'textContent',()=>costText(preview.cost))}
     const list=unfit.querySelector('ul');
     for(const id of preview.unfit_scenes||[]){
       const row=element('li'),link=element('a'),known=sceneOf(id);

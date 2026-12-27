@@ -3,7 +3,7 @@ import {live,msg,t,uiText,uiAttr,uiHTML} from './i18n.js';
 import {registerSettingsForm,settingsSaved,withSettingsSave,settingsDrafts,settingsChanged,confirmSettingsReplacement} from './settings-workspace.js';
 import {api,json,notice} from './api.js';
 import {usd} from './budget-format.js';
-import {stageText,roleText,modelText,resultText,estimatedText,actualText,ratioText,sceneText,countText,estimatedSceneText,timeText,historyTsv} from './budget-history-format.js';
+import {stageText,roleText,modelText,resultText,estimatedText,actualText,ratioText,sceneText,countText,callsText,columnTotal,estimatedSceneText,timeText,historyTsv} from './budget-history-format.js';
 
 const make=(tag,className='',props={})=>Object.assign(document.createElement(tag),className?{className}:{},props);
 const say=(element,render)=>{uiText(element,'textContent',render);return element};
@@ -48,7 +48,7 @@ export function installHistory(details,{base,perform,reloadBudget}){
       if(open&&!holder.childElementCount)holder.append(callTable(row));
     };
     toggle.onclick=()=>{const open=inner.hidden;if(open)opened.add(row.scene_id);else opened.delete(row.scene_id);show(open)};
-    line.append(head,number(()=>String(row.calls)),number(()=>countText(row.repeated,row.repeated_nanos)),number(()=>countText(row.failed,row.failed_nanos)),
+    line.append(head,number(()=>callsText(row.calls)),number(()=>countText(row.repeated,row.repeated_nanos)),number(()=>countText(row.failed,row.failed_nanos)),
       number(()=>estimatedSceneText(row)),number(()=>usd(row.actual_nanos)),number(()=>usd(row.unconfirmed_nanos)));
     inner.append(holder);show(opened.has(row.scene_id));
     return [line,inner];
@@ -56,12 +56,12 @@ export function installHistory(details,{base,perform,reloadBudget}){
   function drawTable(){
     copy.disabled=!data.calls.length;
     if(!data.calls.length){body.replaceChildren(say(make('p'),()=>t('m_1c7467cc1e7d')));return}
-    const total=name=>data.scenes.reduce((sum,row)=>sum+row[name],0);
+    const total=name=>columnTotal(data.scenes,name);
     const wrap=make('div','budget-history-wrap',{tabIndex:0}),table=make('table','budget-scenes'),content=make('tbody'),foot=make('tfoot'),sum=make('tr'),label=say(make('th'),()=>t('budget_history.total'));
     // A wide table scrolls inside its own box: the keyboard must reach it.
     wrap.setAttribute('role','region');uiAttr(wrap,'aria-label',()=>t('budget_history.caption'));label.setAttribute('scope','row');
     content.append(...data.scenes.flatMap(sceneRows));
-    sum.append(label,number(()=>String(total('calls'))),number(()=>countText(total('repeated'),total('repeated_nanos'))),number(()=>countText(total('failed'),total('failed_nanos'))),
+    sum.append(label,number(()=>callsText(total('calls'))),number(()=>countText(total('repeated'),total('repeated_nanos'))),number(()=>countText(total('failed'),total('failed_nanos'))),
       number(()=>estimatedSceneText({estimated_nanos:total('estimated_nanos'),estimated_missing:total('estimated_missing')})),number(()=>usd(total('actual_nanos'))),number(()=>usd(total('unconfirmed_nanos'))));
     foot.append(sum);table.append(say(make('caption','sr-only'),()=>t('budget_history.caption')),heads(SCENE_COLUMNS),content,foot);
     wrap.append(table);body.replaceChildren(wrap);

@@ -1,3 +1,4 @@
+import {moneyValue} from './amounts.js';
 // R20-WORKSPACE: the run line above the editor collapses into one summary line so it never pushes the editor down.
 // Pure rules; runs.js only renders them.
 
@@ -77,7 +78,7 @@ export function toggleRunExpansion(run,prefs){
 // Venice reports cost.usd, OpenRouter a number in cost; other providers give no price.
 export function usageUsd(usage){
   const cost=usage?.cost,value=typeof cost==='number'?cost:cost?.usd;
-  return typeof value==='number'&&Number.isFinite(value)?value:null;
+  return typeof value==='number'?moneyValue(value):null;
 }
 
 // Keyed by attempt so the replayed event stream (reload, reconnect) counts each call once.

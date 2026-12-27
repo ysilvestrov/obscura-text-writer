@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 // The application serves ES modules directly, without a Node package manifest.
-const source=readFileSync(new URL('../../../src/storygen/web/static/run-readiness.js',import.meta.url),'utf8').replace("'./i18n.js'",JSON.stringify(new URL('../../../src/storygen/web/static/i18n.js',import.meta.url).href)).replace("'./provider-key.js'",JSON.stringify(new URL('../../../src/storygen/web/static/provider-key.js',import.meta.url).href));
+const source=readFileSync(new URL('../../../src/storygen/web/static/run-readiness.js',import.meta.url),'utf8').replace("'./i18n.js'",JSON.stringify(new URL('../../../src/storygen/web/static/i18n.js',import.meta.url).href)).replace("'./provider-key.js'",JSON.stringify(new URL('../../../src/storygen/web/static/provider-key.js',import.meta.url).href)).replace("'./amounts.js'",JSON.stringify(new URL('../../../src/storygen/web/static/amounts.js',import.meta.url).href));
 const {setLocale}=await import(new URL('../../../src/storygen/web/static/i18n.js',import.meta.url).href);
 const {confirmationText,memoryBuildSummary}=await import('data:text/javascript;base64,'+Buffer.from(source).toString('base64'));
 // RUN-AUTO-RETRY: a preview the author can confirm names the automatic retries its call bound includes; a refused preview,

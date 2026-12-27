@@ -1,0 +1,45 @@
+{
+  "version": 1,
+  "scenarios": [
+    {
+      "id": "CALLS-AND-COSTS-S01",
+      "requirement": "CALLS-AND-COSTS",
+      "scope": "Викликів не буде. Перевірка зазначеного сценарію; не є доказом усієї вимоги або літературного допуску.",
+      "tests": [
+        "tests/web/test_amounts_ui.py::test_shown_calls_and_costs"
+      ]
+    },
+    {
+      "id": "CALLS-AND-COSTS-S02",
+      "requirement": "CALLS-AND-COSTS",
+      "scope": "Непридатна кількість. Перевірка зазначеного сценарію; не є доказом усієї вимоги або літературного допуску.",
+      "tests": [
+        "tests/web/test_amounts_ui.py::test_shown_calls_and_costs"
+      ]
+    },
+    {
+      "id": "CALLS-AND-COSTS-S03",
+      "requirement": "CALLS-AND-COSTS",
+      "scope": "Непридатна сума. Перевірка зазначеного сценарію; не є доказом усієї вимоги або літературного допуску.",
+      "tests": [
+        "tests/web/test_amounts_ui.py::test_shown_calls_and_costs"
+      ]
+    },
+    {
+      "id": "CALLS-AND-COSTS-S04",
+      "requirement": "CALLS-AND-COSTS",
+      "scope": "Справжній нуль лишається. Перевірка зазначеного сценарію; не є доказом усієї вимоги або літературного допуску.",
+      "tests": [
+        "tests/web/test_amounts_ui.py::test_shown_calls_and_costs"
+      ]
+    },
+    {
+      "id": "CALLS-AND-COSTS-S05",
+      "requirement": "CALLS-AND-COSTS",
+      "scope": "Непридатні витрати й ціни. Перевірка зазначеного сценарію; не є доказом усієї вимоги або літературного допуску.",
+      "tests": [
+        "tests/web/test_amounts_ui.py::test_shown_calls_and_costs"
+      ]
+    }
+  ]
+}
