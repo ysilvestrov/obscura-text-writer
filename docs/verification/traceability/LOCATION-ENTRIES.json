@@ -750,7 +750,7 @@
         "tests/test_location_contradictions.py::test_the_older_text_said_again_later_is_not_ended_by_the_change",
         "tests/test_location_contradictions.py::test_a_record_does_not_make_equal_histories_disagree",
         "tests/test_location_contradictions.py::test_a_floor_waits_only_for_one_still_in_force",
-        "tests/test_location_contradictions.py::test_a_text_the_author_chose_does_not_give_way_to_later_prose_by_itself",
+        "tests/test_location_contradictions.py::test_later_prose_takes_the_place_of_a_chosen_file_text_but_not_of_the_authors_own",
         "tests/test_location_contradictions.py::test_the_same_text_of_the_author_on_a_merged_card_stays_until_the_author_decides",
         "tests/test_location_contradictions.py::test_the_older_floor_said_again_later_on_another_card_leaves_no_scene_without_one",
         "tests/test_location_contradictions_readers.py::test_a_file_differs_from_the_chosen_floor_and_repeats_the_other_one",

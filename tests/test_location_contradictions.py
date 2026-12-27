@@ -253,11 +253,12 @@ def test_a_floor_waits_only_for_one_still_in_force():
 
 
 @pytest.mark.req('LOCATION-ENTRIES')
-@pytest.mark.parametrize('single,held',[({},['a','m']),(FLOOR,['a'])],ids=['several','floor'])
-def test_a_text_the_author_chose_does_not_give_way_to_later_prose_by_itself(single,held):
+@pytest.mark.parametrize('origin,single,held',[
+    ('imported',{},['m']),('imported',FLOOR,['m']),('author',{},['a','m']),('author',FLOOR,['a'])])
+def test_later_prose_takes_the_place_of_a_chosen_file_text_but_not_of_the_authors_own(origin,single,held):
     first,later=said('n','вузький стіл','s2',**single),said('m','довгий стіл','s4',**single)
     chosen=pair('a','n','chosen',chosen_id='a',**single)
-    assert shown(card([given('a','круглий стіл',**single),first,later],[chosen,pair('a','m',id='k2',**single)]))==[['a']]*4+[held]
+    assert shown(card([given('a','круглий стіл',origin=origin,**single),first,later],[chosen,pair('a','m',id='k2',**single)]))==[['a']]*4+[held]
 
 
 @pytest.mark.req('LOCATION-ENTRIES')
