@@ -1,7 +1,7 @@
 # Свій варіант речення в перегляді переписування
 
 Дата: 2026-12-27
-Статус: чекає на затвердження
+Статус: затверджено 2026-12-27
 Spec-review: agy/gemini-4-neon @ 7592ba1 (author: claude) — 4 findings: 4 fixed, 0 rejected (fallback: codex — git worktree add --detach C:\Projects\text-generator\.claude\worktrees\rewrite-author-variant\tmp\cross-review-spec-codex-claude-rewrite-author-variant-7592ba1-IhdNgD\snapshot 7592ba17118ae707dad4818…)
 
 ## Для власника
