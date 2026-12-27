@@ -42,7 +42,7 @@
     {
       "id": "R16-META-S05",
       "requirement": "R16-META",
-      "scope": "R-16a: підказка ai_involvement_hint за часткою слів ШІ в кінцевому тексті кожної сцени (поправка власника 2026-12-17), лише в GET, ніколи не записується в картку; позначки слів ШІ/автора переходять через вирівнювання по словах (слова ШІ — лише зі спільних відрізків від 3 слів, MIN_RUN; збіг із текстом автора будь-якої довжини лишає слова автора): проза моделі — ШІ, чернетка автора й конспект — автор, Ghost Mode і ручна проза додають слова автора, редактор Obscura — слова ШІ; чернетка моделі з тексту сцени (копія — позначки свого тексту; прохід редактури, прийнята пропозиція переписування — позначки джерела з input_refs, нові слова ШІ), джерела — строго раніші версії; пороги 0 / ≤ 50% / < 100% / 100% (all_manual, mostly_author, mostly_ai, all_generated); ai_share із двома знаками; текст підказки з відсотком і запропонованим значенням uk/en; ai_share у межах значення (0,01–0,50 / 0,51–0,99); сцена без слів не входить у scenes; 500 сцен — швидко; сторінка оновлює підказку за кожної перевірки після повернення; збій читання не ламає картку. Перевірка зазначеного сценарію; не є доказом усієї вимоги.",
+      "scope": "R-16a: підказка ai_involvement_hint за часткою слів ШІ в кінцевому тексті кожної сцени (поправка власника 2026-12-17), лише в GET, ніколи не записується в картку; позначки слів ШІ/автора переходять через вирівнювання по словах (слова ШІ — лише зі спільних відрізків від 3 слів, MIN_RUN; збіг із текстом автора будь-якої довжини лишає слова автора): проза моделі — ШІ, конспект — автор, чернетка автора — порівняння з ранішими текстами ШІ, як ручна проза, Ghost Mode і ручна проза додають слова автора, редактор Obscura — слова ШІ; чернетка моделі з тексту сцени (копія — позначки свого тексту; прохід редактури, прийнята пропозиція переписування — позначки джерела з input_refs, нові слова ШІ), джерела — строго раніші версії; пороги 0 / ≤ 50% / < 100% / 100% (all_manual, mostly_author, mostly_ai, all_generated); ai_share із двома знаками; текст підказки з відсотком і запропонованим значенням uk/en; ai_share у межах значення (0,01–0,50 / 0,51–0,99); сцена без слів не входить у scenes; 500 сцен — швидко; сторінка оновлює підказку за кожної перевірки після повернення; збій читання не ламає картку. Перевірка зазначеного сценарію; не є доказом усієї вимоги.",
       "tests": [
         "tests/publication/test_ai_hint.py::test_pure_manual_scene_has_no_ai_words",
         "tests/publication/test_ai_hint.py::test_manual_identical_to_a_model_draft_is_all_ai",
@@ -105,7 +105,15 @@
         "tests/web/test_publication_api.py::test_card_read_survives_missing_plan_file",
         "tests/web/test_publication_api.py::test_card_hint_corrupt_version_payload_is_unknown",
         "tests/web/test_publication_api.py::test_card_hint_unreadable_text_is_unknown_for_that_scene",
-        "tests/web/test_publication_ui.py::test_publication_dirty_async_save_conflict_and_upload"
+        "tests/web/test_publication_ui.py::test_publication_dirty_async_save_conflict_and_upload",
+        "tests/publication/test_ai_hint.py::test_author_draft_over_a_model_draft_keeps_the_models_words",
+        "tests/publication/test_ai_hint.py::test_editor_loop_copy_of_a_revised_model_draft_keeps_its_marks",
+        "tests/publication/test_ai_hint.py::test_author_draft_is_not_compared_with_a_later_model_draft",
+        "tests/publication/test_ai_hint.py::test_exact_copy_of_a_short_model_draft_is_the_models",
+        "tests/publication/test_ai_hint.py::test_author_draft_after_an_edit_takes_the_editors_words",
+        "tests/publication/test_ai_hint.py::test_author_draft_after_a_ghost_rewrite_takes_the_models_words_it_kept",
+        "tests/publication/test_ai_hint.py::test_ghost_over_a_revised_model_draft_keeps_the_models_words",
+        "tests/publication/test_ai_hint.py::test_ghost_over_the_authors_outline_of_a_model_draft_is_the_authors"
       ]
     }
   ]

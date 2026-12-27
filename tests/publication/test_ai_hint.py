@@ -301,9 +301,11 @@ def test_hint_of_a_large_book_stays_fast():
     for n in range(500):
         model = random.Random(n).choices(vocabulary, weights, k=1500)
         final = ['правка' if i % 15 == 0 else w for i, w in enumerate(model)]
+        draft = ['чернетка' if i % 15 == 7 else w for i, w in enumerate(model)]  # the author's own draft before it
         scenes.append(scene(f's{n}', {'prose': f'p{n}'}))
         versions += [ref(f'm{n}', 'draft', ' '.join(model), scene_id=f's{n}', source_run_id='run'),
-                     ref(f'p{n}', 'manual', ' '.join(final), at=2, scene_id=f's{n}')]
+                     ref(f'a{n}', 'draft', ' '.join(draft), at=2, scene_id=f's{n}'),
+                     ref(f'p{n}', 'manual', ' '.join(final), at=3, scene_id=f's{n}')]
     # The cost is this thread's CPU time, not wall time (#508): beside other busy processes the thread waits for a core,
     # and wall time grew to 24–53 s while CPU time stayed 4.3–5.4 s. The hint runs in the calling thread only.
     started = time.thread_time()
@@ -317,6 +319,8 @@ def test_hint_of_a_large_book_stays_fast():
 # the marks of what it shares with that text; only its new words are the AI's. Each version names its source in
 # input_refs, as the real paths do: the loop's copy names the selected text, each pass the draft it edited, the accepted
 # loop result the copy (the first pass's context), a rewrite proposal the author's draft.
+OWN = 'Марко мовчки зачинив важкі двері.'          # 5 words, none of them in MODEL
+OWN_LOOP = 'Марко мовчки зачинив важкі двері тихо.'  # OWN plus the editor's «тихо», 6 words
 LOOP = 'Анна відчинила стару скриньку біля вікна тихо.'  # AUTHOR plus the editor's «тихо», 7 words
 
 
@@ -404,11 +408,11 @@ def test_model_draft_named_only_by_an_outline_or_another_scene_is_all_ai():
 
 def test_model_draft_named_by_its_newest_source_inherits_from_it():
     model = ref('m', 'draft', MODEL, at=1, source_run_id='run1')
-    draft = ref('a', 'draft', AUTHOR, at=2)
-    # Both are named; the newer one is the author's draft, so only the editor's «тихо» is AI (from the model draft,
-    # «Анна» alone would be new and all 7 words the AI's).
-    passed = ref('p', 'draft', LOOP, at=3, inputs=['m', 'a'], source_run_id='loop')
-    assert words(ref('e', 'edited', LOOP, at=4, inputs=['p'], source_run_id='loop'), model, draft, passed) == (1, 7)
+    draft = ref('a', 'draft', OWN, at=2)
+    # Both are named; the newer one is the draft the author wrote anew, so only the editor's «тихо» is AI (from the model
+    # draft all 6 words would be new and the AI's).
+    passed = ref('p', 'draft', OWN_LOOP, at=3, inputs=['m', 'a'], source_run_id='loop')
+    assert words(ref('e', 'edited', OWN_LOOP, at=4, inputs=['p'], source_run_id='loop'), model, draft, passed) == (1, 6)
 
 
 def test_rejected_rewrite_proposal_does_not_make_the_authors_own_text_ai():
@@ -478,3 +482,63 @@ def test_author_words_must_be_ordered_spans_of_a_draft(kind, spans):
 
 def test_a_version_without_author_words_does_not_write_the_field():
     assert 'author_words' not in ref('d', 'draft', REWRITE_VARIANT).model_dump()
+
+
+# #776: the author's draft is compared with the scene's earlier AI texts, as manual prose is.
+@pytest.mark.parametrize(('text', 'expected'), [(TWEAK, (3, 7)), (MODEL, (7, 7)), (OWN, (0, 5))])
+def test_author_draft_over_a_model_draft_keeps_the_models_words(text, expected):
+    model = ref('m', 'draft', MODEL, at=1, source_run_id='run1')
+    draft = ref('a', 'draft', text, at=2)
+    assert words(ref('e', 'edited', text, at=4, inputs=['a'], source_run_id='edit'), model, draft) == expected
+
+
+def test_editor_loop_copy_of_a_revised_model_draft_keeps_its_marks():
+    model = ref('m', 'draft', MODEL, at=1, source_run_id='run1')
+    draft = ref('a', 'draft', TWEAK, at=2)
+    copy = ref('c', 'draft', TWEAK, at=3, inputs=['a'], source_run_id='loop')
+    assert words(ref('e', 'edited', TWEAK, at=4, inputs=['c'], source_run_id='loop'), model, draft, copy) == (3, 7)
+
+
+def test_author_draft_is_not_compared_with_a_later_model_draft():
+    draft = ref('a', 'draft', AUTHOR, at=1)
+    model = ref('m', 'draft', MODEL, at=2, source_run_id='run1')
+    assert words(ref('e', 'edited', AUTHOR, at=3, inputs=['a'], source_run_id='edit'), draft, model) == (0, 6)
+
+
+def test_exact_copy_of_a_short_model_draft_is_the_models():
+    model = ref('m', 'draft', 'Добрий день.', at=1, source_run_id='run1')
+    draft = ref('a', 'draft', 'Добрий день.', at=2)
+    assert words(ref('e', 'edited', 'Добрий день.', at=3, inputs=['a'], source_run_id='edit'), model, draft) == (2, 2)
+
+
+def test_author_draft_after_an_edit_takes_the_editors_words():
+    # The editor of the author's draft adds «й тихо завмерла»; the author's next draft keeps that run of three words.
+    first = ref('a', 'draft', AUTHOR, at=1)
+    edited = ref('e', 'edited', EDITED, at=2, inputs=['a'], source_run_id='edit')
+    text = 'Марко відчинив двері й тихо завмерла.'
+    draft = ref('b', 'draft', text, at=3)
+    assert words(ref('h', 'edited', text, at=4, inputs=['b'], source_run_id='edit2'), first, edited, draft) == (3, 6)
+
+
+def test_author_draft_after_a_ghost_rewrite_takes_the_models_words_it_kept():
+    model = ref('m', 'draft', MODEL, at=1, source_run_id='run1')
+    rewrite = ref('g', 'draft', TWEAK, at=2, ghost_rewrite=ghost('m'))
+    text = 'Марко відчинила стару скриньку.'
+    draft = ref('b', 'draft', text, at=3)
+    assert words(ref('h', 'edited', text, at=4, inputs=['b'], source_run_id='edit'), model, rewrite, draft) == (3, 4)
+
+
+def test_ghost_over_a_revised_model_draft_keeps_the_models_words():
+    model = ref('m', 'draft', MODEL, at=1, source_run_id='run1')
+    draft = ref('a', 'draft', TWEAK, at=2)
+    rewrite = ref('g', 'draft', TWEAK, at=3, ghost_rewrite=ghost('a'))
+    assert words(ref('e', 'edited', TWEAK, at=4, inputs=['g'], source_run_id='edit'), model, draft, rewrite) == (3, 7)
+
+
+def test_ghost_over_the_authors_outline_of_a_model_draft_is_the_authors():
+    model = ref('m', 'draft', MODEL, at=1, source_run_id='run1')
+    outline = ref('o', 'draft', MODEL, at=2, draft_form='outline')
+    rewrite = ref('g', 'draft', OWN, at=3, ghost_rewrite=ghost('o'))
+    shared = ref('s', 'draft', MODEL, at=4, ghost_rewrite=ghost('o'))
+    assert words(ref('e', 'edited', OWN, at=5, inputs=['g'], source_run_id='edit'), model, outline, rewrite) == (0, 5)
+    assert words(ref('f', 'edited', MODEL, at=5, inputs=['s'], source_run_id='edit'), model, outline, shared) == (0, 7)
