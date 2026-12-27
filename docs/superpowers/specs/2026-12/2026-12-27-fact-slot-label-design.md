@@ -1,7 +1,7 @@
 # Поля героя в перевірці фактів і розмітці учасників
 
 Дата: 2026-12-27
-Статус: чекає на затвердження
+Статус: затверджено 2026-12-27
 Spec-review: codex/gpt-6.1-sol @ a9c41bf (author: claude) — 2 findings: 2 fixed, 0 rejected
 Issue: [#760](https://github.com/ysilvestrov/obscura-text-writer/issues/760)
 
