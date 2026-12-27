@@ -62,11 +62,14 @@ export function mountChangeReview({host,state,api,json,notice,onApplied,onQueued
   let split=new Set(),toggles=[];
   const splitGroups=()=>(current?.groups||[]).filter(g=>g.units?.length>1&&split.has(g.indices[0])).map(g=>g.indices[0]);
   const splitBody=()=>{const groups=splitGroups();return groups.length?{split_groups:groups}:{}};
-  // EDIT-SENTENCE-GROUPS-S06: the author's own sentence for a group (smallest index → text); not in the rewrite panel.
+  // EDIT-SENTENCE-GROUPS-S06: the author's own sentence for a group (smallest index → text); S07: a decided
+  // rewrite restores them from its last decision, an accepted copyedit has them in the manual prose instead.
   let variants=new Map(),editing=null,beforeEditing=null;  // the selection when the field opened: Cancel restores it
   const variantBody=()=>variants.size?{author_variants:Object.fromEntries(variants)}:{};
   const sentenceOf=parts=>(parts||[]).map(part=>part.text).join('');
-  const canVary=edit=>!rewrite&&!!edit.before_parts;
+  const decidedVariants=data=>new Map(Object.entries(data.decisions?.at(-1)?.author_variants||{}).map(([group,text])=>[Number(group),text]));
+  const variantKey=map=>JSON.stringify([...map].sort((a,b)=>a[0]-b[0]));
+  const canVary=edit=>!!edit.before_parts;
   function setVariant(group,text){
     if(reason().trim())return;
     const row=current.groups.find(g=>g.indices[0]===group),keep=chosen();editing=null;variants.delete(group);
@@ -84,13 +87,13 @@ export function mountChangeReview({host,state,api,json,notice,onApplied,onQueued
   function splitButton(key,onclick,className='copyedit-split-toggle'){const button=document.createElement('button');button.type='button';button.className='secondary '+className;uiText(button,'textContent',key);button.onclick=event=>{event?.preventDefault();event?.stopPropagation();onclick()};toggles.push(button);return button}
   function clearSelection(){proposalNote.hidden=true;assembled=null;selectionEpoch++;selectionLoading=false;uiText(selectedText,"textContent",()=>(''));uiText(warnings,"textContent",()=>(''));uiText(classificationInfo,"textContent",()=>(''))}
   const indices=()=>choices.flatMap(c=>c.checked?c.editIndices:[]).sort((a,b)=>a-b);
-  const selectionKey=()=>JSON.stringify([indices(),[...variants].sort((a,b)=>a[0]-b[0])]);
+  const selectionKey=()=>JSON.stringify([indices(),variantKey(variants)]);
   const unresolved=()=>choices.some(c=>c.indeterminate);
   const selectionReady=()=>!unresolved()&&(current?.protocol_version!==2||(assembled?.fingerprint===current.proposal_fingerprint&&assembled?.key===selectionKey()));
   // R23-APPLY-S04: a decided rewrite can take another selection; the boxes of the last decision need no new preview.
   const decided=()=>rewrite&&!!current?.decisions?.length;
   const sameList=(left,right)=>JSON.stringify(left)===JSON.stringify([...(right||[])].sort((a,b)=>a-b));
-  const appliedBoxes=()=>decided()&&!unresolved()&&sameList(indices(),current.decisions.at(-1).selected_indices);
+  const appliedBoxes=()=>decided()&&!unresolved()&&sameList(indices(),current.decisions.at(-1).selected_indices)&&variantKey(variants)===variantKey(decidedVariants(current));
   const applied=()=>appliedBoxes()&&sameList(splitGroups(),current.decisions.at(-1).split_groups);
   const ready=()=>selectionReady()||appliedBoxes();
   const hasChanges=()=>!!current&&(current.has_changes??current.edits.some(e=>e.original!==e.replacement));
@@ -107,7 +110,7 @@ export function mountChangeReview({host,state,api,json,notice,onApplied,onQueued
   selectAll.onclick=()=>{if(reason().trim()||!choices.length)return;setChecked(choices,!allSelected())};
   selectTypography.onclick=()=>{if(reason().trim())return;const pending=typographyPending();if(pending.length)setChecked(pending,true)};
   function render(data,preserved=null){
-    if(!preserved){clearSelection();split=new Set(data.decisions?.at(-1)?.split_groups||[]);variants=new Map();editing=null}
+    if(!preserved){clearSelection();split=new Set(data.decisions?.at(-1)?.split_groups||[]);variants=decidedVariants(data);editing=null}
     adapter.onReview?.(data);
     current=data;choices=[];toggles=[];edits.replaceChildren();
     const selected=preserved||new Set(data.decisions.length?data.decisions.at(-1).selected_indices:(data.default_selected_indices??data.edits.map((_,i)=>i)));
@@ -167,12 +170,15 @@ export function mountChangeReview({host,state,api,json,notice,onApplied,onQueued
           actions.append(splitButton(()=>t('author_variant.done'),()=>setVariant(group,field.value),'copyedit-variant-toggle'),splitButton(()=>t('author_variant.cancel'),stopVariant,'copyedit-variant-toggle'));
           block.append(field,actions);
         }else{
-          head.append(iconButton(()=>t('author_variant.revert'),'undo',()=>setVariant(group,null)));
+          const buttons=document.createElement('span');buttons.className='copyedit-item-actions';
+          buttons.append(iconButton(()=>t('author_variant.edit'),'pencil',()=>startVariant(group)),iconButton(()=>t('author_variant.revert'),'undo',()=>setVariant(group,null)));
+          head.append(buttons);
           const mine=document.createElement('p');mine.className='copyedit-sentence';
           const label=document.createElement('span');label.className='copyedit-line-label';uiText(label,'textContent',()=>t('author_variant.label'));mine.append(label);
           for(const part of mineParts){const span=document.createElement(part.changed?'ins':'span');uiText(span,'textContent',()=>part.text);mine.append(span)}
           block.append(mine);
         }
+        if(rewrite){const location=document.createElement('small');location.className='copyedit-variant-location';uiText(location,'textContent',()=>t('rewrite.location.'+edit.location));block.append(location)}
         edits.append(block);continue;
       }
       const item=document.createElement('label');item.className='copyedit-item';

@@ -139,3 +139,23 @@ def test_rewrite_storage_recheck_uses_split(tmp_path):
         publish_rewrite_selection(*args)
     result = publish_rewrite_selection(*args, [0])
     assert repo.read_text(result['version'].id) == PARTIAL
+
+
+def test_a_variant_equal_to_a_part_of_a_split_sentence_only_adds_a_decision(tmp_path):
+    """EDIT-SENTENCE-GROUPS-S07: the same text in the draft — no second version, whichever way the author chose it."""
+    from storygen.generation.rewrite_review import apply_selection, rewrite_preview
+    from storygen.sentence_groups import VARIANT_ERROR
+    repo, scene, notes, attempt = rewrite_case_with(tmp_path)
+
+    def apply(indices, split, variants):
+        p = rewrite_preview(repo, scene.id, attempt.id)
+        return apply_selection(repo, scene.id, attempt.id, indices, p['expected_revision'], p['proposal_fingerprint'], p['expected_comments_revision'], split, variants)
+
+    first = apply([1], [0], {})['version']
+    assert repo.read_text(first.id) == PARTIAL
+    assert apply([], [], {'0': PARTIAL})['version'] is None
+    decisions = repo.get_attempt(attempt.id).context['rewrite_decisions']
+    assert [(d['result_version_id'], d.get('author_variants')) for d in decisions] == [(first.id, None), (first.id, {'0': PARTIAL})]
+    with pytest.raises(ValueError) as error:
+        apply([], [0], {'0': 'Борис зняв жилет.'})
+    assert str(error.value) == VARIANT_ERROR

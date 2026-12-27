@@ -448,3 +448,33 @@ def test_model_draft_equal_to_an_earlier_outline_is_all_ai():
     outline = ref('o', 'draft', AUTHOR, at=1, source_run_id='run1', draft_form='outline')
     writer = ref('w', 'draft', AUTHOR, at=2, inputs=['o'], source_run_id='run2')
     assert words(ref('h', 'manual', AUTHOR, at=3), outline, writer) == (6, 6)
+
+
+# EDIT-SENTENCE-GROUPS-S07: the author's words inside a rewrite draft of the model.
+REWRITE_SOURCE = 'Він повільно причинив старі двері.'
+REWRITE_VARIANT = 'Він тихо зачинив важкі двері.'
+VARIANT_WORDS = [(4, 8), (17, 22)]  # «тихо», «важкі»
+
+
+@pytest.mark.parametrize('source_run,expected', [('run0', (3, 5)), (None, (1, 5))])
+def test_author_words_of_a_rewrite_are_the_authors(source_run, expected):
+    source = ref('s', 'draft', REWRITE_SOURCE, at=1, source_run_id=source_run)
+    draft = ref('d', 'draft', REWRITE_VARIANT, at=2, inputs=['s'], source_run_id='run1', author_words=VARIANT_WORDS)
+    head = ref('h', 'edited', REWRITE_VARIANT, at=3, inputs=['d'], source_run_id='run2')
+    assert words(head, source, draft) == expected
+
+
+def test_author_words_hold_without_a_named_source():
+    draft = ref('d', 'draft', REWRITE_VARIANT, at=2, source_run_id='run1', author_words=VARIANT_WORDS)
+    assert words(ref('h', 'manual', REWRITE_VARIANT, at=3), draft) == (3, 5)
+
+
+@pytest.mark.parametrize('kind,spans', [('edited', [(0, 3)]), ('draft', []), ('draft', [(3, 3)]), ('draft', [(-1, 2)]),
+                                        ('draft', [(4, 8), (7, 9)]), ('draft', [(9, 12), (0, 3)])])
+def test_author_words_must_be_ordered_spans_of_a_draft(kind, spans):
+    with pytest.raises(ValueError):
+        ref('d', kind, REWRITE_VARIANT, author_words=spans)
+
+
+def test_a_version_without_author_words_does_not_write_the_field():
+    assert 'author_words' not in ref('d', 'draft', REWRITE_VARIANT).model_dump()

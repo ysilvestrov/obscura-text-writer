@@ -78,6 +78,35 @@
         "tests/web/test_author_variants_web.py::test_failed_author_step_keeps_the_accepted_edits_and_reports_the_variant",
         "tests/web/test_copyedit_review_ui.py::test_copyedit_panel_selection_and_dirty_guards"
       ]
+    },
+    {
+      "id": "EDIT-SENTENCE-GROUPS-S07",
+      "requirement": "EDIT-SENTENCE-GROUPS",
+      "scope": "Свій варіант у переписуванні: слова автора, одна версія чернетки, рішення й повторний вибір, відмови без запису, режим конспекту, участь ШІ, fsck, маршрути й панель.",
+      "tests": [
+        "tests/generation/test_author_variants.py::test_only_words_absent_from_both_sentences_are_the_authors",
+        "tests/generation/test_author_variants.py::test_a_frequent_kept_word_of_a_long_variant_stays_the_models",
+        "tests/generation/test_author_variants.py::test_spans_count_code_points_and_follow_earlier_changes",
+        "tests/generation/test_author_variants.py::test_without_variants_no_word_is_marked",
+        "tests/storage/test_rewrite_variants.py::test_a_variant_and_a_selected_change_make_one_draft",
+        "tests/storage/test_rewrite_variants.py::test_only_a_variant_is_not_a_rejection",
+        "tests/storage/test_rewrite_variants.py::test_a_variant_that_only_drops_words_marks_nothing",
+        "tests/storage/test_rewrite_variants.py::test_a_decision_without_variants_keeps_its_old_shape",
+        "tests/storage/test_rewrite_variants.py::test_the_same_choice_writes_nothing",
+        "tests/storage/test_rewrite_variants.py::test_a_variant_can_be_changed_and_taken_back_after_applying",
+        "tests/storage/test_rewrite_variants.py::test_a_refused_variant_writes_nothing",
+        "tests/storage/test_rewrite_variants.py::test_a_draft_left_without_text_is_refused",
+        "tests/storage/test_rewrite_variants.py::test_a_stale_revision_writes_nothing",
+        "tests/storage/test_rewrite_variants.py::test_only_the_authors_sentences_keep_the_outline_mode",
+        "tests/storage/test_rewrite_variants.py::test_fsck_reports_author_words_outside_the_text",
+        "tests/publication/test_ai_hint.py::test_author_words_of_a_rewrite_are_the_authors",
+        "tests/publication/test_ai_hint.py::test_author_words_hold_without_a_named_source",
+        "tests/publication/test_ai_hint.py::test_author_words_must_be_ordered_spans_of_a_draft",
+        "tests/publication/test_ai_hint.py::test_a_version_without_author_words_does_not_write_the_field",
+        "tests/web/test_rewrite_review_api.py::test_rewrite_routes_take_the_authors_sentence",
+        "tests/web/test_edit_split_selection.py::test_a_variant_equal_to_a_part_of_a_split_sentence_only_adds_a_decision",
+        "tests/web/test_copyedit_review_ui.py::test_copyedit_panel_selection_and_dirty_guards"
+      ]
     }
   ]
 }

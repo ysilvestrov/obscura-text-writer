@@ -235,6 +235,11 @@ assert.equal(descendants(historicalHost).find(e=>e.tagName==='input').indetermin
   assert.deepEqual(variantLines[0].children.map(e=>[e.tagName,e.textContent]),[['span','Було: '],['span','Вона '],['del','йшов до дома'],['span','.']]);
   assert.deepEqual(variantLines[1].children.map(e=>[e.tagName,e.textContent]),[['span','Ваш варіант: '],['span','Вона '],['ins','пішла додому'],['span','.']]);
   assert.equal(button('Повернути пропозицію').children[0].className,'icon icon-undo');
+  // A saved variant opens again with its own text; Cancel leaves it as it was.
+  button('Свій варіант').onclick();
+  assert.equal(nodes().find(e=>e.tagName==='textarea').value,'Вона пішла додому.');
+  nodes().find(e=>e.tagName==='textarea').value='Інше.';button('Скасувати').onclick();
+  assert.equal(nodes().filter(e=>e.className==='copyedit-sentence')[1].children.map(e=>e.textContent).join(''),'Ваш варіант: Вона пішла додому.');
   assert.equal(button('Застосувати вибрані правки').disabled,true,'the variant needs the assembled preview first');
   await button('Переглянути виправлений текст').onclick();
   assert.deepEqual(bodies.at(-1)[1],{expected_revision:7,proposal_fingerprint:'hash',selected_indices:[],author_variants:{0:'Вона пішла додому.'}});
@@ -266,14 +271,40 @@ assert.equal(descendants(historicalHost).find(e=>e.tagName==='input').indetermin
   assert.equal(button('Свій варіант').disabled,true);
   button('Свій варіант').onclick();assert.equal(nodes().filter(e=>e.tagName==='textarea').length,0);
 }
-// The rewrite panel publishes a draft, not prose: no author variant there.
+// EDIT-SENTENCE-GROUPS-S07: the rewrite panel takes the author's sentence too and restores it from the last decision.
 {
   const {mountChangeReview}=await import(pathToFileURL(root+'/src/storygen/web/static/change-review.js'));
   const rewriteHost=new Element('div');
-  const rewriteApi=async url=>url.endsWith('/rewrites')?{attempts:[{id:'r1',created_at:'2026-12-18T10:00:00',state:'needs_review'}]}:{...groupedPreview,attempt_id:'r1',decisions:[],groups:[{...groupedPreview.groups[0],location:'inside'}]};
-  const panel=mountChangeReview({host:rewriteHost,state:{scene:{id:'r'},dirty:false,saving:false,bufferEpoch:0},api:rewriteApi,json:()=>({}),notice:()=>{},onApplied:async()=>{},adapter:{kind:'rewrite'}});
+  const posts=[];let shown={...groupedPreview,attempt_id:'r1',decisions:[],groups:[{...groupedPreview.groups[0],location:'inside'}]};
+  const rewriteApi=async(url,options)=>{
+    if(options){
+      const sent=JSON.parse(options.body);posts.push([url,sent]);
+      if(url.endsWith('/selection-preview'))return {text:'Вона пішла додому.',warnings:[]};
+      shown={...shown,decisions:[{selected_indices:sent.selected_indices,split_groups:[],author_variants:sent.author_variants}]};
+      return {version:{id:'d'},scene:{id:'r'}};
+    }
+    return url.endsWith('/rewrites')?{attempts:[{id:'r1',created_at:'2026-12-18T10:00:00',state:'needs_review'}]}:shown;
+  };
+  const panel=mountChangeReview({host:rewriteHost,state:{scene:{id:'r'},dirty:false,saving:false,bufferEpoch:0},api:rewriteApi,json:(method,value)=>({method,body:JSON.stringify(value)}),notice:()=>{},onApplied:async()=>{},adapter:{kind:'rewrite'}});
   await panel.reload();
-  assert.equal(descendants(rewriteHost).filter(e=>e.tagName==='button'&&e['aria-label']==='Свій варіант').length,0);
+  const nodes=()=>descendants(rewriteHost),button=text=>nodes().find(e=>e.tagName==='button'&&(e.textContent===text||e['aria-label']===text));
+  const accept=()=>nodes().find(e=>e['data-review-accept']===''),field=()=>nodes().find(e=>e.tagName==='textarea');
+  const mine=()=>nodes().filter(e=>e.className==='copyedit-sentence')[1].children.map(e=>e.textContent).join('');
+  button('Свій варіант').onclick();field().value='Вона пішла додому.';button('Готово').onclick();
+  assert.equal(mine(),'Ваш варіант: Вона пішла додому.');
+  assert.ok(nodes().some(e=>e.className==='copyedit-variant-location'&&e.textContent==='У межах коментованого фрагмента'));
+  assert.equal(accept().disabled,true,'the variant needs the assembled preview first');
+  await button('Переглянути виправлений текст').onclick();await accept().onclick();
+  assert.deepEqual(posts.at(-1),['/api/scenes/r/rewrites/r1/apply',{expected_revision:7,proposal_fingerprint:'hash',selected_indices:[],author_variants:{0:'Вона пішла додому.'}}]);
+  // After the decision the sentence is still there, the applied choice cannot be sent again.
+  assert.equal(mine(),'Ваш варіант: Вона пішла додому.');
+  assert.deepEqual([accept().disabled,accept().title],[true,'Цей вибір уже застосовано']);
+  // Another sentence is another choice: it needs its own preview.
+  button('Свій варіант').onclick();field().value='Вона бігла додому.';button('Готово').onclick();
+  assert.equal(accept().disabled,true);assert.notEqual(accept().title,'Цей вибір уже застосовано');
+  await button('Переглянути виправлений текст').onclick();assert.equal(accept().disabled,false);
+  // Taking the sentence back is another choice too, though no box is checked in either.
+  button('Повернути пропозицію').onclick();assert.equal(accept().disabled,false);
 }
 // R23-APPLY-S04: a decided rewrite keeps its selection open; the applied choice alone cannot be sent again.
 {
