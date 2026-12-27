@@ -290,7 +290,14 @@ assert.equal(descendants(historicalHost).find(e=>e.tagName==='input').indetermin
   const nodes=()=>descendants(rewriteHost),button=text=>nodes().find(e=>e.tagName==='button'&&(e.textContent===text||e['aria-label']===text));
   const accept=()=>nodes().find(e=>e['data-review-accept']===''),field=()=>nodes().find(e=>e.tagName==='textarea');
   const mine=()=>nodes().filter(e=>e.className==='copyedit-sentence')[1].children.map(e=>e.textContent).join('');
-  button('Свій варіант').onclick();field().value='Вона пішла додому.';button('Готово').onclick();
+  // An open field holds the selection: the typed sentence is neither dropped by Apply nor lost when the panel is drawn again.
+  await button('Переглянути виправлений текст').onclick();assert.equal(accept().disabled,false);
+  button('Свій варіант').onclick();field().value='Вона пішла додому.';field().oninput();
+  assert.deepEqual([accept().disabled,accept().title],[true,'Спершу натисніть «Готово» або «Скасувати» у своєму варіанті']);
+  assert.deepEqual([button('Переглянути виправлений текст').disabled,button('Обрати всі зміни').disabled],[true,true]);
+  const sent=posts.length;await accept().onclick();await button('Переглянути виправлений текст').onclick();assert.equal(posts.length,sent);
+  await panel.reload();assert.equal(field().value,'Вона пішла додому.');
+  button('Готово').onclick();
   assert.equal(mine(),'Ваш варіант: Вона пішла додому.');
   assert.ok(nodes().some(e=>e.className==='copyedit-variant-location'&&e.textContent==='У межах коментованого фрагмента'));
   assert.equal(accept().disabled,true,'the variant needs the assembled preview first');
