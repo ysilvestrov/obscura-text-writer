@@ -111,6 +111,17 @@ assert.deepEqual([sceneConsistency(view({brief:link('unchecked')}),'s2',scenes).
 assert.deepEqual(sceneConsistency(view({brief:link('unchecked')}),'s2',scenes,null,pv(0,null,false,'Роль не налаштовано: Ревізор')).primary.reason,{text:'Роль не налаштовано: Ревізор'});
 assert.deepEqual(sceneConsistency(view({prose:disc}),'s2',scenes,null,pv(0,'0.0000')).primary.reason,{key:'consistency.nothing_to_audit',params:{}});  // every {key} reason carries params, {} when none
 assert.deepEqual(sceneConsistency(view({brief:link('unchecked')}),'s2',scenes,null,pv(2,null)).primary.detail,{key:'consistency.audit_calls',params:{p0:2}});
+// The calls and the sum are shown only when they mean something: no calls, no line; a malformed sum is left out.
+const auditOf=(calls,total)=>sceneConsistency(view({brief:link('unchecked')}),'s2',scenes,null,pv(calls,total)).primary;
+const idle={action:'audit',label:'consistency.audit',detail:null,disabled:true,reason:{key:'consistency.nothing_to_audit',params:{}}};
+assert.deepEqual([auditOf(0,'0.0000'),auditOf(0,null)],[idle,idle]);
+assert.equal(sceneConsistency(view({brief:link('unchecked')}),'s2',scenes,null,pv(0,'0.0000'),'Збережіть зміни').primary.detail,null);
+// A malformed number of calls is no usable preview: nothing to show and nothing to agree to.
+for(const calls of [-2,NaN,Infinity,1.5,'2',null,undefined])
+  assert.deepEqual(auditOf(calls,'0.0123'),{action:'audit',label:'consistency.audit',detail:null,disabled:true,reason:null},String(calls));
+for(const total of ['-20','NaN','Infinity',''])
+  assert.deepEqual(auditOf(2,total).detail,{key:'consistency.audit_calls',params:{p0:2}},String(total));
+assert.deepEqual(auditOf(2,'0.0000').detail,{key:'consistency.audit_cost',params:{p0:2,p1:'$0.0000'}});  // a free model
 assert.deepEqual(sceneConsistency(view({brief:link('unchecked')}),'s2',scenes,null,pv(1),'Збережіть зміни').primary,{action:'audit',label:'consistency.audit',detail:{key:'consistency.audit_cost',params:{p0:1,p1:'$0.02'}},disabled:true,reason:{text:'Збережіть зміни'}});
 // visibility (Г2): valid line, nothing at all, brief-only scene with nothing to decide
 assert.equal(sceneConsistency(view({}),'s2',scenes,null,pv(0)).view,'valid');
