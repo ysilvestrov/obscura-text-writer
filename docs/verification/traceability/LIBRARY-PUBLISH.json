@@ -217,6 +217,7 @@
       "requirement": "LIBRARY-PUBLISH",
       "scope": "Чинність збережених підтверджень після змін картки, прози й оцінки, звірка cover_key у POST, невдача, зняття й старі записи; галочки блоку на фейковому DOM.",
       "tests": [
+        "tests/library/test_package.py::test_cover_key_is_a_fixed_fingerprint",
         "tests/library/test_library_service.py::test_confirmations_of_a_published_book_are_remembered",
         "tests/library/test_library_service.py::test_changed_card_asks_the_cover_confirmation_again",
         "tests/library/test_library_service.py::test_only_the_latest_published_card_stays_confirmed",

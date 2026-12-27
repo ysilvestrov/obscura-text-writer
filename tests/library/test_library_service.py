@@ -282,8 +282,7 @@ def test_state_lists_issues_without_the_confirmations(tmp_path, token):
     rate(repo, scenes[1], 2)
     token.items.clear()
     state = service.library_state(repo, story.id)
-    cover = repo.publication('get_card', story_id=story.id).cover.sha256
-    assert state.pop('cover_key') == hashlib.sha256(f'["18+","Публічна назва","","{cover}"]'.encode()).hexdigest()
+    del state['cover_key']  # pinned in test_package.py::test_cover_key_is_a_fixed_fingerprint
     assert state == {
         'connection': {'url': 'https://obscurabooks.com', 'token': {'source': None, 'stored': False, 'store_available': True}},
         'published': None, 'age_rating': '18+', 'issues': ['Додайте анотацію', TOKEN_MISSING],
