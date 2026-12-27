@@ -55,7 +55,7 @@ export function previewLines(plan,{hasDraft=false,scenes=[],book=plan.reading!=n
   if(plan.overview.included){
     say(book?'literary.ui.overview_replaces':'literary.ui.overview_writes');
     if(plan.overview.series==='left_out')say('literary.ui.overview_series_left_out');
-    if(callCount(plan.calls)!==0&&moneyValue(cost.total_usd)!==null)say('literary.ui.overview_cost');
+    if(callCount(plan.calls)&&moneyValue(cost.total_usd)!==null)say('literary.ui.overview_cost');
   }
   if(plan.overview.reason)lines.push(()=>t('literary.ui.overview_reason',{p0:diagnostic(plan.overview.reason)}));
   if(!repeats){

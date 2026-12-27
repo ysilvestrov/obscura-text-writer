@@ -20,7 +20,7 @@ assert.equal(menuBudgetText({exposure_nanos:0,limit_nanos:null}),'Бюджет �
 
 // S05: malformed numbers.
 for(const planned of [-2,NaN,1.5,'23'])assert.equal(counts({calls:{done:5,planned},spent_usd:'0.0000',bound_usd:null}),'Викликів: 5');
-for(const done of [-2,NaN,1.5]){
+for(const done of [-2,NaN,1.5,null,undefined]){
   assert.equal(counts({calls:{done,planned:23},spent_usd:'0.0000',bound_usd:null}),'Викликів: — / 23');
   assert.equal(progress({calls:{done,planned:23}}).fraction,null);
 }
@@ -39,6 +39,7 @@ assert.equal(estimatedSceneText({estimated_nanos:1200000,estimated_missing:-3}),
 const rows=[{calls:2,actual_nanos:1000000000},{calls:3,actual_nanos:-1}];
 assert.deepEqual([usd(columnTotal(rows,'actual_nanos')),callsText(columnTotal(rows,'calls'))],['$—','5']);
 assert.equal(callsText(columnTotal([{calls:5},{calls:-2}],'calls')),'—');
+assert.deepEqual([columnTotal([{actual_nanos:1},{actual_nanos:null}],'actual_nanos'),columnTotal([{calls:2},{}],'calls')],[NaN,NaN]);
 assert.equal(columnTotal([],'calls'),0);
 assert.equal(ratioText({actual_nanos:-1,estimated_nanos:5}),'—');
 const call={sent_at:'2026-12-27T10:00:00Z',scene_id:'s',provider:'p',model:'m',estimated_nanos:-1,actual_nanos:-1,unconfirmed_nanos:0,input_tokens:1,output_tokens:1};

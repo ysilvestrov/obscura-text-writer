@@ -41,7 +41,7 @@ export function auditConfirmationText(operation){
       :operation.links?.length?t('audit.confirm_links',{p0:operation.links.map(item=>t('audit.link_'+item.link)).join(', ')}):'',
     note||t('audit.confirm_calls',{p0:operation.calls,p1:model}),
     none?'':costLine(operation.cost),
-    none?'':book?t('audit.book_bound'):t('audit.confirm_bound'),
+    note?'':book?t('audit.book_bound'):t('audit.confirm_bound'),
     warnings.length?t('m_82ee1cb44ed7')+warnings.join('\n'):'',
     t('audit.confirm_start')];
   return lines.filter(Boolean).join('\n');

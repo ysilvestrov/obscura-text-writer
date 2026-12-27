@@ -28,7 +28,7 @@ function titleOf(run,progress,scenes){
 function countsOf(progress){
   const {calls,spent_usd,spent_known,bound_usd}=progress;
   // CALLS-AND-COSTS: 0 of N is a real count, «0 / 0» says nothing; a malformed plan reads as an open one.
-  const made=callCount(calls?.done??0),done=made??'—',planned=callCount(calls?.planned),parts=[];
+  const made=callCount(calls?.done),done=made??'—',planned=callCount(calls?.planned),parts=[];
   if(planned)parts.push(t('run_progress.calls',{p0:done,p1:planned}));
   else if(planned===null||made!==0)parts.push(t('run_progress.calls_open',{p0:done}));
   // A missing or malformed sum reads as an unknown price («$—»), never «$NaN».

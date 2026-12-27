@@ -45,7 +45,7 @@ export const countText=(count,nanos)=>callCount(count)?`${count} · ${usd(nanos)
 // The total of a column; one malformed value makes it malformed too (NaN), never a smaller sum.
 export function columnTotal(rows,name){
   const valid=name.endsWith('_nanos')?moneyValue:callCount;
-  return rows.reduce((sum,row)=>sum+(valid(row[name]??0)??NaN),0);
+  return rows.reduce((sum,row)=>sum+(valid(row[name])??NaN),0);
 }
 export function estimatedSceneText(row){
   return callCount(row.estimated_missing)?t('budget_history.estimated_missing',{p0:usd(row.estimated_nanos),p1:row.estimated_missing}):usd(row.estimated_nanos);

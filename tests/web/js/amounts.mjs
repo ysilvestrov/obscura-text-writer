@@ -43,6 +43,10 @@ assert.equal(memoryBuildSummary(4,2,{ready:true,calls:-2,auto_retries:1}),'Сц�
 assert.equal(memoryBuildSummary(4,2,{ready:true,calls:0}),'Сцен: 4 (від сцени 2) · Модельних викликів не буде');
 assert.equal(memoryBuildSummary(4,2,{ready:true,calls:5,auto_retries:1.5}),'Сцен: 4 (від сцени 2) · викликів моделі Архіваріуса: 5');
 
+// The notes about the number of calls go with the number.
+assert.equal(confirmationText({ready:true,roles:{auditor:cloud},links:[],calls:-2,cost:{total_usd:'0.2000'}}),
+  CALLS_UNKNOWN+'\nВартість: до $0.2000 (верхня межа).\nЗапустити перевірку?');
+
 // CALLS-AND-COSTS-S03: a malformed sum is an unknown price, never a free run.
 for(const total_usd of BAD_SUMS){
   assert.equal(costLine({total_usd,reason:null}),COST_UNKNOWN);
@@ -59,7 +63,8 @@ assert.ok(texts(fixLines({...broken,ready:true,model:cloud},'prose')).includes(u
 const literary={...broken,reading:null,model:cloud,scenes:[{scene_id:'s',source:'draft'}],versions:{s:'v'},overview:{included:true}};
 const overview='Огляд може коштувати трохи більше за показане: він отримає ще й зауваги, знайдені цим запуском.';
 assert.ok(texts(literaryLines(literary)).includes(unknown));
-assert.ok(!texts(literaryLines(literary)).includes(overview));
+for(const calls of [-2,0])assert.ok(!texts(literaryLines({...literary,calls,cost:{total_usd:'0.2000'}})).includes(overview));
+assert.ok(!texts(literaryLines({...literary,calls:2})).includes(overview));
 assert.ok(texts(literaryLines({...literary,calls:2,cost:{total_usd:'0.2000',typical_usd:'0.1000'}})).includes(overview));
 
 // CALLS-AND-COSTS-S04: a real zero price of a run that does call stays.
