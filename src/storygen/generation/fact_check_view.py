@@ -1,10 +1,11 @@
 """What the author sees of the fact check: the state of a scene and its shown findings (FACT-CHECK-S04). No model is called."""
 import hashlib
+import json
 
 from ..factcheck.judging import paragraph
 from ..factcheck.models import FactFinding
 from ..storage import fact_check as rows
-from .fact_check_input import SERIES_START, coverage_warning, has_input, layer_gaps, prose_text, records_sha, scene_input
+from .fact_check_input import SERIES_START, CheckRecord, coverage_warning, find_fact, has_input, layer_gaps, prose_text, records_sha, scene_input
 
 
 def text_sha(text: str | None) -> str:
@@ -16,37 +17,43 @@ def source_paragraph(view, source: str, quote: str) -> str | None:
     return None if source == SERIES_START else paragraph(prose_text(view, source), quote)
 
 
-def judge_valid(view, finding: FactFinding) -> bool:
-    """The decision holds while the prose of the scene and the paragraph of the source are the ones it read."""
+def judged_sha(prose: str | None, slots=()) -> str:
+    """What the judge read of the scene: its prose and, FACT-CHECK-S13, which constant fields the two facts were shown as.
+    A decision about a field made before the fields had labels does not match; a renamed card changes nothing."""
+    return text_sha(json.dumps([prose or '', *slots], ensure_ascii=False)) if any(slots) else text_sha(prose)
+
+
+def judge_valid(view, finding: FactFinding, slots=()) -> bool:
+    """The decision holds while the prose of the scene and the paragraph of the source are the ones it read. `slots` are the
+    fields of the scene fact and the book fact."""
     judge = finding.judge
-    return (judge is not None and judge.scene_prose_sha == text_sha(prose_text(view, finding.scene_id))
+    return (judge is not None and judge.scene_prose_sha == judged_sha(prose_text(view, finding.scene_id), slots)
             and judge.source_paragraph_sha == text_sha(source_paragraph(view, finding.source, finding.book.quote)))
 
 
-def is_pending(view, finding: FactFinding, threshold: int) -> bool:
-    return finding.confidence < threshold and not judge_valid(view, finding)
+def is_pending(view, finding: FactFinding, threshold: int, slots=()) -> bool:
+    return finding.confidence < threshold and not judge_valid(view, finding, slots)
 
 
-def _shown(view, finding, threshold) -> bool:
-    return finding.confidence >= threshold or not judge_valid(view, finding) or finding.judge.decision == 'keep'
+def _shown(view, finding, threshold, slots) -> bool:
+    return finding.confidence >= threshold or not judge_valid(view, finding, slots) or finding.judge.decision == 'keep'
 
 
-def _current(item, findings: dict[str, FactFinding]) -> dict[str, tuple[FactFinding, str]]:
-    """key -> (finding, state of the book fact): those whose two facts are in the input of the scene."""
-    own = {(r.text, r.quote) for r in item.own}
-    book = {(r.source, r.text, r.quote): r.state for r in item.past}
-    out = {}
-    for key, finding in findings.items():
-        state = book.get((finding.source, finding.book.text, finding.book.quote))
-        if state is not None and (finding.own.text, finding.own.quote) in own:
-            out[key] = (finding, state)
-    return out
+def _current(item, findings: dict[str, FactFinding]) -> dict[str, tuple[FactFinding, CheckRecord, CheckRecord]]:
+    """key -> (finding, its scene fact, its book fact): those whose two facts are in the input of the scene."""
+    found = {key: (finding, find_fact(item.own, finding.own), find_fact(item.past, finding.book, finding.source)) for key, finding in findings.items()}
+    return {key: row for key, row in found.items() if row[1] is not None and row[2] is not None}
 
 
-def _row(view, key, finding, state, threshold) -> dict:
-    judge = finding.judge if judge_valid(view, finding) else None
-    return {'key': key, 'own': finding.own.model_dump(), 'source': finding.source, 'book': {**finding.book.model_dump(), 'state': state},
-            'confidence': finding.confidence, 'explanation': finding.explanation, 'pending': is_pending(view, finding, threshold),
+def _side(side, record: CheckRecord) -> dict:
+    return {**side.model_dump(), 'slot_name': record.slot, 'slot_owner': record.owner}
+
+
+def _row(view, key, finding, own, book, threshold) -> dict:
+    slots = (own.slot, book.slot)
+    judge = finding.judge if judge_valid(view, finding, slots) else None
+    return {'key': key, 'own': _side(finding.own, own), 'source': finding.source, 'book': {**_side(finding.book, book), 'state': book.state},
+            'confidence': finding.confidence, 'explanation': finding.explanation, 'pending': is_pending(view, finding, threshold, slots),
             'judge': {'decision': judge.decision, 'reason': judge.reason} if judge else None, 'dismissed_at': finding.dismissed_at}
 
 
@@ -57,11 +64,11 @@ def _state(view, scene, coverage, findings, threshold) -> dict:
         return result
     result['state'] = coverage.state if records_sha(item) == coverage.records_sha else 'stale'
     result['reasons'] = list(coverage.reasons)
-    for key, (finding, state) in _current(item, {k: findings[k] for k in coverage.finding_keys if k in findings}).items():
-        row = _row(view, key, finding, state, threshold)
+    for key, (finding, own, book) in _current(item, {k: findings[k] for k in coverage.finding_keys if k in findings}).items():
+        row = _row(view, key, finding, own, book, threshold)
         if finding.dismissed_at:
             result['dismissed'].append(row)
-        elif _shown(view, finding, threshold):
+        elif _shown(view, finding, threshold, (own.slot, book.slot)):
             result['findings'].append(row)
     return result
 

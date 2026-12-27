@@ -22,14 +22,15 @@ from ..factcheck import prompts, tagging
 from ..factcheck.buckets import MAX_BOOK_FACTS, arbiter_requests, dedupe_pairs, drop_transitions, parse_pairs, scene_buckets
 from ..factcheck.judging import judge_request, parse_decisions
 from ..factcheck.models import FactCanon, FactCoverage, FactFinding, FactSide, FindingJudge, Pair, Record
+from ..memory.projection import slot_label
 from ..storage import fact_check as rows
 from . import stages
 from .entities_run import SKIP_BOUND
 from .extract_run import UNSENT_FAILURES, _Announced, _cancelling, _cost_nanos, _finish, _save_checkpoint, _unsent
 from .fact_check_context import FACT_CHECK_STAGES, TooLarge, build_fact_context, quiet_settings
-from .fact_check_input import NO_MEMORY, SERIES_START, has_input, prose_text, records_sha, scene_input, story_inputs
+from .fact_check_input import NO_MEMORY, SERIES_START, find_fact, has_input, prose_text, records_sha, scene_input, story_inputs
 from .fact_check_plan import NOT_FOR_SCENE, executors, no_role, stage_calls, stage_prices, story_records, tag_batch_size, untagged_keys
-from .fact_check_view import is_pending, scene_state, source_paragraph, text_sha
+from .fact_check_view import is_pending, judged_sha, scene_state, source_paragraph, text_sha
 from .facts_context import pass_effort
 from .facts_run import RETRIED_FAILURES, SCENE_GONE
 
@@ -63,6 +64,10 @@ def _sha(value) -> str:
 def short_id(record) -> str:
     """The id a tag request shows, as on the bench."""
     return 'v_' + hashlib.sha1(f'{record.claim_id}\n{record.text}'.encode()).hexdigest()[:12]
+
+
+def owners(records) -> dict[str, str]:
+    return {record.key: record.owner for record in records if record.owner}
 
 
 def tag_batches(keys, records, size=tagging.TAG_BATCH) -> list[list[str]]:
@@ -329,8 +334,9 @@ class _Check:
             if batch:
                 by_id = {short_id(records[key]): key for key in batch}
                 found = None
-                bundle = self.build(TAGS, None, tagging.tag_user([Record(id, records[key].text, '', '') for id, key in by_id.items()],
-                                                                 self.language), self.refs(view, (records[key].source for key in batch)))
+                bundle = self.build(TAGS, None, tagging.tag_user([
+                    Record(id, records[key].text, '', '', slot_label(records[key].slot, records[key].owner, self.language))
+                    for id, key in by_id.items()], self.language), self.refs(view, (records[key].source for key in batch)))
                 if not isinstance(bundle, TooLarge):
                     try:
                         found = self.twice(TAGS, None, bundle, lambda raw: tagging.parse_tags(raw, list(by_id)))
@@ -355,7 +361,7 @@ class _Check:
         view = self.repo.context_view(self.story_id)
         records = story_records(story_inputs(view))
         model, prompt = self.settings(CANON).provider.model, prompts.prompt_id(CANON, self.language)
-        tags = self.load_tags(records)
+        tags = tagging.with_owners(self.load_tags(records), owners(records.values()))
         names = sorted({name for tag in tags.values() for name in tag.entities})
         sha, old = _sha(names), rows.load_canon(self.repo, self.story_id)
         if names and (old is None or (old.names_sha, old.model, old.prompt_id) != (sha, model, prompt)):
@@ -397,7 +403,7 @@ class _Check:
     def find(self, view, scene_id, item, labels, reasons) -> tuple[str, dict[str, FactFinding]]:
         """(fingerprint of the input, finding key -> finding); `reasons` gets why the check is not complete."""
         keys = [record.key for record in (*item.own, *item.past)]
-        tags = self.load_tags(keys)
+        tags = tagging.with_owners(self.load_tags(keys), owners((*item.own, *item.past)))
         if any(key not in tags for key in keys):
             reasons.append(UNTAGGED)
         canon = rows.load_canon(self.repo, self.story_id)
@@ -469,7 +475,7 @@ class _Check:
             if old is not None:
                 finding = found[key] = finding.model_copy(update={'judge': finding.judge or old.judge, 'dismissed_at': old.dismissed_at})
             pair = labels.pair(finding)
-            if pair is not None and not finding.dismissed_at and is_pending(view, finding, threshold):
+            if pair is not None and not finding.dismissed_at and is_pending(view, finding, threshold, labels.slots(pair)):
                 ask[pair.own, pair.book] = key
                 items.append((pair, source_paragraph(view, finding.source, finding.book.quote)))
         if not items:
@@ -493,7 +499,7 @@ class _Check:
             finding = found[key]
             found[key] = finding.model_copy(update={'judge': FindingJudge(
                 decision=decision, reason=reason, model=bundle.settings.provider.model, prompt_id=prompts.prompt_id(JUDGE, self.language),
-                scene_prose_sha=text_sha(prose), at=now(),
+                scene_prose_sha=judged_sha(prose, labels.slots(labels.pair(finding))), at=now(),
                 source_paragraph_sha=text_sha(source_paragraph(view, finding.source, finding.book.quote)))})
 
     def save_scene(self, scene_id, item, fingerprint, found, reasons):
@@ -554,9 +560,8 @@ class _Labels:
         self.words = ORIGIN[language]
         self.order = {scene.id: n for n, scene in enumerate(view.peek_scenes(view.story.id), 1)}
         self.own, self.past = {r.key: r for r in item.own}, {r.key: r for r in item.past}
-        self.records = {key: Record(key, r.text, r.quote, self.scene(r.source)) for key, r in {**self.past, **self.own}.items()}
-        self.own_keys = {(r.text, r.quote): key for key, r in self.own.items()}
-        self.past_keys = {(r.source, r.text, r.quote): key for key, r in self.past.items()}
+        self.records = {key: Record(key, r.text, r.quote, self.scene(r.source), slot_label(r.slot, r.owner, language))
+                        for key, r in {**self.past, **self.own}.items()}
 
     def scene(self, source) -> str:
         return self.words[1] if source == SERIES_START else self.words[0].format(self.order.get(source, '?'))
@@ -568,9 +573,11 @@ class _Labels:
                            confidence=pair.confidence, explanation=pair.explanation, dismissed_at=None, judge=None, run_id=run_id, attempt_id=attempt_id)
 
     def pair(self, finding) -> Pair | None:
-        own = self.own_keys.get((finding.own.text, finding.own.quote))
-        book = self.past_keys.get((finding.source, finding.book.text, finding.book.quote))
-        return None if own is None or book is None else Pair(own, book, finding.explanation, finding.confidence)
+        own, book = find_fact(self.own.values(), finding.own), find_fact(self.past.values(), finding.book, finding.source)
+        return None if own is None or book is None else Pair(own.key, book.key, finding.explanation, finding.confidence)
+
+    def slots(self, pair) -> tuple[str | None, str | None]:
+        return self.own[pair.own].slot, self.past[pair.book].slot
 
 
 def execute(coordinator, run_id: str) -> None:

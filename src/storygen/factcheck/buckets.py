@@ -26,7 +26,7 @@ class ArbiterRequest:
     user: str
     s: dict[str, str]
     b: dict[str, str]
-    texts: dict[str, str] = field(default_factory=dict)
+    texts: dict[str, tuple[str, str]] = field(default_factory=dict)  # each fact as it is and as its line shows it
     buckets: dict[str, Bucket] = field(default_factory=dict)  # what a smaller request is cut from
 
 
@@ -84,12 +84,12 @@ def _request(chunk, records, words) -> ArbiterRequest:
     s = {f'S{i}': id for i, id in enumerate(own, 1)}
     b = {f'B{i}': id for i, id in enumerate(book, 1)}
     rs, rb = {id: k for k, id in s.items()}, {id: k for k, id in b.items()}
-    lines = [words['own']] + [f'{k}. {records[id].text}' for k, id in s.items()]
-    lines += ['', words['book']] + [f'{k}. [{records[id].origin}] {records[id].text}' for k, id in b.items()]
+    lines = [words['own']] + [f'{k}. {records[id].line}' for k, id in s.items()]
+    lines += ['', words['book']] + [f'{k}. [{records[id].origin}] {records[id].line}' for k, id in b.items()]
     lines += ['', words['groups']]
     lines += [f'- {entity} / {topic}: ' + ', '.join(rs[id] for id in bucket.own) + words['vs'] + ', '.join(rb[id] for id in bucket.book)
               for (entity, topic), bucket in chunk]
-    return ArbiterRequest('\n'.join(lines), s, b, {k: records[id].text for k, id in {**s, **b}.items()},
+    return ArbiterRequest('\n'.join(lines), s, b, {k: (records[id].text, records[id].line) for k, id in {**s, **b}.items()},
                           {entity: bucket for (entity, _), bucket in chunk})
 
 
@@ -104,7 +104,8 @@ def _id(value: str, request: ArbiterRequest, kind: str) -> str:
     if match:
         return match.group(1)
     text = _norm(value)
-    hits = [k for k, fact in request.texts.items() if k.startswith(kind) and text and (_norm(fact).startswith(text) or text.startswith(_norm(fact)))]
+    hits = [k for k, forms in request.texts.items() if k.startswith(kind) and text
+            and any(form.startswith(text) or text.startswith(form) for form in map(_norm, forms))]
     return hits[0] if len(hits) == 1 else value
 
 

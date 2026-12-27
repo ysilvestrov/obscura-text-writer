@@ -30,8 +30,8 @@ def judge_request(scene_label: str, prose: str, items: list[tuple[Pair, str | No
     lines = [words['scene'].format(scene_label), '', prose, '', words['findings']]
     for n, (pair, text) in enumerate(items, 1):
         own, book = records[pair.own], records[pair.book]
-        lines += ['', f'{n}. ' + words['own'].format(own.text, own.quote or '-'),
-                  '   ' + words['book'].format(book.origin, book.text, book.quote or '-'),
+        lines += ['', f'{n}. ' + words['own'].format(own.line, own.quote or '-'),
+                  '   ' + words['book'].format(book.origin, book.line, book.quote or '-'),
                   '   ' + words['paragraph'].format(text or NO_TEXT[language]),
                   '   ' + words['checker'].format(pair.explanation)]
     return JudgeRequest('\n'.join(lines), [(pair.own, pair.book) for pair, _ in items])

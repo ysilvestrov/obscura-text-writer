@@ -260,6 +260,29 @@
         "tests/generation/test_fact_check_view.py::test_shown_quotes_are_verbatim_in_current_prose",
         "tests/generation/test_fact_check_view.py::test_reads_record_no_dependencies"
       ]
+    },
+    {
+      "id": "FACT-CHECK-S13",
+      "requirement": "FACT-CHECK",
+      "scope": "Поле й ім’я у вході з карткою, без неї й для звичайного стану; ключ і records_sha без підпису; точні рядки розмітки, арбітра й судді; герой серед сутностей за порожньої відповіді моделі, збережена розмітка без змін; пара з попереднім значенням поля відкидається; відхилення й рішення судді після перейменування, рішення без підпису питається знову; два герої з однаковим текстом і цитатою; продовження запуску зі старим зведенням у межах calls_bound; підпис у панелі двома мовами. Користь нових порівнянь на моделі не виміряно.",
+      "tests": [
+        "tests/generation/test_fact_check_fields.py::test_input_names_the_field_and_its_hero",
+        "tests/generation/test_fact_check_fields.py::test_input_without_a_card_has_the_field_only",
+        "tests/generation/test_fact_check_fields.py::test_ordinary_state_has_no_field",
+        "tests/generation/test_fact_check_fields.py::test_label_is_in_no_key",
+        "tests/generation/test_fact_check_fields.py::test_field_is_compared_with_the_facts_of_its_hero_whatever_the_model_named",
+        "tests/generation/test_fact_check_fields.py::test_saved_tags_stay_the_answer_of_the_model",
+        "tests/generation/test_fact_check_fields.py::test_change_of_a_field_is_not_a_finding",
+        "tests/generation/test_fact_check_fields.py::test_dismissed_finding_of_a_field_stays_dismissed",
+        "tests/generation/test_fact_check_fields.py::test_decision_made_without_the_label_is_asked_again",
+        "tests/generation/test_fact_check_fields.py::test_decision_with_the_label_outlives_a_rename",
+        "tests/generation/test_fact_check_fields.py::test_two_heroes_with_one_text_and_quote_keep_their_own",
+        "tests/generation/test_fact_check_fields.py::test_shown_sides_name_the_field",
+        "tests/generation/test_fact_check_fields.py::test_run_resumed_after_the_merging_keeps_the_bound",
+        "tests/factcheck/test_logic.py::test_label_of_a_field_is_in_every_request",
+        "tests/factcheck/test_logic.py::test_a_fact_is_recognised_with_its_label_and_without_it",
+        "tests/factcheck/test_logic.py::test_hero_joins_the_entities_of_a_tagged_record"
+      ]
     }
   ]
 }
