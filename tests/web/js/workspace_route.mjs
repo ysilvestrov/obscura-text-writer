@@ -97,7 +97,7 @@ assert.deepEqual(await press(make(),s=>{accepted(s);s.scene.heads.draft='foreign
 assert.deepEqual(await press(make(),accepted,()=>'foreign'),[['accept'],moved]);
 for(const change of [{scene:{id:'z',heads:{draft:'new'}}},{mode:'prose'},{dirty:true},{saving:true}]){
   const [seen,error]=await press(make(),s=>{accepted(s);Object.assign(s,change);return 'new'},()=>'new');
-  assert.deepEqual(seen,['accept']);assert.notEqual(error,'');
+  assert.deepEqual([seen,error],[['accept'],'Під час збереження з’явилися нові зміни; перевірте текст перед запуском']);
 }
 // Not previewed: the reason is the panel's; other primary actions still ask for the decision first.
 assert.deepEqual(await press(make({rewriteReview:{...review,ready:false,reason:'Перегляньте'}}),accepted),[[],'Перегляньте']);

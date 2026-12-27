@@ -356,6 +356,33 @@ assert.equal(descendants(historicalHost).find(e=>e.tagName==='input').indetermin
   // A refused decision gives no version and leaves the selection waiting.
   fail=true;assert.equal(await panel.accept(),null);assert.equal(waiting()[0],true);
 }
+// R20-WORKSPACE-S13: a proposal that could not be read still waits for its decision: «Редагувати» must not skip it.
+{
+  const {mountChangeReview}=await import(pathToFileURL(root+'/src/storygen/web/static/change-review.js'));
+  const failed='Не вдалося прочитати пропозицію. Натисніть «Оновити перегляд»';
+  const mount=async(attemptState,decisions,fail)=>{
+    const seen=[],host=new Element('div'),control={fail};
+    const api=async url=>{
+      if(url.endsWith('/rewrites')){if(control.fail==='list')throw new Error('Немає зв’язку');return {attempts:[{id:'r1',created_at:'2026-12-27T10:00:00',state:attemptState}]}}
+      if(control.fail==='preview')throw new Error('Немає зв’язку');
+      return {...groupedPreview,attempt_id:'r1',decisions,groups:[{...groupedPreview.groups[0],location:'inside'}]};
+    };
+    const state={scene:{id:'r'},dirty:false,saving:false,bufferEpoch:0};
+    const panel=mountChangeReview({host,state,api,json:()=>({}),notice:()=>{},onApplied:async()=>{},onAvailability:value=>seen.push([value.open,value.ready,value.reason]),adapter:{kind:'rewrite'}});
+    await panel.reload();return {panel,seen,control,state};
+  };
+  const shown='Перегляньте зібраний текст перед прийняттям',applied=[{selected_indices:[],split_groups:[]}];
+  const p=await mount('needs_review',[],'');assert.deepEqual(p.seen.at(-1),[true,false,shown]);
+  for(const fail of ['preview','list']){
+    p.control.fail=fail;await p.panel.reload();assert.deepEqual(p.seen.at(-1),[true,false,failed],fail);
+    p.control.fail='';await p.panel.reload();assert.deepEqual(p.seen.at(-1),[true,false,shown],fail);
+  }
+  // The very first read: the list already says whether a decision is due.
+  assert.deepEqual((await mount('needs_review',[],'preview')).seen.at(-1),[true,false,failed]);
+  assert.equal((await mount('completed',applied,'preview')).seen.at(-1)[0],false);
+  // Another scene owes nothing to the one left behind.
+  p.control.fail='list';p.state.scene={id:'z'};await p.panel.reload();assert.equal(p.seen.at(-1)[0],false);
+}
 // R23-APPLY-S04: a decided rewrite keeps its selection open; the applied choice alone cannot be sent again.
 {
   const {mountChangeReview}=await import(pathToFileURL(root+'/src/storygen/web/static/change-review.js'));
