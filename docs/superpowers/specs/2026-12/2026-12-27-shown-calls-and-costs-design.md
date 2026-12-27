@@ -151,7 +151,7 @@ Spec-review: codex/gpt-6.1-sol @ f69dfb4 (author: claude) — 4 findings: 4 fixe
 - `amounts.cost_unknown`: «Вартість невідома.» / «The cost is unknown.»
 - варіанти підсумків `memory_build.ui.summary`, `character_extract.ui.summary` і `locations.setting.summary` без частини про виклики; після них стоїть один із двох перших рядків.
 
-**Місця.** Усі з П3 та зі списку «лише за кодом», а також `continuationText`. `sceneConsistency` переходить на `callCount` і `moneyValue` без зміни поведінки, тому робота над кодом починається після злиття PR 782.
+**Місця.** Усі з П3 та зі списку «лише за кодом», а також `continuationText`. `sceneConsistency` переходить на `callCount` і `moneyValue` без зміни поведінки, тому гілка стоїть поверх PR 782, а її PR зливається після нього.
 
 **Тести.** `run_readiness.mjs`, `run_readiness_auto_retry.mjs` і `workspace_controller.mjs` завантажують модуль як `data:` і підставляють імпорти за списком; до списку додається `./amounts.js`. Твердження цих тестів не змінюються.
 
