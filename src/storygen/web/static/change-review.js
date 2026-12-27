@@ -221,13 +221,14 @@ export function mountChangeReview({host,state,api,json,notice,onApplied,onQueued
     if(!state.scene||!select.value){adapter.onReview?.(null);current=null;choices=[];clearSelection();edits.replaceChildren();updateAvailability();return}
     const selectedId=select.value,scene=state.scene.id,epoch=++previewEpoch;
     const previousFingerprint=current?.proposal_fingerprint;
-    const preserved=current?.attempt_id===selectedId&&!unresolved()?new Set(indices()):null;
-    current=null;previewLoading=true;updateAvailability();
+    const preserved=current?.attempt_id===selectedId&&(editing!==null||!unresolved())?chosen():null;
+    if(editing===null)current=null;  // an open field keeps its proposal, so a failed or repeated read loses nothing typed
+    previewLoading=true;updateAvailability();
     try{
       const data=await api(url(scene,selectedId));
       if(epoch!==previewEpoch||state.scene?.id!==scene||select.value!==selectedId)return;
       render(data,previousFingerprint===data.proposal_fingerprint?preserved:null);
-    }catch(error){if(epoch===previewEpoch){current=null;choices=[];edits.replaceChildren();notice(error.message,'error')}}
+    }catch(error){if(epoch===previewEpoch){if(editing===null){current=null;choices=[];edits.replaceChildren()}notice(error.message,'error')}}
     finally{if(epoch===previewEpoch){previewLoading=false;updateAvailability()}}
   }
   async function reload(){
@@ -241,9 +242,9 @@ export function mountChangeReview({host,state,api,json,notice,onApplied,onQueued
       for(const attempt of [...data.attempts].reverse()){const option=document.createElement('option');option.value=attempt.id;option.dataset.createdAt=attempt.created_at.slice(0,19);if(attempt.source==='editor_import')option.dataset.source='editor_import';uiText(option,"textContent",()=>(attempt.created_at.slice(0,19)+(attempt.source==='editor_import'?t('editor_import.proposal_label'):'')+(attempt.state==='needs_review'?t("m_3e50d5900f81"):'')));select.append(option)}
       // A pass that appeared since the last list becomes the shown one; otherwise the author's choice stays.
       const latest=data.attempts.at(-1)?.id||'',fresh=latest!==latestId;latestId=latest;
-      select.value=!fresh&&data.attempts.some(a=>a.id===previous)?previous:latest;
+      select.value=(!fresh||editing!==null)&&data.attempts.some(a=>a.id===previous)?previous:latest;
       await loadPreview();
-    }catch(error){if(epoch===listEpoch){current=null;updateAvailability();uiText(info,"textContent",()=>(diagnostic(error.message)))}}
+    }catch(error){if(epoch===listEpoch){if(editing===null)current=null;updateAvailability();uiText(info,"textContent",()=>(diagnostic(error.message)))}}
   }
   select.onchange=()=>loadPreview();open.onclick=()=>loadPreview();
   showSelection.onclick=async()=>{

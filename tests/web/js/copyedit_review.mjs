@@ -271,6 +271,35 @@ assert.equal(descendants(historicalHost).find(e=>e.tagName==='input').indetermin
   assert.equal(button('Свій варіант').disabled,true);
   button('Свій варіант').onclick();assert.equal(nodes().filter(e=>e.tagName==='textarea').length,0);
 }
+// EDIT-SENTENCE-GROUPS-S06: what is typed in an open field outlives every re-read of the panel.
+{
+  const {mountChangeReview}=await import(pathToFileURL(root+'/src/storygen/web/static/change-review.js'));
+  const base=groupedPreview.groups[0],second={...base,indices:[2],before_parts:[{text:'Дощ ',changed:false},{text:'вщух',changed:true}],after_parts:[{text:'Дощ ',changed:false},{text:'стих',changed:true}]};
+  // The first sentence is partly accepted (indeterminate), the second is the one being written.
+  const shown={...groupedPreview,edits:[...groupedPreview.edits,{original:'вщух',replacement:'стих',category:'wording'}],groups:[base,second],default_selected_indices:[0]};
+  let attempts=[{id:'a',created_at:'2026-12-27T10:00:00',state:'needs_review'}],fail='';const opened=[];
+  const openApi=async url=>{
+    if(url.endsWith('/copyedits')){if(fail==='list')throw new Error('Немає зв’язку');return {attempts}}
+    if(fail==='preview')throw new Error('Немає зв’язку');
+    opened.push(url);return {...shown,attempt_id:url.split('/').at(-1)};
+  };
+  const openHost=new Element('div');
+  const panel=mountChangeReview({host:openHost,state:{scene:{id:'s'},dirty:false,saving:false,bufferEpoch:0},api:openApi,json:()=>({}),notice:()=>{},onApplied:async()=>{},adapter:{kind:'copyedit'}});
+  await panel.reload();
+  const nodes=()=>descendants(openHost),field=()=>nodes().find(e=>e.tagName==='textarea'),named=text=>nodes().filter(e=>e.tagName==='button'&&(e.textContent===text||e['aria-label']===text));
+  const partial=()=>nodes().filter(e=>e.type==='checkbox').map(e=>e.indeterminate);
+  assert.deepEqual(partial(),[true,false]);
+  named('Свій варіант').at(-1).onclick();field().value='Дощ нарешті стих';field().oninput();
+  const kept=()=>assert.deepEqual([field()?.value,partial(),named('Готово')[0]?.disabled],['Дощ нарешті стих',[true],false]);
+  await panel.reload();kept();
+  await Promise.all([panel.reload(),panel.reload()]);kept();
+  fail='preview';await panel.reload();kept();
+  fail='list';await panel.reload();kept();
+  // A newer proposal does not take the place of the one the author is writing in.
+  fail='';attempts=[...attempts,{id:'b',created_at:'2026-12-27T11:00:00',state:'needs_review'}];
+  await panel.reload();kept();assert.equal(opened.at(-1),'/api/scenes/s/copyedits/a');
+  named('Скасувати')[0].onclick();assert.equal(field(),undefined);assert.deepEqual(partial(),[true,false]);
+}
 // EDIT-SENTENCE-GROUPS-S07: the rewrite panel takes the author's sentence too and restores it from the last decision.
 {
   const {mountChangeReview}=await import(pathToFileURL(root+'/src/storygen/web/static/change-review.js'));
