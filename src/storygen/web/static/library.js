@@ -41,7 +41,7 @@ export function mountLibrary(host,{storyId,request,ask,i18n}){
   const stats=mountLibraryStats(host,{storyId,request,i18n});
   host.append(details);
 
-  let view=null,busy=false,savingUrl=false,reads=0,rating;
+  let view=null,busy=false,savingUrl=false,reads=0,rating,coverKey;
   const report=render=>say(status,render);
   const failed=error=>{const text=error?.data?.error??error?.message;report(()=>diagnostic(text))};
 
@@ -59,8 +59,12 @@ export function mountLibrary(host,{storyId,request,ask,i18n}){
   }
   function show(next){
     view=next;
-    // A new rating asks the confirmations again; the same rating keeps what the author ticked.
-    if(next.age_rating!==rating){rating=next.age_rating;cover.input.checked=false;erotica.input.checked=false}
+    // Another rating, or for the cover another card, takes the confirmations the server remembers for it; the same one
+    // keeps what the author ticked.
+    const rated=next.age_rating!==rating;
+    if(rated||next.cover_key!==coverKey)cover.input.checked=next.confirmed.age_neutral_cover;
+    if(rated)erotica.input.checked=next.confirmed.not_erotica;
+    rating=next.age_rating;coverKey=next.cover_key;
     const published=next.published;
     say(stateLine,()=>published?t('library_publish.state_published',{p0:formatDate(published.published_at),p1:formatDate(published.updated_at)}):t('library_publish.not_published'));
     link.hidden=!published;link.href=published?published.url:'';
@@ -94,7 +98,7 @@ export function mountLibrary(host,{storyId,request,ask,i18n}){
     // A refusal may come from a book changed elsewhere (a higher rating asks for checkboxes this view does not show yet).
     if(refused)await refresh();
   }
-  publish.onclick=()=>act('POST',{age_neutral_cover:cover.input.checked,not_erotica:erotica.input.checked},'library_publish.publishing',
+  publish.onclick=()=>act('POST',{age_neutral_cover:cover.input.checked,not_erotica:erotica.input.checked,cover_key:view.cover_key},'library_publish.publishing',
     view?.published?'library_publish.republished':'library_publish.published');
   unpublish.onclick=async()=>{
     if(busy||!view||!await ask(t('library_publish.unpublish_confirm')))return;

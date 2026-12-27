@@ -24,7 +24,7 @@ ANNOTATION_TOO_LONG = f'Анотація довша за {ANNOTATION_LIMIT} си
 LANGUAGE_INVALID = 'Мова картки має бути тегом на кшталт uk або en-US'
 AI_MISSING = 'Вкажіть участь ШІ та збережіть картку'
 NO_SCENES = 'Твір без сцен'
-COVER_CONFIRMATION = 'Підтвердьте, що обкладинка й анотація без вікових обмежень'
+COVER_CONFIRMATION = 'Підтвердьте, що назва, обкладинка й анотація без вікових обмежень'
 EROTICA_CONFIRMATION = 'Підтвердьте, що твір не присвячено еротиці'
 TOKEN_MISSING = 'Задайте токен публікації'
 
@@ -36,6 +36,8 @@ def no_prose(title):return f'Сцена «{title}» ще без прози'
 class Confirmations:
     age_neutral_cover: bool = False
     not_erotica: bool = False
+    # The `cover_key` of the state the author saw while ticking the cover confirmation.
+    cover_key: str | None = None
 
 
 @dataclass(frozen=True)
@@ -90,6 +92,14 @@ def snapshot(repo,story_id) -> Book:
 def issues(book: Book,confirmations,*,token_present: bool) -> list[str]:
     """Every reason this snapshot cannot be sent yet, in a fixed order; [] means it is ready."""
     return _messages(book,confirmations,token_present)
+
+
+def cover_key(book: Book) -> str | None:
+    """What the cover confirmation is about: the rating, title, annotation and cover of this snapshot; None when the
+    book asks no such confirmation or has no cover."""
+    if book.age_rating not in ADULT or book.cover is None:return None
+    parts=[book.age_rating,book.title,book.snapshot.publication.card.annotation,hashlib.sha256(book.cover).hexdigest()]
+    return hashlib.sha256(json.dumps(parts,ensure_ascii=False,separators=(',',':')).encode('utf-8')).hexdigest()
 
 
 def preflight(repo,story_id,confirmations,*,token_present: bool) -> list[str]:

@@ -41,6 +41,7 @@ class LibraryConnection(DomainModel):
 class PublishRequest(DomainModel):
     age_neutral_cover: bool = False
     not_erotica: bool = False
+    cover_key: str | None = None
 
 
 def _client_factory(request: Request):
@@ -93,7 +94,8 @@ def get_story_library(request: Request, story_id: str):
 
 @router.post('/api/stories/{story_id}/library')
 def publish_story(request: Request, story_id: str, body: PublishRequest):
-    confirmations = Confirmations(age_neutral_cover=body.age_neutral_cover, not_erotica=body.not_erotica)
+    confirmations = Confirmations(age_neutral_cover=body.age_neutral_cover, not_erotica=body.not_erotica,
+                                  cover_key=body.cover_key)
     try:
         return service.publish_story(request.app.state.repo, story_id, confirmations, client_factory=_client_factory(request))
     except service.PreflightFailed as error:

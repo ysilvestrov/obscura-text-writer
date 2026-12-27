@@ -10,7 +10,7 @@ from storygen.application.settings import AppSettings
 from storygen.storage import library_settings
 from storygen.web.app import create_app
 from tests.library.test_library_service import (COVER_CONFIRMATION, EROTICA_CONFIRMATION, PRIOR, REJECTED_TOKEN, STORED_TOKEN,
-                                        TOKEN, TOKEN_MISSING, TOKEN_NAME, Server, accepted, rate, ready, status)
+                                        TOKEN, TOKEN_MISSING, TOKEN_NAME, UNCONFIRMED, Server, accepted, rate, ready, status)
 
 
 @pytest.fixture
@@ -61,7 +61,7 @@ def test_story_state_has_no_token(client):
     response = client.get(f'/api/stories/{story_id}/library')
     assert (response.status_code, response.json()) == (200, {
         'connection': {'url': 'https://obscurabooks.com', 'token': STORED_TOKEN},
-        'published': None, 'age_rating': '0+', 'issues': []})
+        'published': None, 'age_rating': '0+', 'issues': [], 'cover_key': None, 'confirmed': UNCONFIRMED})
     assert TOKEN not in response.text
 
 
@@ -75,7 +75,7 @@ def test_publish_returns_the_state_with_the_book_address(client):
     response = client.post(f'/api/stories/{story_id}/library', json={})
     expected = {'url': 'https://obscurabooks.com/books/e1', 'published_at': '2026-12-16T10:00:00Z',
                 'updated_at': '2026-12-16T10:00:00Z', 'package_sha256': server.received_sha256(), 'age_rating': '0+',
-                'library_url': 'https://obscurabooks.com'}
+                'library_url': 'https://obscurabooks.com', 'confirmed': {'cover_key': None, 'not_erotica': False}}
     assert (response.status_code, response.json()['published']) == (200, expected)
     assert json.loads(library_settings.read_payload(client.app.state.repo, f'library:{story_id}')) == expected
     assert TOKEN not in response.text
@@ -90,8 +90,22 @@ def test_age_gate_answers_422_and_sends_nothing(client, sexual, body, issues):
     story_id, scenes = book(client)
     rate(client.app.state.repo, scenes[1], sexual)
     server = serve(client)
-    response = client.post(f'/api/stories/{story_id}/library', json=body)
+    seen = client.get(f'/api/stories/{story_id}/library').json()['cover_key']
+    response = client.post(f'/api/stories/{story_id}/library', json={**body, 'cover_key': seen})
     assert (response.status_code, response.json(), server.requests) == (422, {'issues': issues}, [])
+
+
+@pytest.mark.req('LIBRARY-PUBLISH')
+def test_confirmations_come_back_with_the_state(client):
+    story_id, scenes = book(client)
+    rate(client.app.state.repo, scenes[1], 2)
+    serve(client, accepted(201, '2026-12-16T10:00:00Z'))
+    seen = client.get(f'/api/stories/{story_id}/library').json()
+    published = client.post(f'/api/stories/{story_id}/library', json={
+        'age_neutral_cover': True, 'not_erotica': True, 'cover_key': seen['cover_key']})
+    again = client.get(f'/api/stories/{story_id}/library').json()
+    assert (seen['confirmed'], published.status_code, again['confirmed'], again['cover_key']) == (
+        UNCONFIRMED, 200, {'age_neutral_cover': True, 'not_erotica': True}, seen['cover_key'])
 
 
 def test_publish_without_a_token_answers_422(client, secret_store):
@@ -213,7 +227,7 @@ def test_bridge_still_reads_the_library_state(client):
     assert (connection.status_code, connection.json(), state.status_code, state.json()) == (
         200, {'url': 'https://obscurabooks.com', 'token': STORED_TOKEN},
         200, {'connection': {'url': 'https://obscurabooks.com', 'token': STORED_TOKEN},
-              'published': None, 'age_rating': '0+', 'issues': []})
+              'published': None, 'age_rating': '0+', 'issues': [], 'cover_key': None, 'confirmed': UNCONFIRMED})
 
 
 @pytest.mark.req('LIBRARY-PUBLISH')
@@ -229,7 +243,8 @@ def test_delete_of_a_book_the_export_cannot_capture_answers_its_state(client, mo
     response = client.delete(f'/api/stories/{story_id}/library')
     assert (response.status_code, response.json(), [request.method for request in server.requests]) == (
         200, {'connection': {'url': 'https://obscurabooks.com', 'token': STORED_TOKEN}, 'published': None,
-              'age_rating': None, 'issues': ['Сцену «Пролог» не вдалося прочитати']}, ['DELETE'])
+              'age_rating': None, 'issues': ['Сцену «Пролог» не вдалося прочитати'],
+              'cover_key': None, 'confirmed': UNCONFIRMED}, ['DELETE'])
     assert library_settings.read_payload(repo, f'library:{story_id}') is None
 
 

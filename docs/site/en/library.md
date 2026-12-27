@@ -25,7 +25,7 @@ The library takes the **saved** card, so press **Save card** first. Before publi
 - the story has scenes, and every scene has prose (unchecked or outdated prose is fine);
 - the token is set.
 
-Stories rated 16+ and 18+ also need checkboxes. For 16+ — **The cover and synopsis have no age restrictions**: every visitor of the site and search engines see them. For 18+ — also **The story is not devoted to erotica**: the library does not publish explicit erotica.
+Stories rated 16+ and 18+ also need checkboxes. For 16+ — **The title, cover and synopsis have no age restrictions**: every visitor of the site and search engines see them. For 18+ — also **The story is not devoted to erotica**: the library does not publish explicit erotica. After a successful publication Obscura remembers the checkboxes. Tick the first one again if the title, cover, synopsis or age rating changed, and the second one only if the rating changed.
 
 Press **Publish in the library**. After success the block shows "Published <date>, updated <date>" and the **Open the book page** link. To replace the book on the site with a new version, press **Update in the library**: the book address stays the same.
 

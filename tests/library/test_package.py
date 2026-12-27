@@ -2,6 +2,7 @@
 import hashlib
 import io
 import json
+from types import SimpleNamespace
 
 import pytest
 from PIL import Image
@@ -9,7 +10,7 @@ from PIL import Image
 from storygen.application.exports import export_story
 from storygen.domain import ContentRating, SceneCreate, StoryCreate
 from storygen.generation.dependencies import save_manual_prose
-from storygen.library.package import Confirmations, build_package, preflight
+from storygen.library.package import Confirmations, build_package, cover_key, preflight
 from storygen.publication.book import capture
 from storygen.publication_models import PublicationData
 from storygen.storage import series as series_store
@@ -192,7 +193,21 @@ def test_sixteen_plus_book_without_confirmations_needs_only_the_cover_confirmati
     scene = repo.get_scene(scenes[1].id)
     repo.update_scene_rating(scene.id, ContentRating(sexual=1, violence=0, themes=0), scene.revision)
     assert preflight(repo, story.id, Confirmations(), token_present=True) == [
-        'Підтвердьте, що обкладинка й анотація без вікових обмежень']
+        'Підтвердьте, що назва, обкладинка й анотація без вікових обмежень']
+
+
+@pytest.mark.req('LIBRARY-PUBLISH')
+@pytest.mark.parametrize('rating,cover,key', [
+    # Hashed outside the code: sha256 of ["18+","Маяк","Про море.","<sha256 of the cover bytes>"].
+    pytest.param('18+', b'cover', 'ce4b898446781c3990b6d9d34c0537b86263858f5bdee2807d878a18a91eec13', id='18'),
+    pytest.param('0+', b'cover', None, id='for-everyone'),
+    pytest.param(None, b'cover', None, id='unrated'),
+    pytest.param('18+', None, None, id='no-cover'),
+])
+def test_cover_key_is_a_fixed_fingerprint(rating, cover, key):
+    publication = SimpleNamespace(card=SimpleNamespace(annotation='Про море.'))
+    book = SimpleNamespace(age_rating=rating, title='Маяк', cover=cover, snapshot=SimpleNamespace(publication=publication))
+    assert cover_key(book) == key
 
 
 def test_scene_without_prose_is_named(tmp_path):
