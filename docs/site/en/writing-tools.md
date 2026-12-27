@@ -7,9 +7,11 @@ On the **Draft** tab, below the editor, there is a field for a general instructi
 **Rewrite from comments** saves your edits, checks readiness and starts one Scribe call. The result opens as a change review in which nothing is selected at first:
 
 1. Choose groups of changes and review the assembled text. **Select all changes** ticks every group at once; once everything is ticked it becomes **Clear all changes**. **Select punctuation changes** adds the changes that alter no letter or digit. Labels such as **Inside a commented range** describe where a change is, not whether the instruction was followed.
-2. Accepting all or some changes creates a new draft and clears the working instructions; the history keeps them. An empty selection rejects everything and keeps the notes.
 
-   You can change the selection after finishing, as long as you have not changed the draft or the comments: tick other groups, review the text and press **Finish review and apply selection** again. The new selection replaces the previous result. Clearing every box brings back the original draft and its comments. Materials made from the accepted draft become outdated.
+   If neither the old nor the new sentence suits you, press the **Your version** pencil, correct the text and press **Done**. Your sentence is applied together with the ticked changes. The same pencil opens it again, and **Back to the suggestion** removes it.
+2. Accepting all or some changes creates a new draft and clears the working instructions; the history keeps them. An empty selection without your own versions rejects everything and keeps the notes.
+
+   You can change the selection after finishing, as long as you have not changed the draft or the comments: tick other groups or correct your version, review the text and press **Finish review and apply selection** again. The new selection replaces the previous result. Clearing every box and removing your versions brings back the original draft and its comments. Materials made from the accepted draft become outdated.
 3. Then edit by hand, add new comments or run the usual [editing](revision.md).
 
 Comments and the general instruction belong to the text they were written for. When the draft is written again — by the model, by the chat or in Ghost Mode — it opens without them. If you restore the previous version of the text, they come back, as long as no changes or comments were saved in the new draft.
