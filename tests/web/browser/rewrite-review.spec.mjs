@@ -256,3 +256,29 @@ test('repeated activation during save queues only one rewrite',async({page,reque
   await expect(page.locator('#assisted-review .copyedit-item')).toHaveCount(2);
   expect(saves).toBe(1);expect(runs).toBe(1);
 });
+
+test('the author\'s own sentence is applied with the rewrite and stays editable',async({page,request})=>{
+  const fixture=await(await request.post('/test-fixture')).json();
+  await page.goto(`/stories/${fixture.story_id}`);await page.locator('#mode-tabs [data-mode="draft"]').click();await draftLoaded(page);
+  const prose=page.locator('.ProseMirror'),general=page.locator('#author-general');
+  await expect(general).toBeEnabled();await general.fill('Моя вказівка.');
+  await page.getByRole('button',{name:/Переписати за коментарями|Rewrite from comments/,exact:true}).click();
+  const review=page.locator('#assisted-review'),accept=review.locator('[data-review-accept]'),card=review.locator('.copyedit-variant');
+  const preview=/Preview edited text|Переглянути виправлений текст/;
+  await expect(review.locator('.copyedit-item')).toHaveCount(2);
+  await review.locator('.copyedit-item').first().locator('.copyedit-icon-button').first().click();
+  await card.locator('textarea').fill('Моє власне речення про вечір.');
+  await card.locator('.copyedit-variant-actions button').first().click();
+  await expect(card).toContainText('Моє власне речення про вечір.');await expect(accept).toBeDisabled();
+  await review.getByRole('button',{name:preview,exact:true}).click();await accept.click();
+  await expect(prose).toContainText('Моє власне речення про вечір.');await expect(general).toHaveValue('');
+  await page.reload();await page.locator('#mode-tabs [data-mode="draft"]').click();await draftLoaded(page);
+  await expect(card).toContainText('Моє власне речення про вечір.');await expect(accept).toBeDisabled();
+  await page.screenshot({path:test.info().outputPath('rewrite-variant.png'),fullPage:true});
+  await card.locator('.copyedit-icon-button').first().click();
+  await expect(card.locator('textarea')).toHaveValue('Моє власне речення про вечір.');
+  await card.locator('textarea').fill('Інше речення про вечір.');
+  await card.locator('.copyedit-variant-actions button').first().click();
+  await review.getByRole('button',{name:preview,exact:true}).click();await accept.click();
+  await expect(prose).toContainText('Інше речення про вечір.');await expect(prose).not.toContainText('Моє власне речення');
+});
