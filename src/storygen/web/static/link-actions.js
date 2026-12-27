@@ -152,12 +152,13 @@ export function sceneConsistency(materialStatus,sceneId,scenes=[],run=null,previ
     if(blocked)reason={text:blocked};
     else if(preview&&!preview.ready)reason={text:preview.reason};
     else if(preview&&preview.calls===0)reason=key('consistency.nothing_to_audit');
+    // Calls and their price are shown only when there are any; a malformed sum reads as an unknown price.
     let detail=null;
-    if(preview?.ready){
-      const usd=preview.cost?.total_usd;
-      detail=usd==null?key('consistency.audit_calls',{p0:preview.calls}):key('consistency.audit_cost',{p0:preview.calls,p1:dollarsUpper(Number(usd))});
+    if(preview?.ready&&Number.isInteger(preview.calls)&&preview.calls>0){
+      const total=preview.cost?.total_usd,usd=total==null||total===''?NaN:Number(total);
+      detail=Number.isFinite(usd)&&usd>=0?key('consistency.audit_cost',{p0:preview.calls,p1:dollarsUpper(usd)}):key('consistency.audit_calls',{p0:preview.calls});
     }
-    primary={action:'audit',label:'consistency.audit',detail,disabled:!preview||reason!==null,reason};
+    primary={action:'audit',label:'consistency.audit',detail,disabled:detail===null||reason!==null,reason};
   }
   return {view,pendingCount,total,rows,primary,resume:primary.action==='resume'};
 }

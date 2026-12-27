@@ -136,6 +136,7 @@ test('the main action is disabled with its reason',async({page,request})=>{
   await expect(page.locator('#scene-consistency li[data-link="prose"]')).toHaveAttribute('data-state','discrepancy');
   await expect(reason).toHaveText('Ревізору нема що перевіряти: вирішіть зв’язки вручну');
   await expect(button).toBeDisabled();
+  await expect(page.locator('#scene-consistency .consistency-cost')).toBeHidden();
   // I1: typing updates the main action in place; the rows are not rebuilt and the panel is not a live region.
   await expect(page.locator('#scene-consistency')).not.toHaveAttribute('aria-live',/.*/);
   const rowNode=await page.locator('#scene-consistency li[data-link="prose"]').elementHandle();
