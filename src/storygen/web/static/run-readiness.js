@@ -1,5 +1,6 @@
 import {t,msg,labelEntries,getLocale,uiText,uiAttr,uiHTML,diagnostic} from './i18n.js';
 import {needsKey} from './provider-key.js';
+import {callCount,moneyValue,callsNote,callsAndCostText} from './amounts.js';
 // WORKSPACE-TRANSITION (spec §2 п. 6, §4): actions whose request carries the current scene's id.
 export const SCENE_OPERATIONS=new Set(['brief','draft','memory','edit_loop','scene','remaining','audit','rebuild_memory','primary','evaluate']);
 // While the material loads every action waits; after a failed load only the actions on the current scene do.
@@ -34,12 +35,13 @@ export function auditConfirmationText(operation){
   const book=Number.isInteger(operation.invalid_scenes)||!!operation.links?.some(item=>item.scene_id);
   const auditor=operation.roles?.auditor,model=auditor?`${auditor.provider} / ${auditor.model}`:'—';
   const warnings=[...new Set([...(operation.warnings||[]),operation.warning].filter(Boolean))];
+  const note=callsNote(operation.calls),none=callCount(operation.calls)===0;
   const lines=[
     book?t('audit.confirm_scenes',{p0:operation.invalid_scenes??new Set(operation.links.map(item=>item.scene_id)).size})
       :operation.links?.length?t('audit.confirm_links',{p0:operation.links.map(item=>t('audit.link_'+item.link)).join(', ')}):'',
-    t('audit.confirm_calls',{p0:operation.calls,p1:model}),
-    costLine(operation.cost),
-    book?t('audit.book_bound'):t('audit.confirm_bound'),
+    note||t('audit.confirm_calls',{p0:operation.calls,p1:model}),
+    none?'':costLine(operation.cost),
+    none?'':book?t('audit.book_bound'):t('audit.confirm_bound'),
     warnings.length?t('m_82ee1cb44ed7')+warnings.join('\n'):'',
     t('audit.confirm_start')];
   return lines.filter(Boolean).join('\n');
@@ -68,8 +70,8 @@ function planConfirmationText(operation){
   const warnings=[...new Set([...(operation.warnings||[]),operation.warning].filter(Boolean))];
   const lines=[
     ...memoryRangeLines(operation.memory_range),
-    cost?.total_usd!=null?t('fact_run.ui.cost_bound',{p0:calls,p1:cost.total_usd}):cost?.reason?t('fact_run.ui.cost_unknown_reason',{p0:calls,p1:diagnostic(cost.reason)}):freeRun(cost,Object.values(operation.roles))?freeCallsText(calls):t('fact_run.ui.cost_unknown',{p0:calls}),
-    retries?t('run.confirm_retries',{p0:retries}):'',
+    callsAndCostText(calls,cost&&{...cost,typical_usd:null},freeRun(cost,Object.values(operation.roles))),
+    retries&&callCount(calls)?t('run.confirm_retries',{p0:retries}):'',
     ...Object.entries(operation.roles).map(([role,c])=>`${t('role.'+role)}: ${c.provider} / ${c.model}`),
     warnings.length?t('m_82ee1cb44ed7')+warnings.map(item=>diagnostic(item)).join('\n'):'',
     t('fact_run.ui.continue')];
@@ -78,11 +80,12 @@ function planConfirmationText(operation){
 // RUN-AUTO-RETRY: the automatic retries the server's `calls` bound already includes (a missing field means none). Only a
 // preview the author can confirm names them: a refused one may count its cost with a retry it reports as 0.
 export function autoRetries(operation){
-  return (operation?.ready||operation?.can_confirm)&&operation.auto_retries>0?operation.auto_retries:0;
+  return (operation?.ready||operation?.can_confirm)&&callCount(operation.auto_retries)||0;
 }
 // R-48: the summary line of the memory build dialog; with automatic retries its call count is an upper bound.
 export function memoryBuildSummary(count,number,preview){
-  const retries=autoRetries(preview);
+  const retries=autoRetries(preview),note=callsNote(preview.calls);
+  if(note)return t('memory_build.ui.summary_scenes',{p0:count,p1:number})+' · '+note.replace(/\.$/,'');
   return retries?t('memory_build.ui.summary_retries',{p0:count,p1:number,p2:preview.calls,p3:retries})
     :t('memory_build.ui.summary',{p0:count,p1:number,p2:preview.calls});
 }
@@ -90,7 +93,7 @@ export function memoryBuildSummary(count,number,preview){
 // refused before its calls are known has no `cost`, and then nothing is claimed about the price.
 export function costLine(cost){
   if(!cost)return '';
-  if(cost.total_usd!=null)return t('audit.cost_total',{p0:cost.total_usd});
+  if(cost.total_usd!=null)return moneyValue(cost.total_usd)===null?t('amounts.cost_unknown'):t('audit.cost_total',{p0:cost.total_usd});
   return cost.reason?t('audit.cost_unknown',{p0:diagnostic(cost.reason)}):t('run.cost_free');
 }
 // BUDGET-001-S06: a plan whose `cost` has neither a sum nor a reason calls no cloud model. The exception is a resume of a
@@ -99,13 +102,12 @@ export function costLine(cost){
 export function freeRun(cost,models){
   return !!cost&&cost.total_usd==null&&!cost.reason&&!models.some(model=>needsKey(model?.provider));
 }
-export const freeCallsText=calls=>t('run.confirm_calls',{p0:calls})+' '+t('run.cost_free');
 // «Continue after the accepted stage»: the server previews the stages behind it (`after_acceptance` of the run's readiness).
 // Without that preview, or with one that is refused, the question stands as it is and claims no price.
 export function continuationText(operation){
   const next=operation?.after_acceptance;
   if(next?.finished)return t('run.continue_last');
-  return [t('m_371741f40974'),next?.ready?costLine(next.cost):''].filter(Boolean).join('\n');
+  return [t('m_371741f40974'),next?.ready?(callCount(next.calls)===0?callsNote(0):costLine(next.cost)):''].filter(Boolean).join('\n');
 }
 export function confirmationText(operation){
   if(operation.roles?.auditor)return auditConfirmationText(operation);
@@ -117,13 +119,14 @@ export function confirmationText(operation){
   // EDITOR-CARRY: only the editor's preview names the scene the carry stopped at; the memory stage keeps its own consent.
   const consent=review&&operation.carry_blocked_scene?t('memory.confirm_editor',{p0:operation.carry_blocked_scene,p1:review.memory_scene_number,p2:review.changed_version_count,p3:review.changed_text_count})+'\n'+t('memory.confirm_editor_order')+'\n\n'
     :review?t('memory.confirm',{p0:review.memory_scene_number,p1:review.changed_version_count,p2:review.changed_text_count})+'\n\n'+(review.risk?t('memory.confirm_risk'):t('memory.confirm_identical'))+'\n\n':'';
+  const note=callsNote(operation.calls);
   // Information only (MEMORY-CONFIRM): the run never waits for the author's core confirmation.
   const lines=[
-    autoRetries(operation)?t('run.confirm_calls_retries',{p0:operation.calls,p1:autoRetries(operation)}):t('run.confirm_calls',{p0:operation.calls}),
+    note||(autoRetries(operation)?t('run.confirm_calls_retries',{p0:operation.calls,p1:autoRetries(operation)}):t('run.confirm_calls',{p0:operation.calls})),
     ...roles,
     warnings.length?t("m_82ee1cb44ed7")+warnings.map(diagnostic).join('\n'):'',
     operation.unconfirmed_core_scenes?t('memory.unconfirmed_core',{p0:operation.unconfirmed_core_scenes}):'',
-    costLine(operation.cost),
+    callCount(operation.calls)===0?'':costLine(operation.cost),
     operation.prose_approval?t('prose_approval.build'):'',  // VALID-LINKS-S16
     t('run.confirm_start')];
   return consent+lines.filter(Boolean).join('\n');

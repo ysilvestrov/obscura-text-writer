@@ -1,5 +1,6 @@
 import {t,uiText,diagnostic} from './i18n.js';
-import {operationReason,freeRun,freeCallsText} from './run-readiness.js';
+import {operationReason,freeRun} from './run-readiness.js';
+import {callsAndCostText} from './amounts.js';
 import {showDiagnostic} from './role-settings-link.js';
 // CONSISTENCY-FIX: the dialog «Виправити автоматично» of a link of the open scene. The preview writes nothing and calls no
 // model; a start sends the fingerprint of the preview shown and the findings the author left ticked. After any 409 the
@@ -24,9 +25,7 @@ export function fixLines(plan,link,{hasDraft=false}={}){
     say('link_fix.ui.prose_waits');
   }
   for(const warning of plan.warnings||[])lines.push(()=>diagnostic(warning));
-  if(freeRun(cost,[plan.model]))lines.push(()=>freeCallsText(plan.calls));
-  else if(cost.total_usd==null)lines.push(()=>cost.reason?t('fact_run.ui.cost_unknown_reason',{p0:plan.calls,p1:diagnostic(cost.reason)}):t('fact_run.ui.cost_unknown',{p0:plan.calls}));
-  else say('fact_run.ui.cost_bound',{p0:plan.calls,p1:cost.total_usd});
+  lines.push(()=>callsAndCostText(plan.calls,{...cost,typical_usd:null},freeRun(cost,[plan.model])));
   say('fact_run.ui.irreversible');
   return lines;
 }

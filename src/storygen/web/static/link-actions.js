@@ -3,6 +3,7 @@
 // a memory action launches the memory stage of the named scene through the usual preview and consent; rebuild launches
 // «Перебудувати пам’ять» from the scene; a carry action resumes or cancels the stalled carry run (MEMORY-CARRY).
 import {dollarsUpper} from "./run-summary.js";
+import {callCount,moneyValue} from "./amounts.js";
 
 const UNCHECKED={
   brief:{text:'link.brief_unchecked',approve:'link.approve_brief'},
@@ -154,9 +155,9 @@ export function sceneConsistency(materialStatus,sceneId,scenes=[],run=null,previ
     else if(preview&&preview.calls===0)reason=key('consistency.nothing_to_audit');
     // Calls and their price are shown only when there are any; a malformed sum reads as an unknown price.
     let detail=null;
-    if(preview?.ready&&Number.isInteger(preview.calls)&&preview.calls>0){
-      const total=preview.cost?.total_usd,usd=total==null||total===''?NaN:Number(total);
-      detail=Number.isFinite(usd)&&usd>=0?key('consistency.audit_cost',{p0:preview.calls,p1:dollarsUpper(usd)}):key('consistency.audit_calls',{p0:preview.calls});
+    if(preview?.ready&&callCount(preview.calls)){
+      const usd=moneyValue(preview.cost?.total_usd);
+      detail=usd!==null?key('consistency.audit_cost',{p0:preview.calls,p1:dollarsUpper(usd)}):key('consistency.audit_calls',{p0:preview.calls});
     }
     primary={action:'audit',label:'consistency.audit',detail,disabled:detail===null||reason!==null,reason};
   }
