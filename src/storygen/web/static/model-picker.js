@@ -1,4 +1,5 @@
 // Model catalog picker: pure logic for badges, filters and selectability, plus the DOM mount.
+import {moneyValue} from './amounts.js';
 import {t,uiText,uiAttr,getLocale} from './i18n.js';
 import {modelMetadataLabel} from './model-catalog.js';
 export const PRIVACY_RANK={unknown:-1,anonymized:0,private:1,tee:2};
@@ -70,9 +71,8 @@ export const preferredMode=(model,responseMode)=>model?.supports_schema===true&&
 export const schemaUnknown=(model,{responseMode}={})=>Boolean(model)&&schemaLocked(responseMode)&&(model.supports_schema===null||model.supports_schema===undefined);
 
 export function formatPrice(usd){
-  if(usd===null||usd===undefined||usd==='')return '—';
-  const value=Number(usd);
-  if(!Number.isFinite(value))return '—';
+  const value=moneyValue(usd);
+  if(value===null)return '—';
   // A tiny positive rate is not free: never round it down to "0".
   if(value>0&&value<0.01)return '<0.01';
   const digits=value<10?2:1;
@@ -81,7 +81,7 @@ export function formatPrice(usd){
 
 // Catalog picker mounted next to a real model input; manual IDs keep working and form code reads the input.
 const formatContext=n=>Number.isInteger(n)&&n>0?(n>=1e6?`${Number((n/1e6).toFixed(1))}M`:`${Math.round(n/1000)}K`):'—';
-const rate=(model,side)=>{const raw=model.tariff?.[`${side}_per_million`],value=Number(raw);return raw===null||raw===undefined||raw===''||!Number.isFinite(value)?null:value};
+const rate=(model,side)=>moneyValue(model.tariff?.[`${side}_per_million`]);
 const SORT_KEYS={name:m=>String(m.name||m.id).toLowerCase(),context:m=>Number.isInteger(m.context_tokens)?m.context_tokens:null,input:m=>rate(m,'input'),output:m=>rate(m,'output')};
 const COLUMNS=[['name','models.col_model'],[null,'models.col_badges'],['context','models.col_context'],['input','models.col_input'],['output','models.col_output']];
 let pickerCount=0;

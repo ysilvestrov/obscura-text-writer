@@ -2,6 +2,7 @@
 import {t,getLocale} from './i18n.js';
 import {usd} from './budget-format.js';
 import {ROLE_LABEL_KEYS} from './roles.js';
+import {callCount,moneyValue} from './amounts.js';
 
 const ROLE_KEYS={...ROLE_LABEL_KEYS,evaluator:'budget_history.role.evaluator'};
 const RESULT_KEYS={completed:'budget_history.result.completed',failed:'budget_history.result.failed',cancelled:'budget_history.result.cancelled',interrupted:'budget_history.result.interrupted',
@@ -32,16 +33,22 @@ export function actualText(call){
   return call.manual?t('budget_history.actual.manual',{p0:usd(call.actual_nanos)}):usd(call.actual_nanos);
 }
 // The real cost over the estimate; null when either is missing or the estimate is zero.
-const ratio=call=>call.actual_nanos===null||!call.estimated_nanos?null:call.actual_nanos/call.estimated_nanos;
+const ratio=call=>moneyValue(call.actual_nanos)===null||!moneyValue(call.estimated_nanos)?null:call.actual_nanos/call.estimated_nanos;
 const decimal=(value,digits,least=0)=>value.toLocaleString(language(),{maximumFractionDigits:digits,minimumFractionDigits:least,useGrouping:false});
 export function ratioText(call){const value=ratio(call);return value===null?NONE:'×'+decimal(value,1,1)}
 export function sceneText(row){
   if(!row.scene_id)return t('budget_history.whole_book');
   return row.trashed?t('budget_history.trashed',{p0:row.title}):`${row.number}. ${row.title}`;
 }
-export const countText=(count,nanos)=>count?`${count} · ${usd(nanos)}`:'0';
+export const callsText=count=>String(callCount(count)??NONE);
+export const countText=(count,nanos)=>callCount(count)?`${count} · ${usd(nanos)}`:callsText(count);
+// The total of a column; one malformed value makes it malformed too (NaN), never a smaller sum.
+export function columnTotal(rows,name){
+  const valid=name.endsWith('_nanos')?moneyValue:callCount;
+  return rows.reduce((sum,row)=>sum+(valid(row[name]??0)??NaN),0);
+}
 export function estimatedSceneText(row){
-  return row.estimated_missing?t('budget_history.estimated_missing',{p0:usd(row.estimated_nanos),p1:row.estimated_missing}):usd(row.estimated_nanos);
+  return callCount(row.estimated_missing)?t('budget_history.estimated_missing',{p0:usd(row.estimated_nanos),p1:row.estimated_missing}):usd(row.estimated_nanos);
 }
 export const timeText=value=>new Date(value).toLocaleString(language(),{dateStyle:'short',timeStyle:'short'});
 
@@ -55,7 +62,7 @@ const COLUMNS=['time','scene','call','role','model','estimated_usd','actual_usd'
 // formula: a scene starts with its number or a fixed word, a model with its provider.
 export function historyTsv({scenes,calls}){
   const rows=new Map(scenes.map(row=>[row.scene_id,row]));
-  const amount=nanos=>nanos===null?'':decimal(nanos/1e9,6),plain=value=>value===null?'':String(value);
+  const amount=nanos=>moneyValue(nanos)===null?'':decimal(nanos/1e9,6),plain=value=>value===null?'':String(value);
   const lines=calls.map(call=>[copiedTime(call.sent_at),sceneText(rows.get(call.scene_id)),stageText(call.stage),roleText(call.role),modelText(call),
     amount(call.estimated_nanos),amount(call.actual_nanos),amount(call.unconfirmed_nanos),ratio(call)===null?'':decimal(ratio(call),1,1),
     resultText({...call,repeated:false}),t(call.repeated?'budget_history.yes':'budget_history.no'),plain(call.input_tokens),plain(call.output_tokens)]);

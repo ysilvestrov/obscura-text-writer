@@ -1,5 +1,6 @@
 import {t,msg,labelEntries,getLocale,uiText,uiAttr,uiHTML} from './i18n.js';
-export const usd=n=>n==null?t("m_c50d8ea8a872"):'$'+(n/1e9).toLocaleString(getLocale()==='en'?'en-US':'uk-UA',{maximumFractionDigits:6});
+import {moneyValue} from './amounts.js';
+export const usd=n=>n==null?t("m_c50d8ea8a872"):moneyValue(n)===null?'$—':'$'+(n/1e9).toLocaleString(getLocale()==='en'?'en-US':'uk-UA',{maximumFractionDigits:6});
 
 export function lastCallText(call){
   if(!call)return t("m_da9e24b6ee8d");
