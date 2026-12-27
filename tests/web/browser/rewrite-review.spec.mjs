@@ -292,7 +292,7 @@ const openRewrite=async(page,request)=>{
   page.on('request',r=>{
     if(r.method()!=='POST')return;
     if(/\/rewrites\/[^/]+\/apply$/.test(r.url()))applies.push(r.postDataJSON());
-    if(r.url().endsWith('/api/runs')&&r.postDataJSON().mode==='edit_loop')loops.push(r.postDataJSON());
+    if(r.url().endsWith('/api/runs')&&r.postDataJSON().request.mode==='edit_loop')loops.push(r.postDataJSON().request);
   });
   const rewrite=page.getByRole('button',{name:/Переписати за коментарями|Rewrite from comments/,exact:true});
   const review=page.locator('#assisted-review'),primary=page.locator('#workspace-primary');
@@ -334,9 +334,9 @@ test('Edit after a previewed empty selection rejects the rewrite and edits the o
 test('a run that could not start keeps the accepted draft, another selection is accepted by the next press',async({page,request})=>{
   const {applies,loops,rewrite,review,primary,preview,head}=await openRewrite(page,request);
   await rewrite.click();await expect(review.locator('.copyedit-item')).toHaveCount(2);const before=await head();
-  await page.route('**/api/runs',route=>route.request().method()==='POST'?route.fulfill({status:422,json:{detail:'Черга не приймає запуск'}}):route.continue());
+  await page.route('**/api/runs',route=>route.request().method()==='POST'?route.fulfill({status:422,json:{detail:'The queue refused the run'}}):route.continue());
   await review.locator('input[type=checkbox]').first().check();await preview.click();await expect(primary).toBeEnabled();await primary.click();
-  await expect(page.locator('#notice .notice-message')).toHaveText('Черга не приймає запуск');
+  await expect(page.locator('#notice .notice-message')).toHaveText('The queue refused the run');
   const first=await head();expect(first).not.toBe(before);
   await expect(primary).toBeEnabled();await expect(primary).toHaveAttribute('aria-label',/^(Редагувати|Edit)/);
   await expect(review.locator('input:checked')).toHaveCount(1);
@@ -362,4 +362,16 @@ test('both buttons wait while the rewrite runs and say why',async({page,request}
   await expect(review.locator('.copyedit-item')).toHaveCount(2);
   await expect(page.locator('#rewrite-hint')).toHaveText(/Спершу прийміть або відхиліть|Accept or reject/);await expect(rewrite).toBeDisabled();
   await expect(primary).toBeDisabled();
+});
+
+test('a page refresh in the middle of the launch does not refuse the run',async({page,request})=>{
+  // The state of a decided run is read late and refreshes the story while «Редагувати» asks for the readiness.
+  const {loops,primary}=await openRewrite(page,request);
+  await page.locator('#author-general').fill('');
+  await page.reload();await draftLoaded(page);await expect(primary).toBeEnabled();
+  await page.route('**/readiness?*operation=edit_loop*',async route=>{
+    await page.evaluate(()=>document.dispatchEvent(new CustomEvent('story-refreshed')));await route.continue();
+  },{times:1});
+  await primary.click();
+  await expect.poll(()=>loops.length).toBe(1);
 });
