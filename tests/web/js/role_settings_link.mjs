@@ -41,4 +41,10 @@ await setLocale('uk');assert.equal(status.textContent,'Матеріал не з�
 // The English server text links too (the API may already have translated it).
 const hint=element('p');assert.ok(showDiagnostic(hint,'Set up the Archivist model','story-1',document));
 assert.equal(hint.children[0].href,'/stories/story-1/settings?role=memory');
+
+// LITERARY-EDITOR-S08: the error of a review stopped by reasoning leads to the literary editor's form, in both locales.
+const stopped=element('p'),answerLimit=showDiagnostic(stopped,catalog.uk['literary.server.reasoning_limit'],'story-1',document);
+assert.equal(answerLimit.href,'/stories/story-1/settings?role=literary');
+assert.equal(answerLimit.textContent,catalog.uk['literary.server.reasoning_limit']);
+await setLocale('en');assert.equal(answerLimit.textContent,catalog.en['literary.server.reasoning_limit']);
 console.log('Role settings links passed');

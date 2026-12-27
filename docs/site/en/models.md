@@ -70,7 +70,7 @@ A role with the OpenRouter provider has a **Reasoning** field in its form. Until
 
 - **Model default** — Obscura sends nothing, and the model behaves as usual.
 - **Off** — reasoning is turned off. Once the list is loaded, this choice is missing when the model's reasoning is mandatory.
-- **minimal … max** — the reasoning level. If the model does not accept the chosen one, the run stops with a provider error.
+- **minimal … max** — the reasoning level. Once the list is loaded, only the levels the model accepts are shown.
 
 A chosen or saved value the model does not accept is marked "not supported by the model": pick another one. Reasoning that is off or lower leaves more of the limit for text, but it can affect the role's quality. The `setup-models` skill sets reasoning on its own only for the Copyeditor, and says so. The separate Scribe model for scenes 0-1 has no such field and runs with its model's default reasoning.
 

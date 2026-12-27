@@ -516,10 +516,10 @@ def test_reasoning_that_spends_the_answer_stops_the_book_at_its_scene(tmp_path):
 
 
 @pytest.mark.req('LITERARY-EDITOR')
-@pytest.mark.parametrize('answers, options', [
-    pytest.param([NO_NOTES] * 3, {'overview': True}, id='the overview'),
-    pytest.param([], {'reading': 'book'}, id='the whole book')])
-def test_reasoning_that_spends_the_answer_about_the_book_stops_the_run(tmp_path, answers, options):
+@pytest.mark.parametrize('answers, options, calls', [
+    pytest.param([NO_NOTES] * 3, {'overview': True}, 4, id='the overview'),
+    pytest.param([], {'reading': 'book'}, 1, id='the whole book')])
+def test_reasoning_that_spends_the_answer_about_the_book_stops_the_run(tmp_path, answers, options, calls):
     repo, story, _ = library(tmp_path, *THREE)
     run, gateway, _ = run_book(repo, story, *answers, Thinking(8000), **options)
-    assert (run.state, run.error, run.checkpoint['pending'], len(gateway.contexts)) == ('failed', REASONING_LIMIT, ['book'], len(answers) + 1)
+    assert (run.state, run.error, run.checkpoint['pending'], len(gateway.contexts)) == ('failed', REASONING_LIMIT, ['book'], calls)

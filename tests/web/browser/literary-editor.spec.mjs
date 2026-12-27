@@ -202,3 +202,19 @@ test('a run stopped by reasoning links to the role, and repeating the stage fini
   await expect(page.locator('#run-status .literary-result')).toContainText('Зауваг у чернетці: 2.');
   await expect(link).toHaveCount(0);
 });
+
+test('another error and a warning of a run stay plain text in its card',async({page,request})=>{
+  const fixture=await seed(request,'?thinking=true');
+  // The same stopped run, with another error and with the role text as a warning.
+  await page.route(/\/api\/runs\/[^/?]+$/,async route=>{
+    const response=await route.fetch(),data=await response.json();
+    await route.fulfill({response,json:{...data,run:{...data.run,error:'Матеріал не знайдено',warning:'Налаштуйте модель Белетриста'}}});
+  });
+  await openScene(page,fixture,'prose');
+  const dialog=await openDialog(page);
+  await withoutOverview(dialog);
+  await dialog.locator('#literary-run-submit').click();
+  await expect(page.locator('#run-status p.run-detail')).toHaveText(['Матеріал не знайдено','Налаштуйте модель Белетриста']);
+  await expect(page.locator('#run-status a.role-settings-link')).toHaveCount(0);
+  await page.unrouteAll({behavior:'ignoreErrors'});  // a poll of the run may still be in the route when the page closes
+});

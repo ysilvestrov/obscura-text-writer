@@ -46,7 +46,7 @@ test('openrouter reasoning choices follow the loaded catalog and save',async({pa
   const picker=form.locator('.model-picker').first();
   await picker.locator('tbody tr[data-model-id="z-ai/glm-5.3-flash"]').click();
   await expect.poll(values).toEqual(['','low','high','max','medium']);
-  await expect(select.locator('option:checked')).toHaveAttribute('data-unsupported','true');
+  await expect(select.locator('option:checked')).toHaveText('medium — not supported by the model');
   await select.selectOption('low');
   await picker.locator('tbody tr[data-model-id="qwen/qwen3.7-plus"]').click();
   await expect.poll(values).toEqual(['','none','low']);

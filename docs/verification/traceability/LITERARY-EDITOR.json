@@ -183,6 +183,7 @@
         "tests/generation/test_literary_run.py::test_a_resume_after_reasoning_asks_the_scene_with_the_role_of_now",
         "tests/generation/test_literary_run.py::test_reasoning_that_spends_the_retry_stops_the_run_too",
         "tests/generation/test_literary_run.py::test_a_cancel_during_an_answer_cut_by_reasoning_closes_the_run",
+        "tests/generation/test_literary_run.py::test_a_pause_during_an_answer_cut_by_reasoning_shows_why_the_run_stopped",
         "tests/generation/test_literary_run.py::test_reasoning_changed_in_the_queue_waits_for_a_new_consent",
         "tests/generation/test_literary_book_run.py::test_reasoning_that_spends_the_answer_stops_the_book_at_its_scene",
         "tests/generation/test_literary_book_run.py::test_reasoning_that_spends_the_answer_about_the_book_stops_the_run",
