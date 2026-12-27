@@ -180,3 +180,41 @@ test('the dialog says whether the editor reads the earlier books of the series',
     await expect(dialog.locator('#literary-run-lines')).not.toContainText(absent);
   }
 });
+
+test('a run stopped by reasoning links to the role, and repeating the stage finishes the review',async({page,request})=>{
+  const fixture=await seed(request,'?thinking=true');
+  await openScene(page,fixture,'prose');
+  const dialog=await openDialog(page);
+  await withoutOverview(dialog);
+  await dialog.locator('#literary-run-submit').click();
+  const link=page.locator('#run-status a.role-settings-link');
+  await expect(link).toContainText('витратила ліміт відповіді на міркування');
+  await expect(link).toHaveAttribute('href',`/stories/${fixture.story_id}/settings?role=literary`);
+  await link.click();
+  await expect(page.locator('form[data-role="literary"]')).toBeVisible();
+  // The author changes the role, comes back and repeats the stage.
+  const url=`/api/stories/${fixture.story_id}/settings`,before=await(await request.get(url)).json(),role=before.roles.literary;
+  const put=await request.put(url,{data:{expected_revision:before.story.revision,role:'literary',settings:{...role,provider:{...role.provider,model:'synthetic-literary'}}}});
+  expect(put.ok(),await put.text()).toBe(true);
+  await openScene(page,fixture,'prose');
+  await page.getByRole('button',{name:'Повторити перерваний етап'}).click();
+  await page.getByRole('button',{name:'Підтвердити'}).click();
+  await expect(page.locator('#run-status .literary-result')).toContainText('Зауваг у чернетці: 2.');
+  await expect(link).toHaveCount(0);
+});
+
+test('another error and a warning of a run stay plain text in its card',async({page,request})=>{
+  const fixture=await seed(request,'?thinking=true');
+  // The same stopped run, with another error and with the role text as a warning.
+  await page.route(/\/api\/runs\/[^/?]+$/,async route=>{
+    const response=await route.fetch(),data=await response.json();
+    await route.fulfill({response,json:{...data,run:{...data.run,error:'Матеріал не знайдено',warning:'Налаштуйте модель Белетриста'}}});
+  });
+  await openScene(page,fixture,'prose');
+  const dialog=await openDialog(page);
+  await withoutOverview(dialog);
+  await dialog.locator('#literary-run-submit').click();
+  await expect(page.locator('#run-status p.run-detail')).toHaveText(['Матеріал не знайдено','Налаштуйте модель Белетриста']);
+  await expect(page.locator('#run-status a.role-settings-link')).toHaveCount(0);
+  await page.unrouteAll({behavior:'ignoreErrors'});  // a poll of the run may still be in the route when the page closes
+});

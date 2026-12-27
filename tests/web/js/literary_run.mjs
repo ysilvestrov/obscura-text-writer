@@ -19,7 +19,7 @@ const plan={ready:true,reason:null,skipped:[],calls:2,model:{provider:'openroute
   scenes:[{scene_id:'s2',source:'prose',dropped:2}]};
 const draftPlan={...plan,versions:{s2:'v2'},scenes:[{scene_id:'s2',source:'draft',dropped:0}]};
 const texts=(value,hasDraft=false,scenes=[])=>previewLines(value,{hasDraft,scenes}).map(line=>line());
-const RETRY='Якщо відповідь моделі непридатна, запит буде надіслано ще раз; межа це враховує.';
+const RETRY='Якщо відповідь моделі непридатна, запит буде надіслано ще раз; межа це враховує. Якщо ліміт відповіді з’їло міркування моделі, запуск зупиниться без повтору.';
 const WAIT='Не редагуйте цю сцену, доки триває перевірка: якщо зберегти правки раніше, зауваги не запишуться, а після неї незбережений текст доведеться скопіювати й відкрити чернетку знову.';
 
 // The preview: the model, what is read, what does not fit, what is written and the price.
@@ -69,7 +69,7 @@ setLocale('en');
 assert.equal(summary([written])[0].lines[0],'Notes in the draft: 3.');
 assert.equal(summary([{scene_id:'s2',skipped:'Сцену змінено під час перевірки'}])[0].lines[0],'The scene was not reviewed: The scene changed during the review');
 assert.equal(texts(plan)[1],'The prose of the scene will be read.');
-assert.equal(texts(plan).at(-2),"If the model's answer cannot be used, it is asked once more; the bound includes that.");
+assert.equal(texts(plan).at(-2),"If the model's answer cannot be used, it is asked once more; the bound includes that. If the model's reasoning used up the answer limit, the run stops without a retry.");
 assert.deepEqual(summary(twice).map(item=>item.lines),[['The scene was not reviewed, and the retry failed too: The model got stuck emitting whitespace in a structured response (more than 1024 in a row); the stream was stopped and partial text was saved. The prompt probably does not describe a required JSON schema field.'],
   ['The whole book was not read, and the retry failed too: '+diagnostic('Модель не дала відповіді')]]);
 for(const text of ['Модель не дала відповіді','Відповідь Літературного редактора не відповідає схемі','Відповідь Літературного редактора обірвано: вичерпано ліміт виводу'])assert.doesNotMatch(diagnostic(text),/[а-яіїєґ]/i);

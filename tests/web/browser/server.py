@@ -29,6 +29,10 @@ def forbidden_gateway(*args, **kwargs):
                     'genres':['short_story'],'keywords':['маяк']},ensure_ascii=False))
                 yield GenerationEvent(type='terminal',finish_reason='stop')
                 return
+            if context.stage=='literary' and context.settings.provider.model=='synthetic-thinking':
+                # LITERARY-EDITOR-S08: reasoning took the whole answer limit and left no text.
+                yield GenerationEvent(type='terminal',finish_reason='length',usage={'completion_tokens':8000,'completion_tokens_details':{'reasoning_tokens':8000}})
+                return
             if context.stage=='literary' and context.settings.provider.model=='synthetic-literary':
                 # LITERARY-EDITOR: the same two notes on every review of the second scene (neutral text).
                 import json
@@ -1034,15 +1038,16 @@ def main():
             return dict(story_id=story.id,scene_id=scene.id,brief_id=ref.id)
 
         @app.post('/test-literary')
-        def literary_fixture(series: bool = False, tight: bool = False):
+        def literary_fixture(series: bool = False, tight: bool = False, thinking: bool = False):
             """LITERARY-EDITOR: two scenes with prose and a local literary editor (neutral text, no budget).
             `series`: the book is number 2 of a series and has the start snapshot of its finished book 1.
-            `tight`: the limit of the role has room for both scenes and not for the records of book 1."""
+            `tight`: the limit of the role has room for both scenes and not for the records of book 1.
+            `thinking`: the model spends the whole answer limit on reasoning."""
             from storygen.authoring.blueprints import save_role_settings
             from storygen.generation.dependencies import save_manual_prose
             from storygen.providers.models import RoleSettings,ProviderSettings
             story=rated_story('Маяк і човен')
-            save_role_settings(repo,story.id,'literary',RoleSettings(provider=ProviderSettings(model='synthetic-literary')),repo.get_story(story.id).revision)
+            save_role_settings(repo,story.id,'literary',RoleSettings(provider=ProviderSettings(model='synthetic-thinking' if thinking else 'synthetic-literary')),repo.get_story(story.id).revision)
             ids=[]
             for title,text in (('Ранок','Світло лягло на воду. Човен стояв біля пірса.'),
                                ('Вечір','Світло лягло на воду. Олена запалила лампу, бо було темно.')):

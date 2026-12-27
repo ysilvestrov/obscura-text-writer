@@ -66,13 +66,13 @@ When you change the model and the catalog confirms it supports JSON Schema, the 
 
 Some OpenRouter models (Qwen and GLM among them) "think" first and only then write the answer. The reasoning counts toward the role's output limit and is paid for. If the model spends the whole limit on it, there is no text, and the stage stops with an "Output limit exhausted" error.
 
-A role with the OpenRouter provider has a **Reasoning** field in its form. The choices come from the model list, so press **Get model list** first and pick the model:
+A role with the OpenRouter provider has a **Reasoning** field in its form. Until you press **Get model list**, every choice is shown, though the model may not support each of them. Once the list is loaded, only the ones it accepts are left:
 
 - **Model default** — Obscura sends nothing, and the model behaves as usual.
-- **Off** — reasoning is turned off. This choice is missing when the model's reasoning is mandatory.
-- **minimal … max** — the reasoning level; only the levels the model accepts are shown.
+- **Off** — reasoning is turned off. Once the list is loaded, this choice is missing when the model's reasoning is mandatory.
+- **minimal … max** — the reasoning level. Once the list is loaded, only the levels the model accepts are shown.
 
-A saved value the chosen model does not accept is marked "not supported by the model": pick another one. Reasoning that is off or lower leaves more of the limit for text, but it can affect the role's quality. The `setup-models` skill sets reasoning on its own only for the Copyeditor, and says so. The separate Scribe model for scenes 0-1 has no such field and runs with its model's default reasoning.
+A chosen or saved value the model does not accept is marked "not supported by the model": pick another one. Reasoning that is off or lower leaves more of the limit for text, but it can affect the role's quality. The `setup-models` skill sets reasoning on its own only for the Copyeditor, and says so. The separate Scribe model for scenes 0-1 has no such field and runs with its model's default reasoning.
 
 ### Anthropic and OpenAI
 

@@ -14,7 +14,7 @@ PLAN_CHANGED = 'План літературного редагування зм�
 RUNNING = 'Літературне редагування вже виконується'
 DONE = 'Літературне редагування завершено; запустіть нове'
 SCENE_CHANGED = 'Текст змінено після перегляду; запустіть перевірку знову'
-MODEL_CHANGED = 'Модель або ліміт Літературного редактора змінено після вашої згоди; відновіть запуск, щоб погодити нові'
+MODEL_CHANGED = 'Модель, ліміт або reasoning Літературного редактора змінено після вашої згоди; відновіть запуск, щоб погодити нові'
 SERIES_CHANGED = 'Знімок серії змінено після вашої згоди; відновіть запуск, щоб погодити новий'
 BIBLE = 'Книгу світу Літературний редактор не перевіряє'
 NOTHING = 'У творі немає сцен, які можна перевірити'
@@ -176,11 +176,13 @@ def readiness(repo, request, view=None, checkpoint=None) -> dict:
 
 
 def executor_of(settings) -> list | None:
-    """What the author agrees to pay for: the model and the limits its price depends on; None without a model."""
+    """What the author agrees to pay for: the model, the limits its price depends on and its reasoning; None without a model."""
     if settings is None:
         return None
     provider = settings.provider
-    return [provider.provider, provider.base_url, provider.model, settings.max_output_tokens, settings.context_tokens, settings.max_input_chars]
+    return [provider.provider, provider.base_url, provider.model, settings.max_output_tokens, settings.context_tokens, settings.max_input_chars,
+            [provider.openrouter_reasoning_effort, provider.venice_reasoning_effort, provider.venice_disable_thinking,
+             provider.openai_reasoning_effort, provider.anthropic_effort, provider.local_disable_thinking]]
 
 
 def executor_now(repo, request) -> list | None:

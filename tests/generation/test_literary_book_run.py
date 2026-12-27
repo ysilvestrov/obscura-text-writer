@@ -9,7 +9,7 @@ from storygen.domain import RevisionConflict
 from storygen.generation.context import ContextOverflow
 from storygen.generation.literary_context import build_book_context
 from storygen.generation.literary_material import NO_TEXT, PENDING
-from storygen.generation.literary_output import SCHEMA_MISMATCH
+from storygen.generation.literary_output import REASONING_LIMIT, SCHEMA_MISMATCH
 from storygen.generation.literary_plan import BOOK_ADVICE, NOTHING, PLAN_CHANGED, MODEL_CHANGED, SCENE_CHANGED, literary_plan
 from storygen.generation.worker import RunCoordinator
 from storygen.providers.models import LITERARY_READING_ONLY
@@ -21,7 +21,7 @@ from tests.generation.test_extract_run import Crash
 from tests.generation.test_literary_book import left, review
 from tests.generation.test_literary_context import Gateway, book, draft, proposal, prose, role
 from tests.generation.test_literary_run import NOTHING as NO_NOTES
-from tests.generation.test_literary_run import CUT, Down, Runaway, Script, cloud
+from tests.generation.test_literary_run import CUT, Down, Runaway, Script, Thinking, cloud
 from tests.generation.test_literary_review import mine, save
 
 THREE = ('Кіт спав.', 'Дощ ішов.', 'Лампа горіла.')
@@ -500,3 +500,26 @@ def test_a_plan_of_the_book_changes_with_the_comments_of_its_scenes(tmp_path, op
     save(repo, scenes[0].id, drop=[repo.get_comment_set(scenes[0].id).comments[0].id])
     after = plan_of(repo, story, **options)
     assert (after['versions'] == before['versions'], after['plan_fingerprint'] == before['plan_fingerprint']) == (True, False)
+
+
+@pytest.mark.req('LITERARY-EDITOR')
+def test_reasoning_that_spends_the_answer_stops_the_book_at_its_scene(tmp_path):
+    repo, story, scenes = library(tmp_path, *THREE)
+    first = answer(('Зайве', (1, 'Кіт спав')))
+    run, gateway, worker = run_book(repo, story, first, Thinking(8000), *[NO_NOTES] * 2)
+    assert (run.state, run.error, len(gateway.contexts)) == ('failed', REASONING_LIMIT, 2)
+    assert run.checkpoint['pending'] == [scenes[1].id, scenes[2].id]
+    assert [comment.anchor.source_quote for comment in repo.get_comment_set(scenes[0].id).comments] == ['Кіт спав']
+    worker.resume(run.id)
+    run = drive(worker, run.id)
+    assert (run.state, [line['scene_id'] for line in run.checkpoint['results']]) == ('completed', [scene.id for scene in scenes])
+
+
+@pytest.mark.req('LITERARY-EDITOR')
+@pytest.mark.parametrize('answers, options, calls', [
+    pytest.param([NO_NOTES] * 3, {'overview': True}, 4, id='the overview'),
+    pytest.param([], {'reading': 'book'}, 1, id='the whole book')])
+def test_reasoning_that_spends_the_answer_about_the_book_stops_the_run(tmp_path, answers, options, calls):
+    repo, story, _ = library(tmp_path, *THREE)
+    run, gateway, _ = run_book(repo, story, *answers, Thinking(8000), **options)
+    assert (run.state, run.error, run.checkpoint['pending'], len(gateway.contexts)) == ('failed', REASONING_LIMIT, ['book'], calls)

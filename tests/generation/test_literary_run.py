@@ -10,7 +10,7 @@ from storygen.characters.extract_plan import NO_BUDGET_LIMIT
 from storygen.domain import RevisionConflict
 from storygen.generation.audit_cost import NO_PRICE
 from storygen.generation.literary_material import NO_TEXT, PENDING
-from storygen.generation.literary_output import SCHEMA_MISMATCH
+from storygen.generation.literary_output import REASONING_LIMIT, SCHEMA_MISMATCH
 from storygen.generation.literary_plan import DONE, MODEL_CHANGED, PLAN_CHANGED, RUNNING, SCENE_CHANGED, literary_plan
 from storygen.generation.literary_review import CHANGED
 from storygen.generation.literary_settings import NO_ROLE
@@ -67,6 +67,26 @@ class Runaway:
 
     def stream(self, context, cancel):
         yield GenerationEvent(type='error', message=whitespace_runaway_message(), failure={'category': 'degenerate_output', 'message': ''})
+
+
+class Silent:
+    """A cut answer of a provider that reports no split of the output."""
+
+    def stream(self, context, cancel):
+        yield GenerationEvent(type='delta', text=CUT)
+        yield GenerationEvent(type='terminal', finish_reason='length', usage={'completion_tokens': 8000})
+
+
+class Thinking:
+    """An answer cut at the output limit, with what the provider reported about it."""
+
+    def __init__(self, reasoning, text=''):
+        self.text = text
+        self.usage = {'completion_tokens': 8000, 'completion_tokens_details': {'reasoning_tokens': reasoning}}
+
+    def stream(self, context, cancel):
+        yield GenerationEvent(type='delta', text=self.text)
+        yield GenerationEvent(type='terminal', finish_reason='length', usage=self.usage)
 
 
 CUT = '{"notes":['
@@ -426,3 +446,82 @@ def test_a_model_changed_in_the_queue_waits_for_a_new_consent(tmp_path, changed)
     assert (stopped.state, stopped.error, gateway.contexts) == ('failed', MODEL_CHANGED, [])
     worker.resume(run.id)  # the resume shows the model of now and asks for the consent
     assert (drive(worker, run.id).state, len(gateway.contexts), quotes(repo, scenes[1])) == ('completed', 1, ['Кіт спав'])
+
+
+@pytest.mark.req('LITERARY-EDITOR')
+@pytest.mark.parametrize('gateway', [
+    pytest.param(Thinking(8000), id='all of it'),
+    pytest.param(Thinking(4000, text=CUT), id='exactly half')])
+def test_an_answer_cut_by_reasoning_stops_the_run_without_a_retry(tmp_path, gateway):
+    repo, story, scenes = story_of(tmp_path)
+    worker, run = start(repo, story, scenes[1], script := Script(gateway))
+    run = drive(worker, run.id)
+    assert (run.state, run.error, len(script.contexts), quotes(repo, scenes[1])) == ('failed', REASONING_LIMIT, 1, None)
+    assert (run.checkpoint['pending'], run.checkpoint['results'], run.checkpoint['retried']) == ([scenes[1].id], [], False)
+
+
+@pytest.mark.req('LITERARY-EDITOR')
+@pytest.mark.parametrize('gateway', [
+    pytest.param(Thinking(3999, text='{"notes":['), id='less than half'),
+    pytest.param(Thinking(0, text='{"notes":['), id='none'),
+    pytest.param(Thinking(None, text='{"notes":['), id='null'),
+    pytest.param(Silent(), id='not reported')])
+def test_an_answer_cut_by_its_own_length_is_asked_once_more(tmp_path, gateway):
+    repo, story, scenes = story_of(tmp_path)
+    worker, run = start(repo, story, scenes[1], script := Script(gateway, Gateway(answer())))
+    assert (drive(worker, run.id).state, len(script.contexts), quotes(repo, scenes[1])) == ('completed', 2, ['Кіт спав'])
+
+
+@pytest.mark.req('LITERARY-EDITOR')
+def test_a_resume_after_reasoning_asks_the_scene_with_the_role_of_now(tmp_path):
+    repo, story, scenes = story_of(tmp_path)
+    worker, run = start(repo, story, scenes[1], script := Script(Thinking(8000), Gateway(answer())))
+    drive(worker, run.id)
+    save_role_settings(repo, story.id, 'literary', role(max_output_tokens=9000), repo.get_story(story.id).revision)
+    assert worker.run_readiness(run.id)['calls'] == 2
+    worker.resume(run.id)
+    assert (drive(worker, run.id).state, quotes(repo, scenes[1])) == ('completed', ['Кіт спав'])
+    assert [context.settings.max_output_tokens for context in script.contexts] == [8000, 9000]
+
+
+@pytest.mark.req('LITERARY-EDITOR')
+def test_reasoning_that_spends_the_retry_stops_the_run_too(tmp_path):
+    repo, story, scenes = story_of(tmp_path)
+    worker, run = start(repo, story, scenes[1], script := Script(Gateway(CUT), Thinking(8000)))
+    run = drive(worker, run.id)
+    assert (run.state, run.error, len(script.contexts), worker.run_readiness(run.id)['calls']) == ('failed', REASONING_LIMIT, 2, 1)
+
+
+@pytest.mark.req('LITERARY-EDITOR')
+def test_a_cancel_during_an_answer_cut_by_reasoning_closes_the_run(tmp_path):
+    repo, story, scenes = story_of(tmp_path)
+    held = {}
+    worker, run = start(repo, story, scenes[1], Script(Thinking(8000), during=lambda: held['cancel']()))
+    held['cancel'] = lambda: worker.cancel(run.id)
+    run = drive(worker, run.id)
+    assert (run.state, run.error, run.checkpoint['results']) == ('cancelled', None, [])
+
+
+@pytest.mark.req('LITERARY-EDITOR')
+@pytest.mark.parametrize('provider, before, after', [
+    ('openrouter', {'openrouter_reasoning_effort': 'high'}, {'openrouter_reasoning_effort': 'none'}),
+    ('venice', {'venice_reasoning_effort': 'high'}, {'venice_disable_thinking': True})])
+def test_reasoning_changed_in_the_queue_waits_for_a_new_consent(tmp_path, provider, before, after):
+    def settings(reasoning):
+        return role(provider=ProviderSettings(provider=provider, model='cloud-model', **reasoning))
+    repo, story, scenes = story_of(tmp_path, settings(before))
+    set_limit(repo, 'story:' + story.id, '10', 0)
+    worker, run = start(repo, story, scenes[1], script := Script(Gateway(answer())))
+    save_role_settings(repo, story.id, 'literary', settings(after), repo.get_story(story.id).revision)
+    run = drive(worker, run.id)
+    assert (run.state, run.error, script.contexts) == ('failed', MODEL_CHANGED, [])
+
+
+@pytest.mark.req('LITERARY-EDITOR')
+def test_a_pause_during_an_answer_cut_by_reasoning_shows_why_the_run_stopped(tmp_path):
+    repo, story, scenes = story_of(tmp_path)
+    held = {}
+    worker, run = start(repo, story, scenes[1], script := Script(Thinking(8000), during=lambda: held['pause']()))
+    held['pause'] = lambda: worker.pause(run.id)
+    run = drive(worker, run.id)
+    assert (run.state, run.error, len(script.contexts)) == ('failed', REASONING_LIMIT, 1)

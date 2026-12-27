@@ -3,7 +3,8 @@
 The checkpoint (phase `reading`) keeps the steps left (scene ids, then `book`), the versions, the executor and the start snapshot of
 the preview and a result per step. A scene whose text is not that of the preview is not asked about. An unusable answer is asked once more
 (`retried` — the first step left has spent that); a second one, or a scene the author changed meanwhile, is a line of the
-summary; a provider, budget or policy failure stops the run, and a resume asks again."""
+summary; a provider, budget or policy failure stops the run, and a resume asks again. So does an answer cut at the output limit when
+reasoning took at least half of it: the same request would most likely end the same way, so the author changes the role first."""
 from pydantic import ValidationError
 
 from ..domain import RevisionConflict
@@ -11,7 +12,7 @@ from .context import ContextOverflow
 from .extract_run import _Announced, _cancelling, _finish, _save_checkpoint
 from .literary_context import build_book_context, build_literary_context
 from .literary_material import skip_reason, working_text
-from .literary_output import LiteraryResponse
+from .literary_output import REASONING_LIMIT, LiteraryResponse
 from .literary_plan import BOOK, MODEL_CHANGED, SCENE_CHANGED, SERIES_CHANGED, executor_of, series_of, texts_of, versions_of
 from .literary_review import apply_book, apply_repeats, apply_review, request_texts
 from .literary_settings import NO_ROLE, literary_role
@@ -59,6 +60,13 @@ def _same_series(run, story) -> None:
         raise Stopped(SERIES_CHANGED)
 
 
+def _reasoning_spent(usage: dict) -> bool:
+    """Reasoning took at least half of a cut answer; False when the provider does not say."""
+    details = usage.get('completion_tokens_details')
+    reasoning, completion = details.get('reasoning_tokens') if isinstance(details, dict) else None, usage.get('completion_tokens')
+    return type(reasoning) is int and type(completion) is int and reasoning > 0 and completion > 0 and 2 * reasoning >= completion
+
+
 def _ask(coordinator, run, context) -> LiteraryResponse | None:
     """The answer of the model; None when the call was cancelled."""
     from .stages import execute_stage
@@ -78,7 +86,10 @@ def _ask(coordinator, run, context) -> LiteraryResponse | None:
     if attempt.state == 'cancelled':
         return None
     if attempt.state != 'completed':
-        if attempt.context['literary_failure']['category'] in ANSWER_FAILURES:
+        category = attempt.context['literary_failure']['category']
+        if category == 'output_limit' and _reasoning_spent(attempt.usage):
+            raise Stopped(REASONING_LIMIT)
+        if category in ANSWER_FAILURES:
             raise Unusable(attempt.error)
         raise Stopped(attempt.error)
     return LiteraryResponse.model_validate(attempt.context['literary_response'])
