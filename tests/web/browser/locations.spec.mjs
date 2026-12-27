@@ -832,6 +832,18 @@ const FINGERPRINT_A='a'.repeat(64),FINGERPRINT_B='b'.repeat(64);
 const settingPlan=(fixture,fingerprint)=>({ready:true,reason:null,scene_ids:[fixture.scene_id],calls:1,
   cost:{per_call_usd:'0.0100',total_usd:'0.0100',calls:1,reason:null},plan_fingerprint:fingerprint,roles:{},evaluator:null,warnings:[]});
 
+// CALLS-AND-COSTS-S01, S02: no «0» and no malformed number in the preview.
+for(const [name,calls,text,cost] of [['no calls',0,'Сцен: 1. Модельних викликів не буде.',''],['a malformed count',-2,'Сцен: 1. Кількість викликів невідома.','Вартість невідома']])
+  test(`the preview of the setting with ${name} shows no number`,async({page,request})=>{
+    const fixture=await(await request.post('/test-locations')).json();
+    const plan={...settingPlan(fixture,FINGERPRINT_A),calls,cost:{per_call_usd:null,total_usd:'-20',reason:null}};
+    await page.route(`**/api/stories/${fixture.story_id}/place-setting/preview`,route=>route.fulfill({json:plan}));
+    await page.goto(`/stories/${fixture.story_id}/locations`);
+    await page.locator('#place-setting-open').click();
+    await expect(page.locator('#place-setting-summary')).toHaveText(text);
+    await expect(page.locator('#place-setting-cost')).toHaveText(cost);
+  });
+
 test('the setting of waiting scenes is previewed and started with the fingerprint of the preview',async({page,request})=>{
   const fixture=await(await request.post('/test-locations')).json();
   await page.route(`**/api/stories/${fixture.story_id}/place-setting/preview`,route=>route.fulfill({json:settingPlan(fixture,FINGERPRINT_A)}));

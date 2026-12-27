@@ -12,6 +12,16 @@ async function noHorizontalScroll(page){
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth)).toBe(true);
 }
 
+// CALLS-AND-COSTS-S01: nothing to read, so no «0» calls and no price.
+test('a search with nothing to read says that no call will be made',async({page,request})=>{
+  const fixture=await seed(request);
+  await page.route(`**/api/stories/${fixture.story_id}/character-extract/preview`,route=>route.fulfill({json:{ready:false,reason:null,groups:[],scenes_count:0,
+    skipped:[],calls_bound:0,cost:{per_call_usd:null,total_usd:'0.0000',reason:null},pending_proposal:false}}));
+  await page.goto(`/stories/${fixture.story_id}/characters?extract=1`);
+  await expect(page.locator('#character-extract-summary')).toHaveText('Буде прочитано сцен: 0, груп: 0. Модельних викликів не буде.');
+  await expect(page.locator('#character-extract-cost')).toHaveText('');
+});
+
 test('?extract=1 opens the preview; «Запустити» starts the search with the fingerprint; the run can be stopped',async({page,request})=>{
   const fixture=await seed(request);
   const posts=[];
