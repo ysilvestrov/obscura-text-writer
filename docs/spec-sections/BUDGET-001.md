@@ -62,7 +62,7 @@ SHALL мати ключ `cost` форми `{per_call_usd, total_usd, reason}` (�
 через відсутній ліміт твору, показує ціну всього хвоста, а відхилене з будь-якої
 іншої причини — лише межу першої задачі. Режими з власною
 межею (`audit`, `character_extract`, `memory_entities`, `memory_facts`,
-`fact_check`, `place_setting` через `setting_plan`, перший перегляд
+`fact_check`, `place_setting` і `place_compare` через `setting_plan`, перший перегляд
 `rebuild_memory`) свого `cost` не змінюють, а
 продовження `character_extract`, `memory_entities` і `memory_facts` лишає ціну
 з checkpoint запуску.

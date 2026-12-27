@@ -893,7 +893,7 @@ test('a preview without the Archivist links to its settings and keeps «Запу
   await page.goto(`/stories/${fixture.story_id}/locations`);
   await page.locator('#place-setting-open').click();
   const dialog=page.locator('#place-setting-dialog');
-  await expect(dialog.locator('#place-setting-summary')).toHaveText('Сцен: 1; викликів моделі: 1');
+  await expect(dialog.locator('#place-setting-summary')).toHaveText('Сцен: 1; викликів моделі: 2');
   await expect(dialog.locator('#place-setting-cost')).toHaveText('Вартість невідома');
   const link=dialog.locator('#place-setting-reason a.role-settings-link');
   await expect(link).toHaveText('Налаштуйте Архіваріуса: обстановку сцен записує його модель');
@@ -927,6 +927,65 @@ test('a run cancelled from the run row ends with a neutral notice and the list i
   await expect(page.locator('#notice')).not.toContainText('причину не вказано');
   await reloaded;
   await expect(page.locator('#place-setting-open')).toHaveText('Записати обстановку сцен (1)');
+});
+
+// LOCATION-ENTRIES-S16: the comparison of the entries of the waiting scenes is started from the same dialog.
+async function comparisonPage(page,request){
+  const fixture=await(await request.post('/test-locations')).json();
+  await page.route('**/api/stories/*/locations',async route=>{
+    const answer=await(await route.fetch()).json();
+    await route.fulfill({json:{...answer,waiting_scenes:1,waiting_compare_scene_ids:[fixture.scene_id]}});
+  });
+  const previews=[];
+  await page.route(`**/api/stories/${fixture.story_id}/place-compare/preview`,route=>{previews.push(route.request().postDataJSON());
+    return route.fulfill({json:settingPlan(fixture,previews.length===1?FINGERPRINT_A:FINGERPRINT_B)})});
+  await page.goto(`/stories/${fixture.story_id}/locations`);
+  return {fixture,previews,open:page.locator('#place-compare-open'),dialog:page.locator('#place-setting-dialog')};
+}
+
+test('the comparison is previewed, a stale plan is read again, and the run hides both buttons until it ends',async({page,request})=>{
+  const {fixture,previews,open,dialog}=await comparisonPage(page,request);
+  const bodies=[];
+  await page.route('**/api/runs',route=>{
+    bodies.push(route.request().postDataJSON().request);
+    return bodies.length===1?route.fulfill({status:409,json:{detail:'План звірки змінився; перегляньте знову'}})
+      :route.fulfill({json:{id:'run_compare',state:'queued',request:bodies[1]}});
+  });
+  let state='running';
+  await page.route('**/api/runs/run_compare',route=>route.fulfill({json:{run:{id:'run_compare',state,error:null,request:bodies[1]}}}));
+  await expect(open).toHaveText('Звірити обстановку (1)…');
+  await open.click();
+  await expect(dialog.locator('h2')).toHaveText('Звірити обстановку');
+  await expect(dialog.locator('#place-setting-summary')).toHaveText('Сцен: 1; викликів моделі: 1');
+  await dialog.locator('#place-setting-cancel').click();
+  await expect(open).toBeFocused();
+  await page.locator('#place-setting-open').click();
+  await expect(dialog.locator('h2')).toHaveText('Записати обстановку сцен');
+  await dialog.locator('#place-setting-cancel').click();
+  previews.length=0;
+  await open.click();
+  await expect(dialog.locator('#place-setting-scenes li')).toHaveText(['1. Ранок']);
+  await dialog.getByRole('button',{name:'Запустити'}).click();
+  await expect(dialog.locator('#place-setting-status')).toHaveText('План змінився: перевірте перегляд і запустіть знову');
+  await dialog.getByRole('button',{name:'Запустити'}).click();
+  await expect(dialog).toBeHidden();
+  await expect(page.locator('#place-setting-run')).toHaveText('Звіряю обстановку…');
+  await expect(page.locator('#place-setting-run')).toBeFocused();
+  await expect(open).toBeHidden();
+  await expect(page.locator('#place-setting-open')).toBeHidden();
+  state='completed';
+  await expect(page.locator('#notice')).toContainText('Звірку обстановки завершено.');
+  await expect(open).toBeVisible();
+  expect(previews).toEqual([{},{}]);
+  expect(bodies).toEqual([FINGERPRINT_A,FINGERPRINT_B].map(print=>({story_id:fixture.story_id,mode:'place_compare',compare_plan_fingerprint:print})));
+});
+
+test('both buttons fit a narrow window',async({page,request})=>{
+  await page.setViewportSize({width:320,height:800});
+  const {open}=await comparisonPage(page,request);
+  await expect(open).toBeVisible();
+  await expect(page.locator('#place-setting-open')).toBeVisible();
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth-document.documentElement.clientWidth)).toBe(0);
 });
 
 // LOCATION-ENTRIES §5: «Шукати обстановку місць» is the character search with `scope='places'` — the same preview, run

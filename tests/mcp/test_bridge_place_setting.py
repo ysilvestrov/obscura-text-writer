@@ -51,8 +51,8 @@ def test_preview_then_run_in_every_mode(tmp_path, mode):
     assert shown['started'] is False and runs(app) == []
     preview = shown['preview']
     assert (preview['ready'], preview['reason'], preview['scene_ids'], preview['scenes_count'], preview['calls']) == (
-        True, None, [living.id, kitchen.id], 2, 2)
-    assert preview['cost'] == {'per_call_usd': None, 'total_usd': None, 'calls': 2, 'reason': None}
+        True, None, [living.id, kitchen.id], 2, 4)
+    assert preview['cost'] == {'per_call_usd': None, 'total_usd': None, 'calls': 4, 'reason': None}
     assert preview['plan_fingerprint'] == setting_plan(repo, story.id)['plan_fingerprint']
     assert preview['roles'] == {'memory': {'provider': 'local', 'model': 'memory'}}
     started = ok(call(server, 'start_run', {'story_id': story.id, 'action': 'place_setting', 'confirm': True,
@@ -103,7 +103,7 @@ def test_preview_then_run_of_one_scene(tmp_path):
     app, http, server, repo, story, (_, kitchen, _) = setup(tmp_path)
     args = {'story_id': story.id, 'action': 'place_setting', 'scene_id': kitchen.id}
     preview = ok(call(server, 'start_run', args))['preview']
-    assert (preview['scene_ids'], preview['calls']) == ([kitchen.id], 1)
+    assert (preview['scene_ids'], preview['calls']) == ([kitchen.id], 2)
     started = ok(call(server, 'start_run', {**args, 'confirm': True, 'plan_fingerprint': preview['plan_fingerprint']}))
     run = app.state.coordinator.get_run(started['run_id'])
     assert (run.request.scene_id, run.checkpoint) == (kitchen.id, {'pending': [kitchen.id]})

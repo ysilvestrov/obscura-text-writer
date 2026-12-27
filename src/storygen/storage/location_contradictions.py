@@ -262,9 +262,9 @@ def _in_force(cards: Cards, target: str, positions: Mapping[str, int], conflict:
 
 
 def convert_conflict(cards: Cards, card_id: str, conflict: LocationConflict, sources, action: str, text: str | None,
-                     positions: Mapping[str, int], owner_id: str, holder_id: str):
+                     positions: Mapping[str, int], owner_id: str, holder_id: str, by: str = 'author', reason: str = ''):
     """§4: the text of a conflict becomes an entry on the card `holder_id` next to the existing one (on `owner_id`), and
-    the action becomes a decision on the two. A text no active scene says, and no file, starts where the existing one
+    the action becomes a decision on the two; `open` leaves it to the author. A refusal of a full card changes nothing. A text no active scene says, and no file, starts where the existing one
     does and is the author's."""
     target = target_of(cards, card_id)
     old = next(entry for entry in cards[owner_id].entries if entry.id == conflict.entry_id)
@@ -281,11 +281,12 @@ def convert_conflict(cards: Cards, card_id: str, conflict: LocationConflict, sou
     if len(holder.entries) >= ENTRIES_PER_CARD:
         raise EntryRefused(FULL)
     holder.entries = [*holder.entries, new]
-    record = Contradiction(id='ct_' + secrets.token_hex(12), aspect=conflict.aspect, entry_ids=[old.id, new.id], by='author')
+    record = Contradiction(id='ct_' + secrets.token_hex(12), aspect=conflict.aspect, entry_ids=[old.id, new.id],
+                           by=by, reason=reason)
     cards[owner_id].contradictions = [*cards[owner_id].contradictions, record]
     cards[card_id].conflicts = [held for held in cards[card_id].conflicts if held.id != conflict.id]
     act, chosen = {'keep': ('choose', old.id), 'replace': ('choose', new.id), 'both': ('merge', None),
-                   'from_scene': ('since', None)}[action]
+                   'from_scene': ('since', None), 'open': ('open', None)}[action]
     settle(cards, target, positions, record, act, chosen, text)
     if act == 'since':
         only_one(cards, target, positions, new.id)

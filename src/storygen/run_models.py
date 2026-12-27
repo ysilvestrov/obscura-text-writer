@@ -36,6 +36,7 @@ RANGE_ONLY_EXTRACT = 'Межі діапазону пошуку дозволен�
 RANGE_BOTH_ENDS = 'Задайте обидві межі діапазону пошуку'
 PLACES_ONLY_EXTRACT = 'Прохід по місцях дозволений лише для пошуку персонажів'  # LOCATION-ENTRIES §5
 # LOCATION-ENTRIES §4.1: the separate `place_setting` run.
+COMPARE_FINGERPRINT_ONLY = 'Відбиток плану звірки дозволений лише для звірки обстановки'
 SETTING_FINGERPRINT_ONLY = 'Відбиток плану обстановки дозволений лише для запису обстановки сцен'
 LITERARY_ONLY = 'План і параметри літературного редагування дозволені лише для нього'
 LITERARY_OPTIONS = 'Ці параметри літературного редагування не поєднуються'
@@ -47,7 +48,7 @@ IMPACT_REMOVED = 'Перевірку впливу вилучено; скорис
 class RunRequest(DomainModel):
     story_id: str
     scene_id: str | None = None
-    mode: Literal['stage','scene','remaining','prepare','rebuild_memory','evaluate','classify','edit_loop','publication_suggest','rewrite','impact','timeline_summary','memory_carry','audit','character_extract','literary','memory_entities','memory_facts','fact_check','place_setting'] = 'scene'
+    mode: Literal['stage','scene','remaining','prepare','rebuild_memory','evaluate','classify','edit_loop','publication_suggest','rewrite','impact','timeline_summary','memory_carry','audit','character_extract','literary','memory_entities','memory_facts','fact_check','place_setting','place_compare'] = 'scene'
     # 'audit' (VALID-LINKS): the auditor checks the links of scene_id ('scene', R-44 PR 3) or of the whole book in
     # reading order ('story', R-44 PR 4, scene_id None). The plan fingerprint is that of the preview the author saw:
     # required for 'story', optional for 'scene' (the scene button of PR 3); Worker.enqueue compares a given one.
@@ -83,6 +84,8 @@ class RunRequest(DomainModel):
     # 'place_setting' (LOCATION-ENTRIES §4.1, owner decision 2026-12-19): the stage of every scene waiting for its setting;
     # scene_id None. The plan the author saw; not written while empty, so ordinary runs stay readable for an older build.
     setting_plan_fingerprint: str | None = Field(default=None,pattern=r'^[a-f0-9]{64}$',exclude_if=lambda value: value is None)
+    # 'place_compare' (LOCATION-ENTRIES-S16): the comparison of every scene waiting for it, or of `scene_id` only.
+    compare_plan_fingerprint: str | None = Field(default=None,pattern=r'^[a-f0-9]{64}$',exclude_if=lambda value: value is None)
     # 'literary' (LITERARY-EDITOR): notes of the literary editor on scene_id, or on the book without it. The plan the author
     # saw is required; `literary_source` — the head of the scene to read, None for the later one; `literary_reading` — how to
     # read the book, None for the setting of the role; `literary_scope` 'repeats' — no model; `literary_overview` — the book
@@ -179,6 +182,8 @@ class RunRequest(DomainModel):
             raise ValueError('Відбиток плану й повторна перевірка дозволені лише для перевірки фактів')
         if self.setting_plan_fingerprint is not None and self.mode!='place_setting':
             raise ValueError(SETTING_FINGERPRINT_ONLY)
+        if self.compare_plan_fingerprint is not None and self.mode!='place_compare':
+            raise ValueError(COMPARE_FINGERPRINT_ONLY)
         if self.mode!='literary' and (self.literary_plan_fingerprint is not None or self.literary_source is not None
                 or self.literary_scope!='all' or self.literary_reading is not None or self.literary_overview):
             raise ValueError(LITERARY_ONLY)

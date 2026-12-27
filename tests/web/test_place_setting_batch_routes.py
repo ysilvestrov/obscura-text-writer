@@ -38,8 +38,8 @@ def test_place_setting_preview_route(tmp_path):
     response = client.post(f'/api/stories/{story.id}/place-setting/preview')
     assert response.status_code == 200
     body = response.json()
-    assert (body['ready'], body['reason'], body['scene_ids'], body['calls']) == (True, None, [morning.id, forest.id], 2)
-    assert body['cost'] == {'per_call_usd': None, 'total_usd': None, 'calls': 2, 'reason': None}
+    assert (body['ready'], body['reason'], body['scene_ids'], body['calls']) == (True, None, [morning.id, forest.id], 4)
+    assert body['cost'] == {'per_call_usd': None, 'total_usd': None, 'calls': 4, 'reason': None}
     assert body['plan_fingerprint'] == setting_plan.setting_plan(repo, story.id)['plan_fingerprint']
     assert repo.get_story(story.id).revision == revision  # read-only
 
@@ -48,7 +48,7 @@ def test_place_setting_preview_route(tmp_path):
 def test_place_setting_preview_route_of_one_scene(tmp_path):
     client, _, story, (_, forest, _) = book(tmp_path)
     body = client.post(f'/api/stories/{story.id}/place-setting/preview', json={'scene_id': forest.id}).json()
-    assert (body['ready'], body['scene_ids'], body['calls']) == (True, [forest.id], 1)
+    assert (body['ready'], body['scene_ids'], body['calls']) == (True, [forest.id], 2)
 
 
 @pytest.mark.req('LOCATION-ENTRIES')

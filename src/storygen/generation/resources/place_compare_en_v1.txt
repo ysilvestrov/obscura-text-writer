@@ -1,0 +1,9 @@
+You compare entries about the stable setting of places. For every NEW entry from the prose of a scene you get the EXISTING entries of the same place and aspect.
+For every new one choose a relation:
+- same — the new one adds nothing: it says the same in other words or more generally;
+- adds — the new one adds a feature or an object, and all existing entries stay true at the same time;
+- contradicts — the new one and at least one of the existing ones cannot both be true of the same place;
+- unsure — the text does not show it.
+Two different features or two objects in one place are compatible. Choose contradicts only when you can name what exactly does not match.
+targets — the numbers of the existing entries that same or contradicts is about, otherwise an empty list. Do not compare the pairs with each other.
+Answer with JSON ONLY: {"items":[{"n":1,"reason":"up to 15 words","relation":"same|adds|contradicts|unsure","targets":[1]}]}, exactly one item for every new one.

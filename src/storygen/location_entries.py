@@ -69,6 +69,8 @@ class LocationEntry(DomainModel):
     given: EntryGiven | None = Field(default=None,exclude_if=lambda value: value is None)
     # The other books and files of a text joined from several («Accept both»), after `given`.
     given_also: list[EntryGiven] = Field(default_factory=list,max_length=SOURCES_PER_ENTRY,exclude_if=lambda value: not value)
+    # Marks (`place_compare.pair_mark`) of the older texts the model has compared this one with.
+    compared: list[str] = Field(default_factory=list,exclude_if=lambda value: not value)
 
     @model_validator(mode='after')
     def valid_entry(self):
@@ -96,6 +98,8 @@ class LocationConflict(DomainModel):
     # this field, from a file, or one more than CONFLICT_SOURCES scenes repeated).
     also: list[EntrySource] | None = Field(default=None,max_length=CONFLICT_SOURCES,exclude_if=lambda value: value is None)
     given: EntryGiven | None = Field(default=None,exclude_if=lambda value: value is None)   # as of an entry
+    # Marks (`place_compare.pair_mark`) of the older texts the model has compared this one with.
+    compared: list[str] = Field(default_factory=list,exclude_if=lambda value: not value)
 
 
 class Contradiction(DomainModel):
@@ -211,8 +215,8 @@ def standing(cards: Mapping[str,'StoryLocation'], card_id: str, positions: Mappi
     Step 1, for the whole book: the entry not chosen, both of a merged text and a merged text that was undone are gone.
     A chosen or merged entry holds from the earliest start among itself and everything it took out, also through others
     (an anchor in the trash does not count). A chosen entry that is in force nowhere, its own scene in the trash, takes
-    nothing out until the scene is back, and a merged text is undone while one of its two is in another group. Step 2: `since` and an `open` one of an imported entry with a newer one of
-    the prose end the older entry where the newer one starts; any other `open` one leaves both, and of a single aspect
+    nothing out until the scene is back, and a merged text is undone while one of its two is in another group. Step 2: `since` and an `open` one of an imported entry
+    with a newer one of the prose end the older entry where the newer one starts; any other `open` one leaves both, and of a single aspect
     only the older while it is in force. Choices that form a circle (each made on cards merged at another time) take
     nothing out. The same text on another card of the group shares what a decision does to an entry (`twins`)."""
     group=[cards[gid] for gid in merge_group(cards,card_id) if gid in cards]
@@ -257,9 +261,14 @@ def standing(cards: Mapping[str,'StoryLocation'], card_id: str, positions: Mappi
         pairs[record.id]=(older,newer);at=held_from[newer]
         before=[id for id in (older,*twins(older)) if id==older or (held_from[id] is not None and held_from[id]<at)]
         if record.decision in ('open','since'):first.update(before)
-        if record.decision=='since' or (record.decision=='open' and entries[older].origin=='imported'
-                                        and from_prose(entries[newer],positions)):
-            for id in before:
+        yields=record.decision=='open' and from_prose(entries[newer],positions)
+        # Until the author decides, only a text of a file or of an earlier book gives way, also one the author chose
+        # against other prose (owner, 2026-12-27); not the same text the author wrote, or another scene says, on a merged card.
+        given_way=[id for id in before if entries[id].origin=='imported'] if yields else []
+        if record.aspect in SINGLE_ASPECTS and len(given_way)<len(before):given_way=[]
+        ended=before if record.decision=='since' else given_way if older in given_way else []
+        if ended:
+            for id in ended:
                 if at<until.get(id,at+1):until[id]=at;after[id]=newer
         elif record.decision=='open' and record.aspect in SINGLE_ASPECTS:waits.append((older,newer))
     held={id for older,newer in waits if until.get(older,held_from[newer]+1)>held_from[newer] for id in (newer,*twins(newer))}
@@ -380,9 +389,13 @@ def _hand_over(cards: Mapping[str,'StoryLocation'], record: Contradiction, id: s
 
 def counted_entries(cards: Mapping[str,'StoryLocation'], card_id: str, stands: Standing) -> dict[str,list[LocationEntry]]:
     """The entries of each card of the group that merged cards may disagree on: without those taken out, and without the
-    older one of an open or `since` contradiction, which the author is asked about or has dated already."""
+    older one of an open or `since` contradiction, which the author is asked about or has dated already; nor does the same
+    text on another card count, also when a later scene says it: it is no second opinion about the place."""
     settled=set(stands.gone)|stands.older
-    return {gid:[e for e in cards[gid].entries if e.id not in settled] for gid in merge_group(cards,card_id) if gid in cards}
+    asked={(gid,e.aspect,norm(e.text)) for gid in merge_group(cards,card_id) if gid in cards for e in cards[gid].entries
+           if e.id in stands.older}
+    again=lambda gid,e:any(other!=gid and (aspect,text)==(e.aspect,norm(e.text)) for other,aspect,text in asked)
+    return {gid:[e for e in cards[gid].entries if e.id not in settled and not again(gid,e)] for gid in merge_group(cards,card_id) if gid in cards}
 
 
 def merge_disagreements(cards: Mapping[str,'StoryLocation'], card_id: str, positions: Mapping[str,int]) -> set[str]:

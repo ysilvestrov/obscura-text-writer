@@ -63,9 +63,10 @@ def test_scene_prices_each_stage_at_its_own_role_and_the_place_setting_at_its_ow
     roles(repo, story, planner=cloud(output=500), writer=cloud(output=2000), editor=cloud(output=3000), memory=cloud(output=1000))
     result = preview(repo, request(story, living, mode='scene'))
     # brief 0.004256 + 500 * 0.000002 = 0.005256; draft 0.004256 + 0.004 = 0.008256; edit 0.004256 + 0.006 = 0.010256;
-    # memory 0.006256; place_setting 0.004256 + 4000 * 0.000002 = 0.012256 (the highest); sum 0.04228.
-    # The retry is the edit, the dearest stage of the main loop (place_setting has none): 0.04228 + 0.010256 = 0.052536.
-    assert (result['calls'], result['cost']) == (6, {'per_call_usd': '0.0123', 'total_usd': '0.0526', 'reason': None})
+    # memory 0.006256; place_setting 0.004256 + 4000 * 0.000002 = 0.012256 (the highest);
+    # place_compare 0.004256 + 3000 * 0.000002 = 0.010256; sum 0.052536.
+    # The retry is the edit, the dearest stage of the main loop (the setting and its comparison have none): 0.052536 + 0.010256 = 0.062792.
+    assert (result['calls'], result['cost']) == (7, {'per_call_usd': '0.0123', 'total_usd': '0.0628', 'reason': None})
 
 
 def test_scene_without_places_has_no_place_setting_call(tmp_path):

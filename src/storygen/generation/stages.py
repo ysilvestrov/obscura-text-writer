@@ -235,6 +235,17 @@ def execute_stage(
             attempt.error={'empty_output':'Модель не дала відповіді','output_limit':'Вичерпано ліміт відповіді',
                 'refusal_content':SETTING_REFUSED,'refusal_unknown':SETTING_REFUSED}.get(category,attempt.error or 'Обстановку місць не записано')
             attempt.context['place_setting_failure']={**(terminal.failure if terminal else {}),'category':category,'message':attempt.error}
+        if stage=='place_compare':
+            category=('cancelled' if attempt.state=='cancelled' else
+                'output_limit' if attempt.finish_reason=='length' else
+                'refusal_content' if attempt.finish_reason=='content_filter' else
+                'refusal_unknown' if terminal and terminal.refusal else
+                'empty_output' if terminal and terminal.finish_reason=='stop' and not text.strip() else
+                (terminal.failure.get('category','technical') if terminal else 'incomplete'))
+            from .compare_context import COMPARE_NOT_RECORDED, COMPARE_REFUSED
+            attempt.error={'empty_output':'Модель не дала відповіді','output_limit':'Вичерпано ліміт відповіді',
+                'refusal_content':COMPARE_REFUSED,'refusal_unknown':COMPARE_REFUSED}.get(category,attempt.error or COMPARE_NOT_RECORDED)
+            attempt.context['place_compare_failure']={**(terminal.failure if terminal else {}),'category':category,'message':attempt.error}
         if stage=='literary':
             category=('cancelled' if attempt.state=='cancelled' else
                 'output_limit' if attempt.finish_reason=='length' else
@@ -307,6 +318,19 @@ def execute_stage(
                 attempt.context['place_setting']=setting_store.apply_scene_setting(repo,context.story_id,scene_id,items,key,places,refs)
             except setting_store.SceneGone:
                 raise ValueError(SCENE_GONE) from None
+            attempt.state='completed'
+            return repo.save_attempt(attempt)
+        if stage=='place_compare':
+            # LOCATION-ENTRIES-S16: open contradictions and marks go into the location cards; no version is written.
+            from ..place_compare import parse_compare
+            from ..storage import place_compare as compare_store
+            from .compare_context import COMPARE_GONE
+            asked=json.loads(context.fragments['place_compare_asked'])
+            items=parse_compare(text,[len(new['marks']) for new in asked])
+            try:
+                attempt.context['place_compare']=compare_store.apply_comparison(repo,context.story_id,scene_id,asked,items)
+            except compare_store.SceneGone:
+                raise ValueError(COMPARE_GONE) from None
             attempt.state='completed'
             return repo.save_attempt(attempt)
         if stage=='literary':
@@ -590,6 +614,13 @@ def execute_stage(
                 # Only the known texts are shown; any other error could carry prose, so it gets a fixed message.
                 attempt.error=str(exc) if str(exc) in {SETTING_SCHEMA,SCENE_GONE} else SETTING_FAILED
                 attempt.context['place_setting_failure']={'category':'protocol','message':attempt.error}
+        elif stage=='place_compare':
+            from ..place_compare import COMPARE_SCHEMA
+            from .compare_context import COMPARE_FAILED, COMPARE_GONE, COMPARE_REFUSED
+            refused=bool(terminal and terminal.refusal)  # a refusal in words is not a malformed answer
+            # Only the known texts are shown; any other error could carry prose, so it gets a fixed message.
+            attempt.error=COMPARE_REFUSED if refused else str(exc) if str(exc) in {COMPARE_SCHEMA,COMPARE_GONE} else COMPARE_FAILED
+            attempt.context['place_compare_failure']={'category':'refusal_unknown' if refused else 'protocol','message':attempt.error}
         elif stage=='literary':
             from .literary_output import FAILURE_MESSAGES
             category='refusal_unknown' if terminal and terminal.refusal else 'protocol'

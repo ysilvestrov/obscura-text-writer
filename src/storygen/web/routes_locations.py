@@ -184,3 +184,15 @@ def preview_place_setting(story_id: str, request: Request, body: SettingPreview 
     from ..run_models import RunRequest
     return readiness(request.app.state.repo, RunRequest(story_id=story_id, mode='place_setting',
                                                                scene_id=body.scene_id if body is not None else None))
+
+
+@router.post('/api/stories/{story_id}/place-compare/preview')
+def preview_place_compare(story_id: str, request: Request, body: SettingPreview | None = None):
+    """LOCATION-ENTRIES-S16: the same preview of the separate `place_compare` run: the scenes with texts waiting for the
+    comparison; read-only."""
+    from ..generation.setting_plan import compare_readiness
+    from ..billing.stale_refresh import refresh_for_request
+    refresh_for_request(request, story_id)
+    from ..run_models import RunRequest
+    return compare_readiness(request.app.state.repo, RunRequest(story_id=story_id, mode='place_compare',
+                                                                scene_id=body.scene_id if body is not None else None))

@@ -11,7 +11,7 @@ import {showDiagnostic} from './role-settings-link.js';
 import {offerInvalidation} from './link-invalidation.js';
 import {returnLink} from './workspace-links.js';
 import {installCharacterExtract} from './character-extract.js';
-import {ASPECTS,CONFLICT_ACTIONS,aspectLabel,carriedRecords,clashRows,decisions,disagreementRows,entryBody,entryDraft,entryForce,entryGroups,
+import {ASPECTS,CONFLICT_ACTIONS,aspectLabel,carriedRecords,clashRows,comparingScenes,decisions,disagreementRows,entryBody,entryDraft,entryForce,entryGroups,
   entrySources,glueOptions,glueRows,hasDrafts,liveDrafts,locationRows,mergeTargets,nestedNames,placeGroup,placeTree,rereadScenes,resolvePlace,
   rivals,sameValues,settingRunRequest,suggestionRows,unusedText,waitingLabels,waitingScenes} from './locations.js';
 
@@ -633,8 +633,17 @@ async function deleteEntry(row,entry){
 // read-only preview (scenes, calls, cost, why it cannot start) and nothing runs without «Запустити»; the run starts with
 // the fingerprint of the preview shown, and a 409 for a changed plan reads the preview again. The run's progress is the
 // story's run row in the workspace; this page only says that a run is going and reloads the list when it ends.
+// LOCATION-ENTRIES-S16: «Звірити обстановку (N)» is the same dialog and the same following for the `place_compare` run;
+// a book has one run of the two at a time, so both buttons hide while it goes.
 const SETTING_ACTIVE=new Set(['queued','running','pause_requested','cancellation_requested']);
-const setting={section:document.querySelector('#place-setting'),open:document.querySelector('#place-setting-open'),
+const JOBS={
+  place_setting:{texts:'locations.setting',server:'place_setting',path:'place-setting',count:waitingScenes,open:document.querySelector('#place-setting-open')},
+  place_compare:{texts:'locations.compare',server:'place_compare',path:'place-compare',count:comparingScenes,open:document.querySelector('#place-compare-open')},
+};
+const jobs=Object.values(JOBS),jobOf=run=>JOBS[run.request?.mode]||JOBS.place_setting;
+let job=JOBS.place_setting;  // what the open dialog previews and starts
+const setting={section:document.querySelector('#place-setting'),
+  title:document.querySelector('#place-setting-title'),intro:document.querySelector('#place-setting-intro'),
   run:document.querySelector('#place-setting-run'),dialog:document.querySelector('#place-setting-dialog'),
   summary:document.querySelector('#place-setting-summary'),scenes:document.querySelector('#place-setting-scenes'),
   cost:document.querySelector('#place-setting-cost'),reason:document.querySelector('#place-setting-reason'),
@@ -648,10 +657,12 @@ const say=(target,render)=>{if(render)uiText(target,'textContent',render);else t
 
 function syncSetting(){
   if(!setting.section)return;
-  const count=waitingScenes(data);
-  setting.section.hidden=!count&&!settingRun;
-  setting.open.hidden=!count||!!settingRun;  // one run at a time: the button comes back when it ends
-  uiText(setting.open,'textContent',()=>t('locations.setting.open',{p0:count}));
+  for(const each of jobs){
+    const count=each.count(data);
+    each.open.hidden=!count||!!settingRun;  // one run at a time: the button comes back when it ends
+    uiText(each.open,'textContent',()=>t(`${each.texts}.open`,{p0:count}));
+  }
+  setting.section.hidden=!settingRun&&jobs.every(each=>each.open.hidden);
   for(const again of page.querySelectorAll('.location-reread button'))again.disabled=busy||!!settingRun;
 }
 function settingCost(cost){
@@ -669,9 +680,9 @@ function syncSettingDialog(){
 function clearSettingPreview(){say(setting.summary,null);say(setting.cost,null);setting.scenes.replaceChildren()}
 async function loadSettingPreview(message=null){
   const ask=++planEpoch;plan=null;clearSettingPreview();planLoading=true;
-  say(setting.status,message||(()=>t('locations.setting.loading')));syncSettingDialog();
+  const loading=job.texts;say(setting.status,message||(()=>t(`${loading}.loading`)));syncSettingDialog();
   try{
-    const result=await api(`/api/stories/${encodeURIComponent(storyId)}/place-setting/preview`,json('POST',settingScene?{scene_id:settingScene}:{}));
+    const result=await api(`/api/stories/${encodeURIComponent(storyId)}/${job.path}/preview`,json('POST',settingScene?{scene_id:settingScene}:{}));
     if(ask!==planEpoch)return;
     plan=result;
     uiText(setting.summary,'textContent',()=>t('locations.setting.summary',{p0:result.scene_ids.length,p1:result.calls}));
@@ -688,12 +699,12 @@ async function startSetting(){
   if(!plan||setting.submit.disabled)return;
   starting=true;say(setting.status,null);syncSettingDialog();
   try{
-    const created=await api('/api/runs',json('POST',{request_id:crypto.randomUUID(),request:settingRunRequest(storyId,plan,settingScene)}));
+    const created=await api('/api/runs',json('POST',{request_id:crypto.randomUUID(),request:settingRunRequest(storyId,plan,settingScene,job.server)}));
     followSetting(created);  // first: the button hides, so closing the dialog moves focus to the run's status line
     setting.dialog.close();
-    notice(t('locations.setting.started'));
+    notice(t(`${job.texts}.started`));
   }catch(error){
-    if(error.status===409&&diagnostic(error.message)===t('place_setting.server.plan_changed')){
+    if(error.status===409&&diagnostic(error.message)===t(`${job.server}.server.plan_changed`)){
       // The plan changed after the preview: read it again; the author starts after checking it.
       starting=false;await loadSettingPreview(()=>t('locations.setting.stale'));return;
     }
@@ -703,14 +714,15 @@ async function startSetting(){
 function showSettingRun(){
   const active=!!settingRun&&SETTING_ACTIVE.has(settingRun.state);
   setting.run.hidden=!active;
-  say(setting.run,active?()=>t('locations.setting.running'):null);
+  say(setting.run,active?()=>t(`${jobOf(settingRun).texts}.running`):null);
   syncSetting();
 }
 async function settingEnded(run){
+  const {texts}=jobOf(run);
   settingRun=null;showSettingRun();
-  if(run.state==='completed')notice(t('locations.setting.done'));
+  if(run.state==='completed')notice(t(`${texts}.done`));
   else if(run.state==='cancelled')notice(t('locations.setting.cancelled'));
-  else notice(t('locations.setting.failed',{p0:run.error?diagnostic(run.error):t('locations.setting.no_reason')}),'error');
+  else notice(t(`${texts}.failed`,{p0:run.error?diagnostic(run.error):t('locations.setting.no_reason')}),'error');
   // The scenes it wrote no longer wait; their entries and conflicts are new.
   if(busy)reloadAfterChange=true;else await load();
 }
@@ -730,24 +742,25 @@ function followSetting(run){
 }
 async function findSettingRun(){
   const {runs}=await api(`/api/stories/${encodeURIComponent(storyId)}/runs`);
-  const latest=(runs||[]).filter(item=>item.request?.mode==='place_setting'&&SETTING_ACTIVE.has(item.state))
+  const latest=(runs||[]).filter(item=>JOBS[item.request?.mode]&&SETTING_ACTIVE.has(item.state))
     .sort((a,b)=>String(b.created_at).localeCompare(String(a.created_at)))[0];
   if(latest)followSetting(latest);
 }
-function openSetting(sceneId,opener){
+function openSetting(sceneId,opener,each=JOBS.place_setting){
   if(setting.dialog.open)return;
-  settingScene=sceneId;settingOpener=opener;
-  say(setting.status,null);setting.dialog.showModal();setting.open.setAttribute('aria-expanded',String(!sceneId));
+  job=each;settingScene=sceneId;settingOpener=opener;
+  uiText(setting.title,'textContent',()=>t(`${each.texts}.title`));uiText(setting.intro,'textContent',()=>t(`${each.texts}.intro`));
+  say(setting.status,null);setting.dialog.showModal();each.open.setAttribute('aria-expanded',String(!sceneId));
   void loadSettingPreview();
 }
 if(page&&setting.section&&setting.dialog){
-  setting.open.addEventListener('click',()=>openSetting(null,setting.open));
+  for(const each of jobs)each.open.addEventListener('click',()=>openSetting(null,each.open,each));
   setting.submit.addEventListener('click',()=>void startSetting());
   setting.cancel.addEventListener('click',()=>setting.dialog.close());
   setting.dialog.addEventListener('close',()=>{planEpoch++;plan=null;planLoading=false;clearSettingPreview();syncSettingDialog();
-    setting.open.setAttribute('aria-expanded','false');
+    job.open.setAttribute('aria-expanded','false');
     // The button of one scene is gone after a redraw: the focus then goes where the whole-book one would.
-    (settingRun?setting.run:settingOpener?.isConnected?settingOpener:setting.open).focus();settingScene=settingOpener=null});
+    (settingRun?setting.run:settingOpener?.isConnected?settingOpener:job.open).focus();settingScene=settingOpener=null});
   findSettingRun().catch(error=>notice(diagnostic(error.message),'error'));
 }
 

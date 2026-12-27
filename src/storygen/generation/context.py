@@ -416,7 +416,7 @@ def build_context(repo,scene_id: str,stage: str,settings: RoleSettings,*,editor_
     outline=draft_variant=='outline'
     if outline and stage!='draft':
         raise ValueError('Конспект пишеться лише етапом чернетки')
-    if stage not in {'brief','draft','edit','memory','rewrite','place_setting'}:
+    if stage not in {'brief','draft','edit','memory','rewrite','place_setting','place_compare'}:
         raise ValueError('Невідомий етап сцени')
     if view is not None:
         repo=view
@@ -430,6 +430,9 @@ def build_context(repo,scene_id: str,stage: str,settings: RoleSettings,*,editor_
     if stage=='place_setting':
         from .setting_context import build_setting_context
         return build_setting_context(repo,story,scene,settings)
+    if stage=='place_compare':
+        from .compare_context import build_compare_context
+        return build_compare_context(repo,story,scene,settings)
     # MODEL-001: route before the memory and context budgets below are computed from the settings.
     if stage in WRITER_STAGES:settings=settings_for(settings,'writer',story,scene)
     if stage=='edit':
