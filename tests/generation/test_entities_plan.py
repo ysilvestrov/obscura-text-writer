@@ -242,3 +242,16 @@ def test_unreadable_cards_are_not_an_empty_catalogue(tmp_path, monkeypatch):
     plan = entities_plan(repo, story.id)
     assert plan['ready'] is False and plan['plan_fingerprint'] is None
     assert plan['reason'] == f'{CARDS_UNREADABLE}: пошкоджений файл' and plan['reason'] != NO_CATALOGUE
+
+
+@pytest.mark.req('MEMORY-ENTITIES')
+def test_constant_field_is_labelled_by_the_card_of_its_hero(tmp_path):
+    from storygen.memory.journal import _add_event
+
+    def events(n, prose_id, previous):
+        def state(text, character, slot):
+            return _add_event('character_states', text, prose_id, 'Анна йде містом.', 0, [character], slot=slot)
+        return {1: [state('Маяк', 'c-ola', 'location'), state('Халат', 'c-gone', 'clothing'), state('Оля втомлена', 'c-ola', None)]}.get(n, [])
+    repo, story, _, _ = book(tmp_path, local_role(), events=events)
+    found = {r.text: (r.slot, r.owner) for r in entity_targets(repo.context_view(story.id), repo.get_story(story.id)).records}
+    assert found == {'Маяк': ('location', 'Оля'), 'Халат': ('clothing', None), 'Оля втомлена': (None, None)}

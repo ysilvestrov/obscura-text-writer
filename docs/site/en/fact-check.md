@@ -9,6 +9,7 @@ The check looks for places where a scene contradicts what the book said earlier:
 - In the measurement the check found about half of the errors. An empty list does not prove that there are no contradictions.
 - It was measured on English prose with specific models, which the preview names. Another model may differ. For Ukrainian stories the check is **experimental**: the Ukrainian prompt is a translation and was not measured.
 - The check compares [memory](memory.md) records, not all text with all text. What is not in the records it will not see.
+- The hero's clothing, belongings, place, physical state and company are compared with the other records about the hero, but not with the previous value of the same field: that is a change, not a contradiction. Check again the scenes checked before the “Anna · clothing” label appeared: such records were mostly not compared then.
 - It does not check style, plot logic or the brief: for the brief, the prose and the memory there is the [Continuity Reader](models.md#continuity-reader).
 
 ## Memory supplement
@@ -63,8 +64,8 @@ From the earlier books of a series only the ordinary memory the book took at its
 A cloud model receives only what the stage needs:
 
 - the supplement — the prose of the scene, the valid memory before it, the facts stored earlier, the names from the story's character cards and the scene's locations;
-- labelling, name merging and the search for pairs — the texts of the memory and supplement records and the names in them;
-- the review of doubtful pairs — both records with their quotations, the explanation given by the search for pairs, the text of the scene and the source paragraphs.
+- labelling, name merging and the search for pairs — the texts of the memory and supplement records, the names in them and the heroes' names from the character cards;
+- the review of doubtful pairs — both records with their quotations and the heroes' names from the character cards, the explanation given by the search for pairs, the text of the scene and the source paragraphs.
 
 A local model sends nothing.
 

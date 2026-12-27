@@ -31,13 +31,16 @@ class EntityRecord:
     source_version_id: str
     needs_participants: bool
     needs_locations: bool
+    slot: str | None = None  # the constant field of a state and the name of its hero's card
+    owner: str | None = None
 
     def to_json(self) -> dict:
         return asdict(self)
 
     @classmethod
     def from_json(cls, data) -> 'EntityRecord':
-        return cls(**{name: data[name] for name in cls.__dataclass_fields__})
+        # A run stopped before the fields appeared has a checkpoint without them.
+        return cls(**{name: data[name] for name in cls.__dataclass_fields__ if name in data})
 
 
 @dataclass(frozen=True)
@@ -71,6 +74,7 @@ def catalogue_text(catalogue: Catalogue, language: str) -> str:
 
 
 def records_text(records: list[EntityRecord], language: str) -> str:
+    from .projection import slot_label
     words = _WORDS[language]
     lines = []
     for n, record in enumerate(records, 1):
@@ -79,7 +83,7 @@ def records_text(records: list[EntityRecord], language: str) -> str:
         if needed:
             label += f'; {words["needed"]}: {", ".join(needed)}'
         quote = f' — «{record.quote}»' if record.quote else ''
-        lines.append(f'r{n} [{label}]: {record.text}{quote}')
+        lines.append(f'r{n} [{label}]: {slot_label(record.slot, record.owner, language)}{record.text}{quote}')
     return '\n'.join(lines)
 
 

@@ -254,7 +254,10 @@
         "tests/mcp/test_bridge_memory_entities.py::test_get_run_has_the_summary_block",
         "tests/generation/test_run_progress.py::test_extract_and_entities_runs_without_tasks_name_the_stage_of_the_last_call",
         "tests/web/test_run_progress_ui.py::test_run_progress_rules",
-        "tests/web/test_editor_loop_ui.py::test_loop_limit_and_confirmation_only_name_editor"
+        "tests/web/test_editor_loop_ui.py::test_loop_limit_and_confirmation_only_name_editor",
+        "tests/memory/test_entity_marking.py::test_records_text_labels_a_constant_field",
+        "tests/memory/test_entity_marking.py::test_record_saved_without_the_field_is_read",
+        "tests/generation/test_entities_plan.py::test_constant_field_is_labelled_by_the_card_of_its_hero"
       ]
     },
     {
