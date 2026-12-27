@@ -1,9 +1,9 @@
 """R16-META-S05: a hint for the card's AI involvement from the share of the final text's words that the AI wrote.
 
 Each word of a version carries a mark: written by AI or by the author. The model's prose from a plan or an outline is
-all AI; the author's draft and an outline are all the author's. A version made from another one keeps the marks of the
-words it shares with it (a word-level alignment); its own new words are the author's (manual prose, a Ghost Mode
-rewrite) or the AI's (the Obscura editor, a model draft made from the scene's own text). A model's copy of an earlier
+all AI; an outline is all the author's. A version made from another one keeps the marks of the
+words it shares with it (a word-level alignment); its own new words are the author's (manual prose, an author's draft,
+a Ghost Mode rewrite) or the AI's (the Obscura editor, a model draft made from the scene's own text). A model's copy of an earlier
 text keeps that text's marks. The hint is only shown to the author; it is never written to the card."""
 import difflib
 import hashlib
@@ -175,13 +175,12 @@ class _Scene:
             if source is None or source.id in seen:
                 return self.best(version, [self.by_id[id] for id in self.models], seen)
             return inherit(self.text(source), self.mark(source, seen), words, False)
-        if version.kind == 'manual':
-            # Manual prose that is not the head, as the source of a copy or an edit: compared with the scene's model
-            # drafts, Ghost rewrites and edits created before it, as the head is with all of them.
-            return self.best(version, [v for v in self.earlier(version) if v.id in self.models or v.kind == 'edited'
-                                       or (v.kind == 'draft' and v.ghost_rewrite is not None)], seen)
-        # The author's draft, an outline: the author's.
-        return [False] * len(words)
+        if is_outline(version):
+            return [False] * len(words)  # never the AI's prose, whoever wrote it
+        # The author's draft (#776), or manual prose that is not the head, as the source of a copy or an edit: compared
+        # with the scene's model drafts, Ghost rewrites and edits created before it, as the head is with all of them.
+        return self.best(version, [v for v in self.earlier(version) if v.id in self.models or v.kind == 'edited'
+                                   or (v.kind == 'draft' and v.ghost_rewrite is not None)], seen)
 
     def best(self, version: VersionRef, candidates: list[VersionRef], seen: frozenset[str]) -> list[bool]:
         """The author's text compared with each candidate: the one that leaves the most AI words wins (a manual head
