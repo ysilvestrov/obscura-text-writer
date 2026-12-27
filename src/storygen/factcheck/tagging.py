@@ -10,7 +10,7 @@ BAD_CANON = 'Зведення імен не відповідає схемі аб
 
 
 def tag_user(records: list[Record], language: str) -> str:
-    return RECORDS_LABEL[language] + '\n' + '\n'.join(f'{r.id}: {r.text}' for r in records)
+    return RECORDS_LABEL[language] + '\n' + '\n'.join(f'{r.id}: {r.line}' for r in records)
 
 
 def parse_tags(raw: str, ids: list[str]) -> dict[str, Tag]:
@@ -25,6 +25,11 @@ def parse_tags(raw: str, ids: list[str]) -> dict[str, Tag]:
     if len(out) != len(ids):
         raise ValueError(BAD_TAGS)
     return out
+
+
+def with_owners(tags: dict[str, Tag], owners: dict[str, str]) -> dict[str, Tag]:
+    """FACT-CHECK-S13: the hero of a constant field is an entity of it whatever the model named. An untagged record stays so."""
+    return {id: Tag(tuple(sorted({*tag.entities, owners[id]})), tag.category) if id in owners else tag for id, tag in tags.items()}
 
 
 def canon_user(names: list[str], language: str) -> str:

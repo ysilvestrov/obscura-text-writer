@@ -5,11 +5,11 @@ current prose of the scene it names. «Передавати далі» does not 
 of the book."""
 import hashlib
 import json
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Literal
 
 from ..memory.journal import MemoryEvent
-from ..memory.projection import candidate_events
+from ..memory.projection import candidate_events, slot_of
 from ..memory.series_start import SERIES_START_KIND
 from ..storage.context_view import memo
 from ..storage.fact_check import version_key
@@ -27,6 +27,8 @@ class CheckRecord:
     quote: str  # empty unless it is verbatim where the record says
     source: str  # a scene id or SERIES_START
     state: Literal['quoted', 'author', 'series', 'quote_lost']
+    slot: str | None = None  # FACT-CHECK-S13: the constant field and the name of its hero's card; in no key and no hash
+    owner: str | None = None
 
 
 @dataclass(frozen=True)
@@ -53,6 +55,29 @@ def prose_text(view, scene_id: str) -> str:
     return memo(view, ('fact_check_prose', scene_id), read)
 
 
+def _card_names(view) -> dict[str, str]:
+    """The main name of every card: one name of a hero for the facts of all scenes."""
+    def read():
+        from ..characters.models import load_characters
+        cards = view.peek_story(view.story.id).characters_version_id
+        if not cards:
+            return {}
+        ref = view.peek_version(cards)
+        return {card.id: card.name for card in load_characters(view.read_blob(ref.relative_path, ref.sha256).decode('utf-8'))}
+    return memo(view, ('fact_check_card_names',), read)
+
+
+def _of_field(view, event: MemoryEvent, record: CheckRecord) -> CheckRecord:
+    slot, owner = slot_of(event, _card_names(view)) if event.slot else (None, None)
+    return replace(record, slot=slot, owner=owner) if slot else record
+
+
+def find_fact(records, side, source: str | None = None) -> CheckRecord | None:
+    """The fact of a finding among the records: its own claim, else one with the same text and quote (a rebuilt memory)."""
+    same = [r for r in records if (r.text, r.quote) == (side.text, side.quote) and source in (None, r.source)]
+    return next((r for r in same if r.claim_id == side.claim_id), same[0] if same else None)
+
+
 def _record(view, event: MemoryEvent) -> CheckRecord | None:
     """The record as any later scene sees it; None when its source is gone from the book."""
     def build():
@@ -65,11 +90,13 @@ def _record(view, event: MemoryEvent) -> CheckRecord | None:
                 return None
         key = version_key(event.claim_id, event.text)
         if ref.kind == SERIES_START_KIND:
-            return CheckRecord(key, event.claim_id, event.text, event.quote or '', SERIES_START, 'series')
-        if event.quote is None:
-            return CheckRecord(key, event.claim_id, event.text, '', ref.scene_id, 'author')
-        held = event.quote in prose_text(view, ref.scene_id)
-        return CheckRecord(key, event.claim_id, event.text, event.quote if held else '', ref.scene_id, 'quoted' if held else 'quote_lost')
+            source, quote, state = SERIES_START, event.quote or '', 'series'
+        elif event.quote is None:
+            source, quote, state = ref.scene_id, '', 'author'
+        else:
+            held = event.quote in prose_text(view, ref.scene_id)
+            source, quote, state = ref.scene_id, event.quote if held else '', 'quoted' if held else 'quote_lost'
+        return _of_field(view, event, CheckRecord(key, event.claim_id, event.text, quote, source, state))
     return memo(view, ('fact_check_record', event.event_id, event.claim_id, event.text, event.quote,
                        event.evidence_version_id or event.source_version_id), build)
 
@@ -157,7 +184,7 @@ def scene_input(view, scene) -> SceneInput | None:
             lost = True
             continue
         key = version_key(claim, event.text)
-        own[key] = CheckRecord(key, claim, event.text, event.quote, scene.id, 'quoted')
+        own[key] = _of_field(view, event, CheckRecord(key, claim, event.text, event.quote, scene.id, 'quoted'))
         if claim in before:
             prior[key] = version_key(claim, before[claim].text)
     own.update((record.key, record) for record in _layer_records(view, scene) if record.claim_id not in after)

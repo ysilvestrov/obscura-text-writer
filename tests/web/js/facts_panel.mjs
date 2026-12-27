@@ -80,6 +80,17 @@ assert.ok(rows()[2].textContent.includes('попередня книга сері
 assert.ok(panel.textContent.includes('Можливих суперечностей: 4'));
 rows()[0].buttons('Показати в тексті')[0].click();await tick();assert.deepEqual(shown,['<img src=x onerror=1> рудий']);
 
+// FACT-CHECK-S13: a constant field shows whose it is, in the language of the interface.
+const labelled=structuredClone(answers.s2);
+Object.assign(labelled.findings[0].own,{text:'Халат',slot_name:'clothing',slot_owner:'Анна'});
+Object.assign(labelled.findings[0].book,{text:'Маяк',slot_name:'location',slot_owner:null});
+Object.assign(labelled.findings[1].own,{slot_name:null,slot_owner:null});
+const unlabelled=answers.s2;answers.s2=labelled;await reload();
+assert.ok(rows()[0].textContent.includes('Анна · одяг: Халат')&&rows()[0].textContent.includes('місце: Маяк'));
+assert.ok(rows()[1].textContent.includes('Свій b')&&!rows()[1].textContent.includes('null'));
+setLocale('en');assert.ok(rows()[0].textContent.includes('Анна · clothing: Халат')&&rows()[0].textContent.includes('location: Маяк'));setLocale('uk');
+answers.s2=unlabelled;await reload();
+
 // Dismissing starts no run; the list is read again and the focus goes to the next finding.
 answers.s2={...answers.s2,findings:answers.s2.findings.slice(1),dismissed:[found('a',{dismissed_at:'x'}),...answers.s2.dismissed]};
 let before=asked.length;rows()[0].buttons('Відхилити')[0].click();await tick();await tick();

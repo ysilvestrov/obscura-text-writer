@@ -142,3 +142,32 @@ def test_uk_requests_use_uk_labels():
     assert user.startswith('Факти нової сцени:\nS1. Анні десять\n\nФакти попередніх сцен:\nB1. [сцена 1]')
     judged = judging.judge_request('сцена 2', 'Проза', [(Pair('o', 'b', 'вік', 5), None)], records, 'uk').user
     assert judging.NO_TEXT['uk'] in judged and 'scene' not in judged.lower()
+
+
+def field_records():
+    return {'o': Record('o', 'robe', 'q', 'scene 2', 'Anna · clothing: '), 'b': Record('b', 'fever', 'q', 'scene 1', 'body: '),
+            'c': Record('c', 'Anna has no robe', 'q', 'scene 1')}
+
+
+@pytest.mark.req('FACT-CHECK')
+def test_label_of_a_field_is_in_every_request():
+    records = field_records()
+    assert tagging.tag_user([records['o'], records['c']], 'en') == 'Records:\no: Anna · clothing: robe\nc: Anna has no robe'
+    asked = buckets.arbiter_requests({'Anna': buckets.Bucket(['o'], ['b', 'c'])}, records, 'en')[0]
+    assert asked.user.splitlines()[1:6] == ['S1. Anna · clothing: robe', '', 'Facts of earlier scenes:', 'B1. [scene 1] body: fever', 'B2. [scene 1] Anna has no robe']
+    lines = judging.judge_request('scene 2', 'Prose', [(Pair('o', 'b', 'why', 50), None)], records, 'en').user.splitlines()
+    assert lines[6:8] == ['1. Scene fact: Anna · clothing: robe (quote: q)', '   Earlier fact [scene 1]: body: fever (quote: q)']
+
+
+@pytest.mark.req('FACT-CHECK')
+def test_a_fact_is_recognised_with_its_label_and_without_it():
+    asked = buckets.arbiter_requests({'Anna': buckets.Bucket(['o'], ['b', 'c'])}, field_records(), 'en')[0]
+    found = buckets.parse_pairs(pairs(('robe', 'fever', 10), ('Anna · clothing: robe', 'body: fever', 20)), asked)
+    assert [(p.own, p.book, p.confidence) for p in found] == [('o', 'b', 10), ('o', 'b', 20)]
+
+
+@pytest.mark.req('FACT-CHECK')
+def test_hero_joins_the_entities_of_a_tagged_record():
+    found = tagging.with_owners({'empty': Tag((), 'state'), 'other': Tag(('Mill',), 'place'), 'known': Tag(('Anna', 'Mill'), 'x'), 'plain': Tag(('Tom',), 'x')},
+                                {'empty': 'Anna', 'other': 'Anna', 'known': 'Anna', 'untagged': 'Anna'})
+    assert found == {'empty': Tag(('Anna',), 'state'), 'other': Tag(('Anna', 'Mill'), 'place'), 'known': Tag(('Anna', 'Mill'), 'x'), 'plain': Tag(('Tom',), 'x')}

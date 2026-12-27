@@ -64,13 +64,24 @@ def reader_unknown(event, language='uk'):
     return label('memory_reader_unknown',language) if event.source_kind=='author' and event.quote is None else ''
 
 
-def slot_prefix(event, names, language='uk') -> str:
-    """MEMORY-SELECT-S10: «Анна · одяг: » for a constant field shown outside the core; the technical ID never gets in."""
+def slot_of(event, names) -> tuple[str | None, str | None]:
+    """(field, name of its hero) of a constant field; the name is None without a card, both are None for any other record.
+    The name is one trimmed line: models return names so, and the fact check compares them."""
+    if event.category!='character_states' or not event.slot:return None,None
+    return event.slot,' '.join((names or {}).get(event.character_ids[0],'').split()) or None
+
+
+def slot_label(slot, owner, language='uk') -> str:
+    """«Анна · одяг: », «одяг: » without a name, '' for a record that is not a constant field."""
     from .core import slot_def
-    if event.category!='character_states' or not event.slot:return ''
-    slot=slot_def(event.slot)
-    owner=(names or {}).get(event.character_ids[0])
-    return (owner+' · ' if owner else '')+(slot.label_en if language=='en' else slot.label_uk)+': '
+    if not slot:return ''
+    field=slot_def(slot)
+    return (owner+' · ' if owner else '')+(field.label_en if language=='en' else field.label_uk)+': '
+
+
+def slot_prefix(event, names, language='uk') -> str:
+    """MEMORY-SELECT-S10: the label of a constant field shown outside the core; the technical ID never gets in."""
+    return slot_label(*slot_of(event,names),language)
 
 
 LABELS={category:label('memory_'+category,'uk') for category in ('facts','character_states','open_threads','timeline')}

@@ -121,6 +121,7 @@ def test_findings_are_read_only(tmp_path):
     one = ok(call(server, 'get_fact_findings', {'story_id': story, 'scene_id': scenes[1]}))
     found, = one['findings']
     assert found['key'] == key and found['own']['quote'] and found['book']['quote'] and found['confidence'] == 60
+    assert [(found[side]['slot_name'], found[side]['slot_owner']) for side in ('own', 'book')] == [(None, None), (None, None)]
     assert found['judge']['reason'] == 'бо' and one['state'] == 'complete' and one['warning']['scenes_without_facts'] == 0
     assert one['notice'] == NOT_PROOF
     foreign = app.state.repo.create_story(StoryCreate(title='Інша книга'))
@@ -153,6 +154,7 @@ def test_tools_and_actions(tmp_path):
     tools = anyio.run(listing)
     assert set(ACTIONS) <= set(RUN_ACTIONS) and 'again' not in tools['start_run'].input_schema['properties']
     assert list(tools['get_fact_findings'].input_schema['properties']) == ['story_id', 'scene_id']
+    assert [name in tools['get_fact_findings'].description for name in ('slot_name', 'slot_owner')] == [True, True]
     for allowed in (AUTHOR_RUNS, INSTRUCTIONS):  # what the chat may start in the author's own book
         assert 'доповнення пам’яті й перевірку фактів' in allowed
     assert 'action=fact_check' in INSTRUCTIONS and 'action=memory_facts' in INSTRUCTIONS

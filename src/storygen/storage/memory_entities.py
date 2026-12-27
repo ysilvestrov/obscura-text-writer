@@ -175,11 +175,13 @@ class TargetSet:
 def entity_targets(view,story) -> TargetSet:
     """Records worth marking (Р17): candidates of the lineage heads without an author record that lack effective
     participants (facts, threads, timeline; only with character cards) or locations (only with location cards)."""
-    from ..memory.projection import candidate_events
+    from ..memory.projection import candidate_events,slot_of
     from .locations import catalogue_cards
+    from .scene_cast import view_cards
     heads=_heads_of(view,story.id)
     numbers={s.id:s.position+1 for s in view.peek_scenes(story.id)}
-    cards=_known_cards(view,story);places=bool(catalogue_cards(view.locations))
+    names={c.id:c.name for c in view_cards(view)}
+    places=bool(catalogue_cards(view.locations))
     resolver=entity_resolver(view,story)
     chosen={}  # claim_id -> (event, head scene); the newer head wins
     for scene,memory_id in sorted(heads,key=lambda h:h[0].position,reverse=True):
@@ -195,10 +197,11 @@ def entity_targets(view,story) -> TargetSet:
         mark=story.memory_entities.get(claim_id)
         if mark is not None and mark.source=='author':continue
         now=resolver.of(claim_id,event.category,event.participant_ids,event.location_ids)
-        people=bool(cards) and event.category!='character_states' and not now.participant_ids
+        people=bool(names) and event.category!='character_states' and not now.participant_ids
         where=places and not now.location_ids
         if people or where:
-            records.append(EntityRecord(claim_id,event.category,event.text,event.quote,scene_id,number,event.source_version_id,people,where))
+            records.append(EntityRecord(claim_id,event.category,event.text,event.quote,scene_id,number,event.source_version_id,people,where,
+                *slot_of(event,names)))
     records.sort(key=lambda r:(r.scene_number,r.claim_id))
     return TargetSet(records,[memory_id for _,memory_id in heads],keys)
 

@@ -1,4 +1,5 @@
 import {t,uiText,diagnostic} from './i18n.js';
+import {entryText} from './memory-slot-label.js';
 // FACT-CHECK-S10: the «Факти» panel of the open scene and the overview of the book. Reading, dismissing and returning start
 // no run. The panel reads when it opens, when the open scene or the book changes, when the author comes back to the tab and once after
 // a finished fact run; a workspace refresh with nothing changed does not read it. Author and model text goes through textContent only.
@@ -47,7 +48,7 @@ export function installFactsPanel({api,json,notice,document,state,showQuote,open
 
   function fact(label,record,where){
     const box=make('div','fact-side');
-    box.append(make('p','muted',label),make('p','',record.text));
+    box.append(make('p','muted',label),make('p','',record.slot_name?()=>entryText(record):record.text));  // FACT-CHECK-S13
     if(record.quote)box.append(make('blockquote','',record.quote));
     if(record.state==='author')box.append(make('p','muted',()=>t('facts.ui.author')));
     if(record.state==='quote_lost')box.append(make('p','muted',()=>t('facts.ui.quote_lost')));

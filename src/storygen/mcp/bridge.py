@@ -2045,7 +2045,9 @@ def build_server(http: httpx.Client | None, client_name: str | None = None, *, c
     def get_fact_findings(story_id: str, scene_id: str | None = None) -> dict[str, Any]:
         """Знахідки перевірки фактів (лише читання, грошей не коштує). Без scene_id — стан книги: сцени з числом знахідок, станом
         (unchecked, complete, partial — перевірено частково, stale — сцену змінено після перевірки), попередженням warning і порогом
-        threshold. Зі scene_id — findings (own і book: текст і дослівна цитата; source — сцена-джерело, confidence, explanation,
+        threshold. Зі scene_id — findings (own і book: текст і дослівна цитата, а для постійного поля героя — slot_name (clothing —
+        одяг, carried — при собі, location — місце, body — тілесний стан, company — з ким) і slot_owner, його ім'я;
+        source — сцена-джерело, confidence, explanation,
         judge.reason; pending — ще не розібрано), dismissed (відхилені автором), reasons і warning. Знахідка — припущення моделі:
         покажіть авторові обидві цитати. Відхиляє знахідки й змінює поріг лише автор в Obscura."""
         story = identifier(story_id)

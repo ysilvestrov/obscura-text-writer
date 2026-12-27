@@ -15,6 +15,12 @@ class Record:
     text: str
     quote: str
     origin: str  # the label of the scene the record comes from
+    label: str = ''  # FACT-CHECK-S13: whose constant field it is and which one, «Анна · одяг: »
+
+    @property
+    def line(self) -> str:
+        """The record as a request shows it."""
+        return self.label + self.text
 
 
 @dataclass(frozen=True)
