@@ -90,7 +90,9 @@ def forbidden_gateway(*args, **kwargs):
                 yield GenerationEvent(type='terminal',finish_reason='stop')
                 return
             if context.stage!='rewrite' or context.settings.provider.model!='synthetic-rewrite':raise AssertionError('Only synthetic rewrite is allowed')
-            yield GenerationEvent(type='delta',text='Лєра побачила **сузір’я**.\n\nВечір був _спокійним_.')
+            # EDIT-SENTENCE-GROUPS-S06: a rewrite that joins the two paragraphs of the draft into one.
+            joined='Злий абзаци.' in context.user_text
+            yield GenerationEvent(type='delta',text='Лєра побачила. Вечір був _спокійним_.' if joined else 'Лєра побачила **сузір’я**.\n\nВечір був _спокійним_.')
             yield GenerationEvent(type='terminal',finish_reason='stop')
     return Fake()
 

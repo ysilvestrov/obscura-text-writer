@@ -101,8 +101,10 @@ def test_rewrite_routes_take_the_authors_sentence(rewrite_proposal):
     body=dict(selected_indices=[],author_variants={key:'Вона бігла додому.'},expected_revision=p['expected_revision'],
         proposal_fingerprint=p['proposal_fingerprint'],expected_comments_revision=notes.revision)
     assert client.post(url+'/selection-preview',json=body).json()['text']=='Вечір був **тихим**. Вона бігла додому.'
-    refused=client.post(url+'/apply',json={**body,'author_variants':{key:'Вона\nбігла.'}})
-    assert (refused.status_code,refused.json()['detail'])==(400,'Некоректні дані: Свій варіант можна дати лише для цілого речення з тими самими переносами рядка; відкрийте перегляд знову')
+    split=client.post(url+'/selection-preview',json={**body,'author_variants':{key:'Вона бігла.\n\nДодому.'}})
+    assert (split.status_code,split.json()['text'])==(200,'Вечір був **тихим**. Вона бігла.\n\nДодому.')
+    refused=client.post(url+'/apply',json={**body,'author_variants':{'99':'Вона бігла.'}})
+    assert (refused.status_code,refused.json()['detail'])==(400,'Некоректні дані: Свій варіант можна дати лише для цілого нерозділеного речення без позначених правок; відкрийте перегляд знову')
     applied=client.post(url+'/apply',json=body)
     assert applied.status_code==200
     assert repo.read_text(applied.json()['version']['id'])=='Вечір був **тихим**. Вона бігла додому.'

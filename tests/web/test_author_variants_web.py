@@ -40,20 +40,33 @@ def test_preview_and_acceptance_publish_the_editor_version_then_the_author_versi
     assert decision['selected_indices'] == [] and decision['result_version_id'] == result['editor_version']['id']
 
 
+def test_a_variant_with_a_new_paragraph_is_accepted(tmp_path):
+    repo, scene, attempt = copyedit_case(tmp_path)
+    text = 'Борис зняв жилет.\n\nПотім розстебнув комір.'
+    with client_for(tmp_path) as client:
+        url = f'/api/scenes/{scene.id}/copyedits/{attempt.id}'
+        body = body_for(client.get(url).json(), author_variants={'0': text})
+        preview = client.post(url + '/selection-preview', json=body)
+        assert (preview.status_code, preview.json()['text']) == (200, text)
+        applied = client.post(url, json=body)
+    assert applied.status_code == 200, applied.text
+    assert 'author_variant_error' not in applied.json()
+    assert repo.read_text(repo.get_scene(scene.id).heads['prose']) == text
+
+
 def test_invalid_variant_is_refused_before_any_write(tmp_path):
     repo, scene, attempt = copyedit_case(tmp_path)
     with client_for(tmp_path) as client:
         url = f'/api/scenes/{scene.id}/copyedits/{attempt.id}'
         p = client.get(url).json()
-        for variants, message in [({'0': VARIANT + '\nДругий абзац.'}, 'тими самими переносами'),
-                                  ({'0': SOURCE}, 'збігається з вихідним'),
-                                  ({'1': VARIANT}, 'тими самими переносами'),
-                                  ({'x': VARIANT}, 'тими самими переносами')]:
+        for variants, message in [({'0': SOURCE}, 'збігається з вихідним'),
+                                  ({'1': VARIANT}, 'без позначених правок'),
+                                  ({'x': VARIANT}, 'без позначених правок')]:
             for suffix in ['/selection-preview', '']:
                 refused = client.post(url + suffix, json=body_for(p, author_variants=variants))
                 assert refused.status_code == 400 and message in refused.json()['detail']
         selected = client.post(url, json={**body_for(p, author_variants={'0': VARIANT}), 'selected_indices': [0, 1]})
-        assert selected.status_code == 400 and 'тими самими переносами' in selected.json()['detail']
+        assert selected.status_code == 400 and 'без позначених правок' in selected.json()['detail']
     assert repo.get_scene(scene.id).heads.get('prose') is None
     assert repo.get_attempt(attempt.id).context.get('copyedit_decisions', []) == []
 

@@ -47,22 +47,25 @@ def test_repeated_sentence_is_spliced_by_span_not_by_search():
     assert apply_author_variants(original, edits, [], {0: 'Він сів у м’яке крісло.'}) == 'Він сів. Він сів. Він сів у м’яке крісло.'
 
 
-def test_multiline_group_keeps_its_line_breaks():
-    original = 'Перша стрічка\nдруга стрічка.'
-    candidate = 'Перший рядок\nдругий рядок.'
-    edits = build_rewrite_diff(original, candidate)
+@pytest.mark.parametrize('variant,expected', [
+    ('Він стояв там. Вона пішла.', 'Він стояв там. Вона пішла. Далі тиша.'),          # joined, as the proposal
+    ('Він стояв там.\n\nВона пішла.', 'Він стояв там.\n\nВона пішла. Далі тиша.'),    # apart, as the original
+    ('Він стояв там.\nВона пішла.', 'Він стояв там.\nВона пішла. Далі тиша.'),        # a break of neither text
+    ('Він стояв тут, біля вікна. Вона мовчки пішла.', 'Він стояв тут, біля вікна. Вона мовчки пішла. Далі тиша.'),
+    ('Він стояв.\n\nВона пішла.', 'Він стояв.\n\nВона пішла. Далі тиша.'),            # the proposal with another break
+    ('', ' Далі тиша.'),
+])
+def test_a_variant_of_joined_paragraphs_takes_any_line_breaks(variant, expected):
+    original = 'Він стояв тут, біля вікна.\n\nВона мовчки пішла. Далі тиша.'
+    edits = build_rewrite_diff(original, 'Він стояв. Вона пішла. Далі тиша.')
     (group,) = sentence_groups(original, edits)
-    assert original[group['left']:group['right']] == original
-    assert apply_author_variants(original, edits, [], {0: 'Перший рядок\nще рядок.'}) == 'Перший рядок\nще рядок.'
-    with pytest.raises(ValueError) as error:
-        apply_author_variants(original, edits, [], {0: 'Перший рядок, ще рядок.'})
-    assert str(error.value) == VARIANT_ERROR
+    assert original[group['left']:group['right']] == 'Він стояв тут, біля вікна.\n\nВона мовчки пішла.'
+    assert apply_author_variants(original, edits, [], {0: variant}) == expected
 
 
-def test_added_line_break_is_refused():
-    with pytest.raises(ValueError) as error:
-        apply_author_variants(ORIGINAL, proposal(), [], {0: 'Микола Іванович відклав ручку.\nПідвівся.'})
-    assert str(error.value) == VARIANT_ERROR
+def test_a_variant_may_split_a_paragraph_next_to_a_selected_edit():
+    text = apply_author_variants(ORIGINAL, proposal(), [1], {0: 'Микола Іванович відклав ручку.\n\nВін підвівся.'})
+    assert text == 'Було тихо. Микола Іванович відклав ручку.\n\nВін підвівся. Двері рипнули — хтось зайшов.'
 
 
 @pytest.mark.parametrize('variant', ["Микола Іванович відклав ручку, вклав її у прес-пап'є і підвівся.",

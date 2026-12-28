@@ -76,6 +76,17 @@ def test_a_variant_that_only_drops_words_marks_nothing(rewrite_proposal):
     assert (repo.read_text(ref.id), 'author_words' in ref.model_dump()) == ('Вечір був **тихим**. Вона поспішала.', False)
 
 
+def test_a_variant_with_a_new_paragraph_is_kept_as_typed(rewrite_proposal):
+    repo, scene, source, notes, attempt = rewrite_proposal
+    text = 'Вечір був **світлим**. Вона бігла.\n\nДодому.'
+    choose(repo, scene, attempt, [0], {1: 'Вона бігла.\n\nДодому.'})
+    ref = draft(repo, scene)
+    assert repo.read_text(ref.id) == text
+    assert [text[left:right] for left, right in ref.author_words] == ['бігла', 'Додому']
+    assert decisions(repo, attempt)[0]['author_variants'] == {str(keys(repo, scene, attempt)[1]): 'Вона бігла.\n\nДодому.'}
+    assert check_integrity(repo.root).issues == []
+
+
 def test_a_decision_without_variants_keeps_its_old_shape(rewrite_proposal):
     repo, scene, source, notes, attempt = rewrite_proposal
     choose(repo, scene, attempt, [0])
@@ -103,7 +114,6 @@ def test_a_variant_can_be_changed_and_taken_back_after_applying(rewrite_proposal
 
 
 @pytest.mark.parametrize('groups,variants,split,message', [
-    ([], {1: 'Вона бігла.\nДодому.'}, [], VARIANT_ERROR),
     ([1], {1: MINE}, [], VARIANT_ERROR),
     ([], {1: MINE}, [1], SPLIT_ERROR),
     ([], {1: 'Вона йшла додому.'}, [], VARIANT_SAME_ERROR),

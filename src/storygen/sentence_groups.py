@@ -96,9 +96,8 @@ def validate_group_selection(original,proposal,indices,content_format='plain',sp
                 raise ValueError('Взаємозалежні правки речення або форматування потрібно приймати чи відхиляти разом; відкрийте перегляд знову')
 
 
-VARIANT_ERROR='Свій варіант можна дати лише для цілого речення з тими самими переносами рядка; відкрийте перегляд знову'
+VARIANT_ERROR='Свій варіант можна дати лише для цілого нерозділеного речення без позначених правок; відкрийте перегляд знову'
 VARIANT_SAME_ERROR='Варіант збігається з вихідним текстом або пропозицією; позначте або зніміть правку'
-_BREAKS=re.compile(r'[\r\n]+')
 
 
 def author_variant_keys(variants):
@@ -109,8 +108,8 @@ def author_variant_keys(variants):
 
 def apply_author_variants(original,proposal,indices,variants,content_format='plain',split=()):
     """EDIT-SENTENCE-GROUPS-S06: the text of `indices` with each group in `variants` (keyed by its smallest edit index)
-    replaced by the author's sentence. A variant keeps the group's line breaks and differs from both the original and
-    the proposed sentence; its group is neither selected nor split. No variants: the plain selection."""
+    replaced by the author's sentence. A variant may have any line breaks, kept as typed, and differs from both the
+    original and the proposed sentence; its group is neither selected nor split. No variants: the plain selection."""
     return author_variant_text(original,proposal,indices,variants,content_format,split)[0]
 
 
@@ -134,8 +133,7 @@ def author_variant_text(original,proposal,indices,variants,content_format='plain
     selected=set(indices)
     for key,text in variants.items():
         group=groups.get(key)
-        if (group is None or not isinstance(text,str) or key in split or selected & set(group['indices'])
-                or _BREAKS.findall(text)!=_BREAKS.findall(original[group['left']:group['right']])):
+        if (group is None or not isinstance(text,str) or key in split or selected & set(group['indices'])):
             raise ValueError(VARIANT_ERROR)
         if text in {original[group['left']:group['right']],''.join(part['text'] for part in group['after_parts'])}:
             raise ValueError(VARIANT_SAME_ERROR)
