@@ -283,6 +283,25 @@ test('the author\'s own sentence is applied with the rewrite and stays editable'
   await expect(prose).toContainText('Інше речення про вечір.');await expect(prose).not.toContainText('Моє власне речення');
 });
 
+// EDIT-SENTENCE-GROUPS-S06: the field opens with the proposal, so its line breaks may differ from the draft's.
+test('the author\'s sentence is applied when the rewrite joined two paragraphs',async({page,request})=>{
+  const fixture=await(await request.post('/test-fixture')).json();
+  await page.goto(`/stories/${fixture.story_id}`);await page.locator('#mode-tabs [data-mode="draft"]').click();await draftLoaded(page);
+  const general=page.locator('#author-general');
+  await expect(general).toBeEnabled();await general.fill('Злий абзаци.');
+  await page.getByRole('button',{name:/Переписати за коментарями|Rewrite from comments/,exact:true}).click();
+  const review=page.locator('#assisted-review'),accept=review.locator('[data-review-accept]'),card=review.locator('.copyedit-variant');
+  await expect(review.locator('.copyedit-item')).toHaveCount(1);
+  await review.locator('.copyedit-icon-button').first().click();
+  await expect(card.locator('textarea')).toHaveValue('Лєра побачила. Вечір був _спокійним_.');
+  await card.locator('textarea').fill('Лєра побачила небо. Вечір був _спокійним_.');
+  await card.locator('.copyedit-variant-actions button').first().click();
+  await review.getByRole('button',{name:/Preview edited text|Переглянути виправлений текст/,exact:true}).click();
+  await expect(accept).toBeEnabled();await accept.click();
+  await expect(general).toHaveValue('');
+  await expect(page.locator('.ProseMirror p')).toHaveText(['Лєра побачила небо. Вечір був спокійним.']);
+});
+
 // R20-WORKSPACE-S13: «Редагувати» accepts the shown rewrite and starts the Stylist in one press.
 const openRewrite=async(page,request)=>{
   const fixture=await(await request.post('/test-editor-edits')).json();
